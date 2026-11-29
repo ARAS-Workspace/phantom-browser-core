@@ -2660,25 +2660,25 @@ group("blink_platform_unittests_data") {
 
     # Required by some image decoder tests.
     "image-decoders/testing/",
-    "//third_party/blink/web_tests/images/resources/",
-    "//third_party/blink/web_tests/images/bmp-suite/",
-    "//third_party/blink/web_tests/images/jpeg-suite/",
+    "//chrome/test/data/web_tests/images/resources/",
+    "//chrome/test/data/web_tests/images/bmp-suite/",
+    "//chrome/test/data/web_tests/images/jpeg-suite/",
 
     # Required by dark mode image classifier tests.
-    "//third_party/blink/web_tests/dark-mode/images/resources/",
+    "//chrome/test/data/web_tests/dark-mode/images/resources/",
 
     # Required by some font tests.
-    "//third_party/blink/web_tests/external/wpt/fonts/",
-    "//third_party/blink/web_tests/external/wpt/css/css-fonts/resources",
-    "//third_party/blink/web_tests/third_party/",
+    "//chrome/test/data/web_tests/external/wpt/fonts/",
+    "//chrome/test/data/web_tests/external/wpt/css/css-fonts/resources",
+    "//chrome/test/data/web_tests/third_party/",
 
     # Required by FontFormatCheckTest.EbdtEblc.
-    "//third_party/blink/web_tests/resources/EbdtMono/",
+    "//chrome/test/data/web_tests/resources/EbdtMono/",
   ]
 
   if (enable_jxl_decoder) {
     # Required by JXL image decoder tests.
-    data += [ "//third_party/blink/web_tests/external/wpt/jpegxl/" ]
+    data += [ "//chrome/test/data/web_tests/external/wpt/jpegxl/" ]
   }
 
   data_deps = [
