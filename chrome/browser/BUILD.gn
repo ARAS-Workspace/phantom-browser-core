@@ -754,7 +754,6 @@ source_set("core") {
     "//components/heavy_ad_intervention",
     "//components/history/content/browser",
     "//components/history_clusters/core",
-    "//components/history_clusters/history_clusters_internals/webui",
     "//components/javascript_dialogs",
     "//components/language/core/browser",
     "//components/language/core/common",
@@ -1495,7 +1494,6 @@ source_set("browser") {
     "//components/history/core/browser",
     "//components/history/core/common",
     "//components/history_clusters/core",
-    "//components/history_clusters/history_clusters_internals/webui",
     "//components/infobars/content",
     "//components/infobars/core",
     "//components/javascript_dialogs",
@@ -1864,7 +1862,6 @@ source_set("browser") {
     "//ui/webui",
     "//ui/webui/resources/cr_components/help_bubble:mojo_bindings",
     "//ui/webui/resources/cr_components/history:mojo_bindings",
-    "//ui/webui/resources/cr_components/history_clusters:mojo_bindings",
   ]
 
   #!is_android

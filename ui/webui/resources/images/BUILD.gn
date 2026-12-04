@@ -107,8 +107,6 @@ generate_grd("build_grdp") {
     "icon_clock_old.svg",
     "icon_history.svg",
     "icon_history_old.svg",
-    "icon_journeys.svg",
-    "icon_journeys_old.svg",
     "promotion_policy_banner_close.svg",
   ]
 

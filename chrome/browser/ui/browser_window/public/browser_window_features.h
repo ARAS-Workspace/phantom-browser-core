@@ -72,7 +72,6 @@ class ExtensionKeybindingRegistryViews;
 class FindBarController;
 class FindBarOwner;
 class FullscreenControlHost;
-class HistoryClustersSidePanelCoordinator;
 class ImmersiveModeController;
 class IncognitoClearBrowsingDataDialogCoordinator;
 class InitialWebUIManager;
@@ -314,11 +313,6 @@ class BrowserWindowFeatures {
   // Returns true if a FindBarController exists for this browser window.
   bool HasFindBarController() const;
 
-  HistoryClustersSidePanelCoordinator*
-  history_clusters_side_panel_coordinator() {
-    return history_clusters_side_panel_coordinator_.get();
-  }
-
   ImmersiveModeController* immersive_mode_controller() {
     return immersive_mode_controller_.get();
   }
@@ -533,8 +527,6 @@ class BrowserWindowFeatures {
 
   std::unique_ptr<FindBarOwner> find_bar_owner_;
   std::unique_ptr<BrowserWindowFullscreenController> fullscreen_controller_;
-  std::unique_ptr<HistoryClustersSidePanelCoordinator>
-      history_clusters_side_panel_coordinator_;
   std::unique_ptr<IncognitoClearBrowsingDataDialogCoordinator>
       incognito_clear_browsing_data_dialog_coordinator_;
   std::unique_ptr<InitialWebUIManager> initial_web_ui_manager_;

@@ -541,14 +541,6 @@
     "META": {"sizes": {"includes": [100],}},
     "includes": [4840],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/history/resources.grd": {
-    "META": {"sizes": {"includes": [5],}},
-    "includes": [4850],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/history_clusters/resources.grd": {
-    "META": {"sizes": {"includes": [5],}},
-    "includes": [4860],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/shared/code_cache_resources.grd": {
     "META": {"sizes": {"includes": [15],}},
     "includes": [4910],
@@ -1028,10 +1020,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/components/gcm_driver/resources/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [7350],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/components/history_clusters/history_clusters_internals/resources/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [7360],
   },
   "<(SHARED_INTERMEDIATE_DIR)/components/management/resources/resources.grd": {
     "META": {"sizes": {"includes": [5]}},

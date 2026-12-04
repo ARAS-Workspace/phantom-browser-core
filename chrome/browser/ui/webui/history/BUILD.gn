@@ -49,8 +49,6 @@ source_set("history") {
     "//chrome/browser/ui/webui:theme_source",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/cr_components/history",
-    "//chrome/browser/ui/webui/cr_components/history_clusters",
-    "//chrome/browser/ui/webui/history_clusters",
     "//chrome/browser/ui/webui/ntp",
     "//chrome/browser/ui/webui/page_not_available_for_guest",
     "//chrome/browser/ui/webui/side_panel/tabs_from_other_devices",
@@ -81,7 +79,6 @@ source_set("history") {
     "//ui/base",
     "//ui/webui",
     "//ui/webui/resources/cr_components/history:mojo_bindings",
-    "//ui/webui/resources/cr_components/history_clusters:mojo_bindings",
     "//url",
   ]
 }

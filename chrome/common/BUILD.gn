@@ -437,10 +437,7 @@ static_library("url_constants") {
     "//net:buildflags",
     "//printing/buildflags",
   ]
-  deps = [
-    "//components/history_clusters/history_clusters_internals/webui:constants",
-    "//device/vr/buildflags",
-  ]
+  deps = [ "//device/vr/buildflags" ]
 }
 
 static_library("constants") {

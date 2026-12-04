@@ -122,7 +122,6 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
   void NewIncognitoWindow() override;
   void OpenIncognitoClearBrowsingDataDialog() override;
   void CloseIncognitoWindows() override;
-  bool OpenJourneys(const std::string& query) override;
 
  private:
   raw_ptr<Profile> profile_;
