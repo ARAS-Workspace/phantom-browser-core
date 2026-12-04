@@ -116,8 +116,6 @@
 #include "chrome/browser/ui/views/location_bar/record_replay_page_action_controller.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "chrome/browser/ui/views/side_panel/comments/comments_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_utils.h"
 #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/tabs/organizer/organizer_panel_utils.h"
@@ -345,30 +343,6 @@ void BrowserActions::InitializeSidePanelActions() {
                                             : vector_icons::kStorefrontOldIcon,
           kActionSidePanelShowMerchantTrust, bwi, false)
           .Build());
-
-  if (side_panel::history_clusters::
-          IsHistoryClustersSidePanelSupportedForProfile(profile) &&
-      !HistorySidePanelCoordinator::IsSupported()) {
-    root_action_item_->AddChild(
-        SidePanelAction(SidePanelEntryId::kHistoryClusters, IDS_HISTORY_TITLE,
-                        IDS_HISTORY_CLUSTERS_SHOW_SIDE_PANEL,
-                        features::IsRoundedIconsEnabled()
-                            ? vector_icons::kHistoryIcon
-                            : vector_icons::kHistoryChromeRefreshOldIcon,
-                        kActionSidePanelShowHistoryCluster, bwi, true)
-            .Build());
-  }
-
-  if (HistorySidePanelCoordinator::IsSupported()) {
-    root_action_item_->AddChild(
-        SidePanelAction(SidePanelEntryId::kHistory, IDS_HISTORY_TITLE,
-                        IDS_HISTORY_SHOW_SIDE_PANEL,
-                        features::IsRoundedIconsEnabled()
-                            ? vector_icons::kHistoryIcon
-                            : vector_icons::kHistoryChromeRefreshOldIcon,
-                        kActionSidePanelShowHistory, bwi, true)
-            .Build());
-  }
 
   if (CommentsSidePanelCoordinator::IsSupported()) {
     root_action_item_->AddChild(

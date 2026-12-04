@@ -50,18 +50,6 @@
   --tabs-margin-top: 16px;
 }
 
-#tabs {
-  --cr-tabs-icon-margin-end: 12px;
-  --cr-tabs-selection-bar-width: 3px;
-  --cr-tabs-tab-inline-padding: 16px;
-  border-bottom: 1px solid var(--separator-color);
-  display: flex;
-  justify-content: start;
-  margin: 0 auto;
-  max-width: var(--cluster-max-width);
-  width: 100%;
-}
-
 #tabsScrollContainer {
   overflow: auto;
   height: 100%;

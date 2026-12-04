@@ -2,11 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_components/history_clusters/clusters.js';
 import 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
 import 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 import 'chrome://resources/cr_elements/cr_page_selector/cr_page_selector.js';
-import 'chrome://resources/cr_elements/cr_tabs/cr_tabs.js';
 import './history_list.js';
 import './history_toolbar.js';
 import './history_filter_chips.js';
@@ -38,7 +36,7 @@ import {HistoryPageViewHistogram, HistorySignInState, SyncState} from './constan
 import type {HistoryIdentityState} from './externs.js';
 import type {HistoryListElement} from './history_list.js';
 import type {HistoryToolbarElement} from './history_toolbar.js';
-import {Page, TABBED_PAGES} from './router.js';
+import {Page} from './router.js';
 import type {HistoryRouterElement} from './router.js';
 import type {HistorySideBarElement} from './side_bar.js';
 
@@ -115,7 +113,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
 
   static override get properties() {
     return {
-      tabsContentPage_: {type: String},
       // The id of the currently selected page.
       selectedPage_: {type: String},
       queryResult_: {type: Object},
@@ -124,18 +121,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
       queryState_: {type: Object},
       // True if the window is narrow enough for the page to have a drawer.
       hasDrawer_: {type: Boolean},
-      historyClustersEnabled_: {type: Boolean},
-      historyClustersVisible_: {type: Boolean},
-      lastSelectedTab_: {type: Number},
-      showHistoryClusters_: {
-        type: Boolean,
-        reflect: true,
-      },
-      showTabs_: {type: Boolean},
-      // The index of the currently selected tab.
-      selectedTab_: {type: Number},
-      tabsIcons_: {type: Array},
-      tabsNames_: {type: Array},
       scrollTarget_: {type: Object},
       includeActorVisits_: {type: Boolean},
       includeUserVisits_: {type: Boolean},
@@ -145,18 +130,11 @@ export class HistoryAppElement extends HistoryAppElementBase {
   }
 
   protected accessor hasDrawer_: boolean = false;
-  protected accessor historyClustersEnabled_: boolean =
-      loadTimeData.getBoolean('isHistoryClustersEnabled');
-  protected accessor historyClustersVisible_: boolean =
-      loadTimeData.getBoolean('isHistoryClustersVisible');
   protected accessor identityState_: HistoryIdentityState = {
     signIn: HistorySignInState.SIGNED_OUT,
     tabsSync: SyncState.TURNED_OFF,
     historySync: SyncState.TURNED_OFF,
   };
-  protected accessor lastSelectedTab_: number =
-      loadTimeData.getInteger('lastSelectedTab');
-  protected accessor tabsContentPage_: string = Page.HISTORY;
   protected accessor pendingDelete_: boolean = false;
   protected accessor queryResult_: QueryResult = {
     info: null,
@@ -171,22 +149,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
     includeActorVisits: true,
   };
   protected accessor selectedPage_: string = Page.HISTORY;
-  protected accessor selectedTab_: number =
-      loadTimeData.getInteger('lastSelectedTab') || 0;
-  protected accessor showTabs_: boolean = false;
-  protected accessor showHistoryClusters_: boolean = false;
-  protected accessor tabsIcons_: string[] = [
-    (document.documentElement.hasAttribute('webui-rounded-icons') ?
-         'images/list.svg' :
-         'images/list_old.svg'),
-    (document.documentElement.hasAttribute('webui-rounded-icons') ?
-         'chrome://resources/images/icon_journeys.svg' :
-         'chrome://resources/images/icon_journeys_old.svg'),
-  ];
-  protected accessor tabsNames_: string[] = [
-    loadTimeData.getString('historyListTabLabel'),
-    loadTimeData.getString('historyClustersTabLabel'),
-  ];
   protected accessor scrollTarget_: HTMLElement = document.body;
   protected accessor includeActorVisits_: boolean = true;
   protected accessor includeUserVisits_: boolean = true;
@@ -196,7 +158,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
       loadTimeData.getBoolean('isGlicWebActuationAvailable');
 
   private eventTracker_: EventTracker = new EventTracker();
-  private historyClustersViewStartTime_: Date|null = null;
   private lastRecordedSelectedPageHistogramValue_: HistoryPageViewHistogram =
       HistoryPageViewHistogram.END;
 
@@ -214,8 +175,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
     this.eventTracker_.add(document, 'auxclick', onDocumentClick);
     this.eventTracker_.add(
         document, 'keydown', (e: Event) => this.onKeyDown_(e as KeyboardEvent));
-    this.eventTracker_.add(
-        document, 'visibilitychange', this.onVisibilityChange_.bind(this));
     this.eventTracker_.add(
         document, 'record-history-link-click',
         this.onRecordHistoryLinkClick_.bind(this));
@@ -240,30 +199,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
     this.eventTracker_.removeAll();
   }
 
-  override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
-    const changedPrivateProperties =
-        changedProperties as Map<PropertyKey, unknown>;
-    if (changedPrivateProperties.has('historyClustersEnabled_') ||
-        changedPrivateProperties.has('historyClustersVisible_')) {
-      this.showHistoryClusters_ =
-          this.historyClustersEnabled_ && this.historyClustersVisible_;
-    }
-
-    if (changedPrivateProperties.has('showHistoryClusters_')) {
-      this.showTabs_ = this.showHistoryClusters_;
-    }
-
-    if (changedPrivateProperties.has('selectedTab_')) {
-      this.lastSelectedTab_ = this.selectedTab_;
-      // Change in the currently selected tab requires change in the currently
-      // selected page.
-      if (!this.selectedPage_ || TABBED_PAGES.includes(this.selectedPage_)) {
-        this.selectedPage_ = TABBED_PAGES[this.selectedTab_]!;
-      }
-    }
-  }
-
   override firstUpdated(changedProperties: PropertyValues<this>) {
     super.firstUpdated(changedProperties);
     this.addEventListener('cr-toolbar-menu-click', this.onCrToolbarMenuClick_);
@@ -279,10 +214,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
     return this.scrollTarget_;
   }
 
-  protected getShowResultsByGroup_(): boolean {
-    return this.selectedPage_ === Page.HISTORY_CLUSTERS;
-  }
-
   protected getShowHistoryList_(): boolean {
     return this.selectedPage_ === Page.HISTORY;
   }
@@ -291,24 +222,13 @@ export class HistoryAppElement extends HistoryAppElementBase {
     super.updated(changedProperties);
     const changedPrivateProperties =
         changedProperties as Map<PropertyKey, unknown>;
-    if (changedPrivateProperties.has('selectedTab_')) {
-      BrowserProxyImpl.getInstance().handler.setLastSelectedTab(
-          this.selectedTab_);
-    }
-
     if (changedPrivateProperties.has('selectedPage_')) {
-      this.selectedPageChanged_(
-          changedPrivateProperties.get('selectedPage_') as string);
+      this.selectedPageChanged_();
     }
 
     if (changedPrivateProperties.has('hasDrawer_')) {
       this.hasDrawerChanged_();
     }
-  }
-
-  protected historyClustersSelected_(): boolean {
-    return this.selectedPage_ === Page.HISTORY_CLUSTERS &&
-        this.showHistoryClusters_;
   }
 
   private onFirstRender_() {
@@ -391,21 +311,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
     }
   }
 
-  private onVisibilityChange_() {
-    if (this.selectedPage_ !== Page.HISTORY_CLUSTERS) {
-      return;
-    }
-
-    if (document.visibilityState === 'hidden') {
-      this.recordHistoryClustersDuration_();
-    } else if (
-        document.visibilityState === 'visible' &&
-        this.historyClustersViewStartTime_ === null) {
-      // Restart the timer if the user switches back to the History tab.
-      this.historyClustersViewStartTime_ = new Date();
-    }
-  }
-
   private onRecordHistoryLinkClick_(
       e: CustomEvent<{resultType: HistoryResultType, index: number}>) {
     // All of the above code only applies to History search results, not the
@@ -461,8 +366,7 @@ export class HistoryAppElement extends HistoryAppElementBase {
    * @return Whether the command was actually triggered.
    */
   private onSelectAllCommand_(): boolean {
-    if (this.$.toolbar.searchField.isSearchFocused() ||
-        this.historyClustersSelected_()) {
+    if (this.$.toolbar.searchField.isSearchFocused()) {
       return false;
     }
     this.selectOrUnselectAll();
@@ -485,27 +389,9 @@ export class HistoryAppElement extends HistoryAppElementBase {
         this.queryState_.searchTerm !== '';
   }
 
-  private updateTabsContentPage_() {
-    this.tabsContentPage_ =
-        (this.selectedPage_ === Page.HISTORY_CLUSTERS &&
-         this.historyClustersEnabled_ && this.historyClustersVisible_) ?
-        Page.HISTORY_CLUSTERS :
-        Page.HISTORY;
-  }
-
-  private selectedPageChanged_(oldPage: string) {
-    this.updateTabsContentPage_();
+  private selectedPageChanged_() {
     this.unselectAll();
     this.historyViewChanged_();
-    this.maybeUpdateSelectedHistoryTab_();
-
-    if (oldPage === Page.HISTORY_CLUSTERS &&
-        this.selectedPage_ !== Page.HISTORY_CLUSTERS) {
-      this.recordHistoryClustersDuration_();
-    }
-    if (this.selectedPage_ === Page.HISTORY_CLUSTERS) {
-      this.historyClustersViewStartTime_ = new Date();
-    }
   }
 
   protected onContentIronSelect_() {
@@ -532,28 +418,8 @@ export class HistoryAppElement extends HistoryAppElementBase {
     }
   }
 
-  private maybeUpdateSelectedHistoryTab_() {
-    // Change in the currently selected page may require change in the currently
-    // selected tab.
-    if (TABBED_PAGES.includes(this.selectedPage_)) {
-      this.selectedTab_ = TABBED_PAGES.indexOf(this.selectedPage_);
-    }
-  }
-
   private historyViewChanged_() {
     this.recordHistoryPageView_();
-  }
-
-  // Records the history clusters page duration.
-  private recordHistoryClustersDuration_() {
-    assert(this.historyClustersViewStartTime_ !== null);
-
-    const duration =
-        new Date().getTime() - this.historyClustersViewStartTime_.getTime();
-    BrowserProxyImpl.getInstance().recordLongTime(
-        'History.Clusters.WebUISessionDuration', duration);
-
-    this.historyClustersViewStartTime_ = null;
   }
 
   private hasDrawerChanged_() {
@@ -571,15 +437,7 @@ export class HistoryAppElement extends HistoryAppElementBase {
   }
 
   private recordHistoryPageView_() {
-    let histogramValue = HistoryPageViewHistogram.END;
-    switch (this.selectedPage_) {
-      case Page.HISTORY_CLUSTERS:
-        histogramValue = HistoryPageViewHistogram.JOURNEYS;
-        break;
-      default:
-        histogramValue = HistoryPageViewHistogram.HISTORY;
-        break;
-    }
+    const histogramValue = HistoryPageViewHistogram.HISTORY;
 
     // Avoid double-recording the same page consecutively.
     if (histogramValue === this.lastRecordedSelectedPageHistogramValue_) {
@@ -622,18 +480,6 @@ export class HistoryAppElement extends HistoryAppElementBase {
     this.pendingDelete_ = e.detail.value;
   }
 
-  protected onTabsSelectedChanged_(e: CustomEvent<{value: number}>) {
-    this.onSelectedTabChanged_(e);
-  }
-
-  protected onSelectedTabChanged_(e: CustomEvent<{value: number}>) {
-    this.selectedTab_ = e.detail.value;
-  }
-
-  protected onHistoryClustersVisibleChanged_(e: CustomEvent<{value: boolean}>) {
-    this.historyClustersVisible_ = e.detail.value;
-  }
-
   protected onFilterChanged_(
       e: CustomEvent<{userVisits: boolean, actorVisits: boolean}>) {
     this.includeUserVisits_ = e.detail.userVisits;
@@ -648,7 +494,7 @@ export class HistoryAppElement extends HistoryAppElementBase {
 
   protected showFilterChips_(): boolean {
     return this.isBrowsingHistoryActorIntegrationM3Enabled_ &&
-        this.isGlicWebActuationAvailable_ && !this.getShowResultsByGroup_();
+        this.isGlicWebActuationAvailable_;
   }
 
   // TODO(crub.com/509908129): Add static stylesheet in history.html

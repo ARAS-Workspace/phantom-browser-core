@@ -17,7 +17,6 @@ export function getHtml(this: HistoryAppElement) {
     <history-router id="router"
         .selectedPage="${this.selectedPage_}"
         .queryState="${this.queryState_}"
-        .lastSelectedTab="${this.lastSelectedTab_}"
         @selected-page-changed="${this.onSelectedPageChanged_}">
     </history-router>
     <history-toolbar id="toolbar"
@@ -33,25 +32,12 @@ export function getHtml(this: HistoryAppElement) {
       <history-side-bar id="contentSideBar"
           .selectedPage="${this.selectedPage_}"
           @selected-page-changed="${this.onSelectedPageChanged_}"
-          .selectedTab="${this.selectedTab_}"
-          @selected-tab-changed="${this.onSelectedTabChanged_}"
-          ?history-clusters-enabled="${this.historyClustersEnabled_}"
-          ?history-clusters-visible="${this.historyClustersVisible_}"
-          @history-clusters-visible-changed="${this.onHistoryClustersVisibleChanged_}"
           ?hidden="${this.hasDrawer_}">
       </history-side-bar>
       <cr-page-selector id="content" attr-for-selected="path"
           selected="history"
           @iron-select="${this.onContentIronSelect_}">
         <div id="tabsContainer" path="history">
-          ${this.showTabs_ ? html`
-            <div id="tabs">
-              <cr-tabs .tabNames="${this.tabsNames_}"
-                  .tabIcons="${this.tabsIcons_}"
-                  selected="${this.selectedTab_}"
-                  @selected-changed="${this.onTabsSelectedChanged_}">
-              </cr-tabs>
-            </div>` : ''}
           ${this.showFilterChips_() ? html`
             <history-filter-chips
                 id="historyFilterChips"
@@ -61,9 +47,9 @@ export function getHtml(this: HistoryAppElement) {
             </history-filter-chips>
           ` : ''}
           <div id="tabsScrollContainer" class="cr-scrollable">
-            <div class="cr-scrollable-top-shadow" ?hidden="${this.showTabs_}"></div>
+            <div class="cr-scrollable-top-shadow"></div>
             <cr-page-selector id="tabsContent" attr-for-selected="path"
-                selected="${this.tabsContentPage_}"
+                selected="history"
                 @iron-select="${this.onTabsContentIronSelect_}">
               <history-list id="history" .queryState="${this.queryState_}"
                   ?is-active="${this.getShowHistoryList_()}"
@@ -73,13 +59,6 @@ export function getHtml(this: HistoryAppElement) {
                   path="history"
                   .scrollTarget="${this.scrollTarget_}">
               </history-list>
-              ${this.historyClustersSelected_() ? html`
-                <history-clusters id="history-clusters"
-                    ?is-active="${this.getShowResultsByGroup_()}"
-                    .query="${this.queryState_.searchTerm}"
-                    path="grouped"
-                    .scrollTarget="${this.scrollTarget_}">
-                </history-clusters>`: ''}
             </cr-page-selector>
           </div>
         </div>
@@ -90,12 +69,7 @@ export function getHtml(this: HistoryAppElement) {
       <cr-drawer heading="$i18n{title}" align="$i18n{textdirection}">
         <history-side-bar id="drawer-side-bar" slot="body"
             .selectedPage="${this.selectedPage_}"
-            @selected-page-changed="${this.onSelectedPageChanged_}"
-            .selectedTab="${this.selectedTab_}"
-            @selected-tab-changed="${this.onSelectedTabChanged_}"
-            ?history-clusters-enabled="${this.historyClustersEnabled_}"
-            ?history-clusters-visible="${this.historyClustersVisible_}"
-            @history-clusters-visible-changed="${this.onHistoryClustersVisibleChanged_}">
+            @selected-page-changed="${this.onSelectedPageChanged_}">
         </history-side-bar>
       </cr-drawer>`}'>
     </cr-lazy-render-lit>

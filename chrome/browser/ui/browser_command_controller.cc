@@ -1061,10 +1061,6 @@ void BrowserCommandController::HandleCommandWithDisposition(
     case IDC_SHOW_HISTORY:
       ShowHistory(webui::GetBrowserForOpeningWebUi(browser_));
       break;
-    case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
-      browser_->GetFeatures().side_panel_ui()->Show(
-          SidePanelEntryId::kHistoryClusters, SidePanelOpenTrigger::kAppMenu);
-      break;
     case IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL:
       browser_->GetFeatures().side_panel_ui()->Show(
           SidePanelEntryId::kTabsFromOtherDevices,
@@ -1492,9 +1488,6 @@ void BrowserCommandController::InitCommandState() {
   command_updater_->UpdateCommandEnabled(kProfileMenuId, true);
   command_updater_->UpdateCommandEnabled(
       IDC_SHOW_HISTORY, (!guest_session && !profile()->IsSystemProfile()));
-  command_updater_->UpdateCommandEnabled(
-      IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-      (!guest_session && !profile()->IsSystemProfile()));
   command_updater_->UpdateCommandEnabled(
       IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
       TabsFromOtherDevicesSidePanelCoordinator::IsSupported(profile()));

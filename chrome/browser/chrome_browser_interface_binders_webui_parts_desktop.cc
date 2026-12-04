@@ -7,9 +7,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/chrome_browser_interface_binders_webui_parts.h"
-#include "chrome/browser/history_clusters/history_clusters_service_factory.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
 #include "chrome/browser/ui/webui/color_pipeline_internals/color_pipeline_internals_ui.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons.mojom.h"
@@ -35,8 +33,6 @@
 #include "chrome/browser/ui/webui/side_panel/comments/comments_side_panel_ui.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome.mojom.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_ui.h"
-#include "chrome/browser/ui/webui/side_panel/history/history_side_panel_ui.h"
-#include "chrome/browser/ui/webui/side_panel/history_clusters/history_clusters_side_panel_ui.h"
 #include "chrome/browser/ui/webui/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_ui.h"
 #include "chrome/browser/ui/webui/tab_search/tab_search.mojom.h"
 #include "chrome/browser/ui/webui/tab_search/tab_search_ui.h"
@@ -53,7 +49,6 @@
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api.mojom.h"
 #include "components/data_sharing/public/features.h"
 #include "components/guest_contents/common/guest_contents.mojom.h"
-#include "components/history_clusters/core/history_clusters_service.h"
 #include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/page_image_service/mojom/page_image_service.mojom.h"
@@ -74,7 +69,6 @@
 #include "ui/webui/resources/cr_components/help_bubble/custom_help_bubble.mojom.h"
 #include "ui/webui/resources/cr_components/history/foreign_sessions.mojom.h"
 #include "ui/webui/resources/cr_components/history/history.mojom.h"
-#include "ui/webui/resources/cr_components/history_clusters/history_clusters.mojom.h"
 #include "ui/webui/resources/cr_components/most_visited/most_visited.mojom.h"
 #include "ui/webui/resources/cr_components/theme_color_picker/theme_color_picker.mojom.h"
 
@@ -123,13 +117,8 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
   RegisterWebUIControllerInterfaceBinder<downloads::mojom::PageHandlerFactory,
                                          DownloadsUI>(map);
 
-  if (HistorySidePanelCoordinator::IsSupported()) {
-    RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandler,
-                                           HistorySidePanelUI, HistoryUI>(map);
-  } else {
-    RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandler,
-                                           HistoryUI>(map);
-  }
+  RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandler,
+                                         HistoryUI>(map);
   if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(
           Profile::FromBrowserContext(
               render_frame_host->GetBrowserContext()))) {
@@ -141,31 +130,9 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
   RegisterWebUIControllerInterfaceBinder<
       infobar_internals::mojom::PageHandlerFactory, InfoBarInternalsUI>(map);
 
-  auto* history_clusters_service =
-      HistoryClustersServiceFactory::GetForBrowserContext(
-          render_frame_host->GetProcess()->GetBrowserContext());
-  if (history_clusters_service &&
-      history_clusters_service->is_journeys_feature_flag_enabled()) {
-    if (HistorySidePanelCoordinator::IsSupported()) {
-      RegisterWebUIControllerInterfaceBinder<
-          history_clusters::mojom::PageHandlerFactory, HistoryUI,
-          HistorySidePanelUI>(map);
-    } else {
-      RegisterWebUIControllerInterfaceBinder<
-          history_clusters::mojom::PageHandlerFactory, HistoryUI,
-          HistoryClustersSidePanelUI>(map);
-    }
-  }
-
-  if (HistorySidePanelCoordinator::IsSupported()) {
-    RegisterWebUIControllerInterfaceBinder<
-        page_image_service::mojom::PageImageServiceHandler, HistoryUI,
-        HistorySidePanelUI, BookmarksSidePanelUI>(map);
-  } else {
-    RegisterWebUIControllerInterfaceBinder<
-        page_image_service::mojom::PageImageServiceHandler, HistoryUI,
-        HistoryClustersSidePanelUI, BookmarksSidePanelUI>(map);
-  }
+  RegisterWebUIControllerInterfaceBinder<
+      page_image_service::mojom::PageImageServiceHandler, BookmarksSidePanelUI>(
+      map);
 
   RegisterWebUIControllerInterfaceBinder<searchbox::mojom::PageHandlerFactory,
                                          OmniboxPopupUI, OmniboxEverywhereUI>(

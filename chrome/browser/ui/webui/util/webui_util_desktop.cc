@@ -52,8 +52,6 @@ const std::string_view* GetWebUIMetricsHostname(const GURL& webui_url) {
            "CustomizeChromeSidePanel"},
           {chrome::kChromeUIDownloadsHost, "Downloads"},
           {chrome::kChromeUIHistoryHost, "History"},
-          {chrome::kChromeUIHistoryClustersSidePanelHost,
-           "HistoryClustersSidePanel"},
           {chrome::kChromeUINewTabPageThirdPartyHost, "NewTabPageThirdParty"},
           {content::kChromeUIResourcesHost, "Resources"},
           {chrome::kChromeUISettingsHost, "Settings"},

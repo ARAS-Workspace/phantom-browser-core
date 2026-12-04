@@ -55,9 +55,6 @@ WebUIPinnedToolbarActionsTestBase::WebUIPinnedToolbarActionsTestBase()
                kShowPaymentsBubbleOrPage},
           {kActionSidePanelShowBookmarks,
            toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowBookmarks},
-          {kActionSidePanelShowHistoryCluster,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowHistoryCluster},
           {kActionShowDownloads,
            toolbar_ui_api::mojom::PinnedToolbarAction::kShowDownloads},
           {kActionClearBrowsingData,

@@ -6,7 +6,6 @@ import 'chrome://history/history.js';
 
 import type {HistoryAppElement, HistorySideBarElement} from 'chrome://history/history.js';
 import {BrowserProxyImpl, CrRouter} from 'chrome://history/history.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -17,12 +16,6 @@ import {navigateTo} from './test_util.js';
 suite('routing-test', function() {
   let app: HistoryAppElement;
   let sidebar: HistorySideBarElement;
-
-  suiteSetup(() => {
-    loadTimeData.overrideValues({
-      isHistoryClustersEnabled: false,
-    });
-  });
 
   setup(function() {
     window.history.replaceState({}, '', '/');

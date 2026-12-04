@@ -55,7 +55,6 @@
 #include "components/history/core/browser/features.h"
 #include "components/history_clusters/core/config.h"
 #include "components/history_clusters/core/features.h"
-#include "components/history_clusters/core/history_clusters_prefs.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/prefs/pref_service.h"
 #include "components/query_parser/snippet.h"
@@ -418,11 +417,6 @@ void BrowsingHistoryHandler::TurnOnHistorySync() {
 void BrowsingHistoryHandler::RemoveBookmark(const std::string& url) {
   BookmarkModel* model = BookmarkModelFactory::GetForBrowserContext(profile_);
   bookmarks::RemoveAllBookmarks(model, GURL(url), FROM_HERE);
-}
-//
-void BrowsingHistoryHandler::SetLastSelectedTab(const int last_tab) {
-  profile_->GetPrefs()->SetInteger(history_clusters::prefs::kLastSelectedTab,
-                                   last_tab);
 }
 
 void BrowsingHistoryHandler::OnQueryComplete(

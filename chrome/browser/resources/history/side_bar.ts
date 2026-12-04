@@ -12,11 +12,10 @@ import '/strings.m.js';
 
 import type {CrMenuSelectorElement} from 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {BrowserProxyImpl} from './browser_proxy.js';
-import {Page, TABBED_PAGES} from './router.js';
+import {Page} from './router.js';
 import {getCss} from './side_bar.css.js';
 import {getHtml} from './side_bar.html.js';
 
@@ -42,51 +41,22 @@ export class HistorySideBarElement extends CrLitElement {
 
   static override get properties() {
     return {
-      historyClustersEnabled: {type: Boolean},
-
-      historyClustersVisible: {
-        type: Boolean,
-        notify: true,
-      },
-
       /* The id of the currently selected page. */
       selectedPage: {
         type: String,
         notify: true,
       },
 
-      /* The index of the currently selected tab. */
-      selectedTab: {
-        type: Number,
-        notify: true,
-      },
-
       guestSession_: {type: Boolean},
-
-      showHistoryClusters_: {type: Boolean},
     };
   }
 
-  accessor historyClustersEnabled: boolean = false;
-  accessor historyClustersVisible: boolean = false;
   accessor selectedPage: string = '';
-  accessor selectedTab: number = -1;
   protected accessor guestSession_ = loadTimeData.getBoolean('isGuestSession');
-  private accessor showHistoryClusters_: boolean = false;
 
   override connectedCallback() {
     super.connectedCallback();
     this.addEventListener('keydown', e => this.onKeydown_(e));
-  }
-
-  override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
-
-    if (changedProperties.has('historyClustersEnabled') ||
-        changedProperties.has('historyClustersVisible')) {
-      this.showHistoryClusters_ =
-          this.historyClustersEnabled && this.historyClustersVisible;
-    }
   }
 
   private onKeydown_(e: KeyboardEvent) {
@@ -122,25 +92,17 @@ export class HistorySideBarElement extends CrLitElement {
   }
 
   /**
-   * @returns The url to navigate to when the history menu item is clicked. It
-   *     reflects the currently selected tab.
+   * @returns The url to navigate to when the history menu item is clicked.
    */
   protected getHistoryItemHref_(): string {
-    return this.showHistoryClusters_ &&
-            TABBED_PAGES[this.selectedTab] === Page.HISTORY_CLUSTERS ?
-        '/' + Page.HISTORY_CLUSTERS :
-        '/';
+    return '/';
   }
 
   /**
-   * @returns The path that determines if the history menu item is selected. It
-   *     reflects the currently selected tab.
+   * @returns The path that determines if the history menu item is selected.
    */
   protected getHistoryItemPath_(): string {
-    return this.showHistoryClusters_ &&
-            TABBED_PAGES[this.selectedTab] === Page.HISTORY_CLUSTERS ?
-        Page.HISTORY_CLUSTERS :
-        Page.HISTORY;
+    return Page.HISTORY;
   }
 }
 

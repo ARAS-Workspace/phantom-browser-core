@@ -42,8 +42,6 @@ MojoActionForChromeAction(actions::ActionId action_id) {
   switch (action_id) {
     case kActionSidePanelShowBookmarks:
       return side_panel::customize_chrome::mojom::ActionId::kShowBookmarks;
-    case kActionSidePanelShowHistoryCluster:
-      return side_panel::customize_chrome::mojom::ActionId::kShowHistoryCluster;
     case kActionSidePanelShowReadAnything:
       return side_panel::customize_chrome::mojom::ActionId::kShowReadAnything;
     case kActionSidePanelShowReadingList:
@@ -100,8 +98,6 @@ std::optional<actions::ActionId> ChromeActionForMojoAction(
   switch (action_id) {
     case side_panel::customize_chrome::mojom::ActionId::kShowBookmarks:
       return kActionSidePanelShowBookmarks;
-    case side_panel::customize_chrome::mojom::ActionId::kShowHistoryCluster:
-      return kActionSidePanelShowHistoryCluster;
     case side_panel::customize_chrome::mojom::ActionId::kShowReadAnything:
       return kActionSidePanelShowReadAnything;
     case side_panel::customize_chrome::mojom::ActionId::kShowReadingList:
@@ -309,8 +305,6 @@ void CustomizeToolbarHandler::ListActions(ListActionsCallback callback) {
   add_action(kActionSidePanelShowBookmarks,
              side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
   add_action(kActionSidePanelShowTabsFromOtherDevices,
-             side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
-  add_action(kActionSidePanelShowHistoryCluster,
              side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
   add_action(kActionShowDownloads,
              side_panel::customize_chrome::mojom::CategoryId::kYourChrome);

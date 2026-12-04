@@ -10,7 +10,6 @@
 #include "base/containers/fixed_flat_set.h"
 #include "base/no_destructor.h"
 #include "build/build_config.h"
-#include "components/history_clusters/history_clusters_internals/webui/url_constants.h"
 #include "device/vr/buildflags/buildflags.h"
 #include "extensions/buildflags/buildflags.h"
 #include "third_party/blink/public/common/chrome_debug_urls.h"
@@ -34,7 +33,6 @@ base::span<const base::cstring_view> ChromeURLHosts() {
       kChromeUIDownloadInternalsHost,
       kChromeUIFlagsHost,
       kChromeUIHistoryHost,
-      history_clusters_internals::kChromeUIHistoryClustersInternalsHost,
       kChromeUIInterstitialHost,
       kChromeUILocalStateHost,
       kChromeUIMediaEngagementHost,

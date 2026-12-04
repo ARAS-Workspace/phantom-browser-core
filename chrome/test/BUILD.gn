@@ -1422,7 +1422,6 @@ test("browser_tests") {
     "//ui/webui",
     "//ui/webui:buildflags",
     "//ui/webui:test_support",
-    "//ui/webui/resources/cr_components/history_clusters:mojo_bindings",
   ]
 
   # TODO(crbug.com/428666921): Remove this dependency when

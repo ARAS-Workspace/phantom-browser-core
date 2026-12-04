@@ -194,10 +194,6 @@ interface PageHandler {
   // Removes bookmark for a given url.
   RemoveBookmark(string url);
 
-  // Sets last selected tab so user returns to most recently used tab upon
-  // revisiting the history page.
-  SetLastSelectedTab(int32 last_tab);
-
   // Notify the backend that the side panel UI is ready to be shown.
   ShowSidePanelUI();
 

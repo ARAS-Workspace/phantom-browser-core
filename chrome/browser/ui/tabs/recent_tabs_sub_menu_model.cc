@@ -43,7 +43,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/favicon_base/favicon_types.h"
@@ -290,16 +289,10 @@ bool RecentTabsSubMenuModel::ExecuteCustomCommand(int command_id,
                                                   int event_flags) {
   // Supported custom commands.
   static constexpr auto custom_commands = base::MakeFixedFlatSet<int>(
-      {IDC_SHOW_HISTORY, IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-       IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+      {IDC_SHOW_HISTORY, IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
        IDC_RECENT_TABS_LOGIN_FOR_DEVICE_TABS, IDC_RECENT_TABS_SEE_DEVICE_TABS});
 
   if (!custom_commands.contains(command_id)) {
-    return false;
-  }
-  if (command_id == IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL &&
-      !HistoryClustersSidePanelCoordinator::IsSupported(
-          browser_->GetProfile())) {
     return false;
   }
   if (command_id == IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL &&
@@ -314,8 +307,7 @@ bool RecentTabsSubMenuModel::ExecuteCustomCommand(int command_id,
     LogWrenchMenuAction(MENU_ACTION_SHOW_HISTORY);
   }
 
-  if (command_id == IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL ||
-      command_id == IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL ||
+  if (command_id == IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL ||
       command_id == IDC_SHOW_HISTORY) {
     actions::ActionInvocationContext context =
         actions::ActionInvocationContext::Builder()
@@ -436,16 +428,6 @@ void RecentTabsSubMenuModel::Build() {
                      ? vector_icons::kHistoryIcon
                      : vector_icons::kHistoryChromeRefreshOldIcon);
   if (browser_->GetFeatures().side_panel_ui()) {
-    if (HistoryClustersSidePanelCoordinator::IsSupported(
-            browser_->GetProfile())) {
-      InsertItemWithStringIdAt(next_command_id++,
-                               IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-                               IDS_HISTORY_CLUSTERS_SHOW_SIDE_PANEL);
-      SetCommandIcon(this, IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-                     features::IsRoundedIconsEnabled()
-                         ? vector_icons::kHistoryIcon
-                         : vector_icons::kHistoryChromeRefreshOldIcon);
-    }
     if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(
             browser_->GetProfile())) {
       InsertItemWithStringIdAt(next_command_id++,

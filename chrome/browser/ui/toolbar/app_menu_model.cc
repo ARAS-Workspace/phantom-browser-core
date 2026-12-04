@@ -1060,7 +1060,6 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
 
   switch (command_id) {
     case IDC_SHOW_BOOKMARK_SIDE_PANEL:
-    case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
     case IDC_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL: {
       actions::ActionInvocationContext context =
           actions::ActionInvocationContext::Builder()
@@ -1335,13 +1334,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
             "WrenchMenu.TimeToAction.ProfilingEnabled", delta);
       }
       LogMenuAction(MENU_ACTION_PROFILING_ENABLED);
-      break;
-    case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.ShowHistoryClustersSidePanel", delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_HISTORY_CLUSTER_SIDE_PANEL);
       break;
     case IDC_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL:
       if (!uma_action_recorded_) {

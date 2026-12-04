@@ -78,8 +78,6 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
 
   void RemoveBookmark(const std::string& url) override;
 
-  void SetLastSelectedTab(const int last_tab) override;
-
   // BrowsingHistoryDriver implementation.
   void OnQueryComplete(
       const std::vector<history::BrowsingHistoryService::HistoryEntry>& results,
