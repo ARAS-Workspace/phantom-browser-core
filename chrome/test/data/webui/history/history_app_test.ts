@@ -101,26 +101,6 @@ suite('HistoryFilterChipsVisibility', function() {
     assertTrue(event.detail.includeActorVisits);
     assertEquals('', event.detail.search);
   });
-
-  test('HidesFilterChipsOnGroupedView', async () => {
-    loadTimeData.overrideValues({
-      isBrowsingHistoryActorIntegrationM3Enabled: true,
-      isGlicWebActuationAvailable: true,
-    });
-    await createPage();
-
-    assertTrue(isChildVisible(element, '#historyFilterChips'));
-
-    element.$.router.selectedPage = 'grouped';
-    await microtasksFinished();
-
-    // Should be hidden for grouped view.
-    assertFalse(isChildVisible(element, '#historyFilterChips'));
-
-    element.$.router.selectedPage = 'history';
-    await microtasksFinished();
-    assertTrue(isChildVisible(element, '#historyFilterChips'));
-  });
 });
 
 suite('WebuiRefresh2026', function() {

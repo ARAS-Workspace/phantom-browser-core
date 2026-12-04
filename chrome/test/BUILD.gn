@@ -1585,7 +1585,6 @@ test("browser_tests") {
     "../browser/ui/views/frame/vertical_tab_strip_region_view_browsertest.cc",
     "../browser/ui/views/incognito_clear_browsing_data_dialog_browsertest.cc",
     "../browser/ui/views/infobars/confirm_infobar_custom_layout_browsertest.cc",
-    "../browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_coordinator_browsertest.cc",
     "../browser/ui/views/side_panel/side_panel_coordinator_browsertest.cc",
     "../browser/ui/views/side_panel/side_panel_web_ui_view_browsertest.cc",
     "../browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_browsertest.cc",

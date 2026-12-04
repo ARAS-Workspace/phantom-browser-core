@@ -7,7 +7,6 @@
 #include "content/public/test/browser_test.h"
 
 #include "chrome/browser/browser_features.h"
-#include "components/history_clusters/core/features.h"
 
 typedef WebUIMochaBrowserTest CrComponentsTest;
 
@@ -29,11 +28,6 @@ IN_PROC_BROWSER_TEST_F(CrComponentsTest, HelpBubbleMixin) {
 IN_PROC_BROWSER_TEST_F(CrComponentsTest, HelpBubble) {
   set_test_loader_host(chrome::kChromeUIHistoryHost);
   RunTest("cr_components/help_bubble/help_bubble_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(CrComponentsTest, HorizontalCarousel) {
-  RunTest("cr_components/history_clusters/horizontal_carousel_test.js",
-          "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(CrComponentsTest, ManagedDialog) {
@@ -92,33 +86,6 @@ IN_PROC_BROWSER_TEST_F(CrComponentsSearchboxTest, SearchboxMixinTest) {
 IN_PROC_BROWSER_TEST_F(CrComponentsSearchboxTest, SearchboxUtilsTest) {
   set_test_loader_host(chrome::kChromeUIOmniboxPopupHost);
   RunTest("cr_components/searchbox/searchbox_utils_test.js", "mocha.run()");
-}
-
-class CrComponentsHistoryClustersTest : public WebUIMochaBrowserTest {
- protected:
-  CrComponentsHistoryClustersTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        history_clusters::internal::kJourneysImages);
-    set_test_loader_host(chrome::kChromeUIHistoryHost);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-// TODO(crbug.com/390550686): Test is flaky.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
-#define MAYBE_All DISABLED_All
-#else
-#define MAYBE_All All
-#endif
-IN_PROC_BROWSER_TEST_F(CrComponentsHistoryClustersTest, MAYBE_All) {
-  RunTest("cr_components/history_clusters/history_clusters_test.js",
-          "runMochaSuite('HistoryClustersTest')");
-}
-
-IN_PROC_BROWSER_TEST_F(CrComponentsHistoryClustersTest, Cluster) {
-  RunTest("cr_components/history_clusters/cluster_test.js", "mocha.run()");
 }
 
 class CrComponentsMostVisitedTest : public WebUIMochaBrowserTest {

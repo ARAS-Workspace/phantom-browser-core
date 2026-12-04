@@ -335,31 +335,6 @@ IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
                   true));
 }
 
-// Verify that we can open the history cluster side panel from the app menu.
-IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
-                       OpenHistoryClusterSidePanel) {
-  auto* const registry = SidePanelRegistry::From(browser());
-  registry->Deregister(
-      SidePanelEntry::Key(SidePanelEntry::Id::kHistoryClusters));
-  registry->Register(std::make_unique<SidePanelEntry>(
-      SidePanelEntry::Key(SidePanelEntry::Id::kHistoryClusters),
-      base::BindRepeating(
-          [](SidePanelEntryScope&) { return std::make_unique<views::View>(); }),
-      /*default_content_width_callback=*/base::NullCallback()));
-
-  chrome::ExecuteCommandWithContext(
-      browser(), IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-      actions::ActionInvocationContext::Builder()
-          .SetProperty(
-              kSidePanelOpenTriggerKey,
-              static_cast<std::underlying_type_t<SidePanelOpenTrigger>>(
-                  SidePanelOpenTrigger::kAppMenu))
-          .Build());
-
-  EXPECT_TRUE(browser()->GetFeatures().side_panel_ui()->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kHistoryClusters)));
-}
-
 IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
                        PanelPinnedStateUpdatesOnPinButtonPress) {
   RunTestSequence(

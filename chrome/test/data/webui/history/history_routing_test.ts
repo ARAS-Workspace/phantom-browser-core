@@ -5,184 +5,22 @@
 import 'chrome://history/history.js';
 
 import type {HistoryAppElement, HistorySideBarElement} from 'chrome://history/history.js';
-import {BrowserProxyImpl, CrRouter, historyClustersBrowserProxyFactory, MetricsProxyImpl, PageHandlerRemote as HistoryClustersPageHandlerRemote} from 'chrome://history/history.js';
+import {BrowserProxyImpl, CrRouter} from 'chrome://history/history.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertEquals} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {TestMock} from 'chrome://webui-test/test_mock.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
-import {TestMetricsProxy} from './history_clusters/utils.js';
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
 import {navigateTo} from './test_util.js';
 
-[true, false].forEach(isHistoryClustersEnabled => {
-  const suitSuffix = isHistoryClustersEnabled ? 'enabled' : 'disabled';
-  suite(`routing-test-with-history-clusters-${suitSuffix}`, function() {
-    let app: HistoryAppElement;
-    let sidebar: HistorySideBarElement;
-    let testProxy: TestHistoryBrowserProxy;
-    let testMetricsProxy: TestMetricsProxy;
-
-    suiteSetup(() => {
-      loadTimeData.overrideValues({
-        disableHistoryClusters: 'Disable',
-        enableHistoryClusters: 'Enable',
-        isHistoryClustersEnabled,
-        isHistoryClustersVisible: true,
-      });
-    });
-
-    setup(function() {
-      window.history.replaceState({}, '', '/');
-      document.body.innerHTML = window.trustedTypes!.emptyHTML;
-      CrRouter.resetForTesting();
-      const clustersHandler =
-          TestMock.fromClass(HistoryClustersPageHandlerRemote);
-      const {instance} =
-          historyClustersBrowserProxyFactory.createForTest(clustersHandler);
-      historyClustersBrowserProxyFactory.setInstance(instance);
-      testProxy = new TestHistoryBrowserProxy();
-      BrowserProxyImpl.setInstance(testProxy);
-      testMetricsProxy = new TestMetricsProxy();
-      MetricsProxyImpl.setInstance(testMetricsProxy);
-      app = document.createElement('history-app');
-      document.body.appendChild(app);
-
-      assertEquals('chrome://history/', window.location.href);
-      sidebar = app.$.contentSideBar;
-      return microtasksFinished();
-    });
-
-    test('routing to /grouped may change active view', async () => {
-      assertEquals('history', app.$.content.selected);
-      assertEquals(
-          app.shadowRoot.querySelector('#history'),
-          app.$.tabsContent.selectedItem);
-
-      navigateTo('/grouped', app);
-      await microtasksFinished();
-
-      assertEquals('chrome://history/grouped', window.location.href);
-      await microtasksFinished();
-      assertEquals('history', app.$.content.selected);
-      assertEquals(
-          !!app.shadowRoot.querySelector('#history-clusters'),
-          isHistoryClustersEnabled);
-      assertEquals(
-          isHistoryClustersEnabled ?
-              app.shadowRoot.querySelector('#history-clusters') :
-              app.shadowRoot.querySelector('#history'),
-          app.$.tabsContent.selectedItem);
-    });
-
-    test('routing to /grouped may update sidebar menu item', async function() {
-      assertEquals('chrome://history/', sidebar.$.history.href);
-      assertEquals('history', sidebar.$.history.getAttribute('path'));
-
-      navigateTo('/grouped', app);
-      await microtasksFinished();
-      // Currently selected history view is preserved in sidebar menu item.
-      assertEquals(
-          isHistoryClustersEnabled ? 'chrome://history/grouped' :
-                                     'chrome://history/',
-          sidebar.$.history.href);
-      assertEquals(
-          isHistoryClustersEnabled ? 'grouped' : 'history',
-          sidebar.$.history.getAttribute('path'));
-    });
-
-    test('route updates from tabs and sidebar menu items', async function() {
-      assertEquals('history', sidebar.$.menu.selected);
-      assertEquals('chrome://history/', window.location.href);
-
-      // Currently selected history view is preserved in sidebar menu item.
-      keyDownOn(sidebar.$.history, 0, [], ' ');
-      await microtasksFinished();
-      assertEquals('history', sidebar.$.menu.selected);
-      assertEquals('chrome://history/', window.location.href);
-
-      const historyTabs = app.shadowRoot.querySelector('cr-tabs');
-      assertEquals(!!historyTabs, isHistoryClustersEnabled);
-
-      if (isHistoryClustersEnabled) {
-        assertTrue(!!historyTabs);
-        historyTabs.selected = 1;
-        await microtasksFinished();
-        assertEquals('grouped', sidebar.$.menu.selected);
-        assertEquals('chrome://history/grouped', window.location.href);
-
-        // Currently selected history view is preserved in sidebar menu item.
-        keyDownOn(sidebar.$.history, 0, [], ' ');
-        await microtasksFinished();
-        assertEquals('grouped', sidebar.$.menu.selected);
-        assertEquals('chrome://history/grouped', window.location.href);
-
-        historyTabs.selected = 0;
-        await microtasksFinished();
-        assertEquals('history', sidebar.$.menu.selected);
-        assertEquals('chrome://history/', window.location.href);
-      }
-    });
-
-    test('search updates from route', async function() {
-      assertEquals('chrome://history/', window.location.href);
-      const searchTerm = 'Mei';
-      assertEquals('history', app.$.content.selected);
-      navigateTo('/?q=' + searchTerm, app);
-      await microtasksFinished();
-      assertEquals(searchTerm, app.$.toolbar.searchTerm);
-    });
-
-    test('route updates from search', async function() {
-      const searchTerm = 'McCree';
-      assertEquals('history', app.$.content.selected);
-      app.dispatchEvent(new CustomEvent(
-          'change-query',
-          {bubbles: true, composed: true, detail: {search: searchTerm}}));
-      await microtasksFinished();
-      assertEquals('chrome://history/?q=' + searchTerm, window.location.href);
-    });
-
-    test(
-        'search is preserved across tabs and sidebar menu items',
-        async function() {
-          const searchTerm = 'Soldier76';
-          assertEquals('history', sidebar.$.menu.selected);
-          navigateTo('/?q=' + searchTerm, app);
-
-          sidebar.$.history.click();
-          await microtasksFinished();
-          assertEquals('history', sidebar.$.menu.selected);
-          assertEquals(searchTerm, app.$.toolbar.searchTerm);
-          assertEquals(
-              'chrome://history/?q=' + searchTerm, window.location.href);
-
-          if (isHistoryClustersEnabled) {
-            const tabs = app.shadowRoot.querySelector('cr-tabs');
-            assertTrue(!!tabs);
-            tabs.selected = 1;
-            await microtasksFinished();
-            assertEquals('grouped', sidebar.$.menu.selected);
-            assertEquals(searchTerm, app.$.toolbar.searchTerm);
-            assertEquals(
-                'chrome://history/grouped?q=' + searchTerm,
-                window.location.href);
-          }
-        });
-  });
-});
-
-suite(`routing-test-with-history-clusters-pref-set`, () => {
+suite('routing-test', function() {
   let app: HistoryAppElement;
-  let testProxy: TestHistoryBrowserProxy;
-  let testMetricsProxy: TestMetricsProxy;
+  let sidebar: HistorySideBarElement;
 
   suiteSetup(() => {
     loadTimeData.overrideValues({
-      isHistoryClustersEnabled: true,
-      isHistoryClustersVisible: true,
-      lastSelectedTab: 1,
+      isHistoryClustersEnabled: false,
     });
   });
 
@@ -190,46 +28,53 @@ suite(`routing-test-with-history-clusters-pref-set`, () => {
     window.history.replaceState({}, '', '/');
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     CrRouter.resetForTesting();
-    testProxy = new TestHistoryBrowserProxy();
-    BrowserProxyImpl.setInstance(testProxy);
-    testMetricsProxy = new TestMetricsProxy();
-    MetricsProxyImpl.setInstance(testMetricsProxy);
+    BrowserProxyImpl.setInstance(new TestHistoryBrowserProxy());
+    app = document.createElement('history-app');
+    document.body.appendChild(app);
 
+    assertEquals('chrome://history/', window.location.href);
+    sidebar = app.$.contentSideBar;
     return microtasksFinished();
   });
 
-  function initialize() {
-    app = document.createElement('history-app');
-    document.body.appendChild(app);
-  }
+  test('route updates from sidebar menu items', async function() {
+    assertEquals('history', sidebar.$.menu.selected);
+    assertEquals('chrome://history/', window.location.href);
 
-  test(
-      `route to non default last selected tab when no url params set `,
-      async () => {
-        initialize();
-        await microtasksFinished();
-        assertEquals(`chrome://history/grouped`, window.location.href);
-      });
-
-  test(`route to grouped url when last tab is grouped`, async () => {
-    loadTimeData.overrideValues({lastSelectedTab: 0});
-    initialize();
+    keyDownOn(sidebar.$.history, 0, [], ' ');
     await microtasksFinished();
-    assertEquals(`chrome://history/`, window.location.href);
-    testProxy.handler.reset();
-
-    navigateTo('/grouped', app);
-    await microtasksFinished();
-    assertEquals(`chrome://history/grouped`, window.location.href);
-    const lastSelectedTab =
-        await testProxy.handler.whenCalled('setLastSelectedTab');
-    assertEquals(lastSelectedTab, 1);
+    assertEquals('history', sidebar.$.menu.selected);
+    assertEquals('chrome://history/', window.location.href);
   });
 
-  test(`route to list url when last tab is list`, async () => {
-    loadTimeData.overrideValues({lastSelectedTab: 0});
-    initialize();
+  test('search updates from route', async function() {
+    assertEquals('chrome://history/', window.location.href);
+    const searchTerm = 'Mei';
+    assertEquals('history', app.$.content.selected);
+    navigateTo('/?q=' + searchTerm, app);
     await microtasksFinished();
-    assertEquals(`chrome://history/`, window.location.href);
+    assertEquals(searchTerm, app.$.toolbar.searchTerm);
+  });
+
+  test('route updates from search', async function() {
+    const searchTerm = 'McCree';
+    assertEquals('history', app.$.content.selected);
+    app.dispatchEvent(new CustomEvent(
+        'change-query',
+        {bubbles: true, composed: true, detail: {search: searchTerm}}));
+    await microtasksFinished();
+    assertEquals('chrome://history/?q=' + searchTerm, window.location.href);
+  });
+
+  test('search is preserved across sidebar menu items', async function() {
+    const searchTerm = 'Soldier76';
+    assertEquals('history', sidebar.$.menu.selected);
+    navigateTo('/?q=' + searchTerm, app);
+
+    sidebar.$.history.click();
+    await microtasksFinished();
+    assertEquals('history', sidebar.$.menu.selected);
+    assertEquals(searchTerm, app.$.toolbar.searchTerm);
+    assertEquals('chrome://history/?q=' + searchTerm, window.location.href);
   });
 });

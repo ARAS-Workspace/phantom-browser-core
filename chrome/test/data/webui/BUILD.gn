@@ -55,7 +55,6 @@ source_set("browser_tests") {
     "histograms/histograms_internals_browsertest.cc",
     "history/history_supervised_user_browsertest.cc",
     "history/history_ui_browsertest.cc",
-    "history_clusters_internals/history_clusters_internals_browsertest.cc",
     "inspect/inspect_ui_browsertest.cc",
     "key_value_pair_viewer/key_value_pair_viewer_browsertest.cc",
     "media/media_engagement_browsertest.cc",
@@ -85,7 +84,6 @@ source_set("browser_tests") {
   ]
 
   sources += [ "cr_components/cr_components_browsertest.cc" ]
-  deps += [ "//components/history_clusters/core" ]
 
   if (enable_extensions_core) {
     sources += [ "extensions/extensions_browsertest.cc" ]
@@ -133,8 +131,6 @@ source_set("browser_tests") {
     "//components/browsing_data/core",
     "//components/data_sharing:test_support",
     "//components/history/core/common",
-    "//components/history_clusters/core",
-    "//components/history_clusters/history_clusters_internals/webui:constants",
     "//components/language/core/browser",
     "//components/multistep_filter/core",
     "//components/performance_manager",
@@ -206,7 +202,6 @@ source_set("interactive_ui_tests") {
   deps += [
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/ui:ui_features",
-    "//components/history_clusters/core",
     "//components/search",
     "//third_party/omnibox_proto",
   ]
@@ -352,7 +347,6 @@ generate_grd("build_grd") {
     "content_settings:build_grdp",
     "cr_components/cr_shortcut_input:build_grdp",
     "cr_components/help_bubble:build_grdp",
-    "cr_components/history_clusters:build_grdp",
     "cr_components/searchbox:build_grdp",
     "cr_components/theme_color_picker:build_grdp",
     "css:build_grdp",
@@ -362,7 +356,6 @@ generate_grd("build_grd") {
     "engagement:build_grdp",
     "histograms:build_grdp",
     "history:build_grdp",
-    "history_clusters_internals:build_grdp",
     "inspect:build_grdp",
     "key_value_pair_viewer:build_grdp",
     "media:build_grdp",
@@ -393,7 +386,6 @@ generate_grd("build_grd") {
     "$target_gen_dir/content_settings/resources.grdp",
     "$target_gen_dir/cr_components/cr_shortcut_input/resources.grdp",
     "$target_gen_dir/cr_components/help_bubble/resources.grdp",
-    "$target_gen_dir/cr_components/history_clusters/resources.grdp",
     "$target_gen_dir/cr_components/searchbox/resources.grdp",
     "$target_gen_dir/cr_components/theme_color_picker/resources.grdp",
     "$target_gen_dir/css/resources.grdp",
@@ -403,7 +395,6 @@ generate_grd("build_grd") {
     "$target_gen_dir/engagement/resources.grdp",
     "$target_gen_dir/histograms/resources.grdp",
     "$target_gen_dir/history/resources.grdp",
-    "$target_gen_dir/history_clusters_internals/resources.grdp",
     "$target_gen_dir/inspect/resources.grdp",
     "$target_gen_dir/key_value_pair_viewer/resources.grdp",
     "$target_gen_dir/media_internals/resources.grdp",

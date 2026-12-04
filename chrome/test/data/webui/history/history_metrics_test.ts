@@ -11,7 +11,7 @@ import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_as
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {createHistoryEntry, createHistoryInfo, disableLinkClicks, navigateTo} from './test_util.js';
+import {createHistoryEntry, createHistoryInfo, disableLinkClicks} from './test_util.js';
 
 suite('Metrics', function() {
   let testProxy: TestHistoryBrowserProxy;
@@ -74,14 +74,6 @@ suite('Metrics', function() {
     const histogram = histogramMap['History.HistoryPageView'];
     assertTrue(!!histogram);
     assertEquals(1, histogram[HistoryPageViewHistogram.HISTORY]);
-
-    navigateTo('/grouped', app);
-    await microtasksFinished();
-    assertEquals(1, histogram[HistoryPageViewHistogram.JOURNEYS]);
-
-    navigateTo('/history', app);
-    await microtasksFinished();
-    assertEquals(2, histogram[HistoryPageViewHistogram.HISTORY]);
   });
 
   test.skip('history-list', async () => {
@@ -168,19 +160,6 @@ suite('Metrics', function() {
     //   testProxy.handler.whenCalled('removeVisits'),
     //   microtasksFinished(),
     // ]);
-  });
-
-  test('history-clusters-duration', async () => {
-    await finishSetup([]);
-
-    navigateTo('/grouped', app);
-    await microtasksFinished();
-
-    navigateTo('/history', app);
-    await microtasksFinished();
-
-    const args = await testProxy.whenCalled('recordLongTime');
-    assertEquals(args[0], 'History.Clusters.WebUISessionDuration');
   });
 
   test('history-list-with-actor-visit', async () => {
