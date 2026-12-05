@@ -98,10 +98,7 @@ test("services_unittests") {
     deps += [ "//services/accessibility:tests" ]
   }
 
-  deps += [
-    "//services/passage_embeddings:tests",
-    "//services/video_capture:tests",
-  ]
+  deps += [ "//services/video_capture:tests" ]
 }
 
 test("services_perftests") {

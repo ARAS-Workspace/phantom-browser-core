@@ -332,7 +332,6 @@ test("components_unittests") {
       "//components/paint_preview/common:unit_tests",
       "//components/paint_preview/player:unit_tests",
       "//components/paint_preview/renderer:unit_tests",
-      "//components/passage_embeddings/core:unit_tests",
       "//components/pdf/common:unit_tests",
       "//components/performance_manager:unit_tests",
       "//components/performance_manager/scenario_api:unit_tests",

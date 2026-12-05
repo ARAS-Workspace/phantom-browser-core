@@ -232,7 +232,6 @@ services/network/public/mojom
 services/network/public/mojom/permissions_policy
 services/network/trust_tokens
 services/service_manager/tests/connect
-services/test/data/passage_embeddings
 services/tracing/perfetto
 services/tracing/public/mojom
 styleguide

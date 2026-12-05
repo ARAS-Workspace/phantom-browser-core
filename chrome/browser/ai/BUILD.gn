@@ -133,7 +133,6 @@ source_set("unit_tests") {
     "ai_language_model_unittest.cc",
     "ai_proofreader_unittest.cc",
     "ai_rewriter_unittest.cc",
-    "ai_semantic_embedder_service_launcher_unittest.cc",
     "ai_writer_unittest.cc",
   ]
   deps = [
@@ -145,7 +144,6 @@ source_set("unit_tests") {
     "//components/on_device_ai",
     "//components/optimization_guide/core:manifest_broker_test_support",
     "//components/optimization_guide/core:test_support",
-    "//components/passage_embeddings/core:test_support",
   ]
 }
 
@@ -153,10 +151,7 @@ source_set("browser_tests") {
   testonly = true
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
-  sources = [
-    "ai_data_keyed_service_browsertest.cc",
-    "ai_semantic_embedder_browsertest.cc",
-  ]
+  sources = [ "ai_data_keyed_service_browsertest.cc" ]
 
   deps = [
     ":ai",
