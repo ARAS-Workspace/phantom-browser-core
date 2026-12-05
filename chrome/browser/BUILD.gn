@@ -1316,7 +1316,6 @@ source_set("browser") {
     "//chrome/browser/page_image_service",
     "//chrome/browser/page_info",
     "//chrome/browser/page_info:impl",
-    "//chrome/browser/passage_embeddings",
     "//chrome/browser/performance_manager",
     "//chrome/browser/performance_manager:impl",
     "//chrome/browser/permissions",

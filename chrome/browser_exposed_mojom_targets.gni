@@ -188,7 +188,6 @@ browser_exposed_mojom_targets = [
   "//services/network/public/mojom:url_loader_base",
   "//services/network/public/mojom:websocket_mojom",
   "//services/on_device_model/public/mojom:mojom",
-  "//services/passage_embeddings/public/mojom:mojom",
   "//services/preferences/public/mojom:mojom",
   "//services/proxy_resolver/public/mojom:mojom",
   "//services/resource_coordinator/public/mojom:mojom",

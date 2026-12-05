@@ -26,7 +26,6 @@ static_library("op_resolver") {
   visibility += [
     "//media/webrtc/*",
     "//services/on_device_model/safety/*",
-    "//services/passage_embeddings/*",
   ]
 }
 

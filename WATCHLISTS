@@ -748,7 +748,6 @@
                   '|model_execution'\
                   '|optimization_guide'\
                   '|optimization_hints'\
-                  '|passage_embeddings'\
                   '|services/on_device_model'\
                   '|third_party/eigen3'\
                   '|third_party/farmhash'\
