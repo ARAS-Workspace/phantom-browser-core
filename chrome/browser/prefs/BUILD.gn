@@ -122,7 +122,6 @@ source_set("impl") {
     "//components/content_settings/core/browser",
     "//components/custom_handlers",
     "//components/feature_engagement/public:prefs",
-    "//components/history_clusters/core",
     "//components/image_fetcher/core/cache",
     "//components/language/core/browser",
     "//components/lookalikes/core",

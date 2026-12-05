@@ -591,7 +591,6 @@ source_set("profiles_extra_parts_impl") {
     "//chrome/browser/first_party_sets",
     "//chrome/browser/heavy_ad_intervention",
     "//chrome/browser/history",
-    "//chrome/browser/history_clusters",
     "//chrome/browser/language",
     "//chrome/browser/loader",
     "//chrome/browser/login_detection",

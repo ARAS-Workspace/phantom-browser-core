@@ -59,7 +59,6 @@ source_set("history") {
     "//components/favicon_base",
     "//components/history/core/browser",
     "//components/history/core/common",
-    "//components/history_clusters/core",
     "//components/page_image_service",
     "//components/page_image_service/mojom:mojo_bindings",
     "//components/pref_registry",

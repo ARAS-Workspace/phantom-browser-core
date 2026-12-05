@@ -624,7 +624,6 @@ source_set("impl") {
     "//components/embedder_support",
     "//components/embedder_support:user_agent",
     "//components/history/core/common",
-    "//components/history_clusters/core",
     "//components/infobars/content",
     "//components/language/core/browser",
     "//components/pref_registry",

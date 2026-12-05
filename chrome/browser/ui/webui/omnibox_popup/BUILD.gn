@@ -17,7 +17,6 @@ source_set("omnibox_popup") {
   deps = [
     "//base",
     "//chrome/browser/autocomplete:aim_eligibility_service",
-    "//chrome/browser/history_clusters",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/resources/omnibox_popup:resources",
     "//chrome/browser/search_engines",

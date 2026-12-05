@@ -11,7 +11,6 @@ include_rules = [
   "+components/cloud_devices/common",
   "+components/content_settings/core/common",
   "+components/crash/core/app",
-  "+components/history_clusters",
   "+components/crash/core/common",
   "+components/crx_file",
   "+components/dom_distiller/core",

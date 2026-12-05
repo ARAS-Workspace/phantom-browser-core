@@ -743,8 +743,7 @@
                   '|services/resource_coordinator/',
     },
     'chrome_intelligence': {
-      'filepath': 'history_clusters'\
-                  '|image_service'\
+      'filepath': 'image_service'\
                   '|ios/chrome/browser/text_selection'\
                   '|model_execution'\
                   '|optimization_guide'\

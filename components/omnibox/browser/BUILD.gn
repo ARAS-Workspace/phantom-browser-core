@@ -351,7 +351,6 @@ static_library("browser") {
     "//components/dom_distiller/core",
     "//components/favicon/core",
     "//components/favicon_base",
-    "//components/history_clusters/core",
     "//components/keyed_service/core",
     "//components/metrics",
     "//components/navigation_metrics",

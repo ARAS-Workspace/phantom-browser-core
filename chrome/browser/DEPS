@@ -175,7 +175,6 @@ include_rules = [
   "+components/media_device_salt",
   "+components/media_gallery_util",
   "+components/media_message_center",
-  "+components/history_clusters",
   "+components/multistep_filter/core",
   "+components/media_effects",
   "+components/memory_pressure",
