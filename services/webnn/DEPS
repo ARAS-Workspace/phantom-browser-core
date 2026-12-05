@@ -1,5 +1,4 @@
 include_rules = [
-  "+content/test/fuzzer/mojolpm_fuzzer_support.h",
   "+gpu/command_buffer/common/sync_token.h",
   "+gpu/ipc/common/command_buffer_id.h",
   "+gpu/command_buffer/service/memory_tracking.h",
@@ -16,9 +15,6 @@ include_rules = [
   "+third_party/dawn/include/dawn/native",
   "+third_party/flatbuffers/src/include/flatbuffers",
   "+third_party/fp16/src/include/fp16.h",
-  "+third_party/fuzztest/src/fuzztest/fuzztest.h",
-  "+third_party/fuzztest/src/fuzztest/googletest_fixture_adapter.h",
-  "+third_party/libprotobuf-mutator/src/src/libfuzzer/libfuzzer_macro.h",
   "+third_party/litert",
   "+third_party/windows_app_sdk_headers",
   "+third_party/tflite",

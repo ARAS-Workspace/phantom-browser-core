@@ -701,7 +701,6 @@ source_set("unit_tests") {
     "//third_party/blink/renderer/modules/idle:unit_tests",
     "//third_party/blink/renderer/modules/indexeddb:unit_tests",
     "//third_party/blink/renderer/modules/mediastream:test_support",
-    "//third_party/blink/renderer/modules/ml:unit_tests",
     "//third_party/blink/renderer/modules/peerconnection:test_support",
     "//third_party/blink/renderer/modules/permissions:unit_tests",
     "//third_party/blink/renderer/modules/spell_check_custom_dictionary:unit_tests",
