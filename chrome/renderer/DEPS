@@ -22,7 +22,6 @@ include_rules = [
   "+components/grit",
   "+components/guest_view/buildflags",
   "+components/guest_view/renderer",
-  "+components/history_clusters/core/config.h",
   "+components/heap_profiling/in_process/heap_profiler_controller.h",
   "+components/language/core/common",
   "+components/language_detection/core",

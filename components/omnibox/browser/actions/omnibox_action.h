@@ -91,11 +91,6 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
 
     // Closes incognito browser windows.
     virtual void CloseIncognitoWindows() = 0;
-
-    // Opens Journeys in an embedder-specific way. If this returns true, that
-    // means that the embedder successfully opened Journeys, and the caller can
-    // early exit. If this returns false, the caller should open the WebUI.
-    virtual bool OpenJourneys(const std::string& query);
   };
 
   // ExecutionContext provides the necessary structure for Action

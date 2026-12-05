@@ -34,7 +34,6 @@
 #include "chrome/browser/finds/finds_service_factory.h"
 #include "chrome/browser/history/history_tab_helper.h"
 #include "chrome/browser/history/top_sites_factory.h"
-#include "chrome/browser/history_clusters/history_clusters_tab_helper.h"
 #include "chrome/browser/image_fetcher/image_fetcher_service_factory.h"
 #include "chrome/browser/language/url_language_histogram_recorder.h"
 #include "chrome/browser/login_detection/login_detection_tab_helper.h"
@@ -263,10 +262,7 @@ void TabHelpers::AttachTabHelpers(WebContents* web_contents,
   history::WebContentsTopSitesObserver::CreateForWebContents(
       web_contents, TopSitesFactory::GetForProfile(profile).get());
   if (!profile->IsOffTheRecord()) {
-    auto* history_tab_helper =
-        HistoryTabHelper::GetOrCreateForWebContents(web_contents);
-    HistoryClustersTabHelper::CreateForWebContents(web_contents,
-                                                   history_tab_helper);
+    HistoryTabHelper::GetOrCreateForWebContents(web_contents);
   }
   HttpsOnlyModeTabHelper::CreateForWebContents(web_contents);
   webapps::InstallableManager::CreateForWebContents(web_contents);

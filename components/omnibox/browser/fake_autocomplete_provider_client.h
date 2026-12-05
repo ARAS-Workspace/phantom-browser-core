@@ -28,10 +28,6 @@ namespace history {
 class HistoryService;
 }  // namespace history
 
-namespace history_clusters {
-class HistoryClustersService;
-}
-
 class InMemoryURLIndex;
 class PrefService;
 
@@ -59,8 +55,6 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
   PrefService* GetLocalState() override;
   const AutocompleteSchemeClassifier& GetSchemeClassifier() const override;
   history::HistoryService* GetHistoryService() override;
-  history_clusters::HistoryClustersService* GetHistoryClustersService()
-      override;
   bookmarks::BookmarkModel* GetBookmarkModel() override;
   InMemoryURLIndex* GetInMemoryURLIndex() override;
   scoped_refptr<ShortcutsBackend> GetShortcutsBackend() override;
@@ -88,11 +82,6 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
     history_service_ = std::move(service);
   }
 
-  void set_history_clusters_service(
-      history_clusters::HistoryClustersService* service) {
-    history_clusters_service_ = service;
-  }
-
   // There should be no reason to set this unless the tested provider actually
   // uses the AutocompleteProviderClient's InMemoryURLIndex, like the
   // HistoryQuickProvider does.
@@ -115,8 +104,6 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
   TestSchemeClassifier scheme_classifier_;
   std::unique_ptr<InMemoryURLIndex> in_memory_url_index_;
   std::unique_ptr<history::HistoryService> history_service_;
-  raw_ptr<history_clusters::HistoryClustersService> history_clusters_service_ =
-      nullptr;
   scoped_refptr<ShortcutsBackend> shortcuts_backend_;
   FakeTabMatcher fake_tab_matcher_;
   scoped_refptr<history::TopSites> top_sites_;

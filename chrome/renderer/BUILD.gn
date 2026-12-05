@@ -121,7 +121,6 @@ static_library("renderer") {
     "//components/google/core/common",
     "//components/guest_view/buildflags",
     "//components/heap_profiling/in_process",
-    "//components/history_clusters/core",
     "//components/language/core/common",
     "//components/language_detection/content/renderer:agent",
     "//components/language_detection/core",

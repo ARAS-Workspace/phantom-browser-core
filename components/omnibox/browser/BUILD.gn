@@ -428,12 +428,6 @@ static_library("browser") {
   }
 
   if (use_blink) {
-    sources += [
-      "actions/history_clusters_action.cc",
-      "actions/history_clusters_action.h",
-      "history_cluster_provider.cc",
-      "history_cluster_provider.h",
-    ]
     deps += [ "//content/public/common" ]
   }
 }

@@ -53,8 +53,6 @@
 #include "components/favicon/core/large_icon_service.h"
 #include "components/favicon_base/favicon_url_parser.h"
 #include "components/history/core/browser/features.h"
-#include "components/history_clusters/core/config.h"
-#include "components/history_clusters/core/features.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/prefs/pref_service.h"
 #include "components/query_parser/snippet.h"
@@ -115,18 +113,6 @@ std::pair<std::string, std::string> SetHistoryEntryUrlAndTitle(
   }
 
   return std::make_tuple(entry.url.spec(), base::UTF16ToUTF8(title_to_set));
-}
-
-// Helper function to check if entry is present in local database (local-side
-// history).
-bool IsUrlInLocalDatabase(const BrowsingHistoryService::HistoryEntry& entry) {
-  switch (entry.entry_type) {
-    case BrowsingHistoryService::HistoryEntry::EntryType::EMPTY_ENTRY:
-      return false;
-    case BrowsingHistoryService::HistoryEntry::EntryType::LOCAL_ENTRY:
-      return true;
-  }
-  NOTREACHED();
 }
 
 // Expected URL types for `UrlIdentity::CreateFromUrl()`.
@@ -223,15 +209,6 @@ history::mojom::HistoryEntryPtr HistoryEntryToMojom(
   result_mojom->starred = bookmark_model->IsBookmarked(entry.url);
   result_mojom->blocked_visit = is_blocked_visit;
   result_mojom->is_actor_visit = entry.is_actor_visit;
-
-  // Additional debugging fields shown only if the debug feature is enabled.
-  if (history_clusters::GetConfig().user_visible_debug) {
-    auto debug_mojom = history::mojom::DebugInfo::New();
-    debug_mojom->is_url_in_local_database = IsUrlInLocalDatabase(entry);
-    debug_mojom->visit_count = entry.visit_count;
-    debug_mojom->typed_count = entry.typed_count;
-    result_mojom->debug = std::move(debug_mojom);
-  }
 
   // Initialize critical_actions array.
   result_mojom->critical_actions =

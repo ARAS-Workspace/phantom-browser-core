@@ -22,7 +22,6 @@ source_set("history") {
     "//components/favicon_base",
     "//components/history/core/browser",
     "//components/history/core/common",
-    "//components/history_clusters/core",
     "//components/prefs",
     "//components/signin/public/base",
     "//components/strings:components_strings_grit",

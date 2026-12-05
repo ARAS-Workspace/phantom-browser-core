@@ -25,7 +25,3 @@ void OmniboxActionClientDelegator::OpenIncognitoClearBrowsingDataDialog() {
 void OmniboxActionClientDelegator::CloseIncognitoWindows() {
   delegate_->CloseIncognitoWindows();
 }
-
-bool OmniboxActionClientDelegator::OpenJourneys(const std::string& query) {
-  return delegate_->OpenJourneys(query);
-}

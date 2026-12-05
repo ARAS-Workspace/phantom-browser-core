@@ -53,11 +53,6 @@ size_t EstimateMemoryUsage(const OmniboxAction::LabelStrings& self) {
 
 // =============================================================================
 
-bool OmniboxAction::Client::OpenJourneys(const std::string& query) {
-  return false;
-}
-// =============================================================================
-
 OmniboxAction::ExecutionContext::ExecutionContext(
     Client& client,
     OpenUrlCallback callback,
