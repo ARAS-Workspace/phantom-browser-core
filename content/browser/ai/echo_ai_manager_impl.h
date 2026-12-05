@@ -81,13 +81,6 @@ class EchoAIManagerImpl : public blink::mojom::AIManager {
       blink::mojom::AIProofreaderCreateOptionsPtr options,
       mojo::PendingRemote<on_device_model::mojom::DownloadObserver> monitor)
       override;
-  void CanCreateSemanticEmbedder(
-      CanCreateSemanticEmbedderCallback callback) override;
-  void CreateSemanticEmbedder(
-      mojo::PendingRemote<blink::mojom::AIManagerCreateSemanticEmbedderClient>
-          client,
-      mojo::PendingRemote<on_device_model::mojom::DownloadObserver> monitor)
-      override;
 
   template <typename CanCreateCallback>
   void CanCreateClient(CanCreateCallback callback);

@@ -228,8 +228,6 @@ class OnDemandUpdater {
   friend class SwReporterOnDemandFetcher;
   friend class ::extensions::AutotestPrivateLoadSmartDimComponentFunction;
   friend class IwaKeyDistributionComponentInstallerPolicy;
-  friend void UpdateAIEmbeddingsComponentOnDemand(Priority priority,
-                                                  Callback callback);
 
   // Triggers an update check for a component. |id| is a value
   // returned by GetCrxComponentID(). If an update for this component is already

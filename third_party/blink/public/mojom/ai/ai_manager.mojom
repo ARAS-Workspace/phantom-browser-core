@@ -6,7 +6,6 @@ module blink.mojom;
 
 import "services/on_device_model/public/mojom/download_observer.mojom";
 import "third_party/blink/public/mojom/ai/ai_common.mojom";
-import "third_party/blink/public/mojom/ai/ai_semantic_embedder.mojom";
 import "third_party/blink/public/mojom/ai/ai_language_model.mojom";
 import "third_party/blink/public/mojom/ai/ai_proofreader.mojom";
 import "third_party/blink/public/mojom/ai/ai_rewriter.mojom";
@@ -128,17 +127,6 @@ interface AIManagerCreateProofreaderClient {
   OnError(AIManagerCreateClientError error, QuotaErrorInfo? quota_error_info);
 };
 
-
-// The client interface that receives an AISemanticEmbedder from an AIManager.
-interface AIManagerCreateSemanticEmbedderClient {
-  // Called with a created embedder's mojo interface as a result for the
-  // CreateSemanticEmbedder() method of the AIManager.
-  OnResult(pending_remote<blink.mojom.AISemanticEmbedder> embedder);
-
-  // Called when the manager cannot create an AISemanticEmbedder.
-  OnError(AIManagerCreateClientError error);
-};
-
 // The manager that could create a new session for the model.
 //
 // This interface is implemented by the browser process and called by the
@@ -198,17 +186,4 @@ interface AIManager {
   CreateProofreader(pending_remote<AIManagerCreateProofreaderClient> client,
                     AIProofreaderCreateOptions options,
                     pending_remote<on_device_model.mojom.DownloadObserver>? monitor);
-  // Returns embedder model availability info from the underlying service.
-  CanCreateSemanticEmbedder() => (ModelAvailabilityCheckResult result);
-
-  // Creates an embedder, passing the result or error to the client.
-  // Creation will be aborted if the client is disconnected.
-  CreateSemanticEmbedder(
-    pending_remote<AIManagerCreateSemanticEmbedderClient> client,
-    // If `monitor` is provided, the client will receive download progress
-    // updates if the model needs to be downloaded. If it is not provided, the
-    // download will still proceed if necessary, but the client will only be
-    // notified upon completion or failure via the `client` interface.
-    pending_remote<on_device_model.mojom.DownloadObserver>? monitor
-  );
 };

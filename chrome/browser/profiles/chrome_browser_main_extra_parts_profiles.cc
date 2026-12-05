@@ -105,7 +105,6 @@
 #include "chrome/browser/page_info/about_this_site_service_factory.h"
 #include "chrome/browser/page_info/merchant_trust_service_factory.h"
 #include "chrome/browser/page_load_metrics/observers/https_engagement_metrics/https_engagement_service_factory.h"
-#include "chrome/browser/passage_embeddings/passage_embedder_model_observer_factory.h"
 #include "chrome/browser/performance_manager/persistence/site_data/site_data_cache_facade_factory.h"
 #include "chrome/browser/permissions/notifications_engagement_service_factory.h"
 #include "chrome/browser/permissions/one_time_permissions_tracker_factory.h"
@@ -533,7 +532,6 @@ void ChromeBrowserMainExtraPartsProfiles::
   OriginTrialsFactory::GetInstance();
   page_image_service::ImageServiceFactory::EnsureFactoryBuilt();
   PageColorsControllerFactory::GetInstance();
-  passage_embeddings::PassageEmbedderModelObserverFactory::GetInstance();
   if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_DESKTOP) {
     performance_manager::SiteDataCacheFacadeFactory::GetInstance();
   }

@@ -505,7 +505,6 @@ source_set("impl") {
     "//components/metrics:content",
     "//components/multistep_filter/core:features",
     "//components/optimization_guide/content/browser:page_context_eligibility",
-    "//components/passage_embeddings/core",
     "//components/performance_manager",
     "//components/permissions",
     "//components/pref_registry",

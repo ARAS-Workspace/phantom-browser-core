@@ -12,7 +12,6 @@
 #include "content/browser/ai/echo_ai_language_model.h"
 #include "content/browser/ai/echo_ai_proofreader.h"
 #include "content/browser/ai/echo_ai_rewriter.h"
-#include "content/browser/ai/echo_ai_semantic_embedder.h"
 #include "content/browser/ai/echo_ai_summarizer.h"
 #include "content/browser/ai/echo_ai_writer.h"
 #include "content/public/browser/browser_context.h"
@@ -328,26 +327,6 @@ void EchoAIManagerImpl::CreateProofreader(
 
   CreateClient<blink::mojom::AIManagerCreateProofreaderClient,
                blink::mojom::AIProofreader, EchoAIProofreader>(
-      std::move(client_remote));
-}
-
-
-void EchoAIManagerImpl::CanCreateSemanticEmbedder(
-    CanCreateSemanticEmbedderCallback callback) {
-  CanCreateClient<CanCreateSemanticEmbedderCallback>(std::move(callback));
-}
-
-void EchoAIManagerImpl::CreateSemanticEmbedder(
-    mojo::PendingRemote<blink::mojom::AIManagerCreateSemanticEmbedderClient>
-        client,
-    mojo::PendingRemote<on_device_model::mojom::DownloadObserver> monitor) {
-  mojo::Remote<blink::mojom::AIManagerCreateSemanticEmbedderClient>
-      client_remote(std::move(client));
-  if (monitor.is_valid()) {
-    download_progress_observers_.Add(std::move(monitor));
-  }
-  CreateClient<blink::mojom::AIManagerCreateSemanticEmbedderClient,
-               blink::mojom::AISemanticEmbedder, EchoAISemanticEmbedder>(
       std::move(client_remote));
 }
 

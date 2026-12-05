@@ -27,8 +27,8 @@ class MODULES_EXPORT AIMetrics {
     kLanguageDetector = 5,
     kProofreader = 6,
     // kClassifier = 7,  // Classifier API is deprecated.
-    kSemanticEmbedder = 8,
-    kMaxValue = kSemanticEmbedder,
+    // kSemanticEmbedder = 8,  // Embeddings API is removed.
+    kMaxValue = kProofreader,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/ai/histograms.xml:SessionType)
 
