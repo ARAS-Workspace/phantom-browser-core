@@ -29,7 +29,6 @@
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/omnibox/browser/actions/history_clusters_action.h"
 #include "components/omnibox/browser/actions/omnibox_action.h"
 #include "components/omnibox/browser/actions/omnibox_pedal.h"
 #include "components/omnibox/browser/actions/tab_switch_action.h"
@@ -195,8 +194,6 @@ IN_PROC_BROWSER_TEST_P(RealboxHandlerTest, PedalVectorIcons) {
 // in the NTP Realbox.
 IN_PROC_BROWSER_TEST_P(RealboxHandlerTest, ActionVectorIcons) {
   std::vector<scoped_refptr<OmniboxAction>> actions = {
-      base::MakeRefCounted<history_clusters::HistoryClustersAction>(
-          "test", history::ClusterKeywordData()),
       base::MakeRefCounted<TabSwitchAction>(GURL("test")),
   };
   for (auto const& action : actions) {

@@ -364,7 +364,6 @@ source_set("browser_tests") {
     "test/content_settings_policy_browsertest.cc",
     "test/default_search_provider_policy_browsertest.cc",
     "test/force_google_safe_search_policy_browsertest.cc",
-    "test/history_clusters_policy_browsertest.cc",
     "test/incognito_mode_url_blocklist_policy_browsertest.cc",
     "test/jit_policy_browsertest.cc",
     "test/platform_management_service_browsertest.cc",
@@ -383,7 +382,6 @@ source_set("browser_tests") {
     "//chrome/browser/ui:browser_otr_state",
     "//chrome/browser/ui/search:test_support_ui",
     "//components/collaboration/public:prefs",
-    "//components/history_clusters/core",
   ]
 }
 

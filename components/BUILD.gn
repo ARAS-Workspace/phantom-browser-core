@@ -308,7 +308,6 @@ test("components_unittests") {
       "//components/file_access:unit_tests",
       "//components/heavy_ad_intervention:unit_tests",
       "//components/history/content/browser:unit_tests",
-      "//components/history_clusters/core:unit_tests",
       "//components/infobars/content:unit_tests",
       "//components/input:unit_tests",
       "//components/javascript_dialogs:unit_tests",

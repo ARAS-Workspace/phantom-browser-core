@@ -25,8 +25,6 @@
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/history/history_tab_helper.h"
-#include "chrome/browser/history_clusters/history_clusters_service_factory.h"
-#include "chrome/browser/history_clusters/history_clusters_tab_helper.h"
 #include "chrome/browser/page_load_metrics/observers/page_load_metrics_observer_test_harness.h"
 #include "chrome/browser/performance_manager/test_support/test_user_performance_tuning_manager_environment.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -41,9 +39,7 @@
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
 #include "components/history/core/test/history_service_test_util.h"
-#include "components/history_clusters/core/history_clusters_service.h"
 #include "components/keyed_service/core/service_access_type.h"
-#include "components/ntp_tiles/custom_links_store.h"
 #include "components/page_load_metrics/browser/observers/core/largest_contentful_paint_handler.h"
 #include "components/page_load_metrics/browser/page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/page_load_tracker.h"
@@ -147,10 +143,6 @@ class UkmPageLoadMetricsObserverTest
     HistoryTabHelper::CreateForWebContents(web_contents());
     HistoryTabHelper::FromWebContents(web_contents())
         ->SetForceEligibleTabForTesting(true);
-
-    HistoryTabHelper::CreateForWebContents(web_contents());
-    HistoryClustersTabHelper::CreateForWebContents(
-        web_contents(), HistoryTabHelper::FromWebContents(web_contents()));
   }
 
   TestingProfile::TestingFactories GetTestingFactories() const override {
@@ -2652,125 +2644,6 @@ TEST_F(UkmPageLoadMetricsObserverTest, AppEnterBackground) {
       page_load_metrics::END_APP_ENTER_BACKGROUND);
 }
 
-TEST_F(UkmPageLoadMetricsObserverTest, IsExistingBookmark) {
-  GURL url(kTestUrl1);
-
-  bookmarks::BookmarkModel* model =
-      BookmarkModelFactory::GetForBrowserContext(browser_context());
-  ASSERT_TRUE(model);
-  ASSERT_TRUE(
-      model->AddURL(model->bookmark_bar_node(), 0, std::u16string(), url));
-
-  NavigateAndCommit(url);
-
-  // Simulate closing the tab.
-  DeleteContents();
-
-  const auto& ukm_recorder = tester()->test_ukm_recorder();
-  std::map<ukm::SourceId, ukm::mojom::UkmEntryPtr> merged_entries =
-      ukm_recorder.GetMergedEntriesByName(PageLoad::kEntryName);
-  EXPECT_EQ(1ul, merged_entries.size());
-  const ukm::mojom::UkmEntry* entry = merged_entries.begin()->second.get();
-  tester()->test_ukm_recorder().ExpectEntryMetric(
-      entry, PageLoad::kIsExistingBookmarkName, 1);
-  tester()->test_ukm_recorder().ExpectEntryMetric(
-      entry, PageLoad::kIsNewBookmarkName, 0);
-}
-
-TEST_F(UkmPageLoadMetricsObserverTest, IsNewBookmark) {
-  GURL url(kTestUrl1);
-
-  history::HistoryService* history_service =
-      HistoryServiceFactory::GetForProfile(profile(),
-                                           ServiceAccessType::IMPLICIT_ACCESS);
-  ASSERT_TRUE(history_service);
-  history_service->AddPage(url, base::Time::Now(),
-                           history::VisitSource::SOURCE_BROWSED);
-
-  NavigateAndCommit(url);
-  history::BlockUntilHistoryProcessesPendingRequests(history_service);
-
-  bookmarks::BookmarkModel* model =
-      BookmarkModelFactory::GetForBrowserContext(browser_context());
-  ASSERT_TRUE(model);
-  ASSERT_TRUE(
-      model->AddURL(model->bookmark_bar_node(), 0, std::u16string(), url));
-
-  // Simulate closing the tab.
-  DeleteContents();
-
-  const auto& ukm_recorder = tester()->test_ukm_recorder();
-  std::map<ukm::SourceId, ukm::mojom::UkmEntryPtr> merged_entries =
-      ukm_recorder.GetMergedEntriesByName(PageLoad::kEntryName);
-  EXPECT_EQ(1ul, merged_entries.size());
-  const ukm::mojom::UkmEntry* entry = merged_entries.begin()->second.get();
-  tester()->test_ukm_recorder().ExpectEntryMetric(
-      entry, PageLoad::kIsExistingBookmarkName, 0);
-  tester()->test_ukm_recorder().ExpectEntryMetric(
-      entry, PageLoad::kIsNewBookmarkName, 1);
-}
-
-TEST_F(UkmPageLoadMetricsObserverTest, IsNTPCustomLink) {
-  GURL url(kTestUrl1);
-
-  history::HistoryService* history_service =
-      HistoryServiceFactory::GetForProfile(profile(),
-                                           ServiceAccessType::IMPLICIT_ACCESS);
-  ASSERT_TRUE(history_service);
-  history_service->AddPage(url, base::Time::Now(),
-                           history::VisitSource::SOURCE_BROWSED);
-
-  NavigateAndCommit(url);
-  history::BlockUntilHistoryProcessesPendingRequests(history_service);
-
-  ntp_tiles::CustomLinksStore custom_link_store(profile()->GetPrefs());
-  custom_link_store.StoreLinks({
-      {url, u"Test Title"},
-  });
-
-  // Simulate closing the tab.
-  DeleteContents();
-
-  const auto& ukm_recorder = tester()->test_ukm_recorder();
-  std::map<ukm::SourceId, ukm::mojom::UkmEntryPtr> merged_entries =
-      ukm_recorder.GetMergedEntriesByName(PageLoad::kEntryName);
-  EXPECT_EQ(1ul, merged_entries.size());
-  const ukm::mojom::UkmEntry* entry = merged_entries.begin()->second.get();
-  tester()->test_ukm_recorder().ExpectEntryMetric(
-      entry, PageLoad::kIsNTPCustomLinkName, 1);
-}
-
-TEST_F(UkmPageLoadMetricsObserverTest, DurationSinceLastVisitSeconds) {
-  // TODO(tommycli): Should we move this test to either HistoryClustersService
-  // or HistoryClustersTabHelper? On the one hand, the logic resides there. On
-  // the other hand this serves as a good integration test with UKM.
-  GURL url(kTestUrl1);
-
-  history::HistoryService* history_service =
-      HistoryServiceFactory::GetForProfile(profile(),
-                                           ServiceAccessType::IMPLICIT_ACCESS);
-  ASSERT_TRUE(history_service);
-  // Fake that we visited this site 45 days ago.
-  history_service->AddPage(url, base::Time::Now() - base::Days(45),
-                           history::VisitSource::SOURCE_BROWSED);
-  NavigateAndCommit(url);
-  history::BlockUntilHistoryProcessesPendingRequests(history_service);
-
-  // Simulate closing the tab.
-  DeleteContents();
-
-  // Verify UKM records that we visited the page clamped to 30 days ago to
-  // respect the UKM retention period.
-  const auto& ukm_recorder = tester()->test_ukm_recorder();
-  std::map<ukm::SourceId, ukm::mojom::UkmEntryPtr> merged_entries =
-      ukm_recorder.GetMergedEntriesByName(PageLoad::kEntryName);
-  EXPECT_EQ(1ul, merged_entries.size());
-  const ukm::mojom::UkmEntry* entry = merged_entries.begin()->second.get();
-  tester()->test_ukm_recorder().ExpectEntryMetric(
-      entry, PageLoad::kDurationSinceLastVisitSecondsName,
-      base::Days(30).InSeconds());
-}
-
 TEST_F(UkmPageLoadMetricsObserverTest, NavigationTimestamp) {
   base::Time::Exploded exploded;
   base::Time::Now().LocalExplode(&exploded);
@@ -2789,25 +2662,6 @@ TEST_F(UkmPageLoadMetricsObserverTest, NavigationTimestamp) {
       entry, PageLoad::kHourOfDayName, exploded.hour);
   tester()->test_ukm_recorder().ExpectEntryMetric(
       entry, PageLoad::kDayOfWeekName, exploded.day_of_week);
-}
-
-TEST_F(UkmPageLoadMetricsObserverTest,
-       DurationSinceLastVisitSecondsHistoryServiceLosesRace) {
-  GURL url(kTestUrl1);
-
-  // Simulate that we navigated, but HistoryService doesn't respond back to the
-  // UKM observer before it's destroyed.
-  NavigateAndCommit(url);
-  DeleteContents();
-
-  // Verify UKM records -1 in this case.
-  const auto& ukm_recorder = tester()->test_ukm_recorder();
-  std::map<ukm::SourceId, ukm::mojom::UkmEntryPtr> merged_entries =
-      ukm_recorder.GetMergedEntriesByName(PageLoad::kEntryName);
-  EXPECT_EQ(1ul, merged_entries.size());
-  const ukm::mojom::UkmEntry* entry = merged_entries.begin()->second.get();
-  tester()->test_ukm_recorder().ExpectEntryMetric(
-      entry, PageLoad::kDurationSinceLastVisitSecondsName, -1);
 }
 
 class TestOfflinePreviewsUkmPageLoadMetricsObserver
