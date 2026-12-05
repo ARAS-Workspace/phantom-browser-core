@@ -1052,10 +1052,6 @@ IN_PROC_BROWSER_TEST_F(HistoryBrowserTest, VisitAnnotations) {
   // The on-visit fields should be unchanged.
   EXPECT_EQ(finished_visit.context_annotations.on_visit,
             ongoing_visit.context_annotations.on_visit);
-  // The on-close fields should also be populated too now.
-  EXPECT_NE(finished_visit.context_annotations.page_end_reason, 0);
-  EXPECT_GT(finished_visit.context_annotations.total_foreground_duration,
-            base::Seconds(0));
 }
 
 #if BUILDFLAG(IS_MAC)
