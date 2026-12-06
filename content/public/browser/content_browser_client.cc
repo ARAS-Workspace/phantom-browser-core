@@ -1219,11 +1219,6 @@ bool ContentBrowserClient::ShouldSandboxNetworkService() {
   return sandbox::policy::features::IsNetworkSandboxEnabled();
 }
 
-bool ContentBrowserClient::ShouldSandboxWebNNCompilerService() {
-  return !base::CommandLine::ForCurrentProcess()->HasSwitch(
-      sandbox::policy::switches::kDisableWebNNCompilerSandbox);
-}
-
 bool ContentBrowserClient::ShouldRunOutOfProcessSystemDnsResolution() {
 // This is only useful on Linux desktop and Android where system DNS
 // resolution cannot always run in a sandboxed network process. The Mac and

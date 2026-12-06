@@ -87,10 +87,6 @@
 #include "ui/gl/init/gl_factory.h"
 
 #if BUILDFLAG(IS_LINUX)
-#include "services/webnn/public/cpp/webnn_sandbox_init.h"
-#endif
-
-#if BUILDFLAG(IS_LINUX)
 #include "content/child/sandboxed_process_thread_type_handler.h"
 #include "content/common/gpu_pre_sandbox_hook_linux.h"
 #include "sandbox/policy/linux/sandbox_linux.h"
@@ -146,9 +142,6 @@ class ContentSandboxHelper : public gpu::GpuSandboxHelper {
           /*allow_disabling_global_lock=*/false, &workarounds, gpu_info);
     }
 #endif  // BUILDFLAG(USE_VAAPI)
-#if BUILDFLAG(IS_LINUX)
-    webnn::PreSandboxWebNNInitialization();
-#endif
 
     // On Linux, reading system memory doesn't work through the GPU sandbox.
     // This value is cached, so access it here to populate the cache.

@@ -40,7 +40,6 @@
 #include "net/base/switches.h"
 #include "sandbox/policy/switches.h"
 #include "services/network/public/cpp/network_switches.h"
-#include "services/webnn/public/mojom/features.mojom.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -74,7 +73,6 @@ const char* const kBadFlags[] = {
     sandbox::policy::switches::kDisableLandlockSandbox,
     sandbox::policy::switches::kDisableSeccompFilterSandbox,
     sandbox::policy::switches::kDisableSetuidSandbox,
-    sandbox::policy::switches::kDisableWebNNCompilerSandbox,
     sandbox::policy::switches::kNoSandbox,
     switches::kDisableWebSecurity,
     switches::kSingleProcess,
@@ -185,9 +183,6 @@ static const std::variant<const base::Feature*, const char*>
         // This flag disables security for the Page Embedded Permission Control,
         // for testing purposes. Can only be enabled via the command line.
         &blink::features::kBypassPepcSecurityForTesting,
-
-        // This feature is under development and has known security risks.
-        &webnn::mojom::features::kWebMachineLearningNeuralNetwork,
 
         // This feature enables the test root store, which can contain roots
         // that are not actually trusted.

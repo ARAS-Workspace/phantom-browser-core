@@ -781,8 +781,6 @@ const Metric kAllocatorDumpNamesForMetrics[] = {
     {"web_cache/Other_resources", "WebCache.OtherResources", MetricSize::kSmall,
      kEffectiveSize, EmitTo::kSizeInUkmAndUma,
      &Memory_Experimental::SetWebCache_OtherResources},
-    {"webnn", "WebNN", MetricSize::kLarge, kEffectiveSize,
-     EmitTo::kSizeInUkmAndUma, &Memory_Experimental::SetWebNN},
     {"webgl", "WebGL", MetricSize::kLarge, kEffectiveSize,
      EmitTo::kSizeInUmaOnly, nullptr},
 };

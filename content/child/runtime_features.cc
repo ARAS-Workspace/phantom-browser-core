@@ -35,7 +35,6 @@
 #include "net/base/features.h"
 #include "services/device/public/cpp/device_features.h"
 #include "services/network/public/cpp/features.h"
-#include "services/webnn/public/mojom/features.mojom-features.h"
 #include "third_party/blink/public/common/buildflags.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -255,9 +254,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            raw_ref(net::features::kHstsTopLevelNavigationsOnly)},
           {"KeyboardAccessibleTooltip",
            raw_ref(features::kKeyboardAccessibleTooltip)},
-          {"MachineLearningNeuralNetwork",
-           raw_ref(webnn::mojom::features::kWebMachineLearningNeuralNetwork),
-           kSetOnlyIfOverridden},
           {"OriginIsolationHeader", raw_ref(features::kOriginIsolationHeader)},
           {"ReduceAcceptLanguage",
            raw_ref(network::features::kReduceAcceptLanguage)},
@@ -270,10 +266,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            raw_ref(features::kTrustedTypesFromLiteral)},
           {"MediaStreamTrackTransfer",
            raw_ref(features::kMediaStreamTrackTransfer)},
-          {"ExperimentalMachineLearningNeuralNetwork",
-           raw_ref(webnn::mojom::features::
-                       kExperimentalWebMachineLearningNeuralNetwork),
-           kSetOnlyIfOverridden},
           {"RequestStorageAccessFor",
            raw_ref(content_settings::features::
                        kStorageAccessAPIRelatedWebsiteSets)},

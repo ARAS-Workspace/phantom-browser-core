@@ -18,7 +18,6 @@ include_rules = [
   "+services/resource_coordinator",
   "+services/service_manager",
   "+services/tracing",
-  "+services/webnn/public/mojom/features.mojom-features.h",
   "+v8/include/v8.h"
 ]
 

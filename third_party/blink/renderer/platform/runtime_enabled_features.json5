@@ -2707,11 +2707,6 @@
       status: "experimental",
     },
     {
-      name: "ExperimentalMachineLearningNeuralNetwork",
-      // Enabled by webnn::mojom::features::kExperimentalWebMachineLearningNeuralNetwork.
-      base_feature: "none",
-    },
-    {
       name: "ExperimentalPolicies",
       status: "experimental",
     },
@@ -3908,11 +3903,6 @@
     {
       name: "MacDisableCtrlHomeEnd",
       status: "stable",
-    },
-    {
-      name: "MachineLearningNeuralNetwork",
-      // Enabled by webnn::mojom::features::kWebMachineLearningNeuralNetwork.
-      base_feature: "none",
     },
     {
       name: "ManagedConfiguration",

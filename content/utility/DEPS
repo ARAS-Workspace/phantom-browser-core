@@ -21,6 +21,5 @@ include_rules = [
   "+services/tracing",
   "+services/video_capture",
   "+services/viz",
-  "+services/webnn",
   "+sandbox/win/src",
 ]

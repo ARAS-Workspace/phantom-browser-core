@@ -390,7 +390,6 @@ include_rules = [
   "+services/proxy_resolver/public/mojom",
   "+services/resource_coordinator/public",
   "+services/strings",
-  "+services/webnn/public/mojom/features.mojom-features.h",
   "+services/tracing/public/cpp",
   "+services/video_capture/public",
   "+services/viz/public",

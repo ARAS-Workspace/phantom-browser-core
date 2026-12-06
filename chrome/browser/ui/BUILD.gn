@@ -2652,7 +2652,6 @@ group("ui_public_dependencies") {
     "//components/sync_user_events",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
-    "//services/webnn/public/cpp",
     "//ui/webui/resources",
   ]
   if (enable_extensions_core) {

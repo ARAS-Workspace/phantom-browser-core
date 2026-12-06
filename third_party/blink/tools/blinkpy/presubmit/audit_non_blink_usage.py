@@ -2959,46 +2959,6 @@ _CONFIG = [
     },
     {
         'paths': [
-            'third_party/blink/renderer/modules/ml/webnn/',
-            'third_party/blink/renderer/modules/ml/ml.cc',
-            'third_party/blink/renderer/modules/ml/ml_context.cc',
-            'third_party/blink/renderer/modules/ml/ml_context.h',
-            'third_party/blink/renderer/modules/ml/ml_model_loader_test_util.cc',
-        ],
-        'allowed': [
-            'blink_mojom::.+',
-            'webnn::.+',
-            'gpu::SharedImageInterface',
-            'gpu::SHARED_IMAGE_USAGE_WEBGPU_READ',
-            'gpu::SHARED_IMAGE_USAGE_WEBGPU_SHARED_BUFFER',
-            'gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE',
-            'viz::SinglePlaneFormat',
-        ]
-    },
-    {
-        'paths': [
-            "third_party/blink/renderer/modules/ml/webnn/webnn_introspection_impl.cc",
-        ],
-        'allowed': [
-            'base::BindOnce',
-            'base::Unretained',
-        ]
-    },
-    {
-        'paths': [
-            "third_party/blink/renderer/modules/ml/webnn/ml_graph_transform/utils/ml_graph_dump.h",
-            "third_party/blink/renderer/modules/ml/webnn/ml_graph_transform/utils/ml_graph_dump.cc",
-        ],
-        'allowed': [
-            'base::DictValue',
-            'base::JSONWriter',
-            'base::ListValue',
-            'base::NumberToString',
-            'base::Value',
-        ]
-    },
-    {
-        'paths': [
             'third_party/blink/renderer/core/scheduler/',
             'third_party/blink/renderer/modules/shared_storage/',
         ],
