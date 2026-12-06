@@ -4171,8 +4171,6 @@ def CheckSpamLogging(input_api, output_api):
             r'^remoting/base/logging\.h$',
             r'^remoting/host/.*',
             r'^sandbox/linux/.*',
-            r'^services/webnn/tflite/graph_impl_tflite\.cc$',
-            r'^services/webnn/coreml/graph_impl_coreml\.mm$',
             r'^storage/browser/file_system/dump_file_system\.cc$',
             r'^testing/perf/',
             r'^tools/',

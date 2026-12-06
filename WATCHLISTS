@@ -2248,10 +2248,6 @@
                     '|content/browser/webid'\
                     '|chrome/browser/.*webid',
     },
-    'webnn': {
-        'filepath': 'third_party/blink/renderer/modules/ml/webnn/'\
-                    '|services/webnn/',
-    },
     'webotp': {
         'filepath': 'third_party/blink/renderer/modules/credentialmanager/credentials_container\.cc'\
                     '|third_party/blink/renderer/modules/credentialmanager/.*otp'\
@@ -3158,7 +3154,6 @@
     'webid': ['yigu+watch@chromium.org',
               'cbiesinger@chromium.org',
               'npm+watch@chromium.org'],
-    'webnn': ['qjw@chromium.org', 'ningxin.hu@intel.com'],
     'webotp': ['yigu+watch@chromium.org'],
     'webrtc_browser_tests': ['phoglund+watch@chromium.org'],
     'website_settings': ['dullweber+watch@chromium.org',

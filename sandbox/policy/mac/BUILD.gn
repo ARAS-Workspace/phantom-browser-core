@@ -17,7 +17,6 @@ sb_files = [
   "renderer.sb",
   "speech_recognition.sb",
   "utility.sb",
-  "webnn_model_compilation.sb",
 ]
 
 action_foreach("package_sb_files") {

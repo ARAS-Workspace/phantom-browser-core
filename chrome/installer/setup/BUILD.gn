@@ -5,5 +5,4 @@
 import("//build/buildflag_header.gni")
 import("//build/config/chrome_build.gni")
 import("//chrome/process_version_rc_template.gni")
-import("//services/webnn/features.gni")
 import("//testing/test.gni")

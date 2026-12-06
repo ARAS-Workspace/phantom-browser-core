@@ -47,8 +47,6 @@
 #include "services/viz/privileged/mojom/gl/gpu_host.mojom.h"
 #include "services/viz/privileged/mojom/gl/gpu_service.mojom.h"
 #include "services/viz/privileged/mojom/viz_main.mojom.h"
-#include "services/webnn/public/mojom/webnn_context_provider.mojom.h"
-#include "services/webnn/public/mojom/webnn_service_introspection.mojom.h"
 #include "skia/buildflags.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
 #include "ui/gfx/gpu_extra_info.h"
@@ -72,10 +70,6 @@ class DawnCachingInterfaceFactory;
 namespace media {
 class MediaGpuChannelManager;
 }  // namespace media
-
-namespace webnn {
-class WebNNContextProviderImpl;
-}  // namespace webnn
 
 namespace viz {
 
@@ -164,17 +158,6 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
   void CreateVideoEncodeAcceleratorProvider(
       mojo::PendingReceiver<media::mojom::VideoEncodeAcceleratorProvider>
           vea_provider_receiver) override;
-
-  void BindWebNNContextProvider(
-      mojo::PendingReceiver<webnn::mojom::WebNNContextProvider>
-          pending_receiver,
-      int client_id,
-      uint64_t client_tracing_id,
-      bool is_incognito) override;
-
-  void BindWebNNServiceIntrospection(
-      mojo::PendingReceiver<webnn::mojom::WebNNServiceIntrospection>
-          pending_receiver) override;
 
   void GetVideoMemoryUsageStats(
       GetVideoMemoryUsageStatsCallback callback) override;
@@ -394,8 +377,6 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
   bool IsGMBNV12Supported();
 #endif
 
-  void CreateWebNNContextProviderIfNeeded();
-
   scoped_refptr<base::SingleThreadTaskRunner> main_runner_;
   scoped_refptr<base::SingleThreadTaskRunner> io_runner_;
 
@@ -460,8 +441,6 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
 #if BUILDFLAG(SKIA_USE_DAWN)
   std::unique_ptr<gpu::DawnContextProvider> dawn_context_provider_;
 #endif
-
-  std::unique_ptr<webnn::WebNNContextProviderImpl> webnn_context_provider_;
 
   gpu::GpuPersistentCacheCollection persistent_caches_;
 

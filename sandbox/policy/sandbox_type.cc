@@ -40,7 +40,6 @@ constexpr char kPrintBackendSandbox[] = "print_backend";
 
 #if BUILDFLAG(IS_MAC)
 constexpr char kProxyResolverSandbox[] = "proxy_resolver";
-constexpr char kWebNNModelCompilationSandbox[] = "webnn_model_compilation";
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_LINUX)
@@ -106,7 +105,6 @@ void SetCommandLineFlagsForSandboxType(base::CommandLine* command_line,
 #endif
 #if BUILDFLAG(IS_MAC)
     case Sandbox::kProxyResolver:
-    case Sandbox::kWebNNModelCompilation:
 #endif  // BUILDFLAG(IS_MAC)
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
     case Sandbox::kPrintBackend:
@@ -201,8 +199,6 @@ std::string StringFromUtilitySandboxType(Sandbox sandbox_type) {
 #if BUILDFLAG(IS_MAC)
     case Sandbox::kProxyResolver:
       return kProxyResolverSandbox;
-    case Sandbox::kWebNNModelCompilation:
-      return kWebNNModelCompilationSandbox;
 #endif  // BUILDFLAG(IS_MAC)
 #if BUILDFLAG(IS_LINUX)
     case Sandbox::kShapeDetection:
@@ -261,9 +257,6 @@ sandbox::mojom::Sandbox UtilitySandboxTypeFromString(
 #if BUILDFLAG(IS_MAC)
   if (sandbox_string == kProxyResolverSandbox) {
     return Sandbox::kProxyResolver;
-  }
-  if (sandbox_string == kWebNNModelCompilationSandbox) {
-    return Sandbox::kWebNNModelCompilation;
   }
 #endif
   if (sandbox_string == kAudioSandbox) {

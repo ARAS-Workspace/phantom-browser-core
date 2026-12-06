@@ -238,13 +238,6 @@ void SetupProxyResolverSandboxParameters(
       sandbox::policy::kParamSystemProxyNetworkAccess, /*value=*/false));
 }
 
-void SetupWebNNModelCompilationSandboxParameters(
-    sandbox::SandboxSerializer* serializer) {
-  // CoreML requires access to user temporary directories to write intermediate
-  // artifacts and compiled models (.mlmodelc bundles).
-  AddDarwinDirs(serializer);
-}
-
 }  // namespace
 
 bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
@@ -264,9 +257,6 @@ bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
       break;
     case sandbox::mojom::Sandbox::kProxyResolver:
       SetupProxyResolverSandboxParameters(serializer, command_line);
-      break;
-    case sandbox::mojom::Sandbox::kWebNNModelCompilation:
-      SetupWebNNModelCompilationSandboxParameters(serializer);
       break;
     case sandbox::mojom::Sandbox::kOnDeviceModelExecution:
     case sandbox::mojom::Sandbox::kGpu:
