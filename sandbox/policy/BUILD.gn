@@ -125,15 +125,6 @@ source_set("tests") {
     "//sandbox/policy/mojom",
     "//testing/gtest",
   ]
-
-  if (is_linux) {
-    sources += [ "linux/bpf_speech_recognition_policy_linux_unittest.cc" ]
-    deps += [
-      "//sandbox/linux:sandbox_linux_test_utils",
-      "//sandbox/linux:sandbox_services_headers",
-      "//sandbox/linux:seccomp_bpf",
-    ]
-  }
 }
 
 source_set("integration_tests") {

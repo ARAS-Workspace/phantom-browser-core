@@ -72,12 +72,6 @@ TEST(SandboxTypeTest, Utility) {
   SetCommandLineFlagsForSandboxType(&command_line8, Sandbox::kAudio);
   EXPECT_EQ(Sandbox::kAudio, SandboxTypeFromCommandLine(command_line8));
 
-  base::CommandLine command_line9(command_line);
-  SetCommandLineFlagsForSandboxType(&command_line9,
-                                    Sandbox::kSpeechRecognition);
-  EXPECT_EQ(Sandbox::kSpeechRecognition,
-            SandboxTypeFromCommandLine(command_line9));
-
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   base::CommandLine command_line13(command_line);
   SetCommandLineFlagsForSandboxType(&command_line13, Sandbox::kPrintBackend);
