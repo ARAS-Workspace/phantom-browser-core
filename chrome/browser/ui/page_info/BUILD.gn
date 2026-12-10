@@ -12,8 +12,6 @@ source_set("page_info") {
   public_deps = []
 
   sources += [
-    "about_this_site_side_panel.h",
-    "merchant_trust_side_panel.h",
     "page_info_dialog.h",
     "page_info_infobar_delegate.h",
   ]
@@ -22,7 +20,6 @@ source_set("page_info") {
     "//base",
     "//chrome/browser/infobars",
     "//components/page_info",
-    "//components/page_info/core:proto",
     "//components/security_state/core",
     "//content/public/browser",
     "//url",
@@ -35,7 +32,6 @@ source_set("impl") {
     "chrome_page_info_ui_delegate.cc",
   ]
   deps = [
-    "//chrome/browser/page_info",
     "//chrome/browser/privacy_sandbox:headers",
     "//chrome/browser/ui:bubble_anchor_util",
     "//chrome/browser/ui:tab_dialogs",

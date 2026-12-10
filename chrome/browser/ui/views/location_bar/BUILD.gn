@@ -108,7 +108,6 @@ source_set("impl") {
       "//chrome/browser/autocomplete:aim_eligibility_service",
       "//chrome/browser/extensions",
       "//chrome/browser/extensions/api/omnibox",
-      "//chrome/browser/page_info",
       "//chrome/browser/resources/omnibox_popup:resources_grit",
       "//chrome/browser/search_engines",
       "//chrome/browser/sharing_hub",

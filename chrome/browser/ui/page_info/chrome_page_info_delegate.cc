@@ -31,7 +31,6 @@
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/infobars/content/content_infobar_manager.h"
-#include "components/page_info/core/features.h"
 #include "components/permissions/object_permission_context_base.h"
 #include "components/permissions/permission_manager.h"
 #include "components/prefs/pref_service.h"
@@ -98,9 +97,6 @@ ChromePageInfoDelegate::ChromePageInfoDelegate(
     : get_browser_callback_(std::move(get_browser_callback)),
       web_contents_(web_contents) {
   CHECK(get_browser_callback_);
-  base::UmaHistogramBoolean("Security.PageInfo.AboutThisSiteLanguageSupported",
-                            page_info::IsAboutThisSiteFeatureEnabled(
-                                g_browser_process->GetApplicationLocale()));
 }
 
 ChromePageInfoDelegate::ChromePageInfoDelegate(

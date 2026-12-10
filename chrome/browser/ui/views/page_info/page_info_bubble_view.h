@@ -13,14 +13,12 @@
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view_base.h"
 #include "chrome/browser/ui/views/page_info/page_info_navigation_handler.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/page_info/core/page_info_types.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 
 class ChromePageInfoUiDelegate;
 class PageSwitcherView;
 class PageInfoBubbleSpecification;
 class PageInfoViewFactory;
-class PageInfoMerchantTrustCoordinator;
 
 // The views implementation of the page info UI.
 class PageInfoBubbleView : public PageInfoBubbleViewBase,
@@ -45,7 +43,6 @@ class PageInfoBubbleView : public PageInfoBubbleViewBase,
   void OpenSecurityPage() override;
   void OpenPermissionPage(ContentSettingsType type) override;
   void OpenCookiesPage() override;
-  void OpenMerchantTrustPage() override;
   void CloseBubble() override;
 
   // WebContentsObserver:
@@ -62,7 +59,6 @@ class PageInfoBubbleView : public PageInfoBubbleViewBase,
       const GURL& url,
       base::OnceClosure initialized_callback,
       PageInfoClosingCallback closing_callback,
-      bool allow_extended_site_info,
       ChromePageInfoDelegate::GetBrowserCallback get_browser_callback);
 
   // PageInfoBubbleViewBase:
@@ -80,8 +76,6 @@ class PageInfoBubbleView : public PageInfoBubbleViewBase,
   std::unique_ptr<ChromePageInfoUiDelegate> ui_delegate_;
 
   std::unique_ptr<PageInfoViewFactory> view_factory_;
-
-  std::unique_ptr<PageInfoMerchantTrustCoordinator> merchant_trust_coordinator_;
 
   raw_ptr<PageSwitcherView> page_container_ = nullptr;
 

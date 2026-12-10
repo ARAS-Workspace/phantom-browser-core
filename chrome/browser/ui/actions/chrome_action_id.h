@@ -419,7 +419,6 @@
 // add action id mappings is implemented.
 #define SIDE_PANEL_ACTION_IDS \
   /* Side Panel items */ \
-  E(kActionSidePanelShowAboutThisSite) \
   E(kActionSidePanelShowAssistant) \
   E(kActionSidePanelShowBookmarks, IDC_SHOW_BOOKMARK_SIDE_PANEL) \
   E(kActionSidePanelShowComments, IDC_SHOW_COMMENTS_SIDE_PANEL) \
@@ -440,7 +439,6 @@
   E(kActionSidePanelShowSearchCompanion) \
   E(kActionSidePanelShowShoppingInsights) \
   E(kActionSidePanelShowSideSearch) \
-  E(kActionSidePanelShowMerchantTrust) \
   E(kActionSidePanelShowTabsFromOtherDevices, \
     IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL)
 

@@ -1,41 +1,15 @@
-import("//third_party/protobuf/proto_library.gni")
-
-proto_library("proto") {
-  proto_in_dir = "//"
-  sources = [
-    "proto/about_this_site_metadata.proto",
-    "proto/merchant_trust.proto",
-  ]
-
-  deps = [ "//components/optimization_guide/proto:optimization_guide_proto" ]
-}
-
 static_library("core") {
   sources = [
-    "about_this_site_service.cc",
-    "about_this_site_service.h",
-    "about_this_site_validation.cc",
-    "about_this_site_validation.h",
-    "features.cc",
-    "features.h",
-    "merchant_trust_service.cc",
-    "merchant_trust_service.h",
-    "merchant_trust_validation.cc",
-    "merchant_trust_validation.h",
     "page_info_action.cc",
     "page_info_action.h",
     "page_info_history_data_source.cc",
     "page_info_history_data_source.h",
-    "page_info_types.cc",
-    "page_info_types.h",
   ]
 
   deps = [
-    ":proto",
     "//base",
     "//components/history/core/browser",
     "//components/keyed_service/core",
-    "//components/optimization_guide/core",
     "//components/pref_registry",
     "//components/search",
     "//components/search_engines",
@@ -53,13 +27,9 @@ source_set("unit_tests") {
 
   deps = [
     ":core",
-    ":proto",
     "//base",
     "//base/test:test_support",
     "//components/history/core/browser",
-    "//components/optimization_guide/core",
-    "//components/optimization_guide/core:test_support",
-    "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/search_engines",
     "//components/search_engines:test_support",
     "//components/strings:components_strings_grit",

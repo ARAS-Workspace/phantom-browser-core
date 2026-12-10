@@ -715,7 +715,6 @@ bool PictureInPictureBrowserFrameView::ShowPageInfoDialog() {
           views::BubbleAnchor(location_icon_view_),
           GetWidget()->GetNativeWindow(), contents,
           contents->GetLastCommittedURL())
-          .HideExtendedSiteInfo()
           .Build();
 
   views::BubbleDialogDelegateView* const bubble =

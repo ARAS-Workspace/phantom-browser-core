@@ -48,10 +48,8 @@ enum ContextMenuType {
   kPinnedActionTabSearch,
   kPinnedActionSidePanelShowContextualTasks,
   kPinnedActionSidePanelShowLens,
-  kPinnedActionSidePanelShowAboutThisSite,
   kPinnedActionSidePanelShowCustomizeChrome,
   kPinnedActionSidePanelShowShoppingInsights,
-  kPinnedActionSidePanelShowMerchantTrust,
   kPinnedActionSidePanelShowComments,
   // App Menu Button
   kAppMenu,
@@ -551,10 +549,8 @@ enum PinnedToolbarAction {
  kTabSearch,
  kSidePanelShowContextualTasks,
  kSidePanelShowLens,
- kSidePanelShowAboutThisSite,
  kSidePanelShowCustomizeChrome,
  kSidePanelShowShoppingInsights,
- kSidePanelShowMerchantTrust,
  kSidePanelShowComments,
  kDivider, // A divider; not a clickable action.
 };

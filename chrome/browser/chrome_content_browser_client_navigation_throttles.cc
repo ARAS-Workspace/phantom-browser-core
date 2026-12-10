@@ -62,7 +62,6 @@
 
 #include "chrome/browser/background/background_contents_navigation_throttle.h"
 #include "chrome/browser/devtools/devtools_navigation_throttle.h"
-#include "chrome/browser/page_info/web_view_side_panel_throttle.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/web_applications/tabbed_web_app_navigation_throttle.h"
 #include "chrome/browser/ui/web_applications/webui_web_app_navigation_throttle.h"
@@ -324,8 +323,6 @@ void CreateAndAddChromeThrottlesForNavigation(
         registry, std::make_unique<ChromeSecurityBlockingPageFactory>(),
         profile);
   }
-
-  MaybeCreateAndAddWebViewSidePanelThrottle(registry);
 
   MaybeCreateAndAddVisitedLinkNavigationThrottle(registry);
 

@@ -505,20 +505,12 @@ void WebUIPinnedToolbarActions::HandleContextMenu(
       action_id = kActionSidePanelShowLens;
       break;
     case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSidePanelShowAboutThisSite:
-      action_id = kActionSidePanelShowAboutThisSite;
-      break;
-    case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionSidePanelShowCustomizeChrome:
       action_id = kActionSidePanelShowCustomizeChrome;
       break;
     case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionSidePanelShowShoppingInsights:
       action_id = kActionSidePanelShowShoppingInsights;
-      break;
-    case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSidePanelShowMerchantTrust:
-      action_id = kActionSidePanelShowMerchantTrust;
       break;
     case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionSidePanelShowComments:

@@ -8,7 +8,9 @@
 
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_source.h"
+#include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser.h"
+#include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
@@ -22,6 +24,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "extensions/buildflags/buildflags.h"
+#include "ui/actions/actions.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/window_controller.h"
@@ -33,7 +36,7 @@ namespace {
 constexpr SidePanelEntry::Id kTestGlobalEntryId =
     SidePanelEntry::Id::kBookmarks;
 constexpr SidePanelEntry::Id kTestTabEntryId =
-    SidePanelEntry::Id::kAboutThisSite;
+    SidePanelEntry::Id::kComments;
 
 class TestWebUIContentsWrapper : public WebUIContentsWrapper {
  public:
@@ -114,6 +117,14 @@ class SidePanelWebUIViewTest : public InProcessBrowserTest {
     SidePanelUI* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
     side_panel_ui->SetNoDelaysForTesting(true);
     side_panel_ui->DisableAnimationsForTesting();
+    // The stand-in tab entry has an action item only behind a disabled
+    // feature; register a test action item for it.
+    browser()->GetFeatures().browser_actions()->root_action_item()->AddChild(
+        actions::ActionItem::Builder()
+            .SetActionId(kActionSidePanelShowComments)
+            .SetText(u"Test entry")
+            .SetTooltipText(u"Test entry")
+            .Build());
   }
 
   // Registers a per-browser-window side panel entry with the test's default

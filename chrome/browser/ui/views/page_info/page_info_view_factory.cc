@@ -17,7 +17,6 @@
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/page_info/page_info_cookies_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_main_view.h"
-#include "chrome/browser/ui/views/page_info/page_info_merchant_trust_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_navigation_handler.h"
 #include "chrome/browser/ui/views/page_info/page_info_permission_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_security_content_view.h"
@@ -119,26 +118,16 @@ std::unique_ptr<views::View> PageInfoViewFactory::CreateLabelWrapper() {
 PageInfoViewFactory::PageInfoViewFactory(
     PageInfo* presenter,
     ChromePageInfoUiDelegate* ui_delegate,
-    PageInfoNavigationHandler* navigation_handler,
-    bool allow_extended_site_info)
+    PageInfoNavigationHandler* navigation_handler)
     : presenter_(presenter),
       ui_delegate_(ui_delegate),
-      navigation_handler_(navigation_handler),
-      allow_extended_site_info_(allow_extended_site_info) {}
-
-std::unique_ptr<views::View> PageInfoViewFactory::CreatePageView(
-    std::u16string title,
-    std::unique_ptr<views::View> content_view) {
-  return std::make_unique<PageInfoSubpageView>(
-      CreateSubpageHeader(title, presenter_->GetSubjectNameForDisplay()),
-      std::move(content_view));
-}
+      navigation_handler_(navigation_handler) {}
 
 std::unique_ptr<views::View> PageInfoViewFactory::CreateMainPageView(
     base::OnceClosure initialized_callback) {
-  return std::make_unique<PageInfoMainView>(
-      presenter_, ui_delegate_, navigation_handler_,
-      std::move(initialized_callback), allow_extended_site_info_);
+  return std::make_unique<PageInfoMainView>(presenter_, ui_delegate_,
+                                            navigation_handler_,
+                                            std::move(initialized_callback));
 }
 
 std::unique_ptr<views::View> PageInfoViewFactory::CreateSecurityPageView() {
@@ -166,15 +155,6 @@ std::unique_ptr<views::View> PageInfoViewFactory::CreateCookiesPageView() {
           l10n_util::GetStringUTF16(IDS_PAGE_INFO_COOKIES_HEADER),
           presenter_->GetSubjectNameForDisplay()),
       std::make_unique<PageInfoCookiesContentView>(presenter_));
-}
-
-std::unique_ptr<views::View>
-PageInfoViewFactory::CreateMerchantTrustPageView() {
-  return std::make_unique<PageInfoSubpageView>(
-      CreateSubpageHeader(
-          l10n_util::GetStringUTF16(IDS_PAGE_INFO_MERCHANT_TRUST_HEADER),
-          presenter_->GetSubjectNameForDisplay()),
-      std::make_unique<PageInfoMerchantTrustContentView>());
 }
 
 std::unique_ptr<views::View> PageInfoViewFactory::CreateSubpageHeader(
@@ -768,16 +748,6 @@ const ui::ImageModel PageInfoViewFactory::GetOpenSubpageIcon() {
           ? vector_icons::kKeyboardArrowRightFlippableIcon
           : vector_icons::kSubmenuArrowChromeRefreshOldIcon,
       ui::kColorIcon, kIconSize);
-}
-
-// static
-const gfx::VectorIcon& PageInfoViewFactory::GetAboutThisSiteVectorIcon() {
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  return vector_icons::kPageInsightsIcon;
-#else
-  return features::IsRoundedIconsEnabled() ? views::kInfoIcon
-                                           : views::kInfoChromeRefreshOldIcon;
-#endif  // !BUILDFLAG(GOOGLE_CHROME_BRANDING)
 }
 
 // static

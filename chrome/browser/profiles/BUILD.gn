@@ -601,7 +601,6 @@ source_set("profiles_extra_parts_impl") {
     "//chrome/browser/optimization_guide",
     "//chrome/browser/origin_trials",
     "//chrome/browser/page_image_service",
-    "//chrome/browser/page_info",
     "//chrome/browser/performance_manager",
     "//chrome/browser/permissions",
     "//chrome/browser/persisted_state_db",

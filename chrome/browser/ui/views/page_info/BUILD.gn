@@ -6,16 +6,11 @@ import("//extensions/buildflags/buildflags.gni")
 
 source_set("page_info") {
   public = [
-    "about_this_site_side_panel_coordinator.h",
-    "merchant_trust_side_panel_coordinator.h",
     "page_info_bubble_specification.h",
     "page_info_bubble_view.h",
     "page_info_bubble_view_base.h",
     "page_info_cookies_content_view.h",
     "page_info_main_view.h",
-    "page_info_merchant_trust_content_view.h",
-    "page_info_merchant_trust_controller.h",
-    "page_info_merchant_trust_coordinator.h",
     "page_info_navigation_handler.h",
     "page_info_permission_content_view.h",
     "page_info_security_content_view.h",
@@ -24,20 +19,16 @@ source_set("page_info") {
     "permission_toggle_row_view_observer.h",
     "safety_tip_page_info_bubble_view.h",
     "security_information_view.h",
-    "star_rating_view.h",
-    "web_view_side_panel_view.h",
   ]
 
   public_deps = [
     "//base",
     "//chrome/browser/lookalikes",
-    "//chrome/browser/page_info",
     "//chrome/browser/ui/page_info",
     "//chrome/browser/ui/views/controls",
     "//components/content_settings/core/common",
     "//components/media_effects",
     "//components/page_info/core",
-    "//components/web_modal",
     "//content/public/browser",
     "//ui/base",
     "//ui/base/metadata",
@@ -54,24 +45,17 @@ source_set("page_info") {
 
 source_set("impl") {
   sources = [
-    "about_this_site_side_panel_coordinator.cc",
-    "merchant_trust_side_panel_coordinator.cc",
     "page_info_bubble_specification.cc",
     "page_info_bubble_view.cc",
     "page_info_bubble_view_base.cc",
     "page_info_cookies_content_view.cc",
     "page_info_main_view.cc",
-    "page_info_merchant_trust_content_view.cc",
-    "page_info_merchant_trust_controller.cc",
-    "page_info_merchant_trust_coordinator.cc",
     "page_info_permission_content_view.cc",
     "page_info_security_content_view.cc",
     "page_info_view_factory.cc",
     "permission_toggle_row_view.cc",
     "safety_tip_page_info_bubble_view.cc",
     "security_information_view.cc",
-    "star_rating_view.cc",
-    "web_view_side_panel_view.cc",
   ]
 
   deps = [
@@ -80,14 +64,10 @@ source_set("impl") {
     "//chrome/browser:browser_public_dependencies",
     "//chrome/browser:primitives",
     "//chrome/browser/file_system_access",
-    "//chrome/browser/page_info",
     "//chrome/browser/ui:chrome_pages",
     "//chrome/browser/ui:ui_features",
-    "//chrome/browser/ui/browser_web_contents_delegate",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/page_info",
-    "//chrome/browser/ui/side_panel",
-    "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/views:bubble_anchor_util_views",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views:sub_apps_permission_explanation",
@@ -124,7 +104,6 @@ source_set("unit_tests") {
     "page_info_cookies_content_view_unittest.cc",
     "page_info_permission_content_view_unittest.cc",
     "safety_tip_page_info_bubble_view_unittest.cc",
-    "star_rating_view_unittest.cc",
   ]
   deps = [
     ":page_info",
@@ -163,8 +142,6 @@ source_set("browser_tests") {
     "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui:view_ids",
     "//chrome/browser/ui/file_system_access",
-    "//chrome/browser/ui/side_panel",
-    "//chrome/browser/ui/side_panel:side_panel_views_dependent",
     "//chrome/browser/ui/views:file_system_access_test_support",
     "//chrome/browser/ui/views/frame:contents_container_outline",
     "//chrome/test:test_support",

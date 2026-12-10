@@ -61,6 +61,7 @@
 #include "chrome/browser/ui/views/side_panel/side_panel_header.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -103,6 +104,23 @@ std::unique_ptr<SidePanelEntry> CreateEntry(const SidePanelEntry::Key& key) {
 class SidePanelCoordinatorTest : public InProcessBrowserTest {
  public:
   SidePanelCoordinatorTest() = default;
+  void SetUpOnMainThread() override {
+    InProcessBrowserTest::SetUpOnMainThread();
+    // The stand-in contextual entries have action items only behind disabled
+    // features; register test action items for them.
+    actions::ActionItem* const root_action_item =
+        browser()->GetFeatures().browser_actions()->root_action_item();
+    for (actions::ActionId action_id :
+         {kActionSidePanelShowTabsFromOtherDevices,
+          kActionSidePanelShowComments}) {
+      root_action_item->AddChild(actions::ActionItem::Builder()
+                                     .SetActionId(action_id)
+                                     .SetText(u"Test entry")
+                                     .SetTooltipText(u"Test entry")
+                                     .Build());
+    }
+  }
+
   virtual void Init() {
     AddTabToBrowser(GURL("http://foo1.com"));
     AddTabToBrowser(GURL("http://foo2.com"));
@@ -112,7 +130,7 @@ class SidePanelCoordinatorTest : public InProcessBrowserTest {
     auto* registry =
         SidePanelRegistry::From(browser()->GetActiveTabInterface());
     registry->Register(std::make_unique<SidePanelEntry>(
-        SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust),
+        SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices),
         base::BindRepeating([](SidePanelEntryScope&) {
           return SidePanelNativeView(std::make_unique<views::View>());
         }),
@@ -145,7 +163,7 @@ class SidePanelCoordinatorTest : public InProcessBrowserTest {
         }),
         /*default_content_width_callback=*/base::NullCallback()));
     registry->Register(std::make_unique<SidePanelEntry>(
-        SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust),
+        SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices),
         base::BindRepeating([](SidePanelEntryScope&) {
           return SidePanelNativeView(std::make_unique<views::View>());
         }),
@@ -159,7 +177,7 @@ class SidePanelCoordinatorTest : public InProcessBrowserTest {
         browser()->tab_strip_model()->GetWebContentsAt(0);
     auto* const registry = SidePanelRegistry::GetDeprecated(web_contents);
     registry->Register(std::make_unique<SidePanelEntry>(
-        SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
+        SidePanelEntry::Key(SidePanelEntry::Id::kComments),
         base::BindRepeating([](SidePanelEntryScope&) {
           return SidePanelNativeView(std::make_unique<views::View>());
         }),
@@ -773,13 +791,13 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, ContextualEntryDeregistered) {
       ->tab_strip_model()
       ->ActivateTabAt(0);
 
-  // Verify the first tab has kMerchantTrust.
+  // Verify the first tab has kTabsFromOtherDevices.
   tabs::TabInterface* tab = BrowserView::GetBrowserViewForBrowser(browser())
                                 ->browser()
                                 ->tab_strip_model()
                                 ->GetTabAtIndex(0);
   SidePanelRegistry* registry = SidePanelRegistry::From(tab);
-  SidePanelEntryKey key(SidePanelEntry::Id::kMerchantTrust);
+  SidePanelEntryKey key(SidePanelEntry::Id::kTabsFromOtherDevices);
 
   EXPECT_TRUE(registry->GetEntryForKey(key));
   registry->Deregister(key);
@@ -804,18 +822,18 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                                 ->tab_strip_model()
                                 ->GetTabAtIndex(0);
   SidePanelRegistry* tab_registry = SidePanelRegistry::From(tab);
-  SidePanelEntryKey key(SidePanelEntry::Id::kMerchantTrust);
+  SidePanelEntryKey key(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(tab_registry->GetActiveEntry().has_value());
 
   // Show an entry from the first tab's registry
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   VerifyEntryExistenceAndValue(tab_registry->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
 
-  // Deregister kMerchantTrust from the first tab.
+  // Deregister kTabsFromOtherDevices from the first tab.
   tab_registry->Deregister(key);
 
   // Verify the panel is no longer showing.
@@ -836,7 +854,7 @@ IN_PROC_BROWSER_TEST_F(
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
 
@@ -846,11 +864,11 @@ IN_PROC_BROWSER_TEST_F(
                                 ->tab_strip_model()
                                 ->GetTabAtIndex(0);
   SidePanelRegistry* tab_registry = SidePanelRegistry::From(tab);
-  SidePanelEntryKey key(SidePanelEntry::Id::kMerchantTrust);
+  SidePanelEntryKey key(SidePanelEntry::Id::kTabsFromOtherDevices);
   VerifyEntryExistenceAndValue(tab_registry->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
 
-  // Deregister kMerchantTrust from the first tab.
+  // Deregister kTabsFromOtherDevices from the first tab.
   tab_registry->Deregister(key);
   EXPECT_FALSE(tab_registry->GetEntryForKey(key));
 
@@ -866,7 +884,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, ShowContextualEntry) {
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_TRUE(GetSidePanel()->GetVisible());
 }
 
@@ -879,7 +897,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->tab_strip_model()
       ->ActivateTabAt(0);
   coordinator()->Show(SidePanelEntry::Id::kBookmarks);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
 
   // Switch to the second tab and open shopping insights.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -889,9 +907,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
       SidePanelEntryKey(SidePanelEntryId::kBookmarks)));
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kMerchantTrust)));
+      SidePanelEntryKey(SidePanelEntryId::kTabsFromOtherDevices)));
 
   // Switch back to the first tab.
   BrowserView::GetBrowserViewForBrowser(browser())
@@ -900,7 +918,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->ActivateTabAt(0);
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kMerchantTrust)));
+      SidePanelEntryKey(SidePanelEntryId::kTabsFromOtherDevices)));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -919,11 +937,11 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch to a contextual entry and verify the active entry is updated.
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch to a tab where this contextual entry is not available and verify we
@@ -935,7 +953,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
       SidePanelEntryKey(SidePanelEntryId::kBookmarks)));
@@ -949,10 +967,10 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kMerchantTrust)));
+      SidePanelEntryKey(SidePanelEntryId::kTabsFromOtherDevices)));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -975,14 +993,14 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       SidePanelEntryKey(SidePanelEntry::Id::kBookmarks)));
 
   // Switch to a contextual entry and verify the active entry is updated.
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
-            SidePanelEntry::Id::kMerchantTrust);
+            SidePanelEntry::Id::kTabsFromOtherDevices);
 
   // Close the side panel.
   coordinator()->Close();
@@ -1010,14 +1028,14 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch to a contextual entry and verify the active entry is updated.
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
-            SidePanelEntry::Id::kMerchantTrust);
+            SidePanelEntry::Id::kTabsFromOtherDevices);
 
   // Switch to a global entry and verify the active entry is updated.
   coordinator()->Show(SidePanelEntry::Id::kBookmarks);
@@ -1039,13 +1057,13 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(1);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[1]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
-            SidePanelEntry::Id::kMerchantTrust);
+            SidePanelEntry::Id::kTabsFromOtherDevices);
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -1066,14 +1084,14 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch to a contextual entry and verify the active entry is updated.
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
   EXPECT_EQ(coordinator()->GetCurrentEntryId(),
-            SidePanelEntry::Id::kMerchantTrust);
+            SidePanelEntry::Id::kTabsFromOtherDevices);
 
   // Close the side panel and verify the active entries are reset.
   coordinator()->Close();
@@ -1126,12 +1144,12 @@ IN_PROC_BROWSER_TEST_F(
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(1);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   EXPECT_FALSE(contextual_registries_[0]->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[1]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
 
   // Close the side panel and verify active entries.
   coordinator()->Close();
@@ -1177,10 +1195,10 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch to another tab and verify the side panel is closed.
@@ -1191,7 +1209,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch back to the tab with the contextual entry open and verify the side
@@ -1200,10 +1218,10 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 }
 
@@ -1232,10 +1250,10 @@ IN_PROC_BROWSER_TEST_F(
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch to another tab and verify the side panel is closed.
@@ -1246,7 +1264,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch back to the tab with the contextual entry open and verify the side
@@ -1255,10 +1273,10 @@ IN_PROC_BROWSER_TEST_F(
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 }
 
@@ -1270,10 +1288,10 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch to a global entry and verify the contextual entry is no longer
@@ -1319,10 +1337,10 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       ->browser()
       ->tab_strip_model()
       ->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Switch to another tab and verify the side panel is closed.
@@ -1333,7 +1351,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Open a global entry and verify.
@@ -1342,7 +1360,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   VerifyEntryExistenceAndValue(global_registry()->GetActiveEntry(),
                                SidePanelEntry::Id::kBookmarks);
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Verify the panel closes but the first tab still has an active entry.
@@ -1350,7 +1368,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_FALSE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 
   // Verify returning to the first tab reopens the side panel to the active
@@ -1362,7 +1380,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   VerifyEntryExistenceAndValue(contextual_registries_[0]->GetActiveEntry(),
-                               SidePanelEntry::Id::kMerchantTrust);
+                               SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_FALSE(contextual_registries_[1]->GetActiveEntry().has_value());
 }
 
@@ -1491,25 +1509,25 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   auto observer =
       std::make_unique<TestSidePanelObserver>(contextual_registries_[0]);
   auto entry = std::make_unique<SidePanelEntry>(
-      SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntry::Id::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         return SidePanelNativeView(std::make_unique<views::View>());
       }),
       /*default_content_width_callback=*/base::NullCallback());
   entry->AddObserver(observer.get());
   contextual_registries_[0]->Register(std::move(entry));
-  coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
+  coordinator()->Show(SidePanelEntry::Id::kComments);
 
   // Switch to another entry.
   coordinator()->Show(SidePanelEntry::Id::kBookmarks);
 
   // Verify that the previous entry has deregistered and is hidden.
   EXPECT_THAT(observer->last_entry_will_hide_entry_id_,
-              testing::Optional(SidePanelEntry::Id::kAboutThisSite));
+              testing::Optional(SidePanelEntry::Id::kComments));
   EXPECT_THAT(observer->last_entry_will_hide_reason_,
               testing::Optional(SidePanelEntryHideReason::kReplaced));
   EXPECT_FALSE(contextual_registries_[0]->GetEntryForKey(
-      SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite)));
+      SidePanelEntry::Key(SidePanelEntry::Id::kComments)));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -1526,25 +1544,25 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   auto observer =
       std::make_unique<TestSidePanelObserver>(contextual_registries_[0]);
   auto entry = std::make_unique<SidePanelEntry>(
-      SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntry::Id::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         return SidePanelNativeView(std::make_unique<views::View>());
       }),
       /*default_content_width_callback=*/base::NullCallback());
   entry->AddObserver(observer.get());
   contextual_registries_[0]->Register(std::move(entry));
-  coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
+  coordinator()->Show(SidePanelEntry::Id::kComments);
 
   // Close the side panel.
   coordinator()->Close();
 
   // Verify that the previous entry has deregistered and is hidden.
   EXPECT_THAT(observer->last_entry_will_hide_entry_id_,
-              testing::Optional(SidePanelEntry::Id::kAboutThisSite));
+              testing::Optional(SidePanelEntry::Id::kComments));
   EXPECT_THAT(observer->last_entry_will_hide_reason_,
               testing::Optional(SidePanelEntryHideReason::kSidePanelClosed));
   EXPECT_FALSE(contextual_registries_[0]->GetEntryForKey(
-      SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite)));
+      SidePanelEntry::Key(SidePanelEntry::Id::kComments)));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
@@ -1559,7 +1577,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
 
   int count = 0;
   global_registry()->Register(std::make_unique<SidePanelEntry>(
-      SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntry::Id::kComments),
       base::BindRepeating(
           [](int* count, SidePanelEntryScope&) {
             (*count)++;
@@ -1567,9 +1585,9 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
           },
           &count),
       /*default_content_width_callback=*/base::NullCallback()));
-  coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
+  coordinator()->Show(SidePanelEntry::Id::kComments);
   ASSERT_EQ(1, count);
-  coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
+  coordinator()->Show(SidePanelEntry::Id::kComments);
   ASSERT_EQ(1, count);
 }
 
@@ -1816,7 +1834,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
 
   // Show shopping insights on the second tab.
   coordinator()->Show(
-      SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust));
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices));
   // Reset the active entry on the first tab.
   contextual_registries_[0]->ResetActiveEntry();
 }
@@ -1827,7 +1845,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                        ExtensionEntriesTabSwitchWithActiveContextualEntry) {
   Init();
-  SidePanelEntry::Key shopping_key(SidePanelEntry::Id::kMerchantTrust);
+  SidePanelEntry::Key shopping_key(SidePanelEntry::Id::kTabsFromOtherDevices);
   // Add extension.
   scoped_refptr<const extensions::Extension> extension =
       LoadSidePanelExtension("extension");
@@ -1862,15 +1880,19 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, SidePanelTitleUpdates) {
             l10n_util::GetStringUTF16(IDS_BOOKMARK_MANAGER_TITLE));
 
   // Checks that the title updates even for contextual side panels
-  coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
+  BrowserView::GetBrowserViewForBrowser(browser())
+      ->browser()
+      ->tab_strip_model()
+      ->ActivateTabAt(1);
+  coordinator()->Show(SidePanelEntry::Id::kCustomizeChrome);
   EXPECT_EQ(GetTitleText(),
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_ABOUT_THIS_PAGE_TITLE));
+            l10n_util::GetStringUTF16(IDS_SIDE_PANEL_CUSTOMIZE_CHROME_TITLE));
 }
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, HeaderlessSidePanel) {
   auto* registry = SidePanelRegistry::From(browser()->GetActiveTabInterface());
   std::unique_ptr<SidePanelEntry> entry = std::make_unique<SidePanelEntry>(
-      SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntry::Id::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         return SidePanelNativeView(std::make_unique<views::View>());
       }),
@@ -1879,7 +1901,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, HeaderlessSidePanel) {
   registry->Register(std::move(entry));
   coordinator()->SetNoDelaysForTesting(true);
 
-  coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
+  coordinator()->Show(SidePanelEntry::Id::kComments);
   // Verify the side panel is showing with no header.
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   EXPECT_EQ(GetHeader(), nullptr);
@@ -1888,14 +1910,14 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest, HeaderlessSidePanel) {
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                        HeaderlessSidePanelOnTabChange) {
   global_registry()->Deregister(
-      SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite));
+      SidePanelEntry::Key(SidePanelEntry::Id::kComments));
   AddTabToBrowser(GURL("http://foo1.com"));
   AddTabToBrowser(GURL("http://foo2.com"));
   browser()->tab_strip_model()->ActivateTabAt(0);
 
   auto* registry = SidePanelRegistry::From(browser()->GetActiveTabInterface());
   std::unique_ptr<SidePanelEntry> entry = std::make_unique<SidePanelEntry>(
-      SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntry::Id::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         return SidePanelNativeView(std::make_unique<views::View>());
       }),
@@ -1906,7 +1928,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
 
   // Open the headerless side panel and verify the side panel is showing with no
   // header.
-  coordinator()->Show(SidePanelEntry::Id::kAboutThisSite);
+  coordinator()->Show(SidePanelEntry::Id::kComments);
   EXPECT_FALSE(global_registry()->GetActiveEntry().has_value());
   EXPECT_TRUE(GetSidePanel()->GetVisible());
   EXPECT_EQ(GetHeader(), nullptr);
@@ -2009,10 +2031,10 @@ class SidePanelCoordinatorLoadingContentTest : public SidePanelCoordinatorTest {
               SidePanelEntry::Key(SidePanelEntry::Id::kCustomizeChrome));
     }
 
-    // Add a kMerchantTrust entry to the global registry with loading content
-    // not available.
+    // Add a kTabsFromOtherDevices entry to the global registry with loading
+    // content not available.
     std::unique_ptr<SidePanelEntry> entry1 = std::make_unique<SidePanelEntry>(
-        SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust),
+        SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices),
         base::BindRepeating([](SidePanelEntryScope&) {
           auto view = SidePanelNativeView(std::make_unique<views::View>());
           SidePanelUtil::GetSidePanelContentProxy(view.get())
@@ -2037,9 +2059,9 @@ class SidePanelCoordinatorLoadingContentTest : public SidePanelCoordinatorTest {
     loading_content_entry2_ = entry2.get();
     EXPECT_TRUE(global_registry()->Register(std::move(entry2)));
 
-    // Add a kAboutThisSite entry to the global registry with content available.
+    // Add a kComments entry to the global registry with content available.
     std::unique_ptr<SidePanelEntry> entry3 = std::make_unique<SidePanelEntry>(
-        SidePanelEntry::Key(SidePanelEntry::Id::kAboutThisSite),
+        SidePanelEntry::Key(SidePanelEntry::Id::kComments),
         base::BindRepeating([](SidePanelEntryScope&) {
           auto view = SidePanelNativeView(std::make_unique<views::View>());
           SidePanelUtil::GetSidePanelContentProxy(view.get())
@@ -2214,7 +2236,7 @@ IN_PROC_BROWSER_TEST_F(
 
   HidingReasonObserver observer;
   SidePanelEntry* first_tab_entry = contextual_registries_[0]->GetEntryForKey(
-      SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust));
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices));
   ASSERT_TRUE(first_tab_entry);
   base::ScopedObservation<SidePanelEntry, SidePanelEntryObserver>
       first_tab_observation(&observer);
@@ -2222,9 +2244,9 @@ IN_PROC_BROWSER_TEST_F(
 
   // Show contextual panel in first tab.
   browser()->tab_strip_model()->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
-      SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust)));
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices)));
 
   // Show contextual panel in second tab.
   browser()->tab_strip_model()->ActivateTabAt(1);
@@ -2235,7 +2257,7 @@ IN_PROC_BROWSER_TEST_F(
   // Switch back to the first tab.
   browser()->tab_strip_model()->ActivateTabAt(0);
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
-      SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust)));
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices)));
 
   // Switch to the second tab and verify the hide reason.
   browser()->tab_strip_model()->ActivateTabAt(1);
@@ -2253,7 +2275,7 @@ IN_PROC_BROWSER_TEST_F(
 
   HidingReasonObserver observer;
   SidePanelEntry* first_tab_entry = contextual_registries_[0]->GetEntryForKey(
-      SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust));
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices));
   ASSERT_TRUE(first_tab_entry);
   base::ScopedObservation<SidePanelEntry, SidePanelEntryObserver>
       first_tab_observation(&observer);
@@ -2261,9 +2283,9 @@ IN_PROC_BROWSER_TEST_F(
 
   // Show contextual panel in first tab.
   browser()->tab_strip_model()->ActivateTabAt(0);
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
   EXPECT_TRUE(coordinator()->IsSidePanelEntryShowing(
-      SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust)));
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices)));
 
   // Switch to the second tab. The panel should hide as this tab does not have
   // the contextual entry and no global entry has been shown.
@@ -2275,14 +2297,14 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                        ShowFromAnimationReparentsContentView) {
-  // Deregister and reregister kAboutThisSite side panel with kToolbar
+  // Deregister and reregister kComments side panel with kToolbar
   // SidePanelType.
   global_registry()->Deregister(
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite));
+      SidePanelEntry::Key(SidePanelEntryId::kComments));
   auto* registry = SidePanelRegistry::From(browser()->GetActiveTabInterface());
   std::unique_ptr<SidePanelEntry> entry = std::make_unique<SidePanelEntry>(
       SidePanelType::kToolbar,
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntryId::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         auto view = SidePanelNativeView(std::make_unique<views::View>());
         view->SetPaintToLayer();
@@ -2303,7 +2325,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       SidePanelAnimations::kSidePanel, container.get());
   gfx::AnimationContainerTestApi test_api(container.get());
 
-  coordinator()->ShowFrom(SidePanelEntryKey(SidePanelEntryId::kAboutThisSite),
+  coordinator()->ShowFrom(SidePanelEntryKey(SidePanelEntryId::kComments),
                           gfx::Rect(0, 0, 100, 100));
   // Advance the animation by 150ms, at this point the browser view should own
   // the contents view.
@@ -2335,14 +2357,14 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(BrowserView::GetBrowserViewForBrowser(browser())
                   ->side_panel()
                   ->IsRightAligned());
-  // Deregister and reregister kAboutThisSite side panel with kToolbar
+  // Deregister and reregister kComments side panel with kToolbar
   // SidePanelType.
   global_registry()->Deregister(
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite));
+      SidePanelEntry::Key(SidePanelEntryId::kComments));
   auto* registry = SidePanelRegistry::From(browser()->GetActiveTabInterface());
   std::unique_ptr<SidePanelEntry> entry = std::make_unique<SidePanelEntry>(
       SidePanelType::kToolbar,
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntryId::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         auto view = SidePanelNativeView(std::make_unique<views::View>());
         view->SetPaintToLayer();
@@ -2363,7 +2385,7 @@ IN_PROC_BROWSER_TEST_F(
   gfx::Rect browser_view_bounds =
       BrowserView::GetBrowserViewForBrowser(browser())->bounds();
   coordinator()->ShowFrom(
-      SidePanelEntryKey(SidePanelEntryId::kAboutThisSite),
+      SidePanelEntryKey(SidePanelEntryId::kComments),
       gfx::Rect(browser_view_bounds.x(), browser_view_bounds.height() / 2,
                 browser_view_bounds.width() / 4,
                 browser_view_bounds.height() / 2));
@@ -2409,14 +2431,14 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_FALSE(BrowserView::GetBrowserViewForBrowser(browser())
                    ->side_panel()
                    ->IsRightAligned());
-  // Deregister and reregister kAboutThisSite side panel with kToolbar
+  // Deregister and reregister kComments side panel with kToolbar
   // SidePanelType.
   global_registry()->Deregister(
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite));
+      SidePanelEntry::Key(SidePanelEntryId::kComments));
   auto* registry = SidePanelRegistry::From(browser()->GetActiveTabInterface());
   std::unique_ptr<SidePanelEntry> entry = std::make_unique<SidePanelEntry>(
       SidePanelType::kToolbar,
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntryId::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         auto view = SidePanelNativeView(std::make_unique<views::View>());
         view->SetPaintToLayer();
@@ -2437,7 +2459,7 @@ IN_PROC_BROWSER_TEST_F(
   gfx::Rect browser_view_bounds =
       BrowserView::GetBrowserViewForBrowser(browser())->bounds();
   coordinator()->ShowFrom(
-      SidePanelEntryKey(SidePanelEntryId::kAboutThisSite),
+      SidePanelEntryKey(SidePanelEntryId::kComments),
       gfx::Rect(browser_view_bounds.width() - browser_view_bounds.width() / 4,
                 browser_view_bounds.height() / 2,
                 browser_view_bounds.width() / 4,
@@ -2475,14 +2497,14 @@ IN_PROC_BROWSER_TEST_F(
 
 IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
                        ClosingMidShowFromAnimationReparentsContentView) {
-  // Deregister and reregister kAboutThisSite side panel with kToolbar
+  // Deregister and reregister kComments side panel with kToolbar
   // SidePanelType.
   global_registry()->Deregister(
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite));
+      SidePanelEntry::Key(SidePanelEntryId::kComments));
   auto* registry = SidePanelRegistry::From(browser()->GetActiveTabInterface());
   std::unique_ptr<SidePanelEntry> entry = std::make_unique<SidePanelEntry>(
       SidePanelType::kToolbar,
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntryId::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         auto view = SidePanelNativeView(std::make_unique<views::View>());
         view->SetPaintToLayer();
@@ -2503,7 +2525,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
       SidePanelAnimations::kSidePanel, container.get());
   gfx::AnimationContainerTestApi test_api(container.get());
 
-  coordinator()->ShowFrom(SidePanelEntryKey(SidePanelEntryId::kAboutThisSite),
+  coordinator()->ShowFrom(SidePanelEntryKey(SidePanelEntryId::kComments),
                           gfx::Rect(0, 0, 100, 100));
   // Advance the animation by 150ms, at this point the browser view should own
   // the contents view.
@@ -2528,14 +2550,14 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
 IN_PROC_BROWSER_TEST_F(
     SidePanelCoordinatorTest,
     ShowFromAnimationReparentsContentViewIfInterruptedByADifferentShowAnimation) {
-  // Deregister and reregister kAboutThisSite side panel with kToolbar
+  // Deregister and reregister kComments side panel with kToolbar
   // SidePanelType.
   global_registry()->Deregister(
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite));
+      SidePanelEntry::Key(SidePanelEntryId::kComments));
   auto* registry = SidePanelRegistry::From(browser()->GetActiveTabInterface());
   std::unique_ptr<SidePanelEntry> entry = std::make_unique<SidePanelEntry>(
       SidePanelType::kToolbar,
-      SidePanelEntry::Key(SidePanelEntryId::kAboutThisSite),
+      SidePanelEntry::Key(SidePanelEntryId::kComments),
       base::BindRepeating([](SidePanelEntryScope&) {
         auto view = SidePanelNativeView(std::make_unique<views::View>());
         view->SetPaintToLayer();
@@ -2545,14 +2567,14 @@ IN_PROC_BROWSER_TEST_F(
       /*default_content_width_callback=*/base::NullCallback());
   registry->Register(std::move(entry));
 
-  // Deregister and reregister kMerchantTrust side panel with kToolbar
+  // Deregister and reregister kTabsFromOtherDevices side panel with kToolbar
   // SidePanelType.
   registry->Deregister(
-      SidePanelEntry::Key(SidePanelEntryId::kMerchantTrust));
+      SidePanelEntry::Key(SidePanelEntryId::kTabsFromOtherDevices));
   std::unique_ptr<SidePanelEntry> shopping_entry =
       std::make_unique<SidePanelEntry>(
           SidePanelType::kToolbar,
-          SidePanelEntry::Key(SidePanelEntryId::kMerchantTrust),
+          SidePanelEntry::Key(SidePanelEntryId::kTabsFromOtherDevices),
           base::BindRepeating([](SidePanelEntryScope&) {
             auto view = SidePanelNativeView(std::make_unique<views::View>());
             view->SetPaintToLayer();
@@ -2573,7 +2595,7 @@ IN_PROC_BROWSER_TEST_F(
       SidePanelAnimations::kSidePanel, container.get());
   gfx::AnimationContainerTestApi test_api(container.get());
 
-  coordinator()->ShowFrom(SidePanelEntryKey(SidePanelEntryId::kAboutThisSite),
+  coordinator()->ShowFrom(SidePanelEntryKey(SidePanelEntryId::kComments),
                           gfx::Rect(0, 0, 100, 100));
   // Advance the animation by 150ms, at this point the browser view should own
   // the contents view.
@@ -2584,9 +2606,9 @@ IN_PROC_BROWSER_TEST_F(
             nullptr);
   ASSERT_EQ(side_panel->GetContentParentView()->children().size(), 0);
 
-  // Show the kMerchantTrust side panel mid content transition animation and
-  // verify the content is correctly reparented.
-  coordinator()->Show(SidePanelEntryId::kMerchantTrust);
+  // Show the kTabsFromOtherDevices side panel mid content transition
+  // animation and verify the content is correctly reparented.
+  coordinator()->Show(SidePanelEntryId::kTabsFromOtherDevices);
   ASSERT_EQ(BrowserView::GetBrowserViewForBrowser(browser())
                 ->GetBrowserViewLayoutForTesting()
                 ->side_panel_animation_content(),
@@ -2601,16 +2623,16 @@ IN_PROC_BROWSER_TEST_F(SidePanelCoordinatorTest,
   // Register a toolbar-height side panel entry.
   auto* registry = SidePanelRegistry::From(browser()->GetActiveTabInterface());
   registry->Deregister(
-      SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust));
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices));
   registry->Register(std::make_unique<SidePanelEntry>(
       SidePanelType::kToolbar,
-      SidePanelEntry::Key(SidePanelEntry::Id::kMerchantTrust),
+      SidePanelEntry::Key(SidePanelEntry::Id::kTabsFromOtherDevices),
       base::BindRepeating([](SidePanelEntryScope&) {
         return SidePanelNativeView(std::make_unique<views::View>());
       }),
       /*default_content_width_callback=*/base::NullCallback()));
 
-  coordinator()->Show(SidePanelEntry::Id::kMerchantTrust);
+  coordinator()->Show(SidePanelEntry::Id::kTabsFromOtherDevices);
 
   // Ensure the side panel is visible and laid out.
   auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());

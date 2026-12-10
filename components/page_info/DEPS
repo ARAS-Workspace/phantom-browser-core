@@ -5,8 +5,6 @@ include_rules = [
   "+components/content_settings/browser/ui",
   "+components/history/core/browser",
   "+components/keyed_service/core",
-  "+components/optimization_guide/core",
-  "+components/optimization_guide/proto",
   "+components/permissions",
   "+components/privacy_sandbox",
   "+components/prefs",

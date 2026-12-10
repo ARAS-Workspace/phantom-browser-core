@@ -143,14 +143,10 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
         return ContextMenuType.kPinnedActionSidePanelShowContextualTasks;
       case PinnedToolbarAction.kSidePanelShowLens:
         return ContextMenuType.kPinnedActionSidePanelShowLens;
-      case PinnedToolbarAction.kSidePanelShowAboutThisSite:
-        return ContextMenuType.kPinnedActionSidePanelShowAboutThisSite;
       case PinnedToolbarAction.kSidePanelShowCustomizeChrome:
         return ContextMenuType.kPinnedActionSidePanelShowCustomizeChrome;
       case PinnedToolbarAction.kSidePanelShowShoppingInsights:
         return ContextMenuType.kPinnedActionSidePanelShowShoppingInsights;
-      case PinnedToolbarAction.kSidePanelShowMerchantTrust:
-        return ContextMenuType.kPinnedActionSidePanelShowMerchantTrust;
       case PinnedToolbarAction.kSidePanelShowComments:
         return ContextMenuType.kPinnedActionSidePanelShowComments;
       case PinnedToolbarAction.kUnspecified:

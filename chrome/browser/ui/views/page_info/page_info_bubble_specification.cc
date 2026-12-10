@@ -59,12 +59,6 @@ PageInfoBubbleSpecification::Builder::AddGetBrowserCallback(
 }
 
 PageInfoBubbleSpecification::Builder&
-PageInfoBubbleSpecification::Builder::HideExtendedSiteInfo() {
-  page_info_bubble_specification_->HideExtendedSiteInfo();
-  return *this;
-}
-
-PageInfoBubbleSpecification::Builder&
 PageInfoBubbleSpecification::Builder::ShowPermissionPage(
     ContentSettingsType type) {
   page_info_bubble_specification_->ShowPermissionPage(type);
@@ -113,10 +107,6 @@ void PageInfoBubbleSpecification::AddGetBrowserCallback(
   get_browser_callback_ = std::move(callback);
 }
 
-void PageInfoBubbleSpecification::HideExtendedSiteInfo() {
-  show_extended_site_info_ = false;
-}
-
 void PageInfoBubbleSpecification::ShowPermissionPage(ContentSettingsType type) {
   permission_page_type_ = type;
 }
@@ -156,10 +146,6 @@ PageInfoBubbleSpecification::page_info_closing_callback() {
 ChromePageInfoDelegate::GetBrowserCallback
 PageInfoBubbleSpecification::get_browser_callback() {
   return get_browser_callback_;
-}
-
-bool PageInfoBubbleSpecification::show_extended_site_info() {
-  return show_extended_site_info_;
 }
 
 std::optional<ContentSettingsType>

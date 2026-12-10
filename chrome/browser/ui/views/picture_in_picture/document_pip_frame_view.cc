@@ -850,7 +850,6 @@ bool DocumentPipFrameView::ShowPageInfo() {
       PageInfoBubbleSpecification::Builder(
           views::BubbleAnchor(origin_chip_), GetWidget()->GetNativeWindow(),
           opener_web_contents, opener_web_contents->GetLastCommittedURL())
-          .HideExtendedSiteInfo()
           .Build();
 
   views::BubbleDialogDelegateView* const bubble =

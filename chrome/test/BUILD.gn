@@ -2044,7 +2044,6 @@ test("browser_tests") {
     deps += [
       ":test_support_ui",
       "//chrome/browser/metrics/critical_user_journeys",
-      "//chrome/browser/page_info",
       "//chrome/browser/ui/actions",
       "//chrome/browser/ui/actions:actions_headers",
       "//chrome/browser/ui/actions:browser_tests",
@@ -2082,7 +2081,6 @@ test("browser_tests") {
       "//chrome/browser/ui/views/tab_sharing:browser_tests",
       "//chrome/browser/ui/webui_browser:browser_tests",
       "//chrome/browser/ui/zoom:browser_tests",
-      "//components/page_info/core:proto",
       "//components/ui_devtools",
       "//components/ui_devtools/views",
       "//components/user_education/views",

@@ -320,13 +320,6 @@ void BrowserActions::InitializeSidePanelActions() {
             .Build());
   }
   root_action_item_->AddChild(
-      SidePanelAction(SidePanelEntryId::kAboutThisSite,
-                      IDS_PAGE_INFO_ABOUT_THIS_PAGE_TITLE,
-                      IDS_PAGE_INFO_ABOUT_THIS_PAGE_TITLE,
-                      PageInfoViewFactory::GetAboutThisSiteVectorIcon(),
-                      kActionSidePanelShowAboutThisSite, bwi, false)
-          .Build());
-  root_action_item_->AddChild(
       SidePanelAction(SidePanelEntryId::kCustomizeChrome,
                       IDS_SIDE_PANEL_CUSTOMIZE_CHROME_TITLE,
                       IDS_SIDE_PANEL_CUSTOMIZE_CHROME_TITLE,
@@ -334,14 +327,6 @@ void BrowserActions::InitializeSidePanelActions() {
                           ? kEditIcon
                           : vector_icons::kEditChromeRefreshOldIcon,
                       kActionSidePanelShowCustomizeChrome, bwi, false)
-          .Build());
-  root_action_item_->AddChild(
-      SidePanelAction(
-          SidePanelEntryId::kMerchantTrust, IDS_MERCHANT_TRUST_SIDE_PANEL_TITLE,
-          IDS_MERCHANT_TRUST_SIDE_PANEL_TITLE,
-          features::IsRoundedIconsEnabled() ? vector_icons::kStorefrontIcon
-                                            : vector_icons::kStorefrontOldIcon,
-          kActionSidePanelShowMerchantTrust, bwi, false)
           .Build());
 
   if (CommentsSidePanelCoordinator::IsSupported()) {

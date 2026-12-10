@@ -13,7 +13,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/lookalikes/safety_tip_ui_helper.h"
-#include "chrome/browser/page_info/page_info_features.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/page_info/chrome_page_info_ui_delegate.h"
@@ -26,12 +25,9 @@
 #include "chrome/browser/ui/views/page_info/page_info_security_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "chrome/browser/ui/views/page_info/permission_toggle_row_view.h"
-#include "chrome/browser/ui/views/page_info/star_rating_view.h"
 #include "chrome/browser/ui/views/sub_apps_permission_explanation.h"
 #include "chrome/browser/vr/vr_tab_helper.h"
 #include "chrome/common/url_constants.h"
-#include "components/page_info/core/about_this_site_service.h"
-#include "components/page_info/core/features.h"
 #include "components/page_info/page_info_ui_delegate.h"
 #include "components/permissions/permission_util.h"
 #include "components/strings/grit/components_branded_strings.h"
@@ -75,8 +71,6 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PageInfoMainView,
                                       kPrivacyAndSiteDataButtonElementId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PageInfoMainView, kMainLayoutElementId);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PageInfoMainView, kPermissionsElementId);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PageInfoMainView,
-                                      kMerchantTrustElementId);
 
 PageInfoMainView::ContainerView::ContainerView(bool set_extra_right_margin) {
   auto box_layout = std::make_unique<views::BoxLayout>(
@@ -99,8 +93,7 @@ PageInfoMainView::PageInfoMainView(
     PageInfo* presenter,
     ChromePageInfoUiDelegate* ui_delegate,
     PageInfoNavigationHandler* navigation_handler,
-    base::OnceClosure initialized_callback,
-    bool allow_extended_site_info)
+    base::OnceClosure initialized_callback)
     : presenter_(presenter),
       ui_delegate_(ui_delegate),
       navigation_handler_(navigation_handler) {
@@ -149,29 +142,6 @@ PageInfoMainView::PageInfoMainView(
         gfx::Insets::TLBR(0, 0, 0, kContainerExtraRightMargin));
     site_settings_link_->SetTooltipText(
         l10n_util::GetStringUTF16(tooltip_text_id));
-  }
-
-  // No extra right margins since the children are also containers and will have
-  // the extra margin set.
-  extended_site_info_section_ =
-      AddChildView(CreateContainerView(/*set_extra_right_margin=*/false));
-  extended_site_info_section_->AddChildView(
-      PageInfoViewFactory::CreateSeparator(GetSeparatorPadding()));
-  extended_site_info_section_->SetID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_EXTENDED_SITE_INFO_SECTION);
-  // Hide until at least one of the children buttons is visible.
-  extended_site_info_section_->SetVisible(false);
-
-  if (allow_extended_site_info &&
-      page_info::IsAboutThisSiteFeatureEnabled(
-          g_browser_process->GetApplicationLocale())) {
-    about_this_site_section_ =
-        extended_site_info_section_->AddChildView(CreateContainerView());
-  }
-
-  if (allow_extended_site_info && page_info::IsMerchantTrustFeatureEnabled()) {
-    merchant_trust_section_ =
-        extended_site_info_section_->AddChildView(CreateContainerView());
   }
 
   presenter_->InitializeUiState(this, std::move(initialized_callback));
@@ -368,7 +338,6 @@ void PageInfoMainView::SetIdentityInfo(const IdentityInfo& identity_info) {
   title_->SetText(presenter_->GetSubjectNameForDisplay());
 
   security_container_view_->RemoveAllChildViews();
-  extended_site_info_section_->SetVisible(false);
   if (security_description->summary_style == SecuritySummaryColor::GREEN) {
     // base::Unretained(navigation_handler_) is safe because navigation_handler_
     // is the bubble view which is the owner of this view and therefore will
@@ -388,26 +357,6 @@ void PageInfoMainView::SetIdentityInfo(const IdentityInfo& identity_info) {
         l10n_util::GetStringUTF16(IDS_PAGE_INFO_SECURITY_SUBPAGE_BUTTON));
     connection_button_->SetTitleTextStyleAndColor(
         views::style::STYLE_BODY_3_MEDIUM, kColorPageInfoForeground);
-
-    // Show "About this site" and "Merchant trust" sections only if connection
-    // is secure, because security information has higher priority.
-    if (about_this_site_section_) {
-      auto info = ui_delegate_->GetAboutThisSiteInfo();
-      if (info.has_value()) {
-        about_this_site_section_->RemoveAllChildViews();
-        about_this_site_section_->AddChildView(
-            CreateAboutThisSiteButton(info.value()));
-        extended_site_info_section_->SetVisible(true);
-      }
-    }
-
-    // Fetch the data when the UI is enabled or if the control survey may be
-    // shown.
-    if (merchant_trust_section_) {
-      ui_delegate_->GetMerchantTrustInfo(
-          base::BindOnce(&PageInfoMainView::OnMerchantTrustDataFetched,
-                         weak_factory_.GetWeakPtr()));
-    }
   } else {
     security_content_view_ = security_container_view_->AddChildView(
         std::make_unique<PageInfoSecurityContentView>(
@@ -454,23 +403,6 @@ void PageInfoMainView::HandleMoreInfoRequestAsync(int view_id) {
     default:
       NOTREACHED();
   }
-}
-
-void PageInfoMainView::OnMerchantTrustDataFetched(
-    const GURL& url,
-    std::optional<page_info::MerchantData> merchant_data) {
-  if (!merchant_data.has_value()) {
-    return;
-  }
-
-  if (!merchant_trust_section_) {
-    return;
-  }
-  merchant_trust_section_->RemoveAllChildViews();
-  merchant_trust_section_->AddChildView(
-      CreateMerchantTrustButton(merchant_data.value()));
-  extended_site_info_section_->SetVisible(true);
-  ui_delegate_->RecordMerchantTrustButtonShown();
 }
 
 gfx::Size PageInfoMainView::CalculatePreferredSize(
@@ -535,100 +467,6 @@ std::unique_ptr<views::View> PageInfoMainView::CreateBubbleHeaderView() {
                                     button->GetInsets());
               })))
       .Build();
-}
-
-std::unique_ptr<views::View> PageInfoMainView::CreateAboutThisSiteButton(
-    const page_info::proto::SiteInfo& info) {
-  const std::u16string title =
-      l10n_util::GetStringUTF16(IDS_PAGE_INFO_ABOUT_THIS_PAGE_TITLE);
-  const auto& description =
-      info.has_description()
-          ? base::UTF8ToUTF16(info.description().description())
-          : l10n_util::GetStringUTF16(
-                IDS_PAGE_INFO_ABOUT_THIS_PAGE_DESCRIPTION_PLACEHOLDER);
-
-  auto about_this_site_button = std::make_unique<RichHoverButton>(
-      base::BindRepeating(
-          [](PageInfoMainView* view, GURL more_info_url, bool has_description,
-             const ui::Event& event) {
-            page_info::AboutThisSiteService::OnAboutThisSiteRowClicked(
-                has_description);
-            view->presenter_->RecordPageInfoAction(
-                page_info::PAGE_INFO_ABOUT_THIS_SITE_PAGE_OPENED);
-            view->ui_delegate_->OpenMoreAboutThisPageUrl(more_info_url, event);
-            view->GetWidget()->Close();
-          },
-          this, GURL(info.more_about().url()), info.has_description()),
-      PageInfoViewFactory::GetImageModel(
-          PageInfoViewFactory::GetAboutThisSiteVectorIcon()),
-      title, description, PageInfoViewFactory::GetLaunchIcon());
-  about_this_site_button->SetID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_ABOUT_THIS_SITE_BUTTON);
-  about_this_site_button->SetSubtitleMultiline(false);
-  about_this_site_button->SetTooltipText(
-      l10n_util::GetStringUTF16(IDS_PAGE_INFO_ABOUT_THIS_PAGE_TOOLTIP));
-  about_this_site_button->SetTitleTextStyleAndColor(
-      views::style::STYLE_BODY_3_MEDIUM, kColorPageInfoForeground);
-  about_this_site_button->SetSubtitleTextStyleAndColor(
-      views::style::STYLE_BODY_4, kColorPageInfoSubtitleForeground);
-
-  return about_this_site_button;
-}
-
-std::unique_ptr<views::View> PageInfoMainView::CreateMerchantTrustButton(
-    page_info::MerchantData value) {
-  auto merchant_trust_button =
-      value.reviews_summary.empty()
-          ? CreateMerchantTrustLaunchButton(value.page_url)
-          : CreateMerchantTrustSubpageButton(value);
-
-  merchant_trust_button->SetTitleTextStyleAndColor(
-      views::style::STYLE_BODY_3_MEDIUM, kColorPageInfoForeground);
-  merchant_trust_button->SetProperty(views::kElementIdentifierKey,
-                                     kMerchantTrustElementId);
-
-  auto* star_rating_view =
-      merchant_trust_button->SetCustomView(std::make_unique<StarRatingView>());
-  star_rating_view->SetRating(value.star_rating);
-  merchant_trust_button->GetViewAccessibility().SetName(
-      base::i18n::MessageFormatter::FormatWithNumberedArgs(
-          l10n_util::GetStringUTF16(
-              IDS_PAGE_INFO_MERCHANT_TRUST_STAR_RATING_A11Y_DESCRIPTION),
-          value.star_rating));
-  return merchant_trust_button;
-}
-
-std::unique_ptr<RichHoverButton>
-PageInfoMainView::CreateMerchantTrustSubpageButton(
-    page_info::MerchantData value) {
-  auto button = std::make_unique<RichHoverButton>(
-      base::BindRepeating(&PageInfoNavigationHandler::OpenMerchantTrustPage,
-                          base::Unretained(navigation_handler_)),
-      PageInfoViewFactory::GetImageModel(
-          features::IsRoundedIconsEnabled() ? vector_icons::kStorefrontIcon
-                                            : vector_icons::kStorefrontOldIcon),
-      l10n_util::GetStringUTF16(IDS_PAGE_INFO_MERCHANT_TRUST_HEADER),
-      std::u16string(), PageInfoViewFactory::GetOpenSubpageIcon());
-
-  return button;
-}
-
-std::unique_ptr<RichHoverButton>
-PageInfoMainView::CreateMerchantTrustLaunchButton(GURL page_url) {
-  auto button = std::make_unique<RichHoverButton>(
-      base::BindRepeating(&PageInfoMainView::OpenMerchantTrustSidePanel,
-                          weak_factory_.GetWeakPtr(), page_url),
-      PageInfoViewFactory::GetImageModel(
-          features::IsRoundedIconsEnabled() ? vector_icons::kStorefrontIcon
-                                            : vector_icons::kStorefrontOldIcon),
-      l10n_util::GetStringUTF16(IDS_PAGE_INFO_MERCHANT_TRUST_HEADER),
-      std::u16string(), PageInfoViewFactory::GetLaunchIcon());
-  return button;
-}
-
-void PageInfoMainView::OpenMerchantTrustSidePanel(const GURL& url) {
-  ui_delegate_->OpenMerchantTrustSidePanel(url);
-  ui_delegate_->RecordMerchantTrustSidePanelOpened();
 }
 
 BEGIN_METADATA(PageInfoMainView)

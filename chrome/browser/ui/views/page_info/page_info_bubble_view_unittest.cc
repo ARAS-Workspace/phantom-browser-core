@@ -37,7 +37,6 @@
 #include "components/content_settings/core/common/cookie_controls_state.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/history/core/browser/history_service.h"
-#include "components/page_info/core/features.h"
 #include "components/page_info/page_info_ui_delegate.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_recovery_success_rate_tracker.h"
@@ -665,10 +664,6 @@ TEST_F(PageInfoBubbleViewOffTheRecordTest, ResetBlockedInIncognitoPermission) {
 // any extra views to Page Info.
 TEST_F(PageInfoBubbleViewTest, UpdatingSiteDataRetainsLayout) {
   size_t kExpectedChildren = 5;
-  if (page_info::IsAboutThisSiteFeatureEnabled(
-          g_browser_process->GetApplicationLocale())) {
-    ++kExpectedChildren;
-  }
 
   EXPECT_EQ(kExpectedChildren, api_->current_view()->children().size());
 
@@ -909,10 +904,6 @@ class MockPageInfoUiDelegate : public PageInfoUiDelegate {
   MOCK_METHOD(std::optional<content::PermissionResult>,
               GetEmbargoResult,
               (ContentSettingsType type),
-              (override));
-  MOCK_METHOD(void,
-              GetMerchantTrustInfo,
-              (page_info::MerchantDataCallback callback),
               (override));
 };
 
