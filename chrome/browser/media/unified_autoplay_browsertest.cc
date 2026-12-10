@@ -5,7 +5,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/speech/extension_api/tts_engine_extension_api.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -360,11 +359,6 @@ class UnifiedAutoplaySettingBrowserTest : public UnifiedAutoplayBrowserTest {
   }
 
   ~UnifiedAutoplaySettingBrowserTest() override = default;
-
-  void SetUpOnMainThread() override {
-    UnifiedAutoplayBrowserTest::SetUpOnMainThread();
-    TtsExtensionEngine::GetInstance()->DisableBuiltInTTSEngineForTesting();
-  }
 
   bool AutoplayAllowed(const content::ToRenderFrameHost& adapter) {
     return content::EvalJs(adapter, "tryPlayback();",

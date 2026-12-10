@@ -636,7 +636,6 @@ source_set("unit_tests") {
     "api/messaging/messaging_endpoint_unittest.cc",
     "api/scripts_internal/script_serialization_unittest.cc",
     "api/sockets/sockets_manifest_permission_unittest.cc",
-    "api/speech/tts_engine_manifest_unittest.cc",
     "command_unittest.cc",
     "component_extension_url_pattern_unittest.cc",
     "crash_keys_unittest.cc",

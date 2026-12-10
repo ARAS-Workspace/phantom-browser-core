@@ -8,7 +8,6 @@
 
 #include "base/test/task_environment.h"
 #include "content/public/common/content_client.h"
-#include "media/mojo/mojom/speech_recognizer.mojom.h"
 
 namespace content {
 

@@ -148,14 +148,4 @@ source_set("browser_tests") {
       deps += [ "//chrome/browser/browsing_data:constants" ]
     }
   }
-
-  if (enable_extensions_core) {
-    sources += [ "extension_api/tts_extension_apitest.cc" ]
-    deps += [
-      "//chrome/browser/extensions:test_support",
-      "//extensions:test_support",
-      "//extensions/common",
-      "//ui/accessibility",
-    ]
-  }
 }

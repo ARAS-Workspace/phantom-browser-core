@@ -727,46 +727,6 @@ TEST(ExtensionAPITest, AppAndFriendsAvailability) {
 }
 #endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
 
-TEST(ExtensionAPITest, ExtensionWithDependencies) {
-  // Extension with the "ttsEngine" permission but not the "tts" permission; it
-  // should not automatically get "tts" permission.
-  {
-    scoped_refptr<Extension> extension =
-        CreateExtensionWithPermission("ttsEngine");
-    std::unique_ptr<ExtensionAPI> api(
-        ExtensionAPI::CreateWithDefaultConfiguration());
-    EXPECT_TRUE(api->IsAvailable("ttsEngine", extension.get(),
-                                 mojom::ContextType::kPrivilegedExtension,
-                                 GURL(), CheckAliasStatus::NOT_ALLOWED,
-                                 kUnspecifiedContextId, TestContextData())
-                    .is_available());
-    EXPECT_FALSE(api->IsAvailable("tts", extension.get(),
-                                  mojom::ContextType::kPrivilegedExtension,
-                                  GURL(), CheckAliasStatus::NOT_ALLOWED,
-                                  kUnspecifiedContextId, TestContextData())
-                     .is_available());
-  }
-
-  // Conversely, extension with the "tts" permission but not the "ttsEngine"
-  // permission shouldn't get the "ttsEngine" permission.
-  {
-    scoped_refptr<Extension> extension =
-        CreateExtensionWithPermission("tts");
-    std::unique_ptr<ExtensionAPI> api(
-        ExtensionAPI::CreateWithDefaultConfiguration());
-    EXPECT_FALSE(api->IsAvailable("ttsEngine", extension.get(),
-                                  mojom::ContextType::kPrivilegedExtension,
-                                  GURL(), CheckAliasStatus::NOT_ALLOWED,
-                                  kUnspecifiedContextId, TestContextData())
-                     .is_available());
-    EXPECT_TRUE(api->IsAvailable("tts", extension.get(),
-                                 mojom::ContextType::kPrivilegedExtension,
-                                 GURL(), CheckAliasStatus::NOT_ALLOWED,
-                                 kUnspecifiedContextId, TestContextData())
-                    .is_available());
-  }
-}
-
 bool MatchesURL(
     ExtensionAPI* api, const std::string& api_name, const std::string& url) {
   return api

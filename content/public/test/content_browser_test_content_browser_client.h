@@ -8,7 +8,6 @@
 #include <string_view>
 
 #include "content/shell/browser/shell_content_browser_client.h"
-#include "media/mojo/mojom/speech_recognizer.mojom.h"
 
 namespace content {
 
