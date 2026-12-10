@@ -442,10 +442,6 @@ include_rules = [
   "+chrome/browser/performance_manager/public",
   "+chrome/browser/performance_manager/test_support",
 
-  # ASK TEXT-TO-SPEECH content/browser/speech/OWNERS BEFORE OVERRIDING THIS IN A
-  # SUBDIRECTORY.
-  "-content/public/browser/tts_controller.h",
-
   # Other libraries.
   "+third_party/icu/source/common/unicode",
   "+third_party/icu/source/i18n/unicode",
@@ -509,7 +505,6 @@ specific_include_rules = {
   r"chrome_content_browser_client\.cc" : [
     "+ash/shell.h",
     "+ash/multi_capture/multi_capture_service.h",
-    "+content/public/browser/tts_controller.h",
   ],
   "chrome_navigation_browsertest.cc" : [
     "+content/common/content_navigation_policy.h",

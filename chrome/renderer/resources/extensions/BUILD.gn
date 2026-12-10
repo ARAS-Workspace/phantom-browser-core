@@ -30,8 +30,6 @@ generate_grd("build_grdp") {
     "page_capture_custom_bindings.js",
     "system_indicator_custom_bindings.js",
     "tab_capture_custom_bindings.js",
-    "tts_custom_bindings.js",
-    "tts_engine_custom_bindings.js",
     "webrtc_desktop_capture_private_custom_bindings.js",
     "web_view/chrome_web_view_context_menus_api_methods.js",
     "web_view/chrome_web_view_element.js",

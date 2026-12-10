@@ -915,20 +915,6 @@
     "dependencies": ["permission:topSites"],
     "contexts": ["privileged_extension"]
   },
-  "tts": [{
-    "dependencies": ["permission:tts"],
-    "contexts": ["privileged_extension"]
-  }, {
-    "channel": "stable",
-    "contexts": ["webui"],
-    "matches": [
-      "chrome://oobe/*"
-    ]
-  }],
-  "ttsEngine": {
-    "dependencies": ["permission:ttsEngine"],
-    "contexts": ["privileged_extension"]
-  },
   "usersPrivate": [{
     "dependencies": ["permission:usersPrivate"],
     "contexts": ["privileged_extension"],

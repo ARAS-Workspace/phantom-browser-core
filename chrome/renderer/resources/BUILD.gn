@@ -55,8 +55,6 @@ grit("resources") {
     "extensions/pdf_viewer_private_custom_bindings.js",
     "extensions/system_indicator_custom_bindings.js",
     "extensions/tab_capture_custom_bindings.js",
-    "extensions/tts_custom_bindings.js",
-    "extensions/tts_engine_custom_bindings.js",
     "extensions/web_view/chrome_web_view_context_menus_api_methods.js",
     "extensions/web_view/chrome_web_view_element.js",
     "extensions/web_view/chrome_web_view_internal_custom_bindings.js",

@@ -1063,7 +1063,6 @@ static_library("ui") {
     "//chrome/browser/lifetime:termination_notification",
     "//chrome/browser/record_replay",
     "//chrome/browser/record_replay:impl",
-    "//chrome/browser/speech",
     "//chrome/browser/subscription_eligibility",
     "//chrome/browser/ui/browser_ui_controller",
     "//chrome/browser/ui/browser_ui_controller:impl",

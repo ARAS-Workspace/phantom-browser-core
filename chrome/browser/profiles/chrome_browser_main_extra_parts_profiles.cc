@@ -287,7 +287,6 @@
 #include "chrome/browser/extensions/keyed_services/browser_context_keyed_service_factories.h"
 #include "chrome/browser/omnibox/omnibox_input_watcher_factory.h"
 #include "chrome/browser/omnibox/omnibox_suggestions_watcher_factory.h"
-#include "chrome/browser/speech/extension_api/tts_extension_api.h"
 #include "extensions/browser/browser_context_keyed_service_factories.h"
 #include "extensions/browser/extensions_browser_client.h"
 #endif
@@ -456,12 +455,6 @@ void ChromeBrowserMainExtraPartsProfiles::
   OmniboxEverywhereServiceFactory::GetInstance();
 #if BUILDFLAG(ENABLE_SESSION_SERVICE)
   ExitTypeServiceFactory::GetInstance();
-#endif
-#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  // The TTS API is an outlier. It lives in chrome/browser/speech and is built
-  // into //chrome/browser. It's better for Extensions dependencies if its
-  // factory is built here, rather than with other Extension APIs.
-  extensions::TtsAPI::GetFactoryInstance();
 #endif
   FaviconServiceFactory::GetInstance();
   feature_engagement::TrackerFactory::GetInstance();

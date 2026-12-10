@@ -157,8 +157,6 @@ source_set("renderer") {
     "ipc_message_sender.h",
     "isolated_world_manager.cc",
     "isolated_world_manager.h",
-    "lazy_background_page_native_handler.cc",
-    "lazy_background_page_native_handler.h",
     "logging_native_handler.cc",
     "logging_native_handler.h",
     "module_system.cc",

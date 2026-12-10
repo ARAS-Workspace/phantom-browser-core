@@ -296,8 +296,6 @@
 #include "content/public/browser/site_isolation_mode.h"
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/sms_fetcher.h"
-#include "content/public/browser/tts_controller.h"
-#include "content/public/browser/tts_platform.h"
 #include "content/public/browser/url_loader_request_interceptor.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
@@ -324,7 +322,6 @@
 #include "media/base/media_switches.h"
 #include "media/media_buildflags.h"
 #include "media/mojo/buildflags.h"
-#include "media/mojo/mojom/speech_recognizer.mojom.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/data_url.h"
 #include "net/base/url_util.h"
@@ -466,7 +463,6 @@
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/accessibility/animation_policy_prefs.h"
-#include "chrome/browser/speech/extension_api/tts_engine_extension_api.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "extensions/browser/api/web_request/web_request_proxying_webtransport.h"
@@ -3458,12 +3454,6 @@ ChromeContentBrowserClient::CreateModelBrokerClient(
   auto* service = OptimizationGuideKeyedServiceFactory::GetForProfile(
       Profile::FromBrowserContext(browser_context));
   return service ? service->CreateModelBrokerClient() : nullptr;
-}
-
-content::TtsPlatform* ChromeContentBrowserClient::GetTtsPlatform() {
-  content::TtsController::GetInstance()->SetTtsEngineDelegate(
-      TtsExtensionEngine::GetInstance());
-  return nullptr;
 }
 
 void ChromeContentBrowserClient::OverrideWebPreferences(

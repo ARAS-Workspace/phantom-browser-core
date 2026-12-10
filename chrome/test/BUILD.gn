@@ -1774,11 +1774,7 @@ test("browser_tests") {
   if (is_linux) {
   }
 
-  deps += [
-    "//chrome/browser/speech",
-    "//chrome/browser/speech:browser_tests",
-    "//chrome/browser/ui/views:layout_provider",
-  ]
+  deps += [ "//chrome/browser/ui/views:layout_provider" ]
 
   if (enable_pdf) {
     sources += [
@@ -3146,8 +3142,6 @@ test("unit_tests") {
     "//chrome/browser/resource_coordinator",
     "//chrome/browser/resource_coordinator:unit_tests",
     "//chrome/browser/signin:signin_promo",
-    "//chrome/browser/speech",
-    "//chrome/browser/speech:unit_tests",
     "//chrome/browser/tab_contents",
     "//chrome/browser/tab_contents:unit_tests",
     "//chrome/browser/tab_group_sync:factories",

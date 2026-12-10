@@ -117,9 +117,6 @@ constexpr APIPermissionInfo::InitInfo permissions_to_register[] = {
      APIPermissionInfo::kFlagRequiresManagementUIWarning},
     {APIPermissionID::kTransientBackground, "transientBackground",
      APIPermissionInfo::kFlagCannotBeOptional},
-    {APIPermissionID::kTts, "tts", APIPermissionInfo::kFlagCannotBeOptional},
-    {APIPermissionID::kTtsEngine, "ttsEngine",
-     APIPermissionInfo::kFlagCannotBeOptional},
     {APIPermissionID::kWallpaper, "wallpaper",
      APIPermissionInfo::kFlagCannotBeOptional |
          APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},

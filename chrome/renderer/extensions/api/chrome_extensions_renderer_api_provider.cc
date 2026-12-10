@@ -16,7 +16,6 @@
 #include "components/guest_view/buildflags/buildflags.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/renderer/bindings/api_bindings_system.h"
-#include "extensions/renderer/lazy_background_page_native_handler.h"
 #include "extensions/renderer/module_system.h"
 #include "extensions/renderer/native_extension_bindings_system.h"
 #include "extensions/renderer/resource_bundle_source_map.h"
@@ -52,15 +51,6 @@ void ChromeExtensionsRendererAPIProvider::RegisterNativeHandlers(
       "pdf_viewer_private",
       std::make_unique<PdfViewerPrivateCustomBindings>(context));
 #endif
-
-  // The following are native handlers that are defined in //extensions, but
-  // are only used for APIs defined in Chrome.
-  // TODO(devlin): We should clean this up. If an API is defined in Chrome,
-  // there's no reason to have its native handlers residing and being compiled
-  // in //extensions.
-  module_system->RegisterNativeHandler(
-      "lazy_background_page",
-      std::make_unique<LazyBackgroundPageNativeHandler>(context));
 }
 
 void ChromeExtensionsRendererAPIProvider::AddBindingsSystemHooks(
@@ -122,9 +112,6 @@ void ChromeExtensionsRendererAPIProvider::PopulateSourceMap(
        IDR_RENDERER_RESOURCES_EXTENSIONS_PAGE_CAPTURE_CUSTOM_BINDINGS_JS},
       {"tabCapture",
        IDR_RENDERER_RESOURCES_EXTENSIONS_TAB_CAPTURE_CUSTOM_BINDINGS_JS},
-      {"tts", IDR_RENDERER_RESOURCES_EXTENSIONS_TTS_CUSTOM_BINDINGS_JS},
-      {"ttsEngine",
-       IDR_RENDERER_RESOURCES_EXTENSIONS_TTS_ENGINE_CUSTOM_BINDINGS_JS},
 
 #if BUILDFLAG(ENABLE_PDF_INK2)
       {"pdfViewerPrivate",

@@ -146,20 +146,6 @@ inline constexpr char kThemeDisplayProperties[] = "properties";
 inline constexpr char kThemeImages[] = "images";
 inline constexpr char kThemeTints[] = "tints";
 inline constexpr char kTrialTokens[] = "trial_tokens";
-inline constexpr char kTtsEngine[] = "tts_engine";
-inline constexpr char kTtsEngineSampleRate[] = "sample_rate";
-inline constexpr char kTtsEngineBufferSize[] = "buffer_size";
-inline constexpr char kTtsVoices[] = "voices";
-inline constexpr char kTtsVoicesEventTypeEnd[] = "end";
-inline constexpr char kTtsVoicesEventTypeError[] = "error";
-inline constexpr char kTtsVoicesEventTypeMarker[] = "marker";
-inline constexpr char kTtsVoicesEventTypeSentence[] = "sentence";
-inline constexpr char kTtsVoicesEventTypeStart[] = "start";
-inline constexpr char kTtsVoicesEventTypeWord[] = "word";
-inline constexpr char kTtsVoicesEventTypes[] = "event_types";
-inline constexpr char kTtsVoicesLang[] = "lang";
-inline constexpr char kTtsVoicesRemote[] = "remote";
-inline constexpr char kTtsVoicesVoiceName[] = "voice_name";
 inline constexpr char kUpdateURL[] = "update_url";
 inline constexpr char kUrlHandlers[] = "url_handlers";
 inline constexpr char kUrlHandlerTitle[] = "title";
@@ -580,30 +566,6 @@ inline constexpr char kInvalidTrialTokensValueTooLong[] =
 inline constexpr char kInvalidTrialTokensTooManyTokens[] =
     "Invalid value for 'trial_tokens': too many tokens. Only the first %zu "
     "will be processed.";
-inline constexpr char16_t kInvalidTts[] = u"Invalid value for 'tts_engine'.";
-inline constexpr char16_t kInvalidTtsSampleRateFormat[] =
-    u"Invalid format for tts_engine.sample_rate: expected integer.";
-inline constexpr char kInvalidTtsSampleRateRange[] =
-    "Invalid tts_engine.sample_rate: out of range. Expected sample_rate >= %d "
-    "and sample_rate <= %d.";
-inline constexpr char16_t kInvalidTtsBufferSizeFormat[] =
-    u"Invalid format for tts_engine.buffer_size: expected integer.";
-inline constexpr char kInvalidTtsBufferSizeRange[] =
-    "Invalid tts_engine.buffer_size: out of range. Expected buffer_size >= %d "
-    "and buffer_size <= %d.";
-inline constexpr char16_t kInvalidTtsRequiresSampleRateAndBufferSize[] =
-    u"Invalid tts_engine: requires both sample_rate and buffer_size if either "
-    "is specified.";
-inline constexpr char16_t kInvalidTtsVoices[] =
-    u"Invalid value for 'tts_engine.voices'.";
-inline constexpr char16_t kInvalidTtsVoicesEventTypes[] =
-    u"Invalid value for 'tts_engine.voices[*].event_types'.";
-inline constexpr char16_t kInvalidTtsVoicesLang[] =
-    u"Invalid value for 'tts_engine.voices[*].lang'.";
-inline constexpr char16_t kInvalidTtsVoicesRemote[] =
-    u"Invalid value for 'tts_engine.voices[*].remote'.";
-inline constexpr char16_t kInvalidTtsVoicesVoiceName[] =
-    u"Invalid value for 'tts_engine.voices[*].voice_name'.";
 inline constexpr char kInvalidURLHandlerPattern[] =
     "Invalid value for 'url_handlers[*].matches'.";
 inline constexpr char kInvalidURLHandlerPatternElement[] =

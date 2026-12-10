@@ -785,7 +785,6 @@ TEST(PermissionsTest, PermissionMessages) {
   skip.insert(APIPermissionID::kSystemDisplay);
   skip.insert(APIPermissionID::kSystemMemory);
   skip.insert(APIPermissionID::kSystemNetwork);
-  skip.insert(APIPermissionID::kTts);
   skip.insert(APIPermissionID::kUnlimitedStorage);
   skip.insert(APIPermissionID::kWebcamPrivate);
   skip.insert(APIPermissionID::kWebView);
