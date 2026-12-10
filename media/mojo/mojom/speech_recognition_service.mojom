@@ -34,8 +34,7 @@ interface AudioSourceSpeechRecognitionContext {
 // The main interface to a speech secognition service process.
 // Used by the browser to issue top-level control requests to the service,
 // acquired during process launch.
-[ServiceSandbox=sandbox.mojom.Sandbox.kSpeechRecognition,
- RequireContext=sandbox.mojom.Context.kBrowser]
+[RequireContext=sandbox.mojom.Context.kBrowser]
 interface SpeechRecognitionService {
   // Binds a new SpeechRecognitionContext hosted in the service process.
   BindSpeechRecognitionContext(

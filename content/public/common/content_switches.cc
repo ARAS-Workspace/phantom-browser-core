@@ -250,12 +250,6 @@ const char kDisableSmoothScrolling[]        = "disable-smooth-scrolling";
 // Disables the use of a 3D software rasterizer.
 const char kDisableSoftwareRasterizer[]     = "disable-software-rasterizer";
 
-// Disables the Web Speech API (both speech recognition and synthesis).
-const char kDisableSpeechAPI[]              = "disable-speech-api";
-
-// Disables the speech synthesis part of Web Speech API.
-const char kDisableSpeechSynthesisAPI[]     = "disable-speech-synthesis-api";
-
 // Disable multithreaded GPU compositing of web content.
 const char kDisableThreadedCompositing[]    = "disable-threaded-compositing";
 

@@ -294,8 +294,6 @@
     "sourceclose",
     "sourceended",
     "sourceopen",
-    "speechend",
-    "speechstart",
     "squeeze",
     "squeezeend",
     "squeezestart",

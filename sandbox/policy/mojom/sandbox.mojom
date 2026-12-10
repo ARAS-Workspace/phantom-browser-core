@@ -61,9 +61,6 @@ enum Sandbox {
   // should prefer to use kService or kUtility.
   kRenderer,
 
-  // Like kUtility but allows loading of speech recognition libraries.
-  kSpeechRecognition,
-
   // Equivalent to no sandbox on all non-Fuchsia platforms.
   // Minimally privileged sandbox on Fuchsia.
   [EnableIf=is_fuchsia] kVideoCapture,

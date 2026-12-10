@@ -451,11 +451,6 @@
       visibility: "IsolatedContext",
     },
     {
-      name: "OnDeviceSpeechRecognition",
-      permissions_policy_name: "on-device-speech-recognition",
-      depends_on: ["OnDeviceWebSpeechAvailable"],
-    },
-    {
       name: "OTPCredentials",
       permissions_policy_name: "otp-credentials",
       depends_on: ["WebOTPAssertionFeaturePolicy"],

@@ -32,7 +32,6 @@ constexpr char kPrintCompositorSandbox[] = "print_compositor";
 constexpr char kAudioSandbox[] = "audio";
 constexpr char kServiceSandbox[] = "service";
 constexpr char kServiceSandboxWithJit[] = "service_with_jit";
-constexpr char kSpeechRecognitionSandbox[] = "speech_recognition";
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 constexpr char kPrintBackendSandbox[] = "print_backend";
@@ -109,7 +108,6 @@ void SetCommandLineFlagsForSandboxType(base::CommandLine* command_line,
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
     case Sandbox::kPrintBackend:
 #endif
-    case Sandbox::kSpeechRecognition:
       DCHECK(command_line->GetSwitchValueASCII(switches::kProcessType) ==
              switches::kUtilityProcess);
       DCHECK(!command_line->HasSwitch(switches::kServiceSandboxType));
@@ -190,8 +188,6 @@ std::string StringFromUtilitySandboxType(Sandbox sandbox_type) {
       return kServiceSandbox;
     case Sandbox::kServiceWithJit:
       return kServiceSandboxWithJit;
-    case Sandbox::kSpeechRecognition:
-      return kSpeechRecognitionSandbox;
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
     case Sandbox::kPrintBackend:
       return kPrintBackendSandbox;
@@ -261,9 +257,6 @@ sandbox::mojom::Sandbox UtilitySandboxTypeFromString(
 #endif
   if (sandbox_string == kAudioSandbox) {
     return Sandbox::kAudio;
-  }
-  if (sandbox_string == kSpeechRecognitionSandbox) {
-    return Sandbox::kSpeechRecognition;
   }
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   if (sandbox_string == kPrintBackendSandbox) {

@@ -798,19 +798,6 @@ CaptureHandle* MediaStreamTrackImpl::getCaptureHandle() const {
   return capture_handle;
 }
 
-void MediaStreamTrackImpl::Dispose() {
-  // `MediaStreamTrackImpl` and the `SpeechRecognitionMediaStreamAudioSink`
-  // which it owns may be destroyed before the `MediaStreamAudioTrack`. Remove
-  // the sinks before destroying them to prevent `MediaStreamAudioTrack` from
-  // using them after destruction.
-  if (MediaStreamAudioTrack* audio_track =
-          MediaStreamAudioTrack::From(Component())) {
-    for (SpeechRecognitionMediaStreamAudioSink* sink : registered_sinks_) {
-      audio_track->RemoveSink(sink);
-    }
-  }
-}
-
 ScriptPromise<IDLUndefined> MediaStreamTrackImpl::applyConstraints(
     ScriptState* script_state,
     const MediaTrackConstraints* constraints) {
@@ -1154,16 +1141,6 @@ void MediaStreamTrackImpl::UnregisterMediaStream(MediaStream* media_stream) {
   registered_media_streams_.erase(iter);
 }
 
-void MediaStreamTrackImpl::RegisterSink(
-    SpeechRecognitionMediaStreamAudioSink* sink) {
-  registered_sinks_.insert(sink);
-}
-
-void MediaStreamTrackImpl::UnregisterSink(
-    SpeechRecognitionMediaStreamAudioSink* sink) {
-  registered_sinks_.erase(sink);
-}
-
 const AtomicString& MediaStreamTrackImpl::InterfaceName() const {
   return event_target_names::kMediaStreamTrack;
 }
@@ -1182,7 +1159,6 @@ void MediaStreamTrackImpl::AddedEventListener(
 
 void MediaStreamTrackImpl::Trace(Visitor* visitor) const {
   visitor->Trace(registered_media_streams_);
-  visitor->Trace(registered_sinks_);
   visitor->Trace(component_);
   visitor->Trace(image_capture_);
   visitor->Trace(execution_context_);

@@ -66,8 +66,7 @@ UtilitySandboxedProcessLauncherDelegate::
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
       sandbox_type_ == sandbox::mojom::Sandbox::kPrintBackend ||
 #endif
-      sandbox_type_ == sandbox::mojom::Sandbox::kAudio ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kSpeechRecognition;
+      sandbox_type_ == sandbox::mojom::Sandbox::kAudio;
   DCHECK(supported_sandbox_type);
 #endif  // DCHECK_IS_ON()
 }
@@ -114,14 +113,13 @@ ZygoteCommunication* UtilitySandboxedProcessLauncherDelegate::GetZygote() {
       sandbox_type_ == sandbox::mojom::Sandbox::kHardwareVideoDecoding ||
       sandbox_type_ == sandbox::mojom::Sandbox::kHardwareVideoEncoding ||
 #endif
-      sandbox_type_ == sandbox::mojom::Sandbox::kAudio ||
 #if BUILDFLAG(IS_LINUX)
       sandbox_type_ == sandbox::mojom::Sandbox::kShapeDetection ||
 #endif
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
       sandbox_type_ == sandbox::mojom::Sandbox::kPrintBackend ||
 #endif
-      sandbox_type_ == sandbox::mojom::Sandbox::kSpeechRecognition) {
+      sandbox_type_ == sandbox::mojom::Sandbox::kAudio) {
     return GetUnsandboxedZygote();
   }
 

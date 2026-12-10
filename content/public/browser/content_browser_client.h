@@ -2503,15 +2503,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   virtual void OnFetchKeepAliveRequestDestroyed(
       BrowserContext& browser_context);
 
-#if BUILDFLAG(IS_MAC)
-  // Sets up the embedder sandbox parameters for the given sandbox type. Returns
-  // true if parameters were successfully set up or false if no additional
-  // parameters were set up.
-  virtual bool SetupEmbedderSandboxParameters(
-      sandbox::mojom::Sandbox sandbox_type,
-      sandbox::SandboxSerializer* serializer);
-#endif  // BUILDFLAG(IS_MAC)
-
   virtual void GetHyphenationDictionary(
       base::OnceCallback<void(const base::FilePath&)>);
 

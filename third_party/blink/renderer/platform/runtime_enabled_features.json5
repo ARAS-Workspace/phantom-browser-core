@@ -3672,10 +3672,6 @@
       copied_from_base_feature_if: "overridden",
     },
     {
-      name: "InstallOnDeviceSpeechRecognition",
-      status: "stable",
-    },
-    {
       name: "IntegrityPolicyScript",
       status: "stable",
       base_feature: "none",
@@ -4053,15 +4049,6 @@
       base_feature: "none",
     },
     {
-      name: "MediaStreamTrackWebSpeech",
-      status: {
-        "Linux": "stable",
-        "Mac": "stable",
-        "Win": "stable",
-        "default": "experimental",
-      },
-    },
-    {
       // This feature helps to add memory consumer to NGShapeCache, so that
       // the cached shape results would be cleared once exceeding the memory limit.
       name: "MemoryConsumerForNGShapeCache",
@@ -4341,14 +4328,6 @@
     {
       name: "OmitBlurEventOnElementRemoval",
       status: "test"
-    },
-    {
-      name: "OnDeviceWebSpeechAvailable",
-      status: "stable",
-    },
-    {
-      name: "OnDeviceWebSpeechQuality",
-      status: "stable",
     },
     {
       // The OpaqueRange interface provides a live AbstractRange subtype
@@ -5239,18 +5218,6 @@
       // crbug.com/406917902
       name: "ScriptBasedOnUnicodeBlock",
       status: "stable",
-    },
-    // WebSpeech API with both speech recognition and synthesis functionality
-    // is not fully enabled on all platforms.
-    {
-      name: "ScriptedSpeechRecognition",
-      public: true,
-      base_feature: "none",
-    },
-    {
-      name: "ScriptedSpeechSynthesis",
-      public: true,
-      base_feature: "none",
     },
     {
       name: "ScrollAnchorPriorityCandidateSubtree",
@@ -6402,10 +6369,6 @@
     {
       name: "UnexposedTaskIds",
     },
-    // This is a kill switch for the unprefixed Web Speech API.
-    {
-      name: "UnprefixedSpeechRecognition",
-    },
     {
       name: "UnrestrictedMeasureUserAgentSpecificMemory",
     },
@@ -6947,23 +6910,6 @@
     {
       name: "WebSocketStreamStandardBinaryChunkType",
       status: "experimental",
-    },
-    {
-      name: "WebSpeechRecognitionContext",
-    },
-    {
-      name: "WebSpeechTimestamps",
-      status: "experimental",
-    },
-    {
-      name: "WebSpeechUnspokenPunctuation",
-      status: {
-        "Win": "stable",
-        "Mac": "stable",
-        "Linux": "stable",
-        "ChromeOS": "stable",
-        "default": "",
-      },
     },
     {
       name: "WebTransportAnticipatedConcurrentIncomingStreams",

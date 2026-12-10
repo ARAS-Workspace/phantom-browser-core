@@ -127,8 +127,7 @@ class UtilityProcessSandboxBrowserTest
 #endif  // BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
 #endif  // BUILDFLAG(IS_LINUX)
       case Sandbox::kNetwork:
-      case Sandbox::kPrintBackend:
-      case Sandbox::kSpeechRecognition: {
+      case Sandbox::kPrintBackend: {
         constexpr int kExpectedPartialSandboxFlags =
             SandboxLinux::kSeccompBPF | SandboxLinux::kYama |
             SandboxLinux::kSeccompTSYNC;
