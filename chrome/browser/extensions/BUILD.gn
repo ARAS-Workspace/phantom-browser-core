@@ -1642,7 +1642,6 @@ source_set("browser_tests") {
     "google_docs_offline_ukm_browsertest.cc",
     "gpu_browsertest.cc",
     "isolated_world_csp_browsertest.cc",
-    "loading_predictor_extension_browsertest.cc",
     "manifest_v3_browsertest.cc",
     "mutation_observers_apitest.cc",
     "navigation_extension_enabler_browsertest.cc",

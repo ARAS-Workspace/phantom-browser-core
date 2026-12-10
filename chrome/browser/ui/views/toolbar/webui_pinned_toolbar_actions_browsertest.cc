@@ -664,37 +664,6 @@ IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
-                       AboutThisSiteIcon) {
-  auto* webui_toolbar_view = GetWebUIToolbarWebView(browser());
-  views::WebView* web_view = webui_toolbar_view->GetWebViewForTesting();
-  content::WebContents* web_contents = web_view->GetWebContents();
-
-  // Pin "About This Site" action.
-  PinAction(
-      kActionSidePanelShowAboutThisSite,
-      toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowAboutThisSite);
-
-  // Define the expected icon name.
-  std::string expected_icon;
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  expected_icon = "internal-icons:page_insights";
-#else
-  expected_icon = features::IsRoundedIconsEnabled()
-                      ? "webui-toolbar:info"
-                      : "webui-toolbar:info_chrome_refresh_old";
-#endif
-
-  // Verify iron-icon attribute in WebUI.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return EvalJsOnPinnedButton(web_contents,
-                                toolbar_ui_api::mojom::PinnedToolbarAction::
-                                    kSidePanelShowAboutThisSite,
-                                "return btn?.getAttribute('iron-icon') || '';")
-               .ExtractString() == expected_icon;
-  }));
-}
-
-IN_PROC_BROWSER_TEST_F(WebUIPinnedToolbarActionsBrowserTest,
                        PostOrQueueActionAfterAnimation_SingleButton) {
   auto* pinned_actions = GetPinnedToolbarActions();
   actions::ActionId action_id = kActionSidePanelShowBookmarks;

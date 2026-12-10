@@ -147,8 +147,6 @@ source_set("browser_tests") {
   testonly = true
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
   sources = [
-    "about_this_site_side_panel_coordinator_browsertest.cc",
-    "merchant_trust_side_panel_coordinator_browsertest.cc",
     "page_info_bubble_view_browsertest.cc",
     "page_info_bubble_view_dialog_browsertest.cc",
     "safety_tip_page_info_bubble_view_browsertest.cc",

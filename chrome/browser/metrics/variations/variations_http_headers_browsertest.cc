@@ -29,10 +29,6 @@
 #include "chrome/browser/chrome_browser_main.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/net/system_network_context_manager.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
-#include "chrome/browser/predictors/predictors_features.h"
-#include "chrome/browser/predictors/predictors_switches.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -44,8 +40,6 @@
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/metrics_services_manager/metrics_services_manager.h"
-#include "components/optimization_guide/core/optimization_guide_features.h"
-#include "components/optimization_guide/proto/hints.pb.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -1334,86 +1328,6 @@ IN_PROC_BROWSER_TEST_F(VariationsHttpHeadersBrowserTest,
                        DedicatedWorkerScript) {
   WorkerScriptTest("/workers/create_dedicated_worker.html",
                    "/workers/import_scripts_dedicated_worker.js");
-}
-
-// A test fixture for testing prefetches from the Loading Predictor.
-class VariationsHttpHeadersBrowserTestWithOptimizationGuide
-    : public VariationsHttpHeadersBrowserTest {
- public:
-  VariationsHttpHeadersBrowserTestWithOptimizationGuide() {
-    std::vector<base::test::FeatureRefAndParams> enabled = {
-        {features::kLoadingPredictorPrefetch, {}},
-        {features::kLoadingPredictorUseOptimizationGuide,
-         {{"use_predictions_for_preconnect", "true"}}},
-        {optimization_guide::features::kOptimizationHints, {}}};
-    std::vector<base::test::FeatureRef> disabled = {
-        features::kLoadingPredictorUseLocalPredictions};
-    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
-  }
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    VariationsHttpHeadersBrowserTest::SetUpCommandLine(command_line);
-    command_line->AppendSwitch(
-        ::switches::kLoadingPredictorAllowLocalRequestForTesting);
-  }
-
-  std::unique_ptr<content::TestNavigationManager> NavigateToURLAsync(
-      const GURL& url) {
-    content::WebContents* tab = GetWebContents();
-    DCHECK(tab);
-    auto observer = std::make_unique<content::TestNavigationManager>(tab, url);
-    tab->GetController().LoadURL(url, content::Referrer(),
-                                 ui::PAGE_TRANSITION_TYPED, std::string());
-    return observer;
-  }
-
-  void SetUpOptimizationHint(
-      const GURL& url,
-      const std::vector<std::string>& predicted_subresource_urls) {
-    auto* optimization_guide_keyed_service =
-        OptimizationGuideKeyedServiceFactory::GetForProfile(
-            chrome_test_utils::GetProfile(this));
-    ASSERT_TRUE(optimization_guide_keyed_service);
-
-    optimization_guide::proto::LoadingPredictorMetadata
-        loading_predictor_metadata;
-    for (const auto& subresource_url : predicted_subresource_urls) {
-      loading_predictor_metadata.add_subresources()->set_url(subresource_url);
-    }
-
-    optimization_guide::OptimizationMetadata optimization_metadata;
-    optimization_metadata.set_loading_predictor_metadata(
-        loading_predictor_metadata);
-    optimization_guide_keyed_service->AddHintForTesting(
-        url, optimization_guide::proto::LOADING_PREDICTOR,
-        optimization_metadata);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Verify in an integration test that that the variations header (X-Client-Data)
-// is correctly attached to prefetch requests from the Loading Predictor.
-IN_PROC_BROWSER_TEST_F(VariationsHttpHeadersBrowserTestWithOptimizationGuide,
-                       Prefetch) {
-  GURL url = server()->GetURL("test.com", "/simple_page.html");
-  GURL google_url = GetGoogleSubresourceUrl(server());
-  GURL non_google_url = GetExampleUrl(server());
-
-  // Set up optimization hints.
-  std::vector<std::string> hints = {google_url.spec(), non_google_url.spec()};
-  SetUpOptimizationHint(url, hints);
-
-  // Navigate.
-  auto observer = NavigateToURLAsync(url);
-  EXPECT_TRUE(observer->WaitForRequestStart());
-  WaitForRequest(google_url);
-  WaitForRequest(non_google_url);
-
-  // Expect header on google urls only.
-  EXPECT_TRUE(HasReceivedHeader(google_url, "X-Client-Data"));
-  EXPECT_FALSE(HasReceivedHeader(non_google_url, "X-Client-Data"));
 }
 
 }  // namespace

@@ -68,15 +68,9 @@ WebUIPinnedToolbarActionsTestBase::WebUIPinnedToolbarActionsTestBase()
            toolbar_ui_api::mojom::PinnedToolbarAction::kTaskManager},
           {kActionDevTools,
            toolbar_ui_api::mojom::PinnedToolbarAction::kDevTools},
-          {kActionSidePanelShowAboutThisSite,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowAboutThisSite},
           {kActionSidePanelShowCustomizeChrome,
            toolbar_ui_api::mojom::PinnedToolbarAction::
                kSidePanelShowCustomizeChrome},
-          {kActionSidePanelShowMerchantTrust,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowMerchantTrust},
           {kActionSidePanelShowComments,
            toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowComments},
       } {
