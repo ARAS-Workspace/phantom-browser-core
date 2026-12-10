@@ -13,7 +13,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
-#include "components/optimization_guide/core/hints/optimization_guide_decision.h"
 #include "components/page_image_service/image_service.h"
 #include "components/page_image_service/mojom/page_image_service.mojom.h"
 #include "components/sync/service/sync_service.h"
@@ -23,10 +22,6 @@ class RemoteSuggestionsService;
 class SearchTermsData;
 class TemplateURL;
 class TemplateURLService;
-
-namespace optimization_guide {
-class OptimizationGuideDecider;
-}  // namespace optimization_guide
 
 namespace page_image_service {
 
@@ -39,7 +34,6 @@ class ImageServiceImpl : public ImageService {
  public:
   ImageServiceImpl(TemplateURLService* template_url_service,
                    RemoteSuggestionsService* remote_suggestions_service,
-                   optimization_guide::OptimizationGuideDecider* opt_guide,
                    syncer::SyncService* sync_service,
                    std::unique_ptr<AutocompleteSchemeClassifier>
                        autocomplete_scheme_classifier);

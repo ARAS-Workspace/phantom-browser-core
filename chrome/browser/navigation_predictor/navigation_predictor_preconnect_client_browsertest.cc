@@ -529,7 +529,6 @@ IN_PROC_BROWSER_TEST_F(
       predictors::HintOrigin::NAVIGATION_PREDICTOR,
       primary_main_frame->GetNetworkRestrictionsID(),
       /*preconnectable=*/true,
-      /*preconnect_prediction=*/std::nullopt,
       primary_main_frame->GetGlobalId());
 
   // Wait for the third preresolve, which should succeed.
@@ -546,7 +545,6 @@ IN_PROC_BROWSER_TEST_F(
       predictors::HintOrigin::NAVIGATION_PREDICTOR,
       primary_main_frame->GetNetworkRestrictionsID(),
       /*preconnectable=*/true,
-      /*preconnect_prediction=*/std::nullopt,
       primary_main_frame->GetGlobalId());
 
   // Wait for the fourth preresolve, which should fail.

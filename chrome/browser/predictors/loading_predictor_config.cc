@@ -24,17 +24,6 @@ bool IsPreconnectAllowed(Profile* profile) {
           content::PreloadingEligibility::kEligible);
 }
 
-std::string GetStringNameForHintOrigin(HintOrigin hint_origin) {
-  switch (hint_origin) {
-    case HintOrigin::NAVIGATION:
-      return "Navigation";
-    case HintOrigin::OPTIMIZATION_GUIDE:
-      return "OptimizationGuide";
-    default:
-      NOTREACHED();
-  }
-}
-
 LoadingPredictorConfig::LoadingPredictorConfig()
     : max_navigation_lifetime_seconds(base::GetFieldTrialParamByFeatureAsInt(
           features::kLoadingPredictorTableConfig,

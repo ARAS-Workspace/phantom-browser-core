@@ -85,7 +85,6 @@
 #include "chrome/browser/ui/uma_browsing_activity_observer.h"
 #include "chrome/browser/ui/views/tab_sharing/tab_capture_contents_border_helper.h"
 #include "chrome/browser/ui/webui_browser/webui_browser.h"
-#include "chrome/browser/v8_compile_hints/v8_compile_hints_tab_helper.h"
 #include "chrome/browser/vr/vr_tab_helper.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
@@ -311,8 +310,6 @@ void TabHelpers::AttachTabHelpers(WebContents* web_contents,
   tasks::TaskTabHelper::CreateForWebContents(web_contents);
   TabCaptureContentsBorderHelper::CreateForWebContents(web_contents);
   ukm::InitializeSourceUrlRecorderForWebContents(web_contents);
-  v8_compile_hints::V8CompileHintsTabHelper::MaybeCreateForWebContents(
-      web_contents);
   vr::VrTabHelper::CreateForWebContents(web_contents);
   OneTimePermissionsTrackerHelper::CreateForWebContents(web_contents);
 

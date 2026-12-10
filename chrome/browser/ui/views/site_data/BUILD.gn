@@ -107,7 +107,6 @@ source_set("browser_tests") {
     "//components/content_settings/core/browser",
     "//components/content_settings/core/common",
     "//components/infobars/content",
-    "//components/page_info/core",
     "//components/prefs",
     "//content/test:test_support",
     "//net:test_support",

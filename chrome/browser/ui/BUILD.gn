@@ -634,7 +634,6 @@ static_library("ui") {
     "//chrome/browser/ui/webui/accessibility:impl",
     "//chrome/browser/ui/webui/history",
     "//chrome/browser/undo",
-    "//chrome/browser/v8_compile_hints",
     "//chrome/browser/vr",
     "//chrome/browser/vr:impl",
     "//chrome/browser/webauthn",

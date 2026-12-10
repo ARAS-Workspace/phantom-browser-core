@@ -9,14 +9,7 @@ static_library("core") {
   deps = [
     "//base",
     "//components/history/core/browser",
-    "//components/keyed_service/core",
-    "//components/pref_registry",
-    "//components/search",
-    "//components/search_engines",
     "//components/strings:components_strings_grit",
-    "//net",
-    "//services/metrics/public/cpp:metrics_cpp",
-    "//services/metrics/public/cpp:ukm_builders",
     "//ui/base",
   ]
 }
@@ -30,11 +23,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//components/history/core/browser",
-    "//components/search_engines",
-    "//components/search_engines:test_support",
     "//components/strings:components_strings_grit",
-    "//components/sync_preferences:test_support",
-    "//services/metrics/public/cpp:metrics_cpp",
     "//testing/gtest",
     "//ui/base",
     "//url",

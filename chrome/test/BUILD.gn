@@ -2712,7 +2712,6 @@ test("unit_tests") {
     "//chrome/browser/update_client:unit_tests",
     "//chrome/browser/updater",
     "//chrome/browser/upgrade_detector:unit_tests",
-    "//chrome/browser/v8_compile_hints",
     "//chrome/browser/vr:unit_tests",
     "//chrome/browser/web_applications/proto",
     "//chrome/browser/web_share_target:unit_tests",

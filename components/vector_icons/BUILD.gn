@@ -424,8 +424,6 @@ if (current_toolchain == default_toolchain) {
       "stop_circle_old.icon",
       "storage_access_off_old.icon",
       "storage_access_old.icon",
-      "storefront.icon",
-      "storefront_old.icon",
       "submenu_arrow_chrome_refresh_old.icon",
       "submenu_arrow_old.icon",
       "subtitles.icon",
@@ -531,8 +529,6 @@ if (current_toolchain == default_toolchain) {
         "google_chrome/google_wallet.icon",
         "google_chrome/google_wallet_monochrome.icon",
         "google_chrome/gshield.icon",
-        "google_chrome/page_insights.icon",
-        "google_chrome/page_insights_color.icon",
         "google_chrome/pen_spark.icon",
         "google_chrome/play_circle_spark.icon",
       ]

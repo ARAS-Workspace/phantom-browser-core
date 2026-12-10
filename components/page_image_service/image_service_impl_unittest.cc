@@ -14,8 +14,6 @@
 #include "build/build_config.h"
 #include "components/omnibox/browser/remote_suggestions_service.h"
 #include "components/omnibox/browser/test_scheme_classifier.h"
-#include "components/optimization_guide/core/hints/test_optimization_guide_decider.h"
-#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/page_image_service/metrics_util.h"
 #include "components/page_image_service/mojom/page_image_service.mojom.h"
 #include "components/search_engines/search_engines_test_environment.h"
@@ -36,13 +34,11 @@ class ImageServiceImplTest : public testing::Test {
     remote_suggestions_service_ = std::make_unique<RemoteSuggestionsService>(
         /*enterprise_search_aggregator_suggestions_service=*/nullptr,
         test_url_loader_factory_.GetSafeWeakWrapper());
-    test_opt_guide_ =
-        std::make_unique<optimization_guide::TestOptimizationGuideDecider>();
     test_sync_service_ = std::make_unique<syncer::TestSyncService>();
     image_service_ = std::make_unique<ImageServiceImpl>(
         search_engines_test_environment_.template_url_service(),
-        remote_suggestions_service_.get(), test_opt_guide_.get(),
-        test_sync_service_.get(), std::make_unique<TestSchemeClassifier>());
+        remote_suggestions_service_.get(), test_sync_service_.get(),
+        std::make_unique<TestSchemeClassifier>());
   }
 
   PageImageServiceConsentStatus GetConsentStatusToFetchImageAwaitResult(
@@ -72,8 +68,6 @@ class ImageServiceImplTest : public testing::Test {
 
   search_engines::SearchEnginesTestEnvironment search_engines_test_environment_;
   std::unique_ptr<RemoteSuggestionsService> remote_suggestions_service_;
-  std::unique_ptr<optimization_guide::TestOptimizationGuideDecider>
-      test_opt_guide_;
   std::unique_ptr<syncer::TestSyncService> test_sync_service_;
   std::unique_ptr<ImageServiceImpl> image_service_;
 
@@ -83,10 +77,6 @@ class ImageServiceImplTest : public testing::Test {
 void AppendResponse(std::vector<GURL>* responses, const GURL& image_url) {
   DCHECK(responses);
   responses->push_back(image_url);
-}
-
-TEST_F(ImageServiceImplTest, DoesNotRegisterForNavigationRelatedMetadata) {
-  ASSERT_EQ(test_opt_guide_->registered_optimization_types().size(), 0U);
 }
 
 TEST_F(ImageServiceImplTest, GetConsentToFetchImage) {

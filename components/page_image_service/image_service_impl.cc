@@ -18,10 +18,6 @@
 #include "components/omnibox/browser/autocomplete_scheme_classifier.h"
 #include "components/omnibox/browser/remote_suggestions_service.h"
 #include "components/omnibox/browser/search_suggestion_parser.h"
-#include "components/optimization_guide/core/hints/optimization_guide_decider.h"
-#include "components/optimization_guide/proto/common_types.pb.h"
-#include "components/optimization_guide/proto/hints.pb.h"
-#include "components/optimization_guide/proto/salient_image_metadata.pb.h"
 #include "components/page_image_service/image_service_consent_helper.h"
 #include "components/page_image_service/metrics_util.h"
 #include "components/search_engines/search_engine_type.h"
@@ -165,7 +161,6 @@ class ImageServiceImpl::SuggestEntityImageURLFetcher {
 ImageServiceImpl::ImageServiceImpl(
     TemplateURLService* template_url_service,
     RemoteSuggestionsService* remote_suggestions_service,
-    optimization_guide::OptimizationGuideDecider* opt_guide,
     syncer::SyncService* sync_service,
     std::unique_ptr<AutocompleteSchemeClassifier>
         autocomplete_scheme_classifier)

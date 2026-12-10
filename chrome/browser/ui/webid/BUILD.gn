@@ -17,7 +17,7 @@ source_set("webid") {
   public_deps = [
     "//base",
     "//build:buildflag_header_h",
-    "//chrome/browser/optimization_guide",
+    "//components/tabs:public",
     "//content/public/browser",
     "//ui/base/unowned_user_data",
     "//ui/gfx",

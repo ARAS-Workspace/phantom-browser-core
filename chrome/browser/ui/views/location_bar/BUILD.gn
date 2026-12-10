@@ -48,7 +48,6 @@ source_set("location_bar") {
       "//components/browser_apis/ui_controllers/toolbar:mojom_data_model",
       "//components/browser_apis/ui_controllers/toolbar:types",
       "//components/omnibox/browser:location_bar",
-      "//components/page_info/core",
       "//components/record_replay/core/browser",
       "//components/sessions:session_id",
       "//content/public/browser",

@@ -96,7 +96,7 @@ TEST_F(LoadingStatsCollectorTest, TestPreconnectPrecisionRecallMetrics) {
       url::Origin::Create(GURL(gen(3))),
   };
 
-  stats_collector_->RecordPageRequestSummary(summary, std::nullopt);
+  stats_collector_->RecordPageRequestSummary(summary);
 
   auto entries = ukm_recorder_->GetEntriesByName(
       ukm::builders::LoadingPredictor::kEntryName);
@@ -123,23 +123,6 @@ TEST_F(LoadingStatsCollectorTest, TestPreconnectPrecisionRecallMetrics) {
       ukm::builders::LoadingPredictor::
           kCorrectSubresourceOriginPreconnectsInitiatedName,
       1);
-  // Make sure optimization guide metrics are not recorded.
-  EXPECT_FALSE(ukm_recorder_->EntryHasMetric(
-      entry, ukm::builders::LoadingPredictor::
-                 kOptimizationGuidePredictionDecisionName));
-  EXPECT_FALSE(ukm_recorder_->EntryHasMetric(
-      entry, ukm::builders::LoadingPredictor::
-                 kOptimizationGuidePredictionOriginsName));
-  EXPECT_FALSE(ukm_recorder_->EntryHasMetric(
-      entry, ukm::builders::LoadingPredictor::
-                 kOptimizationGuidePredictionCorrectlyPredictedOriginsName));
-  EXPECT_FALSE(ukm_recorder_->EntryHasMetric(
-      entry, ukm::builders::LoadingPredictor::
-                 kOptimizationGuidePredictionSubresourcesName));
-  EXPECT_FALSE(ukm_recorder_->EntryHasMetric(
-      entry,
-      ukm::builders::LoadingPredictor::
-          kOptimizationGuidePredictionCorrectlyPredictedSubresourcesName));
   // Make sure prefetch metrics are not recorded since no prefetches were
   // initiated.
   EXPECT_FALSE(ukm_recorder_->EntryHasMetric(
@@ -159,16 +142,7 @@ TEST_F(LoadingStatsCollectorTest, TestNoMetricsRecordedBeforeLoadComplete) {
     return base::StringPrintf("http://cdn%d.google.com/script.js", index);
   };
 
-  std::optional<OptimizationGuidePrediction> optimization_guide_prediction =
-      OptimizationGuidePrediction();
-  optimization_guide_prediction->decision =
-      optimization_guide::OptimizationGuideDecision::kTrue;
   base::TimeTicks now = base::TimeTicks::Now();
-  optimization_guide_prediction->optimization_guide_prediction_arrived =
-      now + base::Milliseconds(3);
-  optimization_guide_prediction->preconnect_prediction =
-      CreatePreconnectPrediction(GURL(main_frame_url).GetHost(), false, {});
-  optimization_guide_prediction->predicted_subresources = {GURL(gen(1))};
 
   std::vector<blink::mojom::ResourceLoadInfoPtr> resources;
   resources.push_back(CreateResourceLoadInfo(main_frame_url));
@@ -179,8 +153,7 @@ TEST_F(LoadingStatsCollectorTest, TestNoMetricsRecordedBeforeLoadComplete) {
                                /*main_frame_load_complete=*/false);
   summary.UpdateOrAddResource(*resources[0]);
   summary.UpdateOrAddResource(*resources[1]);
-  stats_collector_->RecordPageRequestSummary(summary,
-                                             optimization_guide_prediction);
+  stats_collector_->RecordPageRequestSummary(summary);
 
   auto entries = ukm_recorder_->GetEntriesByName(
       ukm::builders::LoadingPredictor::kEntryName);
@@ -205,7 +178,7 @@ TEST_F(LoadingStatsCollectorTest, TestNoPrediction) {
   PageRequestSummary summary =
       CreatePageRequestSummary(main_frame_url, main_frame_url, resources, now);
   summary.navigation_committed = now + base::Milliseconds(3);
-  stats_collector_->RecordPageRequestSummary(summary, std::nullopt);
+  stats_collector_->RecordPageRequestSummary(summary);
 
   // UKM should not be recorded since we did not have predictions for the
   // navigation.

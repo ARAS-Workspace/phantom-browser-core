@@ -549,7 +549,7 @@ TEST_F(LoadingDataCollectorTest, RecordPageDestroyed) {
   // finishes.
   EXPECT_FALSE(collector_->inflight_navigations_.empty());
 
-  collector_->RecordPageDestroyed(navigation_id, std::nullopt);
+  collector_->RecordPageDestroyed(navigation_id);
   // PageRequestSummary should be cleared up after the page is destroyed.
   EXPECT_TRUE(collector_->inflight_navigations_.empty());
 }

@@ -10,17 +10,12 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/predictors/loading_predictor.h"
 #include "chrome/browser/predictors/loading_test_util.h"
-#include "chrome/browser/predictors/predictors_enums.h"
 #include "chrome/browser/predictors/predictors_features.h"
 #include "chrome/browser/sessions/session_tab_helper_factory.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/navigation_handle.h"
@@ -57,9 +52,7 @@ class MockLoadingDataCollector : public LoadingDataCollector {
                     const GURL&,
                     const blink::mojom::ResourceLoadInfo&));
   MOCK_METHOD1(RecordMainFrameLoadComplete, void(NavigationId));
-  MOCK_METHOD2(RecordPageDestroyed,
-               void(NavigationId,
-                    const std::optional<OptimizationGuidePrediction>&));
+  MOCK_METHOD1(RecordPageDestroyed, void(NavigationId));
 };
 
 MockLoadingDataCollector::MockLoadingDataCollector(
@@ -90,9 +83,6 @@ class LoadingPredictorTabHelperTest : public ChromeRenderViewHostTestHarness,
   std::unique_ptr<LoadingPredictor> loading_predictor_;
   // Owned by |loading_predictor_|.
   raw_ptr<StrictMock<MockLoadingDataCollector>> mock_collector_;
-  // Owned elsewhere.
-  raw_ptr<NiceMock<MockOptimizationGuideKeyedService>, DanglingUntriaged>
-      mock_optimization_guide_keyed_service_;
   // Owned by |web_contents()|.
   raw_ptr<LoadingPredictorTabHelper, DanglingUntriaged> tab_helper_;
 
@@ -102,16 +92,6 @@ class LoadingPredictorTabHelperTest : public ChromeRenderViewHostTestHarness,
 void LoadingPredictorTabHelperTest::SetUp() {
   ChromeRenderViewHostTestHarness::SetUp();
   CreateSessionServiceTabHelper(web_contents());
-  mock_optimization_guide_keyed_service_ =
-      static_cast<NiceMock<MockOptimizationGuideKeyedService>*>(
-          OptimizationGuideKeyedServiceFactory::GetInstance()
-              ->SetTestingFactoryAndUse(
-                  profile(),
-                  base::BindRepeating([](content::BrowserContext* context)
-                                          -> std::unique_ptr<KeyedService> {
-                    return std::make_unique<
-                        NiceMock<MockOptimizationGuideKeyedService>>();
-                  })));
   LoadingPredictorTabHelper::CreateForWebContents(web_contents());
   tab_helper_ = LoadingPredictorTabHelper::FromWebContents(web_contents());
 
@@ -350,9 +330,7 @@ class TestLoadingDataCollector : public LoadingDataCollector {
 
   void RecordMainFrameLoadComplete(NavigationId navigation_id) override {}
 
-  void RecordPageDestroyed(NavigationId navigation_id,
-                           const std::optional<OptimizationGuidePrediction>&
-                               optimization_guide_prediction) override {}
+  void RecordPageDestroyed(NavigationId navigation_id) override {}
 
   void SetExpectedResourcePriority(net::RequestPriority request_priority) {
     expected_request_priority_ = request_priority;
