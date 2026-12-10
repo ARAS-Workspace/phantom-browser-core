@@ -212,7 +212,6 @@ source_set("browser") {
     "//media/mojo:buildflags",
     "//media/mojo/clients",
     "//media/mojo/mojom",
-    "//media/mojo/mojom:speech_recognition",
     "//media/mojo/services",
     "//media/webrtc",
     "//mojo/core/embedder",
@@ -1965,21 +1964,6 @@ source_set("browser") {
     "sms/user_consent_handler.h",
     "sms/webotp_service.cc",
     "sms/webotp_service.h",
-    "speech/speech_recognition_dispatcher_host.cc",
-    "speech/speech_recognition_dispatcher_host.h",
-    "speech/speech_recognition_manager_impl.cc",
-    "speech/speech_recognition_manager_impl.h",
-    "speech/speech_recognition_session.cc",
-    "speech/speech_recognition_session.h",
-    "speech/speech_recognizer.cc",
-    "speech/speech_recognizer.h",
-    "speech/speech_synthesis_impl.cc",
-    "speech/speech_synthesis_impl.h",
-    "speech/tts_controller_impl.cc",
-    "speech/tts_platform_impl.cc",
-    "speech/tts_platform_impl.h",
-    "speech/tts_utterance_impl.cc",
-    "speech/tts_utterance_impl.h",
     "ssl/ssl_client_auth_handler.cc",
     "ssl/ssl_client_auth_handler.h",
     "ssl/ssl_error_handler.cc",
@@ -2346,11 +2330,7 @@ source_set("browser") {
   }
 
   if (is_linux) {
-    sources += [ "speech/tts_linux.cc" ]
-    deps += [
-      "//third_party/speech-dispatcher",
-      "//ui/linux:linux_ui",
-    ]
+    deps += [ "//ui/linux:linux_ui" ]
   }
 
   # ChromeOS also defines linux but their memory-monitors conflict.
@@ -2454,8 +2434,6 @@ source_set("browser") {
       "sandbox_support_mac_impl.mm",
       "scheduler/responsiveness/native_event_observer_mac.mm",
       "screenlock_monitor/screenlock_monitor_device_source_mac.mm",
-      "speech/tts_mac.h",
-      "speech/tts_mac.mm",
       "theme_helper_mac.h",
       "theme_helper_mac.mm",
       "web_contents/web_contents_view_mac.h",
@@ -2661,8 +2639,6 @@ source_set("browser") {
     # Not available on Android.
     "network_sandbox.cc",
     "network_sandbox.h",
-
-    # Most speech code is non-Android.
     "tracing/tracing_ui.cc",
     "tracing/tracing_ui.h",
 
@@ -2689,15 +2665,12 @@ source_set("browser") {
 
   sources += []
 
-  deps += [ "//media/mojo/mojom:web_speech_recognition" ]
-
   deps += [
     "//components/device_event_log",
     "//components/password_manager/core/common",
     "//components/vector_icons",
     "//components/webauthn/json",
     "//content/browser/tracing:resources",
-    "//media/mojo/mojom:speech_recognition",
     "//ui/base",
   ]
 

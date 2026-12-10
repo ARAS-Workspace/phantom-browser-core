@@ -186,13 +186,6 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kMediaStreamAccurateDroppedFrameCount);
 // If enabled, chrome would inform Glic once it starts trasncribing, if Glic
 // requested to be informed.
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kMediaTrasncriptsFlagInPageMetadata);
-MEDIA_EXPORT BASE_DECLARE_FEATURE(kOnDeviceWebSpeech);
-MEDIA_EXPORT BASE_DECLARE_FEATURE(kOnDeviceWebSpeechGeminiNano);
-MEDIA_EXPORT BASE_DECLARE_FEATURE(kOnDeviceWebSpeechSmallExpertModel);
-MEDIA_EXPORT BASE_DECLARE_FEATURE(
-    kOnDeviceWebSpeechSmallExpertModelMultiLanguage);
-MEDIA_EXPORT extern const base::FeatureParam<std::string>
-    kOnDeviceWebSpeechSmallExpertModelLanguages;
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kOverlayFullscreenVideo);
 // Causes the AVC parser to output Treats H.264 SEI recovery points with a
 // `recovery_frame_cnt=0` as keyframes.

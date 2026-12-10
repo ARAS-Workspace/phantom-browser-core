@@ -116,8 +116,6 @@ static_library("web_test_browser") {
     "browser/web_test_storage_access_manager.h",
     "browser/web_test_tracing_controller.cc",
     "browser/web_test_tracing_controller.h",
-    "browser/web_test_tts_platform.cc",
-    "browser/web_test_tts_platform.h",
   ]
 
   if (enable_compute_pressure) {

@@ -54,7 +54,6 @@
 #include "device/vr/buildflags/buildflags.h"
 #include "media/base/picture_in_picture_events_info.h"
 #include "media/mojo/mojom/media_service.mojom-forward.h"
-#include "media/mojo/mojom/speech_recognizer.mojom-forward.h"
 #include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -250,10 +249,8 @@ class SecurityPrincipal;
 class SensorDelegate;
 class ServiceWorkerContext;
 class SiteInstance;
-class SpeechRecognitionManagerDelegate;
 class StoragePartition;
 class TracingDelegate;
-class TtsPlatform;
 class URLLoaderRequestInterceptor;
 class VideoOverlayWindow;
 class VideoPictureInPictureWindowController;
@@ -1205,29 +1202,14 @@ class CONTENT_EXPORT ContentBrowserClient {
       bool opener_suppressed,
       bool* no_javascript_access);
 
-  // Allows the embedder to return a delegate for the SpeechRecognitionManager.
-  // The delegate will be owned by the manager. It's valid to return nullptr.
-  virtual SpeechRecognitionManagerDelegate*
-  CreateSpeechRecognitionManagerDelegate();
-
   // Allows the embedder to create a ModelBrokerClient.
   virtual std::unique_ptr<optimization_guide::ModelBrokerClient>
   CreateModelBrokerClient(BrowserContext* browser_context);
-
-  // Returns whether on-device speech recognition is available.
-  virtual media::mojom::AvailabilityStatus
-  GetOnDeviceSpeechRecognitionAvailabilityStatus(
-      BrowserContext* context,
-      const std::string& language,
-      media::mojom::SpeechRecognitionQuality quality);
 
   // Applies policy-dictated changes to the manifest that was loaded from the
   // provided render_frame_host.
   virtual void MaybeOverrideManifest(RenderFrameHost* render_frame_host,
                                      blink::mojom::ManifestPtr& manifest) {}
-
-  // Allows the embedder to return a TTS platform implementation.
-  virtual TtsPlatform* GetTtsPlatform();
 
   // Allows the embedder to return a DirectSocketsDelegate
   // implementation.

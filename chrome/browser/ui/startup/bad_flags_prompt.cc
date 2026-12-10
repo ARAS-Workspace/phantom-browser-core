@@ -95,12 +95,6 @@ const char* const kBadFlags[] = {
     extensions::switches::kAllowlistedExtensionID,
 #endif
 
-#if BUILDFLAG(IS_LINUX)
-    // Speech dispatcher is buggy, it can crash and it can make Chrome freeze.
-    // http://crbug.com/40078530
-    switches::kEnableSpeechDispatcher,
-#endif
-
     // These flags control Blink feature state, which is not supported and is
     // intended only for use by Chromium developers.
     switches::kDisableBlinkFeatures,

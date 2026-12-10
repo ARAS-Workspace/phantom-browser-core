@@ -542,28 +542,6 @@ BASE_FEATURE(kMediaStreamAccurateDroppedFrameCount,
 BASE_FEATURE(kMediaTrasncriptsFlagInPageMetadata,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables the On-Device Web Speech feature on supported devices.
-BASE_FEATURE(kOnDeviceWebSpeech,
-             base::FEATURE_ENABLED_BY_DEFAULT
-);
-
-// Enables on-device speech recognition using on-device Gemini Nano.
-BASE_FEATURE(kOnDeviceWebSpeechGeminiNano, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables on-device speech recognition using on-device TinyGemma.
-BASE_FEATURE(kOnDeviceWebSpeechSmallExpertModel,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-// Enables multi-language support for on-device speech recognition using
-// on-device TinyGemma.
-BASE_FEATURE(kOnDeviceWebSpeechSmallExpertModelMultiLanguage,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-const base::FeatureParam<std::string>
-    kOnDeviceWebSpeechSmallExpertModelLanguages{
-        &kOnDeviceWebSpeechSmallExpertModelMultiLanguage, "languages",
-        "en-US,fr-FR,it-IT,de-DE,es-ES,ja-JP,hi-IN,pt-BR,ko-KR,pl-PL,th-TH,"
-        "tr-TR,id-ID,cmn-Hans-CN,cmn-Hant-TW,vi-VN,ru-RU"};
-
 // Only used for disabling overlay fullscreen (aka SurfaceView) in Clank.
 BASE_FEATURE(kOverlayFullscreenVideo,
              "overlay-fullscreen-video",

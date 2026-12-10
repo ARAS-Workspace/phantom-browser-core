@@ -171,7 +171,6 @@
 #include "content/browser/service_worker/service_worker_client.h"
 #include "content/browser/site_info.h"
 #include "content/browser/sms/webotp_service.h"
-#include "content/browser/speech/speech_synthesis_impl.h"
 #include "content/browser/storage_access/storage_access_handle.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/browser/url_loader_factory_params_helper.h"
@@ -14979,15 +14978,6 @@ PresentationServiceImpl&
 RenderFrameHostImpl::GetPresentationServiceForTesting() {
   CHECK(presentation_service_);
   return *presentation_service_.get();
-}
-
-void RenderFrameHostImpl::GetSpeechSynthesis(
-    mojo::PendingReceiver<blink::mojom::SpeechSynthesis> receiver) {
-  if (!speech_synthesis_impl_) {
-    speech_synthesis_impl_ = std::make_unique<SpeechSynthesisImpl>(
-        GetProcess()->GetBrowserContext(), this);
-  }
-  speech_synthesis_impl_->AddReceiver(std::move(receiver));
 }
 
 void RenderFrameHostImpl::GetSensorProvider(

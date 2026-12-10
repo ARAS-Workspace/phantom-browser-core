@@ -59,7 +59,6 @@
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_host.h"
-#include "content/browser/speech/speech_recognition_dispatcher_host.h"
 #include "content/browser/storage_access/storage_access_handle.h"
 #include "content/browser/tracing/traces_internals/traces_internals.mojom.h"
 #include "content/browser/tracing/traces_internals/traces_internals_ui.h"
@@ -99,7 +98,6 @@
 #include "media/mojo/mojom/key_system_support.mojom.h"
 #include "media/mojo/mojom/media_metrics_provider.mojom.h"
 #include "media/mojo/mojom/media_player.mojom.h"
-#include "media/mojo/mojom/speech_recognizer.mojom.h"
 #include "media/mojo/mojom/video_decode_perf_history.mojom.h"
 #include "media/mojo/mojom/video_encoder_metrics_provider.mojom.h"
 #include "media/mojo/mojom/webrtc_video_perf.mojom.h"
@@ -175,7 +173,6 @@
 #include "third_party/blink/public/mojom/sensor/web_sensor_provider.mojom.h"
 #include "third_party/blink/public/mojom/sms/webotp_service.mojom.h"
 #include "third_party/blink/public/mojom/speculation_rules/speculation_rules.mojom.h"
-#include "third_party/blink/public/mojom/speech/speech_synthesis.mojom.h"
 #include "third_party/blink/public/mojom/storage_access/storage_access_handle.mojom.h"
 #include "third_party/blink/public/mojom/timing/declarative_performance_observer.mojom.h"
 #include "third_party/blink/public/mojom/wake_lock/wake_lock.mojom.h"
@@ -192,7 +189,6 @@
 
 #include "content/browser/direct_sockets/direct_sockets_service_impl.h"
 #include "media/mojo/mojom/renderer_extensions.mojom.h"
-#include "media/mojo/mojom/speech_recognition.mojom.h"  // nogncheck
 
 #if BUILDFLAG(IS_P2P_ENABLED)
 #include "services/network/public/mojom/p2p.mojom.h"
@@ -721,11 +717,6 @@ void PopulateBinderMapWithContext(
       base::BindRepeating(&DeclarativePerformanceObserver::Bind));
   map->Add<blink::mojom::DirectSocketsService>(
       &DirectSocketsServiceImpl::CreateForFrame);
-  map->Add<media::mojom::SpeechRecognitionContext>(
-      &EmptyBinderForFrame<media::mojom::SpeechRecognitionContext>);
-  map->Add<media::mojom::SpeechRecognitionClientBrowserInterface>(
-      &EmptyBinderForFrame<
-          media::mojom::SpeechRecognitionClientBrowserInterface>);
   map->Add<media::mojom::MediaFoundationRendererNotifier>(
       &EmptyBinderForFrame<media::mojom::MediaFoundationRendererNotifier>);
   map->Add<media::mojom::MediaPlayerObserverClient>(
@@ -857,14 +848,6 @@ void PopulateBinderMapWithContext(
       &CreateReportingServiceProxyForFrame);
 
   map->Add<blink::mojom::SharedWorkerConnector>(&BindSharedWorkerConnector);
-
-  map->Add<media::mojom::SpeechRecognizer>(
-      base::BindRepeating(&SpeechRecognitionDispatcherHost::Create,
-                          host->GetGlobalId()),
-      GetIOThreadTaskRunner({}));
-
-  map->Add<blink::mojom::SpeechSynthesis>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetSpeechSynthesis>);
 
   map->Add<blink::mojom::DeviceAPIService>(
       &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetDeviceInfoService>);

@@ -437,11 +437,6 @@ base::OnceClosure ShellContentBrowserClient::SelectClientCertificate(
   return base::OnceClosure();
 }
 
-SpeechRecognitionManagerDelegate*
-ShellContentBrowserClient::CreateSpeechRecognitionManagerDelegate() {
-  return new ShellSpeechRecognitionManagerDelegate();
-}
-
 void ShellContentBrowserClient::OverrideWebPreferences(
     WebContents* web_contents,
     SiteInstance& main_frame_site,

@@ -27,7 +27,6 @@
 #include "content/browser/renderer_host/navigation_transitions/navigation_entry_screenshot_cache.h"
 #include "content/browser/renderer_host/navigation_transitions/navigation_entry_screenshot_manager.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
-#include "content/browser/speech/tts_controller_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/browser/storage_partition_impl_map.h"
 #include "content/public/browser/back_forward_transition_animation_manager.h"
@@ -140,8 +139,6 @@ BrowserContextImpl::~BrowserContextImpl() {
   if (download_manager_) {
     download_manager_->Shutdown();
   }
-
-  TtsControllerImpl::GetInstance()->OnBrowserContextDestroyed(self_);
 
   // Corresponds to the TRACE_EVENT_BEGIN in NotifyWillBeDestroyed.
   TRACE_EVENT_END("shutdown", perfetto::Track::FromPointer(this),

@@ -181,7 +181,6 @@
 #include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom-forward.h"
 #include "third_party/blink/public/mojom/sensor/web_sensor_provider.mojom-forward.h"
 #include "third_party/blink/public/mojom/sms/webotp_service.mojom-forward.h"
-#include "third_party/blink/public/mojom/speech/speech_synthesis.mojom-forward.h"
 #include "third_party/blink/public/mojom/webaudio/audio_context_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom-forward.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-forward.h"
@@ -295,7 +294,6 @@ class RenderViewHostImpl;
 class RenderWidgetHostView;
 class ServiceWorkerClient;
 class SiteInfo;
-class SpeechSynthesisImpl;
 class WebAuthRequestSecurityChecker;
 class WebAuthRequestSecurityCheckerImpl;
 class WebUIImpl;
@@ -2103,9 +2101,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
       mojo::PendingReceiver<blink::mojom::PresentationService> receiver);
 
   PresentationServiceImpl& GetPresentationServiceForTesting();
-
-  void GetSpeechSynthesis(
-      mojo::PendingReceiver<blink::mojom::SpeechSynthesis> receiver);
 
   void CreateLockManager(
       mojo::PendingReceiver<blink::mojom::LockManager> receiver);
@@ -4950,9 +4945,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // Hosts blink::mojom::FileSystemManager for the RenderFrame.
   std::unique_ptr<FileSystemManagerImpl, BrowserThread::DeleteOnIOThread>
       file_system_manager_;
-
-  // Hosts blink::mojom::SpeechSynthesis for the RenderFrame.
-  std::unique_ptr<SpeechSynthesisImpl> speech_synthesis_impl_;
 
   std::unique_ptr<blink::AssociatedInterfaceProvider>
       remote_associated_interfaces_;

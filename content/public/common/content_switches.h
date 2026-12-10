@@ -230,10 +230,6 @@ CONTENT_EXPORT extern const char kWebXrRuntimeOpenXr[];
 CONTENT_EXPORT extern const char kZygoteCmdPrefix[];
 CONTENT_EXPORT extern const char kZygoteProcess[];
 
-#if BUILDFLAG(IS_LINUX)
-CONTENT_EXPORT extern const char kEnableSpeechDispatcher[];
-#endif
-
 #if defined(ENABLE_IPC_FUZZER)
 extern const char kIpcDumpDirectory[];
 extern const char kIpcFuzzerTestcase[];

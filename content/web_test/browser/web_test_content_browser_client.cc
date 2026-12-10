@@ -57,7 +57,6 @@
 #include "content/web_test/browser/web_test_permission_manager.h"
 #include "content/web_test/browser/web_test_sensor_provider_manager.h"
 #include "content/web_test/browser/web_test_storage_access_manager.h"
-#include "content/web_test/browser/web_test_tts_platform.h"
 #include "content/web_test/common/web_test_string_util.h"
 #include "content/web_test/common/web_test_switches.h"
 #include "gpu/config/gpu_switches.h"
@@ -563,10 +562,6 @@ void WebTestContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
 
 bool WebTestContentBrowserClient::CanAcceptUntrustedExchangesIfNeeded() {
   return true;
-}
-
-TtsPlatform* WebTestContentBrowserClient::GetTtsPlatform() {
-  return WebTestTtsPlatform::GetInstance();
 }
 
 void WebTestContentBrowserClient::BindClipboardHost(

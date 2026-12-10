@@ -37,7 +37,6 @@ include_rules = [
   "+chromeos/components/mahi/content_extraction_service.h",
   "+chromeos/components/mahi/public/mojom",
   "+chromeos/components/quick_answers/public",
-  "+chromeos/services/tts",
   "+components/crash/core/common/crash_keys.h",
   "+components/metrics/call_stacks/call_stack_profile_builder.h",
   "+components/heap_profiling/in_process/heap_profiler_controller.h",
