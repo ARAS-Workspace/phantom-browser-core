@@ -57,7 +57,6 @@
 #include "build/config/chromebox_for_meetings/buildflags.h"  // PLATFORM_CFM
 #include "chrome/browser/accessibility/caption_settings_dialog.h"
 #include "chrome/browser/after_startup_task_utils.h"
-#include "chrome/browser/ai/ai_manager.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
 #include "chrome/browser/bad_message.h"
 #include "chrome/browser/battery/battery_saver.h"
@@ -533,8 +532,6 @@ using plugins::ChromeContentBrowserClientPluginsPart;
 using web_app::ChromeContentBrowserClientIsolatedWebAppsPart;
 
 namespace {
-
-const char kAIManagerUserDataKey[] = "ai_manager";
 
 // Whether to disable caching of the advanced-protection state in
 // ShouldEnableStrictSiteIsolation().
@@ -1207,8 +1204,6 @@ void ChromeContentBrowserClient::RegisterProfilePrefs(
   registry->RegisterBooleanPref(
       prefs::kServiceWorkerToControlSrcdocIframeEnabled, true);
   registry->RegisterBooleanPref(prefs::kReduceAcceptLanguageEnabled, true);
-  registry->RegisterBooleanPref(policy::policy_prefs::kBuiltInAIAPIsEnabled,
-                                true);
   registry->RegisterBooleanPref(
       prefs::kClearWindowNameForNewBrowsingContextGroup, true);
   registry->RegisterBooleanPref(prefs::kPrefetchWithServiceWorkerEnabled, true);
@@ -2347,7 +2342,6 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
         switches::kEnableBenchmarking,
         switches::kEnableDistillabilityService,
         switches::kEnableNetBenchmarking,
-        switches::kExtensionAiDataCollection,
         switches::kExtensionExperimentalActor,
         switches::kForceUIDirection,
         switches::kIgnoreGooglePortNumbers,
@@ -2366,7 +2360,6 @@ void ChromeContentBrowserClient::AppendExtraCommandLineSwitches(
         extensions::switches::kEnableExperimentalExtensionApis,
         extensions::switches::kExtensionsOnChromeURLs,
         extensions::switches::kAllowlistedExtensionID,
-        switches::kExtensionAiDataCollection,
     };
 
     command_line->CopySwitchesFrom(browser_command_line, kSwitchNames);
@@ -6477,15 +6470,7 @@ void ChromeContentBrowserClient::BindAIManager(
     base::SupportsUserData* context_user_data,
     content::RenderFrameHost* rfh,
     mojo::PendingReceiver<blink::mojom::AIManager> receiver) {
-  if (!context_user_data->GetUserData(kAIManagerUserDataKey)) {
-    context_user_data->SetUserData(
-        kAIManagerUserDataKey,
-        std::make_unique<AIManager>(browser_context, rfh));
-  }
-
-  AIManager* ai_manager = static_cast<AIManager*>(
-      context_user_data->GetUserData(kAIManagerUserDataKey));
-  ai_manager->AddReceiver(std::move(receiver));
+  // The built-in AI backend is removed; the receiver is dropped.
 }
 
 void ChromeContentBrowserClient::SetSamplingProfiler(

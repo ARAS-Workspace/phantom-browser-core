@@ -297,9 +297,6 @@ const char kExperimentalAiStableChannel[] = "experimental-ai-stable-channel";
 // list of port numbers.
 const char kExplicitlyAllowedPorts[] = "explicitly-allowed-ports";
 
-// Name of the command line flag to allow the ai data collection extension API.
-const char kExtensionAiDataCollection[] = "enable-extension-ai-data-collection";
-
 // Name of the command line flag to force content verification to be on in one
 // of various modes.
 const char kExtensionContentVerification[] = "extension-content-verification";

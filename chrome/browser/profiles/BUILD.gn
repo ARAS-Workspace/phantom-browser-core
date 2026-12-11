@@ -558,7 +558,6 @@ source_set("profiles_extra_parts_impl") {
     "//chrome/browser:font_pref",
     "//chrome/browser/accessibility",
     "//chrome/browser/account_settings",
-    "//chrome/browser/ai",
     "//chrome/browser/autocomplete",
     "//chrome/browser/autocomplete:aim_eligibility_service",
     "//chrome/browser/autofill",

@@ -162,10 +162,6 @@ inline constexpr char kForcePermissionPolicyUnloadDefaultEnabled[] =
 // 4 - Block malicious downloads
 inline constexpr char kDownloadRestrictions[] = "download_restrictions";
 
-// A boolean value indicating whether the built-in AI APIs are enabled.
-inline constexpr char kBuiltInAIAPIsEnabled[] =
-    "policy.built_in_ai_apis_enabled";
-
 // A boolean pref indicating whether to default allow Local Network
 // Access permissions policy features.
 // If false, explicit permission delegation is required.

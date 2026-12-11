@@ -102,7 +102,6 @@ extern const char kEnablePotentiallyAnnoyingSecurityFeatures[];
 extern const char kEnableTtcDebugLogs[];
 extern const char kExperimentalAiStableChannel[];
 extern const char kExplicitlyAllowedPorts[];
-extern const char kExtensionAiDataCollection[];
 extern const char kExtensionContentVerification[];
 extern const char kExtensionContentVerificationBootstrap[];
 extern const char kExtensionContentVerificationEnforce[];

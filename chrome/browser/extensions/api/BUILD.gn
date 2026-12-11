@@ -61,7 +61,6 @@ group("api_implementations") {
       "//chrome/browser/extensions/api/autofill_private",
       "//chrome/browser/extensions/api/braille_display_private",
       "//chrome/browser/extensions/api/command_line_private",
-      "//chrome/browser/extensions/api/experimental_ai_data",
       "//chrome/browser/extensions/api/resources_private",
       "//chrome/browser/extensions/api/settings_overrides",
       "//chrome/browser/extensions/api/side_panel",
@@ -106,7 +105,6 @@ function_registration("api_registration") {
     "echo_private",
     "enterprise_login",
     "enterprise_platform_keys_internal",
-    "experimental_ai_data",
     "extension",
     "file_manager_private",
     "file_manager_private_internal",
@@ -139,7 +137,6 @@ function_registration("api_registration") {
     "certificate_provider/certificate_provider_api.h",
     "commands/commands.h",
     "developer_private/developer_private_functions.h",
-    "experimental_ai_data/experimental_ai_data_api.h",
     "extension_action/extension_action_api.h",
     "module/module.h",
     "tabs/tabs_api.h",
@@ -153,7 +150,6 @@ function_registration("api_registration") {
     "//components/policy/proto",
 
     # Different APIs include headers from these targets.
-    "//chrome/browser/ai",
     "//chrome/common",
     "//chrome/common:mojo_bindings",
     "//components/autofill/core/common/mojom:mojo_types",
