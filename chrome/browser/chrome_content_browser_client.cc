@@ -6465,14 +6465,6 @@ void ChromeContentBrowserClient::ShowCaptionSettings(
 #endif
 }
 
-void ChromeContentBrowserClient::BindAIManager(
-    content::BrowserContext* browser_context,
-    base::SupportsUserData* context_user_data,
-    content::RenderFrameHost* rfh,
-    mojo::PendingReceiver<blink::mojom::AIManager> receiver) {
-  // The built-in AI backend is removed; the receiver is dropped.
-}
-
 void ChromeContentBrowserClient::SetSamplingProfiler(
     std::unique_ptr<MainThreadStackSamplingProfiler> sampling_profiler) {
   sampling_profiler_ = std::move(sampling_profiler);

@@ -17,8 +17,6 @@ class SelfKeepAliveCreationKey final {
   // NOLINTNEXTLINE: No =default to disallow aggregate initialization.
   SelfKeepAliveCreationKey() {}
 
-  template <typename V8SessionObjectType>
-  friend class AIContextObserver;
   friend class AudioContext;
   friend class BlobFileReaderClient;
   friend class BodyStreamBuffer;
@@ -29,7 +27,6 @@ class SelfKeepAliveCreationKey final {
   friend class DetachedClient;
   friend class FileSystemDirectoryHandle;
   friend class InspectorFileReaderLoaderClient;
-  friend class LanguageModelPromptBuilder;
   friend class MediaStreamAudioTrackUnderlyingSource;
   friend class MIDIAccessInitializer;
   friend class MojoWatcher;

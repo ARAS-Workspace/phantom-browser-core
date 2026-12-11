@@ -387,11 +387,6 @@
       permissions_policy_name: "keyboard-map",
     },
     {
-      name: "LanguageModel",
-      permissions_policy_name: "language-model",
-      depends_on: ["AIPromptAPI"],
-    },
-    {
       name: "LocalFonts",
       permissions_policy_name: "local-fonts",
       depends_on: ["FontAccess"],
@@ -479,11 +474,6 @@
       permissions_policy_name: "publickey-credentials-get",
     },
     {
-      name: "Rewriter",
-      permissions_policy_name: "rewriter",
-      depends_on: ["AIRewriterAPI"],
-    },
-    {
       name: "ScreenWakeLock",
       permissions_policy_name: "screen-wake-lock",
       depends_on: ["WakeLock"],
@@ -529,11 +519,6 @@
       permissions_policy_name: "sub-apps",
       depends_on: ["SubApps"],
       visibility: "IsolatedContext",
-    },
-    {
-      name: "Summarizer",
-      permissions_policy_name: "summarizer",
-      depends_on: ["AISummarizationAPI"],
     },
     {
       name: "SyncXHR",
@@ -601,11 +586,6 @@
     {
       name: "WindowManagement",
       permissions_policy_name: "window-management",
-    },
-    {
-      name: "Writer",
-      permissions_policy_name: "writer",
-      depends_on: ["AIWriterAPI"],
     },
   ],
   // LINT.ThenChange(//third_party/blink/public/devtools_protocol/domains/Page.pdl:PermissionsPolicyFeature)

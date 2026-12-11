@@ -953,12 +953,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
 
   void ShowCaptionSettings(content::RenderFrameHost* rfh) override;
 
-  void BindAIManager(
-      content::BrowserContext* browser_context,
-      base::SupportsUserData* context_user_data,
-      content::RenderFrameHost* rfh,
-      mojo::PendingReceiver<blink::mojom::AIManager> receiver) override;
-
   bool ShouldDispatchPagehideDuringCommit(
       content::BrowserContext* browser_context,
       const GURL& destination_url) override;

@@ -55,14 +55,6 @@ mojom("mojom_platform") {
   generate_java = true
   sources = [
     "ad_tagging/ad_evidence.mojom",
-    "ai/ai_common.mojom",
-    "ai/ai_language_model.mojom",
-    "ai/ai_manager.mojom",
-    "ai/ai_proofreader.mojom",
-    "ai/ai_rewriter.mojom",
-    "ai/ai_summarizer.mojom",
-    "ai/ai_writer.mojom",
-    "ai/model_streaming_responder.mojom",
     "annotation/annotation.mojom",
     "app_banner/app_banner.mojom",
     "associated_interfaces/associated_interfaces.mojom",

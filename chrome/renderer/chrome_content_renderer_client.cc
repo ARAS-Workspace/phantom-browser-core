@@ -1203,16 +1203,6 @@ void ChromeContentRendererClient::
   if (state.has_value()) {
     blink::WebRuntimeFeatures::EnableIncomingCallNotifications(state.value());
   }
-
-  if (IsStandaloneContentExtensionProcess()) {
-    // These Web API features are exposed in extensions.
-    blink::WebRuntimeFeatures::EnableAIPromptAPIForWorkers(true);
-    blink::WebRuntimeFeatures::EnableAIPromptAPILegacyIdentifiers(true);
-    blink::WebRuntimeFeatures::EnableAIPromptAPILegacyParams(true);
-    blink::WebRuntimeFeatures::EnableAIRewriterAPIForWorkers(true);
-    blink::WebRuntimeFeatures::EnableAISummarizationAPIForWorkers(true);
-    blink::WebRuntimeFeatures::EnableAIWriterAPIForWorkers(true);
-  }
 }
 
 

@@ -127,7 +127,6 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
-#include "third_party/blink/public/mojom/ai/ai_manager.mojom.h"
 #include "third_party/blink/public/mojom/background_fetch/background_fetch.mojom.h"
 #include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
@@ -1038,17 +1037,6 @@ void PopulateBinderMapWithContext(
       &BindRenderFrameHostImpl<
           &RenderFrameHostImpl::BindNonAssociatedLocalFrameHost>);
 
-  map->Add<blink::mojom::AIManager>(base::BindRepeating(
-      [](ContentBrowserClient* browser_client, RenderFrameHost* host,
-         mojo::PendingReceiver<blink::mojom::AIManager> receiver) {
-        browser_client->BindAIManager(
-            host->GetBrowserContext(),
-            &RenderFrameHostImpl::From(host)->document_associated_data(), host,
-            std::move(receiver));
-      },
-      base::Unretained(GetContentClient()->browser())));
-
-
   map->Add<blink::mojom::BackgroundFetchService>(
       &BackgroundFetchServiceImpl::CreateForFrame);
   map->Add<device::mojom::BatteryMonitor>(&BindBatteryMonitor);
@@ -1230,11 +1218,6 @@ void PopulateDedicatedWorkerBinders(DedicatedWorkerHost* host,
       host->GetAncestorRenderFrameHostId(),
       RenderProcessHost::NotificationServiceCreatorType::kDedicatedWorker,
       host));
-  map->Add<blink::mojom::AIManager>(
-      base::BindRepeating(&ContentBrowserClient::BindAIManager,
-                          base::Unretained(GetContentClient()->browser()),
-                          host->GetProcessHost()->GetBrowserContext(),
-                          base::Unretained(host), /*rfh=*/nullptr));
 }
 
 void PopulateBinderMapWithContext(
@@ -1313,11 +1296,6 @@ void PopulateSharedWorkerBinders(SharedWorkerHost* host, mojo::BinderMap* map) {
       &CreateReportingServiceProxyForSharedWorker, base::Unretained(host)));
   map->Add<blink::mojom::BucketManagerHost>(base::BindRepeating(
       &SharedWorkerHost::CreateBucketManagerHost, base::Unretained(host)));
-  map->Add<blink::mojom::AIManager>(
-      base::BindRepeating(&ContentBrowserClient::BindAIManager,
-                          base::Unretained(GetContentClient()->browser()),
-                          host->GetProcessHost()->GetBrowserContext(),
-                          base::Unretained(host), /*rfh=*/nullptr));
   map->Add<blink::mojom::LockManager>(base::BindRepeating(
       &SharedWorkerHost::CreateLockManager, base::Unretained(host)));
 
@@ -1428,8 +1406,6 @@ void PopulateServiceWorkerBinders(ServiceWorkerHost* host,
       base::Unretained(host)));
   map->Add<blink::mojom::BucketManagerHost>(base::BindRepeating(
       &ServiceWorkerHost::CreateBucketManagerHost, base::Unretained(host)));
-  map->Add<blink::mojom::AIManager>(base::BindRepeating(
-      &ServiceWorkerHost::BindAIManager, base::Unretained(host)));
 
   // RenderProcessHost binders
   map->Add<media::mojom::VideoDecodePerfHistory>(BindServiceWorkerReceiver(

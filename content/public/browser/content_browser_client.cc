@@ -25,7 +25,6 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
-#include "content/browser/ai/echo_ai_manager_impl.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webauth/default_authenticator_request_client_delegate.h"
 #include "content/public/browser/anchor_element_preconnect_delegate.h"
@@ -1639,14 +1638,6 @@ bool ContentBrowserClient::ShouldSuppressAXLoadComplete(RenderFrameHost* rfh) {
 }
 
 void ContentBrowserClient::ShowCaptionSettings(RenderFrameHost* rfh) {}
-
-void ContentBrowserClient::BindAIManager(
-    BrowserContext* browser_context,
-    base::SupportsUserData* context_user_data,
-    RenderFrameHost* rfh,
-    mojo::PendingReceiver<blink::mojom::AIManager> receiver) {
-  EchoAIManagerImpl::Create(std::move(receiver));
-}
 
 bool ContentBrowserClient::AllowNonActivatedCrossOriginPaintHolding() {
   return false;

@@ -298,14 +298,4 @@ RenderProcessHost* ServiceWorkerHost::GetProcessHost() const {
   return RenderProcessHost::FromID(version_->embedded_worker()->process_id());
 }
 
-void ServiceWorkerHost::BindAIManager(
-    mojo::PendingReceiver<blink::mojom::AIManager> receiver) {
-  auto* process = GetProcessHost();
-  if (process) {
-    GetContentClient()->browser()->BindAIManager(process->GetBrowserContext(),
-                                                 this, /*rfh=*/nullptr,
-                                                 std::move(receiver));
-  }
-}
-
 }  // namespace content

@@ -1,8 +1,0 @@
-include_rules = [
-    "+base/metrics/metrics_hashes.h",
-    "+base/values.h",
-    "+media/base/audio_bus.h",
-    "+services/on_device_model/public/cpp/features.h",
-    "+services/on_device_model/public/mojom/download_observer.mojom-blink.h",
-    "+services/on_device_model/public/mojom/on_device_model.mojom-blink.h",
-]

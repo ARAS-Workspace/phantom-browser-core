@@ -27,7 +27,6 @@
 #include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
-#include "third_party/blink/public/mojom/ai/ai_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom-forward.h"
 #include "third_party/blink/public/mojom/broadcastchannel/broadcast_channel.mojom.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
@@ -129,8 +128,6 @@ class CONTENT_EXPORT ServiceWorkerHost : public BucketContext,
       blink::mojom::FileSystemAccessManager::GetSandboxedFileSystemCallback
           callback) override;
   storage::BucketClientInfo GetBucketClientInfo() const override;
-
-  void BindAIManager(mojo::PendingReceiver<blink::mojom::AIManager> receiver);
 
   RenderProcessHost* GetProcessHost() const;
 

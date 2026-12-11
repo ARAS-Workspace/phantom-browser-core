@@ -79,7 +79,6 @@
 #include "third_party/blink/public/common/mediastream/media_devices.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
-#include "third_party/blink/public/mojom/ai/ai_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_cloud_identifier.mojom-forward.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom-forward.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom-forward.h"
@@ -2852,17 +2851,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   // Called when a frame requests that the operating system's caption style
   // settings be shown.
   virtual void ShowCaptionSettings(RenderFrameHost* rfh);
-
-  // Binds the AIManager for a given `browser_context` to `receiver`. The
-  // created AIManager will be owned by the `context_user_data`. The
-  // RenderFrameHost may be null if this is called for a service worker or
-  // shared worker. If present, `rfh` will be used to listen for page visibility
-  // changes, and that will be used to adjust priority of requests.
-  virtual void BindAIManager(
-      BrowserContext* browser_context,
-      base::SupportsUserData* context_user_data,
-      RenderFrameHost* rfh,
-      mojo::PendingReceiver<blink::mojom::AIManager> receiver);
 
   // Indicates whether this client allows paint holding in cross-origin
   // navigations even if there was no user activation.
