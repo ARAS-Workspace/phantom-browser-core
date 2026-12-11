@@ -15,7 +15,6 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/data_sharing/public/features.h"
-#include "components/multistep_filter/core/features.h"
 #include "content/public/test/browser_test.h"
 
 namespace {
@@ -75,7 +74,6 @@ class ToastServiceBrowserTest : public InProcessBrowserTest {
     feature_list_.InitWithFeaturesAndParameters(
         {{autofill::features::kAutofillAiWalletPrivatePasses, {}},
          {data_sharing::features::kDataSharingFeature, {}},
-         {multistep_filter::kMultistepFilter, {}},
          {autofill::features::kAutofillAmbientAutofill, {}},
          {autofill::features::kAutofillAtMemory, {}}},
         /*disabled_features*/ {});

@@ -891,7 +891,6 @@ test("browser_tests") {
     "//chrome/browser/metrics:test_support",
     "//chrome/browser/metrics/desktop_session_duration",
     "//chrome/browser/metrics/structured:test_support",
-    "//chrome/browser/multistep_filter:browser_tests",
     "//chrome/browser/navigation_predictor:browser_tests",
     "//chrome/browser/net:browser_tests",
     "//chrome/browser/new_tab_page",
@@ -2979,10 +2978,6 @@ test("unit_tests") {
 
   if (is_mac || is_linux) {
     deps += [ "//chrome/browser/ui/views/session_restore_infobar:unit_tests" ]
-  }
-
-  if (is_mac || is_linux) {
-    deps += [ "//chrome/browser/multistep_filter:unit_tests" ]
   }
 
   if (is_internal_chrome_branded) {

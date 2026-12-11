@@ -40,7 +40,6 @@
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
-#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
@@ -779,18 +778,6 @@ TEST_F(RenderViewContextMenuHideSuggestionsTest, HideSuggestions) {
   EXPECT_EQ(autofill_client()->popup_hiding_reason(),
             autofill::SuggestionHidingReason::kContextMenuOpened);
 }
-class MockPageContextEligibilityHelper
-    : public tabs::PageContextEligibilityHelper {
- public:
-  explicit MockPageContextEligibilityHelper(tabs::TabInterface& tab)
-      : PageContextEligibilityHelper(tab) {}
-  ~MockPageContextEligibilityHelper() override = default;
-
-  MOCK_METHOD(optimization_guide::PageContextEligibilityStatus,
-              IsPageContextEligible,
-              (),
-              (const, override));
-};
 
 #if BUILDFLAG(ENABLE_PRINTING)
 TEST_F(RenderViewContextMenuPrefsTest, PrintSelectionLabel) {
