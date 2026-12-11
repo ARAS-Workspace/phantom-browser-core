@@ -62,7 +62,6 @@ inline constexpr char kChromeUIConflictsHost[] = "conflicts";
 inline constexpr char kChromeUIConstrainedHTMLTestHost[] = "constrained-test";
 inline constexpr char kChromeUIConstrainedHTMLTestURL[] =
     "chrome://constrained-test/";
-inline constexpr char kChromeUIContextHubHost[] = "context-hub";
 inline constexpr char kChromeUIContentSettingsHost[] = "content-settings";
 inline constexpr char kChromeUIContentSettingsURL[] =
     "chrome://settings/content";

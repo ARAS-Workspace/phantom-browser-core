@@ -3257,7 +3257,6 @@ test("unit_tests") {
     "//chrome/browser/background",
     "//chrome/browser/companion/text_finder:unit_tests",
     "//chrome/browser/content_settings:unit_tests",
-    "//chrome/browser/context_hub",
     "//chrome/browser/image_editor:image_editor_component_util",
     "//chrome/browser/image_fetcher",
     "//chrome/browser/importer:unit_tests",

@@ -253,7 +253,6 @@ class RenderViewContextMenu
   void AppendCopyItem();
   void AppendLinkToTextItems();
   void AppendPrintItem();
-  void AppendSaveToMemoryBanksItem();
   void AppendRotationItems();
   void AppendSpellingAndSearchSuggestionItems();
   void AppendOtherEditableItems();
@@ -325,7 +324,6 @@ class RenderViewContextMenu
   void ExecLanguageSettings(int event_flags);
   void ExecProtocolHandlerSettings(int event_flags);
   void ExecPictureInPicture();
-  void ExecSaveToMemoryBanks();
 
   void MediaPlayerAction(const blink::mojom::MediaPlayerAction& action);
   void PluginActionAt(const gfx::Point& location,

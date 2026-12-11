@@ -47,10 +47,6 @@
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/context_hub/context_hub_service.h"
-#include "chrome/browser/context_hub/context_hub_service_factory.h"
-#include "chrome/browser/context_hub/features.h"
-#include "chrome/browser/context_hub/memory_bank/memory_bank.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/devtools/features.h"
@@ -128,7 +124,6 @@
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/unique_ids.h"
-#include "components/content_extraction/content/browser/inner_text.h"
 #include "components/custom_handlers/protocol_handler.h"
 #include "components/download/public/common/download_url_parameters.h"
 #include "components/google/core/common/google_util.h"
@@ -1088,11 +1083,6 @@ void RenderViewContextMenu::InitMenu() {
     AppendSearchProvider();
   }
 
-  if (!use_simplified_menu_for_text_selection &&
-      !params_.selection_text.empty()) {
-    AppendSaveToMemoryBanksItem();
-  }
-
   if (!use_simplified_menu_for_text_selection && !media_image &&
       !(features::IsMenuSimplificationEnabled() && editable) &&
       content_type_->SupportsGroup(ContextMenuContentType::ITEM_GROUP_PRINT)) {
@@ -1881,9 +1871,6 @@ void RenderViewContextMenu::AppendPageItems() {
 
     menu_model_.AddSeparator(ui::NORMAL_SEPARATOR);
 
-    // Save to Memory Banks
-    AppendSaveToMemoryBanksItem();
-
     // Create QR code for this page
     AppendQRCodeGeneratorItem(/*for_image=*/false, /*draw_icon=*/true,
                               /*add_separator=*/false,
@@ -1900,8 +1887,6 @@ void RenderViewContextMenu::AppendPageItems() {
   menu_model_.AddItemWithStringId(IDC_SAVE_PAGE,
                                   IDS_CONTENT_CONTEXT_SAVEPAGEAS);
   menu_model_.AddItemWithStringId(IDC_PRINT, IDS_CONTENT_CONTEXT_PRINT);
-
-  AppendSaveToMemoryBanksItem();
 
   // Note: `has_sharing_menu_items = true` also implies a separator was added
   // for sharing section.
@@ -2004,13 +1989,6 @@ void RenderViewContextMenu::AppendPrintItem() {
     }
   }
 #endif  // BUILDFLAG(ENABLE_PRINTING)
-}
-
-void RenderViewContextMenu::AppendSaveToMemoryBanksItem() {
-  if (base::FeatureList::IsEnabled(context_hub::features::kMemoryBanks)) {
-    menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_SAVE_TO_MEMORY_BANKS,
-                                    IDS_CONTENT_CONTEXT_SAVE_TO_MEMORY_BANKS);
-  }
 }
 
 void RenderViewContextMenu::AppendRotationItems() {
@@ -2471,9 +2449,6 @@ bool RenderViewContextMenu::IsCommandIdEnabled(int id) const {
     case IDC_CONTENT_CONTEXT_START_SMART_SELECTION_ACTION1 + 4:
       return true;
 
-    case IDC_CONTENT_CONTEXT_SAVE_TO_MEMORY_BANKS:
-      return true;
-
     case IDC_CONTENT_PASTE_FROM_CLIPBOARD:
       NOTREACHED() << "Unhandled id: " << id;
 
@@ -2688,10 +2663,6 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
 
     case IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE:
       ExecSearchWebForImage();
-      break;
-
-    case IDC_CONTENT_CONTEXT_SAVE_TO_MEMORY_BANKS:
-      ExecSaveToMemoryBanks();
       break;
 
     case IDC_CONTENT_CONTEXT_OPEN_ORIGINAL_IMAGE_NEW_TAB:
@@ -3290,47 +3261,6 @@ void RenderViewContextMenu::ExecOpenLinkInProfile(int profile_index) {
       base::BindOnce(OnBrowserCreated, params_.link_url, params_.frame_origin));
 }
 
-void RenderViewContextMenu::ExecSaveToMemoryBanks() {
-  context_hub::ContextHubService* context_hub_service =
-      ContextHubServiceFactory::GetForProfile(GetProfile());
-  if (!context_hub_service) {
-    return;
-  }
-
-  std::string tab_title = base::UTF16ToUTF8(source_web_contents_->GetTitle());
-  std::string selected_text = base::UTF16ToUTF8(params_.selection_text);
-
-  if (!selected_text.empty()) {
-    context_hub_service->SaveMemoryBankEntry(
-        context_hub::MemoryBankEntry(
-            context_hub::MemoryBankType::kTextSelection, params_.page_url,
-            std::move(tab_title), std::move(selected_text)),
-        base::DoNothing());
-    return;
-  }
-
-  RenderFrameHost* render_frame_host = GetRenderFrameHost();
-  if (!render_frame_host) {
-    return;
-  }
-
-  content_extraction::GetInnerText(
-      *render_frame_host, std::nullopt,
-      base::BindOnce(
-          [](base::WeakPtr<context_hub::ContextHubService> service, GURL url,
-             std::string title,
-             std::unique_ptr<content_extraction::InnerTextResult> result) {
-            if (service && result && !result->inner_text.empty()) {
-              service->SaveMemoryBankEntry(
-                  context_hub::MemoryBankEntry(
-                      context_hub::MemoryBankType::kTab, std::move(url),
-                      std::move(title), std::move(result->inner_text)),
-                  base::DoNothing());
-            }
-          },
-          context_hub_service->GetWeakPtr(), params_.page_url, tab_title));
-}
-
 void RenderViewContextMenu::ExecInspectElement() {
   base::RecordAction(UserMetricsAction("DevTools_InspectElement"));
   RenderFrameHost* render_frame_host = GetRenderFrameHost();
@@ -3771,7 +3701,6 @@ void RenderViewContextMenu::AppendRevisedTextSelectionSection() {
     AppendCopyItem();
     AppendLinkToTextItems();
     AppendSearchProvider();
-    AppendSaveToMemoryBanksItem();
     AppendPrintItem();
   } else {
     // Pure Selection case
@@ -3782,7 +3711,6 @@ void RenderViewContextMenu::AppendRevisedTextSelectionSection() {
     menu_model_.AddSeparator(ui::NORMAL_SEPARATOR);
 
     AppendSearchProvider();
-    AppendSaveToMemoryBanksItem();
   }
 }
 
