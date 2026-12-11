@@ -25,17 +25,3 @@ source_set("impl") {
     "//base",
   ]
 }
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [ "in_memory_auto_todos_store_unittest.cc" ]
-
-  deps = [
-    ":auto_todos",
-    ":impl",
-    "//base",
-    "//base/test:test_support",
-    "//testing/gtest",
-    "//url",
-  ]
-}

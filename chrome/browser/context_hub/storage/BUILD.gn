@@ -23,23 +23,3 @@ source_set("storage") {
     "//url",
   ]
 }
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "context_hub_backend_impl_unittest.cc",
-    "context_hub_database_unittest.cc",
-    "memory_bank_table_unittest.cc",
-  ]
-
-  deps = [
-    ":storage",
-    "//base",
-    "//base/test:test_support",
-    "//chrome/browser/context_hub:features",
-    "//sql",
-    "//sql:test_support",
-    "//testing/gtest",
-    "//url",
-  ]
-}

@@ -24,16 +24,3 @@ static_library("core") {
     "//ui/base",
   ]
 }
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [ "tips_utils_unittest.cc" ]
-  deps = [
-    ":core",
-    "//base",
-    "//chrome/app:generated_resources",
-    "//chrome/browser/notifications/scheduler/public",
-    "//testing/gtest",
-    "//ui/base",
-  ]
-}

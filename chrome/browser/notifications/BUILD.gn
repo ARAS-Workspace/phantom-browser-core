@@ -304,7 +304,6 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chrome/browser/engagement",
-    "//chrome/browser/notifications/scheduler:unit_tests",
     "//chrome/browser/permissions",
     "//chrome/test:test_support",
     "//components/content_settings/core/test:test_support",

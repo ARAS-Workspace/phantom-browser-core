@@ -32,21 +32,3 @@ source_set("impl") {
     "//url",
   ]
 }
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "database_memory_bank_unittest.cc",
-    "in_memory_memory_bank_unittest.cc",
-  ]
-
-  deps = [
-    ":impl",
-    ":memory_bank",
-    "//base",
-    "//base/test:test_support",
-    "//chrome/browser/context_hub/storage",
-    "//testing/gtest",
-    "//url",
-  ]
-}

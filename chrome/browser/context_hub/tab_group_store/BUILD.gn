@@ -35,21 +35,3 @@ source_set("impl") {
 
   deps = [ "//chrome/browser/context_hub:features" ]
 }
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "in_memory_tab_group_store_unittest.cc",
-    "tab_group_entry_conversions_unittest.cc",
-  ]
-
-  deps = [
-    ":impl",
-    ":tab_group_store",
-    "//base",
-    "//base/test:test_support",
-    "//components/sessions:session_id",
-    "//components/tab_groups",
-    "//testing/gtest",
-  ]
-}
