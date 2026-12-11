@@ -119,7 +119,6 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/test:test_support",
     "//components/data_sharing/public:features",
-    "//components/multistep_filter/core:features",
     "//components/vector_icons",
     "//content/public/browser",
     "//content/test:test_support",

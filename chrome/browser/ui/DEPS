@@ -11,7 +11,6 @@ include_rules = [
   "+components/omnibox",
   "+components/page_image_service",
   "+components/page_load_metrics/browser",
-  "+components/multistep_filter/core",
   "+components/power_bookmarks/core",
   "+components/fullscreen_control",
   "+components/saved_tab_groups/public",

@@ -336,7 +336,6 @@ source_set("tabs") {
     "features.h",
     "hover_tab_selector.h",
     "new_tab_grouping_user_data.h",
-    "page_context_eligibility_helper.h",
     "pinned_tab_codec.h",
     "pinned_tab_service.h",
     "pinned_tab_service_factory.h",
@@ -378,7 +377,6 @@ source_set("tabs") {
     "//chrome/browser/ui/views/permissions/chip",
     "//components/collaboration/public",
     "//components/keyed_service/core",
-    "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/tabs:public",
     "//content/public/browser",
     "//skia",
@@ -403,7 +401,6 @@ source_set("impl") {
 
   sources = [
     "hover_tab_selector.cc",
-    "page_context_eligibility_helper.cc",
     "pinned_tab_codec.cc",
     "pinned_tab_service.cc",
     "pinned_tab_service_factory.cc",
@@ -503,8 +500,6 @@ source_set("impl") {
     "//components/history/core/common",
     "//components/image_fetcher/core",
     "//components/metrics:content",
-    "//components/multistep_filter/core:features",
-    "//components/optimization_guide/content/browser:page_context_eligibility",
     "//components/performance_manager",
     "//components/permissions",
     "//components/pref_registry",
@@ -528,13 +523,6 @@ source_set("impl") {
     "//chrome/browser/record_replay:impl",
     "//chrome/browser/ui/views/zoom",
   ]
-
-  if (is_mac || is_linux) {
-    deps += [
-      "//chrome/browser/multistep_filter",
-      "//chrome/browser/multistep_filter/ui",
-    ]
-  }
 }
 
 # This is a separate component to avoid possible circular deps.

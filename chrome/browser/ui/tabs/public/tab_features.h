@@ -119,15 +119,9 @@ namespace record_replay {
 class RecordReplayClient;
 }  // namespace record_replay
 
-namespace multistep_filter {
-class ChromeFilterNavigationObserver;
-class FilterUiController;
-}  // namespace multistep_filter
-
 namespace tabs {
 
 class InactiveWindowMouseEventController;
-class PageContextEligibilityHelper;
 class TabAlertController;
 class TabAttachmentTracker;
 class TabCreationMetricsController;
@@ -411,13 +405,6 @@ class TabFeatures {
 
   std::unique_ptr<back_to_opener::BackToOpenerController>
       back_to_opener_controller_;
-
-  std::unique_ptr<tabs::PageContextEligibilityHelper>
-      page_context_eligibility_helper_;
-
-  std::unique_ptr<multistep_filter::FilterUiController> filter_ui_controller_;
-  std::unique_ptr<multistep_filter::ChromeFilterNavigationObserver>
-      filter_navigation_observer_;
 
   std::unique_ptr<TabAttachmentTracker> tab_attachment_tracker_;
 

@@ -43,7 +43,6 @@ const base::Feature* const kAllFeatures[] = {
     &kIPHLensOverlayFeature,
     &kIPHLensOverlayTranslateButtonFeature,
     &kIPHMemorySaverModeFeature,
-    &kIPHMultistepFilterPromoFeature,
     &kIPHPdfInkSignaturesFeature,
     &kIPHPdfTextAnnotationsFeature,
     &kIPHPdfTranslateBubbleFeature,

@@ -701,10 +701,6 @@ source_set("profiles_extra_parts_impl") {
   ]
 
   if (is_mac || is_linux) {
-    deps += [ "//chrome/browser/multistep_filter" ]
-  }
-
-  if (is_mac || is_linux) {
     deps += [ "//chrome/browser/search_integrity" ]
   }
 

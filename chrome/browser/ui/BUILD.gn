@@ -109,7 +109,6 @@ source_set("browser_actions_impl") {
     "//chrome/app/vector_icons",
     "//chrome/browser/browsing_data",
     "//chrome/browser/devtools",
-    "//chrome/browser/multistep_filter/ui",
     "//chrome/browser/prefs",
     "//chrome/browser/resources/omnibox_popup:resources_grit",
     "//chrome/browser/search_engines",
@@ -151,7 +150,6 @@ source_set("browser_actions_impl") {
     "//chrome/browser/ui/webui/inspect",
     "//chrome/browser/ui/webui/omnibox_popup",
     "//chrome/browser/undo",
-    "//components/multistep_filter/core:features",
     "//components/omnibox/common:features",
     "//components/undo",
   ]
@@ -1180,7 +1178,6 @@ static_library("ui") {
     "//chrome/browser/web_applications:features",
     "//components/app_constants",
     "//components/autofill/core/browser",
-    "//components/multistep_filter/core:features",
     "//components/paint_preview/public",
     "//components/services/app_service",
     "//components/ui_metrics",
