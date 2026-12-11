@@ -798,8 +798,6 @@ test("browser_tests") {
     "//chrome/browser:shell_integration",
     "//chrome/browser/accessibility",
     "//chrome/browser/accessibility:browser_tests",
-    "//chrome/browser/ai",
-    "//chrome/browser/ai:browser_tests",
     "//chrome/browser/apps/app_service",
     "//chrome/browser/apps/app_service:app_registry_cache_waiter",
     "//chrome/browser/apps/app_service/app_icon",
@@ -2505,8 +2503,6 @@ test("unit_tests") {
     "//chrome/browser:process_singleton",
     "//chrome/browser:renderer_preferences_util",
     "//chrome/browser:resources_util",
-    "//chrome/browser/ai",
-    "//chrome/browser/ai:test_support",
     "//chrome/browser/apps:unit_tests",
     "//chrome/browser/autocomplete",
     "//chrome/browser/autocomplete:unit_tests",
@@ -2957,12 +2953,6 @@ test("unit_tests") {
 
   if (enable_devtools_frontend) {
     deps += [ "//chrome/browser/ui/webui/devtools:unit_tests" ]
-  }
-
-  # CfT bypasses On Device model installation throttling breaking most of the
-  # tests below. See https://crbug.com/514435730.
-  if (!is_chrome_for_testing) {
-    deps += [ "//chrome/browser/ai:unit_tests" ]
   }
 
   # Duplicate these tests here because PathService has more providers in
@@ -4212,7 +4202,6 @@ test("interactive_ui_tests") {
     "//chrome/browser:chrome_content_browser_client",
     "//chrome/browser:main_extra_parts",
     "//chrome/browser:unexpire_flags",
-    "//chrome/browser/ai:interactive_ui_tests",
     "//chrome/browser/apps/app_service",
     "//chrome/browser/apps/app_service:app_registry_cache_waiter",
     "//chrome/browser/apps/app_service/app_icon",

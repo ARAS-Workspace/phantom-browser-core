@@ -1816,7 +1816,6 @@ source_set("browser_tests") {
       "//chrome/browser/page_load_metrics/observers/serp_page_load_metrics_observer_browsertest.cc",
       "//chrome/browser/ui/views/user_education/recent_session_observer_impl_browsertest.cc",
       "//chrome/renderer/controlled_frame/web_url_pattern_natives_browsertest.cc",
-      "ai_language_model_browsertest.cc",
       "alert_apitest.cc",
       "api/activity_log_private/activity_log_private_apitest.cc",
       "api/autofill_private/autofill_private_api_browsertest.cc",
