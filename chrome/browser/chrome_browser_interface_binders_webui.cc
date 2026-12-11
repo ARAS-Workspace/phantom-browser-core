@@ -8,8 +8,6 @@
 #include "chrome/browser/chrome_browser_interface_binders.h"
 #include "chrome/browser/chrome_browser_interface_binders_webui_parts.h"
 #include "chrome/browser/media/media_engagement_score_details.mojom.h"
-#include "chrome/browser/ui/webui/chrome_finds_internals/chrome_finds_internals.mojom.h"
-#include "chrome/browser/ui/webui/chrome_finds_internals/chrome_finds_internals_ui.h"
 #include "chrome/browser/ui/webui/chrome_urls/chrome_urls_ui.h"
 #include "chrome/browser/ui/webui/content_settings/content_settings_internals.mojom.h"
 #include "chrome/browser/ui/webui/content_settings/content_settings_ui.h"
@@ -105,10 +103,6 @@ void BindTrackedElementHandlerRestricted(
 void PopulateChromeWebUIFrameBindersPartsAllPlatforms(
     mojo::BinderMapWithContext<content::RenderFrameHost*>* map,
     content::RenderFrameHost* render_frame_host) {
-  RegisterWebUIControllerInterfaceBinder<
-      chrome_finds_internals::mojom::PageHandlerFactory,
-      chrome_finds_internals::ChromeFindsInternalsUI>(map);
-
   RegisterWebUIControllerInterfaceBinder<
       media::mojom::MediaEngagementScoreDetailsProvider, MediaEngagementUI>(
       map);

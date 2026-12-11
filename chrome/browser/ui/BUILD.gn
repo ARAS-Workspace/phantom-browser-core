@@ -470,7 +470,6 @@ static_library("ui") {
     "//chrome/browser/tab_contents",
     "//chrome/browser/task_manager",
     "//chrome/browser/ui/dialogs",
-    "//chrome/browser/ui/webui/chrome_finds_internals",
     "//chrome/browser/ui/webui/flags",
     "//chrome/browser/ui/webui/subresource_filter",
   ]
@@ -526,8 +525,6 @@ static_library("ui") {
     "//chrome/browser/external_protocol",
     "//chrome/browser/favicon",
     "//chrome/browser/file_system_access",
-    "//chrome/browser/finds",
-    "//chrome/browser/finds/core",
     "//chrome/browser/first_run",
     "//chrome/browser/first_run:impl",
     "//chrome/browser/history",

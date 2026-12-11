@@ -73,9 +73,6 @@ inline constexpr base::FilePath::CharType kNetworkPersistentStateFilename[] =
     FILE_PATH_LITERAL("Network Persistent State");
 inline constexpr base::FilePath::CharType kNetworkDataDirname[] =
     FILE_PATH_LITERAL("Network");
-inline constexpr base::FilePath::CharType
-    kNotificationSchedulerStorageDirname[] =
-        FILE_PATH_LITERAL("Notification Scheduler");
 inline constexpr base::FilePath::CharType kOfflinePageArchivesDirname[] =
     FILE_PATH_LITERAL("Offline Pages/archives");
 inline constexpr base::FilePath::CharType kOfflinePageMetadataDirname[] =

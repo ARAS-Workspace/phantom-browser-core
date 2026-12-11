@@ -20,7 +20,6 @@ browser_exposed_mojom_targets = [
   "//chrome/browser/media:mojo_bindings",
   "//chrome/browser/resource_coordinator:mojo_bindings",
   "//chrome/browser/resources/certificate_manager:mojom",
-  "//chrome/browser/ui/webui/chrome_finds_internals:mojo_bindings",
   "//chrome/browser/ui/webui/context_hub:mojo_bindings",
   "//chrome/browser/ui/webui/content_settings:mojo_bindings",
   "//chrome/browser/ui/webui/customize_buttons:mojo_bindings",

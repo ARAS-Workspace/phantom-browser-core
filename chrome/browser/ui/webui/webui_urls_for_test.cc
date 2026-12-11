@@ -27,7 +27,6 @@ base::span<const std::string_view> GetChromeUrlsForTest() {
       "chrome://bookmarks",
       "chrome://bookmarks-side-panel.top-chrome",
       "chrome://certificate-manager",
-      "chrome://chrome-finds-internals",
       "chrome://chrome-urls",
       "chrome://color-pipeline-internals",
       "chrome://comments-side-panel.top-chrome",

@@ -28,15 +28,10 @@ source_set("notifications") {
     "persistent_notification_handler.h",
     "platform_notification_service_factory.h",
     "platform_notification_service_impl.h",
-    "scheduler/notification_background_task_scheduler_impl.h",
-    "scheduler/notification_schedule_service_factory.h",
   ]
 
   public_deps = [
     "//base",
-    "//chrome/browser/notifications/proto",
-    "//chrome/browser/notifications/scheduler",
-    "//chrome/browser/notifications/scheduler/public",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/profiles/keep_alive",
     "//chrome/common:buildflags",
@@ -130,8 +125,6 @@ source_set("impl") {
     "persistent_notification_handler.cc",
     "platform_notification_service_factory.cc",
     "platform_notification_service_impl.cc",
-    "scheduler/notification_background_task_scheduler_impl.cc",
-    "scheduler/notification_schedule_service_factory.cc",
   ]
 
   public_deps = [
@@ -145,7 +138,6 @@ source_set("impl") {
     "//chrome/browser/lifetime",
     "//chrome/browser/lifetime:termination_notification",
     "//chrome/browser/metrics",
-    "//chrome/browser/notifications/scheduler:factory",
     "//chrome/browser/permissions",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/exclusive_access",

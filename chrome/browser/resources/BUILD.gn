@@ -186,7 +186,6 @@ if (is_chrome_branded) {
 group("dev_ui_resources") {
   public_deps = [
     "accessibility:resources",
-    "chrome_finds_internals:resources",
     "components:resources",
     "content_settings:resources",
     "context_hub:resources",
@@ -246,7 +245,6 @@ repack("dev_ui_paks") {
 
   sources = [
     "$root_gen_dir/chrome/accessibility_resources.pak",
-    "$root_gen_dir/chrome/chrome_finds_internals_resources.pak",
     "$root_gen_dir/chrome/components_resources.pak",
     "$root_gen_dir/chrome/content_settings_resources.pak",
     "$root_gen_dir/chrome/context_hub_resources.pak",

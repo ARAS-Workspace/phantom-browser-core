@@ -67,7 +67,6 @@ source_set("impl") {
     "//chrome/browser/devtools",
     "//chrome/browser/engagement",
     "//chrome/browser/external_protocol",
-    "//chrome/browser/finds/core",
     "//chrome/browser/first_run",
     "//chrome/browser/gpu",
     "//chrome/browser/lifetime",
