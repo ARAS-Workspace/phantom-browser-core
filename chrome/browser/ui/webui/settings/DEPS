@@ -1,5 +1,6 @@
 include_rules = [
   "+components/device_reauth",
+  "+phantom/phantom_version.h",
 ]
 
 specific_include_rules = {

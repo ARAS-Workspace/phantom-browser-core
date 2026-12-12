@@ -12,6 +12,7 @@
 #include "base/i18n/number_formatting.h"
 #include "base/json/json_writer.h"
 #include "base/strings/escape.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/branding_buildflags.h"
@@ -78,6 +79,7 @@
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_utils.h"
 #include "components/sync/service/sync_user_settings.h"
+#include "components/version_info/version_info.h"
 #include "components/zoom/page_zoom_constants.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui_data_source.h"
@@ -87,6 +89,7 @@
 #include "media/base/media_switches.h"
 #include "net/base/url_util.h"
 #include "net/net_buildflags.h"
+#include "phantom/phantom_version.h"
 #include "services/device/public/cpp/device_features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -218,8 +221,18 @@ void AddAboutStrings(content::WebUIDataSource* html_source, Profile* profile) {
           l10n_util::GetStringUTF16(IDS_ABOUT_VERSION_COPYRIGHT),
           base::Time::Now()));
   // Phantom Browser is built on Chromium; the About page credits the
-  // Chromium Authors above the Phantom Browser copyright.
-  html_source->AddString("aboutChromiumTitle", u"Chromium");
+  // Chromium Authors above the Phantom Browser copyright. The block titles
+  // carry the versions: Chromium from version_info, the same version as the
+  // version line above, and Phantom Browser from phantom/VERSION.
+  html_source->AddString(
+      "aboutChromiumTitle",
+      base::StrCat({u"Chromium ",
+                    base::ASCIIToUTF16(version_info::GetVersionNumber())}));
+  html_source->AddString(
+      "aboutPhantomTitle",
+      base::StrCat({l10n_util::GetStringUTF16(IDS_PRODUCT_NAME), u" ",
+                    base::ASCIIToUTF16(
+                        std::string_view(PHANTOM_VERSION_STRING))}));
   html_source->AddString(
       "aboutChromiumCopyright",
       base::i18n::MessageFormatter::FormatWithNumberedArgs(

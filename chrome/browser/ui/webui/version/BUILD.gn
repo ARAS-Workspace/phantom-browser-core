@@ -29,6 +29,7 @@ source_set("version") {
     "//components/webui/version",
     "//components/webui/version/resources",
     "//content/public/common",
+    "//phantom:phantom_version",
     "//ui/base",
     "//v8:v8_version",
   ]
@@ -46,4 +47,22 @@ source_set("version") {
   }
 
   deps += [ "//chrome/browser/ui/webui:theme_source" ]
+}
+
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "version_ui_browsertest.cc" ]
+  deps = [
+    "//chrome/common",
+    "//chrome/test:test_support",
+    "//chrome/test/base:chrome_test_utils",
+    "//chrome/test/base:platform_browser_test",
+    "//components/version_info",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//phantom:phantom_version",
+    "//testing/gtest",
+    "//url",
+  ]
 }

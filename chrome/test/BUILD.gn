@@ -1137,6 +1137,7 @@ test("browser_tests") {
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/browser/ui/webui/top_chrome:browser_tests",
     "//chrome/browser/ui/webui/top_chrome:test_support",
+    "//chrome/browser/ui/webui/version:browser_tests",
     "//chrome/browser/ui/webui/webui_toolbar:browser_tests",
     "//chrome/browser/ui/webui/webui_toolbar/adapters:impl",
     "//chrome/browser/ui/window_feature_controller",

@@ -40,6 +40,7 @@
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
+#include "phantom/phantom_version.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/webui/web_ui_util.h"
@@ -179,6 +180,11 @@ void VersionUI::AddVersionDetailStrings(content::WebUIDataSource* html_source) {
                          GetVersionInformationalSuffix());
 
   html_source->AddString(version_ui::kVersionModifier, GetProductModifier());
+
+  // Phantom Browser version from phantom/VERSION, listed in its own row below
+  // the Chromium version row; the Chromium version strings above stay as is.
+  html_source->AddString("phantom_label", "Phantom");
+  html_source->AddString("phantom_version", PHANTOM_VERSION_STRING);
 
   html_source->AddString(version_ui::kJSEngine, "V8");
   html_source->AddString(version_ui::kJSVersion, V8_VERSION_STRING);

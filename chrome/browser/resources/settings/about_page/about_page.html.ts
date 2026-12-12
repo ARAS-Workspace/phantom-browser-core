@@ -39,7 +39,7 @@ export function getHtml(this: SettingsAboutPageElement) {
       <div class="secondary">$i18n{aboutChromiumCopyright}</div>
     </div>
     <div class="info-section">
-      <div class="secondary">$i18n{aboutProductTitle}</div>
+      <div class="secondary">$i18n{aboutPhantomTitle}</div>
       <div class="secondary">$i18n{aboutProductCopyright}</div>
     </div>
   </div>

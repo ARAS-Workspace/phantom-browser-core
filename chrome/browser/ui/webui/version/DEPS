@@ -1,3 +1,7 @@
+include_rules = [
+  "+phantom/phantom_version.h",
+]
+
 specific_include_rules = {
   "version_handler_chromeos\\.cc": [
     "+ash/strings",

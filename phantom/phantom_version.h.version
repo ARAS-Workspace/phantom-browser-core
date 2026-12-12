@@ -1,0 +1,12 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#ifndef PHANTOM_PHANTOM_VERSION_H_
+#define PHANTOM_PHANTOM_VERSION_H_
+
+// Phantom Browser product version, generated from phantom/VERSION. It is
+// shown next to the Chromium version and does not replace it.
+#define PHANTOM_VERSION_STRING "@MAJOR@.@MINOR@.@PATCH@"
+
+#endif  // PHANTOM_PHANTOM_VERSION_H_

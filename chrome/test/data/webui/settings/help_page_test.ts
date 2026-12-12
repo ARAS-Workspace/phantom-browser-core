@@ -43,11 +43,19 @@ suite('SettingsHelpPage', function() {
             section.querySelectorAll('.secondary'),
             line => line.textContent.trim()));
     assertEquals(2, lines.length);
-    assertEquals('Chromium', lines[0]![0]);
+    // The block titles carry the versions: Chromium from version_info, the
+    // same version as the version line above, and Phantom Browser from
+    // phantom/VERSION.
+    const chromium = /^Chromium (\d+\.\d+\.\d+\.\d+)$/.exec(lines[0]![0]!);
+    assertTrue(!!chromium);
+    const versionLine =
+        aboutPage.shadowRoot.querySelector('.cr-padded-text > .secondary');
+    assertTrue(!!versionLine);
+    assertTrue(versionLine.textContent.includes(chromium[1]!));
     assertTrue(
         /^Copyright \d{4} The Chromium Authors\. All rights reserved\.$/.test(
             lines[0]![1]!));
-    assertEquals('Phantom Browser', lines[1]![0]);
+    assertTrue(/^Phantom Browser \d+\.\d+\.\d+$/.test(lines[1]![0]!));
     assertTrue(/^Copyright \d{4} R\. Emre ARAS\. All rights reserved\.$/.test(
         lines[1]![1]!));
   });
