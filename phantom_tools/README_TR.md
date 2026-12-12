@@ -16,6 +16,7 @@ kopyalanmaz ve iki ağaç aynı build dizinini paylaşmaz.
     phantom_tools/core-sync.sh [verify deps configure compdb]
     phantom_tools/core-build-mac.sh [-j N] [hedef...]
     phantom_tools/core-gate-linux.sh [gen check]
+    phantom_tools/bump.sh [patch|minor|major]
 
 `core-sync.sh` aşamaları:
 
@@ -43,6 +44,24 @@ kopyalanmaz ve iki ağaç aynı build dizinini paylaşmaz.
 `IDE_TR.md` dosyası CLion nasıl-yapılır kılavuzudur: projeyi açmadan önce nelerin
 ayarlanacağı, projenin nasıl açılacağı ve IDE üzerinden nasıl derleyip hata
 ayıklanacağı.
+
+## Sürüm
+
+`phantom/VERSION`, Phantom Browser sürümünü `MAJOR=`, `MINOR=` ve `PATCH=`
+satırları olarak tutar; bu `build/util/version.py`'nin okuduğu biçimdir, boş
+satır ya da yorum satırı derlemeyi bozar. Ayarların Hakkında sayfası ve
+`chrome://version` onu Chromium sürümünün yanında gösterir. `chrome/VERSION`
+Chromium sürümünü tutar; kullanıcı aracısı, uygulama paketi ve framework
+yolu o sürümü taşır.
+
+    phantom_tools/bump.sh [patch|minor|major]
+
+`bump.sh` değişiklik olan bir ağaçta çalışmaz; `phantom/VERSION` dosyasını
+yeniden yazar ve yalnız o dosyayla `Bump: vX.Y.Z` commit'ini atar. Push ve
+imzalı etiket komutlarını yazdırır, ikisini de çalıştırmaz. patch bir
+Phantom değişikliği ya da yayını, minor yeni bir Chromium tabanı ya da
+upstream güvenlik güncellemesi, major profil ya da kullanıcı verisi uyumunu
+bozan bir değişikliktir.
 
 ## `.deps/src` neden bir symlink
 

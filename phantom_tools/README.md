@@ -16,6 +16,7 @@ copied here, and the two trees do not share a build directory.
     phantom_tools/core-sync.sh [verify deps configure compdb]
     phantom_tools/core-build-mac.sh [-j N] [target...]
     phantom_tools/core-gate-linux.sh [gen check]
+    phantom_tools/bump.sh [patch|minor|major]
 
 Stages of `core-sync.sh`:
 
@@ -41,6 +42,22 @@ Stages of `core-sync.sh`:
 
 `IDE.md` is the CLion how-to: what to set before opening the project, how to open
 it, and how to build and debug from inside the IDE.
+
+## Versioning
+
+`phantom/VERSION` holds the Phantom Browser version as `MAJOR=`, `MINOR=` and
+`PATCH=` lines, the format `build/util/version.py` reads; a blank or comment
+line breaks the build. The settings About page and `chrome://version` show it
+next to the Chromium version. `chrome/VERSION` holds the Chromium version, the
+one the user agent, the app bundle and the framework path carry.
+
+    phantom_tools/bump.sh [patch|minor|major]
+
+`bump.sh` refuses a tree with changes, rewrites `phantom/VERSION` and commits
+`Bump: vX.Y.Z` with that file alone. It prints the push and the signed tag
+commands and runs neither. patch is a Phantom change or release, minor a new
+Chromium base or an upstream security update, major a change that breaks
+profile or user data compatibility.
 
 ## Why `.deps/src` is a symlink
 
