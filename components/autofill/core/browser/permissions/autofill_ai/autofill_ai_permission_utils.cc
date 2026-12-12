@@ -209,7 +209,7 @@ void MaybeOutputReason(std::string* out, std::string_view message) {
 }
 
 // Checks whether all requirements for `base::Feature` state are satisfied
-// (`kAutofillAiWithDataSchema`, `kAutofillAiServerModel`).
+// (`kAutofillAiWithDataSchema`).
 [[nodiscard]] bool SatisfiesFeatureRequirements(
     FeatureCheck is_enabled,
     bool has_entity_data_saved,
@@ -249,10 +249,8 @@ void MaybeOutputReason(std::string* out, std::string_view message) {
     case AutofillAiAction::kIphForOptIn:
       return is_enabled(feature_engagement::kIPHAutofillAiOptInFeature);
     case AutofillAiAction::kServerClassificationModel:
-      return is_enabled(features::kAutofillAiServerModel);
     case AutofillAiAction::kUseCachedServerClassificationModelResults:
-      return is_enabled(features::kAutofillAiServerModel) &&
-             features::kAutofillAiServerModelUseCacheResults.Get();
+      return false;
     case AutofillAiAction::kImportToWallet:
       CHECK(entity_type) << "An entity type is required to check if an entity "
                             "can be upstreamed";

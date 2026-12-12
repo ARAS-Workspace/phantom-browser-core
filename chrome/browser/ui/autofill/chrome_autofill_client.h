@@ -48,10 +48,6 @@
 
 class ToastController;
 
-namespace optimization_guide {
-class RemoteModelExecutor;
-}
-
 namespace personal_context {
 class PersonalContextFirstRunService;
 }
@@ -63,7 +59,6 @@ class TabInterface;
 namespace autofill {
 
 class AutofillAiPersonalContextAccessManager;
-class AutofillOptimizationGuideDecider;
 class EmailVerificationPopupController;
 class EmailVerifierDelegate;
 class FormFieldData;
@@ -124,10 +119,6 @@ class ChromeAutofillClient : public ContentAutofillClient {
   scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory() final;
   AutofillCrowdsourcingManager& GetCrowdsourcingManager() final;
   VotesUploader& GetVotesUploader() final;
-  AutofillOptimizationGuideDecider* GetAutofillOptimizationGuideDecider()
-      const final;
-  FieldClassificationModelHandler* GetAutofillFieldClassificationModelHandler()
-      final;
   PersonalDataManager& GetPersonalDataManager() final;
   ValuablesDataManager* GetValuablesDataManager() final;
   EntityDataManager* GetEntityDataManager() final;
@@ -142,15 +133,11 @@ class ChromeAutofillClient : public ContentAutofillClient {
   GetPersonalContextEligibilityState() const override;
   personal_context::PersonalContextEligibilityService*
   GetPersonalContextEligibilityService() const override;
-  void GetAiPageContent(GetAiPageContentCallback callback) final;
   AutofillAiManager* GetAutofillAiManager() final;
   AutofillAiPersonalContextAccessManager*
   GetAutofillAiPersonalContextAccessManager() final;
   EntitySuppressionManager* GetEntitySuppressionManager() final;
-  AutofillAiModelCache* GetAutofillAiModelCache() final;
-  AutofillAiModelExecutor* GetAutofillAiModelExecutor() final;
   consent_auditor::ConsentAuditor* GetConsentAuditor() final;
-  optimization_guide::RemoteModelExecutor* GetRemoteModelExecutor() final;
   IdentityCredentialDelegate* GetIdentityCredentialDelegate() final;
   PrefService* GetPrefs() final;
   const PrefService* GetPrefs() const final;
@@ -217,8 +204,6 @@ class ChromeAutofillClient : public ContentAutofillClient {
   void NotifyIphFeatureUsed(AutofillClient::IphFeature feature) final;
   void set_test_addresses(std::vector<AutofillProfile> test_addresses) final;
   base::span<const AutofillProfile> GetTestAddresses() const final;
-  optimization_guide::ModelQualityLogsUploaderService* GetMqlsUploadService()
-      override;
   void ShowEntityImportBubble(
       EntityInstance new_entity,
       std::optional<EntityInstance> old_entity,

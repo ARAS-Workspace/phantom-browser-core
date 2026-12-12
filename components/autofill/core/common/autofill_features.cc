@@ -144,14 +144,6 @@ BASE_FEATURE_PARAM(bool,
 BASE_FEATURE(kAutofillAddressSuggestionsOnTypingHasStrikeDatabase,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// If enabled (and if `AutofillAiServerModel` is also enabled), this ignores
-// the `may_run_server_model` boolean sent by the Autofill server and, instead,
-// queries the server model for every encountered form that is not already
-// cached locally.
-// Only intended for testing.
-BASE_FEATURE(kAutofillAiAlwaysTriggerServerModel,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // If enabled Autofill AI becomes available by default and the previous enable
 // toggle controls whether online model runs and MQLS logging are allowed.
 // TODO(crbug.com/440488776): Remove once clean up happens.
@@ -224,57 +216,6 @@ BASE_FEATURE(kAutofillAiPrivateAiShadowMetric,
 // suggestion generation time.
 // TODO(crbug.com/468236932): Remove once feature is launched.
 DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiReauthRequired);
-
-// If enabled, the client may trigger the server model for AutofillAI type
-// predictions.
-DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiServerModel);
-
-// The maximum duration for which an AutofillAI server model response is kept in
-// the local cache. NOTE: It is advisable to choose a value that is at least as
-// large as the cache duration for Autofill server responses to limit cases in
-// which the model is run multiple times for the same form.
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kAutofillAiServerModelCacheAge,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_cache_age",
-                   base::Days(7));
-
-// The maximum size of the AutofillAI server model cache.
-BASE_FEATURE_PARAM(int,
-                   kAutofillAiServerModelCacheSize,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_cache_size",
-                   100);
-
-// The timeout for running the AutofillAI server model.
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kAutofillAiServerModelExecutionTimeout,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_execution_timeout",
-                   base::Seconds(60));
-
-// Whether AnnotatedPageContent is included in the request to the AutofillAI
-// model.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillAiServerModelSendPageContent,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_send_apc",
-                   true);
-
-// Whether the page's full URL is included in the data sent to the model.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillAiServerModelSendPageUrl,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_send_page_url",
-                   false);
-
-// Whether the user may use the locally cached results from the server model
-// to provide AutofillAI predictions for filling and importing.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillAiServerModelUseCacheResults,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_use_cache_results",
-                   true);
 
 // If enabled, AutofillAi supports shipment entities.
 BASE_FEATURE(kAutofillAiShipment, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -728,31 +669,6 @@ BASE_FEATURE_PARAM(int,
                    "autocomplete_label_sensitive_migration_generation",
                    0);
 
-// When enabled, all behaviours related to the on-device machine learning
-// model for field type predictions will be guarded.
-// TODO(crbug.com/40276177): Remove when launched.
-BASE_FEATURE(kAutofillModelPredictions, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When true, use the machine learning model as the active `HeuristicSource`,
-// else use the source provided by `kAutofillParsingPatternActiveSource`.
-// It is defined with `BASE_FEATURE_PARAM()` to enable caching as the parameter
-// is accesses in several getters.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillModelPredictionsAreActive,
-                   &kAutofillModelPredictions,
-                   "model_active",
-                   false);
-
-// When true, apply small form rules to ML predictions - if there are too few
-// fields or too few distinct types, predictions are cleared. There are some
-// special cases. See
-// `FormFieldParser::ClearCandidatesIfHeuristicsDidNotFindEnoughFields`.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillModelPredictionsSmallFormRules,
-                   &kAutofillModelPredictions,
-                   "small_form_rules",
-                   false);
-
 // When Enabled Autofill server will stop applying small form rule and Chrome
 // will take care of this logic.
 BASE_FEATURE(kAutofillMoveSmallFormLogicToClient,
@@ -948,13 +864,6 @@ BASE_FEATURE(kAutofillUseOriginalPayloadIos, base::FEATURE_ENABLED_BY_DEFAULT);
 // TODO(crbug.com/431737839): Clean up when roll out finishes successfully.
 BASE_FEATURE(kAutofillUseStructuralSignatureInsteadOfSecondary,
              base::FEATURE_ENABLED_BY_DEFAULT);
-
-// When enabled, the field classification model uses runtime caching to not run
-// models on the same inputs multiple times.
-// TODO(crbug.com/371933424). Clean up when launched, if not used for Autofill
-// experiments.
-BASE_FEATURE(kFieldClassificationModelCaching,
-             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // If enabled, the AuthenticatorSelectionDialogBridge will reset the native
 // pointer when the dialog is dismissed.

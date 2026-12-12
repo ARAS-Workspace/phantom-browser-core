@@ -86,7 +86,6 @@
 #include "components/autofill/core/browser/integrators/identity_credential/identity_credential_delegate.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_manager_impl.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_suggestion.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/integrators/password_form_classification.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/metrics/autofill_in_devtools_metrics.h"
@@ -101,9 +100,6 @@
 #include "components/autofill/core/browser/metrics/per_fill_metrics.h"
 #include "components/autofill/core/browser/metrics/quality_metrics.h"
 #include "components/autofill/core/browser/metrics/suggestions_list_metrics.h"
-#include "components/autofill/core/browser/ml_model/autofill_ai/autofill_ai_model_cache.h"
-#include "components/autofill/core/browser/ml_model/autofill_ai/autofill_ai_model_executor.h"
-#include "components/autofill/core/browser/payments/ai_card_recommendation_manager.h"
 #include "components/autofill/core/browser/payments/amount_extraction_manager.h"
 #include "components/autofill/core/browser/payments/autofill_offer_manager.h"
 #include "components/autofill/core/browser/payments/bnpl_manager.h"
@@ -703,16 +699,6 @@ payments::BnplManager* BrowserAutofillManager::GetPaymentsBnplManager() {
 #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   return bnpl_manager_.get();
-}
-
-payments::AiCardRecommendationManager&
-BrowserAutofillManager::GetAiCardRecommendationManager() {
-  if (!ai_card_recommendation_manager_) {
-    ai_card_recommendation_manager_ =
-        std::make_unique<payments::AiCardRecommendationManager>(this);
-  }
-
-  return *ai_card_recommendation_manager_;
 }
 
 bool BrowserAutofillManager::ShouldParseForms() {
@@ -1553,37 +1539,18 @@ void BrowserAutofillManager::OnGenerateSuggestionsComplete(
          eligible_features) {
       switch (eligible_feature) {
         case AmountExtractionManager::EligibleFeature::kBnpl:
-          const bool ai_amount_extraction_disabled =
-              !base::FeatureList::IsEnabled(
-                  features::kAutofillEnableAiBasedAmountExtraction);
-          const bool pay_later_tabs_enabled = base::FeatureList::IsEnabled(
-              features::kAutofillEnablePayNowPayLaterTabs);
+          // Notifying BNPL manager of suggestion generation lets it update the
+          // suggestions dropdown once amount extraction returns.
+          GetPaymentsBnplManager()->NotifyOfSuggestionGeneration(
+              trigger_source);
 
-          // Notifying BNPL manager of suggestion generation is only necessary
-          // for flows that do an update of the suggestions dropdown. In the
-          // regex-based amount extraction approach, the dropdown is updated to
-          // add the BNPL chip so suggestion generation notification is
-          // necessary. In the AI-based amount extraction case, no suggestion
-          // dropdown updates happen so it's not necessary. For pay later tabs,
-          // once again suggestions are updated (switching out progress
-          // suggestion with regular BNPL suggestions), so suggestion generation
-          // notification is necessary again.
-          if (ai_amount_extraction_disabled || pay_later_tabs_enabled) {
-            GetPaymentsBnplManager()->NotifyOfSuggestionGeneration(
-                trigger_source);
-          }
-
-          // This is the entry point for regex-based amount extraction. If
-          // AI-based amount extraction is enabled, this should not be
-          // triggered.
-          if (ai_amount_extraction_disabled) {
-            if (payments::BnplManager* bnpl_manager =
-                    GetPaymentsBnplManager()) {
-              GetAmountExtractionManager().TriggerCheckoutAmountExtraction(
-                  base::BindOnce(
-                      &payments::BnplManager::OnAmountExtractionReturned,
-                      bnpl_manager->GetWeakPtr()));
-            }
+          // This is the entry point for regex-based amount extraction.
+          if (payments::BnplManager* bnpl_manager =
+                  GetPaymentsBnplManager()) {
+            GetAmountExtractionManager().TriggerCheckoutAmountExtraction(
+                base::BindOnce(
+                    &payments::BnplManager::OnAmountExtractionReturned,
+                    bnpl_manager->GetWeakPtr()));
           }
       }
     }
@@ -2294,149 +2261,6 @@ void BrowserAutofillManager::OnLoadedServerPredictionsImpl(
         *form, autofill_metrics::FormEventLoggerBase::FormIdentificationTime::
                    kAfterServerPredictions);
   }
-  HandleLoadedServerPredictionsForAutofillAi(forms);
-}
-
-void BrowserAutofillManager::HandleLoadedServerPredictionsForAutofillAi(
-    base::span<const raw_ref<FormStructure>> forms) {
-  const AutofillAiModelCache* const model_cache =
-      client().GetAutofillAiModelCache();
-
-  if (!model_cache) {
-    return;
-  }
-
-  for (const raw_ref<FormStructure>& form : forms) {
-    if (model_cache->Contains(form->form_signature()) &&
-        !base::FeatureList::IsEnabled(
-            features::kAutofillAiAlwaysTriggerServerModel)) {
-      if (MayPerformAutofillAiAction(
-              client(),
-              AutofillAiAction::kUseCachedServerClassificationModelResults)) {
-        AddCachedAutofillAiPredictions(*model_cache, *form);
-      }
-      continue;
-    }
-
-    if (!form->may_run_autofill_ai_model() &&
-        !base::FeatureList::IsEnabled(
-            features::kAutofillAiAlwaysTriggerServerModel)) {
-      continue;
-    }
-    AutofillAiModelExecutor* model_executor =
-        client().GetAutofillAiModelExecutor();
-    if (!model_executor) {
-      LOG_AF(log_manager())
-          << LoggingScope::kAutofillAi
-          << "Form for model run detected, but the model is unavailable."
-          << Br{} << *form;
-      continue;
-    }
-
-    if (!MayPerformAutofillAiAction(
-            client(), AutofillAiAction::kServerClassificationModel)) {
-      LOG_AF(log_manager())
-          << LoggingScope::kAutofillAi
-          << "Form for model run detected, but the model may not be run."
-          << Br{} << *form;
-      continue;
-    }
-
-    auto deferred_add_cached_autofill_ai_predictions =
-        [](base::WeakPtr<AutofillManager> self, const FormGlobalId& form_id) {
-          if (!self) {
-            return;
-          }
-          AutofillAiModelCache* model_cache =
-              self->client().GetAutofillAiModelCache();
-          if (!model_cache ||
-              !MayPerformAutofillAiAction(
-                  self->client(),
-                  AutofillAiAction::
-                      kUseCachedServerClassificationModelResults)) {
-            return;
-          }
-          FormStructure* form =
-              self->FindCachedFormById(form_id, /*pass_key=*/{});
-          if (!form) {
-            return;
-          }
-          auto* self_as_bam = static_cast<BrowserAutofillManager*>(self.get());
-          self_as_bam->AddCachedAutofillAiPredictions(*model_cache, *form);
-        };
-    if (features::kAutofillAiServerModelSendPageContent.Get()) {
-      LOG_AF(log_manager())
-          << LoggingScope::kAutofillAi
-          << "Requesting page page content for model run for form." << Br{}
-          << *form;
-      client().GetAiPageContent(base::BindOnce(
-          &AutofillAiModelExecutor::GetPredictions,
-          model_executor->GetWeakPtr(), form->ToFormData(),
-          base::BindOnce(deferred_add_cached_autofill_ai_predictions,
-                         GetWeakPtr())));
-    } else {
-      LOG_AF(log_manager())
-          << LoggingScope::kAutofillAi << "Requesting model run for form."
-          << Br{} << *form;
-      model_executor->GetPredictions(
-          form->ToFormData(),
-          base::BindOnce(deferred_add_cached_autofill_ai_predictions,
-                         GetWeakPtr()),
-          std::nullopt);
-    }
-  }
-}
-
-void BrowserAutofillManager::AddCachedAutofillAiPredictions(
-    const AutofillAiModelCache& cache,
-    FormStructure& form) {
-  // Mixing Autofill AI model predictions (which come from the online LLM) and
-  // Autofill AI server predictions (which come from the Autofill crowdsourcing
-  // server) may lead to too many false positives. We therefore favor server
-  // predictions over model predictions. (There's no specific reason for this
-  // precedence -- preferring model predictions may work just as well.)
-  if (std::ranges::any_of(form.fields(),
-                          [](const std::unique_ptr<AutofillField>& field) {
-                            return field->Type().GetGroups().contains(
-                                FieldTypeGroup::kAutofillAi);
-                          })) {
-    return;
-  }
-
-  using FieldIdentifier = AutofillAiModelCache::FieldIdentifier;
-  using ModelFieldPrediction = AutofillAiModelCache::FieldPrediction;
-  const base::flat_map<FieldIdentifier, ModelFieldPrediction> predictions =
-      cache.GetFieldPredictions(form.form_signature());
-  if (predictions.empty()) {
-    return;
-  }
-  for (const std::unique_ptr<AutofillField>& field : form.fields()) {
-    auto it = predictions.find(FieldIdentifier{
-        .signature = field->GetFieldSignature(),
-        .rank_in_signature_group = field->rank_in_signature_group()});
-    if (it == predictions.end()) {
-      continue;
-    }
-    const ModelFieldPrediction& prediction = it->second;
-    for (FieldType type : prediction.field_types) {
-      using ServerPrediction = AutofillQueryResponse::FormSuggestion::
-          FieldSuggestion::FieldPrediction;
-      ServerPrediction server_prediction;
-      server_prediction.set_type(type);
-      server_prediction.set_source(ServerPrediction::SOURCE_AUTOFILL_AI);
-      field->MaybeAddServerPrediction(std::move(server_prediction));
-    }
-    if (prediction.format_string) {
-      field->set_format_string_unless_overruled(
-          *prediction.format_string, AutofillFormatStringSource::kModelResult);
-    }
-  }
-  form.RationalizeAndAssignSections(client().GetVariationConfigCountryCode(),
-                                    LanguageCode(), log_manager());
-  LogCurrentFieldTypes(&form);
-  NotifyObservers(&Observer::OnFieldTypesDetermined, form.global_id(),
-                  Observer::FieldTypeSource::kAutofillAiModel,
-                  /*small_forms_were_parsed=*/client().IsTabInActorMode());
 }
 
 void BrowserAutofillManager::AnalyzeJavaScriptChangedAutofilledValue(
@@ -2522,7 +2346,6 @@ void BrowserAutofillManager::Reset() {
     touch_to_fill_payment_method_delegate_->Reset();
   }
   form_filler_->Reset();
-  ai_card_recommendation_manager_.reset();
   amount_extraction_manager_.reset();
   bnpl_manager_.reset();
 
@@ -2818,16 +2641,6 @@ void BrowserAutofillManager::OnFormProcessed(const FormStructure& form) {
   OnDidIdentifyFormForMetrics(
       form, autofill_metrics::FormEventLoggerBase::FormIdentificationTime::
                 kAfterLocalHeuristics);
-  // `autofill_optimization_guide_decider` is not present on unsupported
-  // platforms.
-  if (auto* autofill_optimization_guide_decider =
-          client().GetAutofillOptimizationGuideDecider()) {
-    // Initiate necessary pre-processing based on the forms and fields that are
-    // parsed, as well as the information that the user has saved in the web
-    // database.
-    autofill_optimization_guide_decider->OnDidParseForm(
-        form, client().GetPersonalDataManager().payments_data_manager());
-  }
 
   if (AutofillAiManager* ai_manager = client().GetAutofillAiManager()) {
     ai_manager->OnFormSeen(form);
@@ -2899,8 +2712,7 @@ bool BrowserAutofillManager::EvaluateAblationStudy(
   // AblationGroup::kDefault or AblationGroup::kControl, no ablation happens
   // in the following.
   AblationGroup ablation_group = client().GetAblationStudy().GetAblationGroup(
-      client().GetLastCommittedPrimaryMainFrameURL(), form_type,
-      client().GetAutofillOptimizationGuideDecider());
+      client().GetLastCommittedPrimaryMainFrameURL(), form_type);
 
   // The conditional_ablation_group indicates whether the form filling is
   // under ablation, under the condition that the user has data to fill on

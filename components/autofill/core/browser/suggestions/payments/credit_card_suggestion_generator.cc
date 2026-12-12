@@ -33,7 +33,6 @@
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/form_events/credit_card_form_event_logger.h"
 #include "components/autofill/core/browser/metrics/payments/card_metadata_metrics.h"
-#include "components/autofill/core/browser/payments/ai_card_recommendation_manager.h"
 #include "components/autofill/core/browser/payments/amount_extraction_manager.h"
 #include "components/autofill/core/browser/payments/bnpl_manager.h"
 #include "components/autofill/core/browser/payments/bnpl_util.h"
@@ -72,21 +71,6 @@ Suggestion CreateScanCardSuggestion() {
   return scan_credit_card;
 }
 
-Suggestion CreateMaximizeCreditCardBenefitsSuggestion() {
-  Suggestion suggestion{SuggestionType::kMaximizeCreditCardBenefitsEntry};
-
-  suggestion.icon = Suggestion::Icon::kSpark;
-
-  suggestion.main_text = Suggestion::Text(
-      l10n_util::GetStringUTF16(
-          IDS_AUTOFILL_MAXIMIZE_CREDIT_CARD_BENEFITS_SUGGESTION_MAIN_TEXT),
-      Suggestion::Text::IsPrimary(true));
-  suggestion.labels = {{Suggestion::Text(l10n_util::GetStringUTF16(
-      IDS_AUTOFILL_MAXIMIZE_CREDIT_CARD_BENEFITS_SUGGESTION_SECONDARY_TEXT))}};
-
-  return suggestion;
-}
-
 // Returns non credit card suggestions which are displayed below credit card
 // suggestions in the Autofill popup. `should_show_scan_credit_card` is used
 // to conditionally add scan credit card suggestion. `is_autofilled` is used to
@@ -95,9 +79,6 @@ Suggestion CreateMaximizeCreditCardBenefitsSuggestion() {
 // footnote suggestion.
 // `should_append_bnpl_suggestion` is used to append a generic BNPL suggestion
 // to the end of the payment methods suggestions.
-// `should_append_maximize_credit_card_benefits_suggestion` is used to append
-// the "Maximize rewards" suggestion to the end of the suggestions list, used
-// to trigger the `ai_card_recommendation_manager` flow.
 // `with_gpay_logo` is used to conditionally add GPay logo icon to the manage
 // payment methods suggestion.
 // `has_timed_out_for_page_load` indicates whether the AI amount extraction
@@ -114,7 +95,6 @@ std::vector<Suggestion> GetCreditCardFooterSuggestions(
     bool should_show_pay_later_tab_suggestions,
     bool should_append_bnpl_suggestion,
     bool should_show_scan_credit_card,
-    bool should_append_maximize_credit_card_benefits_suggestion,
     bool is_autofilled,
     bool with_gpay_logo,
     const payments::AmountExtractionStatus& amount_extraction_status,
@@ -156,11 +136,6 @@ std::vector<Suggestion> GetCreditCardFooterSuggestions(
 
   if (should_show_scan_credit_card) {
     footer_suggestions.push_back(CreateScanCardSuggestion());
-  }
-
-  if (should_append_maximize_credit_card_benefits_suggestion) {
-    footer_suggestions.emplace_back(SuggestionType::kSeparator);
-    footer_suggestions.push_back(CreateMaximizeCreditCardBenefitsSuggestion());
   }
 
   footer_suggestions.emplace_back(SuggestionType::kSeparator);
@@ -312,16 +287,10 @@ std::vector<Suggestion> GenerateCreditCardOrCvcFieldSuggestionsSync(
         bnpl_manager->GetBnplSuggestions(is_card_number_field_empty));
   }
 
-  const bool should_append_maximize_credit_card_benefits_suggestion =
-      payments::AiCardRecommendationManager::
-          ShouldShowMaximizeCreditCardBenefitsSuggestion(
-              cards_to_suggest, is_card_number_field_empty);
-
   base::Extend(suggestions,
                GetCreditCardFooterSuggestions(
                    client, should_show_pay_later_tab_suggestions,
                    should_append_bnpl_suggestion, should_show_scan_credit_card,
-                   should_append_maximize_credit_card_benefits_suggestion,
                    // TODO(crbug.com/393114125): Change to use
                    // `AutofillField::field_modifiers_`.
                    trigger_field.is_autofilled_according_to_renderer(),
@@ -405,7 +374,6 @@ std::vector<Suggestion> GenerateVirtualCardStandaloneCvcFieldSuggestionsSync(
           client, /*should_show_pay_later_tab_suggestions=*/false,
           /*should_append_bnpl_suggestion=*/false,
           /*should_show_scan_credit_card=*/false,
-          /*should_append_maximize_credit_card_benefits_suggestion=*/false,
           // TODO(crbug.com/393114125): Change to use
           // `AutofillField::field_modifiers_`.
           trigger_field.is_autofilled_according_to_renderer(),
@@ -627,7 +595,6 @@ void CreditCardSuggestionGenerator::GenerateSuggestions(
             /*should_append_bnpl_suggestion=*/false,
             ShouldShowScanCreditCard(*form_structure, *trigger_autofill_field,
                                      client),
-            /*should_append_maximize_credit_card_benefits_suggestion=*/false,
             // TODO(crbug.com/393114125): Change to use
             // `AutofillField::field_modifiers_` after launching.
             trigger_field.is_autofilled_according_to_renderer(),
@@ -723,14 +690,13 @@ std::vector<Suggestion> GetCreditCardFooterSuggestionsForTest(
     bool should_show_pay_later_tab_suggestions,
     bool should_append_bnpl_suggestion,
     bool should_show_scan_credit_card,
-    bool should_append_maximize_credit_card_benefits_suggestion,
     bool is_autofilled,
     bool with_gpay_logo,
     const payments::AmountExtractionStatus& amount_extraction_status) {
   return GetCreditCardFooterSuggestions(
       client, should_show_pay_later_tab_suggestions,
       should_append_bnpl_suggestion, should_show_scan_credit_card,
-      should_append_maximize_credit_card_benefits_suggestion, is_autofilled,
+      is_autofilled,
       with_gpay_logo, amount_extraction_status, /*bnpl_manager=*/nullptr);
 }
 

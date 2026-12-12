@@ -108,6 +108,7 @@ source_set("impl") {
     "//components/prefs",
     "//components/variations/net",
     "//extensions/buildflags",
+    "//services/metrics/public/cpp:ukm_builders",
     "//services/network/public/cpp",
     "//sql",
     "//third_party/blink/public/common:headers",

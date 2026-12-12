@@ -11,29 +11,9 @@ namespace autofill::features {
 BASE_FEATURE(kAllowReentryFromRespondToDelegate,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// When enabled, the BNPL flow acts as if the user has not yet seen the AI
-// terms. This allows the AI terms to be shown as bold font repeatedly for
-// testing purposes, regardless of the actual stored user preference.
-BASE_FEATURE(kAutofillAiBasedAmountExtractionIgnoreSeenTermsForTesting,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enables testing BNPL in countries where it would otherwise be disabled. This
 // is a testing flag that should never be enabled.
 BASE_FEATURE(kAutofillDisableBnplCountryCheckForTesting,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When enabled, Chrome will extract the checkout amount from the checkout
-// page using server-side AI.
-BASE_FEATURE(kAutofillEnableAiBasedAmountExtraction,
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
-// When enabled, AI-based card recommendations will be offered on Autofill
-// when at least two credit card suggestions are shown.
-BASE_FEATURE(kAutofillEnableAiCardRecommendation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 // When enabled, Chrome will extract the checkout amount from the checkout page
@@ -136,11 +116,6 @@ BASE_FEATURE(kAutofillEnableDownstreamCardAwarenessIph,
 #else
              base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
-// When enabled, card flat rate benefit will not be shown on merchants in the
-// blocklist.
-BASE_FEATURE(kAutofillEnableFlatRateCardBenefitsBlocklist,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // When enabled, flat rate card benefits sourced from Curinos will be shown in
 // Payments Autofill UI.

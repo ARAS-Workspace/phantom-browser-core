@@ -7,7 +7,6 @@
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/filling/test_form_filler.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager_test_api.h"
-#include "components/autofill/core/browser/payments/test/mock_ai_card_recommendation_manager.h"
 #include "components/autofill/core/browser/payments/test/mock_bnpl_manager.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/image/image.h"
@@ -24,11 +23,6 @@ TestBrowserAutofillManager::~TestBrowserAutofillManager() = default;
 testing::NiceMock<MockBnplManager>*
 TestBrowserAutofillManager::GetPaymentsBnplManager() {
   return &mock_bnpl_manager_;
-}
-
-testing::NiceMock<MockAiCardRecommendationManager>&
-TestBrowserAutofillManager::GetAiCardRecommendationManager() {
-  return mock_ai_card_recommendation_manager_;
 }
 
 const gfx::Image& TestBrowserAutofillManager::GetCardImage(

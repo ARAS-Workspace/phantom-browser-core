@@ -112,7 +112,7 @@ enum class AutofillAiOptInStatus {
 
 // Returns whether all permission-related requirements are met for `action` and
 // a given `entity_type`. This includes:
-// - Feature state (`kAutofillAiWithDataSchema`, `kAutofillAiServerModel`).
+// - Feature state (`kAutofillAiWithDataSchema`).
 // - Pref state (prefs for address Autofill, AutofillAI and the related policy
 //   prefs.)
 // - Account state (sign-in status).

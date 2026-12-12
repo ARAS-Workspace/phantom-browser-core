@@ -56,16 +56,6 @@ namespace one_time_tokens {
 class OneTimeTokenService;
 }  // namespace one_time_tokens
 
-namespace optimization_guide {
-class ModelQualityLogsUploaderService;
-class RemoteModelExecutor;
-}  // namespace optimization_guide
-
-namespace optimization_guide::proto {
-class AnnotatedPageContent;
-}
-
-
 namespace signin {
 class IdentityManager;
 }
@@ -114,17 +104,13 @@ class AtMemoryQueryService;
 class AutocompleteHistoryManager;
 class AutofillAblationStudy;
 class AutofillAiManager;
-class AutofillAiModelCache;
-class AutofillAiModelExecutor;
 class AutofillCrowdsourcingManager;
 class AutofillDriverFactory;
-class AutofillOptimizationGuideDecider;
 class AutofillProfile;
 class AutofillSuggestionDelegate;
 enum class AutofillTriggerSource;
 class IdentityCredentialDelegate;
 class EntityDataManager;
-class FieldClassificationModelHandler;
 enum class FillingProduct;
 class FormDataImporter;
 class FormFieldData;
@@ -411,23 +397,6 @@ class AutofillClient {
   virtual WalletPassAccessManager* GetWalletPassAccessManager();
   const WalletPassAccessManager* GetWalletPassAccessManager() const;
 
-  // Gets the AutofillOptimizationGuideDecider instance associated with the
-  // client. This function can return nullptr if we are on an unsupported
-  // platform, or if the AutofillOptimizationGuideDecider's dependencies are not
-  // present.
-  virtual AutofillOptimizationGuideDecider*
-  GetAutofillOptimizationGuideDecider() const;
-
-  // Gets the FieldClassificationModelHandler instance for autofill machine
-  // learning predictions associated with the client.
-  virtual FieldClassificationModelHandler*
-  GetAutofillFieldClassificationModelHandler();
-
-  // Gets the FieldClassificationModelHandler instance for password manager
-  // machine learning predictions associated with the client.
-  virtual FieldClassificationModelHandler*
-  GetPasswordManagerFieldClassificationModelHandler();
-
   // Handles routing single-field form filling requests, such as for
   // Autocomplete and merchant promo codes.
   virtual SingleFieldFillRouter& GetSingleFieldFillRouter() = 0;
@@ -439,12 +408,6 @@ class AutofillClient {
 
   // Gets the AutocompleteHistoryManager instance associated with the client.
   virtual AutocompleteHistoryManager* GetAutocompleteHistoryManager() = 0;
-
-  // Attempts to the annotated page content for the current tab and calls
-  // `callback` with the results.
-  using GetAiPageContentCallback = base::OnceCallback<void(
-      std::optional<optimization_guide::proto::AnnotatedPageContent>)>;
-  virtual void GetAiPageContent(GetAiPageContentCallback callback);
 
   // Returns the `AutofillAiManager` instance for the tab of this client.
   // Returns `nullptr` if, at the time of the AutofillClient's construction, the
@@ -464,19 +427,8 @@ class AutofillClient {
   virtual EntitySuppressionManager* GetEntitySuppressionManager();
   const EntitySuppressionManager* GetEntitySuppressionManager() const;
 
-  // Returns the per-profile `AutofillAiModelCache`. Returns `nullptr` if the
-  // `kAutofillAiServerModel` is not enabled.
-  virtual AutofillAiModelCache* GetAutofillAiModelCache();
-
-  // Returns the per-profile `AutofillAiModelExecutor`. Returns `nullptr` if the
-  // `kAutofillAiServerModel` is not enabled or the profile is OTR.
-  virtual AutofillAiModelExecutor* GetAutofillAiModelExecutor();
-
   // Returns the per-profile ConsentAuditor.
   virtual consent_auditor::ConsentAuditor* GetConsentAuditor();
-
-  // Returns the per-profile `RemoteModelExecutor`.
-  virtual optimization_guide::RemoteModelExecutor* GetRemoteModelExecutor();
 
   // Returns nullptr if no identity credential conditional request was made
   // before.
@@ -741,10 +693,6 @@ class AutofillClient {
 
   virtual base::span<const AutofillProfile> GetTestAddresses() const
       LIFETIME_BOUND;
-
-  // Returns the service used in order to log metrics into MQLS.
-  virtual optimization_guide::ModelQualityLogsUploaderService*
-  GetMqlsUploadService();
 
   // Shows a bubble asking whether the user wants to save or update Autofill AI
   // data. `old_entity` is present in the update cases. It is used to give users

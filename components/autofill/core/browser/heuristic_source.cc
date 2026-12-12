@@ -16,10 +16,6 @@
 namespace autofill {
 
 HeuristicSource GetActiveHeuristicSource() {
-  if (base::FeatureList::IsEnabled(features::kAutofillModelPredictions) &&
-      features::kAutofillModelPredictionsAreActive.Get()) {
-    return HeuristicSource::kAutofillMachineLearning;
-  }
   return HeuristicSource::kRegexes;
 }
 

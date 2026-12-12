@@ -479,19 +479,4 @@ void SetAutofillHasSeenBnpl(PrefService* prefs) {
 bool HasSeenBnpl(const PrefService* prefs) {
   return prefs->GetBoolean(kAutofillHasSeenBnpl);
 }
-
-// If called, always sets the pref to true, and once true, it will follow the
-// user around forever.
-void SetAutofillAmountExtractionAiTermsSeen(PrefService* prefs) {
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillEnableAiBasedAmountExtraction)) {
-    prefs->SetBoolean(kAutofillAmountExtractionAiTermsSeen, true);
-  }
-}
-
-bool AmountExtractionAiTermsSeen(const PrefService* prefs) {
-  return base::FeatureList::IsEnabled(
-             features::kAutofillEnableAiBasedAmountExtraction) &&
-         prefs->GetBoolean(kAutofillAmountExtractionAiTermsSeen);
-}
 }  // namespace autofill::prefs

@@ -143,8 +143,7 @@ Suggestion CreateSaveAndFillSuggestion(const AutofillClient& client,
                                        bool& display_gpay_logo);
 
 // Returns true if the suggestion created from the card can be accepted by the
-// user. Returns false when merchant does not accept the given card for example
-// when merchants opt-out of VCNs.
+// user.
 bool IsCardSuggestionAcceptable(const CreditCard& card,
                                 const AutofillClient& client);
 

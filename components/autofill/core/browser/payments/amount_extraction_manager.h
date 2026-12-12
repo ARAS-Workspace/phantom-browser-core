@@ -16,58 +16,20 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
-#include "base/timer/timer.h"
-#include "base/types/expected.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/common/dense_set.h"
-#include "components/optimization_guide/proto/features/amount_extraction.pb.h"
 
 namespace autofill {
 class AutofillDriver;
 class BrowserAutofillManager;
 
-namespace autofill_metrics {
-enum class AiAmountExtractionResult;
-}  // namespace autofill_metrics
-
 }  // namespace autofill
-
-namespace optimization_guide {
-
-namespace proto {
-class AnnotatedPageContent;
-}  // namespace proto
-
-class ModelQualityLogEntry;
-struct OptimizationGuideModelExecutionResult;
-}  // namespace optimization_guide
 
 namespace autofill::payments {
 
 class BnplManager;
-
-// Encapsulates the result of the AI-based amount extraction process.
-// This uses base::expected to enforce explicit handling of both the success
-// path (valid amount and currency) and specific failure cases. This
-// distinguishs between a total failure to find an amount and a specific issue
-// with the currency.
-struct AiAmountExtractionResult {
-  using AmountAndCurrency = std::pair<int64_t, std::string>;
-
-  enum class Error {
-    kFailureToGenerateApc = 0,
-    kMissingServerResponse = 1,
-    kNegativeAmount = 2,
-    kAmountMissing = 3,
-    kMissingCurrency = 4,
-    kUnsupportedCurrency = 5,
-    kTimeout = 6,
-  };
-
-  using ResultType = base::expected<AmountAndCurrency, Error>;
-};
 
 // Status flags of the checkout amount extraction from the page.
 struct AmountExtractionStatus {
@@ -93,19 +55,11 @@ struct AmountExtractionStatus {
 // UI together. If not, it does nothing.
 class AmountExtractionManager {
  public:
-  using AmountExtractionResponse =
-      optimization_guide::proto::AmountExtractionResponse;
-
   // Callback function for regex-based amount extraction. It will receive the
   // `extracted_amount` and the `timeout_reached` status.
   using AmountExtractionCallback =
       base::OnceCallback<void(const std::optional<int64_t>& extracted_amount,
                               bool timeout_reached)>;
-
-  // Callback function for AI-based amount extraction. It will receive the
-  // `ResultType` from AI-based amount extraction.
-  using AiAmountExtractionCallback =
-      base::OnceCallback<void(AiAmountExtractionResult::ResultType result)>;
 
   // Enum for all features that require amount extraction.
   enum class EligibleFeature {
@@ -125,10 +79,6 @@ class AmountExtractionManager {
   static constexpr base::TimeDelta kAmountExtractionWaitTime =
       base::Milliseconds(150);
 
-  // Timeout limit for the ai-based amount extraction.
-  static constexpr base::TimeDelta kAiBasedAmountExtractionWaitTime =
-      base::Seconds(10);
-
   // This function attempts to convert a string representation of a monetary
   // value in dollars into a int64_t by parsing it as a double and multiplying
   // the result by 1,000,000. It assumes the input uses a decimal point ('.') as
@@ -140,12 +90,6 @@ class AmountExtractionManager {
   static std::optional<int64_t> MaybeParseAmountToMonetaryMicroUnits(
       const std::string& amount);
 
-  // Validates the AmountExtractionResponse returned from the server-side AI.
-  // A valid response should be with a non-negative value for the field of
-  // `final_checkout_amount` and the field of `currency` should be "USD".
-  AiAmountExtractionResult::ResultType ValidateAmountExtractionResponse(
-      const optimization_guide::proto::AmountExtractionResponse& response);
-
   // Returns the set of all eligible features that depend on amount extraction
   // result when:
   //   Autofill Payment Methods are enabled for the user;
@@ -155,7 +99,6 @@ class AmountExtractionManager {
   //   There is a feature that can use amount extraction on the current
   //   checkout page;
   //   Amount Extraction feature is enabled;
-  //   In the AI-based amount extraction case, if a BNPL suggestion is present;
   virtual DenseSet<EligibleFeature> GetEligibleFeatures(
       bool is_autofill_payments_enabled,
       bool should_suppress_suggestions,
@@ -163,17 +106,10 @@ class AmountExtractionManager {
       FillingProduct filling_product,
       FieldType field_type) const;
 
-  // Fetch the page content for the AI-based amount extraction.
-  void FetchAiPageContent(AiAmountExtractionCallback result_callback);
-
   // Trigger the search for the final checkout amount from the DOM of the
   // current page.
   virtual void TriggerCheckoutAmountExtraction(
       AmountExtractionCallback callback);
-
-  // Trigger the search for the final checkout amount using server-side AI.
-  virtual void TriggerCheckoutAmountExtractionWithAi(
-      AiAmountExtractionCallback callback);
 
   // Indicates whether the AI-based amount extraction timed out for the current
   // page load. Tied to the lifecycle of `this` and should not be reset by
@@ -186,11 +122,6 @@ class AmountExtractionManager {
   bool SeenUnsupportedCurrencyForPageLoad() const;
 
  protected:
-  // Callback function for `AutofillClient::GetAiPageContent`.
-  void OnAiPageContentReceived(
-      AiAmountExtractionCallback result_callback,
-      std::optional<optimization_guide::proto::AnnotatedPageContent> result);
-
   // Invoked after the amount extraction process completes.
   // `extracted_amount` provides the extracted amount upon success and an
   // empty string upon failure. `search_request_start_timestamp` is the time
@@ -204,23 +135,12 @@ class AmountExtractionManager {
   // timeout or not. If so, cancel the ongoing search.
   virtual void OnTimeoutReached(AmountExtractionCallback callback);
 
-  // Checks whether the current AI-based amount search has reached the
-  // timeout or not. If so, cancel the ongoing search.
-  virtual void OnTimeoutReachedWithAi(AiAmountExtractionCallback callback);
-
   // Cancels in-progress requests and resets the state. Also invalidates
   // `AmountExtractionManager` weak pointers from the factory.
   virtual void Reset();
 
  private:
-  friend class AmountExtractionManagerTestApi;
   friend class BnplManager;
-
-  // Invoked once the amount extraction from the model executor is complete.
-  void OnCheckoutAmountReceivedFromAi(
-      AiAmountExtractionCallback result_callback,
-      optimization_guide::OptimizationGuideModelExecutionResult result,
-      std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry);
 
   // Checks eligibility of features depending on amount extraction result, and
   // returns the eligible features.
@@ -231,12 +151,6 @@ class AmountExtractionManager {
   // amount is on the main frame.
   AutofillDriver* GetMainFrameDriver();
 
-  // Logs the result of the AI-based amount extraction, but only if a result
-  // has not been logged already.
-  void LogAiAmountExtractionResultIfApplicable(
-      AiAmountExtractionResult::ResultType result,
-      std::optional<base::TimeDelta> latency);
-
   // The owning BrowserAutofillManager.
   raw_ref<BrowserAutofillManager> autofill_manager_;
 
@@ -245,30 +159,15 @@ class AmountExtractionManager {
   // logged once per page load.
   bool has_logged_amount_extraction_result_ = false;
 
-  // Set to true after the first time the annotated page content (APC) fetch
-  // result is logged. Ensures that logging occurs at most once per page load.
-  bool has_logged_apc_fetch_result_ = false;
-
   // Indicates whether there is an amount search ongoing or not. If set, do not
   // trigger the search. It gets reset to false once the search is done. This is
   // to avoid re-triggering amount extraction multiple times during an ongoing
   // search.
   bool search_request_pending_ = false;
 
-  // The timer to enforce the timeout on client-side for AI-based amount
-  // extraction.
-  base::OneShotTimer timeout_timer_;
-
   // Aggregated status for AI-based amount extraction for the current page load.
   // Tied to the lifecycle of `this` and should not be reset by `Reset()`.
   AmountExtractionStatus amount_extraction_status_;
-
-  // The time when the AI-based amount extraction was initiated. This is used to
-  // calculate the latency of amount extraction process, which measured from
-  // when the page content is started to fetch until the amount is received from
-  // AI model. It is reset after the latency is collected or when the page is
-  // refreshed.
-  std::optional<base::TimeTicks> ai_amount_extraction_start_time_;
 
   base::WeakPtrFactory<AmountExtractionManager> weak_ptr_factory_{this};
 };

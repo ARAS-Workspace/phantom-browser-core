@@ -2107,7 +2107,6 @@ static_library("ui") {
       "//chrome/browser/ui/views/webid",
       "//chrome/browser/ui/views/zoom",
       "//chrome/browser/ui/webauthn:impl",
-      "//chrome/browser/ui/webui/autofill_ml_internals",
       "//chrome/browser/ui/webui/side_panel/customize_chrome",
       "//chrome/browser/ui/window_metadata",
       "//chrome/browser/ui/window_name_prompt",

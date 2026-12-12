@@ -1768,7 +1768,6 @@ source_set("browser") {
     "//chrome/browser/ui/waap:window_metrics_manager",
     "//chrome/browser/ui/web_applications:impl",
     "//chrome/browser/ui/webui:webui_util",
-    "//chrome/browser/ui/webui/autofill_ml_internals",
     "//chrome/browser/ui/webui/color_pipeline_internals",
     "//chrome/browser/ui/webui/cr_components/searchbox:searchbox_impl",
     "//chrome/browser/ui/webui/cr_components/theme_color_picker:impl",
@@ -2235,7 +2234,6 @@ group("browser_generated_files") {
     "//chrome/browser/ui/webui/suggest_internals:mojo_bindings",
     "//chrome/browser/ui/webui/user_education_internals:mojo_bindings",
     "//chrome/browser/web_applications/mojom:mojom_web_apps_enum",
-    "//components/autofill/core/browser/ml_model/logging:mojo_bindings",
     "//components/webui/chrome_urls/mojom:mojo_bindings",
   ]
   public_deps += [
@@ -2255,7 +2253,6 @@ group("browser_generated_files") {
     "//chrome/browser/ui/webui/tab_search:mojo_bindings",
     "//chrome/browser/ui/webui/user_education_internals:mojo_bindings",
     "//chrome/browser/ui/webui_browser:browser_mojo_bindings",
-    "//components/autofill/core/browser/ml_model/logging:mojo_bindings",
     "//components/browser_apis/tab_drag:mojom",
     "//components/browser_apis/tab_strip:mojom",
   ]

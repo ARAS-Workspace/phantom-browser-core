@@ -19,7 +19,6 @@
 #include "components/autofill/core/browser/field_type_utils.h"
 #include "components/autofill/core/browser/integrators/at_memory/memory_data_type_util.h"
 #include "components/autofill/core/browser/integrators/at_memory/memory_search_result.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/common/autofill_debug_features.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
@@ -228,12 +227,8 @@ base::flat_set<int32_t> GetAutofillAtMemoryEligibleTiers() {
 }
 
 [[nodiscard]] bool IsUrlEligible(AtMemoryAction action,
-                                 AutofillOptimizationGuideDecider* decider,
                                  base::optional_ref<const GURL> url,
                                  std::string* debug_message) {
-  if (!decider) {
-    return true;
-  }
   if (!ActionRequiresUrl(action)) {
     return true;
   }
@@ -241,11 +236,10 @@ base::flat_set<int32_t> GetAutofillAtMemoryEligibleTiers() {
     MaybeOutputReason(debug_message, "URL is not available.");
     return false;
   }
-  if (decider->ShouldBlockAtMemory(*url)) {
-    MaybeOutputReason(debug_message, "URL is blocklisted.");
-    return false;
-  }
-  return true;
+  // The @memory URL blocklist came from the optimization guide; without it
+  // every URL counts as blocklisted.
+  MaybeOutputReason(debug_message, "URL is blocklisted.");
+  return false;
 }
 
 std::optional<AtMemoryAction> MapCategoryToAtMemoryAction(
@@ -364,9 +358,8 @@ bool MayPerformAtMemoryAction(
   return MayPerformAtMemoryActionBase(
       action, client.GetPersonalContextEligibilityService(),
       client.GetSubscriptionEligibilityService(), client.GetPrefs(),
-      client.GetGoogleGroupsManager(),
-      client.GetAutofillOptimizationGuideDecider(), client.IsOffTheRecord(),
-      url, debug_message);
+      client.GetGoogleGroupsManager(), client.IsOffTheRecord(), url,
+      debug_message);
 }
 
 bool MayPerformAtMemoryActionBase(
@@ -377,7 +370,6 @@ bool MayPerformAtMemoryActionBase(
         subscription_eligibility_service,
     const PrefService* pref_service,
     const GoogleGroupsManager* google_groups_manager,
-    AutofillOptimizationGuideDecider* decider,
     bool is_off_the_record,
     base::optional_ref<const GURL> url,
     std::string* debug_message) {
@@ -396,7 +388,7 @@ bool MayPerformAtMemoryActionBase(
     return false;
   }
 
-  if (!IsUrlEligible(action, decider, url, debug_message)) {
+  if (!IsUrlEligible(action, url, debug_message)) {
     return false;
   }
 

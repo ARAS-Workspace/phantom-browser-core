@@ -45,7 +45,6 @@
 #include "components/autofill/core/browser/form_structure.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/form_events/credit_card_form_event_logger.h"
 #include "components/autofill/core/browser/metrics/payments/card_metadata_metrics.h"
@@ -592,8 +591,7 @@ std::optional<Suggestion::Text> GetCreditCardBenefitSuggestionLabel(
       client.GetPersonalDataManager()
           .payments_data_manager()
           .GetApplicableBenefitForCardAndOrigin(
-              credit_card, client.GetLastCommittedPrimaryMainFrameOrigin(),
-              client.GetAutofillOptimizationGuideDecider());
+              credit_card, client.GetLastCommittedPrimaryMainFrameOrigin());
   if (!benefit.has_value()) {
     return std::nullopt;
   }
@@ -769,23 +767,12 @@ std::vector<CreditCard> GetTouchToFillCardsToSuggest(
 
 bool ShouldCreateBnplSuggestionForTouchToFill(BrowserAutofillManager& manager,
                                               const FormGlobalId& form_id) {
-  bool passes_credit_card_number_check = true;
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillEnableAiBasedAmountExtraction)) {
-    const FormStructure* form_structure = manager.FindCachedFormById(form_id);
-    // Checks whether the credit card number field is empty. If the number field
-    // is not empty, privacy restrictions prohibit showing the BNPL option.
-    passes_credit_card_number_check = IsCardNumberFieldEmpty(form_structure);
-  }
   return base::FeatureList::IsEnabled(
              features::kAutofillEnableBuyNowPayLater) &&
          manager.GetPaymentsBnplManager() &&
          payments::IsEligibleForBnpl(manager.client()) &&
          base::FeatureList::IsEnabled(
-             features::kAutofillEnableAmountExtraction) &&
-         (base::FeatureList::IsEnabled(
-              features::kAutofillEnablePayNowPayLaterTabs) ||
-          passes_credit_card_number_check);
+             features::kAutofillEnableAmountExtraction);
 }
 
 std::vector<Suggestion> GetCreditCardSuggestionsForTouchToFill(
@@ -932,13 +919,7 @@ Suggestion CreateSaveAndFillSuggestion(const AutofillClient& client,
 
 bool IsCardSuggestionAcceptable(const CreditCard& card,
                                 const AutofillClient& client) {
-  if (card.record_type() == CreditCard::RecordType::kVirtualCard) {
-    auto* optimization_guide = client.GetAutofillOptimizationGuideDecider();
-    return !(
-        optimization_guide &&
-        optimization_guide->ShouldBlockFormFieldSuggestion(
-            client.GetLastCommittedPrimaryMainFrameOrigin().GetURL(), card));
-  }
+  // Merchant opt-out lists for virtual cards came from the optimization guide.
   return true;
 }
 

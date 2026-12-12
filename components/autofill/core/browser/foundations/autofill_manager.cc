@@ -56,8 +56,6 @@
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/quality_metrics.h"
-#include "components/autofill/core/browser/ml_model/field_classification_model_handler.h"
-#include "components/autofill/core/browser/ml_model/model_predictions.h"
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/autofill/core/browser/suggestions/suggestion_util.h"
 #include "components/autofill/core/common/aliases.h"
@@ -75,7 +73,6 @@
 #include "components/autofill/core/common/signatures.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/language_detection/core/constants.h"
-#include "components/optimization_guide/proto/models.pb.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "ui/gfx/geometry/rect.h"
@@ -162,8 +159,6 @@ struct AutofillManager::AsyncContext {
 
   std::vector<FormData> forms;
   std::vector<RegexPredictions> regex_predictions;
-  std::vector<ModelPredictions> autofill_predictions;
-  std::vector<ModelPredictions> password_manager_predictions;
   GeoIpCountryCode country_code;
   LanguageCode current_page_language;
   std::unique_ptr<BufferingLogManager> log_manager;
@@ -804,100 +799,11 @@ void AutofillManager::ParseFormsAsyncCommon(
       /*ignore_small_forms=*/!client().IsTabInActorMode());
 
   // Parsing happens in the following order:
-  // (1) Running ML models (Autofill and Password Manager).
-  // (2) Running heuristics (this ensures that rationalization and sectioning
+  // (1) Running heuristics (this ensures that rationalization and sectioning
   //     are done for the active Autofill predictions).
-  // (3) Updating the form cache.
-  RunMlModels(AsyncContext(*this, std::move(forms)),
-              std::move(run_heuristics_and_update_cache));
-}
-
-// Applies the Autofill and Password Manager ML models for field classification
-// to `forms`. The model is executed on a background sequence.
-// Calls `done_callback` upon completion on the UI sequence.
-void AutofillManager::RunMlModels(
-    AsyncContext context,
-    base::OnceCallback<void(AsyncContext)> done_callback) {
-  // Runs the specified model and calls `response` with the results.
-  // Otherwise runs `response` with the empty vector.
-  // Called on the UI thread.
-  auto run_model = [](HeuristicSource source,
-                      base::WeakPtr<AutofillManager> manager,
-                      base::OnceCallback<void(AsyncContext context,
-                                              std::vector<ModelPredictions>)>
-                          receive_predictions,
-                      AsyncContext context) {
-    if (!manager) {
-      return;
-    }
-    auto* ml_handler = [&]() -> FieldClassificationModelHandler* {
-      AutofillClient& client = manager->client();
-      switch (source) {
-        case HeuristicSource::kAutofillMachineLearning:
-          return client.GetAutofillFieldClassificationModelHandler();
-        case HeuristicSource::kPasswordManagerMachineLearning:
-          return client.GetPasswordManagerFieldClassificationModelHandler();
-        case HeuristicSource::kRegexes:
-          break;
-      }
-      NOTREACHED();
-    }();
-    if (!ml_handler) {
-      std::move(receive_predictions).Run(std::move(context), {});
-      return;
-    }
-    LOG_AF(manager->client().GetCurrentLogManager())
-        << LoggingScope::kParsing << LogMessage::kTriggeringClientsideModelFor
-        << HeuristicSourceToString(source);
-    manager->SubscribeToMlModelChanges(*ml_handler);
-    GeoIpCountryCode country_code = context.country_code;
-    std::vector<FormData> forms = context.forms;
-    ml_handler->GetModelPredictionsForForms(
-        std::move(forms), country_code,
-        /*ignore_small_forms=*/!manager->client().IsTabInActorMode(),
-        base::BindOnce(std::move(receive_predictions), std::move(context)));
-  };
-
-  // Stores the computed predictions.
-  // Called on the UI thread.
-  auto receive_predictions =
-      [](AsyncContext context,
-         std::vector<ModelPredictions> model_predictions) {
-        if (model_predictions.empty()) {
-          return context;
-        }
-        const HeuristicSource source = model_predictions.front().source();
-        DCHECK(std::ranges::all_of(model_predictions,
-                                   [source](const ModelPredictions& p) {
-                                     return p.source() == source;
-                                   }));
-        switch (source) {
-          case HeuristicSource::kAutofillMachineLearning:
-            context.autofill_predictions = std::move(model_predictions);
-            break;
-          case HeuristicSource::kPasswordManagerMachineLearning:
-            context.password_manager_predictions = std::move(model_predictions);
-            break;
-          case HeuristicSource::kRegexes:
-            NOTREACHED();
-        }
-        return context;
-      };
-
-  // First run the Autofill model.
-  run_model(
-      HeuristicSource::kAutofillMachineLearning, GetWeakPtr(),
-      base::BindOnce(receive_predictions)
-          .Then(
-              // Next run the Password Manager model.
-              base::BindOnce(run_model,
-                             HeuristicSource::kPasswordManagerMachineLearning,
-                             GetWeakPtr(),
-                             base::BindOnce(receive_predictions)
-                                 .Then(
-                                     // Then finish.
-                                     std::move(done_callback)))),
-      std::move(context));
+  // (2) Updating the form cache.
+  std::move(run_heuristics_and_update_cache)
+      .Run(AsyncContext(*this, std::move(forms)));
 }
 
 void AutofillManager::PopulateCacheForQueryResponse(
@@ -1090,12 +996,6 @@ void AutofillManager::UpdateFormCache(
 
   auto apply_predictions = [](FormStructure& form_structure,
                               const AsyncContext& context, size_t i) {
-    if (!context.autofill_predictions.empty()) {
-      context.autofill_predictions[i].ApplyTo(form_structure.fields());
-    }
-    if (!context.password_manager_predictions.empty()) {
-      context.password_manager_predictions[i].ApplyTo(form_structure.fields());
-    }
     if (!context.regex_predictions.empty()) {
       context.regex_predictions[i].ApplyTo(form_structure.fields());
     }
@@ -1184,30 +1084,6 @@ void AutofillManager::LogCurrentFieldTypes(
   if (base::FeatureList::IsEnabled(
           features::debug::kAutofillShowTypePredictions)) {
     driver().SendTypePredictionsToRenderer(get_form_structure());
-  }
-}
-
-void AutofillManager::SubscribeToMlModelChanges(
-    FieldClassificationModelHandler& handler) {
-  switch (handler.optimization_target()) {
-    case optimization_guide::proto::OptimizationTarget::
-        OPTIMIZATION_TARGET_AUTOFILL_FIELD_CLASSIFICATION:
-      if (!autofill_model_change_subscription_) {
-        autofill_model_change_subscription_ =
-            handler.RegisterModelChangeCallback(base::BindRepeating(
-                &AutofillManager::ReparseKnownForms, base::Unretained(this)));
-      }
-      break;
-    case optimization_guide::proto::OptimizationTarget::
-        OPTIMIZATION_TARGET_PASSWORD_MANAGER_FORM_CLASSIFICATION:
-      if (!password_manager_model_change_subscription_) {
-        password_manager_model_change_subscription_ =
-            handler.RegisterModelChangeCallback(base::BindRepeating(
-                &AutofillManager::ReparseKnownForms, base::Unretained(this)));
-      }
-      break;
-    default:
-      NOTREACHED();
   }
 }
 

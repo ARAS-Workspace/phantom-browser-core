@@ -34,9 +34,7 @@
 #include "components/autofill/core/browser/data_model/payments/payment_instrument.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/metrics/form_events/credit_card_form_event_logger.h"
-#include "components/autofill/core/browser/metrics/payments/ai_amount_extraction_metrics.h"
 #include "components/autofill/core/browser/metrics/payments/bnpl_metrics.h"
 #include "components/autofill/core/browser/payments/amount_extraction_manager.h"
 #include "components/autofill/core/browser/payments/bnpl_strategy.h"
@@ -144,14 +142,13 @@ void BnplManager::OnUserDecisionToUseBnpl(
                   GetSortedBnplIssuerContext(
                       browser_autofill_manager_->client(),
                       ongoing_flow_state_->final_checkout_amount,
-                      /*amount_extraction_error=*/std::nullopt,
                       ongoing_flow_state_->enforced_issuer_order),
                   ongoing_flow_state_->app_locale,
                   base::BindRepeating(&BnplManager::OnIssuerAccepted,
                                       weak_factory_.GetWeakPtr()),
                   base::BindOnce(&BnplManager::Reset,
                                  weak_factory_.GetWeakPtr()),
-                  HasSeenAmountExtractionAiTerms());
+                  /*has_seen_ai_terms=*/false);
         }
         break;
     }
@@ -187,18 +184,13 @@ void BnplManager::OnUserDecisionToUseBnpl(
               base::BindRepeating(&BnplManager::OnIssuerAccepted,
                                   weak_factory_.GetWeakPtr()),
               base::BindOnce(&BnplManager::Reset, weak_factory_.GetWeakPtr()),
-              HasSeenAmountExtractionAiTerms());
+              /*has_seen_ai_terms=*/false);
       break;
     }
     case kCheckAmountExtractionBeforeContinuingFlowForAndroid: {
       // Shows the issuer selection screen when amount extraction returns a
-      // valid amount, or when AI-based amount extraction is enabled and the
-      // user must see the AI terms before running the extraction for the first
-      // time.
-      if (ongoing_flow_state_->final_checkout_amount.has_value() ||
-          (base::FeatureList::IsEnabled(
-               features::kAutofillEnableAiBasedAmountExtraction) &&
-           !HasSeenAmountExtractionAiTerms())) {
+      // valid amount.
+      if (ongoing_flow_state_->final_checkout_amount.has_value()) {
         std::vector<BnplIssuerContext> issuer_contexts =
             GetSortedBnplIssuerContext(
                 browser_autofill_manager_->client(),
@@ -212,7 +204,7 @@ void BnplManager::OnUserDecisionToUseBnpl(
                 base::BindRepeating(&BnplManager::OnIssuerAccepted,
                                     weak_factory_.GetWeakPtr()),
                 base::BindOnce(&BnplManager::Reset, weak_factory_.GetWeakPtr()),
-                HasSeenAmountExtractionAiTerms());
+                /*has_seen_ai_terms=*/false);
       } else {
         // We can only enter this branch if the user selected the BNPL chip
         // before amount extraction returned. If amount extraction had already
@@ -228,37 +220,6 @@ void BnplManager::OnUserDecisionToUseBnpl(
     }
     case kDoNothing:
       break;
-  }
-
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillEnableAiBasedAmountExtraction)) {
-    if (HasSeenAmountExtractionAiTerms()) {
-      // On user decision to use BNPL, if the user has seen the AI terms,
-      // server-side amount extraction call should be made directly.
-      if (base::FeatureList::IsEnabled(
-              features::kAutofillEnablePayNowPayLaterTabs)) {
-        // Do not trigger amount extraction if the card number field is not
-        // empty. Instead, continue to show disabled issuers.
-        if (is_card_number_field_empty_) {
-          browser_autofill_manager_->GetAmountExtractionManager()
-              .TriggerCheckoutAmountExtractionWithAi(
-                  base::BindOnce(&BnplManager::OnAmountExtractionReturnedFromAi,
-                                 weak_factory_.GetWeakPtr()));
-        }
-      } else {
-        browser_autofill_manager_->GetAmountExtractionManager()
-            .TriggerCheckoutAmountExtractionWithAi(
-                base::BindOnce(&BnplManager::OnAmountExtractionReturnedFromAi,
-                               weak_factory_.GetWeakPtr()));
-      }
-    } else {
-      // On user decision to use BNPL, if the user has not seen the AI
-      // terms, record the user has seen the AI terms after the dialog has
-      // been shown.
-      payments_autofill_client()
-          .GetPaymentsDataManager()
-          .SetAutofillAmountExtractionAiTermsSeen();
-    }
   }
 }
 
@@ -284,18 +245,6 @@ void BnplManager::OnIssuerAccepted(BnplIssuer issuer) {
           browser_autofill_manager_->driver().GetPageUkmSourceId());
       has_logged_bnpl_suggestion_accepted_ = true;
     }
-  }
-
-  // When an issuer is accepted but no checkout amount is present, call
-  // server-side AI to extract the amount.
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillEnableAiBasedAmountExtraction) &&
-      !ongoing_flow_state_->final_checkout_amount) {
-    browser_autofill_manager_->GetAmountExtractionManager()
-        .TriggerCheckoutAmountExtractionWithAi(
-            base::BindOnce(&BnplManager::OnAmountExtractionReturnedFromAi,
-                           weak_factory_.GetWeakPtr()));
-    return;
   }
 
   OnIssuerAcceptedAndCheckoutAmountAvailable();
@@ -330,28 +279,7 @@ void BnplManager::OnCreditCardSuggestionsShown(
         std::vector<Suggestion>(std::begin(suggestions), std::end(suggestions));
   }
 
-  if (std::ranges::contains(suggestions, SuggestionType::kBnplEntry,
-                            &Suggestion::type) &&
-      base::FeatureList::IsEnabled(
-          features::kAutofillEnableAiBasedAmountExtraction) &&
-      !base::FeatureList::IsEnabled(
-          features::kAutofillEnablePayNowPayLaterTabs)) {
-    payments_autofill_client()
-        .GetPaymentsDataManager()
-        .SetAutofillHasSeenBnpl();
-    browser_autofill_manager_->GetCreditCardFormEventLogger()
-        .OnBnplSuggestionShown(
-            /*suggestion_contains_pay_later_tab_entry=*/false);
-  }
-
   update_suggestions_callback_ = update_suggestions_callback;
-
-  // Only set `user_has_seen_bnpl_ai_terms_before_` if it has not already been
-  // set. This is because `OnCreditCardSuggestionsShown()` may be called
-  // again when suggestions are updated.
-  if (!user_has_seen_bnpl_ai_terms_before_.has_value()) {
-    user_has_seen_bnpl_ai_terms_before_ = HasSeenAmountExtractionAiTerms();
-  }
 
   if (!update_suggestions_barrier_callback_.has_value()) {
     return;
@@ -404,20 +332,11 @@ void BnplManager::OnUserDecisionToUseSavedCards() {
         return;
       }
 
-      if (HasSeenAmountExtractionAiTerms() && is_card_number_field_empty_) {
-        // Make sure the loading throbber is showing when all below conditions
-        // are met:
-        // 1. The user has seen the AI terms before.
-        // 2. There is no checkout amount retrieved.
-        // 3. The card number field is empty.
-        ReplaceIssuerSuggestionsWithLoadingThrobber();
-      } else {
-        // For first time users, if there is no checkout amount, make sure the
-        // Pay Later tab is updated to show issuer suggestions.
-        ReplaceLoadingThrobberWithIssuerSuggestions(GetSortedBnplIssuerContext(
-            browser_autofill_manager_->client(),
-            ongoing_flow_state_->final_checkout_amount));
-      }
+      // If there is no checkout amount, make sure the Pay Later tab is updated
+      // to show issuer suggestions.
+      ReplaceLoadingThrobberWithIssuerSuggestions(GetSortedBnplIssuerContext(
+          browser_autofill_manager_->client(),
+          ongoing_flow_state_->final_checkout_amount));
       ongoing_flow_state_.reset();
       break;
     }
@@ -465,7 +384,6 @@ void BnplManager::OnAmountExtractionReturned(
                 ? GetSortedBnplIssuerContext(
                       browser_autofill_manager_->client(),
                       ongoing_flow_state_->final_checkout_amount,
-                      /*amount_extraction_error=*/std::nullopt,
                       ongoing_flow_state_->enforced_issuer_order)
                 : std::vector<BnplIssuerContext>(),
             extracted_amount, is_amount_supported_by_any_issuer,
@@ -507,130 +425,6 @@ void BnplManager::OnAmountExtractionReturned(
           autofill_metrics::BnplSuggestionUnavailableReason::
               kCheckoutAmountNotSupported);
       has_logged_bnpl_suggestion_unavailable_reason_ = true;
-    }
-  }
-}
-
-void BnplManager::OnAmountExtractionReturnedFromAi(
-    const AiAmountExtractionResult::ResultType result) {
-  if (!result.has_value()) {
-    CHECK(payments_autofill_client().GetBnplUiDelegate());
-    CHECK(payments_autofill_client().GetBnplStrategy());
-    if (base::FeatureList::IsEnabled(
-            features::kAutofillEnablePayNowPayLaterTabs)) {
-      std::vector<BnplIssuerContext> issuer_contexts =
-          GetSortedBnplIssuerContext(
-              browser_autofill_manager_->client(),
-              /*checkout_amount=*/std::nullopt, result.error(),
-              ongoing_flow_state_ ? ongoing_flow_state_->enforced_issuer_order
-                                  : std::vector<BnplIssuer>());
-      using enum BnplStrategy::BnplAiBasedAmountExtractionReturnedNextAction;
-      switch (payments_autofill_client()
-                  .GetBnplStrategy()
-                  ->GetNextActionOnAiBasedAmountExtractionReturned()) {
-        case kReplaceLoadingThrobberWithIssuerSuggestionsOnDesktop: {
-          ReplaceLoadingThrobberWithIssuerSuggestions(issuer_contexts);
-          break;
-        }
-        case kSwitchToIssuerSelectionScreenOnAndroid:
-          ongoing_flow_state_->issuer.reset();
-          payments_autofill_client().OnPurchaseAmountExtracted(
-              issuer_contexts,
-              /*checkout_amount=*/std::nullopt,
-              /*is_amount_supported_by_any_issuer=*/false,
-              ongoing_flow_state_->app_locale,
-              base::BindOnce(&BnplManager::OnIssuerAccepted,
-                             weak_factory_.GetWeakPtr()),
-              base::BindOnce(&BnplManager::Reset, weak_factory_.GetWeakPtr()));
-
-          break;
-      }
-    } else {
-      using enum BnplStrategy::BeforeSwitchingViewAction;
-      switch (payments_autofill_client()
-                  .GetBnplStrategy()
-                  ->GetBeforeViewSwitchAction()) {
-        // This case is for platforms (i.e. Android) that will flip to the
-        // error screen within the same view, so no need to remove the current
-        // view.
-        case kDoNothing:
-          break;
-        case kCloseCurrentUi:
-          HideSuggestionsOrRemoveSelectBnplIssuerOrProgressUi();
-          break;
-      }
-
-      switch (result.error()) {
-        case AiAmountExtractionResult::Error::kFailureToGenerateApc:
-        case AiAmountExtractionResult::Error::kMissingServerResponse:
-        case AiAmountExtractionResult::Error::kNegativeAmount:
-        case AiAmountExtractionResult::Error::kAmountMissing:
-        case AiAmountExtractionResult::Error::kMissingCurrency:
-        case AiAmountExtractionResult::Error::kTimeout:
-          payments_autofill_client().GetBnplUiDelegate()->ShowAutofillErrorUi(
-              AutofillErrorDialogContext::WithBnplPermanentOrTemporaryError(
-                  /*is_permanent_error=*/false));
-          break;
-        case AiAmountExtractionResult::Error::kUnsupportedCurrency:
-          payments_autofill_client().GetBnplUiDelegate()->ShowAutofillErrorUi(
-              AutofillErrorDialogContext::WithBnplUnsupportedCurrencyError());
-          break;
-      }
-      Reset();
-    }
-
-    return;
-  }
-
-  const std::pair<int64_t, std::string>& amount_and_currency = result.value();
-  ongoing_flow_state_->final_checkout_amount = amount_and_currency.first;
-
-  if (IssuerAcceptedAndCheckoutAmountWithinRange()) {
-    // If the accepted issuer is eligible, continue the BNPL flow with this
-    // issuer.
-    OnIssuerAcceptedAndCheckoutAmountAvailable();
-  } else {
-    std::vector<BnplIssuerContext> issuer_contexts =
-        GetSortedBnplIssuerContext(browser_autofill_manager_->client(),
-                                   ongoing_flow_state_->final_checkout_amount,
-                                   /*amount_extraction_error=*/std::nullopt,
-                                   ongoing_flow_state_->enforced_issuer_order);
-    bool is_amount_supported_by_any_issuer =
-        IsExtractedAmountSupportedByAnyBnplIssuer(
-            payments_autofill_client()
-                .GetPaymentsDataManager()
-                .GetBnplIssuers(),
-            ongoing_flow_state_->final_checkout_amount);
-    if (base::FeatureList::IsEnabled(
-            features::kAutofillEnablePayNowPayLaterTabs)) {
-      using enum BnplStrategy::BnplAiBasedAmountExtractionReturnedNextAction;
-      switch (payments_autofill_client()
-                  .GetBnplStrategy()
-                  ->GetNextActionOnAiBasedAmountExtractionReturned()) {
-        case kReplaceLoadingThrobberWithIssuerSuggestionsOnDesktop: {
-          ReplaceLoadingThrobberWithIssuerSuggestions(issuer_contexts);
-          break;
-        }
-        case kSwitchToIssuerSelectionScreenOnAndroid:
-          payments_autofill_client().OnPurchaseAmountExtracted(
-              issuer_contexts, ongoing_flow_state_->final_checkout_amount,
-              is_amount_supported_by_any_issuer,
-              ongoing_flow_state_->app_locale,
-              base::BindOnce(&BnplManager::OnIssuerAccepted,
-                             weak_factory_.GetWeakPtr()),
-              base::BindOnce(&BnplManager::Reset, weak_factory_.GetWeakPtr()));
-          break;
-      }
-    } else {
-      // If the accepted issuer is not eligible, update UI.
-      CHECK_DEREF(payments_autofill_client().GetBnplUiDelegate())
-          .UpdateBnplIssuerUi(
-              issuer_contexts, ongoing_flow_state_->final_checkout_amount,
-              is_amount_supported_by_any_issuer,
-              ongoing_flow_state_->app_locale,
-              base::BindOnce(&BnplManager::OnIssuerAccepted,
-                             weak_factory_.GetWeakPtr()),
-              base::BindOnce(&BnplManager::Reset, weak_factory_.GetWeakPtr()));
     }
   }
 }
@@ -689,23 +483,12 @@ std::vector<Suggestion> BnplManager::GetBnplSuggestions(
     // Generate fresh BNPL suggestions. If we are already showing issuer
     // suggestions, i.e. `enforced_order` is non-empty, ensure we keep the same
     // order to avoid reshuffling the issuers.
-    const PaymentsDataManager& payments_data_manager =
-        browser_autofill_manager_->client()
-            .GetPersonalDataManager()
-            .payments_data_manager();
-    if (is_card_number_field_empty &&
-        ShouldStartPayLaterWithLoadingSpinner(payments_data_manager)) {
-      suggestions.push_back(GetLoadingSuggestionForPayLaterTab(
-          payments_data_manager.GetBnplIssuers().size()));
-    } else {
-      suggestions.append_range(GetSuggestionsForBnpl(
-          GetSortedBnplIssuerContext(browser_autofill_manager_->client(),
-                                     /*checkout_amount=*/std::nullopt,
-                                     /*amount_extraction_error=*/std::nullopt,
-                                     std::move(enforced_order)),
-          browser_autofill_manager_->client().GetAppLocale(),
-          is_card_number_field_empty));
-    }
+    suggestions.append_range(GetSuggestionsForBnpl(
+        GetSortedBnplIssuerContext(browser_autofill_manager_->client(),
+                                   /*checkout_amount=*/std::nullopt,
+                                   std::move(enforced_order)),
+        browser_autofill_manager_->client().GetAppLocale(),
+        is_card_number_field_empty));
   }
   return suggestions;
 }
@@ -717,17 +500,6 @@ void BnplManager::OnSuggestionsHidden(AutofillManager& manager,
           features::kAutofillEnablePayNowPayLaterTabs)) {
     Reset();
   }
-}
-
-bool BnplManager::HasSeenAmountExtractionAiTerms() const {
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillEnablePayNowPayLaterTabs) &&
-      user_has_seen_bnpl_ai_terms_before_.has_value()) {
-    return user_has_seen_bnpl_ai_terms_before_.value();
-  }
-  return payments_autofill_client()
-      .GetPaymentsDataManager()
-      .IsAutofillAmountExtractionAiTermsSeenPrefEnabled();
 }
 
 void BnplManager::FetchVcnDetails(GURL url) {
@@ -776,7 +548,6 @@ void BnplManager::Reset() {
   CancelOngoingRequests();
   autofill_suggestion_trigger_source_.reset();
   update_suggestions_callback_.Reset();
-  user_has_seen_bnpl_ai_terms_before_.reset();
   ongoing_flow_state_.reset();
   cached_suggestions_.clear();
   is_card_number_field_empty_ = false;
@@ -825,39 +596,6 @@ void BnplManager::OnVcnDetailsFetched(
             /*is_permanent_error=*/ShouldShowPermanentErrorDialog(result)));
   }
   Reset();
-}
-
-bool BnplManager::IssuerAcceptedAndCheckoutAmountWithinRange() {
-  // Check eligibility if an issuer was accepted.
-  if (!ongoing_flow_state_->issuer) {
-    return false;
-  }
-
-  // TODO(crbug.com/444684996): Pass in currency from
-  // `AmountExtractionManager`.
-  const base::optional_ref<const BnplIssuer::EligiblePriceRange> price_range =
-      ongoing_flow_state_->issuer->GetEligiblePriceRangeForCurrency("USD");
-  CHECK(price_range.has_value());
-  if (ongoing_flow_state_->final_checkout_amount <
-          price_range->price_lower_bound ||
-      ongoing_flow_state_->final_checkout_amount >
-          price_range->price_upper_bound) {
-    if (!has_logged_ai_amount_extracted_in_issuer_range_) {
-      autofill_metrics::LogAiAmountExtractedInIssuerRange(
-          /*is_within_range=*/false, ongoing_flow_state_->issuer->issuer_id(),
-          browser_autofill_manager_->driver().GetPageUkmSourceId());
-      has_logged_ai_amount_extracted_in_issuer_range_ = true;
-    }
-    return false;
-  }
-
-  if (!has_logged_ai_amount_extracted_in_issuer_range_) {
-    autofill_metrics::LogAiAmountExtractedInIssuerRange(
-        /*is_within_range=*/true, ongoing_flow_state_->issuer->issuer_id(),
-        browser_autofill_manager_->driver().GetPageUkmSourceId());
-    has_logged_ai_amount_extracted_in_issuer_range_ = true;
-  }
-  return true;
 }
 
 void BnplManager::OnIssuerAcceptedAndCheckoutAmountAvailable() {

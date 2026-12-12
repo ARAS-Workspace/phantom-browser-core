@@ -74,8 +74,6 @@ struct RetrieveForFillingParams {
   bool is_context_secure = false;
 };
 
-class AutofillOptimizationGuideDecider;
-
 // Returns true if the action retrieves data for filling.
 [[nodiscard]] bool IsRetrieveForFillingAction(AtMemoryAction action);
 
@@ -114,7 +112,6 @@ std::optional<AtMemoryAction> ToAtMemoryRetrieveForFillingAction(
         subscription_eligibility_service,
     const PrefService* pref_service,
     const GoogleGroupsManager* google_groups_manager,
-    AutofillOptimizationGuideDecider* decider,
     bool is_off_the_record,
     base::optional_ref<const GURL> url = std::nullopt,
     std::string* debug_message = nullptr);

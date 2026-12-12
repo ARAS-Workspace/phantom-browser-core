@@ -93,10 +93,6 @@ class BnplManagerTestApi {
     bnpl_manager_->UpdateBnplPaymentInstrument();
   }
 
-  bool HasSeenAmountExtractionAiTerms() {
-    return bnpl_manager_->HasSeenAmountExtractionAiTerms();
-  }
-
   void ReplaceLoadingThrobberWithIssuerSuggestions(
       const std::vector<BnplIssuerContext>& issuer_contexts) {
     bnpl_manager_->ReplaceLoadingThrobberWithIssuerSuggestions(issuer_contexts);

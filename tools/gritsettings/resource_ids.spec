@@ -989,10 +989,6 @@
   "components/resources/dev_ui_components_resources.grd": {
     "includes": [7260],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/autofill_ml_internals/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [7280],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/components/browser_apis/tab_strip/resources/resources.grd": {
     "META": {"sizes": {"includes": [15]}},
     "includes": [7290],

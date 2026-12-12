@@ -340,10 +340,6 @@ bool IsAutofillBnplEnabled(const PrefService* prefs);
 void SetAutofillHasSeenBnpl(PrefService* prefs);
 
 bool HasSeenBnpl(const PrefService* prefs);
-
-void SetAutofillAmountExtractionAiTermsSeen(PrefService* prefs);
-
-bool AmountExtractionAiTermsSeen(const PrefService* prefs);
 }  // namespace autofill::prefs
 
 #endif  // COMPONENTS_AUTOFILL_CORE_COMMON_AUTOFILL_PREFS_H_

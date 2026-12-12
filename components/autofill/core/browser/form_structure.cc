@@ -619,10 +619,6 @@ std::ostream& operator<<(std::ostream& buffer, const FormStructure& form) {
                  " (", url::Origin::Create(form.source_url()).Serialize(),
                  ")"});
   buffer << "\n Target URL:" << form.target_url();
-  if (base::FeatureList::IsEnabled(features::kAutofillAiServerModel)) {
-    buffer << "\n May run AutofillAI model: "
-           << ToYesOrNo(form.may_run_autofill_ai_model());
-  }
   for (size_t i = 0; i < form.field_count(); ++i) {
     buffer << "\n Field " << i << ": ";
     const AutofillField* field = form.field(i);
@@ -649,17 +645,6 @@ std::ostream& operator<<(std::ostream& buffer, const FormStructure& form) {
 
     auto regex_heuristic_type =
         FieldTypeToStringView(field->heuristic_type(HeuristicSource::kRegexes));
-    std::string ml_heuristic_part;
-    if (features::kAutofillModelPredictionsAreActive.Get()) {
-      auto ml_heuristic_type = FieldTypeToStringView(
-          field->heuristic_type(HeuristicSource::kAutofillMachineLearning));
-      ml_heuristic_part = base::StrCat({", ML heuristic: ", ml_heuristic_type});
-      if (ml_heuristic_type != regex_heuristic_type) {
-        ml_heuristic_part =
-            base::StrCat({ml_heuristic_part, ", overall heuristic: ",
-                          FieldTypeToStringView(field->heuristic_type())});
-      }
-    }
     std::string server_type = ServerTypesToString(*field);
     const char* is_override =
         field->PredictionSource() == AutofillPredictionSource::kServerOverride
@@ -679,7 +664,7 @@ std::ostream& operator<<(std::ostream& buffer, const FormStructure& form) {
     buffer << "\n  Type: "
            << base::StrCat({field->Type().ToString(),
                             " (regex heuristic: ", regex_heuristic_type,
-                            ml_heuristic_part, ", server: ", server_type,
+                            ", server: ", server_type,
                             is_override, html_type_description, ")"});
     buffer << "\n  Section: " << field->section();
 
@@ -722,10 +707,6 @@ LogBuffer& operator<<(LogBuffer& buffer, const FormStructure& form) {
                  " (", url::Origin::Create(form.source_url()).Serialize(),
                  ")"});
   buffer << Tr{} << "Target URL:" << form.target_url();
-  if (base::FeatureList::IsEnabled(features::kAutofillAiServerModel)) {
-    buffer << Tr{} << "May run AutofillAI model: "
-           << ToYesOrNo(form.may_run_autofill_ai_model());
-  }
 
   std::map<const AutofillField*, std::vector<AttributeType>>
       field_to_attribute_types;
@@ -778,17 +759,6 @@ LogBuffer& operator<<(LogBuffer& buffer, const FormStructure& form) {
 
     auto regex_heuristic_type =
         FieldTypeToStringView(field->heuristic_type(HeuristicSource::kRegexes));
-    std::string ml_heuristic_part;
-    if (features::kAutofillModelPredictionsAreActive.Get()) {
-      auto ml_heuristic_type = FieldTypeToStringView(
-          field->heuristic_type(HeuristicSource::kAutofillMachineLearning));
-      ml_heuristic_part = base::StrCat({", ML heuristic: ", ml_heuristic_type});
-      if (ml_heuristic_type != regex_heuristic_type) {
-        ml_heuristic_part =
-            base::StrCat({ml_heuristic_part, ", overall heuristic: ",
-                          FieldTypeToStringView(field->heuristic_type())});
-      }
-    }
     std::string server_type = ServerTypesToString(*field);
     if (field->PredictionSource() ==
         AutofillPredictionSource::kServerOverride) {
@@ -808,7 +778,7 @@ LogBuffer& operator<<(LogBuffer& buffer, const FormStructure& form) {
     buffer << Tr{} << "Type:"
            << base::StrCat({field->Type().ToString(),
                             " (regex heuristic: ", regex_heuristic_type,
-                            ml_heuristic_part, ", server: ", server_type,
+                            ", server: ", server_type,
                             html_type_description, ")"});
     if (auto it = field_to_attribute_types.find(&*field);
         it != field_to_attribute_types.end()) {

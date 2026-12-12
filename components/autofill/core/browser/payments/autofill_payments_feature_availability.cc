@@ -29,8 +29,7 @@ bool DidDisplayBenefitForCard(const CreditCard& card,
   return pay_dm.IsCardEligibleForBenefits(card) &&
          pay_dm
              .GetApplicableBenefitForCardAndOrigin(
-                 card, autofill_client.GetLastCommittedPrimaryMainFrameOrigin(),
-                 autofill_client.GetAutofillOptimizationGuideDecider())
+                 card, autofill_client.GetLastCommittedPrimaryMainFrameOrigin())
              .has_value();
 }
 

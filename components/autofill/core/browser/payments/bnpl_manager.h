@@ -108,10 +108,6 @@ class BnplManager : public AutofillManager::Observer {
       const std::optional<int64_t>& extracted_amount,
       bool timeout_reached);
 
-  // Runs after amount extraction is complete from the server-side AI.
-  virtual void OnAmountExtractionReturnedFromAi(
-      const AiAmountExtractionResult::ResultType result);
-
   // Returns true if the issuer for the ongoing flow contains the required
   // action `PaymentInstrument::ActionRequired::kAcceptTos`.
   bool AcceptTosActionRequired() const;
@@ -198,9 +194,6 @@ class BnplManager : public AutofillManager::Observer {
     std::vector<BnplIssuer> enforced_issuer_order;
   };
 
-  // Returns true if the user has seen the amount extraction AI terms.
-  bool HasSeenAmountExtractionAiTerms() const;
-
   // This function makes the appropriate call to the payments server to fetch
   // the VCN details for the BNPL issuer selected in the BNPL manager. `url` is
   // the last URL navigated to inside of the pop-up, and will contain
@@ -217,10 +210,6 @@ class BnplManager : public AutofillManager::Observer {
   // BNPL flow state. Also invalidates `BnplManager` weak pointers from the
   // factory.
   void Reset();
-
-  // Checks if a BNPL issuer was accepted and if the checkout amount is within
-  // the issuer's range.
-  bool IssuerAcceptedAndCheckoutAmountWithinRange();
 
   // Runs after the user accepts a BNPL issuer and the checkout amount is
   // already received, and will redirect to plan selection or terms of services
@@ -362,11 +351,6 @@ class BnplManager : public AutofillManager::Observer {
   // logged. Ensures that logging occurs only once per page load.
   bool has_logged_bnpl_suggestion_unavailable_reason_ = false;
 
-  // Set to true after the first time it is logged whether an extracted amount
-  // is within an issuer's range. Ensures that logging occurs only once per
-  // page load.
-  bool has_logged_ai_amount_extracted_in_issuer_range_ = false;
-
   // Set to true after the first time a BNPL issuer is accepted by users.
   bool has_logged_bnpl_suggestion_accepted_ = false;
 
@@ -385,10 +369,6 @@ class BnplManager : public AutofillManager::Observer {
   // Callback for updating the currently shown payments autofill suggestions.
   // Set when suggestions are shown, and reset when a BNPL flow is finished.
   UpdateSuggestionsCallback update_suggestions_callback_;
-
-  // True if the user has seen the amount extraction AI terms before. Set when
-  // suggestions are shown, and reset when a BNPL flow is ended.
-  std::optional<bool> user_has_seen_bnpl_ai_terms_before_;
 
   // Cache for suggestions to preserve state between suggestion list
   // re-generations. Only used when `kAutofillEnablePayNowPayLaterTabs` is

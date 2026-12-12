@@ -149,24 +149,10 @@ SelectBnplIssuerDialog::SelectBnplIssuerDialog(
 
   CreateThrobberView();
   CreateBnplIssuerView();
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillEnableAiBasedAmountExtraction) &&
-      has_seen_ai_terms) {
-    throbber_container_view_->SetVisible(true);
-    bnpl_issuer_view_->SetVisible(false);
-  } else {
-    throbber_container_view_->SetVisible(false);
-    bnpl_issuer_view_->SetVisible(true);
-  }
+  throbber_container_view_->SetVisible(false);
+  bnpl_issuer_view_->SetVisible(true);
 
-  TextWithLink link_text;
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillEnableAiBasedAmountExtraction)) {
-    CHECK(controller_);
-    link_text = GetBnplUiFooterTextForAi(controller_->GetPaymentsDataManager());
-  } else {
-    link_text = GetBnplUiFooterText();
-  }
+  TextWithLink link_text = GetBnplUiFooterText();
   TextLinkInfo link_info;
   link_info.bold_range = link_text.bold_range;
   link_info.offset = link_text.offset;

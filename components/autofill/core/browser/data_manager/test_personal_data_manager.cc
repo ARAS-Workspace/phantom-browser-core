@@ -25,8 +25,7 @@ TestPersonalDataManager::TestPersonalDataManager()
           /*strike_database=*/nullptr,
           /*image_fetcher=*/nullptr,
           "en-US",
-          "US",
-          /*autofill_optimization_guide=*/nullptr) {
+          "US") {
   set_address_data_manager(std::make_unique<TestAddressDataManager>("en-US"));
   set_payments_data_manager(std::make_unique<TestPaymentsDataManager>("en-US"));
 }

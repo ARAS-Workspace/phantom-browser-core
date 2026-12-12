@@ -104,8 +104,6 @@ struct BnplTosModel {
 std::vector<BnplIssuerContext> GetSortedBnplIssuerContext(
     const AutofillClient& client,
     std::optional<int64_t> checkout_amount,
-    std::optional<AiAmountExtractionResult::Error> amount_extraction_error =
-        std::nullopt,
     std::vector<BnplIssuer> enforced_order = {});
 
 // Returns the appropriate suggestion icon based on the issuer.
@@ -120,29 +118,15 @@ std::u16string GetBnplIssuerSelectionOptionText(
 // Returns the footer text to be displayed in a BNPL flow.
 TextWithLink GetBnplUiFooterText();
 
-// Returns the footer text to be displayed in a BNPL flow with AI-based amount
-// extraction.
-TextWithLink GetBnplUiFooterTextForAi(
-    const PaymentsDataManager& payments_data_manager);
-
 // Returns true if the user has initiated an action on the credit card form
 // and the current context meets all conditions for BNPL eligibility to be
 // shown.
 bool ShouldShowBnplSuggestions(const AutofillClient& client,
                                FieldType trigger_field_type);
 
-// Determines if autofill BNPL is supported.
-// Returns true if:
-// 1. The profile is not off the record.
-// 2. The `client` has an `AutofillOptimizationGuideDecider` assigned.
-// 3. The URL being visited is within the BNPL issuer allowlist.
+// Determines if autofill BNPL is supported. Returns false: the BNPL issuer
+// merchant allowlists came from the optimization guide.
 bool IsEligibleForBnpl(const AutofillClient& client);
-
-// Determines if Pay Later tab should open initially with the loading spinner to
-// indicate that amount extraction is in progress. Returns true if the AI terms
-// have been seen by the user before.
-bool ShouldStartPayLaterWithLoadingSpinner(
-    const PaymentsDataManager& payments_data_manager);
 
 // Returns true if the suggestion should display a linked BNPL issuer pill.
 bool ShouldShowBnplLinkedPill(const Suggestion& suggestion);

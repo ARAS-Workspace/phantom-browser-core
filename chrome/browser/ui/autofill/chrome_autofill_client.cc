@@ -29,12 +29,8 @@
 #include "chrome/browser/autofill/at_memory/at_memory_query_service_factory.h"
 #include "chrome/browser/autofill/at_memory_cross_tab_copy_paste_tracker_factory.h"
 #include "chrome/browser/autofill/autocomplete_history_manager_factory.h"
-#include "chrome/browser/autofill/autofill_ai_model_cache_factory.h"
-#include "chrome/browser/autofill/autofill_ai_model_executor_factory.h"
 #include "chrome/browser/autofill/autofill_ai_personal_context_access_manager_factory.h"
 #include "chrome/browser/autofill/autofill_entity_data_manager_factory.h"
-#include "chrome/browser/autofill/autofill_field_classification_model_service_factory.h"
-#include "chrome/browser/autofill/autofill_optimization_guide_decider_factory.h"
 #include "chrome/browser/autofill/autofill_policy_service_factory.h"
 #include "chrome/browser/autofill/entity_suppression_manager_factory.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
@@ -48,8 +44,6 @@
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/metrics/variations/google_groups_manager_factory.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/personal_context/first_run/personal_context_first_run_service_factory.h"
 #include "chrome/browser/personal_context/personal_context_eligibility_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -102,10 +96,8 @@
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/integrators/identity_credential/identity_credential_delegate.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_field_detector.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/logging/log_router.h"
 #include "components/autofill/core/browser/metrics/autofill_settings_metrics.h"
-#include "components/autofill/core/browser/ml_model/field_classification_model_handler.h"
 #include "components/autofill/core/browser/payments/payments_network_interface.h"
 #include "components/autofill/core/browser/permissions/autofill_policy_service.h"
 #include "components/autofill/core/browser/single_field_fillers/single_field_fill_router.h"
@@ -123,8 +115,6 @@
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/device_reauth/device_authenticator.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "components/optimization_guide/content/browser/page_content_proto_provider.h"
-#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/personal_context/first_run/personal_context_first_run_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/profile_metrics/browser_profile_type.h"
@@ -146,7 +136,6 @@
 #include "content/public/common/content_features.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
-#include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -370,24 +359,6 @@ VotesUploader& ChromeAutofillClient::GetVotesUploader() {
   return votes_uploader_;
 }
 
-AutofillOptimizationGuideDecider*
-ChromeAutofillClient::GetAutofillOptimizationGuideDecider() const {
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  return profile->ShutdownStarted()
-             ? nullptr
-             : AutofillOptimizationGuideDeciderFactory::GetForProfile(profile);
-}
-
-FieldClassificationModelHandler*
-ChromeAutofillClient::GetAutofillFieldClassificationModelHandler() {
-  if (base::FeatureList::IsEnabled(features::kAutofillModelPredictions)) {
-    return AutofillFieldClassificationModelServiceFactory::GetForBrowserContext(
-        web_contents()->GetBrowserContext());
-  }
-  return nullptr;
-}
-
 PersonalDataManager& ChromeAutofillClient::GetPersonalDataManager() {
   return CHECK_DEREF(PersonalDataManagerFactory::GetForBrowserContext(
       web_contents()->GetBrowserContext()));
@@ -454,23 +425,6 @@ ChromeAutofillClient::GetPersonalContextEligibilityService() const {
   return PersonalContextEligibilityServiceFactory::GetForProfile(profile);
 }
 
-void ChromeAutofillClient::GetAiPageContent(GetAiPageContentCallback callback) {
-  blink::mojom::AIPageContentOptionsPtr extraction_options =
-      optimization_guide::DefaultAIPageContentOptions(
-          /*on_critical_path =*/false);
-  optimization_guide::GetAIPageContent(
-      web_contents(), std::move(extraction_options),
-      base::BindOnce([](optimization_guide::AIPageContentResultOrError result)
-                         -> std::optional<
-                             optimization_guide::proto::AnnotatedPageContent> {
-        if (!result.has_value()) {
-          return std::nullopt;
-        }
-        // For now, discard all other metadata about the request.
-        return std::move(result)->proto;
-      }).Then(std::move(callback)));
-}
-
 AutofillAiManager* ChromeAutofillClient::GetAutofillAiManager() {
   return autofill_ai_manager_.get();
 }
@@ -488,34 +442,10 @@ EntitySuppressionManager* ChromeAutofillClient::GetEntitySuppressionManager() {
   return EntitySuppressionManagerFactory::GetForProfile(GetProfile());
 }
 
-AutofillAiModelCache* ChromeAutofillClient::GetAutofillAiModelCache() {
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  return AutofillAiModelCacheFactory::GetForProfile(profile);
-}
-
-AutofillAiModelExecutor* ChromeAutofillClient::GetAutofillAiModelExecutor() {
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  return AutofillAiModelExecutorFactory::GetForProfile(profile);
-}
-
 consent_auditor::ConsentAuditor* ChromeAutofillClient::GetConsentAuditor() {
   Profile* profile =
       Profile::FromBrowserContext(web_contents()->GetBrowserContext());
   return ConsentAuditorFactory::GetForProfile(profile);
-}
-
-optimization_guide::RemoteModelExecutor*
-ChromeAutofillClient::GetRemoteModelExecutor() {
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  if (!profile || profile->ShutdownStarted()) {
-    return nullptr;
-  }
-  OptimizationGuideKeyedService* service =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(profile);
-  return service;
 }
 
 IdentityCredentialDelegate*
@@ -1101,18 +1031,6 @@ void ChromeAutofillClient::set_test_addresses(
 base::span<const AutofillProfile> ChromeAutofillClient::GetTestAddresses()
     const {
   return test_addresses_;
-}
-
-optimization_guide::ModelQualityLogsUploaderService*
-ChromeAutofillClient::GetMqlsUploadService() {
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents()->GetBrowserContext());
-  OptimizationGuideKeyedService* optimization_guide_keyed_service =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(profile);
-  if (!optimization_guide_keyed_service) {
-    return nullptr;
-  }
-  return optimization_guide_keyed_service->GetModelQualityLogsUploaderService();
 }
 
 void ChromeAutofillClient::ShowEntityImportBubble(

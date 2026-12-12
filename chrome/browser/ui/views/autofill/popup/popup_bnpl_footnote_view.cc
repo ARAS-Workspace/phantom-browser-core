@@ -61,14 +61,7 @@ PopupBnplFootnoteView::PopupBnplFootnoteView(
     return;
   }
 
-  PersonalDataManager* pdm = PersonalDataManagerFactory::GetForBrowserContext(
-      controller->GetWebContents()->GetBrowserContext());
-  if (!pdm) {
-    return;
-  }
-
-  payments::TextWithLink text_with_link =
-      payments::GetBnplUiFooterTextForAi(pdm->payments_data_manager());
+  payments::TextWithLink text_with_link = payments::GetBnplUiFooterText();
 
   full_text_ = text_with_link.text;
 

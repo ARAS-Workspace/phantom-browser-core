@@ -49,9 +49,7 @@ bool ShouldShowPersonalContextAutofillSetting(
 
   const bool at_memory_enabled = MayPerformAtMemoryActionBase(
       AtMemoryAction::kShowAtMemoryInSettings, eligibility_service,
-      subscription_service, prefs,
-      google_groups_manager,
-      /*decider=*/nullptr, is_off_the_record);
+      subscription_service, prefs, google_groups_manager, is_off_the_record);
 
   return ambient_autofill_enabled || at_memory_enabled;
 }

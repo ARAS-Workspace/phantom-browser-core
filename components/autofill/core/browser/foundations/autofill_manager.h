@@ -473,11 +473,6 @@ class AutofillManager {
   // Reparses all known forms.
   virtual void ReparseKnownForms();
 
-  // After subscribing, FieldClassificationModelHandler::OnModelUpdated() will
-  // trigger ReparseKnownForms(). There may be a handler for Autofill and/or
-  // Password Manager.
-  void SubscribeToMlModelChanges(FieldClassificationModelHandler& handler);
-
  protected:
   explicit AutofillManager(AutofillDriver* driver);
 
@@ -560,7 +555,7 @@ class AutofillManager {
   virtual void OnLoadedServerPredictionsImpl(
       base::span<const raw_ref<FormStructure>> forms) = 0;
 
-  // Parses multiple forms in one go. The function proceeds in five stages:
+  // Parses multiple forms in one go. The function proceeds in four stages:
   //
   // 1. Turn (almost) every FormData into a FormStructure.
   // 2. Potentially query server predictions if the
@@ -568,17 +563,14 @@ class AutofillManager {
   //    feature is disabled, this step does nothing as server predictions are
   //    queried in a separate call to OnFormsParsed() normally as part of the
   //    passed in callback.
-  // 3. Runs ML models on all FormStructures, if the necessary features are
-  //    enabled.
-  // 4. Run DetermineHeuristicTypes() on all FormStructures.
-  // 5. Update the cache member variable `form_structures_` and call `callback`.
+  // 3. Run DetermineHeuristicTypes() on all FormStructures.
+  // 4. Update the cache member variable `form_structures_` and call `callback`.
   //
   // Step 1 runs synchronously on the main thread.
   // Step 2 runs asynchronous in parallel on a different worker task for the
   // server request then on the main thread to process the response.
-  // Step 3 and 4 run sequentially, but asynchronously on (different) worker
-  // tasks.
-  // Step 5 runs again on the main thread.
+  // Step 3 runs asynchronously on a worker task.
+  // Step 4 runs again on the main thread.
   //
   // There are two conditions under which a FormData is skipped in Step 1:
   // - if the overall number exceeds `kAutofillManagerMaxFormCacheSize`;
@@ -602,10 +594,6 @@ class AutofillManager {
       std::vector<FormData> forms,
       base::OnceCallback<void(AutofillManager&, const std::vector<FormData>&)>
           callback);
-
-  // Step 2 described above ParseFormsAsync().
-  void RunMlModels(AsyncContext context,
-                   base::OnceCallback<void(AsyncContext)> done_callback);
 
   // Triggers the server predictions query for all `forms` that
   // `ShouldBeQueried()`. This is used when kAutofillServerQueryPredictionsEarly
@@ -672,10 +660,6 @@ class AutofillManager {
 
   // Observers that listen to updates of this instance.
   base::ObserverList<Observer> observers_;
-
-  // Set by SubscribeToMlModelChanges().
-  base::CallbackListSubscription autofill_model_change_subscription_;
-  base::CallbackListSubscription password_manager_model_change_subscription_;
 
   // DetermineHeuristicTypes() should only be run on the `parsing_task_runner_`.
   // The reply will be called on the main thread and should be a no-op if this

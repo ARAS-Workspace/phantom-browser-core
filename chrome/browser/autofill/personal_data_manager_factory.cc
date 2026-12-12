@@ -7,7 +7,6 @@
 #include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/autofill/autofill_image_fetcher_factory.h"
-#include "chrome/browser/autofill/autofill_optimization_guide_decider_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -69,7 +68,6 @@ PersonalDataManagerFactory::PersonalDataManagerFactory()
   DependsOn(StrikeDatabaseFactory::GetInstance());
   DependsOn(AutofillImageFetcherFactory::GetInstance());
   DependsOn(SyncServiceFactory::GetInstance());
-  DependsOn(AutofillOptimizationGuideDeciderFactory::GetInstance());
 }
 
 PersonalDataManagerFactory::~PersonalDataManagerFactory() = default;
@@ -97,15 +95,11 @@ PersonalDataManagerFactory::BuildServiceInstanceForBrowserContext(
 
   auto* sync_service = SyncServiceFactory::GetForProfile(profile);
 
-  auto* autofill_optimization_guide_decider =
-      AutofillOptimizationGuideDeciderFactory::GetForProfile(profile);
-
   return std::make_unique<PersonalDataManager>(
       local_storage, account_storage, profile->GetPrefs(),
       g_browser_process->local_state(), identity_manager, history_service,
       sync_service, strike_database, image_fetcher,
-      g_browser_process->GetApplicationLocale(), GetCountryCodeFromVariations(),
-      autofill_optimization_guide_decider);
+      g_browser_process->GetApplicationLocale(), GetCountryCodeFromVariations());
 }
 
 }  // namespace autofill

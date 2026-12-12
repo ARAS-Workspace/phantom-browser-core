@@ -17,8 +17,6 @@
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics_utils.h"
 #include "components/autofill/core/common/aliases.h"
-#include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
-#include "components/optimization_guide/core/model_quality/model_quality_logs_uploader_service.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 
 namespace autofill {
@@ -186,23 +184,17 @@ std::string_view GetQueryDatatypeCategory(const MemorySearchResults& result) {
 }  // namespace
 
 AtMemoryMetricsRecorder::AtMemoryMetricsRecorder(
-    optimization_guide::ModelQualityLogsUploaderService* uploader_service,
     ukm::UkmRecorder* ukm_recorder,
     ukm::SourceId ukm_source_id,
-    GURL url,
-    std::u16string_view title,
     const FieldGlobalId& field_id,
     FormSignature form_signature,
     FieldSignature field_signature)
     : session_id_token_(base::Token::CreateRandom()),
-      url_(std::move(url)),
-      title_(title),
       field_id_(field_id),
       form_signature_(form_signature),
       field_signature_(field_signature),
       ukm_recorder_(ukm_recorder),
-      ukm_source_id_(ukm_source_id),
-      uploader_service_(uploader_service) {}
+      ukm_source_id_(ukm_source_id) {}
 
 AtMemoryMetricsRecorder::~AtMemoryMetricsRecorder() {
   // Only log summary metrics if the popup was successfully shown.
@@ -251,20 +243,6 @@ void AtMemoryMetricsRecorder::OnPopupShown(
     base::optional_ref<const AutofillSuggestionDelegate::SuggestionMetadata>
         parent_suggestion_metadata) {
   if (parent_suggestion_metadata.has_value()) {
-    if (pending_log_entry_ &&
-        !parent_suggestion_metadata->multi_index.empty()) {
-      optimization_guide::proto::AtMemoryQuality* quality =
-          pending_log_entry_->log_ai_data_request()
-              ->mutable_at_memory()
-              ->mutable_quality();
-      size_t root_index = parent_suggestion_metadata->multi_index[0];
-      if (root_index < static_cast<size_t>(quality->suggestions_size())) {
-        auto* root_suggestion = quality->mutable_suggestions(root_index);
-        root_suggestion->set_action(
-            optimization_guide::proto::
-                AT_MEMORY_SUGGESTION_ACTION_FLYOUT_MENU_OPENED);
-      }
-    }
     return;
   }
   if (source_.has_value()) {
@@ -316,24 +294,6 @@ void AtMemoryMetricsRecorder::OnQuerySubmitted(std::u16string_view query) {
     ukm_search_query_builder_->SetUiSessionOrder(query_count_ - 1);
     ukm_search_query_builder_->SetSuggestionAccepted(false);
   }
-
-  if (uploader_service_) {
-    pending_log_entry_ =
-        std::make_unique<optimization_guide::ModelQualityLogEntry>(
-            uploader_service_->GetWeakPtr());
-    optimization_guide::proto::AtMemoryQuality* quality =
-        pending_log_entry_->log_ai_data_request()
-            ->mutable_at_memory()
-            ->mutable_quality();
-    quality->set_session_id(session_id_token_.ToString());
-    quality->set_query(base::UTF16ToUTF8(query));
-    quality->set_url(url_.spec());
-    quality->set_title(base::UTF16ToUTF8(title_));
-    quality->set_form_signature(form_signature_.value());
-    quality->set_field_signature(field_signature_.value());
-    // Rely on log entry destructor to upload the log entry, so this will flush
-    // when a new query comes in or the funnel metrics object gets destroyed.
-  }
 }
 
 void AtMemoryMetricsRecorder::OnSuggestionAccepted(
@@ -368,25 +328,6 @@ void AtMemoryMetricsRecorder::OnSuggestionAccepted(
       ukm_search_query_builder_->SetAcceptedSuggestionSecondaryIndex(
           secondary_index);
     }
-
-    if (pending_log_entry_) {
-      optimization_guide::proto::AtMemoryQuality* quality =
-          pending_log_entry_->log_ai_data_request()
-              ->mutable_at_memory()
-              ->mutable_quality();
-      if (metadata->multi_index[0] >=
-          static_cast<size_t>(quality->suggestions_size())) {
-        // This should never happen, but if it does, we should not crash.
-        return;
-      }
-      auto* accepted_suggestion =
-          quality->mutable_suggestions(metadata->multi_index[0]);
-      accepted_suggestion->set_action(
-          secondary_index == -1
-              ? optimization_guide::proto::AT_MEMORY_SUGGESTION_ACTION_ACCEPTED
-              : optimization_guide::proto::
-                    AT_MEMORY_SUGGESTION_ACTION_FLYOUT_MENU_ATTRIBUTE_ACCEPTED);
-    }
   }
 }
 
@@ -419,32 +360,6 @@ void AtMemoryMetricsRecorder::OnQueryResponseReceived(
         time_since_query_submitted.InMilliseconds());
   }
   query_to_suggestions_shown_timer_.reset();
-
-  if (!pending_log_entry_) {
-    return;
-  }
-  if (!result.server_request_id.empty()) {
-    pending_log_entry_->set_model_execution_id(result.server_request_id);
-  }
-  auto* quality = pending_log_entry_->log_ai_data_request()
-                      ->mutable_at_memory()
-                      ->mutable_quality();
-  quality->set_query_submitted_to_suggestions_shown_ms(
-      time_since_query_submitted.InMilliseconds());
-
-  for (const auto& suggestion : result.entries) {
-    auto* quality_suggestion = quality->add_suggestions();
-    bool has_autofill_source = std::ranges::contains(
-        suggestion.sources, MemoryEntrySourceType::kAutofill,
-        &MemoryEntrySource::type);
-    quality_suggestion->set_source(
-        has_autofill_source
-            ? optimization_guide::proto::AT_MEMORY_SUGGESTION_SOURCE_AUTOFILL
-            : optimization_guide::proto::
-                  AT_MEMORY_SUGGESTION_SOURCE_CONTEXT_MEMORY_SERVICE);
-    quality_suggestion->set_response_results_index(
-        suggestion.remote_response_index.value_or(-1));
-  }
 }
 
 void AtMemoryMetricsRecorder::OnFetchPiiStarted(FetchPiiSource source) {

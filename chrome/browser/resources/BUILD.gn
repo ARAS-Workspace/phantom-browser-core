@@ -29,7 +29,6 @@ group("resources") {
     ":app_icon_resources",
     ":dev_ui_paks",
     "about_sys:resources",
-    "autofill_ml_internals:resources",
     "bookmarks:resources",
     "certificate_manager:resources",
     "content_settings:resources",

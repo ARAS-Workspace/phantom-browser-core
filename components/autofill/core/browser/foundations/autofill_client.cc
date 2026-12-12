@@ -29,7 +29,6 @@
 #include "components/autofill/core/browser/ui/popup_open_enums.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/unique_ids.h"
-#include "components/optimization_guide/core/model_execution/remote_model_executor.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "components/profile_metrics/browser_profile_type.h"
 #include "net/base/schemeful_site.h"
@@ -103,21 +102,6 @@ const WalletPassAccessManager* AutofillClient::GetWalletPassAccessManager()
   return const_cast<AutofillClient*>(this)->GetWalletPassAccessManager();
 }
 
-AutofillOptimizationGuideDecider*
-AutofillClient::GetAutofillOptimizationGuideDecider() const {
-  return nullptr;
-}
-
-FieldClassificationModelHandler*
-AutofillClient::GetAutofillFieldClassificationModelHandler() {
-  return nullptr;
-}
-
-FieldClassificationModelHandler*
-AutofillClient::GetPasswordManagerFieldClassificationModelHandler() {
-  return nullptr;
-}
-
 personal_context::PersonalContextFirstRunService*
 AutofillClient::GetPersonalContextFirstRunService() {
   return nullptr;
@@ -146,10 +130,6 @@ AutofillClient::GetPersonalContextEligibilityService() const {
   return nullptr;
 }
 
-void AutofillClient::GetAiPageContent(GetAiPageContentCallback callback) {
-  std::move(callback).Run(std::nullopt);
-}
-
 AutofillAiManager* AutofillClient::GetAutofillAiManager() {
   return nullptr;
 }
@@ -174,20 +154,7 @@ const EntitySuppressionManager* AutofillClient::GetEntitySuppressionManager()
   return const_cast<AutofillClient*>(this)->GetEntitySuppressionManager();
 }
 
-AutofillAiModelCache* AutofillClient::GetAutofillAiModelCache() {
-  return nullptr;
-}
-
-AutofillAiModelExecutor* AutofillClient::GetAutofillAiModelExecutor() {
-  return nullptr;
-}
-
 consent_auditor::ConsentAuditor* AutofillClient::GetConsentAuditor() {
-  return nullptr;
-}
-
-optimization_guide::RemoteModelExecutor*
-AutofillClient::GetRemoteModelExecutor() {
   return nullptr;
 }
 
@@ -325,11 +292,6 @@ base::span<const AutofillProfile> AutofillClient::GetTestAddresses() const {
 const syncer::SyncService* AutofillClient::GetSyncService() const {
   return const_cast<const syncer::SyncService*>(
       const_cast<AutofillClient*>(this)->GetSyncService());
-}
-
-optimization_guide::ModelQualityLogsUploaderService*
-AutofillClient::GetMqlsUploadService() {
-  return nullptr;
 }
 
 void AutofillClient::ShowEntityImportBubble(
