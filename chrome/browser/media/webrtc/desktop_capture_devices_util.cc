@@ -44,21 +44,11 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/widget/widget.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/media/webrtc/desktop_capture_devices_util_win.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 #if BUILDFLAG(IS_MAC)
 #include "third_party/webrtc/modules/desktop_capture/mac/window_list_utils.h"
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/media/android/tab_sharing_ui_android.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/web_applications/web_app_browser_controller.h"
-#endif
 
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
@@ -87,7 +77,6 @@ content::WebContents* GetWebContentsFromWebContentsId(
   return web_contents;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 views::Widget* GetTopLevelWidgetFromNativeWindow(
     gfx::NativeWindow native_window) {
   if (!native_window) {
@@ -110,17 +99,12 @@ views::Widget* GetTopLevelWidgetFromNativeWindow(
   return views::Widget::GetWidgetForNativeWindow(native_window);
 #endif
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 content::WebContents* GetWebContentsFromWindowId(
     const content::DesktopMediaID& media_id) {
-#if !BUILDFLAG(IS_ANDROID)
   gfx::NativeWindow native_window =
       content::DesktopMediaID::GetNativeWindowById(media_id);
   return GetWebContentsFromWindowIfCaptureHandleAllowed(native_window);
-#else
-  return nullptr;
-#endif
 }
 
 content::WebContents* GetWebContents(const content::DesktopMediaID& media_id) {
@@ -249,8 +233,6 @@ DesktopMediaIDToDisplayMediaInformation(
       CreateCaptureHandle(capturer, capturer_origin, media_id), zoom_level);
 }
 
-// Showing notifications about capture is handled at the OS level in Android.
-#if !BUILDFLAG(IS_ANDROID)
 std::u16string GetNotificationText(const std::u16string& application_title,
                                    bool capture_audio,
                                    content::DesktopMediaID::Type capture_type) {
@@ -288,7 +270,6 @@ std::u16string GetNotificationText(const std::u16string& application_title,
   }
   return std::u16string();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 std::string DeviceNamePrefix(
     content::WebContents* web_contents,
@@ -361,14 +342,6 @@ void CreateMediaStreamCaptureIndicatorUI(
         on_media_stream_capture_indicator_ui_created_callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   std::unique_ptr<MediaStreamUI> notification_ui;
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(features::kUserMediaScreenCapturing) &&
-      display_notification &&
-      media_id.type == content::DesktopMediaID::TYPE_WEB_CONTENTS) {
-    notification_ui =
-        std::make_unique<TabSharingUIAndroid>(web_contents, media_id);
-  }
-#else
   // If required, register to display the notification for stream capture.
   if (display_notification) {
     if (media_id.type == content::DesktopMediaID::TYPE_WEB_CONTENTS) {
@@ -390,7 +363,6 @@ void CreateMediaStreamCaptureIndicatorUI(
           web_contents);
     }
   }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   std::unique_ptr<content::MediaStreamUI> capture_indicator_ui =
       MediaCaptureDevicesDispatcher::GetInstance()
@@ -441,20 +413,6 @@ void OnAudioDeviceIdObtained(
       std::move(on_media_stream_capture_indicator_ui_created_callback));
 }
 
-#if BUILDFLAG(IS_WIN)
-std::optional<std::string> ProcessIdToApplicationLoopbackDeviceId(
-    base::ProcessId process_id,
-    bool restrict_own_audio) {
-  if (process_id == base::kNullProcessId) {
-    return std::nullopt;
-  }
-  if (restrict_own_audio && base::GetCurrentProcId() == process_id) {
-    return media::CreateRestrictOwnAudioBrowserLoopbackDeviceId();
-  }
-  return media::CreateApplicationLoopbackDeviceId(process_id);
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 #if BUILDFLAG(IS_MAC)
 void OnGetApplicationAudioCaptureId(
     bool restrict_own_audio,
@@ -488,16 +446,6 @@ void GetApplicationAudioDeviceIdAsync(
       desktop_media_id,
       base::BindOnce(&OnGetApplicationAudioCaptureId, restrict_own_audio,
                      std::move(callback)));
-#elif BUILDFLAG(IS_WIN)
-  base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE,
-      base::BindOnce(
-          [](intptr_t window_id, bool restrict_own_audio) {
-            return ProcessIdToApplicationLoopbackDeviceId(
-                GetAppMainProcessId(window_id), restrict_own_audio);
-          },
-          desktop_media_id.id, restrict_own_audio),
-      std::move(callback));
 #else
   // Linux/ChromeOS don't support this yet. Post a task to avoid re-entrancy.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
@@ -596,7 +544,6 @@ void GetDevicesForDesktopCapture(
 
 content::WebContents* GetWebContentsFromWindowIfCaptureHandleAllowed(
     gfx::NativeWindow native_window) {
-#if !BUILDFLAG(IS_ANDROID)
   if (!base::FeatureList::IsEnabled(
           features::kCaptureHandleForStandalonePwasAndIwas)) {
     return nullptr;
@@ -622,7 +569,4 @@ content::WebContents* GetWebContentsFromWindowIfCaptureHandleAllowed(
 
   tabs::TabInterface* active_tab = browser->GetActiveTabInterface();
   return active_tab ? active_tab->GetContents() : nullptr;
-#else
-  return nullptr;
-#endif
 }

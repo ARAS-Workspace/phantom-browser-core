@@ -22,17 +22,7 @@ IOWatcher* IOWatcher::Get() {
   return CurrentThread::Get()->GetIOWatcher();
 }
 
-#if BUILDFLAG(IS_WIN)
-bool IOWatcher::RegisterIOHandler(HANDLE file,
-                                  MessagePumpForIO::IOHandler* handler) {
-  return RegisterIOHandlerImpl(file, handler);
-}
-
-bool IOWatcher::RegisterJobObject(HANDLE job,
-                                  MessagePumpForIO::IOHandler* handler) {
-  return RegisterJobObjectImpl(job, handler);
-}
-#elif BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(IS_POSIX)
 std::unique_ptr<IOWatcher::FdWatch> IOWatcher::WatchFileDescriptor(
     int fd,
     FdWatchDuration duration,
@@ -43,22 +33,12 @@ std::unique_ptr<IOWatcher::FdWatch> IOWatcher::WatchFileDescriptor(
 }
 #endif
 
-#if BUILDFLAG(IS_MAC) || \
-    (BUILDFLAG(IS_IOS) && !BUILDFLAG(CRONET_BUILD) && !BUILDFLAG(IS_IOS_TVOS))
+#if BUILDFLAG(IS_MAC)
 bool IOWatcher::WatchMachReceivePort(
     mach_port_t port,
     MessagePumpForIO::MachPortWatchController* controller,
     MessagePumpForIO::MachPortWatcher* delegate) {
   return WatchMachReceivePortImpl(port, controller, delegate);
-}
-#elif BUILDFLAG(IS_FUCHSIA)
-bool IOWatcher::WatchZxHandle(
-    zx_handle_t handle,
-    bool persistent,
-    zx_signals_t signals,
-    MessagePumpForIO::ZxHandleWatchController* controller,
-    MessagePumpForIO::ZxHandleWatcher* delegate) {
-  return WatchZxHandleImpl(handle, persistent, signals, controller, delegate);
 }
 #endif
 

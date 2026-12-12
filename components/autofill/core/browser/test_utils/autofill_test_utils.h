@@ -250,17 +250,6 @@ base::flat_set<url::Origin> GetOriginsForMerchantBenefit();
 void HideAccountNameEmailProfile(PrefService* pref_service,
                                  const AccountInfo& info);
 
-// Adds `card` with a set `issuer_id`, `benefit` and `benefit_source` to
-// `personal_data`. Also configures a category benefit with the
-// `optimization_guide`.
-void SetUpCreditCardAndBenefitData(
-    CreditCard& card,
-    const std::string& issuer_id,
-    const CreditCardBenefit& benefit,
-    const std::string& benefit_source,
-    TestPersonalDataManager& personal_data,
-    AutofillOptimizationGuideDecider* optimization_guide);
-
 struct SetProfileInfoOptions {
   SetProfileInfoOptions();
   SetProfileInfoOptions(const SetProfileInfoOptions&);

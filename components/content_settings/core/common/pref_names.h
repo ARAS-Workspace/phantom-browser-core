@@ -52,20 +52,14 @@ inline constexpr char kManagedDefaultSensorsSetting[] =
     "profile.managed_default_content_settings.sensors";
 inline constexpr char kManagedDefaultWebBluetoothGuardSetting[] =
     "profile.managed_default_content_settings.web_bluetooth_guard";
-inline constexpr char kManagedDefaultWebUsbGuardSetting[] =
-    "profile.managed_default_content_settings.web_usb_guard";
 inline constexpr char kManagedDefaultFileSystemReadGuardSetting[] =
     "profile.managed_default_content_settings.file_system_read_guard";
 inline constexpr char kManagedDefaultFileSystemWriteGuardSetting[] =
     "profile.managed_default_content_settings.file_system_write_guard";
-inline constexpr char kManagedDefaultSerialGuardSetting[] =
-    "profile.managed_default_content_settings.serial_guard";
 inline constexpr char kManagedDefaultJavaScriptJitSetting[] =
     "profile.managed_default_content_settings.javascript_jit";
 inline constexpr char kManagedDefaultJavaScriptOptimizerSetting[] =
     "profile.managed_default_content_settings.javascript_optimizer";
-inline constexpr char kManagedDefaultWebHidGuardSetting[] =
-    "profile.managed_default_content_settings.web_hid_guard";
 inline constexpr char kManagedDefaultWindowManagementSetting[] =
     "profile.managed_default_content_settings.window_management";
 inline constexpr char kManagedDefaultLocalFontsSetting[] =
@@ -83,12 +77,6 @@ inline constexpr char kManagedDefaultLegacyCookieScope[] =
     "profile.managed_default_content_settings.legacy_cookie_scope";
 inline constexpr char kManagedDefaultControlledFrameSetting[] =
     "profile.managed_default_content_settings.controlled_frame";
-#if BUILDFLAG(IS_CHROMEOS)
-inline constexpr char kManagedDefaultSmartCardConnectSetting[] =
-    "profile.managed_default_content_settings.smart_card_connect";
-inline constexpr char kManagedDefaultDeviceAttributesSetting[] =
-    "profile.managed_default_content_settings.device_attributes";
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Preferences that are exclusively used to store managed content settings
 // patterns.
@@ -148,12 +136,6 @@ inline constexpr char kManagedSensorsAllowedForUrls[] =
     "profile.managed_sensors_allowed_for_urls";
 inline constexpr char kManagedSensorsBlockedForUrls[] =
     "profile.managed_sensors_blocked_for_urls";
-inline constexpr char kManagedWebUsbAllowDevicesForUrls[] =
-    "profile.managed_web_usb_allow_devices_for_urls";
-inline constexpr char kManagedWebUsbAskForUrls[] =
-    "profile.managed_web_usb_ask_for_urls";
-inline constexpr char kManagedWebUsbBlockedForUrls[] =
-    "profile.managed_web_usb_blocked_for_urls";
 inline constexpr char kManagedFileSystemReadAskForUrls[] =
     "profile.managed_file_system_read_ask_for_urls";
 inline constexpr char kManagedFileSystemReadBlockedForUrls[] =
@@ -164,10 +146,6 @@ inline constexpr char kManagedFileSystemWriteBlockedForUrls[] =
     "profile.managed_file_system_write_blocked_for_urls";
 inline constexpr char kManagedLegacyCookieAccessAllowedForDomains[] =
     "profile.managed_legacy_cookie_access_allowed_for_domains";
-inline constexpr char kManagedSerialAskForUrls[] =
-    "profile.managed_serial_ask_for_urls";
-inline constexpr char kManagedSerialBlockedForUrls[] =
-    "profile.managed_serial_blocked_for_urls";
 inline constexpr char kManagedJavaScriptJitAllowedForSites[] =
     "profile.managed_javascript_jit_allowed_for_sites";
 inline constexpr char kManagedJavaScriptJitBlockedForSites[] =
@@ -176,10 +154,6 @@ inline constexpr char kManagedJavaScriptOptimizerAllowedForSites[] =
     "profile.managed_javascript_optimizer_allowed_for_sites";
 inline constexpr char kManagedJavaScriptOptimizerBlockedForSites[] =
     "profile.managed_javascript_optimizer_blocked_for_sites";
-inline constexpr char kManagedWebHidAskForUrls[] =
-    "profile.managed_web_hid_ask_for_urls";
-inline constexpr char kManagedWebHidBlockedForUrls[] =
-    "profile.managed_web_hid_blocked_for_urls";
 inline constexpr char kManagedWindowManagementAllowedForUrls[] =
     "profile.managed_window_management_allowed_for_urls";
 inline constexpr char kManagedWindowManagementBlockedForUrls[] =
@@ -208,16 +182,6 @@ inline constexpr char kManagedSubAppsWithoutPromptsBlockedForOrigins[] =
     "profile.managed_sub_apps_without_prompts_blocked_for_origins";
 inline constexpr char kManagedLegacyCookieScopeForDomains[] =
     "profile.managed_legacy_cookie_scope_for_domains";
-#if BUILDFLAG(IS_CHROMEOS)
-inline constexpr char kManagedSmartCardConnectAllowedForUrls[] =
-    "profile.managed_smart_card_connect_allowed_for_urls";
-inline constexpr char kManagedSmartCardConnectBlockedForUrls[] =
-    "profile.managed_smart_card_connect_blocked_for_urls";
-inline constexpr char kManagedDeviceAttributesAllowedForOrigins[] =
-    "profile.managed_device_attributes_allowed_for_origins";
-inline constexpr char kManagedDeviceAttributesBlockedForOrigins[] =
-    "profile.managed_device_attributes_blocked_for_origins";
-#endif
 inline constexpr char kManagedControlledFrameAllowedForUrls[] =
     "profile.managed_controlled_frame_allowed_for_urls";
 inline constexpr char kManagedControlledFrameBlockedForUrls[] =
@@ -276,22 +240,6 @@ inline constexpr char kQuietNotificationPermissionUiDisabledTime[] =
 // cookie controls, i.e. the Page Info cookies subpage, or ChromeGuard.
 inline constexpr char kInContextCookieControlsOpened[] =
     "profile.content_settings.in_content_cookies_controls_opened";
-
-#if BUILDFLAG(IS_ANDROID)
-// Enable vibration for web notifications.
-inline constexpr char kNotificationsVibrateEnabled[] =
-    "notifications.vibrate_enabled";
-
-// Boolean that indicates whether the desktop site global setting was enabled by
-// the user.
-inline constexpr char kRequestDesktopSiteGlobalSettingUserEnabled[] =
-    "Chrome.RequestDesktopSiteGlobalSetting.UserEnabled";
-
-// Window setting for request desktop site. When enabled, we will request
-// mobile site if the window is narrow.
-inline constexpr char kDesktopSiteWindowSettingEnabled[] =
-    "desktop_site.window_setting";
-#endif
 
 }  // namespace prefs
 

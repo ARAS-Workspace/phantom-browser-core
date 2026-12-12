@@ -47,8 +47,6 @@ DEFINE_USER_DATA(DownloadToolbarUIController);
 #include "components/autofill/content/browser/content_autofill_client.h"
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "components/safe_browsing/core/common/safe_browsing_policy_handler.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "content/public/browser/browser_thread.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -673,7 +671,7 @@ void DownloadToolbarUIController::UpdateIcon() {
       is_icon_active ? kColorDownloadToolbarButtonActive
                      : kColorDownloadToolbarButtonInactive);
   bool is_touch_mode = ui::TouchUiController::Get()->touch_ui();
-  if (state_ == IconState::kProgress || state_ == IconState::kDeepScanning ||
+  if (state_ == IconState::kProgress ||
       state_ == IconState::kContentCheckPending) {
     new_icon = is_touch_mode ? &(features::IsRoundedIconsEnabled()
                                      ? kArrowDownwardAltIcon
@@ -1091,19 +1089,6 @@ void DownloadToolbarUIController::ShowIphPromo() {
     button->SetProperty(views::kElementIdentifierKey,
                         kToolbarDownloadButtonElementId);
   }
-  Profile* profile = browser_view_->GetProfile();
-  // Don't show IPH Promo if safe browsing level is set by policy.
-  if (safe_browsing::SafeBrowsingPolicyHandler::
-          IsSafeBrowsingProtectionLevelSetByPolicy(profile->GetPrefs())) {
-    return;
-  }
-  if (safe_browsing::GetSafeBrowsingState(*profile->GetPrefs()) ==
-          safe_browsing::SafeBrowsingState::STANDARD_PROTECTION &&
-      !profile->IsOffTheRecord()) {
-    BrowserUserEducationInterface::From(browser_view_->browser())
-        ->MaybeShowFeaturePromo(
-            feature_engagement::kIPHDownloadEsbPromoFeature);
-  }
 #endif
 }
 
@@ -1176,8 +1161,7 @@ void DownloadToolbarUIController::CloseAutofillPopup() {
 }
 
 bool DownloadToolbarUIController::ShouldShowScanningAnimation() const {
-  return !is_dormant_ && (state_ == IconState::kDeepScanning ||
-                          state_ == IconState::kContentCheckPending ||
+  return !is_dormant_ && (state_ == IconState::kContentCheckPending ||
                           !progress_info_.progress_certain);
 }
 

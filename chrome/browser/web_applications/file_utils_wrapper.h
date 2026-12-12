@@ -13,12 +13,6 @@
 #include "base/memory/ref_counted.h"
 #include "build/build_config.h"
 
-// Include this to avoid conflicts with CreateDirectory Win macro.
-// It converts CreateDirectory into CreateDirectoryW.
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_types.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace base {
 class FilePath;
 }

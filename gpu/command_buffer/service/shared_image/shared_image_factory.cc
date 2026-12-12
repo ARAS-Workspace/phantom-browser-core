@@ -14,7 +14,6 @@
 #include "base/strings/string_split.h"
 #include "base/trace_event/memory_dump_manager.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
 #include "gpu/command_buffer/common/shared_image_trace_utils.h"
@@ -56,12 +55,8 @@
 #include "gpu/command_buffer/service/shared_image/angle_vulkan_image_backing_factory.h"
 #include "gpu/vulkan/vulkan_device_queue.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 #include "gpu/command_buffer/service/shared_image/external_vk_image_backing_factory.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include <vulkan/vulkan_android.h>
 #endif
 
 #endif  // BUILDFLAG(ENABLE_VULKAN)
@@ -77,31 +72,12 @@
 #include "gpu/command_buffer/service/shared_image/iosurface_image_backing_factory.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "gpu/command_buffer/service/dxgi_shared_handle_manager.h"
-#include "gpu/command_buffer/service/shared_image/d3d_image_backing_factory.h"
-#include "gpu/command_buffer/service/shared_image/dcomp_image_backing_factory.h"
-#include "ui/gl/direct_composition_support.h"
-#include "ui/gl/gl_angle_util_win.h"
-#endif  // BUILDFLAG(IS_WIN)
 
-#if BUILDFLAG(IS_FUCHSIA)
-#include <lib/zx/channel.h>
-#include "gpu/vulkan/vulkan_device_queue.h"
-#include "gpu/vulkan/vulkan_implementation.h"
-#endif  // BUILDFLAG(IS_FUCHSIA)
-
-#if BUILDFLAG(IS_ANDROID)
-#include "gpu/command_buffer/service/shared_image/ahardwarebuffer_image_backing_factory.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(USE_DAWN)
 #include "gpu/command_buffer/service/shared_image/dawn_image_backing_factory.h"
 #endif  // BUILDFLAG(USE_DAWN)
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #include "base/feature_list.h"
 
@@ -124,16 +100,8 @@ const char* GmbTypeToString(gfx::GpuMemoryBufferType type) {
     case gfx::IO_SURFACE_BUFFER:
       return "platform";
 #endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_LINUX)
     case gfx::NATIVE_PIXMAP:
-      return "platform";
-#endif
-#if BUILDFLAG(IS_WIN)
-    case gfx::DXGI_SHARED_HANDLE:
-      return "platform";
-#endif
-#if BUILDFLAG(IS_ANDROID)
-    case gfx::ANDROID_HARDWARE_BUFFER:
       return "platform";
 #endif
   }
@@ -143,12 +111,8 @@ const char* GmbTypeToString(gfx::GpuMemoryBufferType type) {
 gfx::GpuMemoryBufferType GetNativeBufferType() {
 #if BUILDFLAG(IS_APPLE)
   return gfx::GpuMemoryBufferType::IO_SURFACE_BUFFER;
-#elif BUILDFLAG(IS_ANDROID)
-  return gfx::GpuMemoryBufferType::ANDROID_HARDWARE_BUFFER;
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA)
+#elif BUILDFLAG(IS_LINUX)
   return gfx::GpuMemoryBufferType::NATIVE_PIXMAP;
-#elif BUILDFLAG(IS_WIN)
-  return gfx::GpuMemoryBufferType::DXGI_SHARED_HANDLE;
 #else
   return gfx::GpuMemoryBufferType::EMPTY_BUFFER;
 #endif
@@ -221,9 +185,7 @@ SharedImageFactory::SharedImageFactory(
   bool use_gl =
       !is_for_display_compositor_ || gr_context_type_ == GrContextType::kGL;
   if (use_gl) {
-    // On Windows readback is slower with GLTextureImageBacking than
-    // D3DImageBacking so prefer D3DImageBacking for software GMBs.
-    bool supports_cpu_upload = !BUILDFLAG(IS_WIN);
+    bool supports_cpu_upload = true;
     auto gl_texture_backing_factory =
         std::make_unique<GLTextureImageBackingFactory>(
             gpu_preferences_, workarounds_, feature_info.get(),
@@ -231,36 +193,6 @@ SharedImageFactory::SharedImageFactory(
     factories_.push_back(std::move(gl_texture_backing_factory));
   }
 
-#if BUILDFLAG(IS_WIN)
-  if (gl::DirectCompositionSupported()) {
-    factories_.push_back(
-        std::make_unique<DCompImageBackingFactory>(context_state_));
-  }
-  // WebNN requires use of shared images for WebGPUInterop.
-  const bool is_webnn_feature_enabled =
-      (gpu_feature_info.status_values[GPU_FEATURE_TYPE_WEBNN] ==
-       kGpuFeatureStatusEnabled);
-
-  const bool enable_webnn_only_d3d_factory =
-      is_webnn_feature_enabled && !IsD3DSharedImageSupported();
-
-  if (IsD3DSharedImageSupported() || enable_webnn_only_d3d_factory) {
-    auto d3d_factory = std::make_unique<D3DImageBackingFactory>(
-        context_state_->GetD3D11Device(),
-        shared_image_manager_->dxgi_shared_handle_manager(),
-        context_state_->GetGLFormatCaps(), workarounds_,
-        enable_webnn_only_d3d_factory);
-    factories_.push_back(std::move(d3d_factory));
-  }
-  {
-    auto gl_texture_backing_factory =
-        std::make_unique<GLTextureImageBackingFactory>(
-            gpu_preferences_, workarounds_, feature_info.get(),
-            context_state_->progress_reporter(),
-            /*supports_cpu_upload=*/true);
-    factories_.push_back(std::move(gl_texture_backing_factory));
-  }
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(ENABLE_VULKAN)
   // If Chrome and ANGLE are sharing the same vulkan device queue, AngleVulkan
@@ -272,15 +204,6 @@ SharedImageFactory::SharedImageFactory(
     factories_.push_back(std::move(factory));
   }
 
-#if BUILDFLAG(IS_WIN)
-  if (gr_context_type_ == GrContextType::kVulkan) {
-    auto external_vk_image_factory =
-        std::make_unique<ExternalVkImageBackingFactory>(
-            context_state_,
-            gpu_preferences_.enable_webgpu_on_vk_via_gl_interop);
-    factories_.push_back(std::move(external_vk_image_factory));
-  }
-#endif  // BUILDFLAG(IS_WIN)
 #endif  // BUILDFLAG(ENABLE_VULKAN)
 
   // Create EGLImageBackingFactory if egl images are supported. Note that the
@@ -296,24 +219,7 @@ SharedImageFactory::SharedImageFactory(
     factories_.push_back(std::move(egl_backing_factory));
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  bool is_ahb_supported = true;
-  if (gr_context_type_ == GrContextType::kVulkan) {
-    const auto& enabled_extensions = context_state_->vk_context_provider()
-                                         ->GetDeviceQueue()
-                                         ->enabled_extensions();
-    is_ahb_supported = gfx::HasExtension(
-        enabled_extensions,
-        VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME);
-  }
-  if (is_ahb_supported) {
-    auto ahb_factory = std::make_unique<AHardwareBufferImageBackingFactory>(
-        feature_info.get(), gpu_preferences_,
-        context_state_->vk_context_provider());
-    ahb_factory_ = ahb_factory.get();
-    factories_.push_back(std::move(ahb_factory));
-  }
-#elif BUILDFLAG(IS_OZONE)
+#if BUILDFLAG(IS_OZONE)
   // For all Ozone platforms - Desktop Linux, ChromeOS, Fuchsia, CastOS.
   if (ui::OzonePlatform::GetInstance()
           ->GetPlatformRuntimeProperties()
@@ -323,7 +229,7 @@ SharedImageFactory::SharedImageFactory(
     factories_.push_back(std::move(ozone_factory));
   }
 
-#if BUILDFLAG(ENABLE_VULKAN) && (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_FUCHSIA))
+#if BUILDFLAG(ENABLE_VULKAN) && BUILDFLAG(IS_LINUX)
   if (gr_context_type_ == GrContextType::kVulkan
 #if BUILDFLAG(USE_WEBGPU_ON_VULKAN_VIA_GL_INTEROP)
       /* We support GL context for WebGPU gl-vulkan interop (on linux).*/
@@ -336,8 +242,7 @@ SharedImageFactory::SharedImageFactory(
             gpu_preferences_.enable_webgpu_on_vk_via_gl_interop);
     factories_.push_back(std::move(external_vk_image_factory));
   }
-#endif  // BUILDFLAG(ENABLE_VULKAN) && (BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_FUCHSIA))
+#endif  // BUILDFLAG(ENABLE_VULKAN) && BUILDFLAG(IS_LINUX)
 #endif  // BUILDFLAG(IS_OZONE)
 
 #if BUILDFLAG(IS_APPLE)
@@ -440,50 +345,9 @@ bool SharedImageFactory::IsNativeBufferSupported(
       return false;
   }
   NOTREACHED();
-#elif BUILDFLAG(IS_ANDROID)
-  switch (usage) {
-    case gfx::BufferUsage::GPU_READ:
-    case gfx::BufferUsage::SCANOUT:
-      return format == viz::SinglePlaneFormat::kRGBA_8888 ||
-             format == viz::SinglePlaneFormat::kRGBX_8888 ||
-             format == viz::SinglePlaneFormat::kBGR_565;
-    case gfx::BufferUsage::SCANOUT_CPU_READ_WRITE:
-    case gfx::BufferUsage::GPU_READ_CPU_READ_WRITE:
-    case gfx::BufferUsage::SCANOUT_VDA_WRITE:
-    case gfx::BufferUsage::PROTECTED_SCANOUT:
-    case gfx::BufferUsage::PROTECTED_SCANOUT_VDA_WRITE:
-    case gfx::BufferUsage::SCANOUT_CAMERA_READ_WRITE:
-    case gfx::BufferUsage::CAMERA_AND_CPU_READ_WRITE:
-    case gfx::BufferUsage::SCANOUT_VEA_CPU_READ:
-    case gfx::BufferUsage::VEA_READ_CAMERA_AND_CPU_READ_WRITE:
-    case gfx::BufferUsage::SCANOUT_FRONT_RENDERING:
-      return false;
-  }
-  NOTREACHED();
 #elif BUILDFLAG(IS_OZONE)
   return ui::OzonePlatform::GetInstance()->IsNativePixmapConfigSupported(format,
                                                                          usage);
-#elif BUILDFLAG(IS_WIN)
-  switch (usage) {
-    case gfx::BufferUsage::GPU_READ:
-    case gfx::BufferUsage::SCANOUT:
-      return format == viz::SinglePlaneFormat::kRGBA_8888 ||
-             format == viz::SinglePlaneFormat::kRGBX_8888 ||
-             format == viz::SinglePlaneFormat::kBGRA_8888 ||
-             format == viz::SinglePlaneFormat::kBGRX_8888;
-    case gfx::BufferUsage::SCANOUT_CPU_READ_WRITE:
-    case gfx::BufferUsage::GPU_READ_CPU_READ_WRITE:
-    case gfx::BufferUsage::SCANOUT_VDA_WRITE:
-    case gfx::BufferUsage::PROTECTED_SCANOUT:
-    case gfx::BufferUsage::PROTECTED_SCANOUT_VDA_WRITE:
-    case gfx::BufferUsage::SCANOUT_CAMERA_READ_WRITE:
-    case gfx::BufferUsage::CAMERA_AND_CPU_READ_WRITE:
-    case gfx::BufferUsage::SCANOUT_VEA_CPU_READ:
-    case gfx::BufferUsage::VEA_READ_CAMERA_AND_CPU_READ_WRITE:
-    case gfx::BufferUsage::SCANOUT_FRONT_RENDERING:
-      return false;
-  }
-  NOTREACHED();
 #else
   return false;
 #endif
@@ -628,12 +492,6 @@ bool SharedImageFactory::CreateSharedImage(
   bool use_compound = false;
   std::unique_ptr<SharedImageBacking> backing;
   SharedImageBackingFactory* factory = nullptr;
-#if BUILDFLAG(IS_ANDROID)
-  if (ahb_factory_ &&
-      ahb_factory_->IsSupportedForMappableBuffer(usage, format, gmb_type)) {
-    factory = ahb_factory_;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
   if (!factory) {
     factory = GetFactoryByUsage(usage, format, size, /*pixel_data=*/{},
                                 gmb_type, /*stream=*/std::nullopt,
@@ -702,34 +560,7 @@ void SharedImageFactory::DestroyAllSharedImages(bool have_context) {
   shared_images_.clear();
 }
 
-#if BUILDFLAG(IS_WIN)
-bool SharedImageFactory::IsD3DSharedImageSupported() const {
-  if (!context_state_) {
-    return false;
-  }
 
-  return D3DImageBackingFactory::IsD3DSharedImageSupported(
-      context_state_->GetD3D11Device().Get(), gpu_preferences_);
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_FUCHSIA)
-void SharedImageFactory::RegisterSysmemBufferCollection(
-    zx::eventpair service_handle,
-    zx::channel sysmem_token,
-    const viz::SharedImageFormat& format,
-    gfx::BufferUsage usage,
-    bool register_with_image_pipe) {
-  auto* vulkan_context_provider = context_state_->vk_context_provider();
-  VkDevice device =
-      vulkan_context_provider->GetDeviceQueue()->GetVulkanDevice();
-  DCHECK(device != VK_NULL_HANDLE);
-  vulkan_context_provider->GetVulkanImplementation()
-      ->RegisterSysmemBufferCollection(
-          device, std::move(service_handle), std::move(sysmem_token), format,
-          usage, gfx::Size(), 0, register_with_image_pipe);
-}
-#endif  // BUILDFLAG(IS_FUCHSIA)
 
 bool SharedImageFactory::CopyToGpuMemoryBuffer(const Mailbox& mailbox) {
   auto* shared_image = GetFactoryRef(mailbox);
@@ -740,7 +571,6 @@ bool SharedImageFactory::CopyToGpuMemoryBuffer(const Mailbox& mailbox) {
   return shared_image->CopyToGpuMemoryBuffer();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 gfx::GpuMemoryBufferHandle
 SharedImageFactory::CreateNativeGpuMemoryBufferHandle(
     const gfx::Size& size,
@@ -757,37 +587,13 @@ SharedImageFactory::CreateNativeGpuMemoryBufferHandle(
       shared_image_manager_->io_runner(), size, format, usage);
 #endif
 }
-#endif
 
 bool SharedImageFactory::CopyNativeBufferToSharedMemoryAsync(
     gfx::GpuMemoryBufferHandle buffer_handle,
     base::UnsafeSharedMemoryRegion shared_memory) {
-#if BUILDFLAG(IS_WIN)
-  return D3DImageBackingFactory::CopyNativeBufferToSharedMemoryAsync(
-      std::move(buffer_handle), std::move(shared_memory));
-#elif BUILDFLAG(IS_ANDROID)
-  return AHardwareBufferImageBackingFactory::
-      CopyNativeBufferToSharedMemoryAsync(std::move(buffer_handle),
-                                          std::move(shared_memory));
-#else
   return false;
-#endif
 }
 
-#if BUILDFLAG(IS_WIN)
-bool SharedImageFactory::CopyToGpuMemoryBufferAsync(
-    const Mailbox& mailbox,
-    base::OnceCallback<void(bool)> callback) {
-  auto* shared_image = GetFactoryRef(mailbox);
-  if (!shared_image) {
-    DLOG(ERROR)
-        << "CopyToGpuMemoryBufferAsync: Could not find shared image mailbox";
-    return false;
-  }
-  shared_image->CopyToGpuMemoryBufferAsync(std::move(callback));
-  return true;
-}
-#endif
 
 bool SharedImageFactory::GetGpuMemoryBufferHandleInfo(
     const Mailbox& mailbox,
@@ -833,11 +639,6 @@ gpu::SharedImageCapabilities SharedImageFactory::MakeCapabilities() {
   shared_image_caps.supports_scanout_shared_images =
       shared_image_manager_->SupportsScanoutImages();
 
-#if BUILDFLAG(IS_WIN)
-  // Scanout for software video frames is supported on Windows except on D3D9.
-  shared_image_caps.supports_scanout_shared_images_for_software_video_frames =
-      gl::QueryD3D11DeviceObjectFromANGLE();
-#endif
 
   const bool is_angle_metal =
       gl::GetGLImplementation() == gl::kGLImplementationEGLANGLE &&
@@ -890,13 +691,6 @@ gpu::SharedImageCapabilities SharedImageFactory::MakeCapabilities() {
       texture_target_for_io_surfaces_;
 #endif
 
-#if BUILDFLAG(IS_WIN)
-  shared_image_caps.shared_image_d3d = IsD3DSharedImageSupported();
-  shared_image_caps.shared_image_swap_chain =
-      shared_image_caps.shared_image_d3d &&
-      D3DImageBackingFactory::IsSwapChainSupported(
-          gpu_preferences_, context_state_->dawn_context_provider());
-#endif  // BUILDFLAG(IS_WIN)
 
   return shared_image_caps;
 }
@@ -1024,13 +818,6 @@ void SharedImageFactory::LogGetFactoryFailed(gpu::SharedImageUsageSet usage,
              << ", size: " << size.ToString()
              << ", debug_label: " << debug_label;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Do not dump crash reports for Reven ChromeOS boards.
-  auto* command_line = base::CommandLine::ForCurrentProcess();
-  if (command_line->HasSwitch(ash::switches::kRevenBranding)) {
-    return;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   std::string new_debug_label = debug_label;
   // Get the debug label with Process Id for filtering crash reports by label as
@@ -1039,15 +826,6 @@ void SharedImageFactory::LogGetFactoryFailed(gpu::SharedImageUsageSet usage,
     auto parts = base::RSplitStringOnce(debug_label, '_');
     new_debug_label = parts->first;
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/423037052): Handle offscreen canvas case for WebView where
-  // we fail to find a shared image factory.
-  // Suppress crashes due to this client for now.
-  if (new_debug_label.find("CanvasResourceRasterGmb") != std::string::npos) {
-    return;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_LINUX)
   // VizBufferQueue with Vulkan enabled over command-line for Linux does not
@@ -1058,15 +836,6 @@ void SharedImageFactory::LogGetFactoryFailed(gpu::SharedImageUsageSet usage,
   }
 #endif  // BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_WIN)
-  // Suppress dumps for LayerTreeHostUIResourceBitmap for kNone GrContextType
-  // on Windows.
-  if (context_state_->gr_context_type() == GrContextType::kNone &&
-      new_debug_label.find("LayerTreeHostUIResourceBitmap") !=
-          std::string::npos) {
-    return;
-  }
-#endif  // BUILDFLAG(IS_WIN)
 
   SCOPED_CRASH_KEY_STRING64("SIFactory", "DebugLabel", new_debug_label);
   SCOPED_CRASH_KEY_STRING64("SIFactory", "Format", format.ToString());
@@ -1209,14 +978,6 @@ std::unique_ptr<RasterImageRepresentation>
 SharedImageRepresentationFactory::ProduceRaster(const Mailbox& mailbox) {
   return manager_->ProduceRaster(mailbox, memory_type_tracker_.get());
 }
-
-#if BUILDFLAG(IS_ANDROID)
-std::unique_ptr<LegacyOverlayImageRepresentation>
-SharedImageRepresentationFactory::ProduceLegacyOverlay(
-    const gpu::Mailbox& mailbox) {
-  return manager_->ProduceLegacyOverlay(mailbox, memory_type_tracker_.get());
-}
-#endif
 
 #if BUILDFLAG(ENABLE_VULKAN) && BUILDFLAG(IS_OZONE)
 std::unique_ptr<VulkanImageRepresentation>

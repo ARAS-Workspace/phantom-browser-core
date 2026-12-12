@@ -33,8 +33,6 @@
 class AppInfoDialogViewsTest;
 class AuthenticatorRequestDialogView;
 class BatchUploadDialogView;
-class BluetoothDeviceCredentialsView;
-class BluetoothDevicePairConfirmView;
 class BookmarkEditorView;
 class BruschettaInstallerView;
 class CaretBrowsingDialogDelegate;
@@ -44,7 +42,6 @@ class ConfirmBubbleViews;
 class ConstrainedWindowTestDialog;
 class CreateChromeApplicationShortcutView;
 class CreateShortcutConfirmationView;
-class CredentialLeakDialogView;
 class CryptoModulePasswordDialogView;
 class DeprecatedAppsDialogView;
 class DesktopMediaPickerDialogView;
@@ -134,26 +131,13 @@ namespace glic {
 class GlicFreDialogView;
 }
 
-namespace payments {
-class PaymentRequestDialogView;
-class SecurePaymentConfirmationDialogView;
-}  // namespace payments
-
 namespace policy {
-class EnterpriseStartupDialogView;
-class IdleDialogView;
 class PolicyDialogBase;
 }  // namespace policy
 
 namespace remoting {
 class MessageBoxCore;
 }
-
-namespace safe_browsing {
-class PasswordReuseModalWarningDialog;
-class PromptForScanningModalDialog;
-class TailoredSecurityUnconsentedModal;
-}  // namespace safe_browsing
 
 namespace task_manager {
 class TaskManagerView;
@@ -713,8 +697,6 @@ class VIEWS_EXPORT DialogDelegateView : public DialogDelegate, public View {
   friend class ::AppInfoDialogViewsTest;
   friend class ::AuthenticatorRequestDialogView;
   friend class ::BatchUploadDialogView;
-  friend class ::BluetoothDeviceCredentialsView;
-  friend class ::BluetoothDevicePairConfirmView;
   friend class ::BookmarkEditorView;
   friend class ::BruschettaInstallerView;
   friend class ::CaretBrowsingDialogDelegate;
@@ -724,7 +706,6 @@ class VIEWS_EXPORT DialogDelegateView : public DialogDelegate, public View {
   friend class ::ConstrainedWindowTestDialog;
   friend class ::CreateChromeApplicationShortcutView;
   friend class ::CreateShortcutConfirmationView;
-  friend class ::CredentialLeakDialogView;
   friend class ::CryptoModulePasswordDialogView;
   friend class ::DeprecatedAppsDialogView;
   friend class ::DesktopMediaPickerDialogView;
@@ -788,16 +769,8 @@ class VIEWS_EXPORT DialogDelegateView : public DialogDelegate, public View {
   friend class ::autofill::payments::PaymentsWindowUserConsentDialogView;
   friend class ::autofill::payments::SelectBnplIssuerDialog;
   friend class ::extensions::SecurityDialogTrackerTest;
-  friend class ::glic::GlicFreDialogView;
-  friend class ::payments::PaymentRequestDialogView;
-  friend class ::payments::SecurePaymentConfirmationDialogView;
-  friend class ::policy::EnterpriseStartupDialogView;
-  friend class ::policy::IdleDialogView;
   friend class ::policy::PolicyDialogBase;
   friend class ::remoting::MessageBoxCore;
-  friend class ::safe_browsing::PasswordReuseModalWarningDialog;
-  friend class ::safe_browsing::PromptForScanningModalDialog;
-  friend class ::safe_browsing::TailoredSecurityUnconsentedModal;
   friend class ::task_manager::TaskManagerView;
   friend class DialogClientViewTestDelegate;
   friend class InitialFocusTestDialog;

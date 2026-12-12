@@ -18,7 +18,6 @@
 #include "components/page_load_metrics/browser/page_load_metrics_test_waiter.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
-#include "components/subresource_filter/core/common/activation_scope.h"
 #include "components/subresource_filter/core/common/common_features.h"
 #include "components/subresource_filter/core/common/test_ruleset_utils.h"
 #include "components/subresource_filter/core/mojom/subresource_filter.mojom.h"
@@ -728,32 +727,6 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     DownloadFramePolicyBrowserTest_UpdateIframeSandboxFlags,
     ::testing::Combine(::testing::Bool(), ::testing::Bool()));
-
-// Download gets blocked when LoadPolicy is DISALLOW for the navigation to
-// download. This test is technically unrelated to policy on frame, but stays
-// here for convenience.
-IN_PROC_BROWSER_TEST_F(DownloadFramePolicyBrowserTest,
-                       SubframeNavigationDownloadBlockedByLoadPolicy) {
-  ResetConfiguration(subresource_filter::Configuration(
-      subresource_filter::mojom::ActivationLevel::kEnabled,
-      subresource_filter::ActivationScope::ALL_SITES));
-  InitializeHistogramTesterAndWebFeatureWaiter();
-  SetNumDownloadsExpectation(0);
-  InitializeOneSubframeSetup(SandboxOption::kNotSandboxed,
-                             false /* is_ad_frame */,
-                             false /* is_cross_origin */);
-
-  content::TestNavigationObserver navigation_observer(web_contents());
-  TriggerDownloadSameFrame(GetSubframeRfh(), DownloadSource::kNavigation,
-                           false /* initiate_with_gesture */, "disallow.zip");
-  navigation_observer.Wait();
-
-  GetHistogramTester()->ExpectBucketCount(
-      "Blink.UseCounter.Features",
-      blink::mojom::WebFeature::kDownloadPrePolicyCheck, 0);
-
-  CheckNumDownloadsExpectation();
-}
 
 IN_PROC_BROWSER_TEST_F(DownloadFramePolicyBrowserTest,
                        PopUpDownload_RecordsUseCounterAgainstInitiator) {

@@ -35,8 +35,6 @@ class ChromePrefServiceFactoryTestBase : public testing::Test {
         profile_->GetPath(), /*validation_delegate=*/mojo::NullRemote(),
         /*policy_service=*/
         g_browser_process->browser_policy_connector()->GetPolicyService(),
-        /*supervised_user_settings=*/nullptr,
-        g_browser_process->device_parental_controls(),
         /*extension_prefs=*/nullptr, pref_registry_,
         /*connector=*/g_browser_process->browser_policy_connector(),
         /*async=*/true, task_environment_.GetMainThreadTaskRunner().get(),
@@ -95,23 +93,5 @@ TEST_F(ChromePrefServiceFactoryTamperedPrefTest,
 
   EXPECT_TRUE(chrome_prefs::GetTamperedPrefList(profile_.get()).empty());
 }
-
-#if BUILDFLAG(IS_ANDROID)
-
-TEST_F(ChromePrefServiceFactoryTestBase, ShouldRemoveAccountPrefsFile) {
-  // Simulate a pre-existing account preferences file.
-  ASSERT_TRUE(base::WriteFile(AccountPreferencesFilePath(), "{}"));
-
-  BuildPrefService();
-  // Wait for the posted task on the IO thread to delete the file finish.
-  base::RunLoop run_loop;
-  content::GetIOThreadTaskRunner()->PostTask(FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-
-  // Account prefs file should have been removed.
-  EXPECT_FALSE(base::PathExists(AccountPreferencesFilePath()));
-}
-
-#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace

@@ -15,14 +15,10 @@
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
-#include "components/contextual_tasks/public/ai_thread_data_type_controller.h"
-#include "components/supervised_user/core/common/buildflags.h"
 #include "components/sync/base/data_type.h"
 
-class AimEligibilityService;
 class GoogleGroupsManager;
 class PrefService;
-class SharingMessageBridge;
 class TemplateURLService;
 
 namespace account_settings {
@@ -66,35 +62,9 @@ namespace history {
 class HistoryService;
 }  // namespace history
 
-namespace notebooks {
-class NotebooksService;
-}  // namespace notebooks
-
-namespace password_manager {
-class PasswordReceiverService;
-class PasswordSenderService;
-class PasswordStoreInterface;
-}  // namespace password_manager
-
-namespace reading_list {
-class DualReadingListModel;
-}  // namespace reading_list
-
-namespace send_tab_to_self {
-class SendTabToSelfSyncService;
-}  // namespace send_tab_to_self
-
 namespace signin {
 class IdentityManager;
 }  // namespace signin
-
-namespace skills {
-class SkillsService;
-}  // namespace skills
-
-namespace supervised_user {
-class FamilyLinkSettingsService;
-}  // namespace supervised_user
 
 namespace sync_bookmarks {
 class BookmarkSyncService;
@@ -107,10 +77,6 @@ class PrefServiceSyncable;
 namespace sync_sessions {
 class SessionSyncService;
 }  // namespace sync_sessions
-
-namespace sync_tab_context {
-class TabContextSyncService;
-}  // namespace sync_tab_context
 
 namespace syncer {
 class DeviceInfoSyncService;
@@ -156,7 +122,6 @@ class CommonControllerBuilder {
           web_data_service_on_disk,
       const scoped_refptr<autofill::AutofillWebDataService>&
           web_data_service_in_memory);
-  void SetAimEligibilityService(AimEligibilityService* aim_eligibility_service);
   void SetBookmarkModel(bookmarks::BookmarkModel* bookmark_model);
   void SetBookmarkSyncService(
       sync_bookmarks::BookmarkSyncService*
@@ -165,8 +130,6 @@ class CommonControllerBuilder {
   void SetConsentAuditor(consent_auditor::ConsentAuditor* consent_auditor);
   void SetCollaborationService(
       collaboration::CollaborationService* collaboration_service);
-  void SetContextualTasksService(
-      contextual_tasks::ContextualTasksService* contextual_tasks_service);
   void SetPersonalCollaborationDataService(
       data_sharing::personal_collaboration_data::
           PersonalCollaborationDataService*
@@ -181,39 +144,14 @@ class CommonControllerBuilder {
   void SetIdentityManager(signin::IdentityManager* identity_manager);
   void SetDataTypeStoreService(
       syncer::DataTypeStoreService* data_type_store_service);
-  void SetSkillsService(skills::SkillsService* skills_service);
-  void SetNotebooksService(notebooks::NotebooksService* notebooks_service);
 
-#if !BUILDFLAG(IS_ANDROID)
   void SetPasskeyModel(webauthn::PasskeyModel* passkey_model);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-  void SetPasswordReceiverService(
-      password_manager::PasswordReceiverService* password_receiver_service);
-  void SetPasswordSenderService(
-      password_manager::PasswordSenderService* password_sender_service);
-  void SetPasswordStore(
-      const scoped_refptr<password_manager::PasswordStoreInterface>&
-          profile_password_store,
-      const scoped_refptr<password_manager::PasswordStoreInterface>&
-          account_password_store);
   void SetPrefService(PrefService* pref_service);
   void SetPrefServiceSyncable(
       sync_preferences::PrefServiceSyncable* pref_service_syncable);
-  void SetDualReadingListModel(
-      reading_list::DualReadingListModel* dual_reading_list_model);
-  void SetSendTabToSelfSyncService(send_tab_to_self::SendTabToSelfSyncService*
-                                       send_tab_to_self_sync_service);
   void SetSessionSyncService(
       sync_sessions::SessionSyncService* session_sync_service);
-  void SetTabContextSyncService(
-      sync_tab_context::TabContextSyncService* tab_context_sync_service);
-  void SetSharingMessageBridge(SharingMessageBridge* sharing_message_bridge);
-
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-  void SetFamilyLinkSettingsService(
-      supervised_user::FamilyLinkSettingsService* family_link_settings_service);
-#endif  // BUILDFLAG(ENABLE_SUPERVISED_USERS)
 
   void SetTabGroupSyncService(
       tab_groups::TabGroupSyncService* tab_group_sync_service);
@@ -244,11 +182,9 @@ class CommonControllerBuilder {
   std::unique_ptr<syncer::DataTypeController>
   CreateAutofillWalletOfferDataTypeController(
       syncer::SyncService* sync_service);
-#if !BUILDFLAG(IS_IOS)
   std::unique_ptr<syncer::DataTypeController>
   CreateAutofillWalletUsageDataTypeController(
       syncer::SyncService* sync_service);
-#endif
   std::unique_ptr<syncer::DataTypeController>
   CreateAutofillWalletCredentialDataTypeController(
       syncer::SyncService* sync_service);
@@ -263,14 +199,6 @@ class CommonControllerBuilder {
   std::unique_ptr<syncer::DataTypeController> CreateSessionsDataTypeController(
       syncer::SyncService* sync_service);
   std::unique_ptr<syncer::DataTypeController>
-  CreatePasswordsDataTypeController();
-  std::unique_ptr<syncer::DataTypeController>
-  CreateIncomingPasswordSharingInvitationDataTypeController(
-      syncer::SyncService* sync_service);
-  std::unique_ptr<syncer::DataTypeController>
-  CreateOutgoingPasswordSharingInvitationDataTypeController(
-      syncer::SyncService* sync_service);
-  std::unique_ptr<syncer::DataTypeController>
   CreatePreferencesDataTypeController(version_info::Channel channel);
   std::unique_ptr<syncer::DataTypeController>
   CreatePriorityPreferencesDataTypeController(version_info::Channel channel);
@@ -279,21 +207,9 @@ class CommonControllerBuilder {
   std::unique_ptr<syncer::DataTypeController>
   CreateSharedTabGroupDataTypeController(syncer::SyncService* sync_service);
   std::unique_ptr<syncer::DataTypeController>
-  CreateEncryptedTabContextContainerDataTypeController(
-      syncer::SyncService* sync_service);
-  std::unique_ptr<syncer::DataTypeController>
-  CreateEncryptedTabContextItemDataTypeController(
-      syncer::SyncService* sync_service);
-  std::unique_ptr<syncer::DataTypeController>
-  CreateSharingMessageDataTypeController();
-  std::unique_ptr<syncer::DataTypeController>
-  CreateReadingListDataTypeController();
-  std::unique_ptr<syncer::DataTypeController>
   CreateSearchEnginesDataTypeController(version_info::Channel channel);
   std::unique_ptr<syncer::DataTypeController>
   CreateUserEventsDataTypeController(syncer::SyncService* sync_service);
-  std::unique_ptr<syncer::DataTypeController>
-  CreateSendTabToSelfDataTypeController();
   std::unique_ptr<syncer::DataTypeController>
   CreateUserConsentsDataTypeController();
   std::unique_ptr<syncer::DataTypeController>
@@ -308,27 +224,10 @@ class CommonControllerBuilder {
   std::unique_ptr<syncer::DataTypeController>
   CreateSharedCommentDataTypeController();
   std::unique_ptr<syncer::DataTypeController>
-  CreateAiThreadDataTypeController();
-  std::unique_ptr<syncer::DataTypeController>
-  CreateGeminiThreadDataTypeController();
-  std::unique_ptr<syncer::DataTypeController>
   CreateContextualTaskDataTypeController();
-  std::unique_ptr<syncer::DataTypeController>
-  CreateNotebookDataTypeController();
   std::unique_ptr<syncer::DataTypeController> CreateJourneyDataTypeController();
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-  std::unique_ptr<syncer::DataTypeController> CreateSkillDataTypeController(
-      syncer::SyncService* sync_service);
-#endif
-#if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<syncer::DataTypeController>
   CreateWebauthnCredentialDataTypeController(syncer::SyncService* sync_service);
-#endif
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-  std::unique_ptr<syncer::DataTypeController>
-  CreateFamilyLinkSettingsDataTypeController(syncer::SyncService* sync_service,
-                                             version_info::Channel channel);
-#endif
   std::unique_ptr<syncer::DataTypeController>
   CreateCollaborationGroupDataTypeController(syncer::SyncService* sync_service);
 
@@ -384,19 +283,11 @@ class CommonControllerBuilder {
   SafeOptional<raw_ptr<history::HistoryService>> history_service_;
   SafeOptional<raw_ptr<syncer::DataTypeStoreService>> data_type_store_service_;
   SafeOptional<raw_ptr<webauthn::PasskeyModel>> passkey_model_;
-  SafeOptional<raw_ptr<password_manager::PasswordReceiverService>>
-      password_receiver_service_;
-  SafeOptional<raw_ptr<password_manager::PasswordSenderService>>
-      password_sender_service_;
   SafeOptional<raw_ptr<PrefService>> pref_service_;
   SafeOptional<raw_ptr<sync_preferences::PrefServiceSyncable>>
       pref_service_syncable_;
   SafeOptional<raw_ptr<sync_sessions::SessionSyncService>>
       session_sync_service_;
-  SafeOptional<raw_ptr<reading_list::DualReadingListModel>>
-      dual_reading_list_model_;
-  SafeOptional<raw_ptr<send_tab_to_self::SendTabToSelfSyncService>>
-      send_tab_to_self_sync_service_;
   SafeOptional<raw_ptr<syncer::UserEventService>> user_event_service_;
   SafeOptional<scoped_refptr<base::SequencedTaskRunner>>
       autofill_web_data_ui_thread_;
@@ -404,34 +295,20 @@ class CommonControllerBuilder {
       profile_autofill_web_data_service_;
   SafeOptional<scoped_refptr<autofill::AutofillWebDataService>>
       account_autofill_web_data_service_;
-  SafeOptional<raw_ptr<AimEligibilityService>> aim_eligibility_service_;
-  SafeOptional<scoped_refptr<password_manager::PasswordStoreInterface>>
-      profile_password_store_;
-  SafeOptional<scoped_refptr<password_manager::PasswordStoreInterface>>
-      account_password_store_;
   SafeOptional<raw_ptr<sync_bookmarks::BookmarkSyncService>>
       local_or_syncable_bookmark_sync_service_;
   SafeOptional<raw_ptr<sync_bookmarks::BookmarkSyncService>>
       account_bookmark_sync_service_;
   SafeOptional<raw_ptr<bookmarks::BookmarkModel>> bookmark_model_;
-  SafeOptional<raw_ptr<supervised_user::FamilyLinkSettingsService>>
-      family_link_settings_service_;
   SafeOptional<raw_ptr<collaboration::CollaborationService>>
       collaboration_service_;
-  SafeOptional<raw_ptr<contextual_tasks::ContextualTasksService>>
-      contextual_tasks_service_;
   SafeOptional<raw_ptr<data_sharing::personal_collaboration_data::
                            PersonalCollaborationDataService>>
       personal_collaboration_data_service_;
   SafeOptional<raw_ptr<data_sharing::DataSharingService>> data_sharing_service_;
-  SafeOptional<raw_ptr<SharingMessageBridge>> sharing_message_bridge_;
   SafeOptional<raw_ptr<tab_groups::TabGroupSyncService>>
       tab_group_sync_service_;
-  SafeOptional<raw_ptr<sync_tab_context::TabContextSyncService>>
-      tab_context_sync_service_;
   SafeOptional<raw_ptr<TemplateURLService>> template_url_service_;
-  SafeOptional<raw_ptr<skills::SkillsService>> skills_service_;
-  SafeOptional<raw_ptr<notebooks::NotebooksService>> notebooks_service_;
 };
 
 }  // namespace browser_sync

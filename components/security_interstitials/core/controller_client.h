@@ -19,9 +19,7 @@ class MetricsHelper;
 // Constants used to communicate with the JavaScript.
 extern const char kBoxChecked[];
 extern const char kDisplayCheckBox[];
-extern const char kDisplayEnhancedProtectionMessage[];
 extern const char kOptInLink[];
-extern const char kEnhancedProtectionMessage[];
 extern const char kPrivacyLinkHtml[];
 
 // These represent the commands sent from the interstitial JavaScript.
@@ -83,13 +81,6 @@ class ControllerClient {
   // Handle the user's reporting preferences.
   void SetReportingPreference(bool report);
 
-  void OpenExtendedReportingPrivacyPolicy(bool open_links_in_new_tab);
-  void OpenExtendedReportingWhitepaper(bool open_links_in_new_tab);
-
-  // Helper method which either opens a URL in a new tab or a the current tab
-  // based on the display options setting.
-  void OpenURL(bool open_links_in_new_tab, const GURL& url);
-
   // If available, open the operating system's date/time settings.
   virtual bool CanLaunchDateAndTimeSettings() = 0;
   virtual void LaunchDateAndTimeSettings() = 0;
@@ -115,22 +106,14 @@ class ControllerClient {
   // Reload the blocked page to see if it succeeds now.
   virtual void Reload() = 0;
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // Shows the platform-specific certificate viewer.
   virtual void ShowCertificateViewer() = 0;
-#endif
 
   MetricsHelper* metrics_helper() const;
 
   virtual void OpenUrlInCurrentTab(const GURL& url) = 0;
 
   virtual void OpenUrlInNewForegroundTab(const GURL& url) = 0;
-
-  virtual void OpenEnhancedProtectionSettings() = 0;
-
-#if BUILDFLAG(IS_ANDROID)
-  virtual void OpenAdvancedProtectionSettings() = 0;
-#endif  // BUILDFLAG(IS_ANDROID)
 
   virtual PrefService* GetPrefService() = 0;
 
@@ -139,10 +122,6 @@ class ControllerClient {
   // Returns true if the error page should display a message to account for the
   // fact that the user has seen the same error multiple times.
   virtual bool HasSeenRecurrentError();
-
-  GURL GetBaseHelpCenterUrl() const;
-
-  void SetBaseHelpCenterUrlForTesting(const GURL& test_url);
 
   // The following methods are for handling the new `_IN_NEW_TAB` commands.
   virtual void OpenHelpCenterInNewTab() {}
@@ -154,8 +133,6 @@ class ControllerClient {
 
  private:
   std::unique_ptr<MetricsHelper> metrics_helper_;
-  // Link to the help center.
-  GURL help_center_url_;
 };
 
 }  // namespace security_interstitials

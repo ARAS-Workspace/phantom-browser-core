@@ -5,8 +5,6 @@
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
-#include "chrome/browser/policy/cloud/user_policy_signin_service.h"
-#include "chrome/browser/policy/cloud/user_policy_signin_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -29,10 +27,8 @@
 namespace signin {
 
 namespace {
-#if !BUILDFLAG(IS_CHROMEOS)
 // Default timeout used to wait for account capabilities fetch.
 const int kMinorModeRestrictionsFetchDeadlineMs = 1000;
-#endif
 
 }  // namespace
 
@@ -111,12 +107,7 @@ BrowserWindowInterface* GetDesktopBrowser(content::WebUI* web_ui) {
 }
 
 base::TimeDelta GetMinorModeRestrictionsDeadline() {
-#if BUILDFLAG(IS_CHROMEOS)
-  // Not implemented for this platform.
-  NOTREACHED();
-#else
   return base::Milliseconds(kMinorModeRestrictionsFetchDeadlineMs);
-#endif
 }
 
 void SetInitializedModalHeight(BrowserWindowInterface* browser,
@@ -131,10 +122,7 @@ void SetInitializedModalHeight(BrowserWindowInterface* browser,
       static_cast<int>(height));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 void ClearProfileWithManagedAccounts(Profile* profile) {
-  policy::UserPolicySigninServiceFactory::GetForProfile(profile)
-      ->ShutdownCloudPolicyManager();
   enterprise_util::SetUserAcceptedAccountManagement(profile, false);
 
   auto* identity_manager = IdentityManagerFactory::GetForProfile(profile);
@@ -145,7 +133,6 @@ void ClearProfileWithManagedAccounts(Profile* profile) {
         signin_metrics::ProfileSignout::kAbortSignin);
   }
 }
-#endif
 
 std::string GetAccountPictureUrl(const AccountInfo& account_info) {
   std::optional<gfx::Image> avatar_image = account_info.GetAvatarImage();

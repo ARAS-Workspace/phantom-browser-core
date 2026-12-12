@@ -10,21 +10,13 @@
 #include "base/feature_list.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
-#include "components/content_settings/browser/page_specific_content_settings.h"
-#include "components/infobars/content/content_infobar_manager.h"
-#include "components/infobars/core/confirm_infobar_delegate.h"
-#include "components/infobars/core/infobar.h"
-#include "components/safe_browsing/core/browser/db/v4_protocol_manager_util.h"
 #include "components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.h"
 #include "components/subresource_filter/content/browser/content_subresource_filter_web_contents_helper.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
 #include "components/subresource_filter/content/browser/safe_browsing_ruleset_publisher.h"
-#include "components/subresource_filter/content/browser/subresource_filter_content_settings_manager.h"
 #include "components/subresource_filter/content/browser/subresource_filter_observer_test_utils.h"
-#include "components/subresource_filter/content/browser/subresource_filter_profile_context.h"
 #include "components/subresource_filter/content/browser/test_ruleset_publisher.h"
 #include "components/subresource_filter/core/common/activation_decision.h"
-#include "components/subresource_filter/core/common/activation_list.h"
 #include "components/subresource_filter/core/common/constants.h"
 #include "components/subresource_filter/core/common/test_ruleset_creator.h"
 #include "components/subresource_filter/core/common/test_ruleset_utils.h"
@@ -55,11 +47,6 @@ void SubresourceFilterTestHarness::SetUp() {
 
   // Set up prefs-related state needed by various tests.
   user_prefs::UserPrefs::Set(browser_context(), &pref_service_);
-
-  // Ensure correct features.
-  scoped_configuration_.ResetConfiguration(Configuration(
-      mojom::ActivationLevel::kEnabled, ActivationScope::ACTIVATION_LIST,
-      ActivationList::SUBRESOURCE_FILTER));
 
   // Set up the ruleset service.
   ASSERT_TRUE(ruleset_service_dir_.CreateUniqueTempDir());
@@ -95,13 +82,8 @@ void SubresourceFilterTestHarness::SetUp() {
 
   VerifiedRulesetDealer::Handle* dealer =
       ruleset_service_.get()->GetRulesetDealer();
-  throttle_manager_test_support_ =
-      std::make_unique<ThrottleManagerTestSupport>(web_contents());
-  database_manager_ = base::MakeRefCounted<FakeSafeBrowsingDatabaseManager>();
-  infobars::ContentInfoBarManager::CreateForWebContents(web_contents());
   ContentSubresourceFilterWebContentsHelper::CreateForWebContents(
-      web_contents(), throttle_manager_test_support_->profile_context(),
-      database_manager_, dealer);
+      web_contents(), dealer);
 
   // Setup the inserter to add subresource filter navigation throttles at the
   // start of navigations.
@@ -114,11 +96,6 @@ void SubresourceFilterTestHarness::SetUp() {
   NavigateAndCommit(GURL("https://example.first"));
 
   base::RunLoop().RunUntilIdle();
-#if BUILDFLAG(IS_ANDROID)
-  message_dispatcher_bridge_.SetMessagesEnabledForEmbedder(true);
-  messages::MessageDispatcherBridge::SetInstanceForTesting(
-      &message_dispatcher_bridge_);
-#endif
 }
 
 void SubresourceFilterTestHarness::TearDown() {
@@ -127,9 +104,6 @@ void SubresourceFilterTestHarness::TearDown() {
   ruleset_service_.reset();
 
   content::RenderViewHostTestHarness::TearDown();
-#if BUILDFLAG(IS_ANDROID)
-  messages::MessageDispatcherBridge::SetInstanceForTesting(nullptr);
-#endif
 }
 
 void SubresourceFilterTestHarness::InsertThrottle(
@@ -168,21 +142,6 @@ SubresourceFilterTestHarness::CreateAndNavigateDisallowedSubframe(
   auto* subframe =
       content::RenderFrameHostTester::For(parent)->AppendChild("subframe");
   return SimulateNavigateAndCommit(GURL(kDefaultDisallowedUrl), subframe);
-}
-
-void SubresourceFilterTestHarness::ConfigureAsSubresourceFilterOnlyURL(
-    const GURL& url) {
-  fake_safe_browsing_database()->AddBlocklistedUrl(
-      url, safe_browsing::SBThreatType::SB_THREAT_TYPE_SUBRESOURCE_FILTER);
-}
-
-void SubresourceFilterTestHarness::RemoveURLFromBlocklist(const GURL& url) {
-  fake_safe_browsing_database()->RemoveBlocklistedUrl(url);
-}
-
-SubresourceFilterContentSettingsManager*
-SubresourceFilterTestHarness::GetSettingsManager() {
-  return throttle_manager_test_support_->profile_context()->settings_manager();
 }
 
 void SubresourceFilterTestHarness::SetIsAdFrame(

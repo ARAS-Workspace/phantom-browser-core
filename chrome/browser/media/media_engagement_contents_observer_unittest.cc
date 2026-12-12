@@ -39,8 +39,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 
-// TODO(crbug.com/40099090) All these tests crash on Android
-#if !BUILDFLAG(IS_ANDROID)
 class MediaEngagementContentsObserverTest
     : public ChromeRenderViewHostTestHarness {
  public:
@@ -1241,5 +1239,3 @@ TEST_F(MediaEngagementContentsObserverFencedFrameTest,
   Navigate(url);
   EXPECT_EQ(0u, GetAudioContextPlayersCount());
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID)

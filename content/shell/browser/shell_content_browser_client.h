@@ -13,18 +13,11 @@
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 #include "content/public/browser/content_browser_client.h"
-#include "content/shell/browser/shell_speech_recognition_manager_delegate.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/network_context.mojom-forward.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
 
 class PrefService;
-
-#if BUILDFLAG(IS_IOS)
-namespace permissions {
-class BluetoothDelegateImpl;
-}
-#endif
 
 namespace content {
 class NavigationThrottleRegistry;
@@ -74,15 +67,11 @@ class ShellContentBrowserClient : public ContentBrowserClient {
       net::SSLCertRequestInfo* cert_request_info,
       net::ClientCertIdentityList client_certs,
       std::unique_ptr<ClientCertificateDelegate> delegate) override;
-  SpeechRecognitionManagerDelegate* CreateSpeechRecognitionManagerDelegate()
-      override;
   void OverrideWebPreferences(WebContents* web_contents,
                               SiteInstance& main_frame_site,
                               blink::web_pref::WebPreferences* prefs) override;
   std::unique_ptr<content::DevToolsManagerDelegate>
   CreateDevToolsManagerDelegate() override;
-  std::unique_ptr<DigitalIdentityProvider> CreateDigitalIdentityProvider()
-      override;
   void ExposeInterfacesToRenderer(
       service_manager::BinderRegistry* registry,
       blink::AssociatedInterfaceRegistry* associated_registry,
@@ -127,15 +116,12 @@ class ShellContentBrowserClient : public ContentBrowserClient {
       bool is_for_isolated_world,
       bool is_for_service_worker,
       network::mojom::URLLoaderFactoryParams* factory_params) override;
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
   void GetAdditionalMappedFilesForChildProcess(
       const base::CommandLine& command_line,
       int child_process_id,
       content::PosixFileDescriptorInfo* mappings) override;
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
-  device::GeolocationSystemPermissionManager*
-  GetGeolocationSystemPermissionManager() override;
+#endif  // BUILDFLAG(IS_LINUX)
   void OnNetworkServiceCreated(
       network::mojom::NetworkService* network_service) override;
   void ConfigureNetworkContextParams(
@@ -146,9 +132,6 @@ class ShellContentBrowserClient : public ContentBrowserClient {
       cert_verifier::mojom::CertVerifierCreationParams*
           cert_verifier_creation_params) override;
   std::vector<base::FilePath> GetNetworkContextsParentDirectory() override;
-#if BUILDFLAG(IS_IOS)
-  BluetoothDelegate* GetBluetoothDelegate() override;
-#endif
   void BindBrowserControlInterface(mojo::ScopedMessagePipeHandle pipe) override;
   void GetHyphenationDictionary(
       base::OnceCallback<void(const base::FilePath&)>) override;
@@ -194,11 +177,6 @@ class ShellContentBrowserClient : public ContentBrowserClient {
         create_throttles_for_navigation_callback;
   }
 
-#if BUILDFLAG(IS_IOS)
-  bool IsJITEnabled();
-  void SetJITEnabled(bool value);
-#endif
-
  protected:
   // Call this if CreateBrowserMainParts() is overridden in a subclass.
   void set_browser_main_parts(ShellBrowserMainParts* parts);
@@ -234,9 +212,6 @@ class ShellContentBrowserClient : public ContentBrowserClient {
       url_loader_factory_params_callback_;
   base::RepeatingCallback<void(NavigationThrottleRegistry&)>
       create_throttles_for_navigation_callback_;
-#if BUILDFLAG(IS_IOS)
-  std::unique_ptr<permissions::BluetoothDelegateImpl> bluetooth_delegate_;
-#endif
 
   // NOTE: Tests may install a second ShellContentBrowserClient that becomes
   // the ContentBrowserClient used by content. This has subtle implications

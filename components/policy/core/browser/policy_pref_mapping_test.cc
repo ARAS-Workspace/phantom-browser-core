@@ -264,22 +264,11 @@ class SimplePolicyPrefMappingTest {
 
     const base::Value* default_value = test.Find("default_value");
     const base::Value* default_for_enterprise_users = nullptr;
-#if BUILDFLAG(IS_CHROMEOS)
-    default_for_enterprise_users = test.Find("default_for_enterprise_users");
-    if (!default_value && !default_for_enterprise_users) {
-      ADD_FAILURE()
-          << "Simple test for " << policy_name
-          << " is missing a 'default_value' (or alternatively a "
-             "'default_for_enterprise_users' if the policy defines one)";
-      return;
-    }
-#else   // BUILDFLAG(IS_CHROMEOS)
     if (!default_value && is_os_supported) {
       ADD_FAILURE() << "Simple test for " << policy_name
                     << " is missing a 'default_value'";
       return;
     }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
     const base::ListValue* values_to_test = test.FindList("values_to_test");
     if (!values_to_test || values_to_test->empty()) {
@@ -424,40 +413,17 @@ class PolicyTestCase {
   }
 
   bool IsOsSupported() const {
-#if BUILDFLAG(IS_DESKTOP_ANDROID)
-    // For prefs testing desktop Android is considered a separate OS because it
-    // registers some additional prefs (e.g. extensions prefs).
-    const std::string os("desktop_android");
-#elif BUILDFLAG(IS_ANDROID)
-    const std::string os("android");
-#elif BUILDFLAG(IS_CHROMEOS)
-    const std::string os("chromeos");
-#elif BUILDFLAG(IS_IOS)
-    const std::string os("ios");
-#elif BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
     const std::string os("linux");
 #elif BUILDFLAG(IS_MAC)
     const std::string os("mac");
-#elif BUILDFLAG(IS_WIN)
-    const std::string os("win");
-#elif BUILDFLAG(IS_FUCHSIA)
-    const std::string os("fuchsia");
 #else
 #error "Unknown platform"
 #endif
     return std::ranges::contains(supported_os_, os);
   }
 
-  bool IsOsCovered() const {
-#if BUILDFLAG(IS_ANDROID)
-    // Android policies that apply to desktop Android are covered as part of the
-    // desktop Android build because they may invoke desktop-only code.
-    return std::ranges::contains(supported_os_, "android") ||
-           std::ranges::contains(supported_os_, "desktop_android");
-#else
-    return IsOsSupported();
-#endif
-  }
+  bool IsOsCovered() const { return IsOsSupported(); }
 
   bool IsSupported() const {
 #if !BUILDFLAG(GOOGLE_CHROME_BRANDING)
@@ -599,9 +565,6 @@ void SetProviderPolicy(MockConfigurationPolicyProvider* provider,
                        const base::DictValue& policies_settings,
                        PolicyLevel level) {
   PolicyMap policy_map;
-#if BUILDFLAG(IS_CHROMEOS)
-  SetEnterpriseUsersDefaults(&policy_map);
-#endif  // BUILDFLAG(IS_CHROMEOS)
   for (auto it : policies) {
     const PolicyDetails* policy_details = GetChromePolicyDetails(it.first);
     const PolicySettings policy_settings =

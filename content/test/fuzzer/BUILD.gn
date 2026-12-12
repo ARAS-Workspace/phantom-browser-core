@@ -61,13 +61,6 @@ fuzzer_test("renderer_proto_tree_fuzzer") {
 
   # TODO(crbug.com/505034799): Migrate to FUZZ_TEST.
   is_fuzztest_compatible = false
-
-  if (is_android) {
-    deps += [
-      # Provides org.chromium.ui.base.ResourceBundle.
-      "//ui/android:ui_no_recycler_view_java",
-    ]
-  }
 }
 
 fuzzable_proto_library("html_tree_proto") {
@@ -244,22 +237,6 @@ content_mojolpm_fuzzer_test("audio_context_manager_mojolpm_fuzzer") {
   proto_deps = [ "//third_party/blink/public/mojom:mojom_platform_mojolpm" ]
 }
 
-fuzzer_test("speech_audio_encoder_fuzzer") {
-  sources = [
-    "../../browser/speech/audio_encoder_fuzzer.cc",
-    "//components/speech/audio_buffer.cc",
-    "//components/speech/audio_buffer.h",
-    "//components/speech/audio_encoder.cc",
-    "//components/speech/audio_encoder.h",
-    "//content/common/content_export.h",
-  ]
-
-  deps = [
-    "//base",
-    "//third_party/flac",
-  ]
-}
-
 fuzzer_test("browser_accessibility_fuzzer") {
   sources = [ "browser_accessibility_fuzzer.cc" ]
   deps = [
@@ -272,9 +249,6 @@ fuzzer_test("browser_accessibility_fuzzer") {
     "//storage/browser:test_support",
     "//ui/accessibility:test_support",
   ]
-  if (is_android) {
-    deps += [ "//base/test:test_support" ]
-  }
 }
 
 if (use_fuzzing_engine) {

@@ -110,10 +110,6 @@
 #include "net/dns/mdns_client_impl.h"
 #endif  // BUILDFLAG(ENABLE_MDNS)
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 using net::test::IsError;
 using net::test::IsOk;
 using ::testing::_;
@@ -5030,73 +5026,6 @@ TEST_F(HostResolverManagerDnsTest,
                   testing::ElementsAre(CreateExpected("192.168.2.47", 1212)))));
 }
 
-// InsecureDnsMode::{kEnabledPlatform, kEnabledPlatformNoSystem} are currently
-// only supported on Android.
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(HostResolverManagerDnsTest,
-       DnsPlatform_ScheduledOnStartupWithEmptyConfig) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_Q) {
-    GTEST_SKIP() << "Platform DNS APIs are only available from Q.";
-  }
-
-  resolver_->SetInsecureDnsClientEnabled(InsecureDnsMode::kEnabledPlatform,
-                                         /*additional_dns_types_enabled=*/true);
-
-  ResolveHostResponseHelper response(resolver_->CreateRequest(
-      HostPortPair("ok", 80), NetworkAnonymizationKey(),
-      handles::kInvalidNetworkHandle, NetLogWithSource(), std::nullopt,
-      resolve_context_.get()));
-  EXPECT_THAT(response.result_error(), IsOk());
-  EXPECT_THAT(response.request()->GetAddressResults(),
-              testing::UnorderedElementsAre(CreateExpected("127.0.0.1", 80),
-                                            CreateExpected("::1", 80)));
-}
-
-TEST_F(HostResolverManagerDnsTest,
-       DnsPlatform_ScheduledWhenTransitioningToEmptyNameservers) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_Q) {
-    GTEST_SKIP() << "Platform DNS APIs are only available from Q.";
-  }
-
-  resolver_->SetInsecureDnsClientEnabled(InsecureDnsMode::kEnabledPlatform,
-                                         /*additional_dns_types_enabled=*/true);
-
-  // Transition to an empty config with 0 nameservers.
-  ChangeDnsConfig(DnsConfig());
-
-  ResolveHostResponseHelper response(resolver_->CreateRequest(
-      HostPortPair("ok", 80), NetworkAnonymizationKey(),
-      handles::kInvalidNetworkHandle, NetLogWithSource(), std::nullopt,
-      resolve_context_.get()));
-  EXPECT_THAT(response.result_error(), IsOk());
-  EXPECT_THAT(response.request()->GetAddressResults(),
-              testing::UnorderedElementsAre(CreateExpected("127.0.0.1", 80),
-                                            CreateExpected("::1", 80)));
-}
-
-TEST_F(HostResolverManagerDnsTest,
-       DnsPlatformNoSystem_ResolvesWithoutSystemFallback) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_Q) {
-    GTEST_SKIP() << "Platform DNS APIs are only available from Q.";
-  }
-
-  resolver_->SetInsecureDnsClientEnabled(
-      InsecureDnsMode::kEnabledPlatformNoSystem,
-      /*additional_dns_types_enabled=*/true);
-
-  ResolveHostResponseHelper response(resolver_->CreateRequest(
-      HostPortPair("4ok", 80), NetworkAnonymizationKey(),
-      handles::kInvalidNetworkHandle, NetLogWithSource(), std::nullopt,
-      resolve_context_.get()));
-  EXPECT_THAT(response.result_error(), IsOk());
-  EXPECT_THAT(response.request()->GetAddressResults(),
-              testing::ElementsAre(CreateExpected("127.0.0.1", 80)));
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 // RFC 6761 localhost names should always resolve to loopback.
 TEST_F(HostResolverManagerDnsTest, LocalhostLookup) {
   // Add a rule resolving localhost names to a non-loopback IP and test
@@ -5405,8 +5334,6 @@ TEST_F(HostResolverManagerDnsTest, FallbackBySource_Dns) {
   EXPECT_THAT(response1.result_error(), IsError(ERR_NAME_NOT_RESOLVED));
 }
 
-// Built-in client and config overrides not available on iOS.
-#if !BUILDFLAG(IS_IOS)
 TEST_F(HostResolverManagerDnsTest,
        ResolutionForTargetNetworkFailsOnInsecureDnsAndFallbackToSystem) {
   set_allow_fallback_to_systemtask(true);
@@ -5513,7 +5440,6 @@ TEST_F(HostResolverManagerDnsTest,
       GetIntegerValueFromParams(dns_task_events[1], "failure_result.error");
   EXPECT_THAT(error_code, IsError(ERR_INVALID_ARGUMENT));
 }
-#endif  // !BUILDFLAG(IS_IOS)
 
 // Fallback to proc on DnsClient change allowed with ANY source.
 TEST_F(HostResolverManagerDnsTest, FallbackOnAbortBySource_Any) {
@@ -8990,8 +8916,6 @@ class TestDnsObserver : public NetworkChangeNotifier::DNSObserver {
   int dns_changed_calls_ = 0;
 };
 
-// Built-in client and config overrides not available on iOS.
-#if !BUILDFLAG(IS_IOS)
 TEST_F(HostResolverManagerDnsTest, SetDnsConfigOverrides) {
   test::ScopedMockNetworkChangeNotifier mock_network_change_notifier;
   TestDnsObserver config_observer;
@@ -9491,8 +9415,6 @@ TEST_F(HostResolverManagerDnsTest, DohMappingWithStrictDot) {
       *DnsOverHttpsConfig::FromString("https://dns.google/dns-query{?dns}");
   EXPECT_EQ(expected_doh_config, fetched_config.doh_config);
 }
-
-#endif  // !BUILDFLAG(IS_IOS)
 
 TEST_F(HostResolverManagerDnsTest, FlushCacheOnDnsConfigOverridesChange) {
   ChangeDnsConfig(CreateValidDnsConfig());

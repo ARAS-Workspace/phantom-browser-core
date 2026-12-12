@@ -51,39 +51,29 @@
 #include "ui/gl/gl_switches.h"
 #include "ui/ozone/public/ozone_switches.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/dark_mode_support.h"
-#include "base/win/resource_exhaustion.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 #if defined(HEADLESS_USE_EMBEDDED_RESOURCES)
 #include "headless/embedded_resource_pack_data.h"     // nogncheck
 #include "headless/embedded_resource_pack_strings.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "components/crash/core/app/crashpad.h"
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "components/crash/core/app/crash_switches.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_POSIX)
 #include <signal.h>
 
-#if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_ANDROID)
+#if !BUILDFLAG(IS_MAC)
 #include "v8/include/v8-wasm-trap-handler-posix.h"
 #endif
 #endif  // BUILDFLAG(IS_POSIX)
 
 #if defined(HEADLESS_USE_PREFS)
 #include "components/prefs/pref_service.h"  // nogncheck
-#endif
-
-#if defined(HEADLESS_SUPPORT_FIELD_TRIALS)
-#include "content/public/app/initialize_mojo_core.h"
-#include "headless/lib/browser/headless_field_trials.h"
 #endif
 
 namespace headless {
@@ -95,27 +85,11 @@ namespace {
 
 HeadlessContentMainDelegate* g_current_headless_content_main_delegate = nullptr;
 
-#if !BUILDFLAG(IS_FUCHSIA)
 base::LazyInstance<HeadlessCrashReporterClient>::Leaky g_headless_crash_client =
     LAZY_INSTANCE_INITIALIZER;
-#endif
 
 const char kLogFileName[] = "CHROME_LOG_FILE";
 const char kHeadlessCrashKey[] = "headless";
-
-#if BUILDFLAG(IS_WIN)
-void OnResourceExhausted() {
-  // RegisterClassEx will fail if the session's pool of ATOMs is exhausted. This
-  // appears to happen most often when the browser is being driven by automation
-  // tools, though the underlying reason for this remains a mystery
-  // (https://crbug.com/1470483). There is nothing that Chrome can do to
-  // meaningfully run until the user restarts their session by signing out of
-  // Windows or restarting their computer.
-  LOG(ERROR) << "Your computer has run out of resources. "
-                "Sign out of Windows or restart your computer and try again.";
-  base::Process::TerminateCurrentProcessImmediately(EXIT_FAILURE);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 void InitializeResourceBundle(const base::CommandLine& command_line) {
 #if defined(HEADLESS_USE_EMBEDDED_RESOURCES)
@@ -238,12 +212,7 @@ std::optional<int> HeadlessContentMainDelegate::BasicStartupComplete() {
   }
   // The DevTools remote debugging pipe file descriptors need to be checked
   // before any other files are opened, see https://crbug.com/1423048.
-#if BUILDFLAG(IS_WIN)
-  const bool pipes_are_specified_explicitly =
-      command_line->HasSwitch(::switches::kRemoteDebuggingIoPipes);
-#else
   const bool pipes_are_specified_explicitly = false;
-#endif
   if (command_line->HasSwitch(::switches::kRemoteDebuggingPipe) &&
       !pipes_are_specified_explicitly &&
       !devtools_pipe::AreFileDescriptorsOpen()) {
@@ -279,10 +248,6 @@ std::optional<int> HeadlessContentMainDelegate::BasicStartupComplete() {
   // in content/public/common/content_switch_dependent_feature_overrides.cc
   command_line->AppendSwitch(::blink::switches::kAllowPreCommitInput);
 
-#if BUILDFLAG(IS_WIN)
-  command_line->AppendSwitch(
-      ::switches::kDisableGpuProcessForDX12InfoCollection);
-#endif
   return std::nullopt;
 }
 
@@ -290,14 +255,8 @@ void HeadlessContentMainDelegate::InitLogging(
     const base::CommandLine& command_line) {
   const std::string process_type =
       command_line.GetSwitchValueASCII(::switches::kProcessType);
-#if !BUILDFLAG(IS_WIN)
   if (!command_line.HasSwitch(::switches::kEnableLogging))
     return;
-#else
-  // Child processes in Windows are not able to initialize logging.
-  if (!process_type.empty())
-    return;
-#endif  // !BUILDFLAG(IS_WIN)
 
   logging::LoggingDestination log_mode;
   base::FilePath log_filename(FILE_PATH_LITERAL("chrome_debug.log"));
@@ -347,13 +306,7 @@ void HeadlessContentMainDelegate::InitLogging(
 
   // Otherwise we log to where the executable is.
   if (log_path.empty()) {
-#if BUILDFLAG(IS_FUCHSIA)
-    // TODO(crbug.com/40202595): Use the same solution as used for LOG_DIR.
-    // Use -1 to allow this to compile.
-    if (base::PathService::Get(-1, &log_path)) {
-#else
     if (base::PathService::Get(base::DIR_MODULE, &log_path)) {
-#endif
       log_path = log_path.Append(log_filename);
     } else {
       log_path = log_filename;
@@ -387,36 +340,28 @@ void HeadlessContentMainDelegate::InitCrashReporter(
       command_line.HasSwitch(switches::kEnableCrashReporter) &&
       !command_line.HasSwitch(switches::kDisableCrashReporter);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   enable_crash_reporter |=
       command_line.HasSwitch(crash_reporter::switches::kCrashpadHandlerPid);
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
   if (!enable_crash_reporter) {
     return;
   }
 
-#if BUILDFLAG(IS_FUCHSIA)
-  // TODO(crbug.com/40188745): Implement this when crash reporting is available
-  // for Fuchsia.
-  NOTIMPLEMENTED();
-#else
   crash_reporter::SetCrashReporterClient(g_headless_crash_client.Pointer());
   crash_reporter::InitializeCrashKeys();
 
   if (process_type != ::switches::kZygoteProcess) {
     g_headless_crash_client.Pointer()->set_crash_dumps_dir(
         command_line.GetSwitchValuePath(switches::kCrashDumpsDir));
-#if !BUILDFLAG(IS_WIN)
     crash_reporter::InitializeCrashpad(process_type.empty(), process_type);
-#endif  // !BUILDFLAG(IS_WIN)
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
     crash_reporter::SetFirstChanceExceptionHandler(
         v8::TryHandleWebAssemblyTrapPosix);
 #endif
     crash_keys::SetSwitchesFromCommandLine(command_line, nullptr);
   }
-#endif  // BUILDFLAG(IS_FUCHSIA)
 
   // Mark any bug reports from headless mode as such.
   static crash_reporter::CrashKeyString<32> headless_key(kHeadlessCrashKey);
@@ -426,14 +371,8 @@ void HeadlessContentMainDelegate::InitCrashReporter(
 void HeadlessContentMainDelegate::PreSandboxStartup() {
   const base::CommandLine& command_line(
       *base::CommandLine::ForCurrentProcess());
-#if BUILDFLAG(IS_WIN)
-  // Windows always needs to initialize logging, otherwise you get a renderer
-  // crash.
-  InitLogging(command_line);
-#else
   if (command_line.HasSwitch(::switches::kEnableLogging))
     InitLogging(command_line);
-#endif  // BUILDFLAG(IS_WIN)
 
   InitCrashReporter(command_line);
 
@@ -469,7 +408,7 @@ HeadlessContentMainDelegate::RunProcess(
   return browser_->exit_code();
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 void SIGTERMProfilingShutdown(int signal) {
   content::Profiling::Stop();
   struct sigaction sigact;
@@ -504,7 +443,7 @@ void HeadlessContentMainDelegate::ZygoteForked() {
     crash_keys::SetSwitchesFromCommandLine(command_line, nullptr);
   }
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
 // static
 HeadlessContentMainDelegate* HeadlessContentMainDelegate::GetInstance() {
@@ -519,24 +458,11 @@ std::optional<int> HeadlessContentMainDelegate::PreBrowserMain() {
   }
   browser_->SetOptions(std::move(browser_options));
 
-#if BUILDFLAG(IS_WIN)
-  // Register callback to handle resource exhaustion.
-  base::win::SetOnResourceExhaustedFunction(&OnResourceExhausted);
-#endif
-
 #if BUILDFLAG(IS_MAC)
   PlatformPreBrowserMain();
 #endif
   return std::nullopt;
 }
-
-#if BUILDFLAG(IS_WIN)
-bool HeadlessContentMainDelegate::ShouldHandleConsoleControlEvents() {
-  // Handle console control events so that orderly shutdown can be performed by
-  // HeadlessContentBrowserClient's override of SessionEnding.
-  return true;
-}
-#endif
 
 content::ContentClient* HeadlessContentMainDelegate::CreateContentClient() {
   return &content_client_;
@@ -572,60 +498,11 @@ std::optional<int> HeadlessContentMainDelegate::PostEarlyInitialization(
   browser_->CreatePrefService();
 #endif
 
-#if defined(HEADLESS_SUPPORT_FIELD_TRIALS)
-  // Check if we're telling content to not to create the feature list and do it
-  // here if so. Content can create default feature list on its own however here
-  // we want the feature list to be created by field trial machinery.
-  if (!ShouldCreateFeatureList(invoked_in)) {
-    SetUpFieldTrials(browser()->GetPrefs(),
-                     browser()->options()->user_data_dir);
-    // Schedule a Local State write since the above function may have resulted
-    // in some prefs being updated. Headless shell runs are typically short and
-    // often end in crashes, so it helps to commit early.
-    browser_->GetPrefs()->CommitPendingWrite();
-  }
-
-  // Check if we're telling content to not to initialize Mojo and do it here
-  // since we want it do be done after the feature list is created.
-  if (!ShouldInitializeMojo(invoked_in)) {
-    content::InitializeMojoCore();
-  }
-#endif  // defined(HEADLESS_SUPPORT_FIELD_TRIALS)
-
   if (base::FeatureList::IsEnabled(features::kVirtualTime)) {
     AddSwitchesForVirtualTime();
   }
 
-#if BUILDFLAG(IS_WIN)
-  // Make sure that 'uxtheme.dll' is pinned before blocking on the main thread
-  // is disallowed; see https://crbug.com/368388543#comment11.
-  base::win::IsDarkModeAvailable();
-#endif  // BUILDFLAG(IS_WIN)
-
   return std::nullopt;
 }
-
-#if defined(HEADLESS_SUPPORT_FIELD_TRIALS)
-bool HeadlessContentMainDelegate::ShouldCreateFeatureList(
-    InvokedIn invoked_in) {
-  // The content layer is always responsible for creating the FeatureList in
-  // child processes.
-  if (std::holds_alternative<InvokedInChildProcess>(invoked_in)) {
-    return true;
-  }
-
-  // VariationsFieldTrialCreator::SetUpFieldTrials() instantiates its own
-  // feature list so prevent content from instantiating a default one if we're
-  // going to set up field trials.
-  return !ShouldEnableFieldTrials();
-}
-
-bool HeadlessContentMainDelegate::ShouldInitializeMojo(InvokedIn invoked_in) {
-  // Mojo cannot be initialized without a feature list instance available so
-  // postpone its initialization until after feature list is instantiated by
-  // field trials setup if field trials are enabled.
-  return ShouldCreateFeatureList(invoked_in);
-}
-#endif  // defined(HEADLESS_SUPPORT_FIELD_TRIALS)
 
 }  // namespace headless

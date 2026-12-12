@@ -29,7 +29,6 @@
 #include "base/task/single_thread_task_runner_thread_mode.h"
 #include "base/task/thread_pool.h"
 #include "base/test/task_environment.h"
-#include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -400,13 +399,7 @@ INSTANTIATE_TEST_SUITE_P(All,
                          PoissonAllocationSamplerLoadFactorTest,
                          ::testing::Values(0, 0.5, 1.5));
 
-// TODO(crbug.com/383374205): This test flakily crashes on iOS without leaving
-// any logs.
-#if BUILDFLAG(IS_IOS)
-#define MAYBE_BalanceSampledAddressesSet DISABLED_BalanceSampledAddressesSet
-#else
 #define MAYBE_BalanceSampledAddressesSet BalanceSampledAddressesSet
-#endif
 
 TEST_P(PoissonAllocationSamplerLoadFactorTest,
        MAYBE_BalanceSampledAddressesSet) {

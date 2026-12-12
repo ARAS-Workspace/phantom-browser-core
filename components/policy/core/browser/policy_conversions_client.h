@@ -66,13 +66,6 @@ class POLICY_EXPORT PolicyConversionsClient {
   // values. Enabled by default.
   void EnableShowMachineValues(bool enabled);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-  base::DictValue ConvertUpdaterPolicies(
-      PolicyMap updater_policies,
-      std::optional<PolicyConversions::PolicyToSchemaMap>
-          updater_policy_schemas);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-
   // Converts the given |value| to JSON, respecting the configuration
   // preferences that were set on this client.
   std::string ConvertValueToJSON(const base::Value& value) const;
@@ -94,13 +87,6 @@ class POLICY_EXPORT PolicyConversionsClient {
 
   // Returns policies for Chrome extensions in a list of base::DictValue.
   virtual base::ListValue GetExtensionPolicies(PolicyDomain policy_domain) = 0;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Returns policies for ChromeOS device.
-  virtual base::ListValue GetDeviceLocalAccountPolicies() = 0;
-  // Returns device specific information if this device is enterprise managed.
-  virtual base::DictValue GetIdentityFields() = 0;
-#endif
 
   // Returns the embedder's PolicyService.
   virtual PolicyService* GetPolicyService() const = 0;

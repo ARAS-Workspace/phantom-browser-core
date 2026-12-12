@@ -16,8 +16,6 @@ source_set("overlay") {
     "minimize_button.h",
     "overlay_controls_fade_animation.h",
     "overlay_window_image_button.h",
-    "overlay_window_live_caption_button.h",
-    "overlay_window_live_caption_dialog.h",
     "playback_image_button.h",
     "resize_handle_button.h",
     "simple_overlay_window_image_button.h",
@@ -44,11 +42,6 @@ source_set("overlay") {
   if (is_mac) {
     public += [ "video_overlay_window_native_widget_mac.h" ]
   }
-
-  if (is_chromeos) {
-    # video_overlay_window_views.h embeds a HighlightBorderOverlay member.
-    public_deps += [ "//chromeos/ui/frame" ]
-  }
 }
 
 source_set("impl") {
@@ -60,8 +53,6 @@ source_set("impl") {
     "minimize_button.cc",
     "overlay_controls_fade_animation.cc",
     "overlay_window_image_button.cc",
-    "overlay_window_live_caption_button.cc",
-    "overlay_window_live_caption_dialog.cc",
     "playback_image_button.cc",
     "resize_handle_button.cc",
     "simple_overlay_window_image_button.cc",
@@ -79,7 +70,6 @@ source_set("impl") {
     "//chrome/browser/ui/global_media_controls",
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/browser/ui/views/picture_in_picture",
-    "//components/live_caption:constants",
   ]
 
   # video_overlay_window_views.cc includes chrome/browser/ui/browser.h to read
@@ -93,10 +83,6 @@ source_set("impl") {
     sources += [ "video_overlay_window_native_widget_mac.mm" ]
     deps += [ "//components/remote_cocoa/common:mojo" ]
     frameworks = [ "Cocoa.framework" ]
-  }
-
-  if (is_win) {
-    deps += [ "//ui/base/ime/win" ]
   }
 }
 
@@ -113,10 +99,8 @@ source_set("unit_tests") {
     "//chrome/browser/ui/views:layout_provider",
     "//chrome/test:test_support",
     "//components/global_media_controls",
-    "//components/live_caption:constants",
     "//components/prefs",
     "//components/prefs:test_support",
-    "//components/soda:test_support",
     "//components/vector_icons",
     "//content/public/browser",
     "//content/test:test_support",

@@ -21,27 +21,14 @@
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_builder.h"
 #include "components/signin/public/base/signin_client.h"
+#include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/device_accounts_synchronizer.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "components/signin/internal/identity_manager/account_fetcher_factory_android.h"
-#else
 #include "components/signin/internal/identity_manager/account_fetcher_factory_gaia.h"
 #include "components/signin/public/webdata/token_web_data.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_IOS)
-#include "components/signin/public/identity_manager/ios/device_accounts_provider.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-#include "components/signin/internal/identity_manager/device_accounts_synchronizer_impl.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 #include "components/signin/internal/identity_manager/accounts_mutator_impl.h"
-#endif
 
 namespace signin {
 
@@ -61,12 +48,8 @@ std::unique_ptr<AccountsMutator> BuildAccountsMutator(
     AccountTrackerService* account_tracker_service,
     ProfileOAuth2TokenService* token_service,
     PrimaryAccountManager* primary_account_manager) {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   return std::make_unique<AccountsMutatorImpl>(
       token_service, account_tracker_service, primary_account_manager, prefs);
-#else
-  return nullptr;
-#endif
 }
 
 std::unique_ptr<AccountFetcherService> BuildAccountFetcherService(
@@ -103,20 +86,16 @@ IdentityManager::InitParameters BuildIdentityManagerInitParameters(
     token_service = BuildProfileOAuth2TokenService(
         params->pref_service, account_tracker_service.get(),
         params->network_connection_tracker,
-#if BUILDFLAG(IS_CHROMEOS)
-        params->account_manager_facade, params->is_regular_profile,
-#endif  // BUILDFLAG(IS_CHROMEOS)
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
         params->delete_signin_cookies_on_exit, params->token_web_data,
         params->unexportable_key_service,
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-#if BUILDFLAG(IS_IOS)
-        std::move(params->device_accounts_provider),
-#endif
-#if BUILDFLAG(IS_WIN)
-        params->reauth_callback,
-#endif
         params->signin_client);
+  }
+
+  if (params->avoid_list_accounts_requests) {
+    params->signin_client->GetPrefs()->ClearPref(
+        prefs::kGaiaCookieLastListAccountsBinaryData);
   }
 
   auto gaia_cookie_manager_service = std::make_unique<GaiaCookieManagerService>(
@@ -149,10 +128,6 @@ IdentityManager::InitParameters BuildIdentityManagerInitParameters(
       token_service.get(), gaia_cookie_manager_service.get());
 
   std::unique_ptr<AccountFetcherFactory> account_fetcher_factory;
-#if BUILDFLAG(IS_ANDROID)
-  account_fetcher_factory = std::make_unique<AccountFetcherFactoryAndroid>(
-      *token_service.get(), *params->signin_client);
-#else
   // Default to server-based lookups if platform-specific capabilities fetcher
   // is not defined.
   if (params->account_fetcher_factory) {
@@ -161,17 +136,10 @@ IdentityManager::InitParameters BuildIdentityManagerInitParameters(
     account_fetcher_factory = std::make_unique<AccountFetcherFactoryGaia>(
         *token_service, *params->signin_client);
   }
-#endif  // BULIDFLAG(IS_ANDROID)
 
   init_params.account_fetcher_service = BuildAccountFetcherService(
       params->signin_client, token_service.get(), account_tracker_service.get(),
       std::move(params->image_decoder), std::move(account_fetcher_factory));
-
-#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID)
-  init_params.device_accounts_synchronizer =
-      std::make_unique<DeviceAccountsSynchronizerImpl>(
-          token_service->GetDelegate());
-#endif
 
   init_params.account_tracker_service = std::move(account_tracker_service);
   init_params.gaia_cookie_manager_service =
@@ -179,9 +147,8 @@ IdentityManager::InitParameters BuildIdentityManagerInitParameters(
   init_params.primary_account_manager = std::move(primary_account_manager);
   init_params.token_service = std::move(token_service);
   init_params.signin_client = params->signin_client;
-#if BUILDFLAG(IS_CHROMEOS)
-  init_params.account_manager_facade = params->account_manager_facade;
-#endif
+  init_params.avoid_list_accounts_requests =
+      params->avoid_list_accounts_requests;
 
   return init_params;
 }

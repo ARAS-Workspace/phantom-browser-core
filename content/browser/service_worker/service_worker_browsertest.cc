@@ -1549,7 +1549,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerBrowserTest, StartWorkerWhileInstalling) {
   run_loop.Run();
 }
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 // http://crbug.com/1347684
 #define MAYBE_DispatchFetchEventToStoppedWorkerSynchronously \
   DISABLED_DispatchFetchEventToStoppedWorkerSynchronously
@@ -3422,14 +3422,8 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerV8CodeCacheForCacheStorageTest,
 
   // Second load: The V8 code cache should be stored in CacheStorage.
   NavigateToTestPage();
-#if BUILDFLAG(IS_FUCHSIA) && defined(__OPTIMIZE_SIZE__)
-  // V8 code caching for CacheStorage is explicitly disabled on Fuchsia
-  // size-optimized builds to save storage space.
-  WaitUntilSideDataSizeIs(0);
-#else
   // It must have size greater than 16 bytes.
   WaitUntilSideDataSizeIsBiggerThan(kV8CacheTimeStampDataSize);
-#endif
 }
 
 class ServiceWorkerV8CodeCacheForCacheStorageNoneTest
@@ -3671,12 +3665,7 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerDisableWebSecurityTest,
   RunTestWithCrossOriginURL(kPageUrl, kScopeUrl);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-// Flaky on Android, http://crbug.com/1141870.
-#define MAYBE_RegisterNoCrash DISABLED_RegisterNoCrash
-#else
 #define MAYBE_RegisterNoCrash RegisterNoCrash
-#endif
 IN_PROC_BROWSER_TEST_F(ServiceWorkerDisableWebSecurityTest,
                        MAYBE_RegisterNoCrash) {
   StartServerAndNavigateToSetup();
@@ -4245,12 +4234,7 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerCrossOriginIsolatedBrowserTest,
             process_lock.GetWebExposedIsolationInfo().is_isolated());
 }
 
-#if BUILDFLAG(IS_ANDROID)
-// Flaky on Android, http://crbug.com/1335344.
-#define MAYBE_PostInstallRun DISABLED_PostInstallRun
-#else
 #define MAYBE_PostInstallRun PostInstallRun
-#endif
 IN_PROC_BROWSER_TEST_P(ServiceWorkerCrossOriginIsolatedBrowserTest,
                        MAYBE_PostInstallRun) {
   StartServerAndNavigateToSetup();
@@ -4659,14 +4643,8 @@ class ServiceWorkerBackForwardCacheBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-// Fails on Android. https://crbug.com/1216619
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_EvictionOfBackForwardCacheWithMultipleServiceWorkers \
-  DISABLED_EvictionOfBackForwardCacheWithMultipleServiceWorkers
-#else
 #define MAYBE_EvictionOfBackForwardCacheWithMultipleServiceWorkers \
   EvictionOfBackForwardCacheWithMultipleServiceWorkers
-#endif
 
 // Regression test for https://crbug.com/1212618.
 IN_PROC_BROWSER_TEST_F(
@@ -5015,7 +4993,7 @@ INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
     ServiceWorkerBrowserTestWithStoragePartitioning);
 
 // http://crbug.com/1385779
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_StorageKeyWithHostPermissionsWithDedicatedWorkers \
   DISABLED_StorageKeyWithHostPermissionsWithDedicatedWorkers
 #else
@@ -5028,8 +5006,6 @@ IN_PROC_BROWSER_TEST_P(
   RunTestWithWorkers("with-worker");
 }
 
-// Android does not have Shared Workers, so skip the shared worker test.
-#if !BUILDFLAG(IS_ANDROID)
 // http://crbug.com/1385779
 #if BUILDFLAG(IS_MAC)
 #define MAYBE_StorageKeyWithHostPermissionsWithSharedWorkers \
@@ -5042,7 +5018,6 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerBrowserTestWithStoragePartitioning,
                        MAYBE_StorageKeyWithHostPermissionsWithSharedWorkers) {
   RunTestWithWorkers("with-shared-worker");
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(ServiceWorkerBrowserTest, WarmUpAndStartServiceWorker) {
   base::HistogramTester histogram_tester;
@@ -5301,9 +5276,6 @@ class ServiceWorkerWarmUpBrowserTestBase : public ServiceWorkerBrowserTest {
   }
 };
 
-// Pointer triggered ServiceWorkerWarmUp is not currently available on Android.
-#if !BUILDFLAG(IS_ANDROID)
-
 struct ServiceWorkerWarmUpByPointerBrowserTestParam {
   bool enable_warm_up_by_pointerover;
   bool enable_warm_up_by_pointerdown;
@@ -5429,8 +5401,6 @@ IN_PROC_BROWSER_TEST_P(ServiceWorkerWarmUpByPointerBrowserTest,
 
   WaitForWarmedUp(*version);
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class ServiceWorkerSkipEmptyFetchHandlerBrowserTest
     : public ServiceWorkerBrowserTest {
@@ -5997,13 +5967,8 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_NetworkRequest_Wins_FetchHandler_Fallback \
-  DISABLED_NetworkRequest_Wins_FetchHandler_Fallback
-#else
 #define MAYBE_NetworkRequest_Wins_FetchHandler_Fallback \
   NetworkRequest_Wins_FetchHandler_Fallback
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_NetworkRequest_Wins_FetchHandler_Fallback) {
@@ -6066,11 +6031,7 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_NetworkRequest_Wins_Redirect DISABLED_NetworkRequest_Wins_Redirect
-#else
 #define MAYBE_NetworkRequest_Wins_Redirect NetworkRequest_Wins_Redirect
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_NetworkRequest_Wins_Redirect) {
@@ -6094,13 +6055,8 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_NetworkRequest_Wins_Redirect_PassThrough \
-  DISABLED_NetworkRequest_Wins_Redirect_PassThrough
-#else
 #define MAYBE_NetworkRequest_Wins_Redirect_PassThrough \
   NetworkRequest_Wins_Redirect_PassThrough
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_NetworkRequest_Wins_Redirect_PassThrough) {
@@ -6201,11 +6157,7 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_FetchHandler_Wins_Redirect DISABLED_FetchHandler_Wins_Redirect
-#else
 #define MAYBE_FetchHandler_Wins_Redirect FetchHandler_Wins_Redirect
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_FetchHandler_Wins_Redirect) {
@@ -6226,13 +6178,8 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_FetchHandler_Wins_Redirect_PassThrough \
-  DISABLED_FetchHandler_Wins_Redirect_PassThrough
-#else
 #define MAYBE_FetchHandler_Wins_Redirect_PassThrough \
   FetchHandler_Wins_Redirect_PassThrough
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_FetchHandler_Wins_Redirect_PassThrough) {
@@ -6330,12 +6277,7 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_Subresource_NetworkRequest_Wins \
-  DISABLED_Subresource_NetworkRequest_Wins
-#else
 #define MAYBE_Subresource_NetworkRequest_Wins Subresource_NetworkRequest_Wins
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_Subresource_NetworkRequest_Wins) {
@@ -6483,13 +6425,8 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_Subresource_NetworkRequest_Wins_Redirect \
-  DISABLED_Subresource_NetworkRequest_Wins_Redirect
-#else
 #define MAYBE_Subresource_NetworkRequest_Wins_Redirect \
   Subresource_NetworkRequest_Wins_Redirect
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_Subresource_NetworkRequest_Wins_Redirect) {
@@ -6512,13 +6449,8 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_Subresource_NetworkRequest_Wins_Redirect_PassThrough \
-  DISABLED_Subresource_NetworkRequest_Wins_Redirect_PassThrough
-#else
 #define MAYBE_Subresource_NetworkRequest_Wins_Redirect_PassThrough \
   Subresource_NetworkRequest_Wins_Redirect_PassThrough
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_Subresource_NetworkRequest_Wins_Redirect_PassThrough) {
@@ -6627,14 +6559,8 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-// TODO(crbug.com/41490535): Flaky on Android.
-#if BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_ANDROID)
-#define MAYBE_Subresource_FetchHandler_Wins_Redirect \
-  DISABLED_Subresource_FetchHandler_Wins_Redirect
-#else
 #define MAYBE_Subresource_FetchHandler_Wins_Redirect \
   Subresource_FetchHandler_Wins_Redirect
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_Subresource_FetchHandler_Wins_Redirect) {
@@ -6657,13 +6583,8 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // TODO(crbug.com/40263529): Flaky on Fuchsia.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_Subresource_FetchHandler_Wins_Redirect_PassThrough \
-  DISABLED_Subresource_FetchHandler_Wins_Redirect_PassThrough
-#else
 #define MAYBE_Subresource_FetchHandler_Wins_Redirect_PassThrough \
   Subresource_FetchHandler_Wins_Redirect_PassThrough
-#endif
 IN_PROC_BROWSER_TEST_P(
     ServiceWorkerStaticRouterRaceNetworkAndFetchHandlerSourceBrowserTest,
     MAYBE_Subresource_FetchHandler_Wins_Redirect_PassThrough) {

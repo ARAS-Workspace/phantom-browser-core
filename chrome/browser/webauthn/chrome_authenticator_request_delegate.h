@@ -21,22 +21,15 @@
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/webauthn/authenticator_request_dialog_model.h"
-#include "chrome/browser/webauthn/password_credential_fetcher.h"
-#include "chrome/browser/webauthn/password_credential_ui_controller.h"
-#include "chrome/browser/webauthn/ui_readiness_barrier.h"
-#include "components/trusted_vault/trusted_vault_connection.h"
 #include "content/public/browser/authenticator_request_client_delegate.h"
 #include "content/public/browser/global_routing_id.h"
 #include "device/fido/authenticator_get_assertion_response.h"
-#include "device/fido/cable/v2_constants.h"
 #include "device/fido/discoverable_credential_metadata.h"
 #include "device/fido/fido_request_handler_base.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
-#include "third_party/blink/public/mojom/credentialmanagement/credential_type_flags.mojom.h"
 
 class AuthenticatorRequestDialogController;
-class GPMEnclaveController;
 class PrefService;
 
 namespace base {
@@ -63,8 +56,7 @@ class PrefRegistrySyncable;
 
 class ChromeAuthenticatorRequestDelegate
     : public content::AuthenticatorRequestClientDelegate,
-      public AuthenticatorRequestDialogModel::Observer,
-      public UiReadinessBarrier::Delegate {
+      public AuthenticatorRequestDialogModel::Observer {
  public:
   // TestObserver is an interface that observes certain events related to this
   // class for testing purposes. Only a single instance of this interface can
@@ -126,8 +118,6 @@ class ChromeAuthenticatorRequestDelegate
     return dialog_controller_.get();
   }
 
-  GPMEnclaveController* enclave_controller_for_testing() const;
-
   // content::AuthenticatorRequestClientDelegate:
   void SetRelyingPartyId(const std::string& rp_id) override;
   void SetUIPresentation(UIPresentation ui_presentation) override;
@@ -163,7 +153,6 @@ class ChromeAuthenticatorRequestDelegate
       std::vector<device::AuthenticatorGetAssertionResponse> responses,
       base::OnceCallback<void(device::AuthenticatorGetAssertionResponse)>
           callback) override;
-  void SetCredentialTypes(int credential_type_flags) override;
   void SetCredentialIdFilter(std::vector<device::PublicKeyCredentialDescriptor>
                                  credential_list) override;
   void SetUserEntityForMakeCredentialRequest(
@@ -179,8 +168,6 @@ class ChromeAuthenticatorRequestDelegate
   void FidoAuthenticatorAdded(
       const device::FidoAuthenticator& authenticator) override;
   void FidoAuthenticatorRemoved(std::string_view authenticator_id) override;
-  void BluetoothAdapterStatusChanged(
-      device::FidoRequestHandlerBase::BleStatus ble_status) override;
   bool SupportsPIN() const override;
   void CollectPIN(
       CollectPINOptions options,
@@ -195,30 +182,12 @@ class ChromeAuthenticatorRequestDelegate
   void OnModelDestroyed(AuthenticatorRequestDialogModel* model) override;
   void OnCancelRequest() override;
 
-  // UiReadinessBarrier::Delegate:
-  void ShowUI(
-      device::FidoRequestHandlerBase::TransportAvailabilityInfo tai,
-      PasswordCredentialFetcher::PasswordCredentials passwords) override;
-  bool PasswordsUsable() override;
-  bool IsEnclaveActive() override;
-  bool IsEnclaveReady() override;
-  void GetGpmPasskeys(
-      device::FidoRequestHandlerBase::TransportAvailabilityInfo tai,
-      base::OnceCallback<void(
-          device::FidoRequestHandlerBase::TransportAvailabilityInfo)> callback)
-      override;
-
-  void SetPasswordUIControllerForTesting(
-      std::unique_ptr<PasswordCredentialUIController> controller);
-  void SetPasswordFetcherForTesting(
-      std::unique_ptr<PasswordCredentialFetcher> fetcher);
-
   // GetRenderFrameHost returns a pointer to the RenderFrameHost that was given
   // to the constructor.
   content::RenderFrameHost* GetRenderFrameHost() const;
 
  private:
-  void MaybeStartPasswordFetch(const url::Origin& origin, bool synthesize_tai);
+  void ShowUI(device::FidoRequestHandlerBase::TransportAvailabilityInfo tai);
 
   FRIEND_TEST_ALL_PREFIXES(ChromeAuthenticatorRequestDelegatePrivateTest,
                            DaysSinceDate);
@@ -236,22 +205,9 @@ class ChromeAuthenticatorRequestDelegate
   // no immediately available credentials found. This will trigger the
   // `immediate_not_found_callback_` to notify the renderer.
   bool MaybeHandleImmediateMediation(
-      const device::FidoRequestHandlerBase::TransportAvailabilityInfo& data,
-      const PasswordCredentialFetcher::PasswordCredentials& passwords);
+      const device::FidoRequestHandlerBase::TransportAvailabilityInfo& data);
 
   std::optional<device::FidoTransportProtocol> GetLastTransportUsed() const;
-
-  // ShouldPermitCableExtension returns true if the given |origin| may set a
-  // caBLE extension. This extension contains website-chosen BLE pairing
-  // information that will be broadcast by the device.
-  bool ShouldPermitCableExtension(const url::Origin& origin);
-
-  void OnCableEvent(device::cablev2::Event event);
-
-  void DoGetGpmPasskeys(
-      device::FidoRequestHandlerBase::TransportAvailabilityInfo tai,
-      base::OnceCallback<void(
-          device::FidoRequestHandlerBase::TransportAvailabilityInfo)> callback);
 
   // Update `tai` to remove credentials that aren't applicable to this request.
   void FilterRecognizedCredentials(
@@ -296,11 +252,6 @@ class ChromeAuthenticatorRequestDelegate
                                const std::string& rp_id);
 #endif
 
-  void OnPasswordSelected(password_manager::CredentialInfo info);
-
-  void OnPasswordCredentialsReceived(
-      PasswordCredentialFetcher::PasswordCredentials credentials);
-
   void UpdateModelForTransportAvailability(
       const device::FidoRequestHandlerBase::TransportAvailabilityInfo& tai);
 
@@ -311,7 +262,6 @@ class ChromeAuthenticatorRequestDelegate
   base::OnceClosure immediate_not_found_callback_;
   base::RepeatingClosure start_over_callback_;
   AccountPreselectedCallback account_preselected_callback_;
-  PasswordSelectedCallback password_selected_callback_;
   device::FidoRequestHandlerBase::RequestCallback request_callback_;
   base::OnceClosure cancel_ui_timeout_callback_;
 
@@ -319,26 +269,10 @@ class ChromeAuthenticatorRequestDelegate
                           device::FidoRequestHandlerBase::Observer>
       request_handler_observation_{this};
 
-  // The number of credential types that have been requested to be displayed.
-  int credential_types_ =
-      static_cast<int>(blink::mojom::CredentialTypeFlags::kNone);
-
   // A list of credentials used to filter passkeys by ID. When non-empty,
   // non-matching passkeys will not be displayed during conditional mediation
   // requests. When empty, no filter is applied and all passkeys are displayed.
   std::vector<device::PublicKeyCredentialDescriptor> credential_filter_;
-
-  // cable_device_ready_ is true if a caBLE handshake has completed. At this
-  // point we assume that any errors were communicated on the caBLE device and
-  // don't show errors on the desktop too.
-  bool cable_device_ready_ = false;
-
-  std::unique_ptr<GPMEnclaveController> enclave_controller_;
-
-  std::unique_ptr<PasswordCredentialUIController> password_ui_controller_;
-  std::unique_ptr<PasswordCredentialFetcher> password_fetcher_;
-
-  std::unique_ptr<UiReadinessBarrier> barrier_;
 
   base::WeakPtrFactory<ChromeAuthenticatorRequestDelegate> weak_ptr_factory_{
       this};

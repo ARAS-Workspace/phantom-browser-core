@@ -9,7 +9,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
-#include "build/build_config.h"
 #include "content/browser/media/capture/mouse_cursor_overlay_controller.h"
 #include "content/browser/media/capture/web_contents_video_capture_device.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
@@ -189,20 +188,14 @@ class WebContentsFrameTrackerTest : public RenderViewHostTestHarness {
   // The controller is ignored on iOS, and must be initialized on all
   // other platforms.
   MouseCursorOverlayController* controller() {
-#if BUILDFLAG(IS_IOS)
-    return nullptr;
-#else
     return &controller_;
-#endif
   }
   WebContentsFrameTracker* tracker() { return tracker_.get(); }
   SimpleContext* context() { return raw_context_; }
   StrictMock<MockCaptureDevice>* device() { return device_.get(); }
 
  private:
-#if !BUILDFLAG(IS_IOS)
   MouseCursorOverlayController controller_;
-#endif
 
   std::unique_ptr<TestWebContents> web_contents_;
   std::unique_ptr<StrictMock<MockCaptureDevice>> device_;

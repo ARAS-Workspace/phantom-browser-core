@@ -52,7 +52,6 @@
 #include "components/autofill/core/common/password_form_fill_data.h"
 #include "components/autofill/core/common/signatures.h"
 #include "components/autofill/core/common/unique_ids.h"
-#include "components/translate/core/browser/translate_driver.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace autofill {
@@ -77,8 +76,7 @@ class FormInteractionsUkmLogger;
 // - BrowserAutofillManager for Chrome.
 //
 // It is owned by the AutofillDriver.
-class AutofillManager
-    : public translate::TranslateDriver::LanguageDetectionObserver {
+class AutofillManager {
  public:
   class RendererEventPassKey {
    private:
@@ -123,9 +121,6 @@ class AutofillManager
     virtual void OnAutofillManagerStateChanged(AutofillManager& manager,
                                                LifecycleState previous,
                                                LifecycleState new_state) {}
-
-    virtual void OnBeforeLanguageDetermined(AutofillManager& manager) {}
-    virtual void OnAfterLanguageDetermined(AutofillManager& manager) {}
 
     // Unlike other events, OnFormsSeen() determines both heuristic and server
     // types. OnAfterFormsSeen() is fired after the heuristic type detection is
@@ -316,7 +311,7 @@ class AutofillManager
   AutofillManager(const AutofillManager&) = delete;
   AutofillManager& operator=(const AutofillManager&) = delete;
 
-  ~AutofillManager() override;
+  virtual ~AutofillManager();
 
   // Notifies `Observer`s and calls Reset() if applicable.
   void OnAutofillDriverLifecycleStateChanged(
@@ -411,17 +406,6 @@ class AutofillManager
 
   virtual void ReportAutofillWebOTPMetrics(bool used_web_otp) = 0;
 
-  // translate::TranslateDriver::LanguageDetectionObserver:
-  void OnTranslateDriverDestroyed(
-      translate::TranslateDriver* translate_driver) override;
-  // Invoked when the language has been detected by the Translate component.
-  // As this usually happens after Autofill has parsed the forms for the first
-  // time, the heuristics need to be re-run by this function in order to use
-  // language-specific patterns. Since the ML model doesn't depend on the page
-  // language, its predictions are not recomputed.
-  void OnLanguageDetermined(
-      const translate::LanguageDetectionDetails& details) override;
-
   FormStructure* FindCachedFormById(const FormGlobalId& form_id,
                                     const FormMutationPassKey& pass_key);
 
@@ -489,11 +473,6 @@ class AutofillManager
   // Reparses all known forms.
   virtual void ReparseKnownForms();
 
-  // After subscribing, FieldClassificationModelHandler::OnModelUpdated() will
-  // trigger ReparseKnownForms(). There may be a handler for Autofill and/or
-  // Password Manager.
-  void SubscribeToMlModelChanges(FieldClassificationModelHandler& handler);
-
  protected:
   explicit AutofillManager(AutofillDriver* driver);
 
@@ -502,9 +481,6 @@ class AutofillManager
   virtual void Reset();
 
   LogManager* log_manager() { return client().GetCurrentLogManager(); }
-
-  // Retrieves the page language from |client_|
-  LanguageCode GetCurrentPageLanguage();
 
   // Return whether the |forms| from OnFormSeen() should be parsed to
   // form_structures.
@@ -579,7 +555,7 @@ class AutofillManager
   virtual void OnLoadedServerPredictionsImpl(
       base::span<const raw_ref<FormStructure>> forms) = 0;
 
-  // Parses multiple forms in one go. The function proceeds in five stages:
+  // Parses multiple forms in one go. The function proceeds in four stages:
   //
   // 1. Turn (almost) every FormData into a FormStructure.
   // 2. Potentially query server predictions if the
@@ -587,17 +563,14 @@ class AutofillManager
   //    feature is disabled, this step does nothing as server predictions are
   //    queried in a separate call to OnFormsParsed() normally as part of the
   //    passed in callback.
-  // 3. Runs ML models on all FormStructures, if the necessary features are
-  //    enabled.
-  // 4. Run DetermineHeuristicTypes() on all FormStructures.
-  // 5. Update the cache member variable `form_structures_` and call `callback`.
+  // 3. Run DetermineHeuristicTypes() on all FormStructures.
+  // 4. Update the cache member variable `form_structures_` and call `callback`.
   //
   // Step 1 runs synchronously on the main thread.
   // Step 2 runs asynchronous in parallel on a different worker task for the
   // server request then on the main thread to process the response.
-  // Step 3 and 4 run sequentially, but asynchronously on (different) worker
-  // tasks.
-  // Step 5 runs again on the main thread.
+  // Step 3 runs asynchronously on a worker task.
+  // Step 4 runs again on the main thread.
   //
   // There are two conditions under which a FormData is skipped in Step 1:
   // - if the overall number exceeds `kAutofillManagerMaxFormCacheSize`;
@@ -621,10 +594,6 @@ class AutofillManager
       std::vector<FormData> forms,
       base::OnceCallback<void(AutofillManager&, const std::vector<FormData>&)>
           callback);
-
-  // Step 2 described above ParseFormsAsync().
-  void RunMlModels(AsyncContext context,
-                   base::OnceCallback<void(AsyncContext)> done_callback);
 
   // Triggers the server predictions query for all `forms` that
   // `ShouldBeQueried()`. This is used when kAutofillServerQueryPredictionsEarly
@@ -686,20 +655,11 @@ class AutofillManager
   // `*driver_` owns this object.
   const raw_ref<AutofillDriver> driver_;
 
-  // Observer needed to re-run heuristics when the language has been detected.
-  base::ScopedObservation<translate::TranslateDriver,
-                          translate::TranslateDriver::LanguageDetectionObserver>
-      translate_observation_{this};
-
   // Our copy of the form data.
   std::map<FormGlobalId, std::unique_ptr<FormStructure>> form_structures_;
 
   // Observers that listen to updates of this instance.
   base::ObserverList<Observer> observers_;
-
-  // Set by SubscribeToMlModelChanges().
-  base::CallbackListSubscription autofill_model_change_subscription_;
-  base::CallbackListSubscription password_manager_model_change_subscription_;
 
   // DetermineHeuristicTypes() should only be run on the `parsing_task_runner_`.
   // The reply will be called on the main thread and should be a no-op if this

@@ -444,13 +444,13 @@ TEST_F(SSLClientSessionCacheTest, LookupExpirationCheck) {
   EXPECT_EQ(0u, cache.size());
 }
 
-// Memory pressure listeners are disabled on Windows and Mac, so this test
-// is disabled on those platforms as it relies on receiving notifications.
+// Memory pressure listeners are disabled on Mac, so this test is disabled on
+// that platform as it relies on receiving notifications.
 //
 // TODO(crbug.com/483018445): Check the kSuppressMemoryMonitor feature flag
 // instead of buildflags once the feature is exposed publicly or moved to base.
 // Currently, it is internal to components/memory_pressure.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_TestFlushOnMemoryNotifications \
   DISABLED_TestFlushOnMemoryNotifications
 #else
@@ -505,13 +505,13 @@ TEST_F(SSLClientSessionCacheTest, MAYBE_TestFlushOnMemoryNotifications) {
   EXPECT_EQ(0u, cache.size());
 }
 
-// Memory pressure listeners are disabled on Windows and Mac, so this test
-// is disabled on those platforms as it relies on receiving notifications.
+// Memory pressure listeners are disabled on Mac, so this test is disabled on
+// that platform as it relies on receiving notifications.
 //
 // TODO(crbug.com/483018445): Check the kSuppressMemoryMonitor feature flag
 // instead of buildflags once the feature is exposed publicly or moved to base.
 // Currently, it is internal to components/memory_pressure.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_MemoryPressure DISABLED_MemoryPressure
 #else
 #define MAYBE_MemoryPressure MemoryPressure

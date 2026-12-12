@@ -154,10 +154,6 @@ IN_PROC_BROWSER_TEST_F(ChromeURLDataManagerTest, LargeResourceScale) {
   EXPECT_NE(net::OK, observer.net_error());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-class PrefService;
-#endif
-
 // URLs known to be slow to load leading to test flakiness.
 static constexpr const char* const kSlowChromeUrls[] = {
 #if BUILDFLAG(IS_LINUX)
@@ -179,8 +175,7 @@ class ChromeURLDataManagerWebUITrustedTypesTest
         /*disabled_features=*/
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove these two Features.
-        {omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+        {omnibox::internal::kWebUIOmniboxPopup});
   }
 
   void CheckNoTrustedTypesViolation(std::string_view url) {

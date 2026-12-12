@@ -43,7 +43,6 @@
 #include "components/encrypted_messages/message_encrypter.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/metrics/startup_visibility.h"
-#include "components/network_time/network_time_tracker.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
@@ -105,9 +104,6 @@ const uint8_t kServerPublicKey[] = {
 
 const uint32_t kServerPublicKeyVersion = 1;
 
-// For the HTTP date headers, the resolution of the server time is 1 second.
-const uint32_t kServerTimeResolutionInSeconds = 1;
-
 // Timeout for fetching the variations seed.
 const base::TimeDelta kVariationsSeedFetchTimeout = base::Seconds(60);
 
@@ -131,18 +127,8 @@ std::string GetPlatformString() {
     }
   }
 
-#if BUILDFLAG(IS_WIN)
-  return "win";
-#elif BUILDFLAG(IS_IOS)
-  return "ios";
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   return "mac";
-#elif BUILDFLAG(IS_CHROMEOS)
-  return "chromeos";
-#elif BUILDFLAG(IS_ANDROID)
-  return "android";
-#elif BUILDFLAG(IS_FUCHSIA)
-  return "fuchsia";
 #elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_BSD) || BUILDFLAG(IS_SOLARIS)
   // Default BSD and SOLARIS to Linux to not break those builds, although these
   // platforms are not officially supported by Chrome.
@@ -343,86 +329,6 @@ std::optional<std::string> EncryptAndEncodeSerialNumber(
 
 BASE_FEATURE(kVariationsRuntimeMutability, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_CHROMEOS)
-// This is a utility which syncs the policy-managed value of
-// |prefs::kDeviceVariationsRestrictionsByPolicy| into
-// |prefs::kVariationsRestrictionsByPolicy|.
-// TODO(crbug.com/40121933): Remove this workaround and implement a better long
-// term solution.
-class DeviceVariationsRestrictionByPolicyApplicator {
- public:
-  DeviceVariationsRestrictionByPolicyApplicator(
-      PrefService* policy_pref_service)
-      : policy_pref_service_(policy_pref_service) {
-    DCHECK(policy_pref_service_);
-    const PrefService::PrefInitializationStatus prefs_init_status =
-        policy_pref_service_->GetAllPrefStoresInitializationStatus();
-    if (prefs_init_status == PrefService::INITIALIZATION_STATUS_WAITING) {
-      policy_pref_service_->AddPrefInitObserver(
-          base::BindOnce(&DeviceVariationsRestrictionByPolicyApplicator::
-                             OnPolicyPrefServiceInitialized,
-                         weak_ptr_factory_.GetWeakPtr()));
-      return;
-    }
-    OnPolicyPrefServiceInitialized(prefs_init_status ==
-                                   PrefService::INITIALIZATION_STATUS_SUCCESS);
-  }
-
-  ~DeviceVariationsRestrictionByPolicyApplicator() = default;
-
-  DeviceVariationsRestrictionByPolicyApplicator(
-      const DeviceVariationsRestrictionByPolicyApplicator& other) = delete;
-  DeviceVariationsRestrictionByPolicyApplicator& operator=(
-      const DeviceVariationsRestrictionByPolicyApplicator& other) = delete;
-
- private:
-  void OnPolicyPrefServiceInitialized(bool successful) {
-    // If PrefService initialization was not successful, another component will
-    // display an error message to the user.
-    if (!successful) {
-      return;
-    }
-
-    pref_change_registrar_ = std::make_unique<PrefChangeRegistrar>();
-    pref_change_registrar_->Init(policy_pref_service_);
-    pref_change_registrar_->Add(
-        prefs::kDeviceVariationsRestrictionsByPolicy,
-        base::BindRepeating(&DeviceVariationsRestrictionByPolicyApplicator::
-                                OnDevicePolicyChange,
-                            weak_ptr_factory_.GetWeakPtr()));
-    // Also process the initial value.
-    OnDevicePolicyChange();
-  }
-
-  // Observes the changes in prefs::kDeviceVariationsRestrictionsByPolicy,
-  // and saves and retrieve its local state value, then sets
-  // prefs::kVariationsRestrictParameter with that new value. That's to
-  // reflect the changes of chromeos policy into the user policy.
-  // TODO(crbug.com/40121933): Remove that workaround, and make a better long
-  // term solution.
-  void OnDevicePolicyChange() {
-    const std::string& device_policy =
-        prefs::kDeviceVariationsRestrictionsByPolicy;
-    const std::string& user_policy = prefs::kVariationsRestrictionsByPolicy;
-
-    if (policy_pref_service_->IsManagedPreference(device_policy)) {
-      const int device_value = policy_pref_service_->GetInteger(device_policy);
-      policy_pref_service_->SetInteger(user_policy, device_value);
-    } else {
-      policy_pref_service_->ClearPref(user_policy);
-    }
-  }
-
-  const raw_ptr<PrefService> policy_pref_service_;
-
-  // Watch the changes of the variations prefs.
-  std::unique_ptr<PrefChangeRegistrar> pref_change_registrar_;
-
-  base::WeakPtrFactory<DeviceVariationsRestrictionByPolicyApplicator>
-      weak_ptr_factory_{this};
-};
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 VariationsService::VariationsService(
     std::unique_ptr<VariationsServiceClient> client,
     std::unique_ptr<web_resource::ResourceRequestAllowedNotifier> notifier,
@@ -455,11 +361,6 @@ VariationsService::VariationsService(
   DCHECK(client_);
   DCHECK(resource_request_allowed_notifier_);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  device_variations_restrictions_by_policy_applicator_ =
-      std::make_unique<DeviceVariationsRestrictionByPolicyApplicator>(
-          policy_pref_service_);
-#endif
 }
 
 VariationsService::~VariationsService() {
@@ -473,17 +374,11 @@ void VariationsService::PerformPreMainMessageLoopStartup() {
 
   InitResourceRequestedAllowedNotifier();
 
-// Android instead calls OnAppEnterForeground() which then calls
-// StartRepeatedVariationsSeedFetch(). This is too early to do it on Android
-// because at this point the |restrict_mode_| hasn't been set yet. See also
-// the CHECK in SetRestrictMode().
-#if !BUILDFLAG(IS_ANDROID)
   if (!IsFetchingEnabled()) {
     return;
   }
 
   StartRepeatedVariationsSeedFetch();
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 void VariationsService::AddObserver(Observer* observer) {
@@ -600,18 +495,6 @@ GURL VariationsService::GetVariationsServerURL(HttpOptions http_options) {
 }
 
 void VariationsService::EnsureLocaleEquals(const std::string& locale) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // Chrome OS may switch language on the fly.
-  return;
-#else
-
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(asvitkine): Speculative early return to silence CHECK failures on
-  // Android, see crbug.com/912320.
-  if (locale.empty()) {
-    return;
-  }
-#endif
 
   // Uses a CHECK rather than a DCHECK to ensure that issues are caught since
   // problems in this area may only appear in the wild due to official builds
@@ -627,7 +510,6 @@ void VariationsService::EnsureLocaleEquals(const std::string& locale) {
         rhs_key, field_trial_creator_.application_locale());
     CHECK_EQ(locale, field_trial_creator_.application_locale());
   }
-#endif
 }
 
 // static
@@ -1054,16 +936,6 @@ void VariationsService::OnSimpleLoaderComplete(
   DCHECK(response_body);
 
   std::optional<base::Time> response_date = headers->GetDateValue();
-  // If the seed was fetched securely, opportunistically update the network time
-  // tracker with the headers time.
-  if (response_date && !last_request_was_http_retry_) {
-    DCHECK(!response_date->is_null());
-
-    const base::TimeDelta latency = now - last_request_started_time_;
-    client_->GetNetworkTimeTracker()->UpdateNetworkTime(
-        response_date.value(), base::Seconds(kServerTimeResolutionInSeconds),
-        latency, now);
-  }
 
   if (response_code == net::HTTP_NOT_MODIFIED) {
     // TODO(crbug.com/420652919): Reject responses without a date.

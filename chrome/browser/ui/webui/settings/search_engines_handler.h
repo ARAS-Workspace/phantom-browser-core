@@ -96,16 +96,8 @@ class SearchEnginesHandler : public SettingsPageUIHandler,
   // Called from WebUI.
   void HandleSearchEngineEditCompleted(const base::ListValue& args);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Request the browser to open its search settings.
-  void HandleOpenBrowserSearchSettings(const base::ListValue& args);
-#endif
-
   // Returns a dictionary to pass to WebUI representing the given search engine.
   base::DictValue CreateDictionaryForEngine(TemplateURL* template_url);
-
-  // Records the search hijacking heuristic metric if not already recorded.
-  void RecordSearchHijackingHeuristicMetric();
 
   const raw_ptr<Profile> profile_;
 
@@ -113,8 +105,6 @@ class SearchEnginesHandler : public SettingsPageUIHandler,
   std::unique_ptr<EditSearchEngineController> edit_controller_;
   base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>
       scoped_url_service_observation_{this};
-
-  bool has_recorded_hijacking_metric_ = false;
 };
 
 }  // namespace settings

@@ -89,10 +89,6 @@ blink::UserAgentBrandVersion GetGreasedUserAgentBrandVersion(
     int seed,
     blink::UserAgentBrandVersionType output_version_type);
 
-#if BUILDFLAG(IS_WIN)
-int GetHighestKnownUniversalApiContractVersionForTesting();
-#endif  // BUILDFLAG(IS_WIN)
-
 // Returns the CPU architecture in Windows/Mac/POSIX/Fuchsia and the empty
 // string on Android or if unknown.
 std::string GetCpuArchitecture();
@@ -124,27 +120,6 @@ std::string BuildUnifiedPlatformUserAgentFromProduct(
 // Returns the model information. Returns a blank string if not on Android or
 // if on a codenamed (i.e. not a release) build of an Android.
 std::string BuildModelInfo();
-
-#if BUILDFLAG(IS_ANDROID)
-// Helper function to generate a full user agent string given a short
-// product name and some extra text to be added to the OS info.
-// This is currently only used for Android Web View.
-std::string BuildUserAgentFromProductAndExtraOSInfo(
-    const std::string& product,
-    const std::string& extra_os_info,
-    IncludeAndroidBuildNumber include_android_build_number);
-
-// Helper function to generate a reduced user agent string with unified
-// platform from a given product name and extra os information.
-std::string BuildUnifiedPlatformUAFromProductAndExtraOs(
-    const std::string& product,
-    const std::string& extra_os_info);
-
-// Helper function to generate just the OS info.
-std::string GetAndroidOSInfo(
-    IncludeAndroidBuildNumber include_android_build_number,
-    IncludeAndroidModel include_android_model);
-#endif
 
 // Builds a full user agent string given a string describing the OS and a
 // product name.

@@ -204,9 +204,9 @@ bool StructTraits<blink::mojom::WebPreferencesDataView,
       data.dynamic_safe_area_insets_enabled();
 #endif  // BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_ANDROID)
   out->disable_webauthn = data.disable_webauthn();
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_ANDROID)
 
   out->force_dark_mode_enabled = data.force_dark_mode_enabled();
   out->default_minimum_page_scale_factor =
@@ -241,7 +241,6 @@ bool StructTraits<blink::mojom::WebPreferencesDataView,
       data.renderer_wide_named_frame_lookup();
   out->modal_context_menu = data.modal_context_menu();
   out->payment_request_enabled = data.payment_request_enabled();
-  out->ai_ot_apis_enabled = data.ai_ot_apis_enabled();
 
 #if BUILDFLAG(IS_MAC)
   out->should_disable_external_popups = data.should_disable_external_popups();

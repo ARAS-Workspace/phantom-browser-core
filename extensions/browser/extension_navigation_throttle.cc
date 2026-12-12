@@ -46,9 +46,6 @@
 #include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_embedder.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-#include "extensions/browser/guest_view/app_view/app_view_guest.h"
-#endif
 #endif
 
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
@@ -79,15 +76,6 @@ bool ShouldBlockNavigationToPlatformAppResource(
       CHECK_EQ(initiator_origin.host(), extension_misc::kPdfExtensionId);
       return false;
     }
-
-#if BUILDFLAG(IS_CHROMEOS)
-    // Platform apps can be embedded by other platform apps using an <appview>
-    // tag.
-    auto* app_view = AppViewGuest::FromGuestViewBase(guest);
-    if (app_view) {
-      return false;
-    }
-#endif
 
     // Webviews owned by the platform app can embed platform app resources via
     // "accessible_resources".

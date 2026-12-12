@@ -14,7 +14,6 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_message_handler.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
-#include "chrome/browser/ui/webui/managed_ui_handler.h"
 #include "chrome/browser/ui/webui/metrics_handler.h"
 #include "chrome/browser/ui/webui/page_not_available_for_guest/page_not_available_for_guest_ui.h"
 #include "chrome/browser/ui/webui/plural_string_handler.h"
@@ -65,7 +64,6 @@ content::WebUIDataSource* CreateAndAddBookmarksUIHTMLSource(Profile* profile) {
       {"addBookmarkTitle", IDS_BOOKMARK_MANAGER_ADD_BOOKMARK_TITLE},
       {"addFolderTitle", IDS_BOOKMARK_MANAGER_ADD_FOLDER_TITLE},
       {"accountBookmarksTitle", IDS_BOOKMARKS_ACCOUNT_BOOKMARKS},
-      {"bookmarkPromoCardTitle", IDS_BATCH_UPLOAD_PROMO_TITLE},
       {"cancel", IDS_CANCEL},
       {"clearSearch", IDS_BOOKMARK_MANAGER_CLEAR_SEARCH},
       {"close", IDS_CLOSE},
@@ -92,7 +90,6 @@ content::WebUIDataSource* CreateAndAddBookmarksUIHTMLSource(Profile* profile) {
       {"menuDelete", IDS_DELETE},
       {"menuEdit", IDS_EDIT},
       {"menuExport", IDS_BOOKMARK_MANAGER_MENU_EXPORT},
-      {"menuHelpCenter", IDS_BOOKMARK_MANAGER_MENU_HELP_CENTER},
       {"menuImport", IDS_BOOKMARK_MANAGER_MENU_IMPORT},
       {"menuOpenAllNewTab", IDS_BOOKMARK_MANAGER_MENU_OPEN_ALL},
       {"menuOpenAllNewTabWithCount",
@@ -126,7 +123,6 @@ content::WebUIDataSource* CreateAndAddBookmarksUIHTMLSource(Profile* profile) {
       {"openDialogTitle", IDS_BOOKMARK_MANAGER_OPEN_DIALOG_TITLE},
       {"organizeButtonTitle", IDS_BOOKMARK_MANAGER_ORGANIZE_MENU},
       {"renameFolderTitle", IDS_BOOKMARK_MANAGER_FOLDER_RENAME_TITLE},
-      {"saveToAccount", IDS_BATCH_UPLOAD_PROMO_TITLE_OK_BUTTON_LABEL},
       {"searchPrompt", IDS_BOOKMARK_MANAGER_SEARCH_BUTTON},
       {"sidebarAxLabel", IDS_BOOKMARK_MANAGER_SIDEBAR_AX_LABEL},
       {"searchCleared", IDS_SEARCH_CLEARED},
@@ -144,13 +140,6 @@ content::WebUIDataSource* CreateAndAddBookmarksUIHTMLSource(Profile* profile) {
 
   source->AddBoolean("menuSimplification",
                      features::IsMenuSimplificationEnabled());
-
-  source->AddResourcePath(
-      "images/batch_upload_bookmarks_promo.svg",
-      IDR_BOOKMARKS_IMAGES_BATCH_UPLOAD_BOOKMARKS_PROMO_SVG);
-  source->AddResourcePath(
-      "images/batch_upload_bookmarks_promo_dark.svg",
-      IDR_BOOKMARKS_IMAGES_BATCH_UPLOAD_BOOKMARKS_PROMO_DARK_SVG);
 
   source->AddString("webuiRefresh2026", features::IsWebuiRefresh2026Enabled()
                                             ? "webui-refresh-2026"
@@ -181,8 +170,7 @@ BookmarksUI::BookmarksUI(content::WebUI* web_ui)
     : ui::MojoWebUIController(web_ui, /*enable_chrome_send=*/true) {
   // Set up the chrome://bookmarks/ source.
   Profile* profile = Profile::FromWebUI(web_ui);
-  auto* source = CreateAndAddBookmarksUIHTMLSource(profile);
-  ManagedUIHandler::Initialize(web_ui, source);
+  CreateAndAddBookmarksUIHTMLSource(profile);
 
   content::URLDataSource::Add(
       profile, std::make_unique<FaviconSource>(

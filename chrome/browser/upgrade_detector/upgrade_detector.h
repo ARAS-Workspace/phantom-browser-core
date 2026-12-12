@@ -137,18 +137,6 @@ class UpgradeDetector {
     return critical_update_acknowledged_;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  bool is_factory_reset_required() const {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    return is_factory_reset_required_;
-  }
-
-  bool is_rollback() const {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    return is_rollback_;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   UpgradeNotificationAnnoyanceLevel upgrade_notification_stage() const {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return upgrade_notification_stage_;
@@ -240,22 +228,6 @@ class UpgradeDetector {
   // annoyance levels.
   static base::TimeDelta GetGracePeriod(base::TimeDelta elevated_to_high_delta);
 
-  // Returns the network time, falling back to system time if unavailable.
-  // Returns true if it's network time, or false if it's not.
-  bool GetNetworkTimeWithFallback(base::Time& network_time);
-
-  // Returns true if `last_served_date_` is known and older than the number
-  // of days specified by the RelaunchFastIfOutdated policy.
-  bool ShouldRelaunchFast();
-
-  // Returns true if the last served date should be fetched on update, for
-  // the RelaunchOutdatedInstall policy.
-  bool ShouldFetchLastServedDate() const;
-
-  // Fetches the last served date via GetLastServedDate(), and updates
-  // `last_served_date_`.
-  void FetchLastServedDate();
-
   const base::Clock* clock() {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
     return clock_;
@@ -336,18 +308,6 @@ class UpgradeDetector {
     upgrade_notification_stage_ = stage;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  void set_is_factory_reset_required(bool is_factory_reset_required) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    is_factory_reset_required_ = is_factory_reset_required;
-  }
-
-  void set_is_rollback(bool is_rollback) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    is_rollback_ = is_rollback;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
  private:
   FRIEND_TEST_ALL_PREFIXES(AppMenuModelTest, Basics);
   FRIEND_TEST_ALL_PREFIXES(RelaunchNotificationControllerUiTest,
@@ -357,10 +317,9 @@ class UpgradeDetector {
   friend class UpgradeMetricsProviderTest;
   friend class UpdateMetricsProviderBrowserTest;
 
-  // Called on the UI thread after one or more monitored prefs or
-  // `last_served_date_` have changed. If an update has been detected,
-  // subclasses may need to recompute the schedule for advancing through the
-  // annoyance levels.
+  // Called on the UI thread after one or more monitored prefs have changed. If
+  // an update has been detected, subclasses may need to recompute the schedule
+  // for advancing through the annoyance levels.
   virtual void RecomputeSchedule() {}
 
   // Initiates an Idle check. Tells us whether Chrome has received any
@@ -371,9 +330,6 @@ class UpgradeDetector {
   // preferences. Posts a task to call OnThresholdPrefChanged() if it isn't
   // already posted and pending for execution.
   void OnRelaunchPrefChanged();
-
-  // Handles the result of GetLastServedDate().
-  void OnGotLastServedDate(std::optional<base::Time> last_served_date);
 
   // A provider of Time to the detector.
   const raw_ptr<const base::Clock> clock_;
@@ -405,16 +361,6 @@ class UpgradeDetector {
   // for execution.
   bool pref_change_task_pending_ = false;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Whether a factory reset is needed to complete an update.
-  bool is_factory_reset_required_ = false;
-
-  // Whether the update is actually an admin-initiated rollback of the device
-  // to an earlier version of Chrome OS, which results in the device being
-  // wiped when it's rebooted.
-  bool is_rollback_ = false;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   // A timer to check to see if we've been idle for long enough to show the
   // critical warning. Should only be set if |upgrade_available_| is
   // UPGRADE_AVAILABLE_CRITICAL.
@@ -426,9 +372,6 @@ class UpgradeDetector {
   // Whether we have waited long enough after detecting an upgrade (to see
   // is we should start nagging about upgrading).
   bool notify_upgrade_;
-
-  bool fetched_last_served_date_ = false;
-  std::optional<base::Time> last_served_date_;
 
   SEQUENCE_CHECKER(sequence_checker_);
 

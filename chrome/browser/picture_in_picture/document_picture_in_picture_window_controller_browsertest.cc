@@ -31,10 +31,6 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/picture_in_picture_browser_frame_view.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_accessibility.h"
-#include "chrome/browser/ui/web_applications/app_browser_controller.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/ui/web_applications/web_app_browsertest_base.h"
-#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -80,13 +76,6 @@
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/view_observer.h"
 #include "ui/views/widget/widget_observer.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/ui/base/chromeos_ui_constants.h"
-#include "ui/aura/window.h"
-#include "ui/base/hit_test.h"
-#include "ui/events/test/event_generator.h"
-#endif
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
@@ -188,8 +177,7 @@ class DocumentPictureInPictureWindowControllerBrowserTest
         /*disabled_features=*/
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove these two Features.
-        {omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+        {omnibox::internal::kWebUIOmniboxPopup});
     InProcessBrowserTest::SetUp();
   }
 
@@ -532,13 +520,7 @@ IN_PROC_BROWSER_TEST_F(DocumentPictureInPictureWindowControllerBrowserTest,
   EXPECT_GE(pip_window_bounds->height(), container_bounds.height());
 }
 
-#if BUILDFLAG(IS_WIN)
-// Back to tab button (PictureInPictureBrowserFrameView) is not available
-// in Windows yet.
-#define MAYBE_FocusInitiatorWhenBackToTab DISABLED_FocusInitiatorWhenBackToTab
-#else
 #define MAYBE_FocusInitiatorWhenBackToTab FocusInitiatorWhenBackToTab
-#endif
 IN_PROC_BROWSER_TEST_F(DocumentPictureInPictureWindowControllerBrowserTest,
                        MAYBE_FocusInitiatorWhenBackToTab) {
   LoadTabAndEnterPictureInPicture(browser());
@@ -688,42 +670,6 @@ IN_PROC_BROWSER_TEST_F(DocumentPictureInPictureWindowControllerBrowserTest,
   base::RunLoop().RunUntilIdle();
   EXPECT_FALSE(window_controller()->GetChildWebContents());
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Verify that it is possible to resize a document picture in picture window
-// using the resize outside bound in ChromeOS ASH.
-IN_PROC_BROWSER_TEST_F(DocumentPictureInPictureWindowControllerBrowserTest,
-                       CanResizeUsingOutsideBounds) {
-  // Attempt to create a Document PiP window with the minimum window size.
-  LoadTabAndEnterPictureInPicture(
-      browser(), PictureInPictureWindowManager::GetMinimumInnerWindowSize());
-  auto* pip_web_contents = window_controller()->GetChildWebContents();
-  ASSERT_NE(nullptr, pip_web_contents);
-  WaitForPageLoad(pip_web_contents);
-
-  // Get a point within the resize outside bounds.
-  auto* browser_view = static_cast<BrowserView*>(
-      BrowserWindow::FindBrowserWindowWithWebContents(pip_web_contents));
-  const auto left_center_point = browser_view->GetBounds().left_center();
-  const auto resize_outside_bound_point =
-      gfx::Point(left_center_point.x() - chromeos::kResizeInsideBoundsSize -
-                     chromeos::kResizeOutsideBoundsSize / 2,
-                 left_center_point.y());
-
-  // Perform a click on the left resize outside bound, followed by a drag to the
-  // left.
-  aura::Window* window = browser_view->GetNativeWindow();
-  const auto initial_window_size = window->GetBoundsInScreen().size();
-  ui::test::EventGenerator event_generator(window->GetRootWindow());
-  event_generator.set_current_screen_location(resize_outside_bound_point);
-  const int drag_distance = 10;
-  event_generator.DragMouseBy(-drag_distance, 0);
-
-  // Verify that the rezise took place.
-  const auto expected_size = initial_window_size + gfx::Size(drag_distance, 0);
-  ASSERT_EQ(expected_size, window->GetBoundsInScreen().size());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(DocumentPictureInPictureWindowControllerBrowserTest,
                        WindowBoundsAreCached) {

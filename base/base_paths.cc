@@ -10,7 +10,6 @@
 #include "base/logging.h"
 #include "base/path_service.h"
 #include "base/strings/utf_string_conversions.h"
-#include "build/build_config.h"
 
 namespace base {
 
@@ -28,11 +27,7 @@ bool EnvOverridePathProvider(int key, FilePath* result) {
       std::optional<std::string> cr_source_root = env->GetVar("CR_SOURCE_ROOT");
       if (cr_source_root.has_value()) {
         FilePath path;
-#if BUILDFLAG(IS_WIN)
-        path = FilePath(UTF8ToWide(cr_source_root.value()));
-#else
         path = FilePath(cr_source_root.value());
-#endif
         if (!path.IsAbsolute()) {
           FilePath root;
           if (PathService::Get(DIR_EXE, &root)) {
@@ -64,7 +59,6 @@ bool PathProvider(int key, FilePath* result) {
       }
       *result = result->DirName();
       return true;
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     case DIR_MODULE:
       if (!PathService::Get(FILE_MODULE, result)) {
         return false;
@@ -73,7 +67,6 @@ bool PathProvider(int key, FilePath* result) {
       return true;
     case DIR_ASSETS:
       return PathService::Get(DIR_MODULE, result);
-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     case DIR_TEMP:
       return GetTempDir(result);
     case DIR_HOME:
@@ -82,12 +75,10 @@ bool PathProvider(int key, FilePath* result) {
     case base::DIR_SRC_TEST_DATA_ROOT:
       // This is only used by tests and overridden by each platform.
       NOTREACHED();
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     case DIR_OUT_TEST_DATA_ROOT:
       // On most platforms test binaries are run directly from the build-output
       // directory, so return the directory containing the executable.
       return PathService::Get(DIR_MODULE, result);
-#endif  // !BUILDFLAG(IS_FUCHSIA)  && !BUILDFLAG(IS_IOS)
     case DIR_GEN_TEST_DATA_ROOT:
       if (!PathService::Get(DIR_OUT_TEST_DATA_ROOT, result)) {
         return false;

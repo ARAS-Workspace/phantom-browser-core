@@ -53,7 +53,7 @@
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #include <optional>
 
 #include "base/files/file_descriptor_watcher_posix.h"
@@ -536,12 +536,6 @@ void TaskEnvironment::InitializeThreadPool() {
 
   ThreadPoolInstance::InitParams init_params(kNumForegroundThreadPoolThreads);
   init_params.suggested_reclaim_time = TimeDelta::Max();
-#if BUILDFLAG(IS_WIN)
-  if (thread_pool_com_environment_ == ThreadPoolCOMEnvironment::COM_MTA) {
-    init_params.common_thread_pool_environment =
-        ThreadPoolInstance::InitParams::CommonThreadPoolEnvironment::COM_MTA;
-  }
-#endif
   ThreadPoolInstance::Get()->Start(init_params);
 }
 
@@ -552,12 +546,12 @@ void TaskEnvironment::CompleteInitialization() {
     sequence_manager_->SetTimeDomain(mock_time_domain_.get());
   }
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   if (main_thread_type() == MainThreadType::IO) {
     file_descriptor_watcher_ =
         std::make_unique<FileDescriptorWatcher>(GetMainThreadTaskRunner());
   }
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_POSIX)
 }
 
 TaskEnvironment::TaskEnvironment(TaskEnvironment&& other) = default;

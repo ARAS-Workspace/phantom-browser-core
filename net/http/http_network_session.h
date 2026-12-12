@@ -61,7 +61,6 @@ class QuicCryptoClientStreamFactory;
 #if BUILDFLAG(ENABLE_REPORTING)
 class ReportingService;
 #endif
-class SCTAuditingDelegate;
 class SocketPerformanceWatcherFactory;
 class SSLConfigService;
 class TransportSecurityState;
@@ -96,11 +95,7 @@ struct NET_EXPORT HttpNetworkSessionParams {
   // attempt to preserve active streams by marking all sessions as going
   // away, rather than explicitly closing them. Streams may still fail due
   // to a generated TCP reset.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_IOS)
-  bool spdy_go_away_on_ip_change = true;
-#else
   bool spdy_go_away_on_ip_change = false;
-#endif
   // HTTP/2 connection settings.
   // Unknown settings will still be sent to the server.
   // Might contain unknown setting identifiers from a predefined set that
@@ -176,7 +171,6 @@ struct NET_EXPORT HttpNetworkSessionContext {
   raw_ptr<HostResolver> host_resolver;
   raw_ptr<CertVerifier> cert_verifier;
   raw_ptr<TransportSecurityState> transport_security_state;
-  raw_ptr<SCTAuditingDelegate> sct_auditing_delegate;
   raw_ptr<ProxyResolutionService> proxy_resolution_service;
   raw_ptr<ProxyDelegate> proxy_delegate;
   raw_ptr<const HttpUserAgentSettings> http_user_agent_settings;

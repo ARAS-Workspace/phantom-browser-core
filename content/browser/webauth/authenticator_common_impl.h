@@ -100,12 +100,10 @@ class CONTENT_EXPORT AuthenticatorCommonImpl : public AuthenticatorCommon {
   void MakeCredential(
       url::Origin caller_origin,
       blink::mojom::PublicKeyCredentialCreationOptionsPtr options,
-      blink::mojom::PaymentOptionsPtr payment_options,
       blink::mojom::Authenticator::MakeCredentialCallback callback) override;
   void GetCredential(
       url::Origin caller_origin,
       blink::mojom::GetCredentialOptionsPtr options,
-      blink::mojom::PaymentOptionsPtr payment_options,
       blink::mojom::Authenticator::GetCredentialCallback callback) override;
   void IsUserVerifyingPlatformAuthenticatorAvailable(
       url::Origin caller_origin,
@@ -166,7 +164,6 @@ class CONTENT_EXPORT AuthenticatorCommonImpl : public AuthenticatorCommon {
       RequestKey request_key,
       url::Origin caller_origin,
       blink::mojom::PublicKeyCredentialCreationOptionsPtr options,
-      blink::mojom::PaymentOptionsPtr payment_options,
       bool is_cross_origin_iframe,
       blink::mojom::AuthenticatorStatus rp_id_validation_result);
   void ContinueMakeCredentialAfterBrowserPasskeysAvailabilityCheck(
@@ -180,7 +177,6 @@ class CONTENT_EXPORT AuthenticatorCommonImpl : public AuthenticatorCommon {
       RequestKey request_key,
       url::Origin caller_origin,
       blink::mojom::GetCredentialOptionsPtr options,
-      blink::mojom::PaymentOptionsPtr payment_options,
       bool is_cross_origin_iframe,
       blink::mojom::AuthenticatorStatus rp_id_validation_result);
   void ContinueGetAssertionAfterBrowserPasskeysAvailabilityCheck(
@@ -227,12 +223,6 @@ class CONTENT_EXPORT AuthenticatorCommonImpl : public AuthenticatorCommon {
   void StartGetAssertionRequest(bool allow_skipping_pin_touch);
 
   bool IsFocused() const;
-
-  // Checks if hybrid transport is supported on this device, i.e. if it has a
-  // Bluetooth adapter that supports BLE. If so, runs |callback| with `true`.
-  // Otherwise, or if Bluetooth is disabled by Permissions Policy, runs
-  // |callback| with `false`.
-  void IsHybridTransportSupported(base::OnceCallback<void(bool)> callback);
 
   // `is_get_client_capabilities_call` is true if this call originated from the
   // `GetClientCapabilities` method. The UMA metric is only recorded if this is
@@ -358,7 +348,6 @@ class CONTENT_EXPORT AuthenticatorCommonImpl : public AuthenticatorCommon {
   void GetPasswordOnlyCredential(
       url::Origin caller_origin,
       blink::mojom::GetCredentialOptionsPtr options,
-      blink::mojom::PaymentOptionsPtr payment_options,
       blink::mojom::Authenticator::GetCredentialCallback callback);
 
   // Get an identifier for the current request. Callbacks that might span a

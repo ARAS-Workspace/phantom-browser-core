@@ -88,8 +88,7 @@ class PersonalDataManager : public KeyedService,
       strike_database::StrikeDatabaseBase* strike_database,
       AutofillImageFetcherBase* image_fetcher,
       std::string app_locale,
-      std::string country_code,
-      AutofillOptimizationGuideDecider* autofill_optimization_guide_decider);
+      std::string country_code);
   PersonalDataManager(const PersonalDataManager&) = delete;
   PersonalDataManager& operator=(const PersonalDataManager&) = delete;
   ~PersonalDataManager() override;

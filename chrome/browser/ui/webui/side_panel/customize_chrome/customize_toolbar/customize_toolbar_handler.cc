@@ -22,7 +22,6 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
@@ -43,8 +42,6 @@ MojoActionForChromeAction(actions::ActionId action_id) {
   switch (action_id) {
     case kActionSidePanelShowBookmarks:
       return side_panel::customize_chrome::mojom::ActionId::kShowBookmarks;
-    case kActionSidePanelShowHistoryCluster:
-      return side_panel::customize_chrome::mojom::ActionId::kShowHistoryCluster;
     case kActionSidePanelShowReadAnything:
       return side_panel::customize_chrome::mojom::ActionId::kShowReadAnything;
     case kActionSidePanelShowReadingList:
@@ -60,9 +57,6 @@ MojoActionForChromeAction(actions::ActionId action_id) {
       return side_panel::customize_chrome::mojom::ActionId::kForward;
     case kActionNewIncognitoWindow:
       return side_panel::customize_chrome::mojom::ActionId::kNewIncognitoWindow;
-    case kActionShowPasswordsBubbleOrPage:
-      return side_panel::customize_chrome::mojom::ActionId::
-          kShowPasswordManager;
     case kActionShowPaymentsBubbleOrPage:
       return side_panel::customize_chrome::mojom::ActionId::kShowPaymentMethods;
     case kActionShowAddressesBubbleOrPage:
@@ -75,8 +69,6 @@ MojoActionForChromeAction(actions::ActionId action_id) {
       return side_panel::customize_chrome::mojom::ActionId::kPrint;
     case kActionShowTranslate:
       return side_panel::customize_chrome::mojom::ActionId::kShowTranslate;
-    case kActionSendTabToSelf:
-      return side_panel::customize_chrome::mojom::ActionId::kSendTabToSelf;
     case kActionQrCodeGenerator:
       return side_panel::customize_chrome::mojom::ActionId::kQrCodeGenerator;
     case kActionRouteMedia:
@@ -85,8 +77,6 @@ MojoActionForChromeAction(actions::ActionId action_id) {
       return side_panel::customize_chrome::mojom::ActionId::kTaskManager;
     case kActionDevTools:
       return side_panel::customize_chrome::mojom::ActionId::kDevTools;
-    case kActionShowChromeLabs:
-      return side_panel::customize_chrome::mojom::ActionId::kShowChromeLabs;
     case kActionCopyUrl:
       return side_panel::customize_chrome::mojom::ActionId::kCopyLink;
     case kActionTabSearch:
@@ -108,8 +98,6 @@ std::optional<actions::ActionId> ChromeActionForMojoAction(
   switch (action_id) {
     case side_panel::customize_chrome::mojom::ActionId::kShowBookmarks:
       return kActionSidePanelShowBookmarks;
-    case side_panel::customize_chrome::mojom::ActionId::kShowHistoryCluster:
-      return kActionSidePanelShowHistoryCluster;
     case side_panel::customize_chrome::mojom::ActionId::kShowReadAnything:
       return kActionSidePanelShowReadAnything;
     case side_panel::customize_chrome::mojom::ActionId::kShowReadingList:
@@ -127,8 +115,6 @@ std::optional<actions::ActionId> ChromeActionForMojoAction(
       return kActionForward;
     case side_panel::customize_chrome::mojom::ActionId::kNewIncognitoWindow:
       return kActionNewIncognitoWindow;
-    case side_panel::customize_chrome::mojom::ActionId::kShowPasswordManager:
-      return kActionShowPasswordsBubbleOrPage;
     case side_panel::customize_chrome::mojom::ActionId::kShowPaymentMethods:
       return kActionShowPaymentsBubbleOrPage;
     case side_panel::customize_chrome::mojom::ActionId::kShowAddresses:
@@ -141,8 +127,6 @@ std::optional<actions::ActionId> ChromeActionForMojoAction(
       return kActionPrint;
     case side_panel::customize_chrome::mojom::ActionId::kShowTranslate:
       return kActionShowTranslate;
-    case side_panel::customize_chrome::mojom::ActionId::kSendTabToSelf:
-      return kActionSendTabToSelf;
     case side_panel::customize_chrome::mojom::ActionId::kQrCodeGenerator:
       return kActionQrCodeGenerator;
     case side_panel::customize_chrome::mojom::ActionId::kRouteMedia:
@@ -151,8 +135,6 @@ std::optional<actions::ActionId> ChromeActionForMojoAction(
       return kActionTaskManager;
     case side_panel::customize_chrome::mojom::ActionId::kDevTools:
       return kActionDevTools;
-    case side_panel::customize_chrome::mojom::ActionId::kShowChromeLabs:
-      return kActionShowChromeLabs;
     case side_panel::customize_chrome::mojom::ActionId::kCopyLink:
       return kActionCopyUrl;
     case side_panel::customize_chrome::mojom::ActionId::kTabSearch:
@@ -320,19 +302,9 @@ void CustomizeToolbarHandler::ListActions(ListActionsCallback callback) {
   add_action(kActionNewIncognitoWindow,
              side_panel::customize_chrome::mojom::CategoryId::kNavigation);
 
-  add_action(kActionShowPasswordsBubbleOrPage,
-             side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
-  add_action(kActionShowPaymentsBubbleOrPage,
-             side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
-  add_action(kActionShowAddressesBubbleOrPage,
-             side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
   add_action(kActionSidePanelShowBookmarks,
              side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
-  add_action(kActionSidePanelShowReadingList,
-             side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
   add_action(kActionSidePanelShowTabsFromOtherDevices,
-             side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
-  add_action(kActionSidePanelShowHistoryCluster,
              side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
   add_action(kActionShowDownloads,
              side_panel::customize_chrome::mojom::CategoryId::kYourChrome);
@@ -341,32 +313,15 @@ void CustomizeToolbarHandler::ListActions(ListActionsCallback callback) {
 
   add_action(kActionPrint,
              side_panel::customize_chrome::mojom::CategoryId::kTools);
-  if (base::FeatureList::IsEnabled(
-          contextual_tasks::kEnableContextualTasksPinButtonInToolbar)) {
-    add_action(kActionSidePanelShowContextualTasks,
-               side_panel::customize_chrome::mojom::CategoryId::kTools);
-  }
-  add_action(kActionSidePanelShowLensOverlayResults,
-             side_panel::customize_chrome::mojom::CategoryId::kTools);
   add_action(kActionSidePanelShowSearchCompanion,
-             side_panel::customize_chrome::mojom::CategoryId::kTools);
-  add_action(kActionShowTranslate,
              side_panel::customize_chrome::mojom::CategoryId::kTools);
   add_action(kActionQrCodeGenerator,
              side_panel::customize_chrome::mojom::CategoryId::kTools);
-  add_action(kActionRouteMedia,
-             side_panel::customize_chrome::mojom::CategoryId::kTools);
-  add_action(kActionSidePanelShowReadAnything,
-             side_panel::customize_chrome::mojom::CategoryId::kTools);
   add_action(kActionCopyUrl,
-             side_panel::customize_chrome::mojom::CategoryId::kTools);
-  add_action(kActionSendTabToSelf,
              side_panel::customize_chrome::mojom::CategoryId::kTools);
   add_action(kActionTaskManager,
              side_panel::customize_chrome::mojom::CategoryId::kTools);
   add_action(kActionDevTools,
-             side_panel::customize_chrome::mojom::CategoryId::kTools);
-  add_action(kActionShowChromeLabs,
              side_panel::customize_chrome::mojom::CategoryId::kTools);
 
   std::move(callback).Run(std::move(actions));

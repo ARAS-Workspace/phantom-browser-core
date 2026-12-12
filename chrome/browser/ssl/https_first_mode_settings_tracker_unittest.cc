@@ -9,8 +9,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_clock.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ssl/chrome_security_blocking_page_factory.h"
 #include "chrome/browser/ssl/https_upgrades_util.h"
@@ -19,7 +17,6 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/prefs/pref_test_utils.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/security_interstitials/core/https_only_mode_metrics.h"
 #include "components/site_engagement/content/site_engagement_score.h"
@@ -53,10 +50,6 @@ class HttpsFirstModeSettingsTrackerTest : public testing::Test {
     builder.AddTestingFactory(
         StatefulSSLHostStateDelegateFactory::GetInstance(),
         StatefulSSLHostStateDelegateFactory::GetDefaultFactoryForTesting());
-    builder.AddTestingFactory(
-        safe_browsing::AdvancedProtectionStatusManagerFactory::GetInstance(),
-        safe_browsing::AdvancedProtectionStatusManagerFactory::
-            GetDefaultFactoryForTesting());
     builder.AddTestingFactory(
         HttpsFirstModeServiceFactory::GetInstance(),
         HttpsFirstModeServiceFactory::GetDefaultFactoryForTesting());
@@ -1231,93 +1224,6 @@ TEST_F(HttpsFirstModeSettingsTrackerTest, StartupBalancedModeAutoEnabled) {
       HttpsFirstModeSetting::kEnabledBalanced, 1);
 }
 
-// Tests that Advanced Protection status changes do not affect the synced
-// preference, but do correctly update the current setting.
-// Regression test for crbug.com/480099712.
-TEST_F(HttpsFirstModeSettingsTrackerTest, AdvancedProtectionStatusChange) {
-  feature_list()->InitAndEnableFeature(
-      features::kHttpsFirstModeForAdvancedProtectionUsers);
-
-  HttpsFirstModeService* service =
-      HttpsFirstModeServiceFactory::GetForProfile(profile());
-  ASSERT_TRUE(service);
-
-  safe_browsing::AdvancedProtectionStatusManager* aps_manager =
-      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-          profile());
-  ASSERT_TRUE(aps_manager);
-
-  // Initially, the Strict HFM pref is disabled.
-  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(prefs::kHttpsOnlyModeEnabled));
-  EXPECT_EQ(service->GetCurrentSetting(), HttpsFirstModeSetting::kDisabled);
-
-  // Enable Advanced Protection. This should not change the pref, but
-  // GetCurrentSetting should now return kEnabledFull.
-  aps_manager->SetAdvancedProtectionStatusForTesting(true);
-  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(prefs::kHttpsOnlyModeEnabled));
-  EXPECT_EQ(service->GetCurrentSetting(), HttpsFirstModeSetting::kEnabledFull);
-
-  // Disable Advanced Protection. GetCurrentSetting should return to kDisabled.
-  aps_manager->SetAdvancedProtectionStatusForTesting(false);
-  EXPECT_FALSE(profile()->GetPrefs()->GetBoolean(prefs::kHttpsOnlyModeEnabled));
-  EXPECT_EQ(service->GetCurrentSetting(), HttpsFirstModeSetting::kDisabled);
-}
-
-TEST_F(HttpsFirstModeSettingsTrackerTest, BalancedModeEnabledForEsbUsers) {
-  HttpsFirstModeService* service =
-      HttpsFirstModeServiceFactory::GetForProfile(profile());
-  ASSERT_TRUE(service);
-
-  StatefulSSLHostStateDelegate* state =
-      StatefulSSLHostStateDelegateFactory::GetForProfile(profile());
-  ASSERT_TRUE(state);
-
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{features::kHttpsFirstBalancedMode,
-                            features::
-                                kHttpsFirstModeDefaultSettingPairsWithEsb},
-      /*disabled_features=*/{});
-
-  // 1. Add a host to the HTTP allowlist to test that it gets cleared on pref
-  // changes.
-  state->AllowHttpForHost("example.com",
-                          profile()->GetDefaultStoragePartition());
-  EXPECT_TRUE(state->IsHttpAllowedForHost(
-      "example.com", profile()->GetDefaultStoragePartition()));
-
-  // 2. Initially ESB is disabled. Balanced Mode should be disabled by default.
-  EXPECT_FALSE(
-      safe_browsing::IsEnhancedProtectionEnabled(*profile()->GetPrefs()));
-  EXPECT_FALSE(IsBalancedModeEnabled(profile()->GetPrefs()));
-  EXPECT_EQ(service->GetCurrentSetting(), HttpsFirstModeSetting::kDisabled);
-
-  // 3. Enable ESB. Balanced Mode should now be enabled by default.
-  safe_browsing::SetEnhancedProtectionPref(profile()->GetPrefs(), true);
-  EXPECT_TRUE(
-      safe_browsing::IsEnhancedProtectionEnabled(*profile()->GetPrefs()));
-  EXPECT_TRUE(IsBalancedModeEnabled(profile()->GetPrefs()));
-  EXPECT_EQ(service->GetCurrentSetting(),
-            HttpsFirstModeSetting::kEnabledBalanced);
-
-  // The allowlist should be cleared on this pref change.
-  EXPECT_FALSE(state->IsHttpAllowedForHost(
-      "example.com", profile()->GetDefaultStoragePartition()));
-
-  // 4. If the user explicitly disables Balanced Mode, it should stay disabled.
-  profile()->GetPrefs()->SetBoolean(prefs::kHttpsFirstBalancedMode, false);
-  EXPECT_FALSE(IsBalancedModeEnabled(profile()->GetPrefs()));
-  EXPECT_EQ(service->GetCurrentSetting(), HttpsFirstModeSetting::kDisabled);
-
-  // 5. If the user explicitly enables Balanced Mode, it should stay enabled
-  // even if ESB is disabled.
-  profile()->GetPrefs()->SetBoolean(prefs::kHttpsFirstBalancedMode, true);
-  safe_browsing::SetEnhancedProtectionPref(profile()->GetPrefs(), false);
-  EXPECT_TRUE(IsBalancedModeEnabled(profile()->GetPrefs()));
-  EXPECT_EQ(service->GetCurrentSetting(),
-            HttpsFirstModeSetting::kEnabledBalanced);
-}
-
 TEST_F(HttpsFirstModeSettingsTrackerTest, StartupDetailedState_Disabled) {
   base::HistogramTester histograms;
   HttpsFirstModeService* service =
@@ -1378,27 +1284,6 @@ TEST_F(HttpsFirstModeSettingsTrackerTest,
 }
 
 TEST_F(HttpsFirstModeSettingsTrackerTest,
-       StartupDetailedState_EnabledBalancedEsbPairing) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{features::kHttpsFirstBalancedMode,
-                            features::
-                                kHttpsFirstModeDefaultSettingPairsWithEsb},
-      /*disabled_features=*/{});
-
-  safe_browsing::SetEnhancedProtectionPref(profile()->GetPrefs(), true);
-
-  base::HistogramTester histograms;
-  HttpsFirstModeService* service =
-      HttpsFirstModeServiceFactory::GetForProfile(profile());
-  ASSERT_TRUE(service);
-
-  histograms.ExpectUniqueSample(
-      "Security.HttpsFirstMode.SettingEnabledAtStartupDetailed",
-      HttpsFirstModeStartupState::kEnabledBalancedEsbPairing, 1);
-}
-
-TEST_F(HttpsFirstModeSettingsTrackerTest,
        StartupDetailedState_EnabledBalancedAutoEnable) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
@@ -1414,65 +1299,6 @@ TEST_F(HttpsFirstModeSettingsTrackerTest,
   histograms.ExpectUniqueSample(
       "Security.HttpsFirstMode.SettingEnabledAtStartupDetailed",
       HttpsFirstModeStartupState::kEnabledBalancedAutoEnable, 1);
-}
-
-TEST_F(HttpsFirstModeSettingsTrackerTest,
-       StartupDetailedState_AdvancedProtection) {
-  feature_list()->InitAndEnableFeature(
-      features::kHttpsFirstModeForAdvancedProtectionUsers);
-
-  safe_browsing::AdvancedProtectionStatusManager* aps_manager =
-      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-          profile());
-  ASSERT_TRUE(aps_manager);
-  aps_manager->SetAdvancedProtectionStatusForTesting(true);
-
-  base::HistogramTester histograms;
-  HttpsFirstModeService* service =
-      HttpsFirstModeServiceFactory::GetForProfile(profile());
-  ASSERT_TRUE(service);
-
-  histograms.ExpectUniqueSample(
-      "Security.HttpsFirstMode.SettingEnabledAtStartupDetailed",
-      HttpsFirstModeStartupState::kEnabledFull, 1);
-}
-
-TEST_F(HttpsFirstModeSettingsTrackerTest, ImplicitTransition_EsbToggled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{features::kHttpsFirstBalancedMode,
-                            features::
-                                kHttpsFirstModeDefaultSettingPairsWithEsb},
-      /*disabled_features=*/{});
-
-  HttpsFirstModeService* service =
-      HttpsFirstModeServiceFactory::GetForProfile(profile());
-  ASSERT_TRUE(service);
-
-  base::HistogramTester histograms;
-
-  // 1. Enable ESB. HFM is in default state, so it should implicitly enable HFM
-  // Balanced.
-  safe_browsing::SetEnhancedProtectionPref(profile()->GetPrefs(), true);
-  histograms.ExpectUniqueSample(
-      "Security.HttpsFirstMode.SettingImplicitlyChanged",
-      HttpsFirstModeImplicitStateChange::kBalancedEnabledByEsb, 1);
-
-  // 2. Disable ESB. Should implicitly disable HFM Balanced.
-  safe_browsing::SetEnhancedProtectionPref(profile()->GetPrefs(), false);
-  histograms.ExpectBucketCount(
-      "Security.HttpsFirstMode.SettingImplicitlyChanged",
-      HttpsFirstModeImplicitStateChange::kBalancedDisabledByEsb, 1);
-  histograms.ExpectTotalCount(
-      "Security.HttpsFirstMode.SettingImplicitlyChanged", 2);
-
-  // 3. Explicitly set HFM Balanced to false. Now HFM is NOT in default state.
-  profile()->GetPrefs()->SetBoolean(prefs::kHttpsFirstBalancedMode, false);
-
-  // 4. Enable ESB again. Should NOT log any implicit change.
-  safe_browsing::SetEnhancedProtectionPref(profile()->GetPrefs(), true);
-  histograms.ExpectTotalCount(
-      "Security.HttpsFirstMode.SettingImplicitlyChanged", 2);
 }
 
 TEST_F(HttpsFirstModeSettingsTrackerTest, GuestOTRProfileHasService) {

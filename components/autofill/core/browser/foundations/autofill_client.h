@@ -7,14 +7,12 @@
 
 #include <stdint.h>
 
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include "base/compiler_specific.h"
-#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
 #include "base/i18n/rtl.h"
@@ -25,8 +23,6 @@
 #include "build/build_config.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
-#include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
-#include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/ui/popup_open_enums.h"
 #include "components/autofill/core/common/aliases.h"
@@ -60,16 +56,6 @@ namespace one_time_tokens {
 class OneTimeTokenService;
 }  // namespace one_time_tokens
 
-namespace optimization_guide {
-class ModelQualityLogsUploaderService;
-class RemoteModelExecutor;
-}  // namespace optimization_guide
-
-namespace optimization_guide::proto {
-class AnnotatedPageContent;
-}
-
-
 namespace signin {
 class IdentityManager;
 }
@@ -81,11 +67,6 @@ class StrikeDatabase;
 namespace syncer {
 class SyncService;
 }
-
-namespace translate {
-class LanguageState;
-class TranslateDriver;
-}  // namespace translate
 
 namespace ukm {
 class UkmRecorder;
@@ -123,30 +104,19 @@ class AtMemoryQueryService;
 class AutocompleteHistoryManager;
 class AutofillAblationStudy;
 class AutofillAiManager;
-class AutofillAiModelCache;
-class AutofillAiModelExecutor;
-class AutofillComposeDelegate;
 class AutofillCrowdsourcingManager;
 class AutofillDriverFactory;
-class AutofillOptimizationGuideDecider;
 class AutofillProfile;
-#if BUILDFLAG(IS_ANDROID)
-class AutofillSnackbarControllerImpl;
-#endif  // BUILDFLAG(IS_ANDROID)
 class AutofillSuggestionDelegate;
 enum class AutofillTriggerSource;
 class IdentityCredentialDelegate;
 class EntityDataManager;
-class FieldClassificationModelHandler;
 enum class FillingProduct;
 class FormDataImporter;
 class FormFieldData;
 class LogManager;
 class OtpFieldDetector;
-class OtpPhishGuardDelegate;
 class FormPredictionsTracker;
-struct PasswordFormClassification;
-class PasswordManagerDelegate;
 class PersonalDataManager;
 struct SelectOption;
 struct Suggestion;
@@ -158,7 +128,6 @@ class ValuablesDataManager;
 class AutofillAiPersonalContextAccessManager;
 class EntitySuppressionManager;
 class VotesUploader;
-class PasswordManagerAutofillHelperDelegate;
 class WalletPassAccessManager;
 
 namespace autofill_metrics {
@@ -428,23 +397,6 @@ class AutofillClient {
   virtual WalletPassAccessManager* GetWalletPassAccessManager();
   const WalletPassAccessManager* GetWalletPassAccessManager() const;
 
-  // Gets the AutofillOptimizationGuideDecider instance associated with the
-  // client. This function can return nullptr if we are on an unsupported
-  // platform, or if the AutofillOptimizationGuideDecider's dependencies are not
-  // present.
-  virtual AutofillOptimizationGuideDecider*
-  GetAutofillOptimizationGuideDecider() const;
-
-  // Gets the FieldClassificationModelHandler instance for autofill machine
-  // learning predictions associated with the client.
-  virtual FieldClassificationModelHandler*
-  GetAutofillFieldClassificationModelHandler();
-
-  // Gets the FieldClassificationModelHandler instance for password manager
-  // machine learning predictions associated with the client.
-  virtual FieldClassificationModelHandler*
-  GetPasswordManagerFieldClassificationModelHandler();
-
   // Handles routing single-field form filling requests, such as for
   // Autocomplete and merchant promo codes.
   virtual SingleFieldFillRouter& GetSingleFieldFillRouter() = 0;
@@ -456,16 +408,6 @@ class AutofillClient {
 
   // Gets the AutocompleteHistoryManager instance associated with the client.
   virtual AutocompleteHistoryManager* GetAutocompleteHistoryManager() = 0;
-
-  // Returns the `AutofillComposeDelegate` instance for the tab of this client.
-  virtual AutofillComposeDelegate* GetComposeDelegate();
-  const AutofillComposeDelegate* GetComposeDelegate() const;
-
-  // Attempts to the annotated page content for the current tab and calls
-  // `callback` with the results.
-  using GetAiPageContentCallback = base::OnceCallback<void(
-      std::optional<optimization_guide::proto::AnnotatedPageContent>)>;
-  virtual void GetAiPageContent(GetAiPageContentCallback callback);
 
   // Returns the `AutofillAiManager` instance for the tab of this client.
   // Returns `nullptr` if, at the time of the AutofillClient's construction, the
@@ -485,19 +427,8 @@ class AutofillClient {
   virtual EntitySuppressionManager* GetEntitySuppressionManager();
   const EntitySuppressionManager* GetEntitySuppressionManager() const;
 
-  // Returns the per-profile `AutofillAiModelCache`. Returns `nullptr` if the
-  // `kAutofillAiServerModel` is not enabled.
-  virtual AutofillAiModelCache* GetAutofillAiModelCache();
-
-  // Returns the per-profile `AutofillAiModelExecutor`. Returns `nullptr` if the
-  // `kAutofillAiServerModel` is not enabled or the profile is OTR.
-  virtual AutofillAiModelExecutor* GetAutofillAiModelExecutor();
-
   // Returns the per-profile ConsentAuditor.
   virtual consent_auditor::ConsentAuditor* GetConsentAuditor();
-
-  // Returns the per-profile `RemoteModelExecutor`.
-  virtual optimization_guide::RemoteModelExecutor* GetRemoteModelExecutor();
 
   // Returns nullptr if no identity credential conditional request was made
   // before.
@@ -525,13 +456,6 @@ class AutofillClient {
   // Returns the Personal Context Eligibility Service. May return nullptr.
   virtual personal_context::PersonalContextEligibilityService*
   GetPersonalContextEligibilityService() const;
-
-  // Returns the `PasswordManagerDelegate` responsible to provide
-  // password suggestions for the given `field_id`.
-  virtual PasswordManagerDelegate* GetPasswordManagerDelegate(
-      const FieldGlobalId& field_id);
-  const PasswordManagerDelegate* GetPasswordManagerDelegate(
-      const FieldGlobalId& field_id) const;
 
   // Gets the preferences associated with the client.
   virtual PrefService* GetPrefs() = 0;
@@ -587,13 +511,6 @@ class AutofillClient {
   // Gets the security level used for recording histograms for the current
   // context if possible, SECURITY_LEVEL_COUNT otherwise.
   virtual security_state::SecurityLevel GetSecurityLevelForUmaHistograms() = 0;
-
-  // Returns the language state, if available.
-  virtual const translate::LanguageState* GetLanguageState() = 0;
-
-  // Returns the translate driver, if available, which is used to observe the
-  // page language for language-dependent heuristics.
-  virtual translate::TranslateDriver* GetTranslateDriver() = 0;
 
   // Retrieves the country code of the user from Chrome variation service.
   // If the variation service is not available, return an empty string.
@@ -677,35 +594,6 @@ class AutofillClient {
   virtual void HideSuggestions(SuggestionHidingReason reason,
                                std::optional<FillingProduct> product) = 0;
 
-  // Maybe triggers a hats survey that measures the user's perception of
-  // Autofill. When triggering happens, the survey dialog will be displayed with
-  // a 5s delay. Note:  This survey should be triggered after form submissions.
-  // `field_filling_stats_data` contains a key-value string representation of
-  // `autofill_metrics::FormGroupFillingStats`. See
-  // chrome/browser/ui/hats/survey_config.cc for details on what values should
-  // be present.
-  // `filling_product` defines whether an address or payments survey will be
-  // displayed.
-  virtual void TriggerUserPerceptionOfAutofillSurvey(
-      FillingProduct filling_product,
-      const std::map<std::string, std::string>& field_filling_stats_data);
-
-  // Triggers a survey to ask the user why they declined saving an address.
-  virtual void TriggerDeclinedSaveAddressReasonSurvey();
-
-  // Triggers a survey after the user sees an Autofill AI suggestion and submits
-  // a form. The triggering happens only if the uses sees an Autofill AI
-  // suggestion, regardless of whether they accepted it or not.
-  // `suggestion_accepted` defines whether the suggestion seen by the user was
-  // accepted. `entity_type` defines the type of entity used to generate the
-  // suggestion.
-  virtual void TriggerAutofillAiFillingJourneySurvey(
-      bool suggestion_accepted,
-      EntityType entity_type,
-      const base::flat_set<EntityTypeName>& saved_entities,
-      const FieldTypeSet& triggering_field_types);
-
-
   // Returns whether there is an active actor task for this client's tab (if
   // one exists).
   virtual bool IsTabInActorMode() const;
@@ -760,34 +648,6 @@ class AutofillClient {
 
   virtual const AutofillAblationStudy& GetAblationStudy() const;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Shows the Personal Context ambient autofill notice. Returns whether the
-  // notice was successfully shown.
-  virtual bool ShowAmbientAutoFillNotice(
-      base::WeakPtr<TouchToFillAutofillDelegate> delegate);
-
-  // Hides the Personal Context ambient autofill notice.
-  virtual void HideAmbientAutoFillNotice();
-
-  // The AutofillSnackbarController is used to show a snackbar notification
-  // on Android.
-  virtual AutofillSnackbarControllerImpl* GetAutofillSnackbarController();
-
-  // Notifies the user that their data is being fetched from the server to fill
-  // the form.
-  virtual void ShowAutofillAiLoadingDialog();
-
-  // Closes the dialog that informs the user that their data is being fetched
-  // from the server to fill the form.
-  virtual void DismissAutofillAiLoadingDialog();
-#endif
-
-#if BUILDFLAG(IS_IOS)
-  // Checks whether `field_id` is the last field that for which
-  // AutofillAgent::queryAutofillForForm() was called. See crbug.com/1097015.
-  virtual bool IsLastQueriedField(FieldGlobalId field_id) = 0;
-#endif
-
   // Whether we can add more information to the contents of suggestions text due
   // to the use of a large keyboard accessory view. See b/40942168.
   virtual bool ShouldFormatForLargeKeyboardAccessory() const;
@@ -833,22 +693,6 @@ class AutofillClient {
 
   virtual base::span<const AutofillProfile> GetTestAddresses() const
       LIFETIME_BOUND;
-
-  // Returns the heuristics predictions for the renderer form to which
-  // `field_id` belongs inside the form with `form_id`. The browser form with
-  // `form_id` is decomposed into renderer forms prior to running Password
-  // Manager heuristics.
-  // If the form cannot be found, `PasswordFormClassification::kNoPasswordForm`
-  // is returned.
-  virtual PasswordFormClassification ClassifyAsPasswordForm(
-      AutofillManager& manager,
-      FormGlobalId form_id,
-      FieldGlobalId field_id) const;
-
-
-  // Returns the service used in order to log metrics into MQLS.
-  virtual optimization_guide::ModelQualityLogsUploaderService*
-  GetMqlsUploadService();
 
   // Shows a bubble asking whether the user wants to save or update Autofill AI
   // data. `old_entity` is present in the update cases. It is used to give users
@@ -904,10 +748,6 @@ class AutofillClient {
   // May return null on platforms where OTPs are not supported.
   virtual OtpFieldDetector* GetOtpFieldDetector();
 
-  // Returns the delegate for OTP phish guard, which can be used to perform
-  // security checks before offering an OTP. May return nullptr.
-  virtual OtpPhishGuardDelegate* GetOtpPhishGuardDelegate();
-
   // Returns the `FormPredictionsTracker` for the current tab. May return null
   // on platforms where it is not supported.
   virtual FormPredictionsTracker* GetFormPredictionsTracker();
@@ -919,10 +759,6 @@ class AutofillClient {
   // exists only for the main frame because only the main frame has the
   // permission to call the WeOTP API.
   virtual bool DocumentUsedWebOTP();
-
-  // Returns the helper for Password Manager integrations.
-  virtual PasswordManagerAutofillHelperDelegate*
-  GetPasswordManagerAutofillHelper();
 
   // Returns the AutofillManager instance for the current frame/tab.
   virtual AutofillManager* GetAutofillManagerForPrimaryMainFrame();

@@ -9,7 +9,6 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
-#include "build/build_config.h"
 #include "ui/base/window_open_disposition.h"
 #include "url/gurl.h"
 
@@ -193,7 +192,7 @@ class InfoBarDelegate {
     // Removed: TEST_THIRD_PARTY_COOKIE_PHASEOUT_DELEGATE = 118,
     ENABLE_LINK_CAPTURING_INFOBAR_DELEGATE = 119,
     DEV_TOOLS_SHARED_PROCESS_DELEGATE = 120,
-    ENHANCED_SAFE_BROWSING_INFOBAR_DELEGATE = 121,
+    // Removed: ENHANCED_SAFE_BROWSING_INFOBAR_DELEGATE = 121,
     CREDENTIAL_PROVIDER_INFOBAR_DELEGATE_IOS = 122,
     PDF_INFOBAR_DELEGATE = 123,
     INSTALLER_DOWNLOADER_INFOBAR_DELEGATE = 124,
@@ -205,7 +204,7 @@ class InfoBarDelegate {
     DEV_TOOLS_REMOTE_DEBUGGING_INFOBAR_DELEGATE = 130,
     STARTUP_LAUNCH_INFOBAR_DELEGATE = 131,
     AUTOFILL_AI_SAVE_ENTITY_INFOBAR_DELEGATE_IOS = 132,
-    JS_OPTIMIZATIONS_INFOBAR_DELEGATE = 133,
+    // Removed: JS_OPTIMIZATIONS_INFOBAR_DELEGATE = 133,
     WEB_APP_BLOCKED_MIGRATION_INFOBAR_DELEGATE = 134,
     OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE = 135,
     AUTOFILL_AI_PRE_FETCH_FAILURE_INFOBAR_DELEGATE_IOS = 136,
@@ -226,13 +225,6 @@ class InfoBarDelegate {
     bool did_replace_entry;
     bool is_reload;
     bool is_redirect;
-#if BUILDFLAG(IS_IOS)
-    // True if the navigation was caused by a form submission.
-    bool is_form_submission;
-    // True if the navigation was caused by a user gesture, e.g. reload or load
-    // new content from the omnibox.
-    bool has_user_gesture;
-#endif  // BUILDFLAG(IS_IOS)
   };
 
   // Value to use when the InfoBar has no icon to show.
@@ -323,9 +315,6 @@ class InfoBarDelegate {
   virtual ConfirmInfoBarDelegate* AsConfirmInfoBarDelegate();
   virtual const ConfirmInfoBarDelegate* AsConfirmInfoBarDelegate() const;
   virtual ThemeInstalledInfoBarDelegate* AsThemePreviewInfobarDelegate();
-#if BUILDFLAG(IS_IOS)
-  virtual translate::TranslateInfoBarDelegate* AsTranslateInfoBarDelegate();
-#endif
 
   void set_infobar(InfoBar* infobar) { infobar_ = infobar; }
   void set_nav_entry_id(int nav_entry_id) { nav_entry_id_ = nav_entry_id; }

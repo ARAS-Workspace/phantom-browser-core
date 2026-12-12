@@ -260,12 +260,6 @@ bool IsSizeForBufferHandleValid(const gfx::Size& size,
     return true;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Allow odd size for CrOS.
-  // TODO(https://crbug.com/1208788, https://crbug.com/1224781): Merge this
-  // with the path that uses viz::IsOddSizeMultiPlanarBuffersAllowed.
-  return true;
-#else
   auto [width_scale, height_scale] = format.GetSubsamplingScale();
   if (size.width() % width_scale &&
       !viz::IsOddSizeMultiPlanarBuffersAllowed()) {
@@ -276,7 +270,6 @@ bool IsSizeForBufferHandleValid(const gfx::Size& size,
     return false;
   }
   return true;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 SkYUVAInfo::PlaneConfig ToSkYUVAPlaneConfig(viz::SharedImageFormat format) {
@@ -503,35 +496,6 @@ VkFormat ToVkFormat(viz::SharedImageFormat format, int plane_index) {
   }
 }
 #endif
-
-#if BUILDFLAG(IS_WIN)
-// Formats supported with no GpuMemoryBufferHandle.
-DXGI_FORMAT ToDXGIFormat(viz::SharedImageFormat format) {
-  if (format == viz::SinglePlaneFormat::kRGBA_F16) {
-    return DXGI_FORMAT_R16G16B16A16_FLOAT;
-  } else if (format == viz::SinglePlaneFormat::kBGRA_8888 ||
-             format == viz::SinglePlaneFormat::kBGRX_8888) {
-    return DXGI_FORMAT_B8G8R8A8_UNORM;
-  } else if (format == viz::SinglePlaneFormat::kRGBA_8888 ||
-             format == viz::SinglePlaneFormat::kRGBX_8888) {
-    return DXGI_FORMAT_R8G8B8A8_UNORM;
-  } else if (format == viz::MultiPlaneFormat::kNV12) {
-    return DXGI_FORMAT_NV12;
-  } else if (format == viz::SinglePlaneFormat::kRGBA_1010102) {
-    return DXGI_FORMAT_R10G10B10A2_UNORM;
-  } else if (format == viz::SinglePlaneFormat::kR_8) {
-    // TOOD(crbug.com/416285370): Remove these single channel format checks.
-    return DXGI_FORMAT_R8_UNORM;
-  } else if (format == viz::SinglePlaneFormat::kRG_88) {
-    return DXGI_FORMAT_R8G8_UNORM;
-  } else if (format == viz::SinglePlaneFormat::kR_16) {
-    return DXGI_FORMAT_R16_UNORM;
-  } else if (format == viz::SinglePlaneFormat::kRG_1616) {
-    return DXGI_FORMAT_R16G16_UNORM;
-  }
-  return DXGI_FORMAT_UNKNOWN;
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 wgpu::TextureFormat ToDawnFormat(viz::SharedImageFormat format) {
   if (format == viz::SinglePlaneFormat::kRGBA_8888 ||

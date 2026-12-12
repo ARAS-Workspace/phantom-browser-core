@@ -31,18 +31,8 @@
 #include "base/mac/mac_util.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
 
-// Tests that use @DEFAULT_ACTION-ON to open a popup for an <input> (such as
-// color or date/time pickers) never complete on Android, where native pickers
-// are used. Because that UI is native, it is not necessary to pass those tests.
-#if BUILDFLAG(IS_ANDROID)
-#define NOT_ANDROID(x) DISABLED_##x
-#else
 #define NOT_ANDROID(x) x
-#endif
 
 namespace content {
 
@@ -138,25 +128,12 @@ void DumpAccessibilityTreeTest::ChooseFeatures(
   enabled_features->emplace_back(blink::features::kUserMediaElement);
   enabled_features->emplace_back(blink::features::kUserMediaElementLegacy);
   enabled_features->emplace_back(blink::features::kInstallElement);
-#if BUILDFLAG(IS_WIN)
-  // Enable UIA MathML support for dump tests
-  enabled_features->emplace_back(features::kUiaMathMlSupport);
-#endif  // BUILDFLAG(IS_WIN)
-#if BUILDFLAG(IS_ANDROID)
-  disabled_features->emplace_back(
-      features::kAccessibilityPopulateSupplementalDescriptionApi);
-#endif  // BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_WIN)
-  // Enable UIA MathML support on Windows.
-  enabled_features->emplace_back(features::kUiaMathMlSupport);
-#endif  // BUILDFLAG(IS_WIN)
   DumpAccessibilityTestBase::ChooseFeatures(enabled_features,
                                             disabled_features);
 }
 
 class DumpAccessibilityTreeTestExceptUIA : public DumpAccessibilityTreeTest {};
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 // Material Design accessibility tests use third_party components.
 class DumpAccessibilityTreeWithMaterialDesignTest
     : public DumpAccessibilityTreeTest {
@@ -166,7 +143,6 @@ class DumpAccessibilityTreeWithMaterialDesignTest
     DumpAccessibilityTreeTest::SetUpOnMainThread();
   }
 };
-#endif
 
 // Parameterize the tests so that each test-pass is run independently.
 struct DumpAccessibilityTreeTestPassToString {
@@ -227,13 +203,11 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::ValuesIn(DumpAccessibilityTestBase::TreeTestPasses()),
     DumpAccessibilityTreeTestPassToString());
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 INSTANTIATE_TEST_SUITE_P(
     All,
     DumpAccessibilityTreeWithMaterialDesignTest,
     ::testing::ValuesIn(DumpAccessibilityTestBase::TreeTestPasses()),
     DumpAccessibilityTreeTestPassToString());
-#endif
 
 INSTANTIATE_TEST_SUITE_P(
     All,
@@ -755,12 +729,6 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
 }
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaActions) {
-#if BUILDFLAG(IS_WIN)
-  if (GetParam() == ui::AXApiType::kWinUIA &&
-      base::win::GetVersion() < base::win::Version::WIN11) {
-    GTEST_SKIP() << "UIA AccessibleActions custom property requires Win11+.";
-  }
-#endif
   RunAriaTest(FILE_PATH_LITERAL("aria-actions.html"));
 }
 
@@ -2189,12 +2157,7 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunHtmlTest(FILE_PATH_LITERAL("aside-inside-section-role-generic.html"));
 }
 
-// TODO(crbug.com/40943250): Fix failure on android
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_AccessibilityAudio DISABLED_AccessibilityAudio
-#else
 #define MAYBE_AccessibilityAudio AccessibilityAudio
-#endif
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, MAYBE_AccessibilityAudio) {
   RunHtmlTest(FILE_PATH_LITERAL("audio.html"));
 }
@@ -3060,16 +3023,8 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunHtmlTest(FILE_PATH_LITERAL("input-date-with-popup-open.html"));
 }
 
-// The /blink test pass is different when run on Windows vs other OSs.
-// So separate into two different tests: <input type="datetime-local"> has a
-// ", " inserted between fields on Windows.
-#if BUILDFLAG(IS_WIN)
-#define AccessibilityInputDateWithPopupOpenMultiple_TestFile \
-  FILE_PATH_LITERAL("input-date-with-popup-open-multiple-for-win.html")
-#else
 #define AccessibilityInputDateWithPopupOpenMultiple_TestFile \
   FILE_PATH_LITERAL("input-date-with-popup-open-multiple.html")
-#endif
 
 IN_PROC_BROWSER_TEST_P(
     DumpAccessibilityTreeTest,
@@ -3151,13 +3106,6 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityInputRadioCheckboxLabel) {
   RunHtmlTest(FILE_PATH_LITERAL("input-radio-checkbox-label.html"));
 }
-
-#if BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
-                       AccessibilityInputRadioSiblingWithSpan) {
-  RunHtmlTest(FILE_PATH_LITERAL("input-radio-sibling-with-span.html"));
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityInputRadioChunked) {
@@ -3278,14 +3226,7 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityInputTime) {
   RunHtmlTest(FILE_PATH_LITERAL("input-time.html"));
 }
 
-// The /blink test pass is different when run on Windows vs other OSs.
-// So separate into two different tests.
-#if BUILDFLAG(IS_WIN)
-#define AccessibilityInputTypes_TestFile \
-  FILE_PATH_LITERAL("input-types-for-win.html")
-#else
 #define AccessibilityInputTypes_TestFile FILE_PATH_LITERAL("input-types.html")
-#endif
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityInputTypes) {
   RunHtmlTest(AccessibilityInputTypes_TestFile);
@@ -4299,12 +4240,7 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunCrashTest(FILE_PATH_LITERAL("node-changed-crash-in-editable-text.html"));
 }
 
-// TODO(crbug.com/40866942): This test is failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_AccessibilityNoSourceVideo DISABLED_AccessibilityNoSourceVideo
-#else
 #define MAYBE_AccessibilityNoSourceVideo AccessibilityNoSourceVideo
-#endif  // BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        MAYBE_AccessibilityNoSourceVideo) {
 #if BUILDFLAG(IS_MAC)
@@ -4404,11 +4340,7 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, NameImgLabelledbyInputsTree) {
 }
 
 // TODO(crbug.com/386918219): Flaky on UIA
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ReloadSelectionCrash DISABLED_ReloadSelectionCrash
-#else
 #define MAYBE_ReloadSelectionCrash ReloadSelectionCrash
-#endif
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        MAYBE_ReloadSelectionCrash) {
   RunCrashTest(FILE_PATH_LITERAL("reload-selection-crash.html"));
@@ -4870,7 +4802,6 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunCSSTest(FILE_PATH_LITERAL("interactivity-inert.html"));
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeWithMaterialDesignTest,
                        MaterialDesignButtons) {
   RunMaterialDesignTest(FILE_PATH_LITERAL("buttons.html"));
@@ -4976,7 +4907,6 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeWithMaterialDesignTest,
   RunMaterialDesignTest(FILE_PATH_LITERAL("version-info.html"));
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 class DumpAccessibilityTreeWithCarouselTest : public DumpAccessibilityTreeTest {
   void SetUpCommandLine(base::CommandLine* command_line) override {
     DumpAccessibilityTreeTest::SetUpCommandLine(command_line);
@@ -5082,7 +5012,6 @@ IN_PROC_BROWSER_TEST_P(
 // TODO(crbug.com/545647752): APG pattern third-party tests are disabled on
 // Fuchsia to avoid exceeding test runner argument limits during flakiness
 // checks.
-#if !BUILDFLAG(IS_FUCHSIA)
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityApgPatternThirdPartyAccordion) {
   RunApgPatternThirdPartyTest(
@@ -5475,6 +5404,5 @@ IN_PROC_BROWSER_TEST_P(
   RunApgPatternThirdPartyTest(
       FILE_PATH_LITERAL("treeview/examples/treeview-navigation.html"));
 }
-#endif  // !BUILDFLAG(IS_FUCHSIA)
 
 }  // namespace content

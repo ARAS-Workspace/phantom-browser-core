@@ -29,37 +29,28 @@
 #include "chrome/common/renderer_configuration.mojom.h"
 #include "components/file_access/scoped_file_access.h"
 #include "components/guest_view/buildflags/buildflags.h"
-#include "components/on_device_translation/buildflags/buildflags.h"
-#include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/content_browser_client.h"
-#include "content/public/browser/digital_identity_provider.h"
 #include "content/public/browser/frame_tree_node_id.h"
-#include "content/public/browser/legacy_tech_cookie_issue_details.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/alternative_error_page_override_info.mojom-forward.h"
 #include "media/base/picture_in_picture_events_info.h"
 #include "media/media_buildflags.h"
-#include "media/mojo/mojom/speech_recognizer.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/network_handle.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "pdf/buildflags.h"
-#include "services/device/public/cpp/geolocation/buildflags.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
-#include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/worker/shared_worker_info.mojom.h"
 #include "ui/base/clipboard/clipboard_metadata.h"
 
 class ChromeContentBrowserClientParts;
-#if !BUILDFLAG(IS_ANDROID)
 class FetchKeepAliveProcessManager;
-#endif
 class PrefRegistrySimple;
 class ScopedKeepAlive;
 
@@ -100,20 +91,6 @@ namespace optimization_guide {
 class ModelBrokerClient;
 }  // namespace optimization_guide
 
-namespace safe_browsing {
-class AsyncCheckTracker;
-class RealTimeUrlLookupServiceBase;
-class UrlCheckerDelegate;
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-class SafeBrowsingService;
-#endif
-
-namespace hash_realtime_utils {
-enum class HashRealTimeSelection;
-}
-}  // namespace safe_browsing
-
 namespace url {
 class Origin;
 }  // namespace url
@@ -127,20 +104,12 @@ enum class Channel;
 }  // namespace version_info
 
 class ChromeDirectSocketsDelegate;
-class ChromeHidDelegate;
 class ChromeSensorDelegate;
-class ChromeSerialDelegate;
-class ChromeBluetoothDelegate;
-class ChromeUsbDelegate;
 class ChromeWebAuthenticationDelegateBase;
 class HttpAuthCoordinator;
 class MainThreadStackSamplingProfiler;
 class WindowsSystemTracingClient;
 struct NavigateParams;
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-class Profile;
-#endif
 
 #if BUILDFLAG(ENABLE_VR)
 namespace vr {
@@ -201,8 +170,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   bool AllowGpuLaunchRetryOnIOThread() override;
   std::optional<GURL> GetEffectiveURL(content::BrowserContext* browser_context,
                                       const GURL& url) override;
-  void OnRendererProcessLockedStateUpdated(content::RenderProcessHost* host,
-                                           const GURL& site_url) override;
   bool ShouldCompareEffectiveURLsForSiteInstanceSelection(
       content::BrowserContext* browser_context,
       content::SiteInstance* candidate_site_instance,
@@ -228,11 +195,7 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       content::BrowserContext* browser_context,
       const GURL& precursor,
       const GURL& url) override;
-  bool DoesWebUIUrlRequireProcessLock(const GURL& url) override;
   bool ShouldTreatAsFirstPartyWhenTopLevel(
-      const url::Origin& top_frame_origin,
-      bool is_embedded_origin_secure) override;
-  bool ShouldIgnoreSameSiteCookieRestrictionsWhenTopLevel(
       const url::Origin& top_frame_origin,
       bool is_embedded_origin_secure) override;
   std::string GetSiteDisplayNameForCdmProcess(
@@ -270,8 +233,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       std::optional<url::Origin>* initiator_origin) override;
   void CrossProcessSubframeRenderProcessGone(
       content::RenderFrameHost* render_frame_host) override;
-  bool ShouldStayInParentProcessForNTP(const GURL& url,
-                                       const GURL& parent_site_url) override;
   bool IsSuitableHost(
       content::RenderProcessHost* process_host,
       const content::SecurityPrincipal& security_principal) override;
@@ -318,9 +279,7 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   bool ShouldUrlUseApplicationIsolationLevel(
       content::BrowserContext* browser_context,
       const GURL& url) override;
-#if !BUILDFLAG(IS_ANDROID)
   bool IsInitialWebUIURL(const GURL& url) override;
-#endif  // !BUILDFLAG(IS_ANDROID)
   bool IsTopChromeWebUIURL(const GURL& url) override;
   bool IsMultiCaptureAllowed(
       content::RenderFrameHost* render_frame_host) override;
@@ -434,23 +393,10 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       content::ServiceWorkerContext& service_worker_context) override;
   static std::optional<int>&
   PrewarmServiceWorkerRegistrationForDSECalledCountForTesting();
-  bool CanSendSCTAuditingReport(
-      content::BrowserContext* browser_context) override;
-  void OnNewSCTAuditingReportSent(
-      content::BrowserContext* browser_context) override;
   scoped_refptr<network::SharedURLLoaderFactory>
   GetSystemSharedURLLoaderFactory() override;
   network::mojom::NetworkContext* GetSystemNetworkContext() override;
-  std::string GetGeolocationApiKey() override;
 
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-  device::GeolocationSystemPermissionManager*
-  GetGeolocationSystemPermissionManager() override;
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-  bool ShouldUseGmsCoreGeolocationProvider() override;
-#endif
   content::GeneratedCodeCacheSettings GetGeneratedCodeCacheSettings(
       content::BrowserContext* context) override;
   std::string GetWebUIHostnameForCodeCacheMetrics(
@@ -467,9 +413,7 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       bool strict_enforcement,
       base::OnceCallback<void(content::CertificateRequestResultType)> callback)
       override;
-#if !BUILDFLAG(IS_ANDROID)
   bool ShouldDenyRequestOnCertificateError(const GURL main_page_url) override;
-#endif
   base::OnceClosure SelectClientCertificate(
       content::BrowserContext* browser_context,
       int process_id,
@@ -494,21 +438,8 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
                        bool user_gesture,
                        bool opener_suppressed,
                        bool* no_javascript_access) override;
-  content::SpeechRecognitionManagerDelegate*
-  CreateSpeechRecognitionManagerDelegate() override;
   std::unique_ptr<optimization_guide::ModelBrokerClient>
   CreateModelBrokerClient(content::BrowserContext* browser_context) override;
-  media::mojom::AvailabilityStatus
-  GetOnDeviceSpeechRecognitionAvailabilityStatus(
-      content::BrowserContext* context,
-      const std::string& language,
-      media::mojom::SpeechRecognitionQuality quality) override;
-#if BUILDFLAG(IS_CHROMEOS)
-  content::TtsControllerDelegate* GetTtsControllerDelegate() override;
-#endif
-  void MaybeOverrideManifest(content::RenderFrameHost* render_frame_host,
-                             blink::mojom::ManifestPtr& manifest) override;
-  content::TtsPlatform* GetTtsPlatform() override;
   void OverrideWebPreferences(content::WebContents* web_contents,
                               content::SiteInstance& main_frame_site,
                               blink::web_pref::WebPreferences* prefs) override;
@@ -560,21 +491,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       int child_process_id,
       content::PosixFileDescriptorInfo* mappings) override;
 #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
-#if BUILDFLAG(IS_WIN)
-  bool PreSpawnChild(sandbox::TargetConfig* config,
-                     sandbox::mojom::Sandbox sandbox_type,
-                     ChildSpawnFlags flags) override;
-  std::wstring GetAppContainerSidForSandboxType(
-      sandbox::mojom::Sandbox sandbox_type,
-      AppContainerFlags flags) override;
-  bool IsAppContainerDisabled(sandbox::mojom::Sandbox sandbox_type) override;
-  std::wstring GetLPACCapabilityNameForNetworkService() override;
-  bool IsUtilityCetCompatible(const std::string& utility_sub_type) override;
-  void SessionEnding(std::optional<DWORD> control_type) override;
-  bool ShouldEnableAudioProcessHighPriority() override;
-  bool ShouldRestrictCoreSharingOnRenderer() override;
-  std::optional<std::wstring> GetWindowsSecurityAttributeName() const override;
-#endif
   void ExposeInterfacesToRenderer(
       service_manager::BinderRegistry* registry,
       blink::AssociatedInterfaceRegistry* associated_registry,
@@ -615,16 +531,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       content::SiteInstance* site_instance,
       const content::OpenURLParams& params,
       base::OnceCallback<void(content::WebContents*)> callback) override;
-  content::ControllerPresentationServiceDelegate*
-  GetControllerPresentationServiceDelegate(
-      content::WebContents* web_contents) override;
-  content::ReceiverPresentationServiceDelegate*
-  GetReceiverPresentationServiceDelegate(
-      content::WebContents* web_contents) override;
-  void AddPresentationObserver(content::PresentationObserver* observer,
-                               content::WebContents* web_contents) override;
-  void RemovePresentationObserver(content::PresentationObserver* observer,
-                                  content::WebContents* web_contents) override;
   void CreateThrottlesForNavigation(
       content::NavigationThrottleRegistry& registry) override;
   void CreateThrottlesForCommitWithoutUrlLoader(
@@ -641,12 +547,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   std::unique_ptr<media::ScreenEnumerator> CreateScreenEnumerator()
       const override;
   bool EnforceSystemAudioEchoCancellation() override;
-#if BUILDFLAG(ENABLE_MEDIA_REMOTING)
-  void CreateMediaRemoter(
-      content::RenderFrameHost* render_frame_host,
-      mojo::PendingRemote<media::mojom::RemotingSource> source,
-      mojo::PendingReceiver<media::mojom::Remoter> receiver) final;
-#endif  // BUILDFLAG(ENABLE_MEDIA_REMOTING)
   base::FilePath GetLoggingFileName(
       const base::CommandLine& command_line) override;
   std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
@@ -757,15 +657,10 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   bool ShouldForceDownloadResource(content::BrowserContext* browser_context,
                                    const GURL& url,
                                    const std::string& mime_type) override;
-  content::BluetoothDelegate* GetBluetoothDelegate() override;
-  content::UsbDelegate* GetUsbDelegate() override;
-  content::SerialDelegate* GetSerialDelegate() override;
   bool IsSecurityLevelAcceptableForWebAuthn(
       content::RenderFrameHost* rfh,
       const url::Origin& caller_origin) override;
   content::WebAuthenticationDelegate* GetWebAuthenticationDelegate() override;
-  content::HidDelegate* GetHidDelegate() override;
-#if !BUILDFLAG(IS_ANDROID)
   void CreateDeviceInfoService(
       content::RenderFrameHost* render_frame_host,
       mojo::PendingReceiver<blink::mojom::DeviceAPIService> receiver) override;
@@ -778,18 +673,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   std::unique_ptr<content::AuthenticatorRequestClientDelegate>
   GetWebAuthenticationRequestDelegate(
       content::RenderFrameHost* render_frame_host) override;
-#endif
-  void CreateSecurePaymentConfirmationService(
-      content::RenderFrameHost* render_frame_host,
-      mojo::PendingReceiver<payments::mojom::SecurePaymentConfirmationService>
-          receiver) override;
-#if BUILDFLAG(IS_CHROMEOS)
-  content::SmartCardDelegate* GetSmartCardDelegate() override;
-#endif
-  bool ShowPaymentHandlerWindow(
-      content::BrowserContext* browser_context,
-      const GURL& url,
-      base::OnceCallback<void(bool, int, int)> callback) override;
   std::unique_ptr<net::ClientCertStore> CreateClientCertStore(
       content::BrowserContext* browser_context) override;
   std::unique_ptr<content::LoginDelegate> CreateLoginDelegate(
@@ -857,29 +740,10 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   bool IsBuiltinComponent(content::BrowserContext* browser_context,
                           const url::Origin& origin) override;
 
-  void StartRtcDiagnosticLogging(
-      content::RenderFrameHost& frame_host,
-      bool should_upload_on_stop,
-      const base::flat_map<std::string, std::string>& metadata,
-      base::OnceCallback<void(const std::string&)> callback) override;
-
-  void FinishRtcDiagnosticLogging(
-      content::RenderFrameHost& frame_host,
-      const base::flat_map<std::string, std::string>& metadata,
-      base::OnceClosure callback) override;
-
-  void CancelRtcDiagnosticLogging(content::RenderFrameHost& frame_host,
-                                  base::OnceClosure callback) override;
-
   bool ShouldBlockRendererDebugURL(
       const GURL& url,
       content::BrowserContext* context,
       content::RenderFrameHost* render_frame_host) override;
-
-#if BUILDFLAG(IS_ANDROID)
-  ContentBrowserClient::WideColorGamutHeuristic GetWideColorGamutHeuristic()
-      override;
-#endif
 
   base::flat_set<std::string> GetPluginMimeTypesWithExternalHandlers(
       content::BrowserContext* browser_context) override;
@@ -894,16 +758,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       const net::SiteForCookies& site_for_cookies,
       const blink::StorageKey& storage_key,
       base::OnceCallback<void(bool, const std::string&)> callback) override;
-
-#if !BUILDFLAG(IS_ANDROID)
-  base::OnceClosure FetchRemoteSms(
-      content::WebContents* web_contents,
-      const std::vector<url::Origin>& origin_list,
-      base::OnceCallback<void(std::optional<std::vector<url::Origin>>,
-                              std::optional<std::string>,
-                              std::optional<content::SmsFetchFailureType>)>
-          callback) override;
-#endif
 
   bool IsClipboardPasteAllowed(
       content::RenderFrameHost* render_frame_host) override;
@@ -965,14 +819,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   void OnFetchKeepAliveRequestDestroyed(
       content::BrowserContext& browser_context) override;
 
-#if BUILDFLAG(IS_MAC)
-  bool SetupEmbedderSandboxParameters(
-      sandbox::mojom::Sandbox sandbox_type,
-      sandbox::SandboxSerializer* serializer) override;
-#endif  // BUILDFLAG(IS_MAC)
-
-  void GetHyphenationDictionary(
-      base::OnceCallback<void(const base::FilePath&)>) override;
   bool HasErrorPage(int http_status_code) override;
 
   StartupData* startup_data() { return &startup_data_; }
@@ -981,18 +827,8 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   CreateIdentityRequestDialogController(
       content::WebContents* web_contents) override;
 
-  std::unique_ptr<content::DigitalIdentityProvider>
-  CreateDigitalIdentityProvider() override;
-
-#if BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<content::NativeIdpFetcher> CreateNativeIdpFetcher(
-      const url::Origin& idp_origin) override;
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
   static base::TimeDelta GetKeepaliveTimerTimeout(
       content::BrowserContext* context);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   bool SuppressDifferentOriginSubframeJSDialogs(
       content::BrowserContext* browser_context) override;
@@ -1106,13 +942,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       content::BrowserContext& browser_context,
       const std::optional<url::Origin>& initiator_origin,
       const GURL& navigation_url) override;
-#if BUILDFLAG(IS_CHROMEOS)
-  void NotifyMultiCaptureStateChanged(
-      content::GlobalRenderFrameHostId capturer_rfh_id,
-      const std::string& label,
-      MultiCaptureChanged state,
-      base::OnceClosure stop_callback) override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   bool ShouldEnableBtm(content::BrowserContext* browser_context) override;
   void OnBtmServiceCreated(content::BrowserContext* browser_context,
@@ -1124,51 +953,9 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
 
   void ShowCaptionSettings(content::RenderFrameHost* rfh) override;
 
-  void BindAIManager(
-      content::BrowserContext* browser_context,
-      base::SupportsUserData* context_user_data,
-      content::RenderFrameHost* rfh,
-      mojo::PendingReceiver<blink::mojom::AIManager> receiver) override;
-
-#if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
-  void BindTranslationManager(
-      content::RenderProcessHost* host,
-      content::BrowserContext* browser_context,
-      base::SupportsUserData* context_user_data,
-      const url::Origin& origin,
-      mojo::PendingReceiver<blink::mojom::TranslationManager> receiver)
-      override;
-#endif  // BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
-
-  // Binds to a new instance of
-  // `language_detection::ContentLanguageDetectionDriver` which receives the
-  // model from Optimization Guide. The instance becomes owned
-  // `context_user_data` to ensure it does not outlive the execution context for
-  // which it was created.
-  void BindLanguageDetectionDriver(
-      content::BrowserContext* browser_context,
-      base::SupportsUserData* context_user_data,
-      mojo::PendingReceiver<
-          language_detection::mojom::ContentLanguageDetectionDriver> receiver)
-      override;
-
-#if !BUILDFLAG(IS_ANDROID)
-  void QueryInstalledWebAppsByManifestId(
-      const GURL& frame_url,
-      const GURL& manifest_id,
-      content::BrowserContext* browser_context,
-      base::OnceCallback<void(std::optional<blink::mojom::RelatedApplication>)>
-          callback) override;
-#endif  // !BUILDFLAG(IS_ANDROID)
-
   bool ShouldDispatchPagehideDuringCommit(
       content::BrowserContext* browser_context,
       const GURL& destination_url) override;
-
-#if BUILDFLAG(IS_WIN)
-  void OnTracingServiceStarted() override;
-  void OnTracingServiceStopped() override;
-#endif
 
 #if BUILDFLAG(ENABLE_PDF)
   std::optional<network::CrossOriginEmbedderPolicy>
@@ -1198,38 +985,13 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       content::KeepAliveRequestTracker::IsContextDetachedCallback
           is_context_detached_callback) override;
 
-  std::optional<std::vector<std::u16string>> GetClipboardTypesIfPolicyApplied(
-      const ui::ClipboardSequenceNumberToken& seqno) override;
-
   bool UsePrefetchPrerenderIntegration() override;
-
-#if !BUILDFLAG(IS_ANDROID)
-  bool ShouldDisallowCredentialRequest(
-      content::WebContents* web_contents) override;
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_ANDROID)
-  bool ShouldAllowSystemUiPopups(content::WebContents* web_contents) override;
-#endif
-
-  void ModifyRequestHeadersForPrefetch(
-      const GURL& url,
-      std::vector<std::string>& removed_headers,
-      net::HttpRequestHeaders& modified_headers,
-      net::HttpRequestHeaders& modified_cors_exempt_headers) override;
-  void UpdateCorsExemptHeaderForPrefetch(
-      network::mojom::NetworkContextParams* params) override;
 
   std::optional<int> GetCpuPerformanceTierOverride(
       content::BrowserContext* browser_context) override;
 
-  void RecordAssistedLogin(
-      content::ContentBrowserClient::AssistedLoginType login_type) override;
-
   std::optional<bool> GetOverrideValueForStaticStorageQuota(
       content::BrowserContext* browser_context) override;
-
-  std::string GetDnsTxtResolverUrlPrefix() override;
 
   bool ShouldAllowPrefetchRedirection(
       content::BrowserContext& browser_context,
@@ -1279,69 +1041,8 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       bool allow);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE) && BUILDFLAG(ENABLE_GUEST_VIEW)
 
-  // Returns the existing UrlCheckerDelegate object if it is already created.
-  // Otherwise, creates a new one and returns it. Updates the
-  // |allowlist_domains| in the UrlCheckerDelegate object before returning. It
-  // returns nullptr if |safe_browsing_enabled_for_profile| is false, because it
-  // should bypass safe browsing check when safe browsing is disabled. Set
-  // |should_check_on_sb_disabled| to true if you still want to perform safe
-  // browsing check when safe browsing is disabled(e.g. for enterprise real time
-  // URL check).
-  scoped_refptr<safe_browsing::UrlCheckerDelegate>
-  GetSafeBrowsingUrlCheckerDelegate(
-      bool safe_browsing_enabled_for_profile,
-      bool should_check_on_sb_disabled,
-      const std::vector<std::string>& allowlist_domains);
-
-  // Returns a RealTimeUrlLookupServiceBase object used for real time URL check.
-  // Returns an enterprise version if |is_enterprise_lookup_enabled| is true.
-  // Returns a consumer version if |is_enterprise_lookup_enabled| is false and
-  // |is_consumer_lookup_enabled| is true. Returns nullptr if both are false.
-  safe_browsing::RealTimeUrlLookupServiceBase* GetUrlLookupService(
-      content::BrowserContext* browser_context,
-      bool is_enterprise_lookup_enabled,
-      bool is_consumer_lookup_enabled);
-
-  // Returns an AsyncCheckTracker object used for holding URL checkers for async
-  // Safe Browsing check. It may return nullptr if the WebContents is null,
-  // the ui_manager is null, the real-time check is not enabled, or the loader
-  // is for no-state prefetch or frame prerender.
-  safe_browsing::AsyncCheckTracker* GetAsyncCheckTracker(
-      const base::RepeatingCallback<content::WebContents*()>& wc_getter,
-      bool is_enterprise_lookup_enabled,
-      bool is_consumer_lookup_enabled,
-      safe_browsing::hash_realtime_utils::HashRealTimeSelection
-          hash_realtime_selection,
-      content::FrameTreeNodeId frame_tree_node_id);
-
-  // Try to upload an enterprise legacy tech event to the enterprise management
-  // server for admins.
-  void ReportLegacyTechEvent(
-      content::RenderFrameHost* render_frame_host,
-      const std::string& type,
-      const GURL& url,
-      const GURL& frame_url,
-      const std::string& filename,
-      uint64_t line,
-      uint64_t column,
-      std::optional<content::LegacyTechCookieIssueDetails> cookie_issue_details)
-      override;
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  std::unique_ptr<blink::URLLoaderThrottle>
-  MaybeCreateSafeBrowsingURLLoaderThrottle(
-      const network::ResourceRequest& request,
-      content::BrowserContext* browser_context,
-      const base::RepeatingCallback<content::WebContents*()>& wc_getter,
-      content::FrameTreeNodeId frame_tree_node_id,
-      std::optional<int64_t> navigation_id,
-      Profile* profile);
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
   void OnKeepaliveTimerFired(
       std::unique_ptr<ScopedKeepAlive> keep_alive_handle);
-#endif
 
   // If `factory_builder` will be backed by the network service
   // (`is_for_network_service` == true), and
@@ -1360,28 +1061,12 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   // Parts are deleted in the reverse order they are added.
   std::vector<std::unique_ptr<ChromeContentBrowserClientParts>> extra_parts_;
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  scoped_refptr<safe_browsing::SafeBrowsingService> safe_browsing_service_;
-#endif
-  scoped_refptr<safe_browsing::UrlCheckerDelegate>
-      safe_browsing_url_checker_delegate_;
-
   StartupData startup_data_;
 
   std::unique_ptr<ChromeWebAuthenticationDelegateBase>
       web_authentication_delegate_;
-  std::unique_ptr<ChromeHidDelegate> hid_delegate_;
-#if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<ChromeDirectSocketsDelegate> direct_sockets_delegate_;
   std::unique_ptr<ChromeSensorDelegate> sensor_delegate_;
-#endif
-  std::unique_ptr<ChromeBluetoothDelegate> bluetooth_delegate_;
-  std::unique_ptr<ChromeUsbDelegate> usb_delegate_;
-  std::unique_ptr<ChromeSerialDelegate> serial_delegate_;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<content::SmartCardDelegate> smart_card_delegate_;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_VR)
   std::unique_ptr<vr::ChromeXrIntegrationClient> xr_integration_client_;
@@ -1394,7 +1079,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   // Handles web-browser implementation of the http auth feature.
   std::unique_ptr<HttpAuthCoordinator> http_auth_coordinator_;
 
-#if !BUILDFLAG(IS_ANDROID)
   uint64_t num_keepalive_requests_ = 0;
   base::OneShotTimer keepalive_timer_;
   base::TimeTicks keepalive_deadline_;
@@ -1404,7 +1088,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   // first request when features::kKeepAliveBrowserProcessAlive is enabled.
   std::unique_ptr<FetchKeepAliveProcessManager>
       fetch_keepalive_process_manager_;
-#endif
 
 #if BUILDFLAG(IS_MAC)
   std::string GetChildProcessSuffix(int child_flags) override;
@@ -1415,10 +1098,6 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   bool is_minimal_mode_ = false;
 
   std::unique_ptr<MainThreadStackSamplingProfiler> sampling_profiler_;
-
-#if BUILDFLAG(IS_WIN)
-  std::unique_ptr<WindowsSystemTracingClient> windows_system_tracing_client_;
-#endif
 
   base::WeakPtrFactory<ChromeContentBrowserClient> weak_factory_{this};
 };

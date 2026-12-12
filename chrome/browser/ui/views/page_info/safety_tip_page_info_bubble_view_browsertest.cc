@@ -41,7 +41,6 @@
 #include "chrome/browser/ui/views/page_info/page_info_bubble_view_base.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/common/url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/lookalikes/core/lookalike_url_util.h"
@@ -247,8 +246,7 @@ class SafetyTipPageInfoBubbleViewBrowserTest : public InProcessBrowserTest {
     // WebUI Omnibox is enabled.
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{},
-        /*disabled_features=*/{omnibox::internal::kWebUIOmniboxPopup,
-                               omnibox::internal::kWebUIOmniboxAimPopup});
+        /*disabled_features=*/{omnibox::internal::kWebUIOmniboxPopup});
   }
 
  protected:
@@ -294,17 +292,9 @@ class SafetyTipPageInfoBubbleViewBrowserTest : public InProcessBrowserTest {
     PerformMouseClickOnView(bubble->GetLeaveButtonForTesting());
   }
 
-  void ClickLearnMoreLink() {
-    // This class is a friend to SafetyTipPageInfoBubbleView.
-    auto* bubble = static_cast<SafetyTipPageInfoBubbleView*>(
-        PageInfoBubbleViewBase::GetPageInfoBubbleForTesting());
-    bubble->OpenHelpCenter();
-  }
-
   void CheckNoButtons() {
     auto* bubble = static_cast<SafetyTipPageInfoBubbleView*>(
         PageInfoBubbleViewBase::GetPageInfoBubbleForTesting());
-    EXPECT_FALSE(bubble->info_link_);
     EXPECT_FALSE(bubble->leave_button_);
   }
 
@@ -349,13 +339,14 @@ class SafetyTipPageInfoBubbleViewBrowserTest : public InProcessBrowserTest {
       case security_state::SafetyTipStatus::kNone:
         NOTREACHED();
     }
-    content::WebContentsAddedObserver new_tab_observer;
-    static_cast<views::StyledLabel*>(
-        page_info->GetViewByID(
-            PageInfoViewFactory::VIEW_ID_PAGE_INFO_SECURITY_DETAILS_LABEL))
-        ->ClickFirstLinkForTesting();
-    EXPECT_EQ(chrome::kSafetyTipHelpCenterURL,
-              new_tab_observer.GetWebContents()->GetVisibleURL());
+    // Phantom sets the security details without a Help Center link.
+    auto* details_label =
+        static_cast<views::StyledLabel*>(page_info->GetViewByID(
+            PageInfoViewFactory::VIEW_ID_PAGE_INFO_SECURITY_DETAILS_LABEL));
+    ASSERT_TRUE(details_label);
+    EXPECT_EQ(details_label->GetText(),
+              l10n_util::GetStringUTF16(IDS_PAGE_INFO_SAFETY_TIP_DESCRIPTION));
+    EXPECT_FALSE(details_label->GetFirstLinkForTesting());
   }
 
   void CheckPageInfoDoesNotShowSafetyTipInfo(Browser* browser) {
@@ -368,16 +359,6 @@ class SafetyTipPageInfoBubbleViewBrowserTest : public InProcessBrowserTest {
             l10n_util::GetStringUTF16(IDS_PAGE_INFO_NOT_SECURE_SUMMARY) ||
         GetSafetyTipSummaryText() ==
             l10n_util::GetStringUTF16(IDS_PAGE_INFO_INTERNAL_PAGE));
-    if (PageInfoBubbleViewBase::GetShownBubbleType() ==
-        PageInfoBubbleViewBase::BubbleType::BUBBLE_PAGE_INFO) {
-      content::WebContentsAddedObserver new_tab_observer;
-      static_cast<views::StyledLabel*>(
-          page_info->GetViewByID(
-              PageInfoViewFactory::VIEW_ID_PAGE_INFO_SECURITY_DETAILS_LABEL))
-          ->ClickFirstLinkForTesting();
-      EXPECT_EQ(chrome::kPageInfoHelpCenterURL,
-                new_tab_observer.GetWebContents()->GetVisibleURL());
-    }
   }
 
   // Checks that the metrics specified in |test_case| are properly recorded,
@@ -486,6 +467,11 @@ IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest, ShowOnBlock) {
   NavigateToURL(browser(), kNavigatedUrl, WindowOpenDisposition::CURRENT_TAB);
   EXPECT_TRUE(IsUIShowing());
 
+  // Page Info opens over the Safety Tip, which stays open until the page
+  // changes and records its UKM when it closes.
+  views::test::WidgetDestroyedWaiter waiter(
+      PageInfoBubbleViewBase::GetPageInfoBubbleForTesting()->GetWidget());
+
   ASSERT_NO_FATAL_FAILURE(CheckPageInfoShowsSafetyTipInfo(
       browser(), security_state::SafetyTipStatus::kLookalike,
       GURL("https://google.com")));
@@ -493,6 +479,7 @@ IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest, ShowOnBlock) {
   // Navigate away to record UKM.
   NavigateToURL(browser(), GURL("about:blank"),
                 WindowOpenDisposition::CURRENT_TAB);
+  waiter.Wait();
   EXPECT_FALSE(IsUIShowing());
   test_helper()->CheckSafetyTipUkmCount(1);
   test_helper()->CheckInterstitialUkmCount(0);
@@ -551,6 +538,11 @@ IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,
                 WindowOpenDisposition::CURRENT_TAB);
   EXPECT_TRUE(IsUIShowing());
 
+  // Page Info opens over the Safety Tip, which stays open until the page
+  // changes and records its UKM when it closes.
+  views::test::WidgetDestroyedWaiter waiter(
+      PageInfoBubbleViewBase::GetPageInfoBubbleForTesting()->GetWidget());
+
   ASSERT_NO_FATAL_FAILURE(CheckPageInfoShowsSafetyTipInfo(
       browser(), security_state::SafetyTipStatus::kLookalike,
       GURL("https://google.com")));
@@ -558,6 +550,7 @@ IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,
   // Navigate away to record metrics.
   NavigateToURL(browser(), GURL("about:blank"),
                 WindowOpenDisposition::CURRENT_TAB);
+  waiter.Wait();
   test_helper()->CheckSafetyTipUkmCount(1);
   test_helper()->CheckInterstitialUkmCount(0);
 }
@@ -603,25 +596,6 @@ IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,
 
   ASSERT_NO_FATAL_FAILURE(CheckPageInfoDoesNotShowSafetyTipInfo(browser()));
 
-  test_helper()->CheckSafetyTipUkmCount(1);
-  test_helper()->CheckInterstitialUkmCount(0);
-}
-
-// Test that clicking 'learn more' opens a help center article.
-IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,
-                       LearnMoreOpensHelpCenter) {
-  const GURL kNavigatedUrl = GetURL("accounts-google.com");
-  SetEngagementScore(browser(), kNavigatedUrl, kLowEngagement);
-  NavigateToURL(browser(), kNavigatedUrl, WindowOpenDisposition::CURRENT_TAB);
-  ASSERT_TRUE(IsUIShowing());
-
-  content::WebContentsAddedObserver new_tab_observer;
-  ClickLearnMoreLink();
-  EXPECT_NE(kNavigatedUrl,
-            new_tab_observer.GetWebContents()->GetLastCommittedURL());
-
-  CloseWarningLeaveSite(browser());
-  EXPECT_FALSE(IsUIShowing());
   test_helper()->CheckSafetyTipUkmCount(1);
   test_helper()->CheckInterstitialUkmCount(0);
 }
@@ -788,6 +762,11 @@ IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,
   NavigateToURL(browser(), kNavigatedUrl, WindowOpenDisposition::CURRENT_TAB);
   EXPECT_TRUE(IsUIShowing());
 
+  // Page Info opens over the Safety Tip, which stays open until the page
+  // changes and records its UKM when it closes.
+  views::test::WidgetDestroyedWaiter waiter(
+      PageInfoBubbleViewBase::GetPageInfoBubbleForTesting()->GetWidget());
+
   ASSERT_NO_FATAL_FAILURE(CheckPageInfoShowsSafetyTipInfo(
       browser(), security_state::SafetyTipStatus::kLookalike,
       GURL("https://google.com")));
@@ -797,6 +776,7 @@ IN_PROC_BROWSER_TEST_F(SafetyTipPageInfoBubbleViewBrowserTest,
   NavigateToURL(browser(), GURL("about:blank"),
                 WindowOpenDisposition::CURRENT_TAB);
 
+  waiter.Wait();
   test_helper()->CheckSafetyTipUkmCount(1);
   test_helper()->CheckInterstitialUkmCount(0);
 }

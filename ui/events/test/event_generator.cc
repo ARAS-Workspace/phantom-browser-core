@@ -25,12 +25,6 @@
 #include "ui/events/test/events_test_utils.h"
 #include "ui/gfx/geometry/vector2d_conversions.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "ui/events/keycodes/keyboard_code_conversion.h"
-#endif
-
 #if BUILDFLAG(IS_OZONE)
 #include "ui/events/ozone/events_ozone.h"
 #endif
@@ -219,25 +213,6 @@ void EventGenerator::SendMouseExit() {
                          exit_location, ui::EventTimeForNow(), flags_, 0);
   Dispatch(&mouseev);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-void EventGenerator::MoveMouseToWithNative(const gfx::Point& point_in_host,
-                                           const gfx::Point& point_for_native) {
-  // Ozone uses the location in native event as a system location.
-  // Create a fake event with the point in host, which will be passed
-  // to the non native event, then update the native event with the native
-  // (root) one.
-  std::unique_ptr<ui::MouseEvent> native_event(
-      new ui::MouseEvent(ui::EventType::kMouseMoved, point_in_host,
-                         point_in_host, ui::EventTimeForNow(), flags_, 0));
-  ui::MouseEvent mouseev(native_event.get());
-  native_event->set_location(point_for_native);
-  Dispatch(&mouseev);
-
-  SetCurrentScreenLocation(point_in_host);
-  delegate()->ConvertPointFromHost(current_target_, &current_screen_location_);
-}
-#endif
 
 void EventGenerator::MoveMouseToInHost(const gfx::Point& point_in_host) {
   const ui::EventType event_type = (flags_ & ui::EF_LEFT_MOUSE_BUTTON)
@@ -788,29 +763,6 @@ void EventGenerator::DispatchKeyEvent(bool is_press,
                                       ui::KeyboardCode key_code,
                                       int flags,
                                       int source_device_id) {
-#if BUILDFLAG(IS_WIN)
-  UINT key_press = WM_KEYDOWN;
-  uint16_t character = ui::DomCodeToUsLayoutCharacter(
-      ui::UsLayoutKeyboardCodeToDomCode(key_code), flags);
-  if (is_press && character) {
-    CHROME_MSG native_event = {NULL, WM_KEYDOWN, static_cast<UINT>(key_code),
-                               0};
-    native_event.time =
-        (ui::EventTimeForNow() - base::TimeTicks()).InMilliseconds() &
-        UINT32_MAX;
-    ui::KeyEvent keyev(native_event, flags);
-    Dispatch(&keyev);
-    // On Windows, WM_KEYDOWN event is followed by WM_CHAR with a character
-    // if the key event corresponds to a real character.
-    key_press = WM_CHAR;
-    key_code = static_cast<ui::KeyboardCode>(character);
-  }
-  CHROME_MSG native_event = {NULL, (is_press ? key_press : WM_KEYUP),
-                             static_cast<UINT>(key_code), 0};
-  native_event.time =
-      (ui::EventTimeForNow() - base::TimeTicks()).InMilliseconds() & UINT32_MAX;
-  ui::KeyEvent keyev(native_event, flags);
-#else
   ui::EventType type =
       is_press ? ui::EventType::kKeyPressed : ui::EventType::kKeyReleased;
   ui::KeyEvent keyev(type, key_code, flags);
@@ -822,7 +774,6 @@ void EventGenerator::DispatchKeyEvent(bool is_press,
     SetKeyboardImeFlags(&keyev, kPropertyKeyboardImeIgnoredFlag);
   }
 #endif  // BUILDFLAG(IS_OZONE)
-#endif  // BUILDFLAG(IS_WIN)
   keyev.set_source_device_id(source_device_id);
   Dispatch(&keyev);
 }

@@ -10,7 +10,6 @@
 #include "base/test/test_proto_loader.h"
 #include "base/trace_event/trace_config.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/perfetto/protos/perfetto/common/builtin_clock.gen.h"
 #include "third_party/perfetto/protos/perfetto/config/data_source_config.gen.h"
@@ -234,23 +233,6 @@ TEST_F(AdaptPerfettoConfigForChromeTest, ProcessFilter) {
   EXPECT_EQ(PrintConfigToText(trace_config),
             PrintConfigToText(perfetto_config));
 }
-
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_CASTOS)
-TEST_F(AdaptPerfettoConfigForChromeTest, Systrace) {
-  auto perfetto_config = ParsePerfettoConfigFromText(R"pb(
-    data_sources: { config: { name: "org.chromium.trace_system" } }
-  )pb");
-  auto trace_config = GetDefaultPerfettoConfig(ParseTraceConfigFromJson(R"json({
-      "record_mode": "record-continuously",
-      "enable_systrace": true
-    })json"));
-  EXPECT_TRUE(AdaptPerfettoConfigForChrome(&perfetto_config));
-  EXPECT_EQ(PrintConfigToText(
-                GetDataSourceConfig(trace_config, "org.chromium.trace_system")),
-            PrintConfigToText(GetDataSourceConfig(
-                perfetto_config, "org.chromium.trace_system")));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_CASTOS)
 
 TEST_F(AdaptPerfettoConfigForChromeTest, EnableSystemBackend_NonChrome) {
   auto perfetto_config = ParsePerfettoConfigFromText(R"pb(

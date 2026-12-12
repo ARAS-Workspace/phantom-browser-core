@@ -17,9 +17,6 @@
 #include "build/buildflag.h"
 #include "ui/accessibility/ax_tree_observer.h"
 #include "ui/accessibility/platform/browser_accessibility.h"
-#if BUILDFLAG(IS_WIN)
-#include "ui/accessibility/platform/browser_accessibility_win.h"
-#endif
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_common.h"
@@ -28,10 +25,6 @@
 #include "ui/accessibility/platform/test_ax_node_id_delegate.h"
 #include "ui/accessibility/platform/test_ax_platform_tree_manager_delegate.h"
 #include "ui/accessibility/test_ax_tree_update.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "content/browser/accessibility/browser_accessibility_manager_android.h"
-#endif
 
 namespace content {
 
@@ -42,15 +35,9 @@ struct FiredGeneratedEvent {
   ui::AXNodeID node_id;
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 gfx::AcceleratedWidget MakeAcceleratedWidget(uintptr_t value) {
-#if BUILDFLAG(IS_WIN)
-  return reinterpret_cast<gfx::AcceleratedWidget>(value);
-#else
   return static_cast<gfx::AcceleratedWidget>(value);
-#endif
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class CountingAXTreeObserver : public ui::AXTreeObserver {
  public:
@@ -84,13 +71,8 @@ ui::BrowserAccessibilityManager* CreateBrowserAccessibilityManager(
     const ui::AXTreeUpdate& initial_tree,
     ui::AXNodeIdDelegate& node_id_delegate,
     ui::AXPlatformTreeManagerDelegate* delegate) {
-#if BUILDFLAG(IS_ANDROID)
-  return content::BrowserAccessibilityManagerAndroid::Create(
-      initial_tree, node_id_delegate, delegate);
-#else
   return ui::BrowserAccessibilityManager::Create(initial_tree, node_id_delegate,
                                                  delegate);
-#endif
 }
 
 }  // anonymous namespace
@@ -183,9 +165,8 @@ TEST_F(BrowserAccessibilityManagerTest, TestErrorOnUpdate) {
 #endif
 }
 
-// This test depends on hypertext, which is only used on
-// Linux and Windows.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+// This test depends on hypertext, which is only used on Linux.
+#if BUILDFLAG(USE_ATK)
 TEST_F(BrowserAccessibilityManagerTest, BoundsForRange) {
   ui::AXNodeData root;
   root.id = 1;
@@ -292,7 +273,7 @@ TEST_F(BrowserAccessibilityManagerTest, BoundsForRange) {
                     0, 13, ui::AXClippingBehavior::kUnclipped)
                 .ToString());
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+#endif  // BUILDFLAG(USE_ATK)
 
 TEST_F(BrowserAccessibilityManagerTest, BoundsForRangeMultiElement) {
   ui::AXNodeData root;
@@ -401,9 +382,8 @@ TEST_F(BrowserAccessibilityManagerTest, BoundsForRangeMultiElement) {
                 .ToString());
 }
 
-// This test depends on hypertext, which is only used on
-// Linux and Windows.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+// This test depends on hypertext, which is only used on Linux.
+#if BUILDFLAG(USE_ATK)
 TEST_F(BrowserAccessibilityManagerTest, BoundsForRangeBiDi) {
   // In this example, we assume that the string "123abc" is rendered with
   // "123" going left-to-right and "abc" going right-to-left. In other
@@ -505,11 +485,10 @@ TEST_F(BrowserAccessibilityManagerTest, BoundsForRangeBiDi) {
                     2, 2, ui::AXClippingBehavior::kUnclipped)
                 .ToString());
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+#endif  // BUILDFLAG(USE_ATK)
 
-// This test depends on hypertext, which is only used on
-// Linux and Windows.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+// This test depends on hypertext, which is only used on Linux.
+#if BUILDFLAG(USE_ATK)
 TEST_F(BrowserAccessibilityManagerTest, BoundsForRangeScrolledWindow) {
   ui::AXNodeData root;
   root.id = 1;
@@ -565,11 +544,10 @@ TEST_F(BrowserAccessibilityManagerTest, BoundsForRangeScrolledWindow) {
                   .ToString());
   }
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+#endif  // BUILDFLAG(USE_ATK)
 
-// This test depends on hypertext, which is only used on
-// Linux and Windows.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+// This test depends on hypertext, which is only used on Linux.
+#if BUILDFLAG(USE_ATK)
 TEST_F(BrowserAccessibilityManagerTest, BoundsForRangeOnParentElement) {
   ui::AXNodeData root;
   root.id = 1;
@@ -677,7 +655,7 @@ TEST_F(BrowserAccessibilityManagerTest, BoundsForRangeOnParentElement) {
                     0, 5, ui::AXClippingBehavior::kUnclipped)
                 .ToString());
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+#endif  // BUILDFLAG(USE_ATK)
 
 TEST_F(BrowserAccessibilityManagerTest, TestNextPreviousInTreeOrder) {
   ui::TestAXTreeUpdate update(std::string(R"HTML(
@@ -893,9 +871,8 @@ TEST_F(BrowserAccessibilityManagerTest, TestNextPreviousTextOnlyObject) {
   EXPECT_EQ(nullptr, manager->PreviousTextOnlyObject(root_accessible));
 }
 
-// This test depends on hypertext, which is only used on
-// Linux and Windows.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+// This test depends on hypertext, which is only used on Linux.
+#if BUILDFLAG(USE_ATK)
 TEST_F(BrowserAccessibilityManagerTest, TestFindIndicesInCommonParent) {
   ui::TestAXTreeUpdate update(std::string(R"HTML(
     ++1 kRootWebArea
@@ -1003,11 +980,10 @@ TEST_F(BrowserAccessibilityManagerTest, TestFindIndicesInCommonParent) {
   EXPECT_EQ(0u, child_index1);
   EXPECT_EQ(1u, child_index2);
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+#endif  // BUILDFLAG(USE_ATK)
 
-// This test depends on hypertext, which is only used on
-// Linux and Windows.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+// This test depends on hypertext, which is only used on Linux.
+#if BUILDFLAG(USE_ATK)
 TEST_F(BrowserAccessibilityManagerTest, TestGetTextForRange) {
   ui::AXNodeData root;
   root.id = 1;
@@ -1189,7 +1165,7 @@ TEST_F(BrowserAccessibilityManagerTest, TestGetTextForRange) {
                                  *paragraph_line2_accessible, 6,
                                  *paragraph_line1_accessible, 0));
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(USE_ATK)
+#endif  // BUILDFLAG(USE_ATK)
 
 TEST_F(BrowserAccessibilityManagerTest, DeletingFocusedNodeDoesNotCrash) {
   // Create a really simple tree with one root node and one focused child.
@@ -1425,18 +1401,10 @@ TEST_F(BrowserAccessibilityManagerTest, TestShouldFireEventForNode) {
   EXPECT_TRUE(manager->ShouldFireEventForNode(manager->GetFromID(1)));
   EXPECT_TRUE(manager->ShouldFireEventForNode(manager->GetFromID(11)));
   EXPECT_TRUE(manager->ShouldFireEventForNode(manager->GetFromID(111)));
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, ShouldFireEventForNode walks up the ancestor that's a leaf node
-  // node and the event is fired on the updated target.
-  EXPECT_TRUE(manager->ShouldFireEventForNode(manager->GetFromID(1111)));
-#else
   EXPECT_FALSE(manager->ShouldFireEventForNode(manager->GetFromID(1111)));
-#endif
 }
 
-// Desktop keeps MENU_POPUP_END on the menu that just became ignored. Android
-// retargets generated events, so it does not use this exact path.
-#if !BUILDFLAG(IS_ANDROID)
+// Desktop keeps MENU_POPUP_END on the menu that just became ignored.
 TEST_F(BrowserAccessibilityManagerTest,
        MenuPopupEndFiresWhenMenuBecomesIgnored) {
   ui::AXNodeData root;
@@ -1484,7 +1452,6 @@ TEST_F(BrowserAccessibilityManagerTest,
   }
   EXPECT_TRUE(found_menu_popup_end);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(BrowserAccessibilityManagerTest, NestedChildRoot) {
   ui::AXNodeData root;

@@ -390,7 +390,6 @@ if (!use_litert_tflite) {
       ":tflite_benchmark",
       "//components/optimization_guide/internal/*",
       "//modules/*",
-      "//services/webnn/*",
       "//third_party/mediapipe/*",
       "//third_party/webrtc/modules/*",
     ]

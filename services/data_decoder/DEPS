@@ -1,7 +1,5 @@
 include_rules = [
-  "+components/facilitated_payments/core",
   "+components/web_package",
-  "+device/bluetooth/public",
   "+gin",
   "+net",
   "+skia",

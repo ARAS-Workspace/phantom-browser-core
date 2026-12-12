@@ -9,15 +9,12 @@ import {NetworkPredictionOptions} from './constants.js';
 export function getHtml(this: SpeedPageElement) {
   return html`<!--_html_template_start_-->
 <settings-section
-    ?show-send-feedback-button="${this.showSendFeedbackButton_()}"
-    @send-feedback="${this.onSendFeedback_}"
     page-title="$i18n{speedPageTitle}">
 
   <settings-toggle-button id="preloadingToggle"
       pref-key="net.network_prediction_options"
       label="$i18n{preloadingPageTitle}"
-      sub-label-with-link="$i18n{preloadingToggleSummary}"
-      @sub-label-link-clicked="${this.onPreloadingSubLabelLinkClicked_}"
+      sub-label="$i18n{preloadingToggleSummary}"
       .numericUncheckedValues="${this.numericUncheckedValues_}"
       .numericCheckedValue="${NetworkPredictionOptions.STANDARD}"
       @change="${this.onPreloadingStateChange_}">

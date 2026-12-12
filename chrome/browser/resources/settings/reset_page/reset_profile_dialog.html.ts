@@ -17,9 +17,6 @@ export function getHtml(this: SettingsResetProfileDialogElement) {
   <div id="dialog-body" slot="body">
     <span .innerHTML="${this.getExplanationText_()}">
     </span>
-    <a href="$i18nRaw{resetPageLearnMoreUrl}"
-        aria-label="$i18n{resetLearnMoreAccessibilityText}"
-        target="_blank">$i18n{learnMore}</a>
   </div>
   <div slot="button-container">
     <div class="spinner" ?hidden="${!this.clearingInProgress_}"></div>
@@ -31,11 +28,6 @@ export function getHtml(this: SettingsResetProfileDialogElement) {
         id="reset" ?disabled="${this.clearingInProgress_}">
       $i18n{resetDialogCommit}
     </cr-button>
-  </div>
-  <div slot="footer">
-    <cr-checkbox id="sendSettings" checked>
-      $i18nRaw{resetPageFeedback}
-    </cr-checkbox>
   </div>
 </cr-dialog>
 <!--_html_template_end_-->`;

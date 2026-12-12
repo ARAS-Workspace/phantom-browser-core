@@ -25,12 +25,10 @@
 #include "chrome/browser/extensions/standard_management_policy_provider.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/enterprise/browser/reporting/common_pref_names.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/blocklist_extension_prefs.h"
-#include "extensions/browser/cws_info_service.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/managed_installation_mode.h"
 #include "extensions/browser/pref_names.h"
@@ -368,10 +366,6 @@ class ExtensionManagementServiceTest : public testing::Test {
     return extension_management_->IsUpdateUrlOverridden(extension_id);
   }
 
-  void SetCWSInfoService(CWSInfoServiceInterface* cws_info_service) {
-    extension_management_->cws_info_service_ = cws_info_service;
-  }
-
   bool IsFileUrlNavigationAllowed(const ExtensionId& extension_id) {
     return extension_management_->IsFileUrlNavigationAllowed(extension_id);
   }
@@ -384,27 +378,6 @@ class ExtensionManagementServiceTest : public testing::Test {
   std::unique_ptr<TestingProfile> profile_;
   raw_ptr<sync_preferences::TestingPrefServiceSyncable> pref_service_;
   std::unique_ptr<ExtensionManagement> extension_management_;
-};
-
-class MockCWSInfoService : public CWSInfoServiceInterface {
- public:
-  MOCK_METHOD(std::optional<bool>,
-              IsLiveInCWS,
-              (const Extension&),
-              (const, override));
-  MOCK_METHOD(std::optional<CWSInfoServiceInterface::CWSInfo>,
-              GetCWSInfo,
-              (const Extension&),
-              (const, override));
-  MOCK_METHOD(void, CheckAndMaybeFetchInfo, (), (override));
-  MOCK_METHOD(void,
-              AddObserver,
-              (CWSInfoServiceInterface::Observer*),
-              (override));
-  MOCK_METHOD(void,
-              RemoveObserver,
-              (CWSInfoServiceInterface::Observer*),
-              (override));
 };
 
 class ExtensionAdminPolicyTest : public ExtensionManagementServiceTest {
@@ -1196,143 +1169,6 @@ TEST_F(ExtensionManagementServiceTest, IsInstallationExplicitlyBlocked) {
       extension_management_->IsInstallationExplicitlyBlocked(not_specified));
 }
 
-TEST_F(ExtensionManagementServiceTest,
-       ExtensionsAreBlockedByDefaultForExtensionRequest) {
-  // When extension request policy is set to true, all extensions are blocked by
-  // default.
-  SetPref(true, enterprise_reporting::kCloudExtensionRequestEnabled,
-          std::make_unique<base::Value>(true));
-  EXPECT_TRUE(extension_management_->BlocklistedByDefault());
-  EXPECT_EQ(ManagedInstallationMode::kBlocked,
-            GetInstallationModeById(kTargetExtension));
-  // However, it will be overridden by ExtensionSettings
-  SetExampleDictPref(R"({
-    "*": {
-      "installation_mode": "removed",
-    }
-  })");
-  EXPECT_EQ(ManagedInstallationMode::kRemoved,
-            GetInstallationModeById(kTargetExtension));
-}
-
-// Verifies that extensions that do not update CWS are always allowed by
-// the ExtensionUnpublishedAvailability policy check function since this policy
-// ignores them.
-TEST_F(ExtensionManagementServiceTest,
-       UnpublishedCheckForNonCWSUpdateExtensions) {
-  // Create test extensions that don't update from CWS.
-  scoped_refptr<const Extension> offstore_extension =
-      CreateOffstoreExtension(kNonExistingExtension);
-  scoped_refptr<const Extension> forced_extension =
-      CreateForcedExtension(kTargetExtension3);
-  // Create mock CWS service. Verify it is not queried for these policy
-  // checks.
-  testing::NiceMock<MockCWSInfoService> mock_cws_info_service;
-  SetCWSInfoService(&mock_cws_info_service);
-  EXPECT_CALL(mock_cws_info_service, GetCWSInfo).Times(0);
-  // Verify that the extensions are allowed regardless of policy setting.
-  SetPref(true, pref_names::kExtensionUnpublishedAvailability,
-          base::Value(static_cast<int>(
-              internal::GlobalSettings::UnpublishedAvailability::
-                  kAllowUnpublished)));
-  EXPECT_TRUE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      offstore_extension.get()));
-  EXPECT_TRUE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      forced_extension.get()));
-
-  SetPref(true, pref_names::kExtensionUnpublishedAvailability,
-          base::Value(static_cast<int>(
-              internal::GlobalSettings::UnpublishedAvailability::
-                  kDisableUnpublished)));
-  EXPECT_TRUE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      offstore_extension.get()));
-  EXPECT_TRUE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      forced_extension.get()));
-  SetCWSInfoService(nullptr);
-}
-
-// Verifies that a CWS extensions is allowed if the
-// ExtensionUnpublishedAvailability policy setting is kAllowUnpublished.
-TEST_F(ExtensionManagementServiceTest,
-       UnpublishedCheckWithPolicySettingAllowUnpublished) {
-  // Configure the policy.
-  SetPref(true, pref_names::kExtensionUnpublishedAvailability,
-          base::Value(static_cast<int>(
-              internal::GlobalSettings::UnpublishedAvailability::
-                  kAllowUnpublished)));
-  // Create a test extension.
-  scoped_refptr<const Extension> normal_extension =
-      CreateNormalExtension(kTargetExtension);
-  // CWS publish state should not be queried when this extension is checked.
-  testing::NiceMock<MockCWSInfoService> mock_cws_info_service;
-  SetCWSInfoService(&mock_cws_info_service);
-  EXPECT_CALL(mock_cws_info_service, GetCWSInfo).Times(0);
-  // Verify that the extension is allowed.
-  EXPECT_TRUE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      normal_extension.get()));
-  SetCWSInfoService(nullptr);
-}
-
-// If ExtensionUnpublishedAvailability policy setting is
-// kDisableUnpublished, verify that:
-// - an extension is allowed if it is currently published in CWS or if the
-//   CWS publish information is missing
-// - an extension is disallowed if it is not currently published in CWS
-TEST_F(ExtensionManagementServiceTest,
-       UnpublishedCheckWithPolicySettingDisableUnpublished) {
-  // Configure the policy.
-  SetPref(true, pref_names::kExtensionUnpublishedAvailability,
-          base::Value(static_cast<int>(
-              internal::GlobalSettings::UnpublishedAvailability::
-                  kDisableUnpublished)));
-  // Create a test extension.
-  scoped_refptr<const Extension> normal_extension =
-      CreateNormalExtension(kTargetExtension);
-  // Create mock CWSInfoService to verify GetCWSInfo is called.
-  testing::NiceMock<MockCWSInfoService> mock_cws_info_service;
-  SetCWSInfoService(&mock_cws_info_service);
-  // Set up responses to GetCWSInfo calls.
-  CWSInfoServiceInterface::CWSInfo cws_info_live = {
-      /*is_present=*/true,
-      /*is_live=*/true,
-      /*last_update_time=*/base::Time::Now(),
-      CWSInfoServiceInterface::CWSViolationType::kNone,
-      /*unpublished_long_ago=*/false,
-      /*no_privacy_practice=*/false};
-  CWSInfoServiceInterface::CWSInfo cws_info_not_live = {
-      /*is_present=*/true,
-      /*is_live=*/false,
-      /*last_update_time=*/base::Time::Now(),
-      CWSInfoServiceInterface::CWSViolationType::kNone,
-      /*unpublished_long_ago=*/false,
-      /*no_privacy_practice=*/false};
-  CWSInfoServiceInterface::CWSInfo cws_info_malware = {
-      /*is_present=*/true,
-      /*is_live=*/false,
-      /*last_update_time=*/base::Time::Now(),
-      CWSInfoServiceInterface::CWSViolationType::kMalware,
-      /*unpublished_long_ago=*/false,
-      /*no_privacy_practice=*/false};
-  EXPECT_CALL(mock_cws_info_service, GetCWSInfo)
-      .WillOnce(testing::Return(cws_info_live))
-      .WillOnce(testing::Return(cws_info_malware))
-      .WillOnce(testing::Return(cws_info_not_live))
-      .WillOnce(testing::Return(std::nullopt));
-  // Verify that the extension is allowed when it is live in CWS.
-  EXPECT_TRUE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      normal_extension.get()));
-  // Verify that the extension is ignored, i.e. allowed, when it is malware.
-  EXPECT_TRUE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      normal_extension.get()));
-  // Verify that the extension is disallowed when it is not live in CWS.
-  EXPECT_FALSE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      normal_extension.get()));
-  // Verify that the extensions is allowed if CWS publish status is missing.
-  EXPECT_TRUE(extension_management_->IsAllowedByUnpublishedAvailabilityPolicy(
-      normal_extension.get()));
-  SetCWSInfoService(nullptr);
-}
-
 TEST_F(ExtensionManagementServiceTest, IsFileUrlNavigationAllowed) {
   EXPECT_EQ(IsFileUrlNavigationAllowed(kTargetExtension), false);
   EXPECT_EQ(IsFileUrlNavigationAllowed(kTargetExtension2), false);
@@ -1424,7 +1260,7 @@ TEST_F(ExtensionManagementServiceTest, IsForceInstalledInLowTrustEnvironment) {
         CreateForcedExtension(kTargetExtension3, Extension::NO_FLAGS);
 
     constexpr bool expect_low_trust =
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
         true;
 #else
         false;
@@ -1449,7 +1285,7 @@ TEST_F(ExtensionManagementServiceTest, IsForceInstalledInLowTrustEnvironment) {
 
 TEST_F(ExtensionManagementServiceTest,
        IsGreylistedForceInstalledInLowTrustEnvironment) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   base::test::ScopedFeatureList feature_list(
       kDisableForceInstalledExtensionsInLowTrustEnviromentWhenGreylisted);
 #endif
@@ -1471,7 +1307,7 @@ TEST_F(ExtensionManagementServiceTest,
         ExtensionPrefs::Get(profile_.get()));
 
     constexpr bool expect_greylisted_in_low_trust =
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
         true;
 #else
         false;
@@ -1553,7 +1389,7 @@ TEST_F(ExtensionManagementServiceTest,
         CreateForcedExtension(kTargetExtension3, Extension::NO_FLAGS);
 
     bool expect_blocked =
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
         true;
 #else
         false;

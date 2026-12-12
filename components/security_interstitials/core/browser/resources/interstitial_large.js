@@ -10,7 +10,6 @@ import {HIDDEN_CLASS, preventDefaultOnPoundLinkClicks, SecurityInterstitialComma
 import {mobileNav} from 'chrome://interstitials/common/resources/interstitial_mobile_nav.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
-import {setupEnhancedProtectionMessage} from './enhanced_protection_message.js';
 import {setupExtendedReportingCheckbox} from './extended_reporting.js';
 import {setupSSLDebuggingInfo} from './ssl.js';
 
@@ -67,7 +66,6 @@ function setupEvents() {
   const overridable = loadTimeData.getBoolean('overridable');
   const interstitialType = loadTimeData.getString('type');
   const ssl = interstitialType === 'SSL';
-  const captivePortal = interstitialType === 'CAPTIVE_PORTAL';
   const badClock = ssl && loadTimeData.getBoolean('bad_clock');
   const lookalike = interstitialType === 'LOOKALIKE';
   const billing =
@@ -96,8 +94,6 @@ function setupEvents() {
       errorCode.textContent = loadTimeData.getString('errorCode');
       errorCode.classList.remove(HIDDEN_CLASS);
     }
-  } else if (captivePortal) {
-    body.classList.add('captive-portal');
   } else if (billing) {
     body.classList.add('safe-browsing-billing');
   } else if (lookalike) {
@@ -106,6 +102,10 @@ function setupEvents() {
     body.classList.add('insecure-form');
   } else if (httpsOnly) {
     body.classList.add('https-only');
+    const httpsOnlyLearnMoreLink = document.querySelector('#learn-more-link');
+    if (httpsOnlyLearnMoreLink) {
+      httpsOnlyLearnMoreLink.remove();
+    }
     if (loadTimeData.valueExists('august2024Refresh') &&
         loadTimeData.getBoolean('august2024Refresh')) {
       body.classList.add('https-only-august2024-refresh');
@@ -135,7 +135,6 @@ function setupEvents() {
   } else {
     primaryButton.addEventListener('click', function() {
       switch (interstitialType) {
-        case 'CAPTIVE_PORTAL':
         case 'SUPERVISED_USER_VERIFY':
         case 'SUPERVISED_USER_VERIFY_SUBFRAME':
           sendCommand(SecurityInterstitialCommandId.CMD_OPEN_LOGIN);
@@ -195,7 +194,6 @@ function setupEvents() {
   if (overridable) {
     const overrideElement =
         document.querySelector(billing ? '#proceed-button' : '#proceed-link');
-    // Captive portal page isn't overridable.
     overrideElement.addEventListener('click', function(event) {
       if (!billing || clickjackingDelayHasPassed()) {
         sendCommand(SecurityInterstitialCommandId.CMD_PROCEED);
@@ -258,10 +256,10 @@ function setupEvents() {
   }
 
   const detailsButton = document.querySelector('#details-button');
-  if (captivePortal || billing || lookalike || insecureForm || httpsOnly ||
-      enterpriseWarn || enterpriseBlock || supervisedUserVerify ||
-      managedProfileRequired || supervisedUserVerifySubframe) {
-    // Captive portal, billing, lookalike pages, insecure form, enterprise warn,
+  if (billing || lookalike || insecureForm || httpsOnly || enterpriseWarn ||
+      enterpriseBlock || supervisedUserVerify || managedProfileRequired ||
+      supervisedUserVerifySubframe) {
+    // Billing, lookalike pages, insecure form, enterprise warn,
     // enterprise block, and HTTPS only mode interstitials don't
     // have details buttons.
     detailsButton.classList.add('hidden');
@@ -336,7 +334,6 @@ function setupEvents() {
 
   preventDefaultOnPoundLinkClicks();
   setupExtendedReportingCheckbox();
-  setupEnhancedProtectionMessage();
   setupSSLDebuggingInfo();
 
   const disableKeyboardOverride =

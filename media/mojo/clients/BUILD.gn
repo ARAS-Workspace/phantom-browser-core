@@ -8,10 +8,6 @@ import("//media/media_options.gni")
 source_set("clients") {
   visibility = [
     ":test_support",
-    "//chromecast/*",
-
-    # Mirroring Service needs the video accelerated encoder mojom interfaces.
-    "//components/mirroring/service:mirroring_service",
     "//content/renderer:*",
 
     # TODO(xhwang): Only allow //media/mojo/services:unit_tests
@@ -69,13 +65,6 @@ source_set("clients") {
     "mojo_video_encoder_metrics_provider.h",
   ]
 
-  if (is_android) {
-    sources += [
-      "mojo_android_overlay.cc",
-      "mojo_android_overlay.h",
-    ]
-  }
-
   public_deps = [
     "//base",
     "//media",
@@ -92,35 +81,6 @@ source_set("clients") {
     "//media/mojo/common",
     "//services/service_manager/public/cpp",
   ]
-
-  if (is_android) {
-    deps += [
-      "//gpu/ipc/common",
-      "//ui/gl",
-    ]
-  }
-  if (is_win) {
-    sources += [
-      "win/media_foundation_renderer_client.cc",
-      "win/media_foundation_renderer_client.h",
-      "win/media_foundation_renderer_client_factory.cc",
-      "win/media_foundation_renderer_client_factory.h",
-    ]
-  }
-
-  if (is_fuchsia) {
-    sources += [
-      "mojo_codec_factory_fuchsia.cc",
-      "mojo_codec_factory_fuchsia.h",
-      "mojo_fuchsia_cdm_provider.cc",
-      "mojo_fuchsia_cdm_provider.h",
-    ]
-
-    deps += [
-      "//media/fuchsia/video",
-      "//third_party/blink/public:blink_headers",
-    ]
-  }
 }
 
 static_library("test_support") {
@@ -164,16 +124,6 @@ source_set("unit_tests") {
   ]
 
   public_deps = [ "//mojo/public/cpp/test_support:test_utils" ]
-
-  if (is_android) {
-    sources += [ "mojo_android_overlay_unittest.cc" ]
-
-    deps += [
-      "//media/mojo/mojom:test_interfaces",
-      "//ui/gfx:test_support",
-      "//ui/gl",
-    ]
-  }
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.

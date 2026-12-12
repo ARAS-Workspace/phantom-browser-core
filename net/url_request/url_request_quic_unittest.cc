@@ -547,17 +547,7 @@ TEST_P(URLRequestQuicWithTcpTest, AltServiceWrongCert) {
 // case, the `kTestServerHost` alt service entry points to `kOtherHost`, which
 // is the only hostname that resolves (and serves a response using a
 // `kTestServerHost` cert).
-//
-// These tests are slightly flaky, but are particularly so on Android debug
-// bots. These are the only QUIC integration tests that don't disable TCP, so
-// still seems better to keep them enabled where possible.
-//
-// TODO(https://crbug.com/503402050): Fix these tests.
-#if !defined(NDEBUG) && BUILDFLAG(IS_ANDROID)
-#define MAYBE_AltServiceRightCert DISABLED_AltServiceRightCert
-#else
 #define MAYBE_AltServiceRightCert AltServiceRightCert
-#endif
 TEST_P(URLRequestQuicWithTcpTest, MAYBE_AltServiceRightCert) {
   SetUpLocalhostDnsRecord(kOtherHost);
   auto context = BuildContext();
@@ -582,19 +572,8 @@ TEST_P(URLRequestQuicWithTcpTest, MAYBE_AltServiceRightCert) {
 // Tests that the alt service destination checks block alt-service requests from
 // reusing a non-alt-service QUIC session with the same destination, when the
 // connection attempts are both alive at once.
-//
-// These tests are slightly flaky, but are particularly so on Android debug
-// bots. These are the only QUIC integration tests that don't disable TCP, so
-// still seems better to keep them enabled where possible.
-//
-// TODO(https://crbug.com/503402050): Fix these tests.
-#if !defined(NDEBUG) && BUILDFLAG(IS_ANDROID)
-#define MAYBE_AltServiceWrongCertSimultaneousNonAltServiceQuicAttempt \
-  DISABLED_AltServiceWrongCertSimultaneousNonAltServiceQuicAttempt
-#else
 #define MAYBE_AltServiceWrongCertSimultaneousNonAltServiceQuicAttempt \
   AltServiceWrongCertSimultaneousNonAltServiceQuicAttempt
-#endif
 TEST_P(URLRequestQuicWithTcpTest,
        MAYBE_AltServiceWrongCertSimultaneousNonAltServiceQuicAttempt) {
   SetUpHttpsRecord();
@@ -633,19 +612,8 @@ TEST_P(URLRequestQuicWithTcpTest,
 // Tests that the alt service destination checks block alt-service requests from
 // reusing a non-alt-service QUIC session with the same destination, when the
 // connection attempts are both alive at once.
-//
-// These tests are slightly flaky, but are particularly so on Android debug
-// bots. These are the only QUIC integration tests that don't disable TCP, so
-// still seems better to keep them enabled where possible.
-//
-// TODO(https://crbug.com/503402050): Fix these tests.
-#if !defined(NDEBUG) && BUILDFLAG(IS_ANDROID)
-#define MAYBE_AltServiceWrongCertSimultaneousNonAltServiceQuicAttemptReverseOrder \
-  DISABLED_AltServiceWrongCertSimultaneousNonAltServiceQuicAttemptReverseOrder
-#else
 #define MAYBE_AltServiceWrongCertSimultaneousNonAltServiceQuicAttemptReverseOrder \
   AltServiceWrongCertSimultaneousNonAltServiceQuicAttemptReverseOrder
-#endif
 TEST_P(
     URLRequestQuicWithTcpTest,
     MAYBE_AltServiceWrongCertSimultaneousNonAltServiceQuicAttemptReverseOrder) {
@@ -683,19 +651,8 @@ TEST_P(
 // Tests that the alt service destination checks block alt-service requests from
 // reusing a pre-existing non-alt-service QUIC session with the same
 // destination.
-//
-// These tests are slightly flaky, but are particularly so on Android debug
-// bots. These are the only QUIC integration tests that don't disable TCP, so
-// still seems better to keep them enabled where possible.
-//
-// TODO(https://crbug.com/503402050): Fix these tests.
-#if !defined(NDEBUG) && BUILDFLAG(IS_ANDROID)
-#define MAYBE_AltServiceWrongCertExistingNonAltServiceQuicSession \
-  DISABLED_AltServiceWrongCertExistingNonAltServiceQuicSession
-#else
 #define MAYBE_AltServiceWrongCertExistingNonAltServiceQuicSession \
   AltServiceWrongCertExistingNonAltServiceQuicSession
-#endif
 TEST_P(URLRequestQuicWithTcpTest,
        MAYBE_AltServiceWrongCertExistingNonAltServiceQuicSession) {
   SetUpHttpsRecord();
@@ -729,19 +686,8 @@ TEST_P(URLRequestQuicWithTcpTest,
 
 // Tests the case where two hosts have the same QUIC alt service destination,
 // but the server only serves a response that's valid for one of the two hosts.
-//
-// These tests are slightly flaky, but are particularly so on Android debug
-// bots. These are the only QUIC integration tests that don't disable TCP, so
-// still seems better to keep them enabled where possible.
-//
-// TODO(https://crbug.com/503402050): Fix these tests.
-#if !defined(NDEBUG) && BUILDFLAG(IS_ANDROID)
-#define MAYBE_TwoAltServiceRequestsOneWrongCert \
-  DISABLED_TwoAltServiceRequestsOneWrongCert
-#else
 #define MAYBE_TwoAltServiceRequestsOneWrongCert \
   TwoAltServiceRequestsOneWrongCert
-#endif
 TEST_P(URLRequestQuicWithTcpTest, MAYBE_TwoAltServiceRequestsOneWrongCert) {
   SetUpLocalhostDnsRecord(kOtherHost2);
   auto context = BuildContext();
@@ -776,19 +722,8 @@ TEST_P(URLRequestQuicWithTcpTest, MAYBE_TwoAltServiceRequestsOneWrongCert) {
 }
 
 // Same as above, but with the order flipped.
-//
-// These tests are slightly flaky, but are particularly so on Android debug
-// bots. These are the only QUIC integration tests that don't disable TCP, so
-// still seems better to keep them enabled where possible.
-//
-// TODO(https://crbug.com/503402050): Fix these tests.
-#if !defined(NDEBUG) && BUILDFLAG(IS_ANDROID)
-#define MAYBE_TwoAltServiceRequestsOneWrongCertReverseOrder \
-  DISABLED_TwoAltServiceRequestsOneWrongCertReverseOrder
-#else
 #define MAYBE_TwoAltServiceRequestsOneWrongCertReverseOrder \
   TwoAltServiceRequestsOneWrongCertReverseOrder
-#endif
 TEST_P(URLRequestQuicWithTcpTest,
        MAYBE_TwoAltServiceRequestsOneWrongCertReverseOrder) {
   SetUpLocalhostDnsRecord(kOtherHost2);
@@ -825,19 +760,8 @@ TEST_P(URLRequestQuicWithTcpTest,
 
 // Tests that the alt service destination checks block alt-service requests from
 // reusing a pre-existing alt-service QUIC session with the same destination,
-//
-// These tests are slightly flaky, but are particularly so on Android debug
-// bots. These are the only QUIC integration tests that don't disable TCP, so
-// still seems better to keep them enabled where possible.
-//
-// TODO(https://crbug.com/503402050): Fix these tests.
-#if !defined(NDEBUG) && BUILDFLAG(IS_ANDROID)
-#define MAYBE_AltServiceRequestWrongCertExistingAltServiceQuicSession \
-  DISABLED_AltServiceRequestWrongCertExistingAltServiceQuicSession
-#else
 #define MAYBE_AltServiceRequestWrongCertExistingAltServiceQuicSession \
   AltServiceRequestWrongCertExistingAltServiceQuicSession
-#endif
 // but different target origin.
 TEST_P(URLRequestQuicWithTcpTest,
        MAYBE_AltServiceRequestWrongCertExistingAltServiceQuicSession) {

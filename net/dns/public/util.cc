@@ -51,8 +51,8 @@ IPEndPoint GetMdnsReceiveEndPoint(AddressFamily address_family) {
 // CrOS as described in crbug.com/931916, and the following is a temporary
 // mitigation to reconcile the two issues. Remove this after closing
 // crbug.com/899310.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE)
-  // With Windows, binding to a mulitcast group address is not allowed.
+#if BUILDFLAG(IS_APPLE)
+  // Binding to a mulitcast group address is not allowed.
   // Multicast messages will be received appropriate to the multicast groups the
   // socket has joined. Sockets intending to receive multicast messages should
   // bind to a wildcard address (e.g. 0.0.0.0).
@@ -66,7 +66,7 @@ IPEndPoint GetMdnsReceiveEndPoint(AddressFamily address_family) {
     default:
       NOTREACHED();
   }
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#elif BUILDFLAG(IS_POSIX)
   // With POSIX/Fuchsia, any socket can receive messages for multicast groups
   // joined by any socket on the system. Sockets intending to receive messages
   // for a specific multicast group should bind to that group address.

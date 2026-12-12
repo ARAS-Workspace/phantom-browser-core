@@ -29,7 +29,6 @@ source_set("bookmarks") {
     "//base",
     "//components/bookmarks/browser",
     "//components/favicon_base",
-    "//components/reading_list/core",
     "//components/user_data_importer/common",
   ]
 }
@@ -46,18 +45,15 @@ source_set("safari_data_importer") {
     ":utility",
     ":zip_ffi_glue",
     "//base",
+    "//components/autofill/core/browser",
     "//components/autofill/core/common",
     "//components/bookmarks/browser",
     "//components/bookmarks/common",
     "//components/history/core/browser",
     "//components/history/core/common",
-    "//components/password_manager/core/browser/features:utils",
-    "//components/password_manager/core/browser/import:importer",
-    "//components/password_manager/core/browser/ui",
-    "//components/password_manager/core/common",
-    "//components/reading_list/core",
     "//components/strings",
     "//components/user_data_importer/common",
+    "//ui/base",
   ]
 }
 
@@ -144,25 +140,6 @@ zip("empty_test_archive") {
   output = "$root_out_dir/empty_test_archive.zip"
 }
 
-if (is_ios) {
-  bundle_data("test_archive_bundle_data") {
-    testonly = true
-    public_deps = [
-      ":empty_test_archive",
-      ":garbage_test_archive",
-      ":non_ascii_valid_test_archive",
-      ":valid_test_archive",
-    ]
-    sources = [
-      "$root_out_dir/empty_test_archive.zip",
-      "$root_out_dir/garbage_test_archive.zip",
-      "$root_out_dir/non_ascii测试文件.zip",
-      "$root_out_dir/valid_test_archive.zip",
-    ]
-    outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
-  }
-}
-
 source_set("unit_tests") {
   testonly = true
   sources = [ "safari_data_importer_unittest.cc" ]
@@ -172,7 +149,6 @@ source_set("unit_tests") {
     ":utility",
     "//base",
     "//base/test:test_support",
-    "//components/affiliations/core/browser:test_support",
     "//components/autofill/core/browser:test_support",
     "//components/autofill/core/common",
     "//components/bookmarks/browser",
@@ -181,41 +157,22 @@ source_set("unit_tests") {
     "//components/history/core/browser",
     "//components/history/core/common",
     "//components/history/core/test",
-    "//components/password_manager/core/browser/features:utils",
-    "//components/password_manager/core/browser/import:csv",
-    "//components/password_manager/core/browser/import:importer",
-    "//components/password_manager/core/browser/password_store:test_support",
-    "//components/password_manager/core/browser/ui",
-    "//components/password_manager/core/browser/ui:credential_ui_entry",
-    "//components/password_manager/core/common",
     "//components/prefs:test_support",
-    "//components/reading_list/core:test_support",
-    "//components/sync:test_support",
     "//components/user_data_importer/mojom",
     "//mojo/public/cpp/bindings",
     "//testing/gmock",
     "//testing/gtest",
   ]
 
-  if (is_ios) {
-    public_deps = [ "//components/user_data_importer/ios" ]
-    deps += [
-      ":test_archive_bundle_data",
-      "//components/password_manager/services/csv_password/ios:fake_password_parser_service",
-      "//ios/web/public/test",
-    ]
-  } else {
-    data_deps = [
-      ":garbage_test_archive",
-      ":valid_test_archive",
-    ]
-    deps += [
-      "//components/password_manager/services/csv_password:fake_password_parser_service",
-      "//components/user_data_importer/content",
-      "//components/user_data_importer/content:test_support",
-      "//content/test:test_support",
-    ]
-  }
+  data_deps = [
+    ":garbage_test_archive",
+    ":valid_test_archive",
+  ]
+  deps += [
+    "//components/user_data_importer/content",
+    "//components/user_data_importer/content:test_support",
+    "//content/test:test_support",
+  ]
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.

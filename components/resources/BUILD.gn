@@ -5,9 +5,7 @@
 import("//build/buildflag_header.gni")
 import("//build/config/android/config.gni")
 import("//build/config/features.gni")
-import("//components/safe_browsing/buildflags.gni")
 import("//components/site_isolation/site_isolation.gni")
-import("//components/supervised_user/buildflags.gni")
 import("//pdf/features.gni")
 import("//printing/buildflags/buildflags.gni")
 import("//tools/grit/grit_rule.gni")
@@ -24,14 +22,6 @@ buildflag_header("generate_about_credits_header") {
   flags = [ "GENERATE_ABOUT_CREDITS=$generate_about_credits" ]
 }
 
-if (is_android) {
-  import("//build/config/android/rules.gni")
-}
-
-if (is_ios) {
-  import("//build/config/ios/bundle_data_from_filelist.gni")
-}
-
 about_credits_file = "$target_gen_dir/about_credits.html"
 
 group("resources") {
@@ -41,19 +31,12 @@ group("resources") {
     ":dev_ui_components_resources",
     "../autofill/core/browser:autofill_address_rewriter_resources",
     "../autofill/core/browser:autofill_alternative_state_name_map_resources",
-    "../autofill/core/browser/autofill_and_password_manager_internals:resources",
     "../crash/core/browser/resources",
-    "../gcm_driver/resources",
     "../metrics:server_urls_grd",
     "../net_log/resources",
     "../signin/core/browser/resources",
-    "../translate/translate_internals:resources",
     "../webui:resources",
   ]
-
-  if (is_ios) {
-    public_deps += [ "../management/resources" ]
-  }
 }
 
 grit("components_resources") {
@@ -78,10 +61,7 @@ grit("components_resources") {
     "enable_pdf=$enable_pdf",
     "enable_printing=$enable_printing",
     "enable_print_preview=$enable_print_preview",
-    "enable_private_insights=true",
-    "enable_supervised_users=$enable_supervised_users",
-    "safe_browsing_mode=$safe_browsing_mode",
-    "safe_browsing_use_internal_notifications_global_cache_origins=$safe_browsing_use_internal_notifications_global_cache_origins",
+    "enable_private_insights=false",
     "is_fuchsia=$is_fuchsia",
     "optimize_webui=$optimize_webui",
     "use_blink=$use_blink",
@@ -92,27 +72,12 @@ grit("components_resources") {
     ":about_credits",
     "//components/dom_distiller/core:dom_distiller_viewer_js",
     "//components/neterror/resources:bundle_js",
-    "//components/private_insights/endorsement_options:contextual_cues_endorsement_options_binpb",
     "//components/security_interstitials/content/resources:build_ts",
     "//components/security_interstitials/core/browser/resources:bundle_js",
   ]
 
-  if (enable_supervised_users) {
-    deps += [ "//components/supervised_user/core/browser/resources:bundle_js" ]
-  }
-
   if (use_blink) {
     deps += [ "//components/resources/ssl/ssl_error_assistant:make_ssl_error_assistant_protobuf" ]
-  }
-
-  if (safe_browsing_mode > 0) {
-    deps += [
-      "//components/safe_browsing/content/resources:make_file_types_protobuf",
-    ]
-  }
-
-  if (is_android && safe_browsing_mode == 2) {
-    deps += [ "//components/safe_browsing/content/resources/real_time_url_checks_allowlist:make_real_time_url_allowlist_protobuf" ]
   }
 }
 
@@ -186,31 +151,5 @@ if (generate_about_credits) {
   copy("about_credits") {
     sources = [ "sample_credits.html" ]
     outputs = [ about_credits_file ]
-  }
-}
-
-if (is_android) {
-  source_set("android_resources") {
-    sources = [
-      "android/autofill_resource_id.h",
-      "android/blocked_content_resource_id.h",
-      "android/page_info_resource_id.h",
-      "android/permissions_resource_id.h",
-      "android/sms_resource_id.h",
-      "android/theme_resources.h",
-      "android/webxr_resource_id.h",
-    ]
-
-    public_deps = [ "//device/vr/buildflags" ]
-  }
-}
-
-if (is_ios) {
-  bundle_data_from_filelist("terms_resources") {
-    # On iOS, the terms of service file need to be loaded from the application
-    # bundle, not from a datapack. As GetTermsOfServicePath() returns path to
-    # those files, they are added to the bundle resources dir.
-    filelist_name = "terms_resources.filelist"
-    outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
   }
 }

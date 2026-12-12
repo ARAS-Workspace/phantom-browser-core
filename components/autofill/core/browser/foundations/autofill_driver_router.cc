@@ -29,7 +29,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/time/time.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/form_forest.h"
@@ -140,12 +139,6 @@ bool AutofillDriverRouter::IsSafeToFill(
 // TriggerFormExtractionExcept(source).
 void AutofillDriverRouter::TriggerFormExtractionExcept(
     AutofillDriver& exception) {
-#if BUILDFLAG(IS_IOS)
-  if (!base::FeatureList::IsEnabled(
-          features::kAutofillAcrossIframesIosTriggerFormExtraction)) {
-    return;
-  }
-#endif
   // TODO(crbug.com/384874225): Cleanup that instrumentation once the feature is
   // launched on iOS.
   SCOPED_UMA_HISTOGRAM_TIMER_MICROS(

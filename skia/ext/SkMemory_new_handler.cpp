@@ -16,10 +16,7 @@
 #include "third_party/skia/include/core/SkTypes.h"
 #include "third_party/skia/include/private/SkMalloc.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <malloc.h>
-#include <windows.h>
-#elif BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
 #include <malloc/malloc.h>
 #else
 #include <malloc.h>
@@ -84,11 +81,7 @@ void* sk_realloc_throw(void* addr, size_t size) {
 
 void sk_free(void* p) {
     if (p) {
-#if BUILDFLAG(IS_IOS)
-        free(p);
-#else
         base::UncheckedFree(p);
-#endif
     }
 }
 
@@ -107,12 +100,8 @@ static void* malloc_nothrow(size_t size, int debug_sentinel) {
   // TODO(b.kelemen): we should always use UncheckedMalloc but currently it
   // doesn't work as intended everywhere.
   void* result;
-#if BUILDFLAG(IS_IOS)
-  result = malloc(size);
-#else
   // It's the responsibility of the caller to check the return value.
   std::ignore = base::UncheckedMalloc(size, &result);
-#endif
   if (result) {
     prevent_overcommit(debug_sentinel, size, result);
   }
@@ -127,12 +116,8 @@ static void* calloc_nothrow(size_t size) {
   // TODO(b.kelemen): we should always use UncheckedCalloc but currently it
   // doesn't work as intended everywhere.
   void* result;
-#if BUILDFLAG(IS_IOS)
-  result = calloc(1, size);
-#else
   // It's the responsibility of the caller to check the return value.
   std::ignore = base::UncheckedCalloc(size, 1, &result);
-#endif
   if (result) {
     prevent_overcommit(0, size, result);
   }
@@ -166,11 +151,9 @@ size_t sk_malloc_size(void* addr, size_t size) {
 
   size_t completeSize = 0;
 
-#if BUILDFLAG(IS_WIN)
-  completeSize = _msize(addr);
-#elif BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
   completeSize = malloc_size(addr);
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#elif BUILDFLAG(IS_LINUX)
   completeSize = malloc_usable_size(addr);
 #endif
 

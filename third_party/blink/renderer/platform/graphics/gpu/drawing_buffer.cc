@@ -150,13 +150,7 @@ class ScopedDrawBuffer {
 
 }  // namespace
 
-// Increase cache to avoid reallocation on fuchsia, see
-// https://crbug.com/1087941.
-#if BUILDFLAG(IS_FUCHSIA)
-const size_t DrawingBuffer::kDefaultColorBufferCacheLimit = 2;
-#else
 const size_t DrawingBuffer::kDefaultColorBufferCacheLimit = 1;
-#endif
 
 // Function defined in third_party/blink/public/web/blink.h.
 void ForceNextDrawingBufferCreationToFailForTest() {
@@ -734,8 +728,8 @@ scoped_refptr<StaticBitmapImage> DrawingBuffer::TransferToStaticBitmapImage() {
 
   if (CheckForDestructionAndChangeAndResolveIfNeeded(kDiscardAllowed) ==
       kContentsResolvedIfNeeded) {
-    // NOTE: GPU compositing is always used on Android and ChromeOS.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
+    // NOTE: GPU compositing is always used on Android.
+#if BUILDFLAG(IS_ANDROID)
     shared_image =
         ExportSharedImageFromBackBuffer(sync_token, &release_callback);
 #else
@@ -948,12 +942,6 @@ bool DrawingBuffer::Initialize(const gfx::Size& size, bool use_multisampling) {
 
   bool supports_implicit_resolve = extensions_util_->SupportsExtension(
       "GL_EXT_multisampled_render_to_texture");
-#if BUILDFLAG(IS_WIN)
-  // We can't use anything other than explicit resolve for swap chain, as the
-  // D3D11 texture backing the back buffer is single-sampled.
-  supports_implicit_resolve =
-      supports_implicit_resolve && !can_use_low_latency_;
-#endif
 
   const auto& gpu_feature_info = ContextProvider()->GetGpuFeatureInfo();
   // With graphite, Skia is not using ANGLE, so ANGLE will never be able to know
@@ -2087,9 +2075,7 @@ scoped_refptr<DrawingBuffer::ColorBuffer> DrawingBuffer::CreateColorBuffer(
                                ? kTopLeft_GrSurfaceOrigin
                                : kBottomLeft_GrSurfaceOrigin;
 
-#if !BUILDFLAG(IS_WIN)
   const gpu::Capabilities& caps = ContextProvider()->GetCapabilities();
-#endif
 
 #if BUILDFLAG(IS_MAC)
   // For Mac, explicitly specify BGRA/X instead of RGBA/X so that IOSurface
@@ -2113,9 +2099,8 @@ scoped_refptr<DrawingBuffer::ColorBuffer> DrawingBuffer::CreateColorBuffer(
   if (SharedGpuContext::IsGpuCompositingEnabled()) {
     bool use_as_overlay = UseOverlaysForWebGL() || can_use_low_latency_;
     if (use_as_overlay) {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_WIN)
-      // Android's SharedImage backing for ChromiumImage does not support BGRX,
-      // and the adjustments below were historically not made on Windows.
+#if !BUILDFLAG(IS_ANDROID)
+      // Android's SharedImage backing for ChromiumImage does not support BGRX.
 
       // TODO(b/286417069): BGRX has issues when Vulkan is used for raster and
       // composite. Using BGRX is technically possible but will require a lot
@@ -2135,19 +2120,14 @@ scoped_refptr<DrawingBuffer::ColorBuffer> DrawingBuffer::CreateColorBuffer(
               viz::SinglePlaneFormat::kBGRX_8888, caps)) {
         color_buffer_format_ = viz::SinglePlaneFormat::kBGRX_8888;
       }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_WIN)
+#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_WIN)
-      // This check was historically not made on Windows.
       if (IsScanoutSupportedForCanvasWithFormat(color_buffer_format_, caps)) {
-#endif
         usage = usage | gpu::SHARED_IMAGE_USAGE_SCANOUT;
         if (can_use_low_latency_) {
           usage = usage | gpu::SHARED_IMAGE_USAGE_CONCURRENT_READ_WRITE;
         }
-#if !BUILDFLAG(IS_WIN)
       }
-#endif
     }
   }
 

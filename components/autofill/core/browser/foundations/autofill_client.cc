@@ -6,28 +6,21 @@
 
 #include <stdint.h>
 
-#include <map>
 #include <memory>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/i18n/rtl.h"
 #include "base/notimplemented.h"
 #include "build/build_config.h"
 #include "components/autofill/core/browser/country_type.h"
-#include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
-#include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_manager.h"
-#include "components/autofill/core/browser/integrators/compose/autofill_compose_delegate.h"
 #include "components/autofill/core/browser/integrators/identity_credential/identity_credential_delegate.h"
-#include "components/autofill/core/browser/integrators/password_form_classification.h"
-#include "components/autofill/core/browser/integrators/password_manager/password_manager_delegate.h"
 #include "components/autofill/core/browser/integrators/touch_to_fill/touch_to_fill_autofill_delegate.h"
 #include "components/autofill/core/browser/payments/credit_card_access_manager.h"
 #include "components/autofill/core/browser/studies/autofill_ablation_study.h"
@@ -36,7 +29,6 @@
 #include "components/autofill/core/browser/ui/popup_open_enums.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/unique_ids.h"
-#include "components/optimization_guide/core/model_execution/remote_model_executor.h"
 #include "components/personal_context/core/personal_context_types.h"
 #include "components/profile_metrics/browser_profile_type.h"
 #include "net/base/schemeful_site.h"
@@ -110,31 +102,9 @@ const WalletPassAccessManager* AutofillClient::GetWalletPassAccessManager()
   return const_cast<AutofillClient*>(this)->GetWalletPassAccessManager();
 }
 
-AutofillOptimizationGuideDecider*
-AutofillClient::GetAutofillOptimizationGuideDecider() const {
-  return nullptr;
-}
-
-FieldClassificationModelHandler*
-AutofillClient::GetAutofillFieldClassificationModelHandler() {
-  return nullptr;
-}
-
-FieldClassificationModelHandler*
-AutofillClient::GetPasswordManagerFieldClassificationModelHandler() {
-  return nullptr;
-}
-
 personal_context::PersonalContextFirstRunService*
 AutofillClient::GetPersonalContextFirstRunService() {
   return nullptr;
-}
-
-AutofillComposeDelegate* AutofillClient::GetComposeDelegate() {
-  return nullptr;
-}
-const AutofillComposeDelegate* AutofillClient::GetComposeDelegate() const {
-  return const_cast<AutofillClient*>(this)->GetComposeDelegate();
 }
 
 AtMemoryQueryService* AutofillClient::GetAtMemoryQueryService() {
@@ -158,21 +128,6 @@ AutofillClient::GetPersonalContextEligibilityState() const {
 personal_context::PersonalContextEligibilityService*
 AutofillClient::GetPersonalContextEligibilityService() const {
   return nullptr;
-}
-
-PasswordManagerDelegate* AutofillClient::GetPasswordManagerDelegate(
-    const FieldGlobalId& field_id) {
-  return nullptr;
-}
-
-const PasswordManagerDelegate* AutofillClient::GetPasswordManagerDelegate(
-    const FieldGlobalId& field_id) const {
-  return const_cast<AutofillClient*>(this)->GetPasswordManagerDelegate(
-      field_id);
-}
-
-void AutofillClient::GetAiPageContent(GetAiPageContentCallback callback) {
-  std::move(callback).Run(std::nullopt);
 }
 
 AutofillAiManager* AutofillClient::GetAutofillAiManager() {
@@ -199,20 +154,7 @@ const EntitySuppressionManager* AutofillClient::GetEntitySuppressionManager()
   return const_cast<AutofillClient*>(this)->GetEntitySuppressionManager();
 }
 
-AutofillAiModelCache* AutofillClient::GetAutofillAiModelCache() {
-  return nullptr;
-}
-
-AutofillAiModelExecutor* AutofillClient::GetAutofillAiModelExecutor() {
-  return nullptr;
-}
-
 consent_auditor::ConsentAuditor* AutofillClient::GetConsentAuditor() {
-  return nullptr;
-}
-
-optimization_guide::RemoteModelExecutor*
-AutofillClient::GetRemoteModelExecutor() {
   return nullptr;
 }
 
@@ -270,47 +212,6 @@ const AutofillAblationStudy& AutofillClient::GetAblationStudy() const {
 bool AutofillClient::IsAndroidLargeFormFactor() const {
   return false;
 }
-
-#if BUILDFLAG(IS_ANDROID)
-bool AutofillClient::ShowAmbientAutoFillNotice(
-    base::WeakPtr<TouchToFillAutofillDelegate> delegate) {
-  return false;
-}
-
-void AutofillClient::HideAmbientAutoFillNotice() {}
-
-AutofillSnackbarControllerImpl*
-AutofillClient::GetAutofillSnackbarController() {
-  return nullptr;
-}
-
-void AutofillClient::ShowAutofillAiLoadingDialog() {
-  NOTIMPLEMENTED();
-}
-
-void AutofillClient::DismissAutofillAiLoadingDialog() {
-  NOTIMPLEMENTED();
-}
-#endif
-
-void AutofillClient::TriggerUserPerceptionOfAutofillSurvey(
-    FillingProduct filling_product,
-    const std::map<std::string, std::string>& field_filling_stats_data) {
-  NOTIMPLEMENTED();
-}
-
-void AutofillClient::TriggerDeclinedSaveAddressReasonSurvey() {
-  NOTIMPLEMENTED();
-}
-
-void AutofillClient::TriggerAutofillAiFillingJourneySurvey(
-    bool suggestion_accepted,
-    EntityType entity_type,
-    const base::flat_set<EntityTypeName>& saved_entities,
-    const FieldTypeSet& triggering_field_types) {
-  NOTIMPLEMENTED();
-}
-
 
 bool AutofillClient::IsTabInActorMode() const {
   return false;
@@ -388,21 +289,9 @@ base::span<const AutofillProfile> AutofillClient::GetTestAddresses() const {
   return {};
 }
 
-PasswordFormClassification AutofillClient::ClassifyAsPasswordForm(
-    AutofillManager& manager,
-    FormGlobalId form_id,
-    FieldGlobalId field_id) const {
-  return {};
-}
-
 const syncer::SyncService* AutofillClient::GetSyncService() const {
   return const_cast<const syncer::SyncService*>(
       const_cast<AutofillClient*>(this)->GetSyncService());
-}
-
-optimization_guide::ModelQualityLogsUploaderService*
-AutofillClient::GetMqlsUploadService() {
-  return nullptr;
 }
 
 void AutofillClient::ShowEntityImportBubble(
@@ -469,16 +358,7 @@ bool AutofillClient::DocumentUsedWebOTP() {
   return false;
 }
 
-PasswordManagerAutofillHelperDelegate*
-AutofillClient::GetPasswordManagerAutofillHelper() {
-  return nullptr;
-}
-
 AutofillManager* AutofillClient::GetAutofillManagerForPrimaryMainFrame() {
-  return nullptr;
-}
-
-OtpPhishGuardDelegate* AutofillClient::GetOtpPhishGuardDelegate() {
   return nullptr;
 }
 

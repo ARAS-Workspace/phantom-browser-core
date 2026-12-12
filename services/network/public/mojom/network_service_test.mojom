@@ -204,12 +204,6 @@ interface NetworkServiceTest {
   // network service informs the main process when a field trial is activated.
   ActivateFieldTrial(string field_trial_name);
 
-  // Set how long of an initial delay should be used for exponential backoff in
-  // SCT auditing retries. Setting the delay to nullopt will reset to the
-  // default.
-  [Sync]
-  SetSCTAuditingRetryDelay(mojo_base.mojom.TimeDelta? delay) => ();
-
   // Opens a file with the given `path`, and returns whether it is valid.
   OpenFile(mojo_base.mojom.FilePath path) => (bool result);
 
@@ -260,13 +254,6 @@ interface NetworkServiceTest {
 
   // Returns true if the HappyEyeballs V3 is enabled for testing.
   IsHappyEyeballsV3Enabled() => (bool is_happy_eyeballs_v3_enabled);
-
-  // Sets the flag in the NetworkService which determines whether the
-  // enterprise_auth::URLSessionURLLoader, used for performing the Okta SSO
-  // URL requests, uses a mock server for testing or the real network.
-  [EnableIf=is_mac]
-  SetUseMockURLSessionURLLoaderForTesting(
-      bool use_mock_url_session_url_loader);
 
   // Returns true if the network service has raw headers access for the given
   // process ID and URL.

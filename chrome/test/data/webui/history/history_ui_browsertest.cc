@@ -5,15 +5,8 @@
 #include "base/strings/stringprintf.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
-#include "components/history_clusters/core/features.h"
-#include "components/history_embeddings/core/history_embeddings_features.h"
-#include "components/signin/public/base/signin_buildflags.h"
 #include "components/sync/base/features.h"
 #include "content/public/test/browser_test.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/constants/chromeos_features.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class HistoryUIBrowserTest : public WebUIMochaBrowserTest {
  protected:
@@ -52,30 +45,12 @@ IN_PROC_BROWSER_TEST_F(HistoryTest, RoutingWithQueryParam) {
   RunTest("history/history_routing_with_query_param_test.js", "mocha.run()");
 }
 
-IN_PROC_BROWSER_TEST_F(HistoryTest, SyncedTabs) {
-  RunTest("history/history_synced_tabs_test.js", "mocha.run()");
-}
-
 IN_PROC_BROWSER_TEST_F(HistoryTest, Toolbar) {
   RunTest("history/history_toolbar_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(HistoryTest, SearchedLabel) {
   RunTest("history/searched_label_test.js", "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(HistoryTest, HistoryEmbeddingsPromo) {
-  RunTest("history/history_embeddings_promo_test.js", "mocha.run()");
-}
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-IN_PROC_BROWSER_TEST_F(HistoryTest, HistoryCrossDeviceSigninPromo) {
-  RunTest("history/history_cross_device_signin_promo_test.js", "mocha.run()");
-}
-#endif
-
-IN_PROC_BROWSER_TEST_F(HistoryTest, HistorySideBarFooter) {
-  RunTest("history/history_side_bar_footer_test.js", "mocha.run()");
 }
 
 IN_PROC_BROWSER_TEST_F(HistoryTest, HistoryFilterChipsVisibility) {
@@ -116,10 +91,6 @@ IN_PROC_BROWSER_TEST_F(HistoryListTest, CancellingSelectionOfMultipleItems) {
 IN_PROC_BROWSER_TEST_F(HistoryListTest,
                        SelectionOfMultipleItemsUsingShiftClick) {
   RunTestCase("SelectionOfMultipleItemsUsingShiftClick");
-}
-
-IN_PROC_BROWSER_TEST_F(HistoryListTest, DisablingCtrlAOnSyncedTabsPage) {
-  RunTestCase("DisablingCtrlAOnSyncedTabsPage");
 }
 
 IN_PROC_BROWSER_TEST_F(HistoryListTest, SettingFirstAndLastItems) {
@@ -170,13 +141,13 @@ IN_PROC_BROWSER_TEST_F(HistoryListTest, DeletingItemsUsingShortcuts) {
 }
 
 // TODO(crbug.com/421264968): Re-enable flaky test
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_DeleteDialogClosedOnBackNavigation \
   DISABLED_DeleteDialogClosedOnBackNavigation
 #else
 #define MAYBE_DeleteDialogClosedOnBackNavigation \
   DeleteDialogClosedOnBackNavigation
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 IN_PROC_BROWSER_TEST_F(HistoryListTest,
                        MAYBE_DeleteDialogClosedOnBackNavigation) {
   RunTestCase("DeleteDialogClosedOnBackNavigation");
@@ -223,41 +194,3 @@ IN_PROC_BROWSER_TEST_F(HistoryListTest, MAYBE_ResizingLoadsMore) {
 IN_PROC_BROWSER_TEST_F(HistoryListTest, SharedMenuClosesOnFocusout) {
   RunTestCase("SharedMenuClosesOnFocusout");
 }
-
-class HistoryWithHistoryEmbeddingsTest : public WebUIMochaBrowserTest {
- protected:
-  HistoryWithHistoryEmbeddingsTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{history_embeddings::kHistoryEmbeddings,
-#if BUILDFLAG(IS_CHROMEOS)
-                              chromeos::features::
-                                  kFeatureManagementHistoryEmbedding
-#endif  // BUILDFLAG(IS_CHROMEOS)
-        },
-        /*disabled_features=*/{});
-    set_test_loader_host(chrome::kChromeUIHistoryHost);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(HistoryWithHistoryEmbeddingsTest, HistoryAppTest) {
-  RunTest("history/history_app_test.js", "runMochaSuite('HistoryAppTest')");
-}
-
-// HistoryAppUnoPhase2FollowUpTest is only available outside CrOS.
-#if !BUILDFLAG(IS_CHROMEOS)
-// TODO(crbug.com/458161947): Re-enable flaky test
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#define MAYBE_HistoryAppUnoPhase2FollowUpTest \
-  DISABLED_HistoryAppUnoPhase2FollowUpTest
-#else
-#define MAYBE_HistoryAppUnoPhase2FollowUpTest HistoryAppUnoPhase2FollowUpTest
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-IN_PROC_BROWSER_TEST_F(HistoryWithHistoryEmbeddingsTest,
-                       MAYBE_HistoryAppUnoPhase2FollowUpTest) {
-  RunTest("history/history_app_test.js",
-          "runMochaSuite('HistoryAppUnoPhase2FollowUpTest')");
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)

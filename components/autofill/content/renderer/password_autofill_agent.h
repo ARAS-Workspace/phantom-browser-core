@@ -37,9 +37,7 @@
 #include "third_party/blink/public/web/web_form_control_element.h"
 #include "third_party/blink/public/web/web_input_element.h"
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 #include "components/autofill/content/renderer/page_passwords_analyser.h"
-#endif
 
 namespace blink {
 class WebInputElement;
@@ -148,9 +146,6 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
       const ParsingResult& parsing_result) override;
   void CheckViewAreaVisible(FieldRendererId field_id,
                             CheckViewAreaVisibleCallback callback) override;
-#if BUILDFLAG(IS_ANDROID)
-  void TriggerFormSubmission() override;
-#endif
 
   // An editing-related call of WebLocalFrameClient forwarded by AutofillAgent.
   // It returns a request that the agent should use to consume the event.
@@ -177,10 +172,6 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
 
   // Clears all the previously previewed fields.
   void ClearPreviewedForm();
-
-  // Sends a reputation check request in case if `element` has type password and
-  // no check request were sent from this frame load.
-  void MaybeCheckSafeBrowsingReputation(const blink::WebInputElement& element);
 
   // Performs necessary feasibility checks to trigger password suggestions
   // for the current domain on the `element`. `trigger_source` is used to
@@ -646,15 +637,12 @@ class PasswordAutofillAgent : public content::RenderFrameObserver,
   bool sent_request_to_store_ = false;
 
   // True indicates that a safe browsing reputation check has been triggered.
-  bool checked_safe_browsing_reputation_ = false;
 
   raw_ptr<AutofillAgent> autofill_agent_ = nullptr;
 
   raw_ptr<PasswordGenerationAgent> password_generation_agent_ = nullptr;
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   PagePasswordsAnalyser page_passwords_analyser_;
-#endif
 
   mojo::AssociatedRemote<mojom::PasswordManagerDriver> password_manager_driver_;
 

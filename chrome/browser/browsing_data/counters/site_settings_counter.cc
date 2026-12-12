@@ -7,7 +7,6 @@
 #include "base/json/values_util.h"
 #include "build/build_config.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "components/browsing_data/core/pref_names.h"
 #include "components/content_settings/core/browser/permission_settings_info.h"
 #include "components/content_settings/core/browser/permission_settings_registry.h"
@@ -19,9 +18,7 @@
 #include "components/url_matcher/url_util.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "content/public/browser/host_zoom_map.h"
-#endif
 
 SiteSettingsCounter::SiteSettingsCounter(
     HostContentSettingsMap* map,
@@ -34,11 +31,7 @@ SiteSettingsCounter::SiteSettingsCounter(
       pref_service_(pref_service) {
   DCHECK(map_);
   DCHECK(handler_registry_);
-#if !BUILDFLAG(IS_ANDROID)
   DCHECK(zoom_map_);
-#else
-  DCHECK(!zoom_map_);
-#endif
   DCHECK(pref_service_);
 }
 
@@ -82,11 +75,6 @@ void SiteSettingsCounter::Count() {
     iterate_content_settings_list(type, map_->GetSettingsForOneType(type));
   }
 
-  iterate_content_settings_list(
-      ContentSettingsType::USB_CHOOSER_DATA,
-      map_->GetSettingsForOneType(ContentSettingsType::USB_CHOOSER_DATA));
-
-#if !BUILDFLAG(IS_ANDROID)
   for (const auto& zoom_level : zoom_map_->GetAllZoomLevels()) {
     // zoom_level with non-empty scheme are only used for some internal
     // features and not stored in preferences. They are not counted.
@@ -95,18 +83,11 @@ void SiteSettingsCounter::Count() {
       hosts.insert(zoom_level.host);
     }
   }
-#endif
 
   auto handlers =
       handler_registry_->GetUserDefinedHandlers(period_start, period_end);
   for (const custom_handlers::ProtocolHandler& handler : handlers)
     hosts.insert(handler.url().GetHost());
-
-  std::vector<std::string> never_prompt_sites =
-      ChromeTranslateClient::CreateTranslatePrefs(pref_service_)
-          ->GetNeverPromptSitesBetween(period_start, period_end);
-  for (const auto& site : never_prompt_sites)
-    hosts.insert(site);
 
   const std::vector<std::string> tab_discard_exceptions =
       performance_manager::user_tuning::prefs::GetTabDiscardExceptionsBetween(

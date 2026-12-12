@@ -33,10 +33,7 @@
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom-shared.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_observer.mojom.h"
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
 #include "content/browser/file_system_access/file_system_access_local_path_watcher.h"
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) &&
-        // !BUILDFLAG(IS_FUCHSIA)
 
 namespace content {
 
@@ -565,19 +562,13 @@ FileSystemAccessWatcherManager::CreateOwnedSourceForScope(
     return nullptr;
   }
 
-  // Access to the local file system is not supported on Android or iOS. See
-  // https://crbug.com/1011535.
-  // Meanwhile, `base::FilePatchWatcher` is not implemented on Fuchsia. See
+  // `base::FilePatchWatcher` is not implemented on Fuchsia. See
   // https://crbug.com/851641.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-  return nullptr;
-#else
   auto new_source = std::make_unique<FileSystemAccessLocalPathWatcher>(
       std::move(scope), base::WrapRefCounted(manager_->context()),
       base::PassKey<FileSystemAccessWatcherManager>());
   RegisterSource(new_source.get());
   return new_source;
-#endif  //  BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
 }
 
 }  // namespace content

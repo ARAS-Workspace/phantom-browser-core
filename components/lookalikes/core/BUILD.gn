@@ -43,6 +43,8 @@ static_library("safety_tips") {
     "safety_tip_test_utils.h",
     "safety_tips_config.cc",
     "safety_tips_config.h",
+    "url_pattern_util.cc",
+    "url_pattern_util.h",
   ]
   configs += [
     "//build/config/compiler:wexit_time_destructors",
@@ -50,7 +52,6 @@ static_library("safety_tips") {
   ]
   deps = [
     ":proto",
-    "//components/safe_browsing/core/browser/db:v4_protocol_manager_util",
     "//components/security_state/core",
     "//third_party/re2",
     "//url",

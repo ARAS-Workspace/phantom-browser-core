@@ -103,15 +103,13 @@ class BASE_EXPORT FilePathWatcher {
   struct WatchOptions {
     Type type = Type::kNonRecursive;
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_LINUX)
     // The callback will return the full path to a changed file instead of
     // the watched path supplied as |path| when Watch is called.
     // So the full path can be different from the watched path when a folder is
     // watched. In case of any error, it behaves as the original Watch.
     bool report_modified_path = false;
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_LINUX)
   };
 
   // Callback type for Watch(). |path| points to the file that was updated,
@@ -156,17 +154,6 @@ class BASE_EXPORT FilePathWatcher {
     // allow to shut down properly while the object is still alive.
     virtual void Cancel() = 0;
 
-#if BUILDFLAG(IS_WIN)
-    // Gets the Lock associated with the base::FilePathWatcher implementation's
-    // Watch thread. Tests can use this to block that thread and cause a buffer
-    // overflow.
-    virtual Lock& GetWatchThreadLockForTest() = 0;
-
-    // Gets the OVERLAPPED structure associated with the watch. Tests can use
-    // this to ensure each watch has a separate asynchronous I/O request state.
-    virtual const void* GetOverlappedPointerForTest() = 0;
-#endif
-
    protected:
     friend class FilePathWatcher;
 
@@ -196,10 +183,10 @@ class BASE_EXPORT FilePathWatcher {
   // Returns true if the platform and OS version support recursive watches.
   static bool RecursiveWatchAvailable();
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Whether there are outstanding inotify watches.
   static bool HasWatchesForTest();
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
   // Starts watching |path| (and its descendants if |type| is kRecursive) for
   // changes. |callback| will be run on the caller's sequence to report such
@@ -222,16 +209,6 @@ class BASE_EXPORT FilePathWatcher {
   bool WatchWithChangeInfo(const FilePath& path,
                            const WatchOptions& options,
                            const CallbackWithChangeInfo& callback);
-
-#if BUILDFLAG(IS_WIN)
-  // Gets the Lock associated with the base::FilePathWatcher implementation's
-  // Watch thread. Tests can use this to block that thread and cause a buffer
-  // overflow.
-  Lock& GetWatchThreadLockForTest();
-
-  // Gets the OVERLAPPED structure associated with the watch.
-  const void* GetOverlappedPointerForTest();
-#endif
 
  private:
   explicit FilePathWatcher(std::unique_ptr<PlatformDelegate> delegate);

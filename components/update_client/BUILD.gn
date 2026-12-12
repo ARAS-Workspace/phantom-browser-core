@@ -187,41 +187,6 @@ static_library("update_client") {
     "//third_party/zlib/google:compression_utils",
     "//url",
   ]
-
-  if (is_mac) {
-    sources += [
-      "background_downloader_mac.h",
-      "background_downloader_mac.mm",
-    ]
-    frameworks = [ "Foundation.framework" ]
-    deps += [ ":background_downloader_delegate" ]
-  }
-
-  if (is_win) {
-    sources += [
-      "background_downloader_win.cc",
-      "background_downloader_win.h",
-    ]
-  }
-}
-
-if (is_mac) {
-  # The background downloader delegate is implemented as a component to avoid
-  # duplicate symbol warnings at runtime in component builds:
-  # http://crbug.com/361129285.
-  component("background_downloader_delegate") {
-    sources = [
-      "background_downloader_mac_delegate.h",
-      "background_downloader_mac_delegate.mm",
-      "update_client_errors.h",
-    ]
-    frameworks = [ "Foundation.framework" ]
-    deps = [
-      "//base",
-      "//url",
-    ]
-    defines = [ "IS_BACKGROUND_DOWNLOADER_DELEGATE_IMPL" ]
-  }
 }
 
 source_set("test_support") {
@@ -292,17 +257,6 @@ bundle_data("unit_tests_bundle_data") {
               "{{source_root_relative_dir}}/{{source_file_part}}" ]
 }
 
-bundle_data("recovery_component_tests_bundle_data") {
-  visibility = [
-    "//chrome/browser/component_updater:unit_tests",
-    "//chrome/test:unit_tests",
-  ]
-  testonly = true
-  sources = [ "//components/test/data/update_client/ChromeRecovery.crx3" ]
-  outputs = [ "{{bundle_resources_dir}}/" +
-              "{{source_root_relative_dir}}/{{source_file_part}}" ]
-}
-
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -331,14 +285,6 @@ source_set("unit_tests") {
 
   if (!disable_file_support) {
     sources += [ "crx_downloader_unittest.cc" ]
-
-    if (is_win) {
-      sources += [ "background_downloader_win_unittest.cc" ]
-    }
-
-    if (is_mac) {
-      sources += [ "background_downloader_mac_unittest.cc" ]
-    }
   }
 
   deps = [

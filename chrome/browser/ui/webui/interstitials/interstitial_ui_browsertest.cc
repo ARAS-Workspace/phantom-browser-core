@@ -3,18 +3,15 @@
 // found in the LICENSE file.
 
 #include "base/strings/utf_string_conversions.h"
-#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/webui/chrome_urls/pref_names.h"
 #include "content/public/browser/web_contents.h"
@@ -27,18 +24,6 @@ class InterstitialUITest : public InProcessBrowserTest {
  public:
   InterstitialUITest() = default;
   ~InterstitialUITest() override = default;
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    InProcessBrowserTest::SetUpCommandLine(command_line);
-
-#if BUILDFLAG(IS_CHROMEOS)
-    // These tests use chrome:// URLs and are written on the assumption devtools
-    // are always available, so guarantee that assumption holds. Tests that
-    // check if devtools can be disabled should use a test fixture without the
-    // kForceDevToolsAvailable switch set.
-    command_line->AppendSwitch(switches::kForceDevToolsAvailable);
-#endif
-  }
 
   void SetUpOnMainThread() override {
     g_browser_process->local_state()->SetBoolean(
@@ -62,29 +47,29 @@ class InterstitialUITest : public InProcessBrowserTest {
     EXPECT_EQ(base::ASCIIToUTF16(page_title),
               browser()->tab_strip_model()->GetActiveWebContents()->GetTitle());
 
-    // Should also be able to open and close devtools.
+    if (!body_text.empty()) {
+      content::WebContents* contents =
+          browser()->tab_strip_model()->GetActiveWebContents();
+
+      if (expand_details) {
+        EXPECT_EQ(true,
+                  content::EvalJs(contents,
+                                  "document.querySelector('#details-button')"
+                                  ".click(); true"));
+      }
+
+      EXPECT_GE(ui_test_utils::FindInPage(contents, body_text, true, true,
+                                          nullptr, nullptr),
+                1);
+    }
+
+    // Should also be able to open and close devtools. Docked devtools resize
+    // the page, which can switch the interstitial to its mobile layout, so
+    // this runs after the content checks.
     DevToolsWindow* window =
         DevToolsWindowTesting::OpenDevToolsWindowSync(browser(), true);
     EXPECT_TRUE(window);
     DevToolsWindowTesting::CloseDevToolsWindowSync(window);
-
-    if (body_text.empty()) {
-      return;
-    }
-
-    content::WebContents* contents =
-        browser()->tab_strip_model()->GetActiveWebContents();
-
-    if (expand_details) {
-      EXPECT_EQ(true,
-                content::EvalJs(
-                    contents,
-                    "document.querySelector('#details-button').click(); true"));
-    }
-
-    EXPECT_GE(ui_test_utils::FindInPage(contents, body_text, true, true,
-                                        nullptr, nullptr),
-              1);
   }
 
   // Convenience function to test interstitial pages without provided body_text.
@@ -157,120 +142,11 @@ IN_PROC_BROWSER_TEST_F(InterstitialUITest, CTInterstitial) {
       u"NET::ERR_CERTIFICATE_TRANSPARENCY_REQUIRED");
 }
 
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, EnterpriseBlockInterstitial) {
-  TestInterstitial(GURL("chrome://interstitials/enterprise-block"),
-                   "Blocked by Admin", IDS_ENTERPRISE_BLOCK_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, EnterpriseWarnInterstitial) {
-  TestInterstitial(GURL("chrome://interstitials/enterprise-warn"),
-                   "Admin warning", IDS_ENTERPRISE_WARN_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, MalwareInterstitial) {
-  TestInterstitial(GURL("chrome://interstitials/safebrowsing?type=malware"),
-                   "Security error", IDS_SAFEBROWSING_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, PhishingInterstitial) {
-  TestInterstitial(GURL("chrome://interstitials/safebrowsing?type=phishing"),
-                   "Security error", IDS_SAFEBROWSING_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, UnwantedSoftwareInterstitial) {
-  TestInterstitial(GURL("chrome://interstitials/safebrowsing?type=unwanted"),
-                   "Security error", IDS_SAFEBROWSING_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, MalwareInterstitialQuiet) {
-  TestInterstitial(
-      GURL("chrome://interstitials/quietsafebrowsing?type=malware"),
-      "Security error", IDS_MALWARE_WEBVIEW_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, PhishingInterstitialQuiet) {
-  TestInterstitial(
-      GURL("chrome://interstitials/quietsafebrowsing?type=phishing"),
-      "Security error", IDS_PHISHING_WEBVIEW_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, UnwantedSoftwareInterstitialQuiet) {
-  TestInterstitial(
-      GURL("chrome://interstitials/quietsafebrowsing?type=unwanted"),
-      "Security error", IDS_HARMFUL_WEBVIEW_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, BillingInterstitialQuiet) {
-  TestInterstitial(
-      GURL("chrome://interstitials/quietsafebrowsing?type=billing"),
-      "Page may charge money", IDS_BILLING_WEBVIEW_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, ClientsideMalwareInterstitial) {
-  TestInterstitial(
-      GURL("chrome://interstitials/safebrowsing?type=clientside_malware"),
-      "Security error", IDS_SAFEBROWSING_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, ClientsidePhishingInterstitial) {
-  TestInterstitial(
-      GURL("chrome://interstitials/safebrowsing?type=clientside_phishing"),
-      "Security error", IDS_SAFEBROWSING_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, BillingInterstitial) {
-  TestInterstitial(GURL("chrome://interstitials/safebrowsing?type=billing"),
-                   "Page may charge money", IDS_BILLING_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, CaptivePortalInterstitial) {
-  TestInterstitial(GURL("chrome://interstitials/captiveportal"),
-                   "Connect to network");
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest, CaptivePortalInterstitialWifi) {
-  TestInterstitial(GURL("chrome://interstitials/captiveportal?is_wifi=1"),
-                   "Connect to Wi-Fi");
-}
-
 IN_PROC_BROWSER_TEST_F(InterstitialUITest, BlockedInterceptionInterstitial) {
   TestInterstitial(GURL("chrome://interstitials/blocked-interception"),
                    "Your activity on example.com is being monitored",
                    u"Anything you type");
 }
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-// Tests that the interstitials have the expected title and content.
-IN_PROC_BROWSER_TEST_F(InterstitialUITest,
-                       SupervisedUserVerificationInterstitial) {
-  TestInterstitial(GURL("chrome://interstitials/supervised-user-verify"),
-                   "YouTube", IDS_SUPERVISED_USER_VERIFY_PAGE_PRIMARY_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest,
-                       SupervisedUserVerificationBlockedSiteInterstitial) {
-  TestInterstitial(
-      GURL("chrome://interstitials/supervised-user-verify-blocked-site"),
-      "Site blocked", IDS_CHILD_BLOCK_INTERSTITIAL_MESSAGE_NOT_SIGNED_IN);
-}
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest,
-                       SupervisedUserVerificationSubframeInterstitial) {
-  TestInterstitial(
-      GURL("chrome://interstitials/supervised-user-verify-subframe"), "YouTube",
-      IDS_SUPERVISED_USER_VERIFY_PAGE_SUBFRAME_YOUTUBE_HEADING);
-}
-
-IN_PROC_BROWSER_TEST_F(
-    InterstitialUITest,
-    SupervisedUserVerificationBlockedSiteSubframeInterstitial) {
-  TestInterstitial(
-      GURL("chrome://interstitials/"
-           "supervised-user-verify-blocked-site-subframe"),
-      "Site blocked",
-      IDS_SUPERVISED_USER_VERIFY_PAGE_SUBFRAME_BLOCKED_SITE_HEADING);
-}
-#endif
 
 // Tests that back button works after opening an interstitial from
 // chrome://interstitials.
@@ -305,17 +181,7 @@ IN_PROC_BROWSER_TEST_F(InterstitialUITest, InterstitialViewSource) {
 
 // Tests that view-source: works correctly on a subpage of
 // chrome://interstitials (using chrome://interstitials/ssl).
-
-// Test is currently flaky on Windows (crbug.com/41437969)
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_InterstitialWithPathViewSource \
-  DISABLED_InterstitialWithPathViewSource
-#else
-#define MAYBE_InterstitialWithPathViewSource InterstitialWithPathViewSource
-#endif
-
-IN_PROC_BROWSER_TEST_F(InterstitialUITest,
-                       MAYBE_InterstitialWithPathViewSource) {
+IN_PROC_BROWSER_TEST_F(InterstitialUITest, InterstitialWithPathViewSource) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), GURL("view-source:chrome://interstitials/ssl")));
   int found;

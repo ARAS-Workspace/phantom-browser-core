@@ -14,7 +14,6 @@
 #include "chrome/browser/extensions/api/developer_private/developer_private_api.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/safety_hub/extensions_result.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/webui/extensions/extension_settings_test_base.h"
 #include "chrome/common/chrome_paths.h"
@@ -31,14 +30,9 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/test/extension_test_message_listener.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser.h"
-#include "chrome/browser/ui/safety_hub/menu_notification_service_factory.h"  // nogncheck
-#include "chrome/browser/ui/safety_hub/safety_hub_constants.h"  // nogncheck
-#include "chrome/browser/ui/safety_hub/safety_hub_test_util.h"  // nogncheck
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/ui_test_utils.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
 #include "components/guest_view/browser/guest_view_base.h"
@@ -63,7 +57,6 @@ class ExtensionSettingsUIBrowserTest : public ExtensionSettingsTestBase {
 };
 
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
-#if !BUILDFLAG(IS_ANDROID)  // TODO(b/476468383): does not build on android.
 // Tests that viewing a source of the options page works fine.
 // This is a regression test for https://crbug.com/41361513.
 IN_PROC_BROWSER_TEST_F(ExtensionSettingsUIBrowserTest, ViewSource) {
@@ -119,7 +112,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionSettingsUIBrowserTest, ViewSource) {
       base::RemoveChars(expected_source_text, "\n", &expected_source_text));
   EXPECT_EQ(expected_source_text, actual_source_text);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 // Verify that listeners for the developer private API are only registered
@@ -245,52 +237,3 @@ IN_PROC_BROWSER_TEST_F(ExtensionsActivityLogTest, TestActivityLogVisible) {
              });
       )"));
 }
-
-// Safety hub is not supported on Android.
-#if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(ExtensionSettingsUIBrowserTest,
-                       TestSafetyHubMenuNotificationDismissed) {
-  Profile* profile = browser()->GetProfile();
-  extensions::ExtensionPrefs* extension_prefs =
-      extensions::ExtensionPrefs::Get(profile);
-  const extensions::Extension* extension = InstallExtensionWithInPageOptions();
-  SafetyHubMenuNotificationService* notification_service =
-      SafetyHubMenuNotificationServiceFactory::GetForProfile(profile);
-  // Safety Hub services will be initialized when
-  // SafetyHubMenuNotificationService is created. Let Safety Hub services to
-  // initialize properly.
-  safety_hub_test_util::RunUntilPasswordCheckCompleted(profile);
-  // No unpublished extensions yet, so there shouldn't be a menu notifications.
-  std::optional<MenuNotificationEntry> notification =
-      notification_service->GetNotificationToShow();
-  ASSERT_FALSE(notification.has_value());
-  // Update the extension pref to flag the extension as unpublished.
-  base::DictValue dict;
-  dict.Set("is-present", true);
-  dict.Set("is-live", true);
-  dict.Set("last-updated-time-millis", 100000000);
-  dict.Set("violation-type", 0);
-  dict.Set("no-privacy-practice", false);
-  dict.Set("unpublished-long-ago", true);
-  extension_prefs->SetDictionaryPref(
-      extension->id(),
-      {"cws-info", extensions::kDictionary,
-       extensions::PrefScope::kExtensionSpecific},
-      std::move(dict));
-  notification_service->UpdateResultGetterForTesting(
-      safety_hub::SafetyHubModuleType::EXTENSIONS,
-      base::BindRepeating(&SafetyHubExtensionsResult::GetResult, profile,
-                          /*only_unpublished_extensions=*/true));
-  // An extension was unpublished, so we now should get an associated menu
-  // notification.
-  notification = notification_service->GetNotificationToShow();
-  ASSERT_TRUE(notification.has_value());
-
-  // When the user visits the extensions page, notifications for the extension
-  // module of Safety Hub should be dismissed.
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL("chrome://extensions/")));
-  notification = notification_service->GetNotificationToShow();
-  ASSERT_FALSE(notification.has_value());
-}
-#endif  // BUILDFLAG(IS_ANDROID)

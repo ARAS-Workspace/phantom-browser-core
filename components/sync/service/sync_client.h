@@ -12,10 +12,6 @@
 
 class PrefService;
 
-namespace network_time {
-class NetworkTimeTracker;
-}  // namespace network_time
-
 namespace signin {
 class IdentityManager;
 }
@@ -27,7 +23,6 @@ class TrustedVaultClient;
 namespace syncer {
 
 class SyncEngineFactory;
-class SyncInvalidationsService;
 class TrustedVaultAutoUpgradeSyntheticFieldTrialGroup;
 
 // Interface for clients of the Sync API to plumb through necessary dependent
@@ -48,14 +43,10 @@ class SyncClient {
 
   virtual signin::IdentityManager* GetIdentityManager() = 0;
 
-  // Returns the network time tracker to retrieve synchronized network time.
-  virtual network_time::NetworkTimeTracker* GetNetworkTimeTracker() = 0;
-
   // Returns the path to the folder used for storing the local sync database.
   // It is only used when sync is running against a local backend.
   virtual base::FilePath GetLocalSyncBackendFolder() = 0;
 
-  virtual SyncInvalidationsService* GetSyncInvalidationsService() = 0;
   virtual trusted_vault::TrustedVaultClient* GetTrustedVaultClient() = 0;
   virtual scoped_refptr<ExtensionsActivity> GetExtensionsActivity() = 0;
 
@@ -70,10 +61,6 @@ class SyncClient {
   // most once.
   virtual void RegisterTrustedVaultAutoUpgradeSyntheticFieldTrial(
       const TrustedVaultAutoUpgradeSyntheticFieldTrialGroup& group) = 0;
-
-  // Returns whether metrics reporting is enabled; see
-  // `ChromeMetricsServiceAccessor` for details.
-  virtual bool IsMetricsAndCrashReportingEnabled() = 0;
 };
 
 }  // namespace syncer

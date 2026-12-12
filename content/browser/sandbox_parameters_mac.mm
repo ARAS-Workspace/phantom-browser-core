@@ -238,13 +238,6 @@ void SetupProxyResolverSandboxParameters(
       sandbox::policy::kParamSystemProxyNetworkAccess, /*value=*/false));
 }
 
-void SetupWebNNModelCompilationSandboxParameters(
-    sandbox::SandboxSerializer* serializer) {
-  // CoreML requires access to user temporary directories to write intermediate
-  // artifacts and compiled models (.mlmodelc bundles).
-  AddDarwinDirs(serializer);
-}
-
 }  // namespace
 
 bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
@@ -254,7 +247,6 @@ bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
   switch (sandbox_type) {
     case sandbox::mojom::Sandbox::kAudio:
     case sandbox::mojom::Sandbox::kCdm:
-    case sandbox::mojom::Sandbox::kMirroring:
     case sandbox::mojom::Sandbox::kPrintBackend:
     case sandbox::mojom::Sandbox::kPrintCompositor:
     case sandbox::mojom::Sandbox::kRenderer:
@@ -266,9 +258,6 @@ bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
     case sandbox::mojom::Sandbox::kProxyResolver:
       SetupProxyResolverSandboxParameters(serializer, command_line);
       break;
-    case sandbox::mojom::Sandbox::kWebNNModelCompilation:
-      SetupWebNNModelCompilationSandboxParameters(serializer);
-      break;
     case sandbox::mojom::Sandbox::kOnDeviceModelExecution:
     case sandbox::mojom::Sandbox::kGpu:
       return SetupGpuSandboxParameters(serializer, command_line);
@@ -278,13 +267,6 @@ bool SetupSandboxParameters(sandbox::mojom::Sandbox sandbox_type,
     case sandbox::mojom::Sandbox::kNoSandbox:
       NOTREACHED() << "Unhandled parameters for sandbox_type "
                    << static_cast<int>(sandbox_type);
-    // Setup parameters for sandbox types handled by embedders below.
-    case sandbox::mojom::Sandbox::kScreenAI:
-    case sandbox::mojom::Sandbox::kSpeechRecognition:
-    case sandbox::mojom::Sandbox::kOnDeviceTranslation:
-      CHECK(GetContentClient()->browser()->SetupEmbedderSandboxParameters(
-          sandbox_type, serializer));
-      break;
   }
   return true;
 }

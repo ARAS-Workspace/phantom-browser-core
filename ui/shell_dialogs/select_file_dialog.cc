@@ -31,21 +31,7 @@ ui::SelectFileDialogFactory* dialog_factory_ = nullptr;
 void TruncateStringToSize(base::FilePath::StringType* string, size_t size) {
   if (string->size() <= size)
     return;
-#if BUILDFLAG(IS_WIN)
-  const auto* c_str = base::as_u16cstr(string->c_str());
-  for (size_t i = 0; i < string->size(); ++i) {
-    base_icu::UChar32 codepoint;
-    size_t original_i = i;
-    if (!base::ReadUnicodeCharacter(std::u16string_view(c_str, size), &i,
-                                    &codepoint) ||
-        i >= size) {
-      string->resize(original_i);
-      return;
-    }
-  }
-#else
   base::TruncateUTF8ToByteSize(*string, size, string);
-#endif
 }
 
 }  // namespace
@@ -117,13 +103,6 @@ base::FilePath SelectFileDialog::GetShortenedFilePath(
   TruncateStringToSize(&file_string, kMaxNameLength - extension.length());
   return path.DirName().Append(file_string).AddExtension(extension);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-// These are overridden by Android's SelectFileDialog subclass.
-void SelectFileDialog::SetAcceptTypes(std::vector<std::u16string> types) {}
-void SelectFileDialog::SetUseMediaCapture(bool use_media_capture) {}
-void SelectFileDialog::SetOpenWritable(bool open_writable) {}
-#endif
 
 void SelectFileDialog::SelectFile(
     Type type,

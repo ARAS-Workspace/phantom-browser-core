@@ -12,10 +12,6 @@
 #include "components/download/public/common/download_item_rename_handler.h"
 #include "components/download/public/common/download_target_info.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "components/download/public/common/android/auto_resumption_handler.h"
-#endif
-
 namespace download {
 
 // Infrastructure in DownloadItemImplDelegate to assert invariant that
@@ -53,8 +49,6 @@ bool DownloadItemImplDelegate::ShouldCompleteDownload(
   // verdict until a delegate that can resolve it takes over.
   switch (download->GetDangerType()) {
     case DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT:
-    case DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING:
-    case DOWNLOAD_DANGER_TYPE_ASYNC_LOCAL_PASSWORD_SCANNING:
       return false;
     default:
       return true;
@@ -110,12 +104,7 @@ bool DownloadItemImplDelegate::IsOffTheRecord() const {
 }
 
 bool DownloadItemImplDelegate::IsActiveNetworkMetered() const {
-#if BUILDFLAG(IS_ANDROID)
-  return download::AutoResumptionHandler::Get() &&
-         download::AutoResumptionHandler::Get()->IsActiveNetworkMetered();
-#else
   return false;
-#endif
 }
 
 void DownloadItemImplDelegate::ReportBytesWasted(DownloadItemImpl* download) {}

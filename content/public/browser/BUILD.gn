@@ -7,12 +7,7 @@ import("//content/common/features.gni")
 import("//content/public/common/features.gni")
 import("//device/vr/buildflags/buildflags.gni")
 import("//media/media_options.gni")
-import("//third_party/protobuf/proto_library.gni")
 import("//third_party/webrtc/webrtc.gni")
-
-if (is_android) {
-  import("//build/config/android/rules.gni")
-}
 
 # See //content/BUILD.gn for how this works.
 group("browser") {
@@ -59,12 +54,6 @@ source_set("browser_sources") {
     "background_sync_registration.h",
     "background_tracing.h",
     "blob_handle.h",
-    "bluetooth_chooser.cc",
-    "bluetooth_chooser.h",
-    "bluetooth_delegate.cc",
-    "bluetooth_delegate.h",
-    "bluetooth_scanning_prompt.cc",
-    "bluetooth_scanning_prompt.h",
     "browser_accessibility_state.h",
     "browser_child_process_host.h",
     "browser_child_process_host_delegate.cc",
@@ -129,7 +118,6 @@ source_set("browser_sources") {
     "cors_origin_pattern_setter.cc",
     "cors_origin_pattern_setter.h",
     "cpu_performance.h",
-    "cross_device_request_info.h",
     "dedicated_worker_creator.h",
     "dedicated_worker_service.h",
     "desktop_capture.cc",
@@ -154,10 +142,6 @@ source_set("browser_sources") {
     "devtools_manager_delegate.h",
     "devtools_network_transaction_factory.h",
     "devtools_socket_factory.h",
-    "digital_credentials_cross_device.h",
-    "digital_identity_interstitial_type.h",
-    "digital_identity_provider.cc",
-    "digital_identity_provider.h",
     "disallow_activation_reason.h",
     "document_picture_in_picture_window_controller.h",
     "document_ref.cc",
@@ -216,9 +200,6 @@ source_set("browser_sources") {
     "gpu_utils.cc",
     "gpu_utils.h",
     "guest_page_holder.h",
-    "hid_chooser.h",
-    "hid_delegate.cc",
-    "hid_delegate.h",
     "histogram_fetcher.h",
     "host_zoom_map.h",
     "immersive_playback_options.h",
@@ -226,7 +207,6 @@ source_set("browser_sources") {
     "initiator_navigation_state.h",
     "installability_error.cc",
     "installability_error.h",
-    "installed_payment_apps_finder.h",
     "internal_webui_config.cc",
     "internal_webui_config.h",
     "invalidate_type.h",
@@ -300,8 +280,6 @@ source_set("browser_sources") {
     "page_navigator.cc",
     "page_navigator.h",
     "page_user_data.h",
-    "payment_app_provider.h",
-    "payment_app_provider_util.h",
     "peak_gpu_memory_tracker_factory.h",
     "peer_connection_tracker_host_observer.cc",
     "peer_connection_tracker_host_observer.h",
@@ -360,8 +338,6 @@ source_set("browser_sources") {
     "provision_fetcher_factory.h",
     "provision_fetcher_impl.cc",
     "provision_fetcher_impl.h",
-    "push_messaging_service.cc",
-    "push_messaging_service.h",
     "reduce_accept_language_controller_delegate.h",
     "reduce_accept_language_utils.cc",
     "reduce_accept_language_utils.h",
@@ -395,14 +371,9 @@ source_set("browser_sources") {
     "scoped_authenticator_environment_for_testing.h",
     "screen_orientation_delegate.h",
     "screenlock_observer.h",
-    "secure_payment_confirmation_utils.cc",
-    "secure_payment_confirmation_utils.h",
     "security_principal.h",
     "select_audio_output_request.cc",
     "select_audio_output_request.h",
-    "serial_chooser.cc",
-    "serial_chooser.h",
-    "serial_delegate.h",
     "service_process_host.cc",
     "service_process_host.h",
     "service_process_host_passkeys.h",
@@ -437,17 +408,6 @@ source_set("browser_sources") {
     "site_isolation_policy.h",
     "sms_fetcher.h",
     "spare_render_process_host_manager.h",
-    "speech_recognition_audio_forwarder_config.cc",
-    "speech_recognition_audio_forwarder_config.h",
-    "speech_recognition_event_listener.h",
-    "speech_recognition_manager.h",
-    "speech_recognition_manager_delegate.h",
-    "speech_recognition_session_config.cc",
-    "speech_recognition_session_config.h",
-    "speech_recognition_session_context.cc",
-    "speech_recognition_session_context.h",
-    "speech_recognition_session_preamble.cc",
-    "speech_recognition_session_preamble.h",
     "ssl_host_state_delegate.h",
     "ssl_status.cc",
     "ssl_status.h",
@@ -458,10 +418,6 @@ source_set("browser_sources") {
     "storage_partition_config.cc",
     "storage_partition_config.h",
     "storage_usage_info.h",
-    "stored_payment_app.cc",
-    "stored_payment_app.h",
-    "supported_delegations.cc",
-    "supported_delegations.h",
     "surface_embed_connector.h",
     "swap_metrics_driver.h",
     "synthetic_trial_syncer.h",
@@ -475,9 +431,6 @@ source_set("browser_sources") {
     "tracked_element_observer.h",
     "trust_token_access_details.cc",
     "trust_token_access_details.h",
-    "tts_controller.h",
-    "tts_platform.h",
-    "tts_utterance.h",
     "unowned_inner_web_contents_client.cc",
     "unowned_inner_web_contents_client.h",
     "url_data_source.cc",
@@ -485,9 +438,6 @@ source_set("browser_sources") {
     "url_loader_request_interceptor.cc",
     "url_loader_request_interceptor.h",
     "url_loader_throttles.h",
-    "usb_chooser.cc",
-    "usb_chooser.h",
-    "usb_delegate.h",
     "user_level_memory_pressure_metrics.h",
     "video_capture_device_launcher.cc",
     "video_capture_device_launcher.h",
@@ -542,12 +492,6 @@ source_set("browser_sources") {
     "webid/identity_request_dialog_controller.h",
     "webid/native_idp_fetcher.cc",
     "webid/native_idp_fetcher.h",
-    "webnn_introspection_manager.cc",
-    "webnn_introspection_manager.h",
-    "webrtc_event_logger.cc",
-    "webrtc_event_logger.h",
-    "webrtc_log.cc",
-    "webrtc_log.h",
     "webrtc_recording.h",
     "websocket_handshake_request_info.h",
     "webui_config.cc",
@@ -561,10 +505,6 @@ source_set("browser_sources") {
     "//build/config/compiler:wexit_time_destructors",
     "//content:content_implementation",
   ]
-
-  if (is_android) {
-    sources += [ "color_chooser.h" ]
-  }
 
   if (is_linux || is_mac) {
     sources += [
@@ -580,7 +520,6 @@ source_set("browser_sources") {
 
   public_deps = [
     "//base",
-    "//build:chromecast_buildflags",
     "//components/download/public/common:public",
     "//components/file_access",
     "//components/services/storage/privileged/mojom",
@@ -590,7 +529,6 @@ source_set("browser_sources") {
     "//device/vr/buildflags",
     "//ipc",
     "//media/mojo/mojom",
-    "//media/mojo/mojom:remoting",
     "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/system",
     "//sandbox/policy/mojom",
@@ -598,7 +536,6 @@ source_set("browser_sources") {
     "//services/cert_verifier/public/mojom",
     "//services/data_decoder/public/mojom",
     "//services/device/public/mojom:device_service",
-    "//services/device/public/mojom:usb",
     "//services/media_session/public/cpp",
     "//services/media_session/public/mojom",
     "//services/network/public/mojom",
@@ -611,8 +548,6 @@ source_set("browser_sources") {
     "//services/tracing/public/mojom",
     "//services/video_capture/public/mojom",
     "//services/viz/public/mojom",
-    "//services/webnn/public/cpp",
-    "//services/webnn/public/mojom:webnn_service_introspection",
     "//url",
 
     # We expose skia headers in the public API.
@@ -628,9 +563,7 @@ source_set("browser_sources") {
   deps = [
     "//cc",
     "//components/input",
-    "//components/language_detection/content/browser",
     "//components/language_detection/content/common",
-    "//components/language_detection/core/browser:language_detection_model_service",
     "//components/services/storage/public/cpp",
     "//components/variations",
     "//components/viz/host",
@@ -639,7 +572,6 @@ source_set("browser_sources") {
     "//gpu/command_buffer/service:gles2",
     "//media",
     "//media/capture",
-    "//media/mojo/mojom:web_speech_recognition",
     "//net",
     "//services/device/public/cpp/geolocation",
     "//services/metrics/public/cpp:metrics_cpp",
@@ -668,38 +600,8 @@ source_set("browser_sources") {
     ]
   }
 
-  if (is_posix || is_fuchsia) {
+  if (is_posix) {
     sources += [ "posix_file_descriptor_info.h" ]
-  }
-
-  if (is_android) {
-    deps += [
-      "//cc/slim",
-      "//third_party/jni_zero",
-      "//ui/android",
-    ]
-    sources += [
-      "android/additional_navigation_params_android.h",
-      "android/android_overlay_provider.h",
-      "android/browser_context_handle.h",
-      "android/child_process_importance.h",
-      "android/compositor.h",
-      "android/compositor_client.h",
-      "android/devtools_auth.h",
-      "android/gpu_video_accelerator_factories_provider.h",
-      "android/java_interfaces.h",
-      "android/message_payload.h",
-      "android/message_payload_type.h",
-      "android/message_port_helper.h",
-      "android/motion_event_action.h",
-      "android/selection_popup_delegate.cc",
-      "android/selection_popup_delegate.h",
-      "android/synchronous_compositor.cc",
-      "android/synchronous_compositor.h",
-      "android/synchronous_compositor_client.h",
-      "ax_inspect_factory_android.cc",
-      "tts_environment_android.h",
-    ]
   }
 
   if (use_aura || is_mac) {
@@ -716,20 +618,12 @@ source_set("browser_sources") {
     ]
   }
 
-  if (is_fuchsia) {
-    sources += [ "ax_inspect_factory_fuchsia.cc" ]
-  }
-
-  if (is_win) {
-    sources += [ "ax_inspect_factory_win.cc" ]
-  }
-
   if (use_atk) {
     sources += [ "ax_inspect_factory_auralinux.cc" ]
     configs += [ "//build/config/linux/atspi2" ]
   }
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [ "zygote_host/zygote_host_linux.h" ]
   }
 
@@ -738,26 +632,14 @@ source_set("browser_sources") {
     public_deps += [ "//media/mojo/mojom" ]
   }
 
-  if (is_chromeos) {
-    sources += [
-      "chromeos/delegate_to_browser_gpu_service_accelerator_factory.h",
-      "lock_screen_storage.h",
-      "smart_card_delegate.h",
-      "tts_controller_delegate.cc",
-      "tts_controller_delegate.h",
-    ]
-  }
+  sources += [
+    "direct_sockets_delegate.h",
 
-  if (!is_android) {
-    sources += [
-      "direct_sockets_delegate.h",
-
-      # Some Web Authentication related targets only apply to desktop because
-      # Android provides its own native implementation of that API.
-      "authenticator_request_client_delegate.cc",
-      "authenticator_request_client_delegate.h",
-    ]
-  }
+    # Some Web Authentication related targets only apply to desktop because
+    # Android provides its own native implementation of that API.
+    "authenticator_request_client_delegate.cc",
+    "authenticator_request_client_delegate.h",
+  ]
 
   if (enable_vr) {
     sources += [
@@ -777,26 +659,4 @@ source_set("browser_sources") {
   if (use_clang_profiling_inside_sandbox) {
     sources += [ "profiling_utils.h" ]
   }
-}
-
-if (is_android) {
-  java_cpp_enum("contacts_picker_properties_javagen") {
-    sources = [ "contacts_picker_properties.h" ]
-  }
-  java_cpp_enum("bluetooth_chooser_event_javagen") {
-    sources = [ "bluetooth_chooser.h" ]
-  }
-  java_cpp_enum("digital_identity_enum") {
-    sources = [
-      "digital_identity_interstitial_type.h",
-      "digital_identity_provider.h",
-    ]
-  }
-  java_cpp_enum("transfer_input_to_viz_result_enum") {
-    sources = [ "android/transfer_input_to_viz_result.h" ]
-  }
-}
-
-proto_library("proto") {
-  sources = [ "google_streaming_api.proto" ]
 }

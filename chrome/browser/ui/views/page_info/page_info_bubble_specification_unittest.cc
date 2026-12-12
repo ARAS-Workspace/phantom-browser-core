@@ -32,7 +32,6 @@ TEST_F(PageInfoBubbleSpecificationTest, DefaultSpec) {
   EXPECT_FALSE(specification->initialized_callback().is_null());
   EXPECT_FALSE(specification->page_info_closing_callback().is_null());
   EXPECT_FALSE(specification->get_browser_callback().is_null());
-  EXPECT_TRUE(specification->show_extended_site_info());
   EXPECT_FALSE(specification->permission_page_type().has_value());
   specification.reset();
   anchor_view.reset();

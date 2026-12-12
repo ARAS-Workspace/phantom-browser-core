@@ -14,10 +14,7 @@
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "build/build_config.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/component_updater/mei_preload_component_installer.h"
 #include "chrome/browser/media/media_engagement_contents_observer.h"
-#include "chrome/browser/media/media_engagement_preloaded_list.h"
 #include "chrome/browser/media/media_engagement_service.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/no_state_prefetch_manager_factory.h"
@@ -35,12 +32,14 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/component_updater/component_updater_service.h"
+#include "components/content_settings/core/browser/cookie_settings.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_handle.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
 #include "components/no_state_prefetch/common/no_state_prefetch_final_status.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
@@ -54,11 +53,6 @@
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/mojom/autoplay/autoplay.mojom-test-utils.h"
 #include "third_party/blink/public/mojom/autoplay/autoplay.mojom.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/sessions/session_service_factory.h"
-#include "chrome/browser/sessions/session_service_test_helper.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
 
@@ -325,23 +319,6 @@ class MediaEngagementBrowserTest : public InProcessBrowserTest {
       base::Seconds(2);
 };
 
-// Class used to test the MEI preload component.
-class MediaEngagementPreloadBrowserTest : public InProcessBrowserTest {
- public:
-  MediaEngagementPreloadBrowserTest() = default;
-  ~MediaEngagementPreloadBrowserTest() override = default;
-
-  void SetUp() override {
-    scoped_feature_list_.InitWithFeatures({media::kPreloadMediaEngagementData},
-                                          {});
-
-    InProcessBrowserTest::SetUp();
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
 IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest, RecordEngagement) {
   LoadTestPageAndWaitForPlayAndAudible("engagement_test.html", false);
   AdvanceMeaningfulPlaybackTime();
@@ -350,12 +327,7 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest, RecordEngagement) {
   ExpectScores(1, 1);
 }
 
-// Flaky tests on CrOS: http://crbug.com/40656329.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_RecordEngagement_AudioOnly DISABLED_RecordEngagement_AudioOnly
-#else
 #define MAYBE_RecordEngagement_AudioOnly RecordEngagement_AudioOnly
-#endif
 IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
                        MAYBE_RecordEngagement_AudioOnly) {
   LoadTestPageAndWaitForPlayAndAudible("engagement_test_audio.html", false);
@@ -372,14 +344,8 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
   ExpectScores(1, 0);
 }
 
-// Flaky tests on CrOS: http://crbug.com/40656092.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_DoNotRecordEngagement_NotTime_AudioOnly \
-  DISABLED_DoNotRecordEngagement_NotTime_AudioOnly
-#else
 #define MAYBE_DoNotRecordEngagement_NotTime_AudioOnly \
   DoNotRecordEngagement_NotTime_AudioOnly
-#endif
 IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
                        MAYBE_DoNotRecordEngagement_NotTime_AudioOnly) {
   LoadTestPageAndWaitForPlayAndAudible("engagement_test_audio.html", false);
@@ -396,14 +362,8 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
   ExpectScores(1, 0);
 }
 
-// Flaky tests on CrOS: http://crbug.com/40656092.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_DoNotRecordEngagement_TabMuted_AudioOnly \
-  DISABLED_DoNotRecordEngagement_TabMuted_AudioOnly
-#else
 #define MAYBE_DoNotRecordEngagement_TabMuted_AudioOnly \
   DoNotRecordEngagement_TabMuted_AudioOnly
-#endif
 IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
                        MAYBE_DoNotRecordEngagement_TabMuted_AudioOnly) {
   LoadTestPageAndWaitForPlayAndAudible("engagement_test_audio.html", true);
@@ -441,14 +401,8 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
   ExpectScores(1, 0);
 }
 
-// Flaky tests on CrOS: http://crbug.com/40656092.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_DoNotRecordEngagement_PlaybackStopped_AudioOnly \
-  DISABLED_DoNotRecordEngagement_PlaybackStopped_AudioOnly
-#else
 #define MAYBE_DoNotRecordEngagement_PlaybackStopped_AudioOnly \
   DoNotRecordEngagement_PlaybackStopped_AudioOnly
-#endif
 IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
                        MAYBE_DoNotRecordEngagement_PlaybackStopped_AudioOnly) {
   LoadTestPageAndWaitForPlayAndAudible("engagement_test_audio.html", false);
@@ -468,14 +422,8 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
   ExpectScores(1, 1);
 }
 
-// Flaky tests on CrOS: http://crbug.com/40656092.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_RecordEngagement_NotVisible_AudioOnly \
-  DISABLED_RecordEngagement_NotVisible_AudioOnly
-#else
 #define MAYBE_RecordEngagement_NotVisible_AudioOnly \
   RecordEngagement_NotVisible_AudioOnly
-#endif
 IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
                        MAYBE_RecordEngagement_NotVisible_AudioOnly) {
   LoadTestPageAndWaitForPlayAndAudible("engagement_test_audio.html", false);
@@ -521,8 +469,7 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest, RecordVisitOnBrowserClose) {
   ExpectScores(1, 0);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 // Flaky timeout. https://crbug.com/40653059
 #define MAYBE_RecordSingleVisitOnSameOrigin \
   DISABLED_RecordSingleVisitOnSameOrigin
@@ -544,7 +491,7 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
   ExpectScores(1, 0);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 // Flaky: https://crbug.com/40144269
 #define MAYBE_RecordVisitOnNewOrigin DISABLED_RecordVisitOnNewOrigin
 #else
@@ -560,14 +507,8 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
   ExpectScores(1, 0);
 }
 
-// Flaky tests on CrOS: http://crbug.com/40656092.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_DoNotRecordEngagement_SilentAudioTrack_AudioOnly \
-  DISABLED_DoNotRecordEngagement_SilentAudioTrack_AudioOnly
-#else
 #define MAYBE_DoNotRecordEngagement_SilentAudioTrack_AudioOnly \
   DoNotRecordEngagement_SilentAudioTrack_AudioOnly
-#endif
 IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
                        MAYBE_DoNotRecordEngagement_SilentAudioTrack_AudioOnly) {
   LoadTestPageAndWaitForPlay(
@@ -615,12 +556,7 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
   ExpectScores(1, 1);
 }
 
-// Flaky tests on CrOS: http://crbug.com/40656092.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_MultipleElements DISABLED_MultipleElements
-#else
 #define MAYBE_MultipleElements MultipleElements
-#endif
 IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest, MAYBE_MultipleElements) {
   LoadTestPageAndWaitForPlayAndAudible("engagement_test_multiple.html", false);
   AdvanceMeaningfulPlaybackTime();
@@ -745,17 +681,6 @@ IN_PROC_BROWSER_TEST_F(MediaEngagementBrowserTest,
   ExpectScores(1, 1);
 }
 
-IN_PROC_BROWSER_TEST_F(MediaEngagementPreloadBrowserTest,
-                       EnsureSingletonListIsLoaded) {
-  base::RunLoop run_loop;
-  component_updater::RegisterMediaEngagementPreloadComponent(
-      g_browser_process->component_updater(), run_loop.QuitClosure());
-  run_loop.Run();
-
-  // The list should be loaded now.
-  EXPECT_TRUE(MediaEngagementPreloadedList::GetInstance()->loaded());
-}
-
 #if BUILDFLAG(IS_MAC)
 // https://crbug.com/40187393
 #define MAYBE_SessionNewTabNavigateSameURLWithOpener_Typed \
@@ -788,13 +713,17 @@ class MediaEngagementPreThirdPartyCookieDeprecationBrowserTest
  public:
   MediaEngagementPreThirdPartyCookieDeprecationBrowserTest() {
   }
+
+  void SetUpOnMainThread() override {
+    MediaEngagementBrowserTest::SetUpOnMainThread();
+    // Allow third-party cookies.
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kCookieControlsMode,
+        static_cast<int>(content_settings::CookieControlsMode::kOff));
+  }
 };
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_Ignored DISABLED_Ignored
-#else
 #define MAYBE_Ignored Ignored
-#endif
 IN_PROC_BROWSER_TEST_F(MediaEngagementPreThirdPartyCookieDeprecationBrowserTest,
                        MAYBE_Ignored) {
   const GURL& url = http_server().GetURL("/engagement_test.html");
@@ -838,10 +767,6 @@ class MediaEngagementSessionRestoreBrowserTest
 
     SessionStartupPref::SetStartupPref(
         profile, SessionStartupPref(SessionStartupPref::LAST));
-#if BUILDFLAG(IS_CHROMEOS)
-    SessionServiceTestHelper helper(profile);
-    helper.SetForceBrowserNotAliveWithNoWindows(true);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
     std::unique_ptr<ScopedKeepAlive> keep_alive(new ScopedKeepAlive(
         KeepAliveOrigin::SESSION_RESTORE, KeepAliveRestartOption::DISABLED));

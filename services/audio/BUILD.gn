@@ -3,7 +3,6 @@
 # found in the LICENSE file.
 
 import("//build/buildflag_header.gni")
-import("//build/config/cast.gni")
 import("//media/media_options.gni")
 import("//testing/test.gni")
 
@@ -74,10 +73,7 @@ source_set("audio") {
     "system_info.h",
   ]
 
-  deps = [
-    ":testing_api_support",
-    "//build:chromecast_buildflags",
-  ]
+  deps = [ ":testing_api_support" ]
 
   public_deps = [
     "//base",
@@ -87,7 +83,7 @@ source_set("audio") {
     "//services/audio/public/mojom",
   ]
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [
       "audio_sandbox_hook_linux.cc",
       "audio_sandbox_hook_linux.h",
@@ -209,7 +205,7 @@ source_set("tests") {
     "//third_party/tflite",
   ]
 
-  if (is_win || is_mac || is_linux || is_chromeos) {
+  if (is_mac || is_linux) {
     sources += [
       "public/cpp/sounds/audio_stream_handler_unittest.cc",
       "public/cpp/sounds/sounds_manager_unittest.cc",

@@ -20,14 +20,6 @@
 #include "mojo/public/tools/fuzzers/suppress_validation_error_logging.h"
 #include "testing/libfuzzer/proto/lpm_interface.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/test/test_support_android.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/at_exit.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace mojo_proto_fuzzer {
 
 void FuzzMessage(const MojoFuzzerMessages& mojo_fuzzer_messages,
@@ -65,24 +57,12 @@ void FuzzMessage(const MojoFuzzerMessages& mojo_fuzzer_messages,
 // TaskRunners.
 struct Environment {
   Environment() {
-#if BUILDFLAG(IS_ANDROID)
-    // On Android, SingleThreadTaskExecutor with MessagePumpType::UI creates a
-    // UI message pump that does not support RunLoop::Run(). This installs a
-    // stub pump to allow it in tests.
-    base::InitAndroidTestMessageLoop();
-#endif
     main_task_executor = std::make_unique<base::SingleThreadTaskExecutor>(
         base::MessagePumpType::UI);
     base::ThreadPoolInstance::CreateAndStartWithDefaultParams(
         "MojoParseMessageFuzzerProcess");
     mojo::core::Init();
   }
-
-#if BUILDFLAG(IS_WIN)
-  // Windows thread executor has a dependency on AtExitManager.
-  std::unique_ptr<base::AtExitManager> at_exit_manager_ =
-      std::make_unique<base::AtExitManager>();
-#endif  // BUILDFLAG(IS_WIN)
 
   // Task executor to send and handle messages on.
   std::unique_ptr<base::SingleThreadTaskExecutor> main_task_executor;

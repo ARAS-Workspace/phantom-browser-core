@@ -1133,8 +1133,8 @@ TEST_F(OnDeviceModelServiceControllerTest,
             OnDeviceModelEligibilityReason::kSuccess);
 }
 
-// TODO(crbug.com/380229867): Flaky on Mac and Android.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
+// TODO(crbug.com/380229867): Flaky on Mac.
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_ModelValidationNewModelVersion \
   DISABLED_ModelValidationNewModelVersion
 #else

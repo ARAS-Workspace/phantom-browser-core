@@ -22,7 +22,6 @@
 #include "base/task/thread_pool.h"
 #include "base/threading/thread.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/os_crypt/async/common/encryptor.h"
 #include "components/sessions/core/command_storage_backend.h"
@@ -244,8 +243,7 @@ bool CommandStorageManager::ShouldWriteEncryptedFiles() const {
     case EncryptSessionStorageStage::kWriteBothReadOnlyClear:
     case EncryptSessionStorageStage::kWriteBothReadPreferEncrypted:
     case EncryptSessionStorageStage::kWriteEncryptedReadPreferEncrypted:
-      // On iOS, SessionRestore and AppRestore do not use CommandStorageBackend.
-      return session_type_ == SessionType::kTabRestore || !BUILDFLAG(IS_IOS);
+      return true;
     case EncryptSessionStorageStage::kClearOnly:
       return false;
   }

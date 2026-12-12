@@ -29,7 +29,6 @@
 #include "build/buildflag.h"
 #include "components/download/public/common/quarantine_connection.h"
 #include "components/file_access/scoped_file_access.h"
-#include "components/language_detection/content/common/language_detection.mojom-forward.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/allow_service_worker_result.h"
 #include "content/public/browser/auction_result.h"
@@ -38,8 +37,6 @@
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/clipboard_types.h"
 #include "content/public/browser/commit_deferring_condition.h"
-#include "content/public/browser/digital_identity_interstitial_type.h"
-#include "content/public/browser/digital_identity_provider.h"
 #include "content/public/browser/file_system_access_permission_context.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/browser/generated_code_cache_settings.h"
@@ -57,8 +54,6 @@
 #include "device/vr/buildflags/buildflags.h"
 #include "media/base/picture_in_picture_events_info.h"
 #include "media/mojo/mojom/media_service.mojom-forward.h"
-#include "media/mojo/mojom/remoting.mojom-forward.h"
-#include "media/mojo/mojom/speech_recognizer.mojom-forward.h"
 #include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -84,30 +79,23 @@
 #include "third_party/blink/public/common/mediastream/media_devices.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
-#include "third_party/blink/public/mojom/ai/ai_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_cloud_identifier.mojom-forward.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom-forward.h"
 #include "third_party/blink/public/mojom/manifest/manifest.mojom-forward.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom-forward.h"
-#include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/origin_trials/origin_trials_settings.mojom-forward.h"
-#include "third_party/blink/public/mojom/payments/secure_payment_confirmation_service.mojom-forward.h"
 #include "third_party/blink/public/mojom/worker/shared_worker_info.mojom.h"
 #include "ui/base/clipboard/clipboard_metadata.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/window_open_disposition.h"
 
-#if (BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
 #include "base/posix/global_descriptors.h"
 #endif
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #include "content/public/browser/posix_file_descriptor_info.h"
 #endif
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "third_party/blink/public/mojom/installedapp/related_application.mojom-forward.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace net {
 class SiteForCookies;
@@ -142,11 +130,6 @@ struct RendererPreferences;
 class StorageKey;
 class URLLoaderThrottle;
 }  // namespace blink
-
-namespace device {
-class GeolocationSystemPermissionManager;
-class LocationProvider;
-}  // namespace device
 
 namespace gfx {
 class ImageSkia;
@@ -233,7 +216,6 @@ namespace content {
 enum class SiteIsolationMode;
 enum class SmsFetchFailureType;
 class AnchorElementPreconnectDelegate;
-class BluetoothDelegate;
 class BrowserChildProcessHost;
 class BrowserContext;
 class BrowserMainParts;
@@ -246,7 +228,6 @@ class DirectSocketsDelegate;
 class FeatureObserverClient;
 class FontAccessDelegate;
 class GuestPageHolder;
-class HidDelegate;
 class IdentityRequestDialogController;
 class NativeIdpFetcher;
 class LoginDelegate;
@@ -265,15 +246,11 @@ class RenderProcessHost;
 class ResponsivenessCalculatorDelegate;
 class SecurityPrincipal;
 class SensorDelegate;
-class SerialDelegate;
 class ServiceWorkerContext;
 class SiteInstance;
-class SpeechRecognitionManagerDelegate;
 class StoragePartition;
 class TracingDelegate;
-class TtsPlatform;
 class URLLoaderRequestInterceptor;
-class UsbDelegate;
 class VideoOverlayWindow;
 class VideoPictureInPictureWindowController;
 class WebAuthenticationDelegate;
@@ -287,16 +264,7 @@ struct OpenURLParams;
 struct Referrer;
 struct ServiceWorkerVersionBaseInfo;
 
-#if BUILDFLAG(IS_ANDROID)
-class TtsEnvironmentAndroid;
-#else
 class AuthenticatorRequestClientDelegate;
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-class SmartCardDelegate;
-class TtsControllerDelegate;
-#endif
 
 // Embedder API (or SPI) for participating in browser logic, to be implemented
 // by the client of the content browser. See ChromeContentBrowserClient for the
@@ -835,11 +803,9 @@ class CONTENT_EXPORT ContentBrowserClient {
       BrowserContext* browser_context,
       const GURL& url);
 
-#if !BUILDFLAG(IS_ANDROID)
   // Returns true if the given |url| is for the initial WebUI scheme used
   // by features like the WebUI reload button.
   virtual bool IsInitialWebUIURL(const GURL& url);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Returns true if the given `url` hosts a Top Chrome WebUI.
   // This allows the embedder to identify WebUIs that are part of the browser
@@ -1123,20 +1089,6 @@ class CONTENT_EXPORT ContentBrowserClient {
       BrowserContext* browser_context,
       ServiceWorkerContext& service_worker_context);
 
-  // Allows the embedder to implement policy for whether an SCT auditing report
-  // should be sent.
-  virtual bool CanSendSCTAuditingReport(BrowserContext* browser_context);
-
-  // Notification that a new SCT auditing report has been sent.
-  virtual void OnNewSCTAuditingReportSent(BrowserContext* browser_context) {}
-
-  // Allows the embedder to override the LocationProvider implementation.
-  // Return nullptr to indicate the default one for the platform should be
-  // created. This is used by Qt, see
-  // https://bugs.chromium.org/p/chromium/issues/detail?id=725057#c7
-  virtual std::unique_ptr<device::LocationProvider>
-  OverrideSystemLocationProvider();
-
   // Returns a SharedURLLoaderFactory attached to the system network context.
   // Must be called on the UI thread. The default implementation returns
   // nullptr.
@@ -1147,25 +1099,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   // URLLoaderFactory, instead use GetSystemSharedURLLoaderFactory(). Must be
   // called on the UI thread. The default implementation returns nullptr.
   virtual network::mojom::NetworkContext* GetSystemNetworkContext();
-
-  // Allows an embedder to provide a Google API Key to use for network
-  // geolocation queries.
-  // * May be called from any thread.
-  // * Default implementation returns empty string, meaning send no API key.
-  virtual std::string GetGeolocationApiKey();
-
-  // Returns the global BrowserProcessPlatformParts'
-  // GeolocationSystemPermissionManager on supported operating systems and
-  // returns nullptr otherwise. For tests this should return a
-  // FakeGeolocationSystemPermissionManager with the
-  // LocationSystemPermissionStatus set to allow.
-  virtual device::GeolocationSystemPermissionManager*
-  GetGeolocationSystemPermissionManager();
-
-#if BUILDFLAG(IS_ANDROID)
-  // Allows an embedder to decide whether to use the GmsCoreLocationProvider.
-  virtual bool ShouldUseGmsCoreGeolocationProvider();
-#endif
 
   // Allows the embedder to provide a storage partition configuration for a
   // site. A storage partition configuration includes a domain of the embedder's
@@ -1268,40 +1201,18 @@ class CONTENT_EXPORT ContentBrowserClient {
       bool opener_suppressed,
       bool* no_javascript_access);
 
-  // Allows the embedder to return a delegate for the SpeechRecognitionManager.
-  // The delegate will be owned by the manager. It's valid to return nullptr.
-  virtual SpeechRecognitionManagerDelegate*
-  CreateSpeechRecognitionManagerDelegate();
-
   // Allows the embedder to create a ModelBrokerClient.
   virtual std::unique_ptr<optimization_guide::ModelBrokerClient>
   CreateModelBrokerClient(BrowserContext* browser_context);
-
-  // Returns whether on-device speech recognition is available.
-  virtual media::mojom::AvailabilityStatus
-  GetOnDeviceSpeechRecognitionAvailabilityStatus(
-      BrowserContext* context,
-      const std::string& language,
-      media::mojom::SpeechRecognitionQuality quality);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Allows the embedder to return a delegate for the TtsController.
-  virtual TtsControllerDelegate* GetTtsControllerDelegate();
-#endif
 
   // Applies policy-dictated changes to the manifest that was loaded from the
   // provided render_frame_host.
   virtual void MaybeOverrideManifest(RenderFrameHost* render_frame_host,
                                      blink::mojom::ManifestPtr& manifest) {}
 
-  // Allows the embedder to return a TTS platform implementation.
-  virtual TtsPlatform* GetTtsPlatform();
-
-#if !BUILDFLAG(IS_ANDROID)
   // Allows the embedder to return a DirectSocketsDelegate
   // implementation.
   virtual DirectSocketsDelegate* GetDirectSocketsDelegate();
-#endif
 
   // Called by WebContents to override the web preferences that are used by
   // the renderer. The content layer will add its own settings, and then it's up
@@ -1622,89 +1533,12 @@ class CONTENT_EXPORT ContentBrowserClient {
 
   // Populates |mappings| with all files that need to be mapped before launching
   // a child process.
-#if (BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
   virtual void GetAdditionalMappedFilesForChildProcess(
       const base::CommandLine& command_line,
       int child_process_id,
       content::PosixFileDescriptorInfo* mappings) {}
-#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC) || BUILDFLAG(IS_FUCHSIA)
-
-#if BUILDFLAG(IS_WIN)
-  // Defines flags that can be passed to PreSpawnChild.
-  enum ChildSpawnFlags {
-    kChildSpawnFlagNone = 0,
-  };
-
-  // Defines flags that can be passed to GetAppContainerSidForSandboxType.
-  enum AppContainerFlags {
-    kAppContainerFlagNone = 0,
-    kAppContainerFlagDisableAppContainer = 1 << 0,
-  };
-
-  // This may be called on the PROCESS_LAUNCHER thread before the child process
-  // configuration is set. It gives the embedder a chance to modify the sandbox
-  // configuration. Returns false if configuration is invalid and the child
-  // should not spawn. Only use this for embedder-specific policies, as
-  // standard sandbox policies are configured by the content layer.
-  virtual bool PreSpawnChild(sandbox::TargetConfig* config,
-                             sandbox::mojom::Sandbox sandbox_type,
-                             ChildSpawnFlags flags);
-
-  // This may be called on the PROCESS_LAUNCHER thread before the child process
-  // is launched. It gives the embedder a chance to indicate that a process will
-  // not be compatible with Hardware-enforced Stack Protection (CET).
-  // |utility_sub_type| should match that provided on the command line to the
-  // child process. Only use this for embedder-specific processes, and prefer to
-  // key off the sandbox where possible.
-  virtual bool IsUtilityCetCompatible(const std::string& utility_sub_type);
-
-  // Returns the AppContainer SID for the specified sandboxed process type, or
-  // empty string if this sandboxed process type does not support living inside
-  // an AppContainer. Called on PROCESS_LAUNCHER thread.
-  // `flags` can signal to the embedder any special behavior that should happen
-  // for the `sandbox_type`.
-  virtual std::wstring GetAppContainerSidForSandboxType(
-      sandbox::mojom::Sandbox sandbox_type,
-      AppContainerFlags flags);
-
-  // Returns true if App Container should be disabled for the specified
-  // `sandbox_type`. This is called on the UI thread.
-  virtual bool IsAppContainerDisabled(sandbox::mojom::Sandbox sandbox_type);
-
-  // Returns the LPAC capability name to use for file data that the network
-  // service needs to access to when running within LPAC sandbox. Embedders
-  // should override this with their own unique name to ensure security of the
-  // network service data.
-  virtual std::wstring GetLPACCapabilityNameForNetworkService();
-
-  // Performs a fast and orderly shutdown of the browser. If present,
-  // `control_type` is a CTRL_* value from a Windows console control handler;
-  // see https://learn.microsoft.com/en-us/windows/console/handlerroutine.
-  virtual void SessionEnding(std::optional<DWORD> control_type) {}
-
-  // Returns true if the audio process should run with high priority. false
-  // otherwise.
-  virtual bool ShouldEnableAudioProcessHighPriority();
-
-  // Returns true if the renderer process should run with the
-  // RestrictCoreSharing mitigation policy. This policy ensures that no other
-  // processes are scheduled on the same CPU core as the renderer process.
-  virtual bool ShouldRestrictCoreSharingOnRenderer();
-
-  // Obtains the name of the security attribute in the browser process token, to
-  // be used in child process tokens, or nullopt if there is no security
-  // attribute.
-  virtual std::optional<std::wstring> GetWindowsSecurityAttributeName() const;
-#endif
-
-  // Binds a new media remoter service to |receiver|, if supported by the
-  // embedder, for the |source| that lives in the render frame represented
-  // by |render_frame_host|. This may be called multiple times if there is more
-  // than one source candidate in the same render frame.
-  virtual void CreateMediaRemoter(
-      RenderFrameHost* render_frame_host,
-      mojo::PendingRemote<media::mojom::RemotingSource> source,
-      mojo::PendingReceiver<media::mojom::Remoter> receiver) {}
+#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
 
   // Allows the embedder to register one or more URLLoaderThrottles for a
   // browser-initiated request. These include navigation requests and requests
@@ -2156,28 +1990,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   // convention is to put new constants under a subdict at the key "clientInfo".
   virtual base::DictValue GetNetLogConstants();
 
-#if BUILDFLAG(IS_ANDROID)
-  // Only used by Android WebView.
-  // Returns:
-  //   true  - The check was successfully performed without throwing a
-  //           Java exception. |*ignore_navigation| is set to the
-  //           result of the check in this case.
-  //   false - A Java exception was thrown. It is no longer safe to
-  //           make JNI calls, because of the uncleared exception.
-  //           Callers should return to the message loop as soon as
-  //           possible, so that the exception can be rethrown.
-  virtual bool ShouldOverrideUrlLoading(FrameTreeNodeId frame_tree_node_id,
-                                        bool browser_initiated,
-                                        const GURL& gurl,
-                                        const std::string& request_method,
-                                        bool has_user_gesture,
-                                        bool is_redirect,
-                                        bool is_outermost_main_frame,
-                                        bool is_prerendering,
-                                        ui::PageTransition transition,
-                                        bool* ignore_navigation);
-#endif
-
   // Returns true if navigation can synchronously continue if the frame being
   // navigated (and all child frames) do not have beforeunload handlers.
   //
@@ -2236,47 +2048,12 @@ class CONTENT_EXPORT ContentBrowserClient {
       mojo::PendingReceiver<blink::mojom::ManagedConfigurationService>
           receiver);
 
-  virtual void CreateSecurePaymentConfirmationService(
-      RenderFrameHost* render_frame_host,
-      mojo::PendingReceiver<payments::mojom::SecurePaymentConfirmationService>
-          receiver);
-
-  // Allows the embedder to provide an implementation of the Serial API.
-  virtual SerialDelegate* GetSerialDelegate();
-
-  // Allows the embedder to provide an implementation of the WebHID API.
-  virtual HidDelegate* GetHidDelegate();
-
-  // Allows the embedder to provide an implementation of the Web Bluetooth API.
-  virtual BluetoothDelegate* GetBluetoothDelegate();
-
-  // Allows the embedder to provide an implementation of the WebUSB API.
-  virtual UsbDelegate* GetUsbDelegate();
-
   // Allows the embedder to provide an implementation of the Generic Sensor API.
   virtual SensorDelegate* GetSensorDelegate();
 
   // Allows the embedder to provide an implementation of the Local Font Access
   // API.
   virtual FontAccessDelegate* GetFontAccessDelegate();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Allows the embedder to provide an implementation of the Web Smart Card API.
-  virtual SmartCardDelegate* GetSmartCardDelegate();
-#endif
-
-  // Attempt to open the Payment Handler window inside its corresponding
-  // PaymentRequest UI surface. Returns true if the ContentBrowserClient
-  // implementation supports this operation (desktop Chrome) or false otherwise.
-  // |callback| is invoked with true if the window opened successfully, false if
-  // the attempt failed. Both the render process and frame IDs are also passed
-  // to |callback|.
-  virtual bool ShowPaymentHandlerWindow(
-      content::BrowserContext* browser_context,
-      const GURL& url,
-      base::OnceCallback<void(bool /* success */,
-                              int /* render_process_id */,
-                              int /* render_frame_id */)> callback);
 
   // Returns true if the tab security level is acceptable to allow WebAuthn
   // requests, false otherwise. This is not attached to
@@ -2290,7 +2067,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   // Authentication API.
   virtual WebAuthenticationDelegate* GetWebAuthenticationDelegate();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Returns an AuthenticatorRequestClientDelegate subclass instance to provide
   // embedder-specific configuration for a single Web Authentication API request
   // being serviced in a given RenderFrame. The instance is guaranteed to be
@@ -2299,7 +2075,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   // now.
   virtual std::unique_ptr<AuthenticatorRequestClientDelegate>
   GetWebAuthenticationRequestDelegate(RenderFrameHost* render_frame_host);
-#endif
 
   // Get platform ClientCertStore. May return nullptr. Called on the UI thread.
   virtual std::unique_ptr<net::ClientCertStore> CreateClientCertStore(
@@ -2442,10 +2217,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   // This is called on the UI thread.
   virtual bool ShouldSandboxNetworkService();
 
-  // Returns true if the WebNN compiler service should be sandboxed. false
-  // otherwise. This is called on the UI thread.
-  virtual bool ShouldSandboxWebNNCompilerService();
-
   // Returns true if system DNS resolution should be run outside of the network
   // service. This is useful if the network service is sandboxed but system DNS
   // resolution cannot run sandboxed.
@@ -2480,53 +2251,12 @@ class CONTENT_EXPORT ContentBrowserClient {
   virtual bool IsBuiltinComponent(BrowserContext* browser_context,
                                   const url::Origin& origin);
 
-  // Tries to start RTC diagnostic logging (best effort).
-  virtual void StartRtcDiagnosticLogging(
-      RenderFrameHost& frame_host,
-      bool should_upload_on_stop,
-      const base::flat_map<std::string, std::string>& metadata,
-      base::OnceCallback<void(const std::string&)> callback);
-
-  // Finishes RTC diagnostic logging if a session is ongoing.
-  // The results of logging are stored to disk and potentially uploaded.
-  virtual void FinishRtcDiagnosticLogging(
-      RenderFrameHost& frame_host,
-      const base::flat_map<std::string, std::string>& metadata,
-      base::OnceClosure callback);
-
-  // Cancels RTC diagnostic logging if a session is ongoing. If a session is
-  // cancelled, the results of logging are not stored in a file or uploaded.
-  virtual void CancelRtcDiagnosticLogging(RenderFrameHost& frame_host,
-                                          base::OnceClosure callback);
-
   // Returns whether given |url| has to be blocked. It's used only for renderer
   // debug URLs, as other requests are handled via NavigationThrottlers and
   // blocklist policies are applied there.
   virtual bool ShouldBlockRendererDebugURL(const GURL& url,
                                            BrowserContext* context,
                                            RenderFrameHost* render_frame_host);
-
-#if BUILDFLAG(IS_ANDROID)
-  // Defines the heuristics we can use to enable wide color gamut (WCG).
-  enum class WideColorGamutHeuristic {
-    kUseDisplay,  // Use WCG if display supports it.
-    kUseWindow,   // Use WCG if window is WCG.
-    kNone,        // Never use WCG.
-  };
-
-  // Returns kNone by default.
-  virtual WideColorGamutHeuristic GetWideColorGamutHeuristic();
-
-  // Creates the TtsEnvironmentAndroid. A return value of null results in using
-  // a default implementation.
-  virtual std::unique_ptr<TtsEnvironmentAndroid> CreateTtsEnvironmentAndroid();
-
-  // If enabled, DialogOverlays will observe the container view for location
-  // changes and reposition themselves automatically. Note that this comes with
-  // some overhead and should only be enabled if the embedder itself can be
-  // moved. Defaults to false.
-  virtual bool ShouldObserveContainerViewLocationForDialogOverlays();
-#endif
 
   // Obtains the list of MIME types that are for plugins with external handlers.
   virtual base::flat_set<std::string> GetPluginMimeTypesWithExternalHandlers(
@@ -2754,15 +2484,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   virtual void OnFetchKeepAliveRequestDestroyed(
       BrowserContext& browser_context);
 
-#if BUILDFLAG(IS_MAC)
-  // Sets up the embedder sandbox parameters for the given sandbox type. Returns
-  // true if parameters were successfully set up or false if no additional
-  // parameters were set up.
-  virtual bool SetupEmbedderSandboxParameters(
-      sandbox::mojom::Sandbox sandbox_type,
-      sandbox::SandboxSerializer* serializer);
-#endif  // BUILDFLAG(IS_MAC)
-
   virtual void GetHyphenationDictionary(
       base::OnceCallback<void(const base::FilePath&)>);
 
@@ -2774,10 +2495,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   // given |web_contents|.
   virtual std::unique_ptr<IdentityRequestDialogController>
   CreateIdentityRequestDialogController(WebContents* web_contents);
-
-  // Creates a digital credential provider to fetch from native apps.
-  virtual std::unique_ptr<DigitalIdentityProvider>
-  CreateDigitalIdentityProvider();
 
   // Creates a NativeIdpFetcher to interact with a native application identity
   // provider for the given `idp_origin`. Returns nullptr if not supported.
@@ -3135,54 +2852,6 @@ class CONTENT_EXPORT ContentBrowserClient {
   // settings be shown.
   virtual void ShowCaptionSettings(RenderFrameHost* rfh);
 
-  // Binds the AIManager for a given `browser_context` to `receiver`. The
-  // created AIManager will be owned by the `context_user_data`. The
-  // RenderFrameHost may be null if this is called for a service worker or
-  // shared worker. If present, `rfh` will be used to listen for page visibility
-  // changes, and that will be used to adjust priority of requests.
-  virtual void BindAIManager(
-      BrowserContext* browser_context,
-      base::SupportsUserData* context_user_data,
-      RenderFrameHost* rfh,
-      mojo::PendingReceiver<blink::mojom::AIManager> receiver);
-
-  // Binds the TranslationManager for the given `process_host`,
-  // `browser_context`, `context_user_data` and `origin` to `receiver`. The
-  // created TranslationManager will be owned by the `context_user_data`.
-  virtual void BindTranslationManager(
-      RenderProcessHost* process_host,
-      BrowserContext* browser_context,
-      base::SupportsUserData* context_user_data,
-      const url::Origin& origin,
-      mojo::PendingReceiver<blink::mojom::TranslationManager> receiver);
-
-  // Binds to a singleton new instance of
-  // `language_detection::ContentLanguageDetectionDriver` which receives the
-  // model from a local file specified by a flag param..
-  virtual void BindLanguageDetectionDriver(
-      BrowserContext* browser_context,
-      base::SupportsUserData* context_user_data,
-      mojo::PendingReceiver<
-          language_detection::mojom::ContentLanguageDetectionDriver> receiver);
-
-#if !BUILDFLAG(IS_ANDROID)
-  // Given the last committed URL of the RenderFrameHost, |frame_url|, and the
-  // |manifest_id| of an app, the embedder should call |callback| with the
-  // first matching web app ensuring:
-  //
-  // - |manifest_id| is equal to the found app id.
-  // - |frame_url| is within the scope of the found app.
-  // - The found app is locally installed in |browser_context|.
-  //
-  // When no app is found, |callback| should be called with a nullopt.
-  virtual void QueryInstalledWebAppsByManifestId(
-      const GURL& frame_url,
-      const GURL& manifest_id,
-      content::BrowserContext* browser_context,
-      base::OnceCallback<void(std::optional<blink::mojom::RelatedApplication>)>
-          callback);
-#endif  // !BUILDFLAG(IS_ANDROID)
-
   // Indicates whether this client allows paint holding in cross-origin
   // navigations even if there was no user activation.
   virtual bool AllowNonActivatedCrossOriginPaintHolding();
@@ -3253,12 +2922,10 @@ class CONTENT_EXPORT ContentBrowserClient {
   // allows a prerender fall back to prefetch if available.
   virtual bool UsePrefetchPrerenderIntegration();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Gives the content embedder a chance to disallow a credential request,
   // for example if there's an active actor task in the tab associated with
   // `web_contents`.
   virtual bool ShouldDisallowCredentialRequest(WebContents* web_contents);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Whether to animate back-forward transition gestures with a screenshot of
   // the destination.
@@ -3312,14 +2979,6 @@ class CONTENT_EXPORT ContentBrowserClient {
       content::BrowserContext& browser_context,
       const GURL& url,
       const std::string& embedder_histogram_suffix);
-
-#if BUILDFLAG(IS_ANDROID)
-  // Gives the content embedder a chance to allow a system UI popup request.
-  // System UI popups have the ability to extend beyond the bounds of the web
-  // contents, e.g. date/time pickers, select dropdowns, file choosers, and
-  // color pickers.
-  virtual bool ShouldAllowSystemUiPopups(WebContents* web_contents);
-#endif
 
   // Allows the embedder to modify the request headers for a prefetch request
   // initiated by `content::PrefetchContainer` (not by other prefetches).

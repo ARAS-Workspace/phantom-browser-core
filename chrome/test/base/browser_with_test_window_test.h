@@ -28,26 +28,7 @@
 #if defined(TOOLKIT_VIEWS)
 #include "chrome/test/views/chrome_test_views_delegate.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/test/ash_test_helper.h"
-#include "ash/test/ash_test_views_delegate.h"
-#include "base/scoped_observation.h"
-#include "chrome/browser/ash/app_mode/kiosk_chrome_app_manager.h"
-#include "chrome/browser/ash/app_mode/kiosk_cryptohome_remover.h"
-#include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
-#include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
-#include "components/session_manager/core/fake_session_manager_delegate.h"
-#include "components/session_manager/core/session_manager.h"
-#include "components/user_manager/fake_user_manager.h"
-#include "components/user_manager/scoped_user_manager.h"
-#include "services/network/public/cpp/shared_url_loader_factory.h"
-#else
 #include "ui/views/test/scoped_views_test_helper.h"
-#endif
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/base/win/scoped_ole_initializer.h"
 #endif
 
 class GURL;
@@ -56,12 +37,6 @@ class GaiaId;
 namespace content {
 class NavigationController;
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-namespace session_manager {
-class SessionManager;
-}  // namespace session_manager
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class TestingProfileManager;
 
@@ -100,29 +75,22 @@ class TestingProfileManager;
 // for creating the various objects of this class.
 class BrowserWithTestWindowTest : public testing::Test, public ProfileObserver {
  public:
-  // Trait which requests construction of a hosted app.
-  struct HostedApp {};
-
   // List of traits that are valid inputs for the constructor below.
   using ValidTraits =
       base::ConcatParameterPacks<content::BrowserTaskEnvironment::ValidTraits,
-                                 base::ParameterPack<HostedApp, Browser::Type>>;
+                                 base::ParameterPack<Browser::Type>>;
 
   // Creates a BrowserWithTestWindowTest with zero or more traits. By default
-  // the initial window will be a tabbed browser created on the native desktop,
-  // which is not a hosted app.
+  // the initial window will be a tabbed browser created on the native desktop.
   template <typename... TaskEnvironmentTraits>
     requires base::trait_helpers::AreValidTraits<ValidTraits,
                                                  TaskEnvironmentTraits...>
   NOINLINE explicit BrowserWithTestWindowTest(TaskEnvironmentTraits... traits)
       : BrowserWithTestWindowTest(
             std::make_unique<content::BrowserTaskEnvironment>(
-                base::trait_helpers::Exclude<HostedApp, Browser::Type>::Filter(
-                    traits)...),
+                base::trait_helpers::Exclude<Browser::Type>::Filter(traits)...),
             base::trait_helpers::GetEnum<Browser::Type, Browser::TYPE_NORMAL>(
-                traits...),
-            base::trait_helpers::HasTrait<HostedApp,
-                                          TaskEnvironmentTraits...>()) {}
+                traits...)) {}
 
   BrowserWithTestWindowTest(const BrowserWithTestWindowTest&) = delete;
   BrowserWithTestWindowTest& operator=(const BrowserWithTestWindowTest&) =
@@ -161,17 +129,6 @@ class BrowserWithTestWindowTest : public testing::Test, public ProfileObserver {
   network::TestURLLoaderFactory* test_url_loader_factory() {
     return &test_url_loader_factory_;
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::AshTestHelper* ash_test_helper() { return &ash_test_helper_.value(); }
-  user_manager::FakeUserManager* user_manager() { return user_manager_.Get(); }
-  // NOTE: `KioskCryptohomeRemover` is owned by `KioskControllerImpl` in
-  // production.
-  ash::KioskCryptohomeRemover* kiosk_cryptohome_remover() {
-    return kiosk_cryptohome_remover_.get();
-  }
-  virtual void OnAshTestHelperCreated();
-#endif
 
   // The context to help determine desktop type when creating new Widgets.
   gfx::NativeWindow GetContext();
@@ -229,45 +186,20 @@ class BrowserWithTestWindowTest : public testing::Test, public ProfileObserver {
   // cleaning it up (usually by NativeWidget destruction).
   virtual std::unique_ptr<BrowserWindow> CreateBrowserWindow();
 
-  // Creates the browser given |profile|, |browser_type|, |hosted_app|, and
-  // |browser_window|.
+  // Creates the browser given |profile|, |browser_type| and |browser_window|.
   virtual std::unique_ptr<Browser> CreateBrowser(Profile* profile,
                                                  Browser::Type browser_type,
-                                                 bool hosted_app,
                                                  BrowserWindow* browser_window);
 
-  // Creates the browser given `profile`, `browser_type` and `hosted_app` and
-  // a window created via `CreateBrowserWindow()`.
+  // Creates the browser given `profile` and `browser_type` and a window created
+  // via `CreateBrowserWindow()`.
   virtual std::unique_ptr<Browser> CreateBrowser(Profile* profile,
-                                                 Browser::Type browser_type,
-                                                 bool hosted_app);
+                                                 Browser::Type browser_type);
 
 #if defined(TOOLKIT_VIEWS)
   views::TestViewsDelegate* test_views_delegate() {
-#if BUILDFLAG(IS_CHROMEOS)
-    return test_views_delegate_.get();
-#else
     return views_test_helper_->test_views_delegate();
-#endif
   }
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Logs in an User as `email`.
-  virtual void LogIn(std::string_view email, const GaiaId& gaia_id);
-
-  // Handles the post-process for the newly created Profile.
-  // Expected to be called on customizing CreateProfile for ash.
-  virtual void OnUserProfileCreated(const std::string& email, Profile* profile);
-
-  // Switches the active user to the one specified by the email.
-  virtual void SwitchActiveUser(const std::string& email);
-
-  // ProfileObserver:
-  void OnProfileWillBeDestroyed(Profile* profile) override;
-
-  ash::ScopedCrosSettingsTestHelper* GetCrosSettingsHelper();
-  ash::StubInstallAttributes* GetInstallAttributes();
 #endif
 
  private:
@@ -275,33 +207,10 @@ class BrowserWithTestWindowTest : public testing::Test, public ProfileObserver {
   // constructor to initialize all other members out-of-line.
   BrowserWithTestWindowTest(
       std::unique_ptr<content::BrowserTaskEnvironment> task_environment,
-      Browser::Type browser_type,
-      bool hosted_app);
+      Browser::Type browser_type);
 
   // We need to create a MessageLoop, otherwise a bunch of things fails.
   std::unique_ptr<content::BrowserTaskEnvironment> task_environment_;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::TestSessionControllerClient* GetSessionControllerClient();
-
-  // A template method (in Design Pattern) that execute post profile creation
-  // steps.
-  void PostUserProfileCreation(const std::string& email, Profile* profile);
-
-  ash::ScopedCrosSettingsTestHelper cros_settings_test_helper_;
-
-  std::unique_ptr<session_manager::SessionManager> session_manager_ =
-      std::make_unique<session_manager::SessionManager>(
-          std::make_unique<session_manager::FakeSessionManagerDelegate>());
-
-  user_manager::TypedScopedUserManager<user_manager::FakeUserManager>
-      user_manager_;
-  std::vector<
-      std::unique_ptr<base::ScopedObservation<Profile, ProfileObserver>>>
-      profile_observations_;
-  std::unique_ptr<ash::KioskCryptohomeRemover> kiosk_cryptohome_remover_;
-  std::unique_ptr<ash::KioskChromeAppManager> kiosk_chrome_app_manager_;
-#endif
 
   base::WeakPtr<TestingProfile> profile_ = nullptr;
 
@@ -314,11 +223,7 @@ class BrowserWithTestWindowTest : public testing::Test, public ProfileObserver {
   raw_ptr<BrowserWindow> window_;
   std::unique_ptr<Browser> browser_;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  std::optional<ash::AshTestHelper> ash_test_helper_;
-  std::unique_ptr<views::TestViewsDelegate> test_views_delegate_ =
-      std::make_unique<ChromeTestViewsDelegate<ash::AshTestViewsDelegate>>();
-#elif defined(TOOLKIT_VIEWS)
+#if defined(TOOLKIT_VIEWS)
   std::unique_ptr<views::ScopedViewsTestHelper> views_test_helper_ =
       std::make_unique<views::ScopedViewsTestHelper>(
           std::make_unique<ChromeTestViewsDelegate<>>());
@@ -327,15 +232,8 @@ class BrowserWithTestWindowTest : public testing::Test, public ProfileObserver {
   // The existence of this object enables tests via RenderViewHostTester.
   std::unique_ptr<content::RenderViewHostTestEnabler> rvh_test_enabler_;
 
-#if BUILDFLAG(IS_WIN)
-  ui::ScopedOleInitializer ole_initializer_;
-#endif
-
   // The type of browser to create (tabbed or popup).
   const Browser::Type browser_type_;
-
-  // Whether the browser is part of a hosted app.
-  const bool hosted_app_;
 
   // Initialize the variations provider.
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{

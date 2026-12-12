@@ -108,7 +108,6 @@ HttpNetworkSessionContext::HttpNetworkSessionContext()
       host_resolver(nullptr),
       cert_verifier(nullptr),
       transport_security_state(nullptr),
-      sct_auditing_delegate(nullptr),
       proxy_resolution_service(nullptr),
       proxy_delegate(nullptr),
       http_user_agent_settings(nullptr),
@@ -151,8 +150,7 @@ HttpNetworkSession::HttpNetworkSession(const HttpNetworkSessionParams& params,
       ssl_client_context_(context.ssl_config_service,
                           context.cert_verifier,
                           context.transport_security_state,
-                          &ssl_client_session_cache_,
-                          context.sct_auditing_delegate),
+                          &ssl_client_session_cache_),
       quic_session_pool_(context.net_log,
                          context.host_resolver,
                          context.ssl_config_service,
@@ -161,7 +159,6 @@ HttpNetworkSession::HttpNetworkSession(const HttpNetworkSessionParams& params,
                          context.cert_verifier,
                          context.transport_security_state,
                          context.proxy_delegate,
-                         context.sct_auditing_delegate,
                          context.socket_performance_watcher_factory,
                          context.quic_crypto_client_stream_factory,
                          context.quic_context),
@@ -227,16 +224,10 @@ HttpNetworkSession::HttpNetworkSession(const HttpNetworkSessionParams& params,
   http_stream_pool_ = std::make_unique<HttpStreamPool>(
       this,
       /*cleanup_on_ip_address_change=*/!params.ignore_ip_address_changes);
-#if BUILDFLAG(IS_WIN)
-  base::PowerMonitor::GetInstance()->AddPowerSuspendObserver(this);
-#endif
 }
 
 HttpNetworkSession::~HttpNetworkSession() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-#if BUILDFLAG(IS_WIN)
-  base::PowerMonitor::GetInstance()->RemovePowerSuspendObserver(this);
-#endif
   if (http_stream_pool_) {
     http_stream_pool_->OnShuttingDown();
   }

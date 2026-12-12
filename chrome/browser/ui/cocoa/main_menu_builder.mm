@@ -9,11 +9,8 @@
 #include "base/feature_list.h"
 #include "base/i18n/rtl.h"
 #include "base/mac/mac_util.h"
-#include "build/branding_buildflags.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_features.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/feedback/report_unsafe_site_dialog.h"
 #include "chrome/browser/ui/cocoa/accelerators_cocoa.h"
 #include "chrome/browser/ui/cocoa/history_menu_bridge.h"
 #include "chrome/browser/ui/tabs/features.h"
@@ -245,21 +242,6 @@ NSMenuItem* BuildEditMenu(NSApplication* nsapp,
                           .action(@selector(centerSelectionInVisibleArea:))
                           .key_equivalent(@"j", NSEventModifierFlagCommand),
               }),
-              Item(IDS_EDIT_SPELLING_GRAMMAR_MAC)
-                  .tag(kSpellcheckMenuId)
-                  .submenu({
-                      Item(IDS_EDIT_SHOW_SPELLING_GRAMMAR_MAC)
-                          .action(@selector(showGuessPanel:))
-                          .key_equivalent(@":", NSEventModifierFlagCommand),
-                      Item(IDS_EDIT_CHECK_DOCUMENT_MAC)
-                          .action(@selector(checkSpelling:))
-                          .key_equivalent(@";", NSEventModifierFlagCommand),
-                      Item(IDS_EDIT_CHECK_SPELLING_TYPING_MAC)
-                          .action(@selector
-                                  (toggleContinuousSpellChecking:)),
-                      Item(IDS_EDIT_CHECK_GRAMMAR_MAC)
-                          .action(@selector(toggleGrammarChecking:)),
-                  }),
               Item(IDS_EDIT_SUBSTITUTIONS_MAC)
                   .submenu({
                       Item(IDS_EDIT_SHOW_SUBSTITUTIONS_MAC)
@@ -281,15 +263,7 @@ NSMenuItem* BuildEditMenu(NSApplication* nsapp,
                       Item(IDS_EDIT_CAPITALIZE_MAC)
                           .action(@selector(capitalizeWord:)),
               }),
-              Item(IDS_SPEECH_MAC)
-                  .submenu({
-                      Item(IDS_SPEECH_START_SPEAKING_MAC)
-                          .action(@selector(startSpeaking:)),
-                      Item(IDS_SPEECH_STOP_SPEAKING_MAC)
-                          .action(@selector(stopSpeaking:)),
-              }),
-            // The "Start Dictation..." and "Emoji & Symbols" items are
-            // inserted by AppKit.
+            // The "Emoji & Symbols" item is inserted by AppKit.
           })
           .Build();
   // clang-format on
@@ -313,12 +287,6 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
                   .command_id(IDC_TOGGLE_FULLSCREEN_TOOLBAR),
               Item(IDS_CONTEXT_MENU_SHOW_FULL_URLS)
                   .command_id(IDC_SHOW_FULL_URLS),
-              Item(IDS_CONTEXT_MENU_SHOW_GOOGLE_LENS_SHORTCUT)
-                  .command_id(IDC_SHOW_GOOGLE_LENS_SHORTCUT),
-               Item(IDS_AI_MODE_ENTRYPOINT_CONTEXT_MENU_SHOW)
-                   .string_format_1(
-                       l10n_util::GetStringUTF16(IDS_AI_MODE_ENTRYPOINT_LABEL))
-                   .command_id(IDC_SHOW_AI_MODE_OMNIBOX_BUTTON),
               Item(IDS_CONTEXT_MENU_SHOW_SEARCH_TOOLS)
                   .command_id(IDC_SHOW_SEARCH_TOOLS),
               Item(IDS_SWITCH_TO_VERTICAL_TAB)
@@ -355,9 +323,6 @@ NSMenuItem* BuildViewMenu(NSApplication* nsapp,
                   .command_id(IDC_ZOOM_PLUS),
               Item(IDS_TEXT_SMALLER_MAC)
                   .command_id(IDC_ZOOM_MINUS),
-              Item().is_separator(),
-              Item(IDS_MEDIA_ROUTER_MENU_ITEM_TITLE)
-                  .command_id(IDC_ROUTE_MEDIA),
               Item().is_separator(),
               Item(IDS_DEVELOPER_MENU_MAC)
                   .tag(kDeveloperMenuId)
@@ -589,42 +554,6 @@ NSMenuItem* BuildTabMenu(NSApplication* nsapp,
   return item;
 }
 
-NSMenuItem* BuildHelpMenu(NSApplication* nsapp,
-                          id app_delegate,
-                          const std::u16string& product_name,
-                          bool is_pwa,
-                          bool is_rtl) {
-  if (is_pwa) {
-    return nil;
-  }
-
-  // clang-format off
-  std::vector<Item> items = {};
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  items.push_back(Item(IDS_FEEDBACK_MAC).command_id(IDC_FEEDBACK));
-  bool is_profile_loaded =
-      g_browser_process && g_browser_process->profile_manager() &&
-      g_browser_process->profile_manager()->GetLastUsedProfileIfLoaded();
-  if (is_profile_loaded && feedback::ReportUnsafeSiteDialog::IsEnabled(
-                               *(g_browser_process->profile_manager()
-                                     ->GetLastUsedProfileIfLoaded()))) {
-    items.push_back(Item(IDS_REPORT_UNSAFE_SITE)
-                        .command_id(IDC_REPORT_UNSAFE_SITE));
-  }
-#endif
-  items.push_back(Item(IDS_HELP_MAC)
-                      .string_format_1(product_name)
-                      .command_id(IDC_HELP_PAGE_VIA_MENU));
-  NSMenuItem* item =
-      Item(IDS_HELP_MENU_MAC)
-          .submenu(items)
-          .Build();
-  // clang-format on
-
-  nsapp.helpMenu = item.submenu;
-  return item;
-}
-
 }  // namespace
 
 NSMenu* BuildMainMenu(NSApplication* nsapp,
@@ -645,7 +574,6 @@ NSMenu* BuildMainMenu(NSApplication* nsapp,
            &BuildPeopleMenu,
            &BuildTabMenu,
            &BuildWindowMenu,
-           &BuildHelpMenu,
        }) {
     auto item = builder(nsapp, app_delegate, product_name, is_pwa, is_rtl);
     if (item) {

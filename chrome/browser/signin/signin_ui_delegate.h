@@ -12,9 +12,7 @@
 #include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/webui/signin/turn_sync_on_helper.h"
-#endif
 
 class BrowserWindowInterface;
 class Profile;
@@ -52,7 +50,6 @@ class SigninUiDelegate {
                             signin_metrics::AccessPoint access_point,
                             signin_metrics::PromoAction promo_action) = 0;
 
-#if !BUILDFLAG(IS_ANDROID)
   // Displays a sync confirmation dialog to the user for an account with
   // identified by `account_id`. Account must be a valid (have no auth error)
   // account added to `profile`.
@@ -65,13 +62,6 @@ class SigninUiDelegate {
       bool is_sync_promo,
       bool user_already_signed_in);
 
-  // Displays a history sync opt-in dialog to the user for an account
-  // identified by `account_id`. Account must be a valid (have no auth error).
-  // Virtual for testing purpose.
-  virtual void ShowHistorySyncOptinUI(Profile* profile,
-                                      const CoreAccountId& account_id,
-                                      signin_metrics::AccessPoint access_point);
-
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   virtual void ShowCrossDeviceSigninQrBubble(
       BrowserWindowInterface* browser,
@@ -80,7 +70,6 @@ class SigninUiDelegate {
 
  protected:
   static BrowserWindowInterface* EnsureBrowser(Profile* profile);
-#endif  // !BUILDFLAG(IS_ANDROID)
 };
 
 static_assert(std::is_trivially_destructible_v<SigninUiDelegate>,

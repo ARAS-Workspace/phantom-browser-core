@@ -30,9 +30,7 @@ class ContextMenuMatcher;
 class Extension;
 class ExtensionAction;
 
-#if !BUILDFLAG(IS_ANDROID)
 class SidePanelService;
-#endif
 
 // The context menu model for extension icons.
 class ExtensionContextMenuModel : public ui::SimpleMenuModel,
@@ -57,7 +55,6 @@ class ExtensionContextMenuModel : public ui::SimpleMenuModel,
     PAGE_ACCESS_RUN_ON_CLICK,
     PAGE_ACCESS_RUN_ON_SITE,
     PAGE_ACCESS_RUN_ON_ALL_SITES,
-    PAGE_ACCESS_LEARN_MORE,
     PAGE_ACCESS_ALL_EXTENSIONS_GRANTED,
     PAGE_ACCESS_ALL_EXTENSIONS_BLOCKED,
     PAGE_ACCESS_PERMISSIONS_PAGE,
@@ -169,18 +166,14 @@ class ExtensionContextMenuModel : public ui::SimpleMenuModel,
   content::WebContents* GetActiveWebContents() const;
 
   // Returns the side panel service for the current profile.
-#if !BUILDFLAG(IS_ANDROID)
   SidePanelService* GetSidePanelService() const;
-#endif
 
   // Appends the extension's context menu items.
   void AppendExtensionItems();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Appends the side panel menu item to the context menu if `extension` has one
   // it can open.
   void AddSidePanelEntryIfPresent(const Extension& extension);
-#endif
 
   // A copy of the extension's id.
   ExtensionId extension_id_;

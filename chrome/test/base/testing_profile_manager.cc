@@ -25,25 +25,12 @@
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/fake_profile_manager.h"
 #include "chrome/test/base/testing_browser_process.h"
-#include "components/supervised_user/core/common/supervised_user_constants.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/policy/core/user_cloud_policy_manager_ash.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
-#include "components/account_id/account_id.h"
-#include "components/user_manager/fake_user_manager.h"
-#else
-#include "components/policy/core/common/cloud/cloud_policy_manager.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 constexpr char kGuestProfileName[] = "$guest";
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 constexpr char kSystemProfileName[] = "System";
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -89,35 +76,27 @@ TestingProfile* TestingProfileManager::CreateTestingProfile(
     bool is_supervised_profile,
     std::optional<bool> is_new_profile,
     std::optional<std::unique_ptr<policy::PolicyService>> policy_service,
-    scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory,
-#if BUILDFLAG(IS_CHROMEOS)
-    std::unique_ptr<policy::UserCloudPolicyManagerAsh>
-        user_cloud_policy_manager) {
-#else
-    std::unique_ptr<policy::UserCloudPolicyManager> user_cloud_policy_manager) {
-#endif  // !BUILDFLAG(IS_CHROMEOS)
+    scoped_refptr<network::SharedURLLoaderFactory> shared_url_loader_factory) {
   DCHECK(called_set_up_);
 
   // Create the profile and register it.
   TestingProfile::Builder builder;
   builder.SetPrefService(std::move(prefs));
-  if (is_supervised_profile)
-    builder.SetIsSupervisedProfile();
   builder.SetProfileName(profile_name);
   builder.SetIsNewProfile(is_new_profile.value_or(false));
   if (policy_service)
     builder.SetPolicyService(std::move(*policy_service));
-  if (user_cloud_policy_manager) {
-#if BUILDFLAG(IS_CHROMEOS)
-    builder.SetUserCloudPolicyManagerAsh(std::move(user_cloud_policy_manager));
-#else
-    builder.SetUserCloudPolicyManager(std::move(user_cloud_policy_manager));
-#endif  // BUILDFLAG(IS_CHROMEOS)
-  }
   builder.AddTestingFactories(std::move(testing_factories));
   builder.SetSharedURLLoaderFactory(shared_url_loader_factory);
 
-  return CreateTestingProfile(std::move(builder), user_name, avatar_id);
+  TestingProfile* profile =
+      CreateTestingProfile(std::move(builder), user_name, avatar_id);
+  if (is_supervised_profile) {
+    profile_manager_->GetProfileAttributesStorage()
+        .GetProfileAttributesWithPath(profile->GetPath())
+        ->SetSupervisedUserId("ChildAccountSUID");
+  }
+  return profile;
 }
 
 TestingProfile* TestingProfileManager::CreateTestingProfile(
@@ -138,7 +117,6 @@ TestingProfile* TestingProfileManager::CreateTestingProfile(
     int avatar_id) {
   std::string profile_name = builder.profile_name();
   base::FilePath profile_path = GetProfilePath(profile_name);
-  bool is_supervised_profile = builder.is_supervised_profile();
 
   builder.SetDelegate(profile_manager_.get());
   builder.SetPath(profile_path);
@@ -154,19 +132,11 @@ TestingProfile* TestingProfileManager::CreateTestingProfile(
           .GetProfileAttributesWithPath(profile_path);
   DCHECK(entry);
   entry->SetAvatarIconIndex(avatar_id);
-  entry->SetSupervisedUserId(is_supervised_profile
-                                 ? ::supervised_user::kChildAccountSUID
-                                 : std::string());
   entry->SetLocalProfileName(user_name, entry->IsUsingDefaultName());
 
   testing_profiles_.insert(std::make_pair(profile_name, profile_ptr));
   profile_observations_.AddObservation(profile_ptr);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!callback_.is_null()) {
-    callback_.Run(profile_name, profile_ptr);
-  }
-#endif
   return profile_ptr;
 }
 
@@ -196,15 +166,9 @@ TestingProfile* TestingProfileManager::CreateGuestProfile(
   testing_profiles_.insert(std::make_pair(kGuestProfileName, profile_ptr));
   profile_observations_.AddObservation(profile_ptr);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!callback_.is_null()) {
-    callback_.Run(kGuestProfileName, profile_ptr);
-  }
-#endif
   return profile_ptr;
 }
 
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 TestingProfile* TestingProfileManager::CreateSystemProfile() {
   DCHECK(called_set_up_);
 
@@ -226,7 +190,6 @@ TestingProfile* TestingProfileManager::CreateSystemProfile() {
 
   return profile_ptr;
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 void TestingProfileManager::DeleteTestingProfile(const std::string& name) {
   DCHECK(called_set_up_);
@@ -273,7 +236,6 @@ void TestingProfileManager::DeleteGuestProfile() {
   profile_manager_->profiles_info_.erase(ProfileManager::GetGuestProfilePath());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 void TestingProfileManager::DeleteSystemProfile() {
   DCHECK(called_set_up_);
 
@@ -283,7 +245,6 @@ void TestingProfileManager::DeleteSystemProfile() {
   profile_manager_->profiles_info_.erase(
       ProfileManager::GetSystemProfilePath());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 void TestingProfileManager::DeleteProfileAttributesStorage() {
   profile_manager_->profile_attributes_storage_.reset(nullptr);
@@ -293,22 +254,7 @@ base::FilePath TestingProfileManager::GetProfilePath(
     const std::string& profile_name) {
   // Create a path for the profile based on the name.
   base::FilePath profile_path(profiles_path_);
-#if BUILDFLAG(IS_CHROMEOS)
-  if (ash::IsUserBrowserContextBaseName(base::FilePath(profile_name))) {
-    const std::string fake_email =
-        profile_name.find('@') == std::string::npos
-            ? base::ToLowerASCII(profile_name) + "@test"
-            : profile_name;
-    profile_path =
-        profile_path.Append(ash::ProfileHelper::Get()->GetUserProfileDir(
-            user_manager::FakeUserManager::GetFakeUsernameHash(
-                AccountId::FromUserEmail(fake_email))));
-  } else {
-    profile_path = profile_path.AppendASCII(profile_name);
-  }
-#else
   profile_path = profile_path.AppendASCII(profile_name);
-#endif
   return profile_path;
 }
 

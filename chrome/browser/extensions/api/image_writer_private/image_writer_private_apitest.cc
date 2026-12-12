@@ -42,22 +42,14 @@ class ImageWriterPrivateApiTest : public ExtensionApiTest {
     expected1.model = "Model 1";
     expected1.capacity = image_writer::kTestFileSize;
     expected1.removable = true;
-#if BUILDFLAG(IS_WIN)
-    expected1.storage_unit_id = test_utils_.GetDevicePath().AsUTF8Unsafe();
-#else
     expected1.storage_unit_id = test_utils_.GetDevicePath().value();
-#endif
 
     RemovableStorageDevice expected2;
     expected2.vendor = "Vendor 2";
     expected2.model = "Model 2";
     expected2.capacity = image_writer::kTestFileSize << 2;
     expected2.removable = false;
-#if BUILDFLAG(IS_WIN)
-    expected2.storage_unit_id = test_utils_.GetDevicePath().AsUTF8Unsafe();
-#else
     expected2.storage_unit_id = test_utils_.GetDevicePath().value();
-#endif
 
     device_list->data.push_back(std::move(expected1));
     device_list->data.push_back(std::move(expected2));
@@ -78,34 +70,6 @@ class ImageWriterPrivateApiTest : public ExtensionApiTest {
 
 IN_PROC_BROWSER_TEST_F(ImageWriterPrivateApiTest, TestListDevices) {
   ASSERT_TRUE(RunExtensionTest("image_writer_private/list_devices"))
-      << message_;
-}
-
-IN_PROC_BROWSER_TEST_F(ImageWriterPrivateApiTest, TestWriteFromFile) {
-  FileSystemChooseEntryFunction::RegisterTempExternalFileSystemForTest(
-      "test_temp", test_utils_.GetTempDir());
-
-  base::FilePath selected_image(test_utils_.GetImagePath());
-  const FileSystemChooseEntryFunction::TestOptions test_options{
-      .path_to_be_picked = &selected_image};
-  auto reset_options =
-      FileSystemChooseEntryFunction::SetOptionsForTesting(test_options);
-
-#if !BUILDFLAG(IS_CHROMEOS)
-  auto set_up_utility_client_callbacks = [](FakeImageWriterClient* client) {
-    std::vector<int> progress_list{0, 50, 100};
-    client->SimulateProgressOnWrite(progress_list, true);
-    client->SimulateProgressOnVerifyWrite(progress_list, true);
-  };
-
-  // Sets up client for simulating Operation::Progress() on Operation::Write and
-  // Operation::VerifyWrite.
-  test_utils_.RunOnUtilityClientCreation(
-      base::BindOnce(set_up_utility_client_callbacks));
-#endif
-
-  ASSERT_TRUE(RunExtensionTest("image_writer_private/write_from_file",
-                               {.launch_as_platform_app = true}))
       << message_;
 }
 }  // namespace extensions

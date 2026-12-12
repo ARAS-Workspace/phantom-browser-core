@@ -4,7 +4,6 @@
 
 #include "chrome/browser/content_settings/generated_javascript_optimizer_pref.h"
 
-#include "base/run_loop.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/download/download_item_warning_data.h"
 #include "chrome/browser/extensions/api/settings_private/generated_pref.h"
@@ -16,14 +15,12 @@
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace settings_private_api = extensions::api::settings_private;
-using extensions::settings_private::GeneratedPref;
 using extensions::settings_private::SetPrefResult;
 using settings_private_api::PrefObject;
 
@@ -50,39 +47,6 @@ extensions::settings_private::SetPrefResult SetPref(
   return pref.SetPref(&value);
 }
 
-// GeneratedPref::Observer which exposes method for waiting till generated pref
-// has changed.
-class TestObserver : public GeneratedPref::Observer {
- public:
-  TestObserver() {
-    base::RunLoop run_loop;
-    quit_closure_ = run_loop.QuitClosure();
-  }
-
-  ~TestObserver() override = default;
-
-  void WaitForGeneratedPrefChange() {
-    if (was_pref_changed_) {
-      return;
-    }
-
-    base::RunLoop run_loop;
-    quit_closure_ = run_loop.QuitClosure();
-    run_loop.Run();
-  }
-
-  void OnGeneratedPrefChanged(const std::string&) override {
-    was_pref_changed_ = true;
-    if (quit_closure_) {
-      std::move(quit_closure_).Run();
-    }
-  }
-
- private:
-  bool was_pref_changed_ = false;
-  base::OnceClosure quit_closure_;
-};
-
 }  // anonymous namespace
 
 class GeneratedJavascriptOptimizerPrefTest : public testing::Test {
@@ -97,7 +61,6 @@ class GeneratedJavascriptOptimizerPrefTest : public testing::Test {
   }
 
   TestingProfile* profile() { return profile_.get(); }
-  PrefService* prefs() { return profile()->GetPrefs(); }
 
   HostContentSettingsMap* host_content_settings_map() {
     return host_content_settings_map_.get();
@@ -116,41 +79,10 @@ void EnableFeature(base::test::ScopedFeatureList* feature_list) {
                          /*disabled_features=*/{});
 }
 
-TEST_F(GeneratedJavascriptOptimizerPrefTest, GetPrefObject_FeatureEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  EnableFeature(&scoped_feature_list);
-
-  const struct TestCase {
-    ContentSetting content_setting;
-    bool pref_blocked_for_unfamiliar_sites;
-    JavascriptOptimizerSetting expected_setting;
-  } kTestCases[] = {
-      {ContentSetting::CONTENT_SETTING_ALLOW, false,
-       JavascriptOptimizerSetting::kAllowed},
-      {ContentSetting::CONTENT_SETTING_ALLOW, true,
-       JavascriptOptimizerSetting::kBlockedForUnfamiliarSites},
-      {ContentSetting::CONTENT_SETTING_BLOCK, false,
-       JavascriptOptimizerSetting::kBlocked},
-      {ContentSetting::CONTENT_SETTING_BLOCK, true,
-       JavascriptOptimizerSetting::kBlocked},
-  };
-
-  for (const auto& test_case : kTestCases) {
-    host_content_settings_map()->SetDefaultContentSetting(
-        ContentSettingsType::JAVASCRIPT_OPTIMIZER, test_case.content_setting);
-    prefs()->SetBoolean(prefs::kJavascriptOptimizerBlockedForUnfamiliarSites,
-                        test_case.pref_blocked_for_unfamiliar_sites);
-    EXPECT_EQ(static_cast<int>(test_case.expected_setting),
-              GetGeneratedPrefValue(profile()));
-  }
-}
-
 TEST_F(GeneratedJavascriptOptimizerPrefTest, GetPrefObject_FeatureDisabled) {
   host_content_settings_map()->SetDefaultContentSetting(
       ContentSettingsType::JAVASCRIPT_OPTIMIZER,
       ContentSetting::CONTENT_SETTING_ALLOW);
-  prefs()->SetBoolean(prefs::kJavascriptOptimizerBlockedForUnfamiliarSites,
-                      true);
 
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitAndDisableFeature(
@@ -159,34 +91,7 @@ TEST_F(GeneratedJavascriptOptimizerPrefTest, GetPrefObject_FeatureDisabled) {
             GetGeneratedPrefValue(profile()));
 }
 
-// Test potential future scenario where
-// kJavascriptOptimizerBlockedForUnfamiliarSites is updated by
-// non generated-pref code.
-TEST_F(GeneratedJavascriptOptimizerPrefTest,
-       GetPrefObject_PrefChangedExternally) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  EnableFeature(&scoped_feature_list);
-
-  prefs()->SetBoolean(prefs::kJavascriptOptimizerBlockedForUnfamiliarSites,
-                      false);
-  EXPECT_EQ(static_cast<int>(JavascriptOptimizerSetting::kAllowed),
-            GetGeneratedPrefValue(profile()));
-
-  GeneratedJavascriptOptimizerPref pref(profile());
-  TestObserver observer;
-  pref.AddObserver(&observer);
-
-  prefs()->SetBoolean(prefs::kJavascriptOptimizerBlockedForUnfamiliarSites,
-                      true);
-  observer.WaitForGeneratedPrefChange();
-  EXPECT_EQ(
-      static_cast<int>(JavascriptOptimizerSetting::kBlockedForUnfamiliarSites),
-      GetGeneratedPrefValue(profile()));
-}
-
 TEST_F(GeneratedJavascriptOptimizerPrefTest, GetPrefObject_SafeBrowsingOff) {
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
-
   PrefObject pref_object =
       GeneratedJavascriptOptimizerPref(profile()).GetPrefObject();
   EXPECT_EQ(static_cast<int>(JavascriptOptimizerSetting::kAllowed),
@@ -194,51 +99,6 @@ TEST_F(GeneratedJavascriptOptimizerPrefTest, GetPrefObject_SafeBrowsingOff) {
   EXPECT_EQ(settings_private_api::Enforcement::kEnforced,
             pref_object.enforcement);
   EXPECT_EQ(settings_private_api::ControlledBy::kSafeBrowsingOff,
-            pref_object.controlled_by);
-}
-
-TEST_F(GeneratedJavascriptOptimizerPrefTest,
-       GetPrefObject_DisableForUnfamiliar_ThenSafeBrowsingOff) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  EnableFeature(&scoped_feature_list);
-  prefs()->SetBoolean(prefs::kJavascriptOptimizerBlockedForUnfamiliarSites,
-                      true);
-  EXPECT_EQ(
-      static_cast<int>(JavascriptOptimizerSetting::kBlockedForUnfamiliarSites),
-      GetGeneratedPrefValue(profile()));
-
-  // Disable safe browsing after user has disabled v8-optimizers for unfamiliar
-  // sites.
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
-
-  PrefObject pref_object =
-      GeneratedJavascriptOptimizerPref(profile()).GetPrefObject();
-  EXPECT_EQ(static_cast<int>(JavascriptOptimizerSetting::kAllowed),
-            GetPrefValue(pref_object));
-  EXPECT_EQ(settings_private_api::Enforcement::kEnforced,
-            pref_object.enforcement);
-  EXPECT_EQ(settings_private_api::ControlledBy::kSafeBrowsingOff,
-            pref_object.controlled_by);
-}
-
-TEST_F(GeneratedJavascriptOptimizerPrefTest, GetPrefObject_SafeBrowsingOn) {
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, true);
-  PrefObject pref_object =
-      GeneratedJavascriptOptimizerPref(profile()).GetPrefObject();
-  EXPECT_EQ(settings_private_api::Enforcement::kNone, pref_object.enforcement);
-}
-
-TEST_F(GeneratedJavascriptOptimizerPrefTest, GetPrefObject_Policy) {
-  ContentSettingsRegistry::GetInstance();
-  profile()->GetTestingPrefService()->SetManagedPref(
-      prefs::kManagedDefaultJavaScriptOptimizerSetting,
-      base::Value(ContentSetting::CONTENT_SETTING_BLOCK));
-
-  PrefObject pref_object =
-      GeneratedJavascriptOptimizerPref(profile()).GetPrefObject();
-  EXPECT_EQ(settings_private_api::Enforcement::kEnforced,
-            pref_object.enforcement);
-  EXPECT_EQ(settings_private_api::ControlledBy::kDevicePolicy,
             pref_object.controlled_by);
 }
 
@@ -246,10 +106,6 @@ TEST_F(GeneratedJavascriptOptimizerPrefTest,
        GetPrefObject_PolicyDisablesFeature) {
   base::test::ScopedFeatureList scoped_feature_list;
   EnableFeature(&scoped_feature_list);
-  // Could be set by the user via chrome://settings prior to policy being set by
-  // administrator.
-  prefs()->SetBoolean(prefs::kJavascriptOptimizerBlockedForUnfamiliarSites,
-                      true);
 
   ContentSettingsRegistry::GetInstance();
   profile()->GetTestingPrefService()->SetManagedPref(
@@ -264,14 +120,13 @@ TEST_F(GeneratedJavascriptOptimizerPrefTest, SetPrefResult) {
   const struct TestCase {
     JavascriptOptimizerSetting setting;
     ContentSetting expected_content_setting;
-    bool expected_pref_blocked_for_unfamiliar_sites;
   } kTestCases[] = {
       {JavascriptOptimizerSetting::kAllowed,
-       ContentSetting::CONTENT_SETTING_ALLOW, false},
+       ContentSetting::CONTENT_SETTING_ALLOW},
       {JavascriptOptimizerSetting::kBlockedForUnfamiliarSites,
-       ContentSetting::CONTENT_SETTING_ALLOW, true},
+       ContentSetting::CONTENT_SETTING_ALLOW},
       {JavascriptOptimizerSetting::kBlocked,
-       ContentSetting::CONTENT_SETTING_BLOCK, false},
+       ContentSetting::CONTENT_SETTING_BLOCK},
   };
 
   for (const auto& test_case : kTestCases) {
@@ -282,9 +137,6 @@ TEST_F(GeneratedJavascriptOptimizerPrefTest, SetPrefResult) {
     EXPECT_EQ(host_content_settings_map()->GetDefaultContentSetting(
                   ContentSettingsType::JAVASCRIPT_OPTIMIZER),
               test_case.expected_content_setting);
-    EXPECT_EQ(prefs()->GetBoolean(
-                  prefs::kJavascriptOptimizerBlockedForUnfamiliarSites),
-              test_case.expected_pref_blocked_for_unfamiliar_sites);
   }
 }
 
@@ -298,47 +150,6 @@ TEST_F(GeneratedJavascriptOptimizerPrefTest, SetPref_OutOfRange) {
   GeneratedJavascriptOptimizerPref pref(profile());
   SetPrefResult result = SetPref(pref, base::Value(100));
   EXPECT_EQ(result, SetPrefResult::PREF_TYPE_MISMATCH);
-}
-
-TEST_F(GeneratedJavascriptOptimizerPrefTest,
-       OnSettingsBundleChanged_PrefChangedExternally) {
-  // Verify initial preference state.
-  EXPECT_EQ(static_cast<int>(JavascriptOptimizerSetting::kAllowed),
-            GetGeneratedPrefValue(profile()));
-  EXPECT_EQ(safe_browsing::GetSecurityBundleSetting(*prefs()),
-            safe_browsing::SecuritySettingsBundleSetting::STANDARD);
-
-  // Set up an observer for generated Javascript Optimizer preferences.
-  GeneratedJavascriptOptimizerPref pref(profile());
-  TestObserver observer;
-  pref.AddObserver(&observer);
-
-  // Set bundled settings state to ENHANCED programmatically.
-  prefs()->SetDefaultPrefValue(
-      prefs::kSecuritySettingsBundle,
-      base::Value(static_cast<int>(
-          safe_browsing::SecuritySettingsBundleSetting::ENHANCED)));
-
-  // Validate that the JavaScript Optimizer preferences are correctly set.
-  observer.WaitForGeneratedPrefChange();
-  EXPECT_EQ(
-      static_cast<int>(JavascriptOptimizerSetting::kBlockedForUnfamiliarSites),
-      GetGeneratedPrefValue(profile()));
-  EXPECT_EQ(safe_browsing::GetSecurityBundleSetting(*prefs()),
-            safe_browsing::SecuritySettingsBundleSetting::ENHANCED);
-
-  // Set bundled settings state to STANDARD programmatically.
-  prefs()->SetDefaultPrefValue(
-      prefs::kSecuritySettingsBundle,
-      base::Value(static_cast<int>(
-          safe_browsing::SecuritySettingsBundleSetting::STANDARD)));
-
-  // Validate that the JavaScript Optimizer preferences are correctly set.
-  observer.WaitForGeneratedPrefChange();
-  EXPECT_EQ(static_cast<int>(JavascriptOptimizerSetting::kAllowed),
-            GetGeneratedPrefValue(profile()));
-  EXPECT_EQ(safe_browsing::GetSecurityBundleSetting(*prefs()),
-            safe_browsing::SecuritySettingsBundleSetting::STANDARD);
 }
 
 }  // namespace content_settings

@@ -7,8 +7,6 @@ import("//build/config/ui.gni")
 import("//components/signin/features.gni")
 import("//extensions/buildflags/buildflags.gni")
 
-assert(!is_android && !is_fuchsia)
-
 source_set("signin") {
   sources = [
     "signin_modal_dialog.h",
@@ -46,10 +44,6 @@ source_set("signin") {
       "promos/bubble_signin_promo_signin_button_view.h",
       "promos/bubble_signin_promo_view.h",
       "promos/signin_promo_tab_helper.h",
-      "signin_qrcode_infobar.h",
-      "signin_qrcode_infobar_delegate.h",
-      "signin_qrcode_model.h",
-      "signin_qrcode_view.h",
     ]
     public_deps += [
       "//chrome/browser/signin",
@@ -75,7 +69,6 @@ source_set("impl") {
     "//chrome/browser:browser_process",
     "//chrome/browser/profiles:misc",
     "//chrome/browser/profiles:profile",
-    "//chrome/browser/search",
     "//chrome/browser/search_engines",
     "//chrome/browser/sync",
     "//chrome/browser/ui/browser_window",
@@ -117,26 +110,19 @@ source_set("impl") {
       "promos/bubble_signin_promo_signin_button_view.cc",
       "promos/bubble_signin_promo_view.cc",
       "promos/signin_promo_tab_helper.cc",
-      "signin_qrcode_infobar.cc",
-      "signin_qrcode_infobar_delegate.cc",
-      "signin_qrcode_model.cc",
-      "signin_qrcode_view.cc",
     ]
 
     deps += [
       "//chrome/browser/profiles:profile_util",
       "//chrome/browser/signin:signin_promo",
-      "//chrome/browser/ui/hats",
       "//chrome/browser/ui/toasts",
       "//chrome/browser/ui/views:layout_provider",
       "//chrome/browser/ui/views/controls",
       "//chrome/browser/ui/views/infobars",
       "//chrome/browser/ui/views/profiles:badged_profile_photo",
-      "//chrome/browser/ui/views/webauthn",
       "//chrome/browser/ui/web_applications",
       "//components/infobars/content",
       "//components/pref_registry",
-      "//components/send_tab_to_self:features",
       "//components/user_education/common",
       "//ui/views",
     ]
@@ -147,134 +133,116 @@ source_set("impl") {
   }
 }
 
-if (!is_android) {
-  # This is not applicable to ChromeOS, but to desktop platforms.
-  if (!is_chromeos_device && !is_chromeos) {
-    source_set("interactive_ui_tests") {
-      testonly = true
-      defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-      sources = [
-        "promos/bubble_signin_promo_interactive_uitest.cc",
-        "signin_view_controller_interactive_uitest.cc",
-      ]
-      deps = [
-        ":signin",
-        "//base",
-        "//base/test:test_support",
-        "//chrome/browser",
-        "//chrome/browser/bookmarks",
-        "//chrome/browser/password_manager:test_support",
-        "//chrome/browser/signin:signin_browser_test_base",
-        "//chrome/browser/ui",
-        "//chrome/browser/ui:browser_element_identifiers",
-        "//chrome/browser/ui:chrome_pages",
-        "//chrome/browser/ui:ui_features",
-        "//chrome/browser/ui/browser_window",
-        "//chrome/browser/ui/extensions",
-        "//chrome/browser/ui/extensions:extension_post_install_dialog",
-        "//chrome/browser/ui/hats",
-        "//chrome/browser/ui/hats:test_support",
-        "//chrome/browser/ui/passwords:test_support",
-        "//chrome/browser/ui/views/autofill:address_sign_in_promo_view",
-        "//chrome/browser/ui/views/bookmarks",
-        "//chrome/browser/ui/views/extensions:extension_post_install_dialog_view_utils",
-        "//chrome/browser/ui/views/passwords",
-        "//chrome/browser/ui/views/passwords:password_bubble_view_base",
-        "//chrome/browser/ui/webui/signin:test_support_ui",
-        "//chrome/test:test_support",
-        "//chrome/test:test_support_ui",
-        "//components/autofill/content/browser",
-        "//components/autofill/core/browser:test_support",
-        "//components/password_manager/core/browser:test_support",
-        "//components/signin/public/base",
-        "//components/signin/public/identity_manager",
-        "//components/signin/public/identity_manager:test_support",
-        "//components/sync:test_support",
-        "//components/sync_bookmarks",
-        "//content/public/browser",
-        "//content/test:test_support",
-        "//google_apis",
-        "//testing/gmock",
-        "//ui/base",
-        "//ui/events:events_base",
-        "//ui/views:test_support",
-      ]
-      if (enable_dice_support) {
-        sources += [
-          "dice_migration_service_interactive_uitest.cc",
-          "dice_migration_service_pixel_browsertest.cc",
-        ]
-        deps += [ "//chrome/browser/ui/toasts" ]
-
-        # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-        # enable the diagnostic by removing this line.
-        configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-      }
-    }
-  }
-
-  source_set("browser_tests") {
-    testonly = true
-
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-
-    sources = []
-
-    deps = [
-      ":signin",
-      "//base",
-      "//base/test:test_support",
-      "//chrome/browser",
-      "//chrome/browser/signin:signin_browser_test_base",
-      "//chrome/browser/sync",
-      "//chrome/browser/sync/test/integration:sync_integration_test_support",
-      "//chrome/browser/ui",
-      "//chrome/browser/ui:ui_features",
-      "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/views/frame:toolbar_button_provider",
-      "//chrome/browser/ui/webui/signin:test_support_ui",
-      "//chrome/test:test_support_ui",
-      "//components/signin/public/base",
-      "//components/signin/public/base:signin_switches",
-      "//components/signin/public/identity_manager",
-      "//components/signin/public/identity_manager:test_support",
-      "//components/sync/base",
-      "//content/test:test_support",
-      "//google_apis",
+source_set("interactive_ui_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [
+    "promos/bubble_signin_promo_interactive_uitest.cc",
+    "signin_view_controller_interactive_uitest.cc",
+  ]
+  deps = [
+    ":signin",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser",
+    "//chrome/browser/bookmarks",
+    "//chrome/browser/signin:signin_browser_test_base",
+    "//chrome/browser/ui",
+    "//chrome/browser/ui:browser_element_identifiers",
+    "//chrome/browser/ui:chrome_pages",
+    "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/extensions",
+    "//chrome/browser/ui/extensions:extension_post_install_dialog",
+    "//chrome/browser/ui/views/autofill:address_sign_in_promo_view",
+    "//chrome/browser/ui/views/bookmarks",
+    "//chrome/browser/ui/views/extensions:extension_post_install_dialog_view_utils",
+    "//chrome/browser/ui/webui/signin:test_support_ui",
+    "//chrome/test:test_support",
+    "//chrome/test:test_support_ui",
+    "//components/autofill/content/browser",
+    "//components/autofill/core/browser:test_support",
+    "//components/keyed_service/content",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
+    "//components/signin/public/identity_manager:test_support",
+    "//components/sync:test_support",
+    "//components/sync_bookmarks",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//google_apis",
+    "//testing/gmock",
+    "//ui/base",
+    "//ui/events:events_base",
+    "//ui/views:test_support",
+  ]
+  if (enable_dice_support) {
+    sources += [
+      "dice_migration_service_interactive_uitest.cc",
+      "dice_migration_service_pixel_browsertest.cc",
     ]
+    deps += [ "//chrome/browser/ui/toasts" ]
 
-    if (enable_dice_support) {
-      sources += [
-        "dice_migration_service_browsertest.cc",
-        "promos/bubble_sign_in_promo_delegate_browsertest.cc",
-        "promos/signin_promo_tab_helper_browsertest.cc",
-        "signin_view_controller_browsertest.cc",
-      ]
-      deps += [
-        "//chrome/browser/ui/toasts/api:toasts",
-        "//chrome/browser/ui/webui/signin/signout_confirmation",
-        "//chrome/browser/ui/webui/signin/signout_confirmation:test_support",
-        "//chrome/browser/web_applications:web_applications_test_support",
-        "//chrome/test:test_support",
-        "//components/infobars/content",
-        "//components/sync:test_support",
-        "//device/bluetooth",
-        "//device/bluetooth:mocks",
-      ]
-    }
-
-    if (!is_chromeos) {
-      sources += [
-        "account_settings_page_pixel_browsertest.cc",
-        "chrome_signout_confirmation_prompt_browsertest.cc",
-      ]
-
-      deps += [
-        "//chrome/browser/content_settings:content_settings_factory",
-        "//chrome/browser/profiles/batch_upload:test_support",
-      ]
-    }
+    # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
+    # enable the diagnostic by removing this line.
+    configs += [ "//build/config/compiler:no_exit_time_destructors" ]
   }
+}
+
+source_set("browser_tests") {
+  testonly = true
+
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+
+  sources = []
+
+  deps = [
+    ":signin",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser",
+    "//chrome/browser/signin:signin_browser_test_base",
+    "//chrome/browser/sync",
+    "//chrome/browser/sync/test/integration:sync_integration_test_support",
+    "//chrome/browser/ui",
+    "//chrome/browser/ui:ui_features",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/views/frame:toolbar_button_provider",
+    "//chrome/browser/ui/webui/signin:test_support_ui",
+    "//chrome/test:test_support_ui",
+    "//components/signin/public/base",
+    "//components/signin/public/base:signin_switches",
+    "//components/signin/public/identity_manager",
+    "//components/signin/public/identity_manager:test_support",
+    "//components/sync/base",
+    "//content/test:test_support",
+    "//google_apis",
+  ]
+
+  if (enable_dice_support) {
+    sources += [
+      "dice_migration_service_browsertest.cc",
+      "promos/bubble_sign_in_promo_delegate_browsertest.cc",
+      "promos/signin_promo_tab_helper_browsertest.cc",
+      "signin_view_controller_browsertest.cc",
+    ]
+    deps += [
+      "//chrome/browser/ui/toasts/api:toasts",
+      "//chrome/browser/ui/webui/signin/signout_confirmation",
+      "//chrome/browser/ui/webui/signin/signout_confirmation:test_support",
+      "//chrome/browser/web_applications:web_applications_test_support",
+      "//chrome/test:test_support",
+      "//components/infobars/content",
+      "//components/sync:test_support",
+    ]
+  }
+
+  sources += [
+    "account_settings_page_pixel_browsertest.cc",
+    "chrome_signout_confirmation_prompt_browsertest.cc",
+  ]
+
+  deps += [ "//chrome/browser/content_settings:content_settings_factory" ]
 }
 
 if (enable_dice_support) {

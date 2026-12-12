@@ -2,7 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-assert(is_win || is_mac || is_linux,
+assert(is_mac || is_linux,
        "Default browser prompts exist only on non-Chromeos desktop platforms")
 
 source_set("default_browser_prompt") {
@@ -88,13 +88,6 @@ source_set("impl") {
     "//content/public/common",
     "//ui/base",
   ]
-
-  if (is_win) {
-    deps += [
-      "//chrome/browser/win",
-      "//chrome/installer/util:with_no_strings",
-    ]
-  }
 }
 
 source_set("unit_tests") {
@@ -123,13 +116,6 @@ source_set("interactive_ui_tests") {
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
   sources = [ "default_browser_prompt_interactive_uitest.cc" ]
-
-  if (is_win) {
-    sources += [
-      "default_browser_bubble_dialog_interactive_uitest.cc",
-      "default_browser_modal_dialog_manager_interactive_uitest.cc",
-    ]
-  }
 
   deps = [
     ":default_browser_prompt",
@@ -165,7 +151,7 @@ source_set("interactive_ui_tests") {
     "//ui/gfx:test_support",
   ]
 
-  if (is_win || is_mac) {
+  if (is_mac) {
     sources += [ "pin_infobar/pin_infobar_interactive_uitest.cc" ]
     deps += [
       "//chrome/browser/ui/startup/default_browser_prompt/pin_infobar",

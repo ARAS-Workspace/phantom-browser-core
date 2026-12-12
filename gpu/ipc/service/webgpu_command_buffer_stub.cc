@@ -33,10 +33,6 @@
 #include "ui/gl/gl_switches.h"
 #include "ui/gl/init/gl_factory.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/win_util.h"
-#endif
-
 namespace gpu {
 
 WebGPUCommandBufferStub::WebGPUCommandBufferStub(
@@ -65,12 +61,6 @@ WebGPUCommandBufferStub::~WebGPUCommandBufferStub() {
 gpu::ContextResult WebGPUCommandBufferStub::Initialize(
     const mojom::CreateCommandBufferParams& init_params,
     base::UnsafeSharedMemoryRegion shared_state_shm) {
-#if BUILDFLAG(IS_FUCHSIA)
-  // TODO(crbug.com/40513405): Implement this.
-  NOTIMPLEMENTED();
-  LOG(ERROR) << "ContextResult::kFatalFailure: no fuchsia support";
-  return gpu::ContextResult::kFatalFailure;
-#else
   TRACE_EVENT0("gpu", "WebGPUBufferStub::Initialize");
   UpdateActiveUrl();
 
@@ -137,7 +127,6 @@ gpu::ContextResult WebGPUCommandBufferStub::Initialize(
   manager->delegate()->DidCreateContextSuccessfully();
   initialized_ = true;
   return gpu::ContextResult::kSuccess;
-#endif  // BUILDFLAG(IS_FUCHSIA)
 }
 
 base::WeakPtr<CommandBufferStub> WebGPUCommandBufferStub::AsWeakPtr() {

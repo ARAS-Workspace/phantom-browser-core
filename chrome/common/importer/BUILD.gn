@@ -4,8 +4,6 @@
 
 import("//mojo/public/tools/bindings/mojom.gni")
 
-assert(!is_fuchsia, "Fuchsia shouldn't use anything in //chrome")
-
 mojom("interfaces") {
   sources = [ "profile_import.mojom" ]
 
@@ -32,10 +30,6 @@ mojom("interfaces") {
           cpp = "::ImporterAutofillFormDataEntry"
         },
         {
-          mojom = "chrome.mojom.ImporterIE7PasswordInfo"
-          cpp = "::user_data_importer::ImporterIE7PasswordInfo"
-        },
-        {
           mojom = "chrome.mojom.ImporterURLRow"
           cpp = "::user_data_importer::ImporterURLRow"
         },
@@ -50,10 +44,6 @@ mojom("interfaces") {
         {
           mojom = "chrome.mojom.ImportItem"
           cpp = "::user_data_importer::ImportItem"
-        },
-        {
-          mojom = "chrome.mojom.ImportedPasswordForm"
-          cpp = "::user_data_importer::ImportedPasswordForm"
         },
       ]
       traits_headers = [
@@ -89,23 +79,13 @@ source_set("importer") {
     "importer_bridge.h",
     "pstore_declarations.h",
   ]
-  if (is_chromeos || is_linux) {
+  if (is_linux) {
     sources += [ "firefox_importer_utils_linux.cc" ]
   } else if (is_mac) {
     sources += [
       "firefox_importer_utils_mac.mm",
       "safari_importer_utils.h",
       "safari_importer_utils.mm",
-    ]
-  } else if (is_win) {
-    sources += [
-      "edge_importer_utils_win.cc",
-      "edge_importer_utils_win.h",
-      "firefox_importer_utils_win.cc",
-      "ie_importer_utils_win.cc",
-      "ie_importer_utils_win.h",
-      "importer_test_registry_overrider_win.cc",
-      "importer_test_registry_overrider_win.h",
     ]
   }
   deps = [
@@ -120,19 +100,17 @@ source_set("importer") {
   ]
 }
 
-if (!is_android) {
-  source_set("test_support") {
-    testonly = true
-    sources = [
-      "mock_importer_bridge.cc",
-      "mock_importer_bridge.h",
-    ]
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "mock_importer_bridge.cc",
+    "mock_importer_bridge.h",
+  ]
 
-    deps = [
-      ":importer",
-      "//base",
-      "//components/user_data_importer/common",
-      "//testing/gmock",
-    ]
-  }
+  deps = [
+    ":importer",
+    "//base",
+    "//components/user_data_importer/common",
+    "//testing/gmock",
+  ]
 }

@@ -28,7 +28,6 @@ source_set("policy") {
     "//chrome/common",
     "//components/crx_file",
     "//components/embedder_support:user_agent",
-    "//components/enterprise/browser/promotion",
     "//components/policy/core/browser",
     "//components/policy/core/common",
     "//components/policy/resources/webui:resources",
@@ -44,40 +43,27 @@ source_set("policy") {
     "//ui/base",
     "//ui/webui",
   ]
-
-  if (is_chromeos) {
-    deps += [
-      "//chrome/browser/ash/policy/core",
-      "//chrome/browser/ash/policy/off_hours",
-      "//chrome/browser/ash/profiles",
-      "//components/user_manager",
-    ]
-  }
 }
 
-if (!is_android) {
-  source_set("browser_tests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [
-      "policy_logs_ui_browsertest.cc",
-      "policy_test_ui_browsertest.cc",
-      "policy_ui_browsertest.cc",
-      "policy_ui_managed_status_browsertest.cc",
-    ]
-    deps = [
-      ":policy",
-      "//chrome/browser/enterprise:browser_launch_reporting",
-      "//chrome/browser/lifetime",
-      "//chrome/browser/policy",
-      "//chrome/browser/profiles:profile",
-      "//chrome/browser/signin:signin_browser_test_base",
-      "//chrome/browser/ui:ui_features",
-      "//chrome/test:test_support",
-      "//components/policy/core/common",
-      "//components/policy/test_support",
-      "//content/test:test_support",
-      "//testing/gtest",
-    ]
-  }
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [
+    "policy_logs_ui_browsertest.cc",
+    "policy_test_ui_browsertest.cc",
+    "policy_ui_browsertest.cc",
+  ]
+  deps = [
+    ":policy",
+    "//chrome/browser/enterprise:browser_launch_reporting",
+    "//chrome/browser/lifetime",
+    "//chrome/browser/policy",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/signin:signin_browser_test_base",
+    "//chrome/browser/ui:ui_features",
+    "//chrome/test:test_support",
+    "//components/policy/core/common",
+    "//content/test:test_support",
+    "//testing/gtest",
+  ]
 }

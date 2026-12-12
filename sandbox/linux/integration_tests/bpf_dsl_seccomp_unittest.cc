@@ -2054,9 +2054,6 @@ SANDBOX_TEST(SandboxBPF, DISABLE_ON_TSAN(SeccompRetTrace)) {
 #endif
 }
 
-// Android does not expose pread64 nor pwrite64.
-#if !BUILDFLAG(IS_ANDROID)
-
 bool FullPwrite64(int fd, const char* buffer, size_t count, off64_t offset) {
   while (count > 0) {
     const ssize_t transfered =
@@ -2137,8 +2134,6 @@ BPF_TEST_C(SandboxBPF, Pread64, TrapPread64Policy) {
   BPF_ASSERT(pread_64_was_forwarded);
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 void* TsyncApplyToTwoThreadsFunc(void* cond_ptr) {
   base::WaitableEvent* event = static_cast<base::WaitableEvent*>(cond_ptr);
 
@@ -2157,14 +2152,6 @@ void* TsyncApplyToTwoThreadsFunc(void* cond_ptr) {
 SANDBOX_TEST(SandboxBPF, Tsync) {
   const bool supports_multi_threaded = SandboxBPF::SupportsSeccompSandbox(
       SandboxBPF::SeccompLevel::MULTI_THREADED);
-// On Chrome OS tsync is mandatory.
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::SysInfo::IsRunningOnChromeOS()) {
-    BPF_ASSERT_EQ(true, supports_multi_threaded);
-  }
-// else a Chrome OS build not running on a Chrome OS device e.g. Chrome bots.
-// In this case fall through.
-#endif
   if (!supports_multi_threaded) {
     return;
   }

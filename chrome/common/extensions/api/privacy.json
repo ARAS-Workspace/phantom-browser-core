@@ -65,11 +65,6 @@
         "value": {},
         "description": "Settings that enable or disable features that require third-party network services provided by Google and your default search provider.",
         "properties": {
-          "alternateErrorPagesEnabled": {
-            "$ref": "types.ChromeSetting",
-            "value": ["alternateErrorPagesEnabled", {"type":"boolean"}],
-            "description": "If enabled, Chrome uses a web service to help resolve navigation errors. This preference's value is a boolean, defaulting to <code>true</code>."
-          },
           "autofillEnabled": {
             "$ref": "types.ChromeSetting",
             "value": ["autofillEnabled", {"type":"boolean"}],
@@ -92,30 +87,10 @@
             "description": "If set, allows site-specific control over Autofill features by blocking specific data categories on matching URL patterns.",
             "nodoc": true
           },
-          "passwordSavingEnabled": {
-            "$ref": "types.ChromeSetting",
-            "value": ["passwordSavingEnabled", {"type":"boolean"}],
-            "description": "If enabled, the password manager will ask if you want to save passwords. This preference's value is a boolean, defaulting to <code>true</code>."
-          },
-          "safeBrowsingEnabled": {
-            "$ref": "types.ChromeSetting",
-            "value": ["safeBrowsingEnabled", {"type":"boolean"}],
-            "description": "If enabled, Chrome does its best to protect you from phishing and malware. This preference's value is a boolean, defaulting to <code>true</code>."
-          },
-          "safeBrowsingExtendedReportingEnabled": {
-            "$ref": "types.ChromeSetting",
-            "value": ["safeBrowsingExtendedReportingEnabled", {"type":"boolean"}],
-            "description": "If enabled, Chrome will send additional information to Google when SafeBrowsing blocks a page, such as the content of the blocked page. This preference's value is a boolean, defaulting to <code>false</code>."
-          },
           "searchSuggestEnabled": {
             "$ref": "types.ChromeSetting",
             "value": ["searchSuggestEnabled", {"type":"boolean"}],
             "description": "If enabled, Chrome sends the text you type into the Omnibox to your default search engine, which provides predictions of websites and searches that are likely completions of what you've typed so far. This preference's value is a boolean, defaulting to <code>true</code>."
-          },
-          "spellingServiceEnabled": {
-            "$ref": "types.ChromeSetting",
-            "value": ["spellingServiceEnabled", {"type":"boolean"}],
-            "description": "If enabled, Chrome uses a web service to help correct spelling errors. This preference's value is a boolean, defaulting to <code>false</code>."
           },
           "translationServiceEnabled": {
             "$ref": "types.ChromeSetting",

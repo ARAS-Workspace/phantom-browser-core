@@ -32,7 +32,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/threading/thread_restrictions.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
@@ -91,10 +90,8 @@
 #include "content/public/test/no_renderer_crashes_assertion.h"
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_navigation_observer.h"
-#include "extensions/browser/app_window/app_window_registry.h"
 #include "extensions/browser/extension_dialog_auto_confirm.h"
 #include "extensions/common/extension.h"
-#include "extensions/test/extension_test_message_listener.h"
 #include "net/base/apple/url_conversions.h"
 #include "net/base/filename_util.h"
 #include "net/dns/mock_host_resolver.h"
@@ -381,86 +378,6 @@ class AppControllerKeepAliveBrowserTest : public InProcessBrowserTest {
   base::test::ScopedFeatureList features_;
 };
 
-class AppControllerPlatformAppBrowserTest
-    : public extensions::PlatformAppBrowserTest {
- protected:
-  // extensions::PlatformAppBrowserTest:
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    PlatformAppBrowserTest::SetUpCommandLine(command_line);
-    command_line->AppendSwitchASCII(switches::kAppId,
-                                    "1234");
-  }
-};
-
-// Test that if only a platform app window is open and no browser windows are
-// open then a reopen event does nothing.
-IN_PROC_BROWSER_TEST_F(AppControllerPlatformAppBrowserTest,
-                       DISABLED_PlatformAppReopenWithWindows) {
-  NSUInteger old_window_count = NSApp.windows.count;
-  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
-  [AppController.sharedController applicationShouldHandleReopen:NSApp
-                                              hasVisibleWindows:YES];
-  // We do not EXPECT_TRUE the result here because the method
-  // deminiaturizes windows manually rather than return YES and have
-  // AppKit do it.
-
-  EXPECT_EQ(old_window_count, NSApp.windows.count);
-  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
-}
-
-IN_PROC_BROWSER_TEST_F(AppControllerPlatformAppBrowserTest,
-                       DISABLED_ActivationFocusesBrowserWindow) {
-  ExtensionTestMessageListener listener("Launched");
-  const extensions::Extension* app =
-      InstallAndLaunchPlatformApp("minimal");
-  ASSERT_TRUE(listener.WaitUntilSatisfied());
-
-  NSWindow* app_window = extensions::AppWindowRegistry::Get(profile())
-                             ->GetAppWindowsForApp(app->id())
-                             .front()
-                             ->GetNativeWindow()
-                             .GetNativeNSWindow();
-  NSWindow* browser_window =
-      browser()->GetWindow()->GetNativeWindow().GetNativeNSWindow();
-
-  chrome::testing::NSRunLoopRunAllPending();
-  EXPECT_LE([NSApp.orderedWindows indexOfObject:app_window],
-            [NSApp.orderedWindows indexOfObject:browser_window]);
-  [AppController.sharedController applicationShouldHandleReopen:NSApp
-                                              hasVisibleWindows:YES];
-  chrome::testing::NSRunLoopRunAllPending();
-  EXPECT_LE([NSApp.orderedWindows indexOfObject:browser_window],
-            [NSApp.orderedWindows indexOfObject:app_window]);
-}
-
-class AppControllerWebAppBrowserTest : public InProcessBrowserTest {
- protected:
-  // InProcessBrowserTest:
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitchASCII(switches::kApp, GetAppURL());
-  }
-
-  std::string GetAppURL() const {
-    return "https://example.com/";
-  }
-};
-
-// Test that in web app mode a reopen event opens the app URL.
-IN_PROC_BROWSER_TEST_F(AppControllerWebAppBrowserTest,
-                       WebAppReopenWithNoWindows) {
-  EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
-  BOOL result =
-      [AppController.sharedController applicationShouldHandleReopen:NSApp
-                                                  hasVisibleWindows:NO];
-
-  EXPECT_FALSE(result);
-  EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
-
-  GURL current_url =
-      browser()->GetTabStripModel()->GetActiveWebContents()->GetURL();
-  EXPECT_EQ(GetAppURL(), current_url.spec());
-}
-
 class AppControllerProfilePickerBrowserTest : public InProcessBrowserTest {
  public:
   // InProcessBrowserTest:
@@ -710,42 +627,6 @@ IN_PROC_BROWSER_TEST_F(AppControllerProfilePickerBrowserTest, MenuCommands) {
   EXPECT_TRUE(browser_created_observer.Wait());
 }
 
-class AppControllerFirstRunBrowserTest : public AppControllerBrowserTest {
- public:
-  void SetUpDefaultCommandLine(base::CommandLine* command_line) override {
-    InProcessBrowserTest::SetUpDefaultCommandLine(command_line);
-    command_line->RemoveSwitch(switches::kNoFirstRun);
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(AppControllerFirstRunBrowserTest,
-                       OpenNewWindowWhileFreIsRunning) {
-  EXPECT_TRUE(ProfilePicker::IsFirstRunOpen());
-  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 0u);
-  AppController* app_controller = AppController.sharedController;
-  NSMenu* menu = [app_controller applicationDockMenu:NSApp];
-  ASSERT_TRUE(menu);
-
-  NSMenuItem* item = [menu itemWithTag:IDC_NEW_WINDOW];
-  ASSERT_TRUE(item);
-  [app_controller commandDispatch:item];
-
-  profiles::testing::WaitForPickerClosed();
-  EXPECT_FALSE(ProfilePicker::IsFirstRunOpen());
-  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 1u);
-}
-
-IN_PROC_BROWSER_TEST_F(AppControllerFirstRunBrowserTest,
-                       ClickingChromeDockIconDoesNotOpenBrowser) {
-  EXPECT_TRUE(ProfilePicker::IsFirstRunOpen());
-  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 0u);
-  [AppController.sharedController applicationShouldHandleReopen:NSApp
-                                              hasVisibleWindows:NO];
-
-  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 0u);
-  ProfilePicker::Hide();
-}
-
 class AppControllerOpenShortcutBrowserTest : public InProcessBrowserTest {
  protected:
   AppControllerOpenShortcutBrowserTest() = default;
@@ -817,9 +698,7 @@ class AppControllerReplaceNTPBrowserTest : public InProcessBrowserTest {
 // Flaky. See crbug.com/40781670.
 IN_PROC_BROWSER_TEST_F(AppControllerReplaceNTPBrowserTest,
                        DISABLED_ReplaceNTPAfterStartup) {
-  // Depending on network connectivity, the NTP URL can either be
-  // chrome://newtab/ or chrome://new-tab-page-third-party. See
-  // ntp_test_utils::GetFinalNtpUrl for more details.
+  // The NTP URL; see ntp_test_utils::GetFinalNtpUrl.
   std::string expected_url =
       ntp_test_utils::GetFinalNtpUrl(browser()->GetProfile()).spec();
 

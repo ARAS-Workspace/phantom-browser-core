@@ -15,19 +15,12 @@
 #include "chrome/common/pref_names.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/embedder_support/pref_names.h"
-#include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/privacy_sandbox/privacy_sandbox_prefs.h"
 #include "components/proxy_config/proxy_config_pref_names.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#include "components/spellcheck/browser/pref_names.h"
-#include "components/translate/core/browser/translate_pref_names.h"
+
+#include "components/language/core/browser/pref_names.h"
 #include "extensions/browser/pref_transformer_interface.h"
 #include "extensions/buildflags/buildflags.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_pref_names.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -40,9 +33,6 @@ namespace {
 constexpr char kOnPrefChangeFormat[] = "types.ChromeSetting.%s.onChange";
 
 const PrefMappingEntry kMappings[] = {
-    {"alternateErrorPagesEnabled",
-     embedder_support::kAlternateErrorPagesEnabled, APIPermissionID::kPrivacy,
-     APIPermissionID::kPrivacy},
     {"autofillEnabled", autofill::prefs::kAutofillEnabledDeprecated,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"autofillAddressEnabled", autofill::prefs::kAutofillProfileEnabled,
@@ -55,9 +45,6 @@ const PrefMappingEntry kMappings[] = {
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"networkPredictionEnabled", prefetch::prefs::kNetworkPredictionOptions,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
-    {"passwordSavingEnabled",
-     password_manager::prefs::kCredentialsEnableService,
-     APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
 
     {"protectedContentEnabled", prefs::kProtectedContentDefault,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
@@ -68,14 +55,7 @@ const PrefMappingEntry kMappings[] = {
      APIPermissionID::kPrivacy},
     {"doNotTrackEnabled", prefs::kEnableDoNotTrack, APIPermissionID::kPrivacy,
      APIPermissionID::kPrivacy},
-    {"safeBrowsingEnabled", prefs::kSafeBrowsingEnabled,
-     APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
-    {"safeBrowsingExtendedReportingEnabled",
-     prefs::kSafeBrowsingScoutReportingEnabled, APIPermissionID::kPrivacy,
-     APIPermissionID::kPrivacy},
     {"searchSuggestEnabled", prefs::kSearchSuggestEnabled,
-     APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
-    {"spellingServiceEnabled", spellcheck::prefs::kSpellCheckUseSpellingService,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"thirdPartyCookiesAllowed", prefs::kCookieControlsMode,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
@@ -85,16 +65,13 @@ const PrefMappingEntry kMappings[] = {
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"adMeasurementEnabled", prefs::kPrivacySandboxM1AdMeasurementEnabled,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
-    {"translationServiceEnabled", translate::prefs::kOfferTranslateEnabled,
+    {"translationServiceEnabled", language::prefs::kOfferTranslateEnabled,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"webRTCIPHandlingPolicy", prefs::kWebRTCIPHandlingPolicy,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"webRTCIPHandlingUrl", prefs::kWebRTCIPHandlingUrl,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"webRTCPostQuantumKeyAgreement", prefs::kWebRTCPostQuantumKeyAgreement,
-     APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
-    {"webRTCDiagnosticLogCollectionAllowedForOrigins",
-     prefs::kWebRTCDiagnosticLogCollectionAllowedForOrigins,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
     {"webRTCUDPPortRange", prefs::kWebRTCUDPPortRange,
      APIPermissionID::kPrivacy, APIPermissionID::kPrivacy},
@@ -110,57 +87,6 @@ const PrefMappingEntry kMappings[] = {
     {"animationPolicy", prefs::kAnimationPolicy,
      APIPermissionID::kAccessibilityFeaturesRead,
      APIPermissionID::kAccessibilityFeaturesModify},
-// Below is the list of extension-controlled preferences where the underlying
-// feature being controlled exists in ash. They should be kept in sync/in order.
-// If a new extension-controlled pref of this type is added, it should be added
-// to both lists.
-#if BUILDFLAG(IS_CHROMEOS)
-    {"autoclick", ash::prefs::kAccessibilityAutoclickEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"caretHighlight", ash::prefs::kAccessibilityCaretHighlightEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"cursorColor", ash::prefs::kAccessibilityCursorColorEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"cursorHighlight", ash::prefs::kAccessibilityCursorHighlightEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"dictation", ash::prefs::kAccessibilityDictationEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"dockedMagnifier", ash::prefs::kDockedMagnifierEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"focusHighlight", ash::prefs::kAccessibilityFocusHighlightEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"highContrast", ash::prefs::kAccessibilityHighContrastEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"largeCursor", ash::prefs::kAccessibilityLargeCursorEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"screenMagnifier", ash::prefs::kAccessibilityScreenMagnifierEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"selectToSpeak", ash::prefs::kAccessibilitySelectToSpeakEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"spokenFeedback", ash::prefs::kAccessibilitySpokenFeedbackEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"stickyKeys", ash::prefs::kAccessibilityStickyKeysEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"switchAccess", ash::prefs::kAccessibilitySwitchAccessEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-    {"virtualKeyboard", ash::prefs::kAccessibilityVirtualKeyboardEnabled,
-     APIPermissionID::kAccessibilityFeaturesRead,
-     APIPermissionID::kAccessibilityFeaturesModify},
-#endif
 };
 
 class IdentityPrefTransformer : public PrefTransformerInterface {

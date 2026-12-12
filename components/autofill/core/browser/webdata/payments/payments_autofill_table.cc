@@ -28,7 +28,6 @@
 #include "base/time/time.h"
 #include "base/types/optional_ref.h"
 #include "base/uuid.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_model/payments/autofill_offer_data.h"
 #include "components/autofill/core/browser/data_model/payments/autofill_wallet_usage_data.h"
 #include "components/autofill/core/browser/data_model/payments/bank_account.h"
@@ -1101,13 +1100,6 @@ bool PaymentsAutofillTable::ClearLocalCvcs() {
   sql::DeleteAllRows(*db(), kLocalStoredCvcTable);
   return db()->GetLastChangeCount() > 0;
 }
-
-#if BUILDFLAG(IS_IOS)
-bool PaymentsAutofillTable::CleanupForCrbug445879524() {
-  sql::DeleteAllRows(*db(), kCreditCardsTable);
-  return db()->GetLastChangeCount() > 0;
-}
-#endif  // BUILDFLAG(IS_IOS)
 
 bool PaymentsAutofillTable::AddOrUpdateServerCardMetadata(
     const PaymentsMetadata& card_metadata) {

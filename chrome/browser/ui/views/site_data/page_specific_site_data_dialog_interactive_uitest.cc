@@ -27,18 +27,8 @@
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "chrome/browser/ui/views/site_data/page_specific_site_data_dialog.h"
 #include "chrome/browser/ui/views/site_data/page_specific_site_data_dialog_controller.h"
-#include "chrome/browser/ui/views/site_data/related_app_row_view.h"
 #include "chrome/browser/ui/views/site_data/site_data_row_view.h"
 #include "chrome/browser/ui/views/toolbar/app_menu.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/web_app_command_scheduler.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/browser/web_applications/web_app_registrar.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -48,7 +38,6 @@
 #include "components/privacy_sandbox/privacy_sandbox_attestations/privacy_sandbox_attestations.h"
 #include "components/privacy_sandbox/privacy_sandbox_attestations/scoped_privacy_sandbox_attestations.h"
 #include "components/privacy_sandbox/privacy_sandbox_settings.h"
-#include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/cookie_access_details.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/common/content_features.h"
@@ -72,18 +61,11 @@
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/views/view_utils.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 namespace {
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kWebContentsElementId);
 DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kCookieAccessedEvent);
 const char kFirstPartyAllowedRow[] = "FirstPartyAllowedRow";
 const char kThirdPartyBlockedRow[] = "ThirdPartyBlockedRow";
-DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kAppSettingsWebContentsElementId);
-const char kRelatedAppRow[] = "RelatedAppRow";
-const char kRelatedAppLabel[] = "RelatedAppLabel";
 const char kOnlyPartitionedRow[] = "OnlyPartitionedRow";
 const char kMixedPartitionedRow[] = "MixedPartitionedRow";
 const char kCookiesDialogOpenedActionName[] = "CookiesInUseDialog.Opened";
@@ -388,292 +370,5 @@ IN_PROC_BROWSER_TEST_F(PageSpecificSiteDataDialogInteractiveUiTest,
       // item and the correct histogram was logged.
       CheckRowLabel(kMixedPartitionedRow,
                     IDS_PAGE_SPECIFIC_SITE_DATA_DIALOG_ALLOWED_STATE_SUBTITLE));
-}
-
-class PageSpecificSiteDataDialogWithRelatedWebAppsInteractiveUiTest
-    : public PageSpecificSiteDataDialogInteractiveUiTest {
- public:
-  PageSpecificSiteDataDialogWithRelatedWebAppsInteractiveUiTest() = default;
-  ~PageSpecificSiteDataDialogWithRelatedWebAppsInteractiveUiTest() override =
-      default;
-
-  MultiStep LaunchBrowserForWebAppInTab(const webapps::AppId& app_id,
-                                        ui::ElementIdentifier section_id) {
-    auto* provider =
-        web_app::WebAppProvider::GetForTest(browser()->GetProfile());
-    const GURL target_app_url(
-        provider->registrar_unsafe().GetAppLaunchUrl(app_id));
-
-    auto steps = Steps(
-        std::move(
-            StepBuilder()
-                .SetDescription("LaunchBrowserForWebAppInTab")
-                .SetElementID(kWebContentsElementId)
-                .SetContext(ui::InteractionSequence::ContextMode::kAny)
-                .SetStartCallback(base::BindOnce(
-                    [](Profile* profile, webapps::AppId app_id,
-                       ui::InteractionSequence* seq, ui::TrackedElement* el) {
-                      web_app::WebAppProvider* provider =
-                          web_app::WebAppProvider::GetForLocalAppsUnchecked(
-                              profile);
-                      provider->scheduler().LaunchAppWithCustomParams(
-                          apps::AppLaunchParams(
-                              app_id,
-                              apps::LaunchContainer::kLaunchContainerTab,
-                              WindowOpenDisposition::CURRENT_TAB,
-                              apps::LaunchSource::kFromTest),
-                          base::DoNothing());
-                    },
-                    browser()->GetProfile(), app_id))),
-        WaitForWebContentsNavigation(section_id, target_app_url));
-    AddDescriptionPrefix(
-        steps, base::StrCat({"LaunchBrowserForWebAppInTab( ", app_id, " )"}));
-    return steps;
-  }
-
-  MultiStep LaunchBrowserForWebAppInTabAndOpenDialog(
-      const webapps::AppId& app_id,
-      ui::ElementIdentifier section_id) {
-    return Steps(
-        InstrumentTab(section_id),
-        InParallel(
-            RunSubsequence(
-                WaitForEvent(kBrowserViewElementId, kCookieAccessedEvent)),
-            RunSubsequence(LaunchBrowserForWebAppInTab(app_id, section_id))),
-        PressButton(kLocationIconElementId),
-        PressButton(PageInfoMainView::kCookieButtonElementId),
-        PressButton(PageInfoCookiesContentView::kCookieDialogButton),
-        InAnyContext(AfterShow(
-            section_id, ExpectActionCount(kCookiesDialogOpenedActionName, 1))));
-  }
-
-  const std::string GetDummyAppName() { return "DummyApp"; }
-
-  const GURL GetDummyAppUrl() {
-    return https_server()->GetURL("a.test", GetTestPageRelativeURL());
-  }
-
-  const GURL GetAppSettingsUrlForApp(std::string app_id) {
-#if BUILDFLAG(IS_CHROMEOS)
-    return GURL("chrome://os-settings/app-management/detail?id=" + app_id);
-#else
-    return GURL("chrome://app-settings/" + app_id);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-  }
-
- protected:
-  void SetUpFeatureList() override {
-    feature_list_.InitWithFeatures(
-        {features::kPageSpecificDataDialogRelatedInstalledAppsSection}, {});
-  }
-
- private:
-  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
-};
-
-IN_PROC_BROWSER_TEST_F(
-    PageSpecificSiteDataDialogWithRelatedWebAppsInteractiveUiTest,
-    RelatedApplicationsSectionInBrowserTab) {
-  // Unrelated to the RelatedApplications tests, but needed to avoid crashing.
-  CookieChangeObserver observer(
-      browser()->tab_strip_model()->GetActiveWebContents(), 6);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Make sure the system web apps are installed since the app management page
-  // opens in the OS Settings app, and not a normal browser tab.
-  ash::SystemWebAppManager::GetForTest(browser()->GetProfile())
-      ->InstallSystemAppsForTesting();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  // Install an app so that the related application section will have something
-  // to show. We don't actually care about the app in this test though.
-  auto app_id = web_app::test::InstallDummyWebApp(
-      browser()->GetProfile(), GetDummyAppName(), GetDummyAppUrl());
-
-  RunTestSequence(
-      LaunchBrowserForWebAppInTabAndOpenDialog(app_id, kWebContentsElementId),
-      // Name the first row in the Related Apps section.
-      InAnyContext(NameChildView(kPageSpecificSiteDataDialogRelatedAppsSection,
-                                 kRelatedAppRow, 0u)),
-      // The label is the 2nd child of the row view.
-      InAnyContext(NameChildView(kRelatedAppRow, kRelatedAppLabel, 1u)),
-      // Verify the row label.
-      CheckViewProperty(kRelatedAppLabel, &views::Label::GetText,
-                        base::UTF8ToUTF16(GetDummyAppName())),
-      // TODO(crbug.com/362922563): Update this test once the uninstall button
-      // is implemented.
-      // Verify that row has "Link to app settings".
-      InAnyContext(WaitForShow(RelatedAppRowView::kLinkToAppSettings)),
-      // Prepare to click the link.
-      InstrumentNextTab(kAppSettingsWebContentsElementId, AnyBrowser()),
-      // Click the link, and verify it goes to the app's site settings page.
-      PressButton(RelatedAppRowView::kLinkToAppSettings),
-      WaitForWebContentsNavigation(kAppSettingsWebContentsElementId,
-                                   GetAppSettingsUrlForApp(app_id)));
-}
-
-IN_PROC_BROWSER_TEST_F(
-    PageSpecificSiteDataDialogWithRelatedWebAppsInteractiveUiTest,
-    RelatedApplicationsSectionInAppWindow) {
-  // Unrelated to the RelatedApplications tests, but needed to avoid crashing.
-  CookieChangeObserver observer(
-      browser()->tab_strip_model()->GetActiveWebContents(), 6);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Make sure the system web apps are installed since the app management page
-  // opens in the OS Settings app, and not a normal browser tab.
-  ash::SystemWebAppManager::GetForTest(browser()->GetProfile())
-      ->InstallSystemAppsForTesting();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  // Install and launch the web app.
-  auto app_id = web_app::test::InstallDummyWebApp(
-      browser()->GetProfile(), GetDummyAppName(), GetDummyAppUrl());
-
-  Browser* app_browser =
-      web_app::LaunchWebAppBrowserAndWait(browser()->GetProfile(), app_id);
-
-  // Helper for the test sequence.
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kAppWindowId);
-
-  RunTestSequenceInContext(
-      BrowserElements::From(app_browser)->GetContext(),
-      InstrumentTab(kAppWindowId),
-      // Open the ... menu, web app info, cookies & site data, etc.
-      PressButton(kToolbarAppMenuButtonElementId),
-      WithView(kToolbarAppMenuButtonElementId,
-               base::BindOnce([](AppMenuButton* button) {
-                 CHECK(button->IsMenuShowing());
-                 button->app_menu()->ExecuteCommand(IDC_WEB_APP_MENU_APP_INFO,
-                                                    0);
-               })),
-      PressButton(PageInfoMainView::kCookieButtonElementId),
-      PressButton(PageInfoCookiesContentView::kCookieDialogButton),
-      InAnyContext(
-          AfterShow(kPageSpecificSiteDataDialogRelatedAppsSection,
-                    ExpectActionCount(kCookiesDialogOpenedActionName, 1))),
-      // Name the 1st row (ie. the 1st related app) in the related apps section.
-      InAnyContext(NameChildView(kPageSpecificSiteDataDialogRelatedAppsSection,
-                                 kRelatedAppRow, 0u)),
-      // The label is the 2nd child of the row view.
-      InAnyContext(NameChildView(kRelatedAppRow, kRelatedAppLabel, 1u)),
-      // Verify the row label.
-      CheckViewProperty(kRelatedAppLabel, &views::Label::GetText,
-                        base::UTF8ToUTF16(GetDummyAppName())),
-      // TODO(crbug.com/362922563): Update this test once the uninstall button
-      // is implemented.
-      // Verify that row has "Link to app settings".
-      InAnyContext(WaitForShow(RelatedAppRowView::kLinkToAppSettings)),
-      // Prepare to click the link. Must specify `browser()` since the current
-      // context is for `app_browser`.
-      InstrumentNextTab(kAppSettingsWebContentsElementId, AnyBrowser()),
-      // Click the link, and verify it goes to the app's site settings page.
-      PressButton(RelatedAppRowView::kLinkToAppSettings),
-      WaitForWebContentsNavigation(kAppSettingsWebContentsElementId,
-                                   GetAppSettingsUrlForApp(app_id)));
-}
-
-class PageSpecificSiteDataDialogIsolatedWebAppInteractiveUiTest
-    : public PageSpecificSiteDataDialogInteractiveUiTest {
- public:
-  PageSpecificSiteDataDialogIsolatedWebAppInteractiveUiTest() = default;
-  ~PageSpecificSiteDataDialogIsolatedWebAppInteractiveUiTest() override =
-      default;
-
- protected:
-  void SetUpFeatureList() override {
-    feature_list_.InitAndEnableFeature(features::kIsolatedWebApps);
-
-    // Initialize `prewarm_feature_list_` after `feature_list_` as they need to
-    // be destroyed in the reverse order, and `prewarm_feature_list_` owned by
-    // this class will be destroyed before `feature_list_` owned by the base
-    // class.
-    prewarm_feature_list_ = std::make_unique<test::ScopedPrewarmFeatureList>(
-        test::ScopedPrewarmFeatureList::PrewarmState::kDisabled);
-  }
-
-  BrowserWindowInterface* InstallAndLaunchIsolatedWebApp() {
-    Profile* profile = browser()->GetProfile();
-
-    std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> app =
-        web_app::IsolatedWebAppBuilder(
-            web_app::ManifestBuilder().SetName("Test App"))
-            .BuildBundle();
-    web_app::IsolatedWebAppUrlInfo iwa_url_info = app->InstallChecked(profile);
-    app_id_ = iwa_url_info.app_id();
-
-    content::RenderFrameHost* iwa_frame =
-        web_app::OpenIsolatedWebApp(profile, app_id_);
-
-    CHECK(content::ExecJs(iwa_frame, "localStorage.setItem('key', 'value')"));
-
-    BrowserWindowInterface* iwa_browser =
-        GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-            content::WebContents::FromRenderFrameHost(iwa_frame));
-    return iwa_browser;
-  }
-
-  // Installs and launches an IWA, then opens the PageSpecificSiteData dialog.
-  MultiStep NavigateAndOpenDialog(BrowserWindowInterface* iwa_browser,
-                                  ui::ElementIdentifier section_id) {
-    return Steps(
-        InstrumentTab(kWebContentsElementId,
-                      /*tab_index=*/std::nullopt, iwa_browser),
-        PressButton(kToolbarAppMenuButtonElementId),
-        WithView(kToolbarAppMenuButtonElementId,
-                 base::BindOnce([](AppMenuButton* button) {
-                   CHECK(button->IsMenuShowing());
-                   button->app_menu()->ExecuteCommand(IDC_WEB_APP_MENU_APP_INFO,
-                                                      0);
-                 })),
-        PressButton(PageInfoMainView::kCookieButtonElementId),
-        PressButton(PageInfoCookiesContentView::kCookieDialogButton),
-        InAnyContext(AfterShow(
-            section_id, ExpectActionCount(kCookiesDialogOpenedActionName, 1))));
-  }
-
-  // Returns a test step that verifies that the hostname for `row` is equal to
-  // `string`.
-  auto CheckHostnameLabel(ElementSpecifier row, const std::u16string& string) {
-    return CheckView(row, base::BindOnce([](SiteDataRowView* row) {
-                       return row->hostname_label_for_testing()->GetText();
-                     }),
-                     string);
-  }
-
- private:
-  // TODO(https://crbug.com/423465927): Explore a better approach to make the
-  // existing tests run with the prewarm feature enabled.
-  std::unique_ptr<test::ScopedPrewarmFeatureList> prewarm_feature_list_;
-  webapps::AppId app_id_;
-  web_app::OsIntegrationTestOverrideImpl::BlockingRegistration
-      override_registration_;
-};
-
-// TODO(crbug.com/40776475): This test fails to pass on Mac with real app shims
-// working.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_AppNameIsDisplayedInsteadOfHostname \
-  DISABLED_AppNameIsDisplayedInsteadOfHostname
-#else
-#define MAYBE_AppNameIsDisplayedInsteadOfHostname \
-  AppNameIsDisplayedInsteadOfHostname
-#endif  // BUILDFLAG(IS_MAC)
-IN_PROC_BROWSER_TEST_F(
-    PageSpecificSiteDataDialogIsolatedWebAppInteractiveUiTest,
-    MAYBE_AppNameIsDisplayedInsteadOfHostname) {
-  BrowserWindowInterface* iwa_browser = InstallAndLaunchIsolatedWebApp();
-  RunTestSequenceInContext(
-      BrowserElements::From(iwa_browser)->GetContext(),
-      NavigateAndOpenDialog(iwa_browser,
-                            kPageSpecificSiteDataDialogFirstPartySection),
-      // Name the first row in the first-party section.
-      InAnyContext(NameChildView(kPageSpecificSiteDataDialogFirstPartySection,
-                                 kFirstPartyAllowedRow, 0u)),
-      // Verify no empty state label is present.
-      InAnyContext(
-          EnsureNotPresent(kPageSpecificSiteDataDialogEmptyStateLabel)),
-      // Verify the hostname label.
-      CheckHostnameLabel(kFirstPartyAllowedRow, u"Test App"));
 }
 

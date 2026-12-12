@@ -11,7 +11,6 @@
 #include "base/containers/span.h"
 #include "build/build_config.h"
 #include "chrome/browser/apps/app_service/web_contents_app_id_utils.h"
-#include "chrome/browser/glic/glic_tab_restore_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_restore.h"
 #include "chrome/browser/sessions/session_service_base.h"
@@ -20,7 +19,6 @@
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_activation_tracker.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
@@ -85,10 +83,6 @@ std::unique_ptr<WebContents> CreateRestoredTab(
                                             session_storage_namespace_map);
   apps::SetAppIdForWebContents(browser->GetProfile(), web_contents.get(),
                                extension_app_id);
-
-  glic::RestoreGlicStateFromExtraData(web_contents.get(), extra_data);
-  send_tab_to_self::SendTabToSelfActivationTracker::RestoreFromExtraData(
-      web_contents.get(), extra_data);
 
   std::vector<std::unique_ptr<NavigationEntry>> entries =
       ContentSerializedNavigationBuilder::ToNavigationEntries(
@@ -225,11 +219,11 @@ WebContents* AddRestoredTabImpl(std::unique_ptr<WebContents> web_contents,
     raw_web_contents->WasHidden();
   } else {
     const bool should_activate =
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
         // Activating a window on another space causes the system to switch to
         // that space. Since the session restore process shows and activates
         // windows itself, activating windows here should be safe to skip.
-        // Cautiously apply only to Windows and MacOS, for now
+        // Cautiously apply only to MacOS, for now
         // (https://crbug.com/40105184).
         !from_session_restore;
 #else

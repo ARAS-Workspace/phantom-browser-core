@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 
-#include "ash/constants/web_app_id_constants.h"
 #include "base/callback_list.h"
 #include "base/json/json_reader.h"
 #include "base/scoped_observation.h"
@@ -13,10 +12,6 @@
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
-#include "chrome/browser/glic/host/glic_features.mojom.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/policy/policy_test_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
@@ -30,11 +25,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model_test_utils.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
-#include "chrome/browser/web_applications/test/prevent_close_test_base.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/common/chrome_features.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/browser/browser_policy_connector_base.h"
@@ -45,7 +35,6 @@
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/ui_base_features.h"
@@ -57,126 +46,6 @@
 #endif
 
 using testing::_;
-
-namespace {
-constexpr char kCalculatorAppUrl[] = "https://calculator.apps.chrome/";
-
-constexpr char kPreventCloseEnabledForCalculator[] = R"([
-  {
-    "manifest_id": "https://calculator.apps.chrome/",
-    "run_on_os_login": "run_windowed",
-    "prevent_close_after_run_on_os_login": true
-  }
-])";
-
-constexpr char kCalculatorForceInstalled[] = R"([
-  {
-    "url": "https://calculator.apps.chrome/",
-    "default_launch_container": "window"
-  }
-])";
-
-#if BUILDFLAG(IS_CHROMEOS)
-constexpr bool kShouldPreventClose = true;
-#else
-constexpr bool kShouldPreventClose = false;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-}  // namespace
-
-class TabStripModelPreventCloseTest : public PreventCloseTestBase,
-                                      public TabStripModelObserver {
- public:
-  TabStripModelPreventCloseTest() = default;
-  explicit TabStripModelPreventCloseTest(const PreventCloseTestBase&) = delete;
-  TabStripModelPreventCloseTest& operator=(
-      const TabStripModelPreventCloseTest&) = delete;
-
-  // TabStripModelObserver:
-  MOCK_METHOD(void,
-              OnTabCloseCancelled,
-              (const tabs::TabInterface* tab),
-              (override));
-
- protected:
-  void ObserveBrowser(Browser* browser) {
-    browser_did_close_subscription_ =
-        browser->RegisterBrowserDidClose(base::BindRepeating(
-            [](TabStripModelPreventCloseTest* self, BrowserWindowInterface*) {
-              self->observer_.Reset();
-            },
-            base::Unretained(this)));
-    observer_.Observe(browser->tab_strip_model());
-  }
-
-  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
-  base::ScopedObservation<TabStripModel, TabStripModelPreventCloseTest>
-      observer_{this};
-  base::CallbackListSubscription browser_did_close_subscription_;
-};
-
-IN_PROC_BROWSER_TEST_F(TabStripModelPreventCloseTest,
-                       PreventCloseEnforedByPolicy) {
-  InstallPWA(GURL(kCalculatorAppUrl), ash::kCalculatorAppId);
-  SetPoliciesAndWaitUntilInstalled(ash::kCalculatorAppId,
-                                   kPreventCloseEnabledForCalculator,
-                                   kCalculatorForceInstalled);
-  Browser* const browser =
-      LaunchPWA(ash::kCalculatorAppId, /*launch_in_window=*/true);
-  ASSERT_TRUE(browser);
-
-  ObserveBrowser(browser);
-
-  TabStripModel* const tab_strip_model = browser->tab_strip_model();
-  EXPECT_EQ(1, tab_strip_model->count());
-  EXPECT_EQ(!kShouldPreventClose,
-            tab_strip_model->IsTabClosable(tab_strip_model->GetActiveTab()));
-
-  EXPECT_CALL(*this, OnTabCloseCancelled(_)).Times(kShouldPreventClose ? 1 : 0);
-
-  tab_strip_model->CloseAllTabs();
-  EXPECT_EQ(kShouldPreventClose ? 1 : 0, tab_strip_model->count());
-
-  if (kShouldPreventClose) {
-    ClearWebAppSettings();
-    EXPECT_TRUE(
-        tab_strip_model->IsTabClosable(tab_strip_model->GetActiveTab()));
-
-    tab_strip_model->CloseAllTabs();
-    EXPECT_EQ(0, tab_strip_model->count());
-  }
-}
-
-// TODO(b/321593065): enable this flaky test.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_PreventCloseEnforcedByPolicyTabbedAppShallBeClosable \
-  DISABLED_PreventCloseEnforcedByPolicyTabbedAppShallBeClosable
-#else
-#define MAYBE_PreventCloseEnforcedByPolicyTabbedAppShallBeClosable \
-  PreventCloseEnforcedByPolicyTabbedAppShallBeClosable
-#endif
-IN_PROC_BROWSER_TEST_F(
-    TabStripModelPreventCloseTest,
-    MAYBE_PreventCloseEnforcedByPolicyTabbedAppShallBeClosable) {
-  InstallPWA(GURL(kCalculatorAppUrl), ash::kCalculatorAppId);
-  SetPoliciesAndWaitUntilInstalled(ash::kCalculatorAppId,
-                                   kPreventCloseEnabledForCalculator,
-                                   kCalculatorForceInstalled);
-  Browser* const browser =
-      LaunchPWA(ash::kCalculatorAppId, /*launch_in_window=*/false);
-  ASSERT_TRUE(browser);
-
-  ObserveBrowser(browser);
-
-  TabStripModel* const tab_strip_model = browser->tab_strip_model();
-  EXPECT_NE(0, tab_strip_model->count());
-  EXPECT_TRUE(tab_strip_model->IsTabClosable(tab_strip_model->GetActiveTab()));
-
-  EXPECT_CALL(*this, OnTabCloseCancelled(_)).Times(0);
-
-  tab_strip_model->CloseAllTabs();
-  EXPECT_EQ(0, tab_strip_model->count());
-}
 
 class TabStripModelBrowserTest : public InProcessBrowserTest,
                                  public TabStripModelObserver {
@@ -482,11 +351,7 @@ IN_PROC_BROWSER_TEST_F(TabStripModelBrowserTest, CommandDuplicateSelected) {
 }
 
 // TODO(crbug.com/501991031): Fails on "chrome/ci/linux-chromeos-chrome".
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_TestCloseTabDuringMoveOperation \
-  DISABLED_TestCloseTabDuringMoveOperation
-// TODO(crbug.com/542347163): Re-enable test.
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_TestCloseTabDuringMoveOperation \
   DISABLED_TestCloseTabDuringMoveOperation
 #else

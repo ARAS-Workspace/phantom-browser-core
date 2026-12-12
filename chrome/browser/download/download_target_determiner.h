@@ -19,13 +19,7 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_path_reservation_tracker.h"
 #include "components/download/public/common/download_target_info.h"
-#include "components/safe_browsing/content/common/proto/download_file_types.pb.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "content/public/browser/download_manager_delegate.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/safe_browsing/android/safe_browsing_api_handler_util.h"  // nogncheck crbug.com/40147906
-#endif
 
 class Profile;
 class DownloadPrefs;
@@ -59,34 +53,8 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   //
   // |target_info| contains information about the paths, as well as other
   // information about the target.
-  //
-  // |target_info.danger_type| is set to MAYBE_DANGEROUS_CONTENT if the file
-  // type is handled by SafeBrowsing. However, if the SafeBrowsing service is
-  // unable to verify whether the file is safe or not, we are on our own. The
-  // value of |danger_level| indicates whether the download should be considered
-  // dangerous if SafeBrowsing returns an unknown verdict.
-  //
-  // Note that some downloads (e.g. "Save link as" on a link to a binary) would
-  // not be considered 'Dangerous' even if SafeBrowsing came back with an
-  // unknown verdict. So we can't always show a warning when SafeBrowsing fails.
-  //
-  // The value of |danger_level| should be interpreted as follows:
-  //
-  //   NOT_DANGEROUS : Unless flagged by SafeBrowsing, the file should be
-  //       considered safe.
-  //
-  //   ALLOW_ON_USER_GESTURE : If SafeBrowsing claims the file is safe, then the
-  //       file is safe. An UNKOWN verdict results in the file being marked as
-  //       DANGEROUS_FILE.
-  //
-  //   DANGEROUS : This type of file shouldn't be allowed to download without
-  //       any user action. Hence, if SafeBrowsing marks the file as SAFE, or
-  //       UNKNOWN, the file will still be considered a DANGEROUS_FILE. However,
-  //       SafeBrowsing may flag the file as being malicious, in which case the
-  //       malicious classification should take precedence.
-  using CompletionCallback = base::OnceCallback<void(
-      download::DownloadTargetInfo target_info,
-      safe_browsing::DownloadFileType::DangerLevel danger_level)>;
+  using CompletionCallback =
+      base::OnceCallback<void(download::DownloadTargetInfo target_info)>;
 
   DownloadTargetDeterminer(const DownloadTargetDeterminer&) = delete;
   DownloadTargetDeterminer& operator=(const DownloadTargetDeterminer&) = delete;
@@ -140,10 +108,6 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
     STATE_DETERMINE_LOCAL_PATH,
     STATE_DETERMINE_MIME_TYPE,
     STATE_CHECK_DOWNLOAD_URL,
-#if BUILDFLAG(IS_ANDROID)
-    STATE_CHECK_APP_VERIFICATION,
-#endif
-    STATE_CHECK_VISITED_REFERRER_BEFORE,
     STATE_DETERMINE_INTERMEDIATE_PATH,
     STATE_NONE,
   };
@@ -163,13 +127,6 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
 
     // Target determination is complete.
     COMPLETE
-  };
-
-  // Used with GetDangerLevel to indicate whether the user has visited the
-  // referrer URL for the download prior to today.
-  enum PriorVisitsToReferrer {
-    NO_VISITS_TO_REFERRER,
-    VISITED_REFERRER,
   };
 
   // Construct a DownloadTargetDeterminer object. Constraints on the arguments
@@ -246,11 +203,6 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   void RequestConfirmationDone(DownloadConfirmationResult result,
                                const ui::SelectedFileInfo& selected_file_info);
 
-#if BUILDFLAG(IS_ANDROID)
-  // Callback invoked after the incognito message has been accepted/rejected
-  // from the user.
-  void RequestIncognitoWarningConfirmationDone(bool accepted);
-#endif
   // Up until this point, the path that was used is considered to be a virtual
   // path. This step determines the local file system path corresponding to this
   // virtual path. The translation is done by invoking the DetermineLocalPath()
@@ -279,34 +231,13 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   // the MIME type can involve disk access, it is done in the blocking pool.
   void DetermineMimeTypeDone(const std::string& mime_type);
 
-  // Checks whether the downloaded URL is malicious. Invokes the
-  // DownloadProtectionService via the delegate.
+  // Checks whether the downloaded URL is malicious, via the delegate.
   // Next state:
-  // - STATE_CHECK_VISITED_REFERRER_BEFORE.
   Result DoCheckDownloadUrl();
 
   // Callback invoked after the delegate has checked the download URL. Sets the
   // danger type of the download to |danger_type|.
   void CheckDownloadUrlDone(download::DownloadDangerType danger_type);
-
-#if BUILDFLAG(IS_ANDROID)
-  // Checks if app verification by Google Play Protect is enabled.
-  Result DoCheckAppVerification();
-
-  // Callback invoked after checking if app verification is enabled.
-  void CheckAppVerificationDone(safe_browsing::VerifyAppsEnabledResult result);
-#endif
-
-  // Checks if the user has visited the referrer URL of the download prior to
-  // today. The actual check is only performed if it would be needed to
-  // determine the danger type of the download.
-  // Next state:
-  // - STATE_DETERMINE_INTERMEDIATE_PATH.
-  Result DoCheckVisitedReferrerBefore();
-
-  // Callback invoked after completion of history check for prior visits to
-  // referrer URL.
-  void CheckVisitedReferrerBeforeDone(bool visited_referrer_before);
 
   // Determines the intermediate path. Once this step completes, downloads
   // target determination is complete. The determination assumes that the
@@ -350,19 +281,6 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   // operation.
   bool HasPromptedForPath() const;
 
-  // Returns true if this download should show the "dangerous file" warning.
-  // Various factors are considered, such as the type of the file, whether a
-  // user action initiated the download, and whether the user has explicitly
-  // marked the file type as "auto open". Protected virtual for testing.
-  //
-  // If |require_explicit_consent| is non-null then the pointed bool will be set
-  // to true if the download requires explicit user consent.
-  safe_browsing::DownloadFileType::DangerLevel GetDangerLevel(
-      PriorVisitsToReferrer visits) const;
-
-  // Returns the timestamp of the last download bypass.
-  std::optional<base::Time> GetLastDownloadBypassTimestamp() const;
-
   // Generates the download file name based on information from URL, response
   // headers and sniffed mime type.
   base::FilePath GenerateFileName() const;
@@ -378,7 +296,6 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   download::DownloadPathReservationTracker::FilenameConflictAction
       conflict_action_;
   download::DownloadDangerType danger_type_;
-  safe_browsing::DownloadFileType::DangerLevel danger_level_;
   base::FilePath virtual_path_;
   base::FilePath local_path_;
   base::FilePath intermediate_path_;
@@ -389,13 +306,6 @@ class DownloadTargetDeterminer : public download::DownloadItem::Observer {
   std::string mime_type_;
   bool is_filetype_handled_safely_ = false;
   download::DownloadItem::InsecureDownloadStatus insecure_download_status_;
-#if BUILDFLAG(IS_ANDROID)
-  bool is_checking_dialog_confirmed_path_;
-  // Records whether app verification by Play Protect is enabled. When
-  // enabled, we suppress warning based only on the file type since Play
-  // Protect will give higher quality warnings.
-  bool is_app_verification_enabled_;
-#endif
 #if BUILDFLAG(IS_MAC)
   // A list of tags specified by the user to be set on the file upon the
   // completion of it being written to disk.

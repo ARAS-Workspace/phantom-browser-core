@@ -41,10 +41,6 @@ namespace content {
 class BrowserContext;
 }
 
-namespace webrtc_event_logging {
-class WebRtcEventLogManager;
-}  // namespace webrtc_event_logging
-
 // A delegate used by BrowsingDataRemover to delete data specific to Chrome
 // as the embedder.
 class ChromeBrowsingDataRemoverDelegate
@@ -79,21 +75,7 @@ class ChromeBrowsingDataRemoverDelegate
   void OnStartRemoving() override;
   void OnDoneRemoving() override;
 
-#if BUILDFLAG(IS_ANDROID)
-  void OverrideWebappRegistryForTesting(
-      std::unique_ptr<WebappRegistry> webapp_registry);
-#endif
-
-  using DomainReliabilityClearer = base::RepeatingCallback<void(
-      content::BrowsingDataFilterBuilder* filter_builder,
-      network::mojom::NetworkContext_DomainReliabilityClearMode,
-      network::mojom::NetworkContext::ClearDomainReliabilityCallback)>;
-  void OverrideDomainReliabilityClearerForTesting(
-      DomainReliabilityClearer clearer);
-
  private:
-  using WebRtcEventLogManager = webrtc_event_logging::WebRtcEventLogManager;
-
   // For debugging purposes. Please add new deletion tasks at the end.
   // This enum is recorded in a histogram, so don't change or reuse ids.
   // LINT.IfChange(TracingDataType)
@@ -107,7 +89,7 @@ class ChromeBrowsingDataRemoverDelegate
     kAutofillOrigins = 7,
     // kPluginData = 8, deprecated
     // kFlashLsoHelper = 9, deprecated
-    kDomainReliability = 10,
+    // kDomainReliability = 10, deprecated
     // kNetworkPredictor = 11, deprecated
     kWebrtcLogs = 12,
     kVideoDecodeHistory = 13,
@@ -146,9 +128,9 @@ class ChromeBrowsingDataRemoverDelegate
     kMediaDeviceSalts = 45,
     // See also kDisableAutoSigninForProfilePasswords.
     kDisableAutoSigninForAccountPasswords = 46,
-    kPrivateVerificationTokens = 47,
+    // kPrivateVerificationTokens = 47, deprecated
 
-    kMaxValue = kPrivateVerificationTokens,
+    kMaxValue = kDisableAutoSigninForAccountPasswords,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/history/enums.xml:ChromeBrowsingDataRemoverTasks)
 
@@ -170,12 +152,6 @@ class ChromeBrowsingDataRemoverDelegate
   // that calls OnTaskComplete(). The Remover is complete once all the closures
   // created by this method have been invoked.
   base::OnceClosure CreateTaskCompletionClosure(TracingDataType data_type);
-  // Like CreateTaskCompletionClosure(), but allows tracking success/failure of
-  // the task. If |success = false| is passed to the callback, |data_type_mask|
-  // will be added to |failed_data_types_|.
-  base::OnceCallback<void(bool /* success */)> CreateTaskCompletionCallback(
-      TracingDataType data_type,
-      uint64_t data_type_mask);
 
   // Same as CreateTaskCompletionClosure() but guarantees that
   // OnTaskComplete() is called if the task is dropped. That can typically
@@ -189,10 +165,6 @@ class ChromeBrowsingDataRemoverDelegate
   // A helper method that checks if time period is for "all time".
   bool IsForAllTime() const;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  void OnClearPlatformKeys(base::OnceClosure done, bool);
-#endif
-
 #if BUILDFLAG(ENABLE_PLUGINS)
   // Called when plugin data has been cleared. Invokes NotifyIfDone.
   void OnWaitableEventSignaled(base::OnceClosure done,
@@ -200,10 +172,6 @@ class ChromeBrowsingDataRemoverDelegate
 #endif
 
   std::unique_ptr<device::fido::PlatformCredentialStore> MakeCredentialStore();
-
-  // See `deferred_disable_passwords_auto_signin_cb_`.
-  void DisablePasswordsAutoSignin(
-      const base::RepeatingCallback<bool(const GURL&)>& url_filter);
 
   // The profile for which the data will be deleted.
   raw_ptr<Profile> profile_;
@@ -231,26 +199,8 @@ class ChromeBrowsingDataRemoverDelegate
   // are finished.
   base::CancelableOnceClosure slow_pending_tasks_closure_;
 
-  DomainReliabilityClearer domain_reliability_clearer_;
-
   // Used if we need to clear history.
   base::CancelableTaskTracker history_task_tracker_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // WebappRegistry makes calls across the JNI. In unit tests, the Java side is
-  // not initialised, so the registry must be mocked out.
-  std::unique_ptr<WebappRegistry> webapp_registry_;
-#endif
-
-  // PasswordStore::DisableAutoSignInForOrigins() is required when wiping
-  // DATA_TYPE_COOKIES, but that must be deferred until any password deletions
-  // have completed, to avoid resurrecting passwords (c.f. crbug.com/325323180).
-  // This field serves that: it'll be executed in OnTasksComplete() when all
-  // other tasks are done. Executing it adds to `pending_sub_tasks_` again.
-  // OnBrowsingDataRemoverDone() is only called after the (async) auto-signin
-  // disabling has completed.
-  // Note disabling auto sign-in is asynchronous.
-  base::OnceClosure deferred_disable_passwords_auto_signin_cb_;
 
   std::unique_ptr<device::fido::PlatformCredentialStore> credential_store_;
 

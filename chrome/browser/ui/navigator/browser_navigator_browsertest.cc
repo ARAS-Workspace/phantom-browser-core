@@ -49,7 +49,6 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/captive_portal/core/buildflags.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/omnibox/browser/tab_matcher.h"
 #include "components/policy/core/common/policy_pref_names.h"
@@ -79,15 +78,6 @@
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/display/screen_base.h"
-
-#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-#include "components/captive_portal/content/captive_portal_tab_helper.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/shell.h"
-#include "ui/display/test/display_manager_test_api.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
@@ -129,8 +119,7 @@ void ShowSettings(Browser* browser) {
 BrowserNavigatorTest::BrowserNavigatorTest() {
   scoped_feature_list_.InitWithFeatures(
       /*enabled_features*/ {features::kFileSystemAccessPersistentPermissions,
-                            omnibox::internal::kWebUIOmniboxPopup,
-                            omnibox::internal::kWebUIOmniboxAimPopup},
+                            omnibox::internal::kWebUIOmniboxPopup},
       /*disabled_features*/ {});
 }
 
@@ -186,16 +175,6 @@ Browser* BrowserNavigatorTest::CreateEmptyBrowserForType(Browser::Type type,
   Browser* browser =
       CreateBrowserWindow(
           BrowserWindowCreateParams(type, profile, /*from_user_gesture=*/true))
-          ->GetBrowserForMigrationOnly();
-  chrome::AddTabAt(browser, GURL(), -1, true);
-  return browser;
-}
-
-Browser* BrowserNavigatorTest::CreateEmptyBrowserForApp(Profile* profile) {
-  Browser* browser =
-      CreateBrowserWindow(BrowserWindowCreateParams::CreateForApp(
-                              "Test", /*trusted_source=*/false, gfx::Rect(),
-                              profile, /*user_gesture=*/true))
           ->GetBrowserForMigrationOnly();
   chrome::AddTabAt(browser, GURL(), -1, true);
   return browser;
@@ -592,39 +571,11 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest, Disposition_NewPopupFromPopup) {
 }
 
 // This test verifies that navigating with WindowOpenDisposition = NEW_POPUP
-// from an app frame results in a new Browser with TYPE_APP_POPUP.
-IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
-                       Disposition_NewPopupFromAppWindow) {
-  Browser* app_browser = CreateEmptyBrowserForApp(browser()->GetProfile());
-  NavigateParams params(MakeNavigateParams(app_browser));
-  params.disposition = WindowOpenDisposition::NEW_POPUP;
-  params.window_features.bounds = gfx::Rect(0, 0, 200, 200);
-  Navigate(&params);
-
-  // Navigate() should have opened a new TYPE_APP_POPUP window with no toolbar.
-  EXPECT_NE(app_browser, params.browser);
-  EXPECT_NE(browser(), params.browser);
-  EXPECT_EQ(params.browser->GetType(),
-            BrowserWindowInterface::Type::TYPE_APP_POPUP);
-  EXPECT_FALSE(BrowserWindow::FromBrowser(params.browser)->IsToolbarVisible());
-
-  // We should now have three windows, the app window, the app popup it created,
-  // and the original browser() provided by the framework.
-  EXPECT_EQ(3u, GlobalBrowserCollection::GetInstance()->GetSize());
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-  EXPECT_EQ(
-      1, app_browser->GetBrowserForMigrationOnly()->tab_strip_model()->count());
-  EXPECT_EQ(
-      1,
-      params.browser->GetBrowserForMigrationOnly()->tab_strip_model()->count());
-}
-
-// This test verifies that navigating with WindowOpenDisposition = NEW_POPUP
 // from an app popup results in a new Browser also of TYPE_APP_POPUP.
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest, Disposition_NewPopupFromAppPopup) {
-  Browser* app_browser = CreateEmptyBrowserForApp(browser()->GetProfile());
   // Open an app popup.
-  NavigateParams params1(MakeNavigateParams(app_browser));
+  NavigateParams params1(MakeNavigateParams());
+  params1.app_id = "extensionappid";
   params1.disposition = WindowOpenDisposition::NEW_POPUP;
   params1.window_features.bounds = gfx::Rect(0, 0, 200, 200);
   Navigate(&params1);
@@ -641,11 +592,10 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest, Disposition_NewPopupFromAppPopup) {
             BrowserWindowInterface::Type::TYPE_APP_POPUP);
   EXPECT_FALSE(BrowserWindow::FromBrowser(params2.browser)->IsToolbarVisible());
 
-  // We should now have four windows, the app window, the first app popup,
-  // the second app popup, and the original browser() provided by the framework.
-  EXPECT_EQ(4u, GlobalBrowserCollection::GetInstance()->GetSize());
+  // We should now have three windows, the first app popup, the second app
+  // popup, and the original browser() provided by the framework.
+  EXPECT_EQ(3u, GlobalBrowserCollection::GetInstance()->GetSize());
   EXPECT_EQ(1, browser()->tab_strip_model()->count());
-  EXPECT_EQ(1, app_browser->tab_strip_model()->count());
   EXPECT_EQ(1, params1.browser->GetBrowserForMigrationOnly()
                    ->tab_strip_model()
                    ->count());
@@ -701,32 +651,6 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest, Disposition_NewPopupTrusted) {
   EXPECT_TRUE(WindowFeatureController::From(params.browser)->IsTrustedSource());
   EXPECT_FALSE(BrowserWindow::FromBrowser(params.browser)->IsToolbarVisible());
 }
-
-#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-// This test verifies that navigating with WindowOpenDisposition = NEW_POPUP
-// and NavigateParams::CaptivePortalWindowType::kPopup results in a new
-// WebContents where is_captive_portal_window() is true.
-IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
-                       Disposition_NewPopupCaptivePortal) {
-  NavigateParams params(MakeNavigateParams());
-  params.disposition = WindowOpenDisposition::NEW_POPUP;
-  params.captive_portal_window_type =
-      captive_portal::CaptivePortalWindowType::kPopup;
-  params.window_features.bounds = gfx::Rect(0, 0, 200, 200);
-  // Wait for new popup to to load and gain focus.
-  ui_test_utils::NavigateToURL(&params);
-
-  // Navigate() should have opened a new popup window of TYPE_POPUP with a
-  // toolbar.
-  EXPECT_NE(browser(), params.browser);
-  EXPECT_EQ(params.browser->GetType(),
-            BrowserWindowInterface::Type::TYPE_POPUP);
-  EXPECT_TRUE(BrowserWindow::FromBrowser(params.browser)->IsToolbarVisible());
-  EXPECT_TRUE(captive_portal::CaptivePortalTabHelper::FromWebContents(
-                  params.navigated_or_inserted_contents)
-                  ->is_captive_portal_window());
-}
-#endif
 
 // This test verifies that navigating with WindowOpenDisposition = NEW_POPUP
 // and is_tab_modal_popup_deprecated = true results in a new WebContents that is
@@ -1189,48 +1113,6 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest, TargetContents_ForegroundTab) {
   EXPECT_EQ(2, browser()->tab_strip_model()->count());
 }
 
-#if BUILDFLAG(IS_WIN)
-// This tests adding a popup with a predefined WebContents.
-IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest, DISABLED_TargetContents_Popup) {
-  NavigateParams params(MakeNavigateParams());
-  params.disposition = WindowOpenDisposition::NEW_POPUP;
-  params.contents_to_insert = CreateWebContents(false);
-  params.window_features.bounds = gfx::Rect(10, 10, 500, 500);
-  Navigate(&params);
-
-  // Navigate() should have opened a new popup window.
-  EXPECT_NE(browser(), params.browser);
-  EXPECT_EQ(params.browser->GetType(),
-            BrowserWindowInterface::Type::TYPE_POPUP);
-  EXPECT_TRUE(BrowserWindow::FromBrowser(params.browser)->IsToolbarVisible());
-
-  // The web platform is weird. The window bounds specified in
-  // `params.window_features.bounds` are used as follows:
-  // - the origin is used to position the window
-  // - the size is used to size the WebContents of the window.
-  // As such the position of the resulting window will always match
-  // `params.window_features.bounds.origin()`, but its size will not. We need to
-  // match the size against the selected tab's view's container size.
-  // Only Windows positions the window according to
-  // `params.window_features.bounds.origin()` - on Mac the window is offset from
-  // the opener and on Linux it always opens at 0,0.
-  EXPECT_EQ(params.window_features.bounds.origin(),
-            params.browser->GetWindow()->GetRestoredBounds().origin());
-  // All platforms should respect size however provided width > 400 (Mac has a
-  // minimum window width of 400).
-  EXPECT_EQ(params.window_features.bounds.size(),
-            params.navigated_or_inserted_contents->GetContainerBounds().size());
-
-  // We should have two windows, the new popup and the browser() provided by the
-  // framework.
-  EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-  EXPECT_EQ(
-      1,
-      params.browser->GetBrowserForMigrationOnly()->tab_strip_model()->count());
-}
-#endif
-
 // This test checks that we can create WebContents with renderer process and
 // RenderFrame without navigating it.
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
@@ -1541,13 +1423,7 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
 }
 
 // This test makes sure a crashed singleton tab reloads from a new navigation.
-#if BUILDFLAG(IS_WIN)
-// TODO(crbug.com/477008551): Investigate this Windows timeout.
-#define MAYBE_NavigateToCrashedSingletonTab \
-  DISABLED_NavigateToCrashedSingletonTab
-#else
 #define MAYBE_NavigateToCrashedSingletonTab NavigateToCrashedSingletonTab
-#endif
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                        MAYBE_NavigateToCrashedSingletonTab) {
   const GURL singleton_url(GetContentSettingsURL());
@@ -1594,14 +1470,8 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
             browser()->tab_strip_model()->GetActiveWebContents()->GetURL());
 }
 
-// TODO(crbug.com/40107334): Timing out on linux-chromeos-dbg.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_NavigateFromBlankToOptionsInSameTab \
-  DISABLED_NavigateFromBlankToOptionsInSameTab
-#else
 #define MAYBE_NavigateFromBlankToOptionsInSameTab \
   NavigateFromBlankToOptionsInSameTab
-#endif
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                        MAYBE_NavigateFromBlankToOptionsInSameTab) {
   NavigateParams params(MakeNavigateParams());
@@ -1619,14 +1489,8 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
             browser()->tab_strip_model()->GetActiveWebContents()->GetURL());
 }
 
-// TODO(crbug.com/40107334): Timing out on linux-chromeos-dbg.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_NavigateFromNTPToOptionsInSameTab \
-  DISABLED_NavigateFromNTPToOptionsInSameTab
-#else
 #define MAYBE_NavigateFromNTPToOptionsInSameTab \
   NavigateFromNTPToOptionsInSameTab
-#endif
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                        MAYBE_NavigateFromNTPToOptionsInSameTab) {
   NavigateParams params(MakeNavigateParams());
@@ -1695,7 +1559,7 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
 
 // TODO(crbug.com/40166082): This is disabled for Mac OS due to flakiness.
 // TODO(crbug.com/40107334): Timing out on linux-chromeos-dbg.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_NavigateFromNTPToOptionsPageInSameTab \
   DISABLED_NavigateFromNTPToOptionsPageInSameTab
 #else
@@ -1730,7 +1594,6 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
             browser()->tab_strip_model()->GetActiveWebContents()->GetURL());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                        NavigateFromPageInfoToSiteSettingsInNewTab) {
   content::WebContents* web_contents =
@@ -1769,7 +1632,6 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                 ->GetActiveWebContents()
                 ->GetLastCommittedURL());
 }
-#endif
 
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                        NavigateFromOtherTabToSingletonOptions) {
@@ -1808,23 +1670,17 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
                                   ui::PAGE_TRANSITION_LINK);
     observer.Wait();
   }
-  Browser* app_browser =
-      CreateBrowserForApp("TestApp", browser()->GetProfile());
+  Browser* popup_browser = CreateBrowserForPopup(browser()->GetProfile());
 
   // This load should cause a window and tab switch.
-  ShowSingletonTab(app_browser, GetSettingsURL());
+  ShowSingletonTab(popup_browser, GetSettingsURL());
 
   EXPECT_EQ(2, browser()->tab_strip_model()->count());
   EXPECT_EQ(GetSettingsURL(),
             browser()->tab_strip_model()->GetActiveWebContents()->GetURL());
 }
 
-// TODO(crbug.com/40107334): Timing out on linux-chromeos-dbg.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_CloseSingletonTab DISABLED_CloseSingletonTab
-#else
 #define MAYBE_CloseSingletonTab CloseSingletonTab
-#endif
 IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest, MAYBE_CloseSingletonTab) {
   for (int i = 0; i < 2; ++i) {
     content::CreateAndLoadWebContentsObserver observer;
@@ -2262,12 +2118,10 @@ IN_PROC_BROWSER_TEST_F(BrowserNavigatorTest,
             std::string());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // This class extends the basic logic in display::ScreenBase to allow us to mock
 // the call to `GetDisplayNearestWindow`. This provides a way to ensure that the
 // opener window is on a specific display, since the display::ScreenBase
-// implementation only ever returns the primary display. This is not needed on
-// Ash since Ash uses DisplayManagerTestApi.
+// implementation only ever returns the primary display.
 class MockScreen : public display::ScreenBase {
  public:
   MockScreen() = default;
@@ -2291,24 +2145,12 @@ class MockScreen : public display::ScreenBase {
  private:
   std::optional<display::Display> display_nearest_window_;
 };
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-// Windows has assumptions that the screen is a ScreenWin, which causes a crash
-// when we inject the MockScreen.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_BrowserNavigatorTestWithMockScreen \
-  DISABLED_BrowserNavigatorTestWithMockScreen
-#else
 #define MAYBE_BrowserNavigatorTestWithMockScreen \
   BrowserNavigatorTestWithMockScreen
-#endif
 class MAYBE_BrowserNavigatorTestWithMockScreen : public BrowserNavigatorTest {
  public:
   void SetScreenInstance() override {
-#if BUILDFLAG(IS_CHROMEOS)
-    // Use the default. See `SetUpOnMainThread`.
-    BrowserNavigatorTest::SetScreenInstance();
-#else
     mock_screen_.Init();
     mock_screen_.display_list().AddDisplay({1, gfx::Rect(0, 0, 800, 700)},
                                            display::DisplayList::Type::PRIMARY);
@@ -2316,26 +2158,16 @@ class MAYBE_BrowserNavigatorTestWithMockScreen : public BrowserNavigatorTest {
         {2, gfx::Rect(800, 0, 800, 700)},
         display::DisplayList::Type::NOT_PRIMARY);
     ASSERT_EQ(2, display::Screen::Get()->GetNumDisplays());
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
   void SetUpOnMainThread() override {
-#if BUILDFLAG(IS_CHROMEOS)
-    // This has to happen later than `SetScreenInstance` as the Ash shell does
-    // not exist yet.
-    display::test::DisplayManagerTestApi(ash::Shell::Get()->display_manager())
-        .UpdateDisplay("0+0-800x700,800+0-800x700");
-    ASSERT_EQ(2, display::Screen::Get()->GetNumDisplays());
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
  protected:
   MockScreen& mock_screen() { return mock_screen_; }
 
  private:
   MockScreen mock_screen_;
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 };
 
 IN_PROC_BROWSER_TEST_F(MAYBE_BrowserNavigatorTestWithMockScreen,
@@ -2353,13 +2185,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_BrowserNavigatorTestWithMockScreen,
   auto display2 = display::Screen::Get()->GetAllDisplays()[1];
 
   {
-#if BUILDFLAG(IS_CHROMEOS)
-    // Put the opener on display 1.
-    browser()->GetWindow()->SetBounds(display1.work_area());
-#else
     // Make the MockScreen report the opener as being on display 1.
     mock_screen().set_display_nearest_window(display1);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
     // Ensure that the opener is on display 1.
     const auto opener_display = display::Screen::Get()->GetDisplayNearestWindow(
@@ -2387,13 +2214,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_BrowserNavigatorTestWithMockScreen,
   }
 
   {
-#if BUILDFLAG(IS_CHROMEOS)
-    // Put the opener on display 2.
-    browser()->GetWindow()->SetBounds(display2.work_area());
-#else
     // Make the MockScreen report the opener as being on display 2.
     mock_screen().set_display_nearest_window(display2);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
     // Ensure that the opener is on display 2.
     const auto opener_display = display::Screen::Get()->GetDisplayNearestWindow(

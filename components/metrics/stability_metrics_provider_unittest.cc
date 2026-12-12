@@ -37,13 +37,6 @@ TEST_F(StabilityMetricsProviderTest, ProvideStabilityMetrics) {
   SystemProfileProto system_profile;
   provider->ProvideStabilityMetrics(&system_profile);
 
-#if BUILDFLAG(IS_ANDROID)
-  // Initial log metrics: only expected if non-zero.
-  const SystemProfileProto_Stability& stability = system_profile.stability();
-  // The launch count field is used on Android only.
-  EXPECT_FALSE(stability.has_launch_count());
-#endif
-
   histogram_tester.ExpectBucketCount("Stability.Counts2",
                                      StabilityEventType::kLaunch, 0);
   histogram_tester.ExpectBucketCount("Stability.Counts2",
@@ -64,69 +57,11 @@ TEST_F(StabilityMetricsProviderTest, RecordStabilityMetrics) {
     SystemProfileProto system_profile;
     provider->ProvideStabilityMetrics(&system_profile);
 
-#if BUILDFLAG(IS_ANDROID)
-    // Initial log metrics: only expected if non-zero.
-    const SystemProfileProto_Stability& stability = system_profile.stability();
-    // The launch count field is populated only on Android.
-    EXPECT_EQ(1, stability.launch_count());
-#endif
-
     histogram_tester.ExpectBucketCount("Stability.Counts2",
                                        StabilityEventType::kLaunch, 1);
     histogram_tester.ExpectBucketCount("Stability.Counts2",
                                        StabilityEventType::kBrowserCrash, 1);
   }
 }
-
-#if BUILDFLAG(IS_WIN)
-namespace {
-
-class TestingStabilityMetricsProvider : public StabilityMetricsProvider {
- public:
-  TestingStabilityMetricsProvider(PrefService* local_state,
-                                  base::Time unclean_session_time)
-      : StabilityMetricsProvider(local_state),
-        unclean_session_time_(unclean_session_time) {}
-
-  bool IsUncleanSystemSession(base::Time last_live_timestamp) override {
-    return last_live_timestamp == unclean_session_time_;
-  }
-
- private:
-  const base::Time unclean_session_time_;
-};
-
-}  // namespace
-
-TEST_F(StabilityMetricsProviderTest, RecordSystemCrashMetrics) {
-  base::HistogramTester histogram_tester;
-  {
-    base::Time unclean_time = base::Time::Now();
-    TestingStabilityMetricsProvider recorder(&prefs_, unclean_time);
-
-    // Any crash with a last_live_timestamp equal to unclean_time will
-    // be logged as a system crash as per the implementation of
-    // TestingStabilityMetricsProvider, so this will log a system crash.
-    recorder.LogCrash(unclean_time);
-
-    // Record a crash with no system crash.
-    recorder.LogCrash(unclean_time - base::Minutes(1));
-  }
-
-  {
-    StabilityMetricsProvider stability_provider(&prefs_);
-    MetricsProvider* provider = &stability_provider;
-    SystemProfileProto system_profile;
-    provider->ProvideStabilityMetrics(&system_profile);
-
-    // Two crashes, one system crash.
-    histogram_tester.ExpectUniqueSample("Stability.Counts2",
-                                        StabilityEventType::kBrowserCrash, 2);
-    histogram_tester.ExpectTotalCount("Stability.Internals.SystemCrashCount",
-                                      1);
-  }
-}
-
-#endif
 
 }  // namespace metrics

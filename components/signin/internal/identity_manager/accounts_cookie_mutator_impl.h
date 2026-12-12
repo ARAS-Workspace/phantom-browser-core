@@ -10,7 +10,6 @@
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
-#include "build/build_config.h"
 #include "components/signin/internal/identity_manager/oauth_multilogin_helper.h"
 #include "components/signin/public/identity_manager/accounts_cookie_mutator.h"
 
@@ -54,10 +53,6 @@ class AccountsCookieMutatorImpl : public AccountsCookieMutator {
           set_accounts_in_cookies_completed_callback) override;
 
   void TriggerCookieJarUpdate() override;
-
-#if BUILDFLAG(IS_IOS)
-  void ForceTriggerOnCookieChange() override;
-#endif
 
   void LogOutAllAccounts(
       gaia::GaiaSource source,

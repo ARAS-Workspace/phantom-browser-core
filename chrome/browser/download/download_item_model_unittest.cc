@@ -34,7 +34,6 @@
 #include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_item_rename_handler.h"
 #include "components/download/public/common/mock_download_item.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/test/browser_task_environment.h"
@@ -43,23 +42,13 @@
 #include "ui/base/text/bytes_formatting.h"
 #include "ui/base/ui_base_features.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/strings/pattern.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "ui/views/vector_icons.h"
 
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-#include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
-#include "components/safe_browsing/core/common/proto/csd.pb.h"
-#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 using download::DownloadItem;
 using offline_items_collection::FailState;
-using safe_browsing::DownloadFileType;
 using ::testing::_;
 using ::testing::Mock;
 using ::testing::NiceMock;
@@ -67,10 +56,6 @@ using ::testing::Return;
 using ::testing::ReturnRef;
 using ::testing::ReturnRefOfCopy;
 using ::testing::SetArgPointee;
-
-#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-using TailoredVerdict = safe_browsing::ClientDownloadResponse::TailoredVerdict;
-#endif
 
 namespace {
 
@@ -258,13 +243,8 @@ TEST_F(DownloadItemModelTest, InterruptedStatus) {
     // Expected bubble status string. This will include the progress as well.
     std::u16string expected_bubble_status_msg;
 
-    // Most types of interrupted downloads have combination of icon and color
-    // that is not the same as "dangerous" or "suspicious" downloads.
-    DownloadUIModel::DangerUiPattern expected_danger_pattern =
-        DownloadUIModel::DangerUiPattern::kOther;
   } kTestCases[] = {
-      {download::DOWNLOAD_INTERRUPT_REASON_NONE, u"1/2 B", u"1/2 B • Resuming…",
-       DownloadUIModel::DangerUiPattern::kNormal},
+      {download::DOWNLOAD_INTERRUPT_REASON_NONE, u"1/2 B", u"1/2 B • Resuming…"},
       {download::DOWNLOAD_INTERRUPT_REASON_FILE_FAILED,
        u"Failed - Download error", u"Something went wrong"},
       {download::DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED,
@@ -339,10 +319,6 @@ TEST_F(DownloadItemModelTest, InterruptedStatus) {
 
     SetStatusTextBuilder(/*for_bubble=*/true);
     EXPECT_EQ(test_case.expected_bubble_status_msg, model().GetStatusText());
-
-#if !BUILDFLAG(IS_ANDROID)
-    EXPECT_EQ(model().GetDangerUiPattern(), test_case.expected_danger_pattern);
-#endif
   }
 }
 
@@ -512,10 +488,6 @@ TEST_F(DownloadItemModelTest, InProgressStatus) {
                   ? test_case.expected_status_msg
                   : test_case.expected_bubble_status_msg,
               base::UTF16ToUTF8(model().GetStatusText()));
-#if !BUILDFLAG(IS_ANDROID)
-    EXPECT_EQ(model().GetDangerUiPattern(),
-              DownloadUIModel::DangerUiPattern::kNormal);
-#endif
   }
 }
 
@@ -561,20 +533,7 @@ TEST_F(DownloadItemModelTest, CompletedStatus) {
     SetStatusTextBuilder(/*for_bubble=*/true);
     EXPECT_EQ(base::UTF16ToUTF8(model().GetStatusText()),
               test_case.expected_bubble_status_msg);
-#if !BUILDFLAG(IS_ANDROID)
-    EXPECT_EQ(model().GetDangerUiPattern(),
-              DownloadUIModel::DangerUiPattern::kNormal);
-#endif
   }
-
-  EXPECT_CALL(item(), GetDangerType())
-      .WillRepeatedly(Return(download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_SAFE));
-  EXPECT_EQ("2 B \xE2\x80\xA2 Scan is done",
-            base::UTF16ToUTF8(model().GetStatusText()));
-#if !BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(model().GetDangerUiPattern(),
-            DownloadUIModel::DangerUiPattern::kNormal);
-#endif
 
 #if BUILDFLAG(IS_MAC)
   EXPECT_EQ("Show in Finder", base::UTF16ToUTF8(model().GetShowInFolderText()));
@@ -602,94 +561,32 @@ TEST_F(DownloadItemModelTest, CompletedBubbleWarningStatusText) {
         .WillByDefault(Return(test_case.insecure_download_status));
     EXPECT_EQ(base::UTF16ToUTF8(model().GetStatusText()),
               test_case.expected_bubble_status_msg);
-#if !BUILDFLAG(IS_ANDROID)
-    EXPECT_EQ(model().GetDangerUiPattern(),
-              DownloadUIModel::DangerUiPattern::kSuspicious);
-#endif
   }
 
   const struct DangerTypeTestCase {
     download::DownloadDangerType danger_type;
     std::string expected_bubble_status_msg;
-    DownloadUIModel::DangerUiPattern expected_danger_pattern;
   } kDangerTypeTestCases[] = {
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT,
-       "Dangerous download blocked",
-       DownloadUIModel::DangerUiPattern::kDangerous},
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST,
-       "Dangerous download blocked",
-       DownloadUIModel::DangerUiPattern::kDangerous},
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE,
-       "Dangerous download blocked",
-       DownloadUIModel::DangerUiPattern::kDangerous},
-      {download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED,
-       "Dangerous download blocked",
-       DownloadUIModel::DangerUiPattern::kDangerous},
       {download::DOWNLOAD_DANGER_TYPE_BLOCKED_PASSWORD_PROTECTED,
-       "Blocked \xE2\x80\xA2 Encrypted",
-       DownloadUIModel::DangerUiPattern::kOther},
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL,
-       "Dangerous download blocked",
-       DownloadUIModel::DangerUiPattern::kDangerous},
+       "Blocked \xE2\x80\xA2 Encrypted"},
       {download::DOWNLOAD_DANGER_TYPE_BLOCKED_TOO_LARGE,
-       "Blocked \xE2\x80\xA2 Too big",
-       DownloadUIModel::DangerUiPattern::kOther},
+       "Blocked \xE2\x80\xA2 Too big"},
       {download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING,
-       "Sensitive content", DownloadUIModel::DangerUiPattern::kOther},
+       "Sensitive content"},
       {download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_BLOCK,
-       "Blocked by your organization",
-       DownloadUIModel::DangerUiPattern::kOther},
-      {download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING,
-       "Scan for malware \xE2\x80\xA2 Suspicious",
-       DownloadUIModel::DangerUiPattern::kSuspicious},
+       "Blocked by your organization"},
   };
   for (const auto& test_case : kDangerTypeTestCases) {
     SCOPED_TRACE(testing::Message()
                  << "Failed for danger type "
-                 << download::GetDownloadDangerTypeString(test_case.danger_type)
-                 << std::endl);
+                 << static_cast<int>(test_case.danger_type) << std::endl);
     SetupDownloadItemDefaults();
     ON_CALL(item(), GetDangerType())
         .WillByDefault(Return(test_case.danger_type));
     EXPECT_EQ(base::UTF16ToUTF8(model().GetStatusText()),
               test_case.expected_bubble_status_msg);
-#if !BUILDFLAG(IS_ANDROID)
-    EXPECT_EQ(model().GetDangerUiPattern(), test_case.expected_danger_pattern);
-#endif
   }
 }
-
-TEST_F(DownloadItemModelTest,
-       CompletedBubbleWarningStatusText_FiletypeWarning) {
-  SetupCompletedDownloadItem(base::Hours(1));
-  SetStatusTextBuilder(/*for_bubble=*/true);
-  SetupDownloadItemDefaults();
-  ON_CALL(item(), GetDangerType())
-      .WillByDefault(Return(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE));
-  EXPECT_EQ(base::UTF16ToUTF8(model().GetStatusText()),
-            "Unverified download blocked");
-#if !BUILDFLAG(IS_ANDROID)
-  EXPECT_EQ(model().GetDangerUiPattern(),
-            DownloadUIModel::DangerUiPattern::kSuspicious);
-#endif
-
-#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-  // It doesn't matter what the DownloadProtectionData is; just that it is
-  // present.
-  std::string token = "token";
-  safe_browsing::ClientDownloadResponse::Verdict verdict =
-      safe_browsing::ClientDownloadResponse::SAFE;
-  safe_browsing::ClientDownloadResponse::TailoredVerdict tailored_verdict;
-  safe_browsing::DownloadProtectionService::SetDownloadProtectionData(
-      &item(), token, verdict, tailored_verdict);
-
-  EXPECT_EQ(base::UTF16ToUTF8(model().GetStatusText()),
-            "Suspicious download blocked");
-#endif  // !BUILDFLAG(IS_ANDROID) &&
-        // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-}
-
-#if !BUILDFLAG(IS_ANDROID)
 
 TEST_F(DownloadItemModelTest, ShouldPreferOpeningInBrowser) {
   SetupDownloadItemDefaults();
@@ -703,31 +600,31 @@ TEST_F(DownloadItemModelTest, ShouldShowInBubble) {
   auto never = std::optional<base::Time>();
   auto two_mins_ago = base::Time::Now() - base::Minutes(2);
   auto ten_mins_ago = base::Time::Now() - base::Minutes(10);
-  auto dangerous_file = download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;
-  auto not_dangerous = download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS;
+  auto insecure_warn = DownloadItem::InsecureDownloadStatus::WARN;
+  auto safe = DownloadItem::InsecureDownloadStatus::SAFE;
 
   const struct TestCase {
     DownloadItem::DownloadState state;
-    download::DownloadDangerType danger_type;
+    DownloadItem::InsecureDownloadStatus insecure_download_status;
     std::optional<base::Time> shown_time;
     bool expected_should_show;
   } kTestCases[] = {
-      {in_progress, not_dangerous, two_mins_ago, true},
-      {in_progress, not_dangerous, ten_mins_ago, true},
-      {in_progress, dangerous_file, never, true},
-      {in_progress, dangerous_file, two_mins_ago, true},
-      {in_progress, dangerous_file, ten_mins_ago, false},
-      {canceled, dangerous_file, two_mins_ago, false},
-      {canceled, dangerous_file, ten_mins_ago, false},
-      {canceled, not_dangerous, two_mins_ago, true},
-      {canceled, not_dangerous, ten_mins_ago, true},
+      {in_progress, safe, two_mins_ago, true},
+      {in_progress, safe, ten_mins_ago, true},
+      {in_progress, insecure_warn, never, true},
+      {in_progress, insecure_warn, two_mins_ago, true},
+      {in_progress, insecure_warn, ten_mins_ago, false},
+      {canceled, insecure_warn, two_mins_ago, false},
+      {canceled, insecure_warn, ten_mins_ago, false},
+      {canceled, safe, two_mins_ago, true},
+      {canceled, safe, ten_mins_ago, true},
   };
 
   SetupDownloadItemDefaults();
   for (const auto& test_case : kTestCases) {
     EXPECT_CALL(item(), GetState()).WillRepeatedly(Return(test_case.state));
-    EXPECT_CALL(item(), GetDangerType())
-        .WillRepeatedly(Return(test_case.danger_type));
+    EXPECT_CALL(item(), GetInsecureDownloadStatus())
+        .WillRepeatedly(Return(test_case.insecure_download_status));
     model().SetEphemeralWarningUiShownTime(test_case.shown_time);
 
     EXPECT_EQ(test_case.expected_should_show, model().ShouldShowInBubble());
@@ -802,17 +699,6 @@ TEST_F(DownloadItemModelTest, ShouldShowInUi) {
   model().SetShouldShowInUi(false);
   EXPECT_FALSE(model().ShouldShowInUi());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-TEST_F(DownloadItemModelTest, DangerLevel) {
-  SetupDownloadItemDefaults();
-
-  // Default danger level is NOT_DANGEROUS.
-  EXPECT_EQ(DownloadFileType::NOT_DANGEROUS, model().GetDangerLevel());
-
-  model().SetDangerLevel(DownloadFileType::ALLOW_ON_USER_GESTURE);
-  EXPECT_EQ(DownloadFileType::ALLOW_ON_USER_GESTURE, model().GetDangerLevel());
-}
 
 TEST_F(DownloadItemModelTest, HasSupportedImageMimeType) {
   SetupDownloadItemDefaults();
@@ -846,12 +732,6 @@ TEST_F(DownloadItemModelTest, ShouldShowDropdown) {
   // verbose.
   download::DownloadDangerType safe =
       download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS;
-  download::DownloadDangerType dangerous_file =
-      download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;
-  download::DownloadDangerType dangerous_content =
-      download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT;
-  download::DownloadDangerType dangerous_account_compromise =
-      download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE;
   download::DownloadDangerType blocked_encrypted =
       download::DOWNLOAD_DANGER_TYPE_BLOCKED_PASSWORD_PROTECTED;
   download::DownloadDangerType blocked_too_large =
@@ -868,10 +748,6 @@ TEST_F(DownloadItemModelTest, ShouldShowDropdown) {
       //                                            .--- Is dangerous.
       // Download state         Danger type         |      .--- Expected result.
       {DownloadItem::COMPLETE,  safe,              false, true},
-      {DownloadItem::COMPLETE,  dangerous_file,    true,  false},
-      {DownloadItem::CANCELLED, dangerous_file,    true,  true},
-      {DownloadItem::COMPLETE,  dangerous_account_compromise, true, true},
-      {DownloadItem::COMPLETE,  dangerous_content, true,  true},
       {DownloadItem::COMPLETE,  blocked_encrypted, true,  false},
       {DownloadItem::COMPLETE,  blocked_too_large, true,  false},
       {DownloadItem::COMPLETE,  blocked_sensitive, true,  false},
@@ -902,68 +778,3 @@ TEST_F(DownloadItemModelTest, RenamingProgress) {
   EXPECT_EQ(6, model().GetCompletedBytes());
   EXPECT_EQ(60, model().PercentComplete());
 }
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-class DownloadItemModelTailoredWarningTest : public DownloadItemModelTest {
- public:
-  DownloadItemModelTailoredWarningTest() {
-    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  }
-
-  ~DownloadItemModelTailoredWarningTest() override = default;
-
- protected:
-  void SetupTailoredWarningForItem(
-      download::DownloadDangerType danger_type,
-      TailoredVerdict::TailoredVerdictType tailored_verdict_type) {
-    ON_CALL(item(), GetDangerType()).WillByDefault(Return(danger_type));
-    TailoredVerdict tailored_verdict;
-    tailored_verdict.set_tailored_verdict_type(tailored_verdict_type);
-    safe_browsing::DownloadProtectionService::SetDownloadProtectionData(
-        &item(), "token",
-        safe_browsing::ClientDownloadResponse::SAFE,  // placeholder
-        tailored_verdict);
-  }
-};
-
-TEST_F(DownloadItemModelTailoredWarningTest, GetTailoredWarningType) {
-  SetupDownloadItemDefaults();
-
-  const struct GetTailoredWarningTypeTestCase {
-    download::DownloadDangerType danger_type;
-    TailoredVerdict::TailoredVerdictType tailored_verdict_type;
-    DownloadUIModel::TailoredWarningType expected_warning_type;
-    DownloadUIModel::DangerUiPattern expected_danger_pattern;
-  } kShouldShowTailoredWarningTestCases[] = {
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE,
-       TailoredVerdict::COOKIE_THEFT,
-       DownloadUIModel::TailoredWarningType::kCookieTheft,
-       DownloadUIModel::DangerUiPattern::kDangerous},
-      {download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT,
-       TailoredVerdict::SUSPICIOUS_ARCHIVE,
-       DownloadUIModel::TailoredWarningType::kSuspiciousArchive,
-       DownloadUIModel::DangerUiPattern::kSuspicious},
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL,
-       TailoredVerdict::COOKIE_THEFT,
-       DownloadUIModel::TailoredWarningType::kNoTailoredWarning,
-       // This is dangerous despite kNoTailoredWarning, because the base
-       // danger_type is dangerous.
-       DownloadUIModel::DangerUiPattern::kDangerous},
-      {download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED,
-       TailoredVerdict::SUSPICIOUS_ARCHIVE,
-       DownloadUIModel::TailoredWarningType::kNoTailoredWarning,
-       DownloadUIModel::DangerUiPattern::kDangerous},
-  };
-  for (const auto& test_case : kShouldShowTailoredWarningTestCases) {
-    SCOPED_TRACE(::testing::Message()
-                 << "danger_type "
-                 << GetDownloadDangerTypeString(test_case.danger_type));
-    SetupTailoredWarningForItem(test_case.danger_type,
-                                test_case.tailored_verdict_type);
-    EXPECT_EQ(model().GetTailoredWarningType(),
-              test_case.expected_warning_type);
-    EXPECT_EQ(model().GetDangerUiPattern(), test_case.expected_danger_pattern);
-  }
-}
-
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)

@@ -49,9 +49,7 @@
 #define INITIALIZE_THREAD_DELEGATE_POSIX 0
 #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE)
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/profiler/core_unwinders.h"
-#endif
 
 #if ANDROID_ARM64_UNWINDING_SUPPORTED || ANDROID_CFI_UNWINDING_SUPPORTED
 #include <dlfcn.h>
@@ -260,11 +258,8 @@ struct FrameDetails {
 #endif
 };
 
-#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN) && defined(_WIN64) ||          \
-    ANDROID_ARM64_UNWINDING_SUPPORTED || ANDROID_CFI_UNWINDING_SUPPORTED || \
-    (BUILDFLAG(IS_CHROMEOS) &&                                              \
-     (defined(ARCH_CPU_X86_64) || defined(ARCH_CPU_ARM64))) ||              \
-    BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_APPLE) || ANDROID_ARM64_UNWINDING_SUPPORTED || \
+    ANDROID_CFI_UNWINDING_SUPPORTED || BUILDFLAG(IS_LINUX)
 // Returns whether stack sampling is supported on the current platform.
 bool IsStackSamplingSupported() {
   return base::StackSamplingProfiler::IsSupportedForCurrentPlatform();
@@ -384,12 +379,12 @@ void TracingSamplerProfiler::TracingProfileBuilder::WriteSampleToTrace(
     thread_descriptor->set_reference_timestamp_us(
         last_timestamp_.since_origin().InMicroseconds());
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_AIX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_AIX)
     if (base::GetCurrentProcId() != perfetto::Platform::GetCurrentProcessId()) {
       auto* chrome_thread = track_descriptor->set_chrome_thread();
       chrome_thread->set_is_sandboxed_tid(true);
     }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_AIX)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_AIX)
 
     TRACE_EVENT_INSTANT(TRACE_DISABLED_BY_DEFAULT("cpu_profiler"),
                         UnwinderTypeToString(unwinder_type_));
@@ -651,11 +646,8 @@ void TracingSamplerProfiler::RegisterDataSource() {
 
 // static
 bool TracingSamplerProfiler::IsStackUnwindingSupportedForTesting() {
-#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN) && defined(_WIN64) ||          \
-    ANDROID_ARM64_UNWINDING_SUPPORTED || ANDROID_CFI_UNWINDING_SUPPORTED || \
-    (BUILDFLAG(IS_CHROMEOS) &&                                              \
-     (defined(ARCH_CPU_X86_64) || defined(ARCH_CPU_ARM64))) ||              \
-    BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_APPLE) || ANDROID_ARM64_UNWINDING_SUPPORTED || \
+    ANDROID_CFI_UNWINDING_SUPPORTED || BUILDFLAG(IS_LINUX)
   return IsStackSamplingSupported();
 #else
   return false;
@@ -728,25 +720,7 @@ void TracingSamplerProfiler::StartTracing(
       should_enable_filtering, sample_callback_for_testing_);
 
   profile_builder_ = profile_builder.get();
-  // There is a dichotomy between stack samplers for Android and other
-  // platforms. While Android explicitly needs a factory to provide "core"
-  // unwinders, other platforms explicitly check that no such factory is
-  // provided.
-#if BUILDFLAG(IS_ANDROID)
-  base::StackSamplingProfiler::UnwindersFactory core_unwinders_factory;
-  if (core_unwinders_factory_function_) {
-    core_unwinders_factory = core_unwinders_factory_function_.Run();
-  }
-  if (core_unwinders_factory) {
-    if (unwinder_type_ == UnwinderType::kUnknown) {
-      unwinder_type_ = UnwinderType::kCustomAndroid;
-    }
-    profile_builder->SetUnwinderType(unwinder_type_);
-    profiler_ = std::make_unique<base::StackSamplingProfiler>(
-        sampled_thread_token_, params, std::move(profile_builder),
-        std::move(core_unwinders_factory));
-  }
-#else   // BUILDFLAG(IS_ANDROID)
+  // Explicitly check that no core unwinder factory is provided.
   if (unwinder_type_ == UnwinderType::kUnknown) {
     unwinder_type_ = UnwinderType::kDefault;
   }
@@ -754,7 +728,6 @@ void TracingSamplerProfiler::StartTracing(
   profiler_ = std::make_unique<base::StackSamplingProfiler>(
       sampled_thread_token_, params, std::move(profile_builder),
       base::CreateCoreUnwindersFactory());
-#endif  // BUILDFLAG(IS_ANDROID)
   if (profiler_ != nullptr) {
     if (aux_unwinder_factory_) {
       profiler_->AddAuxUnwinder(aux_unwinder_factory_.Run());

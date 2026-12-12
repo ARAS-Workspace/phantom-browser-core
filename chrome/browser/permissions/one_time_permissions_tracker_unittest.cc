@@ -70,15 +70,6 @@ class OneTimePermissionsTrackerTest : public ChromeRenderViewHostTestHarness {
   std::unique_ptr<OneTimePermissionsTracker> tracker_;
 };
 
-TEST_F(OneTimePermissionsTrackerTest, ShouldIgnoreOrigin_IsolatedWebApp) {
-  GURL isolated_web_app_url(
-      "isolated-app://"
-      "cpt62davrxj4yzauslsummydorzgy2kcnhbayaziceuqlzhaue7qaaic/");
-  url::Origin isolated_web_app_origin =
-      url::Origin::Create(isolated_web_app_url);
-  EXPECT_FALSE(tracker()->ShouldIgnoreOrigin(isolated_web_app_origin));
-}
-
 TEST_F(OneTimePermissionsTrackerTest, ShouldIgnoreOrigin_OpaqueOrigin) {
   url::Origin opaque_origin;
   ASSERT_TRUE(opaque_origin.opaque());
@@ -89,10 +80,6 @@ TEST_F(OneTimePermissionsTrackerTest, ShouldIgnoreOrigin_ChromePages) {
   GURL page_1("chrome://newtab/");
   url::Origin page_1_origin = url::Origin::Create(page_1);
   EXPECT_TRUE(tracker()->ShouldIgnoreOrigin(page_1_origin));
-
-  GURL page_2("chrome://new-tab-page/");
-  url::Origin page_2_origin = url::Origin::Create(page_2);
-  EXPECT_TRUE(tracker()->ShouldIgnoreOrigin(page_2_origin));
 }
 
 TEST_F(OneTimePermissionsTrackerTest, NotifyAfterShortTimeout) {

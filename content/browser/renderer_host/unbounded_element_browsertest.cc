@@ -42,29 +42,11 @@
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif
-
 namespace content {
 
 namespace {
 
-void SkipTestsForUnsupportedPlatforms() {
-#if BUILDFLAG(IS_IOS)
-  // TODO(crbug.com/508672616): Not yet implemented on iOS.
-  GTEST_SKIP();
-#elif BUILDFLAG(IS_ANDROID)
-  // if (base::android::android_info::sdk_int() <
-  //     base::android::android_info::SDK_VERSION_U) {
-  //   GTEST_SKIP()
-  //       << "Unbounded elements require Android U (API 34+ / Android 14+).";
-  // }
-
-  // TODO(crbug.com/544212552): Flaky/failing on Android.
-  GTEST_SKIP();
-#endif
-}
+void SkipTestsForUnsupportedPlatforms() {}
 
 }  // namespace
 
@@ -120,13 +102,6 @@ class UnboundedElementBrowserTestBase : public ContentBrowserTest {
       return tracker;
     }
     tracker->Add(native_window);
-#if BUILDFLAG(IS_WIN)
-    // Explicitly wait for the top-level window to be destroyed on windows, to
-    // avoid the test runner's leak detection check from failing.
-    if (native_window->parent()) {
-      tracker->Add(native_window->parent());
-    }
-#endif
     return tracker;
   }
 
@@ -323,12 +298,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, InputEventRoutingTouch) {
   EXPECT_EQ(50, EvalJs(primary_main_frame_host(), "window.__touch_y"));
 }
 
-// TODO(crbug.com/534380085): Flaky/failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_LightDismissEscKey DISABLED_LightDismissEscKey
-#else
 #define MAYBE_LightDismissEscKey LightDismissEscKey
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, MAYBE_LightDismissEscKey) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
   EXPECT_TRUE(NavigateToURL(shell(), url));
@@ -584,16 +554,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_GE(popup_bounds.height(), 90);
 }
 
-// Mouse events are not routed through UnboundedSurfaceWindow on Android, as
-// native touch/pointer events are handled by the regular Android View
-// hierarchy.
-// TODO(crbug.com/508672616): Not yet working on ChromeOS due to Aura/Ash
-// popup container positioning and coordinate conversion issues.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_PopupInputEventRouting DISABLED_PopupInputEventRouting
-#else
 #define MAYBE_PopupInputEventRouting PopupInputEventRouting
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                        MAYBE_PopupInputEventRouting) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
@@ -639,18 +600,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
             EvalJs(primary_main_frame_host(), "window.__mouse_y"));
 }
 
-// Mouse events are not routed through UnboundedSurfaceWindow on Android, as
-// native touch/pointer events are handled by the regular Android View
-// hierarchy.
-// TODO(crbug.com/508672616): Not yet working on ChromeOS due to Aura/Ash
-// popup container positioning and coordinate conversion issues.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_PopupOutsideViewportInputEventRouting \
-  DISABLED_PopupOutsideViewportInputEventRouting
-#else
 #define MAYBE_PopupOutsideViewportInputEventRouting \
   PopupOutsideViewportInputEventRouting
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                        MAYBE_PopupOutsideViewportInputEventRouting) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
@@ -744,16 +695,7 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_EQ(370, EvalJs(primary_main_frame_host(), "window.__mouse_y"));
 }
 
-// Mouse events are not routed through UnboundedSurfaceWindow on Android, as
-// native touch/pointer events are handled by the regular Android View
-// hierarchy.
-// TODO(crbug.com/508672616): Not yet working on ChromeOS due to Aura/Ash
-// popup container positioning and coordinate conversion issues.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_IframeClickEventRouting DISABLED_IframeClickEventRouting
-#else
 #define MAYBE_IframeClickEventRouting IframeClickEventRouting
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                        MAYBE_IframeClickEventRouting) {
   GURL url(embedded_test_server()->GetURL("/page_with_iframe.html"));
@@ -899,14 +841,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest, DynamicBoundsSync) {
   }
 }
 
-// TODO(crbug.com/534380085): Flaky/failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_NestedChildBoundsExpansionTriggersRedraw \
-  DISABLED_NestedChildBoundsExpansionTriggersRedraw
-#else
 #define MAYBE_NestedChildBoundsExpansionTriggersRedraw \
   NestedChildBoundsExpansionTriggersRedraw
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                        MAYBE_NestedChildBoundsExpansionTriggersRedraw) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
@@ -951,14 +887,8 @@ IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
   EXPECT_EQ(200, window->GetBounds().width());
 }
 
-// TODO(crbug.com/534380085): Flaky/failing on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_AnimatedChildWithBoxShadowSubmitsFrame \
-  DISABLED_AnimatedChildWithBoxShadowSubmitsFrame
-#else
 #define MAYBE_AnimatedChildWithBoxShadowSubmitsFrame \
   AnimatedChildWithBoxShadowSubmitsFrame
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementBrowserTest,
                        MAYBE_AnimatedChildWithBoxShadowSubmitsFrame) {
   GURL url(embedded_test_server()->GetURL("/title1.html"));
@@ -1331,11 +1261,7 @@ class UnboundedElementPermutationBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-#if BUILDFLAG(IS_IOS)
-#define MAYBE_CheckPermutation DISABLED_CheckPermutation
-#else
 #define MAYBE_CheckPermutation CheckPermutation
-#endif
 IN_PROC_BROWSER_TEST_P(UnboundedElementPermutationBrowserTest,
                        MAYBE_CheckPermutation) {
   const auto& params = GetParam();

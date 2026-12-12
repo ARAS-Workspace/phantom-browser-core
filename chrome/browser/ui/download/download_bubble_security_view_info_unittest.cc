@@ -4,21 +4,16 @@
 
 #include "chrome/browser/ui/download/download_bubble_security_view_info.h"
 
-#include "base/strings/pattern.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/download/download_item_model.h"
 #include "chrome/browser/download/download_ui_model.h"
-#include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/download/public/common/mock_download_item.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
-#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/test/browser_task_environment.h"
@@ -28,7 +23,6 @@
 #include "ui/views/vector_icons.h"
 
 using DownloadUIModelPtr = DownloadUIModel::DownloadUIModelPtr;
-using TailoredVerdict = safe_browsing::ClientDownloadResponse::TailoredVerdict;
 using download::DownloadItem;
 using ::testing::NiceMock;
 using ::testing::Return;
@@ -53,8 +47,6 @@ class DownloadBubbleSecurityViewInfoTest
 
   NiceMock<download::MockDownloadItem>& item() { return *item_; }
   DownloadBubbleSecurityViewInfo& info() { return *info_; }
-  Profile* profile() { return &profile_; }
-  TestingProfile& testing_profile() { return profile_; }
 
   void RefreshInfo() { info_->PopulateForDownload(item_.get()); }
 
@@ -88,44 +80,14 @@ TEST_F(DownloadBubbleSecurityViewInfoTest, DangerousWarningInfo) {
     std::optional<DownloadCommands::Command> primary_button_command;
     std::vector<DownloadCommands::Command> subpage_button_commands;
   } kDangerTypeTestCases[] = {
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
-       std::nullopt,
-       {DownloadCommands::Command::DISCARD, DownloadCommands::Command::KEEP}},
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT,
-       std::nullopt,
-       {DownloadCommands::Command::DISCARD}},
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST,
-       std::nullopt,
-       {DownloadCommands::Command::DISCARD}},
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE,
-       std::nullopt,
-       {DownloadCommands::Command::DISCARD}},
-      {download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED,
-       std::nullopt,
-       {DownloadCommands::Command::DISCARD}},
-      {download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL,
-       std::nullopt,
-       {DownloadCommands::Command::DISCARD}},
       {download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING,
        DownloadCommands::Command::DISCARD,
        {DownloadCommands::Command::DISCARD, DownloadCommands::Command::KEEP}},
-      {download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT,
-       std::nullopt,
-       {DownloadCommands::Command::DISCARD, DownloadCommands::Command::KEEP}},
-      {download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING,
-       std::nullopt,
-       {DownloadCommands::Command::DEEP_SCAN,
-        DownloadCommands::Command::BYPASS_DEEP_SCANNING}},
-      {download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING,
-       std::nullopt,
-       {DownloadCommands::Command::DISCARD,
-        DownloadCommands::Command::CANCEL_DEEP_SCAN}},
   };
   for (const auto& test_case : kDangerTypeTestCases) {
     SCOPED_TRACE(testing::Message()
                  << "Failed for danger type "
-                 << download::GetDownloadDangerTypeString(test_case.danger_type)
-                 << std::endl);
+                 << static_cast<int>(test_case.danger_type) << std::endl);
     ON_CALL(item(), GetDangerType())
         .WillByDefault(Return(test_case.danger_type));
     RefreshInfo();
@@ -239,204 +201,6 @@ TEST_F(DownloadBubbleSecurityViewInfoTestGM3, InterruptedInfo) {
       EXPECT_EQ(test_case.expected_icon_model_override,
                 info().icon_model_override());
       EXPECT_EQ(kColorDownloadItemIconDangerous, info().secondary_color());
-      EXPECT_FALSE(info().has_progress_bar());
     }
   }
 }
-
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-// Test file type warning where verdict was obtained.
-TEST_F(DownloadBubbleSecurityViewInfoTest,
-       FileTypeWarning_HasSafeBrowsingVerdict) {
-  EXPECT_CALL(item(), GetState())
-      .WillRepeatedly(Return(DownloadItem::IN_PROGRESS));
-
-  for (auto sb_state : {safe_browsing::SafeBrowsingState::STANDARD_PROTECTION,
-                        safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION,
-                        // This can happen if the user subsequently turned off
-                        // SB after verdict was obtained.
-                        safe_browsing::SafeBrowsingState::NO_SAFE_BROWSING}) {
-    SetSafeBrowsingState(profile()->GetPrefs(), sb_state);
-    EXPECT_CALL(item(), GetDangerType())
-        .WillRepeatedly(Return(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE));
-    safe_browsing::DownloadProtectionService::SetDownloadProtectionData(
-        &item(), "token", safe_browsing::ClientDownloadResponse::DANGEROUS,
-        safe_browsing::ClientDownloadResponse::TailoredVerdict());
-    RefreshInfo();
-
-    // Subpage warning
-    EXPECT_TRUE(info().HasSubpage());
-    EXPECT_TRUE(base::MatchPattern(info().warning_summary(),
-                                   u"*file type isn't commonly downloaded*"));
-    // Primary subpage button.
-    ASSERT_TRUE(info().has_primary_button());
-    EXPECT_EQ(info().primary_button().command, DownloadCommands::DISCARD);
-    EXPECT_EQ(info().primary_button().label, u"Delete from history");
-    // Secondary subpage button. File is described as "suspicious".
-    EXPECT_EQ(info().secondary_button().command, DownloadCommands::KEEP);
-    EXPECT_EQ(info().secondary_button().label, u"Download suspicious file");
-    // Learn more link.
-    EXPECT_TRUE(info().learn_more_link().has_value());
-    EXPECT_TRUE(
-        base::MatchPattern(info().learn_more_link()->label_and_link_text,
-                           u"Learn why * blocks some downloads"));
-  }
-}
-
-// Test file type warning where SB is on but no SB verdict was obtained.
-TEST_F(DownloadBubbleSecurityViewInfoTest,
-       FileTypeWarning_SafeBrowsingOn_NoVerdict) {
-  EXPECT_CALL(item(), GetState())
-      .WillRepeatedly(Return(DownloadItem::IN_PROGRESS));
-  for (auto sb_state :
-       {safe_browsing::SafeBrowsingState::STANDARD_PROTECTION,
-        safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION}) {
-    SetSafeBrowsingState(profile()->GetPrefs(), sb_state);
-    EXPECT_CALL(item(), GetDangerType())
-        .WillRepeatedly(Return(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE));
-
-    RefreshInfo();
-
-    // Subpage warning
-    EXPECT_TRUE(info().HasSubpage());
-    EXPECT_TRUE(base::MatchPattern(info().warning_summary(),
-                                   u"*file type isn't commonly downloaded*"));
-    // Suspicious pattern has 2 buttons on the subpage.
-    // Primary subpage button.
-    ASSERT_TRUE(info().has_primary_button());
-    EXPECT_EQ(info().primary_button().command, DownloadCommands::DISCARD);
-    EXPECT_EQ(info().primary_button().label, u"Delete from history");
-    // Secondary subpage button. File is described as "unverified".
-    ASSERT_TRUE(info().has_secondary_button());
-    EXPECT_EQ(info().secondary_button().command, DownloadCommands::KEEP);
-    EXPECT_EQ(info().secondary_button().label, u"Download unverified file");
-    // Learn more link.
-    EXPECT_TRUE(info().learn_more_link().has_value());
-    EXPECT_TRUE(
-        base::MatchPattern(info().learn_more_link()->label_and_link_text,
-                           u"Learn why * blocks some downloads"));
-  }
-}
-
-// Test file type warning where SB is disabled by pref and can be turned on.
-TEST_F(DownloadBubbleSecurityViewInfoTest,
-       FileTypeWarning_NoSafeBrowsing_DisabledByPref) {
-  EXPECT_CALL(item(), GetState())
-      .WillRepeatedly(Return(DownloadItem::IN_PROGRESS));
-  SetSafeBrowsingState(profile()->GetPrefs(),
-                       safe_browsing::SafeBrowsingState::NO_SAFE_BROWSING);
-  EXPECT_CALL(item(), GetDangerType())
-      .WillRepeatedly(Return(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE));
-
-  RefreshInfo();
-
-  // Subpage warning
-  EXPECT_TRUE(info().HasSubpage());
-  EXPECT_TRUE(base::MatchPattern(info().warning_summary(),
-                                 u"*file can't be verified*"));
-  // Suspicious pattern has 2 buttons on the subpage.
-  // Primary subpage button.
-  ASSERT_TRUE(info().has_primary_button());
-  EXPECT_EQ(info().primary_button().command, DownloadCommands::DISCARD);
-  EXPECT_EQ(info().primary_button().label, u"Delete from history");
-  // Secondary subpage button. File is described as "unverified".
-  ASSERT_TRUE(info().has_secondary_button());
-  EXPECT_EQ(info().secondary_button().command, DownloadCommands::KEEP);
-  EXPECT_EQ(info().secondary_button().label, u"Download unverified file");
-  // Learn more link.
-  EXPECT_TRUE(info().learn_more_link().has_value());
-  EXPECT_TRUE(base::MatchPattern(info().learn_more_link()->label_and_link_text,
-                                 u"Turn on Safe Browsing to *"));
-}
-
-// Test file type warning where SB is disabled by enterprise controls and cannot
-// be turned on.
-TEST_F(DownloadBubbleSecurityViewInfoTest,
-       FileTypeWarning_NoSafeBrowsing_DisabledManaged) {
-  EXPECT_CALL(item(), GetState())
-      .WillRepeatedly(Return(DownloadItem::IN_PROGRESS));
-  SetSafeBrowsingState(profile()->GetPrefs(),
-                       safe_browsing::SafeBrowsingState::NO_SAFE_BROWSING);
-  testing_profile().GetTestingPrefService()->SetManagedPref(
-      prefs::kSafeBrowsingEnabled, std::make_unique<base::Value>(false));
-  EXPECT_CALL(item(), GetDangerType())
-      .WillRepeatedly(Return(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE));
-
-  RefreshInfo();
-
-  // Subpage warning
-  EXPECT_TRUE(info().HasSubpage());
-  EXPECT_TRUE(base::MatchPattern(info().warning_summary(),
-                                 u"*file can't be verified*"));
-  // Suspicious pattern has 2 buttons on the subpage.
-  // Primary subpage button.
-  ASSERT_TRUE(info().has_primary_button());
-  EXPECT_EQ(info().primary_button().command, DownloadCommands::DISCARD);
-  EXPECT_EQ(info().primary_button().label, u"Delete from history");
-  // Secondary subpage button. File is described as "unverified".
-  ASSERT_TRUE(info().has_secondary_button());
-  EXPECT_EQ(info().secondary_button().command, DownloadCommands::KEEP);
-  EXPECT_EQ(info().secondary_button().label, u"Download unverified file");
-  // There is no learn more link because the user cannot turn on SB.
-  EXPECT_FALSE(info().learn_more_link().has_value());
-}
-#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-class DownloadBubbleSecurityViewInfoTailoredWarningTest
-    : public DownloadBubbleSecurityViewInfoTest {
- public:
-  DownloadBubbleSecurityViewInfoTailoredWarningTest() {
-    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  }
-
-  ~DownloadBubbleSecurityViewInfoTailoredWarningTest() override = default;
-
- protected:
-  void SetupTailoredWarningForItem(
-      download::DownloadDangerType danger_type,
-      TailoredVerdict::TailoredVerdictType tailored_verdict_type) {
-    ON_CALL(item(), GetDangerType()).WillByDefault(Return(danger_type));
-    TailoredVerdict tailored_verdict;
-    tailored_verdict.set_tailored_verdict_type(tailored_verdict_type);
-    safe_browsing::DownloadProtectionService::SetDownloadProtectionData(
-        &item(), "token",
-        safe_browsing::ClientDownloadResponse::SAFE,  // placeholder
-        tailored_verdict);
-  }
-};
-
-TEST_F(DownloadBubbleSecurityViewInfoTailoredWarningTest,
-       GetInfoForTailoredWarning_CookieTheft) {
-  SetupTailoredWarningForItem(
-      download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE,
-      TailoredVerdict::COOKIE_THEFT);
-  RefreshInfo();
-
-  ASSERT_TRUE(info().has_primary_button());
-  EXPECT_FALSE(info().has_secondary_button());
-  EXPECT_EQ(info().primary_button().command,
-            DownloadCommands::Command::DISCARD);
-  EXPECT_TRUE(info().primary_button().is_prominent);
-  EXPECT_EQ(info().warning_summary(),
-            u"This file can harm your personal and social network accounts");
-}
-
-TEST_F(DownloadBubbleSecurityViewInfoTailoredWarningTest,
-       GetInfoForTailoredWarning_SuspiciousArchive) {
-  SetupTailoredWarningForItem(download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT,
-                              TailoredVerdict::SUSPICIOUS_ARCHIVE);
-  RefreshInfo();
-
-  ASSERT_TRUE(info().has_primary_button());
-  EXPECT_EQ(info().primary_button().command,
-            DownloadCommands::Command::DISCARD);
-  EXPECT_TRUE(info().primary_button().is_prominent);
-
-  ASSERT_TRUE(info().has_secondary_button());
-  EXPECT_EQ(info().secondary_button().command, DownloadCommands::Command::KEEP);
-  EXPECT_FALSE(info().secondary_button().is_prominent);
-  EXPECT_EQ(info().warning_summary(),
-            u"This archive file includes other files that may hide malware");
-}
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)

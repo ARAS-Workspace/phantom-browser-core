@@ -33,8 +33,8 @@
 #include "components/custom_handlers/register_protocol_handler_permission_request.h"
 #include "components/permissions/constants.h"
 #include "components/permissions/permission_request.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/permission_util.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/permissions/test/mock_permission_ui_selector.h"
@@ -256,13 +256,8 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
 }
 
 // crbug.com/41474037
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ActiveTabClosedAfterRendererCrashesWithPendingPermissionRequest \
-  DISABLED_ActiveTabClosedAfterRendererCrashesWithPendingPermissionRequest
-#else
 #define MAYBE_ActiveTabClosedAfterRendererCrashesWithPendingPermissionRequest \
   ActiveTabClosedAfterRendererCrashesWithPendingPermissionRequest
-#endif
 // Regression test for https://crbug.com/40614480.
 IN_PROC_BROWSER_TEST_F(
     PermissionPromptBubbleBaseViewBrowserTest,
@@ -353,34 +348,6 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
                        InvokeUi_multiple) {
   ShowAndVerifyUi();
 }
-
-IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
-                       OpenHelpCenterLinkInNewTab) {
-  ShowUi("storage_access");
-
-  // Get link widget from the prompt.
-  views::Widget* prompt = GetTestApi().GetPromptWindow();
-  ASSERT_TRUE(prompt);
-  auto* label_with_link =
-      static_cast<views::StyledLabel*>(prompt->GetRootView()->GetViewByID(
-          permissions::PermissionPromptViewID::VIEW_ID_PERMISSION_PROMPT_LINK));
-  ASSERT_TRUE(label_with_link);
-
-  // Click on the help center link and check that it opens on a new tab.
-  content::WebContentsAddedObserver new_tab_observer;
-  label_with_link->ClickFirstLinkForTesting();
-  GURL url = GURL(permissions::kEmbeddedContentHelpCenterURL);
-
-  EXPECT_EQ(new_tab_observer.GetWebContents()->GetVisibleURL(), url);
-}
-
-// ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER is ChromeOS only.
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
-                       InvokeUi_protected_media) {
-  ShowAndVerifyUi();
-}
-#endif
 
 // Test that the quiet prompt disposition returns the same value when permission
 // is not considered abusive (currently only applicable for Notifications) vs.
@@ -607,45 +574,44 @@ IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(PermissionPromptBubbleBaseViewBrowserTest,
-                       QuietChipIsShownForAbusiveRequests) {
-  for (QuietUiReason reason : {QuietUiReason::kTriggeredByCrowdDeny,
-                               QuietUiReason::kTriggeredDueToAbusiveRequests,
-                               QuietUiReason::kTriggeredDueToAbusiveContent}) {
-    SetCannedUiDecision(
-        Decision::UseQuietUi(reason, Decision::ShowNoWarning()));
+                       QuietChipIsShownForQuietRequests) {
+  base::HistogramTester histogram_tester;
+  SetCannedUiDecision(Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs));
 
-    ShowUi("camera");
+  ShowUi("camera");
 
-    EXPECT_EQ(GetTestApi()
-                  .manager()
-                  ->current_request_prompt_disposition_for_testing(),
-              permissions::PermissionPromptDisposition::
-                  LOCATION_BAR_LEFT_CHIP_AUTO_BUBBLE);
+  EXPECT_EQ(
+      GetTestApi().manager()->current_request_prompt_disposition_for_testing(),
+      permissions::PermissionPromptDisposition::
+          LOCATION_BAR_LEFT_CHIP_AUTO_BUBBLE);
 
-    GetTestApi().manager()->Accept(/*prompt_options=*/std::monostate());
-    base::RunLoop().RunUntilIdle();
+  GetTestApi().manager()->Accept(/*prompt_options=*/std::monostate());
+  base::RunLoop().RunUntilIdle();
 
-    ShowUi("geolocation");
+  ShowUi("geolocation");
 
-    EXPECT_EQ(GetTestApi()
-                  .manager()
-                  ->current_request_prompt_disposition_for_testing(),
-              permissions::PermissionPromptDisposition::
-                  LOCATION_BAR_LEFT_QUIET_ABUSIVE_CHIP);
+  EXPECT_EQ(
+      GetTestApi().manager()->current_request_prompt_disposition_for_testing(),
+      permissions::PermissionPromptDisposition::LOCATION_BAR_LEFT_QUIET_CHIP);
 
-    GetTestApi().manager()->Accept(/*prompt_options=*/std::monostate());
-    base::RunLoop().RunUntilIdle();
+  GetTestApi().manager()->Accept(/*prompt_options=*/std::monostate());
+  base::RunLoop().RunUntilIdle();
 
-    ShowUi("notifications");
+  ShowUi("notifications");
 
-    // Quiet Chip is enabled, that means a quiet chip will be shown even if the
-    // Chip experiment is disabled.
-    EXPECT_EQ(GetTestApi()
-                  .manager()
-                  ->current_request_prompt_disposition_for_testing(),
-              permissions::PermissionPromptDisposition::
-                  LOCATION_BAR_LEFT_QUIET_ABUSIVE_CHIP);
-  }
+  // Quiet Chip is enabled, that means a quiet chip will be shown even if the
+  // Chip experiment is disabled.
+  EXPECT_EQ(
+      GetTestApi().manager()->current_request_prompt_disposition_for_testing(),
+      permissions::PermissionPromptDisposition::LOCATION_BAR_LEFT_QUIET_CHIP);
+
+  GetTestApi().manager()->Accept(/*prompt_options=*/std::monostate());
+  base::RunLoop().RunUntilIdle();
+
+  histogram_tester.ExpectBucketCount(
+      "Permissions.Prompt.Notifications.LocationBarLeftQuietChip.Accepted."
+      "DidClickManage",
+      false, 1);
 }
 
 class LongOriginPermissionPromptBubbleBaseViewBrowserTest

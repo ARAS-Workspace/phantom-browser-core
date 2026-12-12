@@ -25,7 +25,6 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
-#include "chrome/browser/profiles/batch_upload/batch_upload_service_test_helper.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
@@ -62,8 +61,6 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/browser/ui/waap/initial_web_ui_manager.h"
-#include "chrome/browser/webauthn/passkey_unlock_manager.h"
-#include "chrome/browser/webauthn/passkey_unlock_manager_factory.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
@@ -114,13 +111,6 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chrome/common/chrome_switches.h"
-#include "chrome/test/base/testing_profile.h"
-#include "components/user_manager/user_names.h"
-#endif
 
 namespace {
 using ::testing::StrictMock;
@@ -259,10 +249,6 @@ class MockSigninUiDelegate : public signin_ui_util::SigninUiDelegate {
                signin_metrics::AccessPoint,
                signin_metrics::PromoAction),
               (override));
-  MOCK_METHOD(void,
-              ShowHistorySyncOptinUI,
-              (Profile*, const CoreAccountId&, signin_metrics::AccessPoint),
-              (override));
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
   MOCK_METHOD(void,
               ShowCrossDeviceSigninQrBubble,
@@ -270,39 +256,6 @@ class MockSigninUiDelegate : public signin_ui_util::SigninUiDelegate {
               (override));
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 };
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-class MockBatchUploadDelegate : public BatchUploadDelegate {
- public:
-  MockBatchUploadDelegate() {
-    // Make sure to simulate closing the dialog  when it opens (to ensure that
-    // it happens before the browser closes). This is needed because the dialog
-    // is never actually opened, and the browser is not aware of it. In
-    // production `complete_callback` would be called in the destructor of the
-    // dialog, which would clear the `BatchUploadService` resources tied to the
-    // dialog. Since this a mock, we have to explicitly call
-    // `complete_callback`, for simplicity we use an empty map, which simulates
-    // a "Cancel" event.
-    ON_CALL(*this, ShowBatchUploadDialog)
-        .WillByDefault(
-            [&](BrowserWindowInterface* browser,
-                const std::vector<syncer::LocalDataDescription>&
-                    local_data_description_list,
-                BatchUploadService::EntryPoint entry_point,
-                BatchUploadSelectedDataTypeItemsCallback complete_callback) {
-              std::move(complete_callback).Run({});
-            });
-  }
-
-  MOCK_METHOD(void,
-              ShowBatchUploadDialog,
-              (BrowserWindowInterface*,
-               std::vector<syncer::LocalDataDescription>,
-               BatchUploadService::EntryPoint,
-               BatchUploadSelectedDataTypeItemsCallback),
-              (override));
-};
-#endif
 
 }  // namespace
 
@@ -325,8 +278,6 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
     SetInfiniteAvatarDelay(AvatarDelayType::kOnSignin);
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
     SetInfiniteAvatarDelay(AvatarDelayType::kSigninPendingText);
-    SetInfiniteAvatarDelay(AvatarDelayType::kPromo);
-    SetInfiniteAvatarDelay(AvatarDelayType::kSignedOutPromo);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
   }
 
@@ -463,17 +414,6 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
     AccountInfo account_info = MakePrimaryAccountAvailableWithName(
         signin::ConsentLevel::kSignin, email, name);
 
-    // This simplifies the setup for tests that expect to show the SyncPromo.
-    if (switches::IsAvatarSyncPromoFeatureEnabled()) {
-      // Simulate setting enough time passing for the cookie change.
-      GetBrowser()->GetProfile()->GetPrefs()->SetDouble(
-          prefs::kGaiaCookieChangedTime,
-          (base::Time::Now() -
-           (switches::GetAvatarSyncPromoFeatureMinimumCookeAgeParam() +
-            base::Minutes(1)))
-              .InSecondsFSinceUnixEpoch());
-    }
-
     return account_info;
   }
 
@@ -548,27 +488,15 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
     CHECK(AvatarToolbarButtonTestAccessor(browser).WaitForTextNotEqual(
         std::u16string()));
     avatar->ClearActiveStateForTesting();
-    if (!switches::IsAvatarSyncPromoFeatureEnabled() ||
-        syncer::IsReplaceSyncPromosWithSignInPromosEnabled()) {
-      CHECK(AvatarToolbarButtonTestAccessor(browser).WaitForText(
-          std::u16string()));
-    }
+    CHECK(AvatarToolbarButtonTestAccessor(browser).WaitForText(
+        std::u16string()));
     // Make sure the cross window animation replay is not triggered. This is
     // needed to clear the animation in all windows.
     delay_resets_.push_back(
         signin_ui_util::
             CreateZeroOverrideDelayForCrossWindowAnimationReplayForTesting());
 
-    // Clears the sync optin promo if it is enabled. This is a no-op if the
-    // promo is disabled. When `syncer::kReplaceSyncPromosWithSignInPromos` is
-    // enabled, there is no promo after signing in.
-    if (switches::IsAvatarSyncPromoFeatureEnabled() &&
-        !syncer::IsReplaceSyncPromosWithSignInPromosEnabled()) {
-      CHECK(AvatarToolbarButtonTestAccessor(browser).WaitForTextNotEqual(
-          std::u16string()));
-      avatar->ClearActiveStateForTesting();
-      CHECK(AvatarToolbarButtonTestAccessor(browser).WaitForText(
-          std::u16string()));
+    {
     }
 
     return account_info;
@@ -584,7 +512,6 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
         /*is_type_on=*/enable_sync);
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
   void Signout() {
     ASSERT_TRUE(
         GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
@@ -595,7 +522,6 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
     ASSERT_FALSE(
         GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
   }
-#endif
 
   void SimulateSigninPending(bool web_sign_out) {
     ASSERT_TRUE(
@@ -694,11 +620,7 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
 
   void ExpectSyncPaused(BrowserWindowInterface* browser) {
     std::u16string expected = l10n_util::GetStringUTF16(
-#if !BUILDFLAG(IS_CHROMEOS)
         IDS_AVATAR_BUTTON_SYNC_PAUSED
-#else
-        IDS_AVATAR_BUTTON_SYNC_ERROR
-#endif
     );
     EXPECT_TRUE(AvatarToolbarButtonTestAccessor(browser).WaitForText(expected));
   }
@@ -745,18 +667,6 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
     GetTestSyncService()->FireStateChanged();
   }
 
-  void SimulateTypeManagedByPolicy(syncer::UserSelectableType type) {
-    GetTestSyncService()->GetUserSettings()->SetTypeIsManagedByPolicy(type,
-                                                                      true);
-    GetTestSyncService()->FireStateChanged();
-  }
-
-  void SimulateTypeManagedByCustodian(syncer::UserSelectableType type) {
-    GetTestSyncService()->GetUserSettings()->SetTypeIsManagedByCustodian(type,
-                                                                         true);
-    GetTestSyncService()->FireStateChanged();
-  }
-
   void SimulatePassphraseError() {
     GetTestSyncService()->GetUserSettings()->SetPassphraseRequired(
         std::string(kTestPassphrase));
@@ -792,71 +702,7 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
     GetTestSyncService()->FireStateChanged();
   }
 
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  BatchUploadServiceTestHelper& batch_upload_test_helper() {
-    return batch_upload_test_helper_;
-  }
-
-  MockBatchUploadDelegate* mock_batch_upload_delegate() {
-    return mock_batch_upload_delegate_;
-  }
-
-  // Sets up the needed information to give priortiy to `promo_type`.
-  void SetupRequirementsForPromoType(
-      signin::ProfileMenuAvatarButtonPromoInfo::Type promo_type) {
-    // By default disable the preferences related to History sync to allow
-    // History sync promos. Those are enabled by default in the
-    // `syncer::TestSyncService`.
-    SetHistoryAndTabsSyncingPreference(/*enable_sync=*/false);
-
-    switch (promo_type) {
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo:
-        break;
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
-        // History Sync must be set to give priority to this promo.
-        SetHistoryAndTabsSyncingPreference(/*enable_sync=*/true);
-        // Set some local data.
-        batch_upload_test_helper().SetReturnDescriptions(syncer::PASSWORDS,
-                                                         /*item_count=*/5);
-        break;
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-          kBatchUploadBookmarksPromo: {
-        // Set local bookmarks.
-        batch_upload_test_helper().SetReturnDescriptions(syncer::BOOKMARKS,
-                                                         /*item_count=*/5);
-        // The user must be previously syncing with the currently signed in
-        // account.
-        AccountInfo primary_account =
-            GetIdentityManager()->FindExtendedAccountInfo(
-                GetIdentityManager()->GetPrimaryAccountInfo(
-                    signin::ConsentLevel::kSignin));
-        CHECK(!primary_account.IsEmpty());
-        GetBrowser()->GetProfile()->GetPrefs()->SetString(
-            prefs::kGoogleServicesLastSyncingGaiaId,
-            primary_account.gaia.ToString());
-        break;
-      }
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-          kBatchUploadWindows10DepreciationPromo:
-        CHECK(switches::IsSigninWindows10DepreciationState());
-        // Set some local data.
-        batch_upload_test_helper().SetReturnDescriptions(syncer::PASSWORDS,
-                                                         /*item_count=*/5);
-        break;
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo:
-        CHECK(switches::IsAvatarSyncPromoFeatureEnabled());
-        break;
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo:
-        // TODO(crbug.com/486109449): Adapt the tests to support this promo.
-        NOTREACHED() << "Test for this promo is not supported yet.";
-    }
-  }
-#endif
-
  protected:
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  void ClearMockBatchUploadDelegate() { mock_batch_upload_delegate_ = nullptr; }
-#endif
 
  private:
   void SetTestingFactories(content::BrowserContext* context) {
@@ -865,15 +711,6 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
                      &TestingSyncFactoryFunction,
                      GetIdentityManager(Profile::FromBrowserContext(context))));
 
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-    auto mock_batch_upload_delegate =
-        std::make_unique<MockBatchUploadDelegate>();
-    mock_batch_upload_delegate_ = mock_batch_upload_delegate.get();
-
-    batch_upload_test_helper_.SetupBatchUploadTestingFactoryInProfile(
-        Profile::FromBrowserContext(context), /*identity_manager=*/nullptr,
-        std::move(mock_batch_upload_delegate));
-#endif
   }
 
   base::CallbackListSubscription dependency_manager_subscription_;
@@ -882,10 +719,6 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
       gfx::ScopedAnimationDurationScaleMode(
           gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION);
 
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  BatchUploadServiceTestHelper batch_upload_test_helper_;
-  raw_ptr<MockBatchUploadDelegate> mock_batch_upload_delegate_ = nullptr;
-#endif
 };
 
 class AvatarToolbarButtonBrowserTestBase
@@ -914,9 +747,6 @@ class AvatarToolbarButtonBrowserTestBase
           }
           return true;
         });
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-    ClearMockBatchUploadDelegate();
-#endif
     InProcessBrowserTest::TearDownOnMainThread();
   }
 };
@@ -958,7 +788,6 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, IncognitoWindowCount) {
   EXPECT_FALSE(GetWindowCountInAvatarButtonText(browser1).has_value());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, GuestWindowCount) {
   Browser* browser1 = CreateGuestBrowser();
   AvatarToolbarButtonTestAccessor avatar_accessor1(browser1);
@@ -977,56 +806,11 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, GuestWindowCount) {
   CloseBrowserSynchronously(browser2);
   EXPECT_FALSE(GetWindowCountInAvatarButtonText(browser1).has_value());
 }
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-class AvatarToolbarButtonAshBrowserTest
-    : public AvatarToolbarButtonBrowserTestBase {
- protected:
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    // Adding these command lines simulates Ash in Guest mode.
-    command_line->AppendSwitch(ash::switches::kGuestSession);
-    command_line->AppendSwitchASCII(ash::switches::kLoginUser,
-                                    user_manager::kGuestUserName);
-    command_line->AppendSwitchASCII(ash::switches::kLoginProfile,
-                                    TestingProfile::kTestUserProfileDir);
-    command_line->AppendSwitch(switches::kIncognito);
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonAshBrowserTest, GuestSession) {
-  Profile* guest_profile = browser()->GetProfile();
-  ASSERT_TRUE(guest_profile->IsGuestSession());
-
-  EXPECT_TRUE(AvatarToolbarButtonTestAccessor(browser()).GetVisible());
-  EXPECT_FALSE(AvatarToolbarButtonTestAccessor(browser()).GetEnabled());
-
-  EXPECT_EQ(AvatarToolbarButtonTestAccessor(browser()).GetText(),
-            l10n_util::GetPluralStringFUTF16(IDS_AVATAR_BUTTON_GUEST, 1));
-
-  Browser* browser_2 = CreateBrowser(guest_profile);
-  EXPECT_TRUE(AvatarToolbarButtonTestAccessor(browser_2).GetVisible());
-  EXPECT_FALSE(AvatarToolbarButtonTestAccessor(browser_2).GetEnabled());
-
-  // Browser count is not taken into consideration on purpose for Ash Guest
-  // windows since the button is not enabled, both buttons still show the same
-  // text as if it was a single window, which is different from other platforms.
-  EXPECT_EQ(AvatarToolbarButtonTestAccessor(browser()).GetText(),
-            l10n_util::GetPluralStringFUTF16(IDS_AVATAR_BUTTON_GUEST, 1));
-  EXPECT_EQ(AvatarToolbarButtonTestAccessor(browser_2).GetText(),
-            l10n_util::GetPluralStringFUTF16(IDS_AVATAR_BUTTON_GUEST, 1));
-}
-#endif
 
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, DefaultBrowser) {
   AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-#if BUILDFLAG(IS_CHROMEOS)
-  // No avatar button is shown in normal Ash windows.
-  EXPECT_FALSE(avatar_accessor.GetVisible());
-#else
   EXPECT_TRUE(avatar_accessor.GetVisible());
   EXPECT_TRUE(avatar_accessor.GetEnabled());
-#endif
 }
 
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, IncognitoBrowser) {
@@ -1036,29 +820,6 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, IncognitoBrowser) {
   EXPECT_TRUE(avatar_accessor1.GetVisible());
   EXPECT_TRUE(avatar_accessor1.GetEnabled());
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, SigninBrowser) {
-  // Create an Incognito browser first.
-  CreateIncognitoBrowser(browser()->GetProfile());
-  // Create a portal signin browser which will not be the Incognito browser.
-  Profile::OTRProfileID profile_id(
-      Profile::OTRProfileID::CreateUniqueForCaptivePortal());
-  Browser* browser1 =
-      CreateBrowserWindow(BrowserWindowCreateParams(
-                              browser()->GetProfile()->GetOffTheRecordProfile(
-                                  profile_id,
-                                  /*create_if_needed=*/true),
-                              /*from_user_gesture=*/true))
-          ->GetBrowserForMigrationOnly();
-  AddBlankTabAndShow(browser1);
-  AvatarToolbarButtonTestAccessor avatar_accessor1(browser1);
-  // On ChromeOS, captive portal signin windows show a
-  // disabled avatar button to indicate that the window is incognito.
-  EXPECT_TRUE(avatar_accessor1.GetVisible());
-  EXPECT_FALSE(avatar_accessor1.GetEnabled());
-}
-#endif
 
 // Test suite to mark test with Sync enabled (simulating Sync granted already -
 // Enabling sync and only after clearing states performing checks) that have a
@@ -1128,7 +889,6 @@ class AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest
   test_type(test_suite, test_name)  // Actual test implementation starts here.
 
 // TODO(b/331746545): Check flaky test issue on windows.
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_WIN)
 TEST_WITH_SIGNED_IN_FROM_PRE(
     IN_PROC_BROWSER_TEST_F,
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
@@ -1145,21 +905,12 @@ TEST_WITH_SIGNED_IN_FROM_PRE(
                                        test_given_name()));
   avatar->ClearActiveStateForTesting();
 
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SYNC_HISTORY));
-  avatar->ClearActiveStateForTesting();
-
-  // Once the greeting and promo are not shown anymore, we expect no text.
+  // Once the greeting is not shown anymore, we expect no text.
   EXPECT_EQ(avatar_accessor.GetText(), std::u16string());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_WIN)
 
 // TODO(b/331746545): Check flaky test issue on windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ShowNameOnSync DISABLED_ShowNameOnSync
-#else
 #define MAYBE_ShowNameOnSync ShowNameOnSync
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosOffBrowserTest,
     MAYBE_ShowNameOnSync) {
@@ -1245,7 +996,6 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonWithSyncBrowserTest,
   ExpectSyncPaused(browser());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // Checks that "Signin pending" has higher priority than passphrase errors.
 // Adapted regression test for https://crbug.com/368997513
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
@@ -1262,7 +1012,6 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
   EXPECT_TRUE(avatar_accessor.WaitForText(
       l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SIGNIN_PAUSED)));
 }
-#endif
 
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonWithSyncBrowserTest, SyncError) {
   AvatarToolbarButtonInterface* avatar_button =
@@ -1297,9 +1046,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonWithSyncBrowserTest,
   EXPECT_TRUE(avatar_accessor.WaitForText(std::u16string()));
 }
 
-// Avatar button is not shown on Ash. No need to perform those tests as the info
-// checked might not be adapted.
-#if !BUILDFLAG(IS_CHROMEOS)
+// No need to perform those tests as the info checked might not be adapted.
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonWithSyncBrowserTest,
                        BookmarksLimitExceededErrorOpensProfileMenu) {
   AvatarToolbarButtonInterface* avatar_button =
@@ -1315,7 +1062,6 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonWithSyncBrowserTest,
   // a test harness for this purpose.
   EXPECT_TRUE(browser()->GetFeatures().profile_menu_coordinator()->IsShowing());
 }
-#endif
 
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
                        BookmarksLimitExceededErrorForSignedInUser) {
@@ -1460,9 +1206,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
   EXPECT_FALSE(avatar->HasExplicitButtonState());
 }
 
-// Avatar button is not shown on Ash. No need to perform those tests as the info
-// checked might not be adapted.
-#if !BUILDFLAG(IS_CHROMEOS)
+// No need to perform those tests as the info checked might not be adapted.
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, SignInOutIconEffect) {
   ASSERT_TRUE(WaitForIsSignedInImageUsed(false));
 
@@ -1527,11 +1271,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, TooltipText) {
 }
 
 // TODO(b/331746545): Check flaky test issue on windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_EnableSyncWithSyncDisabled DISABLED_EnableSyncWithSyncDisabled
-#else
 #define MAYBE_EnableSyncWithSyncDisabled EnableSyncWithSyncDisabled
-#endif
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
                        MAYBE_EnableSyncWithSyncDisabled) {
   AvatarToolbarButtonInterface* avatar =
@@ -1550,8 +1290,6 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
   EXPECT_EQ(AvatarToolbarButtonTestAccessor(new_browser).GetText(),
             std::u16string());
 }
-
-#endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -1584,15 +1322,6 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
   SigninWithImageAndClearGreetingAndSyncPromo(browser(), avatar_button,
                                               u"test@gmail.com");
   SimulateSyncError();
-  EXPECT_TRUE(avatar_accessor.WaitForText(
-      l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SIGNIN_PAUSED)));
-
-  // Activates the promo state provider after already showing a higher priority
-  // state. This scenario is actually possible on startup.
-  SetupRequirementsForPromoType(
-      signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo);
-  avatar_button->ForceShowingPromoForTesting();
-  // Sync Error still has priority and is showing.
   EXPECT_TRUE(avatar_accessor.WaitForText(
       l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SIGNIN_PAUSED)));
 
@@ -1745,939 +1474,9 @@ class AvatarToolbarButtonWithInteractiveFeaturePromoBrowserTest
             GetAvatarToolbarButtonInterface(browser())) {
       button->ClearActiveStateForTesting();
     }
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-    ClearMockBatchUploadDelegate();
-#endif
     InteractiveFeaturePromoTest::TearDownOnMainThread();
   }
 };
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-// The tests relying on this base class can test the different Promos to be
-// shown on the AvatarToolbarButton, more specifically the promo types in
-// `signin::ProfileMenuAvatarButtonPromoInfo::Type`.
-// One special scenario is when testing the SyncPromo (related to
-// `switches::IsAvatarSyncPromoFeatureEnabled()`), it is important to ensure
-// that specific feature flags are not enabled at the same time, since some
-// features are not compatible (SyncPromo have a higher priority than
-// HistorySync), this is handled in the constructor.
-// TODO(crbug.com/331746545): Check the flaky test suite issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_AvatarToolbarButtonPromoBrowserTest \
-  DISABLED_AvatarToolbarButtonPromoBrowserTest
-#else
-#define MAYBE_AvatarToolbarButtonPromoBrowserTest \
-  AvatarToolbarButtonPromoBrowserTest
-#endif
-class MAYBE_AvatarToolbarButtonPromoBrowserTest
-    : public AvatarToolbarButtonWithInteractiveFeaturePromoBrowserTest,
-      public testing::WithParamInterface<
-          signin::ProfileMenuAvatarButtonPromoInfo::Type> {
- protected:
-  MAYBE_AvatarToolbarButtonPromoBrowserTest() {
-    switch (GetAvatarPromoType()) {
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo:
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-          kBatchUploadBookmarksPromo:
-        feature_list_.InitWithFeatureStates(
-            {{syncer::kReplaceSyncPromosWithSignInPromos, true},
-             {switches::kAvatarButtonSyncPromoForTesting, false},
-             // Ensure to ignore the feature for Windows 10 bots not indirectly
-             // triggering it.
-             {switches::kSigninWindows10DepreciationStateBypassForTesting,
-              true}});
-        break;
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-          kBatchUploadWindows10DepreciationPromo:
-        feature_list_.InitWithFeatureStates(
-            {{syncer::kReplaceSyncPromosWithSignInPromos, true},
-             {switches::kAvatarButtonSyncPromoForTesting, false},
-             // Ensure to force the feature for testing the promo type.
-             {switches::kSigninWindows10DepreciationStateForTesting, true}});
-        break;
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo:
-        feature_list_.InitWithFeatureStates(
-            // `enable_replace_sync_with_signin` is ignored.
-            {{syncer::kReplaceSyncPromosWithSignInPromos, false},
-             {syncer::kReplaceSyncPromosWithSigninPromosNewSignin, false},
-             {switches::kAvatarButtonSyncPromoForTesting, true}});
-        break;
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo:
-        // TODO(crbug.com/486109449): Adapt the tests to support this promo.
-        NOTREACHED() << "Test for this promo is not supported yet.";
-    }
-  }
-
-  signin::ProfileMenuAvatarButtonPromoInfo::Type GetAvatarPromoType() {
-    return GetParam();
-  }
-
-  std::u16string GetExpectedPromoText() {
-    switch (GetAvatarPromoType()) {
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo:
-        return l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SYNC_HISTORY);
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
-        return l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_BATCH_UPLOAD_PROMO);
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-          kBatchUploadBookmarksPromo:
-        return l10n_util::GetStringUTF16(
-            IDS_AVATAR_BUTTON_BATCH_UPLOAD_PROMO_WITH_BOOKMARK_CLEANUP_PROMO);
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-          kBatchUploadWindows10DepreciationPromo:
-        // This string does not mention "Sync".
-        return l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SYNC_PROMO);
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo:
-        return l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SYNC_PROMO);
-      case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo:
-        // TODO(crbug.com/486109449): Adapt the tests to support this promo.
-        NOTREACHED() << "Test for this promo is not supported yet.";
-    }
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                       PRE_PromoNotShownIfGreetingNotShown) {
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  // Explicitly sign in without an image.
-  Signin(test_email(), test_given_name());
-  switch (GetAvatarPromoType()) {
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo:
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-        kBatchUploadBookmarksPromo:
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-        kBatchUploadWindows10DepreciationPromo:
-      EXPECT_EQ(
-          avatar_accessor.GetText(),
-          l10n_util ::GetStringUTF16(IDS_AVATAR_BUTTON_MAKING_CHROME_YOURS));
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo:
-      EXPECT_EQ(avatar_accessor.GetText(), std::u16string());
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo:
-      // TODO(crbug.com/486109449): Adapt the tests to support this promo.
-      NOTREACHED() << "Test for this promo is not supported yet.";
-  }
-}
-
-IN_PROC_BROWSER_TEST_P(MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                       PromoNotShownIfGreetingNotShown) {
-  ASSERT_TRUE(
-      GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  // The button is in a waiting for image state, the greeting is not yet
-  // displayed, hence the promo should not be shown.
-  EXPECT_EQ(avatar_accessor.GetText(), std::u16string());
-
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  // Only after adding the image that the greeting is shown.
-  AddSignedInImage(
-      GetIdentityManager()->GetPrimaryAccountId(signin::ConsentLevel::kSignin));
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-
-  // Then the promo.
-  ASSERT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  avatar->ClearActiveStateForTesting();
-
-  // Then normal state.
-  EXPECT_EQ(avatar_accessor.GetText(), std::u16string());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             NoPromoShownUntilSyncServiceIsInitialized) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  SetSyncServiceTransportState(
-      syncer::SyncService::TransportState::INITIALIZING);
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // No Promo shown as long as the sync service is not active.
-  ASSERT_EQ(avatar_accessor.GetText(), std::u16string());
-
-  // Check crbug.com/454927990.
-  SetSyncServiceTransportState(
-      syncer::SyncService::TransportState::CONFIGURING);
-  // No Promo shown as long as the sync service is not active.
-  ASSERT_EQ(avatar_accessor.GetText(), std::u16string());
-
-  SetSyncServiceTransportState(syncer::SyncService::TransportState::ACTIVE);
-  ASSERT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  avatar->ClearActiveStateForTesting();
-
-  // Once the greeting and promo are not shown anymore, we expect no text.
-  EXPECT_EQ(avatar_accessor.GetText(), std::u16string());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoThenSyncError) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-
-  SimulateSyncError();
-  // The sync error should be shown.
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SIGNIN_PAUSED));
-  ClearSyncError();
-  // After clearing the sync error, the promo should NOT be shown anymore.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-#if !BUILDFLAG(IS_LINUX)
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoNotShownWhenPromotionsDisabled) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  g_browser_process->local_state()->SetBoolean(prefs::kPromotionsEnabled,
-                                               false);
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should NOT be followed by any promo if promotions are
-  // disabled.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-#endif
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoNotShownWhenSyncNotAllowed) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-  SimulateDisableSyncByPolicyWithError();
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  // Normal state.
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should NOT be followed by the promo if sync is not allowed.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-enum class ManagedBy {
-  kPolicy,
-  kCustodian,
-};
-
-struct HistorySyncOptinSyncManagedTypeTestCase {
-  ManagedBy managed_by;
-  syncer::UserSelectableType managed_type;
-};
-
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if !BUILDFLAG(IS_WIN)
-class AvatarToolbarButtonHistorySyncOptinManagedTypeTest
-    : public AvatarToolbarButtonWithInteractiveFeaturePromoBrowserTest,
-      public WithParamInterface<HistorySyncOptinSyncManagedTypeTestCase> {
- private:
-  base::test::ScopedFeatureList feature_list_{
-      syncer::kReplaceSyncPromosWithSignInPromos};
-};
-
-const HistorySyncOptinSyncManagedTypeTestCase
-    kHistorySyncOptinSyncManagedTypeTestCases[] = {
-        {
-            ManagedBy::kPolicy,
-            syncer::UserSelectableType::kHistory,
-        },
-        {
-            ManagedBy::kPolicy,
-            syncer::UserSelectableType::kTabs,
-        },
-        {
-            ManagedBy::kCustodian,
-            syncer::UserSelectableType::kHistory,
-        },
-        {
-            ManagedBy::kCustodian,
-            syncer::UserSelectableType::kTabs,
-        },
-};
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             AvatarToolbarButtonHistorySyncOptinManagedTypeTest,
-                             HistorySyncOptinNotShownWhenSyncManaged) {
-  switch (GetParam().managed_by) {
-    case ManagedBy::kPolicy:
-      SimulateTypeManagedByPolicy(GetParam().managed_type);
-      break;
-    case ManagedBy::kCustodian:
-      SimulateTypeManagedByCustodian(GetParam().managed_type);
-      break;
-    default:
-      NOTREACHED();
-  }
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should NOT be followed by the history sync opt-in entry point
-  // if sync is not allowed.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-INSTANTIATE_TEST_SUITE_P(HistorySyncOptinManagedType,
-                         AvatarToolbarButtonHistorySyncOptinManagedTypeTest,
-                         ValuesIn(kHistorySyncOptinSyncManagedTypeTestCases));
-#endif
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoThenPassphraseError) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should be followed by the the promo.
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  SimulatePassphraseError();
-  // The promo should be replaced by the passphrase error message.
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(
-                IDS_SYNC_STATUS_NEEDS_PASSWORD_BUTTON_MAYBE_TITLE_CASE));
-  ClearPassphraseError();
-  // After clearing the passphrase error, the promo should NOT be shown.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoThenClientUpgradeError) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should be followed by the promo.
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  SimulateUpgradeClientError();
-  // The promo should be replaced by the passphrase error message.
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(IDS_SYNC_UPGRADE_CLIENT_BUTTON));
-  ClearUpgradeClientError();
-  // After clearing the passphrase error, the promo should NOT be shown.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoThenSigninPending) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should be followed by the promo.
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  SimulateSigninPending(/*web_sign_out=*/false);
-  // The promo should be replaced by the signin pending message.
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SIGNIN_PAUSED));
-  ClearSigninPending();
-  // After clearing the sign in error, the promo should NOT be shown.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoThenExplicitText) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should be followed by the promo.
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  const std::u16string explicit_text(u"Explicit Text");
-  base::ScopedClosureRunner hide_callback = avatar->SetExplicitButtonState(
-      explicit_text, /*accessibility_label=*/std::nullopt,
-      /*explicit_action=*/std::nullopt);
-  // The promo should be replaced by the explicit text message.
-  EXPECT_EQ(avatar_accessor.GetText(), explicit_text);
-  hide_callback.RunAndReset();
-  // After clearing the explicit text, the promo should NOT be shown.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoNotShownIfErrorBeforeGreetingTimesOut) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  SimulatePassphraseError();
-  avatar->ClearActiveStateForTesting();
-  // No promo should be shown if the error is shown before the greeting times
-  // out.
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(
-                IDS_SYNC_STATUS_NEEDS_PASSWORD_BUTTON_MAYBE_TITLE_CASE));
-  ClearPassphraseError();
-  // After clearing the passphrase error, the promo should NOT be shown.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             CollapsesOnPromoNoLongerElligible) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should be followed by the promo.
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-
-  switch (GetAvatarPromoType()) {
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo:
-      // Enabling history should suppress the promo.
-      SetHistoryAndTabsSyncingPreference(/*enable_sync=*/true);
-      GetTestSyncService()->FireStateChanged();
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-        kBatchUploadBookmarksPromo:
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-        kBatchUploadWindows10DepreciationPromo:
-      // Removing the local data should suppress the promo.
-      batch_upload_test_helper().ClearReturnDescriptions();
-      GetTestSyncService()->FireStateChanged();
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo:
-      EnableSync(test_email(), test_given_name());
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo:
-      // TODO(crbug.com/486109449): Adapt the tests to support this promo.
-      NOTREACHED() << "Test for this promo is not supported yet.";
-  }
-
-  // The button should return to the normal state.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             CollapsesOnSignOut) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  ASSERT_TRUE(
-      GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should be followed by the promo.
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  Signout();
-  // Once the user signs out, the button should return to the normal state.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoBrowserTest,
-                             PromoNotShownIfMaxShownCountReached) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-
-  AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      GetIdentityManager(),
-      AccountPreviewDataServiceFactory::GetForProfile(browser()->GetProfile()));
-
-  // Reset the count to 0 to avoid being affected by the PRE_ test.
-  // The PRE_ test might have triggered the promo during shutdown.
-  {
-    ScopedDictPrefUpdate scoped_update(browser()->GetProfile()->GetPrefs(),
-                                       "signin.accounts_metadata_dict");
-    base::DictValue* account_dict =
-        scoped_update->EnsureDict(account.gaia.ToString());
-    account_dict->Set("SyncPromoIdentityPillShownCount", 0);
-  }
-
-  ASSERT_TRUE(avatar_accessor.WaitForText(l10n_util::GetStringFUTF16(
-      IDS_AVATAR_BUTTON_GREETING, test_given_name())));
-  avatar->ClearActiveStateForTesting();
-
-  // The greeting should be followed by the promo.
-  EXPECT_TRUE(avatar_accessor.WaitForText(GetExpectedPromoText()));
-
-  int shown_count = 1;
-  avatar->ClearActiveStateForTesting();
-  // The button comes back to the normal state.
-  EXPECT_TRUE(avatar_accessor.WaitForText(std::u16string()));
-  for (; shown_count < user_education::features::GetNewBadgeShowCount();
-       ++shown_count) {
-    avatar->ForceShowingPromoForTesting();
-    EXPECT_TRUE(avatar_accessor.WaitForText(GetExpectedPromoText()));
-
-    avatar->ClearActiveStateForTesting();
-    // The button comes back to the normal state.
-    EXPECT_TRUE(avatar_accessor.WaitForText(std::u16string()));
-  }
-  avatar->ForceShowingPromoForTesting();
-  // The promo should NOT be shown even after forcing it to show if the max
-  // shown count has been reached.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    MAYBE_AvatarToolbarButtonPromoBrowserTest,
-    ValuesIn({signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo,
-              signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo,
-              signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo,
-              signin::ProfileMenuAvatarButtonPromoInfo::Type::
-                  kBatchUploadBookmarksPromo,
-              signin::ProfileMenuAvatarButtonPromoInfo::Type::
-                  kBatchUploadWindows10DepreciationPromo}));
-
-// TODO(crbug.com/331746545): Check the flaky test suite issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_AvatarToolbarButtonPromoClickBrowserTest \
-  DISABLED_AvatarToolbarButtonPromoClickBrowserTest
-#else
-#define MAYBE_AvatarToolbarButtonPromoClickBrowserTest \
-  AvatarToolbarButtonPromoClickBrowserTest
-#endif
-class MAYBE_AvatarToolbarButtonPromoClickBrowserTest
-    : public MAYBE_AvatarToolbarButtonPromoBrowserTest {
- protected:
-  MAYBE_AvatarToolbarButtonPromoClickBrowserTest()
-      : delegate_auto_reset_(signin_ui_util::SetSigninUiDelegateForTesting(
-            &mock_signin_ui_delegate_)) {}
-
-  void ClickIdentityButton(ProfileMenuViewBase* profile_menu_view) {
-    ASSERT_NE(profile_menu_view, nullptr);
-    auto* button = profile_menu_view->GetIdentityButtonForTesting();
-    ASSERT_NE(button, nullptr);
-    button->AcceleratorPressed(ui::Accelerator());
-  }
-
-  StrictMock<MockSigninUiDelegate> mock_signin_ui_delegate_;
-
- private:
-  base::AutoReset<signin_ui_util::SigninUiDelegate*> delegate_auto_reset_;
-};
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoClickBrowserTest,
-                             CollapsesOnClickAndTriggersProfileMenuStartup) {
-  ASSERT_TRUE(
-      GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  base::HistogramTester histogram_tester;
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should be followed by the promo.
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  histogram_tester.ExpectBucketCount("Signin.AvatarPillPromo.Shown",
-                                     GetAvatarPromoType(),
-                                     /*expected_count=*/1);
-  // The button action should be overridden.
-  histogram_tester.ExpectTotalCount(
-      "Signin.AvatarPillPromo.DurationBeforeClick",
-      /*expected_count=*/0);
-  avatar_accessor.Click();
-  histogram_tester.ExpectTotalCount(
-      "Signin.AvatarPillPromo.DurationBeforeClick",
-      /*expected_count=*/1);
-  auto* coordinator = browser()->GetFeatures().profile_menu_coordinator();
-  ASSERT_NE(coordinator, nullptr);
-  EXPECT_TRUE(coordinator->IsShowing());
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-  // Once the promo collapses, the button action should be reset to the default
-  // behavior.
-  CoreAccountId primary_account_id =
-      GetIdentityManager()->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
-  switch (GetAvatarPromoType()) {
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo:
-      // Clicking the history sync button in the profile menu should trigger the
-      // history sync dialog with the correct access point
-      // (`kHistorySyncOptinExpansionPillOnStartup`).
-      EXPECT_CALL(
-          mock_signin_ui_delegate_,
-          ShowHistorySyncOptinUI(browser()->GetProfile(), primary_account_id,
-                                 signin_metrics::AccessPoint::
-                                     kHistorySyncOptinExpansionPillOnStartup));
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo:
-      // Clicking the sync button in the profile menu should trigger the sync
-      // dialog with the correct access point
-      // (`kHistorySyncOptinExpansionPillOnStartup`).
-      EXPECT_CALL(mock_signin_ui_delegate_,
-                  ShowTurnSyncOnUI(
-                      browser()->GetProfile(),
-                      signin_metrics::AccessPoint::
-                          kHistorySyncOptinExpansionPillOnStartup,
-                      signin_metrics::PromoAction::PROMO_ACTION_WITH_DEFAULT,
-                      primary_account_id,
-                      TurnSyncOnHelper::SigninAbortedMode::KEEP_ACCOUNT,
-                      /*is_sync_promo=*/false,
-                      /*user_already_signed_in=*/true));
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
-      // Batch Upload dialog should open with the right entry point.
-      EXPECT_CALL(*mock_batch_upload_delegate(),
-                  ShowBatchUploadDialog(
-                      testing::_, testing::_,
-                      BatchUploadService::EntryPoint::
-                          kProfileMenuPrimaryButtonActionFromAvatarPromo,
-                      testing::_));
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-        kBatchUploadBookmarksPromo:
-      // Batch Upload dialog should open with the right entry point.
-      EXPECT_CALL(
-          *mock_batch_upload_delegate(),
-          ShowBatchUploadDialog(
-              testing::_, testing::_,
-              BatchUploadService::EntryPoint::
-                  kProfileMenuPrimaryButtonWithBookmarksActionFromAvatarPromo,
-              testing::_));
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-        kBatchUploadWindows10DepreciationPromo:
-      // Batch Upload dialog should open with the right entry point.
-      EXPECT_CALL(
-          *mock_batch_upload_delegate(),
-          ShowBatchUploadDialog(
-              testing::_, testing::_,
-              BatchUploadService::EntryPoint::
-                  kProfileMenuPrimaryButtonWithWindows10DepreciationActionFromAvatarPromo,
-              testing::_));
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo:
-      // TODO(crbug.com/486109449): Adapt the tests to support this promo.
-      NOTREACHED() << "Test for this promo is not supported yet.";
-  }
-  ASSERT_NO_FATAL_FAILURE(
-      ClickIdentityButton(coordinator->GetProfileMenuViewBaseForTesting()));
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_P,
-                             MAYBE_AvatarToolbarButtonPromoClickBrowserTest,
-                             PromoNotShownIfUsedLimitReached) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar->ClearActiveStateForTesting();
-  // The greeting should be followed by the promo.
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-  // The button action should be overridden.
-  avatar_accessor.Click();
-  // The button comes back to the normal state.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-  int used_count = 1;
-  for (; used_count < user_education::features::GetNewBadgeFeatureUsedCount();
-       ++used_count) {
-    avatar->ForceShowingPromoForTesting();
-    EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-    avatar_accessor.Click();
-    // The button comes back to the normal state.
-    EXPECT_TRUE(avatar_accessor.GetText().empty());
-  }
-  avatar->ForceShowingPromoForTesting();
-  // The promo should NOT be shown even after forcing it to show if the max used
-  // count has been reached.
-  EXPECT_TRUE(avatar_accessor.GetText().empty());
-
-  Signout();
-  const std::u16string account_name_2(u"Account name 2");
-  SigninWithImage(/*email=*/u"test2@gmail.com", account_name_2);
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  switch (GetAvatarPromoType()) {
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo:
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo:
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-        kBatchUploadBookmarksPromo:
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::
-        kBatchUploadWindows10DepreciationPromo:
-      ASSERT_EQ(
-          avatar_accessor.GetText(),
-          l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_MAKING_CHROME_YOURS));
-      avatar->ClearActiveStateForTesting();
-      avatar->ForceShowingPromoForTesting();
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo:
-      ASSERT_EQ(avatar_accessor.GetText(),
-                l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                           account_name_2));
-      avatar->ClearActiveStateForTesting();
-      break;
-    case signin::ProfileMenuAvatarButtonPromoInfo::Type::kSigninPromo:
-      // TODO(crbug.com/486109449): Adapt the tests to support this promo.
-      NOTREACHED() << "Test for this promo is not supported yet.";
-  }
-  // The promo should be shown for the new account (rate limiting is per
-  // account).
-  EXPECT_EQ(avatar_accessor.GetText(), GetExpectedPromoText());
-}
-
-TEST_WITH_SIGNED_IN_FROM_PRE(
-    IN_PROC_BROWSER_TEST_P,
-    MAYBE_AvatarToolbarButtonPromoClickBrowserTest,
-    TriggersAndCollapsesConsistentlyAcrossMultipleBrowsers) {
-  SetupRequirementsForPromoType(GetAvatarPromoType());
-
-  // Make the delay for cross window animation replay zero to avoid flakiness.
-  base::AutoReset<std::optional<base::TimeDelta>> delay_override_reset =
-      signin_ui_util::
-          CreateZeroOverrideDelayForCrossWindowAnimationReplayForTesting();
-  base::HistogramTester histogram_tester;
-  Profile* profile = browser()->GetProfile();
-  Browser* browser_1 = browser();
-  AvatarToolbarButtonInterface* avatar_1 =
-      GetAvatarToolbarButtonInterface(browser_1);
-  AvatarToolbarButtonTestAccessor avatar_accessor1(browser_1);
-  ASSERT_EQ(avatar_accessor1.GetText(),
-            l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
-                                       test_given_name()));
-  avatar_1->ClearActiveStateForTesting();
-
-  // The greeting should be followed by the promo.
-  EXPECT_EQ(avatar_accessor1.GetText(), GetExpectedPromoText());
-  // Open the second browser before the promo collapses.
-  Browser* browser_2 = CreateBrowser(profile);
-  AvatarToolbarButtonTestAccessor avatar_accessor2(browser_2);
-  // The promo should be shown in the second browser as well.
-  EXPECT_EQ(avatar_accessor2.GetText(), GetExpectedPromoText());
-  // `Signin.AvatarPillPromo.Shown` histogram should be recorded only once.
-  histogram_tester.ExpectBucketCount("Signin.AvatarPillPromo.Shown",
-                                     GetAvatarPromoType(),
-                                     /*expected_count=*/1);
-  avatar_1->ClearActiveStateForTesting();
-  // The button in both browsers comes back to the normal state.
-  EXPECT_TRUE(avatar_accessor1.GetText().empty());
-  EXPECT_TRUE(avatar_accessor2.GetText().empty());
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    MAYBE_AvatarToolbarButtonPromoClickBrowserTest,
-    ValuesIn({signin::ProfileMenuAvatarButtonPromoInfo::Type::kHistorySyncPromo,
-              signin::ProfileMenuAvatarButtonPromoInfo::Type::kSyncPromo,
-              signin::ProfileMenuAvatarButtonPromoInfo::Type::kBatchUploadPromo,
-              signin::ProfileMenuAvatarButtonPromoInfo::Type::
-                  kBatchUploadBookmarksPromo,
-              signin::ProfileMenuAvatarButtonPromoInfo::Type::
-                  kBatchUploadWindows10DepreciationPromo}));
-
-// TODO(crbug.com/331746545): Check flaky test issue on windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_AvatarToolbarButtonSignedOutPromoBrowserTest \
-  DISABLED_AvatarToolbarButtonSignedOutPromoBrowserTest
-#else
-#define MAYBE_AvatarToolbarButtonSignedOutPromoBrowserTest \
-  AvatarToolbarButtonSignedOutPromoBrowserTest
-#endif
-class MAYBE_AvatarToolbarButtonSignedOutPromoBrowserTest
-    : public AvatarToolbarButtonWithInteractiveFeaturePromoBrowserTest {
- public:
-  MAYBE_AvatarToolbarButtonSignedOutPromoBrowserTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{syncer::kReplaceSyncPromosWithSignInPromos,
-                              switches::kSigninPromoOnAvatarPill},
-        /*disabled_features=*/{});
-  }
-
-  void SetUpDefaultCommandLine(base::CommandLine* command_line) override {
-    AvatarToolbarButtonWithInteractiveFeaturePromoBrowserTest::
-        SetUpDefaultCommandLine(command_line);
-    command_line->RemoveSwitch(
-        switches::kDisableSigninPromoOnAvatarPillForTesting);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(MAYBE_AvatarToolbarButtonSignedOutPromoBrowserTest,
-                       SignedOutPromoTriggeredOnStartupAfterDelayExpired) {
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(), std::u16string());
-
-  ASSERT_TRUE(avatar->GetStateAndFireSignedOutTriggerDelayTimerForTesting());
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SIGNIN_PROMO));
-
-  Browser* new_browser = CreateBrowser(browser()->GetProfile());
-  EXPECT_FALSE(avatar->GetStateAndFireSignedOutTriggerDelayTimerForTesting());
-  EXPECT_EQ(AvatarToolbarButtonTestAccessor(new_browser).GetText(),
-            l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SIGNIN_PROMO));
-}
-
-// TODO(crbug.com/331746545): Check flaky test issue on windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_AvatarToolbarButtonSignedOutPromoOverriddenIdentityManagerBrowserTest \
-  DISABLED_AvatarToolbarButtonSignedOutPromoOverriddenIdentityManagerBrowserTest
-#else
-#define MAYBE_AvatarToolbarButtonSignedOutPromoOverriddenIdentityManagerBrowserTest \
-  AvatarToolbarButtonSignedOutPromoOverriddenIdentityManagerBrowserTest
-#endif
-// This test setup does not load the RefreshTokens until explicitly dnoe through
-// the `LoadRefreshTokens()`.
-class
-    MAYBE_AvatarToolbarButtonSignedOutPromoOverriddenIdentityManagerBrowserTest
-    : public AvatarToolbarButtonInterfaceBaseBrowserTest,
-      public InProcessBrowserTest {
- public:
-  MAYBE_AvatarToolbarButtonSignedOutPromoOverriddenIdentityManagerBrowserTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{syncer::kReplaceSyncPromosWithSignInPromos,
-                              switches::kSigninPromoOnAvatarPill},
-        /*disabled_features=*/{});
-  }
-
-  void SetUpDefaultCommandLine(base::CommandLine* command_line) override {
-    InProcessBrowserTest::SetUpDefaultCommandLine(command_line);
-    command_line->RemoveSwitch(
-        switches::kDisableSigninPromoOnAvatarPillForTesting);
-  }
-
-  // AvatarToolbarButtonInterfaceBaseBrowserTest
-  Browser* GetBrowser() const override { return browser(); }
-
-  // InProcessBrowserTest
-  void SetUpBrowserContextKeyedServices(
-      content::BrowserContext* context) override {
-    IdentityTestEnvironmentProfileAdaptor::
-        SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
-
-    // Sets up the identity test environment and reset the refresh token
-    // loading, before a browser is created.
-    CHECK(!browser());
-    identity_test_env_adaptor_ =
-        std::make_unique<IdentityTestEnvironmentProfileAdaptor>(
-            Profile::FromBrowserContext(context));
-    identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
-  }
-
-  void TearDownOnMainThread() override {
-    ClearMockBatchUploadDelegate();
-    identity_test_env_adaptor_.reset();
-  }
-
-  void LoadRefreshTokens() {
-    identity_test_env()->ReloadAccountsFromDisk();
-    signin::WaitForRefreshTokensLoaded(GetIdentityManager());
-  }
-
- private:
-  signin::IdentityTestEnvironment* identity_test_env() {
-    return identity_test_env_adaptor_->identity_test_env();
-  }
-
-  std::unique_ptr<IdentityTestEnvironmentProfileAdaptor>
-      identity_test_env_adaptor_;
-
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(
-    MAYBE_AvatarToolbarButtonSignedOutPromoOverriddenIdentityManagerBrowserTest,
-    SignedOutPromoTriggerDelayTimerStartAfterRefreshTokensAreLoaded) {
-  ASSERT_FALSE(GetIdentityManager()->AreRefreshTokensLoaded());
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_EQ(avatar_accessor.GetText(), std::u16string());
-  // Timer is not started as long as the refresh tokens are not loaded.
-  EXPECT_FALSE(avatar->GetStateAndFireSignedOutTriggerDelayTimerForTesting());
-
-  LoadRefreshTokens();
-  ASSERT_TRUE(GetIdentityManager()->AreRefreshTokensLoaded());
-  // Timer is now started and the promo computation happens.
-  EXPECT_TRUE(avatar->GetStateAndFireSignedOutTriggerDelayTimerForTesting());
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SIGNIN_PROMO));
-}
-
-#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Test suite for testing `AvatarToolbarButton`'s responsibility of updating
 // color information in `ProfileAttributesStorage`.
@@ -2701,7 +1500,6 @@ class AvatarToolbarButtonProfileColorBrowserTest
         break;
       case ColorThemeType::kUserColor:
         service->SetUserColorAndBrowserColorVariant(color, kColorVariant);
-        service->UseDeviceTheme(false);
         break;
     }
   }
@@ -2715,7 +1513,6 @@ class AvatarToolbarButtonProfileColorBrowserTest
       case ColorThemeType::kUserColor:
         service->SetUserColorAndBrowserColorVariant(SK_ColorTRANSPARENT,
                                                     kColorVariant);
-        service->UseDeviceTheme(false);
         break;
     }
   }
@@ -3128,26 +1925,15 @@ IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonEnterpriseBadgingBrowserTest,
             l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
                                        test_given_name()));
   avatar->ClearActiveStateForTesting();
-  // The greeting is followed by the history sync opt-in.
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SYNC_HISTORY));
-  avatar->ClearActiveStateForTesting();
   EXPECT_EQ(avatar_accessor.GetText(),
             l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_WORK));
 }
 
 // TODO(crbug.com/331746545): Check flaky test issue on windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PRE_SignedInWithNewSessionKeepCustomWorkBadge \
-  DISABLED_PRE_SignedInWithNewSessionKeepCustomWorkBadge
-#define MAYBE_SignedInWithNewSessionKeepCustomWorkBadge \
-  DISABLED_SignedInWithNewSessionKeepCustomWorkBadge
-#else
 #define MAYBE_PRE_SignedInWithNewSessionKeepCustomWorkBadge \
   PRE_SignedInWithNewSessionKeepCustomWorkBadge
 #define MAYBE_SignedInWithNewSessionKeepCustomWorkBadge \
   SignedInWithNewSessionKeepCustomWorkBadge
-#endif
 // Tests the flow for a managed sign-in.
 IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonEnterpriseBadgingBrowserTest,
                        MAYBE_PRE_SignedInWithNewSessionKeepCustomWorkBadge) {
@@ -3185,12 +1971,8 @@ IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonEnterpriseBadgingBrowserTest,
             l10n_util::GetStringFUTF16(IDS_AVATAR_BUTTON_GREETING,
                                        test_given_name()));
   avatar->ClearActiveStateForTesting();
-  // The greeting is followed by the history sync opt-in.
-  EXPECT_EQ(avatar_accessor.GetText(),
-            l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SYNC_HISTORY));
-  avatar->ClearActiveStateForTesting();
 
-  // Once the promo is not shown anymore, we expect the work badge to be shown.
+  // We expect the work badge to be shown.
   EXPECT_EQ(avatar_accessor.GetText(), work_badge());
   EXPECT_EQ(GetProfileAttributesEntry(browser()->GetProfile())
                 ->GetEnterpriseProfileLabel(),
@@ -3204,13 +1986,8 @@ IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonEnterpriseBadgingBrowserTest,
 }
 
 // TODO(b/331746545): Check flaky test issue on windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_SigninPendingFromExternalErrorThenReauth \
-  DISABLED_SigninPendingFromExternalErrorThenReauth
-#else
 #define MAYBE_SigninPendingFromExternalErrorThenReauth \
   SigninPendingFromExternalErrorThenReauth
-#endif
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
                        MAYBE_SigninPendingFromExternalErrorThenReauth) {
   AvatarToolbarButtonInterface* avatar =
@@ -3244,11 +2021,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
 }
 
 // TODO(b/331746545): Check flaky test issue on windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_SigninPendingFromWebSignout DISABLED_SigninPendingFromWebSignout
-#else
 #define MAYBE_SigninPendingFromWebSignout SigninPendingFromWebSignout
-#endif
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
                        MAYBE_SigninPendingFromWebSignout) {
   AvatarToolbarButtonInterface* avatar =
@@ -3303,11 +2076,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
 }
 
 // TODO(b/331746545): Check flaky test issue on windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_SigninPendingThenSignout DISABLED_SigninPendingThenSignout
-#else
 #define MAYBE_SigninPendingThenSignout SigninPendingThenSignout
-#endif
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
                        MAYBE_SigninPendingThenSignout) {
   AvatarToolbarButtonInterface* avatar =
@@ -3468,12 +2237,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, AccessibilityLabels) {
       << avatar_accessor.GetAccessibilityDescription();
 }
 
-// TODO(crbug.com/359995696): Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PassphraseErrorSignedIn DISABLED_PassphraseErrorSignedIn
-#else
 #define MAYBE_PassphraseErrorSignedIn PassphraseErrorSignedIn
-#endif
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
                        MAYBE_PassphraseErrorSignedIn) {
   AvatarToolbarButtonInterface* avatar =
@@ -3487,12 +2251,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
       IDS_SYNC_STATUS_NEEDS_PASSWORD_BUTTON_MAYBE_TITLE_CASE)));
 }
 
-// TODO(crbug.com/359995696): Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PassphraseErrorSyncing DISABLED_PassphraseErrorSyncing
-#else
 #define MAYBE_PassphraseErrorSyncing PassphraseErrorSyncing
-#endif
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
                        MAYBE_PassphraseErrorSyncing) {
   AvatarToolbarButtonInterface* avatar =
@@ -3505,12 +2264,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
       IDS_SYNC_STATUS_NEEDS_PASSWORD_BUTTON_MAYBE_TITLE_CASE)));
 }
 
-// TODO(crbug.com/359995696): Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_UpgradeClientError DISABLED_UpgradeClientError
-#else
 #define MAYBE_UpgradeClientError UpgradeClientError
-#endif
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
                        MAYBE_UpgradeClientError) {
   AvatarToolbarButtonInterface* avatar =
@@ -3525,13 +2279,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
 
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ShowMakingChromeYoursOnSignin \
-  DISABLED_ShowMakingChromeYoursOnSignin
-#else
 #define MAYBE_ShowMakingChromeYoursOnSignin ShowMakingChromeYoursOnSignin
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
     MAYBE_ShowMakingChromeYoursOnSignin) {
@@ -3555,13 +2303,7 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ClearMakingChromeYoursOnSignout \
-  DISABLED_ClearMakingChromeYoursOnSignout
-#else
 #define MAYBE_ClearMakingChromeYoursOnSignout ClearMakingChromeYoursOnSignout
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
     MAYBE_ClearMakingChromeYoursOnSignout) {
@@ -3576,14 +2318,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(avatar_accessor.GetText().empty());
 }
 
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ShowMakingChromeYoursOnSigninThenClick \
-  DISABLED_ShowMakingChromeYoursOnSigninThenClick
-#else
 #define MAYBE_ShowMakingChromeYoursOnSigninThenClick \
   ShowMakingChromeYoursOnSigninThenClick
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
     MAYBE_ShowMakingChromeYoursOnSigninThenClick) {
@@ -3606,14 +2342,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(second_avatar_accessor.GetText().empty());
 }
 
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ShowMakingChromeYoursOnSigninBeforeBrowserWindow \
-  DISABLED_ShowMakingChromeYoursOnSigninBeforeBrowserWindow
-#else
 #define MAYBE_ShowMakingChromeYoursOnSigninBeforeBrowserWindow \
   ShowMakingChromeYoursOnSigninBeforeBrowserWindow
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
     MAYBE_ShowMakingChromeYoursOnSigninBeforeBrowserWindow) {
@@ -3643,14 +2373,8 @@ IN_PROC_BROWSER_TEST_F(
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ShowMakingChromeYoursOnSigninAndSync \
-  DISABLED_ShowMakingChromeYoursOnSigninAndSync
-#else
 #define MAYBE_ShowMakingChromeYoursOnSigninAndSync \
   ShowMakingChromeYoursOnSigninAndSync
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
     MAYBE_ShowMakingChromeYoursOnSigninAndSync) {
@@ -3667,14 +2391,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(avatar_accessor.GetText().empty());
 }
 
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_MakingChromeYoursThenExplicitState \
-  DISABLED_MakingChromeYoursThenExplicitState
-#else
 #define MAYBE_MakingChromeYoursThenExplicitState \
   MakingChromeYoursThenExplicitState
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
     MAYBE_MakingChromeYoursThenExplicitState) {
@@ -3700,13 +2418,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(avatar_accessor.GetText(), std::u16string());
 }
 
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_MakingChromeYoursThenSyncError \
-  DISABLED_MakingChromeYoursThenSyncError
-#else
 #define MAYBE_MakingChromeYoursThenSyncError MakingChromeYoursThenSyncError
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
     MAYBE_MakingChromeYoursThenSyncError) {
@@ -3729,15 +2441,8 @@ IN_PROC_BROWSER_TEST_F(
             l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_SYNC_ERROR));
 }
 
-// TODO(crbug.com/331746545): Check the flaky test issue on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PRE_DoesNotShowOnBrowserRestart \
-  DISABLED_PRE_DoesNotShowOnBrowserRestart
-#define MAYBE_DoesNotShowOnBrowserRestart DISABLED_DoesNotShowOnBrowserRestart
-#else
 #define MAYBE_PRE_DoesNotShowOnBrowserRestart PRE_DoesNotShowOnBrowserRestart
 #define MAYBE_DoesNotShowOnBrowserRestart DoesNotShowOnBrowserRestart
-#endif
 IN_PROC_BROWSER_TEST_F(
     AvatarToolbarButtonReplaceSyncPromosWithSignInPromosBrowserTest,
     MAYBE_PRE_DoesNotShowOnBrowserRestart) {
@@ -3769,7 +2474,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(avatar_accessor.GetText().empty());
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 class AvatarToolbarButtonSignInBenefitsIphBrowserTest
     : public InteractiveFeaturePromoTestMixin<
           AvatarToolbarButtonBrowserTestBase> {
@@ -4034,126 +2739,7 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     AvatarToolbarButtonSignInBenefitsNewSigninIphParameterizedTest,
     testing::Bool());
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
-#if !BUILDFLAG(IS_CHROMEOS)
-class MockPasskeyUnlockManager : public webauthn::PasskeyUnlockManager {
- public:
-  MOCK_METHOD(bool, ShouldDisplayErrorUi, (), (const, override));
-};
-
-class AvatarToolbarButtonPasskeyUnlockErrorBrowserTest
-    : public AvatarToolbarButtonBrowserTest {
- public:
-  AvatarToolbarButtonPasskeyUnlockErrorBrowserTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{device::kPasskeyUnlockErrorUi,
-                              device::kWebAuthnOpportunisticRetrieval},
-        /*disabled_features=*/{});
-  }
-
-  void SetUpBrowserContextKeyedServices(
-      content::BrowserContext* context) override {
-    AvatarToolbarButtonBrowserTest::SetUpBrowserContextKeyedServices(context);
-    webauthn::PasskeyUnlockManagerFactory::GetInstance()
-        ->SetTestingFactoryAndUse(
-            context, base::BindRepeating(
-                         &AvatarToolbarButtonPasskeyUnlockErrorBrowserTest::
-                             CreateMockPasskeyUnlockManager,
-                         base::Unretained(this)));
-  }
-
-  void TearDownOnMainThread() override {
-    mock_passkey_unlock_manager_ = nullptr;
-    AvatarToolbarButtonBrowserTest::TearDownOnMainThread();
-  }
-
- protected:
-  MockPasskeyUnlockManager* passkey_unlock_manager() {
-    return mock_passkey_unlock_manager_;
-  }
-
-  static constexpr const char kPasskeyUnlockErrorUiEventHistogram[] =
-      "WebAuthentication.PasskeyUnlock.ErrorUi.Event";
-
- private:
-  std::unique_ptr<KeyedService> CreateMockPasskeyUnlockManager(
-      content::BrowserContext* context) {
-    auto passkey_unlock_manager =
-        std::make_unique<testing::NiceMock<MockPasskeyUnlockManager>>();
-    mock_passkey_unlock_manager_ = passkey_unlock_manager.get();
-    ON_CALL(*passkey_unlock_manager, ShouldDisplayErrorUi())
-        .WillByDefault(testing::Return(false));
-    return passkey_unlock_manager;
-  }
-
-  raw_ptr<MockPasskeyUnlockManager> mock_passkey_unlock_manager_ = nullptr;
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonPasskeyUnlockErrorBrowserTest,
-                       PasskeyUnlockError) {
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-  ASSERT_TRUE(base::test::RunUntil([browser = browser()]() {
-    InitialWebUIManager* manager = InitialWebUIManager::From(browser);
-    return !manager || !manager->IsInitialWebUIPending();
-  }));
-  SigninWithImageAndClearGreetingAndSyncPromo(browser(), avatar,
-                                              u"test@gmail.com");
-
-  base::HistogramTester histogram_tester;
-  // Simulate the error appearing.
-  ON_CALL(*passkey_unlock_manager(), ShouldDisplayErrorUi())
-      .WillByDefault(testing::Return(true));
-  passkey_unlock_manager()->NotifyObserversForTesting();
-
-  EXPECT_TRUE(avatar_accessor.WaitForText(
-      l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_PASSKEYS_ERROR_VERIFY)));
-  // TODO(crbug.com/506022005): We use EXPECT_GE() instead of EXPECT_EQ(..., 1)
-  // because the 'doubled' counts happen as InitialWebUI instantiates a second
-  // UI frontend (the WebUI toolbar) which also observes the manager. Since the
-  // histogram is recorded when the UI reacts to the manager's state change,
-  // both the Views and WebUI components trigger the metric, leading to the
-  // doubled count in tests. We should fix the overall architecture of the
-  // AvatarButton to have a single state manager per browser, then change this
-  // to EXPECT_EQ.
-  EXPECT_GE(
-      histogram_tester.GetBucketCount(
-          kPasskeyUnlockErrorUiEventHistogram,
-          webauthn::PasskeyUnlockManager::ErrorUIEventType::kAvatarUIDisplayed),
-      1);
-
-  // Click the avatar button.
-  avatar_accessor.Click();
-  histogram_tester.ExpectBucketCount(
-      kPasskeyUnlockErrorUiEventHistogram,
-      webauthn::PasskeyUnlockManager::ErrorUIEventType::kAvatarButtonPressed,
-      1);
-
-  // Simulate the error disappearing.
-  ON_CALL(*passkey_unlock_manager(), ShouldDisplayErrorUi())
-      .WillByDefault(testing::Return(false));
-  EXPECT_CALL(*passkey_unlock_manager(), ShouldDisplayErrorUi())
-      .Times(testing::AtLeast(1));
-  passkey_unlock_manager()->NotifyObserversForTesting();
-
-  // Once the error disappeared, the button should return to the normal state.
-  EXPECT_TRUE(avatar_accessor.WaitForText(std::u16string()));
-
-  // TODO(crbug.com/506022005): Same as above. We use EXPECT_GE() instead of
-  // EXPECT_EQ(..., 1) because the 'doubled' counts happen as InitialWebUI
-  // instantiates a second UI frontend.
-  EXPECT_GE(
-      histogram_tester.GetBucketCount(
-          kPasskeyUnlockErrorUiEventHistogram,
-          webauthn::PasskeyUnlockManager::ErrorUIEventType::kAvatarUIHidden),
-      1);
-}
-INSTANTIATE_TEST_SUITE_P(All,
-                         AvatarToolbarButtonPasskeyUnlockErrorBrowserTest,
-                         testing::Bool());
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 class AvatarToolbarButtonGradientRingBrowserTest
     : public AvatarToolbarButtonBrowserTestBase {
@@ -4277,65 +2863,6 @@ IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonGradientRingBrowserTest,
 }
 
 // Regression test for crbug.com/533663292
-class AvatarToolbarButtonAsyncPromoRaceRegressionTest
-    : public AvatarToolbarButtonBrowserTestBase {
- public:
-  AvatarToolbarButtonAsyncPromoRaceRegressionTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {syncer::kReplaceSyncPromosWithSignInPromos,
-         syncer::kReplaceSyncPromosWithSigninPromosNewSignin},
-        {features::kWebUIAvatarButton});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_WITH_SIGNED_IN_FROM_PRE(IN_PROC_BROWSER_TEST_F,
-                             AvatarToolbarButtonAsyncPromoRaceRegressionTest,
-                             CrashOnPromoStateCollapseRegressionTest) {
-  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
-
-  // Wait for the identity name to show up and then clear it, since its higher
-  // priority prevents the promo from displaying and making the test timeout.
-  ASSERT_TRUE(avatar_accessor.WaitForTextNotEqual(std::u16string()));
-  AvatarToolbarButtonInterface* avatar =
-      GetAvatarToolbarButtonInterface(browser());
-  avatar->ClearActiveStateForTesting();
-  ASSERT_TRUE(avatar_accessor.WaitForText(std::u16string()));
-
-  // Specifically enable BatchUploadPromo conditions and disable
-  // HistorySyncPromo
-  SetHistoryAndTabsSyncingPreference(true);
-  batch_upload_test_helper().SetLocalDataDescriptionForAllAvailableTypes();
-  batch_upload_test_helper().SetReturnDescriptionOnRequest(true);
-
-  // Manually set some delay to be sure tests don't timeout/fail from instant
-  // collapse
-  SetInfiniteAvatarDelay(AvatarDelayType::kPromo);
-
-  // Trigger both fetches.
-  avatar->ForceShowingPromoForTesting();
-  avatar->ForceShowingPromoForTesting();
-
-  // The first request will be implicitly cancelled by the second request
-  // starting. We fire it, and it should silently drop. (In the buggy code, it
-  // would be processed and start the promo).
-  batch_upload_test_helper().FireReturnDescriptionRequest();
-
-  // Fire second request, it resolves to NO promo.
-  // In the buggy code, this would collapse the underlying state but leaves the
-  // UI showing the promo, leading to a crash on click.
-  // With the fix, the UI never showed a promo so it's a no-op.
-  batch_upload_test_helper().ClearReturnDescriptions();
-  batch_upload_test_helper().FireReturnDescriptionRequest();
-
-  // Click the button to trigger a crash in the original code.
-  avatar_accessor.Click();
-}
-
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 INSTANTIATE_TEST_SUITE_P(All, AvatarToolbarButtonBrowserTest, testing::Bool());
 INSTANTIATE_TEST_SUITE_P(All,
                          AvatarToolbarButtonWithSyncBrowserTest,

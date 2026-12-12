@@ -16,22 +16,17 @@
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/corrupted_extension_reinstaller.h"
 #include "chrome/browser/extensions/data_deleter.h"
-#include "chrome/browser/extensions/extension_allowlist_factory.h"
 #include "chrome/browser/extensions/extension_disabled_ui.h"
 #include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/extensions/extension_special_storage_policy.h"
 #include "chrome/browser/extensions/external_install_manager.h"
-#include "chrome/browser/extensions/install_verifier_factory.h"
 #include "chrome/browser/extensions/installed_loader.h"
 #include "chrome/browser/extensions/profile_util.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/favicon_base/favicon_url_parser.h"
 #include "extensions/browser/delayed_install_manager.h"
 #include "extensions/browser/disable_reason.h"
-#include "extensions/browser/extension_allowlist.h"
 #include "extensions/browser/extension_assets_manager.h"
 #include "extensions/browser/extension_file_task_runner.h"
 #include "extensions/browser/extension_prefs.h"
@@ -40,7 +35,6 @@
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/install_flag.h"
-#include "extensions/browser/install_verifier.h"
 #include "extensions/browser/pending_extension_manager.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/unpacked_installer.h"
@@ -54,12 +48,6 @@
 #include "extensions/common/permissions/permission_message_provider.h"
 #include "extensions/common/permissions/permission_set.h"
 #include "extensions/common/permissions/permissions_data.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/fileapi/file_system_backend.h"
-#include "content/public/browser/storage_partition.h"
-#include "storage/browser/file_system/file_system_context.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/extensions/sync/extension_sync_service.h"
@@ -132,14 +120,6 @@ void ChromeExtensionRegistrarDelegate::PreAddExtension(
   CheckPermissionsIncrease(extension, !!old_extension);
 }
 
-void ChromeExtensionRegistrarDelegate::OnAddNewOrUpdatedExtension(
-    const Extension* extension) {
-  if (InstallVerifier::NeedsVerification(*extension, profile_)) {
-    InstallVerifierFactory::GetForBrowserContext(profile_)->VerifyExtension(
-        extension->id());
-  }
-}
-
 void ChromeExtensionRegistrarDelegate::PostActivateExtension(
     scoped_refptr<const Extension> extension) {
   // Update policy permissions in case they were changed while extension was not
@@ -159,16 +139,9 @@ void ChromeExtensionRegistrarDelegate::PostActivateExtension(
 
   const PermissionsData* permissions_data = extension->permissions_data();
 
-  // If the extension has permission to load chrome://favicon/ resources we need
-  // to make sure that the FaviconSource is registered with the
+  // If the extension has permission to load chrome://theme/ resources we need
+  // to make sure that the ThemeSource is registered with the
   // ChromeURLDataManager.
-  if (permissions_data->HasHostPermission(GURL(chrome::kChromeUIFaviconURL))) {
-    content::URLDataSource::Add(
-        profile_, std::make_unique<FaviconSource>(
-                      profile_, chrome::FaviconUrlFormat::kFaviconLegacy));
-  }
-
-  // Same for chrome://theme/ resources.
   if (permissions_data->HasHostPermission(GURL(chrome::kChromeUIThemeURL))) {
 #if BUILDFLAG(ENABLE_EXTENSIONS)
     content::URLDataSource::Add(profile_,
@@ -189,30 +162,11 @@ void ChromeExtensionRegistrarDelegate::PostDeactivateExtension(
   CHECK(special_storage_policy);
   special_storage_policy->RevokeRightsForExtension(extension.get(), profile_);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Revoke external file access for the extension from its file system context.
-  // It is safe to access the extension's storage partition at this point. The
-  // storage partition may get destroyed only after the extension gets unloaded.
-  storage::FileSystemContext* filesystem_context =
-      util::GetStoragePartitionForExtensionId(extension->id(), profile_)
-          ->GetFileSystemContext();
-  if (filesystem_context && ash::FileSystemBackend::Get(*filesystem_context)) {
-    ash::FileSystemBackend::Get(*filesystem_context)
-        ->RevokeAccessForOrigin(extension->origin());
-  }
-#endif
-
   // TODO(kalman): This is broken. The crash reporter is process-wide so doesn't
   // work properly multi-profile. Besides which, it should be using
   // ExtensionRegistryObserver::OnExtensionLoaded. See
   // http://crbug.com/41096321.
   UpdateActiveExtensionsInCrashReporter();
-}
-
-void ChromeExtensionRegistrarDelegate::PreUninstallExtension(
-    scoped_refptr<const Extension> extension) {
-  InstallVerifierFactory::GetForBrowserContext(profile_)->Remove(
-      extension->id());
 }
 
 void ChromeExtensionRegistrarDelegate::PostUninstallExtension(
@@ -447,9 +401,6 @@ void ChromeExtensionRegistrarDelegate::OnExtensionInstalled(
   }
 
   RecordInstallHistograms(extension);
-
-  ExtensionAllowlistFactory::GetForBrowserContext(profile_)
-      ->OnExtensionInstalled(id, install_flags);
 
   DelayedInstallManager* delayed_install_manager =
       DelayedInstallManager::Get(profile_);

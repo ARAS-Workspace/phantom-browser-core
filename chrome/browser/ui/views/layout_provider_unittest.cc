@@ -26,25 +26,9 @@
 #include "base/mac/mac_util.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/win/win_util.h"
-#include "base/win/windows_version.h"
-#include "ui/display/win/dpi.h"
-#include "ui/gfx/system_fonts_win.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/public/cpp/ash_typography.h"
-#endif
-
 namespace {
 
 // The default system font name.
-#if BUILDFLAG(IS_WIN)
-const char kDefaultFontName[] = "Segoe UI";
-#endif
 
 // Constant from the Harmony spec.
 constexpr int kHarmonyTitleSize = 15;
@@ -69,45 +53,6 @@ class LayoutProviderTest : public testing::Test {
 // if some system-wide settings are changed. Other tests rely on these default
 // settings and were the cause of many flaky tests.
 TEST_F(LayoutProviderTest, EnsuresDefaultSystemSettings) {
-#if BUILDFLAG(IS_WIN)
-  // Ensures anti-aliasing is activated.
-  BOOL antialiasing = TRUE;
-  BOOL result = SystemParametersInfo(SPI_GETFONTSMOOTHING, 0, &antialiasing, 0);
-  EXPECT_NE(result, FALSE);
-  EXPECT_NE(antialiasing, FALSE)
-      << "The test requires that fonts smoothing (anti-aliasing) is "
-         "activated. If this assert is failing you need to manually activate "
-         "the flag in your system fonts settings.";
-
-  double accessibility_font_scale = display::win::GetAccessibilityFontScale();
-  EXPECT_EQ(accessibility_font_scale, 1.0)
-      << "The test requires default display settings. The fonts are scaled "
-         "due to accessibility settings. font_scale="
-      << accessibility_font_scale;
-
-  // Ensures that the default UI fonts have the original settings.
-  gfx::Font caption_font =
-      gfx::win::GetSystemFont(gfx::win::SystemFont::kCaption);
-  gfx::Font small_caption_font =
-      gfx::win::GetSystemFont(gfx::win::SystemFont::kSmallCaption);
-  gfx::Font menu_font = gfx::win::GetSystemFont(gfx::win::SystemFont::kMenu);
-  gfx::Font status_font =
-      gfx::win::GetSystemFont(gfx::win::SystemFont::kStatus);
-  gfx::Font message_font =
-      gfx::win::GetSystemFont(gfx::win::SystemFont::kMessage);
-
-  EXPECT_EQ(caption_font.GetFontName(), kDefaultFontName);
-  EXPECT_EQ(small_caption_font.GetFontName(), kDefaultFontName);
-  EXPECT_EQ(menu_font.GetFontName(), kDefaultFontName);
-  EXPECT_EQ(status_font.GetFontName(), kDefaultFontName);
-  EXPECT_EQ(message_font.GetFontName(), kDefaultFontName);
-
-  EXPECT_EQ(caption_font.GetFontSize(), 12);
-  EXPECT_EQ(small_caption_font.GetFontSize(), 12);
-  EXPECT_EQ(menu_font.GetFontSize(), 12);
-  EXPECT_EQ(status_font.GetFontSize(), 12);
-  EXPECT_EQ(message_font.GetFontSize(), 12);
-#endif
 }
 
 // Check legacy font sizes. No new code should be using these constants, but if
@@ -123,13 +68,8 @@ TEST_F(LayoutProviderTest, MAYBE_LegacyFontSizeConstants) {
   ui::ResourceBundle& rb = ui::ResourceBundle::GetSharedInstance();
   gfx::FontList label_font = rb.GetFontListWithDelta(ui::kLabelFontSizeDelta);
 
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(16, label_font.GetHeight());
-  EXPECT_EQ(13, label_font.GetBaseline());
-#else
   EXPECT_EQ(15, label_font.GetHeight());
   EXPECT_EQ(12, label_font.GetBaseline());
-#endif
   EXPECT_EQ(12, label_font.GetFontSize());
   EXPECT_EQ(9, label_font.GetCapHeight());
 
@@ -141,12 +81,7 @@ TEST_F(LayoutProviderTest, MAYBE_LegacyFontSizeConstants) {
 
   gfx::FontList title_font = rb.GetFontListWithDelta(ui::kTitleFontSizeDelta);
 
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(15, title_font.GetFontSize());
-  EXPECT_EQ(20, title_font.GetHeight());
-  EXPECT_EQ(17, title_font.GetBaseline());
-  EXPECT_EQ(11, title_font.GetCapHeight());
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   EXPECT_EQ(14, title_font.GetFontSize());
   EXPECT_EQ(17, title_font.GetHeight());
   EXPECT_EQ(14, title_font.GetBaseline());
@@ -158,11 +93,7 @@ TEST_F(LayoutProviderTest, MAYBE_LegacyFontSizeConstants) {
   EXPECT_EQ(11, title_font.GetCapHeight());
 #endif
 
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(7, title_font.GetExpectedTextWidth(1));
-#else
   EXPECT_EQ(8, title_font.GetExpectedTextWidth(1));
-#endif
 
   gfx::FontList small_font = rb.GetFontList(ui::ResourceBundle::SmallFont);
   gfx::FontList base_font = rb.GetFontList(ui::ResourceBundle::BaseFont);
@@ -209,11 +140,7 @@ TEST_F(LayoutProviderTest, RequestFontBySize) {
   constexpr int kBody2 = 12;                 // Leading 20.
   constexpr int kButton = 12;
 
-#if BUILDFLAG(IS_WIN)
-  constexpr gfx::Font::Weight kButtonWeight = gfx::Font::Weight::BOLD;
-#else
   constexpr gfx::Font::Weight kButtonWeight = gfx::Font::Weight::MEDIUM;
-#endif
 
   ui::ResourceBundle& rb = ui::ResourceBundle::GetSharedInstance();
 
@@ -236,8 +163,6 @@ TEST_F(LayoutProviderTest, RequestFontBySize) {
 // Headline leading not specified (multiline should be rare).
 #if BUILDFLAG(IS_MAC)
   EXPECT_EQ(25, headline_font.GetHeight());
-#elif BUILDFLAG(IS_WIN)
-  EXPECT_EQ(27, headline_font.GetHeight());
 #else
   EXPECT_EQ(24, headline_font.GetHeight());
 #endif
@@ -247,8 +172,6 @@ TEST_F(LayoutProviderTest, RequestFontBySize) {
 // Title font leading should be 22.
 #if BUILDFLAG(IS_MAC)
   EXPECT_EQ(19, title_font.GetHeight());  // i.e. Add 3 to obtain line height.
-#elif BUILDFLAG(IS_WIN)
-  EXPECT_EQ(20, title_font.GetHeight());  // Add 2.
 #else
   EXPECT_EQ(18, title_font.GetHeight());  // Add 4.
 #endif
@@ -258,8 +181,6 @@ TEST_F(LayoutProviderTest, RequestFontBySize) {
 // Body1 font leading should be 20.
 #if BUILDFLAG(IS_MAC)
   EXPECT_EQ(16, body1_font.GetHeight());  // Add 4.
-#elif BUILDFLAG(IS_WIN)
-  EXPECT_EQ(18, body1_font.GetHeight());
 #else  // Linux.
   EXPECT_EQ(17, body1_font.GetHeight());  // Add 3.
 #endif
@@ -267,20 +188,12 @@ TEST_F(LayoutProviderTest, RequestFontBySize) {
   EXPECT_EQ(kBody2, body2_font.GetFontSize());
 
 // Body2 font leading should be 20.
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(16, body2_font.GetHeight());
-#else
   EXPECT_EQ(15, body2_font.GetHeight());  // Other platforms: Add 5.
-#endif
 
   EXPECT_EQ(kButton, button_font.GetFontSize());
 
 // Button leading not specified (shouldn't be needed: no multiline buttons).
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(16, button_font.GetHeight());
-#else
   EXPECT_EQ(15, button_font.GetHeight());
-#endif
 }
 
 // Test that the default TypographyProvider correctly maps TextContexts relative
@@ -346,9 +259,6 @@ TEST_F(LayoutProviderTest, TypographyLineHeight) {
       std::to_array<Increases>({{views::style::CONTEXT_DIALOG_TITLE, 1, 4},
                                 {views::style::CONTEXT_DIALOG_BODY_TEXT, 2, 4},
                                 {CONTEXT_DIALOG_BODY_TEXT_SMALL, 4, 5},
-#if BUILDFLAG(IS_CHROMEOS)
-                                {ash::CONTEXT_HEADLINE, 4, 8},
-#endif  // BUILDFLAG(IS_CHROMEOS)
                                 {views::style::CONTEXT_BUTTON_MD, -2, 1}});
 
   const auto& typography_provider = views::TypographyProvider::Get();
@@ -389,9 +299,6 @@ TEST_F(LayoutProviderTest, ExplicitTypographyLineHeight) {
   static constexpr auto kHarmonyHeights = std::to_array<HarmonyHeight>(
       {{views::style::CONTEXT_DIALOG_TITLE, 22},
        {views::style::CONTEXT_DIALOG_BODY_TEXT, kBodyLineHeight},
-#if BUILDFLAG(IS_CHROMEOS)
-       {ash::CONTEXT_HEADLINE, 32},
-#endif  // BUILDFLAG(IS_CHROMEOS)
        {CONTEXT_DIALOG_BODY_TEXT_SMALL, kBodyLineHeight}});
 
   for (size_t i = 0; i < std::size(kHarmonyHeights); ++i) {
@@ -423,68 +330,3 @@ TEST_F(LayoutProviderTest, ExplicitTypographyLineHeight) {
   styled_label.SizeToFit(kStyledLabelWidth);
   EXPECT_EQ(kBodyLineHeight, styled_label.height());
 }
-
-// Only run explicit font-size checks on ChromeOS. Elsewhere, font sizes can be
-// affected by bot configuration, but ChromeOS controls this in the
-// ResourceBundle. Also on other platforms font metrics change a lot across OS
-// versions, but on ChromeOS, there is only one OS version, so we can rely on
-// consistent behavior. Also ChromeOS is the only place where
-// IDS_UI_FONT_FAMILY_CROS works, which this test uses to control results.
-#if BUILDFLAG(IS_CHROMEOS)
-
-// Ensure the omnibox font is always 14pt, even in Hebrew. On ChromeOS, Hebrew
-// has a larger default font size applied from the resource bundle, but the
-// Omnibox font configuration ignores it.
-TEST_F(LayoutProviderTest, OmniboxFontAlways14) {
-  constexpr int kOmniboxHeight = 24;
-  constexpr int kDecorationHeight = 14;
-  constexpr int kOmniboxDesiredSize = 14;
-  constexpr int kDecorationRequestedSize = 11;
-
-  auto& bundle = ui::ResourceBundle::GetSharedInstance();
-
-  auto set_system_font = [&bundle](const char* font) {
-    bundle.OverrideLocaleStringResource(IDS_UI_FONT_FAMILY_CROS,
-                                        base::ASCIIToUTF16(font));
-    bundle.ReloadFonts();
-    return gfx::FontList().GetFontSize();
-  };
-
-  int base_font_size = set_system_font("Roboto, 12px");
-  EXPECT_EQ(12, base_font_size);
-  EXPECT_EQ(base_font_size, bundle.GetFontListWithDelta(0).GetFontSize());
-  EXPECT_EQ(14 - base_font_size, GetFontSizeDeltaBoundedByAvailableHeight(
-                                     kOmniboxHeight, kOmniboxDesiredSize));
-  EXPECT_EQ(11 - base_font_size,
-            GetFontSizeDeltaBoundedByAvailableHeight(kDecorationHeight,
-                                                     kDecorationRequestedSize));
-
-  // Ensure there is a threshold where the font actually shrinks.
-  int latin_height_threshold = kOmniboxHeight;
-  for (; latin_height_threshold > 0; --latin_height_threshold) {
-    if (kOmniboxDesiredSize - base_font_size !=
-        GetFontSizeDeltaBoundedByAvailableHeight(latin_height_threshold,
-                                                 kOmniboxDesiredSize)) {
-      break;
-    }
-  }
-  // The threshold should always be the same, but the value depends on font
-  // metrics. Check for some sane value. This should only change if Roboto
-  // itself changes.
-  EXPECT_EQ(16, latin_height_threshold);
-
-  // Switch to Hebrew settings.
-  base_font_size = set_system_font("Roboto, Noto Sans Hebrew, 13px");
-  EXPECT_EQ(13, gfx::FontList().GetFontSize());
-  EXPECT_EQ(base_font_size, bundle.GetFontListWithDelta(0).GetFontSize());
-
-  // The base font size has increased, but the delta returned should still
-  // result in a 14pt font.
-  EXPECT_EQ(14 - base_font_size, GetFontSizeDeltaBoundedByAvailableHeight(
-                                     kOmniboxHeight, kOmniboxDesiredSize));
-  EXPECT_EQ(11 - base_font_size,
-            GetFontSizeDeltaBoundedByAvailableHeight(kDecorationHeight,
-                                                     kDecorationRequestedSize));
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)

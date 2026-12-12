@@ -75,16 +75,7 @@ component("message_support") {
     "ipc_mojo_handle_attachment.h",
   ]
 
-  if (is_win) {
-    sources += [
-      "handle_attachment_win.cc",
-      "handle_attachment_win.h",
-      "handle_win.cc",
-      "handle_win.h",
-    ]
-  }
-
-  if (is_posix || is_fuchsia) {
+  if (is_posix) {
     sources += [
       "ipc_platform_file_attachment_posix.cc",
       "ipc_platform_file_attachment_posix.h",
@@ -100,13 +91,6 @@ component("message_support") {
     ]
   }
 
-  if (is_fuchsia) {
-    sources += [
-      "handle_attachment_fuchsia.cc",
-      "handle_attachment_fuchsia.h",
-    ]
-  }
-
   defines = [ "IPC_MESSAGE_SUPPORT_IMPL" ]
 
   public_deps = [
@@ -115,7 +99,7 @@ component("message_support") {
     "//mojo/public/cpp/system",
   ]
 
-  if (is_win || is_mac) {
+  if (is_mac) {
     # On Windows HandleAttachmentWin needs to generate random IDs.
     # On Mac MachPortAttachmentMac needs to generate random IDs.
     deps = [ "//crypto" ]
@@ -209,12 +193,8 @@ if (use_blink) {
       "param_traits_utils_unittest.cc",
     ]
 
-    if (is_posix || is_fuchsia) {
+    if (is_posix) {
       sources += [ "ipc_message_attachment_set_posix_unittest.cc" ]
-    }
-
-    if (is_win) {
-      sources += [ "handle_win_unittest.cc" ]
     }
 
     deps = [

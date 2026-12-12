@@ -38,22 +38,13 @@ export enum BrowsingDataType {
   CACHE = 1,
   SITE_DATA = 2,
   // PASSWORDS = 3, Not used on Desktop.
-  FORM_DATA = 4,
+  // FORM_DATA = 4, Not offered by this browser.
   SITE_SETTINGS = 5,
   DOWNLOADS = 6,
-  HOSTED_APPS_DATA = 7,
+  // HOSTED_APPS_DATA = 7, Not offered by this browser.
   // TABS = 8, Not used on Desktop.
 }
 // LINT.ThenChange(/components/browsing_data/core/browsing_data_utils.h:BrowsingDataType)
-
-/**
- * ClearBrowsingDataResult contains any possible follow-up notices that should
- * be shown to the user.
- */
-export interface ClearBrowsingDataResult {
-  showHistoryNotice: boolean;
-  showPasswordsNotice: boolean;
-}
 
 /**
  * UpdateSyncStateEvent contains relevant information for a summary of a user's
@@ -73,12 +64,9 @@ export interface UpdateSyncStateEvent {
 
 export interface ClearBrowsingDataBrowserProxy {
   /**
-   * @return A promise resolved when data clearing has completed. The boolean
-   *     indicates whether an additional dialog should be shown, informing the
-   *     user about other forms of browsing history.
+   * @return A promise resolved when data clearing has completed.
    */
-  clearBrowsingData(dataTypes: string[], timePeriod: number):
-      Promise<ClearBrowsingDataResult>;
+  clearBrowsingData(dataTypes: string[], timePeriod: number): Promise<void>;
 
   /**
    * Kick off counter updates and return initial state.
@@ -104,8 +92,7 @@ export interface ClearBrowsingDataBrowserProxy {
 export class ClearBrowsingDataBrowserProxyImpl implements
     ClearBrowsingDataBrowserProxy {
   clearBrowsingData(dataTypes: string[], timePeriod: number) {
-    return sendWithPromise<ClearBrowsingDataResult>(
-        'clearBrowsingData', dataTypes, timePeriod);
+    return sendWithPromise<void>('clearBrowsingData', dataTypes, timePeriod);
   }
 
   initialize() {

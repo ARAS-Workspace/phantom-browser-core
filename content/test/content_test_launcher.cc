@@ -22,11 +22,6 @@
 #include "ui/base/buildflags.h"
 #include "ui/base/ui_base_switches.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/dark_mode_support.h"
-#include "base/win/win_util.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace content {
 
 class ContentBrowserTestSuite : public ContentTestSuiteBase {
@@ -46,10 +41,6 @@ class ContentBrowserTestSuite : public ContentTestSuiteBase {
     base::TestSuite::DisableCheckForLeakedGlobals();
 
     ContentTestSuiteBase::Initialize();
-
-#if BUILDFLAG(IS_ANDROID)
-    RegisterInProcessThreads();
-#endif
   }
 };
 
@@ -72,11 +63,9 @@ class ContentTestLauncherDelegate : public TestLauncherDelegate {
   }
 
  protected:
-#if !BUILDFLAG(IS_ANDROID)
   ContentMainDelegate* CreateContentMainDelegate() override {
     return new ContentBrowserTestShellMainDelegate();
   }
-#endif
 };
 
 }  // namespace content
@@ -95,20 +84,7 @@ extern "C" int ContentTestMain(int argc, const char** argv) {
     MaybeInitFuzztest(argc, argv);
   }
 
-#if BUILDFLAG(IS_WIN)
-  // Load and pin user32.dll and uxtheme.dll to avoid having to load them once
-  // tests start while on the main thread loop where blocking calls are
-  // disallowed.
-  base::win::PinUser32();
-  base::win::AllowDarkModeForApp(true);
-#endif  // BUILDFLAG(IS_WIN)
   content::ContentTestLauncherDelegate launcher_delegate;
   return LaunchTests(&launcher_delegate, parallel_jobs, argc,
                      const_cast<char**>(argv));
 }
-
-#if BUILDFLAG(IS_IOS)
-extern "C" int ChildProcessMain(int argc, const char** argv) {
-  return ContentTestMain(argc, argv);
-}
-#endif

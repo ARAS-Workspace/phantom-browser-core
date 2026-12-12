@@ -138,12 +138,6 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
         },
       },
 
-      enableWebBluetoothNewPermissionsBackend_: {
-        type: Boolean,
-        value: () =>
-            loadTimeData.getBoolean('enableWebBluetoothNewPermissionsBackend'),
-      },
-
       // <if expr="is_chromeos">
       enableSmartCardReadersContentSetting_: {
         type: Boolean,
@@ -187,11 +181,6 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
         value: () => loadTimeData.getBoolean('enableKeyboardLockPrompt'),
       },
 
-      enableWebAppInstallation_: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableWebAppInstallation'),
-      },
-
       enableLocalNetworkAccessSetting_: {
         type: Boolean,
         value: () => loadTimeData.getBoolean('enableLocalNetworkAccessSetting'),
@@ -228,14 +217,12 @@ export class SiteDetailsElement extends SiteDetailsElementBase {
   declare private rwsMembership_: string;
   declare private rwsEnterprisePref_: chrome.settingsPrivate.PrefObject;
   declare private enableExperimentalWebPlatformFeatures_: boolean;
-  declare private enableWebBluetoothNewPermissionsBackend_: boolean;
   // <if expr="is_chromeos">
   declare private enableSmartCardReadersContentSetting_: boolean;
   declare private enableWebPrintingContentSetting_: boolean;
   // </if>
   declare private enableCapturedSurfaceControl_: boolean;
   declare private enableHandTrackingContentSetting_: boolean;
-  declare private enableWebAppInstallation_: boolean;
   private websiteUsageProxy_: WebsiteUsageBrowserProxy =
       WebsiteUsageBrowserProxyImpl.getInstance();
   declare private enableKeyboardLockPrompt_: boolean;

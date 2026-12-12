@@ -123,30 +123,4 @@ void NetworkContextClientBase::OnCanSendReportingReports(
   std::move(callback).Run(std::vector<url::Origin>());
 }
 
-void NetworkContextClientBase::OnCanSendDomainReliabilityUpload(
-    const url::Origin& origin,
-    OnCanSendDomainReliabilityUploadCallback callback) {
-  std::move(callback).Run(false);
-}
-
-#if BUILDFLAG(IS_ANDROID)
-void NetworkContextClientBase::OnGenerateHttpNegotiateAuthToken(
-    const std::string& server_auth_token,
-    bool can_delegate,
-    const std::string& auth_negotiate_android_account_type,
-    const std::string& spn,
-    OnGenerateHttpNegotiateAuthTokenCallback callback) {
-  std::move(callback).Run(net::ERR_FAILED, server_auth_token);
-}
-#endif
-
-#if BUILDFLAG(IS_CT_SUPPORTED)
-void NetworkContextClientBase::OnCanSendSCTAuditingReport(
-    OnCanSendSCTAuditingReportCallback callback) {
-  std::move(callback).Run(false);
-}
-
-void NetworkContextClientBase::OnNewSCTAuditingReportSent() {}
-#endif
-
 }  // namespace content

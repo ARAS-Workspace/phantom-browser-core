@@ -10,7 +10,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
-#include "build/build_config.h"
 #include "components/google/core/common/google_util.h"
 #include "components/variations/variations_features.h"
 #include "components/variations/variations_ids_provider.h"
@@ -23,12 +22,6 @@
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(IS_IOS)
-#include "base/command_line.h"
-#include "components/variations/net/variations_flags.h"
-#include "net/base/url_util.h"
-#endif  // BUILDFLAG(IS_IOS)
 
 namespace variations {
 
@@ -94,14 +87,6 @@ URLValidationResult GetUrlValidationResult(const GURL& url) {
   if (!url.SchemeIsHTTPOrHTTPS()) {
     return URLValidationResult::kNotValidNeitherHttpHttps;
   }
-
-#if BUILDFLAG(IS_IOS)
-  if (net::IsLocalhost(url) &&
-      base::CommandLine::ForCurrentProcess()->HasSwitch(
-          kAppendVariationsHeadersToLocalhostForTesting)) {
-    return URLValidationResult::kShouldAppend;
-  }
-#endif  // BUILDFLAG(IS_IOS)
 
   if (!google_util::IsGoogleAssociatedDomainUrl(url)) {
     return URLValidationResult::kNotValidNotGoogleDomain;

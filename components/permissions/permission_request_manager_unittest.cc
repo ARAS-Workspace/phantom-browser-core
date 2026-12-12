@@ -30,10 +30,9 @@
 #include "components/permissions/permission_request.h"
 #include "components/permissions/permission_request_data.h"
 #include "components/permissions/permission_request_enums.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/permission_uma_util.h"
 #include "components/permissions/permission_util.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
-#include "components/permissions/prediction_service/prediction_service_messages.pb.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/resolvers/content_setting_permission_resolver.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
@@ -80,10 +79,8 @@ class PermissionRequestManagerTest : public content::RenderViewHostTestHarness {
                      PermissionRequestGestureType::NO_GESTURE),
         request_camera_(RequestType::kCameraStream,
                         PermissionRequestGestureType::NO_GESTURE),
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
         request_ptz_(RequestType::kCameraPanTiltZoom,
                      PermissionRequestGestureType::NO_GESTURE),
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
         iframe_request_same_domain_(GURL("https://www.google.com/some/url"),
                                     RequestType::kMidiSysex),
         iframe_request_other_domain_(GURL("https://www.youtube.com"),
@@ -91,8 +88,7 @@ class PermissionRequestManagerTest : public content::RenderViewHostTestHarness {
         iframe_request_camera_other_domain_(GURL("https://www.youtube.com"),
                                             RequestType::kStorageAccess),
         iframe_request_mic_other_domain_(GURL("https://www.youtube.com"),
-                                         RequestType::kMicStream) {
-  }
+                                         RequestType::kMicStream) {}
 
   void SetUp() override {
     content::RenderViewHostTestHarness::SetUp();
@@ -152,20 +148,6 @@ class PermissionRequestManagerTest : public content::RenderViewHostTestHarness {
 
   void Ignore() {
     manager_->Ignore(/*prompt_options=*/std::monostate());
-    task_environment()->RunUntilIdle();
-  }
-
-  void OpenHelpCenterLink() {
-#if !BUILDFLAG(IS_ANDROID)
-    const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
-                               gfx::Point(), ui::EventTimeForNow(), 0, 0);
-#else  // BUILDFLAG(IS_ANDROID)
-    const ui::TouchEvent event(
-        ui::EventType::kTouchMoved, gfx::PointF(), gfx::PointF(),
-        ui::EventTimeForNow(),
-        ui::PointerDetails(ui::EventPointerType::kTouch, 1));
-#endif
-    manager_->OpenHelpCenterLink(event);
     task_environment()->RunUntilIdle();
   }
 
@@ -250,9 +232,7 @@ class PermissionRequestManagerTest : public content::RenderViewHostTestHarness {
   std::pair<RequestType, PermissionRequestGestureType> request2_;
   std::pair<RequestType, PermissionRequestGestureType> request_mic_;
   std::pair<RequestType, PermissionRequestGestureType> request_camera_;
-#if !BUILDFLAG(IS_ANDROID)
   std::pair<RequestType, PermissionRequestGestureType> request_ptz_;
-#endif
 
   std::pair<GURL, RequestType> iframe_request_same_domain_;
   std::pair<GURL, RequestType> iframe_request_other_domain_;
@@ -425,35 +405,6 @@ TEST_F(PermissionRequestManagerTest, UkmSourceIdIsCorrectlyPopulated) {
 // Requests grouping
 ////////////////////////////////////////////////////////////////////////////////
 
-// Android is the only platform that does not support the permission chip.
-#if BUILDFLAG(IS_ANDROID)
-// Most requests should never be grouped.
-// Grouping for chip feature is tested in ThreeRequestsStackOrderChip.
-TEST_F(PermissionRequestManagerTest, TwoRequestsUngrouped) {
-  MockPermissionRequest::MockPermissionRequestState request1_state;
-  MockPermissionRequest::MockPermissionRequestState request2_state;
-  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
-                       CreateRequest(request1_, request1_state.GetWeakPtr()));
-  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
-                       CreateRequest(request2_, request2_state.GetWeakPtr()));
-
-  WaitForBubbleToBeShown();
-  EXPECT_TRUE(prompt_factory_->is_visible());
-  ASSERT_EQ(prompt_factory_->request_count(), 1);
-  Accept();
-  EXPECT_TRUE(request1_state.granted);
-
-  WaitForBubbleToBeShown();
-  EXPECT_TRUE(prompt_factory_->is_visible());
-  ASSERT_EQ(prompt_factory_->request_count(), 1);
-  Accept();
-  EXPECT_TRUE(request2_state.granted);
-
-  ASSERT_EQ(prompt_factory_->show_count(), 2);
-}
-
-// Tests for non-Android platforms which support the permission chip.
-#else   // BUILDFLAG(IS_ANDROID)
 TEST_F(PermissionRequestManagerTest, ThreeRequestsStackOrderChip) {
   // Test new permissions order, requests shouldn't be grouped.
   MockPermissionRequest::MockPermissionRequestState request1_state;
@@ -529,7 +480,6 @@ TEST_F(PermissionRequestManagerTest, ThreeRequestsOneByOneStackOrderChip) {
   Accept();
   EXPECT_TRUE(request1_state.granted);
 }
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // Only mic/camera requests from the same origin should be grouped.
 TEST_F(PermissionRequestManagerTest, MicCameraGrouped) {
@@ -565,7 +515,6 @@ TEST_F(PermissionRequestManagerTest, MicCameraDifferentOrigins) {
   ASSERT_EQ(prompt_factory_->request_count(), 1);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // Only camera/ptz requests from the same origin should be grouped.
 TEST_F(PermissionRequestManagerTest, CameraPtzGrouped) {
   MockPermissionRequest::MockPermissionRequestState request_camera_state;
@@ -647,7 +596,6 @@ TEST_F(PermissionRequestManagerTest, MicCameraPtzDifferentOrigins) {
   EXPECT_TRUE(prompt_factory_->is_visible());
   ASSERT_LT(prompt_factory_->request_count(), 3);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests mix of grouped media requests and non-groupable request.
 TEST_F(PermissionRequestManagerTest, MixOfMediaAndNotMediaRequests) {
@@ -672,58 +620,9 @@ TEST_F(PermissionRequestManagerTest, MixOfMediaAndNotMediaRequests) {
   Accept();
 }
 
-TEST_F(PermissionRequestManagerTest, OpenHelpCenterLink) {
-  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
-                       CreateRequest(iframe_request_camera_other_domain_));
-  WaitForBubbleToBeShown();
-  EXPECT_TRUE(prompt_factory_->is_visible());
-
-  OpenHelpCenterLink();
-  SUCCEED();
-}
-
-TEST_F(PermissionRequestManagerTest, OpenHelpCenterLink_RequestNotSupported) {
-  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
-                       CreateRequest(request1_));
-  WaitForBubbleToBeShown();
-  EXPECT_TRUE(prompt_factory_->is_visible());
-
-  EXPECT_DEATH_IF_SUPPORTED(OpenHelpCenterLink(), "");
-}
-
 ////////////////////////////////////////////////////////////////////////////////
 // Tab switching
 ////////////////////////////////////////////////////////////////////////////////
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(PermissionRequestManagerTest, TwoRequestsTabSwitch) {
-  MockPermissionRequest::MockPermissionRequestState request_mic_state;
-  MockPermissionRequest::MockPermissionRequestState request_camera_state;
-
-  manager_->AddRequest(
-      web_contents()->GetPrimaryMainFrame(),
-      CreateRequest(request_mic_, request_mic_state.GetWeakPtr()));
-  manager_->AddRequest(
-      web_contents()->GetPrimaryMainFrame(),
-      CreateRequest(request_camera_, request_camera_state.GetWeakPtr()));
-  WaitForBubbleToBeShown();
-
-  EXPECT_TRUE(prompt_factory_->is_visible());
-  ASSERT_EQ(prompt_factory_->request_count(), 2);
-
-  MockTabSwitchAway();
-  EXPECT_TRUE(prompt_factory_->is_visible());
-
-  MockTabSwitchBack();
-  WaitForBubbleToBeShown();
-  EXPECT_TRUE(prompt_factory_->is_visible());
-  ASSERT_EQ(prompt_factory_->request_count(), 2);
-
-  Accept();
-  EXPECT_TRUE(request_mic_state.granted);
-  EXPECT_TRUE(request_camera_state.granted);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_F(PermissionRequestManagerTest, PermissionRequestWhileTabSwitchedAway) {
   MockTabSwitchAway();
@@ -1056,11 +955,8 @@ class MockNotificationGeolocationPermissionUiSelector
  public:
   explicit MockNotificationGeolocationPermissionUiSelector(
       const Decision& decision,
-      std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-          prediction_likelihood,
       std::optional<base::TimeDelta> async_delay)
       : decision_(decision),
-        prediction_likelihood_(prediction_likelihood),
         async_delay_(async_delay) {}
 
   void SelectUiToUse(content::WebContents* web_contents,
@@ -1081,28 +977,18 @@ class MockNotificationGeolocationPermissionUiSelector
            request_type == RequestType::kGeolocation;
   }
 
-  std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-  PredictedGrantLikelihoodForUKM() override {
-    return prediction_likelihood_;
-  }
-
-  static void CreateForManager(
-      PermissionRequestManager* manager,
-      const Decision& decision,
-      std::optional<base::TimeDelta> async_delay,
-      std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-          prediction_likelihood = std::nullopt) {
+  static void CreateForManager(PermissionRequestManager* manager,
+                               const Decision& decision,
+                               std::optional<base::TimeDelta> async_delay) {
     manager->add_permission_ui_selector_for_testing(
         std::make_unique<MockNotificationGeolocationPermissionUiSelector>(
-            decision, prediction_likelihood, async_delay));
+            decision, async_delay));
   }
 
   bool selected_ui_to_use() const { return selected_ui_to_use_; }
 
  private:
   Decision decision_;
-  std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-      prediction_likelihood_;
   std::optional<base::TimeDelta> async_delay_;
   bool selected_ui_to_use_ = false;
 };
@@ -1114,26 +1000,20 @@ class MockCameraStreamPermissionUiSelector
  public:
   explicit MockCameraStreamPermissionUiSelector(
       const Decision& decision,
-      std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-          prediction_likelihood,
       std::optional<base::TimeDelta> async_delay)
-      : MockNotificationGeolocationPermissionUiSelector(decision,
-                                                        prediction_likelihood,
-                                                        async_delay) {}
+      : MockNotificationGeolocationPermissionUiSelector(decision, async_delay) {
+  }
 
   bool IsPermissionRequestSupported(RequestType request_type) override {
     return request_type == RequestType::kCameraStream;
   }
 
-  static void CreateForManager(
-      PermissionRequestManager* manager,
-      const Decision& decision,
-      std::optional<base::TimeDelta> async_delay,
-      std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-          prediction_likelihood = std::nullopt) {
+  static void CreateForManager(PermissionRequestManager* manager,
+                               const Decision& decision,
+                               std::optional<base::TimeDelta> async_delay) {
     manager->add_permission_ui_selector_for_testing(
-        std::make_unique<MockCameraStreamPermissionUiSelector>(
-            decision, prediction_likelihood, async_delay));
+        std::make_unique<MockCameraStreamPermissionUiSelector>(decision,
+                                                               async_delay));
   }
 };
 
@@ -1142,8 +1022,8 @@ TEST_F(PermissionRequestManagerTest,
   manager_->clear_permission_ui_selector_for_testing();
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_,
-      Decision::UseQuietUi(PermissionUiSelector::QuietUiReason::kEnabledInPrefs,
-                           Decision::ShowNoWarning()),
+      Decision::UseQuietUi(
+          PermissionUiSelector::QuietUiReason::kEnabledInPrefs),
       std::nullopt /* async_delay */);
 
   MockPermissionRequest::MockPermissionRequestState request_camera_state;
@@ -1166,14 +1046,11 @@ TEST_F(PermissionRequestManagerTest, UiSelectorUsedForNotifications) {
     Decision decision;
     std::optional<base::TimeDelta> async_delay;
   } kTests[] = {
-      {Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                            Decision::ShowNoWarning()),
+      {Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
        std::make_optional<base::TimeDelta>()},
       {Decision::UseNormalUiAndShowNoWarning(),
        std::make_optional<base::TimeDelta>()},
-      {Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                            Decision::ShowNoWarning()),
-       std::nullopt},
+      {Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs), std::nullopt},
       {Decision::UseNormalUiAndShowNoWarning(), std::nullopt},
   };
 
@@ -1216,8 +1093,7 @@ TEST_F(PermissionRequestManagerTest, UiSelectorUsedForGeolocation) {
     GeolocationAccuracy expected_accuracy;
   } kTests[] = {
       {
-          Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                               Decision::ShowNoWarning()),
+          Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
           std::make_optional<base::TimeDelta>(),
           GeolocationAccuracy::kPrecise,
       },
@@ -1227,8 +1103,7 @@ TEST_F(PermissionRequestManagerTest, UiSelectorUsedForGeolocation) {
           GeolocationAccuracy::kPrecise,
       },
       {
-          Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                               Decision::ShowNoWarning()),
+          Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
           std::nullopt,
           GeolocationAccuracy::kPrecise,
       },
@@ -1239,14 +1114,12 @@ TEST_F(PermissionRequestManagerTest, UiSelectorUsedForGeolocation) {
       },
       {
           Decision::UseNormalUi(
-              Decision::ShowNoWarning(),
               PermissionUiSelector::GeolocationAccuracy::kApproximate),
           std::nullopt,
           GeolocationAccuracy::kApproximate,
       },
       {
           Decision::UseNormalUi(
-              Decision::ShowNoWarning(),
               PermissionUiSelector::GeolocationAccuracy::kPrecise),
           std::nullopt,
           GeolocationAccuracy::kPrecise,
@@ -1286,6 +1159,12 @@ TEST_F(PermissionRequestManagerTest, UiSelectorUsedForGeolocation) {
     EXPECT_EQ(*ukm_recorder.GetEntryMetric(
                   entry, "InitialGeolocationAccuracySelection"),
               static_cast<int64_t>(test.expected_accuracy));
+    EXPECT_EQ(
+        *ukm_recorder.GetEntryMetric(entry, "PromptDispositionReason"),
+        static_cast<int64_t>(
+            test.decision.quiet_ui_reason
+                ? PermissionPromptDispositionReason::USER_PREFERENCE_IN_SETTINGS
+                : PermissionPromptDispositionReason::DEFAULT_FALLBACK));
   }
 }
 
@@ -1336,9 +1215,7 @@ TEST_F(PermissionRequestManagerTest,
        UiSelectionHappensSeparatelyForEachRequest) {
   manager_->clear_permission_ui_selector_for_testing();
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
-      manager_,
-      Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                           Decision::ShowNoWarning()),
+      manager_, Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
       std::make_optional<base::TimeDelta>());
   auto request1 = std::make_unique<MockPermissionRequest>(
       RequestType::kNotifications, PermissionRequestGestureType::GESTURE);
@@ -1364,9 +1241,7 @@ TEST_F(PermissionRequestManagerTest,
 TEST_F(PermissionRequestManagerTest, SkipNextUiSelector) {
   manager_->clear_permission_ui_selector_for_testing();
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
-      manager_,
-      Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                           Decision::ShowNoWarning()),
+      manager_, Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
       /* async_delay */ std::nullopt);
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_, Decision::UseNormalUiAndShowNoWarning(),
@@ -1398,76 +1273,44 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
   } kTests[] = {
       // Simple sync selectors, first one should take priority.
       {
-          {Decision::UseQuietUi(QuietUiReason::kTriggeredByCrowdDeny,
-                                Decision::ShowNoWarning()),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
+          {Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture),
+           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs)},
           {false, false},
-          QuietUiReason::kTriggeredByCrowdDeny,
+          QuietUiReason::kTriggeredDueToLackOfGesture,
           GeolocationAccuracy::kPrecise,
       },
       {
-          {Decision::UseQuietUi(
-               QuietUiReason::kTriggeredDueToDisruptiveBehavior,
-               Decision::ShowNoWarning()),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
-          {false, false},
-          QuietUiReason::kTriggeredDueToDisruptiveBehavior,
-          GeolocationAccuracy::kPrecise,
-      },
-      {
-          {Decision::UseQuietUi(
-               QuietUiReason::kTriggeredDueToDisruptiveBehavior,
-               Decision::ShowNoWarning()),
+          {Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture),
            Decision::UseQuietUi(
-               QuietUiReason::kServicePredictedVeryUnlikelyGrant,
-               Decision::ShowNoWarning())},
+               QuietUiReason::kServicePredictedVeryUnlikelyGrant)},
           {false, false},
-          QuietUiReason::kTriggeredDueToDisruptiveBehavior,
+          QuietUiReason::kTriggeredDueToLackOfGesture,
           GeolocationAccuracy::kPrecise,
       },
       {
-          {Decision::UseQuietUi(
-               QuietUiReason::kTriggeredDueToDisruptiveBehavior,
-               Decision::ShowNoWarning()),
-           Decision::UseQuietUi(QuietUiReason::kTriggeredByCrowdDeny,
-                                Decision::ShowNoWarning())},
+          {Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
+           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture)},
           {false, false},
-          QuietUiReason::kTriggeredDueToDisruptiveBehavior,
+          QuietUiReason::kEnabledInPrefs,
           GeolocationAccuracy::kPrecise,
       },
       // First selector is async but should still take priority even if it
       // returns later.
       {
-          {Decision::UseQuietUi(QuietUiReason::kTriggeredByCrowdDeny,
-                                Decision::ShowNoWarning()),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
+          {Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture),
+           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs)},
           {true, false},
-          QuietUiReason::kTriggeredByCrowdDeny,
-          GeolocationAccuracy::kPrecise,
-      },
-      {
-          {Decision::UseQuietUi(
-               QuietUiReason::kTriggeredDueToDisruptiveBehavior,
-               Decision::ShowNoWarning()),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
-          {true, false},
-          QuietUiReason::kTriggeredDueToDisruptiveBehavior,
+          QuietUiReason::kTriggeredDueToLackOfGesture,
           GeolocationAccuracy::kPrecise,
       },
       // The first selector that has a quiet ui decision should be used.
       {
           {Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToAbusiveContent,
-                                Decision::ShowNoWarning()),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
+           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture),
+           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs)},
           {false, true, true, false},
-          QuietUiReason::kTriggeredDueToAbusiveContent,
+          QuietUiReason::kTriggeredDueToLackOfGesture,
           GeolocationAccuracy::kPrecise,
       },
       // If all selectors return a normal ui, it should use a normal ui.
@@ -1482,7 +1325,6 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
       // reflect the accuracy returned by the highest priority selection.
       {
           {Decision::UseNormalUi(
-               Decision::ShowNoWarning(),
                PermissionUiSelector::GeolocationAccuracy::kApproximate),
            Decision::UseNormalUiAndShowNoWarning()},
           {false, true},
@@ -1491,10 +1333,8 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
       },
       {
           {Decision::UseNormalUi(
-               Decision::ShowNoWarning(),
                PermissionUiSelector::GeolocationAccuracy::kApproximate),
            Decision::UseNormalUi(
-               Decision::ShowNoWarning(),
                PermissionUiSelector::GeolocationAccuracy::kPrecise)},
           {false, true},
           std::nullopt,
@@ -1503,7 +1343,6 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
       {
           {Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUi(
-               Decision::ShowNoWarning(),
                PermissionUiSelector::GeolocationAccuracy::kApproximate)},
           {false, true},
           std::nullopt,
@@ -1517,13 +1356,11 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
            Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToAbusiveRequests,
-                                Decision::ShowNoWarning()),
+           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
+           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs)},
           {false, true, false, true, true, true, false, false},
-          QuietUiReason::kTriggeredDueToAbusiveRequests,
+          QuietUiReason::kTriggeredDueToLackOfGesture,
           GeolocationAccuracy::kPrecise,
       },
       // Use a bunch of selectors all sync.
@@ -1533,13 +1370,11 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
            Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToAbusiveRequests,
-                                Decision::ShowNoWarning()),
+           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
+           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs)},
           {false, false, false, false, false, false, false, false},
-          QuietUiReason::kTriggeredDueToAbusiveRequests,
+          QuietUiReason::kTriggeredDueToLackOfGesture,
           GeolocationAccuracy::kPrecise,
       },
       // Use a bunch of selectors all async.
@@ -1549,13 +1384,11 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
            Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToAbusiveRequests,
-                                Decision::ShowNoWarning()),
+           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
+           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs)},
           {true, true, true, true, true, true, true, true},
-          QuietUiReason::kTriggeredDueToAbusiveRequests,
+          QuietUiReason::kTriggeredDueToLackOfGesture,
           GeolocationAccuracy::kPrecise,
       },
       // Use a bunch of selectors both async and sync.
@@ -1565,14 +1398,11 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
            Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(
-               QuietUiReason::kTriggeredDueToDisruptiveBehavior,
-               Decision::ShowNoWarning()),
+           Decision::UseQuietUi(QuietUiReason::kTriggeredDueToLackOfGesture),
            Decision::UseNormalUiAndShowNoWarning(),
-           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                Decision::ShowNoWarning())},
+           Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs)},
           {true, false, false, true, true, true, false, false},
-          QuietUiReason::kTriggeredDueToDisruptiveBehavior,
+          QuietUiReason::kTriggeredDueToLackOfGesture,
           GeolocationAccuracy::kPrecise,
       },
   };
@@ -1611,80 +1441,6 @@ TEST_F(PermissionRequestManagerTest, MultipleUiSelectors) {
   }
 }
 
-TEST_F(PermissionRequestManagerTest, SelectorsPredictionLikelihood) {
-  using PredictionLikelihood = PermissionUiSelector::PredictionGrantLikelihood;
-  const auto VeryLikely = PredictionLikelihood::
-      PermissionPrediction_Likelihood_DiscretizedLikelihood_VERY_LIKELY;
-  const auto Neutral = PredictionLikelihood::
-      PermissionPrediction_Likelihood_DiscretizedLikelihood_NEUTRAL;
-
-  const struct {
-    std::vector<bool> enable_quiet_uis;
-    std::vector<std::optional<PredictionLikelihood>> prediction_likelihoods;
-    std::vector<bool> simulate_delayed_decision;
-    std::optional<PredictionLikelihood> expected_prediction_likelihood;
-  } kTests[] = {
-      // Sanity check: prediction likelihood is populated correctly.
-      {{true}, {VeryLikely}, {false}, VeryLikely},
-      {{false}, {Neutral}, {false}, Neutral},
-
-      // Prediction likelihood is populated only if the selector was considered.
-      {{true, true}, {std::nullopt, VeryLikely}, {false, false}, std::nullopt},
-      {{false, true}, {std::nullopt, VeryLikely}, {false, false}, VeryLikely},
-      {{false, false}, {std::nullopt, VeryLikely}, {false, false}, VeryLikely},
-
-      // Prediction likelihood is populated only if the selector was considered,
-      // even if the second selector returns first.
-      {{true, true}, {std::nullopt, VeryLikely}, {true, false}, std::nullopt},
-      {{false, true}, {std::nullopt, VeryLikely}, {true, false}, VeryLikely},
-      {{false, false}, {std::nullopt, VeryLikely}, {true, false}, VeryLikely},
-
-      // First considered selector is preserved.
-      {{true, true}, {Neutral, VeryLikely}, {false, false}, Neutral},
-      {{false, true}, {Neutral, VeryLikely}, {false, false}, Neutral},
-      {{false, false}, {Neutral, VeryLikely}, {false, false}, Neutral},
-
-      // First considered selector is preserved, even if the second selector
-      // returns first.
-      {{true, true}, {Neutral, VeryLikely}, {true, false}, Neutral},
-      {{false, true}, {Neutral, VeryLikely}, {true, false}, Neutral},
-      {{false, false}, {Neutral, VeryLikely}, {true, false}, Neutral},
-  };
-
-  for (const auto& test : kTests) {
-    manager_->clear_permission_ui_selector_for_testing();
-    for (size_t i = 0; i < test.enable_quiet_uis.size(); ++i) {
-      MockNotificationGeolocationPermissionUiSelector::CreateForManager(
-          manager_,
-          test.enable_quiet_uis[i]
-              ? Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                                     Decision::ShowNoWarning())
-              : Decision::UseNormalUiAndShowNoWarning(),
-          test.simulate_delayed_decision[i]
-              ? std::make_optional<base::TimeDelta>()
-              : std::nullopt,
-          test.prediction_likelihoods[i]);
-    }
-
-    MockPermissionRequest::MockPermissionRequestState request_state;
-    auto request = std::make_unique<MockPermissionRequest>(
-        RequestType::kNotifications, PermissionRequestGestureType::GESTURE,
-        request_state.GetWeakPtr());
-
-    manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
-                         std::move(request));
-    WaitForBubbleToBeShown();
-
-    EXPECT_TRUE(prompt_factory_->is_visible());
-    EXPECT_TRUE(prompt_factory_->RequestTypeSeen(request_state.request_type));
-    EXPECT_EQ(test.expected_prediction_likelihood,
-              manager_->prediction_grant_likelihood_for_testing());
-
-    Accept();
-    EXPECT_TRUE(request_state.granted);
-  }
-}
-
 TEST_F(PermissionRequestManagerTest, SelectorRequestTypes) {
   const struct {
     RequestType request_type;
@@ -1696,9 +1452,7 @@ TEST_F(PermissionRequestManagerTest, SelectorRequestTypes) {
   };
   manager_->clear_permission_ui_selector_for_testing();
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
-      manager_,
-      Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                           Decision::ShowNoWarning()),
+      manager_, Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
       std::make_optional<base::TimeDelta>());
   for (const auto& test : kTests) {
     auto request = std::make_unique<MockPermissionRequest>(
@@ -1712,9 +1466,7 @@ TEST_F(PermissionRequestManagerTest, SelectorRequestTypes) {
   }
   // Adding a mock PermissionUiSelector that handles Camera stream.
   MockCameraStreamPermissionUiSelector::CreateForManager(
-      manager_,
-      Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs,
-                           Decision::ShowNoWarning()),
+      manager_, Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
       std::make_optional<base::TimeDelta>());
   // Now the RequestType::kCameraStream should show a quiet UI as well
   auto request2 = std::make_unique<MockPermissionRequest>(
@@ -1748,38 +1500,6 @@ TEST_F(PermissionRequestManagerTest, NotificationsSingleBubbleAndChipRequest) {
   EXPECT_EQ(prompt_factory_->show_count(), 1);
 }
 
-// Android is the only platform that does not support the permission chip.
-#if BUILDFLAG(IS_ANDROID)
-// Quiet UI feature is disabled. Chip is disabled. No low priority requests, the
-// first request is always shown.
-//
-// Permissions requested in order:
-// 1. Notification (non abusive)
-// 2. Geolocation
-// 3. Camera
-//
-// Prompt display order:
-// 1. Notification request shown
-// 2. Geolocation request shown
-// 3. Camera request shown
-TEST_F(PermissionRequestManagerTest,
-       NotificationsGeolocationCameraBubbleRequest) {
-  auto request_notifications = CreateAndAddRequest(RequestType::kNotifications,
-                                                   /*should_be_seen=*/true, 1);
-  auto request_geolocation = CreateAndAddRequest(RequestType::kGeolocation,
-                                                 /*should_be_seen=*/false, 1);
-  auto request_camera = CreateAndAddRequest(RequestType::kCameraStream,
-                                            /*should_be_seen=*/false, 1);
-
-  WaitAndAcceptPromptForRequest(request_notifications.get());
-  WaitAndAcceptPromptForRequest(request_geolocation.get());
-  WaitAndAcceptPromptForRequest(request_camera.get());
-
-  EXPECT_EQ(prompt_factory_->show_count(), 3);
-}
-
-// Tests for non-Android platforms which support the permission chip.
-#else  // BUILDFLAG(IS_ANDROID)
 // Quiet UI feature is disabled, no low priority requests, the last request is
 // always shown.
 //
@@ -1825,9 +1545,7 @@ TEST_F(PermissionRequestManagerTest,
 TEST_F(PermissionRequestManagerTest, NewHighPriorityRequestDuringUIDecision) {
   manager_->clear_permission_ui_selector_for_testing();
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
-      manager_,
-      Decision::UseQuietUi(QuietUiReason::kTriggeredDueToAbusiveRequests,
-                           Decision::ShowNoWarning()),
+      manager_, Decision::UseQuietUi(QuietUiReason::kEnabledInPrefs),
       std::make_optional<base::TimeDelta>(base::Seconds(2)));
   MockPermissionRequest::MockPermissionRequestState request1_state;
   manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
@@ -1892,7 +1610,7 @@ class PermissionRequestManagerAlsoWithApproximateGeolocationTest
 // Verifies that the quiet UI chip is not ignored if another request came in
 // less than 8.5 seconds after.
 // Permissions requested in order:
-// 1. Notification (abusive)
+// 1. Notification (quiet UI)
 // 2. After less than 8.5 seconds Geolocation
 //
 // Prompt display order:
@@ -1900,12 +1618,11 @@ class PermissionRequestManagerAlsoWithApproximateGeolocationTest
 // 2. Geolocation request shown
 // 3. Notifications request shown again
 TEST_P(PermissionRequestManagerAlsoWithApproximateGeolocationTest,
-       AbusiveNotificationsGeolocationQuietUIChipRequest) {
+       QuietNotificationsGeolocationQuietUIChipRequest) {
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_,
       Decision::UseQuietUi(
-          PermissionUiSelector::QuietUiReason::kTriggeredDueToAbusiveRequests,
-          Decision::ShowNoWarning()),
+          PermissionUiSelector::QuietUiReason::kEnabledInPrefs),
       std::nullopt /* async_delay */);
 
   auto request_notifications = CreateAndAddRequest(RequestType::kNotifications,
@@ -1928,19 +1645,18 @@ TEST_P(PermissionRequestManagerAlsoWithApproximateGeolocationTest,
 // than 8.5 seconds after.
 //
 // Permissions requested in order:
-// 1. Notification (abusive)
+// 1. Notification (quiet UI)
 // 2. After more than 8.5 seconds Geolocation
 //
 // Prompt display order:
 // 1. Notifications request shown but is preempted because of quiet UI.
 // 2. Geolocation request shown
 TEST_P(PermissionRequestManagerAlsoWithApproximateGeolocationTest,
-       AbusiveNotificationsShownLongEnough) {
+       QuietNotificationsShownLongEnough) {
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_,
       Decision::UseQuietUi(
-          PermissionUiSelector::QuietUiReason::kTriggeredDueToAbusiveRequests,
-          Decision::ShowNoWarning()),
+          PermissionUiSelector::QuietUiReason::kEnabledInPrefs),
       std::nullopt /* async_delay */);
 
   auto request_notifications = CreateAndAddRequest(RequestType::kNotifications,
@@ -1954,7 +1670,7 @@ TEST_P(PermissionRequestManagerAlsoWithApproximateGeolocationTest,
                                                  /*should_be_seen=*/true, 2);
 
   // The second permission was requested after 8.5 second window, the quiet UI
-  // Notifiations request for an abusive origin is automatically ignored.
+  // Notifiations request is automatically ignored.
   EXPECT_FALSE(request_notifications->granted);
   EXPECT_TRUE(request_notifications->finished);
 
@@ -1968,7 +1684,7 @@ TEST_P(PermissionRequestManagerAlsoWithApproximateGeolocationTest,
 // request is shown despite being requested last.
 //
 // Permissions requested in order:
-// 1. Notification (abusive)
+// 1. Notification (quiet UI)
 // 2. After less than 8.5 seconds Geolocation
 // 3. Camera
 //
@@ -1979,12 +1695,11 @@ TEST_P(PermissionRequestManagerAlsoWithApproximateGeolocationTest,
 // 4. Geolocation request shown again
 // 5. Notifications quiet UI request shown again
 TEST_P(PermissionRequestManagerAlsoWithApproximateGeolocationTest,
-       AbusiveNotificationsShownLongEnoughCamera) {
+       QuietNotificationsShownLongEnoughCamera) {
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_,
       Decision::UseQuietUi(
-          PermissionUiSelector::QuietUiReason::kTriggeredDueToAbusiveRequests,
-          Decision::ShowNoWarning()),
+          PermissionUiSelector::QuietUiReason::kEnabledInPrefs),
       std::nullopt /* async_delay */);
 
   auto request_notifications = CreateAndAddRequest(RequestType::kNotifications,
@@ -1999,7 +1714,7 @@ TEST_P(PermissionRequestManagerAlsoWithApproximateGeolocationTest,
                                             /*should_be_seen=*/true, 3);
 
   // The second permission was requested in 8.5 second window, the quiet UI
-  // Notifiations request for an abusive origin is not automatically ignored.
+  // Notifiations request is not automatically ignored.
   EXPECT_FALSE(request_notifications->granted);
   EXPECT_FALSE(request_notifications->finished);
 
@@ -2020,19 +1735,18 @@ INSTANTIATE_TEST_SUITE_P(
 //
 // Permissions requested in order:
 // 1. Camera
-// 2. Notification (abusive)
+// 2. Notification (quiet UI)
 // 3. After less than 8.5 seconds Geolocation
 //
 // Prompt display order:
 // 1. Camera request shown
 // 2. Geolocation request shown
 // 3. Camera request shown
-TEST_F(PermissionRequestManagerTest, CameraAbusiveNotificationsGeolocation) {
+TEST_F(PermissionRequestManagerTest, CameraQuietNotificationsGeolocation) {
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_,
       Decision::UseQuietUi(
-          PermissionUiSelector::QuietUiReason::kTriggeredDueToAbusiveRequests,
-          Decision::ShowNoWarning()),
+          PermissionUiSelector::QuietUiReason::kEnabledInPrefs),
       std::nullopt /* async_delay */);
 
   auto request_camera = CreateAndAddRequest(RequestType::kCameraStream,
@@ -2050,8 +1764,7 @@ TEST_F(PermissionRequestManagerTest, CameraAbusiveNotificationsGeolocation) {
                                                  /*should_be_seen=*/false, 1);
 
   // The second permission after quiet UI was requested in 8.5 second window,
-  // the quiet UI Notifiations request for an abusive origin is not
-  // automatically ignored.
+  // the quiet UI Notifiations request is not automatically ignored.
   EXPECT_FALSE(request_notifications->granted);
   EXPECT_FALSE(request_notifications->finished);
 
@@ -2068,7 +1781,7 @@ TEST_F(PermissionRequestManagerTest, CameraAbusiveNotificationsGeolocation) {
 //
 // Permissions requested in order:
 // 1. Camera
-// 2. Notification (abusive)
+// 2. Notification (quiet UI)
 // 3. After less than 8.5 seconds Geolocation
 // 4. MIDI
 //
@@ -2080,13 +1793,11 @@ TEST_F(PermissionRequestManagerTest, CameraAbusiveNotificationsGeolocation) {
 // 4. Notifications request shown
 // If Chip is enabled MIDI will replace Camera, hence 5 prompts will be
 // shown. Otherwise 4.
-TEST_F(PermissionRequestManagerTest,
-       CameraAbusiveNotificationsGeolocationMIDI) {
+TEST_F(PermissionRequestManagerTest, CameraQuietNotificationsGeolocationMIDI) {
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_,
       Decision::UseQuietUi(
-          PermissionUiSelector::QuietUiReason::kTriggeredDueToAbusiveRequests,
-          Decision::ShowNoWarning()),
+          PermissionUiSelector::QuietUiReason::kEnabledInPrefs),
       std::nullopt /* async_delay */);
 
   auto request_camera = CreateAndAddRequest(RequestType::kCameraStream,
@@ -2108,8 +1819,7 @@ TEST_F(PermissionRequestManagerTest,
                                           /*should_be_seen=*/true, 2);
 
   // The second permission after quiet UI was requested in 8.5 second window,
-  // the quiet UI Notifiations request for an abusive origin is not
-  // automatically ignored.
+  // the quiet UI Notifiations request is not automatically ignored.
   EXPECT_FALSE(request_notifications->granted);
   EXPECT_FALSE(request_notifications->finished);
 
@@ -2160,8 +1870,7 @@ TEST_F(PermissionRequestManagerTest,
                                           /*should_be_seen=*/true, 2);
 
   // The second permission after quiet UI was requested in 8.5 second window,
-  // the quiet UI Notifiations request for an abusive origin is not
-  // automatically ignored.
+  // the quiet UI Notifiations request is not automatically ignored.
   EXPECT_FALSE(request_notifications->granted);
   EXPECT_FALSE(request_notifications->finished);
 
@@ -2620,8 +2329,8 @@ TEST_F(PermissionRequestManagerTest, PEPCRequestNeverQuiet) {
   manager_->clear_permission_ui_selector_for_testing();
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_,
-      Decision::UseQuietUi(PermissionUiSelector::QuietUiReason::kEnabledInPrefs,
-                           Decision::ShowNoWarning()),
+      Decision::UseQuietUi(
+          PermissionUiSelector::QuietUiReason::kEnabledInPrefs),
       std::nullopt /* async_delay */);
 
   // PEPC request is not quieted by selector.
@@ -2665,8 +2374,8 @@ TEST_F(PermissionRequestManagerTest,
   manager_->clear_permission_ui_selector_for_testing();
   MockNotificationGeolocationPermissionUiSelector::CreateForManager(
       manager_,
-      Decision::UseQuietUi(PermissionUiSelector::QuietUiReason::kEnabledInPrefs,
-                           Decision::ShowNoWarning()),
+      Decision::UseQuietUi(
+          PermissionUiSelector::QuietUiReason::kEnabledInPrefs),
       std::nullopt /* async_delay */);
 
   // Allowlisted surface request is not quieted by selector and initializes flow
@@ -2685,8 +2394,6 @@ TEST_F(PermissionRequestManagerTest,
   EXPECT_NE(nullptr, manager_->GetEmbeddedPromptFlowModel());
   Accept();
 }
-
-#endif  // BUILDFLAG(IS_ANDROID)
 
 class PermissionRequestManagerApproximateGeolocationTest
     : public PermissionRequestManagerTest,
@@ -2877,7 +2584,6 @@ class PermissionRequestManagerSameOriginGestureTest
     manager_->add_permission_ui_selector_for_testing(
         std::make_unique<MockNotificationGeolocationPermissionUiSelector>(
             Decision::UseNormalUiAndShowNoWarning(),
-            /*prediction_likelihood=*/std::nullopt,
             /*async_delay=*/std::nullopt));
   }
 };
@@ -2994,7 +2700,6 @@ class PermissionRequestManagerEnforceGestureTest
     manager_->add_permission_ui_selector_for_testing(
         std::make_unique<MockNotificationGeolocationPermissionUiSelector>(
             Decision::UseNormalUiAndShowNoWarning(),
-            /*prediction_likelihood=*/std::nullopt,
             /*async_delay=*/std::nullopt));
   }
 

@@ -39,15 +39,6 @@
 #include "device/fido/mac/authenticator.h"
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_WIN)
-#include "device/fido/win/authenticator.h"
-#include "device/fido/win/type_conversions.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "device/fido/cros/authenticator.h"
-#endif
-
 namespace device {
 
 namespace {
@@ -357,15 +348,6 @@ GetAssertionRequestHandler::GetWeakPtr() {
   return weak_factory_.GetWeakPtr();
 }
 
-void GetAssertionRequestHandler::OnBluetoothAdapterEnumerated(
-    bool is_present,
-    BleStatus ble_status,
-    bool can_power_on,
-    bool is_peripheral_role_supported) {
-  FidoRequestHandlerBase::OnBluetoothAdapterEnumerated(
-      is_present, ble_status, can_power_on, is_peripheral_role_supported);
-}
-
 void GetAssertionRequestHandler::DispatchRequest(
     FidoAuthenticator* authenticator) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(my_sequence_checker_);
@@ -598,29 +580,6 @@ void GetAssertionRequestHandler::HandleResponse(
                     << " because another authenticator was selected";
     return;
   }
-
-#if BUILDFLAG(IS_WIN)
-  if (authenticator->GetType() == AuthenticatorType::kWinNative) {
-    state_ = State::kFinished;
-    CancelActiveAuthenticators(authenticator->GetId());
-    if (status != GetAssertionStatus::kSuccess) {
-      std::move(completion_callback_).Run(status, std::nullopt, authenticator);
-      return;
-    }
-    if (!ResponseValid(*authenticator, request, options_, responses)) {
-      FIDO_LOG(ERROR) << "Failing assertion request due to bad response from "
-                      << authenticator->GetDisplayName();
-      std::move(completion_callback_)
-          .Run(GetAssertionStatus::kAuthenticatorResponseInvalid, std::nullopt,
-               authenticator);
-      return;
-    }
-
-    std::move(completion_callback_)
-        .Run(status, std::move(responses), authenticator);
-    return;
-  }
-#endif
 
   // If we requested UV from an authenticator without uvToken support, UV
   // failed, and the authenticator supports PIN, fall back to that.

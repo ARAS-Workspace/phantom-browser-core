@@ -15,7 +15,6 @@
 #include "components/optimization_guide/core/optimization_guide_logger.h"
 #include "components/optimization_guide/core/optimization_guide_prefs.h"
 #include "components/prefs/pref_service.h"
-#include "google_apis/common/api_key_request_util.h"
 #include "net/base/url_util.h"
 #include "net/http/http_request_headers.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -27,16 +26,8 @@ constexpr char kAuthHeaderBearer[] = "Bearer ";
 constexpr char kServerTimeoutHeader[] = "X-Server-Timeout";
 
 optimization_guide::proto::Platform GetPlatform() {
-#if BUILDFLAG(IS_WIN)
-  return optimization_guide::proto::PLATFORM_WINDOWS;
-#elif BUILDFLAG(IS_IOS)
-  return optimization_guide::proto::PLATFORM_IOS;
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   return optimization_guide::proto::PLATFORM_MAC;
-#elif BUILDFLAG(IS_CHROMEOS)
-  return optimization_guide::proto::PLATFORM_CHROMEOS;
-#elif BUILDFLAG(IS_ANDROID)
-  return optimization_guide::proto::PLATFORM_ANDROID;
 #elif BUILDFLAG(IS_LINUX)
   return optimization_guide::proto::PLATFORM_LINUX;
 #else
@@ -185,16 +176,8 @@ optimization_guide::proto::OriginInfo GetClientOriginInfo() {
 }
 
 optimization_guide::proto::ChromePlatform GetChromePlatform() {
-#if BUILDFLAG(IS_WIN)
-  return optimization_guide::proto::CHROME_PLATFORM_WINDOWS;
-#elif BUILDFLAG(IS_IOS)
-  return optimization_guide::proto::CHROME_PLATFORM_IOS;
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   return optimization_guide::proto::CHROME_PLATFORM_MAC;
-#elif BUILDFLAG(IS_CHROMEOS)
-  return optimization_guide::proto::CHROME_PLATFORM_CHROMEOS;
-#elif BUILDFLAG(IS_ANDROID)
-  return optimization_guide::proto::CHROME_PLATFORM_ANDROID;
 #elif BUILDFLAG(IS_LINUX)
   return optimization_guide::proto::CHROME_PLATFORM_LINUX;
 #else
@@ -237,24 +220,12 @@ void PopulateAuthorizationRequestHeader(
       base::StrCat({kAuthHeaderBearer, access_token}));
 }
 
-void PopulateApiKeyRequestHeader(network::ResourceRequest* resource_request,
-                                 std::string_view api_key) {
-  CHECK(!api_key.empty());
-  google_apis::AddAPIKeyToRequest(*resource_request, api_key);
-}
-
 void PopulateServerTimeoutRequestHeader(
     network::ResourceRequest* resource_request,
     base::TimeDelta timeout) {
   CHECK(timeout.is_positive());
   resource_request->headers.SetHeader(
       kServerTimeoutHeader, base::NumberToString(timeout.InSeconds()));
-}
-
-bool ShouldStartModelValidator() {
-  return switches::ShouldValidateModel() ||
-         switches::ShouldValidateModelExecution() ||
-         switches::GetOnDeviceValidationRequestOverride();
 }
 
 }  // namespace optimization_guide

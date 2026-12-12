@@ -78,18 +78,6 @@
 #include "ui/gfx/codec/png_codec.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#include "base/test/run_until.h"
-#include "chrome/browser/android/tab_android.h"
-#include "chrome/browser/devtools/protocol/browser_handler_android.h"
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_test_helper.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
@@ -100,9 +88,6 @@
 #include "chrome/browser/sessions/session_service_test_helper.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/guest_view/browser/guest_view_base.h"
@@ -110,11 +95,9 @@
 #include "components/guest_view/browser/test_guest_view_manager.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
-#include "components/permissions/permission_request_manager.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/test/browser_test_utils.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/extension_util.h"
@@ -132,11 +115,6 @@
 #include "extensions/test/extension_test_message_listener.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if BUILDFLAG(IS_WIN)
-#include "base/base_paths_win.h"
-#include "base/test/scoped_path_override.h"
-#endif
-
 using DevToolsProtocolTest = DevToolsProtocolTestBase;
 using testing::AllOf;
 using testing::Contains;
@@ -145,7 +123,6 @@ using testing::Not;
 
 namespace {
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                        VisibleSecurityStateChangedNeutralState) {
   ASSERT_TRUE(content::NavigateToURL(
@@ -402,9 +379,9 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, CreateTargetWithFocus) {
   EXPECT_EQ(4, browser()->tab_strip_model()->count());
 }
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
-// On ChromeOS and MacOS, the tabs are not backgrounded and unloaded in the same way as
-// on other platforms.
+#if BUILDFLAG(IS_MAC)
+// On MacOS, the tabs are not backgrounded and unloaded in the same way as on
+// other platforms.
 #define MAYBE_AutoAttachToUnloadedTab DISABLED_AutoAttachToUnloadedTab
 #else
 #define MAYBE_AutoAttachToUnloadedTab AutoAttachToUnloadedTab
@@ -564,337 +541,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, MAYBE_AutoAttachToUnloadedTab) {
   ASSERT_EQ(3, evaluate_result2->FindIntByDottedPath("result.value"));
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(
-    DevToolsProtocolTest,
-    CreateWindowTargetRemainsAvailableWithoutMultiInstanceSupport) {
-  if (base::android::android_info::sdk_int() >=
-      base::android::android_info::SDK_VERSION_S) {
-    GTEST_SKIP() << "This test covers the pre-Android S fallback";
-  }
-
-  AttachToBrowserTarget();
-  const base::DictValue* create_result = SendCommandSync(
-      "Target.createTarget",
-      base::DictValue().Set("url", "about:blank").Set("newWindow", true));
-
-  ASSERT_FALSE(error());
-  ASSERT_TRUE(create_result);
-  EXPECT_TRUE(create_result->FindString("targetId"));
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
-                       AutoAttachedWindowTargetCanQueryPendingBrowserWindow) {
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_S) {
-    GTEST_SKIP() << "Pending browser windows require Android S+";
-  }
-
-  AttachToBrowserTarget();
-
-  // A normal Android browser window requires an existing Activity to launch
-  // from. Wait for the test's initial window to finish registering before
-  // exercising creation of a second, pending window.
-  ASSERT_TRUE(base::test::RunUntil(
-      [] { return !GetAllBrowserWindowInterfaces().empty(); }));
-
-  SendCommandSync("Target.setAutoAttach",
-                  base::DictValue()
-                      .Set("autoAttach", true)
-                      .Set("waitForDebuggerOnStart", false)
-                      .Set("flatten", true));
-  ASSERT_TRUE(result());
-  ClearNotifications();
-
-  SendCommandAsync(
-      "Target.createTarget",
-      base::DictValue().Set("url", "about:blank").Set("newWindow", true));
-
-  // The target is exposed during command dispatch, before Android can finish
-  // creating and globally registering its Activity-backed browser window.
-  auto is_page_target = [](const base::DictValue& params) {
-    const std::string* type = params.FindStringByDottedPath("targetInfo.type");
-    return type && *type == "page";
-  };
-  ASSERT_TRUE(HasExistingNotificationMatching(
-      [&is_page_target](const base::DictValue& notification) {
-        const std::string* method = notification.FindString("method");
-        const base::DictValue* params = notification.FindDict("params");
-        return method && *method == "Target.attachedToTarget" && params &&
-               is_page_target(*params);
-      }));
-  const base::DictValue attached = WaitForMatchingNotification(
-      "Target.attachedToTarget", base::BindRepeating(is_page_target));
-  const std::string* target_id =
-      attached.FindStringByDottedPath("targetInfo.targetId");
-  ASSERT_TRUE(target_id);
-
-  const base::DictValue* window_result =
-      SendCommandSync("Browser.getWindowForTarget",
-                      base::DictValue().Set("targetId", *target_id));
-  ASSERT_TRUE(window_result);
-  const std::optional<int> window_id = window_result->FindInt("windowId");
-  ASSERT_TRUE(window_id.has_value());
-  const base::DictValue* bounds = window_result->FindDict("bounds");
-  ASSERT_TRUE(bounds);
-  EXPECT_TRUE(bounds->FindInt("left").has_value());
-  EXPECT_TRUE(bounds->FindInt("top").has_value());
-  EXPECT_TRUE(bounds->FindInt("width").has_value());
-  EXPECT_TRUE(bounds->FindInt("height").has_value());
-  EXPECT_TRUE(bounds->FindString("windowState"));
-
-  EXPECT_EQ(nullptr,
-            BrowserHandlerAndroid::FindBrowserWindowById(window_id.value()));
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
-                       CreateTargetUsesDefaultBrowserContext) {
-  AttachToBrowserTarget();
-
-  content::WebContents* initial_web_contents =
-      chrome_test_utils::GetActiveWebContents(this);
-  ASSERT_TRUE(initial_web_contents);
-
-  base::DictValue params;
-  params.Set("url", "about:blank");
-  params.Set("newWindow", false);
-  const base::DictValue* result =
-      SendCommandSync("Target.createTarget", std::move(params));
-  ASSERT_TRUE(result);
-  const std::string* target_id = result->FindString("targetId");
-  ASSERT_TRUE(target_id);
-  const std::string created_target_id = *target_id;
-
-  scoped_refptr<content::DevToolsAgentHost> agent_host =
-      content::DevToolsAgentHost::GetForId(created_target_id);
-  ASSERT_TRUE(agent_host);
-  content::WebContents* web_contents = agent_host->GetWebContents();
-  ASSERT_TRUE(web_contents);
-  EXPECT_EQ(initial_web_contents->GetBrowserContext(),
-            web_contents->GetBrowserContext());
-
-  TabAndroid* tab = TabAndroid::FromWebContents(web_contents);
-  ASSERT_TRUE(tab);
-  EXPECT_EQ(web_contents->GetBrowserContext(), tab->profile());
-
-  params = base::DictValue();
-  params.Set("targetId", created_target_id);
-  ASSERT_TRUE(SendCommandSync("Target.closeTarget", std::move(params)));
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
-                       CreateTargetUsesRequestedBrowserContext) {
-  AttachToBrowserTarget();
-
-  const base::DictValue* result =
-      SendCommandSync("Target.createBrowserContext");
-  ASSERT_TRUE(result);
-  const std::string* browser_context_id =
-      result->FindString("browserContextId");
-  ASSERT_TRUE(browser_context_id);
-  const std::string context_id = *browser_context_id;
-
-  base::DictValue params;
-  params.Set("url", "about:blank");
-  params.Set("newWindow", true);
-  params.Set("browserContextId", context_id);
-  result = SendCommandSync("Target.createTarget", std::move(params));
-  ASSERT_TRUE(result);
-  const std::string* target_id_value = result->FindString("targetId");
-  ASSERT_TRUE(target_id_value);
-  const std::string target_id = *target_id_value;
-
-  scoped_refptr<content::DevToolsAgentHost> agent_host =
-      content::DevToolsAgentHost::GetForId(target_id);
-  ASSERT_TRUE(agent_host);
-  content::WebContents* web_contents = agent_host->GetWebContents();
-  ASSERT_TRUE(web_contents);
-  EXPECT_EQ(context_id, web_contents->GetBrowserContext()->UniqueId());
-  TabAndroid* tab = TabAndroid::FromWebContents(web_contents);
-  ASSERT_TRUE(tab);
-  EXPECT_EQ(web_contents->GetBrowserContext(), tab->profile());
-
-  result = SendCommandSync("Target.getTargets");
-  ASSERT_TRUE(result);
-  const base::ListValue* target_infos = result->FindList("targetInfos");
-  ASSERT_TRUE(target_infos);
-
-  const base::Value* created_target_info = nullptr;
-  for (const auto& target : *target_infos) {
-    const std::string* listed_target_id =
-        target.GetDict().FindString("targetId");
-    if (listed_target_id && *listed_target_id == target_id) {
-      created_target_info = &target;
-      break;
-    }
-  }
-
-  ASSERT_TRUE(created_target_info);
-  const std::string* listed_browser_context_id =
-      created_target_info->GetDict().FindString("browserContextId");
-  ASSERT_TRUE(listed_browser_context_id);
-  EXPECT_EQ(context_id, *listed_browser_context_id);
-
-  params = base::DictValue();
-  params.Set("browserContextId", context_id);
-  ASSERT_TRUE(
-      SendCommandSync("Target.disposeBrowserContext", std::move(params)));
-  EXPECT_FALSE(agent_host->GetWebContents());
-}
-
-IN_PROC_BROWSER_TEST_F(
-    DevToolsProtocolTest,
-    DisposeBrowserContextClosesFrozenTabsAcrossTabModelRemoval) {
-  AttachToBrowserTarget();
-
-  const base::DictValue* result =
-      SendCommandSync("Target.createBrowserContext");
-  ASSERT_TRUE(result);
-  const std::string* browser_context_id =
-      result->FindString("browserContextId");
-  ASSERT_TRUE(browser_context_id);
-  const std::string context_id = *browser_context_id;
-
-  base::DictValue params;
-  params.Set("url", "about:blank");
-  params.Set("newWindow", true);
-  params.Set("browserContextId", context_id);
-  result = SendCommandSync("Target.createTarget", std::move(params));
-  ASSERT_TRUE(result);
-  const std::string* target_id_value = result->FindString("targetId");
-  ASSERT_TRUE(target_id_value);
-  const std::string target_id = *target_id_value;
-
-  scoped_refptr<content::DevToolsAgentHost> agent_host =
-      content::DevToolsAgentHost::GetForId(target_id);
-  ASSERT_TRUE(agent_host);
-  content::WebContents* web_contents = agent_host->GetWebContents();
-  ASSERT_TRUE(web_contents);
-  TabAndroid* context_tab = TabAndroid::FromWebContents(web_contents);
-  ASSERT_TRUE(context_tab);
-  Profile* context_profile = context_tab->profile();
-  ASSERT_TRUE(context_profile);
-
-  TabModel* context_model = TabModelList::GetTabModelForTabAndroid(context_tab);
-  ASSERT_TRUE(context_model);
-  ASSERT_EQ(1, context_model->GetTabCount());
-  ASSERT_EQ(context_model, TabModelList::models().back());
-  const size_t model_count = TabModelList::models().size();
-
-  OwningTestTabModel later_model_a(context_profile);
-  OwningTestTabModel later_model_b(context_profile);
-
-  ASSERT_TRUE(later_model_a.AddEmptyTab(0, /*select=*/true));
-  TabAndroid* frozen_tab_a = later_model_a.AddEmptyTab(1, /*select=*/false);
-  ASSERT_TRUE(frozen_tab_a);
-  ASSERT_TRUE(later_model_b.AddEmptyTab(0, /*select=*/true));
-  TabAndroid* frozen_tab_b = later_model_b.AddEmptyTab(1, /*select=*/false);
-  ASSERT_TRUE(frozen_tab_b);
-
-  ASSERT_EQ(context_profile, frozen_tab_a->profile());
-  ASSERT_EQ(context_profile, frozen_tab_b->profile());
-  ASSERT_TRUE(frozen_tab_a->web_contents());
-  ASSERT_TRUE(frozen_tab_b->web_contents());
-  frozen_tab_a->DestroyWebContents();
-  frozen_tab_b->DestroyWebContents();
-  ASSERT_FALSE(frozen_tab_a->web_contents());
-  ASSERT_FALSE(frozen_tab_b->web_contents());
-  ASSERT_EQ(context_profile, frozen_tab_a->profile());
-  ASSERT_EQ(context_profile, frozen_tab_b->profile());
-  ASSERT_EQ(2, later_model_a.GetTabCount());
-  ASSERT_EQ(2, later_model_b.GetTabCount());
-
-  params = base::DictValue();
-  params.Set("browserContextId", context_id);
-  ASSERT_TRUE(
-      SendCommandSync("Target.disposeBrowserContext", std::move(params)));
-
-  EXPECT_EQ(0, later_model_a.GetTabCount());
-  EXPECT_EQ(0, later_model_b.GetTabCount());
-  EXPECT_FALSE(agent_host->GetWebContents());
-  EXPECT_EQ(model_count + 1, TabModelList::models().size());
-
-  result = SendCommandSync("Target.getBrowserContexts");
-  ASSERT_TRUE(result);
-  const base::ListValue* browser_context_ids =
-      result->FindList("browserContextIds");
-  ASSERT_TRUE(browser_context_ids);
-  EXPECT_FALSE(browser_context_ids->contains(context_id));
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
-                       CreateTargetRejectsUnknownBrowserContext) {
-  AttachToBrowserTarget();
-
-  base::DictValue params;
-  params.Set("url", "about:blank");
-  params.Set("browserContextId", "unknown");
-  SendCommandSync("Target.createTarget", std::move(params));
-
-  ASSERT_TRUE(error());
-  EXPECT_EQ("Failed to find browser context with id unknown",
-            *error()->FindString("message"));
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, CreateListDisposeBrowserContext) {
-  AttachToBrowserTarget();
-
-  const base::DictValue* result =
-      SendCommandSync("Target.createBrowserContext");
-  ASSERT_TRUE(result);
-  const std::string* browser_context_id =
-      result->FindString("browserContextId");
-  ASSERT_TRUE(browser_context_id);
-  const std::string first_context_id = *browser_context_id;
-
-  result = SendCommandSync("Target.createBrowserContext");
-  ASSERT_TRUE(result);
-  browser_context_id = result->FindString("browserContextId");
-  ASSERT_TRUE(browser_context_id);
-  const std::string second_context_id = *browser_context_id;
-  EXPECT_NE(first_context_id, second_context_id);
-
-  result = SendCommandSync("Target.getBrowserContexts");
-  ASSERT_TRUE(result);
-  const base::ListValue* browser_context_ids =
-      result->FindList("browserContextIds");
-  ASSERT_TRUE(browser_context_ids);
-  EXPECT_TRUE(browser_context_ids->contains(first_context_id));
-  EXPECT_TRUE(browser_context_ids->contains(second_context_id));
-  const std::string* default_context_id =
-      result->FindString("defaultBrowserContextId");
-  ASSERT_TRUE(default_context_id);
-  EXPECT_NE(first_context_id, *default_context_id);
-  EXPECT_NE(second_context_id, *default_context_id);
-
-  base::DictValue params;
-  params.Set("browserContextId", first_context_id);
-  ASSERT_TRUE(
-      SendCommandSync("Target.disposeBrowserContext", std::move(params)));
-
-  result = SendCommandSync("Target.getBrowserContexts");
-  ASSERT_TRUE(result);
-  browser_context_ids = result->FindList("browserContextIds");
-  ASSERT_TRUE(browser_context_ids);
-  EXPECT_FALSE(browser_context_ids->contains(first_context_id));
-  EXPECT_TRUE(browser_context_ids->contains(second_context_id));
-
-  params = base::DictValue();
-  params.Set("browserContextId", second_context_id);
-  ASSERT_TRUE(
-      SendCommandSync("Target.disposeBrowserContext", std::move(params)));
-
-  result = SendCommandSync("Target.getBrowserContexts");
-  ASSERT_TRUE(result);
-  browser_context_ids = result->FindList("browserContextIds");
-  ASSERT_TRUE(browser_context_ids);
-  EXPECT_FALSE(browser_context_ids->contains(first_context_id));
-  EXPECT_FALSE(browser_context_ids->contains(second_context_id));
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                        NoInputEventsSentToBrowserWhenDisallowed) {
   SetIsTrusted(false);
@@ -1039,7 +685,6 @@ IN_PROC_BROWSER_TEST_F(
   }
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(
     DevToolsProtocolTest,
     NoPendingUrlShownWhenAttachedToBrowserInitiatedFailedNavigation) {
@@ -1347,49 +992,6 @@ INSTANTIATE_TEST_SUITE_P(
         ::testing::Bool(),
         ::testing::Values("none", "storage", "bounce", "stateful_bounce")));
 
-using DevToolsProtocolTest_AppId = DevToolsProtocolTest;
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest_AppId, ReturnsManifestAppId) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  const GURL url(embedded_test_server()->GetURL(
-      "/banners/manifest_test_page.html?manifest=manifest_with_id.json"));
-  ASSERT_TRUE(content::NavigateToURL(
-      chrome_test_utils::GetActiveWebContents(this), url));
-  Attach();
-
-  const base::DictValue* result = SendCommandSync("Page.getAppId");
-  EXPECT_EQ(*result->FindString("appId"),
-            embedded_test_server()->GetURL("/some_id"));
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest_AppId,
-                       ReturnsStartUrlAsManifestAppIdIfNotSet) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  const GURL url(
-      embedded_test_server()->GetURL("/web_apps/no_service_worker.html"));
-  ASSERT_TRUE(content::NavigateToURL(
-      chrome_test_utils::GetActiveWebContents(this), url));
-  Attach();
-
-  const base::DictValue* result = SendCommandSync("Page.getAppId");
-  EXPECT_EQ(*result->FindString("appId"),
-            embedded_test_server()->GetURL("/web_apps/no_service_worker.html"));
-  EXPECT_EQ(*result->FindString("recommendedId"),
-            "/web_apps/no_service_worker.html");
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest_AppId, ReturnsNoAppIdIfNoManifest) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  const GURL url(embedded_test_server()->GetURL("/empty.html"));
-  ASSERT_TRUE(content::NavigateToURL(
-      chrome_test_utils::GetActiveWebContents(this), url));
-  Attach();
-
-  const base::DictValue* result = SendCommandSync("Page.getAppId");
-  EXPECT_FALSE(result->Find("appId"));
-  EXPECT_FALSE(result->Find("recommendedId"));
-}
-
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, VisibleSecurityStateSecureState) {
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.ServeFilesFromSourceDirectory(GetChromeTestDataDir());
@@ -1624,7 +1226,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
   }
   EXPECT_EQ(manager->infobars().size(), 1u);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, UntrustedClient) {
   SetIsTrusted(false);
@@ -1633,11 +1234,9 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, UntrustedClient) {
   EXPECT_FALSE(SendCommandSync("LayerTree.enable"));     // Implemented in blink
   EXPECT_FALSE(SendCommandSync(
       "Memory.prepareForLeakDetection"));        // Implemented in content
-  EXPECT_FALSE(SendCommandSync("Cast.enable"));  // Implemented in content
   EXPECT_TRUE(SendCommandSync("Accessibility.enable"));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 class DevToolsProtocolScreenshotTest : public DevToolsProtocolTest {
  protected:
   void SetUp() override {
@@ -1674,7 +1273,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolScreenshotTest, ScreenshotInactiveTab) {
   SkColor pixel_color = bitmap.getColor(100, 100);
   EXPECT_EQ(SK_ColorBLUE, pixel_color);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 class ExtensionProtocolTest : public DevToolsProtocolTest {
@@ -1728,7 +1326,6 @@ class ExtensionProtocolTest : public DevToolsProtocolTest {
     return extension;
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   // Android does not support Chrome Apps.
   void LaunchApp(const std::string& app_id) {
     apps::AppLaunchParams params(
@@ -1739,7 +1336,6 @@ class ExtensionProtocolTest : public DevToolsProtocolTest {
         ->BrowserAppLauncher()
         ->LaunchAppWithParamsForTesting(std::move(params));
   }
-#endif
 
   void ReloadExtension(const std::string& extension_id) {
     extensions::TestExtensionRegistryObserver observer(extension_registry_);
@@ -1752,13 +1348,6 @@ class ExtensionProtocolTest : public DevToolsProtocolTest {
       extension_registrar_;
   raw_ptr<extensions::ExtensionRegistry, DanglingUntriaged> extension_registry_;
   raw_ptr<content::WebContents, DanglingUntriaged> background_web_contents_;
-#if BUILDFLAG(IS_WIN)
-  // This is needed to stop ExtensionProtocolTestsfrom creating a
-  // shortcut in the Windows start menu. The override needs to last until the
-  // test is destroyed, because Windows shortcut tasks which create the shortcut
-  // can run after the test body returns.
-  base::ScopedPathOverride override_start_dir{base::DIR_START_MENU};
-#endif  // BUILDFLAG(IS_WIN
 
   // TODO(https://crbug.com/40804030): Remove this when updated to use MV3.
   extensions::ScopedTestMV2Enabler mv2_enabler_;
@@ -1833,317 +1422,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionProtocolTest,
   EXPECT_THAT(*detached.FindString("sessionId"), Eq("sessionId"));
 }
 
-// TODO(https://crbug.com/501442926): The following tests use guest view in a
-// Chrome App, which is only supported on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-
-// Accepts a list of URL predicates and allows awaiting for all matching
-// WebContents to load.
-class WebContentsBarrier {
- public:
-  using Predicate = base::FunctionRef<bool(const GURL& url)>;
-
-  WebContentsBarrier(std::initializer_list<Predicate> predicates)
-      : predicates_(predicates) {}
-
-  std::vector<raw_ptr<content::WebContents, VectorExperimental>> Await() {
-    if (!IsReady()) {
-      base::RunLoop run_loop;
-      ready_callback_ = run_loop.QuitClosure();
-      run_loop.Run();
-      CHECK(IsReady());
-    }
-    return std::move(ready_web_contents_);
-  }
-
- private:
-  class LoadObserver : public content::WebContentsObserver {
-   public:
-    LoadObserver(content::WebContents& wc, WebContentsBarrier& owner)
-        : WebContentsObserver(&wc), owner_(owner) {}
-
-   private:
-    void DidFinishLoad(content::RenderFrameHost* host,
-                       const GURL& url) override {
-      if (host != web_contents()->GetPrimaryMainFrame()) {
-        return;
-      }
-      owner_->OnWebContentsLoaded(web_contents(), url);
-    }
-    const raw_ref<WebContentsBarrier> owner_;
-  };
-
-  bool IsReady() const { return !pending_contents_count_; }
-
-  void OnWebContentsCreated(content::WebContents* wc) {
-    observers_.push_back(std::make_unique<LoadObserver>(*wc, *this));
-  }
-
-  void OnWebContentsLoaded(content::WebContents* wc, const GURL& url) {
-    CHECK(!IsReady());
-    for (size_t i = 0; i < predicates_.size(); ++i) {
-      if (!predicates_[i](url)) {
-        continue;
-      }
-      CHECK(!ready_web_contents_[i])
-          << " predicate #" << i << " matches "
-          << ready_web_contents_[i]->GetLastCommittedURL() << " and " << url;
-      ready_web_contents_[i] = wc;
-      --pending_contents_count_;
-    }
-    if (IsReady() && ready_callback_) {
-      std::move(ready_callback_).Run();
-    }
-  }
-
-  const std::vector<Predicate> predicates_;
-
-  std::vector<raw_ptr<content::WebContents, VectorExperimental>>
-      ready_web_contents_{predicates_.size(), nullptr};
-  size_t pending_contents_count_{predicates_.size()};
-  base::CallbackListSubscription creation_subscription_{
-      content::RegisterWebContentsCreationCallback(
-          base::BindRepeating(&WebContentsBarrier::OnWebContentsCreated,
-                              base::Unretained(this)))};
-  std::vector<std::unique_ptr<LoadObserver>> observers_;
-  base::OnceClosure ready_callback_;
-};
-
-// TODO(crbug.com/40202416): Remove this when we remove the inner WebContents
-// implementation for guests.
-class ExtensionProtocolTestWithGuestViewInnerWebContents
-    : public ExtensionProtocolTest {
- public:
-  ExtensionProtocolTestWithGuestViewInnerWebContents() {
-    scoped_feature_list_.InitAndDisableFeature(features::kGuestViewMPArch);
-  }
-  ~ExtensionProtocolTestWithGuestViewInnerWebContents() override = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-  guest_view::TestGuestViewManagerFactory guest_view_manager_factory_;
-};
-
-IN_PROC_BROWSER_TEST_F(ExtensionProtocolTestWithGuestViewInnerWebContents,
-                       TabTargetWithGuestView) {
-  ASSERT_FALSE(base::FeatureList::IsEnabled(features::kGuestViewMPArch));
-  base::FilePath extension_path =
-      base::PathService::CheckedGet(chrome::DIR_TEST_DATA)
-          .AppendASCII("devtools")
-          .AppendASCII("extensions")
-          .AppendASCII("app_with_webview");
-  auto* extension = LoadExtensionOrApp(extension_path);
-  ASSERT_THAT(extension, testing::NotNull());
-
-  WebContentsBarrier barrier(
-      {[](const GURL& url) -> bool {
-         return base::EndsWith(url.GetPath(), "host.html");
-       },
-       [](const GURL& url) -> bool { return url.SchemeIs(url::kDataScheme); }});
-
-  LaunchApp(extension->id());
-
-  std::vector<raw_ptr<content::WebContents, VectorExperimental>> wcs =
-      barrier.Await();
-  ASSERT_THAT(wcs, testing::SizeIs(2));
-  EXPECT_NE(wcs[0], wcs[1]);
-  // Assure host and view have different DevTools hosts.
-  EXPECT_NE(content::DevToolsAgentHost::GetOrCreateForTab(wcs[0]),
-            content::DevToolsAgentHost::GetOrCreateForTab(wcs[1]));
-  // Assure host does not auto-attach view.
-  AttachToTabTarget(wcs[0]);
-  base::DictValue command_params;
-  command_params = base::DictValue();
-  command_params.Set("autoAttach", true);
-  command_params.Set("waitForDebuggerOnStart", false);
-  command_params.Set("flatten", true);
-  SendCommandSync("Target.setAutoAttach", std::move(command_params));
-  EXPECT_FALSE(
-      HasExistingNotificationMatching([](const base::DictValue& notification) {
-        if (*notification.FindString("method") != "Target.attachedToTarget") {
-          return false;
-        }
-        const std::string* url =
-            notification.FindStringByDottedPath("params.targetInfo.url");
-        return url && base::StartsWith(*url, "data:");
-      }));
-}
-
-class ExtensionProtocolTestWithGuestViewMPArch : public ExtensionProtocolTest {
- public:
-  ExtensionProtocolTestWithGuestViewMPArch() {
-    scoped_feature_list_.InitAndEnableFeature(features::kGuestViewMPArch);
-  }
-  ~ExtensionProtocolTestWithGuestViewMPArch() override = default;
-
-  guest_view::TestGuestViewManager* GetGuestViewManager() {
-    return guest_view_manager_factory_.GetOrCreateTestGuestViewManager(
-        chrome_test_utils::GetProfile(this),
-        extensions::ExtensionsAPIClient::Get()
-            ->CreateGuestViewManagerDelegate());
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-  guest_view::TestGuestViewManagerFactory guest_view_manager_factory_;
-};
-
-IN_PROC_BROWSER_TEST_F(ExtensionProtocolTestWithGuestViewMPArch,
-                       TabTargetDoesNotAutoAttachGuestView) {
-  ASSERT_TRUE(base::FeatureList::IsEnabled(features::kGuestViewMPArch));
-  base::FilePath extension_path =
-      base::PathService::CheckedGet(chrome::DIR_TEST_DATA)
-          .AppendASCII("devtools")
-          .AppendASCII("extensions")
-          .AppendASCII("app_with_webview");
-  auto* extension = LoadExtensionOrApp(extension_path);
-  ASSERT_THAT(extension, testing::NotNull());
-
-  WebContentsBarrier barrier({[](const GURL& url) -> bool {
-    return base::EndsWith(url.GetPath(), "host.html");
-  }});
-  LaunchApp(extension->id());
-  std::vector<raw_ptr<content::WebContents, VectorExperimental>> wcs =
-      barrier.Await();
-  ASSERT_THAT(wcs, testing::SizeIs(1));
-
-  auto* guest_view = GetGuestViewManager()->WaitForSingleGuestViewCreated();
-  ASSERT_TRUE(guest_view);
-  GetGuestViewManager()->WaitUntilAttached(guest_view);
-
-  // Assure tab-target does not auto-attach view.
-  AttachToTabTarget(wcs[0]);
-  auto command_params = base::DictValue()
-                            .Set("autoAttach", true)
-                            .Set("waitForDebuggerOnStart", false)
-                            .Set("flatten", true);
-  SendCommandSync("Target.setAutoAttach", std::move(command_params));
-  EXPECT_FALSE(
-      HasExistingNotificationMatching([](const base::DictValue& notification) {
-        if (*notification.FindString("method") != "Target.attachedToTarget") {
-          return false;
-        }
-        const std::string* url =
-            notification.FindStringByDottedPath("params.targetInfo.url");
-        return url && base::StartsWith(*url, "data:");
-      }));
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionProtocolTestWithGuestViewMPArch,
-                       PrimaryMainFrameTargetAutoAttachesGuestView) {
-  ASSERT_TRUE(base::FeatureList::IsEnabled(features::kGuestViewMPArch));
-  base::FilePath extension_path =
-      base::PathService::CheckedGet(chrome::DIR_TEST_DATA)
-          .AppendASCII("devtools")
-          .AppendASCII("extensions")
-          .AppendASCII("app_with_webview");
-  auto* extension = LoadExtensionOrApp(extension_path);
-  ASSERT_THAT(extension, testing::NotNull());
-
-  WebContentsBarrier barrier({[](const GURL& url) -> bool {
-    return base::EndsWith(url.GetPath(), "host.html");
-  }});
-  LaunchApp(extension->id());
-  std::vector<raw_ptr<content::WebContents, VectorExperimental>> wcs =
-      barrier.Await();
-  ASSERT_EQ(wcs.size(), 1u);
-
-  auto* guest_view = GetGuestViewManager()->WaitForSingleGuestViewCreated();
-  const std::string devtools_frame_token =
-      guest_view->GetGuestMainFrame()->GetDevToolsFrameToken().ToString();
-  ASSERT_TRUE(guest_view);
-  GetGuestViewManager()->WaitUntilAttached(guest_view);
-
-  AttachToWebContents(wcs[0]);
-  auto command_params = base::DictValue()
-                            .Set("autoAttach", true)
-                            .Set("waitForDebuggerOnStart", false)
-                            .Set("flatten", true);
-  SendCommand("Target.setAutoAttach", std::move(command_params));
-  base::DictValue params =
-      WaitForNotification("Target.attachedToTarget", /*allow_existing=*/true);
-
-  EXPECT_EQ("webview", *params.FindStringByDottedPath("targetInfo.type"));
-  EXPECT_EQ(devtools_frame_token,
-            *params.FindStringByDottedPath("targetInfo.targetId"));
-  EXPECT_EQ(wcs[0]->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString(),
-            content::DevToolsAgentHost::GetForId(devtools_frame_token)
-                ->GetParentId());
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionProtocolTestWithGuestViewMPArch,
-                       GuestViewIframeContentFrameUpdatedAfterAttach) {
-  ASSERT_TRUE(base::FeatureList::IsEnabled(features::kGuestViewMPArch));
-  base::FilePath extension_path =
-      base::PathService::CheckedGet(chrome::DIR_TEST_DATA)
-          .AppendASCII("devtools")
-          .AppendASCII("extensions")
-          .AppendASCII("app_with_webview");
-  auto* extension = LoadExtensionOrApp(extension_path);
-  ASSERT_THAT(extension, testing::NotNull());
-
-  WebContentsBarrier barrier({[](const GURL& url) -> bool {
-    return base::EndsWith(url.GetPath(), "host.html");
-  }});
-  LaunchApp(extension->id());
-  std::vector<raw_ptr<content::WebContents, VectorExperimental>> wcs =
-      barrier.Await();
-  ASSERT_EQ(wcs.size(), 1u);
-
-  auto* guest_view = GetGuestViewManager()->WaitForSingleGuestViewCreated();
-  ASSERT_TRUE(guest_view);
-  GetGuestViewManager()->WaitUntilAttached(guest_view);
-
-  AttachToWebContents(wcs[0]);
-
-  // Get the document's NodeId.
-  const base::DictValue* result = SendCommandSync("DOM.getDocument");
-  ASSERT_TRUE(result);
-  int document_node_id = result->FindIntByDottedPath("root.nodeId").value();
-
-  // Get the <webview>'s nodeId (by searching for it using querySelector).
-  auto params = base::DictValue()
-                    .Set("nodeId", document_node_id)
-                    .Set("selector", "webview");
-  result = SendCommandSync("DOM.querySelector", std::move(params));
-  ASSERT_TRUE(result);
-  int web_view_node_id = result->FindInt("nodeId").value();
-
-  // Get the <webview> shadow tree (using its nodeId), and retrieve its
-  // placeholder <iframe>'s frameId. The result from "DOM.describeNode" will
-  // look something like:
-  // {"node": {
-  //    ...,
-  //    "shadowRoots": [{
-  //      ...,
-  //      "children": [{
-  //        ...,
-  //        "frameId": "...."
-  //       }]
-  //    }]
-  // }
-  params = base::DictValue()
-               .Set("nodeId", web_view_node_id)
-               .Set("depth", 2)
-               .Set("pierce", true);
-  result = SendCommandSync("DOM.describeNode", std::move(params));
-  ASSERT_TRUE(result);
-  auto* frame_id = result->FindListByDottedPath("node.shadowRoots")
-                       ->front()
-                       .GetDict()
-                       .FindList("children")
-                       ->front()
-                       .GetDict()
-                       .FindString("frameId");
-  ASSERT_TRUE(frame_id);
-  // The frameId (i.e. the placeholder RemoteFrame's devtools_frame_token)
-  // should match the devtools_frame_token of the guest's main frame.
-  EXPECT_EQ(
-      *frame_id,
-      guest_view->GetGuestMainFrame()->GetDevToolsFrameToken().ToString());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 class PrerenderDataSaverProtocolTest : public DevToolsProtocolTest {
@@ -2210,7 +1488,6 @@ IN_PROC_BROWSER_TEST_F(PrerenderDataSaverProtocolTest,
       /*PrerenderFinalStatus::kDataSaverEnabled=*/38, 1);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 class PrivacySandboxAttestationsOverrideTest
     : public InProcessBrowserTestMixinHostSupport<DevToolsProtocolTest> {
  public:
@@ -2583,9 +1860,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
   EXPECT_EQ(group_id.ToString(),
             *second_get_target_info_data.FindString("tabGroupId"));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID)
 class DevToolsProtocolTest_OpensDevTools : public DevToolsProtocolTest {
  public:
   std::string GetCurrentPageTargetId() {
@@ -2809,167 +2084,5 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest_OpensDevTools,
   const std::string url = *devtools_target.FindString("url");
   EXPECT_TRUE(url.find("panel") == std::string::npos);
 }
-
-class IsolatedWebMulticastSocketsTest
-    : public web_app::IsolatedWebAppBrowserTestHarness,
-      public content::DevToolsAgentHostClient {
- public:
-  content::RenderFrameHost* InstallAndOpenIsolatedWebApp() {
-    using PermissionsPolicyFeature = network::mojom::PermissionsPolicyFeature;
-
-    auto manifest_builder =
-        web_app::ManifestBuilder()
-            .AddPermissionsPolicyWildcard(
-                PermissionsPolicyFeature::kDirectSockets)
-            .AddPermissionsPolicyWildcard(
-                PermissionsPolicyFeature::kLocalNetwork)
-            .AddPermissionsPolicyWildcard(
-                PermissionsPolicyFeature::kLoopbackNetwork)
-            .AddPermissionsPolicyWildcard(
-                PermissionsPolicyFeature::kMulticastInDirectSockets);
-    auto app = web_app::IsolatedWebAppBuilder(std::move(manifest_builder))
-                   .BuildBundle();
-    web_app::IsolatedWebAppUrlInfo url_info = app->Install(profile()).value();
-    return OpenApp(url_info.app_id());
-  }
-
-  void DispatchProtocolMessage(content::DevToolsAgentHost* agent_host,
-                               base::span<const uint8_t> message) override {
-    std::string_view message_sv(reinterpret_cast<const char*>(message.data()),
-                                message.size());
-    std::optional<base::Value> parsed =
-        base::JSONReader::Read(message_sv, base::JSON_ALLOW_TRAILING_COMMAS);
-    if (!parsed || !parsed->is_dict()) {
-      return;
-    }
-    base::DictValue command = std::move(parsed->GetDict());
-    const std::string* method = command.FindString("method");
-    if (!method) {
-      return;
-    }
-    notifications_[*method].push_back(std::move(command));
-    if (wait_for_notification_run_loop_ && method &&
-        *method == wait_for_method_) {
-      wait_for_notification_run_loop_->Quit();
-    }
-  }
-
-  void AgentHostClosed(content::DevToolsAgentHost* agent_host) override {
-    agent_host_ = nullptr;
-  }
-
- protected:
-  void Detach() {
-    if (agent_host_) {
-      agent_host_->DetachClient(this);
-      agent_host_ = nullptr;
-    }
-  }
-
-  void AttachToFrame(content::RenderFrameHost* frame_host) {
-    Detach();
-    agent_host_ = content::DevToolsAgentHost::GetOrCreateFor(
-        content::WebContents::FromRenderFrameHost(frame_host));
-    agent_host_->AttachClient(this);
-  }
-
-  void sendCommand(const std::string& method, base::DictValue params) {
-    base::DictValue command;
-    command.Set("id", ++last_id_);
-    command.Set("method", method);
-    if (!params.empty()) {
-      command.Set("params", std::move(params));
-    }
-    std::string json_command;
-    base::JSONWriter::Write(command, &json_command);
-    agent_host_->DispatchProtocolMessage(
-        this, std::vector<uint8_t>(json_command.begin(), json_command.end()));
-  }
-
-  base::DictValue WaitForNotification(const std::string& method,
-                                      bool allow_existing = false) {
-    if (allow_existing) {
-      if (auto it = notifications_.find(method);
-          it != notifications_.end() && !it->second.empty()) {
-        base::DictValue notification = std::move(it->second.front());
-        it->second.erase(it->second.begin());
-        return notification;
-      }
-    }
-
-    wait_for_notification_run_loop_ = std::make_unique<base::RunLoop>();
-    wait_for_method_ = method;
-    wait_for_notification_run_loop_->Run();
-    wait_for_notification_run_loop_.reset();
-    wait_for_method_ = "";
-    auto it = notifications_.find(method);
-    EXPECT_TRUE(it != notifications_.end());
-    EXPECT_TRUE(!it->second.empty());
-    base::DictValue notification = std::move(it->second.front());
-    it->second.erase(it->second.begin());
-    return notification;
-  }
-
-  scoped_refptr<content::DevToolsAgentHost> agent_host_;
-
- private:
-  std::map<std::string, std::vector<base::DictValue>> notifications_;
-  std::unique_ptr<base::RunLoop> wait_for_notification_run_loop_;
-  std::string wait_for_method_;
-  int last_id_ = 0;
-};
-
-IN_PROC_BROWSER_TEST_F(IsolatedWebMulticastSocketsTest,
-                       DirectSocketsUDPJoinLeaveMulticastEvents) {
-  content::RenderFrameHost* iwa_frame = InstallAndOpenIsolatedWebApp();
-
-  auto* web_contents = content::WebContents::FromRenderFrameHost(iwa_frame);
-  auto* manager =
-      permissions::PermissionRequestManager::FromWebContents(web_contents);
-  manager->set_auto_response_for_test(
-      permissions::PermissionRequestManager::ACCEPT_ALL);
-
-  ASSERT_TRUE(iwa_frame);
-
-  AttachToFrame(iwa_frame);
-  ASSERT_TRUE(agent_host_);
-
-  sendCommand("Network.enable", base::DictValue());
-
-  const std::string multicast_script =
-      R"JS(
-  (async () => {
-    const socket = new UDPSocket({ localAddress: "0.0.0.0" });
-    const { multicastController } = await socket.opened;
-    if (!multicastController) {
-      throw new Error("No multicastController");
-    }
-    await multicastController.joinGroup("237.132.100.17");
-    await multicastController.leaveGroup("237.132.100.17");
-    await socket.close();
-  })()
-  )JS";
-
-  content::EvalJsResult result = content::EvalJs(iwa_frame, multicast_script);
-  ASSERT_TRUE(result.is_ok())
-      << "Connect script failed: " << result.ExtractError();
-
-  // Check for Join event
-  base::DictValue joined_params =
-      WaitForNotification("Network.directUDPSocketJoinedMulticastGroup", true);
-  EXPECT_EQ(*joined_params.FindStringByDottedPath("params.IPAddress"),
-            "237.132.100.17");
-
-  // Check for Leave event
-  base::DictValue left_params =
-      WaitForNotification("Network.directUDPSocketLeftMulticastGroup", true);
-  EXPECT_EQ(*left_params.FindStringByDottedPath("params.IPAddress"),
-            "237.132.100.17");
-
-  Detach();
-  agent_host_ = nullptr;
-}
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace

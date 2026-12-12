@@ -21,13 +21,11 @@
 #include "chrome/browser/ui/views/chrome_constrained_window_views_client.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/chrome_views_delegate.h"
-#include "chrome/browser/ui/views/media_router/media_router_dialog_controller_views.h"
 #include "chrome/browser/ui/views/relaunch_notification/relaunch_notification_controller.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/infobars/core/infobar_delegate.h"
-#include "components/media_router/browser/media_router_dialog_controller.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/ui_devtools/devtools_server.h"
 #include "components/ui_devtools/switches.h"
@@ -44,10 +42,8 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "services/viz/public/cpp/gpu/gpu.h"  // nogncheck
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "ui/display/screen.h"
 #include "ui/views/widget/desktop_aura/desktop_screen.h"
-#endif
 #include "ui/wm/core/wm_state.h"
 #endif  // defined(USE_AURA)
 
@@ -107,7 +103,7 @@ void ChromeBrowserMainExtraPartsViews::ToolkitInitialized() {
 }
 
 void ChromeBrowserMainExtraPartsViews::PreCreateThreads() {
-#if defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#if defined(USE_AURA)
   // The Screen instance may already be set in tests.
   if (!display::Screen::Get()) {
     screen_ = views::CreateDesktopScreen();
@@ -116,9 +112,6 @@ void ChromeBrowserMainExtraPartsViews::PreCreateThreads() {
 }
 
 void ChromeBrowserMainExtraPartsViews::PreProfileInit() {
-#if BUILDFLAG(CHROME_FOR_TESTING)
-  infobars::RegisterChromeForTestingInfoBar();
-#endif
   if (ui_devtools::UiDevToolsServer::IsUiDevToolsEnabled(
           ui_devtools::switches::kEnableUiDevTools)) {
     base::FilePath output_dir;
@@ -127,19 +120,6 @@ void ChromeBrowserMainExtraPartsViews::PreProfileInit() {
 
     ui_devtools::ServerHolder::GetInstance()->CreateUiDevTools(output_dir);
   }
-
-  media_router::MediaRouterDialogController::SetGetOrCreate(
-      base::BindRepeating([](content::WebContents* web_contents) {
-        DCHECK(web_contents);
-        media_router::MediaRouterDialogController* controller = nullptr;
-        // This call does nothing if the controller already exists.
-        media_router::MediaRouterDialogControllerViews::CreateForWebContents(
-            web_contents);
-        controller =
-            media_router::MediaRouterDialogControllerViews::FromWebContents(
-                web_contents);
-        return controller;
-      }));
 
 #if BUILDFLAG(IS_LINUX)
   // On the Linux desktop, we want to prevent the user from logging in as root,

@@ -78,8 +78,6 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
 
   void RemoveBookmark(const std::string& url) override;
 
-  void SetLastSelectedTab(const int last_tab) override;
-
   // BrowsingHistoryDriver implementation.
   void OnQueryComplete(
       const std::vector<history::BrowsingHistoryService::HistoryEntry>& results,
@@ -89,8 +87,6 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
   void OnRemoveVisitsComplete() override;
   void OnRemoveVisitsFailed() override;
   void HistoryDeleted() override;
-  void HasOtherFormsOfBrowsingHistory(bool has_other_forms,
-                                      bool has_synced_results) override;
 
   // ProfileBasedBrowsingHistoryDriver implementation.
   Profile* GetProfile() override;
@@ -98,12 +94,6 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
   // history::mojom::PageHandler:
   void RequestAccountInfo(RequestAccountInfoCallback callback) override;
   void TurnOnHistorySync() override;
-#if !BUILDFLAG(IS_CHROMEOS)
-  void ShouldShowHistoryPageHistorySyncPromo(
-      ShouldShowHistoryPageHistorySyncPromoCallback callback) override;
-  void RecordHistoryPageHistorySyncPromoDismissed() override;
-  void IncrementHistoryPageHistorySyncPromoShownCount() override;
-#endif
 
   // For tests. This does not take the ownership of the clock. |clock| must
   // outlive the BrowsingHistoryHandler instance.
@@ -132,21 +122,7 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
                                 bool include_actor_visits);
 
  private:
-  FRIEND_TEST_ALL_PREFIXES(BrowsingHistoryHandlerTest,
-                           ObservingWebHistoryDeletions);
   FRIEND_TEST_ALL_PREFIXES(BrowsingHistoryHandlerTest, MdTruncatesTitles);
-
-#if !BUILDFLAG(IS_CHROMEOS)
-  int GetHistoryPageHistorySyncPromoShownCount() const;
-  void IncrementHistoryPageHistorySyncPromoShownCountPref();
-
-  base::Time GetHistoryPageHistorySyncPromoLastDismissedTimestamp() const;
-  void SetHistoryPageHistorySyncPromoLastDismissedTimestamp(base::Time time);
-
-  bool IsHistoryPageHistorySyncPromoShownAfterDismissal() const;
-  // Sets pref to true when the history sync promo was shown after dismissal.
-  void SetHistoryPageHistorySyncPromoShownAfterDismissal();
-#endif
 
   base::WeakPtr<TopChromeWebUIController::Embedder> side_panel_embedder_;
 

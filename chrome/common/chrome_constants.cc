@@ -30,21 +30,11 @@ const char kChromeVersion[] = CHROME_VERSION_STRING;
 // in the UITest class we support switching to that version when told to
 // do so.
 
-#if BUILDFLAG(IS_WIN)
-const base::FilePath::CharType kBrowserProcessExecutableName[] =
-    FPL("chrome.exe");
-const base::FilePath::CharType kHelperProcessExecutableName[] =
-    FPL("chrome.exe");
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 const base::FilePath::CharType kBrowserProcessExecutableName[] =
     FPL(PRODUCT_FULLNAME_STRING);
 const base::FilePath::CharType kHelperProcessExecutableName[] =
     FPL(PRODUCT_FULLNAME_STRING " Helper");
-#elif BUILDFLAG(IS_ANDROID)
-// NOTE: Keep it synced with the process names defined in AndroidManifest.xml.
-const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("chrome");
-const base::FilePath::CharType kHelperProcessExecutableName[] =
-    FPL("sandboxed_process");
 #elif BUILDFLAG(IS_POSIX)
 const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("chrome");
 // Helper processes end up with a name of "exe" due to execing via
@@ -52,12 +42,7 @@ const base::FilePath::CharType kBrowserProcessExecutableName[] = FPL("chrome");
 const base::FilePath::CharType kHelperProcessExecutableName[] = FPL("exe");
 #endif  // OS_*
 
-#if BUILDFLAG(IS_WIN)
-const base::FilePath::CharType kBrowserProcessExecutablePath[] =
-    FPL("chrome.exe");
-const base::FilePath::CharType kHelperProcessExecutablePath[] =
-    FPL("chrome.exe");
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 const base::FilePath::CharType kBrowserProcessExecutablePath[] =
     FPL(PRODUCT_FULLNAME_STRING ".app/Contents/MacOS/" PRODUCT_FULLNAME_STRING);
 const base::FilePath::CharType
@@ -71,9 +56,6 @@ const base::FilePath::CharType kChromiumBrowserProcessExecutablePath[] =
 const base::FilePath::CharType kHelperProcessExecutablePath[] =
     FPL(PRODUCT_FULLNAME_STRING
         " Helper.app/Contents/MacOS/" PRODUCT_FULLNAME_STRING " Helper");
-#elif BUILDFLAG(IS_ANDROID)
-const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("chrome");
-const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("chrome");
 #elif BUILDFLAG(IS_POSIX)
 const base::FilePath::CharType kBrowserProcessExecutablePath[] = FPL("chrome");
 const base::FilePath::CharType kHelperProcessExecutablePath[] = FPL("chrome");

@@ -2,23 +2,16 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/cast.gni")
 import("//build/config/ui.gni")  # For the toolkit_views variables.
 import("//mojo/public/tools/bindings/mojom.gni")
 import("//printing/buildflags/buildflags.gni")
 import("//services/device/public/cpp/compute_pressure/buildflags.gni")
 
-if (is_android) {
-  import("//build/config/android/config.gni")
-}
-
 mojom("web_test_common_mojom") {
   sources = [
-    "common/fake_bluetooth_chooser.mojom",
     "common/mojo_echo.mojom",
     "common/mojo_optional_numerics_unittest.mojom",
     "common/web_test.mojom",
-    "common/web_test_bluetooth_fake_adapter_setter.mojom",
   ]
   public_deps = [
     "//mojo/public/mojom/base",
@@ -76,12 +69,6 @@ static_library("web_test_browser") {
   sources = [
     "browser/devtools_protocol_test_bindings.cc",
     "browser/devtools_protocol_test_bindings.h",
-    "browser/fake_bluetooth_chooser.cc",
-    "browser/fake_bluetooth_chooser.h",
-    "browser/fake_bluetooth_chooser_factory.cc",
-    "browser/fake_bluetooth_chooser_factory.h",
-    "browser/fake_bluetooth_delegate.cc",
-    "browser/fake_bluetooth_delegate.h",
     "browser/leak_detector.cc",
     "browser/leak_detector.h",
     "browser/mojo_echo.cc",
@@ -94,12 +81,6 @@ static_library("web_test_browser") {
     "browser/test_info_extractor.h",
     "browser/web_test_background_fetch_delegate.cc",
     "browser/web_test_background_fetch_delegate.h",
-    "browser/web_test_bluetooth_adapter_provider.cc",
-    "browser/web_test_bluetooth_adapter_provider.h",
-    "browser/web_test_bluetooth_chooser_factory.cc",
-    "browser/web_test_bluetooth_chooser_factory.h",
-    "browser/web_test_bluetooth_fake_adapter_setter_impl.cc",
-    "browser/web_test_bluetooth_fake_adapter_setter_impl.h",
     "browser/web_test_browser_context.cc",
     "browser/web_test_browser_context.h",
     "browser/web_test_browser_main_parts.cc",
@@ -121,16 +102,12 @@ static_library("web_test_browser") {
     "browser/web_test_download_manager_delegate.h",
     "browser/web_test_fedcm_manager.cc",
     "browser/web_test_fedcm_manager.h",
-    "browser/web_test_first_device_bluetooth_chooser.cc",
-    "browser/web_test_first_device_bluetooth_chooser.h",
     "browser/web_test_javascript_dialog_manager.cc",
     "browser/web_test_javascript_dialog_manager.h",
     "browser/web_test_origin_trial_throttle.cc",
     "browser/web_test_origin_trial_throttle.h",
     "browser/web_test_permission_manager.cc",
     "browser/web_test_permission_manager.h",
-    "browser/web_test_push_messaging_service.cc",
-    "browser/web_test_push_messaging_service.h",
     "browser/web_test_sensor_provider_manager.cc",
     "browser/web_test_sensor_provider_manager.h",
     "browser/web_test_shell_platform_delegate.cc",
@@ -139,8 +116,6 @@ static_library("web_test_browser") {
     "browser/web_test_storage_access_manager.h",
     "browser/web_test_tracing_controller.cc",
     "browser/web_test_tracing_controller.h",
-    "browser/web_test_tts_platform.cc",
-    "browser/web_test_tts_platform.h",
   ]
 
   if (enable_compute_pressure) {
@@ -152,10 +127,8 @@ static_library("web_test_browser") {
 
   if (is_mac) {
     sources += [ "browser/web_test_shell_platform_delegate_mac.mm" ]
-  } else if (toolkit_views && !is_castos) {
+  } else if (toolkit_views) {
     sources += [ "browser/web_test_shell_platform_delegate_views.cc" ]
-  } else if (is_ios) {
-    sources += [ "browser/web_test_shell_platform_delegate_ios.mm" ]
   } else {
     sources += [ "browser/web_test_shell_platform_delegate_aura.cc" ]
   }
@@ -164,11 +137,7 @@ static_library("web_test_browser") {
     sources += [ "browser/web_test_browser_main_platform_support_mac.mm" ]
   }
 
-  if (is_win) {
-    sources += [ "browser/web_test_browser_main_platform_support_win.cc" ]
-  }
-
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [ "browser/web_test_browser_main_platform_support_linux.cc" ]
   }
 
@@ -193,9 +162,6 @@ static_library("web_test_browser") {
     "//content/test:mojo_bindings_web_test_mojom",
     "//content/test:mojo_web_test_bindings",
     "//content/test:test_support",
-    "//device/bluetooth:fake_bluetooth",
-    "//device/bluetooth:mocks",
-    "//device/bluetooth/public/mojom:fake_bluetooth_interfaces",
     "//media",
     "//net",
     "//net:net_resources",
@@ -253,8 +219,6 @@ group("web_test_renderer_public_deps") {
     "//content/public/renderer",  # For component builds.
     "//content/renderer:for_content_tests",  # For non-component builds.
     "//content/shell:content_shell_lib",
-    "//device/gamepad/public/cpp:shared_with_blink",
-    "//device/gamepad/public/mojom",
     "//gin",
     "//mojo/public/cpp/bindings",
     "//services/device/public/mojom",
@@ -313,8 +277,6 @@ static_library("web_test_renderer") {
     "renderer/event_sender.h",
     "renderer/fake_screen_orientation_impl.cc",
     "renderer/fake_screen_orientation_impl.h",
-    "renderer/gamepad_controller.cc",
-    "renderer/gamepad_controller.h",
     "renderer/gc_controller.cc",
     "renderer/gc_controller.h",
     "renderer/layout_dump.cc",

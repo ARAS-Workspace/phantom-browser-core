@@ -36,14 +36,12 @@
 #include "components/sync/service/data_type_controller.h"
 #include "components/sync/service/data_type_manager.h"
 #include "components/sync/service/data_type_manager_observer.h"
-#include "components/sync/service/device_statistics_scheduler.h"
 #include "components/sync/service/local_data_migration_item_queue.h"
 #include "components/sync/service/sync_auth_manager.h"
 #include "components/sync/service/sync_client.h"
 #include "components/sync/service/sync_prefs.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_service_crypto.h"
-#include "components/sync/service/sync_stopped_reporter.h"
 #include "components/sync/service/sync_user_settings_impl.h"
 #include "components/version_info/channel.h"
 #include "google_apis/gaia/gaia_auth_util.h"
@@ -66,10 +64,6 @@ class CustomPassphraseBootstrapToken;
 class SyncFeatureStatusForMigrationsRecorder;
 class SyncPrefsPolicyHandler;
 
-#if BUILDFLAG(IS_ANDROID)
-class SyncServiceAndroidBridge;
-#endif  // BUILDFLAG(IS_ANDROID)
-
 // Look at the SyncService interface for information on how to use this class.
 // You should not need to know about SyncServiceImpl directly.
 class SyncServiceImpl : public SyncService,
@@ -78,8 +72,7 @@ class SyncServiceImpl : public SyncService,
                         public SyncAuthManager::Delegate,
                         public SyncServiceCrypto::Delegate,
                         public SyncUserSettingsImpl::Delegate,
-                        public signin::IdentityManager::Observer,
-                        public DeviceStatisticsScheduler::Delegate {
+                        public signin::IdentityManager::Observer {
  public:
   // Bundles the arguments for SyncServiceImpl construction. This is a
   // movable struct. Because of the non-POD data members, it needs out-of-line
@@ -119,9 +112,6 @@ class SyncServiceImpl : public SyncService,
   void Initialize(DataTypeController::TypeVector controllers);
 
   // SyncService implementation
-#if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() override;
-#endif  // BUILDFLAG(IS_ANDROID)
   SyncUserSettings* GetUserSettings() override;
   const SyncUserSettings* GetUserSettings() const override;
   DisableReasonSet GetDisableReasons() const override;
@@ -144,7 +134,6 @@ class SyncServiceImpl : public SyncService,
   void TriggerRefresh(TriggerRefreshSource source,
                       const DataTypeSet& types) override;
   void DataTypePreconditionChanged(DataType type) override;
-  void SetInvalidationsForSessionsEnabled(bool enabled) override;
   void SendExplicitPassphraseToPlatformClient() override;
   void AddObserver(SyncServiceObserver* observer) override;
   void RemoveObserver(SyncServiceObserver* observer) override;
@@ -194,8 +183,6 @@ class SyncServiceImpl : public SyncService,
   void OnMigrationNeededForTypes(DataTypeSet types) override;
   void OnActionableProtocolError(const SyncProtocolError& error) override;
   void OnBackedOffTypesChanged() override;
-  void OnInvalidationStatusChanged() override;
-  void OnNewInvalidatedDataTypes() override;
   void FetchAccessToken(
       base::OnceCallback<void(signin::AccessTokenInfo)> callback) override;
 
@@ -225,11 +212,7 @@ class SyncServiceImpl : public SyncService,
   CoreAccountInfo GetSyncAccountInfoForPrefs() const override;
   void OnSyncClientDisabledByPolicyChanged() override;
   void OnSelectedTypesChanged() override;
-#if BUILDFLAG(IS_CHROMEOS)
-  void OnSyncFeatureDisabledViaDashboardCleared() override;
-#else   // BUILDFLAG(IS_CHROMEOS)
   void OnInitialSyncFeatureSetupCompleted() override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // IdentityManager::Observer implementation.
   void OnAccountsCookieDeletedByUserAction() override;
@@ -240,14 +223,6 @@ class SyncServiceImpl : public SyncService,
       const signin::PrimaryAccountChangeEvent& event_details) override;
   void OnIdentityManagerShutdown(
       signin::IdentityManager* identity_manager) override;
-
-  // DeviceStatisticsScheduler::Delegate implementation.
-  bool IsDeviceStatisticsMetricReportingEnabled() override;
-  std::unique_ptr<DeviceStatisticsRequest> CreateDeviceStatisticsRequest(
-      const CoreAccountInfo&,
-      const GURL&) override;
-  base::flat_set<std::string> GetCurrentDeviceCacheGuidsForDeviceStatistics()
-      override;
 
   // Similar to OnAccountsInCookieUpdated() but with a callback that will be
   // invoked on completion.
@@ -280,10 +255,6 @@ class SyncServiceImpl : public SyncService,
   // TODO(crbug.com/41451146): Inject this in the ctor instead. As it is, it's
   // possible that the real callback was already used before the test had a
   // chance to call this.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  void OverrideNetworkForTest(const CreateHttpPostProviderFactory&
-                                  create_http_post_provider_factory_cb);
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
   DataTypeSet GetRegisteredDataTypesForTest() const;
   bool HasAnyModelErrorForTest(DataTypeSet types) const;
@@ -350,7 +321,6 @@ class SyncServiceImpl : public SyncService,
 
   bool UseTransportOnlyMode() const;
 
-  void UpdateDataTypesForInvalidations();
 
   // Shuts down and destroys the engine. `reset_reason` specifies the reason for
   // the shutdown, and dictates if sync metadata should be kept or not.
@@ -388,9 +358,6 @@ class SyncServiceImpl : public SyncService,
 
   // Whether sync has been authenticated with an account ID.
   bool IsSignedIn() const;
-
-  // Tell the sync server that this client has disabled sync.
-  void RemoveClientFromServer() const;
 
   // Records histograms about the history opt-in state.
   void RecordHistoryOptInStateOnSigninHistograms(
@@ -534,8 +501,6 @@ class SyncServiceImpl : public SyncService,
   // an action set on it.
   SyncProtocolError last_actionable_error_;
 
-  std::unique_ptr<SyncStoppedReporter> sync_stopped_reporter_;
-
   // Used for UMA to determine whether TrustedVaultErrorShownOnStartup
   // histogram needs to recorded. Set to false iff histogram was already
   // recorded or trusted vault passphrase type wasn't used on startup.
@@ -544,11 +509,6 @@ class SyncServiceImpl : public SyncService,
   // Whether or not SyncClient was exercised to register synthetic field trials
   // related to trusted vault passphrase.
   bool trusted_vault_auto_upgrade_synthetic_field_trial_registered_ = false;
-
-  // Whether we want to receive invalidations for the SESSIONS data type. This
-  // is typically false on Android (to save network traffic), but true on all
-  // other platforms.
-  bool sessions_invalidations_enabled_ = !BUILDFLAG(IS_ANDROID);
 
   // Set if/when Initialize() schedules a deferred task to start the engine.
   // Cleared on the first start attempt, regardless of success and who triggered
@@ -561,14 +521,6 @@ class SyncServiceImpl : public SyncService,
 
   // Tasks that should run after the engine is initialized.
   std::vector<base::OnceClosure> tasks_waiting_for_engine_initialization_;
-
-  std::unique_ptr<DeviceStatisticsScheduler> device_statistics_scheduler_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Manage and fetch the java object that wraps this SyncService on
-  // android.
-  std::unique_ptr<SyncServiceAndroidBridge> sync_service_android_;
-#endif  // BUILDFLAG(IS_ANDROID)
 
   base::WeakPtrFactory<SyncServiceImpl> weak_factory_{this};
 };

@@ -70,10 +70,6 @@ export function getHtml(this: ItemElement) {
               aria-describedby="a11yAssociation"
               ?hidden="${!this.data.disableReasons.suspiciousInstall}">
             $i18n{itemSuspiciousInstall}
-            <a target="_blank" href="$i18n{suspiciousInstallHelpUrl}"
-                aria-label="$i18n{itemSuspiciousInstallLearnMore}">
-              $i18n{learnMore}
-            </a>
           </span>
           <span id="corrupted-warning" class="cr-secondary-text"
               aria-describedby="a11yAssociation"
@@ -97,22 +93,6 @@ export function getHtml(this: ItemElement) {
           <span id="mv2-deprecation-warning" class="cr-secondary-text"
               aria-describedby="a11yAssociation">
             $i18n{mv2DeprecationUnsupportedExtensionOffText}
-          </span>
-        </div>
-      ` : ''}
-      ${this.showAllowlistWarning_() ? html`
-        <div id="allowlist-warning">
-          <cr-icon class="message-icon"
-              icon="${this.webuiRoundedIconsEnabled_ ?
-                  'extensions-icons:android-security-privacy-alert' :
-                  'extensions-icons:safebrowsing_warning-old'}">
-          </cr-icon>
-          <span class="cr-secondary-text" aria-describedby="a11yAssociation">
-            $i18n{itemAllowlistWarning}
-            <a href="$i18n{enhancedSafeBrowsingWarningHelpUrl}" target="_blank"
-                aria-label="$i18n{itemAllowlistWarningLearnMoreLabel}">
-              $i18n{learnMore}
-            </a>
           </span>
         </div>
       ` : ''}
@@ -178,12 +158,6 @@ export function getHtml(this: ItemElement) {
           title="$i18n{itemReload}" aria-label="$i18n{itemReload}"
           aria-describedby="a11yAssociation" @click="${this.onReloadClick_}">
       </cr-icon-button>
-    ` : ''}
-    ${this.showRepairButton_() ? html`
-      <cr-button id="repair-button" class="action-button"
-          aria-describedby="a11yAssociation" @click="${this.onRepairClick_}">
-        $i18n{itemRepair}
-      </cr-button>
     ` : ''}
     ${this.showReloadButton_() ? html`
       <cr-button id="terminated-reload-button" @click="${this.onReloadClick_}"

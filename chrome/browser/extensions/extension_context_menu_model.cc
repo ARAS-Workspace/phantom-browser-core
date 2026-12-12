@@ -68,7 +68,6 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/extensions/api/side_panel/side_panel_service.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -82,7 +81,6 @@
 #include "chrome/common/extensions/api/side_panel.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/element_tracker.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -220,8 +218,6 @@ ExtensionContextMenuModel::ContextMenuAction CommandIdToContextMenuAction(
       return ContextMenuAction::kPageAccessRunOnAllSites;
     case ExtensionContextMenuModel::PAGE_ACCESS_PERMISSIONS_PAGE:
       return ContextMenuAction::kPageAccessPermissionsPage;
-    case ExtensionContextMenuModel::PAGE_ACCESS_LEARN_MORE:
-      return ContextMenuAction::kPageAccessLearnMore;
     case ExtensionContextMenuModel::PAGE_ACCESS_CANT_ACCESS:
     case ExtensionContextMenuModel::PAGE_ACCESS_SUBMENU:
     case ExtensionContextMenuModel::PAGE_ACCESS_ALL_EXTENSIONS_GRANTED:
@@ -270,10 +266,6 @@ void LogPageAccessAction(int command_id) {
     case ExtensionContextMenuModel::PAGE_ACCESS_PERMISSIONS_PAGE:
       base::RecordAction(base::UserMetricsAction(
           "Extensions.ContextMenu.Hosts.PermissionsPageClicked"));
-      break;
-    case ExtensionContextMenuModel::PAGE_ACCESS_LEARN_MORE:
-      base::RecordAction(base::UserMetricsAction(
-          "Extensions.ContextMenu.Hosts.LearnMoreClicked"));
       break;
     default:
       NOTREACHED() << "Unknown option: " << command_id;
@@ -472,7 +464,6 @@ bool ExtensionContextMenuModel::IsCommandIdEnabled(int command_id) const {
       return false;
     case PAGE_ACCESS_SUBMENU:
     case PAGE_ACCESS_PERMISSIONS_PAGE:
-    case PAGE_ACCESS_LEARN_MORE:
       // When these commands are shown, they are always enabled.
       return true;
     case PAGE_ACCESS_RUN_ON_CLICK:
@@ -538,7 +529,6 @@ void ExtensionContextMenuModel::ExecuteCommand(int command_id,
       RecordUkmForExtension(extension->url(),
                             visible ? ExtensionUsageAction::kPinned
                                     : ExtensionUsageAction::kUnpinned);
-#if !BUILDFLAG(IS_ANDROID)
       if (visible) {
         ui::ElementContext context =
             BrowserElements::From(browser_)->GetContext();
@@ -550,7 +540,6 @@ void ExtensionContextMenuModel::ExecuteCommand(int command_id,
               browser_element, kExtensionsMenuPinExtensionsEventId);
         }
       }
-#endif
       break;
     }
     case UNINSTALL: {
@@ -559,7 +548,6 @@ void ExtensionContextMenuModel::ExecuteCommand(int command_id,
       break;
     }
     case TOGGLE_SIDE_PANEL_VISIBILITY: {
-#if !BUILDFLAG(IS_ANDROID)
       // Do nothing if the web contents have navigated to a different origin.
       auto* web_contents = GetActiveWebContents();
       if (!web_contents ||
@@ -578,7 +566,6 @@ void ExtensionContextMenuModel::ExecuteCommand(int command_id,
                                                                   tab_id)) {
         side_panel_util::ToggleExtensionSidePanel(browser_, extension->id());
       }
-#endif  // !BUILDFLAG(IS_ANDROID)
       break;
     }
     case MANAGE_EXTENSIONS: {
@@ -645,14 +632,6 @@ void ExtensionContextMenuModel::ExecuteCommand(int command_id,
           GetActiveWebContents(),
           GURL(extension_permissions_constants::kExtensionsSitePermissionsURL));
       break;
-    case PAGE_ACCESS_LEARN_MORE:
-      LogPageAccessAction(command_id);
-      OpenUrl(
-          GetActiveWebContents(),
-          GURL(
-              extension_permissions_constants::kRuntimeHostPermissionsHelpURL));
-
-      break;
     default:
       NOTREACHED() << "Unknown option";
   }
@@ -666,24 +645,20 @@ void ExtensionContextMenuModel::MenuClosed(ui::SimpleMenuModel* menu) {
   // `action_taken_` can be deleted when the extensions toggle menu is closed.
   if (action_taken_) {
     ContextMenuAction action = *action_taken_;
-#if !BUILDFLAG(IS_ANDROID)
     bool was_side_panel_action_taken =
         action_taken_ == ContextMenuAction::kToggleSidePanelVisibility;
-#endif
     UMA_HISTOGRAM_ENUMERATION("Extensions.ContextMenuAction", action);
 
     // Clear out the action to avoid any possible UAF if we close the parent
     // menu.
     action_taken_ = std::nullopt;
 
-#if !BUILDFLAG(IS_ANDROID)
     if (source_ == ContextMenuSource::kMenuItem &&
         was_side_panel_action_taken) {
       ExtensionsContainer::From(*browser_)->CloseExtensionsMenuIfOpen();
       // WARNING: The extensions menu was the parent for this menu, so it's
       // possible `this` is now deleted.
     }
-#endif
   }
 }
 
@@ -867,9 +842,7 @@ void ExtensionContextMenuModel::InitMenuWithFeature(
     AddItemWithStringId(UNINSTALL, IDS_EXTENSIONS_UNINSTALL);
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   AddSidePanelEntryIfPresent(*extension);
-#endif
 
   // Settings section.
   if (!is_component_) {
@@ -965,9 +938,7 @@ void ExtensionContextMenuModel::InitMenu(const Extension* extension,
     }
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   AddSidePanelEntryIfPresent(*extension);
-#endif
 
   if (!is_component_) {
     AddSeparator(ui::NORMAL_SEPARATOR);
@@ -983,7 +954,6 @@ void ExtensionContextMenuModel::InitMenu(const Extension* extension,
   }
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void ExtensionContextMenuModel::AddSidePanelEntryIfPresent(
     const Extension& extension) {
   if (!extension.permissions_data()->HasAPIPermission(
@@ -1010,7 +980,6 @@ void ExtensionContextMenuModel::AddSidePanelEntryIfPresent(
                           ? IDS_EXTENSIONS_SUBMENU_CLOSE_SIDE_PANEL_ITEM
                           : IDS_EXTENSIONS_SUBMENU_OPEN_SIDE_PANEL_ITEM);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 const Extension* ExtensionContextMenuModel::GetExtension() const {
   return ExtensionRegistry::Get(profile_)->enabled_extensions().GetByID(
@@ -1068,11 +1037,6 @@ void ExtensionContextMenuModel::CreatePageAccessItems(
       PAGE_ACCESS_RUN_ON_ALL_SITES,
       IDS_EXTENSIONS_CONTEXT_MENU_PAGE_ACCESS_RUN_ON_ALL_SITES, kRadioGroup);
 
-  page_access_submenu_->AddSeparator(ui::NORMAL_SEPARATOR);
-  page_access_submenu_->AddItemWithStringId(
-      PAGE_ACCESS_LEARN_MORE,
-      IDS_EXTENSIONS_CONTEXT_MENU_PAGE_ACCESS_LEARN_MORE);
-
   AddSubMenuWithStringId(PAGE_ACCESS_SUBMENU,
                          IDS_EXTENSIONS_CONTEXT_MENU_PAGE_ACCESS,
                          page_access_submenu_.get());
@@ -1082,10 +1046,8 @@ content::WebContents* ExtensionContextMenuModel::GetActiveWebContents() const {
   return TabListInterface::From(browser_)->GetActiveTab()->GetContents();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 SidePanelService* ExtensionContextMenuModel::GetSidePanelService() const {
   return SidePanelService::Get(profile_);
 }
-#endif
 
 }  // namespace extensions

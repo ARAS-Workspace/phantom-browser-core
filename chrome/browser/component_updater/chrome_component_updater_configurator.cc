@@ -17,14 +17,11 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/path_service.h"
 #include "base/sequence_checker.h"
-#include "base/strings/sys_string_conversions.h"
 #include "base/time/time.h"
 #include "base/version.h"
 #include "build/branding_buildflags.h"
-#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/component_updater/component_updater_utils.h"
-#include "chrome/browser/component_updater/updater_state.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/update_client/chrome_update_query_params_delegate.h"
 #include "chrome/common/channel_info.h"
@@ -46,11 +43,6 @@
 #include "components/update_client/update_query_params.h"
 #include "content/public/browser/browser_thread.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "base/enterprise_util.h"
-#include "chrome/installer/util/google_update_settings.h"
-#endif
 
 #if BUILDFLAG(CHROME_FOR_TESTING)
 #include "chrome/browser/chrome_for_testing/config.h"
@@ -84,7 +76,6 @@ class ChromeConfigurator : public update_client::Configurator {
       override;
   scoped_refptr<update_client::UnzipperFactory> GetUnzipperFactory() override;
   scoped_refptr<update_client::PatcherFactory> GetPatcherFactory() override;
-  bool EnabledBackgroundDownloader() const override;
   bool EnabledCupSigning() const override;
   PrefService* GetPrefService() const override;
   update_client::PersistedData* GetPersistedData() const override;
@@ -103,8 +94,6 @@ class ChromeConfigurator : public update_client::Configurator {
   friend class base::RefCountedThreadSafe<ChromeConfigurator>;
 
   ~ChromeConfigurator() override = default;
-
-  std::optional<base::FilePath> GetBackgroundDownloaderCache() const;
 
   SEQUENCE_CHECKER(sequence_checker_);
   ConfiguratorImpl configurator_impl_;
@@ -203,15 +192,7 @@ ChromeConfigurator::ExtraRequestParams() const {
 
 std::string ChromeConfigurator::GetDownloadPreference() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-#if BUILDFLAG(IS_WIN)
-  // This group policy is supported only on Windows and only for enterprises.
-  return base::IsEnterpriseDevice()
-             ? base::SysWideToUTF8(
-                   GoogleUpdateSettings::GetDownloadPreference())
-             : std::string();
-#else
   return std::string();
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 scoped_refptr<update_client::NetworkFetcherFactory>
@@ -232,8 +213,8 @@ scoped_refptr<update_client::CrxDownloaderFactory>
 ChromeConfigurator::GetCrxDownloaderFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!crx_downloader_factory_) {
-    crx_downloader_factory_ = update_client::MakeCrxDownloaderFactory(
-        GetNetworkFetcherFactory(), GetBackgroundDownloaderCache());
+    crx_downloader_factory_ =
+        update_client::MakeCrxDownloaderFactory(GetNetworkFetcherFactory());
   }
   return crx_downloader_factory_;
 }
@@ -258,11 +239,6 @@ ChromeConfigurator::GetPatcherFactory() {
         base::BindRepeating(&patch::LaunchFilePatcher));
   }
   return patch_factory_;
-}
-
-bool ChromeConfigurator::EnabledBackgroundDownloader() const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return configurator_impl_.EnabledBackgroundDownloader();
 }
 
 bool ChromeConfigurator::EnabledCupSigning() const {
@@ -299,26 +275,12 @@ std::optional<bool> ChromeConfigurator::IsMachineExternallyManaged() const {
 update_client::UpdaterStateProvider
 ChromeConfigurator::GetUpdaterStateProvider() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-  return base::BindRepeating(&UpdaterState::GetState);
-#else
   return configurator_impl_.GetUpdaterStateProvider();
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 }
 
 scoped_refptr<update_client::CrxCache> ChromeConfigurator::GetCrxCache() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return crx_cache_;
-}
-
-std::optional<base::FilePath> ChromeConfigurator::GetBackgroundDownloaderCache()
-    const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  base::FilePath path;
-  bool result = base::PathService::Get(chrome::DIR_USER_DATA, &path);
-  return result
-             ? std::optional<base::FilePath>(path.AppendASCII("download_cache"))
-             : std::nullopt;
 }
 
 #if BUILDFLAG(CHROME_FOR_TESTING)

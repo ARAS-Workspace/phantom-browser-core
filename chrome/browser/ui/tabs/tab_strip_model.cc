@@ -42,13 +42,9 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/extensions/tab_helper.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/resource_coordinator/tab_helper.h"
-#include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
-#include "chrome/browser/ui/bookmarks/bookmark_utils.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -56,7 +52,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_bubble.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
@@ -79,17 +74,12 @@
 #include "chrome/browser/ui/web_applications/web_app_dialog_utils.h"
 #include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
 #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
-#include "chrome/browser/web_applications/policy/web_app_policy_manager.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/browser/web_applications/web_app_tab_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/commerce/core/commerce_utils.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "components/reading_list/core/reading_list_model.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -103,7 +93,6 @@
 #include "components/tabs/public/tab_strip_collection.h"
 #include "components/tabs/public/unpinned_tab_collection.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
-#include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_process_host.h"
@@ -2254,32 +2243,6 @@ std::optional<tab_groups::TabGroupId> TabStripModel::GetFocusedGroup() const {
   return selection_model_.focused_group();
 }
 
-bool TabStripModel::IsReadLaterSupportedForAny(
-    const std::vector<int>& indices) {
-  if (!delegate_->SupportsReadLater()) {
-    return false;
-  }
-
-  ReadingListModel* model =
-      ReadingListModelFactory::GetForBrowserContext(profile_);
-  if (!model || !model->loaded()) {
-    return false;
-  }
-  for (int index : indices) {
-    if (model->IsUrlSupported(
-            chrome::GetURLToBookmark(GetWebContentsAt(index)))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-void TabStripModel::AddToReadLater(const std::vector<int>& indices) {
-  ReentrancyCheck reentrancy_check(&reentrancy_guard_);
-
-  AddToReadLaterImpl(indices);
-}
-
 void TabStripModel::OpenTabGroupEditor(const tab_groups::TabGroupId& group) {
   TabGroupChange change(this, group, TabGroupChange::kEditorOpened);
   for (auto& observer : observers_) {
@@ -2609,12 +2572,6 @@ bool TabStripModel::IsContextMenuCommandEnabled(
     case CommandToggleGrouped:
       return SupportsTabGroups();
 
-    case CommandSendTabToSelf:
-      return true;
-
-    case CommandAddToReadLater:
-      return true;
-
     case CommandAddToNewGroup:
     case CommandAddToNewGroupFromMenuItem:
     case CommandAddToExistingGroup:
@@ -2638,14 +2595,6 @@ bool TabStripModel::IsContextMenuCommandEnabled(
       return !would_leave_strip_empty &&
              delegate()->CanMoveTabsToWindow(indices);
     }
-
-    case CommandGlicShare:
-      return true;
-    case CommandGlicCreateNewChat:
-    case CommandGlicSwitchToRecentConversation:
-      return true;
-    case CommandGlicUnshare:
-      return true;
 
     case CommandCopyURL:
       DCHECK(delegate()->IsForWebApp());
@@ -2782,15 +2731,6 @@ void TabStripModel::ExecuteContextMenuCommand(int context_index,
       break;
     }
 
-    case CommandSendTabToSelf: {
-      base::UmaHistogramCounts1000(
-          "Tab.ContextMenu.SendTabToSelf.SelectedTabsCount",
-          selection_model_.size());
-      send_tab_to_self::ShowBubble(GetWebContentsAt(context_index),
-                                   send_tab_to_self::ShareEntryPoint::kTabMenu);
-      break;
-    }
-
     case CommandTogglePinned: {
       base::UmaHistogramCounts1000(
           "Tab.ContextMenu.TogglePinned.SelectedTabsCount",
@@ -2874,16 +2814,6 @@ void TabStripModel::ExecuteContextMenuCommand(int context_index,
             UserMetricsAction("SoundContentSetting.UnmuteBy.TabStrip"));
       }
       SetSitesMuted(GetIndicesForCommand(context_index), mute);
-      break;
-    }
-
-    case CommandAddToReadLater: {
-      base::UmaHistogramCounts1000(
-          "Tab.ContextMenu.AddToReadLater.SelectedTabsCount",
-          selection_model_.size());
-      base::RecordAction(
-          UserMetricsAction("DesktopReadingList.AddItem.FromTabContextMenu"));
-      AddToReadLater(GetIndicesForCommand(context_index));
       break;
     }
 
@@ -2993,27 +2923,6 @@ void TabStripModel::ExecuteContextMenuCommand(int context_index,
       break;
     }
 
-    case CommandGlicShare:
-      // Do nothing. The submenu's delegate will invoke the correct subcommand
-      // later.
-      break;
-    case CommandGlicCreateNewChat:
-    case CommandGlicSwitchToRecentConversation:
-      // These are handled by GlicTabSubMenuModel.
-      break;
-    case CommandGlicUnshare: {
-      std::vector<int> indices = GetIndicesForCommand(context_index);
-      base::UmaHistogramCounts100("Glic.TabContextMenu.UnpinnedTabs",
-                                  indices.size());
-      std::vector<tabs::TabHandle> tab_handles;
-      tab_handles.reserve(indices.size());
-      std::transform(
-          indices.begin(), indices.end(), std::back_inserter(tab_handles),
-          [this](int index) { return GetTabAtIndex(index)->GetHandle(); });
-      delegate_->GlicUnpinTabsFromAllConversations(tab_handles);
-      break;
-    }
-
     case CommandCopyURL: {
       base::UmaHistogramCounts1000("Tab.ContextMenu.CopyURL.SelectedTabsCount",
                                    selection_model_.size());
@@ -3086,6 +2995,7 @@ void TabStripModel::ExecuteContextMenuCommand(int context_index,
     }
     case CommandFirst:
     case CommandAddNote:
+    case CommandAddToReadLater:
     case CommandLast:
       NOTREACHED();
   }
@@ -3380,9 +3290,6 @@ bool TabStripModel::ContextMenuCommandToBrowserCommand(int cmd_id,
       break;
     case CommandDuplicate:
       *browser_cmd = IDC_DUPLICATE_TAB;
-      break;
-    case CommandSendTabToSelf:
-      *browser_cmd = IDC_SEND_TAB_TO_SELF;
       break;
     case CommandCloseTab:
       *browser_cmd = IDC_CLOSE_TAB;
@@ -4687,11 +4594,6 @@ void TabStripModel::MoveTabsAndSetPropertiesImpl(
                      destination_index, group, pinned, kRetainCollectionTypes));
 }
 
-void TabStripModel::AddToReadLaterImpl(const std::vector<int>& indices) {
-  std::vector<WebContents*> web_contentses = GetWebContentsesByIndices(indices);
-  delegate_->AddToReadLater(web_contentses);
-}
-
 void TabStripModel::InsertTabAtIndexImpl(
     std::unique_ptr<tabs::TabModel> tab_model,
     int index,
@@ -5550,21 +5452,7 @@ void TabStripModel::OnActiveTabChanged(
 }
 
 bool TabStripModel::IsTabClosable(const tabs::TabInterface* tab) const {
-  if (!tab) {
-    return true;
-  }
-
-  web_app::WebAppProvider* provider =
-      web_app::WebAppProvider::GetForWebContents(tab->GetContents());
-  // Can be null if there is no tab helper or app id.
-  const webapps::AppId* app_id =
-      web_app::WebAppTabHelper::GetAppId(tab->GetContents());
-  if (!app_id) {
-    return true;
-  }
-
-  return !delegate()->IsForWebApp() ||
-         !provider->policy_manager().IsPreventCloseEnabled(*app_id);
+  return true;
 }
 
 int TabStripModel::DetermineInsertionIndex(ui::PageTransition transition,

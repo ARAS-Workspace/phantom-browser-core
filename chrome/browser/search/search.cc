@@ -6,50 +6,24 @@
 
 #include <stddef.h>
 
-#include <string>
-
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_macros.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/search_engines/ui_thread_search_terms_data.h"
-#include "chrome/browser/supervised_user/supervised_user_url_filtering_service_factory.h"
 #include "chrome/common/url_constants.h"
-#include "components/google/core/common/google_util.h"
 #include "components/search/ntp_features.h"
 #include "components/search/search.h"
 #include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/template_url_service.h"
-#include "components/supervised_user/core/browser/supervised_user_preferences.h"
-#include "components/supervised_user/core/browser/supervised_user_url_filtering_service.h"
-#include "components/supervised_user/core/browser/supervised_user_utils.h"
-#include "components/supervised_user/core/common/buildflags.h"
-#include "content/public/browser/navigation_controller.h"
-#include "content/public/browser/navigation_entry.h"
-#include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_process_host.h"
-#include "content/public/browser/security_principal.h"
-#include "content/public/browser/web_contents.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/device_info.h"
-#include "chrome/browser/flags/android/chrome_feature_list.h"
-#include "chrome/common/webui_url_constants.h"
-#else
-#include "chrome/browser/search/instant_service.h"
-#include "chrome/browser/search/instant_service_factory.h"
-#include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
 #include "chrome/browser/ui/webui/new_tab_page_third_party/new_tab_page_third_party_ui.h"
-#endif
 
 namespace search {
 
 namespace {
-
-const char kServiceWorkerFileName[] = "newtab-serviceworker.js";
 
 bool MatchesOrigin(const GURL& my_url, const GURL& other_url) {
   return my_url.scheme() == other_url.scheme() &&
@@ -96,65 +70,14 @@ enum NewTabURLState {
   NEW_TAB_URL_MAX
 };
 
-const TemplateURL* GetDefaultSearchProviderTemplateURL(Profile* profile) {
-  if (profile) {
-    TemplateURLService* template_url_service =
-        TemplateURLServiceFactory::GetForProfile(profile);
-    if (template_url_service) {
-      return template_url_service->GetDefaultSearchProvider();
-    }
-  }
-  return nullptr;
-}
-
-bool IsMatchingServiceWorker(const GURL& my_url, const GURL& document_url) {
-  // The origin should match.
-  if (!MatchesOrigin(my_url, document_url)) {
-    return false;
-  }
-
-  // The url filename should be the new tab page ServiceWorker.
-  std::string my_filename = my_url.ExtractFileName();
-  if (my_filename != kServiceWorkerFileName) {
-    return false;
-  }
-
-  // The paths up to the filenames should be the same.
-  std::string my_path_without_filename = my_url.GetPath();
-  my_path_without_filename.erase(my_path_without_filename.length() -
-                                 my_filename.length());
-  std::string document_filename = document_url.ExtractFileName();
-  std::string document_path_without_filename = document_url.GetPath();
-  document_path_without_filename.erase(document_path_without_filename.length() -
-                                       document_filename.length());
-
-  return my_path_without_filename == document_path_without_filename;
-}
-
-// Returns true if |url| matches the NTP URL or the URL of the NTP's associated
-// service worker.
+// Returns true if |url| matches the NTP URL.
 bool IsNTPOrRelatedURLHelper(const GURL& url, Profile* profile) {
   if (!url.is_valid()) {
     return false;
   }
 
   const GURL new_tab_url(GetNewTabPageURL(profile));
-  return new_tab_url.is_valid() && (MatchesOriginAndPath(url, new_tab_url) ||
-                                    IsMatchingServiceWorker(url, new_tab_url));
-}
-
-bool IsURLAllowedForSupervisedUser(const GURL& url, Profile& profile) {
-  if (!profile.IsChild()) {
-    return true;
-  }
-
-  supervised_user::SupervisedUserUrlFilteringService* url_filtering_service =
-      supervised_user::SupervisedUserUrlFilteringServiceFactory::GetForProfile(
-          &profile);
-  if (url_filtering_service->GetFilteringBehavior(url).IsBlocked()) {
-    return false;
-  }
-  return true;
+  return new_tab_url.is_valid() && MatchesOriginAndPath(url, new_tab_url);
 }
 
 // Used to look up the URL to use for the New Tab page. Also tracks how we
@@ -172,66 +95,13 @@ struct NewTabURLDetails {
       return NewTabURLDetails(GURL(), NEW_TAB_URL_INCOGNITO);
     }
 
-#if BUILDFLAG(IS_ANDROID)
-    const GURL local_url;
-#else
-    const bool default_is_google = DefaultSearchProviderIsGoogle(profile);
-    const GURL local_url(default_is_google
-                             ? chrome::ChromeUINewTabPageURLAsGURL()
-                             : GURL(chrome::kChromeUINewTabPageThirdPartyURL));
-    if (default_is_google) {
-      return NewTabURLDetails(local_url, NEW_TAB_URL_VALID);
-    }
-#endif
-
-    const TemplateURL* template_url =
-        GetDefaultSearchProviderTemplateURL(profile);
-    if (!profile || !template_url) {
-      return NewTabURLDetails(local_url, NEW_TAB_URL_BAD);
-    }
-
-    GURL search_provider_url(template_url->new_tab_url_ref().ReplaceSearchTerms(
-        TemplateURLRef::SearchTermsArgs(std::u16string()),
-        UIThreadSearchTermsData()));
-
-    if (!search_provider_url.is_valid()) {
-      return NewTabURLDetails(local_url, NEW_TAB_URL_NOT_SET);
-    }
-    if (!search_provider_url.SchemeIsCryptographic()) {
-      return NewTabURLDetails(local_url, NEW_TAB_URL_INSECURE);
-    }
-    if (!IsURLAllowedForSupervisedUser(search_provider_url,
-                                       CHECK_DEREF(profile))) {
-      return NewTabURLDetails(local_url, NEW_TAB_URL_BLOCKED);
-    }
-
-    return NewTabURLDetails(search_provider_url, NEW_TAB_URL_VALID);
+    const GURL local_url(chrome::kChromeUINewTabPageThirdPartyURL);
+    return NewTabURLDetails(local_url, NEW_TAB_URL_VALID);
   }
 
   const GURL url;
   const NewTabURLState state;
 };
-
-bool IsRenderedInInstantProcess(content::WebContents* contents,
-                                Profile* profile) {
-#if BUILDFLAG(IS_ANDROID)
-  return false;
-#else
-  content::RenderProcessHost* process_host =
-      contents->GetPrimaryMainFrame()->GetProcess();
-  if (!process_host) {
-    return false;
-  }
-
-  const InstantService* instant_service =
-      InstantServiceFactory::GetForProfile(profile);
-  if (!instant_service) {
-    return false;
-  }
-
-  return instant_service->IsInstantProcess(process_host->GetDeprecatedID());
-#endif
-}
 
 }  // namespace
 
@@ -253,66 +123,11 @@ bool IsNTPOrRelatedURL(const GURL& url, Profile* profile) {
 }
 
 bool IsNTPURL(const GURL& url) {
-  if (url.SchemeIs(chrome::kChromeSearchScheme) &&
-      url.host() == chrome::kChromeSearchRemoteNtpHost) {
-    return true;
-  }
-#if BUILDFLAG(IS_ANDROID)
-  return (url.SchemeIs(chrome::kChromeNativeScheme) &&
-          url.host() == chrome::kChromeUINewTabHost);
-#else
-  return NewTabPageUI::IsNewTabPageOrigin(url) ||
-         NewTabPageThirdPartyUI::IsNewTabPageOrigin(url);
-#endif
-}
-
-bool IsInstantNTP(content::WebContents* contents) {
-  if (!contents) {
-    return false;
-  }
-
-  content::NavigationEntry* entry =
-      contents->GetController().GetLastCommittedEntry();
-  if (!entry) {
-    entry = contents->GetController().GetVisibleEntry();
-  }
-  return NavEntryIsInstantNTP(contents, entry);
-}
-
-bool NavEntryIsInstantNTP(content::WebContents* contents,
-                          content::NavigationEntry* entry) {
-  if (!contents || !entry || !IsInstantExtendedAPIEnabled()) {
-    return false;
-  }
-
-  Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
-  if (!IsRenderedInInstantProcess(contents, profile)) {
-    return false;
-  }
-
-  return IsInstantNTPURL(entry->GetURL(), profile);
-}
-
-bool IsInstantNTPURL(const GURL& url, Profile* profile) {
-  if (MatchesOrigin(url, chrome::ChromeUINewTabPageURLAsGURL())) {
-    return true;
-  }
-
-  if (!IsInstantExtendedAPIEnabled()) {
-    return false;
-  }
-
-  GURL new_tab_url(GetNewTabPageURL(profile));
-  return new_tab_url.is_valid() && MatchesOriginAndPath(url, new_tab_url);
+  return NewTabPageThirdPartyUI::IsNewTabPageOrigin(url);
 }
 
 bool IsWebUiNtpEnabledForDesktopAndroid() {
-#if BUILDFLAG(IS_ANDROID)
-  return base::android::device_info::is_desktop() &&
-         base::FeatureList::IsEnabled(chrome::android::kUseWebUiNtpAndroid);
-#else
   return false;
-#endif
 }
 
 bool IsSplitViewNewTabPage(const GURL& url) {
@@ -321,66 +136,6 @@ bool IsSplitViewNewTabPage(const GURL& url) {
 
 GURL GetNewTabPageURL(Profile* profile) {
   return NewTabURLDetails::ForProfile(profile).url;
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-
-bool ShouldAssignURLToInstantRenderer(const GURL& url, Profile* profile) {
-  if (!url.is_valid() || !profile || !IsInstantExtendedAPIEnabled() ||
-      url.SchemeIs(content::kChromeUIScheme)) {
-    return false;
-  }
-
-  return IsNTPOrRelatedURLHelper(url, profile) ||
-         url.SchemeIs(chrome::kChromeSearchScheme);
-}
-
-bool ShouldAssignSecurityPrincipalToInstantRenderer(
-    const content::SecurityPrincipal& security_principal,
-    Profile* profile) {
-  if (!profile || !IsInstantExtendedAPIEnabled()) {
-    return false;
-  }
-  // No need to check IsNTPOrRelatedURLHelper here: security_principal
-  // contains the effective URL produced by GetEffectiveURLForInstant(),
-  // which always uses the chrome-search: scheme.
-  return security_principal.SchemeIs(chrome::kChromeSearchScheme);
-}
-
-bool ShouldUseProcessPerSiteForSecurityPrincipal(
-    const content::SecurityPrincipal& security_principal,
-    Profile* profile) {
-  return ShouldAssignSecurityPrincipalToInstantRenderer(security_principal,
-                                                        profile) &&
-         security_principal.GetHost() == chrome::kChromeSearchRemoteNtpHost;
-}
-
-std::optional<GURL> GetEffectiveURLForInstant(const GURL& url,
-                                              Profile* profile) {
-  CHECK(ShouldAssignURLToInstantRenderer(url, profile))
-      << "Error granting Instant access.";
-
-  if (url.SchemeIs(chrome::kChromeSearchScheme)) {
-    return std::nullopt;
-  }
-
-  // Replace the scheme with "chrome-search:", and clear the port, since
-  // chrome-search is a scheme without port.
-  GURL::Replacements replacements;
-  replacements.SetSchemeStr(chrome::kChromeSearchScheme);
-  replacements.ClearPort();
-
-  // If this is the URL for a server-provided NTP, replace the host with
-  // "remote-ntp".
-  std::string_view remote_ntp_host = chrome::kChromeSearchRemoteNtpHost;
-  NewTabURLDetails details = NewTabURLDetails::ForProfile(profile);
-  if (details.state == NEW_TAB_URL_VALID &&
-      (MatchesOriginAndPath(url, details.url) ||
-       IsMatchingServiceWorker(url, details.url))) {
-    replacements.SetHostStr(remote_ntp_host);
-  }
-
-  return url.ReplaceComponents(replacements);
 }
 
 bool HandleNewTabURLRewrite(GURL* url,
@@ -418,16 +173,12 @@ bool HandleNewTabURLReverseRewrite(GURL* url,
     return false;
   }
 
-  if (IsInstantNTPURL(*url, profile)) {
+  if (IsNTPOrRelatedURL(*url, profile)) {
     *url = chrome::ChromeUINewTabURLAsGURL();
     return true;
   }
 
   return false;
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-const void* const kIsNTPProcessKey = &kIsNTPProcessKey;
 
 }  // namespace search

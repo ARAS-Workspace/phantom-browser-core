@@ -50,8 +50,7 @@ NOINLINE Type HideValueFromCompiler(Type value) {
 // FAILS_ is too clunky.
 void OverflowTestsSoftExpectTrue(bool overflow_detected) {
   if (!overflow_detected) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_APPLE)
     // Sadly, on Linux, Android, and OSX we don't have a good story yet. Don't
     // fail the test, but report.
     UNSAFE_TODO(printf("Platform has overflow: %s\n",
@@ -97,10 +96,6 @@ TEST(SecurityTest, MAYBE_NewOverflow) {
     char* volatile p = reinterpret_cast<char*>(array_pointer.get());
     OverflowTestsSoftExpectTrue(!p);
   }
-#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_64_BITS)
-  // On Windows, the compiler prevents static array sizes of more than
-  // 0x7fffffff (error C2148).
-#else
   {
     std::unique_ptr<char[][kArraySize2]> array_pointer(
         new (nothrow) char[kDynamicArraySize][kArraySize2]);
@@ -108,7 +103,6 @@ TEST(SecurityTest, MAYBE_NewOverflow) {
     char* volatile p = reinterpret_cast<char*>(array_pointer.get());
     OverflowTestsSoftExpectTrue(!p);
   }
-#endif  // BUILDFLAG(IS_WIN) && defined(ARCH_CPU_64_BITS)
 }
 
 }  // namespace

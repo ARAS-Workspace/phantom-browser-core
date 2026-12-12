@@ -11,7 +11,6 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/common/pref_names.h"
-#include "chrome/credential_provider/common/gcp_strings.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_value_map.h"
@@ -30,48 +29,18 @@ BrowserSigninPolicyHandler::~BrowserSigninPolicyHandler() = default;
 
 void BrowserSigninPolicyHandler::ApplyPolicySettings(const PolicyMap& policies,
                                                      PrefValueMap* prefs) {
-#if BUILDFLAG(IS_WIN)
-  // Browser sign in policies shouldn't be enforced on gcpw signin
-  // mode as gcpw is invoked in windows login UI screen.
-  // Also note that GCPW launches chrome in incognito mode using a
-  // special user's logon_token. So the end user won't have access
-  // to this session after user logs in via GCPW.
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-          ::credential_provider::kGcpwSigninSwitch))
-    return;
-#endif
 
   const base::Value* value =
       policies.GetValue(policy_name(), base::Value::Type::INTEGER);
   switch (static_cast<BrowserSigninMode>(value->GetInt())) {
     case BrowserSigninMode::kForced:
-#if !BUILDFLAG(IS_CHROMEOS)
       prefs->SetValue(prefs::kForceBrowserSignin, base::Value(true));
-#endif
       [[fallthrough]];
     case BrowserSigninMode::kEnabled:
-      prefs->SetValue(
-#if BUILDFLAG(IS_ANDROID)
-          // The new kSigninAllowedOnNextStartup pref is only used on Desktop.
-          // Keep the old kSigninAllowed pref for Android until the policy is
-          // fully deprecated in M71 and can be removed.
-          prefs::kSigninAllowed,
-#else
-          prefs::kSigninAllowedOnNextStartup,
-#endif
-          base::Value(true));
+      prefs->SetValue(prefs::kSigninAllowedOnNextStartup, base::Value(true));
       break;
     case BrowserSigninMode::kDisabled:
-      prefs->SetValue(
-#if BUILDFLAG(IS_ANDROID)
-          // The new kSigninAllowedOnNextStartup pref is only used on Desktop.
-          // Keep the old kSigninAllowed pref for Android until the policy is
-          // fully deprecated in M71 and can be removed.
-          prefs::kSigninAllowed,
-#else
-          prefs::kSigninAllowedOnNextStartup,
-#endif
-          base::Value(false));
+      prefs->SetValue(prefs::kSigninAllowedOnNextStartup, base::Value(false));
       break;
   }
 }

@@ -24,7 +24,6 @@
 #include "extensions/browser/extension_protocols.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
-#include "extensions/browser/install_verifier.h"
 #include "extensions/browser/sandboxed_unpacker.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_id.h"
@@ -86,12 +85,6 @@ class ExtensionBrowserTest : public PlatformBrowserTest,
   // content verification; this should be overridden by derived tests which care
   // about content verification.
   virtual bool ShouldEnableContentVerification();
-
-  // Extensions used in tests are typically not from the web store and will fail
-  // install verification. The default implementation disables install
-  // verification; this should be overridden by derived tests which care
-  // about install verification.
-  virtual bool ShouldEnableInstallVerification();
 
   // Whether MV2 extensions should be allowed. Defaults to true for testing
   // (since many tests are parameterized to exercise both MV2 + MV3 logic).
@@ -415,12 +408,6 @@ class ExtensionBrowserTest : public PlatformBrowserTest,
   // maps to chrome/test/data/extensions/foo.
   ExtensionProtocolTestHandler test_protocol_handler_;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // True if the command line should be tweaked as if ChromeOS user is
-  // already logged in.
-  bool set_chromeos_user_ = true;
-#endif
-
  private:
   // Common implementation for all our various install and update methods.
   const Extension* InstallOrUpdateExtension(
@@ -445,11 +432,6 @@ class ExtensionBrowserTest : public PlatformBrowserTest,
 
   ExtensionId last_loaded_extension_id_;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Feature flags overrides are only used on Android.
-  base::test::ScopedFeatureList feature_list_;
-#endif
-
   // Used for setting the default scoped current channel for extension browser
   // tests to UNKNOWN (trunk), in order to enable channel restricted features.
   // TODO(crbug.com/40261741): We should remove this and have the current
@@ -462,20 +444,7 @@ class ExtensionBrowserTest : public PlatformBrowserTest,
   // Disable external install UI.
   FeatureSwitch::ScopedOverride override_prompt_for_external_extensions_;
 
-#if BUILDFLAG(IS_WIN)
-  // Use mock shortcut directories to ensure app shortcuts are cleaned up.
-  base::ScopedPathOverride user_desktop_override_;
-  base::ScopedPathOverride common_desktop_override_;
-  base::ScopedPathOverride user_quick_launch_override_;
-  base::ScopedPathOverride start_menu_override_;
-  base::ScopedPathOverride common_start_menu_override_;
-#endif
-
   std::unique_ptr<ExtensionCache> test_extension_cache_;
-
-  // Conditionally disable install verification.
-  std::unique_ptr<ScopedInstallVerifierBypassForTest>
-      ignore_install_verification_;
 
   // Conditionally disable content verification.
   std::unique_ptr<ScopedIgnoreContentVerifierForTest>

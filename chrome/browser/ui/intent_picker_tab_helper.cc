@@ -34,22 +34,15 @@
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
-#include "components/password_manager/content/common/web_ui_constants.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "components/services/app_service/public/cpp/icon_types.h"
 #include "content/public/browser/navigation_handle.h"
-#include "content/public/common/url_constants.h"
 #include "ui/base/models/image_model.h"
 #include "ui/gfx/favicon_size.h"
 #include "ui/gfx/image/image.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/apps/link_capturing/chromeos_apps_intent_picker_delegate.h"
-#include "chrome/browser/apps/link_capturing/metrics/intent_handling_metrics.h"
-#else
 #include "chrome/browser/apps/link_capturing/web_apps_intent_picker_delegate.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
 
@@ -97,13 +90,6 @@ bool IsValidWebContentsForIntentPicker(content::WebContents* web_contents) {
 
 bool IsValidIntentPickerUrl(const GURL& url, bool is_error_page) {
   if (url.SchemeIsHTTPOrHTTPS() && !is_error_page) {
-    return true;
-  }
-
-  // chrome://password-manager is a valid PWA, so it should be considered when
-  // evaluating whether to show the intent picker.
-  if (url.SchemeIs(content::kChromeUIScheme) &&
-      url.host() == password_manager::kChromeUIPasswordManagerHost) {
     return true;
   }
 
@@ -232,9 +218,6 @@ void IntentPickerTabHelper::MaybeShowIconForApps(
     intent_picker_delegate_->RecordIntentPickerIconEvent(
         apps::IntentPickerIconEvent::kIconShown);
 
-#if BUILDFLAG(IS_CHROMEOS)
-    apps::IntentHandlingMetrics::RecordLinkCapturingEntryPointShown(apps);
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
   if (apps::features::ShouldShowLinkCapturingUX()) {
@@ -276,15 +259,10 @@ IntentPickerTabHelper::IntentPickerTabHelper(content::WebContents* web_contents)
 
   Profile* profile =
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
-#if BUILDFLAG(IS_CHROMEOS)
-  intent_picker_delegate_ =
-      std::make_unique<apps::ChromeOsAppsIntentPickerDelegate>(profile);
-#else
   intent_picker_delegate_ = std::make_unique<apps::WebAppsIntentPickerDelegate>(
       profile,
       std::vector<int>{GetLayoutConstant(LayoutConstant::kLocationBarIconSize),
                        GetIntentPickerBubbleIconSize()});
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void IntentPickerTabHelper::OnAppIconLoaded(
@@ -435,13 +413,8 @@ void IntentPickerTabHelper::ShowIntentPickerOrLaunchAppImpl(
 
   bool show_stay_in_chrome;
   bool show_remember_selection;
-#if BUILDFLAG(IS_CHROMEOS)
-  show_stay_in_chrome = true;
-  show_remember_selection = true;
-#else
   show_stay_in_chrome = false;
   show_remember_selection = false;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   auto show_intent_picker_bubble = base::BindOnce(
       &ShowIntentPickerBubbleForApps, web_contents(), show_stay_in_chrome,

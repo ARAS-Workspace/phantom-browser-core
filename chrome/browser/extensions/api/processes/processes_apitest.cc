@@ -74,13 +74,7 @@ IN_PROC_BROWSER_TEST_F(ProcessesApiTest, DISABLED_ProcessesApiListeners) {
   EXPECT_EQ(0, GetListenersCount());
 }
 
-// TODO(crbug.com/500051686): Flaky on desktop Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_OnUpdatedWithMemoryRefreshTypes \
-  DISABLED_OnUpdatedWithMemoryRefreshTypes
-#else
 #define MAYBE_OnUpdatedWithMemoryRefreshTypes OnUpdatedWithMemoryRefreshTypes
-#endif
 IN_PROC_BROWSER_TEST_F(ProcessesApiTest,
                        MAYBE_OnUpdatedWithMemoryRefreshTypes) {
   EXPECT_EQ(0, GetListenersCount());
@@ -125,10 +119,8 @@ IN_PROC_BROWSER_TEST_F(ProcessesApiTest,
   EXPECT_EQ(0, GetListenersCount());
 }
 
-// This test is flaky on Linux and ChromeOS ASan LSan Tests bot.
-// https://crbug.com/40660996
-#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && \
-    defined(ADDRESS_SANITIZER)
+// This test is flaky on Linux ASan LSan Tests bot. https://crbug.com/40660996
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
 #define MAYBE_CannotTerminateBrowserProcess \
   DISABLED_CannotTerminateBrowserProcess
 #else

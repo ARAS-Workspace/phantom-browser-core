@@ -1,9 +1,7 @@
 include_rules = [
   "+components/keyed_service/core",
   "+components/metrics",
-  "+components/network_time",
   "+components/os_crypt/async",
-  "+components/password_manager/core/browser/split_stores_and_local_upm.h",
   "+components/policy",
   "+components/pref_registry",
   "+components/prefs",
@@ -13,7 +11,6 @@ include_rules = [
   "+components/sync/android",
   "+components/sync/base",
   "+components/sync/engine",
-  "+components/sync/invalidations",
   "+components/sync/model",
   "+components/sync/nigori",
   "+components/sync/protocol",
@@ -30,7 +27,4 @@ specific_include_rules = {
   "sync_service_impl_unittest\\.cc": [
     "+components/sync_preferences",
   ],
-  "device_statistics_request_impl\\.cc": [
-    "+third_party/zlib/google",
-  ]
 }

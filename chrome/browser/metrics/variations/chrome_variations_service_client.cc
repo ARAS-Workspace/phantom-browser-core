@@ -8,7 +8,6 @@
 #include "base/path_service.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/google/google_brand.h"
 #include "chrome/browser/metrics/variations/google_groups_manager_factory.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
@@ -25,20 +24,9 @@
 #include "components/version_info/version_info.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/upgrade_detector/build_state.h"
-#endif
 
-#if BUILDFLAG(IS_ANDROID)
-#include "components/variations/android/variations_seed_bridge.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/ash/components/install_attributes/install_attributes.h"
-#include "chromeos/ash/components/settings/cros_settings.h"
-#endif
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "base/enterprise_util.h"
 #endif
 
@@ -47,11 +35,9 @@ ChromeVariationsServiceClient::ChromeVariationsServiceClient() = default;
 ChromeVariationsServiceClient::~ChromeVariationsServiceClient() = default;
 
 base::Version ChromeVariationsServiceClient::GetVersionForSimulation() {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   const auto* build_state = g_browser_process->GetBuildState();
   if (build_state->installed_version().has_value())
     return *build_state->installed_version();
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
   // TODO(asvitkine): Get the version that will be used on restart instead of
   // the current version on Android, iOS and ChromeOS.
@@ -64,20 +50,9 @@ ChromeVariationsServiceClient::GetURLLoaderFactory() {
       ->GetSharedURLLoaderFactory();
 }
 
-network_time::NetworkTimeTracker*
-ChromeVariationsServiceClient::GetNetworkTimeTracker() {
-  return g_browser_process->network_time_tracker();
-}
-
 bool ChromeVariationsServiceClient::OverridesRestrictParameter(
     std::string* parameter) {
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::CrosSettings::Get()->GetString(ash::kVariationsRestrictParameter,
-                                      parameter);
-  return true;
-#else
   return false;
-#endif
 }
 
 base::FilePath ChromeVariationsServiceClient::GetVariationsSeedFileDir() {
@@ -88,21 +63,12 @@ base::FilePath ChromeVariationsServiceClient::GetVariationsSeedFileDir() {
 
 std::unique_ptr<variations::SeedResponse>
 ChromeVariationsServiceClient::TakeSeedFromNativeVariationsSeedStore() {
-#if BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<variations::SeedResponse> seed =
-      variations::android::GetVariationsFirstRunSeed();
-  variations::android::ClearJavaFirstRunPrefs();
-  return seed;
-#else
   return nullptr;
-#endif
 }
 
 bool ChromeVariationsServiceClient::IsEnterprise() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   return base::IsEnterpriseDevice();
-#elif BUILDFLAG(IS_CHROMEOS)
-  return ash::InstallAttributes::Get()->IsEnterpriseManaged();
 #else
   return false;
 #endif
@@ -114,11 +80,7 @@ ChromeVariationsServiceClient::GetAllProfilesKeys(PrefService* local_state) {
 }
 
 bool ChromeVariationsServiceClient::IsChromeEnterpriseCoreSupported() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return false;
-#else
   return true;
-#endif
 }
 
 version_info::Channel ChromeVariationsServiceClient::GetChannel() {

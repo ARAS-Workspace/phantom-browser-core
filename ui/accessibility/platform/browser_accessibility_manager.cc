@@ -506,13 +506,9 @@ bool BrowserAccessibilityManager::OnAccessibilityEvents(
   // remove this exclusion.
   base::ScopedSafetyChecksExclusion scoped_unsafe;
 
-#if BUILDFLAG(IS_WIN)
-  CHECK(!in_on_accessibility_events_)
-      << "Should not re-enter OnAccessiblityEvents()";
-#endif  // BUILDFLAG(IS_WIN)
-#if BUILDFLAG(IS_WIN) || DCHECK_IS_ON()
+#if DCHECK_IS_ON()
   base::AutoReset<bool> auto_reset(&in_on_accessibility_events_, true);
-#endif  // BUILDFLAG(IS_WIN) || DCHECK_IS_ON()
+#endif  // DCHECK_IS_ON()
 
   // Update the cached device scale factor.
   if (!use_custom_device_scale_factor_for_testing_)
@@ -1257,15 +1253,12 @@ void BrowserAccessibilityManager::ScrollToMakeVisible(
   delegate_->AccessibilityPerformAction(action_data);
   AXPlatform::GetInstance().OnActionFromAssistiveTech();
 
-  // Android has an official api for accessibility focus.
-#if !BUILDFLAG(IS_ANDROID)
   // Update our notion of accessibility focus on the root browser accessibility
   // manager.
   BrowserAccessibilityManager* root_manager = GetManagerForRootFrame();
   if (root_manager) {
     root_manager->UpdateAccessibilityFocus(this, node);
   }
-#endif
 }
 
 void BrowserAccessibilityManager::ScrollToPoint(
@@ -2256,11 +2249,7 @@ bool BrowserAccessibilityManager::ShouldFireEventForNode(
 
 std::unique_ptr<BrowserAccessibility>
 BrowserAccessibilityManager::CreateBrowserAccessibility(AXNode* node) {
-#if !BUILDFLAG(IS_ANDROID)
   return BrowserAccessibility::Create(this, node);
-#else
-  NOTREACHED();
-#endif
 }
 
 BrowserAccessibility*

@@ -6,7 +6,6 @@ import("//chrome/common/features.gni")
 import("//components/guest_view/buildflags/buildflags.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//printing/buildflags/buildflags.gni")
-import("//services/device/public/cpp/geolocation/buildflags.gni")
 import("//ui/views/features.gni")
 
 source_set("test_switches") {
@@ -78,12 +77,9 @@ source_set("web_ui_test_data_source") {
     "//ui/webui",
     "//ui/webui/resources",
   ]
-  if (is_chromeos) {
-    deps += [ "//ash/webui/common:trusted_types_util" ]
-  }
 }
 
-if (is_chrome_branded && (is_mac || is_win || is_linux)) {
+if (is_chrome_branded && (is_mac || is_linux)) {
   source_set("scoped_channel_override") {
     testonly = true
     sources = [ "scoped_channel_override.h" ]
@@ -91,10 +87,6 @@ if (is_chrome_branded && (is_mac || is_win || is_linux)) {
     if (is_mac) {
       sources += [ "scoped_channel_override_mac.cc" ]
       deps = [ "//chrome/common" ]
-    } else if (is_win) {
-      sources += [ "scoped_channel_override_win.cc" ]
-      public_deps += [ "//chrome/install_static/test:test_support" ]
-      deps = [ "//chrome/install_static:install_static_util" ]
     } else {
       sources += [ "scoped_channel_override_posix.cc" ]
       public_deps += [ "//base/test:test_support" ]
@@ -103,12 +95,10 @@ if (is_chrome_branded && (is_mac || is_win || is_linux)) {
   }
 }
 
-if (!is_android) {
-  source_set("platform_browser_test") {
-    testonly = true
-    sources = [ "platform_browser_test.h" ]
-    public_deps = [ "//chrome/test/base:in_process_browser_test" ]
-  }
+source_set("platform_browser_test") {
+  testonly = true
+  sources = [ "platform_browser_test.h" ]
+  public_deps = [ "//chrome/test/base:in_process_browser_test" ]
 }
 
 # Thin header-only target that exposes chrome_test_utils.h for gn check. The
@@ -127,15 +117,7 @@ source_set("chrome_test_utils") {
     "//components/tabs:public",
     "//content/public/browser",
   ]
-  if (is_android) {
-    # TODO(crbug.com/353332589): Remove once android_browser_test.cc no longer
-    # includes chrome_test_utils.h, or the android_browser_test functions it
-    # calls are moved to a dep-graph-safe separate target.
-    allow_circular_includes_from = [ "//chrome/test:test_support_ui_android" ]
-    public_deps += [ "//chrome/test:test_support_ui_android" ]
-  } else {
-    public_deps += [ "//chrome/test/base:platform_browser_test" ]
-  }
+  public_deps += [ "//chrome/test/base:platform_browser_test" ]
 }
 
 source_set("chrome_render_view_host_test_harness") {
@@ -153,9 +135,6 @@ source_set("chrome_render_view_host_test_harness") {
     "//chrome/browser:browser_process",
     "//chrome/browser/signin",
   ]
-  if (is_chromeos) {
-    deps += [ "//ash" ]
-  }
 }
 
 source_set("scoped_metrics_service_for_synthetic_trials") {
@@ -196,6 +175,7 @@ static_library("chrome_test_launcher") {
     "//chrome/browser:chrome_browser_main",
     "//chrome/browser:chrome_content_browser_client",
     "//chrome/browser:main_extra_parts",
+    "//chrome/browser/metrics",
     "//chrome/test:test_support",
     "//testing/libfuzzer:fuzztest_init_support",
   ]
@@ -278,7 +258,6 @@ source_set("testing_profile") {
     "//base/test:test_support",
     "//chrome/browser/profiles",
     "//chrome/browser/profiles:profile_manager",
-    "//components/domain_reliability",
     "//components/keyed_service/content",
     "//components/keyed_service/core",
     "//components/policy/core/common",
@@ -286,12 +265,6 @@ source_set("testing_profile") {
     "//extensions/buildflags",
     "//services/network/public/cpp",
   ]
-  if (is_chromeos) {
-    public_deps += [
-      "//chrome/browser/ash/policy/core",
-      "//components/user_manager",
-    ]
-  }
 }
 
 # Full implementation of the testing_profile cluster. Carries the ash and
@@ -326,10 +299,8 @@ source_set("testing_profile_impl") {
     "//chrome/browser/profiles:misc",
     "//chrome/browser/profiles:profile_util",
     "//chrome/browser/profiles:profiles_extra_parts",
-    "//chrome/browser/reading_list",
     "//chrome/browser/search_engines",
     "//chrome/browser/ssl",
-    "//chrome/browser/supervised_user",
     "//chrome/browser/transition_manager",
     "//chrome/browser/ui/zoom",
     "//chrome/common",
@@ -341,8 +312,6 @@ source_set("testing_profile_impl") {
     "//components/prefs:test_support",
     "//components/profile_metrics",
     "//components/signin/public/identity_manager:test_support",
-    "//components/supervised_user/core/browser:test_support",
-    "//components/supervised_user/core/common",
     "//components/sync:test_support",
     "//components/sync_preferences",
     "//components/sync_preferences:test_support",
@@ -364,21 +333,6 @@ source_set("testing_profile_impl") {
   }
   if (enable_guest_view) {
     deps += [ "//components/guest_view/browser" ]
-  }
-  if (is_chromeos) {
-    deps += [
-      "//chrome/browser/ash/arc/session:service_launcher",
-      "//chrome/browser/ash/login/users:test_support",
-      "//chrome/browser/ash/net",
-      "//chrome/browser/ash/profiles",
-      "//chrome/browser/ash/settings:test_support",
-      "//chrome/browser/ash/system_web_apps",
-      "//chrome/browser/ash/system_web_apps/test_support",
-      "//chromeos/ash/components/account_manager",
-      "//chromeos/ash/components/browser_context_helper",
-      "//chromeos/ash/components/settings",
-      "//components/user_manager:test_support",
-    ]
   }
 }
 
@@ -426,42 +380,23 @@ source_set("testing_browser_process") {
     "//chrome/browser/prefs",
     "//chrome/browser/profiles:profile_manager",
     "//chrome/browser/resource_coordinator",
-    "//chrome/browser/safe_browsing",
-    "//chrome/browser/serial",
     "//chrome/browser/status_icons",
     "//components/application_locale_storage",
     "//components/embedder_support/origin_trials",
     "//components/metrics",
-    "//components/network_time",
     "//components/os_crypt/async/browser:test_support",
     "//components/permissions",
     "//components/policy/core/browser",
     "//components/prefs:test_support",
     "//components/subresource_filter/content/browser",
-    "//components/supervised_user/core/browser:device_parental_controls",
-    "//services/device/public/cpp/geolocation:buildflags",
     "//services/network:test_support",
   ]
-  if (os_level_geolocation_permission_supported) {
-    deps += [
-      "//services/device/public/cpp:device_features",
-      "//services/device/public/cpp:test_support",
-      "//services/device/public/cpp/geolocation",
-    ]
-  }
-  if (!is_android) {
-    public_deps += [ "//chrome/browser/upgrade_detector" ]
-    deps += [
-      "//chrome/browser/hid",
-      "//chrome/browser/usb",
-      "//chrome/browser/web_applications/isolated_web_apps",
-      "//components/component_updater",
-      "//components/keep_alive_registry",
-    ]
-    if (!is_chromeos) {
-      deps += [ "//components/enterprise" ]
-    }
-  }
+  public_deps += [ "//chrome/browser/upgrade_detector" ]
+  deps += [
+    "//chrome/browser/web_applications/isolated_web_apps",
+    "//components/component_updater",
+    "//components/keep_alive_registry",
+  ]
   if (enable_background_mode) {
     deps += [ "//chrome/browser/background/extensions" ]
   }
@@ -485,26 +420,8 @@ source_set("testing_browser_process") {
   if (enable_printing) {
     deps += [ "//chrome/browser/printing" ]
   }
-  if (is_chromeos) {
-    deps += [
-      "//chrome/browser/ash/policy/core",
-      "//chrome/browser/ash/settings:test_support",
-      "//chrome/browser/ash/system_web_apps/test_support",
-      "//chrome/browser/media_galleries",
-    ]
-
-    # TODO(crbug.com/353332589): Remove once testing_browser_process is split
-    # into a thin header target and an impl target (see testing_profile split).
-    allow_circular_includes_from += [
-      "//chrome/browser/ash/settings:test_support",
-      "//chrome/browser/ash/system_web_apps/test_support",
-    ]
-  }
   if (enable_chrome_notifications) {
     deps += [ "//chrome/browser/notifications" ]
-  }
-  if (is_android) {
-    deps += [ "//components/supervised_user/core/browser/android" ]
   }
 }
 
@@ -541,121 +458,115 @@ source_set("profile_lifecycle_test_utils") {
   deps = [ "//chrome/browser:browser_process" ]
 }
 
-if (!is_android) {
-  # Thin header-only target that exposes in_process_browser_test.h for gn check.
-  # The implementation (in_process_browser_test.cc) still lives in
-  # //chrome/test:test_support_ui until chrome/test/base/ is fully
-  # componentized.
-  #
-  # TODO(crbug.com/353332589): Add in_process_browser_test.{cc,h} as sources and
-  # remove from //chrome/test:test_support_ui once the dep-graph cycle through
-  # //chrome/browser/ui:test_support -> //chrome/test:test_support_ui is
-  # resolved.
-  source_set("in_process_browser_test") {
-    testonly = true
-    sources = [ "in_process_browser_test.h" ]
-    public_deps = [
-      "//base",
-      "//base/test:test_support",
-      "//components/feature_engagement/test:test_support",
-      "//content/test:test_support",
-      "//testing/gtest",
-      "//ui/base",
-    ]
-    if (toolkit_views) {
-      public_deps += [ "//chrome/browser/ui" ]
-    }
-    if (is_mac) {
-      public_deps += [ "//ui/base:test_support" ]
-    }
+# Thin header-only target that exposes in_process_browser_test.h for gn check.
+# The implementation (in_process_browser_test.cc) still lives in
+# //chrome/test:test_support_ui until chrome/test/base/ is fully
+# componentized.
+#
+# TODO(crbug.com/353332589): Add in_process_browser_test.{cc,h} as sources and
+# remove from //chrome/test:test_support_ui once the dep-graph cycle through
+# //chrome/browser/ui:test_support -> //chrome/test:test_support_ui is
+# resolved.
+source_set("in_process_browser_test") {
+  testonly = true
+  sources = [ "in_process_browser_test.h" ]
+  public_deps = [
+    "//base",
+    "//base/test:test_support",
+    "//components/feature_engagement/test:test_support",
+    "//content/test:test_support",
+    "//testing/gtest",
+    "//ui/base",
+  ]
+  if (toolkit_views) {
+    public_deps += [ "//chrome/browser/ui" ]
   }
-
-  # Thin header-only target that exposes ui_test_utils.h for gn check. The
-  # implementation (ui_test_utils.cc) still lives in
-  # //chrome/test:test_support_ui until chrome/test/base/ is fully
-  # componentized.
-  #
-  # TODO(crbug.com/353332589): Add ui_test_utils.{cc,h} as sources and remove
-  # from //chrome/test:test_support_ui once the dep-graph cycle through
-  # //chrome/browser/ui:test_support -> //chrome/test:test_support_ui is
-  # resolved.
-  source_set("ui_test_utils") {
-    testonly = true
-    sources = [ "ui_test_utils.h" ]
-    public_deps = [
-      "//base",
-      "//chrome/browser/ui",
-      "//chrome/browser/ui:view_ids",
-      "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/tabs:tab_strip",
-      "//components/history/core/browser",
-      "//content/public/browser",
-      "//content/test:test_support",
-      "//ui/base",
-      "//ui/events",
-      "//ui/gfx",
-      "//ui/views",
-      "//url",
-    ]
-    if (toolkit_views) {
-      public_deps += [ "//ui/views:test_support" ]
-    }
+  if (is_mac) {
+    public_deps += [ "//ui/base:test_support" ]
   }
 }
 
-if (!is_android) {
-  source_set("devtools_coverage") {
-    testonly = true
-    sources = [
-      "devtools_agent_coverage_observer.cc",
-      "devtools_agent_coverage_observer.h",
-      "devtools_listener.cc",
-      "devtools_listener.h",
-    ]
-    public_deps = [
-      "//base",
-      "//content/public/browser",
-    ]
-    deps = [
-      "//content/test:test_support",
-      "//crypto",
-      "//url",
-    ]
+# Thin header-only target that exposes ui_test_utils.h for gn check. The
+# implementation (ui_test_utils.cc) still lives in
+# //chrome/test:test_support_ui until chrome/test/base/ is fully
+# componentized.
+#
+# TODO(crbug.com/353332589): Add ui_test_utils.{cc,h} as sources and remove
+# from //chrome/test:test_support_ui once the dep-graph cycle through
+# //chrome/browser/ui:test_support -> //chrome/test:test_support_ui is
+# resolved.
+source_set("ui_test_utils") {
+  testonly = true
+  sources = [ "ui_test_utils.h" ]
+  public_deps = [
+    "//base",
+    "//chrome/browser/ui",
+    "//chrome/browser/ui:view_ids",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//components/history/core/browser",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//ui/base",
+    "//ui/events",
+    "//ui/gfx",
+    "//ui/views",
+    "//url",
+  ]
+  if (toolkit_views) {
+    public_deps += [ "//ui/views:test_support" ]
   }
+}
 
-  source_set("test_browser_window") {
-    testonly = true
-    sources = [
-      "dialog_test_browser_window.cc",
-      "dialog_test_browser_window.h",
-      "test_browser_window.cc",
-      "test_browser_window.h",
-    ]
-    public_deps = [
-      "//base",
-      "//chrome/browser/ui",
-      "//chrome/browser/ui/autofill:test_support",
-      "//chrome/browser/ui/browser_window",
-      "//chrome/browser/ui/location_bar",
-      "//chrome/browser/ui/translate",
-      "//chrome/browser/ui/webui/tab_search:mojo_bindings",
-      "//components/user_education/common",
-      "//components/web_modal",
-      "//content/public/browser",
-    ]
-    deps = [
-      "//chrome/browser/apps/link_capturing",
-      "//chrome/browser/ui/browser_window:create_browser_window",
-      "//chrome/browser/ui/find_bar",
-      "//chrome/browser/ui/tabs:tab_strip",
-      "//chrome/browser/ui/user_education",
-      "//chrome/browser/ui/views:bubble_anchor_util_views",
-      "//chrome/common:buildflags",
-      "//components/sharing_message",
-      "//ui/color",
-      "//ui/views",
-    ]
-  }
+source_set("devtools_coverage") {
+  testonly = true
+  sources = [
+    "devtools_agent_coverage_observer.cc",
+    "devtools_agent_coverage_observer.h",
+    "devtools_listener.cc",
+    "devtools_listener.h",
+  ]
+  public_deps = [
+    "//base",
+    "//content/public/browser",
+  ]
+  deps = [
+    "//content/test:test_support",
+    "//crypto",
+    "//url",
+  ]
+}
+
+source_set("test_browser_window") {
+  testonly = true
+  sources = [
+    "dialog_test_browser_window.cc",
+    "dialog_test_browser_window.h",
+    "test_browser_window.cc",
+    "test_browser_window.h",
+  ]
+  public_deps = [
+    "//base",
+    "//chrome/browser/ui",
+    "//chrome/browser/ui/autofill:test_support",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/location_bar",
+    "//chrome/browser/ui/webui/tab_search:mojo_bindings",
+    "//components/user_education/common",
+    "//components/web_modal",
+    "//content/public/browser",
+  ]
+  deps = [
+    "//chrome/browser/apps/link_capturing",
+    "//chrome/browser/ui/browser_window:create_browser_window",
+    "//chrome/browser/ui/find_bar",
+    "//chrome/browser/ui/tabs:tab_strip",
+    "//chrome/browser/ui/user_education",
+    "//chrome/browser/ui/views:bubble_anchor_util_views",
+    "//chrome/common:buildflags",
+    "//ui/color",
+    "//ui/views",
+  ]
 }
 
 if (is_mac) {
@@ -666,7 +577,7 @@ if (is_mac) {
       "launchservices_utils_mac.mm",
     ]
     public_deps = [ "//base" ]
-    deps = [ "//build:branding_buildflags" ]
+    deps = [ "//chrome/common:constants" ]
   }
 
   source_set("scoped_bundle_swizzler_mac") {
@@ -679,163 +590,38 @@ if (is_mac) {
   }
 }
 
-if (is_win) {
-  source_set("process_inspector_win") {
-    testonly = true
-    sources = [
-      "process_inspector_win.cc",
-      "process_inspector_win.h",
-    ]
-    deps = [ "//base" ]
-  }
-
-  source_set("process_lineage_win") {
-    testonly = true
-    sources = [
-      "process_lineage_win.cc",
-      "process_lineage_win.h",
-    ]
-    deps = [
-      "//base",
-      "//chrome/test/base:process_inspector_win",
-    ]
-  }
+source_set("save_desktop_snapshot") {
+  testonly = true
+  sources = [
+    "save_desktop_snapshot.cc",
+    "save_desktop_snapshot.h",
+  ]
+  public_deps = [ "//base" ]
+  deps = [
+    "//base/test:test_support",
+    "//content/public/browser",
+    "//skia",
+    "//ui/gfx",
+    "//ui/gfx/codec",
+  ]
 }
 
-if (is_android) {
-  source_set("android_ui_test_utils") {
-    testonly = true
-    sources = [
-      "android/android_ui_test_utils.cc",
-      "android/android_ui_test_utils.h",
-    ]
-    public_deps = [ "//url" ]
-    deps = [
-      "//chrome/browser/android:tabs_public",
-      "//chrome/browser/ui/android/tab_model",
-      "//content/public/browser",
-      "//content/test:test_support",
-    ]
-  }
-}
-
-if (!is_android) {
-  source_set("save_desktop_snapshot") {
-    testonly = true
-    sources = [
-      "save_desktop_snapshot.cc",
-      "save_desktop_snapshot.h",
-    ]
-    public_deps = [ "//base" ]
-    deps = [
-      "//base/test:test_support",
-      "//content/public/browser",
-      "//skia",
-      "//ui/gfx",
-      "//ui/gfx/codec",
-    ]
-  }
-
-  source_set("test_chrome_web_ui_controller_factory") {
-    testonly = true
-    sources = [
-      "test_chrome_web_ui_controller_factory.cc",
-      "test_chrome_web_ui_controller_factory.h",
-    ]
-    public_deps = [
-      "//base",
-      "//chrome/browser/ui/webui:chrome_web_ui_controller_factory",
-      "//content/public/browser",
-    ]
-    deps = [
-      "//chrome/browser/profiles:profile",
-      "//chrome/common",
-      "//chrome/test/base:web_ui_test_data_source",
-    ]
-  }
-
-  if (is_win) {
-    source_set("always_on_top_window_killer_win") {
-      testonly = true
-      sources = [
-        "always_on_top_window_killer_win.cc",
-        "always_on_top_window_killer_win.h",
-      ]
-      deps = [
-        "//base",
-        "//base/test:test_support",
-        "//chrome/test/base:process_lineage_win",
-        "//chrome/test/base:save_desktop_snapshot",
-        "//ui/display",
-      ]
-    }
-
-    source_set("window_contents_as_string_win") {
-      testonly = true
-      sources = [
-        "window_contents_as_string_win.cc",
-        "window_contents_as_string_win.h",
-      ]
-      deps = [ "//base" ]
-    }
-  }
-}
-
-if (is_chromeos) {
-  source_set("js_test_api") {
-    testonly = true
-    sources = [
-      "ash/js_test_api.cc",
-      "ash/js_test_api.h",
-    ]
-    public_deps = [ "//base" ]
-    deps = [ "//chrome/common" ]
-  }
-
-  source_set("browser_process_platform_part_test_api_chromeos") {
-    testonly = true
-    sources = [
-      "browser_process_platform_part_test_api_chromeos.cc",
-      "browser_process_platform_part_test_api_chromeos.h",
-    ]
-    public_deps = [
-      "//base",
-      "//components/component_updater/ash",
-    ]
-    deps = [ "//chrome/browser:browser_process_platform_part" ]
-  }
-
-  source_set("aura_window_title_observer") {
-    testonly = true
-    sources = [
-      "chromeos/crosier/aura_window_title_observer.cc",
-      "chromeos/crosier/aura_window_title_observer.h",
-    ]
-    public_deps = [
-      "//base",
-      "//ui/aura",
-      "//ui/base/interaction:test_support",
-    ]
-    deps = [ "//ui/aura:test_support" ]
-  }
-
-  source_set("web_ui_test_handler") {
-    testonly = true
-    sources = [
-      "ash/web_ui_test_handler.cc",
-      "ash/web_ui_test_handler.h",
-    ]
-    public_deps = [ "//content/public/browser" ]
-    deps = [
-      "//base",
-      "//chrome/common:mojo_bindings",
-      "//content/public/common",
-      "//content/test:test_support",
-      "//mojo/public/cpp/bindings",
-      "//testing/gtest",
-      "//third_party/blink/public/common:headers",
-    ]
-  }
+source_set("test_chrome_web_ui_controller_factory") {
+  testonly = true
+  sources = [
+    "test_chrome_web_ui_controller_factory.cc",
+    "test_chrome_web_ui_controller_factory.h",
+  ]
+  public_deps = [
+    "//base",
+    "//chrome/browser/ui/webui:chrome_web_ui_controller_factory",
+    "//content/public/browser",
+  ]
+  deps = [
+    "//chrome/browser/profiles:profile",
+    "//chrome/common",
+    "//chrome/test/base:web_ui_test_data_source",
+  ]
 }
 
 source_set("web_ui_mocha_browser_test") {
@@ -859,25 +645,16 @@ source_set("web_ui_mocha_browser_test") {
     "//ui/base",
     "//url",
   ]
-  if (is_android) {
-    public_deps += [
-      "//base/test:test_support",
-      "//chrome/test:test_support_ui_android",
-      "//content/public/common",
-    ]
-    deps += [ "//chrome/test/base:android_ui_test_utils" ]
-  } else {
-    public_deps += [
-      "//chrome/test/base:devtools_coverage",
-      "//chrome/test/base:platform_browser_test",
-    ]
-    deps += [
-      "//base/test:test_support",
-      "//chrome/browser/ui",
-      "//chrome/test/base:ui_test_utils",
-      "//content/public/common",
-    ]
-  }
+  public_deps += [
+    "//chrome/test/base:devtools_coverage",
+    "//chrome/test/base:platform_browser_test",
+  ]
+  deps += [
+    "//base/test:test_support",
+    "//chrome/browser/ui",
+    "//chrome/test/base:ui_test_utils",
+    "//content/public/common",
+  ]
 }
 
 if (use_aura) {
@@ -919,8 +696,5 @@ if (use_aura) {
       "//ui/base/dragdrop:types",
       "//url",
     ]
-    if (is_win) {
-      deps += [ "//ui/base" ]
-    }
   }
 }

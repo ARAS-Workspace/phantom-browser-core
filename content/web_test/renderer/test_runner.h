@@ -21,11 +21,9 @@
 #include "base/memory/weak_ptr.h"
 #include "base/values.h"
 #include "content/web_test/common/web_test.mojom.h"
-#include "content/web_test/common/web_test_bluetooth_fake_adapter_setter.mojom.h"
 #include "content/web_test/common/web_test_constants.h"
 #include "content/web_test/common/web_test_runtime_flags.h"
 #include "content/web_test/renderer/fake_screen_orientation_impl.h"
-#include "content/web_test/renderer/gamepad_controller.h"
 #include "content/web_test/renderer/layout_dump.h"
 #include "content/web_test/renderer/web_test_content_settings_client.h"
 #include "printing/buildflags/buildflags.h"
@@ -534,11 +532,6 @@ class TestRunner {
   ///////////////////////////////////////////////////////////////////////////
   // Internal helpers
 
-  mojom::WebTestBluetoothFakeAdapterSetter& GetBluetoothFakeAdapterSetter();
-  void HandleBluetoothFakeAdapterSetterDisconnected();
-  mojo::Remote<mojom::WebTestBluetoothFakeAdapterSetter>
-      bluetooth_fake_adapter_setter_;
-
   bool test_is_running_ = false;
 
   WorkQueue work_queue_;
@@ -602,7 +595,6 @@ class TestRunner {
   bool did_notify_done_ = false;
 
   FakeScreenOrientationImpl fake_screen_orientation_impl_;
-  GamepadController gamepad_controller_;
 
   // Captured drag image.
   SkBitmap drag_image_;

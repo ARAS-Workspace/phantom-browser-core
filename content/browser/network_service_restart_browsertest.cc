@@ -583,12 +583,7 @@ IN_PROC_BROWSER_TEST_F(NetworkServiceRestartBrowserTest,
 // Make sure the factory pending factory returned from
 // |StoragePartition::GetURLLoaderFactoryForBrowserProcessIOThread()| can be
 // used after crashes.
-// Flaky on Windows. https://crbug.com/840127
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_BrowserIOPendingFactory DISABLED_BrowserIOPendingFactory
-#else
 #define MAYBE_BrowserIOPendingFactory BrowserIOPendingFactory
-#endif
 IN_PROC_BROWSER_TEST_F(NetworkServiceRestartBrowserTest,
                        MAYBE_BrowserIOPendingFactory) {
   if (IsInProcessNetworkService())
@@ -943,12 +938,7 @@ IN_PROC_BROWSER_TEST_F(NetworkServiceRestartBrowserTest, SSLKeyLogFileMetrics) {
   base::FilePath log_file_path;
   base::CreateTemporaryFile(&log_file_path);
 
-#if BUILDFLAG(IS_WIN)
-  // On Windows, FilePath::value() returns std::wstring, so convert.
-  std::string log_file_path_str = base::WideToUTF8(log_file_path.value());
-#else
   std::string log_file_path_str = log_file_path.value();
-#endif
 
   // Test that env var causes the histogram to be recorded.
   {
@@ -999,41 +989,14 @@ IN_PROC_BROWSER_TEST_F(NetworkServiceRestartBrowserTest, Cookies) {
   EXPECT_EQ("foo=bar", EvalJs(web_contents, "document.cookie;"));
 }
 
-// TODO(crbug.com/41423903): Fix deadlock on process startup on Android.
-#if BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(NetworkServiceRestartBrowserTest,
-                       DISABLED_SyncCallDuringRestart) {
-  if (IsInProcessNetworkService())
-    return;
-  base::RunLoop run_loop;
-  mojo::Remote<network::mojom::NetworkServiceTest> network_service_test;
-  content::GetNetworkService()->BindTestInterfaceForTesting(
-      network_service_test.BindNewPipeAndPassReceiver());
-
-  // Crash the network service, but do not wait for full startup.
-  IgnoreNetworkServiceCrashes();
-  network_service_test.set_disconnect_handler(run_loop.QuitClosure());
-  network_service_test->SimulateCrash();
-  run_loop.Run();
-
-  network_service_test.reset();
-  content::GetNetworkService()->BindTestInterfaceForTesting(
-      network_service_test.BindNewPipeAndPassReceiver());
-
-  // Sync call should be fine, even though network process is still starting up.
-  mojo::ScopedAllowSyncCallForTesting allow_sync_call;
-  network_service_test->AddRules({});
-}
-#endif
-
 // Tests handling of a NetworkService crash that happens after a navigation
 // triggers sending a Commit IPC to the renderer process, but before a DidCommit
 // IPC from the renderer process is handled.  See also
 // https://crbug.com/1056949#c75.
 //
-// TODO(lukasza): https://crbug.com/1129592: Flaky on Android and Mac.  No
-// flakiness observed whatsoever on Windows, Linux or CrOS.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC)
+// TODO(lukasza): https://crbug.com/1129592: Flaky on Mac.  No flakiness
+// observed whatsoever on Windows, Linux or CrOS.
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_BetweenCommitNavigationAndDidCommit \
   DISABLED_BetweenCommitNavigationAndDidCommit
 #else

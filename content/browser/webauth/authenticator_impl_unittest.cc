@@ -80,8 +80,6 @@
 #include "crypto/evp.h"
 #include "crypto/hash.h"
 #include "crypto/hmac.h"
-#include "device/bluetooth/bluetooth_adapter_factory.h"
-#include "device/bluetooth/test/mock_bluetooth_adapter.h"
 #include "device/fido/attested_credential_data.h"
 #include "device/fido/authenticator_data.h"
 #include "device/fido/authenticator_get_assertion_response.h"
@@ -140,20 +138,6 @@
 #include "device/fido/mac/icloud_keychain.h"
 #include "device/fido/mac/scoped_icloud_keychain_test_environment.h"
 #include "device/fido/mac/scoped_touch_id_test_environment.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "content/public/test/test_browser_context.h"
-#include "device/fido/fido_test_data.h"
-#include "device/fido/win/fake_webauthn_api.h"
-#include "device/fido/win/util.h"
-#include "third_party/microsoft_webauthn/src/webauthn.h"  // nogncheck
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/dbus/tpm_manager/tpm_manager_client.h"
-#include "chromeos/dbus/u2f/u2f_client.h"
-#include "device/bluetooth/floss/floss_features.h"
 #endif
 
 namespace content {
@@ -241,13 +225,6 @@ TEST_F(AuthenticatorImplTest, ClientDataJSONSerialization) {
           false,
       },
       {
-          webauthn::ClientDataRequestType::kPaymentGet,
-          GetTestOrigin(),
-          GetTestOrigin(),
-          {1, 2, 3},
-          false,
-      },
-      {
           webauthn::ClientDataRequestType::kWebAuthnCreate,
           GetTestOrigin(),
           url::Origin::Create(GURL("https://toplevel.example")),
@@ -277,10 +254,6 @@ TEST_F(AuthenticatorImplTest, ClientDataJSONSerialization) {
       case webauthn::ClientDataRequestType::kWebAuthnGet:
         type_key = "type";
         expected_type = "webauthn.get";
-        break;
-      case webauthn::ClientDataRequestType::kPaymentGet:
-        type_key = "type";
-        expected_type = "payment.get";
         break;
     }
     ASSERT_TRUE(parsed->is_dict());
@@ -414,27 +387,8 @@ TEST_F(AuthenticatorImplTest, GetClientCapabilities) {
   }
 }
 
-TEST_F(AuthenticatorImplTest, GetClientCapabilities_HybridTransportSupported) {
+TEST_F(AuthenticatorImplTest, GetClientCapabilities_HybridTransportFalse) {
   NavigateAndCommit(GURL(kTestOrigin1));
-  EXPECT_CALL(*mock_adapter_, IsPresent()).WillOnce(::testing::Return(true));
-  ClientCapabilitiesList capabilities = AuthenticatorGetClientCapabilities();
-  ExpectCapability(capabilities, client_capabilities::kHybridTransport, true);
-}
-
-TEST_F(AuthenticatorImplTest,
-       GetClientCapabilities_HybridTransport_NoBluetoothAdapter) {
-  NavigateAndCommit(GURL(kTestOrigin1));
-  EXPECT_CALL(*mock_adapter_, IsPresent()).WillOnce(::testing::Return(false));
-  ClientCapabilitiesList capabilities = AuthenticatorGetClientCapabilities();
-  ExpectCapability(capabilities, client_capabilities::kHybridTransport, false);
-}
-
-TEST_F(AuthenticatorImplTest,
-       GetClientCapabilities_HybridTransport_LowEnergyNotSupported) {
-  SetBluetoothLESupported(false);
-
-  NavigateAndCommit(GURL(kTestOrigin1));
-  EXPECT_CALL(*mock_adapter_, IsPresent).Times(0);
   ClientCapabilitiesList capabilities = AuthenticatorGetClientCapabilities();
   ExpectCapability(capabilities, client_capabilities::kHybridTransport, false);
 }
@@ -1111,38 +1065,6 @@ TEST_F(AuthenticatorImplTest, GetAssertionResponseWithAttestedCredentialData) {
       AuthenticatorGetAssertionAndWaitForTimeout(std::move(options)).status,
       AuthenticatorStatus::NOT_ALLOWED_ERROR);
 }
-
-#if BUILDFLAG(IS_WIN)
-TEST_F(AuthenticatorImplTest, Win_IsUVPAA) {
-  virtual_device_factory_->set_discover_win_webauthn_api_authenticator(true);
-  NavigateAndCommit(GURL(kTestOrigin1));
-  mojo::Remote<blink::mojom::Authenticator> authenticator =
-      ConnectToAuthenticator();
-
-  for (const bool enable_win_webauthn_api : {false, true}) {
-    SCOPED_TRACE(enable_win_webauthn_api ? "enable_win_webauthn_api"
-                                         : "!enable_win_webauthn_api");
-    for (const bool is_uvpaa : {false, true}) {
-      SCOPED_TRACE(is_uvpaa ? "is_uvpaa" : "!is_uvpaa");
-      for (bool is_off_the_record : {true, false}) {
-        SCOPED_TRACE(is_off_the_record ? "off the record" : "on the record");
-        static_cast<TestBrowserContext*>(GetBrowserContext())
-            ->set_is_off_the_record(is_off_the_record);
-        fake_win_webauthn_api_.set_available(enable_win_webauthn_api);
-        fake_win_webauthn_api_.set_is_uvpaa(is_uvpaa);
-        EXPECT_EQ(AuthenticatorIsUvpaa(), enable_win_webauthn_api && is_uvpaa);
-      }
-    }
-  }
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(AuthenticatorImplTest, IsUVPAA) {
-  NavigateAndCommit(GURL(kTestOrigin1));
-  EXPECT_FALSE(AuthenticatorIsUvpaa());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 enum class EnterprisePolicy {
   LISTED,
@@ -2592,34 +2514,16 @@ TEST_F(AuthenticatorContentBrowserClientTest,
        GetClientCapabilities_CheckPPAAPlumbing) {
   NavigateAndCommit(GURL(kTestOrigin1));
 
-  // Verify: PPAA == `is_uvpaa` || HybridTransport (false).
+  // Verify: PPAA == `is_uvpaa` (hybridTransport is always false).
   for (const bool is_uvpaa : {false, true}) {
     SCOPED_TRACE(::testing::Message() << "is_uvpaa=" << is_uvpaa);
     test_client_.GetTestWebAuthenticationDelegate()->is_uvpaa_override =
         is_uvpaa;
-    // Simulate `hybrid_transport = false`.
-    EXPECT_CALL(*mock_adapter_, IsPresent()).WillOnce(::testing::Return(false));
 
     ClientCapabilitiesList capabilities = AuthenticatorGetClientCapabilities();
     ExpectCapability(capabilities,
                      client_capabilities::kPasskeyPlatformAuthenticator,
                      is_uvpaa);
-  }
-
-  // Verify: PPAA == isUVPAA (false) || `hybrid_transport`.
-  for (const bool hybrid_transport : {false, true}) {
-    SCOPED_TRACE(::testing::Message()
-                 << "hybrid_transport=" << hybrid_transport);
-    // Simulate `isUVPAA = false`.
-    test_client_.GetTestWebAuthenticationDelegate()->is_uvpaa_override = false;
-
-    EXPECT_CALL(*mock_adapter_, IsPresent())
-        .WillOnce(::testing::Return(hybrid_transport));
-
-    ClientCapabilitiesList capabilities = AuthenticatorGetClientCapabilities();
-    ExpectCapability(capabilities,
-                     client_capabilities::kPasskeyPlatformAuthenticator,
-                     hybrid_transport);
   }
 }
 
@@ -2627,13 +2531,7 @@ TEST_F(AuthenticatorContentBrowserClientTest,
        GetClientCapabilities_ConditionalGet_ReturnsFalse) {
   NavigateAndCommit(GURL(kTestOrigin1));
   ClientCapabilitiesList capabilities = AuthenticatorGetClientCapabilities();
-  ExpectCapability(capabilities, client_capabilities::kConditionalGet, true);
-}
-
-TEST_F(AuthenticatorContentBrowserClientTest,
-       GPMPasskeys_IsConditionalMediationAvailable) {
-  NavigateAndCommit(GURL(kTestOrigin1));
-  ASSERT_TRUE(AuthenticatorIsConditionalMediationAvailable());
+  ExpectCapability(capabilities, client_capabilities::kConditionalGet, false);
 }
 
 // AuthenticatorImplRemoteDesktopClientOverrideTest exercises the
@@ -2901,9 +2799,6 @@ TEST_F(AuthenticatorImplRemoteDesktopClientOverrideTest,
 
 TEST_F(AuthenticatorImplRequestDelegateTest,
        TestRequestDelegateObservesFidoRequestHandler) {
-  EXPECT_CALL(*mock_adapter_, IsPresent())
-      .WillRepeatedly(::testing::Return(true));
-
   auto discovery_factory =
       std::make_unique<device::test::FakeFidoDiscoveryFactory>();
   auto* fake_hid_discovery = discovery_factory->ForgeNextHidDiscovery();

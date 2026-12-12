@@ -33,7 +33,6 @@ export enum ContentSettingsTypes {
   HID_DEVICES = 'hid-devices',
   IDLE_DETECTION = 'idle-detection',
   IMAGES = 'images',
-  INLINE_CUE_MENU = 'inline-cue-menu',
   JAVASCRIPT = 'javascript',
   JAVASCRIPT_OPTIMIZER = 'javascript-optimizer',
   KEYBOARD_LOCK = 'keyboard-lock',
@@ -58,7 +57,6 @@ export enum ContentSettingsTypes {
   TOP_LEVEL_STORAGE_ACCESS = 'top-level-storage-access',
   USB_DEVICES = 'usb-devices',
   VR = 'vr',
-  WEB_APP_INSTALLATION = 'web-app-installation',
   WINDOW_MANAGEMENT = 'window-management',
   ZOOM_LEVELS = 'zoom-levels',
   WEB_PRINTING = 'web-printing',
@@ -67,7 +65,6 @@ export enum ContentSettingsTypes {
   // are used everywhere where ContentSettingsTypes is used in JS.
   PDF_DOCUMENTS = 'pdfDocuments',
   SITE_DATA = 'site-data',
-  OFFER_WRITING_HELP = 'offer-writing-help',
 }
 
 /**
@@ -90,10 +87,6 @@ export enum ContentSetting {
  */
 export enum ChooserType {
   NONE = '',
-  USB_DEVICES = 'usb-devices-data',
-  SERIAL_PORTS = 'serial-ports-data',
-  HID_DEVICES = 'hid-devices-data',
-  BLUETOOTH_DEVICES = 'bluetooth-devices-data',
   // <if expr="is_chromeos">
   SMART_CARD_READERS_DEVICES = 'smart-card-readers-data',
   // </if>
@@ -118,7 +111,6 @@ export enum CookieControlsMode {
  * chrome/browser/ui/webui/settings/site_settings_helper.h
  */
 export enum SiteSettingSource {
-  ADS_FILTER_BLACKLIST = 'ads-filter-blacklist',
   ALLOWLIST = 'allowlist',
   DEFAULT = 'default',
   EMBARGO = 'embargo',

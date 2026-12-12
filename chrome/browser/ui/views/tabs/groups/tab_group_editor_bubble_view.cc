@@ -19,15 +19,10 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
-#include "base/strings/string_util.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
 #include "chrome/browser/data_sharing/data_sharing_service_factory.h"
-#include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_group_sync/feature_utils.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
@@ -64,7 +59,6 @@
 #include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/tabs/tab_strip.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_ink_drop_util.h"
-#include "chrome/common/url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/collaboration/public/collaboration_service.h"
@@ -114,12 +108,6 @@
 #include "ui/views/view_utils.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/ash_element_identifiers.h"
-#include "ui/base/interaction/element_tracker.h"
-#include "ui/strings/grit/ui_strings.h"
-#include "ui/views/widget/widget.h"
-#endif
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
@@ -572,10 +560,6 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
     }
     simple_menu_items_.push_back(
         AddChildView(BuildMoveGroupToNewWindowButton()));
-    if (base::FeatureList::IsEnabled(features::kGlicTabGroups)) {
-      AddChildView(BuildSeparator());
-      simple_menu_items_.push_back(AddChildView(BuildAskGeminiButton()));
-    }
     AddChildView(BuildSeparator());
     simple_menu_items_.push_back(AddChildView(BuildUngroupButton()));
     simple_menu_items_.push_back(AddChildView(BuildCloseGroupButton()));
@@ -611,10 +595,6 @@ void TabGroupEditorBubbleView::RebuildMenuContents() {
     }
 
     simple_menu_items_.push_back(AddChildView(BuildCloseGroupButton()));
-    if (base::FeatureList::IsEnabled(features::kGlicTabGroups)) {
-      AddChildView(BuildSeparator());
-      simple_menu_items_.push_back(AddChildView(BuildAskGeminiButton()));
-    }
     AddChildView(BuildSeparator());
 
     if (!IsGroupShared()) {
@@ -901,12 +881,6 @@ TabGroupEditorBubbleView::BuildAskGeminiButton() {
 }
 
 void TabGroupEditorBubbleView::AskGeminiPressed() {
-  glic::GlicKeyedService* service =
-      glic::GlicKeyedServiceFactory::GetGlicKeyedService(browser_->GetProfile(),
-                                                         /*create=*/true);
-  if (service) {
-    service->instance_coordinator().ShowInstanceForTabGroup(group_);
-  }
   GetWidget()->Close();
 }
 
@@ -1139,40 +1113,6 @@ void TabGroupEditorBubbleView::OnBrowserDidClose(
   browser_ = nullptr;
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void TabGroupEditorBubbleView::PreventCloseOnDeactivateForEmoji() {
-  if (!close_on_deactivate_pin_) {
-    close_on_deactivate_pin_ = PreventCloseOnDeactivate();
-  }
-
-  if (!emoji_picker_hidden_subscription_) {
-    emoji_picker_hidden_subscription_ =
-        ui::ElementTracker::GetElementTracker()
-            ->AddElementHiddenInAnyContextCallback(
-                ash::kEmojiPickerElementId,
-                base::BindRepeating(
-                    &TabGroupEditorBubbleView::OnEmojiPickerClosed,
-                    base::Unretained(this)));
-  }
-}
-
-void TabGroupEditorBubbleView::ClearCloseOnDeactivatePin() {
-  close_on_deactivate_pin_.reset();
-}
-
-void TabGroupEditorBubbleView::OnEmojiPickerClosed(
-    ui::TrackedElement* element) {
-  emoji_picker_hidden_subscription_ = {};
-
-  ClearCloseOnDeactivatePin();
-
-  // Close the editor bubble if it is no longer active, i.e. when the user
-  // clicks elsewhere, off of both the bubble and emoji picker.
-  if (GetWidget() && !(GetWidget()->IsActive())) {
-    GetWidget()->Close();
-  }
-}
-#endif
 
 tab_groups::TabGroupColorId TabGroupEditorBubbleView::InitColorSet() {
   colors_.clear();
@@ -1268,15 +1208,6 @@ void TabGroupEditorBubbleView::TitleField::ShowContextMenu(
   views::Textfield::ShowContextMenu(p, source_type);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void TabGroupEditorBubbleView::TitleField::ExecuteCommand(int command_id,
-                                                          int event_flags) {
-  if (command_id == IDS_CONTENT_CONTEXT_EMOJI) {
-    parent_->PreventCloseOnDeactivateForEmoji();
-  }
-  views::Textfield::ExecuteCommand(command_id, event_flags);
-}
-#endif
 
 std::unique_ptr<TabGroupEditorBubbleView::TitleField>
 TabGroupEditorBubbleView::BuildTitleField(const std::u16string& title) {
@@ -1338,23 +1269,8 @@ TabGroupEditorBubbleView::Footer::Footer(BrowserWindowInterface* browser) {
           ? IDS_TAB_GROUP_EDITOR_BUBBLE_FOOTER_SYNC_ENABLED
           : IDS_TAB_GROUP_EDITOR_BUBBLE_FOOTER_SYNC_DISABLED));
 
-  // Learn more link for the footer.
-  footer_text_substr.push_back(
-      l10n_util::GetStringUTF16(IDS_TAB_GROUP_EDITOR_BUBBLE_FOOTER_LEARN_MORE));
-
-  std::vector<size_t> offsets;
-  std::u16string styled_text =
-      base::ReplaceStringPlaceholders(u"$1 $2", footer_text_substr, &offsets);
-  footer_label->SetText(styled_text);
+  footer_label->SetText(footer_text_substr.front());
   footer_label->SetDefaultEnabledColorId(ui::kColorLabelForegroundSecondary);
-
-  gfx::Range details_range(offsets[1], styled_text.length());
-
-  views::StyledLabel::RangeStyleInfo link_style =
-      views::StyledLabel::RangeStyleInfo::CreateForLink(base::BindRepeating(
-          &TabGroupEditorBubbleView::Footer::OpenLearnMorePage, browser));
-
-  footer_label->AddStyleRange(details_range, link_style);
 
   ChromeLayoutProvider* layout_provider = ChromeLayoutProvider::Get();
   const int horizontal_spacing = layout_provider->GetDistanceMetric(
@@ -1369,13 +1285,6 @@ TabGroupEditorBubbleView::Footer::Footer(BrowserWindowInterface* browser) {
                           control_insets.left());
   SetSize({kDialogWidth, height()});
   SetBorder(views::CreateEmptyBorder(control_insets));
-}
-
-// static
-void TabGroupEditorBubbleView::Footer::OpenLearnMorePage(
-    const BrowserWindowInterface* browser) {
-  browser->GetTabStripModel()->delegate()->AddTabAt(
-      GURL(chrome::kTabGroupsLearnMoreURL), -1, true);
 }
 
 BEGIN_METADATA(TabGroupEditorBubbleView, Footer)

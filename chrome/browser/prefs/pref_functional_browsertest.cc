@@ -28,8 +28,6 @@
 #include "components/content_settings/core/browser/website_settings_registry.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/embedder_support/pref_names.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/search/ntp_features.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "content/public/browser/web_contents.h"
@@ -37,12 +35,6 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/download_test_observer.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "base/test/test_reg_util_win.h"
-#include "chrome/browser/win/isolated_browser_support.h"
-#include "chrome/install_static/test/scoped_install_details.h"
-#endif  // BUILDFLAG(IS_WIN)
 
 using content::BrowserContext;
 using content::DownloadManager;
@@ -271,12 +263,6 @@ IN_PROC_BROWSER_TEST_F(PrefsFunctionalTest, PRE_TestPrivacySecurityPrefs) {
   prefetch::SetPreloadPagesState(prefs,
                                  prefetch::PreloadPagesState::kNoPreloading);
 
-  EXPECT_TRUE(prefs->GetBoolean(prefs::kSafeBrowsingEnabled));
-  prefs->SetBoolean(prefs::kSafeBrowsingEnabled, false);
-
-  EXPECT_TRUE(prefs->GetBoolean(embedder_support::kAlternateErrorPagesEnabled));
-  prefs->SetBoolean(embedder_support::kAlternateErrorPagesEnabled, false);
-
   EXPECT_TRUE(prefs->GetBoolean(prefs::kSearchSuggestEnabled));
   prefs->SetBoolean(prefs::kSearchSuggestEnabled, false);
 }
@@ -287,9 +273,6 @@ IN_PROC_BROWSER_TEST_F(PrefsFunctionalTest, TestPrivacySecurityPrefs) {
 
   EXPECT_EQ(prefetch::PreloadPagesState::kNoPreloading,
             prefetch::GetPreloadPagesState(*prefs));
-  EXPECT_FALSE(prefs->GetBoolean(prefs::kSafeBrowsingEnabled));
-  EXPECT_FALSE(
-      prefs->GetBoolean(embedder_support::kAlternateErrorPagesEnabled));
   EXPECT_FALSE(prefs->GetBoolean(prefs::kSearchSuggestEnabled));
 }
 
@@ -299,29 +282,3 @@ IN_PROC_BROWSER_TEST_F(PrefsFunctionalTest, TestHaveLocalStatePrefs) {
       PrefService::INCLUDE_DEFAULTS);
   EXPECT_FALSE(prefs.empty());
 }
-
-#if BUILDFLAG(IS_WIN)
-// Verify that setting the process isolation pref actually triggers the change
-// to the isolation state in the registry.
-IN_PROC_BROWSER_TEST_F(PrefsFunctionalTest, TestProcessIsolationPref) {
-  registry_util::RegistryOverrideManager rom;
-  rom.OverrideRegistry(HKEY_CURRENT_USER);
-  install_static::ScopedInstallDetails scoped_install_details(
-      /*system_level=*/true);
-
-  PrefService* local_state = g_browser_process->local_state();
-
-  // The state should be disabled by default in tests.
-  EXPECT_FALSE(local_state->GetBoolean(prefs::kProcessIsolationEnabled));
-  EXPECT_FALSE(chrome::IsIsolationEnabled());
-
-  // Wait for the UI thread to complete the registry persistence.
-  // There is no direct callback to hook, but it is posted as a task to
-  // the current (UI) sequenced task runner, so evaluating IsIsolationEnabled
-  // in a RunUntil loop will ensure it catches the change safely.
-  local_state->SetBoolean(prefs::kProcessIsolationEnabled, true);
-
-  EXPECT_TRUE(
-      base::test::RunUntil([&]() { return chrome::IsIsolationEnabled(); }));
-}
-#endif  // BUILDFLAG(IS_WIN)

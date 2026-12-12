@@ -10,6 +10,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/time/time.h"
 #include "services/device/geolocation/geolocation_context.h"
 #include "services/device/public/cpp/geolocation/geoposition.h"
 
@@ -19,6 +20,19 @@ namespace {
 void RecordUmaGeolocationImplClientId(mojom::GeolocationClientId client_id) {
   base::UmaHistogramEnumeration("Geolocation.GeolocationImpl.ClientId",
                                 client_id);
+}
+
+constexpr double kFixedLatitude = 0.0;
+constexpr double kFixedLongitude = 0.0;
+constexpr double kFixedAccuracyMeters = 20.0;
+
+mojom::GeopositionResultPtr MakeFixedPosition() {
+  auto position = mojom::Geoposition::New();
+  position->latitude = kFixedLatitude;
+  position->longitude = kFixedLongitude;
+  position->accuracy = kFixedAccuracyMeters;
+  position->timestamp = base::Time::Now();
+  return mojom::GeopositionResult::NewPosition(std::move(position));
 }
 }  // namespace
 
@@ -36,6 +50,8 @@ GeolocationImpl::GeolocationImpl(mojo::PendingReceiver<Geolocation> receiver,
   DCHECK(context_);
   receiver_.set_disconnect_handler(base::BindOnce(
       &GeolocationImpl::OnConnectionError, base::Unretained(this)));
+  position_override_ = MakeFixedPosition();
+  current_result_ = position_override_.Clone();
 }
 
 GeolocationImpl::~GeolocationImpl() {
@@ -51,9 +67,7 @@ GeolocationImpl::~GeolocationImpl() {
   }
 }
 
-void GeolocationImpl::PauseUpdates() {
-  geolocation_subscription_ = {};
-}
+void GeolocationImpl::PauseUpdates() {}
 
 void GeolocationImpl::ResumeUpdates() {
   if (position_override_) {
@@ -65,25 +79,7 @@ void GeolocationImpl::ResumeUpdates() {
 }
 
 void GeolocationImpl::StartListeningForUpdates() {
-  const bool effective_high_accuracy =
-      high_accuracy_hint_ && has_precise_permission_;
-
-  if (effective_high_accuracy_ != effective_high_accuracy) {
-    effective_high_accuracy_ = effective_high_accuracy;
-    // When the accuracy requirement changes, we should reset `current_result_`
-    // so we will not report a stale position.
-    current_result_.reset();
-    // `geolocation_subscription_` is not explicitly reset here. Allowing a
-    // short period of concurrent high/low accuracy subscriptions is preferred
-    // over stop/start transitions that exposed crbug.com/469328127.
-    // `GeolocationProviderImpl::OnClientsChanged()` handles client priority
-    // based on `kApproximateGeolocationPermission`.
-    geolocation_subscription_ =
-        GeolocationProvider::GetInstance()->AddLocationUpdateCallback(
-            base::BindRepeating(&GeolocationImpl::OnLocationUpdate,
-                                base::Unretained(this)),
-            *effective_high_accuracy_);
-  }
+  OnLocationUpdate(*position_override_);
 }
 
 void GeolocationImpl::SetHighAccuracyHint(bool high_accuracy) {
@@ -114,29 +110,7 @@ void GeolocationImpl::QueryNextPosition(QueryNextPositionCallback callback) {
 
 void GeolocationImpl::QueryCachedPosition(
     QueryCachedPositionCallback callback) {
-  if (position_override_) {
-    std::move(callback).Run(position_override_.Clone());
-    return;
-  }
-
-  mojom::GeopositionResultPtr result =
-      GeolocationProvider::GetInstance()->GetCachedPosition();
-
-  // If the cached position is precise but the client only has approximate
-  // permission, treat it as unavailable to avoid leaking precise location.
-  if (result && result->is_position() && result->get_position()->is_precise &&
-      !has_precise_permission_) {
-    result.reset();
-  }
-
-  if (result) {
-    std::move(callback).Run(std::move(result));
-    return;
-  }
-
-  std::move(callback).Run(
-      mojom::GeopositionResult::NewError(mojom::GeopositionError::New(
-          mojom::GeopositionErrorCode::kPositionUnavailable, "", "")));
+  std::move(callback).Run(position_override_.Clone());
 }
 
 void GeolocationImpl::SetOverride(const mojom::GeopositionResult& result) {
@@ -156,13 +130,11 @@ void GeolocationImpl::SetOverride(const mojom::GeopositionResult& result) {
     ResumeUpdates();
   }
 
-  geolocation_subscription_ = {};
-
   OnLocationUpdate(*position_override_);
 }
 
 void GeolocationImpl::ClearOverride() {
-  position_override_.reset();
+  position_override_ = MakeFixedPosition();
   StartListeningForUpdates();
 }
 
@@ -177,7 +149,6 @@ void GeolocationImpl::OnPermissionUpdated(
               /*error_technical=*/"")));
       position_callback_.Reset();
     }
-    geolocation_subscription_ = {};
   } else {
     has_precise_permission_ =
         (permission_level == mojom::GeolocationPermissionLevel::kPrecise);

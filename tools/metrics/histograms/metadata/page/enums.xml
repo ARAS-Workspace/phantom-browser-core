@@ -284,7 +284,7 @@ chromium-metrics-reviews@google.com.
   <int value="39" label="RecordReplay"/>
   <int value="40" label="Indigo"/>
   <int value="41" label="Federation"/>
-  <int value="42" label="Glic"/>
+  <int value="42" label="(Deprecated) Glic"/>
   <int value="43" label="Anchored Contextual Cue"/>
   <int value="44" label="Web Authentication Ambient"/>
   <int value="45" label="Autofill Payment"/>
@@ -410,15 +410,11 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/page_load_metrics/browser/observers/soft_navigation_page_load_metrics_observer.h:SoftNavigationPageLoadMetricsObserverState) -->
 
-<!-- LINT.IfChange(WebViewPageAttemptResult) -->
-
 <enum name="WebViewPageAttemptResult">
   <int value="0" label="Success: Reached FirstContentfulPaint"/>
   <int value="1" label="Early Finish: Load ended before FirstContentfulPaint"/>
   <int value="2" label="Failure"/>
 </enum>
-
-<!-- LINT.ThenChange(//android_webview/browser/page_load_metrics/service_level_page_load_metrics_observer.h:WebViewPageAttemptResult) -->
 
 </enums>
 

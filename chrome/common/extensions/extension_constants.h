@@ -15,10 +15,6 @@
 #include "chrome/common/buildflags.h"
 #include "extensions/common/constants.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_extension_constants.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 namespace extension_urls {
 
 // Field to use with webstore URL for tracking launch source.
@@ -41,10 +37,6 @@ inline constexpr char kCalendarAppId[] = "ejjicmeblgpmajnghnpcppodonldlgfn";
 // The extension id of the Data Saver extension.
 inline constexpr char kDataSaverExtensionId[] =
     "pfmgfdlgomnbgkofeojodiodmgpgmkac";
-
-// The extension id of the Dictation Connector component extension.
-inline constexpr char kDictationConnectorExtensionId[] =
-    "kbglekiebdohdafflpmiejhbfdmjdbbe";
 
 // The extension id of the Google Maps application.
 inline constexpr char kGoogleMapsAppId[] = "lneaknkopdijkpnocmklfnjbeapigfbh";
@@ -81,29 +73,6 @@ inline constexpr char kPerfettoUIExtensionId[] =
 // The extension id of virtual keyboard extension.
 inline constexpr char kKeyboardExtensionId[] =
     "mppnpdlheglhdfmldimlhpnegondlapf";
-
-// The extension id of the Gemini transition extension.
-inline constexpr char kGlicExtensionId[] = "admccjkmockfdflocgggjfgdacdodkdf";
-
-// The public key of the Gemini transition extension.
-inline constexpr char kGlicPublicKey[] =
-    "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDZI0bgiASzP89xOCIcg2Ej0S4/"
-    "2Xoi8htu1qh4M1o4V0Q8GiqJ2nU2xJ9dJYxpMQff9OtNJ3giNman1xodSImQEWtm+"
-    "YVUWJKu8V5ZyGWRJTtyo0tQiyNOx/kf3/"
-    "f43CtsAKtsbFqJy9i9ux7JmF+KoORP1fjBJs0zpOGXWHbqIQIDAQAB";
-
-// The extension id of the Gemini testing extension.
-inline constexpr char kGlicTestExtensionId[] =
-    "oljbkhokcbpaencibijkoolhipplkeoc";
-
-// The public key of the Gemini testing extension.
-inline constexpr char kGlicTestPublicKey[] =
-    "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmXEAMP+pPV/eGfsrDMku2ftK"
-    "AbJ0JV4ao9jhq1+b36wHEDYShjUVdQjHw6ygAv35v8F8vu8xEKqqY/vguTD8u/Xz3g0l"
-    "hytN9xCR/YUaJxLGbf8Vfz39LcQxg56pHddCTDOJqUOAw3Wuq1v5TYFpuHlC3XNBL8qj"
-    "WsrwVbdrOsyIum9PBNyzKX2hxpYSWIf12TRixU+ZJoEhEnh8CWodZJ2tGbptMNl03hPp"
-    "GydJeTv/Tug4U6dhOIEdWzkLhaX3znm+Nn+jj0lxvcnbN79H43e79ASt1P0IRWsVI79M"
-    "Avt1oyQsAvfVp6L/qCxejjzZDD/Ps0HarahFk7LLLHBcRwIDAQAB";
 
 // The buckets used for app launches.
 enum AppLaunchBucket {
@@ -191,25 +160,6 @@ enum AppLaunchBucket {
   APP_LAUNCH_BUCKET_INVALID
 };
 
-// The extension id of the helper extension for Reading Mode to work on Google
-// Docs.
-inline constexpr char kReadingModeGDocsHelperExtensionId[] =
-    "cjlaeehoipngghikfjogbdkpbdgebppb";
-// The path to the the helper extension for Reading Mode to work on Google Docs.
-inline constexpr char kReadingModeGDocsHelperExtensionPath[] = "accessibility";
-// The name of the manifest file for the extension that enables Reading Mode to
-// work on Google Docs.
-inline constexpr base::FilePath::CharType
-    kReadingModeGDocsHelperManifestFilename[] =
-        FILE_PATH_LITERAL("reading_mode_gdocs_helper_manifest.json");
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
-// The extension id of the google tts engine extension to use on-device natural
-// Google voices.
-inline constexpr char kTTSEngineExtensionId[] =
-    "kfgdcmdikpmgdjhgfpbfgkomboamacbb";
-inline constexpr char kComponentUpdaterTTSEngineExtensionId[] =
-    "gjjabgpgjpampikjhjpfhneeoapjbjaf";
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 // The states that an app can be in, as reported by chrome.app.installState
 // and chrome.app.runningState.
@@ -242,21 +192,6 @@ inline constexpr auto kBuiltInFirstPartyExtensionIds =
         kGoogleSlidesAppId,
         kTextEditorAppId,
         kInAppPaymentsSupportAppId,
-#if BUILDFLAG(IS_CHROMEOS)
-        kAssessmentAssistantExtensionId,
-        kAccessibilityCommonExtensionId,
-        kSelectToSpeakExtensionId,
-        kSwitchAccessExtensionId,
-        kFilesManagerAppId,
-        kFirstRunDialogId,
-        kEspeakSpeechSynthesisExtensionId,
-        kGoogleSpeechSynthesisExtensionId,
-#endif  // BUILDFLAG(IS_CHROMEOS)
-        kReadingModeGDocsHelperExtensionId,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
-        kTTSEngineExtensionId,
-        kComponentUpdaterTTSEngineExtensionId,
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
     });
 
 }  // namespace extension_misc

@@ -30,15 +30,11 @@
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
-#include "extensions/browser/install_verifier.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/test/extension_test_message_listener.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/apps/app_service/chrome_app_deprecation/chrome_app_deprecation.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/ui/browser.h"
@@ -49,20 +45,6 @@ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 namespace keys = extension_management_api_constants;
 
 namespace extensions {
-namespace {
-
-#if !BUILDFLAG(IS_ANDROID)
-// This function is unused on Android.
-bool ExpectChromeAppsDefaultEnabled() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  return false;
-#else
-  return true;
-#endif
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-}  // namespace
 
 namespace test_utils = api_test_utils;
 
@@ -86,25 +68,16 @@ class ExtensionManagementApiBrowserTest : public ExtensionBrowserTest {
     content::CrashTab(background_host->host_contents());
     return true;
   }
-
- private:
-  ScopedInstallVerifierBypassForTest install_verifier_bypass_;
 };
 
 class ExtensionManagementApiTestWithBackgroundType
     : public ExtensionManagementApiBrowserTest {
  public:
   ExtensionManagementApiTestWithBackgroundType() {
-#if !BUILDFLAG(IS_ANDROID)
     // Android does not support Chrome apps and does not have access to the
     // variable g_enable_chrome_apps_for_testing.
     enable_chrome_apps_ = std::make_unique<base::AutoReset<bool>>(
         &extensions::testing::g_enable_chrome_apps_for_testing, true);
-#endif
-#if BUILDFLAG(IS_CHROMEOS)
-    scoped_feature_list_.InitAndEnableFeature(
-        apps::chrome_app_deprecation::kAllowUserInstalledChromeApps);
-#endif
   }
   ~ExtensionManagementApiTestWithBackgroundType() override = default;
   ExtensionManagementApiTestWithBackgroundType(
@@ -114,9 +87,6 @@ class ExtensionManagementApiTestWithBackgroundType
 
  private:
   std::unique_ptr<base::AutoReset<bool>> enable_chrome_apps_;
-#if BUILDFLAG(IS_CHROMEOS)
-  base::test::ScopedFeatureList scoped_feature_list_;
-#endif
 };
 
 // We test this here instead of in an ExtensionApiTest because normal extensions
@@ -134,88 +104,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionManagementApiTestWithBackgroundType,
       {.context_type = ContextType::kFromManifest}));
   ASSERT_TRUE(listener2.WaitUntilSatisfied());
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-// Android does not support Chrome apps.
-IN_PROC_BROWSER_TEST_F(ExtensionManagementApiTestWithBackgroundType,
-                       LaunchApp) {
-  ExtensionTestMessageListener listener1("app_launched");
-  ExtensionTestMessageListener listener2("got_expected_error");
-  ASSERT_TRUE(
-      LoadExtension(test_data_dir_.AppendASCII("management/simple_extension"),
-                    {.context_type = ContextType::kFromManifest}));
-  ASSERT_TRUE(
-      LoadExtension(test_data_dir_.AppendASCII("management/packaged_app"),
-                    {.context_type = ContextType::kFromManifest}));
-  ASSERT_TRUE(
-      LoadExtension(test_data_dir_.AppendASCII("management/launch_app")));
-  ASSERT_TRUE(listener1.WaitUntilSatisfied());
-  ASSERT_TRUE(listener2.WaitUntilSatisfied());
-}
-
-// Android does not support Chrome apps.
-IN_PROC_BROWSER_TEST_F(ExtensionManagementApiTestWithBackgroundType,
-                       NoLaunchAppDeprecated) {
-  extensions::testing::g_enable_chrome_apps_for_testing = false;
-  const Extension* packaged_app =
-      LoadExtension(test_data_dir_.AppendASCII("management/packaged_app"),
-                    {.context_type = ContextType::kFromManifest});
-  ASSERT_TRUE(packaged_app);
-  EXPECT_TRUE(packaged_app->is_app());
-
-  ExtensionTestMessageListener error("got_chrome_apps_error");
-  ExtensionTestMessageListener launched("app_launched");
-  ASSERT_TRUE(
-      LoadExtension(test_data_dir_.AppendASCII("management/launch_app")));
-  if (ExpectChromeAppsDefaultEnabled()) {
-    EXPECT_TRUE(launched.WaitUntilSatisfied());
-    EXPECT_FALSE(error.was_satisfied());
-  } else {
-    EXPECT_TRUE(error.WaitUntilSatisfied());
-    EXPECT_FALSE(launched.was_satisfied());
-  }
-}
-
-// Android does not support Chrome apps.
-IN_PROC_BROWSER_TEST_F(ExtensionManagementApiTestWithBackgroundType,
-                       LaunchAppFromBackground) {
-  ExtensionTestMessageListener listener1("success");
-  ASSERT_TRUE(
-      LoadExtension(test_data_dir_.AppendASCII("management/packaged_app"),
-                    {.context_type = ContextType::kFromManifest}));
-  ASSERT_TRUE(LoadExtension(
-      test_data_dir_.AppendASCII("management/launch_app_from_background")));
-  ASSERT_TRUE(listener1.WaitUntilSatisfied());
-}
-
-// Android does not support Chrome apps.
-IN_PROC_BROWSER_TEST_F(ExtensionManagementApiTestWithBackgroundType,
-                       NoLaunchAppFromBackgroundDeprecated) {
-  extensions::testing::g_enable_chrome_apps_for_testing = false;
-  const Extension* packaged_app =
-      LoadExtension(test_data_dir_.AppendASCII("management/packaged_app"),
-                    {.context_type = ContextType::kFromManifest});
-  ASSERT_TRUE(packaged_app);
-  EXPECT_TRUE(packaged_app->is_app());
-
-  // Also verify launching from background does not work. This helper is not an
-  // app.
-  ExtensionTestMessageListener error("got_chrome_apps_error");
-  ExtensionTestMessageListener launched_failure("not_launched");
-  ExtensionTestMessageListener success("success");
-  ASSERT_TRUE(LoadExtension(
-      test_data_dir_.AppendASCII("management/launch_app_from_background")));
-  if (ExpectChromeAppsDefaultEnabled()) {
-    EXPECT_TRUE(success.WaitUntilSatisfied());
-    EXPECT_FALSE(error.was_satisfied());
-    EXPECT_FALSE(launched_failure.was_satisfied());
-  } else {
-    EXPECT_TRUE(error.WaitUntilSatisfied());
-    EXPECT_TRUE(launched_failure.WaitUntilSatisfied());
-    EXPECT_FALSE(success.was_satisfied());
-  }
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(ExtensionManagementApiTestWithBackgroundType,
                        SelfUninstall) {
@@ -262,35 +150,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionManagementApiTestWithBackgroundType,
   ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII("management/get_self")));
   ASSERT_TRUE(listener1.WaitUntilSatisfied());
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-// Android does not support Chrome apps.
-IN_PROC_BROWSER_TEST_F(ExtensionManagementApiBrowserTest,
-                       CreateAppShortcutConfirmDialog) {
-  const Extension* app = InstallExtension(
-      test_data_dir_.AppendASCII("api_test/management/packaged_app"), 1);
-  ASSERT_TRUE(app);
-
-  const extensions::ExtensionId app_id = app->id();
-
-  scoped_refptr<ManagementCreateAppShortcutFunction> create_shortcut_function(
-      new ManagementCreateAppShortcutFunction());
-  create_shortcut_function->set_user_gesture(true);
-  ManagementCreateAppShortcutFunction::SetAutoConfirmForTest(true);
-  test_utils::RunFunctionAndReturnSingleResult(
-      create_shortcut_function.get(),
-      base::StringPrintf("[\"%s\"]", app_id.c_str()), profile());
-
-  create_shortcut_function = new ManagementCreateAppShortcutFunction();
-  create_shortcut_function->set_user_gesture(true);
-  ManagementCreateAppShortcutFunction::SetAutoConfirmForTest(false);
-  EXPECT_TRUE(base::MatchPattern(
-      test_utils::RunFunctionAndReturnError(
-          create_shortcut_function.get(),
-          base::StringPrintf("[\"%s\"]", app_id.c_str()), profile()),
-      keys::kCreateShortcutCanceledError));
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(ExtensionManagementApiBrowserTest,
                        GetAllIncludesTerminated) {

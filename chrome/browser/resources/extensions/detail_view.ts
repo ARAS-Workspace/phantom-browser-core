@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
@@ -18,8 +17,6 @@ import './runtime_host_permissions.js';
 import '/strings.m.js';
 import './toggle_row.js';
 
-import {AnchorAlignment} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrLinkRowElement} from 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
@@ -47,7 +44,6 @@ class DummyDetailViewDelegate extends DummyItemDelegate {
 
 export interface ExtensionsDetailViewElement {
   $: {
-    actionMenu: CrActionMenuElement,
     closeButton: HTMLElement,
     description: HTMLElement,
     enableToggle: CrToggleElement,
@@ -336,10 +332,6 @@ export class ExtensionsDetailViewElement extends
     this.delegate.deleteItem(this.data.id);
   }
 
-  protected onRepairClick_() {
-    this.delegate.repairItem(this.data.id);
-  }
-
   protected onLoadPathClick_() {
     this.delegate.showInFolder(this.data.id);
   }
@@ -415,10 +407,6 @@ export class ExtensionsDetailViewElement extends
         `chrome://settings/content/siteDetails?site=chrome-extension://${
             this.data.id}`);
     // </if>
-  }
-
-  protected onViewInStoreClick_() {
-    this.delegate.openUrl(this.data.webStoreUrl);
   }
 
   protected computeDependentEntry_(
@@ -515,22 +503,6 @@ export class ExtensionsDetailViewElement extends
     return !this.data.mustRemainInstalled;
   }
 
-  /**
-   * Returns whether the action menu button in the mv2 deprecation message
-   * should be displayed.
-   */
-  protected shouldShowMv2DeprecationActionMenu_(): boolean {
-    return !!this.data.recommendationsUrl;
-  }
-
-  /**
-   * Returns whether the find alternative button in mv2 deprecation message
-   * action menu should be displayed.
-   */
-  protected shouldShowMv2DeprecationFindAlternativeAction_(): boolean {
-    return !!this.data.recommendationsUrl;
-  }
-
   protected shouldShowBlocklistText_(): boolean {
     return !this.showSafetyCheck_ && !!this.data.blocklistText;
   }
@@ -544,46 +516,12 @@ export class ExtensionsDetailViewElement extends
         this.data.disableReasons.unsupportedDeveloperExtension;
   }
 
-  protected showRepairButton_(): boolean {
-    return getEnableControl(this.data) === EnableControl.REPAIR;
+  protected showCorruptedWarning_(): boolean {
+    return this.data.disableReasons.corruptInstall && this.data.userMayModify;
   }
 
   protected showEnableToggle_(): boolean {
-    const enableControl = getEnableControl(this.data);
-    // We still show the toggle even if we also show the repair button in the
-    // detail view, because the repair button appears just beneath it.
-    return enableControl === EnableControl.ENABLE_TOGGLE ||
-        enableControl === EnableControl.REPAIR;
-  }
-
-  protected showAllowlistWarning_(): boolean {
-    // Only show the allowlist warning if there is no blocklist warning. It
-    // would be redundant since all blocklisted items are necessarily not
-    // included in the Safe Browsing allowlist.
-    return this.data.showSafeBrowsingAllowlistWarning &&
-        !this.data.blocklistText;
-  }
-
-  /** Opens the action menu for the extension. */
-  protected onActionMenuButtonClick_(event: MouseEvent): void {
-    this.$.actionMenu.showAt(
-        event.target as HTMLElement,
-        {anchorAlignmentY: AnchorAlignment.AFTER_END});
-  }
-
-  /**
-   * Opens a URL in the Web Store with extensions recommendations for the
-   * extension.
-   */
-  protected onFindAlternativeActionClick_(): void {
-    chrome.metricsPrivate.recordUserAction(
-        'Extensions.Mv2Deprecation.Unsupported.FindAlternativeForExtension.DetailPage');
-
-    this.$.actionMenu.close();
-
-    const recommendationsUrl: string|undefined = this.data.recommendationsUrl;
-    assert(!!recommendationsUrl);
-    this.delegate.openUrl(recommendationsUrl);
+    return getEnableControl(this.data) === EnableControl.ENABLE_TOGGLE;
   }
 
   /**
@@ -594,22 +532,6 @@ export class ExtensionsDetailViewElement extends
   }
 
   /**
-   * Returns the HTML representation of the Manifest V2 deprecation message
-   * subtitle string. We need the HTML representation instead of the string
-   * since the string holds substitutions.
-   */
-  protected getMv2DeprecationMessageSubtitle_(): TrustedHTML {
-    return this.i18nAdvanced('mv2DeprecationMessageDisabledSubtitle', {
-      substitutions: [
-        'https://support.google.com/chrome_webstore' +
-            '?p=unsupported_extensions',
-        this.i18n('opensInNewTab'),
-      ],
-      attrs: ['aria-description'],
-    });
-  }
-
-  /**
    * Returns the Manifest V2 deprecation message icon.
    */
   protected getMv2DeprecationMessageIcon_(): string {
@@ -617,12 +539,6 @@ export class ExtensionsDetailViewElement extends
         loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
             'extensions-icons:chrome-extension-off' :
             'extensions-icons:extension_off-old');
-  }
-
-  /** Returns the accessible label for the action menu button */
-  protected getActionMenuButtonLabel_(): string {
-    return this.i18n(
-        'mv2DeprecationPanelExtensionActionMenuLabel', this.data.name);
   }
 }
 

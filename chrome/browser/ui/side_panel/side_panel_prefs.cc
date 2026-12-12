@@ -22,8 +22,7 @@
 namespace side_panel_prefs {
 
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
-// TODO(crbug.com/489780965): Move policies over as features are implemented.
-#if !BUILDFLAG(IS_ANDROID)
+  // TODO(crbug.com/489780965): Move policies over as features are implemented.
   // When in RTL mode, the side panel should default to the left of the screen.
   // Otherwise, the side panel should default to the right side of the screen.
   // TODO(dljames): Add enum values kAlternateSide / kDefaultSide that will
@@ -34,19 +33,15 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterDictionaryPref(prefs::kSidePanelIdToWidth);
 
   base::DictValue alignment_overrides;
-  alignment_overrides.Set(SidePanelEntryIdToString(SidePanelEntryId::kGlic),
-                          !base::i18n::IsRTL());
   alignment_overrides.Set(
       SidePanelEntryIdToString(SidePanelEntryId::kContextualTasks),
       base::i18n::IsRTL());
   registry->RegisterDictionaryPref(prefs::kSidePanelAlignmentOverrides,
                                    std::move(alignment_overrides));
-#endif
 }
 
 base::ListValue GetConfigurableSidePanelAlignments(Profile* profile) {
   base::ListValue panels;
-#if !BUILDFLAG(IS_ANDROID)
   BrowserWindowInterface* browser =
       ProfileBrowserCollection::GetForProfile(profile)->FindTabbedBrowser();
   if (!browser) {
@@ -95,7 +90,6 @@ base::ListValue GetConfigurableSidePanelAlignments(Profile* profile) {
     panel_data.Set("label", label);
     panels.Append(std::move(panel_data));
   }
-#endif
   return panels;
 }
 

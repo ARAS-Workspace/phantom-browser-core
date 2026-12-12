@@ -424,11 +424,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMojoTest, EndToEndCommunication) {
 }
 
 // Disabled due to flakiness: crbug.com/860385.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_NativeMojoAvailable DISABLED_NativeMojoAvailable
-#else
 #define MAYBE_NativeMojoAvailable NativeMojoAvailable
-#endif
 IN_PROC_BROWSER_TEST_F(WebUIMojoTest, MAYBE_NativeMojoAvailable) {
   // Mojo bindings should be enabled.
   NavigateWithNewWebUI("web_ui_mojo_native.html");
@@ -452,11 +448,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMojoTest, MAYBE_NativeMojoAvailable) {
 }
 
 // Disabled due to flakiness: crbug.com/860385.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ChromeSendAvailable DISABLED_ChromeSendAvailable
-#else
 #define MAYBE_ChromeSendAvailable ChromeSendAvailable
-#endif
 IN_PROC_BROWSER_TEST_F(WebUIMojoTest, MAYBE_ChromeSendAvailable) {
   // chrome.send is not available on mojo-only WebUIs.
   NavigateWithNewWebUI("web_ui_mojo_native.html");
@@ -479,13 +471,7 @@ IN_PROC_BROWSER_TEST_F(WebUIMojoTest, MAYBE_ChromeSendAvailable) {
   EXPECT_FALSE(RunBoolFunction("isChromeSendAvailable()"));
 }
 
-// TODO(crbug.com/440535492): Flaky on Win dbg. Re-enable this test.
-#if BUILDFLAG(IS_WIN) && !defined(NDEBUG)
-#define MAYBE_ChromeSendAvailable_AfterCrash \
-  DISABLED_ChromeSendAvailable_AfterCrash
-#else
 #define MAYBE_ChromeSendAvailable_AfterCrash ChromeSendAvailable_AfterCrash
-#endif
 IN_PROC_BROWSER_TEST_F(WebUIMojoTest, MAYBE_ChromeSendAvailable_AfterCrash) {
   GURL test_url(GetWebUIURL(GetMojoWebUiHost() +
                             "/web_ui_mojo_native.html?webui_bindings"));

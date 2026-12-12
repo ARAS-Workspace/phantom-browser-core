@@ -252,8 +252,7 @@ class LookalikeUrlNavigationThrottleBrowserTest : public InProcessBrowserTest {
     // TODO(b:507481593): Some tests are failing when enabling these features.
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features*/ {},
-        /*disabled_features*/ {omnibox::internal::kWebUIOmniboxPopup,
-                               omnibox::internal::kWebUIOmniboxAimPopup});
+        /*disabled_features*/ {omnibox::internal::kWebUIOmniboxPopup});
     InProcessBrowserTest::SetUp();
   }
 
@@ -488,7 +487,7 @@ class LookalikeUrlNavigationThrottleBrowserTest : public InProcessBrowserTest {
 
 // Navigating to a non-IDN shouldn't show an interstitial or record metrics.
 // TODO(https://crbug.com1207573): re-enable when flakiness is fixed.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_NonIdn_NoMatch DISABLED_NonIdn_NoMatch
 #else
 #define MAYBE_NonIdn_NoMatch NonIdn_NoMatch
@@ -1042,8 +1041,8 @@ IN_PROC_BROWSER_TEST_F(LookalikeUrlNavigationThrottleBrowserTest,
 }
 
 // TODO(crbug.com/40146482): Enable test when MacOS flake is fixed.
-// TODO(crbug.com/40706320): Enable test when Win/Linux flake is fixed.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+// TODO(crbug.com/40706320): Enable test when Linux flake is fixed.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_Idn_SiteEngagement_Match DISABLED_Idn_SiteEngagement_Match
 #else
 #define MAYBE_Idn_SiteEngagement_Match Idn_SiteEngagement_Match

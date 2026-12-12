@@ -22,7 +22,6 @@
 #include "chrome/browser/sync/account_bookmark_sync_service_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/local_or_syncable_bookmark_sync_service_factory.h"
-#include "chrome/browser/sync/sync_invalidations_service_factory.h"
 #include "chrome/browser/sync/test/integration/bookmarks_helper.h"
 #include "chrome/browser/sync/test/integration/committed_all_nudged_changes_checker.h"
 #include "chrome/browser/sync/test/integration/single_client_status_change_checker.h"
@@ -47,8 +46,6 @@
 #include "components/sync/engine/bookmark_update_preprocessing.h"
 #include "components/sync/engine/cycle/entity_change_metric_recording.h"
 #include "components/sync/engine/loopback_server/loopback_server_entity.h"
-#include "components/sync/invalidations/interested_data_types_handler.h"
-#include "components/sync/invalidations/sync_invalidations_service.h"
 #include "components/sync/protocol/bookmark_specifics.pb.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
 #include "components/sync/protocol/sync_entity.pb.h"
@@ -125,11 +122,9 @@ using testing::SizeIs;
 // SyncTest and using it in all single client tests.
 constexpr int kSingleProfileIndex = 0;
 
-#if !BUILDFLAG(IS_ANDROID)
 // An arbitrary GUID, to be used for injecting the same bookmark entity to the
 // fake server across PRE_MyTest and MyTest.
 constexpr char kBookmarkGuid[] = "e397ed62-9532-4dbf-ae55-200236eba15c";
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // A title and a URL which are used across PRE_MyTest and MyTest.
 constexpr char16_t kBookmarkTitle[] = u"Title";
@@ -141,35 +136,16 @@ MATCHER(HasUniquePosition, "") {
 
 // Fake device info sync service that does the necessary setup to be used in a
 // SyncTest. It basically disables DEVICE_INFO commits.
-class FakeDeviceInfoSyncServiceWithInvalidations
-    : public syncer::FakeDeviceInfoSyncService,
-      public syncer::InterestedDataTypesHandler {
+class FakeDeviceInfoSyncServiceSkippingCommits
+    : public syncer::FakeDeviceInfoSyncService {
  public:
-  explicit FakeDeviceInfoSyncServiceWithInvalidations(
-      syncer::SyncInvalidationsService* sync_invalidations_service)
-      : syncer::FakeDeviceInfoSyncService(/*skip_engine_connection=*/true),
-        sync_invalidations_service_(sync_invalidations_service) {
-    sync_invalidations_service_->SetInterestedDataTypesHandler(this);
-  }
-  ~FakeDeviceInfoSyncServiceWithInvalidations() override {
-    sync_invalidations_service_->SetInterestedDataTypesHandler(nullptr);
-  }
-
-  // InterestedDataTypesHandler implementation.
-  void OnInterestedDataTypesChanged() override {}
-  void SetCommittedAdditionalInterestedDataTypesCallback(
-      base::RepeatingCallback<void(const syncer::DataTypeSet&)> callback)
-      override {}
-
- private:
-  const raw_ptr<syncer::SyncInvalidationsService> sync_invalidations_service_;
+  FakeDeviceInfoSyncServiceSkippingCommits()
+      : syncer::FakeDeviceInfoSyncService(/*skip_engine_connection=*/true) {}
 };
 
 std::unique_ptr<KeyedService> BuildFakeDeviceInfoSyncService(
     content::BrowserContext* context) {
-  return std::make_unique<FakeDeviceInfoSyncServiceWithInvalidations>(
-      SyncInvalidationsServiceFactory::GetForProfile(
-          Profile::FromBrowserContext(context)));
+  return std::make_unique<FakeDeviceInfoSyncServiceSkippingCommits>();
 }
 
 // Waits until the tasks posted by the error handler have been processed.
@@ -1329,8 +1305,6 @@ IN_PROC_BROWSER_TEST_P(
                    syncer::DataTypeEntityChange::kLocalDeletion));
 }
 
-// Android doesn't currently support PRE_ tests, see crbug.com/40145099.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
                        PRE_PersistProgressMarkerOnRestart) {
   const std::u16string title = u"Title1";
@@ -1388,7 +1362,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
                    "Sync.DataTypeEntityChange.BOOKMARK",
                    syncer::DataTypeEntityChange::kRemoteInitialUpdate));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
                        ApplyRemoteCreationWithValidUuid) {
@@ -2090,9 +2063,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
                 .value());
 }
 
-// Android doesn't currently support PRE_ tests, see crbug.com/40200835 or
-// crbug.com/40145099.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientBookmarksSyncTest,
                        PRE_ShouldUploadUnsyncedEntityAfterRestart) {
   ASSERT_TRUE(SetupSync());
@@ -2207,7 +2177,6 @@ IN_PROC_BROWSER_TEST_P(
                    ->service()
                    ->HasAnyModelErrorForTest({syncer::BOOKMARKS}));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class SingleClientBookmarksSyncTestWithEnabledReuploadBookmarks
     : public SingleClientParameterizedBookmarksSyncTestBase {
@@ -2652,19 +2621,11 @@ class SingleClientBookmarksThrottlingSyncTest
                   base::BindOnce([](syncer::SyncUserSettings* user_settings) {
                     user_settings->SetSelectedTypes(
                         false, {syncer::UserSelectableType::kBookmarks});
-#if BUILDFLAG(IS_CHROMEOS)
-                    user_settings->SetSelectedOsTypes(false, {});
-#else   // BUILDFLAG(IS_CHROMEOS)
                     user_settings->SetInitialSyncFeatureSetupComplete();
-#endif  // BUILDFLAG(IS_CHROMEOS)
                   })));
     } else {
       ASSERT_TRUE(GetClient(kSingleProfileIndex)->SignInNoWaitForCompletion());
       ASSERT_TRUE(GetClient(kSingleProfileIndex)->DisableAllSelectableTypes());
-#if BUILDFLAG(IS_CHROMEOS)
-      ASSERT_TRUE(
-          GetClient(kSingleProfileIndex)->DisableAllSelectableOsTypes());
-#endif  // BUILDFLAG(IS_CHROMEOS)
       ASSERT_TRUE(
           GetClient(kSingleProfileIndex)
               ->EnableSelectableType(syncer::UserSelectableType::kBookmarks));
@@ -2900,9 +2861,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientBookmarksThrottlingSyncTest,
   }
 }
 
-// On ChromeOS, Sync-the-feature gets started automatically once a primary
-// account is signed in and the transport mode is not a thing.
-#if !BUILDFLAG(IS_CHROMEOS)
 class SingleClientBookmarksWithAccountStorageSyncTest : public SyncTest {
  public:
   SingleClientBookmarksWithAccountStorageSyncTest() : SyncTest(SINGLE_CLIENT) {}
@@ -3271,8 +3229,6 @@ IN_PROC_BROWSER_TEST_F(SingleClientBookmarksWithAccountStorageSyncTest,
               ElementsAre(IsUrlBookmark(kTitle2, kUrl2)));
 }
 
-// Android doesn't currently support PRE_ tests, see crbug.com/40145099.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(SingleClientBookmarksWithAccountStorageSyncTest,
                        PRE_PersistAccountBookmarksAcrossRestarts) {
   const std::u16string kInitiallyLocalTitle = u"Initially Local";
@@ -3435,20 +3391,18 @@ IN_PROC_BROWSER_TEST_F(SingleClientBookmarksWithAccountStorageSyncTest,
   ExcludeDataTypesFromCheckForDataTypeFailures({syncer::BOOKMARKS});
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 class
     SingleClientBookmarksWithAccountStorageSyncTestSyncToSignInDisabledOnDesktop
     : public SingleClientBookmarksWithAccountStorageSyncTest {
  public:
   SingleClientBookmarksWithAccountStorageSyncTestSyncToSignInDisabledOnDesktop() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     features_override_.InitWithFeatures(
         /*enabled_features=*/{},
         /*disabled_features=*/{
             syncer::kReplaceSyncPromosWithSignInPromos,
             syncer::kReplaceSyncPromosWithSigninPromosNewSignin});
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   }
 
   // The value doesn't matter, since the tests use SetupSyncWithMode(..) to
@@ -3543,9 +3497,6 @@ IN_PROC_BROWSER_TEST_F(
               /*index=*/model->bookmark_bar_node()->children().size());
 }
 
-// Android doesn't currently support PRE_ tests, see crbug.com/40200835 or
-// crbug.com/40145099.
-#if !BUILDFLAG(IS_ANDROID)
 class SingleClientBookmarksSyncTestWithEnabledMigrateSyncingUserToSignedIn
     : public SingleClientBookmarksWithAccountStorageSyncTest {
  protected:
@@ -3574,7 +3525,7 @@ class SingleClientBookmarksSyncTestWithEnabledMigrateSyncingUserToSignedIn
   base::test::ScopedFeatureList features_override_;
 };
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // TODO(crbug.com/505733920): Enable the test.
 #if BUILDFLAG(IS_MAC) && defined(ADDRESS_SANITIZER)
@@ -3801,7 +3752,7 @@ IN_PROC_BROWSER_TEST_F(
                            ElementsAre(IsUrlBookmark(kBankTitle, kBankUrl))),
                   IsUrlBookmark(kMapsTitle, kMapsUrl)));
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 IN_PROC_BROWSER_TEST_F(
     SingleClientBookmarksSyncTestWithEnabledMigrateSyncingUserToSignedIn,
@@ -4063,8 +4014,5 @@ IN_PROC_BROWSER_TEST_F(SingleClientBookmarksExplicitSigninTransitionTest,
   EXPECT_TRUE(GetSyncService(0)->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kBookmarks));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace

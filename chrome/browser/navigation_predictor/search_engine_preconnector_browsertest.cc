@@ -476,11 +476,11 @@ class SearchEnginePreconnectorKeepSocketBrowserTest
 };
 
 // TODO(https://crbug.com/507121988): Re-enable once the test is fixed.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_SocketWarmForSearch DISABLED_SocketWarmForSearch
 #else
 #define MAYBE_SocketWarmForSearch SocketWarmForSearch
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX)
 IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorKeepSocketBrowserTest,
                        MAYBE_SocketWarmForSearch) {
   // Verifies that a navigation to search will use a warm socket.
@@ -528,30 +528,6 @@ IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorKeepSocketBrowserTest,
         kv.second.get(),
         ukm::builders::PageLoad::kMainFrameResource_SocketReusedName));
   }
-}
-
-class SearchEnginePreconnectorDesktopAutoStartBrowserTest
-    : public SearchEnginePreconnectorBrowserTest {
- public:
-  SearchEnginePreconnectorDesktopAutoStartBrowserTest() {
-    feature_list_.InitWithFeaturesAndParameters(
-        {
-            {features::kPreconnectToSearch, {{"startup_delay_ms", "0"}}},
-            {net::features::kSearchEnginePreconnectInterval,
-             {{"preconnect_interval", "0"}}},
-        },
-        {});
-  }
-
-  ~SearchEnginePreconnectorDesktopAutoStartBrowserTest() override = default;
-};
-
-IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorDesktopAutoStartBrowserTest,
-                       AutoStartDesktop) {
-  int preresolve_count =
-      SearchEnginePreconnector::SearchEnginePreconnect2Enabled() ? 1 : 2;
-  // Verifies that the default search is preconnected.
-  WaitForPreresolveCountForURL(GURL(kGoogleSearch), preresolve_count);
 }
 
 class SearchEnginePreconnectorEnabledOnlyBrowserTest
@@ -1477,40 +1453,6 @@ class SearchEnginePreconnectorDeviceBoundSessionBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorDeviceBoundSessionBrowserTest,
-                       PrewarmsDeviceBoundSessionOnStart) {
-  auto mock_manager =
-      std::make_unique<network::MockDeviceBoundSessionManager>();
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*mock_manager, PrewarmSessionsForUrl)
-      .WillOnce([&run_loop](const GURL& url,
-                            network::mojom::DeviceBoundSessionManager::
-                                PrewarmSessionsForUrlCallback callback) {
-        std::move(callback).Run({}, std::nullopt);
-        run_loop.Quit();
-      });
-
-  auto* preconnector =
-      SearchEnginePreconnectorKeyedServiceFactory::GetForProfile(
-          browser()->GetProfile());
-  ASSERT_TRUE(preconnector);
-
-  // Stop preconnector so the pre-existing pre-warmer is destroyed before we
-  // replace the proxy.
-  preconnector->StopPreconnecting();
-
-  browser()
-      ->GetProfile()
-      ->GetDefaultStoragePartition()
-      ->OverrideDeviceBoundSessionManagerForTesting(std::move(mock_manager));
-
-  preconnector->StartPreconnecting(/*with_startup_delay=*/true);
-
-  run_loop.Run();
-  EXPECT_TRUE(preconnector->HasDeviceBoundSessionPrewarmerForTesting());
-}
-
-IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorDeviceBoundSessionBrowserTest,
                        DoesNotPrewarmWhenSearchSuggestDisabled) {
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSearchSuggestEnabled,
                                                   false);
@@ -1533,41 +1475,6 @@ IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorDeviceBoundSessionBrowserTest,
 
   preconnector->StartPreconnecting(/*with_startup_delay=*/true);
 
-  EXPECT_FALSE(preconnector->HasDeviceBoundSessionPrewarmerForTesting());
-}
-
-IN_PROC_BROWSER_TEST_F(SearchEnginePreconnectorDeviceBoundSessionBrowserTest,
-                       PrewarmerCancelledWhenStopped) {
-  auto mock_manager =
-      std::make_unique<network::MockDeviceBoundSessionManager>();
-
-  base::RunLoop run_loop;
-  EXPECT_CALL(*mock_manager, PrewarmSessionsForUrl)
-      .WillOnce([&run_loop](const GURL& url,
-                            network::mojom::DeviceBoundSessionManager::
-                                PrewarmSessionsForUrlCallback callback) {
-        // Schedule next prewarm in 10 seconds.
-        std::move(callback).Run({}, base::Time::Now() + base::Seconds(10));
-        run_loop.Quit();
-      });
-
-  auto* preconnector =
-      SearchEnginePreconnectorKeyedServiceFactory::GetForProfile(
-          browser()->GetProfile());
-  ASSERT_TRUE(preconnector);
-  preconnector->StopPreconnecting();
-
-  browser()
-      ->GetProfile()
-      ->GetDefaultStoragePartition()
-      ->OverrideDeviceBoundSessionManagerForTesting(std::move(mock_manager));
-
-  preconnector->StartPreconnecting(/*with_startup_delay=*/true);
-  run_loop.Run();
-  EXPECT_TRUE(preconnector->HasDeviceBoundSessionPrewarmerForTesting());
-
-  // Stop preconnector (e.g. when app goes to background).
-  preconnector->StopPreconnecting();
   EXPECT_FALSE(preconnector->HasDeviceBoundSessionPrewarmerForTesting());
 }
 #endif  // BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)

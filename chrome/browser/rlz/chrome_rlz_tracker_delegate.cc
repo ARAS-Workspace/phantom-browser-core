@@ -32,14 +32,6 @@
 #include "rlz/buildflags/buildflags.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/installer/util/google_update_settings.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#endif
-
 ChromeRLZTrackerDelegate::ChromeRLZTrackerDelegate() = default;
 
 ChromeRLZTrackerDelegate::~ChromeRLZTrackerDelegate() = default;
@@ -49,24 +41,6 @@ void ChromeRLZTrackerDelegate::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
 #if BUILDFLAG(ENABLE_RLZ)
   int rlz_ping_delay_seconds = 90;
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-          ash::switches::kRlzPingDelay)) {
-    // Use a switch for overwriting the default delay because it doesn't seem
-    // possible to manually override the Preferences file on Chrome OS: the file
-    // is already loaded into memory by the time you modify it and any changes
-    // made get overwritten by Chrome.
-    int parsed_delay_from_switch = 0;
-    if (base::StringToInt(
-            base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-                ash::switches::kRlzPingDelay),
-            &parsed_delay_from_switch)) {
-      rlz_ping_delay_seconds = parsed_delay_from_switch;
-    }
-  } else {
-    rlz_ping_delay_seconds = 24 * 3600;
-  }
-#endif
   registry->RegisterIntegerPref(prefs::kRlzPingDelaySeconds,
                                 rlz_ping_delay_seconds);
 #endif
@@ -138,41 +112,23 @@ bool ChromeRLZTrackerDelegate::ShouldEnableZeroDelayForTesting() {
 }
 
 bool ChromeRLZTrackerDelegate::GetLanguage(std::u16string* language) {
-#if BUILDFLAG(IS_WIN)
-  std::wstring wide_language;
-  bool result = GoogleUpdateSettings::GetLanguage(&wide_language);
-  *language = base::AsString16(wide_language);
-  return result;
-#else
   // On other systems, we don't know the install language of promotions. That's
   // OK, for now all promotions on non-Windows systems will be reported as "en".
   // If non-Windows promotions end up requiring language code reporting, that
   // code will need to go here.
   return false;
-#endif
 }
 
 bool ChromeRLZTrackerDelegate::GetReferral(std::u16string* referral) {
-#if BUILDFLAG(IS_WIN)
-  std::wstring wide_referral;
-  bool result = GoogleUpdateSettings::GetReferral(&wide_referral);
-  *referral = base::AsString16(wide_referral);
-  return result;
-#else
   // The referral program is defunct and not used. No need to implement this
   // function on non-Win platforms.
   return true;
-#endif
 }
 
 bool ChromeRLZTrackerDelegate::ClearReferral() {
-#if BUILDFLAG(IS_WIN)
-  return GoogleUpdateSettings::ClearReferral();
-#else
   // The referral program is defunct and not used. No need to implement this
   // function on non-Win platforms.
   return true;
-#endif
 }
 
 void ChromeRLZTrackerDelegate::SetOmniboxSearchCallback(

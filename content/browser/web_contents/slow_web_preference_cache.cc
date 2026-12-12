@@ -15,15 +15,8 @@
 #include "ui/base/pointer/pointer_device.h"
 #include "ui/gl/gpu_switching_manager.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "ui/events/devices/input_device_observer_win.h"
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "ui/events/devices/device_data_manager.h"
-#elif BUILDFLAG(IS_ANDROID)
-#include "ui/base/device_form_factor.h"
-#include "ui/events/devices/input_device_observer_android.h"
-#elif BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS) && BUILDFLAG(USE_BLINK)
-#include "ui/events/devices/input_device_observer_ios.h"
 #endif
 
 namespace content {
@@ -55,26 +48,14 @@ SlowWebPreferenceCacheObserver::~SlowWebPreferenceCacheObserver() = default;
 SlowWebPreferenceCache::SlowWebPreferenceCache() {
   gpu_switch_observation_.Observe(ui::GpuSwitchingManager::GetInstance());
 
-#if BUILDFLAG(IS_WIN)
-  ui::InputDeviceObserverWin::GetInstance()->AddObserver(this);
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   ui::DeviceDataManager::GetInstance()->AddObserver(this);
-#elif BUILDFLAG(IS_ANDROID)
-  ui::InputDeviceObserverAndroid::GetInstance()->AddObserver(this);
-#elif BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS) && BUILDFLAG(USE_BLINK)
-  ui::InputDeviceObserverIOS::GetInstance()->AddObserver(this);
 #endif
 }
 
 SlowWebPreferenceCache::~SlowWebPreferenceCache() {
-#if BUILDFLAG(IS_WIN)
-  ui::InputDeviceObserverWin::GetInstance()->RemoveObserver(this);
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   ui::DeviceDataManager::GetInstance()->RemoveObserver(this);
-#elif BUILDFLAG(IS_ANDROID)
-  ui::InputDeviceObserverAndroid::GetInstance()->RemoveObserver(this);
-#elif BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS) && BUILDFLAG(USE_BLINK)
-  ui::InputDeviceObserverIOS::GetInstance()->RemoveObserver(this);
 #endif
 }
 
@@ -109,11 +90,6 @@ void SlowWebPreferenceCache::Load(blink::web_pref::WebPreferences* prefs) {
   SET_FROM_CACHE(prefs, pointer_events_max_touch_points);
   SET_FROM_CACHE(prefs, number_of_cpu_cores);
 
-#if BUILDFLAG(IS_ANDROID)
-  SET_FROM_CACHE(prefs, video_fullscreen_orientation_lock_enabled);
-  SET_FROM_CACHE(prefs, video_rotate_to_fullscreen_enabled);
-#endif
-
 #undef SET_FROM_CACHE
 }
 
@@ -143,12 +119,6 @@ bool SlowWebPreferenceCache::Update() {
   blink::mojom::HoverType prev_primary_hover_type = primary_hover_type_;
   int prev_pointer_events_max_touch_points = pointer_events_max_touch_points_;
   int prev_number_of_cpu_cores = number_of_cpu_cores_;
-#if BUILDFLAG(IS_ANDROID)
-  bool prev_video_fullscreen_orientation_lock_enabled =
-      video_fullscreen_orientation_lock_enabled_;
-  bool prev_video_rotate_to_fullscreen_enabled =
-      video_rotate_to_fullscreen_enabled_;
-#endif  // BUILDFLAG(IS_ANDROID)
 
   is_initialized_ = true;
 
@@ -159,9 +129,6 @@ bool SlowWebPreferenceCache::Update() {
   // Otherwise default is disabled.
   std::string touch_enabled_default_switch =
       switches::kTouchEventFeatureDetectionDisabled;
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  touch_enabled_default_switch = switches::kTouchEventFeatureDetectionEnabled;
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   const std::string touch_enabled_switch =
       command_line.HasSwitch(switches::kTouchEventFeatureDetection)
           ? command_line.GetSwitchValueASCII(
@@ -206,19 +173,6 @@ bool SlowWebPreferenceCache::Update() {
   base::UmaHistogramEnumeration("Input.PointerTypesAll", all_pointer_types);
   base::UmaHistogramEnumeration("Input.PointerTypePrimary", primary_pointer);
 
-#if BUILDFLAG(IS_ANDROID)
-  const bool device_is_phone =
-      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_PHONE;
-  video_fullscreen_orientation_lock_enabled_ = device_is_phone;
-  video_rotate_to_fullscreen_enabled_ = device_is_phone;
-  if (video_fullscreen_orientation_lock_enabled_ !=
-          prev_video_fullscreen_orientation_lock_enabled ||
-      video_rotate_to_fullscreen_enabled_ !=
-          prev_video_rotate_to_fullscreen_enabled) {
-    return true;
-  }
-#endif
-
   return touch_event_feature_detection_enabled_ !=
              prev_touch_event_feature_detection_enabled ||
          available_pointer_types_ != prev_available_pointer_types ||
@@ -232,13 +186,6 @@ bool SlowWebPreferenceCache::Update() {
 
 // static
 std::pair<int, int> SlowWebPreferenceCache::GetAvailablePointerAndHoverTypes() {
-  // On Windows we have to temporarily allow blocking calls since
-  // ui::GetAvailablePointerAndHoverTypes needs to call some in order to
-  // figure out tablet device details in base::win::IsDeviceUsedAsATablet,
-  // see https://crbug.com/1262162.
-#if BUILDFLAG(IS_WIN)
-  base::ScopedAllowBlocking scoped_allow_blocking;
-#endif
   return ui::GetAvailablePointerAndHoverTypes();
 }
 

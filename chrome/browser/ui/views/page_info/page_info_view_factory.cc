@@ -17,7 +17,6 @@
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
 #include "chrome/browser/ui/views/page_info/page_info_cookies_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_main_view.h"
-#include "chrome/browser/ui/views/page_info/page_info_merchant_trust_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_navigation_handler.h"
 #include "chrome/browser/ui/views/page_info/page_info_permission_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_security_content_view.h"
@@ -119,26 +118,16 @@ std::unique_ptr<views::View> PageInfoViewFactory::CreateLabelWrapper() {
 PageInfoViewFactory::PageInfoViewFactory(
     PageInfo* presenter,
     ChromePageInfoUiDelegate* ui_delegate,
-    PageInfoNavigationHandler* navigation_handler,
-    bool allow_extended_site_info)
+    PageInfoNavigationHandler* navigation_handler)
     : presenter_(presenter),
       ui_delegate_(ui_delegate),
-      navigation_handler_(navigation_handler),
-      allow_extended_site_info_(allow_extended_site_info) {}
-
-std::unique_ptr<views::View> PageInfoViewFactory::CreatePageView(
-    std::u16string title,
-    std::unique_ptr<views::View> content_view) {
-  return std::make_unique<PageInfoSubpageView>(
-      CreateSubpageHeader(title, presenter_->GetSubjectNameForDisplay()),
-      std::move(content_view));
-}
+      navigation_handler_(navigation_handler) {}
 
 std::unique_ptr<views::View> PageInfoViewFactory::CreateMainPageView(
     base::OnceClosure initialized_callback) {
-  return std::make_unique<PageInfoMainView>(
-      presenter_, ui_delegate_, navigation_handler_,
-      std::move(initialized_callback), allow_extended_site_info_);
+  return std::make_unique<PageInfoMainView>(presenter_, ui_delegate_,
+                                            navigation_handler_,
+                                            std::move(initialized_callback));
 }
 
 std::unique_ptr<views::View> PageInfoViewFactory::CreateSecurityPageView() {
@@ -166,15 +155,6 @@ std::unique_ptr<views::View> PageInfoViewFactory::CreateCookiesPageView() {
           l10n_util::GetStringUTF16(IDS_PAGE_INFO_COOKIES_HEADER),
           presenter_->GetSubjectNameForDisplay()),
       std::make_unique<PageInfoCookiesContentView>(presenter_));
-}
-
-std::unique_ptr<views::View>
-PageInfoViewFactory::CreateMerchantTrustPageView() {
-  return std::make_unique<PageInfoSubpageView>(
-      CreateSubpageHeader(
-          l10n_util::GetStringUTF16(IDS_PAGE_INFO_MERCHANT_TRUST_HEADER),
-          presenter_->GetSubjectNameForDisplay()),
-      std::make_unique<PageInfoMerchantTrustContentView>());
 }
 
 std::unique_ptr<views::View> PageInfoViewFactory::CreateSubpageHeader(
@@ -381,17 +361,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
                          ? vector_icons::kDownloadIcon
                          : vector_icons::kFileDownloadChromeRefreshOldIcon);
       break;
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
-    case ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER:
-      icon = show_blocked_badge
-                 ? &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kSyncSavedLocallyOffIcon
-                         : vector_icons::kSyncSavedLocallyOffOldIcon)
-                 : &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kSyncSavedLocallyIcon
-                         : vector_icons::kSyncSavedLocallyOldIcon);
-      break;
-#endif
     case ContentSettingsType::MIDI_SYSEX:
       icon = show_blocked_badge
                  ? &(features::IsRoundedIconsEnabled()
@@ -409,15 +378,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
                  : &(features::IsRoundedIconsEnabled()
                          ? vector_icons::kSyncIcon
                          : vector_icons::kSyncChromeRefreshOldIcon);
-      break;
-    case ContentSettingsType::ADS:
-      icon = show_blocked_badge
-                 ? &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kAdOffIcon
-                         : vector_icons::kAdsOffChromeRefreshOldIcon)
-                 : &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kAdIcon
-                         : vector_icons::kAdsChromeRefreshOldIcon);
       break;
     case ContentSettingsType::SOUND:
       icon = show_blocked_badge
@@ -444,24 +404,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
                  : &(features::IsRoundedIconsEnabled()
                          ? vector_icons::kSensorsIcon
                          : vector_icons::kSensorsChromeRefreshOldIcon);
-      break;
-    case ContentSettingsType::USB_GUARD:
-      icon = show_blocked_badge
-                 ? &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kUsbOffIcon
-                         : vector_icons::kUsbOffChromeRefreshOldIcon)
-                 : &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kUsbIcon
-                         : vector_icons::kUsbChromeRefreshOldIcon);
-      break;
-    case ContentSettingsType::SERIAL_GUARD:
-      icon = show_blocked_badge
-                 ? &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kDeveloperBoardOffIcon
-                         : vector_icons::kSerialPortOffChromeRefreshOldIcon)
-                 : &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kDeveloperBoardIcon
-                         : vector_icons::kSerialPortChromeRefreshOldIcon);
       break;
     case ContentSettingsType::BLUETOOTH_GUARD:
       icon = show_blocked_badge
@@ -534,15 +476,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
                          ? vector_icons::kFontDownloadIcon
                          : vector_icons::kFontDownloadChromeRefreshOldIcon);
       break;
-    case ContentSettingsType::HID_GUARD:
-      icon = show_blocked_badge
-                 ? &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kVideogameAssetOffIcon
-                         : vector_icons::kVideogameAssetOffChromeRefreshOldIcon)
-                 : &(features::IsRoundedIconsEnabled()
-                         ? vector_icons::kVideogameAssetIcon
-                         : vector_icons::kVideogameAssetChromeRefreshOldIcon);
-      break;
     case ContentSettingsType::IDLE_DETECTION:
       icon = show_blocked_badge ? &(features::IsRoundedIconsEnabled()
                                         ? vector_icons::kDevicesOffIcon
@@ -584,12 +517,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
                  : &(features::IsRoundedIconsEnabled()
                          ? vector_icons::kTouchpadMouseIcon
                          : vector_icons::kTouchpadMouseOldIcon);
-      break;
-    case ContentSettingsType::WEB_APP_INSTALLATION:
-      icon = show_blocked_badge ? &vector_icons::kInstallDesktopOffCustomIcon
-                                : &(features::IsRoundedIconsEnabled()
-                                        ? vector_icons::kInstallDesktopIcon
-                                        : vector_icons::kInstallDesktopOldIcon);
       break;
     case ContentSettingsType::LOCAL_NETWORK:
       icon = show_blocked_badge ? &(features::IsRoundedIconsEnabled()
@@ -679,11 +606,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
                    ? vector_icons::kDownload2FilledIcon
                    : vector_icons::kFileDownloadOldIcon);
       break;
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
-    case ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER:
-      icon = &vector_icons::kProtectedContentCustomIcon;
-      break;
-#endif
     case ContentSettingsType::MIDI_SYSEX:
       icon = &(features::IsRoundedIconsEnabled() ? vector_icons::kPianoIcon
                                                  : vector_icons::kMidiOldIcon);
@@ -691,10 +613,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
     case ContentSettingsType::BACKGROUND_SYNC:
       icon = &(features::IsRoundedIconsEnabled() ? vector_icons::kSyncIcon
                                                  : vector_icons::kSyncOldIcon);
-      break;
-    case ContentSettingsType::ADS:
-      icon = &(features::IsRoundedIconsEnabled() ? vector_icons::kAdIcon
-                                                 : vector_icons::kAdsOldIcon);
       break;
     case ContentSettingsType::SOUND:
       icon = &(features::IsRoundedIconsEnabled()
@@ -710,15 +628,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
       icon =
           &(features::IsRoundedIconsEnabled() ? vector_icons::kSensorsIcon
                                               : vector_icons::kSensorsOldIcon);
-      break;
-    case ContentSettingsType::USB_GUARD:
-      icon = &(features::IsRoundedIconsEnabled() ? vector_icons::kUsbIcon
-                                                 : vector_icons::kUsbOldIcon);
-      break;
-    case ContentSettingsType::SERIAL_GUARD:
-      icon = &(features::IsRoundedIconsEnabled()
-                   ? vector_icons::kDeveloperBoardIcon
-                   : vector_icons::kSerialPortOldIcon);
       break;
     case ContentSettingsType::BLUETOOTH_GUARD:
       icon = &(features::IsRoundedIconsEnabled()
@@ -754,11 +663,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
       icon = &(features::IsRoundedIconsEnabled()
                    ? vector_icons::kFontDownloadIcon
                    : vector_icons::kFontDownloadOldIcon);
-      break;
-    case ContentSettingsType::HID_GUARD:
-      icon = &(features::IsRoundedIconsEnabled()
-                   ? vector_icons::kVideogameAssetFilledIcon
-                   : vector_icons::kVideogameAssetOldIcon);
       break;
     case ContentSettingsType::IDLE_DETECTION:
       icon =
@@ -811,51 +715,6 @@ const ui::ImageModel PageInfoViewFactory::GetPermissionIcon(
 }
 
 // static
-const ui::ImageModel PageInfoViewFactory::GetChosenObjectIcon(
-    const PageInfoUI::ChosenObjectInfo& object,
-    bool deleted) {
-  // The permissions data for device APIs will always appear even if the device
-  // is not currently conncted to the system.
-  // TODO(crbug.com/40672237): Check the connected status of devices and
-  // change the icon to one that reflects that status.
-  const gfx::VectorIcon* icon = &gfx::VectorIcon::EmptyIcon();
-  switch (object.ui_info->content_settings_type) {
-    case ContentSettingsType::USB_CHOOSER_DATA:
-      icon = &(features::IsRoundedIconsEnabled() ? vector_icons::kUsbIcon
-                                                 : vector_icons::kUsbOldIcon);
-      break;
-    case ContentSettingsType::SERIAL_CHOOSER_DATA:
-      icon = &(features::IsRoundedIconsEnabled()
-                   ? vector_icons::kDeveloperBoardIcon
-                   : vector_icons::kSerialPortOldIcon);
-      break;
-    case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-      icon = &(features::IsRoundedIconsEnabled()
-                   ? vector_icons::kBluetoothIcon
-                   : vector_icons::kBluetoothOldIcon);
-      break;
-    case ContentSettingsType::HID_CHOOSER_DATA:
-      icon = &(features::IsRoundedIconsEnabled()
-                   ? vector_icons::kVideogameAssetFilledIcon
-                   : vector_icons::kVideogameAssetOldIcon);
-      break;
-    case ContentSettingsType::SMART_CARD_DATA:
-      icon = &(features::IsRoundedIconsEnabled()
-                   ? vector_icons::kSmartCardReaderIcon
-                   : vector_icons::kSmartCardReaderOldIcon);
-      break;
-    default:
-      // All other content settings types do not represent chosen object
-      // permissions.
-      NOTREACHED();
-  }
-
-  return ui::ImageModel::FromVectorIcon(
-      *icon, ui::kColorIcon, GetIconSize(),
-      deleted ? &vector_icons::kBlockedBadgeCustomIcon : nullptr);
-}
-
-// static
 const ui::ImageModel PageInfoViewFactory::GetSiteSettingsIcon() {
   return GetImageModel(features::IsRoundedIconsEnabled()
                            ? vector_icons::kSettingsIcon
@@ -889,16 +748,6 @@ const ui::ImageModel PageInfoViewFactory::GetOpenSubpageIcon() {
           ? vector_icons::kKeyboardArrowRightFlippableIcon
           : vector_icons::kSubmenuArrowChromeRefreshOldIcon,
       ui::kColorIcon, kIconSize);
-}
-
-// static
-const gfx::VectorIcon& PageInfoViewFactory::GetAboutThisSiteVectorIcon() {
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  return vector_icons::kPageInsightsIcon;
-#else
-  return features::IsRoundedIconsEnabled() ? views::kInfoIcon
-                                           : views::kInfoChromeRefreshOldIcon;
-#endif  // !BUILDFLAG(GOOGLE_CHROME_BRANDING)
 }
 
 // static

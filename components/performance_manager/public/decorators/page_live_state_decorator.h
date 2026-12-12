@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_PERFORMANCE_MANAGER_PUBLIC_DECORATORS_PAGE_LIVE_STATE_DECORATOR_H_
 #define COMPONENTS_PERFORMANCE_MANAGER_PUBLIC_DECORATORS_PAGE_LIVE_STATE_DECORATOR_H_
 
-#include <iosfwd>
-
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
@@ -15,7 +13,6 @@
 #include "components/performance_manager/public/graph/graph_registered.h"
 #include "components/performance_manager/public/graph/node_data_describer.h"
 #include "components/performance_manager/public/graph/page_node.h"
-#include "content/public/browser/web_contents_capability_type.h"
 
 namespace content {
 class WebContents;
@@ -25,14 +22,6 @@ namespace performance_manager {
 
 class PageNode;
 class PageLiveStateObserver;
-
-enum class GlicActuationState {
-  kNone,
-  kActuatingOnBackgroundTab,
-  kActuatingOnVisibleTab,
-};
-
-std::ostream& operator<<(std::ostream& os, GlicActuationState state);
 
 // Used to record some live state information about the PageNode.
 // All the functions that take a WebContents* as a parameter should only be
@@ -69,12 +58,6 @@ class PageLiveStateDecorator
   // Returns whether `observer` is observing all PageNodes.
   static bool HasAllPageObserver(PageLiveStateObserver* observer);
 
-  // Must be called when the capability types used by `contents` change.
-  static void OnCapabilityTypesChanged(
-      content::WebContents* contents,
-      content::WebContentsCapabilityType capability_type,
-      bool used);
-
   // Functions that should be called by a MediaStreamCaptureIndicator::Observer.
   static void OnIsCapturingVideoChanged(content::WebContents* contents,
                                         bool is_capturing_video);
@@ -107,19 +90,8 @@ class PageLiveStateDecorator
   static void SetIsDevToolsOpen(content::WebContents* contents,
                                 bool is_dev_tools_open);
 
-  static void SetGlicActuationState(content::WebContents* contents,
-                                    GlicActuationState glic_actuation_state);
-
-  static void SetIsGlicPinnedToVisibleInstance(
-      content::WebContents* contents,
-      bool is_glic_pinned_to_visible_instance);
-
   // Convenience functions to look up the given properties from the
   // PageLiveStateDecorator::Data for the given `contents`.
-  static bool IsConnectedToUSBDevice(content::WebContents* contents);
-  static bool IsConnectedToBluetoothDevice(content::WebContents* contents);
-  static bool IsConnectedToHidDevice(content::WebContents* contents);
-  static bool IsConnectedToSerialPort(content::WebContents* contents);
   static bool IsCapturingVideo(content::WebContents* contents);
   static bool IsCapturingAudio(content::WebContents* contents);
   static bool IsBeingMirrored(content::WebContents* contents);
@@ -130,9 +102,6 @@ class PageLiveStateDecorator
   static bool IsActiveTab(content::WebContents* contents);
   static bool IsPinnedTab(content::WebContents* contents);
   static bool IsDevToolsOpen(content::WebContents* contents);
-  static GlicActuationState GetGlicActuationState(
-      content::WebContents* contents);
-  static bool IsGlicPinnedToVisibleInstance(content::WebContents* contents);
   static bool UpdatedTitleOrFaviconInBackground(content::WebContents* contents);
 
  private:
@@ -169,10 +138,6 @@ class PageLiveStateDecorator::Data {
   void AddObserver(PageLiveStateObserver* observer);
   void RemoveObserver(PageLiveStateObserver* observer);
 
-  virtual bool IsConnectedToUSBDevice() const = 0;
-  virtual bool IsConnectedToBluetoothDevice() const = 0;
-  virtual bool IsConnectedToHidDevice() const = 0;
-  virtual bool IsConnectedToSerialPort() const = 0;
   virtual bool IsCapturingVideo() const = 0;
   virtual bool IsCapturingAudio() const = 0;
   virtual bool IsBeingMirrored() const = 0;
@@ -183,17 +148,11 @@ class PageLiveStateDecorator::Data {
   virtual bool IsActiveTab() const = 0;
   virtual bool IsPinnedTab() const = 0;
   virtual bool IsDevToolsOpen() const = 0;
-  virtual GlicActuationState GetGlicActuationState() const = 0;
-  virtual bool IsGlicPinnedToVisibleInstance() const = 0;
   virtual bool UpdatedTitleOrFaviconInBackground() const = 0;
 
   static const Data* FromPageNode(const PageNode* page_node);
   static Data* GetOrCreateForPageNode(const PageNode* page_node);
 
-  virtual void SetIsConnectedToUSBDeviceForTesting(bool value) = 0;
-  virtual void SetIsConnectedToBluetoothDeviceForTesting(bool value) = 0;
-  virtual void SetIsConnectedToHidDeviceForTesting(bool value) = 0;
-  virtual void SetIsConnectedToSerialPortForTesting(bool value) = 0;
   virtual void SetIsCapturingVideoForTesting(bool value) = 0;
   virtual void SetIsCapturingAudioForTesting(bool value) = 0;
   virtual void SetIsBeingMirroredForTesting(bool value) = 0;
@@ -204,8 +163,6 @@ class PageLiveStateDecorator::Data {
   virtual void SetIsActiveTabForTesting(bool value) = 0;
   virtual void SetIsPinnedTabForTesting(bool value) = 0;
   virtual void SetIsDevToolsOpenForTesting(bool value) = 0;
-  virtual void SetGlicActuationStateForTesting(GlicActuationState value) = 0;
-  virtual void SetIsGlicPinnedToVisibleInstanceForTesting(bool value) = 0;
   virtual void SetUpdatedTitleOrFaviconInBackgroundForTesting(bool value) = 0;
 
  protected:
@@ -222,11 +179,6 @@ class PageLiveStateObserver : public base::CheckedObserver {
   PageLiveStateObserver(const PageLiveStateObserver& other) = delete;
   PageLiveStateObserver& operator=(const PageLiveStateObserver&) = delete;
 
-  virtual void OnIsConnectedToUSBDeviceChanged(const PageNode* page_node) {}
-  virtual void OnIsConnectedToBluetoothDeviceChanged(
-      const PageNode* page_node) {}
-  virtual void OnIsConnectedToHidDeviceChanged(const PageNode* page_node) {}
-  virtual void OnIsConnectedToSerialPortChanged(const PageNode* page_node) {}
   virtual void OnIsCapturingVideoChanged(const PageNode* page_node) {}
   virtual void OnIsCapturingAudioChanged(const PageNode* page_node) {}
   virtual void OnIsBeingMirroredChanged(const PageNode* page_node) {}
@@ -236,10 +188,6 @@ class PageLiveStateObserver : public base::CheckedObserver {
   virtual void OnIsActiveTabChanged(const PageNode* page_node) {}
   virtual void OnIsPinnedTabChanged(const PageNode* page_node) {}
   virtual void OnIsDevToolsOpenChanged(const PageNode* page_node) {}
-  virtual void OnGlicActuationStateChanged(const PageNode* page_node,
-                                           GlicActuationState previous_state) {}
-  virtual void OnIsGlicPinnedToVisibleInstanceChanged(
-      const PageNode* page_node) {}
   virtual void OnUpdatedTitleOrFaviconInBackgroundChanged(
       const PageNode* page_node) {}
 };

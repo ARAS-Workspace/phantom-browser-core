@@ -7,7 +7,6 @@
 
 #include "build/build_config.h"
 #include "content/common/content_export.h"
-#include "services/network/public/cpp/network_service_buildflags.h"
 #include "services/network/public/mojom/network_context_client.mojom.h"
 
 namespace content {
@@ -30,22 +29,6 @@ class CONTENT_EXPORT NetworkContextClientBase
   void OnCanSendReportingReports(
       const std::vector<url::Origin>& origins,
       OnCanSendReportingReportsCallback callback) override;
-  void OnCanSendDomainReliabilityUpload(
-      const url::Origin& origin,
-      OnCanSendDomainReliabilityUploadCallback callback) override;
-#if BUILDFLAG(IS_ANDROID)
-  void OnGenerateHttpNegotiateAuthToken(
-      const std::string& server_auth_token,
-      bool can_delegate,
-      const std::string& auth_negotiate_android_account_type,
-      const std::string& spn,
-      OnGenerateHttpNegotiateAuthTokenCallback callback) override;
-#endif
-#if BUILDFLAG(IS_CT_SUPPORTED)
-  void OnCanSendSCTAuditingReport(
-      OnCanSendSCTAuditingReportCallback callback) override;
-  void OnNewSCTAuditingReportSent() override;
-#endif
 };
 
 }  // namespace content

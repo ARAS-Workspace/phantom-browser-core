@@ -23,8 +23,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "components/supervised_user/core/common/buildflags.h"
-#include "components/supervised_user/core/common/features.h"
 #include "content/public/browser/browser_context.h"
 #include "extensions/browser/api/extensions_api_client.h"
 #include "extensions/browser/api/management/management_api_constants.h"
@@ -37,14 +35,12 @@
 #include "extensions/browser/management_policy.h"
 #include "extensions/browser/manifest_v2_handler.h"
 #include "extensions/browser/requirements_checker.h"
-#include "extensions/browser/supervised_user_extensions_delegate.h"
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/management.h"
 #include "extensions/common/error_utils.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
-#include "extensions/common/extension_urls.h"
 #include "extensions/common/icons/extension_icon_set.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_handlers/description_info.h"
@@ -89,11 +85,7 @@ bool ShouldExposeViaManagementAPI(const Extension& extension) {
 
 // Utility function to make the code below less ifdef-y.
 bool IsRunningOnAndroid() {
-#if BUILDFLAG(IS_ANDROID)
-  return true;
-#else
   return false;
-#endif
 }
 
 std::vector<std::string> CreateWarningsList(const Extension* extension) {
@@ -452,25 +444,6 @@ ExtensionFunction::ResponseAction ManagementSetEnabledFunction::Run() {
     return RespondNow(NoArguments());
   }
 
-  if (IsSupervisedExtensionApprovalFlowRequired(target_extension)) {
-    // Either ask for parent permission or notify the child that their parent
-    // has disabled this action.
-    auto approval_callback = base::BindOnce(
-        &ManagementSetEnabledFunction::OnSupervisedExtensionApprovalDone, this);
-    AddRef();  // Matched in OnSupervisedExtensionApprovalDone().
-
-    SupervisedUserExtensionsDelegate* supervised_user_extensions_delegate =
-        ManagementAPI::GetFactoryInstance()
-            ->Get(browser_context())
-            ->GetSupervisedUserExtensionsDelegate();
-    CHECK(supervised_user_extensions_delegate)
-        << "Implied by IsSupervisedExtensionApprovalFlowRequired";
-    supervised_user_extensions_delegate->RequestToEnableExtensionOrShowError(
-        *target_extension, GetSenderWebContents(),
-        std::move(approval_callback));
-    return RespondLater();
-  }
-
   // Disable extension.
   if (!should_enable) {
     const ManagementAPIDelegate* delegate = ManagementAPI::GetFactoryInstance()
@@ -615,81 +588,6 @@ bool ManagementSetEnabledFunction::HasUnsupportedRequirements(
       extension_id, disable_reason::DISABLE_UNSUPPORTED_REQUIREMENT);
 }
 
-bool ManagementSetEnabledFunction::IsSupervisedExtensionApprovalFlowRequired(
-    const Extension* target_extension) const {
-  SupervisedUserExtensionsDelegate* supervised_user_extensions_delegate =
-      ManagementAPI::GetFactoryInstance()
-          ->Get(browser_context())
-          ->GetSupervisedUserExtensionsDelegate();
-
-  if (!supervised_user_extensions_delegate) {
-    return false;
-  }
-  if (!supervised_user_extensions_delegate->IsChild()) {
-    return false;
-  }
-  // Don't prompt the user if the extension has unsupported requirements.
-  // TODO(crbug.com/40127008): If OnRequirementsChecked() passes, the extension
-  // will enable, bypassing parent approval.
-  if (HasUnsupportedRequirements(extension_id_)) {
-    return false;
-  }
-  // Only ask for parent approval if the extension still requires
-  // approval.
-  if (supervised_user_extensions_delegate->IsExtensionAllowedByParent(
-          *target_extension)) {
-    return false;
-  }
-  return true;
-}
-
-void ManagementSetEnabledFunction::OnSupervisedExtensionApprovalDone(
-    SupervisedExtensionApprovalResult result) {
-  // TODO(crbug.com/1320442): Investigate whether ENABLE_SUPERVISED_USERS can
-  // be ported to //extensions.
-  switch (result) {
-    case SupervisedExtensionApprovalResult::kApproved: {
-      // Grant parent approval.
-      extensions::SupervisedUserExtensionsDelegate*
-          supervised_user_extensions_delegate =
-              extensions::ManagementAPI::GetFactoryInstance()
-                  ->Get(browser_context())
-                  ->GetSupervisedUserExtensionsDelegate();
-      CHECK(supervised_user_extensions_delegate);
-      auto* registry = ExtensionRegistry::Get(browser_context());
-      const Extension* extension =
-          registry->GetInstalledExtension(extension_id_);
-      CHECK(extension);
-      supervised_user_extensions_delegate->AddExtensionApproval(*extension);
-
-      const ManagementAPIDelegate* delegate =
-          ManagementAPI::GetFactoryInstance()
-              ->Get(browser_context())
-              ->GetDelegate();
-      delegate->EnableExtension(browser_context(), extension_id_);
-      Respond(NoArguments());
-      break;
-    }
-
-    case SupervisedExtensionApprovalResult::kCanceled: {
-      Respond(Error(keys::kUserDidNotReEnableError));
-      break;
-    }
-
-    case SupervisedExtensionApprovalResult::kFailed: {
-      Respond(Error(keys::kParentPermissionFailedError));
-      break;
-    }
-
-    case SupervisedExtensionApprovalResult::kBlocked: {
-      Respond(Error(keys::kUserCantModifyError, extension_id_));
-      break;
-    }
-  }
-  // Matches the AddRef in Run().
-  Release();
-}
-
 const Extension* ManagementSetEnabledFunction::GetExtension() {
   return ExtensionRegistry::Get(browser_context())
       ->GetExtensionById(extension_id_, ExtensionRegistry::EVERYTHING);
@@ -731,10 +629,8 @@ ExtensionFunction::ResponseAction ManagementUninstallFunctionBase::Uninstall(
     return RespondNow(Error(keys::kUserCantModifyError, target_extension_id_));
   }
 
-  // A null extension() should only happen if the call is coming from WebUI or
-  // the new Webstore which is a webpage the management API is exposed on.
-  DCHECK(extension() || source_context_type() == mojom::ContextType::kWebUi ||
-         extension_urls::IsWebstoreDomain(source_url()));
+  // A null extension() should only happen if the call is coming from WebUI.
+  DCHECK(extension() || source_context_type() == mojom::ContextType::kWebUi);
 
   bool self_uninstall = extension() && extension_id() == target_extension_id_;
   // We need to show a dialog for any extension uninstalling another extension.
@@ -973,58 +869,8 @@ ManagementGenerateAppForLinkFunction::ManagementGenerateAppForLinkFunction() =
 ManagementGenerateAppForLinkFunction::~ManagementGenerateAppForLinkFunction() =
     default;
 
-void ManagementGenerateAppForLinkFunction::FinishCreateWebApp(
-    const std::string& web_app_id,
-    bool install_success) {
-  if (install_success) {
-    Respond(ArgumentList(management::GenerateAppForLink::Results::Create(
-        app_for_link_delegate_->CreateExtensionInfoFromWebApp(
-            web_app_id, browser_context()))));
-  } else {
-    Respond(Error(keys::kGenerateAppForLinkInstallError));
-  }
-  Release();  // Balanced in Run().
-}
-
 ExtensionFunction::ResponseAction ManagementGenerateAppForLinkFunction::Run() {
-  if (IsRunningOnAndroid()) {
-    return RespondNow(Error(keys::kGenerateAppForLinkNotSupported));
-  }
-
-  if (ExtensionsBrowserClient::Get()->IsRunningInForcedAppMode()) {
-    return RespondNow(Error(keys::kNotAllowedInKioskError));
-  }
-
-  if (!user_gesture()) {
-    return RespondNow(Error(keys::kGestureNeededForGenerateAppForLinkError));
-  }
-
-  std::optional<management::GenerateAppForLink::Params> params =
-      management::GenerateAppForLink::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  GURL launch_url(params->url);
-  if (!launch_url.is_valid() || !launch_url.SchemeIsHTTPOrHTTPS()) {
-    return RespondNow(Error(
-        ErrorUtils::FormatErrorMessage(keys::kInvalidURLError, params->url)));
-  }
-
-  if (params->title.empty()) {
-    return RespondNow(Error(keys::kEmptyTitleError));
-  }
-
-  app_for_link_delegate_ =
-      ManagementAPI::GetFactoryInstance()
-          ->Get(browser_context())
-          ->GetDelegate()
-          ->GenerateAppForLinkFunctionDelegate(this, browser_context(),
-                                               params->title, launch_url);
-
-  // Matched with a Release() in FinishCreateWebApp().
-  AddRef();
-
-  // Response is sent async in FinishCreateWebApp().
-  return RespondLater();
+  return RespondNow(Error(keys::kGenerateAppForLinkNotSupported));
 }
 
 ManagementInstallReplacementWebAppFunction::
@@ -1049,44 +895,7 @@ ManagementInstallReplacementWebAppFunction::Run() {
         Error(keys::kGestureNeededForInstallReplacementWebAppError));
   }
 
-  DCHECK(ReplacementAppsInfo::HasReplacementWebApp(extension()));
-  const GURL& web_app_url =
-      ReplacementAppsInfo::GetReplacementWebApp(extension());
-
-  DCHECK(web_app_url.is_valid());
-  DCHECK(web_app_url.SchemeIs(url::kHttpsScheme));
-
-  auto* api_delegate = ManagementAPI::GetFactoryInstance()
-                           ->Get(browser_context())
-                           ->GetDelegate();
-  if (!api_delegate->CanContextInstallWebApps(browser_context())) {
-    return RespondNow(
-        Error(keys::kInstallReplacementWebAppInvalidContextError));
-  }
-
-  // Adds a ref-count.
-  api_delegate->InstallOrLaunchReplacementWebApp(
-      browser_context(), web_app_url,
-      base::BindOnce(
-          &ManagementInstallReplacementWebAppFunction::FinishResponse, this));
-
-  // Response is sent async in FinishResponse().
-  return RespondLater();
-}
-
-void ManagementInstallReplacementWebAppFunction::FinishResponse(
-    ManagementAPIDelegate::InstallOrLaunchWebAppResult result) {
-  switch (result) {
-    case ManagementAPIDelegate::InstallOrLaunchWebAppResult::kSuccess:
-      Respond(NoArguments());
-      break;
-    case ManagementAPIDelegate::InstallOrLaunchWebAppResult::kInvalidWebApp:
-      Respond(Error(keys::kInstallReplacementWebAppInvalidWebAppError));
-      break;
-    case ManagementAPIDelegate::InstallOrLaunchWebAppResult::kUnknownError:
-      Respond(Error(keys::kGenerateAppForLinkInstallError));
-      break;
-  }
+  return RespondNow(Error(keys::kInstallReplacementWebAppInvalidContextError));
 }
 
 ManagementEventRouter::ManagementEventRouter(content::BrowserContext* context)
@@ -1150,10 +959,7 @@ void ManagementEventRouter::BroadcastEvent(
 
 ManagementAPI::ManagementAPI(content::BrowserContext* context)
     : browser_context_(context),
-      delegate_(ExtensionsAPIClient::Get()->CreateManagementAPIDelegate()),
-      supervised_user_extensions_delegate_(
-          ExtensionsAPIClient::Get()->CreateSupervisedUserExtensionsDelegate(
-              browser_context_)) {
+      delegate_(ExtensionsAPIClient::Get()->CreateManagementAPIDelegate()) {
   EventRouter* event_router = EventRouter::Get(browser_context_);
   event_router->RegisterObserver(this, management::OnInstalled::kEventName);
   event_router->RegisterObserver(this, management::OnUninstalled::kEventName);
@@ -1164,9 +970,6 @@ ManagementAPI::ManagementAPI(content::BrowserContext* context)
 ManagementAPI::~ManagementAPI() = default;
 
 void ManagementAPI::Shutdown() {
-  // Ensure that SupervisedUserExtensionsDelegate is released prior to
-  // destruction to release the raw pointer to browser_context_.
-  supervised_user_extensions_delegate_.reset();
   EventRouter::Get(browser_context_)->UnregisterObserver(this);
 }
 

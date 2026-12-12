@@ -30,7 +30,7 @@
 #include "partition_alloc/partition_alloc_config.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #include "base/files/file_descriptor_watcher_posix.h"
 #endif
 
@@ -167,7 +167,7 @@ bool WorkerThread::Start(
   CheckedAutoLock auto_lock(thread_lock_);
   DCHECK(thread_handle_.is_null());
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   DCHECK(io_thread_task_runner);
   io_thread_task_runner_ = std::move(io_thread_task_runner);
 #endif
@@ -305,7 +305,7 @@ bool WorkerThread::ShouldExit() const {
 }
 
 void WorkerThread::ThreadMain() {
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   DCHECK(io_thread_task_runner_);
   FileDescriptorWatcher file_descriptor_watcher(io_thread_task_runner_);
 #endif
@@ -321,14 +321,6 @@ void WorkerThread::ThreadMain() {
       case ThreadLabel::DEDICATED:
         RunBackgroundDedicatedWorker();
         return;
-#if BUILDFLAG(IS_WIN)
-      case ThreadLabel::SHARED_COM:
-        RunBackgroundSharedCOMWorker();
-        return;
-      case ThreadLabel::DEDICATED_COM:
-        RunBackgroundDedicatedCOMWorker();
-        return;
-#endif  // BUILDFLAG(IS_WIN)
     }
   }
 
@@ -342,14 +334,6 @@ void WorkerThread::ThreadMain() {
     case ThreadLabel::DEDICATED:
       RunDedicatedWorker();
       return;
-#if BUILDFLAG(IS_WIN)
-    case ThreadLabel::SHARED_COM:
-      RunSharedCOMWorker();
-      return;
-    case ThreadLabel::DEDICATED_COM:
-      RunDedicatedCOMWorker();
-      return;
-#endif  // BUILDFLAG(IS_WIN)
   }
 }
 
@@ -382,28 +366,6 @@ NOINLINE void WorkerThread::RunBackgroundDedicatedWorker() {
   RunWorker();
   NO_CODE_FOLDING();
 }
-
-#if BUILDFLAG(IS_WIN)
-NOINLINE void WorkerThread::RunSharedCOMWorker() {
-  RunWorker();
-  NO_CODE_FOLDING();
-}
-
-NOINLINE void WorkerThread::RunBackgroundSharedCOMWorker() {
-  RunWorker();
-  NO_CODE_FOLDING();
-}
-
-NOINLINE void WorkerThread::RunDedicatedCOMWorker() {
-  RunWorker();
-  NO_CODE_FOLDING();
-}
-
-NOINLINE void WorkerThread::RunBackgroundDedicatedCOMWorker() {
-  RunWorker();
-  NO_CODE_FOLDING();
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 void WorkerThread::RunWorker() {
   DCHECK_EQ(self_, this);

@@ -17,53 +17,36 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/types/pass_key.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/feature_engagement/tracker_factory.h"
-#include "chrome/browser/global_features.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/webui/user_education_internals/user_education_internals.mojom-forward.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
-#include "chrome/common/webui_url_constants.h"
 #include "components/feature_engagement/public/feature_list.h"
 #include "components/feature_engagement/public/tracker.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
 #include "components/user_education/common/feature_promo/feature_promo_registry.h"
 #include "components/user_education/common/feature_promo/feature_promo_result.h"
 #include "components/user_education/common/feature_promo/feature_promo_specification.h"
-#include "components/user_education/common/ntp_promo/ntp_promo_registry.h"
-#include "components/user_education/common/ntp_promo/ntp_promo_specification.h"
 #include "components/user_education/common/session/user_education_session_manager.h"
 #include "components/user_education/common/tutorial/tutorial_description.h"
 #include "components/user_education/common/user_education_data.h"
 #include "components/user_education/common/user_education_features.h"
 #include "components/user_education/common/user_education_metadata.h"
 #include "components/user_education/common/user_education_storage_service.h"
-#include "components/user_education/webui/whats_new_registry.h"
 #include "content/public/browser/web_ui.h"
 #include "third_party/abseil-cpp/absl/strings/ascii.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/webui/resource_path.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#include "chrome/browser/ui/navigator/browser_navigator.h"
-#include "chrome/browser/ui/navigator/browser_navigator_params.h"
-#include "net/base/url_util.h"
-#endif
-
 using mojom::user_education_internals::FeaturePromoDemoPageData;
 using mojom::user_education_internals::FeaturePromoDemoPageDataPtr;
 using mojom::user_education_internals::FeaturePromoDemoPageInfo;
 using mojom::user_education_internals::FeaturePromoDemoPageInfoPtr;
-using mojom::user_education_internals::WhatsNewEditionDemoPageInfo;
-using mojom::user_education_internals::WhatsNewEditionDemoPageInfoPtr;
-using mojom::user_education_internals::WhatsNewModuleDemoPageInfo;
-using mojom::user_education_internals::WhatsNewModuleDemoPageInfoPtr;
 
 namespace user_education::features {
 extern bool IsRateLimitingDisabled();
@@ -87,14 +70,6 @@ user_education::NewBadgeRegistry* GetNewBadgeRegistry(Profile* profile) {
   auto* const service =
       UserEducationServiceFactory::GetForBrowserContext(profile);
   return service ? service->new_badge_registry() : nullptr;
-}
-
-whats_new::WhatsNewRegistry* GetWhatsNewRegistry() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  return g_browser_process->GetFeatures()->whats_new_registry();
-#else
-  return nullptr;
-#endif
 }
 
 user_education::UserEducationStorageService* GetStorageService(
@@ -377,41 +352,6 @@ std::vector<std::string> GetTutorialInstructions(
 std::string GetTutorialTypeString(
     const user_education::TutorialDescription& desc) {
   return desc.can_be_restarted ? "Restartable Tutorial" : "Tutorial";
-}
-
-auto GetNtpPromoData(
-    const std::string& id,
-    const user_education::NtpPromoSpecification& spec,
-    const user_education::UserEducationContextPtr& context,
-    const user_education::UserEducationStorageService& storage) {
-  const auto data =
-      storage.ReadNtpPromoData(id).value_or(user_education::NtpPromoData());
-  std::vector<FeaturePromoDemoPageDataPtr> result;
-  std::string eligibility = [&]() {
-    switch (spec.eligibility_callback().Run(context)) {
-      case user_education::NtpPromoSpecification::Eligibility::kEligible:
-        return "Eligible";
-      case user_education::NtpPromoSpecification::Eligibility::kIneligible:
-        return "Not Eligible";
-      case user_education::NtpPromoSpecification::Eligibility::kCompleted:
-        return "Completed";
-    }
-  }();
-  result.emplace_back(FormatDemoPageData("Eligibility:", eligibility));
-  result.emplace_back(
-      FormatDemoPageData("Last top spot session:", data.last_session));
-  result.emplace_back(FormatDemoPageData(
-      "Number of sessions shown in current term:", data.session_count_in_term));
-  result.emplace_back(
-      FormatDemoPageData("Number of terms shown:", data.term_count));
-  result.emplace_back(
-      FormatDemoPageData("Term start time", data.term_start_time));
-  result.emplace_back(
-      FormatDemoPageData("Is dismissed", !data.dismissed_time.is_null()));
-  result.emplace_back(FormatDemoPageData("Last clicked at", data.last_clicked));
-  result.emplace_back(
-      FormatDemoPageData("First seen completed at", data.completed));
-  return result;
 }
 
 }  // namespace
@@ -862,42 +802,6 @@ void UserEducationInternalsPageHandlerImpl::GetNewBadges(
   return std::move(callback).Run(std::move(info_list));
 }
 
-void UserEducationInternalsPageHandlerImpl::GetWhatsNewModules(
-    GetWhatsNewModulesCallback callback) {
-  std::vector<WhatsNewModuleDemoPageInfoPtr> info_list;
-  if (const auto* registry = GetWhatsNewRegistry()) {
-    auto* storage_service = registry->storage_service();
-    for (auto& [key, module] : registry->modules()) {
-      if (module.HasFeature()) {
-        info_list.emplace_back(WhatsNewModuleDemoPageInfo::New(
-            RemovePrefixAndCamelCase(module.GetFeatureName(), ""),
-            module.GetFeatureName(), module.browser_command() != std::nullopt,
-            module.IsFeatureEnabled(),
-            storage_service->GetModuleQueuePosition(module.GetFeatureName())));
-      }
-    }
-  }
-  return std::move(callback).Run(std::move(info_list));
-}
-
-void UserEducationInternalsPageHandlerImpl::GetWhatsNewEditions(
-    GetWhatsNewEditionsCallback callback) {
-  std::vector<WhatsNewEditionDemoPageInfoPtr> info_list;
-  if (const auto* registry = GetWhatsNewRegistry()) {
-    auto* storage_service = registry->storage_service();
-    for (auto& [key, edition] : registry->editions()) {
-      auto used_version =
-          storage_service->GetUsedVersion(edition.GetFeatureName());
-      info_list.emplace_back(WhatsNewEditionDemoPageInfo::New(
-          RemovePrefixAndCamelCase(edition.GetFeatureName(), ""),
-          edition.GetFeatureName(), edition.IsFeatureEnabled(),
-          storage_service->IsUsedEdition(edition.GetFeatureName()),
-          used_version.has_value() ? used_version.value() : 0));
-    }
-  }
-  return std::move(callback).Run(std::move(info_list));
-}
-
 void UserEducationInternalsPageHandlerImpl::ClearNewBadgeData(
     const std::string& feature_name,
     ClearNewBadgeDataCallback callback) {
@@ -919,115 +823,6 @@ void UserEducationInternalsPageHandlerImpl::ClearNewBadgeData(
   data.used_count = 0;
   storage_service->SaveNewBadgeData(*feature, data);
 
-  std::move(callback).Run(std::string());
-}
-
-void UserEducationInternalsPageHandlerImpl::ClearWhatsNewData(
-    ClearWhatsNewDataCallback callback) {
-  auto* const registry = GetWhatsNewRegistry();
-  if (!registry) {
-    std::move(callback).Run(std::string("Cannot get registry"));
-    return;
-  }
-  registry->ResetData();
-  std::move(callback).Run(std::string());
-}
-
-void UserEducationInternalsPageHandlerImpl::LaunchWhatsNewStaging() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  GURL url = net::AppendQueryParameter(GURL(chrome::kChromeUIWhatsNewURL),
-                                       "staging", "true");
-  NavigateParams params(profile_, url, ui::PAGE_TRANSITION_TYPED);
-  params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
-  params.browser = GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-      web_ui_->GetWebContents());
-  Navigate(&params);
-#endif
-}
-
-void UserEducationInternalsPageHandlerImpl::UpdateWhatsNewVersionOverride(
-    int32_t version) {
-  auto* const registry = GetWhatsNewRegistry();
-  CHECK(registry);
-  registry->set_version_override(version);
-}
-
-void UserEducationInternalsPageHandlerImpl::GetNtpPromos(
-    GetNtpPromosCallback callback) {
-  std::vector<FeaturePromoDemoPageInfoPtr> promos;
-
-  auto* const service =
-      UserEducationServiceFactory::GetForBrowserContext(profile_);
-  if (service && service->ntp_promo_registry()) {
-    auto* const registry = service->ntp_promo_registry();
-    auto& storage = service->user_education_storage_service();
-    auto context =
-        BrowserUserEducationInterface::MaybeGetForWebContentsInTab(
-            web_ui_->GetWebContents())
-            ->GetUserEducationContext(
-                base::PassKey<UserEducationInternalsPageHandlerImpl>());
-    for (const auto& id : registry->GetNtpPromoIdentifiers()) {
-      const auto& spec = *registry->GetNtpPromoSpecification(id);
-      promos.emplace_back(FeaturePromoDemoPageInfo::New(
-          RemovePrefixAndCamelCase(id, ""),
-          spec.metadata().additional_description, id, "NTP Promo",
-          spec.metadata().launch_milestone,
-          GetSupportedPlatforms(spec.metadata().platforms),
-          GetRequiredFeatures(spec.metadata().required_features),
-          std::vector<std::string>(), "",
-          GetNtpPromoData(id, spec, context, storage)));
-    }
-  }
-
-  std::move(callback).Run(std::move(promos));
-}
-
-void UserEducationInternalsPageHandlerImpl::ClearNtpPromoData(
-    const std::string& id,
-    ClearNtpPromoDataCallback callback) {
-  auto* const storage_service = GetStorageService(profile_);
-  if (!storage_service) {
-    std::move(callback).Run(std::string("No storage service."));
-    return;
-  }
-  storage_service->ResetNtpPromoData(id);
-  std::move(callback).Run(std::string());
-}
-
-void UserEducationInternalsPageHandlerImpl::GetNtpPromoPreferences(
-    GetNtpPromoPreferencesCallback callback) {
-  std::vector<FeaturePromoDemoPageDataPtr> data;
-
-  auto* const storage_service = GetStorageService(profile_);
-  if (storage_service) {
-    const auto preferences = storage_service->ReadNtpPromoPreferences();
-
-    const auto mode = user_education::features::GetNtpBrowserPromoType();
-    std::string state;
-    switch (mode) {
-      case user_education::features::NtpBrowserPromoType::kNone:
-        state = "Disabled";
-        break;
-      case user_education::features::NtpBrowserPromoType::kSimple:
-        state = "Simple (single promo)";
-        break;
-    }
-    data.emplace_back(FormatDemoPageData("NTP promo mode", state));
-    data.emplace_back(
-        FormatDemoPageData("NTP promos disabled?", preferences.disabled));
-  }
-
-  return std::move(callback).Run(std::move(data));
-}
-
-void UserEducationInternalsPageHandlerImpl::ClearNtpPromoPreferences(
-    ClearNtpPromoPreferencesCallback callback) {
-  auto* const storage_service = GetStorageService(profile_);
-  if (!storage_service) {
-    std::move(callback).Run(std::string("No storage service."));
-    return;
-  }
-  storage_service->ResetNtpPromoPreferences();
   std::move(callback).Run(std::string());
 }
 

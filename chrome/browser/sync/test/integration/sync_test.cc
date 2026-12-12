@@ -26,17 +26,12 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/task/sequenced_task_runner.h"
-#include "base/task/task_traits.h"
-#include "base/task/thread_pool.h"
 #include "base/test/test_timeouts.h"
 #include "build/build_config.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_main.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
-#include "chrome/browser/gcm/gcm_profile_service_factory.h"
-#include "chrome/browser/gcm/instance_id/instance_id_profile_service_factory.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
@@ -46,7 +41,6 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/test/integration/committed_all_nudged_changes_checker.h"
-#include "chrome/browser/sync/test/integration/fake_sync_gcm_driver_for_instance_id.h"
 #include "chrome/browser/sync/test/integration/session_hierarchy_match_checker.h"
 #include "chrome/browser/sync/test/integration/sync_datatype_helper.h"
 #include "chrome/browser/sync/test/integration/sync_disabled_checker.h"
@@ -58,26 +52,17 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/browser_sync/browser_sync_switches.h"
-#include "components/commerce/core/commerce_feature_list.h"
 #include "components/data_sharing/public/features.h"
-#include "components/gcm_driver/fake_gcm_profile_service.h"
-#include "components/gcm_driver/gcm_profile_service.h"
-#include "components/gcm_driver/instance_id/instance_id.h"
-#include "components/gcm_driver/instance_id/instance_id_driver.h"
-#include "components/gcm_driver/instance_id/instance_id_profile_service.h"
-#include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
-#include "components/skills/features.h"
 #include "components/sync/base/command_line_switches.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
 #include "components/sync/engine/sync_protocol_error.h"
 #include "components/sync/engine/sync_scheduler_impl.h"
-#include "components/sync/invalidations/sync_invalidations_service_impl.h"
 #include "components/sync/service/glue/sync_transport_data_prefs.h"
 #include "components/sync/service/sync_service_impl.h"
 #include "components/sync/service/sync_user_settings.h"
@@ -104,26 +89,6 @@
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "ash/constants/ash_switches.h"
-#include "chrome/browser/ash/app_list/arc/arc_app_list_prefs_factory.h"
-#include "chrome/browser/ash/app_list/test/fake_app_list_model_updater.h"
-#include "chrome/browser/sync/test/integration/sync_arc_package_helper.h"
-#include "chromeos/ash/components/account_manager/account_manager_factory.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
-#include "chromeos/ash/experiences/arc/test/arc_util_test_support.h"
-#include "components/account_id/account_id.h"
-#include "components/account_id/account_id_literal.h"  // nogncheck
-#include "components/account_manager_core/chromeos/account_manager.h"
-#include "components/session_manager/core/session_manager.h"
-#include "components/user_manager/test_helper.h"
-#include "components/user_manager/user_manager.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/sync/test/integration/sync_test_utils_android.h"
-#else  // BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -132,12 +97,10 @@
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "components/trusted_vault/command_line_switches.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 using syncer::SyncServiceImpl;
 
@@ -169,17 +132,8 @@ int GetNumClients(SyncTest::TestType test_type) {
   NOTREACHED();
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-constexpr auto kAccountId1 =
-    AccountId::Literal::FromUserEmailGaiaId("user1@gmail.com",
-                                            GaiaId::Literal("11111111"));
-constexpr auto kAccountId2 =
-    AccountId::Literal::FromUserEmailGaiaId("user2@gmail.com",
-                                            GaiaId::Literal("22222222"));
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }  // namespace
 
-#if !BUILDFLAG(IS_ANDROID)
 class SyncTest::ClosedBrowserObserver : public BrowserCollectionObserver {
  public:
   using OnBrowserRemovedCallback =
@@ -201,7 +155,6 @@ class SyncTest::ClosedBrowserObserver : public BrowserCollectionObserver {
       observation_{this};
   OnBrowserRemovedCallback browser_remove_callback_;
 };
-#endif
 
 SyncTest::SyncTest(TestType test_type)
     : test_type_(test_type),
@@ -228,9 +181,6 @@ void SyncTest::SetUp() {
     }
     case IN_PROCESS_FAKE_SERVER: {
       ASSERT_TRUE(embedded_test_server()->InitializeAndListen());
-#if BUILDFLAG(IS_ANDROID)
-      sync_test_utils_android::SetUpFakeAuthForTesting();
-#endif
       break;
     }
   }
@@ -255,18 +205,6 @@ void SyncTest::PostRunTestOnMainThread() {
   url_loader_interceptor_.reset();
 
   PlatformBrowserTest::PostRunTestOnMainThread();
-
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/368091420): Consider moving into SyncSigninDelegateAndroid.
-  switch (server_type_) {
-    case EXTERNAL_LIVE_SERVER:
-      sync_test_utils_android::ShutdownLiveAuthForTesting();
-      break;
-    case IN_PROCESS_FAKE_SERVER:
-      sync_test_utils_android::TearDownFakeAuthForTesting();
-      break;
-  }
-#endif
 }
 
 void SyncTest::CreatedBrowserMainParts(content::BrowserMainParts* parts) {
@@ -279,12 +217,6 @@ void SyncTest::CreatedBrowserMainParts(content::BrowserMainParts* parts) {
 
 void SyncTest::SetUpLocalStatePrefService(PrefService* local_state) {
   PlatformBrowserTest::SetUpLocalStatePrefService(local_state);
-#if BUILDFLAG(IS_CHROMEOS)
-  // For multi-user sign-in, users need to be pre registered on starting
-  // Chrome. This class uses at most two profiles, so register them.
-  user_manager::TestHelper::RegisterPersistedUser(*local_state, kAccountId1);
-  user_manager::TestHelper::RegisterPersistedUser(*local_state, kAccountId2);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void SyncTest::SetUpCommandLine(base::CommandLine* cl) {
@@ -327,23 +259,11 @@ void SyncTest::SetUpCommandLine(base::CommandLine* cl) {
     }
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  cl->AppendSwitch(ash::switches::kIgnoreUserProfileMappingForTests);
-  cl->AppendSwitch(ash::switches::kDisableArcOptInVerification);
-  arc::SetArcAvailableCommandLineForTesting(cl);
-#endif
 }
 
 base::FilePath SyncTest::GetProfileBaseName(int index) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // In ChromeOS platform, user profile path is expected to start with "u-",
-  // followed by username hash. This follows the format.
-  return base::FilePath::FromASCII("u-SyncIntegrationTestClient" +
-                                   base::NumberToString(index));
-#else
   return base::FilePath::FromASCII("SyncIntegrationTestClient" +
                                    base::NumberToString(index));
-#endif
 }
 
 void SyncTest::PostCreateThreads() {
@@ -382,9 +302,6 @@ void SyncTest::PostCreateThreads() {
       embedded_fake_server_adapter_ =
           std::make_unique<fake_server::EmbeddedFakeServerAdapter>(
               fake_server_->AsWeakPtr());
-      fake_server_sync_invalidation_sender_ =
-          std::make_unique<fake_server::FakeServerSyncInvalidationSender>(
-              fake_server_.get());
 
       SetupMockGaiaResponses();
 
@@ -398,9 +315,6 @@ void SyncTest::PostCreateThreads() {
 bool SyncTest::CreateProfile(int index) {
   base::FilePath profile_path;
 
-// For Android, we don't create profile because Clank doesn't support
-// multiple profiles.
-#if !BUILDFLAG(IS_ANDROID)
   base::ScopedAllowBlockingForTesting allow_blocking;
 
   base::FilePath user_data_dir;
@@ -410,42 +324,11 @@ bool SyncTest::CreateProfile(int index) {
   // PRE_ tests (i.e. tests that span browser restarts) can reuse the same
   // directory and carry over state.
   profile_path = user_data_dir.Append(GetProfileBaseName(index));
-#endif
 
-#if BUILDFLAG(IS_ANDROID)
-  CHECK_EQ(index, 0);
-  Profile* profile = ProfileManager::GetLastUsedProfile();
-#else  // BUILDFLAG(IS_ANDROID)
   Profile* profile = nullptr;
-#if BUILDFLAG(IS_CHROMEOS)
-  if (use_primary_user_profile_) {
-    CHECK_EQ(index, 0);
-    profile = Profile::FromBrowserContext(
-        ash::BrowserContextHelper::Get()->GetBrowserContextByUser(
-            user_manager::UserManager::Get()->GetPrimaryUser()));
-  } else {
-    // Create a fake user session.
-    CHECK(index == 0 || index == 1);
-    AccountId account_id = index == 0 ? kAccountId1 : kAccountId2;
-    session_manager::SessionManager::Get()->CreateSession(
-        account_id,
-        // Use profile path base for a fake username_hash here.
-        // In production, the profile base name in ChromeOS is in "u-${hash}"
-        // format, where ${hash} is actually user hash maintained in the
-        // ChromeOS system side, and extracts the hash from the path on
-        // initialization. This trick allows Chrome to tie the user and
-        // a Profile being created just below.
-        /*username_hash=*/
-        ash::BrowserContextHelper::GetUsernameHashFromBrowserContextDirName(
-            GetProfileBaseName(index)),
-        /*new_user=*/false,
-        /*has_active_session=*/false);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
   if (!profile) {
     profile = g_browser_process->profile_manager()->GetProfile(profile_path);
   }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   InitializeProfile(index, profile);
 
@@ -473,15 +356,6 @@ std::vector<raw_ptr<Profile, VectorExperimental>> SyncTest::GetAllProfiles() {
   return profiles;
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void SyncTest::SetUsePrimaryUserProfile(bool value) {
-  // Must be called early enough.
-  CHECK(profiles_.empty());
-  use_primary_user_profile_ = true;
-}
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 Browser* SyncTest::GetBrowser(int index) {
   CHECK(!browsers_.empty()) << "SetupClients() has not yet been called.";
   CHECK(index >= 0 && index < static_cast<int>(browsers_.size()))
@@ -520,7 +394,6 @@ void SyncTest::OnBrowserRemoved(Browser* browser) {
     }
   }
 }
-#endif
 
 SyncServiceImplHarness* SyncTest::GetClient(int index) {
   return const_cast<SyncServiceImplHarness*>(
@@ -576,7 +449,6 @@ bool SyncTest::SetupClients() {
   previous_profile_ =
       g_browser_process->profile_manager()->GetLastUsedProfile();
 
-#if !BUILDFLAG(IS_ANDROID)
   CHECK(browsers_.empty());
 
   // Create the browser observer now that GlobalBrowserCollection is available.
@@ -587,7 +459,6 @@ bool SyncTest::SetupClients() {
         std::make_unique<ClosedBrowserObserver>(base::BindRepeating(
             &SyncTest::OnBrowserRemoved, base::Unretained(this)));
   }
-#endif
 
   // Create the required number of sync profiles, browsers and clients.
   profiles_.resize(num_clients_);
@@ -597,21 +468,6 @@ bool SyncTest::SetupClients() {
   if (!cl->HasSwitch(syncer::kSyncDeferredStartupTimeoutSeconds)) {
     cl->AppendSwitchASCII(syncer::kSyncDeferredStartupTimeoutSeconds, "0");
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Sets Arc flags, need to be called before create test profiles.
-  ArcAppListPrefsFactory::SetFactoryForSyncTest();
-
-  // Uses a fake app list model updater to avoid interacting with Ash.
-  model_updater_factory_scope_ =
-      app_list::AppListSyncableService::SetScopedModelUpdaterFactoryForTest(
-          base::BindRepeating(
-              [](app_list::reorder::AppListReorderDelegate* reorder_delegate)
-                  -> std::unique_ptr<AppListModelUpdater> {
-                return std::make_unique<FakeAppListModelUpdater>(
-                    /*profile=*/nullptr, reorder_delegate);
-              }));
-#endif
 
   base::ScopedAllowBlockingForTesting allow_blocking;
 
@@ -624,16 +480,6 @@ bool SyncTest::SetupClients() {
               << "; elapsed time since construction: "
               << (base::Time::Now() - test_construction_time_);
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  if (ArcAppListPrefsFactory::IsFactorySetForSyncTest()) {
-    // Init SyncArcPackageHelper to ensure that the arc services are initialized
-    // for each Profile, only can be called after test profiles are created.
-    if (!sync_arc_helper()) {
-      return false;
-    }
-  }
-#endif
 
   LOG(INFO)
       << "SyncTest::SetupClients() completed; elapsed time since construction: "
@@ -649,7 +495,6 @@ void SyncTest::InitializeProfile(int index, Profile* profile) {
   profiles_[index] = profile;
   profile->AddObserver(this);
 
-#if !BUILDFLAG(IS_ANDROID)
   browsers_.push_back(
       CreateBrowserWindow(
           BrowserWindowCreateParams(profile, /*from_user_gesture=*/true))
@@ -664,16 +509,6 @@ void SyncTest::InitializeProfile(int index, Profile* profile) {
   // initialize or produce frames (e.g., on Wayland headless bots), which
   // can cause tests relying on hit test data or visual state to time out.
   browser->GetWindow()->Show();
-#endif
-
-  if (server_type_ == IN_PROCESS_FAKE_SERVER) {
-    // Make sure that an instance of GCMProfileService has been created. This is
-    // required for some tests which only call SetupClients().
-    gcm::GCMProfileServiceFactory::GetForProfile(profile);
-    CHECK(profile_to_fake_gcm_driver_.contains(profile));
-    fake_server_sync_invalidation_sender_->AddFakeGCMDriver(
-        profile_to_fake_gcm_driver_[profile]);
-  }
 
   SyncServiceImplHarness::SigninType signin_type =
       server_type_ == EXTERNAL_LIVE_SERVER
@@ -706,11 +541,11 @@ bool SyncTest::SetupSyncInternal(SetupSyncMode setup_mode,
 
   // Sync each of the profiles.
   for (int client_index = 0; client_index < num_clients_; client_index++) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     auto resetter =
         enterprise_util::DisableAutomaticManagementDisclaimerUntilReset(
             GetProfile(client_index));
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     SyncServiceImplHarness* client = GetClient(client_index);
     DVLOG(1) << "Setting up " << client_index << " client";
 
@@ -729,18 +564,6 @@ bool SyncTest::SetupSyncInternal(SetupSyncMode setup_mode,
       }
     }
 
-    if (TestUsesSelfNotifications()) {
-      // On Android, invalidations for Session data type are disabled by
-      // default. This may result in test flakiness when using when using
-      // AwaitQuiescence() because Android commits Session for "about:blank"
-      // page, hence AwaitQuiescence() would wait for downloading updates
-      // forever.
-      // TODO(crbug.com/40173160): remove this workaround once SetupSync doesn't
-      // rely on self-notifications.
-      CHECK(GetSyncService(client_index)->IsEngineInitialized());
-      GetSyncService(client_index)->SetInvalidationsForSessionsEnabled(true);
-    }
-
     // It's important to wait for each client before setting up the next one,
     // otherwise multi-client tests get flaky. This may happen in some tests
     // which have local data before sync is enabled. In such tests it's
@@ -756,18 +579,10 @@ bool SyncTest::SetupSyncInternal(SetupSyncMode setup_mode,
           ADD_FAILURE() << "AwaitSyncTransportActive() failed";
           return false;
         }
-        if (!client->AwaitInvalidationsStatus(/*expected_status=*/true)) {
-          ADD_FAILURE() << "AwaitInvalidationsStatus() failed";
-          return false;
-        }
         break;
       case WAIT_FOR_COMMITS_TO_COMPLETE:
         if (!client->AwaitSyncTransportActive()) {
           ADD_FAILURE() << "AwaitSyncTransportActive() failed";
-          return false;
-        }
-        if (!client->AwaitInvalidationsStatus(/*expected_status=*/true)) {
-          ADD_FAILURE() << "AwaitInvalidationsStatus() failed";
           return false;
         }
         if (!WaitForAsyncChangesToBeCommitted(client_index)) {
@@ -814,13 +629,6 @@ bool SyncTest::SetupSync(SyncTestAccount account,
 bool SyncTest::SetupSyncWithMode(SetupSyncMode setup_mode,
                                  SyncWaitCondition wait_condition,
                                  SyncTestAccount account) {
-#if BUILDFLAG(IS_ANDROID)
-  // For Android, currently the framework only supports one client.
-  // The client uses the default profile.
-  CHECK(num_clients_ == 1)
-      << "For Android, currently it only supports one client.";
-#endif
-
   base::ScopedAllowBlockingForTesting allow_blocking;
 
   if (!SetupSyncInternal(setup_mode, wait_condition, account,
@@ -833,13 +641,6 @@ bool SyncTest::SetupSyncWithMode(SetupSyncMode setup_mode,
 }
 
 bool SyncTest::SignIn(SyncTestAccount account) {
-#if BUILDFLAG(IS_ANDROID)
-  // For Android, currently the framework only supports one client.
-  // The client uses the default profile.
-  CHECK(num_clients_ == 1)
-      << "For Android, currently it only supports one client.";
-#endif
-
   base::ScopedAllowBlockingForTesting allow_blocking;
 
   if (!SetupSyncInternal(SetupSyncMode::kSyncTransportOnly,
@@ -886,7 +687,6 @@ void SyncTest::TearDownOnMainThread() {
   }
 
   if (fake_server_.get()) {
-    fake_server_sync_invalidation_sender_.reset();
     embedded_fake_server_adapter_.reset();
     fake_server_.reset();
   }
@@ -895,42 +695,6 @@ void SyncTest::TearDownOnMainThread() {
     // Profile could be removed earlier.
     if (profile) {
       profile->RemoveObserver(this);
-
-#if BUILDFLAG(IS_ANDROID)
-      // In Android browser tests, the Profile and thus the SyncService does not
-      // get shut down in an orderly fashion. This can interfere with subsequent
-      // tests. To work around that, produce an auth error here, which results
-      // in the engine being shut down. (Note that auth errors are not
-      // persisted, so this does not interfere with PRE_ tests.)
-      signin::IdentityManager* identity_manager =
-          IdentityManagerFactory::GetForProfile(profile);
-      CoreAccountId primary_account =
-          identity_manager->GetPrimaryAccountId(signin::ConsentLevel::kSignin);
-      if (!primary_account.empty()) {
-        signin::UpdatePersistentErrorOfRefreshTokenForAccount(
-            identity_manager, primary_account,
-            GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
-                GoogleServiceAuthError::InvalidGaiaCredentialsReason::
-                    CREDENTIALS_REJECTED_BY_CLIENT));
-      }
-
-      // On Android, the Profile does not get shut down in an orderly fashion.
-      // In PRE_ tests, ensure that all relevant state is persisted to disk (in
-      // non-PRE_ tests, it doesn't matter since nothing will use it again).
-      if (content::IsPreTest()) {
-        base::test::TestFuture<void> prefs_write_done;
-        profile->GetPrefs()->CommitPendingWrite(prefs_write_done.GetCallback());
-        ASSERT_TRUE(prefs_write_done.Wait());
-
-        BookmarkModelFactory::GetForBrowserContext(profile)
-            ->CommitPendingWriteForTest();
-
-        fake_server::FakeServer* fake_server = GetFakeServer();
-        if (fake_server) {
-          fake_server->FlushToDisk();
-        }
-      }
-#endif  // BUILDFLAG(IS_ANDROID)
     }
   }
 
@@ -939,11 +703,9 @@ void SyncTest::TearDownOnMainThread() {
   // kDestroyProfileOnBrowserClose is enabled. So clear them out here, to make
   // sure they're not used anymore.
   profiles_.clear();
-  profile_to_fake_gcm_driver_.clear();
   // TODO(crbug.com/40798524): There are various other Profile-related members
   // around like profile_to_*_map_ - those should probably be cleaned up too.
 
-#if !BUILDFLAG(IS_ANDROID)
   // Closing all browsers created by this test. The calls here block until
   // they are closed. Other browsers created outside SyncTest setup should be
   // closed by the creator of that browser.
@@ -953,27 +715,15 @@ void SyncTest::TearDownOnMainThread() {
     }
   }
   browsers_.clear();
-#endif
 
-// Clean up the browser observer.
-#if !BUILDFLAG(IS_ANDROID)
+  // Clean up the browser observer.
   browser_list_observer_.reset();
-#endif
 
   PlatformBrowserTest::TearDownOnMainThread();
 }
 
 void SyncTest::OnProfileWillBeDestroyed(Profile* profile) {
   profile->RemoveObserver(this);
-
-  if (server_type_ == IN_PROCESS_FAKE_SERVER) {
-    CHECK(profile_to_fake_gcm_driver_.contains(profile));
-    if (fake_server_sync_invalidation_sender_) {
-      fake_server_sync_invalidation_sender_->RemoveFakeGCMDriver(
-          profile_to_fake_gcm_driver_[profile]);
-    }
-    profile_to_fake_gcm_driver_.erase(profile);
-  }
 
   for (size_t index = 0; index < profiles_.size(); ++index) {
     if (profiles_[index] != profile) {
@@ -983,25 +733,11 @@ void SyncTest::OnProfileWillBeDestroyed(Profile* profile) {
     CheckForDataTypeFailures(/*client_index=*/index);
     profiles_[index] = nullptr;
     clients_[index].reset();
-#if !BUILDFLAG(IS_ANDROID)
     CHECK(!browsers_[index]);
-#endif  // !BUILDFLAG(IS_ANDROID)
   }
 }
 
 void SyncTest::OnProfileAdded(Profile* profile) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // This cannot run in OnProfileCreationStarted() because it would be too
-  // early, and ProfileImpl's constructor would override it once again when
-  // invoking ash::InitializeAccountManager().
-  if (server_type_ == IN_PROCESS_FAKE_SERVER) {
-    account_manager::AccountManager* account_manager =
-        ash::AccountManagerFactory::Get()->GetAccountManager(
-            profile->GetPath().value());
-    account_manager->SetUrlLoaderFactoryForTests(
-        test_url_loader_factory_.GetSafeWeakWrapper());
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void SyncTest::OnProfileManagerDestroying() {
@@ -1017,33 +753,9 @@ void SyncTest::OnProfileCreationStarted(Profile* profile) {
 
   CHECK(GetFakeServer());
 
-  gcm::GCMProfileServiceFactory::GetInstance()->SetTestingFactory(
-      profile, base::BindRepeating(&SyncTest::CreateGCMProfileService,
-                                   base::Unretained(this)));
   ChromeSigninClientFactory::GetInstance()->SetTestingFactory(
       profile, base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
                                    &test_url_loader_factory_));
-}
-
-std::unique_ptr<KeyedService> SyncTest::CreateGCMProfileService(
-    content::BrowserContext* context) {
-  scoped_refptr<base::SequencedTaskRunner> blocking_task_runner(
-      base::ThreadPool::CreateSequencedTaskRunner(
-          {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
-           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN}));
-
-  Profile* profile = Profile::FromBrowserContext(context);
-  CHECK(!profile_to_fake_gcm_driver_.contains(profile))
-      << "CreateGCMProfileService called multiple times for profile: "
-      << profile->GetDebugName() << ", is_otr: " << context->IsOffTheRecord();
-
-  auto fake_gcm_driver =
-      std::make_unique<FakeSyncGCMDriver>(profile, blocking_task_runner);
-  profile_to_fake_gcm_driver_[profile] = fake_gcm_driver.get();
-  fake_gcm_driver->WaitForAppIdBeforeConnection(
-      fake_server::FakeServerSyncInvalidationSender::kSyncInvalidationsAppId);
-  return std::make_unique<gcm::FakeGCMProfileService>(
-      std::move(fake_gcm_driver));
 }
 
 bool SyncTest::ResetSyncForPrimaryAccount() {
@@ -1055,14 +767,10 @@ bool SyncTest::ResetSyncForPrimaryAccount() {
   // For external server testing, we need to have a clean account. The following
   // code will sign in one chrome browser, get the client id and access token,
   // then clean the server data.
-#if BUILDFLAG(IS_ANDROID)
-  Profile& profile = CHECK_DEREF(ProfileManager::GetLastUsedProfile());
-#else   // BUILDFLAG(IS_ANDROID)
   base::ScopedAllowBlockingForTesting allow_blocking;
   Profile& profile = profiles::testing::CreateProfileSync(
       g_browser_process->profile_manager(),
       g_browser_process->profile_manager()->GenerateNextProfileDirectoryPath());
-#endif  // BUILDFLAG(IS_ANDROID)
 
   std::unique_ptr<SyncServiceImplHarness> client =
       SyncServiceImplHarness::Create(
@@ -1080,9 +788,7 @@ bool SyncTest::ResetSyncForPrimaryAccount() {
     return false;
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
   client->SignOutPrimaryAccount();
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   // After reset, this client will disable sync. It may log some messages that
   // do not contribute to test failures. It includes:
@@ -1169,11 +875,7 @@ void SyncTest::TriggerSyncForDataTypes(int index,
 }
 
 arc::SyncArcPackageHelper* SyncTest::sync_arc_helper() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return arc::SyncArcPackageHelper::GetInstance();
-#else
   return nullptr;
-#endif
 }
 
 std::string SyncTest::GetCacheGuid(size_t profile_index) const {
@@ -1189,22 +891,6 @@ bool SyncTest::WaitForAsyncChangesToBeCommitted(size_t profile_index) const {
   // CommittedAllNudgedChangesChecker will wait for all the local changes to be
   // committed, it doesn't cover all the cases.
   if (server_type_ != EXTERNAL_LIVE_SERVER) {
-#if BUILDFLAG(IS_ANDROID)
-    // On Android, default about:blank page is loaded by default. Wait for
-    // Session to be committed to prevent unexpected commit requests during
-    // test. It shouldn't be called when custom passphrase is enabled because
-    // SessionHierarchyMatchChecker doesn't support custom passphrases.
-    if (GetSyncService(profile_index)
-            ->GetUserSettings()
-            ->GetSelectedTypes()
-            .Has(syncer::UserSelectableType::kTabs) &&
-        !SessionHierarchyMatchChecker(
-             fake_server::SessionsHierarchy({{url::kAboutBlankURL}}),
-             GetSyncService(profile_index), GetFakeServer())
-             .Wait()) {
-      return false;
-    }
-#endif  // BUILDFLAG(IS_ANDROID)
   }
 
   // Wait for any other locally nudged changes to be committed.
@@ -1255,12 +941,6 @@ syncer::DataTypeSet AllowedTypesInStandaloneTransportMode() {
   static_assert(67 == syncer::GetNumDataTypes(),
                 "Add new types below if they can run in transport mode");
 
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, `kReplaceSyncPromosWithSignInPromos` has been enabled by
-  // default for a long time, so it is not expected to be exercised in tests.
-  CHECK(syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
-#endif  // BUILDFLAG(IS_ANDROID)
-
   // Only some types will run by default in transport mode (i.e. without their
   // own separate opt-in).
   syncer::DataTypeSet allowed_types = {syncer::AUTOFILL_WALLET_CREDENTIAL,
@@ -1269,67 +949,32 @@ syncer::DataTypeSet AllowedTypesInStandaloneTransportMode() {
                                        syncer::DEVICE_INFO,
                                        syncer::SECURITY_EVENTS,
                                        syncer::SEND_TAB_TO_SELF,
-                                       syncer::SHARING_MESSAGE,
                                        syncer::USER_CONSENTS};
   allowed_types.PutAll(syncer::ControlTypes());
   allowed_types.Put(syncer::CONTACT_INFO);
-  allowed_types.Put(syncer::PASSWORDS);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // OS sync types run in transport mode.
-  allowed_types.PutAll({syncer::APP_LIST, syncer::ARC_PACKAGE, syncer::WEB_APPS,
-                        syncer::OS_PREFERENCES,
-                        syncer::OS_PRIORITY_PREFERENCES});
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (base::FeatureList::IsEnabled(
           switches::kEnablePreferencesAccountStorage)) {
     allowed_types.Put(syncer::PRIORITY_PREFERENCES);
-#if BUILDFLAG(IS_ANDROID)
-    allowed_types.Put(syncer::PREFERENCES);
-#else
     // On desktop, support for transport mode for preferences is implemented
     // alongside that of search engines.
     if (base::FeatureList::IsEnabled(
             syncer::kSeparateLocalAndAccountSearchEngines)) {
       allowed_types.Put(syncer::PREFERENCES);
     }
-#endif  // BUILDFLAG(IS_ANDROID)
   }
   if (base::FeatureList::IsEnabled(
           switches::kSyncEnableBookmarksInTransportMode)) {
     allowed_types.Put(syncer::BOOKMARKS);
   }
-  if (syncer::IsReadingListAccountStorageEnabled()) {
-    allowed_types.Put(syncer::READING_LIST);
-  }
   if (syncer::IsReplaceSyncPromosWithSignInPromosEnabled()) {
     allowed_types.Put(syncer::AUTOFILL_WALLET_METADATA);
     allowed_types.Put(syncer::AUTOFILL_WALLET_OFFER);
-    if (base::FeatureList::IsEnabled(
-            syncer::kSyncEncryptedTabContextContainer)) {
-      allowed_types.Put(syncer::ENCRYPTED_TAB_CONTEXT_CONTAINER);
-      allowed_types.Put(syncer::ENCRYPTED_TAB_CONTEXT_ITEM);
-    }
-    if (base::FeatureList::IsEnabled(syncer::kSyncNotebook)) {
-      allowed_types.Put(syncer::NOTEBOOK);
-    }
     allowed_types.Put(syncer::HISTORY);
     allowed_types.Put(syncer::HISTORY_DELETE_DIRECTIVES);
     allowed_types.Put(syncer::SAVED_TAB_GROUP);
     allowed_types.Put(syncer::SESSIONS);
     allowed_types.Put(syncer::USER_EVENTS);
-#if BUILDFLAG(IS_CHROMEOS)
-    allowed_types.Put(syncer::APPS);
-    allowed_types.Put(syncer::APP_SETTINGS);
-    allowed_types.Put(syncer::PRINTERS);
-    allowed_types.Put(syncer::WIFI_CONFIGURATIONS);
-    allowed_types.Put(syncer::WORKSPACE_DESK);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_CHROMEOS)
-    allowed_types.Put(syncer::WEB_APPS);
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_CHROMEOS)
 
     if (data_sharing::features::IsDataSharingFunctionalityEnabled()) {
       allowed_types.Put(syncer::SHARED_TAB_GROUP_DATA);
@@ -1346,26 +991,14 @@ syncer::DataTypeSet AllowedTypesInStandaloneTransportMode() {
     }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-#if BUILDFLAG(IS_CHROMEOS)
-    if (base::FeatureList::IsEnabled(
-            syncer::kReplaceSyncPromosWithSignInPromos)) {
-      allowed_types.Put(syncer::EXTENSIONS);
-      allowed_types.Put(syncer::EXTENSION_SETTINGS);
-    }
-#else
     allowed_types.Put(syncer::EXTENSIONS);
     allowed_types.Put(syncer::EXTENSION_SETTINGS);
-#endif
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   }
   allowed_types.Put(syncer::AUTOFILL_VALUABLE);
 
   if (base::FeatureList::IsEnabled(syncer::kSyncAutofillValuableMetadata)) {
     allowed_types.Put(syncer::AUTOFILL_VALUABLE_METADATA);
-  }
-
-  if (base::FeatureList::IsEnabled(features::kSkillsEnabled)) {
-    allowed_types.Put(syncer::SKILL);
   }
 
   if (base::FeatureList::IsEnabled(syncer::kSyncGeminiThread)) {
@@ -1378,10 +1011,6 @@ syncer::DataTypeSet AllowedTypesInStandaloneTransportMode() {
 
   if (base::FeatureList::IsEnabled(syncer::kNewTabPageCustomizationThemeSync)) {
     allowed_types.Put(syncer::THEMES_ANDROID);
-  }
-
-  if (base::FeatureList::IsEnabled(syncer::kSyncNotebook)) {
-    allowed_types.Put(syncer::NOTEBOOK);
   }
 
   if (base::FeatureList::IsEnabled(syncer::kSyncJourney)) {
@@ -1404,35 +1033,14 @@ syncer::DataTypeSet AllowedTypesInStandaloneTransportMode() {
           syncer::kSeparateLocalAndAccountSearchEngines) &&
       // Support for transport mode for search engines is implemented alongside
       // that of preferences.
-      base::FeatureList::IsEnabled(switches::kEnablePreferencesAccountStorage)
-#if BUILDFLAG(IS_ANDROID)
-      && base::FeatureList::IsEnabled(syncer::kSyncSearchEnginesAndroidLFF)
-#endif
-  ) {
+      base::FeatureList::IsEnabled(
+          switches::kEnablePreferencesAccountStorage)) {
     allowed_types.Put(syncer::SEARCH_ENGINES);
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(syncer::kWebApkBackupAndRestoreBackend)) {
-    allowed_types.Put(syncer::WEB_APKS);
-  }
-#else   // BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(syncer::kSeparateLocalAndAccountThemes)) {
     allowed_types.Put(syncer::THEMES);
   }
-
-  // These types are excluded on Android as they run outside Chrome.
-  allowed_types.Put(syncer::INCOMING_PASSWORD_SHARING_INVITATION);
-  allowed_types.Put(syncer::OUTGOING_PASSWORD_SHARING_INVITATION);
-  allowed_types.Put(syncer::WEBAUTHN_CREDENTIAL);
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
-  if (base::FeatureList::IsEnabled(
-          syncer::kSpellcheckSeparateLocalAndAccountDictionaries)) {
-    allowed_types.Put(syncer::DICTIONARY);
-  }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
 
   return allowed_types;
 }

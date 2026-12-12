@@ -53,7 +53,6 @@ static_library("renderer") {
     "//components/autofill/content/common/mojom",
     "//components/autofill/core/common:autofill_regex",
     "//components/password_manager/core/common",
-    "//components/safe_browsing:buildflags",
     "//components/signin/public/base:signin_buildflags",
     "//components/signin/public/base:signin_switches",
     "//components/strings",
@@ -106,57 +105,4 @@ static_library("test_support") {
     "//testing/gtest",
     "//third_party/blink/public:blink",
   ]
-}
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "prefilled_values_detector_unittest.cc",
-    "renderer_save_password_progress_logger_unittest.cc",
-  ]
-
-  deps = [
-    ":test_support",
-    "//base/test:test_support",
-    "//components/autofill/content/common/mojom",
-    "//components/autofill/core/common",
-    "//testing/gtest",
-  ]
-}
-
-source_set("browser_tests") {
-  testonly = true
-  sources = [
-    "a11y_utils_browsertest.cc",
-    "autofill_agent_browsertest.cc",
-    "autofill_agent_form_interaction_browsertest.cc",
-    "dom_label_browsertest.cc",
-    "form_autofill_issues_browsertest.cc",
-    "form_autofill_util_browsertest.cc",
-    "form_cache_browsertest.cc",
-    "form_submission_tracker_browsertest.cc",
-    "html_based_username_detector_browsertest.cc",
-    "javascript_autofill_tracker_browsertest.cc",
-    "password_form_conversion_utils_browsertest.cc",
-  ]
-
-  deps = [
-    ":test_support",
-    "//base",
-    "//base/test:test_support",
-    "//components/autofill/content/common/mojom",
-    "//components/autofill/core/common",
-    "//components/autofill/core/common:test_support",
-    "//components/ukm:test_support",
-    "//content/public/renderer",
-    "//google_apis",
-    "//services/metrics/public/cpp:ukm_builders",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/blink/public:blink",
-  ]
-
-  if (is_ios) {
-    deps += [ "//components/test:dom_label_test_bundle_data" ]
-  }
 }

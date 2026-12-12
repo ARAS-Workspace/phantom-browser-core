@@ -6,14 +6,11 @@
  * @fileoverview
  * 'settings-main' displays the selected settings page.
  */
-import 'chrome://resources/cr_components/managed_footnote/managed_footnote.js';
 import 'chrome://resources/cr_elements/cr_shared_style.css.js';
 import 'chrome://resources/cr_elements/cr_view_manager/cr_view_manager.js';
 import 'chrome://resources/cr_elements/icons.html.js';
 import '../about_page/about_page.js';
-import '../ai_page/ai_page_index.js';
 import '../appearance_page/appearance_page_index.js';
-import '../autofill_page/autofill_page_index.js';
 import '../on_startup_page/on_startup_page.js';
 import '../people_page/people_page_index.js';
 import '../performance_page/performance_page_index.js';
@@ -272,15 +269,6 @@ export class SettingsMainElement extends SettingsMainElementBase {
 
   private showPage_(visibility?: boolean): boolean {
     return visibility !== false;
-  }
-
-  private showAiPage_(visibility?: boolean): boolean {
-    return loadTimeData.getBoolean('showAiPage') && this.showPage_(visibility);
-  }
-
-  private showManagedHeader_(): boolean {
-    return !this.inSearchMode_ && !!this.lastRoute_ &&
-        this.lastRoute_ !== routes.ABOUT && !this.lastRoute_.isSubpage();
   }
 
   private shouldShowAll_(): boolean {

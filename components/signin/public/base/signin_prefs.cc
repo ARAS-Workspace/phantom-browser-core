@@ -58,16 +58,6 @@ constexpr char kChromeSigninInterceptionDismissCount[] =
 // to store cross-device signin promo metrics.
 constexpr char kCrossDevicePromoPrefs[] = "CrossDevicePromoPrefs";
 
-// Pref to store the number of times the password bubble signin promo
-// has been shown per account.
-constexpr char kPasswordSignInPromoShownCount[] =
-    "PasswordSignInPromoShownCount";
-
-// Pref to store the number of times the password bubble signin promo
-// has been shown per account used for SigninPromoLimitsExperiment.
-constexpr char kPasswordSignInPromoShownCountForLimitsExperiment[] =
-    "PasswordSignInPromoShownCountForLimitsExperiment";
-
 // Pref to store the number of times the address bubble signin promo
 // has been shown per account.
 constexpr char kAddressSignInPromoShownCount[] = "AddressSignInPromoShownCount";
@@ -102,26 +92,6 @@ constexpr char kAddressSignInPromoDismissCount[] =
 constexpr char kBookmarkSignInPromoDismissCount[] =
     "BookmarkSignInPromoDismissCount";
 
-// Pref to store the number of times the password bubble signin promo
-// has been dismissed per account.
-constexpr char kPasswordSignInPromoDismissCount[] =
-    "PasswordSignInPromoDismissCount";
-
-// Pref to store the number of times the Search AI Mode bubble signin promo
-// has been shown per account.
-constexpr char kSearchAIModeSignInPromoShownCount[] =
-    "SearchAIModeSignInPromoShownCount";
-
-// Pref to store the number of times the Search AI Mode bubble signin promo
-// has been dismissed per account.
-constexpr char kSearchAIModeSignInPromoDismissCount[] =
-    "SearchAIModeSignInPromoDismissCount";
-
-// Pref used to track the last time the Search AI Mode bubble signin promo was
-// shown.
-constexpr char kSearchAIModeSignInPromoLastImpressionTime[] =
-    "SearchAIModeSignInPromoLastImpressionTime";
-
 // Registers that the sign in occurred with an explicit user action from the
 // bubble that appears after installing an extension. False by default.
 constexpr char kExtensionsExplicitBrowserSigninEnabled[] =
@@ -132,17 +102,6 @@ constexpr char kExtensionsExplicitBrowserSigninEnabled[] =
 constexpr char kBookmarksExplicitBrowserSigninEnabled[] =
     "BookmarksExplicitBrowserSigninEnabled";
 
-// Sync promo on the avatar button.
-//
-// Number of times the sync promo was shown in the identity pill (avatar toolbar
-// button).
-constexpr std::string_view kSyncPromoIdentityPillShownCount =
-    "SyncPromoIdentityPillShownCount";
-// Number of times the sync promo was used (clicked) in the identity pill
-// (avatar toolbar button).
-constexpr std::string_view kSyncPromoIdentityPillUsedCount =
-    "SyncPromoIdentityPillUsedCount";
-
 // Number of times the Bookmark Batch Upload promo was dismissed.
 constexpr std::string_view kBookmarkBatchUploadPromoDismissCount =
     "BookmarkBatchUploadPromoDismissCount";
@@ -152,11 +111,6 @@ constexpr std::string_view kBookmarkBatchUploadPromoLastDismissTime =
 
 constexpr std::string_view kPolicyDisclaimerLastRegistrationFailureTime =
     "PolicyDisclaimerLastRegistrationFailureTime";
-
-// Dictionary pref that contains all the values related to the avatar button
-// promo counts.
-constexpr std::string_view kAvatarButtonPromoCountDictionary =
-    "AvatarButtonPromoCountDictionary";
 
 // DEPRECATED(10/25): Check `SigninPrefs::SigninPrefs()`.
 // Testing deprecating pref:
@@ -359,24 +313,6 @@ int SigninPrefs::GetChromeSigninInterceptionDismissCount(
   return GetIntPrefForAccount(gaia_id, kChromeSigninInterceptionDismissCount);
 }
 
-void SigninPrefs::IncrementPasswordSigninPromoImpressionCount(
-    const GaiaId& gaia_id) {
-  IncrementIntPrefForAccount(
-      gaia_id,
-      base::FeatureList::IsEnabled(switches::kSigninPromoLimitsExperiment)
-          ? kPasswordSignInPromoShownCountForLimitsExperiment
-          : kPasswordSignInPromoShownCount);
-}
-
-int SigninPrefs::GetPasswordSigninPromoImpressionCount(
-    const GaiaId& gaia_id) const {
-  return GetIntPrefForAccount(
-      gaia_id,
-      base::FeatureList::IsEnabled(switches::kSigninPromoLimitsExperiment)
-          ? kPasswordSignInPromoShownCountForLimitsExperiment
-          : kPasswordSignInPromoShownCount);
-}
-
 void SigninPrefs::IncrementAddressSigninPromoImpressionCount(
     const GaiaId& gaia_id) {
   IncrementIntPrefForAccount(
@@ -413,16 +349,6 @@ int SigninPrefs::GetBookmarkSigninPromoImpressionCount(
           : kBookmarkSignInPromoShownCount);
 }
 
-void SigninPrefs::IncrementSearchAIModeSigninPromoImpressionCount(
-    const GaiaId& gaia_id) {
-  IncrementIntPrefForAccount(gaia_id, kSearchAIModeSignInPromoShownCount);
-}
-
-int SigninPrefs::GetSearchAIModeSigninPromoImpressionCount(
-    const GaiaId& gaia_id) const {
-  return GetIntPrefForAccount(gaia_id, kSearchAIModeSignInPromoShownCount);
-}
-
 void SigninPrefs::IncrementAutofillSigninPromoDismissCount(
     const GaiaId& gaia_id) {
   IncrementIntPrefForAccount(gaia_id, kAutofillSignInPromoDismissCount);
@@ -451,26 +377,6 @@ void SigninPrefs::IncrementBookmarkSigninPromoDismissCount(
 int SigninPrefs::GetBookmarkSigninPromoDismissCount(
     const GaiaId& gaia_id) const {
   return GetIntPrefForAccount(gaia_id, kBookmarkSignInPromoDismissCount);
-}
-
-void SigninPrefs::IncrementPasswordSigninPromoDismissCount(
-    const GaiaId& gaia_id) {
-  IncrementIntPrefForAccount(gaia_id, kPasswordSignInPromoDismissCount);
-}
-
-int SigninPrefs::GetPasswordSigninPromoDismissCount(
-    const GaiaId& gaia_id) const {
-  return GetIntPrefForAccount(gaia_id, kPasswordSignInPromoDismissCount);
-}
-
-void SigninPrefs::IncrementSearchAIModeSigninPromoDismissCount(
-    const GaiaId& gaia_id) {
-  IncrementIntPrefForAccount(gaia_id, kSearchAIModeSignInPromoDismissCount);
-}
-
-int SigninPrefs::GetSearchAIModeSigninPromoDismissCount(
-    const GaiaId& gaia_id) const {
-  return GetIntPrefForAccount(gaia_id, kSearchAIModeSignInPromoDismissCount);
 }
 
 void SigninPrefs::SetExtensionsExplicitBrowserSignin(const GaiaId& gaia_id,
@@ -509,43 +415,10 @@ void SigninPrefs::ClearPolicyDisclaimerLastRegistrationFailureTime(
   ClearPref(gaia_id, kPolicyDisclaimerLastRegistrationFailureTime);
 }
 
-void SigninPrefs::SetSearchAIModeSigninPromoLastImpressionTime(
-    const GaiaId& gaia_id,
-    base::Time last_impression_time) {
-  SetTimePref(last_impression_time, gaia_id,
-              kSearchAIModeSignInPromoLastImpressionTime);
-}
-
-std::optional<base::Time>
-SigninPrefs::GetSearchAIModeSigninPromoLastImpressionTime(
-    const GaiaId& gaia_id) const {
-  return GetTimePref(gaia_id, kSearchAIModeSignInPromoLastImpressionTime);
-}
-
 std::optional<base::Time>
 SigninPrefs::GetPolicyDisclaimerLastRegistrationFailureTime(
     const GaiaId& gaia_id) const {
   return GetTimePref(gaia_id, kPolicyDisclaimerLastRegistrationFailureTime);
-}
-
-void SigninPrefs::IncrementSyncPromoIdentityPillShownCount(
-    const GaiaId& gaia_id) {
-  IncrementIntPrefForAccount(gaia_id, kSyncPromoIdentityPillShownCount);
-}
-
-int SigninPrefs::GetSyncPromoIdentityPillShownCount(
-    const GaiaId& gaia_id) const {
-  return GetIntPrefForAccount(gaia_id, kSyncPromoIdentityPillShownCount);
-}
-
-void SigninPrefs::IncrementSyncPromoIdentityPillUsedCount(
-    const GaiaId& gaia_id) {
-  IncrementIntPrefForAccount(gaia_id, kSyncPromoIdentityPillUsedCount);
-}
-
-int SigninPrefs::GetSyncPromoIdentityPillUsedCount(
-    const GaiaId& gaia_id) const {
-  return GetIntPrefForAccount(gaia_id, kSyncPromoIdentityPillUsedCount);
 }
 
 int SigninPrefs::GetHistoryPageHistorySyncPromoShownCount(
@@ -598,15 +471,6 @@ SigninPrefs::GetBookmarkBatchUploadPromoDismissCountWithLastTime(
     const GaiaId& gaia_id) {
   return {GetIntPrefForAccount(gaia_id, kBookmarkBatchUploadPromoDismissCount),
           GetTimePref(gaia_id, kBookmarkBatchUploadPromoLastDismissTime)};
-}
-
-base::DictValue& SigninPrefs::GetOrCreateAvatarButtonPromoCountDictionary(
-    const GaiaId& gaia_id) {
-  CHECK(!gaia_id.empty());
-  ScopedDictPrefUpdate scoped_update(&pref_service_.get(), kSigninAccountPrefs);
-  // `EnsureDict` gets or create the dictionary.
-  return *scoped_update->EnsureDict(gaia_id.ToString())
-              ->EnsureDict(kAvatarButtonPromoCountDictionary);
 }
 
 base::DictValue& SigninPrefs::GetOrCreateCrossDevicePromoPrefs(

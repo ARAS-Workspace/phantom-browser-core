@@ -31,7 +31,6 @@ extern const char kSignInPromoQueryKeyAutoClose[];
 extern const char kSignInPromoQueryKeyForceKeepData[];
 extern const char kSignInPromoQueryKeyReason[];
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // These functions are only used to unlock the profile from the desktop user
 // manager and the windows credential provider.
 
@@ -49,7 +48,6 @@ GURL GetEmbeddedPromoURL(signin_metrics::AccessPoint access_point,
 GURL GetEmbeddedReauthURLWithEmail(signin_metrics::AccessPoint access_point,
                                    signin_metrics::Reason reason,
                                    const std::string& email);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Controls the information displayed around the Gaia Sign In page via the
 // "flow" url parameter.
@@ -69,13 +67,9 @@ enum class Flow {
 // Maps to a subset of `signin_metrics::AccessPoint`. Is used for both signin
 // and sync promos.
 enum class SignInPromoType {
-  kPassword,
   kAddress,
   kBookmark,
   kExtension,
-  kSearchAIMode,
-  kSendTabToSelf,
-  kComposeboxDriveContextMenuOption,
   // Add other types here if other access points will show a signin promo.
 };
 
@@ -96,11 +90,6 @@ struct ChromeSyncUrlArgs {
 // Returns the URL to be used to signin and turn on Sync when DICE is enabled.
 // See `ChromeSyncUrlArgs` docs for details on the arguments.
 GURL GetChromeSyncURLForDice(ChromeSyncUrlArgs args);
-
-// Checks asynchronously whether bluetooth is supported and enabled on the
-// device.
-void IsHybridTransportSupportedForQrCodeSignin(
-    base::OnceCallback<void(bool)> callback);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 // Returns the URL to be used to reauth.

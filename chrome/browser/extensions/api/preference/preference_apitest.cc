@@ -24,15 +24,12 @@
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/embedder_support/pref_names.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
-#include "components/password_manager/core/common/password_manager_pref_names.h"
+#include "components/language/core/browser/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/privacy_sandbox/privacy_sandbox_prefs.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#include "components/translate/core/browser/translate_pref_names.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_devtools_protocol_client.h"
 #include "content/public/test/test_utils.h"
@@ -74,8 +71,6 @@ class ExtensionPreferenceApiTest : public extensions::ExtensionApiTest {
         prefs->FindPreference(prefs::kCookieControlsMode);
     ASSERT_TRUE(pref);
     EXPECT_TRUE(pref->IsExtensionControlled());
-    EXPECT_TRUE(
-        prefs->GetBoolean(embedder_support::kAlternateErrorPagesEnabled));
     EXPECT_TRUE(prefs->GetBoolean(autofill::prefs::kAutofillEnabledDeprecated));
     EXPECT_TRUE(prefs->GetBoolean(autofill::prefs::kAutofillCreditCardEnabled));
     EXPECT_TRUE(prefs->GetBoolean(autofill::prefs::kAutofillProfileEnabled));
@@ -95,12 +90,9 @@ class ExtensionPreferenceApiTest : public extensions::ExtensionApiTest {
     EXPECT_EQ(GetCookieControlsMode(prefs), CookieControlsMode::kOff);
     EXPECT_TRUE(prefs->GetBoolean(prefs::kEnableHyperlinkAuditing));
     EXPECT_TRUE(prefs->GetBoolean(prefs::kEnableReferrers));
-    EXPECT_TRUE(prefs->GetBoolean(translate::prefs::kOfferTranslateEnabled));
+    EXPECT_TRUE(prefs->GetBoolean(language::prefs::kOfferTranslateEnabled));
     EXPECT_EQ(static_cast<int>(prefetch::NetworkPredictionOptions::kDefault),
               prefs->GetInteger(prefetch::prefs::kNetworkPredictionOptions));
-    EXPECT_TRUE(
-        prefs->GetBoolean(password_manager::prefs::kCredentialsEnableService));
-    EXPECT_TRUE(prefs->GetBoolean(prefs::kSafeBrowsingEnabled));
     EXPECT_TRUE(prefs->GetBoolean(prefs::kSearchSuggestEnabled));
     VerifyPrefValueAndControlledState(prefs::kPrivacySandboxM1TopicsEnabled,
                                       base::Value(false),
@@ -123,8 +115,6 @@ class ExtensionPreferenceApiTest : public extensions::ExtensionApiTest {
     ASSERT_TRUE(pref);
     EXPECT_FALSE(pref->IsExtensionControlled());
     EXPECT_FALSE(
-        prefs->GetBoolean(embedder_support::kAlternateErrorPagesEnabled));
-    EXPECT_FALSE(
         prefs->GetBoolean(autofill::prefs::kAutofillEnabledDeprecated));
     EXPECT_FALSE(
         prefs->GetBoolean(autofill::prefs::kAutofillCreditCardEnabled));
@@ -134,12 +124,9 @@ class ExtensionPreferenceApiTest : public extensions::ExtensionApiTest {
               CookieControlsMode::kBlockThirdParty);
     EXPECT_FALSE(prefs->GetBoolean(prefs::kEnableHyperlinkAuditing));
     EXPECT_FALSE(prefs->GetBoolean(prefs::kEnableReferrers));
-    EXPECT_FALSE(prefs->GetBoolean(translate::prefs::kOfferTranslateEnabled));
+    EXPECT_FALSE(prefs->GetBoolean(language::prefs::kOfferTranslateEnabled));
     EXPECT_EQ(static_cast<int>(prefetch::NetworkPredictionOptions::kDisabled),
               prefs->GetInteger(prefetch::prefs::kNetworkPredictionOptions));
-    EXPECT_FALSE(
-        prefs->GetBoolean(password_manager::prefs::kCredentialsEnableService));
-    EXPECT_FALSE(prefs->GetBoolean(prefs::kSafeBrowsingEnabled));
     EXPECT_FALSE(prefs->GetBoolean(prefs::kSearchSuggestEnabled));
     VerifyPrefValueAndControlledState(prefs::kPrivacySandboxM1TopicsEnabled,
                                       base::Value(true),
@@ -180,51 +167,42 @@ class ExtensionPreferenceApiTest : public extensions::ExtensionApiTest {
     // save the profile.
     profile_ = profile();
 
-#if !BUILDFLAG(IS_ANDROID)
     // Closing the last browser window also releases a module reference. Make
     // sure it's not the last one, so the message loop doesn't quit
     // unexpectedly. On Android KeepAlive is not supported nor required.
     keep_alive_ = std::make_unique<ScopedKeepAlive>(
         KeepAliveOrigin::BROWSER, KeepAliveRestartOption::DISABLED);
-#endif
   }
 
   void TearDownOnMainThread() override {
-#if !BUILDFLAG(IS_ANDROID)
     // BrowserProcess::Shutdown() needs to be called in a message loop, so we
     // post a task to release the keep alive, then run the message loop.
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&std::unique_ptr<ScopedKeepAlive>::reset,
                                   base::Unretained(&keep_alive_), nullptr));
     content::RunAllPendingInMessageLoop();
-#endif
 
     extensions::ExtensionApiTest::TearDownOnMainThread();
   }
 
   raw_ptr<Profile, DanglingUntriaged> profile_ = nullptr;
   base::test::ScopedFeatureList feature_list_;
-#if !BUILDFLAG(IS_ANDROID)
   // KeepAlive is not supported nor required on Android.
   std::unique_ptr<ScopedKeepAlive> keep_alive_;
-#endif
 };
 
 IN_PROC_BROWSER_TEST_F(ExtensionPreferenceApiTest, Standard) {
   PrefService* prefs = profile_->GetPrefs();
-  prefs->SetBoolean(embedder_support::kAlternateErrorPagesEnabled, false);
   prefs->SetBoolean(autofill::prefs::kAutofillEnabledDeprecated, false);
   prefs->SetBoolean(autofill::prefs::kAutofillCreditCardEnabled, false);
   prefs->SetBoolean(autofill::prefs::kAutofillProfileEnabled, false);
   SetCookieControlsMode(prefs, CookieControlsMode::kBlockThirdParty);
   prefs->SetBoolean(prefs::kEnableHyperlinkAuditing, false);
   prefs->SetBoolean(prefs::kEnableReferrers, false);
-  prefs->SetBoolean(translate::prefs::kOfferTranslateEnabled, false);
+  prefs->SetBoolean(language::prefs::kOfferTranslateEnabled, false);
   prefs->SetInteger(
       prefetch::prefs::kNetworkPredictionOptions,
       static_cast<int>(prefetch::NetworkPredictionOptions::kDisabled));
-  prefs->SetBoolean(password_manager::prefs::kCredentialsEnableService, false);
-  prefs->SetBoolean(prefs::kSafeBrowsingEnabled, false);
   prefs->SetBoolean(prefs::kSearchSuggestEnabled, false);
   prefs->SetString(prefs::kWebRTCIPHandlingPolicy,
                    blink::kWebRTCIPHandlingDefaultPublicInterfaceOnly);
@@ -238,11 +216,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionPreferenceApiTest, Standard) {
   // array object with any unsupported prefs into the test , so it can skip
   // those.
   static constexpr char kMissingPrefs[] =
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-      "[ ]";
-#else
       "[ \"protectedContentEnabled\" ]";
-#endif
 
   SetCustomArg(kMissingPrefs);
 
@@ -535,71 +509,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionPreferenceApiTest,
   EXPECT_FALSE(loaded_incognito_test_listener.was_satisfied());
 }
 
-// Tests the behavior of the Safe Browsing API as described in
-// crbug.com/40681445.
-IN_PROC_BROWSER_TEST_F(ExtensionPreferenceApiTest, SafeBrowsing_SetTrue) {
-  ExtensionTestMessageListener listener_true("set to true",
-                                             ReplyBehavior::kWillReply);
-  ExtensionTestMessageListener listener_clear("cleared",
-                                              ReplyBehavior::kWillReply);
-  ExtensionTestMessageListener listener_false("set to false",
-                                              ReplyBehavior::kWillReply);
-  ExtensionTestMessageListener listener_done("done");
-
-  const base::FilePath extension_path =
-      test_data_dir_.AppendASCII("preference").AppendASCII("safe_browsing");
-  const extensions::Extension* extension = LoadExtension(extension_path);
-  ASSERT_TRUE(extension);
-
-  // Step 1. of the test sets the API to TRUE.
-  // Both preferences are now controlled by extension. |kSafeBrowsingEnabled| is
-  // set to TRUE, while |kSafeBrowsingEnhanced| is always FALSE.
-  ASSERT_TRUE(listener_true.WaitUntilSatisfied());
-  VerifyPrefValueAndControlledState(prefs::kSafeBrowsingEnabled,
-                                    base::Value(true),
-                                    /* expected_controlled */ true);
-  VerifyPrefValueAndControlledState(prefs::kSafeBrowsingEnhanced,
-                                    base::Value(false),
-                                    /* expected_controlled */ true);
-  listener_true.Reply("ok");
-
-  // Step 2. of the test clears the value.
-  // Neither preference is now controlled by extension, and they take on their
-  // default values - TRUE and FALSE, respectively.
-  ASSERT_TRUE(listener_clear.WaitUntilSatisfied());
-  VerifyPrefValueAndControlledState(prefs::kSafeBrowsingEnabled,
-                                    base::Value(true),
-                                    /* expected_controlled */ false);
-  VerifyPrefValueAndControlledState(prefs::kSafeBrowsingEnhanced,
-                                    base::Value(false),
-                                    /* expected_controlled */ false);
-  listener_clear.Reply("ok");
-
-  // Step 3. of the test sets the API to FALSE.
-  // Both preferences are now controlled by extension. |kSafeBrowsingEnabled| is
-  // set to FALSE, and |kSafeBrowsingEnhanced| is also FALSE.
-  ASSERT_TRUE(listener_false.WaitUntilSatisfied());
-  VerifyPrefValueAndControlledState(prefs::kSafeBrowsingEnabled,
-                                    base::Value(false),
-                                    /* expected_controlled */ true);
-  VerifyPrefValueAndControlledState(prefs::kSafeBrowsingEnhanced,
-                                    base::Value(false),
-                                    /* expected_controlled */ true);
-  listener_false.Reply("ok");
-
-  // Step 4. of the test uninstalls the extension.
-  // Neither preference is now controlled by extension, and they take on their
-  // default values - TRUE and FALSE, respectively.
-  ASSERT_TRUE(listener_done.WaitUntilSatisfied());
-  UninstallExtension(extension->id());
-  VerifyPrefValueAndControlledState(prefs::kSafeBrowsingEnabled,
-                                    base::Value(true),
-                                    /* expected_controlled */ false);
-  VerifyPrefValueAndControlledState(prefs::kSafeBrowsingEnhanced,
-                                    base::Value(false),
-                                    /* expected_controlled */ false);
-}
-
 // Tests the behavior of the ThirdPartyCookies preference API.
 // kCookieControlsMode should be set to kOff/kBlockThirdParty if
 // ThirdPartyCookiesAllowed is set to true/false by an extension.
@@ -616,7 +525,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionPreferenceApiTest, ThirdPartyCookiesAllowed) {
   VerifyPrefValueAndControlledState(
       prefs::kCookieControlsMode,
       base::Value(static_cast<int>(
-          content_settings::CookieControlsMode::kIncognitoOnly)),
+          content_settings::CookieControlsMode::kBlockThirdParty)),
       /* expected_controlled */ false);
 
   const base::FilePath extension_path =
@@ -638,7 +547,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionPreferenceApiTest, ThirdPartyCookiesAllowed) {
   VerifyPrefValueAndControlledState(
       prefs::kCookieControlsMode,
       base::Value(static_cast<int>(
-          content_settings::CookieControlsMode::kIncognitoOnly)),
+          content_settings::CookieControlsMode::kBlockThirdParty)),
       /* expected_controlled */ false);
   listener_clear.Reply("ok");
 
@@ -657,7 +566,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionPreferenceApiTest, ThirdPartyCookiesAllowed) {
   VerifyPrefValueAndControlledState(
       prefs::kCookieControlsMode,
       base::Value(static_cast<int>(
-          content_settings::CookieControlsMode::kIncognitoOnly)),
+          content_settings::CookieControlsMode::kBlockThirdParty)),
       /* expected_controlled */ false);
 }
 

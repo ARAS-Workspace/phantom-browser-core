@@ -289,7 +289,6 @@ PrimaryAccountManager::PrimaryAccountManager(
       SetPrimaryAccountInternal(account_info, /*consented_to_sync=*/true,
                                 scoped_pref_commit);
 
-#if !BUILDFLAG(IS_IOS)
       // Ensure that the last syncing account data is consistent with the
       // primary account. The last signed-in account data is written inside
       // SetPrimaryAccountInternal().
@@ -297,7 +296,6 @@ PrimaryAccountManager::PrimaryAccountManager(
                                    account_info.gaia.ToString());
       scoped_pref_commit.SetString(prefs::kGoogleServicesLastSyncingUsername,
                                    account_info.email);
-#endif  // !BUILDFLAG(IS_IOS)
     } else {
       SetPrimaryAccountInternal(account_info, /*consented_to_sync=*/false,
                                 scoped_pref_commit);
@@ -375,12 +373,10 @@ PrimaryAccountManager::~PrimaryAccountManager() = default;
 
 // static
 void PrimaryAccountManager::RegisterProfilePrefs(PrefRegistrySimple* registry) {
-#if !BUILDFLAG(IS_IOS)
   registry->RegisterStringPref(prefs::kGoogleServicesLastSyncingGaiaId,
                                std::string());
   registry->RegisterStringPref(prefs::kGoogleServicesLastSyncingUsername,
                                std::string());
-#endif  // !BUILDFLAG(IS_IOS)
   registry->RegisterStringPref(prefs::kGoogleServicesLastSignedInUsername,
                                std::string());
   registry->RegisterStringPref(prefs::kGoogleServicesAccountId, std::string());
@@ -421,23 +417,6 @@ void PrimaryAccountManager::PrepareToLoadPrefs() {
     prefs->SetBoolean(prefs::kGoogleServicesConsentedToSync, false);
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Migrate primary account ID from email to Gaia ID if needed.
-  std::string pref_account_id =
-      prefs->GetString(prefs::kGoogleServicesAccountId);
-  if (!pref_account_id.empty()) {
-    if (account_tracker_service_->GetMigrationState() ==
-        AccountTrackerService::MIGRATION_IN_PROGRESS) {
-      CoreAccountInfo account_info =
-          account_tracker_service_->FindAccountInfoByEmail(pref_account_id);
-      // |account_info.gaia| could be empty if |account_id| is already gaia id.
-      if (!account_info.gaia.empty()) {
-        pref_account_id = account_info.gaia.ToString();
-        prefs->SetString(prefs::kGoogleServicesAccountId, pref_account_id);
-      }
-    }
-  }
-#endif
 }
 
 std::pair<CoreAccountInfo, PrimaryAccountManager::InitializeAccountInfoState>
@@ -465,9 +444,6 @@ PrimaryAccountManager::GetOrRestorePrimaryAccountInfoOnInitialize(
                               kEmptyAccountInfo_RestoreFailedNotSyncConsented);
   }
 
-#if BUILDFLAG(IS_IOS)
-  NOTREACHED();
-#else
   PrefService* prefs = client_->GetPrefs();
   const GaiaId last_syncing_gaia_id =
       GaiaId(prefs->GetString(prefs::kGoogleServicesLastSyncingGaiaId));
@@ -501,7 +477,6 @@ PrimaryAccountManager::GetOrRestorePrimaryAccountInfoOnInitialize(
   return std::make_pair(account_tracker_service_->GetAccountInfo(account_id),
                         InitializeAccountInfoState::
                             kEmptyAccountInfo_RestoreSuccessFromLastSyncInfo);
-#endif  // BUILDFLAG(IS_IOS)
 }
 
 const PrimaryAccountManager::PrimaryAccount&
@@ -607,7 +582,6 @@ void PrimaryAccountManager::SetSyncPrimaryAccountInternal(
   SetPrimaryAccountInternal(account_info, /*consented_to_sync=*/true,
                             scoped_pref_commit);
 
-#if !BUILDFLAG(IS_IOS)
   // Go ahead and update the last signed in account info here as well. Once a
   // user is signed in the corresponding preferences should match. Doing it here
   // as opposed to on signin allows us to catch the upgrade scenario.
@@ -615,7 +589,6 @@ void PrimaryAccountManager::SetSyncPrimaryAccountInternal(
                                account_info.gaia.ToString());
   scoped_pref_commit.SetString(prefs::kGoogleServicesLastSyncingUsername,
                                account_info.email);
-#endif  // !BUILDFLAG(IS_IOS)
 }
 
 void PrimaryAccountManager::SetPrimaryAccountInternal(
@@ -670,7 +643,6 @@ void PrimaryAccountManager::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 void PrimaryAccountManager::ClearPrimaryAccount(
     signin_metrics::ProfileSignout signout_source_metric) {
   StartSignOut(signout_source_metric, RemoveAccountsOption::kRemoveAllAccounts);
@@ -681,8 +653,6 @@ void PrimaryAccountManager::RemovePrimaryAccountButKeepTokens(
   StartSignOut(signout_source_metric,
                RemoveAccountsOption::kKeepAllAccountsAndClearPrimary);
 }
-
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 void PrimaryAccountManager::RevokeSyncConsent(
     signin_metrics::ProfileSignout signout_source_metric) {
@@ -913,16 +883,6 @@ void PrimaryAccountManager::FirePrimaryAccountChanged(
 void PrimaryAccountManager::OnRefreshTokensLoaded() {
   token_service_observation_.Reset();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (account_tracker_service_->GetMigrationState() ==
-      AccountTrackerService::MIGRATION_IN_PROGRESS) {
-    account_tracker_service_->SetMigrationDone();
-  }
-#endif
-
-// On Android, account seeding on Android is
-// controlled by SigninManager, so don't remove any accounts here.
-#if !BUILDFLAG(IS_ANDROID)
   // Remove account information from the account tracker service if needed.
   if (token_service_->HasLoadCredentialsFinishedWithNoErrors()) {
     std::vector<AccountInfo> accounts_in_tracker_service =
@@ -938,5 +898,4 @@ void PrimaryAccountManager::OnRefreshTokensLoaded() {
       }
     }
   }
-#endif
 }

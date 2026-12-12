@@ -66,39 +66,18 @@
 #include "base/apple/scoped_nsautorelease_pool.h"
 #endif  // BUILDFLAG(IS_APPLE)
 
-#if BUILDFLAG(IS_IOS)
-#include "base/test/test_listener_ios.h"
-#include "base/test/test_support_ios.h"
-#else
 #include "base/strings/string_util.h"
 #include "third_party/icu/source/common/unicode/uloc.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/test/test_support_android.h"
-#endif
 
 #if BUILDFLAG(IS_LINUX)
 #include "partition_alloc/tagging.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "third_party/test_fonts/fontconfig/fontconfig_util_linux.h"
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-#include "base/fuchsia/system_info.h"
-#endif
 
-#if BUILDFLAG(IS_WIN)
-#if defined(_DEBUG)
-#include <crtdbg.h>
-#endif  // _DEBUG
-#include <windows.h>
-
-#include "base/debug/handle_hooks_win.h"
-#include "base/win/win_util.h"
-#endif  // BUILDFLAG(IS_WIN)
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC)
 #include "base/allocator/partition_alloc_support.h"
@@ -283,7 +262,7 @@ const std::string& GetProfileName() {
 }
 
 void InitializeLogging() {
-#if BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
   constexpr auto kLoggingDest = logging::LOG_TO_STDERR;
 #else
   constexpr auto kLoggingDest =
@@ -292,44 +271,10 @@ void InitializeLogging() {
   CHECK(logging::InitLogging({.logging_dest = kLoggingDest}));
 
   // We want process and thread IDs because we may have multiple processes.
-#if BUILDFLAG(IS_ANDROID)
-  // To view log output with IDs and timestamps use "adb logcat -v threadtime".
-  logging::SetLogItems(false, false, false, false);
-#else
   // We want process and thread IDs because we may have multiple processes.
   logging::SetLogItems(true, true, false, false);
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-#if BUILDFLAG(IS_WIN)
-// Handlers for invalid parameter, pure call, and abort. They generate a
-// breakpoint to ensure that we get a call stack on these failures.
-// These functions should be written to be unique in order to avoid confusing
-// call stacks from /OPT:ICF function folding. Printing a unique message or
-// returning a unique value will do this. Note that for best results they need
-// to be unique from *all* functions in Chrome.
-void InvalidParameter(const wchar_t* expression,
-                      const wchar_t* function,
-                      const wchar_t* file,
-                      unsigned int line,
-                      uintptr_t reserved) {
-  // CRT printed message is sufficient.
-  __debugbreak();
-  _exit(1);
-}
-
-void PureCall() {
-  fprintf(stderr, "Pure-virtual function call. Terminating.\n");
-  __debugbreak();
-  _exit(1);
-}
-
-void AbortHandler(int signal) {
-  // Print EOL after the CRT abort message.
-  fprintf(stderr, "\n");
-  __debugbreak();
-}
-#endif
 
 #if GTEST_HAS_DEATH_TEST
 // Returns a friendly message to tell developers how to see the stack traces for
@@ -346,11 +291,7 @@ std::string GetStackTraceMessage() {
       CommandLine::ForCurrentProcess()->GetSwitchValueNative("gtest_filter");
   return StrCat({"Stack trace suppressed; retry with `--",
                  switches::kWithDeathTestStackTraces, " --gtest_filter=",
-#if BUILDFLAG(IS_WIN)
-                 WideToUTF8(filter_switch)
-#else
                  filter_switch
-#endif
                      ,
                  "`."});
 }
@@ -368,22 +309,6 @@ TestSuite::TestSuite(int argc, char** argv) : argc_(argc), argv_(argv) {
   PreInitialize();
 }
 
-#if BUILDFLAG(IS_WIN)
-TestSuite::TestSuite(int argc, wchar_t** argv) : argc_(argc) {
-  argv_as_strings_.reserve(argc);
-  argv_as_pointers_.reserve(argc + 1);
-  std::for_each(argv, UNSAFE_TODO(argv + argc), [this](wchar_t* arg) {
-    argv_as_strings_.push_back(WideToUTF8(arg));
-    // Have to use .data() here to get a mutable pointer.
-    argv_as_pointers_.push_back(argv_as_strings_.back().data());
-  });
-  // `argv` is specified as containing `argc + 1` pointers, of which the last is
-  // null.
-  argv_as_pointers_.push_back(nullptr);
-  argv_ = argv_as_pointers_.data();
-  PreInitialize();
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 TestSuite::~TestSuite() {
   if (initialized_command_line_) {
@@ -402,16 +327,6 @@ int TestSuite::Run() {
       CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
           switches::kTestChildProcess);
 
-#if BUILDFLAG(IS_FUCHSIA)
-  // Cache the system info so individual tests do not need to worry about it.
-  // Some ProcessUtilTest cases, which use kTestChildProcess, do not pass any
-  // services, so skip this if that switch was present.
-  // This must be called before Initialize() because, for example,
-  // content::ContentTestSuite::Initialize() may use the cached values.
-  if (client_func.empty()) {
-    CHECK(FetchAndCacheSystemInfo());
-  }
-#endif
 
   Initialize();
 
@@ -420,21 +335,12 @@ int TestSuite::Run() {
     return multi_process_function_list::InvokeChildProcessTest(client_func);
   }
 
-#if BUILDFLAG(IS_IOS)
-  test_listener_ios::RegisterTestEndListener();
-#endif
-
 #if BUILDFLAG(IS_LINUX)
   // There's no standard way to opt processes into MTE on Linux just yet,
   // so this call explicitly opts this test into synchronous MTE mode, where
   // pointer mismatches are detected immediately.
   ::partition_alloc::ChangeMemoryTaggingModeForCurrentThread(
       ::partition_alloc::TagViolationReportingMode::kSynchronous);
-#elif BUILDFLAG(IS_ANDROID)
-  // On Android, the tests are opted into synchronous MTE mode by the
-  // memtagMode attribute in an AndroidManifest.xml file or via an `am compat`
-  // command, so and explicit call to ChangeMemoryTaggingModeForCurrentThread
-  // is not needed.
 #endif
 
   int result = RunAllTests();
@@ -468,20 +374,6 @@ void TestSuite::UnitTestAssertHandler(const char* file,
                                       int line,
                                       std::string_view summary,
                                       std::string_view stack_trace) {
-#if BUILDFLAG(IS_ANDROID)
-  // Correlating test stdio with logcat can be difficult, so we emit this
-  // helpful little hint about what was running.  Only do this for Android
-  // because other platforms don't separate out the relevant logs in the same
-  // way.
-  const ::testing::TestInfo* const test_info =
-      ::testing::UnitTest::GetInstance()->current_test_info();
-  if (test_info) {
-    LOG(ERROR) << "Currently running: " << test_info->test_suite_name() << "."
-               << test_info->name();
-    fflush(stderr);
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-
   // XmlUnitTestResultPrinter inherits gtest format, where assert has summary
   // and message. In GTest, summary is just a logged text, and message is a
   // logged text, concatenated with stack trace of assert.
@@ -498,30 +390,6 @@ void TestSuite::UnitTestAssertHandler(const char* file,
 }
 
 void TestSuite::SuppressErrorDialogs() {
-#if BUILDFLAG(IS_WIN)
-  UINT new_flags =
-      SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX;
-
-  // Preserve existing error mode, as discussed at
-  // http://blogs.msdn.com/oldnewthing/archive/2004/07/27/198410.aspx
-  UINT existing_flags = SetErrorMode(new_flags);
-  SetErrorMode(existing_flags | new_flags);
-
-#if defined(_DEBUG)
-  // Suppress the "Debug Assertion Failed" dialog.
-  // TODO(hbono): remove this code when gtest has it.
-  // http://groups.google.com/d/topic/googletestframework/OjuwNlXy5ac/discussion
-  _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
-  _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
-  _CrtSetReportFile(_CRT_ERROR, _CRTDBG_FILE_STDERR);
-  _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
-#endif  // defined(_DEBUG)
-
-  // See crbug.com/783040 for test code to trigger all of these failures.
-  _set_invalid_parameter_handler(InvalidParameter);
-  _set_purecall_handler(PureCall);
-  signal(SIGABRT, AbortHandler);
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 void TestSuite::Initialize() {
@@ -580,11 +448,9 @@ void TestSuite::Initialize() {
   test::ScopedRunLoopTimeout::SetAddGTestFailureOnTimeout();
 
   const CommandLine* command_line = CommandLine::ForCurrentProcess();
-#if !BUILDFLAG(IS_IOS)
   if (command_line->HasSwitch(switches::kWaitForDebugger)) {
     debug::WaitForDebugger(60, true);
   }
-#endif
 
 #if BUILDFLAG(DCHECK_IS_CONFIGURABLE)
   // Default the configurable DCHECK level to FATAL when running death tests'
@@ -597,26 +463,7 @@ void TestSuite::Initialize() {
   }
 #endif  // BUILDFLAG(DCHECK_IS_CONFIGURABLE)
 
-#if BUILDFLAG(IS_IOS)
-  InitIOSTestMessageLoop();
-#endif  // BUILDFLAG(IS_IOS)
-
-#if BUILDFLAG(IS_ANDROID)
-  InitAndroidTestMessageLoop();
-#endif  // else BUILDFLAG(IS_ANDROID)
-
   CHECK(debug::EnableInProcessStackDumping());
-#if BUILDFLAG(IS_WIN)
-  RouteStdioToConsole(true);
-  // Make sure we run with high resolution timer to minimize differences
-  // between production code and test code.
-  Time::EnableHighResolutionTimer(true);
-
-  if (!command_line->HasSwitch(
-          ::switches::kDisableStrictHandleCheckingForTesting)) {
-    PCHECK(win::EnableStrictHandleCheckingForCurrentProcess());
-  }
-#endif  // BUILDFLAG(IS_WIN)
 
   // In some cases, we do not want to see standard error dialogs.
   if (!debug::BeingDebugged() &&
@@ -633,7 +480,7 @@ void TestSuite::Initialize() {
     icu_locale_.emplace(i18n::GetKnownLanguageTag("en-US"));
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   test_fonts::SetUpFontconfig();
 #endif
 
@@ -671,9 +518,6 @@ void TestSuite::InitializeFromCommandLine(int* argc, char** argv) {
   testing::InitGoogleMock(argc, argv);
   MaybeInitFuzztest(*argc, argv);
 
-#if BUILDFLAG(IS_IOS)
-  InitIOSArgs(*argc, argv);
-#endif
 }
 
 int TestSuite::RunAllTests() {
@@ -694,42 +538,24 @@ void TestSuite::Shutdown() {
 void TestSuite::PreInitialize() {
   DCHECK(!is_initialized_);
 
-#if BUILDFLAG(IS_WIN)
-  base::debug::HandleHooks::PatchLoadedModules();
-#endif  // BUILDFLAG(IS_WIN)
 
   // The default death_test_style of "fast" is a frequent source of subtle test
   // flakiness. And on some platforms like macOS, use of system libraries after
   // fork() but before exec() is unsafe. Using the threadsafe style by default
   // alleviates these concerns.
-  //
-  // However, the threadsafe style does not work reliably on Android, so for
-  // that we will keep the default of "fast". For more information, see:
-  // https://crbug.com/41372437#comment12.
-  // TODO(https://crbug.com/41372437): Use "threadsafe" on Android once it is
-  // supported.
-#if !BUILDFLAG(IS_ANDROID)
   GTEST_FLAG_SET(death_test_style, "threadsafe");
-#endif
 
-#if BUILDFLAG(IS_WIN)
-  GTEST_FLAG_SET(catch_exceptions, false);
-#endif
   EnableTerminationOnHeapCorruption();
-#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && defined(USE_AURA)
+#if BUILDFLAG(IS_LINUX) && defined(USE_AURA)
   // When calling native char conversion functions (e.g wrctomb) we need to
   // have the locale set. In the absence of such a call the "C" locale is the
   // default. In the gtk code (below) gtk_init() implicitly sets a locale.
   setlocale(LC_ALL, "");
   // We still need number to string conversions to be locale insensitive.
   setlocale(LC_NUMERIC, "C");
-#endif  // (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && defined(USE_AURA)
+#endif  // BUILDFLAG(IS_LINUX) && defined(USE_AURA)
 
-  // On Android, AtExitManager is created in
-  // testing/android/native_test_wrapper.cc before main() is called.
-#if !BUILDFLAG(IS_ANDROID)
   at_exit_manager_ = std::make_unique<AtExitManager>();
-#endif
 
   // This needs to be done during construction as some users of this class rely
   // on the constructor to initialise the CommandLine.

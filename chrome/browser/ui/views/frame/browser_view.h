@@ -27,7 +27,6 @@
 #include "chrome/browser/ui/tabs/organizer/organizer_panel_state_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
-#include "chrome/browser/ui/translate/partial_translate_bubble_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
@@ -40,7 +39,6 @@
 #include "chrome/browser/ui/views/tabs/tab.h"
 #include "chrome/browser/ui/webui/tab_search/tab_search.mojom.h"
 #include "chrome/common/buildflags.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/infobars/core/infobar_container.h"
 #include "components/user_education/common/feature_promo/feature_promo_handle.h"
 #include "components/viz/common/frame_timing_details.h"
@@ -63,10 +61,6 @@
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
 #include "ui/views/window/client_view.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ui/compositor/compositor_metrics_tracker.h"
-#endif
 
 // NOTE: For more information about the objects and files in this directory,
 // view: http://dev.chromium.org/developers/design-documents/browser-window
@@ -313,8 +307,6 @@ class BrowserView : public BrowserWindow,
     return weak_ptr_factory_.GetWeakPtr();
   }
 
-  views::LabelButton* GetGlicButton();
-
   // Accessor for the BrowserView's TabSearchBubbleHost instance.
   TabSearchBubbleHost* GetTabSearchBubbleHost();
 
@@ -550,7 +542,6 @@ class BrowserView : public BrowserWindow,
   bool IsToolbarShowing() const override;
   bool IsLocationBarVisible() const override;
   bool IsUnframedModeEnabled() const override;
-  void ShowChromeLabs() override;
   BrowserView* AsBrowserView() override;
   void ShowUpdateChromeDialog() override;
   void ShowIntentPickerBubble(
@@ -561,17 +552,6 @@ class BrowserView : public BrowserWindow,
       const std::optional<url::Origin>& initiating_origin,
       IntentPickerResponse callback) override;
   void ShowBookmarkBubble(const GURL& url, bool already_bookmarked) override;
-#if BUILDFLAG(IS_CHROMEOS)
-  void ToggleMultitaskMenu() override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-  ShowTranslateBubbleResult ShowTranslateBubble(
-      content::WebContents* contents,
-      translate::TranslateStep step,
-      const std::string& source_language,
-      const std::string& target_language,
-      translate::TranslateErrors error_type,
-      bool is_user_gesture) override;
-
   DownloadBubbleUIController* GetDownloadBubbleUIController() override;
   void ConfirmBrowserCloseWithPendingDownloads(
       int download_count,
@@ -592,15 +572,6 @@ class BrowserView : public BrowserWindow,
       content::WebContents* web_contents) override;
   void ShowAvatarBubbleFromAvatarButton(bool is_source_accelerator) override;
   void MaybeShowProfileSwitchIPH() override;
-  void MaybeShowSupervisedUserProfileSignInIPH() override;
-  void ShowHatsDialog(
-      const std::string& site_id,
-      const std::optional<std::string>& hats_histogram_name,
-      const std::optional<uint64_t> hats_survey_ukm_id,
-      base::OnceClosure success_callback,
-      base::OnceClosure failure_callback,
-      const SurveyBitsData& product_specific_bits_data,
-      const SurveyStringData& product_specific_string_data) override;
   ExclusiveAccessContext* GetExclusiveAccessContext() override;
   std::string GetWorkspace() const override;
   bool IsVisibleOnAllWorkspaces() const override;
@@ -752,11 +723,9 @@ class BrowserView : public BrowserWindow,
   bool IsBookmarkBarVisible() const;
   bool IsBookmarkBarAnimating() const;
 
-#if !BUILDFLAG(IS_CHROMEOS)
   AccessibilityFocusHighlight* GetAccessibilityFocusHighlightForTesting() {
     return accessibility_focus_highlight_.get();
   }
-#endif
 
   views::WebView* GetActiveContentsWebView();
 
@@ -781,10 +750,6 @@ class BrowserView : public BrowserWindow,
   // ThemedBackground::PaintThemeCustomImage for details.
   gfx::Point GetThemeOffsetFromBrowserView() const;
 
-#if BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
-  void ApplyScreenshotSettings(bool allow);
-#endif
-
   // Clipboard commands.
   void Cut();
   void Copy();
@@ -792,13 +757,6 @@ class BrowserView : public BrowserWindow,
 
   // Returns a `TabDragHandler`, if any available, to handle a tab drag.
   TabDragTarget* GetTabDragTarget(const gfx::Point& point_in_screen);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // This is used only for SWA/PWA scenario.
-  void OnLockedForOnTaskUpdated(bool locked_for_on_task);
-
-  bool IsLockedFullscreen() const;
-#endif
 
  protected:
   // BrowserWindow:
@@ -873,11 +831,6 @@ class BrowserView : public BrowserWindow,
   // Callback for the loading animation(s) associated with this view.
   void LoadingAnimationTimerCallback();
   void LoadingAnimationCallback(base::TimeTicks timestamp);
-
-#if BUILDFLAG(IS_WIN)
-  // Creates the JumpList.
-  void CreateJumpList();
-#endif
 
   // Helper method, returns if we should show the IPHs anchored on the avatar
   // toolbar.
@@ -1008,11 +961,6 @@ class BrowserView : public BrowserWindow,
 
   // Called when ui::TouchUiController changes the current touch mode.
   void TouchModeChanged();
-
-  // Attempts to show in-product help for the reading list as moved into the
-  // side panel. Should be called when the IPH backend is initialized or
-  // whenever the touch mode changes.
-  void MaybeShowReadingListInSidePanelIPH();
 
   // Attempts showing the IPH promo listing benefits for signed-in users
   // after the sync-to-signin migration.
@@ -1329,17 +1277,9 @@ class BrowserView : public BrowserWindow,
   // The last bounds we notified about in TryNotifyWindowBoundsChanged().
   gfx::Rect last_widget_bounds_;
 
-#if !BUILDFLAG(IS_CHROMEOS)
   std::unique_ptr<AccessibilityFocusHighlight> accessibility_focus_highlight_;
-#endif
 
   OnLinkOpeningFromGestureCallbackList link_opened_from_gesture_callbacks_;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // |loading_animation_tracker_| is used to measure animation smoothness for
-  // tab loading animation.
-  std::optional<ui::ThroughputTracker> loading_animation_tracker_;
-#endif
 
   bool window_controls_overlay_enabled_ = false;
   bool is_window_controls_overlay_available_ = false;
@@ -1349,10 +1289,6 @@ class BrowserView : public BrowserWindow,
   // True if the browser window has been shown at least once.
   bool window_has_shown_ = false;
 
-#if BUILDFLAG(IS_WIN)
-  class PipExclusionObserverImpl;
-  std::unique_ptr<PipExclusionObserverImpl> pip_exclusion_observer_;
-#endif
   std::optional<content::PermissionController::SubscriptionId>
       window_management_subscription_id_;
 
@@ -1368,10 +1304,6 @@ class BrowserView : public BrowserWindow,
       vertical_tabs_enable_state_lock_;
 
   base::CallbackListSubscription organizer_panel_subscription_;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  base::CallbackListSubscription on_locked_task_subscription_;
-#endif
 
   base::CallbackListSubscription theme_changed_subscription_;
 

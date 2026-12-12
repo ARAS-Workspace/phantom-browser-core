@@ -43,51 +43,6 @@ enum class NameForm {
   kGaiaAndLocalName,
 };
 
-// TODO(381117479): Currently we support two different OIDC enrollment flows:
-// 1. by sending both Auth and ID token through URL param and
-// 2. by sending encrypted user information in the auth header
-// Usage for method 1 has been removed and we will deprecate related support
-// code in a follow up.
-struct ProfileManagementOidcTokens {
-  ProfileManagementOidcTokens();
-  ProfileManagementOidcTokens(const std::string& auth_token,
-                              const std::string& id_token,
-                              const std::u16string& identity_name);
-  ProfileManagementOidcTokens(const std::string& auth_token,
-                              const std::string& id_token,
-                              const std::string& state);
-  // This will be the new format of the `ProfileManagementOidcTokens` struct,
-  // after we fully migrate.
-  explicit ProfileManagementOidcTokens(const std::string& encrypted_user_info);
-
-  ProfileManagementOidcTokens(const ProfileManagementOidcTokens& other);
-  ProfileManagementOidcTokens& operator=(
-      const ProfileManagementOidcTokens& other);
-
-  ProfileManagementOidcTokens(ProfileManagementOidcTokens&& other);
-  ProfileManagementOidcTokens& operator=(ProfileManagementOidcTokens&& other);
-  ~ProfileManagementOidcTokens();
-
-  // Authorization token from the authorization response.
-  std::string auth_token;
-
-  // ID token from the authorization response or the encrypted user information.
-  // Field will be renamed to encrypted_user_information once we fully migrate.
-  std::string id_token;
-
-  // Identity name of the profile. This is only relevant after the completion of
-  // profile registration.
-  std::u16string identity_name;
-
-  // OIDC configuration state. This is only relevant during profile
-  // registration.
-  std::string state;
-
-  // Whether the passing ID token/user info is encrypted. This field will be
-  // removed after we fully migrate.
-  bool is_token_encrypted = false;
-};
-
 class ProfileAttributesEntry {
  public:
   static void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
@@ -124,9 +79,7 @@ class ProfileAttributesEntry {
   // address used to sign in and the empty string for profiles that aren't
   // signed in to chrome.
   std::u16string GetUserName() const;
-  // Gets the icon used as this profile's avatar. High res icon are downloaded
-  // only if `download_high_res` is true, otherwise a low-res fallback is
-  // returned.
+  // Gets the icon used as this profile's avatar.
   // TODO(crbug.com/40138086): Rename |size_for_placeholder_avatar| to |size|
   // and make this function resize all avatars appropriately. Remove the default
   // value of |size_for_placeholder_avatar| when all callsites pass some value.
@@ -134,13 +87,11 @@ class ProfileAttributesEntry {
   // profiles::GetSizedAvatarIcon().
   gfx::Image GetAvatarIcon(
       int size_for_placeholder_avatar = kDefaultSizeForPlaceholderAvatar,
-      bool use_high_res_file = true,
       const profiles::PlaceholderAvatarIconParams& icon_params = {}) const;
   // Same as GetAvatarIcon(), but also returns an AvatarIconType indicating
   // whether the returned image is a placeholder silhouette.
   std::pair<gfx::Image, AvatarIconType> GetAvatarIconWithType(
       int size_for_placeholder_avatar = kDefaultSizeForPlaceholderAvatar,
-      bool use_high_res_file = true,
       const profiles::PlaceholderAvatarIconParams& icon_params = {}) const;
   // Returns true if the profile is currently running any background apps. Note
   // that a return value of false could mean an error in collection or that
@@ -195,9 +146,6 @@ class ProfileAttributesEntry {
   bool IsUsingDefaultAvatar() const;
   // Indicates that profile was signed in through native OS credential provider.
   bool IsSignedInWithCredentialProvider() const;
-  // Returns true if the profile is managed by a third party identity that is
-  // not sync-ed to Google (i.e dasher-based).
-  bool IsDasherlessManagement() const;
   // Returns the index of the default icon used by the profile.
   size_t GetAvatarIconIndex() const;
   // Returns the colors specified by the profile theme, or default colors if no
@@ -220,25 +168,9 @@ class ProfileAttributesEntry {
   // Returns management status of the current signed-in account.
   signin::Tribool GetIsManaged() const;
 
-  // Returns the enrollment token to get policies for a profile.
-  std::string GetProfileManagementEnrollmentToken() const;
-
-  // Returns the Oauth token and Id token from the OIDC authentication response
-  // that created the profile. The existence of these tokens are also used to
-  // check whether the profile is created by an OIDC authentication response.
-  ProfileManagementOidcTokens GetProfileManagementOidcTokens() const;
-
-  // Returns the signin id for a profile managed by a token. This may be empty
-  // even if there is an enrollment token.
-  std::string GetProfileManagementId() const;
-
   // Returns an account id key of the user of the profile. Empty if the profile
   // doesn't have any associated `user_manager::User`.
   std::string GetAccountIdKey() const;
-
-  // Returns whether the current profile state is glic eligibile or not based on
-  // the signed in account. Signed out profiles are ineligible.
-  bool IsGlicEligible() const;
 
   // Returns the cached AI subscription tier of this profile.
   int GetAiSubscriptionTier() const;
@@ -259,7 +191,6 @@ class ProfileAttributesEntry {
   void SetLastDownloadedGAIAPictureUrlWithSize(
       const std::string& image_url_with_size);
   void SetSignedInWithCredentialProvider(bool value);
-  void SetDasherlessManagement(bool value);
   // Only non-omitted profiles can be set as non-ephemeral. It's the
   // responsibility of the caller to make sure that the entry is set as
   // non-ephemeral only if prefs::kForceEphemeralProfiles is false.
@@ -277,16 +208,9 @@ class ProfileAttributesEntry {
   void SetHostedDomain(std::optional<std::string_view> hosted_domain);
   void SetIsManaged(signin::Tribool value);
 
-  void SetProfileManagementEnrollmentToken(const std::string& enrollment_token);
-  void SetProfileManagementOidcTokens(
-      const ProfileManagementOidcTokens& oidc_tokens);
-  void SetProfileManagementId(const std::string& id);
-
   void SetAuthInfo(const GaiaId& gaia_id,
                    const std::u16string& user_name,
                    bool is_consented_primary_account);
-
-  void SetIsGlicEligible(bool value);
 
   void SetAiSubscriptionTier(int tier);
 
@@ -306,7 +230,6 @@ class ProfileAttributesEntry {
   static const char kIsUsingDefaultAvatarKey[];
   static const char kUseGAIAPictureKey[];
   static const char kAccountIdKey[];
-  static const char kIsGlicEligible[];
   static const char kAiSubscriptionKey[];
 
  private:
@@ -314,8 +237,6 @@ class ProfileAttributesEntry {
   FRIEND_TEST_ALL_PREFIXES(ProfileAttributesStorageTest,
                            EntryInternalAccessors);
   FRIEND_TEST_ALL_PREFIXES(ProfileAttributesStorageTest, ProfileActiveTime);
-  FRIEND_TEST_ALL_PREFIXES(ProfileAttributesStorageTest,
-                           DownloadHighResAvatarTest);
 
   // Initializes the current entry instance. The callers must subsequently call
   // InitializeLastNameToDisplay() for this entry.
@@ -343,10 +264,6 @@ class ProfileAttributesEntry {
   // clear the current GAIA picture.
   bool ShouldUpdateGAIAPicture(const std::string& image_url_with_size,
                                bool image_is_empty) const;
-
-  // Loads or uses an already loaded high resolution image of the generic
-  // profile avatar.
-  const gfx::Image* GetHighResAvatar() const;
 
   // Generates the colored placeholder avatar icon for the given |size|.
   gfx::Image GetPlaceholderAvatarIcon(

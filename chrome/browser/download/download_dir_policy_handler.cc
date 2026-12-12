@@ -12,12 +12,10 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "chrome/browser/ash/policy/skyvault/policy_utils.h"
 #include "chrome/browser/download/download_dir_util.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/policy/policy_path_parser.h"
 #include "chrome/common/pref_names.h"
-#include "components/drive/drive_pref_names.h"
 #include "components/policy/core/browser/configuration_policy_handler_parameters.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
@@ -25,10 +23,6 @@
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_value_map.h"
 #include "components/strings/grit/components_strings.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_pref_names.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 DownloadDirPolicyHandler::DownloadDirPolicyHandler()
     : TypeCheckingPolicyHandler(policy::key::kDownloadDirectory,
@@ -44,16 +38,6 @@ bool DownloadDirPolicyHandler::CheckPolicySettings(
     return false;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Download directory can only be set as a user policy. If it is set through
-  // platform policy for a chromeos=1 build, ignore it.
-  if (value &&
-      policies.Get(policy_name())->scope != policy::POLICY_SCOPE_USER) {
-    errors->AddError(policy_name(), IDS_POLICY_SCOPE_ERROR);
-    return false;
-  }
-#endif
-
   return true;
 }
 
@@ -68,11 +52,7 @@ void DownloadDirPolicyHandler::ApplyPolicySettingsWithParameters(
   }
   std::string str_value = value->GetString();
   base::FilePath::StringType string_value =
-#if BUILDFLAG(IS_WIN)
-      base::UTF8ToWide(str_value);
-#else
       str_value;
-#endif
 
   // Make sure the path isn't empty, since that will point to an undefined
   // location; the default location is used instead in that case.
@@ -84,13 +64,8 @@ void DownloadDirPolicyHandler::ApplyPolicySettingsWithParameters(
     expanded_value = policy::path_parser::ExpandPathVariables(
         DownloadPrefs::GetDefaultDownloadDirectory().value());
   }
-#if BUILDFLAG(IS_WIN)
-  prefs->SetValue(prefs::kDownloadDefaultDirectory,
-                  base::Value(base::WideToUTF8(expanded_value)));
-#else
   prefs->SetValue(prefs::kDownloadDefaultDirectory,
                   base::Value(expanded_value));
-#endif
 
   const bool is_mandatory =
       policies.Get(policy_name())->level == policy::POLICY_LEVEL_MANDATORY;
@@ -101,31 +76,6 @@ void DownloadDirPolicyHandler::ApplyPolicySettingsWithParameters(
     prefs->SetBoolean(prefs::kPromptForDownload, false);
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  const bool download_to_drive =
-      download_dir_util::DownloadToDrive(string_value, parameters);
-  const bool download_to_one_drive =
-      download_dir_util::DownloadToOneDrive(string_value, parameters);
-
-  // If the policy enforces a cloud location, ensure the corresponding service
-  // remains enabled.
-  if (is_mandatory) {
-    if (download_to_drive) {
-      prefs->SetBoolean(drive::prefs::kDisableDrive, false);
-    } else if (download_to_one_drive) {
-      prefs->SetBoolean(ash::prefs::kAllowUserToRemoveODFS, false);
-    }
-  }
-
-  // Set the Files App default folder, regardless of policy enforcement.
-  if (download_to_drive) {
-    prefs->SetString(ash::prefs::kFilesAppDefaultLocation,
-                     download_dir_util::kLocationGoogleDrive);
-  } else if (download_to_one_drive) {
-    prefs->SetString(ash::prefs::kFilesAppDefaultLocation,
-                     download_dir_util::kLocationOneDrive);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void DownloadDirPolicyHandler::ApplyPolicySettings(

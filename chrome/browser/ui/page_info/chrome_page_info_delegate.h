@@ -16,28 +16,19 @@
 class BrowserWindowInterface;
 class Profile;
 class StatefulSSLHostStateDelegate;
-class TrustSafetySentimentService;
 
 namespace content_settings {
 class PageSpecificContentSettings;
 }
 
 namespace permissions {
-class ObjectPermissionContextBase;
 class PermissionDecisionAutoBlocker;
 class PermissionActionsHistory;
 }  // namespace permissions
 
-namespace safe_browsing {
-class PasswordProtectionService;
-class ChromePasswordProtectionService;
-}  // namespace safe_browsing
-
-#if !BUILDFLAG(IS_ANDROID)
 namespace infobars {
 class BrowserInfoBarManager;
 }
-#endif
 
 class ChromePageInfoDelegate : public PageInfoDelegate {
  public:
@@ -49,12 +40,10 @@ class ChromePageInfoDelegate : public PageInfoDelegate {
   // WebContents.
   static GetBrowserCallback DefaultGetBrowserCallback();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Registers the Page Info InfoBar specification in the centralized
   // infobar framework.
   static void RegisterPageInfoInfoBar(
       infobars::BrowserInfoBarManager* infobar_manager);
-#endif
 
   ChromePageInfoDelegate(content::WebContents* web_contents,
                          GetBrowserCallback get_browser_callback);
@@ -66,19 +55,10 @@ class ChromePageInfoDelegate : public PageInfoDelegate {
       security_state::VisibleSecurityState visible_security_state);
 
   // PageInfoDelegate implementation
-  permissions::ObjectPermissionContextBase* GetChooserContext(
-      ContentSettingsType type) override;
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  safe_browsing::PasswordProtectionService* GetPasswordProtectionService()
-      const override;
-  void OnUserActionOnPasswordUi(safe_browsing::WarningAction action) override;
-  std::u16string GetWarningDetailText() override;
-#endif
   content::PermissionResult GetPermissionResult(
       blink::PermissionType permission,
       const url::Origin& origin,
       const std::optional<url::Origin>& requesting_origin) override;
-#if !BUILDFLAG(IS_ANDROID)
   std::optional<std::u16string> GetRwsOwner(const GURL& site_url) override;
   bool IsRwsManaged(const GURL& site_url) override;
   bool CreateInfoBarDelegate() override;
@@ -102,10 +82,6 @@ class ChromePageInfoDelegate : public PageInfoDelegate {
       ContentSettingsType content_settings_type) override;
   void OnPageInfoActionOccurred(page_info::PageInfoAction action) override;
   void OnUIClosing() override;
-#endif
-
-  void OpenSafeBrowsingHelpCenterPage(const ui::Event* event,
-                                      bool is_suspicious_site) override;
 
   std::u16string GetSubjectName(const GURL& url) override;
   permissions::PermissionDecisionAutoBlocker* GetPermissionDecisionAutoblocker()
@@ -113,7 +89,6 @@ class ChromePageInfoDelegate : public PageInfoDelegate {
   permissions::PermissionActionsHistory* GetPermissionActionsHistory() override;
   StatefulSSLHostStateDelegate* GetStatefulSSLHostStateDelegate() override;
   HostContentSettingsMap* GetContentSettings() override;
-  bool IsSubresourceFilterActivated(const GURL& site_url) override;
   bool HasAutoPictureInPictureBeenRegistered() override;
   bool IsContentDisplayedInVrHeadset() override;
   security_state::SecurityLevel GetSecurityLevel() override;
@@ -122,37 +97,14 @@ class ChromePageInfoDelegate : public PageInfoDelegate {
   std::unique_ptr<content_settings::PageSpecificContentSettings::Delegate>
   GetPageSpecificContentSettingsDelegate() override;
 
-#if BUILDFLAG(IS_ANDROID)
-  const std::u16string GetClientApplicationName() override;
-#endif
-
   bool IsHttpsFirstModeEnabledForUrl(const GURL& url) override;
   bool IsIncognitoProfile() override;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  bool ShouldSyncCookiesForUrl(const GURL& url) override;
-#endif
-
-  void OnSuspiciousSiteBackToSafety() override;
-  void OnSuspiciousSiteMarkAsSafe() override;
 
  private:
   Profile* GetProfile() const;
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  safe_browsing::ChromePasswordProtectionService*
-  GetChromePasswordProtectionService() const;
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
   // Focus the window and tab for the web contents.
   void FocusWebContents();
-
-  // The sentiment service is owned by the profile and will outlive this. The
-  // service cannot be retrieved via |web_contents_| as that may be destroyed
-  // before this is.
-  raw_ptr<TrustSafetySentimentService> sentiment_service_;
-#endif
 
   // Callback used to look up the BrowserWindowInterface for a WebContents.
   //

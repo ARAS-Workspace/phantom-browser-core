@@ -46,15 +46,6 @@ inline constexpr char kAppFullscreenAllowed[] = "apps.fullscreen.allowed";
 inline constexpr char kBlockExternalExtensions[] =
     "extensions.block_external_extensions";
 
-// Records the last time the CWS Info Service downloaded information about
-// currently installed extensions from the Chrome Web Store, successfully
-// compared it with the information stored in extension_prefs and updated the
-// latter if necessary. The timestamp therefore represents the "freshness" of
-// the CWS information saved.
-inline constexpr char kCWSInfoTimestamp[] = "extensions.cws_info_timestamp";
-inline constexpr char kCWSInfoFetchErrorTimestamp[] =
-    "extensions.cws_info_fetch_error_timestamp";
-
 // A preference for a list of Component extensions that have been
 // uninstalled/removed and should not be reloaded.
 inline constexpr char kDeletedComponentExtensions[] =
@@ -75,12 +66,6 @@ inline constexpr char kExtensions[] = "extensions.settings";
 // Values are expected to conform to the schema of the ExtensionManagement
 // policy.
 inline constexpr char kExtensionManagement[] = "extensions.management";
-
-// An integer that indicates the availability of extensions that are unpublished
-// on the Chrome Web Store. More details can be found at
-// ExtensionUnpublishedAvailability.yaml
-inline constexpr char kExtensionUnpublishedAvailability[] =
-    "extensions.unpublished_availability";
 
 // An allowlist of extension ids the user can install: exceptions from the
 // following denylist.
@@ -162,23 +147,6 @@ inline constexpr char kPrefIncognitoContentSettings[] =
 // org.freedesktop.portal.GlobalShortcuts.
 inline constexpr char kGlobalShortcutsUuid[] =
     "extensions.global_shortcuts.uuid";
-
-// Boolean that specifies whether ExtensionInstallCloudPolicyChecks is enabled.
-// This pref is used by both the profile and the browser, it can be found in the
-// local state as well as the profile prefs.
-inline constexpr char kExtensionInstallCloudPolicyChecksEnabled[] =
-    "extensions.install.cloud_policy_checks_enabled";
-
-// A pref that stores the expiration time for the enterprise promotion banner
-// on the Chrome Web Store. After this time, the banner will not be shown
-// anymore.
-inline constexpr char kEnterprisePromotionExpirationTime[] =
-    "extensions.enterprise_promotion.expiration_time";
-
-// A pref that stores whether the enterprise promotion banner on the Chrome
-// Web Store has been dismissed by the user by clicking the banner button.
-inline constexpr char kHasDismissedEnterprisePromotion[] =
-    "extensions.has_dismissed_enterprise_promotion";
 
 // A pref that stores whether the extension was pinned to the toolbar by default
 // upon installation. This excludes extensions that are pinned by default due to

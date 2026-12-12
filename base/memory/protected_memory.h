@@ -91,36 +91,11 @@
 #include "build/build_config.h"
 
 #if BUILDFLAG(PROTECTED_MEMORY_ENABLED)
-#if BUILDFLAG(IS_WIN)
-// Define a read-write prot section. The $a, $mem, and $z 'sub-sections' are
-// merged alphabetically so $a and $z are used to define the start and end of
-// the protected memory section, and $mem holds protected variables.
-// (Note: Sections in Portable Executables are equivalent to segments in other
-// executable formats, so this section is mapped into its own pages.)
-#pragma section("prot$a", read, write)
-#pragma section("prot$mem", read, write)
-#pragma section("prot$z", read, write)
-
-// We want the protected memory section to be read-only, not read-write so we
-// instruct the linker to set the section read-only at link time. We do this
-// at link time instead of compile time, because defining the prot section
-// read-only would cause mis-compiles due to optimizations assuming that the
-// section contents are constant.
-#pragma comment(linker, "/SECTION:prot,R")
-
-__declspec(allocate("prot$a"))
-__declspec(selectany) char __start_protected_memory;
-__declspec(allocate("prot$z"))
-__declspec(selectany) char __stop_protected_memory;
-
-#define DECLARE_PROTECTED_DATA constinit
-#define DEFINE_PROTECTED_DATA constinit __declspec(allocate("prot$mem"))
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 // This value is used to align the writers variable. That variable needs to be
 // aligned to ensure that the protected memory section starts on a page
 // boundary.
-#if (PA_BUILDFLAG(IS_ANDROID) && PA_BUILDFLAG(PA_ARCH_CPU_64_BITS)) || \
-    (PA_BUILDFLAG(IS_LINUX) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64))
+#if PA_BUILDFLAG(IS_LINUX) && PA_BUILDFLAG(PA_ARCH_CPU_ARM64)
 // arm64 supports 4kb, 16kb, and 64kb pages. Set to the largest of 64kb as that
 // will guarantee the section is page aligned regardless of the choice.
 inline constexpr int kProtectedMemoryAlignment = 65536;
@@ -335,7 +310,7 @@ class BASE_EXPORT AutoWritableMemoryBase {
     // where an attacker could overwrite it with a large value and invoke code
     // that constructs and destructs an AutoWritableMemory. After such a call
     // protected memory would still be set writable because writers > 0.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
     // On Linux, the protected memory section is not automatically page aligned.
     // This means that attempts to reset the protected memory region to readonly
     // will set some of the preceding section that is on the same page readonly
@@ -349,7 +324,7 @@ class BASE_EXPORT AutoWritableMemoryBase {
 #endif
     static inline size_t writers GUARDED_BY(writers_lock()) = 0;
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
     // On Linux, there is no guarantee the section following the protected
     // memory section is page aligned. This can result in attempts to change
     // the access permissions of the end of the protected memory section
@@ -368,7 +343,7 @@ class BASE_EXPORT AutoWritableMemoryBase {
         __attribute__((section("protected_memory_buffer"),
                        aligned(kProtectedMemoryAlignment))) static inline bool
             protected_memory_section_buffer = false;
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 
     // Synchronizes access to the writers variable and the simultaneous actions
     // that need to happen alongside writers changes, e.g. setting the protected
@@ -395,9 +370,6 @@ class BASE_EXPORT AutoWritableMemoryBase {
 class BASE_EXPORT AutoWritableMemoryInitializer
     : public AutoWritableMemoryBase {
  public:
-#if BUILDFLAG(IS_WIN)
-  AutoWritableMemoryInitializer() { CHECK(IsSectionStartPageAligned()); }
-#else
   AutoWritableMemoryInitializer() LOCKS_EXCLUDED(WriterData::writers_lock()) {
     CHECK(IsSectionStartPageAligned());
     // This doesn't need to be run on Windows, because the linker can pre-set
@@ -407,14 +379,13 @@ class BASE_EXPORT AutoWritableMemoryInitializer
     // the variable to something large before the section was read-only.
     WriterData::writers = 0;
     CHECK(SetProtectedSectionReadOnly());
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
     // Set the protected_memory_section_buffer to true to ensure the buffer
     // section is created. If a variable is declared but not used the memory
     // section won't be created.
     WriterData::protected_memory_section_buffer = true;
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
   }
-#endif  // BUILDFLAG(IS_WIN)
 };
 #endif  // BUILDFLAG(PROTECTED_MEMORY_ENABLED)
 

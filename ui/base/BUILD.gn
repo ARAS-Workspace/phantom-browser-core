@@ -20,19 +20,12 @@ import("//tools/grit/grit_rule.gni")
 import("//ui/base/ui_features.gni")
 import("//ui/qt/qt.gni")
 
-if (is_android) {
-  import("//build/config/android/config.gni")
-  import("//build/config/android/rules.gni")
-} else if (is_ios) {
-  import("//build/config/apple/mobile_config.gni")
-} else if (is_mac) {
+if (is_mac) {
   import("//build/config/mac/rules.gni")
   import("//build/util/branding.gni")
-} else if (is_fuchsia) {
-  import("//build/config/fuchsia/config.gni")
 }
 
-build_ime = !is_ios
+build_ime = true
 
 # As part of building Chrome on iOS, it is necessary to run a tool on
 # the host to load datapack and generate output in a format defined
@@ -48,7 +41,6 @@ build_ime = !is_ios
 component("ui_data_pack") {
   visibility = [
     ":base",
-    "//ios/chrome/tools/strings:generate_localizable_strings",
     "//third_party/blink/renderer/core",
     "//third_party/blink/renderer/platform",
     "//ui/gfx:*",
@@ -109,9 +101,7 @@ source_set("constants") {
 # (ideally none).
 source_set("types") {
   sources = [ "window_open_disposition.h" ]
-  if (!is_ios) {
-    sources += [ "ui_base_types.h" ]
-  }
+  sources += [ "ui_base_types.h" ]
 }
 
 component("base") {
@@ -224,73 +214,6 @@ component("base") {
 
   libs = []
 
-  if (is_android) {
-    sources += [
-      "device_form_factor_android.cc",
-      "l10n/l10n_util_android.cc",
-      "l10n/l10n_util_android.h",
-      "resource/resource_bundle_android.cc",
-      "resource/resource_bundle_android.h",
-    ]
-  }
-
-  if (is_win) {
-    sources += [
-      "dragdrop/drag_source_win.cc",
-      "dragdrop/drag_source_win.h",
-      "dragdrop/drop_target_win.cc",
-      "dragdrop/drop_target_win.h",
-      "dragdrop/os_exchange_data_provider_win.cc",
-      "dragdrop/os_exchange_data_provider_win.h",
-      "l10n/l10n_util_win.cc",
-      "l10n/l10n_util_win.h",
-      "resource/resource_bundle_win.cc",
-      "resource/resource_bundle_win.h",
-      "resource/resource_data_dll_win.cc",
-      "resource/resource_data_dll_win.h",
-      "win/accessibility_ids_win.h",
-      "win/atl_module.h",
-      "win/event_creation_utils.cc",
-      "win/event_creation_utils.h",
-      "win/foreground_helper.cc",
-      "win/foreground_helper.h",
-      "win/hidden_window.cc",
-      "win/hidden_window.h",
-      "win/hwnd_metrics.cc",
-      "win/hwnd_metrics.h",
-      "win/hwnd_subclass.cc",
-      "win/hwnd_subclass.h",
-      "win/internal_constants.h",
-      "win/lock_state.cc",
-      "win/lock_state.h",
-      "win/message_box_win.cc",
-      "win/message_box_win.h",
-      "win/mouse_wheel_util.cc",
-      "win/mouse_wheel_util.h",
-      "win/power_setting_change_listener.cc",
-      "win/power_setting_change_listener.h",
-      "win/scoped_ole_initializer.cc",
-      "win/scoped_ole_initializer.h",
-      "win/session_change_observer.cc",
-      "win/session_change_observer.h",
-      "win/shell.cc",
-      "win/shell.h",
-      "win/touch_input.cc",
-      "win/touch_input.h",
-      "win/win_cursor.cc",
-      "win/win_cursor.h",
-      "win/win_cursor_factory.cc",
-      "win/win_cursor_factory.h",
-      "win/window_event_target.cc",
-      "win/window_event_target.h",
-    ]
-    ldflags = [ "/DELAYLOAD:dwmapi.dll" ]
-    libs += [
-      "dwmapi.lib",
-      "wtsapi32.lib",
-    ]
-  }
-
   if (is_mac) {
     sources += [
       "cocoa/accessibility_focus_overrider.h",
@@ -356,18 +279,11 @@ component("base") {
     ]
   }
 
-  if (is_ios) {
-    sources += [
-      "device_form_factor_ios.mm",
-      "resource/resource_bundle_ios.mm",
-    ]
-  } else {
-    sources += [
-      "user_activity/user_activity_detector.cc",
-      "user_activity/user_activity_detector.h",
-      "user_activity/user_activity_observer.h",
-    ]
-  }
+  sources += [
+    "user_activity/user_activity_detector.cc",
+    "user_activity/user_activity_detector.h",
+    "user_activity/user_activity_observer.h",
+  ]
 
   if (use_blink) {
     sources += [
@@ -392,14 +308,12 @@ component("base") {
       "themed_vector_icon.h",
     ]
 
-    if (!is_android && !is_ios) {
-      sources += [
-        "menu_source_utils.cc",
-        "menu_source_utils.h",
-      ]
-    }
+    sources += [
+      "menu_source_utils.cc",
+      "menu_source_utils.h",
+    ]
 
-    if (is_linux || is_chromeos) {
+    if (is_linux) {
       sources += [
         "accelerators/menu_label_accelerator_util_linux.cc",
         "accelerators/menu_label_accelerator_util_linux.h",
@@ -415,13 +329,6 @@ component("base") {
       ]
     }
 
-    if (is_chromeos) {
-      sources += [
-        "accelerators/ash/quick_insert_event_property.cc",
-        "accelerators/ash/quick_insert_event_property.h",
-      ]
-    }
-
     if (is_mac) {
       sources += [
         "accelerators/platform_accelerator_cocoa.h",
@@ -431,16 +338,8 @@ component("base") {
       ]
     }
 
-    if (is_win) {
-      sources += [ "pointer/pointer_device_win.cc" ]
-    } else if (is_android) {
-      sources += [ "pointer/pointer_device_android.cc" ]
-    } else if (is_ios && target_platform == "iphoneos") {
-      sources += [ "pointer/pointer_device_ios.cc" ]
-    } else if (is_linux || is_chromeos) {
+    if (is_linux) {
       sources += [ "pointer/pointer_device_linux.cc" ]
-    } else if (is_fuchsia && is_web_engine) {
-      sources += [ "pointer/pointer_device_web_engine.cc" ]
     } else {
       # Empty implementation for all other cases.
       sources += [ "pointer/pointer_device_default.cc" ]
@@ -449,18 +348,8 @@ component("base") {
 
   if (is_mac) {
     sources += [ "accelerators/media_keys_listener_mac.mm" ]
-  } else if (is_win) {
-    sources += [
-      "accelerators/global_media_keys_listener_win.cc",
-      "accelerators/global_media_keys_listener_win.h",
-      "accelerators/media_keys_listener_win.cc",
-    ]
   } else {
     sources += [ "accelerators/media_keys_listener_stub.cc" ]
-  }
-
-  if (is_fuchsia) {
-    sources += [ "resource/resource_bundle_fuchsia.cc" ]
   }
 
   configs += [
@@ -524,21 +413,6 @@ component("base") {
     ]
   }
 
-  if (is_ios) {
-    sources += [
-      "l10n/l10n_util_mac_bridge.h",
-      "l10n/l10n_util_mac_bridge.mm",
-    ]
-    public_deps += [ "//ui/events:event_constants" ]
-    deps += [
-      ":l10n_util_ios",
-      "//base",
-      "//ui/events",
-      "//ui/events:dom_keycode_converter",
-      "//ui/events:events_base",
-    ]
-  }
-
   if (use_blink) {
     deps += [
       "//cc/paint",
@@ -546,14 +420,6 @@ component("base") {
       "//ui/events/devices",
       "//ui/lottie",
     ]
-  }
-
-  if (is_win) {
-    public_deps += [
-      "//ui/base/cursor",
-      "//ui/base/cursor/mojom:cursor_type_shared",
-    ]
-    deps += [ "//ui/resources:ui_unscaled_resources_grd" ]
   }
 
   if (is_mac) {
@@ -565,11 +431,11 @@ component("base") {
     deps += [ "//ui/events" ]
   }
 
-  if (use_aura && (is_linux || is_chromeos)) {
+  if (use_aura && is_linux) {
     sources += [ "resource/resource_bundle_auralinux.cc" ]
   }
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     deps += [ "//third_party/fontconfig" ]
   }
 
@@ -577,14 +443,14 @@ component("base") {
     public_deps += [ "//ui/base/glib" ]
   }
 
-  if (is_chromeos || (use_aura && is_linux) || is_fuchsia) {
+  if (use_aura && is_linux) {
     sources += [
       "dragdrop/os_exchange_data_provider_non_backed.cc",
       "dragdrop/os_exchange_data_provider_non_backed.h",
     ]
   }
 
-  if (is_mac || is_win) {
+  if (is_mac) {
     deps += [ "//ui/base/clipboard" ]
   }
 
@@ -623,32 +489,6 @@ component("base") {
       "nine_image_painter_factory.h",
     ]
   }
-
-  if (is_android) {
-    deps += [ ":ui_base_jni_headers" ]
-    libs += [ "jnigraphics" ]
-
-    sources -= [
-      "l10n/l10n_font_util.cc",
-      "models/button_menu_item_model.cc",
-      "theme_provider.cc",
-    ]
-  }
-
-  if (is_android || is_ios) {
-    sources -= [ "device_form_factor_desktop.cc" ]
-  }
-}
-
-if (is_ios) {
-  source_set("l10n_util_ios") {
-    sources = [
-      "l10n/l10n_util_ios.h",
-      "l10n/l10n_util_ios.mm",
-    ]
-    deps = [ "//base" ]
-    frameworks = [ "Foundation.framework" ]
-  }
 }
 
 component("data_exchange") {
@@ -685,20 +525,13 @@ component("features") {
     "ui_base_features.h",
   ]
 
-  if (is_chromeos) {
-    sources += [
-      "shortcut_mapping_pref_delegate.cc",
-      "shortcut_mapping_pref_delegate.h",
-    ]
-  }
-
   deps = [
     ":buildflags",
     "//base",
   ]
 }
 
-if (is_win || is_mac || is_linux || is_chromeos) {
+if (is_mac || is_linux) {
   static_library("pixel_diff_test_support") {
     testonly = true
     sources = [
@@ -715,9 +548,7 @@ if (is_win || is_mac || is_linux || is_chromeos) {
       "//ui/snapshot",
     ]
 
-    if (!is_fuchsia) {
-      data_deps = [ ":goldctl" ]
-    }
+    data_deps = [ ":goldctl" ]
 
     # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
     # enable the diagnostic by removing this line.
@@ -732,9 +563,7 @@ if (use_blink) {
     # Because this links to a CIPD dependency, which is a symlink on Unix
     # platforms, refer to the actual executable rather than the whole directory;
     # copying the whole directory doesn't work, at least with "mb.py zip".
-    if (is_win) {
-      data += [ "//tools/skia_goldctl/win/goldctl.exe" ]
-    } else if (is_mac) {
+    if (is_mac) {
       data += [
         "//tools/skia_goldctl/mac_amd64/goldctl",
         "//tools/skia_goldctl/mac_arm64/goldctl",
@@ -742,29 +571,6 @@ if (use_blink) {
     } else {
       data += [ "//tools/skia_goldctl/linux/goldctl" ]
     }
-  }
-}
-
-if (is_android) {
-  java_cpp_features("java_features_srcjar") {
-    # External code should depend on ":ui_base_features_java" instead.
-    visibility = [ ":*" ]
-    sources = [ "//ui/base/ui_base_features.cc" ]
-    class_name = "org.chromium.ui.base.UiBaseFeatures"
-  }
-  android_library("ui_base_features_java") {
-    # Right now, this only includes the Java features. But if we need more Java
-    # files, they should be added here as necessary.
-    srcjar_deps = [ ":java_features_srcjar" ]
-  }
-
-  java_cpp_enum("ui_base_types_srcjar") {
-    sources = [ "ui_base_types.h" ]
-  }
-
-  android_library("ui_base_types_java") {
-    srcjar_deps = [ ":ui_base_types_srcjar" ]
-    deps = [ "//third_party/androidx:androidx_annotation_annotation_java" ]
   }
 }
 
@@ -807,42 +613,14 @@ static_library("test_support") {
     ]
   }
 
-  if (is_win) {
-    sources += [
-      "test/ui_controls_internal_win.cc",
-      "test/ui_controls_internal_win.h",
-    ]
-  }
-
-  if (!is_ios) {
-    sources += [
-      "accelerators/test_accelerator_target.cc",
-      "accelerators/test_accelerator_target.h",
-      "test/test_dialog_model_host.cc",
-      "test/test_dialog_model_host.h",
-      "test/ui_controls.cc",
-      "test/ui_controls.h",
-    ]
-  } else {
-    sources += [
-      "test/ios/ui_image_test_utils.h",
-      "test/ios/ui_image_test_utils.mm",
-    ]
-
-    if (target_platform == "iphoneos") {
-      sources += [
-        "test/ios/keyboard_appearance_listener.h",
-        "test/ios/keyboard_appearance_listener.mm",
-      ]
-    }
-  }
-
-  if (use_aura && (is_win || is_chromeos || is_castos)) {
-    sources += [
-      "test/ui_controls_aura.cc",
-      "test/ui_controls_aura.h",
-    ]
-  }
+  sources += [
+    "accelerators/test_accelerator_target.cc",
+    "accelerators/test_accelerator_target.h",
+    "test/test_dialog_model_host.cc",
+    "test/test_dialog_model_host.h",
+    "test/ui_controls.cc",
+    "test/ui_controls.h",
+  ]
 
   public_deps = [
     ":base",
@@ -852,9 +630,7 @@ static_library("test_support") {
     "//ui/base/interaction",
   ]
 
-  if (!is_ios) {
-    public_deps += [ "//ui/base/mojom:ui_base_types" ]
-  }
+  public_deps += [ "//ui/base/mojom:ui_base_types" ]
 
   deps = [
     "//base",
@@ -870,13 +646,6 @@ static_library("test_support") {
     "//ui/gfx/geometry",
   ]
 
-  if (is_ios) {
-    deps -= [
-      "//ui/events:events_base",
-      "//ui/events:test_support",
-    ]
-  }
-
   if (build_ime) {
     sources += [
       "ime/dummy_input_method.cc",
@@ -891,62 +660,11 @@ static_library("test_support") {
       "//ui/base/ime",
       "//ui/events",
     ]
-
-    if (is_win) {
-      deps += [ "//ui/base/ime/win" ]
-    }
-  }
-
-  if (is_chromeos) {
-    sources += [
-      "ime/ash/mock_component_extension_ime_manager.cc",
-      "ime/ash/mock_component_extension_ime_manager.h",
-      "ime/ash/mock_component_extension_ime_manager_delegate.cc",
-      "ime/ash/mock_component_extension_ime_manager_delegate.h",
-      "ime/ash/mock_ime_candidate_window_handler.cc",
-      "ime/ash/mock_ime_candidate_window_handler.h",
-      "ime/ash/mock_ime_engine_handler.cc",
-      "ime/ash/mock_ime_engine_handler.h",
-      "ime/ash/mock_ime_input_context_handler.cc",
-      "ime/ash/mock_ime_input_context_handler.h",
-      "ime/ash/mock_input_method_manager.cc",
-      "ime/ash/mock_input_method_manager.h",
-      "ime/ash/mock_input_method_manager_impl.cc",
-      "ime/ash/mock_input_method_manager_impl.h",
-    ]
-    deps += [
-      "//ui/base/ime/ash",
-      "//ui/base/ime/ash:typing_session_manager",
-    ]
-  }
-
-  if (is_android) {
-    sources += [ "test/ui_controls_android.cc" ]
-    deps += [ "//ui/android" ]
   }
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-}
-
-if (is_android) {
-  generate_jni("ui_base_jni_headers") {
-    sources = [
-      "../android/java/src/org/chromium/ui/base/DeviceFormFactor.java",
-      "../android/java/src/org/chromium/ui/base/IdleDetector.java",
-      "../android/java/src/org/chromium/ui/base/LocalizationUtils.java",
-      "../android/java/src/org/chromium/ui/base/ResourceBundle.java",
-      "../android/java/src/org/chromium/ui/base/TouchDevice.java",
-    ]
-  }
-  generate_jni("select_file_dialog_jni_headers") {
-    sources =
-        [ "../android/java/src/org/chromium/ui/base/SelectFileDialog.java" ]
-  }
-  generate_jni("clipboard_jni_headers") {
-    sources = [ "../android/java/src/org/chromium/ui/base/Clipboard.java" ]
-  }
 }
 
 bundle_data("ui_base_unittests_bundle_data") {
@@ -974,25 +692,6 @@ copy("ui_base_test_resources_pak") {
   public_deps = [ ":ui_base_test_resources_grit" ]
 }
 
-if (is_android) {
-  android_assets("ui_base_test_android_assets") {
-    testonly = true
-
-    # Use $target_gen_dir so the associated .pak.info file is available.
-    sources = [ "$target_gen_dir/ui_base_test_resources.pak" ]
-    deps = [ ":ui_base_test_resources_grit" ]
-  }
-}
-
-if (is_ios) {
-  bundle_data("ui_base_test_bundle_data") {
-    testonly = true
-    public_deps = [ ":ui_base_test_resources_grit" ]
-    sources = [ "$target_gen_dir/ui_base_test_resources.pak" ]
-    outputs = [ "{{bundle_resources_dir}}/{{source_file_part}}" ]
-  }
-}
-
 source_set("run_all_unittests") {
   testonly = true
   sources = [ "test/run_all_unittests.cc" ]
@@ -1006,14 +705,6 @@ source_set("run_all_unittests") {
     "//ui/base",
     "//ui/display",
   ]
-}
-
-if (is_win) {
-  executable("shell_test_helper") {
-    testonly = true
-    sources = [ "win/shell_test_helper.cc" ]
-    deps = [ "//base" ]
-  }
 }
 
 test("ui_base_unittests") {
@@ -1089,7 +780,7 @@ test("ui_base_unittests") {
     "//url",
   ]
 
-  if (is_mac || is_win || is_linux || is_chromeos) {
+  if (is_mac || is_linux) {
     sources += [ "accelerators/global_accelerator_listener/global_accelerator_listener_unittest.cc" ]
     deps += [
       "//ui/base/accelerators/global_accelerator_listener",
@@ -1097,17 +788,11 @@ test("ui_base_unittests") {
     ]
   }
 
-  if (is_chromeos) {
-    sources += [ "accelerators/global_accelerator_listener/global_accelerator_listener_chromeos_unittest.cc" ]
-  }
-
-  if (is_win || is_mac || is_linux || is_chromeos || is_android) {
+  if (is_mac || is_linux) {
     deps += [ "//ui/base/unowned_user_data:unit_tests" ]
   }
 
-  if (!is_android && !is_ios) {
-    sources += [ "user_activity/user_activity_detector_unittest.cc" ]
-  }
+  sources += [ "user_activity/user_activity_detector_unittest.cc" ]
 
   if (is_mac) {
     sources += [
@@ -1133,30 +818,21 @@ test("ui_base_unittests") {
     ]
   }
 
-  if (is_ios) {
-    sources += [
-      "l10n/l10n_util_ios_unittest.mm",
-      "l10n/l10n_util_mac_unittest.mm",
-      "test/ios/ui_image_test_utils_unittest.mm",
-    ]
-    deps += [ ":l10n_util_ios" ]
-  } else {  # !is_ios
-    sources += [
-      "accelerators/accelerator_manager_unittest.cc",
-      "accelerators/accelerator_map_unittest.cc",
-      "accelerators/accelerator_unittest.cc",
-      "accelerators/command_unittest.cc",
-      "accelerators/menu_label_accelerator_util_unittest.cc",
-      "models/dialog_model_menu_model_adapter_unittest.cc",
-      "models/dialog_model_unittest.cc",
-      "models/list_model_unittest.cc",
-      "models/list_selection_model_unittest.cc",
-      "models/tree_node_model_unittest.cc",
-      "text/bytes_formatting_unittest.cc",
-      "themed_vector_icon_unittest.cc",
-      "webui/web_ui_util_unittest.cc",
-    ]
-  }
+  sources += [
+    "accelerators/accelerator_manager_unittest.cc",
+    "accelerators/accelerator_map_unittest.cc",
+    "accelerators/accelerator_unittest.cc",
+    "accelerators/command_unittest.cc",
+    "accelerators/menu_label_accelerator_util_unittest.cc",
+    "models/dialog_model_menu_model_adapter_unittest.cc",
+    "models/dialog_model_unittest.cc",
+    "models/list_model_unittest.cc",
+    "models/list_selection_model_unittest.cc",
+    "models/tree_node_model_unittest.cc",
+    "text/bytes_formatting_unittest.cc",
+    "themed_vector_icon_unittest.cc",
+    "webui/web_ui_util_unittest.cc",
+  ]
 
   if (use_blink) {
     sources += [ "pointer/pointer_device_unittest.cc" ]
@@ -1166,12 +842,12 @@ test("ui_base_unittests") {
     ]
   }
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [ "accelerators/menu_label_accelerator_util_linux_unittest.cc" ]
   }
 
   # TODO(crbug.com/40134424): Support CrOS.
-  if (is_win || is_mac || is_linux) {
+  if (is_mac || is_linux) {
     sources += [
       "test/skia_gold_matching_algorithm_unittest.cc",
       "test/skia_gold_pixel_diff_unittest.cc",
@@ -1194,32 +870,6 @@ test("ui_base_unittests") {
       "//ui/base/ime:text_edit_commands",
       "//ui/base/ime/mojom:test_interfaces",
     ]
-    if (is_win) {
-      sources += [
-        "ime/win/on_screen_keyboard_display_manager_unittest.cc",
-        "ime/win/tsf_input_scope_unittest.cc",
-        "ime/win/tsf_text_store_unittest.cc",
-      ]
-      deps += [ "//ui/base/ime/win" ]
-    }
-    if (is_chromeos) {
-      sources += [
-        "dragdrop/os_exchange_data_provider_non_backed_unittest.cc",
-        "ime/ash/component_extension_ime_manager_unittest.cc",
-        "ime/ash/extension_ime_util_unittest.cc",
-        "ime/ash/ime_keyboard_unittest.cc",
-        "ime/ash/input_method_ash_unittest.cc",
-        "ime/ash/input_method_descriptor_unittest.cc",
-        "ime/ash/input_method_util_unittest.cc",
-        "ime/ash/typing_session_manager_unittest.cc",
-      ]
-      deps += [
-        "//ash/constants",
-        "//build:branding_buildflags",
-        "//ui/base/ime/ash",
-        "//ui/base/ime/ash:typing_session_manager",
-      ]
-    }
     if (is_linux && use_aura) {
       sources += [
         "dragdrop/os_exchange_data_provider_non_backed_unittest.cc",
@@ -1231,58 +881,22 @@ test("ui_base_unittests") {
         "//ui/base/ime/linux",
       ]
     }
-    if (is_linux && !is_castos) {
+    if (is_linux) {
       sources += [ "ime/linux/composition_text_util_pango_unittest.cc" ]
     }
-    if (is_chromeos || use_ozone) {
+    if (use_ozone) {
       sources += [ "ime/character_composer_unittest.cc" ]
     }
   }
 
   # Include the correct ui_base_test resources per platform.
-  if (is_android) {
-    deps += [ ":ui_base_test_android_assets" ]
-    data_deps += [ ":ui_base_test_resources_pak" ]
-  } else if (is_ios) {
-    deps += [ ":ui_base_test_bundle_data" ]
-  } else {
-    data += [ "$root_out_dir/ui_base_test_resources.pak" ]
-    data_deps += [ ":ui_base_test_resources_pak" ]
-  }
+  data += [ "$root_out_dir/ui_base_test_resources.pak" ]
+  data_deps += [ ":ui_base_test_resources_pak" ]
 
-  if (is_ios) {
-    deps += [ "//ui/resources:ui_test_pak_bundle_data" ]
-  } else {
-    deps += [
-      "//ui/base/accelerators/mojom:unittests",
-      "//ui/base/cursor/mojom:unittests",
-    ]
-  }
-
-  if (is_win) {
-    sources += [
-      "dragdrop/os_exchange_data_win_unittest.cc",
-      "view_prop_unittest.cc",
-      "win/hwnd_subclass_unittest.cc",
-      "win/shell_unittest.cc",
-      "win/win_cursor_factory_unittest.cc",
-    ]
-    deps += [
-      "//ui/base/cursor",
-      "//ui/base/cursor/mojom:cursor_type_shared",
-      "//ui/base/idle:unit_tests",
-    ]
-    if (!is_component_build && !is_asan) {
-      data_deps += [ ":shell_test_helper" ]
-    }
-  }
-
-  if (is_android) {
-    deps += [
-      "//chrome:resources",
-      "//ui/android:ui_java",
-    ]
-  }
+  deps += [
+    "//ui/base/accelerators/mojom:unittests",
+    "//ui/base/cursor/mojom:unittests",
+  ]
 
   if (use_pangocairo) {
     configs += [ "//build/config/linux/pangocairo" ]
@@ -1300,11 +914,7 @@ test("ui_base_unittests") {
     ]
   }
 
-  if (is_chromeos) {
-    deps += [ "//ui/events:dom_keycode_converter" ]
-  }
-
-  if (is_android || is_linux || is_chromeos || is_mac || is_win || is_fuchsia) {
+  if (is_linux || is_mac) {
     # TODO(brettw): We should be able to depend on //ui/resources:ui_test_pak
     # instead of depending directly on the non-test .pak files, but depending
     # on ui_test_pak seems to have no effect.
@@ -1317,7 +927,7 @@ test("ui_base_unittests") {
       "//ui/resources:ui_test_pak",  # TODO(brettw): this does nothing.
     ]
   }
-  if (is_linux || is_chromeos || is_win || is_fuchsia) {
+  if (is_linux) {
     data += [
       # TODO(brettw): Remove these two lines.
       "$root_out_dir/ui/en-US.pak",
@@ -1328,7 +938,7 @@ test("ui_base_unittests") {
     data += [ "$root_out_dir/ui_unittests Framework.framework/" ]
   }
 
-  if (skia_support_skottie && !is_ios) {
+  if (skia_support_skottie) {
     sources += [ "//ui/lottie/animation_unittest.cc" ]
     deps += [
       "//cc:test_support",
@@ -1339,7 +949,7 @@ test("ui_base_unittests") {
   }
 
   # If the platform supports wayland, run wayland library unittests, too.
-  if (is_chromeos || ozone_platform_wayland) {
+  if (ozone_platform_wayland) {
     deps += [ "//ui/base/wayland:unittests" ]
   }
 
@@ -1380,19 +990,7 @@ if (is_mac) {
   }
 }
 
-if (is_win) {
-  # This source set is used by both //chrome/browser and
-  # //chrome/installer/setup.  It must have minimal dependencies for the latter
-  # (e.g., no skia).
-  source_set("fullscreen_win") {
-    sources = [
-      "fullscreen_win.cc",
-      "fullscreen_win.h",
-    ]
-  }
-}
-
-if (is_linux || is_chromeos) {
+if (is_linux) {
   # This source set defines linux wm role names and must not have any external
   # dependencies and be kept as minimal as possible.
   source_set("wm_role_names") {
@@ -1404,18 +1002,6 @@ if (is_linux || is_chromeos) {
 # be source_set, otherwise the linker will drop the tests as dead code.
 source_set("base_interactive_ui_tests") {
   testonly = true
-  if (is_win) {
-    sources =
-        [ "accelerators/global_media_keys_listener_win_interactive_test.cc" ]
-
-    deps = [
-      ":base",
-      ":test_support",
-      "//base/test:test_support",
-      "//testing/gtest",
-      "//ui/events",
-    ]
-  }
 }
 
 fuzzer_test("file_info_fuzzer") {

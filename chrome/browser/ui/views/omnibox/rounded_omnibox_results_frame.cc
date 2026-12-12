@@ -16,7 +16,6 @@
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_aim_popup_webui_content.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -32,10 +31,6 @@
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
 #include "ui/aura/window_targeter.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/views/widget/native_widget_aura.h"
 #endif
 
 namespace {
@@ -270,16 +265,6 @@ RoundedOmniboxResultsFrame::~RoundedOmniboxResultsFrame() = default;
 void RoundedOmniboxResultsFrame::OnBeforeWidgetInit(
     views::Widget::InitParams* params,
     views::Widget* widget) {
-#if BUILDFLAG(IS_WIN)
-  // On Windows, use an Aura window instead of a native window, because the
-  // native window does not support clicking through translucent shadows to the
-  // underyling content. Linux and ChromeOS do not need this because they
-  // already use Aura for the suggestions dropdown.
-  //
-  // TODO(sdy): Mac does not support Aura at the moment, and needs a different
-  // platform-specific solution.
-  params->native_widget = new views::NativeWidgetAura(widget);
-#endif
   params->name = "RoundedOmniboxResultsFrameWindow";
 
   // Since we are drawing the shadow in Views via the BubbleBorder, we never

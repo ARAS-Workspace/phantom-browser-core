@@ -18,7 +18,6 @@
 #include "chrome/browser/ui/webui/downloads/downloads.mojom.h"
 #include "components/download/content/public/all_download_item_notifier.h"
 #include "components/download/public/common/download_item.h"
-#include "components/safe_browsing/buildflags.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 
@@ -54,18 +53,6 @@ class DownloadsListTracker
 
   // Stops sending updates to the page.
   void Stop();
-
-  // Returns the number of dangerous download items that have been sent to the
-  // page. Does not count those which we know about but are not yet displayed
-  // on the page, e.g. due to not having scrolled far enough yet.
-  // Note this includes items that have been cancelled; they still display a
-  // warning in grayed out text.
-  int NumDangerousItemsSent() const;
-
-  // Returns the first dangerous item that is not cancelled, i.e. it is the
-  // first (topmost) item to be shown on the page with an active warning.
-  // Returns nullptr if none are found.
-  download::DownloadItem* GetFirstActiveWarningItem();
 
   content::DownloadManager* GetMainNotifierManager() const;
   content::DownloadManager* GetOriginalNotifierManager() const;
@@ -116,11 +103,6 @@ class DownloadsListTracker
       DownloadsListTrackerTest,
       CreateDownloadData_InitiatorOriginFormatting_VeryLong);
   FRIEND_TEST_ALL_PREFIXES(DownloadsListTrackerTest, RenamingProgress);
-
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-  FRIEND_TEST_ALL_PREFIXES(DownloadsListTrackerTest,
-                           CreateDownloadData_SafeBrowsing);
-#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
   struct StartTimeComparator {
     bool operator()(const download::DownloadItem* a,

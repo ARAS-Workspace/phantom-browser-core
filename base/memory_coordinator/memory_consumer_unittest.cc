@@ -7,7 +7,6 @@
 #include "base/memory_coordinator/mock_memory_consumer.h"
 #include "base/memory_coordinator/test_memory_consumer_registry.h"
 #include "base/test/gtest_util.h"
-#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace base {
@@ -90,7 +89,6 @@ TEST(MemoryConsumerTest, ScaleByMemoryLimit) {
   EXPECT_EQ(ScaleByMemoryLimit<int8_t>(100, consumer.memory_limit()), 127);
 }
 
-#if !BUILDFLAG(IS_IOS)
 TEST(MemoryConsumerTest, RegistrationWithoutRegistryAllowedInTests) {
   MockMemoryConsumer consumer;
   // This would have crashed previously because the global registry is not
@@ -98,7 +96,6 @@ TEST(MemoryConsumerTest, RegistrationWithoutRegistryAllowedInTests) {
   MemoryConsumerRegistration registration("consumer", kTestTraits, &consumer);
   // Expecting no crash in test environment.
 }
-#endif
 
 class MockPassiveMemoryConsumer : public PassiveMemoryConsumer {
  public:

@@ -20,7 +20,7 @@
 #include "net/base/network_handle.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "net/base/address_map_linux.h"
 #endif
 
@@ -32,9 +32,6 @@ class SystemDnsConfigChangeNotifier;
 typedef std::vector<NetworkInterface> NetworkInterfaceList;
 
 namespace internal {
-#if BUILDFLAG(IS_FUCHSIA)
-class NetworkInterfaceCache;
-#endif
 }  // namespace internal
 
 // NetworkChangeNotifier monitors the system for network changes, and notifies
@@ -470,15 +467,11 @@ class NET_EXPORT NetworkChangeNotifier {
   // packets sent lazily.
   static bool IsDefaultNetworkActive();
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Returns the AddressTrackerLinux if present.
   static AddressMapOwnerLinux* GetAddressMapOwner();
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-  // Returns the NetworkInterfaceCache if present.
-  static const internal::NetworkInterfaceCache* GetNetworkInterfaceCache();
-#endif
 
   // Convenience method to determine if the user is offline.
   // Returns true if there is currently no internet connection.
@@ -645,15 +638,11 @@ class NET_EXPORT NetworkChangeNotifier {
       SystemDnsConfigChangeNotifier* system_dns_config_notifier = nullptr,
       bool omit_observers_in_constructor_for_testing = false);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Returns the AddressMapOwnerLinux if present.
   virtual AddressMapOwnerLinux* GetAddressMapOwnerInternal();
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-  virtual const internal::NetworkInterfaceCache*
-  GetNetworkInterfaceCacheInternal() const;
-#endif
 
   // These are the actual implementations of the static queryable APIs.
   // See the description of the corresponding functions named without "Current".

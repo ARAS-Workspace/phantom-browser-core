@@ -117,10 +117,6 @@ namespace certificate_transparency {
 class ChromeRequireCTDelegate;
 }  // namespace certificate_transparency
 
-namespace domain_reliability {
-class DomainReliabilityMonitor;
-}  // namespace domain_reliability
-
 namespace url_matcher {
 class URLMatcher;
 }
@@ -147,7 +143,6 @@ class PrefetchMatchingURLLoaderFactory;
 class ProxyCheckingHostResolverRequest;
 class ProxyLookupRequest;
 class ResourceSchedulerClient;
-class SCTAuditingHandler;
 class SQLiteTrustTokenPersister;
 class SessionCleanupCookieStore;
 class SharedDictionaryManager;
@@ -238,13 +233,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
     return &cors_exempt_header_list_;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  const std::vector<std::unique_ptr<base::android::ApplicationStatusListener>>&
-  app_status_listeners() const {
-    return app_status_listeners_;
-  }
-#endif
-
   // Creates a URLLoaderFactory with a ResourceSchedulerClient specified. This
   // is used to reuse the existing ResourceSchedulerClient for cloned
   // URLLoaderFactory.
@@ -323,10 +311,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
                               const std::string& http_method,
                               const net::NetworkIsolationKey& key,
                               bool include_credentials) override;
-#if BUILDFLAG(IS_ANDROID)
-  void SetHttpCacheMaxSize(base::ByteSize http_cache_max_size,
-                           bool force_initialization) override;
-#endif  // BUILDFLAG(IS_ANDROID)
   void ClearCorsPreflightCache(
       mojom::ClearDataFilterPtr filter,
       ClearCorsPreflightCacheCallback callback) override;
@@ -345,9 +329,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   void ClearNetworkErrorLogging(
       mojom::ClearDataFilterPtr filter,
       ClearNetworkErrorLoggingCallback callback) override;
-  void ClearDomainReliability(mojom::ClearDataFilterPtr filter,
-                              DomainReliabilityClearMode mode,
-                              ClearDomainReliabilityCallback callback) override;
   void CloseAllConnections(CloseAllConnectionsCallback callback) override;
   void CloseIdleConnections(CloseIdleConnectionsCallback callback) override;
   void SetNetworkConditions(
@@ -358,17 +339,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   void SetEnableReferrers(bool enable_referrers) override;
 #if BUILDFLAG(IS_CT_SUPPORTED)
   void SetCTPolicy(mojom::CTPolicyPtr ct_policy) override;
-  void MaybeEnqueueSCTReport(
-      const net::HostPortPair& host_port_pair,
-      const net::X509Certificate* validated_certificate_chain,
-      const net::SignedCertificateTimestampAndStatusList&
-          signed_certificate_timestamps);
-  void SetSCTAuditingMode(mojom::SCTAuditingMode mode) override;
-  SCTAuditingHandler* sct_auditing_handler() {
-    return sct_auditing_handler_.get();
-  }
-  void CanSendSCTAuditingReport(base::OnceCallback<void(bool)> callback);
-  void OnNewSCTAuditingReportSent();
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
   LogicalInvalidationStore* logical_invalidation_store() {
     return logical_invalidation_store_.get();
@@ -549,12 +519,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   void QueueSignedExchangeReport(
       mojom::SignedExchangeReportPtr report,
       const net::NetworkAnonymizationKey& network_anonymization_key) override;
-  void AddDomainReliabilityContextForTesting(
-      const url::Origin& origin,
-      const GURL& upload_url,
-      AddDomainReliabilityContextForTestingCallback callback) override;
-  void ForceDomainReliabilityUploadsForTesting(
-      ForceDomainReliabilityUploadsForTestingCallback callback) override;
   void SetSplitAuthCacheByNetworkAnonymizationKey(
       bool split_auth_cache_by_network_anonymization_key) override;
   void SaveHttpAuthCacheProxyEntries(
@@ -569,13 +533,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
       AddAuthCacheEntryCallback callback) override;
   void SetCorsNonWildcardRequestHeadersSupport(bool value) override;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  void LookupProxyAuthCredentials(
-      const net::ProxyServer& proxy_server,
-      const std::string& auth_scheme,
-      const std::string& realm,
-      LookupProxyAuthCredentialsCallback callback) override;
-#endif
   void SetSharedDictionaryCacheMaxSize(uint64_t cache_max_size) override;
   void ClearSharedDictionaryCache(
       base::Time start_time,
@@ -694,10 +651,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   void CreateTrustedUrlLoaderFactoryForNetworkService(
       mojo::PendingReceiver<mojom::URLLoaderFactory>
           url_loader_factory_pending_receiver);
-
-  domain_reliability::DomainReliabilityMonitor* domain_reliability_monitor() {
-    return domain_reliability_monitor_.get();
-  }
 
   // The http_auth_dynamic_params_ would be used to populate
   // the |http_auth_merged_preferences| of the given NetworkContext.
@@ -888,9 +841,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   void DestroySocketManager(P2PSocketManager* socket_manager);
 #endif  // BUILDFLAG(IS_P2P_ENABLED)
 
-  void CanUploadDomainReliability(const url::Origin& origin,
-                                  base::OnceCallback<void(bool)> callback);
-
   void VerifyCertInternal(
       const scoped_refptr<net::X509Certificate>& certificate,
       const net::HostPortPair& host_port,
@@ -950,9 +900,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
   // needs to be defined after `shared_dictionary_manager_`.
   std::unique_ptr<SharedDictionaryManager> shared_dictionary_manager_;
 
-  std::unique_ptr<domain_reliability::DomainReliabilityMonitor>
-      domain_reliability_monitor_;
-
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
   // This must be declared before `url_request_context_owner_` because the
   // context builder takes a repeating callback referencing it via Unretained.
@@ -994,11 +941,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
 
   // If non-null, called when the mojo pipe for the NetworkContext is closed.
   OnConnectionCloseCallback on_connection_close_callback_;
-
-#if BUILDFLAG(IS_ANDROID)
-  std::vector<std::unique_ptr<base::android::ApplicationStatusListener>>
-      app_status_listeners_;
-#endif
 
   using Receiver = mojo::Receiver<mojom::NetworkContext>;
   using DirectReceiver = mojo::DirectReceiver<mojom::NetworkContext>;
@@ -1064,8 +1006,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
 #if BUILDFLAG(IS_CT_SUPPORTED)
   scoped_refptr<certificate_transparency::ChromeRequireCTDelegate>
       require_ct_delegate_;
-
-  std::unique_ptr<SCTAuditingHandler> sct_auditing_handler_;
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
 #if BUILDFLAG(IS_DIRECTORY_TRANSFER_REQUIRED)

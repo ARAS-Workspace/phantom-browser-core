@@ -46,8 +46,6 @@ std::string UIThreadSearchTermsData::GetApplicationLocale() const {
   return g_browser_process->GetApplicationLocale();
 }
 
-// Android implementations are in ui_thread_search_terms_data_android.cc.
-#if !BUILDFLAG(IS_ANDROID)
 std::u16string UIThreadSearchTermsData::GetRlzParameterValue(
     bool from_app_list) const {
   DCHECK(!BrowserThread::IsThreadInitialized(BrowserThread::UI) ||
@@ -78,7 +76,6 @@ std::string UIThreadSearchTermsData::GetSearchClient() const {
       BrowserThread::CurrentlyOn(BrowserThread::UI));
   return std::string();
 }
-#endif
 
 // It's acutally OK to call this method on any thread, but it's currently placed
 // in UIThreadSearchTermsData since SearchTermsData cannot depend on src/chrome

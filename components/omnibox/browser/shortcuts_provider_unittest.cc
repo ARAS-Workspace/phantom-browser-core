@@ -146,10 +146,10 @@ struct TestShortcutData shortcut_test_db[] = {
      AutocompleteMatch::DocumentType::NONE, "Abcdef", "0,1,4,0", "Abcdef",
      "0,3,4,1", ui::PAGE_TRANSITION_TYPED, AutocompleteMatchType::HISTORY_URL,
      "", 1, 100},
-    {GetGuid(), "query", "query", "https://www.google.com/search?q=query",
+    {GetGuid(), "query", "query", "https://duckduckgo.com/?q=query",
      AutocompleteMatch::DocumentType::NONE, "query", "0,0", "Google Search",
      "0,4", ui::PAGE_TRANSITION_GENERATED,
-     AutocompleteMatchType::SEARCH_HISTORY, "google.com", 1, 100},
+     AutocompleteMatchType::SEARCH_HISTORY, "duckduckgo.com", 1, 100},
     {GetGuid(), "word", "www.word", "https://www.google.com/search?q=www.word",
      AutocompleteMatch::DocumentType::NONE, "www.word", "0,0", "Google Search",
      "0,4", ui::PAGE_TRANSITION_GENERATED,
@@ -376,7 +376,7 @@ TEST_F(ShortcutsProviderTest, SimpleSingleMatch) {
   // Another test, simply for a query match type, not a navigation URL match
   // type.
   text = u"que";
-  expected_url = "https://www.google.com/search?q=query";
+  expected_url = "https://duckduckgo.com/?q=query";
   expected_urls.clear();
   expected_urls.push_back(ExpectedURLAndAllowedToBeDefault(expected_url, true));
   RunShortcutsProviderTest(provider_, text, false, expected_urls, expected_url,
@@ -526,17 +526,17 @@ TEST_F(ShortcutsProviderTest, SimpleSingleMatchKeyword) {
   TestShortcutData shortcuts[] = {
       create_keyword_shortcut("yahoo.com explicit keyword", "yahoo.com",
                               "https://yahoo.com/explicit-keyword", true, true),
-      create_keyword_shortcut("google.com non-explicit keyword", "google.com",
-                              "https://google.com/non-explicit-keyword", false,
-                              true),
+      create_keyword_shortcut(
+          "duckduckgo.com non-explicit keyword", "duckduckgo.com",
+          "https://duckduckgo.com/non-explicit-keyword", false, true),
       create_keyword_shortcut("google.com navigation", "",
                               "https://google.com/navigation", false, false),
       create_keyword_shortcut("yahoo.com search on google.com", "google.com",
                               "https://google.com/q=yahoo.com", true, true),
       create_keyword_shortcut("search on yahoo.com", "yahoo.com",
                               "https://yahoo.com/q=search", false, true),
-      create_keyword_shortcut("search on google.com", "google.com",
-                              "https://google.com/q=search", false, true),
+      create_keyword_shortcut("search on duckduckgo.com", "duckduckgo.com",
+                              "https://duckduckgo.com/q=search", false, true),
   };
   PopulateShortcutsBackendWithTestData(client_->GetShortcutsBackend(),
                                        shortcuts);
@@ -573,8 +573,8 @@ TEST_F(ShortcutsProviderTest, SimpleSingleMatchKeyword) {
 
   // When the input is in keyword mode, a match with a keyword hint can not be
   // default.
-  test(u"google.com non-e", true, "https://google.com/non-explicit-keyword",
-       false, u"");
+  test(u"duckduckgo.com non-e", true,
+       "https://duckduckgo.com/non-explicit-keyword", false, u"");
 
   // When the input is NOT in keyword mode, a match with a keyword can not be
   // default.
@@ -583,8 +583,8 @@ TEST_F(ShortcutsProviderTest, SimpleSingleMatchKeyword) {
 
   // When the input is NOT in keyword mode, a match with a keyword hint can be
   // default.
-  test(u"google.com non-ex", false, "https://google.com/non-explicit-keyword",
-       true, u"plicit keyword");
+  test(u"duckduckgo.com non-ex", false,
+       "https://duckduckgo.com/non-explicit-keyword", true, u"plicit keyword");
 
   // When the input is NOT in keyword mode, a match without a keyword can be
   // default.
@@ -597,8 +597,8 @@ TEST_F(ShortcutsProviderTest, SimpleSingleMatchKeyword) {
 
   // When the input is NOT in keyword mode, a match from the default search
   // provider can be default.
-  test(u"search on g", false, "https://google.com/q=search", true,
-       u"oogle.com");
+  test(u"search on d", false, "https://duckduckgo.com/q=search", true,
+       u"uckduckgo.com");
 }
 
 TEST_F(ShortcutsProviderTest, MultiMatch) {
@@ -826,45 +826,6 @@ TEST_F(ShortcutsProviderTest, DoAutocompleteAggregateShortcuts) {
     EXPECT_EQ(matches[0].relevance, 1424);
     EXPECT_EQ(matches[1].relevance, 1423);
     EXPECT_EQ(matches[2].relevance, 1422);
-  }
-
-  {
-    SCOPED_TRACE("ML Signals");
-    // The provider should not limit the number of suggestions when ML scoring
-    // w/increased candidates is enabled. Any matches beyond the limit should be
-    // marked as culled_by_provider and have a relevance of 0.
-    scoped_feature_list_.Reset();
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        /*enabled_features=*/
-        {{omnibox::kUrlScoringModel, {}},
-         {omnibox::kMlUrlScoring,
-          {{"MlUrlScoringUnlimitedNumCandidates", "true"}}}},
-        /*disabled_features=*/{});
-
-    OmniboxFieldTrial::ScopedMLConfigForTesting scoped_ml_config;
-
-    AutocompleteInput input(u"zebra", metrics::OmniboxEventProto::OTHER,
-                            TestSchemeClassifier());
-    provider_->Start(input, false);
-    const auto& matches = provider_->matches();
-    EXPECT_EQ(matches.size(), 4u);
-    // Matches below the limit.
-    EXPECT_FALSE(matches[0].culled_by_provider);
-    EXPECT_GT(matches[0].relevance, 0);
-
-    // Matches that would've originally been culled above the limit should be
-    // marked as such and have a zero relevance score.
-    EXPECT_TRUE(matches[3].culled_by_provider);
-    EXPECT_EQ(matches[3].relevance, 0);
-
-    // Unlimited matches should ignore the provider max matches, even if the
-    // `kMlUrlScoringMaxMatchesByProvider` param is set.
-    scoped_ml_config.GetMLConfig().ml_url_scoring_max_matches_by_provider =
-        "*:2";
-
-    provider_->Start(input, false);
-    const auto& new_matches = provider_->matches();
-    EXPECT_EQ(new_matches.size(), 4u);
   }
 }
 
@@ -1116,80 +1077,3 @@ TEST_F(ShortcutsProviderTest, ScoreBoost) {
     EXPECT_LE(matches[2].relevance, kMaxUnboostedScore);
   }
 }
-
-#if !BUILDFLAG(IS_IOS)
-TEST_F(ShortcutsProviderTest, HistoryClusterSuggestions) {
-  const auto create_test_data =
-      [](std::string text, bool is_history_cluster) -> TestShortcutData {
-    return {GetGuid(), text, "fill_into_edit",
-            // Use unique URLs to avoid deduping.
-            "http://www.destination_url.com/" + text,
-            AutocompleteMatch::DocumentType::NONE, "contents", "0,0",
-            "description", "0,0", ui::PAGE_TRANSITION_TYPED,
-            is_history_cluster ? AutocompleteMatchType::HISTORY_CLUSTER
-                               : AutocompleteMatchType::HISTORY_URL,
-            /*keyword=*/"",
-            /*days_from_now=*/1,
-            /*number_of_hits=*/1};
-  };
-  // `provider_max_matches_` is 3. Create more than 3 cluster and non-cluster
-  // shortcuts.
-  TestShortcutData test_data[] = {
-      create_test_data("text_history_0", false),
-      create_test_data("text_history_1", false),
-      create_test_data("text_history_2", false),
-      create_test_data("text_history_3", false),
-      create_test_data("text_cluster_0", true),
-      create_test_data("text_cluster_1", true),
-      create_test_data("text_cluster_2", true),
-      create_test_data("text_cluster_3", true),
-  };
-  PopulateShortcutsBackendWithTestData(client_->GetShortcutsBackend(),
-                                       test_data);
-
-  AutocompleteInput input(u"tex", metrics::OmniboxEventProto::OTHER,
-                          TestSchemeClassifier());
-  provider_->Start(input, false);
-  const auto matches = provider_->matches();
-
-  // Expect 3 (i.e. `provider_max_matches_`) non-cluster matches, and all
-  // cluster matches. Expect only the non-cluster matches to be allowed to be
-  // default.
-  ASSERT_EQ(matches.size(), 7u);
-  EXPECT_EQ(matches[0].type, AutocompleteMatchType::HISTORY_URL);
-  EXPECT_EQ(matches[0].allowed_to_be_default_match, true);
-  EXPECT_EQ(matches[1].type, AutocompleteMatchType::HISTORY_URL);
-  EXPECT_EQ(matches[1].allowed_to_be_default_match, true);
-  EXPECT_EQ(matches[2].type, AutocompleteMatchType::HISTORY_URL);
-  EXPECT_EQ(matches[2].allowed_to_be_default_match, true);
-  EXPECT_EQ(matches[3].type, AutocompleteMatchType::HISTORY_CLUSTER);
-  EXPECT_EQ(matches[3].allowed_to_be_default_match, false);
-  EXPECT_EQ(matches[4].type, AutocompleteMatchType::HISTORY_CLUSTER);
-  EXPECT_EQ(matches[4].allowed_to_be_default_match, false);
-  EXPECT_EQ(matches[5].type, AutocompleteMatchType::HISTORY_CLUSTER);
-  EXPECT_EQ(matches[5].allowed_to_be_default_match, false);
-  EXPECT_EQ(matches[6].type, AutocompleteMatchType::HISTORY_CLUSTER);
-  EXPECT_EQ(matches[6].allowed_to_be_default_match, false);
-
-  // Expect only non-cluster matches to have capped decrementing scores.
-  // Approximate scores should be 1414, 900, 900-1, 900, 900, 900, 900. I.e. the
-  // 1st shortcut is boosted to 1414. The rest are scored traditionally. The 3rd
-  // is decremented by 1 to avoid equal scores. The cluster shortcuts are not
-  // decremented.
-  EXPECT_LT(matches[1].relevance, matches[0].relevance - 1);
-  EXPECT_EQ(matches[2].relevance, matches[1].relevance - 1);
-  EXPECT_EQ(matches[3].relevance, matches[1].relevance);
-  EXPECT_EQ(matches[4].relevance, matches[1].relevance);
-  EXPECT_EQ(matches[5].relevance, matches[1].relevance);
-  EXPECT_EQ(matches[6].relevance, matches[1].relevance);
-
-  // Expect cluster matches to not have grouping.
-  EXPECT_EQ(matches[0].suggestion_group_id, std::nullopt);
-  EXPECT_EQ(matches[1].suggestion_group_id, std::nullopt);
-  EXPECT_EQ(matches[2].suggestion_group_id, std::nullopt);
-  EXPECT_EQ(matches[3].suggestion_group_id, std::nullopt);
-  EXPECT_EQ(matches[4].suggestion_group_id, std::nullopt);
-  EXPECT_EQ(matches[5].suggestion_group_id, std::nullopt);
-  EXPECT_EQ(matches[6].suggestion_group_id, std::nullopt);
-}
-#endif  // !BUILDFLAG(IS_IOS)

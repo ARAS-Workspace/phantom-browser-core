@@ -23,7 +23,6 @@ declare global {
         nativeDisplayName: string;
         supportsUI?: boolean;
         supportsSpellcheck?: boolean;
-        supportsTranslate?: boolean;
         isProhibitedLanguage?: boolean;
       }
 
@@ -54,21 +53,13 @@ declare global {
       export function getLanguageList(): Promise<Language[]>;
       export function enableLanguage(languageCode: string): void;
       export function disableLanguage(languageCode: string): void;
-      export function setEnableTranslationForLanguage(
-          languageCode: string, enable: boolean): void;
       export function moveLanguage(languageCode: string, moveType: MoveType):
           void;
-      export function getAlwaysTranslateLanguages(): Promise<string[]>;
-      export function setLanguageAlwaysTranslateState(
-          languageCode: string, alwaysTranslate: boolean): void;
-      export function getNeverTranslateLanguages(): Promise<string[]>;
       export function getSpellcheckDictionaryStatuses():
           Promise<SpellcheckDictionaryStatus[]>;
       export function getSpellcheckWords(): Promise<string[]>;
       export function addSpellcheckWord(word: string): void;
       export function removeSpellcheckWord(word: string): void;
-      export function getTranslateTargetLanguage(): Promise<string>;
-      export function setTranslateTargetLanguage(languageCode: string): void;
       export function getInputMethodLists(): Promise<InputMethodLists>;
       export function addInputMethod(inputMethodId: string): void;
       export function removeInputMethod(inputMethodId: string): void;

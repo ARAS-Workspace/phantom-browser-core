@@ -4,8 +4,6 @@
 
 import("//mojo/public/tools/bindings/mojom.gni")
 
-assert(!is_android)
-
 source_set("new_tab_footer") {
   sources = [
     "footer_context_menu.h",
@@ -21,12 +19,9 @@ source_set("new_tab_footer") {
     "//chrome/browser/ui/webui/top_chrome",
     "//components/policy/core/browser",
     "//components/prefs",
-    "//components/themes",
-    "//components/user_education/webui",
     "//extensions/browser",
     "//ui/menus",
     "//ui/webui",
-    "//ui/webui/resources/cr_components/help_bubble:mojo_bindings",
   ]
 }
 
@@ -47,13 +42,10 @@ source_set("impl") {
     "//chrome/browser/profiles",
     "//chrome/browser/resources/new_tab_footer:resources_grit",
     "//chrome/browser/resources/new_tab_shared:resources_grit",
-    "//chrome/browser/search",
     "//chrome/browser/ui:browser_actions",
-    "//chrome/browser/ui:managed_ui",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/views/side_panel",
-    "//chrome/browser/ui/views/side_panel/customize_chrome",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/customize_buttons",
     "//chrome/browser/ui/webui/new_tab_page_third_party",
@@ -63,7 +55,6 @@ source_set("impl") {
     "//components/search",
     "//content/public/browser",
     "//ui/base",
-    "//ui/webui/tracked_element",
     "//url",
   ]
 }
@@ -93,27 +84,18 @@ source_set("browser_tests") {
     ":test_support",
     "//chrome/browser/ui/webui:webui_util",
     "//chrome/browser/ui/webui/top_chrome:test_support",
-    "//mojo/public/cpp/test_support:test_utils",
   ]
 }
 
 source_set("unit_tests") {
   testonly = true
   sources = [ "new_tab_footer_handler_unittest.cc" ]
-  deps = [
-    ":test_support",
-    "//chrome/browser/enterprise/browser_management:management_identity",
-    "//chrome/browser/ui/webui:webui_util",
-    "//components/themes",
-  ]
+  deps = [ ":test_support" ]
 }
 
 mojom("mojo_bindings") {
   sources = [ "new_tab_footer.mojom" ]
   webui_module_path = "/"
 
-  public_deps = [
-    "//ui/gfx/geometry/mojom",
-    "//url/mojom:url_mojom_gurl",
-  ]
+  public_deps = [ "//ui/gfx/geometry/mojom" ]
 }

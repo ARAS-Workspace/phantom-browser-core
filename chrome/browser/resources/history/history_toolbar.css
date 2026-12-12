@@ -17,7 +17,7 @@
 /* General toolbar layout. */
 
 cr-toolbar {
-  --cr-toolbar-center-basis: var(--cluster-max-width);
+  --cr-toolbar-center-basis: var(--card-max-width);
   --cr-toolbar-left-spacer-width: var(--side-bar-width);
   --cr-toolbar-field-margin: var(--side-bar-width);
   flex: 1;

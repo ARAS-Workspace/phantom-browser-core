@@ -19,13 +19,13 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 
-#if defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#if defined(USE_AURA)
 #include "ui/views/widget/desktop_aura/desktop_screen.h"
 
 #if BUILDFLAG(IS_LINUX)
 #include "ui/views/test/test_desktop_screen_ozone.h"
 #endif  // BUILDFLAG(IS_LINUX)
-#endif  // defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#endif  // defined(USE_AURA)
 
 namespace {
 
@@ -94,7 +94,7 @@ ViewEventTestBase::ViewEventTestBase() {
   // in a new process.
   mojo::core::Init();
 
-#if defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#if defined(USE_AURA)
   // TODO(pkasting): Determine why the TestScreen in AuraTestHelper is
   // insufficient for these tests, then either bolster/replace it or fix the
   // tests.
@@ -107,7 +107,7 @@ ViewEventTestBase::ViewEventTestBase() {
   if (!display::Screen::HasScreen()) {
     screen_ = views::CreateDesktopScreen();
   }
-#endif  // defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#endif  // defined(USE_AURA)
 }
 
 ViewEventTestBase::~ViewEventTestBase() {
@@ -183,20 +183,9 @@ void ViewEventTestBase::RunTestMethod(base::OnceClosure task) {
 
 scoped_refptr<base::SingleThreadTaskRunner>
 ViewEventTestBase::GetDragTaskRunner() {
-#if BUILDFLAG(IS_WIN)
-  // Drag events must be posted from a background thread, since starting a drag
-  // triggers a nested message loop that filters messages other than mouse
-  // events, so further tasks on the main message loop will be blocked.
-  if (!drag_event_thread_) {
-    drag_event_thread_ = std::make_unique<base::Thread>("drag-event-thread");
-    drag_event_thread_->Start();
-  }
-  return drag_event_thread_->task_runner();
-#else
   // Drag events must be posted from the current thread, since UI events on many
   // platforms cannot be posted from background threads.  The nested drag
   // message loop on non-Windows does not filter out non-input events, so these
   // tasks will run.
   return base::SingleThreadTaskRunner::GetCurrentDefault();
-#endif
 }

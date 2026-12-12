@@ -19,8 +19,6 @@ source_set("internal") {
     "browser_policy_connector.h",
     "browser_policy_connector_base.cc",
     "browser_policy_connector_base.h",
-    "cloud/message_util.cc",
-    "cloud/message_util.h",
     "configuration_policy_handler.cc",
     "configuration_policy_handler.h",
     "configuration_policy_handler_list.cc",
@@ -34,12 +32,8 @@ source_set("internal") {
     "policy_conversions.h",
     "policy_conversions_client.cc",
     "policy_conversions_client.h",
-    "policy_data_utils.cc",
-    "policy_data_utils.h",
     "policy_error_map.cc",
     "policy_error_map.h",
-    "remote_commands/user_remote_commands_service_base.cc",
-    "remote_commands/user_remote_commands_service_base.h",
     "signin/profile_separation_policies.cc",
     "signin/profile_separation_policies.h",
     "signin/user_cloud_signin_restriction_policy_fetcher.cc",
@@ -55,12 +49,8 @@ source_set("internal") {
     "url_list/url_list_policy_pref_names.h",
     "url_list/url_scheme_list_policy_handler.cc",
     "url_list/url_scheme_list_policy_handler.h",
-    "cloud/user_cloud_management_status_fetcher.cc",
-    "cloud/user_cloud_management_status_fetcher.h",
     "webui/json_generation.cc",
     "webui/json_generation.h",
-    "webui/machine_level_user_cloud_policy_status_provider.cc",
-    "webui/machine_level_user_cloud_policy_status_provider.h",
     "webui/policy_status_provider.cc",
     "webui/policy_status_provider.h",
     "webui/policy_webui_constants.cc",
@@ -69,21 +59,10 @@ source_set("internal") {
     "webui/statistics_collector.h",
   ]
 
-  if (!is_chromeos) {
-    sources += [
-      "cloud/user_policy_signin_service_base.cc",
-      "cloud/user_policy_signin_service_base.h",
-      "cloud/user_policy_signin_service_util.cc",
-      "cloud/user_policy_signin_service_util.h",
-    ]
-  }
-
-  if (!is_fuchsia) {
-    sources += [
-      "url_list/incognito_mode_policy_handler.cc",
-      "url_list/incognito_mode_policy_handler.h",
-    ]
-  }
+  sources += [
+    "url_list/incognito_mode_policy_handler.cc",
+    "url_list/incognito_mode_policy_handler.h",
+  ]
 
   configs += [ "//components/policy:component_implementation" ]
 
@@ -96,7 +75,6 @@ source_set("internal") {
     "//components/policy/resources/webui/mojom:mojo_bindings",
     "//components/pref_registry",
     "//components/prefs",
-    "//components/reporting/proto:record_proto",
     "//components/signin/public/identity_manager",
     "//components/strings",
     "//components/url_formatter",
@@ -109,14 +87,6 @@ source_set("internal") {
     "//ui/base",
     "//url",
   ]
-
-  if (is_android) {
-    sources += [
-      "android/policy_cache_updater_android.cc",
-      "android/policy_cache_updater_android.h",
-    ]
-    deps += [ "//components/policy/android:jni_headers" ]
-  }
 
   public_deps += [ "//components/policy/core/common:internal" ]
   deps += [
@@ -180,12 +150,10 @@ source_set("pref_mapping_test_support") {
 static_library("incognito_mode_policy_test_support") {
   testonly = true
   sources = []
-  if (!is_fuchsia) {
-    sources += [
-      "url_list/incognito_mode_policy_handler_test.cc",
-      "url_list/incognito_mode_policy_handler_test.h",
-    ]
-  }
+  sources += [
+    "url_list/incognito_mode_policy_handler_test.cc",
+    "url_list/incognito_mode_policy_handler_test.h",
+  ]
   deps = [
     ":test_support",
     "//base",
@@ -208,7 +176,6 @@ source_set("unit_tests") {
     "url_list/url_blocklist_manager_unittest.cc",
     "url_list/url_blocklist_policy_handler_unittest.cc",
     "url_list/url_scheme_list_policy_handler_unittest.cc",
-    "cloud/user_cloud_management_status_fetcher_unittest.cc",
     "webui/json_generation_unittest.cc",
     "webui/policy_status_provider_unittest.cc",
     "webui/statistics_collector_unittest.cc",
@@ -237,17 +204,5 @@ source_set("unit_tests") {
     "//url",
   ]
 
-  if (!is_chromeos) {
-    sources +=
-        [ "webui/machine_level_user_cloud_policy_status_provider_unittest.cc" ]
-  }
-
-  if (is_android) {
-    sources += [ "android/policy_cache_updater_android_unittest.cc" ]
-    deps += [ "//components/policy/android:test_jni_headers" ]
-  }
-
-  if (!is_fuchsia) {
-    sources += [ "url_list/incognito_mode_policy_handler_unittest.cc" ]
-  }
+  sources += [ "url_list/incognito_mode_policy_handler_unittest.cc" ]
 }

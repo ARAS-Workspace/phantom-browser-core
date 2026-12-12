@@ -26,7 +26,6 @@
 #include "components/policy/core/common/schema_registry.h"
 #include "components/policy/core/common/values_util.h"
 #include "components/policy/policy_constants.h"
-#include "components/policy/proto/device_management_backend.pb.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -159,7 +158,6 @@ base::DictValue PolicyConversionsClient::GetPrecedencePolicies() {
 base::ListValue PolicyConversionsClient::GetPrecedenceOrder() {
   DCHECK(HasUserPolicies());
 
-#if !BUILDFLAG(IS_CHROMEOS)
   PolicyNamespace policy_namespace =
       PolicyNamespace(POLICY_DOMAIN_CHROME, std::string());
   const PolicyMap& chrome_policies =
@@ -207,12 +205,6 @@ base::ListValue PolicyConversionsClient::GetPrecedenceOrder() {
                           IDS_POLICY_PRECEDENCE_CLOUD_USER};
     }
   }
-#else
-  std::vector<int> precedence_order{IDS_POLICY_PRECEDENCE_PLATFORM_MACHINE,
-                                    IDS_POLICY_PRECEDENCE_CLOUD_MACHINE,
-                                    IDS_POLICY_PRECEDENCE_PLATFORM_USER,
-                                    IDS_POLICY_PRECEDENCE_CLOUD_USER};
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   base::ListValue precedence_order_localized;
   for (int label_id : precedence_order) {
@@ -469,16 +461,6 @@ bool PolicyConversionsClient::GetDeviceInfoEnabled() const {
 bool PolicyConversionsClient::GetUserPoliciesEnabled() const {
   return user_policies_enabled_;
 }
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-base::DictValue PolicyConversionsClient::ConvertUpdaterPolicies(
-    PolicyMap updater_policies,
-    std::optional<PolicyConversions::PolicyToSchemaMap>
-        updater_policy_schemas) {
-  return GetPolicyValues(updater_policies, nullptr, PoliciesSet(),
-                         PoliciesSet(), updater_policy_schemas);
-}
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 
 std::string PolicyConversionsClient::GetPolicyScope(
     const std::string& policy_name,

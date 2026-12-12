@@ -60,7 +60,6 @@
 #include "third_party/blink/renderer/core/frame/display_cutout_client_impl.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/loader/loader_factory_for_frame.h"
-#include "third_party/blink/renderer/modules/ml/webnn/webnn_introspection_impl.h"
 #include "third_party/blink/renderer/platform/bindings/v8_per_isolate_data.h"
 #include "third_party/blink/renderer/platform/disk_data_allocator.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -71,7 +70,6 @@
 #include "v8/include/v8.h"
 
 #if defined(USE_BLINK_EXTENSIONS_CHROMEOS)
-#include "third_party/blink/renderer/extensions/chromeos/chromeos_extensions.h"
 #endif
 
 #if defined(USE_BLINK_EXTENSIONS_WEBVIEW)
@@ -79,7 +77,6 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "third_party/blink/renderer/controller/crash_memory_metrics_reporter_impl.h"
 #include "third_party/blink/renderer/controller/oom_intervention_impl.h"
 #include "third_party/blink/renderer/controller/private_memory_footprint_provider.h"
 #include "third_party/blink/renderer/controller/user_level_memory_pressure_signal_generator.h"
@@ -87,19 +84,15 @@
 #include "third_party/blink/renderer/platform/fonts/font_cache.h"
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "third_party/blink/renderer/controller/memory_usage_monitor_posix.h"
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_APPLE)
 #include "third_party/blink/renderer/controller/highest_pmf_reporter.h"
 #endif
 
 // #if expression should match the one in InitializeCommon
-#if !defined(ARCH_CPU_X86_64) && !defined(ARCH_CPU_ARM64) && BUILDFLAG(IS_WIN)
-#include <windows.h>
-#endif
 
 namespace blink {
 
@@ -123,24 +116,6 @@ BlinkInitializer& GetBlinkInitializer() {
 
 void InitializeCommon(Platform* platform, mojo::BinderMap* binders) {
 // #if expression should match the one around #include <windows.h>
-#if !defined(ARCH_CPU_X86_64) && !defined(ARCH_CPU_ARM64) && BUILDFLAG(IS_WIN)
-  // Reserve address space on 32 bit Windows, to make it likelier that large
-  // array buffer allocations succeed.
-  BOOL is_wow_64 = -1;
-  if (!IsWow64Process(GetCurrentProcess(), &is_wow_64)) {
-    is_wow_64 = FALSE;
-  }
-  if (!is_wow_64) {
-    // Try to reserve as much address space as we reasonably can.
-    const size_t kMB = 1024 * 1024;
-    for (size_t size = 512 * kMB; size >= 32 * kMB; size -= 16 * kMB) {
-      if (partition_alloc::ReserveAddressSpace(size)) {
-        break;
-      }
-    }
-  }
-#endif  // !defined(ARCH_CPU_X86_64) && !defined(ARCH_CPU_ARM64) &&
-        // BUILDFLAG(IS_WIN)
 
   // These Initialize() methods for renderer extensions initialize strings which
   // must be done before calling CoreInitializer::Initialize() which is called
@@ -260,14 +235,9 @@ void BlinkInitializer::RegisterInterfaces(mojo::BinderMap& binders) {
           &OomInterventionImpl::BindReceiver,
           blink::RetainedRef(main_thread_task_runner))),
       main_thread_task_runner);
-
-  binders.Add<mojom::blink::CrashMemoryMetricsReporter>(
-      ConvertToBaseRepeatingCallback(
-          CrossThreadBindRepeating(&CrashMemoryMetricsReporterImpl::Bind)),
-      main_thread_task_runner);
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   binders.Add<mojom::blink::MemoryUsageMonitorLinux>(
       ConvertToBaseRepeatingCallback(
           CrossThreadBindRepeating(&MemoryUsageMonitorPosix::Bind)),
@@ -297,21 +267,12 @@ void BlinkInitializer::RegisterInterfaces(mojo::BinderMap& binders) {
       ConvertToBaseRepeatingCallback(
           CrossThreadBindRepeating(&JavaScriptCallStackGenerator::Bind)),
       Platform::Current()->GetIOTaskRunner());
-
-  binders.Add<mojom::blink::WebNNIntrospection>(
-      ConvertToBaseRepeatingCallback(
-          CrossThreadBindRepeating(&WebNNIntrospectionImpl::BindReceiver)),
-      main_thread_task_runner);
 }
 
 void BlinkInitializer::RegisterMemoryWatchers(Platform* platform) {
   scoped_refptr<base::SingleThreadTaskRunner> main_thread_task_runner =
       Thread::MainThread()->GetTaskRunner(MainThreadTaskRunnerRestricted());
 #if BUILDFLAG(IS_ANDROID)
-  // Initialize CrashMemoryMetricsReporterImpl in order to assure that memory
-  // allocation does not happen in OnOOMCallback.
-  CrashMemoryMetricsReporterImpl::Instance();
-
   // Initialize UserLevelMemoryPressureSignalGenerator so it starts monitoring.
   if (platform->IsUserLevelMemoryPressureSignalEnabled()) {
     UserLevelMemoryPressureSignalGenerator::Initialize(main_thread_task_runner);
@@ -319,8 +280,7 @@ void BlinkInitializer::RegisterMemoryWatchers(Platform* platform) {
 #endif
   MemorySaverController::Initialize();
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_APPLE)
   // Start reporting the highest private memory footprint after the first
   // navigation.
   HighestPmfReporter::Initialize(main_thread_task_runner);

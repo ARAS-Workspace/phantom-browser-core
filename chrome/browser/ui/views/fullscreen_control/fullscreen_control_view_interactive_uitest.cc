@@ -69,8 +69,7 @@ class FullscreenControlViewTest : public InProcessBrowserTest {
         {features::kSystemKeyboardLock,
          // TODO(crbug.com/452061489): Fix tests that fail when the WebUI
          // Omnibox is enabled and then remove these two Features.
-         omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+         omnibox::internal::kWebUIOmniboxPopup});
     InProcessBrowserTest::SetUp();
   }
 
@@ -255,9 +254,8 @@ IN_PROC_BROWSER_TEST_F(FullscreenControlViewTest, MouseExitFullscreen) {
   ASSERT_FALSE(browser_view->IsFullscreen());
 }
 
-// TODO(https://crbug.com/374539762): Deflake and re-enable on Windows.
 // TODO(crbug.com/524685085): Flaky on ASAN.
-#if BUILDFLAG(IS_WIN) || defined(ADDRESS_SANITIZER)
+#if defined(ADDRESS_SANITIZER)
 #define MAYBE_MouseExitFullscreen_TimeoutAndRetrigger \
   DISABLED_MouseExitFullscreen_TimeoutAndRetrigger
 #else

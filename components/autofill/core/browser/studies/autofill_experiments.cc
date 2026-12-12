@@ -227,9 +227,9 @@ bool IsInAutofillSuggestionsDisabledExperiment() {
 }
 
 bool IsCreditCardFidoAuthenticationEnabled() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
-  // Better Auth project is fully launched on Windows/Mac for Desktop, and
-  // Android for mobile.
+#if BUILDFLAG(IS_MAC)
+  // Better Auth project is fully launched on Mac for Desktop, and Android for
+  // mobile.
   return true;
 #else
   return false;
@@ -245,7 +245,7 @@ bool ShouldShowIbanOnSettingsPage(const std::string& user_country_code,
 
 bool IsDeviceAuthAvailable(
     device_reauth::DeviceAuthenticator* device_authenticator) {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
   CHECK(device_authenticator);
   return device_authenticator->CanAuthenticateWithBiometricOrScreenLock();
 #else
@@ -254,12 +254,7 @@ bool IsDeviceAuthAvailable(
 }
 
 bool IsTouchToFillPaymentMethodSupported() {
-#if BUILDFLAG(IS_ANDROID)
-  // Touch To Fill is only supported on Android.
-  return true;
-#else
   return false;
-#endif
 }
 
 void SetUserOptedInWalletSyncTransport(PrefService* prefs,

@@ -12,22 +12,15 @@ namespace omnibox {
 
 // An integer pref to store the last day the AIM hint was shown. The day is
 // represented as the number of days since the Unix epoch.
-inline constexpr char kAimHintLastImpressionDay[] =
-    "omnibox.aim_hint_last_impression_day";
 
 // An integer pref to store the number of times the AIM hint has been shown on
 // the day in kAimHintLastImpressionDay.
-inline constexpr char kAimHintDailyImpressionsCount[] =
-    "omnibox.aim_hint_daily_impressions_count";
 
 // An integer pref to store the total number of times the AIM hint has been
 // shown.
-inline constexpr char kAimHintTotalImpressions[] =
-    "omnibox.aim_hint_total_impressions";
 
 // An integer pref stores whether browser AIM features are enabled. E.g.
 // omnibox and NTP AIM entrypoints. Controlled by an admin policy.
-inline constexpr char kAIModeSettings[] = "omnibox.ai_mode_settings";
 
 // An integer pref stores whether 3rd party AIM features are enabled.
 // Controlled by an admin policy.
@@ -46,25 +39,13 @@ inline constexpr char kDismissedEnterpriseSearchAggregatorIphPrefName[] =
 inline constexpr char kDismissedFeaturedEnterpriseSiteSearchIphPrefName[] =
     "omnibox.dismissed_featured_enterprise_search_iph";
 inline constexpr char kDismissedGeminiIph[] = "omnibox.dismissed_gemini_iph";
-inline constexpr char kDismissedHistoryEmbeddingsScopePromo[] =
-    "omnibox.dismissed_history_embeddings_scope_promo";
-inline constexpr char kDismissedHistoryEmbeddingsSettingsPromo[] =
-    "omnibox.dismissed_history_embeddings_settings_promo";
 inline constexpr char kDismissedHistoryScopePromo[] =
     "omnibox.dismissed_history_scope_promo";
-
-inline constexpr char kFocusedSrpWebCount[] = "omnibox.focused_srp_web_count";
 
 // Boolean that specifies whether the omnibox should be positioned at the bottom
 // of the screen.
 inline constexpr char kIsOmniboxInBottomPosition[] =
     "omnibox.is_in_bottom_position";
-
-// Enum specifying the active behavior for the intranet redirect detector.
-// The browser pref kDNSInterceptionChecksEnabled also impacts the redirector.
-// Values are defined in omnibox::IntranetRedirectorBehavior.
-inline constexpr char kIntranetRedirectBehavior[] =
-    "browser.intranet_redirect_behavior";
 
 // Boolean that controls whether scoped search mode can be triggered by <space>.
 inline constexpr char kKeywordSpaceTriggeringEnabled[] =
@@ -73,14 +54,6 @@ inline constexpr char kKeywordSpaceTriggeringEnabled[] =
 // Boolean that specifies whether to always show full URLs in the omnibox.
 inline constexpr char kPreventUrlElisionsInOmnibox[] =
     "omnibox.prevent_url_elisions";
-
-// Boolean that specifies whether to show the LensOverlay entry point.
-inline constexpr char kShowGoogleLensShortcut[] =
-    "omnibox.show_google_lens_shortcut";
-
-// Boolean that specifies whether to show the AI Mode omnibox button.
-inline constexpr char kShowAiModeOmniboxButton[] =
-    "omnibox.show_ai_mode_omnibox_button";
 
 // Boolean that specifies whether to show the search tools at the bottom of the
 // omnibox.
@@ -92,10 +65,6 @@ inline constexpr char kShownCountEnterpriseSearchAggregatorIph[] =
 inline constexpr char kShownCountFeaturedEnterpriseSiteSearchIph[] =
     "omnibox.shown_count_featured_enterprise_search_iph";
 inline constexpr char kShownCountGeminiIph[] = "omnibox.shown_count_gemini_iph";
-inline constexpr char kShownCountHistoryEmbeddingsScopePromo[] =
-    "omnibox.shown_count_history_embeddings_scope_promo";
-inline constexpr char kShownCountHistoryEmbeddingsSettingsPromo[] =
-    "omnibox.shown_count_history_embeddings_settings_promo";
 inline constexpr char kShownCountHistoryScopePromo[] =
     "omnibox.shown_count_history_scope_promo";
 

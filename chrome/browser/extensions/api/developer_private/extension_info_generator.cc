@@ -23,7 +23,6 @@
 #include "chrome/browser/extensions/error_console/error_console.h"
 #include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/extensions/extension_safety_check_utils.h"
-#include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/extensions/shared_module_service_factory.h"
 #include "chrome/browser/extensions/sync/account_extension_tracker.h"
@@ -38,7 +37,6 @@
 #include "content/public/browser/render_frame_host.h"
 #include "extensions/browser/blocklist_extension_prefs.h"
 #include "extensions/browser/blocklist_state.h"
-#include "extensions/browser/extension_allowlist.h"
 #include "extensions/browser/extension_error.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
@@ -58,7 +56,6 @@
 #include "extensions/common/command.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_set.h"
-#include "extensions/common/extension_urls.h"
 #include "extensions/common/install_warning.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/manifest_handlers/background_info.h"
@@ -582,10 +579,6 @@ void ExtensionInfoGenerator::FillExtensionInfo(const Extension& extension,
     info.blocklist_text = l10n_util::GetStringUTF8(blocklist_text);
   }
 
-  if (extension_system_->extension_service()->allowlist()->ShouldDisplayWarning(
-          extension.id())) {
-    info.show_safe_browsing_allowlist_warning = true;
-  }
   ExtensionManagement* extension_management =
       ExtensionManagementFactory::GetForBrowserContext(browser_context_);
 
@@ -687,26 +680,17 @@ void ExtensionInfoGenerator::FillExtensionInfo(const Extension& extension,
        Manifest::ShouldAlwaysAllowFileAccess(extension.location()));
   info.file_access.is_active =
       util::AllowFileAccess(extension.id(), browser_context_);
-#if BUILDFLAG(IS_CHROMEOS)
-  info.file_access_pending_change =
-      extension_prefs_->HasAllowFileAccessPendingUpdate(extension.id());
-  if (info.file_access_pending_change) {
-    info.file_access.is_active = !info.file_access.is_active;
-  }
-#else
   info.file_access_pending_change = false;
-#endif
 
   // Home page.
   info.home_page.url = ManifestURL::GetHomepageURL(&extension).spec();
   info.home_page.specified = ManifestURL::SpecifiedHomepageURL(&extension);
 
-  // Developer and web store URLs.
+  // Developer URL.
   // TODO(dschuyler) after MD extensions releases (expected in m64), look into
   // removing the `home_page.url` and `home_page.specified` above.
   info.manifest_home_page_url =
       ManifestURL::GetManifestHomePageURL(&extension).spec();
-  info.web_store_url = ManifestURL::GetWebStoreURL(&extension).spec();
 
   info.id = extension.id();
 
@@ -714,15 +698,7 @@ void ExtensionInfoGenerator::FillExtensionInfo(const Extension& extension,
   info.incognito_access.is_enabled = util::CanBeIncognitoEnabled(&extension);
   info.incognito_access.is_active =
       util::IsIncognitoEnabled(extension.id(), browser_context_);
-#if BUILDFLAG(IS_CHROMEOS)
-  info.incognito_access_pending_change =
-      extension_prefs_->HasIncognitoEnabledPendingUpdate(extension.id());
-  if (info.incognito_access_pending_change) {
-    info.incognito_access.is_active = !info.incognito_access.is_active;
-  }
-#else
   info.incognito_access_pending_change = false;
-#endif
 
   // User Scripts toggle.
   info.user_scripts_access.is_enabled =
@@ -877,19 +853,10 @@ void ExtensionInfoGenerator::FillExtensionInfo(const Extension& extension,
   CHECK(mv2_handler);
   info.is_affected_by_mv2_deprecation =
       mv2_handler->IsExtensionAffected(extension);
-  if (info.web_store_url.length() > 0) {
-    info.recommendations_url =
-        extension_urls::GetNewWebstoreItemRecommendationsUrl(extension.id())
-            .spec();
-  }
 
   info.can_upload_as_account_extension =
       AccountExtensionTracker::Get(profile)->CanUploadAsAccountExtension(
           extension)
-#if BUILDFLAG(IS_CHROMEOS)
-      &&
-      base::FeatureList::IsEnabled(syncer::kReplaceSyncPromosWithSignInPromos)
-#endif
       ;
 
   // The icon. This section must come last as it moves `info`.

@@ -74,20 +74,14 @@
 #include "ui/gfx/switches.h"
 #include "ui/gl/gl_switches.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/time/time.h"
-#endif
-
 namespace ui {
 
-#if !BUILDFLAG(IS_IOS)
 Compositor::PendingBeginFrameArgs::PendingBeginFrameArgs(
     const viz::BeginFrameArgs& args,
     base::OnceCallback<void(const viz::BeginFrameAck&)> callback)
     : args(args), callback(std::move(callback)) {}
 
 Compositor::PendingBeginFrameArgs::~PendingBeginFrameArgs() = default;
-#endif
 
 Compositor::Compositor(const viz::FrameSinkId& frame_sink_id,
                        ui::ContextFactory* context_factory,
@@ -196,13 +190,6 @@ Compositor::Compositor(const viz::FrameSinkId& frame_sink_id,
   settings.enable_elastic_overscroll_for_subscroll =
       base::FeatureList::IsEnabled(
           features::kOverscrollEffectOnNonRootScrollers);
-#endif
-
-#if BUILDFLAG(IS_WIN)
-  // Rasterized tiles must be overlay candidates to be forwarded.
-  // This is very similar to the line above for Apple.
-  settings.use_gpu_memory_buffer_resources =
-      features::IsDelegatedCompositingEnabled();
 #endif
 
   // Set use_gpu_memory_buffer_resources to false to disable delegated
@@ -382,9 +369,6 @@ void Compositor::SetLayerTreeFrameSink(
                                                   vsync_interval_);
     }
     display_private_->SetMaxVSyncAndVrr(max_vsync_interval_, vrr_state_);
-#if BUILDFLAG(IS_CHROMEOS)
-    display_private_->SetSupportedRefreshRates(seamless_refresh_rates_);
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
   MaybeUpdateObserveBeginFrame();
@@ -396,14 +380,9 @@ void Compositor::SetExternalBeginFrameController(
   DCHECK(use_external_begin_frame_control());
   external_begin_frame_controller_ = std::move(external_begin_frame_controller);
   if (pending_begin_frame_args_) {
-#if BUILDFLAG(IS_IOS)
-    external_begin_frame_controller_->IssueExternalBeginFrameNoAck(
-        *pending_begin_frame_args_);
-#else
     external_begin_frame_controller_->IssueExternalBeginFrame(
         pending_begin_frame_args_->args,
         std::move(pending_begin_frame_args_->callback));
-#endif
     pending_begin_frame_args_.reset();
   }
 }
@@ -757,17 +736,6 @@ bool Compositor::HasAnimationObserver(
   return animation_observer_list_.HasObserver(observer);
 }
 
-#if BUILDFLAG(IS_IOS)
-void Compositor::IssueExternalBeginFrameNoAck(const viz::BeginFrameArgs& args) {
-  if (!external_begin_frame_controller_) {
-    // It's ok to call this repeatedly until |external_begin_frame_controller_|
-    // is ready - we'll just update the |pending_begin_frame_args_|.
-    pending_begin_frame_args_.emplace(args);
-    return;
-  }
-  external_begin_frame_controller_->IssueExternalBeginFrameNoAck(args);
-}
-#else
 void Compositor::IssueExternalBeginFrame(
     const viz::BeginFrameArgs& args,
     base::OnceCallback<void(const viz::BeginFrameAck&)> callback) {
@@ -782,7 +750,6 @@ void Compositor::IssueExternalBeginFrame(
   external_begin_frame_controller_->IssueExternalBeginFrame(
       args, std::move(callback));
 }
-#endif
 
 CompositorMetricsTracker Compositor::RequestNewCompositorMetricsTracker() {
   return CompositorMetricsTracker(next_compositor_metrics_tracker_id_++,
@@ -873,13 +840,7 @@ void Compositor::DidCommit(int source_frame_number,
 
 std::unique_ptr<cc::BeginMainFrameMetrics>
 Compositor::GetBeginMainFrameMetrics() {
-#if BUILDFLAG(IS_CHROMEOS)
-  auto metrics_data = std::make_unique<cc::BeginMainFrameMetrics>();
-  metrics_data->should_measure_smoothness = true;
-  return metrics_data;
-#else
   return nullptr;
-#endif
 }
 
 void Compositor::NotifyCompositorMetricsTrackerResults(
@@ -1076,22 +1037,6 @@ void Compositor::MaybeUpdateObserveBeginFrame() {
   display_private_->SetStandaloneBeginFrameObserver(
       host_begin_frame_observer_->GetBoundRemote());
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-void Compositor::SetSeamlessRefreshRates(
-    const std::vector<float>& seamless_refresh_rates) {
-  seamless_refresh_rates_ = seamless_refresh_rates;
-
-  if (display_private_) {
-    display_private_->SetSupportedRefreshRates(seamless_refresh_rates);
-  }
-}
-
-void Compositor::OnSetPreferredRefreshRate(float refresh_rate) {
-  observer_list_.Notify(&CompositorObserver::OnSetPreferredRefreshRate, this,
-                        refresh_rate);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 Compositor::ScopedKeepSurfaceAliveCallback
 Compositor::TakeScopedKeepSurfaceAliveCallback(

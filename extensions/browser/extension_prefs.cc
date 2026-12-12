@@ -32,8 +32,6 @@
 #include "components/crx_file/id_util.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
-#include "components/supervised_user/core/common/buildflags.h"
-#include "components/supervised_user/core/common/pref_names.h"
 #include "extensions/browser/api/declarative_net_request/utils.h"
 #include "extensions/browser/app_sorting.h"
 #include "extensions/browser/blocklist_extension_prefs.h"
@@ -144,17 +142,10 @@ constexpr const char kPrefSuggestedPageOrdinal[] = "suggested_page_ordinal";
 // A preference that, if true, will allow this extension to run in incognito
 // mode.
 constexpr const char kPrefIncognitoEnabled[] = "incognito";
-#if BUILDFLAG(IS_CHROMEOS)
-constexpr const char kPrefIncognitoEnabledPending[] = "incognito-pending";
-#endif
 
 // A preference to control whether an extension is allowed to inject script in
 // pages with file URLs.
 constexpr const char kPrefAllowFileAccess[] = "newAllowFileAccess";
-#if BUILDFLAG(IS_CHROMEOS)
-constexpr const char kPrefAllowFileAccessPending[] =
-    "newAllowFileAccess-pending";
-#endif
 // TODO(jstritar): As part of fixing http://crbug.com/91577, we revoked all
 // extension file access by renaming the pref. We should eventually clean up
 // the old flag and possibly go back to that name.
@@ -207,9 +198,6 @@ constexpr const char kPrefGeometryCache[] = "geometry_cache";
 
 // A preference that indicates when an extension is last launched.
 constexpr const char kPrefLastLaunchTime[] = "last_launch_time";
-
-// A list of installed ids and a signature.
-constexpr const char kInstallSignature[] = "extensions.install_signature";
 
 // A list of IDs of external extensions that the user has chosen to uninstall;
 // saved as an indication to not re-install that extension.
@@ -330,10 +318,6 @@ class ScopedExtensionPrefUpdate : public prefs::ScopedDictionaryPrefUpdate {
   const ExtensionId extension_id_;
 };
 
-// Whether SetAlertSystemFirstRun() should always return true, so that alerts
-// are triggered, even in first run.
-bool g_run_alerts_in_first_run_for_testing = false;
-
 }  // namespace
 
 //
@@ -450,11 +434,7 @@ static std::string MakePathRelative(const base::FilePath& parent,
   if (base::FilePath::IsSeparator(retval[0])) {
     retval = retval.substr(1);
   }
-#if BUILDFLAG(IS_WIN)
-  return base::WideToUTF8(retval);
-#else
   return retval;
-#endif
 }
 
 void ExtensionPrefs::MakePathsRelative() {
@@ -1036,7 +1016,7 @@ bool ExtensionPrefs::SetAlertSystemFirstRun() {
     return true;
   }
   prefs_->SetBoolean(pref_names::kAlertsInitialized, true);
-  return g_run_alerts_in_first_run_for_testing;  // Note: normally false.
+  return false;
 }
 
 bool ExtensionPrefs::DidExtensionEscalatePermissions(
@@ -1392,28 +1372,6 @@ bool ExtensionPrefs::IsIncognitoEnabled(const ExtensionId& extension_id) const {
   return ReadPrefAsBooleanAndReturn(extension_id, kPrefIncognitoEnabled);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void ExtensionPrefs::SetIsIncognitoEnabledDelayed(
-    const ExtensionId& extension_id,
-    bool enabled) {
-  std::optional<base::Value> value = base::Value(enabled);
-  if (IsIncognitoEnabled(extension_id) == enabled) {
-    // Using std::nullopt results in the key removal.
-    UpdateExtensionPref(extension_id, kPrefIncognitoEnabledPending,
-                        /*value=*/std::nullopt);
-  } else {
-    UpdateExtensionPref(extension_id, kPrefIncognitoEnabledPending,
-                        std::move(value));
-  }
-}
-
-bool ExtensionPrefs::HasIncognitoEnabledPendingUpdate(
-    const ExtensionId& extension_id) const {
-  const base::DictValue* extension = GetExtensionPref(extension_id);
-  return extension && extension->Find(kPrefIncognitoEnabledPending);
-}
-#endif
-
 void ExtensionPrefs::SetIsIncognitoEnabled(const ExtensionId& extension_id,
                                            bool enabled) {
   UpdateExtensionPref(extension_id, kPrefIncognitoEnabled,
@@ -1429,27 +1387,6 @@ void ExtensionPrefs::SetAllowFileAccess(const ExtensionId& extension_id,
                                         bool allow) {
   UpdateExtensionPref(extension_id, kPrefAllowFileAccess, base::Value(allow));
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-void ExtensionPrefs::SetAllowFileAccessDelayed(const ExtensionId& extension_id,
-                                               bool allow) {
-  std::optional<base::Value> value = base::Value(allow);
-  if (AllowFileAccess(extension_id) == allow) {
-    // Using std::nullopt results in the key removal.
-    UpdateExtensionPref(extension_id, kPrefAllowFileAccessPending,
-                        /*value=*/std::nullopt);
-  } else {
-    UpdateExtensionPref(extension_id, kPrefAllowFileAccessPending,
-                        std::move(value));
-  }
-}
-
-bool ExtensionPrefs::HasAllowFileAccessPendingUpdate(
-    const ExtensionId& extension_id) const {
-  const base::DictValue* extension = GetExtensionPref(extension_id);
-  return extension && extension->Find(kPrefAllowFileAccessPending);
-}
-#endif
 
 bool ExtensionPrefs::HasAllowFileAccessSetting(
     const ExtensionId& extension_id) const {
@@ -2151,20 +2088,6 @@ void ExtensionPrefs::SetGeometryCache(const ExtensionId& extension_id,
                       base::Value(std::move(cache)));
 }
 
-const base::DictValue& ExtensionPrefs::GetInstallSignature() const {
-  return prefs_->GetDict(kInstallSignature);
-}
-
-void ExtensionPrefs::SetInstallSignature(base::DictValue* signature) {
-  if (signature) {
-    prefs_->Set(kInstallSignature, base::Value(std::move(*signature)));
-    DVLOG(1) << "SetInstallSignature - saving";
-  } else {
-    DVLOG(1) << "SetInstallSignature - clearing";
-    prefs_->ClearPref(kInstallSignature);
-  }
-}
-
 bool ExtensionPrefs::NeedsSync(const ExtensionId& extension_id) const {
   return ReadPrefAsBooleanAndReturn(extension_id, kPrefNeedsSync);
 }
@@ -2176,11 +2099,6 @@ void ExtensionPrefs::SetNeedsSync(const ExtensionId& extension_id,
     value = base::Value(true);
   }
   UpdateExtensionPref(extension_id, kPrefNeedsSync, std::move(value));
-}
-
-// static
-void ExtensionPrefs::SetRunAlertsInFirstRunForTest() {
-  g_run_alerts_in_first_run_for_testing = true;
 }
 
 const char ExtensionPrefs::kFakeObsoletePrefForTesting[] =
@@ -2231,19 +2149,10 @@ ExtensionPrefs::ExtensionPrefs(
 
   CleanUpEmptyFilteredEventLists();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  ApplyPendingUpdates();
-#endif
 }
 
 AppSorting* ExtensionPrefs::app_sorting() const {
   return ExtensionSystem::Get(browser_context_)->app_sorting();
-}
-
-void ExtensionPrefs::RegisterLocalStatePrefs(PrefRegistrySimple* registry) {
-  registry->RegisterBooleanPref(
-      pref_names::kExtensionInstallCloudPolicyChecksEnabled,
-      /*default_value=*/false);
 }
 
 // static
@@ -2262,7 +2171,6 @@ void ExtensionPrefs::RegisterProfilePrefs(
   registry->RegisterListPref(pref_names::kAllowedTypes);
   registry->RegisterListPref(pref_names::kAllowedInstallSites);
   registry->RegisterStringPref(pref_names::kLastChromeVersion, std::string());
-  registry->RegisterDictionaryPref(kInstallSignature);
   registry->RegisterListPref(kExternalUninstalls);
   registry->RegisterListPref(
       pref_names::kExtendedBackgroundLifetimeForPortConnectionsToUrls);
@@ -2275,38 +2183,16 @@ void ExtensionPrefs::RegisterProfilePrefs(
   // defined.
   registry->RegisterIntegerPref(kCorruptedDisableCount.name, 0);
 
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-  registry->RegisterBooleanPref(
-      prefs::kSupervisedUserExtensionsMayRequestPermissions, false);
-  registry->RegisterBooleanPref(prefs::kSkipParentApprovalToInstallExtensions,
-                                false);
-  registry->RegisterDictionaryPref(
-      prefs::kSupervisedUserApprovedExtensions,
-      user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
-  registry->RegisterDictionaryPref(
-      prefs::kSupervisedUserLocallyParentApprovedExtensions);
-#endif
-
 #if !BUILDFLAG(IS_MAC)
   registry->RegisterBooleanPref(pref_names::kAppFullscreenAllowed, true);
 #endif
 
   registry->RegisterBooleanPref(pref_names::kBlockExternalExtensions, false);
-  registry->RegisterIntegerPref(pref_names::kExtensionUnpublishedAvailability,
-                                0);
   registry->RegisterListPref(pref_names::kExtensionInstallTypeBlocklist);
   registry->RegisterBooleanPref(
       ManifestV2Handler::kMV2UnsupportedAcknowledgedGloballyPref.name, false);
   registry->RegisterStringPref(pref_names::kGlobalShortcutsUuid, std::string());
 
-  registry->RegisterBooleanPref(
-      pref_names::kExtensionInstallCloudPolicyChecksEnabled,
-      /*default_value=*/false);
-
-  registry->RegisterTimePref(pref_names::kEnterprisePromotionExpirationTime,
-                             base::Time());
-  registry->RegisterBooleanPref(pref_names::kHasDismissedEnterprisePromotion,
-                                false);
   registry->RegisterListPref(pref_names::kInitialInstallList);
   registry->RegisterStringPref(pref_names::kInitialInstallProviderName,
                                /*default_value=*/std::string());
@@ -2577,49 +2463,8 @@ void ExtensionPrefs::BackfillAndMigrateInstallTimePrefs() {
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void ExtensionPrefs::ApplyPendingUpdates() {
-  const InstallRecords extensions_info = GetInstalledExtensionsInfo();
-
-  for (const auto& info : extensions_info) {
-    ScopedExtensionPrefUpdate update(prefs_, info.extension_id);
-    std::unique_ptr<prefs::DictionaryValueUpdate> ext_dict = update.Get();
-    if (ext_dict->HasKey(kPrefAllowFileAccessPending)) {
-      bool allow_file_access;
-      // Get the stored value of the setting.
-      ext_dict->GetBoolean(kPrefAllowFileAccessPending, &allow_file_access);
-      // Apply the setting value as the new value.
-      ext_dict->SetBoolean(kPrefAllowFileAccess, allow_file_access);
-      // Remove the stored value.
-      ext_dict->Remove(kPrefAllowFileAccessPending);
-    }
-
-    if (ext_dict->HasKey(kPrefIncognitoEnabledPending)) {
-      bool incognito_enabled;
-      // Get the stored value of the setting.
-      ext_dict->GetBoolean(kPrefIncognitoEnabledPending, &incognito_enabled);
-      // Apply the setting value as the new value.
-      ext_dict->SetBoolean(kPrefIncognitoEnabled, incognito_enabled);
-      // Remove the stored value.
-      ext_dict->Remove(kPrefIncognitoEnabledPending);
-    }
-  }
-}
-#endif
-
 void ExtensionPrefs::MigrateDeprecatedDisableReasons() {
   const InstallRecords extensions_info = GetInstalledExtensionsInfo();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Perform a post-Lacros cleanup by clearing the old Ash keeplist enforcement.
-  // TODO(crbug.com/380780352): Delete this after the stepping stone and then
-  // remove DEPRECATED_DISABLE_NOT_ASH_KEEPLISTED from the disable_reason enum.
-  for (const auto& info : extensions_info) {
-    const ExtensionId& extension_id = info.extension_id;
-    RemoveDisableReason(extension_id,
-                        disable_reason::DEPRECATED_DISABLE_NOT_ASH_KEEPLISTED);
-  }
-#endif
 
   for (const auto& info : extensions_info) {
     const ExtensionId& extension_id = info.extension_id;

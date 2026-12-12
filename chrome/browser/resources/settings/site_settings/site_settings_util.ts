@@ -13,8 +13,6 @@ import {ContentSetting, ContentSettingsTypes} from './constants.js';
 export function getLocalizationStringForContentType(
     contentSettingsType: ContentSettingsTypes): string|null {
   switch (contentSettingsType) {
-    case ContentSettingsTypes.ADS:
-      return 'siteSettingsAdsMidSentence';
     case ContentSettingsTypes.AR:
       return 'siteSettingsArMidSentence';
     case ContentSettingsTypes.AUTO_PICTURE_IN_PICTURE:
@@ -51,8 +49,6 @@ export function getLocalizationStringForContentType(
       return 'siteSettingsIdleDetectionMidSentence';
     case ContentSettingsTypes.IMAGES:
       return 'siteSettingsImagesMidSentence';
-    case ContentSettingsTypes.INLINE_CUE_MENU:
-      return 'siteSettingsInlineCueMenuMidSentence';
     case ContentSettingsTypes.JAVASCRIPT:
       return 'siteSettingsJavascriptMidSentence';
     case ContentSettingsTypes.JAVASCRIPT_OPTIMIZER:
@@ -93,8 +89,6 @@ export function getLocalizationStringForContentType(
       return 'siteSettingsStorageAccessMidSentence';
     case ContentSettingsTypes.USB_DEVICES:
       return 'siteSettingsUsbDevicesMidSentence';
-    case ContentSettingsTypes.WEB_APP_INSTALLATION:
-      return 'siteSettingsWebAppInstallationMidSentence';
     case ContentSettingsTypes.WEB_PRINTING:
       return 'siteSettingsWebPrintingMidSentence';
     case ContentSettingsTypes.VR:
@@ -108,7 +102,6 @@ export function getLocalizationStringForContentType(
     case ContentSettingsTypes.PDF_DOCUMENTS:
     case ContentSettingsTypes.PERFORMANCE:
     case ContentSettingsTypes.SITE_DATA:
-    case ContentSettingsTypes.OFFER_WRITING_HELP:
     case ContentSettingsTypes.SMART_CARD_READERS:
       return null;
     default:

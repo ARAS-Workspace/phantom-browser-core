@@ -17,14 +17,12 @@
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/browser/load_error_reporter.h"
-#include "extensions/browser/webstore_install_result.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension.h"
 #include "ui/base/clipboard/file_info.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/files/file.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
@@ -37,7 +35,6 @@
 #include "extensions/common/extension_id.h"
 #include "storage/browser/file_system/file_system_context.h"
 #include "storage/browser/file_system/file_system_operation.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -64,10 +61,6 @@ class DeveloperPrivateAPIFunction : public ExtensionFunction {
       "Could not find a valid web contents.";
   static constexpr char kNoOptionsPageForExtensionError[] =
       "Extension does not have an options page.";
-  static constexpr char kCannotRepairHealthyExtension[] =
-      "Cannot repair a healthy extension.";
-  static constexpr char kCannotRepairPolicyExtension[] =
-      "Cannot repair a policy-installed extension.";
   static constexpr char kCannotChangeHostPermissions[] =
       "Cannot change host permissions for the given extension.";
   static constexpr char kCannotSetPinnedWithoutAction[] =
@@ -89,9 +82,6 @@ class DeveloperPrivateAPIFunction : public ExtensionFunction {
       "Extension with ID '*' doesn't exist.";
   static constexpr char kExtensionNotAffectedByMV2Deprecation[] =
       "Extension with ID '*' is not affected by the MV2 deprecation.";
-  static constexpr char kCannotRepairNonWebstoreExtension[] =
-      "Cannot repair an extension that is not installed from the Chrome Web "
-      "Store.";
   static constexpr char kUserNotSignedIn[] = "User is not signed in.";
   static constexpr char kCannotUploadExtensionToAccount[] =
       "Extension with ID '*' cannot be uploaded to the user's account.";
@@ -643,28 +633,6 @@ class DeveloperPrivateRemoveMultipleExtensionsFunction
   std::optional<bool> accept_bubble_for_testing_;
 };
 
-class DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction
-    : public DeveloperPrivateAPIFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION(
-      "developerPrivate.dismissSafetyHubExtensionsMenuNotification",
-      DEVELOPERPRIVATE_DISMISSSAFETYHUBEXTENSIONSMENUNOTIFICATION)
-  DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction();
-
-  DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction(
-      const DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction&) =
-      delete;
-  DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction& operator=(
-      const DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction&) =
-      delete;
-
-  ResponseAction Run() override;
-
- private:
-  ~DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction()
-      override;
-};
-
 class DeveloperPrivatePackDirectoryFunction
     : public DeveloperPrivateAPIFunction,
       public PackExtensionJob::Client {
@@ -754,21 +722,6 @@ class DeveloperPrivateOpenDevToolsFunction
   ResponseAction Run() override;
 };
 
-class DeveloperPrivateRepairExtensionFunction
-    : public DeveloperPrivateAPIFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("developerPrivate.repairExtension",
-                             DEVELOPERPRIVATE_REPAIREXTENSION)
-
- protected:
-  ~DeveloperPrivateRepairExtensionFunction() override;
-  ResponseAction Run() override;
-
-  void OnReinstallComplete(bool success,
-                           const std::string& error,
-                           webstore_install::Result result);
-};
-
 class DeveloperPrivateUploadExtensionToAccountFunction
     : public DeveloperPrivateAPIFunction {
  public:
@@ -809,23 +762,6 @@ class DeveloperPrivateUploadExtensionToAccountFunction
   std::optional<bool> accept_bubble_for_testing_;
 };
 
-#if BUILDFLAG(IS_ANDROID)
-// We don't have to port it to desktop android because it's an old API for
-// chromeos, that is kept just in case there's an app still using it.
-DECLARE_UNIMPLEMENTED_EXTENSION_FUNCTION(DeveloperPrivateLoadDirectoryFunction,
-                                         "developerPrivate.loadDirectory",
-                                         DEVELOPERPRIVATE_LOADUNPACKEDCROS);
-
-class DeveloperPrivateShowSiteSettingsFunction : public ExtensionFunction {
- public:
-  DECLARE_EXTENSION_FUNCTION("developerPrivate.showSiteSettings",
-                             DEVELOPERPRIVATE_SHOWSITESETTINGS)
-
- protected:
-  ~DeveloperPrivateShowSiteSettingsFunction() override {}
-  ResponseAction Run() override;
-};
-#else   // BUILDFLAG(IS_ANDROID)
 class DeveloperPrivateLoadDirectoryFunction : public ExtensionFunction {
  public:
   DECLARE_EXTENSION_FUNCTION("developerPrivate.loadDirectory",
@@ -884,7 +820,6 @@ class DeveloperPrivateLoadDirectoryFunction : public ExtensionFunction {
   // Error string if `success_` is false.
   std::string error_;
 };
-#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace extensions::api
 

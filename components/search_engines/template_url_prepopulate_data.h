@@ -113,21 +113,12 @@ const PrepopulatedEngine* GetPrepopulatedEngineFromBuiltInData(
     const std::vector<raw_ptr<const PrepopulatedEngine>>&
         regional_prepopulated_engines);
 
-#if BUILDFLAG(IS_ANDROID)
-// Returns the prepopulated URLs associated with `country_code`.
-// `country_code` is a two-character uppercase ISO 3166-1 country code.
-// `prefs` is the main profile's preferences.
-std::vector<std::unique_ptr<TemplateURLData>> GetLocalPrepopulatedEngines(
-    const std::string& country_code,
-    PrefService& prefs);
-#endif
-
 // Removes prepopulated engines and their version stored in user prefs.
 void ClearPrepopulatedEnginesInPrefs(PrefService* prefs);
 
-// Returns the fallback default search provider, currently hardcoded to be
-// Google, or whichever one is the first of the list if Google is not in the
-// list of prepopulated search engines.
+// Returns the fallback default search provider: DuckDuckGo from the list of
+// prepopulated search engines, or the built-in DuckDuckGo definition if it is
+// not in that list.
 // Search provider overrides are read from `prefs`.
 // The region-specific list is used to ensure we prioritise returning a search
 // engine relevant for the given country, for cases where the `prepopulated_id`

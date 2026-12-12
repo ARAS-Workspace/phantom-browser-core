@@ -17,9 +17,7 @@ export function getHtml(this: AppElement) {
       <sp-heading hide-back-button>
         <h2 slot="heading">$i18n{appearanceHeader}</h2>
       </sp-heading>
-      <customize-chrome-appearance @edit-theme-click="${this.onEditThemeClick_}"
-          @wallpaper-search-click="${this.onWallpaperSearchClick_}"
-          id="appearanceElement">
+      <customize-chrome-appearance id="appearanceElement">
       </customize-chrome-appearance>
     </div>
     <hr class="sp-cards-separator">
@@ -33,60 +31,6 @@ export function getHtml(this: AppElement) {
       </sp-heading>
       <cr-icon icon="cr:chevron-right" slot="suffix-icon"></cr-icon>
     </cr-button>
-    ${this.ntpNextFeaturesEnabled_ && this.ntpNextDisablementEnabled_
-      && this.aimPolicyEnabled_ && this.isSourceTabFirstPartyNtp_() ? html`
-      <hr class="sp-cards-separator">
-      <div id="tools" class="section sp-card">
-        <sp-heading hide-back-button>
-          <h2 slot="heading">$i18n{toolsHeader}</h2>
-        </sp-heading>
-        <customize-chrome-tools></customize-chrome-tools>
-      </div>
-    ` : ''}
-     ${this.isSourceTabFirstPartyNtp_() ? html`<hr class="sp-cards-separator">
-    <div id="shortcuts" class="section sp-card">
-      <sp-heading hide-back-button>
-        <h2 slot="heading">$i18n{shortcutsHeader}</h2>
-      </sp-heading>
-      <customize-chrome-shortcuts></customize-chrome-shortcuts>
-    </div>`: ''}
-    ${(this.modulesEnabled_ && this.isSourceTabFirstPartyNtp_()) ? html`
-      <hr class="sp-cards-separator">
-      <div id="modules" class="section sp-card">
-        <sp-heading hide-back-button>
-          <h2 slot="heading">$i18n{cardsHeader}</h2>
-        </sp-heading>
-        <customize-chrome-cards></customize-chrome-cards>
-      </div>
-    ` : ''}
-    ${this.extensionsCardEnabled_ ? html`
-      <hr class="sp-cards-separator">
-      <div id="extensions" class="section sp-card">
-        <sp-heading hide-back-button>
-          <h2 slot="heading">$i18n{extensionsHeader}</h2>
-        </sp-heading>
-        <div class="description" @click="${this.onChromeWebStoreLinkClick_}">
-          $i18nRaw{customizeWithChromeWebstoreLabel}
-        </div>
-        <div id="buttonContainer">
-          <cr-chip id="couponsButton" chip-role="link"
-            @click="${this.onCouponsButtonClick_}">
-            <div class="cr-icon"></div>
-            $i18n{webstoreShoppingCategoryLabel}
-          </cr-chip>
-          <cr-chip id="writingButton" chip-role="link"
-            @click="${this.onWritingButtonClick_}">
-            <div class="cr-icon"></div>
-            $i18n{webstoreWritingHelpCollectionLabel}
-          </cr-chip>
-          <cr-chip id="productivityButton" chip-role="link"
-            @click="${this.onProductivityButtonClick_}">
-            <div class="cr-icon"></div>
-            $i18n{webstoreProductivityCategoryLabel}
-          </cr-chip>
-        </div>
-      </div>
-    ` : ''}
     ${this.showFooter_ ? html`
       <hr class="sp-cards-separator">
       <div id="footer" class="section sp-card">
@@ -97,22 +41,6 @@ export function getHtml(this: AppElement) {
       </div>
     `: ''}
   </div>
-  ${(this.showEditTheme_) ? html`
-  <customize-chrome-categories @back-click="${this.onBackClick_}"
-      @collection-select="${this.onCollectionSelect_}" page-name="categories"
-      id="categoriesPage" @local-image-upload="${this.onLocalImageUpload_}"
-      @wallpaper-search-select="${this.onWallpaperSearchSelect_}">
-  </customize-chrome-categories>`: ''}
-  ${(this.showEditTheme_) ? html`
-  <customize-chrome-themes @back-click="${this.onBackClick_}"
-      page-name="themes" id="themesPage"
-      .selectedCollection="${this.selectedCollection_}">
-  </customize-chrome-themes>`: ''}
-  ${(this.wallpaperSearchEnabled_ && this.showEditTheme_) ? html`
-    <customize-chrome-wallpaper-search @back-click="${this.onBackClick_}"
-        page-name="wallpaper-search" id="wallpaperSearchPage">
-    </customize-chrome-wallpaper-search>
-  ` : ''}
   <customize-chrome-toolbar @back-click="${this.onBackClick_}"
       page-name="toolbar" id="toolbarPage"></customize-chrome-toolbar>
 </cr-page-selector>

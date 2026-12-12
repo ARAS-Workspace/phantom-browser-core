@@ -12,7 +12,6 @@ export function getHtml(this: ExtensionsItemListElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
 <div id="container">
-  <managed-footnote ?hidden="${!!this.filter}"></managed-footnote>
   <div id="content-wrapper" .style="--max-columns: ${this.maxColumns_};">
     ${this.showSafetyCheckReviewPanel_ ? html`
       <div class="items-container panel">
@@ -32,12 +31,6 @@ export function getHtml(this: ExtensionsItemListElement) {
       </div>
     ` : ''}
 
-    <div id="no-items" class="empty-list-message"
-        ?hidden="${!this.shouldShowEmptyItemsMessage_()}">
-      <span @click="${this.onNoExtensionsClick_}">
-        $i18nRaw{noExtensionsOrApps}
-      </span>
-    </div>
     <div id="no-search-results" class="empty-list-message"
         ?hidden="${!this.shouldShowEmptySearchMessage_()}">
       <span>$i18n{noSearchResults}</span>

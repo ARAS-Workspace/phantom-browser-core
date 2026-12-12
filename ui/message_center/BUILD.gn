@@ -86,13 +86,6 @@ component("message_center") {
 
     sources += get_target_outputs(":message_center_vector_icons")
 
-    if (is_win) {
-      deps += [
-        "//ui/aura",
-        "//ui/wm/public",
-      ]
-    }
-
     if (toolkit_views) {
       # TODO(crbug.com/257291597): Skip the sources that are unused on
       # is_chromeos (e.g. notification_view.cc). This will require refactoring
@@ -144,9 +137,6 @@ component("message_center") {
       if (is_mac) {
         frameworks = [ "Foundation.framework" ]
       }
-    }
-    if (is_chromeos) {
-      deps += [ "//ash/constants" ]
     }
   } else {
     # Notification service disabled.
@@ -223,10 +213,6 @@ if (enable_message_center) {
       "//ui/resources:ui_test_pak_data",
     ]
 
-    if (is_chromeos) {
-      deps += [ "//ash/constants" ]
-    }
-
     if (toolkit_views) {
       sources += [
         "views/large_image_view_unittest.cc",
@@ -240,9 +226,7 @@ if (enable_message_center) {
       ]
 
       # ChromeOS/Ash uses AshNotificationView, not NotificationView.
-      if (!is_chromeos) {
-        sources += [ "views/notification_view_unittest.cc" ]
-      }
+      sources += [ "views/notification_view_unittest.cc" ]
 
       deps += [
         "//ui/color",
@@ -251,14 +235,6 @@ if (enable_message_center) {
         "//ui/strings",
         "//ui/views",
         "//ui/views:test_support",
-      ]
-    }
-
-    if (is_fuchsia) {
-      additional_manifest_fragments = [
-        "//build/config/fuchsia/test/fonts.shard.test-cml",
-        "//build/config/fuchsia/test/present_view.shard.test-cml",
-        "//third_party/fuchsia-sdk/sdk/pkg/vulkan/client.shard.cml",
       ]
     }
   }

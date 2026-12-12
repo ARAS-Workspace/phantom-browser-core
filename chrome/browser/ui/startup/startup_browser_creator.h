@@ -24,15 +24,6 @@ namespace base {
 class CommandLine;
 }
 
-namespace web_app {
-namespace integration_tests {
-class WebAppIntegrationTestDriver;
-}
-FORWARD_DECLARE_TEST(WebAppEngagementBrowserTest, CommandLineTab);
-FORWARD_DECLARE_TEST(WebAppEngagementBrowserTest, CommandLineWindowByUrl);
-FORWARD_DECLARE_TEST(WebAppEngagementBrowserTest, CommandLineWindowByAppId);
-}  // namespace web_app
-
 // Indicates how Chrome should start up the first profile.
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
@@ -172,8 +163,6 @@ class StartupBrowserCreator {
   friend class StartupBrowserCreatorInfobarsWithoutStartupWindowTest;
   // TODO(crbug.com/40482804): Remove this when first_run_tabs gets refactored.
   friend class StartupTabProviderImpl;
-  friend class web_app::integration_tests::WebAppIntegrationTestDriver;
-  FRIEND_TEST_ALL_PREFIXES(BrowserTest, AppIdSwitch);
   FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorTest,
                            ReadingWasRestartedAfterNormalStart);
   FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorTest,
@@ -184,39 +173,8 @@ class StartupBrowserCreator {
                            ValidNotificationLaunchId);
   FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorTest,
                            InvalidNotificationLaunchId);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserWithListAppsFeature,
-                           ListAppsForAllProfiles);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserWithListAppsFeature,
-                           ListAppsForGivenProfile);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorChromeAppShortcutTest,
-                           OpenAppShortcutNoPref);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorChromeAppShortcutTest,
-                           OpenAppShortcutTabPref);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorChromeAppShortcutTest,
-                           OpenAppShortcutWindowPref);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorChromeAppShortcutTest,
-                           OpenPolicyForcedAppShortcut);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorChromeAppShortcutTestWithLaunch,
-                           OpenAppShortcutNoPref);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorChromeAppShortcutTestWithLaunch,
-                           OpenAppShortcutTabPref);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorChromeAppShortcutTestWithLaunch,
-                           OpenAppShortcutWindowPref);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorChromeAppShortcutTestWithLaunch,
-                           OpenPolicyForcedAppShortcut);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorTest, OpenAppUrlShortcut);
   FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorTest,
-                           OpenAppUrlIncognitoShortcut);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserWithRealWebAppTest,
-                           LastUsedProfilesWithRealWebApp);
-  FRIEND_TEST_ALL_PREFIXES(web_app::WebAppEngagementBrowserTest,
-                           CommandLineTab);
-  FRIEND_TEST_ALL_PREFIXES(web_app::WebAppEngagementBrowserTest,
-                           CommandLineWindowByUrl);
-  FRIEND_TEST_ALL_PREFIXES(web_app::WebAppEngagementBrowserTest,
-                           CommandLineWindowByAppId);
-  FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorTest,
-                           LastUsedProfilesWithWebApp);
+                           AppSwitchOpensNoAppWindow);
   FRIEND_TEST_ALL_PREFIXES(StartupBrowserCreatorTest,
                            KSameTabSwitchReplacesActiveTab);
 
@@ -235,16 +193,6 @@ class StartupBrowserCreator {
       chrome::startup::IsFirstRun is_first_run,
       Profile* last_used_profile,
       const Profiles& last_opened_profiles);
-
-  // This function performs command-line handling and is invoked only after
-  // start up (for example when we get a start request for another process).
-  // |command_line| holds the command line being processed.
-  // |cur_dir| is the current working directory that the original process was
-  // invoked from.
-  // |profile| is the profile the apps will be launched in.
-  static bool ProcessLoadApps(const base::CommandLine& command_line,
-                              const base::FilePath& cur_dir,
-                              Profile* profile);
 
   // Callback after a profile has been initialized. `profile` should be nullptr
   // if `mode` is `StartupProfileMode::kProfilePicker`.
@@ -292,7 +240,6 @@ StartupProfilePathInfo GetStartupProfilePath(
     const base::CommandLine& command_line,
     bool ignore_profile_picker);
 
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 // Returns the profile that should be loaded on process startup. This is either
 // the profile returned by GetStartupProfilePath, or the guest profile along
 // with StartupProfileMode::kProfilePicker mode if the profile picker should be
@@ -305,6 +252,5 @@ StartupProfileInfo GetStartupProfile(const base::FilePath& cur_dir,
 // GetStartupProfile() returns kError. This may return kError if neither any
 // profile nor the profile picker can be opened.
 StartupProfileInfo GetFallbackStartupProfile();
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 #endif  // CHROME_BROWSER_UI_STARTUP_STARTUP_BROWSER_CREATOR_H_

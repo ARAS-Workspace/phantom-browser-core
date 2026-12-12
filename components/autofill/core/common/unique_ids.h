@@ -13,7 +13,6 @@
 #include "base/types/id_type.h"
 #include "base/types/strong_alias.h"
 #include "base/unguessable_token.h"
-#include "build/build_config.h"
 
 namespace autofill {
 
@@ -88,13 +87,8 @@ using FrameToken = std::variant<RemoteFrameToken, LocalFrameToken>;
 
 namespace internal {
 
-#if BUILDFLAG(IS_IOS)
-using FormRendererIdType = ::base::IdTypeU32<class FormRendererIdMarker>;
-using FieldRendererIdType = ::base::IdTypeU32<class FieldRendererIdMarker>;
-#else
 using FormRendererIdType = ::base::IdTypeU64<class FormRendererIdMarker>;
 using FieldRendererIdType = ::base::IdTypeU64<class FieldRendererIdMarker>;
-#endif
 
 }  // namespace internal
 

@@ -19,7 +19,6 @@
 #include "base/supports_user_data.h"
 #include "base/task/sequenced_task_runner_helpers.h"
 #include "base/time/time.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/valuables/valuable_types.h"
@@ -270,11 +269,6 @@ class AutofillWebDataBackendImpl final
 
   // Method to clear all the local CVCs from the web database.
   WebDatabase::State ClearLocalCvcs(WebDatabase* db);
-
-#if BUILDFLAG(IS_IOS)
-  // Method to clean up for crbug.com/445879524.
-  WebDatabase::State CleanupForCrbug445879524(WebDatabase* db);
-#endif  // BUILDFLAG(IS_IOS)
 
   // Returns the PaymentsCustomerData from the database.
   std::unique_ptr<WDTypedResult> GetPaymentsCustomerData(WebDatabase* db);

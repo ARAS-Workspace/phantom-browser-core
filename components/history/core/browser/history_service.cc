@@ -37,7 +37,6 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
-#include "build/build_config.h"
 #include "components/history/core/browser/download_row.h"
 #include "components/history/core/browser/features.h"
 #include "components/history/core/browser/history_backend.h"
@@ -54,7 +53,6 @@
 #include "components/history/core/browser/sync/delete_directive_handler.h"
 #include "components/history/core/browser/visit_database.h"
 #include "components/history/core/browser/visit_delegate.h"
-#include "components/history/core/browser/web_history_service.h"
 #include "components/sync/model/proxy_data_type_controller_delegate.h"
 #include "components/visitedlink/core/visited_link.h"
 #include "net/base/schemeful_site.h"
@@ -62,10 +60,6 @@
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 #include "url/origin.h"
-
-#if BUILDFLAG(IS_IOS)
-#include "base/critical_closure.h"
-#endif
 
 using base::Time;
 
@@ -212,23 +206,6 @@ bool HistoryService::BackendLoaded() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return backend_loaded_;
 }
-
-#if BUILDFLAG(IS_IOS)
-void HistoryService::HandleBackgrounding() {
-  TRACE_EVENT0("browser", "HistoryService::HandleBackgrounding");
-
-  if (!backend_task_runner_ || !history_backend_.get()) {
-    return;
-  }
-
-  ScheduleTask(
-      PRIORITY_NORMAL,
-      base::MakeCriticalClosure(
-          "HistoryService::HandleBackgrounding",
-          base::BindOnce(&HistoryBackend::PersistState, history_backend_.get()),
-          /*is_immediate=*/true));
-}
-#endif
 
 void HistoryService::ClearCachedDataForContextID(ContextID context_id) {
   TRACE_EVENT0("browser", "HistoryService::ClearCachedDataForContextID");
@@ -562,9 +539,7 @@ void HistoryService::AddPage(const GURL& url,
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   bool consider_for_ntp_most_visited = true;
-#if !BUILDFLAG(IS_IOS)
   consider_for_ntp_most_visited = visit_source != VisitSource::SOURCE_ACTOR;
-#endif
 
   AddPage(HistoryAddPageArgs(url, time, context_id, nav_entry_id,
                              /*local_navigation_id=*/std::nullopt, referrer,
@@ -580,9 +555,7 @@ void HistoryService::AddPage(const GURL& url,
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   bool consider_for_ntp_most_visited = true;
-#if !BUILDFLAG(IS_IOS)
   consider_for_ntp_most_visited = visit_source != VisitSource::SOURCE_ACTOR;
-#endif
 
   // This function will construct the following "self-links" entry in the
   // VisitedLinkDatabase: `<url, url, url>`.
@@ -1662,90 +1635,17 @@ void HistoryService::ExpireHistory(
 }
 
 void HistoryService::DeleteLocalAndRemoteHistoryBetween(
-    WebHistoryService* web_history,
     Time begin_time,
     Time end_time,
     std::optional<std::string> app_id,
     base::OnceClosure callback,
     base::CancelableTaskTracker* tracker) {
-  // TODO(crbug.com/41439580): This should be factored out into a separate class
-  // that dispatches deletions to the proper places.
-  if (web_history) {
-    delete_directive_handler_->CreateTimeRangeDeleteDirective(begin_time,
-                                                              end_time);
-
-    // Attempt online deletion from the history server, but ignore the result.
-    // Deletion directives ensure that the results will eventually be deleted.
-    //
-    // TODO(davidben): `callback` should not run until this operation completes
-    // too.
-    net::PartialNetworkTrafficAnnotationTag partial_traffic_annotation =
-        net::DefinePartialNetworkTrafficAnnotation(
-            "web_history_expire_between_dates", "web_history_service", R"(
-          semantics {
-            description:
-              "If a user who syncs their browsing history deletes history "
-              "items for a time range, Chrome sends a request to a google.com "
-              "host to execute the corresponding deletion serverside."
-            trigger:
-              "Deleting browsing history for a given time range, e.g. from the "
-              "Clear Browsing Data dialog, by an extension, or the "
-              "Clear-Site-Data header."
-            data:
-              "The begin and end timestamps of the selected time range, a "
-              "version info token to resolve transaction conflicts, and an "
-              "OAuth2 token authenticating the user."
-          }
-          policy {
-            chrome_policy {
-              AllowDeletingBrowserHistory {
-                AllowDeletingBrowserHistory: false
-              }
-            }
-          })");
-    web_history->ExpireHistoryBetween(
-        /*restrict_urls=*/{}, begin_time, end_time, base::DoNothing(),
-        partial_traffic_annotation);
-  }
   ExpireHistoryBetween(/*restrict_urls=*/{}, app_id, begin_time, end_time,
                        /*user_initiated=*/true, std::move(callback), tracker);
 }
 
-void HistoryService::DeleteLocalAndRemoteUrl(WebHistoryService* web_history,
-                                             const GURL& url) {
+void HistoryService::DeleteLocalAndRemoteUrl(const GURL& url) {
   DCHECK(url.is_valid());
-  // TODO(crbug.com/41439580): This should be factored out into a separate class
-  // that dispatches deletions to the proper places.
-  if (web_history) {
-    delete_directive_handler_->CreateUrlDeleteDirective(url);
-
-    // Attempt online deletion from the history server, but ignore the result.
-    // Deletion directives ensure that the results will eventually be deleted.
-    net::PartialNetworkTrafficAnnotationTag partial_traffic_annotation =
-        net::DefinePartialNetworkTrafficAnnotation("web_history_delete_url",
-                                                   "web_history_service", R"(
-          semantics {
-            description:
-              "If a user who syncs their browsing history deletes urls from  "
-              "history, Chrome sends a request to a google.com "
-              "host to execute the corresponding deletion serverside."
-            trigger:
-              "Deleting urls from browsing history, e.g. by an extension."
-            data:
-              "The selected urls, a version info token to resolve transaction "
-              "conflicts, and an OAuth2 token authenticating the user."
-          }
-          policy {
-            chrome_policy {
-              AllowDeletingBrowserHistory {
-                AllowDeletingBrowserHistory: false
-              }
-            }
-          })");
-    web_history->ExpireHistoryBetween(
-        /*restrict_urls=*/{url}, base::Time(), base::Time::Max(),
-        base::DoNothing(), partial_traffic_annotation);
-  }
   DeleteURLs({url});
 }
 

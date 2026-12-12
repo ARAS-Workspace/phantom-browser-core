@@ -15,26 +15,20 @@
 #include "chrome/browser/browser_process.h"
 #include "components/page_load_metrics/browser/observers/core/uma_page_load_metrics_observer.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/restore_type.h"
-#endif
 #include "chrome/browser/heavy_ad_intervention/heavy_ad_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/page_load_metrics/observers/bookmark_bar_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/captcha_metrics_observer.h"
-#include "chrome/browser/page_load_metrics/observers/chrome_gws_abandoned_page_load_metrics_observer.h"
-#include "chrome/browser/page_load_metrics/observers/chrome_gws_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/core/amp_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/core/ukm_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/document_write_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/foreground_duration_ukm_observer.h"
-#include "chrome/browser/page_load_metrics/observers/from_gws_page_load_metrics_observer.h"
-#include "chrome/browser/page_load_metrics/observers/gws_hp_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/https_engagement_metrics/https_engagement_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/javascript_frameworks_ukm_observer.h"
 #include "chrome/browser/page_load_metrics/observers/lcp_critical_path_predictor_page_load_metrics_observer.h"
@@ -42,16 +36,13 @@
 #include "chrome/browser/page_load_metrics/observers/multi_tab_loading_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/navigation_initiator_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/new_tab_page_initiated_page_load_metrics_observer.h"
-#include "chrome/browser/page_load_metrics/observers/new_tab_page_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/omnibox_suggestion_used_page_load_metrics_observer.h"
-#include "chrome/browser/page_load_metrics/observers/optimization_guide_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/page_anchors_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/protocol_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/scheme_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/security_state_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/signed_exchange_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/tab_strip_page_load_metrics_observer.h"
-#include "chrome/browser/page_load_metrics/observers/translate_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/webui_page_load_metrics_observer.h"
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/chrome_no_state_prefetch_contents_delegate.h"
 #include "chrome/browser/profiles/profile.h"
@@ -61,6 +52,7 @@
 #include "components/page_load_metrics/browser/features.h"
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
 #include "components/page_load_metrics/browser/navigation_scenario.h"
+#include "components/page_load_metrics/browser/observers/abandoned_page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/observers/ad_metrics/ads_page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/observers/paid_content_page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/observers/preload_serving_metrics_page_load_metrics_observer.h"
@@ -68,8 +60,6 @@
 #include "components/page_load_metrics/browser/observers/zstd_page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/page_load_metrics_embedder_base.h"
 #include "components/page_load_metrics/browser/page_load_tracker.h"
-#include "components/page_load_metrics/google/browser/from_gws_abandoned_page_load_metrics_observer.h"
-#include "components/page_load_metrics/google/browser/gws_abandoned_page_load_metrics_observer.h"
 #include "content/public/browser/internal_webui_config.h"
 #include "content/public/browser/preload_serving_metrics_capsule.h"
 #include "content/public/browser/web_contents.h"
@@ -80,30 +70,17 @@
 #include "ui/accessibility/accessibility_features.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "components/webapps/isolated_web_apps/scheme.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/page_load_metrics/observers/android_page_load_metrics_observer.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/page_load_metrics/observers/initial_webui_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/non_tab_webui_page_load_metrics_observer.h"
 #include "chrome/browser/page_load_metrics/observers/top_chrome_webui_metrics_observer.h"
-#include "chrome/browser/ui/read_anything/read_anything_soft_navigation_observer.h"
 #include "chrome/browser/ui/waap/waap_utils.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
 #include "chrome/common/webui_url_constants.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/page_load_metrics/observers/ash_session_restore_page_load_metrics_observer.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/page_load_metrics/observers/serp_page_load_metrics_observer.h"
@@ -111,7 +88,6 @@
 #endif
 
 namespace {
-#if !BUILDFLAG(IS_ANDROID)
 bool IsNonTabWebUI(content::BrowserContext* browser_context, const GURL& url) {
   return TopChromeWebUIConfig::From(browser_context, url) != nullptr;
 }
@@ -121,11 +97,6 @@ std::string_view GetNonTabWebUIName(content::BrowserContext* browser_context,
   CHECK(IsNonTabWebUI(browser_context, url));
   return TopChromeWebUIConfig::From(browser_context, url)->GetWebUIName();
 }
-#else
-bool IsNonTabWebUI(content::BrowserContext* browser_context, const GURL& url) {
-  return false;
-}
-#endif
 
 std::string GetApplicationLocale() {
   return g_browser_process->GetApplicationLocale();
@@ -180,16 +151,13 @@ void PageLoadMetricsEmbedder::RegisterObservers(
     tracker->AddObserver(std::make_unique<WebUIPageLoadMetricsObserver>());
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   if (HasWebUIConfig(navigation_handle->GetURL()) &&
       waap::IsForInitialWebUI(navigation_handle->GetURL()) &&
       waap::IsInitialWebUIMetricsLoggingEnabled()) {
     tracker->AddObserver(
         std::make_unique<InitialWebUIPageLoadMetricsObserver>());
   }
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
   if (IsNonTabWebUI(navigation_handle->GetURL())) {
     // This embedder is for a non-tab chrome:// page.
     tracker->AddObserver(std::make_unique<NonTabPageLoadMetricsObserver>(
@@ -202,10 +170,8 @@ void PageLoadMetricsEmbedder::RegisterObservers(
     }
     return;
   }
-#endif
 
   if (IsNewTabPageUrl(navigation_handle->GetURL())) {
-    tracker->AddObserver(std::make_unique<NewTabPagePageLoadMetricsObserver>());
     return;
   }
 
@@ -221,21 +187,12 @@ void PageLoadMetricsEmbedder::RegisterObservers(
     tracker->AddObserver(std::make_unique<AMPPageLoadMetricsObserver>());
     tracker->AddObserver(std::make_unique<JavascriptFrameworksUkmObserver>());
     tracker->AddObserver(std::make_unique<SchemePageLoadMetricsObserver>());
-    tracker->AddObserver(std::make_unique<FromGWSPageLoadMetricsObserver>());
-    tracker->AddObserver(std::make_unique<ChromeGWSPageLoadMetricsObserver>());
-    tracker->AddObserver(
-        std::make_unique<FromGWSAbandonedPageLoadMetricsObserver>());
     tracker->AddObserver(std::make_unique<AbandonedPageLoadMetricsObserver>());
-    tracker->AddObserver(
-        std::make_unique<ChromeGWSAbandonedPageLoadMetricsObserver>());
-    tracker->AddObserver(std::make_unique<GWSHpPageLoadMetricsObserver>());
     tracker->AddObserver(std::make_unique<ForegroundDurationUKMObserver>());
     tracker->AddObserver(
         std::make_unique<DocumentWritePageLoadMetricsObserver>());
     tracker->AddObserver(
         std::make_unique<MultiTabLoadingPageLoadMetricsObserver>());
-    tracker->AddObserver(
-        std::make_unique<OptimizationGuidePageLoadMetricsObserver>());
     tracker->AddObserver(
         std::make_unique<SignedExchangePageLoadMetricsObserver>());
     tracker->AddObserver(
@@ -272,9 +229,6 @@ void PageLoadMetricsEmbedder::RegisterObservers(
       tracker->AddObserver(std::move(ukm_observer));
     }
 
-#if BUILDFLAG(IS_ANDROID)
-    tracker->AddObserver(std::make_unique<AndroidPageLoadMetricsObserver>());
-#endif  // BUILDFLAG(IS_ANDROID)
     std::unique_ptr<page_load_metrics::PageLoadMetricsObserver>
         loading_predictor_observer =
             LoadingPredictorPageLoadMetricsObserver::CreateIfNeeded(
@@ -304,29 +258,7 @@ void PageLoadMetricsEmbedder::RegisterObservers(
 #endif
   tracker->AddObserver(
       std::make_unique<PageAnchorsMetricsObserver>(tracker->GetWebContents()));
-  std::unique_ptr<TranslatePageLoadMetricsObserver> translate_observer =
-      TranslatePageLoadMetricsObserver::CreateIfNeeded(
-          tracker->GetWebContents());
-  if (translate_observer) {
-    tracker->AddObserver(std::move(translate_observer));
-  }
   tracker->AddObserver(std::make_unique<ZstdPageLoadMetricsObserver>());
-
-#if !BUILDFLAG(IS_ANDROID)
-  if (features::IsImmersiveReadAnythingEnabled()) {
-    tracker->AddObserver(
-        std::make_unique<ReadAnythingSoftNavigationObserver>());
-  }
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  if (AshSessionRestorePageLoadMetricsObserver::ShouldBeInstantiated(
-          Profile::FromBrowserContext(web_contents()->GetBrowserContext()))) {
-    tracker->AddObserver(
-        std::make_unique<AshSessionRestorePageLoadMetricsObserver>(
-            web_contents()));
-  }
-#endif
 
   tracker->AddObserver(std::make_unique<CaptchaMetricsObserver>());
 }
@@ -334,9 +266,6 @@ void PageLoadMetricsEmbedder::RegisterObservers(
 page_load_metrics::NavigationScenario
 PageLoadMetricsEmbedder::GetNavigationScenario(
     content::NavigationHandle* navigation_handle) const {
-#if BUILDFLAG(IS_ANDROID)
-  return page_load_metrics::NavigationScenario::kUnknown;
-#else
   // Slicing by navigation scenario is currently only evaluated after startup.
   if (!AfterStartupTaskUtils::IsBrowserStartupComplete()) {
     return page_load_metrics::NavigationScenario::kStartup;
@@ -392,7 +321,6 @@ PageLoadMetricsEmbedder::GetNavigationScenario(
   }
 
   return page_load_metrics::NavigationScenario::kSameWindow;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool PageLoadMetricsEmbedder::IsNewTabPageUrl(const GURL& url) {
@@ -401,7 +329,7 @@ bool PageLoadMetricsEmbedder::IsNewTabPageUrl(const GURL& url) {
   if (!profile) {
     return false;
   }
-  return search::IsInstantNTPURL(url, profile);
+  return search::IsNTPOrRelatedURL(url, profile);
 }
 
 bool PageLoadMetricsEmbedder::IsNoStatePrefetch(
@@ -432,14 +360,11 @@ bool PageLoadMetricsEmbedder::IsInternalWebUI(const GURL& url) {
 }
 
 bool PageLoadMetricsEmbedder::ShouldObserveScheme(std::string_view scheme) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   return scheme == webapps::kIsolatedAppScheme;
-#else   // !(BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS))
+#else
   return false;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 }
 
 }  // namespace

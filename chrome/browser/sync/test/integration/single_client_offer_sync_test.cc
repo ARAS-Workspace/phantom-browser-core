@@ -104,10 +104,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientOfferSyncTest, EnabledByDefault) {
 
 // Ensures that offer data should get cleared from the database when sync is
 // (temporarily) stopped, e.g. due to a persistent auth error.
-//
-// Excluded on Android because SyncServiceImplHarness doesn't have the ability
-// to mimic sync-paused on Android due to https://crbug.com/40871747.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientOfferSyncTest, ClearOnSyncPaused) {
   SetOfferData(GetFakeServer(), {CreateDefaultSyncCardLinkedOffer()});
   ASSERT_TRUE(SetupSync());
@@ -136,10 +132,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientOfferSyncTest, ClearOnSyncPaused) {
   WaitForNumberOfOffers(1, paydm);
   EXPECT_EQ(1uL, paydm->GetAutofillOffers().size());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// ChromeOS does not sign out, so the test below does not apply.
-#if !BUILDFLAG(IS_CHROMEOS)
 // Offer data should get cleared from the database when the user signs out.
 IN_PROC_BROWSER_TEST_P(SingleClientOfferSyncTest, ClearOnSignOut) {
   SetOfferData(GetFakeServer(), {CreateDefaultSyncCardLinkedOffer()});
@@ -154,7 +147,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientOfferSyncTest, ClearOnSignOut) {
   WaitForNumberOfOffers(0, paydm);
   EXPECT_EQ(0uL, paydm->GetAutofillOffers().size());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Offer is not using incremental updates. Make sure existing data gets
 // replaced when synced down.

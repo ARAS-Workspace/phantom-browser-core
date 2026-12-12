@@ -24,12 +24,6 @@
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/wm/core/cursor_loader.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "ui/base/win/win_cursor.h"
-#endif
-
 namespace content {
 namespace {
 
@@ -76,25 +70,13 @@ TEST(WebCursorTest, WebCursorCursorConstructorCustom) {
   TestScreen screen(display);
   webcursor.UpdateDisplayInfoForWindow(nullptr);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_FALSE(webcursor.has_custom_cursor_for_test());
-#else
   EXPECT_TRUE(webcursor.has_custom_cursor_for_test());
-#endif
 
   native_cursor = webcursor.GetNativeCursor();
   EXPECT_TRUE(webcursor.has_custom_cursor_for_test());
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Hotspot should be scaled & rotated. We're using the icon created for 2.0,
-  // on the display with dsf=1.0, so the hotspot should be
-  // ((32 - 20) / 2, 10 / 2) = (6, 5).
-  EXPECT_EQ(gfx::Point(6, 5), native_cursor.custom_hotspot());
-#else
-  // For non-CrOS platforms, the cursor mustn't be rotated as logical and
-  // physical location is the same.
+  // the cursor mustn't be rotated as logical and physical location is the same.
   EXPECT_EQ(gfx::Point(5, 10), native_cursor.custom_hotspot());
-#endif
 
   aura::client::SetCursorShapeClient(nullptr);
 #endif  // defined(USE_AURA)
@@ -116,19 +98,10 @@ TEST(WebCursorTest, CursorScaleFactor) {
   TestScreen screen(display);
   webcursor.UpdateDisplayInfoForWindow(nullptr);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // In Ash, the size of the cursor is capped at 64px unless the hardware
-  // advertises support for bigger cursors.
-  const gfx::Size kDefaultMaxSize = gfx::Size(64, 64);
-  EXPECT_EQ(gfx::SkISizeToSize(
-                webcursor.GetNativeCursor().custom_bitmap().dimensions()),
-            kDefaultMaxSize);
-#else
   EXPECT_EQ(
       gfx::SkISizeToSize(
           webcursor.GetNativeCursor().custom_bitmap().dimensions()),
       gfx::ScaleToFlooredSize(gfx::Size(128, 128), kDeviceScale / kImageScale));
-#endif
 
   // The scale factor of the cursor image should match the device scale factor,
   // regardless of the cursor size.
@@ -138,39 +111,6 @@ TEST(WebCursorTest, CursorScaleFactor) {
 }
 
 #endif  // defined(USE_AURA)
-
-#if BUILDFLAG(IS_WIN)
-void ScaleCursor(float scale, int hotspot_x, int hotspot_y) {
-  WebCursor webcursor(ui::Cursor::NewCustom(
-      gfx::test::CreateBitmap(/*size=*/10), gfx::Point(hotspot_x, hotspot_y)));
-
-  display::Display display(/*id=*/1);
-  display.set_device_scale_factor(scale);
-  TestScreen screen(display);
-  webcursor.UpdateDisplayInfoForWindow(nullptr);
-
-  HCURSOR windows_cursor_handle =
-      ui::WinCursor::FromPlatformCursor(webcursor.GetNativeCursor().platform())
-          ->hcursor();
-  EXPECT_NE(nullptr, windows_cursor_handle);
-  ICONINFO windows_icon_info;
-  EXPECT_TRUE(GetIconInfo(windows_cursor_handle, &windows_icon_info));
-  EXPECT_FALSE(windows_icon_info.fIcon);
-  EXPECT_EQ(static_cast<DWORD>(scale * hotspot_x), windows_icon_info.xHotspot);
-  EXPECT_EQ(static_cast<DWORD>(scale * hotspot_y), windows_icon_info.yHotspot);
-}
-
-TEST(WebCursorTest, WindowsCursorScaledAtHiDpi) {
-  auto cursor_shape_client = std::make_unique<wm::CursorLoader>();
-  aura::client::SetCursorShapeClient(cursor_shape_client.get());
-
-  ScaleCursor(2.0f, 4, 6);
-  ScaleCursor(1.5f, 2, 8);
-  ScaleCursor(1.25f, 3, 7);
-
-  aura::client::SetCursorShapeClient(nullptr);
-}
-#endif
 
 }  // namespace
 }  // namespace content

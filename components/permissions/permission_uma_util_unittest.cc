@@ -104,13 +104,11 @@ struct PermissionsDelegationTestConfig {
   std::optional<PermissionHeaderPolicyForUMA> expected_configuration;
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 ContentSettingsForOneType GetRevokedUnusedPermissions(
     HostContentSettingsMap* hcsm) {
   return hcsm->GetSettingsForOneType(
       ContentSettingsType::REVOKED_UNUSED_SITE_PERMISSIONS);
 }
-#endif
 
 std::unique_ptr<permissions::PermissionRequest> CreateRequest(
     permissions::RequestType type,
@@ -305,40 +303,6 @@ TEST_F(PermissionUmaUtilTest, ScopedRevocationReporter) {
                                static_cast<int>(PermissionAction::REVOKED), 3);
 }
 
-TEST_F(PermissionUmaUtilTest, CrowdDenyVersionTest) {
-  base::HistogramTester histograms;
-
-  const std::optional<base::Version> empty_version;
-  PermissionUmaUtil::RecordCrowdDenyVersionAtAbuseCheckTime(empty_version);
-  histograms.ExpectBucketCount(
-      "Permissions.CrowdDeny.PreloadData.VersionAtAbuseCheckTime", 0, 1);
-
-  const std::optional<base::Version> valid_version =
-      base::Version({2020, 10, 11, 1234});
-  PermissionUmaUtil::RecordCrowdDenyVersionAtAbuseCheckTime(valid_version);
-  histograms.ExpectBucketCount(
-      "Permissions.CrowdDeny.PreloadData.VersionAtAbuseCheckTime", 20201011, 1);
-
-  const std::optional<base::Version> valid_old_version =
-      base::Version({2019, 10, 10, 1234});
-  PermissionUmaUtil::RecordCrowdDenyVersionAtAbuseCheckTime(valid_old_version);
-  histograms.ExpectBucketCount(
-      "Permissions.CrowdDeny.PreloadData.VersionAtAbuseCheckTime", 1, 1);
-
-  const std::optional<base::Version> valid_future_version =
-      base::Version({2021, 1, 1, 1234});
-  PermissionUmaUtil::RecordCrowdDenyVersionAtAbuseCheckTime(
-      valid_future_version);
-  histograms.ExpectBucketCount(
-      "Permissions.CrowdDeny.PreloadData.VersionAtAbuseCheckTime", 20210101, 1);
-
-  const std::optional<base::Version> invalid_version =
-      base::Version({2020, 10, 11});
-  PermissionUmaUtil::RecordCrowdDenyVersionAtAbuseCheckTime(valid_version);
-  histograms.ExpectBucketCount(
-      "Permissions.CrowdDeny.PreloadData.VersionAtAbuseCheckTime", 1, 1);
-}
-
 TEST_F(PermissionUmaUtilTest, GeolocationPermissionPromptResolved) {
   base::test::ScopedFeatureList enable_approximate_location{
       content_settings::features::kApproximateGeolocationPermission};
@@ -372,13 +336,8 @@ TEST_F(PermissionUmaUtilTest, GeolocationPermissionPromptResolved) {
         PermissionPromptDisposition::ANCHORED_BUBBLE,
         /*ui_reason=*/std::nullopt,
         /*variants=*/{},
-        /*predicted_grant_likelihood=*/std::nullopt,
-        /*permission_request_relevance=*/std::nullopt,
-        /*permission_ai_relevance_model=*/std::nullopt,
-        /*prediction_decision_held_back=*/std::nullopt,
         /*ignored_reason=*/std::nullopt, /*did_show_prompt=*/false,
         /*did_click_manage=*/false,
-        /*did_click_learn_more=*/false,
         /*initial_geolocation_accuracy_selection=*/std::nullopt);
     histograms.ExpectUniqueSample(
         base::StrCat(
@@ -414,13 +373,8 @@ TEST_F(PermissionsDelegationUmaUtilTest, UsageAndPromptInTopLevelFrame) {
       PermissionPromptDisposition::NOT_APPLICABLE,
       /*ui_reason=*/std::nullopt,
       /*variants=*/{},
-      /*predicted_grant_likelihood=*/std::nullopt,
-      /*permission_request_relevance=*/std::nullopt,
-      /*permission_ai_relevance_model=*/std::nullopt,
-      /*prediction_decision_held_back=*/std::nullopt,
       /*ignored_reason=*/std::nullopt, /*did_show_prompt=*/false,
       /*did_click_manage=*/false,
-      /*did_click_learn_more=*/false,
       /*initial_geolocation_accuracy_selection=*/std::nullopt);
   histograms.ExpectTotalCount(kGeolocationPermissionsPolicyActionHistogramName,
                               0);
@@ -601,7 +555,6 @@ TEST_F(PermissionUmaUtilTest, PageInfoPermissionReallowedTest) {
       1);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(PermissionUmaUtilTest, RecordPermissionRegrantForUnusedSites) {
   const GURL origin = GURL("https://example1.com:443");
   content::TestBrowserContext browser_context;
@@ -730,7 +683,6 @@ TEST_F(PermissionUmaUtilTest, GetDaysSinceUnusedSitePermissionRevocation) {
   ASSERT_TRUE(days_since_revocation.has_value());
   EXPECT_EQ(days_since_revocation.value(), 5u);
 }
-#endif
 
 TEST_F(PermissionUmaUtilTest, RecordOnPermissionStatusChangedEventSubscribed) {
   base::HistogramTester histograms;
@@ -821,13 +773,8 @@ TEST_F(PermissionsDelegationUmaUtilTest, SiteLevelAndOSPromptVariantsTest) {
       /*time_to_decision*/ base::TimeDelta(),
       PermissionPromptDisposition::ELEMENT_ANCHORED_BUBBLE,
       /*ui_reason=*/std::nullopt, variants,
-      /*predicted_grant_likelihood=*/std::nullopt,
-      /*permission_request_relevance=*/std::nullopt,
-      /*permission_ai_relevance_model=*/std::nullopt,
-      /*prediction_decision_held_back=*/std::nullopt,
       /*ignored_reason=*/std::nullopt, /*did_show_prompt=*/true,
       /*did_click_manage=*/false,
-      /*did_click_learn_more=*/false,
       /*initial_geolocation_accuracy_selection=*/std::nullopt);
 
   const auto entries = ukm_recorder.GetEntriesByName("Permission");
@@ -842,37 +789,6 @@ TEST_F(PermissionsDelegationUmaUtilTest, SiteLevelAndOSPromptVariantsTest) {
       *ukm_recorder.GetEntryMetric(entry, "OsSystemSettingsScreen"),
       static_cast<int64_t>(ElementAnchoredBubbleVariant::kOsSystemSettings));
 #endif
-}
-
-TEST_F(PermissionsDelegationUmaUtilTest, PermissionAiRelevanceModelUkmTest) {
-  ukm::InitializeSourceUrlRecorderForWebContents(web_contents());
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
-  auto* main_frame = primary_main_frame();
-  AddRequest(main_frame,
-             CreateRequest(RequestType::kCameraStream, kTopLevelUrl));
-  const std::optional<permissions::PermissionAiRelevanceModel>
-      test_relvance_model = permissions::PermissionAiRelevanceModel::kAIv4;
-
-  PermissionUmaUtil::PermissionPromptResolved(
-      manager_->Requests(), browser_context(), PermissionAction::GRANTED,
-      /*prompt_options=*/std::monostate(),
-      /*time_to_decision*/ base::TimeDelta(),
-      PermissionPromptDisposition::ELEMENT_ANCHORED_BUBBLE,
-      /*ui_reason=*/std::nullopt, /*variants*/ {},
-      /*predicted_grant_likelihood=*/std::nullopt,
-      /*permission_request_relevance=*/std::nullopt,
-      /*permission_ai_relevance_model=*/test_relvance_model,
-      /*prediction_decision_held_back=*/std::nullopt,
-      /*ignored_reason=*/std::nullopt, /*did_show_prompt=*/true,
-      /*did_click_manage=*/false,
-      /*did_click_learn_more=*/false,
-      /*initial_geolocation_accuracy_selection=*/std::nullopt);
-
-  const auto entries = ukm_recorder.GetEntriesByName("Permission");
-  ASSERT_EQ(1u, entries.size());
-  const auto* entry = entries.back().get();
-  EXPECT_EQ(*ukm_recorder.GetEntryMetric(entry, "PermissionAiRelevanceModel"),
-            static_cast<int64_t>(test_relvance_model.value()));
 }
 
 TEST_F(PermissionsDelegationUmaUtilTest, SameOriginFrame) {
@@ -902,13 +818,8 @@ TEST_F(PermissionsDelegationUmaUtilTest, SameOriginFrame) {
       PermissionPromptDisposition::NOT_APPLICABLE,
       /*ui_reason=*/std::nullopt,
       /*variants=*/{},
-      /*predicted_grant_likelihood=*/std::nullopt,
-      /*permission_request_relevance=*/std::nullopt,
-      /*permission_ai_relevance_model=*/std::nullopt,
-      /*prediction_decision_held_back=*/std::nullopt,
       /*ignored_reason=*/std::nullopt, /*did_show_prompt=*/false,
       /*did_click_manage=*/false,
-      /*did_click_learn_more=*/false,
       /*initial_geolocation_accuracy_selection=*/std::nullopt);
   histograms.ExpectTotalCount(kGeolocationPermissionsPolicyActionHistogramName,
                               0);
@@ -1073,13 +984,8 @@ TEST_P(CrossFramePermissionsDelegationUmaUtilTest, CrossOriginFrame) {
       PermissionPromptDisposition::NOT_APPLICABLE,
       /*ui_reason=*/std::nullopt,
       /*variants=*/{},
-      /*predicted_grant_likelihood=*/std::nullopt,
-      /*permission_request_relevance=*/std::nullopt,
-      /*permission_ai_relevance_model=*/std::nullopt,
-      /*prediction_decision_held_back=*/std::nullopt,
       /*ignored_reason=*/std::nullopt, /*did_show_prompt=*/false,
       /*did_click_manage=*/false,
-      /*did_click_learn_more=*/false,
       /*initial_geolocation_accuracy_selection=*/std::nullopt);
   if (feature.has_value()) {
     EXPECT_THAT(
@@ -1289,18 +1195,32 @@ TEST_P(PredictionServiceActionTest, PredictionServiceAction) {
       GetParam().disposition,
       /*ui_reason=*/std::nullopt,
       /*variants=*/{},
-      /*predicted_grant_likelihood=*/std::nullopt,
-      /*permission_request_relevance=*/std::nullopt,
-      /*permission_ai_relevance_model=*/std::nullopt,
-      /*prediction_decision_held_back=*/std::nullopt,
       /*ignored_reason=*/std::nullopt,
       /*did_show_prompt=*/false,
       /*did_click_manage=*/false,
-      /*did_click_learn_more=*/false,
       /*initial_geolocation_accuracy_selection=*/std::nullopt);
 
   histogram_tester.ExpectUniqueSample(GetParam().histogram_name.Run(),
                                       GetParam().action, 1);
+
+  // DidClickManage is recorded for the quiet chip only; no disposition
+  // records DidClickLearnMore.
+  size_t manage_histogram_count = 0;
+  size_t learn_more_histogram_count = 0;
+  for (const auto& histogram :
+       histogram_tester.GetTotalCountsForPrefix("Permissions.Prompt.")) {
+    if (histogram.first.ends_with(".DidClickManage")) {
+      ++manage_histogram_count;
+    } else if (histogram.first.ends_with(".DidClickLearnMore")) {
+      ++learn_more_histogram_count;
+    }
+  }
+  EXPECT_EQ(GetParam().disposition ==
+                    PermissionPromptDisposition::LOCATION_BAR_LEFT_QUIET_CHIP
+                ? 1u
+                : 0u,
+            manage_histogram_count);
+  EXPECT_EQ(0u, learn_more_histogram_count);
 }
 
 namespace {

@@ -31,39 +31,17 @@ inline constexpr char kPopularSitesOverrideCountry[] =
 inline constexpr char kPopularSitesOverrideVersion[] =
     "popular_sites.override_version";
 
-// Prefs used to cache suggested sites and store caching meta data.
-inline constexpr char kPopularSitesLastDownloadPref[] =
-    "popular_sites_last_download";
-inline constexpr char kPopularSitesURLPref[] = "popular_sites_url";
-inline constexpr char kPopularSitesJsonPref[] = "suggested_sites_json";
-inline constexpr char kPopularSitesVersionPref[] = "suggested_sites_version";
-
 // Prefs used to cache custom links.
-// TODO(crbug.com/525465032): Clean `IS_DESKTOP_ANDROID` up by plumbing a
-// runtime option through the backend instead of relying on build flags.
-#if BUILDFLAG(IS_DESKTOP_ANDROID)
 inline constexpr char kCustomLinksList[] = "custom_links.list";
 inline constexpr char kCustomLinksInitialized[] = "custom_links.initialized";
-#else
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-inline constexpr char kCustomLinksList[] = "custom_links_mobile.list";
-inline constexpr char kCustomLinksInitialized[] =
-    "custom_links_mobile.initialized";
-#else
-inline constexpr char kCustomLinksList[] = "custom_links.list";
-inline constexpr char kCustomLinksInitialized[] = "custom_links.initialized";
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-#endif  // BUILDFLAG(IS_DESKTOP_ANDROID)
 
 // Prefs used to cache enterprise shortcuts.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 inline constexpr char kEnterpriseShortcutsPolicyList[] =
     "enterprise_shortcuts.policy_list";
 inline constexpr char kEnterpriseShortcutsUserList[] =
     "enterprise_shortcuts.user_list";
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 // Pref used to verify whether custom links have been removed
 // for preinstalled default chrome apps

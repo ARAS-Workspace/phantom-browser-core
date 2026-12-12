@@ -37,10 +37,6 @@
 #include "ui/base/webui/web_ui_util.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
-
 namespace error_page {
 
 namespace {
@@ -48,9 +44,6 @@ namespace {
 // Hardcode these constants to avoid dependences on //chrome and //content.
 const char kChromeUIScheme[] = "chrome";
 const char kChromeUIDinoHost[] = "dino";
-
-static const char kRedirectLoopLearnMoreUrl[] =
-    "https://support.google.com/chrome?p=rl_error";
 
 enum NAV_SUGGESTIONS {
   SUGGEST_NONE = 0,
@@ -60,7 +53,6 @@ enum NAV_SUGGESTIONS {
   SUGGEST_FIREWALL_CONFIG = 1 << 3,
   SUGGEST_PROXY_CONFIG = 1 << 4,
   SUGGEST_DISABLE_EXTENSION = 1 << 5,
-  SUGGEST_LEARNMORE = 1 << 6,
   SUGGEST_CONTACT_ADMINISTRATOR = 1 << 7,
   SUGGEST_UNSUPPORTED_CIPHER = 1 << 8,
   SUGGEST_ANTIVIRUS_CONFIG = 1 << 9,
@@ -205,7 +197,7 @@ const LocalizedErrorMap net_error_options[] = {
   {net::ERR_TOO_MANY_REDIRECTS,
    IDS_ERRORPAGES_HEADING_PAGE_NOT_WORKING,
    IDS_ERRORPAGES_SUMMARY_TOO_MANY_REDIRECTS,
-   SUGGEST_LEARNMORE,
+   SUGGEST_NONE,
    SHOW_BUTTON_RELOAD,
   },
   {net::ERR_EMPTY_RESPONSE,
@@ -598,29 +590,6 @@ base::DictValue SingleEntryDictionary(std::string_view path, int message_id) {
   return result;
 }
 
-// Adds a linked suggestion dictionary entry to the suggestions list.
-void AddLinkedSuggestionToList(const int error_code,
-                               const std::string& locale,
-                               base::ListValue& suggestions_summary_list) {
-  GURL learn_more_url(kRedirectLoopLearnMoreUrl);
-  DCHECK(learn_more_url.is_valid());
-  // Add the language parameter to the URL.
-  std::string query = learn_more_url.GetQuery() + "&hl=" + locale;
-  GURL::Replacements repl;
-  repl.SetQueryStr(query);
-  GURL learn_more_url_with_locale = learn_more_url.ReplaceComponents(repl);
-
-  CHECK_EQ(error_code, net::ERR_TOO_MANY_REDIRECTS);
-  std::u16string suggestion_string = l10n_util::GetStringFUTF16(
-      IDS_ERRORPAGES_SUGGESTION_DELETE_COOKIES_SUMMARY,
-      base::UTF8ToUTF16(
-          base::EscapeForHTML(learn_more_url_with_locale.spec())));
-
-  base::DictValue suggestion_list_item;
-  suggestion_list_item.Set("summary", suggestion_string);
-  suggestions_summary_list.Append(std::move(suggestion_list_item));
-}
-
 // Check if a suggestion is in the bitmap of suggestions.
 bool IsSuggested(int suggestions, int suggestion) {
   return !!(suggestions & suggestion);
@@ -700,15 +669,6 @@ void GetSuggestionsSummaryList(int error_code,
   }
   DCHECK(!IsSuggested(suggestions, SUGGEST_NAVIGATE_TO_ORIGIN));
 
-  if (IsOnlySuggestion(suggestions, SUGGEST_LEARNMORE)) {
-    DCHECK(suggestions_summary_list.empty());
-    AddLinkedSuggestionToList(error_code, locale, suggestions_summary_list);
-    return;
-  }
-  if (IsSuggested(suggestions, SUGGEST_LEARNMORE)) {
-    AddLinkedSuggestionToList(error_code, locale, suggestions_summary_list);
-  }
-
   if (suggestions & SUGGEST_CAPTIVE_PORTAL_SIGNIN) {
     suggestions_summary_list.Append(SingleEntryDictionary(
         "summary", IDS_ERRORPAGES_SUGGESTION_CAPTIVE_PORTAL_SIGNIN));
@@ -727,7 +687,6 @@ void GetSuggestionsSummaryList(int error_code,
         "summary", IDS_ERRORPAGES_SUGGESTION_CHECK_CONNECTION_SUMMARY));
   }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (IsSuggested(suggestions, SUGGEST_DNS_CONFIG) &&
       IsSuggested(suggestions, SUGGEST_FIREWALL_CONFIG) &&
       IsSuggested(suggestions, SUGGEST_PROXY_CONFIG)) {
@@ -756,32 +715,17 @@ void GetSuggestionsSummaryList(int error_code,
     DCHECK(!(suggestions & SUGGEST_DNS_CONFIG));
     DCHECK(!(suggestions & SUGGEST_SECURE_DNS_CONFIG));
   }
-#elif BUILDFLAG(IS_ANDROID)
-  if (IsSuggested(suggestions, SUGGEST_SECURE_DNS_CONFIG)) {
-    suggestions_summary_list.Append(SingleEntryDictionary(
-        "summary", IDS_ERRORPAGES_SUGGESTION_CHECK_SECURE_DNS_SUMMARY));
-  }
-#endif
 
   if (IsSuggested(suggestions, SUGGEST_OFFLINE_CHECKS)) {
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-    suggestions_summary_list.Append(SingleEntryDictionary(
-        "summary", IDS_ERRORPAGES_SUGGESTION_TURN_OFF_AIRPLANE_SUMMARY));
-    suggestions_summary_list.Append(SingleEntryDictionary(
-        "summary", IDS_ERRORPAGES_SUGGESTION_TURN_ON_DATA_SUMMARY));
-    suggestions_summary_list.Append(SingleEntryDictionary(
-        "summary", IDS_ERRORPAGES_SUGGESTION_CHECKING_SIGNAL_SUMMARY));
-#else
     suggestions_summary_list.Append(SingleEntryDictionary(
         "summary", IDS_ERRORPAGES_SUGGESTION_CHECK_HARDWARE_SUMMARY));
     suggestions_summary_list.Append(SingleEntryDictionary(
         "summary", IDS_ERRORPAGES_SUGGESTION_CHECK_WIFI_SUMMARY));
-#endif
   }
 
 // If the current platform has a directly accesible network diagnostics tool and
 // the URL is valid add a suggestion.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   if (IsOnlySuggestion(suggestions, SUGGEST_DIAGNOSE_TOOL)) {
     int diagose_message_id =
         error_code == error_page::DNS_PROBE_FINISHED_NXDOMAIN
@@ -798,7 +742,7 @@ void GetSuggestionsSummaryList(int error_code,
   }
 #else
   DCHECK(!IsSuggested(suggestions, SUGGEST_DIAGNOSE_TOOL));
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
   // Add list prefix header.
   error_strings.Set(
@@ -822,7 +766,6 @@ void AddSuggestionDetailDictionaryToList(base::ListValue& list,
   list.Append(std::move(suggestion_list_item));
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 // Creates a dictionary with "header" and "body" entries and adds it to `list`.
 void AddSuggestionDetailDictionaryToList(base::ListValue& list,
                                          std::u16string header_message,
@@ -831,7 +774,6 @@ void AddSuggestionDetailDictionaryToList(base::ListValue& list,
                   .Set("header", header_message)
                   .Set("body", body_message));
 }
-#endif
 
 // Certain suggestions have supporting details which get displayed under
 // the "Details" button.
@@ -844,15 +786,12 @@ void AddSuggestionsDetails(int error_code,
         IDS_ERRORPAGES_SUGGESTION_CHECK_CONNECTION_BODY);
   }
 
-#if !BUILDFLAG(IS_IOS)
   if (suggestions & SUGGEST_SECURE_DNS_CONFIG) {
     AddSuggestionDetailDictionaryToList(
         suggestions_details, IDS_ERRORPAGES_SUGGESTION_SECURE_DNS_CONFIG_HEADER,
         IDS_ERRORPAGES_SUGGESTION_SECURE_DNS_CONFIG_BODY);
   }
-#endif
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (suggestions & SUGGEST_DNS_CONFIG) {
     AddSuggestionDetailDictionaryToList(
         suggestions_details, IDS_ERRORPAGES_SUGGESTION_DNS_CONFIG_HEADER,
@@ -877,11 +816,10 @@ void AddSuggestionsDetails(int error_code,
   }
 
   // TODO(crbug.com/40199702): Provide meaningful strings for Fuchsia.
-#if !BUILDFLAG(IS_FUCHSIA)
   if (suggestions & SUGGEST_PROXY_CONFIG) {
     // Custom body string.
     std::u16string inner =
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
         l10n_util::GetStringFUTF16(
             IDS_ERRORPAGES_SUGGESTION_PROXY_DISABLE_PLATFORM,
             l10n_util::GetStringUTF16(IDS_SETTINGS_TITLE),
@@ -890,7 +828,7 @@ void AddSuggestionsDetails(int error_code,
 #else
         l10n_util::GetStringUTF16(
             IDS_ERRORPAGES_SUGGESTION_PROXY_DISABLE_PLATFORM);
-#endif  // if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX)
 
     AddSuggestionDetailDictionaryToList(
         suggestions_details,
@@ -898,8 +836,6 @@ void AddSuggestionsDetails(int error_code,
             IDS_ERRORPAGES_SUGGESTION_PROXY_CONFIG_HEADER),
         inner);
   }
-#endif  //  !BUILDFLAG(IS_FUCHSIA)
-#endif
 
   if (suggestions & SUGGEST_CONTACT_ADMINISTRATOR &&
       LocalizedError::IsBlockedByAdministratorError(error_code)) {
@@ -1044,7 +980,6 @@ LocalizedError::PageState LocalizedError::GetPageState(
   // Do not show any suggestions with links while in kiosk mode.
   if (is_kiosk_mode) {
     options.suggestions &= ~SUGGEST_DIAGNOSE_TOOL;
-    options.suggestions &= ~SUGGEST_LEARNMORE;
     options.suggestions &= ~SUGGEST_CONTACT_ADMINISTRATOR;
   }
 
@@ -1144,42 +1079,12 @@ LocalizedError::PageState LocalizedError::GetPageState(
     result.strings.Set("reloadButton", std::move(reload_button));
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS has its own diagnostics extension, which doesn't rely on a
-  // browser-initiated dialog.
-  can_show_network_diagnostics_dialog = true;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   // Add default suggestions and any relevant supporting details.
   GetSuggestionsSummaryList(error_code, result.strings, options.suggestions,
                             locale, suggestions_summary_list,
                             can_show_network_diagnostics_dialog, failed_url,
                             error_page_params);
   AddSuggestionsDetails(error_code, options.suggestions, suggestions_details);
-
-#if BUILDFLAG(IS_ANDROID)
-  if (!is_post && !result.reload_button_shown && !is_incognito &&
-      failed_url.is_valid() && failed_url.SchemeIsHTTPOrHTTPS() &&
-      LocalizedError::IsOfflineError(error_domain, error_code)) {
-    if (!auto_fetch_feature_enabled) {
-      result.download_button_shown = true;
-      result.strings.SetByDottedPath(
-          "downloadButton.msg",
-          l10n_util::GetStringUTF16(IDS_ERRORPAGES_BUTTON_DOWNLOAD));
-      result.strings.SetByDottedPath(
-          "downloadButton.disabledMsg",
-          l10n_util::GetStringUTF16(IDS_ERRORPAGES_BUTTON_DOWNLOADING));
-    } else {
-      result.auto_fetch_allowed = true;
-      result.strings.SetByDottedPath(
-          "savePageLater.savePageMsg",
-          l10n_util::GetStringUTF16(IDS_ERRORPAGES_SAVE_PAGE_BUTTON));
-      result.strings.SetByDottedPath(
-          "savePageLater.cancelMsg",
-          l10n_util::GetStringUTF16(IDS_ERRORPAGES_CANCEL_SAVE_PAGE_BUTTON));
-    }
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   result.strings.Set("suggestionsSummaryList",
                      base::Value(std::move(suggestions_summary_list)));

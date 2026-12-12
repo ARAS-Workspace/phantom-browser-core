@@ -12,7 +12,6 @@
 #include "base/rand_util.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/lifetime/termination_notification.h"
 #include "chrome/browser/notifications/metrics/notification_metrics_logger.h"
@@ -21,19 +20,13 @@
 #include "chrome/browser/notifications/notification_permission_context.h"
 #include "chrome/browser/notifications/platform_notification_service_factory.h"
 #include "chrome/browser/notifications/platform_notification_service_impl.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/permissions/notifications_engagement_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/safety_hub/disruptive_notification_permissions_manager.h"
-#include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
-#include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_uma_util.h"
 #include "components/permissions/permission_util.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/site_engagement/content/site_engagement_service.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/notification_event_dispatcher.h"
@@ -49,21 +42,10 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/notification_content_detection/notification_content_detection_util.h"
-#include "components/safe_browsing/content/browser/notification_content_detection/notification_content_detection_constants.h"
-#include "components/safe_browsing/core/browser/safe_browsing_metrics_collector.h"
-#include "components/safe_browsing/core/common/features.h"
-#endif
-
 #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #endif  // BUILDFLAG(ENABLE_BACKGROUND_MODE)
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/safe_browsing/android/notification_content_detection_manager_android.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 using content::BrowserThread;
 
@@ -230,17 +212,6 @@ void PersistentNotificationHandler::OnClick(
           base::BindOnce(&PersistentNotificationHandler::OnClickCompleted,
                          weak_ptr_factory_.GetWeakPtr(), profile,
                          notification_id, std::move(completed_closure)));
-
-  // If there is a proposed disruptive notification revocation, report a false
-  // positive due to user interacting with a notification. Disruptive are
-  // notifications with high notification volume and low site engagement score.
-  ukm::SourceId source_id = ukm::UkmRecorder::GetSourceIdForNotificationEvent(
-      base::PassKey<PersistentNotificationHandler>(), origin);
-  DisruptiveNotificationPermissionsManager::MaybeReportFalsePositive(
-      profile, origin,
-      DisruptiveNotificationPermissionsManager::FalsePositiveReason::
-          kPersistentNotificationClick,
-      source_id);
 }
 
 void PersistentNotificationHandler::OnClickCompleted(
@@ -312,45 +283,8 @@ void PersistentNotificationHandler::DisableNotifications(
       scoped_revocation_reporter(
           profile, origin, origin, ContentSettingsType::NOTIFICATIONS,
           permissions::PermissionSourceUI::INLINE_SETTINGS);
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, NotificationChannelsProviderAndroid does not support moving a
-  // channel from ALLOW to BLOCK state, so simply delete the channel instead.
-  NotificationPermissionContext::UpdatePermission(profile, origin,
-                                                  CONTENT_SETTING_DEFAULT);
-#else
   NotificationPermissionContext::UpdatePermission(profile, origin,
                                                   CONTENT_SETTING_BLOCK);
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  // Remove `origin` from user allowlisted sites when user unsubscribes. On
-  // Android, log the suspicious notification unsubscribe ukm event if the
-  // notification was suspicious.
-  auto* hcsm = HostContentSettingsMapFactory::GetForProfile(profile);
-  if (hcsm && origin.is_valid()) {
-    hcsm->SetWebsiteSettingCustomScope(
-        ContentSettingsPattern::FromURLNoWildcard(origin),
-        ContentSettingsPattern::Wildcard(),
-        ContentSettingsType::ARE_SUSPICIOUS_NOTIFICATIONS_ALLOWLISTED_BY_USER,
-        base::Value(base::DictValue().Set(
-            safe_browsing::kIsAllowlistedByUserKey, false)));
-#if BUILDFLAG(IS_ANDROID)
-    if (notification_id.has_value()) {
-      safe_browsing::MaybeLogSuspiciousNotificationUnsubscribeUkm(
-          hcsm, origin, notification_id.value(), profile);
-    }
-    if (is_suspicious.has_value()) {
-      safe_browsing::SafeBrowsingMetricsCollector::
-          LogSafeBrowsingNotificationRevocationSourceHistogram(
-              is_suspicious.value()
-                  ? safe_browsing::NotificationRevocationSource::
-                        kSuspiciousWarningOneTapUnsubscribe
-                  : safe_browsing::NotificationRevocationSource::
-                        kStandardOneTapUnsubscribe);
-    }
-#endif  // BUILDFLAG(IS_ANDROID)
-  }
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 }
 
 void PersistentNotificationHandler::OpenSettings(Profile* profile,
@@ -365,101 +299,10 @@ void PersistentNotificationHandler::OpenSettings(Profile* profile,
           NOTIFICATION_ACTION_COUNT);
 }
 
-void PersistentNotificationHandler::ReportNotificationAsSafe(
-    const std::string& notification_id,
-    const GURL& url,
-    Profile* profile) {
-  OnMaybeReport(notification_id, url, profile, /*did_show_warning=*/true,
-                /*did_user_unsubscribe=*/false);
-}
-
-void PersistentNotificationHandler::ReportWarnedNotificationAsSpam(
-    const std::string& notification_id,
-    const GURL& url,
-    Profile* profile) {
-  OnMaybeReport(notification_id, url, profile, /*did_show_warning=*/true,
-                /*did_user_unsubscribe=*/true);
-}
-
-void PersistentNotificationHandler::ReportUnwarnedNotificationAsSpam(
-    const std::string& notification_id,
-    const GURL& url,
-    Profile* profile) {
-  OnMaybeReport(notification_id, url, profile, /*did_show_warning=*/false,
-                /*did_user_unsubscribe=*/true);
-}
-
 void PersistentNotificationHandler::OnShowOriginalNotification(
     const GURL& url,
     const std::string& notification_id,
-    Profile* profile) {
-#if BUILDFLAG(IS_ANDROID)
-  safe_browsing::NotificationContentDetectionUkmUtil::
-      RecordSuspiciousNotificationInteractionUkm(
-          static_cast<int>(
-              safe_browsing::SuspiciousNotificationWarningInteractions::
-                  kShowOriginalNotification),
-          url, notification_id, profile);
-  if (base::FeatureList::IsEnabled(
-          safe_browsing::kAutoRevokeSuspiciousNotification)) {
-    auto* hcsm = HostContentSettingsMapFactory::GetForProfile(profile);
-    if (hcsm && !url.is_empty()) {
-      hcsm->SetWebsiteSettingCustomScope(
-          ContentSettingsPattern::FromURLNoWildcard(url),
-          ContentSettingsPattern::Wildcard(),
-          ContentSettingsType::SUSPICIOUS_NOTIFICATION_SHOW_ORIGINAL,
-          base::Value(base::DictValue().Set(
-              safe_browsing::kSuspiciousNotificationShowOriginalKey, true)));
-    }
-  }
-#endif
-}
-
-void PersistentNotificationHandler::OnMaybeReport(
-    const std::string& notification_id,
-    const GURL& url,
-    Profile* profile,
-    bool did_show_warning,
-    bool did_user_unsubscribe) {
-  CHECK(profile);
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  // In case the data volume becomes excessive, logging should happen at a
-  // sampled rate. This rate is defined by the
-  // `kReportNotificationContentDetectionDataRate` feature parameter.
-  if (base::RandDouble() * 100 >
-      safe_browsing::kReportNotificationContentDetectionDataRate.Get()) {
-    return;
-  }
-
-  scoped_refptr<content::PlatformNotificationContext> notification_context =
-      profile->GetStoragePartitionForUrl(url)->GetPlatformNotificationContext();
-  if (!notification_context ||
-      !OptimizationGuideKeyedServiceFactory::GetForProfile(profile)) {
-    return;
-  }
-
-  blink::mojom::EngagementLevel engagement_level =
-      blink::mojom::EngagementLevel::NONE;
-  if (site_engagement::SiteEngagementService::Get(profile)) {
-    engagement_level = site_engagement::SiteEngagementService::Get(profile)
-                           ->GetEngagementLevel(url);
-  }
-
-  // Read notification data from database and upload as log to model quality
-  // service.
-  notification_context->ReadNotificationDataAndRecordInteraction(
-      notification_id, url,
-      content::PlatformNotificationContext::Interaction::NONE,
-      base::BindOnce(
-          &safe_browsing::SendNotificationContentDetectionDataToMQLSServer,
-          OptimizationGuideKeyedServiceFactory::GetForProfile(profile)
-              ->GetModelQualityLogsUploaderService()
-              ->GetWeakPtr(),
-          safe_browsing::NotificationContentDetectionMQLSMetadata(
-              did_show_warning, did_user_unsubscribe, engagement_level)));
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-}
+    Profile* profile) {}
 
 #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
 

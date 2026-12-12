@@ -32,12 +32,7 @@ namespace policy {
 class ComponentUpdaterPolicyTest;
 }
 
-namespace screen_ai {
-class ScreenAIDownloaderNonChromeOS;
-}
-
 namespace speech {
-class SodaInstallerImpl;
 }
 
 namespace update_client {
@@ -208,8 +203,6 @@ class ComponentUpdateService {
   virtual void Stop() = 0;
 
  private:
-  friend class screen_ai::ScreenAIDownloaderNonChromeOS;
-  friend class speech::SodaInstallerImpl;
   friend class ::ComponentsHandler;
   FRIEND_TEST_ALL_PREFIXES(ComponentInstallerTest, RegisterComponent);
   FRIEND_TEST_ALL_PREFIXES(ComponentUpdaterTest, UpdatesDisabled);
@@ -233,20 +226,8 @@ class OnDemandUpdater {
   friend class OptimizationGuideOnDeviceModelInstallerPolicy;
   friend class ::PluginObserver;
   friend class SwReporterOnDemandFetcher;
-  friend class SodaComponentInstallerPolicy;
-  friend class WasmTtsEngineComponentInstallerPolicy;
-  friend class SodaLanguagePackComponentInstallerPolicy;
-  friend class TranslateKitComponentInstallerPolicy;
-  friend class TranslateKitLanguagePackComponentInstallerPolicy;
   friend class ::extensions::AutotestPrivateLoadSmartDimComponentFunction;
-#if BUILDFLAG(IS_CHROMEOS)
-  friend class ash::SmartDimComponentIntegrationTest;
-  friend class CrOSComponentInstaller;
-#endif  // BUILDFLAG(IS_CHROMEOS)
   friend class IwaKeyDistributionComponentInstallerPolicy;
-  friend class PlatformRuntimeComponentInstallerPolicy;
-  friend void UpdateAIEmbeddingsComponentOnDemand(Priority priority,
-                                                  Callback callback);
 
   // Triggers an update check for a component. |id| is a value
   // returned by GetCrxComponentID(). If an update for this component is already

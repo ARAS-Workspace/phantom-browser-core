@@ -7,10 +7,6 @@
 #include "base/time/time_override.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
-#include "chrome/browser/page_info/about_this_site_service_factory.h"
-#include "chrome/browser/safe_browsing/chrome_password_protection_service.h"
 #include "chrome/browser/ui/test/test_browser_dialog.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_icon_view.h"
@@ -19,37 +15,21 @@
 #include "chrome/browser/ui/views/page_info/page_info_main_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/commerce/core/proto/merchant_trust.pb.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
 #include "components/content_settings/core/browser/content_settings_registry.h"
 #include "components/content_settings/core/browser/permission_settings_registry.h"
 #include "components/content_settings/core/common/cookie_controls_state.h"
 #include "components/content_settings/core/common/features.h"
-#include "components/optimization_guide/core/optimization_guide_permissions_util.h"
-#include "components/optimization_guide/core/optimization_guide_proto_util.h"
-#include "components/page_info/core/about_this_site_service.h"
-#include "components/page_info/core/features.h"
-#include "components/page_info/core/proto/about_this_site_metadata.pb.h"
 #include "components/page_info/page_info.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permissions_client.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
-#include "components/safe_browsing/content/browser/password_protection/password_protection_test_util.h"
-#include "components/safe_browsing/core/browser/password_protection/metrics_util.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/webapps/common/web_app_id.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/url_loader_interceptor.h"
@@ -63,16 +43,9 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_MAC)
-#include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
-#endif
-
 namespace {
 
 constexpr char kExpiredCertificateFile[] = "expired_cert.pem";
-constexpr char kAboutThisSiteUrl[] = "a.test";
-constexpr char kMerchantTrustUrl[] = "b.test";
-constexpr char kMerchantTrustUrlWithoutSummary[] = "c.test";
 
 // Clicks the location icon to open the page info bubble.
 void OpenPageInfoBubble(Browser* browser) {
@@ -98,61 +71,6 @@ views::View* GetView(Browser* browser, int view_id) {
   views::View* view = page_info_bubble->GetRootView()->GetViewByID(view_id);
   EXPECT_TRUE(view);
   return view;
-}
-
-// Set static site name to prevent flakes caused by changing port.
-void SetStaticSiteName(std::u16string site_name) {
-  auto* bubble_view = static_cast<PageInfoBubbleView*>(
-      PageInfoBubbleView::GetPageInfoBubbleForTesting());
-  bubble_view->presenter_for_testing()->SetSiteNameForTesting(site_name);
-  ASSERT_EQ(bubble_view->presenter_for_testing()->GetSubjectNameForDisplay(),
-            site_name);
-}
-
-optimization_guide::OptimizationMetadata GetAboutThisSiteMetadata() {
-  optimization_guide::OptimizationMetadata optimization_metadata;
-  page_info::proto::AboutThisSiteMetadata metadata;
-  auto* site_info = metadata.mutable_site_info();
-
-  auto* description = site_info->mutable_description();
-  description->set_description(
-      "A domain used in illustrative examples in documents");
-  description->set_lang("en_US");
-  description->set_name("Example");
-  description->mutable_source()->set_url("https://example.com");
-  description->mutable_source()->set_label("Example source");
-
-  auto* more_about = site_info->mutable_more_about();
-  more_about->set_url("https://example.com/moreinfo");
-  optimization_metadata.set_any_metadata(
-      optimization_guide::AnyWrapProto(metadata));
-  return optimization_metadata;
-}
-
-optimization_guide::OptimizationMetadata GetMerchantTrustMetadata() {
-  optimization_guide::OptimizationMetadata optimization_metadata;
-  commerce::MerchantTrustSignalsV2 metadata;
-  metadata.set_merchant_star_rating(3.5);
-  metadata.set_merchant_count_rating(23);
-  metadata.set_merchant_details_page_url("https://reviews.test");
-  metadata.set_shopper_voice_summary("Test summary");
-
-  optimization_metadata.set_any_metadata(
-      optimization_guide::AnyWrapProto(metadata));
-  return optimization_metadata;
-}
-
-optimization_guide::OptimizationMetadata
-GetMerchantTrustMetadataWithoutSummary() {
-  optimization_guide::OptimizationMetadata optimization_metadata;
-  commerce::MerchantTrustSignalsV2 metadata;
-  metadata.set_merchant_star_rating(4.8);
-  metadata.set_merchant_count_rating(89);
-  metadata.set_merchant_details_page_url("https://shopper-reviews.test");
-
-  optimization_metadata.set_any_metadata(
-      optimization_guide::AnyWrapProto(metadata));
-  return optimization_metadata;
 }
 
 }  // namespace
@@ -192,14 +110,7 @@ class PageInfoBubbleViewDialogBrowserTest : public DialogBrowserTest {
     constexpr char kSecureSubpage[] = "SecureSubpage";
     constexpr char kEvSecure[] = "EvSecure";
     constexpr char kEvSecureSubpage[] = "EvSecureSubpage";
-    constexpr char kMalware[] = "Malware";
-    constexpr char kDeceptive[] = "Deceptive";
-    constexpr char kUnwantedSoftware[] = "UnwantedSoftware";
-    constexpr char kSignInSyncPasswordReuse[] = "SignInSyncPasswordReuse";
-    constexpr char kSignInNonSyncPasswordReuse[] = "SignInNonSyncPasswordReuse";
-    constexpr char kEnterprisePasswordReuse[] = "EnterprisePasswordReuse";
-    constexpr char kSavedPasswordReuse[] = "SavedPasswordReuse";
-    constexpr char kMalwareAndBadCert[] = "MalwareAndBadCert";
+    constexpr char kBadCert[] = "BadCert";
     constexpr char kMixedContentForm[] = "MixedContentForm";
     constexpr char kMixedContent[] = "MixedContent";
     constexpr char kAllowAllPermissions[] = "AllowAllPermissions";
@@ -219,7 +130,7 @@ class PageInfoBubbleViewDialogBrowserTest : public DialogBrowserTest {
     GURL url = http_url;
     if (name == kSecure || name == kEvSecure || name == kMixedContentForm ||
         name == kMixedContent || name == kAllowAllPermissions ||
-        name == kBlockAllPermissions || name == kMalwareAndBadCert ||
+        name == kBlockAllPermissions || name == kBadCert ||
         name == kNotificationsEmbargoed) {
       url = https_url;
     }
@@ -263,7 +174,6 @@ class PageInfoBubbleViewDialogBrowserTest : public DialogBrowserTest {
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
     OpenPageInfoBubble(browser());
 
-    safe_browsing::ReusedPasswordAccountType reused_password_account_type;
     PageInfoUI::IdentityInfo identity;
     if (name == kInsecure) {
       identity.identity_status = PageInfo::SITE_IDENTITY_STATUS_NO_CERT;
@@ -284,43 +194,10 @@ class PageInfoBubbleViewDialogBrowserTest : public DialogBrowserTest {
           net::X509Certificate::CreateFromBytes(thawte_der);
       ASSERT_TRUE(ev_cert);
       identity.certificate = ev_cert;
-    } else if (name == kMalware) {
-      identity.safe_browsing_status = PageInfo::SAFE_BROWSING_STATUS_MALWARE;
-    } else if (name == kDeceptive) {
-      identity.safe_browsing_status =
-          PageInfo::SAFE_BROWSING_STATUS_SOCIAL_ENGINEERING;
-    } else if (name == kUnwantedSoftware) {
-      identity.safe_browsing_status =
-          PageInfo::SAFE_BROWSING_STATUS_UNWANTED_SOFTWARE;
-    } else if (name == kSignInSyncPasswordReuse) {
-      reused_password_account_type.set_account_type(
-          safe_browsing::ReusedPasswordAccountType::GSUITE);
-      identity.safe_browsing_status =
-          PageInfo::SAFE_BROWSING_STATUS_SIGNED_IN_SYNC_PASSWORD_REUSE;
-      identity.show_change_password_buttons = true;
-    } else if (name == kSignInNonSyncPasswordReuse) {
-      reused_password_account_type.set_account_type(
-          safe_browsing::ReusedPasswordAccountType::GMAIL);
-      identity.safe_browsing_status =
-          PageInfo::SAFE_BROWSING_STATUS_SIGNED_IN_NON_SYNC_PASSWORD_REUSE;
-      identity.show_change_password_buttons = true;
-    } else if (name == kEnterprisePasswordReuse) {
-      reused_password_account_type.set_account_type(
-          safe_browsing::ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
-      identity.safe_browsing_status =
-          PageInfo::SAFE_BROWSING_STATUS_ENTERPRISE_PASSWORD_REUSE;
-      identity.show_change_password_buttons = true;
-    } else if (name == kSavedPasswordReuse) {
-      reused_password_account_type.set_account_type(
-          safe_browsing::ReusedPasswordAccountType::SAVED_PASSWORD);
-      identity.safe_browsing_status =
-          PageInfo::SAFE_BROWSING_STATUS_SAVED_PASSWORD_REUSE;
-      identity.show_change_password_buttons = true;
-    } else if (name == kMalwareAndBadCert) {
+    } else if (name == kBadCert) {
       identity.identity_status = PageInfo::SITE_IDENTITY_STATUS_ERROR;
       identity.certificate = net::ImportCertFromFile(
           net::GetTestCertsDirectory(), kExpiredCertificateFile);
-      identity.safe_browsing_status = PageInfo::SAFE_BROWSING_STATUS_MALWARE;
     } else if (name == kMixedContentForm) {
       identity.identity_status = PageInfo::SITE_IDENTITY_STATUS_CERT;
       identity.connection_status =
@@ -354,7 +231,6 @@ class PageInfoBubbleViewDialogBrowserTest : public DialogBrowserTest {
         permissions_list.push_back(info);
       }
 
-      ChosenObjectInfoList chosen_object_list;
       PageInfo* presenter = GetPresenter();
       EXPECT_TRUE(presenter);
       EXPECT_TRUE(presenter->ui_for_testing());
@@ -370,20 +246,7 @@ class PageInfoBubbleViewDialogBrowserTest : public DialogBrowserTest {
       main_page->toggle_rows_.clear();
       main_page->permissions_view_->RemoveAllChildViews();
 
-      current_ui->SetPermissionInfo(permissions_list,
-                                    std::move(chosen_object_list));
-    }
-
-    if (name == kSignInSyncPasswordReuse ||
-        name == kSignInNonSyncPasswordReuse ||
-        name == kEnterprisePasswordReuse || name == kSavedPasswordReuse) {
-      safe_browsing::ChromePasswordProtectionService* service =
-          safe_browsing::ChromePasswordProtectionService::
-              GetPasswordProtectionService(browser()->GetProfile());
-      service->set_reused_password_account_type_for_last_shown_warning(
-          reused_password_account_type);
-      identity.safe_browsing_details = service->GetWarningDetailText(
-          service->reused_password_account_type_for_last_shown_warning());
+      current_ui->SetPermissionInfo(permissions_list);
     }
 
     if (name == kSecureSubpage || name == kEvSecureSubpage) {
@@ -478,29 +341,8 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest, InvokeUi_File) {
   ShowAndVerifyUi();
 }
 
-// Shows the Page Info bubble for a site flagged for malware by Safe Browsing.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest, InvokeUi_Malware) {
-  ShowAndVerifyUi();
-}
-
-// Shows the Page Info bubble for a site flagged for social engineering by Safe
-// Browsing.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest,
-                       InvokeUi_Deceptive) {
-  ShowAndVerifyUi();
-}
-
-// Shows the Page Info bubble for a site flagged for distributing unwanted
-// software by Safe Browsing.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest,
-                       InvokeUi_UnwantedSoftware) {
-  ShowAndVerifyUi();
-}
-
-// Shows the Page Info bubble for a site flagged for malware that also has a bad
-// certificate.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest,
-                       InvokeUi_MalwareAndBadCert) {
+// Shows the Page Info bubble for a site with a bad certificate.
+IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest, InvokeUi_BadCert) {
   ShowAndVerifyUi();
 }
 
@@ -541,104 +383,6 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest,
                        InvokeUi_NotificationsEmbargoed) {
   ShowAndVerifyUi();
 }
-
-// Shows the Page Info bubble Safe Browsing warning after detecting the user has
-// re-used an existing password on a site, e.g. due to phishing.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest,
-                       InvokeUi_SavedPasswordReuse) {
-  ShowAndVerifyUi();
-}
-
-// Shows the Page Info bubble Safe Browsing warning after detecting the
-// signed-in syncing user has re-used an existing password on a site, e.g. due
-// to phishing.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest,
-                       InvokeUi_SignInSyncPasswordReuse) {
-  ShowAndVerifyUi();
-}
-
-// Shows the Page Info bubble Safe Browsing warning after detecting the
-// signed-in not syncing user has re-used an existing password on a site, e.g.
-// due to phishing.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest,
-                       InvokeUi_SignInNonSyncPasswordReuse) {
-  ShowAndVerifyUi();
-}
-
-// Shows the Page Info bubble Safe Browsing warning after detecting the
-// enterprise user has re-used an existing password on a site, e.g. due to
-// phishing.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewDialogBrowserTest,
-                       InvokeUi_EnterprisePasswordReuse) {
-  ShowAndVerifyUi();
-}
-
-class PageInfoBubbleViewAboutThisSiteDialogBrowserTest
-    : public DialogBrowserTest {
- public:
-  PageInfoBubbleViewAboutThisSiteDialogBrowserTest() {
-    feature_list_.InitAndEnableFeature(
-        page_info::kPageInfoAboutThisSiteMoreLangs);
-  }
-
-  void SetUpOnMainThread() override {
-    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
-    https_server_.ServeFilesFromSourceDirectory(GetChromeTestDataDir());
-    ASSERT_TRUE(https_server_.Start());
-
-    host_resolver()->AddRule("*", "127.0.0.1");
-
-    auto* optimization_guide_decider =
-        OptimizationGuideKeyedServiceFactory::GetForProfile(
-            browser()->GetProfile());
-    optimization_guide_decider->AddHintForTesting(
-        GetUrl(kAboutThisSiteUrl), optimization_guide::proto::ABOUT_THIS_SITE,
-        GetAboutThisSiteMetadata());
-  }
-
-  void SetUpCommandLine(base::CommandLine* cmd) override {
-    cmd->AppendSwitch(
-        optimization_guide::
-            kDisableCheckingUserPermissionsForTestingSwitch);
-  }
-
-  // DialogBrowserTest:
-  void ShowUi(const std::string& name_with_param_suffix) override {
-    // Bubble dialogs' bounds may exceed the display's work area.
-    // https://crbug.com/41419544.
-    set_should_verify_dialog_bounds(false);
-
-    ASSERT_TRUE(
-        ui_test_utils::NavigateToURL(browser(), GetUrl(kAboutThisSiteUrl)));
-    OpenPageInfoBubble(browser());
-
-    // Set static site name to prevent flakes caused by changing port.
-    SetStaticSiteName(u"Example site");
-
-    const std::string& name =
-        name_with_param_suffix.substr(0, name_with_param_suffix.find("/"));
-    if (name == "AboutThisSite") {
-      // No further action needed, default case.
-    } else {
-      NOTREACHED();
-    }
-  }
-
-  GURL GetUrl(const std::string& host) {
-    return https_server_.GetURL(host, "/title1.html");
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-};
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewAboutThisSiteDialogBrowserTest,
-                       InvokeUi_AboutThisSite) {
-  set_baseline("6730899");
-  ShowAndVerifyUi();
-}
-
 
 class PageInfoBubbleViewCookiesSubpageBrowserTest : public DialogBrowserTest {
  public:
@@ -743,301 +487,5 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewCookiesSubpageBrowserTest,
                        InvokeUi_TemporaryException) {
   is_temporary_exception_ = true;
   controls_state_ = CookieControlsState::kAllowed3pc;
-  ShowAndVerifyUi();
-}
-
-class PageInfoBubbleViewIsolatedWebAppBrowserTest : public DialogBrowserTest {
- public:
-  PageInfoBubbleViewIsolatedWebAppBrowserTest() {
-    feature_list_.InitAndEnableFeature(features::kIsolatedWebApps);
-  }
-
-  void SetUpOnMainThread() override {
-    std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> app =
-        web_app::IsolatedWebAppBuilder(
-            web_app::ManifestBuilder().SetName("Test App"))
-            .BuildBundle();
-    web_app::IsolatedWebAppUrlInfo url_info =
-        app->InstallChecked(browser()->GetProfile());
-
-    start_url_ = url_info.origin().GetURL();
-    app_id_ = url_info.app_id();
-  }
-
-  // DialogBrowserTest:
-  void ShowUi(const std::string& name) override {
-    // Bubble dialogs' bounds may exceed the display's work area.
-    // https://crbug.com/41419544.
-    set_should_verify_dialog_bounds(false);
-
-    Browser* iwa_browser =
-        web_app::LaunchWebAppBrowserAndWait(browser()->GetProfile(), app_id_);
-
-    ASSERT_TRUE(iwa_browser);
-    OpenPageInfoBubble(iwa_browser);
-
-    auto* bubble_view = static_cast<PageInfoBubbleView*>(
-        PageInfoBubbleView::GetPageInfoBubbleForTesting());
-    bubble_view->presenter_for_testing()->UpdateSecurityState();
-
-    // For Isolated Web Apps, normal site name gets overridden by app name.
-    EXPECT_EQ(bubble_view->presenter_for_testing()->GetSubjectNameForDisplay(),
-              u"Test App");
-
-    EXPECT_EQ(bubble_view->presenter_for_testing()->site_identity_status(),
-              PageInfo::SITE_IDENTITY_STATUS_ISOLATED_WEB_APP);
-    EXPECT_EQ(bubble_view->presenter_for_testing()->site_connection_status(),
-              PageInfo::SITE_CONNECTION_STATUS_ISOLATED_WEB_APP);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-  GURL start_url_;
-  webapps::AppId app_id_;
-
-  // Stop test from installing OS hooks.
-  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
-};
-
-// Test renamed, as currently Skia Gold doesn't support resetting test
-// expectation for tests run on windows.
-// crbug.com/40251389
-// Flaky on Win10 Tests x64 (crbug.com/40261456)
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_InvokeUi_AppNameIsDisplayedInsteadOfOriginForIsolatedWebApps_REV2 \
-  DISABLED_InvokeUi_AppNameIsDisplayedInsteadOfOriginForIsolatedWebApps_REV2
-#else
-#define MAYBE_InvokeUi_AppNameIsDisplayedInsteadOfOriginForIsolatedWebApps_REV2 \
-  InvokeUi_AppNameIsDisplayedInsteadOfOriginForIsolatedWebApps_REV2
-#endif
-IN_PROC_BROWSER_TEST_F(
-    PageInfoBubbleViewIsolatedWebAppBrowserTest,
-    MAYBE_InvokeUi_AppNameIsDisplayedInsteadOfOriginForIsolatedWebApps_REV2) {
-  ShowAndVerifyUi();
-}
-
-namespace {
-enum class WebAppWindowMode { kBrowserTab, kAppWindow };
-
-std::string WebAppWindowModeToString(
-    const testing::TestParamInfo<WebAppWindowMode>& info) {
-  switch (info.param) {
-    case WebAppWindowMode::kBrowserTab:
-      return "BrowserTab";
-    case WebAppWindowMode::kAppWindow:
-      return "AppWindow";
-  }
-}
-}  // namespace
-
-class PageInfoBubbleViewWebAppBrowserTest
-    : public PageInfoBubbleViewDialogBrowserTest,
-      public testing::WithParamInterface<WebAppWindowMode> {
- public:
-  PageInfoBubbleViewWebAppBrowserTest() {
-    feature_list_.InitWithFeatures(
-        {
-#if BUILDFLAG(IS_MAC)
-            features::kAppShimNotificationAttribution
-#endif
-        },
-        {});
-  }
-
-  void SetUpOnMainThread() override {
-    PageInfoBubbleViewDialogBrowserTest::SetUpOnMainThread();
-
-    override_registration_ =
-        web_app::OsIntegrationTestOverrideImpl::OverrideForTesting();
-
-    https_server_.ServeFilesFromDirectory(
-        base::PathService::CheckedGet(chrome::DIR_TEST_DATA));
-    ASSERT_TRUE(https_server_.Start());
-
-    start_url_ = https_server_.GetURL("/web_apps/basic.html");
-    app_id_ = web_app::InstallWebAppFromPage(browser(), start_url_);
-  }
-
-  void TearDownOnMainThread() override {
-    web_app::test::UninstallAllWebApps(browser()->GetProfile());
-    override_registration_.reset();
-
-    PageInfoBubbleViewDialogBrowserTest::TearDownOnMainThread();
-  }
-
-  // DialogBrowserTest:
-  void ShowUi(const std::string& name_with_param_suffix) override {
-    // Bubble dialogs' bounds may exceed the display's work area.
-    // https://crbug.com/41419544.
-    set_should_verify_dialog_bounds(false);
-
-    const std::string& name =
-        name_with_param_suffix.substr(0, name_with_param_suffix.find("/"));
-
-#if BUILDFLAG(IS_MAC)
-    if (name == "NotificationSystemPermissionDenied") {
-      AppShimRegistry::Get()->SaveNotificationPermissionStatusForApp(
-          app_id_, mac_notifications::mojom::PermissionStatus::kDenied);
-
-      HostContentSettingsMapFactory::GetForProfile(browser()->GetProfile())
-          ->SetContentSettingDefaultScope(
-              start_url_, start_url_, ContentSettingsType::NOTIFICATIONS,
-              ContentSetting::CONTENT_SETTING_ALLOW);
-    }
-#endif
-
-    Browser* app_browser = browser();
-    switch (GetParam()) {
-      case WebAppWindowMode::kBrowserTab:
-        ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), start_url_));
-        break;
-      case WebAppWindowMode::kAppWindow:
-        app_browser = web_app::LaunchWebAppBrowserAndWait(
-            browser()->GetProfile(), app_id_);
-        ASSERT_TRUE(app_browser);
-        break;
-    }
-    OpenPageInfoBubble(app_browser);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-  GURL start_url_;
-  webapps::AppId app_id_;
-
-  std::unique_ptr<
-      ::web_app::OsIntegrationTestOverrideImpl::BlockingRegistration>
-      override_registration_;
-};
-
-IN_PROC_BROWSER_TEST_P(PageInfoBubbleViewWebAppBrowserTest, InvokeUi_Default) {
-  ShowAndVerifyUi();
-}
-
-#if BUILDFLAG(IS_MAC)
-IN_PROC_BROWSER_TEST_P(PageInfoBubbleViewWebAppBrowserTest,
-                       InvokeUi_NotificationSystemPermissionDenied) {
-  ShowAndVerifyUi();
-}
-#endif
-
-INSTANTIATE_TEST_SUITE_P(
-    /*no prefix*/,
-    PageInfoBubbleViewWebAppBrowserTest,
-    testing::ValuesIn({WebAppWindowMode::kBrowserTab,
-                       WebAppWindowMode::kAppWindow}),
-    &WebAppWindowModeToString);
-
-class PageInfoBubbleViewMerchantTrustDialogBrowserTest
-    : public DialogBrowserTest {
- public:
-  PageInfoBubbleViewMerchantTrustDialogBrowserTest() { SetUpFeatureList(); }
-
-  void SetUpOnMainThread() override {
-    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
-    https_server_.ServeFilesFromSourceDirectory(GetChromeTestDataDir());
-    ASSERT_TRUE(https_server_.Start());
-
-    host_resolver()->AddRule("*", "127.0.0.1");
-
-    auto* optimization_guide_decider =
-        OptimizationGuideKeyedServiceFactory::GetForProfile(
-            browser()->GetProfile());
-    optimization_guide_decider->AddHintForTesting(
-        GetUrl(kAboutThisSiteUrl), optimization_guide::proto::ABOUT_THIS_SITE,
-        GetAboutThisSiteMetadata());
-    optimization_guide_decider->AddHintForTesting(
-        GetUrl(kAboutThisSiteUrl),
-        optimization_guide::proto::MERCHANT_TRUST_SIGNALS_V2,
-        GetMerchantTrustMetadata());
-    optimization_guide_decider->AddHintForTesting(
-        GetUrl(kMerchantTrustUrl),
-        optimization_guide::proto::MERCHANT_TRUST_SIGNALS_V2,
-        GetMerchantTrustMetadata());
-    optimization_guide_decider->AddHintForTesting(
-        GetUrl(kMerchantTrustUrlWithoutSummary),
-        optimization_guide::proto::MERCHANT_TRUST_SIGNALS_V2,
-        GetMerchantTrustMetadataWithoutSummary());
-  }
-
-  void SetUpCommandLine(base::CommandLine* cmd) override {
-    cmd->AppendSwitch(
-        optimization_guide::
-            kDisableCheckingUserPermissionsForTestingSwitch);
-  }
-
-  // DialogBrowserTest:
-  void ShowUi(const std::string& name) override {
-    // Bubble dialogs' bounds may exceed the display's work area.
-    // https://crbug.com/41419544.
-    set_should_verify_dialog_bounds(false);
-
-    if (name == "MerchantTrustMainPage" || name == "MerchantTrustSubpage") {
-      ASSERT_TRUE(
-          ui_test_utils::NavigateToURL(browser(), GetUrl(kMerchantTrustUrl)));
-    } else if (name == "MerchantTrustMainPageWithoutSummary") {
-      ASSERT_TRUE(ui_test_utils::NavigateToURL(
-          browser(), GetUrl(kMerchantTrustUrlWithoutSummary)));
-    } else if (name == "MerchantTrustAndAboutThisSite") {
-      ASSERT_TRUE(
-          ui_test_utils::NavigateToURL(browser(), GetUrl(kAboutThisSiteUrl)));
-    } else {
-      NOTREACHED();
-    }
-
-    OpenPageInfoBubble(browser());
-    // Set static site name to prevent flakes caused by changing port.
-    SetStaticSiteName(u"Example site");
-
-    if (name == "MerchantTrustSubpage") {
-      PageInfoBubbleView* bubble_view = static_cast<PageInfoBubbleView*>(
-          PageInfoBubbleView::GetPageInfoBubbleForTesting());
-      bubble_view->OpenMerchantTrustPage();
-    }
-  }
-
-  GURL GetUrl(const std::string& host) {
-    return https_server_.GetURL(host, "/title1.html");
-  }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-
-  virtual void SetUpFeatureList() {
-    std::vector<base::test::FeatureRefAndParams> enabled_features = {
-        {page_info::kMerchantTrust,
-         {{page_info::kMerchantTrustForceShowUIForTestingName, "true"}}},
-        {page_info::kPageInfoAboutThisSiteMoreLangs, {}}};
-    feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
-  }
-
- private:
-  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-};
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewMerchantTrustDialogBrowserTest,
-                       InvokeUi_MerchantTrustMainPageWithoutSummary) {
-  set_baseline("6730899");
-  ShowAndVerifyUi();
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewMerchantTrustDialogBrowserTest,
-                       InvokeUi_MerchantTrustMainPage) {
-  set_baseline("6730899");
-  ShowAndVerifyUi();
-}
-
-// TODO(crbug.com/383355629): Optimization guide doesn't support setting hints
-// for two optimization types.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewMerchantTrustDialogBrowserTest,
-                       DISABLED_InvokeUi_MerchantTrustAndAboutThisSite) {
-  set_baseline("6070208");
-  ShowAndVerifyUi();
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewMerchantTrustDialogBrowserTest,
-                       InvokeUi_MerchantTrustSubpage) {
-  set_baseline("6219021");
   ShowAndVerifyUi();
 }

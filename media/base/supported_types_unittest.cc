@@ -12,9 +12,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
 
 namespace media {
 
@@ -189,12 +186,10 @@ TEST(SupportedTypesTest, IsDecoderSupportedVideoType_VP9Profiles) {
   EXPECT_TRUE(IsDecoderSupportedVideoType(
       {VideoCodec::kVP9, VP9PROFILE_PROFILE1, kUnspecifiedLevel, kColorSpace}));
 
-// VP9 Profile2 are supported on x86, ChromeOS on ARM and Mac/Win/Linux
-// on ARM64. See third_party/libvpx/BUILD.gn.
-#if defined(ARCH_CPU_X86_FAMILY) ||                             \
-    (defined(ARCH_CPU_ARM_FAMILY) && BUILDFLAG(IS_CHROMEOS)) || \
-    (defined(ARCH_CPU_ARM64) &&                                 \
-     (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)))
+// VP9 Profile2 are supported on x86, on ARM and Mac/Win/Linux on ARM64. See
+// third_party/libvpx/BUILD.gn.
+#if defined(ARCH_CPU_X86_FAMILY) || \
+    (defined(ARCH_CPU_ARM64) && (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)))
 
   EXPECT_TRUE(IsDecoderSupportedVideoType(
       {VideoCodec::kVP9, VP9PROFILE_PROFILE2, kUnspecifiedLevel, kColorSpace}));
@@ -301,13 +296,11 @@ TEST(SupportedTypesTest, XHE_AACSupported) {
   UpdateDefaultDecoderSupportedAudioTypes({aac});
 
   EXPECT_EQ(
-#if BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER) && \
-    (BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
+#if BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER) && BUILDFLAG(IS_MAC)
       kPropCodecsEnabled,
 #else
       false,
-#endif  // BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER) && (BUILDFLAG(IS_ANDROID) ||
-        // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
+#endif  // BUILDFLAG(ENABLE_MOJO_AUDIO_DECODER) && BUILDFLAG(IS_MAC)
       IsDecoderSupportedAudioType(aac));
 }
 
@@ -418,12 +411,10 @@ TEST(SupportedTypesTest, IsEncoderSupportedVideoType_VP9Profiles) {
       IsEncoderSupportedVideoType({VideoCodec::kVP9, VP9PROFILE_PROFILE1}),
       BUILDFLAG(ENABLE_LIBVPX));
 
-// VP9 Profile2 are supported on x86, ChromeOS on ARM and Mac/Win/Linux
-// on ARM64. See third_party/libvpx/BUILD.gn.
-#if defined(ARCH_CPU_X86_FAMILY) ||                             \
-    (defined(ARCH_CPU_ARM_FAMILY) && BUILDFLAG(IS_CHROMEOS)) || \
-    (defined(ARCH_CPU_ARM64) &&                                 \
-     (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)))
+// VP9 Profile2 are supported on x86, on ARM and Mac/Win/Linux on ARM64. See
+// third_party/libvpx/BUILD.gn.
+#if defined(ARCH_CPU_X86_FAMILY) || \
+    (defined(ARCH_CPU_ARM64) && (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)))
 
   EXPECT_TRUE(
       IsEncoderSupportedVideoType({VideoCodec::kVP9, VP9PROFILE_PROFILE2}));
@@ -521,8 +512,7 @@ TEST(SupportedTypesTest, MayHaveAndAllowSelectOSSoftwareEncoder) {
   EXPECT_EQ(MayHaveAndAllowSelectOSSoftwareEncoder(VideoCodec::kHEVC),
             BUILDFLAG(IS_MAC) && BUILDFLAG(ENABLE_HEVC_PARSER_AND_HW_DECODER));
   EXPECT_EQ(MayHaveAndAllowSelectOSSoftwareEncoder(VideoCodec::kH264),
-            (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)) &&
-                !IsOpenH264SoftwareEncoderEnabled());
+            BUILDFLAG(IS_MAC) && !IsOpenH264SoftwareEncoderEnabled());
 }
 
 TEST(SupportedTypesTest, ColorSpaceSupport_UnusualButValid_VP9) {
@@ -873,9 +863,8 @@ TEST(SupportedTypesTest, ProfileColorSpace_VP9Profile0WithBT2020) {
                        gfx::ColorSpace::RangeID::LIMITED)}));
 }
 
-#if defined(ARCH_CPU_X86_FAMILY) ||                             \
-    (defined(ARCH_CPU_ARM_FAMILY) && BUILDFLAG(IS_CHROMEOS)) || \
-    (defined(ARCH_CPU_ARM64) && (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)))
+#if defined(ARCH_CPU_X86_FAMILY) || \
+    (defined(ARCH_CPU_ARM64) && BUILDFLAG(IS_MAC))
 TEST(SupportedTypesTest, ProfileColorSpace_VP9Profile2WithHDR) {
   // VP9 Profile 2 support depends on high bit depth support in libvpx.
   // On architectures where Profile 2 is supported, HDR color spaces

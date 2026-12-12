@@ -10,7 +10,6 @@
 
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #include "components/autofill/core/browser/webdata/autofill_change.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -81,16 +80,6 @@ class AccountNameEmailStore : public signin::IdentityManager::Observer,
   // Evaluates the current Sync and data state to determine if the
   // kAccountNameEmail profile should be created, updated, or removed.
   void MaybeUpdateOrCreateAccountNameEmail();
-
-#if BUILDFLAG(IS_IOS)
-  // The same as MaybeUpdateOrCreateAccountNameEmail(), but creates/updates the
-  // kAccountNameEmail profile using `account_name` and `email`.
-  // If `account_name` is empty this method does nothing.
-  // TODO(crbug.com/449708427): Remove once `AccountInfo` supports full_name on
-  // IOS.
-  void MaybeUpdateOrCreateAccountNameEmail(const std::string& account_name,
-                                           const std::string& email);
-#endif
 
   // Persists the `change` in prefs, if it applies to kAccountNameEmail
   // profile.

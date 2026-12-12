@@ -83,14 +83,14 @@ if (!defined(use_partition_alloc_default)) {
 # Since there are no other good ways to detect MSVC's cl.exe, we are reusing the
 # same definition used by Chrome in //base/BUILD.gn. See
 # https://crbug.com/988071.
-is_clang_or_gcc = is_clang || !is_win
+is_clang_or_gcc = true
 
 # Whether 64-bit pointers are used.
 # A static_assert in partition_alloc_config.h verifies that.
 if (current_cpu == "x64" || current_cpu == "arm64" || current_cpu == "arm64e" ||
     current_cpu == "loong64" || current_cpu == "riscv64" ||
     current_cpu == "ppc64" || current_cpu == "s390x") {
-  assert(current_cpu != "arm64e" || (is_ios && target_environment == "device"))
+  assert(current_cpu != "arm64e")
   has_64_bit_pointers = true
 } else if (current_cpu == "x86" || current_cpu == "arm" ||
            current_cpu == "wasm") {
@@ -110,8 +110,8 @@ if (current_cpu == "x64" || current_cpu == "arm64" || current_cpu == "arm64e" ||
 # TODO(crbug.com/329199197): Clean this up when experiments are complete.
 use_large_empty_slot_span_ring = true
 
-has_memory_tagging = current_cpu == "arm64" && is_clang && !is_asan &&
-                     !is_hwasan && (is_linux || is_android)
+has_memory_tagging =
+    current_cpu == "arm64" && is_clang && !is_asan && !is_hwasan && is_linux
 
 declare_args() {
   # Whether PartitionAlloc is built in official mode.
@@ -189,30 +189,6 @@ declare_args() {
 }
 assert(shim_supports_alloc_token || !enable_auto_partitioning,
        "Auto Partitioning requires AllocToken.")
-
-if (use_allocator_shim && is_win) {
-  # It's hard to override CRT's malloc family in every case in the component
-  # build, and it's very easy to override it partially and to be inconsistent
-  # among allocations and deallocations. Then, we'll crash when PA deallocates
-  # a memory region allocated by the CRT's malloc or vice versa.
-  # Since PartitionAlloc depends on libc++, it is difficult to link libc++.dll
-  # with PartitionAlloc to replace its allocator with PartitionAlloc.
-  # If using libcxx_is_shared=true,
-  # a. since inline methods or inline functions defined in some libc++ headers,
-  #    e.g. vector, use new, malloc(), and so on, the memory allocation will
-  #    be done inside a client code.
-  # b. on the other hand, libc++.dll deallocates the memory allocated by the
-  #    inline methods or inline functions. It will not be run inside the client
-  #    code.
-  # So a.'s allocation is done by PartitionAlloc, but b.'s deallocation is
-  # done by system allocator. This will cause heap check failure (WinHeap
-  # doesn't know PartitionAlloc) and crash.
-  # If libcxx_is_shared=false, libc++ is a static library. All libc++ code
-  # will be run inside the client. The above issue will disappear.
-  assert(
-      !is_component_build || (!libcxx_is_shared && !partition_alloc_is_debug),
-      "The allocator shim for the Windows component build needs !libcxx_is_shared && !partition_alloc_is_debug.")
-}
 
 declare_args() {
   # Introduces pointer compression support in PA. These are 4-byte
@@ -298,8 +274,7 @@ declare_args() {
   # internals and is entangled with `//base` s.t. it cannot be used
   # outside of Chromium.
   use_asan_backup_ref_ptr =
-      build_with_chromium && is_asan &&
-      (is_win || is_android || is_linux || is_apple || is_chromeos)
+      build_with_chromium && is_asan && (is_linux || is_apple)
 
   # Use probe-on-destruct unowned ptr detection with ASAN.
   use_raw_ptr_asan_unowned_impl = false
@@ -379,8 +354,8 @@ declare_args() {
 
 declare_args() {
   # Because of address space issue, this feature cannot be enabled on
-  # 32bit OS and iOS, i.e. has_64_bit_pointers && !is_ios
-  move_metadata_outside_gigacage = has_64_bit_pointers && !is_ios
+  # 32bit OS, i.e. has_64_bit_pointers
+  move_metadata_outside_gigacage = has_64_bit_pointers
 }
 
 declare_args() {
@@ -453,8 +428,7 @@ if (!has_memory_tagging) {
 assert(enable_backup_ref_ptr_support || !use_raw_ptr_backup_ref_impl,
        "Can't use RawPtrBackupRefImpl if BRP isn't enabled at all")
 
-assert(!partition_alloc_enable_system_free_fallback || is_android,
-       "System free fallback is only supported on Android")
+assert(!partition_alloc_enable_system_free_fallback)
 
 # enable_backup_ref_ptr_slow_checks can only be used if
 # enable_backup_ref_ptr_support is true.
@@ -536,11 +510,7 @@ assert(build_with_chromium || !use_asan_backup_ref_ptr,
 assert(!use_asan_backup_ref_ptr || use_raw_ptr_hookable_impl,
        "AsanBackupRefPtr requires RawPtrHookableImpl")
 
-# pkeys support is explicitly disabled in all Cronet builds, as some test
-# dependencies that use partition_allocator are compiled in AOSP against a
-# version of glibc that does not include pkeys syscall numbers.
-is_pkeys_available =
-    (is_linux || is_chromeos) && current_cpu == "x64" && !is_cronet_build
+is_pkeys_available = is_linux && current_cpu == "x64"
 declare_args() {
   enable_pkeys = is_pkeys_available
 }
@@ -580,12 +550,7 @@ declare_args() {
 
 declare_args() {
   # Set to true to enable futex priority inheritance.
-  #
-  # Enabled only on 64-bit Android. On 32 bit Android, PI futexes require an
-  # extra level of indirection, so we don't bother enabling it. See:
-  # https://cs.android.com/android/platform/superproject/+/android14-qpr3-release:bionic/libc/bionic/pthread_mutex.cpp;drc=9108f258adad329a537e10461fbd526d5b9ad8bf;l=242
-  enable_partition_lock_priority_inheritance =
-      is_android && (current_cpu == "x64" || current_cpu == "arm64")
+  enable_partition_lock_priority_inheritance = false
 }
 
 declare_args() {
@@ -602,7 +567,7 @@ declare_args() {
   # zygote.
   enable_user_space_zero_segment =
       has_64_bit_pointers && use_partition_alloc_as_malloc &&
-      (is_mac || is_win || is_chromeos || is_linux)
+      (is_mac || is_linux)
 
   # Size of the zero segment in MB. The total size will be at least this value.
   # This is 4GB + 1MB. The 1MB protects from using certain kinds of objects

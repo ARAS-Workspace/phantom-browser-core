@@ -39,10 +39,8 @@
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/paint_vector_icon.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "components/omnibox/browser/vector_icons.h"  // nogncheck
 #include "components/vector_icons/vector_icons.h"     // nogncheck
-#endif
 
 using base::ASCIIToUTF16;
 using testing::_;
@@ -57,11 +55,6 @@ class OmniboxViewTest : public testing::Test {
  public:
   OmniboxViewTest()
       : bookmark_model_(bookmarks::TestBookmarkClient::CreateModel()) {
-    // Register the preference needed by `OmniboxEditModel`.
-    pref_service_ = std::make_unique<TestingPrefServiceSimple>();
-    pref_service_->registry()->RegisterBooleanPref(
-        omnibox::kShowAiModeOmniboxButton, true);
-
     // Create the controller and the view and wire them together.
     auto omnibox_client = std::make_unique<TestOmniboxClient>();
     omnibox_client_ = omnibox_client.get();
@@ -101,11 +94,6 @@ class OmniboxViewTest : public testing::Test {
 class OmniboxViewPopupTest : public testing::Test {
  public:
   OmniboxViewPopupTest() {
-    // Register the preference needed by `OmniboxEditModel`.
-    pref_service_ = std::make_unique<TestingPrefServiceSimple>();
-    pref_service_->registry()->RegisterBooleanPref(
-        omnibox::kShowAiModeOmniboxButton, true);
-
     // Create the controller and the view and wire them together.
     auto omnibox_client = std::make_unique<TestOmniboxClient>();
     omnibox_client_ = omnibox_client.get();
@@ -142,7 +130,6 @@ class OmniboxViewPopupTest : public testing::Test {
 };
 }  // namespace
 
-#if !BUILDFLAG(IS_ANDROID)
 // Tests GetIcon returns the default search icon when the match is a search
 // query.
 TEST_F(OmniboxViewTest, DISABLED_GetIcon_Default) {
@@ -297,7 +284,6 @@ TEST_F(OmniboxViewPopupTest, GetIcon_IconUrl) {
   gfx::test::CheckColors(bitmap.getColor(0, 0),
                          image.GetImage().ToSkBitmap()->getColor(0, 0));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests GetStateChanges correctly determines if text was deleted.
 TEST_F(OmniboxViewTest, GetStateChanges_DeletedText) {

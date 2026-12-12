@@ -133,8 +133,6 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
         return ContextMenuType.kPinnedActionSidePanelShowReadAnything;
       case PinnedToolbarAction.kCopyUrl:
         return ContextMenuType.kPinnedActionCopyUrl;
-      case PinnedToolbarAction.kSendTabToSelf:
-        return ContextMenuType.kPinnedActionSendTabToSelf;
       case PinnedToolbarAction.kTaskManager:
         return ContextMenuType.kPinnedActionTaskManager;
       case PinnedToolbarAction.kDevTools:
@@ -145,16 +143,10 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
         return ContextMenuType.kPinnedActionSidePanelShowContextualTasks;
       case PinnedToolbarAction.kSidePanelShowLens:
         return ContextMenuType.kPinnedActionSidePanelShowLens;
-      case PinnedToolbarAction.kSidePanelShowAboutThisSite:
-        return ContextMenuType.kPinnedActionSidePanelShowAboutThisSite;
       case PinnedToolbarAction.kSidePanelShowCustomizeChrome:
         return ContextMenuType.kPinnedActionSidePanelShowCustomizeChrome;
       case PinnedToolbarAction.kSidePanelShowShoppingInsights:
         return ContextMenuType.kPinnedActionSidePanelShowShoppingInsights;
-      case PinnedToolbarAction.kSidePanelShowMerchantTrust:
-        return ContextMenuType.kPinnedActionSidePanelShowMerchantTrust;
-      case PinnedToolbarAction.kSendSharedTabGroupFeedback:
-        return ContextMenuType.kPinnedActionSendSharedTabGroupFeedback;
       case PinnedToolbarAction.kSidePanelShowComments:
         return ContextMenuType.kPinnedActionSidePanelShowComments;
       case PinnedToolbarAction.kUnspecified:

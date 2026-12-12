@@ -27,7 +27,6 @@
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
-#include "components/lens/lens_features.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -126,19 +125,12 @@ MATCHER(IsChipCollapsed, "Check if the chip is collapsed") {
 class PageActionUiTestBase {
  public:
   PageActionUiTestBase() {
-    // TODO(crbug.com/424806660): These tests should not be reliant on
-    // kLensOverlayOmniboxEntryPoint being enabled, but disabling it causes them
-    // to fail.
     // TODO(crbug.com/482339938): SuggestionChipReordersMultipleActions is
     // failing when kPageActionsPrioritySelector is enabled, since those 2 chips
     // are no longer allowed to show at the same time.
     feature_list_.InitWithFeaturesAndParameters(
-        /*enabled_features=*/
-        {
-            {lens::features::kLensOverlayOmniboxEntryPoint, {}},
-        },
+        /*enabled_features=*/{},
         /*disabled_features=*/{
-            lens::features::kLensOverlay,
             features::kPageActionsPrioritySelector,
         });
   }
@@ -1216,119 +1208,6 @@ struct PageActionPixelTestParams {
     return name;
   }
 };
-
-#if BUILDFLAG(IS_WIN)
-// A flexible, parameterized screenshotting test class to cover any anchored
-// message configuration. Extend the parameter class as needed.
-// These tests run only on Windows, since they are dedicated to screenshot
-// capture; tests that need to cover interactivity must be separate.
-class PageActionAnchoredMessagePixelTest
-    : public AnchoredMessageInteractiveTestBase,
-      public testing::WithParamInterface<PageActionPixelTestParams> {
- public:
-  PageActionAnchoredMessagePixelTest() {
-    os_settings_provider_.SetPreferredColorScheme(GetParam().color_scheme);
-  }
-  ~PageActionAnchoredMessagePixelTest() override = default;
-
-  void SetUpOnMainThread() override {
-    InteractiveBrowserTest::SetUpOnMainThread();
-    if (GetParam().rtl) {
-      base::i18n::SetRTLForTesting(true);
-    }
-  }
-
-  std::optional<AnchoredMessageExpandableContent> GetExpandableContent() const {
-    const int num_items = GetParam().expandable_content_items;
-    if (num_items <= 0) {
-      return std::nullopt;
-    }
-
-    AnchoredMessageExpandableContent content;
-    content.heading = base::ASCIIToUTF16(
-        base::StringPrintf("Will share %d items", num_items));
-    const std::array<std::u16string, 4> kItems = {{
-        u"Site with sample items",
-        u"Another site with more sample items",
-        u"Sample items galore",
-        u"A site that requires elision because it has a distinctly longer"
-        u" description that will almost certainly overflow available space",
-    }};
-    SkBitmap bitmap;
-    bitmap.allocN32Pixels(16, 16);
-    bitmap.eraseColor(SK_ColorRED);
-    for (int i = 0; i < num_items; ++i) {
-      const auto& text = kItems[static_cast<size_t>(i) % kItems.size()];
-      content.items.push_back({ui::ImageModel::FromImageSkia(
-                                   gfx::ImageSkia::CreateFrom1xBitmap(bitmap)),
-                               text});
-    }
-    return content;
-  }
-
-  auto ExpandContentIfPresent() {
-    return If(
-        []() { return GetParam().expandable_content_items > 0; },
-        Then(
-            PressButton(
-                AnchoredMessageBubbleView::kAnchoredMessageExpandButtonId),
-            WaitForDrawerAnimation(),
-            WaitForShow(
-                AnchoredMessageBubbleView::kAnchoredMessageExpandedContentId)));
-  }
-
- private:
-  ui::MockOsSettingsProvider os_settings_provider_;
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    PageActionAnchoredMessagePixelTest,
-    testing::ValuesIn(std::vector<PageActionPixelTestParams>{
-        {},
-        {
-            .expandable_content_items = 4,
-        },
-        {
-            .color_scheme = ui::NativeTheme::PreferredColorScheme::kDark,
-            .expandable_content_items = 4,
-        },
-        {
-            .rtl = true,
-            .expandable_content_items = 4,
-        },
-        // Single item.
-        {
-            .expandable_content_items = 1,
-        },
-        // Multiple items, but not overflowing the expand button.
-        {
-            .expandable_content_items = 3,
-        },
-    }),
-    [](const testing::TestParamInfo<PageActionPixelTestParams>& info) {
-      return info.param.ToString();
-    });
-
-IN_PROC_BROWSER_TEST_P(PageActionAnchoredMessagePixelTest, Screenshots) {
-  RunTestSequence(
-      SetOnIncompatibleAction(OnIncompatibleAction::kSkipTest,
-                              "Screenshots not possible"),
-      Do([this]() {
-        auto menu_model = std::make_unique<ui::SimpleMenuModel>(nullptr);
-        menu_model->AddItem(0, u"Menu Item 1");
-        ShowTestAnchoredMessageWithExpandableContent(u"Anchored with expand",
-                                                     GetExpandableContent(),
-                                                     std::move(menu_model));
-      }),
-      WaitForShow(AnchoredMessageBubbleView::kAnchoredMessageBubbleId),
-      EnsureNotPresent(
-          AnchoredMessageBubbleView::kAnchoredMessageExpandedContentId),
-      ExpandContentIfPresent(),
-      Screenshot(AnchoredMessageBubbleView::kAnchoredMessageBubbleId, "",
-                 "7915728"));
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace
 }  // namespace page_actions

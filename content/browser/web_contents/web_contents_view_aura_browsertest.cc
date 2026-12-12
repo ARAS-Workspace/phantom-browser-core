@@ -365,11 +365,8 @@ class WebContentsViewAuraTest : public ContentBrowserTest {
   std::unique_ptr<RenderFrameSubmissionObserver> frame_observer_;
 };
 
-// Flaky on Windows: http://crbug.com/305722
-// The test frequently times out on Linux, too. See crbug.com/440043.
-// For Fuchsia, see https://crbug.com/1318245.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_FUCHSIA)
+// The test frequently times out on Linux. See crbug.com/440043.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_OverscrollNavigation DISABLED_OverscrollNavigation
 #else
 #define MAYBE_OverscrollNavigation OverscrollNavigation
@@ -379,12 +376,8 @@ IN_PROC_BROWSER_TEST_F(WebContentsViewAuraTest, MAYBE_OverscrollNavigation) {
   TestOverscrollNavigation(false);
 }
 
-// Flaky on Windows (might be related to the above test):
-// http://crbug.com/305722
 // On Linux, the test frequently times out. (See crbug.com/440043).
-// For Fuchsia, see https://crbug.com/1318245.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_OverscrollNavigationWithTouchHandler \
   DISABLED_OverscrollNavigationWithTouchHandler
 #else
@@ -496,11 +489,8 @@ IN_PROC_BROWSER_TEST_F(WebContentsViewAuraTest,
   EXPECT_NE(OVERSCROLL_NONE, overscroll_controller->overscroll_mode());
 }
 
-// Disabled because the test always fails the first time it runs on the Win Aura
-// bots, and usually but not always passes second-try (See crbug.com/179532).
-// Flaky on CrOS, Linux, and Fuchsia as well: https://crbug.com/856079
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_FUCHSIA)
+// Flaky on Linux: https://crbug.com/856079
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_QuickOverscrollDirectionChange \
   DISABLED_QuickOverscrollDirectionChange
 #else
@@ -806,14 +796,9 @@ IN_PROC_BROWSER_TEST_F(WebContentsViewAuraTest, ContentWindowClose) {
   delete web_contents->GetContentNativeView();
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_FUCHSIA)
-// This appears to be flaky in the same was as the other overscroll
-// tests. Enabling for non-Windows platforms.
-// See http://crbug.com/369871.
-// For linux, see http://crbug.com/381294.
-// For ChromeOS, see http://crbug.com/668128.
-// For Fuchsia, see https://crbug.com/1318245.
+#if BUILDFLAG(IS_LINUX)
+// This appears to be flaky in the same was as the other overscroll tests. See
+// http://crbug.com/369871. For linux, see http://crbug.com/381294.
 #define MAYBE_RepeatedQuickOverscrollGestures \
   DISABLED_RepeatedQuickOverscrollGestures
 #else
@@ -923,7 +908,7 @@ IN_PROC_BROWSER_TEST_F(WebContentsViewAuraTest,
 // tests. http://crbug.com/305722
 // TODO(tdresser): Re-enable this once eager GR is back on. See
 // crbug.com/410280.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_OverscrollNavigationTouchThrottling \
   DISABLED_OverscrollNavigationTouchThrottling
 #else
@@ -1218,9 +1203,6 @@ class WebContentsViewAuraTransformTest : public WebContentsViewAuraTest {
  public:
   void SetUpCommandLine(base::CommandLine* cmd) override {
     WebContentsViewAuraTest::SetUpCommandLine(cmd);
-#if BUILDFLAG(IS_WIN)
-    cmd->AppendSwitch(switches::kDisableLegacyIntermediateWindow);
-#endif
   }
 };
 

@@ -18,14 +18,10 @@
 #include "components/device_event_log/device_event_log.h"
 #include "services/device/hid/hid_connection.h"
 
-#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && defined(USE_UDEV)
+#if BUILDFLAG(IS_LINUX) && defined(USE_UDEV)
 #include "services/device/hid/hid_service_linux.h"
 #elif BUILDFLAG(IS_MAC)
 #include "services/device/hid/hid_service_mac.h"
-#elif BUILDFLAG(IS_WIN)
-#include "services/device/hid/hid_service_win.h"
-#elif BUILDFLAG(IS_FUCHSIA)
-#include "services/device/hid/hid_service_fuchsia.h"
 #endif
 
 namespace device {
@@ -41,8 +37,6 @@ std::string PlatformDeviceIdsToString(
     std::string id_string;
 #if BUILDFLAG(IS_MAC)
     id_string = base::StringPrintf("%llu", entry.platform_device_id);
-#elif BUILDFLAG(IS_WIN)
-    id_string = base::StringPrintf("'%ls'", entry.platform_device_id.c_str());
 #else
     id_string = base::StringPrintf("'%s'", entry.platform_device_id.c_str());
 #endif
@@ -66,14 +60,10 @@ constexpr base::TaskTraits HidService::kBlockingTaskTraits;
 
 // static
 std::unique_ptr<HidService> HidService::Create() {
-#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && defined(USE_UDEV)
+#if BUILDFLAG(IS_LINUX) && defined(USE_UDEV)
   return std::make_unique<HidServiceLinux>();
 #elif BUILDFLAG(IS_MAC)
   return std::make_unique<HidServiceMac>();
-#elif BUILDFLAG(IS_WIN)
-  return std::make_unique<HidServiceWin>();
-#elif BUILDFLAG(IS_FUCHSIA)
-  return std::make_unique<HidServiceFuchsia>();
 #else
   return nullptr;
 #endif

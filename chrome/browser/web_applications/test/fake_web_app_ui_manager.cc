@@ -14,7 +14,6 @@
 #include "base/notimplemented.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
-#include "chrome/browser/ui/web_applications/web_app_run_on_os_login_notification.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
@@ -169,25 +168,6 @@ void FakeWebAppUiManager::LaunchWebApp(apps::AppLaunchParams params,
                                     std::move(launch_setting));
   }
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-void FakeWebAppUiManager::MigrateLauncherState(
-    const webapps::AppId& from_app_id,
-    const webapps::AppId& to_app_id,
-    base::OnceClosure callback) {
-  std::move(callback).Run();
-}
-
-void FakeWebAppUiManager::DisplayRunOnOsLoginNotification(
-    const base::flat_map<webapps::AppId,
-                         WebAppUiManager::RoolNotificationBehavior>& apps,
-    base::WeakPtr<Profile> profile) {
-  // Still show the notification so it can be tested using the
-  // NotificationDisplayServiceTester
-  web_app::DisplayRunOnOsLoginNotification(apps, std::move(profile));
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 void FakeWebAppUiManager::NotifyAppRelaunchState(
     const webapps::AppId& placeholder_app_id,

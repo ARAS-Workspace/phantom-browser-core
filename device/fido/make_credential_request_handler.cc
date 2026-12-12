@@ -29,16 +29,6 @@
 #include "device/fido/public/fido_transport_protocol.h"
 #include "device/fido/public/fido_types.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "device/fido/win/authenticator.h"
-#include "device/fido/win/type_conversions.h"
-#include "third_party/microsoft_webauthn/src/webauthn.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "device/fido/cros/authenticator.h"
-#endif
-
 namespace device {
 
 using PINUVDisposition = FidoAuthenticator::PINUVDisposition;
@@ -105,31 +95,9 @@ MakeCredentialStatus IsCandidateAuthenticatorPostTouch(
   if (options.large_blob_support == LargeBlobSupport::kRequired &&
       (!auth_options.large_blob_type ||
        !request.resident_key_required
-#if BUILDFLAG(IS_WIN)
-       // Windows only supports large blobs for cross-platform credentials.
-       || request.authenticator_attachment == AuthenticatorAttachment::kPlatform
-#endif
        )) {
     return MakeCredentialStatus::kAuthenticatorMissingLargeBlob;
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Allow dispatch of UP-only cross-platform requests to the platform
-  // authenticator to ensure backwards compatibility with the legacy
-  // DeviceSecondFactorAuthentication enterprise policy.
-  if (options.authenticator_attachment ==
-          AuthenticatorAttachment::kCrossPlatform &&
-      auth_options.is_platform_device ==
-          AuthenticatorSupportedOptions::PlatformDevice::kYes) {
-    if (options.resident_key == ResidentKeyRequirement::kRequired) {
-      return MakeCredentialStatus::kAuthenticatorMissingResidentKeys;
-    }
-    if (options.user_verification == UserVerificationRequirement::kRequired) {
-      return MakeCredentialStatus::kAuthenticatorMissingUserVerification;
-    }
-    return MakeCredentialStatus::kSuccess;
-  }
-#endif
 
   if (options.resident_key == ResidentKeyRequirement::kRequired &&
       !auth_options.supports_resident_key) {
@@ -382,30 +350,15 @@ MakeCredentialRequestHandler::MakeCredentialRequestHandler(
   base::flat_set<FidoTransportProtocol> allowed_transports =
       GetTransportsAllowedByRP(options_.authenticator_attachment);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Attempt to instantiate the ChromeOS platform authenticator for
-  // power-button-only requests for compatibility with the legacy
-  // DeviceSecondFactorAuthentication policy, if that policy is enabled.
-  if (options_.authenticator_attachment ==
-      AuthenticatorAttachment::kCrossPlatform) {
-    allow_platform_authenticator_for_cross_platform_request_ = true;
-    fido_discovery_factory->set_require_legacy_cros_authenticator(true);
-    allowed_transports.insert(FidoTransportProtocol::kInternal);
-  }
-#endif
-
   auto available_transports =
       base::STLSetIntersection<base::flat_set<FidoTransportProtocol>>(
           supported_transports, allowed_transports);
-  bool consider_enclave = request_.authenticator_attachment !=
-                          AuthenticatorAttachment::kCrossPlatform;
   if (options_.is_passkey_upgrade_request) {
-    consider_enclave = true;
     available_transports = {};
   }
 
   InitDiscoveries(fido_discovery_factory, std::move(additional_discoveries),
-                  std::move(available_transports), consider_enclave);
+                  std::move(available_transports));
   std::string json_string;
   if (!options_.json ||
       !base::JSONWriter::WriteWithOptions(
@@ -726,32 +679,6 @@ void MakeCredentialRequestHandler::HandleResponse(
     return;
   }
 
-#if BUILDFLAG(IS_WIN)
-  if (authenticator->GetType() == AuthenticatorType::kWinNative) {
-    state_ = State::kFinished;
-    if (status != MakeCredentialStatus::kSuccess) {
-      std::move(completion_callback_).Run(status, std::nullopt, authenticator);
-      return;
-    }
-    if (!response ||
-        !ResponseValid(*authenticator, *request, *response, options_)) {
-      FIDO_LOG(ERROR)
-          << "Failing make credential request due to bad response from "
-          << authenticator->GetDisplayName();
-      std::move(completion_callback_)
-          .Run(MakeCredentialStatus::kAuthenticatorResponseInvalid,
-               std::nullopt, authenticator);
-      return;
-    }
-    CancelActiveAuthenticators(authenticator->GetId());
-    ReportMakeCredentialResponseTransport(response->transport_used);
-    response->attestation_should_be_filtered = suppress_attestation_;
-    std::move(completion_callback_)
-        .Run(status, std::move(*response), authenticator);
-    return;
-  }
-#endif
-
   // If we requested UV from an authenticator without uvToken support, UV
   // failed, and the authenticator supports PIN, fall back to that.
   if (request->user_verification != UserVerificationRequirement::kDiscouraged &&
@@ -943,17 +870,6 @@ void MakeCredentialRequestHandler::DispatchRequestWithToken(
 void MakeCredentialRequestHandler::SpecializeRequestForAuthenticator(
     CtapMakeCredentialRequest* request,
     const FidoAuthenticator* authenticator) {
-#if BUILDFLAG(IS_CHROMEOS)
-  if (authenticator->AuthenticatorTransport() ==
-          FidoTransportProtocol::kInternal &&
-      options_.authenticator_attachment ==
-          AuthenticatorAttachment::kCrossPlatform) {
-    request->resident_key_required = false;
-    request->user_verification = UserVerificationRequirement::kDiscouraged;
-    // None of the other options below are applicable.
-    return;
-  }
-#endif
 
   // Only Windows cares about |authenticator_attachment| on the request.
   request->authenticator_attachment = options_.authenticator_attachment;
@@ -968,10 +884,6 @@ void MakeCredentialRequestHandler::SpecializeRequestForAuthenticator(
       // storage space for another credential, and we can obtain UV via client
       // PIN or an internal modality.
       request->resident_key_required =
-#if BUILDFLAG(IS_WIN)
-          // Windows does not yet support rk=preferred.
-          authenticator->GetType() != AuthenticatorType::kWinNative &&
-#endif
           auth_options.supports_resident_key &&
           !authenticator->DiscoverableCredentialStorageFull() &&
           (observer()->SupportsPIN() ||

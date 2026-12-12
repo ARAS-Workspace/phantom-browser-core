@@ -85,12 +85,7 @@ enum : Instruction {
   kHlt0 = 0xd4400000,
 };
 
-#if BUILDFLAG(IS_WIN)
-
-constexpr auto kRequiredBody = std::to_array<Instruction>({kBrkF000, kBrk1});
-constexpr auto kOptionalFooter = std::array<Instruction, 0u>{};
-
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 
 constexpr auto kRequiredBody = std::to_array<Instruction>({kBrk0, kHlt0});
 // Some clangs emit a BRK #1 for __builtin_unreachable(), but some do not, so
@@ -113,12 +108,10 @@ constexpr auto kOptionalFooter = std::array<Instruction, 0u>{};
 // whichever of those functions happens to come first in the library.
 void GetTestFunctionInstructions(std::vector<Instruction>* body) {
   FilePath helper_library_path;
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA)
   // On Android M, DIR_EXE == /system/bin when running base_unittests.
   // On Fuchsia, NativeLibrary understands the native convention that libraries
   // are not colocated with the binary.
   ASSERT_TRUE(PathService::Get(DIR_EXE, &helper_library_path));
-#endif
   helper_library_path = helper_library_path.AppendASCII(
       GetNativeLibraryName("immediate_crash_test_helper"));
   ScopedNativeLibrary helper_library(helper_library_path);

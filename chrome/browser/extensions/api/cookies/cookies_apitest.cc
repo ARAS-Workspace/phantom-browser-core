@@ -6,6 +6,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/api/cookies/cookies_api.h"
 #include "chrome/browser/extensions/extension_apitest.h"
@@ -24,6 +25,7 @@
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/features.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/embedded_test_server/default_handlers.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
@@ -44,19 +46,25 @@ enum class SameSiteCookieSemantics {
 
 }  // namespace
 
-#if !BUILDFLAG(IS_ANDROID)
 // This test cannot be run by a Service Worked-based extension
 // because it uses the Document object.
 IN_PROC_BROWSER_TEST_F(ExtensionApiTest, ReadFromDocument) {
   ASSERT_TRUE(RunExtensionTest("cookies/read_from_doc")) << message_;
 }
-#endif
 
 class CookiesApiTest
     : public ExtensionApiTest,
       public testing::WithParamInterface<SameSiteCookieSemantics> {
  public:
-  CookiesApiTest() = default;
+  CookiesApiTest() {
+    // Phantom binds cookies to the scheme and port that set them by default;
+    // the legacy semantics tests expect unbound cookies.
+    if (!AreSameSiteCookieSemanticsModern()) {
+      cookie_binding_feature_list_.InitWithFeatures(
+          {}, {net::features::kEnablePortBoundCookies,
+               net::features::kEnableSchemeBoundCookies});
+    }
+  }
   ~CookiesApiTest() override = default;
   CookiesApiTest(const CookiesApiTest&) = delete;
   CookiesApiTest& operator=(const CookiesApiTest&) = delete;
@@ -103,6 +111,7 @@ class CookiesApiTest
 
  private:
   mojo::Remote<network::mojom::CookieManager> cookie_manager_remote_;
+  base::test::ScopedFeatureList cookie_binding_feature_list_;
 };
 
 INSTANTIATE_TEST_SUITE_P(All,
@@ -110,13 +119,7 @@ INSTANTIATE_TEST_SUITE_P(All,
                          ::testing::Values(SameSiteCookieSemantics::kLegacy,
                                            SameSiteCookieSemantics::kModern));
 
-// TODO(crbug.com/40839864): Flaky on Windows.
-// TODO(crbug.com/371423073): Flaky on desktop Android.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
-#define MAYBE_Cookies DISABLED_Cookies
-#else
 #define MAYBE_Cookies Cookies
-#endif
 IN_PROC_BROWSER_TEST_P(CookiesApiTest, MAYBE_Cookies) {
   ASSERT_TRUE(RunTest("cookies/api", /*allow_in_incognito=*/false,
                       AreSameSiteCookieSemanticsModern() ? "true" : "false"))
@@ -131,7 +134,6 @@ IN_PROC_BROWSER_TEST_P(CookiesApiTest, CookiesNoPermission) {
   ASSERT_TRUE(RunTest("cookies/no_permission")) << message_;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // TODO(crbug.com/488468448): On Android, crashes without a stack while waiting
 // for the Java layer to asynchronously return the Java window.
 IN_PROC_BROWSER_TEST_P(CookiesApiTest, CookiesEventsSpanningAsync) {
@@ -153,9 +155,7 @@ IN_PROC_BROWSER_TEST_P(CookiesApiTest, CookiesEventsSpanningAsync) {
                       /*allow_in_incognito=*/true))
       << message_;
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID)
 // Android only supports a single primary profile and a single OTR profile.
 IN_PROC_BROWSER_TEST_P(CookiesApiTest, CookiesEventsObservePrimaryOTROnly) {
   // In addition to above, this test makes sure that CookiesEventRouter
@@ -178,7 +178,6 @@ IN_PROC_BROWSER_TEST_P(CookiesApiTest, CookiesEventsObservePrimaryOTROnly) {
     ProfileDestroyer::DestroyOTRProfileWhenAppropriate(second_profile);
   }
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(CookiesApiTest, CookiesEventsSpanning) {
   // We need to initialize an incognito mode window in order have an initialized

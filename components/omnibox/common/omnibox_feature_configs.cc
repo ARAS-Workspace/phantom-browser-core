@@ -12,29 +12,15 @@
 #include "base/strings/string_split.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "components/omnibox/common/omnibox_features.h"
 
 namespace omnibox_feature_configs {
-
-namespace {
-constexpr bool IS_ANDROID = !!BUILDFLAG(IS_ANDROID);
-constexpr bool IS_IOS = !!BUILDFLAG(IS_IOS);
-constexpr bool IS_DESKTOP = !IS_ANDROID && !IS_IOS;
-
-constexpr base::FeatureState DISABLED = base::FEATURE_DISABLED_BY_DEFAULT;
-constexpr base::FeatureState ENABLED = base::FEATURE_ENABLED_BY_DEFAULT;
-
-constexpr base::FeatureState enable_if(bool condition) {
-  return condition ? ENABLED : DISABLED;
-}
-}  // namespace
 
 // TODO(manukh): Enabled by default in m120. Clean up 12/5 when after m121
 //   branch cut.
 // static
 BASE_FEATURE(CalcProvider::kCalcProvider,
              "OmniboxCalcProvider",
-             enable_if(IS_DESKTOP));
+             base::FEATURE_ENABLED_BY_DEFAULT);
 CalcProvider::CalcProvider() {
   enabled = base::FeatureList::IsEnabled(kCalcProvider);
   score =
@@ -44,37 +30,6 @@ CalcProvider::CalcProvider() {
           .Get();
   num_non_calc_inputs =
       base::FeatureParam<int>(&kCalcProvider, "CalcProviderNumNonCalcInputs", 3)
-          .Get();
-}
-
-BASE_FEATURE(AiMode::kAllowAiModeMatches,
-             "AllowAiModeMatches",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-BASE_FEATURE(AiMode::kAiModeEligibility,
-             "kAiModeEligibility",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-AiMode::AiMode() {
-  allow_ai_mode_matches = base::FeatureList::IsEnabled(kAllowAiModeMatches);
-  do_not_dedupe_aim_suggestions =
-      base::FeatureParam<bool>(&kAllowAiModeMatches,
-                               "DoNotDedupeAimSuggestions",
-                               do_not_dedupe_aim_suggestions)
-          .Get();
-
-  do_not_show_historic_aim_suggestions =
-      base::FeatureParam<bool>(&kAllowAiModeMatches,
-                               "DoNotShowHistoricAimSuggestions",
-                               do_not_show_historic_aim_suggestions)
-          .Get();
-
-  check_ai_locale_client_side =
-      base::FeatureParam<bool>(&kAiModeEligibility, "CheckAiLocaleClientSide",
-                               check_ai_locale_client_side)
-          .Get();
-
-  check_ai_eligibility_gws_side =
-      base::FeatureParam<bool>(&kAiModeEligibility, "CheckAiEligibilityGWSSide",
-                               check_ai_eligibility_gws_side)
           .Get();
 }
 
@@ -254,8 +209,7 @@ MiaZPS::MiaZPS() {
 
   suppress_psuggest_backfill_with_mia =
       base::FeatureParam<bool>(&kOmniboxMiaZPS,
-                               "SuppressPsuggestBackfillWithMIA",
-                               enable_if(IS_ANDROID || IS_IOS))
+                               "SuppressPsuggestBackfillWithMIA", false)
           .Get();
 }
 
@@ -341,37 +295,6 @@ Toolbelt::Toolbelt() {
 Toolbelt::Toolbelt(const Toolbelt&) = default;
 Toolbelt& Toolbelt::operator=(const Toolbelt&) = default;
 Toolbelt::~Toolbelt() = default;
-
-DocumentProvider::DocumentProvider() {
-  enabled = base::FeatureList::IsEnabled(omnibox::kDocumentProvider);
-  min_query_length =
-      base::FeatureParam<int>(&omnibox::kDocumentProvider,
-                              "DocumentProviderMinQueryLength", 4)
-          .Get();
-  debounce_delay_ms =
-      base::FeatureParam<int>(&omnibox::kDocumentProvider,
-                              "DocumentProviderDebounceDelayMs", 600)
-          .Get();
-  scope_backoff_to_profile =
-      base::FeatureParam<bool>(&omnibox::kDocumentProvider,
-                               "DocumentProviderScopeBackoffToProfile", false)
-          .Get();
-  backoff_duration = base::FeatureParam<base::TimeDelta>(
-                         &omnibox::kDocumentProvider,
-                         "DocumentProviderBackoffDuration", base::TimeDelta())
-                         .Get();
-  backoff_on_429 =
-      base::FeatureParam<bool>(&omnibox::kDocumentProvider,
-                               "DocumentProviderBackoffOn429", false)
-          .Get();
-}
-
-DocumentProvider::DocumentProvider(const DocumentProvider&) = default;
-DocumentProvider::DocumentProvider(DocumentProvider&&) = default;
-DocumentProvider& DocumentProvider::operator=(const DocumentProvider&) =
-    default;
-DocumentProvider& DocumentProvider::operator=(DocumentProvider&&) = default;
-DocumentProvider::~DocumentProvider() = default;
 
 BASE_FEATURE(AdjustOmniboxIndent::kAdjustOmniboxIndent,
              "AdjustOmniboxIndent",
@@ -642,10 +565,6 @@ BASE_FEATURE(OmniboxUrlSuggestionsOnFocus::kOmniboxUrlSuggestionsOnFocus,
 OmniboxUrlSuggestionsOnFocus::OmniboxUrlSuggestionsOnFocus() {
   const char kMvtScoringParamRecencyFactor_Classic[] = "default";
   enabled = base::FeatureList::IsEnabled(kOmniboxUrlSuggestionsOnFocus);
-  show_recently_closed_tabs =
-      base::FeatureParam<bool>(&kOmniboxUrlSuggestionsOnFocus,
-                               "ShowRecentlyClosedTabs", false)
-          .Get();
   most_visited_recency_window =
       base::FeatureParam<size_t>(&kOmniboxUrlSuggestionsOnFocus,
                                  "OnFocusMostVisitedRecencyWindow", 0)
@@ -685,48 +604,6 @@ OmniboxUrlSuggestionsOnFocus::~OmniboxUrlSuggestionsOnFocus() = default;
 bool OmniboxUrlSuggestionsOnFocus::MostVisitedPrefetchingEnabled() const {
   return enabled && prefetch_most_visited_sites;
 }
-
-BASE_FEATURE(HappinessTrackingSurveyForOmniboxOnFocusZps::
-                 kHappinessTrackingSurveyForOmniboxOnFocusZps,
-             "HappinessTrackingSurveyForOmniboxOnFocusZps",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-HappinessTrackingSurveyForOmniboxOnFocusZps::
-    HappinessTrackingSurveyForOmniboxOnFocusZps() {
-  enabled = base::FeatureList::IsEnabled(
-      kHappinessTrackingSurveyForOmniboxOnFocusZps);
-  focus_threshold =
-      base::FeatureParam<size_t>(&kHappinessTrackingSurveyForOmniboxOnFocusZps,
-                                 "FocusThreshold", 5)
-          .Get();
-  survey_delay =
-      base::FeatureParam<size_t>(&kHappinessTrackingSurveyForOmniboxOnFocusZps,
-                                 "SurveyDelay", 7000)
-          .Get();
-  happiness_trigger_id = base::FeatureParam<std::string>(
-                             &kHappinessTrackingSurveyForOmniboxOnFocusZps,
-                             "HappinessTriggerId", "")
-                             .Get();
-  utility_trigger_id =
-      base::FeatureParam<std::string>(
-          &kHappinessTrackingSurveyForOmniboxOnFocusZps, "UtilityTriggerId", "")
-          .Get();
-}
-
-HappinessTrackingSurveyForOmniboxOnFocusZps::
-    HappinessTrackingSurveyForOmniboxOnFocusZps(
-        const HappinessTrackingSurveyForOmniboxOnFocusZps&) = default;
-HappinessTrackingSurveyForOmniboxOnFocusZps::
-    HappinessTrackingSurveyForOmniboxOnFocusZps(
-        HappinessTrackingSurveyForOmniboxOnFocusZps&&) = default;
-HappinessTrackingSurveyForOmniboxOnFocusZps&
-HappinessTrackingSurveyForOmniboxOnFocusZps::operator=(
-    const HappinessTrackingSurveyForOmniboxOnFocusZps&) = default;
-HappinessTrackingSurveyForOmniboxOnFocusZps&
-HappinessTrackingSurveyForOmniboxOnFocusZps::operator=(
-    HappinessTrackingSurveyForOmniboxOnFocusZps&&) = default;
-
-HappinessTrackingSurveyForOmniboxOnFocusZps::
-    ~HappinessTrackingSurveyForOmniboxOnFocusZps() = default;
 
 BASE_FEATURE(ComposeboxSuggestionLimit::kComposeboxSuggestionLimit,
              "ComposeboxSuggestionLimit",

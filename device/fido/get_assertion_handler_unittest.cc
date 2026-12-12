@@ -24,8 +24,6 @@
 #include "build/build_config.h"
 #include "components/cbor/reader.h"
 #include "components/cbor/values.h"
-#include "device/bluetooth/bluetooth_adapter_factory.h"
-#include "device/bluetooth/test/mock_bluetooth_adapter.h"
 #include "device/fido/authenticator_get_assertion_response.h"
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/ctap_make_credential_request.h"
@@ -48,15 +46,6 @@
 #include "device/fido/virtual_fido_device_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "device/fido/hid/fake_hid_impl_for_testing.h"
-#include "device/fido/win/fake_webauthn_api.h"
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/dbus/u2f/u2f_client.h"
-#endif
 
 namespace device {
 
@@ -119,20 +108,7 @@ using testing::_;
 // MockFidoDevices injected via a FakeFidoDiscoveryFactory.
 class FidoGetAssertionHandlerTest : public ::testing::Test {
  public:
-  void SetUp() override {
-    bluetooth_config_->SetLESupported(true);
-    BluetoothAdapterFactory::SetAdapterForTesting(mock_adapter_);
-
-#if BUILDFLAG(IS_CHROMEOS)
-    chromeos::U2FClient::InitializeFake();
-#endif
-  }
-
   void TearDown() override {
-#if BUILDFLAG(IS_CHROMEOS)
-    task_environment_.RunUntilIdle();
-    chromeos::U2FClient::Shutdown();
-#endif
   }
 
   void ForgeDiscoveries() {
@@ -246,18 +222,12 @@ class FidoGetAssertionHandlerTest : public ::testing::Test {
   base::WeakPtr<test::FakeFidoDiscovery> cable_discovery_;
   base::WeakPtr<test::FakeFidoDiscovery> nfc_discovery_;
   base::WeakPtr<test::FakeFidoDiscovery> platform_discovery_;
-  scoped_refptr<::testing::NiceMock<MockBluetoothAdapter>> mock_adapter_ =
-      base::MakeRefCounted<::testing::NiceMock<MockBluetoothAdapter>>();
   TestGetAssertionRequestFuture get_assertion_future_;
   base::flat_set<FidoTransportProtocol> supported_transports_ = {
       FidoTransportProtocol::kUsbHumanInterfaceDevice,
       FidoTransportProtocol::kInternal,
       FidoTransportProtocol::kNearFieldCommunication,
       FidoTransportProtocol::kHybrid};
-  std::unique_ptr<BluetoothAdapterFactory::GlobalOverrideValues>
-      bluetooth_config_ =
-          BluetoothAdapterFactory::Get()->InitGlobalOverrideValues();
-  FidoRequestHandlerBase::ScopedAlwaysAllowBLECalls always_allow_ble_calls_;
 };
 
 TEST_F(FidoGetAssertionHandlerTest, TransportAvailabilityInfo) {
@@ -834,50 +804,6 @@ TEST_F(FidoGetAssertionHandlerTest,
             std::get<0>(get_assertion_future().Get()));
   EXPECT_TRUE(std::get<1>(get_assertion_future().Get()));
 }
-
-#if BUILDFLAG(IS_WIN)
-
-// Verify that the request handler instantiates a HID device backed
-// FidoDeviceAuthenticator or a WinNativeCrossPlatformAuthenticator, depending
-// on API availability.
-TEST(GetAssertionRequestHandlerWinTest, TestWinUsbDiscovery) {
-  base::test::TaskEnvironment task_environment;
-  for (const bool enable_api : {false, true}) {
-    SCOPED_TRACE(::testing::Message() << "enable_api=" << enable_api);
-    FakeWinWebAuthnApi api;
-    api.set_available(enable_api);
-    api.InjectNonDiscoverableCredential(
-        test_data::kTestGetAssertionCredentialId, test_data::kRelyingPartyId);
-    WinWebAuthnApi::ScopedOverride win_webauthn_api_override(&api);
-
-    // Simulate a connected HID device.
-    ScopedFakeFidoHidManager fake_hid_manager;
-    fake_hid_manager.AddFidoHidDevice("guid");
-
-    TestGetAssertionRequestFuture future;
-    FidoDiscoveryFactory fido_discovery_factory;
-    CtapGetAssertionRequest request(test_data::kRelyingPartyId,
-                                    test_data::kClientDataJson);
-    request.allow_list = {PublicKeyCredentialDescriptor(
-        CredentialType::kPublicKey,
-        base::ToVector(test_data::kTestGetAssertionCredentialId))};
-    auto handler = std::make_unique<GetAssertionRequestHandler>(
-        &fido_discovery_factory,
-        std::vector<std::unique_ptr<FidoDiscoveryBase>>(),
-        base::flat_set<FidoTransportProtocol>(
-            {FidoTransportProtocol::kUsbHumanInterfaceDevice}),
-        std::move(request), CtapGetAssertionOptions(),
-        /*allow_skipping_pin_touch=*/true, future.GetCallback());
-    task_environment.RunUntilIdle();
-
-    EXPECT_EQ(handler->AuthenticatorsForTesting().size(), 1u);
-    EXPECT_EQ(handler->AuthenticatorsForTesting().begin()->second->GetType() ==
-                  AuthenticatorType::kWinNative,
-              enable_api);
-  }
-}
-
-#endif  // BUILDFLAG(IS_WIN)
 
 TEST_F(FidoGetAssertionHandlerTest, CrossDeviceFallbackUrl_Usb) {
   set_supported_transports({FidoTransportProtocol::kUsbHumanInterfaceDevice});

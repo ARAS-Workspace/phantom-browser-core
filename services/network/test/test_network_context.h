@@ -129,10 +129,6 @@ class TestNetworkContext : public mojom::NetworkContext {
   void ClearNetworkErrorLogging(
       mojom::ClearDataFilterPtr filter,
       ClearNetworkErrorLoggingCallback callback) override {}
-  void ClearDomainReliability(
-      mojom::ClearDataFilterPtr filter,
-      DomainReliabilityClearMode mode,
-      ClearDomainReliabilityCallback callback) override {}
   void ClearTrustTokenData(mojom::ClearDataFilterPtr filter,
                            ClearTrustTokenDataCallback callback) override {}
   void ClearTrustTokenSessionOnlyData(
@@ -168,7 +164,6 @@ class TestNetworkContext : public mojom::NetworkContext {
   void SetEnableReferrers(bool enable_referrers) override {}
 #if BUILDFLAG(IS_CT_SUPPORTED)
   void SetCTPolicy(mojom::CTPolicyPtr ct_policy) override {}
-  void SetSCTAuditingMode(mojom::SCTAuditingMode mode) override {}
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
   void CreateUDPSocket(
       mojo::PendingReceiver<mojom::UDPSocket> receiver,
@@ -262,10 +257,6 @@ class TestNetworkContext : public mojom::NetworkContext {
                               const std::string& http_method,
                               const net::NetworkIsolationKey& key,
                               bool include_credentials) override {}
-#if BUILDFLAG(IS_ANDROID)
-  void SetHttpCacheMaxSize(base::ByteSize http_cache_max_size,
-                           bool force_initialization) override {}
-#endif  // BUILDFLAG(IS_ANDROID)
   void VerifyCert(const scoped_refptr<net::X509Certificate>& certificate,
                   const net::HostPortPair& host_port,
                   const std::string& ocsp_result,
@@ -338,12 +329,6 @@ class TestNetworkContext : public mojom::NetworkContext {
   void DeleteDynamicDataForHost(
       const std::string& host,
       DeleteDynamicDataForHostCallback callback) override {}
-  void AddDomainReliabilityContextForTesting(
-      const url::Origin& origin,
-      const GURL& upload_url,
-      AddDomainReliabilityContextForTestingCallback callback) override {}
-  void ForceDomainReliabilityUploadsForTesting(
-      ForceDomainReliabilityUploadsForTestingCallback callback) override {}
   void SetSplitAuthCacheByNetworkAnonymizationKey(
       bool split_auth_cache_by_network_anonymization_key) override {}
   void SaveHttpAuthCacheProxyEntries(
@@ -357,13 +342,6 @@ class TestNetworkContext : public mojom::NetworkContext {
       const net::AuthCredentials& credentials,
       AddAuthCacheEntryCallback callback) override {}
   void SetCorsNonWildcardRequestHeadersSupport(bool value) override {}
-#if BUILDFLAG(IS_CHROMEOS)
-  void LookupProxyAuthCredentials(
-      const net::ProxyServer& proxy_server,
-      const std::string& auth_scheme,
-      const std::string& realm,
-      LookupProxyAuthCredentialsCallback callback) override {}
-#endif
   void SetSharedDictionaryCacheMaxSize(uint64_t cache_max_size) override {}
   void ClearSharedDictionaryCache(
       base::Time start_time,

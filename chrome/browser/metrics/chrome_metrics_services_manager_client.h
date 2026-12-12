@@ -14,10 +14,6 @@
 #include "components/metrics_services_manager/metrics_services_manager_client.h"
 #include "components/variations/synthetic_trial_registry.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/settings/stats_reporting_controller.h"
-#endif
-
 class PrefService;
 
 namespace metrics {
@@ -27,9 +23,6 @@ class MetricsStateManager;
 // Used only for testing.
 namespace internal {
 BASE_DECLARE_FEATURE(kMetricsReportingFeature);
-#if BUILDFLAG(IS_ANDROID)
-BASE_DECLARE_FEATURE(kPostFREFixMetricsReportingFeature);
-#endif  // BUILDFLAG(IS_ANDROID)
 extern const char kRateParamName[];
 }  // namespace internal
 }  // namespace metrics
@@ -57,21 +50,12 @@ class ChromeMetricsServicesManagerClient
   // there was user consent, then metrics and crashes would be reported.
   static bool IsClientInSampleForMetrics();
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
-  // Same as above, but specifically just for crash reporting.
-  static bool IsClientInSampleForCrashes();
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
-
   // Gets the sample rate for in-sample clients. If the sample rate is not
   // defined, returns false, and |rate| is unchanged, otherwise returns true,
   // and |rate| contains the sample rate. If the client isn't in-sample, the
   // sample rate is undefined. It is also undefined for clients that are not
   // eligible for sampling.
   static bool GetSamplingRatePerMille(int* rate);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void OnCrosSettingsCreated();
-#endif
 
   // metrics_services_manager::MetricsServicesManagerClient:
   std::unique_ptr<variations::VariationsService> CreateVariationsService()
@@ -82,10 +66,6 @@ class ChromeMetricsServicesManagerClient
   scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory() override;
   const metrics::EnabledStateProvider& GetEnabledStateProvider() override;
   bool IsOffTheRecordSessionActive() override;
-#if BUILDFLAG(IS_WIN)
-  // On Windows, the client controls whether Crashpad can upload crash reports.
-  void UpdateRunningServices(bool may_record, bool may_upload) override;
-#endif  // BUILDFLAG(IS_WIN)
 
  private:
   // This is defined as a member class to get access to
@@ -108,9 +88,6 @@ class ChromeMetricsServicesManagerClient
   // Weak pointer to the local state prefs store.
   const raw_ptr<PrefService> local_state_;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  base::CallbackListSubscription reporting_setting_subscription_;
-#endif
 };
 
 #endif  // CHROME_BROWSER_METRICS_CHROME_METRICS_SERVICES_MANAGER_CLIENT_H_

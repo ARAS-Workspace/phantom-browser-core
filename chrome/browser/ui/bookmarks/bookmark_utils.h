@@ -38,11 +38,6 @@ class DropTargetEvent;
 namespace chrome {
 
 // Returns the bookmarkable URL for |web_contents|.
-// This is normally the current URL, but when the page is the Instant Extended
-// New Tab Page, the precise current URL may reflect various flags or other
-// implementation details that don't represent data we should store
-// in the bookmark.  In this case we instead return a URL that always
-// means "NTP" instead of the current URL.
 GURL GetURLToBookmark(content::WebContents* web_contents);
 
 // Fills in the URL and title for a bookmark of |web_contents|. If this function
@@ -66,19 +61,8 @@ void UpdateBookmarkBarVisibilityPrefOnUserAction(Profile* profile);
 // When re-parsing this URL, clients should call url_formatter::FixupURL().
 std::u16string FormatBookmarkURLForDisplay(const GURL& url);
 
-// Returns whether the Apps shortcut is enabled. If true, then the visibility
-// of the Apps shortcut should be controllable via an item in the bookmark
-// context menu.
-bool IsAppsShortcutEnabled(Profile* profile);
-
-// Returns true if the Apps shortcut should be displayed in the bookmark bar.
-bool ShouldShowAppsShortcutInBookmarkBar(Profile* profile);
-
 // Returns true if the tab groups should be displayed in the bookmark bar.
 bool ShouldShowTabGroupsInBookmarkBar(Profile* profile);
-
-// Returns true if the reading list should be displayed in the bookmark bar.
-bool ShouldShowReadingListInBookmarkBar(Profile* profile);
 
 // Returns the drag operations for the specified node.
 int GetBookmarkDragOperation(content::BrowserContext* browser_context,

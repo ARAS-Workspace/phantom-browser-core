@@ -15,7 +15,6 @@
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/activity_log/activity_action_constants.h"
 #include "chrome/browser/extensions/activity_log/activity_log_task_runner.h"
@@ -29,8 +28,11 @@
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/content_settings/core/browser/cookie_settings.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_handle.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
+#include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
@@ -44,7 +46,6 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/dom_action_types.h"
 #include "extensions/common/extension_builder.h"
-#include "extensions/common/extension_features.h"
 #include "extensions/common/mojom/host_id.mojom.h"
 #include "extensions/common/mojom/renderer.mojom.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
@@ -96,7 +97,6 @@ class InterceptingRendererStartupHelper : public RendererStartupHelper,
   // mojom::Renderer implementation:
   void ActivateExtension(const std::string& extension_id) override {}
   void SetActivityLoggingEnabled(bool enabled) override {}
-  void SetPolicyActivityLoggingEnabled(bool enabled) override {}
   void LoadExtensions(
       std::vector<mojom::ExtensionLoadedParamsPtr> loaded_extensions) override {
   }
@@ -342,10 +342,16 @@ TEST_F(ActivityLogTest, LogPrerender) {
           .Build();
   ExtensionRegistrar::Get(profile())->AddExtension(extension);
   ActivityLog* activity_log = ActivityLog::GetInstance(profile());
-  EXPECT_TRUE(activity_log->ShouldLog(extension->id(),
-                                      Action::ACTION_CONTENT_SCRIPT, ""));
+  EXPECT_TRUE(activity_log->ShouldLog(extension->id()));
   ASSERT_TRUE(GetDatabaseEnabled());
   GURL url("http://www.google.com");
+
+  // Phantom starts the cookie controls mode at kBlockThirdParty, and the
+  // prefetch manager skips the prefetch while third-party cookies are
+  // blocked. The test switches the profile to the mode that allows them.
+  profile()->GetPrefs()->SetInteger(
+      prefs::kCookieControlsMode,
+      static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
 
   prerender::NoStatePrefetchManager* no_state_prefetch_manager =
       prerender::NoStatePrefetchManagerFactory::GetForBrowserContext(profile());
@@ -379,8 +385,7 @@ TEST_F(ActivityLogTest, ArgUrlExtraction) {
 
   // Submit a DOM API call which should have its URL extracted into the arg_url
   // field.
-  EXPECT_TRUE(activity_log->ShouldLog(kExtensionId, Action::ACTION_DOM_ACCESS,
-                                      "XMLHttpRequest.open"));
+  EXPECT_TRUE(activity_log->ShouldLog(kExtensionId));
   scoped_refptr<Action> action = new Action(kExtensionId,
                                             now,
                                             Action::ACTION_DOM_ACCESS,
@@ -608,93 +613,23 @@ TEST_F(ActivityLogTestWithoutSwitch, TestShouldLog) {
   ExtensionRegistrar::Get(profile())->AddExtension(empty_extension);
   // Since the command line switch for logging isn't enabled and there's no
   // watchdog app active, the activity log shouldn't log anything.
-  EXPECT_FALSE(activity_log->ShouldLog(empty_extension->id(),
-                                       Action::ACTION_API_CALL, "tabs.query"));
+  EXPECT_FALSE(activity_log->ShouldLog(empty_extension->id()));
   const char kAllowlistedExtensionId[] = "eplckmlabaanikjjcgnigddmagoglhmp";
   scoped_refptr<const Extension> activity_log_extension =
       ExtensionBuilder("Test").SetID(kAllowlistedExtensionId).Build();
   ExtensionRegistrar::Get(profile())->AddExtension(activity_log_extension);
   // Loading a watchdog app means the activity log should log other extension
   // activities...
-  EXPECT_TRUE(activity_log->ShouldLog(empty_extension->id(),
-                                      Action::ACTION_API_CALL, "tabs.query"));
+  EXPECT_TRUE(activity_log->ShouldLog(empty_extension->id()));
   // ... but not those of the watchdog app...
-  EXPECT_FALSE(activity_log->ShouldLog(activity_log_extension->id(),
-                                       Action::ACTION_API_CALL, "tabs.query"));
+  EXPECT_FALSE(activity_log->ShouldLog(activity_log_extension->id()));
   // ... or activities from the browser/extensions page, represented by an empty
   // extension ID.
-  EXPECT_FALSE(activity_log->ShouldLog(std::string(), Action::ACTION_API_CALL,
-                                       "tabs.query"));
+  EXPECT_FALSE(activity_log->ShouldLog(std::string()));
   ExtensionRegistrar::Get(profile())->DisableExtension(
       activity_log_extension->id(), {disable_reason::DISABLE_USER_ACTION});
   // Disabling the watchdog app means that we're back to never logging anything.
-  EXPECT_FALSE(activity_log->ShouldLog(empty_extension->id(),
-                                       Action::ACTION_API_CALL, "tabs.query"));
-}
-
-TEST_F(ActivityLogTestWithoutSwitch, TelemetryActivation) {
-  ActivityLog* activity_log = ActivityLog::GetInstance(profile());
-  base::test::ScopedFeatureList feature_list;
-
-  // 1. Initially false.
-  EXPECT_FALSE(activity_log->IsTelemetryLoggingActive());
-
-  // 2. Register callback + Enable flag -> true.
-  feature_list.InitAndEnableFeature(
-      extensions_features::kEnterpriseExtensionDOMActivityTelemetry);
-  activity_log->SetTelemetryLoggingEnabled(
-      true, base::BindRepeating([](scoped_refptr<Action> action) {}));
-  EXPECT_TRUE(activity_log->IsTelemetryLoggingActive());
-
-  // 3. Unregister -> false.
-  activity_log->SetTelemetryLoggingEnabled(false, base::NullCallback());
-  EXPECT_FALSE(activity_log->IsTelemetryLoggingActive());
-
-  // 4. Register with flag OFF -> false.
-  base::test::ScopedFeatureList feature_list2;
-  feature_list2.InitAndDisableFeature(
-      extensions_features::kEnterpriseExtensionDOMActivityTelemetry);
-  activity_log->SetTelemetryLoggingEnabled(
-      true, base::BindRepeating([](scoped_refptr<Action> action) {}));
-  EXPECT_FALSE(activity_log->IsTelemetryLoggingActive());
-  activity_log->SetTelemetryLoggingEnabled(false, base::NullCallback());
-}
-
-TEST_F(ActivityLogTestWithoutSwitch, TelemetryShouldLog) {
-  ActivityLog* activity_log = ActivityLog::GetInstance(profile());
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      extensions_features::kEnterpriseExtensionDOMActivityTelemetry);
-
-  const char kExtensionId[] = "ext-1";
-  EXPECT_FALSE(activity_log->ShouldLog(kExtensionId, Action::ACTION_API_CALL,
-                                       "tabs.query"));
-
-  activity_log->SetTelemetryLoggingEnabled(
-      true, base::BindRepeating([](scoped_refptr<Action> action) {}));
-
-  // 1. DOM access should always be logged.
-  EXPECT_TRUE(activity_log->ShouldLog(kExtensionId, Action::ACTION_DOM_ACCESS,
-                                      "Document.cookie"));
-
-  // 2. High-risk APIs should be logged.
-  EXPECT_TRUE(activity_log->ShouldLog(kExtensionId, Action::ACTION_API_CALL,
-                                      "scripting.executeScript"));
-
-  // 3. Low-risk APIs and Content Scripts should be dropped.
-  EXPECT_FALSE(activity_log->ShouldLog(
-      kExtensionId, Action::ACTION_CONTENT_SCRIPT, std::string()));
-  EXPECT_FALSE(activity_log->ShouldLog(kExtensionId, Action::ACTION_API_CALL,
-                                       "storage.get"));
-  EXPECT_FALSE(activity_log->ShouldLog(kExtensionId, Action::ACTION_API_EVENT,
-                                       "tabs.onUpdated"));
-
-  // Verify database is NOT enabled.
-  EXPECT_FALSE(GetDatabaseEnabled());
-
-  activity_log->SetTelemetryLoggingEnabled(false, base::NullCallback());
-  EXPECT_FALSE(activity_log->ShouldLog(kExtensionId, Action::ACTION_API_CALL,
-                                       "scripting.executeScript"));
+  EXPECT_FALSE(activity_log->ShouldLog(empty_extension->id()));
 }
 
 }  // namespace extensions

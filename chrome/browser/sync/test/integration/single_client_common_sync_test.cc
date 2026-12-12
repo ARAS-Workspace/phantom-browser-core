@@ -18,15 +18,11 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
-#include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/account_bookmark_sync_service_factory.h"
 #include "chrome/browser/sync/local_or_syncable_bookmark_sync_service_factory.h"
-#include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/sync/test/integration/bookmarks_helper.h"
 #include "chrome/browser/sync/test/integration/committed_all_nudged_changes_checker.h"
-#include "chrome/browser/sync/test/integration/reading_list_helper.h"
-#include "chrome/browser/sync/test/integration/send_tab_to_self_helper.h"
 #include "chrome/browser/sync/test/integration/sync_integration_test_util.h"
 #include "chrome/browser/sync/test/integration/sync_service_impl_harness.h"
 #include "chrome/browser/sync/test/integration/sync_test.h"
@@ -39,9 +35,6 @@
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
-#include "components/reading_list/core/dual_reading_list_model.h"
-#include "components/reading_list/core/mock_reading_list_model_observer.h"
-#include "components/reading_list/core/reading_list_model.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -70,14 +63,12 @@ using testing::ElementsAre;
 
 namespace {
 
-#if !BUILDFLAG(IS_ANDROID)
 std::unique_ptr<syncer::LoopbackServerEntity> CreateTombstone(
     syncer::DataType data_type,
     std::string_view client_tag) {
   return syncer::PersistentTombstoneEntity::CreateNewForTest(
       data_type, std::string(client_tag));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 base::FilePath GetTestFilePathForCacheGuid() {
   base::FilePath user_data_path;
@@ -161,8 +152,6 @@ INSTANTIATE_TEST_SUITE_P(,
                          GetSyncTestModes(),
                          testing::PrintToStringParamName());
 
-// Android doesn't currently support PRE_ tests, see crbug.com/40145099.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientCommonSyncTest,
                        PRE_ShouldNotIssueGetUpdatesOnBrowserRestart) {
   ASSERT_TRUE(SetupSync());
@@ -202,10 +191,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientCommonSyncTest,
           .empty())
       << "Updated data types: " << get_updates_observer.GetUpdatedTypes();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// ChromeOS doesn't support primary account signout.
-#if !BUILDFLAG(IS_CHROMEOS)
 
 // Note: See also SyncErrorTest.ClientDataObsoleteTest, which ensures the cache
 // GUID does *not* get reused if the client's data needs to be reset.
@@ -284,8 +269,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientCommonSyncTest,
   }
 }
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 // Regression test for crbug.com/40624424 that verifies the cache GUID is not
 // reset upon restart of the browser.
 IN_PROC_BROWSER_TEST_P(SingleClientCommonSyncTest, PRE_ReusesSameCacheGuid) {
@@ -297,13 +280,10 @@ IN_PROC_BROWSER_TEST_P(SingleClientCommonSyncTest, PRE_ReusesSameCacheGuid) {
   ASSERT_EQ(syncer::SyncService::TransportState::ACTIVE,
             GetSyncService(0)->GetTransportState());
 
-  // On ChromeOS, IsInitialSyncFeatureSetupComplete() is always true.
-#if !BUILDFLAG(IS_CHROMEOS)
   ASSERT_FALSE(GetSyncService(0)
                    ->GetUserSettings()
                    ->IsInitialSyncFeatureSetupComplete());
   ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   syncer::SyncTransportDataPrefs transport_data_prefs(
       GetProfile(0)->GetPrefs(),
@@ -330,13 +310,10 @@ IN_PROC_BROWSER_TEST_P(SingleClientCommonSyncTest, ReusesSameCacheGuid) {
   ASSERT_EQ(syncer::SyncService::TransportState::ACTIVE,
             GetSyncService(0)->GetTransportState());
 
-  // On ChromeOS, IsInitialSyncFeatureSetupComplete() is always true.
-#if !BUILDFLAG(IS_CHROMEOS)
   ASSERT_FALSE(GetSyncService(0)
                    ->GetUserSettings()
                    ->IsInitialSyncFeatureSetupComplete());
   ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   syncer::SyncTransportDataPrefs transport_data_prefs(
       GetProfile(0)->GetPrefs(),
@@ -353,7 +330,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientCommonSyncTest, ReusesSameCacheGuid) {
 }
 
 // TODO(crbug.com/542347163): Re-enable test.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_ShouldCrashAwaitQuiescenceForE2ETest \
   DISABLED_ShouldCrashAwaitQuiescenceForE2ETest
 #else
@@ -372,7 +349,6 @@ IN_PROC_BROWSER_TEST_P(
 class SingleClientGetUnsyncedTypesTest : public SyncTest {
  public:
   SingleClientGetUnsyncedTypesTest() : SyncTest(SINGLE_CLIENT) {
-#if !BUILDFLAG(IS_ANDROID)
     // These features are required to enable THEMES and BOOKMARK in transport
     // mode.
     feature_list_.InitWithFeatures(
@@ -380,7 +356,6 @@ class SingleClientGetUnsyncedTypesTest : public SyncTest {
          syncer::kSeparateLocalAndAccountThemes,
          switches::kSyncEnableBookmarksInTransportMode},
         {});
-#endif  // !BUILDFLAG(IS_ANDROID)
   }
 
   // Unsynced data is only valid with sync transport.
@@ -404,7 +379,6 @@ IN_PROC_BROWSER_TEST_F(SingleClientGetUnsyncedTypesTest,
                        MAYBE_ShouldGetTypesWithUnsyncedDataFromSyncService) {
   ASSERT_TRUE(SetupSync());
 
-#if !BUILDFLAG(IS_ANDROID)
   // Note: Depending on the state of feature flags (specifically
   // kReplaceSyncPromosWithSignInPromos), Bookmarks may or may not be considered
   // selected by default.
@@ -415,7 +389,6 @@ IN_PROC_BROWSER_TEST_F(SingleClientGetUnsyncedTypesTest,
   const GaiaId gaia_id = GetSyncService(0)->GetSyncAccountInfoForPrefs().gaia;
   prefs.SetBookmarksExplicitBrowserSignin(gaia_id, true);
   ASSERT_TRUE(prefs.GetBookmarksExplicitBrowserSignin(gaia_id));
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
   ASSERT_TRUE(GetSyncService(0)->GetActiveDataTypes().Has(syncer::BOOKMARKS));
@@ -456,9 +429,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientGetUnsyncedTypesTest,
                    .contains(syncer::BOOKMARKS));
 }
 
-// The following test uses THEMES for testing, however, THEMES data type is not
-// on Android.
-#if !BUILDFLAG(IS_ANDROID)
+// The following test uses THEMES for testing.
 IN_PROC_BROWSER_TEST_F(SingleClientGetUnsyncedTypesTest, HttpError) {
   ASSERT_TRUE(SetupSync());
 
@@ -494,11 +465,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientGetUnsyncedTypesTest, HttpError) {
                    ->GetTypesWithUnsyncedDataAndWait({syncer::THEMES})
                    .contains(syncer::THEMES));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// Android currently doesn't support some methods used in this test, see
-// crbug.com/40871747.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(SingleClientGetUnsyncedTypesTest, SignInPendingState) {
   base::HistogramTester histograms;
 
@@ -541,10 +508,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientGetUnsyncedTypesTest, SignInPendingState) {
       "Sync.DataTypeNumUnsyncedEntitiesOnReauthFromPendingState.THEME",
       /*sample=*/1, /*expected_bucket_count=*/1);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// Android doesn't currently support PRE_ tests, see crbug.com/40145099.
-#if !BUILDFLAG(IS_ANDROID)
 class SingleClientFeatureToTransportSyncTest : public SyncTest {
  public:
   SingleClientFeatureToTransportSyncTest() : SyncTest(SINGLE_CLIENT) {
@@ -580,49 +544,22 @@ class SingleClientFeatureToTransportSyncTest : public SyncTest {
     SyncTest::OnProfileCreationStarted(profile);
   }
 
-  bool SetupClients() override {
-    if (!SyncTest::SetupClients()) {
-      return false;
-    }
-
-    reading_list_helper::WaitForReadingListModelLoaded(reading_list_model());
-    return true;
-  }
-
   SyncTest::SetupSyncMode GetSetupSyncMode() const override {
     return SetupSyncMode::kSyncTheFeature;
   }
 
-  reading_list::DualReadingListModel* reading_list_model() {
-    return static_cast<reading_list::DualReadingListModel*>(
-        ReadingListModelFactory::GetForBrowserContext(GetProfile(0)));
-  }
-
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-
- protected:
-  const GURL kUrl{"https://url.com/"};
 };
 
 IN_PROC_BROWSER_TEST_F(SingleClientFeatureToTransportSyncTest,
                        PRE_ShouldFixBadMetadata) {
-  fake_server_->InjectEntity(
-      reading_list_helper::CreateTestReadingListEntity(kUrl, "Title"));
-
   ASSERT_TRUE(SetupSync());
   ASSERT_TRUE(GetSyncService(0)->IsSyncFeatureActive());
 
-  // The ReadingList entry is in the local-or-syncable model.
-  ASSERT_EQ(reading_list_model()->size(), 1ul);
-  ASSERT_EQ(reading_list_model()->GetStorageStateForURLForTesting(kUrl),
-            reading_list::DualReadingListModel::StorageStateForTesting::
-                kExistsInLocalOrSyncableModelOnly);
-  // Note: Sync metadata now exists in the local-or-syncable model.
-
-  // Similarly for bookmarks: Even though no actual bookmarks were downloaded,
-  // the local-or-syncable model is now tracking metadata. (Depending on feature
-  // flags, the account model may or may not exist.)
+  // Even though no actual bookmarks were downloaded, the local-or-syncable
+  // bookmark model is now tracking metadata. (Depending on feature flags, the
+  // account model may or may not exist.)
   ASSERT_TRUE(
       LocalOrSyncableBookmarkSyncServiceFactory::GetForProfile(GetProfile(0))
           ->IsTrackingMetadata());
@@ -642,19 +579,9 @@ IN_PROC_BROWSER_TEST_F(SingleClientFeatureToTransportSyncTest,
   ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
   ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
 
-  ASSERT_EQ(reading_list_model()->size(), 1ul);
-
-  // Verify that the URL is marked as needing upload. Most importantly, this
-  // call would CHECK-crash if both models were tracking metadata, so this
-  // serves as verification that the Sync-the-feature mode metadata was cleaned
-  // up.
-  const base::flat_set<GURL> urls_to_upload =
-      reading_list_model()->GetKeysThatNeedUploadToSyncServer();
-  EXPECT_FALSE(urls_to_upload.empty());
-
-  // Similarly for bookmarks: The local-or-syncable model's metadata should have
-  // been cleared. (The account model may or may not be active and tracking
-  // metadata now, depending on feature flags.)
+  // The local-or-syncable bookmark model's metadata should have been cleared.
+  // (The account model may or may not be active and tracking metadata now,
+  // depending on feature flags.)
   EXPECT_FALSE(
       LocalOrSyncableBookmarkSyncServiceFactory::GetForProfile(GetProfile(0))
           ->IsTrackingMetadata());
@@ -664,12 +591,6 @@ IN_PROC_BROWSER_TEST_F(SingleClientFeatureToTransportSyncTest,
   histograms.ExpectBucketCount(
       "Sync.ClearMetadataWhileStopped",
       syncer::DataTypeHistogramValue(syncer::BOOKMARKS), 1);
-  histograms.ExpectBucketCount(
-      "Sync.ClearMetadataWhileStopped",
-      syncer::DataTypeHistogramValue(syncer::PASSWORDS), 1);
-  histograms.ExpectBucketCount(
-      "Sync.ClearMetadataWhileStopped",
-      syncer::DataTypeHistogramValue(syncer::READING_LIST), 1);
   histograms.ExpectBucketCount(
       "Sync.ClearMetadataWhileStopped",
       syncer::DataTypeHistogramValue(syncer::AUTOFILL_WALLET_DATA), 1);
@@ -698,7 +619,6 @@ IN_PROC_BROWSER_TEST_F(SingleClientFeatureToTransportSyncTest,
           ? 0
           : 1);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class SingleClientPolicySyncTest
     : public SyncTest,
@@ -747,7 +667,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientPolicySyncTest,
   ASSERT_TRUE(SetupSync());
 
   ASSERT_TRUE(GetSyncService(0)->GetActiveDataTypes().Has(
-      syncer::DataType::SEND_TAB_TO_SELF));
+      syncer::DataType::DEVICE_INFO));
   ASSERT_TRUE(
       GetSyncService(0)->GetActiveDataTypes().Has(syncer::DataType::BOOKMARKS));
 
@@ -772,17 +692,16 @@ IN_PROC_BROWSER_TEST_P(SingleClientPolicySyncTest,
       GetSyncService(0)->GetActiveDataTypes().Has(syncer::DataType::BOOKMARKS));
 
   // Wait for some other data type to become active again.
-  ASSERT_TRUE(send_tab_to_self_helper::SendTabToSelfActiveChecker(
-                  SendTabToSelfSyncServiceFactory::GetForProfile(GetProfile(0)))
-                  .Wait());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return GetSyncService(0)->GetActiveDataTypes().Has(
+        syncer::DataType::DEVICE_INFO);
+  }));
   // The policy-disabled type should still be inactive.
   EXPECT_FALSE(
       GetSyncService(0)->GetActiveDataTypes().Has(syncer::DataType::BOOKMARKS));
 }
 
 // Regression test for crbug.com/415728693.
-// EnterSyncPausedStateForPrimaryAccount() is not supported on Android.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientPolicySyncTest,
                        ApplySyncDisabledPolicyWhileSyncPaused) {
   ASSERT_TRUE(SetupSync());
@@ -814,17 +733,14 @@ IN_PROC_BROWSER_TEST_P(SingleClientPolicySyncTest,
                                            syncer::PRIORITY_PREFERENCES),
             syncer::UploadState::NOT_ACTIVE);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class SingleClientOldProgressMarkerSyncTest : public SyncTest {
  public:
   SingleClientOldProgressMarkerSyncTest() : SyncTest(SINGLE_CLIENT) {
     features_.InitWithFeatures(
         /*enabled_features=*/{syncer::kReplaceSyncPromosWithSignInPromos,
-#if !BUILDFLAG(IS_ANDROID)
                               syncer::
                                   kReadingListEnableSyncTransportModeUponSignIn,
-#endif  // !BUILDFLAG(IS_ANDROID)
                               switches::kSyncEnableBookmarksInTransportMode},
         /*disabled_features=*/{});
   }
@@ -852,15 +768,8 @@ class SingleClientOldProgressMarkerSyncTest : public SyncTest {
   const GURL kBookmarkUrl1 = GURL("https://example1.com");
   const GURL kBookmarkUrl2 = GURL("https://example2.com");
   const GURL kBookmarkUrl3 = GURL("https://example3.com");
-  const GURL kReadingListUrl1 = GURL("https://readme1.com/");
-  const GURL kReadingListUrl2 = GURL("https://readme2.com/");
-  const GURL kReadingListUrl3 = GURL("https://readme3.com/");
 };
 
-// TODO(crbug.com/465115079): Enable on Android once PRE_ tests are fully
-// supported (currently flakily fails with "Installing ParallelExecutionFence is
-// slow", pointing to tasks posted from sync_scheduler_impl.cc).
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(SingleClientOldProgressMarkerSyncTest,
                        PRE_OldProgressMarker) {
   ASSERT_TRUE(SetupSyncWithMode(SetupSyncMode::kSyncTransportOnly));
@@ -874,25 +783,10 @@ IN_PROC_BROWSER_TEST_F(SingleClientOldProgressMarkerSyncTest,
   bookmark_model->AddURL(bookmark_model->account_bookmark_bar_node(), 0,
                          kBookmarkTitle2, kBookmarkUrl2);
 
-  // Add two reading list entries.
-  ReadingListModel* reading_list_model =
-      ReadingListModelFactory::GetForBrowserContext(GetProfile(0));
-  reading_list_model->AddOrReplaceEntry(kReadingListUrl1, "title1",
-                                        reading_list::ADDED_VIA_CURRENT_APP,
-                                        /*estimated_read_time=*/std::nullopt,
-                                        /*creation_time=*/std::nullopt);
-  reading_list_model->AddOrReplaceEntry(kReadingListUrl2, "title2",
-                                        reading_list::ADDED_VIA_CURRENT_APP,
-                                        /*estimated_read_time=*/std::nullopt,
-                                        /*creation_time=*/std::nullopt);
-
   // Wait for everything to arrive on the server.
   bookmarks_helper::ServerBookmarksEqualityChecker(
       {{kBookmarkTitle1, kBookmarkUrl1}, {kBookmarkTitle2, kBookmarkUrl2}},
       /*cryptographer=*/nullptr)
-      .Wait();
-  reading_list_helper::ServerReadingListURLsEqualityChecker(
-      {kReadingListUrl1, kReadingListUrl2})
       .Wait();
 
   // Pretend that the last poll happened long ago, so that after restart, a poll
@@ -912,19 +806,11 @@ IN_PROC_BROWSER_TEST_F(SingleClientOldProgressMarkerSyncTest,
       CreateTombstone(syncer::BOOKMARKS, kBookmarkUuid1.AsLowercaseString()));
   GetFakeServer()->InjectEntity(bookmarks_helper::CreateBookmarkServerEntity(
       kBookmarkTitle3, kBookmarkUrl3));
-  // Same for the reading list entries: The first gets deleted, and a third gets
-  // added.
-  GetFakeServer()->InjectEntity(
-      CreateTombstone(syncer::READING_LIST, kReadingListUrl1.spec()));
-  GetFakeServer()->InjectEntity(
-      reading_list_helper::CreateTestReadingListEntity(kReadingListUrl3,
-                                                       "new title"));
 
   // The client is offline for so long that its progress markers are no longer
   // usable. This means the server will send a full update, with a "clear all"
   // GC directive, instead of a regular incremental update.
   GetFakeServer()->SetRejectOldProgressMarkerForType(syncer::BOOKMARKS);
-  GetFakeServer()->SetRejectOldProgressMarkerForType(syncer::READING_LIST);
 
   base::HistogramTester histograms;
 
@@ -939,12 +825,6 @@ IN_PROC_BROWSER_TEST_F(SingleClientOldProgressMarkerSyncTest,
   bookmarks_helper::BookmarksUrlChecker(0, kBookmarkUrl2, 1).Wait();
   bookmarks_helper::BookmarksUrlChecker(0, kBookmarkUrl3, 1).Wait();
 
-  ReadingListModel* reading_list_model =
-      ReadingListModelFactory::GetForBrowserContext(GetProfile(0));
-  reading_list_helper::LocalReadingListURLsEqualityChecker(
-      reading_list_model, {kReadingListUrl2, kReadingListUrl3})
-      .Wait();
-
   // Verify via histograms that the server indeed sent a full update, not an
   // incremental one - in particular, that it did not send any tombstones. Note
   // that the DataTypeEntityChange histograms are recorded at a low level (in
@@ -958,11 +838,6 @@ IN_PROC_BROWSER_TEST_F(SingleClientOldProgressMarkerSyncTest,
   EXPECT_THAT(histograms.GetAllSamples("Sync.DataTypeEntityChange.BOOKMARK"),
               ElementsAre(base::Bucket(
                   syncer::DataTypeEntityChange::kRemoteNonInitialUpdate, 6)));
-  EXPECT_THAT(
-      histograms.GetAllSamples("Sync.DataTypeEntityChange.READING_LIST"),
-      ElementsAre(base::Bucket(
-          syncer::DataTypeEntityChange::kRemoteNonInitialUpdate, 2)));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace

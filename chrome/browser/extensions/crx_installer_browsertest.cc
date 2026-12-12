@@ -29,7 +29,6 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/download/download_crx_util.h"
 #include "chrome/browser/extensions/extension_browser_test_util.h"
@@ -50,7 +49,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/render_view_host.h"
@@ -66,7 +64,6 @@
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/extension_util.h"
-#include "extensions/browser/fake_safe_browsing_database_manager.h"
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
 #include "extensions/browser/install/crx_install_error.h"
 #include "extensions/browser/install/sandboxed_unpacker_failure_reason.h"
@@ -75,7 +72,6 @@
 #include "extensions/browser/permissions/scripting_permissions_modifier.h"
 #include "extensions/browser/permissions_manager.h"
 #include "extensions/browser/renderer_startup_helper.h"
-#include "extensions/browser/scoped_database_manager_for_test.h"
 #include "extensions/browser/test_extension_registry_observer.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
@@ -91,12 +87,6 @@
 #include "extensions/test/test_extension_dir.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/l10n/l10n_util.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chrome/browser/ash/test/kiosk_app_logged_in_browser_test_mixin.h"
-#include "chrome/browser/extensions/extension_assets_manager_chromeos.h"
-#endif
 
 namespace extensions {
 
@@ -670,30 +660,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest,
   ASSERT_EQ("3.0", extension->version().GetString());
 }
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest, Blocklist) {
-  scoped_refptr<FakeSafeBrowsingDatabaseManager> blocklist_db(
-      new FakeSafeBrowsingDatabaseManager(true));
-  ScopedDatabaseManagerForTest scoped_blocklist_db(blocklist_db);
-
-  const extensions::ExtensionId extension_id =
-      "gllekhaobjnhgeagipipnkpmmmpchacm";
-  blocklist_db->SetUnsafe(extension_id);
-
-  base::FilePath crx_path = test_data_dir_.AppendASCII("theme_hidpi_crx")
-                                .AppendASCII("theme_hidpi.crx");
-  EXPECT_FALSE(InstallExtension(crx_path, 0));
-
-  auto installation_failure =
-      InstallStageTrackerFactory::GetForBrowserContext(profile())->Get(
-          extension_id);
-  EXPECT_EQ(InstallStageTracker::FailureReason::CRX_INSTALL_ERROR_DECLINED,
-            installation_failure.failure_reason);
-  EXPECT_EQ(CrxInstallErrorDetail::EXTENSION_IS_BLOCKLISTED,
-            installation_failure.install_error_detail);
-}
-#endif
-
 // Tests that extension disable reasons are properly updated after a delayed
 // extension update is finalized.
 // Regression test for crbug.com/474530434
@@ -1193,57 +1159,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest,
             *installation_failure.install_error_detail);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest, KioskOnlyUninstallableTest) {
-  base::ScopedAllowBlockingForTesting allow_io;
-  // Expect kiosk_only extensions are not allowed outside kiosk.
-  base::FilePath crx_path = test_data_dir_.AppendASCII("kiosk/kiosk_only.crx");
-  EXPECT_FALSE(InstallExtension(crx_path, 0));
-}
-
-class ExtensionCrxInstallerKioskTest
-    : public InProcessBrowserTestMixinHostSupport<ExtensionCrxInstallerTest> {
- public:
-  ExtensionCrxInstallerKioskTest() { set_chromeos_user_ = false; }
-
- private:
-  ash::KioskAppLoggedInBrowserTestMixin kiosk_mixin_{&mixin_host_,
-                                                     "kiosk-account"};
-};
-
-IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerKioskTest, InstallTest) {
-  base::FilePath crx_path = test_data_dir_.AppendASCII("kiosk/kiosk_only.crx");
-  EXPECT_TRUE(InstallExtension(crx_path, 1));
-  LOG(INFO) << "Extension installed in simulated kiosk mode.";
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest, InstallToSharedLocation) {
-  base::ScopedAllowBlockingForTesting allow_io;
-  base::CommandLine::ForCurrentProcess()->AppendSwitch(
-      ash::switches::kEnableExtensionAssetsSharing);
-  base::ScopedTempDir cache_dir;
-  ASSERT_TRUE(cache_dir.CreateUniqueTempDir());
-  ExtensionAssetsManagerChromeOS::SetSharedInstallDirForTesting(
-      cache_dir.GetPath());
-
-  base::FilePath crx_path = test_data_dir_.AppendASCII("crx_installer/v1.crx");
-  const Extension* extension =
-      InstallExtension(crx_path, 1, mojom::ManifestLocation::kExternalPref);
-  base::FilePath extension_path = extension->path();
-  EXPECT_TRUE(cache_dir.GetPath().IsParent(extension_path));
-  EXPECT_TRUE(base::PathExists(extension_path));
-
-  extensions::ExtensionId extension_id = extension->id();
-  UninstallExtension(extension_id);
-  ExtensionRegistry* registry = ExtensionRegistry::Get(profile());
-  EXPECT_FALSE(registry->enabled_extensions().GetByID(extension_id));
-
-  content::RunAllTasksUntilIdle();
-
-  EXPECT_FALSE(base::PathExists(extension_path));
-}
-#endif
-
 IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest, DoNotSync) {
   scoped_refptr<CrxInstaller> crx_installer(
       CrxInstaller::CreateSilent(profile()));
@@ -1361,7 +1276,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest, InstallDuringShutdown) {
 }
 #endif  // !defined(LEAK_SANITIZER)
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest,
                        InstallFailsDuringProfileShutdown) {
   // Setup: artificially trigger the async destruction path in ProfileDestroyer
@@ -1421,7 +1335,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionCrxInstallerTest,
 
   ASSERT_FALSE(weak_profile);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Tests that the Extensions.ExtensionInstalled.NewFromWebstore histogram is
 // only emitted when a new extension from the webstore is installed. If any

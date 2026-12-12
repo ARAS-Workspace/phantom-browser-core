@@ -7,7 +7,6 @@
 #include "base/check_deref.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_promo_util.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -26,9 +25,7 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/views/profiles/profile_menu_view.h"
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 ProfileMenuCoordinator::~ProfileMenuCoordinator() {
   // Ensure the ProfileMenuCoordinator does not outlive its associated bubble
@@ -38,8 +35,7 @@ ProfileMenuCoordinator::~ProfileMenuCoordinator() {
   }
 }
 
-void ProfileMenuCoordinator::Show(bool is_source_accelerator,
-                                  bool from_avatar_promo) {
+void ProfileMenuCoordinator::Show(bool is_source_accelerator) {
   // TODO(crbug.com/425953501): Update this code.
   auto avatar_toolbar_button = GetAvatarToolbarButton();
 
@@ -49,59 +45,21 @@ void ProfileMenuCoordinator::Show(bool is_source_accelerator,
     return;
   }
 
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  signin::ComputeProfileMenuAvatarButtonPromoInfo(
-      *GetProfile(),
-      base::BindOnce(&ProfileMenuCoordinator::ShowWithPromoResults,
-                     weak_pointer_factory_.GetWeakPtr(), is_source_accelerator,
-                     from_avatar_promo));
-#else
-  ShowWithPromoResults(is_source_accelerator, from_avatar_promo);
-#endif
-}
-
-void ProfileMenuCoordinator::ShowWithPromoResults(
-    bool is_source_accelerator,
-    bool from_avatar_promo
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-    ,
-    signin::ProfileMenuAvatarButtonPromoInfo promo_info
-#endif
-) {
-  // Results are asynchronous, which can cause the menu to be already shown
-  // before receiving them. If this happens, ignore the second request as the
-  // menu is already shown.
-  if (IsShowing()) {
-    return;
-  }
-
   signin_ui_util::RecordProfileMenuViewShown(GetProfile());
   // Close any existing IPH bubble for the profile menu.
   BrowserUserEducationInterface::From(GetBrowser())
       ->NotifyFeaturePromoFeatureUsed(
           feature_engagement::kIPHProfileSwitchFeature,
           FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  BrowserUserEducationInterface::From(GetBrowser())
-      ->NotifyFeaturePromoFeatureUsed(
-          feature_engagement::kIPHSupervisedUserProfileSigninFeature,
-          FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
-#endif
 
-  auto avatar_toolbar_button = GetAvatarToolbarButton();
   std::unique_ptr<ProfileMenuViewBase> bubble;
   const bool is_incognito = GetProfile()->IsIncognitoProfile();
   if (is_incognito) {
     bubble = std::make_unique<IncognitoMenuView>(avatar_toolbar_button,
                                                  &browser_.get());
   } else {
-#if BUILDFLAG(IS_CHROMEOS)
-    // Note: on Ash, only incognito windows have a profile menu.
-    NOTREACHED() << "The profile menu is not implemented on Ash.";
-#else
-    bubble = std::make_unique<ProfileMenuView>(
-        avatar_toolbar_button, &browser_.get(), promo_info, from_avatar_promo);
-#endif  // BUILDFLAG(IS_CHROMEOS)
+    bubble = std::make_unique<ProfileMenuView>(avatar_toolbar_button,
+                                               &browser_.get());
   }
   bubble->SetProperty(views::kElementIdentifierKey,
                       kToolbarAvatarBubbleElementId);

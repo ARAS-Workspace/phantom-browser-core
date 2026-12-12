@@ -4,17 +4,11 @@
 
 import("//components/signin/features.gni")
 
-if (is_android) {
-  import("//build/config/android/rules.gni")
-}
-
 # This target contains code that is used by clients of //components/signin.
 static_library("browser") {
   sources = [
     "about_signin_internals.cc",
     "about_signin_internals.h",
-    "account_investigator.cc",
-    "account_investigator.h",
     "account_management_type_metrics_recorder.cc",
     "account_management_type_metrics_recorder.h",
     "account_metrics_id_allocator.cc",
@@ -83,8 +77,6 @@ static_library("browser") {
     "//components/google/core/common",
     "//components/metrics",
     "//components/signin/public/identity_manager",
-    "//components/supervised_user/core/common:buildflags",
-    "//components/supervised_user/core/common:features",
     "//components/sync/service",
     "//components/webdata/common",
     "//crypto",
@@ -109,7 +101,6 @@ static_library("browser") {
 source_set("unit_tests") {
   testonly = true
   sources = [
-    "account_investigator_unittest.cc",
     "account_management_type_metrics_recorder_unittest.cc",
     "account_metrics_id_allocator_unittest.cc",
     "account_preview_data_fetcher_unittest.cc",
@@ -141,8 +132,6 @@ source_set("unit_tests") {
     "//components/signin/public/base:test_support",
     "//components/signin/public/identity_manager",
     "//components/signin/public/identity_manager:test_support",
-    "//components/supervised_user/core/common:buildflags",
-    "//components/supervised_user/core/common:features",
     "//components/sync:test_support",
     "//components/sync_preferences:test_support",
     "//google_apis",
@@ -154,13 +143,6 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//url",
   ]
-
-  if (is_chromeos) {
-    sources -= [
-      "account_investigator_unittest.cc",
-      "signin_status_metrics_provider_helpers_unittest.cc",
-    ]
-  }
 
   if (enable_dice_support) {
     sources += [
@@ -189,16 +171,4 @@ source_set("test_support") {
     ":browser",
     "//components/signin/public/base",
   ]
-}
-
-if (is_android) {
-  android_library("signin_enums_java") {
-    srcjar_deps = [ ":signin_enums_javagen" ]
-    deps = [ "//third_party/androidx:androidx_annotation_annotation_java" ]
-  }
-
-  java_cpp_enum("signin_enums_javagen") {
-    sources = [ "signin_header_helper.h" ]
-    visibility = [ ":*" ]  # Depend on through :signin_enums_java
-  }
 }

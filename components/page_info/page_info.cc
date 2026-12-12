@@ -55,13 +55,9 @@
 #include "components/permissions/permissions_client.h"
 #include "components/permissions/request_type.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/core/browser/safe_browsing_metrics_collector.h"
-#include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/ssl_errors/error_info.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -85,26 +81,13 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "components/browser_ui/util/android/url_constants.h"
-#include "components/permissions/permission_request_manager.h"
-#include "components/resources/android/theme_resources.h"
-#include "components/strings/grit/components_branded_strings.h"
-#else
 #include "third_party/blink/public/common/features.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-#include "components/safe_browsing/content/browser/password_protection/password_protection_service.h"
-#include "components/safe_browsing/core/browser/password_protection/metrics_util.h"
-#endif  // BUILDFLAG(FULL_SAFE_BROWSING)
 
 using base::ASCIIToUTF16;
 using base::UTF16ToUTF8;
 using base::UTF8ToUTF16;
 using content::BrowserThread;
-using safe_browsing::LoginReputationClientResponse;
-using safe_browsing::RequestOutcome;
 
 namespace {
 
@@ -120,32 +103,16 @@ ContentSettingsType kPermissionType[] = {
     ContentSettingsType::SENSORS,
     ContentSettingsType::NOTIFICATIONS,
     ContentSettingsType::JAVASCRIPT,
-#if !BUILDFLAG(IS_ANDROID)
     ContentSettingsType::IMAGES,
-#endif
     ContentSettingsType::POPUPS,
     ContentSettingsType::WINDOW_MANAGEMENT,
-    ContentSettingsType::ADS,
     ContentSettingsType::BACKGROUND_SYNC,
     ContentSettingsType::SOUND,
     ContentSettingsType::AUTOMATIC_DOWNLOADS,
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
-    ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-#endif
     ContentSettingsType::MIDI_SYSEX,
     ContentSettingsType::CLIPBOARD_READ_WRITE,
-#if BUILDFLAG(IS_ANDROID)
-    ContentSettingsType::NFC,
-#endif
-    ContentSettingsType::USB_GUARD,
-#if !BUILDFLAG(IS_ANDROID)
-    ContentSettingsType::HID_GUARD,
-    ContentSettingsType::SERIAL_GUARD,
-#endif
     ContentSettingsType::FILE_SYSTEM_WRITE_GUARD,
-#if !BUILDFLAG(IS_ANDROID)
     ContentSettingsType::LOCAL_FONTS,
-#endif
     ContentSettingsType::BLUETOOTH_GUARD,
     ContentSettingsType::BLUETOOTH_SCANNING,
     ContentSettingsType::HAND_TRACKING,
@@ -154,18 +121,10 @@ ContentSettingsType kPermissionType[] = {
     ContentSettingsType::IDLE_DETECTION,
     ContentSettingsType::FEDERATED_IDENTITY_API,
     ContentSettingsType::AUTO_PICTURE_IN_PICTURE,
-#if !BUILDFLAG(IS_ANDROID)
     ContentSettingsType::CAPTURED_SURFACE_CONTROL,
-#endif  // !BUILDFLAG(IS_ANDROID)
     ContentSettingsType::AUTOMATIC_FULLSCREEN,
-#if !BUILDFLAG(IS_ANDROID)
     ContentSettingsType::KEYBOARD_LOCK,
     ContentSettingsType::POINTER_LOCK,
-    ContentSettingsType::WEB_APP_INSTALLATION,
-#endif  // !BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_CHROMEOS)
-    ContentSettingsType::WEB_PRINTING,
-#endif  // BUILDFLAG(IS_CHROMEOS)
     ContentSettingsType::LOCAL_NETWORK,
     ContentSettingsType::LOOPBACK_NETWORK,
 };
@@ -227,36 +186,6 @@ void ReportAnyInsecureContent(
             IDS_PAGE_INFO_SECURITY_TAB_ENCRYPTED_INSECURE_CONTENT_WARNING)));
   }
 }
-
-// The list of chooser types that need to display entries in the Website
-// Settings UI. THE ORDER OF THESE ITEMS IS IMPORTANT. To propose changing it,
-// email security-dev@chromium.org.
-const PageInfo::ChooserUIInfo kChooserUIInfo[] = {
-    {ContentSettingsType::USB_CHOOSER_DATA,
-     IDS_PAGE_INFO_USB_DEVICE_SECONDARY_LABEL,
-     IDS_PAGE_INFO_USB_DEVICE_ALLOWED_BY_POLICY_LABEL,
-     IDS_PAGE_INFO_DELETE_USB_DEVICE_WITH_NAME},
-#if !BUILDFLAG(IS_ANDROID)
-    {ContentSettingsType::HID_CHOOSER_DATA,
-     IDS_PAGE_INFO_HID_DEVICE_SECONDARY_LABEL,
-     IDS_PAGE_INFO_HID_DEVICE_ALLOWED_BY_POLICY_LABEL,
-     IDS_PAGE_INFO_DELETE_HID_DEVICE_WITH_NAME},
-#endif
-    {ContentSettingsType::SERIAL_CHOOSER_DATA,
-     IDS_PAGE_INFO_SERIAL_PORT_SECONDARY_LABEL,
-     IDS_PAGE_INFO_SERIAL_PORT_ALLOWED_BY_POLICY_LABEL,
-     IDS_PAGE_INFO_DELETE_SERIAL_PORT_WITH_NAME},
-#if BUILDFLAG(IS_CHROMEOS)
-    {ContentSettingsType::SMART_CARD_DATA,
-     IDS_PAGE_INFO_SMART_CARD_READER_SECONDARY_LABEL,
-     IDS_PAGE_INFO_SMART_CARD_READER_ALLOWED_BY_POLICY_LABEL,
-     IDS_PAGE_INFO_DELETE_SMART_CARD_READER_WITH_NAME},
-#endif
-    {ContentSettingsType::BLUETOOTH_CHOOSER_DATA,
-     IDS_PAGE_INFO_BLUETOOTH_DEVICE_SECONDARY_LABEL,
-     /*allowed_by_policy_description_string_id=*/-1,
-     IDS_PAGE_INFO_DELETE_BLUETOOTH_DEVICE_WITH_NAME},
-};
 
 // Converts a permission setting to a ContentSetting. This conversion looses
 // information in case of complex permission settings and should only be used
@@ -336,12 +265,10 @@ PageInfo::PageInfo(std::unique_ptr<PageInfoDelegate> delegate,
       show_info_bar_(false),
       site_url_(url),
       site_identity_status_(SITE_IDENTITY_STATUS_UNKNOWN),
-      safe_browsing_status_(SAFE_BROWSING_STATUS_NONE),
       safety_tip_info_({security_state::SafetyTipStatus::kUnknown, GURL()}),
       site_connection_status_(SITE_CONNECTION_STATUS_UNKNOWN),
       show_ssl_decision_revoke_button_(false),
       did_revoke_user_ssl_decisions_(false),
-      show_change_password_buttons_(false),
       did_perform_action_(false) {
   DCHECK(delegate_);
   security_level_ = delegate_->GetSecurityLevel();
@@ -358,7 +285,6 @@ PageInfo::PageInfo(std::unique_ptr<PageInfoDelegate> delegate,
   // open can be measured.
   start_time_ = base::TimeTicks::Now();
 
-#if !BUILDFLAG(IS_ANDROID)
   if (web_contents) {
     cookie_controller_ = delegate_->CreateCookieControlsController();
     cookie_observation_.Observe(cookie_controller_.get());
@@ -372,7 +298,6 @@ PageInfo::PageInfo(std::unique_ptr<PageInfoDelegate> delegate,
       pscs->AddPermissionUsageObserver(this);
     }
   }
-#endif
 }
 
 PageInfo::~PageInfo() {
@@ -415,14 +340,12 @@ PageInfo::~PageInfo() {
 
   base::RecordAction(base::UserMetricsAction("PageInfo.Closed"));
 
-#if !BUILDFLAG(IS_ANDROID)
   if (web_contents_) {
     auto* pscs = GetPageSpecificContentSettings();
     if (pscs) {
       pscs->RemovePermissionUsageObserver(this);
     }
   }
-#endif
 }
 
 void PageInfo::OnStatusChanged(CookieControlsState controls_state,
@@ -474,9 +397,7 @@ void PageInfo::RecordPageInfoAction(page_info::PageInfoAction action) {
     did_perform_action_ = true;
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   delegate_->OnPageInfoActionOccurred(action);
-#endif
 
   base::UmaHistogramEnumeration(page_info::kWebsiteSettingsActionHistogram,
                                 action);
@@ -744,19 +665,6 @@ void PageInfo::OnSitePermissionChanged(
     constraints.set_track_last_visit_for_autoexpiration(true);
   }
 
-  // If notification permission changes from allowed to not allowed, log the
-  // histogram.
-  if (type == ContentSettingsType::NOTIFICATIONS &&
-      setting_old == PermissionSetting(CONTENT_SETTING_ALLOW) &&
-      (!setting ||
-       ToContentSettingForMetrics(info, setting) == CONTENT_SETTING_ASK ||
-       ToContentSettingForMetrics(info, setting) == CONTENT_SETTING_BLOCK)) {
-    safe_browsing::SafeBrowsingMetricsCollector::
-        LogSafeBrowsingNotificationRevocationSourceHistogram(
-            safe_browsing::NotificationRevocationSource::
-                kUserManuallyChangedSiteSetting);
-  }
-
   map->SetNarrowestContentSetting(primary_url, site_url_, type, setting,
                                   constraints);
 
@@ -820,23 +728,7 @@ void PageInfo::OnSitePermissionChanged(
   PresentSitePermissions();
 }
 
-void PageInfo::OnSiteChosenObjectDeleted(const ChooserUIInfo& ui_info,
-                                         const base::Value& object) {
-  permissions::ObjectPermissionContextBase* context =
-      delegate_->GetChooserContext(ui_info.content_settings_type);
-  const auto origin = url::Origin::Create(site_url_);
-  context->RevokeObjectPermission(origin, object.GetDict());
-  show_info_bar_ = true;
-
-  // Refresh the UI to reflect the changed settings.
-  PresentSitePermissions();
-  RecordPageInfoAction(page_info::PAGE_INFO_CHOOSER_OBJECT_DELETED);
-}
-
 void PageInfo::OnUIClosing(bool* reload_prompt) {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   if (reload_prompt) {
     *reload_prompt = false;
   }
@@ -846,7 +738,6 @@ void PageInfo::OnUIClosing(bool* reload_prompt) {
     }
   }
   delegate_->OnUIClosing();
-#endif
 }
 
 void PageInfo::OnRevokeSSLErrorBypassButtonPressed() {
@@ -864,27 +755,16 @@ void PageInfo::OnPermissionUsageChange() {
 }
 
 void PageInfo::OpenSiteSettingsView() {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   RecordPageInfoAction(page_info::PAGE_INFO_SITE_SETTINGS_OPENED);
   delegate_->ShowSiteSettings(site_url_);
-#endif
 }
 
 void PageInfo::OpenCookiesSettingsView() {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   RecordPageInfoAction(page_info::PAGE_INFO_COOKIES_SETTINGS_OPENED);
   delegate_->ShowCookiesSettings();
-#endif
 }
 
 void PageInfo::OpenAllSitesViewFilteredToRws() {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   auto rws_owner = delegate_->GetRwsOwner(site_url_);
   RecordPageInfoAction(page_info::PAGE_INFO_ALL_SITES_WITH_FPS_FILTER_OPENED);
   if (rws_owner) {
@@ -892,36 +772,23 @@ void PageInfo::OpenAllSitesViewFilteredToRws() {
   } else {
     delegate_->ShowAllSitesSettingsFilteredByRwsOwner(std::u16string());
   }
-
-#endif
 }
 
 void PageInfo::OpenSyncSettingsView() {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   RecordPageInfoAction(page_info::PAGE_INFO_SYNC_SETTINGS_OPENED);
   delegate_->ShowSyncSettings();
-#endif
 }
 
 void PageInfo::OpenCookiesDialog() {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   if (!web_contents_ || web_contents_->IsBeingDestroyed()) {
     return;
   }
 
   RecordPageInfoAction(page_info::PAGE_INFO_COOKIES_DIALOG_OPENED);
   delegate_->OpenCookiesDialog();
-#endif
 }
 
 void PageInfo::OpenCertificateDialog(net::X509Certificate* certificate) {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   if (!web_contents_ || web_contents_->IsBeingDestroyed()) {
     return;
   }
@@ -931,79 +798,27 @@ void PageInfo::OpenCertificateDialog(net::X509Certificate* certificate) {
     RecordPageInfoAction(page_info::PAGE_INFO_CERTIFICATE_DIALOG_OPENED);
     delegate_->OpenCertificateDialog(certificate);
   }
-#endif
 }
 
 void PageInfo::OpenSafetyTipHelpCenterPage() {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   RecordPageInfoAction(page_info::PAGE_INFO_SAFETY_TIP_HELP_OPENED);
   delegate_->OpenSafetyTipHelpCenterPage();
-#endif
 }
 
 void PageInfo::OpenConnectionHelpCenterPage(const ui::Event& event) {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   RecordPageInfoAction(page_info::PAGE_INFO_CONNECTION_HELP_OPENED);
   delegate_->OpenConnectionHelpCenterPage(event);
-#endif
-}
-
-void PageInfo::OpenSafeBrowsingHelpCenterPage(const ui::Event* event,
-                                              bool is_suspicious_site) {
-  if (is_suspicious_site) {
-    RecordPageInfoAction(page_info::PAGE_INFO_UNSAFE_SITE_HELP_OPENED);
-  } else {
-    RecordPageInfoAction(page_info::PAGE_INFO_SAFE_BROWSING_HELP_OPENED);
-  }
-  delegate_->OpenSafeBrowsingHelpCenterPage(event, is_suspicious_site);
-}
-
-void PageInfo::OnSuspiciousSiteBackToSafety() {
-  delegate_->OnSuspiciousSiteBackToSafety();
-}
-
-void PageInfo::OnSuspiciousSiteMarkAsSafe() {
-  delegate_->OnSuspiciousSiteMarkAsSafe();
 }
 
 void PageInfo::OpenContentSettingsExceptions(
     ContentSettingsType content_settings_type) {
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED();
-#else
   RecordPageInfoAction(page_info::PAGE_INFO_CONNECTION_HELP_OPENED);
   delegate_->OpenContentSettingsExceptions(content_settings_type);
-#endif
-}
-
-void PageInfo::OnChangePasswordButtonPressed() {
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  RecordPageInfoAction(page_info::PAGE_INFO_CHANGE_PASSWORD_PRESSED);
-  delegate_->OnUserActionOnPasswordUi(
-      safe_browsing::WarningAction::CHANGE_PASSWORD);
-#endif
-}
-
-void PageInfo::OnAllowlistPasswordReuseButtonPressed() {
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  RecordPageInfoAction(page_info::PAGE_INFO_PASSWORD_REUSE_ALLOWED);
-  delegate_->OnUserActionOnPasswordUi(
-      safe_browsing::WarningAction::MARK_AS_LEGITIMATE);
-#endif
 }
 
 void PageInfo::OnCookiesPageOpened() {
   RecordPageInfoAction(page_info::PAGE_INFO_COOKIES_PAGE_OPENED);
   delegate_->OnCookiesPageOpened();
-}
-
-permissions::ObjectPermissionContextBase* PageInfo::GetChooserContextFromUIInfo(
-    const ChooserUIInfo& ui_info) const {
-  return delegate_->GetChooserContext(ui_info.content_settings_type);
 }
 
 std::u16string PageInfo::GetSubjectNameForDisplay() const {
@@ -1023,28 +838,19 @@ void PageInfo::ComputeUIInputs(const GURL& url) {
 
   auto security_level = delegate_->GetSecurityLevel();
   auto visible_security_state = delegate_->GetVisibleSecurityState();
-#if !BUILDFLAG(IS_ANDROID)
   // On desktop, internal URLs aren't handled by this class. Instead, a
   // custom and simpler bubble is shown.
   DCHECK(!url.SchemeIs(content::kChromeUIScheme) &&
          !url.SchemeIs(content::kChromeDevToolsScheme) &&
          !url.SchemeIs(content::kViewSourceScheme) &&
          !url.SchemeIs(content_settings::kExtensionScheme));
-#endif
 
   bool is_chrome_ui_native_scheme = false;
-#if BUILDFLAG(IS_ANDROID)
-  is_chrome_ui_native_scheme = url.SchemeIs(browser_ui::kChromeUINativeScheme);
-#endif
 
   if (url.SchemeIs(url::kAboutScheme)) {
     // All about: URLs except about:blank are redirected.
     DCHECK_EQ(url::kAboutBlankURL, url.spec());
     site_identity_status_ = SITE_IDENTITY_STATUS_NO_CERT;
-#if BUILDFLAG(IS_ANDROID)
-    identity_status_description_android_ =
-        l10n_util::GetStringUTF16(IDS_PAGE_INFO_SECURITY_TAB_INSECURE_IDENTITY);
-#endif
     site_connection_status_ = SITE_CONNECTION_STATUS_UNENCRYPTED;
     site_connection_details_ = l10n_util::GetStringFUTF16(
         IDS_PAGE_INFO_SECURITY_TAB_NOT_ENCRYPTED_CONNECTION_TEXT,
@@ -1054,10 +860,6 @@ void PageInfo::ComputeUIInputs(const GURL& url) {
 
   if (url.SchemeIs(content::kChromeUIScheme) || is_chrome_ui_native_scheme) {
     site_identity_status_ = SITE_IDENTITY_STATUS_INTERNAL_PAGE;
-#if BUILDFLAG(IS_ANDROID)
-    identity_status_description_android_ =
-        l10n_util::GetStringUTF16(IDS_PAGE_INFO_INTERNAL_PAGE);
-#endif
     site_connection_status_ = SITE_CONNECTION_STATUS_INTERNAL_PAGE;
     return;
   }
@@ -1089,25 +891,10 @@ void PageInfo::ComputeUIInputs(const GURL& url) {
         issuer_name.assign(l10n_util::GetStringUTF16(
             IDS_PAGE_INFO_SECURITY_TAB_UNKNOWN_PARTY));
       }
-
-#if BUILDFLAG(IS_ANDROID)
-      // This string is shown on all non-error HTTPS sites on Android when
-      // the user taps "Details" link on page info.
-      identity_status_description_android_.assign(l10n_util::GetStringFUTF16(
-          IDS_PAGE_INFO_SECURE_IDENTITY_VERIFIED,
-          delegate_->GetClientApplicationName(), issuer_name));
-#endif
     }
     if (security_state::IsSHA1InChain(visible_security_state)) {
       site_identity_status_ =
           SITE_IDENTITY_STATUS_DEPRECATED_SIGNATURE_ALGORITHM;
-
-#if BUILDFLAG(IS_ANDROID)
-      identity_status_description_android_ +=
-          u"\n\n" +
-          l10n_util::GetStringUTF16(
-              IDS_PAGE_INFO_SECURITY_TAB_DEPRECATED_SIGNATURE_ALGORITHM);
-#endif
     }
   } else {
     // HTTP or HTTPS with errors (not warnings).
@@ -1117,65 +904,9 @@ void PageInfo::ComputeUIInputs(const GURL& url) {
     } else {
       site_identity_status_ = SITE_IDENTITY_STATUS_ERROR;
     }
-#if BUILDFLAG(IS_ANDROID)
-    const std::u16string bullet = u"\n • ";
-    std::vector<ssl_errors::ErrorInfo> errors;
-    ssl_errors::ErrorInfo::GetErrorsForCertStatus(
-        certificate_, visible_security_state.cert_status, url, &errors);
-
-    identity_status_description_android_.assign(l10n_util::GetStringUTF16(
-        IDS_PAGE_INFO_SECURITY_TAB_INSECURE_IDENTITY));
-    for (const ssl_errors::ErrorInfo& error : errors) {
-      identity_status_description_android_ += bullet;
-      identity_status_description_android_ += error.short_description();
-    }
-#endif
-  }
-
-  if (visible_security_state.malicious_content_status !=
-      security_state::MALICIOUS_CONTENT_STATUS_NONE) {
-    // The site has been flagged by Safe Browsing. Takes precedence over TLS.
-    GetSafeBrowsingStatusByMaliciousContentStatus(
-        visible_security_state.malicious_content_status, &safe_browsing_status_,
-        &safe_browsing_details_);
-#if BUILDFLAG(IS_ANDROID)
-    identity_status_description_android_ = safe_browsing_details_;
-#endif
-
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-    bool old_show_change_pw_buttons = show_change_password_buttons_;
-#endif
-    show_change_password_buttons_ =
-        (visible_security_state.malicious_content_status ==
-             security_state::
-                 MALICIOUS_CONTENT_STATUS_SIGNED_IN_SYNC_PASSWORD_REUSE ||
-         visible_security_state.malicious_content_status ==
-             security_state::
-                 MALICIOUS_CONTENT_STATUS_SIGNED_IN_NON_SYNC_PASSWORD_REUSE ||
-         visible_security_state.malicious_content_status ==
-             security_state::
-                 MALICIOUS_CONTENT_STATUS_ENTERPRISE_PASSWORD_REUSE ||
-         visible_security_state.malicious_content_status ==
-             security_state::MALICIOUS_CONTENT_STATUS_SAVED_PASSWORD_REUSE);
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-    // Only record password reuse when adding the button, not on updates.
-    if (show_change_password_buttons_ && !old_show_change_pw_buttons) {
-      RecordPasswordReuseEvent();
-    }
-#endif
   }
 
   safety_tip_info_ = visible_security_state.safety_tip_info;
-#if BUILDFLAG(IS_ANDROID)
-  // identity_status_description_android_ is only displayed on Android when
-  // the user taps "Details" link on the page info. Reuse the description from
-  // page info UI.
-  std::unique_ptr<PageInfoUI::SecurityDescription> security_description =
-      PageInfoUI::CreateSafetyTipSecurityDescription(safety_tip_info_);
-  if (security_description) {
-    identity_status_description_android_ = security_description->details;
-  }
-#endif
 
   // Site Connection
   // We consider anything less than 80 bits encryption to be weak encryption.
@@ -1281,13 +1012,8 @@ void PageInfo::ComputeUIInputs(const GURL& url) {
       (has_http_allow_exception && is_https_enforced);
 
   // Only show a warning decision revocation button if the user has chosen to
-  // bypass SSL host errors / HTTP warnings for this host in the past, and we're
-  // not presently on a Safe Browsing error (since otherwise it's confusing
-  // which warning you're re-enabling).
-  show_ssl_decision_revoke_button_ =
-      has_warning_bypass_exception &&
-      visible_security_state.malicious_content_status ==
-          security_state::MALICIOUS_CONTENT_STATUS_NONE;
+  // bypass SSL host errors / HTTP warnings for this host in the past.
+  show_ssl_decision_revoke_button_ = has_warning_bypass_exception;
 }
 
 void PageInfo::PopulatePermissionInfo(PermissionInfo& permission_info,
@@ -1341,39 +1067,6 @@ void PageInfo::PopulatePermissionInfo(PermissionInfo& permission_info,
     DCHECK(setting_info->delegate().IsValid(permission_info.default_setting))
         << permission_info.default_setting;
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(media::kAutoPictureInPictureAndroid) &&
-      permission_info.type == ContentSettingsType::AUTO_PICTURE_IN_PICTURE &&
-      delegate_->HasAutoPictureInPictureBeenRegistered()) {
-    // On Android, Auto-PiP does not have a prompt. For sites that have
-    // registered for Auto-PiP, set the effective default setting based on the
-    // profile type and global default. Auto-PiP is blocked in Incognito for
-    // privacy, or if turned off globally. The global default is already in
-    // permission_info.default_setting. This logic should be removed when a
-    // prompt is implemented for parity with desktop.
-    const ContentSetting global_default_setting =
-        std::get<ContentSetting>(permission_info.default_setting);
-    const ContentSetting effective_default_setting =
-        (delegate_->IsIncognitoProfile() ||
-         global_default_setting == CONTENT_SETTING_BLOCK)
-            ? CONTENT_SETTING_BLOCK
-            : CONTENT_SETTING_ALLOW;
-    permission_info.default_setting = effective_default_setting;
-  }
-  if (base::FeatureList::IsEnabled(
-          permissions::features::kPermanentNotificationSubscribeInPageInfo) &&
-      permission_info.type == ContentSettingsType::NOTIFICATIONS &&
-      web_contents_) {
-    if (permissions::PermissionRequestManager* manager =
-            permissions::PermissionRequestManager::FromWebContents(
-                web_contents_.get())) {
-      if (manager->has_requested_notifications()) {
-        permission_info.is_requested = true;
-      }
-    }
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 // Determines whether to show permission |type| in the Page Info UI. Only
@@ -1383,43 +1076,6 @@ void PageInfo::PopulatePermissionInfo(PermissionInfo& permission_info,
 // second section, the default behavior used when no per-type exception applies.
 bool PageInfo::ShouldShowPermission(
     const PageInfo::PermissionInfo& info) const {
-#if BUILDFLAG(IS_ANDROID)
-  if (info.type == ContentSettingsType::NOTIFICATIONS) {
-    // `is_requested` is only populated if
-    // `kPermanentNotificationSubscribeInPageInfo` is enabled: in that case, we
-    // should show the notification entry in Page Info.
-    if (info.is_requested) {
-      CHECK(base::FeatureList::IsEnabled(
-          permissions::features::kPermanentNotificationSubscribeInPageInfo));
-      return true;
-    }
-    if (web_contents_) {
-      permissions::PermissionRequestManager* manager =
-          permissions::PermissionRequestManager::FromWebContents(
-              web_contents_.get());
-      if (manager && manager->IsRequestInProgress()) {
-        for (const auto& request : manager->Requests()) {
-          if (request->GetContentSettingsType() ==
-              ContentSettingsType::NOTIFICATIONS) {
-            return true;
-          }
-        }
-      }
-    }
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-
-  // Note |ContentSettingsType::ADS| will show up regardless of its default
-  // value when it has been activated on the current origin.
-  if (info.type == ContentSettingsType::ADS) {
-    if (!base::FeatureList::IsEnabled(
-            subresource_filter::kSafeBrowsingSubresourceFilter)) {
-      return false;
-    }
-
-    return delegate_->IsSubresourceFilterActivated(site_url_);
-  }
-
   if (info.type == ContentSettingsType::GEOLOCATION) {
     if (base::FeatureList::IsEnabled(
             content_settings::features::kApproximateGeolocationPermission)) {
@@ -1450,39 +1106,13 @@ bool PageInfo::ShouldShowPermission(
   }
 
   if (info.type == ContentSettingsType::AUTO_PICTURE_IN_PICTURE) {
-#if BUILDFLAG(IS_ANDROID)
-    if (!base::FeatureList::IsEnabled(media::kAutoPictureInPictureAndroid)) {
-      return false;
-    }
-#endif  // BUILDFLAG(IS_ANDROID)
-
     if (delegate_->HasAutoPictureInPictureBeenRegistered()) {
       return true;
     }
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (info.type == ContentSettingsType::WEB_PRINTING &&
-      !base::FeatureList::IsEnabled(blink::features::kWebPrinting)) {
-    return false;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   const bool is_incognito =
       web_contents_->GetBrowserContext()->IsOffTheRecord();
-#if BUILDFLAG(IS_ANDROID)
-  // Special geolocation DSE settings apply only on Android, so make sure it
-  // gets checked there regardless of default setting on Desktop.
-  // DSE settings don't apply to incognito mode.
-  if (info.type == permissions::PermissionUtil::GetGeolocationType() &&
-      !is_incognito) {
-    return true;
-  }
-#else
-  // NFC is Android-only at the moment.
-  if (info.type == ContentSettingsType::NFC) {
-    return false;
-  }
 
   // Hide camera if camera PTZ is granted or blocked. `CAMERA_PAN_TILT_ZOOM` can
   // be used only if `MEDIASTREAM_CAMERA` were previously granted but we don't
@@ -1495,7 +1125,6 @@ bool PageInfo::ShouldShowPermission(
       return false;
     }
   }
-#endif
 
   // Display the File System Access write permission if the File System Access
   // API is currently being used.
@@ -1544,7 +1173,6 @@ bool PageInfo::ShouldShowPermission(
 
 void PageInfo::PresentSitePermissions() {
   PermissionInfoList permission_info_list;
-  ChosenObjectInfoList chosen_object_info_list;
 
   HostContentSettingsMap* content_settings = GetContentSettings();
   DCHECK(web_contents_);
@@ -1591,24 +1219,7 @@ void PageInfo::PresentSitePermissions() {
     }
   }
 
-  const auto origin = url::Origin::Create(site_url_);
-  for (const ChooserUIInfo& ui_info : kChooserUIInfo) {
-    permissions::ObjectPermissionContextBase* context =
-        delegate_->GetChooserContext(ui_info.content_settings_type);
-    if (!context) {
-      continue;
-    }
-    auto chosen_objects = context->GetGrantedObjects(origin);
-    for (std::unique_ptr<permissions::ObjectPermissionContextBase::Object>&
-             object : chosen_objects) {
-      chosen_object_info_list.push_back(
-          std::make_unique<PageInfoUI::ChosenObjectInfo>(ui_info,
-                                                         std::move(object)));
-    }
-  }
-
-  ui_->SetPermissionInfo(permission_info_list,
-                         std::move(chosen_object_info_list));
+  ui_->SetPermissionInfo(permission_info_list);
 }
 
 std::set<net::SchemefulSite> PageInfo::GetTwoSitePermissionRequesters(
@@ -1669,13 +1280,11 @@ void PageInfo::PresentSiteDataInternal(base::OnceClosure done) {
   PageInfoUI::CookiesInfo cookies_info;
   cookies_info.allowed_sites_count = GetSitesWithAllowedCookiesAccessCount();
 
-#if !BUILDFLAG(IS_ANDROID)
   if (auto rws_owner = delegate_->GetRwsOwner(site_url_);
       rws_owner.has_value()) {
     cookies_info.rws_info = PageInfoUI::CookiesRwsInfo(*rws_owner);
     cookies_info.rws_info->is_managed = delegate_->IsRwsManaged(site_url_);
   }
-#endif
   cookies_info.controls_state = cookie_controls_state_;
   cookies_info.enforcement = cookie_enforcement_;
   cookies_info.expiration = cookie_exception_expiration_;
@@ -1705,18 +1314,11 @@ void PageInfo::PresentSiteIdentity() {
   info.connection_status = site_connection_status_;
   info.connection_status_description = UTF16ToUTF8(site_connection_details_);
   info.identity_status = site_identity_status_;
-  info.safe_browsing_status = safe_browsing_status_;
-  info.safe_browsing_details = safe_browsing_details_;
   info.safety_tip_info = safety_tip_info_;
-#if BUILDFLAG(IS_ANDROID)
-  info.identity_status_description_android =
-      UTF16ToUTF8(identity_status_description_android_);
-#endif
 
   info.certificate = certificate_;
   info.two_qwac = two_qwac_;
   info.show_ssl_decision_revoke_button = show_ssl_decision_revoke_button_;
-  info.show_change_password_buttons = show_change_password_buttons_;
   ui_->SetIdentityInfo(info);
 }
 
@@ -1727,20 +1329,6 @@ void PageInfo::PresentPageFeatureInfo() {
 
   ui_->SetPageFeatureInfo(info);
 }
-
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-void PageInfo::RecordPasswordReuseEvent() {
-  auto* password_protection_service = delegate_->GetPasswordProtectionService();
-  if (!password_protection_service) {
-    return;
-  }
-  safe_browsing::LogWarningAction(
-      safe_browsing::WarningUIType::PAGE_INFO,
-      safe_browsing::WarningAction::SHOWN,
-      password_protection_service
-          ->reused_password_account_type_for_last_shown_warning());
-}
-#endif
 
 HostContentSettingsMap* PageInfo::GetContentSettings() const {
   return delegate_->GetContentSettings();
@@ -1758,75 +1346,6 @@ std::vector<ContentSettingsType> PageInfo::GetAllPermissionsForTesting() {
 void PageInfo::SetSiteNameForTesting(const std::u16string& site_name) {
   site_name_for_testing_ = site_name;
   PresentSiteIdentity();
-}
-
-void PageInfo::GetSafeBrowsingStatusByMaliciousContentStatus(
-    security_state::MaliciousContentStatus malicious_content_status,
-    PageInfo::SafeBrowsingStatus* status,
-    std::u16string* details) {
-  switch (malicious_content_status) {
-    case security_state::MALICIOUS_CONTENT_STATUS_NONE:
-      NOTREACHED();
-    case security_state::MALICIOUS_CONTENT_STATUS_MALWARE:
-      *status = PageInfo::SAFE_BROWSING_STATUS_MALWARE;
-      *details = l10n_util::GetStringUTF16(IDS_PAGE_INFO_MALWARE_DETAILS);
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_SOCIAL_ENGINEERING:
-      *status = PageInfo::SAFE_BROWSING_STATUS_SOCIAL_ENGINEERING;
-      *details =
-          l10n_util::GetStringUTF16(IDS_PAGE_INFO_SOCIAL_ENGINEERING_DETAILS);
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_UNWANTED_SOFTWARE:
-      *status = PageInfo::SAFE_BROWSING_STATUS_UNWANTED_SOFTWARE;
-      *details =
-          l10n_util::GetStringUTF16(IDS_PAGE_INFO_UNWANTED_SOFTWARE_DETAILS);
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_SAVED_PASSWORD_REUSE:
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      *status = PageInfo::SAFE_BROWSING_STATUS_SAVED_PASSWORD_REUSE;
-      *details = delegate_->GetWarningDetailText();
-#endif
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_SIGNED_IN_SYNC_PASSWORD_REUSE:
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      *status = PageInfo::SAFE_BROWSING_STATUS_SIGNED_IN_SYNC_PASSWORD_REUSE;
-      *details = delegate_->GetWarningDetailText();
-#endif
-      break;
-    case security_state::
-        MALICIOUS_CONTENT_STATUS_SIGNED_IN_NON_SYNC_PASSWORD_REUSE:
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      *status =
-          PageInfo::SAFE_BROWSING_STATUS_SIGNED_IN_NON_SYNC_PASSWORD_REUSE;
-      *details = delegate_->GetWarningDetailText();
-#endif
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_ENTERPRISE_PASSWORD_REUSE:
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      *status = PageInfo::SAFE_BROWSING_STATUS_ENTERPRISE_PASSWORD_REUSE;
-      *details = delegate_->GetWarningDetailText();
-#endif
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_BILLING:
-      *status = PageInfo::SAFE_BROWSING_STATUS_BILLING;
-      *details = l10n_util::GetStringUTF16(IDS_PAGE_INFO_BILLING_DETAILS);
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_MANAGED_POLICY_BLOCK:
-      *status = PageInfo::SAFE_BROWSING_STATUS_MANAGED_POLICY_BLOCK;
-      *details =
-          l10n_util::GetStringUTF16(IDS_PAGE_INFO_ENTERPRISE_BLOCK_DETAILS);
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_MANAGED_POLICY_WARN:
-      *status = PageInfo::SAFE_BROWSING_STATUS_MANAGED_POLICY_WARN;
-      *details =
-          l10n_util::GetStringUTF16(IDS_PAGE_INFO_ENTERPRISE_WARN_DETAILS);
-      break;
-    case security_state::MALICIOUS_CONTENT_STATUS_WARNABLE_SUSPICIOUS_SITE:
-      *status = PageInfo::SAFE_BROWSING_STATUS_WARNABLE_SUSPICIOUS_SITE;
-      *details =
-          l10n_util::GetStringUTF16(IDS_PAGE_INFO_SUSPICIOUS_SITE_DETAILS);
-      break;
-  }
 }
 
 content_settings::PageSpecificContentSettings*
@@ -1868,15 +1387,5 @@ int PageInfo::GetSitesWithAllowedCookiesAccessCount() {
 }
 
 bool PageInfo::IsIsolatedWebApp() const {
-#if !BUILDFLAG(IS_ANDROID)
   return delegate_->IsIsolatedWebApp();
-#else
-  return false;
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-bool PageInfo::ShouldSyncCookiesForCurrentUrl() {
-  return delegate_->ShouldSyncCookiesForUrl(site_url_);
-}
-#endif

@@ -25,10 +25,6 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
-#include "components/language_detection/content/browser/content_language_detection_driver.h"
-#include "components/language_detection/content/common/language_detection.mojom.h"
-#include "components/language_detection/core/browser/language_detection_model_provider.h"
-#include "content/browser/ai/echo_ai_manager_impl.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webauth/default_authenticator_request_client_delegate.h"
 #include "content/public/browser/anchor_element_preconnect_delegate.h"
@@ -37,7 +33,6 @@
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/client_certificate_delegate.h"
 #include "content/public/browser/devtools_manager_delegate.h"
-#include "content/public/browser/digital_identity_provider.h"
 #include "content/public/browser/legacy_tech_cookie_issue_details.h"
 #include "content/public/browser/login_delegate.h"
 #include "content/public/browser/navigation_throttle.h"
@@ -66,7 +61,6 @@
 #include "media/audio/audio_manager.h"
 #include "media/capture/content/screen_enumerator.h"
 #include "media/mojo/mojom/media_service.mojom.h"
-#include "media/mojo/mojom/speech_recognizer.mojom.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "net/base/isolation_info.h"
 #include "net/cookies/cookie_setting_override.h"
@@ -77,7 +71,6 @@
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 #include "sandbox/policy/switches.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
-#include "services/device/public/cpp/geolocation/location_provider.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -94,20 +87,13 @@
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_cloud_identifier.mojom.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom.h"
 #include "third_party/blink/public/mojom/origin_trials/origin_trials_settings.mojom.h"
-#include "third_party/blink/public/mojom/payments/secure_payment_confirmation_service.mojom.h"
 #include "ui/base/clipboard/clipboard_metadata.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/shell_dialogs/select_file_policy.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "content/browser/renderer_host/navigation_transitions/navigation_transition_config.h"
-#include "content/public/browser/tts_environment_android.h"
-#else
 #include "content/public/browser/authenticator_request_client_delegate.h"
-#include "third_party/blink/public/mojom/installedapp/related_application.mojom.h"
-#endif
 
 namespace content {
 
@@ -390,11 +376,7 @@ ContentBrowserClient::GetOriginsRequiringDedicatedProcess() {
 }
 
 bool ContentBrowserClient::ShouldEnableStrictSiteIsolation() {
-#if BUILDFLAG(IS_ANDROID)
-  return false;
-#else
   return true;
-#endif
 }
 
 std::optional<bool>
@@ -422,11 +404,9 @@ bool ContentBrowserClient::ShouldUrlUseApplicationIsolationLevel(
   return false;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 bool ContentBrowserClient::IsInitialWebUIURL(const GURL& url) {
   return false;
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool ContentBrowserClient::IsTopChromeWebUIURL(const GURL& url) {
   return false;
@@ -687,11 +667,6 @@ void ContentBrowserClient::PrewarmServiceWorkerRegistrationForDSE(
     BrowserContext* browser_context,
     ServiceWorkerContext& service_worker_context) {}
 
-bool ContentBrowserClient::CanSendSCTAuditingReport(
-    BrowserContext* browser_context) {
-  return false;
-}
-
 GeneratedCodeCacheSettings ContentBrowserClient::GetGeneratedCodeCacheSettings(
     BrowserContext* context) {
   // By default, code cache is disabled, embedders should override.
@@ -741,11 +716,6 @@ base::OnceClosure ContentBrowserClient::SelectClientCertificate(
   return base::OnceClosure();
 }
 
-std::unique_ptr<device::LocationProvider>
-ContentBrowserClient::OverrideSystemLocationProvider() {
-  return nullptr;
-}
-
 scoped_refptr<network::SharedURLLoaderFactory>
 ContentBrowserClient::GetSystemSharedURLLoaderFactory() {
   return nullptr;
@@ -755,21 +725,6 @@ network::mojom::NetworkContext*
 ContentBrowserClient::GetSystemNetworkContext() {
   return nullptr;
 }
-
-std::string ContentBrowserClient::GetGeolocationApiKey() {
-  return std::string();
-}
-
-device::GeolocationSystemPermissionManager*
-ContentBrowserClient::GetGeolocationSystemPermissionManager() {
-  return nullptr;
-}
-
-#if BUILDFLAG(IS_ANDROID)
-bool ContentBrowserClient::ShouldUseGmsCoreGeolocationProvider() {
-  return false;
-}
-#endif
 
 StoragePartitionConfig ContentBrowserClient::GetStoragePartitionConfigForSite(
     BrowserContext* browser_context,
@@ -810,39 +765,14 @@ bool ContentBrowserClient::CanCreateWindow(
   return true;
 }
 
-SpeechRecognitionManagerDelegate*
-ContentBrowserClient::CreateSpeechRecognitionManagerDelegate() {
-  return nullptr;
-}
-
 std::unique_ptr<optimization_guide::ModelBrokerClient>
 ContentBrowserClient::CreateModelBrokerClient(BrowserContext* browser_context) {
   return nullptr;
 }
 
-media::mojom::AvailabilityStatus
-ContentBrowserClient::GetOnDeviceSpeechRecognitionAvailabilityStatus(
-    BrowserContext* context,
-    const std::string& language,
-    media::mojom::SpeechRecognitionQuality quality) {
-  return media::mojom::AvailabilityStatus::kUnavailable;
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-TtsControllerDelegate* ContentBrowserClient::GetTtsControllerDelegate() {
-  return nullptr;
-}
-#endif
-
-TtsPlatform* ContentBrowserClient::GetTtsPlatform() {
-  return nullptr;
-}
-
-#if !BUILDFLAG(IS_ANDROID)
 DirectSocketsDelegate* ContentBrowserClient::GetDirectSocketsDelegate() {
   return nullptr;
 }
-#endif
 
 base::FilePath ContentBrowserClient::GetDefaultDownloadDirectory() {
   return base::FilePath();
@@ -971,60 +901,6 @@ std::unique_ptr<NavigationUIData> ContentBrowserClient::GetNavigationUIData(
   return nullptr;
 }
 
-#if BUILDFLAG(IS_WIN)
-
-bool ContentBrowserClient::PreSpawnChild(sandbox::TargetConfig* config,
-                                         sandbox::mojom::Sandbox sandbox_type,
-                                         ChildSpawnFlags flags) {
-  return true;
-}
-
-bool ContentBrowserClient::IsUtilityCetCompatible(
-    const std::string& utility_sub_type) {
-  return true;
-}
-
-std::wstring ContentBrowserClient::GetAppContainerSidForSandboxType(
-    sandbox::mojom::Sandbox sandbox_type,
-    AppContainerFlags flags) {
-  // Embedders should override this method and return different SIDs for each
-  // sandbox type. Note: All content level tests will run child processes in the
-  // same AppContainer.
-  return std::wstring(
-      L"S-1-15-2-3251537155-1984446955-2931258699-841473695-1938553385-"
-      L"924012148-129201922");
-}
-
-bool ContentBrowserClient::IsAppContainerDisabled(
-    sandbox::mojom::Sandbox sandbox_type) {
-  return false;
-}
-
-std::wstring ContentBrowserClient::GetLPACCapabilityNameForNetworkService() {
-  // Embedders should override this method and return different LPAC capability
-  // name. This will be used to secure the user data files required for the
-  // network service.
-  return std::wstring(L"lpacContentNetworkService");
-}
-
-bool ContentBrowserClient::ShouldEnableAudioProcessHighPriority() {
-  // TODO(crbug.com/40242320): Delete this method when the
-  // kAudioProcessHighPriorityEnabled enterprise policy is deprecated.
-  return false;
-}
-
-bool ContentBrowserClient::ShouldRestrictCoreSharingOnRenderer() {
-  return false;
-}
-
-std::optional<std::wstring>
-ContentBrowserClient::GetWindowsSecurityAttributeName() const {
-  // Embedders should override this method and return the name of the security
-  // attribute previously assigned to the browser's process token.
-  return std::nullopt;
-}
-
-#endif  // BUILDFLAG(IS_WIN)
 
 std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
 ContentBrowserClient::CreateURLLoaderThrottles(
@@ -1184,22 +1060,6 @@ base::DictValue ContentBrowserClient::GetNetLogConstants() {
   return base::DictValue();
 }
 
-#if BUILDFLAG(IS_ANDROID)
-bool ContentBrowserClient::ShouldOverrideUrlLoading(
-    FrameTreeNodeId frame_tree_node_id,
-    bool browser_initiated,
-    const GURL& gurl,
-    const std::string& request_method,
-    bool has_user_gesture,
-    bool is_redirect,
-    bool is_outermost_main_frame,
-    bool is_prerendering,
-    ui::PageTransition transition,
-    bool* ignore_navigation) {
-  return true;
-}
-#endif
-
 bool ContentBrowserClient::SupportsAvoidUnnecessaryBeforeUnloadCheckSync() {
   return true;
 }
@@ -1231,47 +1091,12 @@ void ContentBrowserClient::CreateManagedConfigurationService(
     mojo::PendingReceiver<blink::mojom::ManagedConfigurationService> receiver) {
 }
 
-void ContentBrowserClient::CreateSecurePaymentConfirmationService(
-    RenderFrameHost* render_frame_host,
-    mojo::PendingReceiver<payments::mojom::SecurePaymentConfirmationService>
-        receiver) {}
-
-SerialDelegate* ContentBrowserClient::GetSerialDelegate() {
-  return nullptr;
-}
-
-HidDelegate* ContentBrowserClient::GetHidDelegate() {
-  return nullptr;
-}
-
-BluetoothDelegate* ContentBrowserClient::GetBluetoothDelegate() {
-  return nullptr;
-}
-
-UsbDelegate* ContentBrowserClient::GetUsbDelegate() {
-  return nullptr;
-}
-
 SensorDelegate* ContentBrowserClient::GetSensorDelegate() {
   return nullptr;
 }
 
 FontAccessDelegate* ContentBrowserClient::GetFontAccessDelegate() {
   return nullptr;
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-SmartCardDelegate* ContentBrowserClient::GetSmartCardDelegate() {
-  return nullptr;
-}
-#endif
-
-bool ContentBrowserClient::ShowPaymentHandlerWindow(
-    content::BrowserContext* browser_context,
-    const GURL& url,
-    base::OnceCallback<void(bool, int, int)> callback) {
-  DCHECK(browser_context);
-  return false;
 }
 
 bool ContentBrowserClient::IsSecurityLevelAcceptableForWebAuthn(
@@ -1286,13 +1111,11 @@ ContentBrowserClient::GetWebAuthenticationDelegate() {
   return delegate.get();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 std::unique_ptr<AuthenticatorRequestClientDelegate>
 ContentBrowserClient::GetWebAuthenticationRequestDelegate(
     RenderFrameHost* render_frame_host) {
   return std::make_unique<DefaultAuthenticatorRequestClientDelegate>();
 }
-#endif
 
 std::unique_ptr<net::ClientCertStore>
 ContentBrowserClient::CreateClientCertStore(BrowserContext* browser_context) {
@@ -1376,11 +1199,6 @@ bool ContentBrowserClient::ShouldSandboxNetworkService() {
   return sandbox::policy::features::IsNetworkSandboxEnabled();
 }
 
-bool ContentBrowserClient::ShouldSandboxWebNNCompilerService() {
-  return !base::CommandLine::ForCurrentProcess()->HasSwitch(
-      sandbox::policy::switches::kDisableWebNNCompilerSandbox);
-}
-
 bool ContentBrowserClient::ShouldRunOutOfProcessSystemDnsResolution() {
 // This is only useful on Linux desktop and Android where system DNS
 // resolution cannot always run in a sandboxed network process. The Mac and
@@ -1417,27 +1235,6 @@ bool ContentBrowserClient::IsBuiltinComponent(BrowserContext* browser_context,
   return false;
 }
 
-void ContentBrowserClient::StartRtcDiagnosticLogging(
-    RenderFrameHost& frame_host,
-    bool should_upload_on_stop,
-    const base::flat_map<std::string, std::string>& metadata,
-    base::OnceCallback<void(const std::string&)> callback) {
-  std::move(callback).Run(base::Uuid::GenerateRandomV4().AsLowercaseString());
-}
-
-void ContentBrowserClient::FinishRtcDiagnosticLogging(
-    RenderFrameHost& frame_host,
-    const base::flat_map<std::string, std::string>& metadata,
-    base::OnceClosure callback) {
-  std::move(callback).Run();
-}
-
-void ContentBrowserClient::CancelRtcDiagnosticLogging(
-    RenderFrameHost& frame_host,
-    base::OnceClosure callback) {
-  std::move(callback).Run();
-}
-
 bool ContentBrowserClient::ShouldBlockRendererDebugURL(
     const GURL& url,
     BrowserContext* context,
@@ -1449,23 +1246,6 @@ std::optional<base::TimeDelta>
 ContentBrowserClient::GetSpareRendererDelayForSiteURL(const GURL& site_url) {
   return std::nullopt;
 }
-
-#if BUILDFLAG(IS_ANDROID)
-ContentBrowserClient::WideColorGamutHeuristic
-ContentBrowserClient::GetWideColorGamutHeuristic() {
-  return WideColorGamutHeuristic::kNone;
-}
-
-std::unique_ptr<TtsEnvironmentAndroid>
-ContentBrowserClient::CreateTtsEnvironmentAndroid() {
-  return nullptr;
-}
-
-bool ContentBrowserClient::
-    ShouldObserveContainerViewLocationForDialogOverlays() {
-  return false;
-}
-#endif
 
 base::flat_set<std::string>
 ContentBrowserClient::GetPluginMimeTypesWithExternalHandlers(
@@ -1617,14 +1397,6 @@ void ContentBrowserClient::OnFetchKeepAliveRequestCreated(BrowserContext&) {}
 
 void ContentBrowserClient::OnFetchKeepAliveRequestDestroyed(BrowserContext&) {}
 
-#if BUILDFLAG(IS_MAC)
-bool ContentBrowserClient::SetupEmbedderSandboxParameters(
-    sandbox::mojom::Sandbox sandbox_type,
-    sandbox::SandboxSerializer* serializer) {
-  return false;
-}
-#endif  // BUILDFLAG(IS_MAC)
-
 void ContentBrowserClient::GetHyphenationDictionary(
     base::OnceCallback<void(const base::FilePath&)>) {}
 
@@ -1636,11 +1408,6 @@ std::unique_ptr<IdentityRequestDialogController>
 ContentBrowserClient::CreateIdentityRequestDialogController(
     WebContents* web_contents) {
   return std::make_unique<IdentityRequestDialogController>();
-}
-
-std::unique_ptr<DigitalIdentityProvider>
-ContentBrowserClient::CreateDigitalIdentityProvider() {
-  return nullptr;
 }
 
 std::unique_ptr<NativeIdpFetcher> ContentBrowserClient::CreateNativeIdpFetcher(
@@ -1872,79 +1639,6 @@ bool ContentBrowserClient::ShouldSuppressAXLoadComplete(RenderFrameHost* rfh) {
 
 void ContentBrowserClient::ShowCaptionSettings(RenderFrameHost* rfh) {}
 
-void ContentBrowserClient::BindAIManager(
-    BrowserContext* browser_context,
-    base::SupportsUserData* context_user_data,
-    RenderFrameHost* rfh,
-    mojo::PendingReceiver<blink::mojom::AIManager> receiver) {
-  EchoAIManagerImpl::Create(std::move(receiver));
-}
-
-void ContentBrowserClient::BindTranslationManager(
-    RenderProcessHost* process_host,
-    BrowserContext* browser_context,
-    base::SupportsUserData* context_user_data,
-    const url::Origin& origin,
-    mojo::PendingReceiver<blink::mojom::TranslationManager> receiver) {}
-
-namespace {
-// TODO(https://crbug.com/383035345): Use BASE_FEATURE_PARAM.
-const base::FeatureParam<std::string> kLanguageDetectionLocalFileModelPath{
-    &blink::features::kLanguageDetectionAPI,
-    "language_detection_local_file_model_path", ""};
-
-// We need to initialize the provider after it is created. This should not be
-// inside `GetContentLanguageDetectionDriver` or it will be performed on every
-// call.
-language_detection::LanguageDetectionModelProvider*
-CreateLanguageDetectionModelProvider() {
-  auto* provider = new language_detection::LanguageDetectionModelProvider(
-      base::ThreadPool::CreateSequencedTaskRunner(
-          {base::MayBlock(), base::TaskPriority::BEST_EFFORT}));
-  const std::string model_file_path =
-      kLanguageDetectionLocalFileModelPath.Get();
-  if (model_file_path.length()) {
-    provider->ReplaceModelFile(base::FilePath::FromASCII(model_file_path));
-  } else {
-    // There is no model and there's not going to be one. If we don't call this
-    // the provider will queue requests, expecting that some time in the future
-    // a model will become available.
-    provider->UnloadModelFile();
-  }
-  return provider;
-}
-
-// Returns a singleton of `ContentLanguageDetectionDriver`. This will provide
-// the model from a flag-param path.
-language_detection::ContentLanguageDetectionDriver&
-GetContentLanguageDetectionDriver() {
-  static base::NoDestructor<language_detection::ContentLanguageDetectionDriver>
-      driver(CreateLanguageDetectionModelProvider());
-  return *driver.get();
-}
-}  // namespace
-
-void ContentBrowserClient::BindLanguageDetectionDriver(
-    content::BrowserContext* browser_context,
-    base::SupportsUserData* context_user_data,
-    mojo::PendingReceiver<
-        language_detection::mojom::ContentLanguageDetectionDriver> receiver) {
-  if (base::FeatureList::IsEnabled(blink::features::kLanguageDetectionAPI)) {
-    GetContentLanguageDetectionDriver().AddReceiver(std::move(receiver));
-  }
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-void ContentBrowserClient::QueryInstalledWebAppsByManifestId(
-    const GURL& frame_url,
-    const GURL& manifest_id,
-    content::BrowserContext* browser_context,
-    base::OnceCallback<void(std::optional<blink::mojom::RelatedApplication>)>
-        callback) {
-  std::move(callback).Run(std::nullopt);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 bool ContentBrowserClient::AllowNonActivatedCrossOriginPaintHolding() {
   return false;
 }
@@ -1995,19 +1689,13 @@ bool ContentBrowserClient::UsePrefetchPrerenderIntegration() {
   return false;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 bool ContentBrowserClient::ShouldDisallowCredentialRequest(
     WebContents* web_contents) {
   return false;
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool ContentBrowserClient::ShouldAnimateBackForwardTransitions() {
-#if BUILDFLAG(IS_ANDROID)
-  return NavigationTransitionConfig::SupportsBackForwardTransitions({});
-#else
   return false;
-#endif
 }
 
 std::optional<int> ContentBrowserClient::GetCpuPerformanceTierOverride(
@@ -2051,12 +1739,5 @@ bool ContentBrowserClient::IsFullscreenAllowedForUnfocusedWebContents(
     content::WebContents* unfocused_web_contents) {
   return false;
 }
-
-#if BUILDFLAG(IS_ANDROID)
-bool ContentBrowserClient::ShouldAllowSystemUiPopups(
-    content::WebContents* web_contents) {
-  return true;
-}
-#endif
 
 }  // namespace content

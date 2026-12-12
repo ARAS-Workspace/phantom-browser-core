@@ -11,7 +11,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "media/base/localized_strings.h"
 
 namespace media {
@@ -150,15 +149,7 @@ std::string AudioDeviceDescription::GetDefaultDeviceName() {
 
 // static
 std::string AudioDeviceDescription::GetCommunicationsDeviceName() {
-#if BUILDFLAG(IS_WIN)
-  return GetLocalizedStringUTF8(COMMUNICATIONS_AUDIO_DEVICE_NAME);
-#elif BUILDFLAG(IS_CASTOS) || BUILDFLAG(IS_CAST_ANDROID)
-  // TODO(crbug.com/1336055): Re-evaluate if this is still needed now that CMA
-  // is deprecated.
-  return "";
-#else
   NOTREACHED();
-#endif
 }
 
 // static

@@ -31,13 +31,7 @@
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/widget.h"
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "ui/accessibility/platform/ax_platform_node.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
 
 namespace views::test {
 
@@ -96,9 +90,7 @@ class MenuControllerUITest : public InProcessBrowserTest {
     first_item_->GetViewAccessibility().GetAccessibleNodeData(&item_node_data);
     EXPECT_EQ(item_node_data.role, ax::mojom::Role::kMenuItem);
 
-#if !BUILDFLAG(IS_CHROMEOS)  // ChromeOS does not use popup focus override.
     EXPECT_TRUE(first_item_->GetViewAccessibility().IsFocusedForTesting());
-#endif
     ui::AXNodeData menu_node_data;
     menu_item->GetSubmenu()->GetViewAccessibility().GetAccessibleNodeData(
         &menu_node_data);
@@ -128,16 +120,14 @@ class MenuControllerUITest : public InProcessBrowserTest {
 
 // TODO(crbug.com/40765889): Re-enable this test
 IN_PROC_BROWSER_TEST_F(MenuControllerUITest, DISABLED_TestMouseOverShownMenu) {
-#if !BUILDFLAG(IS_CHROMEOS)
   content::ScopedAccessibilityModeOverride ax_mode_override(
       ui::kAXModeComplete);
-#endif
   // Create a parent widget.
   auto widget = std::make_unique<views::Widget>();
   Widget::InitParams params(Widget::InitParams::CLIENT_OWNS_WIDGET,
                             Widget::InitParams::TYPE_WINDOW);
   params.bounds = {0, 0, 200, 200};
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_MAC)
+#if !BUILDFLAG(IS_MAC)
   params.native_widget = CreateNativeWidget(
       NativeWidgetType::kDesktopNativeWidgetAura, &params, widget.get());
 #endif
@@ -171,9 +161,7 @@ IN_PROC_BROWSER_TEST_F(MenuControllerUITest, DISABLED_TestMouseOverShownMenu) {
   EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupEnd), 1);
   EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuEnd), 1);
   EXPECT_FALSE(first_item_->IsSelected());
-#if !BUILDFLAG(IS_CHROMEOS)  // ChromeOS does not use popup focus override.
   EXPECT_FALSE(first_item_->GetViewAccessibility().IsFocusedForTesting());
-#endif
   menu_runner_->RunMenuAt(widget.get(), nullptr, gfx::Rect(),
                           views::MenuAnchorPosition::kTopLeft,
                           ui::mojom::MenuSourceType::kNone);
@@ -186,10 +174,8 @@ IN_PROC_BROWSER_TEST_F(MenuControllerUITest, DISABLED_TestMouseOverShownMenu) {
   // Process event(s), and check what's selected in the menu.
   RunPendingMessages();
   EXPECT_FALSE(first_item_->IsSelected());
-#if !BUILDFLAG(IS_CHROMEOS)  // ChromeOS does not use popup focus override.
   EXPECT_FALSE(first_item_->GetViewAccessibility().IsFocusedForTesting());
   EXPECT_TRUE(button.GetViewAccessibility().IsFocusedForTesting());
-#endif
   // Move mouse one pixel to left and verify that the first menu item
   // is selected.
   mouse_pos_.Offset(-1, 0);
@@ -198,15 +184,11 @@ IN_PROC_BROWSER_TEST_F(MenuControllerUITest, DISABLED_TestMouseOverShownMenu) {
                                            run_loop2.QuitClosure());
   run_loop2.Run();
   EXPECT_TRUE(first_item_->IsSelected());
-#if !BUILDFLAG(IS_CHROMEOS)  // ChromeOS does not use popup focus override.
   EXPECT_TRUE(first_item_->GetViewAccessibility().IsFocusedForTesting());
   EXPECT_FALSE(button.GetViewAccessibility().IsFocusedForTesting());
-#endif
   menu_runner_->Cancel();
-#if !BUILDFLAG(IS_CHROMEOS)  // ChromeOS does not use popup focus override.
   EXPECT_FALSE(first_item_->GetViewAccessibility().IsFocusedForTesting());
   EXPECT_TRUE(button.GetViewAccessibility().IsFocusedForTesting());
-#endif
   EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuStart), 2);
   EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupStart), 2);
   EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupEnd), 2);
@@ -219,54 +201,5 @@ IN_PROC_BROWSER_TEST_F(MenuControllerUITest, DISABLED_TestMouseOverShownMenu) {
 // TODO(davidbienvenu): If possible, get test working for linux and
 // mac. Only status_icon_win runs a menu with a null parent widget
 // currently.
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_F(MenuControllerUITest, FocusOnOrphanMenu) {
-  // This test is extremely flaky on WIN10_20H2, so disable.
-  // TODO(crbug.com/40188371) Investigate why it's so flaky on that version of
-  // Windows.
-  if (base::win::OSInfo::GetInstance()->version() >=
-      base::win::Version::WIN10_20H2) {
-    GTEST_SKIP() << "Skipping test for WIN10_20H2 and greater";
-  }
-  // Going into full screen mode prevents pre-test focus and mouse position
-  // state from affecting test, and helps ui_controls function correctly.
-  chrome::ToggleFullscreenMode(browser());
-  content::ScopedAccessibilityModeOverride ax_mode_override(
-      ui::kAXModeComplete);
-  MenuDelegate menu_delegate;
-  auto menu_item_owning = std::make_unique<MenuItemView>(&menu_delegate);
-  MenuItemView* menu_item = menu_item_owning.get();
-  AXEventCounter ax_counter(views::AXUpdateNotifier::Get());
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuStart), 0);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupStart), 0);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupEnd), 0);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuEnd), 0);
-  std::unique_ptr<MenuRunner> menu_runner(std::make_unique<MenuRunner>(
-      std::move(menu_item_owning), views::MenuRunner::CONTEXT_MENU));
-  MenuItemView* first_item = menu_item->AppendMenuItem(1, u"One");
-  menu_item->AppendMenuItem(2, u"Two");
-  menu_runner->RunMenuAt(nullptr, nullptr, gfx::Rect(),
-                         views::MenuAnchorPosition::kTopLeft,
-                         ui::mojom::MenuSourceType::kNone);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuStart), 1);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupStart), 1);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupEnd), 0);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuEnd), 0);
-  base::RunLoop loop;
-  // SendKeyPress fails if the window doesn't have focus.
-  ASSERT_TRUE(ui_controls::SendKeyPressNotifyWhenDone(
-      menu_item->GetSubmenu()->GetWidget()->GetNativeWindow(), ui::VKEY_DOWN,
-      false, false, false, false, loop.QuitClosure()));
-  loop.Run();
-  EXPECT_TRUE(first_item->IsSelected());
-  EXPECT_TRUE(first_item->GetViewAccessibility().IsFocusedForTesting());
-  menu_runner->Cancel();
-  EXPECT_FALSE(first_item->GetViewAccessibility().IsFocusedForTesting());
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuStart), 1);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupStart), 1);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuPopupEnd), 1);
-  EXPECT_EQ(ax_counter.GetCount(ax::mojom::Event::kMenuEnd), 1);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace views::test

@@ -59,7 +59,6 @@
 #include "ui/accessibility/platform/inspect/ax_tree_formatter.h"
 #include "ui/base/webui/web_ui_util.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"  // nogncheck crbug.com/40147906
@@ -67,12 +66,6 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/accessibility/platform/ax_platform_node_win.h"
-#include "ui/accessibility/platform/uia_client_info_source_win.h"
-#endif
 
 static const char kTargetsDataFile[] = "targets-data.json";
 
@@ -101,7 +94,7 @@ static const char kUrlField[] = "url";
 static const char kValueField[] = "value";
 static const char kApiTypeField[] = "apiType";
 
-#if defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#if defined(USE_AURA)
 static const char kWidget[] = "widget";
 #endif
 
@@ -124,9 +117,6 @@ static const char kWeb[] = "web";
 // Screen reader detection.
 static const char kDetectedATName[] = "detectedATName";
 static const char kIsScreenReaderActive[] = "isScreenReaderActive";
-#if BUILDFLAG(IS_WIN)
-static const char kUiaClientProcessNames[] = "uiaClientProcessNames";
-#endif
 
 using ui::AXPropertyFilter;
 
@@ -185,7 +175,6 @@ base::DictValue BuildTargetDescriptor(content::RenderViewHost* rvh) {
                                rvh->GetRoutingID(), accessibility_mode);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 base::DictValue BuildTargetDescriptor(BrowserWindowInterface* browser) {
   base::DictValue target_data;
   target_data.Set(kSessionIdField, browser->GetSessionID().id());
@@ -194,7 +183,6 @@ base::DictValue BuildTargetDescriptor(BrowserWindowInterface* browser) {
   target_data.Set(kTypeField, kBrowser);
   return target_data;
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool ShouldHandleAccessibilityRequestCallback(const std::string& path) {
   return path == kTargetsDataFile;
@@ -212,30 +200,6 @@ void SetProcessModeBools(ui::AXMode ax_mode, base::DictValue& data) {
   data.Set(kScreenReader, ax_mode.has_mode(ui::AXMode::kScreenReader));
 }
 
-#if BUILDFLAG(IS_WIN)
-// Sets values in `data` for the platform node counts in `counts`.
-void SetNodeCounts(const ui::AXPlatformNodeWin::Counts& counts,
-                   base::DictValue& data) {
-  data.Set("dormantCount", base::NumberToString(counts.dormant_nodes));
-  data.Set("liveCount", base::NumberToString(counts.live_nodes));
-  data.Set("ghostCount", base::NumberToString(counts.ghost_nodes));
-}
-
-base::DictValue AddUiaClientProcessNames(base::DictValue data) {
-  base::ListValue process_names;
-  std::optional<ui::UiaClientInfoSource> client_info_source =
-      ui::UiaClientInfoSource::Create();
-  if (client_info_source) {
-    for (const std::string& process_name :
-         client_info_source->GetConnectedClientProcessNames()) {
-      process_names.Append(process_name);
-    }
-  }
-  data.Set(kUiaClientProcessNames, std::move(process_names));
-  return data;
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 void SendAccessibilityData(base::DictValue data,
                            content::WebUIDataSource::GotDataCallback callback) {
   std::string json_string = base::WriteJson(data).value_or("");
@@ -243,14 +207,6 @@ void SendAccessibilityData(base::DictValue data,
   std::move(callback).Run(
       base::MakeRefCounted<base::RefCountedString>(std::move(json_string)));
 }
-
-#if BUILDFLAG(IS_WIN)
-void SendAccessibilityDataWithCallback(
-    content::WebUIDataSource::GotDataCallback callback,
-    base::DictValue data) {
-  SendAccessibilityData(std::move(data), std::move(callback));
-}
-#endif
 
 void HandleAccessibilityRequestCallback(
     content::BrowserContext* current_context,
@@ -391,24 +347,14 @@ void HandleAccessibilityRequestCallback(
   data.Set(kPagesField, std::move(page_list));
 
   base::ListValue browser_list;
-#if !BUILDFLAG(IS_ANDROID)
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [&browser_list](BrowserWindowInterface* browser) {
         browser_list.Append(BuildTargetDescriptor(browser));
         return true;
       });
-#endif  // !BUILDFLAG(IS_ANDROID)
   data.Set(kBrowsersField, std::move(browser_list));
 
-#if BUILDFLAG(IS_WIN)
-  SetNodeCounts(ui::AXPlatformNodeWin::GetCounts(), data);
-  base::ThreadPool::PostTaskAndReplyWithResult(
-      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
-      base::BindOnce(&AddUiaClientProcessNames, std::move(data)),
-      base::BindOnce(&SendAccessibilityDataWithCallback, std::move(callback)));
-#else
   SendAccessibilityData(std::move(data), std::move(callback));
-#endif
 }
 
 std::string RecursiveDumpAXPlatformNodeAsString(
@@ -764,7 +710,7 @@ void AccessibilityUIMessageHandler::RegisterMessages() {
           &AccessibilityUIMessageHandler::HandleRequestNativeUITree,
           base::Unretained(this)));
 
-#if defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#if defined(USE_AURA)
   web_ui()->RegisterMessageCallback(
       "requestWidgetsTree",
       base::BindRepeating(
@@ -981,7 +927,6 @@ void AccessibilityUIMessageHandler::HandleRequestNativeUITree(
 
   AllowJavascript();
 
-#if !BUILDFLAG(IS_ANDROID)
   std::vector<AXPropertyFilter> property_filters;
   AddPropertyFilters(property_filters, allow, AXPropertyFilter::ALLOW);
   AddPropertyFilters(property_filters, allow_empty,
@@ -1008,8 +953,6 @@ void AccessibilityUIMessageHandler::HandleRequestNativeUITree(
   if (found) {
     return;
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
-  // No browser with the specified |session_id| was found.
   base::DictValue result;
   result.Set(kSessionIdField, session_id);
   result.Set(kTypeField, kBrowser);
@@ -1017,7 +960,7 @@ void AccessibilityUIMessageHandler::HandleRequestNativeUITree(
   FireWebUIListener(request_type, result);
 }
 
-#if defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#if defined(USE_AURA)
 void AccessibilityUIMessageHandler::HandleRequestWidgetsTree(
     const base::ListValue& args) {
   const base::DictValue& data = args[0].GetDict();
@@ -1037,7 +980,7 @@ void AccessibilityUIMessageHandler::HandleRequestWidgetsTree(
   AllowJavascript();
   FireWebUIListener(request_type, result);
 }
-#endif  // defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
+#endif  // defined(USE_AURA)
 
 void AccessibilityUIMessageHandler::Callback(const std::string& str) {
   event_logs_.push_back(str);
@@ -1147,10 +1090,6 @@ void AccessibilityUIMessageHandler::OnUpdateDisplayTimer() {
   SetProcessModeBools(
       content::BrowserAccessibilityState::GetInstance()->GetAccessibilityMode(),
       data);
-
-#if BUILDFLAG(IS_WIN)
-  SetNodeCounts(ui::AXPlatformNodeWin::GetCounts(), data);
-#endif  // BUILDFLAG(IS_WIN)
 
   // Compute the delta from the last transmission.
   for (auto scan = data.begin(); scan != data.end();) {

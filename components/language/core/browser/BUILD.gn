@@ -29,9 +29,11 @@ static_library("browser") {
     "//base:i18n",
     "//components/keyed_service/core",
     "//components/language/core/common",
+    "//components/language_detection/core",
     "//components/pref_registry",
     "//components/prefs",
     "//components/strings",
+    "//third_party/icu",
     "//ui/base",
   ]
 }
@@ -55,7 +57,6 @@ source_set("unit_tests") {
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/sync_preferences:test_support",
-    "//components/translate/core/browser",
     "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",

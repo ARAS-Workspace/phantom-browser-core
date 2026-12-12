@@ -86,18 +86,6 @@
 #include "third_party/blink/public/common/chrome_debug_urls.h"
 #include "third_party/blink/public/common/features.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/features.h"
-#include "base/files/file.h"
-#include "base/files/file_path.h"
-#include "base/files/file_util.h"
-#include "base/test/bind.h"
-#include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
-#include "mojo/public/cpp/platform/platform_handle_security_util_win.h"
-#include "sandbox/policy/switches.h"
-#endif
-
 using testing::_;
 using testing::InSequence;
 using testing::Mock;
@@ -384,15 +372,8 @@ class ObserverLogger : public RenderProcessHostObserver {
   bool host_destroyed_;
 };
 
-// Flaky on Android. http://crbug.com/759514.
-// TODO(crbug.com/440535492): Flaky on Win dbg. Re-enable this test.
-#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_WIN) && !defined(NDEBUG))
-#define MAYBE_AllProcessExitedCallsBeforeAnyHostDestroyedCalls \
-  DISABLED_AllProcessExitedCallsBeforeAnyHostDestroyedCalls
-#else
 #define MAYBE_AllProcessExitedCallsBeforeAnyHostDestroyedCalls \
   AllProcessExitedCallsBeforeAnyHostDestroyedCalls
-#endif
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
                        MAYBE_AllProcessExitedCallsBeforeAnyHostDestroyedCalls) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -511,9 +492,7 @@ class AudioStartObserver : public WebContentsObserver {
 // Note: This test can't run when the Mojo Renderer is used since it does not
 // create audio streams through the normal audio pathways; at present this is
 // only used by Chromecast.
-//
-// crbug.com/864476: flaky on Android for unclear reasons.
-#if BUILDFLAG(ENABLE_MOJO_RENDERER) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_MOJO_RENDERER)
 #define KillProcessZerosAudioStreams DISABLED_KillProcessZerosAudioStreams
 #endif
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, KillProcessZerosAudioStreams) {
@@ -628,14 +607,8 @@ IN_PROC_BROWSER_TEST_F(CaptureStreamRenderProcessHostTest,
 // Tests that video capture stream counts (used for process priority
 // calculations) are properly set and cleared during media playback and renderer
 // terminations.
-// Test is flaky on Android builders: https://crbug.com/352065578
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_KillProcessZerosVideoCaptureStreams \
-  DISABLED_KillProcessZerosVideoCaptureStreams
-#else
 #define MAYBE_KillProcessZerosVideoCaptureStreams \
   KillProcessZerosVideoCaptureStreams
-#endif
 IN_PROC_BROWSER_TEST_F(CaptureStreamRenderProcessHostTest,
                        MAYBE_KillProcessZerosVideoCaptureStreams) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -696,14 +669,8 @@ IN_PROC_BROWSER_TEST_F(CaptureStreamRenderProcessHostTest,
 // Tests that media stream counts (used for process priority
 // calculations) are properly set and cleared during media playback and renderer
 // terminations for audio only streams.
-// Test is flaky on Android builders: https://crbug.com/352065578
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_KillProcessZerosVideoCaptureStreams \
-  DISABLED_KillProcessZerosVideoCaptureStreams
-#else
 #define MAYBE_KillProcessZerosVideoCaptureStreams \
   KillProcessZerosVideoCaptureStreams
-#endif
 IN_PROC_BROWSER_TEST_F(CaptureStreamRenderProcessHostTest,
                        KillProcessZerosAudioCaptureStreams) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -836,13 +803,7 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
   EXPECT_EQ(rph->worker_ref_count(), 1);
 }
 
-// Test is flaky on Android builders: https://crbug.com/875179
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
-#define MAYBE_KeepAliveRendererProcess_Hung \
-  DISABLED_KeepAliveRendererProcess_Hung
-#else
 #define MAYBE_KeepAliveRendererProcess_Hung KeepAliveRendererProcess_Hung
-#endif
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
                        MAYBE_KeepAliveRendererProcess_Hung) {
   // Disable HangWatcher so it doesn't interfere with this test when hangs take
@@ -900,14 +861,8 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
   }
 }
 
-// Test is flaky on Android builders: https://crbug.com/875179
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
-#define MAYBE_FetchKeepAliveRendererProcess_Hung \
-  DISABLED_FetchKeepAliveRendererProcess_Hung
-#else
 #define MAYBE_FetchKeepAliveRendererProcess_Hung \
   FetchKeepAliveRendererProcess_Hung
-#endif
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
                        MAYBE_FetchKeepAliveRendererProcess_Hung) {
   // Disable HangWatcher so it doesn't interfere with this test when hangs take
@@ -1041,7 +996,6 @@ class IsProcessBackgroundedObserver : public RenderProcessHostInternalObserver {
       host_observation_{this};
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, PriorityOverride) {
   // Start up a real renderer process.
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1106,7 +1060,6 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, PriorityOverride) {
   // Clear the media stream so the test doesn't explode.
   process->OnMediaStreamRemoved();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 struct BoostRenderProcessForLoadingBrowserTestParam {
   bool enable_boost_render_process_for_loading;
@@ -1309,91 +1262,6 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, ConstructedButNotInitializedYet) {
   // Cleanup the resources acquired by the test.
   process->Cleanup();
 }
-
-#if BUILDFLAG(IS_ANDROID)
-// This test verifies that the process priority can be correctly set before
-// initializing the RenderProcessHost after introducing
-// MaybeUpdateSpareRendererPriorityOnReady.
-IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
-                       SetSpareRendererPriorityBeforeInitialization) {
-  using ChildBindingState = base::android::ChildBindingState;
-  RenderProcessHostImpl* process = static_cast<RenderProcessHostImpl*>(
-      RenderProcessHostImpl::CreateSpareRenderProcessHost(
-          ShellContentBrowserClient::Get()->browser_context(), nullptr));
-
-  // Before Init(), the priority is not updated yet.
-  EXPECT_TRUE(process->HasSpareRendererPriority());
-  EXPECT_EQ(process->GetEffectiveImportance(), ChildProcessImportance::NORMAL);
-  EXPECT_EQ(process->GetEffectiveChildBindingState(),
-            ChildBindingState::UNBOUND);
-
-  RenderProcessHostWatcher watcher(
-      process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_READY);
-  process->Init();
-  watcher.Wait();
-
-  EXPECT_TRUE(process->HasSpareRendererPriority());
-  if (base::FeatureList::IsEnabled(features::kSpareRendererProcessPriority)) {
-    // After Init(), the priority should be updated.
-    EXPECT_EQ(process->GetEffectiveImportance(),
-              ChildProcessImportance::NORMAL);
-    EXPECT_EQ(process->GetEffectiveChildBindingState(),
-              ChildBindingState::WAIVED);
-  }
-  process->Cleanup();
-}
-
-IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, PriorityOverrideAndroid) {
-  // Start up a real renderer process.
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL test_url = embedded_test_server()->GetURL("/simple_page.html");
-  EXPECT_TRUE(NavigateToURL(shell(), test_url));
-  auto* web_contents = shell()->web_contents();
-  RenderProcessHostImpl* process = static_cast<RenderProcessHostImpl*>(
-      web_contents->GetPrimaryMainFrame()->GetProcess());
-  EXPECT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
-
-  EXPECT_FALSE(process->HasPriorityOverride());
-
-  // === Case 1: Tab is Active/Visible (Client Importance is IMPORTANT) ===
-  web_contents->SetPrimaryPageImportance(ChildProcessImportance::IMPORTANT,
-                                         ChildProcessImportance::NORMAL);
-
-  // Applying an override lower than the client importance should NOT downgrade
-  // it.
-  process->SetPriorityOverride(base::Process::Priority::kBestEffort);
-  EXPECT_TRUE(process->HasPriorityOverride());
-
-  // Importance and bindings must remain at the maximum level.
-  EXPECT_EQ(process->GetEffectiveImportance(),
-            ChildProcessImportance::IMPORTANT);
-
-  // === Case 2: Simulate tab is Hidden (Client Importance drops to NORMAL) ===
-  web_contents->SetPrimaryPageImportance(ChildProcessImportance::NORMAL,
-                                         ChildProcessImportance::NORMAL);
-
-  // The client importance drops and our priority override is still
-  // kBestEffort. The effective importance should now fall to NORMAL (WAIVED)
-  // since both inputs are NORMAL.
-  EXPECT_EQ(process->GetEffectiveImportance(), ChildProcessImportance::NORMAL);
-
-  // Upgrade to base::Process::Priority::kUserVisible (corresponds to MODERATE).
-  process->SetPriorityOverride(base::Process::Priority::kUserVisible);
-  EXPECT_EQ(process->GetEffectiveImportance(),
-            ChildProcessImportance::MODERATE);
-
-  // Upgrade to base::Process::Priority::kUserBlocking (corresponds to
-  // IMPORTANT).
-  process->SetPriorityOverride(base::Process::Priority::kUserBlocking);
-  EXPECT_EQ(process->GetEffectiveImportance(),
-            ChildProcessImportance::IMPORTANT);
-
-  // Clear override.
-  process->ClearPriorityOverride();
-  EXPECT_FALSE(process->HasPriorityOverride());
-  EXPECT_EQ(process->GetEffectiveImportance(), ChildProcessImportance::NORMAL);
-}
-#endif
 
 class DiscardFrameBrowserTest : public RenderProcessHostTestBase,
                                 public WebContentsObserver {
@@ -2029,100 +1897,6 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, ForEachFrameNestedFrameDeletion) {
   EXPECT_EQ(0, rfh_deletion_observer.render_frame_host_iterator_count());
 }
 
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, ZeroExecutionTimes) {
-  // This test only works if the renderer process is sandboxed.
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-          sandbox::policy::switches::kNoSandbox)) {
-    return;
-  }
-  base::HistogramTester histogram_tester;
-  RenderProcessHost* process =
-      RenderProcessHostImpl::CreateRenderProcessHostForTesting(
-          ShellContentBrowserClient::Get()->browser_context(), nullptr);
-  RenderProcessHostWatcher process_watcher(
-      process, RenderProcessHostWatcher::WATCH_FOR_PROCESS_READY);
-  process->Init();
-  process_watcher.Wait();
-  EXPECT_TRUE(process->IsReady());
-  histogram_tester.ExpectUniqueSample(
-      "BrowserRenderProcessHost.SuspendedChild.UserExecutionRecorded", false,
-      1);
-  histogram_tester.ExpectUniqueSample(
-      "BrowserRenderProcessHost.SuspendedChild.KernelExecutionRecorded", false,
-      1);
-  process->Cleanup();
-}
-
-class RenderProcessHostWriteableFileTest
-    : public RenderProcessHostTestBase,
-      public ::testing::WithParamInterface</*add_no_execute_flags=*/bool> {
- protected:
-  bool ShouldMarkNoExecute() { return GetParam(); }
-};
-
-// This test verifies that the renderer process is wired up correctly with the
-// mojo invitation flag that indicates that it's untrusted. The other half of
-// this test that verifies that a security violation actually causes a DCHECK
-// lives in mojo/core, and can't live here as death tests are not supported for
-// browser tests.
-IN_PROC_BROWSER_TEST_P(RenderProcessHostWriteableFileTest,
-                       PassUnsafeWriteableExecutableFile) {
-  // This test only works if DCHECKs are enabled.
-#if !DCHECK_IS_ON()
-  GTEST_SKIP();
-#else
-  // This test only works if the renderer process is sandboxed.
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-          sandbox::policy::switches::kNoSandbox)) {
-    GTEST_SKIP();
-  }
-
-  base::ScopedAllowBlockingForTesting allow_blocking;
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL test_url = embedded_test_server()->GetURL("/simple_page.html");
-  EXPECT_TRUE(NavigateToURL(shell(), test_url));
-  RenderProcessHost* rph =
-      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess();
-
-  mojo::Remote<mojom::TestService> test_service;
-  rph->BindReceiver(test_service.BindNewPipeAndPassReceiver());
-
-  uint32_t flags = base::File::FLAG_OPEN_ALWAYS | base::File::FLAG_READ |
-                   base::File::FLAG_WRITE;
-  if (ShouldMarkNoExecute()) {
-    flags = base::File::AddFlagsForPassingToUntrustedProcess(flags);
-  }
-
-  base::FilePath file_path;
-  base::CreateTemporaryFile(&file_path);
-  base::File temp_file_writeable(file_path, flags);
-  ASSERT_TRUE(temp_file_writeable.IsValid());
-
-  bool error_was_called = false;
-  mojo::SetUnsafeFileHandleCallbackForTesting(
-      base::BindLambdaForTesting([&error_was_called]() -> bool {
-        error_was_called = true;
-        return true;
-      }));
-
-  base::RunLoop run_loop;
-  test_service->PassWriteableFile(std::move(temp_file_writeable),
-                                  run_loop.QuitClosure());
-  run_loop.Run();
-
-  bool should_violation_occur = !ShouldMarkNoExecute();
-  EXPECT_EQ(should_violation_occur, error_was_called);
-#endif  // DCHECK_IS_ON()
-}
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         RenderProcessHostWriteableFileTest,
-                         /*add_no_execute_flags=*/testing::Bool());
-
-#endif  // BUILDFLAG(IS_WIN)
-
 // This test verifies that the Pseudonymization salt that is generated in the
 // browser process is correctly synchronized with a child process, in this case,
 // two separate renderer processes.
@@ -2482,14 +2256,8 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, DISABLED_ReuseSiteURLChanges) {
             site_instance->GetProcess());
 }
 
-// Test is flaky on Android bots: https://crbug.com/465476682
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_FastShutdownWithSingleOutermostMainFrame \
-  DISABLED_FastShutdownWithSingleOutermostMainFrame
-#else
 #define MAYBE_FastShutdownWithSingleOutermostMainFrame \
   FastShutdownWithSingleOutermostMainFrame
-#endif
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
                        MAYBE_FastShutdownWithSingleOutermostMainFrame) {
   IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
@@ -2546,14 +2314,8 @@ class RenderProcessHostTestWithBFCache : public RenderProcessHostTest {
   base::test::ScopedFeatureList feature_list_;
 };
 
-// Test is flaky on Android bots: https://crbug.com/465476682
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_FastShutdownWithSingleOutermostMainFrameBFCache \
-  DISABLED_FastShutdownWithSingleOutermostMainFrameBFCache
-#else
 #define MAYBE_FastShutdownWithSingleOutermostMainFrameBFCache \
   FastShutdownWithSingleOutermostMainFrameBFCache
-#endif
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTestWithBFCache,
                        MAYBE_FastShutdownWithSingleOutermostMainFrameBFCache) {
   IsolateAllSitesForTesting(base::CommandLine::ForCurrentProcess());
@@ -2648,12 +2410,7 @@ class PreEstablishGpuChannelRenderProcessHostTest
 INSTANTIATE_TEST_SUITE_P(
     All,
     PreEstablishGpuChannelRenderProcessHostTest,
-// ChromeOS and Android don't support software compositing.
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
     testing::Bool(),
-#else
-    testing::Values(true),
-#endif
     [](const testing::TestParamInfo<
         PreEstablishGpuChannelRenderProcessHostTest::ParamType>& info) {
       return info.param ? "WithGpuCompositing" : "WithoutGpuCompositing";
@@ -2998,7 +2755,6 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest,
   process_b->Cleanup();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // Asserts RenderProcessHosts are configured to reflect the embedder's policy
 // defined by `ContentBrowserClient::IsTopChromeWebUIURL()`.
 IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, ForTopChromeWebUIAppliedToHosts) {
@@ -3051,7 +2807,6 @@ IN_PROC_BROWSER_TEST_P(RenderProcessHostTest, ForTopChromeWebUIAppliedToHosts) {
                      base::Unretained(&done)));
   ASSERT_TRUE(done.TimedWait(TestTimeouts::action_timeout()));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #endif  // BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
 

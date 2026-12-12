@@ -7,10 +7,6 @@ import("//build/config/features.gni")
 import("//build/config/ui.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 
-if (is_ios) {
-  import("//build/config/apple/mobile_config.gni")  # For `target_platform`
-}
-
 component("clipboard_types") {
   output_name = "ui_base_clipboard_types"
   sources = [
@@ -25,14 +21,6 @@ component("clipboard_types") {
     sources += [ "clipboard_format_type.h" ]
   }
 
-  if (is_ios) {
-    sources += [ "clipboard_format_type_ios.mm" ]
-  }
-
-  if (is_android) {
-    sources += [ "clipboard_format_type_android.cc" ]
-  }
-
   if (is_mac) {
     sources += [ "clipboard_format_type_mac.mm" ]
   }
@@ -41,11 +29,7 @@ component("clipboard_types") {
     sources += [ "clipboard_constants_mac.mm" ]
   }
 
-  if (is_win) {
-    sources += [ "clipboard_format_type_win.cc" ]
-  }
-
-  if (use_aura && !is_win) {
+  if (use_aura) {
     sources += [ "clipboard_format_type_aura.cc" ]
   }
 
@@ -130,19 +114,12 @@ component("clipboard") {
     "scoped_clipboard_writer.h",
   ]
 
-  if (is_android) {
-    sources += [
-      "clipboard_android.cc",
-      "clipboard_android.h",
-    ]
-  } else {
-    sources += [
-      "clipboard_data.cc",
-      "clipboard_data.h",
-      "clipboard_non_backed.cc",
-      "clipboard_non_backed.h",
-    ]
-  }
+  sources += [
+    "clipboard_data.cc",
+    "clipboard_data.h",
+    "clipboard_non_backed.cc",
+    "clipboard_non_backed.h",
+  ]
 
   if (is_mac) {
     sources += [
@@ -150,26 +127,6 @@ component("clipboard") {
       "clipboard_mac.mm",
       "clipboard_util_mac.h",
       "clipboard_util_mac.mm",
-    ]
-  }
-
-  if (is_ios) {
-    if (target_platform == "tvos") {
-      sources += [ "clipboard_tvos.mm" ]
-    } else {
-      sources += [
-        "clipboard_ios.h",
-        "clipboard_ios.mm",
-      ]
-    }
-  }
-
-  if (is_win) {
-    sources += [
-      "clipboard_util_win.cc",
-      "clipboard_util_win.h",
-      "clipboard_win.cc",
-      "clipboard_win.h",
     ]
   }
 
@@ -205,10 +162,6 @@ component("clipboard") {
     }
   }
 
-  if (is_android) {
-    deps += [ "//ui/base:clipboard_jni_headers" ]
-  }
-
   if (is_linux) {
     deps += [ "//ui/linux:linux_ui" ]
   }
@@ -235,10 +188,6 @@ source_set("clipboard_test_support") {
     ]
   }
 
-  if (is_android) {
-    sources += [ "clipboard_android_test_support.cc" ]
-  }
-
   public_deps = [
     ":clipboard",
     "//base",
@@ -247,14 +196,9 @@ source_set("clipboard_test_support") {
 
   deps = [
     "//base/test:test_support",
-    "//build:chromecast_buildflags",
     "//ui/base:features",
     "//ui/gfx",
   ]
-
-  if (is_android) {
-    deps += [ "//ui/android:ui_javatest_jni_headers" ]
-  }
 }
 
 source_set("clipboard_test") {
@@ -263,22 +207,10 @@ source_set("clipboard_test") {
   sources = [ "clipboard_format_type_unittest.cc" ]
   output_name = "ui_base_clipboard_test"
 
-  if (is_ios) {
-    if (use_blink) {
-      # On other OSs, clipboard platform unit tests are run as part of
-      # interactive_ui_tests. However, since interactive_ui_tests is not yet
-      # ready for Blink iOS, we run them here for now.
-      sources += [
-        "clipboard_test_template.h",
-        "clipboard_unittest.cc",
-      ]
-    }
-  } else {
-    sources += [
-      "custom_data_helper_unittest.cc",
-      "test/test_clipboard_unittest.cc",
-    ]
-  }
+  sources += [
+    "custom_data_helper_unittest.cc",
+    "test/test_clipboard_unittest.cc",
+  ]
 
   if (is_linux) {
     sources += [ "clipboard_util_linux_unittest.cc" ]
@@ -291,14 +223,6 @@ source_set("clipboard_test") {
       "url_file_parser_unittest.cc",
     ]
     frameworks = [ "PDFKit.framework" ]
-  }
-
-  if (is_win) {
-    sources += [ "clipboard_util_win_unittest.cc" ]
-  }
-
-  if (is_android) {
-    sources += [ "clipboard_android_unittest.cc" ]
   }
 
   deps = [

@@ -16,13 +16,11 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
-#include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/media/webrtc/capture_policy_utils.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/same_origin_observer.h"
-#include "chrome/browser/media/webrtc/webrtc_logging_controller.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -53,16 +51,6 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/chromeos/policy/dlp/dlp_content_manager.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_rules_manager.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_rules_manager_factory.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/views/widget/native_widget_aura.h"
-#endif
-
 namespace {
 
 using TabRole = ::TabSharingInfoBarDelegate::TabRole;
@@ -82,10 +70,6 @@ BASE_FEATURE(kTabSharingBarOmitHttpAndHttps, base::FEATURE_ENABLED_BY_DEFAULT);
 // - the TabSharingBarOmitHttpAndHttps feature is disabled.
 BASE_FEATURE(kTabSharingBarOmitCryptographic,
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-#if BUILDFLAG(IS_CHROMEOS)
-bool g_apply_dlp_for_all_users_for_testing_ = false;
-#endif
 
 url_formatter::SchemeDisplay GetSharedTabSchemeDisplay() {
   if (base::FeatureList::IsEnabled(kTabSharingBarOmitHttpAndHttps)) {
@@ -189,13 +173,6 @@ TabSharingUIViews::TabSharingUIViews(
       uma_logger_(content::DesktopMediaID::Type::TYPE_WEB_CONTENTS) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
-  if (auto* rfh = content::RenderFrameHost::FromID(capturer)) {
-    if (auto* rph = rfh->GetProcess()) {
-      if (auto* wrlc = WebRtcLoggingController::FromRenderProcessHost(rph)) {
-        log_message_callback_ = wrlc->GetLogMessageCallback();
-      }
-    }
-  }
   Observe(shared_tab_);
   shared_tab_name_ = GetSharedTabName(shared_tab_, shared_tab_scheme_display_);
 
@@ -214,7 +191,7 @@ TabSharingUIViews::~TabSharingUIViews() {
   // Unconditionally call StopSharing(), to ensure all clean-up has been
   // performed if tasks race (e.g., OnStarted() is called after
   // OnInfoBarRemoved()). See: https://crbug.com/40054066
-  StopSharing("TabSharingUIViews destroyed");
+  StopSharing();
 }
 
 gfx::NativeViewId TabSharingUIViews::OnStarted(
@@ -269,19 +246,11 @@ void TabSharingUIViews::StartSharing(infobars::InfoBar* infobar) {
       captured_surface_control_active_);
 }
 
-void TabSharingUIViews::StopSharing(std::string_view reason) {
+void TabSharingUIViews::StopSharing() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (!stop_callback_.is_null()) {
-    if (log_message_callback_) {
-      log_message_callback_.Run(
-          base::StrCat({"TabSharingUIViews::StopSharing: ", reason}));
-    }
     std::move(stop_callback_).Run();
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  policy::DlpContentManager::Get()->RemoveObserver(
-      this, policy::DlpContentRestriction::kScreenShare);
-#endif
   RemoveInfobarsForAllTabs();
   UpdateTabCaptureData(shared_tab_, TabCaptureUpdate::kCaptureRemoved);
   tab_capture_indicator_ui_.reset();
@@ -356,7 +325,7 @@ void TabSharingUIViews::OnInfoBarRemoved(infobars::InfoBar* infobar,
   content::WebContents* content_for_removed_infobar = infobars_entry->first;
   infobars_.erase(infobars_entry);
   if (content_for_removed_infobar == shared_tab_) {
-    StopSharing("OnInfoBarRemoved");
+    StopSharing();
   }
 }
 
@@ -377,28 +346,8 @@ void TabSharingUIViews::WebContentsDestroyed() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   // TODO(crbug.com/40207587): Prevent StopSharing() from interacting with
   // |shared_tab_| while it is being destroyed.
-  StopSharing("WebContentsDestroyed");
+  StopSharing();
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-void TabSharingUIViews::OnConfidentialityChanged(
-    policy::DlpRulesManager::Level old_restriction_level,
-    policy::DlpRulesManager::Level new_restriction_level,
-    content::WebContents* web_contents) {
-  DCHECK(old_restriction_level != new_restriction_level);
-  if (old_restriction_level == policy::DlpRulesManager::Level::kBlock ||
-      new_restriction_level == policy::DlpRulesManager::Level::kBlock) {
-    // We only call this function if it was previously blocked or should be
-    // blocked now.
-    CreateInfobarForWebContents(web_contents);
-  }
-}
-
-// static
-void TabSharingUIViews::ApplyDlpForAllUsersForTesting() {
-  g_apply_dlp_for_all_users_for_testing_ = true;
-}
-#endif
 
 void TabSharingUIViews::CreateInfobarsForAllTabs() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
@@ -419,14 +368,6 @@ void TabSharingUIViews::CreateInfobarsForAllTabs() {
       BrowserCollection::Order::kCreation);
 
   browser_collection_observer_.Observe(GlobalBrowserCollection::GetInstance());
-#if BUILDFLAG(IS_CHROMEOS)
-  // Observe only for managed users.
-  if (g_apply_dlp_for_all_users_for_testing_ ||
-      policy::DlpRulesManagerFactory::GetForPrimaryProfile()) {
-    policy::DlpContentManager::Get()->AddObserver(
-        this, policy::DlpContentRestriction::kScreenShare);
-  }
-#endif
 }
 
 void TabSharingUIViews::CreateInfobarForWebContents(WebContents* contents) {
@@ -477,20 +418,6 @@ void TabSharingUIViews::CreateInfobarForWebContents(WebContents* contents) {
       !capturer_restricted_to_same_origin_ ||
       capturer_origin_.IsSameOriginWith(
           contents->GetPrimaryMainFrame()->GetLastCommittedOrigin());
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Check if dlp policies allow sharing.
-  // This check is skipped if sharing is already forbidden.
-  if (is_sharing_allowed_by_policy) {
-    const bool dlp_enabled =
-        g_apply_dlp_for_all_users_for_testing_ ||
-        policy::DlpRulesManagerFactory::GetForPrimaryProfile();
-    if (dlp_enabled &&
-        policy::DlpContentManager::Get()->IsScreenShareBlocked(contents)) {
-      is_sharing_allowed_by_policy = false;
-    }
-  }
-#endif
 
   TabSharingInfoBarDelegate::ButtonState share_this_tab_instead_button_state =
       !is_share_instead_button_possible

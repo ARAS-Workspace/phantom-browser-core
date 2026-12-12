@@ -19,7 +19,6 @@
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/strike_databases/addresses/address_on_typing_suggestion_strike_database.h"
@@ -306,16 +305,6 @@ class AddressDataManager : public AutofillWebDataServiceObserverOnUISequence {
   GetAddressOnTypingSuggestionStrikeDatabase();
   virtual const AddressOnTypingSuggestionStrikeDatabase*
   GetAddressOnTypingSuggestionStrikeDatabase() const;
-
-#if BUILDFLAG(IS_IOS)
-  // Calls `account_name_email_store_` in order to create or update the
-  // kAccountNameEmail profile using current primary account info.
-  // If `account_name` is empty, this method does nothing.
-  // TODO(crbug.com/449708427): Remove once `AccountInfo` supports full_name on
-  // IOS.
-  void MaybeCreateAccountNameEmailProfile(std::string account_name,
-                                          std::string email);
-#endif
 
  protected:
   friend class AddressDataManagerTestApi;

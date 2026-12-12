@@ -36,9 +36,6 @@ BASE_DECLARE_FEATURE(kSyncContextualTask);
 // Enables syncing of Gemini threads across devices.
 BASE_DECLARE_FEATURE(kSyncGeminiThread);
 
-// Enables syncing of Encrypted Tab Context Containers across devices.
-BASE_DECLARE_FEATURE(kSyncEncryptedTabContextContainer);
-
 // Enables syncing of themes across iOS devices.
 BASE_DECLARE_FEATURE(kSyncThemesIos);
 
@@ -48,13 +45,9 @@ BASE_DECLARE_FEATURE(kNewTabPageCustomizationThemeSync);
 // Enables syncing of usage metadata for loyalty cards.
 BASE_DECLARE_FEATURE(kSyncLoyaltyCardMetadata);
 
-// Enables syncing Notebooks.
-BASE_DECLARE_FEATURE(kSyncNotebook);
-
 // Enables syncing history journeys.
 BASE_DECLARE_FEATURE(kSyncJourney);
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // Flag that controls Uno fast-follow features which are:
 // On Android:
 // - Batch upload of left-behind bookmarks from the bookmark manager
@@ -65,7 +58,6 @@ BASE_DECLARE_FEATURE(kSyncJourney);
 // Adding history sync opt-in entry points, and other follow-ups to
 // `kReplaceSyncPromosWithSignInPromos`.
 BASE_DECLARE_FEATURE(kUnoPhase2FollowUp);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Do not use this flag directly. Use
 // IsContactInfoDataTypeForCustomPassphraseUsersEnabled() instead.
@@ -97,21 +89,13 @@ bool IsReplaceSyncPromosWithSignInPromosEnabled();
 
 // AutofillAi is launched globally on desktop, but restricted to certain
 // countries on mobile.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-#define DECLARE_SYNC_AUTOFILL_AI_FEATURE(feature_name) \
-  BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(feature_name)
-#else
 #define DECLARE_SYNC_AUTOFILL_AI_FEATURE(feature_name) \
   BASE_DECLARE_FEATURE(feature_name)
-#endif
 
 // Enables syncing of settings from the user's account.
 DECLARE_SYNC_AUTOFILL_AI_FEATURE(kSyncAccountSettings);
 
 // Enables syncing of valuables from the user's account.
-#if BUILDFLAG(IS_IOS)
-DECLARE_SYNC_AUTOFILL_AI_FEATURE(kSyncAutofillValuable);
-#endif
 
 // Enables syncing of usage metadata from Google Wallet passes.
 DECLARE_SYNC_AUTOFILL_AI_FEATURE(kSyncAutofillValuableMetadata);
@@ -132,16 +116,10 @@ BASE_DECLARE_FEATURE(kSpellcheckSeparateLocalAndAccountDictionaries);
 
 // Feature flag used for enabling sync (transport mode) for signed-in users that
 // haven't turned on full sync.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 BASE_DECLARE_FEATURE(kReadingListEnableSyncTransportModeUponSignIn);
 // Returns whether reading list storage related UI can be enabled, by testing
 // `kReadingListEnableSyncTransportModeUponSignIn`.
 bool IsReadingListAccountStorageEnabled();
-#else
-constexpr bool IsReadingListAccountStorageEnabled() {
-  return true;
-}
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 // If enabled, sync-the-transport will auto-start (avoid deferring startup) if
 // sync metadata isn't available (i.e. initial sync never completed).
@@ -172,30 +150,6 @@ inline constexpr base::FeatureParam<double>
         &kSyncIncreaseNudgeDelayForSingleClient,
         "SyncIncreaseNudgeDelayForSingleClientFactor", 2.0};
 
-#if BUILDFLAG(IS_ANDROID)
-// If enabled, WebAPK data will be synced for Backup&Restore purposes.
-BASE_DECLARE_FEATURE(kWebApkBackupAndRestoreBackend);
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_ANDROID)
-// Flag to test different alternatives for the passwords sync error message
-// content.
-BASE_DECLARE_FEATURE(kSyncEnablePasswordsSyncErrorMessageAlternative);
-inline constexpr base::FeatureParam<int>
-    kSyncEnablePasswordsSyncErrorMessageAlternativeVersion{
-        &kSyncEnablePasswordsSyncErrorMessageAlternative, "version", 3};
-
-// If enabled, the error message to unlock passwords is shown for longer.
-BASE_DECLARE_FEATURE(kSyncTrustedVaultErrorMessageDuration);
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_IOS)
-// Enables a message improvements to the existing trusted vault error infobar
-// (informing users that fixing the error will help them to start syncing their
-// passwords).
-BASE_DECLARE_FEATURE(kSyncTrustedVaultInfobarMessageImprovements);
-#endif  // BUILDFLAG(IS_IOS)
-
 // If enabled, the preferences sync service will use the selected types to
 // determine whether the pref values should be set in the account storage.
 BASE_DECLARE_FEATURE(kSyncPreferencesUseSelectedTypes);
@@ -203,19 +157,6 @@ BASE_DECLARE_FEATURE(kSyncPreferencesUseSelectedTypes);
 // If enabled, the new sync dashboard URL will be opened when the user clicks
 // on the "Review your synced data" (or equivalent) entrypoint in settings.
 BASE_DECLARE_FEATURE(kSyncEnableNewSyncDashboardUrl);
-
-// If enabled, Sync will fetch device statistics for all accounts on the device,
-// and record summary metrics about them.
-BASE_DECLARE_FEATURE(kSyncRecordDeviceStatisticsMetrics);
-// Delay before downloading device statistics and recording related metrics. The
-// exact number is somewhat arbitrary, chosen to ensure that refresh tokens are
-// loaded, the local cache GUID is up to date, and to avoid interfering with
-// general (sync or browser) startup.
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
-                           kSyncRecordDeviceStatisticsMetricsDelay);
-// Controls how often device statistics are collected and recorded in metrics,
-// as the minimum number of days between recordings.
-BASE_DECLARE_FEATURE_PARAM(int, kSyncRecordDeviceStatisticsMetricsPeriodDays);
 
 // If enabled, validate the access token before sending the request to the
 // server.
@@ -227,26 +168,6 @@ BASE_DECLARE_FEATURE(kSyncUsePropagatedAccessToken);
 
 // If enabled, Sync invalidations will bypass the scheduler on Android.
 BASE_DECLARE_FEATURE(kSyncInvalidationsBypassScheduler);
-
-#if BUILDFLAG(IS_ANDROID)
-// If enabled, search engines and site search will be synced on Android LFF.
-BASE_DECLARE_FEATURE(kSyncSearchEnginesAndroidLFF);
-
-// If enabled, ignores the value set in sessions_invalidations_enabled_ and
-// always registers for sessions invalidations.
-BASE_DECLARE_FEATURE(kAlwaysRegisterSessionsInvalidationsAndroid);
-
-// If enabled, the android.os.Build.FINGERPRINT prefix is uploaded in
-// DeviceInfo.
-// TODO(crbug.com/522788942): Consolidate this with
-// kSyncUseServerDeterminedDeviceName.
-BASE_DECLARE_FEATURE(kSyncUploadAndroidBuildFingerprintPrefix);
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Feature flag for ChromeOS only to estimate new sign-in users population.
-BASE_DECLARE_FEATURE(kEstimateNewSignInUsersWithFinchAvailablePopulation);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // If enabled, computes the web sign-in status based on account in cookies
 // values even if they are stale. This ensures that we log the last known cookie

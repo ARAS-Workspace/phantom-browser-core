@@ -31,7 +31,7 @@ class TabGroupHeaderInteractiveUiTest
 
   tabs::TabInterface* CreateTab() {
     auto index = browser()->tab_strip_model()->count();
-    CHECK(AddTabAtIndex(index, chrome::ChromeUINewTabPageURLAsGURL(),
+    CHECK(AddTabAtIndex(index, GURL(chrome::kChromeUINewTabPageThirdPartyURL),
                         ui::PAGE_TRANSITION_TYPED));
     auto* tab = browser()->tab_strip_model()->GetTabAtIndex(index);
     CHECK(tab);
@@ -56,7 +56,7 @@ class TabGroupHeaderInteractiveUiTest
 
 // Disable these tests on windows.
 // TODO(crbug.com/547718513): Re-enable
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_Collapse DISABLED_Collapse
 #else
 #define MAYBE_Collapse Collapse

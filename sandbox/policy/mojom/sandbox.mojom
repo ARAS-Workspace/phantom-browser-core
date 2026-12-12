@@ -44,12 +44,6 @@ enum Sandbox {
   // trustworthy models that may process untrustworthy inputs.
   kOnDeviceModelExecution,
 
-  // The WebNN Compiler process sandbox. Similar to the GPU process's sandbox,
-  // used for ORT graph compilation which may require access to GPU/NPU
-  // drivers. Unlike kOnDeviceModelExecution, this does not enable AppContainer
-  // since hardware accelerator drivers are incompatible with LPAC.
-  [EnableIf=is_win|is_mac] kWebNNModelCompilation,
-
   // Runs with the same rights as the browser. Usually needed to improve
   // stability by hosting code that interacts with third party code in another
   // process.
@@ -66,9 +60,6 @@ enum Sandbox {
   // Unless disabled by policy, allows dynamic code (for wasm/v8). Services
   // should prefer to use kService or kUtility.
   kRenderer,
-
-  // Like kUtility but allows loading of speech recognition libraries.
-  kSpeechRecognition,
 
   // Equivalent to no sandbox on all non-Fuchsia platforms.
   // Minimally privileged sandbox on Fuchsia.
@@ -91,9 +82,6 @@ enum Sandbox {
 
   // Interfaces with operating system print drivers.
   [EnableIf=is_chromeos|is_linux|is_mac|is_win] kPrintBackend,
-
-  // Like kUtility but allows loading of screen AI library.
-  [EnableIf=is_chromeos|is_linux|is_mac|is_win] kScreenAI,
 
   // |kXrCompositing| hosts XR Device Service on Windows.
   [EnableIf=is_win] kXrCompositing,
@@ -129,9 +117,6 @@ enum Sandbox {
   // Text-to-speech.
   [EnableIf=is_chromeos] kTts,
 
-  // Like kUtility but allows access to IOSurface on macOS.
-  [EnableIf=is_mac] kMirroring,
-
   // Used to prime zygotes before they specialize. The process will receive a
   // new sandbox later in its lifetime.
   [EnableIf=is_chromeos|is_linux] kZygoteIntermediateSandbox,
@@ -141,11 +126,6 @@ enum Sandbox {
   [EnableIf=is_chromeos] kNearby,
 
   // Hosts On Device Translation service.
-  // Currently the sandboxing of the On Device Translation service needs
-  // a dedicated sandbox type on macOS, Linux and ChromeOS.
-  // On Windows the kService sandbox type is used.
-  [EnableIf=is_linux|is_mac|is_chromeos] kOnDeviceTranslation,
-
   // Like kUtility but allows loading of the shape detection internal library.
   [EnableIf=is_chromeos|is_linux] kShapeDetection,
 };

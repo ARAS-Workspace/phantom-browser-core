@@ -6,19 +6,15 @@
 
 #include "base/containers/enum_set.h"
 #include "base/test/scoped_feature_list.h"
-#include "chrome/browser/dictation/features.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/api/toast_registry.h"
 #include "chrome/browser/ui/toasts/toast_features.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/data_sharing/public/features.h"
-#include "components/multistep_filter/core/features.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "content/public/test/browser_test.h"
 
 namespace {
@@ -29,18 +25,46 @@ using ToastIdEnumSet = base::EnumSet<ToastId>;
 // specification.
 constexpr auto kDeprecatedToastIds =
     std::to_array<std::underlying_type_t<ToastId>>(
-        {/*kLensOverlay=*/4, /*kAddedToComparisonTable=*/6,
-         /*kPlusAddressOverride=*/8, /*kMultistepFilterSuggestion=*/31,
-         /*kMultistepFilterSuggestionRecent=*/32});
+        {/*kAddedToReadingList=*/3,
+         /*kLensOverlay=*/4,
+         /*kAddedToComparisonTable=*/6,
+         /*kPlusAddressOverride=*/8,
+         /*kSyncEsbOn=*/9,
+         /*kSyncEsbOnWithoutActionButton=*/10,
+         /*kSyncEsbOff=*/11,
+         /*kGeminiWorkingOnTask=*/17,
+         /*kGlicShareImageFailed=*/21,
+         /*kEnhancedBundledSecuritySettings=*/23,
+         /*kSkillSaved=*/24,
+         /*kSkillDeleted=*/25,
+         /*kTranslate=*/27,
+         /*kAutoSignIn=*/30,
+         /*kMultistepFilterSuggestion=*/31,
+         /*kMultistepFilterSuggestionRecent=*/32,
+         /*kSkillSavedWithoutInvokeButton=*/33,
+         /*kSendTabToSelfTabOpened=*/34,
+         /*kSendTabToSelfTabsOpenedInBackground=*/35,
+         /*kSendTabToSelfSuccess=*/36,
+         /*kReportUnsafeSiteConfirmation=*/37,
+         /*kSendTabToSelfFailure=*/38,
+         /*kSendTabToSelfSuccessThrottled=*/39,
+         /*kSendTabToSelfNoInternetConnection=*/41,
+         /*kIndigoInvokeError=*/42,
+         /*kEnterpriseCopyAudit=*/46,
+         /*kEnterpriseCopyKeptInManagedChrome=*/47,
+         /*kDictationError=*/48,
+         /*kDictationStopped=*/49,
+         /*kGlicSelectionHiddenForSite=*/50,
+         /*kEnterpriseCopyWarning=*/51,
+         /*kEnterpriseCopyBlocked=*/52,
+         /*kIndigoDeleteError=*/53,
+         /*kIndigoDeleteSuccess=*/54});
 
 ToastIdEnumSet GetActiveToastIds() {
   auto result = ToastIdEnumSet::All();
   for (auto toast_id : kDeprecatedToastIds) {
     result.Remove(static_cast<ToastId>(toast_id));
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  result.Remove(ToastId::kDefaultBrowserUpdateSuccess);
-#endif
   return result;
 }
 
@@ -49,15 +73,9 @@ class ToastServiceBrowserTest : public InProcessBrowserTest {
   void SetUp() override {
     feature_list_.InitWithFeaturesAndParameters(
         {{autofill::features::kAutofillAiWalletPrivatePasses, {}},
-         {safe_browsing::kEsbAsASyncedSetting, {}},
          {data_sharing::features::kDataSharingFeature, {}},
-         {toast_features::kTranslateToast, {}},
-         {features::kGlicActorUi, {{features::kGlicActorUiToastName, "true"}}},
-         {multistep_filter::kMultistepFilter, {}},
-         {features::kIndigo, {}},
          {autofill::features::kAutofillAmbientAutofill, {}},
-         {autofill::features::kAutofillAtMemory, {}},
-         {dictation::kDictation, {}}},
+         {autofill::features::kAutofillAtMemory, {}}},
         /*disabled_features*/ {});
     InProcessBrowserTest::SetUp();
   }
@@ -77,9 +95,9 @@ IN_PROC_BROWSER_TEST_F(ToastServiceBrowserTest, RegisterAllToastIds) {
   }
 }
 
-// Verifies that the ToastService and ToastController should exist for normal
-// browser windows, and PWAs. The ToastService and ToastController should be
-// null for other browser types since toasts are not supported on them.
+// Verifies that the ToastService and ToastController exist for normal browser
+// windows and are null for the popup, picture-in-picture and devtools browser
+// types, which do not support toasts.
 IN_PROC_BROWSER_TEST_F(ToastServiceBrowserTest, ServiceExistForBrowserTypes) {
   BrowserWindowFeatures* const normal_window_features =
       &browser()->GetFeatures();
@@ -91,11 +109,6 @@ IN_PROC_BROWSER_TEST_F(ToastServiceBrowserTest, ServiceExistForBrowserTypes) {
       &CreateBrowserForPopup(profile)->GetFeatures();
   EXPECT_FALSE(popup_window_features->toast_service());
   EXPECT_FALSE(popup_window_features->toast_controller());
-
-  BrowserWindowFeatures* const app_window_features =
-      &CreateBrowserForApp("test_app_name", profile)->GetFeatures();
-  EXPECT_TRUE(app_window_features->toast_service());
-  EXPECT_TRUE(app_window_features->toast_controller());
 
   Browser* const pip_browser =
       CreateBrowserWindow(BrowserWindowCreateParams::CreateForPictureInPicture(

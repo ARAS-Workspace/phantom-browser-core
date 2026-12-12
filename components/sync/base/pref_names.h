@@ -18,12 +18,6 @@ inline constexpr char kEnableLocalSyncBackend[] =
 // flag is present.
 inline constexpr char kLocalSyncBackendDir[] = "sync.local_sync_backend_dir";
 
-// This is set during the Sync-to-Signin migration  and indicates that the stats
-// table should be cleared from the account password store. This pref is
-// consumed by the password manager code.
-inline constexpr char kCleanUpStatsTableFromAccountPasswordStore[] =
-    "sync.clean_up_stats_table_from_account_password_store";
-
 // NOTE: All the "internal" prefs should not be used directly by non-sync code,
 // but should rather always be accessed via SyncUserSettings.
 // TODO(crbug.com/40265119): Clean up/replace any existing references to these
@@ -31,11 +25,8 @@ inline constexpr char kCleanUpStatsTableFromAccountPasswordStore[] =
 namespace internal {
 
 // Boolean specifying whether the user finished setting up sync at least once.
-// On ChromeOS, the concept of initial-sync-setup doesn't exist.
-#if !BUILDFLAG(IS_CHROMEOS)
 inline constexpr char kSyncInitialSyncFeatureSetupComplete[] =
     "sync.has_setup_completed";
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Boolean specifying whether to automatically sync all data types (including
 // future ones, as they're added).  If this is true, the following preferences
@@ -52,23 +43,6 @@ inline constexpr char kSelectedTypesPerAccount[] =
 // account.
 inline constexpr char kSyncTransportDataPerAccount[] =
     "sync.transport_data_per_account";
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Boolean specifying whether sync was disabled due to a dashboard reset event.
-inline constexpr char kSyncDisabledViaDashboard[] =
-    "sync.disabled_via_dashboard";
-
-// Boolean specifying whether to automatically sync all Chrome OS specific data
-// types (including future ones). This includes types like printers, OS-only
-// settings, etc. If set, the individual type preferences can be ignored.
-inline constexpr char kSyncAllOsTypes[] = "sync.all_os_types";
-
-// Booleans specifying whether the user has selected to sync the following
-// OS user selectable types.
-inline constexpr char kSyncOsApps[] = "sync.os_apps";
-inline constexpr char kSyncOsPreferences[] = "sync.os_preferences";
-inline constexpr char kSyncWifiConfigurations[] = "sync.wifi_configurations";
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Booleans specifying whether the user has selected to sync the following
 // user selectable types. Which are also used as keys within

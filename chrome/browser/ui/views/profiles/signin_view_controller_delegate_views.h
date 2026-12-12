@@ -60,15 +60,6 @@ class SigninViewControllerDelegateViews
       SyncConfirmationStyle style,
       bool is_sync_promo);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  static std::unique_ptr<views::WebView> CreateHistorySyncOptInWebView(
-      BrowserWindowInterface* browser,
-      bool should_close_modal_dialog,
-      HistorySyncOptinLaunchContext launch_context,
-      HistorySyncOptinHelper::FlowCompletedCallback
-          history_optin_completed_callback);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
   static std::unique_ptr<views::WebView> CreateSigninErrorWebView(
       BrowserWindowInterface* browser);
 
@@ -76,8 +67,7 @@ class SigninViewControllerDelegateViews
   static std::unique_ptr<views::WebView> CreateProfileCustomizationWebView(
       BrowserWindowInterface* browser,
       bool is_local_profile_creation,
-      bool show_profile_switch_iph = false,
-      bool show_supervised_user_iph = false);
+      bool show_profile_switch_iph = false);
 
   static std::unique_ptr<views::WebView> CreateSignoutConfirmationWebView(
       BrowserWindowInterface* browser,
@@ -86,7 +76,7 @@ class SigninViewControllerDelegateViews
       SignoutConfirmationCallback callback);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   static std::unique_ptr<views::WebView>
   CreateManagedUserNoticeConfirmationWebView(
       BrowserWindowInterface& browser,
@@ -158,7 +148,7 @@ class SigninViewControllerDelegateViews
       std::optional<int> dialog_width,
       InitializeSigninWebDialogUI initialize_signin_web_dialog_ui);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Deletes the ephemeral profile when cancelling the local profile creation
   // dialog.
   void DeleteProfileOnCancel();

@@ -20,12 +20,10 @@
 #include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "chrome/browser/enterprise/encryption/cache_encryption_provider_impl.h"
 #include "chrome/browser/net/proxy_config_monitor.h"
 #include "chrome/common/buildflags.h"
 #include "components/content_settings/core/browser/content_settings_observer.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_member.h"
@@ -39,10 +37,6 @@
 
 #if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
 #include "components/server_certificate_database/server_certificate_database.h"  // nogncheck
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ssl/ssl_config_overlay.h"
 #endif
 
 class PrefRegistrySimple;
@@ -103,9 +97,7 @@ class ProfileNetworkContextService
 
     cert_verifier::mojom::AdditionalCertificatesPtr certificate_policies;
 
-#if !BUILDFLAG(IS_CHROMEOS)
     bool is_include_system_trust_store_managed;
-#endif
 
     std::vector<std::vector<uint8_t>> full_distrusted_certs;
   };
@@ -131,8 +123,6 @@ class ProfileNetworkContextService
   // Flushes all pending proxy configuration changes.
   void FlushProxyConfigMonitorForTesting();
 
-  static void SetDiscardDomainReliabilityUploadsForTesting(bool value);
-
   void set_client_cert_store_factory_for_testing(
       base::RepeatingCallback<std::unique_ptr<net::ClientCertStore>()>
           factory) {
@@ -141,13 +131,6 @@ class ProfileNetworkContextService
 
   // Get platform ClientCertStore. May return nullptr.
   std::unique_ptr<net::ClientCertStore> CreateClientCertStore();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Returns a factory callback that may be run to get the issuer sources for
-  // client cert pathbuilding. The factory callback may run its result callback
-  // either synchronously or asynchronously.
-  net::ClientCertIssuerSourceGetter GetClientCertIssuerSourceFactory();
-#endif
 
  private:
   FRIEND_TEST_ALL_PREFIXES(ProfileNetworkContextServiceBrowsertest,
@@ -193,27 +176,11 @@ class ProfileNetworkContextService
   void UpdateAdditionalCertificatesWithUserAddedCerts(
       std::vector<net::ServerCertificateDatabase::CertInformation> cert_infos);
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-  void CreateClientCertIssuerSources(
-      net::ClientCertIssuerSourceGetterCallback callback);
-  void CreateClientCertIssuerSourcesWithDBCerts(
-      net::ClientCertIssuerSourceGetterCallback callback,
-      std::vector<net::ServerCertificateDatabase::CertInformation>
-          db_cert_infos);
-#endif
 
   bool ShouldSplitAuthCacheByNetworkIsolationKey() const;
   void UpdateSplitAuthCacheByNetworkIsolationKey();
 
   void UpdateCorsNonWildcardRequestHeadersSupport();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // These settings are only managed at a Profile level on ChromeOS for the
-  // login screen profile. (In other cases they are managed by
-  // SSLConfigServiceManager on a NetworkService-global basis.)
-  void ConfigureSSLComplianceSettings(network::mojom::SSLConfig* config) const;
-  void UpdateSSLComplianceConfig();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Creates parameters for the NetworkContext. Use |in_memory| instead of
   // |profile_->IsOffTheRecord()| because sometimes normal profiles want off the
@@ -238,15 +205,6 @@ class ProfileNetworkContextService
   void OnThirdPartyCookieBlockingChanged(
       bool block_third_party_cookies) override;
 
-#if BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-  void SaveEncryptedCachePrimaryKey(
-      const std::vector<uint8_t>& encrypted_primary_key);
-
-  // Returns the encrypted cache primary key stored in the profile prefs.
-  // Returns an empty vector if the key is not set or cannot be decoded.
-  std::vector<uint8_t> GetEncryptedCachePrimaryKey();
-#endif  // BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-
   // KeyedService:
   void Shutdown() override;
 
@@ -260,18 +218,6 @@ class ProfileNetworkContextService
   StringPrefMember pref_accept_language_;
   BooleanPrefMember enable_referrers_;
   PrefChangeRegistrar pref_change_registrar_;
-#if BUILDFLAG(IS_CHROMEOS)
-  // These prefs are only used on ChromeOS in the login screen profile.
-  StringPrefMember profile_key_exchange_compliance_;
-  StringPrefMember profile_tls13_cipher_compliance_;
-
-  // Only populated on ChromeOS for the login screen profile.
-  // Holds helper objects used to override certain SSLConfig settings for the
-  // NetworkContexts associated with this object's Profile. Each
-  // SSLConfigOverlay corresponds to a single NetworkContext. Inactive instances
-  // may get deleted but nulls are not removed from the vector.
-  std::vector<std::unique_ptr<SSLConfigOverlay>> ssl_config_overlays_;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   scoped_refptr<content_settings::CookieSettings> cookie_settings_;
   base::ScopedObservation<content_settings::CookieSettings,
@@ -288,11 +234,6 @@ class ProfileNetworkContextService
 
   base::RepeatingCallback<std::unique_ptr<net::ClientCertStore>()>
       client_cert_store_factory_for_testing_;
-
-#if BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-  std::unique_ptr<enterprise_encryption::CacheEncryptionProviderImpl>
-      cache_encryption_provider_;
-#endif  // BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
 
   base::WeakPtrFactory<ProfileNetworkContextService> weak_factory_{this};
 };

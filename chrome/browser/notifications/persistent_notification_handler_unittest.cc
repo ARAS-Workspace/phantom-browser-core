@@ -23,21 +23,10 @@
 #include "chrome/browser/notifications/notification_permission_context.h"
 #include "chrome/browser/notifications/platform_notification_service_factory.h"
 #include "chrome/browser/notifications/platform_notification_service_impl.h"
-#include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
-#include "chrome/browser/safe_browsing/notification_content_detection/mock_notification_content_detection_service.h"
-#include "chrome/browser/safe_browsing/notification_content_detection/notification_content_detection_service_factory.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
-#include "components/optimization_guide/core/model_quality/test_model_quality_logs_uploader_service.h"
-#include "components/safe_browsing/content/browser/notification_content_detection/notification_content_detection_constants.h"
-#include "components/safe_browsing/content/browser/notification_content_detection/notification_content_detection_service.h"
-#include "components/safe_browsing/content/browser/notification_content_detection/test_model_observer_tracker.h"
-#include "components/safe_browsing/core/browser/safe_browsing_metrics_collector.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/notification_database_data.h"
@@ -56,10 +45,6 @@
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "third_party/blink/public/mojom/site_engagement/site_engagement.mojom.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/safe_browsing/android/notification_content_detection_manager_android.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 using ::testing::_;
 using ::testing::Return;
@@ -124,9 +109,6 @@ class PersistentNotificationHandlerTest : public ::testing::Test {
 
   // ::testing::Test overrides:
   void SetUp() override {
-    scoped_feature_list_.InitWithFeatures(
-        {}, {safe_browsing::kShowWarningsForSuspiciousNotifications});
-
     HistoryServiceFactory::GetInstance()->SetTestingFactory(
         profile_.get(), HistoryServiceFactory::GetDefaultFactory());
 
@@ -228,9 +210,6 @@ TEST_F(PersistentNotificationHandlerTest, OnClose_Programmatically) {
 }
 
 TEST_F(PersistentNotificationHandlerTest, DisableNotifications) {
-#if BUILDFLAG(IS_ANDROID)
-  base::HistogramTester histograms;
-#endif
   ukm::TestAutoSetUkmRecorder test_ukm_recorder;
   std::unique_ptr<NotificationPermissionContext> permission_context =
       std::make_unique<NotificationPermissionContext>(profile_.get());
@@ -244,15 +223,7 @@ TEST_F(PersistentNotificationHandlerTest, DisableNotifications) {
                 .status,
             PermissionStatus::ASK);
 
-  // Set `ARE_SUSPICIOUS_NOTIFICATIONS_ALLOWLISTED_BY_USER` to true for
-  // `origin_`.
   auto* hcsm = HostContentSettingsMapFactory::GetForProfile(profile_.get());
-  hcsm->SetWebsiteSettingCustomScope(
-      ContentSettingsPattern::FromURLNoWildcard(origin_),
-      ContentSettingsPattern::Wildcard(),
-      ContentSettingsType::ARE_SUSPICIOUS_NOTIFICATIONS_ALLOWLISTED_BY_USER,
-      base::Value(
-          base::DictValue().Set(safe_browsing::kIsAllowlistedByUserKey, true)));
 
   // Set non-null `SUSPICIOUS_NOTIFICATION_IDS` value.
   base::ListValue suspicious_notification_ids;
@@ -267,32 +238,12 @@ TEST_F(PersistentNotificationHandlerTest, DisableNotifications) {
 
   std::unique_ptr<NotificationHandler> handler =
       std::make_unique<PersistentNotificationHandler>();
-#if BUILDFLAG(IS_ANDROID)
-  handler->OnShowOriginalNotification(origin_, "dummy-notification-id",
-                                      profile_.get());
-  task_environment_.RunUntilIdle();
-#endif
   handler->DisableNotifications(
       profile_.get(), origin_,
       /*notification_id=*/"non-suspicious-notification-id",
       /*is_suspicious=*/false);
 
-  // Disabling the permission should set
-  // `ARE_SUSPICIOUS_NOTIFICATIONS_ALLOWLISTED_BY_USER` to false.
-  content_settings::SettingInfo info;
-  base::Value value = hcsm->GetWebsiteSetting(
-      origin_, origin_,
-      ContentSettingsType::ARE_SUSPICIOUS_NOTIFICATIONS_ALLOWLISTED_BY_USER,
-      &info);
-  EXPECT_EQ(
-      false,
-      value.GetDict().FindBool(safe_browsing::kIsAllowlistedByUserKey).value());
-
-#if BUILDFLAG(IS_ANDROID)
-  PermissionStatus kExpectedDisabledStatus = PermissionStatus::ASK;
-#else
   PermissionStatus kExpectedDisabledStatus = PermissionStatus::DENIED;
-#endif
   ASSERT_EQ(permission_context
                 ->GetPermissionStatus(
                     content::PermissionDescriptorUtil::
@@ -306,473 +257,5 @@ TEST_F(PersistentNotificationHandlerTest, DisableNotifications) {
   // show a warning.
   auto ukm_entries = test_ukm_recorder.GetEntriesByName(
       ukm::builders::SuspiciousNotificationInteraction::kEntryName);
-#if BUILDFLAG(IS_ANDROID)
-  ASSERT_EQ(1u, ukm_entries.size());
-  test_ukm_recorder.ExpectEntryMetric(
-      ukm_entries[0], "SuspiciousInteractionType",
-      static_cast<int>(
-          safe_browsing::SuspiciousNotificationWarningInteractions::
-              kShowOriginalNotification));
-  // No suspicious score has been previously stored in the database, so UKM
-  // should not log a suspicious score.
-  EXPECT_FALSE(
-      test_ukm_recorder.EntryHasMetric(ukm_entries[0], "SuspiciousScore"));
-  // Log histogram when notifications are disabledwithout previously receiving a
-  // warning.
-  histograms.ExpectUniqueSample(
-      "SafeBrowsing.NotificationRevocationSource",
-      static_cast<int>(safe_browsing::NotificationRevocationSource::
-                           kStandardOneTapUnsubscribe),
-      1);
-#else
   EXPECT_EQ(0u, ukm_entries.size());
-#endif
 }
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(PersistentNotificationHandlerTest,
-       DisableNotificationAfterWarningLogsMetrics) {
-  base::HistogramTester histograms;
-  ukm::TestAutoSetUkmRecorder test_ukm_recorder;
-  std::unique_ptr<NotificationPermissionContext> permission_context =
-      std::make_unique<NotificationPermissionContext>(profile_.get());
-
-  // Set `SUSPICIOUS_NOTIFICATION_IDS` value.
-  std::string suspicious_id = "suspicious_id";
-  base::ListValue suspicious_notification_ids;
-  suspicious_notification_ids.Append(suspicious_id);
-  base::DictValue suspicious_notification_id_dict;
-  suspicious_notification_id_dict.Set("suspicious-notification-ids",
-                                      std::move(suspicious_notification_ids));
-  auto* hcsm = HostContentSettingsMapFactory::GetForProfile(profile_.get());
-  hcsm->SetWebsiteSettingDefaultScope(
-      origin_, GURL(), ContentSettingsType::SUSPICIOUS_NOTIFICATION_IDS,
-      base::Value(suspicious_notification_id_dict.Clone()));
-
-  std::unique_ptr<NotificationHandler> handler =
-      std::make_unique<PersistentNotificationHandler>();
-  handler->DisableNotifications(profile_.get(), origin_, suspicious_id,
-                                /*is_suspicious=*/true);
-  task_environment_.RunUntilIdle();
-
-  // Disabling notifications after a warning was shown should log the UKM.
-  auto ukm_entries = test_ukm_recorder.GetEntriesByName(
-      ukm::builders::SuspiciousNotificationInteraction::kEntryName);
-  ASSERT_EQ(1u, ukm_entries.size());
-  test_ukm_recorder.ExpectEntryMetric(
-      ukm_entries[0], "SuspiciousInteractionType",
-      static_cast<int>(
-          safe_browsing::SuspiciousNotificationWarningInteractions::
-              kUnsubscribe));
-  // No suspicious score has been previously stored in the database, so UKM
-  // should not log a suspicious score.
-  EXPECT_FALSE(
-      test_ukm_recorder.EntryHasMetric(ukm_entries[0], "SuspiciousScore"));
-  // Log histogram when notifications are disabled after receiving a warning.
-  histograms.ExpectUniqueSample(
-      "SafeBrowsing.NotificationRevocationSource",
-      static_cast<int>(safe_browsing::NotificationRevocationSource::
-                           kSuspiciousWarningOneTapUnsubscribe),
-      1);
-}
-#endif
-
-class PersistentNotificationHandlerWithNotificationContentDetection
-    : public PersistentNotificationHandlerTest,
-      public testing::WithParamInterface<bool> {
- public:
-  void SetUp() override {
-    if (IsSafeBrowsingEnabled()) {
-      profile_->GetTestingPrefService()->SetManagedPref(
-          prefs::kSafeBrowsingEnabled, std::make_unique<base::Value>(true));
-    } else {
-      profile_->GetTestingPrefService()->SetManagedPref(
-          prefs::kSafeBrowsingEnabled, std::make_unique<base::Value>(false));
-    }
-    mock_notification_content_detection_service_ = static_cast<
-        safe_browsing::MockNotificationContentDetectionService*>(
-        safe_browsing::NotificationContentDetectionServiceFactory::GetInstance()
-            ->SetTestingFactoryAndUse(
-                profile_.get(),
-                base::BindRepeating(
-                    &safe_browsing::MockNotificationContentDetectionService::
-                        FactoryForTests,
-                    &model_observer_tracker_,
-                    base::ThreadPool::CreateSequencedTaskRunner(
-                        {base::MayBlock()}))));
-  }
-
-  void TearDown() override {
-    mock_notification_content_detection_service_ = nullptr;
-    PersistentNotificationHandlerTest::TearDown();
-  }
-
-  bool IsSafeBrowsingEnabled() { return GetParam(); }
-
- protected:
-  raw_ptr<safe_browsing::MockNotificationContentDetectionService>
-      mock_notification_content_detection_service_ = nullptr;
-  safe_browsing::TestModelObserverTracker model_observer_tracker_;
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    PersistentNotificationHandlerWithNotificationContentDetection,
-    testing::Bool());
-
-TEST_P(PersistentNotificationHandlerWithNotificationContentDetection,
-       PerformNotificationContentDetectionWhenEnabled) {
-  base::RunLoop run_loop;
-  display_service_tester_.SetNotificationAddedClosure(run_loop.QuitClosure());
-
-  int expected_number_of_calls = 0;
-  if (IsSafeBrowsingEnabled()) {
-    expected_number_of_calls = 1;
-  }
-  EXPECT_CALL(*mock_notification_content_detection_service_,
-              MaybeCheckNotificationContentDetectionModel(_, _, _, _))
-      .Times(expected_number_of_calls);
-
-  PlatformNotificationServiceFactory::GetForProfile(profile_.get())
-      ->DisplayPersistentNotification(
-          kExampleNotificationId, origin_ /* service_worker_scope */, origin_,
-          blink::PlatformNotificationData(), blink::NotificationResources());
-
-  if (!IsSafeBrowsingEnabled()) {
-    run_loop.Run();
-  }
-}
-
-class
-    PersistentNotificationHandlerWithNotificationContentDetectionAndLoggingTest
-    : public PersistentNotificationHandlerTest {
- public:
-  PersistentNotificationHandlerWithNotificationContentDetectionAndLoggingTest()
-      : manager_(TestingBrowserProcess::GetGlobal()) {}
-
-  void SetUp() override {
-    ASSERT_TRUE(manager_.SetUp());
-
-    testing_profile_ = manager_.CreateTestingProfile("foo");
-    mock_optimization_guide_keyed_service_ = static_cast<
-        MockOptimizationGuideKeyedService*>(
-        OptimizationGuideKeyedServiceFactory::GetInstance()
-            ->SetTestingFactoryAndUse(
-                testing_profile_,
-                base::BindRepeating([](content::BrowserContext* context)
-                                        -> std::unique_ptr<KeyedService> {
-                  return std::make_unique<MockOptimizationGuideKeyedService>();
-                })));
-    auto logs_uploader = std::make_unique<
-        optimization_guide::TestModelQualityLogsUploaderService>(
-        TestingBrowserProcess::GetGlobal()->local_state());
-    mock_optimization_guide_keyed_service_
-        ->SetModelQualityLogsUploaderServiceForTesting(
-            std::move(logs_uploader));
-  }
-
-  void TearDown() override { PersistentNotificationHandlerTest::TearDown(); }
-
-  TestingProfile* profile() { return testing_profile_; }
-
-  optimization_guide::TestModelQualityLogsUploaderService* logs_uploader() {
-    return static_cast<
-        optimization_guide::TestModelQualityLogsUploaderService*>(
-        mock_optimization_guide_keyed_service_
-            ->GetModelQualityLogsUploaderService());
-  }
-
-  const std::vector<
-      std::unique_ptr<optimization_guide::proto::LogAiDataRequest>>&
-  uploaded_logs() {
-    return logs_uploader()->uploaded_logs();
-  }
-
-  content::PlatformNotificationContext* GetPlatformNotificationContext(
-      GURL origin) {
-    return testing_profile_->GetStoragePartitionForUrl(origin)
-        ->GetPlatformNotificationContext();
-  }
-
-  void WriteNotificationDataAndMetadataToDatabase(bool is_on_global_cache_list,
-                                                  bool is_allowlisted_by_user,
-                                                  double suspicious_score) {
-    // Store notification data in `NotificationDatabase`.
-    const int64_t kFakeServiceWorkerRegistrationId = 42;
-    int notification_id = 1;
-    GURL origin(kExampleOrigin);
-    content::NotificationDatabaseData notification_database_data;
-    notification_database_data.origin = origin;
-    GetPlatformNotificationContext(origin)->WriteNotificationData(
-        notification_id, kFakeServiceWorkerRegistrationId, origin,
-        notification_database_data, base::DoNothing());
-    task_environment_.RunUntilIdle();
-
-    // Store metadata in `NotificationDatabase`.
-    std::string notification_id_str =
-        "p#" + origin.spec() + "#0" + base::NumberToString(notification_id);
-    std::string serialized_metadata =
-        "{\"" +
-        std::string(safe_browsing::kMetadataIsOriginAllowlistedByUserKey) +
-        "\":" + (is_allowlisted_by_user ? "true" : "false") + ",\"" +
-        std::string(safe_browsing::kMetadataIsOriginOnGlobalCacheListKey) +
-        "\":" + (is_on_global_cache_list ? "true" : "false") + ",\"" +
-        std::string(safe_browsing::kMetadataSuspiciousScoreKey) +
-        "\":" + base::NumberToString(suspicious_score) + "}";
-    GetPlatformNotificationContext(origin)->WriteNotificationMetadata(
-        notification_id_str, origin,
-        safe_browsing::kNotificationContentDetectionMetadataDictionaryKey,
-        serialized_metadata, base::DoNothing());
-  }
-
- private:
-  TestingProfileManager manager_;
-  raw_ptr<TestingProfile> testing_profile_;
-  raw_ptr<MockOptimizationGuideKeyedService>
-      mock_optimization_guide_keyed_service_;
-};
-
-TEST_F(
-    PersistentNotificationHandlerWithNotificationContentDetectionAndLoggingTest,
-    ReportNotificationAsSafe) {
-  bool is_url_on_allowlist = true;
-  bool did_user_always_allow_url = false;
-  double suspicious_score = 70.0;
-  WriteNotificationDataAndMetadataToDatabase(
-      is_url_on_allowlist, did_user_always_allow_url, suspicious_score);
-  int notification_id = 1;
-
-  GURL origin(origin_);
-  std::string notification_id_str =
-      "p#" + origin.spec() + "#0" + base::NumberToString(notification_id);
-
-  base::test::TestFuture<void> log_uploaded_signal;
-  logs_uploader()->WaitForLogUpload(log_uploaded_signal.GetCallback());
-  std::unique_ptr<NotificationHandler> handler =
-      std::make_unique<PersistentNotificationHandler>();
-  handler->ReportNotificationAsSafe(notification_id_str, origin_, profile());
-
-  // Check the MQLS log.
-  ASSERT_TRUE(log_uploaded_signal.Wait());
-  const auto& logs = uploaded_logs();
-  ASSERT_EQ(1u, logs.size());
-  auto* const notification_content_detection =
-      logs[0]->mutable_notification_content_detection();
-  ASSERT_TRUE(notification_content_detection->has_request());
-  ASSERT_TRUE(notification_content_detection->has_response());
-  ASSERT_TRUE(notification_content_detection->has_quality());
-  ASSERT_EQ(
-      origin.spec(),
-      notification_content_detection->request().notification_contents().url());
-  ASSERT_EQ(suspicious_score,
-            notification_content_detection->response().suspicious_score());
-  ASSERT_TRUE(notification_content_detection->quality().is_url_on_allowlist());
-  ASSERT_FALSE(
-      notification_content_detection->quality().did_user_always_allow_url());
-  ASSERT_TRUE(
-      notification_content_detection->quality().was_user_shown_warning());
-  ASSERT_FALSE(
-      notification_content_detection->quality().did_user_unsubscribe());
-  ASSERT_EQ(optimization_guide::proto::SiteEngagementScore::
-                SITE_ENGAGEMENT_SCORE_NONE,
-            notification_content_detection->quality().site_engagement_score());
-}
-
-TEST_F(
-    PersistentNotificationHandlerWithNotificationContentDetectionAndLoggingTest,
-    ReportWarnedNotificationAsSpam) {
-  bool is_url_on_allowlist = true;
-  bool did_user_always_allow_url = false;
-  double suspicious_score = 70.0;
-  WriteNotificationDataAndMetadataToDatabase(
-      is_url_on_allowlist, did_user_always_allow_url, suspicious_score);
-  int notification_id = 1;
-
-  GURL origin(origin_);
-  std::string notification_id_str =
-      "p#" + origin.spec() + "#0" + base::NumberToString(notification_id);
-
-  base::test::TestFuture<void> log_uploaded_signal;
-  logs_uploader()->WaitForLogUpload(log_uploaded_signal.GetCallback());
-  std::unique_ptr<NotificationHandler> handler =
-      std::make_unique<PersistentNotificationHandler>();
-  handler->ReportWarnedNotificationAsSpam(notification_id_str, origin_,
-                                          profile());
-
-  // Check the MQLS log.
-  ASSERT_TRUE(log_uploaded_signal.Wait());
-  const auto& logs = uploaded_logs();
-  ASSERT_EQ(1u, logs.size());
-  auto* const notification_content_detection =
-      logs[0]->mutable_notification_content_detection();
-  ASSERT_TRUE(notification_content_detection->has_request());
-  ASSERT_TRUE(notification_content_detection->has_response());
-  ASSERT_TRUE(notification_content_detection->has_quality());
-  ASSERT_EQ(
-      origin.spec(),
-      notification_content_detection->request().notification_contents().url());
-  ASSERT_EQ(suspicious_score,
-            notification_content_detection->response().suspicious_score());
-  ASSERT_TRUE(notification_content_detection->quality().is_url_on_allowlist());
-  ASSERT_FALSE(
-      notification_content_detection->quality().did_user_always_allow_url());
-  ASSERT_TRUE(
-      notification_content_detection->quality().was_user_shown_warning());
-  ASSERT_TRUE(notification_content_detection->quality().did_user_unsubscribe());
-  ASSERT_EQ(optimization_guide::proto::SiteEngagementScore::
-                SITE_ENGAGEMENT_SCORE_NONE,
-            notification_content_detection->quality().site_engagement_score());
-}
-
-TEST_F(
-    PersistentNotificationHandlerWithNotificationContentDetectionAndLoggingTest,
-    ReportUnwarnedNotificationAsSpam) {
-  bool is_url_on_allowlist = true;
-  bool did_user_always_allow_url = false;
-  double suspicious_score = 70.0;
-  WriteNotificationDataAndMetadataToDatabase(
-      is_url_on_allowlist, did_user_always_allow_url, suspicious_score);
-  int notification_id = 1;
-
-  GURL origin(origin_);
-  std::string notification_id_str =
-      "p#" + origin.spec() + "#0" + base::NumberToString(notification_id);
-
-  base::test::TestFuture<void> log_uploaded_signal;
-  logs_uploader()->WaitForLogUpload(log_uploaded_signal.GetCallback());
-  std::unique_ptr<NotificationHandler> handler =
-      std::make_unique<PersistentNotificationHandler>();
-  handler->ReportUnwarnedNotificationAsSpam(notification_id_str, origin_,
-                                            profile());
-
-  // Check the MQLS log.
-  ASSERT_TRUE(log_uploaded_signal.Wait());
-  const auto& logs = uploaded_logs();
-  ASSERT_EQ(1u, logs.size());
-  auto* const notification_content_detection =
-      logs[0]->mutable_notification_content_detection();
-  ASSERT_TRUE(notification_content_detection->has_request());
-  ASSERT_TRUE(notification_content_detection->has_response());
-  ASSERT_TRUE(notification_content_detection->has_quality());
-  ASSERT_EQ(
-      origin.spec(),
-      notification_content_detection->request().notification_contents().url());
-  ASSERT_EQ(suspicious_score,
-            notification_content_detection->response().suspicious_score());
-  ASSERT_TRUE(notification_content_detection->quality().is_url_on_allowlist());
-  ASSERT_FALSE(
-      notification_content_detection->quality().did_user_always_allow_url());
-  ASSERT_FALSE(
-      notification_content_detection->quality().was_user_shown_warning());
-  ASSERT_TRUE(notification_content_detection->quality().did_user_unsubscribe());
-  ASSERT_EQ(optimization_guide::proto::SiteEngagementScore::
-                SITE_ENGAGEMENT_SCORE_NONE,
-            notification_content_detection->quality().site_engagement_score());
-}
-
-class
-    PersistentNotificationHandlerWithNotificationContentDetectionLowLoggingRateTest
-    : public PersistentNotificationHandlerWithNotificationContentDetectionAndLoggingTest {
-  void SetUp() override {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        safe_browsing::kReportNotificationContentDetectionData,
-        {{"ReportNotificationContentDetectionDataRate", "0"}});
-    PersistentNotificationHandlerWithNotificationContentDetectionAndLoggingTest::
-        SetUp();
-  }
-};
-
-TEST_F(
-    PersistentNotificationHandlerWithNotificationContentDetectionLowLoggingRateTest,
-    NoReportSent) {
-  bool is_url_on_allowlist = true;
-  bool did_user_always_allow_url = false;
-  double suspicious_score = 70.0;
-  WriteNotificationDataAndMetadataToDatabase(
-      is_url_on_allowlist, did_user_always_allow_url, suspicious_score);
-  int notification_id = 1;
-
-  GURL origin(origin_);
-  std::string notification_id_str =
-      "p#" + origin.spec() + "#0" + base::NumberToString(notification_id);
-
-  base::test::TestFuture<void> log_uploaded_signal;
-  logs_uploader()->WaitForLogUpload(log_uploaded_signal.GetCallback());
-  std::unique_ptr<NotificationHandler> handler =
-      std::make_unique<PersistentNotificationHandler>();
-  handler->ReportNotificationAsSafe(notification_id_str, origin_, profile());
-
-  // Check no MQLS logs.
-  const auto& logs = uploaded_logs();
-  ASSERT_EQ(0u, logs.size());
-}
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(
-    PersistentNotificationHandlerWithNotificationContentDetectionLowLoggingRateTest,
-    LogSuspiciousNotificationInteractionWithSuspiciousScore) {
-  ukm::TestAutoSetUkmRecorder test_ukm_recorder;
-  double suspicious_score = 70.0;
-  WriteNotificationDataAndMetadataToDatabase(
-      /*is_url_on_allowlist=*/true, /*did_user_always_allow_url=*/false,
-      suspicious_score);
-  int notification_id = 1;
-
-  GURL origin(origin_);
-  std::string notification_id_str =
-      "p#" + origin.spec() + "#0" + base::NumberToString(notification_id);
-
-  base::test::TestFuture<void> log_uploaded_signal;
-  logs_uploader()->WaitForLogUpload(log_uploaded_signal.GetCallback());
-  std::unique_ptr<NotificationHandler> handler =
-      std::make_unique<PersistentNotificationHandler>();
-  handler->OnShowOriginalNotification(origin_, notification_id_str, profile());
-  task_environment_.RunUntilIdle();
-
-  // Check UKM is logged with suspicious score.
-  auto ukm_entries = test_ukm_recorder.GetEntriesByName(
-      ukm::builders::SuspiciousNotificationInteraction::kEntryName);
-  ASSERT_EQ(1u, ukm_entries.size());
-  test_ukm_recorder.ExpectEntryMetric(
-      ukm_entries[0], "SuspiciousInteractionType",
-      static_cast<int>(
-          safe_browsing::SuspiciousNotificationWarningInteractions::
-              kShowOriginalNotification));
-  test_ukm_recorder.ExpectEntryMetric(ukm_entries[0], "SuspiciousScore",
-                                      suspicious_score);
-}
-#endif
-
-class PersistentNotificationHandlerWithAutoRevokeSuspiciousNotificationTest
-    : public PersistentNotificationHandlerTest {
- public:
-  void SetUp() override {
-    scoped_feature_list_.InitWithFeatures(
-        {safe_browsing::kAutoRevokeSuspiciousNotification}, {});
-  }
-};
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(PersistentNotificationHandlerWithAutoRevokeSuspiciousNotificationTest,
-       RecordShowOriginal) {
-  GURL origin(kExampleOrigin);
-  std::unique_ptr<NotificationHandler> handler =
-      std::make_unique<PersistentNotificationHandler>();
-
-  handler->OnShowOriginalNotification(origin, "dummy-notification-id",
-                                      profile_.get());
-
-  HostContentSettingsMap* hcsm =
-      HostContentSettingsMapFactory::GetForProfile(profile_.get());
-  base::DictValue show_original_setting =
-      hcsm->GetWebsiteSetting(
-              origin, GURL(),
-              ContentSettingsType::SUSPICIOUS_NOTIFICATION_SHOW_ORIGINAL)
-          .GetDict()
-          .Clone();
-  ASSERT_EQ(1U, show_original_setting.size());
-  ASSERT_TRUE(
-      show_original_setting
-          .FindBool(safe_browsing::kSuspiciousNotificationShowOriginalKey)
-          .value_or(false));
-}
-#endif

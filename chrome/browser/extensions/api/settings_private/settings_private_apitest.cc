@@ -4,7 +4,6 @@
 
 #include <memory>
 
-#include "base/command_line.h"
 #include "base/memory/ptr_util.h"
 #include "base/run_loop.h"
 #include "base/task/current_thread.h"
@@ -34,11 +33,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/ownership/owner_settings_service_ash.h"
-#include "chrome/browser/ash/ownership/owner_settings_service_ash_factory.h"
-#endif
-
 using testing::Mock;
 using testing::Return;
 using testing::_;
@@ -62,25 +56,7 @@ class SettingsPrivateApiTest : public ExtensionApiTest {
     ExtensionApiTest::SetUpInProcessBrowserTestFixture();
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  void SetUpOnMainThread() override {
-    ExtensionApiTest::SetUpOnMainThread();
-
-    auto* owner_settings_service =
-        ash::OwnerSettingsServiceAshFactory::GetForBrowserContext(profile());
-    base::test::TestFuture<bool> future;
-    owner_settings_service->IsOwnerAsync(future.GetCallback());
-    ASSERT_TRUE(future.Get());
-  }
-#endif
-
  protected:
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitch(
-        "safe-browsing-treat-user-as-advanced-protection");
-    ExtensionApiTest::SetUpCommandLine(command_line);
-  }
-
   bool RunSettingsSubtest(const std::string& subtest) {
     return RunExtensionTest("settings_private", {.custom_arg = subtest.c_str()},
                             {.load_as_component = true});
@@ -122,10 +98,6 @@ IN_PROC_BROWSER_TEST_F(SettingsPrivateApiTest, GetRecommendedPref) {
   EXPECT_TRUE(RunSettingsSubtest("getRecommendedPref")) << message_;
 }
 
-IN_PROC_BROWSER_TEST_F(SettingsPrivateApiTest, GetDisabledPref) {
-  EXPECT_TRUE(RunSettingsSubtest("getDisabledPref")) << message_;
-}
-
 IN_PROC_BROWSER_TEST_F(SettingsPrivateApiTest, GetAllPrefs) {
   EXPECT_TRUE(RunSettingsSubtest("getAllPrefs")) << message_;
 }
@@ -145,19 +117,5 @@ IN_PROC_BROWSER_TEST_F(SettingsPrivateApiTest, GetManagedByParentPref) {
       std::move(provider), content_settings::ProviderType::kSupervisedProvider);
   EXPECT_TRUE(RunSettingsSubtest("getManagedByParentPref")) << message_;
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(SettingsPrivateApiTest, GetPref_CrOSSetting) {
-  EXPECT_TRUE(RunSettingsSubtest("getPref_CrOSSetting")) << message_;
-}
-
-IN_PROC_BROWSER_TEST_F(SettingsPrivateApiTest, SetPref_CrOSSetting) {
-  EXPECT_TRUE(RunSettingsSubtest("setPref_CrOSSetting")) << message_;
-}
-
-IN_PROC_BROWSER_TEST_F(SettingsPrivateApiTest, OnPrefsChanged_CrOSSetting) {
-  EXPECT_TRUE(RunSettingsSubtest("onPrefsChanged_CrOSSetting")) << message_;
-}
-#endif
 
 }  // namespace extensions

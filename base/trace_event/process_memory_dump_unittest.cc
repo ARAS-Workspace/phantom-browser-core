@@ -25,11 +25,7 @@
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/win/winbase_shim.h"
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #include <sys/mman.h>
 #endif
 
@@ -43,10 +39,7 @@ constexpr std::string_view kTestDumpNameAllowlist[] = {
     "Allowlisted/0x?/TestName", "Allowlisted/0x?"};
 
 base::span<uint8_t> Map(size_t size) {
-#if BUILDFLAG(IS_WIN)
-  void* ptr =
-      ::VirtualAlloc(nullptr, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   void* ptr = ::mmap(nullptr, size, PROT_READ | PROT_WRITE,
                      MAP_PRIVATE | MAP_ANON, 0, 0);
 #endif
@@ -57,9 +50,7 @@ base::span<uint8_t> Map(size_t size) {
 }
 
 void Unmap(base::span<uint8_t> span) {
-#if BUILDFLAG(IS_WIN)
-  ::VirtualFree(span.data(), 0, MEM_RELEASE);
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   ::munmap(span.data(), span.size());
 #else
 #error This architecture is not (yet) supported.
@@ -431,13 +422,7 @@ TEST(ProcessMemoryDumpTest, GuidsTest) {
   ASSERT_EQ(mad1->guid(), pmd1.GetDumpId("foo"));
 }
 
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/42050620): Counting resident bytes is not supported on
-// Fuchsia.
-#define MAYBE_CountResidentBytes DISABLED_CountResidentBytes
-#else
 #define MAYBE_CountResidentBytes CountResidentBytes
-#endif
 TEST(ProcessMemoryDumpTest, MAYBE_CountResidentBytes) {
   const size_t page_size = ProcessMemoryDump::GetSystemPageSize();
 
@@ -485,14 +470,7 @@ TEST(ProcessMemoryDumpTest, MAYBE_CountResidentBytes) {
   Unmap(memory2);
 }
 
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/42050620): Counting resident bytes is not supported on
-// Fuchsia.
-#define MAYBE_CountResidentBytesInSharedMemory \
-  DISABLED_CountResidentBytesInSharedMemory
-#else
 #define MAYBE_CountResidentBytesInSharedMemory CountResidentBytesInSharedMemory
-#endif
 TEST(ProcessMemoryDumpTest, MAYBE_CountResidentBytesInSharedMemory) {
   const size_t page_size = ProcessMemoryDump::GetSystemPageSize();
 
@@ -519,11 +497,10 @@ TEST(ProcessMemoryDumpTest, MAYBE_CountResidentBytesInSharedMemory) {
     std::ranges::fill(mapping_mem, 0u);
     std::optional<size_t> res1 = CountResidentBytesInSharedMemory(mapping);
     ASSERT_TRUE(res1.has_value());
-    // On Windows (where VirtualQuery returns the full region size for mapped
-    // sections) and Apple (which queries resident Mach VM pages), the mapped
-    // span granularity includes all page-aligned pages (6.0 pages total).
+    // On Apple (which queries resident Mach VM pages), the mapped span
+    // granularity includes all page-aligned pages (6.0 pages total).
     // On POSIX/Linux, exact sub-page overlap calculation returns 5.5 pages.
-#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_APPLE)
     ASSERT_EQ(res1.value(), kDirtyMemorySize + page_size);
 #else
     ASSERT_EQ(res1.value(), kDirtyMemorySize + page_size / 2);

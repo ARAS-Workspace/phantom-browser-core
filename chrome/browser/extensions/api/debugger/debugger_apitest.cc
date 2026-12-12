@@ -50,7 +50,6 @@
 #include "components/security_interstitials/content/security_interstitial_controller_client.h"
 #include "components/security_interstitials/content/security_interstitial_page.h"
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
-#include "components/security_interstitials/content/settings_page_helper.h"
 #include "components/security_interstitials/core/metrics_helper.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
@@ -79,14 +78,7 @@
 #include "ui/base/base_window.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "components/messages/android/message_enums.h"
-#include "components/messages/android/message_wrapper.h"
-#include "components/messages/android/mock_message_dispatcher_bridge.h"
-#include "testing/gmock/include/gmock/gmock.h"
-#else
 #include "chrome/browser/extensions/api/debugger/extension_dev_tools_infobar_delegate.h"
-#endif
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "base/test/scoped_feature_list.h"
@@ -97,10 +89,6 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -542,8 +530,7 @@ class TestInterstitialPage
                 CreateTestMetricsHelper(web_contents),
                 nullptr,
                 base::i18n::GetConfiguredLocale(),
-                GURL(),
-                /* settings_page_helper*/ nullptr)) {}
+                GURL())) {}
 
   ~TestInterstitialPage() override = default;
   void OnInterstitialClosing() override {}
@@ -629,86 +616,6 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest,
 
   EXPECT_TRUE(RunAttachFunction(web_contents, "Cannot attach to this target."));
 }
-
-#if BUILDFLAG(IS_ANDROID)
-// Android uses messages for warnings instead of infobars.
-IN_PROC_BROWSER_TEST_F(DebuggerApiTest, Messages) {
-  int tab_id =
-      sessions::SessionTabHelper::IdForTab(GetActiveWebContents()).id();
-  scoped_refptr<DebuggerAttachFunction> attach_function;
-  scoped_refptr<DebuggerDetachFunction> detach_function;
-
-  messages::MockMessageDispatcherBridge mock_bridge;
-  mock_bridge.SetMessagesEnabledForEmbedder(true);
-  messages::MessageDispatcherBridge::SetInstanceForTesting(&mock_bridge);
-
-  // Set up mocks to capture the message and handle cleanup.
-  messages::MessageWrapper* captured_message = nullptr;
-  EXPECT_CALL(mock_bridge,
-              EnqueueWindowScopedMessage(testing::_, testing::_,
-                                         messages::MessagePriority::kUrgent))
-      .WillRepeatedly([&captured_message](messages::MessageWrapper* message,
-                                          ui::WindowAndroid* window,
-                                          messages::MessagePriority priority) {
-        captured_message = message;
-        message->SetMessageEnqueued(window->GetJavaObject());
-        return true;
-      });
-  EXPECT_CALL(
-      mock_bridge,
-      DismissMessage(testing::_, messages::DismissReason::DISMISSED_BY_FEATURE))
-      .WillRepeatedly([&captured_message](
-                          messages::MessageWrapper* message,
-                          messages::DismissReason dismiss_reason) {
-        JNIEnv* env = base::android::AttachCurrentThread();
-        message->HandleDismissCallback(env, static_cast<int>(dismiss_reason));
-        captured_message = nullptr;
-      });
-
-  // Attaching should create a message.
-  attach_function = base::MakeRefCounted<DebuggerAttachFunction>();
-  attach_function->set_extension(extension());
-  ASSERT_TRUE(api_test_utils::RunFunction(
-      attach_function.get(),
-      base::StringPrintf("[{\"tabId\": %d}, \"1.1\"]", tab_id), profile()));
-  ASSERT_NE(nullptr, captured_message);
-  EXPECT_TRUE(captured_message->is_in_queue());
-
-  // Detaching removes the message.
-  detach_function = base::MakeRefCounted<DebuggerDetachFunction>();
-  detach_function->set_extension(extension());
-  ASSERT_TRUE(api_test_utils::RunFunction(
-      detach_function.get(), base::StringPrintf("[{\"tabId\": %d}]", tab_id),
-      profile()));
-  EXPECT_FALSE(captured_message);
-
-  // Attach again; should create another message.
-  attach_function = base::MakeRefCounted<DebuggerAttachFunction>();
-  attach_function->set_extension(extension());
-  ASSERT_TRUE(api_test_utils::RunFunction(
-      attach_function.get(),
-      base::StringPrintf("[{\"tabId\": %d}, \"1.1\"]", tab_id), profile()));
-  EXPECT_TRUE(captured_message->is_in_queue());
-
-  // Simulating what happens when the user clicks the cancel button. The
-  // extension is detached.
-  JNIEnv* env = base::android::AttachCurrentThread();
-  captured_message->HandleActionClick(env);
-
-  // The message is closed.
-  EXPECT_FALSE(captured_message);
-
-  // Trying to detach again will fail because the extension is already detached.
-  detach_function = base::MakeRefCounted<DebuggerDetachFunction>();
-  detach_function->set_extension(extension());
-  ASSERT_FALSE(api_test_utils::RunFunction(
-      detach_function.get(), base::StringPrintf("[{\"tabId\": %d}]", tab_id),
-      profile()));
-
-  messages::MessageDispatcherBridge::SetInstanceForTesting(nullptr);
-}
-
-#else  // BUILDFLAG(IS_ANDROID)
 
 // Win/Mac/Linux/Chrome OS use infobars for warnings.
 IN_PROC_BROWSER_TEST_F(DebuggerApiTest, InfoBar) {
@@ -981,9 +888,6 @@ class CrossProfileDebuggerApiTest : public DebuggerApiTest {
 
  private:
   void SetUpOnMainThread() override {
-#if BUILDFLAG(IS_CHROMEOS)
-    ash::ProfileHelper::SetAlwaysReturnPrimaryUserForTesting(true);
-#endif  // BUILDFLAG(IS_CHROMEOS)
     DebuggerApiTest::SetUpOnMainThread();
     ProfileManager* const profile_manager = profile_util::GetProfileManager();
 
@@ -1116,7 +1020,6 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest,
 
   EXPECT_EQ(1u, manager->infobars().size());
 }
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // Tests that policy blocked hosts supersede the `debugger`
 // permission. Regression test for crbug.com/40053634.
@@ -1301,8 +1204,7 @@ IN_PROC_BROWSER_TEST_F(DebuggerExtensionApiTest, AttachToBlob) {
 // does not cause a crash.
 // This is a regression test for https://crbug.com/40055226.
 // TODO(crbug.com/41483732): Re-enable this test.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_NavigateToForbiddenUrl DISABLED_NavigateToForbiddenUrl
 #else
 #define MAYBE_NavigateToForbiddenUrl NavigateToForbiddenUrl

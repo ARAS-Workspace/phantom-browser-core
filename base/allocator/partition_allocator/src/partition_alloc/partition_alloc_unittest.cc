@@ -88,21 +88,15 @@
 #endif
 
 // Headers for the AmountOfPhysicalMemory() function.
-#if PA_BUILDFLAG(IS_FUCHSIA)
-#include <zircon/syscalls.h>
-#elif PA_BUILDFLAG(IS_WIN)
-#include <windows.h>
-#elif PA_BUILDFLAG(IS_APPLE)
+#if PA_BUILDFLAG(IS_APPLE)
 #include <sys/sysctl.h>
 #elif PA_BUILDFLAG(IS_POSIX)
 #include <unistd.h>
 #endif
 
-#if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_ANDROID) || \
-    PA_BUILDFLAG(IS_CHROMEOS)
+#if PA_BUILDFLAG(IS_LINUX)
 #include "partition_alloc/partition_alloc_base/debug/proc_maps_linux.h"  // nogncheck
-#endif  // PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_ANDROID) ||
-        // PA_BUILDFLAG(IS_CHROMEOS)
+#endif  // PA_BUILDFLAG(IS_LINUX)
 
 // In the MTE world, the upper bits of a pointer can be decorated with a tag,
 // thus allowing many versions of the same pointer to exist. These macros take
@@ -117,15 +111,7 @@ namespace {
 // Best effort to get the amount of physical memory available to the system.
 // Returns 0 on failure.
 uint64_t AmountOfPhysicalMemory() {
-#if PA_BUILDFLAG(IS_FUCHSIA)
-  return zx_system_get_physmem();
-#elif PA_BUILDFLAG(IS_WIN)
-  MEMORYSTATUSEX mem_status = {.dwLength = sizeof(mem_status)};
-  if (GlobalMemoryStatusEx(&mem_status)) {
-    return mem_status.ullTotalPhys;
-  }
-  return 0;
-#elif PA_BUILDFLAG(IS_APPLE)
+#if PA_BUILDFLAG(IS_APPLE)
   uint64_t physical_memory;
   size_t size = sizeof(physical_memory);
   int rv = sysctlbyname("hw.memsize", &physical_memory, &size, nullptr, 0);
@@ -775,7 +761,7 @@ void FreeFullSlotSpan(PartitionRoot* root, const SlotSpan* slot_span) {
   EXPECT_TRUE(slot_span->is_empty());
 }
 
-#if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS)
+#if PA_BUILDFLAG(IS_LINUX)
 bool CheckPageInCore(void* ptr, bool in_core) {
   unsigned char ret = 0;
   EXPECT_EQ(0, mincore(ptr, SystemPageSize(), &ret));
@@ -786,7 +772,7 @@ bool CheckPageInCore(void* ptr, bool in_core) {
   EXPECT_TRUE(CheckPageInCore(ptr, in_core))
 #else
 #define CHECK_PAGE_IN_CORE(ptr, in_core) (void)(0)
-#endif  // PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS)
+#endif  // PA_BUILDFLAG(IS_LINUX)
 
 class MockPartitionStatsDumper : public PartitionStatsDumper {
  public:
@@ -2715,17 +2701,8 @@ TEST_P(PartitionAllocTest, CheckMetadataIntegrityPass) {
 // On 64-bit systems we need to restrict the address space to force allocation
 // failure, so these tests run only on POSIX systems that provide setrlimit(),
 // and use it to limit address space to 6GB.
-//
-// Disable these tests on Android because, due to the allocation-heavy behavior,
-// they tend to get OOM-killed rather than pass.
-//
-// Disable these test on Windows, since they run slower, so tend to timeout and
-// cause flake.
-#if !PA_BUILDFLAG(IS_WIN) &&                                         \
-        (!PA_BUILDFLAG(PA_ARCH_CPU_64_BITS) ||                       \
-         (PA_BUILDFLAG(IS_POSIX) &&                                  \
-          !(PA_BUILDFLAG(IS_APPLE) || PA_BUILDFLAG(IS_ANDROID)))) || \
-    PA_BUILDFLAG(IS_FUCHSIA)
+#if !PA_BUILDFLAG(PA_ARCH_CPU_64_BITS) || \
+    (PA_BUILDFLAG(IS_POSIX) && !PA_BUILDFLAG(IS_APPLE))
 #define MAYBE_RepeatedAllocReturnNullDirect RepeatedAllocReturnNullDirect
 #define MAYBE_RepeatedReallocReturnNullDirect RepeatedReallocReturnNullDirect
 #else
@@ -3543,11 +3520,7 @@ TEST_P(PartitionAllocTest, PurgeDiscardableFirstPage) {
     EXPECT_TRUE(stats);
     EXPECT_TRUE(stats->is_valid);
     EXPECT_EQ(0u, stats->decommittable_bytes);
-#if PA_BUILDFLAG(IS_WIN)
-    EXPECT_EQ(0u, stats->discardable_bytes);
-#else
     EXPECT_EQ(SystemPageSize(), stats->discardable_bytes);
-#endif
     EXPECT_EQ(SystemPageSize(), stats->active_bytes);
     EXPECT_EQ(2 * SystemPageSize(), stats->resident_bytes);
   }
@@ -3583,11 +3556,7 @@ TEST_P(PartitionAllocTest, PurgeDiscardableNonPageSizedAlloc) {
     EXPECT_TRUE(stats);
     EXPECT_TRUE(stats->is_valid);
     EXPECT_EQ(0u, stats->decommittable_bytes);
-#if PA_BUILDFLAG(IS_WIN)
-    EXPECT_EQ(3 * SystemPageSize(), stats->discardable_bytes);
-#else
     EXPECT_EQ(4 * SystemPageSize(), stats->discardable_bytes);
-#endif
     EXPECT_EQ(requested_size * 2, stats->active_bytes);
     EXPECT_EQ(10 * SystemPageSize(), stats->resident_bytes);
   }
@@ -3643,11 +3612,7 @@ TEST_P(PartitionAllocTest, PurgeDiscardableNonPageSizedAllocOnSlotBoundary) {
     EXPECT_TRUE(stats);
     EXPECT_TRUE(stats->is_valid);
     EXPECT_EQ(0u, stats->decommittable_bytes);
-#if PA_BUILDFLAG(IS_WIN)
-    EXPECT_EQ(3 * SystemPageSize(), stats->discardable_bytes);
-#else
     EXPECT_EQ(4 * SystemPageSize(), stats->discardable_bytes);
-#endif
     EXPECT_EQ(requested_size * 2, stats->active_bytes);
     EXPECT_EQ(10 * SystemPageSize(), stats->resident_bytes);
   }
@@ -3761,11 +3726,7 @@ TEST_P(PartitionAllocTest, PurgeDiscardableWithFreeListStraightening) {
     EXPECT_TRUE(stats);
     EXPECT_TRUE(stats->is_valid);
     EXPECT_EQ(0u, stats->decommittable_bytes);
-#if PA_BUILDFLAG(IS_WIN)
-    EXPECT_EQ(SystemPageSize(), stats->discardable_bytes);
-#else
     EXPECT_EQ(2 * SystemPageSize(), stats->discardable_bytes);
-#endif
     EXPECT_EQ(SystemPageSize(), stats->active_bytes);
     EXPECT_EQ(4 * SystemPageSize(), stats->resident_bytes);
   }
@@ -4220,8 +4181,7 @@ TEST_P(PartitionAllocTest, ZapOnFree) {
   branch.Purge();
 }
 
-#if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_ANDROID) || \
-    PA_BUILDFLAG(IS_CHROMEOS)
+#if PA_BUILDFLAG(IS_LINUX)
 
 TEST_P(PartitionAllocTest, InaccessibleRegionAfterSlotSpans) {
   // There is inaccessible space only when this setting is not enabled,
@@ -4353,8 +4313,7 @@ TEST_P(PartitionAllocTest, FewerMemoryRegions) {
   root->Free(ptr);
 }
 
-#endif  // PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_ANDROID) ||
-        // PA_BUILDFLAG(IS_CHROMEOS)
+#endif  // PA_BUILDFLAG(IS_LINUX)
 
 TEST_P(PartitionAllocTest, ZeroFreedMemory) {
   auto* root = allocator.root();

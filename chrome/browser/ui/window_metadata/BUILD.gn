@@ -3,9 +3,6 @@
 # found in the LICENSE file.
 
 import("//build/config/features.gni")
-import("//components/captive_portal/core/features.gni")
-
-assert(!is_android)
 
 source_set("window_metadata") {
   public = [ "window_metadata_controller.h" ]
@@ -27,16 +24,11 @@ source_set("window_metadata") {
     "//chrome/browser/ui/tab_contents",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/web_applications",
-    "//components/captive_portal/core:buildflags",
     "//components/favicon/content",
     "//components/favicon/core",
     "//content/public/browser",
     "//ui/base",
   ]
-
-  if (enable_captive_portal_detection) {
-    deps += [ "//components/captive_portal/content" ]
-  }
 }
 
 source_set("unit_tests") {
@@ -48,17 +40,15 @@ source_set("unit_tests") {
   ]
 }
 
-if (!is_android) {
-  source_set("browser_tests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "window_metadata_controller_browsertest.cc" ]
-    deps = [
-      ":window_metadata",
-      "//base",
-      "//chrome/browser/ui",
-      "//chrome/test:test_support_ui",
-      "//content/test:test_support",
-    ]
-  }
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "window_metadata_controller_browsertest.cc" ]
+  deps = [
+    ":window_metadata",
+    "//base",
+    "//chrome/browser/ui",
+    "//chrome/test:test_support_ui",
+    "//content/test:test_support",
+  ]
 }

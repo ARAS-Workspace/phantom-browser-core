@@ -178,9 +178,8 @@ void StartServerOnIOThread(
 // Currently, the network layer provides no way for us to control dual-protocol
 // bind option, or to query the current setting of that option, so we do our
 // best to determine the current setting. See https://crbug.com/41398711.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     // On Linux, dual-protocol bind is controlled by a system file.
-    // ChromeOS builds also have OS_LINUX defined, so the code below applies.
     std::string bindv6only;
     base::FilePath bindv6only_filename("/proc/sys/net/ipv6/bindv6only");
     if (!base::ReadFileToString(bindv6only_filename, &bindv6only)) {
@@ -194,10 +193,6 @@ void StartServerOnIOThread(
       LOG(WARNING) << "Unexpected " << bindv6only_filename << " contents.";
       need_ipv4 = NeedIPv4::UNKNOWN;
     }
-#elif BUILDFLAG(IS_WIN)
-    // On Windows, the net component always enables dual-protocol bind. See
-    // https://chromium.googlesource.com/chromium/src/+/69.0.3464.0/net/socket/socket_descriptor.cc#28.
-    need_ipv4 = NeedIPv4::NOT_NEEDED;
 #else
     LOG(WARNING) << "Running on a platform not officially supported by "
                  << kChromeDriverProductFullName << ".";
@@ -287,7 +282,7 @@ int main(int argc, char *argv[]) {
   base::AtExitManager at_exit;
   base::CommandLine* cmd_line = base::CommandLine::ForCurrentProcess();
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Select the locale from the environment by passing an empty string instead
   // of the default "C" locale. This is particularly needed for the keycode
   // conversion code to work.

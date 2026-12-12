@@ -39,7 +39,6 @@
 #include "third_party/blink/renderer/modules/mediastream/media_stream_video_track.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_video_sink.h"
 #include "third_party/blink/renderer/modules/mediastream/mock_media_stream_video_source.h"
-#include "third_party/blink/renderer/modules/mediastream/speech_recognition_media_stream_audio_sink.h"
 #include "third_party/blink/renderer/modules/peerconnection/mock_peer_connection_dependency_factory.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/mediastream/media_stream_audio_source.h"
@@ -908,53 +907,6 @@ TEST_F(MediaStreamTrackImplTest, ApplyConstraintsUpdatesMinFps) {
   EXPECT_EQ(platform_source_ptr->max_requested_height(), initialHeight);
   EXPECT_EQ(platform_source_ptr->max_requested_frame_rate(), initialFrameRate);
   EXPECT_EQ(video_track->min_frame_rate(), kMinFrameRate);
-}
-
-TEST_F(MediaStreamTrackImplTest, StopAudioTrackAfterSinkDestroyed) {
-  V8TestingScope v8_scope;
-
-  // 1. Create the underlying platform track and its component.
-  // Keep this component alive with a Persistent handle to control its
-  // lifetime, ensuring it outlives the temporary track and sink created below.
-  Persistent<MediaStreamComponent> component = MakeMockAudioComponent();
-  MediaStreamAudioSource* source =
-      MediaStreamAudioSource::From(component->Source());
-
-  MediaStreamAudioTrack* platform_track =
-      MediaStreamAudioTrack::From(component.Get());
-  ASSERT_TRUE(source);
-  ASSERT_TRUE(platform_track);
-
-  // 2. Start the platform track by connecting it to the source. After this, the
-  // track is "live" and can accept sinks.
-  source->ConnectToInitializedTrack(component.Get());
-
-  // 3. Create a temporary MediaStreamTrackImpl wrapper and a sink in a
-  // separate scope. This wrapper will "own" the sink via a strong GC ref.
-  {
-    MediaStreamTrack* track1 = MakeGarbageCollected<MediaStreamTrackImpl>(
-        v8_scope.GetExecutionContext(), component.Get());
-    auto* sink = MakeGarbageCollected<SpeechRecognitionMediaStreamAudioSink>(
-        v8_scope.GetExecutionContext(), base::DoNothing());
-
-    // 4. Register the sink with the wrapper and add its raw pointer to the
-    // platform track's sink list.
-    track1->RegisterSink(sink);
-    platform_track->AddSink(sink);
-  }
-
-  // 5. Force garbage collection. This destroys `track_with_sink` and `sink`.
-  // If the fix is present, `track_with_sink->Dispose()` is called, removing
-  // the sink from `platform_track`.
-  WebHeap::CollectAllGarbageForTesting();
-
-  // 5. Now, destroy the component that owns the platform track by clearing the
-  // persistent handle and running GC again. The component's pre-finalizer,
-  // Dispose(), will call `platform_track->StopAndNotify()`.
-  component.Clear();
-  WebHeap::CollectAllGarbageForTesting();
-
-  // The test passes if it doesn't crash.
 }
 
 }  // namespace blink

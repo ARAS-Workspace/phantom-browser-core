@@ -19,14 +19,6 @@
 #include "net/base/network_change_notifier_apple_buildflags.h"
 #endif  // BUILDFLAG(IS_APPLE)
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 namespace net::features {
 
 BASE_FEATURE(kAlpsForHttp2, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -40,8 +32,7 @@ BASE_FEATURE(kDeriveConnectionTypeFromCapabilities,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kAsyncDns,
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
@@ -303,26 +294,6 @@ BASE_FEATURE(kAlpsClientHintParsing, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kEnableWebsocketsOverHttp3, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_WIN)
-// Disabled because of https://crbug.com/1489696.
-BASE_FEATURE(kEnableGetNetworkConnectivityHintAPI,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kTcpPortRandomizationWin, base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE_PARAM(int,
-                   kTcpPortRandomizationWinVersionMinimum,
-                   &kTcpPortRandomizationWin,
-                   "TcpPortRandomizationWinVersionMinimum",
-                   static_cast<int>(base::win::Version::WIN11_22H2));
-
-BASE_FEATURE(kTcpPortReuseMetricsWin, base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kTcpSocketIoCompletionPortWin, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kDeferConnectionTypeAtStartup, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
-
 #if BUILDFLAG(IS_MAC)
 BASE_FEATURE(kTcpPortRandomizationMac, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<int> kTcpPortRandomizationReuseDelaySec{
@@ -336,11 +307,7 @@ const base::FeatureParam<int> kAvoidEntryCreationForNoStoreCacheSize{
 
 // A flag to use asynchronous session creation for new QUIC sessions.
 BASE_FEATURE(kAsyncQuicSession,
-#if BUILDFLAG(IS_WIN)
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#else
              base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
 
 // A flag to use QuicSessionPool::AsyncDnsJob, which resolves hostnames with
 // HostResolver::ServiceEndpointRequest, for direct QUIC sessions.
@@ -352,12 +319,7 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    TcpConnectJob::kIPv6FallbackTime);
 
 // A flag to make multiport context creation asynchronous.
-BASE_FEATURE(kAsyncMultiPortPath,
-#if !BUILDFLAG(CRONET_BUILD) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID))
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
+BASE_FEATURE(kAsyncMultiPortPath, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kExcludeLargeBodyReports,
              "ExcludeLargeReportBodies",
@@ -371,16 +333,8 @@ BASE_FEATURE_PARAM(size_t,
 
 BASE_FEATURE(kRelatedWebsitePartitionAPI, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Network-change migration requires NetworkHandle support, which are currently
-// only supported on Android (see
-// NetworkChangeNotifier::AreNetworkHandlesSupported).
-#if BUILDFLAG(IS_ANDROID)
-inline constexpr auto kMigrateSessionsOnNetworkChangeV2Default =
-    base::FEATURE_ENABLED_BY_DEFAULT;
-#else   // !BUILDFLAG(IS_ANDROID)
 inline constexpr auto kMigrateSessionsOnNetworkChangeV2Default =
     base::FEATURE_DISABLED_BY_DEFAULT;
-#endif  // BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kMigrateSessionsOnNetworkChangeV2,
              kMigrateSessionsOnNetworkChangeV2Default);
 
@@ -389,11 +343,11 @@ BASE_FEATURE(kAddressTrackerLinuxIsProxied, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_LINUX)
 
 // Enables binding of cookies to the port that originally set them by default.
-BASE_FEATURE(kEnablePortBoundCookies, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kEnablePortBoundCookies, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Enables binding of cookies to the scheme that originally set them.
 NET_EXPORT BASE_DECLARE_FEATURE(kEnableSchemeBoundCookies);
-BASE_FEATURE(kEnableSchemeBoundCookies, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kEnableSchemeBoundCookies, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Disallows cookies to have non ascii values in their name or value.
 NET_EXPORT BASE_DECLARE_FEATURE(kDisallowNonAsciiCookies);
@@ -438,11 +392,7 @@ BASE_FEATURE(kUseNetworkPathMonitorForNetworkChangeNotifier,
 );
 #endif  // BUILDFLAG(IS_APPLE)
 
-#if BUILDFLAG(IS_WIN)
-BASE_FEATURE(kDeviceBoundSessions, base::FEATURE_ENABLED_BY_DEFAULT);
-#else
 BASE_FEATURE(kDeviceBoundSessions, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
 BASE_FEATURE(kDeviceBoundSessionsBypassDeferralsForRefreshRequests,
              base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kDeviceBoundSessionsRetryTransientRefreshErrors,
@@ -493,7 +443,7 @@ BASE_FEATURE(kReportingApiEnableEnterpriseCookieIssues,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kSimdutfBase64Support,
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
@@ -660,10 +610,6 @@ const base::FeatureParam<base::TimeDelta>
 
 BASE_FEATURE(kHstsTopLevelNavigationsOnly, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_WIN)
-BASE_FEATURE(kHttpCacheMappedFileFlushWin, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
-
 BASE_FEATURE(kHttpCacheNoVarySearch, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE_PARAM(size_t,
@@ -694,11 +640,6 @@ BASE_FEATURE(kHttpNoVarySearchDataUseNewAreEquivalent,
 BASE_FEATURE(kHttpCacheSkipUnusableEntry, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kReportingApiCorsOriginHeader, base::FEATURE_ENABLED_BY_DEFAULT);
-
-#if BUILDFLAG(IS_ANDROID)
-BASE_FEATURE(kUseCertTransparencyAwareApiForOsCertVerify,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_ANDROID)
 
 BASE_FEATURE(kSelfSignedLocalNetworkInterstitial,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -794,16 +735,8 @@ BASE_FEATURE_PARAM(bool,
                    "http_cache_transaction",
                    false);
 
-// Since we are seeing consistent wins on Android, enable by default. We are
-// reiterating the experiment on other platforms to gather more data so that we
-// can make a launch decision.
-#if BUILDFLAG(IS_ANDROID)
-inline constexpr auto kDelayMainJob = base::FEATURE_ENABLED_BY_DEFAULT;
-inline constexpr auto kDefaultAdditionalDelay = base::Milliseconds(100);
-#else   // !BUILDFLAG(IS_ANDROID)
 inline constexpr auto kDelayMainJob = base::FEATURE_DISABLED_BY_DEFAULT;
 inline constexpr auto kDefaultAdditionalDelay = base::Milliseconds(0);
-#endif  // BUILDFLAG(IS_ANDROID)
 BASE_FEATURE(kAdditionalDelayMainJob, kDelayMainJob);
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kAdditionalDelay,
@@ -949,14 +882,6 @@ BASE_FEATURE(kIgnoreMemoryPressureForSslClientSessionCache,
 BASE_FEATURE(kCookieParseRejectEmptyNameAmbiguous,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kEnablePrivateVerificationTokens,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE_PARAM(std::string,
-                   kPrivateVerificationTokensCustomIssuer,
-                   &kEnablePrivateVerificationTokens,
-                   "");
-
 BASE_FEATURE(kAddTLSServerHandshakePadding, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE_PARAM(int,
@@ -966,14 +891,7 @@ BASE_FEATURE_PARAM(int,
                    0);
 
 bool IsDnsPlatformSupported() {
-#if BUILDFLAG(IS_ANDROID)
-  // android_res_n{query, result} are available starting from API level 29 (Q).
-  // https://developer.android.com/ndk/reference/group/networking#android_res_nquery
-  return base::android::android_info::sdk_int() >=
-         base::android::android_info::SDK_VERSION_Q;
-#else
   return false;
-#endif
 }
 
 BASE_FEATURE(kNoVarySearchCacheLoadOnSeparateTaskRunner,
@@ -1035,10 +953,5 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    kMaxDelayForBrokenAlternativeServiceParam,
                    &kMaxDelayForBrokenAlternativeService,
                    base::Days(2));
-
-#if BUILDFLAG(IS_WIN)
-BASE_FEATURE(kEnableWindowsTcpLoopbackFastFail,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#endif
 
 }  // namespace net::features

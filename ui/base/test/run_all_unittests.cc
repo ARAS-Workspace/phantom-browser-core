@@ -17,10 +17,6 @@
 #include "base/test/mock_chrome_application_mac.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "ui/display/win/dpi.h"
-#endif
-
 namespace {
 
 class UIBaseTestSuite : public base::TestSuite {
@@ -42,10 +38,6 @@ UIBaseTestSuite::UIBaseTestSuite(int argc, char** argv)
 void UIBaseTestSuite::Initialize() {
   base::TestSuite::Initialize();
 
-#if BUILDFLAG(IS_WIN)
-  display::win::SetDefaultDeviceScaleFactor(1.0);
-#endif
-
   ui::RegisterPathProvider();
 
 #if BUILDFLAG(IS_MAC)
@@ -60,13 +52,6 @@ void UIBaseTestSuite::Initialize() {
       exe_path.AppendASCII("ui_unittests Framework.framework"));
   ui::ResourceBundle::InitSharedInstanceWithLocale(
       "en-US", NULL, ui::ResourceBundle::LOAD_COMMON_RESOURCES);
-
-#elif BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID)
-  // On iOS, the ui_base_unittests binary is itself a mini bundle, with
-  // resources built in. On Android, ui_base_unittests_apk provides the
-  // necessary framework.
-  ui::ResourceBundle::InitSharedInstanceWithLocale(
-      "en-US", NULL, ui::ResourceBundle::DO_NOT_LOAD_COMMON_RESOURCES);
 
 #else
   // On other platforms, the (hardcoded) paths for chrome_100_percent.pak and
@@ -84,13 +69,8 @@ void UIBaseTestSuite::Initialize() {
 
   base::FilePath dir_resources;
   bool result;
-#if BUILDFLAG(IS_ANDROID)
-  result =
-      base::PathService::Get(ui::DIR_RESOURCE_PAKS_ANDROID, &dir_resources);
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   result = base::PathService::Get(base::DIR_MODULE, &dir_resources);
-#elif BUILDFLAG(IS_IOS)
-  result = base::PathService::Get(base::DIR_ASSETS, &dir_resources);
 #else
   dir_resources = assets_path;
   result = true;

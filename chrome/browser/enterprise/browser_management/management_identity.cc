@@ -20,19 +20,9 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/pref_names.h"
-#include "components/policy/core/browser/policy_data_utils.h"
-#include "components/policy/core/common/cloud/machine_level_user_cloud_policy_manager.h"
 #include "components/policy/core/common/management/management_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
-#include "chrome/browser/ash/policy/core/user_cloud_policy_manager_ash.h"
-#include "chrome/browser/browser_process_platform_part.h"
-#else
-#include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
-#endif
 
 namespace {
 
@@ -81,12 +71,7 @@ std::optional<std::string> GetDeviceManagerIdentity() {
     return std::nullopt;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  policy::BrowserPolicyConnectorAsh* connector =
-      g_browser_process->platform_part()->browser_policy_connector_ash();
-  return connector->GetEnterpriseDomainManager();
-#else
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   if (base::FeatureList::IsEnabled(
           features::kEnterpriseManagementDisclaimerUsesCustomLabel)) {
     std::string custom_management_label =
@@ -98,15 +83,8 @@ std::optional<std::string> GetDeviceManagerIdentity() {
       return custom_management_label;
     }
   }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  // The device is managed as
-  // `policy::ManagementServiceFactory::GetForPlatform()->IsManaged()` returned
-  // true. `policy::GetManagedBy` might return `std::nullopt` if
-  // `policy::CloudPolicyStore` hasn't fully initialized yet.
-  return policy::GetManagedBy(g_browser_process->browser_policy_connector()
-                                  ->machine_level_user_cloud_policy_manager())
-      .value_or(std::string());
-#endif  // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  return std::string();
 }
 
 std::optional<std::string> GetAccountManagerIdentity(Profile* profile) {
@@ -116,7 +94,7 @@ std::optional<std::string> GetAccountManagerIdentity(Profile* profile) {
     return std::nullopt;
   }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   if (base::FeatureList::IsEnabled(
           features::kEnterpriseManagementDisclaimerUsesCustomLabel)) {
     std::string custom_management_label =
@@ -126,12 +104,6 @@ std::optional<std::string> GetAccountManagerIdentity(Profile* profile) {
     }
   }
 #endif
-
-  const std::optional<std::string> managed_by =
-      policy::GetManagedBy(profile->GetCloudPolicyManager());
-  if (managed_by) {
-    return *managed_by;
-  }
 
   if (profile->GetProfilePolicyConnector()->IsUsingLocalTestPolicyProvider()) {
     return "Local Test Policies";

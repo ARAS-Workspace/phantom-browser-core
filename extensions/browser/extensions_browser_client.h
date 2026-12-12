@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/callback.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_memory.h"
@@ -17,8 +18,6 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "components/safe_browsing/core/browser/db/v4_protocol_config.h"
-#include "content/public/browser/bluetooth_chooser.h"
 #include "content/public/browser/frame_tree_node_id.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/browser/extension_event_histogram_value.h"
@@ -52,14 +51,6 @@ class StoragePartitionConfig;
 class WebContents;
 }  // namespace content
 
-namespace download {
-class DownloadItem;
-}  // namespace download
-
-namespace image_fetcher {
-class ImageDecoder;
-}  // namespace image_fetcher
-
 namespace mojo {
 template <typename>
 class BinderMapWithContext;
@@ -75,11 +66,6 @@ namespace mojom {
 class NetworkContext;
 }
 }  // namespace network
-
-namespace update_client {
-class Configurator;
-class UpdateClient;
-}  // namespace update_client
 
 namespace url {
 class Origin;
@@ -97,14 +83,9 @@ namespace custom_handlers {
 class ProtocolHandlerRegistry;
 }  // namespace custom_handlers
 
-namespace safe_browsing {
-class SafeBrowsingDatabaseManager;
-}  // namespace safe_browsing
-
 namespace extensions {
 
 class Blocklist;
-class CrxInstaller;
 class ComponentExtensionResourceManager;
 class Extension;
 class ExtensionAssetsManager;
@@ -120,13 +101,11 @@ class ExtensionWebContentsObserver;
 class InstallPromptData;
 class InstallStageTracker;
 class InstallTracker;
-class InstallVerifier;
 class KioskDelegate;
 class PermissionSet;
 class ProcessManagerDelegate;
 class ProcessMap;
 class RuntimeAPIDelegate;
-class SafeBrowsingDelegate;
 class ScopedBrowserContextKeepAlive;
 class ScriptExecutor;
 class SharedModuleService;
@@ -245,12 +224,6 @@ class ExtensionsBrowserClient {
   // disabled is `Profile` of type System Profile.
   virtual bool AreExtensionsDisabledForContext(
       content::BrowserContext* context) = 0;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Returns true if `browser_context` is the active one.
-  virtual bool IsActiveContext(
-      content::BrowserContext* browser_context) const = 0;
-#endif
 
   // Returns true if `context` corresponds to a guest session.
   virtual bool IsGuestSession(content::BrowserContext* context) const = 0;
@@ -420,14 +393,6 @@ class ExtensionsBrowserClient {
   virtual void AttachExtensionTaskManagerTag(content::WebContents* web_contents,
                                              mojom::ViewType view_type) {}
 
-  // Returns a new UpdateClient.
-  virtual scoped_refptr<update_client::UpdateClient> CreateUpdateClient(
-      scoped_refptr<update_client::Configurator> configurator);
-
-  // Returns a new update_client::Configurator.
-  virtual scoped_refptr<update_client::Configurator>
-  CreateUpdateClientConfigurator(content::BrowserContext* context);
-
   // Returns a new ScopedBrowserContextKeepAlive, or nullptr if the embedder
   // does not support keeping the context alive while the updater is running.
   virtual std::unique_ptr<ScopedBrowserContextKeepAlive> CreateUpdaterKeepAlive(
@@ -440,9 +405,6 @@ class ExtensionsBrowserClient {
 
   // Returns true if activity logging is enabled for the given `context`.
   virtual bool IsActivityLoggingEnabled(content::BrowserContext* context);
-
-  // Returns true if telemetry logging is enabled for the given `context`.
-  virtual bool IsTelemetryLoggingEnabled(content::BrowserContext* context);
 
   // Retrives the embedder's notion of tab and window ID for a given
   // WebContents. May return -1 for either or both values if the embedder does
@@ -457,7 +419,6 @@ class ExtensionsBrowserClient {
   virtual KioskDelegate* GetKioskDelegate() = 0;
 
   // Returns a delegate that provides safe browsing functionality.
-  virtual SafeBrowsingDelegate* GetSafeBrowsingDelegate() = 0;
 
   // Returns the locale used by the application.
   virtual std::string GetApplicationLocale() = 0;
@@ -523,12 +484,6 @@ class ExtensionsBrowserClient {
   // Returns the script executor for `web_contents`.
   virtual ScriptExecutor* GetScriptExecutorForTab(
       content::WebContents& web_contents);
-
-  // Return true if the USB device is allowed by policy.
-  virtual bool IsUsbDeviceAllowedByPolicy(content::BrowserContext* context,
-                                          const ExtensionId& extension_id,
-                                          int vendor_id,
-                                          int product_id) const;
 
   // Populate callback with the asynchronously retrieved cached favicon image.
   virtual void GetFavicon(
@@ -601,19 +556,6 @@ class ExtensionsBrowserClient {
   virtual custom_handlers::ProtocolHandlerRegistry* GetProtocolHandlerRegistry(
       content::BrowserContext* context);
 
-  // Go through each extension and unload those that are not allowed to run by
-  // management policy providers (ie. network admin and Google-managed
-  // blocklist).
-  virtual void CheckManagementPolicy(content::BrowserContext* context);
-
-  // Get the locally-managed database manager of the safe browsing service.
-  virtual scoped_refptr<safe_browsing::SafeBrowsingDatabaseManager>
-  GetSafeBrowsingDatabaseManager() const;
-
-  // Get the default v4 protocol config struct from the safe browsing service.
-  virtual std::optional<safe_browsing::V4ProtocolConfig> GetV4ProtocolConfig()
-      const;
-
   // Notifies the ExtensionActionRunner that an extension has been granted
   // active tab permissions. This will run any pending injections for that
   // extension.
@@ -668,9 +610,6 @@ class ExtensionsBrowserClient {
   // Returns InstallTracker associated with `context`.
   virtual InstallTracker* GetInstallTracker(content::BrowserContext* context);
 
-  // Returns InstallVerifier associated with `context`.
-  virtual InstallVerifier* GetInstallVerifier(content::BrowserContext* context);
-
   // Returns SharedModuleService associated with `context`.
   virtual SharedModuleService* GetSharedModuleService(
       content::BrowserContext* context);
@@ -678,33 +617,9 @@ class ExtensionsBrowserClient {
   // Run an update check if the updater is enabled.
   virtual void UpdateCheckIfEnabled(content::BrowserContext* context);
 
-  // Returns the path to the user's data directory.
-  virtual base::FilePath GetUserDataDir();
-
-  // Creates and pre-configures a CrxInstaller with an install prompt UI for a
-  // given |download_item|.
-  virtual scoped_refptr<CrxInstaller> CreateCrxInstallerFromDownloadItem(
-      content::BrowserContext* context,
-      const download::DownloadItem& download);
-
-  // Creates an implementation of image_fetcher::ImageDecoder.
-  virtual std::unique_ptr<image_fetcher::ImageDecoder> CreateImageDecoder();
-
   // Returns whether the given browser context is allowed to use non-component
   // extensions.
   virtual bool CanUseNonComponentExtensions(content::BrowserContext* context);
-
-  // Checks whether the extension can be installed based on policy.
-  virtual void CanInstallExtensionByPolicy(
-      content::BrowserContext* context,
-      const ExtensionId& extension_id,
-      const base::Version& extension_version,
-      base::OnceCallback<void(bool, std::u16string)> callback);
-
-  // Creates install prompt UI.
-  virtual std::unique_ptr<ExtensionInstallPromptClient> CreateInstallPrompt(
-      content::WebContents* web_contents,
-      std::unique_ptr<InstallPromptData> prompt);
 
  protected:
   std::unique_ptr<ExtensionAssetsManager> assets_manager_;

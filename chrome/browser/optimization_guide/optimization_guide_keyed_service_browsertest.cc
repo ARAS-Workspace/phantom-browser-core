@@ -58,8 +58,6 @@
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
-#include "components/ukm/test_ukm_recorder.h"
-#include "components/variations/active_field_trials.h"
 #include "components/variations/hashing.h"
 #include "components/variations/service/variations_service.h"
 #include "content/public/browser/navigation_handle.h"
@@ -68,8 +66,6 @@
 #include "content/public/test/browser_test_utils.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
-#include "services/metrics/public/cpp/ukm_builders.h"
-#include "services/metrics/public/cpp/ukm_source.h"
 #include "services/network/public/cpp/network_connection_tracker.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_network_connection_tracker.h"
@@ -189,8 +185,7 @@ class OptimizationGuideKeyedServiceDisabledBrowserTest
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove the two omnibox features below.
         /*disabled_features=*/
-        {features::kOptimizationHints, omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+        {features::kOptimizationHints, omnibox::internal::kWebUIOmniboxPopup});
   }
 
  private:
@@ -225,8 +220,7 @@ class OptimizationGuideKeyedServiceBrowserTest
         /*disabled_features=*/
         {features::internal::kWallpaperSearchGraduated,
          features::internal::kComposeGraduated,
-         omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+         omnibox::internal::kWebUIOmniboxPopup});
   }
 
   OptimizationGuideKeyedServiceBrowserTest(
@@ -300,15 +294,6 @@ class OptimizationGuideKeyedServiceBrowserTest
         browser()->tab_strip_model()->GetActiveWebContents());
   }
 
-  void CanApplyOptimizationOnDemand(
-      const std::vector<GURL>& urls,
-      const std::vector<proto::OptimizationType>& optimization_types,
-      OnDemandOptimizationGuideDecisionRepeatingCallback callback) {
-    OptimizationGuideKeyedServiceFactory::GetForProfile(browser()->GetProfile())
-        ->CanApplyOptimizationOnDemand(urls, optimization_types,
-                                       proto::CONTEXT_BATCH_UPDATE_ACTIVE_TABS,
-                                       callback);
-  }
 
   PredictionManager* prediction_manager() {
     auto* optimization_guide_keyed_service =
@@ -524,18 +509,6 @@ class OptimizationGuideKeyedServiceOnDeviceModelDisabledBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
-                       RemoteFetchingDisabled) {
-  // ChromeOS has multiple profiles and optimization guide currently does not
-  // run on non-Android.
-#if !BUILDFLAG(IS_CHROMEOS)
-  histogram_tester()->ExpectUniqueSample(
-      "OptimizationGuide.RemoteFetchingEnabled", false, 1);
-  EXPECT_TRUE(variations::IsInSyntheticTrialGroup(
-      "SyntheticOptimizationGuideRemoteFetching", "Disabled"));
-#endif
-}
-
-IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
                        NavigateToPageWithAsyncCallbackReturnsAnswerRedirect) {
   PushHintsComponentAndWaitForCompletion();
   RegisterWithKeyedService();
@@ -596,7 +569,6 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
   PushHintsComponentAndWaitForCompletion();
   RegisterWithKeyedService();
 
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
   base::HistogramTester histogram_tester;
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url_with_hints()));
@@ -611,61 +583,6 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
   // We had a hint and it was loaded.
   EXPECT_EQ(OptimizationGuideDecision::kTrue,
             last_can_apply_optimization_decision());
-
-  // Navigate away so metrics get recorded.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url_with_hints()));
-
-  // Expect that UKM is recorded.
-  auto entries = ukm_recorder.GetEntriesByName(
-      ukm::builders::OptimizationGuide::kEntryName);
-  EXPECT_EQ(1u, entries.size());
-  auto* entry = entries[0].get();
-  EXPECT_TRUE(ukm_recorder.EntryHasMetric(
-      entry,
-      ukm::builders::OptimizationGuide::kRegisteredOptimizationTypesName));
-
-  const int64_t* entry_metric = ukm_recorder.GetEntryMetric(
-      entry,
-      ukm::builders::OptimizationGuide::kRegisteredOptimizationTypesName);
-  EXPECT_TRUE(*entry_metric & (1 << proto::NOSCRIPT));
-}
-
-IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
-                       RecordsMetricsWhenTabHidden) {
-  PushHintsComponentAndWaitForCompletion();
-  RegisterWithKeyedService();
-
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
-  base::HistogramTester histogram_tester;
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url_with_hints()));
-
-  EXPECT_GT(RetryForHistogramUntilCountReached(
-                &histogram_tester, "OptimizationGuide.LoadedHint.Result", 1),
-            0);
-  // There is a hint that matches this URL, so there should be an attempt to
-  // load a hint that succeeds.
-  histogram_tester.ExpectUniqueSample("OptimizationGuide.LoadedHint.Result",
-                                      true, 1);
-  // We had a hint and it was loaded.
-  EXPECT_EQ(OptimizationGuideDecision::kTrue,
-            last_can_apply_optimization_decision());
-
-  // Make sure metrics get recorded when tab is hidden.
-  browser()->tab_strip_model()->GetActiveWebContents()->WasHidden();
-
-  // Expect that the optimization guide UKM is recorded.
-  auto entries = ukm_recorder.GetEntriesByName(
-      ukm::builders::OptimizationGuide::kEntryName);
-  EXPECT_EQ(1u, entries.size());
-  auto* entry = entries[0].get();
-  EXPECT_TRUE(ukm_recorder.EntryHasMetric(
-      entry,
-      ukm::builders::OptimizationGuide::kRegisteredOptimizationTypesName));
-  const int64_t* entry_metric = ukm_recorder.GetEntryMetric(
-      entry,
-      ukm::builders::OptimizationGuide::kRegisteredOptimizationTypesName);
-  EXPECT_TRUE(*entry_metric & (1 << proto::NOSCRIPT));
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -775,46 +692,6 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
-                       CanApplyOptimizationOnDemand) {
-  PushHintsComponentAndWaitForCompletion();
-  OptimizationGuideKeyedService* ogks =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(
-          browser()->GetProfile());
-  ogks->RegisterOptimizationTypes({proto::OptimizationType::NOSCRIPT,
-                                   proto::OptimizationType::FAST_HOST_HINTS});
-
-  base::HistogramTester histogram_tester;
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url_with_hints()));
-  RetryForHistogramUntilCountReached(&histogram_tester,
-                                     "OptimizationGuide.LoadedHint.Result", 1);
-
-  std::unique_ptr<base::RunLoop> run_loop = std::make_unique<base::RunLoop>();
-  base::flat_set<GURL> received_callbacks;
-  CanApplyOptimizationOnDemand(
-      {url_with_hints(), GURL("https://blockedhost.com/whatever")},
-      {proto::OptimizationType::NOSCRIPT,
-       proto::OptimizationType::FAST_HOST_HINTS},
-      base::BindRepeating(
-          [](base::RunLoop* run_loop, base::flat_set<GURL>* received_callbacks,
-             const GURL& url,
-             const base::flat_map<proto::OptimizationType,
-                                  OptimizationGuideDecisionWithMetadata>&
-                 decisions) {
-            received_callbacks->insert(url);
-
-            // Expect one decision per requested type.
-            EXPECT_EQ(decisions.size(), 2u);
-
-            if (received_callbacks->size() == 2) {
-              run_loop->Quit();
-            }
-          },
-          run_loop.get(), &received_callbacks));
-  run_loop->Run();
-}
-
-IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
                        CanApplyOptimizationNewAPI) {
   OptimizationGuideKeyedService* ogks =
       OptimizationGuideKeyedServiceFactory::GetForProfile(
@@ -870,19 +747,6 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
   run_loop->Run();
 }
 
-class TestSettingsEnabledObserver : public SettingsEnabledObserver {
- public:
-  explicit TestSettingsEnabledObserver(UserVisibleFeatureKey feature)
-      : SettingsEnabledObserver(feature) {}
-  void OnChangeInFeatureCurrentlyEnabledState(bool is_now_enabled) override {
-    count_feature_enabled_state_changes_++;
-    is_currently_enabled_ = is_now_enabled;
-  }
-
-  int count_feature_enabled_state_changes_ = 0;
-  bool is_currently_enabled_ = false;
-};
-
 class OptimizationGuideKeyedServiceUnsignedUserBrowserTest
     : public OptimizationGuideKeyedServiceBrowserTest {
  public:
@@ -911,188 +775,16 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceUnsignedUserBrowserTest,
   // User is not signed-in, compose is not visible.
   EXPECT_FALSE(IsSettingVisible(UserVisibleFeatureKey::kCompose));
 
-  // Visibility of wallpaper search is allowed for unsigned users.
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kWallpaperSearch));
-
   // kCompose should now be visible after sign-in.
   EnableSignIn();
 
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kWallpaperSearch));
-
   EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kCompose));
 
-#if !BUILDFLAG(IS_CHROMEOS)
-  // SignOut not supported on ChromeOS.
   SignOut();
-  // Wallpaper Search is visible to unsigned users.
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kWallpaperSearch));
   EXPECT_FALSE(IsSettingVisible(UserVisibleFeatureKey::kCompose));
-#endif
 }
 
-// Verifies that Model Execution Features Controller is available for incognito
-// profiles and the visibility of settings is correct.
-IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
-                       SettingsVisibilityUpdatedCorrectly) {
-  EnableSignIn();
-
-  // Visibility of wallpaper search is enabled on ToT.
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kWallpaperSearch));
-
-  // Visibility of compose is enabled via finch.
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kCompose));
-
-  auto* prefs = browser()->GetProfile()->GetPrefs();
-  prefs->SetInteger(
-      prefs::GetSettingEnabledPrefName(UserVisibleFeatureKey::kWallpaperSearch),
-      static_cast<int>(prefs::FeatureOptInState::kEnabled));
-
-  // Restarting the browser should cause wallpaper setting to be visible since
-  // the feature is enabled.
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kWallpaperSearch));
-
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kCompose));
-
-  prefs->SetInteger(
-      prefs::GetSettingEnabledPrefName(UserVisibleFeatureKey::kWallpaperSearch),
-      static_cast<int>(prefs::FeatureOptInState::kDisabled));
-
-  // Restarting the browser should cause wallpaper setting to still be visible
-  // since the feature is still enabled.
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kWallpaperSearch));
-
-  EXPECT_TRUE(IsSettingVisible(UserVisibleFeatureKey::kCompose));
-}
-
-IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
-                       SettingsOptInRevokedAfterSignOut) {
-  OptimizationGuideKeyedService* ogks =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(
-          browser()->GetProfile());
-
-  EnableSignIn();
-
-  TestSettingsEnabledObserver wallpaper_search_observer(
-      UserVisibleFeatureKey::kWallpaperSearch);
-  TestSettingsEnabledObserver compose_observer(UserVisibleFeatureKey::kCompose);
-
-  ogks->AddModelExecutionSettingsEnabledObserver(&wallpaper_search_observer);
-  ogks->AddModelExecutionSettingsEnabledObserver(&compose_observer);
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kCompose));
-
-  auto* prefs = browser()->GetProfile()->GetPrefs();
-  prefs->SetInteger(
-      prefs::GetSettingEnabledPrefName(UserVisibleFeatureKey::kWallpaperSearch),
-      static_cast<int>(prefs::FeatureOptInState::kEnabled));
-  EXPECT_EQ(1, wallpaper_search_observer.count_feature_enabled_state_changes_);
-  EXPECT_TRUE(wallpaper_search_observer.is_currently_enabled_);
-  EXPECT_EQ(0, compose_observer.count_feature_enabled_state_changes_);
-
-  EXPECT_TRUE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kCompose));
-
-#if !BUILDFLAG(IS_CHROMEOS)
-  // SignOut not supported on ChromeOS.
-  SignOut();
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kCompose));
-
-  EXPECT_EQ(2, wallpaper_search_observer.count_feature_enabled_state_changes_);
-  EXPECT_FALSE(wallpaper_search_observer.is_currently_enabled_);
-#endif
-}
-
-// Verifies that Model Execution Features Controller is available for incognito
-// profiles and the setting opt-in toggle and pref is updated correctly.
-IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
-                       SettingsOptInUpdatedCorrectly) {
-  OptimizationGuideKeyedService* ogks =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(
-          browser()->GetProfile());
-
-  EnableSignIn();
-
-  TestSettingsEnabledObserver wallpaper_search_observer(
-      UserVisibleFeatureKey::kWallpaperSearch);
-  TestSettingsEnabledObserver compose_observer(UserVisibleFeatureKey::kCompose);
-
-  ogks->AddModelExecutionSettingsEnabledObserver(&wallpaper_search_observer);
-  ogks->AddModelExecutionSettingsEnabledObserver(&compose_observer);
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kCompose));
-
-  auto* prefs = browser()->GetProfile()->GetPrefs();
-  prefs->SetInteger(
-      prefs::GetSettingEnabledPrefName(UserVisibleFeatureKey::kWallpaperSearch),
-      static_cast<int>(prefs::FeatureOptInState::kEnabled));
-  EXPECT_EQ(1, wallpaper_search_observer.count_feature_enabled_state_changes_);
-  EXPECT_TRUE(wallpaper_search_observer.is_currently_enabled_);
-  EXPECT_EQ(0, compose_observer.count_feature_enabled_state_changes_);
-
-  EXPECT_TRUE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kCompose));
-
-  prefs->SetInteger(
-      prefs::GetSettingEnabledPrefName(UserVisibleFeatureKey::kWallpaperSearch),
-      static_cast<int>(prefs::FeatureOptInState::kDisabled));
-  EXPECT_EQ(2, wallpaper_search_observer.count_feature_enabled_state_changes_);
-  EXPECT_FALSE(wallpaper_search_observer.is_currently_enabled_);
-  EXPECT_EQ(0, compose_observer.count_feature_enabled_state_changes_);
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-
-  EXPECT_FALSE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kCompose));
-}
-
-// Verifies that Model Execution Features Controller returns null for incognito
-// profiles.
-IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
-                       SettingsVisibilityIncognito) {
-  EnableSignIn();
-
-  // Set up incognito browser and incognito OptimizationGuideKeyedService
-  // consumer.
-  Browser* otr_browser = CreateIncognitoBrowser(browser()->GetProfile());
-  EXPECT_TRUE(otr_browser);
-
-  // Instantiate off the record Optimization Guide Service.
-  OptimizationGuideKeyedService* otr_ogks =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(
-          browser()->GetProfile()->GetPrimaryOTRProfile(
-              /*create_if_needed=*/true));
-
-  auto* prefs = browser()->GetProfile()->GetPrefs();
-  prefs->SetInteger(
-      prefs::GetSettingEnabledPrefName(UserVisibleFeatureKey::kWallpaperSearch),
-      static_cast<int>(prefs::FeatureOptInState::kEnabled));
-
-  EXPECT_FALSE(otr_ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-}
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-// CreateGuestBrowser() is not supported for Android or ChromeOS out of the box.
+// CreateGuestBrowser() is not supported for Android out of the box.
 IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
                        GuestProfileUniqueKeyedService) {
   Browser* guest_browser = CreateGuestBrowser();
@@ -1106,69 +798,6 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
   EXPECT_TRUE(guest_ogks);
   EXPECT_TRUE(ogks);
   EXPECT_NE(guest_ogks, ogks);
-
-  auto* prefs = browser()->GetProfile()->GetPrefs();
-  auto* guest_prefs = guest_browser->GetProfile()->GetPrefs();
-
-  EnableSignIn();
-
-  prefs->SetInteger(
-      prefs::GetSettingEnabledPrefName(UserVisibleFeatureKey::kWallpaperSearch),
-      static_cast<int>(prefs::FeatureOptInState::kEnabled));
-  guest_prefs->SetInteger(
-      prefs::GetSettingEnabledPrefName(UserVisibleFeatureKey::kWallpaperSearch),
-      static_cast<int>(prefs::FeatureOptInState::kEnabled));
-
-  EXPECT_TRUE(ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-  EXPECT_FALSE(guest_ogks->ShouldFeatureBeCurrentlyEnabledForUser(
-      UserVisibleFeatureKey::kWallpaperSearch));
-}
-#endif
-
-// Test the visibility of features with `kOptimizationGuideModelExecution`
-// enabled or disabled.
-class OptimizationGuideKeyedServiceBrowserWithModelExecutionFeatureDisabledTest
-    : public ::testing::WithParamInterface<bool>,
-      public OptimizationGuideKeyedServiceBrowserTest {
- public:
-  OptimizationGuideKeyedServiceBrowserWithModelExecutionFeatureDisabledTest()
-      : OptimizationGuideKeyedServiceBrowserTest() {
-    // Enable visibility of WallpaperSearch feature.
-    scoped_feature_list_.Reset();
-
-    if (ShouldFeatureBeEnabled()) {
-      scoped_feature_list_.InitWithFeatures(
-          {features::kOptimizationHints,
-           // Enabled.
-           features::kOptimizationGuideModelExecution,
-           features::internal::kWallpaperSearchSettingsVisibility},
-          {features::internal::kWallpaperSearchGraduated});
-    } else {
-      scoped_feature_list_.InitWithFeatures(
-          {features::kOptimizationHints,
-           features::internal::kWallpaperSearchSettingsVisibility},
-          // Disabled.
-          {features::kOptimizationGuideModelExecution,
-           features::internal::kWallpaperSearchGraduated});
-    }
-  }
-
-  bool ShouldFeatureBeEnabled() const { return GetParam(); }
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    OptimizationGuideKeyedServiceBrowserWithModelExecutionFeatureDisabledTest,
-    ::testing::Bool());
-
-IN_PROC_BROWSER_TEST_P(
-    OptimizationGuideKeyedServiceBrowserWithModelExecutionFeatureDisabledTest,
-    SettingsNotVisible) {
-  EnableSignIn();
-
-  EXPECT_EQ(ShouldFeatureBeEnabled(),
-            IsSettingVisible(UserVisibleFeatureKey::kWallpaperSearch));
 }
 
 class OptimizationGuideKeyedServicePermissionsCheckDisabledTest
@@ -1188,19 +817,6 @@ class OptimizationGuideKeyedServicePermissionsCheckDisabledTest
         kDisableFetchingHintsAtNavigationStartForTestingSwitch);
   }
 };
-
-IN_PROC_BROWSER_TEST_F(
-    OptimizationGuideKeyedServicePermissionsCheckDisabledTest,
-    RemoteFetchingAllowed) {
-  // ChromeOS has multiple profiles and optimization guide currently does not
-  // run on non-Android.
-#if !BUILDFLAG(IS_CHROMEOS)
-  histogram_tester()->ExpectUniqueSample(
-      "OptimizationGuide.RemoteFetchingEnabled", true, 1);
-  EXPECT_TRUE(variations::IsInSyntheticTrialGroup(
-      "SyntheticOptimizationGuideRemoteFetching", "Enabled"));
-#endif
-}
 
 IN_PROC_BROWSER_TEST_F(
     OptimizationGuideKeyedServicePermissionsCheckDisabledTest,
@@ -1621,63 +1237,6 @@ IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
 
   EXPECT_TRUE(service()->ShouldFeatureBeCurrentlyAllowedForFeedback(
       proto::LogAiDataRequest::FeatureCase::kCompose));
-}
-
-IN_PROC_BROWSER_TEST_F(OptimizationGuideKeyedServiceBrowserTest,
-                       CheckModelQualityLogsUploadOnDestruction) {
-  // Enable metrics consent and sign in.
-  SetMetricsConsent(true);
-  EnableSignIn();
-
-  auto* profile = browser()->GetProfile();
-  OptimizationGuideKeyedService* ogks =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(profile);
-  auto compose_feature = UserVisibleFeatureKey::kCompose;
-  auto* prefs = profile->GetPrefs();
-  policy::PolicyMap policies;
-
-  // Enable logging via via the enterprise policy to state kAllow this shouldn't
-  // stop upload and should return
-  // ChromeModelQualityLogsUploaderService::CanUploadLogs to true.
-  policies.Set(
-      policy::key::kHelpMeWriteSettings, policy::POLICY_LEVEL_MANDATORY,
-      policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_CLOUD,
-      base::Value(static_cast<int>(
-          model_execution::prefs::ModelExecutionEnterprisePolicyValue::kAllow)),
-      nullptr);
-  policy_provider_.UpdateChromePolicy(policies);
-  prefs->SetInteger(prefs::GetSettingEnabledPrefName(compose_feature),
-                    static_cast<int>(prefs::FeatureOptInState::kEnabled));
-  base::RunLoop().RunUntilIdle();
-
-  const MqlsFeatureMetadata* metadata =
-      MqlsFeatureRegistry::GetInstance().GetFeature(
-          proto::LogAiDataRequest::FeatureCase::kCompose);
-  EXPECT_TRUE(model_execution_features_controller()
-                  ->ShouldFeatureBeCurrentlyAllowedForLogging(metadata));
-
-  EXPECT_TRUE(
-      ogks->GetModelQualityLogsUploaderService()->CanUploadLogs(metadata));
-
-  // Intercept network requests.
-  network::TestURLLoaderFactory url_loader_factory;
-  service()
-      ->GetModelQualityLogsUploaderService()
-      ->SetUrlLoaderFactoryForTesting(
-          base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-              &url_loader_factory));
-
-  // Create a new ModelQualityLogEntry for compose.
-  std::unique_ptr<ModelQualityLogEntry> log_entry =
-      GetModelQualityLogEntryForCompose();
-
-  // Destruct the log entry, this should upload the logs.
-  log_entry.reset();
-
-  // Logs should be uploaded on destruction.
-  base::RunLoop().RunUntilIdle();
-  content::RunAllTasksUntilIdle();
-  EXPECT_EQ(1, url_loader_factory.NumPending());
 }
 
 }  // namespace optimization_guide

@@ -61,28 +61,21 @@
 #include "chrome/renderer/google_accounts_private_api_extension.h"
 #include "chrome/renderer/loadtimes_bindings.h"
 #include "chrome/renderer/media/flash_embed_rewrite.h"
-#include "chrome/renderer/media/webrtc_logging_agent_impl.h"
 #include "chrome/renderer/net/net_error_helper.h"
 #include "chrome/renderer/plugins/non_loadable_plugin_placeholder.h"
 #include "chrome/renderer/plugins/pdf_plugin_placeholder.h"
-#include "chrome/renderer/process_state.h"
-#include "chrome/renderer/supervised_user/supervised_user_error_page_controller_delegate_impl.h"
-#include "chrome/renderer/trusted_vault_encryption_keys_extension.h"
 #include "chrome/renderer/url_loader_throttle_provider_impl.h"
 #include "chrome/renderer/v8_unwinder.h"
 #include "chrome/renderer/websocket_handshake_throttle_provider_impl.h"
 #include "chrome/renderer/webui_browser/webui_browser_renderer_extension.h"
 #include "chrome/renderer/worker_content_settings_client.h"
-#include "chrome/services/speech/buildflags/buildflags.h"
 #include "components/autofill/content/renderer/autofill_agent.h"
 #include "components/autofill/content/renderer/password_autofill_agent.h"
 #include "components/autofill/content/renderer/password_generation_agent.h"
 #include "components/autofill/core/common/autofill_features.h"
-#include "components/commerce/content/renderer/commerce_web_extractor.h"
 #include "components/content_capture/common/content_capture_features.h"
 #include "components/content_capture/renderer/content_capture_sender.h"
 #include "components/content_settings/core/common/content_settings_pattern.h"
-#include "components/continuous_search/renderer/search_result_extractor_impl.h"
 #include "components/country_codes/country_codes.h"
 #include "components/dom_distiller/content/renderer/distillability_agent.h"
 #include "components/dom_distiller/content/renderer/distiller_js_render_frame_observer.h"
@@ -91,32 +84,23 @@
 #include "components/dom_distiller/core/url_constants.h"
 #include "components/error_page/common/error.h"
 #include "components/error_page/common/localized_error.h"
-#include "components/feed/feed_feature_list.h"
 #include "components/grit/components_scaled_resources.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "components/heap_profiling/in_process/heap_profiler_controller.h"
-#include "components/history_clusters/core/config.h"
 #include "components/metrics/call_stacks/call_stack_profile_builder.h"
 #include "components/network_hints/renderer/web_prescient_networking_impl.h"
 #include "components/no_state_prefetch/renderer/no_state_prefetch_client.h"
 #include "components/no_state_prefetch/renderer/no_state_prefetch_helper.h"
 #include "components/no_state_prefetch/renderer/no_state_prefetch_render_frame_observer.h"
 #include "components/no_state_prefetch/renderer/no_state_prefetch_utils.h"
-#include "components/optimization_guide/core/optimization_guide_features.h"
-#include "components/page_content_annotations/content/renderer/page_stability_monitor_manager.h"
-#include "components/page_content_annotations/core/page_content_annotations_features.h"
 #include "components/page_load_metrics/renderer/metrics_render_frame_observer.h"
 #include "components/paint_preview/buildflags/buildflags.h"
-#include "components/password_manager/core/common/password_manager_features.h"
 #include "components/pdf/common/constants.h"
 #include "components/pdf/common/pdf_util.h"
 #include "components/permissions/features.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/renderer/threat_dom_details.h"
 #include "components/sampling_profiler/process_type.h"
 #include "components/sampling_profiler/thread_profiler.h"
 #include "components/security_interstitials/content/renderer/security_interstitial_page_controller_delegate_impl.h"
-#include "components/spellcheck/spellcheck_buildflags.h"
 #include "components/subresource_filter/content/renderer/subresource_filter_agent.h"
 #include "components/subresource_filter/content/renderer/unverified_ruleset_dealer.h"
 #include "components/subresource_filter/core/common/common_features.h"
@@ -126,8 +110,6 @@
 #include "components/variations/variations_switches.h"
 #include "components/version_info/version_info.h"
 #include "components/visitedlink/renderer/visitedlink_reader.h"
-#include "components/wallet/content/renderer/image_extractor.h"
-#include "components/wallet/core/common/wallet_features.h"
 #include "components/web_cache/renderer/web_cache_impl.h"
 #include "components/webapps/renderer/web_page_metadata_agent.h"
 #include "content/public/common/content_constants.h"
@@ -186,34 +168,15 @@
 #include "url/origin.h"
 #include "v8/include/v8-isolate.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "components/webapps/isolated_web_apps/scheme.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/renderer/sandbox_status_extension_android.h"
-#include "chrome/renderer/wallet/boarding_pass_extractor.h"
-#include "components/feed/feed_feature_list.h"
-#else
-#include "chrome/renderer/indigo/indigo_agent.h"
-#include "chrome/renderer/indigo/onboarding_agent.h"
-#include "chrome/renderer/password_manager/remote_actor_credential_sharing_extension.h"
-#include "chrome/renderer/searchbox/searchbox.h"
-#include "chrome/renderer/searchbox/searchbox_extension.h"
 #include "components/record_replay/content/renderer/record_replay_agent.h"
 #include "components/record_replay/core/common/record_replay_features.h"
 #include "components/search/ntp_features.h"  // nogncheck
-#endif
 
-#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
-#include "chrome/renderer/media/chrome_speech_recognition_client.h"
-#endif  // BUILDFLAG(ENABLE_SPEECH_SERVICE)
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/renderer/render_frame_font_family_accessor.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/common/initialize_extensions_client.h"
@@ -254,16 +217,8 @@
 #include "components/paint_preview/renderer/paint_preview_recorder_impl.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-#include "components/spellcheck/renderer/spellcheck.h"
-#include "components/spellcheck/renderer/spellcheck_provider.h"
 
-#if BUILDFLAG(HAS_SPELLCHECK_PANEL)
-#include "components/spellcheck/renderer/spellcheck_panel.h"
-#endif  // BUILDFLAG(HAS_SPELLCHECK_PANEL)
-#endif  // BUILDFLAG(ENABLE_SPELLCHECK)
-
-#if BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
 #include "chrome/renderer/media/chrome_key_systems.h"
 #endif
 
@@ -357,22 +312,14 @@ std::unique_ptr<base::Unwinder> CreateV8Unwinder(v8::Isolate* isolate) {
 }  // namespace
 
 ChromeContentRendererClient::ChromeContentRendererClient()
-#if BUILDFLAG(IS_WIN)
-    : remote_module_watcher_(nullptr, base::OnTaskRunnerDeleter(nullptr))
-#endif
 {
   base::ThreadGroupProfiler::SetClient(
       std::make_unique<ChromeThreadGroupProfilerClient>());
   sampling_profiler::ThreadProfiler::SetClient(
       std::make_unique<ChromeThreadProfilerClient>());
 
-  // The profiler can't start before the sandbox is initialized on
-  // ChromeOS due to ChromeOS's sandbox initialization code's use of
-  // AssertSingleThreaded().
-#if !BUILDFLAG(IS_CHROMEOS)
   main_thread_profiler_ =
       sampling_profiler::ThreadProfiler::CreateAndStartOnMainThread();
-#endif
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   EnsureExtensionsClientInitialized();
   ChromeExtensionsRendererClient::Create();
@@ -406,12 +353,6 @@ void ChromeContentRendererClient::RenderThreadStarted() {
         base::CurrentProcessType::PROCESS_RENDERER_TOP_WEBUI);
   }
 
-#if BUILDFLAG(IS_WIN)
-  mojo::PendingRemote<mojom::ModuleEventSink> module_event_sink;
-  thread->BindHostReceiver(module_event_sink.InitWithNewPipeAndPassReceiver());
-  remote_module_watcher_ = RemoteModuleWatcher::Create(
-      thread->GetIOTaskRunner(), std::move(module_event_sink));
-#endif
 
   browser_interface_broker_ =
       blink::Platform::Current()->GetBrowserInterfaceBroker();
@@ -436,52 +377,20 @@ void ChromeContentRendererClient::RenderThreadStarted() {
   extensions_renderer_client->RenderThreadStarted();
   WebSecurityPolicy::RegisterURLSchemeAsExtension(
       WebString::FromAscii(extensions::kExtensionScheme));
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   WebSecurityPolicy::RegisterURLSchemeAsIsolatedApp(
       WebString::FromAscii(webapps::kIsolatedAppScheme));
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   WebSecurityPolicy::RegisterURLSchemeAsCodeCacheWithHashing(
       WebString::FromAscii(extensions::kExtensionScheme));
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-  if (!spellcheck_)
-    InitSpellCheck();
-#endif
 
   subresource_filter_ruleset_dealer_ =
       std::make_unique<subresource_filter::UnverifiedRulesetDealer>();
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  phishing_model_setter_ =
-      std::make_unique<safe_browsing::PhishingModelSetterImpl>();
-#endif
-
   thread->AddObserver(chrome_observer_.get());
   thread->AddObserver(subresource_filter_ruleset_dealer_.get());
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  thread->AddObserver(phishing_model_setter_.get());
-#endif
-
-  // chrome: is also to be permitted to embeds https:// things and have them
-  // treated as first-party.
-  // See
-  // ChromeContentBrowserClient::ShouldTreatURLSchemeAsFirstPartyWhenTopLevel
-  WebString chrome_scheme(WebString::FromAscii(content::kChromeUIScheme));
-  WebSecurityPolicy::RegisterURLSchemeAsFirstPartyWhenTopLevelEmbeddingSecure(
-      chrome_scheme);
-
-#if !BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/483614998): Granting Lens side panel is a temporary
-  // exception to use SameSite cookies while it migrates to a <webview>
-  // approach. This should not be done for other untrusted WebUI.
-  blink::WebURL chrome_lens_url =
-      GURL(chrome::kChromeUILensUntrustedSidePanelURL);
-  WebSecurityPolicy::RegisterURLAsFirstPartyWhenTopLevelEmbeddingSecure(
-      chrome_lens_url);
-#endif
 
   // chrome-native: is a scheme used for placeholder navigations that allow
   // UIs to be drawn with platform native widgets instead of HTML.  These pages
@@ -495,14 +404,7 @@ void ChromeContentRendererClient::RenderThreadStarted() {
   WebSecurityPolicy::RegisterURLSchemeAsNotAllowingJavascriptURLs(
       native_scheme);
 
-  // chrome-search: and chrome-distiller: pages  should not be accessible by
-  // normal content, and should also be unable to script anything but themselves
-  // (to help limit the damage that a corrupt page could cause).
-  WebString chrome_search_scheme(
-      WebString::FromAscii(chrome::kChromeSearchScheme));
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // IWAs can be enabled by either the feature flag or by enterprise
   // policy. In either case the kEnableIsolatedWebAppsInRenderer flag is passed
   // to the renderer process.
@@ -521,43 +423,17 @@ void ChromeContentRendererClient::RenderThreadStarted() {
     WebSecurityPolicy::RegisterURLSchemeAsAllowedForReferrer(
         isolated_app_scheme);
   }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-  // The Instant process can only display the content but not read it. Other
-  // processes can't display it or read it. (see http://crbug.com/40309067 for
-  // more context on why chrome-search scheme registration is skipped for the
-  // instant process).
-  // TODO(crbug.com/40309067): When kInstantUsesSpareRenderer is shipped, the
-  // kInstantProcess command-line switch and all code that depends on it will be
-  // removed. Remove this display-isolation policy block as part of that
-  // cleanup.
-  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-  bool should_restrict_chrome_search_scheme =
-      !command_line->HasSwitch(switches::kInstantProcess);
-
-#if !BUILDFLAG(IS_ANDROID)
-  // If the feature is enabled, the `kInstantProcess` command line switch is
-  // replaced by the `is_instant_process` flag, which is set later. As a result,
-  // we cannot perform chrome-search scheme registration at this stage. This
-  // registration will instead be handled in
-  // `SetConfigurationOnProcessLockUpdate()` where the instant process flag
-  // has been set.
-  if (base::FeatureList::IsEnabled(features::kInstantUsesSpareRenderer)) {
-    should_restrict_chrome_search_scheme = false;
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
-  if (should_restrict_chrome_search_scheme) {
-    WebSecurityPolicy::RegisterURLSchemeAsDisplayIsolated(chrome_search_scheme);
-  }
-
+  // chrome-distiller: pages should not be accessible by normal content, and
+  // should also be unable to script anything but themselves (to help limit
+  // the damage that a corrupt page could cause).
   WebString dom_distiller_scheme(
       WebString::FromAscii(dom_distiller::kDomDistillerScheme));
   // TODO(nyquist): Add test to ensure this happens when the flag is set.
   WebSecurityPolicy::RegisterURLSchemeAsDisplayIsolated(dom_distiller_scheme);
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   if (base::FeatureList::IsEnabled(features::kGoogleChromeScheme)) {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
     WebSecurityPolicy::RegisterURLSchemeAsDirectLaunch(
@@ -568,16 +444,6 @@ void ChromeContentRendererClient::RenderThreadStarted() {
 #endif
   }
 #endif
-
-#if BUILDFLAG(IS_ANDROID)
-  WebSecurityPolicy::RegisterURLSchemeAsAllowedForReferrer(
-      WebString::FromUtf8(content::kAndroidAppScheme));
-#endif
-
-  // chrome-search: pages should not be accessible by bookmarklets
-  // or javascript: URLs typed in the omnibox.
-  WebSecurityPolicy::RegisterURLSchemeAsNotAllowingJavascriptURLs(
-      chrome_search_scheme);
 
   for (auto& scheme :
        secure_origin_allowlist::GetSchemesBypassingSecureContextCheck()) {
@@ -645,10 +511,6 @@ void ChromeContentRendererClient::RenderFrameCreated(
                                                                   registry);
 #endif
 
-#if BUILDFLAG(SAFE_BROWSING_DB_LOCAL) || BUILDFLAG(SAFE_BROWSING_DB_REMOTE)
-  safe_browsing::ThreatDOMDetails::Create(render_frame, registry);
-#endif
-
 #if BUILDFLAG(ENABLE_PRINTING)
   new printing::PrintRenderFrameHelper(
       render_frame, std::make_unique<ChromePrintRenderFrameHelperDelegate>());
@@ -658,35 +520,15 @@ void ChromeContentRendererClient::RenderFrameCreated(
   new paint_preview::PaintPreviewRecorderImpl(render_frame);
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
-  SandboxStatusExtension::Create(render_frame);
-#endif
-
-  TrustedVaultEncryptionKeysExtension::Create(render_frame);
-#if !BUILDFLAG(IS_ANDROID)
-  if (features::RemoteActorCredentialSharingEnabled() &&
-      render_frame->IsMainFrame()) {
-    RemoteActorCredentialSharingExtension::Create(render_frame);
-  }
-#endif
   GoogleAccountsPrivateApiExtension::Create(render_frame);
 
   if (render_frame->IsMainFrame())
     new webapps::WebPageMetadataAgent(render_frame);
 
-  const bool search_result_extractor_enabled =
-      render_frame->IsMainFrame() &&
-      page_content_annotations::features::ShouldExtractRelatedSearches();
-  if (search_result_extractor_enabled) {
-    continuous_search::SearchResultExtractorImpl::Create(render_frame);
-  }
-
   new NetErrorHelper(render_frame);
 
   new security_interstitials::SecurityInterstitialPageControllerDelegateImpl(
       render_frame);
-
-  new SupervisedUserErrorPageControllerDelegateImpl(render_frame);
 
   if (!render_frame->IsMainFrame()) {
     auto* main_frame_no_state_prefetch_helper =
@@ -725,14 +567,10 @@ void ChromeContentRendererClient::RenderFrameCreated(
                       associated_interfaces);
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(
           record_replay::features::kRecordReplayBase)) {
     new record_replay::RecordReplayAgent(render_frame, associated_interfaces);
   }
-  indigo::IndigoAgent::MaybeCreate(render_frame, associated_interfaces);
-  indigo::OnboardingAgent::MaybeCreate(render_frame, associated_interfaces);
-#endif
 
   if (content_capture::features::IsContentCaptureEnabled()) {
     new content_capture::ContentCaptureSender(render_frame,
@@ -758,55 +596,9 @@ void ChromeContentRendererClient::RenderFrameCreated(
     subresource_filter_agent->Initialize();
   }
 
-#if !BUILDFLAG(IS_ANDROID)
-  if (process_state::IsInstantProcess() && render_frame->IsMainFrame()) {
-    new SearchBox(render_frame);
-  }
-#endif
-
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-  new SpellCheckProvider(render_frame, spellcheck_.get());
-
-#if BUILDFLAG(HAS_SPELLCHECK_PANEL)
-  new SpellCheckPanel(render_frame, registry, this);
-#endif  // BUILDFLAG(HAS_SPELLCHECK_PANEL)
-#endif
-
-#if BUILDFLAG(IS_WIN)
-  if (render_frame->IsMainFrame()) {
-    associated_interfaces
-        ->AddInterface<chrome::mojom::RenderFrameFontFamilyAccessor>(
-            base::BindRepeating(&RenderFrameFontFamilyAccessor::Bind,
-                                render_frame));
-  }
-#endif
-
-  if (render_frame->IsMainFrame()) {
-    new commerce::CommerceWebExtractor(render_frame, registry);
-  }
-
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(features::kBoardingPassDetector) &&
-      render_frame->IsMainFrame()) {
-    new wallet::BoardingPassExtractor(render_frame, registry);
-  }
-#endif
-
-  if (base::FeatureList::IsEnabled(
-          wallet::features::kWalletablePassDetection) &&
-      render_frame->IsMainFrame()) {
-    wallet::ImageExtractor::Create(render_frame, registry);
-  }
-
-#if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(features::kWebium)) {
     WebUIBrowserRendererExtension::Create(render_frame);
   }
-#endif
-
-  // Wire up the PageStabilityMonitorManager to allow components to
-  // request stability monitors for this frame.
-  new page_content_annotations::PageStabilityMonitorManager(render_frame);
 }
 
 void ChromeContentRendererClient::WebViewCreated(
@@ -916,7 +708,6 @@ bool ChromeContentRendererClient::OverrideCreatePlugin(
     WebPlugin** plugin) {
   std::string orig_mime_type = params.mime_type.Utf8();
 
-#if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(surface_embed::features::kSurfaceEmbed)) {
     GURL url = render_frame->GetWebFrame()->GetDocument().Url();
     if (url.SchemeIs(content::kChromeUIScheme) &&
@@ -926,7 +717,6 @@ bool ChromeContentRendererClient::OverrideCreatePlugin(
       }
     }
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   // Used for plugins.
@@ -1172,8 +962,6 @@ void ChromeContentRendererClient::PrepareErrorPage(
   security_interstitials::SecurityInterstitialPageControllerDelegateImpl::Get(
       render_frame)
       ->PrepareForErrorPage();
-  SupervisedUserErrorPageControllerDelegateImpl::Get(render_frame)
-      ->PrepareForErrorPage();
 }
 
 void ChromeContentRendererClient::PrepareErrorPageForHttpStatusError(
@@ -1191,11 +979,6 @@ void ChromeContentRendererClient::PrepareErrorPageForHttpStatusError(
 }
 
 void ChromeContentRendererClient::PostSandboxInitialized() {
-#if BUILDFLAG(IS_CHROMEOS)
-  DCHECK(!main_thread_profiler_);
-  main_thread_profiler_ =
-      sampling_profiler::ThreadProfiler::CreateAndStartOnMainThread();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void ChromeContentRendererClient::PostIOThreadCreated(
@@ -1271,25 +1054,7 @@ void ChromeContentRendererClient::WillSendRequest(
   extensions::ExtensionsRendererClient::Get()->WillSendRequest(
       frame, transition_type, upstream_url, target_url, site_for_cookies,
       initiator_origin, new_url);
-  if (!new_url->is_empty())
-    return;
 #endif
-
-  if (!target_url.ProtocolIs(chrome::kChromeSearchScheme)) {
-    return;
-  }
-
-#if !BUILDFLAG(IS_ANDROID)
-  SearchBox* search_box =
-      SearchBox::Get(content::RenderFrame::FromWebFrame(frame->LocalRoot()));
-  if (search_box) {
-    // Note: this GURL copy could be avoided if host() were added to WebURL.
-    GURL gurl(target_url);
-    if (gurl.host() == chrome::kChromeUIFaviconHost) {
-      search_box->GenerateImageURLFromTransientURL(target_url, new_url);
-    }
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 bool ChromeContentRendererClient::IsPrefetchOnly(
@@ -1330,11 +1095,6 @@ ChromeContentRendererClient::CreatePrescientNetworking(
       render_frame);
 }
 
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-void ChromeContentRendererClient::InitSpellCheck() {
-  spellcheck_ = std::make_unique<SpellCheck>(this);
-}
-#endif
 
 ChromeRenderThreadObserver* ChromeContentRendererClient::GetChromeObserver()
     const {
@@ -1344,21 +1104,6 @@ ChromeRenderThreadObserver* ChromeContentRendererClient::GetChromeObserver()
 web_cache::WebCacheImpl* ChromeContentRendererClient::GetWebCache() {
   return web_cache_impl_.get();
 }
-
-chrome::WebRtcLoggingAgentImpl*
-ChromeContentRendererClient::GetWebRtcLoggingAgent() {
-  if (!webrtc_logging_agent_impl_) {
-    webrtc_logging_agent_impl_ =
-        std::make_unique<chrome::WebRtcLoggingAgentImpl>();
-  }
-  return webrtc_logging_agent_impl_.get();
-}
-
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-SpellCheck* ChromeContentRendererClient::GetSpellCheck() {
-  return spellcheck_.get();
-}
-#endif  // BUILDFLAG(ENABLE_SPELLCHECK)
 
 std::unique_ptr<blink::WebSocketHandshakeThrottleProvider>
 ChromeContentRendererClient::CreateWebSocketHandshakeThrottleProvider() {
@@ -1378,7 +1123,7 @@ std::unique_ptr<media::KeySystemSupportRegistration>
 ChromeContentRendererClient::GetSupportedKeySystems(
     content::RenderFrame* render_frame,
     media::GetSupportedKeySystemsCB cb) {
-#if BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
   return GetChromeKeySystems(render_frame, std::move(cb));
 #else
   std::move(cb).Run({});
@@ -1401,13 +1146,6 @@ ChromeContentRendererClient::CreateWorkerContentSettingsClient(
   return std::make_unique<WorkerContentSettingsClient>(render_frame);
 }
 
-#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
-std::unique_ptr<media::SpeechRecognitionClient>
-ChromeContentRendererClient::CreateSpeechRecognitionClient(
-    content::RenderFrame* render_frame) {
-  return std::make_unique<ChromeSpeechRecognitionClient>(render_frame);
-}
-#endif  // BUILDFLAG(ENABLE_SPEECH_SERVICE)
 
 void ChromeContentRendererClient::RunScriptsAtDocumentStart(
     content::RenderFrame* render_frame) {
@@ -1443,9 +1181,8 @@ void ChromeContentRendererClient::
   blink::WebRuntimeFeatures::EnablePerformanceManagerInstrumentation(true);
 
 // Web Share is conditionally enabled here in chrome/, to avoid it
-// being made available in WebView or Linux.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_MAC)
+// being made available in Linux.
+#if BUILDFLAG(IS_MAC)
   blink::WebRuntimeFeatures::EnableWebShare(true);
 #endif
 
@@ -1465,22 +1202,6 @@ void ChromeContentRendererClient::
       features::kIncomingCallNotifications);
   if (state.has_value()) {
     blink::WebRuntimeFeatures::EnableIncomingCallNotifications(state.value());
-  }
-
-  if (IsStandaloneContentExtensionProcess()) {
-    // These Web API features are exposed in extensions.
-    blink::WebRuntimeFeatures::EnableWebUSBOnServiceWorkers(true);
-#if !BUILDFLAG(IS_ANDROID)
-    blink::WebRuntimeFeatures::EnableWebHIDOnServiceWorkers(true);
-#endif  // !BUILDFLAG(IS_ANDROID)
-    blink::WebRuntimeFeatures::EnableAIPromptAPIForWorkers(true);
-    blink::WebRuntimeFeatures::EnableAIPromptAPILegacyIdentifiers(true);
-    blink::WebRuntimeFeatures::EnableAIPromptAPILegacyParams(true);
-    blink::WebRuntimeFeatures::EnableAIRewriterAPIForWorkers(true);
-    blink::WebRuntimeFeatures::EnableAISummarizationAPIForWorkers(true);
-    blink::WebRuntimeFeatures::EnableAIWriterAPIForWorkers(true);
-    blink::WebRuntimeFeatures::EnableLanguageDetectionAPIForWorkers(true);
-    blink::WebRuntimeFeatures::EnableTranslationAPIForWorkers(true);
   }
 }
 
@@ -1573,8 +1294,7 @@ GURL ChromeContentRendererClient::OverrideFlashEmbedWithHTML(const GURL& url) {
 std::unique_ptr<blink::URLLoaderThrottleProvider>
 ChromeContentRendererClient::CreateURLLoaderThrottleProvider(
     blink::URLLoaderThrottleProviderType provider_type) {
-  return URLLoaderThrottleProviderImpl::Create(provider_type, this,
-                                               browser_interface_broker_.get());
+  return URLLoaderThrottleProviderImpl::Create(provider_type, this);
 }
 
 blink::WebFrame* ChromeContentRendererClient::FindFrame(

@@ -114,13 +114,6 @@ bool TestTabStripModelDelegate::CanReload() const {
   return true;
 }
 
-void TestTabStripModelDelegate::AddToReadLater(
-    std::vector<content::WebContents*> web_contentses) {}
-
-bool TestTabStripModelDelegate::SupportsReadLater() {
-  return true;
-}
-
 bool TestTabStripModelDelegate::IsForWebApp() {
   return false;
 }
@@ -158,9 +151,6 @@ void TestTabStripModelDelegate::OnRemovingAllTabsFromGroups(
     base::OnceCallback<void()> callback) {
   std::move(callback).Run();
 }
-
-void TestTabStripModelDelegate::GlicUnpinTabsFromAllConversations(
-    base::span<const tabs::TabHandle> tab_handles) {}
 
 void TestTabStripModelDelegate::CloseTab(
     const tabs::TabInterface* tab,

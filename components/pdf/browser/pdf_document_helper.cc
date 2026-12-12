@@ -203,15 +203,6 @@ void PDFDocumentHelper::SetPluginCanSave(bool can_save) {
   client_->SetPluginCanSave(pdf_host_receivers_.CurrentTargetFrame(), can_save);
 }
 
-#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-void PDFDocumentHelper::OnSearchifyStarted() {
-  if (!searchify_started_) {
-    searchify_started_ = true;
-    client_->OnSearchifyStarted(render_frame_host());
-  }
-}
-#endif
-
 void PDFDocumentHelper::DidScroll() {
   if (!touch_selection_controller_client_manager_) {
     InitTouchSelectionClientManager();
@@ -299,20 +290,6 @@ void PDFDocumentHelper::GetPdfBytes(
   }
   remote_pdf_client_->GetPdfBytes(size_limit, std::move(callback));
 }
-
-#if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-void PDFDocumentHelper::GetSaveDataBufferHandlerForDrive(
-    pdf::mojom::SaveRequestType request_type,
-    pdf::mojom::PdfListener::GetSaveDataBufferHandlerForDriveCallback
-        callback) {
-  if (!remote_pdf_client_ || !is_document_load_complete_) {
-    std::move(callback).Run(nullptr);
-    return;
-  }
-  remote_pdf_client_->GetSaveDataBufferHandlerForDrive(request_type,
-                                                       std::move(callback));
-}
-#endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 
 void PDFDocumentHelper::GetPageText(
     int32_t page_index,

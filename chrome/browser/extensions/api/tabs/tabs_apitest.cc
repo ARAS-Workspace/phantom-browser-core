@@ -45,11 +45,6 @@
 #include "chrome/browser/ui/browser_window.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "ui/aura/window.h"
-#include "ui/aura/window_tree_host.h"
-#endif
-
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 class ExtensionApiTabTest : public extensions::ExtensionApiTest {
@@ -136,12 +131,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, MAYBE_Muted) {
   ASSERT_TRUE(RunExtensionTest("tabs/basics/muted")) << message_;
 }
 
-// TODO(crbug.com/471405507): Disabled on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Tabs2 DISABLED_Tabs2
-#else
 #define MAYBE_Tabs2 Tabs2
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, MAYBE_Tabs2) {
   ASSERT_TRUE(RunExtensionTest("tabs/basics", {.extension_url = "crud2.html"}))
       << message_;
@@ -328,9 +318,7 @@ class ExtensionApiCaptureTest : public ExtensionApiTabTest {
 
 // https://crbug.com/40915448 Flaky on Mac.
 // TODO(crbug.com/540627656): Disabled on Linux dbg due to timeout.
-// TODO(crbug.com/488154807): Flaky on desktop Android.
-#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_LINUX) && !defined(NDEBUG)) || \
-    BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_LINUX) && !defined(NDEBUG))
 #define MAYBE_CaptureVisibleTabJpeg DISABLED_CaptureVisibleTabJpeg
 #else
 #define MAYBE_CaptureVisibleTabJpeg CaptureVisibleTabJpeg
@@ -356,9 +344,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiCaptureTest, MAYBE_CaptureVisibleTabJpeg) {
 
 // https://crbug.com/40915548 Flaky on Mac.
 // TODO(crbug.com/451698327): Disabled on Linux dbg due to flakiness.
-// TODO(crbug.com/488154807): Flaky on desktop Android.
-#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_LINUX) && !defined(NDEBUG)) || \
-    BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_LINUX) && !defined(NDEBUG))
 #define MAYBE_CaptureVisibleTabPng DISABLED_CaptureVisibleTabPng
 #else
 #define MAYBE_CaptureVisibleTabPng CaptureVisibleTabPng
@@ -389,10 +375,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiCaptureTest,
       << message_;
 }
 
-// https://crbug.com/40707203 Flaky on Windows, Linux, ChromeOS.
-// TODO(crbug.com/488154807): Flaky on desktop Android.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_ANDROID)
+// https://crbug.com/40707203 Flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_CaptureVisibleFile DISABLED_CaptureVisibleFile
 #else
 #define MAYBE_CaptureVisibleFile CaptureVisibleFile
@@ -450,9 +434,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, DISABLED_HostPermission) {
 // TODO(https://crbug.com/449095632): Enable these tests.
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 
-// Flaky on Windows, Mac and Linux. http://crbug.com/41375473.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+// Flaky on Mac and Linux. http://crbug.com/41375473.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_UpdateWindowResize DISABLED_UpdateWindowResize
 #else
 #define MAYBE_UpdateWindowResize UpdateWindowResize
@@ -460,19 +443,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, DISABLED_HostPermission) {
 IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, MAYBE_UpdateWindowResize) {
   ASSERT_TRUE(RunExtensionTest("window_update/resize")) << message_;
 }
-
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, FocusWindowDoesNotUnmaximize) {
-  HWND window = browser()
-                    ->GetWindow()
-                    ->GetNativeWindow()
-                    ->GetHost()
-                    ->GetAcceleratedWidget();
-  ::SendMessage(window, WM_SYSCOMMAND, SC_MAXIMIZE, 0);
-  ASSERT_TRUE(RunExtensionTest("window_update/focus")) << message_;
-  ASSERT_TRUE(::IsZoomed(window));
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 #if defined(USE_AURA) || BUILDFLAG(IS_MAC)
 // Maximizing/fullscreen popup window doesn't work on aura's managed mode.
@@ -498,13 +468,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, IncognitoDisabledByPref) {
   ASSERT_TRUE(RunExtensionTest("tabs/incognito_disabled")) << message_;
 }
 
-// TODO(crbug.com/500790726): Flaky on desktop Android. Crashes during test
-// shutdown with a Java exception in ChromeAndroidTaskTrackerImpl.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_GetViewsOfCreatedPopup DISABLED_GetViewsOfCreatedPopup
-#else
 #define MAYBE_GetViewsOfCreatedPopup GetViewsOfCreatedPopup
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionApiTabTest, MAYBE_GetViewsOfCreatedPopup) {
   ASSERT_TRUE(RunExtensionTest("tabs/basics",
                                {.extension_url = "get_views_popup.html"}))
@@ -617,13 +581,7 @@ class IncognitoExtensionApiTabTest : public ExtensionApiTabTest,
   ~IncognitoExtensionApiTabTest() override = default;
 };
 
-// TODO(crbug.com/500790726): Flaky on desktop Android. Crashes during test
-// shutdown with a Java exception in ChromeAndroidTaskTrackerImpl.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_IncognitoTabs DISABLED_IncognitoTabs
-#else
 #define MAYBE_IncognitoTabs IncognitoTabs
-#endif
 IN_PROC_BROWSER_TEST_P(IncognitoExtensionApiTabTest, MAYBE_IncognitoTabs) {
   bool is_incognito_enabled = GetParam();
   BrowserWindowInterface* incognito_browser = CreateIncognitoBrowserWindow();
@@ -669,12 +627,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabPrerenderingTest, DISABLED_Prerendering) {
   ASSERT_TRUE(RunExtensionTest("tabs/prerendering")) << message_;
 }
 
-// TODO(crbug.com/497838105): Flaky.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_PrerenderingIntoANewTab DISABLED_PrerenderingIntoANewTab
-#else
 #define MAYBE_PrerenderingIntoANewTab PrerenderingIntoANewTab
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionApiTabPrerenderingTest,
                        MAYBE_PrerenderingIntoANewTab) {
   ASSERT_TRUE(RunExtensionTest("tabs/prerendering_into_new_tab")) << message_;
@@ -1127,11 +1080,7 @@ class ExtensionApiTabSplitViewTest : public ExtensionApiTabTest {
       extensions_features::kApiTabsSplitView};
 };
 
-// TODO(https://crbug.com/480192698): Remove this restriction once split tabs
-// are supported on Desktop Android.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(ExtensionApiTabSplitViewTest, CreateSplitWithTabId) {
   ASSERT_TRUE(RunExtensionTest("tabs/split_view_create_split_with_id"))
       << message_;
 }
-#endif  // !BUILDFLAG(IS_ANDROID)

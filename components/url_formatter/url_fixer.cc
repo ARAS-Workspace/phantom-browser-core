@@ -26,7 +26,7 @@
 #include "url/url_file.h"
 #include "url/url_util.h"
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #include "base/path_service.h"
 #endif
 
@@ -38,6 +38,9 @@ namespace {
 
 // Hardcode these constants to avoid dependences on //chrome and //content.
 const char kChromeUIScheme[] = "chrome";
+// The scheme the address bar shows for chrome: URLs (see url_formatter.cc).
+// Typed phantom: text is rewritten to chrome: below, like about:.
+const char kPhantomUIScheme[] = "phantom";
 const char kDevToolsScheme[] = "devtools";
 const char kChromeUIDefaultHost[] = "version";
 const char kViewSourceScheme[] = "view-source";
@@ -110,9 +113,6 @@ base::TrimPositions TrimWhitespaceUTF8(const std::string& input,
 // does some basic fixes for input that we want to test for file-ness
 void PrepareStringForFileOps(const base::FilePath& text, std::string* output) {
   TrimWhitespace(text.AsUTF16Unsafe(), base::TRIM_ALL, output);
-#if BUILDFLAG(IS_WIN)
-  std::ranges::replace(*output, '/', '\\');
-#endif
 }
 
 // Tries to create a full path from |text|.  If the result is valid and the
@@ -133,7 +133,7 @@ bool ValidPathForFile(const std::string& text, base::FilePath* full_path) {
   return true;
 }
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 // Given a path that starts with ~, return a path that starts with an
 // expanded-out /user/foobar directory.
 std::string FixupHomedir(const std::string& text) {
@@ -183,15 +183,7 @@ std::string FixupPath(const std::string& text) {
   DCHECK(!text.empty());
 
   std::string filename;
-#if BUILDFLAG(IS_WIN)
-  base::FilePath input_path(base::UTF8ToWide(text));
-  PrepareStringForFileOps(input_path, &filename);
-
-  // Fixup Windows-style drive letters, where "C:" gets rewritten to "C|".
-  if (filename.length() > 1 && filename[1] == '|') {
-    filename[1] = ':';
-  }
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   base::FilePath input_path(text);
   PrepareStringForFileOps(input_path, &filename);
   if (filename.length() > 0 && filename[0] == '~') {
@@ -421,13 +413,7 @@ std::string SegmentURLInternal(std::string* text, url::Parsed* parts) {
   }
 
   std::string scheme;
-#if BUILDFLAG(IS_WIN)
-  std::string_view trimmed_view(trimmed);
-  if (url::DoesBeginWindowsDriveSpec(trimmed_view, 0) ||
-      url::DoesBeginUncPath(trimmed_view, 0, true)) {
-    scheme = url::kFileScheme;
-  }
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   if (base::FilePath::IsSeparator(trimmed.data()[0]) ||
       trimmed.data()[0] == '~') {
     scheme = url::kFileScheme;
@@ -445,7 +431,8 @@ std::string SegmentURLInternal(std::string* text, url::Parsed* parts) {
       (*text)[semicolon] = ':';
       if (GetValidScheme(*text, &parts->scheme, &scheme) &&
           (url::IsStandard(scheme) || scheme == url::kAboutScheme ||
-           scheme == kChromeUIScheme || scheme == url::kFileScheme)) {
+           scheme == kChromeUIScheme || scheme == kPhantomUIScheme ||
+           scheme == url::kFileScheme)) {
         found_scheme = true;
       } else {
         (*text)[semicolon] = ';';
@@ -461,7 +448,8 @@ std::string SegmentURLInternal(std::string* text, url::Parsed* parts) {
   // Proceed with about, chrome, and devtools schemes,
   // but not file or nonstandard schemes.
   if ((scheme != url::kAboutScheme) && (scheme != kChromeUIScheme) &&
-      (scheme != kDevToolsScheme) && !url::IsStandard(scheme)) {
+      (scheme != kPhantomUIScheme) && (scheme != kDevToolsScheme) &&
+      !url::IsStandard(scheme)) {
     return scheme;
   }
 
@@ -613,12 +601,14 @@ GURL FixupURLInternal(const std::string& text,
   }
 
   // For some schemes whose layouts we understand, we rebuild the URL.
-  bool chrome_url =
-      (scheme == url::kAboutScheme) || (scheme == kChromeUIScheme);
+  bool chrome_url = (scheme == url::kAboutScheme) ||
+                    (scheme == kChromeUIScheme) || (scheme == kPhantomUIScheme);
   bool devtools_url = (scheme == kDevToolsScheme);
   if (chrome_url || devtools_url || url::IsStandard(scheme)) {
-    // Replace the about: scheme with the chrome: scheme.
-    std::string url(scheme == url::kAboutScheme ? kChromeUIScheme : scheme);
+    // Replace the about: and phantom: schemes with the chrome: scheme.
+    std::string url(scheme == url::kAboutScheme || scheme == kPhantomUIScheme
+                        ? kChromeUIScheme
+                        : scheme);
     url.append(url::kStandardSchemeSeparator);
 
     // We need to check whether the |username| is valid because it is our
@@ -715,9 +705,7 @@ GURL FixupRelativeFile(const base::FilePath& base_dir,
   }
 
 // Fall back on regular fixup for this input.
-#if BUILDFLAG(IS_WIN)
-  std::string text_utf8 = base::WideToUTF8(text.value());
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   std::string text_utf8 = text.value();
 #endif
   return FixupURL(text_utf8, std::string());
@@ -741,7 +729,9 @@ bool IsEquivalentScheme(const std::string& scheme1,
                         const std::string& scheme2) {
   return scheme1 == scheme2 ||
          (scheme1 == url::kAboutScheme && scheme2 == kChromeUIScheme) ||
-         (scheme1 == kChromeUIScheme && scheme2 == url::kAboutScheme);
+         (scheme1 == kChromeUIScheme && scheme2 == url::kAboutScheme) ||
+         (scheme1 == kPhantomUIScheme && scheme2 == kChromeUIScheme) ||
+         (scheme1 == kChromeUIScheme && scheme2 == kPhantomUIScheme);
 }
 
 }  // namespace url_formatter

@@ -51,8 +51,6 @@ std::ostream& operator<<(std::ostream& out, const KeepAliveOrigin& origin) {
       return out << "PENDING_NOTIFICATION_CLICK_EVENT";
     case KeepAliveOrigin::PENDING_NOTIFICATION_CLOSE_EVENT:
       return out << "PENDING_NOTIFICATION_CLOSE_EVENT";
-    case KeepAliveOrigin::IN_FLIGHT_PUSH_MESSAGE:
-      return out << "IN_FLIGHT_PUSH_MESSAGE";
     case KeepAliveOrigin::APP_LIST_SERVICE_VIEWS:
       return out << "APP_LIST_SERVICE_VIEWS";
     case KeepAliveOrigin::APP_LIST_SHOWER:
@@ -69,8 +67,6 @@ std::ostream& operator<<(std::ostream& out, const KeepAliveOrigin& origin) {
       return out << "PROFILE_MANAGER";
     case KeepAliveOrigin::USER_MANAGER_VIEW:
       return out << "USER_MANAGER_VIEW";
-    case KeepAliveOrigin::CREDENTIAL_PROVIDER_SIGNIN_DIALOG:
-      return out << "CREDENTIAL_PROVIDER_SIGNIN_DIALOG";
     case KeepAliveOrigin::WEB_APP_INTENT_PICKER:
       return out << "WEB_APP_INTENT_PICKER";
     case KeepAliveOrigin::WEB_APP_UNINSTALL:

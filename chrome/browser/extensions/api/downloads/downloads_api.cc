@@ -39,12 +39,10 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/download/download_core_service_factory.h"
-#include "chrome/browser/download/download_danger_prompt.h"
 #include "chrome/browser/download/download_file_icon_extractor.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/download/download_query.h"
 #include "chrome/browser/download/download_stats.h"
-#include "chrome/browser/download/download_ui_safe_browsing_util.h"
 #include "chrome/browser/extensions/api/downloads/download_extension_errors.h"
 #include "chrome/browser/extensions/chrome_extension_function_details.h"
 #include "chrome/browser/extensions/window_controller.h"
@@ -59,7 +57,6 @@
 #include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_url_parameters.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
@@ -67,7 +64,6 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/event_router.h"
-#include "extensions/browser/extension_function_dispatcher.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/install_prefs_helper.h"
 #include "extensions/browser/warning_service.h"
@@ -85,20 +81,13 @@
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/download/download_item_warning_data.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
-#endif
-
-#if !BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "components/safe_browsing/core/common/features.h"
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -149,9 +138,6 @@ const char kFinalUrlRegexKey[] = "finalUrlRegex";
 
 // Whether the "open" dialog should be accepted without showing it on tests.
 bool g_accept_open_dialog_for_testing = false;
-
-// Action to trigger for the "danger" dialog without showing it on tests.
-std::optional<DownloadDangerPrompt::Action> g_danger_prompt_action_for_testing;
 
 extensions::api::downloads::DangerType ConvertDangerType(
     download::DownloadDangerType danger) {
@@ -1076,28 +1062,6 @@ bool IsDownloadDeltaField(const std::string& field) {
           (field == kFileSizeKey) || (field == kExistsKey));
 }
 
-// Maybe triggers a trust-and-safety survey on the new tab page. `profile` is
-// the current profile. `accept` is whether the user chose to keep a
-// dangerous download.
-// NOTE: Android does not support the TrustSafetySentimentService.
-void MaybeTriggerTrustSafetySentimentSurvey(Profile* profile, bool accept) {
-#if !BUILDFLAG(IS_ANDROID)
-  // Survey triggered on ACCEPT action, since this is where the user
-  // confirms their choice to keep a dangerous download, rather than
-  // triggering a survey after selecting to KEEP in the downloads page UI.
-  if (safe_browsing::IsSafeBrowsingSurveysEnabled(*profile->GetPrefs()) &&
-      accept) {
-    TrustSafetySentimentService* trust_safety_sentiment_service =
-        TrustSafetySentimentServiceFactory::GetForProfile(profile);
-    if (trust_safety_sentiment_service) {
-      trust_safety_sentiment_service->InteractedWithDownloadWarningUI(
-          DownloadItemWarningData::WarningSurface::DOWNLOAD_PROMPT,
-          DownloadItemWarningData::WarningAction::PROCEED);
-    }
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
-}
-
 }  // namespace
 
 const char DownloadedByExtension::kKey[] = "DownloadItem DownloadedByExtension";
@@ -1471,123 +1435,15 @@ ExtensionFunction::ResponseAction DownloadsAcceptDangerFunction::RunInternal() {
   std::optional<downloads::AcceptDanger::Params> params =
       downloads::AcceptDanger::Params::Create(args());
   EXTENSION_FUNCTION_VALIDATE(params);
-  PromptOrWait(params->download_id, 10);
-  return RespondLater();
-}
-
-// static
-base::AutoReset<std::optional<DownloadDangerPrompt::Action>>
-DownloadsAcceptDangerFunction::TriggerDangerPromptActionForTesting(
-    DownloadDangerPrompt::Action action) {
-  CHECK_IS_TEST();
-  return base::AutoReset<std::optional<DownloadDangerPrompt::Action>>(
-      &g_danger_prompt_action_for_testing, action);
-}
-
-void DownloadsAcceptDangerFunction::PromptOrWait(int download_id, int retries) {
   DownloadItem* download_item = GetDownload(
-      browser_context(), include_incognito_information(), download_id);
-  // We have a WeakPtr to the ExtensionFunctionDispatcher, so remove the
-  // download if it's invalid. This indicates the owning WebContents has
-  // been destroyed, so we can't proceed.
-  ExtensionFunctionDispatcher* const extension_dispatcher = dispatcher();
-  content::WebContents* web_contents = GetSenderWebContents();
-  if (!extension_dispatcher || !web_contents) {
-    download_item->Remove();
-    Respond(NoArguments());
-    return;
-  }
-  std::string error;
-  if (InvalidId(download_item, &error) ||
-      Fault(download_item->GetState() != DownloadItem::IN_PROGRESS,
-            download_extension_errors::kNotInProgress, &error) ||
-      Fault(!download_item->IsDangerous(),
-            download_extension_errors::kNotDangerous, &error) ||
-      Fault(!web_contents, download_extension_errors::kInvisibleContext,
-            &error)) {
-    Respond(Error(std::move(error)));
-    return;
-  }
-  bool visible = platform_util::IsVisible(web_contents->GetNativeView());
-  if (!visible) {
-    if (retries > 0) {
-      base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-          FROM_HERE,
-          base::BindOnce(&DownloadsAcceptDangerFunction::PromptOrWait, this,
-                         download_id, retries - 1),
-          base::Milliseconds(100));
-      return;
-    }
-    Respond(Error(download_extension_errors::kInvisibleContext));
-    return;
-  }
-  RecordApiFunctions(DownloadsFunctionName::kDownloadsFunctionAcceptDanger);
-
-  // For testing, callers can use TriggerDangerPromptActionForTesting() to
-  // pre-determine the dialog's result. This bypasses showing the dialog.
-  if (g_danger_prompt_action_for_testing.has_value()) {
-    CHECK_IS_TEST();
-    DangerPromptCallback(download_id, *g_danger_prompt_action_for_testing);
-    return;
-  }
-
-  ShowDownloadDangerDialog(
-      download_item, web_contents,
-      base::BindOnce(&DownloadsAcceptDangerFunction::DangerPromptCallback, this,
-                     download_id));
-  // Function finishes in DangerPromptCallback().
-}
-
-void DownloadsAcceptDangerFunction::DangerPromptCallback(
-    int download_id,
-    DownloadDangerPrompt::Action action) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  DownloadItem* download_item = GetDownload(
-      browser_context(), include_incognito_information(), download_id);
+      browser_context(), include_incognito_information(), params->download_id);
   std::string error;
   if (InvalidId(download_item, &error) ||
       Fault(download_item->GetState() != DownloadItem::IN_PROGRESS,
             download_extension_errors::kNotInProgress, &error)) {
-    Respond(Error(std::move(error)));
-    return;
+    return RespondNow(Error(std::move(error)));
   }
-
-  const bool accept = action == DownloadDangerPrompt::ACCEPT;
-  Profile* profile = Profile::FromBrowserContext(browser_context());
-  // If this download is no longer dangerous, is already canceled or
-  // completed, don't send any report.
-  if (download_item->IsDangerous() && !download_item->IsDone()) {
-    MaybeTriggerTrustSafetySentimentSurvey(profile, accept);
-    // Log here for "Shown" unconditionally, and for "Proceed" iff the dialog
-    // was accepted. This assumes the dialog cannot be dismissed once it is
-    // shown without taking some action on it.
-    RecordDownloadDangerPromptHistogram("Shown", *download_item);
-    if (accept) {
-      RecordDownloadDangerPromptHistogram("Proceed", *download_item);
-    }
-    DownloadDangerPrompt::RecordDownloadWarningEvent(action, download_item);
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-    // Do not send cancel report since it's not a terminal action.
-    if (accept) {
-      SendSafeBrowsingDownloadReport(
-          safe_browsing::ClientSafeBrowsingReportRequest::
-              DANGEROUS_DOWNLOAD_BY_API,
-          accept, download_item);
-    }
-#endif
-  }
-
-  switch (action) {
-    case DownloadDangerPrompt::ACCEPT:
-      download_item->ValidateDangerousDownload();
-      break;
-    case DownloadDangerPrompt::CANCEL:
-      download_item->Remove();
-      break;
-    case DownloadDangerPrompt::DISMISS:
-      break;
-  }
-  Respond(NoArguments());
+  return RespondNow(Error(download_extension_errors::kNotDangerous));
 }
 
 DownloadsShowFunction::DownloadsShowFunction() = default;
@@ -1748,7 +1604,7 @@ ExtensionFunction::ResponseAction DownloadsSetShelfEnabledFunction::Run() {
     if (!match_current_service || current_service->IsDownloadUiEnabled()) {
       continue;
     }
-#if !BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
     // Calling this API affects the download bubble as well, so extensions
     // using this API is still compatible with the new download bubble. This
     // API will eventually be deprecated (replaced by the SetUiOptions API
@@ -1803,7 +1659,7 @@ ExtensionFunction::ResponseAction DownloadsSetUiOptionsFunction::Run() {
       continue;
     }
 
-#if !BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
     BrowserWindowInterface* browser = window->GetBrowser();
     BrowserWindow* browser_window = BrowserWindow::FromBrowser(browser);
     if (browser_window->GetDownloadBubbleUIController()) {

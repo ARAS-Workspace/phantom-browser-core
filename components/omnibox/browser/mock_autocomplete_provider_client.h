@@ -15,7 +15,6 @@
 #include "components/omnibox/browser/actions/omnibox_pedal_provider.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 #include "components/omnibox/browser/autocomplete_scheme_classifier.h"
-#include "components/omnibox/browser/document_suggestions_service.h"
 #include "components/omnibox/browser/keyword_extensions_delegate.h"
 #include "components/omnibox/browser/mock_tab_matcher.h"
 #include "components/omnibox/browser/remote_suggestions_service.h"
@@ -33,8 +32,6 @@ namespace sync_sessions {
 class SessionSyncService;
 }  // namespace sync_sessions
 
-class AutocompleteScoringModelService;
-class OnDeviceTailModelService;
 class OmniboxTriggeredFeatureService;
 
 struct AutocompleteMatch;
@@ -119,15 +116,6 @@ class MockAutocompleteProviderClient
     return identity_manager_;
   }
 
-  AutocompleteScoringModelService* GetAutocompleteScoringModelService()
-      const override {
-    return nullptr;
-  }
-
-  OnDeviceTailModelService* GetOnDeviceTailModelService() const override {
-    return nullptr;
-  }
-
   ProviderStateService* GetProviderStateService() const override {
     return provider_state_service_.get();
   }
@@ -146,10 +134,6 @@ class MockAutocompleteProviderClient
     return session_sync_service_;
   }
 
-  AimEligibilityService* GetAimEligibilityService() const override {
-    return nullptr;
-  }
-
   MOCK_CONST_METHOD0(GetAcceptLanguages, std::string());
   MOCK_CONST_METHOD0(GetEmbedderRepresentationOfAboutScheme, std::string());
   MOCK_METHOD0(GetBuiltinURLs, std::vector<std::u16string>());
@@ -161,31 +145,22 @@ class MockAutocompleteProviderClient
   MOCK_CONST_METHOD0(IsUrlDataCollectionActive, bool());
   MOCK_CONST_METHOD0(IsPersonalizedUrlDataCollectionActive, bool());
   MOCK_CONST_METHOD0(IsAuthenticated, bool());
-  MOCK_CONST_METHOD0(IsHistoryEmbeddingsEnabled, bool());
-  MOCK_CONST_METHOD0(IsHistoryEmbeddingsSettingVisible, bool());
   MOCK_CONST_METHOD0(IsLensEnabled, bool());
   MOCK_CONST_METHOD0(AreLensEntrypointsVisible, bool());
   MOCK_CONST_METHOD0(IsPagePaywalled, std::optional<bool>());
-  MOCK_METHOD(bool, ShouldSendContextualUrlSuggestParam, (), (const));
-  MOCK_METHOD(bool, ShouldSendPageTitleSuggestParam, (), (const));
   MOCK_METHOD(bool, IsWebUiNtpEnabledForDesktopAndroid, (), (const, override));
-  MOCK_CONST_METHOD1(GetLensSuggestInputsWhenReady,
-                     base::CallbackListSubscription(
-                         LensOverlaySuggestInputsCallback callback));
-  MOCK_METHOD(bool, IsAimEligible, (), (const));
   MOCK_METHOD(bool,
               IsOmniboxNextFeatureParamEnabled,
               (const std::string&),
               (const));
 
-  MOCK_METHOD6(
+  MOCK_METHOD5(
       Classify,
       void(const std::u16string& text,
            bool in_keyword_mode,
            bool allow_exact_keyword_match,
            metrics::OmniboxEventProto::PageClassification page_classification,
-           AutocompleteMatch* match,
-           GURL* alternate_nav_url));
+           AutocompleteMatch* match));
   MOCK_METHOD2(DeleteMatchingURLsForKeywordFromHistory,
                void(history::KeywordID keyword_id, const std::u16string& term));
   MOCK_METHOD1(PrefetchImage, void(const GURL& url));
@@ -221,19 +196,6 @@ class MockAutocompleteProviderClient
   MOCK_METHOD0(NewIncognitoWindow, void());
   MOCK_METHOD0(OpenIncognitoClearBrowsingDataDialog, void());
   MOCK_METHOD0(CloseIncognitoWindows, void());
-  MOCK_METHOD0(PromptPageTranslation, void());
-  MOCK_METHOD(void,
-              OpenLensOverlay,
-              (bool show, lens::LensOverlayInvocationSource invocation_source),
-              (override));
-  MOCK_METHOD(bool, ShouldOpenCoBrowsePanel, (), (const, override));
-  MOCK_METHOD(void, OpenCoBrowsePanel, (), (override));
-  MOCK_METHOD(bool, ShouldOpenComposeboxForAskG, (), (const, override));
-  MOCK_METHOD(void, OpenComposeboxForAskG, (), (override));
-  MOCK_METHOD3(IssueContextualSearchRequest,
-               void(const GURL& destination_url,
-                    AutocompleteMatchType::Type match_type,
-                    bool is_zero_prefix_suggestion));
 
  private:
   network::TestURLLoaderFactory test_url_loader_factory_;
@@ -242,7 +204,6 @@ class MockAutocompleteProviderClient
   bool in_background_state_ = false;
 
   raw_ptr<TemplateURLService> template_url_service_;
-  std::unique_ptr<DocumentSuggestionsService> document_suggestions_service_;
   std::unique_ptr<RemoteSuggestionsService> remote_suggestions_service_;
   std::unique_ptr<ZeroSuggestCacheService> zero_suggest_cache_service_;
   std::unique_ptr<OmniboxPedalProvider> pedal_provider_;

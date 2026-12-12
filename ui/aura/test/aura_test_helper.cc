@@ -35,22 +35,15 @@
 #include "ui/wm/core/default_activation_client.h"
 #include "ui/wm/core/default_screen_position_client.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "ui/platform_window/common/platform_window_defaults.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/task/sequenced_task_runner.h"
-#include "ui/aura/native_window_occlusion_tracker_win.h"
-#endif
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/events/ozone/events_ozone.h"
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-#include "ui/platform_window/fuchsia/initialize_presenter_api_view.h"
-#endif
 
 namespace aura {
 namespace test {
@@ -64,18 +57,11 @@ AuraTestHelper::AuraTestHelper(ui::ContextFactory* context_factory) {
   DCHECK(!g_instance);
   g_instance = this;
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   ui::test::EnableTestConfigForPlatformWindows();
 #endif
 
-#if BUILDFLAG(IS_OZONE) && BUILDFLAG(IS_CHROMEOS) && \
-    !BUILDFLAG(IS_CHROMEOS_DEVICE)
-  ui::DisableNativeUiEventDispatchForTest();
-#endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-  ui::fuchsia::IgnorePresentCallsForTest();
-#endif
 
   ui::InitializeInputMethodForTesting();
 
@@ -192,15 +178,6 @@ void AuraTestHelper::TearDown() {
   zero_duration_mode_.reset();
   wm_state_.reset();
 
-#if BUILDFLAG(IS_WIN)
-  // TODO(pkasting): This code doesn't really belong here.
-  // NativeWindowOcclusionTrackerWin is created on demand by various tests, must
-  // be torn down before the TaskEnvironment (which our owner is responsible
-  // for), and must be torn down after all Windows (so, after e.g. |host_|).
-  // Ideally, some specific class would create it and manage its lifetime,
-  // guaranteeing the above.
-  NativeWindowOcclusionTrackerWin::DeleteInstanceForTesting();
-#endif
 }
 
 void AuraTestHelper::RunAllPendingInMessageLoop() {

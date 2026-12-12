@@ -12,7 +12,6 @@
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "build/build_config.h"
-#include "pdf/flatten_pdf_result.h"
 #include "pdf/pdf_rect.h"
 #include "pdf/pdf_transform.h"
 #include "pdf/pdfium/pdfium_api_wrappers.h"
@@ -302,22 +301,6 @@ gfx::SizeF CSSPixelsToPoints(const gfx::SizeF& size) {
 PDFiumPrint::PDFiumPrint(PDFiumEngine* engine) : engine_(engine) {}
 
 PDFiumPrint::~PDFiumPrint() = default;
-
-#if BUILDFLAG(IS_CHROMEOS)
-// static
-std::optional<FlattenPdfResult> PDFiumPrint::CreateFlattenedPdf(
-    ScopedFPDFDocument doc) {
-  std::optional<uint32_t> pages_flattened = FlattenPrintData(doc.get());
-  if (!pages_flattened) {
-    return std::nullopt;
-  }
-  std::vector<uint8_t> buffer = ConvertDocToBuffer(std::move(doc));
-  if (buffer.empty()) {
-    return std::nullopt;
-  }
-  return FlattenPdfResult(std::move(buffer), *pages_flattened);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // static
 std::vector<uint8_t> PDFiumPrint::CreateNupPdf(

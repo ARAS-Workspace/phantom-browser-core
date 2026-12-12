@@ -8,6 +8,7 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/observer_list.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_observer.h"
+#include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "google_apis/gaia/oauth2_access_token_consumer.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -237,21 +238,6 @@ void ProfileOAuth2TokenServiceDelegate::FireAuthErrorChanged(
   }
 }
 
-#if BUILDFLAG(IS_IOS)
-void ProfileOAuth2TokenServiceDelegate::FireAccountsOnDeviceChanged() {
-  for (auto& observer : observer_list_) {
-    observer.OnAccountsOnDeviceChanged();
-  }
-}
-
-void ProfileOAuth2TokenServiceDelegate::FireAccountOnDeviceUpdated(
-    const AccountInfo& account_info) {
-  for (auto& observer : observer_list_) {
-    observer.OnAccountOnDeviceUpdated(account_info);
-  }
-}
-#endif
-
 std::string ProfileOAuth2TokenServiceDelegate::GetTokenForMultilogin(
     const CoreAccountId& account_id) const {
   return std::string();
@@ -266,13 +252,6 @@ std::vector<CoreAccountId> ProfileOAuth2TokenServiceDelegate::GetAccounts()
     const {
   return std::vector<CoreAccountId>();
 }
-
-#if BUILDFLAG(IS_IOS)
-std::vector<AccountInfo>
-ProfileOAuth2TokenServiceDelegate::GetAccountsOnDevice() const {
-  return std::vector<AccountInfo>();
-}
-#endif  // BUILDFLAG(IS_IOS)
 
 const net::BackoffEntry* ProfileOAuth2TokenServiceDelegate::BackoffEntry()
     const {

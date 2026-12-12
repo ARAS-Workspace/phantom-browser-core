@@ -10,7 +10,6 @@ DevToolsProtocolTest.*
 ExtensionProtocolTest.*
 PrintToPdfProtocolTest.*
 AutofillFormDevtoolsProtocolTest.*
-WebUIJSErrorReportingTest.*
 
 # FileSystem access
 ChromeFileSystemAccessPermissionContextPrerenderingBrowserTest.*
@@ -69,7 +68,6 @@ BrowserRootViewBrowserTest.*
 -*JavaScriptTests.testElementRegionTest
 -All/GetDisplayMediaChangeSourceBrowserTest.*
 -All/PageSpecificSiteDataDialogBrowserTest.*
--All/PasswordGenerationPopupViewBrowsertest.*
 -All/TabSharingUIViewsBrowserTest.*
 -BackForwardCachePageLoadMetricsObserverBrowserTest.CumulativeLayoutShiftAfterBackForwardCacheRestore
 -BackForwardCachePageLoadMetricsObserverBrowserTest.LayoutShiftNormalization_AfterBackForwardCacheRestore
@@ -100,9 +98,6 @@ BrowserRootViewBrowserTest.*
 -SessionRestoreTest.RestoredTabsHaveCorrectInitialSize
 -TabSharingUIViewsPreferCurrentTabBrowserTest.VerifyUiWhenCapturingAnotherTab
 -TabSharingUIViewsPreferCurrentTabBrowserTest.VerifyUiWhenSelfCapturing
--WebAppFrameToolbarBrowserTest_WindowControlsOverlay.*
--WebAppGlassBrowserFrameViewWindowControlsOverlayTest.*
--WebAppIntegration.*
 -WebContentsInteractionTestUtilInteractiveUiTest.*
 -WebRtcDesktopCaptureBrowserTest.CloseAndReopenNonSharedTab
 -WebRtcDesktopCaptureBrowserTest.SwitchSharedTabBackAndForth
@@ -111,7 +106,6 @@ BrowserRootViewBrowserTest.*
 # https://ci.chromium.org/ui/p/chromium/builders/ci/mac-rel-cft/16246/test-results
 -LayerTreeHostScrollTestCaseWithChild.DeviceScaleFactor1_ScrollChild
 -PasswordCheckDelegateTest.*
--ReadAnythingModelTest.*
 -ThreadControllerWithMessagePumpTest.ThreadControllerActiveAdvancedNesting
 -TranslateManagerRenderViewHostTest.*
 

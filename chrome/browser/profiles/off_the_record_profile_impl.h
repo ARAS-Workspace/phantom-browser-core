@@ -16,7 +16,6 @@
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/zoom/chrome_zoom_level_prefs.h"
-#include "components/domain_reliability/clear_mode.h"
 #include "content/public/browser/host_zoom_map.h"
 
 namespace sync_preferences {
@@ -58,13 +57,6 @@ class OffTheRecordProfileImpl : public Profile {
   PrefService* GetPrefs() override;
   const PrefService* GetPrefs() const override;
   policy::SchemaRegistryService* GetPolicySchemaRegistryService() override;
-#if BUILDFLAG(IS_CHROMEOS)
-  policy::UserCloudPolicyManagerAsh* GetUserCloudPolicyManagerAsh() override;
-#else
-  policy::UserCloudPolicyManager* GetUserCloudPolicyManager() override;
-  policy::ProfileCloudPolicyManager* GetProfileCloudPolicyManager() override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-  policy::CloudPolicyManager* GetCloudPolicyManager() override;
   bool IsSameOrParent(Profile* profile) override;
   base::Time GetStartTime() const override;
   ProfileKey* GetProfileKey() const override;
@@ -74,12 +66,6 @@ class OffTheRecordProfileImpl : public Profile {
   base::FilePath last_selected_directory() override;
   void set_last_selected_directory(const base::FilePath& path) override;
   bool WasCreatedByVersionOrLater(const std::string& version) override;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void ChangeAppLocale(const std::string& locale, AppLocaleChangedVia) override;
-  void OnLogin() override;
-  void InitChromeOSPreferences() override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Returns whether the wrapped underlying profile is new.
   bool IsNewProfile() const override;
@@ -98,7 +84,6 @@ class OffTheRecordProfileImpl : public Profile {
   storage::SpecialStoragePolicy* GetSpecialStoragePolicy() override;
   content::PlatformNotificationService* GetPlatformNotificationService()
       override;
-  content::PushMessagingService* GetPushMessagingService() override;
   content::StorageNotificationService* GetStorageNotificationService() override;
   content::SSLHostStateDelegate* GetSSLHostStateDelegate() override;
   content::PermissionControllerDelegate* GetPermissionControllerDelegate()
@@ -122,10 +107,6 @@ class OffTheRecordProfileImpl : public Profile {
   GetFederatedIdentityApiPermissionContext() override;
   content::FederatedIdentityAutoReauthnPermissionContextDelegate*
   GetFederatedIdentityAutoReauthnPermissionContext() override;
-
-#if BUILDFLAG(IS_WIN)
-  void AckCrashForTracking() override;
-#endif
 
  protected:
   // Profile implementation.

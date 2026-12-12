@@ -23,10 +23,9 @@ class VulkanCXXTest : public testing::Test {
     use_swiftshader_ =
         base::CommandLine::ForCurrentProcess()->HasSwitch("use-swiftshader");
     base::FilePath path;
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_LINUX)
     if (use_swiftshader_) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
       EXPECT_TRUE(base::PathService::Get(base::DIR_MODULE, &path));
       path = path.Append("libvk_swiftshader.so");
 #else
@@ -34,13 +33,6 @@ class VulkanCXXTest : public testing::Test {
 #endif
     } else {
       path = base::FilePath("libvulkan.so.1");
-    }
-#elif BUILDFLAG(IS_WIN)
-    if (use_swiftshader_) {
-      EXPECT_TRUE(base::PathService::Get(base::DIR_MODULE, &path));
-      path = path.Append(L"vk_swiftshader.dll");
-    } else {
-      path = base::FilePath(L"vulkan-1.dll");
     }
 #else
 #error "Not supported platform"

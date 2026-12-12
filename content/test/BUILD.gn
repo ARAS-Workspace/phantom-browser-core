@@ -2,7 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/cast.gni")
 import("//build/config/chrome_build.gni")
 import("//build/config/compiler/compiler.gni")
 import("//build/config/features.gni")
@@ -16,12 +15,10 @@ import("//content/public/common/features.gni")
 import("//device/vr/buildflags/buildflags.gni")
 import("//extensions/buildflags/buildflags.gni")
 import("//media/media_options.gni")
-import("//mojo/features.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 import("//net/features.gni")
 import("//printing/buildflags/buildflags.gni")
 import("//services/device/public/cpp/compute_pressure/buildflags.gni")
-import("//services/screen_ai/buildflags/features.gni")
 import("//testing/test.gni")
 import("//third_party/blink/public/public_features.gni")
 import("//third_party/protobuf/proto_library.gni")
@@ -29,17 +26,6 @@ import("//tools/grit/grit_rule.gni")
 import("//tools/grit/preprocess_if_expr.gni")
 import("//tools/typescript/webui_ts_library.gni")
 import("//v8/gni/v8.gni")
-
-if (is_android) {
-  import("//build/config/android/rules.gni")
-  import("//third_party/jni_zero/jni_zero.gni")
-}
-
-if (is_ios) {
-  import("//build/config/apple/mobile_config.gni")  # For `target_platform`
-  import("//build/config/ios/bundle_data_from_filelist.gni")
-  import("//build/ios/extension_bundle_data.gni")
-}
 
 # Exposes a free function to enable the field trial testing config.
 # This allows testing new features enabled in the Dev/Beta/Stable channels.
@@ -94,8 +80,6 @@ static_library("test_support") {
     "../browser/background_fetch/background_fetch_test_service_worker.h",
     "../browser/background_fetch/mock_background_fetch_delegate.cc",
     "../browser/background_fetch/mock_background_fetch_delegate.h",
-    "../browser/bluetooth/test/mock_bluetooth_delegate.cc",
-    "../browser/bluetooth/test/mock_bluetooth_delegate.h",
     "../browser/browsing_data/browsing_data_test_utils.cc",
     "../browser/browsing_data/browsing_data_test_utils.h",
     "../browser/btm/btm_test_utils.cc",
@@ -110,14 +94,10 @@ static_library("test_support") {
     "../browser/first_party_sets/test/scoped_mock_first_party_sets_handler.h",
     "../browser/font_access/font_access_test_utils.cc",
     "../browser/font_access/font_access_test_utils.h",
-    "../browser/installedapp/test/installed_app_provider_impl_test_utils.cc",
-    "../browser/installedapp/test/installed_app_provider_impl_test_utils.h",
     "../browser/media/session/mock_media_session_player_observer.cc",
     "../browser/media/session/mock_media_session_player_observer.h",
     "../browser/media/session/mock_media_session_service_impl.cc",
     "../browser/media/session/mock_media_session_service_impl.h",
-    "../browser/payments/stub_secure_payment_confirmation_service.cc",
-    "../browser/payments/stub_secure_payment_confirmation_service.h",
     "../browser/preloading/prefetch/mock_prefetch_service_delegate.cc",
     "../browser/preloading/prefetch/mock_prefetch_service_delegate.h",
     "../browser/preloading/prefetch/prefetch_test_util_internal.cc",
@@ -134,8 +114,6 @@ static_library("test_support") {
     "../browser/renderer_host/mock_render_widget_host.h",
     "../browser/screen_details/screen_details_test_utils.cc",
     "../browser/screen_details/screen_details_test_utils.h",
-    "../browser/serial/serial_test_utils.cc",
-    "../browser/serial/serial_test_utils.h",
     "../browser/service_worker/embedded_worker_test_helper.cc",
     "../browser/service_worker/embedded_worker_test_helper.h",
     "../browser/service_worker/fake_embedded_worker_instance_client.cc",
@@ -155,8 +133,6 @@ static_library("test_support") {
     "../browser/sms/test/mock_user_consent_handler.h",
     "../browser/tracing/test_tracing_session.cc",
     "../browser/tracing/test_tracing_session.h",
-    "../browser/usb/usb_test_utils.cc",
-    "../browser/usb/usb_test_utils.h",
     "../browser/web_package/mock_signed_exchange_handler.cc",
     "../browser/web_package/mock_signed_exchange_handler.h",
     "../browser/web_package/signed_exchange_test_utils.h",
@@ -174,8 +150,6 @@ static_library("test_support") {
     "../public/test/background_sync_test_util.h",
     "../public/test/blink_test_environment.cc",
     "../public/test/blink_test_environment.h",
-    "../public/test/bluetooth_test_utils.cc",
-    "../public/test/bluetooth_test_utils.h",
     "../public/test/browser_task_environment.cc",
     "../public/test/browser_task_environment.h",
     "../public/test/browser_test.h",
@@ -221,8 +195,6 @@ static_library("test_support") {
     "../public/test/fake_render_widget_host.h",
     "../public/test/fake_service_worker_context.cc",
     "../public/test/fake_service_worker_context.h",
-    "../public/test/fake_speech_recognition_manager.cc",
-    "../public/test/fake_speech_recognition_manager.h",
     "../public/test/fenced_frame_reporter_observer.cc",
     "../public/test/fenced_frame_reporter_observer.h",
     "../public/test/fenced_frame_test_util.cc",
@@ -320,8 +292,6 @@ static_library("test_support") {
     "../public/test/scoped_time_zone.h",
     "../public/test/scoped_web_ui_controller_factory_registration.cc",
     "../public/test/scoped_web_ui_controller_factory_registration.h",
-    "../public/test/service_worker_host_interceptor.cc",
-    "../public/test/service_worker_host_interceptor.h",
     "../public/test/service_worker_test_helpers.cc",
     "../public/test/service_worker_test_helpers.h",
     "../public/test/signed_exchange_browser_test_helper.cc",
@@ -450,8 +420,6 @@ static_library("test_support") {
     "mock_render_input_router.h",
     "mock_render_widget_host_delegate.cc",
     "mock_render_widget_host_delegate.h",
-    "mock_speech_recognition_event_listener.cc",
-    "mock_speech_recognition_event_listener.h",
     "mock_ssl_host_state_delegate.cc",
     "mock_ssl_host_state_delegate.h",
     "mock_widget.cc",
@@ -577,7 +545,6 @@ static_library("test_support") {
     "//content/common:for_content_tests",
     "//content/gpu",
     "//content/public/browser",
-    "//content/public/browser:proto",
     "//content/public/child",
     "//content/public/common",
     "//content/public/renderer",
@@ -592,7 +559,6 @@ static_library("test_support") {
     "//media",
     "//media/capture",
     "//media/capture/mojom:image_capture",
-    "//media/mojo/mojom:web_speech_recognition",
     "//mojo/core/embedder",
     "//net:quic_test_tools",
     "//net:simple_quic_tools",
@@ -604,7 +570,6 @@ static_library("test_support") {
     "//services/data_decoder/public/mojom",
     "//services/device:lib",
     "//services/device/public/mojom",
-    "//services/device/public/mojom:usb",
     "//services/device/time_zone_monitor:test_support",
     "//services/metrics/public/cpp:metrics_cpp",
     "//services/tracing/public/cpp/background_tracing",
@@ -661,53 +626,14 @@ static_library("test_support") {
     "//tools/v8_context_snapshot",
   ]
 
-  if (is_android) {
-    sources += [
-      "../public/test/navigation_transition_test_utils.cc",
-      "../public/test/navigation_transition_test_utils.h",
-      "../public/test/test_synchronous_compositor_android.cc",
-      "../public/test/test_synchronous_compositor_android.h",
-    ]
-    deps += [
-      "//content/shell:android_shell_descriptors",
-      "//mojo/public/java/system:native_support",
-      "//testing/android/native_test:native_browser_test_support",
-      "//ui/android",
-    ]
-  } else {
-    sources += [
-      "../public/test/mock_captured_surface_controller.cc",
-      "../public/test/mock_captured_surface_controller.h",
-    ]
-
-    if (!is_fuchsia) {
-      sources += [
-        "../browser/speech/fake_speech_recognition_manager_delegate.cc",
-        "../browser/speech/fake_speech_recognition_manager_delegate.h",
-      ]
-      deps += [ "//components/soda" ]
-      public_deps += [ "//components/soda:test_support" ]
-    }
-
-    if (is_win) {
-      sources += [
-        "../browser/renderer_host/input/mock_tfhandwriting.cc",
-        "../browser/renderer_host/input/mock_tfhandwriting.h",
-        "../browser/renderer_host/input/stylus_handwriting_win_test_helper.cc",
-        "../browser/renderer_host/input/stylus_handwriting_win_test_helper.h",
-      ]
-    }
-  }
+  sources += [
+    "../public/test/mock_captured_surface_controller.cc",
+    "../public/test/mock_captured_surface_controller.h",
+  ]
 
   # HID support is not available without udev.
-  is_linux_without_udev = (is_linux || is_chromeos) && !use_udev
+  is_linux_without_udev = is_linux && !use_udev
   if (!is_linux_without_udev) {
-    sources += [
-      "../browser/hid/hid_test_utils.cc",
-      "../browser/hid/hid_test_utils.h",
-    ]
-  }
-  if (!is_linux_without_udev && !is_android) {
     sources += [
       "../browser/webauth/authenticator_test_base.cc",
       "../browser/webauth/authenticator_test_base.h",
@@ -716,17 +642,9 @@ static_library("test_support") {
       "//components/webauthn/core/browser:test_support",
       "//device/base",
       "//device/fido",
-      "//device/fido:cablev2_authenticator",
-      "//device/fido:cablev2_test_util",
       "//device/fido:mocks",
       "//device/fido:test_support",
     ]
-    if (is_chromeos) {
-      deps += [
-        "//chromeos/dbus/tpm_manager",
-        "//chromeos/dbus/u2f",
-      ]
-    }
   }
 
   if (use_atk) {
@@ -768,49 +686,8 @@ static_library("test_support") {
     ]
   }
 
-  if (is_ios) {
-    sources += [
-      "../browser/renderer_host/test_render_widget_host_view_ios_factory.h",
-      "../browser/renderer_host/test_render_widget_host_view_ios_factory.mm",
-    ]
-  }
-
   if (use_ozone) {
     deps += [ "//ui/ozone" ]
-  }
-
-  if (is_win) {
-    sources += [
-      "dwrite_font_fake_sender_win.cc",
-      "dwrite_font_fake_sender_win.h",
-      "mock_keyboard_driver_win.cc",
-      "mock_keyboard_driver_win.h",
-    ]
-    deps += [
-      "//content:sandbox_helper_win",
-      "//third_party/iaccessible2",
-    ]
-    libs = [ "oleacc.lib" ]
-  }
-
-  if (is_android) {
-    sources += [
-      "mock_overscroll_refresh_handler_android.cc",
-      "mock_overscroll_refresh_handler_android.h",
-    ]
-
-    deps += [
-      "//components/discardable_memory/service",
-      "//media/capture/video/android",
-      "//ui/android",
-      "//ui/android:test_support",
-      "//ui/shell_dialogs",
-    ]
-  }
-
-  if (is_win) {
-    deps += [ "//sandbox" ]
-    public_configs = [ "//build/config/win:delayloads_for_tests" ]
   }
 
   if (v8_use_external_startup_data) {
@@ -835,22 +712,11 @@ static_library("test_support") {
     ]
   }
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [
       "sandbox_status_service.cc",
       "sandbox_status_service.h",
     ]
-  }
-
-  if (is_chromeos) {
-    sources += [
-      "../browser/smart_card/mock_smart_card_context_factory.cc",
-      "../browser/smart_card/mock_smart_card_context_factory.h",
-    ]
-  }
-
-  if (is_fuchsia) {
-    public_deps += [ "//third_party/fuchsia-sdk/sdk/fidl/fuchsia.mediacodec:fuchsia.mediacodec_hlcpp" ]
   }
 
   if (use_dbus) {
@@ -864,44 +730,6 @@ static_library("test_support") {
 
 # Fuchsia performance tests on smart displays use web_engine and a browser
 # like shell instead of an actual browser, so Fuchsia needs a separate target.
-if (is_fuchsia) {
-  # TODO(crbug.com/40830160): Split this test suite into chrome/WebEngine
-  # versions.
-  # TODO(crbug.com/40829930): Move WebEngine-specific suites to
-  # //fuchsia_web/webengine/
-  group("performance_web_engine_test_suite") {
-    testonly = true
-    data = [ "//content/test/gpu/run_telemetry_benchmark_fuchsia.py" ]
-    data_deps = [
-      ":fuchsia_telemetry_test_data",
-      ":telemetry_gpu_integration_test_data",
-      "//base:base_perftests",
-      "//testing:run_perf_test",
-      "//tools/perf/:perf",
-    ]
-  }
-  group("fuchsia_telemetry_test_data") {
-    testonly = true
-    data = [ "//content/test/gpu/fuchsia_util.py" ]
-    if (fuchsia_browser_type == "web_engine_shell") {
-      data += [
-        "$root_gen_dir/package_metadata/web_engine_shell.meta",
-        "$root_gen_dir/package_metadata/web_engine_with_webui.meta",
-      ]
-      if (enable_cast_receiver) {
-        data += [ "$root_gen_dir/package_metadata/cast_streaming_shell.meta" ]
-      }
-
-      data_deps = [
-        "//fuchsia_web/shell",
-        "//fuchsia_web/webengine:web_engine_with_webui_installer",
-      ]
-    } else {
-      data += [ "$root_gen_dir/package_metadata/chrome.meta" ]
-      data_deps = [ "//chrome/app:chrome_fuchsia" ]
-    }
-  }
-}
 
 group("telemetry_gpu_integration_test_scripts_only") {
   testonly = true
@@ -1103,16 +931,9 @@ static_library("browsertest_support") {
     "//ui/base/ime/init",
   ]
 
-  if (is_android) {
-    deps += [ "//content/public/app" ]
-  } else {
-    deps += [
-      "//components/soda:utils",
-      "//content/public/browser",
-    ]
-  }
+  deps += [ "//content/public/browser" ]
 
-  if (use_aura && toolkit_views && !is_castos) {
+  if (use_aura && toolkit_views) {
     deps += [ "//ui/views" ]
   }
 
@@ -1312,7 +1133,7 @@ mojom("mojo_web_test_bindings") {
 mojom("test_interfaces") {
   testonly = true
   sources = [ "echo.test-mojom" ]
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [ "sandbox_status.test-mojom" ]
   }
 }
@@ -1325,27 +1146,6 @@ mojom("mojo_bindings_web_test_mojom") {
   ]
   scramble_message_ids = false
   js_generate_struct_deserializers = true
-}
-
-if (is_android) {
-  static_library("android_test_message_pump_support") {
-    testonly = true
-
-    # See comment at the top of //content/BUILD.gn for why this is disabled in
-    # component builds.
-    if (is_component_build) {
-      check_includes = false
-    }
-
-    sources = [
-      "../public/test/nested_message_pump_android.cc",
-      "../public/test/nested_message_pump_android.h",
-    ]
-
-    public_deps = [ "//base" ]
-
-    deps = [ "//content/public/test/android:test_support_content_jni_headers" ]
-  }
 }
 
 static_library("blink_test_browser_support") {
@@ -1368,51 +1168,6 @@ static_library("blink_test_browser_support") {
     "//content/public/common",
     "//skia",
   ]
-}
-
-if (is_android) {
-  import("//build/config/android/rules.gni")
-
-  content_browsertests_manifest =
-      "${target_gen_dir}/content_browsertests_manifest/AndroidManifest.xml"
-
-  jinja_template("content_browsertests_manifest") {
-    testonly = true
-    input =
-        "//content/shell/android/browsertests_apk/AndroidManifest.xml.jinja2"
-    output = content_browsertests_manifest
-    variables = [ "library_name=content_browsertests__library" ]
-  }
-
-  android_library("content_browsertests_java") {
-    testonly = true
-    resources_package = "org.chromium.content_browsertests_apk"
-    sources = [
-      "../shell/android/browsertests_apk/src/org/chromium/content_browsertests_apk/ContentBrowserTestsActivity.java",
-      "../shell/android/browsertests_apk/src/org/chromium/content_browsertests_apk/ContentBrowserTestsApplication.java",
-    ]
-    deps = [
-      ":content_browsertests_resources",
-      "//base:base_java",
-      "//base:base_java_test_support",
-      "//components/download/internal/common:internal_java",
-      "//components/metrics:metrics_java",
-      "//components/viz/service:service_java",
-      "//content/public/android:content_java",
-      "//content/public/test/android:content_java_test_support",
-      "//content/shell/android:content_shell_browsertests_java",
-      "//testing/android/native_test:native_browser_test_java",
-      "//ui/android:ui_java",
-    ]
-  }
-
-  android_resources("content_browsertests_resources") {
-    testonly = true
-    sources = [
-      "//content/shell/android/browsertests_apk/res/layout/test_activity.xml",
-      "//content/shell/android/browsertests_apk/res/xml/file_paths.xml",
-    ]
-  }
 }
 
 static_library("content_test_entry") {
@@ -1476,7 +1231,6 @@ test("content_browsertests") {
     "../browser/battery_monitor_browsertest.cc",
     "../browser/blob_storage/blob_storage_browsertest.cc",
     "../browser/blob_storage/blob_url_browsertest.cc",
-    "../browser/bluetooth/web_bluetooth_service_impl_browsertest.cc",
     "../browser/bookmarklet_browsertest.cc",
     "../browser/browser_child_process_observer_browsertest.cc",
     "../browser/browser_thread_browsertest.cc",
@@ -1618,7 +1372,6 @@ test("content_browsertests") {
     "../browser/network_service_browsertest.cc",
     "../browser/network_service_restart_browsertest.cc",
     "../browser/origin_trials/origin_trials_browsertest.cc",
-    "../browser/payments/payment_app_browsertest.cc",
     "../browser/performance_memory_browsertest.cc",
     "../browser/performance_timeline_browsertest.cc",
     "../browser/picture_in_picture/video_picture_in_picture_content_browsertest.cc",
@@ -1663,7 +1416,6 @@ test("content_browsertests") {
     "../browser/renderer_host/input/touchpad_pinch_browsertest.cc",
     "../browser/renderer_host/input/wheel_event_listener_browsertest.cc",
     "../browser/renderer_host/input/wheel_scroll_latching_browsertest.cc",
-    "../browser/renderer_host/isolated_web_app_throttle_browsertest.cc",
     "../browser/renderer_host/jit_policy_browsertest.cc",
     "../browser/renderer_host/media/video_capture_browsertest.cc",
     "../browser/renderer_host/navigation_controller_history_intervention_browsertest.cc",
@@ -1703,7 +1455,6 @@ test("content_browsertests") {
     "../browser/security/dip/document_isolation_policy_browsertest.cc",
     "../browser/security/local_network_access/local_network_access_browsertest.cc",
     "../browser/security_exploit_browsertest.cc",
-    "../browser/serial/serial_browsertest.cc",
     "../browser/service_host/observed_service_remote_browsertest.cc",
     "../browser/service_host/service_process_host_browsertest.cc",
     "../browser/service_host/utility_process_host_browsertest.cc",
@@ -1741,7 +1492,6 @@ test("content_browsertests") {
     "../browser/tracing/startup_tracing_browsertest.cc",
     "../browser/tracing/tracing_controller_browsertest.cc",
     "../browser/tracing/tracing_end_to_end_browsertest.cc",
-    "../browser/usb/usb_browsertest.cc",
     "../browser/vibration_browsertest.cc",
     "../browser/web_contents/file_chooser_impl_browsertest.cc",
     "../browser/web_contents/opened_by_dom_browsertest.cc",
@@ -1754,8 +1504,6 @@ test("content_browsertests") {
     "../browser/webid/document_metadata_browsertest.cc",
     "../browser/webid/idp_signin_status_browsertest.cc",
     "../browser/webid/navigation_interceptor_browsertest.cc",
-    "../browser/webid/test/mock_digital_identity_provider.cc",
-    "../browser/webid/test/mock_digital_identity_provider.h",
     "../browser/webid/test/mock_identity_request_dialog_controller.cc",
     "../browser/webid/test/mock_identity_request_dialog_controller.h",
     "../browser/webid/test/mock_modal_dialog_view_delegate.cc",
@@ -1803,7 +1551,6 @@ test("content_browsertests") {
     "../browser/worker_host/worker_browsertest.cc",
     "../browser/worker_network_isolation_key_browsertest.cc",
     "../child/webthemeengine_impl_default_browsertest.cc",
-    "../renderer/accessibility/annotations/ax_image_annotator_browsertest.cc",
     "../renderer/accessibility/render_accessibility_impl_browsertest.cc",
     "../renderer/blink_platform_audio_hardware_browsertest.cc",
     "../renderer/gin_browsertest.cc",
@@ -1841,24 +1588,6 @@ test("content_browsertests") {
     sources += [ "../browser/network/address_map_linux_browsertest.cc" ]
   }
 
-  if (is_android) {
-    sources += [
-      "../browser/gpu/gpu_background_kill_android_browsertest.cc",
-      "../browser/navigation_transitions/back_forward_transition_animation_manager_android_browsertest.cc",
-      "../browser/network/quic_connection_migration_android_browsertest.cc",
-      "../browser/renderer_host/android_spare_renderer_navigation_throttle_browsertest.cc",
-      "../browser/renderer_host/render_widget_host_view_android_browsertest.cc",
-
-      # TODO(crbug.com/40267166): move out of Android once we can capture
-      # for other platforms.
-      "../browser/renderer_host/navigation_transitions/navigation_entry_screenshot_browsertest.cc",
-    ]
-  }
-
-  if (is_win) {
-    sources += [ "../browser/network/sandboxed_socket_broker_browsertest.cc" ]
-  }
-
   if (enable_reporting) {
     sources += [ "../browser/security/coop/cross_origin_opener_policy_reporting_browsertest.cc" ]
   }
@@ -1893,7 +1622,6 @@ test("content_browsertests") {
     ":web_ui_ts_test_mojo_bindings",
     "//base/test:proto_test_support",
     "//base/test:test_support",
-    "//build:chromecast_buildflags",
     "//cc/slim",
     "//components//unexportable_keys",
     "//components/cbor",
@@ -1908,7 +1636,6 @@ test("content_browsertests") {
     "//components/network_session_configurator/common",
     "//components/os_crypt/async/browser:key_provider_interface",
     "//components/os_crypt/async/browser:test_support",
-    "//components/payments/mojom",
     "//components/performance_manager",
     "//components/permissions:permissions_common",
     "//components/permissions:test_support",
@@ -1942,10 +1669,8 @@ test("content_browsertests") {
     "//content/test:test_support",
     "//device/base",
     "//device/base/synchronization",
-    "//device/bluetooth:mocks",
     "//device/fido",
     "//device/fido:test_support",
-    "//device/gamepad/public/mojom",
     "//gin",
     "//gpu/ipc/host",
     "//ipc",
@@ -1974,8 +1699,6 @@ test("content_browsertests") {
     "//services/device/public/cpp/generic_sensor",
     "//services/device/public/mojom",
     "//services/device/public/mojom:generic_sensor",
-    "//services/image_annotation/public/cpp",
-    "//services/image_annotation/public/mojom",
     "//services/metrics",
     "//services/metrics/public/cpp:ukm_builders",
     "//services/network:test_support",
@@ -2035,9 +1758,7 @@ test("content_browsertests") {
     "//ui/webui:test_support",
   ]
 
-  if (!(is_chromeos && target_cpu == "arm64" && current_cpu == "arm")) {
-    deps += [ "//components/variations" ]
-  }
+  deps += [ "//components/variations" ]
 
   data_deps = [
     "//content/shell:pak",
@@ -2056,46 +1777,21 @@ test("content_browsertests") {
     "$root_gen_dir/url/mojom/scheme_host_port.mojom-lite.js",
   ]
 
-  if (!is_ios && !is_android) {
-    sources += [ "../browser/file_system_access/file_system_access_observer_browsertest.cc" ]
+  sources += [
+    "../browser/file_system_access/file_system_access_observer_browsertest.cc",
+  ]
 
-    # Add Material Design components for accessibility tests on desktop
-    # platforms
-    data += [ "//third_party/material_web_components/" ]
-  }
+  # Add Material Design components for accessibility tests on desktop
+  # platforms
+  data += [ "//third_party/material_web_components/" ]
 
-  if (is_ios) {
-    entitlements_path = "//content/app/ios/appex/app.entitlements"
-    bundle_deps = [
-      ":content_test_bundle_data",
-      ":content_test_perfetto_bundle_data",
-      ":content_test_perfetto_chrome_bundle_data",
-      "//media/test:media_bundle_data",
-      "//mojo/public/interfaces/bindings/tests:validation_unittest_bundle_data",
-      "//testing/buildbot/filters:content_browsertests_filter_bundle_data",
-    ]
-
-    if (target_platform == "iphoneos") {
-      deps += [
-        "//content/test/ios/appex:test_content_process_bundle",
-        "//content/test/ios/appex:test_gpu_process_bundle",
-        "//content/test/ios/appex:test_network_process_bundle",
-      ]
-    }
-  } else {
-    data_deps += [
-      "//testing/buildbot/filters:content_browsertests_filters",
-      "//third_party/perfetto/protos/perfetto/config/chrome:scenario_descriptor",
-    ]
-  }
+  data_deps += [
+    "//testing/buildbot/filters:content_browsertests_filters",
+    "//third_party/perfetto/protos/perfetto/config/chrome:scenario_descriptor",
+  ]
 
   if (enable_plugins) {
     sources += [ "../browser/plugin_service_impl_browsertest.cc" ]
-  }
-
-  if (enable_screen_ai_service) {
-    sources += [ "../renderer/accessibility/annotations/ax_main_node_annotator_browsertest.cc" ]
-    deps += [ "//services/screen_ai" ]
   }
 
   if (enable_library_cdms) {
@@ -2106,7 +1802,7 @@ test("content_browsertests") {
   }
 
   if (enable_screen_capture) {
-    if (is_android || is_linux || is_chromeos || is_mac || is_win) {
+    if (is_linux || is_mac) {
       sources += [
         "../browser/media/capture/content_capture_device_browsertest_base.cc",
         "../browser/media/capture/content_capture_device_browsertest_base.h",
@@ -2121,19 +1817,15 @@ test("content_browsertests") {
       data += [ "$root_out_dir/content_shell.pak" ]
     }
 
-    if (is_linux || is_chromeos || is_mac || is_win) {
+    if (is_linux || is_mac) {
       # For chromecast, content_browsertests does not provide a shell window.
-      if (use_aura && !is_castos) {
+      if (use_aura) {
         sources += [ "../browser/media/capture/aura_window_video_capture_device_browsertest.cc" ]
-      }
-
-      if (is_chromeos) {
-        deps += [ "//ui/wm" ]
       }
     }
   }
 
-  if (is_linux || is_chromeos || is_mac || is_win || is_fuchsia) {
+  if (is_linux || is_mac) {
     deps += [ "//third_party/libyuv" ]
     data += [
       "//net/tools/testserver/",
@@ -2141,57 +1833,10 @@ test("content_browsertests") {
     ]
   }
 
-  if (!is_chromeos) {
-    sources +=
-        [ "../browser/media/media_keys_listener_manager_impl_browsertest.cc" ]
-  }
+  sources +=
+      [ "../browser/media/media_keys_listener_manager_impl_browsertest.cc" ]
 
-  if (is_chromeos) {
-    sources +=
-        [ "../browser/lock_screen/lock_screen_service_impl_browsertest.cc" ]
-  }
-
-  if (is_win) {
-    sources += [
-      "../browser/accessibility/accessibility_win_browsertest.cc",
-      "../browser/accessibility/ax_platform_node_textprovider_win_browsertest.cc",
-      "../browser/accessibility/ax_platform_node_textrangeprovider_win_browsertest.cc",
-      "../browser/accessibility/ax_platform_node_win_browsertest.cc",
-      "../browser/accessibility/hit_testing_win_browsertest.cc",
-      "../browser/media/content_protection_window_browsertest.cc",
-      "../browser/media/system_media_controls/web_app_system_media_controls_browsertest.cc",
-      "../browser/network/network_service_process_tracker_win_browsertest.cc",
-      "../browser/renderer_host/accessibility_object_lifetime_win_browsertest.cc",
-      "../browser/renderer_host/accessibility_tree_linkage_win_browsertest.cc",
-      "../browser/renderer_host/direct_manipulation_test_helper_win.cc",
-      "../browser/renderer_host/direct_manipulation_test_helper_win.h",
-      "../browser/renderer_host/direct_manipulation_win_browsertest.cc",
-      "../browser/renderer_host/input/stylus_handwriting_controller_win_browsertest.cc",
-      "../browser/renderer_host/render_process_host_sandbox_policy_win_browsertest.cc",
-      "../browser/scheduler/responsiveness/native_event_observer_browsertest_win.cc",
-    ]
-
-    deps += [
-      "//components/stylus_handwriting/win",
-      "//components/system_media_controls",
-      "//net:net_resources",
-      "//sandbox",
-      "//third_party/blink/public:resources",
-      "//third_party/blink/public/strings",
-      "//third_party/iaccessible2",
-      "//third_party/isimpledom",
-      "//ui/strings:auto_image_annotation_strings",
-    ]
-
-    data_deps += [ "//services/test/echo:echo_preload_library" ]
-
-    libs = [
-      "dbghelp.lib",
-      "uiautomationcore.lib",
-    ]
-  }
-
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [
       "../browser/service_host/utility_process_sandbox_browsertest.cc",
       "../browser/zygote_host/zygote_browsertest.cc",
@@ -2211,123 +1856,33 @@ test("content_browsertests") {
     }
   }
 
-  if (is_chromeos) {
-    deps += [ "//chromeos/ash/components/assistant:buildflags" ]
+  # Non-Android.
+  sources += [
+    "../browser/font_preferences_browsertest.cc",
+    "../browser/renderer_host/clipboard_host_impl_browsertest.cc",
+    "../browser/storage_service_restart_browsertest.cc",
+    "../browser/storage_service_sandbox_browsertest.cc",
+    "../browser/zoom_browsertest.cc",
+  ]
+  deps += [ "//device/fido:mocks" ]
+
+  if (enable_compute_pressure) {
+    sources += [ "../browser/compute_pressure/pressure_service_browsertest.cc" ]
   }
 
-  if (is_android) {
-    if (is_component_build) {
-      sources += [ "../browser/android/render_widget_host_connector.cc" ]
-    }
-    sources += [
-      "../browser/accessibility/android_granularity_movement_browsertest.cc",
-      "../browser/accessibility/ime_accessibility_browsertest.cc",
-      "../browser/android/additional_navigation_params_browsertest.cc",
-      "../browser/android/nfc_host_browsertest.cc",
-      "../browser/android/render_widget_host_connector_browsertest.cc",
-      "../browser/android/render_widget_host_connector_browsertest.h",
-      "../browser/android/select_popup_browsertest.cc",
-      "../browser/android/synchronous_compositor_browsertest.cc",
-      "../browser/date_time_chooser/android/date_time_chooser_browsertest.cc",
-      "../browser/media/session/audio_focus_delegate_android_browsertest.cc",
-      "../browser/renderer_host/compositor_impl_android_browsertest.cc",
-      "../shell/android/browsertests_apk/content_browser_tests_jni_onload.cc",
-    ]
-    sources -= [
-      "../browser/media/session/audio_focus_delegate_default_browsertest.cc",
-    ]
-    deps += [
-      ":android_test_message_pump_support",
-      ":content_browsertests_java",
-      "//content/shell:content_shell_app",
-      "//content/shell/android:content_shell_assets",
-      "//content/shell/android:content_shell_jni_headers",
-      "//testing/android/native_test:native_test_support",
-      "//ui/accessibility:ax_base_android",
-      "//ui/android",
-      "//ui/android:test_support",
-      "//ui/events:motionevent_jni_headers",
-      "//ui/touch_selection",
-    ]
-    android_manifest =
-        "${target_gen_dir}/content_browsertests_manifest/AndroidManifest.xml"
-    android_manifest_dep = ":content_browsertests_manifest"
-    use_default_launcher = false
-    if (!is_java_debug) {
-      proguard_enabled = true
-    }
-
-    if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:content_browsertests_filters" ]
-    }
-  } else {
-    # Non-Android.
-    sources += [
-      "../browser/font_preferences_browsertest.cc",
-      "../browser/renderer_host/clipboard_host_impl_browsertest.cc",
-      "../browser/speech/speech_recognition_browsertest.cc",
-      "../browser/speech/speech_synthesis_impl_browsertest.cc",
-      "../browser/speech/tts_ssml_browsertest.cc",
-      "../browser/storage_service_restart_browsertest.cc",
-      "../browser/storage_service_sandbox_browsertest.cc",
-      "../browser/zoom_browsertest.cc",
-    ]
-    deps += [
-      "//components/soda:utils",
-      "//content/public/browser:proto",
-      "//device/fido:mocks",
-      "//media/mojo/mojom:web_speech_recognition",
-    ]
-
-    if (enable_compute_pressure) {
-      sources +=
-          [ "../browser/compute_pressure/pressure_service_browsertest.cc" ]
-    }
-
-    if (is_chromeos) {
-      deps += [ "//ash/constants" ]
-    }
-
-    if (!is_ios) {
-      data += [ "//content/test/data/clipboard/" ]
-    }
-    if (!is_ios && !is_fuchsia) {
-      sources += [
-        "../browser/direct_sockets/direct_sockets_open_browsertest.cc",
-        "../browser/direct_sockets/direct_sockets_tcp_browsertest.cc",
-        "../browser/direct_sockets/direct_sockets_udp_browsertest.cc",
-      ]
-    }
-  }
+  data += [ "//content/test/data/clipboard/" ]
+  sources += [
+    "../browser/direct_sockets/direct_sockets_open_browsertest.cc",
+    "../browser/direct_sockets/direct_sockets_tcp_browsertest.cc",
+    "../browser/direct_sockets/direct_sockets_udp_browsertest.cc",
+  ]
   if (is_posix) {
     deps += [ "//services/tracing:test_utils" ]
   }
 
-  if (is_chromeos) {
-    sources += [
-      "../browser/direct_sockets/firewall_hole_browsertest.cc",
-      "../browser/smart_card/smart_card_browsertest.cc",
-    ]
-
-    deps += [
-      "//chromeos/components/firewall_hole",
-      "//chromeos/dbus/permission_broker",
-    ]
-
-    if (is_component_build) {
-      sources += [
-        "//content/browser/direct_sockets/firewall_hole_delegate.cc",
-        "//content/browser/direct_sockets/firewall_hole_delegate.h",
-      ]
-    }
-  }
-
   # HID support is not available without udev.
-  is_linux_without_udev = (is_linux || is_chromeos) && !use_udev
+  is_linux_without_udev = is_linux && !use_udev
   if (!is_linux_without_udev) {
-    sources += [ "../browser/hid/hid_browsertest.cc" ]
-  }
-  if (!is_linux_without_udev && !is_android) {
     sources += [ "../browser/webauth/webauth_browsertest.cc" ]
   }
 
@@ -2353,24 +1908,7 @@ test("content_browsertests") {
     frameworks = [ "ScreenCaptureKit.framework" ]
   }
 
-  if (is_ios) {
-    sources += [
-      "../browser/keyboard_lock_browsertest_ios.mm",
-      "../browser/pointer_lock_browsertest_ios.mm",
-    ]
-    bundle_deps += [ ":content_shell_pak_bundle_data" ]
-  }
-
-  if (is_chromeos) {
-    deps += [
-      "//chromeos/ash/components/audio",
-      "//chromeos/ash/components/dbus/audio",
-      "//chromeos/ash/components/dbus/debug_daemon",
-      "//chromeos/ash/components/system",
-    ]
-  }
-
-  if (use_aura && !is_win) {
+  if (use_aura) {
     deps += [ "//ui/events:test_support" ]
   }
 
@@ -2387,24 +1925,6 @@ test("content_browsertests") {
   if (enable_vrp_flags) {
     sources += [ "../browser/vrp_flags/vrp_flags_browsertest.cc" ]
     deps += [ "//components/vrp_flags" ]
-  }
-
-  if ((is_win || is_chromeos || is_linux) && !is_tsan &&
-      mojo_support_legacy_core) {
-    # NOTE: We don't bother to build these tests when TSan is enabled, because
-    # they can't properly launch a child content_shell in that environment.
-    sources += [ "../browser/launch_as_mojo_client_browsertest.cc" ]
-    deps += [
-      "//components/variations",
-      "//components/variations/field_trial_config",
-      "//content/shell:shell_controller_mojom",
-      "//mojo/public/cpp/platform",
-      "//mojo/public/mojom/base",
-    ]
-    data_deps += [ "//content/shell:content_shell" ]
-    if (use_ozone) {
-      deps += [ "//ui/ozone" ]
-    }
   }
 
   if (!is_chrome_branded) {
@@ -2444,52 +1964,10 @@ test("content_browsertests") {
     ]
   }
 
-  if (is_castos || is_cast_android) {
-    sources -= [
-      # The cast shell media pipeline doesn't produce real video frames that we
-      # can inspect.
-      "../browser/media/media_color_browsertest.cc",
-
-      # The cast shell has plugin support but no pdf, causing blocked scheme PDF
-      # tests to fail.
-      "../browser/renderer_host/blocked_scheme_navigation_browsertest.cc",
-
-      # The multi-window tests don't work on cast_shell. Since there's little
-      # added value in running the single-window test on this platform, just
-      # exclude them all.
-      "../browser/snapshot_browsertest.cc",
-    ]
-  }
-
-  # KeyboardLock is currently not supported in Android, Fuchsia and
-  # Chromecast builds. TODO(crbug.com/40891949): Re-enable on Fuchsia
-  # once its platform support is available.
-  if (is_android || is_fuchsia || is_castos) {
-    sources -= [ "../browser/keyboard_lock_browsertest.cc" ]
-  }
-
   # MidiManager is not supported in Fuchsia (see crbug.com/40217214).
-  if (is_fuchsia) {
-    sources -= [ "../browser/media/midi_browsertest.cc" ]
-  }
 
   if (use_ozone) {
     deps += [ "//ui/ozone" ]
-  }
-
-  if (is_chromeos) {
-    deps += [ "//chromeos/dbus/constants" ]
-  }
-
-  if (is_fuchsia) {
-    additional_manifest_fragments = [
-      "//build/config/fuchsia/test/audio_output.shard.test-cml",
-      "//build/config/fuchsia/test/fonts.shard.test-cml",
-      "//build/config/fuchsia/test/mark_vmo_executable.shard.test-cml",
-      "//build/config/fuchsia/test/network.shard.test-cml",
-      "//build/config/fuchsia/test/present_view.shard.test-cml",
-      "//third_party/fuchsia-sdk/sdk/pkg/vulkan/client.shard.cml",
-    ]
   }
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
@@ -2561,13 +2039,6 @@ test("content_unittests") {
     "../browser/blob_storage/blob_url_unittest.cc",
     "../browser/blob_storage/file_backed_blob_factory_frame_impl_unittest.cc",
     "../browser/blob_storage/file_backed_blob_factory_worker_impl_unittest.cc",
-    "../browser/bluetooth/bluetooth_allowed_devices_unittest.cc",
-    "../browser/bluetooth/bluetooth_blocklist_unittest.cc",
-    "../browser/bluetooth/bluetooth_device_chooser_controller_unittest.cc",
-    "../browser/bluetooth/bluetooth_util_unittest.cc",
-    "../browser/bluetooth/frame_connected_bluetooth_devices_unittest.cc",
-    "../browser/bluetooth/web_bluetooth_pairing_manager_impl_unittest.cc",
-    "../browser/bluetooth/web_bluetooth_service_impl_unittest.cc",
     "../browser/browser_main_loop_unittest.cc",
     "../browser/browser_thread_unittest.cc",
     "../browser/browser_url_handler_impl_unittest.cc",
@@ -2605,19 +2076,14 @@ test("content_unittests") {
     "../browser/declarative_performance_observer/declarative_performance_observer_unittest.cc",
     "../browser/device_posture/device_posture_provider_impl_unittest.cc",
     "../browser/devtools/devtools_background_services_context_impl_unittest.cc",
-    "../browser/devtools/devtools_frontend_host_impl_unittest.cc",
     "../browser/devtools/devtools_http_handler_unittest.cc",
     "../browser/devtools/devtools_session_unittest.cc",
     "../browser/devtools/devtools_video_consumer_unittest.cc",
-    "../browser/devtools/protocol/digital_credentials_handler_unittest.cc",
     "../browser/devtools/protocol/media_recorder_unittest.cc",
     "../browser/devtools/protocol/tracing_handler_unittest.cc",
     "../browser/devtools/protocol_unittest.cc",
     "../browser/devtools/request_body_collector_unittest.cc",
     "../browser/devtools/shared_worker_devtools_agent_host_unittest.cc",
-    "../browser/digital_credentials/digital_credential_environment_unittest.cc",
-    "../browser/digital_credentials/digital_identity_request_impl_unittest.cc",
-    "../browser/digital_credentials/virtual_wallet_unittest.cc",
     "../browser/dom_storage/dom_storage_context_wrapper_unittest.cc",
     "../browser/download/download_manager_impl_unittest.cc",
     "../browser/download/save_package_unittest.cc",
@@ -2657,7 +2123,6 @@ test("content_unittests") {
     "../browser/handwriting/handwriting_recognition_service_impl_unittest.cc",
     "../browser/idle/idle_manager_unittest.cc",
     "../browser/image_capture/image_capture_impl_unittest.cc",
-    "../browser/installedapp/installed_app_provider_impl_unittest.cc",
     "../browser/loader/connection_allowlist_unittest.cc",
     "../browser/loader/cors_origin_pattern_setter_unittest.cc",
     "../browser/loader/file_url_loader_factory_unittest.cc",
@@ -2714,10 +2179,6 @@ test("content_unittests") {
     "../browser/notifications/platform_notification_context_trigger_unittest.cc",
     "../browser/notifications/platform_notification_context_unittest.cc",
     "../browser/origin_trials/critical_origin_trials_throttle_unittest.cc",
-    "../browser/payments/payment_app_content_unittest_base.cc",
-    "../browser/payments/payment_app_content_unittest_base.h",
-    "../browser/payments/payment_app_provider_impl_unittest.cc",
-    "../browser/payments/payment_manager_unittest.cc",
     "../browser/permissions/embedded_permission_control_checker_unittest.cc",
     "../browser/permissions/permission_controller_impl_unittest.cc",
     "../browser/permissions/permission_overrides_unittest.cc",
@@ -2761,7 +2222,6 @@ test("content_unittests") {
     "../browser/preloading/speculation_rules/speculation_host_impl_unittest.cc",
     "../browser/preloading/speculation_rules/speculation_rules_tags_unittest.cc",
     "../browser/presentation/presentation_service_impl_unittest.cc",
-    "../browser/push_messaging/push_messaging_manager_unittest.cc",
     "../browser/reduce_accept_language/reduce_accept_language_utils_unittest.cc",
     "../browser/renderer_host/ancestor_throttle_unittest.cc",
     "../browser/renderer_host/browsing_context_group_swap_unittest.cc",
@@ -2791,7 +2251,6 @@ test("content_unittests") {
     "../browser/renderer_host/input/touch_emulator_impl_unittest.cc",
     "../browser/renderer_host/input/web_input_event_util_unittest.cc",
     "../browser/renderer_host/isolated_web_app_permissions_policy_unittest.cc",
-    "../browser/renderer_host/isolated_web_app_throttle_unittest.cc",
     "../browser/renderer_host/local_network_access_util_unittest.cc",
     "../browser/renderer_host/media/audio_input_device_manager_unittest.cc",
     "../browser/renderer_host/media/audio_output_authorization_handler_unittest.cc",
@@ -2811,7 +2270,6 @@ test("content_unittests") {
     "../browser/renderer_host/media/preferred_audio_output_device_manager_unittest.cc",
     "../browser/renderer_host/media/render_frame_audio_input_stream_factory_unittest.cc",
     "../browser/renderer_host/media/render_frame_audio_output_stream_factory_unittest.cc",
-    "../browser/renderer_host/media/rtc_logging_dispatcher_unittest.cc",
     "../browser/renderer_host/media/service_video_capture_device_launcher_unittest.cc",
     "../browser/renderer_host/media/service_video_capture_provider_unittest.cc",
     "../browser/renderer_host/media/video_capture_buffer_pool_unittest.cc",
@@ -2860,7 +2318,6 @@ test("content_unittests") {
     "../browser/security/coop/cross_origin_opener_policy_status_unittest.cc",
     "../browser/security/cpsp/child_process_security_policy_unittest.cc",
     "../browser/security/dip/document_isolation_policy_reporter_unittest.cc",
-    "../browser/serial/serial_unittest.cc",
     "../browser/service_host/service_process_observer_hub_unittest.cc",
     "../browser/service_worker/embedded_worker_instance_unittest.cc",
     "../browser/service_worker/service_worker_cache_writer_unittest.cc",
@@ -2870,8 +2327,6 @@ test("content_unittests") {
     "../browser/service_worker/service_worker_context_watcher_unittest.cc",
     "../browser/service_worker/service_worker_context_wrapper_unittest.cc",
     "../browser/service_worker/service_worker_controllee_request_handler_unittest.cc",
-    "../browser/service_worker/service_worker_device_delegate_observer_unittest.cc",
-    "../browser/service_worker/service_worker_device_delegate_observer_unittest.h",
     "../browser/service_worker/service_worker_installed_scripts_sender_unittest.cc",
     "../browser/service_worker/service_worker_job_unittest.cc",
     "../browser/service_worker/service_worker_loader_helpers_unittest.cc",
@@ -2898,14 +2353,12 @@ test("content_unittests") {
     "../browser/sms/sms_parser_unittest.cc",
     "../browser/sms/user_consent_handler_unittest.cc",
     "../browser/sms/webotp_service_unittest.cc",
-    "../browser/speech/tts_controller_unittest.cc",
     "../browser/startup_task_runner_unittest.cc",
     "../browser/storage_partition_config_unittest.cc",
     "../browser/storage_partition_impl_map_unittest.cc",
     "../browser/storage_partition_impl_unittest.cc",
     "../browser/tracing/traces_internals/traces_internals_handler_unittest.cc",
     "../browser/url_loader_factory_params_helper_unittest.cc",
-    "../browser/usb/web_usb_service_impl_unittest.cc",
     "../browser/web_contents/aura/gesture_nav_simple_unittest.cc",
     "../browser/web_contents/file_chooser_impl_unittest.cc",
     "../browser/web_contents/web_contents_delegate_unittest.cc",
@@ -2954,8 +2407,6 @@ test("content_unittests") {
     "../browser/webid/test/mock_api_permission_delegate.h",
     "../browser/webid/test/mock_auto_reauthn_permission_delegate.cc",
     "../browser/webid/test/mock_auto_reauthn_permission_delegate.h",
-    "../browser/webid/test/mock_digital_identity_provider.cc",
-    "../browser/webid/test/mock_digital_identity_provider.h",
     "../browser/webid/test/mock_identity_registry.cc",
     "../browser/webid/test/mock_identity_registry.h",
     "../browser/webid/test/mock_identity_request_dialog_controller.cc",
@@ -2966,8 +2417,6 @@ test("content_unittests") {
     "../browser/webid/test/mock_modal_dialog_view_delegate.h",
     "../browser/webid/test/mock_permission_delegate.cc",
     "../browser/webid/test/mock_permission_delegate.h",
-    "../browser/webid/test/stub_digital_identity_provider.cc",
-    "../browser/webid/test/stub_digital_identity_provider.h",
     "../browser/webid/user_info_request_unittest.cc",
     "../browser/webrtc/webrtc_internals_message_handler_unittest.cc",
     "../browser/webrtc/webrtc_internals_unittest.cc",
@@ -2976,7 +2425,6 @@ test("content_unittests") {
     "../browser/webui/url_data_manager_backend_unittest.cc",
     "../browser/webui/web_ui_data_source_unittest.cc",
     "../browser/webui/web_ui_impl_unittest.cc",
-    "../browser/webui/web_ui_main_frame_observer_unittest.cc",
     "../browser/webui/web_ui_message_handler_unittest.cc",
     "../browser/webui/web_ui_unittest.cc",
     "../browser/webui/web_ui_url_loader_factory_unittest.cc",
@@ -3034,7 +2482,6 @@ test("content_unittests") {
     "../public/test/permission_type_unittest.cc",
     "../public/test/referrer_unittest.cc",
     "../public/test/test_utils_unittest.cc",
-    "../renderer/accessibility/annotations/ax_image_stopwords_unittest.cc",
     "../renderer/client_navigation_throttler_unittest.cc",
     "../renderer/content_security_policy_util_unittest.cc",
     "../renderer/lazy_shared_url_loader_factory_unittest.cc",
@@ -3075,7 +2522,6 @@ test("content_unittests") {
       "../browser/renderer_host/render_widget_host_view_mac_unittest.mm",
       "../browser/renderer_host/text_input_client_mac_unittest.mm",
       "../browser/sandbox_mac_unittest.mm",
-      "../browser/speech/tts_mac_unittest.mm",
       "../browser/web_contents/web_contents_view_mac_unittest.mm",
       "../browser/web_contents/web_drag_dest_mac_unittest.mm",
       "../browser/web_contents/web_drag_source_mac_unittest.mm",
@@ -3084,85 +2530,27 @@ test("content_unittests") {
     ]
   }
 
-  if (is_ios && target_platform == "iphoneos") {
-    sources += [
-      "../browser/date_time_chooser/ios/date_time_chooser_util_unittest.mm",
-      "../browser/renderer_host/ios_extended_text_input_traits_unittest.mm",
-      "../browser/renderer_host/render_widget_host_view_ios_uiview_unittest.mm",
-      "../browser/renderer_host/render_widget_host_view_ios_unittest.mm",
-    ]
-  }
-
-  if (is_fuchsia) {
-    sources += [ "../browser/renderer_host/media/fuchsia_media_codec_provider_impl_unittest.cc" ]
-
-    additional_manifest_fragments = [
-      "//build/config/fuchsia/test/fonts.shard.test-cml",
-
-      # TODO(crbug.com/40055105): Investigate removing the requirement
-      # for VmexResource.
-      "//build/config/fuchsia/test/mark_vmo_executable.shard.test-cml",
-      "//build/config/fuchsia/test/network.shard.test-cml",
-      "//build/config/fuchsia/test/platform_video_codecs.shard.test-cml",
-      "//build/config/fuchsia/test/present_view.shard.test-cml",
-      "//third_party/fuchsia-sdk/sdk/pkg/vulkan/client.shard.cml",
-    ]
-  }
-
-  if (is_android) {
-    sources += [
-      "../browser/accessibility/ax_style_data_unittest.cc",
-      "../browser/accessibility/browser_accessibility_android_unittest.cc",
-      "../browser/accessibility/text_formatting_metrics_android_unittest.cc",
-      "../browser/android/nfc_host_unittest.cc",
-      "../browser/display_cutout/display_cutout_host_impl_unittest.cc",
-      "../browser/display_cutout/safe_area_insets_host_impl_unittest.cc",
-      "../browser/navigation_transitions/blur_transition_animation_manager_unittest.cc",
-      "../browser/navigation_transitions/physics_model_unittest.cc",
-      "../browser/renderer_host/input/input_transfer_handler_android_unittest.cc",
-      "../browser/renderer_host/navigation_transitions/navigation_entry_screenshot_cache_unittest.cc",
-      "../browser/renderer_host/navigation_transitions/navigation_entry_screenshot_manager_unittest.cc",
-      "../browser/screen_orientation/screen_orientation_delegate_android_unittest.cc",
-      "../browser/web_contents/color_chooser_unittest.cc",
-      "../common/android/child_process_id_unittest.cc",
-      "../common/android/cpu_time_metrics_unittest.cc",
-      "../common/android/gin_java_bridge_value_unittest.cc",
-    ]
-  }
-
   if (enable_compute_pressure) {
     sources += [
       "../browser/compute_pressure/pressure_service_for_frame_unittest.cc",
       "../browser/compute_pressure/pressure_service_for_worker_unittest.cc",
-      "../browser/digital_credentials/cross_device_request_dispatcher_unittest.cc",
-      "../browser/digital_credentials/cross_device_transaction_impl_unittest.cc",
     ]
   }
 
-  if (!is_android && !is_ios) {
-    sources += [ "../browser/file_system_access/file_path_watcher/file_path_watcher_unittest.cc" ]
-  }
+  sources += [ "../browser/file_system_access/file_path_watcher/file_path_watcher_unittest.cc" ]
 
-  if (is_win) {
-    sources += [
-      "../browser/renderer_host/renderer_sandboxed_process_launcher_delegate_unittest.cc",
-      "../browser/service_host/utility_sandbox_delegate_unittest.cc",
-      "../browser/speech/tts_win_utils_unittest.cc",
-    ]
-  }
-
-  if (is_win || is_mac) {
+  if (is_mac) {
     sources += [ "../browser/media/system_media_controls/web_app_system_media_controls_manager_unittest.cc" ]
   }
 
-  if (is_win || is_mac || is_linux || is_chromeos) {
+  if (is_mac || is_linux) {
     sources += [
       "../browser/file_system_access/file_system_access_observer_observation_unittest.cc",
       "../browser/renderer_host/delegated_frame_host_unittest.cc",
     ]
   }
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [ "../child/sandboxed_process_thread_type_handler_unittest.cc" ]
   }
 
@@ -3170,7 +2558,7 @@ test("content_unittests") {
     sources += [ "../browser/accessibility/browser_accessibility_state_impl_auralinux_unittest.cc" ]
   }
 
-  if (is_android || is_linux || is_chromeos || is_mac || is_win || is_fuchsia) {
+  if (is_linux || is_mac) {
     data = [
       "$root_out_dir/content_shell.pak",
       "data/",
@@ -3178,24 +2566,12 @@ test("content_unittests") {
       "//media/test/data/",
     ]
   }
-  if (is_ios) {
-    bundle_deps = [
-      ":content_shell_pak_bundle_data",
-      ":content_test_bundle_data",
-      ":content_test_perfetto_bundle_data",
-      ":content_test_perfetto_chrome_bundle_data",
-      "//media/test:media_bundle_data",
-      "//testing/buildbot/filters:content_unittests_filters_bundle_data",
-    ]
-  }
 
-  if (!is_ios) {
-    sources += [
-      # Most ContentSettingsTypes are not registered on iOS so these
-      # tests cannot run.
-      "../browser/permissions/permission_service_impl_unittest.cc",
-    ]
-  }
+  sources += [
+    # Most ContentSettingsTypes are not registered on iOS so these
+    # tests cannot run.
+    "../browser/permissions/permission_service_impl_unittest.cc",
+  ]
 
   configs += [ "//build/config:precompiled_headers" ]
 
@@ -3215,7 +2591,6 @@ test("content_unittests") {
     "//base/test:test_support",
     "//build:android_buildflags",
     "//build:buildflag_header_h",
-    "//build:chromecast_buildflags",
     "//cc",
     "//cc:test_support",
     "//cc/mojom",
@@ -3226,7 +2601,6 @@ test("content_unittests") {
     "//components/network_session_configurator/browser",
     "//components/network_session_configurator/common",
     "//components/offline_pages/buildflags",
-    "//components/payments/mojom",
     "//components/performance_manager/public/mojom",
     "//components/performance_manager/scenario_api",
     "//components/performance_manager/scenario_api:test_support",
@@ -3266,7 +2640,6 @@ test("content_unittests") {
     "//content/common/memory_coordinator/mojom:test_interfaces",
     "//content/gpu",
     "//content/public/browser",
-    "//content/public/browser:proto",
     "//content/public/child",
     "//content/public/common",
     "//content/public/common:buildflags",
@@ -3275,11 +2648,6 @@ test("content_unittests") {
     "//content/services/devtools_media_encoding_service:tests",
     "//content/test:test_support",
     "//crypto",
-    "//device/bluetooth",
-    "//device/bluetooth:mocks",
-    "//device/gamepad",
-    "//device/gamepad:test_helpers",
-    "//device/gamepad/public/cpp:shared_with_blink",
     "//gin",
     "//gpu:test_support",
     "//gpu/ipc/common:test_support",
@@ -3371,38 +2739,20 @@ test("content_unittests") {
     "//url",
   ]
 
-  if (is_chromeos) {
-    sources += [
-      "//content/browser/direct_sockets/firewall_hole_delegate_unittest.cc",
-    ]
-    deps += [
-      "//chromeos/components/firewall_hole",
-      "//chromeos/dbus/permission_broker",
-    ]
-  }
-
-  if (enable_smart_card) {
-    sources +=
-        [ "../browser/smart_card/emulation/smart_card_emulation_unittest.cc" ]
-    deps += [ "//content/browser/smart_card/emulation" ]
-  }
-
   if (enable_nocompile_tests) {
     deps += [ ":content_nocompile_tests" ]
   }
 
   data_deps = [ "//testing/buildbot/filters:content_unittests_filters" ]
 
-  if (!is_ios) {
-    data_deps += [
-      "//third_party/perfetto/protos/perfetto/config:descriptor",
-      "//third_party/perfetto/protos/perfetto/config/chrome:scenario_descriptor",
-    ]
-    data += [
-      "$root_gen_dir/third_party/perfetto/protos/perfetto/config/chrome/scenario_config.descriptor",
-      "$root_gen_dir/third_party/perfetto/protos/perfetto/config/config.descriptor",
-    ]
-  }
+  data_deps += [
+    "//third_party/perfetto/protos/perfetto/config:descriptor",
+    "//third_party/perfetto/protos/perfetto/config/chrome:scenario_descriptor",
+  ]
+  data += [
+    "$root_gen_dir/third_party/perfetto/protos/perfetto/config/chrome/scenario_config.descriptor",
+    "$root_gen_dir/third_party/perfetto/protos/perfetto/config/config.descriptor",
+  ]
 
   if (is_mac) {
     data_deps += [ "//device/fido/strings:fido_test_strings" ]
@@ -3411,14 +2761,6 @@ test("content_unittests") {
   if (is_posix) {
     sources += [ "../browser/posix_file_descriptor_info_impl_unittest.cc" ]
     deps += [ "//services/tracing:test_utils" ]
-  }
-
-  if (is_linux || is_chromeos) {
-    deps += [ "//components/crash/content/browser/error_reporting" ]
-  }
-
-  if (is_fuchsia) {
-    deps += [ "//third_party/fuchsia-sdk/sdk/fidl/fuchsia.accessibility.semantics:fuchsia.accessibility.semantics_cpp" ]
   }
 
   if (enable_printing || enable_printing_tests) {
@@ -3451,78 +2793,40 @@ test("content_unittests") {
     if (is_mac) {
       sources += [ "../browser/media/capture/mouse_cursor_overlay_controller_mac_unittest.mm" ]
     }
-    if (is_mac || is_win) {
+    if (is_mac) {
       sources += [
         "../browser/media/capture/desktop_capture_util_mac_unittest.mm",
         "../browser/media/capture/pip_screen_capture_coordinator_impl_unittest.cc",
         "../browser/media/capture/pip_screen_capture_coordinator_proxy_impl_unittest.cc",
       ]
     }
-    if (!is_android && !is_ios) {
-      deps += [
-        "//content/common:buildflags",
-        "//third_party/libyuv",
-        "//third_party/webrtc_overrides:webrtc_component",
-      ]
-      sources += [
-        "../browser/media/captured_surface_controller_permission_manager_unittest.cc",
-        "../browser/media/captured_surface_controller_unittest.cc",
-      ]
-    }
+    deps += [
+      "//content/common:buildflags",
+      "//third_party/libyuv",
+      "//third_party/webrtc_overrides:webrtc_component",
+    ]
+    sources += [
+      "../browser/media/captured_surface_controller_permission_manager_unittest.cc",
+      "../browser/media/captured_surface_controller_unittest.cc",
+    ]
 
-    if (!is_ios) {
-      deps += [ "//media/capture:test_support" ]
-      sources += [
-        "../browser/media/capture/desktop_capture_device_unittest.cc",
-        "../browser/media/capture/desktop_capture_unittest.cc",
-      ]
-    }
-
-    if (is_android) {
-      sources +=
-          [ "../browser/media/capture/desktop_capturer_android_unittest.cc" ]
-    }
+    deps += [ "//media/capture:test_support" ]
+    sources += [
+      "../browser/media/capture/desktop_capture_device_unittest.cc",
+      "../browser/media/capture/desktop_capture_unittest.cc",
+    ]
   }
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     if (use_dbus) {
       deps += [ "//dbus:test_support" ]
     }
   }
 
   # Platforms with FontDataManager enabled
-  if (is_win || is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [ "../child/font_data/font_data_manager_unittest.cc" ]
     deps += [ "//components/services/font_data/public/mojom" ]
-  }
-  if (is_win) {
-    sources += [
-      "../browser/child_process_sandbox_support_win_unittest.cc",
-      "../browser/device_posture/device_posture_registry_watcher_win_unittest.cc",
-      "../browser/renderer_host/direct_manipulation_test_helper_win.cc",
-      "../browser/renderer_host/direct_manipulation_test_helper_win.h",
-      "../browser/renderer_host/direct_manipulation_win_unittest.cc",
-      "../browser/renderer_host/dwrite_font_proxy_impl_win_unittest.cc",
-      "../browser/screenlock_monitor/screenlock_monitor_device_source_win_unittest.cc",
-      "../child/dwrite_font_proxy/dwrite_font_proxy_win_unittest.cc",
-      "../child/dwrite_font_proxy/font_fallback_win_unittest.cc",
-      "../child/font_warmup_win_unittest.cc",
-    ]
-    deps += [
-      "//components/services/font_data/public/mojom",
-      "//components/stylus_handwriting/win",
-      "//sandbox/policy:sandbox_test_utils",
-      "//sandbox/win:sandbox",
-      "//third_party/blink/public/common",
-      "//third_party/blink/public/common:font_unique_name_table_proto",
-      "//third_party/iaccessible2",
-      "//third_party/microsoft_webauthn",
-      "//ui/base",
-    ]
-    libs = [
-      "dwrite.lib",
-      "wtsapi32.lib",
-    ]
   }
   if (is_mac) {
     deps += [
@@ -3543,109 +2847,28 @@ test("content_unittests") {
       "ScreenCaptureKit.framework",
     ]
   }
-  if (is_chromeos) {
-    sources += [ "../browser/handwriting/handwriting_recognition_service_impl_cros_unittest.cc" ]
-    deps += [
-      "//ash/constants",
-      "//chromeos/ash/components/audio",
-      "//chromeos/ash/components/dbus/audio",
-      "//chromeos/services/machine_learning/public/cpp:stub",
-      "//chromeos/services/machine_learning/public/mojom",
-    ]
-  }
-  if (is_android) {
-    sources += [
-      "../browser/android/android_overlay_provider_impl_unittest.cc",
-      "../browser/android/battery_metrics_unittest.cc",
-      "../browser/android/java/gin_java_method_invocation_helper_unittest.cc",
-      "../browser/android/java/java_type_unittest.cc",
-      "../browser/android/message_payload_unittest.cc",
-      "../browser/android/overscroll_controller_android_unittest.cc",
-      "../browser/font_unique_name_lookup/font_unique_name_lookup_android_unittest.cc",
-      "../browser/media/key_system_support_android_unittest.cc",
-      "../browser/renderer_host/render_widget_host_view_android_unittest.cc",
-      "../browser/sms/sms_provider_gms_unittest.cc",
-      "../browser/web_contents/web_contents_view_android_unittest.cc",
-      "../renderer/java/gin_java_bridge_value_converter_unittest.cc",
-    ]
 
-    deps += [
-      ":content_unittests_java",
-      ":content_unittests_jni_headers",
-      "//base:base_unittest_support_java",
-      "//cc/slim",
-      "//components/crash/android:anr_collector_java",
-      "//components/download/internal/common:internal_java",
-      "//content/browser:fontations_name_table_ffi",
-      "//content/public/android:content_java",
-      "//content/public/android:content_main_dex_jni",
-      "//content/public/android:jar_jni",
-      "//gin:v8_snapshot_assets",
-      "//gpu/command_buffer/service:android_texture_owner_test_support",
-      "//third_party/blink/public/common",
-      "//third_party/blink/public/common:font_unique_name_table_proto",
-      "//ui/android",
-      "//ui/android:test_support",
-      "//ui/android:ui_java_test_support",
-      "//ui/events:motionevent_jni_headers",
-    ]
-
-    if (enable_chrome_android_internal) {
-      data_deps += [ "//clank/build/bot/filters:content_unittests_filters" ]
-    }
-    defines += [ "APPCACHE_USE_SIMPLE_CACHE" ]
-  } else {
-    # Non-Android.
-    sources += [
-      "../browser/devtools/devtools_manager_unittest.cc",
-      "../browser/devtools/devtools_refcount_unittest.cc",
-      "../browser/devtools/protocol/webauthn_handler_unittest.cc",
-      "../browser/host_zoom_map_impl_unittest.cc",
-      "../browser/picture_in_picture/document_picture_in_picture_navigation_throttle_unittest.cc",
-      "../browser/picture_in_picture/document_picture_in_picture_window_controller_impl_unittest.cc",
-      "../browser/speech/network_speech_recognition_engine_impl_unittest.cc",
-      "../browser/speech/speech_recognizer_impl_unittest.cc",
-      "../browser/tracing/tracing_ui_unittest.cc",
-      "../web_test/renderer/test_runner_utils_unittest.cc",
-    ]
-    deps += [
-      "//components/speech",
-      "//content/web_test:test_support",
-      "//device/fido",
-      "//device/fido:cablev2_authenticator",
-      "//device/fido:cablev2_test_util",
-      "//device/fido:mocks",
-      "//media/mojo/mojom:web_speech_recognition",
-    ]
-
-    if (!is_fuchsia) {
-      sources += [
-        "../browser/speech/on_device_speech_recognition_engine_unittest.cc",
-        "../browser/speech/soda_speech_recognition_engine_impl_unittest.cc",
-        "../browser/speech/speech_recognition_dispatcher_host_unittest.cc",
-        "../browser/speech/speech_recognition_manager_impl_unittest.cc",
-      ]
-      deps += [
-        "//components/optimization_guide/core:ondevice",
-        "//components/soda:constants",
-        "//components/soda:utils",
-        "//media/mojo/mojom:speech_recognition",
-      ]
-    }
-  }
-
-  # Tests for platforms that support extensions. Linux requires udev.
-  if (enable_extensions_core && (!is_linux || use_udev)) {
-    sources += [ "../browser/service_worker/service_worker_usb_delegate_observer_unittest.cc" ]
-  }
+  # Non-Android.
+  sources += [
+    "../browser/devtools/devtools_manager_unittest.cc",
+    "../browser/devtools/devtools_refcount_unittest.cc",
+    "../browser/devtools/protocol/webauthn_handler_unittest.cc",
+    "../browser/host_zoom_map_impl_unittest.cc",
+    "../browser/picture_in_picture/document_picture_in_picture_navigation_throttle_unittest.cc",
+    "../browser/picture_in_picture/document_picture_in_picture_window_controller_impl_unittest.cc",
+    "../browser/tracing/tracing_ui_unittest.cc",
+    "../web_test/renderer/test_runner_utils_unittest.cc",
+  ]
+  deps += [
+    "//content/web_test:test_support",
+    "//device/fido",
+    "//device/fido:mocks",
+  ]
 
   # HID support is not available without udev.
-  is_linux_without_udev = (is_linux || is_chromeos) && !use_udev
-  if (!is_linux_without_udev && !is_android) {
+  is_linux_without_udev = is_linux && !use_udev
+  if (!is_linux_without_udev) {
     sources += [
-      "../browser/hid/hid_service_unittest.cc",
-      "../browser/service_worker/service_worker_hid_delegate_observer_unittest.cc",
-      "../browser/webauth/authenticator_impl_cable_unittest.cc",
       "../browser/webauth/authenticator_impl_pin_unittest.cc",
       "../browser/webauth/authenticator_impl_resident_key_unittest.cc",
       "../browser/webauth/authenticator_impl_unittest.cc",
@@ -3661,15 +2884,6 @@ test("content_unittests") {
       "//device/fido:mocks",
       "//device/fido:test_support",
     ]
-    if (is_chromeos) {
-      deps += [
-        "//chromeos/dbus/tpm_manager",
-        "//chromeos/dbus/u2f",
-      ]
-    }
-    if (is_ios && use_blink) {
-      deps += [ "//crypto:test_support" ]
-    }
   }
 
   if (use_aura) {
@@ -3715,29 +2929,11 @@ test("content_unittests") {
     deps += [ "//device/vr:vr_fakes" ]
   }
 
-  # TODO(crbug.com/1293538): Update to check is_cast_audio_only
-  if (is_castos || is_cast_android) {
-    deps += [ "//chromecast:chromecast_buildflags" ]
-  }
-
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }
 
-if (is_ios) {
-  bundle_data("content_shell_pak_bundle_data") {
-    testonly = true
-    public_deps = [ "//content/shell:pak" ]
-    sources = [ "$root_out_dir/content_shell.pak" ]
-    outputs = [ "{{bundle_resources_dir}}/content_shell.pak" ]
-  }
-
-  bundle_data_from_filelist("content_test_bundle_data") {
-    testonly = true
-    filelist_name = "content_test_bundle_data.filelist"
-  }
-}
 if (is_apple) {
   bundle_data("content_test_perfetto_bundle_data") {
     testonly = true
@@ -3791,30 +2987,6 @@ group("test_buildbucket_api_gpu_use_cases") {
   data_deps = [ "//testing:test_scripts_shared" ]
 }
 
-if (is_android) {
-  content_java_sources_needing_jni = [ "//content/public/android/javatests/src/org/chromium/content/browser/sms/SmsProviderFakes.java" ]
-
-  generate_jni("content_unittests_jni_headers") {
-    testonly = true
-    sources = content_java_sources_needing_jni
-  }
-
-  android_library("content_unittests_java") {
-    testonly = true
-    sources = content_java_sources_needing_jni
-    deps = [
-      "$google_play_services_package:google_play_services_auth_api_phone_java",
-      "$google_play_services_package:google_play_services_base_java",
-      "$google_play_services_package:google_play_services_basement_java",
-      "$google_play_services_package:google_play_services_tasks_java",
-      "//base:base_java",
-      "//content/public/android:content_java",
-      "//third_party/jni_zero:jni_zero_java",
-      "//ui/android:ui_full_java",
-    ]
-  }
-}
-
 group("gpu_pytype") {
   testonly = true
 
@@ -3842,16 +3014,4 @@ group("gpu_pytype") {
     ":telemetry_gpu_integration_test_support",
     "//testing:pytype_dependencies",
   ]
-}
-
-if (is_fuchsia) {
-  group("telemetry_gpu_integration_test_fuchsia") {
-    testonly = true
-    data = [ "//content/test/gpu/run_gpu_integration_test_fuchsia.py" ]
-    data_deps = [
-      "//content/test:fuchsia_telemetry_test_data",
-      "//content/test:telemetry_gpu_integration_test_support",
-      "//tools/perf/chrome_telemetry_build:telemetry_chrome_test",
-    ]
-  }
 }

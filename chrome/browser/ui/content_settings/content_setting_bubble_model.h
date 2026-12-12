@@ -27,7 +27,6 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/custom_handlers/protocol_handler.h"
 #include "net/base/schemeful_site.h"
-#include "services/device/public/cpp/geolocation/buildflags.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/image/image.h"
@@ -61,7 +60,6 @@ class Event;
 //       ContentSettingPopupBubbleModel              - popups
 //       ContentSettingFramebustBlockBubbleModel     - blocked frame busting
 //   ContentSettingMediaStreamBubbleModel        - media (camera and mic)
-//   ContentSettingSubresourceFilterBubbleModel  - filtered subresources
 //   ContentSettingDownloadsBubbleModel          - automatic downloads
 //   ContentSettingQuietRequestBubbleModel       - quiet ui prompts
 //   ContentSettingStorageAccessBubbleModel      - saa prompts
@@ -69,7 +67,6 @@ class Event;
 // Forward declaration necessary for downcasts.
 class ContentSettingSimpleBubbleModel;
 class ContentSettingMediaStreamBubbleModel;
-class ContentSettingSubresourceFilterBubbleModel;
 class ContentSettingDownloadsBubbleModel;
 class ContentSettingFramebustBlockBubbleModel;
 class ContentSettingQuietRequestBubbleModel;
@@ -184,9 +181,7 @@ class ContentSettingBubbleModel {
     std::u16string manage_text;
     std::u16string manage_tooltip;
     ManageTextStyle manage_text_style = ManageTextStyle::kButton;
-    bool show_learn_more = false;
     std::u16string done_button_text;
-    std::u16string cancel_button_text;
   };
 
   static const int kAllowButtonIndex;
@@ -216,9 +211,7 @@ class ContentSettingBubbleModel {
   virtual void OnCustomLinkClicked() {}
   virtual void OnManageButtonClicked() {}
   virtual void OnManageCheckboxChecked(bool is_checked) {}
-  virtual void OnLearnMoreClicked() {}
   virtual void OnDoneButtonClicked() {}
-  virtual void OnCancelButtonClicked() {}
   // Called by the view code when the bubble is closed.
   virtual void CommitChanges() {}
 
@@ -231,11 +224,6 @@ class ContentSettingBubbleModel {
 
   // Cast this bubble into ContentSettingMediaStreamBubbleModel if possible.
   virtual ContentSettingMediaStreamBubbleModel* AsMediaStreamBubbleModel();
-
-  // Cast this bubble into ContentSettingSubresourceFilterBubbleModel
-  // if possible.
-  virtual ContentSettingSubresourceFilterBubbleModel*
-  AsSubresourceFilterBubbleModel();
 
   // Cast this bubble into ContentSettingDownloadsBubbleModel if possible.
   virtual ContentSettingDownloadsBubbleModel* AsDownloadsBubbleModel();
@@ -295,14 +283,8 @@ class ContentSettingBubbleModel {
   void set_manage_text_style(ManageTextStyle manage_text_style) {
     bubble_content_.manage_text_style = manage_text_style;
   }
-  void set_show_learn_more(bool show_learn_more) {
-    bubble_content_.show_learn_more = show_learn_more;
-  }
   void set_done_button_text(const std::u16string& done_button_text) {
     bubble_content_.done_button_text = done_button_text;
-  }
-  void set_cancel_button_text(const std::u16string& cancel_button_text) {
-    bubble_content_.cancel_button_text = cancel_button_text;
   }
   void set_is_user_modifiable(bool is_user_modifiable) {
     bubble_content_.is_user_modifiable = is_user_modifiable;
@@ -469,39 +451,8 @@ class ContentSettingQuietRequestBubbleModel : public ContentSettingBubbleModel {
 
   // ContentSettingBubbleModel:
   void OnManageButtonClicked() override;
-  void OnLearnMoreClicked() override;
   void OnDoneButtonClicked() override;
-  void OnCancelButtonClicked() override;
   ContentSettingQuietRequestBubbleModel* AsQuietRequestBubbleModel() override;
-};
-
-// The model for the deceptive content bubble.
-class ContentSettingSubresourceFilterBubbleModel
-    : public ContentSettingBubbleModel {
- public:
-  ContentSettingSubresourceFilterBubbleModel(Delegate* delegate,
-                                             content::Page& page);
-
-  ContentSettingSubresourceFilterBubbleModel(
-      const ContentSettingSubresourceFilterBubbleModel&) = delete;
-  ContentSettingSubresourceFilterBubbleModel& operator=(
-      const ContentSettingSubresourceFilterBubbleModel&) = delete;
-
-  ~ContentSettingSubresourceFilterBubbleModel() override;
-
- private:
-  void SetMessage();
-  void SetTitle();
-  void SetManageText();
-
-  // ContentSettingBubbleModel:
-  void OnManageCheckboxChecked(bool is_checked) override;
-  ContentSettingSubresourceFilterBubbleModel* AsSubresourceFilterBubbleModel()
-      override;
-  void OnLearnMoreClicked() override;
-  void CommitChanges() override;
-
-  bool is_checked_ = false;
 };
 
 // The model for automatic downloads setting.
@@ -637,7 +588,6 @@ class ContentSettingNotificationsBubbleModel
 };
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 // The model for the blocked Framebust bubble.
 class ContentSettingFramebustBlockBubbleModel
     : public ContentSettingSingleRadioGroup,
@@ -668,6 +618,5 @@ class ContentSettingFramebustBlockBubbleModel
                           blocked_content::UrlListManager::Observer>
       url_list_observation_{this};
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #endif  // CHROME_BROWSER_UI_CONTENT_SETTINGS_CONTENT_SETTING_BUBBLE_MODEL_H_

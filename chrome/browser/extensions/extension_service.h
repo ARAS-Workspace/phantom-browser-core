@@ -21,12 +21,8 @@
 #include "base/scoped_observation.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/extensions/extension_management.h"
-#include "chrome/browser/extensions/extension_telemetry_service_verdict_handler.h"
 #include "chrome/browser/extensions/forced_extensions/force_installed_metrics.h"
 #include "chrome/browser/extensions/forced_extensions/force_installed_tracker.h"
-#include "chrome/browser/extensions/omaha_attributes_handler.h"
-#include "chrome/browser/extensions/safe_browsing_verdict_handler.h"
-#include "chrome/browser/policy/cloud/extension_install_policy_service.h"
 #include "chrome/browser/profiles/profile_manager_observer.h"
 #include "chrome/browser/upgrade_detector/upgrade_observer.h"
 #include "components/sync/model/string_ordinal.h"
@@ -34,7 +30,6 @@
 #include "content/public/browser/render_process_host_creation_observer.h"
 #include "extensions/browser/blocklist.h"
 #include "extensions/browser/crx_file_info.h"
-#include "extensions/browser/cws_info_service.h"
 #include "extensions/browser/delayed_install_manager.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_host_registry.h"
@@ -50,7 +45,6 @@
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
-class BlocklistedExtensionSyncServiceTest;
 class Profile;
 class ProfileManager;
 
@@ -59,16 +53,12 @@ class CommandLine;
 class OneShotEvent;
 }  // namespace base
 
-FORWARD_DECLARE_TEST(BlocklistedExtensionSyncServiceTest,
-                     SyncBlocklistedExtension);
-
 namespace extensions {
 class ChromeExtensionRegistrarDelegate;
 class ComponentLoader;
 class CorruptedExtensionReinstaller;
 class DelayedInstallManager;
 class ExtensionActionStorageManager;
-class ExtensionAllowlist;
 class ExtensionErrorController;
 class ExtensionRegistry;
 class ExtensionSystem;
@@ -122,9 +112,7 @@ class ExtensionService : public ExtensionServiceInterface,
                          public content::RenderProcessHostCreationObserver,
                          public content::RenderProcessHostObserver,
                          public Blocklist::Observer,
-                         public CWSInfoService::Observer,
                          public ExtensionManagement::Observer,
-                         public policy::ExtensionInstallPolicyService::Observer,
                          public UpgradeObserver,
                          public ExtensionHostRegistry::Observer,
                          public ProfileManagerObserver {
@@ -160,24 +148,12 @@ class ExtensionService : public ExtensionServiceInterface,
   // ExtensionManagement::Observer implementation:
   void OnExtensionManagementSettingsChanged() override;
 
-  // policy::ExtensionInstallPolicyService::Observer implementation:
-  void OnExtensionInstallPolicyUpdated() override;
-
   // Initialize and start all installed extensions.
   void Init();
 
   // Called when the associated Profile is going to be destroyed, as part of
   // KeyedService two-phase shutdown.
   void Shutdown();
-
-  // Performs action based on Omaha attributes for the extension.
-  void PerformActionBasedOnOmahaAttributes(const std::string& extension_id,
-                                           const base::DictValue& attributes);
-
-  // Performs action based on verdicts received from the Extension Telemetry
-  // server. Currently, these verdicts are limited to off-store extensions.
-  void PerformActionBasedOnExtensionTelemetryServiceVerdicts(
-      const Blocklist::BlocklistStateMap& blocklist_state_map);
 
   // Disable non-default and non-managed extensions with ids not in
   // `except_ids`. Default extensions are those from the Web Store with
@@ -205,10 +181,6 @@ class ExtensionService : public ExtensionServiceInterface,
   ForceInstalledTracker* force_installed_tracker() {
     return &force_installed_tracker_;
   }
-
-  // TODO(crbug.com/404941806): Delete this method and use the KeyedService
-  // directly.
-  ExtensionAllowlist* allowlist() { return allowlist_; }
 
   //////////////////////////////////////////////////////////////////////////////
   // For Testing
@@ -260,9 +232,6 @@ class ExtensionService : public ExtensionServiceInterface,
  private:
   // Loads extensions specified via a command line flag/switch.
   void LoadExtensionsFromCommandLineFlag(const char* switch_name);
-#if BUILDFLAG(IS_CHROMEOS)
-  void LoadSigninProfileTestExtension(const std::string& path);
-#endif
 
   // ExtensionHostRegistry::Observer:
   void OnExtensionHostRenderProcessGone(
@@ -277,9 +246,6 @@ class ExtensionService : public ExtensionServiceInterface,
 
   // Blocklist::Observer implementation.
   void OnBlocklistUpdated() override;
-
-  // CWSInfoService::Observer implementation.
-  void OnCWSInfoChanged() override;
 
   // UpgradeObserver implementation.
   void OnUpgradeRecommended() override;
@@ -333,8 +299,6 @@ class ExtensionService : public ExtensionServiceInterface,
   // Blocklist for the owning profile.
   raw_ptr<Blocklist> blocklist_ = nullptr;
 
-  raw_ptr<ExtensionAllowlist> allowlist_ = nullptr;
-
   // Sets of enabled/disabled/terminated/blocklisted extensions. Not owned.
   raw_ptr<ExtensionRegistry> registry_ = nullptr;
 
@@ -383,16 +347,6 @@ class ExtensionService : public ExtensionServiceInterface,
   // Helper to register and unregister extensions.
   raw_ptr<ExtensionRegistrar> extension_registrar_ = nullptr;
 
-  // Needs `extension_registrar_` during construction.
-  SafeBrowsingVerdictHandler safe_browsing_verdict_handler_;
-
-  // Needs `extension_registrar_` during construction.
-  ExtensionTelemetryServiceVerdictHandler
-      extension_telemetry_service_verdict_handler_;
-
-  // Needs `extension_registrar_` during construction.
-  OmahaAttributesHandler omaha_attributes_handler_;
-
   // Tracker of enterprise policy forced installation.
   ForceInstalledTracker force_installed_tracker_;
 
@@ -409,13 +363,6 @@ class ExtensionService : public ExtensionServiceInterface,
                           ExtensionHostRegistry::Observer>
       host_registry_observation_{this};
 
-  base::ScopedObservation<CWSInfoService, CWSInfoService::Observer>
-      cws_info_service_observation_{this};
-
-  base::ScopedObservation<policy::ExtensionInstallPolicyService,
-                          policy::ExtensionInstallPolicyService::Observer>
-      extension_install_policy_observation_{this};
-
   raw_ptr<DelayedInstallManager> delayed_install_manager_;
 
   PrefChangeRegistrar pref_change_registrar_;
@@ -424,54 +371,8 @@ class ExtensionService : public ExtensionServiceInterface,
 
   FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest,
                            DestroyingProfileClearsExtensions);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest, SetUnsetBlocklistInPrefs);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest, NoUnsetBlocklistInPrefs);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest,
-                           BlocklistedExtensionWillNotInstall);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest,
-                           UnloadBlocklistedExtensionPolicy);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest,
-                           WillNotLoadBlocklistedExtensionsFromDirectory);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest, ReloadBlocklistedExtension);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest, RemoveExtensionFromBlocklist);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest, BlocklistedInPrefsFromStartup);
   FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest,
                            ManagementPolicyProhibitsEnableOnInstalled);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest,
-                           BlockAndUnblockBlocklistedExtension);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionServiceTest,
-                           CanAddDisableReasonToBlocklistedExtension);
-  FRIEND_TEST_ALL_PREFIXES(::BlocklistedExtensionSyncServiceTest,
-                           SyncBlocklistedExtension);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionAllowlistUnitTest,
-                           ExtensionsNotAllowlistedThenBlocklisted);
-  FRIEND_TEST_ALL_PREFIXES(ExtensionAllowlistUnitTest,
-                           ExtensionsBlocklistedThenNotAllowlisted);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           GreylistedExtensionDisabled);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           GreylistDontEnableManuallyDisabled);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           GreylistUnknownDontChange);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           UnblocklistedExtensionStillGreylisted);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           GreylistedExtensionDoesNotDisableAgain);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           GreylistedExtensionDisableAgainIfReAdded);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           DisableExtensionForDifferentGreylistState);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           DisableExtensionWhenSwitchingBetweenGreylistStates);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           AcknowledgedStateBackFilled);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           ExtensionUninstalledWhenBlocklisted);
-  FRIEND_TEST_ALL_PREFIXES(SafeBrowsingVerdictHandlerUnitTest,
-                           ExtensionUninstalledWhenBlocklistFetching);
-  friend class ::BlocklistedExtensionSyncServiceTest;
-  friend class SafeBrowsingVerdictHandlerUnitTest;
-  friend class BlocklistStatesInteractionUnitTest;
 };
 
 }  // namespace extensions

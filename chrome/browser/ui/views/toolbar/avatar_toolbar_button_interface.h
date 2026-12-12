@@ -87,29 +87,14 @@ class AvatarToolbarButtonInterface {
   // Attempts showing the In-Product-Help for profile Switching.
   virtual void MaybeShowProfileSwitchIPH() = 0;
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  // Attempts showing the In-Product-Help when a supervised user signs-in in a
-  // profile.
-  virtual void MaybeShowSupervisedUserSignInIPH() = 0;
-
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Attempts showing the In-Product-Help listing benefits for signed-in users
   // after the sync-to-signin migration.
   virtual void MaybeShowSignInBenefitsIPH() = 0;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   // Clears the active state (makes it inactive).
   virtual void ClearActiveStateForTesting() = 0;
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  // WARNING: Do not use this method to test the Promo flows. Only used when
-  // necessary to bypass resetting the profile - e.g. when attempting to reach
-  // the limit counts.
-  virtual void ForceShowingPromoForTesting() = 0;
-
-  // Returns whether the delay timer was running or not.
-  // Stops the timer if it is running.
-  virtual bool GetStateAndFireSignedOutTriggerDelayTimerForTesting() = 0;
-#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
   // Can be used in tests to reduce or remove the delay before showing the IPH.
   [[nodiscard]] static base::AutoReset<base::TimeDelta>

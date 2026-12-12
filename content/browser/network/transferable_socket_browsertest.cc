@@ -32,40 +32,22 @@
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "services/network/public/mojom/network_service_test.mojom.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif
-
 namespace content {
 namespace {
 
 class TransferableSocketBrowserTest : public ContentBrowserTest {
  public:
   TransferableSocketBrowserTest() {
-#if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_FUCHSIA)
+#if !BUILDFLAG(IS_MAC)
       // Network Service Sandboxing is unconditionally enabled on these
       // platforms.
       scoped_feature_list_.InitAndEnableFeature(
           sandbox::policy::features::kNetworkServiceSandbox);
-#endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_FUCHSIA)
+#endif  // !BUILDFLAG(IS_MAC)
       ForceOutOfProcessNetworkService();
   }
 
   void SetUp() override {
-#if BUILDFLAG(IS_WIN)
-    if (!sandbox::policy::features::IsNetworkSandboxSupported()) {
-      // On *some* Windows, sandboxing cannot be enabled. We skip all the tests
-      // on such platforms.
-      GTEST_SKIP();
-    }
-#elif BUILDFLAG(IS_ANDROID)
-    if (base::android::android_info::sdk_int() <
-        base::android::android_info::SdkVersion::SDK_VERSION_R) {
-      // Android below R does not support transfer of sockets.
-      GTEST_SKIP();
-    }
-#endif
-
     // These assertions need to precede ContentBrowserTest::SetUp to prevent the
     // test body from running when one of the assertions fails.
     ASSERT_TRUE(IsOutOfProcessNetworkService());
@@ -129,21 +111,6 @@ IN_PROC_BROWSER_TEST_F(TransferableSocketBrowserTest, TransferSocket) {
       }));
   connect_run_loop.Run();
   socket->DetachFromThread();
-#if BUILDFLAG(IS_WIN)
-  // Obtain the running process id of the network service, as this is needed to
-  // duplicate the socket on Windows only.
-  auto processes = ServiceProcessHost::GetRunningProcessInfo();
-  base::Process network_process;
-  for (const auto& process : processes) {
-    if (process.IsService<network::mojom::NetworkService>()) {
-      ASSERT_FALSE(network_process.IsValid());
-      network_process = process.GetProcess().Duplicate();
-    }
-  }
-  ASSERT_TRUE(network_process.IsValid());
-  network::TransferableSocket transferable(
-      socket->ReleaseSocketDescriptorForTesting(), network_process.Pid());
-#else
   base::test::TestFuture<net::SocketDescriptor> socket_descriptor;
   GetIOThreadTaskRunner({})->PostTaskAndReplyWithResult(
       FROM_HERE, base::BindLambdaForTesting([&]() {
@@ -151,7 +118,6 @@ IN_PROC_BROWSER_TEST_F(TransferableSocketBrowserTest, TransferSocket) {
       }),
       socket_descriptor.GetCallback());
   network::TransferableSocket transferable(socket_descriptor.Get());
-#endif
 
   {
     base::RunLoop network_service_runloop;

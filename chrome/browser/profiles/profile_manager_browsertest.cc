@@ -26,7 +26,6 @@
 #include "chrome/browser/apps/platform_apps/shortcut_manager.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
-#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "chrome/browser/policy/policy_test_utils.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -52,27 +51,13 @@
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
-#include "components/password_manager/core/browser/password_form.h"
-#include "components/password_manager/core/browser/password_store/password_form_converters.h"
-#include "components/password_manager/core/browser/password_store/password_store_consumer.h"
-#include "components/password_manager/core/browser/password_store/password_store_interface.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
-#include "components/supervised_user/core/common/pref_names.h"
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "base/path_service.h"
-#include "chrome/common/chrome_paths.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
-#include "testing/gtest/include/gtest/gtest.h"
-#endif
 
 namespace {
 
@@ -195,59 +180,10 @@ class ProfileRemovalObserver : public ProfileAttributesStorage::Observer {
   std::string last_used_profile_name_;
 };
 
-// The class serves to retrieve passwords from PasswordStore asynchronously. It
-// used by ProfileManagerBrowserTest.DeletePasswords on some platforms.
-class PasswordStoreConsumerVerifier
-    : public password_manager::PasswordStoreConsumer {
- public:
-  void OnGetPasswordStoreResultsOrErrorFrom(
-      password_manager::PasswordStoreInterface* store,
-      password_manager::LoginsResultOrError results_or_error) override {
-    if (std::holds_alternative<password_manager::PasswordStoreBackendError>(
-            results_or_error)) {
-      ADD_FAILURE() << "Error from password store";
-      password_entries_ = std::vector<password_manager::PasswordForm>();
-    } else {
-      password_entries_ = password_manager::ToPasswordForms(
-          std::get<password_manager::LoginsResult>(
-              std::move(results_or_error)));
-    }
-    run_loop_.Quit();
-  }
-
-  void Wait() {
-    run_loop_.Run();
-  }
-
-  const std::vector<password_manager::PasswordForm>& GetPasswords() const {
-    return password_entries_;
-  }
-
-  base::WeakPtr<password_manager::PasswordStoreConsumer> GetWeakPtr() {
-    return weak_ptr_factory_.GetWeakPtr();
-  }
-
- private:
-  base::RunLoop run_loop_;
-  std::vector<password_manager::PasswordForm> password_entries_;
-  base::WeakPtrFactory<PasswordStoreConsumerVerifier> weak_ptr_factory_{this};
-};
-
 base::FilePath GetFirstNonSigninProfile(ProfileAttributesStorage* storage) {
   std::vector<ProfileAttributesEntry*> entries =
       storage->GetAllProfilesAttributesSortedByNameWithCheck();
-#if BUILDFLAG(IS_CHROMEOS)
-  for (ProfileAttributesEntry* entry : entries) {
-    base::FilePath profile_path = entry->GetPath();
-    std::string base_name = profile_path.BaseName().value();
-    if (base_name != ash::kSigninBrowserContextBaseName) {
-      return profile_path;
-    }
-  }
-  return base::FilePath();
-#else
   return entries.front()->GetPath();
-#endif
 }
 
 }  // namespace
@@ -258,19 +194,10 @@ base::FilePath GetFirstNonSigninProfile(ProfileAttributesStorage* storage) {
 class ProfileManagerBrowserTestBase : public InProcessBrowserTest {
  protected:
   void SetUp() override {
-    // Shortcut deletion delays tests shutdown on Win-7 and results in time out.
-    // See crbug.com/40686320.
-#if BUILDFLAG(IS_WIN)
-    AppShortcutManager::SuppressShortcutsForTesting();
-#endif
     InProcessBrowserTest::SetUp();
   }
   void SetUpCommandLine(base::CommandLine* command_line) override {
     InProcessBrowserTest::SetUpCommandLine(command_line);
-#if BUILDFLAG(IS_CHROMEOS)
-    command_line->AppendSwitch(
-        ash::switches::kIgnoreUserProfileMappingForTests);
-#endif
   }
 };
 
@@ -291,9 +218,6 @@ class ProfileManagerBrowserTest : public ProfileManagerBrowserTestBase,
  private:
   base::test::ScopedFeatureList feature_list_;
 };
-
-// CrOS multi-profiles implementation is too different for these tests.
-#if !BUILDFLAG(IS_CHROMEOS)
 
 // TODO(crbug.com/40818380): Test failed on Mac.
 #if BUILDFLAG(IS_MAC)
@@ -405,7 +329,7 @@ IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, DeleteCurrentProfile) {
 }
 
 // Test is flaky. https://crbug.com/40180805
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_DeleteAllProfiles DISABLED_DeleteAllProfiles
 #else
 #define MAYBE_DeleteAllProfiles DeleteAllProfiles
@@ -452,8 +376,6 @@ IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, MAYBE_DeleteAllProfiles) {
   EXPECT_EQ(new_profile_path, last_used->GetPath());
 }
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, ProfileFromProfileKey) {
   ProfileManager* profile_manager = g_browser_process->profile_manager();
   Profile* profile1 = browser()->GetProfile();
@@ -496,37 +418,6 @@ IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, ProfileFromProfileKey) {
             profile_manager->GetProfileFromProfileKey(otr_2b->GetProfileKey()));
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-
-class ProfileManagerCrOSBrowserTest : public ProfileManagerBrowserTest {
- protected:
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    // Use a user hash other than the default
-    // ash::BrowserContextHelper::kTestUserBrowserContextDirName so that
-    // the prefix case is tested.
-    command_line->AppendSwitchASCII(ash::switches::kLoginProfile,
-                                    "test-user-hash");
-  }
-};
-
-IN_PROC_BROWSER_TEST_P(ProfileManagerCrOSBrowserTest, GetLastUsedProfile) {
-  // Make sure that last used profile is correct.
-  Profile* last_used_profile = ProfileManager::GetLastUsedProfile();
-  EXPECT_TRUE(last_used_profile != nullptr);
-
-  base::FilePath profile_path;
-  base::PathService::Get(chrome::DIR_USER_DATA, &profile_path);
-
-  profile_path = profile_path.Append(
-      ash::BrowserContextHelper::GetUserBrowserContextDirName(
-          "test-user-hash"));
-  EXPECT_EQ(profile_path.value(), last_used_profile->GetPath().value());
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-// ChromeOS doesn't support multiple profiles.
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, CreateProfileWithCallback) {
   ProfileManager* profile_manager = g_browser_process->profile_manager();
 
@@ -542,7 +433,6 @@ IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, CreateProfileWithCallback) {
   run_loop.Run();
   EXPECT_EQ(profile_manager->GetNumberOfProfiles(), 2U);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, SwitchToProfile) {
   // If multiprofile mode is not enabled, you can't switch between profiles.
@@ -737,48 +627,6 @@ IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, EphemeralProfile) {
   }
 }
 
-// The test makes sense on those platforms where the keychain exists.
-#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, DeletePasswords) {
-  Profile* profile = browser()->GetProfile();
-  ASSERT_TRUE(profile);
-
-  password_manager::PasswordForm form;
-  form.scheme = password_manager::PasswordForm::Scheme::kHtml;
-  form.url = GURL("http://accounts.google.com/LoginAuth");
-  form.signon_realm = "http://accounts.google.com/";
-  form.username_value = u"my_username";
-  form.password_value = u"my_password";
-  form.blocked_by_user = false;
-
-  scoped_refptr<password_manager::PasswordStoreInterface> password_store =
-      ProfilePasswordStoreFactory::GetForProfile(
-          profile, ServiceAccessType::EXPLICIT_ACCESS)
-          .get();
-  ASSERT_TRUE(password_store.get());
-
-  password_store->AddLogin(password_manager::FromPasswordForm(form));
-  PasswordStoreConsumerVerifier verify_add;
-  password_store->GetAutofillableLogins(verify_add.GetWeakPtr());
-  verify_add.Wait();
-  EXPECT_EQ(1u, verify_add.GetPasswords().size());
-
-  MultipleProfileDeletionObserver profile_deletion_observer(1U);
-  g_browser_process->profile_manager()
-      ->GetDeleteProfileHelper()
-      .MaybeScheduleProfileForDeletion(
-          profile->GetPath(), base::DoNothing(),
-          ProfileMetrics::DELETE_PROFILE_USER_MANAGER);
-  // run_loop.Run();
-  profile_deletion_observer.Wait();
-
-  PasswordStoreConsumerVerifier verify_delete;
-  password_store->GetAutofillableLogins(verify_delete.GetWeakPtr());
-  verify_delete.Wait();
-  EXPECT_EQ(0u, verify_delete.GetPasswords().size());
-}
-#endif  // !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_CHROMEOS)
-
 // Tests Profile::HasOffTheRecordProfile, Profile::IsValidProfile and the
 // profile counts in ProfileManager with respect to the creation and destruction
 // of incognito profiles.
@@ -827,21 +675,9 @@ IN_PROC_BROWSER_TEST_P(ProfileManagerBrowserTest, IncognitoProfile) {
                    .empty());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-INSTANTIATE_TEST_SUITE_P(DestroyProfileOnBrowserClose,
-                         ProfileManagerBrowserTest,
-                         testing::Values(false));
-
-INSTANTIATE_TEST_SUITE_P(DestroyProfileOnBrowserClose,
-                         ProfileManagerCrOSBrowserTest,
-                         testing::Bool());
-#else
 INSTANTIATE_TEST_SUITE_P(DestroyProfileOnBrowserClose,
                          ProfileManagerBrowserTest,
                          testing::Bool());
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_CHROMEOS)
 
 const base::FilePath::CharType kNonAsciiProfileDir[] =
     FILE_PATH_LITERAL("\u0645\u0635\u0631");
@@ -872,9 +708,6 @@ IN_PROC_BROWSER_TEST_F(ProfileManagerNonAsciiBrowserTest,
               ::testing::UnorderedElementsAreArray(expected_paths));
 }
 
-#endif  //! BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 // Browser object only exists on Desktop platforms and multi-profiles are
 // supported.
 
@@ -1244,4 +1077,3 @@ IN_PROC_BROWSER_TEST_F(ProfileManagerDestroyProfileBrowserTest,
   EXPECT_EQ(2u, storage.GetNumberOfProfiles());
   EXPECT_TRUE(base::PathExists(dest_path1));
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)

@@ -20,10 +20,6 @@ dictionary Language {
   // Whether this language can be used for spell checking. Defaults to false.
   boolean supportsSpellcheck;
 
-  // Whether this language has translations for the current target language.
-  // Defaults to false.
-  boolean supportsTranslate;
-
   // Whether this language is prohibited as a UI locale (not in the list of
   // the 'AllowedLanguages' policy). Defaults to false.
   boolean isProhibitedLanguage;
@@ -131,24 +127,8 @@ interface LanguageSettingsPrivate {
   // Disables a language, removing it from the Accept-Language list.
   static undefined disableLanguage(DOMString languageCode);
 
-  // Enables or disables translation for a given language.
-  static undefined setEnableTranslationForLanguage(DOMString languageCode,
-                                                   boolean enable);
-
   // Moves a language inside the language list.
   static undefined moveLanguage(DOMString languageCode, MoveType moveType);
-
-  // Gets languages that should always be automatically translated.
-  // |PromiseValue|: languageCodes
-  static Promise<sequence<DOMString>> getAlwaysTranslateLanguages();
-
-  // Sets whether a given language should always be automatically translated.
-  static undefined setLanguageAlwaysTranslateState(DOMString languageCode,
-                                                   boolean alwaysTranslate);
-
-  // Gets languages that should never be offered to translate.
-  // |PromiseValue|: languageCodes
-  static Promise<sequence<DOMString>> getNeverTranslateLanguages();
 
   // Gets the current status of the chosen spell check dictionaries.
   // |PromiseValue|: status
@@ -164,13 +144,6 @@ interface LanguageSettingsPrivate {
 
   // Removes a word from the custom dictionary.
   static undefined removeSpellcheckWord(DOMString word);
-
-  // Gets the translate target language (in most cases, the display locale).
-  // |PromiseValue|: languageCode
-  static Promise<DOMString> getTranslateTargetLanguage();
-
-  // Sets the translate target language given a language code.
-  static undefined setTranslateTargetLanguage(DOMString languageCode);
 
   // Gets all supported input methods, including third-party IMEs.
   // Chrome OS only.

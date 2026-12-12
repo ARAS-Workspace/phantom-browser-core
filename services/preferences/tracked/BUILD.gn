@@ -33,13 +33,7 @@ source_set("tracked") {
     "tracked_split_preference.h",
   ]
 
-  if (is_win) {
-    sources += [
-      "device_id_win.cc",
-      "registry_hash_store_contents_win.cc",
-      "registry_hash_store_contents_win.h",
-    ]
-  } else if (is_mac) {
+  if (is_mac) {
     sources += [ "device_id_mac.cc" ]
   } else {
     sources += [ "device_id_stub.cc" ]
@@ -63,7 +57,6 @@ source_set("tracked") {
     "//components/os_crypt/async/common",
     "//components/pref_registry",
     "//components/prefs",
-    "//components/safe_browsing/core/common:features",
     "//crypto",
   ]
 
@@ -83,10 +76,6 @@ source_set("unit_tests") {
     "tracked_preferences_migration_unittest.cc",
   ]
 
-  if (is_win) {
-    sources += [ "registry_hash_store_contents_win_unittest.cc" ]
-  }
-
   deps = [
     ":tracked",
     "//base",
@@ -94,7 +83,6 @@ source_set("unit_tests") {
     "//components/os_crypt/async/browser:test_support",
     "//components/os_crypt/async/common",
     "//components/prefs:test_support",
-    "//components/safe_browsing/core/common:features",
     "//components/sync_preferences:test_support",
     "//crypto",
     "//services/preferences/public/cpp/tracked:test_support",

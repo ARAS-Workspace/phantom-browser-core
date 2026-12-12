@@ -16,10 +16,6 @@ class WindowTreeHost;
 
 namespace test {
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
-ui_controls::UIControlsAura* CreateUIControlsAura(WindowTreeHost* host);
-#endif
-
 }  // namespace test
 }  // namespace aura
 

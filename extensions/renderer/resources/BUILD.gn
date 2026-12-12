@@ -16,13 +16,11 @@ grit("extensions_renderer_resources") {
     "//ui/webui/resources/images/select.png",
     "extension.css",
   ]
-  if (!is_android) {
-    inputs += [
-      "//ui/webui/resources/images/2x/check.png",
-      "//ui/webui/resources/images/2x/disabled_select.png",
-      "//ui/webui/resources/images/2x/select.png",
-    ]
-  }
+  inputs += [
+    "//ui/webui/resources/images/2x/check.png",
+    "//ui/webui/resources/images/2x/disabled_select.png",
+    "//ui/webui/resources/images/2x/select.png",
+  ]
   outputs = [
     "grit/extensions_renderer_resources.h",
     "extensions_renderer_resources.pak",
@@ -48,7 +46,6 @@ generate_grd("build_grdp") {
     "declarative_webrequest_custom_bindings.js",
     "entry_id_manager.js",
     "extension_fonts.css",
-    "feedback_private_custom_bindings.js",
     "file_entry_binding_util.js",
     "file_system_custom_bindings.js",
     "greasemonkey_api.js",
@@ -89,14 +86,6 @@ generate_grd("build_grdp") {
     "utils.js",
     "web_request_event.js",
   ]
-
-  if (is_chromeos) {
-    input_files += [
-      "guest_view/app_view/app_view_deny.js",
-      "guest_view/app_view/app_view_element.js",
-      "guest_view/app_view/app_view.js",
-    ]
-  }
 }
 
 generate_grd("build_mojo_grdp") {

@@ -61,20 +61,14 @@
 #include "ui/base/resource/resource_scale_factor.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "components/webapps/isolated_web_apps/scheme.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include <fcntl.h>
 #include "sandbox/linux/services/credentials.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/constants.h"
@@ -92,10 +86,6 @@
 #if BUILDFLAG(ENABLE_CDM_HOST_VERIFICATION)
 #include "chrome/common/media/cdm_host_file_path.h"
 #endif
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/common/media/chrome_media_drm_bridge_client.h"
 #endif
 
 namespace {
@@ -188,45 +178,29 @@ static const char* const kChromeStandardURLSchemes[] = {
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     extensions::kExtensionScheme,
 #endif
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     webapps::kIsolatedAppScheme,
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
-    chrome::kChromeNativeScheme,        chrome::kChromeSearchScheme,
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    chrome::kChromeNativeScheme,
     dom_distiller::kDomDistillerScheme,
-#if BUILDFLAG(IS_ANDROID)
-    content::kAndroidAppScheme,
-#endif
 };
 
 void ChromeContentClient::AddAdditionalSchemes(Schemes* schemes) {
   for (auto* standard_scheme : kChromeStandardURLSchemes)
     schemes->standard_schemes.push_back(standard_scheme);
 
-#if BUILDFLAG(IS_ANDROID)
-  schemes->referrer_schemes.push_back(content::kAndroidAppScheme);
-  schemes->referrer_schemes.push_back(dom_distiller::kDomDistillerScheme);
-#endif
-
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   schemes->extension_schemes.push_back(extensions::kExtensionScheme);
 #endif
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   schemes->isolated_app_schemes.push_back(webapps::kIsolatedAppScheme);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   schemes->savable_schemes.push_back(extensions::kExtensionScheme);
 #endif
-  schemes->savable_schemes.push_back(chrome::kChromeSearchScheme);
   schemes->savable_schemes.push_back(dom_distiller::kDomDistillerScheme);
-
-  // chrome-search: resources shouldn't trigger insecure content warnings.
-  schemes->secure_schemes.push_back(chrome::kChromeSearchScheme);
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   // Treat extensions as secure because communication with them is entirely in
@@ -255,29 +229,12 @@ void ChromeContentClient::AddAdditionalSchemes(Schemes* schemes) {
   schemes->csp_bypassing_schemes.push_back(extensions::kExtensionScheme);
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-  schemes->predefined_handler_schemes.emplace_back(
-      url::kMailToScheme, chrome::kChromeOSDefaultMailtoHandler);
-  schemes->predefined_handler_schemes.emplace_back(
-      url::kWebcalScheme, chrome::kChromeOSDefaultWebcalHandler);
-#endif
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   schemes->secure_schemes.push_back(webapps::kIsolatedAppScheme);
   schemes->cors_enabled_schemes.push_back(webapps::kIsolatedAppScheme);
   schemes->service_worker_schemes.push_back(webapps::kIsolatedAppScheme);
   url::AddWebStorageScheme(webapps::kIsolatedAppScheme);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-  schemes->local_schemes.push_back(content::kExternalFileScheme);
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-  schemes->local_schemes.push_back(url::kContentScheme);
-#endif
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 }
 
 std::u16string ChromeContentClient::GetLocalizedString(int message_id) {
@@ -332,12 +289,6 @@ blink::OriginTrialPolicy* ChromeContentClient::GetOriginTrialPolicy() {
         std::make_unique<embedder_support::OriginTrialPolicyImpl>();
   return origin_trial_policy_.get();
 }
-
-#if BUILDFLAG(IS_ANDROID)
-media::MediaDrmBridgeClient* ChromeContentClient::GetMediaDrmBridgeClient() {
-  return new ChromeMediaDrmBridgeClient();
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 void ChromeContentClient::ExposeInterfacesToBrowser(
     scoped_refptr<base::SequencedTaskRunner> io_task_runner,

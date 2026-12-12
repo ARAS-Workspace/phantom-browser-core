@@ -4,32 +4,16 @@
 
 #include "chrome/browser/ui/download/download_bubble_row_view_info.h"
 
-#include "chrome/browser/download/download_ui_safe_browsing_util.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager_factory.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/download/download_item_mode.h"
 #include "components/download/public/common/download_danger_type.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/views/vector_icons.h"
 
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-#include "chrome/browser/enterprise/connectors/common.h"
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
-#endif
-
 using download::DownloadItem;
 using offline_items_collection::FailState;
-using TailoredVerdict = safe_browsing::ClientDownloadResponse::TailoredVerdict;
-using TailoredWarningType = DownloadUIModel::TailoredWarningType;
 
 DownloadBubbleRowViewInfoObserver::DownloadBubbleRowViewInfoObserver() =
     default;
@@ -116,101 +100,25 @@ void DownloadBubbleRowViewInfo::PopulateForInProgressOrComplete() {
       break;
   }
 
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-  if (enterprise_connectors::ShouldPromptReviewForDownload(
-          model_->profile(), model_->GetDownloadItem())) {
-    switch (model_->GetDangerType()) {
-      case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
-        primary_button_command_ = DownloadCommands::Command::REVIEW;
-        return;
-      case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
-        secondary_text_color_ = kColorDownloadItemTextWarning;
-        primary_button_command_ = DownloadCommands::Command::REVIEW;
-        return;
-      case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING:
-        secondary_text_color_ = kColorDownloadItemTextWarning;
-        primary_button_command_ = DownloadCommands::Command::REVIEW;
-        return;
-      default:
-        break;
-    }
-  }
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-
-  if (TailoredWarningType type = model_->GetTailoredWarningType();
-      type != TailoredWarningType::kNoTailoredWarning) {
-    PopulateForTailoredWarning(type);
-    return;
-  }
-
   switch (model_->GetDangerType()) {
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
-      if (model_->IsExtensionDownload()) {
-        PopulateSuspiciousUiPattern();
-        return;
-      } else {
-        if (WasSafeBrowsingVerdictObtained(model_->GetDownloadItem())) {
-          PopulateSuspiciousUiPattern();
-          return;
-        }
-        if (ShouldShowWarningForNoSafeBrowsing(model_->profile())) {
-          PopulateForFileTypeWarningNoSafeBrowsing();
-          return;
-        }
-        PopulateSuspiciousUiPattern();
-        return;
-      }
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE:
-    case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL:
-      PopulateDangerousUiPattern();
-      return;
-    case download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT: {
-      bool request_ap_verdicts = false;
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      request_ap_verdicts =
-          safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-              model_->profile())
-              ->IsUnderAdvancedProtection();
-#endif
-      if (request_ap_verdicts) {
-        has_subpage_ = true;
-        secondary_text_color_ = kColorDownloadItemTextWarning;
-        return;
-      } else {
-        PopulateSuspiciousUiPattern();
-        return;
-      }
-    }
     case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING: {
       has_subpage_ = true;
       secondary_text_color_ = kColorDownloadItemTextWarning;
       primary_button_command_ = DownloadCommands::Command::DISCARD;
       return;
     }
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING: {
-      secondary_text_color_ = kColorDownloadItemTextWarning;
-      has_subpage_ = true;
-      return;
-    }
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING: {
-      secondary_text_color_ = kColorDownloadItemTextWarning;
-      has_subpage_ = true;
-      return;
-    }
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST:
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE:
+    case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL:
+    case download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT:
+    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING:
+    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING:
     case download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING:
-      has_subpage_ = true;
-      return;
     case download::DOWNLOAD_DANGER_TYPE_ASYNC_LOCAL_PASSWORD_SCANNING:
-      has_subpage_ = true;
-      return;
     case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_FAILED:
-      primary_button_command_ = DownloadCommands::Command::OPEN_WHEN_COMPLETE;
-      secondary_text_color_ = kColorDownloadItemTextWarning;
-      main_button_enabled_ = false;
-      return;
     case download::DOWNLOAD_DANGER_TYPE_BLOCKED_PASSWORD_PROTECTED:
     case download::DOWNLOAD_DANGER_TYPE_BLOCKED_TOO_LARGE:
     case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_GDRIVE:
@@ -246,13 +154,6 @@ void DownloadBubbleRowViewInfo::PopulateForInterrupted(
     case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_GDRIVE:
     case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_ONEDRIVE:
     case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_BLOCK: {
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-      if (enterprise_connectors::ShouldPromptReviewForDownload(
-              model_->profile(), model_->GetDownloadItem())) {
-        primary_button_command_ = DownloadCommands::Command::REVIEW;
-        return;
-      }
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
       has_subpage_ = true;
       return;
     }
@@ -339,39 +240,15 @@ void DownloadBubbleRowViewInfo::PopulateForInterrupted(
                                 : DownloadCommands::Command::RETRY;
 }
 
-void DownloadBubbleRowViewInfo::PopulateForTailoredWarning(
-    TailoredWarningType tailored_warning_type) {
-  CHECK(model_->GetDownloadItem());
-  switch (tailored_warning_type) {
-    case TailoredWarningType::kSuspiciousArchive:
-      return PopulateSuspiciousUiPattern();
-    case TailoredWarningType::kCookieTheft:
-      return PopulateDangerousUiPattern();
-    case TailoredWarningType::kNoTailoredWarning: {
-      NOTREACHED();
-    }
-  }
-}
-
-void DownloadBubbleRowViewInfo::PopulateForFileTypeWarningNoSafeBrowsing() {
-  PopulateSuspiciousUiPattern();
-}
-
 void DownloadBubbleRowViewInfo::PopulateSuspiciousUiPattern() {
   has_subpage_ = true;
   secondary_text_color_ = kColorDownloadItemTextWarning;
-}
-
-void DownloadBubbleRowViewInfo::PopulateDangerousUiPattern() {
-  has_subpage_ = true;
-  secondary_text_color_ = kColorDownloadItemTextDangerous;
 }
 
 void DownloadBubbleRowViewInfo::Reset() {
   icon_and_color_ = IconAndColor{};
   secondary_text_color_ = std::nullopt;
   quick_actions_.clear();
-  main_button_enabled_ = true;
   has_subpage_ = false;
   primary_button_command_ = std::nullopt;
   progress_bar_ = DownloadBubbleProgressBar::NoProgressBar();

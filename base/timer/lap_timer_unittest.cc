@@ -6,7 +6,6 @@
 
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 // This file contains a minimal unit test for LapTimer, used for benchmarking.
@@ -47,7 +46,6 @@ TEST(LapTimer, UsageExample) {
   EXPECT_TRUE(timer.IsWarmedUp());
 }
 
-#if !BUILDFLAG(IS_IOS)
 // iOS simulator does not support using ThreadTicks.
 TEST(LapTimer, ThreadTicksUsageExample) {
   TaskEnvironment task_environment(TaskEnvironment::TimeSource::MOCK_TIME);
@@ -71,6 +69,5 @@ TEST(LapTimer, ThreadTicksUsageExample) {
   EXPECT_TRUE(timer.HasTimeLimitExpired());
   EXPECT_TRUE(timer.IsWarmedUp());
 }
-#endif
 
 }  // namespace base::test

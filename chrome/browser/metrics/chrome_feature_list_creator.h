@@ -26,10 +26,6 @@ namespace installer {
 class InitialPreferences;
 }  // namespace installer
 
-namespace network_time {
-class NetworkTimeTracker;
-}  // namespace network_time
-
 class ChromeMetricsServicesManagerClient;
 
 // The ChromeFeatureListCreator creates the FeatureList and classes required for
@@ -73,35 +69,17 @@ class ChromeFeatureListCreator {
   std::unique_ptr<policy::ChromeBrowserPolicyConnector>
   TakeChromeBrowserPolicyConnector();
 
-  // Passes ownership of the |network_time_tracker_| to the caller.
-  std::unique_ptr<network_time::NetworkTimeTracker> TakeNetworkTimeTracker();
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   std::unique_ptr<installer::InitialPreferences> TakeInitialPrefs();
-#endif
 
   PrefService* local_state() { return local_state_.get(); }
   policy::ChromeBrowserPolicyConnector* browser_policy_connector() {
     return browser_policy_connector_.get();
-  }
-  network_time::NetworkTimeTracker* network_time_tracker() {
-    CHECK(network_time_tracker_);
-    return network_time_tracker_.get();
   }
   const std::string& actual_locale() { return actual_locale_; }
 
   ChromeBrowserFieldTrials* browser_field_trials() {
     return browser_field_trials_.get();
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Get the FeatureList::Accessor, clearing immediately -- this must only be
-  // used by ChromeBrowserMainPartsAsh.
-  std::unique_ptr<base::FeatureList::Accessor> GetAndClearFeatureListAccessor(
-      base::PassKey<ash::ChromeBrowserMainPartsAsh> key) {
-    return std::move(cros_feature_list_accessor_);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
  private:
   friend class base::NoDestructor<ChromeFeatureListCreator>;
@@ -110,7 +88,6 @@ class ChromeFeatureListCreator {
 
   void CreatePrefService();
   void ConvertFlagsToSwitches();
-  void CreateNetworkTimeTracker();
 
   // Sets up the field trials and related initialization. Call only after
   // about:flags have been converted to switches.
@@ -139,22 +116,13 @@ class ChromeFeatureListCreator {
   raw_ptr<ChromeMetricsServicesManagerClient, AcrossTasksDanglingUntriaged>
       metrics_services_manager_client_;
 
-  std::unique_ptr<network_time::NetworkTimeTracker> network_time_tracker_;
-
   std::unique_ptr<metrics_services_manager::MetricsServicesManager>
       metrics_services_manager_;
 
   std::unique_ptr<ChromeBrowserFieldTrials> browser_field_trials_;
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   std::unique_ptr<installer::InitialPreferences> installer_initial_prefs_;
-#endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS, the platform needs to be able to access the
-  // FeatureList::Accessor. On other platforms, this API should not be used.
-  std::unique_ptr<base::FeatureList::Accessor> cros_feature_list_accessor_;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 };
 
 #endif  // CHROME_BROWSER_METRICS_CHROME_FEATURE_LIST_CREATOR_H_

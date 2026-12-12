@@ -70,25 +70,10 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
-#include "services/device/public/cpp/geolocation/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "third_party/blink/public/mojom/permissions/permission.mojom.h"
 #include "url/origin.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/location/android/location_settings_dialog_outcome.h"
-#include "components/location/android/mock_location_settings.h"
-#include "components/permissions/android/android_permission_util.h"
-#include "components/permissions/contexts/geolocation_permission_context_android.h"
-#include "components/prefs/pref_service.h"
-#include "ui/android/window_android.h"
-#endif
-
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-#include "components/permissions/contexts/geolocation_permission_context_system.h"
-#include "services/device/public/cpp/test/fake_geolocation_system_permission_manager.h"
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
 
 using content::MockRenderProcessHost;
 
@@ -101,34 +86,13 @@ class TestGeolocationPermissionContextDelegate
     : public GeolocationPermissionContext::Delegate {
  public:
   explicit TestGeolocationPermissionContextDelegate(
-      content::BrowserContext* browser_context) {
-#if BUILDFLAG(IS_ANDROID)
-    GeolocationPermissionContextAndroid::RegisterProfilePrefs(
-        prefs_.registry());
-#endif
-  }
+      content::BrowserContext* browser_context) {}
 
   bool DecidePermission(const PermissionRequestData& request_data,
                         BrowserPermissionCallback* callback,
                         GeolocationPermissionContext* context) override {
     return false;
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  bool IsInteractable(content::WebContents* web_contents) override {
-    return true;
-  }
-
-  PrefService* GetPrefs(content::BrowserContext* browser_context) override {
-    return &prefs_;
-  }
-
-  bool IsRequestingOriginDSE(content::BrowserContext* browser_context,
-                             const GURL& requesting_origin) override {
-    return dse_origin_ &&
-           dse_origin_.value() == url::Origin::Create(requesting_origin);
-  }
-#endif
 
   void SetDSEOriginForTesting(const url::Origin& dse_origin) {
     dse_origin_ = dse_origin;
@@ -190,11 +154,6 @@ class GeolocationPermissionContextTestsBase
                            const ContentSettingsPattern& secondary_pattern,
                            ContentSettingsTypeSet content_type_set) override;
 
-#if BUILDFLAG(IS_ANDROID)
-  bool RequestPermissionIsLSDShown(const GURL& origin);
-  bool RequestPermissionIsLSDShownWithPermissionPrompt(const GURL& origin);
-  void AddDayOffsetForTesting(int days);
-#endif
   void RequestManagerDocumentLoadCompleted();
   void RequestManagerDocumentLoadCompleted(content::WebContents* web_contents);
   void ExpectGeolocationPermissionSettingAsk(const GURL& frame_0,
@@ -223,11 +182,6 @@ class GeolocationPermissionContextTestsBase
   std::vector<std::unique_ptr<MockPermissionPromptFactory>>
       mock_permission_prompt_factories_;
 
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-  raw_ptr<device::FakeGeolocationSystemPermissionManager>
-      fake_geolocation_system_permission_manager_;
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-
   // A map between renderer child id and a pair represending the bridge id and
   // whether the requested permission was allowed.
   std::map<content::ChildProcessId,
@@ -237,11 +191,6 @@ class GeolocationPermissionContextTestsBase
   raw_ptr<ContentSettingsPattern> expected_primary_pattern_ = nullptr;
   raw_ptr<ContentSettingsPattern> expected_secondary_pattern_ = nullptr;
   std::vector<std::string> events_;
-
-#if BUILDFLAG(IS_ANDROID)
-  base::AutoReset<bool> enable_all_android_permissions_for_testing_ =
-      EnableAllAndroidPermissionsForTesting();
-#endif
 };
 
 GeolocationPermissionContextTestsBase::GeolocationPermissionContextTestsBase() =
@@ -425,33 +374,8 @@ void GeolocationPermissionContextTestsBase::SetUp() {
       browser_context());
   delegate_ = delegate.get();
 
-#if BUILDFLAG(IS_ANDROID)
-  auto context = std::make_unique<GeolocationPermissionContextAndroid>(
-      browser_context(), std::move(delegate), /*is_regular_profile=*/false,
-      std::make_unique<MockLocationSettings>());
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/true);
-  MockLocationSettings::SetCanPromptForAndroidPermission(true);
-  MockLocationSettings::SetLocationSettingsDialogStatus(false /* enabled */,
-                                                        GRANTED);
-  MockLocationSettings::ClearHasShownLocationSettingsDialog();
-#elif BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-  auto fake_geolocation_system_permission_manager =
-      std::make_unique<device::FakeGeolocationSystemPermissionManager>();
-  fake_geolocation_system_permission_manager_ =
-      fake_geolocation_system_permission_manager.get();
-  fake_geolocation_system_permission_manager->SetSystemPermission(
-      device::LocationSystemPermissionStatus::kAllowed);
-  device::FakeGeolocationSystemPermissionManager::SetInstance(
-      std::move(fake_geolocation_system_permission_manager));
-  auto context = std::make_unique<GeolocationPermissionContextSystem>(
-      browser_context(), std::move(delegate));
-#else
   auto context = std::make_unique<GeolocationPermissionContext>(
       browser_context(), std::move(delegate));
-#endif
   SetupRequestManager(web_contents());
 
   geolocation_permission_context_ = context.get();
@@ -481,36 +405,6 @@ void GeolocationPermissionContextTestsBase::SetupRequestManager(
       std::make_unique<MockPermissionPromptFactory>(
           permission_request_manager));
 }
-
-#if BUILDFLAG(IS_ANDROID)
-
-bool GeolocationPermissionContextTestsBase::RequestPermissionIsLSDShown(
-    const GURL& origin) {
-  NavigateAndCommit(origin);
-  RequestManagerDocumentLoadCompleted();
-  MockLocationSettings::ClearHasShownLocationSettingsDialog();
-  RequestGeolocationPermission(RequestID(0), origin, true);
-
-  return MockLocationSettings::HasShownLocationSettingsDialog();
-}
-
-bool GeolocationPermissionContextTestsBase::
-    RequestPermissionIsLSDShownWithPermissionPrompt(const GURL& origin) {
-  NavigateAndCommit(origin);
-  RequestManagerDocumentLoadCompleted();
-  MockLocationSettings::ClearHasShownLocationSettingsDialog();
-  RequestGeolocationPermission(RequestID(0), origin, true);
-
-  EXPECT_TRUE(HasActivePrompt());
-  AcceptPrompt();
-
-  return MockLocationSettings::HasShownLocationSettingsDialog();
-}
-
-void GeolocationPermissionContextTestsBase::AddDayOffsetForTesting(int days) {
-  GeolocationPermissionContextAndroid::AddDayOffsetForTesting(days);
-}
-#endif
 
 void GeolocationPermissionContextTestsBase::
     RequestManagerDocumentLoadCompleted() {
@@ -619,15 +513,8 @@ std::u16string GeolocationPermissionContextTestsBase::GetPromptText() {
   PermissionRequestManager* manager =
       PermissionRequestManager::FromWebContents(web_contents());
   auto& request = manager->Requests().front();
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  return request
-      ->GetDialogAnnotatedMessageText(
-          /*embedding_origin=*/request->requesting_origin())
-      .text;
-#else
   return base::ASCIIToUTF16(request->requesting_origin().spec()) +
          request->GetMessageTextFragment();
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 
 // Tests ----------------------------------------------------------------------
@@ -687,12 +574,6 @@ TEST_F(ApproximateOnlyGeolocationPermissionContextTests,
       /*embedded_permission_element_initiated=*/true,
       blink::mojom::PermissionName::GEOLOCATION_APPROXIMATE);
   ASSERT_TRUE(HasActivePrompt());
-
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, the prompt text should change.
-  std::u16string text = GetPromptText();
-  EXPECT_NE(std::u16string::npos, text.find(u"approximate location"));
-#endif
 }
 
 TEST_P(GeolocationPermissionContextTests,
@@ -705,442 +586,6 @@ TEST_P(GeolocationPermissionContextTests,
   RequestGeolocationPermission(RequestID(0), requesting_frame, true);
   ASSERT_FALSE(HasActivePrompt());
 }
-
-#if BUILDFLAG(IS_ANDROID)
-// Tests concerning Android location settings permission
-TEST_P(GeolocationPermissionContextTests, GeolocationEnabledDisabled) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  base::HistogramTester histograms;
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/true);
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  EXPECT_TRUE(HasActivePrompt());
-  histograms.ExpectTotalCount("Permissions.Action.Geolocation", 0);
-
-  content::NavigationSimulator::Reload(web_contents());
-  histograms.ExpectUniqueSample("Permissions.Action.Geolocation",
-                                static_cast<int>(PermissionAction::IGNORED), 1);
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/false,
-      /*has_android_fine_location_permission=*/false,
-      /*is_system_location_setting_enabled=*/true);
-  MockLocationSettings::SetCanPromptForAndroidPermission(false);
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  histograms.ExpectUniqueSample("Permissions.Action.Geolocation",
-                                static_cast<int>(PermissionAction::IGNORED), 1);
-  EXPECT_FALSE(HasActivePrompt());
-}
-
-TEST_P(GeolocationPermissionContextTests, AndroidEnabledCanPromptAndAccept) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/false,
-      /*has_android_fine_location_permission=*/false,
-      /*is_system_location_setting_enabled=*/true);
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  ASSERT_TRUE(HasActivePrompt());
-  base::HistogramTester histograms;
-  AcceptPrompt();
-  histograms.ExpectUniqueSample("Permissions.Action.Geolocation",
-                                static_cast<int>(PermissionAction::GRANTED), 1);
-  CheckTabContentsState(requesting_frame, CONTENT_SETTING_ALLOW);
-  CheckPermissionMessageSent(0, true);
-}
-
-TEST_P(GeolocationPermissionContextTests,
-       AndroidEnabledCanPromptAndAcceptThisTime) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/false,
-      /*has_android_fine_location_permission=*/false,
-      /*is_system_location_setting_enabled=*/true);
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  ASSERT_TRUE(HasActivePrompt());
-  base::HistogramTester histograms;
-  AcceptPromptThisTime();
-
-  histograms.ExpectUniqueSample(
-      "Permissions.Action.Geolocation",
-      static_cast<int>(PermissionAction::GRANTED_ONCE), 1);
-  CheckTabContentsState(requesting_frame, CONTENT_SETTING_ALLOW);
-  CheckPermissionMessageSent(0, true);
-}
-
-TEST_P(GeolocationPermissionContextTests, AndroidEnabledCantPrompt) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/false,
-      /*has_android_fine_location_permission=*/false,
-      /*is_system_location_setting_enabled=*/true);
-  MockLocationSettings::SetCanPromptForAndroidPermission(false);
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  EXPECT_FALSE(HasActivePrompt());
-}
-
-TEST_P(GeolocationPermissionContextTests, SystemLocationOffLSDDisabled) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  EXPECT_FALSE(HasActivePrompt());
-  EXPECT_FALSE(MockLocationSettings::HasShownLocationSettingsDialog());
-}
-
-TEST_P(GeolocationPermissionContextTests, SystemLocationOnNoLSD) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  ASSERT_TRUE(HasActivePrompt());
-  AcceptPrompt();
-  CheckTabContentsState(requesting_frame, CONTENT_SETTING_ALLOW);
-  CheckPermissionMessageSent(0, true);
-  EXPECT_FALSE(MockLocationSettings::HasShownLocationSettingsDialog());
-}
-
-TEST_P(GeolocationPermissionContextTests, SystemLocationOffLSDAccept) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        GRANTED);
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  ASSERT_TRUE(HasActivePrompt());
-  AcceptPrompt();
-  CheckTabContentsState(requesting_frame, CONTENT_SETTING_ALLOW);
-  CheckPermissionMessageSent(0, true);
-  EXPECT_TRUE(MockLocationSettings::HasShownLocationSettingsDialog());
-}
-
-TEST_P(GeolocationPermissionContextTests, SystemLocationOffLSDReject) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true);
-  ASSERT_TRUE(HasActivePrompt());
-  AcceptPrompt();
-  CheckTabContentsState(requesting_frame, CONTENT_SETTING_BLOCK);
-  CheckPermissionMessageSent(0, false);
-  EXPECT_TRUE(MockLocationSettings::HasShownLocationSettingsDialog());
-}
-
-TEST_P(GeolocationPermissionContextTests, LSDBackOffDifferentSites) {
-  GURL requesting_frame_1("https://www.example.com/geolocation");
-  GURL requesting_frame_2("https://www.example-2.com/geolocation");
-  GURL requesting_frame_dse("https://www.dse.com/geolocation");
-
-  delegate_->SetDSEOriginForTesting(url::Origin::Create(requesting_frame_dse));
-
-  // Set all origin geolocation permissions to ALLOW.
-  SetGeolocationContentSetting(requesting_frame_1, requesting_frame_1,
-                               CONTENT_SETTING_ALLOW);
-  SetGeolocationContentSetting(requesting_frame_2, requesting_frame_2,
-                               CONTENT_SETTING_ALLOW);
-  SetGeolocationContentSetting(requesting_frame_dse, requesting_frame_dse,
-                               CONTENT_SETTING_ALLOW);
-
-  // Turn off system location but allow the LSD to be shown, and denied.
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-
-  // Now permission requests should trigger the LSD, but the LSD will be
-  // denied, putting the requesting origins into backoff. Check that the
-  // two non-DSE origins share the same backoff, which is distinct to
-  // the DSE origin. First, cancel a LSD prompt on the first non-DSE
-  // origin to go into backoff.
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame_1));
-
-  // Now check that the LSD is prevented on this origin.
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame_1));
-
-  // Now ask on the other non-DSE origin and check backoff prevented the
-  // prompt.
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame_2));
-
-  // Now request on the DSE and check that the LSD is shown, as the
-  // non-DSE backoff should not apply.
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame_dse));
-
-  // Now check that the DSE is in backoff.
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame_dse));
-}
-
-TEST_P(GeolocationPermissionContextTests, LSDBackOffTiming) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-
-  // Turn off system location but allow the LSD to be shown, and denied.
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-
-  // First, cancel a LSD prompt on the first non-DSE origin to go into
-  // backoff.
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check the LSD is prevented in 6 days time.
-  AddDayOffsetForTesting(6);
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check it is shown in one more days time, but then not straight
-  // after..
-  AddDayOffsetForTesting(1);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check that it isn't shown 29 days after that.
-  AddDayOffsetForTesting(29);
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check it is shown in one more days time, but then not straight
-  // after..
-  AddDayOffsetForTesting(1);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check that it isn't shown 89 days after that.
-  AddDayOffsetForTesting(89);
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check it is shown in one more days time, but then not straight
-  // after..
-  AddDayOffsetForTesting(1);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check that it isn't shown 89 days after that.
-  AddDayOffsetForTesting(89);
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check it is shown in one more days time, but then not straight
-  // after..
-  AddDayOffsetForTesting(1);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-}
-
-TEST_P(GeolocationPermissionContextTests, LSDBackOffPermissionStatus) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-
-  // Turn off system location but allow the LSD to be shown, and denied.
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-  const auto geolocation_permission_descriptor = content::
-      PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
-          blink::PermissionType::GEOLOCATION);
-
-  // The permission status should reflect that the LSD will be shown.
-  ASSERT_EQ(
-      PermissionStatus::ASK,
-      GetPermissionStatus(geolocation_permission_descriptor, requesting_frame));
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Now that the LSD is in backoff, the permission status should
-  // reflect it.
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-  ASSERT_EQ(
-      PermissionStatus::DENIED,
-      GetPermissionStatus(geolocation_permission_descriptor, requesting_frame));
-}
-
-TEST_P(GeolocationPermissionContextTests, LSDBackOffAskPromptsDespiteBackOff) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-
-  // Turn off system location but allow the LSD to be shown, and denied.
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-
-  // First, cancel a LSD prompt on the first non-DSE origin to go into
-  // backoff.
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Set the content setting back to ASK. The permission status should
-  // be prompt, and the LSD prompt should now be shown.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ASK);
-  ASSERT_EQ(PermissionStatus::ASK,
-            GetPermissionStatus(content::PermissionDescriptorUtil::
-                                    CreatePermissionDescriptorForPermissionType(
-                                        blink::PermissionType::GEOLOCATION),
-                                requesting_frame));
-  EXPECT_TRUE(
-      RequestPermissionIsLSDShownWithPermissionPrompt(requesting_frame));
-}
-
-TEST_P(GeolocationPermissionContextTests,
-       LSDBackOffAcceptPermissionResetsBackOff) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-
-  // Turn off system location but allow the LSD to be shown, and denied.
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-
-  // First, get into the highest backoff state.
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  AddDayOffsetForTesting(7);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  AddDayOffsetForTesting(30);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  AddDayOffsetForTesting(90);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Now accept a permissions prompt.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ASK);
-  EXPECT_TRUE(
-      RequestPermissionIsLSDShownWithPermissionPrompt(requesting_frame));
-
-  // Denying the LSD stops the content setting from being stored, so
-  // explicitly set it to ALLOW.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-
-  // And check that back in the lowest backoff state.
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-  AddDayOffsetForTesting(7);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-}
-
-TEST_P(GeolocationPermissionContextTests, LSDBackOffAcceptLSDResetsBackOff) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-
-  // Turn off system location but allow the LSD to be shown, and denied.
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-
-  // First, get into the highest backoff state.
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  AddDayOffsetForTesting(7);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  AddDayOffsetForTesting(30);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Now accept the LSD.
-  AddDayOffsetForTesting(90);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        GRANTED);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-
-  // Check that not in backoff, and that at the lowest backoff state.
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-  EXPECT_FALSE(RequestPermissionIsLSDShown(requesting_frame));
-  AddDayOffsetForTesting(7);
-  EXPECT_TRUE(RequestPermissionIsLSDShown(requesting_frame));
-}
-
-// Test that LSD won't be shown if there is an embedded permission
-// element in progress that will trigger LSD when finished.
-TEST_P(GeolocationPermissionContextTests,
-       SystemLocationDelayedUntilPepcRequestResolved) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  NavigateAndCommit(requesting_frame);
-  RequestManagerDocumentLoadCompleted();
-  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
-      ui::WindowAndroid::CreateForTesting();
-  window.get()->get()->AddChild(web_contents()->GetNativeView());
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/false,
-      /*has_android_fine_location_permission=*/false,
-      /*is_system_location_setting_enabled=*/true);
-  MockLocationSettings::SetCanPromptForAndroidPermission(true);
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-  auto system_location_setting = EnableSystemLocationSettingForTesting();
-  EXPECT_FALSE(HasActivePrompt());
-  RequestGeolocationPermission(RequestID(0), requesting_frame, true,
-                               /*embedded_permission_element_initiated=*/true);
-
-  ASSERT_TRUE(HasActivePrompt());
-  ASSERT_FALSE(MockLocationSettings::HasShownLocationSettingsDialog());
-
-  RequestGeolocationPermission(RequestID(1), requesting_frame, true);
-
-  ASSERT_FALSE(MockLocationSettings::HasShownLocationSettingsDialog());
-  ASSERT_TRUE(HasActivePrompt());
-
-  // Simulate a PEPC request which will also result in location
-  // permission being granted.
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/true);
-  AcceptPrompt();
-  content::RunAllTasksUntilIdle();
-
-  ASSERT_FALSE(MockLocationSettings::HasShownLocationSettingsDialog());
-  CheckPermissionMessageSent(1, true);
-}
-
-#endif  // BUILDFLAG(IS_ANDROID)
 
 TEST_P(GeolocationPermissionContextTests, HashIsIgnored) {
   GURL url_a("https://www.example.com/geolocation#a");
@@ -1266,221 +711,6 @@ TEST_P(GeolocationPermissionContextTests, TabDestroyed) {
   ASSERT_TRUE(HasActivePrompt());
   ExpectGeolocationPermissionSettingAsk(requesting_frame, requesting_frame);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_P(GeolocationPermissionContextTests, GeolocationStatusAndroidDisabled) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  const auto geolocation_permission_descriptor = content::
-      PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
-          blink::PermissionType::GEOLOCATION);
-
-  // With the Android permission off, but location allowed for a domain,
-  // the permission status should be ASK.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/false,
-      /*has_android_fine_location_permission=*/false,
-      /*is_system_location_setting_enabled=*/true);
-  ASSERT_EQ(
-      PermissionStatus::ASK,
-      GetPermissionStatus(geolocation_permission_descriptor, requesting_frame));
-
-  // With the Android permission off, and location blocked for a domain,
-  // the permission status should still be BLOCK.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_BLOCK);
-  ASSERT_EQ(
-      PermissionStatus::DENIED,
-      GetPermissionStatus(geolocation_permission_descriptor, requesting_frame));
-
-  // With the Android permission off, and location prompt for a domain,
-  // the permission status should still be ASK.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ASK);
-  ASSERT_EQ(
-      PermissionStatus::ASK,
-      GetPermissionStatus(geolocation_permission_descriptor, requesting_frame));
-}
-
-TEST_P(GeolocationPermissionContextTests, GeolocationStatusSystemDisabled) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-
-  // With the system permission off, but location allowed for a domain,
-  // the permission status should be reflect whether the LSD can be
-  // shown.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-  MockLocationSettings::SetLocationStatus(
-      /*has_android_coarse_location_permission=*/true,
-      /*has_android_fine_location_permission=*/true,
-      /*is_system_location_setting_enabled=*/false);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        DENIED);
-  const auto geolocation_permission_descriptor = content::
-      PermissionDescriptorUtil::CreatePermissionDescriptorForPermissionType(
-          blink::PermissionType::GEOLOCATION);
-
-  ASSERT_EQ(
-      PermissionStatus::ASK,
-      GetPermissionStatus(geolocation_permission_descriptor, requesting_frame));
-
-  MockLocationSettings::SetLocationSettingsDialogStatus(false /* enabled */,
-                                                        GRANTED);
-  ASSERT_EQ(
-      PermissionStatus::DENIED,
-      GetPermissionStatus(geolocation_permission_descriptor, requesting_frame));
-
-  // The result should be the same if the location permission is ASK.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ASK);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        GRANTED);
-  ASSERT_EQ(PermissionStatus::ASK,
-            GetPermissionStatus(blink::PermissionType::GEOLOCATION,
-                                requesting_frame));
-
-  MockLocationSettings::SetLocationSettingsDialogStatus(false /* enabled */,
-                                                        GRANTED);
-  ASSERT_EQ(PermissionStatus::DENIED,
-            GetPermissionStatus(blink::PermissionType::GEOLOCATION,
-                                requesting_frame));
-
-  // With the Android permission off, and location blocked for a domain,
-  // the permission status should still be BLOCK.
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_BLOCK);
-  MockLocationSettings::SetLocationSettingsDialogStatus(true /* enabled */,
-                                                        GRANTED);
-  ASSERT_EQ(PermissionStatus::DENIED,
-            GetPermissionStatus(blink::PermissionType::GEOLOCATION,
-                                requesting_frame));
-}
-
-struct PermissionStateTestEntry {
-  bool has_coarse_location;
-  bool has_fine_location;
-  int bucket;
-} kPermissionStateTestEntries[] = {
-    {/*has_coarse_location=*/false, /*has_fine_location=*/false,
-     /*bucket=*/0},
-    {/*has_coarse_location=*/true, /*has_fine_location=*/false,
-     /*bucket=*/1},
-    {/*has_coarse_location=*/false, /*has_fine_location=*/true,
-     /*bucket=*/2},
-    {/*has_coarse_location=*/true, /*has_fine_location=*/true,
-     /*bucket=*/2},
-};
-
-class GeolocationAndroidPermissionRegularProfileTest
-    : public content::RenderViewHostTestHarness,
-      public testing::WithParamInterface<PermissionStateTestEntry> {};
-
-TEST_P(GeolocationAndroidPermissionRegularProfileTest, Histogram) {
-  const auto& [has_coarse_location, has_fine_location, bucket] = GetParam();
-  MockLocationSettings::SetLocationStatus(
-      has_coarse_location, has_fine_location,
-      /*is_system_location_setting_enabled=*/true);
-  base::HistogramTester histogram_tester;
-  GeolocationPermissionContextAndroid context(
-      browser_context(), /*delegate=*/nullptr,
-      /*is_regular_profile=*/true, std::make_unique<MockLocationSettings>());
-  histogram_tester.ExpectUniqueSample(
-      "Geolocation.Android.LocationPermissionState", bucket,
-      /*expected_bucket_count=*/1);
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    GeolocationAndroidPermissionRegularProfileTests,
-    GeolocationAndroidPermissionRegularProfileTest,
-    testing::ValuesIn(kPermissionStateTestEntries),
-    [](const testing::TestParamInfo<PermissionStateTestEntry>& info) {
-      return base::StringPrintf("Location%sFineLocation%s",
-                                info.param.has_coarse_location ? "On" : "Off",
-                                info.param.has_fine_location ? "On" : "Off");
-    });
-
-using GeolocationAndroidPermissionIrregularProfileTest =
-    content::RenderViewHostTestHarness;
-
-TEST_F(GeolocationAndroidPermissionIrregularProfileTest, DoesNotRecord) {
-  base::HistogramTester histogram_tester;
-  GeolocationPermissionContextAndroid context(
-      browser_context(), /*delegate=*/nullptr,
-      /*is_regular_profile=*/false, std::make_unique<MockLocationSettings>());
-  histogram_tester.ExpectTotalCount(
-      "Geolocation.Android.LocationPermissionState",
-      /*expected_count=*/0);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-TEST_P(GeolocationPermissionContextTests,
-       AllSystemAndSitePermissionCombinations) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-
-  const struct {
-    const LocationSystemPermissionStatus system_permission;
-    const ContentSetting site_permission;
-    const PermissionStatus expected_effective_site_permission;
-  } kTestCases[] = {
-      {LocationSystemPermissionStatus(LocationSystemPermissionStatus::kDenied),
-       ContentSetting(CONTENT_SETTING_ASK), PermissionStatus::ASK},
-      {LocationSystemPermissionStatus(LocationSystemPermissionStatus::kDenied),
-       ContentSetting(CONTENT_SETTING_BLOCK), PermissionStatus::DENIED},
-      {LocationSystemPermissionStatus(LocationSystemPermissionStatus::kDenied),
-       ContentSetting(CONTENT_SETTING_ALLOW), PermissionStatus::DENIED},
-      {LocationSystemPermissionStatus(
-           LocationSystemPermissionStatus::kNotDetermined),
-       ContentSetting(CONTENT_SETTING_ASK), PermissionStatus::ASK},
-      {LocationSystemPermissionStatus(
-           LocationSystemPermissionStatus::kNotDetermined),
-       ContentSetting(CONTENT_SETTING_BLOCK), PermissionStatus::DENIED},
-      {LocationSystemPermissionStatus(
-           LocationSystemPermissionStatus::kNotDetermined),
-       ContentSetting(CONTENT_SETTING_ALLOW), PermissionStatus::ASK},
-      {LocationSystemPermissionStatus(LocationSystemPermissionStatus::kAllowed),
-       ContentSetting(CONTENT_SETTING_ASK), PermissionStatus::ASK},
-      {LocationSystemPermissionStatus(LocationSystemPermissionStatus::kAllowed),
-       ContentSetting(CONTENT_SETTING_BLOCK), PermissionStatus::DENIED},
-      {LocationSystemPermissionStatus(LocationSystemPermissionStatus::kAllowed),
-       ContentSetting(CONTENT_SETTING_ALLOW), PermissionStatus::GRANTED},
-  };
-
-  for (auto test_case : kTestCases) {
-    SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                                 test_case.site_permission);
-    fake_geolocation_system_permission_manager_->SetSystemPermission(
-        test_case.system_permission);
-    base::RunLoop().RunUntilIdle();
-    ASSERT_EQ(test_case.expected_effective_site_permission,
-              GetPermissionStatus(blink::PermissionType::GEOLOCATION,
-                                  requesting_frame));
-  }
-}
-
-TEST_P(GeolocationPermissionContextTests, SystemPermissionUpdates) {
-  GURL requesting_frame("https://www.example.com/geolocation");
-  ContentSettingsPattern primary_pattern =
-      ContentSettingsPattern::FromURLNoWildcard(requesting_frame);
-  ContentSettingsPattern secondary_pattern = ContentSettingsPattern::Wildcard();
-
-  geolocation_permission_context_->AddObserver(this);
-  expected_primary_pattern_ = &primary_pattern;
-  expected_secondary_pattern_ = &secondary_pattern;
-  SetGeolocationContentSetting(requesting_frame, requesting_frame,
-                               CONTENT_SETTING_ALLOW);
-  ASSERT_EQ(1, num_permission_updates_);
-  primary_pattern = ContentSettingsPattern::Wildcard();
-  fake_geolocation_system_permission_manager_->SetSystemPermission(
-      LocationSystemPermissionStatus::kDenied);
-  fake_geolocation_system_permission_manager_->SetSystemPermission(
-      LocationSystemPermissionStatus::kAllowed);
-  base::RunLoop().RunUntilIdle();
-  ASSERT_EQ(3, num_permission_updates_);
-  geolocation_permission_context_->RemoveObserver(this);
-}
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
 
 TEST_P(GeolocationPermissionContextTests, DecisionEventOrder) {
   GURL requesting_frame("https://www.example.com/geolocation");

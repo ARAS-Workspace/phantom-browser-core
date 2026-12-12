@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "chrome/test/base/search_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_controller_config.h"
@@ -62,8 +63,7 @@ class ZeroSuggestPrefetchTabHelperBrowserTest : public InProcessBrowserTest {
         /*disabled_features=*/
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove these two Features.
-        {omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+        {omnibox::internal::kWebUIOmniboxPopup});
   }
 
  protected:
@@ -85,6 +85,18 @@ class ZeroSuggestPrefetchTabHelperBrowserTest : public InProcessBrowserTest {
         ->GetLocationBar()
         ->GetOmniboxController()
         ->SetAutocompleteControllerForTesting(std::move(controller));
+  }
+
+  // The NTP and SRP page classifications expected below require Google as the
+  // default search engine; the fallback default search engine is DuckDuckGo.
+  void SelectGoogleAsDefaultSearchEngine() {
+    TemplateURLService* template_url_service =
+        TemplateURLServiceFactory::GetForProfile(browser()->GetProfile());
+    search_test_utils::WaitForTemplateURLServiceToLoad(template_url_service);
+    TemplateURL* google =
+        template_url_service->GetTemplateURLForKeyword(u"google.com");
+    ASSERT_TRUE(google);
+    template_url_service->SetUserSelectedDefaultSearchProvider(google);
   }
 
   base::test::ScopedFeatureList webui_omnibox_feature_list_;
@@ -132,6 +144,8 @@ class ZeroSuggestPrefetchTabHelperBrowserTestOnWeb
 // with the expected page classification.
 IN_PROC_BROWSER_TEST_F(ZeroSuggestPrefetchTabHelperBrowserTestOnNTP,
                        StartPrefetch) {
+  SelectGoogleAsDefaultSearchEngine();
+
   const std::string srp_url = "https://www.google.com/search?q=hello+world";
   const std::string web_url = "https://www.example.com";
   auto input_is_correct = [](const AutocompleteInput& input) {
@@ -147,7 +161,7 @@ IN_PROC_BROWSER_TEST_F(ZeroSuggestPrefetchTabHelperBrowserTestOnNTP,
     EXPECT_CALL(*controller_, Start).Times(0);
 
     EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-        browser(), chrome::ChromeUINewTabPageURLAsGURL(),
+        browser(), chrome::ChromeUINewTabURLAsGURL(),
         WindowOpenDisposition::CURRENT_TAB,
         ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
     ASSERT_EQ(1, browser()->tab_strip_model()->count());
@@ -161,7 +175,7 @@ IN_PROC_BROWSER_TEST_F(ZeroSuggestPrefetchTabHelperBrowserTestOnNTP,
     EXPECT_CALL(*controller_, Start).Times(0);
 
     EXPECT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-        browser(), chrome::ChromeUINewTabPageURLAsGURL(),
+        browser(), chrome::ChromeUINewTabURLAsGURL(),
         WindowOpenDisposition::NEW_FOREGROUND_TAB,
         ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
     ASSERT_EQ(2, browser()->tab_strip_model()->count());
@@ -184,6 +198,8 @@ IN_PROC_BROWSER_TEST_F(ZeroSuggestPrefetchTabHelperBrowserTestOnNTP,
 // with the expected page classification.
 IN_PROC_BROWSER_TEST_F(ZeroSuggestPrefetchTabHelperBrowserTestOnSRP,
                        StartPrefetch) {
+  SelectGoogleAsDefaultSearchEngine();
+
   const std::string srp_url = "https://www.google.com/search?q=hello+world";
   const std::string web_url = "https://www.example.com";
   auto input_is_correct = [](const AutocompleteInput& input) {

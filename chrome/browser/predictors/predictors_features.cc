@@ -12,8 +12,7 @@ namespace features {
 namespace {
 
 constexpr base::FeatureState kFeatureEnabledOnlyOnAndroid =
-    BUILDFLAG(IS_ANDROID) ? base::FEATURE_ENABLED_BY_DEFAULT
-                          : base::FEATURE_DISABLED_BY_DEFAULT;
+    base::FEATURE_DISABLED_BY_DEFAULT;
 
 }  // namespace
 
@@ -42,11 +41,6 @@ BASE_FEATURE(kLoadingPreconnectToRedirectTarget,
 BASE_FEATURE(kLoadingPredictorDisregardAlwaysAccessesNetwork,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Modifies loading predictor so that it can also use predictions coming from
-// the optimization guide.
-BASE_FEATURE(kLoadingPredictorUseOptimizationGuide,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 constexpr base::FeatureState kLoadingPredictorPrefetchDefaultFeatureState =
     kFeatureEnabledOnlyOnAndroid;
 
@@ -73,20 +67,6 @@ const base::FeatureParam<PrefetchSubresourceType>
 
 bool ShouldUseLocalPredictions() {
   return base::FeatureList::IsEnabled(kLoadingPredictorUseLocalPredictions);
-}
-
-bool ShouldUseOptimizationGuidePredictions() {
-  if (!base::FeatureList::IsEnabled(kLoadingPredictorUseOptimizationGuide))
-    return false;
-
-  return base::GetFieldTrialParamByFeatureAsBool(
-      kLoadingPredictorUseOptimizationGuide, "use_predictions", true);
-}
-
-bool ShouldAlwaysRetrieveOptimizationGuidePredictions() {
-  return base::GetFieldTrialParamByFeatureAsBool(
-      kLoadingPredictorUseOptimizationGuide, "always_retrieve_predictions",
-      false);
 }
 
 BASE_FEATURE(kPrefetchManagerUseNetworkContextPrefetch,

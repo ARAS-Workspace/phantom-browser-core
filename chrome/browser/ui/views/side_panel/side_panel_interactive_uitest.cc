@@ -13,7 +13,6 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
@@ -36,8 +35,6 @@
 #include "chrome/browser/ui/views/toolbar/pinned_action_toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions_container.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/interaction/interaction_test_util_browser.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
@@ -45,7 +42,6 @@
 #include "chrome/test/interaction/webcontents_interaction_test_util.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "components/reading_list/core/reading_list_entry.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/accessibility_features.h"
@@ -147,63 +143,6 @@ class SidePanelInteractiveTest : public InteractiveBrowserTest {
   }
 };
 
-// This test is specifically to guard against this regression
-// (crbug.com/40900604).
-IN_PROC_BROWSER_TEST_F(SidePanelInteractiveTest, SidePanelNotShownOnPwa) {
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTabElementId);
-  GURL second_tab_url("https://test.com");
-  auto* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
-
-  RunTestSequence(
-      // Add a second tab to the tab strip
-      AddInstrumentedTab(kSecondTabElementId, second_tab_url),
-      CheckResult(
-          ([&]() { return browser()->tab_strip_model()->active_index(); }), 1),
-      // Ensure the side panel isn't open
-      EnsureNotPresent(kSidePanelElementId),
-      CheckResult(([&]() {
-                    return browser()
-                        ->tab_strip_model()
-                        ->GetActiveWebContents()
-                        ->GetLastCommittedURL();
-                  }),
-                  second_tab_url),
-      Do(([&]() {
-        auto* registry =
-            SidePanelRegistry::From(browser()->GetActiveTabInterface());
-        registry->Register(std::make_unique<SidePanelEntry>(
-            SidePanelEntry::Key(SidePanelEntry::Id::kCustomizeChrome),
-            base::BindRepeating([](SidePanelEntryScope&) {
-              return std::make_unique<views::View>();
-            }),
-            /*default_content_width_callback=*/base::NullCallback()));
-        side_panel_ui->Show(SidePanelEntry::Id::kCustomizeChrome);
-      })),
-      WaitForShow(kSidePanelElementId),
-      CheckResult(([&]() {
-                    return side_panel_ui->IsSidePanelEntryShowing(
-                        SidePanelEntryKey(SidePanelEntryId::kCustomizeChrome));
-                  }),
-                  true));
-
-  // Install an app using second_tab_url.
-  auto app_id = web_app::test::InstallDummyWebApp(browser()->GetProfile(),
-                                                  "App Name", second_tab_url);
-
-  // Move second_tab contents to app, simulating open pwa from omnibox intent
-  // picker.
-  BrowserWindowInterface* app_browser =
-      web_app::ReparentWebContentsIntoAppBrowser(
-          browser()->tab_strip_model()->GetActiveWebContents(), app_id);
-  EXPECT_TRUE(app_browser->GetType() == BrowserWindowInterface::TYPE_APP);
-
-  // App does not show side panel.
-  EXPECT_FALSE(BrowserView::GetBrowserViewForBrowser(
-                   app_browser->GetBrowserForMigrationOnly())
-                   ->side_panel()
-                   ->GetVisible());
-}
-
 IN_PROC_BROWSER_TEST_F(SidePanelInteractiveTest, VisibilityToggleOnHover) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSidePanelReadyIndicatorId);
 
@@ -277,8 +216,6 @@ class PinnedSidePanelInteractiveTest : public InteractiveFeaturePromoTest {
   PinnedSidePanelInteractiveTest()
       : InteractiveFeaturePromoTest(UseDefaultTrackerAllowingPromos(
             {feature_engagement::kIPHSidePanelGenericPinnableFeature})) {
-    scoped_feature_list_.InitWithFeatures({},
-                                          {features::kImmersiveReadAnything});
   }
   ~PinnedSidePanelInteractiveTest() override = default;
 
@@ -291,7 +228,6 @@ class PinnedSidePanelInteractiveTest : public InteractiveFeaturePromoTest {
     InteractiveFeaturePromoTest::SetUpOnMainThread();
     PinnedToolbarActionsModel* const actions_model =
         PinnedToolbarActionsModel::Get(browser()->GetProfile());
-    actions_model->UpdatePinnedState(kActionShowChromeLabs, false);
     actions_model->UpdatePinnedState(kActionTabSearch, false);
     auto* const layout_manager = views::test::GetAnimatingLayoutManager(
         GetPinnedToolbarActionsContainer());
@@ -340,21 +276,6 @@ class PinnedSidePanelInteractiveTest : public InteractiveFeaturePromoTest {
             ->GetPinnedToolbarActions());
   }
 
-  auto OpenReadingModeSidePanel() {
-    return Steps(
-        Do(([&]() {
-          chrome::ExecuteCommandWithContext(
-              browser(), IDC_SHOW_READING_MODE_SIDE_PANEL,
-              actions::ActionInvocationContext::Builder()
-                  .SetProperty(
-                      kSidePanelOpenTriggerKey,
-                      static_cast<std::underlying_type_t<SidePanelOpenTrigger>>(
-                          SidePanelOpenTrigger::kToolbarButton))
-                  .Build());
-        })),
-        WaitForShow(kSidePanelElementId));
-  }
-
   auto OpenCustomizeChromeSidePanel() {
     return Steps(
         Do(([&]() {
@@ -383,40 +304,9 @@ class PinnedSidePanelInteractiveTest : public InteractiveFeaturePromoTest {
                              is_active));
   }
 
-  auto ShowSidePanelForKey(SidePanelEntryKey key) {
-    return Do(([&]() { browser()->GetFeatures().side_panel_ui()->Show(key); }));
-  }
-
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
-
-// Verify that we can open the ReadingMode side panel from the 3dot -> More
-// tools context menu.
-IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
-                       OpenReadingModeSidePanel) {
-  // Replace the contents of the ReadingMode side panel with an empty view so it
-  // loads faster.
-  auto* const registry =
-      SidePanelRegistry::From(browser()->GetActiveTabInterface());
-  registry->Deregister(SidePanelEntry::Key(SidePanelEntry::Id::kReadAnything));
-  registry->Register(std::make_unique<SidePanelEntry>(
-      SidePanelEntry::Key(SidePanelEntry::Id::kReadAnything),
-      base::BindRepeating(
-          [](SidePanelEntryScope&) { return std::make_unique<views::View>(); }),
-      /*default_content_width_callback=*/base::NullCallback()));
-
-  SidePanelUI* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
-  side_panel_ui->SetNoDelaysForTesting(true);
-
-  RunTestSequence(OpenReadingModeSidePanel(),
-                  CheckResult(
-                      [side_panel_ui]() {
-                        return side_panel_ui->IsSidePanelEntryShowing(
-                            SidePanelEntryKey(SidePanelEntryId::kReadAnything));
-                      },
-                      true));
-}
 
 // Verify that we can open the CustomizeChrome side panel from the 3dot -> More
 // tools context menu.
@@ -443,31 +333,6 @@ IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
                         SidePanelEntryKey(SidePanelEntryId::kCustomizeChrome));
                   }),
                   true));
-}
-
-// Verify that we can open the history cluster side panel from the app menu.
-IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
-                       OpenHistoryClusterSidePanel) {
-  auto* const registry = SidePanelRegistry::From(browser());
-  registry->Deregister(
-      SidePanelEntry::Key(SidePanelEntry::Id::kHistoryClusters));
-  registry->Register(std::make_unique<SidePanelEntry>(
-      SidePanelEntry::Key(SidePanelEntry::Id::kHistoryClusters),
-      base::BindRepeating(
-          [](SidePanelEntryScope&) { return std::make_unique<views::View>(); }),
-      /*default_content_width_callback=*/base::NullCallback()));
-
-  chrome::ExecuteCommandWithContext(
-      browser(), IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-      actions::ActionInvocationContext::Builder()
-          .SetProperty(
-              kSidePanelOpenTriggerKey,
-              static_cast<std::underlying_type_t<SidePanelOpenTrigger>>(
-                  SidePanelOpenTrigger::kAppMenu))
-          .Build());
-
-  EXPECT_TRUE(browser()->GetFeatures().side_panel_ui()->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kHistoryClusters)));
 }
 
 IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
@@ -516,17 +381,6 @@ IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
 IN_PROC_BROWSER_TEST_F(
     PinnedSidePanelInteractiveTest,
     MAYBE_PinnedToolbarButtonsHighlightWhileSidePanelVisible) {
-  // Replace the contents of the ReadingMode side panel with an empty view so it
-  // loads faster.
-  auto* const registry =
-      SidePanelRegistry::From(browser()->GetActiveTabInterface());
-  registry->Deregister(SidePanelEntry::Key(SidePanelEntry::Id::kReadAnything));
-  registry->Register(std::make_unique<SidePanelEntry>(
-      SidePanelEntryKey(SidePanelEntry::Id::kReadAnything),
-      base::BindRepeating(
-          [](SidePanelEntryScope&) { return std::make_unique<views::View>(); }),
-      /*default_content_width_callback=*/base::NullCallback()));
-
   SidePanelUI* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
   side_panel_ui->SetNoDelaysForTesting(true);
 
@@ -560,7 +414,7 @@ IN_PROC_BROWSER_TEST_F(
       // Verify the bookmarks pinned toolbar button is not highlighted.
       CheckPinnedToolbarActionsContainerChildInkDropState(0, false),
       // Open non-bookmarks side panel.
-      OpenReadingModeSidePanel(),
+      OpenCustomizeChromeSidePanel(),
       // Verify the bookmarks pinned toolbar button is not highlighted.
       CheckPinnedToolbarActionsContainerChildInkDropState(0, false));
 }
@@ -582,40 +436,6 @@ IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
       WaitForShow(kPinnedToolbarActionShowSidePanelBookmarksElementId),
       // Toggle side panel
       PressButton(kPinnedToolbarActionShowSidePanelBookmarksElementId),
-      WaitForHide(kSidePanelElementId));
-}
-
-IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
-                       SwitchBetweenDifferentEntries) {
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kBookmarksWebContentsId);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kReadLaterWebContentsId);
-  auto* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
-
-  RunTestSequence(
-      // Ensure the side panel isn't open
-      EnsureNotPresent(kSidePanelElementId),
-      // Click the toolbar button to open the side panel
-      OpenBookmarksSidePanel(), WaitForShow(kSidePanelElementId),
-      InstrumentNonTabWebView(kBookmarksWebContentsId,
-                              kBookmarkSidePanelWebViewElementId),
-
-      CheckResult(([&]() {
-                    return side_panel_ui->IsSidePanelEntryShowing(
-                        SidePanelEntryKey(SidePanelEntryId::kBookmarks));
-                  }),
-                  true),
-      // Switch to the reading list entry.
-      ShowSidePanelForKey(SidePanelEntryKey(SidePanelEntry::Id::kReadingList)),
-      InstrumentNonTabWebView(kReadLaterWebContentsId,
-                              kReadLaterSidePanelWebViewElementId),
-
-      CheckResult(([&]() {
-                    return side_panel_ui->IsSidePanelEntryShowing(
-                        SidePanelEntryKey(SidePanelEntryId::kReadingList));
-                  }),
-                  true),
-      // Click on the close button to dismiss the side panel
-      PressButton(kSidePanelCloseButtonElementId),
       WaitForHide(kSidePanelElementId));
 }
 
@@ -859,44 +679,4 @@ IN_PROC_BROWSER_TEST_F(SidePanelAnimationPerfUiTest,
              },
              testing::Gt(0), "Check fps is nonzero.")),
          Else(Log("Compositor failed to render during test."))));
-}
-
-IN_PROC_BROWSER_TEST_F(PinnedSidePanelInteractiveTest,
-                       PinActiveItemHighlightsButton) {
-  auto* registry = SidePanelRegistry::From(browser());
-  auto* entry = registry->GetEntryForKey(SidePanelEntry::Key(SidePanelEntryId::kReadingList));
-  ASSERT_TRUE(entry);
-  entry->set_should_show_ephemerally_in_toolbar(false);
-
-  RunTestSequence(
-      // Ensure the side panel isn't open and action is not pinned.
-      EnsureNotPresent(kSidePanelElementId),
-      CheckActionPinnedToToolbar(kActionSidePanelShowReadingList, false),
-
-      // Open reading list side panel.
-      ShowSidePanelForKey(SidePanelEntryKey(SidePanelEntry::Id::kReadingList)),
-      WaitForShow(kSidePanelElementId),
-
-      // Since ephemeral is disabled, no button for reading list should be added
-      // yet.
-      CheckActionPinnedToToolbar(kActionSidePanelShowReadingList, false),
-
-      // Pin reading list action.
-      Do(([&]() {
-        PinnedToolbarActionsModel::Get(browser()->GetProfile())
-            ->UpdatePinnedState(kActionSidePanelShowReadingList, true);
-      })),
-
-      // Verify it is pinned and highlighted immediately.
-      CheckActionPinnedToToolbar(kActionSidePanelShowReadingList, true),
-      CheckPinnedToolbarActionsContainerChildInkDropState(0, true),
-
-      // Unpin reading list action while open.
-      Do(([&]() {
-        PinnedToolbarActionsModel::Get(browser()->GetProfile())
-            ->UpdatePinnedState(kActionSidePanelShowReadingList, false);
-      })),
-
-      // Verify it is no longer pinned and is removed from the toolbar.
-      CheckActionPinnedToToolbar(kActionSidePanelShowReadingList, false));
 }

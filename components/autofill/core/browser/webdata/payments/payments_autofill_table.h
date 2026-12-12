@@ -14,7 +14,6 @@
 #include <vector>
 
 #include "base/containers/flat_set.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card_benefit.h"
 #include "components/webdata/common/web_database_table.h"
 #include "url/origin.h"
@@ -454,11 +453,6 @@ class PaymentsAutofillTable : public WebDatabaseTable {
 
   // This will clear all the local cvcs.
   bool ClearLocalCvcs();
-
-#if BUILDFLAG(IS_IOS)
-  // Method to clean up for crbug.com/445879524.
-  bool CleanupForCrbug445879524();
-#endif  // BUILDFLAG(IS_IOS)
 
   // Methods to add, update, remove and get the metadata for server cards and
   // IBANs.

@@ -18,7 +18,6 @@
 #include "base/trace_event/trace_event.h"
 #include "base/tracing/trace_time.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "components/tracing/common/tracing_switches.h"
 #include "services/tracing/public/cpp/perfetto/perfetto_data_source_names.h"
 #include "third_party/perfetto/protos/perfetto/config/chrome/histogram_samples.gen.h"
@@ -103,19 +102,7 @@ void AddDataSourceConfigs(
   // Capture system trace events if supported and enabled. The datasources will
   // only emit events if system tracing is enabled in |chrome_config|.
   if (!privacy_filtering_enabled && systrace_enabled) {
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_CASTOS)
-    AddDataSourceConfig(perfetto_config, kSystemTraceDataSourceName,
-                        chrome_config_string, privacy_filtering_enabled,
-                        convert_to_legacy_json, json_agent_label_filter,
-                        enable_package_name_filter);
-#endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-    AddDataSourceConfig(perfetto_config, kArcTraceDataSourceName,
-                        chrome_config_string, privacy_filtering_enabled,
-                        convert_to_legacy_json, json_agent_label_filter,
-                        enable_package_name_filter);
-#endif
   }
 
   // Also capture global metadata.

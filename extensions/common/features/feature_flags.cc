@@ -24,9 +24,7 @@ const base::Feature* kFeatureFlags[] = {
     &extensions_features::kApiContentSettingsClipboard,
     &extensions_features::kApiEnterpriseKioskInput,
     &extensions_features::kApiEnterpriseWebrtc,
-    &extensions_features::kApiGlicAccessFromGoogleWebpage,
     &extensions_features::kApiMimeHandler,
-    &extensions_features::kApiGlicPrivate,
     &extensions_features::kApiContextualTasksPrivate,
     &extensions_features::kApiOdfsConfigPrivate,
     &extensions_features::kApiProxyOverrideRulesPrivate,
@@ -34,13 +32,6 @@ const base::Feature* kFeatureFlags[] = {
     &extensions_features::kExperimentalOmniboxLabs,
     &extensions_features::kExtensionIconVariants,
     &extensions_features::kApiDesktopAndroidNativeMessaging,
-    &extensions_features::
-        kApiEnterpriseReportingPrivateOnDataMaskingRulesTriggered,
-    &extensions_features::
-        kApiEnterpriseReportingPrivateReportForceSaveToCloudEventHandled,
-#if BUILDFLAG(IS_CHROMEOS)
-    &blink::features::kSmartCard,
-#endif
 };
 
 constinit base::span<const base::Feature*> g_feature_flags_test_override;

@@ -302,12 +302,10 @@ class DeclarativeContentApiTestWithContextType
       const DeclarativeContentApiTestWithContextType&) = delete;
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 // Android only supports service worker.
 INSTANTIATE_TEST_SUITE_P(PersistentBackground,
                          DeclarativeContentApiTestWithContextType,
                          ::testing::Values(ContextType::kPersistentBackground));
-#endif
 // These tests use page_action, which is unavailable in MV3.
 INSTANTIATE_TEST_SUITE_P(ServiceWorker,
                          DeclarativeContentApiTestWithContextType,
@@ -647,14 +645,12 @@ IN_PROC_BROWSER_TEST_P(ParameterizedShowActionDeclarativeContentApiTest,
   EXPECT_FALSE(action->GetIsVisible(tab_id));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // ShowPageAction() is deprecated and isn't tested on Android.
 INSTANTIATE_TEST_SUITE_P(
     LegacyShowActionKey_PB,
     ParameterizedShowActionDeclarativeContentApiTest,
     ::testing::Values(ShowActionParams("ShowPageAction",
                                        ContextType::kPersistentBackground)));
-#endif
 
 INSTANTIATE_TEST_SUITE_P(
     ModernShowActionKey_PB,
@@ -719,12 +715,7 @@ IN_PROC_BROWSER_TEST_P(DeclarativeContentApiTestWithContextType,
   EXPECT_TRUE(incognito_action->GetIsVisible(incognito_tab_id));
 }
 
-// TODO(crbug.com/41189874): Flaky on Windows release builds.
-#if BUILDFLAG(IS_WIN) && defined(NDEBUG)
-#define MAYBE_PRE_RulesPersistence DISABLED_PRE_RulesPersistence
-#else
 #define MAYBE_PRE_RulesPersistence PRE_RulesPersistence
-#endif
 // Sets up rules matching http://test1/ in a normal and incognito browser.
 IN_PROC_BROWSER_TEST_P(DeclarativeContentApiTestWithContextType,
                        MAYBE_PRE_RulesPersistence) {
@@ -744,12 +735,7 @@ IN_PROC_BROWSER_TEST_P(DeclarativeContentApiTestWithContextType,
   ASSERT_TRUE(ready_split.WaitUntilSatisfied());
 }
 
-// TODO(crbug.com/41189874): Flaky on Windows release builds.
-#if BUILDFLAG(IS_WIN) && defined(NDEBUG)
-#define MAYBE_RulesPersistence DISABLED_RulesPersistence
-#else
 #define MAYBE_RulesPersistence RulesPersistence
-#endif
 // Reloads the extension from PRE_RulesPersistence and checks that the rules
 // continue to work as expected after being persisted and reloaded.
 IN_PROC_BROWSER_TEST_P(DeclarativeContentApiTestWithContextType,

@@ -37,7 +37,6 @@
 #include "components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
-#include "components/subresource_filter/core/common/activation_scope.h"
 #include "components/subresource_filter/core/common/common_features.h"
 #include "components/subresource_filter/core/common/test_ruleset_utils.h"
 #include "components/subresource_filter/core/mojom/subresource_filter.mojom.h"
@@ -82,9 +81,6 @@ namespace {
 using OriginStatus = page_load_metrics::OriginStatus;
 using OriginStatusWithThrottling =
     page_load_metrics::OriginStatusWithThrottling;
-
-const char kAdsInterventionRecordedHistogram[] =
-    "SubresourceFilter.PageLoad.AdsInterventionTriggered";
 
 const char kCrossOriginHistogramId[] =
     "PageLoad.Clients.Ads.FrameCounts.AdFrames.PerFrame."
@@ -1200,8 +1196,7 @@ IN_PROC_BROWSER_TEST_F(CreativeOriginAdsPageLoadMetricsObserverBrowserTest,
 }
 
 // Disabled due to flakiness https://crbug.com/40778479
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_CreativeOriginStatusWithThrottlingNestedThrottled \
   DISABLED_CreativeOriginStatusWithThrottlingNestedThrottled
 #else
@@ -1346,8 +1341,7 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 // TODO(https://crbug.com/40286659): Fix this test.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_DocOverwritesNavigation DISABLED_DocOverwritesNavigation
 #else
 #define MAYBE_DocOverwritesNavigation DocOverwritesNavigation
@@ -1872,7 +1866,6 @@ class AdsPageLoadMetricsObserverResourceBrowserTest
       const {
     std::vector<base::test::FeatureRefAndParams> enabled{
         {subresource_filter::kAdTagging, {}},
-        {subresource_filter::kAdsInterventionsEnforced, {}},
         {heavy_ad_intervention::features::kHeavyAdIntervention, {}},
         {heavy_ad_intervention::features::
              kHeavyAdInterventionSendReportToEmbedder,
@@ -2006,13 +1999,10 @@ IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverResourceBrowserTest,
           "<html><body></body><script src=\"ad_script.js\"></script></html>") +
       std::string(1024, ' ');
   const std::string ad_script_body = std::string(R"(
-        navigator.bluetooth.requestDevice().catch(e => {});
         navigator.geolocation.getCurrentPosition(() => {});
         navigator.mediaDevices.getUserMedia({video: true});
         navigator.mediaDevices.getDisplayMedia().catch(() => {});
         navigator.mediaDevices.getUserMedia({audio: true});
-        navigator.serial.requestPort().catch(() => {});
-        navigator.usb.requestDevice({ filters: [] }).catch(() => {});
   )") + std::string(5000, ' ');
 
   net::test_server::ExpectationHandler handler(embedded_test_server());
@@ -2035,13 +2025,10 @@ IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverResourceBrowserTest,
   waiter->AddMinimumNetworkBytesExpectation(base::ByteSize(5000));
 
   std::vector<network::mojom::PermissionsPolicyFeature> features = {
-      network::mojom::PermissionsPolicyFeature::kBluetooth,
       network::mojom::PermissionsPolicyFeature::kCamera,
       network::mojom::PermissionsPolicyFeature::kDisplayCapture,
       network::mojom::PermissionsPolicyFeature::kGeolocation,
-      network::mojom::PermissionsPolicyFeature::kMicrophone,
-      network::mojom::PermissionsPolicyFeature::kSerial,
-      network::mojom::PermissionsPolicyFeature::kUsb};
+      network::mojom::PermissionsPolicyFeature::kMicrophone};
 
   for (auto feature : features) {
     waiter->AddUseCounterFeatureExpectation(
@@ -2418,7 +2405,7 @@ IN_PROC_BROWSER_TEST_F(
 
 // Verifies that reports are sent to all children.
 // crbug.com/40755559: flaky on win and linux.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_HeavyAdInterventionFired_ReportsToAllChildren \
   DISABLED_HeavyAdInterventionFired_ReportsToAllChildren
 #else
@@ -2617,108 +2604,6 @@ IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverResourceBrowserTest,
           ->trial_name()));
 }
 
-// Check that the Heavy Ad Intervention fires the correct number of times to
-// protect privacy, and that after that limit is hit, the Ads Intervention
-// Framework takes over for future navigations.
-
-// TODO(crbug.com/361671258): Flaky on multiple platforms
-IN_PROC_BROWSER_TEST_F(
-    AdsPageLoadMetricsObserverResourceBrowserTest,
-    DISABLED_HeavyAdInterventionBlocklistFull_InterventionBlocked) {
-  std::vector<std::unique_ptr<net::test_server::ControllableHttpResponse>>
-      http_responses(4);
-  for (auto& http_response : http_responses) {
-    http_response =
-        std::make_unique<net::test_server::ControllableHttpResponse>(
-            embedded_test_server(), "/ads_observer/incomplete_resource.js",
-            false /*relative_url_is_prefix*/);
-  }
-  base::HistogramTester histogram_tester;
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // Create a waiter for the navigation and navigate.
-  auto waiter = CreateAdsPageLoadMetricsTestWaiter();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL(
-                     "foo.com", "/ad_tagging/frame_factory.html")));
-
-  // Load and block the resource. The ads intervention framework should not
-  // be triggered at this point.
-  LoadHeavyAdResourceAndWaitOrError(http_responses[0].get(), waiter.get(),
-                                    /*will_block=*/true);
-  histogram_tester.ExpectUniqueSample(
-      kHeavyAdInterventionTypeHistogramId,
-      page_load_metrics::HeavyAdStatus::kNetwork, 1);
-  histogram_tester.ExpectTotalCount(kAdsInterventionRecordedHistogram, 0);
-  histogram_tester.ExpectBucketCount(
-      "SubresourceFilter.Actions2",
-      subresource_filter::SubresourceFilterAction::kUIShown, 0);
-
-  // Block a second resource on the page. The ads intervention framework should
-  // not be triggered at this point.
-  LoadHeavyAdResourceAndWaitOrError(http_responses[1].get(), waiter.get(),
-                                    /*will_block=*/true);
-  histogram_tester.ExpectUniqueSample(
-      kHeavyAdInterventionTypeHistogramId,
-      page_load_metrics::HeavyAdStatus::kNetwork, 2);
-  histogram_tester.ExpectTotalCount(kAdsInterventionRecordedHistogram, 0);
-  histogram_tester.ExpectBucketCount(
-      "SubresourceFilter.Actions2",
-      subresource_filter::SubresourceFilterAction::kUIShown, 0);
-
-  // Create a new waiter for the next navigation and navigate.
-  waiter = CreateAdsPageLoadMetricsTestWaiter();
-  // Set query to ensure that it's not treated as a reload as preview metrics
-  // are not recorded for reloads.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(),
-      embedded_test_server()->GetURL(
-          "foo.com", "/ad_tagging/frame_factory.html?avoid_reload")));
-
-  // Load and block the resource. The ads intervention framework should
-  // be triggered at this point.
-  LoadHeavyAdResourceAndWaitOrError(http_responses[2].get(), waiter.get(),
-                                    /*will_block=*/true);
-  histogram_tester.ExpectUniqueSample(
-      kHeavyAdInterventionTypeHistogramId,
-      page_load_metrics::HeavyAdStatus::kNetwork, 3);
-  histogram_tester.ExpectUniqueSample(
-      kAdsInterventionRecordedHistogram,
-      subresource_filter::mojom::AdsViolation::kHeavyAdsInterventionAtHostLimit,
-      1);
-  histogram_tester.ExpectBucketCount(
-      "SubresourceFilter.Actions2",
-      subresource_filter::SubresourceFilterAction::kUIShown, 0);
-
-  // Allow a second resource on the page. The ads intervention shouldn't fire a
-  // second time.
-  LoadHeavyAdResourceAndWaitOrError(http_responses[3].get(), waiter.get(),
-                                    /*will_block=*/false);
-  histogram_tester.ExpectUniqueSample(
-      kHeavyAdInterventionTypeHistogramId,
-      page_load_metrics::HeavyAdStatus::kNetwork, 3);
-  histogram_tester.ExpectUniqueSample(
-      kAdsInterventionRecordedHistogram,
-      subresource_filter::mojom::AdsViolation::kHeavyAdsInterventionAtHostLimit,
-      1);
-  histogram_tester.ExpectBucketCount(
-      "SubresourceFilter.Actions2",
-      subresource_filter::SubresourceFilterAction::kUIShown, 0);
-
-  // Reset the waiter and navigate again. Check we show the Ads Intervention UI.
-  waiter.reset();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL(
-                     "foo.com", "/ad_tagging/frame_factory.html")));
-  histogram_tester.ExpectUniqueSample(
-      kAdsInterventionRecordedHistogram,
-      subresource_filter::mojom::AdsViolation::kHeavyAdsInterventionAtHostLimit,
-      1);
-  histogram_tester.ExpectBucketCount(
-      "SubresourceFilter.Actions2",
-      subresource_filter::SubresourceFilterAction::kUIShown, 1);
-}
-
 // Verifies that the blocklist is setup correctly and the intervention triggers
 // in incognito mode.
 IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverResourceBrowserTest,
@@ -2900,7 +2785,7 @@ IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverBrowserTest,
 
 // Test that rAF events are measured as part of the cpu metrics.
 // TODO(crbug.com/40826975): Flaky on multiple platforms.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_TwoRAFFramesTriggerCpuUpdates \
   DISABLED_TwoRAFFramesTriggerCpuUpdates
 #else
@@ -3034,43 +2919,6 @@ IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverBrowserTest,
   EXPECT_EQ(1u, samples.size());
   EXPECT_EQ(1, samples.front().count);
   EXPECT_LE(min_percent, samples.front().min);
-}
-
-IN_PROC_BROWSER_TEST_F(AdsPageLoadMetricsObserverBrowserTest,
-                       DisallowedAdFrames_NotMeasured) {
-  base::HistogramTester histogram_tester;
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
-
-  ResetConfiguration(subresource_filter::Configuration(
-      subresource_filter::mojom::ActivationLevel::kEnabled,
-      subresource_filter::ActivationScope::ALL_SITES));
-
-  // cross_site_iframe_factory loads URLs like:
-  // http://b.com:40919/cross_site_iframe_factory.html?b()
-  SetRulesetToDisallowURLsWithPathSuffix("b()");
-  const GURL main_url(embedded_test_server()->GetURL(
-      "a.com", "/cross_site_iframe_factory.html?a(b,b,c,d)"));
-
-  auto waiter = CreatePageLoadMetricsTestWaiter();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_url));
-
-  // One favicon resource and 2 resources for frames a,c,d
-  waiter->AddPageExpectation(
-      page_load_metrics::PageLoadMetricsTestWaiter::TimingField::kLoadEvent);
-  waiter->Wait();
-
-  // Navigate away to force the histogram recording.
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL(url::kAboutBlankURL)));
-
-  // Check that adframes are not included in UKM's or UMA metrics.
-  auto entries =
-      ukm_recorder.GetEntriesByName(ukm::builders::AdFrameLoad::kEntryName);
-  EXPECT_EQ(0u, entries.size());
-  histogram_tester.ExpectTotalCount(
-      "PageLoad.Clients.Ads.Bytes.AdFrames.Aggregate.Total2", 0);
-  histogram_tester.ExpectTotalCount(
-      "PageLoad.Clients.Ads.FrameCounts.AdFrames.Total", 0);
 }
 
 class AdsPageLoadMetricsObserverPrerenderingBrowserTest

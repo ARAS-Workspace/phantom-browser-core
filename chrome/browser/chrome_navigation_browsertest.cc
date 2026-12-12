@@ -59,7 +59,6 @@
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/security_principal.h"
-#include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/content_features.h"
@@ -72,7 +71,6 @@
 #include "content/public/test/navigation_handle_observer.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/url_loader_interceptor.h"
-#include "extensions/common/extension_features.h"
 #include "extensions/common/switches.h"
 #include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/test_extension_dir.h"
@@ -761,7 +759,8 @@ IN_PROC_BROWSER_TEST_F(ChromeNavigationBrowserTest,
   // and process selection should still honor the initiator, rather than end up
   // in an unlocked process and an unassigned SiteInstance.  See
   // https://crbug.com/40261555.
-  EXPECT_EQ("http://a.com/", web_contents->GetPrimaryMainFrame()
+  // Phantom isolates by origin, so the site URL keeps the port.
+  EXPECT_EQ(url.GetWithEmptyPath(), web_contents->GetPrimaryMainFrame()
                                  ->GetSiteInstance()
                                  ->GetSecurityPrincipal()
                                  .GetDeprecatedSiteURL());
@@ -1684,44 +1683,17 @@ IN_PROC_BROWSER_TEST_F(WebstoreIsolationBrowserTest, WebstorePopupIsIsolated) {
   // /webstore/ path, so there will not have been a full BrowsingInstance swap.
   EXPECT_TRUE(initial_instance->IsRelatedSiteInstance(popup_instance.get()));
 
-  // Now navigate the popup to the full web store URL. This will again cause it
-  // to be isolated in a different SiteInstance and process from the previous
-  // pages, but also now cause a BrowsingInstance swap.
+  // Now navigate the popup to the full web store URL.
   const GURL webstore_url("https://chrome.google.com/webstore/mock_store.html");
   EXPECT_TRUE(content::NavigateToURLFromRenderer(popup, webstore_url));
   scoped_refptr<content::SiteInstance> webstore_instance(
       popup->GetPrimaryMainFrame()->GetSiteInstance());
 
-  if (base::FeatureList::IsEnabled(extensions_features::kWebstoreHostedApp)) {
-    // The webstore hosted app is installed. The webstore should have been
-    // forced into a new site instance.
-    EXPECT_NE(webstore_instance, popup_instance);
-    EXPECT_NE(webstore_instance, initial_instance);
-    EXPECT_NE(webstore_instance->GetProcess(), initial_instance->GetProcess());
-    EXPECT_NE(webstore_instance->GetProcess(),
-              popup_instance->GetOrCreateProcessForTesting());
-    EXPECT_FALSE(
-        webstore_instance->IsRelatedSiteInstance(popup_instance.get()));
-    EXPECT_FALSE(
-        webstore_instance->IsRelatedSiteInstance(initial_instance.get()));
-
-    // Finally navigate the popup back away from the web store URL. This will
-    // lead to another new process and BrowsingInstance swap.
-    EXPECT_TRUE(content::NavigateToURLFromRenderer(popup, first_url));
-    scoped_refptr<content::SiteInstance> final_instance(
-        popup->GetPrimaryMainFrame()->GetSiteInstance());
-    EXPECT_NE(final_instance->GetProcess(),
-              webstore_instance->GetOrCreateProcessForTesting());
-    EXPECT_FALSE(
-        final_instance->IsRelatedSiteInstance(webstore_instance.get()));
-  } else {
-    // The webstore hosted app isn't installed. No fun site instance
-    // shenanigans; the popup should be in a related site instance to its
-    // opener.
-    EXPECT_EQ(webstore_instance, popup_instance);
-    EXPECT_EQ(webstore_instance->GetProcess(),
-              popup_instance->GetOrCreateProcessForTesting());
-  }
+  // The webstore hosted app isn't installed. No fun site instance shenanigans;
+  // the popup should be in a related site instance to its opener.
+  EXPECT_EQ(webstore_instance, popup_instance);
+  EXPECT_EQ(webstore_instance->GetProcess(),
+            popup_instance->GetOrCreateProcessForTesting());
 }
 
 // Make sure that the new Chrome Web Store URL used in production
@@ -2301,17 +2273,8 @@ IN_PROC_BROWSER_TEST_F(ChromeNavigationBrowserTest,
 // is enabled by default.
 using NavigationConsumingTest = ChromeNavigationBrowserTest;
 
-// The fullscreen API is spec'd to require a user activation (aka user gesture),
-// so use that API to test if navigation consumes the activation.
-// https://fullscreen.spec.whatwg.org/#allowed-to-request-fullscreen
-// https://crbug.com/40813521 Flaky on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_NavigationConsumesUserGesture_Fullscreen \
-  DISABLED_NavigationConsumesUserGesture_Fullscreen
-#else
 #define MAYBE_NavigationConsumesUserGesture_Fullscreen \
   NavigationConsumesUserGesture_Fullscreen
-#endif
 IN_PROC_BROWSER_TEST_F(NavigationConsumingTest,
                        MAYBE_NavigationConsumesUserGesture_Fullscreen) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
@@ -2599,73 +2562,6 @@ class SiteIsolationForPasswordSitesBrowserTest
  private:
   base::test::ScopedFeatureList feature_list_;
 };
-
-// Verifies that a site gets process-isolated after a password is typed on a
-// page from that site.
-IN_PROC_BROWSER_TEST_F(SiteIsolationForPasswordSitesBrowserTest,
-                       SiteIsIsolatedAfterEnteringPassword) {
-  // This test requires dynamic isolated origins to be enabled.
-  if (!content::SiteIsolationPolicy::AreDynamicIsolatedOriginsEnabled())
-    return;
-
-  GURL url(embedded_https_test_server().GetURL("sub.foo.com",
-                                               "/password/password_form.html"));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  content::WebContents* contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-
-  // foo.com should not be isolated to start with. Verify that a cross-site
-  // iframe does not become an OOPIF.
-  EXPECT_FALSE(contents->GetPrimaryMainFrame()
-                   ->GetSiteInstance()
-                   ->RequiresDedicatedProcess());
-  std::string kAppendIframe = R"(
-      var i = document.createElement('iframe');
-      i.id = 'child';
-      document.body.appendChild(i);)";
-  EXPECT_TRUE(ExecJs(contents, kAppendIframe));
-  GURL bar_url(embedded_https_test_server().GetURL("bar.com", "/title1.html"));
-  EXPECT_TRUE(NavigateIframeToURL(contents, "child", bar_url));
-  content::RenderFrameHost* child =
-      ChildFrameAt(contents->GetPrimaryMainFrame(), 0);
-  EXPECT_FALSE(child->IsCrossProcessSubframe());
-
-  // Fill a form and submit through a <input type="submit"> button.
-  content::TestNavigationObserver observer(contents);
-  std::string kFillAndSubmit =
-      "document.getElementById('username_field').value = 'temp';"
-      "document.getElementById('password_field').value = 'random';"
-      "document.getElementById('input_submit_button').click()";
-  EXPECT_TRUE(content::ExecJs(contents, kFillAndSubmit));
-  observer.Wait();
-
-  // Since there were no script references from other windows, we should've
-  // swapped BrowsingInstances and put the result of the form submission into a
-  // dedicated process, locked to foo.com.  Check that a cross-site iframe now
-  // becomes an OOPIF.
-  EXPECT_TRUE(contents->GetPrimaryMainFrame()
-                  ->GetSiteInstance()
-                  ->RequiresDedicatedProcess());
-  EXPECT_TRUE(ExecJs(contents, kAppendIframe));
-  EXPECT_TRUE(NavigateIframeToURL(contents, "child", bar_url));
-  child = ChildFrameAt(contents->GetPrimaryMainFrame(), 0);
-  EXPECT_TRUE(child->IsCrossProcessSubframe());
-
-  // Open a fresh tab (also forcing a new BrowsingInstance), navigate to
-  // foo.com, and verify that a cross-site iframe becomes an OOPIF.
-  AddBlankTabAndShow(browser());
-  EXPECT_EQ(2, browser()->tab_strip_model()->count());
-  content::WebContents* new_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  EXPECT_NE(new_contents, contents);
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  EXPECT_TRUE(ExecJs(new_contents, kAppendIframe));
-  EXPECT_TRUE(NavigateIframeToURL(new_contents, "child", bar_url));
-  content::RenderFrameHost* new_child =
-      ChildFrameAt(new_contents->GetPrimaryMainFrame(), 0);
-  EXPECT_TRUE(new_child->IsCrossProcessSubframe());
-}
 
 // Verifies that persistent isolated sites survive restarts.  Part 1.
 IN_PROC_BROWSER_TEST_F(SiteIsolationForPasswordSitesBrowserTest,
@@ -3239,7 +3135,7 @@ class FencedFrameNavigationBrowserTest : public ChromeNavigationBrowserTest {
 // link in a new tab". Otherwise, the top-level navigation would be blocked.
 // This is why this test is located in the Chrome layer and not in the
 // DocumentIsolationPolicy browsertests in content/.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_TopLevelDataURLNavigationWithDocumentIsolationPolicy \
   DISABLED_TopLevelDataURLNavigationWithDocumentIsolationPolicy
 #else

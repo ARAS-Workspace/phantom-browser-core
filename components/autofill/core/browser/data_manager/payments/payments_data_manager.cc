@@ -45,7 +45,6 @@
 #include "components/autofill/core/browser/data_model/payments/ewallet.h"
 #include "components/autofill/core/browser/data_model/payments/payment_instrument.h"
 #include "components/autofill/core/browser/geo/autofill_country.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/autofill_settings_metrics.h"
 #include "components/autofill/core/browser/metrics/payments/bnpl_metrics.h"
@@ -67,7 +66,6 @@
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/credit_card_number_validation.h"
 #include "components/autofill/core/common/dense_set.h"
-#include "components/facilitated_payments/core/features/features.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -266,10 +264,8 @@ PaymentsDataManager::PaymentsDataManager(
     syncer::SyncService* sync_service,
     signin::IdentityManager* identity_manager,
     GeoIpCountryCode variations_country_code,
-    std::string app_locale,
-    AutofillOptimizationGuideDecider* autofill_optimization_guide_decider)
+    std::string app_locale)
     : image_fetcher_(image_fetcher),
-      autofill_optimization_guide_decider_(autofill_optimization_guide_decider),
       sync_service_(sync_service),
       identity_manager_(identity_manager),
       variations_country_code_(std::move(variations_country_code)),
@@ -490,10 +486,6 @@ void PaymentsDataManager::OnWebDataServiceRequestDone(
     PaymentsDataCleaner(this).CleanupPaymentsData();
   }
 
-  if (autofill_optimization_guide_decider_) {
-    autofill_optimization_guide_decider_->OnPaymentsDataLoaded(*this);
-  }
-
   NotifyObservers();
 
   std::vector<base::OnceClosure> callbacks =
@@ -704,8 +696,7 @@ PaymentsDataManager::GetMerchantBenefitByInstrumentIdAndOrigin(
 std::optional<CreditCardBenefit>
 PaymentsDataManager::GetApplicableBenefitForCardAndOrigin(
     const CreditCard& credit_card,
-    const url::Origin& origin,
-    const AutofillOptimizationGuideDecider* optimization_guide) const {
+    const url::Origin& origin) const {
   // Ensures that benefit suggestions can be displayed.
   if (ShouldBlockCardBenefitSuggestionLabels()) {
     return std::nullopt;
@@ -721,61 +712,10 @@ PaymentsDataManager::GetApplicableBenefitForCardAndOrigin(
     return *merchant_benefit;
   }
 
-  // 2. Check category benefit.
-  // TODO(crbug.com/331961211): Query PaymentsDataManager before Optimization
-  // Guide for category benefits
-  if (optimization_guide) {
-    // Search for a matching subcategory type.
-    // Note: Merchant URLs can match multiple category types. In such cases,
-    // only the more specific category (subcategory) is returned. For example,
-    // a hotel booking website qualifies as both "hotel" and "travel" at the
-    // same time; the more specific "hotel" category will be returned here.
-    CreditCardCategoryBenefit::BenefitCategory category_benefit_type =
-        optimization_guide->AttemptToGetEligibleCreditCardBenefitCategory(
-            credit_card.benefit_source(), origin.GetURL());
-    if (category_benefit_type !=
-        CreditCardCategoryBenefit::BenefitCategory::kUnknownBenefitCategory) {
-      std::optional<CreditCardCategoryBenefit> category_benefit =
-          GetCategoryBenefitByInstrumentIdAndCategory(benefit_instrument_id,
-                                                      category_benefit_type);
-      if (category_benefit && category_benefit->IsActiveBenefit()) {
-        return *category_benefit;
-      }
-
-      // If no subcategory benefit was found for the current category, try
-      // searching the parent category that the subcategory benefit is tied to.
-      // For example, if the merchant is identified as hotel category, but no
-      // benefits are found for this category, then we try to search for a
-      // general travel category benefit.
-      if (CreditCardCategoryBenefit::IsTravelSubcategory(
-              category_benefit_type) &&
-          base::FeatureList::IsEnabled(
-              features::
-                  kAutofillEnableTravelCategoryAndMerchantBenefitsFromCurinos)) {
-        std::optional<CreditCardCategoryBenefit> travel_category_benefit =
-            GetCategoryBenefitByInstrumentIdAndCategory(
-                benefit_instrument_id,
-                CreditCardCategoryBenefit::BenefitCategory::kTravel);
-        if (travel_category_benefit &&
-            travel_category_benefit->IsActiveBenefit()) {
-          return *travel_category_benefit;
-        }
-      }
-    }
-  }
-
-  // 3. Check flat rate benefit.
+  // 2. Check flat rate benefit.
   std::optional<CreditCardFlatRateBenefit> flat_rate_benefit =
       GetFlatRateBenefitByInstrumentId(benefit_instrument_id);
   if (flat_rate_benefit && flat_rate_benefit->IsActiveBenefit()) {
-    // Return `nullopt` if flat rate benefit is blocked on the current merchant.
-    if (base::FeatureList::IsEnabled(
-            features::kAutofillEnableFlatRateCardBenefitsBlocklist) &&
-        optimization_guide &&
-        optimization_guide->ShouldBlockFlatRateBenefitSuggestionLabelsForUrl(
-            origin.GetURL())) {
-      return std::nullopt;
-    }
     return *flat_rate_benefit;
   }
 
@@ -1083,7 +1023,6 @@ void PaymentsDataManager::NotifyObservers() {
 
 bool PaymentsDataManager::IsCardEligibleForBenefits(
     const CreditCard& card) const {
-#if !BUILDFLAG(IS_IOS)
   const std::string& benefit_source = card.benefit_source();
   // Benefits sourced from American Express of Bank of Montreal are always
   // eligible.
@@ -1118,9 +1057,6 @@ bool PaymentsDataManager::IsCardEligibleForBenefits(
     }
   }
   return false;
-#else
-  return false;
-#endif  // !BUILDFLAG(IS_IOS)
 }
 
 bool PaymentsDataManager::ShouldBlockCardBenefitSuggestionLabels() const {
@@ -1156,28 +1092,6 @@ bool PaymentsDataManager::IsAutofillHasSeenBnplPrefEnabled() const {
 
 void PaymentsDataManager::SetAutofillHasSeenBnpl() {
   prefs::SetAutofillHasSeenBnpl(pref_service_);
-}
-
-bool PaymentsDataManager::IsAutofillAmountExtractionAiTermsSeenPrefEnabled()
-    const {
-  // The testing flag acts as a testing override to force the "AI terms not
-  // seen" flow.
-  if (base::FeatureList::IsEnabled(
-          features::
-              kAutofillAiBasedAmountExtractionIgnoreSeenTermsForTesting)) {
-    return false;
-  }
-
-  return base::FeatureList::IsEnabled(
-             features::kAutofillEnableAiBasedAmountExtraction) &&
-         prefs::AmountExtractionAiTermsSeen(pref_service_);
-}
-
-void PaymentsDataManager::SetAutofillAmountExtractionAiTermsSeen() {
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillEnableAiBasedAmountExtraction)) {
-    prefs::SetAutofillAmountExtractionAiTermsSeen(pref_service_);
-  }
 }
 
 bool PaymentsDataManager::IsAutofillWalletImportEnabled() const {
@@ -1354,22 +1268,11 @@ bool PaymentsDataManager::IsPaymentMethodsMandatoryReauthEnabled() {
 }
 
 bool PaymentsDataManager::ShouldShowPaymentMethodsMandatoryReauthPromo() {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
   // There is no need to show the promo if the feature is already enabled.
   if (prefs::IsPaymentMethodsMandatoryReauthEnabled(pref_service_)) {
-#if BUILDFLAG(IS_ANDROID)
-    // The mandatory reauth feature is always enabled on automotive, there
-    // is/was no opt-in. As such, there is no need to log anything here on
-    // automotive.
-    if (!base::android::device_info::is_automotive()) {
-      LogMandatoryReauthOfferOptInDecision(
-          MandatoryReauthOfferOptInDecision::kAlreadyOptedIn);
-    }
-#else
     LogMandatoryReauthOfferOptInDecision(
         MandatoryReauthOfferOptInDecision::kAlreadyOptedIn);
-#endif  // BUILDFLAG(IS_ANDROID)
     return false;
   }
 
@@ -1393,8 +1296,7 @@ bool PaymentsDataManager::ShouldShowPaymentMethodsMandatoryReauthPromo() {
   return allowed_by_strike_database;
 #else
   return false;
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
 }
 
 void PaymentsDataManager::
@@ -1658,19 +1560,6 @@ void PaymentsDataManager::ClearLocalCvcs() {
   // Refresh our local cache and send notifications to observers.
   Refresh();
 }
-
-#if BUILDFLAG(IS_IOS)
-void PaymentsDataManager::CleanupForCrbug445879524() {
-  if (!GetLocalDatabase()) {
-    return;
-  }
-
-  GetLocalDatabase()->CleanupForCrbug445879524();
-
-  // Refresh our local cache and send notifications to observers.
-  Refresh();
-}
-#endif  // BUILDFLAG(IS_IOS)
 
 void PaymentsDataManager::ClearAllServerDataForTesting() {
   // This could theoretically be called before we get the data back from the
@@ -2133,28 +2022,15 @@ bool PaymentsDataManager::HasPendingPaymentQueries() const {
 }
 
 bool PaymentsDataManager::AreBankAccountsSupported() const {
-#if BUILDFLAG(IS_ANDROID)
-  return true;
-#else
   return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool PaymentsDataManager::AreEwalletAccountsSupported() const {
-#if BUILDFLAG(IS_ANDROID)
-  return base::FeatureList::IsEnabled(features::kAutofillSyncEwalletAccounts);
-#else
   return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool PaymentsDataManager::AreEwalletCreationOptionsSupported() const {
-#if BUILDFLAG(IS_ANDROID)
-  return base::FeatureList::IsEnabled(
-      ::payments::facilitated::kEnableEwalletNewAccountLinking);
-#else
   return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool PaymentsDataManager::AreBnplIssuersSupported() const {

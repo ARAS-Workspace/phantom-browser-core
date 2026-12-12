@@ -237,11 +237,7 @@ void AudioInputDevice::OnStreamCreated(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   TRACE_EVENT0("audio", "AudioInputDevice::OnStreamCreated");
   DCHECK(shared_memory_region.IsValid());
-#if BUILDFLAG(IS_WIN)
   DCHECK(socket_handle.is_valid());
-#else
-  DCHECK(socket_handle.is_valid());
-#endif
   DCHECK_GT(shared_memory_region.GetSize(), 0u);
 
   if (state_ != CREATING_STREAM)
@@ -269,7 +265,7 @@ void AudioInputDevice::OnStreamCreated(
 // here. See comments in AliveChecker and PowerObserverHelper for details and
 // todos.
   if (detect_dead_stream_ == DeadStreamDetection::kEnabled) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     const bool stop_at_first_alive_notification = true;
     const bool pause_check_during_suspend = false;
 #else

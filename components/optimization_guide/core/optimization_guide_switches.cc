@@ -7,7 +7,6 @@
 #include <optional>
 
 #include "base/command_line.h"
-#include "google_apis/google_api_keys.h"
 
 namespace optimization_guide {
 namespace switches {
@@ -42,21 +41,8 @@ const char kOnDeviceModelExecutionOverride[] =
 const char kOnDeviceModelAdaptationsOverride[] =
     "optimization-guide-ondevice-model-adaptations-override";
 
-// Enables the on-device model to run validation at startup after a delay. A
-// text file can be provided used as input for the validation job and an output
-// file path can be provided to write the response to.
-const char kOnDeviceValidationRequestOverride[] =
-    "ondevice-validation-request-override";
-const char kOnDeviceValidationWriteToFile[] =
-    "ondevice-validation-write-to-file";
-
 // Triggers validation of the model. Used for manual testing.
 const char kModelValidate[] = "optimization-guide-model-validate";
-
-// Triggers validation of the server-side AI model execution. Used for
-// integration testing.
-const char kModelExecutionValidate[] =
-    "optimization-guide-model-execution-validate";
 
 // Adds header to indicate to return debug logging data from the model execution
 // service via response header.
@@ -66,9 +52,6 @@ const char kModelExecutionEnableRemoteDebugLogging[] =
 // Overrides the model quality service URL.
 const char kModelQualityServiceURL[] = "model-quality-service-url";
 
-// Overrides the ModelQuality Service API Key for remote requests to be made.
-const char kModelQualityServiceAPIKey[] = "model-quality-service-api-key";
-
 // Enables model quality logs regardless of other client-side settings, as long
 // as the client is a dogfood client.
 const char kEnableModelQualityDogfoodLogging[] =
@@ -76,17 +59,6 @@ const char kEnableModelQualityDogfoodLogging[] =
 
 const char kGetFreeDiskSpaceWithUserVisiblePriorityTask[] =
     "optimization-guide-get-free-disk-space-with-user-visible-priority-task";
-
-std::string GetModelQualityServiceAPIKey() {
-  // Command line override takes priority.
-  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-  if (command_line->HasSwitch(switches::kModelQualityServiceAPIKey)) {
-    return command_line->GetSwitchValueASCII(
-        switches::kModelQualityServiceAPIKey);
-  }
-
-  return google_apis::GetAPIKey();
-}
 
 bool IsDebugLogsEnabled() {
   static bool enabled =
@@ -99,33 +71,12 @@ bool ShouldValidateModel() {
   return command_line->HasSwitch(kModelValidate);
 }
 
-bool ShouldValidateModelExecution() {
-  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-  return command_line->HasSwitch(kModelExecutionValidate);
-}
-
 std::optional<base::FilePath> GetOnDeviceModelExecutionOverride() {
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
   if (!command_line->HasSwitch(kOnDeviceModelExecutionOverride)) {
     return std::nullopt;
   }
   return command_line->GetSwitchValuePath(kOnDeviceModelExecutionOverride);
-}
-
-std::optional<base::FilePath> GetOnDeviceValidationRequestOverride() {
-  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-  if (!command_line->HasSwitch(kOnDeviceValidationRequestOverride)) {
-    return std::nullopt;
-  }
-  return command_line->GetSwitchValuePath(kOnDeviceValidationRequestOverride);
-}
-
-std::optional<base::FilePath> GetOnDeviceValidationWriteToFile() {
-  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-  if (!command_line->HasSwitch(kOnDeviceValidationWriteToFile)) {
-    return std::nullopt;
-  }
-  return command_line->GetSwitchValuePath(kOnDeviceValidationWriteToFile);
 }
 
 bool ShouldGetFreeDiskSpaceWithUserVisiblePriorityTask() {

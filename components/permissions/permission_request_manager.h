@@ -26,8 +26,8 @@
 #include "components/permissions/features.h"
 #include "components/permissions/permission_prompt.h"
 #include "components/permissions/permission_request_queue.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/permission_uma_constants.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "components/tabs/public/tab_interface.h"
@@ -54,23 +54,6 @@ class PermissionRequest;
 enum class PermissionAction;
 enum class PermissionPromptDisposition;
 enum class PermissionPromptDispositionReason;
-
-// The message to be printed in the Developer Tools console when the quiet
-// notification permission prompt UI is shown on sites with abusive permission
-// request flows.
-extern const char kAbusiveNotificationRequestsEnforcementMessage[];
-
-// The message to be printed in the Developer Tools console when the site is on
-// the warning list for abusive permission request flows.
-extern const char kAbusiveNotificationRequestsWarningMessage[];
-
-// The message to be printed in the Developer Tools console when the site is on
-// the blocking list for showing abusive notification content.
-extern const char kAbusiveNotificationContentEnforcementMessage[];
-
-// The message to be printed in the Developer Tools console when the site is on
-// the warning list for showing abusive notification content.
-extern const char kAbusiveNotificationContentWarningMessage[];
 
 // The message to be printed in the Developer Tools console when the
 // Notification permission request was suppressed and shown as a quiet prompt
@@ -128,7 +111,6 @@ class PermissionRequestManager
 
   using UiDecision = PermissionUiSelector::Decision;
   using QuietUiReason = PermissionUiSelector::QuietUiReason;
-  using WarningReason = PermissionUiSelector::WarningReason;
 
   ~PermissionRequestManager() override;
 
@@ -196,10 +178,8 @@ class PermissionRequestManager
   void Dismiss(const PromptOptions& prompt_options) override;
   void Ignore(const PromptOptions& prompt_options) override;
   void FinalizeCurrentRequests() override;
-  void OpenHelpCenterLink(const ui::Event& event) override;
   void PreIgnoreQuietPrompt() override;
   bool WasCurrentRequestAlreadyDisplayed() override;
-  bool ShouldDropCurrentRequestIfCannotShowQuietly() const override;
   bool ShouldCurrentRequestUseQuietUI() const override;
   std::optional<PermissionUiSelector::QuietUiReason> ReasonForUsingQuietUi()
       const override;
@@ -210,7 +190,6 @@ class PermissionRequestManager
       const override;
   void SetDecisionTime() override;
   void SetManageClicked() override;
-  void SetLearnMoreClicked() override;
   base::WeakPtr<PermissionPrompt::Delegate> GetWeakPtr() override;
   content::WebContents* GetAssociatedWebContents() override;
   bool RecreateView() override;
@@ -225,7 +204,6 @@ class PermissionRequestManager
   std::optional<gfx::Rect> GetPromptBubbleViewBoundsInScreen() const;
 
   void set_manage_clicked() { did_click_manage_ = true; }
-  void set_learn_more_clicked() { did_click_learn_more_ = true; }
 
   void set_web_contents_supports_permission_requests(
       bool web_contents_supports_permission_requests) {
@@ -281,20 +259,6 @@ class PermissionRequestManager
     on_page_loaded_time_ = time;
   }
 
-  std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-  prediction_grant_likelihood_for_testing() const {
-    return prediction_grant_likelihood_;
-  }
-
-  std::optional<bool> was_decision_held_back_for_testing() const {
-    return was_decision_held_back_;
-  }
-
-  std::optional<PermissionRequestRelevance>
-  permission_request_relevance_for_testing() const {
-    return permission_request_relevance_;
-  }
-
   std::optional<permissions::PermissionPromptDisposition>
   current_request_prompt_disposition_for_testing() const {
     return current_request_prompt_disposition_;
@@ -326,17 +290,9 @@ class PermissionRequestManager
     return !pending_permission_requests_.IsEmpty();
   }
 
-  void SetHatsShownCallback(base::OnceCallback<void()> callback) override;
-
   // For permissions that have visible views, we should only record
   // PromptResolved metrics, for ask prompts.
   bool ShouldRecordUmaForCurrentPrompt() const;
-
-#if BUILDFLAG(IS_ANDROID)
-  bool has_requested_notifications() const {
-    return has_requested_notifications_;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 
  private:
   friend class test::PermissionRequestManagerTestApi;
@@ -503,9 +459,8 @@ class PermissionRequestManager
       PermissionAction permission_action);
 
   // Take a snapshot of the content setting status for the current requests,
-  // which can change based on the user's decision. Used in HaTS as a filter.
-  // This defaults to "DEFAULT" if there's no ContentSettingsType associated
-  // with the PermissionType.
+  // which can change based on the user's decision. This defaults to "DEFAULT"
+  // if there's no ContentSettingsType associated with the PermissionType.
   void SetCurrentRequestsInitialStatuses();
 
   ContentSetting GetRequestInitialStatus(PermissionRequest* request);
@@ -635,24 +590,6 @@ class PermissionRequestManager
   // still waiting on the result from |permission_ui_selectors_|.
   std::optional<UiDecision> current_request_ui_to_use_;
 
-  // The likelihood value returned by the Web Permission Predictions Service,
-  // to be recorded in UKM.
-  std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-      prediction_grant_likelihood_;
-
-  // The permission request relevance returned by an on-device ML model,
-  // to be recorded in UKM.
-  std::optional<PermissionRequestRelevance> permission_request_relevance_;
-
-  // The AI model version used for the permission decision, to be recorded in
-  // UKM.
-  std::optional<permissions::PermissionAiRelevanceModel>
-      permission_ai_relevance_model_;
-
-  // Status of the decision made by the Web Permission Prediction Service, if
-  // it was held back or not.
-  std::optional<bool> was_decision_held_back_;
-
   // True when the prompt is being temporary destroyed to be recreated for the
   // correct browser or when the tab is hidden. In those cases, callbacks from
   // the bubble itself should be ignored.
@@ -675,8 +612,6 @@ class PermissionRequestManager
 
   bool did_click_manage_ = false;
 
-  bool did_click_learn_more_ = false;
-
   // Whether the current request can be preempted or not. This is set when
   // callbacks are being issued to prevent potential re-entrant behavior of
   // those callbacks requesting a permission that would preempt the current one
@@ -693,8 +628,6 @@ class PermissionRequestManager
   // as a quiet chip.
   base::OneShotTimer preignore_timer_;
 
-  std::optional<base::OnceCallback<void()>> hats_shown_callback_;
-
   // Holds the position of the current prompt, only relevant for permission
   // element prompts.
   std::optional<feature_params::PermissionElementPromptPosition>
@@ -704,11 +637,6 @@ class PermissionRequestManager
   // |requests_|.
   std::map<PermissionRequest*, ContentSetting>
       current_requests_initial_statuses_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Whether the current page already requested notification permission.
-  bool has_requested_notifications_ = false;
-#endif  // BUILDFLAG(IS_ANDROID)
 
   base::WeakPtrFactory<PermissionRequestManager> weak_factory_{this};
   WEB_CONTENTS_USER_DATA_KEY_DECL();

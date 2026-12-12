@@ -8,18 +8,11 @@
 #include <memory>
 
 #include "base/files/scoped_temp_dir.h"
-#include "components/subresource_filter/content/browser/fake_safe_browsing_database_manager.h"
-#include "components/subresource_filter/content/browser/throttle_manager_test_support.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
-#include "components/subresource_filter/core/browser/subresource_filter_features_test_support.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/test_renderer_host.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/messages/android/mock_message_dispatcher_bridge.h"
-#endif
 
 class GURL;
 
@@ -29,14 +22,9 @@ class RenderFrameHost;
 class TestNavigationThrottleInserter;
 }  // namespace content
 
-namespace infobars {
-class ContentInfoBarManager;
-}
-
 namespace subresource_filter {
 
 class RulesetService;
-class SubresourceFilterContentSettingsManager;
 
 // Unit test harness for the subresource filtering component.
 class SubresourceFilterTestHarness : public content::RenderViewHostTestHarness {
@@ -70,20 +58,6 @@ class SubresourceFilterTestHarness : public content::RenderViewHostTestHarness {
   content::RenderFrameHost* CreateAndNavigateDisallowedSubframe(
       content::RenderFrameHost* parent);
 
-  void ConfigureAsSubresourceFilterOnlyURL(const GURL& url);
-
-  void RemoveURLFromBlocklist(const GURL& url);
-
-  SubresourceFilterContentSettingsManager* GetSettingsManager();
-
-  testing::ScopedSubresourceFilterConfigurator& scoped_configuration() {
-    return scoped_configuration_;
-  }
-
-  FakeSafeBrowsingDatabaseManager* fake_safe_browsing_database() {
-    return database_manager_.get();
-  }
-
   void SetIsAdFrame(content::RenderFrameHost* render_frame_host,
                     bool is_ad_frame);
 
@@ -105,15 +79,8 @@ class SubresourceFilterTestHarness : public content::RenderViewHostTestHarness {
 
   base::ScopedTempDir ruleset_service_dir_;
   sync_preferences::TestingPrefServiceSyncable pref_service_;
-  testing::ScopedSubresourceFilterConfigurator scoped_configuration_;
-  scoped_refptr<FakeSafeBrowsingDatabaseManager> database_manager_;
-  std::unique_ptr<ThrottleManagerTestSupport> throttle_manager_test_support_;
-  std::unique_ptr<infobars::ContentInfoBarManager> infobar_manager_;
   std::unique_ptr<RulesetService> ruleset_service_;
   std::unique_ptr<content::TestNavigationThrottleInserter> throttle_inserter_;
-#if BUILDFLAG(IS_ANDROID)
-  messages::MockMessageDispatcherBridge message_dispatcher_bridge_;
-#endif
 };
 
 }  // namespace subresource_filter

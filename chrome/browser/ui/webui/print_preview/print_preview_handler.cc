@@ -11,7 +11,6 @@
 #include <utility>
 #include <vector>
 
-#include "ash/constants/ash_features.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/dcheck_is_on.h"
@@ -51,7 +50,6 @@
 #include "chrome/common/webui_url_constants.h"
 #include "components/cloud_devices/common/cloud_device_description.h"
 #include "components/cloud_devices/common/printer_description.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/prefs/pref_service.h"
 #include "components/printing/common/cloud_print_cdd_conversion.h"
 #include "components/url_formatter/url_formatter.h"
@@ -70,24 +68,6 @@
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/icu/source/i18n/unicode/ulocdata.h"
 #include "ui/shell_dialogs/selected_file_info.h"
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-#include "chrome/browser/enterprise/data_protection/print_utils.h"
-#if BUILDFLAG(IS_MAC)
-#include "chrome/grit/generated_resources.h"
-#include "ui/base/l10n/l10n_util.h"
-#endif  // BUILDFLAG(IS_MAC)
-#endif
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_pref_names.h"
-#include "ash/webui/settings/public/constants/routes.mojom.h"
-#include "chrome/browser/ash/drive/drive_integration_service.h"
-#include "chrome/browser/ash/drive/drive_integration_service_factory.h"
-#include "chromeos/ash/experiences/settings_ui/settings_app_manager.h"
-#include "components/session_manager/core/session.h"
-#include "components/session_manager/core/session_manager.h"
-#include "components/user_manager/user_manager.h"
-#endif
 
 #if DCHECK_IS_ON()
 #include "base/debug/stack_trace.h"
@@ -164,36 +144,16 @@ const char kCssBackground[] = "cssBackground";
 // Name of a dictionary pref holding the policy value for the paper size
 // setting.
 const char kMediaSize[] = "mediaSize";
-#if BUILDFLAG(IS_CHROMEOS)
-// Name of a dictionary field holding policy value for the setting.
-const char kValue[] = "value";
-// Name of a dictionary pref holding the policy value for the sheets number.
-const char kSheets[] = "sheets";
-// Name of a dictionary pref holding the policy value for the color setting.
-const char kColor[] = "color";
-// Name of a dictionary pref holding the policy value for the duplex setting.
-const char kDuplex[] = "duplex";
-// Name of a dictionary pref holding the policy value for the pin setting.
-const char kPin[] = "pin";
-// Name of a dictionary field indicating whether the user's Drive directory is
-// mounted.
-const char kIsDriveMounted[] = "isDriveMounted";
-#endif  // BUILDFLAG(IS_CHROMEOS)
-// Name of a dictionary field indicating whether the 'Save to PDF' destination
-// is disabled.
 const char kPdfPrinterDisabled[] = "pdfPrinterDisabled";
 // Name of a dictionary field indicating whether the destinations are managed by
 // the PrinterTypeDenyList enterprise policy.
 const char kDestinationsManaged[] = "destinationsManaged";
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 // Name of a dictionary pref holding the policy value for whether the
 // "Print as image" option should be available to the user in the Print Preview
 // for a PDF job.
 const char kPrintPdfAsImageAvailability[] = "printPdfAsImageAvailability";
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-// Name of dictionary pref holding policy value for whether the
-// "Print as image" option should default to set in Print Preview for
-// a PDF job.
+#endif  // BUILDFLAG(IS_MAC)
 const char kPrintPdfAsImage[] = "printPdfAsImage";
 
 // Gets the print job settings dictionary from |json_str|. Assumes the Print
@@ -210,12 +170,6 @@ UserActionBuckets DetermineUserAction(const base::DictValue& settings) {
 #if BUILDFLAG(IS_MAC)
   if (settings.contains(kSettingOpenPDFInPreview)) {
     return UserActionBuckets::kOpenInMacPreview;
-  }
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  if (settings.FindBool(kSettingPrintToGoogleDrive).value_or(false)) {
-    return UserActionBuckets::kPrintToGoogleDriveCros;
   }
 #endif
 
@@ -287,7 +241,7 @@ base::DictValue GetPolicies(const PrefService& prefs) {
     policies.Set(kMediaSize, std::move(paper_size_policy));
   }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   base::DictValue print_as_image_available_for_pdf_policy;
   if (prefs.HasPrefPath(prefs::kPrintPdfAsImageAvailability)) {
     print_as_image_available_for_pdf_policy.Set(
@@ -297,7 +251,7 @@ base::DictValue GetPolicies(const PrefService& prefs) {
     policies.Set(kPrintPdfAsImageAvailability,
                  std::move(print_as_image_available_for_pdf_policy));
   }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
   base::DictValue print_as_image_for_pdf_default_policy;
   if (prefs.HasPrefPath(prefs::kPrintPdfAsImageDefault)) {
@@ -308,68 +262,6 @@ base::DictValue GetPolicies(const PrefService& prefs) {
     policies.Set(kPrintPdfAsImage,
                  std::move(print_as_image_for_pdf_default_policy));
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  if (prefs.HasPrefPath(ash::prefs::kPrintingMaxSheetsAllowed)) {
-    int max_sheets = prefs.GetInteger(ash::prefs::kPrintingMaxSheetsAllowed);
-    if (max_sheets >= 0) {
-      base::DictValue sheets_policy;
-      sheets_policy.Set(kValue, max_sheets);
-      policies.Set(kSheets, std::move(sheets_policy));
-    }
-  }
-
-  base::DictValue color_policy;
-  if (prefs.HasPrefPath(ash::prefs::kPrintingAllowedColorModes)) {
-    int value = prefs.GetInteger(ash::prefs::kPrintingAllowedColorModes);
-    if (value) {
-      color_policy.Set(kAllowedMode, value);
-    }
-  }
-  if (prefs.HasPrefPath(ash::prefs::kPrintingColorDefault)) {
-    int value = prefs.GetInteger(ash::prefs::kPrintingColorDefault);
-    if (value) {
-      color_policy.Set(kDefaultMode, value);
-    }
-  }
-  if (!color_policy.empty()) {
-    policies.Set(kColor, std::move(color_policy));
-  }
-
-  base::DictValue duplex_policy;
-  if (prefs.HasPrefPath(ash::prefs::kPrintingAllowedDuplexModes)) {
-    int value = prefs.GetInteger(ash::prefs::kPrintingAllowedDuplexModes);
-    if (value) {
-      duplex_policy.Set(kAllowedMode, value);
-    }
-  }
-  if (prefs.HasPrefPath(ash::prefs::kPrintingDuplexDefault)) {
-    int value = prefs.GetInteger(ash::prefs::kPrintingDuplexDefault);
-    if (value) {
-      duplex_policy.Set(kDefaultMode, value);
-    }
-  }
-  if (!duplex_policy.empty()) {
-    policies.Set(kDuplex, std::move(duplex_policy));
-  }
-
-  base::DictValue pin_policy;
-  if (prefs.HasPrefPath(ash::prefs::kPrintingAllowedPinModes)) {
-    int value = prefs.GetInteger(ash::prefs::kPrintingAllowedPinModes);
-    if (value) {
-      pin_policy.Set(kAllowedMode, value);
-    }
-  }
-  if (prefs.HasPrefPath(ash::prefs::kPrintingPinDefault)) {
-    int value = prefs.GetInteger(ash::prefs::kPrintingPinDefault);
-    if (value) {
-      pin_policy.Set(kDefaultMode, value);
-    }
-  }
-  if (!pin_policy.empty()) {
-    policies.Set(kPin, std::move(pin_policy));
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   return policies;
 }
@@ -688,61 +580,8 @@ void PrintPreviewHandler::HandleDoPrint(const base::ListValue& args) {
   }
   ReportUserActionHistogram(user_action);
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  std::string device_name = *settings.FindString(kSettingDeviceName);
-
-  using enterprise_data_protection::PrintScanningContext;
-  auto scan_context =
-      settings.FindBool(kSettingShowSystemDialog).value_or(false)
-          ? PrintScanningContext::kSystemPrintAfterPreview
-          : PrintScanningContext::kNormalPrintAfterPreview;
-
-#if BUILDFLAG(IS_MAC)
-  if (settings.FindBool(kSettingOpenPDFInPreview).value_or(false)) {
-    // This override only affects reporting of content analysis violations, and
-    // the rest of the printing stack is expected to use the same device name
-    // present in `settings` if content analysis allows printing.
-    device_name =
-        l10n_util::GetStringUTF8(IDS_PRINT_PREVIEW_OPEN_PDF_IN_PREVIEW_APP);
-    scan_context = PrintScanningContext::kOpenPdfInPreview;
-  }
-#endif  // BUILDFLAG(IS_MAC)
-
-  auto on_verdict =
-      base::BindOnce(&PrintPreviewHandler::OnVerdictByEnterprisePolicy,
-                     weak_factory_.GetWeakPtr(), user_action,
-                     std::move(settings), data, callback_id);
-
-  auto hide_preview = base::BindOnce(&PrintPreviewHandler::OnHidePreviewDialog,
-                                     weak_factory_.GetWeakPtr());
-
-  enterprise_data_protection::PrintIfAllowedByPolicy(
-      data, GetInitiator(), std::move(device_name), scan_context,
-      std::move(on_verdict), std::move(hide_preview));
-
-#else
   FinishHandleDoPrint(user_action, std::move(settings), data, callback_id);
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 }
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-void PrintPreviewHandler::OnVerdictByEnterprisePolicy(
-    UserActionBuckets user_action,
-    base::DictValue settings,
-    scoped_refptr<base::RefCountedMemory> data,
-    const std::string& callback_id,
-    bool allowed) {
-  if (allowed) {
-    FinishHandleDoPrint(user_action, std::move(settings), data, callback_id);
-  } else {
-    OnPrintResult(callback_id, base::Value("NOT_ALLOWED"));
-  }
-}
-
-void PrintPreviewHandler::OnHidePreviewDialog() {
-  print_preview_ui()->OnHidePreviewDialog();
-}
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 
 void PrintPreviewHandler::FinishHandleDoPrint(
     UserActionBuckets user_action,
@@ -887,9 +726,6 @@ void PrintPreviewHandler::SendInitialSettings(
   base::DictValue initial_settings;
   initial_settings.Set(kDocumentTitle, print_preview_ui()->initiator_title());
   initial_settings.Set(kSettingPreviewModifiable, !is_pdf);
-#if BUILDFLAG(IS_CHROMEOS)
-  initial_settings.Set(kSettingPreviewIsFromArc, request_params->is_from_arc);
-#endif
   initial_settings.Set(kSettingPrinterName, default_printer);
   initial_settings.Set(kDocumentHasSelection, request_params->has_selection);
   initial_settings.Set(kSettingShouldPrintSelectionOnly,
@@ -927,14 +763,6 @@ void PrintPreviewHandler::SendInitialSettings(
   }
 
   GetLocaleInformation(&initial_settings);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  drive::DriveIntegrationService* drive_service =
-      drive::DriveIntegrationServiceFactory::GetForProfile(
-          Profile::FromWebUI(web_ui()));
-  initial_settings.Set(kIsDriveMounted,
-                       drive_service && drive_service->IsMounted());
-#endif
 
   ResolveJavascriptCallback(base::Value(callback_id), initial_settings);
 }
@@ -1198,19 +1026,7 @@ void PrintPreviewHandler::SetPdfSavedClosureForTesting(
 }
 
 void PrintPreviewHandler::HandleManagePrinters(const base::ListValue& args) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // TODO(crbug.com/447287122): Consider to use the active session, instead of
-  // primary session, or pass the user context from callers.
-  auto* session = session_manager::SessionManager::Get()->GetPrimarySession();
-  CHECK(session);
-  auto* user =
-      user_manager::UserManager::Get()->FindUser(session->account_id());
-  ash::SettingsAppManager::Get()->Open(
-      CHECK_DEREF(user),
-      {.sub_page = chromeos::settings::mojom::kPrintingDetailsSubpagePath});
-#else
   printing::PrinterManagerDialog::ShowPrinterManagerDialog();
-#endif
 }
 
 }  // namespace printing

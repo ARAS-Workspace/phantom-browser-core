@@ -23,7 +23,6 @@
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_prefs.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/tribool.h"
 #include "google_apis/gaia/core_account_id.h"
@@ -112,9 +111,6 @@ void MaybeRecordWebSigninToChromeSigninTimes(
     case signin_metrics::AccessPoint::kAvatarBubbleSignInWithSyncPromo:
       access_point_string = "ProfileMenu";
       break;
-    case signin_metrics::AccessPoint::kPasswordBubble:
-      access_point_string = "PasswordSigninPromo";
-      break;
     case signin_metrics::AccessPoint::kAddressBubble:
       access_point_string = "AddressSigninPromo";
       break;
@@ -134,6 +130,7 @@ void MaybeRecordWebSigninToChromeSigninTimes(
     case signin_metrics::AccessPoint::kUserManager:
     case signin_metrics::AccessPoint::kFullscreenSigninPromo:
     case signin_metrics::AccessPoint::kRecentTabs:
+    case signin_metrics::AccessPoint::kPasswordBubble:
     case signin_metrics::AccessPoint::kAutofillDropdown:
     case signin_metrics::AccessPoint::kResigninInfobar:
     case signin_metrics::AccessPoint::kMachineLogon:
@@ -173,7 +170,6 @@ void MaybeRecordWebSigninToChromeSigninTimes(
     case signin_metrics::AccessPoint::kCctAccountMismatchNotification:
     case signin_metrics::AccessPoint::kDriveFilePickerIos:
     case signin_metrics::AccessPoint::kCollaborationShareTabGroup:
-    case signin_metrics::AccessPoint::kGlicLaunchButton:
     case signin_metrics::AccessPoint::kIndigo:
     case signin_metrics::AccessPoint::kHistoryPage:
     case signin_metrics::AccessPoint::kCollaborationJoinTabGroup:
@@ -324,26 +320,8 @@ void SigninMetricsService::OnPrimaryAccountChanged(
   switch (event_details.GetEventTypeFor(signin::ConsentLevel::kSync)) {
     case signin::PrimaryAccountChangeEvent::Type::kNone:
       break;
-    case signin::PrimaryAccountChangeEvent::Type::kSet: {
-      std::optional<signin_metrics::AccessPoint> access_point =
-          event_details.GetSetPrimaryAccountAccessPoint();
-      CHECK(access_point.has_value());
-      if (access_point == signin_metrics::AccessPoint::
-                              kHistorySyncOptinExpansionPillOnStartup) {
-        CHECK(switches::IsAvatarSyncPromoFeatureEnabled());
-        SigninPrefs signin_prefs(pref_service_.get());
-        const CoreAccountInfo& account =
-            event_details.GetCurrentState().primary_account;
-        base::UmaHistogramExactLinear(
-            "Signin.SyncOptIn.IdentityPill.SyncAtShowCount",
-            signin_prefs.GetSyncPromoIdentityPillShownCount(account.gaia),
-            // Arbitrary number that is higher than the possible show count that
-            // the promo can reach
-            // (`user_education::features::GetNewBadgeShowCount()`: 10).
-            /*exclusive_max=*/30);
-      }
+    case signin::PrimaryAccountChangeEvent::Type::kSet:
       break;
-    }
     case signin::PrimaryAccountChangeEvent::Type::kCleared:
       if (pref_service_->HasPrefPath(kSyncPausedStartTimePref)) {
         RecordPendingResolutionTime(
@@ -510,17 +488,6 @@ void SigninMetricsService::MaybeRecordMetricsForPromoShowCountAtSignin(
               : pref_service_->GetInteger(
                     prefs::
                         kAddressSignInPromoShownCountPerProfileForLimitsExperiment),
-          /*min=*/1, /*exclusive_max=*/10, /*buckets=*/10);
-      break;
-    case signin_metrics::AccessPoint::kPasswordBubble:
-      base::UmaHistogramCustomCounts(
-          "Signin.ShowCountAtSignin.PasswordSigninPromo",
-          is_from_web_signin
-              ? SigninPrefs(pref_service_.get())
-                    .GetPasswordSigninPromoImpressionCount(account_info.gaia)
-              : pref_service_->GetInteger(
-                    prefs::
-                        kPasswordSignInPromoShownCountPerProfileForLimitsExperiment),
           /*min=*/1, /*exclusive_max=*/10, /*buckets=*/10);
       break;
     case signin_metrics::AccessPoint::kBookmarkBubble:

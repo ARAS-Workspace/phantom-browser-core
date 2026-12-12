@@ -31,12 +31,6 @@
 #include "components/optimization_guide/proto/models.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
-#include "chrome/browser/bookmarks/android/bookmark_bridge.h"
-#include "chrome/browser/optimization_guide/android/jni_headers/OptimizationGuideBridge_shared_jni.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 namespace content {
 class BrowserContext;
 }  // namespace content
@@ -56,22 +50,15 @@ class ModelExecutionEnabledBrowserTest;
 class ModelExecutionLiveTest;
 class ModelExecutionManager;
 class ModelQualityLogsUploaderService;
-class ModelValidatorKeyedService;
 class OnDeviceModelAvailabilityObserver;
 class OptimizationGuideStore;
 class OptimizationGuideKeyedServiceBrowserTest;
 class PredictionManagerBrowserTestBase;
-class PredictionModelDownloadClient;
 class PredictionModelStoreBrowserTestBase;
 class PushNotificationManager;
 class TabUrlProvider;
 class TopHostProvider;
 
-#if BUILDFLAG(IS_ANDROID)
-namespace android {
-class OptimizationGuideBridge;
-}  // namespace android
-#endif  // BUILDFLAG(IS_ANDROID)
 }  // namespace optimization_guide
 
 class GURL;
@@ -106,10 +93,6 @@ class OptimizationGuideKeyedService
       const OptimizationGuideKeyedService&) = delete;
 
   ~OptimizationGuideKeyedService() override;
-
-#if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<JOptimizationGuideBridge> GetJavaObject();
-#endif
 
   // Constructs a ModelBrokerClient with remote fallback capability.
   virtual std::unique_ptr<optimization_guide::ModelBrokerClient>
@@ -236,15 +219,6 @@ class OptimizationGuideKeyedService
                     std::optional<optimization_guide::OptimizationMetadata>>>&
           optimization_types_and_metadata);
 
-  // Adds hints for a URL with provided metadata to the optimization guide.
-  // Hints added via this method will work for `CanApplyOptimizationOnDemand`
-  // calls. For testing purposes only.
-  void AddOnDemandHintForTesting(
-      const GURL& url,
-      optimization_guide::proto::OptimizationType optimization_type,
-      const optimization_guide::OptimizationGuideDecisionWithMetadata&
-          decision);
-
   // Adds a model execution result to be provided when an execution request
   // comes in with the given `feature`.
   void AddExecutionResultForTesting(
@@ -284,26 +258,15 @@ class OptimizationGuideKeyedService
 
  private:
   friend class ChromeBrowsingDataRemoverDelegate;
-  friend class glic::ZeroStateSuggestionsPageData;
-  friend class glic::GlicPageContextEligibilityObserver;
-  friend class HintsFetcherBrowserTest;
   friend class on_device_internals::PageHandler;
-  friend class OptimizationGuideInternalsUI;
   friend class OptimizationGuideMessageHandler;
   friend class OptimizationGuideWebContentsObserver;
   friend class optimization_guide::ModelExecutionEnabledBrowserTest;
   friend class optimization_guide::ModelExecutionLiveTest;
-  friend class optimization_guide::ModelValidatorKeyedService;
   friend class optimization_guide::OptimizationGuideKeyedServiceBrowserTest;
   friend class optimization_guide::PredictionManagerBrowserTestBase;
-  friend class optimization_guide::PredictionModelDownloadClient;
   friend class optimization_guide::PredictionModelStoreBrowserTestBase;
-  friend class PersonalizedHintsFetcherBrowserTest;
   friend class settings::SettingsUI;
-
-#if BUILDFLAG(IS_ANDROID)
-  friend class optimization_guide::android::OptimizationGuideBridge;
-#endif  // BUILDFLAG(IS_ANDROID)
 
   // Allows tests to override the value of `version_info::IsOfficialBuild()`.
   static void SetIsOfficialBuildForTesting(bool is_official_build);
@@ -355,17 +318,6 @@ class OptimizationGuideKeyedService
   // ProfileObserver implementation:
   void OnProfileInitializationComplete(Profile* profile) override;
 
-  // optimization_guide::NewOptimizationGuideDecider implementation:
-  void CanApplyOptimizationOnDemand(
-      const std::vector<GURL>& urls,
-      const base::flat_set<optimization_guide::proto::OptimizationType>&
-          optimization_types,
-      optimization_guide::proto::RequestContext request_context,
-      optimization_guide::OnDemandOptimizationGuideDecisionRepeatingCallback
-          callback,
-      std::optional<optimization_guide::proto::RequestContextMetadata>
-          request_context_metadata = std::nullopt) override;
-
   bool ComponentUpdatesEnabledProvider() const;
 
   // Records synthetic field trial for `feature` with trial name appended with
@@ -413,13 +365,6 @@ class OptimizationGuideKeyedService
   // record profiles.
   std::unique_ptr<optimization_guide::ModelQualityLogsUploaderService>
       model_quality_logs_uploader_service_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Manage and fetch the java object that wraps this OptimizationGuide on
-  // android.
-  std::unique_ptr<optimization_guide::android::OptimizationGuideBridge>
-      android_bridge_;
-#endif
 
   // Used to observe profile initialization event.
   base::ScopedObservation<Profile, ProfileObserver> profile_observation_{this};

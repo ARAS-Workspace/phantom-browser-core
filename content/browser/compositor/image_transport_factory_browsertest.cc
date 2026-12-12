@@ -27,9 +27,8 @@ class MockContextLostObserver : public viz::ContextLostObserver {
   MOCK_METHOD0(OnContextLost, void());
 };
 
-// TODO(crbug.com/394083, crbug.com/1305007, crbug.com/1302879): Flaky on
-// ChromeOS, Linux, and Windows.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+// TODO(crbug.com/394083, crbug.com/1305007, crbug.com/1302879): Flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_TestLostContext DISABLED_TestLostContext
 #else
 #define MAYBE_TestLostContext TestLostContext

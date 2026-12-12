@@ -25,7 +25,6 @@
 
 namespace {
 
-#if !BUILDFLAG(IS_ANDROID)
 // Params for the parameterized test IsGuestModeRequestedTest.
 struct IsGuestModeRequestedTestParams {
   bool has_switch;
@@ -47,11 +46,9 @@ const IsGuestModeRequestedTestParams kIsGuestModeRequestedParams[] {
   {  false,       false,          false,         false},
 };
 // clang-format on
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
-#if !BUILDFLAG(IS_ANDROID)
 class IsGuestModeRequestedTest
     : public testing::TestWithParam<IsGuestModeRequestedTestParams> {};
 
@@ -94,7 +91,7 @@ class IsGuestModeEnabledTest : public testing::TestWithParam<bool> {
   bool BrowserGuestModePrefValue() { return GetParam(); }
 
   bool HideGuestModeForSupervisedUsersFeatureEnabled() {
-    return BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN);
+    return BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC);
   }
 
   Profile* CreateNormalProfile() {
@@ -170,5 +167,3 @@ TEST_P(IsGuestModeEnabledTest, MixedProfiles) {
 INSTANTIATE_TEST_SUITE_P(ProfilesState,
                          IsGuestModeEnabledTest,
                          testing::Bool());
-
-#endif  // !BUILDFLAG(IS_ANDROID)

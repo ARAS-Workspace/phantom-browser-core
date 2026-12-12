@@ -183,13 +183,6 @@ class TabStripModelDelegate {
   // Returns whether the delegate allows reloading of WebContents.
   virtual bool CanReload() const = 0;
 
-  // Adds the vector of WebContents to read later.
-  virtual void AddToReadLater(
-      std::vector<content::WebContents*> web_contentses) = 0;
-
-  // Returns whether the tabstrip supports the read later feature.
-  virtual bool SupportsReadLater() = 0;
-
   // Returns whether this tab strip model is for a web app.
   virtual bool IsForWebApp() = 0;
 
@@ -230,13 +223,6 @@ class TabStripModelDelegate {
   virtual void OnRemovingAllTabsFromGroups(
       const std::vector<tab_groups::TabGroupId>& group_ids,
       base::OnceCallback<void()> callback) = 0;
-
-  // Glic related delegation (see GlicKeyedService and GlicSharingManager).
-  // Note: 'Pinning' in Glic is a distinct notion.
-
-  // Unpins the specified tabs from all Glic conversations.
-  virtual void GlicUnpinTabsFromAllConversations(
-      base::span<const tabs::TabHandle> tab_handles);
 
   // Requests closing the specified tab, performing all closability checks,
   // user prompts (e.g. UnloadController, group deletion dialogs), and fallback

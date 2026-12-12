@@ -27,7 +27,6 @@
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/certificate_viewer.h"
-#include "chrome/browser/devtools/aida_client.h"
 #include "chrome/browser/devtools/devtools_availability_checker.h"
 #include "chrome/browser/devtools/devtools_eye_dropper.h"
 #include "chrome/browser/devtools/features.h"
@@ -52,7 +51,6 @@
 #include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
 #include "chrome/browser/ui/tabs/tab_group_deletion_dialog_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
-#include "chrome/browser/ui/webui/devtools/devtools_ui.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
@@ -109,9 +107,6 @@
 #include "extensions/browser/view_type_utils.h"
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/android/chrome_jni_headers/DevToolsActivity_jni.h"
-#else
 #include "chrome/browser/devtools/devtools_policy_dialog.h"
 #include "chrome/browser/devtools/devtools_ui_controller.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -121,7 +116,6 @@
 #include "chrome/browser/ui/web_modal/browser_window_modal_dialog_delegate.h"  // nogncheck crbug.com/40147906
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
-#endif
 
 using blink::WebInputEvent;
 using content::BrowserThread;
@@ -198,9 +192,7 @@ class DevToolsToolboxDelegate : public content::WebContentsObserver,
   void WebContentsDestroyed() override;
 
  private:
-#if !BUILDFLAG(IS_ANDROID)
   BrowserWindow* GetInspectedBrowserWindow();
-#endif
   base::WeakPtr<content::WebContents> inspected_web_contents_;
 };
 
@@ -235,35 +227,28 @@ content::KeyboardEventProcessingResult
 DevToolsToolboxDelegate::PreHandleKeyboardEvent(
     content::WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
-#if !BUILDFLAG(IS_ANDROID)
   BrowserWindow* window = GetInspectedBrowserWindow();
   if (window) {
     return window->PreHandleKeyboardEvent(event);
   }
-#endif
   return content::KeyboardEventProcessingResult::NOT_HANDLED;
 }
 
 bool DevToolsToolboxDelegate::HandleKeyboardEvent(
     content::WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
-#if BUILDFLAG(IS_ANDROID)
-  return false;
-#else
   if (event.windows_key_code == 0x08) {
     // Do not navigate back in history on Windows (http://crbug.com/40529649).
     return false;
   }
   BrowserWindow* window = GetInspectedBrowserWindow();
   return window && window->HandleKeyboardEvent(event);
-#endif
 }
 
 void DevToolsToolboxDelegate::WebContentsDestroyed() {
   delete this;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 BrowserWindow* DevToolsToolboxDelegate::GetInspectedBrowserWindow() {
   if (!inspected_web_contents_) {
     return nullptr;
@@ -273,7 +258,6 @@ BrowserWindow* DevToolsToolboxDelegate::GetInspectedBrowserWindow() {
           inspected_web_contents_.get());
   return browser ? BrowserWindow::FromBrowser(browser) : nullptr;
 }
-#endif
 
 // static
 GURL DecorateFrontendURL(const GURL& base_url) {
@@ -456,11 +440,8 @@ class DevToolsWindow::OwnedMainWebContents {
  public:
   explicit OwnedMainWebContents(
       std::unique_ptr<content::WebContents> web_contents)
-      :
-#if !BUILDFLAG(IS_ANDROID)
-        keep_alive_(KeepAliveOrigin::DEVTOOLS_WINDOW,
+      : keep_alive_(KeepAliveOrigin::DEVTOOLS_WINDOW,
                     KeepAliveRestartOption::DISABLED),
-#endif
         web_contents_(std::move(web_contents)) {
     Profile* profile = GetProfileForDevToolsWindow(web_contents_.get());
     DCHECK(profile);
@@ -477,9 +458,7 @@ class DevToolsWindow::OwnedMainWebContents {
   }
 
  private:
-#if !BUILDFLAG(IS_ANDROID)
   ScopedKeepAlive keep_alive_;
-#endif
   std::unique_ptr<ScopedProfileKeepAlive> profile_keep_alive_;
   std::unique_ptr<content::WebContents> web_contents_;
 };
@@ -521,9 +500,7 @@ DevToolsWindow::~DevToolsWindow() {
 
   capture_handle_.RunAndReset();
   owned_toolbox_web_contents_.reset();
-#if !BUILDFLAG(IS_ANDROID)
   browser_collection_observation_.Reset();
-#endif
 
 #if BUILDFLAG(IS_MAC)
   // Activate the inspected browser when undocked DevTools closes, so focus
@@ -566,11 +543,8 @@ void DevToolsWindow::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterDictionaryPref(prefs::kDevToolsEditedFiles);
   registry->RegisterDictionaryPref(prefs::kDevToolsFileSystemPaths);
-  registry->RegisterStringPref(prefs::kDevToolsAdbKey, std::string());
   registry->RegisterInt64Pref(prefs::kDevToolsLastOpenTimestamp, 0L);
 
-  registry->RegisterBooleanPref(prefs::kDevToolsDiscoverUsbDevicesEnabled,
-                                true);
   registry->RegisterBooleanPref(prefs::kDevToolsPortForwardingEnabled, false);
   registry->RegisterBooleanPref(prefs::kDevToolsPortForwardingDefaultSet,
                                 false);
@@ -588,12 +562,6 @@ void DevToolsWindow::RegisterProfilePrefs(
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
   registry->RegisterDictionaryPref(
       prefs::kDevToolsSyncedPreferencesSyncDisabled);
-  registry->RegisterIntegerPref(
-      prefs::kDevToolsGenAiSettings,
-      static_cast<int>(DevToolsGenAiEnterprisePolicyValue::kAllow));
-  registry->RegisterIntegerPref(
-      prefs::kDevToolsGoogleDeveloperProgramProfileAvailability,
-      /* enabled */ 0);
 }
 
 // static
@@ -699,26 +667,6 @@ void DevToolsWindow::OpenDevToolsWindow(
     Profile* profile,
     DevToolsOpenedByAction opened_by,
     const content::DevToolsManagerDelegate::DevToolsOptions& devtools_options) {
-  OpenDevToolsWindow(agent_host, profile, false /* use_bundled_frontend */,
-                     opened_by, devtools_options);
-}
-
-// static
-void DevToolsWindow::OpenDevToolsWindowWithBundledFrontend(
-    scoped_refptr<content::DevToolsAgentHost> agent_host,
-    Profile* profile,
-    DevToolsOpenedByAction opened_by) {
-  OpenDevToolsWindow(agent_host, profile, true /* use_bundled_frontend */,
-                     opened_by);
-}
-
-// static
-void DevToolsWindow::OpenDevToolsWindow(
-    scoped_refptr<content::DevToolsAgentHost> agent_host,
-    Profile* profile,
-    bool use_bundled_frontend,
-    DevToolsOpenedByAction opened_by,
-    const content::DevToolsManagerDelegate::DevToolsOptions& devtools_options) {
   if (!profile) {
     profile = Profile::FromBrowserContext(agent_host->GetBrowserContext());
   }
@@ -733,9 +681,7 @@ void DevToolsWindow::OpenDevToolsWindow(
                    type == DevToolsAgentHost::kTypeSharedWorker;
 
   if (!agent_host->GetFrontendURL().empty()) {
-    DevToolsWindow::OpenExternalFrontend(profile, agent_host->GetFrontendURL(),
-                                         agent_host, use_bundled_frontend,
-                                         opened_by);
+    DevToolsWindow::OpenExternalFrontend(profile, agent_host, opened_by);
     return;
   }
 
@@ -786,9 +732,7 @@ void DevToolsWindow::OpenDevToolsWindowForFrame(
 // static
 void DevToolsWindow::OpenExternalFrontend(
     Profile* profile,
-    const std::string& frontend_url,
     const scoped_refptr<content::DevToolsAgentHost>& agent_host,
-    bool use_bundled_frontend,
     DevToolsOpenedByAction opened_by) {
   DevToolsWindow* window = FindDevToolsWindow(agent_host.get());
   if (window) {
@@ -809,11 +753,8 @@ void DevToolsWindow::OpenExternalFrontend(
     FrontendType frontend_type =
         is_worker ? kFrontendRemoteWorker
                   : (type == "tab" ? kFrontendRemoteTab : kFrontendRemote);
-    std::string effective_frontend_url =
-        use_bundled_frontend ? kFallbackFrontendURL
-                             : DevToolsUI::GetProxyURL(frontend_url).spec();
     window =
-        Create(profile, nullptr, frontend_type, effective_frontend_url, false,
+        Create(profile, nullptr, frontend_type, kFallbackFrontendURL, false,
                std::string(), std::string(), agent_host->IsAttached(),
                /* browser_connection */ false, opened_by);
   }
@@ -903,9 +844,7 @@ void DevToolsWindow::ToggleDevToolsWindow(
                     /* browser_connection */ false, toggled_by);
     if (!window) {
       if (base::FeatureList::IsEnabled(features::kDevToolsShowPolicyDialog)) {
-#if !BUILDFLAG(IS_ANDROID)
         DevToolsPolicyDialog::Show(inspected_web_contents);
-#endif
       }
       return;
     }
@@ -1035,18 +974,6 @@ void DevToolsWindow::Show(const DevToolsToggleAction& action) {
     return;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  if (!owned_main_web_contents_ || launched_activity_) {
-    return;
-  }
-  JNIEnv* env = base::android::AttachCurrentThread();
-  Java_DevToolsActivity_launchDevToolsActivity(
-      env, main_web_contents_->GetJavaWebContents());
-
-  launched_activity_ = true;
-
-  OverrideAndSyncDevToolsRendererPrefs();
-#else
   if (is_docked_) {
     DCHECK(can_dock_);
     content::WebContents* inspected_web_contents = GetInspectedWebContents();
@@ -1114,11 +1041,9 @@ void DevToolsWindow::Show(const DevToolsToggleAction& action) {
   if (toolbox_web_contents_) {
     UpdateBrowserWindow();
   }
-#endif
   DoAction(action);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void DevToolsWindow::ActivateInspectedTab() {
   content::WebContents* inspected_web_contents = GetInspectedWebContents();
   if (!inspected_web_contents) {
@@ -1144,7 +1069,6 @@ void DevToolsWindow::ActivateInspectedTab() {
             TabStripUserGestureDetails::GestureType::kOther));
   }
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // static
 bool DevToolsWindow::HandleBeforeUnload(WebContents* frontend_contents,
@@ -1381,10 +1305,6 @@ DevToolsWindow* DevToolsWindow::Create(
   }
 
   SessionID inspected_browser_session_id = SessionID::InvalidValue();
-#if BUILDFLAG(IS_ANDROID)
-  // Docking is not supported yet.
-  can_dock = false;
-#else
   if (inspected_web_contents) {
     // Check for a place to dock.
     BrowserWindowInterface* browser =
@@ -1401,7 +1321,6 @@ DevToolsWindow* DevToolsWindow::Create(
       can_dock = false;
     }
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Create WebContents with devtools.
   GURL url(GetDevToolsURL(profile, frontend_type, frontend_url, can_dock, panel,
@@ -1436,8 +1355,7 @@ GURL DevToolsWindow::GetDevToolsURL(Profile* profile,
                                     bool browser_connection) {
   std::string url;
 
-  std::string remote_base =
-      "?remoteBase=" + DevToolsUI::GetRemoteBaseURL().spec();
+  const std::string query_start = "?";
 
   const std::string valid_frontend =
       frontend_url.empty() ? chrome::kChromeUIDevToolsURL : frontend_url;
@@ -1450,7 +1368,7 @@ GURL DevToolsWindow::GetDevToolsURL(Profile* profile,
   std::string tab_target = "&targetType=tab";
   switch (frontend_type) {
     case kFrontendDefault:
-      url = kDefaultFrontendURL + remote_base + tab_target;
+      url = kDefaultFrontendURL + query_start + tab_target;
       if (can_dock) {
         url += "&can_dock=true";
       }
@@ -1459,13 +1377,13 @@ GURL DevToolsWindow::GetDevToolsURL(Profile* profile,
       }
       break;
     case kFrontendWorker:
-      url = kWorkerFrontendURL + remote_base;
+      url = kWorkerFrontendURL + query_start;
       break;
     case kFrontendV8:
-      url = kJSFrontendURL + remote_base;
+      url = kJSFrontendURL + query_start;
       break;
     case kFrontendNode:
-      url = kNodeFrontendURL + remote_base;
+      url = kNodeFrontendURL + query_start;
       break;
     case kFrontendRemote:
       url = remote_frontend;
@@ -1561,13 +1479,9 @@ void DevToolsWindow::ActivateContents(WebContents* contents) {
       inspected_tab->GetDelegate()->ActivateContents(inspected_tab);
     }
   } else {
-#if BUILDFLAG(IS_ANDROID)
-    NOTIMPLEMENTED();
-#else
     if (browser_) {
       browser_->GetWindow()->Activate();
     }
-#endif
   }
 }
 
@@ -1704,28 +1618,20 @@ void DevToolsWindow::ActivateWindow() {
   if (life_stage_ != kLoadCompleted) {
     return;
   }
-#if BUILDFLAG(IS_ANDROID)
-  NOTIMPLEMENTED();
-#else
   if (is_docked_ && GetInspectedBrowserWindow()) {
     main_web_contents_->Focus();
   } else if (!is_docked_ && browser_ && !browser_->GetWindow()->IsActive()) {
     browser_->GetWindow()->Activate();
   }
-#endif
 }
 
 void DevToolsWindow::CloseWindow() {
   if (is_docked_) {
     Close(DevToolsClosedByAction::kCloseButton);
   } else {
-#if BUILDFLAG(IS_ANDROID)
-    main_web_contents_->Close();
-#else
     if (browser_) {
       browser_->GetWindow()->Close();
     }
-#endif  // BUILDFLAG(IS_ANDROID)
   }
 }
 
@@ -1795,9 +1701,6 @@ void DevToolsWindow::SetIsDocked(bool dock_requested) {
     return;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  LOG_IF(WARNING, dock_requested) << "Docking is not supported yet.";
-#else
   if (dock_requested && !was_docked && browser_) {
     // Detach window from the external devtools browser. It will lead to
     // the browser object's close and delete. Remove observer first.
@@ -1820,7 +1723,6 @@ void DevToolsWindow::SetIsDocked(bool dock_requested) {
   } else if (!dock_requested && was_docked) {
     UpdateBrowserWindow();
   }
-#endif
 
   Show(DevToolsToggleAction::Show());
 }
@@ -1877,13 +1779,9 @@ void DevToolsWindow::OpenInNewTab(const GURL& url) {
   if (!inspected_web_contents ||
       !inspected_web_contents->OpenURL(params,
                                        /*navigation_handle_callback=*/{})) {
-#if BUILDFLAG(IS_ANDROID)
-    NOTIMPLEMENTED();
-#else
     chrome::ScopedTabbedBrowserDisplayer displayer(profile_);
     chrome::AddSelectedTabWithURL(displayer.browser_window_interface(),
                                   fixed_url, ui::PAGE_TRANSITION_LINK);
-#endif
   }
 }
 
@@ -1953,11 +1851,9 @@ void DevToolsWindow::RenderProcessGone(bool crashed) {
   if (is_docked_) {
     CloseContents(main_web_contents_);
   } else {
-#if !BUILDFLAG(IS_ANDROID)
     if (browser_ && crashed) {
       browser_->GetWindow()->Close();
     }
-#endif
   }
 }
 
@@ -1986,9 +1882,6 @@ void DevToolsWindow::ShowCertificateViewer(const std::string& cert_chain) {
   if (!inspected_contents) {
     return;
   }
-#if BUILDFLAG(IS_ANDROID)
-  NOTIMPLEMENTED();
-#else
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
           inspected_contents);
@@ -1997,7 +1890,6 @@ void DevToolsWindow::ShowCertificateViewer(const std::string& cert_chain) {
   }
   gfx::NativeWindow parent = browser->GetWindow()->GetNativeWindow();
   ::ShowCertificateViewer(inspected_contents, parent, cert.get());
-#endif
 }
 
 void DevToolsWindow::OnLoadCompleted() {
@@ -2078,9 +1970,6 @@ void DevToolsWindow::CreateDevToolsBrowser() {
     wp_prefs.Set(kDevToolsApp, std::move(dev_tools_defaults));
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  NOTIMPLEMENTED();
-#else
   if (GetBrowserWindowCreationStatusForProfile(*profile_) !=
       BrowserWindowInterface::CreationStatus::kOk) {
     return;
@@ -2091,7 +1980,6 @@ void DevToolsWindow::CreateDevToolsBrowser() {
       OwnedMainWebContents::TakeWebContents(
           std::move(owned_main_web_contents_)),
       -1, ui::PAGE_TRANSITION_AUTO_TOPLEVEL, AddTabTypes::ADD_ACTIVE);
-#endif
   OverrideAndSyncDevToolsRendererPrefs();
 }
 
@@ -2221,19 +2109,14 @@ void DevToolsWindow::MaybeShowSharedProcessInfobar() {
   }
 
   if (primary_main_frame_count > 1) {
-#if !BUILDFLAG(IS_ANDROID)
     auto* info_bar_manager = GetInfoBarManager();
     sharing_infobar_ = info_bar_manager->AddInfoBar(
         CreateConfirmInfoBar(std::make_unique<ProcessSharingInfobarDelegate>(
             inspected_web_contents)));
     info_bar_manager->AddObserver(this);
-#else
-    NOTIMPLEMENTED();
-#endif
   }
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void DevToolsWindow::OnBrowserClosed(BrowserWindowInterface* browser) {
   // If the modal dialog manager has this browser as its delegate, clear the
   // reference before it becomes dangling.
@@ -2245,7 +2128,6 @@ void DevToolsWindow::OnBrowserClosed(BrowserWindowInterface* browser) {
     dialog_manager->SetDelegate(nullptr);
   }
 }
-#endif
 
 void DevToolsWindow::OnInfoBarRemoved(infobars::InfoBar* infobar,
                                       bool animate) {

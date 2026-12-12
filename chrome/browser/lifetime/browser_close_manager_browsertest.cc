@@ -29,7 +29,6 @@
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/download/download_prefs.h"
-#include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/prefs/session_startup_pref.h"
@@ -77,9 +76,6 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#endif
 
 namespace {
 
@@ -290,10 +286,6 @@ class BrowserCloseManagerBrowserTest : public InProcessBrowserTest {
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-#if BUILDFLAG(IS_CHROMEOS)
-    command_line->AppendSwitch(
-        ash::switches::kIgnoreUserProfileMappingForTests);
-#endif
   }
 
   void CreateStalledDownload(BrowserWindowInterface* browser) {
@@ -412,13 +404,8 @@ IN_PROC_BROWSER_TEST_F(BrowserCloseManagerBrowserTest, PRE_TestSessionRestore) {
 // Test that the tab closed after the aborted shutdown attempt is not re-opened
 // when restoring the session.
 // Flaky on chromium.chromeos, chromium.linux, and chromium.mac bots. See
-// https://crbug.com/40729351. It was flaky on Windows, but crrev.com/c/2559156,
-// which added retries to ReplaceFile, should fix the Windows flakiness.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_TestSessionRestore TestSessionRestore
-#else
+// https://crbug.com/40729351.
 #define MAYBE_TestSessionRestore DISABLED_TestSessionRestore
-#endif
 IN_PROC_BROWSER_TEST_F(BrowserCloseManagerBrowserTest,
                        MAYBE_TestSessionRestore) {
   // The testing framework launches Chrome with about:blank as args.
@@ -1337,40 +1324,3 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 #endif  // BUILDFLAG(ENABLE_BACKGROUND_MODE)
-
-
-class BrowserCloseManagerWithGlicBrowserTest
-    : public BrowserCloseManagerBrowserTest {
- public:
-  BrowserCloseManagerWithGlicBrowserTest() = default;
-
-  BrowserCloseManagerWithGlicBrowserTest(
-      const BrowserCloseManagerWithGlicBrowserTest&) = delete;
-  BrowserCloseManagerWithGlicBrowserTest& operator=(
-      const BrowserCloseManagerWithGlicBrowserTest&) = delete;
-
-  void SetUp() override {
-    feature_list_.InitWithFeatures({features::kGlic}, {});
-    BrowserCloseManagerBrowserTest::SetUp();
-  }
-
-  void SetUpOnMainThread() override {
-    BrowserCloseManagerBrowserTest::SetUpOnMainThread();
-    g_browser_process->local_state()->SetBoolean(
-        glic::prefs::kGlicLauncherEnabled, true);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Check that closing the last browser window doesn't crash when glic is
-// enabled. Regression test for crbug.com/390203045.
-IN_PROC_BROWSER_TEST_F(BrowserCloseManagerWithGlicBrowserTest,
-                       CloseSingleBrowserWindowWithGlic) {
-  TestBrowserCloseManager::AttemptClose(
-      TestBrowserCloseManager::NO_USER_CHOICE);
-  WaitForAllBrowsersToClose();
-  EXPECT_TRUE(browser_shutdown::IsTryingToQuit());
-  EXPECT_TRUE(GlobalBrowserCollection::GetInstance()->IsEmpty());
-}

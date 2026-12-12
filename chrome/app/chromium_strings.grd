@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- This file contains definitions of strings that are distribution specific.
-If you update this file, be sure also to update google_chrome_strings.grd. -->
+<!-- This file contains definitions of strings that are distribution specific. -->
 
 <grit base_dir="." latest_public_release="0" current_release="1"
       source_lang_id="en" enc_check="möl">
@@ -514,11 +513,11 @@ New bookmarks can’t be saved in your account until you delete some. If you sig
           </message>
         </then>
         <else>
-          <message name="IDS_ABOUT_VERSION_COMPANY_NAME" desc="Company name on the about pages">
-            The Chromium Authors
+          <message name="IDS_ABOUT_VERSION_COMPANY_NAME" desc="Company name on the about pages" translateable="false">
+            R. Emre ARAS
           </message>
-          <message name="IDS_ABOUT_VERSION_COPYRIGHT" desc="Copyright information on the about pages">
-            Copyright <ph name="YEAR">{0,date,y}<ex>2016</ex></ph> The Chromium Authors. All rights reserved.
+          <message name="IDS_ABOUT_VERSION_COPYRIGHT" desc="Copyright information on the about pages" translateable="false">
+            Copyright <ph name="YEAR">{0,date,y}<ex>2026</ex></ph> R. Emre ARAS. All rights reserved.
           </message>
         </else>
       </if>
@@ -685,12 +684,6 @@ Chromium is unable to recover your settings.
       <!-- Password manager onboarding strings -->
       <message name="IDS_PASSWORD_MANAGER_ONBOARDING_DETAILS_C" desc="The explanation text that is shown below the title in the password manager onboarding dialog.">
         Chromium lets you know if your passwords are ever compromised
-      </message>
-      <message name="IDS_PASSWORD_MANAGER_TITLE_BRAND" desc="The product name used in the title of the password bubble." translateable="false">
-        Chromium
-      </message>
-      <message name="IDS_PASSWORD_MANAGER_BRAND_NAME" desc="This string is used both as a standalone label and injected into sentences. Please translate this as a standalone noun in the Nominative case to ensure it looks correct in titles. Sentence structures surrounding it may read slightly awkwardly.">
-        Password Manager
       </message>
       <message name="IDS_PASSWORD_MANAGER_SAVE_PASSWORD_SIGNED_OUT_MESSAGE_DESCRIPTION" desc="The description of the Password Manager's save password message when the user is signed out.">
         To Password Manager on this device
@@ -899,17 +892,6 @@ Chromium is unable to recover your settings.
           Set Chromium as your default PDF viewer
         </message>
       </if>
-      <if expr="enable_pdf">
-        <message name="IDS_PDF_GLIC_SUMMARIZE_IPH_TEXT" desc="Text of the In Product Help message shown for the button to summarize PDF.">
-          Get a quick overview of this document and ask questions with Gemini in Chromium
-        </message>
-        <message name="IDS_PDF_GLIC_SUMMARIZE_IPH_TEXT_NEW" desc="Text of the In Product Help message shown for the button to summarize PDF.">
-          Share this document with Gemini in Chromium to get a quick overview and ask follow-up questions
-        </message>
-        <message name="IDS_PDF_GLIC_SUMMARIZE_IPH_TEXT_NEW_SCREENREADER" desc="The screenreader text of the In Product Help message shown for the button to summarize PDF." is_accessibility_with_no_ui="true">
-          Click the Summarize button to share this document with Gemini in Chromium to get a quick overview and ask follow-up questions
-        </message>
-      </if>
       <!-- Download Bubble Items -->
       <message name="IDS_DOWNLOAD_BUBBLE_SUBPAGE_SUMMARY_UNKNOWN_SOURCE"
                desc="Summary of dangerous warning for a file (like an extension) from an unknown source.">
@@ -982,16 +964,6 @@ Chromium is unable to recover your settings.
         Chromium blocked this download because you turned Safe Browsing off and the file can't be verified
       </message>
 
-      <!-- chrome://downloads page bypass dangerous download warning prompt-->
-      <message name="IDS_DOWNLOAD_WARNING_BYPASS_PROMPT_LEARN_MORE_LINK"
-               desc="On the downloads page, the label for the link to the help center in the prompt to bypass a dangerous download warning.">
-        Learn why Chromium blocks some files
-      </message>
-      <message name="IDS_DOWNLOAD_WARNING_BYPASS_PROMPT_LEARN_MORE_LINK_ACCESSIBLE"
-               desc="On the downloads page, accessible text for the link to the help center in the prompt to bypass a dangerous download warning.">
-        Learn why Chromium blocks some files, opens in new tab
-      </message>
-
       <!-- Abandon in-progress downloads confirmation dialog -->
       <if expr="not is_macosx">
         <message name="IDS_ABANDON_DOWNLOAD_DIALOG_BROWSER_MESSAGE" desc="Message on a dialog shown when the user closes the browser while one or more downloads are in progress. This string is shown on Windows, ChromeOS, and Linux, which all use 'Exit' to refer to closing a browser.">
@@ -1010,11 +982,6 @@ Chromium is unable to recover your settings.
           Chromium is in background mode.
         </message>
       </if>
-
-      <!-- Google API keys info bar -->
-      <message name="IDS_MISSING_GOOGLE_API_KEYS" desc="Message shown when Google API keys are missing. This message is followed by a 'Learn more' link.">
-        Google API keys are missing. Some functionality of Chromium will be disabled.
-      </message>
 
       <if expr="enable_extensions_core">
         <!-- Extension installed bubble -->
@@ -1221,10 +1188,6 @@ Chromium is unable to recover your settings.
         </if>
       </if>
 
-      <message name="IDS_VIEW_PASSWORDS" desc="Item in the app menu which shows Password Manager page">
-        P&amp;assword Manager
-      </message>
-
       <!-- Chrome sign-in page -->
       <message name="IDS_CHROME_SIGNIN_TITLE" desc="Title on the about:chrome-signin page" translateable="false">
         Chromium
@@ -1266,14 +1229,6 @@ Chromium is unable to recover your settings.
         Your organization requires you to sign into Chromium
       </message>
 
-      <!-- Signin Search AI Mode promo -->
-      <message name="IDS_AI_SIGNIN_PROMO_SUBTITLE" desc="The message shown in a sign-in promo bubble that is shown to users not signed-in to the browser when they click in an AI Mode Search result link.">
-        You can keep chatting with AI Mode without switching tabs. To get started, sign in to Chromium. You'll also get your passwords and more on all your devices.
-      </message>
-      <message name="IDS_AI_SIGNIN_PROMO_AVATAR_PILL_TEXT" translateable="false" meaning="Text shown on the expanded avatar pill when the Signin Search AI Bubble promo is shown to the user">
-        Sign in to Chromium?
-      </message>
-
       <if expr="toolkit_views">
         <message name="IDS_ENTERPRISE_SIGNIN_TITLE" desc="The title of the dialog to confirm linking the browser profile with the signed-in enterprise account">
           Link your Chromium data to this account?
@@ -1291,17 +1246,6 @@ Chromium is unable to recover your settings.
           Sign in to Chromium?
         </message>
       </if>
-
-      <!-- Management bubble -->
-      <message name="IDS_MANAGEMENT_DIALOG_BROWSER_MANAGED" desc="Disclosure that an unnamed organization is managing the browser.">
-        Your organization manages Chromium
-      </message>
-      <message name="IDS_MANAGEMENT_DIALOG_BROWSER_MANAGED_BY" desc="Disclosure that a known organization is managing the browser.">
-        <ph name="MANAGER">$1<ex>The Company</ex></ph> manages Chromium
-      </message>
-      <message name="IDS_MANAGEMENT_DIALOG_BROWSER_MANAGED_BY_MULTIPLE_ORGANIZATIONS" desc="Disclosure that multiple organization are managing the browser and profile.">
-        Multiple organizations manage Chromium
-      </message>
 
       <!-- Managed profile required interstitial -->
       <message name="IDS_MANAGED_PROFILE_INTERSTITIAL_PRIMARY_PARAGRAPH" desc="The main text of the interstitial that tells the user that their organization requires them to sign in to Chrome with their managed account in order to access it.">
@@ -1438,17 +1382,11 @@ Chromium is unable to recover your settings.
           <ph name="EXISTING_USER">$1<ex>Elisa</ex></ph> is already signed in.  To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS">$2<ex>foo@gmail.com</ex></ph>.
         </message>
         <!-- Account Preview Multi-User / Profile Separation Intercept Promo Subtitles -->
-        <message name="IDS_ACCOUNT_PREVIEW_PROFILE_SEPARATION_SUBTITLE_PASSWORDS_WITH_DEVICE" desc="Body of the web signin interception bubble with account preview, informing the user they can keep accounts separate and access passwords from their other device.">
-          <ph name="EXISTING_USER">$1<ex>Elisa</ex></ph> is already signed in. To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS">$2<ex>bob.beckett@gmail.com</ex></ph>. You’ll also get your passwords and more from <ph name="DEVICE">$3<ex>your phone</ex></ph>.
-        </message>
         <message name="IDS_ACCOUNT_PREVIEW_PROFILE_SEPARATION_SUBTITLE_BOOKMARKS_WITH_DEVICE" desc="Body of the web signin interception bubble with account preview, informing the user they can keep accounts separate and access bookmarks from their other device.">
           <ph name="EXISTING_USER">$1<ex>Elisa</ex></ph> is already signed in. To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS">$2<ex>bob.beckett@gmail.com</ex></ph>. You’ll also get your bookmarks and more from <ph name="DEVICE">$3<ex>your phone</ex></ph>.
         </message>
         <message name="IDS_ACCOUNT_PREVIEW_PROFILE_SEPARATION_SUBTITLE_SAVED_INFO_WITH_DEVICE" desc="Body of the web signin interception bubble with account preview, informing the user they can keep accounts separate and access saved info (such as autofill data, addresses, and payment methods) from their other device.">
           <ph name="EXISTING_USER">$1<ex>Elisa</ex></ph> is already signed in. To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS">$2<ex>bob.beckett@gmail.com</ex></ph>. You’ll also get your saved info and more from <ph name="DEVICE">$3<ex>your phone</ex></ph>.
-        </message>
-        <message name="IDS_ACCOUNT_PREVIEW_PROFILE_SEPARATION_SUBTITLE_PASSWORDS" desc="Body of the web signin interception bubble with account preview, informing the user they can keep accounts separate and access passwords on all their devices.">
-          <ph name="EXISTING_USER">$1<ex>Elisa</ex></ph> is already signed in. To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS">$2<ex>bob.beckett@gmail.com</ex></ph>. You’ll also get your passwords and more on all your devices.
         </message>
         <message name="IDS_ACCOUNT_PREVIEW_PROFILE_SEPARATION_SUBTITLE_BOOKMARKS" desc="Body of the web signin interception bubble with account preview, informing the user they can keep accounts separate and access bookmarks on all their devices.">
           <ph name="EXISTING_USER">$1<ex>Elisa</ex></ph> is already signed in. To keep your browsing separate, sign in to Chromium in your own profile as <ph name="USER_EMAIL_ADDRESS">$2<ex>bob.beckett@gmail.com</ex></ph>. You’ll also get your bookmarks and more on all your devices.
@@ -1509,9 +1447,6 @@ Chromium is unable to recover your settings.
         </message>
 
         <!-- Autofill Sign In Promo Bubble -->
-        <message name="IDS_AUTOFILL_SIGNIN_PROMO_SUBTITLE_PASSWORD" desc="This is the body text of a confirmation message and means that the password was only saved locally to the user's device (not in their Google Account). It appears when the user is not signed in to Chromium and is after the 'Password saved to this device' string. If the user wants to save this data to their Google Account, they can click the 'Sign in to Chromium' button at the bottom of this message. The tone should be motivating.">
-          To get your passwords and more on all your devices, sign in to Chromium. This password will be saved in your Google Account after you sign in.
-        </message>
         <message name="IDS_AUTOFILL_SIGNIN_PROMO_SUBTITLE_ADDRESS" desc="This is the body text of a confirmation message and means that the address was only saved locally to the user's device (not in their Google Account). It appears when the user is not signed in to Chromium and is after the 'Address saved to this device' string. If the user wants to save this data to their Google Account, they can click the 'Sign in to Chromium' button at the bottom of this message. The tone should be motivating.">
           To get your addresses and more on all your devices, sign in to Chromium. This address will be saved in your Google Account after you sign in.
         </message>
@@ -1722,22 +1657,6 @@ Chromium is unable to recover your settings.
         </message>
       </if>
 
-      <if expr="not is_android">
-        <!-- Password Manager Tutorial Strings -->
-        <message name="IDS_TUTORIAL_PASSWORD_MANAGER_OPEN_APP_MENU" desc="The description of the 'open add menu' step in password manager tutorial">
-          Click the Chromium menu
-        </message>
-        <message name="IDS_TUTORIAL_PASSWORD_MANAGER_CLICK_PASSWORD_MANAGER" desc="The description of the 'click password manager' step in password manager tutorial">
-          Click “Password Manager”
-        </message>
-        <message name="IDS_TUTORIAL_PASSWORD_MANAGER_SUCCESS_BODY" desc="The description of the body text in the 'success' step in password manager tutorial">
-          Use your shortcut to quickly get to the Password Manager. You can move your shortcut to your computer's home screen or app launcher.
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_IPH_CREATE_SHORTCUT_BODY" desc="Body of the in Product Help shown after successfully logging into a website telling user about how to create a shortcut">
-          Add a shortcut to Password Manager
-        </message>
-      </if>
-
       <!-- Settings API bubble -->
       <message name="IDS_EXTENSIONS_SETTINGS_API_SECOND_LINE_START_PAGES" desc="Second line in the Settings API bubble. Only shown if the secondary change by the extension was just the start pages. The triple single quotes are needed to preserve the space before and after the sentence which is needed when the language (Chrome is being translated to) uses space as word separator. Please preserve them, unless the language being translated to does not use space as word separator.">
         ''' It also controls what page is shown when you start Chromium. '''
@@ -1788,9 +1707,6 @@ Chromium is unable to recover your settings.
         <message name="IDS_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_BUBBLE_TEXT_ONCE" desc="The text of a bubble that confirms users allows integrating the accessibility labels service of Google to Chromium just once.">
           If an image doesn’t have a useful description, Chromium will try to provide one for you. To create descriptions, images are sent to Google.
         </message>
-        <message name="IDS_CONTENT_CONTEXT_SPELLING_BUBBLE_TEXT" desc="The text of a bubble that confirms users allows integrating the spelling service of Google to Chrome.">
-          This uses the same spell checker that's used in Google search. Text you type in the browser is sent to Google. You can always change this behavior in settings.
-        </message>
         <if expr="not use_titlecase">
           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWTAB_INAPP" desc="The name of the command to open a link in a newly created browser tab when the user is in an app window">
             Open link in new Chromium &amp;tab
@@ -1818,18 +1734,6 @@ Chromium is unable to recover your settings.
         <message name="IDS_AVATAR_BUTTON_MAKING_CHROME_YOURS" desc="The avatar button label when the user has just signed in. When clicked, it opens the profile menu.">
           Making Chromium yours...
         </message>
-
-        <!-- Sign-in Promo Avatar Button Label Desktop -->
-        <if expr="not use_titlecase">
-          <message name="IDS_AVATAR_BUTTON_SIGNIN_PROMO" desc="The avatar button promo label inviting the user to sign-in. Shown for signed out users, and signed in to the web only. When clicked, it opens the profile menu.">
-            Sign in to Chromium?
-          </message>
-        </if>
-        <if expr="use_titlecase">
-           <message name="IDS_AVATAR_BUTTON_SIGNIN_PROMO" desc="The avatar button promo label inviting the user to sign-in. Shown for signed out users, and signed in to the web only. When clicked, it opens the profile menu.">
-            Sign In to Chromium?
-          </message>
-        </if>
       </if>
 
       <!-- Update Recommended dialog -->
@@ -2133,22 +2037,9 @@ Chromium is unable to recover your settings.
           desc="Text that is shown in the more options menu to open the help center article.">
           Learn more
         </message>
-        <message name="IDS_LENS_OVERLAY_INITIAL_TOAST_LABEL"
-          desc="Accessibility label for the initial user eduction bubble that appears at the top of the screen after the user invokes the Lens Overlay feature. Informs the user to select an object to search with Google Lens, or use the escape key to exit the feature.">
-          Select anything to search with Image Search or press escape to exit Image Search
-        </message>
-        <message name="IDS_LENS_OVERLAY_COBROWSE_INITIAL_TOAST_LABEL"
-          desc="Label for the initial user education bubble when invoking the Lens Overlay along side the cobrowse side panel, instructing the user to select a region of the screen.">
-          Select region of screen to search
-        </message>
         <message name="IDS_LENS_OVERLAY_INITIAL_TOAST_MESSAGE"
           desc="Text that is shown in the Lens Overlay education bubble when starting the feature. Informs the user to tap an object or drag over the screen to select a region to search with Google Lens.">
           Select anything to search with Image Search
-        </message>
-        <message name="IDS_LENS_OVERLAY_INITIAL_TOAST_LABEL_SIMPLIFIED"
-          desc="Accessibility label for the initial user eduction bubble that appears at the top of the screen after the user invokes the Lens Overlay feature. Informs the user to select an object to search with Google Lens, or use the escape key to exit the feature."
-          is_accessibility_with_no_ui="true">
-          Select any text or image to search with Image Search or press escape to exit Image Search
         </message>
         <message name="IDS_LENS_OVERLAY_INITIAL_TOAST_MESSAGE_SIMPLIFIED"
           desc="Text that is shown in the Lens Overlay education bubble when starting the feature. Informs the user to tap an object or drag over the screen to select a region to search with Google Lens.">
@@ -2182,10 +2073,6 @@ Chromium is unable to recover your settings.
           desc="Text that is shown in the Lens Overlay tooltip that appears beneath the cursor. Informs the user to click to exit Google Lens.">
           Click to exit Image Search
         </message>
-        <message name="IDS_LENS_OVERLAY_AUTO_DETECT_LANGUAGE_LABEL"
-          desc="Label for the language picker button denoting that source language of the page will be automatically detected.">
-          Auto-detect
-        </message>
         <message name="IDS_LENS_OVERLAY_TRANSLATE_BUTTON_LABEL"
           desc="Label for the translate button. Informs the user that the entire screen will be translated when clicked.">
           Translate screen
@@ -2205,10 +2092,6 @@ Chromium is unable to recover your settings.
         <message name="IDS_LENS_OVERLAY_ALL_LANGUAGES_LABEL"
           desc="Label in the language picker menu denoting that the following language menu items are all of the possible selections that can be made.">
           All languages
-        </message>
-        <message name="IDS_LENS_OVERLAY_DETECTED_LABEL"
-          desc="Label in the language picker menu denoting that the following language is the one that has been detected.">
-          Detected
         </message>
         <message name="IDS_LENS_OVERLAY_DETECT_LANGUAGE_LABEL"
           desc="Label in the language picker menu denoting that the following language is the one that has been detected.">
@@ -2275,25 +2158,9 @@ Chromium is unable to recover your settings.
           New! You can translate both text and images on your screen by selecting the "translate screen" button
         </message>
 
-        <message name="IDS_CONTENT_CONTEXT_LENS_OVERLAY"
-          desc="The name of the Lens overlay command in the content area context menu">
-          Search with Image Search
-        </message>
         <message name="IDS_CONTENT_LENS_OVERLAY_ENTRYPOINT_LABEL"
           desc="The label of the Lens overlay entrypoint in the omnibox">
           Image Search
-        </message>
-        <message name="IDS_CONTENT_LENS_OVERLAY_HOMEWORK_ENTRYPOINT_LABEL"
-          desc="The label of the Lens overlay entrypoint in the omnibox offering homework help">
-          Homework help
-        </message>
-        <message name="IDS_CONTENT_LENS_OVERLAY_ASK_GOOGLE_ENTRYPOINT_LABEL"
-          desc="The label of the Lens overlay entrypoint in the omnibox, allowing users to ask about the page">
-          Ask
-        </message>
-        <message name="IDS_SIDE_PANEL_LENS_OVERLAY_TOOLBAR_TOOLTIP"
-          desc="The tooltip for the Lens overlay toolbar button.">
-          Search with Image Search
         </message>
 
         <message name="IDS_LENS_OVERLAY_IMAGE_ENTRYPOINT_LABEL_ALT3"
@@ -2380,56 +2247,16 @@ Chromium is unable to recover your settings.
           Remind me later
         </message>
 
-        <!-- Title Case Dependent -->
-        <if expr="use_titlecase">
-          <message name="IDS_CONTEXT_MENU_SHOW_GOOGLE_LENS_SHORTCUT"
-            desc="In Title Case: The text label of the omnibox context menu option to show the 'Search with Google Lens' shortcut button">
-            Always Show Image Search Shortcut
-          </message>
-          <message name="IDS_SHOW_LENS_OVERLAY"
-            desc="In Title Case: The text label of the Lens overlay menu item">
-            Search with Image Search
-          </message>
-        </if>
-        <if expr="not use_titlecase">
-          <message name="IDS_SHOW_LENS_OVERLAY" desc="The text label of the Lens overlay menu item">
-            Search with Image Search
-          </message>
-          <message name="IDS_CONTEXT_MENU_SHOW_GOOGLE_LENS_SHORTCUT"
-            desc="The text label of the omnibox context menu option to show the 'Search with Google Lens' shortcut button">
-            Always show Image Search shortcut
-          </message>
-        </if>
-
         <!-- CSB Strings -->
-        <message name="IDS_LENS_CONTEXTUAL_SEARCH_DEFAULT_QUERY"
-          desc="Default query for Lens searchbox to request help with the current page context.">
-          help me with this
-        </message>
-        <message name="IDS_LENS_CONTEXTUAL_SEARCH_ZERO_STATE_QUERY"
-          is_accessibility_with_no_ui="true"
-          desc="Default query for Lens searchbox to request help with the current page context in a low intent state.">
-          **Summarize:** In a single sentence under 30 words, describe the primary subject and purpose of the content in the screenshot.
-
-          **Suggest Questions:** Generate a bulleted list of 3-5 thought-provoking questions a user could ask to better understand the screenshot. These questions should include at least one that is specifically about a visual object, its design, or its placement.
-        </message>
 
         <!-- AI Mode Strings -->
         <message name="IDS_LENS_COMPOSEBOX_HINT_TEXT"
           desc="The hint text of the AI mode searchbox in the Lens side panel. This text is shown in the searchbox when the user has not yet typed any text, and prompts the user to ask a follow up question.">
           Ask a follow up
         </message>
-        <message name="IDS_LENS_COMPOSEBOX_HINT_TEXT_SEARCH_PAGE"
-          desc="The hint text of the AI mode searchbox in the Lens side panel. This text is shown in the searchbox when the user has not yet typed any text but has opened the overlay to make AIM follow up queries.">
-          Search anything on page
-        </message>
         <message name="IDS_LENS_COMPOSEBOX_HINT_TEXT_SELECT_PAGE"
           desc="The hint text of the AI mode searchbox in the Lens side panel. This text is shown in the searchbox when the user has not yet typed any text but has opened the overlay to make AIM follow up queries.">
           Select anything on page
-        </message>
-        <message name="IDS_LENS_COMPOSEBOX_HINT_TEXT_ASK_ANYTHING"
-          desc="The hint text of the AI mode searchbox in the Lens tab. This text is shown in the searchbox when the user has not yet typed any text, and prompts the user to ask a question.">
-          Ask anything
         </message>
 
         <message name="IDS_AI_MODE_ASK_ABOUT_THIS_TAB"
@@ -2620,9 +2447,6 @@ Chromium is unable to recover your settings.
         <message name="IDS_PROFILE_PICKER_PROFILE_SWITCH_SUBTITLE" desc="Profile picker profile switch subtitle">
           A Chromium profile with this account already exists on this device
         </message>
-        <message name="IDS_PROFILE_PICKER_FORCE_SIGN_IN_ERROR_DIALOG_NOT_SUPPORTED_BY_GLIC_FLOW_BODY" desc="Body of the force sign in error dialog, the dialog is shown when the user attempts to reauth a profile while in the Glic version. This flow is not supported in this version of the picker. The overall purpose of the dialog is to redirect the user to the regular picker to finalize the reauth." translateable="false">
-          To use this profile with Glic, open Chromium and sign in
-        </message>
 
         <!-- First Run Experience -->
         <message name="IDS_FRE_WELCOME_START_BUTTON_LABEL" desc="This string is found on a primary button that takes the user into the main browser experience. It is a verb-based call to action. (CHAR LIMIT = 20)">
@@ -2724,11 +2548,6 @@ Chromium is unable to recover your settings.
       </message>
       <message name="IDS_QUIET_NOTIFICATION_IPH_TEXT_SCREENREADER" desc="Text of the blocked notifications indicator promo, that shows under the blocked notifications indicator in the address bar, when a site requests notifications permission. The promo informs the user that as a result of them usually blocking notifications, the request from the site is automatically blocked, and the user can click on the icon to allow notifications.">
         You usually block notifications. To let this site notify you, click the notification icon on the right corner of your location bar.
-      </message>
-
-      <!-- ChromeLabs bubble -->
-      <message name="IDS_CHROMELABS_RELAUNCH_FOOTER_MESSAGE" desc="Text that shows in the footer of the Chrome Labs bubble when relaunch is needed for changes to take effect.">
-        Your changes will take effect the next time you relaunch Chromium.
       </message>
 
       <!-- Device Chooser Prompt -->
@@ -3078,11 +2897,6 @@ Chromium is unable to recover your settings.
         </if>
       </if>
 
-      <!-- Delete Browsing Data -->
-      <message name="IDS_SETTINGS_CLEAR_BROWSING_DATA_SIGNED_IN" desc="Description in the footer of the Delete Browsing Data dialog when the user is signed.">
-        To delete browsing data from this device only, while keeping it in your Google Account, <ph name="BEGIN_LINK">&lt;a href="#" target=&quot;_blank&quot;&gt;</ph>sign out of Chromium<ph name="END_LINK">&lt;/a&gt;</ph>.
-      </message>
-
       <!-- New Create Shortcut View Strings -->
       <if expr="not is_android and not is_chromeos">
         <message name="IDS_CREATE_SHORTCUT_NOT_APPS_DIALOG_SUBTITLE" desc="Subtitle of the updated Create Shortcut dialog about how the site opens for Chromium">
@@ -3170,78 +2984,10 @@ Chromium is unable to recover your settings.
       <message name="IDS_OMNIBOX_EVERYWHERE_STATUS_ICON_MENU_TOGGLE" desc="Label for the toggle item in the Omnibox Everywhere status tray context menu." translateable="false">
         Toggle Search in Chromium
       </message>
-      <message name ="IDS_GLIC_INELIGIBLE_PROFILE_NOTICE" translateable="false" desc="This is the text of the glic ineligible profile notice.">
-        To use Gemini in Chromium, sign in with a different Google Account
-      </message>
 
       <!-- Experimental Glic settings -->
       <message name="IDS_SETTINGS_GLIC_PAGE_TITLE" translateable="false" desc="Title of the Glic settings subpage. Also shown as page title in tabstrip.">
         Gemini in Chromium
-      </message>
-      <message name="IDS_SETTINGS_GLIC_SECTION_TITLE" translateable="false" desc="Text of the Glic section header on the AI settings page.">
-        Gemini in Chromium
-      </message>
-      <message name="IDS_SETTINGS_GLIC_ROW_LABEL" translateable="false" desc="Label of the Glic row button on the AI settings page leading to the Glic subpage.">
-        Gemini in Chromium
-      </message>
-      <message name="IDS_SETTINGS_GLIC_BUTTON_TOGGLE_SUBLABEL" desc="Sublabel of the toggle that controls whether the Gemini icon is shown in the tabstrip." formatter_data="android_java">
-        Quickly open Gemini in Chromium whenever you need it
-      </message>
-      <if expr="is_macosx">
-        <message name="IDS_SETTINGS_GLIC_OS_WIDGET_TOGGLE" desc="Name of the toggle that controls whether the Gemini icon is shown in the MacOS menu bar (on Mac only).">
-          Show Gemini in Chromium in Mac menu bar and turn on keyboard shortcut
-        </message>
-        <message name="IDS_SETTINGS_GLIC_OS_WIDGET_TOGGLE_SHORTCUT_EXCLUDED" desc="Name of the toggle that controls whether the Gemini icon is shown in the MacOS menu bar (on Mac only) when local hotkeys can be configured independently.">
-          Show Gemini in Chromium in Mac menu bar
-        </message>
-      </if>
-      <if expr="is_win or is_linux or is_chromeos">
-        <message name="IDS_SETTINGS_GLIC_OS_WIDGET_TOGGLE" desc="Name of the toggle that controls whether the Gemini icon is shown in the system tray (on ChromeOS, Windows and Linux).">
-          Show Gemini in Chromium in system tray and turn on keyboard shortcut
-        </message>
-        <message name="IDS_SETTINGS_GLIC_OS_WIDGET_TOGGLE_SHORTCUT_EXCLUDED" desc="Name of the toggle that controls whether the Gemini icon is shown in the system tray (on ChromeOS, Windows and Linux) when local hotkeys can be configured independently.">
-          Show Gemini in Chromium in system tray
-        </message>
-      </if>
-      <message name="IDS_SETTINGS_GLIC_OS_WIDGET_TOGGLE_SUBLABEL" desc="Sublabel of the toggle that controls whether the Gemini icon is shown in the menu bar (on Mac) / system tray (on Windows and Linux)." formatter_data="android_java">
-        Easy access to use Gemini in Chromium across your device, even if Chromium is minimized.
-      </message>
-      <message name="IDS_SETTINGS_GLIC_KEYBOARD_SHORTCUT_SUBLABEL" desc="Sublabel describing the keyboard shortcut that's used to globally invoke Gemini." formatter_data="android_java">
-        Open Gemini in Chromium with a keyboard shortcut.
-      </message>
-      <message name="IDS_SETTINGS_GLIC_NAVIGATION_SHORTCUT_SUBLABEL" desc="Sublabel describing the keyboard shortcut navigate between Chrome and Gemini." formatter_data="android_java">
-        To leave or return to Gemini in Chromium, use keyboard shortcut.
-      </message>
-      <message name="IDS_SETTINGS_GLIC_KEEP_SIDEPANEL_OPEN_ON_NEW_TABS_SUBLABEL" desc="Sublabel describing the setting to keep side panel open when new tabs are opened.">
-        If Gemini in Chromium is open, the side panel stays open when creating new tabs
-      </message>
-      <message name="IDS_SETTINGS_GLIC_SELECTION_SHORTCUT_SUBLABEL" desc="Sublabel describing the selection shortcut triggering in Gemini.">
-        To select part of the screen in Gemini in Chromium, use keyboard shortcut.
-      </message>
-      <message name="IDS_SETTINGS_GLIC_HOTKEY_SCOPE_CHROME" desc="Label for the 'In Chromium' option in the shortcut invocation scope dropdown.">
-        In Chromium
-      </message>
-
-      <!-- Profile Picker Glic version-->
-      <message name="IDS_PROFILE_PICKER_MAIN_VIEW_TITLE_GLIC" desc="Profile picker main view title for Glic version. 'Glic' has a special styling." translateable="false">
-        Choose a Chromium profile to use with <ph name="START_GLIC_STYLING">&lt;span class="glic-brand-style"&gt;</ph>Glic<ph name="END_GLIC_STYLING">&lt;/span&gt;</ph>
-      </message>
-      <message name="IDS_PROFILE_PICKER_MAIN_VIEW_TITLE_GLIC_NO_PROFILE" desc="Profile picker main view title for Glic version when no profiles are eligible to use Glic. 'Glic' has a special styling." translateable="false">
-        Sign into Chromium with your Google Account to use <ph name="START_GLIC_STYLING">&lt;span class="glic-brand-style"&gt;</ph>Glic<ph name="END_GLIC_STYLING">&lt;/span&gt;</ph>
-      </message>
-      <message name="IDS_PROFILE_PICKER_MAIN_VIEW_SUBTITLE_GLIC" desc="Profile picker main view subtitle for Glic version." translateable="false">
-        Select the Chromium profile linked to your Google Account to personalize your Glic experience
-      </message>
-      <message name="IDS_PROFILE_PICKER_MAIN_VIEW_SUBTITLE_GLIC_NO_PROFILE" desc="Profile picker main view subtitle for Glic version. This version is shown when no profiles are eligibile to use Glic." translateable="false">
-        To add a new profile and use it with Glic, sign in to Chromium with a Google Account. <ph name="BEGIN_LINK">&lt;a class="learn-more-link" href="#" target=&quot;_blank&quot;&gt;</ph>Learn how to sign in to Chromium<ph name="END_LINK">&lt;/a&gt;</ph>
-      </message>
-      <message name="IDS_PROFILE_PICKER_ADD_PROFILE_HELPER_GLIC" desc="Text shown in the Profile Picker Glic version below the profiles list container that helps the user to create a new profile and sign in to it." translateable="false">
-        To add a new profile and use it with Glic, sign in to Chromium with a different Google Account. <ph name="BEGIN_LINK">&lt;a class="learn-more-link" href="#" target=&quot;_blank&quot;&gt;</ph>Learn how to add a new Chromium profile<ph name="END_LINK">&lt;/a&gt;</ph>
-      </message>
-
-      <!-- Glic button and tab strip context menu -->
-      <message name="IDS_GLIC_CONTEXTUAL_CUEING_ANNOUNCEMENT" desc="Polite announcement that happens when a contextual nudge is shown next to the Glic button." translateable="false">
-        To open Gemini in Chromium, press <ph name="GLOBAL_HOTKEY">$1<ex>⌘+G</ex></ph>
       </message>
 
       <!-- UNO Promo strings for extensions -->
@@ -3463,15 +3209,6 @@ Chromium is unable to recover your settings.
       </message>
 
       <!--Report-unsafe-site Dialog (accessed from Help menu)-->
-      <message name="IDS_REPORT_UNSAFE_SITE_DIALOG_TITLE" desc="Title of the dialog for reporting an unsafe site to Chromium">
-        Report this site
-      </message>
-      <message name="IDS_REPORT_UNSAFE_SITE_DIALOG_DESCRIPTION" desc="Explanatory text in dialog for reporting an unsafe site to Chromium">
-        Improve online safety for everyone when you report a site you think is harmful.
-      </message>
-      <message name="IDS_REPORT_UNSAFE_SITE_DIALOG_FOOTER" desc="Explanatory text in dialog footer describing what other information is sent as part of the unsafe-site-report.">
-          We use info to improve this service. See Privacy Policy and Terms of Service.
-      </message>
 
       <!-- JS optimizations bubble -->
       <message name="IDS_JS_OPTIMIZATION_BUBBLE_BODY_NON_POLICY_BODY" desc="Body text for the JavaScript optimization bubble when disabled for other reasons.">

@@ -3,33 +3,17 @@
 // found in the LICENSE file.
 
 import type {IconLoader, MojomData, PageHandlerInterface} from 'chrome://downloads/downloads.js';
-import {DangerType, SafeBrowsingState, State, TailoredWarningType} from 'chrome://downloads/downloads.js';
+import {DangerType, State} from 'chrome://downloads/downloads.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 
 export class FakePageHandler extends TestBrowserProxy implements
     PageHandlerInterface {
-  private eligibleForEsbPromo_: boolean = false;
-
   constructor() {
     super([
       'discardDangerous',
-      'isEligibleForEsbPromo',
-      'logEsbPromotionRowViewed',
-      'openEsbSettings',
-      'recordCancelBypassWarningDialog',
-      'recordOpenBypassWarningDialog',
       'remove',
-      'saveDangerousFromDialogRequiringGesture',
       'saveSuspiciousRequiringGesture',
     ]);
-  }
-
-  recordCancelBypassWarningDialog(id: string) {
-    this.methodCalled('recordCancelBypassWarningDialog', id);
-  }
-
-  recordOpenBypassWarningDialog(id: string) {
-    this.methodCalled('recordOpenBypassWarningDialog', id);
   }
 
   remove(id: string) {
@@ -40,20 +24,8 @@ export class FakePageHandler extends TestBrowserProxy implements
     this.methodCalled('discardDangerous', id);
   }
 
-  saveDangerousFromDialogRequiringGesture(id: string) {
-    this.methodCalled('saveDangerousFromDialogRequiringGesture', id);
-  }
-
   saveSuspiciousRequiringGesture(id: string) {
     this.methodCalled('saveSuspiciousRequiringGesture', id);
-  }
-
-  openEsbSettings() {
-    this.methodCalled('openEsbSettings');
-  }
-
-  logEsbPromotionRowViewed() {
-    this.methodCalled('logEsbPromotionRowViewed');
   }
 
   getDownloads(_searchTerms: string[]) {}
@@ -67,17 +39,7 @@ export class FakePageHandler extends TestBrowserProxy implements
   cancel(_id: string) {}
   clearAll() {}
   openDownloadsFolderRequiringGesture() {}
-  openDuringScanningRequiringGesture(_id: string) {}
   reviewDangerousRequiringGesture(_id: string) {}
-  deepScan(_id: string) {}
-  bypassDeepScanRequiringGesture(_id: string) {}
-  isEligibleForEsbPromo(): Promise<{result: boolean}> {
-    this.methodCalled('isEligibleForEsbPromo');
-    return Promise.resolve({result: this.eligibleForEsbPromo_});
-  }
-  setEligbleForEsbPromo(eligible: boolean) {
-    this.eligibleForEsbPromo_ = eligible;
-  }
 }
 
 export class TestIconLoader extends TestBrowserProxy implements IconLoader {
@@ -110,7 +72,6 @@ export function createDownload(config?: Partial<MojomData>): MojomData {
         fileUrl: 'file:///some/file/path',
         hideDate: false,
         id: '123',
-        isDangerous: false,
         isInsecure: false,
         isReviewable: false,
         lastReasonText: '',
@@ -125,13 +86,9 @@ export function createDownload(config?: Partial<MojomData>): MojomData {
         sinceString: 'Today',
         started: Date.now() - 10000,
         state: State.kComplete,
-        tailoredWarningType:
-            TailoredWarningType.kNoApplicableTailoredWarningType,
         total: -1,
         url: 'http://permission.site',
         displayInitiatorOrigin: 'http://permission.site',
-        safeBrowsingState: SafeBrowsingState.kStandardProtection,
-        hasSafeBrowsingVerdict: true,
       },
       config || {});
 }

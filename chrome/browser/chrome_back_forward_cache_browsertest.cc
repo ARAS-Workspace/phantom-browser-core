@@ -8,6 +8,7 @@
 #include "base/command_line.h"
 #include "base/functional/callback.h"
 #include "base/strings/strcat.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
@@ -288,82 +289,6 @@ IN_PROC_BROWSER_TEST_F(ChromeBackForwardCacheBrowserTest,
   ASSERT_TRUE(rfh.WaitUntilRenderFrameDeleted());
 }
 
-#if BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(ChromeBackForwardCacheBrowserTest,
-                       DoesNotCacheIfWebShare) {
-  // HTTPS needed for WebShare permission.
-  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
-  https_server.AddDefaultHandlers(GetChromeTestDataDir());
-  https_server.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
-  ASSERT_TRUE(https_server.Start());
-
-  GURL url_a(https_server.GetURL("a.test", "/title1.html"));
-  GURL url_b(https_server.GetURL("b.test", "/title1.html"));
-
-  // 1) Navigate to A.
-  EXPECT_TRUE(content::NavigateToURL(web_contents(), url_a));
-  content::RenderFrameHostWrapper rfh_a(current_frame_host());
-
-  // Use the WebShare feature on the empty page.
-  EXPECT_EQ("success", content::EvalJs(current_frame_host(), R"(
-    new Promise(resolve => {
-      navigator.share({title: 'the title'})
-        .then(m => { resolve("success"); })
-        .catch(error => { resolve(error.message); });
-    });
-  )"));
-
-  // 2) Navigate away.
-  EXPECT_TRUE(content::NavigateToURL(web_contents(), url_b));
-
-  // The page uses WebShare so it must be evicted from the cache and deleted.
-  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
-
-  // 3) Go back.
-  web_contents()->GetController().GoBack();
-  EXPECT_TRUE(content::WaitForLoadStop(web_contents()));
-}
-
-IN_PROC_BROWSER_TEST_F(ChromeBackForwardCacheBrowserTest,
-                       DoesNotCacheIfWebNfc) {
-  // HTTPS needed for WebNfc permission.
-  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
-  https_server.AddDefaultHandlers(GetChromeTestDataDir());
-  https_server.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
-  ASSERT_TRUE(https_server.Start());
-
-  GURL url_a(https_server.GetURL("a.test", "/title1.html"));
-  GURL url_b(https_server.GetURL("b.test", "/title1.html"));
-
-  // 1) Navigate to A.
-  EXPECT_TRUE(content::NavigateToURL(web_contents(), url_a));
-  content::RenderFrameHostWrapper rfh_a(current_frame_host());
-
-  // Use the WebNfc feature on the empty page.
-  EXPECT_EQ("success", content::EvalJs(current_frame_host(), R"(
-    const ndef = new NDEFReader();
-    new Promise(async resolve => {
-      try {
-        await ndef.write("Hello");
-        resolve('success');
-      } catch (error) {
-        resolve(error.message);
-      }
-    });
-  )"));
-
-  // 2) Navigate away.
-  EXPECT_TRUE(content::NavigateToURL(web_contents(), url_b));
-
-  // The page uses WebNfc so it must be evicted from the cache and deleted.
-  ASSERT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
-
-  // 3) Go back.
-  web_contents()->GetController().GoBack();
-  EXPECT_TRUE(content::WaitForLoadStop(web_contents()));
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 IN_PROC_BROWSER_TEST_F(ChromeBackForwardCacheBrowserTest,
                        RestoresMixedContentSettings) {
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
@@ -536,13 +461,15 @@ IN_PROC_BROWSER_TEST_F(ChromeBackForwardCacheBrowserTest,
   const std::u16string expected_url_a_active_title = l10n_util::GetStringFUTF16(
       IDS_TASK_MANAGER_TAB_PREFIX, u"Title Of Awesomeness");
   const std::u16string expected_url_a_cached_title = l10n_util::GetStringFUTF16(
-      IDS_TASK_MANAGER_BACK_FORWARD_CACHE_PREFIX, u"http://a.com/");
+      IDS_TASK_MANAGER_BACK_FORWARD_CACHE_PREFIX,
+      base::UTF8ToUTF16(embedded_test_server()->GetURL("a.com", "/").spec()));
 
   GURL url_b(embedded_test_server()->GetURL("b.com", "/title3.html"));
   const std::u16string expected_url_b_active_title = l10n_util::GetStringFUTF16(
       IDS_TASK_MANAGER_TAB_PREFIX, u"Title Of More Awesomeness");
   const std::u16string expected_url_b_cached_title = l10n_util::GetStringFUTF16(
-      IDS_TASK_MANAGER_BACK_FORWARD_CACHE_PREFIX, u"http://b.com/");
+      IDS_TASK_MANAGER_BACK_FORWARD_CACHE_PREFIX,
+      base::UTF8ToUTF16(embedded_test_server()->GetURL("b.com", "/").spec()));
 
   auto tester =
       task_manager::TaskManagerTester::Create(base::RepeatingClosure());
@@ -596,15 +523,18 @@ IN_PROC_BROWSER_TEST_F(ChromeBackForwardCacheBrowserTest,
   GURL url_a(
       embedded_test_server()->GetURL("a.com", "/iframe_cross_site.html"));
   const std::u16string expected_url_a_cached_title = l10n_util::GetStringFUTF16(
-      IDS_TASK_MANAGER_BACK_FORWARD_CACHE_PREFIX, u"http://a.com/");
+      IDS_TASK_MANAGER_BACK_FORWARD_CACHE_PREFIX,
+      base::UTF8ToUTF16(embedded_test_server()->GetURL("a.com", "/").spec()));
   const std::u16string expected_url_a_cached_subframe_b_title =
       l10n_util::GetStringFUTF16(
           IDS_TASK_MANAGER_BACK_FORWARD_CACHE_SUBFRAME_PREFIX,
-          u"http://b.com/");
+          base::UTF8ToUTF16(
+              embedded_test_server()->GetURL("b.com", "/").spec()));
   const std::u16string expected_url_a_cached_subframe_c_title =
       l10n_util::GetStringFUTF16(
           IDS_TASK_MANAGER_BACK_FORWARD_CACHE_SUBFRAME_PREFIX,
-          u"http://c.com/");
+          base::UTF8ToUTF16(
+              embedded_test_server()->GetURL("c.com", "/").spec()));
 
   GURL url_b(embedded_test_server()->GetURL("b.com", "/title3.html"));
   const std::u16string expected_url_b_active_title = l10n_util::GetStringFUTF16(
@@ -649,7 +579,8 @@ IN_PROC_BROWSER_TEST_F(ChromeBackForwardCacheBrowserTest,
   // Load a page on a.com with an a.com iframe.
   GURL url_a(embedded_test_server()->GetURL("a.com", "/iframe.html"));
   const std::u16string expected_url_a_cached_title = l10n_util::GetStringFUTF16(
-      IDS_TASK_MANAGER_BACK_FORWARD_CACHE_PREFIX, u"http://a.com/");
+      IDS_TASK_MANAGER_BACK_FORWARD_CACHE_PREFIX,
+      base::UTF8ToUTF16(embedded_test_server()->GetURL("a.com", "/").spec()));
 
   GURL url_b(embedded_test_server()->GetURL("b.com", "/title3.html"));
   const std::u16string expected_url_b_active_title = l10n_util::GetStringFUTF16(
@@ -931,8 +862,7 @@ IN_PROC_BROWSER_TEST_P(
 }
 
 // Flaky: crbug.com/40935990
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_DoesNotCachePageWithEmbeddedPdfAppendedOnPageLoaded \
   DISABLED_DoesNotCachePageWithEmbeddedPdfAppendedOnPageLoaded
 #else
@@ -1009,7 +939,7 @@ IN_PROC_BROWSER_TEST_P(ChromeBackForwardCacheBrowserWithEmbedTest,
 
 #if BUILDFLAG(ENABLE_PDF)
 // Flaky: crbug.com/40935990
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_DoesNotCachePageWithEmbeddedHtmlMutatedIntoPdf \
   DISABLED_DoesNotCachePageWithEmbeddedHtmlMutatedIntoPdf
 #else

@@ -770,7 +770,6 @@ if (use_litert_tflite) {
     visibility = [
       "//components/*",
       "//modules/*",
-      "//services/webnn/*",
       "//third_party/litert:*",
       "//third_party/mediapipe/*",
       "//third_party/tflite:*",

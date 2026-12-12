@@ -6,9 +6,6 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/test_support/glic_test_environment.h"
-#include "chrome/browser/glic/test_support/glic_test_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_command_controller.h"
@@ -23,7 +20,6 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -48,70 +44,6 @@ bool ContainsCommand(const ui::MenuModel* menu,
 }
 }  // namespace
 
-class SystemMenuModelBuilderGlicTest : public InProcessBrowserTest {
- private:
-  glic::GlicTestEnvironment glic_test_env_;
-};
-
-// Check if the toggle tab search pinning option exists and has the right label
-// based on relevant prefs.
-IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderGlicTest, ToggleTabSearchPinning) {
-  PrefService* profile_prefs = browser()->GetProfile()->GetPrefs();
-  ui::MenuModel* menu = BrowserView::GetBrowserViewForBrowser(browser())
-                            ->browser_widget()
-                            ->GetSystemMenuModel();
-
-  profile_prefs->SetBoolean(prefs::kTabSearchPinnedToTabstrip, false);
-  EXPECT_TRUE(ContainsCommand(menu, IDC_TAB_SEARCH_TOGGLE_PIN,
-                              IDS_TAB_STRIP_PIN_TAB_SEARCH));
-
-  profile_prefs->SetBoolean(prefs::kTabSearchPinnedToTabstrip, true);
-  EXPECT_TRUE(ContainsCommand(menu, IDC_TAB_SEARCH_TOGGLE_PIN,
-                              IDS_TAB_STRIP_UNPIN_TAB_SEARCH));
-}
-
-// Check if the toggle glic pinning option exists and has the right label based
-// on relevant prefs.
-IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderGlicTest, ToggleGlicPinning) {
-  PrefService* profile_prefs = browser()->GetProfile()->GetPrefs();
-  ui::MenuModel* menu = BrowserView::GetBrowserViewForBrowser(browser())
-                            ->browser_widget()
-                            ->GetSystemMenuModel();
-
-  profile_prefs->SetInteger(
-      optimization_guide::prefs::kGeminiSettings,
-      std::to_underlying(
-          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
-  EXPECT_FALSE(ContainsCommand(menu, IDC_GLIC_TOGGLE_PIN, std::nullopt));
-
-  profile_prefs->SetInteger(
-      optimization_guide::prefs::kGeminiSettings,
-      std::to_underlying(
-          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
-  profile_prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, false);
-  EXPECT_TRUE(ContainsCommand(menu, IDC_GLIC_TOGGLE_PIN, IDS_GLIC_PIN));
-
-  profile_prefs->SetInteger(
-      optimization_guide::prefs::kGeminiSettings,
-      std::to_underlying(
-          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
-  profile_prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, true);
-  EXPECT_TRUE(ContainsCommand(menu, IDC_GLIC_TOGGLE_PIN, IDS_GLIC_UNPIN));
-}
-
-// Verify that executing the tab search toggle command actually changes the
-// pref.
-IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderGlicTest,
-                       ExecuteTabSearchToggleCommand) {
-  PrefService* profile_prefs = browser()->GetProfile()->GetPrefs();
-
-  profile_prefs->SetBoolean(prefs::kTabSearchPinnedToTabstrip, false);
-  chrome::ExecuteCommand(browser(), IDC_TAB_SEARCH_TOGGLE_PIN);
-  EXPECT_TRUE(profile_prefs->GetBoolean(prefs::kTabSearchPinnedToTabstrip));
-  chrome::ExecuteCommand(browser(), IDC_TAB_SEARCH_TOGGLE_PIN);
-  EXPECT_FALSE(profile_prefs->GetBoolean(prefs::kTabSearchPinnedToTabstrip));
-}
-
 class SystemMenuModelBuilderSimplificationTest : public InProcessBrowserTest {
  protected:
   void SetUp() override {
@@ -122,24 +54,6 @@ class SystemMenuModelBuilderSimplificationTest : public InProcessBrowserTest {
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
-
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderSimplificationTest,
-                       WindowsMenuOrder) {
-  ui::MenuModel* menu = BrowserView::GetBrowserViewForBrowser(browser())
-                            ->browser_widget()
-                            ->GetSystemMenuModel();
-
-  EXPECT_EQ(menu->GetCommandIdAt(0), IDC_RESTORE_WINDOW);
-  EXPECT_EQ(menu->GetCommandIdAt(1), IDC_MOVE_WINDOW);
-  EXPECT_EQ(menu->GetCommandIdAt(2), IDC_SIZE_WINDOW);
-  EXPECT_EQ(menu->GetCommandIdAt(3), IDC_MINIMIZE_WINDOW);
-  EXPECT_EQ(menu->GetCommandIdAt(4), IDC_MAXIMIZE_WINDOW);
-
-  size_t count = menu->GetItemCount();
-  EXPECT_EQ(menu->GetCommandIdAt(count - 1), IDC_CLOSE_WINDOW);
-}
-#endif
 
 #if BUILDFLAG(IS_LINUX)
 // On Linux the system menu is much more dynamic than that of Windows. In order
@@ -204,8 +118,8 @@ IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderVerticalTabsTest,
   EXPECT_FALSE(ContainsCommand(menu, IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER,
                                std::nullopt));
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
-  // Horizontal Tabs + Immersive Mode (only exists on Mac and ChromeOS).
+#if BUILDFLAG(IS_MAC)
+  // Horizontal Tabs + Immersive Mode (only exists on Mac).
   ui_test_utils::ToggleFullscreenModeAndWait(browser());
   ASSERT_TRUE(ImmersiveModeController::From(browser())->IsEnabled());
 
@@ -242,7 +156,7 @@ IN_PROC_BROWSER_TEST_F(SystemMenuModelBuilderVerticalTabsTest,
   EXPECT_TRUE(ContainsCommand(menu, IDC_TOGGLE_VERTICAL_TABS_EXPAND_ON_HOVER,
                               std::nullopt));
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   // Vertical Tabs + Immersive Mode.
   ui_test_utils::ToggleFullscreenModeAndWait(browser());
   ASSERT_TRUE(ImmersiveModeController::From(browser())->IsEnabled());

@@ -30,11 +30,9 @@ ViewsDelegate::ViewsDelegate() {
   DCHECK(!views_delegate);
   views_delegate = this;
 
-#if BUILDFLAG(ENABLE_DESKTOP_AURA) || BUILDFLAG(IS_CHROMEOS)
-  // TouchSelectionMenuRunnerViews is not supported on Mac or Cast.
-  // It is also not used on Ash (the ChromeViewsDelegate() for Ash will
-  // immediately replace this). But tests running without the Chrome layer
-  // will not get the replacement.
+#if BUILDFLAG(ENABLE_DESKTOP_AURA)
+  // TouchSelectionMenuRunnerViews is not supported on Mac or Cast. But tests
+  // running without the Chrome layer will not get the replacement.
   touch_selection_menu_runner_ =
       std::make_unique<TouchSelectionMenuRunnerViews>();
 #endif
@@ -79,20 +77,7 @@ bool ViewsDelegate::ShouldCloseMenuIfMouseCaptureLost() const {
   return true;
 }
 
-#if BUILDFLAG(IS_WIN)
-HICON ViewsDelegate::GetDefaultWindowIcon() const {
-  return nullptr;
-}
-
-HICON ViewsDelegate::GetSmallWindowIcon() const {
-  return nullptr;
-}
-
-bool ViewsDelegate::IsWindowInMetro(gfx::NativeWindow window) const {
-  return false;
-}
-#elif BUILDFLAG(ENABLE_DESKTOP_AURA) && \
-    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
+#if BUILDFLAG(ENABLE_DESKTOP_AURA) && BUILDFLAG(IS_LINUX)
 gfx::ImageSkia* ViewsDelegate::GetDefaultWindowIcon() const {
   return nullptr;
 }
@@ -129,13 +114,6 @@ std::string ViewsDelegate::GetApplicationName() {
   base::FilePath program = base::CommandLine::ForCurrentProcess()->GetProgram();
   return program.BaseName().AsUTF8Unsafe();
 }
-
-#if BUILDFLAG(IS_WIN)
-int ViewsDelegate::GetAppbarAutohideEdges(HMONITOR monitor,
-                                          base::OnceClosure callback) {
-  return EDGE_BOTTOM;
-}
-#endif
 
 #if defined(USE_AURA)
 void ViewsDelegate::SetTouchSelectionMenuRunner(

@@ -694,17 +694,6 @@ TEST(PermissionsTest, IsPrivilegeIncrease) {
       // All of the below are platform app permissions.
       {"platformapp1", false},      // host permissions for platform apps
       {"platformapp2", true},       // API permissions for platform apps
-#if BUILDFLAG(IS_CHROMEOS)
-      // TODO(crbug.com/445350577): Remove the IS_CHROMEOS check when
-      // IS_CHROMEOS and ENABLE_PLATFORM_APPS are equivalent.
-      {"media_galleries1", true},   // all -> read|all
-      {"media_galleries2", true},   // read|all -> read|delete|copyTo|all
-      {"media_galleries3", true},   // all -> read|delete|all
-      {"media_galleries4", false},  // read|all -> all
-      {"media_galleries5", false},  // read|copyTo|delete|all -> read|all
-      {"media_galleries6", false},  // read|all -> read|all
-      {"media_galleries7", true},   // read|delete|all -> read|copyTo|delete|all
-#endif
       {"sockets1", true},           // none -> tcp:*:*
       {"sockets2", false},          // tcp:*:* -> tcp:*:*
       {"sockets3", true},           // tcp:a.com:80 -> tcp:*:*
@@ -777,7 +766,6 @@ TEST(PermissionsTest, PermissionMessages) {
   skip.insert(APIPermissionID::kDownloadsUi);
   skip.insert(APIPermissionID::kFontSettings);
   skip.insert(APIPermissionID::kFullscreen);
-  skip.insert(APIPermissionID::kGcm);
   skip.insert(APIPermissionID::kIdle);
   skip.insert(APIPermissionID::kImeWindowEnabled);
   skip.insert(APIPermissionID::kLoginState);
@@ -797,7 +785,6 @@ TEST(PermissionsTest, PermissionMessages) {
   skip.insert(APIPermissionID::kSystemDisplay);
   skip.insert(APIPermissionID::kSystemMemory);
   skip.insert(APIPermissionID::kSystemNetwork);
-  skip.insert(APIPermissionID::kTts);
   skip.insert(APIPermissionID::kUnlimitedStorage);
   skip.insert(APIPermissionID::kWebcamPrivate);
   skip.insert(APIPermissionID::kWebView);
@@ -805,8 +792,6 @@ TEST(PermissionsTest, PermissionMessages) {
 
   // TODO(erikkay) add a string for this permission.
   skip.insert(APIPermissionID::kBackground);
-
-  skip.insert(APIPermissionID::kClipboard);
 
   // The cookie permission does nothing unless you have associated host
   // permissions.
@@ -828,25 +813,9 @@ TEST(PermissionsTest, PermissionMessages) {
   // so we won't prompt for it for now.
   skip.insert(APIPermissionID::kFileBrowserHandler);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // These permissions require explicit user action (configuration dialog)
-  // so we don't prompt for them at install time.
-  skip.insert(APIPermissionID::kMediaGalleries);
-#endif
-
   // If you've turned on the experimental command-line flag, we don't need
   // to warn you further.
   skip.insert(APIPermissionID::kExperimental);
-
-  // The Experimental AI Data API is gated on commandline switches, in
-  // addition to the permission in the manifest. If you've turned on the
-  // experimental AI Data command-line flag, we don't need to warn you further.
-  skip.insert(APIPermissionID::kExperimentalAiData);
-
-  // The Experimental Actor API is gated on commandline switches, in
-  // addition to the permission in the manifest. If you've turned on the
-  // experimental Actor command-line flag, we don't need to warn you further.
-  skip.insert(APIPermissionID::kExperimentalActor);
 
   // The Identity API has its own server-driven permission prompts.
   skip.insert(APIPermissionID::kIdentity);
@@ -857,23 +826,17 @@ TEST(PermissionsTest, PermissionMessages) {
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
   skip.insert(APIPermissionID::kArcAppsPrivate);
 #endif
-  skip.insert(APIPermissionID::kAutoTestPrivate);
   skip.insert(APIPermissionID::kBrailleDisplayPrivate);
-  skip.insert(APIPermissionID::kCecPrivate);
   skip.insert(APIPermissionID::kChromeosInfoPrivate);
   skip.insert(APIPermissionID::kCommandLinePrivate);
   skip.insert(APIPermissionID::kContextualTasksPrivate);
-  skip.insert(APIPermissionID::kCrashReportPrivate);
   skip.insert(APIPermissionID::kDeveloperPrivate);
   skip.insert(APIPermissionID::kEchoPrivate);
   skip.insert(APIPermissionID::kEnterprisePlatformKeysPrivate);
-  skip.insert(APIPermissionID::kFeedbackPrivate);
   skip.insert(APIPermissionID::kFileManagerPrivate);
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
   skip.insert(APIPermissionID::kFirstRunPrivate);
 #endif
-  skip.insert(APIPermissionID::kGlicPrivate);
-  skip.insert(APIPermissionID::kGlicPrivateInvoke);
   skip.insert(APIPermissionID::kImageLoaderPrivate);
   skip.insert(APIPermissionID::kInputMethodPrivate);
   skip.insert(APIPermissionID::kLanguageSettingsPrivate);
@@ -885,20 +848,15 @@ TEST(PermissionsTest, PermissionMessages) {
   skip.insert(APIPermissionID::kProxyOverrideRulesPrivate);
   skip.insert(APIPermissionID::kImageWriterPrivate);
   skip.insert(APIPermissionID::kResourcesPrivate);
-  skip.insert(APIPermissionID::kSafeBrowsingPrivate);
   skip.insert(APIPermissionID::kSmartCardProviderPrivate);
   skip.insert(APIPermissionID::kSystemPrivate);
   skip.insert(APIPermissionID::kTabCaptureForTab);
   skip.insert(APIPermissionID::kTerminalPrivate);
   skip.insert(APIPermissionID::kVirtualKeyboardPrivate);
   skip.insert(APIPermissionID::kWebrtcDesktopCapturePrivate);
-  skip.insert(APIPermissionID::kWebrtcLoggingPrivate);
-  skip.insert(APIPermissionID::kWebrtcLoggingPrivateAudioDebug);
   skip.insert(APIPermissionID::kWmDesksPrivate);
   skip.insert(APIPermissionID::kSystemLog);
   skip.insert(APIPermissionID::kOdfsConfigPrivate);
-  skip.insert(APIPermissionID::kIndigoPrivate);
-  skip.insert(APIPermissionID::kDictationPrivate);
 
   // Warned as part of host permissions.
   skip.insert(APIPermissionID::kDevtools);
@@ -908,14 +866,12 @@ TEST(PermissionsTest, PermissionMessages) {
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
   skip.insert(APIPermissionID::kBrowser);
 #endif
-  skip.insert(APIPermissionID::kHid);
   skip.insert(APIPermissionID::kFileSystem);
   skip.insert(APIPermissionID::kFileSystemProvider);
   skip.insert(APIPermissionID::kFileSystemRequestFileSystem);
   skip.insert(APIPermissionID::kFileSystemRetainEntries);
   skip.insert(APIPermissionID::kFileSystemWrite);
   skip.insert(APIPermissionID::kSocket);
-  skip.insert(APIPermissionID::kUsb);
   skip.insert(APIPermissionID::kVirtualKeyboard);
 
   // We already have a generic message for declaring externally_connectable.
@@ -1057,50 +1013,6 @@ TEST(PermissionsTest, SuppressedPermissionMessages) {
                                      MakePermissionIDSet(api_permissions)));
   }
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// "serial" is a platform app permission only supported on ChromeOS.
-TEST(PermissionsTest, AccessToDevicesMessages) {
-  {
-    APIPermissionSet api_permissions;
-    api_permissions.insert(APIPermissionID::kSerial);
-    PermissionSet permissions(std::move(api_permissions),
-                              ManifestPermissionSet(), URLPatternSet(),
-                              URLPatternSet());
-    EXPECT_TRUE(VerifyOnePermissionMessage(
-        permissions, Manifest::Type::kExtension,
-        l10n_util::GetStringUTF16(IDS_EXTENSION_PROMPT_WARNING_SERIAL)));
-  }
-  {
-    // Testing that multiple permissions will show the one message.
-    APIPermissionSet api_permissions;
-    api_permissions.insert(APIPermissionID::kSerial);
-    api_permissions.insert(APIPermissionID::kSerial);
-    PermissionSet permissions(std::move(api_permissions),
-                              ManifestPermissionSet(), URLPatternSet(),
-                              URLPatternSet());
-    EXPECT_TRUE(VerifyOnePermissionMessage(
-        permissions, Manifest::Type::kExtension,
-        l10n_util::GetStringUTF16(IDS_EXTENSION_PROMPT_WARNING_SERIAL)));
-  }
-  {
-    scoped_refptr<Extension> extension =
-        LoadManifest("permissions", "access_to_devices_bluetooth.json");
-    PermissionSet& set = const_cast<PermissionSet&>(
-        extension->permissions_data()->active_permissions());
-    EXPECT_TRUE(VerifyOnePermissionMessage(
-        set, extension->GetType(),
-        l10n_util::GetStringUTF16(IDS_EXTENSION_PROMPT_WARNING_BLUETOOTH)));
-
-    // Test Bluetooth and Serial
-    set.apis_.insert(APIPermissionID::kSerial);
-    EXPECT_TRUE(VerifyOnePermissionMessage(
-        set, extension->GetType(),
-        l10n_util::GetStringUTF16(
-            IDS_EXTENSION_PROMPT_WARNING_BLUETOOTH_SERIAL)));
-  }
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 TEST(PermissionsTest, MergedFileSystemPermissionComparison) {
   APIPermissionSet write_api_permissions;
@@ -1275,19 +1187,6 @@ TEST(PermissionsTest, GetWarningMessages_DeclarativeWebRequest) {
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)
-#if BUILDFLAG(IS_CHROMEOS)
-// "serial" is a platform app API only available on ChromeOS.
-TEST(PermissionsTest, GetWarningMessages_Serial) {
-  scoped_refptr<Extension> extension =
-      LoadManifest("permissions", "serial.json");
-
-  EXPECT_TRUE(extension->is_platform_app());
-  EXPECT_TRUE(extension->permissions_data()->HasAPIPermission(
-      APIPermissionID::kSerial));
-  EXPECT_TRUE(VerifyOnePermissionMessage(extension->permissions_data(),
-                                         "Access your serial devices"));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // "socket" is a platform app API.
 TEST(PermissionsTest, GetWarningMessages_Socket_AnyHost) {
@@ -1809,22 +1708,6 @@ TEST(PermissionsTest, IsEmpty) {
       non_empty_extent.Clone());
   EXPECT_FALSE(perm_set->IsEmpty());
 }
-
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-// "syncFileSystem" is a platform app permission.
-TEST(PermissionsTest, SyncFileSystemPermission) {
-  scoped_refptr<Extension> extension = LoadManifest(
-      "permissions", "sync_file_system.json");
-  APIPermissionSet apis;
-  apis.insert(APIPermissionID::kSyncFileSystem);
-  EXPECT_TRUE(extension->is_platform_app());
-  EXPECT_TRUE(extension->permissions_data()->HasAPIPermission(
-      APIPermissionID::kSyncFileSystem));
-  EXPECT_TRUE(
-      VerifyOnePermissionMessage(extension->permissions_data(),
-                                 "Store data in your Google Drive account"));
-}
-#endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
 
 // Make sure that we don't crash when we're trying to show the permissions
 // even though everything with a chrome:// scheme except chrome://favicon is

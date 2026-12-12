@@ -35,15 +35,12 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
-#include "chrome/browser/domain_reliability/service_factory.h"
 #include "chrome/browser/first_party_sets/first_party_sets_policy_service.h"
 #include "chrome/browser/first_party_sets/first_party_sets_policy_service_factory.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_settings_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/signin_util.h"
-#include "chrome/browser/ssl/sct_reporting_service.h"
-#include "chrome/browser/ssl/sct_reporting_service_factory.h"
 #include "chrome/browser/webid/federated_identity_permission_context.h"
 #include "chrome/browser/webid/federated_identity_permission_context_factory.h"
 #include "chrome/common/buildflags.h"
@@ -61,14 +58,10 @@
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/embedder_support/pref_names.h"
 #include "components/embedder_support/switches.h"
-#include "components/enterprise/buildflags/buildflags.h"
-#include "components/enterprise/connectors/core/connectors_prefs.h"
 #include "components/language/core/browser/language_prefs.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/metrics/metrics_pref_names.h"
-#include "components/metrics/metrics_reporting_choice_service.h"
 #include "components/permissions/features.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -101,58 +94,17 @@
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "third_party/blink/public/common/features.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "ash/constants/ash_switches.h"
-#include "chrome/browser/ash/certificate_provider/certificate_provider_service.h"
-#include "chrome/browser/ash/certificate_provider/certificate_provider_service_factory.h"
-#include "chrome/browser/ash/kcer/kcer_factory_ash.h"
-#include "chrome/browser/ash/net/client_cert_store_kcer.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/policy/networking/policy_cert_service.h"
-#include "chrome/browser/policy/networking/policy_cert_service_factory.h"
-#include "chrome/browser/policy/profile_policy_connector.h"
-#include "chrome/browser/ssl/ssl_config_overlay.h"
-#include "chrome/browser/ssl/ssl_config_service_manager.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
-#include "chromeos/components/certificate_provider/certificate_provider.h"
-#include "chromeos/components/kiosk/kiosk_utils.h"
-#include "chromeos/constants/chromeos_features.h"
-#include "components/user_manager/user.h"
-#include "components/user_manager/user_manager.h"
-#include "net/cert/x509_util.h"
-#endif
-
 #if BUILDFLAG(USE_NSS_CERTS)
 #include "chrome/browser/ui/crypto_module_delegate_nss.h"
 #include "net/ssl/client_cert_store_nss.h"
 #endif  // BUILDFLAG(USE_NSS_CERTS)
 
-#if BUILDFLAG(IS_WIN)
-#include "net/ssl/client_cert_store_win.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 #if BUILDFLAG(IS_MAC)
 #include "net/ssl/client_cert_store_mac.h"
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_ANDROID)
-#include "net/ssl/client_cert_store_empty.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/constants.h"
-#endif
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/enterprise/client_certificates/certificate_provisioning_service_factory.h"
-#include "chrome/browser/policy/chrome_browser_policy_connector.h"
-#include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
-#include "components/enterprise/client_certificates/core/certificate_provisioning_service.h"
-#include "components/enterprise/client_certificates/core/client_certificates_service.h"
-#include "components/enterprise/client_certificates/core/features.h"
-#include "components/policy/core/browser/browser_policy_connector.h"
 #endif
 
 #if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
@@ -162,10 +114,6 @@
 #include "components/server_certificate_database/server_certificate_database_service.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-#include "components/enterprise/encryption/cache/utils.h"
-#endif
-
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
 #include "chrome/browser/signin/bound_session_credentials/unexportable_key_provider_config.h"  // nogncheck
 #include "chrome/browser/signin/bound_session_credentials/unexportable_key_service_factory.h"  // nogncheck
@@ -173,28 +121,7 @@
 #include "components/unexportable_keys/mojom/unexportable_key_service_proxy_impl.h"  // nogncheck
 #endif
 
-#include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
-#include "components/domain_reliability/domain_reliability_prefs.h"
-
-class ChromeDomainReliabilityDelegate
-    : public domain_reliability::DomainReliabilityServiceDelegate {
- public:
-  ChromeDomainReliabilityDelegate() = default;
-  ~ChromeDomainReliabilityDelegate() override = default;
-
-  bool IsDomainReliabilityAllowed() const override {
-    return g_browser_process->local_state()->GetBoolean(
-        domain_reliability::prefs::kDomainReliabilityAllowedByPolicy);
-  }
-
-  bool IsMetricsAndCrashReportingEnabled() const override {
-    return ChromeMetricsServiceAccessor::IsMetricsAndCrashReportingEnabled();
-  }
-};
-
 namespace {
-
-bool* g_discard_domain_reliability_uploads_for_testing = nullptr;
 
 const char kHttpCacheFinchExperimentGroups[] =
     "profile_network_context_service.http_cache_finch_experiment_groups";
@@ -319,35 +246,6 @@ void UpdateCookieSettings(Profile* profile, ContentSettingsType type) {
             ->SetContentSettings(type, settings, base::NullCallback());
       });
 }
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_ANDROID)
-std::unique_ptr<net::ClientCertStore> GetWrappedCertStore(
-    Profile* profile,
-    std::unique_ptr<net::ClientCertStore> platform_store) {
-  client_certificates::CertificateProvisioningService*
-      profile_provisioning_service = nullptr;
-  if (profile) {
-    profile_provisioning_service = client_certificates::
-        CertificateProvisioningServiceFactory::GetForProfile(profile);
-  }
-
-  client_certificates::CertificateProvisioningService*
-      browser_provisioning_service =
-          g_browser_process->browser_policy_connector()
-              ->chrome_browser_cloud_management_controller()
-              ->GetCertificateProvisioningService();
-
-  if (!browser_provisioning_service && !profile_provisioning_service) {
-    return platform_store;
-  }
-
-  return client_certificates::ClientCertificatesService::Create(
-      profile_provisioning_service, browser_provisioning_service,
-      std::move(platform_store));
-}
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_ANDROID)
 
 bool IsValidDNSConstraint(std::string_view possible_dns_constraint) {
   return base::IsStringASCII(possible_dns_constraint) &&
@@ -539,18 +437,6 @@ ProfileNetworkContextService::ProfileNetworkContextService(Profile* profile)
 
   DisableQuicIfNotAllowed();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  base::RepeatingClosure ssl_compliance_changed_callback = base::BindRepeating(
-      &ProfileNetworkContextService::UpdateSSLComplianceConfig,
-      base::Unretained(this));
-  profile_key_exchange_compliance_.Init(prefs::kPreferSlowKexAlgorithms,
-                                        profile_prefs,
-                                        ssl_compliance_changed_callback);
-  profile_tls13_cipher_compliance_.Init(prefs::kPreferSlowCiphers,
-                                        profile_prefs,
-                                        ssl_compliance_changed_callback);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   // Observe content settings so they can be synced to the network service.
   HostContentSettingsMapFactory::GetForProfile(profile_)->AddObserver(this);
 
@@ -579,10 +465,8 @@ ProfileNetworkContextService::ProfileNetworkContextService(Profile* profile)
                              schedule_update_cert_policy);
   pref_change_registrar_.Add(prefs::kCAHintCertificates,
                              schedule_update_cert_policy);
-#if !BUILDFLAG(IS_CHROMEOS)
   pref_change_registrar_.Add(prefs::kCAPlatformIntegrationEnabled,
                              schedule_update_cert_policy);
-#endif
 
 #if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
   // Register observer to update certificates when changes are made to the
@@ -648,8 +532,6 @@ void ProfileNetworkContextService::ConfigureNetworkContextParams(
 // static
 void ProfileNetworkContextService::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
-  registry->RegisterBooleanPref(embedder_support::kAlternateErrorPagesEnabled,
-                                true);
   registry->RegisterBooleanPref(prefs::kQuicAllowed, true);
   registry->RegisterBooleanPref(prefs::kGloballyScopeHTTPAuthCacheEnabled,
                                 false);
@@ -661,18 +543,8 @@ void ProfileNetworkContextService::RegisterProfilePrefs(
   // For information about whether to reset the HTTP Cache or not, defaults
   // to the empty string, which does not prompt a reset.
   registry->RegisterStringPref(kHttpCacheFinchExperimentGroups, "");
-#if !BUILDFLAG(IS_CHROMEOS)
   // Include user added platform certs by default.
   registry->RegisterBooleanPref(prefs::kCAPlatformIntegrationEnabled, true);
-#endif
-#if BUILDFLAG(IS_CHROMEOS)
-  net::ServerCertificateDatabaseService::RegisterProfilePrefs(registry);
-  // The following two prefs are primarily used (elsewhere) as local_state
-  // prefs, but they are also used here as Profile prefs, for the login screen
-  // Profile on ChromeOS. Their value is only used if managed.
-  registry->RegisterStringPref(prefs::kPreferSlowKexAlgorithms, std::string());
-  registry->RegisterStringPref(prefs::kPreferSlowCiphers, std::string());
-#endif
 }
 
 // static
@@ -774,30 +646,6 @@ ProfileNetworkContextService::GetCertificatePolicy(
   auto* prefs = profile_->GetPrefs();
   auto additional_certificates =
       cert_verifier::mojom::AdditionalCertificates::New();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  const policy::PolicyCertService* policy_cert_service =
-      policy::PolicyCertServiceFactory::GetForProfile(profile_);
-  if (policy_cert_service) {
-    net::CertificateList all_certificates;
-    net::CertificateList trust_anchors;
-    policy_cert_service->GetPolicyCertificatesForStoragePartition(
-        storage_partition_path, &all_certificates, &trust_anchors);
-
-    for (const auto& cert : all_certificates) {
-      base::span<const uint8_t> cert_bytes =
-          net::x509_util::CryptoBufferAsSpan(cert->cert_buffer());
-      additional_certificates->all_certificates.push_back(
-          std::vector<uint8_t>(cert_bytes.begin(), cert_bytes.end()));
-    }
-    for (const auto& cert : trust_anchors) {
-      base::span<const uint8_t> cert_bytes =
-          net::x509_util::CryptoBufferAsSpan(cert->cert_buffer());
-      additional_certificates->trust_anchors.push_back(
-          std::vector<uint8_t>(cert_bytes.begin(), cert_bytes.end()));
-    }
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   for (const base::Value& cert_b64 :
        prefs->GetList(prefs::kCAHintCertificates)) {
@@ -922,10 +770,8 @@ ProfileNetworkContextService::GetCertificatePolicy(
     }
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
   additional_certificates->include_system_trust_store =
       prefs->GetBoolean(prefs::kCAPlatformIntegrationEnabled);
-#endif
 
   return additional_certificates;
 }
@@ -1054,10 +900,8 @@ ProfileNetworkContextService::GetCertificatePolicyForView() {
     }
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
   policies.is_include_system_trust_store_managed =
       prefs->FindPreference(prefs::kCAPlatformIntegrationEnabled)->IsManaged();
-#endif
   return policies;
 }
 
@@ -1095,26 +939,6 @@ void ProfileNetworkContextService::
       });
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void ProfileNetworkContextService::ConfigureSSLComplianceSettings(
-    network::mojom::SSLConfig* config) const {
-  SSLConfigServiceManager::ConfigureSSLComplianceSettings(
-      profile_key_exchange_compliance_, profile_tls13_cipher_compliance_,
-      config);
-}
-
-void ProfileNetworkContextService::UpdateSSLComplianceConfig() {
-  for (auto& overlay : ssl_config_overlays_) {
-    // Clean up a bit while we're iterating.
-    if (!overlay || !overlay->IsBound()) {
-      overlay.reset();
-      continue;
-    }
-    overlay->Update();
-  }
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // static
 network::mojom::CookieManagerParamsPtr
 ProfileNetworkContextService::CreateCookieManagerParams(
@@ -1123,20 +947,6 @@ ProfileNetworkContextService::CreateCookieManagerParams(
   auto out = network::mojom::CookieManagerParams::New();
   out->block_third_party_cookies =
       cookie_settings.ShouldBlockThirdPartyCookies();
-  // This allows cookies to be sent on https requests from chrome:// pages,
-  // ignoring SameSite attribute rules. For example, this is needed for browser
-  // UI to interact with SameSite cookies on accounts.google.com, which is used
-  // for displaying a list of available accounts on the NTP
-  // (chrome://new-tab-page), etc.
-  out->secure_origin_cookies_allowed_schemes.push_back(
-      content::kChromeUIScheme);
-#if !BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/483614998): Granting Lens side panel is a temporary
-  // exception to use SameSite cookies while it migrates to a <webview>
-  // approach. This should not be done for other untrusted WebUI.
-  out->secure_origin_cookies_allowed_origins.push_back(
-      url::Origin::Create(GURL(chrome::kChromeUILensUntrustedSidePanelURL)));
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   // TODO(chlily): To be consistent with the content_settings version of
@@ -1193,75 +1003,6 @@ void ProfileNetworkContextService::FlushProxyConfigMonitorForTesting() {
   proxy_config_monitor_->FlushForTesting();  // IN-TEST
 }
 
-void ProfileNetworkContextService::SetDiscardDomainReliabilityUploadsForTesting(
-    bool value) {
-  g_discard_domain_reliability_uploads_for_testing = new bool(value);
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-void ProfileNetworkContextService::CreateClientCertIssuerSourcesWithDBCerts(
-    net::ClientCertIssuerSourceGetterCallback callback,
-    std::vector<net::ServerCertificateDatabase::CertInformation>
-        db_cert_infos) {
-  cert_verifier::mojom::AdditionalCertificatesPtr policy_certs =
-      GetCertificatePolicy(profile_->GetDefaultStoragePartition()->GetPath());
-
-  std::vector<bssl::UniquePtr<CRYPTO_BUFFER>> certs;
-  for (const auto& cert : policy_certs->all_certificates) {
-    certs.push_back(net::x509_util::CreateCryptoBuffer(cert));
-  }
-  for (const auto& cert : db_cert_infos) {
-    certs.push_back(net::x509_util::CreateCryptoBuffer(cert.der_cert));
-  }
-  net::ClientCertIssuerSourceCollection sources;
-  if (!certs.empty()) {
-    sources.push_back(std::make_unique<net::ClientCertIssuerSourceInMemory>(
-        std::move(certs)));
-  }
-
-  // Intermediates from NSS are used unconditionally as device-wide ONC
-  // intermediate certificates may be needed. It's unclear if the use of
-  // device-wide policy in non-signin-profile client cert verification was
-  // intended or just an accidental side effect of NSS state being global, but
-  // enterprises might be depending on it (at least one browser_test depends on
-  // it:
-  // SuccessViaCaAndIntermediate/SigninFrameWebviewClientCertsLoginTest.LockscreenTest/0).
-  // TODO(https://crbug.com/40554868): consider removing the NSS source and
-  // making this read from the device ONC policy directly, or decide if using
-  // the device ONC policy here is not intended and remove and change the test
-  // to not do that.
-  sources.push_back(
-      std::make_unique<net::ClientCertStoreNSS::IssuerSourceNSS>());
-
-  std::move(callback).Run(std::move(sources));
-}
-
-void ProfileNetworkContextService::CreateClientCertIssuerSources(
-    net::ClientCertIssuerSourceGetterCallback callback) {
-  net::ServerCertificateDatabaseService* cert_db_service =
-      net::ServerCertificateDatabaseServiceFactory::GetForBrowserContext(
-          profile_);
-  // The service can be null for AshInternals profiles. If it's null fall
-  // through to creating the ClientCertIssuerSource without it.
-  if (cert_db_service) {
-    cert_db_service->GetAllCertificates(base::BindOnce(
-        &ProfileNetworkContextService::CreateClientCertIssuerSourcesWithDBCerts,
-        weak_factory_.GetWeakPtr(), std::move(callback)));
-    return;
-  }
-
-  CreateClientCertIssuerSourcesWithDBCerts(std::move(callback),
-                                           /*db_cert_infos=*/{});
-}
-
-net::ClientCertIssuerSourceGetter
-ProfileNetworkContextService::GetClientCertIssuerSourceFactory() {
-  return base::BindOnce(
-      &ProfileNetworkContextService::CreateClientCertIssuerSources,
-      weak_factory_.GetWeakPtr());
-}
-#endif
-
 std::unique_ptr<net::ClientCertStore>
 ProfileNetworkContextService::CreateClientCertStore() {
   if (is_shutting_down_) {
@@ -1271,70 +1012,18 @@ ProfileNetworkContextService::CreateClientCertStore() {
     return client_cert_store_factory_for_testing_.Run();
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  chromeos::CertificateProviderService* cert_provider_service =
-      chromeos::CertificateProviderServiceFactory::GetForBrowserContext(
-          profile_);
-  std::unique_ptr<chromeos::certificate_provider::CertificateProvider>
-      certificate_provider;
-  if (cert_provider_service) {
-    certificate_provider = cert_provider_service->CreateCertificateProvider();
-  }
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  return std::make_unique<ash::ClientCertStoreKcer>(
-      std::move(certificate_provider), kcer::KcerFactoryAsh::GetKcer(profile_),
-      GetClientCertIssuerSourceFactory());
-
-#elif BUILDFLAG(USE_NSS_CERTS)
+#if BUILDFLAG(USE_NSS_CERTS)
   std::unique_ptr<net::ClientCertStore> store =
       std::make_unique<net::ClientCertStoreNSS>(
           base::BindRepeating(&CreateCryptoModuleBlockingPasswordDelegate,
                               kCryptoModulePasswordClientAuth));
-#if BUILDFLAG(IS_LINUX)
-  return GetWrappedCertStore(profile_, std::move(store));
-#else
   return store;
-#endif  // BUILDFLAG(IS_LINUX)
-#elif BUILDFLAG(IS_WIN)
-  return GetWrappedCertStore(profile_,
-                             std::make_unique<net::ClientCertStoreWin>());
 #elif BUILDFLAG(IS_MAC)
-  return GetWrappedCertStore(profile_,
-                             std::make_unique<net::ClientCertStoreMac>());
-#elif BUILDFLAG(IS_ANDROID)
-  // On Android client we don't use a platform client cert store, but we still
-  // need to use Chrome profile and browser level stores, so we wrap the empty
-  // store to use it as a platform cert store.
-  // The certificate matching for android will first try to find a matching cert
-  // in the profile/browser stores, and if none is found, it will proceed with
-  // the OS as part of the call to show the cert selection dialog.
-  return GetWrappedCertStore(profile_,
-                             std::make_unique<net::ClientCertStoreEmpty>());
+  return std::make_unique<net::ClientCertStoreMac>();
 #else
 #error Unknown platform.
 #endif
 }
-
-#if BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-void ProfileNetworkContextService::SaveEncryptedCachePrimaryKey(
-    const std::vector<uint8_t>& encrypted_primary_key) {
-  if (profile_) {
-    profile_->GetPrefs()->SetString(
-        enterprise_connectors::kEncryptedCachePrimaryKey,
-        base::Base64Encode(encrypted_primary_key));
-  }
-}
-
-std::vector<uint8_t>
-ProfileNetworkContextService::GetEncryptedCachePrimaryKey() {
-  std::string encoded_encrypted_primary_key = profile_->GetPrefs()->GetString(
-      enterprise_connectors::kEncryptedCachePrimaryKey);
-  return base::Base64Decode(encoded_encrypted_primary_key).value_or({});
-}
-
-#endif  // BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
 
 void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
     bool in_memory,
@@ -1419,25 +1108,6 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
         ->AddCookieEncryptionManagerToNetworkContextParams(
             network_context_params);
 
-#if BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-    if (enterprise_encryption::ShouldEncryptHttpCache(profile_->GetPrefs())) {
-      if (!cache_encryption_provider_) {
-        cache_encryption_provider_ = std::make_unique<
-            enterprise_encryption::CacheEncryptionProviderImpl>(
-            g_browser_process->os_crypt_async(), GetEncryptedCachePrimaryKey(),
-            base::BindRepeating(
-                &ProfileNetworkContextService::SaveEncryptedCachePrimaryKey,
-                weak_factory_.GetWeakPtr()));
-      }
-      mojo::PendingRemote<network::mojom::CacheEncryptionProvider>
-          cache_encryption_provider_remote =
-              cache_encryption_provider_->BindNewRemote();
-
-      network_context_params->encryption_provider =
-          std::move(cache_encryption_provider_remote);
-    }
-#endif  // BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-
     network_context_params->file_paths->trust_token_database_name =
         base::FilePath(chrome::kTrustTokenFilename);
 
@@ -1459,8 +1129,6 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
 
     network_context_params->file_paths->transport_security_persister_file_name =
         base::FilePath(chrome::kTransportSecurityPersisterFilename);
-    network_context_params->file_paths->sct_auditing_pending_reports_file_name =
-        base::FilePath(chrome::kSCTAuditingPendingReportsFileName);
     network_context_params->file_paths->device_bound_sessions_database_name =
         base::FilePath(chrome::kDeviceBoundSessionsFilename);
   }
@@ -1478,62 +1146,8 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
 
   network_context_params->enable_certificate_reporting = true;
 
-  SCTReportingService* sct_reporting_service =
-      SCTReportingServiceFactory::GetForBrowserContext(profile_);
-  if (sct_reporting_service) {
-    network_context_params->sct_auditing_mode =
-        sct_reporting_service->GetReportingMode();
-  } else {
-    network_context_params->sct_auditing_mode =
-        network::mojom::SCTAuditingMode::kDisabled;
-  }
-
   network_context_params->ct_policy = GetCTPolicy();
   cert_verifier_creation_params->ct_policy = GetCTPolicy();
-
-  ChromeDomainReliabilityDelegate delegate;
-  if (domain_reliability::ShouldCreateService(&delegate)) {
-    network_context_params->enable_domain_reliability = true;
-    network_context_params->domain_reliability_upload_reporter =
-        domain_reliability::kUploadReporterString;
-    network_context_params->discard_domain_reliablity_uploads =
-        g_discard_domain_reliability_uploads_for_testing
-            ? *g_discard_domain_reliability_uploads_for_testing
-            : !metrics::MetricsReportingChoiceService::
-                  IsBasicMetricsReportingEnabled(
-                      g_browser_process->local_state());
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  bool profile_supports_policy_certs = false;
-  if (ash::ProfileHelper::IsSigninProfile(profile_) ||
-      ash::ProfileHelper::IsLockScreenProfile(profile_)) {
-    profile_supports_policy_certs = true;
-  }
-  user_manager::UserManager* user_manager = user_manager::UserManager::Get();
-  if (user_manager) {
-    const user_manager::User* user =
-        ash::ProfileHelper::Get()->GetUserByProfile(profile_);
-    if (user && !user->username_hash().empty()) {
-      profile_supports_policy_certs = true;
-    }
-  }
-  if (profile_supports_policy_certs) {
-    auto* policy_cert_service =
-        policy::PolicyCertServiceFactory::GetForProfile(profile_);
-
-    // Note: in the case of Network Service restarts, we assume that
-    // `profile_supports_policy_certs` will be calculated the same way on
-    // subsequent NetworkContext creations as it was on the first one.
-    // Using `base::Unretained(this)` here is safe because we call
-    // `StopObservingCertChanges()` in `Shutdown()` which clears the callback.
-    if (policy_cert_service && !policy_cert_service->IsObservingCertChanges()) {
-      policy_cert_service->StartObservingCertChanges(base::BindRepeating(
-          &ProfileNetworkContextService::UpdateAdditionalCertificates,
-          base::Unretained(this)));
-    }
-  }
-#endif
 
   // TODO(crbug.com/40928765): check to see if IsManaged() ensures the pref
   // isn't set in user profiles, or if that does something else. If that's true,
@@ -1555,12 +1169,6 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
 
   network_context_params->reset_http_cache_backend =
       GetHttpCacheBackendResetParam(profile_, relative_partition_path);
-
-#if BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-  // Enable encrypted HTTP cache if the enterprise policy is set.
-  network_context_params->enable_encrypted_http_cache =
-      enterprise_encryption::ShouldEncryptHttpCache(profile_->GetPrefs());
-#endif  // BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
 
   network_context_params->split_auth_cache_by_network_anonymization_key =
       ShouldSplitAuthCacheByNetworkIsolationKey();
@@ -1626,18 +1234,6 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
   }
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (ash::IsSigninBrowserContext(profile_)) {
-    // base::Unretained is safe because the overlay is owned by `this`.
-    auto& overlay = ssl_config_overlays_.emplace_back(
-        std::make_unique<SSLConfigOverlay>(base::BindRepeating(
-            &ProfileNetworkContextService::ConfigureSSLComplianceSettings,
-            base::Unretained(this))));
-    if (!overlay->Init(network_context_params)) {
-      ssl_config_overlays_.pop_back();
-    }
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 base::FilePath ProfileNetworkContextService::GetPartitionPath(
@@ -1690,15 +1286,6 @@ void ProfileNetworkContextService::Shutdown() {
   HostContentSettingsMapFactory::GetForProfile(profile_)->RemoveObserver(this);
   cookie_settings_observation_.Reset();
   cookie_settings_ = nullptr;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  policy::PolicyCertService* policy_cert_service =
-      policy::PolicyCertServiceFactory::GetForProfile(profile_);
-
-  if (policy_cert_service && policy_cert_service->IsObservingCertChanges()) {
-    policy_cert_service->StopObservingCertChanges();
-  }
-#endif
 
   pref_change_registrar_.RemoveAll();
   enable_referrers_.Destroy();

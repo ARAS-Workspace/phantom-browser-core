@@ -11,7 +11,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/signin/managed_profile_required_navigation_throttle.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
@@ -29,7 +28,6 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/color_provider_browser_helper.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/webui/signin/history_sync_optin_helper.h"
 #include "chrome/browser/ui/webui/signin/profile_customization_ui.h"
 #include "chrome/browser/ui/webui/signin/signin_url_utils.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
@@ -60,14 +58,10 @@
 #include "chrome/browser/ui/webui/signin/signout_confirmation/signout_confirmation_ui.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-#include "chrome/browser/ui/webui/signin/history_sync_optin/history_sync_optin_ui.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-
 namespace {
 
 const int kModalDialogWidth = 448;
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 const int kManagedUserNoticeConfirmationDialogWidth = 780;
 const int kManagedUserNoticeConfirmationDialogHeight = 560;
 #endif
@@ -87,7 +81,6 @@ int GetSyncConfirmationDialogPreferredHeight(Profile* profile) {
 void CloseModalSigninInBrowser(
     base::WeakPtr<BrowserWindowInterface> browser,
     bool show_profile_switch_iph,
-    bool show_supervised_user_iph,
     ProfileCustomizationHandler::CustomizationResult result) {
   if (!browser) {
     return;
@@ -97,9 +90,6 @@ void CloseModalSigninInBrowser(
   BrowserView* browser_view =
       BrowserView::GetBrowserViewForBrowser(browser.get());
   if (browser_view) {
-    if (show_supervised_user_iph) {
-      browser_view->MaybeShowSupervisedUserProfileSignInIPH();
-    }
     if (show_profile_switch_iph) {
       browser_view->MaybeShowProfileSwitchIPH();
     }
@@ -138,40 +128,6 @@ SigninViewControllerDelegateViews::CreateSyncConfirmationWebView(
       kSyncConfirmationDialogWidth, InitializeSigninWebDialogUI(true));
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-std::unique_ptr<views::WebView>
-SigninViewControllerDelegateViews::CreateHistorySyncOptInWebView(
-    BrowserWindowInterface* browser,
-    bool should_close_modal_dialog,
-    HistorySyncOptinLaunchContext launch_context,
-    HistorySyncOptinHelper::FlowCompletedCallback callback) {
-  GURL url = GURL(chrome::kChromeUIHistorySyncOptinURL);
-  // The the actual dialog's height will be set dynamically based on its
-  // contents, so the initial height does not matter.
-  auto web_view =
-      CreateDialogWebView(browser,
-                          HistorySyncOptinUI::AppendHistorySyncOptinQueryParams(
-                              url, launch_context),
-                          /*dialog_height=*/0, kModalDialogWidth,
-                          InitializeSigninWebDialogUI(false));
-  CHECK(web_view);
-  auto* helper = ColorProviderBrowserHelper::From(browser);
-  if (helper && helper->color_provider_source()) {
-    web_view->GetWebContents()->SetColorProviderSource(
-        helper->color_provider_source());
-  }
-  HistorySyncOptinUI* web_ui = web_view->GetWebContents()
-                                   ->GetWebUI()
-                                   ->GetController()
-                                   ->GetAs<HistorySyncOptinUI>();
-  DCHECK(web_ui);
-  web_view->SetProperty(views::kElementIdentifierKey,
-                        SigninViewController::kHistorySyncOptinViewId);
-  web_ui->Initialize(browser, should_close_modal_dialog, std::move(callback));
-  return web_view;
-}
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-
 // static
 std::unique_ptr<views::WebView>
 SigninViewControllerDelegateViews::CreateSigninErrorWebView(
@@ -191,8 +147,7 @@ std::unique_ptr<views::WebView>
 SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
     BrowserWindowInterface* browser,
     bool is_local_profile_creation,
-    bool show_profile_switch_iph,
-    bool show_supervised_user_iph) {
+    bool show_profile_switch_iph) {
   GURL url = GURL(chrome::kChromeUIProfileCustomizationURL);
   if (is_local_profile_creation) {
     url = AppendProfileCustomizationQueryParams(
@@ -208,9 +163,9 @@ SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
                                        ->GetController()
                                        ->GetAs<ProfileCustomizationUI>();
   DCHECK(web_ui);
-  web_ui->Initialize(
-      base::BindOnce(&CloseModalSigninInBrowser, browser->GetWeakPtr(),
-                     show_profile_switch_iph, show_supervised_user_iph));
+  web_ui->Initialize(base::BindOnce(&CloseModalSigninInBrowser,
+                                    browser->GetWeakPtr(),
+                                    show_profile_switch_iph));
   return web_view;
 }
 
@@ -247,7 +202,7 @@ SigninViewControllerDelegateViews::CreateSignoutConfirmationWebView(
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // static
 std::unique_ptr<views::WebView>
 SigninViewControllerDelegateViews::CreateManagedUserNoticeConfirmationWebView(
@@ -436,7 +391,7 @@ SigninViewControllerDelegateViews::SigninViewControllerDelegateViews(
 
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // On the local profile creation dialog, cancelling the dialog (for instance
   // through the VKEY_ESCAPE accelerator) should delete the profile.
   if (delete_profile_on_cancel) {
@@ -555,7 +510,7 @@ void SigninViewControllerDelegateViews::DetachFromWebContents() {
   }
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 void SigninViewControllerDelegateViews::DeleteProfileOnCancel() {
   ProfileAttributesEntry* entry =
       g_browser_process->profile_manager()
@@ -593,26 +548,6 @@ SigninViewControllerDelegate::CreateSyncConfirmationDelegate(
       /*animate_on_resize=*/true);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-// static
-SigninViewControllerDelegate*
-SigninViewControllerDelegate::CreateSyncHistoryOptInDelegate(
-    BrowserWindowInterface* browser,
-    bool should_close_modal_dialog,
-    HistorySyncOptinLaunchContext launch_context,
-    HistorySyncOptinHelper::FlowCompletedCallback
-        history_optin_completed_callback) {
-  auto content_view =
-      SigninViewControllerDelegateViews::CreateHistorySyncOptInWebView(
-          browser, should_close_modal_dialog, launch_context,
-          std::move(history_optin_completed_callback));
-  return new SigninViewControllerDelegateViews(
-      std::move(content_view), browser, ui::mojom::ModalType::kWindow,
-      /*wait_for_size=*/true, /*should_show_close_button=*/false,
-      /*animate_on_resize=*/true);
-}
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
 // static
 SigninViewControllerDelegate*
 SigninViewControllerDelegate::CreateSigninErrorDelegate(
@@ -629,12 +564,10 @@ SigninViewControllerDelegate*
 SigninViewControllerDelegate::CreateProfileCustomizationDelegate(
     BrowserWindowInterface* browser,
     bool is_local_profile_creation,
-    bool show_profile_switch_iph,
-    bool show_supervised_user_iph) {
+    bool show_profile_switch_iph) {
   return new SigninViewControllerDelegateViews(
       SigninViewControllerDelegateViews::CreateProfileCustomizationWebView(
-          browser, is_local_profile_creation, show_profile_switch_iph,
-          show_supervised_user_iph),
+          browser, is_local_profile_creation, show_profile_switch_iph),
       browser, ui::mojom::ModalType::kWindow, false, false,
       /*animate_on_resize=*/true, is_local_profile_creation);
 }
@@ -656,105 +589,20 @@ SigninViewControllerDelegate::CreateSignoutConfirmationDelegate(
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // static
 SigninViewControllerDelegate*
 SigninViewControllerDelegate::CreateManagedUserNoticeDelegate(
     BrowserWindowInterface& browser,
     std::unique_ptr<signin::EnterpriseProfileCreationDialogParams>
         create_param) {
-  bool profile_creation_required_by_policy =
-      create_param->profile_creation_required_by_policy;
-  bool is_oidc_enrollment = create_param->is_oidc_account;
-
-  if (profile_creation_required_by_policy &&
-      base::FeatureList::IsEnabled(
-          features::kManagedProfileRequiredInterstitial)) {
-    if (std::holds_alternative<signin::SigninChoiceWithConfirmAndRetryCallback>(
-            create_param->process_user_choice_callback)) {
-      create_param->process_user_choice_callback = base::BindOnce(
-          [](base::WeakPtr<content::BrowserContext> browser_context,
-             signin::SigninChoiceWithConfirmAndRetryCallback callback,
-             signin::SigninChoice signin_choice,
-             signin::SigninChoiceOperationDoneCallback done_callback,
-             signin::SigninChoiceOperationRetryCallback retry_callback) {
-            if (!browser_context.WasInvalidated()) {
-              ManagedProfileRequiredNavigationThrottle::SetReloadRequired(
-                  browser_context.get(),
-                  signin_choice ==
-                          signin::SigninChoice::SIGNIN_CHOICE_CONTINUE ||
-                      signin_choice ==
-                          signin::SigninChoice::SIGNIN_CHOICE_NEW_PROFILE);
-            }
-            std::move(callback).Run(signin_choice, std::move(done_callback),
-                                    std::move(retry_callback));
-          },
-          browser.GetProfile()->GetWeakPtr(),
-          std::move(std::get<signin::SigninChoiceWithConfirmAndRetryCallback>(
-              create_param->process_user_choice_callback)));
-    }
-
-    if (std::holds_alternative<signin::SigninChoiceCallback>(
-            create_param->process_user_choice_callback)) {
-      create_param->process_user_choice_callback = base::BindOnce(
-          [](base::WeakPtr<content::BrowserContext> browser_context,
-             signin::SigninChoiceCallback callback,
-             signin::SigninChoice signin_choice) {
-            if (!browser_context.WasInvalidated()) {
-              ManagedProfileRequiredNavigationThrottle::SetReloadRequired(
-                  browser_context.get(),
-                  signin_choice ==
-                          signin::SigninChoice::SIGNIN_CHOICE_CONTINUE ||
-                      signin_choice ==
-                          signin::SigninChoice::SIGNIN_CHOICE_NEW_PROFILE);
-            }
-            std::move(callback).Run(signin_choice);
-          },
-          browser.GetProfile()->GetWeakPtr(),
-          std::move(std::get<signin::SigninChoiceCallback>(
-              create_param->process_user_choice_callback)));
-    }
-  }
-
   bool allow_closing_by_pressing_escape =
       !create_param->is_device_signals_disclaimer;
 
-  std::u16string email = base::UTF8ToUTF16(create_param->account_info.email);
   auto web_view = SigninViewControllerDelegateViews::
       CreateManagedUserNoticeConfirmationWebView(browser,
                                                  std::move(create_param));
-  auto* dialog_web_contents = web_view->GetWebContents();
   base::ScopedClosureRunner on_closed_callback;
-
-  // Block all navigations to avoid users bypassing the dialog using another
-  // window.
-  // Does not block navigation to OIDC profile enrollment landing page since we
-  // need to display information there.
-  if (profile_creation_required_by_policy &&
-      base::FeatureList::IsEnabled(
-          features::kManagedProfileRequiredInterstitial) &&
-      !is_oidc_enrollment) {
-    content::WebContents* active_contents =
-        browser.GetTabStripModel()->GetActiveWebContents();
-    // Reload the active web contents so that the managed profile required
-    // interstitial is shown there.
-    CHECK(active_contents);
-    on_closed_callback = ManagedProfileRequiredNavigationThrottle::
-        BlockNavigationUntilEnterpriseActionTaken(
-            browser.GetProfile(), active_contents, dialog_web_contents, email);
-
-    content::OpenURLParams params(active_contents->GetVisibleURL(),
-                                  content::Referrer(),
-                                  WindowOpenDisposition::CURRENT_TAB,
-                                  ui::PAGE_TRANSITION_AUTO_TOPLEVEL, false);
-
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(base::IgnoreResult(&content::WebContents::OpenURL),
-                       active_contents->GetWeakPtr(), std::move(params),
-                       /*navigation_handle_callback=*/base::DoNothing()));
-  }
-
   return new SigninViewControllerDelegateViews(
       std::move(web_view), &browser, ui::mojom::ModalType::kWindow, true, false,
       /*animate_on_resize=*/true, false, std::move(on_closed_callback),

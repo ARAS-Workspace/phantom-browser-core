@@ -62,7 +62,7 @@
 // in the factory's GetWebUIFactoryFunction, so these don't work there yet.
 // Also avoid burdening test bots on mobile platforms where webui omnibox
 // isn't ready and the platform-specific views implementation is in scope.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 // Base class for omnibox browser and ui tests.
 class OmniboxPopupViewWebUITest : public InProcessBrowserTest {
@@ -420,11 +420,7 @@ IN_PROC_BROWSER_TEST_P(OmniboxPopupDimensionsTest, DimensionsAndAnchoring) {
   popup_view->presenter()->Hide();
 }
 
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PopupResizeWindow DISABLED_PopupResizeWindow
-#else
 #define MAYBE_PopupResizeWindow PopupResizeWindow
-#endif
 IN_PROC_BROWSER_TEST_F(OmniboxPopupViewWebUITest, MAYBE_PopupResizeWindow) {
   CreatePopupForTestQuery();
 
@@ -514,19 +510,13 @@ class TestPermissionPromptDelegate
     return std::nullopt;
   }
   void FinalizeCurrentRequests() override {}
-  void OpenHelpCenterLink(const ui::Event&) override {}
   void PreIgnoreQuietPrompt() override {}
   void SetManageClicked() override {}
-  void SetLearnMoreClicked() override {}
-  void SetHatsShownCallback(base::OnceCallback<void()> callback) override {}
   std::optional<permissions::PermissionUiSelector::QuietUiReason>
   ReasonForUsingQuietUi() const override {
     return std::nullopt;
   }
   bool ShouldCurrentRequestUseQuietUI() const override { return false; }
-  bool ShouldDropCurrentRequestIfCannotShowQuietly() const override {
-    return false;
-  }
   bool WasCurrentRequestAlreadyDisplayed() override { return false; }
   void SetDismissOnTabClose() override {}
   void SetPromptShown() override {}
@@ -556,7 +546,7 @@ class TestPermissionPromptDelegate
 IN_PROC_BROWSER_TEST_F(OmniboxPopupViewWebUITest,
                        PermissionPromptCreationLocksRegularWebUIPresenter) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUINewTabPageURL)));
+      browser(), GURL(chrome::kChromeUINewTabPageThirdPartyURL)));
 
   CreatePopupForTestQuery();
 
@@ -637,4 +627,4 @@ IN_PROC_BROWSER_TEST_P(OmniboxPopupViewWebUIFrameCacheTest, FrameCacheUsage) {
 }
 #endif
 
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)

@@ -9,19 +9,14 @@
 #include <string>
 #include <vector>
 
-#include "base/memory/raw_ref.h"
 #include "build/build_config.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/cookie_controls_state.h"
 #include "components/page_info/page_info.h"
-#include "components/permissions/object_permission_context_base.h"
-#include "components/safe_browsing/buildflags.h"
 #include "ui/base/models/image_model.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "ui/gfx/image/image_skia.h"
-#endif
 
 class PageInfo;
 class PageInfoUiDelegate;
@@ -38,9 +33,8 @@ class X509Certificate;
 // etc.).
 class PageInfoUI {
  public:
-  // Specifies security icons and sections shown for the page info UI. For
-  // ENTERPRISE, a red business icon is shown in the omnibox.
-  enum class SecuritySummaryColor { RED, GREEN, ENTERPRISE };
+  // Specifies security icons and sections shown for the page info UI.
+  enum class SecuritySummaryColor { RED, GREEN };
 
   enum class SecurityDescriptionType {
     // The UI describes whether the connection is secure, e.g. secure
@@ -48,9 +42,6 @@ class PageInfoUI {
     CONNECTION,
     // The UI describes e.g. an internal (chrome://) page or extension page.
     INTERNAL,
-    // The UI describes a Safe Browsing warning, e.g. site deceptive or contains
-    // malware.
-    SAFE_BROWSING,
     // The UI shows a Safety Tip.
     SAFETY_TIP,
   };
@@ -106,21 +97,6 @@ class PageInfoUI {
     bool is_incognito = false;
   };
 
-  // |ChosenObjectInfo| contains information about a single |chooser_object| of
-  // a chooser |type| that the current website has been granted access to.
-  struct ChosenObjectInfo {
-    ChosenObjectInfo(
-        const PageInfo::ChooserUIInfo& ui_info,
-        std::unique_ptr<permissions::ObjectPermissionContextBase::Object>
-            chooser_object);
-    ~ChosenObjectInfo();
-    // |ui_info| for this chosen object type.
-    const raw_ref<const PageInfo::ChooserUIInfo> ui_info;
-    // The opaque |chooser_object| representing the thing the user selected.
-    std::unique_ptr<permissions::ObjectPermissionContextBase::Object>
-        chooser_object;
-  };
-
   // |IdentityInfo| contains information about the site's identity and
   // connection.
   struct IdentityInfo {
@@ -133,19 +109,9 @@ class PageInfoUI {
     std::string site_identity;
     // Status of the site's identity.
     PageInfo::SiteIdentityStatus identity_status;
-    // Site's Safe Browsing status.
-    PageInfo::SafeBrowsingStatus safe_browsing_status;
     // Site's safety tip info. Only set if the feature is enabled to show the
     // Safety Tip UI.
     security_state::SafetyTipInfo safety_tip_info;
-    // Textual description of the Safe Browsing status.
-    std::u16string safe_browsing_details;
-
-#if BUILDFLAG(IS_ANDROID)
-    // Textual description of the site's identity status that is displayed to
-    // the user.
-    std::string identity_status_description_android;
-#endif
 
     // The server certificate if a secure connection.
     scoped_refptr<net::X509Certificate> certificate;
@@ -162,11 +128,6 @@ class PageInfoUI {
     // connection area of the page info UI will include an option for the user
     // to revoke their decision to bypass warnings for this host.
     bool show_ssl_decision_revoke_button;
-    // Set when the user ignored the password reuse modal warning dialog. When
-    // |show_change_password_buttons| is true, the page identity area of the
-    // page info will include buttons to change corresponding password, and
-    // to whitelist current site.
-    bool show_change_password_buttons;
   };
 
   struct PageFeatureInfo {
@@ -182,9 +143,7 @@ class PageInfoUI {
     int string_id_mid_sentence;
   };
 
-
   using PermissionInfoList = std::vector<PageInfo::PermissionInfo>;
-  using ChosenObjectInfoList = std::vector<std::unique_ptr<ChosenObjectInfo>>;
 
   virtual ~PageInfoUI();
 
@@ -231,17 +190,6 @@ class PageInfoUI {
   // Returns the color to use for the permission decision reason strings.
   static SkColor GetSecondaryTextColor();
 
-#if BUILDFLAG(IS_ANDROID)
-  // Returns the identity icon ID for the given identity |status|.
-  static int GetIdentityIconID(PageInfo::SiteIdentityStatus status);
-
-  // Returns the identity icon color ID for the given identity |status|.
-  static int GetIdentityIconColorID(PageInfo::SiteIdentityStatus status);
-
-  // Returns the connection icon color ID for the given connection |status|.
-  static int GetConnectionIconColorID(PageInfo::SiteConnectionStatus status);
-#endif  // BUILDFLAG(IS_ANDROID)
-
   // Return true if the given ContentSettingsType is in PageInfoUI.
   static bool ContentSettingsTypeInPageInfo(ContentSettingsType type);
 
@@ -252,9 +200,8 @@ class PageInfoUI {
   virtual void SetCookieInfo(const CookiesInfo& cookie_info) {}
 
   // Sets permission information.
-  virtual void SetPermissionInfo(const PermissionInfoList& permission_info_list,
-                                 ChosenObjectInfoList chosen_object_info_list) {
-  }
+  virtual void SetPermissionInfo(
+      const PermissionInfoList& permission_info_list) {}
 
   // Sets site identity information.
   virtual void SetIdentityInfo(const IdentityInfo& identity_info) {}
@@ -269,6 +216,5 @@ class PageInfoUI {
 };
 
 typedef PageInfoUI::PermissionInfoList PermissionInfoList;
-typedef PageInfoUI::ChosenObjectInfoList ChosenObjectInfoList;
 
 #endif  // COMPONENTS_PAGE_INFO_PAGE_INFO_UI_H_

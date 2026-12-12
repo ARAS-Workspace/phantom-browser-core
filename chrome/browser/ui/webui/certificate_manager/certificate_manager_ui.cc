@@ -24,11 +24,6 @@
 #include "content/public/browser/web_ui_data_source.h"
 #include "ui/webui/webui_util.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ui/webui/certificate_provisioning_ui_handler.h"
-#include "components/user_manager/user_manager.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 namespace {
 
 const char kCRSLearnMoreLink[] =
@@ -49,8 +44,6 @@ void AddCertificateManagerV2Strings(content::WebUIDataSource* html_source) {
        IDS_SETTINGS_CERTIFICATE_MANAGER_V2_CLIENT_CERTIFICATES_FROM_PLATFORM},
       {"certificateManagerV2ClientCertsFromExtension",
        IDS_SETTINGS_CERTIFICATE_MANAGER_V2_CLIENT_CERTIFICATES_FROM_EXTENSION},
-      {"certificateManagerV2ClientCertsFromAdmin",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_V2_CLIENT_CERTIFICATES_FROM_ADMIN},
       {"certificateManagerV2LocalCerts",
        IDS_SETTINGS_CERTIFICATE_MANAGER_V2_LOCAL_CERTIFICATES},
       {"certificateManagerV2LocalCertsDescription",
@@ -99,43 +92,12 @@ void AddCertificateManagerV2Strings(content::WebUIDataSource* html_source) {
        IDS_SETTINGS_CERTIFICATE_MANAGER_V2_PLATFORM_CERTS_TITLE},
       {"certificateManagerV2PlatformCertsToggleLabel",
        IDS_SETTINGS_CERTIFICATE_MANAGER_V2_PLATFORM_CERTS_TOGGLE_LABEL},
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
       {"certificateManagerV2PlatformCertsManageLink",
        IDS_SETTINGS_CERTIFICATE_MANAGER_V2_PLATFORM_CERTS_MANAGE_LINK},
       {"certificateManagerV2PlatformCertsManageLinkAriaDescription",
        IDS_SETTINGS_CERTIFICATE_MANAGER_V2_PLATFORM_CERTS_MANAGE_LINK_ARIA_DESCRIPTION},
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-#if BUILDFLAG(IS_CHROMEOS)
-      {"certificateProvisioningProcessId",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_PROCESS_ID},
-      {"certificateProvisioningListHeader",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_LIST_HEADER},
-      {"certificateProvisioningRefresh",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_REFRESH},
-      {"certificateProvisioningReset",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_RESET},
-      {"certificateProvisioningDetails",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_DETAILS},
-      {"certificateProvisioningAdvancedSectionTitle",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_ADVANCED},
-      {"certificateProvisioningProfileName",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_CERTIFICATE_PROFILE_NAME},
-      {"certificateProvisioningProfileId",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_CERTIFICATE_PROFILE_ID},
-      {"certificateProvisioningStatus",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_STATUS},
-      {"certificateProvisioningStatusId",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_STATUS_ID},
-      {"certificateProvisioningLastUpdate",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_LAST_UPDATE},
-      {"certificateProvisioningLastUnsuccessfulStatus",
-       IDS_SETTINGS_CERTIFICATE_MANAGER_PROVISIONING_LAST_UNSUCCESSFUL_STATUS},
-      {"certificateProvisioningPublicKey", IDS_CERT_DETAILS_SUBJECT_KEY},
-      // For ChromeOS provisioning UI
-      {"moreActions", IDS_SETTINGS_MORE_ACTIONS},
-      {"menu", IDS_MENU},
-      {"close", IDS_CLOSE},
-#endif  // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
       {"certificateManagerV2PlatformCertsViewLink",
        IDS_SETTINGS_CERTIFICATE_MANAGER_V2_PLATFORM_CERTS_VIEW_LINK},
       {"certificateManagerV2Platform",
@@ -165,11 +127,7 @@ void AddCertificateManagerV2Strings(content::WebUIDataSource* html_source) {
 }  // namespace
 
 CertificateManagerUI::CertificateManagerUI(content::WebUI* web_ui)
-#if BUILDFLAG(IS_CHROMEOS)
-    : MojoWebDialogUI(web_ui) {
-#else
     : MojoWebUIController(web_ui, /*enable_chrome_send=*/true) {
-#endif
   Profile* profile = Profile::FromWebUI(web_ui);
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
       profile, chrome::kChromeUICertificateManagerHost);
@@ -179,18 +137,6 @@ CertificateManagerUI::CertificateManagerUI(content::WebUI* web_ui)
   AddCertificateManagerV2Strings(source);
   source->AddString("crsLearnMoreUrl", kCRSLearnMoreLink);
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
-#if BUILDFLAG(IS_CHROMEOS)
-  ClientCertManagementAccessControls client_cert_policy(profile);
-  source->AddBoolean("clientCertImportAllowed",
-                     client_cert_policy.IsManagementAllowed(
-                         ClientCertManagementAccessControls::kSoftwareBacked));
-  source->AddBoolean("clientCertImportAndBindAllowed",
-                     client_cert_policy.IsManagementAllowed(
-                         ClientCertManagementAccessControls::kHardwareBacked));
-  web_ui->AddMessageHandler(
-      chromeos::cert_provisioning::CertificateProvisioningUiHandler::
-          CreateForProfile(profile));
-#endif
 
   auto plural_string_handler = std::make_unique<PluralStringHandler>();
   plural_string_handler->AddLocalizedString(

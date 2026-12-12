@@ -20,16 +20,11 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/omnibox/browser/autocomplete_classifier.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "extensions/buildflags/buildflags.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/extension_telemetry/extension_telemetry_service.h"
-#endif
 
 SearchboxOmniboxClient::SearchboxOmniboxClient(
     Profile* profile,
@@ -150,17 +145,7 @@ void SearchboxOmniboxClient::OnAutocompleteAccept(
     bool destination_url_entered_without_scheme,
     bool destination_url_entered_with_http_scheme,
     const std::u16string& text,
-    const AutocompleteMatch& match,
-    const AutocompleteMatch& alternative_nav_match) {
-#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  if (AutocompleteMatch::IsSearchType(match.type)) {
-    if (auto* telemetry_service =
-            safe_browsing::ExtensionTelemetryService::Get(profile_)) {
-      telemetry_service->OnOmniboxSearch(match);
-    }
-  }
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-
+    const AutocompleteMatch& match) {
   web_contents_->OpenURL(
       content::OpenURLParams(destination_url, content::Referrer(), disposition,
                              transition, false),

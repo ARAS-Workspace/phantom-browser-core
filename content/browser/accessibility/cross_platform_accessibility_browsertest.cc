@@ -20,7 +20,6 @@
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "content/browser/accessibility/accessibility_test_helpers.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_view_host_impl.h"
@@ -48,27 +47,16 @@
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/base/buildflags.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/atl.h"
-#include "base/win/scoped_com_initializer.h"
-#include "ui/base/win/atl_module.h"
-#endif
-
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "content/browser/accessibility/browser_accessibility_android.h"
 #endif
 
 using ::testing::ElementsAre;
 using ::testing::Pair;
 
-#if defined(NDEBUG) && !defined(ADDRESS_SANITIZER) &&              \
-    !defined(LEAK_SANITIZER) && !defined(MEMORY_SANITIZER) &&      \
-    !defined(THREAD_SANITIZER) && !defined(UNDEFINED_SANITIZER) && \
-    !BUILDFLAG(IS_ANDROID)
+#if defined(NDEBUG) && !defined(ADDRESS_SANITIZER) &&         \
+    !defined(LEAK_SANITIZER) && !defined(MEMORY_SANITIZER) && \
+    !defined(THREAD_SANITIZER) && !defined(UNDEFINED_SANITIZER)
 #define IS_FAST_BUILD
 constexpr int kDelayForDeferredUpdatesAfterPageLoad = 150;
 #endif
@@ -244,10 +232,6 @@ class CrossPlatformAccessibilityBrowserTest : public ContentBrowserTest {
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 
-#if BUILDFLAG(IS_WIN)
-  std::unique_ptr<base::win::ScopedCOMInitializer> com_initializer_;
-#endif
-
   std::optional<ScopedAccessibilityModeOverride> accessibility_mode_;
 };
 
@@ -271,10 +255,6 @@ void CrossPlatformAccessibilityBrowserTest::ChooseFeatures(
     std::vector<base::test::FeatureRef>* disabled_features) {}
 
 void CrossPlatformAccessibilityBrowserTest::SetUpOnMainThread() {
-#if BUILDFLAG(IS_WIN)
-  com_initializer_ = std::make_unique<base::win::ScopedCOMInitializer>();
-  ui::win::CreateATLModuleIfNeeded();
-#endif
   // For OOPIF tests.
   host_resolver()->AddRule("*", "127.0.0.1");
   accessibility_mode_.emplace(ui::kAXModeComplete);
@@ -434,8 +414,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
             checkbox->GetStringAttribute(ax::mojom::StringAttribute::kDisplay));
 }
 
-// Android's text representation is different, so disable the test there.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        ReparentingANodeShouldReuseSameNativeWrapper) {
   LoadInitialAccessibilityTreeFromHtml(R"HTML(
@@ -476,7 +454,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 
   EXPECT_EQ(wrapper1, wrapper2);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        UnselectedEditableTextAccessibility) {
@@ -942,8 +919,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
       button3->GetStringAttribute(ax::mojom::StringAttribute::kName).c_str());
 }
 
-// Android's text representation is different, so disable the test there.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        AXNodePositionTreeBoundary) {
   LoadInitialAccessibilityTreeFromHtml(R"HTML(
@@ -1036,10 +1011,7 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
   EXPECT_FALSE(test_position->AtStartOfAXTree());
   EXPECT_TRUE(test_position->AtEndOfAXTree());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// Android's text representation is different, so disable the test there.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        NavigationSkipsCompositeItems) {
   LoadInitialAccessibilityTreeFromHtml(R"HTML(
@@ -1073,7 +1045,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
   test_position = position->CreatePositionAtEndOfAnchor();
   EXPECT_TRUE(position->IsValid());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
@@ -1132,7 +1103,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 }
 #endif  // !BUILDFLAG(IS_MAC)
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        ContenteditableBRFrameChildDoesNotCrash) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1187,10 +1157,8 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
   ASSERT_NE(line_break, nullptr);
   EXPECT_EQ(0u, line_break->PlatformChildCount());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC) && \
-    !(BUILDFLAG(IS_IOS) && BUILDFLAG(USE_BLINK))
+#if !BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        GetBoundsRectIframes) {
   LoadInitialAccessibilityTreeFromHtml(std::string(R"HTML(
@@ -1457,13 +1425,11 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                second_list_item_bounds.y()),
       2);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC) && !(BUILDFLAG(IS_IOS)
-        // && BUILDFLAG(USE_BLINK))
+#endif  // !BUILDFLAG(IS_MAC)
 
-// Select controls behave differently on Mac/Android/iOS-Blink, this test
+// Select controls behave differently on Mac, this test
 // doesn't apply.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC) && \
-    !(BUILDFLAG(IS_IOS) && BUILDFLAG(USE_BLINK))
+#if !BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        GetBoundsRectWithScroll) {
   LoadInitialAccessibilityTreeFromHtml(std::string(R"HTML(
@@ -1559,11 +1525,10 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                third_list_item_bounds.y()),
       2);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC) && !(BUILDFLAG(IS_IOS)
-        // && BUILDFLAG(USE_BLINK))
+#endif  // !BUILDFLAG(IS_MAC)
 
-// Android and Mac do not expose <select>s the same as other platforms do.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC)
+// Mac does not expose <select>s the same as other platforms do.
+#if !BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        SelectWithOptgroupActiveDescendant) {
   LoadInitialAccessibilityTreeFromHtml(R"HTML(
@@ -1779,15 +1744,11 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
     EXPECT_TRUE(option_2->HasState(ax::mojom::State::kInvisible));
   }
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC)
+#endif  // !BUILDFLAG(IS_MAC)
 
-// The color picker's popup behaves differently on Android/iOS-Blink, this test
-// doesn't apply.
 // TODO(crbug.com/40835208): This test is consistently failing in Fuchsia.
 // Similar to the test `ControlsIdsForDateTimePopup`, we should try to re-enable
 // it when content_browsertests runs in non-headless mode.
-#if !BUILDFLAG(IS_ANDROID) && !(BUILDFLAG(IS_IOS) && BUILDFLAG(USE_BLINK)) && \
-    !BUILDFLAG(IS_FUCHSIA)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        GetBoundsRectIframesForColorPicker) {
   LoadInitialAccessibilityTreeFromHtml(std::string(R"HTML(
@@ -1919,8 +1880,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
       [&]() { return !popup_area->GetLocation().IsEmpty(); }));
   EXPECT_EQ(gfx::SizeF(28, 24), previous_month_button->GetLocation().size());
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !(BUILDFLAG(IS_IOS) &&
-        // BUILDFLAG(USE_BLINK))
 
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        PlatformIterator) {
@@ -2068,7 +2027,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 // Fuchsia WebEngine (currently the only content embedder on the platform)
 // does not use or include these localization strings,
 // see: https://crbug.com/358567091 for more details.
-#if !BUILDFLAG(IS_FUCHSIA)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        LocalizedLandmarkType) {
   LoadInitialAccessibilityTreeFromHtml(R"HTML(
@@ -2142,7 +2100,7 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 }
 
 // TODO(crbug.com/40656480) re-enable when crashing on linux is resolved.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_LocalizedRoleDescription DISABLED_LocalizedRoleDescription
 #else
 #define MAYBE_LocalizedRoleDescription LocalizedRoleDescription
@@ -2260,7 +2218,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
         mark_text_node, ax::mojom::Role::kStaticText, u"highlight");
   }
 }
-#endif  // #if !BUILDFLAG(IS_FUCHSIA)
 
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        TooltipStringAttributeMutuallyExclusiveOfNameFromTitle) {
@@ -2336,9 +2293,6 @@ IN_PROC_BROWSER_TEST_F(
       input2->GetStringAttribute(StringAttribute::kPlaceholder).c_str());
 }
 
-// On Android root scroll offset is handled by the Java layer. The final rect
-// bounds is device specific.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        GetBoundsRectUnclippedRootFrameFromIFrame) {
   LoadInitialAccessibilityTreeFromHtmlFilePath(
@@ -2441,11 +2395,7 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 
 // TODO(crbug.com/40835208): Enable on Fuchsia when content_browsertests
 // runs in non-headless mode.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_ControlsIdsForDateTimePopup DISABLED_ControlsIdsForDateTimePopup
-#else
 #define MAYBE_ControlsIdsForDateTimePopup ControlsIdsForDateTimePopup
-#endif
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        MAYBE_ControlsIdsForDateTimePopup) {
   LoadInitialAccessibilityTreeFromHtml(R"HTML(
@@ -2508,12 +2458,10 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
     ASSERT_NE(nullptr, popup_area);
     EXPECT_EQ(ax::mojom::Role::kGroup, popup_area->GetRole());
 
-#if !BUILDFLAG(IS_CASTOS) && !BUILDFLAG(IS_CAST_ANDROID)
     // Ensure that the bounding box of the popup area is at least 100
     // pixels down the page.
     gfx::Rect popup_bounds = popup_area->GetUnclippedRootFrameBoundsRect();
     EXPECT_GT(popup_bounds.y(), 100);
-#endif  // !BUILDFLAG(IS_CASTOS) && !BUILDFLAG(IS_CAST_ANDROID)
   }
 }
 
@@ -2755,47 +2703,11 @@ IN_PROC_BROWSER_TEST_F(
               root_accessibility_manager->GetFocus());
   }
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// This test is checking behavior when ImplicitRootScroller is enabled which
-// applies only on Android.
-#if BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
-                       ImplicitRootScroller) {
-  LoadInitialAccessibilityTreeFromHtmlFilePath(
-      "/accessibility/scrolling/implicit-root-scroller.html");
-
-  ui::BrowserAccessibilityManager* manager = GetManager();
-  const ui::BrowserAccessibility* heading = FindNodeByRole(
-      manager->GetBrowserAccessibilityRoot(), ax::mojom::Role::kHeading);
-
-  // Ensure that this page has an implicit root scroller that's something
-  // other than the root of the accessibility tree.
-  ui::AXNodeID root_scroller_id = manager->GetTreeData().root_scroller_id;
-  ui::BrowserAccessibility* root_scroller =
-      manager->GetFromID(root_scroller_id);
-  ASSERT_TRUE(root_scroller);
-  EXPECT_NE(root_scroller_id, manager->GetBrowserAccessibilityRoot()->GetId());
-
-  // If we take the root scroll offsets into account (most platforms)
-  // the heading should be scrolled above the top.
-  manager->SetUseRootScrollOffsetsWhenComputingBoundsForTesting(true);
-  gfx::Rect bounds = heading->GetUnclippedRootFrameBoundsRect();
-  EXPECT_LT(bounds.y(), 0);
-
-  // If we don't take the root scroll offsets into account (Android)
-  // the heading should not have a negative top coordinate.
-  manager->SetUseRootScrollOffsetsWhenComputingBoundsForTesting(false);
-  bounds = heading->GetUnclippedRootFrameBoundsRect();
-  EXPECT_GT(bounds.y(), 0);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if defined(IS_FAST_BUILD)  // Avoid flakiness on slower debug/sanitizer builds.
 
 // TODO(crbug.com/40923912):  Enable once thread flakiness is resolved.
-// TODO(crbug.com/332652840): It is flaky with SkiaGraphite enabled on Windows.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_NonInteractiveChangesAreBatched \
   DISABLED_NonInteractiveChangesAreBatched
 #else
@@ -2854,8 +2766,7 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 
 #if defined(IS_FAST_BUILD)  // Avoid flakiness on slower debug/sanitizer builds.
 // TODO(crbug.com/40749521): Fix disabled flaky test.
-// TODO(crbug.com/332652840): It is flaky with SkiaGraphite enabled on Windows.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_DocumentSelectionChangesAreNotBatched \
   DISABLED_DocumentSelectionChangesAreNotBatched
 #else
@@ -2910,8 +2821,7 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 
 #if defined(IS_FAST_BUILD)  // Avoid flakiness on slower debug/sanitizer builds.
 // TODO(crbug.com/40749521): Fix disabled flaky test.
-// TODO(crbug.com/332652840): It is flaky with SkiaGraphite enabled on Windows.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_ActiveDescendantChangesAreNotBatched \
   DISABLED_ActiveDescendantChangesAreNotBatched
 #else
@@ -3286,17 +3196,8 @@ IN_PROC_BROWSER_TEST_F(
       ax::mojom::BoolAttribute::kSelectedFromFocus));
 }
 
-// We do not run this test on Android because only the Java code can change the
-// size of the web contents, instead see the associated test in
-// WebContentsAccessibilityTest#testBoundingBoxUpdatesOnWindowResize().
-// TODO(crbug.com/40918989): Timeout on iOS-Blink
-#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && BUILDFLAG(USE_BLINK))
-#define MAYBE_FlexBoxBoundingBoxUpdatesOnWindowResize \
-  DISABLED_FlexBoxBoundingBoxUpdatesOnWindowResize
-#else
 #define MAYBE_FlexBoxBoundingBoxUpdatesOnWindowResize \
   FlexBoxBoundingBoxUpdatesOnWindowResize
-#endif
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        MAYBE_FlexBoxBoundingBoxUpdatesOnWindowResize) {
   // This is an edge case that was discovered on a mobile sign-in page.
@@ -3431,7 +3332,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 }
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        TestAccessibilityFocus) {
   LoadInitialAccessibilityTreeFromHtml("<button>ok</button>");
@@ -3446,9 +3346,7 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 
   EXPECT_EQ(manager->GetAccessibilityFocus(), button_node);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
                        TestAccessibilityFocusInIframe) {
   LoadInitialAccessibilityTreeFromHtml(R"HTML(
@@ -3476,7 +3374,6 @@ IN_PROC_BROWSER_TEST_F(CrossPlatformAccessibilityBrowserTest,
 
   EXPECT_EQ(GetManager()->GetAccessibilityFocus(), button_node);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class AriaNotifyCrossPlatformAccessibilityBrowserTest
     : public CrossPlatformAccessibilityBrowserTest {
@@ -3912,7 +3809,7 @@ IN_PROC_BROWSER_TEST_F(AriaNotifyV2CrossPlatformAccessibilityBrowserTest,
   }
 }
 
-#if BUILDFLAG(HAS_NATIVE_ACCESSIBILITY) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(HAS_NATIVE_ACCESSIBILITY)
 class CanvasAccessibilityBrowserTest
     : public CrossPlatformAccessibilityBrowserTest {
  public:
@@ -3971,13 +3868,8 @@ IN_PROC_BROWSER_TEST_F(CanvasAccessibilityBrowserTest,
   ui::AXPlatformNodeBase* platform_node_base =
       static_cast<ui::AXPlatformNodeBase*>(platform_node);
   EXPECT_EQ(platform_node_base->GetName(), "Hello World");
-#elif BUILDFLAG(IS_ANDROID)
-  BrowserAccessibilityAndroid* android_canvas =
-      static_cast<BrowserAccessibilityAndroid*>(canvas_node);
-  EXPECT_EQ(android_canvas->GetAndroidContentDescription(), u"Hello World");
-  EXPECT_EQ(android_canvas->GetAndroidSupplementalDescription(), u"");
 #endif
 }
-#endif  // BUILDFLAG(HAS_NATIVE_ACCESSIBILITY) || BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(HAS_NATIVE_ACCESSIBILITY)
 
 }  // namespace content

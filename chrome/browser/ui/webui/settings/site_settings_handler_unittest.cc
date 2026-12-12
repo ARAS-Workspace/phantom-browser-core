@@ -40,7 +40,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-#include "chrome/browser/bluetooth/bluetooth_chooser_context_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_model_delegate.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -49,8 +48,6 @@
 #include "chrome/browser/file_system_access/chrome_file_system_access_permission_context.h"
 #include "chrome/browser/file_system_access/file_system_access_permission_context_factory.h"
 #include "chrome/browser/global_features.h"
-#include "chrome/browser/hid/hid_chooser_context.h"
-#include "chrome/browser/hid/hid_chooser_context_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
 #include "chrome/browser/infobars/infobar_features.h"
@@ -62,27 +59,15 @@
 #include "chrome/browser/prefs/browser_prefs.h"
 #include "chrome/browser/privacy_sandbox/mock_privacy_sandbox_service.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_service_factory.h"
-#include "chrome/browser/serial/serial_chooser_context.h"
-#include "chrome/browser/serial/serial_chooser_context_factory.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_test_util.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
 #include "chrome/browser/ui/webui/settings/site_settings_helper.h"
-#include "chrome/browser/usb/usb_chooser_context.h"
-#include "chrome/browser/usb/usb_chooser_context_factory.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/test/web_app_test_utils.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
-#include "chrome/browser/web_applications/web_app_registry_update.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_browser_process.h"
@@ -105,7 +90,6 @@
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/infobar.h"
 #include "components/infobars/core/infobar_delegate.h"
-#include "components/permissions/contexts/bluetooth_chooser_context.h"
 #include "components/permissions/features.h"
 #include "components/permissions/object_permission_context_base.h"
 #include "components/permissions/permission_actions_history.h"
@@ -116,7 +100,6 @@
 #include "components/permissions/test/permission_test_util.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
-#include "components/safe_browsing/core/browser/safe_browsing_metrics_collector.h"
 #include "components/services/app_service/public/cpp/app_registry_cache.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "components/services/app_service/public/cpp/app_update.h"
@@ -139,37 +122,21 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/web_contents_tester.h"
-#include "device/bluetooth/bluetooth_adapter_factory.h"
-#include "device/bluetooth/test/mock_bluetooth_adapter.h"
-#include "device/bluetooth/test/mock_bluetooth_device.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/extension_builder.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
-#include "services/device/public/cpp/test/fake_hid_manager.h"
-#include "services/device/public/cpp/test/fake_serial_port_manager.h"
-#include "services/device/public/cpp/test/fake_usb_device_manager.h"
-#include "services/device/public/mojom/hid.mojom.h"
-#include "services/device/public/mojom/serial.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
-#include "third_party/blink/public/mojom/bluetooth/web_bluetooth.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/text/bytes_formatting.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/webui/webui_allowlist.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "chrome/browser/smart_card/smart_card_permission_context.h"
-#include "chrome/browser/smart_card/smart_card_permission_context_factory.h"
-#include "components/account_id/account_id.h"
-#include "components/user_manager/scoped_user_manager.h"
-#endif
 
 #if BUILDFLAG(ENABLE_PLUGINS)
 #include "chrome/browser/plugins/chrome_plugin_service_filter.h"
@@ -374,9 +341,6 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
                             HistoryServiceFactory::GetDefaultFactory()}});
     EXPECT_TRUE(profile_);
 
-#if BUILDFLAG(IS_CHROMEOS)
-    SetUpUserManager(profile_.get());
-#endif
 
 
     mock_privacy_sandbox_service_ = static_cast<MockPrivacySandboxService*>(
@@ -385,10 +349,6 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
 
     profile()->SetPermissionControllerDelegate(
         permissions::GetPermissionControllerDelegate(profile()));
-
-    safety_hub_test_util::CreateNotificationPermissionsReviewService(profile());
-
-    SetUpIsolatedWebApp();
 
     handler_ = std::make_unique<SiteSettingsHandler>(profile());
     handler()->set_web_ui(web_ui());
@@ -409,9 +369,6 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
       }
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    scoped_user_manager_.reset();
-#endif  // BUILDFLAG(IS_CHROMEOS)
     mock_privacy_sandbox_service_ = nullptr;
     incognito_profile_ = nullptr;
     profile_ = nullptr;
@@ -419,24 +376,6 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
     TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  void SetUpUserManager(TestingProfile* profile) {
-    // On ChromeOS a user account is needed in order to check whether the user
-    // account is affiliated with the device owner for the purposes of applying
-    // enterprise policy.
-    constexpr GaiaId::Literal kTestUserGaiaId("1111111111");
-    auto fake_user_manager = std::make_unique<ash::FakeChromeUserManager>();
-    auto* fake_user_manager_ptr = fake_user_manager.get();
-    scoped_user_manager_ = std::make_unique<user_manager::ScopedUserManager>(
-        std::move(fake_user_manager));
-
-    auto account_id =
-        AccountId::FromUserEmailGaiaId(kTestUserEmail, kTestUserGaiaId);
-    fake_user_manager_ptr->AddUserWithAffiliation(account_id,
-                                                  /*is_affiliated=*/true);
-    fake_user_manager_ptr->LoginUser(account_id);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   TestingProfileManager* profile_manager() { return profile_manager_; }
   TestingProfile* profile() { return profile_.get(); }
@@ -935,19 +874,6 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
     }));
   }
 
-  void SetupModelWithIsolatedWebAppData(
-      const std::vector<std::pair<std::string, int64_t>>& iwa_url_and_usage) {
-    SetupModel(base::BindLambdaForTesting([&](const TestModel& model) {
-      for (const auto& url_and_usage : iwa_url_and_usage) {
-        model.browsing_data_model->AddBrowsingData(
-            url::Origin::Create(GURL(url_and_usage.first)),
-            static_cast<BrowsingDataModel::StorageType>(
-                ChromeBrowsingDataModelDelegate::StorageType::kIsolatedWebApp),
-            url_and_usage.second);
-      }
-    }));
-  }
-
   base::ListValue GetOnStorageFetchedSentList() {
     handler()->ClearAllSitesMapForTesting();
 
@@ -1013,13 +939,10 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
   }
 
   void ValidateCallbacksForNotificationPermission(int index) {
-    // When a notification permission is set or reset, there are two consecutive
-    // callbacks. The first one is to notify content setting observers, and
-    // the second one is to update safety check notification permission review.
+    // When a notification permission is set or reset, there is one callback
+    // that notifies content setting observers.
     ASSERT_EQ("contentSettingSitePermissionChanged",
               web_ui()->call_data()[index]->arg1()->GetString());
-    ASSERT_EQ("notification-permission-review-list-maybe-changed",
-              web_ui()->call_data()[index + 1]->arg1()->GetString());
   }
 
   // Content setting group name for the relevant ContentSettingsType.
@@ -1043,7 +966,7 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
 
   // The number of listeners that are expected to fire when notification content
   // setting is changed.
-  const size_t kNumberNotificationsContentSettingListeners = 2;
+  const size_t kNumberNotificationsContentSettingListeners = 1;
 
   // The number of listeners that are expected to fire when cookies content
   // setting is changed.
@@ -1202,9 +1125,6 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
        /*storage_size=*/0,
        /*cookie_count=*/1}};
 
- protected:
-  virtual void SetUpIsolatedWebApp() {}
-
  private:
   content::BrowserTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -1213,9 +1133,6 @@ class SiteSettingsHandlerBaseTest : public testing::Test {
   raw_ptr<Profile, DanglingUntriaged> incognito_profile_ = nullptr;
   content::TestWebUI web_ui_;
   std::unique_ptr<SiteSettingsHandler> handler_;
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<user_manager::ScopedUserManager> scoped_user_manager_;
-#endif
   raw_ptr<MockPrivacySandboxService> mock_privacy_sandbox_service_;
 };
 
@@ -1328,10 +1245,6 @@ TEST_P(SiteSettingsHandlerSchemeTest, HandleClearUnpartitionedUsage) {
 }
 
 class SiteSettingsHandlerTest : public SiteSettingsHandlerBaseTest {
-#if BUILDFLAG(IS_CHROMEOS)
- private:
-  base::test::ScopedFeatureList feature_list_{blink::features::kSmartCard};
-#endif  // BUILDFLAG(IS_CHROMEOS)
 };
 
 TEST_F(SiteSettingsHandlerTest, GetAndSetDefault) {
@@ -2219,10 +2132,7 @@ TEST_F(SiteSettingsHandlerTest, ResetCategoryPermissionForEmbargoedOrigins) {
     set_args.Append(false);  // Incognito.
 
     handler()->HandleSetCategoryPermissionForPattern(set_args);
-    ASSERT_EQ(2U, web_ui()->call_data().size());
-    // When HandleSetCategoryPermissionForPattern is called for a notification
-    // permission, there are two callbacks that make call_data size increase
-    // by 2 instead of 1.
+    ASSERT_EQ(1U, web_ui()->call_data().size());
     ValidateCallbacksForNotificationPermission(0);
   }
 
@@ -2361,10 +2271,7 @@ TEST_F(SiteSettingsHandlerTest, ResetCategoryPermissionForInvalidOrigins) {
   set_args.Append(false);  // Incognito.
 
   handler()->HandleSetCategoryPermissionForPattern(set_args);
-  ASSERT_EQ(2U, web_ui()->call_data().size());
-  // When HandleSetCategoryPermissionForPattern is called for a notification
-  // permission, there are two callbacks that make call_data size increase
-  // by 2 instead of 1.
+  ASSERT_EQ(1U, web_ui()->call_data().size());
   ValidateCallbacksForNotificationPermission(0);
 
   // Reset blocked origin.
@@ -2390,7 +2297,7 @@ TEST_F(SiteSettingsHandlerTest, SetCategory_GetException_ResetCategory) {
         content_settings::ContentSettingToString(CONTENT_SETTING_BLOCK));
     set_args.Append(false);  // Incognito.
     handler()->HandleSetCategoryPermissionForPattern(set_args);
-    EXPECT_EQ(2U, web_ui()->call_data().size());
+    EXPECT_EQ(1U, web_ui()->call_data().size());
     // When HandleSetCategoryPermissionForPattern is called for a notification
     // permission, there are two callbacks that make call_data size increase
     // by 2 instead of 1.
@@ -2402,7 +2309,7 @@ TEST_F(SiteSettingsHandlerTest, SetCategory_GetException_ResetCategory) {
   get_exception_list_args.Append(kNotifications);
   handler()->HandleGetExceptionList(get_exception_list_args);
   ValidateOrigin(google, "", google, CONTENT_SETTING_BLOCK,
-                 site_settings::SiteSettingSource::kPreference, 3U);
+                 site_settings::SiteSettingSource::kPreference, 2U);
 
   {
     // Reset things back to how they were.
@@ -2412,16 +2319,16 @@ TEST_F(SiteSettingsHandlerTest, SetCategory_GetException_ResetCategory) {
     reset_args.Append(kNotifications);
     reset_args.Append(false);  // Incognito.
     handler()->HandleResetCategoryPermissionForPattern(reset_args);
-    EXPECT_EQ(5U, web_ui()->call_data().size());
+    EXPECT_EQ(3U, web_ui()->call_data().size());
     // When HandleResetCategoryPermissionForPattern is called for a notification
     // permission, there are two callbacks that make call_data size increase
     // by 2 instead of 1.
-    ValidateCallbacksForNotificationPermission(3);
+    ValidateCallbacksForNotificationPermission(2);
   }
 
   // Verify the reset was successful.
   handler()->HandleGetExceptionList(get_exception_list_args);
-  ValidateNoOrigin(6U);
+  ValidateNoOrigin(4U);
 }
 
 TEST_F(SiteSettingsHandlerTest, NotificationPermissionRevokeUkm) {
@@ -2513,7 +2420,7 @@ TEST_F(SiteSettingsHandlerTest, MAYBE_DefaultSettingSource) {
   set_notification_pattern_args.Append(false);
   handler()->HandleSetCategoryPermissionForPattern(
       set_notification_pattern_args);
-  ASSERT_EQ(5U, web_ui()->call_data().size());
+  ASSERT_EQ(4U, web_ui()->call_data().size());
   // When HandleSetCategoryPermissionForPattern is called for a notification
   // permission, there are two callbacks that make call_data size increase
   // by 2 instead of 1.
@@ -2521,7 +2428,7 @@ TEST_F(SiteSettingsHandlerTest, MAYBE_DefaultSettingSource) {
   // A user-set pattern should not show up as default.
   handler()->HandleGetOriginPermissions(get_origin_permissions_args);
   ValidateOrigin(google, google, expected_display_name, CONTENT_SETTING_ALLOW,
-                 site_settings::SiteSettingSource::kPreference, 6U);
+                 site_settings::SiteSettingSource::kPreference, 5U);
 
   base::ListValue set_notification_origin_args;
   set_notification_origin_args.Append(google);
@@ -2532,21 +2439,21 @@ TEST_F(SiteSettingsHandlerTest, MAYBE_DefaultSettingSource) {
   set_notification_origin_args.Append(false);
   handler()->HandleSetCategoryPermissionForPattern(
       set_notification_origin_args);
-  ASSERT_EQ(8U, web_ui()->call_data().size());
+  ASSERT_EQ(6U, web_ui()->call_data().size());
   // When HandleSetCategoryPermissionForPattern is called for a notification
   // permission, there are two callbacks that make call_data size increase
   // by 2 instead of 1.
-  ValidateCallbacksForNotificationPermission(6);
+  ValidateCallbacksForNotificationPermission(5);
   // A user-set per-origin permission should not show up as default.
   handler()->HandleGetOriginPermissions(get_origin_permissions_args);
   ValidateOrigin(google, google, expected_display_name, CONTENT_SETTING_BLOCK,
-                 site_settings::SiteSettingSource::kPreference, 9U);
+                 site_settings::SiteSettingSource::kPreference, 7U);
 
   // Enterprise-policy set defaults should not show up as default.
   source_setter.SetPolicyDefault(CONTENT_SETTING_ALLOW);
   handler()->HandleGetOriginPermissions(get_origin_permissions_args);
   ValidateOrigin(google, google, expected_display_name, CONTENT_SETTING_ALLOW,
-                 site_settings::SiteSettingSource::kPolicy, 10U);
+                 site_settings::SiteSettingSource::kPolicy, 8U);
 }
 
 TEST_F(SiteSettingsHandlerTest, GetAndSetOriginPermissions) {
@@ -2777,7 +2684,7 @@ TEST_F(SiteSettingsHandlerTest, SetCategoryPermissionForPattern_Incognito) {
     set_args.Append(true);  // Incognito.
 
     handler()->HandleSetCategoryPermissionForPattern(set_args);
-    EXPECT_EQ(3U, web_ui()->call_data().size());
+    EXPECT_EQ(2U, web_ui()->call_data().size());
 
     ASSERT_EQ(CONTENT_SETTING_BLOCK, incognito_map->GetContentSetting(
                                          GURL(kOrigin), GURL(std::string()),
@@ -2798,7 +2705,7 @@ TEST_F(SiteSettingsHandlerTest, SetCategoryPermissionForPattern_Incognito) {
     set_args.Append(false);  // Incognito.
 
     handler()->HandleSetCategoryPermissionForPattern(set_args);
-    EXPECT_EQ(6U, web_ui()->call_data().size());
+    EXPECT_EQ(4U, web_ui()->call_data().size());
 
     ASSERT_EQ(CONTENT_SETTING_ALLOW,
               map->GetContentSetting(GURL(kOrigin), GURL(std::string()),
@@ -3022,225 +2929,6 @@ TEST_F(SiteSettingsHandlerTest, TemporaryCookieExceptions) {
             CHECK_DEREF(exception_list[0].GetDict().FindString("description")));
 }
 
-class SiteSettingsHandlerIsolatedWebAppTest
-    : public SiteSettingsHandlerBaseTest {
- protected:
-  static constexpr char kAppName[] = "IWA Name";
-  static constexpr char kSubAppName[] = "Sub App";
-
-  void SetUpIsolatedWebApp() override {
-    web_app::test::AwaitStartWebAppProviderAndSubsystems(profile());
-    iwa_url_info_ = InstallIsolatedWebApp(kAppName);
-  }
-
-  const base::ListValue& CallHandleGetOriginPermissions(
-      const std::string& url,
-      base::ListValue category_list) {
-    base::ListValue args;
-    args.Append(kCallbackId);
-    args.Append(url);
-    args.Append(std::move(category_list));
-    handler()->HandleGetOriginPermissions(args);
-
-    const content::TestWebUI::CallData& data = *web_ui()->call_data().back();
-    EXPECT_EQ("cr.webUIResponse", data.function_name());
-    return data.arg3()->GetList();
-  }
-
-  const base::DictValue& CallHandleGetSubAppsPermissionExplanation(
-      const std::string& url) {
-    base::ListValue args;
-    args.Append(kCallbackId);
-    args.Append(url);
-    handler()->HandleGetSubAppsPermissionExplanation(args);
-
-    const content::TestWebUI::CallData& data = *web_ui()->call_data().back();
-    EXPECT_EQ("cr.webUIResponse", data.function_name());
-    return data.arg3()->GetDict();
-  }
-
-  void InstallSubApp(const GURL& url, const std::string& name) {
-    auto sub_app =
-        web_app::test::CreateWebApp(url, web_app::WebAppManagement::kSubApp);
-    sub_app->SetName(name);
-    sub_app->SetParentAppId(iwa_url_info_->app_id());
-
-    auto* provider = web_app::WebAppProvider::GetForTest(profile());
-    {
-      web_app::ScopedRegistryUpdate update =
-          provider->sync_bridge_unsafe().BeginUpdate();
-      update->CreateApp(std::move(sub_app));
-    }
-  }
-
- protected:
-  std::optional<web_app::IsolatedWebAppUrlInfo> iwa_url_info_;
-
-  web_app::IsolatedWebAppUrlInfo InstallIsolatedWebApp(
-      const std::string& name) {
-    const std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> bundle =
-        web_app::IsolatedWebAppBuilder(web_app::ManifestBuilder().SetName(name))
-            .BuildBundle();
-    bundle->FakeInstallPageState(profile());
-    bundle->TrustSigningKey();
-    return bundle->InstallChecked(profile());
-  }
-
-  content::HostZoomMap* GetIwaHostZoomMap(
-      const web_app::IsolatedWebAppUrlInfo& url_info) {
-    content::StoragePartition* iwa_partition = profile()->GetStoragePartition(
-        url_info.storage_partition_config(profile()));
-    return content::HostZoomMap::GetForStoragePartition(iwa_partition);
-  }
-
- private:
-  data_decoder::test::InProcessDataDecoder in_process_data_decoder_;
-};
-
-TEST_F(SiteSettingsHandlerIsolatedWebAppTest, GetOriginPermissionsSubApp) {
-  GURL sub_app_url = iwa_url_info_->origin().GetURL().Resolve("/sub-app/");
-  InstallSubApp(sub_app_url, std::string(kSubAppName));
-
-  base::ListValue category_list;
-  category_list.Append(site_settings::ContentSettingsTypeToGroupName(
-      ContentSettingsType::NOTIFICATIONS));
-
-  const base::ListValue& permissions = CallHandleGetOriginPermissions(
-      sub_app_url.spec(), std::move(category_list));
-  ASSERT_EQ(1U, permissions.size());
-
-  const base::DictValue& permission = permissions[0].GetDict();
-  // Append " (ID: <id>)" to the name as per HandleGetOriginPermissions
-  std::string expected_name = l10n_util::GetStringFUTF8(
-      IDS_SETTINGS_EXTENSION_OR_APP_DISPLAY_NAME,
-      base::UTF8ToUTF16(std::string_view(kSubAppName)),
-      base::UTF8ToUTF16(sub_app_url.host()));
-  EXPECT_EQ(expected_name, *permission.FindString("displayName"));
-}
-
-TEST_F(SiteSettingsHandlerIsolatedWebAppTest,
-       GetSubAppsPermissionExplanation_NeitherParentNorSubApp) {
-  const base::DictValue& result = CallHandleGetSubAppsPermissionExplanation(
-      iwa_url_info_->origin().GetURL().spec());
-  EXPECT_FALSE(*result.FindBool("isSubApp"));
-  EXPECT_FALSE(*result.FindBool("hasSubApps"));
-}
-
-TEST_F(SiteSettingsHandlerIsolatedWebAppTest,
-       GetSubAppsPermissionExplanation_SubApp) {
-  GURL sub_app_url = iwa_url_info_->origin().GetURL().Resolve("/sub-app/");
-  InstallSubApp(sub_app_url, std::string(kSubAppName));
-
-  const base::DictValue& result =
-      CallHandleGetSubAppsPermissionExplanation(sub_app_url.spec());
-  EXPECT_TRUE(*result.FindBool("isSubApp"));
-  EXPECT_FALSE(*result.FindBool("hasSubApps"));
-  EXPECT_EQ(kSubAppName, *result.FindString("appName"));
-  EXPECT_EQ(kAppName, *result.FindString("parentAppName"));
-  EXPECT_EQ(iwa_url_info_->origin().GetURL().spec(),
-            *result.FindString("parentAppOrigin"));
-}
-
-TEST_F(SiteSettingsHandlerIsolatedWebAppTest,
-       GetSubAppsPermissionExplanation_ParentApp) {
-  GURL sub_app_url = iwa_url_info_->origin().GetURL().Resolve("/sub-app/");
-  InstallSubApp(sub_app_url, std::string(kSubAppName));
-
-  const base::DictValue& result = CallHandleGetSubAppsPermissionExplanation(
-      iwa_url_info_->origin().GetURL().spec());
-  EXPECT_FALSE(*result.FindBool("isSubApp"));
-  EXPECT_TRUE(*result.FindBool("hasSubApps"));
-  EXPECT_EQ(kAppName, *result.FindString("appName"));
-}
-
-TEST_F(SiteSettingsHandlerIsolatedWebAppTest, AllSitesDisplaysAppName) {
-  GURL https_url("https://" + iwa_url_info_->origin().host());
-  GURL iwa_origin_url = iwa_url_info_->origin().GetURL();
-
-  SetupModelWithIsolatedWebAppData({{iwa_url_info_->origin().Serialize(), 50}});
-  HostContentSettingsMap* map =
-      HostContentSettingsMapFactory::GetForProfile(profile());
-  map->SetContentSettingDefaultScope(iwa_origin_url, iwa_origin_url,
-                                     ContentSettingsType::NOTIFICATIONS,
-                                     CONTENT_SETTING_BLOCK);
-  map->SetContentSettingDefaultScope(https_url, https_url,
-                                     ContentSettingsType::NOTIFICATIONS,
-                                     CONTENT_SETTING_BLOCK);
-
-  base::ListValue site_groups = GetOnStorageFetchedSentList();
-
-  ASSERT_EQ(site_groups.size(), 2u);
-  const base::DictValue& group1 = site_groups[0].GetDict();
-  const base::DictValue& origin1 =
-      CHECK_DEREF(group1.FindList("origins"))[0].GetDict();
-  EXPECT_THAT(CHECK_DEREF(group1.FindString("groupingKey")),
-              IsOrigin(iwa_origin_url));
-  EXPECT_EQ(group1.FindString("etldPlus1"), nullptr);
-  EXPECT_EQ(CHECK_DEREF(group1.FindString("displayName")), kAppName);
-  EXPECT_EQ(CHECK_DEREF(origin1.FindString("origin")), iwa_origin_url);
-  EXPECT_EQ(origin1.FindDouble("usage").value(), 50.0);
-
-  const base::DictValue& group2 = site_groups[1].GetDict();
-  const base::DictValue& origin2 =
-      CHECK_DEREF(group2.FindList("origins"))[0].GetDict();
-  EXPECT_THAT(CHECK_DEREF(group2.FindString("groupingKey")),
-              IsEtldPlus1(iwa_url_info_->origin().host()));
-  EXPECT_EQ(CHECK_DEREF(group2.FindString("etldPlus1")),
-            iwa_url_info_->origin().host());
-  EXPECT_EQ(CHECK_DEREF(group2.FindString("displayName")),
-            iwa_url_info_->origin().host());
-  EXPECT_EQ(CHECK_DEREF(origin2.FindString("origin")), https_url);
-  EXPECT_EQ(origin2.FindDouble("usage").value(), 0.0);
-}
-
-TEST_F(SiteSettingsHandlerIsolatedWebAppTest, ZoomLevel) {
-  content::HostZoomMap* iwa_host_zoom_map = GetIwaHostZoomMap(*iwa_url_info_);
-
-  std::string host_or_spec = iwa_url_info_->origin().Serialize();
-  iwa_host_zoom_map->SetZoomLevelForHost(iwa_url_info_->origin().host(), 1.1);
-  ValidateZoom({{host_or_spec, kAppName, "122%"}}, 1U);
-
-  base::ListValue args;
-  handler()->HandleFetchZoomLevels(args);
-  ValidateZoom({{host_or_spec, kAppName, "122%"}}, 2U);
-
-  args.Append(host_or_spec);
-  handler()->HandleRemoveZoomLevel(args);
-  ValidateZoom({}, 3U);
-
-  double default_level = iwa_host_zoom_map->GetDefaultZoomLevel();
-  double level = iwa_host_zoom_map->GetZoomLevelForHostAndScheme(
-      "isolated-app", iwa_url_info_->origin().host());
-  EXPECT_EQ(default_level, level);
-}
-
-TEST_F(SiteSettingsHandlerIsolatedWebAppTest, ZoomLevelsSortedByAppName) {
-  GetIwaHostZoomMap(*iwa_url_info_)
-      ->SetZoomLevelForHost(iwa_url_info_->origin().host(), 1.1);
-
-  // Install 3 more IWAs.
-  web_app::IsolatedWebAppUrlInfo iwa3_url_info =
-      InstallIsolatedWebApp("IWA Name 3");
-  GetIwaHostZoomMap(iwa3_url_info)
-      ->SetZoomLevelForHost(iwa3_url_info.origin().host(), 1.1);
-
-  web_app::IsolatedWebAppUrlInfo iwa2_url_info =
-      InstallIsolatedWebApp("IWA Name 2");
-  GetIwaHostZoomMap(iwa2_url_info)
-      ->SetZoomLevelForHost(iwa2_url_info.origin().host(), 1.1);
-
-  // Don't set a zoom for this app to make sure it's not in the list.
-  web_app::IsolatedWebAppUrlInfo iwa4_url = InstallIsolatedWebApp("IWA Name 4");
-
-  base::ListValue args;
-  handler()->HandleFetchZoomLevels(args);
-
-  ValidateZoom({{iwa_url_info_->origin().Serialize(), kAppName, "122%"},
-                {iwa2_url_info.origin().Serialize(), "IWA Name 2", "122%"},
-                {iwa3_url_info.origin().Serialize(), "IWA Name 3", "122%"}},
-               2U);
-}
-
 namespace {
 
 class FakeTab : public tabs::MockTabInterface {
@@ -3289,19 +2977,15 @@ class FakeBrowserWindow {
       }
       return result;
     });
-#if !BUILDFLAG(IS_ANDROID)
     static_cast<BrowserCollectionObserver*>(
         GlobalBrowserCollection::GetInstance()->GetPlatformDelegate())
         ->OnBrowserCreated(&window_);
-#endif
   }
 
   ~FakeBrowserWindow() {
-#if !BUILDFLAG(IS_ANDROID)
     static_cast<BrowserCollectionObserver*>(
         GlobalBrowserCollection::GetInstance()->GetPlatformDelegate())
         ->OnBrowserClosed(&window_);
-#endif
     CloseAllTabs();
   }
 
@@ -4534,1616 +4218,6 @@ TEST_F(PersistentPermissionsSiteSettingsHandlerTest,
   EXPECT_EQ(updated_data.arg1()->GetString(), kCallbackId);
 }
 
-namespace {
-
-std::vector<std::string> GetExceptionDisplayNames(
-    const base::ListValue& exceptions) {
-  std::vector<std::string> display_names;
-  for (const base::Value& exception : exceptions) {
-    const std::string* display_name =
-        exception.GetDict().FindString(site_settings::kDisplayName);
-    if (display_name) {
-      display_names.push_back(*display_name);
-    }
-  }
-  return display_names;
-}
-
-}  // namespace
-
-class SiteSettingsHandlerChooserExceptionTest
-    : public SiteSettingsHandlerBaseTest {
- protected:
-  const GURL kAndroidUrl{"https://android.com"};
-  const GURL kChromiumUrl{"https://chromium.org"};
-  const GURL kGoogleUrl{"https://google.com"};
-  const GURL kWebUIUrl{"chrome://test"};
-
-  void SetUp() override {
-    SiteSettingsHandlerBaseTest::SetUp();
-    SetUpChooserContext();
-    SetUpPolicyGrantedPermissions();
-
-    // Add the observer for permission changes.
-    GetChooserContext(profile())->AddObserver(&observer_);
-  }
-
-  void TearDown() override {
-    GetChooserContext(profile())->RemoveObserver(&observer_);
-    SiteSettingsHandlerBaseTest::TearDown();
-  }
-
-  void DestroyIncognitoProfile() override {
-    GetChooserContext(incognito_profile())->RemoveObserver(&observer_);
-    SiteSettingsHandlerBaseTest::DestroyIncognitoProfile();
-  }
-
-  // Call SiteSettingsHandler::HandleGetChooserExceptionList for |chooser_type|
-  // and return the exception list received by the WebUI.
-  void ValidateChooserExceptionList(const std::string& chooser_type,
-                                    size_t expected_total_calls) {
-    base::ListValue args;
-    args.Append(kCallbackId);
-    args.Append(chooser_type);
-
-    handler()->HandleGetChooserExceptionList(args);
-
-    EXPECT_EQ(web_ui()->call_data().size(), expected_total_calls);
-
-    const content::TestWebUI::CallData& data = *web_ui()->call_data().back();
-    EXPECT_EQ("cr.webUIResponse", data.function_name());
-
-    ASSERT_TRUE(data.arg1());
-    ASSERT_TRUE(data.arg1()->is_string());
-    EXPECT_EQ(data.arg1()->GetString(), kCallbackId);
-
-    ASSERT_TRUE(data.arg2());
-    ASSERT_TRUE(data.arg2()->is_bool());
-    EXPECT_TRUE(data.arg2()->GetBool());
-
-    ASSERT_TRUE(data.arg3());
-    ASSERT_TRUE(data.arg3()->is_list());
-  }
-
-  const base::ListValue& GetChooserExceptionListFromWebUiCallData(
-      const std::string& chooser_type,
-      size_t expected_total_calls) {
-    ValidateChooserExceptionList(chooser_type, expected_total_calls);
-    return web_ui()->call_data().back()->arg3()->GetList();
-  }
-
-  // Iterate through the exception's sites array and return true if a site
-  // exception matches |requesting_origin| and |embedding_origin|.
-  bool ChooserExceptionContainsSiteException(const base::DictValue& exception,
-                                             std::string_view origin) {
-    const base::ListValue* sites = exception.FindList(site_settings::kSites);
-    if (!sites) {
-      return false;
-    }
-
-    for (const auto& site : *sites) {
-      const std::string* exception_origin =
-          site.GetDict().FindString(site_settings::kOrigin);
-      if (!exception_origin) {
-        continue;
-      }
-      if (*exception_origin == origin) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // Iterate through the |exception_list| array and return true if there is a
-  // chooser exception with |display_name| that contains a site exception for
-  // |origin|.
-  bool ChooserExceptionContainsSiteException(const base::ListValue& exceptions,
-                                             std::string_view display_name,
-                                             std::string_view origin) {
-    for (const auto& exception : exceptions) {
-      const std::string* exception_display_name =
-          exception.GetDict().FindString(site_settings::kDisplayName);
-      if (!exception_display_name) {
-        continue;
-      }
-
-      if (*exception_display_name == display_name) {
-        return ChooserExceptionContainsSiteException(exception.GetDict(),
-                                                     origin);
-      }
-    }
-    return false;
-  }
-
-  void TestHandleGetChooserExceptionList() {
-    AddPersistentDevice();
-    AddEphemeralDevice();
-    AddUserGrantedDevice();
-    base::RunLoop().RunUntilIdle();
-
-    SetUpUserGrantedPermissions();
-
-    base::RunLoop().RunUntilIdle();
-    web_ui()->ClearTrackedCalls();
-
-    const std::string group_name(
-        site_settings::ContentSettingsTypeToGroupName(content_type()));
-
-    const base::ListValue& exceptions =
-        GetChooserExceptionListFromWebUiCallData(group_name,
-                                                 /*expected_total_calls=*/1u);
-
-    // There are 9 granted permissions:
-    // 1. Persistent permission for persistent-device on kChromiumOrigin
-    // 2. Persistent permission for persistent-device on kGoogleOrigin
-    // 3. Persistent permission for persistent-device on kWebUIOrigin
-    // 4. Persistent permission for user-granted-device on kAndroidOrigin
-    // 5. Ephemeral permission for ephemeral-device on kAndroidOrigin
-    // 6. Policy-granted permission for any device on kGoogleOrigin
-    // 7. Policy-granted permission for vendor 18D1 on kAndroidOrigin
-    // 8. Policy-granted permission for vendor 18D2 on kAndroidOrigin
-    // 9. Policy-granted permission for device 18D1:162E on kChromiumOrigin
-    //
-    // Permission 3 is ignored by GetChooserExceptionListFromProfile because its
-    // origin has a WebUI scheme (chrome://).
-    //
-    // Some of the user-granted permissions are redundant due to policy-granted
-    // permissions. Permission 1 is redundant due to permission 9; 2 is
-    // redundant due to 6; 5 is redundant due to 8. UsbChooserContext omits
-    // redundant items but other APIs do not. This causes
-    // GetChooserExceptionListForProfile to return a different number of
-    // exceptions depending on the API.
-    //
-    // UsbChooserContext also detects when a policy-granted permission refers to
-    // the same origin and device IDs as a user-granted permission. When
-    // deduplicating redundant exceptions, the user-granted exception display
-    // name is used because it contains the device name.
-    //
-    // TODO(crbug.com/40247735): Update SerialChooserContext and
-    // HidChooserContext to deduplicate redundant exceptions.
-    switch (content_type()) {
-      case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-        // BluetoothChooserContext creates a different permission object for
-        // each (device,origin) pair, so persistent-device shows up for each of
-        // kChromiumOrigin and kGoogleOrigin.
-        //
-        // TODO(crbug.com/40667219): No policy-granted exceptions are
-        // included because Web Bluetooth does not support granting device
-        // permissions by policy.
-        EXPECT_THAT(
-            GetExceptionDisplayNames(exceptions),
-            UnorderedElementsAre("persistent-device", "persistent-device",
-                                 "ephemeral-device", "user-granted-device"));
-        break;
-      case ContentSettingsType::HID_CHOOSER_DATA:
-      case ContentSettingsType::SERIAL_CHOOSER_DATA:
-        EXPECT_THAT(
-            GetExceptionDisplayNames(exceptions),
-            UnorderedElementsAre("persistent-device", "user-granted-device",
-                                 "ephemeral-device", GetAllDevicesDisplayName(),
-                                 GetDevicesFromGoogleDisplayName(),
-                                 GetDevicesFromVendor18D2DisplayName(),
-                                 GetUnknownProductDisplayName()));
-        break;
-      case ContentSettingsType::USB_CHOOSER_DATA:
-        EXPECT_THAT(
-            GetExceptionDisplayNames(exceptions),
-            UnorderedElementsAre("persistent-device", "user-granted-device",
-                                 GetAllDevicesDisplayName(),
-                                 GetDevicesFromGoogleDisplayName(),
-                                 GetDevicesFromVendor18D2DisplayName()));
-        break;
-      default:
-        NOTREACHED();
-    }
-
-    // Don't include WebUI schemes.
-    const std::string kWebUIOriginStr =
-        kWebUIUrl.DeprecatedGetOriginAsURL().spec();
-    EXPECT_FALSE(ChooserExceptionContainsSiteException(
-        exceptions, "persistent-device", kWebUIOriginStr));
-  }
-
-  void TestHandleGetChooserExceptionListForOffTheRecord() {
-    SetUpOffTheRecordChooserContext();
-    AddPersistentDevice();
-    AddEphemeralDevice();
-    AddUserGrantedDevice();
-    AddOffTheRecordDevice();
-    base::RunLoop().RunUntilIdle();
-
-    SetUpUserGrantedPermissions();
-
-    base::RunLoop().RunUntilIdle();
-    web_ui()->ClearTrackedCalls();
-
-    const std::string group_name(
-        site_settings::ContentSettingsTypeToGroupName(content_type()));
-
-    // The objects returned by GetChooserExceptionListFromProfile should also
-    // include the incognito permissions.
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/1u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("persistent-device", "persistent-device",
-                                   "ephemeral-device", "user-granted-device",
-                                   "off-the-record-device"));
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre(
-                  "persistent-device", "ephemeral-device",
-                  "user-granted-device", "off-the-record-device",
-                  GetAllDevicesDisplayName(), GetDevicesFromGoogleDisplayName(),
-                  GetDevicesFromVendor18D2DisplayName(),
-                  GetUnknownProductDisplayName()));
-          break;
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre(
-                          "persistent-device", "user-granted-device",
-                          "off-the-record-device", GetAllDevicesDisplayName(),
-                          GetDevicesFromGoogleDisplayName(),
-                          GetDevicesFromVendor18D2DisplayName(),
-                          GetUnknownProductDisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-    }
-
-    // Destroy the off the record profile and check that the objects returned do
-    // not include incognito permissions anymore. The destruction of the profile
-    // causes the "onIncognitoStatusChanged" WebUIListener callback to fire.
-    DestroyIncognitoProfile();
-    EXPECT_EQ(web_ui()->call_data().size(), 2u);
-
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/3u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("persistent-device", "persistent-device",
-                                   "ephemeral-device", "user-granted-device"));
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre(
-                          "persistent-device", "ephemeral-device",
-                          "user-granted-device", GetAllDevicesDisplayName(),
-                          GetDevicesFromGoogleDisplayName(),
-                          GetDevicesFromVendor18D2DisplayName(),
-                          GetUnknownProductDisplayName()));
-          break;
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("persistent-device", "user-granted-device",
-                                   GetAllDevicesDisplayName(),
-                                   GetDevicesFromGoogleDisplayName(),
-                                   GetDevicesFromVendor18D2DisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-    }
-  }
-
-  void TestHandleResetChooserExceptionForSite() {
-    AddPersistentDevice();
-    AddEphemeralDevice();
-    AddUserGrantedDevice();
-    base::RunLoop().RunUntilIdle();
-
-    SetUpUserGrantedPermissions();
-
-    base::RunLoop().RunUntilIdle();
-    web_ui()->ClearTrackedCalls();
-
-    const std::string group_name(
-        site_settings::ContentSettingsTypeToGroupName(content_type()));
-    const auto kAndroidOrigin = url::Origin::Create(kAndroidUrl);
-    const auto kChromiumOrigin = url::Origin::Create(kChromiumUrl);
-    const auto kGoogleOrigin = url::Origin::Create(kGoogleUrl);
-    const std::string kAndroidOriginStr =
-        kAndroidUrl.DeprecatedGetOriginAsURL().spec();
-    const std::string kChromiumOriginStr =
-        kChromiumUrl.DeprecatedGetOriginAsURL().spec();
-    const std::string kGoogleOriginStr =
-        kGoogleUrl.DeprecatedGetOriginAsURL().spec();
-
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/1u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("persistent-device", "persistent-device",
-                                   "ephemeral-device", "user-granted-device"));
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre(
-                          "persistent-device", "ephemeral-device",
-                          "user-granted-device", GetAllDevicesDisplayName(),
-                          GetDevicesFromGoogleDisplayName(),
-                          GetDevicesFromVendor18D2DisplayName(),
-                          GetUnknownProductDisplayName()));
-          break;
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("persistent-device", "user-granted-device",
-                                   GetAllDevicesDisplayName(),
-                                   GetDevicesFromGoogleDisplayName(),
-                                   GetDevicesFromVendor18D2DisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-    }
-
-    // User granted USB permissions for devices also containing policy
-    // permissions should be able to be reset without removing the chooser
-    // exception object from the list.
-    base::ListValue args;
-    args.Append(group_name);
-    args.Append(kGoogleOriginStr);
-    args.Append(GetPersistentDeviceValueForOrigin(kGoogleOrigin));
-
-    EXPECT_CALL(observer_,
-                OnObjectPermissionChanged({guard_type()}, content_type()));
-    EXPECT_CALL(observer_, OnPermissionRevoked(kGoogleOrigin));
-    handler()->HandleResetChooserExceptionForSite(args);
-    GetChooserContext(profile())->FlushScheduledSaveSettingsCalls();
-
-    // The HandleResetChooserExceptionForSite() method should have also caused
-    // the WebUIListenerCallbacks for contentSettingSitePermissionChanged and
-    // contentSettingChooserPermissionChanged to fire.
-    EXPECT_EQ(web_ui()->call_data().size(), 3u);
-    {
-      // The exception list size should not have been reduced since there is
-      // still a policy granted permission for "persistent-device".
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/4u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("persistent-device", "ephemeral-device",
-                                   "user-granted-device"));
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre(
-                          "persistent-device", "ephemeral-device",
-                          "user-granted-device", GetAllDevicesDisplayName(),
-                          GetDevicesFromGoogleDisplayName(),
-                          GetDevicesFromVendor18D2DisplayName(),
-                          GetUnknownProductDisplayName()));
-          break;
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("persistent-device", "user-granted-device",
-                                   GetAllDevicesDisplayName(),
-                                   GetDevicesFromGoogleDisplayName(),
-                                   GetDevicesFromVendor18D2DisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-
-      // Ensure that the sites list does not contain the URLs of the removed
-      // permission.
-      EXPECT_FALSE(ChooserExceptionContainsSiteException(
-          exceptions, "persistent-device", kGoogleOriginStr));
-
-      // User granted exceptions that are also granted by policy are only
-      // displayed through the policy granted site exception, so ensure that the
-      // policy exception is present under "persistent-device".
-      if (content_type() != ContentSettingsType::BLUETOOTH_CHOOSER_DATA) {
-        EXPECT_TRUE(ChooserExceptionContainsSiteException(
-            exceptions, "persistent-device", kChromiumOriginStr));
-      }
-    }
-
-    // Try revoking the user-granted permission for persistent-device. There is
-    // also a policy-granted permission for the same device.
-    args.clear();
-    args.Append(group_name);
-    args.Append(kChromiumOriginStr);
-    args.Append(GetPersistentDeviceValueForOrigin(kChromiumOrigin));
-
-    EXPECT_CALL(observer_,
-                OnObjectPermissionChanged({guard_type()}, content_type()));
-    EXPECT_CALL(observer_, OnPermissionRevoked(kChromiumOrigin));
-    handler()->HandleResetChooserExceptionForSite(args);
-    GetChooserContext(profile())->FlushScheduledSaveSettingsCalls();
-
-    // The HandleResetChooserExceptionForSite() method should have also caused
-    // the WebUIListenerCallbacks for contentSettingSitePermissionChanged and
-    // contentSettingChooserPermissionChanged to fire.
-    EXPECT_EQ(web_ui()->call_data().size(), 6u);
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/7u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("ephemeral-device", "user-granted-device"));
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre("ephemeral-device", "user-granted-device",
-                                   GetAllDevicesDisplayName(),
-                                   GetDevicesFromGoogleDisplayName(),
-                                   GetDevicesFromVendor18D2DisplayName(),
-                                   GetUnknownProductDisplayName()));
-          break;
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre(
-                          "user-granted-device", GetAllDevicesDisplayName(),
-                          GetDevicesFromGoogleDisplayName(),
-                          GetDevicesFromVendor18D2DisplayName(),
-                          GetUnknownProductDisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-
-      // Ensure that the sites list still displays a site exception entry for an
-      // origin of kGoogleOriginStr.  Since now the device has had its
-      // permission revoked, the policy-provided object will not be able to
-      // deduce the name "persistent-device" from the connected device. As such
-      // we check that the policy is still active by looking for the genericly
-      // constructed name.
-      if (content_type() != ContentSettingsType::BLUETOOTH_CHOOSER_DATA) {
-        EXPECT_TRUE(ChooserExceptionContainsSiteException(
-            exceptions, GetUnknownProductDisplayName(), kChromiumOriginStr));
-        EXPECT_FALSE(ChooserExceptionContainsSiteException(
-            exceptions, "persistent-device", kGoogleOriginStr));
-      }
-
-      // Ensure the exception for user-granted-device on kAndroidOrigin is
-      // present since we will try to revoke it.
-      EXPECT_TRUE(ChooserExceptionContainsSiteException(
-          exceptions, "user-granted-device", kAndroidOriginStr));
-    }
-
-    // User granted USB permissions that are not covered by policy should be
-    // able to be reset and the chooser exception entry should be removed from
-    // the list when the exception only has one site exception granted to it.
-    args.clear();
-    args.Append(group_name);
-    args.Append(kAndroidOriginStr);
-    args.Append(GetUserGrantedDeviceValueForOrigin(kAndroidOrigin));
-
-    EXPECT_CALL(observer_,
-                OnObjectPermissionChanged({guard_type()}, content_type()));
-    EXPECT_CALL(observer_, OnPermissionRevoked(kAndroidOrigin));
-    handler()->HandleResetChooserExceptionForSite(args);
-    GetChooserContext(profile())->FlushScheduledSaveSettingsCalls();
-
-    // The HandleResetChooserExceptionForSite() method should have also caused
-    // the WebUIListenerCallbacks for contentSettingSitePermissionChanged and
-    // contentSettingChooserPermissionChanged to fire.
-    EXPECT_EQ(web_ui()->call_data().size(), 9u);
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(
-              group_name, /*expected_total_calls=*/10u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre("ephemeral-device"));
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre(
-                          "ephemeral-device", GetAllDevicesDisplayName(),
-                          GetDevicesFromGoogleDisplayName(),
-                          GetDevicesFromVendor18D2DisplayName(),
-                          GetUnknownProductDisplayName()));
-          break;
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre(GetAllDevicesDisplayName(),
-                                   GetDevicesFromGoogleDisplayName(),
-                                   GetDevicesFromVendor18D2DisplayName(),
-                                   GetUnknownProductDisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-      EXPECT_FALSE(ChooserExceptionContainsSiteException(
-          exceptions, "user-granted-device", kAndroidOriginStr));
-    }
-  }
-
-  void TestHandleSetOriginPermissions() {
-    constexpr std::string_view kYoutubeOriginStr = "https://youtube.com/";
-    const GURL kYoutubeUrl{kYoutubeOriginStr};
-    const auto kYoutubeOrigin = url::Origin::Create(kYoutubeUrl);
-
-    // Grant permissions for user-granted-device on `kYoutubeOrigin`.
-    AddUserGrantedDevice();
-    SetUpUserGrantedPermissionForOrigin(kYoutubeOrigin);
-
-    base::RunLoop().RunUntilIdle();
-    web_ui()->ClearTrackedCalls();
-
-    const std::string group_name(
-        site_settings::ContentSettingsTypeToGroupName(content_type()));
-
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/1u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre("user-granted-device"));
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(GetExceptionDisplayNames(exceptions),
-                      UnorderedElementsAre(
-                          "user-granted-device", GetAllDevicesDisplayName(),
-                          GetDevicesFromGoogleDisplayName(),
-                          GetDevicesFromVendor18D2DisplayName(),
-                          GetUnknownProductDisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-      EXPECT_TRUE(ChooserExceptionContainsSiteException(
-          exceptions, "user-granted-device", kYoutubeOriginStr));
-    }
-
-    // Clear data for kYoutubeOrigin. The permission should be revoked.
-    base::ListValue args;
-    args.Append(kYoutubeOriginStr);
-    args.Append(base::Value());
-    args.Append(
-        content_settings::ContentSettingToString(CONTENT_SETTING_DEFAULT));
-
-    EXPECT_CALL(observer_,
-                OnObjectPermissionChanged({guard_type()}, content_type()));
-    EXPECT_CALL(observer_, OnPermissionRevoked(kYoutubeOrigin));
-    handler()->HandleSetOriginPermissions(args);
-    GetChooserContext(profile())->FlushScheduledSaveSettingsCalls();
-
-    // HandleSetOriginPermissions caused WebUIListenerCallbacks:
-    // * contentSettingsChooserPermissionChanged once
-    // * contentSettingsSitePermissionChanged once
-    // * contentSettingsSitePermissionChanged again for `content_type()`
-    EXPECT_EQ(3u, web_ui()->call_data().size());
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/4u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_TRUE(exceptions.empty());
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre(GetAllDevicesDisplayName(),
-                                   GetDevicesFromGoogleDisplayName(),
-                                   GetDevicesFromVendor18D2DisplayName(),
-                                   GetUnknownProductDisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-      EXPECT_FALSE(ChooserExceptionContainsSiteException(
-          exceptions, "user-granted-device", kYoutubeOriginStr));
-    }
-  }
-
-  void TestHandleSetOriginPermissionsPolicyOnly() {
-    const auto kGoogleOrigin = url::Origin::Create(kGoogleUrl);
-    const std::string kGoogleOriginStr =
-        kGoogleUrl.DeprecatedGetOriginAsURL().spec();
-
-    base::RunLoop().RunUntilIdle();
-    web_ui()->ClearTrackedCalls();
-
-    const std::string group_name(
-        site_settings::ContentSettingsTypeToGroupName(content_type()));
-
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/1u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_TRUE(exceptions.empty());
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre(GetAllDevicesDisplayName(),
-                                   GetDevicesFromGoogleDisplayName(),
-                                   GetDevicesFromVendor18D2DisplayName(),
-                                   GetUnknownProductDisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-    }
-
-    // Clear data for kGoogleOrigin.
-    base::ListValue args;
-    args.Append(kGoogleOriginStr);
-    args.Append(base::Value());
-    args.Append(
-        content_settings::ContentSettingToString(CONTENT_SETTING_DEFAULT));
-
-    EXPECT_CALL(observer_, OnObjectPermissionChanged).Times(0);
-    EXPECT_CALL(observer_, OnPermissionRevoked).Times(0);
-    handler()->HandleSetOriginPermissions(args);
-    GetChooserContext(profile())->FlushScheduledSaveSettingsCalls();
-
-    EXPECT_EQ(1u, web_ui()->call_data().size());
-    {
-      const base::ListValue& exceptions =
-          GetChooserExceptionListFromWebUiCallData(group_name,
-                                                   /*expected_total_calls=*/2u);
-      switch (content_type()) {
-        case ContentSettingsType::BLUETOOTH_CHOOSER_DATA:
-          EXPECT_TRUE(exceptions.empty());
-          break;
-        case ContentSettingsType::HID_CHOOSER_DATA:
-        case ContentSettingsType::SERIAL_CHOOSER_DATA:
-        case ContentSettingsType::USB_CHOOSER_DATA:
-          EXPECT_THAT(
-              GetExceptionDisplayNames(exceptions),
-              UnorderedElementsAre(GetAllDevicesDisplayName(),
-                                   GetDevicesFromGoogleDisplayName(),
-                                   GetDevicesFromVendor18D2DisplayName(),
-                                   GetUnknownProductDisplayName()));
-          break;
-        default:
-          NOTREACHED();
-      }
-    }
-  }
-
-  // Returns the ContentSettingsType for the chooser data (device permissions).
-  virtual ContentSettingsType content_type() = 0;
-
-  // Returns the ContentSettingsType for the guard permission.
-  virtual ContentSettingsType guard_type() = 0;
-
-  // Returns the chooser context for `profile`.
-  virtual permissions::ObjectPermissionContextBase* GetChooserContext(
-      Profile* profile) = 0;
-
-  // Sets up the chooser context.
-  virtual void SetUpChooserContext() = 0;
-
-  // Creates an incognito profile and sets up the chooser context for that
-  // profile. Tests must call DestroyIncognitoProfile before exiting.
-  virtual void SetUpOffTheRecordChooserContext() {}
-
-  // Grants permissions used by tests. There are four devices that are
-  // granted user permissions. Two (persistent-device and ephemeral-device) are
-  // covered by different policy permissions, while the third
-  // (user-granted-device) is not covered by policy at all. If the
-  // off-the-record-device is present, a user-granted permission is granted for
-  // the incognito profile.
-  virtual void SetUpUserGrantedPermissions() = 0;
-
-  // Configures policies to automatically grant device permissions.
-  virtual void SetUpPolicyGrantedPermissions() {}
-
-  // Grants device permissions for user-granted-device on `origin`.
-  virtual void SetUpUserGrantedPermissionForOrigin(
-      const url::Origin& origin) = 0;
-
-  // Create and add a device eligible for persistent permissions. The device
-  // name is "persistent-device".
-  virtual void AddPersistentDevice() = 0;
-
-  // Create and add a device ineligible for persistent permissions. The device
-  // name is "ephemeral-device".
-  virtual void AddEphemeralDevice() = 0;
-
-  // Create and add a device. The permission policies added in
-  // `SetUpPolicyGrantedPermissions` should not grant permissions for this
-  // device except for policies which affect all devices. The device name is
-  // "user-granted-device".
-  virtual void AddUserGrantedDevice() = 0;
-
-  // Create and add a device. Tests should only grant permissions for this
-  // device using the off the record profile. The device name is
-  // "off-the-record-device".
-  virtual void AddOffTheRecordDevice() = 0;
-
-  // Returns the permission object representing persistent-device granted to
-  // `origin`.
-  virtual base::Value GetPersistentDeviceValueForOrigin(
-      const url::Origin& origin) = 0;
-
-  // Returns the permission object representing user-granted-device granted to
-  // `origin`.
-  virtual base::Value GetUserGrantedDeviceValueForOrigin(
-      const url::Origin& origin) = 0;
-
-  // Returns the display name for a chooser exception that allows an origin to
-  // access any device.
-  virtual std::string GetAllDevicesDisplayName() { return {}; }
-
-  // Returns the display name for a chooser exception that allows an origin to
-  // access any device with the Google vendor ID.
-  virtual std::string GetDevicesFromGoogleDisplayName() { return {}; }
-
-  // Returns the display name for a chooser exception that allows an origin to
-  // access any device from vendor 0x18D2.
-  virtual std::string GetDevicesFromVendor18D2DisplayName() { return {}; }
-
-  // Returns the display name for a chooser exception that allows an origin to
-  // access a specific device by its vendor and product IDs.
-  virtual std::string GetUnknownProductDisplayName() { return {}; }
-
-  permissions::MockPermissionObserver observer_;
-};
-
-class SiteSettingsHandlerBluetoothTest
-    : public SiteSettingsHandlerChooserExceptionTest {
- protected:
-  SiteSettingsHandlerBluetoothTest()
-      : SiteSettingsHandlerChooserExceptionTest() {
-    feature_list_.InitAndEnableFeature(
-        features::kWebBluetoothNewPermissionsBackend);
-  }
-
-  permissions::ObjectPermissionContextBase* GetChooserContext(
-      Profile* profile) override {
-    return BluetoothChooserContextFactory::GetForProfile(profile);
-  }
-
-  void SetUpChooserContext() override {
-    adapter_ = base::MakeRefCounted<NiceMock<device::MockBluetoothAdapter>>();
-    EXPECT_CALL(*adapter_, IsPresent).WillRepeatedly(Return(true));
-    EXPECT_CALL(*adapter_, IsPowered).WillRepeatedly(Return(true));
-    device::BluetoothAdapterFactory::SetAdapterForTesting(adapter_);
-    base::RunLoop().RunUntilIdle();
-  }
-
-  void SetUpOffTheRecordChooserContext() override {
-    CreateIncognitoProfile();
-    GetChooserContext(incognito_profile())->AddObserver(&observer_);
-  }
-
-  void AddPersistentDevice() override {
-    persistent_device_ =
-        std::make_unique<NiceMock<device::MockBluetoothDevice>>(
-            adapter_.get(), /*bluetooth_class=*/0, /*name=*/"persistent-device",
-            /*address=*/"1", /*paired=*/false, /*connected=*/false);
-  }
-
-  void AddEphemeralDevice() override {
-    ephemeral_device_ = std::make_unique<NiceMock<device::MockBluetoothDevice>>(
-        adapter_.get(), /*bluetooth_class=*/0, /*name=*/"ephemeral-device",
-        /*address=*/"2", /*paired=*/false, /*connected=*/false);
-  }
-
-  void AddUserGrantedDevice() override {
-    user_granted_device_ =
-        std::make_unique<NiceMock<device::MockBluetoothDevice>>(
-            adapter_.get(), /*bluetooth_class=*/0,
-            /*name=*/"user-granted-device", /*address=*/"3", /*paired=*/false,
-            /*connected=*/false);
-  }
-
-  void AddOffTheRecordDevice() override {
-    off_the_record_device_ =
-        std::make_unique<NiceMock<device::MockBluetoothDevice>>(
-            adapter_.get(), /*bluetooth_class=*/0,
-            /*name=*/"off-the-record-device", /*address=*/"4", /*paired=*/false,
-            /*connected=*/false);
-  }
-
-  void SetUpUserGrantedPermissions() override {
-    const auto kAndroidOrigin = url::Origin::Create(kAndroidUrl);
-    const auto kChromiumOrigin = url::Origin::Create(kChromiumUrl);
-    const auto kGoogleOrigin = url::Origin::Create(kGoogleUrl);
-    const auto kWebUIOrigin = url::Origin::Create(kWebUIUrl);
-
-    auto options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
-    options->accept_all_devices = true;
-    {
-      base::RunLoop loop;
-      auto barrier_closure = base::BarrierClosure(5, loop.QuitClosure());
-      auto* bluetooth_chooser_context =
-          BluetoothChooserContextFactory::GetForProfile(profile());
-      EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                                 {ContentSettingsType::BLUETOOTH_GUARD},
-                                 ContentSettingsType::BLUETOOTH_CHOOSER_DATA))
-          .Times(5)
-          .WillRepeatedly(RunClosure(barrier_closure));
-      bluetooth_chooser_context->GrantServiceAccessPermission(
-          kChromiumOrigin, persistent_device_.get(), options.get());
-      bluetooth_chooser_context->GrantServiceAccessPermission(
-          kGoogleOrigin, persistent_device_.get(), options.get());
-      bluetooth_chooser_context->GrantServiceAccessPermission(
-          kWebUIOrigin, persistent_device_.get(), options.get());
-      bluetooth_chooser_context->GrantServiceAccessPermission(
-          kAndroidOrigin, ephemeral_device_.get(), options.get());
-      bluetooth_chooser_context->GrantServiceAccessPermission(
-          kAndroidOrigin, user_granted_device_.get(), options.get());
-      loop.Run();
-    }
-
-    if (off_the_record_device_) {
-      base::RunLoop loop;
-      EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                                 {ContentSettingsType::BLUETOOTH_GUARD},
-                                 ContentSettingsType::BLUETOOTH_CHOOSER_DATA))
-          .WillOnce(RunClosure(loop.QuitClosure()));
-      BluetoothChooserContextFactory::GetForProfile(incognito_profile())
-          ->GrantServiceAccessPermission(
-              kChromiumOrigin, off_the_record_device_.get(), options.get());
-      loop.Run();
-    }
-  }
-
-  void SetUpUserGrantedPermissionForOrigin(const url::Origin& origin) override {
-    auto* bluetooth_chooser_context =
-        BluetoothChooserContextFactory::GetForProfile(profile());
-    base::RunLoop loop;
-    EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                               {ContentSettingsType::BLUETOOTH_GUARD},
-                               ContentSettingsType::BLUETOOTH_CHOOSER_DATA))
-        .WillOnce(RunClosure(loop.QuitClosure()));
-    auto options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
-    options->accept_all_devices = true;
-    bluetooth_chooser_context->GrantServiceAccessPermission(
-        origin, user_granted_device_.get(), options.get());
-    loop.Run();
-  }
-
-  base::Value GetPersistentDeviceValueForOrigin(
-      const url::Origin& origin) override {
-    auto options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
-    options->accept_all_devices = true;
-    auto device_id =
-        BluetoothChooserContextFactory::GetForProfile(profile())
-            ->GetWebBluetoothDeviceId(origin, persistent_device_->GetAddress());
-    return base::Value(permissions::BluetoothChooserContext::DeviceInfoToValue(
-        persistent_device_.get(), options.get(), device_id));
-  }
-
-  base::Value GetUserGrantedDeviceValueForOrigin(
-      const url::Origin& origin) override {
-    auto options = blink::mojom::WebBluetoothRequestDeviceOptions::New();
-    options->accept_all_devices = true;
-    auto device_id = BluetoothChooserContextFactory::GetForProfile(profile())
-                         ->GetWebBluetoothDeviceId(
-                             origin, user_granted_device_->GetAddress());
-    return base::Value(permissions::BluetoothChooserContext::DeviceInfoToValue(
-        user_granted_device_.get(), options.get(), device_id));
-  }
-
-  ContentSettingsType content_type() override {
-    return ContentSettingsType::BLUETOOTH_CHOOSER_DATA;
-  }
-
-  ContentSettingsType guard_type() override {
-    return ContentSettingsType::BLUETOOTH_GUARD;
-  }
-
-  base::test::ScopedFeatureList feature_list_;
-  scoped_refptr<NiceMock<device::MockBluetoothAdapter>> adapter_;
-  std::unique_ptr<NiceMock<device::MockBluetoothDevice>> ephemeral_device_;
-  std::unique_ptr<NiceMock<device::MockBluetoothDevice>> off_the_record_device_;
-  std::unique_ptr<NiceMock<device::MockBluetoothDevice>> persistent_device_;
-  std::unique_ptr<NiceMock<device::MockBluetoothDevice>> user_granted_device_;
-};
-
-TEST_F(SiteSettingsHandlerBluetoothTest, HandleGetChooserExceptionList) {
-  TestHandleGetChooserExceptionList();
-}
-
-TEST_F(SiteSettingsHandlerBluetoothTest,
-       HandleGetChooserExceptionListForOffTheRecord) {
-  TestHandleGetChooserExceptionListForOffTheRecord();
-}
-
-TEST_F(SiteSettingsHandlerBluetoothTest, HandleResetChooserExceptionForSite) {
-  TestHandleResetChooserExceptionForSite();
-}
-
-TEST_F(SiteSettingsHandlerBluetoothTest, HandleSetOriginPermissions) {
-  TestHandleSetOriginPermissions();
-}
-
-TEST_F(SiteSettingsHandlerBluetoothTest, HandleSetOriginPermissionsPolicyOnly) {
-  TestHandleSetOriginPermissionsPolicyOnly();
-}
-
-class SiteSettingsHandlerHidTest
-    : public SiteSettingsHandlerChooserExceptionTest {
- protected:
-  void SetUpChooserContext() override {
-    mojo::PendingRemote<device::mojom::HidManager> hid_manager;
-    hid_manager_.AddReceiver(hid_manager.InitWithNewPipeAndPassReceiver());
-    HidChooserContext* hid_chooser_context =
-        HidChooserContextFactory::GetForProfile(profile());
-    TestFuture<std::vector<device::mojom::HidDeviceInfoPtr>> get_devices_future;
-    hid_chooser_context->SetHidManagerForTesting(
-        std::move(hid_manager), get_devices_future.GetCallback());
-    EXPECT_TRUE(get_devices_future.Wait());
-  }
-
-  void SetUpPolicyGrantedPermissions() override {
-    auto* local_state = TestingBrowserProcess::GetGlobal()->local_state();
-    ASSERT_TRUE(local_state);
-    local_state->Set(prefs::kManagedWebHidAllowDevicesForUrls, ParseJson(R"(
-        [
-          {
-            "devices": [{ "vendor_id": 6353, "product_id": 5678 }],
-            "urls": ["https://chromium.org"]
-          }, {
-            "devices": [{ "vendor_id": 6353 }],
-            "urls": ["https://android.com"]
-          }, {
-            "devices": [{ "vendor_id": 6354 }],
-            "urls": ["https://android.com"]
-          }
-        ])"));
-    local_state->Set(prefs::kManagedWebHidAllowAllDevicesForUrls,
-                     ParseJson(R"([ "https://google.com" ])"));
-  }
-
-  void SetUpOffTheRecordChooserContext() override {
-    CreateIncognitoProfile();
-    mojo::PendingRemote<device::mojom::HidManager> hid_manager;
-    hid_manager_.AddReceiver(hid_manager.InitWithNewPipeAndPassReceiver());
-    HidChooserContext* hid_chooser_context =
-        HidChooserContextFactory::GetForProfile(incognito_profile());
-    TestFuture<std::vector<device::mojom::HidDeviceInfoPtr>> get_devices_future;
-    hid_chooser_context->SetHidManagerForTesting(
-        std::move(hid_manager), get_devices_future.GetCallback());
-    EXPECT_TRUE(get_devices_future.Wait());
-    GetChooserContext(incognito_profile())->AddObserver(&observer_);
-  }
-
-  void AddPersistentDevice() override {
-    persistent_device_ = hid_manager_.CreateAndAddDevice(
-        /*physical_device_id=*/"1", /*vendor_id=*/6353, /*product_id=*/5678,
-        /*product_name=*/"persistent-device", /*serial_number=*/"123ABC",
-        device::mojom::HidBusType::kHIDBusTypeUSB);
-  }
-
-  void AddEphemeralDevice() override {
-    ephemeral_device_ = hid_manager_.CreateAndAddDevice(
-        /*physical_device_id=*/"2", /*vendor_id=*/6354, /*product_id=*/0,
-        /*product_name=*/"ephemeral-device", /*serial_number=*/"",
-        device::mojom::HidBusType::kHIDBusTypeUSB);
-  }
-
-  void AddUserGrantedDevice() override {
-    user_granted_device_ = hid_manager_.CreateAndAddDevice(
-        /*physical_device_id=*/"3", /*vendor_id=*/6355, /*product_id=*/0,
-        /*product_name=*/"user-granted-device", /*serial_number=*/"789XYZ",
-        device::mojom::HidBusType::kHIDBusTypeUSB);
-  }
-
-  void AddOffTheRecordDevice() override {
-    off_the_record_device_ = hid_manager_.CreateAndAddDevice(
-        /*physical_device_id=*/"4", /*vendor_id=*/6353,
-        /*product_id=*/8765, /*product_name=*/"off-the-record-device",
-        /*serial_number=*/"A9B8C7", device::mojom::HidBusType::kHIDBusTypeUSB);
-  }
-
-  void SetUpUserGrantedPermissions() override {
-    const auto kAndroidOrigin = url::Origin::Create(kAndroidUrl);
-    const auto kChromiumOrigin = url::Origin::Create(kChromiumUrl);
-    const auto kGoogleOrigin = url::Origin::Create(kGoogleUrl);
-    const auto kWebUIOrigin = url::Origin::Create(kWebUIUrl);
-
-    // Add the user granted permissions for testing.
-    // These two persistent device permissions should be lumped together
-    // with the policy permissions, since they apply to the same device and
-    // URL.
-    {
-      base::RunLoop loop;
-      auto barrier_closure = base::BarrierClosure(5, loop.QuitClosure());
-      EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                                 {ContentSettingsType::HID_GUARD},
-                                 ContentSettingsType::HID_CHOOSER_DATA))
-          .Times(5)
-          .WillRepeatedly(RunClosure(barrier_closure));
-      auto* hid_chooser_context =
-          HidChooserContextFactory::GetForProfile(profile());
-      hid_chooser_context->GrantDevicePermission(kChromiumOrigin,
-                                                 *persistent_device_);
-      hid_chooser_context->GrantDevicePermission(kGoogleOrigin,
-                                                 *persistent_device_);
-      hid_chooser_context->GrantDevicePermission(kWebUIOrigin,
-                                                 *persistent_device_);
-      hid_chooser_context->GrantDevicePermission(kAndroidOrigin,
-                                                 *ephemeral_device_);
-      hid_chooser_context->GrantDevicePermission(kAndroidOrigin,
-                                                 *user_granted_device_);
-      loop.Run();
-    }
-
-    if (off_the_record_device_) {
-      base::RunLoop loop;
-      EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                                 {ContentSettingsType::HID_GUARD},
-                                 ContentSettingsType::HID_CHOOSER_DATA))
-          .WillOnce(RunClosure(loop.QuitClosure()));
-      HidChooserContextFactory::GetForProfile(incognito_profile())
-          ->GrantDevicePermission(kChromiumOrigin, *off_the_record_device_);
-      loop.Run();
-    }
-  }
-
-  void SetUpUserGrantedPermissionForOrigin(const url::Origin& origin) override {
-    auto* hid_chooser_context =
-        HidChooserContextFactory::GetForProfile(profile());
-    base::RunLoop loop;
-    EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                               {ContentSettingsType::HID_GUARD},
-                               ContentSettingsType::HID_CHOOSER_DATA))
-        .WillOnce(RunClosure(loop.QuitClosure()));
-    hid_chooser_context->GrantDevicePermission(origin, *user_granted_device_);
-    loop.Run();
-  }
-
-  base::Value GetPersistentDeviceValueForOrigin(
-      const url::Origin& origin) override {
-    return base::Value(
-        HidChooserContext::DeviceInfoToValue(*persistent_device_));
-  }
-
-  base::Value GetUserGrantedDeviceValueForOrigin(
-      const url::Origin& origin) override {
-    return base::Value(
-        HidChooserContext::DeviceInfoToValue(*user_granted_device_));
-  }
-
-  std::string GetAllDevicesDisplayName() override { return "Any HID device"; }
-
-  std::string GetDevicesFromGoogleDisplayName() override {
-    return "HID devices from vendor 18D1";
-  }
-
-  std::string GetDevicesFromVendor18D2DisplayName() override {
-    return "HID devices from vendor 18D2";
-  }
-
-  std::string GetUnknownProductDisplayName() override {
-    return "HID device (18D1:162E)";
-  }
-
-  permissions::ObjectPermissionContextBase* GetChooserContext(
-      Profile* profile) override {
-    return HidChooserContextFactory::GetForProfile(profile);
-  }
-
-  ContentSettingsType content_type() override {
-    return ContentSettingsType::HID_CHOOSER_DATA;
-  }
-
-  ContentSettingsType guard_type() override {
-    return ContentSettingsType::HID_GUARD;
-  }
-
-  device::FakeHidManager hid_manager_;
-  device::mojom::HidDeviceInfoPtr ephemeral_device_;
-  device::mojom::HidDeviceInfoPtr off_the_record_device_;
-  device::mojom::HidDeviceInfoPtr persistent_device_;
-  device::mojom::HidDeviceInfoPtr user_granted_device_;
-};
-
-TEST_F(SiteSettingsHandlerHidTest, HandleGetChooserExceptionList) {
-  TestHandleGetChooserExceptionList();
-}
-
-TEST_F(SiteSettingsHandlerHidTest,
-       HandleGetChooserExceptionListForOffTheRecord) {
-  TestHandleGetChooserExceptionListForOffTheRecord();
-}
-
-TEST_F(SiteSettingsHandlerHidTest, HandleResetChooserExceptionForSite) {
-  TestHandleResetChooserExceptionForSite();
-}
-
-TEST_F(SiteSettingsHandlerHidTest, HandleSetOriginPermissions) {
-  TestHandleSetOriginPermissions();
-}
-
-TEST_F(SiteSettingsHandlerHidTest, HandleSetOriginPermissionsPolicyOnly) {
-  TestHandleSetOriginPermissionsPolicyOnly();
-}
-
-class SiteSettingsHandlerSerialTest
-    : public SiteSettingsHandlerChooserExceptionTest {
- protected:
-  void SetUpChooserContext() override {
-    mojo::PendingRemote<device::mojom::SerialPortManager> serial_port_manager;
-    serial_port_manager_.AddReceiver(
-        serial_port_manager.InitWithNewPipeAndPassReceiver());
-    SerialChooserContext* serial_chooser_context =
-        SerialChooserContextFactory::GetForProfile(profile());
-    serial_chooser_context->SetPortManagerForTesting(
-        std::move(serial_port_manager));
-    base::RunLoop().RunUntilIdle();
-  }
-
-  void SetUpPolicyGrantedPermissions() override {
-    auto* local_state = TestingBrowserProcess::GetGlobal()->local_state();
-    ASSERT_TRUE(local_state);
-    local_state->Set(prefs::kManagedSerialAllowUsbDevicesForUrls, ParseJson(R"(
-        [
-          {
-            "devices": [{ "vendor_id": 6353, "product_id": 5678 }],
-            "urls": ["https://chromium.org"]
-          }, {
-            "devices": [{ "vendor_id": 6353 }],
-            "urls": ["https://android.com"]
-          }, {
-            "devices": [{ "vendor_id": 6354 }],
-            "urls": ["https://android.com"]
-          }
-        ])"));
-    local_state->Set(prefs::kManagedSerialAllowAllPortsForUrls,
-                     ParseJson(R"([ "https://google.com" ])"));
-  }
-
-  void SetUpOffTheRecordChooserContext() override {
-    CreateIncognitoProfile();
-    mojo::PendingRemote<device::mojom::SerialPortManager> serial_port_manager;
-    serial_port_manager_.AddReceiver(
-        serial_port_manager.InitWithNewPipeAndPassReceiver());
-    SerialChooserContext* serial_chooser_context =
-        SerialChooserContextFactory::GetForProfile(incognito_profile());
-    serial_chooser_context->SetPortManagerForTesting(
-        std::move(serial_port_manager));
-    base::RunLoop().RunUntilIdle();
-    GetChooserContext(incognito_profile())->AddObserver(&observer_);
-  }
-
-  void AddPersistentDevice() override {
-    persistent_port_ = device::mojom::SerialPortInfo::New();
-    persistent_port_->token = base::UnguessableToken::Create();
-    persistent_port_->display_name = "persistent-device";
-#if BUILDFLAG(IS_WIN)
-    persistent_port_->device_instance_id = "1";
-#else
-    persistent_port_->has_vendor_id = true;
-    persistent_port_->vendor_id = 6353;
-    persistent_port_->has_product_id = true;
-    persistent_port_->product_id = 5678;
-    persistent_port_->serial_number = "123ABC";
-#if BUILDFLAG(IS_MAC)
-    persistent_port_->usb_driver_name = "AppleUSBCDC";
-#endif
-#endif  // BUILDFLAG(IS_WIN)
-    serial_port_manager_.AddPort(persistent_port_.Clone());
-  }
-
-  void AddEphemeralDevice() override {
-    ephemeral_port_ = device::mojom::SerialPortInfo::New();
-    ephemeral_port_->token = base::UnguessableToken::Create();
-    ephemeral_port_->display_name = "ephemeral-device";
-#if BUILDFLAG(IS_WIN)
-    ephemeral_port_->device_instance_id = "2";
-#else
-    ephemeral_port_->has_vendor_id = true;
-    ephemeral_port_->vendor_id = 6354;
-    ephemeral_port_->has_product_id = true;
-    ephemeral_port_->product_id = 0;
-#if BUILDFLAG(IS_MAC)
-    ephemeral_port_->usb_driver_name = "AppleUSBCDC";
-#endif
-#endif  // BUILDFLAG(IS_WIN)
-    serial_port_manager_.AddPort(ephemeral_port_.Clone());
-  }
-
-  void AddUserGrantedDevice() override {
-    user_granted_port_ = device::mojom::SerialPortInfo::New();
-    user_granted_port_->token = base::UnguessableToken::Create();
-    user_granted_port_->display_name = "user-granted-device";
-#if BUILDFLAG(IS_WIN)
-    user_granted_port_->device_instance_id = "3";
-#else
-    user_granted_port_->has_vendor_id = true;
-    user_granted_port_->vendor_id = 6355;
-    user_granted_port_->has_product_id = true;
-    user_granted_port_->product_id = 0;
-    user_granted_port_->serial_number = "789XYZ";
-#if BUILDFLAG(IS_MAC)
-    user_granted_port_->usb_driver_name = "AppleUSBCDC";
-#endif
-#endif  // BUILDFLAG(IS_WIN)
-    serial_port_manager_.AddPort(user_granted_port_.Clone());
-  }
-
-  void AddOffTheRecordDevice() override {
-    off_the_record_port_ = device::mojom::SerialPortInfo::New();
-    off_the_record_port_->token = base::UnguessableToken::Create();
-    off_the_record_port_->display_name = "off-the-record-device";
-#if BUILDFLAG(IS_WIN)
-    off_the_record_port_->device_instance_id = "4";
-#else
-    off_the_record_port_->has_vendor_id = true;
-    off_the_record_port_->vendor_id = 6353;
-    off_the_record_port_->has_product_id = true;
-    off_the_record_port_->product_id = 8765;
-    off_the_record_port_->serial_number = "A9B8C7";
-#if BUILDFLAG(IS_MAC)
-    off_the_record_port_->usb_driver_name = "AppleUSBCDC";
-#endif
-#endif  // BUILDFLAG(IS_WIN)
-    serial_port_manager_.AddPort(off_the_record_port_.Clone());
-  }
-
-  void SetUpUserGrantedPermissions() override {
-    const auto kAndroidOrigin = url::Origin::Create(kAndroidUrl);
-    const auto kChromiumOrigin = url::Origin::Create(kChromiumUrl);
-    const auto kGoogleOrigin = url::Origin::Create(kGoogleUrl);
-    const auto kWebUIOrigin = url::Origin::Create(kWebUIUrl);
-
-    // Add the user granted permissions for testing.
-    // These two persistent device permissions should be lumped together
-    // with the policy permissions, since they apply to the same device and
-    // URL.
-    {
-      base::RunLoop loop;
-      auto barrier_closure = base::BarrierClosure(5, loop.QuitClosure());
-      EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                                 {ContentSettingsType::SERIAL_GUARD},
-                                 ContentSettingsType::SERIAL_CHOOSER_DATA))
-          .Times(5)
-          .WillRepeatedly(RunClosure(barrier_closure));
-      auto* serial_chooser_context =
-          SerialChooserContextFactory::GetForProfile(profile());
-      serial_chooser_context->GrantPortPermission(kChromiumOrigin,
-                                                  *persistent_port_);
-      serial_chooser_context->GrantPortPermission(kGoogleOrigin,
-                                                  *persistent_port_);
-      serial_chooser_context->GrantPortPermission(kWebUIOrigin,
-                                                  *persistent_port_);
-      serial_chooser_context->GrantPortPermission(kAndroidOrigin,
-                                                  *ephemeral_port_);
-      serial_chooser_context->GrantPortPermission(kAndroidOrigin,
-                                                  *user_granted_port_);
-      loop.Run();
-    }
-
-    if (off_the_record_port_) {
-      base::RunLoop loop;
-      EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                                 {ContentSettingsType::SERIAL_GUARD},
-                                 ContentSettingsType::SERIAL_CHOOSER_DATA))
-          .WillOnce(RunClosure(loop.QuitClosure()));
-      SerialChooserContextFactory::GetForProfile(incognito_profile())
-          ->GrantPortPermission(kChromiumOrigin, *off_the_record_port_);
-      loop.Run();
-    }
-  }
-
-  void SetUpUserGrantedPermissionForOrigin(const url::Origin& origin) override {
-    auto* serial_chooser_context =
-        SerialChooserContextFactory::GetForProfile(profile());
-    base::RunLoop loop;
-    EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                               {ContentSettingsType::SERIAL_GUARD},
-                               ContentSettingsType::SERIAL_CHOOSER_DATA))
-        .WillOnce(RunClosure(loop.QuitClosure()));
-    serial_chooser_context->GrantPortPermission(origin, *user_granted_port_);
-    loop.Run();
-  }
-
-  base::Value GetPersistentDeviceValueForOrigin(
-      const url::Origin& origin) override {
-    return base::Value(
-        SerialChooserContext::PortInfoToValue(*persistent_port_));
-  }
-
-  base::Value GetUserGrantedDeviceValueForOrigin(
-      const url::Origin& origin) override {
-    return base::Value(
-        SerialChooserContext::PortInfoToValue(*user_granted_port_));
-  }
-
-  std::string GetAllDevicesDisplayName() override { return "Any serial port"; }
-
-  std::string GetDevicesFromGoogleDisplayName() override {
-    return "USB devices from Google Inc.";
-  }
-
-  std::string GetDevicesFromVendor18D2DisplayName() override {
-    return "USB devices from vendor 18D2";
-  }
-
-  std::string GetUnknownProductDisplayName() override {
-    return "USB device from Google Inc. (product 162E)";
-  }
-
-  permissions::ObjectPermissionContextBase* GetChooserContext(
-      Profile* profile) override {
-    return SerialChooserContextFactory::GetForProfile(profile);
-  }
-
-  ContentSettingsType content_type() override {
-    return ContentSettingsType::SERIAL_CHOOSER_DATA;
-  }
-
-  ContentSettingsType guard_type() override {
-    return ContentSettingsType::SERIAL_GUARD;
-  }
-
-  device::FakeSerialPortManager serial_port_manager_;
-  device::mojom::SerialPortInfoPtr ephemeral_port_;
-  device::mojom::SerialPortInfoPtr off_the_record_port_;
-  device::mojom::SerialPortInfoPtr persistent_port_;
-  device::mojom::SerialPortInfoPtr user_granted_port_;
-};
-
-TEST_F(SiteSettingsHandlerSerialTest, HandleGetChooserExceptionList) {
-  TestHandleGetChooserExceptionList();
-}
-
-TEST_F(SiteSettingsHandlerSerialTest,
-       HandleGetChooserExceptionListForOffTheRecord) {
-  TestHandleGetChooserExceptionListForOffTheRecord();
-}
-
-TEST_F(SiteSettingsHandlerSerialTest, HandleResetChooserExceptionForSite) {
-  TestHandleResetChooserExceptionForSite();
-}
-
-TEST_F(SiteSettingsHandlerSerialTest, HandleSetOriginPermissions) {
-  TestHandleSetOriginPermissions();
-}
-
-TEST_F(SiteSettingsHandlerSerialTest, HandleSetOriginPermissionsPolicyOnly) {
-  TestHandleSetOriginPermissionsPolicyOnly();
-}
-
-class SiteSettingsHandlerUsbTest
-    : public SiteSettingsHandlerChooserExceptionTest {
- protected:
-  void SetUpChooserContext() override {
-    mojo::PendingRemote<device::mojom::UsbDeviceManager> device_manager;
-    usb_device_manager_.AddReceiver(
-        device_manager.InitWithNewPipeAndPassReceiver());
-    UsbChooserContext* usb_chooser_context =
-        UsbChooserContextFactory::GetForProfile(profile());
-    usb_chooser_context->SetDeviceManagerForTesting(std::move(device_manager));
-    TestFuture<std::vector<device::mojom::UsbDeviceInfoPtr>> get_devices_future;
-    usb_chooser_context->GetDevices(get_devices_future.GetCallback());
-    EXPECT_TRUE(get_devices_future.Wait());
-  }
-
-  void SetUpPolicyGrantedPermissions() override {
-    profile()->GetPrefs()->Set(prefs::kManagedWebUsbAllowDevicesForUrls,
-                               ParseJson(R"(
-        [
-          {
-            "devices": [{ "vendor_id": 6353, "product_id": 5678 }],
-            "urls": ["https://chromium.org"]
-          }, {
-            "devices": [{ "vendor_id": 6353 }],
-            "urls": ["https://google.com,https://android.com"]
-          }, {
-            "devices": [{ "vendor_id": 6354 }],
-            "urls": ["https://android.com,"]
-          }, {
-            "devices": [{}],
-            "urls": ["https://google.com,https://google.com"]
-          }
-        ])"));
-  }
-
-  void SetUpOffTheRecordChooserContext() override {
-    CreateIncognitoProfile();
-    mojo::PendingRemote<device::mojom::UsbDeviceManager> device_manager;
-    usb_device_manager_.AddReceiver(
-        device_manager.InitWithNewPipeAndPassReceiver());
-    UsbChooserContext* usb_chooser_context =
-        UsbChooserContextFactory::GetForProfile(incognito_profile());
-    usb_chooser_context->SetDeviceManagerForTesting(std::move(device_manager));
-    TestFuture<std::vector<device::mojom::UsbDeviceInfoPtr>> get_devices_future;
-    usb_chooser_context->GetDevices(get_devices_future.GetCallback());
-    EXPECT_TRUE(get_devices_future.Wait());
-    GetChooserContext(incognito_profile())->AddObserver(&observer_);
-  }
-
-  void AddPersistentDevice() override {
-    persistent_device_ = usb_device_manager_.CreateAndAddDevice(
-        /*vendor_id=*/6353, /*product_id=*/5678,
-        /*manufacturer_string=*/"Google",
-        /*product_string=*/"persistent-device", /*serial_number=*/"123ABC");
-  }
-
-  void AddEphemeralDevice() override {
-    ephemeral_device_ = usb_device_manager_.CreateAndAddDevice(
-        /*vendor_id=*/6354, /*product_id=*/0,
-        /*manufacturer_string=*/"Google",
-        /*product_string=*/"ephemeral-device", /*serial_number=*/"");
-  }
-
-  void AddUserGrantedDevice() override {
-    user_granted_device_ = usb_device_manager_.CreateAndAddDevice(
-        /*vendor_id=*/6355, /*product_id=*/0,
-        /*manufacturer_string=*/"Google",
-        /*product_string=*/"user-granted-device",
-        /*serial_number=*/"789XYZ");
-  }
-
-  void AddOffTheRecordDevice() override {
-    off_the_record_device_ = usb_device_manager_.CreateAndAddDevice(
-        /*vendor_id=*/6353, /*product_id=*/8765,
-        /*manufacturer_string=*/"Google",
-        /*product_string=*/"off-the-record-device",
-        /*serial_number=*/"A9B8C7");
-  }
-
-  void SetUpUserGrantedPermissions() override {
-    const auto kAndroidOrigin = url::Origin::Create(kAndroidUrl);
-    const auto kChromiumOrigin = url::Origin::Create(kChromiumUrl);
-    const auto kGoogleOrigin = url::Origin::Create(kGoogleUrl);
-    const auto kWebUIOrigin = url::Origin::Create(kWebUIUrl);
-
-    // Add the user granted permissions for testing.
-    // These two persistent device permissions should be lumped together
-    // with the policy permissions, since they apply to the same device and
-    // URL.
-    {
-      base::RunLoop loop;
-      auto barrier_closure = base::BarrierClosure(5, loop.QuitClosure());
-      EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                                 {ContentSettingsType::USB_GUARD},
-                                 ContentSettingsType::USB_CHOOSER_DATA))
-          .Times(5)
-          .WillRepeatedly(RunClosure(barrier_closure));
-      auto* usb_chooser_context =
-          UsbChooserContextFactory::GetForProfile(profile());
-      usb_chooser_context->GrantDevicePermission(kChromiumOrigin,
-                                                 *persistent_device_);
-      usb_chooser_context->GrantDevicePermission(kGoogleOrigin,
-                                                 *persistent_device_);
-      usb_chooser_context->GrantDevicePermission(kWebUIOrigin,
-                                                 *persistent_device_);
-      usb_chooser_context->GrantDevicePermission(kAndroidOrigin,
-                                                 *ephemeral_device_);
-      usb_chooser_context->GrantDevicePermission(kAndroidOrigin,
-                                                 *user_granted_device_);
-      loop.Run();
-    }
-
-    if (off_the_record_device_) {
-      base::RunLoop loop;
-      EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                                 {ContentSettingsType::USB_GUARD},
-                                 ContentSettingsType::USB_CHOOSER_DATA))
-          .WillOnce(RunClosure(loop.QuitClosure()));
-      UsbChooserContextFactory::GetForProfile(incognito_profile())
-          ->GrantDevicePermission(kChromiumOrigin, *off_the_record_device_);
-      loop.Run();
-    }
-  }
-
-  void SetUpUserGrantedPermissionForOrigin(const url::Origin& origin) override {
-    auto* usb_chooser_context =
-        UsbChooserContextFactory::GetForProfile(profile());
-    base::RunLoop loop;
-    EXPECT_CALL(observer_, OnObjectPermissionChanged(
-                               {ContentSettingsType::USB_GUARD},
-                               ContentSettingsType::USB_CHOOSER_DATA))
-        .WillOnce(RunClosure(loop.QuitClosure()));
-    usb_chooser_context->GrantDevicePermission(origin, *user_granted_device_);
-    loop.Run();
-  }
-
-  base::Value GetPersistentDeviceValueForOrigin(
-      const url::Origin& origin) override {
-    return base::Value(
-        UsbChooserContext::DeviceInfoToValue(*persistent_device_));
-  }
-
-  base::Value GetUserGrantedDeviceValueForOrigin(
-      const url::Origin& origin) override {
-    return base::Value(
-        UsbChooserContext::DeviceInfoToValue(*user_granted_device_));
-  }
-
-  std::string GetAllDevicesDisplayName() override {
-    return "Devices from any vendor";
-  }
-
-  std::string GetDevicesFromGoogleDisplayName() override {
-    return "Devices from Google Inc.";
-  }
-
-  std::string GetDevicesFromVendor18D2DisplayName() override {
-    return "Devices from vendor 0x18D2";
-  }
-
-  std::string GetUnknownProductDisplayName() override {
-    return "Unknown product 0x162E from Google Inc.";
-  }
-
-  permissions::ObjectPermissionContextBase* GetChooserContext(
-      Profile* profile) override {
-    return UsbChooserContextFactory::GetForProfile(profile);
-  }
-
-  ContentSettingsType content_type() override {
-    return ContentSettingsType::USB_CHOOSER_DATA;
-  }
-
-  ContentSettingsType guard_type() override {
-    return ContentSettingsType::USB_GUARD;
-  }
-
-  device::FakeUsbDeviceManager usb_device_manager_;
-  device::mojom::UsbDeviceInfoPtr ephemeral_device_;
-  device::mojom::UsbDeviceInfoPtr off_the_record_device_;
-  device::mojom::UsbDeviceInfoPtr persistent_device_;
-  device::mojom::UsbDeviceInfoPtr user_granted_device_;
-};
-
-TEST_F(SiteSettingsHandlerUsbTest, HandleGetChooserExceptionList) {
-  TestHandleGetChooserExceptionList();
-}
-
-TEST_F(SiteSettingsHandlerUsbTest,
-       HandleGetChooserExceptionListForOffTheRecord) {
-  TestHandleGetChooserExceptionListForOffTheRecord();
-}
-
-TEST_F(SiteSettingsHandlerUsbTest, HandleResetChooserExceptionForSite) {
-  TestHandleResetChooserExceptionForSite();
-}
-
-TEST_F(SiteSettingsHandlerUsbTest, HandleSetOriginPermissions) {
-  TestHandleSetOriginPermissions();
-}
-
-TEST_F(SiteSettingsHandlerUsbTest, HandleSetOriginPermissionsPolicyOnly) {
-  TestHandleSetOriginPermissionsPolicyOnly();
-}
-
 TEST_F(SiteSettingsHandlerTest, HandleClearSiteGroupDataAndCookies) {
   SetupModel();
   std::vector<browsing_data_model_test_util::BrowsingDataEntry>
@@ -6263,45 +4337,6 @@ TEST_F(SiteSettingsHandlerTest, HandleClearSiteGroupDataAndCookies) {
   EXPECT_EQ(0U, storage_and_cookie_list.size());
 }
 
-#if BUILDFLAG(IS_WIN)
-TEST_F(SiteSettingsHandlerTest, ClearSiteSpecificMediaLicenses) {
-  SetupModel();
-  PrefService* user_prefs = profile()->GetPrefs();
-
-  // In the beginning, there should be nothing stored in the origin data.
-  ASSERT_EQ(0u, user_prefs->GetDict(prefs::kMediaCdmOriginData).size());
-
-  auto entry_google = base::DictValue().Set(
-      "https://www.google.com/",
-      base::UnguessableTokenToValue(base::UnguessableToken::Create()));
-
-  base::DictValue entry_example;
-  entry_example.Set(
-      "https://www.example.com/",
-      base::UnguessableTokenToValue(base::UnguessableToken::Create()));
-
-  {
-    ScopedDictPrefUpdate update(user_prefs, prefs::kMediaCdmOriginData);
-
-    base::DictValue& dict = update.Get();
-    dict.Set("https://www.google.com/", std::move(entry_google));
-    dict.Set("https://www.example.com/", std::move(entry_example));
-  }
-  // The code above adds origin data for both google and example.com
-  EXPECT_EQ(2u, user_prefs->GetDict(prefs::kMediaCdmOriginData).size());
-
-  base::ListValue args;
-  args = base::ListValue();
-  args.Append("https://www.google.com/");
-  handler()->HandleClearUnpartitionedUsage(args);
-
-  // The code clears the origin data for just google.com, so there should still
-  // be the origin data for example.com left.
-  EXPECT_EQ(1u, user_prefs->GetDict(prefs::kMediaCdmOriginData).size());
-  EXPECT_TRUE(user_prefs->GetDict(prefs::kMediaCdmOriginData)
-                  .contains("https://www.example.com/"));
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 TEST_F(SiteSettingsHandlerTest, ClearClientHints) {
   // Confirm that when the user clears unpartitioned storage, or the eTLD+1
@@ -6875,90 +4910,6 @@ TEST_F(SiteSettingsHandlerTest, RelatedWebsiteSetsMembership) {
   ValidateSitesWithRws(storage_and_cookie_list, related_website_sets);
 }
 
-TEST_F(SiteSettingsHandlerTest, IsolatedWebAppUsageInfo) {
-  std::string iwa_url =
-      "isolated-app://"
-      "aerugqztij5biqquuk3mfwpsaibuegaqcitgfchwuosuofdjabzqaaic/";
-  SetupModelWithIsolatedWebAppData({{iwa_url, 1000}});
-
-  base::ListValue args;
-  args.Append(iwa_url);
-  handler()->HandleFetchUsageTotal(args);
-  handler()->ServicePendingRequests();
-
-  ValidateUsageInfo(
-      /*expected_usage_origin=*/iwa_url, /*expected_usage_string=*/"1,000 B",
-      /*expected_cookie_string=*/"",
-      /*expected_rws_member_count_string=*/"", /*expected_rws_policy=*/false);
-}
-
-TEST_F(SiteSettingsHandlerTest, IsolatedWebAppClearSiteGroupDataAndCookies) {
-  GURL iwa_url1(
-      "isolated-app://"
-      "abcdefztij5biqquuk3mfwpsaibuegaqcitgfchwuosuofdjabzqaaic/");
-  GURL iwa_url2(
-      "isolated-app://"
-      "aerugqztij5biqquuk3mfwpsaibuegaqcitgfchwuosuofdjabzqaaic/");
-  SetupModelWithIsolatedWebAppData(
-      {{iwa_url1.spec(), 1000}, {iwa_url2.spec(), 2000}});
-
-  auto verify_site_group = [](const base::Value& site_group,
-                              const GURL& expected_origin,
-                              int64_t expected_usage) {
-    ASSERT_TRUE(site_group.is_dict());
-    EXPECT_THAT(CHECK_DEREF(site_group.GetDict().FindString("groupingKey")),
-                IsOrigin(expected_origin));
-    ASSERT_EQ(1U, site_group.GetDict().FindList("origins")->size());
-    const base::DictValue& origin_info =
-        site_group.GetDict().FindList("origins")->front().GetDict();
-    EXPECT_EQ(expected_usage, origin_info.FindDouble("usage").value());
-  };
-
-  base::ListValue all_sites_list = GetOnStorageFetchedSentList();
-  EXPECT_EQ(2U, all_sites_list.size());
-  verify_site_group(all_sites_list[0], iwa_url1, 1000);
-  verify_site_group(all_sites_list[1], iwa_url2, 2000);
-
-  base::ListValue args;
-  args.Append(GroupingKey::Create(url::Origin::Create(iwa_url1)).Serialize());
-  handler()->HandleClearSiteGroupDataAndCookies(args);
-
-  all_sites_list = GetOnStorageFetchedSentList();
-  EXPECT_EQ(1U, all_sites_list.size());
-  verify_site_group(all_sites_list[0], iwa_url2, 2000);
-}
-
-TEST_F(SiteSettingsHandlerTest, IsolatedWebAppClearUnpartitionedUsage) {
-  GURL iwa_url(
-      "isolated-app://"
-      "abcdefztij5biqquuk3mfwpsaibuegaqcitgfchwuosuofdjabzqaaic/");
-  SetupModelWithIsolatedWebAppData({{iwa_url.spec(), 1000}});
-
-  base::ListValue usage_args;
-  usage_args.Append(iwa_url.spec());
-  handler()->HandleFetchUsageTotal(usage_args);
-  handler()->ServicePendingRequests();
-
-  ValidateUsageInfo(
-      /*expected_usage_origin=*/iwa_url.spec(),
-      /*expected_usage_string=*/"1,000 B",
-      /*expected_cookie_string=*/"",
-      /*expected_rws_member_count_string=*/"", /*expected_rws_policy=*/false);
-
-  base::ListValue clear_args;
-  clear_args.Append(iwa_url.spec());
-  handler()->HandleClearUnpartitionedUsage(clear_args);
-
-  handler()->HandleFetchUsageTotal(usage_args);
-  handler()->ServicePendingRequests();
-
-  ValidateUsageInfo(
-      /*expected_usage_origin=*/iwa_url.spec(),
-      /*expected_usage_string=*/"",
-      /*expected_cookie_string=*/"",
-      /*expected_rws_member_count_string=*/"", /*expected_rws_policy=*/false);
-}
-
 TEST_F(SiteSettingsHandlerTest, SiteExceptionScopeTypeMetrics) {
   constexpr char kScopeTypeHistogram[] =
       "Privacy.SiteExceptionsAdded.ScopeType";
@@ -6977,7 +4928,7 @@ TEST_F(SiteSettingsHandlerTest, SiteExceptionScopeTypeMetrics) {
     set_args.Append(false);  // Incognito.
 
     handler()->HandleSetCategoryPermissionForPattern(set_args);
-    ASSERT_EQ(2U, web_ui()->call_data().size());
+    ASSERT_EQ(1U, web_ui()->call_data().size());
 
     tester.ExpectBucketCount(kScopeTypeHistogram,
                              ContentSettingsPattern::Scope::kOriginScoped,
@@ -6999,7 +4950,7 @@ TEST_F(SiteSettingsHandlerTest, SiteExceptionScopeTypeMetrics) {
     set_args.Append(false);  // Incognito.
 
     handler()->HandleSetCategoryPermissionForPattern(set_args);
-    ASSERT_EQ(3U, web_ui()->call_data().size());
+    ASSERT_EQ(2U, web_ui()->call_data().size());
 
     tester.ExpectBucketCount(kScopeTypeHistogram,
                              ContentSettingsPattern::Scope::kWithDomainWildcard,
@@ -7012,84 +4963,6 @@ TEST_F(SiteSettingsHandlerTest, SiteExceptionScopeTypeMetrics) {
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-class SiteSettingsGlobalPermissionTest
-    : public SiteSettingsHandlerBaseTest,
-      public testing::WithParamInterface<std::tuple<bool, bool, bool>> {
- protected:
-  bool CamBlocked() const { return std::get<0>(GetParam()); }
-  bool MicBlocked() const { return std::get<1>(GetParam()); }
-  bool GeoBlocked() const { return std::get<2>(GetParam()); }
-};
-
-TEST_P(SiteSettingsGlobalPermissionTest, GetSystemDeniedPermissions) {
-  system_permission_settings::ScopedSettingsForTesting cam_settings(
-      ContentSettingsType::MEDIASTREAM_CAMERA, CamBlocked());
-  system_permission_settings::ScopedSettingsForTesting mic_settings(
-      ContentSettingsType::MEDIASTREAM_MIC, MicBlocked());
-  system_permission_settings::ScopedSettingsForTesting geo_settings(
-      ContentSettingsType::GEOLOCATION, GeoBlocked());
-
-  base::ListValue args;
-  args.Append(kCallbackId);
-  handler()->HandleGetSystemDeniedPermissions(args);
-  EXPECT_LT(0u, CHECK_DEREF(web_ui()).call_data().size());
-  const auto& call_data = *(CHECK_DEREF(web_ui()).call_data().back());
-  EXPECT_EQ(3u, call_data.args().size());
-  EXPECT_EQ(base::Value(kCallbackId), CHECK_DEREF(call_data.arg1()));
-  EXPECT_EQ(base::Value(true), CHECK_DEREF(call_data.arg2()));
-
-  base::ListValue expected_result;
-  if (CamBlocked()) {
-    expected_result.Append("media-stream-camera");
-  }
-  if (MicBlocked()) {
-    expected_result.Append("media-stream-mic");
-  }
-  if (GeoBlocked()) {
-    expected_result.Append("location");
-  }
-
-  EXPECT_EQ(expected_result, CHECK_DEREF(call_data.arg3()));
-}
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         SiteSettingsGlobalPermissionTest,
-                         testing::Combine(testing::Bool(),
-                                          testing::Bool(),
-                                          testing::Bool()));
-
-class SiteSettingsOpenSystemSettingsTest
-    : public SiteSettingsHandlerBaseTest,
-      public testing::WithParamInterface<ContentSettingsType> {
- public:
-  SiteSettingsOpenSystemSettingsTest() {
-    system_permission_settings::SetInstanceForTesting(&mock_platform_handle);
-  }
-  ~SiteSettingsOpenSystemSettingsTest() {
-    system_permission_settings::SetInstanceForTesting(nullptr);
-  }
-
-  ContentSettingsType PermissionType() const { return GetParam(); }
-
-  NiceMock<system_permission_settings::MockPlatformHandle> mock_platform_handle;
-};
-
-TEST_P(SiteSettingsOpenSystemSettingsTest, OpenSystemSettings) {
-  base::Value permission_type(
-      site_settings::ContentSettingsTypeToGroupName(PermissionType()));
-  auto args = base::ListValue().Append(std::move(permission_type));
-  EXPECT_CALL(mock_platform_handle, OpenSystemSettings(_, PermissionType()));
-  handler()->HandleOpenSystemPermissionSettings(args);
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    SiteSettingsOpenSystemSettingsTest,
-    testing::Values(ContentSettingsType::MEDIASTREAM_CAMERA,
-                    ContentSettingsType::MEDIASTREAM_MIC,
-                    ContentSettingsType::GEOLOCATION));
-#endif
 
 // Test suite for verifying that permissions granted through Site Settings
 // surfaces are correctly marked as eligible for Safety Hub auto-revocation
@@ -7332,175 +5205,6 @@ TEST_F(SiteSettingsHandlerUnusedPermissionRevocationForAllSurfacesTest,
   map->GetWebsiteSetting(primary_url, secondary_url,
                          ContentSettingsType::GEOLOCATION, &info);
   EXPECT_EQ(base::Time(), info.metadata.last_visited());
-}
-
-using SiteSettingsHandlerNotificationRevocationHistogramTest =
-    SiteSettingsHandlerTest;
-
-TEST_F(SiteSettingsHandlerNotificationRevocationHistogramTest,
-       HandleSetOriginPermissionsAllowToBlock) {
-  base::HistogramTester histograms;
-  const GURL primary_url("https://example.com");
-  base::ListValue allow_args;
-  allow_args.Append(primary_url.spec());
-  allow_args.Append(std::move(kNotifications));
-  allow_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_ALLOW));
-  handler()->HandleSetOriginPermissions(allow_args);
-
-  // Update NOTIFICATIONS to BLOCK.
-  base::ListValue block_args;
-  block_args.Append(primary_url.spec());
-  block_args.Append(std::move(kNotifications));
-  block_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_BLOCK));
-  handler()->HandleSetOriginPermissions(block_args);
-
-  // Verify histogram is logged as expected.
-  histograms.ExpectUniqueSample("SafeBrowsing.NotificationRevocationSource",
-                                safe_browsing::NotificationRevocationSource::
-                                    kUserManuallyChangedSiteSetting,
-                                1);
-}
-
-TEST_F(SiteSettingsHandlerNotificationRevocationHistogramTest,
-       HandleSetOriginPermissionsAllowToAsk) {
-  base::HistogramTester histograms;
-  const GURL primary_url("https://example.com");
-  base::ListValue allow_args;
-  allow_args.Append(primary_url.spec());
-  allow_args.Append(std::move(kNotifications));
-  allow_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_ALLOW));
-  handler()->HandleSetOriginPermissions(allow_args);
-
-  // Update NOTIFICATIONS to ASK.
-  base::ListValue block_args;
-  block_args.Append(primary_url.spec());
-  block_args.Append(std::move(kNotifications));
-  block_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_ASK));
-  handler()->HandleSetOriginPermissions(block_args);
-
-  // Verify histogram is logged as expected.
-  histograms.ExpectUniqueSample("SafeBrowsing.NotificationRevocationSource",
-                                safe_browsing::NotificationRevocationSource::
-                                    kUserManuallyChangedSiteSetting,
-                                1);
-}
-
-TEST_F(SiteSettingsHandlerNotificationRevocationHistogramTest,
-       HandleSetOriginPermissionsAllowToDefault) {
-  base::HistogramTester histograms;
-  const GURL primary_url("https://example.com");
-  base::ListValue allow_args;
-  allow_args.Append(primary_url.spec());
-  allow_args.Append(std::move(kNotifications));
-  allow_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_ALLOW));
-  handler()->HandleSetOriginPermissions(allow_args);
-
-  // Update NOTIFICATIONS to DEFAULT.
-  base::ListValue block_args;
-  block_args.Append(primary_url.spec());
-  block_args.Append(std::move(kNotifications));
-  block_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_DEFAULT));
-  handler()->HandleSetOriginPermissions(block_args);
-
-  // Verify histogram is logged as expected.
-  histograms.ExpectUniqueSample("SafeBrowsing.NotificationRevocationSource",
-                                safe_browsing::NotificationRevocationSource::
-                                    kUserManuallyChangedSiteSetting,
-                                1);
-}
-
-TEST_F(SiteSettingsHandlerNotificationRevocationHistogramTest,
-       HandleResetCategoryPermissionForPattern) {
-  base::HistogramTester histograms;
-
-  constexpr char kOrigin[] = "https://www.test.com:443";
-  base::ListValue set_args;
-  set_args.Append(kOrigin);        // Primary pattern.
-  set_args.Append(std::string());  // Secondary pattern.
-  set_args.Append(kNotifications);
-  set_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_ALLOW));
-  set_args.Append(false);  // Incognito.
-  handler()->HandleSetCategoryPermissionForPattern(set_args);
-
-  base::ListValue reset_args;
-  reset_args.Append(kOrigin);        // Primary pattern.
-  reset_args.Append(std::string());  // Secondary pattern.
-  reset_args.Append(kNotifications);
-  reset_args.Append(false);  // Incognito
-  handler()->HandleResetCategoryPermissionForPattern(reset_args);
-
-  // Verify histogram is logged as expected.
-  histograms.ExpectUniqueSample("SafeBrowsing.NotificationRevocationSource",
-                                safe_browsing::NotificationRevocationSource::
-                                    kUserManuallyChangedSiteSetting,
-                                1);
-}
-
-TEST_F(SiteSettingsHandlerNotificationRevocationHistogramTest,
-       HandleSetCategoryPermissionForPatternAllowToAsk) {
-  base::HistogramTester histograms;
-
-  constexpr char kOrigin[] = "https://www.test.com:443";
-  base::ListValue set_args;
-  set_args.Append(kOrigin);        // Primary pattern.
-  set_args.Append(std::string());  // Secondary pattern.
-  set_args.Append(kNotifications);
-  set_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_ALLOW));
-  set_args.Append(false);  // Incognito.
-  handler()->HandleSetCategoryPermissionForPattern(set_args);
-
-  base::ListValue reset_args;
-  reset_args.Append(kOrigin);        // Primary pattern.
-  reset_args.Append(std::string());  // Secondary pattern.
-  reset_args.Append(kNotifications);
-  reset_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_ASK));
-  reset_args.Append(false);  // Incognito.
-  handler()->HandleSetCategoryPermissionForPattern(reset_args);
-
-  // Verify histogram is logged as expected.
-  histograms.ExpectUniqueSample("SafeBrowsing.NotificationRevocationSource",
-                                safe_browsing::NotificationRevocationSource::
-                                    kUserManuallyChangedSiteSetting,
-                                1);
-}
-
-TEST_F(SiteSettingsHandlerNotificationRevocationHistogramTest,
-       HandleSetCategoryPermissionForPatternAllowToBlock) {
-  base::HistogramTester histograms;
-
-  constexpr char kOrigin[] = "https://www.test.com:443";
-  base::ListValue set_args;
-  set_args.Append(kOrigin);        // Primary pattern.
-  set_args.Append(std::string());  // Secondary pattern.
-  set_args.Append(kNotifications);
-  set_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_ALLOW));
-  set_args.Append(false);  // Incognito.
-  handler()->HandleSetCategoryPermissionForPattern(set_args);
-
-  base::ListValue reset_args;
-  reset_args.Append(kOrigin);        // Primary pattern.
-  reset_args.Append(std::string());  // Secondary pattern.
-  reset_args.Append(kNotifications);
-  reset_args.Append(
-      content_settings::ContentSettingToString(CONTENT_SETTING_BLOCK));
-  reset_args.Append(false);  // Incognito.
-  handler()->HandleSetCategoryPermissionForPattern(reset_args);
-
-  // Verify histogram is logged as expected.
-  histograms.ExpectUniqueSample("SafeBrowsing.NotificationRevocationSource",
-                                safe_browsing::NotificationRevocationSource::
-                                    kUserManuallyChangedSiteSetting,
-                                1);
 }
 
 }  // namespace settings

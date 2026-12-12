@@ -11,15 +11,6 @@
           "GenAiDefaultSettings": 0
         },
         "prefs": {
-          "devtools.gen_ai_settings": {
-            "value": 0
-          },
-          "omnibox.ai_mode_settings": {
-            "value": 0
-          },
-          "contextual_search.search_content_sharing_settings": {
-            "value": 0
-          },
           "optimization_guide.model_execution.autofill_prediction_improvements_enterprise_policy_allowed": {
             "value": 0
           },
@@ -32,19 +23,10 @@
           "optimization_guide.model_execution.tab_compare_settings_enterprise_policy": {
             "value": 0
           },
-          "optimization_guide.model_execution.wallpaper_search_enterprise_policy_allowed": {
-            "value": 0
-          },
           "browser.gemini_settings": {
             "value": 0
           },
-          "lens.policy.lens_overlay_settings": {
-            "value": 0
-          },
           "optimization_guide.model_execution.password_change_submission_enterprise_policy_allowed": {
-            "value": 0
-          },
-          "omnibox.third_party_ai_chat_settings": {
             "value": 0
           }
         }
@@ -54,15 +36,6 @@
           "GenAiDefaultSettings": 1
         },
         "prefs": {
-          "devtools.gen_ai_settings": {
-            "value": 1
-          },
-          "omnibox.ai_mode_settings": {
-            "value": 0
-          },
-          "contextual_search.search_content_sharing_settings": {
-            "value": 0
-          },
           "optimization_guide.model_execution.autofill_prediction_improvements_enterprise_policy_allowed": {
             "value": 1
           },
@@ -75,20 +48,11 @@
           "optimization_guide.model_execution.tab_compare_settings_enterprise_policy": {
             "value": 1
           },
-          "optimization_guide.model_execution.wallpaper_search_enterprise_policy_allowed": {
-            "value": 1
-          },
           "browser.gemini_settings": {
-            "value": 0
-          },
-          "lens.policy.lens_overlay_settings": {
             "value": 0
           },
           "optimization_guide.model_execution.password_change_submission_enterprise_policy_allowed": {
             "value": 1
-          },
-          "omnibox.third_party_ai_chat_settings": {
-            "value": 0
           }
         }
       },
@@ -97,15 +61,6 @@
           "GenAiDefaultSettings": 2
         },
         "prefs": {
-          "devtools.gen_ai_settings": {
-            "value": 2
-          },
-          "omnibox.ai_mode_settings": {
-            "value": 1
-          },
-          "contextual_search.search_content_sharing_settings": {
-            "value": 1
-          },
           "optimization_guide.model_execution.autofill_prediction_improvements_enterprise_policy_allowed": {
             "value": 2
           },
@@ -118,35 +73,17 @@
           "optimization_guide.model_execution.tab_compare_settings_enterprise_policy": {
             "value": 2
           },
-          "optimization_guide.model_execution.wallpaper_search_enterprise_policy_allowed": {
-            "value": 2
-          },
           "browser.gemini_settings": {
-            "value": 1
-          },
-          "lens.policy.lens_overlay_settings": {
             "value": 1
           },
           "optimization_guide.model_execution.password_change_submission_enterprise_policy_allowed": {
             "value": 2
-          },
-          "omnibox.third_party_ai_chat_settings": {
-            "value": 1
           }
         }
       },
       {
         "policies": {},
         "prefs": {
-          "devtools.gen_ai_settings": {
-            "default_value": 0
-          },
-          "omnibox.ai_mode_settings": {
-            "default_value": 0
-          },
-          "contextual_search.search_content_sharing_settings": {
-            "default_value": 0
-          },
           "optimization_guide.model_execution.autofill_prediction_improvements_enterprise_policy_allowed": {
             "default_value": 0
           },
@@ -159,19 +96,10 @@
           "optimization_guide.model_execution.tab_compare_settings_enterprise_policy": {
             "default_value": 0
           },
-          "optimization_guide.model_execution.wallpaper_search_enterprise_policy_allowed": {
-            "default_value": 0
-          },
           "browser.gemini_settings": {
             "default_value": 0
           },
-          "lens.policy.lens_overlay_settings": {
-            "default_value": 0
-          },
           "optimization_guide.model_execution.password_change_submission_enterprise_policy_allowed": {
-            "default_value": 0
-          },
-          "omnibox.third_party_ai_chat_settings": {
             "default_value": 0
           }
         }
@@ -180,8 +108,6 @@
         "policies": {
           "GenAiDefaultSettings": 1,
           "AutofillPredictionSettings": 2,
-          "CreateThemesSettings": 2,
-          "DevToolsGenAiSettings": 2,
           "HelpMeWriteSettings": 2,
           "HistorySearchSettings": 2,
           "TabCompareSettings": 2,
@@ -193,9 +119,6 @@
           "ThirdPartyAiChatSettings": 1
         },
         "prefs": {
-          "devtools.gen_ai_settings": {
-            "value": 2
-          },
           "optimization_guide.model_execution.autofill_prediction_improvements_enterprise_policy_allowed": {
             "value": 2
           },
@@ -208,26 +131,11 @@
           "optimization_guide.model_execution.tab_compare_settings_enterprise_policy": {
             "value": 2
           },
-          "optimization_guide.model_execution.wallpaper_search_enterprise_policy_allowed": {
-            "value": 2
-          },
           "browser.gemini_settings": {
-            "value": 1
-          },
-          "omnibox.ai_mode_settings": {
-            "value": 1
-          },
-          "lens.policy.lens_overlay_settings": {
             "value": 1
           },
           "optimization_guide.model_execution.password_change_submission_enterprise_policy_allowed": {
             "value": 2
-          },
-          "contextual_search.search_content_sharing_settings": {
-            "value": 1
-          },
-          "omnibox.third_party_ai_chat_settings": {
-            "value": 1
           }
         }
       }
@@ -258,9 +166,6 @@
           "ash.vc_background_ui.gen_ai_vc_background_enterprise_policy_settings": {
             "value": 0
           },
-          "devtools.gen_ai_settings": {
-            "value": 0
-          },
           "omnibox.ai_mode_settings": {
             "value": 0
           },
@@ -277,9 +182,6 @@
             "value": 0
           },
           "optimization_guide.model_execution.tab_compare_settings_enterprise_policy": {
-            "value": 0
-          },
-          "optimization_guide.model_execution.wallpaper_search_enterprise_policy_allowed": {
             "value": 0
           },
           "settings.managed.help_me_read": {
@@ -323,9 +225,6 @@
           "ash.vc_background_ui.gen_ai_vc_background_enterprise_policy_settings": {
             "value": 1
           },
-          "devtools.gen_ai_settings": {
-            "value": 1
-          },
           "optimization_guide.model_execution.autofill_prediction_improvements_enterprise_policy_allowed": {
             "value": 1
           },
@@ -336,9 +235,6 @@
             "value": 1
           },
           "optimization_guide.model_execution.tab_compare_settings_enterprise_policy": {
-            "value": 1
-          },
-          "optimization_guide.model_execution.wallpaper_search_enterprise_policy_allowed": {
             "value": 1
           },
           "settings.managed.help_me_read": {
@@ -374,8 +270,6 @@
         "policies": {
           "GenAiDefaultSettings": 0,
           "AutofillPredictionSettings": 2,
-          "CreateThemesSettings": 2,
-          "DevToolsGenAiSettings": 2,
           "GenAiChromeOsSmartActionsSettings": 2,
           "GenAIInlineImageSettings": 2,
           "GenAIPhotoEditingSettings": 2,
@@ -409,9 +303,6 @@
           "ash.vc_background_ui.gen_ai_vc_background_enterprise_policy_settings": {
             "value": 2
           },
-          "devtools.gen_ai_settings": {
-            "value": 2
-          },
           "optimization_guide.model_execution.autofill_prediction_improvements_enterprise_policy_allowed": {
             "value": 2
           },
@@ -422,9 +313,6 @@
             "value": 2
           },
           "optimization_guide.model_execution.tab_compare_settings_enterprise_policy": {
-            "value": 2
-          },
-          "optimization_guide.model_execution.wallpaper_search_enterprise_policy_allowed": {
             "value": 2
           },
           "settings.managed.help_me_read": {

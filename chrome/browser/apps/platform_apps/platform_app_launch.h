@@ -38,7 +38,7 @@ bool OpenExtensionApplicationWindow(Profile* profile,
 content::WebContents* OpenExtensionApplicationTab(Profile* profile,
                                                   const std::string& app_id);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // Opens the deprecated Chrome Apps flow if |app_id| refers to a Chrome App and
 // Chrome Apps are deprecated on the |profile|. Returns true if that was the
 // case, or false otherwise.
@@ -54,12 +54,6 @@ bool OpenExtensionApplicationWithReenablePrompt(
     const std::string& app_id,
     const base::CommandLine& command_line,
     const base::FilePath& current_directory);
-
-// Tries to open an application window by app's |url|.
-// Returns web contents if |url| was successfully opened in a window, and
-// nullptr otherwise.
-content::WebContents* OpenExtensionAppShortcutWindow(Profile* profile,
-                                                     const GURL& url);
 
 // Records the restored app launch for UMA.
 void RecordExtensionAppLaunchOnTabRestored(Profile* profile, const GURL& url);

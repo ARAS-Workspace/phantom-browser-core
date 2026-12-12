@@ -38,12 +38,6 @@ class DeviceInfoSyncClientImpl : public syncer::DeviceInfoSyncClient {
       const override;
 
   // syncer::DeviceInfoSyncClient:
-  std::optional<std::string> GetFCMRegistrationToken() const override;
-
-  // syncer::DeviceInfoSyncClient:
-  std::optional<syncer::DataTypeSet> GetInterestedDataTypes() const override;
-
-  // syncer::DeviceInfoSyncClient:
   syncer::DeviceInfo::PhoneAsASecurityKeyInfo::StatusOrInfo
   GetPhoneAsASecurityKeyInfo() const override;
 
@@ -54,11 +48,6 @@ class DeviceInfoSyncClientImpl : public syncer::DeviceInfoSyncClient {
   bool GetDesktopToIOSPromoReceivingEnabled() const override;
   MobilePromoOnDesktopPromoTypeSet GetDesktopToIOSPromoReceivingTypes()
       const override;
-
-  // syncer::DeviceInfoSyncClient:
-  syncer::DeviceInfo::GlicExperimentalTriggeringState
-  GetGlicExperimentalTriggeringState() const override;
-  std::optional<int> GetGlicExperimentalTriggeringVersion() const override;
 
  private:
   const raw_ptr<Profile> profile_;

@@ -19,8 +19,6 @@
 #include "base/test/run_until.h"
 #include "base/time/time.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/signin/profile_management_disclaimer_service.h"
-#include "chrome/browser/enterprise/signin/profile_management_disclaimer_service_factory.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
@@ -37,23 +35,16 @@
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/signin/web_signin_interceptor.h"
-#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/hats/mock_hats_service.h"
-#include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/signin/dice_web_signin_interceptor_delegate.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/webui/settings/people_handler.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/profile_waiter.h"
@@ -61,7 +52,6 @@
 #include "components/account_id/account_id.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/profile_metrics_service.h"
-#include "components/password_manager/core/browser/features/password_manager_features_util.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/search_engines_pref_names.h"
 #include "components/search_engines/search_engines_switches.h"
@@ -84,11 +74,7 @@
 #include "components/signin/public/identity_manager/tribool.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
-#include "components/sync/base/user_selectable_type.h"
 #include "components/sync/protocol/sync_enums.pb.h"
-#include "components/sync/service/sync_service.h"
-#include "components/sync/service/sync_user_settings.h"
-#include "components/version_info/version_info.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_launcher.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -99,11 +85,8 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "url/gurl.h"
 
-using testing::_;
 using testing::Eq;
 using testing::IsEmpty;
-using testing::Pair;
-using testing::UnorderedElementsAre;
 
 namespace {
 
@@ -388,8 +371,6 @@ class DiceWebSigninInterceptorBrowserTest : public SigninBrowserTestBase {
     test_account_preview_data_services_[context] = test_service.get();
     return test_service;
   }
-
-  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
 
   absl::flat_hash_map<content::BrowserContext*,
                       raw_ptr<FakeDiceWebSigninInterceptorDelegate>>
@@ -819,89 +800,6 @@ class DiceWebSigninInterceptorWithChromeSigninHelpersBrowserTest
   }
 };
 
-class DiceWebSigninInterceptorWithHatsSurveyBrowserTest
-    : public DiceWebSigninInterceptorWithChromeSigninHelpersBrowserTest {
- public:
-  DiceWebSigninInterceptorWithHatsSurveyBrowserTest() {
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/
-        {{switches::kChromeIdentitySurveyDiceWebSigninAccepted,
-          switches::kChromeIdentitySurveyDiceWebSigninDeclined}},
-        /*disabled_features=*/{});
-  }
-
-  void SetUpOnMainThread() override {
-    DiceWebSigninInterceptorBrowserTest::SetUpOnMainThread();
-    mock_hats_service_ = static_cast<MockHatsService*>(
-        HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
-            browser()->GetProfile(),
-            base::BindRepeating(&BuildMockHatsService)));
-  }
-
-  void TearDownOnMainThread() override {
-    mock_hats_service_ = nullptr;
-    DiceWebSigninInterceptorBrowserTest::TearDownOnMainThread();
-  }
-
-  MockHatsService* mock_hats_service() { return mock_hats_service_; }
-
- private:
-  raw_ptr<MockHatsService> mock_hats_service_ = nullptr;
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Tests that a HaTS survey is launched when users accept the intercept signin
-// promo.
-IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorWithHatsSurveyBrowserTest,
-                       ShowHatsSurveyOnChromeSigninInterceptAccepted) {
-  // Setup account for interception.
-  AccountInfo account_info = MakeAccountInfoAvailableAndUpdate(
-      "alice@example.com", /*hosted_domain=*/std::string());
-
-  // Makes sure Chrome is not signed in to trigger the intercept bubble.
-  ASSERT_FALSE(IsChromeSignedIn());
-
-  EXPECT_CALL(
-      *mock_hats_service(),
-      LaunchDelayedSurvey(
-          kHatsSurveyTriggerIdentityDiceWebSigninAccepted, _, _,
-          UnorderedElementsAre(
-              Pair("Channel", _),
-              Pair("Chrome Version", version_info::GetVersion().GetString()),
-              Pair("Number of Chrome Profiles", "1"),
-              Pair("Number of Google Accounts", "1"),
-              Pair("Sign-in Status", "Signed In"))));
-  ShowAndCompleteSigninBubbleWithResult(account_info,
-                                        SigninInterceptionResult::kAccepted);
-  EXPECT_TRUE(IsChromeSignedIn());
-}
-
-// Tests that a HaTS survey is launched when users decline the intercept signin
-// promo.
-IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorWithHatsSurveyBrowserTest,
-                       ShowHatsSurveyOnChromeSigninInterceptDeclined) {
-  // Setup account for interception.
-  AccountInfo account_info = MakeAccountInfoAvailableAndUpdate(
-      "alice@example.com", /*hosted_domain=*/std::string());
-
-  // Makes sure Chrome is not signed in to trigger the bubble.
-  ASSERT_FALSE(IsChromeSignedIn());
-
-  EXPECT_CALL(
-      *mock_hats_service(),
-      LaunchDelayedSurvey(
-          kHatsSurveyTriggerIdentityDiceWebSigninDeclined, _, _,
-          UnorderedElementsAre(
-              Pair("Channel", _),
-              Pair("Chrome Version", version_info::GetVersion().GetString()),
-              Pair("Number of Chrome Profiles", "1"),
-              Pair("Number of Google Accounts", "1"),
-              Pair("Sign-in Status", "Web Only Signed In"))));
-  ShowAndCompleteSigninBubbleWithResult(account_info,
-                                        SigninInterceptionResult::kDeclined);
-  EXPECT_FALSE(IsChromeSignedIn());
-}
-
 // Test to sign in to Chrome from the Chrome Signin Bubble Intercept.
 class DiceWebSigninInterceptorSigninBubbleBrowserTest
     : public DiceWebSigninInterceptorWithChromeSigninHelpersBrowserTest {
@@ -958,12 +856,6 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorSigninBubbleBrowserTest,
                                         SigninInterceptionResult::kAccepted);
 
   EXPECT_TRUE(IsChromeSignedIn());
-
-  // Check that the password account storage is enabled.
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(GetProfile());
-  EXPECT_TRUE(
-      password_manager::features_util::IsAccountStorageActive(sync_service));
 
   CheckHistograms(histogram_tester,
                   SigninInterceptionHeuristicOutcome::kInterceptChromeSignin);
@@ -1114,8 +1006,6 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorSigninBubbleBrowserTest,
                                         SigninInterceptionResult::kDeclined);
 
   EXPECT_FALSE(IsChromeSignedIn());
-  EXPECT_FALSE(password_manager::features_util::IsAccountStorageActive(
-      SyncServiceFactory::GetForProfile(GetProfile())));
 
   CheckHistograms(histogram_tester,
                   SigninInterceptionHeuristicOutcome::kInterceptChromeSignin);
@@ -1455,46 +1345,6 @@ IN_PROC_BROWSER_TEST_F(
   // Still no reprompt.
   EXPECT_EQ(signin_prefs.GetChromeSigninBubbleRepromptCount(info.gaia), 0);
   EXPECT_TRUE(IsChromeSignedIn());
-}
-
-// Test the memory of the user's account storage preference.
-IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorSigninBubbleBrowserTest,
-                       DisableAccountStorage) {
-  // Setup account and accept intersection.
-  const std::string email("alice@example.com");
-  AccountInfo account_info =
-      MakeAccountInfoAvailableAndUpdate(email, /*hosted_domain=*/std::string());
-  ShowAndCompleteSigninBubbleWithResult(account_info,
-                                        SigninInterceptionResult::kAccepted);
-
-  // Check that the password account storage is enabled.
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(GetProfile());
-  EXPECT_TRUE(
-      password_manager::features_util::IsAccountStorageActive(sync_service));
-
-  // Disable account storage.
-  sync_service->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kPasswords, false);
-
-  // Check that the password account storage is disabled.
-  EXPECT_FALSE(
-      password_manager::features_util::IsAccountStorageActive(sync_service));
-
-  Signout();
-
-  // Check that the password account storage is false if there is no account.
-  EXPECT_FALSE(
-      password_manager::features_util::IsAccountStorageActive(sync_service));
-
-  // Log in again.
-  // Force a Chrome Signin. The bubble will not be shown again.
-  identity_test_env()->MakePrimaryAccountAvailable(
-      email, signin::ConsentLevel::kSignin);
-
-  // Check that the password account storage is still disabled.
-  EXPECT_FALSE(
-      password_manager::features_util::IsAccountStorageActive(sync_service));
 }
 
 // Test the recording of the user entering or resolving an inconsistent state
@@ -2125,88 +1975,6 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest,
 
   CheckHistograms(histogram_tester,
                   SigninInterceptionHeuristicOutcome::kInterceptEnterprise);
-}
-
-// Tests the complete interception flow including profile and browser creation.
-IN_PROC_BROWSER_TEST_F(
-    DiceWebSigninInterceptorBrowserTest,
-    ForcedEnterpriseInterceptionWhileManagementDisclaimerActive) {
-  auto* profile_management_disclaimer_service =
-      ProfileManagementDisclaimerServiceFactory::GetForProfile(GetProfile());
-  base::HistogramTester histogram_tester;
-  AccountInfo primary_account_info =
-      MakeAccountInfoAvailableAndUpdate("bob@example.com", "example.com");
-
-  IdentityManagerFactory::GetForProfile(GetProfile())
-      ->GetPrimaryAccountMutator()
-      ->SetPrimaryAccount(primary_account_info.account_id,
-                          signin::ConsentLevel::kSignin,
-                          signin_metrics::AccessPoint::kStartPage);
-  profile_management_disclaimer_service->EnsureManagedProfileForAccount(
-      primary_account_info.account_id, signin_metrics::AccessPoint::kWebSignin,
-      base::DoNothing());
-  SetupGaiaResponses();
-  ASSERT_EQ(profile_management_disclaimer_service
-                ->GetAccountBeingConsideredForManagementIfAny(),
-            primary_account_info.account_id);
-
-  // Add a tab.
-  GURL intercepted_url = embedded_test_server()->GetURL("/defaultresponse");
-  content::WebContents* web_contents = AddTab(intercepted_url);
-  int original_tab_count = browser()->tab_strip_model()->count();
-
-  // Start the management disclaimer.
-  profile_management_disclaimer_service->EnsureManagedProfileForAccount(
-      primary_account_info.account_id, signin_metrics::AccessPoint::kWebSignin,
-      base::DoNothing());
-
-  ASSERT_EQ(profile_management_disclaimer_service
-                ->GetAccountBeingConsideredForManagementIfAny(),
-            primary_account_info.account_id);
-
-  // Do the signin interception.
-  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 1u);
-
-  // Start the interception.
-  DiceWebSigninInterceptor* interceptor =
-      DiceWebSigninInterceptorFactory::GetForProfile(GetProfile());
-
-  // Enforce enterprise profile separation.
-  interceptor->SetInterceptedAccountProfileSeparationPoliciesForTesting(
-      policy::ProfileSeparationPolicies(
-          policy::ProfileSeparationSettings::ENFORCED, std::nullopt));
-
-  interceptor->MaybeInterceptWebSignin(
-      web_contents, primary_account_info.account_id,
-      signin_metrics::AccessPoint::kWebSignin,
-      /*is_new_account=*/false,
-      /*is_sync_signin=*/false,
-      /*primary_is_connected=*/signin::Tribool::kUnknown);
-  ASSERT_EQ(profile_management_disclaimer_service
-                ->GetAccountBeingConsideredForManagementIfAny(),
-            primary_account_info.account_id);
-  base::RunLoop run_loop;
-  run_loop.RunUntilIdle();
-
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(GetProfile());
-  EXPECT_FALSE(enterprise_util::UserAcceptedAccountManagement(GetProfile()));
-  EXPECT_FALSE(
-      GetInterceptorDelegate(GetProfile())->intercept_bubble_destroyed());
-  EXPECT_TRUE(identity_manager->HasAccountWithRefreshToken(
-      primary_account_info.account_id));
-  EXPECT_TRUE(
-      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-
-  ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 1u);
-  EXPECT_EQ(browser()->tab_strip_model()->count(), original_tab_count);
-  EXPECT_EQ(
-      browser()->tab_strip_model()->GetActiveWebContents()->GetVisibleURL(),
-      intercepted_url);
-
-  CheckHistograms(
-      histogram_tester,
-      SigninInterceptionHeuristicOutcome::kAbortDisclaimerServiceInProgress);
 }
 
 // Tests the complete interception flow including profile and browser creation.
@@ -3126,7 +2894,6 @@ class DiceWebSigninInterceptorLatePolicyCallbackUAFTest
   base::WeakPtr<CapturingInterceptorDelegate> delegate_;
   metrics::ProfileMetricsService profile_metrics_service_{
       metrics::ProfileMetricsContext(1)};
-  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
 };
 
 IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorLatePolicyCallbackUAFTest,

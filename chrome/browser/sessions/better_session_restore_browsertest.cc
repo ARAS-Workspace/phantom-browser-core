@@ -430,24 +430,8 @@ IN_PROC_BROWSER_TEST_P(ContinueWhereILeftOffSessionStorageTest,
   // regardless of feature state.
   CheckReloadedPageRestored();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS also loads a signin OTR Profile (always false) and its parent
-  // non-OTR Profile (true when the feature is enabled. False otherwise).
-  if (IsClearDiskStateEnabled()) {
-    histogram_tester_.ExpectBucketCount(
-        "Storage.SessionStorage.ClearDiskStateAtStoragePartitionInit", false,
-        2);
-    histogram_tester_.ExpectBucketCount(
-        "Storage.SessionStorage.ClearDiskStateAtStoragePartitionInit", true, 1);
-  } else {
-    histogram_tester_.ExpectUniqueSample(
-        "Storage.SessionStorage.ClearDiskStateAtStoragePartitionInit", false,
-        3);
-  }
-#else
   histogram_tester_.ExpectUniqueSample(
       "Storage.SessionStorage.ClearDiskStateAtStoragePartitionInit", false, 1);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest,
@@ -489,12 +473,7 @@ IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest, PRE_Post) {
   PostFormWithPage("post.html", false);
 }
 
-#if BUILDFLAG(IS_WIN)
-//  TODO(crbug.com/491665404): This test is flaky.
-#define MAYBE_Post DISABLED_Post
-#else
 #define MAYBE_Post Post
-#endif
 IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest, MAYBE_Post) {
   CheckFormRestored(true, false);
 }
@@ -503,12 +482,7 @@ IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest, PRE_PostWithPassword) {
   PostFormWithPage("post_with_password.html", true);
 }
 
-#if BUILDFLAG(IS_WIN)
-//  TODO(crbug.com/491665404): This test is flaky.
-#define MAYBE_PostWithPassword DISABLED_PostWithPassword
-#else
 #define MAYBE_PostWithPassword PostWithPassword
-#endif
 IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest, MAYBE_PostWithPassword) {
   CheckReloadedPageRestored();
   // The form data contained passwords, so it's removed completely.
@@ -525,12 +499,7 @@ IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest, SessionCookiesBrowserClose) {
   CheckReloadedPageRestored(new_browser);
 }
 
-#if BUILDFLAG(IS_WIN)
-//  TODO(crbug.com/491665404): This test is flaky.
-#define MAYBE_PostBrowserClose DISABLED_PostBrowserClose
-#else
 #define MAYBE_PostBrowserClose PostBrowserClose
-#endif
 IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest, MAYBE_PostBrowserClose) {
   PostFormWithPage("post.html", false);
   BrowserWindowInterface* new_browser = QuitBrowserAndRestore(browser(), false);
@@ -573,13 +542,7 @@ IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest, PostCloseAllBrowsers) {
 }
 
 // Check that form data with a password field is cleared after wrench menu quit.
-#if BUILDFLAG(IS_WIN)
-//  TODO(crbug.com/491665404): This test is flaky.
-#define MAYBE_PostWithPasswordCloseAllBrowsers \
-  DISABLED_PostWithPasswordCloseAllBrowsers
-#else
 #define MAYBE_PostWithPasswordCloseAllBrowsers PostWithPasswordCloseAllBrowsers
-#endif
 IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest,
                        MAYBE_PostWithPasswordCloseAllBrowsers) {
   PostFormWithPage("post_with_password.html", true);
@@ -633,9 +596,6 @@ IN_PROC_BROWSER_TEST_F(ContinueWhereILeftOffTest,
 
 #endif  // BUILDFLAG(ENABLE_BACKGROUND_MODE)
 
-// ChromeOS does not override the SessionStartupPreference upon controlled
-// system restart.
-#if !BUILDFLAG(IS_CHROMEOS)
 class RestartTest : public BetterSessionRestoreTest {
  public:
   RestartTest() = default;
@@ -747,14 +707,8 @@ IN_PROC_BROWSER_TEST_F(RestartTest, Post) {
   CheckFormRestored(true, false);
 }
 
-// TODO(crbug.com/509692227): Re-enable this test on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_Restart_PostWithPassword DISABLED_PostWithPassword
-#define MAYBE_Restart_PRE_PostWithPassword DISABLED_PRE_PostWithPassword
-#else
 #define MAYBE_Restart_PostWithPassword PostWithPassword
 #define MAYBE_Restart_PRE_PostWithPassword PRE_PostWithPassword
-#endif
 
 IN_PROC_BROWSER_TEST_F(RestartTest, MAYBE_Restart_PRE_PostWithPassword) {
   PostFormWithPage("post_with_password.html", true);
@@ -765,7 +719,6 @@ IN_PROC_BROWSER_TEST_F(RestartTest, MAYBE_Restart_PostWithPassword) {
   // The form data contained passwords, so it's removed completely.
   CheckFormRestored(false, false);
 }
-#endif
 
 // These tests ensure that the Better Session Restore features are not triggered
 // when they shouldn't be.
@@ -838,25 +791,9 @@ IN_PROC_BROWSER_TEST_P(NoSessionRestoreSessionStorageTest, SessionStorage) {
   EXPECT_EQ(std::string(url::kAboutBlankURL), web_contents->GetURL().spec());
   StoreDataWithPage("session_storage.html");
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS also loads a signin OTR Profile (always false) and its parent
-  // non-OTR Profile (true when the feature is enabled. False otherwise).
-  if (IsClearDiskStateEnabled()) {
-    histogram_tester_.ExpectBucketCount(
-        "Storage.SessionStorage.ClearDiskStateAtStoragePartitionInit", true, 2);
-    histogram_tester_.ExpectBucketCount(
-        "Storage.SessionStorage.ClearDiskStateAtStoragePartitionInit", false,
-        1);
-  } else {
-    histogram_tester_.ExpectUniqueSample(
-        "Storage.SessionStorage.ClearDiskStateAtStoragePartitionInit", false,
-        3);
-  }
-#else
   histogram_tester_.ExpectUniqueSample(
       "Storage.SessionStorage.ClearDiskStateAtStoragePartitionInit",
       IsClearDiskStateEnabled(), 1);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 IN_PROC_BROWSER_TEST_F(NoSessionRestoreTest,

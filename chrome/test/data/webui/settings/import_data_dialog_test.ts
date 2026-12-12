@@ -49,32 +49,26 @@ class TestImportDataBrowserProxy extends TestBrowserProxy implements
 suite('ImportDataDialog', function() {
   const browserProfiles: BrowserProfile[] = [
     {
-      autofillFormData: true,
       favorites: true,
       history: true,
       index: 0,
       name: 'Mozilla Firefox',
-      passwords: true,
       profileName: '',
       search: true,
     },
     {
-      autofillFormData: true,
       favorites: true,
       history: false,  // Emulate unsupported import option
       index: 1,
       name: 'Mozilla Firefox',
-      passwords: true,
       profileName: 'My profile',
       search: true,
     },
     {
-      autofillFormData: false,
       favorites: true,
       history: false,
       index: 2,
       name: 'Bookmarks HTML File',
-      passwords: false,
       profileName: '',
       search: false,
     },
@@ -92,9 +86,7 @@ suite('ImportDataDialog', function() {
     return [
       createBooleanPref('import_dialog_history'),
       createBooleanPref('import_dialog_bookmarks'),
-      createBooleanPref('import_dialog_saved_passwords'),
       createBooleanPref('import_dialog_search_engine'),
-      createBooleanPref('import_dialog_autofill_form_data'),
       createBooleanPref('bookmark_bar.show_on_all_tabs'),
     ];
   }
@@ -163,9 +155,7 @@ suite('ImportDataDialog', function() {
   const prefNames = [
     'import_dialog_history',
     'import_dialog_bookmarks',
-    'import_dialog_saved_passwords',
     'import_dialog_search_engine',
-    'import_dialog_autofill_form_data',
   ];
 
   test('ImportButton', async function() {

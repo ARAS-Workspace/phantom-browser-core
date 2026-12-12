@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_components/managed_footnote/managed_footnote.js';
 import 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
 import './item.js';
 import './mv2_deprecation_panel.js';
@@ -290,12 +289,6 @@ export class ExtensionsItemListElement extends ExtensionsItemListElementBase {
   protected shouldShowEmptySearchMessage_(): boolean {
     return !this.shouldShowEmptyItemsMessage_() && this.shownAppsCount_ === 0 &&
         this.shownExtensionsCount_ === 0;
-  }
-
-  protected onNoExtensionsClick_(e: Event) {
-    if ((e.target as HTMLElement).tagName === 'A') {
-      chrome.metricsPrivate.recordUserAction('Options_GetMoreExtensions');
-    }
   }
 
   private announceSearchResults_() {

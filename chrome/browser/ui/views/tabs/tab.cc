@@ -20,9 +20,6 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "cc/paint/paint_flags.h"
-#include "chrome/browser/glic/browser_ui/tab_underline_controller.h"
-#include "chrome/browser/glic/browser_ui/tab_underline_view.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/themes/theme_properties.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
@@ -56,7 +53,6 @@
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
@@ -88,17 +84,6 @@
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/tooltip_manager.h"
 #include "ui/views/widget/widget.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/views/win/pen_event_handler_util.h"
-#endif
-
-#if defined(USE_AURA)
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
-#endif
 
 using base::UserMetricsAction;
 namespace {
@@ -134,16 +119,6 @@ int Center(int size, int item_size) {
   }
   return extra_space / 2;
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Returns true if the tab should be locked for the task and false otherwise.
-bool IsLockedForOnTask(BrowserWindowInterface* browser_window_interface) {
-  return browser_window_interface
-             ? ash::boca::OnTaskLockedController::From(browser_window_interface)
-                   ->is_locked_for_on_task()
-             : false;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class TabStyleHighlightPathGenerator : public views::HighlightPathGenerator {
  public:
@@ -359,21 +334,6 @@ Tab::Tab(tabs::TabHandle handle, TabSlotController* controller)
   alert_indicator_button_ =
       AddChildView(std::make_unique<AlertIndicatorButton>(this));
 
-  BrowserWindowInterface* const browser_window_interface =
-      controller_->GetBrowserWindowInterface();
-  if (browser_window_interface &&
-      ((base::FeatureList::IsEnabled(features::kGlicMultitabUnderlines) &&
-        glic::GlicEnabling::IsProfileEligible(
-            browser_window_interface->GetProfile())) ||
-       contextual_tasks::IsContextualTasksUIEnabled())) {
-    glic_tab_underline_view_ = AddChildView(
-        views::Builder<glic::TabUnderlineView>(
-            glic::TabUnderlineView::Factory::Create(
-                std::make_unique<glic::TabUnderlineController>(tab_handle_),
-                browser_window_interface, tab_handle_))
-            .Build());
-  }
-
   // Unretained is safe here because this class outlives its close button, and
   // the controller outlives this Tab.
   close_button_ = AddChildView(std::make_unique<TabCloseButton>(
@@ -384,12 +344,6 @@ Tab::Tab(tabs::TabHandle handle, TabSlotController* controller)
   // This will cause calls to GetContentsBounds to return only the rectangle
   // inside the tab shape, rather than to its extents.
   UpdateInsets();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  showing_close_button_ = !IsLockedForOnTask(browser_window_interface);
-
-  close_button_->SetVisible(showing_close_button_);
-#endif
 
   tab_close_button_observer_ = std::make_unique<TabCloseButtonObserver>(
       this, close_button_, controller_);
@@ -480,18 +434,6 @@ void Tab::Layout(PassKey) {
   UpdateIconVisibility();
 
   const int start = contents_rect.x();
-
-  // Position the underline under the tab contents.
-  constexpr int kGlicUnderlineYOffset = 8;
-  if (glic_tab_underline_view_) {
-    gfx::Rect glic_bounds =
-        contents_rect + gfx::Vector2d(0, kGlicUnderlineYOffset);
-    // Use the full width of the tab in order to accommodate small tab sizes
-    // where the width of the contents bounds is 0.
-    glic_bounds.set_x(0);
-    glic_bounds.set_width(size().width());
-    glic_tab_underline_view_->SetBoundsRect(glic_bounds);
-  }
 
   // The bounds for the favicon will include extra width for the attention
   // indicator, but visually it will be smaller at kFaviconSize wide.
@@ -843,18 +785,6 @@ void Tab::OnGestureEvent(ui::GestureEvent* event) {
                                     views::AsViewClass<View>(this));
 
       if (!closing()) {
-#if BUILDFLAG(IS_WIN)
-        // If the pen is down on the tab, let pen events fall through to the
-        // default window handler until the pen is raised. This allows the
-        // default window handler to execute drag-drop on the window when it's
-        // moved by its tab, e.g., when the window has a single tab or when a
-        // tab is being detached.
-        const bool is_pen = event->details().primary_pointer_type() ==
-                            ui::EventPointerType::kPen;
-        if (is_pen) {
-          views::UseDefaultHandlerForPenEventsUntilPenUp();
-        }
-#endif
         controller_->MaybeStartDrag(this, cloned_event, original_selection);
       }
       break;
@@ -1282,17 +1212,6 @@ void Tab::UpdateIconVisibility() {
       (alert_indicator_button_ ? alert_indicator_button_->showing_alert_state()
                                : data().alert_state)
           .has_value();
-  std::optional<tabs::TabAlert> current_alert_state =
-      alert_indicator_button_->showing_alert_state();
-  if (glic_tab_underline_view_ &&
-      (current_alert_state == tabs::TabAlert::kGlicAccessing ||
-       current_alert_state == tabs::TabAlert::kGlicSharing)) {
-    // Tab underlines for glic multitab replace `alert_indicator_button` as the
-    // UI indicator for sharing. In this case, ensure the alert indicator is
-    // hidden.
-    has_alert_icon = false;
-  }
-
   is_animating_from_pinned_ &= animating();
 
   if (data().pinned || is_animating_from_pinned_) {
@@ -1329,14 +1248,7 @@ void Tab::UpdateIconVisibility() {
       !(mouse_hovered_ || HasFocus() ||
         (close_button_ && close_button_->HasFocus()));
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Hide tab close button for OnTask if locked. Only applicable for non-web
-  // browser scenarios.
-  const bool should_show_close_button =
-      !IsLockedForOnTask(controller_->GetBrowserWindowInterface());
-#else
   const bool should_show_close_button = true;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (IsActive()) {
     if (!declutter_eligible) {
@@ -1468,11 +1380,10 @@ void Tab::MaybeUpdateHoverStatus(const ui::MouseEvent& event) {
     return;
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Move the hit test area for hovering up so that it is not overlapped by tab
-  // hover cards when they are shown.
-  // TODO(crbug.com/41467565): Once Linux/CrOS widget transparency is solved,
-  // remove that case.
+  // hover cards when they are shown. TODO(crbug.com/41467565): Once Linux
+  // widget transparency is solved, remove that case.
   constexpr int kHoverCardOverlap = 6;
   if (event.location().y() >= height() - kHoverCardOverlap) {
     return;

@@ -507,12 +507,6 @@ class InstallerConfig:
                 StandardPermissions.EXECUTABLE,
             ),
             Artifact(
-                "chrome_management_service.stripped",
-                "chrome-management-service",
-                ArtifactType.BINARY,
-                StandardPermissions.EXECUTABLE,
-            ),
-            Artifact(
                 "lib/libc++.so",
                 "lib/libc++.so",
                 ArtifactType.BINARY,
@@ -697,47 +691,6 @@ class InstallerConfig:
                 Artifact(
                     pak.relative_to(self.output_dir),
                     pathlib.Path("locales") / pak.name,
-                    ArtifactType.RESOURCE,
-                    StandardPermissions.REGULAR,
-                )
-            )
-
-        # Privacy Sandbox Attestation
-        psa_dir = "PrivacySandboxAttestationsPreloaded"
-        psa_manifest = self.output_dir / psa_dir / "manifest.json"
-        if psa_manifest.exists():
-            artifacts.append(
-                Artifact(
-                    f"{psa_dir}/manifest.json",
-                    f"{psa_dir}/manifest.json",
-                    ArtifactType.RESOURCE,
-                    StandardPermissions.REGULAR,
-                )
-            )
-            artifacts.append(
-                Artifact(
-                    f"{psa_dir}/privacy-sandbox-attestations.dat",
-                    f"{psa_dir}/privacy-sandbox-attestations.dat",
-                    ArtifactType.RESOURCE,
-                    StandardPermissions.REGULAR,
-                )
-            )
-
-        # MEI Preload
-        mei_manifest = self.output_dir / "MEIPreload/manifest.json"
-        if mei_manifest.exists():
-            artifacts.append(
-                Artifact(
-                    "MEIPreload/manifest.json",
-                    "MEIPreload/manifest.json",
-                    ArtifactType.RESOURCE,
-                    StandardPermissions.REGULAR,
-                )
-            )
-            artifacts.append(
-                Artifact(
-                    "MEIPreload/preloaded_data.pb",
-                    "MEIPreload/preloaded_data.pb",
                     ArtifactType.RESOURCE,
                     StandardPermissions.REGULAR,
                 )
@@ -1227,9 +1180,7 @@ class Installer:
                 except subprocess.CalledProcessError:
                     file_type = ""
 
-                if base_name == "chrome-management-service":
-                    expected_perms = StandardPermissions.EXECUTABLE
-                elif base_name == "chrome-sandbox":
+                if base_name == "chrome-sandbox":
                     expected_perms = StandardPermissions.SANDBOX
                 elif "shell script" in file_type:
                     expected_perms = StandardPermissions.EXECUTABLE

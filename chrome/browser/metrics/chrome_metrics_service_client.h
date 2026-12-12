@@ -42,10 +42,6 @@
 #include "ui/base/user_activity/user_activity_detector.h"
 #include "ui/base/user_activity/user_activity_observer.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/metrics/cros_pre_choice_metrics_manager.h"
-#endif
-
 class BrowserActivityWatcher;
 class Profile;
 class ProfileManager;
@@ -55,10 +51,6 @@ namespace regional_capabilities {
 class CountryIdHolder;
 }
 
-namespace network_time {
-class NetworkTimeTracker;
-}  // namespace network_time
-
 namespace metrics::private_metrics {
 class PumaService;
 }
@@ -67,9 +59,6 @@ namespace metrics {
 class MetricsService;
 class MetricsStateManager;
 
-#if BUILDFLAG(IS_CHROMEOS)
-class PerUserStateManagerChromeOS;
-#endif
 }  // namespace metrics
 
 // ChromeMetricsServiceClient provides an implementation of MetricsServiceClient
@@ -99,11 +88,6 @@ class ChromeMetricsServiceClient
   // Registers local state prefs used by this class.
   static void RegisterPrefs(PrefRegistrySimple* registry);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Registers profile prefs used by this class.
-  static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   // metrics::MetricsServiceClient:
   variations::SyntheticTrialRegistry* GetSyntheticTrialRegistry() override;
   metrics::MetricsService* GetMetricsService() override;
@@ -115,7 +99,6 @@ class ChromeMetricsServiceClient
   void SetMetricsClientId(const std::string& client_id) override;
   int32_t GetProduct() override;
   std::string GetApplicationLocale() override;
-  const network_time::NetworkTimeTracker* GetNetworkTimeTracker() override;
   bool GetBrand(std::string* brand_code) override;
   metrics::SystemProfileProto::Channel GetChannel() override;
   bool IsExtendedStableChannel() override;
@@ -140,19 +123,11 @@ class ChromeMetricsServiceClient
   bool IsDwaAllowedForAllProfiles() override;
   bool AreNotificationListenersEnabledOnAllProfiles() override;
   std::string GetAppPackageNameIfLoggable() override;
-  std::string GetUploadSigningKey() override;
   static void SetNotificationListenerSetupFailedForTesting(
       bool simulate_failure);
   bool ShouldResetClientIdsOnClonedInstall() override;
   base::CallbackListSubscription AddOnClonedInstallDetectedCallback(
       base::OnceClosure callback) override;
-#if BUILDFLAG(IS_CHROMEOS)
-  bool ShouldUploadMetricsForUserId(const uint64_t user_id) override;
-  void InitPerUserMetrics() override;
-  void UpdateCurrentUserMetricsChoice(bool user_choice) override;
-  std::optional<bool> GetCurrentUserMetricsChoice() const override;
-  std::optional<std::string> GetCurrentUserId() const override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
   std::optional<regional_capabilities::CountryIdHolder>
   GetProfileCountryIdForPrivateMetricsReporting() override;
 
@@ -244,11 +219,6 @@ class ChromeMetricsServiceClient
   // Called when a URL is opened from the Omnibox.
   void OnURLOpenedFromOmnibox(OmniboxLog* log);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Helper function for initialization of system profile provider.
-  virtual void AsyncInitSystemProfileProvider();
-#endif
-
   // Check if an extension is installed via the Web Store.
   static bool IsWebstoreExtension(std::string_view id);
 
@@ -325,28 +295,7 @@ class ChromeMetricsServiceClient
   // omnibox.
   base::CallbackListSubscription omnibox_url_opened_subscription_;
 
-#if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<BrowserActivityWatcher> browser_activity_watcher_;
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // PerUserStateManagerChromeOS that |this| is a client of.
-  std::unique_ptr<metrics::PerUserStateManagerChromeOS> per_user_state_manager_;
-
-  // Subscription for receiving callbacks that user metrics choice has changed.
-  base::CallbackListSubscription per_user_choice_change_subscription_;
-
-  // Used to notify metrics service if user activity has been detected on the
-  // system.
-  base::ScopedObservation<ui::UserActivityDetector, ui::UserActivityObserver>
-      user_activity_observation_{this};
-
-  // Manages the choice of UMA before the user has been created. This object is
-  // only created during OOBE before the primary user has given intent to
-  // metrics choice.
-  std::unique_ptr<metrics::CrOSPreChoiceMetricsManager>
-      cros_pre_choice_metrics_manager_;
-#endif
 
   base::ScopedMultiSourceObservation<content::RenderProcessHost,
                                      content::RenderProcessHostObserver>

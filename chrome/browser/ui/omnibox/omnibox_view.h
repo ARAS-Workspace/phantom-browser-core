@@ -66,7 +66,6 @@ class OmniboxView {
   // the field is empty.
   bool IsEditingOrEmpty() const;
 
-#if !BUILDFLAG(IS_ANDROID)
   // Returns the icon to display as the location icon. If a favicon is
   // available, `on_icon_fetched` may be called later asynchronously.
   // `color_current_page_icon` is used for the page icon (i.e. when the popup is
@@ -87,7 +86,6 @@ class OmniboxView {
                          SkColor color_vectors_with_background,
                          IconFetchedCallback on_icon_fetched,
                          bool dark_mode) const;
-#endif
 
   // The user text is the text the user has manually keyed in.  When present,
   // this is shown in preference to the permanent text; hitting escape will
@@ -144,17 +142,6 @@ class OmniboxView {
   // explicitly focused the omnibox, and false when the omnibox was
   // automatically focused (like for browser startup or NTP load).
   virtual void SetFocus(bool is_user_initiated) = 0;
-
-  // Applies a focus ring predicate to control when the AIM button's focus ring
-  // is shown. If `force_focus` is true, the focus ring will always be shown.
-  // This is used to indicated focus when the popup selection selects the AIM
-  // button, even though the omnibox is still the focused view.  If
-  // `force_focus` is false, the focus ring will use the standard behavior,
-  // which is to show the focus ring when the button has focus.
-  virtual void ApplyFocusRingToAimButton(bool force_focus) {}
-
-  // Returns true if the AI mode entrypoint button is visible.
-  virtual bool AimButtonVisible() const = 0;
 
   // Shows or hides the caret based on whether the model's is_caret_visible() is
   // true.

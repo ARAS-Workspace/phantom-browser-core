@@ -885,7 +885,6 @@ TEST_F(AutocompleteMatchTest, BetterDuplicate) {
       create_match(document_provider, 0),
       create_match(bookmark_provider, 1000)));
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // Prefer non-shortcuts provider matches over shortcuts provider matches.
   EXPECT_TRUE(AutocompleteMatch::BetterDuplicate(
       create_match(history_provider, 0),
@@ -924,7 +923,6 @@ TEST_F(AutocompleteMatchTest, BetterDuplicate) {
       create_match(bookmark_provider, 500),
       create_match(featured_search_provider, 100,
                    AutocompleteMatchType::STARTER_PACK)));
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
   // Prefer entity matches.
   auto entity_match = create_match(
@@ -1112,7 +1110,6 @@ TEST_F(AutocompleteMatchTest, RearrangeActionsInSuggest) {
   }
 }
 
-#if (!BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_VR)) && !BUILDFLAG(IS_IOS)
 TEST_F(AutocompleteMatchTest, ValidateGetVectorIcons) {
   AutocompleteMatch match;
 
@@ -1161,7 +1158,6 @@ TEST_F(AutocompleteMatchTest, ValidateGetVectorIcons) {
     EXPECT_FALSE(match.GetVectorIcon(false).is_empty());
   }
 }
-#endif
 
 TEST_F(AutocompleteMatchTest, IsClipboardType) {
   std::set<int> clipboard_types{AutocompleteMatchType::CLIPBOARD_TEXT,
@@ -1255,8 +1251,8 @@ TEST_F(AutocompleteMatchTest, GetKeywordUiState) {
   {
     SCOPED_TRACE("No keyword");
     AutocompleteMatch match;
-    match.GetKeywordUiState(template_url_service, false, &keyword_state,
-                            &keyword, &keyword_placeholder);
+    match.GetKeywordUiState(template_url_service, &keyword_state, &keyword,
+                            &keyword_placeholder);
     EXPECT_TRUE(keyword.empty());
     EXPECT_EQ(keyword_state, KeywordState::kNone);
     EXPECT_TRUE(keyword_placeholder.empty());
@@ -1266,8 +1262,8 @@ TEST_F(AutocompleteMatchTest, GetKeywordUiState) {
     SCOPED_TRACE("Keyword hint");
     AutocompleteMatch match;
     match.associated_keyword = u"keyword";
-    match.GetKeywordUiState(template_url_service, false, &keyword_state,
-                            &keyword, &keyword_placeholder);
+    match.GetKeywordUiState(template_url_service, &keyword_state, &keyword,
+                            &keyword_placeholder);
     EXPECT_EQ(keyword, u"keyword");
     EXPECT_EQ(keyword_state, KeywordState::kHint);
     EXPECT_TRUE(keyword_placeholder.empty());
@@ -1278,8 +1274,8 @@ TEST_F(AutocompleteMatchTest, GetKeywordUiState) {
     AutocompleteMatch match;
     match.keyword = u"keyword";
     match.transition = ui::PAGE_TRANSITION_KEYWORD;
-    match.GetKeywordUiState(template_url_service, false, &keyword_state,
-                            &keyword, &keyword_placeholder);
+    match.GetKeywordUiState(template_url_service, &keyword_state, &keyword,
+                            &keyword_placeholder);
     EXPECT_EQ(keyword, u"keyword");
     EXPECT_EQ(keyword_state, KeywordState::kKeyword);
     EXPECT_TRUE(keyword_placeholder.empty());
@@ -1299,14 +1295,10 @@ TEST_F(AutocompleteMatchTest, GetKeywordUiState) {
     AutocompleteMatch match;
     match.keyword = u"aggregator";
     match.transition = ui::PAGE_TRANSITION_KEYWORD;
-    match.GetKeywordUiState(template_url_service, false, &keyword_state,
-                            &keyword, &keyword_placeholder);
+    match.GetKeywordUiState(template_url_service, &keyword_state, &keyword,
+                            &keyword_placeholder);
     EXPECT_EQ(keyword, u"aggregator");
     EXPECT_EQ(keyword_state, KeywordState::kKeyword);
-#if BUILDFLAG(IS_IOS)
-    EXPECT_TRUE(keyword_placeholder.empty());
-#else
     EXPECT_EQ(keyword_placeholder, u"Enter a question");
-#endif
   }
 }

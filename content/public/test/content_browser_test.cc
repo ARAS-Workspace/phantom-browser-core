@@ -13,7 +13,6 @@
 #include "base/run_loop.h"
 #include "base/task/current_thread.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/common/content_paths.h"
@@ -35,10 +34,6 @@
 
 #if BUILDFLAG(IS_LINUX)
 #include "ui/base/ime/init/input_method_initializer.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "content/public/test/network_connection_change_simulator.h"
 #endif
 
 #if defined(USE_AURA) && defined(TOOLKIT_VIEWS)
@@ -108,7 +103,7 @@ void ContentBrowserTest::SetUp() {
   OverrideBundleID();
 #endif
 
-#if defined(USE_AURA) && defined(TOOLKIT_VIEWS) && !BUILDFLAG(IS_CASTOS)
+#if defined(USE_AURA) && defined(TOOLKIT_VIEWS)
   // https://crbug.com/695054: Ignore window activation/deactivation to make
   // the Chrome-internal focus unaffected by OS events caused by running tests
   // in parallel.
@@ -124,9 +119,6 @@ void ContentBrowserTest::SetUp() {
 
 // Enable this switch to prevent undesired viewport resizing for the scaling
 // issue addressed in https://crrev.com/c/4615623.
-#if BUILDFLAG(IS_IOS)
-  command_line->AppendSwitch(switches::kPreventResizingContentsForTesting);
-#endif
 
   BrowserTestBase::SetUp();
 }
@@ -145,10 +137,6 @@ void ContentBrowserTest::TearDown() {
 }
 
 void ContentBrowserTest::PreRunTestOnMainThread() {
-#if BUILDFLAG(IS_CHROMEOS)
-  NetworkConnectionChangeSimulator network_change_simulator;
-  network_change_simulator.InitializeChromeosConnectionType();
-#endif
 
   CHECK_EQ(Shell::windows().size(), 1u);
   shell_ = Shell::windows()[0];

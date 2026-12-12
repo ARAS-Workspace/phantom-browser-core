@@ -28,8 +28,6 @@
 #include "build/build_config.h"
 #include "components/cbor/reader.h"
 #include "components/cbor/values.h"
-#include "device/bluetooth/bluetooth_adapter_factory.h"
-#include "device/bluetooth/test/mock_bluetooth_adapter.h"
 #include "device/fido/authenticator_get_info_response.h"
 #include "device/fido/authenticator_make_credential_response.h"
 #include "device/fido/authenticator_supported_options.h"
@@ -55,10 +53,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "device/fido/win/fake_webauthn_api.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 using ::testing::_;
 using ::testing::DoAll;
 using ::testing::Return;
@@ -80,11 +74,7 @@ constexpr char kResponseTransportHistogram[] =
 
 class FidoMakeCredentialHandlerTest : public ::testing::Test {
  public:
-  FidoMakeCredentialHandlerTest() {
-    mock_adapter_ =
-        base::MakeRefCounted<::testing::NiceMock<MockBluetoothAdapter>>();
-    BluetoothAdapterFactory::SetAdapterForTesting(mock_adapter_);
-  }
+  FidoMakeCredentialHandlerTest() = default;
 
   void ForgeDiscoveries() {
     discovery_ = fake_discovery_factory_->ForgeNextHidDiscovery()->GetWeakPtr();
@@ -167,7 +157,6 @@ class FidoMakeCredentialHandlerTest : public ::testing::Test {
   base::WeakPtr<test::FakeFidoDiscovery> discovery_;
   base::WeakPtr<test::FakeFidoDiscovery> nfc_discovery_;
   base::WeakPtr<test::FakeFidoDiscovery> platform_discovery_;
-  scoped_refptr<::testing::NiceMock<MockBluetoothAdapter>> mock_adapter_;
   std::unique_ptr<MockFidoDevice> pending_mock_platform_device_;
   TestMakeCredentialRequestFuture future_;
   base::flat_set<FidoTransportProtocol> supported_transports_ = {
@@ -323,11 +312,6 @@ TEST_F(FidoMakeCredentialHandlerTest, CrossPlatformAttachment) {
   // discovery factory.
   ExpectAllowedTransportsForRequestAre(request_handler.get(), {
     FidoTransportProtocol::kNearFieldCommunication,
-#if BUILDFLAG(IS_CHROMEOS)
-        // CrOS tries to instantiate a platform authenticator for cross-platform
-        // requests if enabled via enterprise policy.
-        FidoTransportProtocol::kInternal,
-#endif
         FidoTransportProtocol::kUsbHumanInterfaceDevice
   });
 }
@@ -591,21 +575,10 @@ TEST_F(FidoMakeCredentialHandlerTest,
 
   auto device = MockFidoDevice::MakeCtapWithGetInfoExpectation(
       test_data::kTestGetInfoResponsePlatformDevice);
-#if BUILDFLAG(IS_CHROMEOS)
-  // CrOS will dispatch to a platform authenticator and one can be
-  // instantiated in such cases if enabled via enterprise policy.
-  device->ExpectCtap2CommandAndRespondWithError(
-      CtapRequestCommand::kAuthenticatorMakeCredential,
-      CtapDeviceResponseCode::kCtap2ErrOperationDenied);
-#endif
   discovery()->AddDevice(std::move(device));
 
   task_environment_.FastForwardUntilNoTasksRemain();
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(future().IsReady());
-#else
   EXPECT_FALSE(future().IsReady());
-#endif
 }
 
 // A platform authenticator claiming to be a cross-platform authenticator as per
@@ -885,21 +858,5 @@ TEST_F(FidoMakeCredentialHandlerTest, ReportTransportMetric) {
                                 FidoTransportProtocol::kUsbHumanInterfaceDevice,
                                 1);
 }
-
-#if BUILDFLAG(IS_WIN)
-TEST_F(FidoMakeCredentialHandlerTest, ReportTransportMetricWin) {
-  FakeWinWebAuthnApi win_api;
-  win_api.set_version(WEBAUTHN_API_VERSION_6);
-  win_api.set_transport(WEBAUTHN_CTAP_TRANSPORT_BLE);
-  WinWebAuthnApi::ScopedOverride win_webauthn_api_override(&win_api);
-  base::HistogramTester histograms;
-  fake_discovery_factory_->set_discover_win_webauthn_api_authenticator(true);
-  auto request_handler = CreateMakeCredentialHandler();
-  EXPECT_TRUE(future().Wait());
-  EXPECT_EQ(MakeCredentialStatus::kSuccess, std::get<0>(future().Get()));
-  histograms.ExpectUniqueSample(kResponseTransportHistogram,
-                                FidoTransportProtocol::kBluetoothLowEnergy, 1);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace device

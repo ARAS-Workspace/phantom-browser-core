@@ -19,15 +19,10 @@
 namespace {
 
 // File name used in the user data dir to store a backup of the client ID.
-#if BUILDFLAG(IS_WIN)
-constexpr base::FilePath::CharType kClientIdBackupFileName[] =
-    FILE_PATH_LITERAL("ClientIdBackup");
-#else
 // TODO(crbug.com/510249717): Migrate to the same file name that is used on the
 // Windows platform.
 constexpr base::FilePath::CharType kClientIdBackupFileName[] =
     FILE_PATH_LITERAL("Consent To Send Stats");
-#endif
 
 base::FilePath GetBackupFileDir() {
   return base::PathService::CheckedGet(chrome::DIR_USER_DATA);
@@ -39,15 +34,6 @@ base::FilePath GetBackupFilePath() {
 
 void SetClientIdBackupFilePermissionIfNeeded(
     const base::FilePath& backup_file) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // The backup file needs to be world-readable. See http://crbug.com/40079723
-  int permissions;
-  if (base::GetPosixFilePermissions(backup_file, &permissions) &&
-      (permissions & base::FILE_PERMISSION_READ_BY_OTHERS) == 0) {
-    permissions |= base::FILE_PERMISSION_READ_BY_OTHERS;
-    base::SetPosixFilePermissions(backup_file, permissions);
-  }
-#endif
 }
 
 // These values are persisted to logs. Entries should not be renumbered and

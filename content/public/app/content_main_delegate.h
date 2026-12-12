@@ -81,7 +81,7 @@ class CONTENT_EXPORT ContentMainDelegate {
   // path.
   virtual void ProcessExiting(const std::string& process_type) {}
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Tells the embedder that the zygote process is starting, and allows it to
   // specify one or more zygote delegates if it wishes by storing them in
   // |*delegates|.
@@ -90,7 +90,7 @@ class CONTENT_EXPORT ContentMainDelegate {
 
   // Called every time the zygote process forks.
   virtual void ZygoteForked() {}
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
   // Fatal errors during initialization are reported by this function, so that
   // the embedder can implement graceful exit by displaying some message and
@@ -162,17 +162,6 @@ class CONTENT_EXPORT ContentMainDelegate {
   // returning from PostEarlyInitialization. Return an error code if the process
   // should exit afterwards.
   virtual std::optional<int> PostEarlyInitialization(InvokedIn invoked_in);
-
-#if BUILDFLAG(IS_WIN)
-  // Allows the embedder to indicate that console control events (e.g., Ctrl-C,
-  // Ctrl-break, or closure of the console) are to be handled. By default, these
-  // events are not handled, leading to process termination. When an embedder
-  // returns true to indicate that these events are to be handled, the
-  // embedder's ContentBrowserClient::SessionEnding function will be called
-  // when a console control event is received. All non-browser processes will
-  // swallow the event.
-  virtual bool ShouldHandleConsoleControlEvents();
-#endif
 
   // Returns true if content should initialize Perfetto. Returns true by
   // default. If this returns false, the embedder must initialize Perfetto.

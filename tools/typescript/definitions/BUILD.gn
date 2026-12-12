@@ -35,10 +35,8 @@ ts_library("build_ts") {
     "//tools/typescript/definitions/developer_private.d.ts",
     "//tools/typescript/definitions/dom_automation_controller.d.ts",
     "//tools/typescript/definitions/extension_types.d.ts",
-    "//tools/typescript/definitions/feedback_private.d.ts",
     "//tools/typescript/definitions/file_system.d.ts",
     "//tools/typescript/definitions/i18n.d.ts",
-    "//tools/typescript/definitions/indigo_private.d.ts",
     "//tools/typescript/definitions/input_method_private.d.ts",
     "//tools/typescript/definitions/language_settings_private.d.ts",
     "//tools/typescript/definitions/management.d.ts",
@@ -48,7 +46,6 @@ ts_library("build_ts") {
     "//tools/typescript/definitions/networking_private.d.ts",
     "//tools/typescript/definitions/notifications.d.ts",
     "//tools/typescript/definitions/offscreen.d.ts",
-    "//tools/typescript/definitions/passwords_private.d.ts",
     "//tools/typescript/definitions/pdf_viewer_private.d.ts",
     "//tools/typescript/definitions/pending.d.ts",
     "//tools/typescript/definitions/resources_private.d.ts",
@@ -65,13 +62,6 @@ ts_library("build_ts") {
     "//tools/typescript/definitions/webview_tag.d.ts",
     "//tools/typescript/definitions/windows.d.ts",
   ]
-
-  if (is_chromeos) {
-    definitions += [
-      "//tools/typescript/definitions/chromeos_info_private.d.ts",
-      "//tools/typescript/definitions/quick_unlock_private.d.ts",
-    ]
-  }
 
   if (enable_guest_view && !enable_extensions_core) {
     definitions +=

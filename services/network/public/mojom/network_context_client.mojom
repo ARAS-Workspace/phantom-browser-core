@@ -36,9 +36,6 @@ interface NetworkContextClient {
   OnCanSendReportingReports(array<url.mojom.Origin> origins)
       => (array<url.mojom.Origin> origins);
 
-  // Checks if a Domain Reliability report can be uploaded for the given origin.
-  OnCanSendDomainReliabilityUpload(url.mojom.Origin origin) => (bool allowed);
-
   // Called to generate an auth token for SPNEGO authentication on Android.
   [EnableIf=is_android]
   OnGenerateHttpNegotiateAuthToken(string server_auth_token,
@@ -46,18 +43,4 @@ interface NetworkContextClient {
                                    string auth_negotiate_android_account_type,
                                    string spn)
       => (int32 result, string auth_token);
-
-  // Checks if a new SCT Auditing report can be sent. The browser maintains a
-  // maximum report count cap for Hashdance clients -- this returns whether the
-  // cap has been exceeded or not (i.e., whether another report can be sent from
-  // this client). Only used for SCT auditing "hashdance" clients; no report cap
-  // is applied for SBER clients.
-  [EnableIf=is_ct_supported]
-  OnCanSendSCTAuditingReport() => (bool allowed);
-
-  // Signal that a new SCT auditing report has been sent, so that the browser
-  // can update its report count. Only used for SCT auditing "hashdance"
-  // clients.
-  [EnableIf=is_ct_supported]
-  OnNewSCTAuditingReportSent();
 };

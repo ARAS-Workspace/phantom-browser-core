@@ -103,9 +103,19 @@ void ExpectHistogramsSampleCount(const base::HistogramTester& histogram_tester,
 }  // namespace
 
 class SearchEngineChoiceServiceTest : public SearchEngineChoiceServiceTestBase {
+ protected:
+  // The fallback default search engine is DuckDuckGo. Tests that expect Google
+  // to be recorded select it explicitly, which does not record a choice.
+  void SelectGoogleAsDefaultSearchEngine() {
+    std::unique_ptr<TemplateURLData> data =
+        TemplateURLDataFromPrepopulatedEngine(
+            TemplateURLPrepopulateData::google);
+    auto template_url = std::make_unique<TemplateURL>(*data);
+    template_url_service().SetUserSelectedDefaultSearchProvider(
+        template_url.get());
+  }
 };
 
-#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
 TEST_F(SearchEngineChoiceServiceTest, GuestSessionDsePropagation) {
   InitService({.force_reset = true,
                .is_profile_eligible_for_dse_guest_propagation = true});
@@ -150,7 +160,8 @@ TEST_F(SearchEngineChoiceServiceTest,
                                prepopulate_data_resolver(),
                                base::NullCallback());
   DefaultSearchManager::Source source;
-  EXPECT_EQ(manager.GetDefaultSearchEngine(&source)->prepopulate_id, 1);
+  EXPECT_EQ(manager.GetDefaultSearchEngine(&source)->prepopulate_id,
+            TemplateURLPrepopulateData::duckduckgo.id);
   EXPECT_EQ(source, DefaultSearchManager::Source::FROM_FALLBACK);
 
   // Test the changes in the SearchEngineChoiceService propagate to the DSE
@@ -159,7 +170,6 @@ TEST_F(SearchEngineChoiceServiceTest,
   EXPECT_EQ(manager.GetDefaultSearchEngine(&source)->prepopulate_id, 2);
   EXPECT_EQ(source, DefaultSearchManager::Source::FROM_FALLBACK);
 }
-#endif
 
 TEST_F(SearchEngineChoiceServiceTest, PreserveImportedChoice) {
   base::CommandLine::ForCurrentProcess()->RemoveSwitch(
@@ -253,6 +263,7 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade) {
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
       switches::kSearchEngineChoiceCountry, "US");
 
+  SelectGoogleAsDefaultSearchEngine();
   const TemplateURL* default_search_engine =
       template_url_service().GetDefaultSearchProvider();
   EXPECT_EQ(default_search_engine->prepopulate_id(),
@@ -363,6 +374,7 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_DeviceChoiceImport_Initia
       switches::kSearchEngineChoiceCountry);
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
       switches::kSearchEngineChoiceCountry, kBelgiumCountryId.CountryCode());
+  SelectGoogleAsDefaultSearchEngine();
 
   // Test that the choice is recorded for DeviceChoiceImport on initial run.
   search_engine_choice_service().RecordChoiceMade(
@@ -436,6 +448,7 @@ TEST_F(SearchEngineChoiceServiceTest,
       switches::kSearchEngineChoiceCountry);
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
       switches::kSearchEngineChoiceCountry, kBelgiumCountryId.CountryCode());
+  SelectGoogleAsDefaultSearchEngine();
 
   // Write some choice record.
   search_engine_choice_service().RecordChoiceMade(
@@ -500,6 +513,7 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Waffle) {
       switches::kSearchEngineChoiceCountry);
   base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
       switches::kSearchEngineChoiceCountry, kBelgiumCountryId.CountryCode());
+  SelectGoogleAsDefaultSearchEngine();
   EXPECT_EQ(template_url_service().GetDefaultSearchProvider()->prepopulate_id(),
             TemplateURLPrepopulateData::google.id);
 
@@ -544,68 +558,6 @@ TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Waffle) {
                                 SearchEngineChoiceWipeReason::kCommandLineFlag);
   }
 }
-
-#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID)
-TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_ByLocation_Taiyaki) {
-  if (!regional_capabilities::IsClientCompatibleWithProgram(
-          regional_capabilities::Program::kTaiyaki)) {
-    GTEST_SKIP();
-  }
-
-  base::CommandLine::ForCurrentProcess()->RemoveSwitch(
-      switches::kSearchEngineChoiceCountry);
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      switches::kSearchEngineChoiceCountry, switches::kTaiyakiProgramOverride);
-  EXPECT_EQ(template_url_service().GetDefaultSearchProvider()->prepopulate_id(),
-            TemplateURLPrepopulateData::google.id);
-
-  auto locations = {ChoiceMadeLocation::kChoiceScreen,
-                    ChoiceMadeLocation::kSearchSettings,
-                    ChoiceMadeLocation::kSearchEngineSettings};
-  for (const ChoiceMadeLocation& choice_location : locations) {
-    base::HistogramTester scoped_histogram_tester;
-    int expected_v1_records = 0;
-    int expected_v2_records = 0;
-    bool expect_choice_prefs_presence = false;
-    switch (choice_location) {
-      case ChoiceMadeLocation::kChoiceScreen:
-      case ChoiceMadeLocation::kDeviceChoiceImport:
-        // For the choice screen, the choice should be recorded in the both
-        // histograms.
-        expected_v1_records = 1;
-        expected_v2_records = 1;
-        expect_choice_prefs_presence = true;
-        break;
-
-      case ChoiceMadeLocation::kSearchSettings:
-      case ChoiceMadeLocation::kSearchEngineSettings:
-        // For other locations, the choice should not be recorded.
-        break;
-      case ChoiceMadeLocation::kOther:
-        NOTREACHED();  // Not an allowed value for `RecordChoiceMade()`.
-    }
-
-    search_engine_choice_service().RecordChoiceMade(choice_location,
-                                                    &template_url_service());
-    scoped_histogram_tester.ExpectBucketCount(
-        search_engines::
-            kSearchEngineChoiceScreenDefaultSearchEngineTypeHistogram,
-        SearchEngineType::SEARCH_ENGINE_GOOGLE, expected_v1_records);
-    scoped_histogram_tester.ExpectBucketCount(
-        search_engines::
-            kSearchEngineChoiceScreenDefaultSearchEngineType2Histogram,
-        SearchEngineType::SEARCH_ENGINE_GOOGLE, expected_v2_records);
-
-    EXPECT_EQ(
-        expect_choice_prefs_presence,
-        pref_service()->HasPrefPath(
-            prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp));
-
-    WipeSearchEngineChoicePrefs(*pref_service(),
-                                SearchEngineChoiceWipeReason::kCommandLineFlag);
-  }
-}
-#endif
 
 TEST_F(SearchEngineChoiceServiceTest, RecordChoiceMade_DistributionCustom) {
   // A distribution custom search engine will have a `prepopulate_id` > 1000.
@@ -804,45 +756,6 @@ TEST_F(SearchEngineChoiceServiceDisplayStateRecordTest, Record) {
   EXPECT_FALSE(pref_service()->HasPrefPath(
       prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState));
 }
-
-#if BUILDFLAG(IS_IOS)
-TEST_F(SearchEngineChoiceServiceDisplayStateRecordTest, Record_Taiyaki) {
-  if (!regional_capabilities::IsClientCompatibleWithProgram(
-          regional_capabilities::Program::kTaiyaki)) {
-    GTEST_SKIP();
-  }
-
-  InitService({.variation_country_id = kJapanCountryId,
-               .client_country_id = kJapanCountryId,
-               .force_reset = true});
-  ChoiceScreenData choice_screen_data(
-      OwnedTemplateURLVectorFromPrepopulatedEngines(
-          {&TemplateURLPrepopulateData::google,
-           &TemplateURLPrepopulateData::bing,
-           &TemplateURLPrepopulateData::yahoo}),
-      /*current_default_to_highlight=*/nullptr, kJapanCountryId,
-      SearchTermsData());
-  ChoiceScreenDisplayState display_state = choice_screen_data.display_state();
-  display_state.selected_engine_index = 2;
-
-  base::HistogramTester histogram_tester;
-  search_engine_choice_service().MaybeRecordChoiceScreenDisplayState(
-      display_state);
-
-  CheckExpectations(
-      histogram_tester,
-      {.country_mismatch = ExpectHistogramBucket(false),
-       .selected_index = ExpectHistogramBucket(2),
-       .display_state_status = ExpectHistogramNever(),
-       .impression_at_index = {ExpectHistogramBucket(SEARCH_ENGINE_GOOGLE),
-                               ExpectHistogramBucket(SEARCH_ENGINE_BING),
-                               ExpectHistogramBucket(SEARCH_ENGINE_YAHOO)}});
-
-  // We logged the display state, so we don't need to cache it.
-  EXPECT_FALSE(pref_service()->HasPrefPath(
-      prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState));
-}
-#endif  // BUILDFLAG(IS_IOS)
 
 TEST_F(SearchEngineChoiceServiceDisplayStateRecordTest,
        RecordNoop_UnsupportedCountry) {
@@ -1857,10 +1770,6 @@ TEST_P(SearchEngineChoiceServiceDeviceRestoreTest, RepromptOnRestoreDetection) {
           policy_service(), template_url_service());
   search_engine_choice_service().RecordProfileLoadEligibility(
       static_eligibility);
-#if BUILDFLAG(IS_IOS)
-  search_engine_choice_service().RecordLegacyStaticEligibility(
-      static_eligibility);
-#endif  // BUILDFLAG(IS_IOS)
 
   search_engine_choice_service().RecordTriggeringEligibility(
       search_engine_choice_service().GetDynamicChoiceScreenConditions(

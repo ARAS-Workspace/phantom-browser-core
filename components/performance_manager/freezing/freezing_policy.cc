@@ -57,26 +57,6 @@ bool HasCannotFreezeReasonForType(
               .empty();
 }
 
-bool IsPageConnectedToUSBDevice(const PageNode* page_node) {
-  return PageLiveStateDecorator::Data::FromPageNode(page_node)
-      ->IsConnectedToUSBDevice();
-}
-
-bool IsPageConnectedToBluetoothDevice(const PageNode* page_node) {
-  return PageLiveStateDecorator::Data::FromPageNode(page_node)
-      ->IsConnectedToBluetoothDevice();
-}
-
-bool IsPageConnectedToHidDevice(const PageNode* page_node) {
-  return PageLiveStateDecorator::Data::FromPageNode(page_node)
-      ->IsConnectedToHidDevice();
-}
-
-bool IsPageConnectedToSerialPort(const PageNode* page_node) {
-  return PageLiveStateDecorator::Data::FromPageNode(page_node)
-      ->IsConnectedToSerialPort();
-}
-
 bool IsPageCapturingVideo(const PageNode* page_node) {
   return PageLiveStateDecorator::Data::FromPageNode(page_node)
       ->IsCapturingVideo();
@@ -260,15 +240,6 @@ FreezingPolicy::FreezingPolicy(
     resource_usage_query_observation_.Observe(&resource_usage_query_.value());
     resource_usage_query_->Start(kCPUMeasurementInterval);
   }
-#if BUILDFLAG(IS_WIN)
-  if (base::FeatureList::IsEnabled(
-          features::kInfiniteTabsFreezingOnMemoryPressure)) {
-    memory_check_timer_.Start(
-        FROM_HERE,
-        features::kInfiniteTabsFreezingOnMemoryPressureInterval.Get(), this,
-        &FreezingPolicy::CheckMemoryPressureForFreezing);
-  }
-#endif
 }
 
 FreezingPolicy::~FreezingPolicy() = default;
@@ -594,10 +565,6 @@ void FreezingPolicy::OnPageNodeAdded(const PageNode* page_node) {
   DCHECK(!page_node->IsHoldingBlockingIndexedDBLock());
   DCHECK_EQ(page_node->GetLoadingState(),
             PageNode::LoadingState::kLoadingNotStarted);
-  DCHECK(!IsPageConnectedToUSBDevice(page_node));
-  DCHECK(!IsPageConnectedToBluetoothDevice(page_node));
-  DCHECK(!IsPageConnectedToHidDevice(page_node));
-  DCHECK(!IsPageConnectedToSerialPort(page_node));
   DCHECK(!IsPageCapturingVideo(page_node));
   DCHECK(!IsPageCapturingAudio(page_node));
   DCHECK(!IsPageBeingMirrored(page_node));
@@ -911,34 +878,6 @@ void FreezingPolicy::OnFrameNodeRemoved(
 }
 
 void FreezingPolicy::OnIsAudibleChanged(const FrameNode* frame_node) {}
-
-void FreezingPolicy::OnIsConnectedToUSBDeviceChanged(
-    const PageNode* page_node) {
-  OnCannotFreezeReasonChange(page_node,
-                             /*add=*/IsPageConnectedToUSBDevice(page_node),
-                             CannotFreezeReason::kConnectedToUsbDevice);
-}
-
-void FreezingPolicy::OnIsConnectedToBluetoothDeviceChanged(
-    const PageNode* page_node) {
-  OnCannotFreezeReasonChange(
-      page_node, /*add=*/IsPageConnectedToBluetoothDevice(page_node),
-      CannotFreezeReason::kConnectedToBluetoothDevice);
-}
-
-void FreezingPolicy::OnIsConnectedToHidDeviceChanged(
-    const PageNode* page_node) {
-  OnCannotFreezeReasonChange(page_node,
-                             /*add=*/IsPageConnectedToHidDevice(page_node),
-                             CannotFreezeReason::kConnectedToHidDevice);
-}
-
-void FreezingPolicy::OnIsConnectedToSerialPortChanged(
-    const PageNode* page_node) {
-  OnCannotFreezeReasonChange(page_node,
-                             /*add=*/IsPageConnectedToSerialPort(page_node),
-                             CannotFreezeReason::kConnectedToSerialPort);
-}
 
 void FreezingPolicy::OnIsCapturingVideoChanged(const PageNode* page_node) {
   OnCannotFreezeReasonChange(page_node, /*add=*/IsPageCapturingVideo(page_node),
@@ -1421,41 +1360,6 @@ base::LiveTicks FreezingPolicy::GenerateRandomPeriodicUnfreezePhase() const {
 }
 
 void FreezingPolicy::CheckMemoryPressureForFreezing() {
-#if BUILDFLAG(IS_WIN)
-  base::SystemMemoryInfo info;
-  if (!base::GetSystemMemoryInfo(&info)) {
-    // Cannot get system memory info, do nothing.
-    return;
-  }
-
-  // The moderate pressure threshold value is lifted from the default logic in
-  // SystemMemoryPressureEvaluator. It was determined experimentally to ensure
-  // sufficient responsiveness of the memory pressure subsystem with minimal
-  // overhead.
-  const int kPressureThresholdPercent =
-      features::kInfiniteTabsFreezingOnMemoryPressurePercent.Get();
-
-  base::ByteSize total = info.total;
-  base::ByteSize avail = info.avail_phys;
-
-  int available_percent = 0;
-  if (total.is_positive()) {
-    available_percent =
-        static_cast<int>(avail.InBytesF() / total.InBytesF() * 100.0);
-  }
-
-  bool is_now_under_pressure = available_percent < kPressureThresholdPercent;
-
-  // If the pressure state hasn't changed, there's nothing to do.
-  if (is_now_under_pressure == is_under_memory_pressure_) {
-    return;
-  }
-
-  // The state has changed. Update the flag and re-evaluate all pages.
-  is_under_memory_pressure_ = is_now_under_pressure;
-  UpdateAllPagesFrozenState();
-
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 void FreezingPolicy::UpdateAllPagesFrozenState() {

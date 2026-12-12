@@ -38,12 +38,10 @@
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_uma_util.h"
 #include "components/permissions/permission_util.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/site_instance.h"
@@ -59,32 +57,11 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/apk_info.h"
-#include "base/android/path_utils.h"
-#else
 #include "chrome/browser/permissions/one_time_permissions_tracker_observer.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test_utils.h"
 #include "chrome/browser/web_applications/web_app_install_info.h"
-#endif
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
-// "nogncheck" is necessary here because GN doesn't properly handle the
-// conditional statements in BUILD.gn files that import this file. See
-// "gn help nogncheck" for more information.
-#include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"  // nogncheck
-#include "chrome/browser/enterprise/connectors/test/fake_content_analysis_delegate.h"
-#include "chrome/browser/policy/dm_token_utils.h"
-#include "storage/browser/file_system/external_mount_points.h"
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "components/safe_browsing/content/common/file_type_policies_test_util.h"
-#endif
 
 using content::BrowserContext;
 using content::PathInfo;
@@ -109,13 +86,6 @@ using SensitiveDirectoryResult =
     ChromeFileSystemAccessPermissionContext::SensitiveEntryResult;
 using UserActivationState =
     content::FileSystemAccessPermissionGrant::UserActivationState;
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-using ContentAnalysisDelegate = enterprise_connectors::ContentAnalysisDelegate;
-using FakeContentAnalysisDelegate =
-    enterprise_connectors::test::FakeContentAnalysisDelegate;
-using ContentAnalysisResponse = enterprise_connectors::ContentAnalysisResponse;
-#endif
 
 namespace {
 
@@ -167,82 +137,13 @@ class SelfDestructingPermissionGrantObserver
       this};
 };
 
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-constexpr char kDummyDmToken[] = "dm_token";
-
-void EnableEnterpriseAnalysis(Profile* profile, bool fail_closed = false) {
-  std::string policy_value = base::StrCat({
-      R"(
-    {
-        "service_provider": "google",
-        "enable": [
-          {
-            "url_list": ["*"],
-            "tags": ["dlp"]
-          }
-        ],
-        "block_until_verdict": 1)",
-      fail_closed ? R"(, "default_action": "block")" : "",
-      R"(
-    })"});
-  enterprise_connectors::test::SetAnalysisConnector(
-      profile->GetPrefs(), enterprise_connectors::FILE_ATTACHED, policy_value);
-  enterprise_connectors::ContentAnalysisDelegate::DisableUIForTesting();
-  policy::SetDMTokenForTesting(
-      policy::DMToken::CreateValidToken(kDummyDmToken));
-}
-
-bool CreateNonEmptyFile(const base::FilePath& path) {
-  return base::WriteFile(path, "data");
-}
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-
-#if BUILDFLAG(IS_WIN)
-CreateSymbolicLinkResult CreateWinSymbolicLink(const base::FilePath& target,
-                                               const base::FilePath& symlink,
-                                               bool is_directory) {
-  // Creating symbolic links on Windows requires Administrator privileges.
-  // However, recent versions of Windows introduced the
-  // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE flag, which allows the
-  // creation of symbolic links by processes with lower privileges, provided
-  // that Developer Mode is enabled.
-  //
-  // On older versions of Windows where the
-  // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE flag does not exist, the OS
-  // will return the error code ERROR_INVALID_PARAMETER when attempting to
-  // create a symbolic link without sufficient privileges.
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS3) {
-    return CreateSymbolicLinkResult::kUnsupported;
-  }
-
-  DWORD flags = is_directory ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0;
-
-  if (!::CreateSymbolicLink(
-          symlink.value().c_str(), target.value().c_str(),
-          flags | SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
-    // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE works only if Developer Mode
-    // is enabled.
-    if (::GetLastError() == ERROR_PRIVILEGE_NOT_HELD) {
-      return CreateSymbolicLinkResult::kUnsupported;
-    }
-    return CreateSymbolicLinkResult::kFailed;
-  }
-
-  return CreateSymbolicLinkResult::kSucceeded;
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 CreateSymbolicLinkResult CreateSymbolicLinkForTesting(
     const base::FilePath& target,
     const base::FilePath& symlink) {
-#if BUILDFLAG(IS_WIN)
-  return CreateWinSymbolicLink(target, symlink, /*is_directory=*/true);
-#else
   if (!base::CreateSymbolicLink(target, symlink)) {
     return CreateSymbolicLinkResult::kFailed;
   }
   return CreateSymbolicLinkResult::kSucceeded;
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 }  // namespace
@@ -288,15 +189,8 @@ class ChromeFileSystemAccessPermissionContextTest : public testing::Test {
   };
 
   ChromeFileSystemAccessPermissionContextTest() {
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if BUILDFLAG(IS_ANDROID)
-    scoped_feature_list_.InitWithFeatures(
-        {}, {features::kFileSystemAccessPersistentPermissions});
-#else
     scoped_feature_list_.InitWithFeatures(
         {features::kFileSystemAccessPersistentPermissions}, {});
-#endif
   }
   void SetUp() override {
     // Create a scoped directory under %TEMP% instead of using
@@ -340,16 +234,9 @@ class ChromeFileSystemAccessPermissionContextTest : public testing::Test {
     permission_context_ =
         std::make_unique<TestFileSystemAccessPermissionContext>(
             browser_context(), task_environment_.GetMockClock());
-#if !BUILDFLAG(IS_ANDROID)
-    web_app::test::AwaitStartWebAppProviderAndSubsystems(profile());
-#endif
   }
 
   void TearDown() override {
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-    enterprise_connectors::test::ClearAnalysisConnector(
-        profile()->GetPrefs(), enterprise_connectors::FILE_ATTACHED);
-#endif
     task_environment_.RunUntilIdle();
     ASSERT_TRUE(temp_dir_.Delete());
     web_contents_.reset();
@@ -448,14 +335,6 @@ class ChromeFileSystemAccessPermissionContextTest : public testing::Test {
           RestorePermissionPromptOutcome::kAllowed, 1);
       EXPECT_EQ(grant1->GetStatus(), PermissionStatus::GRANTED);
       EXPECT_EQ(grant2->GetStatus(), PermissionStatus::GRANTED);
-#if BUILDFLAG(IS_ANDROID)
-    } else if (result == PermissionRequestOutcome::kUserGranted) {
-      // Android does not support persistent permissions and requests again.
-      // TODO(crbug.com/40101963): Remove when android persisted permissions are
-      // implemented.
-      EXPECT_EQ(grant1->GetStatus(), PermissionStatus::GRANTED);
-      EXPECT_EQ(grant2->GetStatus(), PermissionStatus::ASK);
-#endif
     } else {
       EXPECT_EQ(grant1->GetStatus(), PermissionStatus::ASK);
       EXPECT_EQ(grant2->GetStatus(), PermissionStatus::ASK);
@@ -490,13 +369,7 @@ class ChromeFileSystemAccessPermissionContextTest : public testing::Test {
   // `base::ScopedPathOverride` of base::DIR_HOME.
   ScopedHomeDirOverride OverrideHomeDir(const base::FilePath& home_dir,
                                         bool should_skip_check = false) {
-#if BUILDFLAG(IS_CHROMEOS)
-    // ChromeOS has special logic to handle the base::DIR_HOME path key.
-    return ScopedHomeDirOverride(
-        permission_context_->OverrideProfilePathForTesting(home_dir));
-#else
     return ScopedHomeDirOverride(home_dir, should_skip_check);
-#endif
   }
 
  protected:
@@ -671,22 +544,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_TRUE(IsOpenAbort(app_dir.AppendASCII("foo"), HandleType::kFile));
   EXPECT_TRUE(IsOpenAbort(app_dir.AppendASCII("foo"), HandleType::kDirectory));
 
-#if BUILDFLAG(IS_ANDROID)
-  base::FilePath app_data_dir = temp_dir_.GetPath().AppendASCII("app_data");
-  base::ScopedPathOverride app_data_override(base::DIR_ANDROID_APP_DATA,
-                                             app_data_dir, true, true);
-  ResetBlockPath();
-
-  // The android app data directory, its parent and paths inside should not be
-  // allowed.
-  EXPECT_TRUE(IsOpenAbort(app_data_dir, HandleType::kDirectory));
-  EXPECT_TRUE(IsOpenAbort(temp_dir_.GetPath(), HandleType::kDirectory));
-  EXPECT_TRUE(IsOpenAbort(app_data_dir.AppendASCII("foo"), HandleType::kFile));
-  EXPECT_TRUE(
-      IsOpenAbort(app_data_dir.AppendASCII("foo"), HandleType::kDirectory));
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
   base::FilePath cache_dir = temp_dir_.GetPath().AppendASCII("cache");
   base::ScopedPathOverride cache_override(base::DIR_CACHE, cache_dir, true,
                                           true);
@@ -698,8 +556,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_TRUE(IsOpenAbort(cache_dir.AppendASCII("foo"), HandleType::kFile));
   EXPECT_TRUE(
       IsOpenAbort(cache_dir.AppendASCII("foo"), HandleType::kDirectory));
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 }
 
 // TODO(crbug.com/432011571): Flaky test.
@@ -727,8 +584,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
         IsOpenAllowed(download_dir.AppendASCII("foo"), HandleType::kDirectory));
   }
 
-  // The profile directory is the home directory on ChromeOS.
-#if !BUILDFLAG(IS_CHROMEOS)
   // The profile directory, its children, and its direct parent should all be
   // blocked. Note that this may not match USER_DATA_DIR if the --user-data-dir
   // override is used.
@@ -750,56 +605,8 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
     EXPECT_TRUE(
         IsOpenAllowed(download_dir.AppendASCII("foo"), HandleType::kDirectory));
   }
-#endif
 
-#if BUILDFLAG(IS_WIN)
-  // `DIR_IE_INTERNET_CACHE` is an example of a directory where nested
-  // directories are blocked, but nested files should be allowed.
-  base::FilePath internet_cache = user_data_dir.AppendASCII("INetCache");
-  base::ScopedPathOverride internet_cache_override(base::DIR_IE_INTERNET_CACHE,
-                                                   internet_cache, true, true);
-  ResetBlockPath();
-
-  // The nested INetCache directory itself should not be allowed.
-  EXPECT_FALSE(IsOpenAllowed(internet_cache, HandleType::kDirectory));
-  // Files inside of the nested INetCache directory should be allowed.
-  EXPECT_TRUE(
-      IsOpenAllowed(internet_cache.AppendASCII("foo"), HandleType::kFile));
-  // The directories should be blocked.
-  EXPECT_FALSE(
-      IsOpenAllowed(internet_cache.AppendASCII("foo"), HandleType::kDirectory));
-#endif
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       ConfirmSensitiveEntryAccess_UseProfilePathAsDirHome) {
-  base::FilePath home_dir = temp_dir_.GetPath().AppendASCII("home");
-
-  // Setting `temp_dir_` as DIR_EXE will block all children by default in
-  // `temp_dir_` unless another rule is specifies otherwise for a child.
-  base::ScopedPathOverride app_override(base::DIR_EXE, temp_dir_.GetPath(),
-                                        true, true);
-  base::ScopedPathOverride home_override(base::DIR_HOME, home_dir, true, true);
-
-  // `base::DIR_HOME` and paths inside of it should not be allowed.
-  EXPECT_FALSE(IsOpenAllowed(home_dir, HandleType::kDirectory));
-  EXPECT_FALSE(
-      IsOpenAllowed(home_dir.AppendASCII("foo"), HandleType::kDirectory));
-  EXPECT_FALSE(IsOpenAllowed(home_dir.AppendASCII("foo"), HandleType::kFile));
-
-  base::FilePath profile_path;
-  base::NormalizeFilePath(profile()->GetPath(), &profile_path);
-
-  // On ChromeOs, the profile directory should act as the home directory where
-  // it is blocked but not its children.
-  EXPECT_FALSE(IsOpenAllowed(profile_path, HandleType::kDirectory));
-  EXPECT_TRUE(
-      IsOpenAllowed(profile_path.AppendASCII("foo"), HandleType::kDirectory));
-  EXPECT_TRUE(
-      IsOpenAllowed(profile_path.AppendASCII("foo"), HandleType::kFile));
-}
-#endif
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ConfirmSensitiveEntryAccess_RelativePathBlock) {
@@ -823,7 +630,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ConfirmSensitiveEntryAccess_ExplicitPathBlock) {
 // Linux is the only OS where we have some blocked directories with explicit
 // paths (as opposed to PathService provided paths).
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
   // /dev should be blocked.
   EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                 permission_context(), PathInfo(FILE_PATH_LITERAL("/dev")),
@@ -842,12 +649,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                 permission_context(), PathInfo(FILE_PATH_LITERAL("/dev")),
                 HandleType::kDirectory, UserAction::kNone),
-            SensitiveDirectoryResult::kAbort);
-#elif BUILDFLAG(IS_WIN)
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("c:\\Program Files")),
-                HandleType::kDirectory, UserAction::kOpen),
             SensitiveDirectoryResult::kAbort);
 #endif
 }
@@ -959,233 +760,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
 }
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_WIN)
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       ConfirmSensitiveEntryAccess_UNCPath) {
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server\\share\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAllowed);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server-a\\share\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAllowed);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server_a\\share\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAllowed);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server\\share$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAllowed);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server~a\\share\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(FILE_PATH_LITERAL("c:\\\\foo\\bar")),
-          HandleType::kDirectory, UserAction::kOpen),
-      SensitiveDirectoryResult::kAllowed);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\localhost\\c$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\LOCALHOST\\c$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\127.0.0.1\\c$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\.\\c:\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\?\\c:\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL(
-                    "\\\\;LanmanRedirector\\localhost\\c$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(),
-          PathInfo(FILE_PATH_LITERAL("\\\\.\\UNC\\LOCALHOST\\c:\\foo\\bar")),
-          HandleType::kDirectory, UserAction::kOpen),
-      SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\myhostname\\c$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  // Drive admin shares should be blocked on any server
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server\\C$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server\\d$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  // Named admin shares should be blocked on any server
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server\\ADMIN$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server\\PRINT$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server\\IPC$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\server\\FAX$\\foo\\bar")),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAbort);
-}
-
-// Testing that the */.git/hooks are all blocked.
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       ConfirmSensitiveEntryAccess_SuffixWriteBlock) {
-  // Parent folder is not blocked.
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(), PathInfo(FILE_PATH_LITERAL("\\\\.git")),
-                HandleType::kDirectory, UserAction::kSave),
-            SensitiveDirectoryResult::kAllowed);
-  // .git/hooks is blocked for save.
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(FILE_PATH_LITERAL("\\\\.git\\hooks")),
-          HandleType::kDirectory, UserAction::kSave),
-      SensitiveDirectoryResult::kAbort);
-  // .git/hooks is not blocked for read.
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(FILE_PATH_LITERAL("\\\\.git\\hooks")),
-          HandleType::kDirectory, UserAction::kOpen),
-      SensitiveDirectoryResult::kAllowed);
-  // .git/hooks inside another folder is blocked for save.
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\a\\.git\\hooks")),
-                HandleType::kDirectory, UserAction::kSave),
-            SensitiveDirectoryResult::kAbort);
-  // The subfolder under .git/hooks folder is blocked for save.
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(),
-                PathInfo(FILE_PATH_LITERAL("\\\\a\\.git\\hooks\\b")),
-                HandleType::kDirectory, UserAction::kSave),
-            SensitiveDirectoryResult::kAbort);
-  // Other suffix is allowed.
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(FILE_PATH_LITERAL("\\\\.git\\hook")),
-          HandleType::kDirectory, UserAction::kSave),
-      SensitiveDirectoryResult::kAllowed);
-}
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       ConfirmSensitiveEntryAccess_ContentUri) {
-  // Content-URI with an authority which matches the package name should fail.
-  EXPECT_TRUE(IsOpenAbort(
-      base::FilePath(
-          base::StrCat({"content://", base::android::apk_info::package_name(),
-                        ".fileprovider/cache/dir"})),
-      HandleType::kDirectory));
-  EXPECT_TRUE(IsOpenAbort(
-      base::FilePath(
-          base::StrCat({"content://", base::android::apk_info::package_name(),
-                        ".fileprovider/cache/file"})),
-      HandleType::kFile));
-
-  // Percent-encoded authority should also fail.
-  EXPECT_TRUE(IsOpenAbort(
-      base::FilePath(
-          base::StrCat({"content://", base::android::apk_info::package_name(),
-                        "%2Efileprovider/cache/dir"})),
-      HandleType::kDirectory));
-  EXPECT_TRUE(IsOpenAbort(
-      base::FilePath(
-          base::StrCat({"content://", base::android::apk_info::package_name(),
-                        "%2efileprovider/cache/file"})),
-      HandleType::kFile));
-
-  // Authority exactly matching package name (no dot) should fail.
-  EXPECT_TRUE(IsOpenAbort(
-      base::FilePath(
-          base::StrCat({"content://", base::android::apk_info::package_name(),
-                        "/cache/dir"})),
-      HandleType::kDirectory));
-  EXPECT_TRUE(IsOpenAbort(
-      base::FilePath(
-          base::StrCat({"content://", base::android::apk_info::package_name(),
-                        "/cache/file"})),
-      HandleType::kFile));
-
-  // Userinfo bypass should also fail.
-  EXPECT_TRUE(IsOpenAbort(
-      base::FilePath(base::StrCat({"content://user@",
-                                   base::android::apk_info::package_name(),
-                                   ".fileprovider/cache/dir"})),
-      HandleType::kDirectory));
-  EXPECT_TRUE(IsOpenAbort(
-      base::FilePath(base::StrCat({"content://user@",
-                                   base::android::apk_info::package_name(),
-                                   "/cache/file"})),
-      HandleType::kFile));
-
-  EXPECT_TRUE(IsOpenAllowed(base::FilePath("content://authority/dir"),
-                            HandleType::kDirectory));
-  EXPECT_TRUE(IsOpenAllowed(base::FilePath("content://authority/file"),
-                            HandleType::kFile));
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
        ConfirmSensitiveEntryAccess_ResolveSymbolicLink) {
   base::FilePath symlink1 = temp_dir_.GetPath().AppendASCII("symlink1");
@@ -1247,57 +821,8 @@ TEST_F(ChromeFileSystemAccessPermissionContextSymbolicLinkCheckTest,
       SensitiveDirectoryResult::kAbort);
 }
 
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       ConfirmSensitiveEntryAccess_DangerousFile) {
-  base::FilePath home_dir = temp_dir_.GetPath().AppendASCII("home");
-  ScopedHomeDirOverride home_override = OverrideHomeDir(home_dir);
-
-  // Saving files with a harmless extension should be allowed.
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(home_dir.AppendASCII("test.txt")),
-          HandleType::kFile, UserAction::kSave),
-      SensitiveDirectoryResult::kAllowed);
-  // Saving files with a dangerous extension should show a prompt.
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(home_dir.AppendASCII("test.swf")),
-          HandleType::kFile, UserAction::kSave),
-      SensitiveDirectoryResult::kAbort);
-  // Files with a dangerous extension from no user action should be allowed.
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(home_dir.AppendASCII("test.swf")),
-          HandleType::kFile, UserAction::kNone),
-      SensitiveDirectoryResult::kAllowed);
-  // Opening files with a dangerous extension should be allowed.
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(home_dir.AppendASCII("test.swf")),
-          HandleType::kFile, UserAction::kOpen),
-      SensitiveDirectoryResult::kAllowed);
-  // Opening files with a dangerous compound extension should show a prompt.
-  EXPECT_EQ(
-      ConfirmSensitiveEntryAccessSync(
-          permission_context(), PathInfo(home_dir.AppendASCII("test.txt.swf")),
-          HandleType::kFile, UserAction::kSave),
-      SensitiveDirectoryResult::kAbort);
-}
-
-#if BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/465668234): This test is disabled on Android because
-// `NormalizeFilePath` fails for non-existent paths on Android (where
-// `/data/user/0` is a symlink to `/data/data`), causing a mismatch between the
-// normalized rule and the un-normalized checked path.
-// We add this test as a protection in case the big refactoring in
-// http://crrev.com/c/7665590 breaks the `ConfirmSensitiveEntryAccess()` logic.
-// Even without Android, it serves the purpose.
-#define MAYBE_ConfirmSensitiveEntryAccess_AllPlatformBlockedPaths \
-  DISABLED_ConfirmSensitiveEntryAccess_AllPlatformBlockedPaths
-#else
 #define MAYBE_ConfirmSensitiveEntryAccess_AllPlatformBlockedPaths \
   ConfirmSensitiveEntryAccess_AllPlatformBlockedPaths
-#endif
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        MAYBE_ConfirmSensitiveEntryAccess_AllPlatformBlockedPaths) {
   struct TestCase {
@@ -1323,17 +848,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       {base::DIR_HOME, FILE_PATH_LITERAL(".ssh"), true, false},
       {base::DIR_HOME, FILE_PATH_LITERAL(".gnupg"), true, false},
 
-#if BUILDFLAG(IS_WIN)
-      {base::DIR_PROGRAM_FILES, nullptr, true, false},
-      {base::DIR_PROGRAM_FILESX86, nullptr, true, false},
-      {base::DIR_PROGRAM_FILES6432, nullptr, true, false},
-      {base::DIR_WINDOWS, nullptr, true, false},
-      {base::DIR_ROAMING_APP_DATA, nullptr, true, false},
-      {base::DIR_LOCAL_APP_DATA, nullptr, true, false},
-      {base::DIR_COMMON_APP_DATA, nullptr, true, false},
-      {base::DIR_IE_INTERNET_CACHE, nullptr, false, true},
-#endif
-
 #if BUILDFLAG(IS_MAC)
       {base::DIR_APP_DATA, nullptr, true, false},
       {chrome::DIR_OUTER_BUNDLE, nullptr, true, false},
@@ -1349,7 +863,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
        false},
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
       {kNoBasePathKey, FILE_PATH_LITERAL("/dev"), true, false},
       {kNoBasePathKey, FILE_PATH_LITERAL("/proc"), true, false},
       {kNoBasePathKey, FILE_PATH_LITERAL("/sys"), true, false},
@@ -1359,10 +873,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       {base::DIR_HOME, FILE_PATH_LITERAL(".dbus"), true, false},
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
-      {base::DIR_ANDROID_APP_DATA, nullptr, true, false},
-      {base::DIR_CACHE, nullptr, true, false},
-#endif
   };
 
   for (const auto& test_case : kTestCases) {
@@ -1457,16 +967,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   // setting here because `ALLOW` is not an acceptable option.
   EXPECT_TRUE(permission_context()->CanObtainWritePermission(kChromeOrigin));
 }
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-TEST_F(ChromeFileSystemAccessPermissionContextTest, IsFileTypeDangerous) {
-  safe_browsing::FileTypePoliciesTestOverlay scoped_dangerous =
-      safe_browsing::ScopedMarkAllFilesDangerousForTesting();
-
-  const base::FilePath kPath(FILE_PATH_LITERAL("/foo/bar.dll"));
-  EXPECT_TRUE(permission_context()->IsFileTypeDangerous(kPath));
-}
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest, PolicyReadGuardPermission) {
   auto* prefs = profile()->GetTestingPrefService();
@@ -1725,10 +1225,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   DownloadPrefs::FromBrowserContext(browser_context())
       ->SetDownloadPath(temp_dir_.GetPath());
 
-#if BUILDFLAG(IS_ANDROID)
-  // Android always uses the system Download directory (/storage/emulated/...).
-  ASSERT_TRUE(base::android::GetDownloadsDirectory(&expected_downloads));
-#endif
   EXPECT_EQ(permission_context()->GetWellKnownDirectoryPath(
                 blink::mojom::WellKnownDirectory::kDirDownloads, kPdfOrigin),
             expected_downloads);
@@ -1744,9 +1240,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kRead));
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        GetReadPermissionGrant_InitialState_Open_File) {
   permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
@@ -1756,7 +1249,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_TRUE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kRead));
 }
-#endif
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        GetReadPermissionGrant_InitialState_Open_Directory) {
@@ -1795,9 +1287,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       kTestOrigin, kTestPathInfo, HandleType::kDirectory, GrantType::kWrite));
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        GetWritePermissionGrant_InitialState_WritableImplicitState) {
   permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
@@ -1839,7 +1328,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_TRUE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(
     ChromeFileSystemAccessPermissionContextNoPersistenceTest,
@@ -1855,9 +1343,6 @@ TEST_F(
   EXPECT_EQ(grant->GetStatus(), PermissionStatus::ASK);
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        GetWritePermissionGrant_GrantIsAutoGrantedViaPersistentPermissions) {
   permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
@@ -1879,7 +1364,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
             PermissionRequestOutcome::kGrantedByPersistentPermission);
   EXPECT_EQ(grant->GetStatus(), PermissionStatus::GRANTED);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        IsValidObject_GrantsWithDeprecatedTimestampKeyAreNotValidObjects) {
@@ -1896,9 +1380,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_FALSE(permission_context()->IsValidObject(grant));
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(
     ChromeFileSystemAccessPermissionContextTest,
     GetGrantedObjectsAndConvertObjectsToGrants_GrantsAreRetainedViaPersistedPermissions) {
@@ -2023,7 +1504,6 @@ TEST_F(
   EXPECT_TRUE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(
     ChromeFileSystemAccessPermissionContextTest,
@@ -2101,14 +1581,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       ->set_auto_response_for_test(PermissionAction::GRANTED);
   auto result =
       TriggerRestorePermissionPromptAfterBeingBackgrounded(kTestOrigin);
-#if BUILDFLAG(IS_ANDROID)
-  // Android does not support persistent permissions and requests again.
-  // TODO(crbug.com/40101963): Remove when android persisted permissions are
-  // implemented.
-  EXPECT_EQ(result, PermissionRequestOutcome::kUserGranted);
-#else
   EXPECT_EQ(result, PermissionRequestOutcome::kGrantedByRestorePrompt);
-#endif
 }
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
@@ -2157,18 +1630,9 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   base::test::TestFuture<PermissionRequestOutcome> future;
   grant1_from_storage->RequestPermission(
       frame_id(), UserActivationState::kNotRequired, future.GetCallback());
-#if BUILDFLAG(IS_ANDROID)
-  // Android does not support persistent permissions and requests again.
-  // TODO(crbug.com/40101963): Remove when android persisted permissions are
-  // implemented.
-  EXPECT_EQ(future.Get(), PermissionRequestOutcome::kUserGranted);
-  EXPECT_EQ(grant1_from_storage->GetStatus(), PermissionStatus::GRANTED);
-  EXPECT_EQ(grant2_from_storage->GetStatus(), PermissionStatus::ASK);
-#else
   EXPECT_EQ(future.Get(), PermissionRequestOutcome::kGrantedByRestorePrompt);
   EXPECT_EQ(grant1_from_storage->GetStatus(), PermissionStatus::GRANTED);
   EXPECT_EQ(grant2_from_storage->GetStatus(), PermissionStatus::GRANTED);
-#endif
 }
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
@@ -2295,9 +1759,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
             PermissionRequestOutcome::kGrantedByRestorePrompt);
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        RestorePermissionPrompt_AllowEveryTime) {
   FileSystemAccessPermissionRequestManager::FromWebContents(web_contents())
@@ -2420,155 +1881,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
               ContentSettingsType::FILE_SYSTEM_ACCESS_RESTORE_PERMISSION);
   EXPECT_TRUE(origin_is_embargoed_after_rejection_limit);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// TODO(crbug.com/40101963): Enable when android webapps integration is done.
-#if !BUILDFLAG(IS_ANDROID)
-
-class ChromeFileSystemAccessPermissionContextTestWithWebApp
-    : public ChromeFileSystemAccessPermissionContextTest {
- private:
-  web_app::OsIntegrationTestOverrideBlockingRegistration fake_os_integration_;
-};
-
-TEST_F(ChromeFileSystemAccessPermissionContextTestWithWebApp,
-       OnWebAppInstalled) {
-  // Create a persisted grant for `kTestOrigin`.
-  auto read_grant = permission_context()->GetReadPermissionGrant(
-      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
-  auto write_grant = permission_context()->GetWritePermissionGrant(
-      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::SizeIs(1));
-
-  // Install a web app for `kTestOrigin`.
-  const GURL kTestOriginUrl = GURL("https://example.com");
-  web_app::test::InstallDummyWebApp(profile(), "Test App", kTestOriginUrl);
-
-  // When extended permissions is not enabled, the persistent grants are
-  // revoked and the grant status is set to current.
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::IsEmpty());
-  EXPECT_EQ(
-      permission_context()->GetPersistedGrantStatusForTesting(kTestOrigin),
-      PersistedGrantStatus::kCurrent);
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTestWithWebApp,
-       OnWebAppInstalled_WithCurrentGrants) {
-  // Create current, persisted grants by triggering the restore prompt and
-  // accepting it.
-  FileSystemAccessPermissionRequestManager::FromWebContents(web_contents())
-      ->set_auto_response_for_test(PermissionAction::GRANTED);
-  TriggerRestorePermissionPromptAfterBeingBackgrounded(kTestOrigin);
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::SizeIs(2));
-
-  // Install a web app for `kTestOrigin`.
-  const GURL kTestOriginUrl = GURL("https://example.com");
-  web_app::test::InstallDummyWebApp(profile(), "Test App", kTestOriginUrl);
-
-  // When extended permissions is not enabled and a web app is installed when
-  // the grant status is current, the persisted grants are not revoked.
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::SizeIs(2));
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTestWithWebApp,
-       OnWebAppInstalled_ExtendedPermissionsEnabled) {
-  // Enable extended permissions.
-  permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
-
-  // Create a persisted grant for `kTestOrigin`.
-  auto read_grant = permission_context()->GetReadPermissionGrant(
-      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
-  auto write_grant = permission_context()->GetWritePermissionGrant(
-      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::SizeIs(1));
-
-  // Install a web app for `kTestOrigin`.
-  const GURL kTestOriginUrl = GURL("https://example.com");
-  web_app::test::InstallDummyWebApp(profile(), "Test App", kTestOriginUrl);
-
-  // When extended permissions is enabled, the persisted grants are not
-  // revoked and the persisted grant type remains 'extended'.
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::SizeIs(1));
-  EXPECT_EQ(permission_context()->GetPersistedGrantTypeForTesting(kTestOrigin),
-            PersistedGrantType::kExtended);
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTestWithWebApp,
-       OnWebAppUninstalled_WithPeristentAndActiveGrants) {
-  const PathInfo kTestPathInfo2(FILE_PATH_LITERAL("/a/b"));
-  // Install a web app for `kTestOrigin`.
-  const GURL kTestOriginUrl = GURL("https://example.com");
-  const webapps::AppId app_id =
-      web_app::test::InstallDummyWebApp(profile(), "Test App", kTestOriginUrl);
-
-  // Create a grant, then revoke its active permissions.
-  auto read_grant = permission_context()->GetReadPermissionGrant(
-      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
-  auto write_grant = permission_context()->GetWritePermissionGrant(
-      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
-
-  permission_context()->RevokeActiveGrantsForTesting(kTestOrigin);
-
-  // Create another grant, with granted active permissions.
-  auto read_grant2 = permission_context()->GetReadPermissionGrant(
-      kTestOrigin, kTestPathInfo2, HandleType::kFile, UserAction::kSave);
-  auto write_grant2 = permission_context()->GetWritePermissionGrant(
-      kTestOrigin, kTestPathInfo2, HandleType::kFile, UserAction::kSave);
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::SizeIs(2));
-
-  // Uninstall the web app for `kTestOrigin`.
-  web_app::test::UninstallWebApp(profile(), app_id);
-
-  // After the web app is uninstalled, persistent grants are cleared and
-  // re-created off of the granted active grants set.
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::SizeIs(1));
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTestWithWebApp,
-       OnWebAppUninstalled_NoGrantedActiveGrants) {
-  // Install a web app for `kTestOrigin`.
-  const GURL kTestOriginUrl = GURL("https://example.com");
-  const webapps::AppId app_id =
-      web_app::test::InstallDummyWebApp(profile(), "Test App", kTestOriginUrl);
-
-  // Create a persistent grant, and revoke its active permissions.
-  auto read_grant = permission_context()->GetReadPermissionGrant(
-      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
-  auto write_grant = permission_context()->GetWritePermissionGrant(
-      kTestOrigin, kTestPathInfo, HandleType::kFile, UserAction::kSave);
-  permission_context()->RevokeActiveGrantsForTesting(kTestOrigin);
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::SizeIs(1));
-  EXPECT_EQ(
-      permission_context()->GetPersistedGrantStatusForTesting(kTestOrigin),
-      PersistedGrantStatus::kLoaded);
-
-  // Uninstall the web app for `kTestOrigin`, while there are persistent grants
-  // and no granted active grants.
-  web_app::test::UninstallWebApp(profile(), app_id);
-
-  // The grant status is set to current, and the persistent grants are revoked.
-  // The persisted grants are not re-created because there were no granted
-  // active grants at the time the web app was uninstalled.
-  ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
-              testing::IsEmpty());
-  EXPECT_EQ(
-      permission_context()->GetPersistedGrantStatusForTesting(kTestOrigin),
-      PersistedGrantStatus::kCurrent);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ToggleExtendedPermissionByUser) {
   auto read_grant = permission_context()->GetReadPermissionGrant(
@@ -2666,7 +1979,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
               ContentSettingsType::FILE_SYSTEM_ACCESS_RESTORE_PERMISSION);
   EXPECT_TRUE(origin_is_embargoed_after_ignore_limit);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/40101962): Expand upon this test case to cover checking that
 // dormant grants are not revoked, when backgrounded dormant grants exist.
@@ -2690,9 +2002,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
               testing::IsEmpty());
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        OnLastPageFromOriginClosed_PersistedGrantStatusUpdated) {
   // Create a current grant by triggering the restore prompt, and accepting it.
@@ -2728,7 +2037,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   ASSERT_THAT(permission_context()->GetGrantedObjects(kTestOrigin),
               testing::SizeIs(1));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(
     ChromeFileSystemAccessPermissionContextNoPersistenceTest,
@@ -2789,9 +2097,6 @@ TEST_F(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        GetReadPermissionGrant_InheritFromAncestor) {
   permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
@@ -2979,7 +2284,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_TRUE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, file_path, HandleType::kFile, GrantType::kWrite));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        PersistedPermission_RevokeGrantByFilePath) {
@@ -2996,9 +2300,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        PersistedPermission_NotAccessibleIfContentSettingBlock) {
   permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
@@ -3047,7 +2348,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_TRUE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kDirectory, GrantType::kWrite));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        RequestPermission_ClearOutdatedDormantGrants) {
@@ -3081,9 +2381,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_EQ(grant->GetStatus(), PermissionStatus::GRANTED);
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        RequestPermission_Dismissed) {
   base::HistogramTester histograms;
@@ -3125,7 +2422,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest, RequestPermission_Granted) {
   EXPECT_TRUE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest, RequestPermission_Denied) {
   FileSystemAccessPermissionRequestManager::FromWebContents(web_contents())
@@ -3145,9 +2441,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest, RequestPermission_Denied) {
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        RequestPermission_NoUserActivation) {
   permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
@@ -3203,7 +2496,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_TRUE(permission_context()->HasExtendedPermissionForTesting(
       kTestOrigin, kTestPathInfo, HandleType::kFile, GrantType::kWrite));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        RequestPermission_GlobalGuardBlockedBeforeOpenGrant) {
@@ -3387,9 +2679,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_EQ(grant4->GetStatus(), PermissionStatus::GRANTED);
 }
 
-// TODO(crbug.com/40101963): Enable when android persisted permissions are
-// implemented.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        GetReadPermissionGrant_FileBecomesDirectory) {
   permission_context()->SetOriginHasExtendedPermissionForTesting(kTestOrigin);
@@ -4160,7 +3449,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_FALSE(permission_context()->IsPathInDowngradedReadPathsForTesting(
       kTestOrigin, file_path_info.path));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ReadGrantDestroyedOnRevokeActiveGrants) {
@@ -4288,288 +3576,6 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   EXPECT_FALSE(observer);
 }
 
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_Empty) {
-  EnableEnterpriseAnalysis(profile());
-  ContentAnalysisDelegate::SetFactoryForTesting(base::BindRepeating(
-      &FakeContentAnalysisDelegate::Create, base::DoNothing(),
-      base::BindRepeating(
-          [](const std::string& contents, const base::FilePath& path) {
-            return FakeContentAnalysisDelegate::SuccessfulResponse({"dlp"});
-          }),
-      kDummyDmToken));
-
-  std::vector<PathInfo> entries;
-
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(entries, frame_id(),
-                                                         future.GetCallback());
-  EXPECT_TRUE(future.Get<0>().empty());
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_BadFrameId) {
-  EnableEnterpriseAnalysis(profile());
-  ContentAnalysisDelegate::SetFactoryForTesting(base::BindRepeating(
-      &FakeContentAnalysisDelegate::Create, base::DoNothing(),
-      base::BindRepeating(
-          [](const std::string& contents, const base::FilePath& path) {
-            return FakeContentAnalysisDelegate::SuccessfulResponse({"dlp"});
-          }),
-      kDummyDmToken));
-
-  base::FilePath path = temp_dir_.GetPath().AppendASCII("foo");
-  EXPECT_TRUE(CreateNonEmptyFile(path));
-  std::vector<PathInfo> entries{
-      {PathType::kLocal, path},
-  };
-
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(
-      entries, content::GlobalRenderFrameHostId(), future.GetCallback());
-  EXPECT_THAT(future.Get<0>(), testing::ElementsAreArray(entries));
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_OneFile) {
-  EnableEnterpriseAnalysis(profile());
-  ContentAnalysisDelegate::SetFactoryForTesting(base::BindRepeating(
-      &FakeContentAnalysisDelegate::Create, base::DoNothing(),
-      base::BindRepeating(
-          [](const std::string& contents, const base::FilePath& path) {
-            return FakeContentAnalysisDelegate::SuccessfulResponse({"dlp"});
-          }),
-      kDummyDmToken));
-
-  base::FilePath path = temp_dir_.GetPath().AppendASCII("foo");
-  EXPECT_TRUE(CreateNonEmptyFile(path));
-  std::vector<PathInfo> entries{
-      {PathType::kLocal, path},
-  };
-
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(entries, frame_id(),
-                                                         future.GetCallback());
-  EXPECT_THAT(future.Get<0>(), testing::ElementsAreArray(entries));
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_OneDirectoryAllowed) {
-  base::FilePath path_foo = temp_dir_.GetPath().AppendASCII("foo");
-  base::FilePath path_bar = temp_dir_.GetPath().AppendASCII("bar");
-  EXPECT_TRUE(CreateNonEmptyFile(path_foo));
-  EXPECT_TRUE(CreateNonEmptyFile(path_bar));
-
-  // A directory is allowed if all contained files are allowed.
-  EnableEnterpriseAnalysis(profile());
-  ContentAnalysisDelegate::SetFactoryForTesting(base::BindRepeating(
-      &FakeContentAnalysisDelegate::Create, base::DoNothing(),
-      base::BindLambdaForTesting(
-          [path_foo](const std::string& contents, const base::FilePath& path) {
-            return FakeContentAnalysisDelegate::SuccessfulResponse({"dlp"});
-          }),
-      kDummyDmToken));
-
-  std::vector<PathInfo> entries{
-      {PathType::kLocal, temp_dir_.GetPath()},
-  };
-
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(entries, frame_id(),
-                                                         future.GetCallback());
-  EXPECT_THAT(future.Get<0>(), testing::SizeIs(1));
-  EXPECT_EQ(future.Get<0>()[0].path, temp_dir_.GetPath());
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_OneDirectoryBlocked) {
-  base::FilePath path_foo = temp_dir_.GetPath().AppendASCII("foo");
-  base::FilePath path_bar = temp_dir_.GetPath().AppendASCII("bar");
-  EXPECT_TRUE(CreateNonEmptyFile(path_foo));
-  EXPECT_TRUE(CreateNonEmptyFile(path_bar));
-
-  // A directory is blocked if at least one file is blocked.
-  EnableEnterpriseAnalysis(profile());
-  ContentAnalysisDelegate::SetFactoryForTesting(base::BindRepeating(
-      &FakeContentAnalysisDelegate::Create, base::DoNothing(),
-      base::BindLambdaForTesting([path_foo](const std::string& contents,
-                                            const base::FilePath& path) {
-        return path == path_foo
-                   ? FakeContentAnalysisDelegate::SuccessfulResponse({"dlp"})
-                   : FakeContentAnalysisDelegate::DlpResponse(
-                         ContentAnalysisResponse::Result::SUCCESS, "rule",
-                         ContentAnalysisResponse::Result::TriggeredRule::BLOCK);
-      }),
-      kDummyDmToken));
-
-  std::vector<PathInfo> entries{
-      {PathType::kLocal, temp_dir_.GetPath()},
-  };
-
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(entries, frame_id(),
-                                                         future.GetCallback());
-  EXPECT_THAT(future.Get<0>(), testing::SizeIs(0));
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_TwoFilesOneBlocked) {
-  base::FilePath path_foo = temp_dir_.GetPath().AppendASCII("foo");
-  base::FilePath path_bar = temp_dir_.GetPath().AppendASCII("bar");
-  EXPECT_TRUE(CreateNonEmptyFile(path_foo));
-  EXPECT_TRUE(CreateNonEmptyFile(path_bar));
-
-  EnableEnterpriseAnalysis(profile());
-  ContentAnalysisDelegate::SetFactoryForTesting(base::BindRepeating(
-      &FakeContentAnalysisDelegate::Create, base::DoNothing(),
-      base::BindLambdaForTesting([path_foo](const std::string& contents,
-                                            const base::FilePath& path) {
-        return path == path_foo
-                   ? FakeContentAnalysisDelegate::SuccessfulResponse({"dlp"})
-                   : FakeContentAnalysisDelegate::DlpResponse(
-                         ContentAnalysisResponse::Result::SUCCESS, "rule",
-                         ContentAnalysisResponse::Result::TriggeredRule::BLOCK);
-      }),
-      kDummyDmToken));
-
-  std::vector<PathInfo> entries{
-      {PathType::kLocal, path_foo},
-      {PathType::kLocal, path_bar},
-  };
-
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(entries, frame_id(),
-                                                         future.GetCallback());
-  EXPECT_THAT(future.Get<0>(), testing::SizeIs(1));
-  EXPECT_EQ(future.Get<0>()[0].path, path_foo);
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_ExternalFile) {
-  EnableEnterpriseAnalysis(profile());
-
-  // 1. Set up the external mount point.
-  base::FilePath mount_path = temp_dir_.GetPath().AppendASCII("mount");
-  ASSERT_TRUE(base::CreateDirectory(mount_path));
-  base::FilePath physical_path = mount_path.AppendASCII("foo");
-  EXPECT_TRUE(CreateNonEmptyFile(physical_path));
-
-  const std::string mount_name = "test_mount";
-  scoped_refptr<storage::ExternalMountPoints> mount_points =
-      storage::ExternalMountPoints::GetSystemInstance();
-  // Revoke if already exists (should not, but good practice)
-  mount_points->RevokeFileSystem(mount_name);
-  EXPECT_TRUE(mount_points->RegisterFileSystem(
-      mount_name, storage::kFileSystemTypeLocal,
-      storage::FileSystemMountOption(), mount_path));
-  base::ScopedClosureRunner cleanup_mount(
-      base::BindOnce([](scoped_refptr<storage::ExternalMountPoints> mp,
-                        std::string name) { mp->RevokeFileSystem(name); },
-                     mount_points, mount_name));
-
-  // The virtual path that the FSA manager would see.
-  base::FilePath virtual_path =
-      mount_points->CreateVirtualRootPath(mount_name).AppendASCII("foo");
-
-  // 2. Set up the fake delegate to verify it receives the PHYSICAL path.
-  ContentAnalysisDelegate::SetFactoryForTesting(base::BindRepeating(
-      &FakeContentAnalysisDelegate::Create, base::DoNothing(),
-      base::BindLambdaForTesting([physical_path](const std::string& contents,
-                                                 const base::FilePath& path) {
-        // VERIFY: The path passed to the scanner must be the physical path!
-        EXPECT_EQ(path, physical_path);
-        return FakeContentAnalysisDelegate::SuccessfulResponse({"dlp"});
-      }),
-      kDummyDmToken));
-
-  std::vector<PathInfo> entries{
-      {PathType::kExternal, virtual_path},
-  };
-
-  // 3. Run the check.
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(entries, frame_id(),
-                                                         future.GetCallback());
-
-  // VERIFY: The returned entry must have the original VIRTUAL path and
-  // kExternal type.
-  EXPECT_THAT(future.Get<0>(), testing::ElementsAreArray(entries));
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_ResolutionFailure_FailClosed) {
-  EnableEnterpriseAnalysis(profile(), /*fail_closed=*/true);
-
-  // We do NOT register the mount point, so virtual_path will fail to resolve.
-  base::FilePath virtual_path(
-      FILE_PATH_LITERAL("/special/mount/test_mount/foo"));
-
-  std::vector<PathInfo> entries{
-      {PathType::kExternal, virtual_path},
-  };
-
-  // Run the check.
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(entries, frame_id(),
-                                                         future.GetCallback());
-
-  // VERIFY: The returned entries must be empty because the unresolved file
-  // is blocked under the fail-closed policy.
-  EXPECT_TRUE(future.Get<0>().empty());
-}
-
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       CheckPathsAgainstEnterprisePolicy_ResolutionFailure_FailOpen) {
-  EnableEnterpriseAnalysis(profile());  // Default policy is fail-open
-
-  // We do NOT register the mount point, so virtual_path will fail to resolve.
-  base::FilePath virtual_path(
-      FILE_PATH_LITERAL("/special/mount/test_mount/foo"));
-
-  std::vector<PathInfo> entries{
-      {PathType::kExternal, virtual_path},
-  };
-
-  // Run the check.
-  base::test::TestFuture<std::vector<PathInfo>> future;
-  permission_context_->CheckPathsAgainstEnterprisePolicy(entries, frame_id(),
-                                                         future.GetCallback());
-
-  // VERIFY: The returned entry must have the original VIRTUAL path and
-  // kExternal type because the unresolved file is allowed under the fail-open
-  // policy.
-  EXPECT_THAT(future.Get<0>(), testing::ElementsAreArray(entries));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-
-#if BUILDFLAG(IS_WIN)
-// Regression test for crbug.com/428455312.
-// `GetUserDocumentsDirectory()` may return invalid paths on Windows by calling
-// `SHGetFolderPath()` Windows OS API, which may return a path value that
-// customers and enterprises can override to be an invalid path like
-// "C:PC\\Documents".
-TEST_F(ChromeFileSystemAccessPermissionContextTest,
-       ConfirmSensitiveEntryAccess_DontBlockOnInvalidPath) {
-  base::FilePath home_dir(FILE_PATH_LITERAL("C:PC\\Documents"));
-  ScopedHomeDirOverride home_override =
-      OverrideHomeDir(home_dir, /*should_skip_check=*/true);
-
-  // The path should not have any effect, and path like the `temp_dir_` should
-  // not be blocked. There should be no crash either.
-  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
-                permission_context(), PathInfo(temp_dir_.GetPath()),
-                HandleType::kDirectory, UserAction::kOpen),
-            SensitiveDirectoryResult::kAllowed);
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-#if !BUILDFLAG(IS_CHROMEOS)
-// ChromeOS doesn't use the same method for setting the home path override.
 TEST_F(ChromeFileSystemAccessPermissionContextTest,
        ConfirmSensitiveEntryAccess_NonAbsolutePath) {
   base::FilePath home_dir(FILE_PATH_LITERAL("./"));
@@ -4590,4 +3596,3 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
           HandleType::kDirectory, UserAction::kOpen),
       SensitiveDirectoryResult::kAllowed);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)

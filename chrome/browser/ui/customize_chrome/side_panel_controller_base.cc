@@ -15,20 +15,13 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui_provider.h"
-#include "chrome/common/pref_names.h"
-#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/grit/branded_strings.h"
-#include "ui/base/l10n/l10n_util.h"
-#else
 #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"  // nogncheck
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h"  // nogncheck
-#endif
 
 namespace customize_chrome {
 
@@ -69,30 +62,10 @@ void SidePanelControllerBase::OnEntryHidden(SidePanelEntry* entry) {
   }
 }
 
-void SidePanelControllerBase::OnEntryWillHide(SidePanelEntry* entry,
-                                              SidePanelEntryHideReason reason) {
-  // Only count explicit user action to close the SidePanel here.
-  // The SidePanel may be hidden if the user opens a new tab or navigates away
-  // without explicitly closing it. In those cases the view of the SidePanel
-  // still exists, therefore we do not count those events. Also closing the
-  // browser with an opened SidePanel does not trigger this call.
-  if (reason == SidePanelEntryHideReason::kSidePanelClosed) {
-    Profile* const profile = tab_->GetProfile();
-    profile->GetPrefs()->SetBoolean(prefs::kNtpCustomizeChromeExplicitlyClosed,
-                                    true);
-  }
-}
-
 bool SidePanelControllerBase::CanShowOnURL(const GURL& url) const {
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/507919199): CustomizeChromePageHandler is not compiled on
-  // Android, so its support check is not available here yet.
-  return true;
-#else
   Profile* const profile = tab_->GetProfile();
   return CustomizeChromePageHandler::IsSupported(
       NtpCustomBackgroundServiceFactory::GetForProfile(profile), profile);
-#endif
 }
 
 void SidePanelControllerBase::DidFinishNavigation(
@@ -131,11 +104,6 @@ void SidePanelControllerBase::CreateAndRegisterEntry() {
       base::BindRepeating(&SidePanelControllerBase::CreateCustomizeChromeView,
                           base::Unretained(this)),
       /*default_content_width_callback=*/base::NullCallback());
-#if BUILDFLAG(IS_ANDROID)
-  entry->SetProperty(
-      kSidePanelTitleKey,
-      l10n_util::GetStringUTF16(IDS_SIDE_PANEL_CUSTOMIZE_CHROME_TITLE));
-#endif
   entry->AddObserver(this);
   registry->Register(std::move(entry));
 }

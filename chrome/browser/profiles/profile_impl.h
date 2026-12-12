@@ -30,27 +30,14 @@
 #include "content/public/browser/host_zoom_map.h"
 #include "extensions/buildflags/buildflags.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/profiles/profile_load_tracker_win.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 class PrefService;
-
-#if BUILDFLAG(IS_CHROMEOS)
-namespace ash {
-class LocaleChangeGuard;
-class Preferences;
-}  // namespace ash
-#endif
 
 namespace base {
 class SequencedTaskRunner;
 }
 
 namespace policy {
-class ConfigurationPolicyProvider;
 class ProfilePolicyConnector;
-class ProfileCloudPolicyManager;
 }  // namespace policy
 
 namespace sync_preferences {
@@ -70,15 +57,6 @@ class ProfileImpl : public Profile {
 
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
-#if !BUILDFLAG(IS_CHROMEOS)
-  using CloudPolicyManagerTestFactory = base::RepeatingCallback<std::variant<
-      std::unique_ptr<policy::UserCloudPolicyManager>,
-      std::unique_ptr<policy::ProfileCloudPolicyManager>>(Profile*)>;
-
-  static void SetCloudPolicyManagerFactoryForTesting(
-      CloudPolicyManagerTestFactory factory);
-#endif
-
   // content::BrowserContext implementation:
   std::unique_ptr<content::ZoomLevelDelegate> CreateZoomLevelDelegate(
       const base::FilePath& partition_path) override;
@@ -87,7 +65,6 @@ class ProfileImpl : public Profile {
   storage::SpecialStoragePolicy* GetSpecialStoragePolicy() override;
   content::PlatformNotificationService* GetPlatformNotificationService()
       override;
-  content::PushMessagingService* GetPushMessagingService() override;
   content::StorageNotificationService* GetStorageNotificationService() override;
   content::SSLHostStateDelegate* GetSSLHostStateDelegate() override;
   content::BrowsingDataRemoverDelegate* GetBrowsingDataRemoverDelegate()
@@ -138,13 +115,6 @@ class ProfileImpl : public Profile {
   ChromeZoomLevelPrefs* GetZoomLevelPrefs() override;
   PrefService* GetReadOnlyOffTheRecordPrefs() override;
   policy::SchemaRegistryService* GetPolicySchemaRegistryService() override;
-#if BUILDFLAG(IS_CHROMEOS)
-  policy::UserCloudPolicyManagerAsh* GetUserCloudPolicyManagerAsh() override;
-#else
-  policy::UserCloudPolicyManager* GetUserCloudPolicyManager() override;
-  policy::ProfileCloudPolicyManager* GetProfileCloudPolicyManager() override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-  policy::CloudPolicyManager* GetCloudPolicyManager() override;
   policy::ProfilePolicyConnector* GetProfilePolicyConnector() override;
   const policy::ProfilePolicyConnector* GetProfilePolicyConnector()
       const override;
@@ -159,20 +129,10 @@ class ProfileImpl : public Profile {
   bool ShouldPersistSessionCookies() const override;
   bool ShouldClearSessionStorageOnStartup() override;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  void ChangeAppLocale(const std::string& locale, AppLocaleChangedVia) override;
-  void OnLogin() override;
-  void InitChromeOSPreferences() override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   bool IsNewProfile() const override;
 
   void SetCreationTimeForTesting(base::Time creation_time) override;
   void RecordPrimaryMainFrameNavigation() override {}
-
-#if BUILDFLAG(IS_WIN)
-  void AckCrashForTracking() override;
-#endif
 
  protected:
   // Profile implementation.
@@ -192,12 +152,6 @@ class ProfileImpl : public Profile {
               CreateMode create_mode,
               base::Time path_creation_time,
               scoped_refptr<base::SequencedTaskRunner> io_task_runner);
-
-#if BUILDFLAG(IS_ANDROID)
-  // Takes the ownership of the pre-created PrefService and other objects if
-  // they have been created.
-  void TakePrefsFromStartupData();
-#endif
 
   // Creates |prefs| from scratch in normal startup.
   void LoadPrefsForNormalStartup(bool async_prefs);
@@ -224,16 +178,10 @@ class ProfileImpl : public Profile {
 #endif
 
   // Updates the ProfileAttributesStorage with the data from this profile.
-  void UpdateSupervisedUserIdInStorage();
   void UpdateNameInStorage();
   void UpdateAvatarInStorage();
   void UpdateIsEphemeralInStorage();
   void UpdateAiSubscriptionTierInStorage();
-  // Called after a profile is initialized, to record 'one per profile creation'
-  // metrics relating to user prefs.
-  void RecordPrefValuesAfterProfileInitialization();
-
-  policy::ConfigurationPolicyProvider* configuration_policy_provider();
 
   base::FilePath path_;
 
@@ -253,30 +201,9 @@ class ProfileImpl : public Profile {
   // can be removed once |prefs_| becomes a KeyedService too.
 
   // - |prefs_| depends on |profile_policy_connector_|
-  // - |profile_policy_connector_| depends on configuration_policy_provider(),
-  //   which can be:
-  //     - |user_cloud_policy_manager_|;
-  //     - |user_cloud_policy_manager_ash_|;
-  // - configuration_policy_provider() depends on |schema_registry_service_|
-
-#if BUILDFLAG(IS_WIN)
-  // Ideally guards all persistent state management done by the profile. Must be
-  // initialized before prefs.
-  std::unique_ptr<ProfileLoadTracker> profile_load_tracker_;
-#endif  // BUILDFLAG(IS_WIN)
+  // - |profile_policy_connector_| depends on |schema_registry_service_|
 
   std::unique_ptr<policy::SchemaRegistryService> schema_registry_service_;
-
-  // configuration_policy_provider() is either of these, or nullptr in some
-  // tests.
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<policy::UserCloudPolicyManagerAsh>
-      user_cloud_policy_manager_ash_;
-#else
-  std::unique_ptr<policy::UserCloudPolicyManager> user_cloud_policy_manager_;
-  std::unique_ptr<policy::ProfileCloudPolicyManager>
-      profile_cloud_policy_manager_;
-#endif
 
   std::unique_ptr<policy::ProfilePolicyConnector> profile_policy_connector_;
 
@@ -304,12 +231,6 @@ class ProfileImpl : public Profile {
   // The key to index KeyedService instances created by
   // SimpleKeyedServiceFactory.
   std::unique_ptr<ProfileKey> key_;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<ash::Preferences> chromeos_preferences_;
-
-  std::unique_ptr<ash::LocaleChangeGuard> locale_change_guard_;
-#endif
 
   // STOP!!!! DO NOT ADD ANY MORE ITEMS HERE!!!!
   //

@@ -19,13 +19,10 @@ TestPaymentsDataManager::TestPaymentsDataManager(const std::string& app_locale)
                           /*sync_service=*/nullptr,
                           /*identity_manager=*/nullptr,
                           /*variations_country_code=*/GeoIpCountryCode("US"),
-                          app_locale,
-                          /*autofill_optimization_guide_decider=*/nullptr) {
+                          app_locale) {
   is_payments_data_loaded_ = true;
   owned_image_fetcher_ = std::make_unique<TestAutofillImageFetcher>();
   image_fetcher_ = owned_image_fetcher_.get();
-  autofill_optimization_guide_decider_ = std::make_unique<
-      testing::NiceMock<MockAutofillOptimizationGuideDecider>>();
 }
 
 TestPaymentsDataManager::~TestPaymentsDataManager() {
@@ -281,13 +278,11 @@ bool TestPaymentsDataManager::IsAutofillBnplPrefEnabled() const {
   return PaymentsDataManager::IsAutofillBnplPrefEnabled();
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 bool TestPaymentsDataManager::IsAutofillHasSeenBnplPrefEnabled() const {
   return PaymentsDataManager::IsAutofillHasSeenBnplPrefEnabled();
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 CoreAccountInfo TestPaymentsDataManager::GetAccountInfoForPaymentsServer()
     const {

@@ -43,17 +43,15 @@ UpdateRecommendedMessageBox::UpdateRecommendedMessageBox() {
   SetOwnedByWidget(OwnedByWidgetPassKey());
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
-    (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
+    (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
   SetTitle(IDS_UPDATE_RECOMMENDED_DIALOG_TITLE_ALT);
 #else
   SetTitle(IDS_UPDATE_RECOMMENDED_DIALOG_TITLE);
 #endif
 
   std::u16string update_message;
-#if BUILDFLAG(IS_CHROMEOS)
-  update_message = l10n_util::GetStringUTF16(IDS_UPDATE_RECOMMENDED);
-#elif BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
-    (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
+    (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
   update_message = l10n_util::GetPluralStringFUTF16(
       IDS_UPDATE_RECOMMENDED_ALT,
       GlobalBrowserCollection::GetInstance()->GetIncognitoBrowserCount());
@@ -78,11 +76,7 @@ bool UpdateRecommendedMessageBox::Accept() {
 }
 
 bool UpdateRecommendedMessageBox::ShouldShowWindowTitle() const {
-#if BUILDFLAG(IS_CHROMEOS)
-  return false;
-#else
   return true;
-#endif
 }
 
 bool UpdateRecommendedMessageBox::ShouldShowCloseButton() const {

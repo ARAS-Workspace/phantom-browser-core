@@ -36,12 +36,7 @@ TEST(AcceleratorTest, TimeStamp) {
   EXPECT_EQ(event_time, accelerator_b.time_stamp());
 }
 
-// Crash on Android builders. https://crbug.com/980267
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_GetShortcutText DISABLED_GetShortcutText
-#else
 #define MAYBE_GetShortcutText GetShortcutText
-#endif
 TEST(AcceleratorTest, MAYBE_GetShortcutText) {
   struct {
     KeyboardCode code;
@@ -154,23 +149,5 @@ TEST_F(AcceleratorTestMac, FunctionModifierUsesGlobeWhenGlobeKeyAvailable) {
   EXPECT_EQ(u"\U0001F310\uFE0EF", ShortcutTextForModifiers(EF_FUNCTION_DOWN));
 }
 #endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST(AcceleratorTest, ConversionFromKeyEvent_Ash) {
-  ui::KeyEvent key_event(ui::EventType::kKeyPressed, ui::VKEY_F,
-                         ui::EF_ALT_DOWN | ui::EF_CONTROL_DOWN);
-  Accelerator accelerator(key_event);
-
-  EXPECT_EQ(accelerator.key_code(), ui::VKEY_F);
-  EXPECT_EQ(accelerator.modifiers(), ui::EF_ALT_DOWN | ui::EF_CONTROL_DOWN);
-
-  // Code is set when converting from a KeyEvent.
-  EXPECT_EQ(accelerator.code(), DomCode::US_F);
-
-  // Test resetting code.
-  accelerator.reset_code();
-  EXPECT_EQ(accelerator.code(), DomCode::NONE);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace ui

@@ -10,6 +10,8 @@
 #include "chrome/browser/sync/sessions/sync_sessions_web_contents_router.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/language/core/common/language_experiments.h"
+#include "components/language_detection/content/browser/language_detection_host.h"
+#include "components/language_detection/core/language_detection_details.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sync/base/features.h"
 #include "components/sync_sessions/synced_tab_delegate.h"
@@ -24,17 +26,13 @@ namespace sync_sessions {
 SyncSessionsRouterTabHelper::SyncSessionsRouterTabHelper(
     content::WebContents* web_contents,
     SyncSessionsWebContentsRouter* router,
-    ChromeTranslateClient* chrome_translate_client,
     favicon::FaviconDriver* favicon_driver)
     : content::WebContentsObserver(web_contents),
       router_(router),
-      chrome_translate_client_(chrome_translate_client),
       favicon_driver_(favicon_driver) {
-  // A translate client is not always attached to web contents (e.g. tests).
-  if (chrome_translate_client_) {
-    chrome_translate_client_->GetTranslateDriver()
-        ->AddLanguageDetectionObserver(this);
-  }
+  language_detection::LanguageDetectionHost::CreateForWebContents(web_contents);
+  language_detection_observation_.Observe(
+      language_detection::LanguageDetectionHost::FromWebContents(web_contents));
 
   if (favicon_driver_) {
     favicon_driver_->AddObserver(this);
@@ -42,21 +40,6 @@ SyncSessionsRouterTabHelper::SyncSessionsRouterTabHelper(
 }
 
 SyncSessionsRouterTabHelper::~SyncSessionsRouterTabHelper() {
-  // Android and desktop intentionally have divergent behavior. The core
-  // requirement is that NotifyTabClosed() is called when the list of tabs that
-  // will be synced has been updated to no longer include the close tab. On
-  // Desktop the TabFeatures are destroyed first. Thus NotifyTabClosed() must be
-  // called by another class (see BrowserListRouterHelper). On Android the list
-  // is updated first, thus it's safe to call NotifyTabClosed() here.
-#if BUILDFLAG(IS_ANDROID)
-  if (router_) {
-    router_->NotifyTabClosed();
-  }
-#endif
-  if (chrome_translate_client_) {
-    chrome_translate_client_->GetTranslateDriver()
-        ->RemoveLanguageDetectionObserver(this);
-  }
   if (favicon_driver_) {
     favicon_driver_->RemoveObserver(this);
   }
@@ -105,8 +88,13 @@ void SyncSessionsRouterTabHelper::OnVisibilityChanged(
   }
 }
 
+void SyncSessionsRouterTabHelper::OnLanguageDetectionDriverDestroyed(
+    language_detection::LanguageDetectionDriver* driver) {
+  language_detection_observation_.Reset();
+}
+
 void SyncSessionsRouterTabHelper::OnLanguageDetermined(
-    const translate::LanguageDetectionDetails& details) {
+    const language_detection::LanguageDetectionDetails& details) {
   if (details.adopted_language.empty()) {
     return;
   }

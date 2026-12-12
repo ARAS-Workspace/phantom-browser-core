@@ -16,9 +16,7 @@
 #include "build/buildflag.h"
 #include "build/config/coverage/buildflags.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/tab_helper.h"
-#include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/ui/browser.h"
@@ -31,8 +29,6 @@
 #include "chrome/test/base/test_switches.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
-#include "components/prefs/pref_service.h"
-#include "components/webui/chrome_urls/pref_names.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/render_view_host.h"
@@ -51,7 +47,6 @@
 #include "extensions/common/extension_features.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
-#include "third_party/blink/public/common/features.h"
 
 // Turn these tests off on Mac while we collect data on windows server crashes
 // on mac chromium builders.
@@ -204,25 +199,8 @@ class WebUIWebViewBrowserTest : public WebUIMochaBrowserTest {
             false);
   }
 
-  // Required to enable chrome://glic.
-  glic::GlicTestEnvironment glic_test_env_;
-
   std::unique_ptr<content::ScopedWebUIConfigRegistration>
       web_ui_config_registration_;
-};
-
-class WebUIWebViewBrowserPEPCTest : public WebUIWebViewBrowserTest {
- public:
-  WebUIWebViewBrowserPEPCTest() {
-    scoped_feature_list_.InitWithFeatures(
-        {blink::features::kUserMediaElement,
-         blink::features::kUserMediaElementLegacy,
-         blink::features::kBypassPepcSecurityForTesting},
-        {});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // This test verifies that various types of network requests (defined in
@@ -309,47 +287,7 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, DisplayNone) {
       "runMochaTest('WebviewBasicTest', 'DisplayNone')", true));
 }
 
-// TODO(crbug.com/460836171): Enable on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_MediaRequestAllowOnGlic DISABLED_MediaRequestAllowOnGlic
-#else
-#define MAYBE_MediaRequestAllowOnGlic MediaRequestAllowOnGlic
-#endif
-IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, MAYBE_MediaRequestAllowOnGlic) {
-  set_test_loader_host("glic");
-  RunBasicTestCase("MediaRequestAllowOnGlic",
-                   GetTestUrl("webview/mediarequest.html").spec());
-}
-
-// TODO(crbug.com/460836171): Enable on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_MediaRequestDenyOnGlic DISABLED_MediaRequestDenyOnGlic
-#else
-#define MAYBE_MediaRequestDenyOnGlic MediaRequestDenyOnGlic
-#endif
-IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, MAYBE_MediaRequestDenyOnGlic) {
-  set_test_loader_host("glic");
-  RunBasicTestCase("MediaRequestDenyOnGlic",
-                   GetTestUrl("webview/mediarequest.html").spec());
-}
-
-IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserPEPCTest,
-                       MediaRequestPEPCAllowOnGlic) {
-  set_test_loader_host("glic");
-  RunBasicTestCase("MediaRequestPEPCAllowOnGlic",
-                   GetTestUrl("webview/mediarequest_pepc.html").spec());
-}
-
-IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserPEPCTest,
-                       MediaRequestPEPCDenyOnGlic) {
-  set_test_loader_host("glic");
-  RunBasicTestCase("MediaRequestPEPCDenyOnGlic",
-                   GetTestUrl("webview/mediarequest_pepc.html").spec());
-}
-
-// TODO(crbug.com/444024595): Flaky on Linux and Windows
-// TODO(crbug.com/460836171): Enable on ChromeOS.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_MediaRequestAllowOnSignIn DISABLED_MediaRequestAllowOnSignIn
 #else
 #define MAYBE_MediaRequestAllowOnSignIn MediaRequestAllowOnSignIn
@@ -360,12 +298,7 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest,
                    GetTestUrl("webview/mediarequest.html").spec());
 }
 
-// TODO(crbug.com/41400417) Flaky on CrOS trybots.
-#if BUILDFLAG(IS_CHROMEOS) && !defined(NDEBUG)
-#define MAYBE_ExecuteScriptCode DISABLED_ExecuteScriptCode
-#else
 #define MAYBE_ExecuteScriptCode ExecuteScriptCode
-#endif
 IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, MAYBE_ExecuteScriptCode) {
   ASSERT_TRUE(RunContentScriptTestCase("ExecuteScriptCode",
                                        GetTestUrl("empty.html").spec()));
@@ -394,14 +327,8 @@ IN_PROC_BROWSER_TEST_F(
       GetTestUrl("empty.html").spec()));
 }
 
-#if BUILDFLAG(IS_CHROMEOS) && !defined(NDEBUG)
-// TODO(crbug.com/40583245) Fails on CrOS dbg with --enable-features=Mash.
-#define MAYBE_AddContentScriptToOneWebViewShouldNotInjectToTheOtherWebView \
-  DISABLED_AddContentScriptToOneWebViewShouldNotInjectToTheOtherWebView
-#else
 #define MAYBE_AddContentScriptToOneWebViewShouldNotInjectToTheOtherWebView \
   AddContentScriptToOneWebViewShouldNotInjectToTheOtherWebView
-#endif
 IN_PROC_BROWSER_TEST_F(
     WebUIWebViewBrowserTest,
     MAYBE_AddContentScriptToOneWebViewShouldNotInjectToTheOtherWebView) {
@@ -415,9 +342,7 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, AddAndRemoveContentScripts) {
                                        GetTestUrl("empty.html").spec()));
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || \
-    (BUILDFLAG(IS_CHROMEOS) &&                  \
-     (!defined(NDEBUG) || defined(ADDRESS_SANITIZER)))
+#if BUILDFLAG(IS_LINUX)
 // TODO(crbug.com/40583245) Fails on CrOS dbg with --enable-features=Mash.
 // TODO(crbug.com/41419648) Flaky on CrOS ASan LSan
 // TODO(crbug.com/454729976): Fails on chromium/ci/win11-arm64-rel-tests.
@@ -450,14 +375,8 @@ IN_PROC_BROWSER_TEST_F(
       GetTestUrl("empty.html").spec()));
 }
 
-// TODO(crbug.com/41284814) Flaky on CrOS trybots.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ContentScriptExistsAsLongAsWebViewTagExists \
-  DISABLED_ContentScriptExistsAsLongAsWebViewTagExists
-#else
 #define MAYBE_ContentScriptExistsAsLongAsWebViewTagExists \
   ContentScriptExistsAsLongAsWebViewTagExists
-#endif
 IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest,
                        MAYBE_ContentScriptExistsAsLongAsWebViewTagExists) {
   ASSERT_TRUE(
@@ -467,22 +386,6 @@ IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest,
 
 IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest, AddContentScriptWithCode) {
   ASSERT_TRUE(RunContentScriptTestCase("AddContentScriptWithCode",
-                                       GetTestUrl("empty.html").spec()));
-}
-
-IN_PROC_BROWSER_TEST_F(WebUIWebViewBrowserTest,
-                       ExecuteScriptBadUrlFromOtherWebUi) {
-  // Load the victim WebUI first, so that its resources are available to fetch.
-  g_browser_process->local_state()->SetBoolean(
-      chrome_urls::kInternalOnlyUisEnabled, true);
-  content::WebContents* target_webui_window = browser()->OpenURL(
-      content::OpenURLParams(
-          GURL(chrome::kChromeUIWebUIJsErrorURL), content::Referrer(),
-          WindowOpenDisposition::NEW_WINDOW, ui::PAGE_TRANSITION_TYPED, false),
-      /*navigation_handle_callback=*/{});
-  content::WaitForLoadStop(target_webui_window);
-
-  ASSERT_TRUE(RunContentScriptTestCase("ExecuteScriptBadUrlFromOtherWebUi",
                                        GetTestUrl("empty.html").spec()));
 }
 

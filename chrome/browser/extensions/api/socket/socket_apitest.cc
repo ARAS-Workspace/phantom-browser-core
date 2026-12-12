@@ -23,9 +23,6 @@
 #include "extensions/test/result_catcher.h"
 #include "net/dns/mock_host_resolver.h"
 
-// This API is not supported on Android.
-static_assert(!BUILDFLAG(IS_ANDROID));
-
 namespace extensions {
 namespace {
 
@@ -71,12 +68,7 @@ IN_PROC_BROWSER_TEST_F(SocketApiTest, SocketUDPExtension) {
   EXPECT_TRUE(catcher.GetNextResult()) << catcher.message();
 }
 
-// Flaky on Windows. https://crbug.com/40836222.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_SocketTCPExtension DISABLED_SocketTCPExtension
-#else
 #define MAYBE_SocketTCPExtension SocketTCPExtension
-#endif
 IN_PROC_BROWSER_TEST_F(SocketApiTest, MAYBE_SocketTCPExtension) {
   net::EmbeddedTestServer test_server(net::EmbeddedTestServer::TYPE_HTTP);
   test_server.AddDefaultHandlers();

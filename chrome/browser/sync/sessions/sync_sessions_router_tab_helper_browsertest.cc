@@ -7,14 +7,15 @@
 #include "base/run_loop.h"
 #include "chrome/browser/sync/sessions/sync_sessions_web_contents_router.h"
 #include "chrome/browser/sync/sessions/sync_sessions_web_contents_router_factory.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/language/core/common/language_experiments.h"
+#include "components/language_detection/content/browser/language_detection_host.h"
+#include "components/language_detection/core/language_detection_details.h"
+#include "components/language_detection/core/language_detection_driver.h"
 #include "components/sync_sessions/synced_tab_delegate.h"
-#include "components/translate/core/browser/translate_driver.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/prerender_test_util.h"
@@ -47,10 +48,10 @@ class TestLocalSessionEventHandler
 };
 
 class TestTranslateDriverObserver
-    : public translate::TranslateDriver::LanguageDetectionObserver {
+    : public language_detection::LanguageDetectionDriver::Observer {
  public:
   void OnLanguageDetermined(
-      const translate::LanguageDetectionDetails& details) override {
+      const language_detection::LanguageDetectionDetails& details) override {
     if (interested_url_ != details.url) {
       return;
     }
@@ -99,23 +100,15 @@ class SyncSessionsRouterTabHelperBrowserTest : public InProcessBrowserTest {
 
   void AddLanguageDetectionObserver(const GURL& url) {
     observer_.SetInterestedURL(url);
-    ChromeTranslateClient* chrome_translate_client =
-        ChromeTranslateClient::FromWebContents(web_contents());
-    if (!chrome_translate_client) {
-      return;
-    }
-    chrome_translate_client->GetTranslateDriver()->AddLanguageDetectionObserver(
-        &observer_);
+    language_detection::LanguageDetectionHost::CreateForWebContents(
+        web_contents());
+    language_detection::LanguageDetectionHost::FromWebContents(web_contents())
+        ->AddLanguageDetectionObserver(&observer_);
   }
 
   void RemoveLanguageDetectionObserver() {
     observer_.SetInterestedURL(GURL());
-    ChromeTranslateClient* chrome_translate_client =
-        ChromeTranslateClient::FromWebContents(web_contents());
-    if (!chrome_translate_client) {
-      return;
-    }
-    chrome_translate_client->GetTranslateDriver()
+    language_detection::LanguageDetectionHost::FromWebContents(web_contents())
         ->RemoveLanguageDetectionObserver(&observer_);
   }
 

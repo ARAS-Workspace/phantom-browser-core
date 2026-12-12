@@ -3,8 +3,6 @@
 // found in the LICENSE file.
 
 #include "components/lookalikes/core/lookalike_url_ui_util.h"
-
-#include "build/build_config.h"
 #include "components/lookalikes/core/lookalike_url_util.h"
 #include "components/security_interstitials/core/common_string_util.h"
 #include "components/strings/grit/components_strings.h"
@@ -51,9 +49,6 @@ void PopulateLookalikeUrlBlockingPageStrings(base::DictValue& load_time_data,
                      l10n_util::GetStringUTF16(IDS_LOOKALIKE_URL_TITLE));
   load_time_data.Set("optInLink", l10n_util::GetStringUTF16(
                                       IDS_SAFE_BROWSING_SCOUT_REPORTING_AGREE));
-  load_time_data.Set(
-      "enhancedProtectionMessage",
-      l10n_util::GetStringUTF16(IDS_SAFE_BROWSING_ENHANCED_PROTECTION_MESSAGE));
 
   if (safe_url.is_valid()) {
     const std::u16string hostname =
@@ -85,17 +80,6 @@ void PopulateLookalikeUrlBlockingPageStrings(base::DictValue& load_time_data,
     load_time_data.Set(
         "primaryButtonText",
         l10n_util::GetStringUTF16(IDS_LOOKALIKE_URL_BACK_TO_SAFETY));
-#if BUILDFLAG(IS_IOS)
-    // On iOS, offer to close the page instead of navigating to NTP when the
-    // safe URL is empty or invalid, and unable to go back.
-    std::optional<bool> maybe_cant_go_back =
-        load_time_data.FindBool("cant_go_back");
-    if (maybe_cant_go_back && *maybe_cant_go_back) {
-      load_time_data.Set(
-          "primaryButtonText",
-          l10n_util::GetStringUTF16(IDS_LOOKALIKE_URL_CLOSE_PAGE));
-    }
-#endif
   }
   load_time_data.Set(
       "lookalikeConsoleMessage",

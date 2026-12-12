@@ -21,14 +21,6 @@
 #include "base/strings/utf_ostream_operators.h"
 #include "build/build_config.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include <cstdio>
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_types.h"
-#endif
-
 //
 // Optional message capabilities
 // -----------------------------
@@ -237,15 +229,7 @@ BASE_EXPORT int GetVlogLevelHelper(const char* file_start, size_t N);
 // Gets the current vlog level for the given file (usually taken from __FILE__).
 template <size_t N>
 int GetVlogLevel(const char (&file)[N]) {
-  // Disable runtime VLOG()s in official non-DCHECK builds. This saves ~135k on
-  // the android-binary-size bot in crrev.com/c/6344673. Parts of the code can,
-  // and do, override ENABLED_VLOG_LEVEL to collect logs in the wild. The rest
-  // is dead-code stripped.
-#if defined(OFFICIAL_BUILD) && !DCHECK_IS_ON() && BUILDFLAG(IS_ANDROID)
-  return -1;
-#else
   return GetVlogLevelHelper(file, N);
-#endif  // defined(OFFICIAL_BUILD) && !DCHECK_IS_ON() && BUILDFLAG(IS_ANDROID)
 }
 
 // Sets the common items you want to be prepended to each log message.
@@ -329,20 +313,6 @@ BASE_EXPORT LogMessageHandlerFunction GetLogMessageHandler();
 #define COMPACT_GOOGLE_LOG_FATAL COMPACT_GOOGLE_LOG_EX_FATAL(LogMessage)
 #define COMPACT_GOOGLE_LOG_DFATAL COMPACT_GOOGLE_LOG_EX_DFATAL(LogMessage)
 
-#if BUILDFLAG(IS_WIN)
-// wingdi.h defines ERROR to be 0. When we call LOG(ERROR), it gets
-// substituted with 0, and it expands to COMPACT_GOOGLE_LOG_0. To allow us
-// to keep using this syntax, we define this macro to do the same thing
-// as COMPACT_GOOGLE_LOG_ERROR, and also define ERROR the same way that
-// the Windows SDK does for consistency.
-#define ERROR 0
-#define COMPACT_GOOGLE_LOG_EX_0(ClassName, ...) \
-  COMPACT_GOOGLE_LOG_EX_ERROR(ClassName, ##__VA_ARGS__)
-#define COMPACT_GOOGLE_LOG_0 COMPACT_GOOGLE_LOG_ERROR
-// Needed for LOG_IS_ON(ERROR).
-constexpr LogSeverity LOGGING_0 = LOGGING_ERROR;
-#endif
-
 // As special cases, we can assume that LOG_IS_ON(FATAL) always holds. Also,
 // LOG_IS_ON(DFATAL) always holds in debug mode. In particular, CHECK()s will
 // always fire if they fail.
@@ -399,12 +369,7 @@ constexpr LogSeverity LOGGING_0 = LOGGING_ERROR;
   LAZY_STREAM(VLOG_STREAM(verbose_level), \
               VLOG_IS_ON(verbose_level) && (condition))
 
-#if BUILDFLAG(IS_WIN)
-#define VPLOG_STREAM(verbose_level)                                     \
-  ::logging::Win32ErrorLogMessage(__FILE__, __LINE__, -(verbose_level), \
-                                  ::logging::GetLastSystemErrorCode())  \
-      .stream()
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #define VPLOG_STREAM(verbose_level)                                \
   ::logging::ErrnoLogMessage(__FILE__, __LINE__, -(verbose_level), \
                              ::logging::GetLastSystemErrorCode())  \
@@ -424,12 +389,7 @@ constexpr LogSeverity LOGGING_0 = LOGGING_ERROR;
   LOG_IF(FATAL, !(ANALYZER_ASSUME_TRUE(condition))) \
       << "Assert failed: " #condition ". "
 
-#if BUILDFLAG(IS_WIN)
-#define PLOG_STREAM(severity)                                           \
-  COMPACT_GOOGLE_LOG_EX_##severity(Win32ErrorLogMessage,                \
-                                   ::logging::GetLastSystemErrorCode()) \
-      .stream()
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #define PLOG_STREAM(severity)                                           \
   COMPACT_GOOGLE_LOG_EX_##severity(ErrnoLogMessage,                     \
                                    ::logging::GetLastSystemErrorCode()) \
@@ -557,17 +517,6 @@ class BASE_EXPORT LogMessage {
   const char* const file_;
   const int line_;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  void InitWithSyslogPrefix(std::string_view filename,
-                            int line,
-                            uint64_t tick_count,
-                            const char* log_severity_name_c_str,
-                            const char* log_prefix,
-                            bool enable_process_id,
-                            bool enable_thread_id,
-                            bool enable_timestamp,
-                            bool enable_tickcount);
-#endif
 };
 
 class BASE_EXPORT LogMessageFatal final : public LogMessage {
@@ -587,9 +536,7 @@ class LogMessageVoidify {
   void operator&(std::ostream&) {}
 };
 
-#if BUILDFLAG(IS_WIN)
-typedef unsigned long SystemErrorCode;
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 typedef int SystemErrorCode;
 #endif
 
@@ -598,34 +545,7 @@ typedef int SystemErrorCode;
 BASE_EXPORT SystemErrorCode GetLastSystemErrorCode();
 BASE_EXPORT std::string SystemErrorCodeToString(SystemErrorCode error_code);
 
-#if BUILDFLAG(IS_WIN)
-// Appends a formatted system message of the GetLastError() type.
-class BASE_EXPORT Win32ErrorLogMessage : public LogMessage {
- public:
-  Win32ErrorLogMessage(const char* file,
-                       int line,
-                       LogSeverity severity,
-                       SystemErrorCode err);
-  Win32ErrorLogMessage(const Win32ErrorLogMessage&) = delete;
-  Win32ErrorLogMessage& operator=(const Win32ErrorLogMessage&) = delete;
-  // Appends the error message before destructing the encapsulated class.
-  ~Win32ErrorLogMessage() override;
-
- protected:
-  void AppendError();
-
- private:
-  SystemErrorCode err_;
-};
-
-class BASE_EXPORT Win32ErrorLogMessageFatal final
-    : public Win32ErrorLogMessage {
- public:
-  using Win32ErrorLogMessage::Win32ErrorLogMessage;
-  [[noreturn]] ~Win32ErrorLogMessageFatal() override;
-};
-
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 // Appends a formatted system message of the errno type
 class BASE_EXPORT ErrnoLogMessage : public LogMessage {
  public:
@@ -651,7 +571,7 @@ class BASE_EXPORT ErrnoLogMessageFatal final : public ErrnoLogMessage {
   [[noreturn]] ~ErrnoLogMessageFatal() override;
 };
 
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_POSIX)
 
 // Closes the log file explicitly if open.
 // NOTE: Since the log file is opened as necessary by the action of logging
@@ -659,30 +579,11 @@ class BASE_EXPORT ErrnoLogMessageFatal final : public ErrnoLogMessage {
 //       after this call.
 BASE_EXPORT void CloseLogFile();
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Returns a new file handle that will write to the same destination as the
-// currently open log file. Returns nullptr if logging to a file is disabled,
-// or if opening the file failed. This is intended to be used to initialize
-// logging in child processes that are unable to open files.
-BASE_EXPORT FILE* DuplicateLogFILE();
-#endif
-
 // Async signal safe logging mechanism.
 BASE_EXPORT void RawLog(int level, const char* message);
 
 #define RAW_LOG(level, message) \
   ::logging::RawLog(::logging::LOGGING_##level, message)
-
-#if BUILDFLAG(IS_WIN)
-// Returns true if logging to file is enabled.
-BASE_EXPORT bool IsLoggingToFileEnabled();
-
-// Returns the default log file path.
-BASE_EXPORT std::wstring GetLogFileFullPath();
-
-// Duplicates the log file handle to send into a child process.
-BASE_EXPORT HANDLE DuplicateLogFileHandle();
-#endif
 
 }  // namespace logging
 

@@ -95,20 +95,6 @@ class BrowserFocusBasicTest : public InProcessBrowserTest {
     // the setup function, which interferes with what the test wants to test so
     // unset it.
     set_global_browser_set_up_function(nullptr);
-#if BUILDFLAG(IS_WIN)
-    // For CHROME_HEADLESS, which is currently used for browser tests, native
-    // window occlusion is turned off. Turn it on to match the production
-    // environment.
-    base::FieldTrialParams field_trial_params{
-        { features::kApplyNativeOcclusionToCompositorType.name,
-          features::kApplyNativeOcclusionToCompositorTypeRelease }};
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        /*enabled_features=*/
-        {{features::kApplyNativeOcclusionToCompositor, field_trial_params},
-         { features::kAlwaysTrackNativeWindowOcclusionForTest,
-           {} }},
-        /*disabled_features=*/{});
-#endif
   }
 
   views::Widget* GetWidgetForBrowser(BrowserWindowInterface* browser) {
@@ -132,9 +118,6 @@ class BrowserFocusBasicTest : public InProcessBrowserTest {
   }
 
  private:
-#if BUILDFLAG(IS_WIN)
-  base::test::ScopedFeatureList scoped_feature_list_;
-#endif
 };
 
 // A basic test to check that a newly opened browser window has focus and the
@@ -602,7 +585,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, FocusOnReload) {
 }
 
 // Tests that focus goes where expected when using reload on a crashed tab.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 // Hangy, http://crbug.com/41182734.
 #define MAYBE_FocusOnReloadCrashedTab DISABLED_FocusOnReloadCrashedTab
 #else
@@ -704,8 +687,7 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, NavigateFromOmniboxIntoNewTab) {
   omnibox_client->OnAutocompleteAccept(
       url2, nullptr, WindowOpenDisposition::NEW_FOREGROUND_TAB,
       ui::PAGE_TRANSITION_TYPED, AutocompleteMatchType::URL_WHAT_YOU_TYPED,
-      base::TimeTicks(), false, false, std::u16string(), AutocompleteMatch(),
-      AutocompleteMatch());
+      base::TimeTicks(), false, false, std::u16string(), AutocompleteMatch());
 
   // Make sure the second tab is selected.
   EXPECT_EQ(1, browser()->tab_strip_model()->active_index());
@@ -846,9 +828,15 @@ IN_PROC_BROWSER_TEST_F(BrowserFocusTest, DISABLED_PopupLocationBar) {
 }
 
 // Tests that the location bar is not focusable when hidden, which is the case
-// in app windows.
+// in app popup windows (such as extension popups).
 IN_PROC_BROWSER_TEST_F(BrowserFocusTest, AppLocationBar) {
-  Browser* app_browser = CreateBrowserForApp("foo", browser()->GetProfile());
+  Browser* app_browser =
+      CreateBrowserWindow(BrowserWindowCreateParams::CreateForAppPopup(
+                              "foo", /*trusted_source=*/false, gfx::Rect(),
+                              browser()->GetProfile(),
+                              /*user_gesture=*/true))
+          ->GetBrowserForMigrationOnly();
+  AddBlankTabAndShow(app_browser);
 
   // Make sure the app window is in the front. Otherwise the test is flaky.
   ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(app_browser));

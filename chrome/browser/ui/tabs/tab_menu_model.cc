@@ -15,23 +15,14 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
-#include "chrome/browser/glic/browser_ui/glic_vector_icon_manager.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
-#include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
-#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_context_menu_delegate.h"
 #include "chrome/browser/ui/tabs/existing_tab_group_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/existing_window_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/features.h"
-#include "chrome/browser/ui/tabs/glic_tab_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/split_tab_menu_model.h"
 #include "chrome/browser/ui/tabs/split_tab_swap_menu_model.h"
 #include "chrome/browser/ui/tabs/split_view_layout_menu_model.h"
@@ -47,10 +38,6 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/commerce/core/commerce_constants.h"
-#include "components/commerce/core/commerce_feature_list.h"
-#include "components/feed/feed_feature_list.h"
-#include "components/send_tab_to_self/features.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/vector_icons/vector_icons.h"
@@ -135,108 +122,6 @@ void TabMenuModel::BuildForWebApp(int index) {
   if (web_app::HasPinnedHomeTab(tab_strip_)) {
     AddItemWithStringId(TabStripModel::CommandCloseAllTabs,
                         IDS_TAB_CXMENU_CLOSEALLTABS);
-  }
-}
-
-void TabMenuModel::BuildSendTabToSelfSubmenu(int index,
-                                             const std::vector<int>& indices) {
-  std::vector<content::WebContents*> web_contents_list;
-  web_contents_list.reserve(indices.size());
-  for (int i : indices) {
-    web_contents_list.push_back(tab_strip_->GetWebContentsAt(i));
-  }
-
-  send_tab_to_self_submenu_delegate_ =
-      std::make_unique<send_tab_to_self::SendTabToSelfContextMenuDelegate>(
-          tab_strip_->GetWebContentsAt(index), web_contents_list,
-          send_tab_to_self::ShareEntryPoint::kTabMenu);
-  send_tab_to_self_submenu_ = std::make_unique<ui::SimpleMenuModel>(
-      send_tab_to_self_submenu_delegate_.get());
-
-  send_tab_to_self_submenu_delegate_->PopulateSubmenu(
-      send_tab_to_self_submenu_.get());
-
-#if BUILDFLAG(IS_MAC)
-  if (features::IsMenuSimplificationEnabled()) {
-    AddSubMenuWithStringIdAndIcon(
-        TabStripModel::CommandSendTabToSelf, IDS_MENU_SEND_TAB_TO_SELF,
-        send_tab_to_self_submenu_.get(),
-        ui::ImageModel::FromVectorIcon(
-            features::IsRoundedIconsEnabled() ? kDevicesIcon : kDevicesOldIcon,
-            ui::kColorMenuIcon, kTabMenuIconSize));
-  } else {
-    AddSubMenuWithStringId(TabStripModel::CommandSendTabToSelf,
-                           IDS_MENU_SEND_TAB_TO_SELF,
-                           send_tab_to_self_submenu_.get());
-  }
-#else
-  AddSubMenuWithStringIdAndIcon(
-      TabStripModel::CommandSendTabToSelf, IDS_MENU_SEND_TAB_TO_SELF,
-      send_tab_to_self_submenu_.get(),
-      ui::ImageModel::FromVectorIcon(
-          features::IsRoundedIconsEnabled() ? kDevicesIcon : kDevicesOldIcon,
-          ui::kColorMenuIcon, kTabMenuIconSize));
-#endif
-
-  // TODO(crbug.com/516708776): Remove new feature tag when no longer new.
-  SetIsNewFeatureAt(GetItemCount() - 1,
-                    UserEducationService::MaybeShowNewBadge(
-                        tab_strip_->profile(),
-                        send_tab_to_self::kSendTabToSelfEnhancedDesktopUI));
-}
-
-void TabMenuModel::BuildLegacySendTabToSelfItem() {
-#if BUILDFLAG(IS_MAC)
-  if (features::IsMenuSimplificationEnabled()) {
-    AddItemWithIcon(TabStripModel::CommandSendTabToSelf,
-                    l10n_util::GetStringUTF16(IDS_MENU_SEND_TAB_TO_SELF),
-                    ui::ImageModel::FromVectorIcon(
-                        features::IsRoundedIconsEnabled() ? kDevicesIcon
-                                                          : kDevicesOldIcon));
-  } else {
-    AddItem(TabStripModel::CommandSendTabToSelf,
-            l10n_util::GetStringUTF16(IDS_MENU_SEND_TAB_TO_SELF));
-  }
-#else
-  AddItemWithIcon(
-      TabStripModel::CommandSendTabToSelf,
-      l10n_util::GetStringUTF16(IDS_MENU_SEND_TAB_TO_SELF),
-      ui::ImageModel::FromVectorIcon(
-          features::IsRoundedIconsEnabled() ? kDevicesIcon : kDevicesOldIcon));
-#endif
-}
-
-void TabMenuModel::AppendGlicItems(int index,
-                                   int num_tabs,
-                                   const std::vector<int>& indices) {
-  glic_tab_sub_menu_model_ =
-      std::make_unique<glic::GlicTabSubMenuModel>(tab_strip_, index);
-
-  if (features::IsMenuSimplificationEnabled()) {
-    AddSubMenuWithIcon(TabStripModel::CommandGlicShare,
-                       l10n_util::GetPluralStringFUTF16(
-                           IDS_TAB_CXMENU_GLIC_START_SHARE, num_tabs),
-                       glic_tab_sub_menu_model_.get(),
-                       ui::ImageModel::FromVectorIcon(
-                           glic::GlicVectorIconManager::GetVectorIcon(
-                               IDR_GLIC_BUTTON_VECTOR_ICON),
-                           ui::kColorMenuIcon, kTabMenuIconSize));
-  } else {
-    AddSubMenu(TabStripModel::CommandGlicShare,
-               l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_GLIC_START_SHARE,
-                                                num_tabs),
-               glic_tab_sub_menu_model_.get());
-  }
-
-  auto* service =
-      glic::GlicKeyedServiceFactory::GetGlicKeyedService(tab_strip_->profile());
-  CHECK(service);
-  if (std::ranges::any_of(indices, [&](int index) {
-        return service->instance_coordinator().IsTabPinnedToAnyInstance(
-            tab_strip_->GetTabAtIndex(index)->GetHandle());
-      })) {
-    AddItem(TabStripModel::CommandGlicUnshare,
-            l10n_util::GetStringUTF16(IDS_TAB_CXMENU_GLIC_UNSHARE));
   }
 }
 
@@ -451,54 +336,6 @@ void TabMenuModel::Build(int index) {
                 ? vector_icons::kVolumeUpIcon
                 : vector_icons::kVolumeUpChromeRefreshOldIcon,
             ui::kColorMenuIcon, ui::SimpleMenuModel::kDefaultIconSize));
-  }
-
-  const bool show_glic_items =
-      glic::GlicEnabling::IsReadyForProfile(tab_strip_->profile());
-  bool glic_displayed = false;
-  if (features::IsMenuSimplificationEnabled() && show_glic_items) {
-    AddSeparator(ui::NORMAL_SEPARATOR);
-    AppendGlicItems(index, num_tabs, indices);
-    AddSeparator(ui::NORMAL_SEPARATOR);
-    glic_displayed = true;
-  }
-
-  const bool display_read_later = tab_strip_->delegate()->SupportsReadLater();
-  const std::optional<send_tab_to_self::EntryPointDisplayReason>
-      send_tab_to_self_reason = send_tab_to_self::GetEntryPointDisplayReason(
-          tab_strip_->GetWebContentsAt(index));
-  const bool display_send_to_self = send_tab_to_self_reason.has_value();
-
-  if ((display_read_later || display_send_to_self) && !glic_displayed) {
-    AddSeparator(ui::NORMAL_SEPARATOR);
-  }
-
-  if (display_read_later) {
-    AddItemWithIcon(
-        TabStripModel::CommandAddToReadLater,
-        l10n_util::GetPluralStringFUTF16(IDS_TAB_CXMENU_READ_LATER, num_tabs),
-        features::IsRoundedIconsEnabled()
-            ? ui::ImageModel::FromVectorIcon(kListAltIcon)
-            : ui::ImageModel::FromVectorIcon(kMenuBookChromeRefreshOldIcon,
-                                             ui::kColorMenuIcon,
-                                             kTabMenuIconSize));
-    SetEnabledAt(GetItemCount() - 1,
-                 tab_strip_->IsReadLaterSupportedForAny(indices));
-  }
-
-  if (show_glic_items && !glic_displayed) {
-    AppendGlicItems(index, num_tabs, indices);
-  }
-
-  if (display_send_to_self) {
-    if (base::FeatureList::IsEnabled(
-            send_tab_to_self::kSendTabToSelfEnhancedDesktopUI) &&
-        send_tab_to_self_reason ==
-            send_tab_to_self::EntryPointDisplayReason::kOfferFeature) {
-      BuildSendTabToSelfSubmenu(index, indices);
-    } else {
-      BuildLegacySendTabToSelfItem();
-    }
   }
 
   if (tabs::kVerticalTabsToggleInTabContextMenu.Get() && controller) {

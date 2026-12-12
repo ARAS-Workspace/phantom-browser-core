@@ -35,7 +35,6 @@
 #include "base/trace_event/memory_infra_background_allowlist.h"
 #include "base/trace_event/process_memory_dump.h"
 #include "base/trace_event/trace_log.h"
-#include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -394,12 +393,7 @@ TEST_F(MemoryDumpManagerTest, MultipleDumpers) {
 
 // Checks that the dump provider invocations depend only on the current
 // registration state and not on previous registrations and dumps.
-// Flaky on iOS, see crbug.com/706874
-#if BUILDFLAG(IS_IOS)
-#define MAYBE_RegistrationConsistency DISABLED_RegistrationConsistency
-#else
 #define MAYBE_RegistrationConsistency RegistrationConsistency
-#endif
 TEST_F(MemoryDumpManagerTest, MAYBE_RegistrationConsistency) {
   MockMemoryDumpProvider mdp;
 

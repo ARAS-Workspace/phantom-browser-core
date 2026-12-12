@@ -88,12 +88,7 @@ class RenderThreadImplDiscardableMemoryBrowserTest : public ContentBrowserTest {
   raw_ptr<base::DiscardableMemoryAllocator> discardable_memory_allocator_;
 };
 
-// TODO(crbug.com/362224383): This test was flaky on Windows ASan bots.
-#if BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)
-#define MAYBE_LockDiscardableMemory DISABLED_LockDiscardableMemory
-#else
 #define MAYBE_LockDiscardableMemory LockDiscardableMemory
-#endif
 IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
                        MAYBE_LockDiscardableMemory) {
   const size_t kSize = 1024 * 1024;  // 1MiB.
@@ -117,10 +112,6 @@ IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
 // Ensure that address space mapped by allocating discardable memory is unmapped
 // after discarding under memory pressure, by creating and discarding a large
 // amount of discardable memory.
-//
-// Disable the test for the Android asan build.
-// See http://crbug.com/667837 for detail.
-#if !(BUILDFLAG(IS_ANDROID) && defined(ADDRESS_SANITIZER))
 IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
                        // TODO(crbug.com/40681859): Re-enable this test
                        DISABLED_DiscardableMemoryAddressSpace) {
@@ -138,7 +129,6 @@ IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
     instances.push_back(std::move(memory));
   }
 }
-#endif
 
 // TODO(crbug.com/362120461): Flaky on many builders.
 IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
@@ -170,14 +160,8 @@ IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
   }));
 }
 
-// TODO(crbug.com/362120461): This test was flaky on Windows bots.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ReleaseFreeDiscardableMemory_ByCriticalPressure \
-  DISABLED_ReleaseFreeDiscardableMemory_ByCriticalPressure
-#else
 #define MAYBE_ReleaseFreeDiscardableMemory_ByCriticalPressure \
   ReleaseFreeDiscardableMemory_ByCriticalPressure
-#endif
 IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
                        MAYBE_ReleaseFreeDiscardableMemory_ByCriticalPressure) {
   const size_t kSize = 1024 * 1024;  // 1MiB.
@@ -207,12 +191,7 @@ IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
                     ->GetBytesAllocated());
 }
 
-// TODO(crbug.com/364379688): This test is flaky on Windows ASan bots.
-#if BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)
-#define MAYBE_CheckReleaseMemory DISABLED_CheckReleaseMemory
-#else
 #define MAYBE_CheckReleaseMemory CheckReleaseMemory
-#endif
 IN_PROC_BROWSER_TEST_F(RenderThreadImplDiscardableMemoryBrowserTest,
                        MAYBE_CheckReleaseMemory) {
   std::vector<std::unique_ptr<base::DiscardableMemory>> all_memory;

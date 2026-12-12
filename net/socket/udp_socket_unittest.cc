@@ -51,25 +51,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/platform_test.h"
 
-#if !BUILDFLAG(IS_WIN)
 #include <ifaddrs.h>
 #include <net/if.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
-#else
-#include <winsock2.h>
-
-#include <iphlpapi.h>
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "net/android/network_change_notifier_factory_android.h"
-#include "net/base/network_change_notifier.h"
-#endif
-
-#if BUILDFLAG(IS_IOS)
-#include <TargetConditionals.h>
-#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
@@ -85,8 +70,7 @@ namespace net {
 namespace {
 
 // Whether Source-Specific Multicast (SSM) is expected to work on this platform.
-#if defined(MCAST_JOIN_SOURCE_GROUP) && !BUILDFLAG(IS_ANDROID) && \
-    !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
+#if defined(MCAST_JOIN_SOURCE_GROUP)
 constexpr bool kExpectSSMToWork = true;
 #else
 constexpr bool kExpectSSMToWork = false;
@@ -123,13 +107,7 @@ class UDPSocketTest : public PlatformTest, public WithTaskEnvironment {
     rv = callback.GetResult(rv);
     if (rv < 0)
       return std::string();
-#if BUILDFLAG(IS_WIN)
-    // The DSCP value is not populated on Windows, in order to avoid incurring
-    // an extra system call.
-    EXPECT_EQ(socket->GetLastTos().dscp, DSCP_DEFAULT);
-#else
     EXPECT_EQ(socket->GetLastTos().dscp, dscp);
-#endif
     EXPECT_EQ(socket->GetLastTos().ecn, ecn);
     return std::string(buffer_->data(), rv);
   }
@@ -166,13 +144,7 @@ class UDPSocketTest : public PlatformTest, public WithTaskEnvironment {
     rv = callback.GetResult(rv);
     if (rv < 0)
       return std::string();
-#if BUILDFLAG(IS_WIN)
-    // The DSCP value is not populated on Windows, in order to avoid incurring
-    // an extra system call.
-    EXPECT_EQ(socket->GetLastTos().dscp, DSCP_DEFAULT);
-#else
     EXPECT_EQ(socket->GetLastTos().dscp, dscp);
-#endif
     EXPECT_EQ(socket->GetLastTos().ecn, ecn);
     return std::string(buffer_->data(), rv);
   }
@@ -475,13 +447,6 @@ TEST_F(UDPSocketTest, ConnectUsingDefaultNetworkRestrictedPort) {
   histogram_tester.ExpectTotalCount("Net.RestrictedLocalhostPorts", 1);
 }
 
-#if BUILDFLAG(IS_WIN)
-TEST_F(UDPSocketTest, ConnectNonBlocking) {
-  ConnectTest(true, false);
-  ConnectTest(true, true);
-}
-#endif
-
 TEST_F(UDPSocketTest, PartialRecv) {
   UDPServerSocket server_socket(nullptr, NetLogSource());
   ASSERT_THAT(server_socket.Listen(IPEndPoint(IPAddress::IPv4Localhost(), 0)),
@@ -520,7 +485,7 @@ TEST_F(UDPSocketTest, PartialRecv) {
   EXPECT_EQ(second_packet, received);
 }
 
-#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_APPLE)
 // - MacOS: requires root permissions on OSX 10.7+.
 // - Android: devices attached to testbots don't have default network, so
 // broadcasting to 255.255.255.255 returns error -109 (Address not reachable).
@@ -744,14 +709,12 @@ TEST_F(UDPSocketTest, ClientGetLocalPeerAddresses) {
     std::string local_address;
     bool may_fail;
   } tests[] = {
-    {"127.0.00.1", "127.0.0.1", false},
-    {"::1", "::1", true},
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-    // Addresses below are disabled on Android. See crbug.com/161248
-    // They are also disabled on iOS. See https://crbug.com/523225
-    {"192.168.1.1", "127.0.0.1", false},
-    {"2001:db8:0::42", "::1", true},
-#endif
+      {"127.0.00.1", "127.0.0.1", false},
+      {"::1", "::1", true},
+      // Addresses below are disabled on Android. See crbug.com/161248
+      // They are also disabled on iOS. See https://crbug.com/523225
+      {"192.168.1.1", "127.0.0.1", false},
+      {"2001:db8:0::42", "::1", true},
   };
   for (const auto& test : tests) {
     SCOPED_TRACE(std::string("Connecting from ") + test.local_address +
@@ -832,12 +795,7 @@ TEST_F(UDPSocketTest, ClientSetDoNotFragment) {
     EXPECT_THAT(rv, IsOk());
 
     rv = client.SetDoNotFragment();
-#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-    // TODO(crbug.com/42050633): IP_MTU_DISCOVER is not implemented on Fuchsia.
-    EXPECT_THAT(rv, IsError(ERR_NOT_IMPLEMENTED));
-#else
     EXPECT_THAT(rv, IsOk());
-#endif
   }
 }
 
@@ -854,12 +812,7 @@ TEST_F(UDPSocketTest, ServerSetDoNotFragment) {
     EXPECT_THAT(rv, IsOk());
 
     rv = server.SetDoNotFragment();
-#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-    // TODO(crbug.com/42050633): IP_MTU_DISCOVER is not implemented on Fuchsia.
-    EXPECT_THAT(rv, IsError(ERR_NOT_IMPLEMENTED));
-#else
     EXPECT_THAT(rv, IsOk());
-#endif
   }
 }
 
@@ -880,10 +833,6 @@ TEST_F(UDPSocketTest, CloseWithPendingRead) {
   EXPECT_FALSE(callback.have_result());
 }
 
-// Some Android devices do not support multicast.
-// The ones supporting multicast need WifiManager.MulitcastLock to enable it.
-// http://goo.gl/jjAk9
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(UDPSocketTest, JoinMulticastGroup) {
 #if BUILDFLAG(IS_MAC)
   // See https://crbug.com/354933441
@@ -898,11 +847,7 @@ TEST_F(UDPSocketTest, JoinMulticastGroup) {
   EXPECT_TRUE(group_ip.AssignFromIPLiteral(kGroup));
 // TODO(https://github.com/google/gvisor/issues/3839): don't guard on
 // OS_FUCHSIA.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_FUCHSIA)
-  IPEndPoint bind_address(IPAddress::AllZeros(group_ip.size()), 0 /* port */);
-#else
   IPEndPoint bind_address(group_ip, 0 /* port */);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_FUCHSIA)
 
   UDPSocket socket(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
   EXPECT_THAT(socket.Open(bind_address.GetFamily()), IsOk());
@@ -918,9 +863,8 @@ TEST_F(UDPSocketTest, JoinMulticastGroup) {
   socket.Close();
 }
 
-// TODO(crbug.com/40620614): failing on device on iOS 12.2.
 // TODO(crbug.com/40189274): flaky on Mac 11.
-#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SharedMulticastAddress DISABLED_SharedMulticastAddress
 #else
 #define MAYBE_SharedMulticastAddress SharedMulticastAddress
@@ -932,12 +876,7 @@ TEST_F(UDPSocketTest, MAYBE_SharedMulticastAddress) {
   ASSERT_TRUE(group_ip.AssignFromIPLiteral(kGroup));
 // TODO(https://github.com/google/gvisor/issues/3839): don't guard on
 // OS_FUCHSIA.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_FUCHSIA)
-  IPEndPoint receive_address(IPAddress::AllZeros(group_ip.size()),
-                             0 /* port */);
-#else
   IPEndPoint receive_address(group_ip, 0 /* port */);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_FUCHSIA)
 
   NetworkInterfaceList interfaces;
   ASSERT_TRUE(GetNetworkList(&interfaces, 0));
@@ -971,19 +910,15 @@ TEST_F(UDPSocketTest, MAYBE_SharedMulticastAddress) {
                                 NetLogSource(), handles::kInvalidNetworkHandle);
   ASSERT_THAT(client_socket.Connect(send_address), IsOk());
 
-#if !BUILDFLAG(IS_CHROMEOS)
   // Send a message via the multicast group. That message is expected be be
   // received by both receving sockets.
   //
-  // Skip on ChromeOS where it's known to sometimes not work.
   // TODO(crbug.com/898964): If possible, fix and reenable.
   const char kMessage[] = "hello!";
   ASSERT_GE(WriteSocket(&client_socket, kMessage), 0);
   EXPECT_EQ(kMessage, RecvFromSocket(&socket1));
   EXPECT_EQ(kMessage, RecvFromSocket(&socket2));
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(UDPSocketTest, MulticastOptions) {
   IPEndPoint bind_address;
@@ -1051,12 +986,7 @@ TEST_F(UDPSocketTest, VerifyDscpAndEcnExchangeV4) {
   EXPECT_EQ(client.SetRecvTos(), 0);
   EXPECT_EQ(server.SetRecvTos(), 0);
 
-#if BUILDFLAG(IS_WIN)
-  // Do not exercise the DSCP code because it requires a mock Qwave API.
-  EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, ECN_ECT1), 0);
-#else
   EXPECT_EQ(client.SetTos(DSCP_AF41, ECN_ECT1), 0);
-#endif
   std::string client_message = "hello";
   EXPECT_EQ(WriteSocket(&client, client_message),
             static_cast<int>(client_message.length()));
@@ -1076,12 +1006,7 @@ TEST_F(UDPSocketTest, VerifyDscpAndEcnExchangeV4) {
             static_cast<int>(second_message.length()));
   EXPECT_EQ(ReadSocket(&client, DSCP_CS2, ECN_ECT0), second_message.data());
 
-#if BUILDFLAG(IS_WIN)
-  // The Windows sendmsg API does not allow setting ECN_CE as the outgoing mark.
-  EcnCodePoint final_ecn = ECN_ECT1;
-#else
   EcnCodePoint final_ecn = ECN_CE;
-#endif
 
   EXPECT_EQ(server.SetTos(DSCP_NO_CHANGE, final_ecn), 0);
   EXPECT_EQ(SendToSocket(&server, second_message),
@@ -1117,12 +1042,7 @@ TEST_F(UDPSocketTest, VerifyDscpAndEcnExchangeV6) {
   EXPECT_EQ(client.SetRecvTos(), 0);
   EXPECT_EQ(server.SetRecvTos(), 0);
 
-#if BUILDFLAG(IS_WIN)
-  // Do not exercise the DSCP code because it requires a mock Qwave API.
-  EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, ECN_ECT1), 0);
-#else
   EXPECT_EQ(client.SetTos(DSCP_AF41, ECN_ECT1), 0);
-#endif
   std::string client_message = "hello";
   EXPECT_EQ(WriteSocket(&client, client_message),
             static_cast<int>(client_message.length()));
@@ -1142,12 +1062,7 @@ TEST_F(UDPSocketTest, VerifyDscpAndEcnExchangeV6) {
             static_cast<int>(second_message.length()));
   EXPECT_EQ(ReadSocket(&client, DSCP_CS2, ECN_ECT0), second_message.data());
 
-#if BUILDFLAG(IS_WIN)
-  // The Windows sendmsg API does not allow setting ECN_CE as the outgoing mark.
-  EcnCodePoint final_ecn = ECN_ECT1;
-#else
   EcnCodePoint final_ecn = ECN_CE;
-#endif
 
   EXPECT_EQ(server.SetTos(DSCP_NO_CHANGE, final_ecn), 0);
   EXPECT_EQ(SendToSocket(&server, second_message),
@@ -1186,45 +1101,26 @@ TEST_F(UDPSocketTest, VerifyDscpAndEcnExchangeDualStack) {
   EXPECT_THAT(client.Connect(server_v4_address), IsOk());
   EXPECT_EQ(server.SetRecvTos(), 0);
 
-#if BUILDFLAG(IS_WIN)
-  // Windows requires a Mock QWave API to allow the client to set the DSCP. For
-  // efficiency reasons, Chromium windows UDP sockets do not provide access to
-  // incoming DSCP anyway. To avoid all the mocking, don't set the DSCP at all
-  // for Windows. RecvFromSocket() doesn't check the DSCP for Windows.
-  EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, ECN_ECT1), 0);
-#else
   EXPECT_EQ(client.SetTos(DSCP_AF41, ECN_ECT1), 0);
-#endif  //! BUILDFLAG(IS_WIN)
   std::string first_message = "foobar";
   EXPECT_EQ(WriteSocket(&client, first_message),
             static_cast<int>(first_message.length()));
   EXPECT_EQ(RecvFromSocket(&server, DSCP_AF41, ECN_ECT1), first_message.data());
 
   std::string second_message = "foo";
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, ECN_ECT0), 0);
-#else
   EXPECT_EQ(client.SetTos(DSCP_CS2, ECN_ECT0), 0);
-#endif
   EXPECT_EQ(WriteSocket(&client, second_message),
             static_cast<int>(second_message.length()));
   EXPECT_EQ(RecvFromSocket(&server, DSCP_CS2, ECN_ECT0), second_message.data());
 
-#if BUILDFLAG(IS_WIN)
-  // The Windows sendmsg API does not allow setting ECN_CE as the outgoing mark.
-  EcnCodePoint final_ecn = ECN_ECT1;
-#else
   EcnCodePoint final_ecn = ECN_CE;
-#endif
   EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, final_ecn), 0);
   EXPECT_EQ(WriteSocket(&client, second_message),
             static_cast<int>(second_message.length()));
   EXPECT_EQ(RecvFromSocket(&server, DSCP_CS2, final_ecn),
             second_message.data());
 
-#if !BUILDFLAG(IS_WIN)
   EXPECT_EQ(client.SetTos(DSCP_AF41, ECN_NO_CHANGE), 0);
-#endif
   EXPECT_EQ(WriteSocket(&client, second_message),
             static_cast<int>(second_message.length()));
   EXPECT_EQ(RecvFromSocket(&server, DSCP_AF41, final_ecn),
@@ -1258,45 +1154,26 @@ TEST_F(UDPSocketTest, VerifyDscpAndEcnExchangeDualStackV4Mapped) {
   EXPECT_THAT(client.Connect(server_v4_address), IsOk());
   EXPECT_EQ(server.SetRecvTos(), 0);
 
-#if BUILDFLAG(IS_WIN)
-  // Windows requires a Mock QWave API to allow the client to set the DSCP. For
-  // efficiency reasons, Chromium windows UDP sockets do not provide access to
-  // incoming DSCP anyway. To avoid all the mocking, don't set the DSCP at all
-  // for Windows. RecvFromSocket() doesn't check the DSCP for Windows.
-  EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, ECN_ECT1), 0);
-#else
   EXPECT_EQ(client.SetTos(DSCP_AF41, ECN_ECT1), 0);
-#endif
   std::string first_message = "foobar";
   EXPECT_EQ(WriteSocket(&client, first_message),
             static_cast<int>(first_message.length()));
   EXPECT_EQ(RecvFromSocket(&server, DSCP_AF41, ECN_ECT1), first_message.data());
 
   std::string second_message = "foo";
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, ECN_ECT0), 0);
-#else
   EXPECT_EQ(client.SetTos(DSCP_CS2, ECN_ECT0), 0);
-#endif
   EXPECT_EQ(WriteSocket(&client, second_message),
             static_cast<int>(second_message.length()));
   EXPECT_EQ(RecvFromSocket(&server, DSCP_CS2, ECN_ECT0), second_message.data());
 
-#if BUILDFLAG(IS_WIN)
-  // The Windows sendmsg API does not allow setting ECN_CE as the outgoing mark.
-  EcnCodePoint final_ecn = ECN_ECT1;
-#else
   EcnCodePoint final_ecn = ECN_CE;
-#endif
   EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, final_ecn), 0);
   EXPECT_EQ(WriteSocket(&client, second_message),
             static_cast<int>(second_message.length()));
   EXPECT_EQ(RecvFromSocket(&server, DSCP_CS2, final_ecn),
             second_message.data());
 
-#if !BUILDFLAG(IS_WIN)
   EXPECT_EQ(client.SetTos(DSCP_AF41, ECN_NO_CHANGE), 0);
-#endif
   EXPECT_EQ(WriteSocket(&client, second_message),
             static_cast<int>(second_message.length()));
   EXPECT_EQ(RecvFromSocket(&server, DSCP_AF41, final_ecn),
@@ -1329,12 +1206,7 @@ TEST_F(UDPSocketTest, VerifyDscpAndEcnExchangeNonBlocking) {
   EXPECT_EQ(client.SetRecvTos(), 0);
   EXPECT_EQ(server.SetRecvTos(), 0);
 
-#if BUILDFLAG(IS_WIN)
-  // Do not exercise the DSCP code because it requires a mock Qwave API.
-  EXPECT_EQ(client.SetTos(DSCP_NO_CHANGE, ECN_ECT1), 0);
-#else
   EXPECT_EQ(client.SetTos(DSCP_AF41, ECN_ECT1), 0);
-#endif
   std::string client_message = "hello";
   EXPECT_EQ(WriteSocket(&client, client_message),
             static_cast<int>(client_message.length()));
@@ -1382,45 +1254,11 @@ TEST_F(UDPSocketTest, ConnectUsingNetwork) {
   // ConnectUsingNetwork() and won't send any datagrams.
   const IPEndPoint fake_server_address(IPAddress::IPv4Localhost(), 8080);
   const handles::NetworkHandle wrong_network_handle = 65536;
-#if BUILDFLAG(IS_ANDROID)
-  NetworkChangeNotifierFactoryAndroid ncn_factory;
-  NetworkChangeNotifier::DisableForTest ncn_disable_for_test;
-  std::unique_ptr<NetworkChangeNotifier> ncn(ncn_factory.CreateInstance());
-  if (!NetworkChangeNotifier::AreNetworkHandlesSupported())
-    GTEST_SKIP() << "Network handles are required to test BindToNetwork.";
-
-  {
-    // Connecting using a not existing network should fail but not report
-    // ERR_NOT_IMPLEMENTED when network handles are supported.
-    UDPClientSocket socket(DatagramSocket::RANDOM_BIND, nullptr, NetLogSource(),
-                           handles::kInvalidNetworkHandle);
-    int rv =
-        socket.ConnectUsingNetwork(wrong_network_handle, fake_server_address);
-    EXPECT_NE(ERR_NOT_IMPLEMENTED, rv);
-    EXPECT_NE(OK, rv);
-    EXPECT_NE(wrong_network_handle, socket.GetBoundNetwork());
-  }
-
-  {
-    // Connecting using an existing network should succeed when
-    // NetworkChangeNotifier returns a valid default network.
-    UDPClientSocket socket(DatagramSocket::RANDOM_BIND, nullptr, NetLogSource(),
-                           handles::kInvalidNetworkHandle);
-    const handles::NetworkHandle network_handle =
-        NetworkChangeNotifier::GetDefaultNetwork();
-    if (network_handle != handles::kInvalidNetworkHandle) {
-      EXPECT_EQ(
-          OK, socket.ConnectUsingNetwork(network_handle, fake_server_address));
-      EXPECT_EQ(network_handle, socket.GetBoundNetwork());
-    }
-  }
-#else
   UDPClientSocket socket(DatagramSocket::RANDOM_BIND, nullptr, NetLogSource(),
                          handles::kInvalidNetworkHandle);
   EXPECT_EQ(
       ERR_NOT_IMPLEMENTED,
       socket.ConnectUsingNetwork(wrong_network_handle, fake_server_address));
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 TEST_F(UDPSocketTest, ConnectUsingNetworkAsync) {
@@ -1429,427 +1267,15 @@ TEST_F(UDPSocketTest, ConnectUsingNetworkAsync) {
   // ConnectUsingNetwork() and won't send any datagrams.
   const IPEndPoint fake_server_address(IPAddress::IPv4Localhost(), 8080);
   const handles::NetworkHandle wrong_network_handle = 65536;
-#if BUILDFLAG(IS_ANDROID)
-  NetworkChangeNotifierFactoryAndroid ncn_factory;
-  NetworkChangeNotifier::DisableForTest ncn_disable_for_test;
-  std::unique_ptr<NetworkChangeNotifier> ncn(ncn_factory.CreateInstance());
-  if (!NetworkChangeNotifier::AreNetworkHandlesSupported())
-    GTEST_SKIP() << "Network handles are required to test BindToNetwork.";
-
-  {
-    // Connecting using a not existing network should fail but not report
-    // ERR_NOT_IMPLEMENTED when network handles are supported.
-    UDPClientSocket socket(DatagramSocket::RANDOM_BIND, nullptr, NetLogSource(),
-                           handles::kInvalidNetworkHandle);
-    TestCompletionCallback callback;
-    int rv = socket.ConnectUsingNetworkAsync(
-        wrong_network_handle, fake_server_address, callback.callback());
-
-    if (rv == ERR_IO_PENDING) {
-      rv = callback.WaitForResult();
-    }
-    EXPECT_NE(ERR_NOT_IMPLEMENTED, rv);
-    EXPECT_NE(OK, rv);
-  }
-
-  {
-    // Connecting using an existing network should succeed when
-    // NetworkChangeNotifier returns a valid default network.
-    UDPClientSocket socket(DatagramSocket::RANDOM_BIND, nullptr, NetLogSource(),
-                           handles::kInvalidNetworkHandle);
-    TestCompletionCallback callback;
-    const handles::NetworkHandle network_handle =
-        NetworkChangeNotifier::GetDefaultNetwork();
-    if (network_handle != handles::kInvalidNetworkHandle) {
-      int rv = socket.ConnectUsingNetworkAsync(
-          network_handle, fake_server_address, callback.callback());
-      if (rv == ERR_IO_PENDING) {
-        rv = callback.WaitForResult();
-      }
-      EXPECT_EQ(OK, rv);
-      EXPECT_EQ(network_handle, socket.GetBoundNetwork());
-    }
-  }
-#else
   UDPClientSocket socket(DatagramSocket::RANDOM_BIND, nullptr, NetLogSource(),
                          handles::kInvalidNetworkHandle);
   TestCompletionCallback callback;
   EXPECT_EQ(ERR_NOT_IMPLEMENTED, socket.ConnectUsingNetworkAsync(
                                      wrong_network_handle, fake_server_address,
                                      callback.callback()));
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 }  // namespace
-
-#if BUILDFLAG(IS_WIN)
-
-namespace {
-
-const HANDLE kFakeHandle1 = (HANDLE)12;
-const HANDLE kFakeHandle2 = (HANDLE)13;
-
-const QOS_FLOWID kFakeFlowId1 = (QOS_FLOWID)27;
-const QOS_FLOWID kFakeFlowId2 = (QOS_FLOWID)38;
-
-class TestUDPSocketWin : public UDPSocketWin {
- public:
-  TestUDPSocketWin(QwaveApi* qos,
-                   DatagramSocket::BindType bind_type,
-                   net::NetLog* net_log,
-                   const net::NetLogSource& source)
-      : UDPSocketWin(bind_type, net_log, source), qos_(qos) {}
-
-  TestUDPSocketWin(const TestUDPSocketWin&) = delete;
-  TestUDPSocketWin& operator=(const TestUDPSocketWin&) = delete;
-
-  // Overriding GetQwaveApi causes the test class to use the injected mock
-  // QwaveApi instance instead of the singleton.
-  QwaveApi* GetQwaveApi() const override { return qos_; }
-
- private:
-  raw_ptr<QwaveApi> qos_;
-};
-
-class MockQwaveApi : public QwaveApi {
- public:
-  MOCK_CONST_METHOD0(qwave_supported, bool());
-  MOCK_METHOD0(OnFatalError, void());
-  MOCK_METHOD2(CreateHandle, BOOL(PQOS_VERSION version, PHANDLE handle));
-  MOCK_METHOD1(CloseHandle, BOOL(HANDLE handle));
-  MOCK_METHOD6(AddSocketToFlow,
-               BOOL(HANDLE handle,
-                    SOCKET socket,
-                    PSOCKADDR addr,
-                    QOS_TRAFFIC_TYPE traffic_type,
-                    DWORD flags,
-                    PQOS_FLOWID flow_id));
-
-  MOCK_METHOD4(
-      RemoveSocketFromFlow,
-      BOOL(HANDLE handle, SOCKET socket, QOS_FLOWID flow_id, DWORD reserved));
-  MOCK_METHOD7(SetFlow,
-               BOOL(HANDLE handle,
-                    QOS_FLOWID flow_id,
-                    QOS_SET_FLOW op,
-                    ULONG size,
-                    PVOID data,
-                    DWORD reserved,
-                    LPOVERLAPPED overlapped));
-};
-
-std::unique_ptr<UDPSocket> OpenedDscpTestClient(QwaveApi* api,
-                                                IPEndPoint bind_address) {
-  auto client = std::make_unique<TestUDPSocketWin>(
-      api, DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
-  int rv = client->Open(bind_address.GetFamily());
-  EXPECT_THAT(rv, IsOk());
-
-  return client;
-}
-
-std::unique_ptr<UDPSocket> ConnectedDscpTestClient(QwaveApi* api) {
-  IPEndPoint bind_address;
-  // We need a real IP, but we won't actually send anything to it.
-  EXPECT_TRUE(CreateUDPAddress("8.8.8.8", 9999, &bind_address));
-  auto client = OpenedDscpTestClient(api, bind_address);
-  EXPECT_THAT(client->Connect(bind_address), IsOk());
-  return client;
-}
-
-std::unique_ptr<UDPSocket> UnconnectedDscpTestClient(QwaveApi* api) {
-  IPEndPoint bind_address;
-  EXPECT_TRUE(CreateUDPAddress("0.0.0.0", 9999, &bind_address));
-  auto client = OpenedDscpTestClient(api, bind_address);
-  EXPECT_THAT(client->Bind(bind_address), IsOk());
-  return client;
-}
-
-}  // namespace
-
-using ::testing::Return;
-using ::testing::SetArgPointee;
-using ::testing::_;
-
-TEST_F(UDPSocketTest, SetDSCPNoopIfPassedNoChange) {
-  MockQwaveApi api;
-  EXPECT_CALL(api, qwave_supported()).WillRepeatedly(Return(true));
-
-  EXPECT_CALL(api, AddSocketToFlow(_, _, _, _, _, _)).Times(0);
-  std::unique_ptr<UDPSocket> client = ConnectedDscpTestClient(&api);
-  EXPECT_THAT(client->SetDiffServCodePoint(DSCP_NO_CHANGE), IsOk());
-}
-
-TEST_F(UDPSocketTest, SetDSCPFailsIfQOSDoesntLink) {
-  MockQwaveApi api;
-  EXPECT_CALL(api, qwave_supported()).WillRepeatedly(Return(false));
-  EXPECT_CALL(api, CreateHandle(_, _)).Times(0);
-
-  std::unique_ptr<UDPSocket> client = ConnectedDscpTestClient(&api);
-  EXPECT_EQ(ERR_NOT_IMPLEMENTED, client->SetDiffServCodePoint(DSCP_AF41));
-}
-
-TEST_F(UDPSocketTest, SetDSCPFailsIfHandleCantBeCreated) {
-  MockQwaveApi api;
-  EXPECT_CALL(api, qwave_supported()).WillRepeatedly(Return(true));
-  EXPECT_CALL(api, CreateHandle(_, _)).WillOnce(Return(false));
-  EXPECT_CALL(api, OnFatalError()).Times(1);
-
-  std::unique_ptr<UDPSocket> client = ConnectedDscpTestClient(&api);
-  EXPECT_EQ(ERR_INVALID_HANDLE, client->SetDiffServCodePoint(DSCP_AF41));
-
-  RunUntilIdle();
-
-  EXPECT_CALL(api, qwave_supported()).WillRepeatedly(Return(false));
-  EXPECT_EQ(ERR_NOT_IMPLEMENTED, client->SetDiffServCodePoint(DSCP_AF41));
-}
-
-MATCHER_P(DscpPointee, dscp, "") {
-  return *(DWORD*)arg == (DWORD)dscp;
-}
-
-TEST_F(UDPSocketTest, ConnectedSocketDelayedInitAndUpdate) {
-  MockQwaveApi api;
-  std::unique_ptr<UDPSocket> client = ConnectedDscpTestClient(&api);
-  EXPECT_CALL(api, qwave_supported()).WillRepeatedly(Return(true));
-  EXPECT_CALL(api, CreateHandle(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(kFakeHandle1), Return(true)));
-
-  EXPECT_CALL(api, AddSocketToFlow(_, _, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId1), Return(true)));
-  EXPECT_CALL(api, SetFlow(_, _, _, _, _, _, _));
-
-  // First set on connected sockets will fail since init is async and
-  // we haven't given the runloop a chance to execute the callback.
-  EXPECT_EQ(ERR_INVALID_HANDLE, client->SetDiffServCodePoint(DSCP_AF41));
-  RunUntilIdle();
-  EXPECT_THAT(client->SetDiffServCodePoint(DSCP_AF41), IsOk());
-
-  // New dscp value should reset the flow.
-  EXPECT_CALL(api, RemoveSocketFromFlow(_, _, kFakeFlowId1, _));
-  EXPECT_CALL(api, AddSocketToFlow(_, _, _, QOSTrafficTypeBestEffort, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId2), Return(true)));
-  EXPECT_CALL(api, SetFlow(_, _, QOSSetOutgoingDSCPValue, _,
-                           DscpPointee(DSCP_DEFAULT), _, _));
-  EXPECT_THAT(client->SetDiffServCodePoint(DSCP_DEFAULT), IsOk());
-
-  // Called from DscpManager destructor.
-  EXPECT_CALL(api, RemoveSocketFromFlow(_, _, kFakeFlowId2, _));
-  EXPECT_CALL(api, CloseHandle(kFakeHandle1));
-}
-
-TEST_F(UDPSocketTest, UnonnectedSocketDelayedInitAndUpdate) {
-  MockQwaveApi api;
-  EXPECT_CALL(api, qwave_supported()).WillRepeatedly(Return(true));
-  EXPECT_CALL(api, CreateHandle(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(kFakeHandle1), Return(true)));
-
-  // CreateHandle won't have completed yet.  Set passes.
-  std::unique_ptr<UDPSocket> client = UnconnectedDscpTestClient(&api);
-  EXPECT_THAT(client->SetDiffServCodePoint(DSCP_AF41), IsOk());
-
-  RunUntilIdle();
-  EXPECT_THAT(client->SetDiffServCodePoint(DSCP_AF42), IsOk());
-
-  // Called from DscpManager destructor.
-  EXPECT_CALL(api, CloseHandle(kFakeHandle1));
-}
-
-// TODO(zstein): Mocking out DscpManager might be simpler here
-// (just verify that DscpManager::Set and DscpManager::PrepareForSend are
-// called).
-TEST_F(UDPSocketTest, SendToCallsQwaveApis) {
-  MockQwaveApi api;
-  std::unique_ptr<UDPSocket> client = UnconnectedDscpTestClient(&api);
-  EXPECT_CALL(api, qwave_supported()).WillRepeatedly(Return(true));
-  EXPECT_CALL(api, CreateHandle(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(kFakeHandle1), Return(true)));
-  EXPECT_THAT(client->SetDiffServCodePoint(DSCP_AF41), IsOk());
-  RunUntilIdle();
-
-  EXPECT_CALL(api, AddSocketToFlow(_, _, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId1), Return(true)));
-  EXPECT_CALL(api, SetFlow(_, _, _, _, _, _, _));
-  std::string simple_message("hello world");
-  IPEndPoint server_address(IPAddress::IPv4Localhost(), 9438);
-  int rv = SendToSocket(client.get(), simple_message, server_address);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-
-  // TODO(zstein): Move to second test case (Qwave APIs called once per address)
-  rv = SendToSocket(client.get(), simple_message, server_address);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-
-  // TODO(zstein): Move to third test case (Qwave APIs called for each
-  // destination address).
-  EXPECT_CALL(api, AddSocketToFlow(_, _, _, _, _, _)).WillOnce(Return(true));
-  IPEndPoint server_address2(IPAddress::IPv4Localhost(), 9439);
-
-  rv = SendToSocket(client.get(), simple_message, server_address2);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-
-  // Called from DscpManager destructor.
-  EXPECT_CALL(api, RemoveSocketFromFlow(_, _, _, _));
-  EXPECT_CALL(api, CloseHandle(kFakeHandle1));
-}
-
-TEST_F(UDPSocketTest, SendToCallsApisAfterDeferredInit) {
-  MockQwaveApi api;
-  std::unique_ptr<UDPSocket> client = UnconnectedDscpTestClient(&api);
-  EXPECT_CALL(api, qwave_supported()).WillRepeatedly(Return(true));
-  EXPECT_CALL(api, CreateHandle(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(kFakeHandle1), Return(true)));
-
-  // SetDiffServCodepoint works even if qos api hasn't finished initing.
-  EXPECT_THAT(client->SetDiffServCodePoint(DSCP_CS7), IsOk());
-
-  std::string simple_message("hello world");
-  IPEndPoint server_address(IPAddress::IPv4Localhost(), 9438);
-
-  // SendTo works, but doesn't yet apply TOS
-  EXPECT_CALL(api, AddSocketToFlow(_, _, _, _, _, _)).Times(0);
-  int rv = SendToSocket(client.get(), simple_message, server_address);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-
-  RunUntilIdle();
-  // Now we're initialized, SendTo triggers qos calls with correct codepoint.
-  EXPECT_CALL(api, AddSocketToFlow(_, _, _, QOSTrafficTypeControl, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId1), Return(true)));
-  EXPECT_CALL(api, SetFlow(_, _, _, _, _, _, _)).WillOnce(Return(true));
-  rv = SendToSocket(client.get(), simple_message, server_address);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-
-  // Called from DscpManager destructor.
-  EXPECT_CALL(api, RemoveSocketFromFlow(_, _, kFakeFlowId1, _));
-  EXPECT_CALL(api, CloseHandle(kFakeHandle1));
-}
-
-class DscpManagerTest : public TestWithTaskEnvironment {
- protected:
-  DscpManagerTest() {
-    EXPECT_CALL(api_, qwave_supported()).WillRepeatedly(Return(true));
-    EXPECT_CALL(api_, CreateHandle(_, _))
-        .WillOnce(DoAll(SetArgPointee<1>(kFakeHandle1), Return(true)));
-    dscp_manager_ = std::make_unique<DscpManager>(&api_, INVALID_SOCKET);
-
-    CreateUDPAddress("1.2.3.4", 9001, &address1_);
-    CreateUDPAddress("1234:5678:90ab:cdef:1234:5678:90ab:cdef", 9002,
-                     &address2_);
-  }
-
-  MockQwaveApi api_;
-  std::unique_ptr<DscpManager> dscp_manager_;
-
-  IPEndPoint address1_;
-  IPEndPoint address2_;
-};
-
-TEST_F(DscpManagerTest, PrepareForSendIsNoopIfNoSet) {
-  RunUntilIdle();
-  dscp_manager_->PrepareForSend(address1_);
-}
-
-TEST_F(DscpManagerTest, PrepareForSendCallsQwaveApisAfterSet) {
-  RunUntilIdle();
-  dscp_manager_->Set(DSCP_CS2);
-
-  // AddSocketToFlow should be called for each address.
-  // SetFlow should only be called when the flow is first created.
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId1), Return(true)));
-  EXPECT_CALL(api_, SetFlow(_, kFakeFlowId1, _, _, _, _, _));
-  dscp_manager_->PrepareForSend(address1_);
-
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId1), Return(true)));
-  EXPECT_CALL(api_, SetFlow(_, _, _, _, _, _, _)).Times(0);
-  dscp_manager_->PrepareForSend(address2_);
-
-  // Called from DscpManager destructor.
-  EXPECT_CALL(api_, RemoveSocketFromFlow(_, _, kFakeFlowId1, _));
-  EXPECT_CALL(api_, CloseHandle(kFakeHandle1));
-}
-
-TEST_F(DscpManagerTest, PrepareForSendCallsQwaveApisOncePerAddress) {
-  RunUntilIdle();
-  dscp_manager_->Set(DSCP_CS2);
-
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId1), Return(true)));
-  EXPECT_CALL(api_, SetFlow(_, kFakeFlowId1, _, _, _, _, _));
-  dscp_manager_->PrepareForSend(address1_);
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, _, _, _)).Times(0);
-  EXPECT_CALL(api_, SetFlow(_, _, _, _, _, _, _)).Times(0);
-  dscp_manager_->PrepareForSend(address1_);
-
-  // Called from DscpManager destructor.
-  EXPECT_CALL(api_, RemoveSocketFromFlow(_, _, kFakeFlowId1, _));
-  EXPECT_CALL(api_, CloseHandle(kFakeHandle1));
-}
-
-TEST_F(DscpManagerTest, SetDestroysExistingFlow) {
-  RunUntilIdle();
-  dscp_manager_->Set(DSCP_CS2);
-
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId1), Return(true)));
-  EXPECT_CALL(api_, SetFlow(_, kFakeFlowId1, _, _, _, _, _));
-  dscp_manager_->PrepareForSend(address1_);
-
-  // Calling Set should destroy the existing flow.
-  // TODO(zstein): Verify that RemoveSocketFromFlow with no address
-  // destroys the flow for all destinations.
-  EXPECT_CALL(api_, RemoveSocketFromFlow(_, NULL, kFakeFlowId1, _));
-  dscp_manager_->Set(DSCP_CS5);
-
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId2), Return(true)));
-  EXPECT_CALL(api_, SetFlow(_, kFakeFlowId2, _, _, _, _, _));
-  dscp_manager_->PrepareForSend(address1_);
-
-  // Called from DscpManager destructor.
-  EXPECT_CALL(api_, RemoveSocketFromFlow(_, _, kFakeFlowId2, _));
-  EXPECT_CALL(api_, CloseHandle(kFakeHandle1));
-}
-
-TEST_F(DscpManagerTest, SocketReAddedOnRecreateHandle) {
-  RunUntilIdle();
-  dscp_manager_->Set(DSCP_CS2);
-
-  // First Set and Send work fine.
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, _, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId1), Return(true)));
-  EXPECT_CALL(api_, SetFlow(_, kFakeFlowId1, _, _, _, _, _))
-      .WillOnce(Return(true));
-  EXPECT_THAT(dscp_manager_->PrepareForSend(address1_), IsOk());
-
-  // Make Second flow operation fail (requires resetting the codepoint).
-  EXPECT_CALL(api_, RemoveSocketFromFlow(_, _, kFakeFlowId1, _))
-      .WillOnce(Return(true));
-  dscp_manager_->Set(DSCP_CS7);
-
-  auto error = std::make_unique<base::ScopedClearLastError>();
-  ::SetLastError(ERROR_DEVICE_REINITIALIZATION_NEEDED);
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, _, _, _)).WillOnce(Return(false));
-  EXPECT_CALL(api_, SetFlow(_, _, _, _, _, _, _)).Times(0);
-  EXPECT_CALL(api_, CloseHandle(kFakeHandle1));
-  EXPECT_CALL(api_, CreateHandle(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(kFakeHandle2), Return(true)));
-  EXPECT_EQ(ERR_INVALID_HANDLE, dscp_manager_->PrepareForSend(address1_));
-  error = nullptr;
-  RunUntilIdle();
-
-  // Next Send should work fine, without requiring another Set
-  EXPECT_CALL(api_, AddSocketToFlow(_, _, _, QOSTrafficTypeControl, _, _))
-      .WillOnce(DoAll(SetArgPointee<5>(kFakeFlowId2), Return(true)));
-  EXPECT_CALL(api_, SetFlow(_, kFakeFlowId2, _, _, _, _, _))
-      .WillOnce(Return(true));
-  EXPECT_THAT(dscp_manager_->PrepareForSend(address1_), IsOk());
-
-  // Called from DscpManager destructor.
-  EXPECT_CALL(api_, RemoveSocketFromFlow(_, _, kFakeFlowId2, _));
-  EXPECT_CALL(api_, CloseHandle(kFakeHandle2));
-}
-#endif
 
 TEST_F(UDPSocketTest, ReadWithSocketOptimization) {
   std::string simple_message("hello world!");
@@ -1970,118 +1396,6 @@ TEST_F(UDPSocketTest, ReadWithSocketOptimizationTruncation) {
   server.Close();
   client.Close();
 }
-
-// On Android, where socket tagging is supported, verify that UDPSocket::Tag
-// works as expected.
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(UDPSocketTest, Tag) {
-  if (!CanGetTaggedBytes()) {
-    DVLOG(0) << "Skipping test - GetTaggedBytes unsupported.";
-    return;
-  }
-
-  UDPServerSocket server(nullptr, NetLogSource());
-  ASSERT_THAT(server.Listen(IPEndPoint(IPAddress::IPv4Localhost(), 0)), IsOk());
-  IPEndPoint server_address;
-  ASSERT_THAT(server.GetLocalAddress(&server_address), IsOk());
-
-  UDPClientSocket client(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource(),
-                         handles::kInvalidNetworkHandle);
-  ASSERT_THAT(client.Connect(server_address), IsOk());
-
-  // Verify UDP packets are tagged and counted properly.
-  int32_t tag_val1 = 0x12345678;
-  uint64_t old_traffic = GetTaggedBytes(tag_val1);
-  SocketTag tag1(SocketTag::UNSET_UID, tag_val1);
-  client.ApplySocketTag(tag1);
-  // Client sends to the server.
-  std::string simple_message("hello world!");
-  int rv = WriteSocket(&client, simple_message);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-  // Server waits for message.
-  std::string str = RecvFromSocket(&server);
-  EXPECT_EQ(simple_message, str);
-  // Server echoes reply.
-  rv = SendToSocket(&server, simple_message);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-  // Client waits for response.
-  str = ReadSocket(&client);
-  EXPECT_EQ(simple_message, str);
-  EXPECT_GT(GetTaggedBytes(tag_val1), old_traffic);
-
-  // Verify socket can be retagged with a new value and the current process's
-  // UID.
-  int32_t tag_val2 = 0x87654321;
-  old_traffic = GetTaggedBytes(tag_val2);
-  SocketTag tag2(getuid(), tag_val2);
-  client.ApplySocketTag(tag2);
-  // Client sends to the server.
-  rv = WriteSocket(&client, simple_message);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-  // Server waits for message.
-  str = RecvFromSocket(&server);
-  EXPECT_EQ(simple_message, str);
-  // Server echoes reply.
-  rv = SendToSocket(&server, simple_message);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-  // Client waits for response.
-  str = ReadSocket(&client);
-  EXPECT_EQ(simple_message, str);
-  EXPECT_GT(GetTaggedBytes(tag_val2), old_traffic);
-
-  // Verify socket can be retagged with a new value and the current process's
-  // UID.
-  old_traffic = GetTaggedBytes(tag_val1);
-  client.ApplySocketTag(tag1);
-  // Client sends to the server.
-  rv = WriteSocket(&client, simple_message);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-  // Server waits for message.
-  str = RecvFromSocket(&server);
-  EXPECT_EQ(simple_message, str);
-  // Server echoes reply.
-  rv = SendToSocket(&server, simple_message);
-  EXPECT_EQ(simple_message.length(), static_cast<size_t>(rv));
-  // Client waits for response.
-  str = ReadSocket(&client);
-  EXPECT_EQ(simple_message, str);
-  EXPECT_GT(GetTaggedBytes(tag_val1), old_traffic);
-}
-
-TEST_F(UDPSocketTest, BindToNetwork) {
-  // The specific value of this address doesn't really matter, and no
-  // server needs to be running here. The test only needs to call
-  // Connect() and won't send any datagrams.
-  const IPEndPoint fake_server_address(IPAddress::IPv4Localhost(), 8080);
-  NetworkChangeNotifierFactoryAndroid ncn_factory;
-  NetworkChangeNotifier::DisableForTest ncn_disable_for_test;
-  std::unique_ptr<NetworkChangeNotifier> ncn(ncn_factory.CreateInstance());
-  if (!NetworkChangeNotifier::AreNetworkHandlesSupported())
-    GTEST_SKIP() << "Network handles are required to test BindToNetwork.";
-
-  // Binding the socket to a not existing network should fail at connect time.
-  const handles::NetworkHandle wrong_network_handle = 65536;
-  UDPClientSocket wrong_socket(DatagramSocket::RANDOM_BIND, nullptr,
-                               NetLogSource(), wrong_network_handle);
-  // Different Android versions might report different errors. Hence, just check
-  // what shouldn't happen.
-  int rv = wrong_socket.Connect(fake_server_address);
-  EXPECT_NE(OK, rv);
-  EXPECT_NE(ERR_NOT_IMPLEMENTED, rv);
-  EXPECT_NE(wrong_network_handle, wrong_socket.GetBoundNetwork());
-
-  // Binding the socket to an existing network should succeed.
-  const handles::NetworkHandle network_handle =
-      NetworkChangeNotifier::GetDefaultNetwork();
-  if (network_handle != handles::kInvalidNetworkHandle) {
-    UDPClientSocket correct_socket(DatagramSocket::RANDOM_BIND, nullptr,
-                                   NetLogSource(), network_handle);
-    EXPECT_EQ(OK, correct_socket.Connect(fake_server_address));
-    EXPECT_EQ(network_handle, correct_socket.GetBoundNetwork());
-  }
-}
-
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // Test the behavior of OwnedUDPSocketCount directly. Could be in its own file,
 // but seems best to keep it with the more integration-y tests that cover
@@ -2618,7 +1932,7 @@ TEST_F(UDPSocketTest, SSMSourceFilteringMultiNICIPv6) {
 // On POSIX platforms that do not support recvmmsg (e.g., macOS, iOS, or
 // Fuchsia), the implementation falls back to calling recvmsg (via
 // InternalRecvFrom).
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 TEST_F(UDPSocketTest, ReadMultiple) {
   // Create sender and receiver sockets.
   UDPSocket sender(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
@@ -2710,15 +2024,15 @@ TEST_F(UDPSocketTest, ReadMultiple) {
 }
 
 // This test is only run on platforms that support the recvmmsg-based
-// implementation of ReadMultiple (Linux, Android, ChromeOS).
-// On fallback POSIX platforms (macOS, iOS, Fuchsia), ReadMultiple delegates
-// to the standard RecvFrom method, which uses a large 512-byte control buffer.
-// Because this 512-byte buffer is large enough to accommodate the IP_PKTINFO
-// control message, the kernel does not set the MSG_CTRUNC flag on those
-// platforms. Consequently, the read operation succeeds instead of failing, and
-// we cannot test the control message truncation behavior on fallback platforms
-// without modifying the general-purpose RecvFrom implementation.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+// implementation of ReadMultiple (Linux). On fallback POSIX platforms
+// (macOS, iOS, Fuchsia), ReadMultiple delegates to the standard RecvFrom
+// method, which uses a large 512-byte control buffer. Because this 512-byte
+// buffer is large enough to accommodate the IP_PKTINFO control message, the
+// kernel does not set the MSG_CTRUNC flag on those platforms. Consequently, the
+// read operation succeeds instead of failing, and we cannot test the control
+// message truncation behavior on fallback platforms without modifying the
+// general-purpose RecvFrom implementation.
+#if BUILDFLAG(IS_LINUX)
 TEST_F(UDPSocketTest, ReadMultipleControlTruncated) {
   // Create sender and receiver sockets.
   UDPSocket sender(DatagramSocket::DEFAULT_BIND, nullptr, NetLogSource());
@@ -2776,8 +2090,7 @@ TEST_F(UDPSocketTest, ReadMultipleControlTruncated) {
   ASSERT_FALSE(read_result.has_value());
   EXPECT_EQ(read_result.error(), ERR_CONTROL_MSG_TOO_BIG);
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 
 TEST_F(UDPSocketTest, ReadMultiple_TooBig) {
   // Create sender and receiver sockets.
@@ -2910,7 +2223,7 @@ TEST_F(UDPSocketTest, ReadFailsWhenGroEnabled) {
       receiver.Read(read_buf.get(), read_buf->size(), callback.callback()));
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 class UDPSocketGroTest : public UDPSocketTest {
  protected:
   UDPSocketGroTest()
@@ -3199,8 +2512,7 @@ TEST_F(UDPSocketGroTest, ReadMultipleGroUnequalSegments) {
   histogram_tester_.ExpectUniqueSample("Net.UDPSocketPosix.GroPacketsRead", 3,
                                        1);
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace net

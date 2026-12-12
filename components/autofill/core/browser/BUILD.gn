@@ -25,10 +25,6 @@ source_set("country_data") {
   ]
 }
 
-if (is_android) {
-  import("//build/config/android/rules.gni")
-}
-
 grit("autofill_address_rewriter_resources") {
   source = "geo/autofill_address_rewriter_resources.grd"
   inputs = [
@@ -499,6 +495,27 @@ proto_library("amount_extraction_heuristic_regexes_proto") {
   sources = [ "payments/amount_extraction_heuristic_regexes.proto" ]
 }
 
+static_library("currency_formatter") {
+  sources = [
+    "payments/currency_formatter.cc",
+    "payments/currency_formatter.h",
+  ]
+  deps = [ "//base" ]
+  public_deps = [ "//third_party/icu" ]
+}
+
+source_set("currency_formatter_unit_tests") {
+  testonly = true
+  sources = [ "payments/currency_formatter_unittest.cc" ]
+  deps = [
+    ":currency_formatter",
+    "//base",
+    "//base/test:fuzztest_support",
+    "//testing/gtest",
+    "//third_party/fuzztest",
+  ]
+}
+
 static_library("browser") {
   _configs = configs
   configs = []
@@ -516,8 +533,6 @@ static_library("browser") {
     "autofill_ai_form_rationalization.h",
     "autofill_browser_util.cc",
     "autofill_browser_util.h",
-    "autofill_feedback_data.cc",
-    "autofill_feedback_data.h",
     "autofill_field.cc",
     "autofill_field.h",
     "autofill_format_string.cc",
@@ -746,8 +761,6 @@ static_library("browser") {
     "form_processing/autofill_ai/determine_attribute_types.h",
     "form_processing/name_processing_util.cc",
     "form_processing/name_processing_util.h",
-    "form_processing/optimization_guide_proto_util.cc",
-    "form_processing/optimization_guide_proto_util.h",
     "form_qualifiers.cc",
     "form_qualifiers.h",
     "form_structure.cc",
@@ -834,7 +847,6 @@ static_library("browser") {
     "integrators/autofill_ai/metrics/autofill_ai_ukm_logger.h",
     "integrators/autofill_ai/metrics/personal_context_metrics.cc",
     "integrators/autofill_ai/metrics/personal_context_metrics.h",
-    "integrators/compose/autofill_compose_delegate.h",
     "integrators/identity_credential/identity_credential_delegate.h",
     "integrators/one_time_tokens/metrics/otp_form_event_logger.cc",
     "integrators/one_time_tokens/metrics/otp_form_event_logger.h",
@@ -843,13 +855,9 @@ static_library("browser") {
     "integrators/one_time_tokens/otp_manager.h",
     "integrators/one_time_tokens/otp_manager_impl.cc",
     "integrators/one_time_tokens/otp_manager_impl.h",
-    "integrators/one_time_tokens/otp_phish_guard_delegate.h",
     "integrators/one_time_tokens/otp_suggestion.cc",
     "integrators/one_time_tokens/otp_suggestion.h",
-    "integrators/optimization_guide/autofill_optimization_guide_decider.cc",
-    "integrators/optimization_guide/autofill_optimization_guide_decider.h",
     "integrators/password_form_classification.h",
-    "integrators/password_manager/password_manager_delegate.h",
     "integrators/personal_context/personal_context_autofill_util.cc",
     "integrators/personal_context/personal_context_autofill_util.h",
     "integrators/touch_to_fill/touch_to_fill_autofill_delegate.h",
@@ -895,8 +903,6 @@ static_library("browser") {
     "metrics/log_event.h",
     "metrics/loyalty_cards_metrics.cc",
     "metrics/loyalty_cards_metrics.h",
-    "metrics/payments/ai_amount_extraction_metrics.cc",
-    "metrics/payments/ai_amount_extraction_metrics.h",
     "metrics/payments/amount_extraction_metrics.cc",
     "metrics/payments/amount_extraction_metrics.h",
     "metrics/payments/better_auth_metrics.cc",
@@ -951,23 +957,6 @@ static_library("browser") {
     "metrics/stored_profile_metrics.h",
     "metrics/suggestions_list_metrics.cc",
     "metrics/suggestions_list_metrics.h",
-    "ml_model/autofill_ai/autofill_ai_model_cache.cc",
-    "ml_model/autofill_ai/autofill_ai_model_cache.h",
-    "ml_model/autofill_ai/autofill_ai_model_cache_impl.cc",
-    "ml_model/autofill_ai/autofill_ai_model_cache_impl.h",
-    "ml_model/autofill_ai/autofill_ai_model_executor.h",
-    "ml_model/autofill_ai/autofill_ai_model_executor_impl.cc",
-    "ml_model/autofill_ai/autofill_ai_model_executor_impl.h",
-    "ml_model/field_classification_model_encoder.cc",
-    "ml_model/field_classification_model_encoder.h",
-    "ml_model/field_classification_model_executor.cc",
-    "ml_model/field_classification_model_executor.h",
-    "ml_model/field_classification_model_handler.cc",
-    "ml_model/field_classification_model_handler.h",
-    "ml_model/logging/ml_log_router.cc",
-    "ml_model/logging/ml_log_router.h",
-    "ml_model/model_predictions.cc",
-    "ml_model/model_predictions.h",
     "network/autofill_ai/autofill_ai_personal_context_access_manager.h",
     "network/autofill_ai/autofill_ai_personal_context_access_manager_impl.cc",
     "network/autofill_ai/autofill_ai_personal_context_access_manager_impl.h",
@@ -975,14 +964,8 @@ static_library("browser") {
     "network/autofill_ai/fake_wallet_pass_access_manager.h",
     "network/autofill_ai/personal_context_conversion_util.cc",
     "network/autofill_ai/personal_context_conversion_util.h",
-    "network/autofill_ai/private_pass_conversion_util.cc",
-    "network/autofill_ai/private_pass_conversion_util.h",
     "network/autofill_ai/wallet_pass_access_manager.h",
-    "network/autofill_ai/wallet_pass_access_manager_impl.cc",
-    "network/autofill_ai/wallet_pass_access_manager_impl.h",
     "payments/account_info_getter.h",
-    "payments/ai_card_recommendation_manager.cc",
-    "payments/ai_card_recommendation_manager.h",
     "payments/amount_extraction_heuristic_regexes.cc",
     "payments/amount_extraction_heuristic_regexes.h",
     "payments/amount_extraction_manager.cc",
@@ -1164,14 +1147,10 @@ static_library("browser") {
     "suggestions/autocomplete_suggestion_generator.h",
     "suggestions/autofill_ai/autofill_ai_suggestion_generator.cc",
     "suggestions/autofill_ai/autofill_ai_suggestion_generator.h",
-    "suggestions/compose/compose_suggestion_generator.cc",
-    "suggestions/compose/compose_suggestion_generator.h",
     "suggestions/identity_credential_suggestion_utils.cc",
     "suggestions/identity_credential_suggestion_utils.h",
     "suggestions/one_time_passwords/otp_suggestion_generator.cc",
     "suggestions/one_time_passwords/otp_suggestion_generator.h",
-    "suggestions/passkeys/passkey_suggestion_generator.cc",
-    "suggestions/passkeys/passkey_suggestion_generator.h",
     "suggestions/payments/credit_card_suggestion_generator.cc",
     "suggestions/payments/credit_card_suggestion_generator.h",
     "suggestions/payments/iban_suggestion_generator.cc",
@@ -1331,83 +1310,29 @@ static_library("browser") {
   sources += get_target_outputs(":regex_patterns_inl_h")
   sources += get_target_outputs(":entity_schema_enums_and_functions")
 
-  if (!is_android && !is_ios) {
-    sources += [
-      "metrics/payments/credit_card_save_metrics_desktop.cc",
-      "metrics/payments/credit_card_save_metrics_desktop.h",
-      "metrics/payments/omnibox_autofill_metrics.cc",
-      "metrics/payments/omnibox_autofill_metrics.h",
-      "payments/desktop_bnpl_strategy.cc",
-      "payments/desktop_bnpl_strategy.h",
-      "ui/payments/omnibox_autofill_delegate.cc",
-      "ui/payments/omnibox_autofill_delegate.h",
-    ]
-  }
+  sources += [
+    "metrics/payments/credit_card_save_metrics_desktop.cc",
+    "metrics/payments/credit_card_save_metrics_desktop.h",
+    "metrics/payments/omnibox_autofill_metrics.cc",
+    "metrics/payments/omnibox_autofill_metrics.h",
+    "payments/desktop_bnpl_strategy.cc",
+    "payments/desktop_bnpl_strategy.h",
+    "ui/payments/omnibox_autofill_delegate.cc",
+    "ui/payments/omnibox_autofill_delegate.h",
+  ]
 
-  if (is_ios) {
-    sources += [
-      "form_import/addresses/autofill_save_update_address_profile_delegate_ios.cc",
-      "form_import/addresses/autofill_save_update_address_profile_delegate_ios.h",
-    ]
-  }
+  sources += [
+    "payments/credit_card_fido_authenticator.cc",
+    "payments/credit_card_fido_authenticator.h",
+    "permissions/autofill_policy_handler.cc",
+    "permissions/autofill_policy_handler.h",
+    "strike_databases/payments/fido_authentication_strike_database.h",
+  ]
 
-  if (is_android) {
-    sources += [
-      "data_model/valuables/android/loyalty_card_android.h",
-      "metrics/payments/credit_card_save_metrics_android.cc",
-      "metrics/payments/credit_card_save_metrics_android.h",
-      "payments/android_bnpl_strategy.cc",
-      "payments/android_bnpl_strategy.h",
-      "payments/autofill_save_iban_ui_info.cc",
-      "payments/autofill_save_iban_ui_info.h",
-      "ui/addresses/android/autofill_address_editor_ui_info_android.cc",
-      "ui/addresses/android/autofill_address_editor_ui_info_android.h",
-      "ui/addresses/android/autofill_address_ui_component_android.cc",
-      "ui/addresses/android/autofill_address_ui_component_android.h",
-      "ui/addresses/android/dropdown_key_value_android.cc",
-      "ui/addresses/android/dropdown_key_value_android.h",
-      "ui/addresses/android/supported_countries_cache.cc",
-      "ui/addresses/android/supported_countries_cache.h",
-    ]
-  }
-
-  if (is_ios || is_android) {
-    sources += [
-      "payments/autofill_save_card_delegate.cc",
-      "payments/autofill_save_card_delegate.h",
-      "payments/autofill_save_card_infobar_delegate_mobile.cc",
-      "payments/autofill_save_card_infobar_delegate_mobile.h",
-      "payments/autofill_save_card_ui_info.cc",
-      "payments/autofill_save_card_ui_info.h",
-      "payments/autofill_virtual_card_enrollment_bottom_sheet_delegate_mobile.cc",
-      "payments/autofill_virtual_card_enrollment_bottom_sheet_delegate_mobile.h",
-      "ui/payments/card_expiration_date_fix_flow_controller.h",
-      "ui/payments/card_expiration_date_fix_flow_controller_impl.cc",
-      "ui/payments/card_expiration_date_fix_flow_controller_impl.h",
-      "ui/payments/card_expiration_date_fix_flow_view.h",
-      "ui/payments/card_name_fix_flow_controller.h",
-      "ui/payments/card_name_fix_flow_controller_impl.cc",
-      "ui/payments/card_name_fix_flow_controller_impl.h",
-      "ui/payments/card_name_fix_flow_view.h",
-    ]
-  }
-
-  if (!is_ios) {
-    sources += [
-      "payments/credit_card_fido_authenticator.cc",
-      "payments/credit_card_fido_authenticator.h",
-      "permissions/autofill_policy_handler.cc",
-      "permissions/autofill_policy_handler.h",
-      "strike_databases/payments/fido_authentication_strike_database.h",
-    ]
-  }
-
-  if (!is_android) {
-    sources += [
-      "ui/autofill_image_fetcher.cc",
-      "ui/autofill_image_fetcher.h",
-    ]
-  }
+  sources += [
+    "ui/autofill_image_fetcher.cc",
+    "ui/autofill_image_fetcher.h",
+  ]
 
   configs += [
     "//build/config:precompiled_headers",
@@ -1420,7 +1345,6 @@ static_library("browser") {
     ":legal_message_line",
     ":payments_sync_utils",
     "//components/autofill/core/browser/data_model/payments:mojo_bindings",
-    "//components/autofill/core/browser/ml_model/logging:mojo_bindings",
     "//components/autofill/core/browser/payments:card_unmask_challenge_option",
     "//components/autofill/core/browser/proto",
     "//components/autofill/core/browser/proto:autofill_ai_proto",
@@ -1432,7 +1356,6 @@ static_library("browser") {
     "//components/security_interstitials/core",
     "//components/security_state/core",
     "//components/strike_database",
-    "//components/translate/core/browser",
     "//skia",
     "//third_party/abseil-cpp:absl",
     "//third_party/libaddressinput",
@@ -1451,6 +1374,7 @@ static_library("browser") {
     ":autofill_address_rewriter_resources",
     ":autofill_alternative_state_name_map_resources",
     ":buildflags",
+    ":currency_formatter",
     ":entity_schema_enums_and_functions",
     ":generate_country_native_names",
     ":regex_patterns_inl_h",
@@ -1458,14 +1382,11 @@ static_library("browser") {
     "//base:i18n",
     "//base/version_info",
     "//build:branding_buildflags",
-    "//components/accessibility_annotator/core/annotation_reducer",
-    "//components/accessibility_annotator/core/data_models",
     "//components/affiliations/core/browser:affiliations",
     "//components/autofill/core/common:autofill_regex",
     "//components/autofill/core/common:credit_card_number_validation",
     "//components/consent_auditor",
     "//components/device_reauth",
-    "//components/facilitated_payments/core/features",
     "//components/feature_engagement",
     "//components/google/core/common",
     "//components/history/core/browser",
@@ -1479,8 +1400,6 @@ static_library("browser") {
     "//components/optimization_guide/core",
     "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/os_crypt/async/common",
-    "//components/password_manager/core/browser/features:password_features",
-    "//components/payments/core:currency_formatter",
     "//components/personal_context/core",
     "//components/personal_context/first_run",
     "//components/personal_context/proto:personal_context_proto",
@@ -1497,12 +1416,9 @@ static_library("browser") {
     "//components/strings",
     "//components/subscription_eligibility",
     "//components/sync",
-    "//components/translate/core/common",
     "//components/variations",
     "//components/variations/net",
     "//components/version_info",
-    "//components/wallet/core/browser",
-    "//components/wallet/core/common:features",
     "//components/webdata/common",
     "//crypto",
     "//google_apis",
@@ -1520,9 +1436,7 @@ static_library("browser") {
     "//ui/accessibility",
   ]
 
-  if (!is_fuchsia) {
-    deps += [ "//components/variations/service" ]
-  }
+  deps += [ "//components/variations/service" ]
 
   if (use_blink) {
     deps += [
@@ -1531,35 +1445,14 @@ static_library("browser") {
     ]
   }
 
-  if (is_android) {
-    deps += [
-      "//components/autofill/android:main_autofill_jni_headers",
-      "//components/autofill/android:payments_jni_headers",
-      "//components/messages/android:feature_flags",
-      "//components/resources:android_resources",
-    ]
-  }
+  sources += [
+    "crowdsourcing/server_prediction_overrides.cc",
+    "crowdsourcing/server_prediction_overrides.h",
+  ]
 
-  if (is_ios || is_android) {
-    deps += [ "//components/strings" ]
-  }
+  deps += [ "//ui/native_theme" ]
 
-  if (!is_android) {
-    sources += [
-      "crowdsourcing/server_prediction_overrides.cc",
-      "crowdsourcing/server_prediction_overrides.h",
-    ]
-  }
-
-  if (!is_android && !is_ios) {
-    deps += [ "//ui/native_theme" ]
-  }
-
-  if (is_ios) {
-    deps += [ "//components/autofill/ios/common" ]
-  }
-
-  if (is_win || is_mac || is_linux || is_chromeos || is_android) {
+  if (is_mac || is_linux) {
     sources += [
       "at_memory_cross_tab_copy_paste_tracker.cc",
       "at_memory_cross_tab_copy_paste_tracker.h",
@@ -1592,18 +1485,6 @@ source_set("payments_sync_utils") {
     "//components/sync/protocol",
     "//components/sync/protocol:util",
   ]
-}
-
-if (is_android) {
-  java_cpp_enum("autofill_ai_core_browser_java_enums") {
-    sources = [
-      "$target_gen_dir/data_model/autofill_ai/entity_type_names.h",
-      "data_model/autofill_ai/entity_instance.h",
-      "data_model/autofill_ai/entity_type.h",
-      "permissions/autofill_ai/autofill_ai_permission_utils.h",
-    ]
-    deps = [ ":entity_schema_enums_and_functions" ]
-  }
 }
 
 static_library("test_support") {
@@ -1707,17 +1588,11 @@ static_library("test_support") {
     "integrators/autofill_ai/autofill_ai_manager_test_api.h",
     "integrators/autofill_ai/mock_autofill_ai_manager.cc",
     "integrators/autofill_ai/mock_autofill_ai_manager.h",
-    "integrators/compose/mock_autofill_compose_delegate.cc",
-    "integrators/compose/mock_autofill_compose_delegate.h",
     "integrators/identity_credential/mock_identity_credential_delegate.cc",
     "integrators/identity_credential/mock_identity_credential_delegate.h",
     "integrators/one_time_tokens/mock_otp_manager.cc",
     "integrators/one_time_tokens/mock_otp_manager.h",
     "integrators/one_time_tokens/otp_manager_impl_test_api.h",
-    "integrators/optimization_guide/mock_autofill_optimization_guide_decider.cc",
-    "integrators/optimization_guide/mock_autofill_optimization_guide_decider.h",
-    "integrators/password_manager/mock_password_manager_delegate.cc",
-    "integrators/password_manager/mock_password_manager_delegate.h",
     "logging/stub_log_manager.cc",
     "logging/stub_log_manager.h",
     "metrics/autofill_metrics_test_base.cc",
@@ -1725,11 +1600,6 @@ static_library("test_support") {
     "metrics/form_events/credit_card_form_event_logger_test_api.h",
     "metrics/ukm_metrics_test_utils.cc",
     "metrics/ukm_metrics_test_utils.h",
-    "ml_model/autofill_ai/mock_autofill_ai_model_cache.cc",
-    "ml_model/autofill_ai/mock_autofill_ai_model_cache.h",
-    "ml_model/autofill_ai/mock_autofill_ai_model_executor.cc",
-    "ml_model/autofill_ai/mock_autofill_ai_model_executor.h",
-    "ml_model/field_classification_model_encoder_test_api.h",
     "mock_form_predictions_tracker.cc",
     "mock_form_predictions_tracker.h",
     "network/autofill_ai/autofill_ai_personal_context_access_manager_impl_test_api.h",
@@ -1737,7 +1607,6 @@ static_library("test_support") {
     "network/autofill_ai/mock_autofill_ai_personal_context_access_manager.h",
     "network/autofill_ai/mock_wallet_pass_access_manager.cc",
     "network/autofill_ai/mock_wallet_pass_access_manager.h",
-    "payments/amount_extraction_manager_test_api.h",
     "payments/bnpl_manager_test_api.h",
     "payments/credit_card_access_manager_test_api.h",
     "payments/credit_card_access_manager_test_base.cc",
@@ -1760,8 +1629,6 @@ static_library("test_support") {
     "payments/payments_requests/update_bnpl_payment_instrument_request_test_api.h",
     "payments/test/autofill_payments_test_utils.cc",
     "payments/test/autofill_payments_test_utils.h",
-    "payments/test/mock_ai_card_recommendation_manager.cc",
-    "payments/test/mock_ai_card_recommendation_manager.h",
     "payments/test/mock_bnpl_manager.cc",
     "payments/test/mock_bnpl_manager.h",
     "payments/test/mock_iban_manager.cc",
@@ -1845,7 +1712,6 @@ static_library("test_support") {
 
   public_deps = [
     ":browser",
-    "//components/accessibility_annotator/core/annotation_reducer",
     "//components/autofill/core/common:test_support",
     "//components/one_time_tokens/core/browser",
     "//components/one_time_tokens/core/browser:test_support",
@@ -1880,8 +1746,6 @@ static_library("test_support") {
     "//components/prefs:test_support",
     "//components/signin/public/identity_manager:test_support",
     "//components/sync:test_support",
-    "//components/translate/core/browser",
-    "//components/translate/core/browser:test_support",
     "//components/ukm",
     "//components/ukm:test_support",
     "//components/variations",
@@ -1954,505 +1818,9 @@ bundle_data("unit_tests_bundle_data") {
     "//components/test/data/autofill/merge/output/singlemerge.out",
     "//components/test/data/autofill/merge/output/streetaddress.out",
     "//components/test/data/autofill/merge/output/validation.out",
-    "//components/test/data/autofill/ml_model/autofill_model-fold-one.tflite",
-    "//components/test/data/autofill/ml_model/autofill_model_metadata.binarypb",
-    "//components/test/data/autofill/ml_model/model_with_form_features_metadata.binarypb",
-    "//components/test/data/autofill/ml_model/model_with_repeated_predicted_types.binarypb",
-    "//components/test/data/autofill/ml_model/model_with_repeated_predicted_types.tflite",
   ]
   outputs = [ "{{bundle_resources_dir}}/" +
               "{{source_root_relative_dir}}/{{source_file_part}}" ]
-}
-
-source_set("unit_tests") {
-  testonly = true
-  sources = [
-    "at_memory/at_memory_enablement_utils_unittest.cc",
-    "at_memory/at_memory_manager_unittest.cc",
-    "at_memory/at_memory_metrics_recorder_unittest.cc",
-    "at_memory/autofill_data_provider_unittest.cc",
-    "autofill_ai_form_rationalization_unittest.cc",
-    "autofill_feedback_data_unittest.cc",
-    "autofill_field_unittest.cc",
-    "autofill_merge_unittest.cc",
-    "autofill_server_prediction_unittest.cc",
-    "autofill_type_unittest.cc",
-    "crowdsourcing/autofill_crowdsourcing_encoding_unittest.cc",
-    "crowdsourcing/autofill_crowdsourcing_manager_unittest.cc",
-    "crowdsourcing/determine_possible_field_types_unittest.cc",
-    "crowdsourcing/disambiguate_possible_field_types_unittest.cc",
-    "crowdsourcing/randomized_encoder_unittest.cc",
-    "crowdsourcing/votes_uploader_unittest.cc",
-    "data_manager/addresses/account_name_email_store_unittest.cc",
-    "data_manager/addresses/account_name_email_strike_manager_unittest.cc",
-    "data_manager/addresses/address_data_cleaner_unittest.cc",
-    "data_manager/addresses/address_data_manager_unittest.cc",
-    "data_manager/addresses/home_and_work_metadata_store_unittest.cc",
-    "data_manager/autofill_ai/entity_data_manager_unittest.cc",
-    "data_manager/autofill_ai/entity_instance_cleaner_unittest.cc",
-    "data_manager/autofill_ai/in_memory_entity_suppression_manager_unittest.cc",
-    "data_manager/payments/payments_data_manager_test_base.cc",
-    "data_manager/payments/payments_data_manager_test_base.h",
-    "data_manager/payments/payments_data_manager_unittest.cc",
-    "data_manager/valuables/valuables_data_manager_unittest.cc",
-    "data_model/addresses/address_unittest.cc",
-    "data_model/addresses/autofill_i18n_api_unittest.cc",
-    "data_model/addresses/autofill_i18n_parsing_expression_components_unittest.cc",
-    "data_model/addresses/autofill_normalization_utils_unittest.cc",
-    "data_model/addresses/autofill_profile_comparator_unittest.cc",
-    "data_model/addresses/autofill_profile_unittest.cc",
-    "data_model/addresses/autofill_structured_address_component_unittest.cc",
-    "data_model/addresses/autofill_structured_address_format_provider_unittest.cc",
-    "data_model/addresses/autofill_structured_address_name_unittest.cc",
-    "data_model/addresses/autofill_structured_address_regex_provider_unittest.cc",
-    "data_model/addresses/autofill_structured_address_unittest.cc",
-    "data_model/addresses/autofill_structured_address_utils_unittest.cc",
-    "data_model/addresses/company_info_unittest.cc",
-    "data_model/addresses/name_info_unittest.cc",
-    "data_model/addresses/phone_number_unittest.cc",
-    "data_model/autofill_ai/country_info_unittest.cc",
-    "data_model/autofill_ai/date_info_unittest.cc",
-    "data_model/autofill_ai/entity_instance_unittest.cc",
-    "data_model/autofill_ai/entity_type_unittest.cc",
-    "data_model/data_model_utils_unittest.cc",
-    "data_model/payments/bank_account_unittest.cc",
-    "data_model/payments/bnpl_issuer_unittest.cc",
-    "data_model/payments/credit_card_benefit_unittest.cc",
-    "data_model/payments/credit_card_unittest.cc",
-    "data_model/payments/ewallet_unittest.cc",
-    "data_model/payments/iban_unittest.cc",
-    "data_model/payments/payment_instrument_unittest.cc",
-    "data_model/transliterator_unittest.cc",
-    "data_model/usage_history_information_unittest.cc",
-    "data_model/valuables/loyalty_card_unittest.cc",
-    "data_model/valuables/valuable_types_unittest.cc",
-    "data_quality/addresses/address_import_requirement_utils_unittest.cc",
-    "data_quality/addresses/address_normalization_manager_unittest.cc",
-    "data_quality/addresses/address_normalizer_impl_unittest.cc",
-    "data_quality/addresses/profile_token_quality_unittest.cc",
-    "data_quality/autofill_data_util_unittest.cc",
-    "data_quality/validation_unittest.cc",
-    "field_type_utils_unittest.cc",
-    "field_types_unittest.cc",
-    "filling/addresses/field_filling_address_util_unittest.cc",
-    "filling/autofill_ai/select_date_matching_unittest.cc",
-    "filling/field_filling_util_unittest.cc",
-    "filling/form_autofill_history_unittest.cc",
-    "filling/form_filler_unittest.cc",
-    "filling/payments/field_filling_payments_util_unittest.cc",
-    "form_import/addresses/address_form_data_importer_unittest.cc",
-    "form_import/addresses/address_profile_save_manager_unittest.cc",
-    "form_import/addresses/autofill_profile_import_process_unittest.cc",
-    "form_import/form_data_importer_test_utils.cc",
-    "form_import/form_data_importer_test_utils.h",
-    "form_import/form_data_importer_unittest.cc",
-    "form_import/form_data_importer_utils_unittest.cc",
-    "form_import/payments/payments_form_data_importer_unittest.cc",
-    "form_parsing/address_field_parser_ng_unittest.cc",
-    "form_parsing/address_field_parser_unittest.cc",
-    "form_parsing/alternative_name_field_parser_unittest.cc",
-    "form_parsing/autofill_scanner_unittest.cc",
-    "form_parsing/credit_card_field_parser_unittest.cc",
-    "form_parsing/email_field_parser_unittest.cc",
-    "form_parsing/field_candidates_unittest.cc",
-    "form_parsing/form_field_parser_unittest.cc",
-    "form_parsing/iban_field_parser_unittest.cc",
-    "form_parsing/loyalty_field_parser_unittest.cc",
-    "form_parsing/merchant_promo_code_field_parser_unittest.cc",
-    "form_parsing/name_field_parser_unittest.cc",
-    "form_parsing/one_time_code_field_parser_unittest.cc",
-    "form_parsing/parsing_test_utils.cc",
-    "form_parsing/parsing_test_utils.h",
-    "form_parsing/phone_field_parser_unittest.cc",
-    "form_parsing/price_field_parser_unittest.cc",
-    "form_parsing/regex_patterns_unittest.cc",
-    "form_parsing/search_field_parser_unittest.cc",
-    "form_parsing/standalone_cvc_field_parser_unittest.cc",
-    "form_predictions_tracker_unittest.cc",
-    "form_processing/autofill_ai/determine_attribute_types_unittest.cc",
-    "form_processing/name_processing_util_unittest.cc",
-    "form_processing/optimization_guide_proto_util_unittest.cc",
-    "form_qualifiers_unittest.cc",
-    "form_structure_rationalization_engine_unittest.cc",
-    "form_structure_rationalizer_unittest.cc",
-    "form_structure_sectioning_util_unittest.cc",
-    "form_structure_unittest.cc",
-    "form_types_unittest.cc",
-    "foundations/autofill_driver_router_unittest.cc",
-    "foundations/autofill_manager_unittest.cc",
-    "foundations/browser_autofill_manager_unittest.cc",
-    "foundations/form_forest_unittest.cc",
-    "foundations/scoped_autofill_managers_observation_unittest.cc",
-    "foundations/scoped_credit_card_access_managers_observation_unittest.cc",
-    "geo/address_i18n_unittest.cc",
-    "geo/address_rewriter_unittest.cc",
-    "geo/alternative_state_name_map_unittest.cc",
-    "geo/alternative_state_name_map_updater_unittest.cc",
-    "geo/autofill_country_unittest.cc",
-    "geo/country_names_for_locale_unittest.cc",
-    "geo/country_names_unittest.cc",
-    "geo/phone_number_i18n_unittest.cc",
-    "geo/subkey_requester_unittest.cc",
-    "heuristic_source_unittest.cc",
-    "integrators/address_on_typing/address_on_typing_manager_unittest.cc",
-    "integrators/at_memory/at_memory_query_service_unittest.cc",
-    "integrators/at_memory/at_memory_string_filtering_util_unittest.cc",
-    "integrators/at_memory/memory_data_type_util_unittest.cc",
-    "integrators/at_memory/memory_search_result_unittest.cc",
-    "integrators/autofill_ai/autofill_ai_import_utils_unittest.cc",
-    "integrators/autofill_ai/autofill_ai_labels_unittest.cc",
-    "integrators/autofill_ai/autofill_ai_manager_unittest.cc",
-    "integrators/autofill_ai/autofill_ai_wallet_utils_unittest.cc",
-    "integrators/autofill_ai/management_utils_unittest.cc",
-    "integrators/autofill_ai/metrics/autofill_ai_logger_unittest.cc",
-    "integrators/one_time_tokens/metrics/otp_form_event_logger_unittest.cc",
-    "integrators/one_time_tokens/otp_field_detector_unittest.cc",
-    "integrators/one_time_tokens/otp_manager_impl_unittest.cc",
-    "integrators/one_time_tokens/otp_suggestion_unittest.cc",
-    "integrators/optimization_guide/autofill_optimization_guide_decider_unittest.cc",
-    "integrators/personal_context/personal_context_autofill_util_unittest.cc",
-    "logging/log_buffer_submitter_unittest.cc",
-    "logging/log_manager_unittest.cc",
-    "logging/log_router_unittest.cc",
-    "logging/text_log_receiver_unittest.cc",
-    "manual_testing_import_unittest.cc",
-    "metrics/address_data_cleaner_metrics_unittest.cc",
-    "metrics/autofill_metrics_unittest.cc",
-    "metrics/autofill_metrics_utils_unittest.cc",
-    "metrics/autofill_settings_metrics_unittest.cc",
-    "metrics/field_filling_stats_and_score_metrics_unittest.cc",
-    "metrics/form_events/address_form_event_logger_unittest.cc",
-    "metrics/form_events/credit_card_form_event_logger_unittest.cc",
-    "metrics/form_events/form_event_logger_base_unittest.cc",
-    "metrics/form_events/loyalty_card_form_event_logger_unittest.cc",
-    "metrics/form_interactions_ukm_logger_unittest.cc",
-    "metrics/payments/bnpl_metrics_unittest.cc",
-    "metrics/payments/card_info_retrieval_enrolled_metrics_unittest.cc",
-    "metrics/payments/card_metadata_metrics_unittest.cc",
-    "metrics/payments/cvc_storage_metrics_unittest.cc",
-    "metrics/payments/iban_metrics_unittest.cc",
-    "metrics/payments/save_and_fill_metrics_unittest.cc",
-    "metrics/payments/virtual_card_standalone_cvc_suggestion_metrics_unittest.cc",
-    "metrics/payments/wallet_usage_data_metrics_unittest.cc",
-    "metrics/per_fill_metrics_unittest.cc",
-    "metrics/prediction_quality_metrics_unittest.cc",
-    "metrics/profile_import_metrics_unittest.cc",
-    "metrics/profile_token_quality_metrics_unittest.cc",
-    "metrics/quality_metrics_filling_unittest.cc",
-    "metrics/quality_metrics_unittest.cc",
-    "metrics/stored_profile_metrics_unittest.cc",
-    "metrics/suggestions_list_metrics_unittest.cc",
-    "ml_model/autofill_ai/autofill_ai_model_cache_impl_unittest.cc",
-    "ml_model/field_classification_model_encoder_unittest.cc",
-    "ml_model/field_classification_model_executor_unittest.cc",
-    "ml_model/field_classification_model_handler_unittest.cc",
-    "network/autofill_ai/autofill_ai_personal_context_access_manager_impl_unittest.cc",
-    "network/autofill_ai/personal_context_conversion_util_unittest.cc",
-    "network/autofill_ai/private_pass_conversion_util_unittest.cc",
-    "network/autofill_ai/wallet_pass_access_manager_impl_unittest.cc",
-    "payments/amount_extraction_heuristic_regexes_unittest.cc",
-    "payments/amount_extraction_manager_unittest.cc",
-    "payments/autofill_offer_manager_unittest.cc",
-    "payments/bnpl_manager_unittest.cc",
-    "payments/bnpl_util_unittest.cc",
-    "payments/credit_card_access_manager_risk_based_unittest.cc",
-    "payments/credit_card_access_manager_unittest.cc",
-    "payments/credit_card_cvc_authenticator_unittest.cc",
-    "payments/credit_card_otp_authenticator_unittest.cc",
-    "payments/credit_card_risk_based_authenticator_unittest.cc",
-    "payments/credit_card_save_manager_unittest.cc",
-    "payments/full_card_request_unittest.cc",
-    "payments/iban_access_manager_unittest.cc",
-    "payments/iban_manager_unittest.cc",
-    "payments/iban_save_manager_unittest.cc",
-    "payments/legal_message_line_unittest.cc",
-    "payments/multiple_request_payments_network_interface_base_unittest.cc",
-    "payments/multiple_request_payments_network_interface_unittest.cc",
-    "payments/payments_access_token_fetcher_unittest.cc",
-    "payments/payments_churned_users_manager_unittest.cc",
-    "payments/payments_data_cleaner_unittest.cc",
-    "payments/payments_network_interface_unittest.cc",
-    "payments/payments_requests/create_bnpl_payment_instrument_request_unittest.cc",
-    "payments/payments_requests/create_card_request_unittest.cc",
-    "payments/payments_requests/get_bnpl_payment_instrument_for_fetching_url_request_unittest.cc",
-    "payments/payments_requests/get_bnpl_payment_instrument_for_fetching_vcn_request_unittest.cc",
-    "payments/payments_requests/get_card_upload_details_request_unittest.cc",
-    "payments/payments_requests/get_details_for_create_bnpl_payment_instrument_request_unittest.cc",
-    "payments/payments_requests/get_details_for_create_card_request_unittest.cc",
-    "payments/payments_requests/get_details_for_enrollment_request_unittest.cc",
-    "payments/payments_requests/get_details_for_update_bnpl_payment_instrument_request_unittest.cc",
-    "payments/payments_requests/get_iban_upload_details_request_unittest.cc",
-    "payments/payments_requests/get_wallet_reminder_notice_request_unittest.cc",
-    "payments/payments_requests/record_legal_reminder_acknowledgment_request_unittest.cc",
-    "payments/payments_requests/unmask_card_request_unittest.cc",
-    "payments/payments_requests/unmask_iban_request_unittest.cc",
-    "payments/payments_requests/update_bnpl_payment_instrument_request_unittest.cc",
-    "payments/payments_requests/update_virtual_card_enrollment_request_unittest.cc",
-    "payments/payments_requests/upload_card_request_unittest.cc",
-    "payments/payments_requests/upload_iban_request_unittest.cc",
-    "payments/payments_service_url_unittest.cc",
-    "payments/payments_util_unittest.cc",
-    "payments/save_and_fill_manager_impl_unittest.cc",
-    "payments/virtual_card_enroll_metrics_logger_unittest.cc",
-    "payments/virtual_card_enrollment_manager_unittest.cc",
-    "payments/wait_for_signal_or_timeout_unittest.cc",
-    "payments/wallet_reminder_notice_manager_unittest.cc",
-    "single_field_fillers/autocomplete/autocomplete_history_manager_unittest.cc",
-    "single_field_fillers/payments/merchant_promo_code_manager_unittest.cc",
-    "single_field_fillers/single_field_fill_router_unittest.cc",
-    "strike_databases/autofill_ai/autofill_ai_save_strike_database_by_host_unittest.cc",
-    "strike_databases/email_verification_strike_database_unittest.cc",
-    "strike_databases/payments/payments_churned_users_strike_database_unittest.cc",
-    "strike_databases/payments/virtual_card_enrollment_strike_database_unittest.cc",
-    "studies/autofill_ablation_study_unittest.cc",
-    "studies/autofill_experiments_unittest.cc",
-    "suggestions/addresses/address_suggestion_generator_unittest.cc",
-    "suggestions/autocomplete_suggestion_generator_unittest.cc",
-    "suggestions/autofill_ai/autofill_ai_suggestion_generator_unittest.cc",
-    "suggestions/compose/compose_suggestion_generator_unittest.cc",
-    "suggestions/one_time_passwords/otp_suggestion_generator_unittest.cc",
-    "suggestions/passkeys/passkey_suggestion_generator_unittest.cc",
-    "suggestions/payments/credit_card_suggestion_generator_unittest.cc",
-    "suggestions/payments/iban_suggestion_generator_unittest.cc",
-    "suggestions/payments/merchant_promo_code_suggestion_generator_unittest.cc",
-    "suggestions/suggestion_unittest.cc",
-    "suggestions/suggestion_util_unittest.cc",
-    "suggestions/valuables/valuable_suggestion_generator_unittest.cc",
-    "ui/addresses/autofill_address_util_unittest.cc",
-    "ui/autofill_external_delegate_unittest.cc",
-    "ui/country_combobox_model_unittest.cc",
-    "ui/payments/autofill_error_dialog_controller_impl_unittest.cc",
-    "ui/payments/autofill_progress_dialog_controller_impl_unittest.cc",
-    "ui/payments/bubble_show_options_unittest.cc",
-    "ui/payments/card_unmask_otp_input_dialog_controller_impl_unittest.cc",
-    "ui/payments/card_unmask_prompt_controller_impl_unittest.cc",
-    "ui/payments/payments_window_user_consent_dialog_controller_impl_unittest.cc",
-    "ui/payments/save_and_fill_dialog_controller_impl_unittest.cc",
-    "ui/payments/save_payment_method_and_virtual_card_enroll_confirmation_ui_params_unittest.cc",
-    "ui/payments/select_bnpl_issuer_dialog_controller_impl_unittest.cc",
-    "ui/payments/virtual_card_enroll_ui_model_unittest.cc",
-    "ui/region_combobox_model_unittest.cc",
-    "webdata/addresses/address_autofill_table_unittest.cc",
-    "webdata/addresses/autofill_profile_sync_bridge_unittest.cc",
-    "webdata/addresses/autofill_profile_sync_difference_tracker_unittest.cc",
-    "webdata/addresses/autofill_profile_sync_util_unittest.cc",
-    "webdata/addresses/contact_info_local_data_batch_uploader_unittest.cc",
-    "webdata/addresses/contact_info_sync_bridge_unittest.cc",
-    "webdata/addresses/contact_info_sync_util_unittest.cc",
-    "webdata/autocomplete/autocomplete_sync_bridge_unittest.cc",
-    "webdata/autocomplete/autocomplete_table_label_sensitive_unittest.cc",
-    "webdata/autocomplete/autocomplete_table_unittest.cc",
-    "webdata/autofill_ai/entity_sync_util_unittest.cc",
-    "webdata/autofill_ai/entity_table_unittest.cc",
-    "webdata/autofill_sync_metadata_table_unittest.cc",
-    "webdata/payments/autofill_wallet_credential_sync_bridge_unittest.cc",
-    "webdata/payments/autofill_wallet_metadata_sync_bridge_unittest.cc",
-    "webdata/payments/autofill_wallet_offer_sync_bridge_unittest.cc",
-    "webdata/payments/autofill_wallet_sync_bridge_unittest.cc",
-    "webdata/payments/autofill_wallet_usage_data_sync_bridge_unittest.cc",
-    "webdata/payments/payments_autofill_table_unittest.cc",
-    "webdata/payments/payments_sync_bridge_util_unittest.cc",
-    "webdata/valuables/valuable_metadata_sync_bridge_unittest.cc",
-    "webdata/valuables/valuable_sync_bridge_unittest.cc",
-    "webdata/valuables/valuables_sync_util_unittest.cc",
-    "webdata/valuables/valuables_table_unittest.cc",
-    "webdata/web_data_service_unittest.cc",
-  ]
-
-  if (is_ios) {
-    sources += [ "form_import/addresses/autofill_save_update_address_profile_delegate_ios_unittest.cc" ]
-  }
-
-  if (is_android) {
-    sources += [
-      "payments/android_bnpl_strategy_unittest.cc",
-      "payments/autofill_save_iban_ui_info_unittest.cc",
-      "ui/addresses/android/supported_countries_cache_unittest.cc",
-    ]
-  }
-
-  if (is_ios || is_android) {
-    sources += [
-      "payments/autofill_save_card_delegate_unittest.cc",
-      "payments/autofill_save_card_ui_info_unittest.cc",
-      "ui/payments/card_expiration_date_fix_flow_controller_impl_unittest.cc",
-      "ui/payments/card_name_fix_flow_controller_impl_unittest.cc",
-    ]
-  }
-
-  if (!is_ios) {
-    sources += [
-      "permissions/autofill_policy_handler_unittest.cc",
-
-      # Not included on iOS because the files need to be bundled specially.
-      "heuristic_classification_unittest.cc",
-    ]
-  }
-
-  if (!is_android) {
-    sources += [
-      "crowdsourcing/server_prediction_overrides_unittest.cc",
-      "ui/autofill_image_fetcher_unittest.cc",
-      "ui/payments/bnpl_tos_controller_impl_unittest.cc",
-    ]
-  }
-
-  if (is_win || is_mac || is_android) {
-    sources += [
-      "metrics/payments/better_auth_metrics_unittest.cc",
-      "payments/credit_card_access_manager_better_auth_log_unittest.cc",
-      "payments/credit_card_fido_authenticator_unittest.cc",
-      "payments/mandatory_reauth_manager_unittest.cc",
-    ]
-  }
-
-  if (is_win || is_mac || is_android || is_ios) {
-    sources +=
-        [ "payments/credit_card_access_manager_mandatory_reauth_unittest.cc" ]
-  }
-
-  if (!is_ios && !is_android) {
-    sources += [
-      "payments/desktop_bnpl_strategy_unittest.cc",
-      "ui/payments/omnibox_autofill_delegate_unittest.cc",
-    ]
-  }
-
-  if (!is_fuchsia) {
-    sources += [
-      "filling/autofill_ai/autofill_ai_access_manager_unittest.cc",
-      "filling/autofill_ai/field_filling_entity_util_unittest.cc",
-      "permissions/autofill_ai/autofill_ai_permission_utils_unittest.cc",
-      "permissions/autofill_policy_service_unittest.cc",
-    ]
-  }
-
-  if (build_with_model_execution) {
-    sources +=
-        [ "ml_model/autofill_ai/autofill_ai_model_executor_impl_unittest.cc" ]
-  }
-
-  deps = [
-    ":autofill_address_rewriter_resources",
-    ":autofill_alternative_state_name_map_resources",
-    ":browser",
-    ":buildflags",
-    ":entity_schema_enums_and_functions",
-    ":regex_patterns_inl_h",
-    ":test_support",
-    ":unit_tests_bundle_data",
-    "//base",
-    "//base/test:test_support",
-    "//base/version_info",
-    "//components/accessibility_annotator/core/annotation_reducer",
-    "//components/accessibility_annotator/core/data_models",
-    "//components/autofill/core/browser/actor:unit_tests",
-    "//components/autofill/core/common:autofill_regex",
-    "//components/autofill/core/common:credit_card_number_validation",
-    "//components/consent_auditor",
-    "//components/consent_auditor:test_support",
-    "//components/device_reauth",
-    "//components/device_reauth:test_support",
-    "//components/facilitated_payments/core/features",
-    "//components/feature_engagement",
-    "//components/history/core/browser",
-    "//components/image_fetcher/core",
-    "//components/image_fetcher/core:test_support",
-    "//components/leveldb_proto",
-    "//components/one_time_tokens/core/browser",
-    "//components/one_time_tokens/core/browser:test_support",
-    "//components/optimization_guide/core",
-    "//components/optimization_guide/core:test_support",
-    "//components/optimization_guide/proto:optimization_guide_proto",
-    "//components/os_crypt/async/browser:test_support",
-    "//components/password_manager/core/browser/features:password_features",
-    "//components/personal_context/core:test_support",
-    "//components/policy:generated",
-    "//components/policy/core/browser",
-    "//components/policy/core/common",
-    "//components/pref_registry",
-    "//components/prefs",
-    "//components/prefs:test_support",
-    "//components/resources",
-    "//components/search",
-    "//components/security_state/core",
-    "//components/signin/public/base:test_support",
-    "//components/signin/public/identity_manager:test_support",
-    "//components/strike_database:features",
-    "//components/strings",
-    "//components/subscription_eligibility",
-    "//components/sync",
-    "//components/sync:test_support",
-    "//components/sync_preferences",
-    "//components/translate/core/browser",
-    "//components/translate/core/common",
-    "//components/ukm",
-    "//components/ukm:test_support",
-    "//components/unified_consent",
-    "//components/variations",
-    "//components/variations:test_support",
-    "//components/variations/net",
-    "//components/version_info",
-    "//components/wallet/core/browser",
-    "//components/wallet/core/common:features",
-    "//components/webdata/common",
-    "//google_apis",
-    "//google_apis:test_support",
-    "//google_apis/common:test_support",
-    "//net:test_support",
-    "//services/data_decoder/public/cpp:test_support",
-    "//services/metrics/public/cpp:ukm_builders",
-    "//services/network:test_support",
-    "//services/network/public/cpp",
-    "//testing/data_driven_testing",
-    "//testing/gmock",
-    "//testing/gtest",
-    "//third_party/libaddressinput:test_support",
-    "//third_party/libaddressinput:util",
-    "//third_party/libphonenumber",
-    "//third_party/re2",
-    "//ui/base",
-    "//ui/base:test_support",
-    "//ui/gfx:test_support",
-    "//ui/resources",
-    "//url",
-  ]
-
-  if (is_ios || is_android) {
-    deps += [ "//build:branding_buildflags" ]
-  }
-
-  if (!is_ios && !is_android) {
-    deps += [ "//ui/native_theme" ]
-  }
-
-  if (use_blink) {
-    deps += [
-      "//content/test:test_support",
-      "//third_party/blink/public/common",
-    ]
-  }
-
-  if (is_ios) {
-    deps += [ "//components/autofill/ios/common" ]
-  }
-
-  if (!is_fuchsia) {
-    deps += [ "//components/variations/service" ]
-  }
-
-  if (!is_ios && !is_fuchsia) {
-    deps += [ "//components/autofill/core/browser/at_memory/policy:unit_tests" ]
-  }
-
-  if (is_win || is_mac || is_linux || is_chromeos || is_android) {
-    sources += [ "at_memory_cross_tab_copy_paste_tracker_unittest.cc" ]
-    deps += [ "//ui/base/clipboard:clipboard_test_support" ]
-  }
-
-  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-  # enable the diagnostic by removing this line.
-  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }
 
 fuzzer_test("form_structure_fuzzer") {
@@ -2468,10 +1836,6 @@ fuzzer_test("form_structure_fuzzer") {
     "//ui/base",
     "//ui/resources:ui_test_pak",
   ]
-  if (is_android) {
-    # Provides org.chromium.ui.base.ResourceBundle.
-    deps += [ "//ui/android:ui_no_recycler_view_java" ]
-  }
   data_deps = [
     "//components:components_tests_pak",
     "//ui/resources:ui_test_pak_data",

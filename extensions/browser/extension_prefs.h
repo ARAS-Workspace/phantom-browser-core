@@ -51,17 +51,9 @@ namespace prefs {
 class DictionaryValueUpdate;
 }
 
-namespace safe_browsing {
-class ExtensionTelemetryService;
-FORWARD_DECLARE_TEST(ExtensionTelemetryServiceTest,
-                     TestExtensionInfoProtoConstruction);
-}  // namespace safe_browsing
-
 namespace user_prefs {
 class PrefRegistrySyncable;
 }
-
-FORWARD_DECLARE_TEST(ExtensionSyncServiceTest, ProcessSyncDataEnableDisable);
 
 namespace extensions {
 
@@ -204,14 +196,8 @@ class ExtensionPrefs : public KeyedService {
     friend class ExtensionPrefs;
     friend class ExtensionRegistrar;
     friend class ExtensionService;
-    friend class safe_browsing::ExtensionTelemetryService;
-    friend class UpdateDataProviderTest;
     FRIEND_TEST_ALL_PREFIXES(ExtensionPrefsSimpleTest,
                              DisableReasonsRawManipulation);
-    FRIEND_TEST_ALL_PREFIXES(::ExtensionSyncServiceTest,
-                             ProcessSyncDataEnableDisable);
-    FRIEND_TEST_ALL_PREFIXES(safe_browsing::ExtensionTelemetryServiceTest,
-                             TestExtensionInfoProtoConstruction);
   };
 
   // Creates an ExtensionPrefs object.
@@ -651,11 +637,6 @@ class ExtensionPrefs : public KeyedService {
   // instead of this method.
   bool IsIncognitoEnabled(const ExtensionId& extension_id) const;
   void SetIsIncognitoEnabled(const ExtensionId& extension_id, bool enabled);
-#if BUILDFLAG(IS_CHROMEOS)
-  void SetIsIncognitoEnabledDelayed(const ExtensionId& extension_id,
-                                    bool enabled);
-  bool HasIncognitoEnabledPendingUpdate(const ExtensionId& extension_id) const;
-#endif
   // Returns true if the user has chosen to allow this extension to inject
   // scripts into pages with file URLs.
   //
@@ -664,10 +645,6 @@ class ExtensionPrefs : public KeyedService {
   bool AllowFileAccess(const ExtensionId& extension_id) const;
   void SetAllowFileAccess(const ExtensionId& extension_id, bool allow);
   bool HasAllowFileAccessSetting(const ExtensionId& extension_id) const;
-#if BUILDFLAG(IS_CHROMEOS)
-  void SetAllowFileAccessDelayed(const ExtensionId& extension_id, bool allow);
-  bool HasAllowFileAccessPendingUpdate(const ExtensionId& extension_id) const;
-#endif
 
   // Saves InstallRecord for each installed extension with the path to the
   // version directory and the location. Blocklisted extensions won't be saved
@@ -744,7 +721,6 @@ class ExtensionPrefs : public KeyedService {
   // history is cleared.
   void ClearLastLaunchTimes();
 
-  static void RegisterLocalStatePrefs(PrefRegistrySimple* registry);
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
   bool extensions_disabled() const { return extensions_disabled_; }
@@ -760,11 +736,6 @@ class ExtensionPrefs : public KeyedService {
   const base::DictValue* GetGeometryCache(
       const ExtensionId& extension_id) const;
   void SetGeometryCache(const ExtensionId& extension_id, base::DictValue cache);
-
-  // Used for verification of installed extension ids. For the Set method, pass
-  // null to remove the preference.
-  const base::DictValue& GetInstallSignature() const;
-  void SetInstallSignature(base::DictValue* signature);
 
   // Whether the extension with the given `extension_id` needs to be synced.
   // This is set when the state (such as enabled/disabled or allowed in
@@ -808,13 +779,6 @@ class ExtensionPrefs : public KeyedService {
   // extension's dictionary, which is keyed on the extension ID.
   void MigrateObsoleteExtensionPrefs();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Updates pref that were scheduled to be applied after Chrome restarts. This
-  // function should only be called from the constructor of the ExtensionPrefs
-  // class.
-  void ApplyPendingUpdates();
-#endif
-
   // Returns true if the given component extension should be installed, even
   // though it has been obsoleted. Installing it allows us to ensure it is
   // cleaned/deleted up properly. After that cleanup is done, this will return
@@ -833,10 +797,6 @@ class ExtensionPrefs : public KeyedService {
   // TODO(blee@igalia.com) Need to move all the DNR related codes to the helper.
   //                       (DeclarativeNetRequestPrefsHelper)
   static const char kDNRStaticRulesetPref[];
-
-  // When called before the ExtensionService is created, alerts that are
-  // normally suppressed in first run will still trigger.
-  static void SetRunAlertsInFirstRunForTest();
 
   static const char kFakeObsoletePrefForTesting[];
 

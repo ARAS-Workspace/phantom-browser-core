@@ -37,13 +37,6 @@
 #include "net/dns/mock_host_resolver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "base/test/gtest_tags.h"
-#include "base/test/scoped_feature_list.h"
-#include "chrome/browser/chrome_content_browser_client.h"
-#include "content/public/common/content_client.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/extensions/extension_action_test_helper.h"
@@ -606,12 +599,7 @@ IN_PROC_BROWSER_TEST_F(OffscreenApiTest, LongLoadOffscreenDocument) {
 // TODO(crbug.com/378916068): Enable the following tests on desktop Android
 // when chrome.action is supported on desktop Android.
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-// TODO(crbug.com/40272130): Failing on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_TabCaptureStreams DISABLED_TabCaptureStreams
-#else
 #define MAYBE_TabCaptureStreams TabCaptureStreams
-#endif
 IN_PROC_BROWSER_TEST_F(OffscreenApiTest, MAYBE_TabCaptureStreams) {
   const Extension* extension = LoadExtension(
       test_data_dir_.AppendASCII("offscreen/tab_capture_streams"));

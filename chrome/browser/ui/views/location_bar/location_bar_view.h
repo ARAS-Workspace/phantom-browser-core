@@ -27,9 +27,7 @@
 #include "chrome/browser/ui/views/permissions/chip/chip_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_controller.h"
 #include "components/permissions/permission_prompt.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "components/security_state/core/security_state.h"
-#include "services/device/public/cpp/geolocation/buildflags.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -48,19 +46,12 @@
 #include "components/webapps/common/web_app_id.h"
 #endif
 
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-#include "services/device/public/cpp/geolocation/geolocation_system_permission_manager.h"
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-
 class Browser;
 class BrowserWindowInterface;
 class CommandUpdater;
 class ContentSettingBubbleModelDelegate;
 class OmniboxController;
-class OmniboxContextMenu;
 enum class OmniboxPart;
-class OmniboxPopupAimPresenter;
-class OmniboxPopupFileSelector;
 class OmniboxPopupUI;
 class OmniboxPopupView;
 class OmniboxViewViews;
@@ -68,7 +59,6 @@ class PermissionChipView;
 class PermissionDashboardView;
 class Profile;
 class SelectedKeywordView;
-class PrefChangeRegistrar;
 
 namespace page_actions {
 class PageActionContainerView;
@@ -101,9 +91,6 @@ class LocationBarView
       public IconLabelBubbleView::Delegate,
       public LocationIconView::Delegate,
       public ContentSettingImageViewDelegate,
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-      public device::GeolocationSystemPermissionManager::PermissionObserver,
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
       public OmniboxPopupPresenterDelegate {
   METADATA_HEADER(LocationBarView, views::View)
 
@@ -256,17 +243,8 @@ class LocationBarView
   ContentSettingBubbleModelDelegate* GetContentSettingBubbleModelDelegate()
       override;
 
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-  // GeolocationSystemPermissionManager::PermissionObserver:
-  void OnSystemPermissionUpdated(
-      device::LocationSystemPermissionStatus new_status) override;
-  void OnPermissionManagerShuttingDown() override;
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-
   // OmniboxPopupPresenterDelegate:
   views::Widget* GetLocationBarWidget() override;
-  OmniboxPopupFileSelector* GetOmniboxPopupFileSelector() const override;
-  OmniboxPopupAimPresenter* GetOmniboxPopupAimPresenter() const override;
   views::View* GetLocationBarFocusRestoreView() override;
 
   static bool IsVirtualKeyboardVisible(views::Widget* widget);
@@ -301,7 +279,6 @@ class LocationBarView
   // LocationIconView::Delegate:
   const LocationBarModel* GetLocationBarModel() const override;
   bool IsEditingOrEmpty() const override;
-  void OnLocationIconGestureEvent(ui::GestureEvent* event) override;
   void OnLocationIconPressed(const ui::MouseEvent& event) override;
   void OnLocationIconDragged(const ui::MouseEvent& event) override;
   bool ShowPageInfoDialog() override;
@@ -316,25 +293,14 @@ class LocationBarView
 
   SkColor GetBackgroundColorForTesting() const { return background_color_; }
 
-  OmniboxPopupUI* GetOmniboxPopupUI();
-
  private:
   FRIEND_TEST_ALL_PREFIXES(SecurityIndicatorTest, CheckIndicatorText);
   FRIEND_TEST_ALL_PREFIXES(TouchLocationBarViewBrowserTest,
                            OmniboxViewViewsSize);
   FRIEND_TEST_ALL_PREFIXES(TouchLocationBarViewBrowserTest,
                            IMEInlineAutocompletePosition);
-  FRIEND_TEST_ALL_PREFIXES(LocationBarViewAddContextButtonBrowserTest,
-                           AddContextButtonVisibilityAndClick);
-  FRIEND_TEST_ALL_PREFIXES(LocationBarViewAddContextButtonBrowserTest,
-                           PrefChangesAddContextButtonVisibility);
   using ContentSettingViews =
       std::vector<raw_ptr<ContentSettingImageView, VectorExperimental>>;
-
-  void SetRunOmniboxContextMenuForTesting(
-      base::RepeatingCallback<void(OmniboxContextMenu*, gfx::Point)> callback) {
-    run_omnibox_context_menu_callback_ = std::move(callback);
-  }
 
   // Returns the amount of space required to the left of the omnibox text.
   int GetMinimumLeadingWidth() const;
@@ -359,9 +325,6 @@ class LocationBarView
   // Updates the visibility state of the PageActionIconViews to reflect what
   // actions are available on the current page.
   void RefreshPageActionIconViews();
-
-  // Updates the visibility state of the AIM page action.
-  void RefreshAiModePageAction();
 
   // Updates PageActionContainerView's action controller to the active tab's
   // controller. At the same time, the page actions visibility will be set based
@@ -440,8 +403,6 @@ class LocationBarView
   bool ShouldHidePageActionIcons() const;
 
   struct PageActionInfo {
-    // Is the AIM page action the right-most visible page action?
-    bool is_aim_last_visible_page_action = false;
     // How many page actions are shown?
     size_t num_page_actions_shown = 0;
   };
@@ -462,10 +423,6 @@ class LocationBarView
   // Updates the visibility of the QR Code Generator icon.
   void UpdateQRCodeGeneratorIcon();
 
-  // Updates the visibility of the send tab to self icon.
-  // Returns true if visibility changed.
-  bool UpdateSendTabToSelfIcon();
-
   // Updates the visibility of the permission chip and merchant trust chip when
   // omnibox is in the edit mode.
   void UpdateChipVisibility();
@@ -482,18 +439,6 @@ class LocationBarView
   // destroyed.
   page_actions::PageActionController* GetPageActionController();
 
-  bool OpenContextMenu();
-
-  // Whether the "Add Context" button should be shown in place of the location
-  // bar page info icon button.
-  bool ShouldShowAddContextButton();
-
-  // Whether the Omnibox context menu contains at least one menu item that can
-  // be shown to the user.
-  bool HasAllowedInputs();
-
-  content::WebContents* GetWrappedWebContents();
-
 #if BUILDFLAG(IS_MAC)
   // Called when app shims change.
   void OnAppShimChanged(const webapps::AppId& app_id);
@@ -502,15 +447,6 @@ class LocationBarView
   // to system level notification permissions.
   base::CallbackListSubscription app_shim_observation_;
 #endif
-
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-  // Manage a subscription to GeolocationSystemPermissionManager, which may
-  // outlive this object.
-  base::ScopedObservation<
-      device::GeolocationSystemPermissionManager,
-      device::GeolocationSystemPermissionManager::PermissionObserver>
-      geolocation_permission_observation_{this};
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
 
   // The Browser this LocationBarView is in.  Note that at least
   // SimpleWebViewDialog uses a LocationBarView outside any browser
@@ -530,7 +466,6 @@ class LocationBarView
   // The view holding the regular results popup.
   std::unique_ptr<OmniboxPopupView> omnibox_popup_view_;
   // The presenter controlling the showing of the AI mode popup.
-  std::unique_ptr<OmniboxPopupAimPresenter> omnibox_popup_aim_presenter_;
 
   base::CallbackListSubscription popup_state_changed_subscription_;
 
@@ -587,7 +522,6 @@ class LocationBarView
   raw_ptr<views::ImageButton> clear_all_button_ = nullptr;
 
   // A label to show the AI Mode hint text.
-  raw_ptr<views::Label> ai_mode_hint_label_ = nullptr;
 
   // Animation to change whole location bar background color on hover.
   gfx::SlideAnimation hover_animation_{this};
@@ -603,13 +537,6 @@ class LocationBarView
   // The focus manager associated with this view. The focus manager is expected
   // to outlive this view.
   raw_ptr<views::FocusManager> focus_manager_ = nullptr;
-
-  std::unique_ptr<OmniboxContextMenu> omnibox_context_menu_;
-  std::unique_ptr<OmniboxPopupFileSelector> omnibox_popup_file_selector_;
-  std::unique_ptr<PrefChangeRegistrar> pref_registrar_;
-
-  base::RepeatingCallback<void(OmniboxContextMenu*, gfx::Point)>
-      run_omnibox_context_menu_callback_;
 
   base::CallbackListSubscription subscription_ =
       ui::TouchUiController::Get()->RegisterCallback(

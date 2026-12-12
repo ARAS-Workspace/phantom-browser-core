@@ -95,7 +95,6 @@ class QuicServerInfo;
 class QuicSessionPool;
 class QuicSessionAttemptManager;
 class QuicContext;
-class SCTAuditingDelegate;
 class SocketPerformanceWatcherFactory;
 class SocketTag;
 class TransportSecurityState;
@@ -322,7 +321,6 @@ class NET_EXPORT_PRIVATE QuicSessionPool
       CertVerifier* cert_verifier,
       TransportSecurityState* transport_security_state,
       ProxyDelegate* proxy_delegate,
-      SCTAuditingDelegate* sct_auditing_delegate,
       SocketPerformanceWatcherFactory* socket_performance_watcher_factory,
       QuicCryptoClientStreamFactory* quic_crypto_client_stream_factory,
       QuicContext* context);
@@ -858,7 +856,6 @@ class NET_EXPORT_PRIVATE QuicSessionPool
   const raw_ptr<CertVerifier> cert_verifier_;
   const raw_ptr<TransportSecurityState> transport_security_state_;
   const raw_ptr<ProxyDelegate> proxy_delegate_;
-  const raw_ptr<SCTAuditingDelegate> sct_auditing_delegate_;
   const raw_ptr<QuicCryptoClientStreamFactory>
       quic_crypto_client_stream_factory_;
   const raw_ptr<quic::QuicRandom> random_generator_;  // Unowned.
@@ -981,15 +978,6 @@ class NET_EXPORT_PRIVATE QuicSessionPool
   std::unique_ptr<QuicSessionAttemptManager> session_attempt_manager_;
 
   std::optional<base::TimeDelta> time_delay_for_waiting_job_for_testing_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Registers a task to run `OnPreFreeze` when the Android process is about to
-  // be frozen.
-  void RegisterPreFreezeTask();
-
-  // Closes all active sessions on pre-freeze.
-  void OnPreFreeze();
-#endif
 
   SEQUENCE_CHECKER(sequence_checker_);
   base::WeakPtrFactory<QuicSessionPool> weak_factory_{this};

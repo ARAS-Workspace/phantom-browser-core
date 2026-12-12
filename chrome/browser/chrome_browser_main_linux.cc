@@ -17,9 +17,7 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/common/chrome_features.h"
-#include "components/password_manager/core/browser/password_manager_switches.h"
 #include "content/public/browser/browser_thread.h"
-#include "device/bluetooth/dbus/bluez_dbus_manager.h"
 #include "ui/base/l10n/l10n_util.h"
 
 #if BUILDFLAG(IS_LINUX)
@@ -29,20 +27,13 @@
 #endif  // BUILDFLAG(USE_DBUS)
 #endif  // BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/installer/util/google_update_settings.h"
-#include "components/metrics/call_stacks/stack_sampling_recorder.h"
-#endif
-
-#if BUILDFLAG(USE_DBUS) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(USE_DBUS)
 #include "chrome/browser/dbus_memory_pressure_evaluator_linux.h"
 #endif
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "base/linux_util.h"
 #include "chrome/common/chrome_paths_internal.h"
 #include "chrome/common/chrome_switches.h"
-#endif
 
 ChromeBrowserMainPartsLinux::ChromeBrowserMainPartsLinux(
     bool is_integration_test,
@@ -52,24 +43,6 @@ ChromeBrowserMainPartsLinux::ChromeBrowserMainPartsLinux(
 ChromeBrowserMainPartsLinux::~ChromeBrowserMainPartsLinux() = default;
 
 void ChromeBrowserMainPartsLinux::PostCreateMainMessageLoop() {
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-          metrics::kRecordStackSamplingDataSwitch)) {
-    stack_sampling_recorder_ =
-        base::MakeRefCounted<metrics::StackSamplingRecorder>();
-    stack_sampling_recorder_->Start();
-  }
-  // Don't initialize DBus here. Bluetooth DBusManager initialization depends on
-  // FeatureList, and is done elsewhere.
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(USE_DBUS)
-  bluez::BluezDBusManager::Initialize(
-      dbus_thread_linux::GetSharedSystemBus().get());
-#endif  // BUILDFLAG(USE_DBUS)
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
   ChromeBrowserMainPartsPosix::PostCreateMainMessageLoop();
 }
 
@@ -81,19 +54,17 @@ void ChromeBrowserMainPartsLinux::PostMainMessageLoopRun() {
 #endif
 
 void ChromeBrowserMainPartsLinux::PreProfileInit() {
-#if !BUILDFLAG(IS_CHROMEOS)
   // Needs to be called after we have chrome::DIR_USER_DATA and
   // g_browser_process.  This happens in PreCreateThreads.
   // base::GetLinuxDistro() will initialize its value if needed.
   base::ThreadPool::PostTask(
       FROM_HERE, {base::MayBlock(), base::TaskPriority::BEST_EFFORT},
       base::BindOnce(base::IgnoreResult(&base::GetLinuxDistro)));
-#endif
 
   ChromeBrowserMainPartsPosix::PreProfileInit();
 }
 
-#if BUILDFLAG(USE_DBUS) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(USE_DBUS)
 void ChromeBrowserMainPartsLinux::PostBrowserStart() {
   auto* monitor = memory_pressure::MultiSourceMemoryPressureMonitor::Get();
   if (monitor &&
@@ -104,14 +75,8 @@ void ChromeBrowserMainPartsLinux::PostBrowserStart() {
   }
   ChromeBrowserMainPartsPosix::PostBrowserStart();
 }
-#endif  // BUILDFLAG(USE_DBUS) && !BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(USE_DBUS)
 
 void ChromeBrowserMainPartsLinux::PostDestroyThreads() {
-#if BUILDFLAG(IS_CHROMEOS)
-  // No-op; per PostBrowserStart() comment, this is done elsewhere.
-#else
-  bluez::BluezDBusManager::Shutdown();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   ChromeBrowserMainPartsPosix::PostDestroyThreads();
 }

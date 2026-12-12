@@ -58,15 +58,6 @@ AvatarToolbarButton::AvatarToolbarButton(BrowserWindowInterface* browser)
       state_manager_(*this, browser),
       slide_animation_(this) {
   state_manager_.InitializeStates();
-#if BUILDFLAG(IS_CHROMEOS)
-  // On CrOS this button should only show as badging for Incognito, Guest and
-  // captivie portal signin. It's only enabled for non captive portal Incognito
-  // where a menu is available for closing all Incognito windows.
-  Profile* profile = browser->GetProfile();
-  CHECK(profile);
-  SetEnabled(profile->IsOffTheRecord() && !profile->IsGuestSession() &&
-             !profile->GetOTRProfileID().IsCaptivePortal());
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Activate on press for left-mouse-button only to mimic other MenuButtons
   // without drag-drop actions (specifically the adjacent browser menu).
@@ -414,15 +405,11 @@ void AvatarToolbarButton::MaybeShowProfileSwitchIPH() {
   state_manager_.MaybeShowProfileSwitchIPH();
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-void AvatarToolbarButton::MaybeShowSupervisedUserSignInIPH() {
-  state_manager_.MaybeShowSupervisedUserSignInIPH();
-}
-
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 void AvatarToolbarButton::MaybeShowSignInBenefitsIPH() {
   state_manager_.MaybeShowSignInBenefitsIPH();
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 void AvatarToolbarButton::MaybeShowExplicitBrowserSigninPreferenceRememberedIPH(
     const AccountInfo& account_info) {
@@ -551,17 +538,6 @@ void AvatarToolbarButton::ClearActiveStateForTesting() {
   StateProvider* state_provider = state_manager_.GetActiveStateProvider();
   state_provider->ClearForTesting();  // IN-TEST
 }
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-void AvatarToolbarButton::ForceShowingPromoForTesting() {
-  state_manager_.ForceShowingPromoForTesting();
-}
-
-bool AvatarToolbarButton::
-    GetStateAndFireSignedOutTriggerDelayTimerForTesting() {
-  return state_manager_.GetStateAndFireSignedOutTriggerDelayTimerForTesting();
-}
-#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 BEGIN_METADATA(AvatarToolbarButton)
 END_METADATA

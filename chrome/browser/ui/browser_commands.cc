@@ -17,7 +17,6 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/i18n/rtl.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -33,22 +32,15 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.h"
 #include "chrome/browser/chained_back_navigation_tracker.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_side_panel_coordinator.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/favicon/favicon_utils.h"
-#include "chrome/browser/feedback/report_unsafe_site_dialog.h"
-#include "chrome/browser/feedback/show_feedback_page.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
-#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/sessions/session_service.h"
 #include "chrome/browser/sessions/session_service_base.h"
 #include "chrome/browser/sessions/session_service_factory.h"
@@ -56,7 +48,6 @@
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/sharing_hub/sharing_hub_features.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/accelerator_utils.h"
 #include "chrome/browser/ui/autofill/address_bubbles_controller.h"
 #include "chrome/browser/ui/autofill/payments/filled_card_information_bubble_controller_impl.h"
@@ -81,26 +72,19 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
-#include "chrome/browser/ui/dialogs/outdated_upgrade_bubble.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/exclusive_access/fullscreen_controller.h"
 #include "chrome/browser/ui/find_bar/find_bar.h"
 #include "chrome/browser/ui/find_bar/find_bar_controller.h"
 #include "chrome/browser/ui/focus/browser_focus_controller.h"
 #include "chrome/browser/ui/intent_picker_tab_helper.h"
-#include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
-#include "chrome/browser/ui/passwords/manage_passwords_ui_controller.h"
 #include "chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.h"
 #include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
-#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_bubble.h"
 #include "chrome/browser/ui/sharing_hub/screenshot/screenshot_captured_bubble_controller.h"
 #include "chrome/browser/ui/sharing_hub/sharing_hub_bubble_controller.h"
-#include "chrome/browser/ui/side_panel/side_panel_entry.h"
-#include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
-#include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/startup/startup_tab.h"
 #include "chrome/browser/ui/status_bubble.h"
 #include "chrome/browser/ui/tab_contents/core_tab_helper.h"
@@ -142,9 +126,6 @@
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/browsing_data/content/browsing_data_helper.h"
-#include "components/commerce/core/commerce_utils.h"
-#include "components/commerce/core/pref_names.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/feature_engagement/public/feature_constants.h"
@@ -152,19 +133,11 @@
 #include "components/find_in_page/find_types.h"
 #include "components/google/core/common/google_util.h"
 #include "components/language_detection/core/constants.h"
-#include "components/lens/buildflags.h"
-#include "components/lens/lens_features.h"
-#include "components/lens/lens_overlay_invocation_source.h"
-#include "components/media_router/browser/media_router_dialog_controller.h"  // nogncheck
-#include "components/media_router/browser/media_router_metrics.h"
 #include "components/omnibox/browser/autocomplete_classifier.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
-#include "components/reading_list/core/reading_list_entry.h"
-#include "components/reading_list/core/reading_list_model.h"
-#include "components/reading_list/core/reading_list_pref_names.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/services/app_service/public/cpp/app_launch_params.h"
 #include "components/services/app_service/public/cpp/app_launch_util.h"
@@ -178,8 +151,6 @@
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/translate/core/browser/language_state.h"
-#include "components/translate/core/browser/translate_manager.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/webapps/common/web_app_id.h"
@@ -239,33 +210,15 @@
 #include "components/rlz/rlz_tracker.h"  // nogncheck
 #endif
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/apps/link_capturing/enable_link_capturing_infobar_delegate.h"
-#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/web_applications/extensions/launch.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "ui/aura/window.h"
-#include "ui/aura/window_tree_host.h"
-#endif
-
-#if BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
-#include "chrome/browser/lens/region_search/lens_region_search_controller.h"
-#include "chrome/browser/lens/region_search/lens_region_search_helper.h"
-#include "components/lens/lens_features.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toasts/toast_features.h"
-#include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_close_button_controller.h"
-#endif
 
 namespace {
 
@@ -305,36 +258,6 @@ void CreateAndShowNewWindowWithContents(
   new_browser->tab_strip_model()->AddWebContents(std::move(contents), -1,
                                                  ui::PAGE_TRANSITION_LINK,
                                                  AddTabTypes::ADD_ACTIVE);
-}
-
-bool GetTabURLAndTitleToSave(content::WebContents* web_contents,
-                             GURL* url,
-                             std::u16string* title) {
-  // |web_contents| can be nullptr if the last tab in the browser was closed
-  // but the browser wasn't closed yet. https://crbug.com/40557069
-  if (!web_contents) {
-    return false;
-  }
-  return chrome::GetURLAndTitleToBookmark(web_contents, url, title);
-}
-
-ReadingListModel* GetReadingListModel(BrowserWindowInterface* browser) {
-  ReadingListModel* model =
-      ReadingListModelFactory::GetForBrowserContext(browser->GetProfile());
-  if (!model || !model->loaded()) {
-    return nullptr;  // Ignore requests until model has loaded.
-  }
-  return model;
-}
-
-bool CanMoveWebContentsToReadLater(BrowserWindowInterface* browser,
-                                   content::WebContents* web_contents,
-                                   ReadingListModel* model,
-                                   GURL* url,
-                                   std::u16string* title) {
-  return model && GetTabURLAndTitleToSave(web_contents, url, title) &&
-         model->IsUrlSupported(*url) &&
-         !browser->GetProfile()->IsGuestSession();
 }
 
 bool BookmarkCurrentTabHelper(BrowserWindowInterface* browser,
@@ -1311,28 +1234,6 @@ void CloseWindow(BrowserWindowInterface* browser) {
   browser->GetWindow()->Close();
 }
 
-#if BUILDFLAG(IS_WIN)
-void OpenMoveWindow(BrowserWindowInterface* browser) {
-  HWND hwnd = BrowserView::GetBrowserViewForBrowser(
-                  browser->GetBrowserForMigrationOnly())
-                  ->GetWidget()
-                  ->GetNativeWindow()
-                  ->GetHost()
-                  ->GetAcceleratedWidget();
-  PostMessage(hwnd, WM_SYSCOMMAND, SC_MOVE, 0);
-}
-
-void OpenSizeWindow(BrowserWindowInterface* browser) {
-  HWND hwnd = BrowserView::GetBrowserViewForBrowser(
-                  browser->GetBrowserForMigrationOnly())
-                  ->GetWidget()
-                  ->GetNativeWindow()
-                  ->GetHost()
-                  ->GetAcceleratedWidget();
-  PostMessage(hwnd, WM_SYSCOMMAND, SC_SIZE, 0);
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 content::WebContents& NewTab(BrowserWindowInterface* browser,
                              NewTabTypes context) {
   if (context != NewTabTypes::kNoUserAction) {
@@ -1397,8 +1298,7 @@ void NewTabFromClipboardURL(BrowserWindowInterface* browser) {
               AutocompleteClassifierFactory::GetForProfile(
                   browser_weak->GetProfile())
                   ->Classify(text, false, false,
-                             metrics::OmniboxEventProto::BLANK, &match,
-                             nullptr);
+                             metrics::OmniboxEventProto::BLANK, &match);
               if (match.destination_url.is_valid() &&
                   content::ChildProcessSecurityPolicy::GetInstance()
                       ->IsWebSafeScheme(
@@ -1432,19 +1332,6 @@ void CloseTab(BrowserWindowInterface* browser) {
     active_tab->GetContents()->Close();
     return;
   }
-
-#if !BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(
-          contextual_tasks::kContextualTasksCloseTabExpandsSidePanel)) {
-    ContextualTasksCloseButtonController* const close_button_controller =
-        ContextualTasksCloseButtonController::From(browser);
-    if (close_button_controller &&
-        close_button_controller->ShouldShowCloseButton()) {
-      close_button_controller->MaybeCloseTabExpandSidePanel();
-      return;
-    }
-  }
-#endif
 
   ToastController* toast_controller = browser->GetFeatures().toast_controller();
   if (!toast_controller) {
@@ -2099,94 +1986,6 @@ bool CanBookmarkAllTabs(BrowserWindowInterface* browser) {
          CanBookmarkCurrentTab(browser);
 }
 
-bool CanMoveActiveTabToReadLater(BrowserWindowInterface* browser) {
-  GURL url;
-  std::u16string title;
-  WebContents* web_contents =
-      browser->GetTabStripModel()->GetActiveWebContents();
-  ReadingListModel* model = GetReadingListModel(browser);
-  return CanMoveWebContentsToReadLater(browser, web_contents, model, &url,
-                                       &title);
-}
-
-void MoveCurrentTabToReadLater(BrowserWindowInterface* browser) {
-  MoveTabsToReadLater(browser,
-                      {browser->GetTabStripModel()->GetActiveWebContents()});
-}
-
-void MoveTabsToReadLater(BrowserWindowInterface* browser,
-                         std::vector<content::WebContents*> web_contentses) {
-  int added_to_read_later = 0;
-  for (WebContents* const web_contents : web_contentses) {
-    GURL url;
-    std::u16string title;
-    ReadingListModel* model = GetReadingListModel(browser);
-    if (!CanMoveWebContentsToReadLater(browser, web_contents, model, &url,
-                                       &title)) {
-      continue;
-    }
-    model->AddOrReplaceEntry(url, base::UTF16ToUTF8(title),
-                             reading_list::EntrySource::ADDED_VIA_CURRENT_APP,
-                             /*estimated_read_time=*/std::nullopt,
-                             /*creation_time=*/std::nullopt);
-    BrowserUserEducationInterface::From(browser)->MaybeShowFeaturePromo(
-        feature_engagement::kIPHReadingListDiscoveryFeature);
-    added_to_read_later += 1;
-  }
-
-  if (added_to_read_later == 0) {
-    return;
-  }
-
-#if !BUILDFLAG(IS_ANDROID)
-  if (toast_features::IsEnabled(toast_features::kReadingListToast)) {
-    // Don't show the reading list toast if the side panel is visible.
-    if (browser->GetFeatures().side_panel_ui()->IsSidePanelEntryShowing(
-            SidePanelEntryKey(SidePanelEntryId::kReadingList))) {
-      return;
-    }
-
-    ToastController* const toast_controller =
-        browser->GetFeatures().toast_controller();
-    if (toast_controller) {
-      ToastParams params = ToastParams(ToastId::kAddedToReadingList);
-      params.body_string_cardinality_param = added_to_read_later;
-      toast_controller->MaybeShowToast(std::move(params));
-    }
-  }
-#endif
-}
-
-bool MarkCurrentTabAsReadInReadLater(BrowserWindowInterface* browser) {
-  GURL url;
-  std::u16string title;
-  ReadingListModel* model = GetReadingListModel(browser);
-  WebContents* web_contents =
-      browser->GetTabStripModel()->GetActiveWebContents();
-  if (!model || !GetTabURLAndTitleToSave(web_contents, &url, &title)) {
-    return false;
-  }
-  scoped_refptr<const ReadingListEntry> entry = model->GetEntryByURL(url);
-  // Mark current tab as read.
-  if (entry && !entry->IsRead()) {
-    model->SetReadStatusIfExists(url, true);
-  }
-  return entry != nullptr;
-}
-
-bool IsCurrentTabUnreadInReadLater(BrowserWindowInterface* browser) {
-  GURL url;
-  std::u16string title;
-  ReadingListModel* model = GetReadingListModel(browser);
-  WebContents* web_contents =
-      browser->GetTabStripModel()->GetActiveWebContents();
-  if (!model || !GetTabURLAndTitleToSave(web_contents, &url, &title)) {
-    return false;
-  }
-  scoped_refptr<const ReadingListEntry> entry = model->GetEntryByURL(url);
-  return entry && !entry->IsRead();
-}
-
 void ShowOffersAndRewardsForPage(BrowserWindowInterface* browser) {
   WebContents* const web_contents =
       browser->GetTabStripModel()->GetActiveWebContents();
@@ -2250,82 +2049,6 @@ void ShowVirtualCardEnrollBubble(BrowserWindowInterface* browser) {
   if (controller) {
     controller->ReshowBubble();
   }
-}
-
-void ShowTranslateBubble(BrowserWindowInterface* browser) {
-  if (!browser->GetWindow()->IsActive()) {
-    return;
-  }
-
-  WebContents* const web_contents =
-      browser->GetTabStripModel()->GetActiveWebContents();
-  ChromeTranslateClient* chrome_translate_client =
-      ChromeTranslateClient::FromWebContents(web_contents);
-
-  if (!chrome_translate_client) {
-    return;
-  }
-
-  // The Translate bubble will not show if a text field is focused, so we clear
-  // focus here as the user has intentionally opened the bubble.
-  web_contents->ClearFocusedElement();
-
-  std::string source_language;
-  std::string target_language;
-  chrome_translate_client->GetTranslateLanguages(web_contents, &source_language,
-                                                 &target_language);
-
-  // If the source language matches the target language, we change the source
-  // language to unknown, so that we display "Detected Language".
-  if (source_language == target_language) {
-    source_language = language_detection::kUnknownLanguageCode;
-  }
-
-  translate::TranslateStep step = translate::TRANSLATE_STEP_BEFORE_TRANSLATE;
-  auto* language_state =
-      chrome_translate_client->GetTranslateManager()->GetLanguageState();
-
-  if (language_state->translation_pending()) {
-    step = translate::TRANSLATE_STEP_TRANSLATING;
-  } else if (language_state->translation_error()) {
-    step = translate::TRANSLATE_STEP_TRANSLATE_ERROR;
-  } else if (language_state->IsPageTranslated()) {
-    step = translate::TRANSLATE_STEP_AFTER_TRANSLATE;
-  }
-  BrowserWindow::FromBrowser(browser)->ShowTranslateBubble(
-      web_contents, step, source_language, target_language,
-      translate::TranslateErrors::NONE, true);
-}
-
-void ManagePasswordsForPage(BrowserWindowInterface* browser) {
-  auto* const user_education = BrowserUserEducationInterface::From(browser);
-  user_education->NotifyFeaturePromoFeatureUsed(
-      feature_engagement::kIPHPasswordsManagementBubbleAfterSaveFeature,
-      FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
-  user_education->NotifyFeaturePromoFeatureUsed(
-      feature_engagement::kIPHPasswordsManagementBubbleDuringSigninFeature,
-      FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
-  user_education->NotifyFeaturePromoFeatureUsed(
-      feature_engagement::kIPHPasswordManagerShortcutFeature,
-      FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
-  WebContents* const web_contents =
-      browser->GetTabStripModel()->GetActiveWebContents();
-  ManagePasswordsUIController* controller =
-      ManagePasswordsUIController::FromWebContents(web_contents);
-  controller->QueueOrShowBubble(
-      /*user_action=*/!controller->IsAutomaticallyOpeningBubble());
-}
-
-bool CanSendTabToSelf(BrowserWindowInterface* browser) {
-  return send_tab_to_self::ShouldDisplayEntryPoint(
-      browser->GetTabStripModel()->GetActiveWebContents());
-}
-
-void SendTabToSelf(BrowserWindowInterface* browser) {
-  WebContents* web_contents =
-      browser->GetTabStripModel()->GetActiveWebContents();
-  send_tab_to_self::ShowBubble(web_contents,
-                               send_tab_to_self::ShareEntryPoint::kShareMenu);
 }
 
 bool CanGenerateQrCode(BrowserWindowInterface* browser) {
@@ -2407,9 +2130,6 @@ void Print(BrowserWindowInterface* browser) {
       browser->GetTabStripModel()->GetActiveWebContents();
 
   printing::StartPrint(web_contents,
-#if BUILDFLAG(IS_CHROMEOS)
-                       /*print_renderer=*/mojo::NullAssociatedRemote(),
-#endif
                        browser->GetProfile()->GetPrefs()->GetBoolean(
                            prefs::kPrintPreviewDisabled),
                        /*has_selection=*/false);
@@ -2456,27 +2176,6 @@ bool CanBasicPrint(BrowserWindowInterface* browser) {
 }
 #endif  // BUILDFLAG(ENABLE_PRINTING)
 
-bool CanRouteMedia(BrowserWindowInterface* browser) {
-  // Do not allow user to open Media Router dialog when there is already an
-  // active modal dialog. This avoids overlapping dialogs.
-  return media_router::MediaRouterEnabled(browser->GetProfile()) &&
-         !IsShowingWebContentsModalDialog(browser);
-}
-
-void RouteMediaInvokedFromAppMenu(BrowserWindowInterface* browser) {
-  DCHECK(CanRouteMedia(browser));
-
-  media_router::MediaRouterDialogController* dialog_controller =
-      media_router::MediaRouterDialogController::GetOrCreateForWebContents(
-          browser->GetTabStripModel()->GetActiveWebContents());
-  if (!dialog_controller) {
-    return;
-  }
-
-  dialog_controller->ShowMediaRouterDialog(
-      media_router::MediaRouterDialogActivationLocation::APP_MENU);
-}
-
 void Find(BrowserWindowInterface* browser) {
   base::RecordAction(UserMetricsAction("Find"));
   FindInPage(browser, false, true);
@@ -2514,28 +2213,6 @@ void ToggleTabSearchPin(BrowserWindowInterface* browser) {
       is_pinned ? "TabStripComboButton.TabSearch.Unpinned"
                 : "TabStripComboButton.TabSearch.Pinned"));
   prefs->SetBoolean(prefs::kTabSearchPinnedToTabstrip, !is_pinned);
-}
-
-void ToggleContextualTasksSidePanel(BrowserWindowInterface* browser) {
-  auto* controller =
-      contextual_tasks::ContextualTasksPanelController::From(browser);
-  CHECK(controller);
-  if (controller->IsPanelOpenForContextualTask()) {
-    controller->Close();
-  } else {
-    controller->Show();
-  }
-}
-
-void ToggleContextualTasksSidePanelZeroState(BrowserWindowInterface* browser) {
-  auto* controller =
-      contextual_tasks::ContextualTasksPanelController::From(browser);
-  CHECK(controller);
-  if (controller->IsPanelOpenForContextualTask()) {
-    controller->Close();
-  } else {
-    controller->OpenInZeroState();
-  }
 }
 
 void ToggleVerticalTabs(BrowserWindowInterface* browser) {
@@ -2647,40 +2324,15 @@ void ToggleDevToolsWindow(BrowserWindowInterface* browser,
 }
 
 bool CanOpenTaskManager() {
-#if !BUILDFLAG(IS_ANDROID)
   return true;
-#else
-  return false;
-#endif
 }
 
 void OpenTaskManager(BrowserWindowInterface* browser,
                      task_manager::StartAction start_action) {
-#if !BUILDFLAG(IS_ANDROID)
   base::RecordAction(UserMetricsAction("TaskManager"));
   chrome::ShowTaskManager(
       browser ? browser->GetBrowserForMigrationOnly() : nullptr, start_action);
-#else
-  NOTREACHED();
-#endif
 }
-
-void OpenFeedbackDialog(BrowserWindowInterface* browser,
-                        feedback::FeedbackSource source,
-                        const std::string& description_template,
-                        const std::string& category_tag) {
-  base::RecordAction(UserMetricsAction("Feedback"));
-  chrome::ShowFeedbackPage(browser, source, description_template,
-                           std::string() /* description_placeholder_text */,
-                           category_tag, std::string() /* extra_diagnostics */);
-}
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-void OpenReportUnsafeSiteDialog(BrowserWindowInterface* browser) {
-  base::RecordAction(UserMetricsAction("ReportUnsafeSite"));
-  feedback::ReportUnsafeSiteDialog::Show(browser->GetBrowserForMigrationOnly());
-}
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
 void ToggleBookmarkBar(BrowserWindowInterface* browser) {
   base::RecordAction(UserMetricsAction("ShowBookmarksBar"));
@@ -2699,20 +2351,6 @@ void ToggleShowFullURLs(BrowserWindowInterface* browser) {
       omnibox::kPreventUrlElisionsInOmnibox);
   browser->GetProfile()->GetPrefs()->SetBoolean(
       omnibox::kPreventUrlElisionsInOmnibox, !pref_enabled);
-}
-
-void ToggleShowGoogleLensShortcut(BrowserWindowInterface* browser) {
-  bool pref_enabled = browser->GetProfile()->GetPrefs()->GetBoolean(
-      omnibox::kShowGoogleLensShortcut);
-  browser->GetProfile()->GetPrefs()->SetBoolean(
-      omnibox::kShowGoogleLensShortcut, !pref_enabled);
-}
-
-void ToggleShowAiModeOmniboxButton(BrowserWindowInterface* browser) {
-  bool pref_enabled = browser->GetProfile()->GetPrefs()->GetBoolean(
-      omnibox::kShowAiModeOmniboxButton);
-  browser->GetProfile()->GetPrefs()->SetBoolean(
-      omnibox::kShowAiModeOmniboxButton, !pref_enabled);
 }
 
 void ToggleShowSearchTools(BrowserWindowInterface* browser) {
@@ -2737,23 +2375,14 @@ void ShowAvatarMenu(BrowserWindowInterface* browser) {
 // full rollout of the code, this name will be misleading. We will clean up the
 // code and its related source enums.
 void OpenUpdateChromeDialog(BrowserWindowInterface* browser) {
-  UpgradeDetector* detector = UpgradeDetector::GetInstance();
-  if (detector->is_outdated_install()) {
-    ShowOutdatedUpgradeBubble(browser, browser,
-                              /*auto_update_enabled=*/true);
-  } else if (detector->is_outdated_install_no_au()) {
-    ShowOutdatedUpgradeBubble(browser, browser,
-                              /*auto_update_enabled=*/false);
-  } else {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-    if (base::FeatureList::IsEnabled(features::kFewerUpdateConfirmations)) {
-      chrome::AttemptRelaunch();
-      return;
-    }
-#endif
-    base::RecordAction(UserMetricsAction("UpdateChrome"));
-    BrowserWindow::FromBrowser(browser)->ShowUpdateChromeDialog();
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  if (base::FeatureList::IsEnabled(features::kFewerUpdateConfirmations)) {
+    chrome::AttemptRelaunch();
+    return;
   }
+#endif
+  base::RecordAction(UserMetricsAction("UpdateChrome"));
+  BrowserWindow::FromBrowser(browser)->ShowUpdateChromeDialog();
 }
 
 bool CanRequestTabletSite(WebContents* current_tab) {
@@ -2843,7 +2472,6 @@ void CopyURL(BrowserWindowInterface* browser,
   ui::ScopedClipboardWriter scw(ui::ClipboardBuffer::kCopyPaste);
   scw.WriteText(base::UTF8ToUTF16(web_contents->GetVisibleURL().spec()));
 
-#if !BUILDFLAG(IS_ANDROID)
   if (toast_features::IsEnabled(toast_features::kLinkCopiedToast)) {
     ToastController* const toast_controller =
         browser->GetFeatures().toast_controller();
@@ -2851,7 +2479,6 @@ void CopyURL(BrowserWindowInterface* browser,
       toast_controller->MaybeShowToast(ToastParams(ToastId::kLinkCopied));
     }
   }
-#endif
 }
 
 bool CanCopyUrl(BrowserWindowInterface* browser) {
@@ -2948,12 +2575,6 @@ void PromptToNameWindow(BrowserWindowInterface* browser) {
   chrome::ShowWindowNamePrompt(browser->GetBrowserForMigrationOnly());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void ToggleMultitaskMenu(BrowserWindowInterface* browser) {
-  BrowserWindow::FromBrowser(browser)->ToggleMultitaskMenu();
-}
-#endif
-
 #if !defined(TOOLKIT_VIEWS)
 std::optional<int> GetKeyboardFocusedTabIndex(
     const BrowserWindowInterface* browser) {
@@ -2997,41 +2618,6 @@ void ProcessInterceptedChromeURLNavigationInIncognito(
   } else {
     NOTREACHED();
   }
-}
-
-void ExecLensOverlay(BrowserWindowInterface* browser) {
-  content::WebContents* web_contents =
-      browser->GetTabStripModel()->GetActiveWebContents();
-  CHECK(web_contents);
-
-  LensSearchController* const controller =
-      LensSearchController::FromTabWebContents(web_contents);
-  CHECK(controller);
-  controller->OpenLensOverlay(lens::LensOverlayInvocationSource::kAppMenu);
-  BrowserUserEducationInterface::From(browser)->NotifyNewBadgeFeatureUsed(
-      lens::features::kLensOverlay);
-}
-
-void ExecLensRegionSearch(BrowserWindowInterface* browser) {
-#if BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
-  Profile* profile = browser->GetProfile();
-  TemplateURLService* service =
-      TemplateURLServiceFactory::GetForProfile(profile);
-  WebContents* contents = browser->GetTabStripModel()->GetActiveWebContents();
-  GURL url = contents->GetController().GetLastCommittedEntry()->GetURL();
-
-  if (lens::IsRegionSearchEnabled(browser, profile, service, url)) {
-    const bool is_google_dsp = search::DefaultSearchProviderIsGoogle(profile);
-    const lens::AmbientSearchEntryPoint entry_point =
-        is_google_dsp ? lens::AmbientSearchEntryPoint::
-                            CONTEXT_MENU_SEARCH_REGION_WITH_GOOGLE_LENS
-                      : lens::AmbientSearchEntryPoint::
-                            CONTEXT_MENU_SEARCH_REGION_WITH_WEB;
-    browser->GetFeatures().lens_region_search_controller()->Start(
-        contents,
-        /*use_fullscreen_capture=*/false, is_google_dsp, entry_point);
-  }
-#endif  // BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
 }
 
 }  // namespace chrome

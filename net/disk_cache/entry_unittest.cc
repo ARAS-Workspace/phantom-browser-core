@@ -570,11 +570,7 @@ TEST_P(DiskCacheGenericEntryTest, ExternalAsyncIO) {
 }
 
 // TODO(http://crbug.com/497101): This test is flaky.
-#if BUILDFLAG(IS_IOS)
-#define MAYBE_ExternalAsyncIONoBuffer DISABLED_ExternalAsyncIONoBuffer
-#else
 #define MAYBE_ExternalAsyncIONoBuffer ExternalAsyncIONoBuffer
-#endif
 TEST_F(DiskCacheEntryTest, MAYBE_ExternalAsyncIONoBuffer) {
   InitCache();
   cache_impl_->SetFlags(disk_cache::kNoBuffering);
@@ -2789,8 +2785,6 @@ TEST_F(DiskCacheEntryTest, SimpleCacheGiantEntry) {
   CacheGiantEntry();
 }
 
-#if !BUILDFLAG(IS_WIN)
-// This test is too slow on Windows which ends up with Timeout.
 // Writing to a large offset can be slow on some filesystems if they don't
 // efficiently support sparse files.
 TEST_F(DiskCacheEntryTest, SimpleCacheLargeOffsetIO) {
@@ -2845,7 +2839,6 @@ TEST_F(DiskCacheEntryTest, SimpleCacheLargeOffsetIO) {
 
   entry->Close();
 }
-#endif  // !BUILDFLAG(IS_WIN)
 
 TEST_F(DiskCacheEntryTest, SimpleCacheInvalidLargeOffsetWriteToStream0) {
   SetBackendToTest(BackendToTest::kSimple);

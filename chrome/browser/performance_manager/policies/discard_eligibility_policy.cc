@@ -6,9 +6,6 @@
 
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/common/buildflags.h"
 #include "components/performance_manager/graph/page_node_impl.h"
 #include "components/performance_manager/public/decorators/page_live_state_decorator.h"
@@ -18,12 +15,7 @@
 #include "components/url_matcher/url_util.h"
 #include "content/public/browser/web_contents.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/device_info.h"
-#include "chrome/browser/flags/android/chrome_feature_list.h"
-#else
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace performance_manager::policies {
 
@@ -140,9 +132,7 @@ bool DiscardEligibilityPolicy::WillDiscardBePerceptible(
         live_state_data->IsCapturingAudio() ||
         live_state_data->IsBeingMirrored() ||
         live_state_data->IsCapturingWindow() ||
-        live_state_data->IsCapturingDisplay() ||
-        live_state_data->IsConnectedToBluetoothDevice() ||
-        live_state_data->IsConnectedToUSBDevice()) {
+        live_state_data->IsCapturingDisplay()) {
       return true;
     }
   }
@@ -185,14 +175,6 @@ CanDiscardResult DiscardEligibilityPolicy::CanDiscard(
 
   base::TimeDelta minimum_time_in_background =
       internal::kNonVisiblePagesUrgentProtectionTime;
-#if BUILDFLAG(IS_ANDROID)
-  if (base::android::device_info::is_desktop() ||
-      base::FeatureList::IsEnabled(
-          chrome::android::kProtectRecentlyVisibleTab)) {
-    minimum_time_in_background = base::Seconds(
-        chrome::android::kProtectRecentlyVisibleTabDuration.Get());
-  }
-#endif
 
   return CanDiscardWithCustomRecentVisibilityWindow(page_node, discard_reason,
                                                     minimum_time_in_background,
@@ -313,7 +295,6 @@ DiscardEligibilityPolicy::CanDiscardWithCustomRecentVisibilityWindow(
                                  CanDiscardResult::kProtected);
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   {
     // Do not discard Desktop PWA windows. Preserve native-app experience.
     content::WebContents* web_contents = page_node->GetWebContents().get();
@@ -325,13 +306,6 @@ DiscardEligibilityPolicy::CanDiscardWithCustomRecentVisibilityWindow(
                                      CanDiscardResult::kProtected);
       }
     }
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-  if (live_state_data && is_proactive_or_suggested &&
-      live_state_data->IsGlicPinnedToVisibleInstance()) {
-    add_reason_and_update_result(CannotDiscardReason::kGlicShared,
-                                 CanDiscardResult::kProtected);
   }
 
   // Only discard http(s) pages and internal pages to make sure that we don't
@@ -391,14 +365,6 @@ DiscardEligibilityPolicy::CanDiscardWithCustomRecentVisibilityWindow(
     }
     if (live_state_data->IsCapturingDisplay()) {
       add_reason_and_update_result(CannotDiscardReason::kCapturingDisplay,
-                                   CanDiscardResult::kProtected);
-    }
-    if (live_state_data->IsConnectedToBluetoothDevice()) {
-      add_reason_and_update_result(CannotDiscardReason::kConnectedToBluetooth,
-                                   CanDiscardResult::kProtected);
-    }
-    if (live_state_data->IsConnectedToUSBDevice()) {
-      add_reason_and_update_result(CannotDiscardReason::kConnectedToUSB,
                                    CanDiscardResult::kProtected);
     }
     // Don't discard the active tab in any window, even if the window is not

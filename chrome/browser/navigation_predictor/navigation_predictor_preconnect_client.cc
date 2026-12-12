@@ -209,7 +209,6 @@ void NavigationPredictorPreconnectClient::MaybePreconnectNow(
       predictors::HintOrigin::NAVIGATION_PREDICTOR,
       web_contents()->GetPrimaryMainFrame()->GetNetworkRestrictionsID(),
       /*preconnectable=*/true,
-      /*preconnect_prediction=*/std::nullopt,
       web_contents()->GetPrimaryMainFrame()->GetGlobalId());
 
   // The delay beyond the idle socket timeout that net uses when

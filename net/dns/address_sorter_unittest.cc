@@ -6,10 +6,6 @@
 
 #include "build/build_config.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <winsock2.h>
-#endif
-
 #include <utility>
 #include <vector>
 
@@ -23,11 +19,7 @@
 #include "net/base/test_completion_callback.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "net/base/winsock_init.h"
-#endif
-
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #include "base/notimplemented.h"
 #include "net/dns/address_sorter_posix.h"
 #include "net/log/net_log_with_source.h"
@@ -58,15 +50,6 @@ void OnSortComplete(std::vector<IPEndPoint>* sorted_buf,
 TEST(AddressSorterTest, Sort) {
   base::test::TaskEnvironment task_environment;
   int expected_result = OK;
-#if BUILDFLAG(IS_WIN)
-  EnsureWinsockInit();
-  SOCKET sock = socket(AF_INET6, SOCK_DGRAM, IPPROTO_UDP);
-  if (sock == INVALID_SOCKET) {
-    expected_result = ERR_FAILED;
-  } else {
-    closesocket(sock);
-  }
-#endif
   std::unique_ptr<AddressSorter> sorter(AddressSorter::CreateAddressSorter());
   std::vector<IPEndPoint> endpoints;
   endpoints.push_back(MakeEndPoint("10.0.0.1"));
@@ -82,7 +65,7 @@ TEST(AddressSorterTest, Sort) {
   EXPECT_EQ(expected_result, callback.WaitForResult());
 }
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 // A simple no-op DatagramClientSocket implementation used to verify the target
 // network used by AddressSorter.
 class TargetNetworkCheckingDatagramClientSocket : public DatagramClientSocket {
@@ -225,7 +208,7 @@ TEST(AddressSorterPosixTargetNetworkTest, PassesTargetNetworkToSocketFactory) {
 
   EXPECT_TRUE(socket_factory.called());
 }
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace
 }  // namespace net

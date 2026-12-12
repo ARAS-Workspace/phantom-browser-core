@@ -8,13 +8,6 @@
 
 namespace prefs {
 
-#if BUILDFLAG(IS_CHROMEOS)
-// An integer property indicating the state of account id migration from
-// email to gaia id for the the profile.  See account_tracker_service.h
-// for possible values.
-const char kAccountIdMigrationState[] = "account_id_migration_state";
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // Name of the preference property that persists the account information
 // tracked by this signin.
 const char kAccountInfo[] = "account_info";
@@ -35,29 +28,10 @@ const char kAccountPreviewDataLast429TimePref[] =
 const char kAccountPreviewDataLastFetchAccounts[] =
     "signin.account_preview_data_last_fetch_accounts";
 
-#if BUILDFLAG(IS_ANDROID)
-// Dictionary pref that contains the external app account GaiaId and timestamp.
-const char kAccountPreviewExternalAppAccount[] =
-    "signin.account_preview_external_app_account";
-#endif
-
 // Integer pref that tracks the number of non-periodic full fetches until the
 // next periodic fetch.
 const char kAccountPreviewNonPeriodicFetchCountPref[] =
     "signin.account_preview_non_periodic_fetch_count";
-
-// A hash of the GAIA accounts present in the content area. Order does not
-// affect the hash, but signed in/out status will. Stored as the Base64 string.
-const char kGaiaCookieHash[] = "gaia_cookie.hash";
-
-// The last time that kGaiaCookieHash was last updated. Stored as a double that
-// should be converted into base::Time.
-const char kGaiaCookieChangedTime[] = "gaia_cookie.changed_time";
-
-// The last time that periodic reporting occured, to allow us to report as close
-// to once per intended interval as possible, through restarts.
-const char kGaiaCookiePeriodicReportTime[] =
-    "gaia_cookie.periodic_report_time_2";
 
 // Typically contains an obfuscated gaiaid. Some platforms may have
 // an email stored in this preference instead. This is transitional and will
@@ -68,7 +42,6 @@ const char kGoogleServicesAccountId[] = "google.services.account_id";
 const char kGoogleServicesConsentedToSync[] =
     "google.services.consented_to_sync";
 
-#if !BUILDFLAG(IS_IOS)
 // Similar to `kGoogleServicesLastSyncingUsername` that is not cleared on
 // signout. Note this is always a Gaia ID, as opposed to
 // `kGoogleServicesAccountId` which may be an email.
@@ -81,7 +54,6 @@ const char kGoogleServicesLastSyncingGaiaId[] = "google.services.last_gaia_id";
 // last account should use `kGoogleServicesLastSyncingGaiaId` instead.
 const char kGoogleServicesLastSyncingUsername[] =
     "google.services.last_username";
-#endif  // !BUILDFLAG(IS_IOS)
 
 // Similar to kGoogleServicesLastSyncingUsername above but written for all
 // signed-in users, no matter whether they were syncing or not.
@@ -160,27 +132,6 @@ const char kHistoryPageHistorySyncPromoShownAfterDismissal[] =
 const char kHistoryPageHistorySyncPromoShownCount[] =
     "history.sync_promo_shown_count";
 
-#if BUILDFLAG(IS_IOS)
-// List of patterns to determine the account visibility, according to the
-// "RestrictAccountsToPatterns" policy. Note that the policy also exists on
-// Android, but has a separate implementation there which doesn't use this pref.
-const char kRestrictAccountsToPatterns[] =
-    "signin.restrict_accounts_to_patterns";
-
-// Boolean that represent whether signin is allowed by the user. It is also used
-// to synchronize kSigninAllowed across profiles. This is used to
-// ensure that all profiles respect the setting while `kSigninAllowed` only
-// applies to a single profile. This is the UX we want on iOS since there are
-// multi profiles but not exposed to the user, so we should treat this setting
-// as affecting all profiles.
-const char kSigninAllowedOnDevice[] = "signin.allowed_on_device";
-
-// TODO(crbug.com/424385780): Update this comment.
-// Integer that represents the value of BrowserSigninPolicy. Values are defined
-// in ios/chrome/browser/policy/model/policy_util.h.
-const char kBrowserSigninPolicy[] = "signin.browser_signin_policy";
-#endif  // BUILDFLAG(IS_IOS)
-
 // Boolean which indicates if the user is allowed to sign into Chrome on the
 // next startup.
 const char kSigninAllowedOnNextStartup[] = "signin.allowed_on_next_startup";
@@ -201,12 +152,6 @@ const char kAddressSignInPromoShownCountPerProfileForLimitsExperiment[] =
 // SigninPromoLimitsExperiment.
 const char kBookmarkSignInPromoShownCountPerProfileForLimitsExperiment[] =
     "signin.BookmarkSignInPromoShownCountForLimitsExperiment";
-
-// Integer pref to store the number of times the password bubble signin promo
-// has been shown per profile while the user is signed out used for
-// SigninPromoLimitsExperiment.
-const char kPasswordSignInPromoShownCountPerProfileForLimitsExperiment[] =
-    "signin.PasswordSignInPromoShownCountForLimitsExperiment";
 
 // Integer which indicates whether enterprise profile separation is enforced or
 // disabled.

@@ -145,9 +145,6 @@ class CONTENT_EXPORT ServiceWorkerVersion
       base::OnceCallback<void(blink::ServiceWorkerStatusCode)>;
   using SimpleEventCallback =
       base::OnceCallback<void(blink::mojom::ServiceWorkerEventStatus)>;
-  using PushEventCallback =
-      base::OnceCallback<void(blink::mojom::ServiceWorkerEventStatus,
-                              const std::optional<std::vector<GURL>>&)>;
   using FetchHandlerExistence = blink::mojom::FetchHandlerExistence;
   using FetchHandlerType = blink::mojom::ServiceWorkerFetchHandlerType;
   using FetchHandlerBypassOption =
@@ -440,10 +437,6 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // Simple event means those events expecting a response with only a status
   // code and the dispatch time. See service_worker.mojom.
   SimpleEventCallback CreateSimpleEventCallback(int request_id);
-
-  // Creates a callback for handling the completion of push events dispatched
-  // through blink::mojom::ServiceWorker as finished for the |request_id|.
-  PushEventCallback CreatePushEventCallback(int request_id);
 
   // This must be called when is_endpoint_ready() returns true, which is after
   // InitializeGlobalScope() is called.
@@ -805,8 +798,6 @@ class CONTENT_EXPORT ServiceWorkerVersion
     return synthetic_response_head_;
   }
 
-  void OnPaymentHandlerDisconnect();
-
   struct RouterRulesForDevTools {
     std::optional<std::string> legacy_rules;
     std::vector<ServiceWorkerRouterRule> typed_rules;
@@ -983,9 +974,7 @@ class CONTENT_EXPORT ServiceWorkerVersion
   void OnStarting() override;
   void OnStartWorkerMessageSent() override;
   void OnStarted(blink::mojom::ServiceWorkerStartStatus status,
-                 FetchHandlerType new_fetch_handler_type,
-                 bool new_has_hid_event_handlers,
-                 bool new_has_usb_event_handlers) override;
+                 FetchHandlerType new_fetch_handler_type) override;
   void OnStopping() override;
   void OnStopped(blink::EmbeddedWorkerStatus old_status) override;
   void OnDetached(blink::EmbeddedWorkerStatus old_status) override;
@@ -1024,9 +1013,6 @@ class CONTENT_EXPORT ServiceWorkerVersion
   void GetClientInternal(const std::string& client_uuid,
                          GetClientCallback callback);
   void OpenNewTab(const GURL& url, OpenNewTabCallback callback) override;
-  void OpenPaymentHandlerWindow(
-      const GURL& url,
-      OpenPaymentHandlerWindowCallback callback) override;
   void PostMessageToClient(const std::string& client_uuid,
                            blink::TransferableMessage message) override;
   void FocusClient(const std::string& client_uuid,
@@ -1079,14 +1065,6 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // create a callback for a given |request_id|.
   void OnSimpleEventFinished(int request_id,
                              blink::mojom::ServiceWorkerEventStatus status);
-
-  // Callback function for push events dispatched through mojo interface
-  // blink::mojom::ServiceWorker.
-  void OnPushEventFinished(
-      int request_id,
-      blink::mojom::ServiceWorkerEventStatus status,
-      const std::optional<std::vector<GURL>>& requested_urls);
-
   // The timeout timer periodically calls OnTimeoutTimer, which stops the worker
   // if it is excessively idle or unresponsive to ping.
   void StartTimeoutTimer();
@@ -1148,30 +1126,9 @@ class CONTENT_EXPORT ServiceWorkerVersion
                                  GetClientCallback callback,
                                  bool success);
 
-  // Checks if there is an active and pending PAYMENT_REQUEST event
-  // for the current service worker version.
-  bool HasPendingPaymentRequestEvent();
-
   // Checks if there is an active and pending event that allows the worker to
   // open a new window or focus an existing one.
   bool HasPendingWindowInteractionEvent();
-
-  void DidShowPaymentHandlerWindow(
-      const GURL& url,
-      const blink::StorageKey& key,
-      const base::WeakPtr<ServiceWorkerContextCore>& context,
-      blink::mojom::ServiceWorkerHost::OpenPaymentHandlerWindowCallback
-          callback,
-      bool success,
-      int render_process_id,
-      int render_frame_id);
-
-  // Called when the payment handler timeout timer fires.
-  void OnPaymentHandlerTimeout();
-
-  // Disconnects the payment handler and records UMA.
-  // |is_timeout| indicates whether the disconnect was due to a timeout.
-  void DisconnectPaymentHandler(bool is_timeout);
 
   const int64_t version_id_;
   const int64_t registration_id_;
@@ -1390,13 +1347,6 @@ class CONTENT_EXPORT ServiceWorkerVersion
   bool stop_when_devtools_detached_ = false;
 
   bool is_stopping_warmed_up_worker_ = false;
-
-  bool payment_handler_connected_ = false;
-
-  // Timer for payment handler timeout. When payment_handler_connected_ is set
-  // to true, this timer starts. If it fires before OnPaymentHandlerDisconnect()
-  // is called, the payment handler connection is considered timed out.
-  base::OneShotTimer payment_handler_timeout_timer_;
 
   // This is the set of features that were used up until installation of this
   // version completed, or used during the lifetime of |this|.

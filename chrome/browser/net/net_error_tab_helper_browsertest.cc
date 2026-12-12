@@ -57,9 +57,6 @@ class NetErrorTabHelperTest : public InProcessBrowserTest {
   void SetUp() override { InProcessBrowserTest::SetUp(); }
 
   void SetUpOnMainThread() override {
-    chrome_browser_net::NetErrorTabHelper::set_state_for_testing(
-        chrome_browser_net::NetErrorTabHelper::TESTING_DEFAULT);
-
     host_resolver()->AddRule("mock.http", "127.0.0.1");
     ASSERT_TRUE(embedded_test_server()->Start());
 
@@ -250,13 +247,7 @@ IN_PROC_BROWSER_TEST_F(NetErrorTabHelperWithFencedFrameTest,
   EvalJsResult result =
       EvalJs(inner_fenced_frame_rfh, kSearchingForDiagnosisScript);
   ASSERT_TRUE(result.is_ok());
-#if BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS has its own diagnostics extension, which doesn't rely on a
-  // browser-initiated dialog.
-  EXPECT_EQ("FOUND", result.ExtractString());
-#else
   EXPECT_EQ("NOT FOUND", result.ExtractString());
-#endif
 }
 
 }  // namespace content

@@ -16,7 +16,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/bad_message.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
-#include "chrome/browser/glic/host/guest_util.h"
 #include "chrome/browser/media/capture_access_handler_base.h"
 #include "chrome/browser/media/webrtc/capture_policy_utils.h"
 #include "chrome/browser/media/webrtc/desktop_capture_devices_util.h"
@@ -29,7 +28,6 @@
 #include "chrome/common/pref_names.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/desktop_media_id.h"
@@ -47,18 +45,10 @@
 #include "chrome/browser/ui/views/frame/browser_widget.h"
 #endif  // defined(TOOLKIT_VIEWS)
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/chromeos/policy/dlp/dlp_content_manager.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/media/webrtc/system_media_capture_permissions_mac.h"
 #endif  // BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/user_interaction_observer.h"
-#endif
-
 
 namespace {
 using ::blink::mojom::MediaStreamRequestResult;
@@ -87,12 +77,6 @@ std::u16string GetApplicationTitle(WebContents* web_contents) {
   return url_identity.name;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-
-bool IsGlicWebUI(const WebContents* web_contents) {
-  return glic::IsGlicWebUI(web_contents);
-}
-
 // If bypassing the media selection dialog is allowed for this request, this
 // returns the `DesktopMediaId` to use. Returns a null ID otherwise.
 DesktopMediaID GetMediaForSelectionDialogBypass(
@@ -106,34 +90,18 @@ DesktopMediaID GetMediaForSelectionDialogBypass(
   }
 
   const GURL& origin_url = web_contents->GetLastCommittedURL();
-  // Special behavior for chrome://glic: skip tab capture dialog.
-  if (request.video_type ==
-          blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE_THIS_TAB &&
-      IsGlicWebUI(web_contents)) {
-    DesktopMediaID media_id(
-        DesktopMediaID::TYPE_WEB_CONTENTS, DesktopMediaID::kNullId,
-        WebContentsMediaCaptureId(
-            web_contents->GetPrimaryMainFrame()
-                ->GetProcess()
-                ->GetDeprecatedID(),
-            web_contents->GetPrimaryMainFrame()->GetRoutingID()));
-    media_id.audio_share =
-        request.audio_type != blink::mojom::MediaStreamType::NO_SERVICE;
-    return media_id;
-  } else if (request.video_type == blink::mojom::MediaStreamType::NO_SERVICE &&
-             request.audio_type != blink::mojom::MediaStreamType::NO_SERVICE &&
-             !request.exclude_system_audio &&
-             content_settings.GetContentSetting(
-                 origin_url, origin_url,
-                 ContentSettingsType::DISPLAY_MEDIA_SYSTEM_AUDIO) ==
-                 ContentSetting::CONTENT_SETTING_ALLOW) {
+  if (request.video_type == blink::mojom::MediaStreamType::NO_SERVICE &&
+      request.audio_type != blink::mojom::MediaStreamType::NO_SERVICE &&
+      !request.exclude_system_audio &&
+      content_settings.GetContentSetting(
+          origin_url, origin_url,
+          ContentSettingsType::DISPLAY_MEDIA_SYSTEM_AUDIO) ==
+          ContentSetting::CONTENT_SETTING_ALLOW) {
     return DesktopMediaID(DesktopMediaID::TYPE_SCREEN, DesktopMediaID::kNullId,
                           /*audio_share=*/true);
   }
   return DesktopMediaID();
 }
-
-#endif
 
 }  // namespace
 
@@ -203,23 +171,6 @@ void DisplayMediaAccessHandler::HandleRequest(
     return;
   }
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  // SafeBrowsing Delayed Warnings experiment can delay some SafeBrowsing
-  // warnings until user interaction. If the current page has a delayed warning,
-  // it'll have a user interaction observer attached. Show the warning
-  // immediately in that case.
-  safe_browsing::SafeBrowsingUserInteractionObserver* observer =
-      safe_browsing::SafeBrowsingUserInteractionObserver::FromWebContents(
-          web_contents);
-  if (observer) {
-    std::move(callback).Run(blink::mojom::StreamDevicesSet(),
-                            MediaStreamRequestResult::SAFE_BROWSING_OBSERVER,
-                            /*ui=*/nullptr);
-    observer->OnDesktopCaptureRequest();
-    return;
-  }
-#endif
-
 #if BUILDFLAG(IS_MAC)
   // Do not allow picker UI to be shown on a page that isn't in the foreground
   // in Mac, because the UI implementation in Mac pops a window over any content
@@ -284,8 +235,6 @@ void DisplayMediaAccessHandler::HandleRequest(
     }
   }
 
-  // Screen capture is not supported on Android.
-#if !BUILDFLAG(IS_ANDROID)
   HostContentSettingsMap* content_settings =
       HostContentSettingsMapFactory::GetForProfile(
           web_contents->GetBrowserContext());
@@ -297,7 +246,6 @@ void DisplayMediaAccessHandler::HandleRequest(
                                std::move(callback));
     return;
   }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   // Except for the case when DISPLAY_MEDIA_SYSTEM_AUDIO is allowed, all
   // requests should contain video stream.
@@ -604,17 +552,6 @@ void DisplayMediaAccessHandler::ProcessQueuedPickerRequest(
       base::FeatureList::IsEnabled(
           blink::features::kGetDisplayMediaAudioSelection) &&
       pending_request.request.audio_selection_preferred;
-#if BUILDFLAG(IS_ANDROID)
-  picker_params.capture_this_tab =
-      pending_request.request.video_type ==
-      blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE_THIS_TAB;
-  picker_params.exclude_self_browser_surface =
-      pending_request.request.exclude_self_browser_surface;
-  picker_params.exclude_monitor_type_surfaces =
-      pending_request.request.exclude_monitor_type_surfaces;
-  picker_params.allowed_capture_level = capture_level;
-  picker_params.includable_web_contents_filter = includable_web_contents_filter;
-#endif
 
   pending_request.picker->Show(picker_params, std::move(source_lists),
                                std::move(done_callback));
@@ -789,38 +726,9 @@ void DisplayMediaAccessHandler::OnDisplaySurfaceSelected(
   }
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Check Data Leak Prevention restrictions on Chrome.
-  // base::Unretained(this) is safe because DisplayMediaAccessHandler is owned
-  // by MediaCaptureDevicesDispatcher, which is a lazy singleton which is
-  // destroyed when the browser process terminates.
-  policy::DlpContentManager::Get()->CheckScreenShareRestriction(
-      media_id, GetApplicationTitle(web_contents.get()),
-      base::BindOnce(&DisplayMediaAccessHandler::OnDlpRestrictionChecked,
-                     base::Unretained(this), web_contents, media_id));
-#else   // BUILDFLAG(IS_CHROMEOS)
-  AcceptRequest(web_contents.get(), media_id);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-void DisplayMediaAccessHandler::OnDlpRestrictionChecked(
-    base::WeakPtr<WebContents> web_contents,
-    const DesktopMediaID& media_id,
-    bool is_dlp_allowed) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-
-  if (!web_contents) {
-    return;
-  }
-
-  if (!is_dlp_allowed) {
-    RejectRequest(web_contents.get(),
-                  MediaStreamRequestResult::DLP_PERMISSION_DENIED);
-  }
   AcceptRequest(web_contents.get(), media_id);
 }
-#endif  // BUILDFLAG(IS_CHROMEOS)
+
 
 void DisplayMediaAccessHandler::DeletePendingAccessRequest(
     int render_process_id,

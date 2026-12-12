@@ -40,33 +40,17 @@
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
+#include "phantom/phantom_version.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/webui_util.h"
 #include "v8/include/v8-version-string.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#include "base/android/apk_info.h"
-#include "chrome/browser/ui/android/android_about_app_info.h"
-#else
 #include "chrome/browser/ui/webui/theme_source.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "build/util/LASTCHANGE_commit_position.h"
-#include "chrome/browser/ui/webui/version/version_handler_chromeos.h"
-#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#include "chrome/browser/ui/webui/version/version_handler_win.h"
-#include "chrome/browser/ui/webui/version/version_util_win.h"
 #endif
 
 using content::WebUIDataSource;
@@ -97,17 +81,7 @@ void CreateAndAddVersionUIDataSource(Profile* profile) {
       {version_ui::kVariationsSourceName,
        IDS_VERSION_UI_VARIATIONS_SOURCE_NAME},
       {version_ui::kVariationsSeedName, IDS_VERSION_UI_VARIATIONS_SEED_NAME},
-#if BUILDFLAG(IS_CHROMEOS)
-      {version_ui::kARC, IDS_ARC_LABEL},
-      {version_ui::kPlatform, IDS_PLATFORM_LABEL},
-      {version_ui::kCustomizationId, IDS_VERSION_UI_CUSTOMIZATION_ID},
-      {version_ui::kFirmwareVersion, IDS_VERSION_UI_FIRMWARE_VERSION},
-#else
       {version_ui::kOSName, IDS_VERSION_UI_OS},
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_ANDROID)
-      {version_ui::kGmsName, IDS_VERSION_UI_GMS},
-#endif  // BUILDFLAG(IS_ANDROID)
   };
   html_source->AddLocalizedStrings(kStrings);
 
@@ -116,12 +90,6 @@ void CreateAndAddVersionUIDataSource(Profile* profile) {
   html_source->AddResourcePaths(kVersionUiResources);
   html_source->SetDefaultResource(IDR_VERSION_UI_ABOUT_VERSION_HTML);
   html_source->UseStringsJs();
-
-#if BUILDFLAG(IS_ANDROID)
-  html_source->AddResourcePath("images/product_logo.png", IDR_PRODUCT_LOGO);
-  html_source->AddResourcePath("images/product_logo_white.png",
-                               IDR_PRODUCT_LOGO_WHITE);
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 std::string GetProductModifier() {
@@ -138,13 +106,7 @@ std::string GetProductModifier() {
 }
 
 std::string_view GetVersionInformationalSuffix() {
-#if BUILDFLAG(IS_CHROMEOS) && CHROMIUM_COMMIT_POSITION_IS_MAIN
-  // Adds the revision number as a suffix to the version number if the chrome
-  // is built from the main branch.
-  return "-r" CHROMIUM_COMMIT_POSITION_NUMBER;
-#else
   return "";
-#endif
 }
 
 }  // namespace
@@ -153,18 +115,10 @@ VersionUI::VersionUI(content::WebUI* web_ui)
     : content::WebUIController(web_ui) {
   Profile* profile = Profile::FromWebUI(web_ui);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  web_ui->AddMessageHandler(std::make_unique<VersionHandlerChromeOS>());
-#elif BUILDFLAG(IS_WIN)
-  web_ui->AddMessageHandler(std::make_unique<VersionHandlerWindows>());
-#else
   web_ui->AddMessageHandler(std::make_unique<VersionHandler>());
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
   // Set up the chrome://theme/ source.
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
-#endif
 
   CreateAndAddVersionUIDataSource(profile);
 }
@@ -173,16 +127,6 @@ VersionUI::~VersionUI() = default;
 
 // static
 int VersionUI::VersionProcessorVariation() {
-#if BUILDFLAG(IS_ANDROID)
-  // When building for Android, "unused" strings are removed. However, binaries
-  // of both bitnesses are stripped of strings based on string analysis of one
-  // bitness. Search the code for "generate_resource_allowlist" for more
-  // information. Therefore, make sure both the IDS_VERSION_UI_32BIT and
-  // IDS_VERSION_UI_64BIT strings are marked as always used so that they’re
-  // never stripped. https://crbug.com/40145503
-  IDS_VERSION_UI_32BIT;
-  IDS_VERSION_UI_64BIT;
-#endif  // BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_MAC)
   switch (base::mac::GetCPUType()) {
     case base::mac::CPUType::kIntel:
@@ -192,23 +136,6 @@ int VersionUI::VersionProcessorVariation() {
     case base::mac::CPUType::kArm:
       return IDS_VERSION_UI_64BIT_ARM;
   }
-#elif BUILDFLAG(IS_WIN)
-#if defined(ARCH_CPU_ARM64)
-  return IDS_VERSION_UI_64BIT_ARM;
-#else
-  bool emulated = base::win::OSInfo::IsRunningEmulatedOnArm64();
-#if defined(ARCH_CPU_X86)
-  if (emulated) {
-    return IDS_VERSION_UI_32BIT_TRANSLATED_INTEL;
-  }
-  return IDS_VERSION_UI_32BIT;
-#else   // defined(ARCH_CPU_X86)
-  if (emulated) {
-    return IDS_VERSION_UI_64BIT_TRANSLATED_INTEL;
-  }
-  return IDS_VERSION_UI_64BIT;
-#endif  // defined(ARCH_CPU_X86)
-#endif  // defined(ARCH_CPU_ARM64)
 #elif BUILDFLAG(IS_LINUX)
 #if defined(ARCH_CPU_X86_64)
   return IDS_VERSION_UI_64BIT_INTEL;
@@ -254,6 +181,11 @@ void VersionUI::AddVersionDetailStrings(content::WebUIDataSource* html_source) {
 
   html_source->AddString(version_ui::kVersionModifier, GetProductModifier());
 
+  // Phantom Browser version from phantom/VERSION, listed in its own row below
+  // the Chromium version row; the Chromium version strings above stay as is.
+  html_source->AddString("phantom_label", "Phantom");
+  html_source->AddString("phantom_version", PHANTOM_VERSION_STRING);
+
   html_source->AddString(version_ui::kJSEngine, "V8");
   html_source->AddString(version_ui::kJSVersion, V8_VERSION_STRING);
   html_source->AddString(
@@ -272,32 +204,10 @@ void VersionUI::AddVersionDetailStrings(content::WebUIDataSource* html_source) {
 
 #if BUILDFLAG(IS_MAC)
   html_source->AddString(version_ui::kOSType, base::mac::GetOSDisplayName());
-#elif !BUILDFLAG(IS_CHROMEOS)
+#else
   html_source->AddString(version_ui::kOSType, version_info::GetOSType());
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_ANDROID)
-  std::string os_info = AndroidAboutAppInfo::GetOsInfo();
-  os_info +=
-      "; " + base::NumberToString(base::android::android_info::sdk_int());
-  std::string code_name(base::android::android_info::codename());
-  os_info += "; " + code_name;
-  html_source->AddString(version_ui::kOSVersion, os_info);
-  html_source->AddString(
-      version_ui::kTargetSdkVersion,
-      base::NumberToString(base::android::apk_info::target_sdk_version()));
-  html_source->AddString(version_ui::kGmsVersion,
-                         AndroidAboutAppInfo::GetGmsInfo());
-  html_source->AddString(version_ui::kVersionCode,
-                         base::android::apk_info::package_version_code());
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_WIN)
-  html_source->AddString(
-      version_ui::kCommandLine,
-      base::AsString16(
-          base::CommandLine::ForCurrentProcess()->GetCommandLineString()));
-#else
   std::string command_line;
   using ArgvList = std::vector<std::string>;
   const ArgvList& argv = base::CommandLine::ForCurrentProcess()->argv();
@@ -307,16 +217,10 @@ void VersionUI::AddVersionDetailStrings(content::WebUIDataSource* html_source) {
   // TODO(viettrungluu): |command_line| could really have any encoding, whereas
   // below we assumes it's UTF-8.
   html_source->AddString(version_ui::kCommandLine, command_line);
-#endif
 
 #if BUILDFLAG(IS_MAC)
   html_source->AddString("linker", CHROMIUM_LINKER_NAME);
 #endif  // BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_WIN)
-  html_source->AddString(version_ui::kUpdateCohortName,
-                         version_utils::win::GetCohortVersionInfo());
-#endif  // BUILDFLAG(IS_WIN)
 
   auto* variations_service = g_browser_process->variations_service();
   html_source->AddString(version_ui::kVariationsSource,
@@ -335,7 +239,6 @@ void VersionUI::AddVersionDetailStrings(content::WebUIDataSource* html_source) {
                          version_info::GetSanitizerList());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // static
 std::u16string VersionUI::GetAnnotatedVersionStringForUi() {
   return l10n_util::GetStringFUTF16(
@@ -348,4 +251,3 @@ std::u16string VersionUI::GetAnnotatedVersionStringForUi() {
       base::UTF8ToUTF16(GetProductModifier()),
       l10n_util::GetStringUTF16(VersionUI::VersionProcessorVariation()));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)

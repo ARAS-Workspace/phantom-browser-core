@@ -26,14 +26,6 @@
 #include "extensions/common/extension_features.h"
 #endif
 
-// A TabStripModelDelegate for simulating web apps.
-class WebAppTabStripModelDelegate : public TestTabStripModelDelegate {
- public:
-  bool IsForWebApp() override { return true; }
-
-  bool SupportsReadLater() override { return false; }
-};
-
 // A TabMenuModelDelegate that simulates no other browser windows being open.
 class TabMenuModelTestDelegate : public TabMenuModelDelegate {
  public:
@@ -61,113 +53,6 @@ class TabMenuModelTest : public MenuModelTest, public ::testing::Test {
   TestingProfile profile_;
   TabMenuModelTestDelegate menu_model_delegate_;
 };
-
-TEST_F(TabMenuModelTest, TabbedWebApp) {
-  // Create a tabbed web app window without home tab.
-  WebAppTabStripModelDelegate delegate;
-  TabStripModel tab_strip_model(&delegate, profile());
-
-  tab_strip_model.AppendWebContents(
-      content::WebContents::Create(
-          content::WebContents::CreateParams(profile())),
-      true);
-
-  TabMenuModel model(&delegate_, &menu_model_delegate(), &tab_strip_model, 0);
-
-  // When adding/removing a menu item, either update this count and add it to
-  // the list below or disable it for tabbed web apps.
-  EXPECT_EQ(model.GetItemCount(), 7u);
-
-  EXPECT_TRUE(
-      model.GetIndexOfCommandId(TabStripModel::CommandCopyURL).has_value());
-  EXPECT_TRUE(
-      model.GetIndexOfCommandId(TabStripModel::CommandReload).has_value());
-  EXPECT_TRUE(
-      model.GetIndexOfCommandId(TabStripModel::CommandGoBack).has_value());
-  EXPECT_TRUE(
-      model.GetIndexOfCommandId(TabStripModel::CommandMoveTabsToNewWindow)
-          .has_value());
-
-  EXPECT_EQ(model.GetTypeAt(4), ui::MenuModel::TYPE_SEPARATOR);
-
-  EXPECT_TRUE(
-      model.GetIndexOfCommandId(TabStripModel::CommandCloseTab).has_value());
-  EXPECT_TRUE(model.GetIndexOfCommandId(TabStripModel::CommandCloseOtherTabs)
-                  .has_value());
-}
-
-TEST_F(TabMenuModelTest, TabbedWebAppHomeTab) {
-  WebAppTabStripModelDelegate delegate;
-  TabStripModel tab_strip_model(&delegate, profile());
-  tab_strip_model.AppendWebContents(
-      content::WebContents::Create(
-          content::WebContents::CreateParams(profile())),
-      true);
-
-  // Pin the first tab so we get the pinned home tab menu.
-  tab_strip_model.SetTabPinned(0, true);
-
-  TabMenuModel home_tab_model(&delegate_, &menu_model_delegate(),
-                              &tab_strip_model, 0);
-
-  // When adding/removing a menu item, either update this count and add it to
-  // the list below or disable it for tabbed web apps.
-  EXPECT_EQ(home_tab_model.GetItemCount(), 5u);
-
-  EXPECT_TRUE(home_tab_model.GetIndexOfCommandId(TabStripModel::CommandCopyURL)
-                  .has_value());
-  EXPECT_TRUE(home_tab_model.GetIndexOfCommandId(TabStripModel::CommandReload)
-                  .has_value());
-  EXPECT_TRUE(home_tab_model.GetIndexOfCommandId(TabStripModel::CommandGoBack)
-                  .has_value());
-
-  EXPECT_EQ(home_tab_model.GetTypeAt(3), ui::MenuModel::TYPE_SEPARATOR);
-
-  EXPECT_TRUE(
-      home_tab_model.GetIndexOfCommandId(TabStripModel::CommandCloseAllTabs)
-          .has_value());
-
-  tab_strip_model.AppendWebContents(
-      content::WebContents::Create(
-          content::WebContents::CreateParams(profile())),
-      true);
-  EXPECT_EQ(tab_strip_model.count(), 2);
-  EXPECT_FALSE(tab_strip_model.IsTabSelected(0));
-  EXPECT_TRUE(tab_strip_model.IsTabSelected(1));
-
-  TabMenuModel regular_tab_model(&delegate_, &menu_model_delegate(),
-                                 &tab_strip_model, 1);
-
-  // When adding/removing a menu item, either update this count and add it to
-  // the list below or disable it for tabbed web apps.
-  EXPECT_EQ(regular_tab_model.GetItemCount(), 8u);
-
-  EXPECT_TRUE(
-      regular_tab_model.GetIndexOfCommandId(TabStripModel::CommandCopyURL)
-          .has_value());
-  EXPECT_TRUE(
-      regular_tab_model.GetIndexOfCommandId(TabStripModel::CommandReload)
-          .has_value());
-  EXPECT_TRUE(
-      regular_tab_model.GetIndexOfCommandId(TabStripModel::CommandGoBack)
-          .has_value());
-  EXPECT_TRUE(
-      regular_tab_model
-          .GetIndexOfCommandId(TabStripModel::CommandMoveTabsToNewWindow)
-          .has_value());
-
-  EXPECT_EQ(regular_tab_model.GetTypeAt(4), ui::MenuModel::TYPE_SEPARATOR);
-
-  EXPECT_TRUE(
-      regular_tab_model.GetIndexOfCommandId(TabStripModel::CommandCloseTab)
-          .has_value());
-  EXPECT_TRUE(regular_tab_model
-                  .GetIndexOfCommandId(TabStripModel::CommandCloseOtherTabs)
-                  .has_value());
-  EXPECT_TRUE(
-      regular_tab_model.GetIndexOfCommandId(TabStripModel::CommandCloseAllTabs)
-          .has_value());
-}
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 TEST_F(TabMenuModelTest, ExtensionItems) {
@@ -220,14 +105,7 @@ TEST_F(TabMenuModelTest, ExtensionItems) {
   // Verify that the menu model successfully populated items (standard +
   // extension).
   size_t count = model.GetItemCount();
-#if BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS, ContextMenuMatcher does not add a separator before the first
-  // extension item. See:
-  // https://source.chromium.org/chromium/chromium/src/+/main:chrome/browser/extensions/context_menu_matcher.cc;l=87-97;drc=8b9a95f24181fb0d3975b1760045e0d1ed38c159
-  EXPECT_EQ(count, baseline_count + 1);  // Adds 1 item (no separator).
-#else
   EXPECT_EQ(count, baseline_count + 2);  // Adds 1 separator and 1 item.
-#endif
 
   // Find the index of the extension item by searching for an extension custom
   // command ID.

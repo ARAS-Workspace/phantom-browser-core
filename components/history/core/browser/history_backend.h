@@ -28,7 +28,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "components/favicon/core/favicon_backend_delegate.h"
 #include "components/favicon/core/favicon_database.h"
 #include "components/favicon_base/favicon_usage_data.h"
@@ -238,12 +237,6 @@ class HistoryBackend : public base::RefCountedThreadSafe<HistoryBackend>,
   // the refs owned by the delegate and any pending transaction, so it will
   // actually be deleted.
   void Closing();
-
-#if BUILDFLAG(IS_IOS)
-  // Persists any in-flight state, without actually shutting down the history
-  // system. This is intended for use when the application is backgrounded.
-  void PersistState();
-#endif
 
   void ClearCachedDataForContextID(ContextID context_id);
 

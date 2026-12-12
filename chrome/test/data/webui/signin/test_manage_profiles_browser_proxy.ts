@@ -23,7 +23,6 @@ export class TestManageProfilesBrowserProxy extends TestBrowserProxy implements
       'removeProfile',
       'getProfileStatistics',
       'closeProfileStatistics',
-      'selectNewAccount',
       'continueWithoutAccount',
       'setProfileName',
       'recordSignInPromoImpression',
@@ -32,7 +31,6 @@ export class TestManageProfilesBrowserProxy extends TestBrowserProxy implements
       'confirmProfileSwitch',
       'cancelProfileSwitch',
       'updateProfileOrder',
-      'onLearnMoreClicked',
     ]);
 
     this.profileThemeInfo = {
@@ -114,10 +112,6 @@ export class TestManageProfilesBrowserProxy extends TestBrowserProxy implements
     this.methodCalled('closeProfileStatistics');
   }
 
-  selectNewAccount(profileColor: number|null) {
-    this.methodCalled('selectNewAccount', [profileColor]);
-  }
-
   continueWithoutAccount(profileColor: number) {
     this.methodCalled('continueWithoutAccount', [profileColor]);
   }
@@ -174,7 +168,4 @@ export class TestManageProfilesBrowserProxy extends TestBrowserProxy implements
     this.methodCalled('updateProfileOrder', [fromIndex, toIndex]);
   }
 
-  onLearnMoreClicked(): void {
-    this.methodCalled('onLearnMoreClicked');
-  }
 }

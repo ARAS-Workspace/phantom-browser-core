@@ -34,15 +34,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/multiprocess_func_list.h"
 
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 #include "mojo/public/cpp/platform/named_platform_channel.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/win/access_token.h"
-#endif
 
 namespace mojo {
 namespace {
@@ -50,30 +42,22 @@ namespace {
 enum class InvitationType {
   kNormal,
   kIsolated,
-#if BUILDFLAG(IS_WIN)
-  // For now, the concept of an elevated process is only meaningful on Windows.
-  kElevated,
-#endif
 };
 
 enum class TransportType {
   kChannel,
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
   // Fuchsia has no named pipe support.
   kChannelServer,
   // Test the scenario of calling SendIsolated without providing remote process
   // handle.
   kChannelServerWithoutHandle,
-#endif
 };
 
 // Switches and values to tell clients of parameterized test runs what mode they
 // should be testing against.
 const char kTransportTypeSwitch[] = "test-transport-type";
 const char kTransportTypeChannel[] = "channel";
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 const char kTransportTypeChannelServer[] = "channel-server";
-#endif
 
 // TODO(crbug.com/40900578): Flaky on Tsan.
 #if defined(THREAD_SANITIZER)
@@ -112,28 +96,21 @@ class MAYBE_InvitationCppTest
                                        kTransportTypeChannel);
         channel.emplace();
         channel->PrepareToPassRemoteEndpoint(&launch_options, &command_line);
-#if BUILDFLAG(IS_WIN)
-        launch_options.start_hidden = true;
-#endif
         channel_endpoint = channel->TakeLocalEndpoint();
         break;
       }
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
       case TransportType::kChannelServer:
       case TransportType::kChannelServerWithoutHandle: {
         command_line.AppendSwitchASCII(kTransportTypeSwitch,
                                        kTransportTypeChannelServer);
         NamedPlatformChannel::Options named_channel_options;
-#if !BUILDFLAG(IS_WIN)
         CHECK(base::PathService::Get(base::DIR_TEMP,
                                      &named_channel_options.socket_dir));
-#endif
         NamedPlatformChannel named_channel(named_channel_options);
         named_channel.PassServerNameOnCommandLine(&command_line);
         server_endpoint = named_channel.TakeServerEndpoint();
         break;
       }
-#endif  //  !BUILDFLAG(IS_FUCHSIA)
     }
 
     std::string enable_features;
@@ -160,20 +137,6 @@ class MAYBE_InvitationCppTest
       }
     }
 
-#if BUILDFLAG(IS_WIN)
-    if (invitation_type == InvitationType::kElevated) {
-      // We can't elevate the child process because of UAC, so instead we just
-      // lower the integrity level on the IO thread, so that OpenProcess() will
-      // fail with access denied error on the server side, forcing the client
-      // to be responsible for handle duplication. This trick works regardless
-      // of whether the current process is elevated.
-      core::GetIOTaskRunner()->PostTask(
-          FROM_HERE, base::BindOnce(&LowerCurrentThreadIntegrityLevel));
-
-      invitation.set_extra_flags(MOJO_SEND_INVITATION_FLAG_ELEVATED);
-    }
-#endif
-
     switch (transport_type) {
       case TransportType::kChannel:
         DCHECK(channel_endpoint.is_valid());
@@ -188,7 +151,6 @@ class MAYBE_InvitationCppTest
               std::move(channel_endpoint), {}, child_process_.Handle());
         }
         break;
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
       case TransportType::kChannelServer:
         DCHECK(server_endpoint.is_valid());
         if (invitation_type != InvitationType::kIsolated) {
@@ -218,7 +180,6 @@ class MAYBE_InvitationCppTest
               OutgoingInvitation::SendIsolated(std::move(server_endpoint), {});
         }
         break;
-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     }
   }
 
@@ -247,21 +208,6 @@ class MAYBE_InvitationCppTest
     return std::string(payload.begin(), payload.end());
   }
 
-#if BUILDFLAG(IS_WIN)
-  static void LowerCurrentThreadIntegrityLevel() {
-    auto restricted_access_token = base::win::AccessToken::FromCurrentProcess(
-        /* impersonation= */ true, TOKEN_ALL_ACCESS);
-    PCHECK(restricted_access_token);
-    CHECK(restricted_access_token->IsImpersonation());
-    CHECK_GT(restricted_access_token->IntegrityLevel(),
-             static_cast<DWORD>(SECURITY_MANDATORY_UNTRUSTED_RID))
-        << "Current integrity level must be higher than UNTRUSTED.";
-    PCHECK(restricted_access_token->SetIntegrityLevel(
-        SECURITY_MANDATORY_UNTRUSTED_RID));
-    PCHECK(ImpersonateLoggedOnUser(restricted_access_token->get()));
-  }
-#endif
-
  private:
   base::test::TaskEnvironment task_environment_;
   base::Process child_process_;
@@ -274,14 +220,12 @@ class TestClientBase : public MAYBE_InvitationCppTest {
 
   static PlatformChannelEndpoint RecoverEndpointFromCommandLine() {
     const auto& command_line = *base::CommandLine::ForCurrentProcess();
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     std::string transport_type_string =
         command_line.GetSwitchValueASCII(kTransportTypeSwitch);
     CHECK(!transport_type_string.empty());
     if (transport_type_string != kTransportTypeChannel) {
       return NamedPlatformChannel::ConnectToServer(command_line);
     }
-#endif
     return PlatformChannel::RecoverPassedEndpointFromCommandLine(command_line);
   }
 
@@ -336,22 +280,6 @@ DEFINE_TEST_CLIENT(CppSendIsolatedClient) {
   CHECK_EQ(kTestMessage1, ReadMessage(pipe));
 }
 
-#if BUILDFLAG(IS_WIN)
-TEST_P(MAYBE_InvitationCppTest, SendElevated) {
-  ScopedMessagePipeHandle pipe;
-  LaunchChildTestClient("CppSendElevatedClient", base::span_from_ref(pipe),
-                        InvitationType::kElevated, GetParam());
-  WriteMessage(pipe, kTestMessage1);
-  WaitForChildExit();
-}
-
-DEFINE_TEST_CLIENT(CppSendElevatedClient) {
-  auto invitation = AcceptInvitation(MOJO_ACCEPT_INVITATION_FLAG_ELEVATED);
-  auto pipe = invitation.ExtractMessagePipe(0);
-  CHECK_EQ(kTestMessage1, ReadMessage(pipe));
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 TEST_P(MAYBE_InvitationCppTest, SendWithMultiplePipes) {
   ScopedMessagePipeHandle pipes[2];
   LaunchChildTestClient("CppSendWithMultiplePipesClient", pipes,
@@ -391,13 +319,7 @@ TEST(MAYBE_InvitationCppTest_NoParam, SendIsolatedInvitationWithDuplicateName) {
 const char kErrorMessage[] = "ur bad :{{";
 const char kDisconnectMessage[] = "go away plz";
 
-// Flakily times out on Android under ASAN.
-// crbug.com/1011494
-#if BUILDFLAG(IS_ANDROID) && defined(ADDRESS_SANITIZER)
-#define MAYBE_ProcessErrors DISABLED_ProcessErrors
-#else
 #define MAYBE_ProcessErrors ProcessErrors
-#endif
 
 TEST_P(MAYBE_InvitationCppTest, MAYBE_ProcessErrors) {
   ProcessErrorCallback actual_error_callback;
@@ -447,11 +369,9 @@ INSTANTIATE_TEST_SUITE_P(
     All,
     MAYBE_InvitationCppTest,
     testing::Values(TransportType::kChannel
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
                     ,
                     TransportType::kChannelServer,
                     TransportType::kChannelServerWithoutHandle
-#endif
                     ));
 
 }  // namespace

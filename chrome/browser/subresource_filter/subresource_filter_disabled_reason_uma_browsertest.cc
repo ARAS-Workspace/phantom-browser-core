@@ -9,10 +9,8 @@
 #include "chrome/browser/ui/browser.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/safe_browsing/core/browser/db/database_manager.h"
 #include "components/subresource_filter/content/browser/content_subresource_filter_web_contents_helper.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
-#include "components/subresource_filter/content/browser/subresource_filter_content_settings_manager.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/subresource_filter/core/common/common_features.h"
 #include "components/subresource_filter/core/mojom/subresource_filter.mojom.h"
@@ -30,7 +28,7 @@ const char kDisabledReasonHistogram[] =
 }  // namespace
 
 class SubresourceFilterDisabledReasonUmaBrowserTest
-    : public SubresourceFilterListInsertingBrowserTest {
+    : public SubresourceFilterBrowserTest {
  public:
   SubresourceFilterDisabledReasonUmaBrowserTest() {
     // Disable `kPrewarm` to prevent any pre-warm navigation from firing during
@@ -61,170 +59,6 @@ class SubresourceFilterDisabledReasonUmaBrowserTest
   base::test::ScopedFeatureList prewarm_feature_;
 };
 
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       ActivationEnabled) {
-  base::HistogramTester histogram_tester;
-  GURL url = GetURL("subresource_filter/frame_with_no_subresources.html");
-  ConfigureAsPhishingURL(url);
-
-  ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
-      "suffix-that-does-not-match-anything"));
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  // The disabled reason histogram should not be recorded when activation is
-  // enabled.
-  histogram_tester.ExpectTotalCount(kDisabledReasonHistogram, 0);
-}
-
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       NoMatchingConfiguration_UrlNotOnPhishingList) {
-  base::HistogramTester histogram_tester;
-  GURL url = GetURL("subresource_filter/frame_with_no_subresources.html");
-
-  Configuration config(mojom::ActivationLevel::kEnabled,
-                       ActivationScope::ACTIVATION_LIST,
-                       ActivationList::PHISHING_INTERSTITIAL);
-  ResetConfiguration(std::move(config));
-
-  ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
-      "suffix-that-does-not-match-anything"));
-
-  // Navigate to a URL not on the phishing list.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  histogram_tester.ExpectUniqueSample(
-      kDisabledReasonHistogram,
-      mojom::SubresourceFilterDisabledReason::kNoMatchingConfiguration, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       NoMatchingConfiguration_NewTabPage) {
-  base::HistogramTester histogram_tester;
-  GURL url = chrome::ChromeUINewTabPageURLAsGURL();
-  ConfigureAsPhishingURL(url);
-
-  ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
-      "suffix-that-does-not-match-anything"));
-
-  // Navigate to a new tab page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  histogram_tester.ExpectUniqueSample(
-      kDisabledReasonHistogram,
-      mojom::SubresourceFilterDisabledReason::kNoMatchingConfiguration, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       UrlNotHandledByNetworkStack_AboutBlankPage) {
-  base::HistogramTester histogram_tester;
-  GURL url = GURL(url::kAboutBlankURL);
-  ConfigureAsPhishingURL(url);
-
-  ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
-      "suffix-that-does-not-match-anything"));
-
-  // Navigate to about:blank
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  histogram_tester.ExpectUniqueSample(
-      kDisabledReasonHistogram,
-      mojom::SubresourceFilterDisabledReason::kUrlNotHandledByNetworkStack, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       DisabledByConfiguration) {
-  base::HistogramTester histogram_tester;
-  GURL url = GetURL("subresource_filter/frame_with_no_subresources.html");
-
-  Configuration config(mojom::ActivationLevel::kDisabled,
-                       ActivationScope::ALL_SITES);
-  ResetConfiguration(std::move(config));
-
-  ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
-      "suffix-that-does-not-match-anything"));
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  histogram_tester.ExpectUniqueSample(
-      kDisabledReasonHistogram,
-      mojom::SubresourceFilterDisabledReason::kDisabledByConfiguration, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       UrlAllowlisted) {
-  base::HistogramTester histogram_tester;
-  GURL url = GetURL("subresource_filter/frame_with_no_subresources.html");
-  ConfigureAsPhishingURL(url);
-
-  ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
-      "suffix-that-does-not-match-anything"));
-
-  // Allowlist the URL.
-  settings_manager()->AllowlistSite(url);
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  histogram_tester.ExpectUniqueSample(
-      kDisabledReasonHistogram,
-      mojom::SubresourceFilterDisabledReason::kUrlAllowlisted, 1);
-}
-
-// Verifies that kWarningMode is recorded when the filter is in warning-only
-// mode.
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       WarningMode) {
-  base::HistogramTester histogram_tester;
-  GURL url = GetURL("subresource_filter/frame_with_no_subresources.html");
-
-  ConfigureURLWithWarning(url,
-                          {safe_browsing::SubresourceFilterType::BETTER_ADS});
-  Configuration config = Configuration::MakePresetForLiveRunForBetterAds();
-  ResetConfiguration(std::move(config));
-
-  ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
-      "suffix-that-does-not-match-anything"));
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  histogram_tester.ExpectUniqueSample(
-      kDisabledReasonHistogram,
-      mojom::SubresourceFilterDisabledReason::kWarningMode, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       NavigationError) {
-  base::HistogramTester histogram_tester;
-  GURL url = GetURL("non-existent.html");
-  ConfigureAsPhishingURL(url);
-
-  ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
-      "suffix-that-does-not-match-anything"));
-
-  // Navigate to a URL that will result in an error.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  histogram_tester.ExpectUniqueSample(
-      kDisabledReasonHistogram,
-      mojom::SubresourceFilterDisabledReason::kNavigationError, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(SubresourceFilterDisabledReasonUmaBrowserTest,
-                       RulesetUnavailableOrCorrupt) {
-  base::HistogramTester histogram_tester;
-  GURL url = GetURL("subresource_filter/frame_with_no_subresources.html");
-  ConfigureAsPhishingURL(url);
-
-  // Don't set a ruleset, which simulates an unavailable ruleset.
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  // With an unavailable ruleset, the filter is disabled.
-  histogram_tester.ExpectUniqueSample(
-      kDisabledReasonHistogram,
-      mojom::SubresourceFilterDisabledReason::kRulesetUnavailableOrCorrupt, 1);
-}
-
 class SubresourceFilterDisabledReasonAdTaggingDisabledBrowserTest
     : public SubresourceFilterDisabledReasonUmaBrowserTest {
  public:
@@ -243,13 +77,6 @@ IN_PROC_BROWSER_TEST_F(
   base::HistogramTester histogram_tester;
   GURL url = GetURL("subresource_filter/frame_with_no_subresources.html");
 
-  // Null out the database manager. With no database manager, the activation
-  // computing throttle is created but never told to activate, so it never
-  // creates an AsyncDocumentSubresourceFilter. This is the scenario for
-  // kFilterNeverCreated.
-  auto* helper = subresource_filter::ContentSubresourceFilterWebContentsHelper::
-      FromWebContents(browser()->tab_strip_model()->GetActiveWebContents());
-  helper->SetDatabaseManagerForTesting(nullptr);
 
   ASSERT_NO_FATAL_FAILURE(SetRulesetToDisallowURLsWithPathSuffix(
       "suffix-that-does-not-match-anything"));

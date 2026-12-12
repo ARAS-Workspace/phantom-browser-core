@@ -18,25 +18,11 @@
 #include "build/build_config.h"
 #include "chrome/browser/bad_message.h"
 #include "chrome/browser/browser_process.h"
-#include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/webshare/mac/sharing_service_operation.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/webshare/win/share_operation.h"
-#include "ui/display/display.h"
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
-#include "chrome/browser/safe_browsing/v5_get_hash_protocol_manager_factory.h"
-#include "components/safe_browsing/content/common/file_type_policies.h"
-#include "components/safe_browsing/core/browser/db/database_manager.h"
-#include "components/safe_browsing/core/browser/db/v5_get_hash_protocol_manager.h"
 #endif
 
 // IsDangerousFilename() and IsDangerousMimeType() should be kept in sync with
@@ -48,13 +34,8 @@ ShareServiceImpl::ShareServiceImpl(
     mojo::PendingReceiver<blink::mojom::ShareService> receiver)
     : content::DocumentService<blink::mojom::ShareService>(render_frame_host,
                                                            std::move(receiver))
-#if BUILDFLAG(IS_CHROMEOS)
-      ,
-      sharesheet_client_(
-          content::WebContents::FromRenderFrameHost(&render_frame_host))
-#endif
 {
-#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_MAC)
+#if !BUILDFLAG(IS_MAC)
   NOTREACHED();
 #endif
 }
@@ -207,9 +188,6 @@ void ShareServiceImpl::Share(const std::string& title,
     return;
   }
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  bool should_check_url = false;
-#endif
   for (auto& file : files) {
     if (!file || !file->blob || !file->blob->blob) {
       mojo::ReportBadMessage("Invalid file to share()");
@@ -225,16 +203,6 @@ void ShareServiceImpl::Share(const std::string& title,
       return;
     }
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-    // Check if at least one file is marked by the download protection service
-    // to send a ping to check this file type.
-    if (!should_check_url &&
-        safe_browsing::FileTypePolicies::GetInstance()->IsCheckedBinaryFile(
-            path)) {
-      should_check_url = true;
-    }
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-
     // In the case where the original blob handle was to a native file (of
     // unknown size), the serialized data does not contain an accurate file
     // size. To handle this, the comparison against kMaxSharedFileBytes should
@@ -242,28 +210,8 @@ void ShareServiceImpl::Share(const std::string& title,
     // the blobs.
   }
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  DCHECK(!safe_browsing_request_);
-  if (should_check_url && g_browser_process->safe_browsing_service()) {
-    auto* v5_manager =
-        web_contents->GetBrowserContext()
-            ? safe_browsing::V5GetHashProtocolManagerFactory::
-                  GetForBrowserContext(web_contents->GetBrowserContext())
-            : nullptr;
-    safe_browsing_request_.emplace(
-        g_browser_process->safe_browsing_service()->database_manager(),
-        v5_manager ? v5_manager->GetWeakPtr() : nullptr,
-        web_contents->GetLastCommittedURL(),
-        base::BindOnce(&ShareServiceImpl::RunShareOperation,
-                       weak_factory_.GetWeakPtr(), title, text, share_url,
-                       std::move(files), std::move(callback)));
-    return;
-  }
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-
   RunShareOperation(title, text, share_url, std::move(files),
-                    std::move(callback),
-                    /*is_url_safe=*/true);
+                    std::move(callback));
 }
 
 void ShareServiceImpl::RunShareOperation(
@@ -271,12 +219,7 @@ void ShareServiceImpl::RunShareOperation(
     const std::string& text,
     const GURL& share_url,
     std::vector<blink::mojom::SharedFilePtr> files,
-    ShareCallback callback,
-    bool is_url_safe) {
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  safe_browsing_request_.reset();
-#endif
-
+    ShareCallback callback) {
   content::WebContents* const web_contents =
       content::WebContents::FromRenderFrameHost(&render_frame_host());
   if (!web_contents) {
@@ -285,16 +228,7 @@ void ShareServiceImpl::RunShareOperation(
     return;
   }
 
-  if (!is_url_safe) {
-    VLOG(1) << "File not safe to share from this website";
-    std::move(callback).Run(blink::mojom::ShareError::PERMISSION_DENIED);
-    return;
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  sharesheet_client_.Share(title, text, share_url, std::move(files),
-                           std::move(callback));
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   auto sharing_service_operation =
       std::make_unique<webshare::SharingServiceOperation>(
           title, text, share_url, std::move(files), web_contents);
@@ -312,28 +246,6 @@ void ShareServiceImpl::RunShareOperation(
          ShareCallback callback,
          blink::mojom::ShareError result) { std::move(callback).Run(result); },
       std::move(sharing_service_operation), std::move(callback)));
-#elif BUILDFLAG(IS_WIN)
-  auto blocker = web_contents->ForSecurityDropFullscreen(
-      /*display_id=*/display::kInvalidDisplayId);
-  if (!blocker) {
-    std::move(callback).Run(blink::mojom::ShareError::PERMISSION_DENIED);
-    return;
-  }
-
-  auto share_operation = std::make_unique<webshare::ShareOperation>(
-      title, text, share_url, web_contents);
-  auto* const share_operation_ptr = share_operation.get();
-  share_operation_ptr->Run(
-      std::move(files),
-      base::BindOnce(
-          [](std::unique_ptr<webshare::ShareOperation> share_operation,
-             base::ScopedClosureRunner fullscreen_block, ShareCallback callback,
-             blink::mojom::ShareError result) {
-            fullscreen_block.RunAndReset();
-            std::move(callback).Run(result);
-          },
-          std::move(share_operation), std::move(*blocker),
-          std::move(callback)));
 #else
   NOTREACHED();
 #endif

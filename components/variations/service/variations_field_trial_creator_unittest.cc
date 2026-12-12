@@ -40,7 +40,6 @@
 #include "base/version_info/channel.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
-#include "components/enterprise/browser/groups/groups_prefs.h"
 #include "components/metrics/clean_exit_beacon.h"
 #include "components/metrics/client_info.h"
 #include "components/metrics/field_trials_provider.h"
@@ -49,12 +48,10 @@
 #include "components/metrics/startup_visibility.h"
 #include "components/metrics/test/test_enabled_state_provider.h"
 #include "components/prefs/testing_pref_service.h"
-#include "components/variations/field_trial_config/field_trial_util.h"
 #include "components/variations/platform_field_trials.h"
 #include "components/variations/pref_names.h"
 #include "components/variations/proto/variations_seed.pb.h"
 #include "components/variations/scoped_variations_ids_provider.h"
-#include "components/variations/service/buildflags.h"
 #include "components/variations/service/safe_seed_manager.h"
 #include "components/variations/service/variations_service.h"
 #include "components/variations/service/variations_service_client.h"
@@ -70,10 +67,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/zlib/google/compression_utils.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/variations/seed_response.h"
-#endif
 
 namespace variations {
 namespace {
@@ -236,30 +229,6 @@ base::Time DistantPast() {
   return base::Time::UnixEpoch();
 }
 
-#if BUILDFLAG(IS_ANDROID)
-const char kTestSeedCountry[] = "in";
-
-// Populates |seed| with simple test data, targetting only users in a specific
-// country. The resulting seed will contain one study called "test", which
-// contains one experiment called "abc" with probability weight 100, restricted
-// just to users in |kTestSeedCountry|.
-VariationsSeed CreateTestSeedWithCountryFilter() {
-  VariationsSeed seed = CreateTestSeed();
-  Study* study = seed.mutable_study(0);
-  Study::Filter* filter = study->mutable_filter();
-  filter->add_country(kTestSeedCountry);
-  filter->add_platform(Study::PLATFORM_ANDROID);
-  return seed;
-}
-
-// Serializes |seed| to protobuf binary format.
-std::string SerializeSeed(const VariationsSeed& seed) {
-  std::string serialized_seed;
-  seed.SerializeToString(&serialized_seed);
-  return serialized_seed;
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 class MockSafeSeedManager : public SafeSeedManager {
  public:
   explicit MockSafeSeedManager(PrefService* local_state)
@@ -304,9 +273,6 @@ class TestVariationsServiceClient : public VariationsServiceClient {
   base::Version GetVersionForSimulation() override { return base::Version(); }
   scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory()
       override {
-    return nullptr;
-  }
-  network_time::NetworkTimeTracker* GetNetworkTimeTracker() override {
     return nullptr;
   }
   bool OverridesRestrictParameter(std::string* parameter) override {
@@ -458,16 +424,6 @@ class TestVariationsFieldTrialCreator : public VariationsFieldTrialCreator {
   TestVariationsSeedStore* seed_store() { return &seed_store_; }
 
  protected:
-#if BUILDFLAG(FIELDTRIAL_TESTING_ENABLED)
-  // We override this method so that a mock testing config is used instead of
-  // the one defined in fieldtrial_testing_config.json.
-  void ApplyFieldTrialTestingConfig(base::FeatureList* feature_list) override {
-    AssociateParamsFromFieldTrialConfig(
-        kTestingConfig,
-        GetPlatform(), GetCurrentFormFactor(), feature_list);
-  }
-#endif  // BUILDFLAG(FIELDTRIAL_TESTING_ENABLED)
-
  private:
   VariationsSeedStore* GetSeedStore() override { return &seed_store_; }
 
@@ -488,7 +444,6 @@ class FieldTrialCreatorTest : public ::testing::Test {
     // Register the prefs used by the metrics and variations services.
     metrics::MetricsService::RegisterPrefs(local_state_.registry());
     VariationsService::RegisterPrefs(local_state_.registry());
-    enterprise_groups::RegisterLocalStatePrefs(local_state_.registry());
 
     // Create a new temp dir for each test, to avoid cross test contamination.
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
@@ -496,10 +451,6 @@ class FieldTrialCreatorTest : public ::testing::Test {
     // These tests validate the setup features and field trials: initialize
     // them to null on each test to mimic fresh startup.
     scoped_feature_list_.InitWithNullFeatureAndFieldTrialLists();
-
-    // Do not use the static field trial testing config data. Perform the
-    // "real" feature and field trial setup.
-    DisableTestingConfig();
   }
 
   void TearDown() override {
@@ -1152,370 +1103,6 @@ TEST_F(FieldTrialCreatorTest, GetClientFilterableState_HardwareManufacturer) {
             ClientFilterableState::GetHardwareManufacturer());
 }
 
-#if BUILDFLAG(IS_ANDROID)
-// This is a regression test for crbug/829527.
-TEST_F(FieldTrialCreatorTest, SetUpFieldTrials_LoadsCountryOnFirstRun) {
-  // Simulate having received a seed in Java during First Run.
-  const base::Time one_day_ago = base::Time::Now() - base::Days(1);
-  auto initial_seed = std::make_unique<SeedResponse>();
-  initial_seed->data = SerializeSeed(CreateTestSeedWithCountryFilter());
-  initial_seed->signature = kTestSeedSignature;
-  initial_seed->country = kTestSeedCountry;
-  initial_seed->date = one_day_ago;
-  initial_seed->is_gzip_compressed = false;
-
-  TestVariationsServiceClient variations_service_client;
-  PlatformFieldTrials platform_field_trials;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-
-  // Note: Unlike other tests, this test does not mock out the seed store, since
-  // the interaction between these two classes is what's being tested.
-  auto seed_store = std::make_unique<VariationsSeedStore>(
-      local_state(), std::move(initial_seed),
-      /*signature_verification_enabled=*/false,
-      std::make_unique<VariationsSafeSeedStore>(
-          local_state(),
-          /*seed_file_dir=*/base::FilePath(), version_info::Channel::UNKNOWN,
-          /*entropy_providers=*/nullptr),
-      version_info::Channel::UNKNOWN, /*seed_file_dir=*/base::FilePath());
-  VariationsFieldTrialCreator field_trial_creator(&variations_service_client,
-                                                  std::move(seed_store));
-
-  metrics::TestEnabledStateProvider enabled_state_provider(/*consent=*/true,
-                                                           /*enabled=*/true);
-  auto metrics_state_manager = metrics::MetricsStateManager::Create(
-      local_state(), &enabled_state_provider, std::wstring(), base::FilePath());
-  metrics_state_manager->InstantiateFieldTrialList();
-
-  // Check that field trials are created from the seed. The test seed contains a
-  // single study with an experiment targeting 100% of users in India. Since
-  // |initial_seed| included the country code for India, this study should be
-  // active.
-  EXPECT_TRUE(field_trial_creator.SetUpFieldTrials(
-      /*variation_ids=*/std::vector<std::string>(),
-      std::vector<base::FeatureList::FeatureOverrideInfo>(),
-      std::make_unique<base::FeatureList>(), metrics_state_manager.get(),
-      &platform_field_trials, &safe_seed_manager,
-      /*add_entropy_source_to_variations_ids=*/true,
-      *metrics_state_manager->CreateEntropyProviders(
-          /*enable_limited_entropy_mode=*/false)));
-
-  EXPECT_EQ(kTestSeedExperimentName,
-            base::FieldTrialList::FindFullName(kTestSeedStudyName));
-}
-
-// Tests that the hardware class is set on Android.
-TEST_F(FieldTrialCreatorTest, ClientFilterableState_HardwareClass) {
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-
-  TestVariationsServiceClient variations_service_client;
-  TestVariationsFieldTrialCreator field_trial_creator(
-      local_state(), &variations_service_client, &safe_seed_manager,
-      user_data_dir_path());
-
-  const base::Version& current_version = version_info::GetVersion();
-  EXPECT_TRUE(current_version.IsValid());
-
-  std::unique_ptr<ClientFilterableState> client_filterable_state =
-      field_trial_creator.GetClientFilterableStateForVersion(current_version);
-  EXPECT_NE(client_filterable_state->hardware_class, std::string());
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(FIELDTRIAL_TESTING_ENABLED)
-// Used to create a TestVariationsFieldTrialCreator with a valid unexpired seed.
-std::unique_ptr<TestVariationsFieldTrialCreator>
-SetUpFieldTrialCreatorWithValidSeed(
-    PrefService* local_state,
-    TestVariationsServiceClient* variations_service_client,
-    NiceMock<MockSafeSeedManager>* safe_seed_manager,
-    const base::FilePath& user_data_dir_path) {
-  // Set up a valid unexpired seed.
-  const base::Time now = base::Time::Now();
-  const base::Time seed_fetch_time = now - base::Days(1);
-  std::unique_ptr<TestVariationsFieldTrialCreator> field_trial_creator =
-      std::make_unique<TestVariationsFieldTrialCreator>(
-          local_state, variations_service_client, safe_seed_manager,
-          user_data_dir_path);
-  // Simulate the seed being stored.
-  field_trial_creator->seed_store()->RecordLastFetchTime(seed_fetch_time);
-  // Simulate a seed from an earlier (i.e. valid) milestone.
-  local_state->SetInteger(prefs::kVariationsSeedMilestone, kTestSeedMilestone);
-  return field_trial_creator;
-}
-
-// Verifies that a valid seed is used instead of the testing config when we
-// disable it.
-TEST_F(FieldTrialCreatorTest, NotSetUpFieldTrialConfig_ValidSeed) {
-  // Create a field trial creator with a valid unexpired seed.
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  std::unique_ptr<TestVariationsFieldTrialCreator> field_trial_creator =
-      SetUpFieldTrialCreatorWithValidSeed(
-          local_state(), &variations_service_client, &safe_seed_manager,
-          user_data_dir_path());
-
-  // Verify that |SetUpFieldTrials| uses the seed. |SetUpFieldTrials| returns
-  // true if it used a seed.
-  EXPECT_CALL(safe_seed_manager,
-              DoSetActiveSeedState(kTestSeedSerializedData, kTestSeedSignature,
-                                   kTestSeedMilestone, _, _))
-      .Times(1);
-  EXPECT_TRUE(field_trial_creator->SetUpFieldTrials());
-  EXPECT_TRUE(base::FieldTrialList::TrialExists(kTestSeedStudyName));
-
-  // Verify that the |UnitTest| trial from the field trial testing config was
-  // not registered.
-  ASSERT_FALSE(base::FieldTrialList::TrialExists("UnitTest"));
-
-  ResetVariations();
-}
-
-// Verifies that field trial testing config is used when enabled, even when
-// there is a valid unexpired seed.
-TEST_F(FieldTrialCreatorTest, SetUpFieldTrialConfig_ValidSeed) {
-  EnableTestingConfig();
-
-  // Create a field trial creator with a valid unexpired seed.
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  std::unique_ptr<TestVariationsFieldTrialCreator> field_trial_creator =
-      SetUpFieldTrialCreatorWithValidSeed(
-          local_state(), &variations_service_client, &safe_seed_manager,
-          user_data_dir_path());
-
-  // Verify that |SetUpFieldTrials| does not use the seed, despite it being
-  // valid and unexpired. |SetUpFieldTrials| returns false if it did not use a
-  // seed.
-  EXPECT_CALL(safe_seed_manager, DoSetActiveSeedState(_, _, _, _, _)).Times(0);
-  EXPECT_FALSE(field_trial_creator->SetUpFieldTrials());
-  EXPECT_FALSE(base::FieldTrialList::TrialExists(kTestSeedStudyName));
-
-  // Verify that the |UnitTest| trial from the field trial testing config has
-  // been registered, and that the group name is |Enabled|.
-  ASSERT_EQ("Enabled", base::FieldTrialList::FindFullName("UnitTest"));
-
-  // Verify the |UnitTest| trial params.
-  base::FieldTrialParams params;
-  ASSERT_TRUE(base::GetFieldTrialParams("UnitTest", &params));
-  ASSERT_EQ(1U, params.size());
-  EXPECT_EQ("1", params["x"]);
-
-  // Verify that the |UnitTestEnabled| feature is active.
-  static BASE_FEATURE(kFeature1, "UnitTestEnabled",
-                      base::FEATURE_DISABLED_BY_DEFAULT);
-  EXPECT_TRUE(base::FeatureList::IsEnabled(kFeature1));
-
-  ResetVariations();
-}
-
-// Verifies that trials from the testing config and the |--force-fieldtrials|
-// switch are registered when they are both used (assuming there are no
-// conflicts).
-TEST_F(FieldTrialCreatorTest, SetUpFieldTrialConfig_ForceFieldTrials) {
-  EnableTestingConfig();
-
-  // Simulate passing |--force-fieldtrials="UnitTest2/Enabled"|.
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      ::switches::kForceFieldTrials, "UnitTest2/Enabled");
-  // Simulate passing |--force-fieldtrial-params="UnitTest2.Enabled:y/1"|.
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      switches::kForceFieldTrialParams, "UnitTest2.Enabled:y/1");
-  // Simulate passing |--enable-features="UnitTest2Enabled<UnitTest2"|.
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      ::switches::kEnableFeatures, "UnitTest2Enabled<UnitTest2");
-
-  // Create a field trial creator with a valid unexpired seed.
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  std::unique_ptr<TestVariationsFieldTrialCreator> field_trial_creator =
-      SetUpFieldTrialCreatorWithValidSeed(
-          local_state(), &variations_service_client, &safe_seed_manager,
-          user_data_dir_path());
-
-  // Verify that |SetUpFieldTrials| does not use the seed, despite it being
-  // valid and unexpired. |SetUpFieldTrials| returns false if it did not use a
-  // seed.
-  EXPECT_CALL(safe_seed_manager, DoSetActiveSeedState(_, _, _, _, _)).Times(0);
-  EXPECT_FALSE(field_trial_creator->SetUpFieldTrials());
-  EXPECT_FALSE(base::FieldTrialList::TrialExists(kTestSeedStudyName));
-
-  // Verify that the |UnitTest| trial from the field trial testing config has
-  // been registered, and that the group name is |Enabled|.
-  ASSERT_EQ("Enabled", base::FieldTrialList::FindFullName("UnitTest"));
-  // Verify that the |UnitTest2| trial from the |--force-fieldtrials| switch has
-  // been registered, and that the group name is |Enabled|.
-  ASSERT_EQ("Enabled", base::FieldTrialList::FindFullName("UnitTest2"));
-
-  // Verify the |UnitTest| trial params.
-  base::FieldTrialParams params;
-  ASSERT_TRUE(base::GetFieldTrialParams("UnitTest", &params));
-  ASSERT_EQ(1U, params.size());
-  EXPECT_EQ("1", params["x"]);
-  // Verify the |UnitTest2| trial params.
-  base::FieldTrialParams params2;
-  ASSERT_TRUE(base::GetFieldTrialParams("UnitTest2", &params2));
-  ASSERT_EQ(1U, params2.size());
-  EXPECT_EQ("1", params2["y"]);
-
-  // Verify that the |UnitTestEnabled| and |UnitTestEnabled2| features are
-  // active.
-  static BASE_FEATURE(kFeature1, "UnitTestEnabled",
-                      base::FEATURE_DISABLED_BY_DEFAULT);
-  EXPECT_TRUE(base::FeatureList::IsEnabled(kFeature1));
-  static BASE_FEATURE(kFeature2, "UnitTest2Enabled",
-                      base::FEATURE_DISABLED_BY_DEFAULT);
-  EXPECT_TRUE(base::FeatureList::IsEnabled(kFeature2));
-
-  ResetVariations();
-}
-
-// Verifies that when field trial testing config is used, trials and groups
-// specified using |--force-fieldtrials| take precedence if they specify the
-// same trials but different groups.
-TEST_F(FieldTrialCreatorTest, SetUpFieldTrialConfig_ForceFieldTrialsOverride) {
-  EnableTestingConfig();
-
-  // Simulate passing |--force-fieldtrials="UnitTest/Disabled"| switch.
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      ::switches::kForceFieldTrials, "UnitTest/Disabled");
-
-  // Create a field trial creator with a valid unexpired seed.
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  std::unique_ptr<TestVariationsFieldTrialCreator> field_trial_creator =
-      SetUpFieldTrialCreatorWithValidSeed(
-          local_state(), &variations_service_client, &safe_seed_manager,
-          user_data_dir_path());
-
-  // Verify that |SetUpFieldTrials| does not use the seed, despite it being
-  // valid and unexpired. |SetUpFieldTrials| returns false if it did not use a
-  // seed.
-  EXPECT_CALL(safe_seed_manager, DoSetActiveSeedState(_, _, _, _, _)).Times(0);
-  EXPECT_FALSE(field_trial_creator->SetUpFieldTrials());
-  EXPECT_FALSE(base::FieldTrialList::TrialExists(kTestSeedStudyName));
-
-  // Verify that the |UnitTest| trial from the |--force-fieldtrials| switch (and
-  // not from the field trial testing config) has been registered, and that the
-  // group name is |Disabled|.
-  ASSERT_EQ("Disabled", base::FieldTrialList::FindFullName("UnitTest"));
-
-  // Verify that the |UnitTest| trial params from the field trial testing config
-  // were not used. |GetFieldTrialParams| returns false if no parameters are
-  // defined for a specified trial.
-  base::FieldTrialParams params;
-  ASSERT_FALSE(base::GetFieldTrialParams("UnitTest", &params));
-
-  // Verify that the |UnitTestEnabled| feature from the testing config is not
-  // active.
-  static BASE_FEATURE(kFeature1, "UnitTestEnabled",
-                      base::FEATURE_DISABLED_BY_DEFAULT);
-  EXPECT_FALSE(base::FeatureList::IsEnabled(kFeature1));
-
-  ResetVariations();
-}
-
-// Verifies that when field trial testing config is used, params specified using
-// |--force-fieldtrial-params| take precedence if they specify the same trial
-// and group.
-TEST_F(FieldTrialCreatorTest, SetUpFieldTrialConfig_ForceFieldTrialParams) {
-  EnableTestingConfig();
-
-  // Simulate passing |--force-fieldtrial-params="UnitTest.Enabled:x/2/y/2"|
-  // switch.
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
-      switches::kForceFieldTrialParams, "UnitTest.Enabled:x/2/y/2");
-
-  // Create a field trial creator with a valid unexpired seed.
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  std::unique_ptr<TestVariationsFieldTrialCreator> field_trial_creator =
-      SetUpFieldTrialCreatorWithValidSeed(
-          local_state(), &variations_service_client, &safe_seed_manager,
-          user_data_dir_path());
-
-  // Verify that |SetUpFieldTrials| does not use the seed, despite it being
-  // valid and unexpired. |SetUpFieldTrials| returns false if it did not use a
-  // seed.
-  EXPECT_CALL(safe_seed_manager, DoSetActiveSeedState(_, _, _, _, _)).Times(0);
-  EXPECT_FALSE(field_trial_creator->SetUpFieldTrials());
-  EXPECT_FALSE(base::FieldTrialList::TrialExists(kTestSeedStudyName));
-
-  // Verify that the |UnitTest| trial from the field trial testing config has
-  // been registered, and that the group name is |Enabled|.
-  ASSERT_EQ("Enabled", base::FieldTrialList::FindFullName("UnitTest"));
-
-  // Verify the |UnitTest| trial params, and that the
-  // |--force-fieldtrial-params| took precedence over the params defined in the
-  // field trial testing config.
-  base::FieldTrialParams params;
-  ASSERT_TRUE(base::GetFieldTrialParams("UnitTest", &params));
-  ASSERT_EQ(2U, params.size());
-  EXPECT_EQ("2", params["x"]);
-  EXPECT_EQ("2", params["y"]);
-
-  // Verify that the |UnitTestEnabled| feature is still active.
-  static BASE_FEATURE(kFeature1, "UnitTestEnabled",
-                      base::FEATURE_DISABLED_BY_DEFAULT);
-  EXPECT_TRUE(base::FeatureList::IsEnabled(kFeature1));
-
-  ResetVariations();
-}
-
-class FieldTrialCreatorTestWithFeatures
-    : public FieldTrialCreatorTest,
-      public ::testing::WithParamInterface<const char*> {};
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         FieldTrialCreatorTestWithFeatures,
-                         ::testing::Values(::switches::kEnableFeatures,
-                                           ::switches::kDisableFeatures));
-
-// Verifies that studies from field trial testing config should be ignored
-// if they enable/disable features overridden by |--enable-features| or
-// |--disable-features|.
-TEST_P(FieldTrialCreatorTestWithFeatures,
-       SetUpFieldTrialConfig_OverrideFeatures) {
-  EnableTestingConfig();
-
-  // Simulate passing either |--enable-features="UnitTestEnabled"| or
-  // |--disable-features="UnitTestEnabled"| switch.
-  base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(GetParam(),
-                                                            "UnitTestEnabled");
-
-  // Create a field trial creator with a valid unexpired seed.
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  std::unique_ptr<TestVariationsFieldTrialCreator> field_trial_creator =
-      SetUpFieldTrialCreatorWithValidSeed(
-          local_state(), &variations_service_client, &safe_seed_manager,
-          user_data_dir_path());
-
-  // Verify that |SetUpFieldTrials| does not use the seed, despite it being
-  // valid and unexpired. |SetUpFieldTrials| returns false if it did not use a
-  // seed.
-  EXPECT_CALL(safe_seed_manager, DoSetActiveSeedState(_, _, _, _, _)).Times(0);
-  EXPECT_FALSE(field_trial_creator->SetUpFieldTrials());
-  EXPECT_FALSE(base::FieldTrialList::TrialExists(kTestSeedStudyName));
-
-  // Verify that the |UnitTest| trial from the field trial testing config was
-  // NOT registered. Even if the study |UnitTest| enables feature
-  // |UnitTestEnabled|, and we pass |--enable-features="UnitTestEnabled"|, the
-  // study should be disabled.
-  EXPECT_FALSE(base::FieldTrialList::TrialExists("UnitTest"));
-
-  // Verify that the |UnitTestEnabled| feature is enabled or disabled depending
-  // on whether we passed it in |--enable-features| or |--disable-features|.
-  static BASE_FEATURE(kFeature1, "UnitTestEnabled",
-                      base::FEATURE_DISABLED_BY_DEFAULT);
-
-  EXPECT_EQ(GetParam() == ::switches::kEnableFeatures,
-            base::FeatureList::IsEnabled(kFeature1));
-
-  ResetVariations();
-}
-#endif  // BUILDFLAG(FIELDTRIAL_TESTING_ENABLED)
-
 // Verify that a beacon file is not written when passing an empty user data
 // directory path. Some platforms deliberately pass an empty path.
 TEST_F(FieldTrialCreatorTest, DoNotWriteBeaconFile) {
@@ -1736,140 +1323,6 @@ TEST_F(FieldTrialCreatorTest, GetEnterpriseGroupsFromPrefsWhenPrefNotPresent) {
 
   ASSERT_EQ(field_trial_creator.GetEnterpriseGroupsFromPrefs(),
             base::flat_set<std::string>());
-}
-
-TEST_F(FieldTrialCreatorTest, GetEnterpriseGroupsFromPrefsWhenEmptyDict) {
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  TestVariationsFieldTrialCreator field_trial_creator(
-      local_state(), &variations_service_client, &safe_seed_manager,
-      user_data_dir_path());
-
-  base::DictValue enterprise_groups_dict;
-  local_state()->SetDict(enterprise_groups::kEnterpriseGroupsProfilePref,
-                         std::move(enterprise_groups_dict));
-
-  ASSERT_EQ(field_trial_creator.GetEnterpriseGroupsFromPrefs(),
-            base::flat_set<std::string>());
-}
-
-TEST_F(FieldTrialCreatorTest, GetEnterpriseGroupsFromPrefsWhenEmptyLists) {
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  TestVariationsFieldTrialCreator field_trial_creator(
-      local_state(), &variations_service_client, &safe_seed_manager,
-      user_data_dir_path());
-
-  base::DictValue enterprise_groups_dict;
-  enterprise_groups_dict.Set("Profile 1", base::ListValue());
-  local_state()->SetDict(enterprise_groups::kEnterpriseGroupsProfilePref,
-                         std::move(enterprise_groups_dict));
-  local_state()->SetList(enterprise_groups::kEnterpriseGroupsBrowserPref,
-                         base::ListValue());
-
-  ASSERT_EQ(field_trial_creator.GetEnterpriseGroupsFromPrefs(),
-            base::flat_set<std::string>());
-}
-
-TEST_F(FieldTrialCreatorTest,
-       GetEnterpriseGroupsFromPrefsWhenProfileWithNonEmptyList) {
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  TestVariationsFieldTrialCreator field_trial_creator(
-      local_state(), &variations_service_client, &safe_seed_manager,
-      user_data_dir_path());
-
-  base::DictValue enterprise_groups_dict;
-  enterprise_groups_dict.Set(
-      "Profile 1", base::ListValue().Append("123").Append("experiment"));
-  local_state()->SetDict(enterprise_groups::kEnterpriseGroupsProfilePref,
-                         std::move(enterprise_groups_dict));
-
-  ASSERT_EQ(field_trial_creator.GetEnterpriseGroupsFromPrefs(),
-            base::flat_set<std::string>({"123", "experiment"}));
-}
-
-TEST_F(FieldTrialCreatorTest,
-       GetEnterpriseGroupsFromPrefsWhenBrowserWithNonEmptyList) {
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  TestVariationsFieldTrialCreator field_trial_creator(
-      local_state(), &variations_service_client, &safe_seed_manager,
-      user_data_dir_path());
-
-  local_state()->SetList(enterprise_groups::kEnterpriseGroupsBrowserPref,
-                         base::ListValue().Append("123").Append("experiment"));
-
-  ASSERT_EQ(field_trial_creator.GetEnterpriseGroupsFromPrefs(),
-            base::flat_set<std::string>({"123", "experiment"}));
-}
-
-TEST_F(FieldTrialCreatorTest,
-       GetEnterpriseGroupsFromPrefsCombinesProfileAndBrowserPrefs) {
-  TestVariationsServiceClient variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  TestVariationsFieldTrialCreator field_trial_creator(
-      local_state(), &variations_service_client, &safe_seed_manager,
-      user_data_dir_path());
-
-  base::DictValue enterprise_groups_dict;
-  enterprise_groups_dict.Set(
-      "Profile 1", base::ListValue().Append("123").Append("profiles"));
-  enterprise_groups_dict.Set(
-      "Profile 2", base::ListValue().Append("456").Append("profiles"));
-  local_state()->SetDict(enterprise_groups::kEnterpriseGroupsProfilePref,
-                         std::move(enterprise_groups_dict));
-  local_state()->SetList(enterprise_groups::kEnterpriseGroupsBrowserPref,
-                         base::ListValue().Append("456").Append("browser"));
-
-  ASSERT_EQ(field_trial_creator.GetEnterpriseGroupsFromPrefs(),
-            base::flat_set<std::string>({"123", "456", "browser", "profiles"}));
-}
-
-TEST_F(FieldTrialCreatorTest,
-       GetEnterpriseGroupsFromPrefsClearsDeletedProfiles) {
-  NiceMock<MockVariationsServiceClient> variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  TestVariationsFieldTrialCreator field_trial_creator(
-      local_state(), &variations_service_client, &safe_seed_manager,
-      user_data_dir_path());
-
-  base::DictValue enterprise_groups_dict;
-  enterprise_groups_dict.Set("Profile 1", base::ListValue().Append("123"));
-  enterprise_groups_dict.Set("Profile 2", base::ListValue().Append("456"));
-  local_state()->SetDict(enterprise_groups::kEnterpriseGroupsProfilePref,
-                         std::move(enterprise_groups_dict));
-
-  EXPECT_CALL(variations_service_client, GetAllProfilesKeys(local_state()))
-      .WillOnce(Return(base::flat_set<std::string>({"Profile 2"})));
-  EXPECT_EQ(field_trial_creator.GetEnterpriseGroupsFromPrefs(),
-            base::flat_set<std::string>({"456"}));
-  EXPECT_THAT(local_state()
-                  ->GetDict(enterprise_groups::kEnterpriseGroupsProfilePref)
-                  .FindList("Profile 1"),
-              ::testing::IsNull());
-}
-
-TEST_F(FieldTrialCreatorTest,
-       GetEnterpriseGroupsFromPrefsReturnsEmptyForUnsupportedPlatform) {
-  TestVariationsServiceClientWithoutEnterpriseSupport variations_service_client;
-  NiceMock<MockSafeSeedManager> safe_seed_manager(local_state());
-  TestVariationsFieldTrialCreator field_trial_creator(
-      local_state(), &variations_service_client, &safe_seed_manager,
-      user_data_dir_path());
-
-  base::DictValue enterprise_groups_dict;
-  enterprise_groups_dict.Set(
-      "Profile 1", base::ListValue().Append("123").Append("profiles"));
-  enterprise_groups_dict.Set(
-      "Profile 2", base::ListValue().Append("456").Append("profiles"));
-  local_state()->SetDict(enterprise_groups::kEnterpriseGroupsProfilePref,
-                         std::move(enterprise_groups_dict));
-  local_state()->SetList(enterprise_groups::kEnterpriseGroupsBrowserPref,
-                         base::ListValue().Append("456").Append("browser"));
-
-  EXPECT_THAT(field_trial_creator.GetEnterpriseGroupsFromPrefs(),
-              ::testing::IsEmpty());
 }
 
 struct SeedWithLimitedLayerTestParams {

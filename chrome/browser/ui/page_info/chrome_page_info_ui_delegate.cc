@@ -7,24 +7,17 @@
 #include "base/feature_list.h"
 #include "base/notreached.h"
 #include "build/build_config.h"
-#include "chrome/browser/page_info/about_this_site_tab_helper.h"
-#include "chrome/browser/page_info/merchant_trust_service_factory.h"
-#include "chrome/browser/page_info/page_info_features.h"
 #include "chrome/browser/permissions/permission_manager_factory.h"
 #include "chrome/browser/permissions/system/system_permission_settings.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/chrome_pages.h"
-#include "chrome/browser/ui/page_info/merchant_trust_side_panel.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/features.h"
-#include "components/page_info/core/about_this_site_service.h"
-#include "components/page_info/core/features.h"
-#include "components/page_info/core/merchant_trust_service.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_manager.h"
 #include "components/permissions/permissions_client.h"
@@ -41,14 +34,10 @@
 #include "ui/events/event.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/extensions/window_controller_list.h"  // nogncheck
-#include "chrome/browser/page_info/about_this_site_service_factory.h"
 #include "chrome/browser/ui/browser.h"
-#include "chrome/browser/ui/page_info/about_this_site_side_panel.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/web_applications/web_app_ui_utils.h"
-#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
@@ -65,21 +54,17 @@ ChromePageInfoUiDelegate::ChromePageInfoUiDelegate(
 
 bool ChromePageInfoUiDelegate::ShouldShowAllow(ContentSettingsType type) {
   switch (type) {
-    // Notifications, idle detection, and web app installation do not support
-    // CONTENT_SETTING_ALLOW in incognito.
+    // Notifications and idle detection do not support CONTENT_SETTING_ALLOW in
+    // incognito.
     case ContentSettingsType::NOTIFICATIONS:
     case ContentSettingsType::IDLE_DETECTION:
-    case ContentSettingsType::WEB_APP_INSTALLATION:
       return !GetProfile()->IsOffTheRecord();
     // Media only supports CONTENT_SETTING_ALLOW for secure origins.
     case ContentSettingsType::MEDIASTREAM_MIC:
     case ContentSettingsType::MEDIASTREAM_CAMERA:
       return network::IsUrlPotentiallyTrustworthy(site_url_);
     // Chooser permissions do not support CONTENT_SETTING_ALLOW.
-    case ContentSettingsType::SERIAL_GUARD:
-    case ContentSettingsType::USB_GUARD:
     case ContentSettingsType::BLUETOOTH_GUARD:
-    case ContentSettingsType::HID_GUARD:
     // Bluetooth scanning does not support CONTENT_SETTING_ALLOW.
     case ContentSettingsType::BLUETOOTH_SCANNING:
     // File system write does not support CONTENT_SETTING_ALLOW.
@@ -93,11 +78,10 @@ bool ChromePageInfoUiDelegate::ShouldShowAllow(ContentSettingsType type) {
 std::u16string ChromePageInfoUiDelegate::GetAutomaticallyBlockedReason(
     ContentSettingsType type) {
   switch (type) {
-    // Notifications, idle detection, and web app installation do not support
-    // CONTENT_SETTING_ALLOW in incognito.
+    // Notifications and idle detection do not support CONTENT_SETTING_ALLOW in
+    // incognito.
     case ContentSettingsType::NOTIFICATIONS:
-    case ContentSettingsType::IDLE_DETECTION:
-    case ContentSettingsType::WEB_APP_INSTALLATION: {
+    case ContentSettingsType::IDLE_DETECTION: {
       if (GetProfile()->IsOffTheRecord()) {
         return l10n_util::GetStringUTF16(
             GetProfile()->IsGuestSession()
@@ -123,39 +107,10 @@ std::u16string ChromePageInfoUiDelegate::GetAutomaticallyBlockedReason(
   return std::u16string();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-std::optional<page_info::proto::SiteInfo>
-ChromePageInfoUiDelegate::GetAboutThisSiteInfo() {
-  BrowserWindowInterface* browser =
-      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents_);
-  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
-    // TODO(crbug.com/40904874): SidePanel is not available. Evaluate if we can
-    //                          show ATP in a different way.
-    return std::nullopt;
-  }
-  if (auto* service =
-          AboutThisSiteServiceFactory::GetForProfile(GetProfile())) {
-    return service->GetAboutThisSiteInfo(
-        site_url_, web_contents_->GetPrimaryMainFrame()->GetPageUkmSourceId(),
-        AboutThisSiteTabHelper::FromWebContents(web_contents_));
-  }
-
-  return std::nullopt;
-}
-
-void ChromePageInfoUiDelegate::OpenMoreAboutThisPageUrl(
-    const GURL& url,
-    const ui::Event& event) {
-  DCHECK(page_info::IsAboutThisSiteFeatureEnabled());
-  ShowAboutThisSiteSidePanel(web_contents_, url);
-}
-#endif
-
 bool ChromePageInfoUiDelegate::ShouldShowAsk(ContentSettingsType type) {
   return permissions::PermissionUtil::IsGuardContentSetting(type);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 bool ChromePageInfoUiDelegate::ShouldShowSiteSettings(int* link_text_id,
                                                       int* tooltip_text_id) {
   if (GetProfile()->IsGuestSession()) {
@@ -202,13 +157,7 @@ void ChromePageInfoUiDelegate::ShowPrivacySandboxSettings() {
 
 std::u16string ChromePageInfoUiDelegate::GetPermissionDetail(
     ContentSettingsType type) {
-  switch (type) {
-    // TODO(crbug.com/40777580): Reconcile with SiteDetailsPermissionElement.
-    case ContentSettingsType::ADS:
-      return l10n_util::GetStringUTF16(IDS_PAGE_INFO_PERMISSION_ADS_SUBTITLE);
-    default:
-      return {};
-  }
+  return {};
 }
 
 bool ChromePageInfoUiDelegate::ShouldShowSettingsLinkForPermission(
@@ -277,15 +226,6 @@ bool ChromePageInfoUiDelegate::ShouldShowSettingsLinkForPermission(
         return true;
       }
       return false;
-#if BUILDFLAG(IS_CHROMEOS)
-    case ContentSettingsType::GEOLOCATION:
-      if (system_permission_settings::IsDenied(type)) {
-        *text_id = IDS_PAGE_INFO_LOCATION_SYSTEM_SETTINGS_DESCRIPTION;
-        *link_id = IDS_PAGE_INFO_SETTINGS_OF_A_SYSTEM_LINK;
-        return true;
-      }
-      return false;
-#endif
     case ContentSettingsType::CLIPBOARD_READ_WRITE:
       if (base::FeatureList::IsEnabled(
               content_settings::features::kLeftHandSideActivityIndicators) &&
@@ -307,7 +247,6 @@ void ChromePageInfoUiDelegate::SettingsLinkClicked(ContentSettingsType type) {
 bool ChromePageInfoUiDelegate::IsBlockAutoPlayEnabled() {
   return GetProfile()->GetPrefs()->GetBoolean(prefs::kBlockAutoplayEnabled);
 }
-#endif
 
 content::PermissionResult ChromePageInfoUiDelegate::GetPermissionResult(
     blink::PermissionType permission) {
@@ -324,40 +263,6 @@ ChromePageInfoUiDelegate::GetEmbargoResult(ContentSettingsType type) {
   return permissions::PermissionsClient::Get()
       ->GetPermissionDecisionAutoBlocker(GetProfile())
       ->GetEmbargoResult(site_url_, type);
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-void ChromePageInfoUiDelegate::OpenMerchantTrustSidePanel(const GURL& url) {
-  DCHECK(page_info::IsMerchantTrustFeatureEnabled());
-  ShowMerchantTrustSidePanel(web_contents_, url);
-}
-#endif
-
-void ChromePageInfoUiDelegate::GetMerchantTrustInfo(
-    page_info::MerchantDataCallback callback) {
-  if (auto* service =
-          MerchantTrustServiceFactory::GetForProfile(GetProfile())) {
-    service->GetMerchantTrustInfo(web_contents_->GetVisibleURL(),
-                                  std::move(callback));
-  }
-}
-
-void ChromePageInfoUiDelegate::RecordMerchantTrustButtonShown() {
-  if (auto* service =
-          MerchantTrustServiceFactory::GetForProfile(GetProfile())) {
-    service->RecordMerchantTrustInteraction(
-        web_contents_->GetVisibleURL(),
-        page_info::MerchantTrustInteraction::kPageInfoRowShown);
-  }
-}
-
-void ChromePageInfoUiDelegate::RecordMerchantTrustSidePanelOpened() {
-  if (auto* service =
-          MerchantTrustServiceFactory::GetForProfile(GetProfile())) {
-    service->RecordMerchantTrustInteraction(
-        web_contents_->GetVisibleURL(),
-        page_info::MerchantTrustInteraction::kSidePanelOpened);
-  }
 }
 
 Profile* ChromePageInfoUiDelegate::GetProfile() const {

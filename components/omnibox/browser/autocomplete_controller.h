@@ -21,7 +21,6 @@
 #include "base/timer/elapsed_timer.h"
 #include "base/timer/timer.h"
 #include "base/trace_event/memory_dump_provider.h"
-#include "build/build_config.h"
 #include "components/omnibox/browser/autocomplete_controller_config.h"
 #include "components/omnibox/browser/autocomplete_controller_metrics.h"
 #include "components/omnibox/browser/autocomplete_enums.h"
@@ -31,20 +30,17 @@
 #include "components/omnibox/browser/autocomplete_provider_debouncer.h"
 #include "components/omnibox/browser/autocomplete_provider_listener.h"
 #include "components/omnibox/browser/autocomplete_result.h"
-#include "components/omnibox/browser/autocomplete_scoring_signals_annotator.h"
 #include "third_party/omnibox_proto/types.pb.h"
 
 class BookmarkProvider;
 class ClipboardProvider;
 class ContextualSearchProvider;
-class DocumentProvider;
 class FeaturedSearchProvider;
 class HistoryFuzzyProvider;
 class HistoryQuickProvider;
 class HistoryURLProvider;
 class KeywordProvider;
 class OmniboxTriggeredFeatureService;
-class OnDeviceHeadProvider;
 class OpenTabProvider;
 class SearchProvider;
 class TabGroupProvider;
@@ -136,11 +132,6 @@ class AutocompleteController : public AutocompleteProviderListener,
     virtual void OnResultChanged(AutocompleteController* controller,
                                  bool default_match_changed) {}
 
-    // Invoked when a ML scoring batch completes, i.e. `OnUrlScoringModelDone()`
-    // completes.
-    virtual void OnMlScored(AutocompleteController* controller,
-                            const AutocompleteResult& result) {}
-
     // Invoked when autocomplete stop timer is triggered.
     virtual void OnAutocompleteStopTimerTriggered(
         const AutocompleteInput& input) {}
@@ -157,13 +148,6 @@ class AutocompleteController : public AutocompleteProviderListener,
   static void ExtendMatchSubtypes(
       const AutocompleteMatch& match,
       base::flat_set<omnibox::SuggestSubtype>* subtypes);
-
-  // Given an `ml_score` in the range [0, 1], computes the corresponding
-  // relevance score using the piecewise function described by the given
-  // `break_points`.
-  static int ApplyPiecewiseScoringTransform(
-      double ml_score,
-      std::vector<std::pair<double, int>> break_points);
 
   // `provider_client` is passed to all providers.`config` customizes
   // autocomplete behavior for its embedders.
@@ -315,13 +299,6 @@ class AutocompleteController : public AutocompleteProviderListener,
   // match into the result set, currently still needed only by iOS.
   size_t InjectAdHocMatch(AutocompleteMatch match);
 
-#if BUILDFLAG(IS_IOS)
-  // Sets the position of the omnibox when it's in steady state (unfocused).
-  // Only used on iOS for logging purposes.
-  virtual void SetSteadyStateOmniboxPosition(
-      metrics::OmniboxEventProto::OmniboxPosition position);
-#endif
-
  private:
   friend class FakeAutocompleteController;
   friend class AutocompleteProviderTest;
@@ -334,9 +311,6 @@ class AutocompleteController : public AutocompleteProviderListener,
   friend class InlineLocationSignalingE2EInteractiveUiTest;
   friend class extensions::UnscopedOmniboxApiTest;
   friend class SearchPreloadResponseController;
-#if BUILDFLAG(IS_IOS)
-  friend class FakeSuggestionsAutocompleteController;
-#endif
   FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
                            FilterMatchesForInstantKeywordWithBareAt);
   FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
@@ -345,15 +319,6 @@ class AutocompleteController : public AutocompleteProviderListener,
                            NoActionsAttachedToNtpComposeboxMatches);
   FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
                            ContextualQueryAppendsSearchboxStats);
-  FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
-                           ContextualSearchActionAttachedPageKeywordMode);
-  FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
-                           ContextualSearchActionAttachedInZeroSuggest);
-  FRIEND_TEST_ALL_PREFIXES(AutocompleteControllerTest,
-                           AttachContextualSearchOpenLensActionToMatches);
-  FRIEND_TEST_ALL_PREFIXES(
-      AutocompleteControllerTest,
-      ContextualSearchOpenLensActionAttachedPageKeywordMode);
   FRIEND_TEST_ALL_PREFIXES(AutocompleteProviderTest,
                            RedundantKeywordsIgnoredInResult);
   FRIEND_TEST_ALL_PREFIXES(AutocompleteProviderTest, UpdateSearchboxStats);
@@ -376,9 +341,6 @@ class AutocompleteController : public AutocompleteProviderListener,
   FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsTest, FriendlyAccessibleLabel);
   FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsTest, AccessiblePopup);
   FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsTest, MaintainCursorAfterFocusCycle);
-#if BUILDFLAG(IS_WIN)
-  FRIEND_TEST_ALL_PREFIXES(OmniboxViewViewsUIATest, AccessibleOmnibox);
-#endif
   FRIEND_TEST_ALL_PREFIXES(OmniboxPopupViewViewsTest,
                            EmitSelectedChildrenChangedAccessibilityEvent);
   FRIEND_TEST_ALL_PREFIXES(OmniboxPopupViewViewsTest,
@@ -423,10 +385,6 @@ class AutocompleteController : public AutocompleteProviderListener,
   // `UpdateResult()` helper. Aggregates matches from `providers_` into
   // `internal_result_`.
   void AggregateNewMatches();
-
-  // `UpdateResult()` helper. Gets ML scores for eligible matches in
-  // `internal_result_` and then sorts `internal_result_` accordingly.
-  void MlRerank(OldResult& old_result);
 
   // `UpdateResult()` helper. Calls multiple other helpers (see implementation).
   void PostProcessMatches();
@@ -494,12 +452,6 @@ class AutocompleteController : public AutocompleteProviderListener,
       const base::trace_event::MemoryDumpArgs& args,
       base::trace_event::ProcessMemoryDump* process_memory_dump) override;
 
-  // Runs the batch scoring for all the eligible matches in `results_.matches_`.
-  void RunBatchUrlScoringModel(OldResult& old_result);
-  void RunBatchUrlScoringModelMappedSearchBlending(OldResult& old_result);
-  void RunBatchUrlScoringModelPiecewiseMappedSearchBlending(
-      OldResult& old_result);
-
   // Constructs a destination URL from supplied search terms args.
   // TODO(crbug.com/40257536): look for a way to dissolve this function into
   // direct application where it's needed.
@@ -534,13 +486,11 @@ class AutocompleteController : public AutocompleteProviderListener,
   Providers providers_;
   raw_ptr<BookmarkProvider> bookmark_provider_ = nullptr;
   raw_ptr<HistoryQuickProvider> history_quick_provider_ = nullptr;
-  raw_ptr<DocumentProvider> document_provider_ = nullptr;
   raw_ptr<HistoryURLProvider> history_url_provider_ = nullptr;
   raw_ptr<KeywordProvider> keyword_provider_ = nullptr;
   raw_ptr<UnscopedExtensionProvider> unscoped_extension_provider_ = nullptr;
   raw_ptr<SearchProvider> search_provider_ = nullptr;
   raw_ptr<ZeroSuggestProvider> zero_suggest_provider_ = nullptr;
-  raw_ptr<OnDeviceHeadProvider> on_device_head_provider_ = nullptr;
   raw_ptr<ClipboardProvider> clipboard_provider_ = nullptr;
   raw_ptr<VoiceSuggestProvider> voice_suggest_provider_ = nullptr;
   raw_ptr<HistoryFuzzyProvider> history_fuzzy_provider_ = nullptr;
@@ -548,12 +498,6 @@ class AutocompleteController : public AutocompleteProviderListener,
   raw_ptr<TabGroupProvider> tab_group_provider_ = nullptr;
   raw_ptr<FeaturedSearchProvider> featured_search_provider_ = nullptr;
   raw_ptr<ContextualSearchProvider> contextual_search_provider_ = nullptr;
-
-  // A vector of scoring signals annotators for URL suggestions.
-  // Unlike the other existing annotators (e.g., pedals and keywords), these
-  // signal annotations should be done before the sort and cull pass.
-  std::vector<std::unique_ptr<AutocompleteScoringSignalsAnnotator>>
-      url_scoring_signals_annotators_;
 
   // Input passed to Start.
   AutocompleteInput input_;

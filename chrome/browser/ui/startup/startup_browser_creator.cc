@@ -11,7 +11,6 @@
 #include <string>
 #include <utility>
 
-#include "apps/switches.h"
 #include "base/command_line.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
@@ -28,16 +27,12 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/statistics_recorder.h"
 #include "base/scoped_multi_source_observation.h"
-#include "base/strings/string_tokenizer.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "base/trace_event/trace_event.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/app_mode/app_mode_utils.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-#include "chrome/browser/apps/platform_apps/app_load_service.h"
 #include "chrome/browser/apps/platform_apps/platform_app_launch.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
@@ -62,17 +57,12 @@
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
-#include "chrome/browser/ui/extensions/application_launch.h"
 #include "chrome/browser/ui/startup/launch_mode_recorder.h"
 #include "chrome/browser/ui/startup/profile_launch_observer.h"
 #include "chrome/browser/ui/startup/startup_browser_creator_impl.h"
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
 #include "chrome/browser/ui/startup/startup_types.h"
-#include "chrome/browser/ui/startup/web_app_startup_utils.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/web_applications/web_app_ui_manager_impl.h"
-#include "chrome/browser/web_applications/web_app_ui_manager.h"
-#include "chrome/browser/web_applications/web_app_utils.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_constants.h"
 #include "chrome/common/chrome_features.h"
@@ -82,37 +72,16 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/util.h"
-#include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/startup_metric_utils/browser/startup_metric_utils.h"
 #include "components/url_formatter/url_fixer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
-#include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/common/content_switches.h"
-#include "extensions/browser/extension_registry.h"
-#include "extensions/common/switches.h"
 #include "printing/buildflags/buildflags.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chrome/browser/ash/app_mode/app_launch_utils.h"
-#include "chrome/browser/ash/app_mode/kiosk_app_types.h"
-#include "chrome/browser/ash/app_mode/kiosk_controller.h"
-#include "chrome/browser/ash/app_restore/full_restore_service.h"
-#include "chrome/browser/ash/app_restore/full_restore_service_factory.h"
-#include "chrome/browser/ash/floating_workspace/floating_workspace_service.h"
-#include "chrome/browser/ash/floating_workspace/floating_workspace_service_factory.h"
-#include "chrome/browser/ash/floating_workspace/floating_workspace_util.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/lifetime/application_lifetime.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
-#include "chromeos/ash/components/cryptohome/cryptohome_parameters.h"
-#include "components/user_manager/user_manager.h"
-#else
 #include "chrome/browser/extensions/api/messaging/native_messaging_launch_from_native.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
-#endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/ui/startup/first_run_service.h"
@@ -122,33 +91,16 @@
 #include "chrome/browser/web_applications/os_integration/mac/app_shim_registry.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/strings/string_util.h"
-#include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/notifications/notification_platform_bridge_win.h"
-#include "chrome/browser/notifications/win/notification_launch_id.h"
-#include "chrome/browser/ui/startup/credential_provider_signin_dialog_win.h"
-#include "chrome/browser/ui/webui/settings/reset_settings_handler.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/credential_provider/common/gcp_strings.h"
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #include "chrome/browser/headless/headless_mode_util.h"
-#include "chrome/browser/ui/startup/web_app_info_recorder_utils.h"
 #include "components/headless/policy/headless_mode_policy.h"
 #endif
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/web_applications/isolated_web_apps/install/isolated_web_app_dev_install_manager.h"
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/startup/focus/focus_handler.h"
-#endif
 
 using content::BrowserThread;
-using content::ChildProcessSecurityPolicy;
 
 namespace {
 
@@ -167,12 +119,6 @@ void DumpBrowserHistograms(const base::FilePath& output_file) {
 // Returns whether |profile_info.profile| can be opened during Chrome startup
 // without explicit user action.
 bool CanOpenProfileOnStartup(StartupProfileInfo profile_info) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS, the user has already chosen and logged into the profile before
-  // Chrome starts up.
-  DCHECK_NE(profile_info.mode, StartupProfileMode::kProfilePicker);
-  return true;
-#else
   // Profile picker startups require explicit user action, profile can't be
   // readily opened.
   if (profile_info.mode == StartupProfileMode::kProfilePicker) {
@@ -203,10 +149,8 @@ bool CanOpenProfileOnStartup(StartupProfileInfo profile_info) {
   }
 
   return true;
-#endif
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 StartupProfileMode GetStartupProfileMode(
     ProfileManager* profile_manager,
     bool has_command_line_specified_profile_directory,
@@ -230,42 +174,10 @@ StartupProfileMode GetStartupProfileMode(
     return StartupProfileMode::kBrowserWindow;
   }
 
-  // Don't show the picker if an app is explicitly requested to open. This URL
-  // param should be ideally paired with switches::kProfileDirectory but it's
-  // better to err on the side of opening the last profile than to err on the
-  // side of not opening the app directly.
-  if (command_line.HasSwitch(switches::kApp) ||
-      command_line.HasSwitch(switches::kAppId)) {
+  // Don't show the picker if an app is explicitly requested to open.
+  if (command_line.HasSwitch(switches::kAppId)) {
     return StartupProfileMode::kBrowserWindow;
   }
-
-#if BUILDFLAG(IS_WIN)
-  // Don't show the picker if trying to uninstall an app. This URL param should
-  // be paired with switches::kProfileDirectory but it's better to err on the
-  // side of opening the last profile (and maybe fail uninstalling the app
-  // there) than to err on the side of unexpectedly showing the picker UI.
-  if (command_line.HasSwitch(switches::kUninstallAppId)) {
-    return StartupProfileMode::kBrowserWindow;
-  }
-
-  // Don't show the picker if we want to perform a GCPW Sign In. It will want to
-  // only launch an incognito window.
-  if (command_line.HasSwitch(credential_provider::kGcpwSigninSwitch)) {
-    return StartupProfileMode::kBrowserWindow;
-  }
-
-  // If the browser is launched due to activation on Windows native
-  // notification, the profile id encoded in the notification launch id should
-  // be chosen over the profile picker.
-  base::FilePath profile_basename =
-      NotificationLaunchId::GetNotificationLaunchProfileBaseName(command_line);
-  if (!profile_basename.empty()) {
-    // TODO(crbug.com/40257919): The notification ID was already tested
-    // in the calling function `GetStartupProfilePath()`. Consolidate these
-    // checks.
-    return StartupProfileMode::kBrowserWindow;
-  }
-#endif  // BUILDFLAG(IS_WIN)
 
   // Don't show the picker if Chrome should be launched without window. This
   // will also cause a profile to be loaded which Chrome needs for performing
@@ -276,7 +188,6 @@ StartupProfileMode GetStartupProfileMode(
 
   return ProfilePicker::GetStartupMode();
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // If Incognito or Guest mode are requested by policy or command line returns
 // the appropriate private browsing profile. Otherwise returns
@@ -312,7 +223,6 @@ Profile* GetPrivateProfileIfRequested(const base::CommandLine& command_line,
   return profile;
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 StartupProfileInfo GetProfilePickerStartupProfileInfo() {
   // We can only show the profile picker if the system profile (where the
   // profile picker lives) also exists (or is creatable).
@@ -324,7 +234,6 @@ StartupProfileInfo GetProfilePickerStartupProfileInfo() {
 
   return {.profile = nullptr, .mode = StartupProfileMode::kProfilePicker};
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 bool IsSilentLaunchEnabled(const base::CommandLine& command_line,
                            const Profile* profile) {
@@ -346,86 +255,7 @@ bool IsSilentLaunchEnabled(const base::CommandLine& command_line,
     return true;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  return profile->GetPrefs()->GetBoolean(
-      prefs::kStartupBrowserWindowLaunchSuppressed);
-#else
   return false;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-}
-
-bool CanOpenWebApp(Profile* profile) {
-  return web_app::AreWebAppsEnabled(profile) &&
-         apps::AppServiceProxyFactory::IsAppServiceAvailableForProfile(profile);
-}
-
-// Handles the --app switch.
-bool MaybeLaunchAppShortcutWindow(const base::CommandLine& command_line,
-                                  const base::FilePath& cur_dir,
-                                  chrome::startup::IsFirstRun is_first_run,
-                                  Profile* profile) {
-  if (!profile) {
-    return false;
-  }
-
-  if (!command_line.HasSwitch(switches::kApp)) {
-    return false;
-  }
-
-  std::string url_string = command_line.GetSwitchValueASCII(switches::kApp);
-  if (url_string.empty()) {
-    return false;
-  }
-
-#if BUILDFLAG(IS_WIN)  // Fix up Windows shortcuts.
-  base::ReplaceSubstringsAfterOffset(&url_string, 0, "\\x", "%");
-#endif
-  GURL url(url_string);
-
-  // Restrict allowed URLs for --app switch.
-  if (!url.is_empty() && url.is_valid()) {
-    content::ChildProcessSecurityPolicy* policy =
-        content::ChildProcessSecurityPolicy::GetInstance();
-    if (policy->IsWebSafeScheme(url.GetScheme()) ||
-        url.SchemeIs(url::kFileScheme)) {
-      const content::WebContents* web_contents =
-          apps::OpenExtensionAppShortcutWindow(profile, url);
-      if (web_contents) {
-        web_app::startup::FinalizeWebAppLaunch(
-            web_app::startup::OpenMode::kInWindowByUrl, command_line,
-            is_first_run,
-            GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-                web_contents),
-            apps::LaunchContainer::kLaunchContainerWindow);
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-bool MaybeLaunchExtensionApp(const base::CommandLine& command_line,
-                             const base::FilePath& cur_dir,
-                             chrome::startup::IsFirstRun is_first_run,
-                             Profile* profile) {
-  if (!command_line.HasSwitch(switches::kAppId)) {
-    return false;
-  }
-
-  std::string app_id = command_line.GetSwitchValueASCII(switches::kAppId);
-  const extensions::Extension* extension =
-      extensions::ExtensionRegistry::Get(profile)->GetInstalledExtension(
-          app_id);
-  if (!extension) {
-    return false;
-  }
-
-  LaunchAppWithCallback(
-      profile, app_id, command_line, cur_dir,
-      base::BindOnce(&web_app::startup::FinalizeWebAppLaunch,
-                     web_app::startup::OpenMode::kInWindowByAppId, command_line,
-                     is_first_run));
-  return true;
 }
 
 // These values are persisted to logs. Entries should not be renumbered and
@@ -476,39 +306,6 @@ void OpenNewWindowForFirstRun(const base::CommandLine& command_line,
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Returns the app id of the kiosk app associated with the current user session.
-// Returns nullopt for non-kiosk user sessions and for ARCVM kiosk sessions,
-// since crash recovery is not supported there.
-std::optional<ash::KioskAppId> GetAppId(const base::CommandLine& command_line,
-                                        Profile* profile) {
-  const user_manager::User* user =
-      ash::ProfileHelper::Get()->GetUserByProfile(profile);
-
-  if (!user) {
-    return std::nullopt;
-  }
-
-  switch (user->GetType()) {
-    case user_manager::UserType::kKioskChromeApp:
-      return ash::KioskAppId::ForChromeApp(
-          command_line.GetSwitchValueASCII(::switches::kAppId),
-          user->GetAccountId());
-    case user_manager::UserType::kKioskWebApp:
-      return ash::KioskAppId::ForWebApp(user->GetAccountId());
-    case user_manager::UserType::kKioskIWA:
-      return ash::KioskAppId::ForIsolatedWebApp(user->GetAccountId());
-    case user_manager::UserType::kRegular:
-    case user_manager::UserType::kChild:
-    case user_manager::UserType::kGuest:
-    case user_manager::UserType::kPublicAccount:
-    case user_manager::UserType::kKioskArcvmApp:
-      return std::nullopt;
-  }
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_CHROMEOS)
 bool ShouldForceLaunchIntoNewProfileWithEmail(
     const base::CommandLine& command_line,
     const Profile* profile) {
@@ -535,9 +332,7 @@ bool ShouldForceLaunchIntoNewProfileWithEmail(
   }
   return false;
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-#if !BUILDFLAG(IS_ANDROID)
 // Attempts to handle the --focus command line switch to focus an existing
 // browser window or tab. Returns true if the focus request was handled
 // (successfully focused, parsing failed, or no fallback URL available),
@@ -577,13 +372,11 @@ std::optional<bool> MaybeHandleFocusRequest(
   // to fall back to, so continue normal processing.
   return std::nullopt;
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Contains the computed profile and incognito mode settings for startup.
 struct ProfileSetupResult {
   bool silent_launch;
   bool should_launch_incognito;
-  bool can_use_profile;
   raw_ptr<Profile> privacy_safe_profile;
 };
 
@@ -604,9 +397,6 @@ ProfileSetupResult SetupProfileAndIncognito(
       profile_info.mode != StartupProfileMode::kProfilePicker &&
       IncognitoModePrefs::ShouldLaunchIncognito(
           command_line, profile_info.profile->GetPrefs());
-
-  result.can_use_profile =
-      CanOpenProfileOnStartup(profile_info) && !result.should_launch_incognito;
 
   RecordIncognitoForcedStart(result.should_launch_incognito,
                              command_line.HasSwitch(switches::kIncognito));
@@ -703,10 +493,6 @@ void StartupBrowserCreator::LaunchBrowser(
   SCOPED_UMA_HISTOGRAM_TIMER("Startup.StartupBrowserCreator.LaunchBrowser");
 
   DCHECK(profile);
-#if BUILDFLAG(IS_WIN)
-  DCHECK(!command_line.HasSwitch(credential_provider::kGcpwSigninSwitch));
-  DCHECK(!command_line.HasSwitch(switches::kNotificationLaunchId));
-#endif  // BUILDFLAG(IS_WIN)
   in_synchronous_profile_launch_ =
       process_startup == chrome::startup::IsProcessStartup::kYes;
 
@@ -754,15 +540,8 @@ void StartupBrowserCreator::LaunchBrowserForLastProfiles(
   // kNotificationLaunchId switch is used, always use `profile` which contains
   // the profile id extracted from the notification launch id.
   bool was_windows_notification_launch = false;
-#if BUILDFLAG(IS_WIN)
-  was_windows_notification_launch =
-      command_line.HasSwitch(switches::kNotificationLaunchId);
-#endif  // BUILDFLAG(IS_WIN)
 
   if (profile_info.mode == StartupProfileMode::kProfilePicker) {
-#if BUILDFLAG(IS_CHROMEOS)
-    NOTREACHED();
-#else
     if (ShouldForceLaunchIntoNewProfileWithEmail(command_line, profile)) {
       std::string email =
           command_line.GetSwitchValueASCII(switches::kProfileEmail);
@@ -775,7 +554,6 @@ void StartupBrowserCreator::LaunchBrowserForLastProfiles(
             ? ProfilePicker::EntryPoint::kOnStartup
             : ProfilePicker::EntryPoint::kNewSessionOnExistingProcess));
     return;
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
   // `last_opened_profiles` will be empty in the following circumstances:
@@ -792,52 +570,18 @@ void StartupBrowserCreator::LaunchBrowserForLastProfiles(
                                      ? profile->GetPrimaryOTRProfile(
                                            /*create_if_needed=*/true)
                                      : profile;
-#if BUILDFLAG(IS_CHROMEOS)
-      if (process_startup == chrome::startup::IsProcessStartup::kYes) {
-        if (ash::floating_workspace_util::IsFloatingWorkspaceV2Enabled() ||
-            ash::floating_workspace_util::IsFloatingSsoEnabled(
-                profile_to_open)) {
-          // Calling `GetForProfile` here ensures that
-          // `FloatingWorkspaceService` is created.
-          // TODO(crbug.com/419801387): we can likely remove this call and
-          // instead override `ServiceIsCreatedWithBrowserContext` in the
-          // factory to conditionally construct the service after profile
-          // creation.
-          ash::FloatingWorkspaceServiceFactory::GetForProfile(profile_to_open);
-        }
-        // If floating workspace is responsible for restore, stop here before
-        // entering the FullRestoreService code path.
-        if (ash::floating_workspace_util::ShouldHandleRestartRestore()) {
-          return;
-        }
-        // If FullRestoreService is available for the profile (i.e. the full
-        // restore feature is enabled and the profile is a regular user
-        // profile), defer the browser launching to FullRestoreService code.
-        auto* full_restore_service =
-            ash::full_restore::FullRestoreServiceFactory::GetForProfile(
-                profile_to_open);
-        if (full_restore_service) {
-          full_restore_service->LaunchBrowserWhenReady();
-          return;
-        }
-      }
-#endif
       LaunchBrowser(command_line, profile_to_open, cur_dir, process_startup,
                     is_first_run, restore_tabbed_browser);
       return;
     }
 
     // Show ProfilePicker if `profile` can't be auto opened.
-#if BUILDFLAG(IS_CHROMEOS)
-    NOTREACHED();
-#else
     ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
         process_startup == chrome::startup::IsProcessStartup::kYes
             ? ProfilePicker::EntryPoint::kOnStartupNoProfile
             : ProfilePicker::EntryPoint::
                   kNewSessionOnExistingProcessNoProfile));
     return;
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
   ProcessLastOpenedProfiles(command_line, cur_dir, process_startup,
                             is_first_run, profile, last_opened_profiles);
@@ -865,24 +609,8 @@ SessionStartupPref StartupBrowserCreator::GetSessionStartupPref(
   const PrefService* prefs = profile->GetPrefs();
   SessionStartupPref pref = SessionStartupPref::GetStartupPref(prefs);
 
-  // IsChromeFirstRun() looks for a sentinel file to determine whether the user
-  // is starting Chrome for the first time. On Chrome OS, the sentinel is stored
-  // in a location shared by all users and the check is meaningless. Query the
-  // UserManager instead to determine whether the user is new.
-#if BUILDFLAG(IS_CHROMEOS)
-  const bool is_first_run =
-      user_manager::UserManager::Get()->IsCurrentUserNew();
-  // On ChromeOS restarts force the user to login again. The expectation is that
-  // after a login the user gets clean state. For this reason we ignore
-  // StartupBrowserCreator::WasRestarted(). However
-  // StartupBrowserCreator::WasRestarted has to be called in order to correctly
-  // update pref values.
-  const bool did_restart = false;
-  StartupBrowserCreator::WasRestarted();
-#else
   const bool is_first_run = first_run::IsChromeFirstRun();
   const bool did_restart = StartupBrowserCreator::WasRestarted();
-#endif
 
   // The pref has an OS-dependent default value. For the first run only, this
   // default is overridden with SessionStartupPref::DEFAULT so that first run
@@ -935,25 +663,15 @@ void StartupBrowserCreator::ClearLaunchedProfilesForTesting() {
 void StartupBrowserCreator::RegisterLocalStatePrefs(
     PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(prefs::kPromotionsEnabled, true);
-#if !BUILDFLAG(IS_CHROMEOS)
   registry->RegisterBooleanPref(prefs::kCommandLineFlagSecurityWarningsEnabled,
                                 true);
-#endif
   registry->RegisterBooleanPref(prefs::kSuppressUnsupportedOSWarning, false);
   registry->RegisterBooleanPref(prefs::kWasRestarted, false);
 
-#if BUILDFLAG(IS_WIN)
-  registry->RegisterStringPref(prefs::kShortcutMigrationVersion, std::string());
-#endif
 }
 
 // static
 void StartupBrowserCreator::RegisterProfilePrefs(PrefRegistrySimple* registry) {
-#if BUILDFLAG(IS_WIN) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  // This will be set for newly created profiles, and is used to indicate which
-  // users went through onboarding with the current experiment group.
-  registry->RegisterStringPref(prefs::kNaviOnboardGroup, "");
-#endif  // BUILDFLAG(IS_WIN) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
 }
 
 // static
@@ -979,7 +697,7 @@ bool StartupBrowserCreator::ProcessCmdLineImpl(
   TRACE_EVENT0("startup", "StartupBrowserCreator::ProcessCmdLineImpl");
   ComputeAndRecordLaunchMode(command_line);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   if (headless::IsHeadlessMode() &&
       headless::HeadlessModePolicy::IsHeadlessModeDisabled(
           g_browser_process->local_state())) {
@@ -1001,50 +719,19 @@ bool StartupBrowserCreator::ProcessCmdLineImpl(
   ProfileSetupResult profile_setup =
       SetupProfileAndIncognito(command_line, profile_info);
   bool silent_launch = profile_setup.silent_launch;
-  bool can_use_profile = profile_setup.can_use_profile;
   Profile* privacy_safe_profile = profile_setup.privacy_safe_profile;
 
-#if !BUILDFLAG(IS_ANDROID)
   // Try to focus an existing window/tab if --focus is present.
   if (std::optional<bool> focus_result = MaybeHandleFocusRequest(
           command_line, process_startup, profile_info)) {
     return *focus_result;
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Try to validate a CRX if --validate-crx is present.
   if (std::optional<bool> crx_result =
           MaybeHandleValidateCrx(command_line, process_startup)) {
     return *crx_result;
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-
-  // The browser will be launched after the user logs in.
-  if (command_line.HasSwitch(ash::switches::kLoginManager)) {
-    silent_launch = true;
-  }
-
-  if (IsRunningInForcedAppMode()) {
-    // If we are here, it means the Chrome browser crashed/restarted while in
-    // Kiosk mode, since the 'force app mode' switch is only added to the
-    // commandline while in a kiosk session.
-    Profile* profile = profile_info.profile;
-
-    // Skip browser launch since app mode launches its app window.
-    silent_launch = true;
-
-    if (auto app_id = GetAppId(command_line, profile); app_id.has_value()) {
-      ash::KioskController::Get().StartSessionAfterCrash(app_id.value(),
-                                                         profile);
-    } else {
-      // If we are here, the user is invalid.
-      // We should terminate the session in such cases.
-      chrome::AttemptUserExit();
-      return false;
-    }
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (process_startup == chrome::startup::IsProcessStartup::kNo &&
       command_line.HasSwitch(switches::kDumpBrowserHistograms)) {
@@ -1062,23 +749,6 @@ bool StartupBrowserCreator::ProcessCmdLineImpl(
     silent_launch = true;
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-  // Writes open and installed web apps to the specified file without
-  // launching a new browser window or tab.
-  if (base::FeatureList::IsEnabled(features::kListWebAppsSwitch) &&
-      command_line.HasSwitch(switches::kListApps)) {
-    base::FilePath output_file(
-        command_line.GetSwitchValuePath(switches::kListApps));
-    if (!output_file.empty() && output_file.IsAbsolute()) {
-      base::FilePath profile_base_name(
-          command_line.GetSwitchValuePath(switches::kProfileBaseName));
-      chrome::startup::WriteWebAppsToFile(output_file, profile_base_name);
-    }
-    return true;
-  }
-#endif  //  BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-
-#if !BUILDFLAG(IS_CHROMEOS)
   if (base::FeatureList::IsEnabled(features::kOnConnectNative) &&
       command_line.HasSwitch(switches::kNativeMessagingConnectHost) &&
       command_line.HasSwitch(switches::kNativeMessagingConnectExtension)) {
@@ -1130,7 +800,6 @@ bool StartupBrowserCreator::ProcessCmdLineImpl(
           command_line, *privacy_safe_profile);
     }
   }
-#endif  //  !BUILDFLAG(IS_CHROMEOS)
 
   // If --no-startup-window is specified then do not open a new window.
   if (command_line.HasSwitch(switches::kNoStartupWindow)) {
@@ -1141,211 +810,14 @@ bool StartupBrowserCreator::ProcessCmdLineImpl(
   if (silent_launch) {
     bool should_block_browser_startup_metrics =
         process_startup == chrome::startup::IsProcessStartup::kYes;
-#if BUILDFLAG(IS_CHROMEOS)
-    // Login screen is an expected common case. Startup metrics should still be
-    // recorded after the user logs in even though this is a `silent_launch`.
-    should_block_browser_startup_metrics &=
-        !command_line.HasSwitch(ash::switches::kLoginManager);
-#endif  // BUILDFLAG(IS_CHROMEOS)
     if (should_block_browser_startup_metrics) {
       startup_metric_utils::GetBrowser().SetNonBrowserUIDisplayed();
     }
     return true;
   }
 
-#if BUILDFLAG(IS_WIN)
-  // If --uninstall-app-id is specified, remove the target web app.
-  if (command_line.HasSwitch(switches::kUninstallAppId)) {
-    // `switches::kUninstallAppId` is expected to be set together with a
-    // specific profile dir, which suppresses the profile picker, see
-    // `ShouldShowProfilePickerAtProcessLaunch()`.
-    // TODO(http://crbug.com/40819749): Refactor command line processing logic
-    // to validate the flag sets and reliably determine the startup mode.
-    CHECK_EQ(profile_info.mode, StartupProfileMode::kBrowserWindow)
-        << "Failed to uninstall app: couldn't pick a profile";
-    std::string app_id =
-        command_line.GetSwitchValueASCII(switches::kUninstallAppId);
-
-    web_app::WebAppProvider::GetForWebApps(privacy_safe_profile)
-        ->ui_manager()
-        .AsImpl()
-        ->UninstallWebAppFromStartupSwitch(app_id);
-
-    // Return true to allow startup to continue and for the main event loop to
-    // run. The process will shut down if no browser windows are open when the
-    // uninstall completes thanks to UninstallWebAppFromStartupSwitch's
-    // ScopedKeepAlive.
-    return true;
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
-  if (command_line.HasSwitch(extensions::switches::kLoadApps) &&
-      can_use_profile) {
-    if (!ProcessLoadApps(command_line, cur_dir, privacy_safe_profile)) {
-      return false;
-    }
-
-    // Return early here to avoid opening a browser window.
-    // The exception is when there are no browser windows, since we don't want
-    // chrome to shut down.
-    // TODO(jackhou): Do this properly once keep-alive is handled by the
-    // background page of apps. Tracked at http://crbug.com/40301548
-    auto* browser_collection =
-        ProfileBrowserCollection::GetForProfile(privacy_safe_profile);
-    if (browser_collection && browser_collection->GetSize() != 0) {
-      return true;
-    }
-  }
-
-  // Check for --load-and-launch-app.
-  if (command_line.HasSwitch(apps::kLoadAndLaunchApp) && can_use_profile) {
-    base::CommandLine::StringType path =
-        command_line.GetSwitchValueNative(apps::kLoadAndLaunchApp);
-
-    if (!apps::AppLoadService::Get(privacy_safe_profile)
-             ->LoadAndLaunch(base::FilePath(path), command_line, cur_dir)) {
-      return false;
-    }
-
-    // Return early here since we don't want to open a browser window.
-    // The exception is when there are no browser windows, since we don't want
-    // chrome to shut down.
-    // TODO(jackhou): Do this properly once keep-alive is handled by the
-    // background page of apps. Tracked at http://crbug.com/40301548
-    auto* browser_collection =
-        ProfileBrowserCollection::GetForProfile(privacy_safe_profile);
-    if (browser_collection && browser_collection->GetSize() != 0) {
-      return true;
-    }
-  }
-
-#if BUILDFLAG(IS_WIN)
-  if (command_line.HasSwitch(switches::kWinJumplistAction)) {
-    // `switches::kWinJumplistAction` is expected to be set together with a
-    // URL to open and with a specific profile dir.
-    if (profile_info.mode == StartupProfileMode::kBrowserWindow) {
-      // Use a non-NULL pointer to indicate JumpList has been used. We re-use
-      // chrome::kJumpListIconDirname as the key to the data.
-      privacy_safe_profile->SetUserData(
-          chrome::kJumpListIconDirname,
-          base::WrapUnique(new base::SupportsUserData::Data()));
-    } else {
-      // TODO(http://crbug.com/40819749): Refactor command line processing logic
-      // to validate the flag sets and reliably determine the startup mode.
-      DUMP_WILL_BE_NOTREACHED()
-          << "Failed start for jumplist action: couldn't pick a profile";
-    }
-  }
-
-  // If the command line has the kNotificationLaunchId switch, then this
-  // call is from notification_helper.exe to process toast activation.
-  // Delegate to the notification system; do not open a browser window here.
-  if (command_line.HasSwitch(switches::kNotificationLaunchId)) {
-    if (NotificationPlatformBridgeWin::HandleActivation(command_line)) {
-      return true;
-    }
-    return false;
-  }
-
-  // If being started for credential provider logon purpose, only show the
-  // signin page.
-  if (command_line.HasSwitch(credential_provider::kGcpwSigninSwitch)) {
-    // Having access to an incognito profile for this action (as checked below)
-    // requires starting with a regular user profile (non-guest) and suppresses
-    // profile picker startups, see `ShouldShowProfilePickerAtProcessLaunch()`.
-    // TODO(http://crbug.com/40819749): Refactor command line processing logic
-    // to validate the flag sets and reliably determine the startup mode.
-    CHECK_EQ(profile_info.mode, StartupProfileMode::kBrowserWindow)
-        << "Failed start for GCPW signin: couldn't pick a profile";
-
-    // Use incognito profile since this is a credential provider logon.
-    Profile* incognito_profile =
-        privacy_safe_profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
-    DCHECK(incognito_profile->IsIncognitoProfile());
-    // NOTE: All launch urls are ignored when running with --gcpw-signin since
-    // this mode only loads Google's sign in page.
-
-    // If GCPW signin dialog fails, returning false here will allow Chrome to
-    // exit gracefully during the launch.
-    if (!StartGCPWSignin(command_line, incognito_profile)) {
-      return false;
-    }
-
-    return true;
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
-  if (command_line.HasSwitch(switches::kAppId)) {
-    // `switches::kAppId` presence suppresses the profile picker, see
-    // `ShouldShowProfilePickerAtProcessLaunch()`.
-    // TODO(http://crbug.com/40819749): Refactor command line processing logic
-    // to validate the flag sets and reliably determine the startup mode.
-    CHECK_EQ(profile_info.mode, StartupProfileMode::kBrowserWindow)
-        << "Failed launch with app: couldn't pick a profile";
-    std::string app_id = command_line.GetSwitchValueASCII(switches::kAppId);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-    // If Chrome Apps are deprecated and |app_id| is a Chrome App, display the
-    // deprecation UI instead of launching the app.
-    if (apps::OpenDeprecatedApplicationPrompt(privacy_safe_profile, app_id)) {
-      return true;
-    }
-#endif
-    // If |app_id| is a disabled or terminated platform app we handle it
-    // specially here, otherwise it will be handled below.
-    if (apps::OpenExtensionApplicationWithReenablePrompt(
-            privacy_safe_profile, app_id, command_line, cur_dir)) {
-      return true;
-    }
-  }
-
   // TODO(http://crbug.com/40819749): Refactor command line processing logic to
   // validate the flag sets and reliably determine the startup mode.
-  // Try a shortcut app launch (--app is present).
-  // When running in incognito or guest mode, there typically won't be an
-  // AppServiceProxyFactory available. The --app command line switch does not
-  // require the AppServiceProxyFactory. This also allows the --app parameter
-  // to work in conjunction with the --incognito command line parameter.
-  if (MaybeLaunchAppShortcutWindow(command_line, cur_dir, is_first_run,
-                                   privacy_safe_profile)) {
-    return true;
-  }
-
-  // Launch the browser if the profile is unable to open web apps.
-  if (!CanOpenWebApp(privacy_safe_profile)) {
-    LaunchBrowserForLastProfiles(
-        command_line, cur_dir, process_startup, is_first_run, profile_info,
-        last_opened_profiles, /*restore_tabbed_browser=*/true);
-    return true;
-  }
-
-  // Try a platform app launch.
-  if (MaybeLaunchExtensionApp(command_line, cur_dir, is_first_run,
-                              privacy_safe_profile)) {
-    return true;
-  }
-
-  // This path is mostly used for Window and Linux.
-  // On Chrome OS, app launches are routed through the AppService and
-  // WebAppPublisherHelper.
-  //
-  // On Mac, PWA launch is normally handled in
-  // web_app_shim_manager_delegate_mac.cc, but if an app shim for whatever
-  // reason fails to dlopen chrome we can still end up here. While in that case
-  // the launch behavior here isn't quite the correct behavior for an app launch
-  // on Mac OS, this behavior is better than nothing and should result in the
-  // app shim getting regenerated to hopefully fix future app launches.
-  // TODO(crbug.com/40191242): Some integration tests also rely on this
-  // code. Ideally those would be fixed to test the normal app launch path on
-  // Mac instead, and this code should be changed to make it harder to
-  // accidentally write tests that don't test the normal app launch path.
-#if !BUILDFLAG(IS_CHROMEOS)
-  // Try a web app launch.
-  if (web_app::startup::MaybeHandleWebAppLaunch(
-          command_line, cur_dir, privacy_safe_profile, is_first_run)) {
-    return true;
-  }
-#endif
-
   LaunchBrowserForLastProfiles(command_line, cur_dir, process_startup,
                                is_first_run, profile_info, last_opened_profiles,
                                /*restore_tabbed_browser=*/true);
@@ -1369,7 +841,6 @@ void StartupBrowserCreator::ProcessLastOpenedProfiles(
   for (Profile* profile : last_opened_profiles) {
     DCHECK(!profile->IsGuestSession());
 
-#if !BUILDFLAG(IS_CHROMEOS)
     // Skip any locked profile.
     if (!CanOpenProfileOnStartup(
             {profile, StartupProfileMode::kBrowserWindow})) {
@@ -1384,7 +855,6 @@ void StartupBrowserCreator::ProcessLastOpenedProfiles(
     if (last_used_profile->IsGuestSession()) {
       last_used_profile = profile;
     }
-#endif
 
     // Don't launch additional profiles which would only open a new tab
     // page. When restarting after an update, all profiles will reopen last
@@ -1411,50 +881,13 @@ void StartupBrowserCreator::ProcessLastOpenedProfiles(
 // Note that this must be done after all profiles have
 // been launched so the observer knows about all profiles to wait before
 // activation this one.
-#if !BUILDFLAG(IS_CHROMEOS)
   if (process_startup == chrome::startup::IsProcessStartup::kYes) {
     ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
         ProfilePicker::EntryPoint::kOnStartup));
   } else  // NOLINT
-#endif
   {
     ProfileLaunchObserver::set_profile_to_activate(last_used_profile);
   }
-}
-
-// static
-bool StartupBrowserCreator::ProcessLoadApps(
-    const base::CommandLine& command_line,
-    const base::FilePath& cur_dir,
-    Profile* profile) {
-  base::CommandLine::StringType path_list =
-      command_line.GetSwitchValueNative(extensions::switches::kLoadApps);
-
-  base::StringTokenizerT<base::CommandLine::StringType,
-                         base::CommandLine::StringType::const_iterator>
-      tokenizer(path_list, FILE_PATH_LITERAL(","));
-
-  if (!tokenizer.GetNext()) {
-    return false;
-  }
-
-  base::FilePath app_absolute_dir =
-      base::MakeAbsoluteFilePath(base::FilePath(tokenizer.token_piece()));
-  if (!apps::AppLoadService::Get(profile)->LoadAndLaunch(
-          app_absolute_dir, command_line, cur_dir)) {
-    return false;
-  }
-
-  while (tokenizer.GetNext()) {
-    app_absolute_dir =
-        base::MakeAbsoluteFilePath(base::FilePath(tokenizer.token_piece()));
-
-    if (!apps::AppLoadService::Get(profile)->Load(app_absolute_dir)) {
-      return false;
-    }
-  }
-
-  return true;
 }
 
 // static
@@ -1479,15 +912,12 @@ void StartupBrowserCreator::ProcessCommandLineWithProfile(
   }
 
   Profiles last_opened_profiles;
-#if !BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS multiple profiles doesn't apply.
   // If no browser windows are open, i.e. the browser is being kept alive in
   // background mode or for other processing, restore |last_opened_profiles|.
   if (GlobalBrowserCollection::GetInstance()->GetSize() == 0) {
     last_opened_profiles =
         g_browser_process->profile_manager()->GetLastOpenedProfiles();
   }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   StartupBrowserCreator startup_browser_creator;
   startup_browser_creator.ProcessCmdLineImpl(
@@ -1558,17 +988,6 @@ StartupProfilePathInfo GetStartupProfilePath(
     bool ignore_profile_picker) {
   ProfileManager* profile_manager = g_browser_process->profile_manager();
   const base::FilePath& user_data_dir = profile_manager->user_data_dir();
-// If the browser is launched due to activation on Windows native notification,
-// the profile id encoded in the notification launch id should be chosen over
-// all others.
-#if BUILDFLAG(IS_WIN)
-  base::FilePath profile_basename =
-      NotificationLaunchId::GetNotificationLaunchProfileBaseName(command_line);
-  if (!profile_basename.empty()) {
-    return {.path = user_data_dir.Append(profile_basename),
-            .mode = StartupProfileMode::kBrowserWindow};
-  }
-#endif  // BUILDFLAG(IS_WIN)
 
   // If opening in Guest mode is requested, load the default profile so that
   // last opened profile would not trigger a user management dialog.
@@ -1622,10 +1041,8 @@ StartupProfilePathInfo GetStartupProfilePath(
             .mode = StartupProfileMode::kBrowserWindow};
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
   auto has_tabs =
       StartupTabProviderImpl().HasCommandLineTabs(command_line, cur_dir);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
   if (command_line.HasSwitch(switches::kProfileEmail)) {
     // Use GetSwitchValueNative() rather than GetSwitchValueASCII() to support
     // non-ASCII email addresses.
@@ -1633,11 +1050,7 @@ StartupProfilePathInfo GetStartupProfilePath(
         command_line.GetSwitchValueNative(switches::kProfileEmail);
     if (!email_native.empty()) {
       std::string email;
-#if BUILDFLAG(IS_WIN)
-      email = base::WideToUTF8(email_native);
-#else
       email = std::move(email_native);
-#endif
       base::FilePath profile_dir =
           g_browser_process->profile_manager()->GetProfileDirForEmail(email);
       if (!profile_dir.empty()) {
@@ -1645,11 +1058,9 @@ StartupProfilePathInfo GetStartupProfilePath(
                 .mode = StartupProfileMode::kBrowserWindow};
       }
       if (command_line.HasSwitch(switches::kCreateProfileEmailIfNotExists)) {
-#if !BUILDFLAG(IS_CHROMEOS)
         if (has_tabs != CommandLineTabsPresent::kNo) {
           ProfilePicker::SetOpenCommandLineUrlsInNextProfileOpened(true);
         }
-#endif
         // Return the profile picker instead of choosing a default profile.
         // TODO (crbug.com/395127068): Investigate why the email sometimes
         // does not get prefilled.
@@ -1659,10 +1070,6 @@ StartupProfilePathInfo GetStartupProfilePath(
     }
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  return {.path = profile_manager->GetLastUsedProfileDir(),
-          .mode = StartupProfileMode::kBrowserWindow};
-#else
   if (ignore_profile_picker) {
     return {.path = profile_manager->GetLastUsedProfileDir(),
             .mode = StartupProfileMode::kBrowserWindow};
@@ -1686,10 +1093,8 @@ StartupProfilePathInfo GetStartupProfilePath(
 
   return {.path = profile_manager->GetLastUsedProfileDir(),
           .mode = startup_mode};
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 StartupProfileInfo GetStartupProfile(const base::FilePath& cur_dir,
                                      const base::CommandLine& command_line) {
   ProfileManager* profile_manager = g_browser_process->profile_manager();
@@ -1768,4 +1173,3 @@ StartupProfileInfo GetFallbackStartupProfile() {
 
   return {nullptr, StartupProfileMode::kError};
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)

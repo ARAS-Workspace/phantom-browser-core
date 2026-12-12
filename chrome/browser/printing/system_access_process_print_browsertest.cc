@@ -30,7 +30,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -60,25 +59,6 @@
 #include "chrome/services/printing/public/mojom/print_backend_service.mojom.h"
 #endif
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_dialog_controller.h"
-#include "chrome/browser/enterprise/connectors/common.h"
-#include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"  // nogncheck
-#include "chrome/browser/enterprise/connectors/test/fake_content_analysis_delegate.h"  // nogncheck
-#include "chrome/browser/policy/dm_token_utils.h"
-#include "components/enterprise/common/proto/connectors.pb.h"
-
-#if BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-#include "chrome/browser/enterprise/connectors/test/fake_content_analysis_sdk_manager.h"  // nogncheck
-#endif  // BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-// TODO(crbug.com/40567307)  ChromeOS uses different testing setup that isn't
-// hooked up to make use of `TestPrintingContext` yet.
-#error "ChromeOS not supported here yet"
-#endif
-
 using task_manager::TaskManagerInterface;
 using task_manager::browsertest_util::MatchAnyTab;
 using task_manager::browsertest_util::MatchUtility;
@@ -88,7 +68,7 @@ namespace printing {
 
 namespace {
 
-#if BUILDFLAG(ENABLE_OOP_PRINTING) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(ENABLE_OOP_PRINTING)
 constexpr gfx::SizeF kLetterPhysicalSize = gfx::SizeF(612, 792);
 constexpr gfx::RectF kLetterPrintableArea = gfx::RectF(5, 5, 602, 782);
 constexpr gfx::SizeF kLegalPhysicalSize = gfx::SizeF(612, 1008);
@@ -99,39 +79,7 @@ constexpr gfx::RectF kLegalPrintableArea = gfx::RectF(5, 5, 602, 998);
 // Letter, and similarly is 556 x 952 for Legal.
 constexpr gfx::SizeF kLetterExpectedContentSize = gfx::SizeF(556, 736);
 constexpr gfx::SizeF kLegalExpectedContentSize = gfx::SizeF(556, 952);
-#endif  // BUILDFLAG(ENABLE_OOP_PRINTING) && !BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-constexpr char kFakeDmToken[] = "fake-dm-token";
-
-// The policy values below correspond to the schema described in
-// https://chromeenterprise.google/policies/#OnPrintEnterpriseConnector
-constexpr char kCloudAnalysisBlockingPolicy[] = R"({
-  "service_provider": "google",
-  "enable": [ {"url_list": ["*"], "tags": ["dlp"]} ],
-  "block_until_verdict": 1,
-  "block_large_files": true
-})";
-
-constexpr char kCloudAnalysisNonBlockingPolicy[] = R"({
-  "service_provider": "google",
-  "enable": [ {"url_list": ["*"], "tags": ["dlp"]} ],
-  "block_until_verdict": 0,
-  "block_large_files": true
-})";
-
-#if BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-constexpr char kLocalAnalysisPolicy[] = R"({
-  "service_provider": "local_user_agent",
-  "enable": [ {"url_list": ["*"], "tags": ["dlp"]} ],
-  "block_until_verdict": 1,
-  "block_large_files": true
-})";
-#endif  // BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-
-using OnDidCompositeForContentAnalysis =
-    base::RepeatingCallback<void(bool allowed)>;
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+#endif  // BUILDFLAG(ENABLE_OOP_PRINTING)
 
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
 void CancelPrintPreview(content::WebContents* preview_dialog) {
@@ -177,36 +125,13 @@ const char* GetPrintBackendString(PrintBackendFeatureVariation variation) {
 }
 
 enum class PlatformPrintApiVariation {
-#if BUILDFLAG(IS_WIN)
-  // Windows print drivers can have a language type which alters how the print
-  // data is processed.  While much of the GDI printing pipeline is not
-  // concerned with the language type differences, certain portions of the
-  // printing pipeline are impacted by it.  Most tests only need test against
-  // one GDI language type.
-  kGdiEmf,
-  kGdiPostScriptLevel2,
-  kGdiPostScriptLevel3,
-  kGdiTextOnly,
-#else
   kCups,
-#endif
 };
 
 const char* GetPlatformPrintApiString(PlatformPrintApiVariation variation) {
   switch (variation) {
-#if BUILDFLAG(IS_WIN)
-    case PlatformPrintApiVariation::kGdiEmf:
-      return "GdiEmf";
-    case PlatformPrintApiVariation::kGdiPostScriptLevel2:
-      return "GdiPostScriptLevel2";
-    case PlatformPrintApiVariation::kGdiPostScriptLevel3:
-      return "GdiPostScriptLevel3";
-    case PlatformPrintApiVariation::kGdiTextOnly:
-      return "GdiTextOnly";
-#else
     case PlatformPrintApiVariation::kCups:
       return "Cups";
-#endif
   }
 }
 
@@ -219,19 +144,8 @@ struct PrintBackendAndPlatformPrintApiVariation {
 // types on Windows.
 constexpr PrintBackendAndPlatformPrintApiVariation
     kSandboxedServicePlatformPrintLanguageApiVariations[] = {
-#if BUILDFLAG(IS_WIN)
-        {PrintBackendFeatureVariation::kOopSandboxedService,
-         PlatformPrintApiVariation::kGdiEmf},
-        {PrintBackendFeatureVariation::kOopSandboxedService,
-         PlatformPrintApiVariation::kGdiPostScriptLevel2},
-        {PrintBackendFeatureVariation::kOopSandboxedService,
-         PlatformPrintApiVariation::kGdiPostScriptLevel3},
-        {PrintBackendFeatureVariation::kOopSandboxedService,
-         PlatformPrintApiVariation::kGdiTextOnly},
-#else
         {PrintBackendFeatureVariation::kOopSandboxedService,
          PlatformPrintApiVariation::kCups},
-#endif
 };
 
 std::string GetPrintBackendAndPlatformPrintApiString(
@@ -254,14 +168,8 @@ GeneratePrintBackendAndPlatformPrintApiVariations(
 
   for (PrintBackendFeatureVariation print_backend_variation :
        print_backend_variations) {
-#if BUILDFLAG(IS_WIN)
-    // Only need one GDI variation, not interested in different language types.
-    variations.emplace_back(print_backend_variation,
-                            PlatformPrintApiVariation::kGdiEmf);
-#else
     variations.emplace_back(print_backend_variation,
                             PlatformPrintApiVariation::kCups);
-#endif
   }
 
   return variations;
@@ -292,11 +200,6 @@ using OnDidUpdatePrintSettingsCallback =
 using OnFinishDocumentDoneCallback = base::RepeatingCallback<void(int job_id)>;
 using OnDidStartPrintingCallback =
     base::RepeatingCallback<void(mojom::ResultCode result)>;
-#if BUILDFLAG(IS_WIN)
-using OnDidRenderPrintedPageCallback =
-    base::RepeatingCallback<void(uint32_t page_number,
-                                 mojom::ResultCode result)>;
-#endif
 using OnDidRenderPrintedDocumentCallback =
     base::RepeatingCallback<void(mojom::ResultCode result)>;
 using OnDidDocumentDoneCallback =
@@ -424,9 +327,6 @@ class TestPrintJobWorkerOop : public PrintJobWorkerOop {
 #endif
     OnDidUpdatePrintSettingsCallback did_update_print_settings_callback;
     OnDidStartPrintingCallback did_start_printing_callback;
-#if BUILDFLAG(IS_WIN)
-    OnDidRenderPrintedPageCallback did_render_printed_page_callback;
-#endif
     OnDidRenderPrintedDocumentCallback did_render_printed_document_callback;
     OnDidDocumentDoneCallback did_document_done_callback;
     OnDidCancelCallback did_cancel_callback;
@@ -461,16 +361,6 @@ class TestPrintJobWorkerOop : public PrintJobWorkerOop {
     callbacks_->did_start_printing_callback.Run(result);
   }
 
-#if BUILDFLAG(IS_WIN)
-  void OnDidRenderPrintedPage(uint32_t page_number,
-                              mojom::ResultCode result) override {
-    DVLOG(1) << "Observed render for printed page " << page_number;
-    callbacks_->error_check_callback.Run(result);
-    PrintJobWorkerOop::OnDidRenderPrintedPage(page_number, result);
-    callbacks_->did_render_printed_page_callback.Run(page_number, result);
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
   void OnDidRenderPrintedDocument(mojom::ResultCode result) override {
     DVLOG(1) << "Observed render for printed document";
     callbacks_->error_check_callback.Run(result);
@@ -503,17 +393,10 @@ class TestPrinterQueryOop : public PrinterQueryOop {
   TestPrinterQueryOop(
       content::GlobalRenderFrameHostId rfh_id,
       bool simulate_spooling_memory_errors,
-#if BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG) && BUILDFLAG(IS_WIN)
-      base::OnceClosure terminate_service_after_update_print_settings_callback,
-#endif
       base::OnceClosure terminate_service_after_ask_user_for_settings_callback,
       TestPrintJobWorkerOop::PrintCallbacks* callbacks)
       : PrinterQueryOop(rfh_id),
         simulate_spooling_memory_errors_(simulate_spooling_memory_errors),
-#if BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG) && BUILDFLAG(IS_WIN)
-        terminate_service_after_update_print_settings_callback_(
-            std::move(terminate_service_after_update_print_settings_callback)),
-#endif
         terminate_service_after_ask_user_for_settings_callback_(
             std::move(terminate_service_after_ask_user_for_settings_callback)),
         callbacks_(callbacks) {
@@ -578,11 +461,6 @@ class TestPrinterQueryOop : public PrinterQueryOop {
     mojom::ResultCode result =
         print_settings.error_or(mojom::ResultCode::kSuccess);
     callbacks_->error_check_callback.Run(result);
-#if BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG) && BUILDFLAG(IS_WIN)
-    if (terminate_service_after_update_print_settings_callback_) {
-      std::move(terminate_service_after_update_print_settings_callback_).Run();
-    }
-#endif
     PrinterQueryOop::OnDidUpdatePrintSettings(device_name, std::move(callback),
                                               std::move(print_settings));
     callbacks_->did_update_print_settings_callback.Run(result);
@@ -598,9 +476,6 @@ class TestPrinterQueryOop : public PrinterQueryOop {
   }
 
   const bool simulate_spooling_memory_errors_;
-#if BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG) && BUILDFLAG(IS_WIN)
-  base::OnceClosure terminate_service_after_update_print_settings_callback_;
-#endif
   base::OnceClosure terminate_service_after_ask_user_for_settings_callback_;
   const raw_ptr<TestPrintJobWorkerOop::PrintCallbacks> callbacks_;
 };
@@ -681,12 +556,6 @@ class SystemAccessProcessPrintBrowserTestBase
           base::BindRepeating(
               &SystemAccessProcessPrintBrowserTestBase::OnDidStartPrinting,
               base::Unretained(this));
-#if BUILDFLAG(IS_WIN)
-      test_print_job_worker_oop_callbacks_.did_render_printed_page_callback =
-          base::BindRepeating(
-              &SystemAccessProcessPrintBrowserTestBase::OnDidRenderPrintedPage,
-              base::Unretained(this));
-#endif
       test_print_job_worker_oop_callbacks_
           .did_render_printed_document_callback = base::BindRepeating(
           &SystemAccessProcessPrintBrowserTestBase::OnDidRenderPrintedDocument,
@@ -806,13 +675,6 @@ class SystemAccessProcessPrintBrowserTestBase
     print_job->AddObserver(*this);
   }
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  void OnCompositedForContentAnalysis(bool allowed) {
-    ++composited_for_content_analysis_count_;
-    CheckForQuit();
-  }
-#endif
-
   TestPrintViewManager* SetUpPrintViewManager() {
     content::WebContents* web_contents =
         browser()->tab_strip_model()->GetActiveWebContents();
@@ -830,12 +692,6 @@ class SystemAccessProcessPrintBrowserTestBase
             &SystemAccessProcessPrintBrowserTestBase::OnCreatedPrintJob,
             base::Unretained(this)));
     manager->AddTestObserver(*this);
-#if BUILDFLAG(IS_WIN)
-    if (simulate_pdf_conversion_error_on_page_index_.has_value()) {
-      manager->set_simulate_pdf_conversion_error_on_page_index(
-          *simulate_pdf_conversion_error_on_page_index_);
-    }
-#endif
     TestPrintViewManager* manager_ptr = manager.get();
     web_contents->SetUserData(PrintViewManager::UserDataKey(),
                               std::move(manager));
@@ -972,21 +828,6 @@ class SystemAccessProcessPrintBrowserTestBase
 
   void PrimeAsRepeatingErrorGenerator() { reset_errors_after_check_ = false; }
 
-#if BUILDFLAG(IS_WIN)
-  void PrimeForPdfConversionErrorOnPageIndex(uint32_t page_index) {
-    simulate_pdf_conversion_error_on_page_index_ = page_index;
-
-    // Queuing converted pages to be spooled occurs on the UI thread, while the
-    // actual spooling occurs on the worker thread.  The worker thread polls for
-    // pages, making it difficult to know if earlier pages that are successfully
-    // converted will get spooled before some other error causes the job to be
-    // canceled.  Do not use rendered page counts as part of any test
-    // expectations in this case.  Other events should be used to know when it
-    // is safe to terminate the test.
-    DisableCheckForOnRenderedPrintedPage();
-  }
-#endif
-
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
   void PrimeForSpoolingSharedMemoryErrors() {
     simulate_spooling_memory_errors_ = true;
@@ -1029,27 +870,6 @@ class SystemAccessProcessPrintBrowserTestBase
         /*cause_errors=*/true);
   }
 
-#if BUILDFLAG(IS_WIN)
-#if BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG)
-  void PrimeForServiceTerminatesAfterUpdatePrintSettings() {
-    terminate_service_after_update_print_settings_ = true;
-  }
-#endif
-
-  void PrimeForAccessDeniedErrorsInRenderPrintedPage() {
-    test_printing_context_factory()->SetAccessDeniedErrorOnRenderPage(
-        /*cause_errors=*/true);
-  }
-
-  void PrimeForDelayedRenderingUntilPage(uint32_t page_number) {
-    print_backend_service_->set_rendering_delayed_until_page(page_number);
-  }
-
-  void PrimeForRenderingErrorOnPage(uint32_t page_number) {
-    test_printing_context_factory()->SetFailedErrorForRenderPage(page_number);
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
   void PrimeForAccessDeniedErrorsInRenderPrintedDocument() {
     test_printing_context_factory()->SetAccessDeniedErrorOnRenderDocument(
         /*cause_errors=*/true);
@@ -1059,12 +879,6 @@ class SystemAccessProcessPrintBrowserTestBase
     test_printing_context_factory()->SetAccessDeniedErrorOnDocumentDone(
         /*cause_errors=*/true);
   }
-
-#if BUILDFLAG(IS_WIN)
-  void DisableCheckForOnRenderedPrintedPage() {
-    check_for_rendered_printed_page_ = false;
-  }
-#endif
 
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
   void SetCheckForPrintPreviewDone(bool check) {
@@ -1107,13 +921,6 @@ class SystemAccessProcessPrintBrowserTestBase
     return start_printing_result_;
   }
 
-#if BUILDFLAG(IS_WIN)
-  mojom::ResultCode render_printed_page_result() const {
-    return render_printed_page_result_;
-  }
-  int render_printed_page_count() const { return render_printed_pages_count_; }
-#endif  // BUILDFLAG(IS_WIN)
-
   mojom::ResultCode render_printed_document_result() {
     return render_printed_document_result_;
   }
@@ -1138,11 +945,6 @@ class SystemAccessProcessPrintBrowserTestBase
     return print_job_destruction_count_;
   }
   int did_print_document_count() const { return did_print_document_count_; }
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  int composited_for_content_analysis_count() const {
-    return composited_for_content_analysis_count_;
-  }
-#endif
 
  private:
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
@@ -1152,13 +954,6 @@ class SystemAccessProcessPrintBrowserTestBase
     if (use_service) {
       return std::make_unique<TestPrinterQueryOop>(
           rfh_id, simulate_spooling_memory_errors_,
-#if BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG) && BUILDFLAG(IS_WIN)
-          base::BindLambdaForTesting([&]() {
-            if (terminate_service_after_update_print_settings_) {
-              ResetService();
-            }
-          }),
-#endif
           base::BindLambdaForTesting([&]() {
             if (terminate_service_after_ask_user_for_settings_) {
               ResetService();
@@ -1229,18 +1024,6 @@ class SystemAccessProcessPrintBrowserTestBase
     CheckForQuit();
   }
 
-#if BUILDFLAG(IS_WIN)
-  void OnDidRenderPrintedPage(uint32_t page_number, mojom::ResultCode result) {
-    render_printed_page_result_ = result;
-    if (result == mojom::ResultCode::kSuccess) {
-      render_printed_pages_count_++;
-    }
-    if (check_for_rendered_printed_page_) {
-      CheckForQuit();
-    }
-  }
-#endif
-
   void OnDidRenderPrintedDocument(mojom::ResultCode result) {
     render_printed_document_result_ = result;
     CheckForQuit();
@@ -1272,10 +1055,6 @@ class SystemAccessProcessPrintBrowserTestBase
 
     test_printing_context_factory()->SetAccessDeniedErrorOnNewDocument(
         /*cause_errors=*/false);
-#if BUILDFLAG(IS_WIN)
-    test_printing_context_factory()->SetAccessDeniedErrorOnRenderPage(
-        /*cause_errors=*/false);
-#endif
     test_printing_context_factory()->SetAccessDeniedErrorOnRenderDocument(
         /*cause_errors=*/false);
     test_printing_context_factory()->SetAccessDeniedErrorOnDocumentDone(
@@ -1288,9 +1067,6 @@ class SystemAccessProcessPrintBrowserTestBase
   }
 
   base::test::ScopedFeatureList feature_list_;
-#if BUILDFLAG(IS_WIN)
-  bool check_for_rendered_printed_page_ = true;
-#endif
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
   bool check_for_print_preview_done_ = false;
   bool check_for_render_frame_deleted_ = false;
@@ -1302,9 +1078,6 @@ class SystemAccessProcessPrintBrowserTestBase
   bool did_get_settings_with_ui_ = false;
   bool print_backend_service_use_detected_ = false;
   bool simulate_spooling_memory_errors_ = false;
-#if BUILDFLAG(IS_WIN)
-  std::optional<uint32_t> simulate_pdf_conversion_error_on_page_index_;
-#endif  // BUILDFLAG(IS_WIN)
   mojo::Remote<mojom::PrintBackendService> test_remote_;
   std::unique_ptr<PrintBackendServiceTestImpl> print_backend_service_;
 #endif  // BUILDFLAG(ENABLE_OOP_PRINTING)
@@ -1318,13 +1091,6 @@ class SystemAccessProcessPrintBrowserTestBase
 #endif
   mojom::ResultCode update_print_settings_result_ = mojom::ResultCode::kFailed;
   mojom::ResultCode start_printing_result_ = mojom::ResultCode::kFailed;
-#if BUILDFLAG(IS_WIN)
-#if BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG)
-  bool terminate_service_after_update_print_settings_ = false;
-#endif
-  mojom::ResultCode render_printed_page_result_ = mojom::ResultCode::kFailed;
-  int render_printed_pages_count_ = 0;
-#endif  // BUILDFLAG(IS_WIN)
   mojom::ResultCode render_printed_document_result_ =
       mojom::ResultCode::kFailed;
   mojom::ResultCode document_done_result_ = mojom::ResultCode::kFailed;
@@ -1332,9 +1098,6 @@ class SystemAccessProcessPrintBrowserTestBase
   int cancel_count_ = 0;
   int print_job_construction_count_ = 0;
   int print_job_destruction_count_ = 0;
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  int composited_for_content_analysis_count_ = 0;
-#endif
 };
 
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
@@ -1385,20 +1148,6 @@ class SystemAccessProcessPrintBrowserTest
     return GetParam().print_backend ==
            PrintBackendFeatureVariation::kOopSandboxedService;
   }
-#if BUILDFLAG(IS_WIN)
-  mojom::PrinterLanguageType UseLanguageType() {
-    switch (GetParam().platform_api) {
-      case PlatformPrintApiVariation::kGdiEmf:
-        return mojom::PrinterLanguageType::kNone;
-      case PlatformPrintApiVariation::kGdiPostScriptLevel2:
-        return mojom::PrinterLanguageType::kPostscriptLevel2;
-      case PlatformPrintApiVariation::kGdiPostScriptLevel3:
-        return mojom::PrinterLanguageType::kPostscriptLevel3;
-      case PlatformPrintApiVariation::kGdiTextOnly:
-        return mojom::PrinterLanguageType::kTextOnly;
-    }
-  }
-#endif
 };
 
 INSTANTIATE_TEST_SUITE_P(
@@ -1592,9 +1341,6 @@ IN_PROC_BROWSER_TEST_P(
     StartPrinting) {
   AddPrinter("printer1");
   SetPrinterNameForSubsequentContexts("printer1");
-#if BUILDFLAG(IS_WIN)
-  SetPrinterLanguageTypeForSubsequentContexts(UseLanguageType());
-#endif
   constexpr int kJobId = 1;
   SetNewDocumentJobId(kJobId);
 
@@ -1614,12 +1360,7 @@ IN_PROC_BROWSER_TEST_P(
   PrintAfterPreviewIsReadyAndLoaded();
 
   EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(render_printed_page_count(), 1);
-#else
   EXPECT_EQ(render_printed_document_result(), mojom::ResultCode::kSuccess);
-#endif
   EXPECT_EQ(document_done_result(), mojom::ResultCode::kSuccess);
   EXPECT_THAT(document_done_job_id(), testing::Optional(kJobId));
   EXPECT_EQ(error_dialog_shown_count(), 0u);
@@ -1656,19 +1397,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
 
   ASSERT_TRUE(SetUpPrintViewManager());
 
-#if BUILDFLAG(IS_WIN)
-  // Windows GDI results in a callback for each rendered page.
-  // The expected events for this are:
-  // 1.  Update print settings.
-  // 2.  A print job is started.
-  // 3.  First page is rendered.
-  // 4.  Second page is rendered.
-  // 5.  Third page is rendered.
-  // 6.  Completes with document done.
-  // 7.  Wait for the one print job to be destroyed, to ensure printing
-  //     finished cleanly before completing the test.
-  SetNumExpectedMessages(/*num=*/7);
-#else
   // The expected events for this are:
   // 1.  Update print settings.
   // 2.  A print job is started.
@@ -1677,16 +1405,10 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   // 5.  Wait for the one print job to be destroyed, to ensure printing
   //     finished cleanly before completing the test.
   SetNumExpectedMessages(/*num=*/5);
-#endif
   PrintAfterPreviewIsReadyAndLoaded();
 
   EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(render_printed_page_count(), 3);
-#else
   EXPECT_EQ(render_printed_document_result(), mojom::ResultCode::kSuccess);
-#endif
   EXPECT_EQ(document_done_result(), mojom::ResultCode::kSuccess);
   EXPECT_THAT(document_done_job_id(), testing::Optional(kJobId));
   EXPECT_EQ(error_dialog_shown_count(), 0u);
@@ -1723,53 +1445,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessServicePrintBrowserTest,
   EXPECT_EQ(cancel_count(), 1);
   EXPECT_EQ(print_job_destruction_count(), 1);
 }
-
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
-                       StartPrintingPdfConversionFails) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  PrimeForPdfConversionErrorOnPageIndex(/*page_index=*/1);
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/3_pages.html"));
-
-  ASSERT_TRUE(SetUpPrintViewManager());
-
-  if (UseService()) {
-    // The expected events for this are:
-    // 1.  Update print settings.
-    // 2.  A print job is started.
-    // 3.  PDF conversion fails, which results in the print job being
-    //     canceled.
-    // 4.  Wait for the print job to be destroyed, to ensure printing finished
-    //     cleanly before completing the test.
-    // No error dialog is shown.
-    SetNumExpectedMessages(/*num=*/4);
-  } else {
-    // The expected events for this are:
-    // 1.  Update print settings.
-    // 2.  Print job is started, but is canceled and destroyed due to failure
-    //     during PDF conversion failure.
-    // No error dialog is shown.
-    SetNumExpectedMessages(/*num=*/2);
-  }
-  PrintAfterPreviewIsReadyAndLoaded();
-
-  // No tracking of start printing or cancel callbacks for in-browser tests,
-  // only for OOP.
-  if (UseService()) {
-    EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-  } else {
-    EXPECT_THAT(in_process_last_error_result_code(),
-                testing::Optional(mojom::ResultCode::kCanceled));
-  }
-  // TODO(crbug.com/40288222):  Update expectation once an error is shown for
-  // this failure.
-  EXPECT_EQ(error_dialog_shown_count(), 0u);
-  EXPECT_EQ(print_job_destruction_count(), 1);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
                        StartPrintingFails) {
@@ -1882,12 +1557,7 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   PrintAfterPreviewIsReadyAndLoaded();
 
   EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(render_printed_page_count(), 1);
-#else
   EXPECT_EQ(render_printed_document_result(), mojom::ResultCode::kSuccess);
-#endif
   EXPECT_EQ(document_done_result(), mojom::ResultCode::kSuccess);
   EXPECT_THAT(document_done_job_id(), testing::Optional(kJobId));
   EXPECT_EQ(error_dialog_shown_count(), 0u);
@@ -1926,86 +1596,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   EXPECT_EQ(print_job_destruction_count(), 1);
 }
 
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
-                       StartPrintingRenderPageAccessDenied) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  PrimeForAccessDeniedErrorsInRenderPrintedPage();
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test3.html"));
-
-  ASSERT_TRUE(SetUpPrintViewManager());
-
-  // No attempt to retry is made if an access-denied error occurs when trying
-  // to render a page.  The expected events for this are:
-  // 1.  Update print settings.
-  // 2.  A print job is started.
-  // 3.  Rendering for 1 page of document of content fails with access denied.
-  // 4.  An error dialog is shown.
-  // 5.  The print job is canceled.  The callback from the service could occur
-  //     after the print job has been destroyed.
-  // 6.  Wait for the one print job to be destroyed, to ensure printing
-  //     finished cleanly before completing the test.
-  SetNumExpectedMessages(/*num=*/6);
-
-  PrintAfterPreviewIsReadyAndLoaded();
-
-  EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kAccessDenied);
-  EXPECT_EQ(render_printed_page_count(), 0);
-  EXPECT_EQ(error_dialog_shown_count(), 1u);
-  EXPECT_EQ(cancel_count(), 1);
-  EXPECT_EQ(print_job_destruction_count(), 1);
-}
-
-IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
-                       StartPrintingMultipageMidJobError) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  // Delay rendering until all pages have been sent, to avoid any race
-  // conditions related to error handling.  This is to ensure that page 3 is in
-  // the service queued for processing, before we let page 2 be processed and
-  // have it trigger an error that could affect page 3 processing.
-  PrimeForDelayedRenderingUntilPage(/*page_number=*/3);
-  PrimeForRenderingErrorOnPage(/*page_number=*/2);
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/3_pages.html"));
-
-  ASSERT_TRUE(SetUpPrintViewManager());
-
-  // The expected events for this are:
-  // 1.  Update print settings.
-  // 2.  Start the print job.
-  // 3.  First page render callback shows success.
-  // 4.  Second page render callback shows failure.  Will start failure
-  //     processing to cancel the print job.
-  // 5.  A printing error dialog is displayed.
-  // 6.  Third page render callback will show it was canceled (due to prior
-  //     failure).  This is disregarded by the browser, since the job has
-  //     already been canceled.
-  // 7.  The print job is canceled.  The callback from the service could occur
-  //     after the print job has been destroyed.
-  // 8.  Wait for the one print job to be destroyed, to ensure printing
-  //     finished cleanly before completing the test.
-  SetNumExpectedMessages(/*num=*/8);
-
-  PrintAfterPreviewIsReadyAndLoaded();
-
-  EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-  // First failure page is `kFailed`, but is followed by another page with
-  // status `kCanceled`.
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kCanceled);
-  EXPECT_EQ(render_printed_page_count(), 1);
-  EXPECT_EQ(error_dialog_shown_count(), 1u);
-  EXPECT_EQ(cancel_count(), 1);
-  EXPECT_EQ(print_job_destruction_count(), 1);
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-#if !BUILDFLAG(IS_WIN)
 IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
                        StartPrintingRenderDocumentAccessDenied) {
   AddPrinter("printer1");
@@ -2037,7 +1627,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   EXPECT_EQ(cancel_count(), 1);
   EXPECT_EQ(print_job_destruction_count(), 1);
 }
-#endif  // !BUILDFLAG(IS_WIN)
 
 IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
                        StartPrintingDocumentDoneAccessDenied) {
@@ -2066,12 +1655,7 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   PrintAfterPreviewIsReadyAndLoaded();
 
   EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(render_printed_page_count(), 1);
-#else
   EXPECT_EQ(render_printed_document_result(), mojom::ResultCode::kSuccess);
-#endif
   EXPECT_EQ(document_done_result(), mojom::ResultCode::kAccessDenied);
   EXPECT_EQ(error_dialog_shown_count(), 1u);
   EXPECT_EQ(cancel_count(), 1);
@@ -2093,17 +1677,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
   ASSERT_TRUE(SetUpPrintViewManager());
 
   if (UseService()) {
-#if BUILDFLAG(IS_WIN)
-    // Once the transition to system print is initiated, the expected events
-    // are:
-    // 1.  Update print settings.
-    // 2.  A print job is started.
-    // 3.  Rendering for 1 page of document of content.
-    // 4.  Completes with document done.
-    // 5.  Wait for the one print job to be destroyed, to ensure printing
-    //     finished cleanly before completing the test.
-    SetNumExpectedMessages(/*num=*/5);
-#else
     // Once the transition to system print is initiated, the expected events
     // are:
     // 1.  Use default settings.
@@ -2117,18 +1690,7 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
     // 7.  Wait for the one print job to be destroyed, to ensure printing
     //     finished cleanly before completing the test.
     SetNumExpectedMessages(/*num=*/7);
-#endif  // BUILDFLAG(IS_WIN)
   } else {
-#if BUILDFLAG(IS_WIN)
-    // Once the transition to system print is initiated, the expected events
-    // are:
-    // 1.  Update print settings.
-    // 2.  There are no other callbacks that trigger for print stages with
-    //     in-browser printing for the Windows case.  The only other expected
-    //     event for this is to wait for the one print job to be destroyed, to
-    //     ensure printing finished cleanly before completing the test.
-    SetNumExpectedMessages(/*num=*/2);
-#else
     // Once the transition to system print is initiated, the expected events
     // are:
     // 1.  Use default settings.
@@ -2139,27 +1701,19 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
     // 4.  Wait for the one print job to be destroyed, to ensure printing
     //     finished cleanly before completing the test.
     SetNumExpectedMessages(/*num=*/4);
-#endif  // BUILDFLAG(IS_WIN)
   }
   SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
 
   if (UseService()) {
     EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-#if BUILDFLAG(IS_WIN)
-    EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kSuccess);
-    EXPECT_EQ(render_printed_page_count(), 1);
-#else
     EXPECT_EQ(render_printed_document_result(), mojom::ResultCode::kSuccess);
-#endif
     EXPECT_EQ(document_done_result(), mojom::ResultCode::kSuccess);
     EXPECT_EQ(*test::MakeUserModifiedPrintSettings("printer1",
                                                    /*page_ranges=*/nullptr),
               *document_print_settings());
   } else {
-#if !BUILDFLAG(IS_WIN)
     EXPECT_TRUE(did_get_settings_with_ui());
     EXPECT_EQ(did_print_document_count(), 1);
-#endif
     EXPECT_TRUE(!in_process_last_error_result_code().has_value());
     EXPECT_EQ(*test::MakeUserModifiedPrintSettings("printer1",
                                                    /*page_ranges=*/nullptr),
@@ -2169,216 +1723,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
   EXPECT_EQ(error_dialog_shown_count(), 0u);
   EXPECT_EQ(print_job_destruction_count(), 1);
 }
-
-#if BUILDFLAG(IS_WIN)
-// This test is Windows-only because of Print Preview behavior in
-// `onPrintWithSystemDialog_()`.  For Windows this call ends up going through
-// `PrintViewManagerBase::PrintForPrintPreview()`, and thus invokes
-// `UpdatePrintSettings()` before displaying the system dialog.  Other
-// platforms end up going through `PrintViewManager::PrintForSystemDialogNow()`
-// and thus do not update print settings before the system dialog is displayed.
-IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
-                       SystemPrintFromPrintPreviewUpdatePrintSettingsFails) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  PrimeForFailInUpdatePrinterSettings();
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test3.html"));
-
-  ASSERT_TRUE(SetUpPrintViewManager());
-
-  // Once the transition to system print is initiated, the expected events
-  // are:
-  // 1.  Update the print settings, which fails.  No further printing calls
-  //     are made.  No print job is created because of such an early failure.
-  // 2.  An error dialog is displayed.
-  SetNumExpectedMessages(/*num=*/2);
-
-  SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
-
-  EXPECT_EQ(update_print_settings_result(), mojom::ResultCode::kFailed);
-  EXPECT_EQ(error_dialog_shown_count(), 1u);
-}
-
-// This test is Windows-only because of Print Preview behavior in
-// `onPrintWithSystemDialog_()`.  For Windows this call ends up going through
-// `PrintViewManagerBase::PrintForPrintPreview()`, and thus invokes
-// `UpdatePrintSettings()` before displaying the system dialog.  Other
-// platforms end up going through `PrintViewManager::PrintForSystemDialogNow()`
-// and thus do not update print settings before the system dialog is displayed.
-IN_PROC_BROWSER_TEST_P(
-    SystemAccessProcessSandboxedServicePrintBrowserTest,
-    PrintPreviewAfterSystemPrintFromPrintPreviewUpdatePrintSettingsFails) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  PrimeForFailInUpdatePrinterSettings();
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test3.html"));
-
-  ASSERT_TRUE(SetUpPrintViewManager());
-
-  // First invoke system print from Print Preview.  Must wait until the
-  // PrintPreviewUI is completely done before proceeding to the second part
-  // of this test to ensure that the client is unregistered from the
-  // `PrintBackendServiceManager`.
-  SetCheckForPrintPreviewDone(/*check=*/true);
-
-  // Once the transition to system print is initiated, the expected events
-  // are:
-  // 1.  Update the print settings, which fails.  No further printing calls
-  //     are made.  No print job is created because of such an early failure.
-  // 2.  An error dialog is displayed.
-  // 3.  Print Preview UI is done.
-  SetNumExpectedMessages(/*num=*/3);
-  SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
-
-  EXPECT_EQ(update_print_settings_result(), mojom::ResultCode::kFailed);
-  EXPECT_EQ(error_dialog_shown_count(), 1u);
-
-  // Reset before initiating another Print Preview.
-  PrepareRunloop();
-  ResetNumReceivedMessages();
-
-  // No longer expect the `PrintPreviewUI` to issue a done callback as part of
-  // the test expectations, since the Print Preview will stay open displaying
-  // an error message.  There will still be a preview done callback during
-  // test shutdown though, so disable doing an expectation check for that.
-  SetCheckForPrintPreviewDone(/*check=*/false);
-
-  // The expected events for this are:
-  // 1.  Update the print settings, which fails.  No further printing calls
-  //     are made.  No print job is created because of such an early failure.
-  // 2.  An error dialog is displayed.
-  SetNumExpectedMessages(/*num=*/2);
-  PrintAfterPreviewIsReadyAndLoaded();
-
-  EXPECT_EQ(update_print_settings_result(), mojom::ResultCode::kFailed);
-  EXPECT_EQ(error_dialog_shown_count(), 2u);
-}
-
-// This test is Windows-only, since it is the only platform which can invoke
-// the system print dialog from within `PrintingContext::UpdatePrintSettings()`.
-// From that system dialog we can cause a cancel to occur.
-// TODO(crbug.com/40561724):  Expand this to also cover in-browser, once an
-// appropriate signal is available to use for tracking expected events.
-IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
-                       SystemPrintFromPrintPreviewCancelRetry) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  PrimeForCancelInAskUserForSettings();
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test3.html"));
-
-  ASSERT_TRUE(SetUpPrintViewManager());
-
-  // First invoke system print from Print Preview.  Must wait until the
-  // PrintPreviewUI is completely done before proceeding to the second part
-  // of this test to ensure that the client is unregistered from the
-  // `PrintBackendServiceManager`.
-  SetCheckForPrintPreviewDone(/*check=*/true);
-
-  // The expected events for this are:
-  // 1.  Update the print settings, which indicates to cancel the print
-  //     request.  No further printing calls are made.  No print job is
-  //     created because of such an early cancel.
-  // 2.  Print Preview UI is done.
-  SetNumExpectedMessages(/*num=*/2);
-
-  SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
-
-  EXPECT_EQ(update_print_settings_result(), mojom::ResultCode::kCanceled);
-  EXPECT_EQ(error_dialog_shown_count(), 0u);
-  EXPECT_EQ(print_job_destruction_count(), 0);
-
-  // Now try to initiate the system print from a Print Preview again.
-  // Same number of expected events.
-  PrepareRunloop();
-  ResetNumReceivedMessages();
-
-  SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
-
-  EXPECT_EQ(update_print_settings_result(), mojom::ResultCode::kCanceled);
-  EXPECT_EQ(error_dialog_shown_count(), 0u);
-  EXPECT_EQ(print_job_destruction_count(), 0);
-}
-
-// TODO(crbug.com/40942272):  Enable test for Linux and macOS once renderer
-// RunLoop behavior can be made to work with test expectations.
-IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
-                       SystemPrintAfterSystemPrintFromPrintPreview) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  PrimeForCancelInAskUserForSettings();
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test3.html"));
-
-  TestPrintViewManager* print_view_manager = SetUpPrintViewManager();
-  ASSERT_TRUE(print_view_manager);
-
-  // First invoke system print from Print Preview.  Wait until the
-  // PrintPreviewUI is done before proceeding to the second part of the
-  // test.
-  SetCheckForPrintPreviewDone(/*check=*/true);
-
-  if (UseService()) {
-    // Once the transition to system print is initiated, the expected events
-    // are:
-    // 1.  Update the print settings.  This internally invokes the system
-    //     print dialog which cancels.
-    // 2.  Print Preview is done.
-    // No print job is created because of such an early cancel.
-    SetNumExpectedMessages(/*num=*/2);
-  } else {
-    // Once the transition to system print is initiated, the expected events
-    // are:
-    // 1.  Update the print settings.
-    // 2.  Print Preview is done.
-    // No print job is created because of such an early cancel.
-    SetNumExpectedMessages(/*num=*/2);
-  }
-  SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
-
-  if (UseService()) {
-    // Windows invokes system print dialog from UpdatePrintSettings().
-    EXPECT_EQ(update_print_settings_result(), mojom::ResultCode::kCanceled);
-  } else {
-    // User settings are invoked from within UpdatePrintSettings().
-    EXPECT_FALSE(did_use_default_settings());
-    EXPECT_FALSE(did_get_settings_with_ui());
-
-    // `PrintBackendService` should never be used when printing in-browser.
-    EXPECT_FALSE(print_backend_service_use_detected());
-  }
-
-  // Reset before initiating system print.
-  PrepareRunloop();
-  ResetNumReceivedMessages();
-
-  // The expected events for this are:
-  // 1.  Get the default settings.
-  // 2.  Ask the user for settings, which cancels out.  No further printing
-  // calls are made.
-  SetNumExpectedMessages(/*num=*/2);
-
-  StartBasicPrint(print_view_manager->web_contents());
-
-  WaitUntilCallbackReceived();
-
-  if (UseService()) {
-    EXPECT_EQ(use_default_settings_result(), mojom::ResultCode::kSuccess);
-    EXPECT_EQ(ask_user_for_settings_result(), mojom::ResultCode::kCanceled);
-  } else {
-    EXPECT_TRUE(did_use_default_settings());
-    EXPECT_TRUE(did_get_settings_with_ui());
-  }
-  EXPECT_EQ(error_dialog_shown_count(), 0u);
-  EXPECT_EQ(print_job_destruction_count(), 0);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
                        PrintPreviewPrintAfterSystemPrintRendererCrash) {
@@ -2438,12 +1782,7 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   PrintAfterPreviewIsReadyAndLoaded();
 
   EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(render_printed_page_count(), 1);
-#else
   EXPECT_EQ(render_printed_document_result(), mojom::ResultCode::kSuccess);
-#endif
   EXPECT_EQ(document_done_result(), mojom::ResultCode::kSuccess);
   EXPECT_EQ(error_dialog_shown_count(), 0u);
   EXPECT_EQ(print_job_destruction_count(), 1);
@@ -2491,12 +1830,7 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
                                                  /*page_ranges=*/nullptr),
             *document_print_settings());
   EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(render_printed_page_count(), 1);
-#else
   EXPECT_EQ(render_printed_document_result(), mojom::ResultCode::kSuccess);
-#endif
   EXPECT_EQ(document_done_result(), mojom::ResultCode::kSuccess);
   EXPECT_THAT(document_done_job_id(), testing::Optional(kJobId));
   EXPECT_EQ(error_dialog_shown_count(), 0u);
@@ -2519,19 +1853,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   TestPrintViewManager* print_view_manager = SetUpPrintViewManager();
   ASSERT_TRUE(print_view_manager);
 
-#if BUILDFLAG(IS_WIN)
-  // The expected events for this are:
-  // 1.  Get the default settings.
-  // 2.  Ask the user for settings.
-  // 3.  A print job is started.
-  // 4.  The print compositor will complete generating the document.
-  // 5.  Page 2 of the document is rendered.
-  // 6.  Page 3 of the document is rendered.
-  // 7.  Receive document done notification.
-  // 8.  Wait for the one print job to be destroyed, to ensure printing
-  //     finished cleanly before completing the test.
-  SetNumExpectedMessages(/*num=*/8);
-#else
   // The expected events for this are:
   // 1.  Get the default settings.
   // 2.  Ask the user for settings.
@@ -2542,7 +1863,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   // 7.  Wait for the one print job to be destroyed, to ensure printing
   //     finished cleanly before completing the test.
   SetNumExpectedMessages(/*num=*/7);
-#endif
 
   StartBasicPrint(print_view_manager->web_contents());
 
@@ -2561,12 +1881,7 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessSandboxedServicePrintBrowserTest,
   EXPECT_EQ(*test::MakeUserModifiedPrintSettings("printer1", &kPageRanges),
             *document_print_settings());
   EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(render_printed_page_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(render_printed_page_count(), 2);
-#else
   EXPECT_EQ(render_printed_document_result(), mojom::ResultCode::kSuccess);
-#endif
   EXPECT_EQ(document_done_result(), mojom::ResultCode::kSuccess);
   EXPECT_THAT(document_done_job_id(), testing::Optional(kJobId));
   EXPECT_EQ(error_dialog_shown_count(), 0u);
@@ -2719,62 +2034,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
   EXPECT_EQ(did_print_document_count(), 1);
   EXPECT_EQ(print_job_destruction_count(), 1);
 }
-
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest,
-                       StartBasicPrintPdfConversionFails) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  PrimeForPdfConversionErrorOnPageIndex(/*page_index=*/1);
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/3_pages.html"));
-
-  TestPrintViewManager* print_view_manager = SetUpPrintViewManager();
-  ASSERT_TRUE(print_view_manager);
-
-  if (UseService()) {
-    // The expected events for this are:
-    // 1.  Gets default settings.
-    // 2.  Asks user for settings.
-    // 3.  A print job is started.
-    // 4.  Notified of DidPrintDocument(), that composition of the print
-    //     document has completed.
-    // 5.  The PDF conversion fails, resulting in canceling the print job.
-    // 6.  The print job is destroyed.
-    // No error dialog is shown.
-    SetNumExpectedMessages(/*num=*/6);
-  } else {
-    // There are only partial overrides to track most steps in the printing
-    // pipeline, so the expected events for this are:
-    // 1.  Gets default settings.
-    // 2.  Asks user for settings.
-    // 3.  A print job is started, but is canceled due to failure during PDF
-    //     conversion.
-    // 4.  The renderer will have initiated printing of document, which could
-    //     invoke the print compositor.  Wait until all processing for
-    //     DidPrintDocument is known to have completed, to ensure printing
-    //     finished cleanly before completing the test.
-    // No error dialog is shown.
-    SetNumExpectedMessages(/*num=*/4);
-  }
-
-  StartBasicPrint(print_view_manager->web_contents());
-
-  WaitUntilCallbackReceived();
-
-  if (UseService()) {
-    EXPECT_EQ(start_printing_result(), mojom::ResultCode::kSuccess);
-  } else {
-    EXPECT_THAT(in_process_last_error_result_code(),
-                testing::Optional(mojom::ResultCode::kCanceled));
-  }
-  // TODO(crbug.com/40288222):  Update expectation once an error is shown for
-  // this failure.
-  EXPECT_EQ(error_dialog_shown_count(), 0u);
-  EXPECT_EQ(print_job_destruction_count(), 1);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(ENABLE_CONCURRENT_BASIC_PRINT_DIALOGS)
 
@@ -2990,37 +2249,6 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessServicePrintBrowserTest,
   EXPECT_EQ(print_job_construction_count(), 0);
 }
 
-#if BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG) && BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_P(
-    SystemAccessProcessServicePrintBrowserTest,
-    SystemPrintFromPrintPreviewUpdatePrintSettingsServiceDisappearsAfterGetSettings) {
-  AddPrinter("printer1");
-  SetPrinterNameForSubsequentContexts("printer1");
-  PrimeForServiceTerminatesAfterUpdatePrintSettings();
-
-  // Pretending the service terminated will result in a stranded context left
-  // in the test Print Backend service which actually does still exist.
-  SkipPersistentContextsCheckOnShutdown();
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test3.html"));
-
-  ASSERT_TRUE(SetUpPrintViewManager());
-
-  // Once the transition to system print is initiated, the expected events
-  // are:
-  // 1.  Ask the user for settings.  This succeeds; however, because the
-  //     service is detected to have terminated, the print request is aborted.
-  // 2.  An error dialog is shown.
-  // No print job is created because of such an early failure.
-  SetNumExpectedMessages(/*num=*/2);
-
-  SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
-
-  EXPECT_EQ(update_print_settings_result(), mojom::ResultCode::kSuccess);
-  EXPECT_EQ(error_dialog_shown_count(), 1u);
-}
-#endif  // BUILDFLAG(ENABLE_OOP_BASIC_PRINT_DIALOG) && BUILDFLAG(IS_WIN)
 #endif  // BUILDFLAG(ENABLE_BASIC_PRINT_DIALOG)
 
 #if BUILDFLAG(IS_MAC)
@@ -3068,778 +2296,5 @@ IN_PROC_BROWSER_TEST_P(SystemAccessProcessPrintBrowserTest, OpenPdfInPreview) {
 #endif  // BUILDFLAG(IS_MAC)
 
 #endif  // BUILDFLAG(ENABLE_OOP_PRINTING)
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-class TestPrintViewManagerForContentAnalysis : public TestPrintViewManager {
- public:
-  class Observer : public PrintViewManagerBase::TestObserver {
-   public:
-    void OnPrintNow(const content::RenderFrameHost* rfh) override {
-      print_now_called_ = true;
-    }
-
-    void OnScriptedPrint() override { scripted_print_called_ = true; }
-
-    void OnPrintPreviewDone() override {
-      if (on_print_preview_done_) {
-        std::move(on_print_preview_done_).Run();
-      }
-    }
-
-    bool print_now_called() const { return print_now_called_; }
-
-    bool scripted_print_called() const { return scripted_print_called_; }
-
-    void set_on_print_preview_done_closure(base::OnceClosure closure) {
-      on_print_preview_done_ = std::move(closure);
-    }
-
-   private:
-    bool print_now_called_ = false;
-    bool scripted_print_called_ = false;
-    base::OnceClosure on_print_preview_done_;
-  };
-
-  TestPrintViewManagerForContentAnalysis(
-      content::WebContents* web_contents,
-      const char* policy_value,
-      enterprise_connectors::ContentAnalysisRequest::Reason expected_reason,
-      OnDidCreatePrintJobCallback create_print_job_callback,
-      OnDidCompositeForContentAnalysis composite_for_content_analysis_callback)
-      : TestPrintViewManager(web_contents,
-                             std::move(create_print_job_callback)),
-        expected_reason_(expected_reason),
-        policy_value_(policy_value),
-        did_composite_for_content_analysis_callback_(
-            std::move(composite_for_content_analysis_callback)) {
-    AddTestObserver(observer_);
-    PrintViewManager::SetReceiverImplForTesting(this);
-  }
-
-  ~TestPrintViewManagerForContentAnalysis() override {
-    PrintViewManager::SetReceiverImplForTesting(nullptr);
-  }
-
-  void WaitOnPreview() { preview_run_loop_.Run(); }
-
-  bool print_now_called() const { return observer_.print_now_called(); }
-
-  bool scripted_print_called() const {
-    return observer_.scripted_print_called();
-  }
-
-  const std::optional<bool>& preview_allowed() const {
-    return preview_allowed_;
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void set_allowed_by_dlp(bool allowed) { allowed_by_dlp_ = allowed; }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  void set_on_print_preview_done_closure(base::OnceClosure closure) {
-    observer_.set_on_print_preview_done_closure(std::move(closure));
-  }
-
- protected:
-  void ContentAnalysisBeforePrintingDocument(
-      enterprise_connectors::ContentAnalysisDelegate::Data scanning_data,
-      scoped_refptr<base::RefCountedMemory> print_data,
-      const gfx::Size& page_size,
-      const gfx::Rect& content_area,
-      const gfx::Point& offsets) override {
-    // The settings passed to this function should match the content of the
-    // print Connector policy.
-    EXPECT_EQ(scanning_data.settings.tags.size(), 1u);
-    EXPECT_TRUE(scanning_data.settings.tags.contains("dlp"));
-    if (scanning_data.settings.cloud_or_local_settings.is_cloud_analysis()) {
-      EXPECT_EQ(scanning_data.settings.cloud_or_local_settings.dm_token(),
-                kFakeDmToken);
-    } else {
-      EXPECT_EQ(scanning_data.settings.cloud_or_local_settings.local_path(),
-                "path_user");
-      EXPECT_TRUE(
-          scanning_data.settings.cloud_or_local_settings.user_specific());
-    }
-    EXPECT_TRUE(
-        ExpectedBlockUntilVerdict(scanning_data.settings.block_until_verdict));
-    EXPECT_TRUE(scanning_data.settings.block_large_files);
-    EXPECT_EQ(scanning_data.url,
-              web_contents()->GetOutermostWebContents()->GetLastCommittedURL());
-    EXPECT_EQ(scanning_data.reason, expected_reason_);
-
-    // The data of the document should be a valid PDF as this code should be
-    // called as the print job is about to start printing.
-    EXPECT_TRUE(LooksLikePdf(*print_data));
-
-    TestPrintViewManager::ContentAnalysisBeforePrintingDocument(
-        std::move(scanning_data), print_data, page_size, content_area, offsets);
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void OnDlpPrintingRestrictionsChecked(
-      content::GlobalRenderFrameHostId rfh_id,
-      base::OnceCallback<void(bool should_proceed)> callback,
-      bool should_proceed) override {
-    PrintViewManager::OnDlpPrintingRestrictionsChecked(
-        rfh_id, std::move(callback), allowed_by_dlp_);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  void CompleteScriptedPrint(content::RenderFrameHost* rfh,
-                             mojom::ScriptedPrintParamsPtr params,
-                             ScriptedPrintCallback callback) override {
-    TestPrintViewManager::CompleteScriptedPrint(rfh, std::move(params),
-                                                std::move(callback));
-
-    for (auto& observer : GetTestObservers()) {
-      observer.OnScriptedPrint();
-    }
-  }
-
- private:
-  void PrintPreviewRejectedForTesting() override {
-    preview_allowed_ = false;
-    preview_run_loop_.Quit();
-  }
-
-  void PrintPreviewAllowedForTesting() override {
-    preview_allowed_ = true;
-    preview_run_loop_.Quit();
-  }
-
-  bool ExpectedBlockUntilVerdict(
-      enterprise_connectors::BlockUntilVerdict block_until_verdict) {
-    if (policy_value_ == kCloudAnalysisNonBlockingPolicy) {
-      return block_until_verdict ==
-             enterprise_connectors::BlockUntilVerdict::kNoBlock;
-    }
-
-    return block_until_verdict ==
-           enterprise_connectors::BlockUntilVerdict::kBlock;
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  bool allowed_by_dlp_ = true;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  // Indicates whether the preview was allowed after checking against content
-  // analysis and DLP (if on CrOS). This is `std::nullopt` until then.
-  std::optional<bool> preview_allowed_;
-
-  // Used to validate the corresponding `ContentAnalysisDelegate::Data` passed
-  // in various content analysis-related functions.
-  enterprise_connectors::ContentAnalysisRequest::Reason expected_reason_;
-
-  // Used to validate the corresponding `ContentAnalysisDelegate::Data` passed
-  // in various content analysis-related functions. Corresponds to the value
-  // return by `PolicyValue()` for the current test.
-  const char* policy_value_ = nullptr;
-
-  base::RunLoop preview_run_loop_;
-  OnDidCompositeForContentAnalysis did_composite_for_content_analysis_callback_;
-  Observer observer_;
-};
-
-using ContentAnalysisConfigurationVariation = testing::tuple<
-    const char* /*policy_value*/,
-    bool /*content_analysis_allows_print*/,
-    PrintBackendAndPlatformPrintApiVariation /*backend_and_print_api*/>;
-
-class ContentAnalysisPrintBrowserTestBase
-    : public SystemAccessProcessPrintBrowserTestBase {
- public:
-  ContentAnalysisPrintBrowserTestBase() {
-    policy::SetDMTokenForTesting(
-        policy::DMToken::CreateValidToken(kFakeDmToken));
-    enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
-        base::BindRepeating(
-            &enterprise_connectors::test::FakeContentAnalysisDelegate::Create,
-            base::DoNothing(),
-            base::BindRepeating(
-                &ContentAnalysisPrintBrowserTestBase::ScanningResponse,
-                base::Unretained(this)),
-            kFakeDmToken));
-
-    // These overrides make the overall tests faster as the content analysis
-    // dialog won't stay in each state for mandatory minimum times.
-    enterprise_connectors::ContentAnalysisDialogController::
-        SetShowDialogDelayForTesting(base::Milliseconds(0));
-    enterprise_connectors::ContentAnalysisDialogController::
-        SetSuccessDialogTimeoutForTesting(base::Milliseconds(0));
-  }
-
-  enterprise_connectors::ContentAnalysisResponse ScanningResponse(
-      const std::string& contents,
-      const base::FilePath& path) {
-    ++scanning_responses_;
-    enterprise_connectors::ContentAnalysisResponse response;
-
-    auto* result = response.add_results();
-    result->set_tag("dlp");
-    result->set_status(
-        enterprise_connectors::ContentAnalysisResponse::Result::SUCCESS);
-
-    if (!ContentAnalysisAllowsPrint()) {
-      auto* rule = result->add_triggered_rules();
-      rule->set_rule_name("blocking_rule_name");
-      rule->set_action(enterprise_connectors::TriggeredRule::BLOCK);
-    }
-
-    return response;
-  }
-
-  void SetUp() override {
-    test_printing_context_factory()->SetPrinterNameForSubsequentContexts(
-        "printer_name");
-    SystemAccessProcessPrintBrowserTestBase::SetUp();
-  }
-
-  void SetUpOnMainThread() override {
-    SystemAccessProcessPrintBrowserTestBase::SetUpOnMainThread();
-    enterprise_connectors::test::SetAnalysisConnector(
-        browser()->GetProfile()->GetPrefs(),
-        enterprise_connectors::AnalysisConnector::PRINT, PolicyValue());
-  }
-
-  void TearDownOnMainThread() override {
-    enterprise_connectors::test::ClearAnalysisConnector(
-        browser()->GetProfile()->GetPrefs(),
-        enterprise_connectors::AnalysisConnector::PRINT);
-    SystemAccessProcessPrintBrowserTestBase::TearDownOnMainThread();
-  }
-
-  TestPrintViewManagerForContentAnalysis*
-  SetUpPrintViewManagerForContentAnalysis(
-      enterprise_connectors::ContentAnalysisRequest::Reason expected_reason) {
-    content::WebContents* web_contents =
-        browser()->tab_strip_model()->GetActiveWebContents();
-    if (!web_contents) {
-      return nullptr;
-    }
-
-    // Safe to use `base::Unretained(this)` since this testing class
-    // necessarily must outlive all interactions from the tests which will
-    // run through `PrintViewManagerBase`, which is what causes new jobs to
-    // be created and use this callback.
-    auto manager = std::make_unique<TestPrintViewManagerForContentAnalysis>(
-        web_contents, PolicyValue(), expected_reason,
-        base::BindRepeating(
-            &SystemAccessProcessPrintBrowserTestBase::OnCreatedPrintJob,
-            base::Unretained(this)),
-        base::BindRepeating(&SystemAccessProcessPrintBrowserTestBase::
-                                OnCompositedForContentAnalysis,
-                            base::Unretained(this)));
-    manager->AddTestObserver(*this);
-    TestPrintViewManagerForContentAnalysis* manager_ptr = manager.get();
-    web_contents->SetUserData(PrintViewManager::UserDataKey(),
-                              std::move(manager));
-    return manager_ptr;
-  }
-
-  int scanning_responses_count() { return scanning_responses_; }
-
-  bool SandboxService() override { return true; }
-
-  int GetExpectedNewDocumentCalledCount() {
-    return PrintAllowedOrNonBlockingPolicy() ? (UseService() ? 2 : 1) : 0;
-  }
-
-  // The value OnPrintEnterpriseConnector should be set to.
-  virtual const char* PolicyValue() const = 0;
-
-  // Whether content analysis should let printing proceed.
-  virtual bool ContentAnalysisAllowsPrint() const = 0;
-
-  // Helper to check if printing is allowed altogether or not. It's possible for
-  // the policy to be set to be non-blocking and still obtain a "block" verdict
-  // from a content analysis server, and in such a case the printing will be
-  // allowed to proceed.
-  bool PrintAllowedOrNonBlockingPolicy() {
-    return ContentAnalysisAllowsPrint() ||
-           PolicyValue() == kCloudAnalysisNonBlockingPolicy;
-  }
-
-  static std::string GetTestSuffix(
-      const testing::TestParamInfo<ContentAnalysisConfigurationVariation>&
-          info) {
-    return base::JoinString(
-        {GetPolicyTypeString(std::get<0>(info.param)),
-         GetAllowsPrintString(std::get<1>(info.param)),
-         GetPrintBackendAndPlatformPrintApiString(std::get<2>(info.param))},
-        /*separator=*/"_");
-  }
-
- protected:
-  static const char* GetPolicyTypeString(const char* policy_value) {
-#if BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-    if (policy_value == kLocalAnalysisPolicy) {
-      return "LocalPolicy";
-    }
-#endif
-    if (policy_value == kCloudAnalysisBlockingPolicy) {
-      return "BlockingCloudPolicy";
-    }
-    CHECK_EQ(policy_value, kCloudAnalysisNonBlockingPolicy);
-    return "NonBlockingCloudPolicy";
-  }
-
-  static const char* GetAllowsPrintString(bool allows_print) {
-    return allows_print ? "AllowsPrint" : "DisallowsPrint";
-  }
-
- private:
-#if BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-  enterprise_connectors::FakeContentAnalysisSdkManager sdk_manager_;
-#endif  // BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-
-  // Counts the number of times `ScanningResponse` is called, why is equivalent
-  // to the number of times a printed page's bytes would reach a scanner.
-  int scanning_responses_ = 0;
-};
-
-class ContentAnalysisAfterPrintPreviewBrowserTest
-    : public ContentAnalysisPrintBrowserTestBase,
-      public testing::WithParamInterface<
-          ContentAnalysisConfigurationVariation> {
- public:
-  const char* PolicyValue() const override { return std::get<0>(GetParam()); }
-  bool ContentAnalysisAllowsPrint() const override {
-    return std::get<1>(GetParam());
-  }
-  bool UseService() override {
-    return backend_and_print_api().print_backend !=
-           PrintBackendFeatureVariation::kInBrowserProcess;
-  }
-
-  // PrintJob::Observer:
-  void OnCanceling() override { CheckForQuit(); }
-
- private:
-  PrintBackendAndPlatformPrintApiVariation backend_and_print_api() const {
-    return std::get<2>(GetParam());
-  }
-};
-
-class ContentAnalysisScriptedPreviewlessPrintBrowserTestBase
-    : public ContentAnalysisPrintBrowserTestBase,
-      public testing::WithParamInterface<
-          ContentAnalysisConfigurationVariation> {
- public:
-  const char* PolicyValue() const override { return std::get<0>(GetParam()); }
-  bool ContentAnalysisAllowsPrint() const override {
-    return std::get<1>(GetParam());
-  }
-  bool UseService() override {
-    return backend_and_print_api().print_backend !=
-           PrintBackendFeatureVariation::kInBrowserProcess;
-  }
-
-  void SetUpCommandLine(base::CommandLine* cmd_line) override {
-    cmd_line->AppendSwitch(switches::kDisablePrintPreview);
-    ContentAnalysisPrintBrowserTestBase::SetUpCommandLine(cmd_line);
-  }
-
- private:
-  PrintBackendAndPlatformPrintApiVariation backend_and_print_api() const {
-    return std::get<2>(GetParam());
-  }
-};
-
-class ContentAnalysisScriptedPreviewlessPrintAfterDialogBrowserTest
-    : public ContentAnalysisScriptedPreviewlessPrintBrowserTestBase {
- public:
-  void RunScriptedPrintTest(const std::string& script) {
-    AddPrinter("printer_name");
-
-    if (UseService() && !PrintAllowedOrNonBlockingPolicy()) {
-      // This results in a stranded context left in the Print Backend service.
-      // It will persist harmlessly until the service terminates after a short
-      // period of no printing activity.
-      SkipPersistentContextsCheckOnShutdown();
-    }
-
-    ASSERT_NO_FATAL_FAILURE(
-        StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-    auto* print_view_manager = SetUpPrintViewManagerForContentAnalysis(
-        enterprise_connectors::ContentAnalysisRequest::SYSTEM_DIALOG_PRINT);
-    ASSERT_TRUE(print_view_manager);
-
-    if (PrintAllowedOrNonBlockingPolicy()) {
-      if (UseService()) {
-        // The expected events are:
-        // 1.  Get the default settings.
-        // 2.  Ask the user for settings.
-        // 3.  A print job is started.
-        // 4.  The one page of the document is rendered.
-        // 5.  Receive document done notification.
-        // 6.  Wait until all processing for DidPrintDocument is known to have
-        //     completed, to ensure printing finished cleanly before
-        //     completing the test.
-        // 7.  Wait for the one print job to be destroyed, to ensure printing
-        //     finished cleanly before completing the test.
-        SetNumExpectedMessages(/*num=*/7);
-      } else {
-        // The expected events for this are:
-        // 1.  Use default settings.
-        // 2.  Ask the user for settings.
-        // 3.  The print compositor will complete generating the document.
-        // 4.  The print job is destroyed.
-        SetNumExpectedMessages(/*num=*/4);
-      }
-    } else {
-      // The expected events for this are:
-      // 1.  Use default settings.
-      // 2.  Ask the user for settings.
-      // 3.  Wait until all processing for DidPrintDocument is known to have
-      //     completed, to ensure printing finished cleanly before
-      //     completing the test.
-      // 4.  Wait for the actual printing job to be destroyed, to ensure
-      //     printing finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/4);
-    }
-
-    content::ExecuteScriptAsync(
-        print_view_manager->web_contents()->GetPrimaryMainFrame(), script);
-
-    WaitUntilCallbackReceived();
-
-    ASSERT_TRUE(print_view_manager->scripted_print_called());
-    EXPECT_EQ(composited_for_content_analysis_count(), 0);
-    EXPECT_EQ(scanning_responses_count(), 1);
-
-    // Validate that `NewDocument()` is only called for actual printing, not as
-    // part of content analysis, since that can needlessly prompt the user.
-    // When printing OOP, an extra call for a new document will occur since it
-    // gets called in both the browser process and in the Print Backend service.
-    EXPECT_EQ(new_document_called_count(), GetExpectedNewDocumentCalledCount());
-  }
-};
-
-#if !BUILDFLAG(IS_CHROMEOS)
-
-IN_PROC_BROWSER_TEST_P(ContentAnalysisAfterPrintPreviewBrowserTest,
-                       PrintWithPreviewBeforeLoaded) {
-  AddPrinter("printer_name");
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  auto* print_view_manager = SetUpPrintViewManagerForContentAnalysis(
-      enterprise_connectors::ContentAnalysisRequest::PRINT_PREVIEW_PRINT);
-  ASSERT_TRUE(print_view_manager);
-
-  if (PrintAllowedOrNonBlockingPolicy() && UseService()) {
-    // The expected events for this are:
-    // 1.  Update print settings.
-    // 2.  A print job is started.
-    // 3.  Rendering for 1 page of document of content.
-    // 4.  Completes with document done.
-    // 5.  Wait for the one print job to be destroyed, to ensure printing
-    //     finished cleanly before completing the test.
-    SetNumExpectedMessages(/*num=*/5);
-  } else {
-    print_view_manager->set_on_print_preview_done_closure(base::BindOnce(
-        &ContentAnalysisAfterPrintPreviewBrowserTest::CheckForQuit,
-        base::Unretained(this)));
-    if (PrintAllowedOrNonBlockingPolicy()) {
-      // The expected events for this are:
-      // 1.  Update print settings.
-      // 2.  Print preview completes.
-      // 3.  Wait for the one print job to be destroyed, to ensure printing
-      //     finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/3);
-    } else {
-      // The expected events for this are:
-      // 1.  Print preview completes.  No print job is created.
-      SetNumExpectedMessages(/*num=*/1);
-    }
-  }
-
-  PrintAfterPreviewIsReadyAndMaybeLoaded(PrintParams(),
-                                         /*wait_for_loaded=*/false);
-
-  EXPECT_THAT(print_view_manager->preview_allowed(), testing::Optional(true));
-  EXPECT_EQ(scanning_responses_count(), 1);
-
-  // Validate that `NewDocument()` is only called for actual printing, not as
-  // part of content analysis, since that can needlessly prompt the user.
-  // When printing OOP, an extra call for a new document will occur since it
-  // gets called in both the browser process and in the Print Backend service.
-  EXPECT_EQ(new_document_called_count(), GetExpectedNewDocumentCalledCount());
-}
-
-IN_PROC_BROWSER_TEST_P(ContentAnalysisAfterPrintPreviewBrowserTest,
-                       SystemPrintFromPrintPreview) {
-  AddPrinter("printer_name");
-
-  if (UseService() && !PrintAllowedOrNonBlockingPolicy()) {
-    // This results in a stranded context left in the Print Backend service.
-    // It will persist harmlessly until the service terminates after a short
-    // period of no printing activity.
-    SkipPersistentContextsCheckOnShutdown();
-  }
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  auto* print_view_manager = SetUpPrintViewManagerForContentAnalysis(
-      enterprise_connectors::ContentAnalysisRequest::SYSTEM_DIALOG_PRINT);
-  ASSERT_TRUE(print_view_manager);
-
-  if (PrintAllowedOrNonBlockingPolicy()) {
-    if (UseService()) {
-#if BUILDFLAG(IS_WIN)
-      // The expected events for this are:
-      // 1.  Update print settings.
-      // 2.  A print job is started, for actual printing.
-      // 3.  Rendering for 1 page of document of content.
-      // 4.  Completes with document done.
-      // 5.  Wait for the actual printing job to be destroyed, to ensure
-      //     printing finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/5);
-#else
-      // The expected events for this are:
-      // 1.  Get the default settings.
-      // 2.  Ask the user for settings.
-      // 3.  A print job is started for actual printing.
-      // 4.  The print compositor will complete generating the document.
-      // 5.  Rendering for 1 page of document of content.
-      // 6.  Completes with document done.
-      // 7.  Wait for the actual printing job to be destroyed, to ensure
-      //     printing finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/7);
-#endif  // BUILDFLAG(IS_WIN)
-    } else {
-#if BUILDFLAG(IS_WIN)
-      // The expected event for this is:
-      // 1.  Update print settings.
-      // 2.  Wait for the actual printing job to be destroyed, to ensure
-      //     printing finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/2);
-#else
-      // The expected events for this are:
-      // 1.  Get the default settings.
-      // 2.  Ask the user for settings.
-      // 3.  The print compositor will complete generating the document.
-      // 4.  Wait for the actual printing job to be destroyed, to ensure
-      //     printing finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/4);
-#endif  // BUILDFLAG(IS_WIN)
-    }
-    SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
-  } else {
-#if BUILDFLAG(IS_WIN)
-    // The expected events for this are:
-    // 1.  Update print settings.
-    // 2.  The print job is cancelled.
-    // 3.  The print job is destroyed.
-    SetNumExpectedMessages(/*num=*/3);
-#else
-    // The expected events for this are:
-    // 1.  Use default settings.
-    // 2.  Ask the user for settings.
-    // 3.  The print compositor will complete generating the document.
-    // 4.  The print job is cancelled.
-    // 5.  The print job is destroyed.
-    SetNumExpectedMessages(/*num=*/5);
-#endif  // BUILDFLAG(IS_WIN)
-    SystemPrintFromPreviewOnceReadyAndLoaded(/*wait_for_callback=*/true);
-  }
-
-  EXPECT_THAT(print_view_manager->preview_allowed(), testing::Optional(true));
-  EXPECT_EQ(print_job_destruction_count(), 1);
-  EXPECT_EQ(scanning_responses_count(), 1);
-
-  // Validate that `NewDocument()` is only called for actual printing, not as
-  // part of content analysis, since that can needlessly prompt the user.
-  // When printing OOP, an extra call for a new document will occur since it
-  // gets called in both the browser process and in the Print Backend service.
-  EXPECT_EQ(new_document_called_count(), GetExpectedNewDocumentCalledCount());
-}
-
-#if BUILDFLAG(IS_MAC)
-IN_PROC_BROWSER_TEST_P(ContentAnalysisAfterPrintPreviewBrowserTest,
-                       OpenPdfInPreviewFromPrintPreview) {
-  AddPrinter("printer_name");
-
-  if (UseService() && !PrintAllowedOrNonBlockingPolicy()) {
-    // This results in a stranded context left in the Print Backend service.
-    // It will persist harmlessly until the service terminates after a short
-    // period of no printing activity.
-    SkipPersistentContextsCheckOnShutdown();
-  }
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test3.html"));
-
-  auto* print_view_manager = SetUpPrintViewManagerForContentAnalysis(
-      enterprise_connectors::ContentAnalysisRequest::PRINT_PREVIEW_PRINT);
-  ASSERT_TRUE(print_view_manager);
-
-  if (PrintAllowedOrNonBlockingPolicy()) {
-    if (UseService()) {
-      // The expected events for this are:
-      // 1.  Ask the user for settings.
-      // 2.  A print job is started for actual printing.
-      // 3.  The print compositor will complete generating the document.
-      // 4.  Completes with document done.
-      // 5.  Wait for the actual printing job to be destroyed, to ensure
-      //     printing finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/5);
-    } else {
-      // The expected events for this are:
-      // 1.  Update print settings.
-      // 2.  Wait for the actual printing job to be destroyed, to ensure
-      //     printing finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/2);
-    }
-  } else {
-    print_view_manager->set_on_print_preview_done_closure(base::BindOnce(
-        &ContentAnalysisAfterPrintPreviewBrowserTest::CheckForQuit,
-        base::Unretained(this)));
-    // The expected events for this are:
-    // 1.  Print Preview is done.
-    SetNumExpectedMessages(/*num=*/1);
-  }
-  OpenPdfInPreviewOnceReadyAndLoaded();
-
-  EXPECT_THAT(print_view_manager->preview_allowed(), testing::Optional(true));
-
-  EXPECT_EQ(print_job_destruction_count(),
-            PrintAllowedOrNonBlockingPolicy() ? 1 : 0);
-  EXPECT_EQ(scanning_responses_count(), 1);
-
-  // Validate that `NewDocument()` is only called for actual printing, not as
-  // part of content analysis, since that can needlessly prompt the user.
-  // When printing OOP, an extra call for a new document will occur since it
-  // gets called in both the browser process and in the Print Backend service.
-  EXPECT_EQ(new_document_called_count(), GetExpectedNewDocumentCalledCount());
-}
-#endif  // BUILDFLAG(IS_MAC)
-
-IN_PROC_BROWSER_TEST_P(
-    ContentAnalysisScriptedPreviewlessPrintAfterDialogBrowserTest,
-    PrintNow) {
-  AddPrinter("printer_name");
-
-  if (UseService() && !PrintAllowedOrNonBlockingPolicy()) {
-    // This results in a stranded context left in the Print Backend service.
-    // It will persist harmlessly until the service terminates after a short
-    // period of no printing activity.
-    SkipPersistentContextsCheckOnShutdown();
-  }
-
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  auto* print_view_manager = SetUpPrintViewManagerForContentAnalysis(
-      enterprise_connectors::ContentAnalysisRequest::SYSTEM_DIALOG_PRINT);
-  ASSERT_TRUE(print_view_manager);
-
-  if (PrintAllowedOrNonBlockingPolicy()) {
-    if (UseService()) {
-      // The expected events are:
-      // 1.  Get the default settings.
-      // 2.  Ask the user for settings.
-      // 3.  A print job is started.
-      // 4.  The one page of the document is rendered.
-      // 5.  Receive document done notification.
-      // 6.  Wait until all processing for DidPrintDocument is known to have
-      //     completed, to ensure printing finished cleanly before completing
-      //     the test.
-      // 7.  Wait for the one print job to be destroyed, to ensure printing
-      //     finished cleanly before completing the test.
-      SetNumExpectedMessages(/*num=*/7);
-    } else {
-      // The expected events for this are:
-      // 1.  Use default settings.
-      // 2.  Ask the user for settings.
-      // 3.  The print compositor will complete generating the document.
-      // 4.  The print job is destroyed.
-      SetNumExpectedMessages(/*num=*/4);
-    }
-  } else {
-    // The expected events for this are:
-    // 1.  Use default settings.
-    // 2.  Ask the user for settings.
-    // 3.  The print compositor will complete generating the document.
-    // 4.  The print job is destroyed.
-    SetNumExpectedMessages(/*num=*/4);
-  }
-
-  StartPrint(browser()->tab_strip_model()->GetActiveWebContents(),
-             /*print_preview_disabled=*/true,
-             /*has_selection=*/false);
-
-  WaitUntilCallbackReceived();
-
-  ASSERT_TRUE(print_view_manager->scripted_print_called());
-  EXPECT_EQ(scanning_responses_count(), 1);
-
-  // Validate that `NewDocument()` is only called for actual printing, not as
-  // part of content analysis, since that can needlessly prompt the user.
-  // When printing OOP, an extra call for a new document will occur since it
-  // gets called in both the browser process and in the Print Backend service.
-  EXPECT_EQ(new_document_called_count(), GetExpectedNewDocumentCalledCount());
-}
-
-IN_PROC_BROWSER_TEST_P(
-    ContentAnalysisScriptedPreviewlessPrintAfterDialogBrowserTest,
-    DocumentExecPrint) {
-  RunScriptedPrintTest("document.execCommand('print');");
-}
-
-IN_PROC_BROWSER_TEST_P(
-    ContentAnalysisScriptedPreviewlessPrintAfterDialogBrowserTest,
-    WindowPrint) {
-  RunScriptedPrintTest("window.print()");
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    ContentAnalysisAfterPrintPreviewBrowserTest,
-    testing::Combine(
-#if BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-        /*policy_value=*/testing::Values(kCloudAnalysisBlockingPolicy,
-                                         kCloudAnalysisNonBlockingPolicy,
-                                         kLocalAnalysisPolicy),
-#else
-        /*policy_value=*/testing::Values(kCloudAnalysisBlockingPolicy,
-                                         kCloudAnalysisNonBlockingPolicy),
-#endif
-        /*content_analysis_allows_print=*/testing::Bool(),
-        /*backend_and_print_api=*/
-        testing::ValuesIn(GeneratePrintBackendAndPlatformPrintApiVariations(
-            {PrintBackendFeatureVariation::kInBrowserProcess,
-             PrintBackendFeatureVariation::kOopSandboxedService}))),
-    ContentAnalysisAfterPrintPreviewBrowserTest::GetTestSuffix);
-
-#if BUILDFLAG(ENABLE_BASIC_PRINT_DIALOG)
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    ContentAnalysisScriptedPreviewlessPrintAfterDialogBrowserTest,
-    testing::Combine(
-#if BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-        /*policy_value=*/testing::Values(kCloudAnalysisBlockingPolicy,
-                                         kCloudAnalysisNonBlockingPolicy,
-                                         kLocalAnalysisPolicy),
-#else
-        /*policy_value=*/testing::Values(kCloudAnalysisBlockingPolicy,
-                                         kCloudAnalysisNonBlockingPolicy),
-#endif  // BUILDFLAG(ENTERPRISE_LOCAL_CONTENT_ANALYSIS)
-        /*content_analysis_allows_print=*/testing::Bool(),
-        /*backend_and_print_api=*/
-        testing::ValuesIn(GeneratePrintBackendAndPlatformPrintApiVariations(
-            {PrintBackendFeatureVariation::kInBrowserProcess,
-             PrintBackendFeatureVariation::kOopSandboxedService}))),
-    ContentAnalysisScriptedPreviewlessPrintAfterDialogBrowserTest::
-        GetTestSuffix);
-
-#endif  // BUILDFLAG(ENABLE_BASIC_PRINT_DIALOG)
-
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 
 }  // namespace printing

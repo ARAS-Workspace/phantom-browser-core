@@ -51,10 +51,6 @@
 #include "extensions/test/test_content_script_load_waiter.h"
 #include "net/base/filename_util.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#endif
-
 using extensions::ExtensionRegistrar;
 using extensions::ExtensionRegistry;
 using extensions::FeatureSwitch;
@@ -124,7 +120,7 @@ class ExtensionStartupTestBase : public InProcessBrowserTest {
                                        paths);
       command_line->AppendSwitch(
           extensions::switches::kDisableExtensionsFileAccessCheck);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
     } else {
       // In Windows and MacOS builds, it is not possible to disable settings
       // enforcement.
@@ -347,18 +343,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionsLoadTest, Test) {
   WaitForServicesToStart(1, true);
   TestInjection(true, true);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-
-IN_PROC_BROWSER_TEST_F(ExtensionsLoadTest,
-                       SigninProfileCommandLineExtensionsDontLoad) {
-  // The --load-extension command line flag should not be applied to the sign-in
-  // profile.
-  EXPECT_EQ(0, GetNonComponentEnabledExtensionCount(
-                   ash::ProfileHelper::GetSigninProfile()));
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // ExtensionsLoadMultipleTest
 // Ensures that we can startup the browser with multiple extensions

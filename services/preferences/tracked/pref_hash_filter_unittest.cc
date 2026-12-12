@@ -35,7 +35,6 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/prefs/testing_pref_store.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "services/preferences/public/cpp/tracked/configuration.h"
@@ -128,9 +127,6 @@ std::vector<TypeMismatchTestCase> GetTypeMismatchTestCases() {
       {32, "media.cdm.origin_data", PrefTrackingStrategy::ATOMIC,
        base::Value::Type::DICT, base::Value::Type::LIST},
       {33, "google.services.last_signed_in_username",
-       PrefTrackingStrategy::ATOMIC, base::Value::Type::STRING,
-       base::Value::Type::DICT},
-      {34, "enterprise_signin.policy_recovery_token",
        PrefTrackingStrategy::ATOMIC, base::Value::Type::STRING,
        base::Value::Type::DICT},
       {35, "extensions.ui.developer_mode", PrefTrackingStrategy::ATOMIC,

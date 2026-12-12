@@ -42,7 +42,6 @@
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/image_button.h"
-#include "ui/views/controls/button/image_button_factory.h"
 #include "ui/views/controls/button/radio_button.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
@@ -64,12 +63,6 @@ std::u16string GetDoneButtonText(
   return content.is_user_modifiable
              ? content.done_button_text
              : l10n_util::GetStringUTF16(IDS_SETTINGS_GOT_IT);
-}
-
-std::u16string GetCancelButtonText(
-    const ContentSettingBubbleModel::BubbleContent& content) {
-  return content.is_user_modifiable ? content.cancel_button_text
-                                    : std::u16string();
 }
 
 ui::ImageModel GetSiteSettingsIcon() {
@@ -357,12 +350,7 @@ ContentSettingBubbleContents::ContentSettingBubbleContents(
 
   const std::u16string& done_text =
       GetDoneButtonText(content_setting_bubble_model_->bubble_content());
-  const std::u16string& cancel_text =
-      GetCancelButtonText(content_setting_bubble_model_->bubble_content());
-  SetButtons(cancel_text.empty()
-                 ? static_cast<int>(ui::mojom::DialogButton::kOk)
-                 : static_cast<int>(ui::mojom::DialogButton::kOk) |
-                       static_cast<int>(ui::mojom::DialogButton::kCancel));
+  SetButtons(static_cast<int>(ui::mojom::DialogButton::kOk));
   SetButtonLabel(
       ui::mojom::DialogButton::kOk,
       done_text.empty() ? l10n_util::GetStringUTF16(IDS_DONE) : done_text);
@@ -370,13 +358,6 @@ ContentSettingBubbleContents::ContentSettingBubbleContents(
   SetAcceptCallback(
       base::BindOnce(&ContentSettingBubbleModel::OnDoneButtonClicked,
                      base::Unretained(content_setting_bubble_model_.get())));
-
-  if (!cancel_text.empty()) {
-    SetButtonLabel(ui::mojom::DialogButton::kCancel, cancel_text);
-    SetCancelCallback(
-        base::BindOnce(&ContentSettingBubbleModel::OnCancelButtonClicked,
-                       base::Unretained(content_setting_bubble_model_.get())));
-  }
 
   set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
       views::DISTANCE_BUBBLE_PREFERRED_WIDTH));
@@ -609,21 +590,6 @@ ContentSettingBubbleContents::CreateHelpAndManageView() {
   const auto& bubble_content = content_setting_bubble_model_->bubble_content();
   const auto* layout = ChromeLayoutProvider::Get();
   std::vector<std::unique_ptr<views::View>> extra_views;
-  // Optionally add a help icon if the view wants to link to a help page.
-  if (bubble_content.show_learn_more) {
-    auto learn_more_button = views::CreateVectorImageButtonWithNativeTheme(
-        base::BindRepeating(
-            [](ContentSettingBubbleContents* bubble) {
-              bubble->GetWidget()->Close();
-              bubble->content_setting_bubble_model_->OnLearnMoreClicked();
-            },
-            base::Unretained(this)),
-        features::IsRoundedIconsEnabled() ? vector_icons::kHelpIcon
-                                          : vector_icons::kHelpOutlineOldIcon);
-    learn_more_button->SetTooltipText(
-        l10n_util::GetStringUTF16(IDS_LEARN_MORE));
-    extra_views.push_back(std::move(learn_more_button));
-  }
   // Optionally add a "Manage" button if the view wants to use a button to
   // invoke a separate management UI related to the dialog content.
   if (ShouldShowManageButton(bubble_content)) {

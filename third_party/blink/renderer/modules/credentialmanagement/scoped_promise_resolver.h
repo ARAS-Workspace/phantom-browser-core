@@ -19,8 +19,6 @@ class ScopedPromiseResolver {
   enum class ConnectionType {
     kAuthenticator,
     kFedCm,
-    kCredentialManager,
-    kPaymentConfirmation,
   };
 
   explicit ScopedPromiseResolver(ScriptPromiseResolverBase* resolver,

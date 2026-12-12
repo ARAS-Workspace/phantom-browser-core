@@ -22,15 +22,12 @@
 #include "base/threading/hang_watcher.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/enterprise/buildflags/buildflags.h"
-#include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -46,20 +43,9 @@
 #include "ui/base/models/dialog_model.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/file_manager/fileapi_util.h"
-#include "chrome/browser/ash/fusebox/fusebox_server.h"
-#include "components/enterprise/connectors/core/features.h"
-#include "content/public/browser/site_instance.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/content_uri_utils.h"
-#else
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/picture_in_picture/scoped_disallow_picture_in_picture.h"
 #include "chrome/browser/picture_in_picture/scoped_tuck_picture_in_picture.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 using blink::mojom::FileChooserFileInfo;
 using blink::mojom::FileChooserFileInfoPtr;
@@ -87,16 +73,6 @@ bool IsValidProfile(Profile* profile) {
     return true;
   return g_browser_process->profile_manager()->IsValidProfile(profile);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-std::u16string GetDisplayName(const base::FilePath& content_uri) {
-  std::u16string display_name;
-  if (!base::MaybeGetFileDisplayName(content_uri, &display_name)) {
-    display_name = content_uri.BaseName().AsUTF16Unsafe();
-  }
-  return display_name;
-}
-#endif
 
 }  // namespace
 
@@ -197,11 +173,6 @@ void FileSelectHelper::OnListFile(
     return;
 
   std::vector<std::u16string> base_subdirs;
-#if BUILDFLAG(IS_ANDROID)
-  for (const auto& subdir : data.info.subdirs()) {
-    base_subdirs.push_back(base::UTF8ToUTF16(subdir));
-  }
-#endif
   directory_enumeration_->results_.push_back(blink::mojom::NativeFileInfo::New(
       data.path, data.info.GetName().AsUTF16Unsafe(), std::move(base_subdirs)));
 }
@@ -280,27 +251,6 @@ void FileSelectHelper::ConvertToFileChooserFileInfoList(
   if (AbortIfWebContentsDestroyed())
     return;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!files.empty()) {
-    if (!IsValidProfile(profile_)) {
-      RunFileChooserEnd();
-      return;
-    }
-    // Converts |files| into FileChooserFileInfo with handling of non-native
-    // files.
-    content::SiteInstance* site_instance =
-        render_frame_host_->GetSiteInstance();
-    storage::FileSystemContext* file_system_context =
-        profile_->GetStoragePartition(site_instance)->GetFileSystemContext();
-    file_manager::util::ConvertSelectedFileInfoListToFileChooserFileInfoList(
-        file_system_context, render_frame_host_->GetLastCommittedOrigin(),
-        files,
-        base::BindOnce(&FileSelectHelper::PerformContentAnalysisIfNeeded,
-                       this));
-    return;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   std::vector<FileChooserFileInfoPtr> chooser_files;
   for (const auto& file : files) {
     chooser_files.push_back(
@@ -314,37 +264,7 @@ void FileSelectHelper::ConvertToFileChooserFileInfoList(
 
 base::FilePath FileSelectHelper::MaybeSubstituteFuseboxFilePath(
     const blink::mojom::FileSystemFileInfo& file_system_info) {
-#if BUILDFLAG(IS_CHROMEOS)
-  content::SiteInstance* site_instance = render_frame_host_->GetSiteInstance();
-  storage::FileSystemContext* file_system_context =
-      profile_->GetStoragePartition(site_instance)->GetFileSystemContext();
-  if (!file_system_context) {
-    return base::FilePath();
-  }
-
-  const storage::FileSystemURL cracked_url =
-      file_system_context->CrackURLInFirstPartyContext(file_system_info.url);
-  if (!cracked_url.is_valid()) {
-    return base::FilePath();
-  }
-
-  GURL external_gurl;
-  if (!file_manager::util::ConvertAbsoluteFilePathToFileSystemUrl(
-          profile_, cracked_url.path(), file_manager::util::GetFileManagerURL(),
-          &external_gurl)) {
-    return base::FilePath();
-  }
-
-  const storage::FileSystemURL external_cracked_url =
-      file_system_context->CrackURLInFirstPartyContext(external_gurl);
-  if (!external_cracked_url.is_valid()) {
-    return base::FilePath();
-  }
-
-  return fusebox::Server::SubstituteFuseboxFilePath(external_cracked_url);
-#else
   return base::FilePath();
-#endif
 }
 
 void FileSelectHelper::PerformContentAnalysisIfNeeded(
@@ -352,114 +272,8 @@ void FileSelectHelper::PerformContentAnalysisIfNeeded(
   if (AbortIfWebContentsDestroyed())
     return;
 
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  if (enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
-          profile_, web_contents_->GetLastCommittedURL(), &data,
-          enterprise_connectors::AnalysisConnector::FILE_ATTACHED)) {
-    if (render_frame_host_) {
-      data.initiating_frame_id = render_frame_host_->GetGlobalId();
-    }
-    data.reason =
-        enterprise_connectors::ContentAnalysisRequest::FILE_PICKER_DIALOG;
-    data.paths.reserve(list.size());
-    for (const auto& file : list) {
-      if (!file) {
-        continue;
-      }
-      if (file->is_native_file()) {
-        data.paths.push_back(file->get_native_file()->file_path);
-      }
-#if BUILDFLAG(IS_CHROMEOS)
-      else if (base::FeatureList::IsEnabled(
-                   enterprise_connectors::kEnableDlpFileSystemApi) &&
-               file->is_file_system()) {
-        base::FilePath path =
-            MaybeSubstituteFuseboxFilePath(*file->get_file_system());
-        if (!path.empty()) {
-          data.paths.push_back(std::move(path));
-        }
-      }
-#endif
-    }
-
-    if (data.paths.empty()) {
-      NotifyListenerAndEnd(std::move(list));
-    } else {
-      enterprise_connectors::ContentAnalysisDelegate::CreateForWebContents(
-          web_contents_, std::move(data),
-          base::BindOnce(&FileSelectHelper::ContentAnalysisCompletionCallback,
-                         this, std::move(list)),
-          enterprise_connectors::DeepScanAccessPoint::UPLOAD);
-    }
-  } else {
-    NotifyListenerAndEnd(std::move(list));
-  }
-#else
-  NotifyListenerAndEnd(std::move(list));
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-}
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-void FileSelectHelper::ContentAnalysisCompletionCallback(
-    std::vector<blink::mojom::FileChooserFileInfoPtr> list,
-    const enterprise_connectors::ContentAnalysisDelegate::Data& data,
-    enterprise_connectors::ContentAnalysisDelegate::Result& result) {
-  if (AbortIfWebContentsDestroyed())
-    return;
-
-  DCHECK_EQ(data.text.size(), 0u);
-  DCHECK_EQ(result.text_results.size(), 0u);
-  DCHECK_EQ(data.paths.size(), result.paths_results.size());
-  DCHECK_GE(list.size(), result.paths_results.size());
-
-  // If the user chooses to upload a folder and the folder contains sensitive
-  // files, block the entire folder and update `result` to reflect the block
-  // verdict for all files scanned.
-  if (dialog_type_ == ui::SelectFileDialog::SELECT_UPLOAD_FOLDER) {
-    if (std::ranges::contains(result.paths_results, false)) {
-      list.clear();
-      for (size_t index = 0; index < data.paths.size(); ++index) {
-        result.paths_results[index] = false;
-      }
-    }
-    // Early return for folder upload, regardless of list being empty or not.
-    NotifyListenerAndEnd(std::move(list));
-    return;
-  }
-
-  // For single or multiple file uploads, remove any files that did not pass the
-  // deep scan. Non-native files not backed by fusebox are skipped.
-  size_t i = 0;
-  for (auto it = list.begin(); it != list.end();) {
-    bool is_scanned = false;
-    if ((*it)->is_native_file()) {
-      is_scanned = true;
-    }
-#if BUILDFLAG(IS_CHROMEOS)
-    else if (base::FeatureList::IsEnabled(
-                 enterprise_connectors::kEnableDlpFileSystemApi) &&
-             (*it)->is_file_system()) {
-      is_scanned =
-          !MaybeSubstituteFuseboxFilePath(*(*it)->get_file_system()).empty();
-    }
-#endif
-
-    if (is_scanned) {
-      if (!result.paths_results[i]) {
-        it = list.erase(it);
-      } else {
-        ++it;
-      }
-      ++i;
-    } else {
-      ++it;
-    }
-  }
-
   NotifyListenerAndEnd(std::move(list));
 }
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
 void FileSelectHelper::NotifyListenerAndEnd(
     std::vector<blink::mojom::FileChooserFileInfoPtr> list) {
@@ -625,7 +439,6 @@ void FileSelectHelper::RunFileChooser(
   listener_ = std::move(listener);
   InitLifecycleObserver(web_contents_);
 
-#if !BUILDFLAG(IS_ANDROID)
   if (PictureInPictureWindowManager::GetInstance()
           ->ShouldFileDialogBlockPictureInPicture(web_contents_)) {
     scoped_disallow_picture_in_picture_ =
@@ -635,7 +448,6 @@ void FileSelectHelper::RunFileChooser(
     scoped_tuck_picture_in_picture_ =
         std::make_unique<ScopedTuckPictureInPicture>();
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   base::ThreadPool::PostTask(
       FROM_HERE, {base::MayBlock()},
@@ -706,11 +518,6 @@ void FileSelectHelper::RunFileChooserOnUIThread(
   gfx::NativeWindow owning_window =
       platform_util::GetTopLevel(web_contents_->GetNativeView());
 
-#if BUILDFLAG(IS_ANDROID)
-  select_file_dialog_->SetAcceptTypes(params->accept_types);
-  select_file_dialog_->SetUseMediaCapture(params->use_media_capture);
-#endif
-
   // Never consider the current scope as hung. The hang watching deadline (if
   // any) is not valid since the user can take unbounded time to choose the
   // file.
@@ -737,12 +544,10 @@ void FileSelectHelper::RunFileChooserOnUIThread(
 // dialog or if the renderer was destroyed. Perform any cleanup and release the
 // reference we added in RunFileChooser().
 void FileSelectHelper::RunFileChooserEnd() {
-#if !BUILDFLAG(IS_ANDROID)
   // Ensure picture-in-picture occlusion mitigation stops, even if we need to
   // keep this instance alive for temporary files.
   scoped_disallow_picture_in_picture_.reset();
   scoped_tuck_picture_in_picture_.reset();
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   tab_deactivated_subscription_ = {};
   directory_enumeration_.reset();
@@ -785,14 +590,6 @@ void FileSelectHelper::EnumerateDirectoryImpl(
   // we return to the caller, until the last callback is received from the
   // enumeration code. At that point, we must call EnumerateDirectoryEnd().
   self_ptr_ = this;
-#if BUILDFLAG(IS_ANDROID)
-  if (path.IsContentUri()) {
-    base::ThreadPool::PostTaskAndReplyWithResult(
-        FROM_HERE, {base::MayBlock()}, base::BindOnce(&GetDisplayName, path),
-        base::BindOnce(&FileSelectHelper::StartNewEnumeration, this, path));
-    return;
-  }
-#endif
   StartNewEnumeration(path, path.BaseName().AsUTF16Unsafe());
 }
 

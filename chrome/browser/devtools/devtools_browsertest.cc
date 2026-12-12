@@ -54,8 +54,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu.h"
-#include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/test/integration/sync_service_impl_harness.h"
 #include "chrome/browser/sync/test/integration/sync_test.h"
 #include "chrome/browser/ui/autofill/autofill_popup_controller_impl.h"
@@ -91,11 +89,7 @@
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
-#include "components/search_engines/template_url_service.h"
-#include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
-#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/ukm/test_ukm_recorder.h"
-#include "components/variations/service/variations_service.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_data.h"
@@ -143,7 +137,6 @@
 #include "ui/views/views_features.h"
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -152,7 +145,6 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/ui_test_utils.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/api/developer_private/developer_private_functions.h"
@@ -217,7 +209,6 @@ const char kArbitraryPage[] = "/title1.html";
 const char kPageWithContentScript[] = "/devtools/page_with_content_script.html";
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if !BUILDFLAG(IS_ANDROID)
 const char kDispatchKeyEventShowsAutoFill[] =
     "/devtools/dispatch_key_event_shows_auto_fill.html";
 const char kEmulateNetworkConditionsPage[] =
@@ -229,7 +220,6 @@ const char kReloadSharedWorkerTestWorker[] =
 const char kSharedWorkerTestPage[] = "/workers/workers_ui_shared_worker.html";
 const char kSharedWorkerTestWorker[] = "/workers/workers_ui_shared_worker.js";
 const char kWindowOpenTestPage[] = "/devtools/window_open.html";
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 template <typename... T>
 void DispatchOnTestSuiteSkipCheck(DevToolsWindow* window,
@@ -332,11 +322,6 @@ class DevToolsTest : public PlatformBrowserTest {
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     PlatformBrowserTest::SetUpCommandLine(command_line);
-#if BUILDFLAG(IS_ANDROID)
-    // Disable the first-run experience (FRE) to prevent FirstRunActivity from
-    // being launched when launching a new activity.
-    command_line->AppendSwitch("disable-fre");
-#endif
   }
 
   void SetUpOnMainThread() override {
@@ -424,15 +409,7 @@ class DevToolsTest : public PlatformBrowserTest {
     return DevToolsWindowTesting::Get(window_)->toolbox_web_contents();
   }
 
-  BrowserWindowInterface* browser_window_interface() {
-#if BUILDFLAG(IS_ANDROID)
-    std::vector<BrowserWindowInterface*> all_browsers =
-        GetAllBrowserWindowInterfaces();
-    return all_browsers.empty() ? nullptr : all_browsers.front();
-#else
-    return browser();
-#endif
-  }
+  BrowserWindowInterface* browser_window_interface() { return browser(); }
 
   bool NavigateToURL(content::WebContents* web_contents, const GURL& url) {
     return chrome_test_utils::NavigateToURL(web_contents, url);
@@ -469,7 +446,6 @@ class SitePerProcessDevToolsTest : public DevToolsTest {
   }
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 // Used to block until a dev tools window gets beforeunload event.
 class DevToolsWindowBeforeUnloadObserver : public content::WebContentsObserver {
  public:
@@ -604,7 +580,6 @@ class DevToolsBeforeUnloadTest : public DevToolsTest {
     return view;
   }
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
@@ -904,7 +879,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsServiceWorkerExtensionTest,
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if !BUILDFLAG(IS_ANDROID)
 class WorkerDevToolsTest : public InProcessBrowserTest {
  public:
   WorkerDevToolsTest() : window_(nullptr) {}
@@ -983,15 +957,8 @@ IN_PROC_BROWSER_TEST_F(DevToolsBeforeUnloadTest, TestDockedDevToolsClose) {
 
 // Tests that BeforeUnload event gets called on docked devtools if
 // we try to close the inspected page.
-//
-// TODO(crbug.com/40679397): Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_TestDockedDevToolsInspectedTabClose \
-  DISABLED_TestDockedDevToolsInspectedTabClose
-#else
 #define MAYBE_TestDockedDevToolsInspectedTabClose \
   TestDockedDevToolsInspectedTabClose
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsBeforeUnloadTest,
                        MAYBE_TestDockedDevToolsInspectedTabClose) {
   RunBeforeUnloadTest(
@@ -1137,7 +1104,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsBeforeUnloadTest,
     close_observer->Wait();
   }
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests scripts panel showing.
 IN_PROC_BROWSER_TEST_F(DevToolsTest, TestShowScriptsTab) {
@@ -1768,11 +1734,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest, DevToolsExtensionInItself) {
 // Tests that a devtools (not a devtools extension) Iframe can be injected into
 // devtools.  http://crbug.com/41229189
 // crbug.com/40717554: flaky on win
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DevtoolsInDevTools DISABLED_DevtoolsInDevTools
-#else
 #define MAYBE_DevtoolsInDevTools DevtoolsInDevTools
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsTest, MAYBE_DevtoolsInDevTools) {
   GURL devtools_url = GURL(chrome::kChromeUIDevToolsURL);
 
@@ -1815,14 +1777,8 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, MAYBE_DevtoolsInDevTools) {
 // devtools extension.
 // ToDo(993982): The test is flaky (timeout, crash, and fail) on several builds:
 // Debug, Windows, Mac, MSan, and ASan.
-// TODO(crbug.com/405219356): Flaky. Enable the test on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_DevToolsExtensionSecurityPolicyGrants \
-  DISABLED_DevToolsExtensionSecurityPolicyGrants
-#else
 #define MAYBE_DevToolsExtensionSecurityPolicyGrants \
   DevToolsExtensionSecurityPolicyGrants
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest,
                        MAYBE_DevToolsExtensionSecurityPolicyGrants) {
   auto dir = std::make_unique<extensions::TestExtensionDir>();
@@ -1910,9 +1866,8 @@ IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest,
   }
 }
 
-// Disabled on Windows due to flakiness. http://crbug.com/40967938
 // TODO(crbug.com/425268770): Flaky on Linux.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_TestDevToolsExtensionMessaging \
   DISABLED_TestDevToolsExtensionMessaging
 #else
@@ -1966,8 +1921,8 @@ IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest,
   RunTest("testConsoleContextNames", kPageWithContentScript);
 }
 
-// TODO(crbug.com/40930033): Flaky on Linux, ChromeOS, and macOS Tests.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+// TODO(crbug.com/40930033): Flaky on Linux and macOS Tests.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_CantInspectNewTabPage DISABLED_CantInspectNewTabPage
 #else
 #define MAYBE_CantInspectNewTabPage CantInspectNewTabPage
@@ -1979,7 +1934,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest, MAYBE_CantInspectNewTabPage) {
 }
 
 // TODO(crbug.com/40943634): Re-enable the test once it is fixed.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_CantInspectChromeScheme DISABLED_CantInspectChromeScheme
 #else
 #define MAYBE_CantInspectChromeScheme CantInspectChromeScheme
@@ -2021,31 +1976,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest,
   RunTest("waitForTestResultsAsMessage",
           base::StrCat({kArbitraryPage, "#chrome-extension://", extension_id,
                         "/simple_test_page.html"}));
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest, CantInspectRemoteNewTabPage) {
-  net::EmbeddedTestServer https_test_server(
-      net::EmbeddedTestServer::TYPE_HTTPS);
-  https_test_server.SetSSLConfig(
-      net::EmbeddedTestServer::CERT_COMMON_NAME_IS_DOMAIN);
-  https_test_server.ServeFilesFromSourceDirectory(GetChromeTestDataDir());
-  ASSERT_TRUE(https_test_server.Start());
-
-  TemplateURLService* template_url_service =
-      TemplateURLServiceFactory::GetForProfile(GetProfile());
-  TemplateURLData data;
-  data.SetShortName(u"example.com");
-  data.SetURL("https://example.com/url?bar={searchTerms}");
-  data.new_tab_url =
-      https_test_server.GetURL("localhost", "/devtools/empty.html").spec();
-
-  TemplateURL* template_url =
-      template_url_service->Add(std::make_unique<TemplateURL>(data));
-  template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
-
-  LoadExtension("can_inspect_url");
-  RunTest("waitForTestResultsAsMessage",
-          base::StrCat({kArbitraryPage, "#", data.new_tab_url}));
 }
 
 IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest,
@@ -2119,9 +2049,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsExtensionTest,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 // TODO(crbug.com/41495883): Re-enable on linux.
-// TODO(crbug.com/405219356, crbug.com/406406862): Enable the test on Android.
-// This requires the support of DevTools in a web app window.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_CanInspectExtensionOffscreenDoc \
   DISABLED_CanInspectExtensionOffscreenDoc
 #else
@@ -2288,11 +2216,10 @@ class DevToolsExtensionFileAccessTest : public DevToolsExtensionTest {
 
 // This test is flaky on Linux MSAN.
 // TODO(https://crbug.com/463490299): Enable the test.
-#if defined(MEMORY_SANITIZER) || defined(ADDRESS_SANITIZER) ||         \
-    BUILDFLAG(CFI_CAST_CHECK) || BUILDFLAG(CFI_ICALL_CHECK) ||         \
-    BUILDFLAG(CFI_ENFORCEMENT_TRAP) ||                                 \
-    BUILDFLAG(CFI_ENFORCEMENT_DIAGNOSTIC) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_LINUX)
+#if defined(MEMORY_SANITIZER) || defined(ADDRESS_SANITIZER) || \
+    BUILDFLAG(CFI_CAST_CHECK) || BUILDFLAG(CFI_ICALL_CHECK) || \
+    BUILDFLAG(CFI_ENFORCEMENT_TRAP) ||                         \
+    BUILDFLAG(CFI_ENFORCEMENT_DIAGNOSTIC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_CanGetFileResourceWithFileAccess \
   DISABLED_CanGetFileResourceWithFileAccess
 #else
@@ -2367,7 +2294,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest,
 // Tests that debugger works correctly if pause event occurs when DevTools
 // frontend is being loaded.
 // Flaky on win and linux: crbug.com/40134806.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_TestPauseWhenLoadingDevTools DISABLED_TestPauseWhenLoadingDevTools
 #else
 #define MAYBE_TestPauseWhenLoadingDevTools TestPauseWhenLoadingDevTools
@@ -2377,21 +2304,15 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, MAYBE_TestPauseWhenLoadingDevTools) {
 }
 
 // Tests network timing.
-// TODO(crbug.com/40218872): Enable this flaky test. This is flaky on Android
-// build.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_TestNetworkTiming DISABLED_TestNetworkTiming
-#else
 #define MAYBE_TestNetworkTiming TestNetworkTiming
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsTest, MAYBE_TestNetworkTiming) {
   RunTest("testNetworkTiming", kSlowTestPage);
 }
 
 // Tests network size.
 // TODO(crbug/40218872): Enable this flaky test. This is flaky on Linux debug
-// build and Android build. See also: https://crrev.com/c/2772698
-#if (BUILDFLAG(IS_LINUX) && !defined(NDEBUG)) || BUILDFLAG(IS_ANDROID)
+// build. See also: https://crrev.com/c/2772698
+#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
 #define MAYBE_TestNetworkSize DISABLED_TestNetworkSize
 #else
 #define MAYBE_TestNetworkSize TestNetworkSize
@@ -2402,8 +2323,8 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, MAYBE_TestNetworkSize) {
 
 // Tests raw headers text.
 // TODO(crbug.com/40218872): Enable this flaky test. This is flaky on Linux
-// debug build and Android build.
-#if (BUILDFLAG(IS_LINUX) && !defined(NDEBUG)) || BUILDFLAG(IS_ANDROID)
+// debug build.
+#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
 #define MAYBE_TestNetworkSyncSize DISABLED_TestNetworkSyncSize
 #else
 #define MAYBE_TestNetworkSyncSize TestNetworkSyncSize
@@ -2477,7 +2398,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, DISABLED_TestConsoleOnNavigateBack) {
   RunTest("testConsoleOnNavigateBack", kNavigateBackTestPage);
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 // Flaking on linux runs, see crbug.com/40638917.
 #define MAYBE_TestDeviceEmulation DISABLED_TestDeviceEmulation
 #else
@@ -2521,7 +2442,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsVisibilityTest,
 }
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 class BrowserAutofillManagerTestDelegateDevtoolsImpl
     : public autofill::BrowserAutofillManagerTestDelegate {
  public:
@@ -2601,7 +2521,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, testForwardedKeysChanged) {
   RunTestFunction(window_, "testForwardedKeysChanged");
   CloseDevToolsWindow();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(DevToolsTest, testCloseActionRecorded) {
   base::UserActionTester user_action_tester;
@@ -2614,11 +2533,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, testCloseActionRecorded) {
 // Test that showing a certificate in devtools does not crash the process.
 // Disabled on windows as this opens a modal in its own thread, which leads to a
 // test timeout.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_testShowCertificate DISABLED_testShowCertificate
-#else
 #define MAYBE_testShowCertificate testShowCertificate
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsTest, MAYBE_testShowCertificate) {
   OpenDevToolsWindow("about:blank", true);
   RunTestFunction(window_, "testShowCertificate");
@@ -2632,7 +2547,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, TestSettings) {
   CloseDevToolsWindow();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // Tests that external navigation from inspector page is always handled by
 // DevToolsWindow and results in inspected page navigation.  See also
 // https://crbug.com/40077090.
@@ -2708,7 +2622,7 @@ class DevToolsAutoOpenerTest : public DevToolsTest {
 // TODO(crbug.com/40742539): Flaky on debug builds.
 #if !defined(NDEBUG)
 #define MAYBE_TestAutoOpenForTabs DISABLED_TestAutoOpenForTabs
-#elif BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#elif BUILDFLAG(IS_LINUX)
 // TODO(crbug.com/40817460): Flaky failures
 #define MAYBE_TestAutoOpenForTabs DISABLED_TestAutoOpenForTabs
 #else
@@ -2822,8 +2736,7 @@ IN_PROC_BROWSER_TEST_F(WorkerDevToolsTest, InspectSharedWorker) {
 }
 
 // Flaky on multiple platforms. See http://crbug.com/40202857
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_PauseInSharedWorkerInitialization \
   DISABLED_PauseInSharedWorkerInitialization
 #else
@@ -2869,7 +2782,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsAgentHostTest, TestAgentHostReleased) {
   EXPECT_FALSE(DevToolsAgentHost::GetForId(agent_id).get())
       << "DevToolsAgentHost is not released when the tab is closed";
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 
@@ -2885,13 +2797,8 @@ class RemoteDebuggingTest : public extensions::ExtensionApiTest {
   }
 };
 
-// Fails on CrOS. crbug.com/40392997
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_RemoteDebugger DISABLED_RemoteDebugger
-#else
 // TODO(crbug.com/41478279): Flaky on all platforms.
 #define MAYBE_RemoteDebugger DISABLED_RemoteDebugger
-#endif
 IN_PROC_BROWSER_TEST_F(RemoteDebuggingTest, MAYBE_RemoteDebugger) {
   ASSERT_TRUE(RunExtensionTest("target_list")) << message_;
 }
@@ -3067,14 +2974,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsDisallowedForForceInstalledExtensionsPolicyTest,
   EXPECT_FALSE(DevToolsWindow::FindDevToolsWindow(agent_host.get()));
 }
 
-// TODO(crbug.com/405219356, crbug.com/406406862): Enable on Android.
-// This requires the support of DevTools in a web app window.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ClosedAfterNavigationToExtension \
-  DISABLED_ClosedAfterNavigationToExtension
-#else
 #define MAYBE_ClosedAfterNavigationToExtension ClosedAfterNavigationToExtension
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsDisallowedForForceInstalledExtensionsPolicyTest,
                        MAYBE_ClosedAfterNavigationToExtension) {
   // DevTools are disallowed for policy-installed extensions by default.
@@ -3118,7 +3018,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsDisallowedForForceInstalledExtensionsPolicyTest,
   ASSERT_TRUE(DevToolsWindow::FindDevToolsWindow(agent_host.get()));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(DevToolsDisallowedForForceInstalledExtensionsPolicyTest,
                        ExtensionMainFrameWithBlocklistedIframeBlocksDevTools) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -3219,7 +3118,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsDisallowedForForceInstalledExtensionsPolicyTest,
   auto agent_host = GetOrCreateDevToolsHostForWebContents(web_contents);
   EXPECT_TRUE(DevToolsWindow::FindDevToolsWindow(agent_host.get()));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class DevToolsAllowedByCommandLineSwitch
     : public DevToolsDisallowedForForceInstalledExtensionsPolicyTest {
@@ -3230,9 +3128,6 @@ class DevToolsAllowedByCommandLineSwitch
     // literal here so it's possible to verify that the switch does not apply on
     // non-ChromeOS platforms.
     const std::string kForceDevToolsAvailableBase = "force-devtools-available";
-#if BUILDFLAG(IS_CHROMEOS)
-    ASSERT_EQ(kForceDevToolsAvailableBase, switches::kForceDevToolsAvailable);
-#endif
     command_line->AppendSwitch("--" + kForceDevToolsAvailableBase);
   }
 };
@@ -3246,15 +3141,10 @@ IN_PROC_BROWSER_TEST_F(DevToolsAllowedByCommandLineSwitch,
   DevToolsWindow::OpenDevToolsWindow(web_contents,
                                      DevToolsOpenedByAction::kUnknown);
   auto agent_host = GetOrCreateDevToolsHostForWebContents(web_contents);
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(DevToolsWindow::FindDevToolsWindow(agent_host.get()));
-#else
   EXPECT_FALSE(DevToolsWindow::FindDevToolsWindow(agent_host.get()));
-#endif
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if !BUILDFLAG(IS_ANDROID)
 class DevToolsNetInfoTest : public DevToolsTest {
  protected:
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -3392,11 +3282,9 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, TestRawHeadersWithRedirectAndHSTS) {
   CloseDevToolsWindow();
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 // Tests that OpenInNewTab filters URLs.
-// TODO(crbug.com/40847130): Flaky on Windows and Linux.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+// TODO(crbug.com/40847130): Flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_TestOpenInNewTabFilter DISABLED_TestOpenInNewTabFilter
 #else
 #define MAYBE_TestOpenInNewTabFilter TestOpenInNewTabFilter
@@ -3487,13 +3375,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, TestOpenSearchResultsInNewTab) {
   content::WebContents* new_wc = observer.GetWebContents();
 
   std::string opened_url = new_wc->GetVisibleURL().spec();
-  constexpr char kExpectedUrl[] =
-#if BUILDFLAG(IS_ANDROID)
-      "https://www.google.com/"
-      "search?q=test+query&sourceid=chrome-mobile&ie=UTF-8";
-#else
-      "https://www.google.com/search?q=test+query&sourceid=chrome&ie=UTF-8";
-#endif
+  constexpr char kExpectedUrl[] = "https://duckduckgo.com/?q=test+query";
   EXPECT_EQ(opened_url, kExpectedUrl);
   CloseDevToolsWindow();
 }
@@ -3630,8 +3512,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, ExistsForWebContentsAfterClosing) {
   ASSERT_TRUE(content::DevToolsAgentHost::HasFor(GetInspectedTab()));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-
 IN_PROC_BROWSER_TEST_F(InProcessBrowserTest, BrowserCloseWithBeforeUnload) {
   EXPECT_FALSE(KeepAliveRegistry::GetInstance()->IsOriginRegistered(
       KeepAliveOrigin::REMOTE_DEBUGGING));
@@ -3670,8 +3550,6 @@ IN_PROC_BROWSER_TEST_F(InProcessBrowserTest,
   observer.Wait();
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
-// Skip for ChromeOS because the keep alive is not created for ChromeOS.
 // See https://crbug.com/40167603.
 class KeepAliveDevToolsTest : public InProcessBrowserTest {
  protected:
@@ -3698,7 +3576,6 @@ IN_PROC_BROWSER_TEST_F(KeepAliveDevToolsTest, KeepsAliveUntilBrowserClose) {
   EXPECT_FALSE(KeepAliveRegistry::GetInstance()->IsOriginRegistered(
       KeepAliveOrigin::REMOTE_DEBUGGING));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 class DevToolsPolicyTest : public InProcessBrowserTest {
  protected:
@@ -4136,7 +4013,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsPolicyBFCacheTest,
   DevToolsWindowTesting::OpenDevToolsWindowSync(web_contents, false);
   EXPECT_TRUE(DevToolsWindow::FindDevToolsWindow(agent_host.get()));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 class DevToolsExtensionHostsPolicyTest : public DevToolsExtensionTest {
@@ -4227,7 +4103,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsExtensionHostsPolicyTest,
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if !BUILDFLAG(IS_ANDROID)
 // Times out. See https://crbug.com/41375011.
 IN_PROC_BROWSER_TEST_F(SitePerProcessDevToolsTest,
                        DISABLED_InputDispatchEventsToOOPIF) {
@@ -4256,7 +4131,6 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessDevToolsTest,
   RunTestFunction(window, "testInputDispatchEventsToOOPIF");
   DevToolsWindowTesting::CloseDevToolsWindowSync(window);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 // See https://crbug.com/40630787
@@ -4483,7 +4357,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, NoJavascriptUrlOnDevtools) {
   EXPECT_EQ(false, content::EvalJs(wc, "!!window.xss"));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // According to DevToolsTest.AutoAttachToWindowOpen, using
 // According to DevToolsTest.AutoAttachToWindowOpen, using
 // `waitForDebuggerPaused()` is flaky on Linux.
@@ -4701,12 +4574,7 @@ class ActiveTabChangedObserver : public TabStripModelObserver {
   base::RunLoop loop_;
 };
 
-// TODO: crbug.com/337141755 - Flaky on Windows ASAN.
-#if BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)
-#define MAYBE_PausedDebuggerFocus DISABLED_PausedDebuggerFocus
-#else
 #define MAYBE_PausedDebuggerFocus PausedDebuggerFocus
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsProcessPerSiteTest, MAYBE_PausedDebuggerFocus) {
   const GURL url = embedded_test_server()->GetURL("foo.test", "/hello.html");
 
@@ -4735,351 +4603,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsProcessPerSiteTest, MAYBE_PausedDebuggerFocus) {
 
   DevToolsWindowTesting::CloseDevToolsWindowSync(devtools_window);
 }
-
-class DevToolsConsoleInsightsTest : public DevToolsTest {
- public:
-  DevToolsConsoleInsightsTest() {
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kDevToolsConsoleInsights},
-        /*disabled_features=*/{});
-    policy_provider_.SetDefaultReturns(
-        /*is_initialization_complete_return=*/true,
-        /*is_first_policy_load_complete_return=*/true);
-    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
-        &policy_provider_);
-  }
-
-  void SetupAccountCapabilities(bool is_minor = false) {
-    auto* identity_manager = IdentityManagerFactory::GetForProfile(
-        browser_window_interface()->GetProfile());
-    auto account_info = signin::MakePrimaryAccountAvailable(
-        identity_manager, "test@example.com", signin::ConsentLevel::kSignin);
-    AccountCapabilitiesTestMutator mutator(&account_info);
-    mutator.set_can_use_devtools_generative_ai_features(!is_minor);
-    signin::UpdateAccountInfoForAccount(identity_manager, account_info);
-  }
-
-  ~DevToolsConsoleInsightsTest() override = default;
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-
- protected:
-  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
-};
-
-IN_PROC_BROWSER_TEST_F(DevToolsConsoleInsightsTest, NotBeBlockedByFeatureFlag) {
-  SetupAccountCapabilities();
-  OpenDevToolsWindow(kDebuggerTestPage, false);
-  LoadLegacyFilesInFrontend(window_);
-  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-  const auto result = content::EvalJs(wc, content::JsReplace(R"(
-    (async function() {
-      return new Promise(resolve => {
-        Host.InspectorFrontendHost.getHostConfig(resolve);
-      });
-    })();
-  )"))
-                          .TakeValue()
-                          .TakeDict();
-  auto* configAidaAvailability = result.FindDict("aidaAvailability");
-  auto* configConsoleInsights = result.FindDict("devToolsConsoleInsights");
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configAidaAvailability->FindBool("enabled").value());
-#else
-  EXPECT_FALSE(configAidaAvailability->FindBool("enabled").value());
-#endif
-  EXPECT_TRUE(configConsoleInsights->FindBool("enabled").value());
-  CloseDevToolsWindow();
-}
-
-// TODO(https://crbug.com/379205654): Times out on Linux dbg.
-#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
-#define MAYBE_EnterprisePolicyEnabledByDefault \
-  DISABLED_EnterprisePolicyEnabledByDefault
-#else
-#define MAYBE_EnterprisePolicyEnabledByDefault EnterprisePolicyEnabledByDefault
-#endif
-IN_PROC_BROWSER_TEST_F(DevToolsConsoleInsightsTest,
-                       MAYBE_EnterprisePolicyEnabledByDefault) {
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
-  SetupAccountCapabilities();
-  OpenDevToolsWindow(kDebuggerTestPage, false);
-  LoadLegacyFilesInFrontend(window_);
-  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-  const auto result = content::EvalJs(wc, content::JsReplace(R"(
-    (async function() {
-      return new Promise(resolve => {
-        Host.InspectorFrontendHost.getHostConfig(resolve);
-      });
-    })();
-  )"))
-                          .TakeValue()
-                          .TakeDict();
-  auto* configAidaAvailability = result.FindDict("aidaAvailability");
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_FALSE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-  EXPECT_FALSE(configAidaAvailability->FindBool("blockedByAge").value());
-  EXPECT_FALSE(configAidaAvailability->FindBool("blockedByGeo").value());
-#else
-  EXPECT_FALSE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_TRUE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-  EXPECT_TRUE(configAidaAvailability->FindBool("blockedByAge").value());
-  EXPECT_TRUE(configAidaAvailability->FindBool("blockedByGeo").value());
-#endif
-
-  CloseDevToolsWindow();
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsConsoleInsightsTest, IsBlockedByGeo) {
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("cn");
-  SetupAccountCapabilities();
-  OpenDevToolsWindow(kDebuggerTestPage, false);
-  LoadLegacyFilesInFrontend(window_);
-  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-  const auto result = content::EvalJs(wc, content::JsReplace(R"(
-    (async function() {
-      return new Promise(resolve => {
-        Host.InspectorFrontendHost.getHostConfig(resolve);
-      });
-    })();
-  )"))
-                          .TakeValue()
-                          .TakeDict();
-  auto* configAidaAvailability = result.FindDict("aidaAvailability");
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_FALSE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-  EXPECT_FALSE(configAidaAvailability->FindBool("blockedByAge").value());
-#else
-  EXPECT_FALSE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_TRUE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-  EXPECT_TRUE(configAidaAvailability->FindBool("blockedByAge").value());
-#endif
-  EXPECT_TRUE(configAidaAvailability->FindBool("blockedByGeo").value());
-  CloseDevToolsWindow();
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsConsoleInsightsTest, IsNotEnabledForMinors) {
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
-  SetupAccountCapabilities(true);
-  OpenDevToolsWindow(kDebuggerTestPage, false);
-  LoadLegacyFilesInFrontend(window_);
-  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-  const auto result = content::EvalJs(wc, content::JsReplace(R"(
-    (async function() {
-      return new Promise(resolve => {
-        Host.InspectorFrontendHost.getHostConfig(resolve);
-      });
-    })();
-  )"))
-                          .TakeValue()
-                          .TakeDict();
-  auto* configAidaAvailability = result.FindDict("aidaAvailability");
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_FALSE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-  EXPECT_FALSE(configAidaAvailability->FindBool("blockedByGeo").value());
-#else
-  EXPECT_FALSE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_TRUE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-  EXPECT_TRUE(configAidaAvailability->FindBool("blockedByGeo").value());
-#endif
-  EXPECT_TRUE(configAidaAvailability->FindBool("blockedByAge").value());
-
-  CloseDevToolsWindow();
-}
-
-// TODO(crbug.com/381390373): Flaky on Linux.
-#if BUILDFLAG(IS_LINUX)
-#define MAYBE_CanBeDisabledByEnterprisePolicy \
-  DISABLED_CanBeDisabledByEnterprisePolicy
-#else
-#define MAYBE_CanBeDisabledByEnterprisePolicy CanBeDisabledByEnterprisePolicy
-#endif
-IN_PROC_BROWSER_TEST_F(DevToolsConsoleInsightsTest,
-                       MAYBE_CanBeDisabledByEnterprisePolicy) {
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
-  SetupAccountCapabilities();
-  // Disable via enterprise policy.
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kDevToolsGenAiSettings,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_CLOUD, base::Value(/* disable */ 2),
-               nullptr);
-  policy_provider_.UpdateChromePolicy(policies);
-  base::RunLoop().RunUntilIdle();
-
-  OpenDevToolsWindow(kDebuggerTestPage, false);
-  LoadLegacyFilesInFrontend(window_);
-  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-  const auto result = content::EvalJs(wc, content::JsReplace(R"(
-    (async function() {
-      return new Promise(resolve => {
-        Host.InspectorFrontendHost.getHostConfig(resolve);
-      });
-    })();
-  )"))
-                          .TakeValue()
-                          .TakeDict();
-  auto* configAidaAvailability = result.FindDict("aidaAvailability");
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configAidaAvailability->FindBool("enabled").value());
-#else
-  EXPECT_FALSE(configAidaAvailability->FindBool("enabled").value());
-#endif
-  EXPECT_TRUE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-  CloseDevToolsWindow();
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsConsoleInsightsTest,
-                       CanBeEnabledByEnterprisePolicy) {
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
-  SetupAccountCapabilities();
-  // Enable via enterprise policy.
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kDevToolsGenAiSettings,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_CLOUD, base::Value(/* allow */ 0),
-               nullptr);
-  policy_provider_.UpdateChromePolicy(policies);
-  base::RunLoop().RunUntilIdle();
-
-  OpenDevToolsWindow(kDebuggerTestPage, false);
-  LoadLegacyFilesInFrontend(window_);
-  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-  const auto result = content::EvalJs(wc, content::JsReplace(R"(
-    (async function() {
-      return new Promise(resolve => {
-        Host.InspectorFrontendHost.getHostConfig(resolve);
-      });
-    })();
-  )"))
-                          .TakeValue()
-                          .TakeDict();
-  auto* configAidaAvailability = result.FindDict("aidaAvailability");
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_FALSE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-#else
-  EXPECT_FALSE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_TRUE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-#endif
-
-  CloseDevToolsWindow();
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsConsoleInsightsTest,
-                       IsDisabledWhenPolicySetToOne) {
-  g_browser_process->variations_service()->OverrideStoredPermanentCountry("us");
-  policy::PolicyMap policies;
-  policies.Set(
-      policy::key::kDevToolsGenAiSettings, policy::POLICY_LEVEL_MANDATORY,
-      policy::POLICY_SCOPE_USER, policy::POLICY_SOURCE_CLOUD,
-      base::Value(/* enable and don't use data for training */ 1), nullptr);
-  policy_provider_.UpdateChromePolicy(policies);
-  base::RunLoop().RunUntilIdle();
-
-  OpenDevToolsWindow(kDebuggerTestPage, false);
-  LoadLegacyFilesInFrontend(window_);
-  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-  const auto result = content::EvalJs(wc, content::JsReplace(R"(
-    (async function() {
-      return new Promise(resolve => {
-        Host.InspectorFrontendHost.getHostConfig(resolve);
-      });
-    })();
-  )"))
-                          .TakeValue()
-                          .TakeDict();
-  auto* configAidaAvailability = result.FindDict("aidaAvailability");
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_TRUE(configAidaAvailability->FindBool("disallowLogging").value());
-  EXPECT_FALSE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-#else
-  EXPECT_FALSE(configAidaAvailability->FindBool("enabled").value());
-  EXPECT_TRUE(
-      configAidaAvailability->FindBool("blockedByEnterprisePolicy").value());
-#endif
-
-  CloseDevToolsWindow();
-}
-
-class DevToolsGdpProfilesTest : public DevToolsTest {
- public:
-  DevToolsGdpProfilesTest() {
-    policy_provider_.SetDefaultReturns(
-        /*is_initialization_complete_return=*/true,
-        /*is_first_policy_load_complete_return=*/true);
-    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
-        &policy_provider_);
-  }
-
-  ~DevToolsGdpProfilesTest() override = default;
-
- protected:
-  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
-
-  const base::DictValue getGdpProfilesAvailability() {
-    OpenDevToolsWindow(kDebuggerTestPage, false);
-    LoadLegacyFilesInFrontend(window_);
-    WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
-    const auto result = content::EvalJs(wc, content::JsReplace(R"(
-      (async function() {
-        return new Promise(resolve => {
-          Host.InspectorFrontendHost.getHostConfig(resolve);
-        });
-      })();
-    )"))
-                            .TakeValue()
-                            .TakeDict();
-    CloseDevToolsWindow();
-    return result.FindDict("devToolsGdpProfilesAvailability")->Clone();
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(DevToolsGdpProfilesTest,
-                       ReflectsEnterprisePolicyInHostConfig) {
-  const base::DictValue configGdpAvailability1 =
-      this->getGdpProfilesAvailability();
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configGdpAvailability1.FindBool("enabled").value());
-#else
-  EXPECT_FALSE(configGdpAvailability1.FindBool("enabled").value());
-#endif
-  EXPECT_EQ(configGdpAvailability1.FindInt("enterprisePolicyValue").value(), 0);
-
-  // Disable via enterprise policy.
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kDevToolsGoogleDeveloperProgramProfileAvailability,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_CLOUD, base::Value(/* disabled */ 2),
-               nullptr);
-  policy_provider_.UpdateChromePolicy(policies);
-  base::RunLoop().RunUntilIdle();
-
-  const base::DictValue configGdpAvailability2 =
-      this->getGdpProfilesAvailability();
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(configGdpAvailability2.FindBool("enabled").value());
-#else
-  EXPECT_FALSE(configGdpAvailability2.FindBool("enabled").value());
-#endif
-  EXPECT_EQ(configGdpAvailability2.FindInt("enterprisePolicyValue").value(), 2);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class DevToolsSelfXssTest : public DevToolsTest {
  public:
@@ -5138,60 +4661,3 @@ IN_PROC_BROWSER_TEST_F(DevToolsRenderDocumentTest, ReloadWithRFHSwap) {
   EXPECT_EQ(window_, DevToolsWindow::FindDevToolsWindow(agent_host.get()));
   CloseDevToolsWindow();
 }
-
-class DevToolsOriginTrialsApiBrowserTest
-    : public PlatformBrowserTest,
-      public ::testing::WithParamInterface<bool> {
- public:
-  DevToolsOriginTrialsApiBrowserTest() {
-    if (IsFeatureEnabled()) {
-      feature_list_.InitWithFeatures(
-          /*enabled_features=*/{features::kDevToolsAiOriginTrialsApis},
-          /*disabled_features=*/{});
-    } else {
-      feature_list_.InitWithFeatures(
-          /*enabled_features=*/{},
-          /*disabled_features=*/{features::kDevToolsAiOriginTrialsApis});
-    }
-  }
-
- protected:
-  bool IsFeatureEnabled() const { return GetParam(); }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(DevToolsOriginTrialsApiBrowserTest,
-                       AIOriginTrialAPIInDevTools) {
-  // Open DevTools on a tab
-  DevToolsWindow* devtools_window =
-      DevToolsWindowTesting::OpenDevToolsWindowSync(
-          chrome_test_utils::GetActiveWebContents(this), false);
-  ASSERT_TRUE(devtools_window);
-
-  // Get the WebContents of the DevTools frontend
-  content::WebContents* devtools_contents =
-      DevToolsWindowTesting::Get(devtools_window)->main_web_contents();
-  ASSERT_TRUE(devtools_contents);
-
-  // Execute JavaScript in the DevTools frontend context to check for the APIs.
-  bool expected_defined = IsFeatureEnabled();
-  EXPECT_EQ(
-      expected_defined,
-      content::EvalJs(devtools_contents, "typeof Proofreader !== 'undefined'"));
-  EXPECT_EQ(expected_defined, content::EvalJs(devtools_contents,
-                                              "typeof Writer !== 'undefined'"));
-  EXPECT_EQ(
-      expected_defined,
-      content::EvalJs(devtools_contents, "typeof Rewriter !== 'undefined'"));
-
-  DevToolsWindowTesting::CloseDevToolsWindowSync(devtools_window);
-}
-
-INSTANTIATE_TEST_SUITE_P(,
-                         DevToolsOriginTrialsApiBrowserTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "Enabled" : "Disabled";
-                         });

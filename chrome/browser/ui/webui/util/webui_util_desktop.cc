@@ -27,7 +27,6 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/grit/side_panel_bookmarks_code_cache_resources_map.h"
 #include "chrome/grit/side_panel_customize_chrome_code_cache_resources_map.h"
-#include "chrome/grit/side_panel_reading_list_code_cache_resources_map.h"
 #include "chrome/grit/side_panel_shared_code_cache_resources_map.h"
 #include "chrome/grit/side_panel_tabs_from_other_devices_code_cache_resources_map.h"
 #include "chrome/grit/webui_toolbar_code_cache_resources_map.h"
@@ -53,13 +52,7 @@ const std::string_view* GetWebUIMetricsHostname(const GURL& webui_url) {
            "CustomizeChromeSidePanel"},
           {chrome::kChromeUIDownloadsHost, "Downloads"},
           {chrome::kChromeUIHistoryHost, "History"},
-          {chrome::kChromeUIHistoryClustersSidePanelHost,
-           "HistoryClustersSidePanel"},
-          {chrome::kChromeUINewTabPageHost, "NewTabPage"},
           {chrome::kChromeUINewTabPageThirdPartyHost, "NewTabPageThirdParty"},
-          {chrome::kChromeUIUntrustedReadAnythingSidePanelHost,
-           "ReadAnythingSidePanel"},
-          {chrome::kChromeUIReadLaterHost, "ReadLater"},
           {content::kChromeUIResourcesHost, "Resources"},
           {chrome::kChromeUISettingsHost, "Settings"},
           {chrome::kChromeUITabSearchHost, "TabSearch"},
@@ -141,7 +134,7 @@ const ui::ThemeProvider* GetThemeProviderDeprecated(
   }
 
   // Fallback 1: get the theme provider from the profile's associated browser.
-  // This is used in newly created tabs, e.g. NewTabPageUI, where theming is
+  // This is used in newly created tabs, e.g. the New Tab Page, where theming is
   // required before the WebContents is attached to a browser window.
   // TODO(crbug.com/40823135): Remove this fallback by associating the
   // WebContents during navigation.
@@ -232,14 +225,6 @@ base::flat_map<GURL, int> GetWebUIResourceUrlToCodeCacheMap() {
     AppendWebUIResourceURLToCodeCachePairs(
         content::kChromeUIScheme, chrome::kChromeUICustomizeChromeSidePanelHost,
         kSidePanelCustomizeChromeCodeCacheResources, url_to_code_cache_pairs);
-
-    // chrome://read-later.top-chrome
-    AppendWebUIResourceURLToCodeCachePairs(
-        content::kChromeUIScheme, chrome::kChromeUIReadLaterHost,
-        kSidePanelSharedCodeCacheResources, url_to_code_cache_pairs);
-    AppendWebUIResourceURLToCodeCachePairs(
-        content::kChromeUIScheme, chrome::kChromeUIReadLaterHost,
-        kSidePanelReadingListCodeCacheResources, url_to_code_cache_pairs);
 
     // chrome://tabs-from-other-devices.top-chrome
     if (base::FeatureList::IsEnabled(

@@ -61,7 +61,6 @@
 #include "components/history/core/browser/download_row.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -99,10 +98,6 @@
 #include "ui/base/window_open_disposition.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/content_uri_utils.h"
-#endif
-
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 #include "chrome/browser/download/bubble/download_display_controller.h"
@@ -111,16 +106,8 @@
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/test/base/ui_test_utils.h"
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/download/download_display.h"
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
-#include "components/safe_browsing/content/common/file_type_policies_test_util.h"
-#include "components/safe_browsing/core/common/proto/csd.pb.h"
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -158,17 +145,6 @@ bool IsDownloadExternallyRemoved(download::DownloadItem* item) {
 void OnFileDeleted(bool success) {}
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
-#if BUILDFLAG(IS_ANDROID)
-// Returns the base filename or the empty string on error.
-std::string FilenameFromContentUri(const base::FilePath& content_uri) {
-  std::u16string display_name;
-  if (base::MaybeGetFileDisplayName(content_uri, &display_name)) {
-    return base::UTF16ToUTF8(display_name);
-  }
-  return std::string();
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // Comparator that orders download items by their ID. Can be used with
 // std::sort.
@@ -593,14 +569,6 @@ class DownloadExtensionTest : public ExtensionApiTest {
 
   std::string GetFilename(const char* path) {
     std::string result = downloads_directory().AppendASCII(path).AsUTF8Unsafe();
-#if BUILDFLAG(IS_WIN)
-    for (std::string::size_type next = result.find("\\");
-         next != std::string::npos;
-         next = result.find("\\", next)) {
-      result.replace(next, 1, "\\\\");
-      next += 2;
-    }
-#endif
     return result;
   }
 
@@ -1505,7 +1473,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest, FileExistenceCheckAfterSearch) {
       .WaitForEvent();
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                        DownloadsShowFunction) {
   platform_util::internal::DisableShellOperationsForTesting();
@@ -1515,9 +1482,8 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
   RunFunction(base::MakeRefCounted<DownloadsShowFunction>(),
               DownloadItemIdAsArgList(item.get()));
 }
-#endif
 
-#if !BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
 // Desktop Android does not support platform_util::OpenItem(), which is required
 // for this API.
 IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
@@ -1960,7 +1926,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "  \"url\": \"%s\"}]",
                           download_url.c_str(),
                           download_url.c_str())));
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -1969,7 +1934,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -1977,10 +1941,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // Test that we can start a download that gets redirected and that the correct
@@ -2021,7 +1981,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "  \"url\": \"%s\"}]",
                           download_final_url.spec().c_str(),
                           download_url.spec().c_str())));
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -2030,7 +1989,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -2038,10 +1996,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -2246,8 +2200,7 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
 // Test that we disallow certain headers case-insensitively.
 // TODO(crbug.com/335421977): Flaky on "Linux ChromiumOS MSan Tests"
 // TODO(crbug.com/441086569): Flaky on "Linux Tests (dbg)"
-#if (BUILDFLAG(IS_CHROMEOS) && defined(MEMORY_SANITIZER)) || \
-    (BUILDFLAG(IS_LINUX) && !defined(NDEBUG))
+#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
 #define MAYBE_DownloadExtensionTest_Download_UnsafeHeaders \
   DISABLED_DownloadExtensionTest_Download_UnsafeHeaders
 #else
@@ -2341,13 +2294,8 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // TODO(crbug.com/405219117): Flaky on desktop Android.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DownloadExtensionTest_Download_Subdirectory \
-  DISABLED_DownloadExtensionTest_Download_Subdirectory
-#else
 #define MAYBE_DownloadExtensionTest_Download_Subdirectory \
   DownloadExtensionTest_Download_Subdirectory
-#endif
 IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                        MAYBE_DownloadExtensionTest_Download_Subdirectory) {
   LoadExtension("downloads_split");
@@ -2492,7 +2440,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "  \"paused\": false,"
                           "  \"url\": \"%s\"}]",
                           download_url.c_str())));
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -2501,7 +2448,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -2509,10 +2455,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // conflictAction may be specified without filename.
@@ -2541,7 +2483,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "  \"paused\": false,"
                           "  \"url\": \"%s\"}]",
                           download_url.c_str())));
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   static char kFilename[] = "download.txt";
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
@@ -2552,7 +2493,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"current\": \"%s\"}}]",
                           result_id,
                           GetFilename(kFilename).c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -2560,10 +2500,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 
   result = RunFunctionAndReturnResult(
       base::MakeRefCounted<DownloadsDownloadFunction>(),
@@ -2586,7 +2522,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "  \"paused\": false,"
                           "  \"url\": \"%s\"}]",
                           download_url.c_str())));
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
@@ -2596,7 +2531,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"current\": \"%s\"}}]",
                           result_id,
                           GetFilename(kFilename).c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -2604,10 +2538,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // Valid data URLs are valid URLs.
@@ -2638,7 +2568,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "  \"paused\": false,"
                           "  \"url\": \"%s\"}]",
                           download_url.c_str())));
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
@@ -2648,7 +2577,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"current\": \"%s\"}}]",
                           result_id,
                           GetFilename("data.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -2656,10 +2584,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -2670,9 +2594,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
   GoOnTheRecord();
   LoadExtension("downloads_split", /*enable_file_access=*/true);
   std::string download_url = "file:///";
-#if BUILDFLAG(IS_WIN)
-  download_url += "C:/";
-#endif
 
   std::optional<base::Value> result = RunFunctionAndReturnResult(
       base::MakeRefCounted<DownloadsDownloadFunction>(),
@@ -2792,7 +2713,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "  \"paused\": false,"
                           "  \"url\": \"%s\"}]",
                           download_url.c_str())));
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
@@ -2802,7 +2722,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"current\": \"%s\"}}]",
                           result_id,
                           GetFilename("headers-succeed.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -2810,10 +2729,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // Test that headers-succeed would fail if the resource requires the headers and
@@ -2943,7 +2858,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "  \"paused\": false,"
                           "  \"url\": \"%s\"}]",
                           download_url.c_str())));
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
@@ -2953,7 +2867,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"current\": \"%s\"}}]",
                           result_id,
                           GetFilename("post-succeed.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -2961,10 +2874,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // Test that downloadPostSuccess would fail if the resource requires the POST
@@ -3214,7 +3123,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
   EXPECT_EQ("", error);
 
   // The download should complete successfully.
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -3223,7 +3131,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -3231,10 +3138,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // Disabled due to cross-platform flakes; http://crbug.com/41105685.
@@ -3352,7 +3255,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
   EXPECT_EQ(errors::kTooManyListeners, error);
 
   // The download should complete successfully.
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -3361,17 +3263,12 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
       base::StringPrintf("[{\"id\": %d,"
                          "  \"state\": {"
                          "    \"previous\": \"in_progress\","
                          "    \"current\": \"complete\"}}]",
                          result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // Tests downloadsInternal.determineFilename.
@@ -3474,102 +3371,9 @@ IN_PROC_BROWSER_TEST_F(
                                          "    \"previous\": \"in_progress\","
                                          "    \"current\": \"complete\"}}]",
                                          result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  // Android uses content URIs.
-  EXPECT_TRUE(re2::RE2::FullMatch(item->GetTargetFilePath().value(),
-                                  "content://media/external/downloads/[0-9]+"));
-#else
   EXPECT_EQ(downloads_directory().AppendASCII("overridden.txt"),
             item->GetTargetFilePath());
-#endif
 }
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-// Tests that overriding a dangerous file extension to a safe extension will
-// trigger the dangerous prompt and will not change the extension.
-IN_PROC_BROWSER_TEST_F(
-    DownloadExtensionTest,
-    DownloadExtensionTest_OnDeterminingFilename_SafeOverride) {
-  safe_browsing::FileTypePoliciesTestOverlay scoped_dangerous =
-      safe_browsing::ScopedMarkAllFilesDangerousForTesting();
-
-  GoOnTheRecord();
-  LoadExtension("downloads_split");
-  AddFilenameDeterminer();
-
-  std::string download_url = "data:application/x-shockwave-flash,";
-  // Start downloading a file.
-  std::optional<base::Value> result = RunFunctionAndReturnResult(
-      base::MakeRefCounted<DownloadsDownloadFunction>(),
-      base::StringPrintf("[{\"url\": \"%s\"}]", download_url.c_str()));
-  ASSERT_TRUE(result);
-  ASSERT_TRUE(result->is_int());
-  int result_id = result->GetInt();
-  DownloadItem* item = GetCurrentManager()->GetDownload(result_id);
-  ASSERT_TRUE(item);
-  ScopedCancellingItem canceller(item);
-  ASSERT_EQ(download_url, item->GetOriginalUrl().spec());
-
-  ASSERT_TRUE(WaitFor(
-      downloads::OnCreated::kEventName,
-      base::StringPrintf("[{\"danger\": \"safe\","
-                         "  \"incognito\": false,"
-                         "  \"id\": %d,"
-                         "  \"mime\": \"application/x-shockwave-flash\","
-                         "  \"paused\": false,"
-                         "  \"url\": \"%s\"}]",
-                         result_id, download_url.c_str())));
-  ASSERT_TRUE(WaitFor(downloads::OnDeterminingFilename::kEventName,
-                      base::StringPrintf("[{\"id\": %d,"
-                                         "  \"filename\":\"download.swf\"}]",
-                                         result_id)));
-  ASSERT_TRUE(item->GetTargetFilePath().empty());
-  ASSERT_EQ(DownloadItem::IN_PROGRESS, item->GetState());
-
-  // Respond to the onDeterminingFilename with a safe extension.
-  std::string error;
-  ASSERT_TRUE(ExtensionDownloadsEventRouter::DetermineFilename(
-      current_profile(), false, GetExtensionId(), result_id,
-      base::FilePath(FILE_PATH_LITERAL("overridden.txt")),
-      downloads::FilenameConflictAction::kUniquify, &error));
-  EXPECT_EQ("", error);
-
-  // Dangerous download prompt will be shown.
-  ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
-                      base::StringPrintf("[{\"id\": %d, "
-                                         "  \"danger\": {"
-                                         "    \"previous\": \"safe\","
-                                         "    \"current\": \"file\"}}]",
-                                         result_id)));
-
-  item->ValidateDangerousDownload();
-  ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
-                      base::StringPrintf(
-                          "[{\"id\": %d,"
-                          "  \"danger\": {"
-                          "    \"previous\":\"file\","
-                          "    \"current\":\"accepted\"}}]",
-                          result_id)));
-
-  ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
-                      base::StringPrintf(
-                          "[{\"id\": %d,"
-                          "  \"state\": {"
-                          "    \"previous\": \"in_progress\","
-                          "    \"current\": \"complete\"}}]",
-                          result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  // Android uses content URIs for downloads.
-  std::string filename = FilenameFromContentUri(item->GetTargetFilePath());
-  // Sometimes the downloads directory isn't empty, so the filename may be
-  // of the form "overridden (1).swf". http://crbug.com/494021088
-  EXPECT_TRUE(re2::RE2::FullMatch(filename, "overridden.*swf"));
-#else
-  EXPECT_EQ(downloads_directory().AppendASCII("overridden.swf"),
-            item->GetTargetFilePath());
-#endif
-}
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 IN_PROC_BROWSER_TEST_F(
     DownloadExtensionTest,
@@ -3617,7 +3421,6 @@ IN_PROC_BROWSER_TEST_F(
       base::FilePath(FILE_PATH_LITERAL("sneaky/../../sneaky.txt")),
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_STREQ(errors::kInvalidFilename, error.c_str());
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -3626,7 +3429,6 @@ IN_PROC_BROWSER_TEST_F(
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -3634,10 +3436,6 @@ IN_PROC_BROWSER_TEST_F(
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3686,7 +3484,6 @@ IN_PROC_BROWSER_TEST_F(
       base::FilePath(FILE_PATH_LITERAL("<")),
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_STREQ(errors::kInvalidFilename, error.c_str());
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -3695,7 +3492,6 @@ IN_PROC_BROWSER_TEST_F(
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -3703,10 +3499,6 @@ IN_PROC_BROWSER_TEST_F(
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3756,7 +3548,6 @@ IN_PROC_BROWSER_TEST_F(
           "My Computer.{20D04FE0-3AEA-1069-A2D8-08002B30309D}/foo")),
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_STREQ(errors::kInvalidFilename, error.c_str());
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -3765,7 +3556,6 @@ IN_PROC_BROWSER_TEST_F(
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -3773,10 +3563,6 @@ IN_PROC_BROWSER_TEST_F(
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3825,7 +3611,6 @@ IN_PROC_BROWSER_TEST_F(
       base::FilePath(FILE_PATH_LITERAL("con.foo")),
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_STREQ(errors::kInvalidFilename, error.c_str());
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -3834,7 +3619,6 @@ IN_PROC_BROWSER_TEST_F(
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -3842,10 +3626,6 @@ IN_PROC_BROWSER_TEST_F(
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3894,7 +3674,6 @@ IN_PROC_BROWSER_TEST_F(
       base::FilePath(FILE_PATH_LITERAL(".")),
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_STREQ(errors::kInvalidFilename, error.c_str());
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -3903,7 +3682,6 @@ IN_PROC_BROWSER_TEST_F(
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -3911,10 +3689,6 @@ IN_PROC_BROWSER_TEST_F(
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3963,7 +3737,6 @@ IN_PROC_BROWSER_TEST_F(
       base::FilePath(FILE_PATH_LITERAL("..")),
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_STREQ(errors::kInvalidFilename, error.c_str());
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -3972,7 +3745,6 @@ IN_PROC_BROWSER_TEST_F(
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -3980,10 +3752,6 @@ IN_PROC_BROWSER_TEST_F(
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -4033,7 +3801,6 @@ IN_PROC_BROWSER_TEST_F(
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_STREQ(errors::kInvalidFilename, error.c_str());
 
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -4042,7 +3809,6 @@ IN_PROC_BROWSER_TEST_F(
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -4050,10 +3816,6 @@ IN_PROC_BROWSER_TEST_F(
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // Flaky. crbug.com/40156773
@@ -4165,7 +3927,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_EQ("", error);
 
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -4174,7 +3935,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -4182,10 +3942,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 
   // Start downloading a file.
   result = RunFunctionAndReturnResult(
@@ -4227,7 +3983,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
       downloads::FilenameConflictAction::kOverwrite, &error));
   EXPECT_EQ("", error);
 
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -4236,7 +3991,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -4244,10 +3998,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
@@ -4294,7 +4044,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
       downloads::FilenameConflictAction::kUniquify, &error));
   EXPECT_EQ("", error);
 
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(
       WaitFor(downloads::OnChanged::kEventName,
@@ -4303,7 +4052,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                                  "    \"previous\": \"\","
                                  "    \"current\": \"%s\"}}]",
                                  result_id, GetFilename("slow.txt").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -4311,10 +4059,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 
   // Start downloading a file.
   result = RunFunctionAndReturnResult(
@@ -4357,7 +4101,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
       downloads::FilenameConflictAction::kOverwrite, &error));
   EXPECT_EQ("", error);
 
-#if !BUILDFLAG(IS_ANDROID)
   // See Event::MaybeCacheFilename() for why Android is treated differently.
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
@@ -4367,7 +4110,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"current\": \"%s\"}}]",
                           result_id,
                           GetFilename("foo").c_str())));
-#endif
   ASSERT_TRUE(WaitFor(downloads::OnChanged::kEventName,
                       base::StringPrintf(
                           "[{\"id\": %d,"
@@ -4375,10 +4117,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
                           "    \"previous\": \"in_progress\","
                           "    \"current\": \"complete\"}}]",
                           result_id)));
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(re2::RE2::FullMatch(events_listener()->last_filename(),
-                                  "content://media/external/downloads/[0-9]+"));
-#endif
 }
 
 // TODO test precedence rules: install_time
@@ -4444,8 +4182,7 @@ IN_PROC_BROWSER_TEST_F(
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // TODO(crbug.com/405219117): Support incognito on desktop Android.
 // This test is flaky on Linux ASan LSan Tests bot. https://crbug.com/40710698
-#if ((BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && \
-     defined(ADDRESS_SANITIZER))
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
 #define MAYBE_DownloadExtensionTest_OnDeterminingFilename_IncognitoSplit \
   DISABLED_DownloadExtensionTest_OnDeterminingFilename_IncognitoSplit
 #else
@@ -4742,144 +4479,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
 // TODO(benjhayden) Test that the shelf is shown for download() both with and
 // without a WebContents.
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-class DownloadsSafeBrowsingTest : public DownloadExtensionTest {
- public:
-  DownloadsSafeBrowsingTest()
-      : test_safe_browsing_factory_(
-            std::make_unique<safe_browsing::TestSafeBrowsingServiceFactory>()) {
-  }
-  DownloadsSafeBrowsingTest(const DownloadsSafeBrowsingTest&) = delete;
-  DownloadsSafeBrowsingTest& operator=(const DownloadsSafeBrowsingTest&) =
-      delete;
-  ~DownloadsSafeBrowsingTest() override = default;
-
-  void SetUp() override {
-    safe_browsing::SafeBrowsingService::RegisterFactory(
-        test_safe_browsing_factory_.get());
-    DownloadExtensionTest::SetUp();
-  }
-
-  void TearDown() override {
-    DownloadExtensionTest::TearDown();
-    safe_browsing::SafeBrowsingService::RegisterFactory(nullptr);
-  }
-
-  // Downloads a file that will be marked dangerous.
-  DownloadItem* DownloadDangerousFile(int* out_result_id) {
-    std::optional<base::Value> result = RunFunctionAndReturnResult(
-        base::MakeRefCounted<DownloadsDownloadFunction>(),
-        "[{\"url\": \"data:application/x-shockwave-flash,\", \"filename\": "
-        "\"dangerous.swf\"}]");
-    if (!result || !result->is_int()) {
-      return nullptr;
-    }
-    *out_result_id = result->GetInt();
-    DownloadItem* item = GetCurrentManager()->GetDownload(*out_result_id);
-    if (!item) {
-      return nullptr;
-    }
-    if (!WaitFor(downloads::OnChanged::kEventName,
-                 base::StringPrintf("[{\"id\": %d, "
-                                    "  \"danger\": {"
-                                    "    \"previous\": \"safe\","
-                                    "    \"current\": \"file\"}}]",
-                                    *out_result_id))) {
-      return nullptr;
-    }
-    EXPECT_TRUE(item->IsDangerous());
-    return item;
-  }
-
-  // Verifies Safe Browsing report.
-  void VerifySafeBrowsingReport(bool expect_proceed) {
-    std::string report_str =
-        test_safe_browsing_factory_->test_safe_browsing_service()
-            ->serialized_download_report();
-    if (expect_proceed) {
-      EXPECT_FALSE(report_str.empty());
-      safe_browsing::ClientSafeBrowsingReportRequest report;
-      ASSERT_TRUE(report.ParseFromString(report_str));
-      EXPECT_EQ(safe_browsing::ClientSafeBrowsingReportRequest::
-                    DANGEROUS_DOWNLOAD_BY_API,
-                report.type());
-      EXPECT_TRUE(report.did_proceed());
-    } else {
-      EXPECT_TRUE(report_str.empty());
-    }
-  }
-
- protected:
-  std::unique_ptr<safe_browsing::TestSafeBrowsingServiceFactory>
-      test_safe_browsing_factory_;
-};
-
-IN_PROC_BROWSER_TEST_F(DownloadsSafeBrowsingTest, AcceptDanger) {
-  safe_browsing::FileTypePoliciesTestOverlay scoped_dangerous =
-      safe_browsing::ScopedMarkAllFilesDangerousForTesting();
-
-  LoadExtension("downloads_split");
-
-  // When dialog is triggered, this will call the callback with Action::ACCEPT
-  // without showing the dialog.
-  auto downloads_danger_dialog_reset =
-      DownloadsAcceptDangerFunction::TriggerDangerPromptActionForTesting(
-          DownloadDangerPrompt::Action::ACCEPT);
-
-  int result_id;
-  DownloadItem* item = DownloadDangerousFile(&result_id);
-  ASSERT_TRUE(item);
-
-  std::unique_ptr<content::DownloadTestObserver> observer(
-      new content::DownloadTestObserverTerminal(
-          GetCurrentManager(), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_IGNORE));
-
-  // Trigger the download, which will show the danger dialog whose callback is
-  // automatically triggered with the accept action.
-  const GURL url = extension()->GetResourceURL("accept_danger.html");
-  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(), url));
-
-  // Wait until the download completes.
-  observer->WaitForFinished();
-  // Re-fetch the item, in case the original one was mistakenly deleted. This
-  // has caused tricky test failures in the past.
-  item = GetCurrentManager()->GetDownload(result_id);
-  ASSERT_TRUE(item);
-  EXPECT_EQ(DownloadItem::COMPLETE, item->GetState());
-
-  VerifySafeBrowsingReport(/*expect_proceed=*/true);
-}
-
-IN_PROC_BROWSER_TEST_F(DownloadsSafeBrowsingTest, CancelDanger) {
-  safe_browsing::FileTypePoliciesTestOverlay scoped_dangerous =
-      safe_browsing::ScopedMarkAllFilesDangerousForTesting();
-
-  LoadExtension("downloads_split");
-
-  // When dialog is triggered, this will call the callback with Action::CANCEL
-  // without showing the dialog.
-  auto downloads_danger_dialog_reset =
-      DownloadsAcceptDangerFunction::TriggerDangerPromptActionForTesting(
-          DownloadDangerPrompt::Action::CANCEL);
-
-  int result_id;
-  DownloadItem* item = DownloadDangerousFile(&result_id);
-  ASSERT_TRUE(item);
-
-  // Trigger the download, which will show the danger dialog whose callback is
-  // automatically triggered with the cancel action.
-  const GURL url = extension()->GetResourceURL("accept_danger.html");
-  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(), url));
-
-  // Wait until the download is removed.
-  ASSERT_TRUE(WaitFor(downloads::OnErased::kEventName,
-                      base::StringPrintf("[%d]", result_id)));
-
-  VerifySafeBrowsingReport(/*expect_proceed=*/false);
-}
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // Test that file deletion event is correctly generated after download
 // completion.
@@ -4930,8 +4529,7 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
 }
 
 // The DownloadExtensionBubbleEnabledTest relies on the download surface, which
-// ChromeOS_ASH and Android don't use (see crbug.com/40224714).
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+// ChromeOS_ASH doesn't use (see crbug.com/40224714).
 class DownloadExtensionBubbleEnabledTest : public DownloadExtensionTest {
  public:
   DownloadExtensionBubbleEnabledTest() = default;
@@ -5028,7 +4626,6 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionBubbleEnabledTest,
   items[0]->Cancel(true);
   EXPECT_TRUE(GetDownloadToolbarButton()->IsShowing());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 

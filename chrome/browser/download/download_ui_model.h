@@ -19,15 +19,11 @@
 #include "build/build_config.h"
 #include "components/download/public/common/download_item.h"
 #include "components/offline_items_collection/core/offline_item.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/common/proto/download_file_types.pb.h"
 #include "ui/base/models/image_model.h"
 #include "ui/color/color_id.h"
 #include "ui/gfx/vector_icon_types.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/download/download_commands.h"
-#endif
 
 using offline_items_collection::ContentId;
 
@@ -57,22 +53,6 @@ class DownloadUIModel {
     // Suspicious archive warning.
     kSuspiciousArchive = 3,
     kMaxValue = kSuspiciousArchive
-  };
-
-  // Represents the UI pattern used for the download, based on its danger type.
-  // This should be consistent across the download bubble and
-  // chrome://downloads, wherever download warnings are displayed.
-  enum class DangerUiPattern {
-    // The download has no warning and no error conditions.
-    kNormal,
-    // The download has a warning with a red "dangerous" icon and red text.
-    kDangerous,
-    // The download has a warning with a gray "warning" icon and gray text.
-    // Includes "unverified" and insecure.
-    kSuspicious,
-    // Some other combination of warning colors/icons, including the "download
-    // off" icon for an error or cancellation.
-    kOther,
   };
 
   // Abstract base class for building StatusText
@@ -183,10 +163,8 @@ class DownloadUIModel {
 
   // Returns a short one-line status string for the download.
   std::u16string GetStatusText() const;
-#if !BUILDFLAG(IS_ANDROID)
   std::u16string GetStatusTextForLabel(const gfx::FontList& font_list,
                                        float available_pixel_width) const;
-#endif
 
   // Returns a string suitable for use as a tooltip. For a regular download, the
   // tooltip is the filename. For an interrupted download, the string states the
@@ -195,16 +173,6 @@ class DownloadUIModel {
   //    Report.pdf
   //    Network disconnected
   std::u16string GetTooltipText() const;
-
-  // Get the warning text to display for a dangerous download. |filename| is the
-  // (possibly-elided) filename; if it is present in the resulting string,
-  // |offset| will be set to the starting position of the filename.
-  std::u16string GetWarningText(const std::u16string& filename,
-                                size_t* offset) const;
-
-  // Get the caption text for a button for confirming a dangerous download
-  // warning.
-  std::u16string GetWarningConfirmButtonText() const;
 
   // Get the text to display for the button to show item in folder on download
   // history page.
@@ -234,18 +202,7 @@ class DownloadUIModel {
   // Rough percent complete. Returns -1 if the progress is unknown.
   virtual int PercentComplete() const;
 
-  // Is this considered a dangerous download?
-  virtual bool IsDangerous() const;
-
-  // Is this considered a malicious download? Implies IsDangerous().
-  virtual bool MightBeMalicious() const;
-
-  // Is this considered a malicious download with very high confidence?
-  // Implies IsDangerous() and MightBeMalicious().
-  virtual bool IsMalicious() const;
-
-  // Is this download an insecure download, but not something more severe?
-  // Implies IsDangerous() and !IsMalicious().
+  // Is this download an insecure download?
   virtual bool IsInsecure() const;
 
   // Returns |true| if the download started animation (download icon animates
@@ -275,15 +232,6 @@ class DownloadUIModel {
   // Change what's returned by WasActionedOn().
   virtual void SetActionedOn(bool actioned_on);
 
-  // Returns |true| if the UI (download bubble, downloads page, notification)
-  // has shown this download warning. By default, this value is |false| and
-  // should be changed explicitly using SetWasUIWarningShown(). Used to prevent
-  // double-logging of download warnings.
-  virtual bool WasUIWarningShown() const;
-
-  // Change what's returned by WasUIWarningShown().
-  virtual void SetWasUIWarningShown(bool was_ui_warning_shown);
-
   // If this is an ephemeral warning, returns when the bubble first displayed
   // the warning. If the warning has not yet shown (or this isn't an ephemeral
   // warning), it returns no value. This does not persist across restarts.
@@ -298,15 +246,6 @@ class DownloadUIModel {
   // Change what's returned by ShouldPreferOpeningInBrowser to |preference|.
   virtual void SetShouldPreferOpeningInBrowser(bool preference);
 
-  // Return the danger level determined during download target determination.
-  // The value returned here is independent of the danger level as determined by
-  // the Safe Browsing.
-  virtual safe_browsing::DownloadFileType::DangerLevel GetDangerLevel() const;
-
-  // Change what's returned by GetDangerLevel().
-  virtual void SetDangerLevel(
-      safe_browsing::DownloadFileType::DangerLevel danger_level);
-
   // Return the mixed content status determined during download target
   // determination.
   virtual download::DownloadItem::InsecureDownloadStatus
@@ -316,16 +255,6 @@ class DownloadUIModel {
   // of this method will be different from DownloadItem::OpenDownload() if
   // ShouldPreferOpeningInBrowser().
   virtual void OpenUsingPlatformHandler();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Returns the Media App action (open or edit) we should show for the item if
-  // one should be shown.
-  virtual std::optional<DownloadCommands::Command> MaybeGetMediaAppAction()
-      const;
-
-  // Open the download using the media app ('Gallery').
-  virtual void OpenUsingMediaApp();
-#endif
 
   // Whether the download was removed and this is currently being undone.
   virtual bool IsBeingRevived() const;
@@ -441,7 +370,6 @@ class DownloadUIModel {
   // security reasons.
   virtual bool ShouldPromoteOrigin() const;
 
-#if !BUILDFLAG(IS_ANDROID)
   // Methods related to DownloadCommands.
   // Returns whether the given download command is enabled for this download.
   virtual bool IsCommandEnabled(const DownloadCommands* download_commands,
@@ -470,27 +398,10 @@ class DownloadUIModel {
   // TODO(crbug.com/401528883): This does not need to be compiled on ChromeOS.
   virtual bool ShouldShowInBubble() const;
 
-  // Returns the type of tailored warning. Returns kNoTailoredWarning if this
-  // download shouldn't trigger a tailored warning.
-  virtual TailoredWarningType GetTailoredWarningType() const;
-
-  // Returns the UI pattern to be used for the download, e.g. dangerous or
-  // suspicious. Returns kNoWarning if the download has no warning.
-  virtual DangerUiPattern GetDangerUiPattern() const;
-#endif
-
   // Ephemeral warnings are ones that are quickly removed from the UI if the
   // user has not acted on them, and later deleted altogether. Is this that kind
   // of warning?
   virtual bool IsEphemeralWarning() const;
-
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-  // Complete the Safe Browsing scan early.
-  virtual void CompleteSafeBrowsingScan();
-
-  // Open a dialog to review a scan verdict.
-  virtual void ReviewScanningVerdict(content::WebContents* web_contents);
-#endif
 
   // Whether the dropdown menu button should be shown or not.
   virtual bool ShouldShowDropdown() const;
@@ -507,11 +418,6 @@ class DownloadUIModel {
   // Returns the accessible alert text that should be announced when the
   // download is in progress.
   virtual std::u16string GetInProgressAccessibleAlertText() const;
-
-  // Determines whether the file is an encrypted archive at the top
-  // level (i.e. the encryption is not within a nested archive). This is
-  // used to specialize certain strings.
-  virtual bool IsTopLevelEncryptedArchive() const;
 
   // Returns whether the download is triggered by an extension.
   virtual bool IsExtensionDownload() const;

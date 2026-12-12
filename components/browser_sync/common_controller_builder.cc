@@ -35,40 +35,20 @@
 #include "components/collaboration/public/data_type_controller/collaboration_group_data_type_controller.h"
 #include "components/collaboration/public/data_type_controller/shared_tab_group_account_data_type_controller.h"
 #include "components/collaboration/public/data_type_controller/shared_tab_group_data_type_controller.h"
-#include "components/commerce/core/commerce_feature_list.h"
 #include "components/consent_auditor/consent_auditor.h"
-#include "components/contextual_tasks/public/ai_thread_data_type_controller.h"
-#include "components/contextual_tasks/public/contextual_tasks_service.h"
-#include "components/contextual_tasks/public/gemini_thread_data_type_controller.h"
 #include "components/data_sharing/public/data_sharing_service.h"
 #include "components/data_sharing/public/features.h"
 #include "components/data_sharing/public/personal_collaboration_data/personal_collaboration_data_service.h"
 #include "components/history/core/browser/sync/history_data_type_controller.h"
 #include "components/history/core/browser/sync/history_delete_directives_data_type_controller.h"
-#include "components/notebooks/public/notebooks_service.h"
-#include "components/password_manager/core/browser/password_store/password_store_interface.h"
-#include "components/password_manager/core/browser/sharing/incoming_password_sharing_invitation_data_type_controller.h"
-#include "components/password_manager/core/browser/sharing/outgoing_password_sharing_invitation_data_type_controller.h"
-#include "components/password_manager/core/browser/sharing/password_receiver_service.h"
-#include "components/password_manager/core/browser/sharing/password_sender_service.h"
-#include "components/password_manager/core/browser/sync/password_data_type_controller.h"
-#include "components/password_manager/core/browser/sync/password_local_data_batch_uploader.h"
 #include "components/prefs/pref_service.h"
-#include "components/reading_list/core/dual_reading_list_model.h"
-#include "components/reading_list/core/reading_list_local_data_batch_uploader.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/search_engines/template_url_service.h"
-#include "components/send_tab_to_self/send_tab_to_self_data_type_controller.h"
-#include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
-#include "components/sharing_message/sharing_message_bridge.h"
-#include "components/sharing_message/sharing_message_data_type_controller.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/skills/features.h"
-#include "components/skills/public/skill_data_type_controller.h"
-#include "components/skills/public/skills_service.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/report_unrecoverable_error.h"
+#include "components/sync/model/data_type_store_service.h"
 #include "components/sync/model/forwarding_data_type_controller_delegate.h"
 #include "components/sync/model/proxy_data_type_controller_delegate.h"
 #include "components/sync/service/data_type_controller.h"
@@ -79,21 +59,12 @@
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "components/sync_sessions/session_data_type_controller.h"
 #include "components/sync_sessions/session_sync_service.h"
-#include "components/sync_tab_context/tab_context_data_type_controller.h"
-#include "components/sync_tab_context/tab_context_sync_service.h"
 #include "components/sync_user_events/user_event_data_type_controller.h"
 #include "components/sync_user_events/user_event_service.h"
 #include "components/variations/service/google_groups_manager.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "components/webauthn/core/browser/passkey_data_type_controller.h"
 #include "components/webauthn/core/browser/passkey_model.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-#include "components/supervised_user/core/browser/family_link_settings_data_type_controller.h"
-#include "components/supervised_user/core/browser/family_link_settings_service.h"
-#endif  // BUILDFLAG(ENABLE_SUPERVISED_USER)
 
 namespace browser_sync {
 
@@ -170,7 +141,6 @@ AutofillWalletOfferDelegateFromDataService(
       ->GetControllerDelegate();
 }
 
-#if !BUILDFLAG(IS_IOS)
 base::WeakPtr<syncer::DataTypeControllerDelegate>
 AutofillWalletUsageDataDelegateFromDataService(
     autofill::AutofillWebDataService* service) {
@@ -179,7 +149,6 @@ AutofillWalletUsageDataDelegateFromDataService(
       ->change_processor()
       ->GetControllerDelegate();
 }
-#endif
 
 base::WeakPtr<syncer::DataTypeControllerDelegate>
 ContactInfoDelegateFromDataService(autofill::AutofillWebDataService* service) {
@@ -201,11 +170,7 @@ bool ArePreferencesAllowedInTransportMode() {
           switches::kEnablePreferencesAccountStorage)) {
     return false;
   }
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  return syncer::IsReplaceSyncPromosWithSignInPromosEnabled();
-#else
   return true;
-#endif
 }
 
 }  // namespace
@@ -236,11 +201,6 @@ void CommonControllerBuilder::SetAutofillWebDataService(
   account_autofill_web_data_service_.Set(web_data_service_in_memory);
 }
 
-void CommonControllerBuilder::SetAimEligibilityService(
-    AimEligibilityService* aim_eligibility_service) {
-  aim_eligibility_service_.Set(aim_eligibility_service);
-}
-
 void CommonControllerBuilder::SetBookmarkModel(
     bookmarks::BookmarkModel* bookmark_model) {
   bookmark_model_.Set(bookmark_model);
@@ -263,11 +223,6 @@ void CommonControllerBuilder::SetConsentAuditor(
 void CommonControllerBuilder::SetCollaborationService(
     collaboration::CollaborationService* collaboration_service) {
   collaboration_service_.Set(collaboration_service);
-}
-
-void CommonControllerBuilder::SetContextualTasksService(
-    contextual_tasks::ContextualTasksService* contextual_tasks_service) {
-  contextual_tasks_service_.Set(contextual_tasks_service);
 }
 
 void CommonControllerBuilder::SetPersonalCollaborationDataService(
@@ -311,42 +266,10 @@ void CommonControllerBuilder::SetDataTypeStoreService(
   data_type_store_service_.Set(data_type_store_service);
 }
 
-void CommonControllerBuilder::SetSkillsService(
-    skills::SkillsService* skills_service) {
-  skills_service_.Set(skills_service);
-}
-
-void CommonControllerBuilder::SetNotebooksService(
-    notebooks::NotebooksService* notebooks_service) {
-  notebooks_service_.Set(notebooks_service);
-}
-
-#if !BUILDFLAG(IS_ANDROID)
 void CommonControllerBuilder::SetPasskeyModel(
     webauthn::PasskeyModel* passkey_model) {
   passkey_model_.Set(passkey_model);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-void CommonControllerBuilder::SetPasswordReceiverService(
-    password_manager::PasswordReceiverService* password_receiver_service) {
-  password_receiver_service_.Set(password_receiver_service);
-}
-
-void CommonControllerBuilder::SetPasswordSenderService(
-    password_manager::PasswordSenderService* password_sender_service) {
-  password_sender_service_.Set(password_sender_service);
-}
-
-void CommonControllerBuilder::SetPasswordStore(
-    const scoped_refptr<password_manager::PasswordStoreInterface>&
-        profile_password_store,
-    const scoped_refptr<password_manager::PasswordStoreInterface>&
-        account_password_store) {
-  profile_password_store_.Set(profile_password_store);
-  account_password_store_.Set(account_password_store);
-}
-
 
 void CommonControllerBuilder::SetPrefService(PrefService* pref_service) {
   pref_service_.Set(pref_service);
@@ -357,37 +280,10 @@ void CommonControllerBuilder::SetPrefServiceSyncable(
   pref_service_syncable_.Set(pref_service_syncable);
 }
 
-void CommonControllerBuilder::SetDualReadingListModel(
-    reading_list::DualReadingListModel* dual_reading_list_model) {
-  dual_reading_list_model_.Set(dual_reading_list_model);
-}
-
-void CommonControllerBuilder::SetSendTabToSelfSyncService(
-    send_tab_to_self::SendTabToSelfSyncService* send_tab_to_self_sync_service) {
-  send_tab_to_self_sync_service_.Set(send_tab_to_self_sync_service);
-}
-
 void CommonControllerBuilder::SetSessionSyncService(
     sync_sessions::SessionSyncService* session_sync_service) {
   session_sync_service_.Set(session_sync_service);
 }
-
-void CommonControllerBuilder::SetTabContextSyncService(
-    sync_tab_context::TabContextSyncService* tab_context_sync_service) {
-  tab_context_sync_service_.Set(tab_context_sync_service);
-}
-
-void CommonControllerBuilder::SetSharingMessageBridge(
-    SharingMessageBridge* sharing_message_bridge) {
-  sharing_message_bridge_.Set(sharing_message_bridge);
-}
-
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-void CommonControllerBuilder::SetFamilyLinkSettingsService(
-    supervised_user::FamilyLinkSettingsService* family_link_settings_service) {
-  family_link_settings_service_.Set(family_link_settings_service);
-}
-#endif  // BUILDFLAG(ENABLE_SUPERVISED_USERS)
 
 void CommonControllerBuilder::SetTabGroupSyncService(
     tab_groups::TabGroupSyncService* tab_group_sync_service) {
@@ -445,12 +341,10 @@ CommonControllerBuilder::Build(syncer::DataTypeSet disabled_types,
     add_controller(CreateAutofillWalletOfferDataTypeController(sync_service));
   }
 
-#if !BUILDFLAG(IS_IOS)
   if (!disabled_types.Has(syncer::AUTOFILL_WALLET_USAGE) &&
       !disabled_types.Has(syncer::AUTOFILL_WALLET_DATA)) {
     add_controller(CreateAutofillWalletUsageDataTypeController(sync_service));
   }
-#endif
 
   if (!disabled_types.Has(syncer::AUTOFILL_WALLET_CREDENTIAL) &&
       !disabled_types.Has(syncer::AUTOFILL_WALLET_DATA)) {
@@ -475,23 +369,6 @@ CommonControllerBuilder::Build(syncer::DataTypeSet disabled_types,
     add_controller(CreateSessionsDataTypeController(sync_service));
   }
 
-  if (!disabled_types.Has(syncer::PASSWORDS)) {
-    add_controller(CreatePasswordsDataTypeController());
-  }
-
-  if (!disabled_types.Has(syncer::INCOMING_PASSWORD_SHARING_INVITATION) &&
-      !disabled_types.Has(syncer::PASSWORDS)) {
-    add_controller(
-        CreateIncomingPasswordSharingInvitationDataTypeController(sync_service));
-  }
-
-  if (!disabled_types.Has(syncer::OUTGOING_PASSWORD_SHARING_INVITATION) &&
-      !disabled_types.Has(syncer::PASSWORDS)) {
-    add_controller(
-        CreateOutgoingPasswordSharingInvitationDataTypeController(sync_service));
-  }
-
-
   if (!disabled_types.Has(syncer::PREFERENCES)) {
     add_controller(CreatePreferencesDataTypeController(channel));
   }
@@ -504,26 +381,8 @@ CommonControllerBuilder::Build(syncer::DataTypeSet disabled_types,
     add_controller(CreateSavedTabGroupDataTypeController());
   }
 
-  if (!disabled_types.Has(syncer::ENCRYPTED_TAB_CONTEXT_CONTAINER)) {
-    add_controller(
-        CreateEncryptedTabContextContainerDataTypeController(sync_service));
-  }
-
-  if (!disabled_types.Has(syncer::ENCRYPTED_TAB_CONTEXT_ITEM)) {
-    add_controller(
-        CreateEncryptedTabContextItemDataTypeController(sync_service));
-  }
-
   if (!disabled_types.Has(syncer::SHARED_TAB_GROUP_DATA)) {
     add_controller(CreateSharedTabGroupDataTypeController(sync_service));
-  }
-
-  if (!disabled_types.Has(syncer::SHARING_MESSAGE)) {
-    add_controller(CreateSharingMessageDataTypeController());
-  }
-
-  if (!disabled_types.Has(syncer::READING_LIST)) {
-    add_controller(CreateReadingListDataTypeController());
   }
 
   if (!disabled_types.Has(syncer::SEARCH_ENGINES)) {
@@ -532,10 +391,6 @@ CommonControllerBuilder::Build(syncer::DataTypeSet disabled_types,
 
   if (!disabled_types.Has(syncer::USER_EVENTS)) {
     add_controller(CreateUserEventsDataTypeController(sync_service));
-  }
-
-  if (!disabled_types.Has(syncer::SEND_TAB_TO_SELF)) {
-    add_controller(CreateSendTabToSelfDataTypeController());
   }
 
   if (!disabled_types.Has(syncer::USER_CONSENTS)) {
@@ -562,18 +417,6 @@ CommonControllerBuilder::Build(syncer::DataTypeSet disabled_types,
     add_controller(CreateSharedCommentDataTypeController());
   }
 
-  if (!disabled_types.Has(syncer::AI_THREAD)) {
-    add_controller(CreateAiThreadDataTypeController());
-  }
-
-  if (!disabled_types.Has(syncer::GEMINI_THREAD)) {
-    add_controller(CreateGeminiThreadDataTypeController());
-  }
-
-  if (!disabled_types.Has(syncer::NOTEBOOK)) {
-    add_controller(CreateNotebookDataTypeController());
-  }
-
   if (!disabled_types.Has(syncer::JOURNEY)) {
     add_controller(CreateJourneyDataTypeController());
   }
@@ -582,22 +425,9 @@ CommonControllerBuilder::Build(syncer::DataTypeSet disabled_types,
     add_controller(CreateContextualTaskDataTypeController());
   }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-  if (!disabled_types.Has(syncer::SKILL)) {
-    add_controller(CreateSkillDataTypeController(sync_service));
-  }
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
   if (!disabled_types.Has(syncer::WEBAUTHN_CREDENTIAL)) {
     add_controller(CreateWebauthnCredentialDataTypeController(sync_service));
   }
-#endif
-
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-  add_controller(
-      CreateFamilyLinkSettingsDataTypeController(sync_service, channel));
-#endif
 
   if (!disabled_types.Has(syncer::COLLABORATION_GROUP)) {
     add_controller(CreateCollaborationGroupDataTypeController(sync_service));
@@ -712,7 +542,6 @@ CommonControllerBuilder::CreateAutofillWalletOfferDataTypeController(
       syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
 }
 
-#if !BUILDFLAG(IS_IOS)
 std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreateAutofillWalletUsageDataTypeController(
     syncer::SyncService* sync_service) {
@@ -724,7 +553,6 @@ CommonControllerBuilder::CreateAutofillWalletUsageDataTypeController(
       base::BindRepeating(&AutofillWalletUsageDataDelegateFromDataService),
       sync_service, /*with_transport_mode_support=*/true);
 }
-#endif
 
 std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreateAutofillWalletCredentialDataTypeController(
@@ -798,44 +626,6 @@ CommonControllerBuilder::CreateSessionsDataTypeController(
 }
 
 std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreatePasswordsDataTypeController() {
-  // |profile_password_store_| can be null in tests.
-  if (!profile_password_store_.value()) {
-    return nullptr;
-  }
-  return std::make_unique<password_manager::PasswordDataTypeController>(
-      profile_password_store_.value()->CreateSyncControllerDelegate(),
-      account_password_store_.value()
-          ? account_password_store_.value()->CreateSyncControllerDelegate()
-          : nullptr,
-      std::make_unique<password_manager::PasswordLocalDataBatchUploader>(
-          profile_password_store_.value(), account_password_store_.value()));
-}
-
-std::unique_ptr<syncer::DataTypeController> CommonControllerBuilder::
-    CreateIncomingPasswordSharingInvitationDataTypeController(
-        syncer::SyncService* sync_service) {
-  if (!profile_password_store_.value() || !password_receiver_service_.value()) {
-    return nullptr;
-  }
-  return std::make_unique<
-      password_manager::IncomingPasswordSharingInvitationDataTypeController>(
-      sync_service, password_receiver_service_.value(), pref_service_.value());
-}
-
-std::unique_ptr<syncer::DataTypeController> CommonControllerBuilder::
-    CreateOutgoingPasswordSharingInvitationDataTypeController(
-        syncer::SyncService* sync_service) {
-  if (!profile_password_store_.value() || !password_sender_service_.value()) {
-    return nullptr;
-  }
-  return std::make_unique<
-      password_manager::OutgoingPasswordSharingInvitationDataTypeController>(
-      sync_service, password_sender_service_.value(), pref_service_.value());
-}
-
-
-std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreatePreferencesDataTypeController(
     version_info::Channel channel) {
   return std::make_unique<SyncableServiceBasedDataTypeController>(
@@ -884,48 +674,6 @@ CommonControllerBuilder::CreateSavedTabGroupDataTypeController() {
 }
 
 std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateEncryptedTabContextContainerDataTypeController(
-    syncer::SyncService* sync_service) {
-  if (!base::FeatureList::IsEnabled(
-          syncer::kSyncEncryptedTabContextContainer) ||
-      !tab_context_sync_service_.value()) {
-    return nullptr;
-  }
-  syncer::DataTypeControllerDelegate* delegate =
-      tab_context_sync_service_.value()
-          ->GetSyncControllerDelegateForContainer()
-          .get();
-  return std::make_unique<sync_tab_context::TabContextDataTypeController>(
-      syncer::ENCRYPTED_TAB_CONTEXT_CONTAINER,
-      /*delegate_for_full_sync_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      /*delegate_for_transport_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      sync_service);
-}
-
-std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateEncryptedTabContextItemDataTypeController(
-    syncer::SyncService* sync_service) {
-  if (!base::FeatureList::IsEnabled(
-          syncer::kSyncEncryptedTabContextContainer) ||
-      !tab_context_sync_service_.value()) {
-    return nullptr;
-  }
-  syncer::DataTypeControllerDelegate* delegate =
-      tab_context_sync_service_.value()
-          ->GetSyncControllerDelegateForItem()
-          .get();
-  return std::make_unique<sync_tab_context::TabContextDataTypeController>(
-      syncer::ENCRYPTED_TAB_CONTEXT_ITEM,
-      /*delegate_for_full_sync_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      /*delegate_for_transport_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      sync_service);
-}
-
-std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreateSharedTabGroupDataTypeController(
     syncer::SyncService* sync_service) {
   if (!tab_group_sync_service_.value() ||
@@ -942,42 +690,6 @@ CommonControllerBuilder::CreateSharedTabGroupDataTypeController(
       /*delegate_for_transport_mode=*/
       std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
       sync_service, collaboration_service_.value());
-}
-
-std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateSharingMessageDataTypeController() {
-  if (!sharing_message_bridge_.value()) {
-    return nullptr;
-  }
-  syncer::DataTypeControllerDelegate* sharing_message_delegate =
-      sharing_message_bridge_.value()->GetControllerDelegate().get();
-  return std::make_unique<SharingMessageDataTypeController>(
-      /*delegate_for_full_sync_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(
-          sharing_message_delegate),
-      /*delegate_for_transport_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(
-          sharing_message_delegate));
-}
-
-std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateReadingListDataTypeController() {
-  syncer::DataTypeControllerDelegate* delegate_for_transport_mode =
-      dual_reading_list_model_.value()
-          ->GetSyncControllerDelegateForTransportMode()
-          .get();
-  return std::make_unique<DataTypeController>(
-      syncer::READING_LIST,
-      /*delegate_for_full_sync_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(
-          dual_reading_list_model_.value()->GetSyncControllerDelegate().get()),
-      /*delegate_for_transport_mode=*/
-      delegate_for_transport_mode
-          ? std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(
-                delegate_for_transport_mode)
-          : nullptr,
-      std::make_unique<reading_list::ReadingListLocalDataBatchUploader>(
-          dual_reading_list_model_.value()));
 }
 
 std::unique_ptr<syncer::DataTypeController>
@@ -1016,17 +728,6 @@ CommonControllerBuilder::CreateUserEventsDataTypeController(
 }
 
 std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateSendTabToSelfDataTypeController() {
-  syncer::DataTypeControllerDelegate* delegate =
-      send_tab_to_self_sync_service_.value()->GetControllerDelegate().get();
-  return std::make_unique<send_tab_to_self::SendTabToSelfDataTypeController>(
-      /*delegate_for_full_sync_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      /*delegate_for_transport_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate));
-}
-
-std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreateUserConsentsDataTypeController() {
   syncer::DataTypeControllerDelegate* delegate =
       consent_auditor_.value()->GetControllerDelegate().get();
@@ -1040,11 +741,6 @@ CommonControllerBuilder::CreateUserConsentsDataTypeController() {
 
 std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreateAutofillValuableDataTypeController() {
-#if BUILDFLAG(IS_IOS)
-  if (!base::FeatureList::IsEnabled(syncer::kSyncAutofillValuable)) {
-    return nullptr;
-  }
-#endif
   if (!profile_autofill_web_data_service_.value()) {
     return nullptr;
   }
@@ -1147,46 +843,6 @@ CommonControllerBuilder::CreateSharedCommentDataTypeController() {
 }
 
 std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateAiThreadDataTypeController() {
-  if (!base::FeatureList::IsEnabled(syncer::kSyncAIThread) ||
-      !contextual_tasks_service_.value() || !aim_eligibility_service_.value()) {
-    return nullptr;
-  }
-  syncer::DataTypeControllerDelegate* delegate =
-      contextual_tasks_service_.value()->GetAiThreadControllerDelegate().get();
-  if (!delegate) {
-    return nullptr;
-  }
-  return std::make_unique<contextual_tasks::AIThreadDataTypeController>(
-      aim_eligibility_service_.value(),
-      /*delegate_for_full_sync_mode= */
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      /*delegate_for_transport_mode= */
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate));
-}
-
-std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateGeminiThreadDataTypeController() {
-  if (!base::FeatureList::IsEnabled(syncer::kSyncGeminiThread) ||
-      !contextual_tasks_service_.value()) {
-    return nullptr;
-  }
-  syncer::DataTypeControllerDelegate* delegate =
-      contextual_tasks_service_.value()
-          ->GetGeminiThreadControllerDelegate()
-          .get();
-  if (!delegate) {
-    return nullptr;
-  }
-  return std::make_unique<contextual_tasks::GeminiThreadDataTypeController>(
-      /*contextual_tasks_service=*/contextual_tasks_service_.value(),
-      /*delegate_for_full_sync_mode= */
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      /*delegate_for_transport_mode= */
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate));
-}
-
-std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreateContextualTaskDataTypeController() {
   if (!base::FeatureList::IsEnabled(syncer::kSyncContextualTask)) {
     return nullptr;
@@ -1204,24 +860,6 @@ CommonControllerBuilder::CreateContextualTaskDataTypeController() {
   //   on it to create the DataTypeController.
   // In CLs #5, #6, ..., implement the bridge and keep adding unit tests.
   return nullptr;
-}
-
-std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateNotebookDataTypeController() {
-  if (!base::FeatureList::IsEnabled(syncer::kSyncNotebook) ||
-      !notebooks_service_.value()) {
-    return nullptr;
-  }
-
-  syncer::DataTypeControllerDelegate* delegate =
-      notebooks_service_.value()->GetSyncControllerDelegate().get();
-  CHECK(delegate);
-  return std::make_unique<syncer::DataTypeController>(
-      syncer::NOTEBOOK,
-      /*delegate_for_full_sync_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      /*delegate_for_transport_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate));
 }
 
 std::unique_ptr<syncer::DataTypeController>
@@ -1245,29 +883,6 @@ CommonControllerBuilder::CreateJourneyDataTypeController() {
   return nullptr;
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateSkillDataTypeController(
-    syncer::SyncService* sync_service) {
-  if (!base::FeatureList::IsEnabled(features::kSkillsEnabled) ||
-      !skills_service_.value()) {
-    return nullptr;
-  }
-  syncer::DataTypeControllerDelegate* delegate =
-      skills_service_.value()->GetControllerDelegate().get();
-  if (!delegate) {
-    return nullptr;
-  }
-  return std::make_unique<skills::SkillDataTypeController>(
-      sync_service, pref_service_.value(),
-      /*delegate_for_full_sync_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate),
-      /*delegate_for_transport_mode=*/
-      std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate));
-}
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreateWebauthnCredentialDataTypeController(
     syncer::SyncService* sync_service) {
@@ -1283,23 +898,6 @@ CommonControllerBuilder::CreateWebauthnCredentialDataTypeController(
       /*delegate_for_transport_mode=*/
       std::make_unique<syncer::ForwardingDataTypeControllerDelegate>(delegate));
 }
-#endif
-
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-std::unique_ptr<syncer::DataTypeController>
-CommonControllerBuilder::CreateFamilyLinkSettingsDataTypeController(
-    syncer::SyncService* sync_service,
-    version_info::Channel channel) {
-  if (!family_link_settings_service_.value()) {
-    return nullptr;
-  }
-  return std::make_unique<FamilyLinkSettingsDataTypeController>(
-      base::BindRepeating(&syncer::ReportUnrecoverableError, channel),
-      data_type_store_service_.value()->GetStoreFactory(),
-      family_link_settings_service_.value()->AsWeakPtr(),
-      pref_service_.value(), sync_service);
-}
-#endif
 
 std::unique_ptr<syncer::DataTypeController>
 CommonControllerBuilder::CreateCollaborationGroupDataTypeController(

@@ -17,7 +17,6 @@
 #include "base/supports_user_data.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
@@ -336,15 +335,6 @@ void AutofillWebDataService::ClearLocalCvcs() {
       FROM_HERE, base::BindOnce(&AutofillWebDataBackendImpl::ClearLocalCvcs,
                                 autofill_backend_));
 }
-
-#if BUILDFLAG(IS_IOS)
-void AutofillWebDataService::CleanupForCrbug445879524() {
-  wdbs_->ScheduleDBTask(
-      FROM_HERE,
-      base::BindOnce(&AutofillWebDataBackendImpl::CleanupForCrbug445879524,
-                     autofill_backend_));
-}
-#endif  // BUILDFLAG(IS_IOS)
 
 WebDataServiceBase::Handle AutofillWebDataService::GetCreditCards(
     WebDataServiceRequestCallback consumer) {

@@ -23,7 +23,6 @@
 #include "pdf/pdfium/pdfium_print.h"
 #include "pdf/pdfium/pdfium_unsupported_features.h"
 #include "printing/nup_parameters.h"
-#include "services/screen_ai/buildflags/buildflags.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/pdfium/public/cpp/fpdf_scopers.h"
 #include "third_party/pdfium/public/fpdf_attachment.h"
@@ -35,17 +34,6 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/size_f.h"
-
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-#include <memory>
-
-#include "base/functional/callback.h"
-#include "pdf/pdf_progressive_searchifier.h"
-#include "pdf/pdfium/pdfium_progressive_searchifier.h"
-#include "pdf/pdfium/pdfium_searchify.h"
-#include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
-#include "third_party/skia/include/core/SkBitmap.h"
-#endif  // BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 namespace chrome_pdf {
 
@@ -312,37 +300,6 @@ PDFiumEngineExports::PDFiumEngineExports() = default;
 
 PDFiumEngineExports::~PDFiumEngineExports() = default;
 
-#if BUILDFLAG(IS_CHROMEOS)
-std::optional<FlattenPdfResult> PDFiumEngineExports::CreateFlattenedPdf(
-    base::span<const uint8_t> input_buffer) {
-  ScopedUnsupportedFeature scoped_unsupported_feature(
-      ScopedUnsupportedFeature::kNoEngine);
-  ScopedFPDFDocument doc = LoadPdfData(input_buffer);
-  return doc ? PDFiumPrint::CreateFlattenedPdf(std::move(doc)) : std::nullopt;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN)
-bool PDFiumEngineExports::RenderPDFPageToDC(
-    base::span<const uint8_t> pdf_buffer,
-    int page_index,
-    const RenderingSettings& settings,
-    HDC dc) {
-  ScopedUnsupportedFeature scoped_unsupported_feature(
-      ScopedUnsupportedFeature::kNoEngine);
-  ScopedFPDFDocument doc = LoadPdfData(pdf_buffer);
-  if (!doc) {
-    return false;
-  }
-  ScopedFPDFPage page(FPDF_LoadPage(doc.get(), page_index));
-  return RenderPageToDC(page.get(), settings, dc);
-}
-
-void PDFiumEngineExports::SetPDFUsePrintMode(int mode) {
-  FPDF_SetPrintMode(mode);
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 bool PDFiumEngineExports::RenderPDFPageToBitmap(
     base::span<const uint8_t> pdf_buffer,
     int page_index,
@@ -533,19 +490,5 @@ std::optional<gfx::SizeF> PDFiumEngineExports::GetPDFPageSizeByIndex(
 
   return gfx::SizeF(size.width, size.height);
 }
-
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-std::vector<uint8_t> PDFiumEngineExports::Searchify(
-    base::span<const uint8_t> pdf_buffer,
-    base::RepeatingCallback<screen_ai::mojom::VisualAnnotationPtr(
-        const SkBitmap& bitmap)> perform_ocr_callback) {
-  return PDFiumSearchify(pdf_buffer, std::move(perform_ocr_callback));
-}
-
-std::unique_ptr<PdfProgressiveSearchifier>
-PDFiumEngineExports::CreateProgressiveSearchifier() {
-  return std::make_unique<PdfiumProgressiveSearchifier>();
-}
-#endif  // BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 }  // namespace chrome_pdf

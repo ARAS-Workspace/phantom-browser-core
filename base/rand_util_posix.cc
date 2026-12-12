@@ -24,12 +24,10 @@
 #include "build/build_config.h"
 #include "third_party/boringssl/src/include/openssl/rand.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "third_party/lss/linux_syscall_support.h"
 #elif BUILDFLAG(IS_MAC)
 #include <sys/random.h>
-#elif BUILDFLAG(IS_IOS)
-#include <CommonCrypto/CommonRandom.h>
 #endif
 
 namespace base {
@@ -61,7 +59,7 @@ class URandomFd {
   const int fd_;
 };
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 
 bool KernelSupportsGetRandom() {
   return base::SysInfo::KernelVersionNumber::Current() >=
@@ -83,8 +81,7 @@ bool GetRandomSyscall(void* output, size_t output_length) {
   }
   return false;
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 
 }  // namespace
 
@@ -120,20 +117,16 @@ void RandBytesInternal(span<uint8_t> output, bool avoid_allocation) {
     (void)RAND_bytes(output.data(), output.size());
     return;
   }
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
   // On Android it is mandatory to check that the kernel _version_ has the
-  // support for a syscall before calling. The same check is made on Linux and
-  // ChromeOS to avoid making a syscall that predictably returns ENOSYS.
+  // support for a syscall before calling. The same check is made on Linux to
+  // avoid making a syscall that predictably returns ENOSYS.
   static const bool kernel_has_support = KernelSupportsGetRandom();
   if (kernel_has_support && GetRandomSyscall(output.data(), output.size())) {
     return;
   }
 #elif BUILDFLAG(IS_MAC)
   if (getentropy(output.data(), output.size()) == 0) {
-    return;
-  }
-#elif BUILDFLAG(IS_IOS)
-  if (CCRandomGenerateBytes(output.data(), output.size()) == kCCSuccess) {
     return;
   }
 #endif

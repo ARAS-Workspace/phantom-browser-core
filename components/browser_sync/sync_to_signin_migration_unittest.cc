@@ -38,8 +38,6 @@
 namespace browser_sync {
 namespace {
 
-#if !BUILDFLAG(IS_IOS)
-
 // Parameter controlling whether to use the synchronous or asynchronous
 // version of MaybeMigrateSyncingUserToSignedIn(...) function.
 enum BlockingState {
@@ -125,9 +123,7 @@ class SyncToSigninMigrationTestBase {
     sync_prefs_->SetSelectedTypesForSyncingUser(
         settings->IsSyncEverythingEnabled(),
         settings->GetRegisteredSelectableTypes(), settings->GetSelectedTypes());
-#if !BUILDFLAG(IS_CHROMEOS)
     sync_prefs_->SetInitialSyncFeatureSetupComplete();
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
     if (include_status_recorder) {
       // Populate migration-specific Sync status prefs.
@@ -202,9 +198,7 @@ TEST_P(SyncToSigninMigrationTest, SyncActive) {
             gaia_id.ToString());
   // But not syncing anymore.
   EXPECT_FALSE(pref_service_.GetBoolean(prefs::kGoogleServicesConsentedToSync));
-#if !BUILDFLAG(IS_CHROMEOS)
   EXPECT_FALSE(sync_prefs_->IsInitialSyncFeatureSetupComplete());
-#endif
   // The fact that the user was migrated should be recorded in prefs.
   EXPECT_EQ(pref_service_.GetString(
                 prefs::kGoogleServicesSyncingGaiaIdMigratedToSignedIn),
@@ -545,14 +539,11 @@ TEST_P(SyncToSigninMigrationTest, UndoFeaturePreventsMigration) {
   ASSERT_TRUE(sync_service_.HasSyncConsent());
   ASSERT_TRUE(sync_service_.GetActiveDataTypes().HasAll({
       syncer::BOOKMARKS,
-      syncer::PASSWORDS,
       syncer::READING_LIST,
 #if BUILDFLAG(ENABLE_EXTENSIONS)
       syncer::EXTENSIONS,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
       syncer::THEMES,
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   }));
 
   // Save the above state to prefs.
@@ -645,14 +636,11 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncAndAllDataTypesActive) {
   ASSERT_TRUE(sync_service_.HasSyncConsent());
   ASSERT_TRUE(sync_service_.GetActiveDataTypes().HasAll({
       syncer::BOOKMARKS,
-      syncer::PASSWORDS,
       syncer::READING_LIST,
 #if BUILDFLAG(ENABLE_EXTENSIONS)
       syncer::EXTENSIONS,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
       syncer::THEMES,
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   }));
 
   // Save the above state to prefs.
@@ -695,15 +683,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncAndAllDataTypesActive) {
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".BOOKMARK",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
-#if BUILDFLAG(IS_ANDROID)
-  // PASSWORDS is migrated by other layers on Android.
-  histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD", 0);
-#else
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD",
-      /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
-#endif
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".READING_LIST",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
@@ -712,11 +691,9 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncAndAllDataTypesActive) {
       "Sync.SyncToSigninMigrationDecision." + infix + ".EXTENSION",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".THEME",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 }
 
 TEST_P(SyncToSigninMigrationMetricsTest, SyncActiveButNotDataTypes) {
@@ -727,14 +704,9 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncActiveButNotDataTypes) {
 
   // ReadingList is not selected.
   sync_service_.GetUserSettings()->SetSelectedTypes(
-      /*sync_everything=*/false, {syncer::UserSelectableType::kBookmarks,
-                                  syncer::UserSelectableType::kPasswords});
-  // Passwords is selected, but failed to actually start up (e.g. disabled by
-  // policy).
-  sync_service_.SetFailedDataTypes({syncer::PASSWORDS});
+      /*sync_everything=*/false, {syncer::UserSelectableType::kBookmarks});
 
   ASSERT_TRUE(sync_service_.GetActiveDataTypes().Has(syncer::BOOKMARKS));
-  ASSERT_FALSE(sync_service_.GetActiveDataTypes().Has(syncer::PASSWORDS));
   ASSERT_FALSE(sync_service_.GetActiveDataTypes().Has(syncer::READING_LIST));
 
   // Save the above state to prefs.
@@ -768,18 +740,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncActiveButNotDataTypes) {
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".BOOKMARK",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
-#if BUILDFLAG(IS_ANDROID)
-  // PASSWORDS is migrated by other layers on Android.
-  histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD", 0);
-#else
-  // Passwords was not active, even though it was enabled.
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD",
-      /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
-      1);
-#endif  // BUILDFLAG(IS_ANDROID)
-  // ReadingList was disabled by the user.
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".READING_LIST",
       /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeDisabled*/ 1, 1);
@@ -792,14 +752,11 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncStatusPrefsUnset) {
   ASSERT_TRUE(sync_service_.HasSyncConsent());
   ASSERT_TRUE(sync_service_.GetActiveDataTypes().HasAll({
       syncer::BOOKMARKS,
-      syncer::PASSWORDS,
       syncer::READING_LIST,
 #if BUILDFLAG(ENABLE_EXTENSIONS)
       syncer::EXTENSIONS,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
       syncer::THEMES,
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   }));
 
   // Save the Sync configuration (enabled data types etc) to prefs, but not the
@@ -833,8 +790,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncStatusPrefsUnset) {
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.BOOKMARK", 0);
   histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision.DryRun.PASSWORD", 0);
-  histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.READING_LIST", 0);
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.EXTENSION", 0);
@@ -846,12 +801,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncStatusPrefsUnset) {
         "Sync.SyncToSigninMigrationDecision.Migration.BOOKMARK",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
-#if !BUILDFLAG(IS_ANDROID)
-    histograms.ExpectUniqueSample(
-        "Sync.SyncToSigninMigrationDecision.Migration.PASSWORD",
-        /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
-        1);
-#endif
     histograms.ExpectUniqueSample(
         "Sync.SyncToSigninMigrationDecision.Migration.READING_LIST",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
@@ -862,18 +811,14 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncStatusPrefsUnset) {
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     histograms.ExpectUniqueSample(
         "Sync.SyncToSigninMigrationDecision.Migration.THEME",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   } else {
     // The overall migration didn't run.
     histograms.ExpectTotalCount(
         "Sync.SyncToSigninMigrationDecision.Migration.BOOKMARK", 0);
-    histograms.ExpectTotalCount(
-        "Sync.SyncToSigninMigrationDecision.Migration.PASSWORD", 0);
     histograms.ExpectTotalCount(
         "Sync.SyncToSigninMigrationDecision.Migration.READING_LIST", 0);
     histograms.ExpectTotalCount(
@@ -907,8 +852,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, NotSignedIn) {
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.BOOKMARK", 0);
   histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision.DryRun.PASSWORD", 0);
-  histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.READING_LIST", 0);
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.EXTENSION", 0);
@@ -916,8 +859,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, NotSignedIn) {
                               0);
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.Migration.BOOKMARK", 0);
-  histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision.Migration.PASSWORD", 0);
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.Migration.READING_LIST", 0);
   histograms.ExpectTotalCount(
@@ -934,14 +875,11 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncTransport) {
             syncer::SyncService::TransportState::ACTIVE);
   ASSERT_TRUE(sync_service_.GetActiveDataTypes().HasAll({
       syncer::BOOKMARKS,
-      syncer::PASSWORDS,
       syncer::READING_LIST,
 #if BUILDFLAG(ENABLE_EXTENSIONS)
       syncer::EXTENSIONS,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
       syncer::THEMES,
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   }));
 
   // Save the above state to prefs.
@@ -963,8 +901,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncTransport) {
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.BOOKMARK", 0);
   histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision.DryRun.PASSWORD", 0);
-  histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.READING_LIST", 0);
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.EXTENSION", 0);
@@ -972,8 +908,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncTransport) {
                               0);
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.Migration.BOOKMARK", 0);
-  histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision.Migration.PASSWORD", 0);
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.Migration.READING_LIST", 0);
   histograms.ExpectTotalCount(
@@ -1009,16 +943,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_MinDelayNotPassed) {
         "Sync.SyncToSigninMigrationDecision." + infix + ".BOOKMARK",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
-#if BUILDFLAG(IS_ANDROID)
-    // PASSWORDS is migrated by other layers on Android.
-    histograms.ExpectTotalCount(
-        "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD", 0);
-#else
-    histograms.ExpectUniqueSample(
-        "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD",
-        /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
-        1);
-#endif  // BUILDFLAG(IS_ANDROID)
     histograms.ExpectUniqueSample(
         "Sync.SyncToSigninMigrationDecision." + infix + ".READING_LIST",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
@@ -1029,12 +953,10 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_MinDelayNotPassed) {
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     histograms.ExpectUniqueSample(
         "Sync.SyncToSigninMigrationDecision." + infix + ".THEME",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   } else if (IsMigrationEnabled()) {
     // The migration should not run because not enough time passed since the
     // auth error was detected. There's still a chance the user will resolve it.
@@ -1046,8 +968,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_MinDelayNotPassed) {
                                   /*kNotMigratedYet*/ 3, 1);
     histograms.ExpectTotalCount(
         "Sync.SyncToSigninMigrationDecision." + infix + ".BOOKMARK", 0);
-    histograms.ExpectTotalCount(
-        "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD", 0);
     histograms.ExpectTotalCount(
         "Sync.SyncToSigninMigrationDecision." + infix + ".READING_LIST", 0);
     histograms.ExpectTotalCount(
@@ -1067,16 +987,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_MinDelayNotPassed) {
         "Sync.SyncToSigninMigrationDecision." + infix + ".BOOKMARK",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
-#if BUILDFLAG(IS_ANDROID)
-    // PASSWORDS is migrated by other layers on Android.
-    histograms.ExpectTotalCount(
-        "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD", 0);
-#else
-    histograms.ExpectUniqueSample(
-        "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD",
-        /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
-        1);
-#endif  // BUILDFLAG(IS_ANDROID)
     histograms.ExpectUniqueSample(
         "Sync.SyncToSigninMigrationDecision." + infix + ".READING_LIST",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
@@ -1087,12 +997,10 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_MinDelayNotPassed) {
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     histograms.ExpectUniqueSample(
         "Sync.SyncToSigninMigrationDecision." + infix + ".THEME",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   }
 }
 
@@ -1149,16 +1057,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_MinDelayPassed) {
       "Sync.SyncToSigninMigrationDecision." + infix + ".BOOKMARK",
       /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
       1);
-#if BUILDFLAG(IS_ANDROID)
-  // PASSWORDS is migrated by other layers on Android.
-  histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD", 0);
-#else
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD",
-      /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
-      1);
-#endif  // BUILDFLAG(IS_ANDROID)
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".READING_LIST",
       /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
@@ -1169,12 +1067,10 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_MinDelayPassed) {
       /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
       1);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".THEME",
       /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
       1);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 }
 
 TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_AuthErrorResolved) {
@@ -1217,15 +1113,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_AuthErrorResolved) {
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".BOOKMARK",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
-#if BUILDFLAG(IS_ANDROID)
-  // PASSWORDS is migrated by other layers on Android.
-  histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD", 0);
-#else
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationDecision." + infix + ".PASSWORD",
-      /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
-#endif  // BUILDFLAG(IS_ANDROID)
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".READING_LIST",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
@@ -1234,11 +1121,9 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncPaused_AuthErrorResolved) {
       "Sync.SyncToSigninMigrationDecision." + infix + ".EXTENSION",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   histograms.ExpectUniqueSample(
       "Sync.SyncToSigninMigrationDecision." + infix + ".THEME",
       /*SyncToSigninMigrationDataTypeDecision::kMigrate*/ 0, 1);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 }
 
 TEST_P(SyncToSigninMigrationMetricsTest, SyncInitializing) {
@@ -1276,8 +1161,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncInitializing) {
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.BOOKMARK", 0);
   histograms.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationDecision.DryRun.PASSWORD", 0);
-  histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.READING_LIST", 0);
   histograms.ExpectTotalCount(
       "Sync.SyncToSigninMigrationDecision.DryRun.EXTENSION", 0);
@@ -1289,12 +1172,6 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncInitializing) {
         "Sync.SyncToSigninMigrationDecision.Migration.BOOKMARK",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
-#if !BUILDFLAG(IS_ANDROID)
-    histograms.ExpectUniqueSample(
-        "Sync.SyncToSigninMigrationDecision.Migration.PASSWORD",
-        /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
-        1);
-#endif
     histograms.ExpectUniqueSample(
         "Sync.SyncToSigninMigrationDecision.Migration.READING_LIST",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
@@ -1305,18 +1182,14 @@ TEST_P(SyncToSigninMigrationMetricsTest, SyncInitializing) {
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     histograms.ExpectUniqueSample(
         "Sync.SyncToSigninMigrationDecision.Migration.THEME",
         /*SyncToSigninMigrationDataTypeDecision::kDontMigrateTypeNotActive*/ 2,
         1);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   } else {
     // The overall migration didn't run.
     histograms.ExpectTotalCount(
         "Sync.SyncToSigninMigrationDecision.Migration.BOOKMARK", 0);
-    histograms.ExpectTotalCount(
-        "Sync.SyncToSigninMigrationDecision.Migration.PASSWORD", 0);
     histograms.ExpectTotalCount(
         "Sync.SyncToSigninMigrationDecision.Migration.READING_LIST", 0);
     histograms.ExpectTotalCount(
@@ -1517,14 +1390,11 @@ class SyncToSigninMigrationDataTypesTest
     ASSERT_TRUE(sync_service_.HasSyncConsent());
     ASSERT_TRUE(sync_service_.GetActiveDataTypes().HasAll({
         syncer::BOOKMARKS,
-        syncer::PASSWORDS,
         syncer::READING_LIST,
 #if BUILDFLAG(ENABLE_EXTENSIONS)
         syncer::EXTENSIONS,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
         syncer::THEMES,
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     }));
 
     // Save the above state to prefs.
@@ -1547,13 +1417,6 @@ class SyncToSigninMigrationDataTypesTest
   base::FilePath GetEncryptedBookmarksAccountStorePath() const {
     return fake_profile_dir_.GetPath().Append(
         bookmarks::kEncryptedAccountBookmarksFileName);
-  }
-
-  base::FilePath GetPasswordsLocalStorePath() const {
-    return fake_profile_dir_.GetPath().AppendASCII("Login Data");
-  }
-  base::FilePath GetPasswordsAccountStorePath() const {
-    return fake_profile_dir_.GetPath().AppendASCII("Login Data For Account");
   }
 
   bool IsBlockingAllowed() const { return BlockingAllowed(GetParam()); }
@@ -1818,182 +1681,6 @@ TEST_P(SyncToSigninMigrationDataTypesTest,
       -base::File::FILE_ERROR_NOT_FOUND, 1);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-TEST_P(SyncToSigninMigrationDataTypesTest, MovePasswords_NoMoveOnAndroid) {
-  base::WriteFile(GetPasswordsLocalStorePath(), "local passwords");
-  base::WriteFile(GetPasswordsAccountStorePath(), "account passwords");
-  base::HistogramTester histogram_tester;
-
-  MaybeMigrateSyncingUserToSignedInWrapper(
-      IsBlockingAllowed(), fake_profile_dir_.GetPath(), &pref_service_);
-
-  // The files should be unchanged.
-  std::string local_contents;
-  std::string account_contents;
-  ASSERT_TRUE(
-      base::ReadFileToString(GetPasswordsLocalStorePath(), &local_contents));
-  ASSERT_TRUE(base::ReadFileToString(GetPasswordsAccountStorePath(),
-                                     &account_contents));
-  EXPECT_EQ(local_contents, "local passwords");
-  EXPECT_EQ(account_contents, "account passwords");
-  histogram_tester.ExpectTotalCount(
-      "Sync.SyncToSigninMigrationOutcome.PasswordsFileMove", 0);
-}
-#else
-TEST_P(SyncToSigninMigrationDataTypesTest, MovePasswords_BothExist) {
-  // Both password stores exist on disk. The account store is empty, since it
-  // was unused pre-migration. This is the typical pre-migration state.
-  base::WriteFile(GetPasswordsLocalStorePath(), "local passwords");
-  base::WriteFile(GetPasswordsAccountStorePath(), "");
-
-  base::HistogramTester histograms;
-
-  MaybeMigrateSyncingUserToSignedInWrapper(
-      IsBlockingAllowed(), fake_profile_dir_.GetPath(), &pref_service_);
-
-  // The local file should have been moved over the account one.
-  EXPECT_FALSE(base::PathExists(GetPasswordsLocalStorePath()));
-  EXPECT_TRUE(base::PathExists(GetPasswordsAccountStorePath()));
-
-  std::string account_contents;
-  ASSERT_TRUE(base::ReadFileToString(GetPasswordsAccountStorePath(),
-                                     &account_contents));
-  EXPECT_EQ(account_contents, "local passwords");
-
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationOutcome.PasswordsFileMove",
-      -base::File::FILE_OK, 1);
-}
-
-TEST_P(SyncToSigninMigrationDataTypesTest, MovePasswords_OnlyLocalExists) {
-  // Only the local store exists on disk; the account store doesn't. This is
-  // uncommon, but could happen upgrades directly from an old Chrome version
-  // that didn't have an account store yet.
-  base::WriteFile(GetPasswordsLocalStorePath(), "local passwords");
-
-  base::HistogramTester histograms;
-
-  MaybeMigrateSyncingUserToSignedInWrapper(
-      IsBlockingAllowed(), fake_profile_dir_.GetPath(), &pref_service_);
-
-  // The local file should have been renamed to the account one.
-  EXPECT_FALSE(base::PathExists(GetPasswordsLocalStorePath()));
-  EXPECT_TRUE(base::PathExists(GetPasswordsAccountStorePath()));
-
-  std::string account_contents;
-  ASSERT_TRUE(base::ReadFileToString(GetPasswordsAccountStorePath(),
-                                     &account_contents));
-  EXPECT_EQ(account_contents, "local passwords");
-
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationOutcome.PasswordsFileMove",
-      -base::File::FILE_OK, 1);
-}
-
-TEST_P(SyncToSigninMigrationDataTypesTest, MovePasswords_OnlyAccountExists) {
-  // Only the account store exists on disk; the local store doesn't. This
-  // should be impossible in practice, except maybe in rare error cases.
-  base::WriteFile(GetPasswordsAccountStorePath(), "account passwords");
-
-  base::HistogramTester histograms;
-
-  MaybeMigrateSyncingUserToSignedInWrapper(
-      IsBlockingAllowed(), fake_profile_dir_.GetPath(), &pref_service_);
-
-  // The migration shouldn't have done anything; the account store should still
-  // exist with the same contents.
-  EXPECT_FALSE(base::PathExists(GetPasswordsLocalStorePath()));
-  EXPECT_TRUE(base::PathExists(GetPasswordsAccountStorePath()));
-
-  std::string account_contents;
-  ASSERT_TRUE(base::ReadFileToString(GetPasswordsAccountStorePath(),
-                                     &account_contents));
-  EXPECT_EQ(account_contents, "account passwords");
-
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationOutcome.PasswordsFileMove",
-      -base::File::FILE_ERROR_NOT_FOUND, 1);
-}
-
-TEST_P(SyncToSigninMigrationDataTypesTest, MovePasswords_NoneExists) {
-  // Neither of the two stores exist on disk. This should be impossible in
-  // practice, except maybe in rare error cases.
-
-  base::HistogramTester histograms;
-
-  MaybeMigrateSyncingUserToSignedInWrapper(
-      IsBlockingAllowed(), fake_profile_dir_.GetPath(), &pref_service_);
-
-  // The migration shouldn't have done anything; still neither of the stores
-  // should exist.
-  EXPECT_FALSE(base::PathExists(GetPasswordsLocalStorePath()));
-  EXPECT_FALSE(base::PathExists(GetPasswordsAccountStorePath()));
-
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationOutcome.PasswordsFileMove",
-      -base::File::FILE_ERROR_NOT_FOUND, 1);
-}
-
-#if BUILDFLAG(IS_POSIX)
-TEST_P(SyncToSigninMigrationDataTypesTest, MovePasswords_FolderNotWritable) {
-  // Both password stores exist on disk. The account store is empty, since it
-  // was unused pre-migration. This is the typical pre-migration state.
-  base::WriteFile(GetPasswordsLocalStorePath(), "local passwords");
-  base::WriteFile(GetPasswordsAccountStorePath(), "");
-  // However, the folder containing the files is (for some reason) not writable,
-  // so the move/rename can't actually happen. This should not happen in
-  // practice (if it does, Chrome will likely be very broken). This test mostly
-  // verifies that nothing catastrophic happens, e.g. no crash.
-  int mode = 0;
-  ASSERT_TRUE(
-      base::GetPosixFilePermissions(fake_profile_dir_.GetPath(), &mode));
-  mode &= ~base::FILE_PERMISSION_WRITE_BY_USER;
-  mode &= ~base::FILE_PERMISSION_WRITE_BY_GROUP;
-  mode &= ~base::FILE_PERMISSION_WRITE_BY_OTHERS;
-  ASSERT_TRUE(base::SetPosixFilePermissions(fake_profile_dir_.GetPath(), mode));
-
-  base::HistogramTester histograms;
-
-  MaybeMigrateSyncingUserToSignedInWrapper(
-      IsBlockingAllowed(), fake_profile_dir_.GetPath(), &pref_service_);
-
-  // Nothing should have changed.
-  EXPECT_TRUE(base::PathExists(GetPasswordsLocalStorePath()));
-  EXPECT_TRUE(base::PathExists(GetPasswordsAccountStorePath()));
-
-  std::string local_contents;
-  ASSERT_TRUE(
-      base::ReadFileToString(GetPasswordsLocalStorePath(), &local_contents));
-  EXPECT_EQ(local_contents, "local passwords");
-  std::string account_contents;
-  ASSERT_TRUE(base::ReadFileToString(GetPasswordsAccountStorePath(),
-                                     &account_contents));
-  EXPECT_EQ(account_contents, "");
-
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigrationOutcome.PasswordsFileMove",
-      -base::File::FILE_ERROR_ACCESS_DENIED, 1);
-}
-#endif  // BUILDFLAG(IS_POSIX)
-
-TEST_P(SyncToSigninMigrationDataTypesTest, MarkStatsTableToBeCleanedUp) {
-  ASSERT_FALSE(pref_service_.GetBoolean(
-      syncer::prefs::kCleanUpStatsTableFromAccountPasswordStore));
-
-  base::HistogramTester histograms;
-  MaybeMigrateSyncingUserToSignedInWrapper(
-      IsBlockingAllowed(), fake_profile_dir_.GetPath(), &pref_service_);
-
-  // The clean-up does not happen right away, but rather a pref is set
-  // to mark that it should be cleaned up.
-  EXPECT_TRUE(pref_service_.GetBoolean(
-      syncer::prefs::kCleanUpStatsTableFromAccountPasswordStore));
-  histograms.ExpectUniqueSample(
-      "Sync.SyncToSigninMigration.StatsTableCleanupStep",
-      syncer::SyncToSigninMigrationStatsTableCleanupStep::kCleanupRequested, 1);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 TEST_P(SyncToSigninMigrationDataTypesTest, MarkExtensionsToBeMigrated) {
   ASSERT_FALSE(pref_service_.GetBoolean(
@@ -2013,7 +1700,6 @@ TEST_P(SyncToSigninMigrationDataTypesTest, MarkExtensionsToBeMigrated) {
 }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 TEST_P(SyncToSigninMigrationDataTypesTest, MarkThemeToBeMigrated) {
   ASSERT_FALSE(pref_service_.GetBoolean(
       syncer::prefs::internal::kMigrateThemeFromLocalToAccount));
@@ -2030,7 +1716,6 @@ TEST_P(SyncToSigninMigrationDataTypesTest, MarkThemeToBeMigrated) {
       "Sync.SyncToSigninMigration.ThemeMigrationStep",
       syncer::SyncToSigninMigrationThemeStep::kMigrationRequested, 1);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 INSTANTIATE_TEST_SUITE_P(
     ,
@@ -2067,14 +1752,11 @@ class SyncToSigninMigrationUndoTest
     ASSERT_TRUE(sync_service_.HasSyncConsent());
     ASSERT_TRUE(sync_service_.GetActiveDataTypes().HasAll({
         syncer::BOOKMARKS,
-        syncer::PASSWORDS,
         syncer::READING_LIST,
 #if BUILDFLAG(ENABLE_EXTENSIONS)
         syncer::EXTENSIONS,
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
         syncer::THEMES,
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     }));
 
     // Save the above state to prefs.
@@ -2104,9 +1786,7 @@ TEST_P(SyncToSigninMigrationUndoTest, UndoesMigration) {
       pref_service_.GetString(prefs::kGoogleServicesLastSyncingGaiaId).empty());
   ASSERT_TRUE(pref_service_.GetString(prefs::kGoogleServicesLastSyncingUsername)
                   .empty());
-#if !BUILDFLAG(IS_CHROMEOS)
   ASSERT_FALSE(sync_prefs_->IsInitialSyncFeatureSetupComplete());
-#endif
   // Marked as "migrated":
   ASSERT_EQ(pref_service_.GetString(
                 prefs::kGoogleServicesSyncingGaiaIdMigratedToSignedIn),
@@ -2240,7 +1920,6 @@ INSTANTIATE_TEST_SUITE_P(
       });
     });
 
-#if !BUILDFLAG(IS_CHROMEOS)
 class SyncSetupIncompleteMigrationTest : public SyncToSigninMigrationTestBase,
                                          public testing::Test {
  public:
@@ -2495,9 +2174,6 @@ TEST_F(SyncSetupIncompleteMigrationTest, ShouldNotMigrateIfFlagDisabled) {
         syncer::prefs::internal::kSyncInitialSyncFeatureSetupComplete));
   }
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-#endif  // !BUILDFLAG(IS_IOS)
 
 }  // namespace
 }  // namespace browser_sync

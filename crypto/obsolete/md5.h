@@ -70,10 +70,6 @@ namespace drive {
 crypto::obsolete::Md5 MakeMd5HasherForDriveFsAccount();
 }
 
-namespace drive::util {
-crypto::obsolete::Md5 MakeMd5HasherForDriveApi();
-}
-
 namespace extensions::image_writer {
 crypto::obsolete::Md5 MakeMd5HasherForImageWriter();
 }
@@ -110,21 +106,12 @@ namespace policy {
 crypto::obsolete::Md5 MakeMd5HasherForPolicyEventId();
 }
 
-namespace reading_list {
-std::string Md5AsHexForOfflineUrlUtils(std::string_view url);
-}
-
 namespace remoting {
 std::string GetHostHash();
 }
 
 namespace safe_browsing {
 std::string Md5AsHexForBodyDigest(std::string_view data);
-}
-
-namespace segmentation_platform {
-std::array<uint8_t, crypto::obsolete::kMd5Size> Md5ForUrlId(
-    std::string_view data);
 }
 
 namespace shell_util {
@@ -192,7 +179,6 @@ class CRYPTO_EXPORT Md5 {
   friend std::string content::Md5AsHexForWebTestPixels(
       base::span<const uint8_t> pixels);
   friend Md5 drive::MakeMd5HasherForDriveFsAccount();
-  friend Md5 drive::util::MakeMd5HasherForDriveApi();
   friend Md5 extensions::image_writer::MakeMd5HasherForImageWriter();
   friend std::array<uint8_t, kSize> hunspell::Md5ForBdict(
       base::span<const uint8_t> data);
@@ -248,14 +234,6 @@ class CRYPTO_EXPORT Md5 {
   // TODO(crbug.com/454931298): get rid of this.
   friend std::string performance_manager::Md5AsHexForDatabaseKey(
       std::string_view input);
-
-  // TODO(https://crbug.com/454946840): get rid of this.
-  friend std::string reading_list::Md5AsHexForOfflineUrlUtils(
-      std::string_view url);
-
-  // TODO(crbug.com/455854083): get rid of this.
-  friend std::array<uint8_t, kSize> segmentation_platform::Md5ForUrlId(
-      std::string_view data);
 
   // TODO(crbug.com/456473948): get rid of this.
   friend std::array<uint8_t, kSize> spotlight::Md5ForSpotlightId(

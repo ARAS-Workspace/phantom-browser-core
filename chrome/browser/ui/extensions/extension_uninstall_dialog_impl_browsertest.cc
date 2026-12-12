@@ -19,11 +19,6 @@
 #include "chrome/browser/ui/views/extensions/extensions_toolbar_desktop.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -35,17 +30,12 @@
 #include "extensions/browser/test_extension_registry_observer.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
-#include "extensions/common/extension_urls.h"
 #include "ui/views/layout/animating_layout_manager_test_util.h"
 #include "ui/views/test/widget_test.h"
 
 namespace {
 
 const char kUninstallUrl[] = "https://www.google.com/";
-
-const char kReportAbuseUrl[] =
-    "https://chromewebstore.google.com/detail/cmcgleglgippmgippjjlefdmbndaebde/"
-    "report?utm_source=chrome-remove-extension-dialog";
 
 // A preference key storing the url loaded when an extension is uninstalled.
 const char kUninstallUrlPrefKey[] = "uninstall_url";
@@ -204,57 +194,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionUninstallDialogImplBrowserTest,
   dialog = nullptr;
 }
 
-// Test that we don't crash when uninstalling an extension from a web app
-// window in Ash. Context: crbug.com/40568607
-// TODO(crbug.com/415937950): Fix and re-enable flaky test.
-IN_PROC_BROWSER_TEST_F(ExtensionUninstallDialogImplBrowserTest,
-                       DISABLED_WebAppWindowAshCrash) {
-  scoped_refptr<const extensions::Extension> extension(BuildTestExtension());
-  extensions::ExtensionRegistrar::Get(browser()->GetProfile())
-      ->AddExtension(extension.get());
-
-  std::unique_ptr<web_app::OsIntegrationTestOverrideBlockingRegistration>
-      faked_os_integration;
-  {
-    base::ScopedAllowBlockingForTesting blocking;
-    faked_os_integration = std::make_unique<
-        web_app::OsIntegrationTestOverrideBlockingRegistration>();
-  }
-  const GURL start_url = GURL("https://test.com/");
-  auto web_app_info =
-      web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(start_url);
-  web_app_info->scope = start_url;
-  web_app_info->user_display_mode =
-      web_app::mojom::UserDisplayMode::kStandalone;
-  webapps::AppId app_id = web_app::test::InstallWebApp(browser()->GetProfile(),
-                                                       std::move(web_app_info));
-  Browser* app_browser =
-      web_app::LaunchWebAppBrowser(browser()->GetProfile(), app_id);
-
-  TestExtensionUninstallDialogDelegate delegate{base::DoNothing()};
-  std::unique_ptr<extensions::ExtensionUninstallDialog> dialog;
-  {
-    base::RunLoop run_loop;
-    dialog = extensions::ExtensionUninstallDialog::Create(
-        app_browser->GetProfile(), app_browser->GetWindow()->GetNativeWindow(),
-        &delegate);
-    run_loop.RunUntilIdle();
-  }
-
-  {
-    base::RunLoop run_loop;
-    dialog->ConfirmUninstall(extension.get(),
-                             extensions::UNINSTALL_REASON_FOR_TESTING,
-                             extensions::UNINSTALL_SOURCE_FOR_TESTING);
-    run_loop.RunUntilIdle();
-  }
-
-  {
-    base::ScopedAllowBlockingForTesting blocking;
-    faked_os_integration.reset();
-  }
-}
-
 class ParameterizedExtensionUninstallDialogImplBrowserTest
     : public InProcessBrowserTest,
       public testing::WithParamInterface<extensions::UninstallReason> {};
@@ -302,66 +241,6 @@ IN_PROC_BROWSER_TEST_P(ParameterizedExtensionUninstallDialogImplBrowserTest,
   run_loop.Run();
   // The delegate should not be canceled because the user chose to uninstall
   // the extension, which should be successful.
-  EXPECT_TRUE(!delegate.canceled());
-}
-
-// Test that when the user clicks the Report Abuse checkbox and clicks Uninstall
-// on the ExtensionUninstallDialog, the extension's uninstall url (when it is
-// specified) and the CWS Report Abuse survey are opened in the browser, also
-// testing that the CWS survey is the active tab.
-IN_PROC_BROWSER_TEST_F(ExtensionUninstallDialogImplBrowserTest,
-                       EnsureCWSReportAbusePageIsActiveTabAfterUninstall) {
-  scoped_refptr<const extensions::Extension> extension(BuildTestExtension());
-  extensions::ExtensionRegistrar::Get(browser()->GetProfile())
-      ->AddExtension(extension.get());
-  SetUninstallURL(extensions::ExtensionPrefs::Get(browser()->GetProfile()),
-                  extension->id());
-
-  // Auto-confirm the uninstall dialog.
-  extensions::ScopedTestDialogAutoConfirm auto_confirm(
-      extensions::ScopedTestDialogAutoConfirm::ACCEPT_AND_OPTION);
-
-  base::RunLoop run_loop;
-  TestExtensionUninstallDialogDelegate delegate(run_loop.QuitClosure());
-  std::unique_ptr<extensions::ExtensionUninstallDialog> dialog(
-      extensions::ExtensionUninstallDialog::Create(
-          browser()->GetProfile(), browser()->GetWindow()->GetNativeWindow(),
-          &delegate));
-  content::RunAllPendingInMessageLoop();
-
-  dialog->ConfirmUninstall(extension,
-                           // UNINSTALL_REASON_USER_INITIATED is used to trigger
-                           // complete uninstallation.
-                           extensions::UNINSTALL_REASON_USER_INITIATED,
-                           extensions::UNINSTALL_SOURCE_FOR_TESTING);
-
-  content::RunAllPendingInMessageLoop();
-  // There should be 3 tabs open: chrome://about, the extension's uninstall url,
-  // and the CWS Report Abuse survey.
-  EXPECT_EQ(3, browser()->tab_strip_model()->count());
-  // This navigation can fail, since the webstore report abuse url isn't hooked
-  // up to the test server. That's fine, since we only care about the intended
-  // target, which is valid.
-  content::WaitForLoadStop(
-      browser()->tab_strip_model()->GetActiveWebContents());
-  // The CWS Report Abuse survey should be the active tab. We test this with the
-  // actual string for the current "Report Abuse" page for the webstore, to be
-  // explicit about what URL we are opening.
-  EXPECT_EQ(kReportAbuseUrl, GetActiveUrl(browser()));
-  // Similar to the scenario above, this navigation can fail. The uninstall url
-  // isn't hooked up to our test server.
-  content::WaitForLoadStop(browser()->tab_strip_model()->GetWebContentsAt(1));
-  // Verifying that the extension's uninstall url was opened. It should not be
-  // the active tab.
-  EXPECT_EQ(kUninstallUrl, browser()
-                               ->tab_strip_model()
-                               ->GetWebContentsAt(1)
-                               ->GetLastCommittedURL()
-                               .spec());
-
-  run_loop.Run();
-  // The delegate should not be canceled because the user chose to uninstall the
-  // extension, which should be successful.
   EXPECT_TRUE(!delegate.canceled());
 }
 
@@ -481,16 +360,8 @@ class ExtensionUninstallDialogImplInteractiveBrowserTest
     MANUAL_UNINSTALL,
     UNINSTALL_BY_EXTENSION,
   };
-  enum ExtensionOrigin {
-    EXTENSION_LOCAL_SOURCE,
-    EXTENSION_FROM_WEBSTORE,
-  };
   void ShowUi(const std::string& name) override {
     extensions::ExtensionBuilder extension_builder("ExtensionForRemoval");
-    if (extension_origin_ == EXTENSION_FROM_WEBSTORE) {
-      extension_builder.SetManifestKey(
-          "update_url", extension_urls::GetWebstoreUpdateUrl().spec());
-    }
 
     extension_ = extension_builder.Build();
     extensions::ExtensionRegistrar::Get(browser()->GetProfile())
@@ -517,10 +388,8 @@ class ExtensionUninstallDialogImplInteractiveBrowserTest
     content::RunAllPendingInMessageLoop();
   }
 
-  void RunTest(UninstallMethod uninstall_method,
-               ExtensionOrigin extension_origin) {
+  void RunTest(UninstallMethod uninstall_method) {
     uninstall_method_ = uninstall_method;
-    extension_origin_ = extension_origin;
 
     ShowAndVerifyUi();
   }
@@ -544,56 +413,18 @@ class ExtensionUninstallDialogImplInteractiveBrowserTest
   std::unique_ptr<extensions::ExtensionUninstallDialog> dialog_;
 
   UninstallMethod uninstall_method_;
-  ExtensionOrigin extension_origin_;
 };
 
-#if BUILDFLAG(IS_WIN)
-// TODO(crbug.com/40069124): Enable the test again.
-#define MAYBE_InvokeUi_ManualUninstall DISABLED_InvokeUi_ManualUninstall
-#else
 #define MAYBE_InvokeUi_ManualUninstall InvokeUi_ManualUninstall
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionUninstallDialogImplInteractiveBrowserTest,
                        MAYBE_InvokeUi_ManualUninstall) {
-  RunTest(MANUAL_UNINSTALL, EXTENSION_LOCAL_SOURCE);
+  RunTest(MANUAL_UNINSTALL);
 }
 
-// TODO(crbug.com/40926539): Re-enable this test
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_InvokeUi_ManualUninstallShowReportAbuse \
-  DISABLED_InvokeUi_ManualUninstallShowReportAbuse
-#else
-#define MAYBE_InvokeUi_ManualUninstallShowReportAbuse \
-  InvokeUi_ManualUninstallShowReportAbuse
-#endif
-IN_PROC_BROWSER_TEST_F(ExtensionUninstallDialogImplInteractiveBrowserTest,
-                       MAYBE_InvokeUi_ManualUninstallShowReportAbuse) {
-  RunTest(MANUAL_UNINSTALL, EXTENSION_FROM_WEBSTORE);
-}
-
-#if BUILDFLAG(IS_WIN)
-// TODO(crbug.com/40069124): Enable the test again.
-#define MAYBE_InvokeUi_UninstallByExtension \
-  DISABLED_InvokeUi_UninstallByExtension
-#else
 #define MAYBE_InvokeUi_UninstallByExtension InvokeUi_UninstallByExtension
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionUninstallDialogImplInteractiveBrowserTest,
                        MAYBE_InvokeUi_UninstallByExtension) {
-  RunTest(UNINSTALL_BY_EXTENSION, EXTENSION_LOCAL_SOURCE);
-}
-
-// TODO(crbug.com/40926539): Fix flakiness and re-enable this test.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_InvokeUi_UninstallByExtensionShowReportAbuse \
-  DISABLED_InvokeUi_UninstallByExtensionShowReportAbuse
-#else
-#define MAYBE_InvokeUi_UninstallByExtensionShowReportAbuse \
-  InvokeUi_UninstallByExtensionShowReportAbuse
-#endif
-IN_PROC_BROWSER_TEST_F(ExtensionUninstallDialogImplInteractiveBrowserTest,
-                       MAYBE_InvokeUi_UninstallByExtensionShowReportAbuse) {
-  RunTest(UNINSTALL_BY_EXTENSION, EXTENSION_FROM_WEBSTORE);
+  RunTest(UNINSTALL_BY_EXTENSION);
 }
 
 INSTANTIATE_TEST_SUITE_P(

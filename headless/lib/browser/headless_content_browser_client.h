@@ -19,7 +19,6 @@
 
 namespace headless {
 
-class HeadlessBluetoothDelegate;
 class HeadlessBrowserImpl;
 
 class HeadlessContentBrowserClient : public content::ContentBrowserClient {
@@ -78,8 +77,6 @@ class HeadlessContentBrowserClient : public content::ContentBrowserClient {
   bool ShouldIsolateErrorPage(bool in_main_frame) override;
   bool ShouldAllowProcessPerSiteForMultipleMainFrames(
       content::BrowserContext* context) override;
-  std::unique_ptr<content::DigitalIdentityProvider>
-  CreateDigitalIdentityProvider() override;
 
   bool IsPrivacySandboxReportingDestinationAttested(
       content::BrowserContext* browser_context,
@@ -99,11 +96,6 @@ class HeadlessContentBrowserClient : public content::ContentBrowserClient {
   blink::UserAgentMetadata GetUserAgentMetadata() override;
 
   bool CanAcceptUntrustedExchangesIfNeeded() override;
-  device::GeolocationSystemPermissionManager*
-  GetGeolocationSystemPermissionManager() override;
-#if BUILDFLAG(IS_WIN)
-  void SessionEnding(std::optional<DWORD> control_type) override;
-#endif
 
   void OnNetworkServiceCreated(
       ::network::mojom::NetworkService* network_service) override;
@@ -116,8 +108,6 @@ class HeadlessContentBrowserClient : public content::ContentBrowserClient {
       content::VideoPictureInPictureWindowController* controller) override;
 
   bool ShouldSandboxNetworkService() override;
-
-  content::BluetoothDelegate* GetBluetoothDelegate() override;
 
   bool IsRendererProcessPriorityEnabled() override;
 
@@ -144,8 +134,6 @@ class HeadlessContentBrowserClient : public content::ContentBrowserClient {
 
   std::unique_ptr<StubPersistentRendererPrefsService>
       stub_persistent_renderer_prefs_service_;
-
-  std::unique_ptr<HeadlessBluetoothDelegate> bluetooth_delegate_;
 };
 
 }  // namespace headless

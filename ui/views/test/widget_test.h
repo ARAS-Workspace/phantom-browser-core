@@ -14,14 +14,13 @@
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
 
-#if (BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CASTOS)) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 
 #include "ui/display/screen.h"
 #endif
@@ -205,7 +204,7 @@ class DesktopWidgetTestInteractive : public DesktopWidgetTest {
   // DesktopWidgetTest
   void SetUp() override;
 
-#if (BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CASTOS)) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
   void TearDown() override;
   std::unique_ptr<display::Screen> screen_;
 #endif

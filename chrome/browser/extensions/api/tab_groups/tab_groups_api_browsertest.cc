@@ -42,6 +42,7 @@
 #include "chrome/browser/extensions/api/tab_groups/tab_groups_event_router_factory.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -99,11 +100,7 @@ tab_groups::SavedTabGroup CreateSavedTabGroupFromLocalId(
       tab_list->GetTabGroupVisualData(group_id);
   CHECK(visual_data);
 
-#if BUILDFLAG(IS_ANDROID)
-  tab_groups::LocalTabGroupID local_id = group_id.token();
-#else
   tab_groups::LocalTabGroupID local_id = group_id;
-#endif
 
   tab_groups::SavedTabGroup saved_group(visual_data->title(),
                                         visual_data->color(), {}, std::nullopt,
@@ -158,13 +155,11 @@ class TabGroupsApiBrowserTest : public ExtensionBrowserTest {
     }
 
     // Wait for the TabGroupSyncService to properly initialize before making any
-    // changes to tab groups. This is not used on Android.
-#if !BUILDFLAG(IS_ANDROID)
+    // changes to tab groups.
     auto observer =
         std::make_unique<tab_groups::TabGroupSyncServiceInitializedObserver>(
             tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile()));
     observer->Wait();
-#endif
   }
   void TearDownOnMainThread() override {
     web_contents_.clear();
@@ -208,9 +203,13 @@ class TabGroupsApiBrowserTest : public ExtensionBrowserTest {
 // Tests querying on a TabStripModel that doesn't support tab groups.
 IN_PROC_BROWSER_TEST_F(TabGroupsApiBrowserTest,
                        TabStripModelWithNoTabGroupFails) {
-  // Create a new window that doesn't support groups. App windows don't allow
-  // tab groups.
-  BrowserWindowInterface* browser2 = CreateBrowserForApp("some app", profile());
+  // Create a new window that doesn't support groups. App popup windows (such
+  // as extension popups) don't allow tab groups.
+  BrowserWindowInterface* browser2 =
+      CreateBrowserWindow(BrowserWindowCreateParams::CreateForAppPopup(
+          "some app", /*trusted_source=*/false, gfx::Rect(), profile(),
+          /*user_gesture=*/true));
+  AddBlankTabAndShow(browser2);
   ui_test_utils::DeprecatedFakeActivateBrowser(browser2);
 
   ASSERT_FALSE(browser2->GetTabStripModel()->SupportsTabGroups());
@@ -324,12 +323,7 @@ class SharedTabGroupExtensionsBrowserTest : public TabGroupsApiBrowserTest {
     tab_groups::TabGroupSyncService* service =
         static_cast<tab_groups::TabGroupSyncService*>(
             tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile()));
-#if BUILDFLAG(IS_ANDROID)
-    // TabGroupSyncService uses a different type on Android.
-    const base::Token local_id = group_id.token();
-#else
     const TabGroupId local_id = group_id;
-#endif
     service->MakeTabGroupSharedForTesting(local_id, collaboration_id);
   }
 
@@ -497,11 +491,7 @@ IN_PROC_BROWSER_TEST_F(TabGroupsApiBrowserTest, TabGroupsUpdateSavedTab) {
   saved_service->AddGroup(CreateSavedTabGroupFromLocalId(group, tab_list));
 
   int group_id = ExtensionTabUtil::GetGroupId(group);
-#if BUILDFLAG(IS_ANDROID)
-  ASSERT_TRUE(saved_service->GetGroup(group.token()));
-#else
   ASSERT_TRUE(saved_service->GetGroup(group));
-#endif
 
   scoped_refptr<const Extension> extension = CreateTabGroupsExtension();
 
@@ -677,14 +667,7 @@ IN_PROC_BROWSER_TEST_F(TabGroupsApiBrowserTest, TabGroupsMoveAcrossWindows) {
   TabListInterface* tab_list2 = TabListInterface::From(browser2);
   ASSERT_TRUE(tab_list2);
 
-  // CreateBrowserWindowWithType() creates zero tabs on Win/Mac/Linux, but
-  // creates one tab on Android.
-  // TODO(crbug.com/477611601): Reconcile this difference.
-#if BUILDFLAG(IS_ANDROID)
-  constexpr int kInitialTabs = 1;
-#else
   constexpr int kInitialTabs = 0;
-#endif
   // The target number of tabs in window 2.
   constexpr int kNumTabs2 = 3;
   for (int i = 0; i < kNumTabs2 - kInitialTabs; ++i) {

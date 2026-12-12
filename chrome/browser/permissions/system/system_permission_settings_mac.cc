@@ -12,7 +12,6 @@
 #include "base/mac/mac_util.h"
 #include "base/notreached.h"
 #include "base/task/thread_pool.h"
-#include "chrome/browser/permissions/system/geolocation_observation.h"
 #include "chrome/browser/permissions/system/platform_handle.h"
 #include "chrome/browser/permissions/system/system_media_capture_permissions_mac.h"
 #include "chrome/browser/permissions/system/system_media_permission_cache.h"
@@ -21,7 +20,6 @@
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/web_contents.h"
-#include "services/device/public/cpp/geolocation/geolocation_system_permission_manager.h"
 
 static_assert(BUILDFLAG(IS_MAC));
 
@@ -50,9 +48,7 @@ class PlatformHandleImpl : public PlatformHandle {
       case ContentSettingsType::MEDIASTREAM_MIC:
         return media_cache_.CanPrompt(type);
       case ContentSettingsType::GEOLOCATION:
-        return device::GeolocationSystemPermissionManager::GetInstance()
-                   ->GetSystemPermission() ==
-               device::LocationSystemPermissionStatus::kNotDetermined;
+        return false;
       case ContentSettingsType::CLIPBOARD_READ_WRITE:
         return IsSystemPermissionPrompt(
             system_permission_settings::CheckSystemClipboardPermission());
@@ -68,9 +64,7 @@ class PlatformHandleImpl : public PlatformHandle {
       case ContentSettingsType::MEDIASTREAM_MIC:
         return media_cache_.IsDenied(type);
       case ContentSettingsType::GEOLOCATION:
-        return device::GeolocationSystemPermissionManager::GetInstance()
-                   ->GetSystemPermission() ==
-               device::LocationSystemPermissionStatus::kDenied;
+        return false;
       case ContentSettingsType::CLIPBOARD_READ_WRITE:
         return IsSystemPermissionDenied(
             system_permission_settings::CheckSystemClipboardPermission());
@@ -86,9 +80,7 @@ class PlatformHandleImpl : public PlatformHandle {
       case ContentSettingsType::MEDIASTREAM_MIC:
         return media_cache_.IsAllowed(type);
       case ContentSettingsType::GEOLOCATION:
-        return device::GeolocationSystemPermissionManager::GetInstance()
-                   ->GetSystemPermission() ==
-               device::LocationSystemPermissionStatus::kAllowed;
+        return true;
       case ContentSettingsType::CLIPBOARD_READ_WRITE:
         return IsSystemPermissionAllowed(
             system_permission_settings::CheckSystemClipboardPermission());
@@ -136,8 +128,8 @@ class PlatformHandleImpl : public PlatformHandle {
         return;
       }
       case ContentSettingsType::GEOLOCATION: {
-        device::GeolocationSystemPermissionManager::GetInstance()
-            ->OpenSystemPermissionSetting();
+        base::mac::OpenSystemSettingsPane(
+            base::mac::SystemSettingsPane::kPrivacySecurity_LocationServices);
         return;
       }
       case ContentSettingsType::CLIPBOARD_READ_WRITE: {
@@ -171,19 +163,7 @@ class PlatformHandleImpl : public PlatformHandle {
       }
       case ContentSettingsType::GEOLOCATION: {
         DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-        geolocation_callbacks_.push_back(std::move(callback));
-        // The system permission prompt is modal and requires a user decision
-        // (Allow or Deny) before it can be dismissed.
-        if (geolocation_callbacks_.size() == 1u) {
-          CHECK(!observation_);
-          // Lazily setup geolocation status observation
-          SystemPermissionChangedCallback clb = base::BindRepeating(
-              &PlatformHandleImpl::OnSystemPermissionUpdated,
-              weak_factory_.GetWeakPtr());
-          observation_ = Observe(std::move(clb));
-          CHECK_DEREF(device::GeolocationSystemPermissionManager::GetInstance())
-              .RequestSystemPermission();
-        }
+        std::move(callback).Run();
         return;
       }
       case ContentSettingsType::CLIPBOARD_READ_WRITE: {
@@ -201,7 +181,7 @@ class PlatformHandleImpl : public PlatformHandle {
 
   std::unique_ptr<ScopedObservation> Observe(
       SystemPermissionChangedCallback observer) override {
-    return std::make_unique<GeolocationObservation>(std::move(observer));
+    return nullptr;
   }
 
  private:
@@ -211,23 +191,7 @@ class PlatformHandleImpl : public PlatformHandle {
     media_cache_.RefreshSystemPermissionSettings(std::move(callback));
   }
 
-  void OnSystemPermissionUpdated(ContentSettingsType content_type,
-                                 bool /*is_blocked*/) {
-    CHECK(content_type == ContentSettingsType::GEOLOCATION);
-    observation_.reset();
-    FlushGeolocationCallbacks();
-  }
-
-  void FlushGeolocationCallbacks() {
-    auto callbacks = std::move(geolocation_callbacks_);
-    for (auto& cb : callbacks) {
-      std::move(cb).Run();
-    }
-  }
-
   SystemMediaPermissionCache media_cache_;
-  std::vector<SystemPermissionResponseCallback> geolocation_callbacks_;
-  std::unique_ptr<ScopedObservation> observation_;
   base::WeakPtrFactory<PlatformHandleImpl> weak_factory_{this};
 };
 

@@ -13,7 +13,6 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/test/test_future.h"
-#include "build/build_config.h"
 #include "components/performance_manager/public/graph/graph.h"
 #include "components/performance_manager/public/resource_attribution/memory_measurement_delegate.h"
 #include "components/performance_manager/public/resource_attribution/query_results.h"
@@ -131,15 +130,8 @@ auto MemorySummaryResultIsPositive(MeasurementAlgorithm expected_algorithm) {
   auto expected_measurement_time_matcher =
       AllOf(Gt(base::TimeTicks()), Lt(base::TimeTicks::Now()));
   return QueryResultsMatch<MemorySummaryResult>(AllOf(
-#if BUILDFLAG(IS_IOS)
-      // TODO(crbug.com/40947218): iOS doesn't support private_memory_footprint,
-      // so it's always 0.
-      Field("private_footprint", &MemorySummaryResult::private_footprint,
-            Eq(base::ByteSize(0))),
-#else
       Field("private_footprint", &MemorySummaryResult::private_footprint,
             Gt(base::ByteSize(0))),
-#endif
       Field("resident_set_size", &MemorySummaryResult::resident_set_size,
             Gt(base::ByteSize(0))),
       Field("private_swap", &MemorySummaryResult::private_swap,

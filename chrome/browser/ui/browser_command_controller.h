@@ -37,10 +37,6 @@ namespace input {
 struct NativeWebKeyboardEvent;
 }
 
-namespace glic {
-class GlicInstance;
-}
-
 
 namespace chrome {
 
@@ -77,20 +73,7 @@ class BrowserCommandController : public CommandUpdater,
   void ZoomStateChanged();
   void ContentRestrictionsChanged();
   void FullscreenStateChanged();
-#if BUILDFLAG(IS_CHROMEOS)
-  // Called when the browser goes in or out of the special locked fullscreen
-  // mode. In this mode the user is basically locked into the current browser
-  // window and tab hence we disable most keyboard shortcuts and we also
-  // prevent changing the state of enabled shortcuts while in this mode (so the
-  // other *Changed() functions will be a NO-OP in this state).
-  void LockedFullscreenStateChanged();
-
-  // Enables or disables all tab switching commands (IDC_SELECT_NEXT_TAB,
-  // IDC_SELECT_PREVIOUS_TAB, IDC_CYCLE_*, IDC_SELECT_TAB_0..7, etc.).
-  void SetTabSwitchCommandsEnabled(bool enabled);
-#endif
   void PrintingStateChanged();
-  void GlicActiveInstanceChanged(glic::GlicInstance* instance);
   void LoadingStateChanged(bool is_loading, bool force);
   void FindBarVisibilityChanged();
   void ExtensionStateChanged();
@@ -123,9 +106,6 @@ class BrowserCommandController : public CommandUpdater,
       Profile* profile);
 
  private:
-#if BUILDFLAG(IS_CHROMEOS)
-  friend class BrowserCommandControllerBrowserTestLockedFullscreen;
-#endif
 
   // CommandUpdater:
   bool ExecuteCommandWithDispositionAndContext(
@@ -208,20 +188,9 @@ class BrowserCommandController : public CommandUpdater,
   // Update commands that are used in the Extensions menu in the app menu.
   void UpdateCommandsForExtensionsMenu();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Update commands whose state depends on whether the window is in locked
-  // fullscreen mode or not.
-  void UpdateCommandsForLockedFullscreenMode();
-
-  // Updates command states for tab switching commands.
-  void UpdateTabSwitchingCommandState();
-#endif
 
   // Updates the printing command state.
   void UpdatePrintingState();
-
-  // Updates the Glic command state.
-  void UpdateGlicState();
 
   // Updates the SHOW_SYNC_SETUP menu entry.
   void OnSigninAllowedPrefChange();
@@ -242,9 +211,6 @@ class BrowserCommandController : public CommandUpdater,
   // Updates the command to close find or stop loading.
   void UpdateCloseFindOrStop();
 
-  // Updates commands for Media Router.
-  void UpdateCommandsForMediaRouter();
-
   // Updates commands for tab keyboard focus state. If |target_index| is
   // populated, it is the index of the tab with focus; if it is not populated,
   // no tab has keyboard focus.
@@ -255,9 +221,6 @@ class BrowserCommandController : public CommandUpdater,
 
   // Updates commands that depend on the state of the tab strip model.
   void UpdateCommandsForTabStripStateChanged();
-
-  // Updates commands that depend on the enabled state of glic.
-  void UpdateCommandsForEnableGlicChanged();
 
   void UpdateCommandAndActionEnabled(int command_id,
                                      actions::ActionId action_id,
@@ -276,22 +239,13 @@ class BrowserCommandController : public CommandUpdater,
 
   PrefChangeRegistrar profile_pref_registrar_;
   PrefChangeRegistrar local_pref_registrar_;
-  std::unique_ptr<base::CallbackListSubscription> glic_enabling_subscription_;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // In locked fullscreen mode disallow enabling/disabling commands.
-  bool is_locked_fullscreen_ = false;
-  bool is_tab_switching_enabled_ = true;
-#endif
 
   // If the Customize Chrome side panel is shown, determines which section to
   // display.
   CustomizeChromeSection customize_chrome_section_ =
       CustomizeChromeSection::kUnspecified;
 
-  // Callback subscription for listening to changes to the Glic window
-  // activation changes.
-  base::CallbackListSubscription glic_active_instance_changed_subscription_;
   // Observes for extension state changes (load/unload).
   class ExtensionStateObserver;
   std::unique_ptr<ExtensionStateObserver> extension_state_observer_;

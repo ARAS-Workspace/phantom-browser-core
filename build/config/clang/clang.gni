@@ -2,7 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/cast.gni")
 import("//build/config/cronet/config.gni")
 import("//build/config/gclient_args.gni")
 import("//build/toolchain/cc_wrapper.gni")
@@ -17,15 +16,10 @@ import("//build_overrides/build.gni")
 # Android is here because on android, sysroot.gni would introduce a circular
 # dependency. We just assume that android is always safe to use clang modules
 # for, but we can change this later down the line if that turns out to be false.
-if (is_chromeos || is_android) {
-  using_tested_sysroot = true
-} else {
-  import("//build/config/sysroot.gni")
-
-  using_tested_sysroot =
-      use_sysroot && (current_os != target_os || current_cpu != target_cpu ||
-                      target_sysroot == "")
-}
+import("//build/config/sysroot.gni")
+using_tested_sysroot =
+    use_sysroot && (current_os != target_os || current_cpu != target_cpu ||
+                    target_sysroot == "")
 
 default_clang_base_path = "//third_party/llvm-build/Release+Asserts"
 
@@ -33,21 +27,9 @@ default_clang_base_path = "//third_party/llvm-build/Release+Asserts"
 # Platforms not in this list *may* work with clang modules, but we don't
 # guarantee it, and we don't test them on CI/CQ with modules, so breakages may
 # occur.
-android_supported_cpus = [
-  "arm",
-  "arm64",
-  "x64",
-  "x86",
-]
 clang_modules_platform_supported =
     # s390x should work, but IBM doesn't want it enabled for that cpu arch.
-    (is_linux && current_cpu != "s390x") ||
-    (is_android &&
-     filter_include(android_supported_cpus, [ current_cpu ]) != []) ||
-    is_apple || is_fuchsia || is_chromeos ||
-    # Cross-compiling linux -> windows works, but win -> win appears to still
-    # have issues.
-    (is_win && current_cpu == "x64" && host_os != "win")
+    (is_linux && current_cpu != "s390x") || is_apple || is_chromeos
 
 declare_args() {
   # Indicates if the build should use the Chrome-specific plugins for enforcing
@@ -62,16 +44,12 @@ declare_args() {
   clang_use_raw_ptr_plugin = clang_use_chrome_plugins
 
   enable_check_raw_ptr_fields =
-      build_with_chromium && !is_official_build &&
-      ((is_linux && !is_castos) || (is_android && !is_cast_android) || is_mac ||
-       is_ios || is_win || is_chromeos)
+      build_with_chromium && !is_official_build && (is_linux || is_mac)
 
   # TODO(crbug.com/40268473): Merge with enable_check_raw_ptr_fields once both
   # checks are activated on the same set of platforms.
   enable_check_raw_ref_fields =
-      build_with_chromium && !is_official_build &&
-      ((is_linux && !is_castos) || (is_android && !is_cast_android) || is_win ||
-       is_mac || is_ios || is_chromeos)
+      build_with_chromium && !is_official_build && (is_linux || is_mac)
 
   # Use this instead of clang_use_chrome_plugins to enable just the unsafe
   # buffers functionality of the plugin
@@ -121,8 +99,4 @@ if (defined(clang_warning_suppression_file) &&
 rbe_bug_326584510_missing_inputs =
     " -inputs=" + string_join(",", rbe_bug_326584510_missing_input_list)
 
-if (is_win) {
-  clang_arg_prefix = "/clang:"
-} else {
-  clang_arg_prefix = ""
-}
+clang_arg_prefix = ""

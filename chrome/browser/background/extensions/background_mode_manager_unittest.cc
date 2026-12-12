@@ -19,6 +19,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/test_simple_task_runner.h"
 #include "build/build_config.h"
+#include "build/config/linux/dbus/buildflags.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/test_extension_system.h"
@@ -50,17 +51,8 @@
 #include "ui/gfx/image/image.h"
 #include "ui/message_center/public/cpp/notifier_id.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/login/users/user_manager_delegate_impl.h"
-#include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
-#include "chrome/browser/browser_process.h"
-#include "chromeos/ash/components/settings/cros_settings.h"
-#include "components/user_manager/scoped_user_manager.h"
-#include "components/user_manager/user_manager_impl.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/startup/startup_launch_manager.h"
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+#include "components/dbus/thread_linux/dbus_thread_linux.h"
 #endif
 
 using auto_launch_util::StartupLaunchMode;
@@ -119,19 +111,6 @@ class TestStatusIcon : public StatusIcon {
                       const message_center::NotifierId& notifier_id) override {}
   void UpdatePlatformContextMenu(StatusIconMenuModel* menu) override {}
 };
-
-#if BUILDFLAG(IS_WIN)
-class TestStartupLaunchManager : public StartupLaunchManager {
- public:
-  explicit TestStartupLaunchManager(BrowserProcess* browser_process)
-      : StartupLaunchManager(browser_process) {
-    CommitLaunchOnStartupState();
-  }
-
-  MOCK_METHOD1(UpdateLaunchOnStartup,
-               void(std::optional<StartupLaunchMode> startup_mode));
-};
-#endif
 
 void AssertBackgroundModeActive(const TestBackgroundModeManager& manager) {
   EXPECT_TRUE(KeepAliveRegistry::GetInstance()->IsKeepingAlive());
@@ -227,19 +206,6 @@ class BackgroundModeManagerTest : public testing::Test {
             raw_ptr<policy::ConfigurationPolicyProvider, VectorExperimental>>{
             &policy_provider_});
 
-#if BUILDFLAG(IS_WIN)
-    // Explicitly disable foreground launches.
-    g_browser_process->local_state()->SetBoolean(
-        prefs::kForegroundLaunchOnLogin, false);
-
-    startup_launch_manager_override_ =
-        GlobalFeatures::GetUserDataFactoryForTesting().AddOverrideForTesting(
-            base::BindRepeating([](BrowserProcess& browser_process) {
-              return std::make_unique<TestStartupLaunchManager>(
-                  &browser_process);
-            }));
-#endif  // BUILDFLAG(IS_WIN)
-
     // Initialize StartupLaunchManager in GlobalFeatures.
     profile_manager_ =
         TestingBrowserProcess::GetGlobal()->SetUpGlobalFeaturesForTesting(
@@ -255,30 +221,19 @@ class BackgroundModeManagerTest : public testing::Test {
     profile_ = nullptr;
     profile_manager_ = nullptr;
     TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
-  }
 
-#if BUILDFLAG(IS_WIN)
-  TestStartupLaunchManager* startup_launch_manager() {
-    return static_cast<TestStartupLaunchManager*>(
-        StartupLaunchManager::From(g_browser_process));
-  }
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+    // Shut down the shared D-Bus connection while the thread pool of the
+    // task environment runs; a later test in the process shuts it down
+    // otherwise, after that thread pool is gone.
+    dbus_thread_linux::ShutdownOnDBusThreadAndBlock();
 #endif
+  }
 
   void ExpectStartupRegistration(bool launch_enabled, int count = 1) {
-#if BUILDFLAG(IS_WIN)
-    std::optional<StartupLaunchMode> launch_mode;
-    if (launch_enabled) {
-      launch_mode = StartupLaunchMode::kBackground;
-    }
-    EXPECT_CALL(*startup_launch_manager(), UpdateLaunchOnStartup(launch_mode))
-        .Times(count);
-#endif
   }
 
   void VerifyAndClearStartupRegistrationExpectations() {
-#if BUILDFLAG(IS_WIN)
-    Mock::VerifyAndClearExpectations(startup_launch_manager());
-#endif
   }
 
  protected:
@@ -304,15 +259,6 @@ class BackgroundModeManagerWithExtensionsTest : public testing::Test {
   void SetUp() override {
     command_line_ =
         std::make_unique<base::CommandLine>(base::CommandLine::NO_PROGRAM);
-
-#if BUILDFLAG(IS_WIN)
-    startup_launch_manager_override_ =
-        GlobalFeatures::GetUserDataFactoryForTesting().AddOverrideForTesting(
-            base::BindRepeating([](BrowserProcess& browser_process) {
-              return std::make_unique<TestStartupLaunchManager>(
-                  &browser_process);
-            }));
-#endif
 
     profile_manager_ =
         TestingBrowserProcess::GetGlobal()->SetUpGlobalFeaturesForTesting(
@@ -357,30 +303,19 @@ class BackgroundModeManagerWithExtensionsTest : public testing::Test {
 
     // Clear the shutdown flag to isolate the remaining effect of this test.
     browser_shutdown::SetTryingToQuit(false);
-  }
 
-#if BUILDFLAG(IS_WIN)
-  TestStartupLaunchManager* startup_launch_manager() {
-    return static_cast<TestStartupLaunchManager*>(
-        StartupLaunchManager::From(g_browser_process));
-  }
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+    // Shut down the shared D-Bus connection while the thread pool of the
+    // task environment runs; a later test in the process shuts it down
+    // otherwise, after that thread pool is gone.
+    dbus_thread_linux::ShutdownOnDBusThreadAndBlock();
 #endif
+  }
 
   void ExpectStartupRegistration(bool launch_enabled) {
-#if BUILDFLAG(IS_WIN)
-    std::optional<StartupLaunchMode> launch_mode;
-    if (launch_enabled) {
-      launch_mode = StartupLaunchMode::kBackground;
-    }
-    EXPECT_CALL(*startup_launch_manager(), UpdateLaunchOnStartup(launch_mode))
-        .Times(1);
-#endif
   }
 
   void VerifyAndClearStartupRegistrationExpectations() {
-#if BUILDFLAG(IS_WIN)
-    Mock::VerifyAndClearExpectations(startup_launch_manager());
-#endif
   }
 
  protected:
@@ -411,15 +346,6 @@ class BackgroundModeManagerWithExtensionsTest : public testing::Test {
 
   ui::UserDataFactory::ScopedOverride startup_launch_manager_override_;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS needs extra services to run in the following order.
-  ash::ScopedCrosSettingsTestHelper cros_settings_test_helper_;
-  user_manager::ScopedUserManager user_manager_{
-      std::make_unique<user_manager::UserManagerImpl>(
-          std::make_unique<UserManagerDelegateImpl>(),
-          g_browser_process->local_state(),
-          CrosSettings::Get())};
-#endif
 };
 
 TEST_F(BackgroundModeManagerTest, BackgroundAppLoadUnload) {

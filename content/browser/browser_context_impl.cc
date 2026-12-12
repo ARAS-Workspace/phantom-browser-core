@@ -27,7 +27,6 @@
 #include "content/browser/renderer_host/navigation_transitions/navigation_entry_screenshot_cache.h"
 #include "content/browser/renderer_host/navigation_transitions/navigation_entry_screenshot_manager.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
-#include "content/browser/speech/tts_controller_impl.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/browser/storage_partition_impl_map.h"
 #include "content/public/browser/back_forward_transition_animation_manager.h"
@@ -41,14 +40,6 @@
 #include "media/mojo/services/video_decode_perf_history.h"
 #include "media/mojo/services/webrtc_video_perf_history.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "content/browser/renderer_host/navigation_transitions/navigation_transition_config.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "storage/browser/file_system/external_mount_points.h"
-#endif
 
 namespace content {
 
@@ -148,8 +139,6 @@ BrowserContextImpl::~BrowserContextImpl() {
   if (download_manager_) {
     download_manager_->Shutdown();
   }
-
-  TtsControllerImpl::GetInstance()->OnBrowserContextDestroyed(self_);
 
   // Corresponds to the TRACE_EVENT_BEGIN in NotifyWillBeDestroyed.
   TRACE_EVENT_END("shutdown", perfetto::Track::FromPointer(this),
@@ -328,14 +317,7 @@ storage::ExternalMountPoints* BrowserContextImpl::GetMountPoints() {
   DCHECK(BrowserThread::CurrentlyOn(BrowserThread::UI) ||
          !BrowserThread::IsThreadInitialized(BrowserThread::UI));
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!external_mount_points_) {
-    external_mount_points_ = storage::ExternalMountPoints::CreateRefCounted();
-  }
-  return external_mount_points_.get();
-#else
   return nullptr;
-#endif
 }
 
 PrefetchService* BrowserContextImpl::GetPrefetchService() {
@@ -363,19 +345,6 @@ void BrowserContextImpl::SetPrefetchServiceForTesting(
     std::unique_ptr<PrefetchService> prefetch_service) {
   prefetch_service_ = std::move(prefetch_service);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-NavigationEntryScreenshotManager*
-BrowserContextImpl::GetNavigationEntryScreenshotManager() {
-  if (!nav_entry_screenshot_manager_ &&
-      BackForwardTransitionAnimationManager::
-          ShouldAnimateBackForwardTransitions()) {
-    nav_entry_screenshot_manager_ =
-        std::make_unique<NavigationEntryScreenshotManager>();
-  }
-  return nav_entry_screenshot_manager_.get();
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 void BrowserContextImpl::WriteIntoTrace(
     perfetto::TracedProto<TraceProto> proto) const {

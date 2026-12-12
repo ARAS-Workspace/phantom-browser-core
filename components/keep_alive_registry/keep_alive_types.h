@@ -55,9 +55,6 @@ enum class KeepAliveOrigin {
   PENDING_NOTIFICATION_CLICK_EVENT,
   PENDING_NOTIFICATION_CLOSE_EVENT,
 
-  // c/b/push_messaging
-  IN_FLIGHT_PUSH_MESSAGE,
-
   // c/b/ui
   APP_LIST_SERVICE_VIEWS,
   APP_LIST_SHOWER,
@@ -67,7 +64,6 @@ enum class KeepAliveOrigin {
   PANEL_VIEW,
   PROFILE_MANAGER,
   USER_MANAGER_VIEW,
-  CREDENTIAL_PROVIDER_SIGNIN_DIALOG,
   WEB_APP_INTENT_PICKER,
 
   // c/b/ui/web_applications

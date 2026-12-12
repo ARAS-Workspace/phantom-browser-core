@@ -24,10 +24,6 @@
 #include "components/feature_engagement/public/default_session_controller.h"
 #include "components/keyed_service/core/keyed_service.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 namespace base {
 class Clock;
 class CommandLine;
@@ -155,12 +151,6 @@ class Tracker : public KeyedService, public base::SupportsUserData {
     bool should_show_snooze_;
   };
 
-#if BUILDFLAG(IS_ANDROID)
-  // Returns a Java object of the type Tracker for the given Tracker.
-  static base::android::ScopedJavaLocalRef<jobject> GetJavaObject(
-      Tracker* feature_engagement);
-#endif  // BUILDFLAG(IS_ANDROID)
-
   // Invoked when the tracker has been initialized. The |success| parameter
   // indicates that the initialization was a success and the tracker is ready to
   // receive calls.
@@ -194,7 +184,6 @@ class Tracker : public KeyedService, public base::SupportsUserData {
   // Must be called whenever an event happens.
   virtual void NotifyEvent(const std::string& event) = 0;
 
-#if !BUILDFLAG(IS_ANDROID)
   // Notifies that the "used" event for `feature` has happened.
   virtual void NotifyUsedEvent(const base::Feature& feature) = 0;
 
@@ -219,7 +208,6 @@ class Tracker : public KeyedService, public base::SupportsUserData {
   // with a feature. The count will reflect the time window in EventConfig.
   using EventList = std::vector<std::pair<EventConfig, int>>;
   virtual EventList ListEvents(const base::Feature& feature) const = 0;
-#endif
 
   // DESKTOP AND SHARED DESKTOP/MOBILE API
 
@@ -260,7 +248,7 @@ class Tracker : public KeyedService, public base::SupportsUserData {
     Dismissed(feature);
   }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // TODO(https://crbug.com/511194274): For now, allow calling the base API in
   // chromeos-only code; remove the exception for ChromeOS when we've migrated
   // those calls.
@@ -330,15 +318,11 @@ class Tracker : public KeyedService, public base::SupportsUserData {
       const base::Feature& feature,
       std::optional<SnoozeAction> snooze_action) = 0;
 
-#if !BUILDFLAG(IS_ANDROID)
-
   // Erases all event data associated with a particular `feature`, including -
   // but not limited to - trigger and used event data.
   //
   // This method is used by specific internals and test code.
   virtual void ClearEventData(const base::Feature& feature) = 0;
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Acquiring a display lock means that no in-product help can be displayed
   // while it is held. To release the lock, delete the handle.
@@ -389,16 +373,6 @@ class Tracker : public KeyedService, public base::SupportsUserData {
   // will still be invoked with the result. The callback is guaranteed to be
   // invoked exactly one time.
   virtual void AddOnInitializedCallback(OnInitializedCallback callback) = 0;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Updates the config of a specific feature after initialization. The new
-  // config will replace the existing config.
-  // Calling this method requires the Tracker to already have been initialized.
-  // See IsInitialized() and AddOnInitializedCallback(...) for how to ensure
-  // the call to this is delayed.
-  virtual void UpdateConfig(const base::Feature& feature,
-                            const ConfigurationProvider* provider) = 0;
-#endif
 
   // Returns the configuration associated with the tracker for testing purposes.
   const Configuration* GetConfigurationForTesting() const {

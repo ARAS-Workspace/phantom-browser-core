@@ -17,7 +17,6 @@
 #include "base/observer_list_types.h"
 #include "build/build_config.h"
 #include "chrome/browser/printing/print_job.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/prefs/pref_member.h"
 #include "components/printing/browser/print_manager.h"
 #include "components/printing/browser/print_to_pdf/pdf_print_job.h"
@@ -37,10 +36,6 @@
 
 #include "chrome/browser/printing/print_backend_service_manager.h"
 #endif
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"  // nogncheck crbug.com/40147906
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 
 namespace base {
 class RefCountedMemory;
@@ -82,10 +77,6 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
   // asynchronous, the actual printing will not be completed on the return of
   // this function. Returns false if printing is impossible at the moment.
   virtual bool PrintNow(content::RenderFrameHost* rfh);
-#if BUILDFLAG(IS_ANDROID)
-  virtual bool PrintNow(content::RenderFrameHost* rfh,
-                        bool print_selection_only);
-#endif
 
   // Like PrintNow(), but for the node under the context menu, instead of the
   // entire frame.
@@ -113,9 +104,6 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
 
 // Notifies the print view manager that the system dialog has been cancelled
 // after being opened from Print Preview.
-#if BUILDFLAG(IS_WIN) && BUILDFLAG(ENABLE_PRINT_PREVIEW)
-  void SystemDialogCancelled();
-#endif
 
   std::u16string RenderSourceName();
 
@@ -142,13 +130,6 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
   void RemoveTestObserver(TestObserver& observer);
 
  protected:
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  using PrintDocumentCallback =
-      base::OnceCallback<void(scoped_refptr<base::RefCountedMemory> print_data,
-                              const gfx::Size& page_size,
-                              const gfx::Rect& content_area,
-                              const gfx::Point& offsets)>;
-#endif
 
   explicit PrintViewManagerBase(content::WebContents* web_contents);
 
@@ -221,24 +202,6 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
                                      mojom::ScriptedPrintParamsPtr params,
                                      ScriptedPrintCallback callback);
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  // Helper method bound to `content_analysis_before_printing_document_` when
-  // content analysis should happen right before the document is to be printed.
-  // This method is virtual for testing purposes.
-  virtual void ContentAnalysisBeforePrintingDocument(
-      enterprise_connectors::ContentAnalysisDelegate::Data scanning_data,
-      scoped_refptr<base::RefCountedMemory> print_data,
-      const gfx::Size& page_size,
-      const gfx::Rect& content_area,
-      const gfx::Point& offsets);
-
-  // Helper method to set `analyzing_content_` in child classes.
-  void set_analyzing_content(bool analyzing);
-
-  void set_content_analysis_before_printing_document(
-      PrintDocumentCallback callback);
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-
   // Manages the low-level talk to the printer.
   scoped_refptr<PrintJob> print_job_;
 
@@ -279,17 +242,11 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
   // Helpers for PrintForPrintPreview();
   void OnPrintSettingsDone(scoped_refptr<base::RefCountedMemory> print_data,
                            uint32_t page_count,
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-                           bool show_system_dialog,
-#endif
                            PrinterHandler::PrintCallback callback,
                            std::unique_ptr<PrinterQuery> printer_query);
 
   void StartLocalPrintJob(scoped_refptr<base::RefCountedMemory> print_data,
                           uint32_t page_count,
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-                          bool show_system_dialog,
-#endif
                           int cookie,
                           PrinterHandler::PrintCallback callback);
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
@@ -350,19 +307,6 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
   // Release the PrinterQuery associated with our `cookie_`.
   void ReleasePrinterQuery();
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  // Helper method called after a verdict has been obtained from scanning
-  // to-be-printed content, right before the actual `print_job_` starts.
-  // Printing will proceed only if `allowed` is set to true, otherwise the print
-  // job will be cancelled.
-  void CompletePrintDocumentAfterContentAnalysis(
-      scoped_refptr<base::RefCountedMemory> print_data,
-      const gfx::Size& page_size,
-      const gfx::Rect& content_area,
-      const gfx::Point& offsets,
-      bool allowed);
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-
   bool PrintNowImpl(content::RenderFrameHost* rfh, bool print_selection_only);
 
   // The current RFH that is printing with a system printing dialog.
@@ -373,10 +317,6 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
 
   // Indication that the job is getting canceled.
   bool canceling_job_ = false;
-
-#if BUILDFLAG(IS_ANDROID)
-  bool print_selection_only_ = false;
-#endif
 
   // Set while running an inner message loop inside RenderAllMissingPagesNow().
   // This means we are _blocking_ until all the necessary pages have been
@@ -390,15 +330,6 @@ class PrintViewManagerBase : public PrintManager, public PrintJob::Observer {
   // Client ID with the print backend service manager for system print dialog.
   std::optional<PrintBackendServiceManager::ClientId> query_with_ui_client_id_;
 #endif
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  // Indicates that the page/document is currently undergoing content analysis.
-  bool analyzing_content_ = false;
-
-  // Called by `PrintDocument` to insert content analysis logic before key
-  // printing steps like `PrintJob::StartPrinting`.
-  PrintDocumentCallback content_analysis_before_printing_document_;
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
 
   const scoped_refptr<PrintQueriesQueue> queue_;
 

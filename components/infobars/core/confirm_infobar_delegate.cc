@@ -7,7 +7,6 @@
 #include <optional>
 
 #include "base/no_destructor.h"
-#include "build/build_config.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/ui_base_types.h"
@@ -106,16 +105,6 @@ bool ConfirmInfoBarDelegate::ShouldShowLinkBeforeButton() const {
 int ConfirmInfoBarDelegate::GetLinkSpacingWhenPositionedBeforeButton() const {
   return 0;
 }
-
-#if BUILDFLAG(IS_IOS)
-bool ConfirmInfoBarDelegate::UseIconBackgroundTint() const {
-  return true;
-}
-
-bool ConfirmInfoBarDelegate::IgnoreIconColorWithTint() const {
-  return true;
-}
-#endif
 
 bool ConfirmInfoBarDelegate::Accept() {
   for (auto& observer : observers_) {

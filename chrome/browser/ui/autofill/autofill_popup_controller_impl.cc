@@ -49,8 +49,6 @@
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_util.h"
-#include "components/compose/core/browser/compose_features.h"
-#include "components/compose/core/browser/config.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/browser/browser_accessibility_state.h"
@@ -93,11 +91,8 @@ bool ShouldEnforcePaintChecks(AutofillSuggestionTriggerSource trigger_source) {
     case AutofillSuggestionTriggerSource::kPasswordManager:
     case AutofillSuggestionTriggerSource::kiOS:
     case AutofillSuggestionTriggerSource::kManualFallbackPasswords:
-    case AutofillSuggestionTriggerSource::kComposeDialogLostFocus:
-    case AutofillSuggestionTriggerSource::kComposeDelayedProactiveNudge:
     case AutofillSuggestionTriggerSource::kPasswordManagerProcessedFocusedField:
     case AutofillSuggestionTriggerSource::kProactivePasswordRecovery:
-    case AutofillSuggestionTriggerSource::kGlic:
       return true;
   }
 }
@@ -129,11 +124,8 @@ std::optional<AutofillPopupView::SearchBarConfig> GetSearchBarConfig(
     case AutofillSuggestionTriggerSource::kOpenTextDataListChooser:
     case AutofillSuggestionTriggerSource::kPasswordManager:
     case AutofillSuggestionTriggerSource::kiOS:
-    case AutofillSuggestionTriggerSource::kComposeDialogLostFocus:
-    case AutofillSuggestionTriggerSource::kComposeDelayedProactiveNudge:
     case AutofillSuggestionTriggerSource::kPasswordManagerProcessedFocusedField:
     case AutofillSuggestionTriggerSource::kProactivePasswordRecovery:
-    case AutofillSuggestionTriggerSource::kGlic:
     case AutofillSuggestionTriggerSource::kAtMemoryInactivityNudge:
     case AutofillSuggestionTriggerSource::kUnspecified:
       return std::nullopt;
@@ -241,11 +233,8 @@ std::optional<AutofillPopupView::SubPopupConfig> GetSubPopupConfig(
     case AutofillSuggestionTriggerSource::kOpenTextDataListChooser:
     case AutofillSuggestionTriggerSource::kPasswordManager:
     case AutofillSuggestionTriggerSource::kiOS:
-    case AutofillSuggestionTriggerSource::kComposeDialogLostFocus:
-    case AutofillSuggestionTriggerSource::kComposeDelayedProactiveNudge:
     case AutofillSuggestionTriggerSource::kPasswordManagerProcessedFocusedField:
     case AutofillSuggestionTriggerSource::kProactivePasswordRecovery:
-    case AutofillSuggestionTriggerSource::kGlic:
     case AutofillSuggestionTriggerSource::kUnspecified:
       return std::nullopt;
   }
@@ -444,16 +433,6 @@ void AutofillPopupControllerImpl::Show(
     // and only permit a single call to `Show`.
     key_press_observer_.Reset();
     key_press_observer_.Observe(rfh);
-
-    if (non_filtered_suggestions_.size() == 1 &&
-        non_filtered_suggestions_[0].type ==
-            SuggestionType::kComposeSavedStateNotification) {
-      const compose::Config& config = compose::GetComposeConfig();
-      fading_popup_timer_.Start(
-          FROM_HERE, config.saved_state_timeout,
-          base::BindOnce(&AutofillSuggestionController::Hide, GetWeakPtr(),
-                         SuggestionHidingReason::kFadeTimerExpired));
-    }
   }
   delegate_->OnSuggestionsShown(
       non_filtered_suggestions_,
@@ -728,7 +707,6 @@ bool AutofillPopupControllerImpl::RemoveSuggestion(
     case FillingProduct::kLoyaltyCard:
     case FillingProduct::kPasskey:
     case FillingProduct::kPassword:
-    case FillingProduct::kCompose:
     case FillingProduct::kAutofillAi:
     case FillingProduct::kIdentityCredential:
     case FillingProduct::kDataList:

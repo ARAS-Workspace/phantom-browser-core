@@ -21,7 +21,6 @@
 
 namespace {
 constexpr size_t kMobileMostVisitedTilesLimit = 10;
-constexpr bool is_android = !!BUILDFLAG(IS_ANDROID);
 constexpr size_t kMaxSuggestionsPerUnscopedExtension = 4;
 constexpr size_t kMaxExtensions = 2;
 }  // namespace
@@ -684,33 +683,6 @@ AndroidComposeboxZpsSection::AndroidComposeboxZpsSection(
           },
           group_configs) {}
 
-IOSComposeboxZpsSection::IOSComposeboxZpsSection(
-    const omnibox::GroupConfigMap& group_configs,
-    size_t max_suggestions,
-    size_t max_aim_suggestions,
-    size_t max_contextual_suggestions)
-    : ZpsSection(max_suggestions,
-                 {
-                     Group(max_suggestions,
-                           {
-                               {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST,
-                                max_aim_suggestions},
-                               {omnibox::GROUP_MIA_RECOMMENDATIONS,
-                                max_aim_suggestions},
-                           }),
-                     Group(max_suggestions,
-                           {
-                               {omnibox::GROUP_AI_MODE_ZERO_SUGGEST_CANNED,
-                                max_aim_suggestions},
-                           }),
-                     Group(max_suggestions,
-                           {
-                               {omnibox::GROUP_CONTEXTUAL_SEARCH,
-                                max_contextual_suggestions},
-                           }),
-                 },
-                 group_configs) {}
-
 DesktopComposeboxZpsSection::DesktopComposeboxZpsSection(
     const omnibox::GroupConfigMap& group_configs,
     size_t max_suggestions,
@@ -825,9 +797,7 @@ void ZpsSectionWithMVTiles::InitFromMatches(ACMatches& matches) {
         return m.suggestion_group_id.value_or(omnibox::GROUP_INVALID) ==
                omnibox::GROUP_MOBILE_MOST_VISITED;
       });
-  const size_t max_most_visited_tiles =
-      is_android ? OmniboxFieldTrial::kOmniboxNumWebZpsMostVisitedUrls.Get()
-                 : kMobileMostVisitedTilesLimit;
+  const size_t max_most_visited_tiles = kMobileMostVisitedTilesLimit;
   // In the event we find more MV tiles than we can accommodate, trim the limit.
   limit_ += std::min(tile_count, max_most_visited_tiles);
   // Note that the horizontal render group takes a single slot in vertical list:
@@ -839,115 +809,3 @@ void ZpsSectionWithMVTiles::InitFromMatches(ACMatches& matches) {
   limit_ -= (tile_count ? 1 : 0);
   ZpsSection::InitFromMatches(matches);
 }
-
-void IOSNTPZpsSection::InitFromMatches(ACMatches& matches) {
-  bool mia_suggestions_detected =
-      std::ranges::any_of(matches, [&](const auto& match) {
-        return match.suggestion_group_id.value_or(omnibox::GROUP_INVALID) ==
-               omnibox::GROUP_MIA_RECOMMENDATIONS;
-      });
-
-  if (omnibox_feature_configs::MiaZPS::Get()
-          .suppress_psuggest_backfill_with_mia &&
-      mia_suggestions_detected) {
-    // Hacky and delicate, but follows a pattern found in other sections of this
-    // file.
-    const_cast<Group::LimitAndCount&>(
-        groups_[1].group_id_limits_and_counts().at(
-            omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST))
-        .limit = 0;
-  }
-
-  ZpsSectionWithLocalHistory::InitFromMatches(matches);
-}
-
-IOSNTPZpsSection::IOSNTPZpsSection(const omnibox::GroupConfigMap& group_configs,
-                                   bool mia_enabled)
-    : ZpsSectionWithLocalHistory(
-          26,
-          {
-              Group(1,
-                    {
-                        {omnibox::GROUP_MOBILE_CLIPBOARD, 1},
-                    }),
-              Group(20,
-                    {
-                        {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST_WITH_MIA,
-                         mia_enabled ? 20 : 0},
-                        {omnibox::GROUP_MIA_RECOMMENDATIONS,
-                         mia_enabled ? 20 : 0},
-                        {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST, 20},
-                    }),
-              Group(5,
-                    {
-                        {omnibox::GROUP_TRENDS, 5},
-                    }),
-          },
-          group_configs) {}
-
-IOSSRPZpsSection::IOSSRPZpsSection(const omnibox::GroupConfigMap& group_configs)
-    : ZpsSectionWithMVTiles(
-          20,
-          {
-              Group(1,
-                    {
-                        {omnibox::GROUP_MOBILE_SEARCH_READY_OMNIBOX, 1},
-                    }),
-              Group(1,
-                    {
-                        {omnibox::GROUP_MOBILE_CLIPBOARD, 1},
-                    }),
-              Group(kMobileMostVisitedTilesLimit,
-                    {
-                        {omnibox::GROUP_MOBILE_MOST_VISITED,
-                         kMobileMostVisitedTilesLimit},
-                    }),
-              Group(8,
-                    {
-                        {omnibox::GROUP_PREVIOUS_SEARCH_RELATED, 8},
-                    }),
-              Group(20,
-                    {
-                        {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST, 20},
-                    }),
-          },
-          group_configs) {}
-
-IOSWebZpsSection::IOSWebZpsSection(const omnibox::GroupConfigMap& group_configs)
-    : ZpsSectionWithMVTiles(
-          20,
-          {
-              Group(1,
-                    {
-                        {omnibox::GROUP_MOBILE_SEARCH_READY_OMNIBOX, 1},
-                    }),
-              Group(1,
-                    {
-                        {omnibox::GROUP_MOBILE_CLIPBOARD, 1},
-                    }),
-              Group(kMobileMostVisitedTilesLimit,
-                    {
-                        {omnibox::GROUP_MOBILE_MOST_VISITED,
-                         kMobileMostVisitedTilesLimit},
-                    }),
-              Group(8,
-                    {
-                        {omnibox::GROUP_VISITED_DOC_RELATED, 8},
-                    }),
-              Group(20,
-                    {
-                        {omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST, 20},
-                    }),
-          },
-          group_configs) {}
-
-IOSLensMultimodalZpsSection::IOSLensMultimodalZpsSection(
-    const omnibox::GroupConfigMap& group_configs)
-    : ZpsSection(10,
-                 {
-                     Group(10,
-                           {
-                               {omnibox::GROUP_MULTIMODAL, 10},
-                           }),
-                 },
-                 group_configs) {}

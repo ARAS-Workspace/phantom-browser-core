@@ -127,13 +127,6 @@ class TestInterfaceFactory final : public media::mojom::InterfaceFactory {
       mojo::PendingReceiver<media::mojom::Renderer> receiver) override {
     NOTREACHED();
   }
-#if BUILDFLAG(ENABLE_CAST_RENDERER)
-  void CreateCastRenderer(
-      const base::UnguessableToken& overlay_plane_id,
-      mojo::PendingReceiver<media::mojom::Renderer> receiver) override {
-    NOTREACHED();
-  }
-#endif
 #if BUILDFLAG(IS_ANDROID)
   void CreateFlingingRenderer(
       const std::string& presentation_id,
@@ -147,15 +140,6 @@ class TestInterfaceFactory final : public media::mojom::InterfaceFactory {
                  CreateCdmCallback callback) override {
     NOTREACHED();
   }
-#if BUILDFLAG(IS_WIN)
-  void CreateMediaFoundationRenderer(
-      mojo::PendingRemote<media::mojom::MediaLog> media_log_remote,
-      mojo::PendingReceiver<media::mojom::Renderer> receiver,
-      mojo::PendingReceiver<media::mojom::MediaFoundationRendererExtension>
-          renderer_extension_receiver) override {
-    NOTREACHED();
-  }
-#endif  // BUILDFLAG(IS_WIN)
 
  private:
   TestAudioEncoder audio_encoder_;

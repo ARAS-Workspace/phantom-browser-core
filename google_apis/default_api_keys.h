@@ -19,7 +19,6 @@ struct DefaultApiKeys {
   static constexpr char kUnsetApiToken[] = "dummytoken";
 
   bool allow_unset_values;
-  bool allow_override_via_environment;
   bool is_using_google_chrome_keys;
 
   const char* google_api_key;
@@ -27,22 +26,10 @@ struct DefaultApiKeys {
 #if BUILDFLAG(SUPPORT_CDM_SERVER_CERTIFICATE)
   const char* google_cdm_server_certificate;
 #endif
-#if BUILDFLAG(IS_ANDROID)
-  const char* google_api_key_android_non_stable;
-#else
   const char* google_api_key_hats;
-#endif  // BUILDFLAG(IS_ANDROID)
   const char* google_api_key_remoting;
   const char* google_api_key_soda;
   const char* google_api_key_partial_translate;
-#if BUILDFLAG(IS_CHROMEOS)
-  const char* google_api_key_sharing;
-  const char* google_api_key_read_aloud;
-  const char* google_api_key_fresnel;
-  const char* google_api_key_boca;
-  const char* google_api_key_cros_system_geo_;
-  const char* google_api_key_cros_chrome_geo_;
-#endif
 
   const char* google_client_id_main;
   const char* google_client_secret_main;

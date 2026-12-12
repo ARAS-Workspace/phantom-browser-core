@@ -7,7 +7,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
-#include "chrome/browser/profiles/batch_upload/batch_upload_service_test_helper.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
@@ -32,9 +31,10 @@
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
+#include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
+#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/subscription_eligibility/subscription_eligibility_prefs.h"
-#include "components/supervised_user/test_support/supervised_user_signin_test_utils.h"
 #include "components/sync/base/features.h"
 #include "components/sync/protocol/sync_enums.pb.h"
 #include "components/sync/test/test_sync_service.h"
@@ -77,13 +77,6 @@ enum class ManagementStatus {
   kSupervisedUser
 };
 
-enum class WithLocalData {
-  kNoLocalData,
-  kSingleLocalData,
-  kMultipleLocalData,
-  kWithBookmarksLocalData,
-};
-
 struct ProfileMenuViewPixelTestParam {
   PixelTestParam pixel_test_param;
   ProfileTypePixelTestParam profile_type_param =
@@ -95,7 +88,6 @@ struct ProfileMenuViewPixelTestParam {
   bool account_image_available = true;
   bool sync_disabled = false;
   bool with_ai_avatar_ring = false;
-  WithLocalData with_local_data = WithLocalData::kNoLocalData;
   bool with_cross_device_signin_promo = false;
   bool with_cross_device_signin_new_badge = false;
   bool with_account_preview_preference = false;
@@ -283,58 +275,6 @@ const ProfileMenuViewPixelTestParam kPixelTestParams[] = {
             {{syncer::kReplaceSyncPromosWithSignInPromos, {}}},
     },
     {
-        .pixel_test_param = {.test_suffix = "BatchUploadPromoSingleLocalData"},
-        .signin_status = SigninStatusPixelTestParam::kSignedInNoSync,
-        .with_local_data = WithLocalData::kSingleLocalData,
-        .extra_features_and_params =
-            {{switches::kSigninWindows10DepreciationStateBypassForTesting, {}}},
-    },
-    {
-        .pixel_test_param = {.test_suffix =
-                                 "BatchUploadPromoMultipleLocalDataDarkTheme",
-                             .use_dark_theme = true},
-        .signin_status = SigninStatusPixelTestParam::kSignedInNoSync,
-        .with_local_data = WithLocalData::kMultipleLocalData,
-        .extra_features_and_params =
-            {{switches::kSigninWindows10DepreciationStateBypassForTesting, {}}},
-    },
-    {
-        .pixel_test_param = {.test_suffix = "BatchUploadPrimaryPromo"},
-        .signin_status = SigninStatusPixelTestParam::kSignedInWithHistorySync,
-        .with_local_data = WithLocalData::kMultipleLocalData,
-        .extra_features_and_params =
-            {{switches::kSigninWindows10DepreciationStateBypassForTesting, {}}},
-    },
-    {
-        .pixel_test_param = {.test_suffix = "BatchUploadBookmarksPrimaryPromo"},
-        .signin_status = SigninStatusPixelTestParam::kSignedInNoSync,
-        .with_local_data = WithLocalData::kWithBookmarksLocalData,
-        .extra_features_and_params =
-            {{switches::kSigninWindows10DepreciationStateBypassForTesting, {}}},
-    },
-    {
-        .pixel_test_param =
-            {.test_suffix = "BatchUploadWindows10DepreciationPrimaryPromo"},
-        .signin_status = SigninStatusPixelTestParam::kSignedInNoSync,
-        .with_local_data = WithLocalData::kMultipleLocalData,
-        .extra_features_and_params =
-            {{switches::kSigninWindows10DepreciationStateForTesting, {}}},
-    },
-    {
-        .pixel_test_param = {.test_suffix = "AvatarSyncPromo"},
-        .signin_status = SigninStatusPixelTestParam::kSignedInNoSync,
-        // `switches::kAvatarButtonSyncPromoForTesting` and
-        // `syncer::kReplaceSyncPromosWithSignInPromos` are not compatible and
-        // cannot be activated at the same time, as
-        // `syncer::kReplaceSyncPromosWithSignInPromos` would override the
-        // behavior. Explicitly disable in this case.
-        .extra_features_and_params =
-            {{switches::kAvatarButtonSyncPromoForTesting, {}}},
-        .disabled_features =
-            {syncer::kReplaceSyncPromosWithSignInPromos,
-             syncer::kReplaceSyncPromosWithSigninPromosNewSignin},
-    },
-    {
         .pixel_test_param = {.test_suffix = "SignedIn_HistorySyncEnabled"},
         .signin_status = SigninStatusPixelTestParam::kSignedInWithHistorySync,
     },
@@ -378,15 +318,8 @@ class ProfileMenuViewPixelTest
  public:
   ProfileMenuViewPixelTest()
       : ProfilesPixelTestBaseT<DialogBrowserTest>(GetParam().pixel_test_param) {
-    // 1. Get default-disabled features.
-    // Disabled by default but may be overridden by `extra_features_and_params`.
-    base::flat_set<base::test::FeatureRef> disabled_features_set = {
-        // This feature is disabled by default as it is not compatible with
-        // `syncer::kReplaceSyncPromosWithSignInPromos` (enabled by default in
-        // the test suite). If this feature needs to be enabled, then
-        // `syncer::kReplaceSyncPromosWithSignInPromos` should explicitly be
-        // disabled as well.
-        switches::kAvatarButtonSyncPromoForTesting};
+    // 1. Start with no default-disabled features.
+    base::flat_set<base::test::FeatureRef> disabled_features_set;
 
     // 2. Remove params-enabled features from the default-disabled set.
     for (const auto& [feature, _] : GetParam().extra_features_and_params) {
@@ -448,8 +381,6 @@ class ProfileMenuViewPixelTest
   void SetUpBrowserContextKeyedServices(
       content::BrowserContext* context) override {
     ProfilesPixelTestBaseT::SetUpBrowserContextKeyedServices(context);
-    batch_upload_test_helper_.SetupBatchUploadTestingFactoryInProfile(
-        Profile::FromBrowserContext(context));
   }
 
   void OnWillCreateBrowserContextServices(
@@ -543,7 +474,6 @@ class ProfileMenuViewPixelTest
                      SkColor color = SK_ColorTRANSPARENT,
                      bool dark_mode = false) {
     ThemeService* service = ThemeServiceFactory::GetForProfile(&profile);
-    service->UseDeviceTheme(false);
 
     if (color != SK_ColorTRANSPARENT) {
       service->SetUserColorAndBrowserColorVariant(
@@ -673,8 +603,12 @@ class ProfileMenuViewPixelTest
         break;
       case ManagementStatus::kSupervisedUser:
         if (!account_info.IsEmpty()) {
-          supervised_user::UpdateSupervisionStatusForAccount(
-              account_info, identity_manager, true);
+          AccountCapabilitiesTestMutator mutator(&account_info);
+          mutator.set_is_subject_to_parental_controls(true);
+          account_info = AccountInfo::Builder(account_info)
+                             .SetIsChildAccount(signin::Tribool::kTrue)
+                             .Build();
+          signin::UpdateAccountInfoForAccount(identity_manager, account_info);
           break;
         }
     }
@@ -742,33 +676,6 @@ class ProfileMenuViewPixelTest
       sync_service()->SetAllowedByEnterprisePolicy(false);
     }
 
-    size_t local_data_count = 0;
-    syncer::DataType data_type = syncer::PASSWORDS;
-    switch (GetParam().with_local_data) {
-      case WithLocalData::kNoLocalData:
-        break;
-      case WithLocalData::kSingleLocalData:
-        local_data_count = 1;
-        break;
-      case WithLocalData::kMultipleLocalData:
-        local_data_count = 5;
-        break;
-      case WithLocalData::kWithBookmarksLocalData:
-        local_data_count = 5;
-        data_type = syncer::BOOKMARKS;
-        break;
-    }
-    if (local_data_count != 0) {
-      batch_upload_test_helper_.SetReturnDescriptions(data_type,
-                                                      local_data_count);
-    }
-
-    if (GetParam().with_local_data == WithLocalData::kWithBookmarksLocalData) {
-      browser()->GetProfile()->GetPrefs()->SetString(
-          prefs::kGoogleServicesLastSyncingGaiaId,
-          account_info.gaia.ToString());
-    }
-
     if (GetParam().with_ai_avatar_ring) {
       browser()->GetProfile()->GetPrefs()->SetInteger(
           subscription_eligibility::prefs::kAiSubscriptionTier, 1);
@@ -784,7 +691,7 @@ class ProfileMenuViewPixelTest
           .gaia_id = GaiaId(account_info.gaia),
           .preferred_data_types =
               {
-                  {syncer::PASSWORDS, signin::SyncDataQuartile::kAboveQ3},
+                  {syncer::BOOKMARKS, signin::SyncDataQuartile::kAboveQ3},
               },
           .other_device_form_factor =
               sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP,
@@ -863,7 +770,6 @@ class ProfileMenuViewPixelTest
   base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<policy::ScopedManagementServiceOverrideForTesting>
       scoped_browser_management_;
-  BatchUploadServiceTestHelper batch_upload_test_helper_;
   base::CallbackListSubscription create_services_subscription_;
 };
 

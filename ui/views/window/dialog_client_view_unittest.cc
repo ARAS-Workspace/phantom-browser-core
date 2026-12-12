@@ -692,9 +692,7 @@ TEST_F(DialogClientViewTest, IgnorePossiblyUnintendedClicks_TouchAfterShown) {
   EXPECT_TRUE(widget()->IsClosed());
 }
 
-// TODO(crbug.com/40269697): investigate the tests on ChromeOS and
-// fuchsia
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_FUCHSIA)
+// TODO(crbug.com/40269697): investigate the tests on fuchsia
 class DesktopDialogClientViewTest : public DialogClientViewTest {
  public:
   void SetUp() override {
@@ -761,7 +759,6 @@ TEST_F(DesktopDialogClientViewTest,
                      ui::EF_NONE, ui::EF_NONE));
   EXPECT_TRUE(widget()->IsClosed());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_FUCHSIA)
 
 #if BUILDFLAG(ENABLE_DESKTOP_AURA)
 TEST_F(DialogClientViewTest,

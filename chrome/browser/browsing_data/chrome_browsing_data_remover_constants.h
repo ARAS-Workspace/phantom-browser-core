@@ -24,9 +24,6 @@ constexpr DataType DATA_TYPE_EMBEDDER_BEGIN =
 constexpr DataType DATA_TYPE_HISTORY = DATA_TYPE_EMBEDDER_BEGIN;
 constexpr DataType DATA_TYPE_FORM_DATA = DATA_TYPE_EMBEDDER_BEGIN << 1;
 constexpr DataType DATA_TYPE_PASSWORDS = DATA_TYPE_EMBEDDER_BEGIN << 2;
-#if BUILDFLAG(IS_ANDROID)
-constexpr DataType DATA_TYPE_WEB_APP_DATA = DATA_TYPE_EMBEDDER_BEGIN << 3;
-#endif
 constexpr DataType DATA_TYPE_SITE_USAGE_DATA = DATA_TYPE_EMBEDDER_BEGIN << 4;
 constexpr DataType DATA_TYPE_PERSISTENT_PERMISSION = DATA_TYPE_EMBEDDER_BEGIN
                                                      << 5;
@@ -42,12 +39,9 @@ constexpr DataType DATA_TYPE_LOCAL_CUSTOM_DICTIONARY = DATA_TYPE_EMBEDDER_BEGIN
                                                        << 12;
 constexpr DataType DATA_TYPE_ISOLATED_WEB_APP_COOKIES = DATA_TYPE_EMBEDDER_BEGIN
                                                         << 13;
-constexpr DataType DATA_TYPE_READING_LIST = DATA_TYPE_EMBEDDER_BEGIN << 14;
 constexpr DataType DATA_TYPE_TABS = DATA_TYPE_EMBEDDER_BEGIN << 15;
 constexpr DataType DATA_TYPE_SEARCH_ENGINE_CHOICE = DATA_TYPE_EMBEDDER_BEGIN
                                                     << 16;
-constexpr DataType DATA_TYPE_PRIVATE_VERIFICATION_TOKENS =
-    DATA_TYPE_EMBEDDER_BEGIN << 17;
 
 // Group datatypes.
 
@@ -57,16 +51,12 @@ constexpr DataType DATA_TYPE_SITE_DATA =
     content::BrowsingDataRemover::DATA_TYPE_COOKIES |
     content::BrowsingDataRemover::DATA_TYPE_DOM_STORAGE |
     content::BrowsingDataRemover::DATA_TYPE_MEDIA_LICENSES |
-#if BUILDFLAG(IS_ANDROID)
-    DATA_TYPE_WEB_APP_DATA |
-#endif
     DATA_TYPE_SITE_USAGE_DATA | DATA_TYPE_PERSISTENT_PERMISSION |
     DATA_TYPE_EXTERNAL_PROTOCOL_DATA | DATA_TYPE_ISOLATED_ORIGINS |
     DATA_TYPE_ISOLATED_WEB_APP_COOKIES |
     content::BrowsingDataRemover::DATA_TYPE_PRIVACY_SANDBOX |
     content::BrowsingDataRemover::DATA_TYPE_DEVICE_BOUND_SESSIONS |
-    content::BrowsingDataRemover::DATA_TYPE_DECLARATIVE_PERFORMANCE_OBSERVER |
-    DATA_TYPE_PRIVATE_VERIFICATION_TOKENS;
+    content::BrowsingDataRemover::DATA_TYPE_DECLARATIVE_PERFORMANCE_OBSERVER;
 
 // Datatypes protected by Important Sites.
 constexpr DataType IMPORTANT_SITES_DATA_TYPES =
@@ -99,7 +89,6 @@ constexpr DataType ALL_DATA_TYPES =
     DATA_TYPE_CONTENT_SETTINGS |         //
     DATA_TYPE_BOOKMARKS |                //
     DATA_TYPE_LOCAL_CUSTOM_DICTIONARY |  //
-    DATA_TYPE_READING_LIST |             //
     DATA_TYPE_SEARCH_ENGINE_CHOICE;
 
 // Includes all available remove options. Meant to be used when the Profile

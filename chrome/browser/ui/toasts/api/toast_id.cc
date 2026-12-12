@@ -51,8 +51,6 @@ std::string_view GetToastName(ToastId toast_id) {
       return "DiceUserMigrated";
     case ToastId::kEmailVerified:
       return "EmailVerified";
-    case ToastId::kGlicShareImageFailed:
-      return "GlicShareImageFailed";
     case ToastId::kCopiedToClipboard:
       return "CopiedToClipboard";
     case ToastId::kEnhancedBundledSecuritySettings:
@@ -83,8 +81,6 @@ std::string_view GetToastName(ToastId toast_id) {
       return "SendTabToSelfFailure";
     case ToastId::kSendTabToSelfSuccessThrottled:
       return "SendTabToSelfSuccessThrottled";
-    case ToastId::kReportUnsafeSiteConfirmation:
-      return "ReportUnsafeSiteConfirmation";
     case ToastId::kDefaultBrowserUpdateSuccess:
       return "DefaultBrowserUpdateSuccess";
     case ToastId::kSendTabToSelfNoInternetConnection:
@@ -101,12 +97,6 @@ std::string_view GetToastName(ToastId toast_id) {
       return "EnterpriseCopyAudit";
     case ToastId::kEnterpriseCopyKeptInManagedChrome:
       return "EnterpriseCopyKeptInManagedChrome";
-    case ToastId::kDictationError:
-      return "DictationError";
-    case ToastId::kDictationStopped:
-      return "DictationStopped";
-    case ToastId::kGlicSelectionHiddenForSite:
-      return "GlicSelectionHiddenForSite";
     case ToastId::kEnterpriseCopyWarning:
       return "EnterpriseCopyWarning";
     case ToastId::kEnterpriseCopyBlocked:

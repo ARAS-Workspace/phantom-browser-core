@@ -219,12 +219,12 @@ base::DictValue CreateProfileState(const ProfileAttributesEntry* entry,
       IDS_PROFILE_PICKER_PROFILE_CARD_LABEL, local_profile_name);
   if (entry->GetIsManaged() == signin::Tribool::kTrue) {
     profile_entry.Set("avatarBadge", "cr:domain");
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   } else if (entry->IsSupervised()) {
     profileCardButtonLabel = l10n_util::GetStringFUTF16(
         IDS_PROFILE_PICKER_PROFILE_CARD_LABEL_SUPERVISED, local_profile_name);
     profile_entry.Set("avatarBadge", "cr:family-link");
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   } else {
     profile_entry.Set("avatarBadge", "");
   }
@@ -240,32 +240,9 @@ base::DictValue CreateProfileState(const ProfileAttributesEntry* entry,
   return profile_entry;
 }
 
-// Opens a URL form the Chrome support Help Center based on the intended action
-// from the user.
-// Either Sign in to Chrome if there are no eligible profiles.
-// Or add a new Profile if the existing profiles do not match the user's need.
-void OpenLearnMoreURL(bool is_profile_list_empty,
-                      BrowserWindowInterface* browser) {
-  // Browser may be closing if the Profile was locked after being loaded for
-  // example.
-  if (!browser || browser->IsDeleteScheduled()) {
-    return;
-  }
-
-  browser->OpenURL(
-      content::OpenURLParams(
-          GURL(is_profile_list_empty
-                   ? chrome::kSigninOnDesktopLearnMoreURL
-                   : chrome::kAddNewProfileOnDesktopLearnMoreURL),
-          content::Referrer(), WindowOpenDisposition::NEW_FOREGROUND_TAB,
-          ui::PAGE_TRANSITION_LINK, false),
-      /*navigation_handle_callback=*/{});
-}
-
 }  // namespace
 
-ProfilePickerHandler::ProfilePickerHandler(bool is_glic_version)
-    : is_glic_version_(is_glic_version) {}
+ProfilePickerHandler::ProfilePickerHandler() = default;
 
 ProfilePickerHandler::~ProfilePickerHandler() {
   OnJavascriptDisallowed();
@@ -323,10 +300,6 @@ void ProfilePickerHandler::RegisterMessages() {
       "closeProfileStatistics",
       base::BindRepeating(&ProfilePickerHandler::HandleCloseProfileStatistics,
                           base::Unretained(this)));
-  web_ui()->RegisterMessageCallback(
-      "selectNewAccount",
-      base::BindRepeating(&ProfilePickerHandler::HandleSelectNewAccount,
-                          base::Unretained(this)));
   // TODO(crbug.com/40144179): Consider renaming this message to
   // 'createLocalProfile' as this is only used for local profiles.
   web_ui()->RegisterMessageCallback(
@@ -361,10 +334,6 @@ void ProfilePickerHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
       "updateProfileOrder",
       base::BindRepeating(&ProfilePickerHandler::HandleUpdateProfileOrder,
-                          base::Unretained(this)));
-  web_ui()->RegisterMessageCallback(
-      "onLearnMoreClicked",
-      base::BindRepeating(&ProfilePickerHandler::HandleOnLearnMoreClicked,
                           base::Unretained(this)));
   Profile* profile = Profile::FromWebUI(web_ui());
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
@@ -429,72 +398,12 @@ void ProfilePickerHandler::TryLaunchLockedProfile(
   CHECK(signin_util::IsForceSigninEnabled());
   CHECK(entry.IsSigninRequired());
 
-  // Only pre-exisitng locked profiles can be reused by reauthing. We consider a
-  // profile as pre-existing if it has been active previously and signed into,
-  // and if there is a RestrictSigninToPattern policy, the account would also
-  // need to match the policy filter.
-
-  // Reauth attempt.
-  if ((syncer::IsReplaceSyncPromosWithSignInPromosEnabled() &&
-       entry.GetSigninState() != SigninState::kNotSignedIn) ||
-      entry.CanBeManaged()) {
-    // Glic version cannot run the reauth steps, show a dialog instead that
-    // will redirect the user to the regular version of the picker.
-    if (is_glic_version_) {
-      DisplaySigninErrorDialog(
-          /*profile_path=*/base::FilePath(),
-          ForceSigninUIError::ReauthNotSupportedByGlicFlow());
-      OnResetPickerButtons(false);
-      return;
-    }
-
-    g_browser_process->profile_manager()->LoadProfileByPath(
-        entry.GetPath(), /*incognito=*/false,
-        base::BindOnce(&ProfilePickerHandler::OnProfileLoadedForSwitchToReauth,
-                       weak_factory_.GetWeakPtr()));
-    return;
-  }
-
-  // Default profile, not yet active, fresh sign in is allowed as the profile
-  // was not used yet. Default profile is the automatically created profile,
-  // initial profile or after deleting the last profile for example.
-  if (entry.GetActiveTime().is_null()) {
-    // Triggers a fresh sign in via profile picker without existing email
-    // address.
-    std::vector<StepSwitchFinishedCallback> callbacks;
-    callbacks.emplace_back(
-        base::BindOnce(&ProfilePickerHandler::OnLoadSigninFinished,
-                       weak_factory_.GetWeakPtr()));
-    callbacks.emplace_back(
-        base::BindOnce(&ProfilePickerHandler::OnResetPickerButtons,
-                       weak_factory_.GetWeakPtr()));
-    ProfilePicker::SwitchToSignIn(
-        entry.GetPath(),
-        CombineCallbacks<StepSwitchFinishedCallback, bool>(std::move(callbacks))
-            .value());
-    return;
-  }
-
-  // Remaining active profiles: those cannot be reauthed or signed in to.
-
   // Do not allow users to sign in to a pre-existing locked profile, as this may
   // force unexpected profile data merge.
   DisplaySigninErrorDialog(
       /*profile_path=*/base::FilePath(),
       ForceSigninUIError::ReauthNotAllowed());
   OnResetPickerButtons(false);
-}
-
-void ProfilePickerHandler::OnProfileLoadedForSwitchToReauth(Profile* profile) {
-  if (!profile) {
-    return;
-  }
-  ProfilePicker::SwitchToReauth(
-      profile,
-      base::BindOnce(&ProfilePickerHandler::OnResetPickerButtons,
-                     weak_factory_.GetWeakPtr()),
-      base::BindOnce(&ProfilePickerHandler::DisplayForceSigninErrorDialog,
-                     weak_factory_.GetWeakPtr(), profile->GetPath()));
 }
 
 void ProfilePickerHandler::DisplaySigninErrorDialog(
@@ -744,19 +653,6 @@ void ProfilePickerHandler::HandleUpdateProfileOrder(
       .UpdateProfilesOrderPref(from_index, to_index);
 }
 
-void ProfilePickerHandler::HandleOnLearnMoreClicked(
-    const base::ListValue& args) {
-  CHECK(is_glic_version_);
-  CHECK_EQ(0U, args.size());
-
-  bool is_profile_list_empty = GetProfilesAttributesForDisplay().empty();
-  // Loads the last used profile and open/uses a browser to show the help page.
-  profiles::SwitchToProfile(
-      g_browser_process->profile_manager()->GetLastUsedProfileDir(),
-      /*always_create=*/false,
-      base::BindOnce(&OpenLearnMoreURL, is_profile_list_empty));
-}
-
 void ProfilePickerHandler::HandleCloseProfileStatistics(
     const base::ListValue& args) {
   CHECK_EQ(0U, args.size());
@@ -808,37 +704,12 @@ void ProfilePickerHandler::OnProfileStatisticsReceived(
   dict.Set("profilePath", base::FilePathToValue(profile_path));
   base::DictValue stats;
   // Categories are defined in |kProfileStatisticsCategories|
-  // {"BrowsingHistory", "Passwords", "Bookmarks", "Autofill"}.
+  // {"BrowsingHistory", "Bookmarks"}.
   for (const auto& item : result) {
     stats.Set(item.category, item.count);
   }
   dict.Set("statistics", std::move(stats));
   FireWebUIListener("profile-statistics-received", dict);
-}
-
-void ProfilePickerHandler::HandleSelectNewAccount(const base::ListValue& args) {
-  AllowJavascript();
-  CHECK_EQ(1U, args.size());
-  std::optional<SkColor> profile_color = args[0].GetIfInt();
-  if (signin_util::IsForceSigninEnabled()) {
-    // Force sign-in policy uses a separate flow that doesn't initialize the
-    // profile color. Generate a new profile color here.
-    profile_color = GenerateNewProfileColor().color;
-  }
-  std::vector<StepSwitchFinishedCallback> callbacks;
-  callbacks.emplace_back(base::BindOnce(
-      &ProfilePickerHandler::OnLoadSigninFinished, weak_factory_.GetWeakPtr()));
-  callbacks.emplace_back(base::BindOnce(
-      &ProfilePickerHandler::OnResetPickerButtons, weak_factory_.GetWeakPtr()));
-  ProfilePicker::SwitchToSignIn(
-      profile_color,
-      CombineCallbacks<StepSwitchFinishedCallback, bool>(std::move(callbacks))
-          .value());
-}
-
-void ProfilePickerHandler::OnLoadSigninFinished(bool success) {
-  AllowJavascript();
-  FireWebUIListener("load-signin-finished", base::Value(success));
 }
 
 void ProfilePickerHandler::OnResetPickerButtons(bool success) {
@@ -869,15 +740,6 @@ ProfilePickerHandler::GetProfilesAttributesForDisplay() {
   std::erase_if(ordered_entries, [](const ProfileAttributesEntry* entry) {
     return entry->IsOmitted();
   });
-
-  // In Glic version, only allow profile entries that are eligible. This may
-  // cause the returned profile list to be empty, and will display different
-  // strings in the Ui.
-  if (is_glic_version_) {
-    std::erase_if(ordered_entries, [](const ProfileAttributesEntry* entry) {
-      return !entry->IsGlicEligible();
-    });
-  }
 
   size_t number_of_profiles = ordered_entries.size();
 

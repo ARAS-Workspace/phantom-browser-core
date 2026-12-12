@@ -13,7 +13,6 @@
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "media/media_buildflags.h"
@@ -29,9 +28,6 @@
 #include "base/mac/mac_util.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
 
 namespace switches {
 
@@ -59,75 +55,6 @@ const char kAutoGrantCapturedSurfaceControlPrompt[] =
 // Command line flag name to set the autoplay policy.
 const char kAutoplayPolicy[] = "autoplay-policy";
 
-// NOTE: callers should always use the free functions in
-// /media/cast/encoding/encoding_support.h instead of accessing these features
-// directly.
-//
-// TODO(crbug.com/286443864): Guard Cast Sender flags with !IS_ANDROID.
-// If enabled, completely disables use of AV1 hardware encoding for Cast
-// Streaming sessions.
-const char kCastStreamingForceDisableHardwareAv1[] =
-    "cast-streaming-force-disable-hardware-av1";
-
-// If enabled, completely disables use of H264 hardware encoding for Cast
-// Streaming sessions. Takes precedence over
-// kCastStreamingForceEnableHardwareH264.
-const char kCastStreamingForceDisableHardwareH264[] =
-    "cast-streaming-force-disable-hardware-h264";
-
-// If enabled, completely disables use of HEVC hardware encoding for Cast
-// Streaming sessions. Takes precedence over
-// kCastStreamingForceEnableHardwareHevc.
-const char kCastStreamingForceDisableHardwareHevc[] =
-    "cast-streaming-force-disable-hardware-hevc";
-
-// If enabled, completely disables use of VP8 hardware encoding for Cast
-// Streaming sessions. Takes precedence over
-// kCastStreamingForceEnableHardwareVp8.
-const char kCastStreamingForceDisableHardwareVp8[] =
-    "cast-streaming-force-disable-hardware-vp8";
-
-// If enabled, completely disables use of VP9 hardware encoding for Cast
-// Streaming sessions. Takes precedence over
-// kCastStreamingForceEnableHardwareVp9.
-const char kCastStreamingForceDisableHardwareVp9[] =
-    "cast-streaming-force-disable-hardware-vp9";
-
-// If enabled, allows use of AV1 hardware encoding for Cast Streaming sessions,
-// even on platforms where it is disabled due to performance and reliability
-// issues. kCastStreamingForceDisableHardwareAv1 must be disabled for this flag
-// to take effect.
-const char kCastStreamingForceEnableHardwareAv1[] =
-    "cast-streaming-force-enable-hardware-av1";
-
-// If enabled, allows use of H264 hardware encoding for Cast Streaming sessions,
-// even on platforms where it is disabled due to performance and reliability
-// issues. kCastStreamingForceDisableHardwareH264 must be disabled for this flag
-// to take effect.
-const char kCastStreamingForceEnableHardwareH264[] =
-    "cast-streaming-force-enable-hardware-h264";
-
-// If enabled, allows use of HEVC hardware encoding for Cast Streaming sessions,
-// even on platforms where it is disabled due to performance and reliability
-// issues. kCastStreamingForceDisableHardwareHevc must be disabled for this flag
-// to take effect.
-const char kCastStreamingForceEnableHardwareHevc[] =
-    "cast-streaming-force-enable-hardware-hevc";
-
-// If enabled, allows use of VP8 hardware encoding for Cast Streaming sessions,
-// even on platforms where it is disabled due to performance and reliability
-// issues. kCastStreamingForceDisableHardwareVp8 must be disabled for this flag
-// to take effect.
-const char kCastStreamingForceEnableHardwareVp8[] =
-    "cast-streaming-force-enable-hardware-vp8";
-
-// If enabled, allows use of VP9 hardware encoding for Cast Streaming sessions,
-// even on platforms where it is disabled due to performance and reliability
-// issues. kCastStreamingForceDisableHardwareVp9 must be disabled for this flag
-// to take effect.
-const char kCastStreamingForceEnableHardwareVp9[] =
-    "cast-streaming-force-enable-hardware-vp9";
-
 // Specifies the path to the Clear Key CDM for testing, which is necessary to
 // support External Clear Key key system when library CDM is enabled. Note that
 // External Clear Key key system support is also controlled by feature
@@ -152,10 +79,6 @@ const char kDisableBackgroundMediaSuspend[] =
 // the rendering smoothness.
 const char kDisableRTCSmoothnessAlgorithm[] =
     "disable-rtc-smoothness-algorithm";
-
-// Sets the default value for the kLiveCaptionEnabled preference to true.
-const char kEnableLiveCaptionPrefForTesting[] =
-    "enable-live-caption-pref-for-testing";
 
 // Causes the AudioManager to fail creating audio streams. Used when testing
 // various failure cases.
@@ -262,62 +185,12 @@ const char kVideoThreads[] = "video-threads";
 const char kAudioCodecsFromEDID[] = "audio-codecs-from-edid";
 #endif  // BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS)
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Allows remote attestation (RA) in dev mode for testing purpose. Usually RA
-// is disabled in dev mode because it will always fail. However, there are cases
-// in testing where we do want to go through the permission flow even in dev
-// mode. This can be enabled by this flag.
-const char kAllowRAInDevMode[] = "allow-ra-in-dev-mode";
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_FUCHSIA)
-// Forces AudioManagerFuchsia to assume that the AudioCapturer implements echo
-// cancellation.
-// TODO(crbug.com/42050621): Remove this once AudioManagerFuchsia is updated to
-// get this information from AudioCapturerFactory.
-const char kAudioCapturerWithEchoCancellation[] =
-    "audio-capturer-with-echo-cancellation";
-// Enables protected buffers for encrypted video streams.
-const char kEnableProtectedVideoBuffers[] = "enable-protected-video-buffers";
-// Forces protected memory for all output video buffers generated by
-// FuchsiaVideoDecoder, including unencrypted streams. Ignored unless
-// --enable-protected-video-buffers is also specified.
-const char kForceProtectedVideoOutputBuffers[] =
-    "force-protected-video-output-buffers";
-// Minimum size for buffer size used for output video frames in
-// FuchsiaVideoDecoder. May be set to avoid re-allocating video buffers when an
-// application upgrades video resolution mid-stream.
-const char kMinVideoDecoderOutputBufferSize[] =
-    "min-video-decoder-output-buffer-size";
-#endif  // BUILDFLAG(IS_FUCHSIA)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FREEBSD) || \
-    BUILDFLAG(IS_SOLARIS)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_FREEBSD) || BUILDFLAG(IS_SOLARIS)
 // The Alsa device to use when opening an audio input stream.
 const char kAlsaInputDevice[] = "alsa-input-device";
 // The Alsa device to use when opening an audio stream.
 const char kAlsaOutputDevice[] = "alsa-output-device";
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_FREEBSD) || BUILDFLAG(IS_SOLARIS)
-
-#if BUILDFLAG(IS_WIN)
-// Use exclusive mode audio streaming for Windows Vista and higher.
-// Leads to lower latencies for audio streams which uses the
-// AudioParameters::AUDIO_PCM_LOW_LATENCY audio path.
-// See http://msdn.microsoft.com/en-us/library/windows/desktop/dd370844.aspx
-// for details.
-const char kEnableExclusiveAudio[] = "enable-exclusive-audio";
-// Use Windows WaveOut/In audio API even if Core Audio is supported.
-const char kForceWaveAudio[] = "force-wave-audio";
-// Instead of always using the hardware channel layout, check if a driver
-// supports the source channel layout.  Avoids outputting empty channels and
-// permits drivers to enable stereo to multichannel expansion.  Kept behind a
-// flag since some drivers lie about supported layouts and hang when used.  See
-// http://crbug.com/259165 for more details.
-const char kTrySupportedChannelLayouts[] = "try-supported-channel-layouts";
-// Number of buffers to use for WaveOut.
-const char kWaveOutBuffers[] = "waveout-buffers";
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_FREEBSD) || BUILDFLAG(IS_SOLARIS)
 
 #if BUILDFLAG(USE_CRAS)
 // Enforce system audio echo cancellation.
@@ -368,11 +241,7 @@ BASE_FEATURE(kAomVpxUsePresentationThreadType,
 // Enables flash to be ducked by audio focus. This is enabled on Chrome OS which
 // has audio focus enabled.
 BASE_FEATURE(kAudioFocusDuckFlash,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
 // Allows the AutoPictureInPictureTabHelper to automatically enter
@@ -383,9 +252,6 @@ BASE_FEATURE(kAutoPictureInPictureOnWindowOccluded,
 // Enables showing auto picture-in-picture permission details in page info.
 BASE_FEATURE(kAutoPictureInPicturePageInfoDetails,
              base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables Happiness Tracking Surveys for Auto Picture-in-Picture.
-BASE_FEATURE(kAutoPictureInPictureSurveys, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Allows media to autoplay without a user gesture if the site has been
 // granted microphone or camera permissions.
@@ -407,61 +273,6 @@ BASE_FEATURE(kAutoplayPoliciesAndroid, base::FEATURE_ENABLED_BY_DEFAULT);
 // analyzing the feature impact and catch early any potential regressions.
 BASE_FEATURE(kBrowserInitiatedAutomaticPictureInPictureDryRun,
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Controls whether mirroring negotiations will include the AV1 codec for video
-// encoding.
-//
-// NOTE: currently only software AV1 encoding is supported.
-// TODO(crbug.com/40246079): hardware AV1 encoding should be added.
-BASE_FEATURE(kCastStreamingAv1, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Controls whether the new exponential bitrate calculate logic is used, or
-// the legacy linear algorithm.
-// TODO(crbug.com/302584587): This is the V2 implementation of this experiment,
-// following the failure of the initial experiment.
-BASE_FEATURE(kCastStreamingExponentialVideoBitrateAlgorithm,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-const base::FeatureParam<int>
-    kCastStreamingExponentialVideoBitrateAlgorithmWindowSize{
-        &kCastStreamingExponentialVideoBitrateAlgorithm, "window_size", 30};
-const base::FeatureParam<int>
-    kCastStreamingExponentialVideoBitrateAlgorithmDropThreshold{
-        &kCastStreamingExponentialVideoBitrateAlgorithm, "drop_threshold", 1};
-const base::FeatureParam<double>
-    kCastStreamingExponentialVideoBitrateAlgorithmIncreaseFactor{
-        &kCastStreamingExponentialVideoBitrateAlgorithm, "increase_factor",
-        1.05};
-const base::FeatureParam<double>
-    kCastStreamingExponentialVideoBitrateAlgorithmDecreaseFactor{
-        &kCastStreamingExponentialVideoBitrateAlgorithm, "decrease_factor",
-        0.9};
-const base::FeatureParam<double>
-    kCastStreamingExponentialVideoBitrateAlgorithmDynamicWindowMultiplier{
-        &kCastStreamingExponentialVideoBitrateAlgorithm,
-        "dynamic_window_multiplier", 0.0};
-
-BASE_FEATURE(kCastStreamingHardwareHevc, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCastStreamingMaxVideoBitrate, base::FEATURE_ENABLED_BY_DEFAULT);
-const base::FeatureParam<int> kCastStreamingMaxVideoBitrateMbps{
-    &kCastStreamingMaxVideoBitrate, "max_bitrate_mbps", 5};
-
-BASE_FEATURE(kCastStreamingPerformanceOverlay,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Controls whether mirroring negotiations will include the VP8 codec for video
-// encoding.
-//
-// NOTE: this is the default codec for Cast Streaming. Be careful when
-// disabling.
-BASE_FEATURE(kCastStreamingVp8, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Controls whether mirroring negotiations will include the VP9 codec for video
-// encoding.
-BASE_FEATURE(kCastStreamingVp9, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// A video encoder is allowed to drop a frame in cast mirroring.
-BASE_FEATURE(kCastVideoEncoderFrameDrop, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // CDM host verification is enabled by default. Can be disabled for testing.
 // Has no effect if ENABLE_CDM_HOST_VERIFICATION buildflag is false.
@@ -503,23 +314,13 @@ BASE_FEATURE(kD3D11VideoDecoderUseSharedHandle,
 
 // Runs the media service in the GPU process on a dedicated thread.
 BASE_FEATURE(kDedicatedMediaServiceThread,
-#if BUILDFLAG(IS_WIN)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
              base::FEATURE_ENABLED_BY_DEFAULT
-#endif
 );
 
 // Defer requesting persistent audio focus until the WebContents is audible.
 // The goal is to prevent silent playback from taking audio focus from
 // background apps on android, where focus is typically exclusive.
-BASE_FEATURE(kDeferAudioFocusUntilAudible,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+BASE_FEATURE(kDeferAudioFocusUntilAudible, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Controls whether the OpusAudioDecoder is used for Opus audio decoding
 // (instead of the FFmpegAudioDecoder).
@@ -539,19 +340,10 @@ BASE_FEATURE(kDocumentPictureInPictureNavigation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDocumentPictureInPictureReparenting,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enables support for >8 audio channel layouts (i.e., 5.1.4 and 7.1.4).
 BASE_FEATURE(kEnableHighChannelLayouts, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Controls whether the Mirroring Service will fetch, analyze, and store
-// information on the quality of the session using RTCP logs.
-BASE_FEATURE(kEnableRtcpReporting, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Enables user control over muting tab audio from the tab strip.
 BASE_FEATURE(kEnableTabMuting, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -560,11 +352,7 @@ BASE_FEATURE(kEnableTabMuting, base::FEATURE_DISABLED_BY_DEFAULT);
 // The HW secure check is OS agnostic, but this switch is currently only
 // enabled by default on Windows, and not used for other platforms.
 BASE_FEATURE(kEncryptedMediaOcclusionTracking,
-#if BUILDFLAG(IS_WIN)
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#else
              base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_WIN)
 
 // Enables extended video bitstream validation for H.264 and H.265.
 BASE_FEATURE(kExtendedVideoBitstreamValidation,
@@ -592,21 +380,12 @@ BASE_FEATURE(kFailUrlProvisionFetcherForTesting,
 // because the behavior is simpler and more predictable.
 BASE_FEATURE(kFallbackAfterDecodeError, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// FeatureManagement gate for Live Translate on ChromeOS devices. No impact
-// outside of CrOS.
-BASE_FEATURE(kFeatureManagementLiveTranslateCrOS,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Forces software video encoders to be used for low resolutions.
 // Enabled-by-default, except for Android where SW encoder for H26x and AV1 are
 // (sometimes) not available.
 // TODO: crbug.com/40068556 - Enable for Android and remove this flag.
 BASE_FEATURE(kForceSoftwareForRtcLowResolutions,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#else
              base::FEATURE_ENABLED_BY_DEFAULT);
-#endif
 
 // When getDisplayMedia() is invoked, the user sees and interacts with
 // a Chromium prompt through which they choose which tab/window/screen
@@ -641,7 +420,7 @@ BASE_FEATURE(kH264IDRKeyframeRequiresParameterSets,
 
 // Enables handling of hardware media keys for controlling media.
 BASE_FEATURE(kHardwareMediaKeyHandling,
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
              base::FEATURE_ENABLED_BY_DEFAULT
 #elif BUILDFLAG(IS_LINUX)
 #if BUILDFLAG(USE_MPRIS)
@@ -651,8 +430,7 @@ BASE_FEATURE(kHardwareMediaKeyHandling,
 #endif  // BUILDFLAG(USE_MPRIS)
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) ||
-        // BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC)
 );
 
 // Enables hardware secure decryption if supported by hardware and CDM.
@@ -694,66 +472,12 @@ const base::FeatureParam<bool>
 // and the OS Content Decryption Module (CDM).
 BASE_FEATURE(kHardwareSecureDecryptionVp9, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// If enabled, Glic will start captioning as soon as a profile is loaded.
-BASE_FEATURE(kHeadlessCaptionEarlyStart, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Controls headless Live Caption experiment, which is likely unstable.
-BASE_FEATURE(kHeadlessLiveCaption, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enables the internal Media Session logic without enabling the Media Session
 // service.
-BASE_FEATURE(kInternalMediaSession,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
-
-// Enables the Live Caption feature on supported devices.
-BASE_FEATURE(kLiveCaption, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enable automatic downloading of speech recognition language packs.
-BASE_FEATURE(kLiveCaptionAutomaticLanguageDownload,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enable experimental Live Caption languages.
-BASE_FEATURE(kLiveCaptionExperimentalLanguages,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Log the amount of flickering between partial results. This measures how often
-// the system revises earlier outputs, to quantify the system's output
-// instability or flicker. Intuitively, it measures how many tokens must be
-// truncated from the previous text before appending any new text. The erasure
-// of the current timestep can be calculated from its longest common prefix with
-// the previous timestep.
-BASE_FEATURE(kLiveCaptionLogFlickerRate, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enable or disable Live Caption from the right click menu.
-BASE_FEATURE(kLiveCaptionRightClick, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enable speech recognition model LLM integration for Live Caption.
-BASE_FEATURE(kLiveCaptionSpeechRecognitionSmallExpertModel,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Use a greedy text stabilizer to reduce flickering when translating partial
-// speech recognition results.
-BASE_FEATURE(kLiveCaptionUseGreedyTextStabilizer,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Use a wait-k approach to reduce flickering when translating partial speech
-// recognition results.
-BASE_FEATURE(kLiveCaptionUseWaitK, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kInternalMediaSession, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enable or disable Live Caption support for WebAudio.
 BASE_FEATURE(kLiveCaptionWebAudio, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Logs a DumpWithoutCrashing() call each time the Speech On-Device API (SODA)
-// fails to load. Used to diagnose issues when rolling out new versions of the
-// SODA library.
-BASE_FEATURE(kLogSodaLoadFailures,
-             "kLogSodaLoadFailures",
-             base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kMP4TimedMetadataTrack, base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -783,12 +507,7 @@ BASE_FEATURE(kMediaCapabilitiesWithParameters,
 //   having a high MEI until there is enough local data to determine the user's
 //   preferred behaviour.
 BASE_FEATURE(kMediaEngagementBypassAutoplayPolicies,
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
-             base::FEATURE_ENABLED_BY_DEFAULT
-#endif
-);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kMediaEngagementHTTPSOnly, base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -799,13 +518,7 @@ BASE_FEATURE(kMediaLinkHelpers, base::FEATURE_ENABLED_BY_DEFAULT);
 // development by ensuring logs can be seen without a remote desktop session.
 // Only affects builds when DCHECK is on for non-ERROR logs (ERROR logs are
 // always sent to the log stream). Enabled by default on Android and ChromeOS.
-BASE_FEATURE(kMediaLogToConsole,
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+BASE_FEATURE(kMediaLogToConsole, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Enable the prototype global optimization of tuneables via finch.  See
 // media/base/tuneable.h for how to create tuneable parameters.
@@ -829,32 +542,6 @@ BASE_FEATURE(kMediaStreamAccurateDroppedFrameCount,
 BASE_FEATURE(kMediaTrasncriptsFlagInPageMetadata,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables the On-Device Web Speech feature on supported devices.
-BASE_FEATURE(kOnDeviceWebSpeech,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
-             base::FEATURE_ENABLED_BY_DEFAULT
-#endif  // BUILDFLAG(IS_CHROMEOS)
-);
-
-// Enables on-device speech recognition using on-device Gemini Nano.
-BASE_FEATURE(kOnDeviceWebSpeechGeminiNano, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables on-device speech recognition using on-device TinyGemma.
-BASE_FEATURE(kOnDeviceWebSpeechSmallExpertModel,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-// Enables multi-language support for on-device speech recognition using
-// on-device TinyGemma.
-BASE_FEATURE(kOnDeviceWebSpeechSmallExpertModelMultiLanguage,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-const base::FeatureParam<std::string>
-    kOnDeviceWebSpeechSmallExpertModelLanguages{
-        &kOnDeviceWebSpeechSmallExpertModelMultiLanguage, "languages",
-        "en-US,fr-FR,it-IT,de-DE,es-ES,ja-JP,hi-IN,pt-BR,ko-KR,pl-PL,th-TH,"
-        "tr-TR,id-ID,cmn-Hans-CN,cmn-Hant-TW,vi-VN,ru-RU"};
-
 // Only used for disabling overlay fullscreen (aka SurfaceView) in Clank.
 BASE_FEATURE(kOverlayFullscreenVideo,
              "overlay-fullscreen-video",
@@ -870,37 +557,21 @@ BASE_FEATURE(kParseSEIRecoveryPoints, base::FEATURE_ENABLED_BY_DEFAULT);
 // previous behavior if we find any problems while disabling this feature.
 BASE_FEATURE(kPauseBackgroundTimer, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kPauseMutedBackgroundAudio,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+BASE_FEATURE(kPauseMutedBackgroundAudio, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Adds a mute/unmute button to the Video Picture-in-Picture overlay window.
 BASE_FEATURE(kPictureInPictureMuteControl, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Allows usage of OS-level (platform) audio encoders.
 BASE_FEATURE(kPlatformAudioEncoder,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
 #endif
 );
 
-// Enables the preemptive downloading of the SODA binary and language
-// packs.
-BASE_FEATURE(kPreemptiveSodaDownload, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kPreloadMediaEngagementData,
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
-             base::FEATURE_ENABLED_BY_DEFAULT
-#endif
-);
+BASE_FEATURE(kPreloadMediaEngagementData, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Enables Media Engagement Index recording. This data will be used to determine
 // when to bypass autoplay policies. This is recorded on all platforms.
@@ -923,12 +594,7 @@ BASE_FEATURE(kResolutionBasedDecoderPriority, base::FEATURE_ENABLED_BY_DEFAULT);
 // when in background.
 BASE_FEATURE(kResumeBackgroundVideo,
              "resume-background-video",
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Approach original pre-REC MSE object URL autorevoking behavior, though await
 // actual attempt to use the object URL for attachment to perform revocation.
@@ -950,10 +616,6 @@ BASE_FEATURE(kRevokeMediaSourceObjectURLOnAttach,
 
 // Enables Rust version of MPEG parser (MP3/ADTS). Remove after M152 stable.
 BASE_FEATURE(kRustMpegAudioDataParser, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enable the Speaker Change Detection feature, which inserts a line break when
-// the Speech On-Device API (SODA) detects a speaker change.
-BASE_FEATURE(kSpeakerChangeDetection, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // CanPlayThrough issued according to standard.
 BASE_FEATURE(kSpecCompliantCanPlayThrough, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -980,7 +642,6 @@ BASE_FEATURE(kUseSequencedTaskRunnerForMediaService,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Use SequencedTaskRunner for MojoVideoEncodeAcceleratorProvider.
-#if !BUILDFLAG(IS_WIN)
 BASE_FEATURE(kUseSequencedTaskRunnerForMojoVEAProvider,
 #if BUILDFLAG(IS_APPLE)
              base::FEATURE_ENABLED_BY_DEFAULT
@@ -988,7 +649,6 @@ BASE_FEATURE(kUseSequencedTaskRunnerForMojoVEAProvider,
              base::FEATURE_DISABLED_BY_DEFAULT
 #endif
 );
-#endif  // !BUILDFLAG(IS_WIN)
 
 // Feature flag to run the MojoAudioDecoderService in a sequence different than
 // the other mojo media services. On some Android devices, MediaCodec may block
@@ -1014,11 +674,7 @@ BASE_FEATURE(kUseWindowBoundsForPip, base::FEATURE_ENABLED_BY_DEFAULT);
 // TODO(b/520117896): remove the feature when a workaround can be found in the
 // H264VaapiDecoderDelegate.
 BASE_FEATURE(kVaapiEarlyPPSParsingForCENCv1,
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(USE_VAAPI)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
 // Enable VA-API hardware low power encoder for all codecs on intel Gen9x gpu.
@@ -1072,11 +728,7 @@ BASE_FEATURE(kWebCodecsVideoEncoderFrameDrop,
 // Inform webrtc with correct video color space information whenever
 // possible.
 BASE_FEATURE(kWebRTCColorAccuracy,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
              base::FEATURE_ENABLED_BY_DEFAULT
-#endif  // BUILDFLAG(IS_CHROMEOS)
 );
 
 // A hardware video encoder is allowed to drop a frame in WebRTC.
@@ -1112,22 +764,21 @@ BASE_FEATURE(kWidevinePersistentLicenseSupport,
 // Gated behind feature flag to allow safe rollback of zero-copy capture.
 BASE_FEATURE(kZeroCopyDesktopCapture, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if !BUILDFLAG(IS_ANDROID)
 // Blocks picture-in-picture windows while file dialogs are open.
 BASE_FEATURE(kFileDialogsBlockPictureInPicture,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Tucks picture-in-picture windows while file dialogs are open.
 BASE_FEATURE(kFileDialogsTuckPictureInPicture,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
              base::FEATURE_ENABLED_BY_DEFAULT);
 #else
              base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
 // If enabled, users can request Media Remoting without fullscreen-in-tab.
 BASE_FEATURE(kMediaRemotingWithoutFullscreen,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
@@ -1151,19 +802,13 @@ BASE_FEATURE(kVideoPipDisplaySmoothnessOptimization,
 BASE_FEATURE(kVideoPipForceTrustedForMediaPlaybackForTesting,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
 // Spawn utility processes to perform hardware decode acceleration on behalf of
 // renderer processes (instead of using the GPU process). The GPU process will
 // still be used as a proxy between renderers and utility processes (see
 // go/oop-vd-dd).
 BASE_FEATURE(kUseOutOfProcessVideoDecoding,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
 // Use shared image interface to transport video frame resources.
@@ -1216,11 +861,7 @@ BASE_FEATURE(kAllowClearDolbyVisionViaMFT, base::FEATURE_DISABLED_BY_DEFAULT);
 // the support of encrypted Dolby Vision. Have no effect when
 // ENABLE_PLATFORM_ENCRYPTED_DOLBY_VISION is disabled.
 BASE_FEATURE(kPlatformEncryptedDolbyVision,
-#if BUILDFLAG(IS_WIN)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
 #endif  // BUILDFLAG(ENABLE_PLATFORM_ENCRYPTED_DOLBY_VISION)
@@ -1229,10 +870,10 @@ BASE_FEATURE(kPlatformEncryptedDolbyVision,
 // Enables HEVC hardware accelerated decoding.
 BASE_FEATURE(kPlatformHEVCDecoderSupport, base::FEATURE_ENABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_ANDROID)
-// Enables HEVC hardware accelerated encoding for Windows, Apple, and Android.
+#if BUILDFLAG(IS_APPLE)
+// Enables HEVC hardware accelerated encoding for Apple and Android.
 BASE_FEATURE(kPlatformHEVCEncoderSupport, base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_APPLE)
 
 #if BUILDFLAG(IS_APPLE)
 // Enables HEVC Main10 (10-bit) hardware accelerated encoding on macOS.
@@ -1253,143 +894,6 @@ BASE_FEATURE(kSymphoniaPcmDecoding, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kSymphoniaVorbisDecoding, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(ENABLE_SYMPHONIA)
 
-#if BUILDFLAG(IS_ANDROID)
-// Allows audio playback capture on Android.
-BASE_FEATURE(kAllowAudioPlaybackCapture, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Allows media playback to start when the audio focus request is delayed
-// (e.g. during a phone call).
-BASE_FEATURE(kAllowDelayedAudioFocusGainAndroid,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Allows the enhanced picture-in-picture transition animation that depend on
-// the sourceRectHint PictureInPictureParam.
-BASE_FEATURE(kAllowEnhancedPipTransition, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Allow the media pipeline to prioritize the software decoder provided by
-// MediaCodec, instead of the built-in software decoders. This is only enabled
-// for platforms which shows worse performance when using the built-in software
-// decoders, e.g. Cast on ATV.
-BASE_FEATURE(kAllowMediaCodecSoftwareDecoder,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables media capturing to continue in the background.
-BASE_FEATURE(kAndroidEnableBackgroundMediaCapturing,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables zero-copy video capture on Android.
-BASE_FEATURE(kAndroidZeroCopyVideoCapture, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables automatic Picture-in-Picture permission prompt on Android for
-// document picture-in-picture.
-BASE_FEATURE(kAutoDocPiPPermissionPromptAndroid,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables automatic Picture-in-Picture on Android for supported websites.
-// This triggers for active video playback or camera/microphone usage on sites
-// that have registered an auto picture-in-picture action.
-BASE_FEATURE(kAutoPictureInPictureAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables Picture-in-Picture menu item on the video context menu on Android.
-BASE_FEATURE(kContextMenuPictureInPictureAndroid,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables fullscreen video Picture-in-Picture on Android.
-BASE_FEATURE(kFullscreenVideoPictureInPicture,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables block model (LinearBlock) on supported devices.
-// TODO(crbug.com/327625558): Currently block model is buggy and can't be
-// enabled, we need to test it again when Android 17 is released.
-BASE_FEATURE(kMediaCodecBlockModel, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables output-side block model (OutputFrame) on supported devices.
-BASE_FEATURE(kMediaCodecBlockModelOutput, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Kill switch for removing idiosyncratic use of MediaCodec color APIs.
-BASE_FEATURE(kMediaCodecColorSpaceCleanup, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Allow selection of low latency decoders in low delay mode.
-BASE_FEATURE(kMediaCodecLowDelayMode, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables MediaDrmBridge to call into MediaDrm API to query HDCP Status to
-// support the CDM API GetStatusForPolicy.
-BASE_FEATURE(kMediaDrmGetStatusForPolicy, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// An experimental feature to enable persistent-license type support in MediaDrm
-// when using Encrypted Media Extensions (EME) API.
-// TODO(xhwang): Remove this after feature launch. See http://crbug.com/493521
-BASE_FEATURE(kMediaDrmPersistentLicense, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables MediaDrmOriginIdManager to provide preprovisioned origin IDs for
-// MediaDrmBridge. If disabled, MediaDrmBridge will get unprovisioned origin IDs
-// which will trigger provisioning process after MediaDrmBridge is created.
-BASE_FEATURE(kMediaDrmPreprovisioning, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Determines if MediaDrmOriginIdManager should attempt to pre-provision origin
-// IDs at startup (whenever a profile is loaded). Also used by tests that
-// disable it so that the tests can setup before pre-provisioning is done.
-// Note: Has no effect if kMediaDrmPreprovisioning feature is disabled.
-BASE_FEATURE(kMediaDrmPreprovisioningAtStartup,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables exponential backoff for preprovisioning requests in
-// MediaDrmOriginIdManager.
-BASE_FEATURE(kMediaDrmPreprovisioningBackoff, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// This feature allows for some MediaDrm functions to be executed in a separate
-// process so that crashes do not bring down the browser. Flag is available so
-// that it can be disabled for WebView as separate processes are not allowed.
-BASE_FEATURE(kMediaDrmQueryInSeparateProcess, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Allows setting SVC bitrate layers for NdkVideoEncodeAccelerator.
-BASE_FEATURE(kNdkVideoEncodeAcceleratorBitrateLayering,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Allows native temporal layer ID retrieval for NdkVideoEncodeAccelerator.
-BASE_FEATURE(kNdkVideoEncodeAcceleratorNativeSvc,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When enabled, do not pause media when a headphone unplug event is received.
-BASE_FEATURE(kNoPauseMediaOnHeadphoneUnplug, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Pause media when a system sleep/suspension is detected.
-BASE_FEATURE(kPauseMediaOnSystemSleepAndroid,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When enabled, Playing media sessions will request audio focus from the
-// Android system.
-BASE_FEATURE(kRequestSystemAudioFocus, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables skipping MediaCodec reallocation if input buffer requirements
-// are already met.
-BASE_FEATURE(kSkipMediaCodecReallocation, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Allow the video decoder (MediaCodecVideoDecoder) to query the MediaCrypto
-// object with a mime type to see if a secure decoder component is required.
-// If disabled, we use the fallback Widevine L1/L3 security level check.
-BASE_FEATURE(kUseMediaCryptoRequiresSecureDecoderComponent,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Use the (hacky) AudioManager.getOutputLatency() call to get the estimated
-// hardware latency for a stream for OpenSLES playback.  This is normally not
-// needed, except for some Android TV devices.
-BASE_FEATURE(kUseAudioLatencyFromHAL, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Allows Chrome to query Android for supported layouts, and forces the use
-// of the layout with the maximum number of channels. This avoids
-// downmixing (and losing channel information) if a media file starts with
-// a low channel count but switches to a higher channel later in the file.
-// For example, when this feature is disabled and playing a media file
-// which starts with 5.1 and switches to 7.1, we would be forced to downmix
-// from 7.1 to 5.1, since we don't update ChannelLayouts mid-playback.
-// Used on Android automotive only.
-BASE_FEATURE(kUseAudioManagerMaxChannelLayout,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kUseMediaFormatCodedSize, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(IS_APPLE)
 // Enables VideoToolbox Quality Metrics (MSE / PSNR) generation.
 BASE_FEATURE(kVTVideoEncodeAcceleratorCalculatePSNR,
@@ -1402,49 +906,7 @@ BASE_FEATURE(kVTVideoEncodeAcceleratorOpaqueSharedImageEncode,
 
 #endif  // BUILDFLAG(IS_APPLE)
 
-#if BUILDFLAG(IS_CHROMEOS)
-BASE_FEATURE(kAudioFlexibleLoopbackForSystemLoopback,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables the new media player features.
-BASE_FEATURE(kBackgroundListening, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSDspBasedAecDeactivatedGroups,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSDspBasedAgcDeactivatedGroups,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSDspBasedNsDeactivatedGroups,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSEnforceMonoAudioCapture, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSEnforceSystemAec, base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSEnforceSystemAecAgc, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSEnforceSystemAecNs, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSEnforceSystemAecNsAgc, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// To control running audio communication effect on Chrome OS Audio Server.
-BASE_FEATURE(kCrOSSystemAEC,
-             "CrOSSystemAECWithBoardTuningsAllowed",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSSystemAECDeactivatedGroups, base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCrOSSystemVoiceIsolationOption,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kIgnoreUiGains, base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kShowForceRespectUiGainsToggle, base::FEATURE_ENABLED_BY_DEFAULT);
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 // Reduces the number of buffers needed in the output video frame pool to
 // populate the Renderer pipeline for hardware accelerated VideoDecoder in
 // non-low latency scenarios.
@@ -1459,17 +921,7 @@ BASE_FEATURE(kUseOutOfProcessVideoEncoding, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kV4L2H264TemporalLayerHWEncoding,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
-
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(b:502631767): Remove this flag once the migration is done.
-// Enables migration of CDM storage path to use SHA256.
-BASE_FEATURE(kFuchsiaCdmStoragePathMigration, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables use of Fuchsia's Mediacodec service for encoding.
-BASE_FEATURE(kFuchsiaMediacodecVideoEncoder, base::FEATURE_DISABLED_BY_DEFAULT);
-
-#endif  // BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_LINUX)
 // Enable vaapi/v4l2 video decoding on linux. This is already enabled by default
@@ -1509,13 +961,6 @@ BASE_FEATURE(kVaapiIgnoreDriverChecks, base::FEATURE_DISABLED_BY_DEFAULT);
 // macOS.
 BASE_FEATURE(kApplicationAudioCaptureMac, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Forces H264 baseline profile for Cast Streaming on macOS to avoid frame
-// reordering issues with Apple Silicon hardware encoders.
-BASE_FEATURE(kCastMacForceBaselineProfile, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Controls whether hardware H264 is default enabled on macOS.
-BASE_FEATURE(kCastStreamingMacHardwareH264, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables system audio loopback capture using the macOS CoreAudio tap API for
 // Cast.
 BASE_FEATURE(kMacCatapLoopbackAudioForCast, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -1532,7 +977,7 @@ BASE_FEATURE(kUseSCContentSharingPicker, base::FEATURE_DISABLED_BY_DEFAULT);
 
 #endif  // BUILDFLAG(IS_MAC)
 
-#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
+#if BUILDFLAG(IS_MAC)
 // Enforces the use of system echo cancellation.
 BASE_FEATURE(kEnforceSystemEchoCancellation, base::FEATURE_DISABLED_BY_DEFAULT);
 // If `EnforceSystemEchoCancellation` is enabled and echo cancellation (AEC) is
@@ -1556,108 +1001,7 @@ const base::FeatureParam<bool> kEnforceSystemEchoCancellationAllowAgcInTandem{
 const base::FeatureParam<bool> kEnforceSystemEchoCancellationAllowNsInTandem{
     &kEnforceSystemEchoCancellation, "allow_ns_in_tandem", false};
 
-#endif  // (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
-
-#if BUILDFLAG(IS_WIN)
-// Enables application audio capture for getDisplayMedia (gDM) window capture in
-// Windows.
-BASE_FEATURE(kApplicationAudioCaptureWin, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables ducking of other Windows applications.
-BASE_FEATURE(kAudioDuckingWin, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables audio offload when supported by endpoints.
-BASE_FEATURE(kAudioOffload, base::FEATURE_DISABLED_BY_DEFAULT);
-// The buffer time in milliseconds for audio offload.
-const base::FeatureParam<double> kAudioOffloadBufferTimeMs{
-    &kAudioOffload, "buffer_time_ms", 50};
-
-// Controls whether hardware H264 is default enabled on Windows.
-BASE_FEATURE(kCastStreamingWinHardwareH264, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enable VP9 kSVC decoding with HW decoder for webrtc use case on Windows.
-BASE_FEATURE(kD3D11Vp9kSVCHWDecoding, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kD3D12SharedImageEncode, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Controls whether to use D3D12 video decoder instead of D3D11 when supported.
-BASE_FEATURE(kD3D12VideoDecoder, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Controls whether to enable D3D12 video encode accelerator.
-// Owner: zhibo1.wang@intel.com
-// Expiry: When enabled by default.
-BASE_FEATURE(kD3D12VideoEncodeAccelerator, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kD3D12VideoEncodeAcceleratorL1T3,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Controls whether to cache shared handles for D3D12 video encode accelerator.
-BASE_FEATURE(kD3D12VideoEncodeAcceleratorSharedHandleCaching,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables DirectShow GetPhotoState implementation
-// Created to act as a kill switch by disabling it, in the case of the
-// resurgence of https://crbug.com/722038
-BASE_FEATURE(kDirectShowGetPhotoState, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Requires that setServerCertificate() be called before generateRequest().
-// This feature only affects MediaFoundation OS CDMs.
-BASE_FEATURE(kHardwareSecureDecryptionRequireServerCert,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Includes Infrared cameras in the list returned for EnumerateDevices() on
-// Windows.
-BASE_FEATURE(kIncludeIRCamerasInDeviceEnumeration,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kMediaFoundationBatchRead, base::FEATURE_DISABLED_BY_DEFAULT);
-const base::FeatureParam<int> kBatchReadCount{&kMediaFoundationBatchRead,
-                                              "batch_read_count", 1};
-
-// Enables the use of MediaFoundationRenderer for clear content on supported
-// systems. This is for testing purposes, and is not intended to be enabled
-// more broadly.
-BASE_FEATURE(kMediaFoundationClearPlayback, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables MediaFoundation based video capture with D3D11
-// For feature check of kMediaFoundationD3D11VideoCapture at runtime,
-// please use IsMediaFoundationD3D11VideoCaptureEnabled() instead.
-BASE_FEATURE(kMediaFoundationD3D11VideoCapture,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enable zero-copy based on MediaFoundation video capture with D3D11.
-BASE_FEATURE(kMediaFoundationD3D11VideoCaptureZeroCopy,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kMediaFoundationD3DVideoProcessing,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables positioning the virtual video window and triggering Media
-// Foundation's GPU adapter selection based on the frame's screen rect.
-// This helps ensure the correct GPU adapter is used for HWDRM playback
-// on multi-GPU/multi-display systems.
-BASE_FEATURE(kMediaFoundationMultiGpuAdapterSelection,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kMediaFoundationSharedImageEncode,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enables software rate controller encoding acceleration for Windows.
-BASE_FEATURE(kMediaFoundationUseSoftwareRateCtrl,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables MediaFoundation based video capture
-BASE_FEATURE(kMediaFoundationVideoCapture, base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kMediaFoundationVideoEncodeAccelerator,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables showing permission indicator in the omnibox when a site is allowed or
-// denied to to use protected content IDs to play protected content.
-BASE_FEATURE(kProtectedMediaIdentifierIndicator,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(SYSTEM_LOOPBACK_AS_AEC_REFERENCE)
 // If echo cancellation for a mic signal is requested, use system loopback
@@ -1740,23 +1084,6 @@ BASE_FEATURE(kEnableArmHwdrm, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // defined(ARCH_CPU_ARM_FAMILY)
 #endif  // BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
 
-#if defined(ARCH_CPU_X86_FAMILY) && BUILDFLAG(IS_CHROMEOS)
-// Enables VSync aligned MJPEG decoding.
-BASE_FEATURE(kVSyncMjpegDecoding, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enable AV1 temporal layer encoding with HW encoder on ChromeOS.
-BASE_FEATURE(kVaapiAV1TemporalLayerHWEncoding,
-             "VaapiAv1TemporalLayerEncoding",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enable software bitrate controller for H264 temporal layer encoding with HW
-// encoder on ChromeOS.
-BASE_FEATURE(kVaapiH264SWBitrateController, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Enable VP9 S-mode encoding with HW encoder for webrtc use case on ChromeOS.
-BASE_FEATURE(kVaapiVp9SModeHWEncoding, base::FEATURE_ENABLED_BY_DEFAULT);
-
-#endif  // defined(ARCH_CPU_X86_FAMILY) && BUILDFLAG(IS_CHROMEOS)
 
 std::string GetEffectiveAutoplayPolicy(const base::CommandLine& command_line) {
   // Return the autoplay policy set in the command line, if any.
@@ -1768,12 +1095,8 @@ std::string GetEffectiveAutoplayPolicy(const base::CommandLine& command_line) {
     return switches::autoplay::kDocumentUserActivationRequiredPolicy;
   }
 
-// The default value is platform dependent.
-#if BUILDFLAG(IS_ANDROID)
-  return switches::autoplay::kUserGestureRequiredPolicy;
-#else
+  // The default value is platform dependent.
   return switches::autoplay::kNoUserGestureRequiredPolicy;
-#endif
 }
 
 // Return bitmask of audio formats supported by EDID.
@@ -1801,10 +1124,7 @@ uint32_t GetPassthroughAudioFormats() {
 }
 
 bool IsApplicationLoopbackCaptureSupported() {
-#if BUILDFLAG(IS_WIN)
-  return base::FeatureList::IsEnabled(kApplicationAudioCaptureWin) &&
-         IsWindowsProcessLoopbackCaptureSupported();
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   return base::FeatureList::IsEnabled(kApplicationAudioCaptureMac) &&
          base::FeatureList::IsEnabled(
              media::kMacCatapLoopbackAudioForScreenShare) &&
@@ -1836,12 +1156,6 @@ bool IsChromeWideEchoCancellationEnabled() {
 }
 
 bool IsDedicatedMediaServiceThreadEnabled(gl::ANGLEImplementation impl) {
-#if BUILDFLAG(IS_WIN)
-  // Only D3D11 device supports multi-threaded use.
-  if (impl != gl::ANGLEImplementation::kD3D11) {
-    return false;
-  }
-#endif
 
   return base::FeatureList::IsEnabled(kDedicatedMediaServiceThread);
 }
@@ -1860,27 +1174,17 @@ bool IsIamfAudioDecodingSupported() {
 #endif
 }
 
-bool IsLiveTranslateEnabled() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return base::FeatureList::IsEnabled(kFeatureManagementLiveTranslateCrOS);
-#else
-  return true;
-#endif
-}
-
 bool IsRestrictOwnAudioSupported() {
 #if BUILDFLAG(IS_MAC)
   return IsMacCatapSystemLoopbackCaptureSupported() &&
          base::FeatureList::IsEnabled(kMacCatapLoopbackAudioForScreenShare);
-#elif BUILDFLAG(IS_WIN)
-  return IsWindowsProcessLoopbackCaptureSupported();
 #else
   return false;
 #endif
 }
 
 bool IsSystemEchoCancellationEnforced() {
-#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
+#if BUILDFLAG(IS_MAC)
   return base::FeatureList::IsEnabled(kEnforceSystemEchoCancellation);
 #else
   return false;
@@ -1888,7 +1192,7 @@ bool IsSystemEchoCancellationEnforced() {
 }
 
 bool IsSystemEchoCancellationEnforcedAndAllowAgcInTandem() {
-#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
+#if BUILDFLAG(IS_MAC)
   return base::FeatureList::IsEnabled(media::kEnforceSystemEchoCancellation) &&
          media::kEnforceSystemEchoCancellationAllowAgcInTandem.Get();
 #else
@@ -1897,7 +1201,7 @@ bool IsSystemEchoCancellationEnforcedAndAllowAgcInTandem() {
 }
 
 bool IsSystemEchoCancellationEnforcedAndAllowNsInTandem() {
-#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
+#if BUILDFLAG(IS_MAC)
   return base::FeatureList::IsEnabled(media::kEnforceSystemEchoCancellation) &&
          media::kEnforceSystemEchoCancellationAllowNsInTandem.Get();
 #else
@@ -1910,10 +1214,6 @@ bool IsSystemLoopbackAsAecReferenceEnabled() {
 
 #if BUILDFLAG(IS_MAC)
   if (!IsMacCatapSystemLoopbackCaptureSupported()) {
-    return false;
-  }
-#elif BUILDFLAG(IS_WIN)
-  if (!IsWindowsProcessLoopbackCaptureSupported()) {
     return false;
   }
 #endif
@@ -1934,7 +1234,7 @@ bool IsSystemLoopbackAsAecReferenceForcedOn() {
 }
 
 bool IsSystemLoopbackCaptureSupported() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(USE_CRAS)
+#if BUILDFLAG(USE_CRAS)
   return true;
 #elif BUILDFLAG(IS_MAC)
   return (IsMacSckSystemLoopbackCaptureSupported() ||
@@ -1943,7 +1243,7 @@ bool IsSystemLoopbackCaptureSupported() {
   return true;
 #else
   return false;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(USE_CRAS)
+#endif  // BUILDFLAG(USE_CRAS)
 }
 
 bool IsVideoCaptureAcceleratedJpegDecodingEnabled() {
@@ -1955,37 +1255,15 @@ bool IsVideoCaptureAcceleratedJpegDecodingEnabled() {
           switches::kUseFakeMjpegDecodeAccelerator)) {
     return true;
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  return true;
-#else
   return false;
-#endif
 }
 
 #if BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
 bool IsOutOfProcessVideoDecodingEnabled() {
-#if BUILDFLAG(IS_CASTOS)
-  // The sandbox for OOP-VD was designed assuming that we're not on CastOS (see
-  // go/oop-vd-sandbox).
-  //
-  // TODO(b/210759684): revisit the sandbox to see if this restriction is
-  // necessary.
-  return false;
-#else
   return base::FeatureList::IsEnabled(kUseOutOfProcessVideoDecoding);
-#endif
 }
 
 #endif  // BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
-
-#if BUILDFLAG(IS_ANDROID)
-bool IsAndroidZeroCopyVideoCaptureEnabled(
-    const gpu::GpuDriverBugWorkarounds& gpu_workarounds) {
-  return !gpu_workarounds.disable_android_zero_copy_video_capture &&
-         base::FeatureList::IsEnabled(media::kAndroidZeroCopyVideoCapture);
-}
-
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_MAC)
 namespace {
@@ -2008,16 +1286,6 @@ bool IsMacSckSystemLoopbackCaptureSupported() {
 
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_WIN)
-bool IsMediaFoundationD3D11VideoCaptureEnabled() {
-  return base::FeatureList::IsEnabled(kMediaFoundationD3D11VideoCapture);
-}
-
-bool IsWindowsProcessLoopbackCaptureSupported() {
-  return (base::win::GetVersion() >= base::win::Version::WIN11);
-}
-
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(SYSTEM_LOOPBACK_AS_AEC_REFERENCE)
 base::TimeDelta GetAecAddedDelay() {

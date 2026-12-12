@@ -13,7 +13,7 @@
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #include "chrome/browser/headless/headless_mode_util.h"
 #endif
 
@@ -46,20 +46,14 @@ bool ValidateLaunchUrlWebUnsafe(const GURL& url) {
 
   const GURL settings_url(chrome::kChromeUISettingsURL);
   bool url_points_to_an_approved_settings_page = false;
-#if BUILDFLAG(IS_CHROMEOS)
-  // In ChromeOS, allow any settings page to be specified on the command line.
-  url_points_to_an_approved_settings_page =
-      url.DeprecatedGetOriginAsURL() == settings_url.DeprecatedGetOriginAsURL();
-#else
   // Exposed for external cleaners to offer a settings reset to the
   // user. The allowed URLs must match exactly.
   const GURL reset_settings_url =
       settings_url.Resolve(chrome::kResetProfileSettingsSubPage);
   url_points_to_an_approved_settings_page = url == reset_settings_url;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   bool url_scheme_is_chrome = false;
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   // In Headless mode, allow any URL pattern that matches chrome:// scheme if
   // the user explicitly allowed it.
   if (headless::IsHeadlessMode() && url.SchemeIs(content::kChromeUIScheme)) {
@@ -74,10 +68,6 @@ bool ValidateLaunchUrlWebUnsafe(const GURL& url) {
 #endif
 
   bool url_scheme_is_content = false;
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, content:// URLs are used to open files.
-  url_scheme_is_content = url.SchemeIs(url::kContentScheme);
-#endif  // BUILDFLAG(IS_ANDROID)
 
   auto* policy = content::ChildProcessSecurityPolicy::GetInstance();
   return policy->IsWebSafeScheme(url.GetScheme()) ||

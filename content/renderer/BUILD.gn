@@ -2,14 +2,12 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/cast.gni")
 import("//build/config/ui.gni")
 import("//components/vrp_flags/features.gni")
 import("//content/common/features.gni")
 import("//media/media_options.gni")
 import("//printing/buildflags/buildflags.gni")
 import("//sandbox/features.gni")
-import("//services/screen_ai/buildflags/features.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 import("//third_party/webrtc/webrtc.gni")
 import("//tools/ipc_fuzzer/ipc_fuzzer.gni")
@@ -25,19 +23,11 @@ target(link_target_type, "renderer") {
   # internal content ones) should depend on the public one.
   visibility = [
     ":for_content_tests",
-    "//chromecast/media/audio:*",
     "//content/app:*",
     "//content/public/renderer:renderer_sources",
   ]
 
   sources = [
-    "accessibility/annotations/ax_annotator.h",
-    "accessibility/annotations/ax_annotators_manager.cc",
-    "accessibility/annotations/ax_annotators_manager.h",
-    "accessibility/annotations/ax_image_annotator.cc",
-    "accessibility/annotations/ax_image_annotator.h",
-    "accessibility/annotations/ax_image_stopwords.cc",
-    "accessibility/annotations/ax_image_stopwords.h",
     "accessibility/ax_action_target_factory.cc",
     "accessibility/ax_action_target_factory.h",
     "accessibility/ax_tree_snapshotter_impl.cc",
@@ -170,27 +160,7 @@ target(link_target_type, "renderer") {
     "worker/worker_thread_registry.h",
   ]
 
-  if (is_android) {
-    sources += [
-      "java/gin_java_bridge_dispatcher.cc",
-      "java/gin_java_bridge_dispatcher.h",
-      "java/gin_java_bridge_object.cc",
-      "java/gin_java_bridge_object.h",
-      "java/gin_java_bridge_value_converter.cc",
-      "java/gin_java_bridge_value_converter.h",
-      "java/gin_java_function_invocation_helper.cc",
-      "java/gin_java_function_invocation_helper.h",
-      "media/android/flinging_renderer_client.cc",
-      "media/android/flinging_renderer_client.h",
-      "media/android/flinging_renderer_client_factory.cc",
-      "media/android/flinging_renderer_client_factory.h",
-      "renderer_main_platform_delegate_android.cc",
-      "seccomp_sandbox_status_android.cc",
-      "seccomp_sandbox_status_android.h",
-    ]
-  }
-
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [ "renderer_main_platform_delegate_linux.cc" ]
   }
 
@@ -199,21 +169,6 @@ target(link_target_type, "renderer") {
       "renderer_main_platform_delegate_mac.mm",
       "theme_helper_mac.h",
       "theme_helper_mac.mm",
-    ]
-  }
-
-  if (is_ios) {
-    sources += [ "renderer_main_platform_delegate_ios.mm" ]
-  }
-
-  if (is_win) {
-    sources += [ "renderer_main_platform_delegate_win.cc" ]
-  }
-
-  if (enable_cast_renderer) {
-    sources += [
-      "media/cast_renderer_client_factory.cc",
-      "media/cast_renderer_client_factory.h",
     ]
   }
 
@@ -230,7 +185,6 @@ target(link_target_type, "renderer") {
   deps = [
     "//base",
     "//base:i18n",
-    "//build:chromecast_buildflags",
     "//cc",
     "//cc/animation",
     "//cc/mojo_embedder",
@@ -260,8 +214,6 @@ target(link_target_type, "renderer") {
     "//content/public/common:buildflags",
     "//crypto",
     "//device/base/synchronization",
-    "//device/gamepad/public/cpp:shared_with_blink",
-    "//device/gamepad/public/mojom",
     "//gin",
     "//gpu/command_buffer/client:gles2_interface",
     "//gpu/command_buffer/client:raster_interface",
@@ -283,14 +235,10 @@ target(link_target_type, "renderer") {
     "//services/audio/public/mojom",
     "//services/device/public/cpp/generic_sensor",
     "//services/device/public/mojom",
-    "//services/device/public/mojom:usb",
-    "//services/image_annotation/public/cpp",
-    "//services/image_annotation/public/mojom",
     "//services/metrics/public/cpp:metrics_cpp",
     "//services/metrics/public/cpp:ukm_builders",
     "//services/network:network_service",
     "//services/network/public/mojom",
-    "//services/screen_ai/buildflags",
     "//services/service_manager/public/cpp",
     "//services/service_manager/public/mojom",
     "//services/tracing/public/cpp",
@@ -325,86 +273,12 @@ target(link_target_type, "renderer") {
   ]
   allow_circular_includes_from = []
 
-  if (is_android) {
-    deps += [
-      # Used by Android WebView only.
-      "//base/android/linker:ashmem",
-      "//components/origin_matcher",
-      "//components/viz/service",
-      "//third_party/cpu_features:ndk_compat",
-      "//third_party/libphonenumber",
-    ]
-
-    if (use_seccomp_bpf) {
-      deps += [ "//sandbox/policy" ]
-    }
-  }
-
-  if (enable_screen_ai_service) {
-    sources += [
-      "accessibility/annotations/ax_canvas_annotator.cc",
-      "accessibility/annotations/ax_canvas_annotator.h",
-      "accessibility/annotations/ax_main_node_annotator.cc",
-      "accessibility/annotations/ax_main_node_annotator.h",
-    ]
-
-    deps += [ "//services/screen_ai/public/mojom" ]
-  }
-
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     deps += [ "//components/services/font/public/cpp" ]
   }
 
-  if (is_fuchsia) {
-    sources += [ "renderer_main_platform_delegate_fuchsia.cc" ]
-    public_deps += [ "//third_party/fuchsia-sdk/sdk/fidl/fuchsia.mediacodec:fuchsia.mediacodec_hlcpp" ]
-
-    deps += [
-      "//media/fuchsia/video",
-      "//third_party/fuchsia-sdk/sdk/pkg/sys_cpp",
-    ]
-  }
-
-  if (enable_cast_receiver) {
-    deps += [
-      "//components/cast_streaming/common",
-      "//components/cast_streaming/renderer:resource_provider",
-    ]
-  }
-
-  # TODO(crbug.com/1293520): Remove this dependency on cast devices.
-  if (enable_media_remoting || is_castos || is_cast_android) {
-    deps += [ "//media/mojo/mojom:remoting" ]
-
-    if (enable_media_remoting) {
-      deps += [ "//media/remoting:remoting_sender" ]
-    }
-
-    if (is_castos || is_cast_android) {
-      deps += [ "//media/remoting:remoting_renderer" ]
-    }
-  }
-
-  if (is_win) {
-    sources += [
-      "media/win/dcomp_texture_factory.cc",
-      "media/win/dcomp_texture_factory.h",
-      "media/win/dcomp_texture_host.cc",
-      "media/win/dcomp_texture_host.h",
-      "media/win/dcomp_texture_wrapper_impl.cc",
-      "media/win/dcomp_texture_wrapper_impl.h",
-    ]
-  }
-
-  if (is_linux || is_chromeos || is_android) {
+  if (is_linux) {
     deps += [ "//sandbox:sandbox_buildflags" ]
-  }
-
-  if (is_chromeos) {
-    deps += [
-      "//chromeos:chromeos_export",
-      "//chromeos/system",
-    ]
   }
 
   if (use_ozone) {
@@ -456,16 +330,6 @@ fuzzer_test("audio_decoder_fuzzer") {
     ":for_content_tests",
     "//content/test:test_support",
   ]
-  if (is_android) {
-    deps += [
-      # content::BlinkTestEnvironment from //content/test:test_support
-      # transitively requires org.chromium.ui.base.ResourceBundle for its
-      # execution on Android. //content/test:test_support is a static_library
-      # which wouldn't pass a java dependency to this target, thus the need of
-      # this here directly.
-      "//ui/android:ui_no_recycler_view_java",
-    ]
-  }
   seed_corpus = "//media/test/data"
 }
 
@@ -485,16 +349,6 @@ fuzzer_test("content_security_policy_util_fuzzer") {
     "//services/network/public/cpp",
     "//services/network/public/mojom",
   ]
-  if (is_android) {
-    deps += [
-      # content::BlinkTestEnvironment from //content/test:test_support
-      # transitively requires org.chromium.ui.base.ResourceBundle for its
-      # execution on Android. //content/test:test_support is a static_library
-      # which wouldn't pass a java dependency to this target, thus the need of
-      # adding this here directly.
-      "//ui/android:ui_no_recycler_view_java",
-    ]
-  }
   dict = "//testing/libfuzzer/fuzzers/dicts/content_security_policy.dict"
   seed_corpus = "//testing/libfuzzer/fuzzers/content_security_policy_corpus"
 }

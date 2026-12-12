@@ -34,17 +34,8 @@
 #include "content/public/browser/browsing_data_remover.h"
 #include "ui/base/l10n/l10n_util.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser.h"
-#endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
-#include "chromeos/ash/components/demo_mode/utils/demo_session_utils.h"
-#include "chromeos/ash/components/login/login_state/login_state.h"
-#include "chromeos/components/kiosk/kiosk_utils.h"
-#else
 #include <algorithm>
 #include <optional>
 #include <string_view>
@@ -52,16 +43,17 @@
 #include "chrome/browser/profiles/gaia_info_update_service.h"
 #include "chrome/browser/profiles/gaia_info_update_service_factory.h"
 #include "components/signin/public/base/signin_pref_names.h"
-#endif
 
 namespace profiles {
 
+namespace {
+
+bool g_browsing_data_removal_disabled_for_testing = false;
+
+}  // namespace
+
 bool IsMultipleProfilesEnabled() {
-#if BUILDFLAG(IS_ANDROID)
-  return false;
-#else
   return true;
-#endif
 }
 
 base::FilePath GetDefaultProfileDir(const base::FilePath& user_data_dir) {
@@ -89,10 +81,8 @@ void RegisterPrefs(PrefRegistrySimple* registry) {
       prefs::kBrowserProfilePickerAvailabilityOnStartup,
       static_cast<int>(ProfilePicker::AvailabilityOnStartup::kEnabled));
   registry->RegisterBooleanPref(prefs::kBrowserProfilePickerShown, false);
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   registry->RegisterBooleanPref(
       prefs::kEnterpriseProfileCreationKeepBrowsingData, false);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 }
 
 void SetLastUsedProfile(const base::FilePath& profile_dir) {
@@ -118,7 +108,6 @@ bool IsRegularUserProfile(Profile* profile) {
   return selections.ApplyProfileSelection(profile);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 std::u16string GetAvatarNameForProfile(const base::FilePath& profile_path) {
   if (profile_path == ProfileManager::GetGuestProfilePath()) {
     return l10n_util::GetStringUTF16(IDS_GUEST_PROFILE_NAME);
@@ -158,7 +147,6 @@ std::u16string GetAvatarNameForProfile(const base::FilePath& profile_path) {
   return email.empty() ? profile_name_to_display : email;
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 void UpdateProfileName(Profile* profile,
                        const std::u16string& new_profile_name) {
   ProfileAttributesEntry* entry =
@@ -183,8 +171,6 @@ void UpdateProfileName(Profile* profile,
                           base::UTF16ToUTF8(new_profile_name));
 }
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 bool IsRegularOrGuestSession(const BrowserWindowInterface* browser) {
   const Profile* profile = browser->GetProfile();
   return profile->IsRegularProfile() || profile->IsGuestSession();
@@ -193,8 +179,7 @@ bool IsRegularOrGuestSession(const BrowserWindowInterface* browser) {
 bool IsGuestModeRequested(const base::CommandLine& command_line,
                           PrefService* local_state,
                           bool show_warning) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   DCHECK(local_state);
 
   // Check if guest mode enforcement commandline switch or policy are provided.
@@ -230,7 +215,7 @@ bool IsGuestModeEnabled() {
     return false;
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   // If there are any supervised profiles, disable guest mode.
   if (std::ranges::any_of(g_browser_process->profile_manager()
                               ->GetProfileAttributesStorage()
@@ -240,13 +225,13 @@ bool IsGuestModeEnabled() {
                           })) {
     return false;
   }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
   return true;
 }
 
 bool IsGuestModeEnabled(const Profile& profile) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   ProfileAttributesEntry* profile_attributes =
       g_browser_process->profile_manager()
           ->GetProfileAttributesStorage()
@@ -254,7 +239,7 @@ bool IsGuestModeEnabled(const Profile& profile) {
   if (profile_attributes && profile_attributes->IsSupervised()) {
     return false;
   }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
   return !IsGuestModeGloballyDisabledInternal();
 }
@@ -271,7 +256,6 @@ bool IsProfileLocked(const base::FilePath& profile_path) {
   return entry->IsSigninRequired();
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 void UpdateGaiaProfileInfoIfNeeded(Profile* profile) {
   DCHECK(profile);
 
@@ -282,16 +266,10 @@ void UpdateGaiaProfileInfoIfNeeded(Profile* profile) {
     service->UpdatePrimaryAccount();
 }
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 void RemoveBrowsingDataForProfile(const base::FilePath& profile_path) {
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  // The BrowsingDataRemover relies on many objects that aren't created in unit
-  // tests. Previously this code would depend on content::ResourceDispatcherHost
-  // but that's gone, so do a similar hack for now.
-  if (!g_browser_process->safe_browsing_service())
+  if (g_browsing_data_removal_disabled_for_testing) {
     return;
-#endif
+  }
 
   Profile* profile =
       g_browser_process->profile_manager()->GetProfileByPath(profile_path);
@@ -305,23 +283,19 @@ void RemoveBrowsingDataForProfile(const base::FilePath& profile_path) {
   profile->Wipe();
 }
 
+base::AutoReset<bool> DisableBrowsingDataRemovalForTesting() {
+  return base::AutoReset<bool>(&g_browsing_data_removal_disabled_for_testing,
+                               true);
+}
+
 bool IsDemoSession() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return ash::demo_mode::IsDeviceInDemoMode();
-#else
   return false;
-#endif
 }
 
 bool IsChromeAppKioskSession() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return chromeos::IsChromeAppKioskSession();
-#else
   return false;
-#endif
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 std::u16string GetDefaultNameForNewEnterpriseProfile(
     std::optional<std::string_view> hosted_domain) {
   std::u16string name;
@@ -356,8 +330,5 @@ std::u16string GetDefaultNameForNewSignedInProfileWithIncompleteInfo(
   CHECK(!account_info.email.empty());
   return base::UTF8ToUTF16(account_info.email);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace profiles

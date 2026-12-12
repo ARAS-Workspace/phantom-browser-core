@@ -14,16 +14,10 @@ import("//build/config/c++/c++.gni")
 import("//build/config/compiler/compiler.gni")
 import("//v8/gni/snapshot_toolchain.gni")
 
-if (is_android) {
-  import("//build/config/android/rules.gni")
-}
-
 group("v8_context_snapshot") {
   if (use_v8_context_snapshot) {
     public_deps = [ ":generate_v8_context_snapshot" ]
-    if (!is_android) {
-      data = [ "$root_out_dir/$v8_context_snapshot_filename" ]
-    }
+    data = [ "$root_out_dir/$v8_context_snapshot_filename" ]
   }
 }
 
@@ -118,9 +112,7 @@ if (use_v8_context_snapshot) {
   # disable it while taking a V8 snapshot.
   config("disable_icf") {
     visibility = [ ":*" ]  # Only targets in this file can depend on this.
-    if (is_win) {
-      ldflags = [ "/OPT:NOICF" ]  # link.exe, but also lld-link.exe.
-    } else if (is_apple && !use_lld) {
+    if (is_apple && !use_lld) {
       ldflags = [ "-Wl,-no_deduplicate" ]  # ld64.
     } else if (use_lld || linker_path != "") {
       ldflags = [ "-Wl,--icf=none" ]

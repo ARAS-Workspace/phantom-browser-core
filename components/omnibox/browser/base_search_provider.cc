@@ -20,7 +20,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "components/omnibox/browser/actions/omnibox_action_in_suggest.h"
-#include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 #include "components/omnibox/browser/autocomplete_provider_listener.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
@@ -48,46 +47,10 @@
 #include "url/origin.h"
 
 namespace {
-constexpr bool is_android = !!BUILDFLAG(IS_ANDROID);
-constexpr bool is_ios = !!BUILDFLAG(IS_IOS);
 
 bool MatchTypeAndContentsAreEqual(const AutocompleteMatch& lhs,
                                   const AutocompleteMatch& rhs) {
   return lhs.contents == rhs.contents && lhs.type == rhs.type;
-}
-
-std::u16string GetMatchContentsForOnDeviceTailSuggestion(
-    const std::u16string& input_text,
-    const std::u16string& sanitized_suggestion) {
-  std::u16string sanitized_input;
-
-  base::TrimWhitespace(input_text, base::TRIM_TRAILING, &sanitized_input);
-  sanitized_input = AutocompleteMatch::SanitizeString(sanitized_input);
-
-  if (!base::StartsWith(sanitized_suggestion, sanitized_input,
-                        base::CompareCase::SENSITIVE)) {
-    return sanitized_suggestion;
-  }
-
-  // If there is no space inside the suggestion, show the entire suggestion in
-  // UI. Otherwise replace the completed prefix of the suggestion with tail UI
-  // symbols e.g. "...".
-  // Examples (input/suggestion -> result):
-  // 1. [googl]/[google] -> [google]
-  // 2. [google]/[google map] -> [google map]
-  // 3. [google ma]/[google map login] -> [...map login]
-  // 4. [google map ]/[google map login] -> [...map login]
-  size_t suggestion_last_space_index =
-      sanitized_suggestion.find_last_of(base::kWhitespaceUTF16);
-  size_t input_last_space_index =
-      sanitized_input.find_last_of(base::kWhitespaceUTF16);
-  if (suggestion_last_space_index == std::u16string::npos ||
-      input_last_space_index == std::u16string::npos) {
-    return sanitized_suggestion;
-  }
-  size_t start_index = input_last_space_index + 1;
-
-  return sanitized_suggestion.substr(start_index);
 }
 
 }  // namespace
@@ -236,42 +199,6 @@ AutocompleteMatch BaseSearchProvider::CreateSearchSuggestion(
   match.transition = suggestion.from_keyword() ? ui::PAGE_TRANSITION_KEYWORD
                                                : ui::PAGE_TRANSITION_GENERATED;
 
-  // Attach Actions in Suggest to the newly created match on Android if Google
-  // is the default search engine.
-  if ((is_android || is_ios) && is_google) {
-    if (suggest_template_info &&
-        suggest_template_info->action_suggestions_size() > 0) {
-      for (const omnibox::SuggestTemplateInfo_TemplateAction& action :
-           suggest_template_info->action_suggestions()) {
-        auto suggest_action = CreateActionInSuggest(
-            action, search_url, *match.search_terms_args, search_terms_data);
-        if (suggest_action) {
-          match.actions.emplace_back(std::move(suggest_action));
-        }
-      }
-    } else {
-      // TODO(crbug.com/417745802): Remove once actions are migrated from
-      // EntityInfo to SuggestTemplateInfo.
-      for (const omnibox::ActionInfo& action_info :
-           suggestion.entity_info().action_suggestions()) {
-        omnibox::SuggestTemplateInfo::TemplateAction template_action;
-        template_action.set_action_uri(action_info.action_uri());
-        template_action.set_logs_action_type(action_info.logs_action_type());
-        template_action.set_action_type(
-            static_cast<omnibox::SuggestTemplateInfo_TemplateAction_ActionType>(
-                action_info.action_type()));
-        *template_action.mutable_search_parameters() =
-            action_info.search_parameters();
-        auto suggest_action =
-            CreateActionInSuggest(template_action, search_url,
-                                  *match.search_terms_args, search_terms_data);
-        if (suggest_action) {
-          match.actions.emplace_back(std::move(suggest_action));
-        }
-      }
-    }
-  }
-
   match.navigational_intent = suggestion.navigational_intent();
 
   return match;
@@ -333,58 +260,6 @@ AutocompleteMatch BaseSearchProvider::CreateShortcutSearchSuggestion(
 }
 
 // static
-AutocompleteMatch BaseSearchProvider::CreateOnDeviceSearchSuggestion(
-    AutocompleteProvider* autocomplete_provider,
-    const AutocompleteInput& input,
-    const std::u16string& suggestion,
-    int relevance,
-    const TemplateURL* template_url,
-    const SearchTermsData& search_terms_data,
-    int accepted_suggestion,
-    bool is_tail_suggestion) {
-  AutocompleteMatchType::Type match_type;
-  omnibox::SuggestType suggest_type = omnibox::TYPE_NATIVE_CHROME;
-  std::u16string match_contents, match_contents_prefix;
-
-  if (is_tail_suggestion) {
-    match_type = AutocompleteMatchType::SEARCH_SUGGEST_TAIL;
-    suggest_type = omnibox::TYPE_TAIL;
-    std::u16string sanitized_suggestion =
-        AutocompleteMatch::SanitizeString(suggestion);
-    match_contents = GetMatchContentsForOnDeviceTailSuggestion(
-        input.text(), sanitized_suggestion);
-
-    DCHECK_GE(sanitized_suggestion.size(), match_contents.size());
-    match_contents_prefix = sanitized_suggestion.substr(
-        0, sanitized_suggestion.size() - match_contents.size());
-  } else {
-    match_type = AutocompleteMatchType::SEARCH_SUGGEST;
-    suggest_type = omnibox::TYPE_QUERY;
-    match_contents = suggestion;
-  }
-
-  SearchSuggestionParser::SuggestResult suggest_result(
-      suggestion, match_type, suggest_type,
-      /*subtypes=*/{omnibox::SUBTYPE_SUGGEST_2G_LITE}, match_contents,
-      match_contents_prefix,
-      /*annotation=*/std::u16string(),
-      /*entity_info=*/omnibox::EntityInfo(),
-      /*deletion_url=*/"",
-      /*from_keyword=*/false,
-      /*navigational_intent=*/omnibox::NAV_INTENT_NONE, relevance,
-      /*relevance_from_server=*/false,
-      /*should_prefetch=*/false,
-      /*should_prerender=*/false,
-      base::CollapseWhitespace(input.text(), false));
-  // On device providers are asynchronous.
-  suggest_result.set_received_after_last_keystroke(true);
-  return CreateSearchSuggestion(
-      autocomplete_provider, input, /*in_keyword_mode=*/false, suggest_result,
-      template_url, search_terms_data, accepted_suggestion,
-      /*append_extra_query_params_from_command_line=*/true);
-}
-
-// static
 bool BaseSearchProvider::PageURLIsEligibleForSuggestRequest(
     const GURL& page_url,
     metrics::OmniboxEventProto::PageClassification page_classification) {
@@ -413,17 +288,13 @@ bool BaseSearchProvider::CanSendSuggestRequest(
     return false;
   }
 
-  // Don't make a suggest request if in incognito mode; unless for the Lens
-  // searchboxes.
-  if (client->IsOffTheRecord() &&
-      !omnibox::IsLensSearchbox(page_classification)) {
+  // Don't make a suggest request if in incognito mode.
+  if (client->IsOffTheRecord()) {
     return false;
   }
 
-  // Don't make a suggest request if suggest is not enabled; unless for the Lens
-  // searchboxes.
-  if (!client->SearchSuggestEnabled() &&
-      !omnibox::IsLensSearchbox(page_classification)) {
+  // Don't make a suggest request if suggest is not enabled.
+  if (!client->SearchSuggestEnabled()) {
     return false;
   }
 
@@ -474,10 +345,9 @@ bool BaseSearchProvider::CanSendSuggestRequestWithPageURL(
 
   // Forbid sending the current page URL to the suggest endpoint if
   // URL data collection is off; unless the current page is the provider's
-  // Search Results Page; or for the Lens searchboxes.
+  // Search Results Page.
   if (!client->IsUrlDataCollectionActive() &&
-      !template_url->IsSearchURL(current_page_url, search_terms_data) &&
-      !omnibox::IsLensSearchbox(page_classification)) {
+      !template_url->IsSearchURL(current_page_url, search_terms_data)) {
     return false;
   }
 
@@ -583,11 +453,6 @@ void BaseSearchProvider::AddMatchToMap(
       accepted_suggestion, ShouldAppendExtraParams(result));
   if (!match.destination_url.is_valid())
     return;
-  if (match.IsSearchAimSuggestion() &&
-      (!omnibox_feature_configs::AiMode::Get().allow_ai_mode_matches ||
-       !client_->GetAimEligibilityService()->IsAimLocallyEligible())) {
-    return;
-  }
   match.RecordAdditionalInfo(kRelevanceFromServerKey,
                              result.relevance_from_server() ? kTrue : kFalse);
   match.RecordAdditionalInfo(kShouldPrefetchKey,

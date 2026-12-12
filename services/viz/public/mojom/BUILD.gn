@@ -4,7 +4,6 @@
 import("//build/config/ui.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 mojom("mojom") {
-  generate_java = true
   sources = [
     "compositing/animation.mojom",
     "compositing/begin_frame_args.mojom",
@@ -54,7 +53,7 @@ mojom("mojom") {
 
   # Used in thread.mojom
   enabled_features = []
-  if (is_fuchsia || is_apple) {
+  if (is_apple) {
     enabled_features += [ "thread_id_is_64_bit" ]
   } else {
     enabled_features += [ "thread_id_is_32_bit" ]
@@ -77,9 +76,6 @@ mojom("mojom") {
     "//ui/gl/mojom",
     "//ui/latency/mojom",
   ]
-  if (is_chromeos) {
-    public_deps += [ "//components/chromeos_camera/common" ]
-  }
   export_class_attribute_blink = "BLINK_PLATFORM_EXPORT"
   export_define_blink = "BLINK_PLATFORM_IMPLEMENTATION=1"
   export_header_blink = "third_party/blink/public/platform/web_common.h"
@@ -651,7 +647,6 @@ mojom("mojom") {
 }
 
 mojom("surfaces") {
-  generate_java = true
   sources = [
     "compositing/frame_sink_id.mojom",
     "compositing/local_surface_id.mojom",

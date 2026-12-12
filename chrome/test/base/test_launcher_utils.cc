@@ -19,7 +19,6 @@
 #include "chrome/common/url_constants.h"
 #include "components/os_crypt/common/os_crypt_switches.h"
 #include "components/password_manager/core/browser/password_manager_switches.h"
-#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "content/public/common/content_switches.h"
 #include "ui/display/display_switches.h"
@@ -70,21 +69,13 @@ void PrepareBrowserCommandLineForTests(base::CommandLine* command_line) {
 
   command_line->AppendSwitch(switches::kDisableComponentUpdate);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Changing the stack canary means we need to disable the stack guard on all
   // functions that appear as ancestors in the call stack of RunZygote(). This
   // is infeasible for tests, and changing the stack canary is unnecessary for
   // tests as it is a security mitigation.
   command_line->AppendSwitchASCII(switches::kChangeStackGuardOnFork,
                                   switches::kChangeStackGuardOnForkDisabled);
-#endif
-
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  // Adding this argument allows to bypass the sign-in promo that expands the
-  // avatar pill for signed out profiles on startup. This is needed for most
-  // tests not to be impacted by this feature.
-  command_line->AppendSwitch(
-      switches::kDisableSigninPromoOnAvatarPillForTesting);
 #endif
 }
 

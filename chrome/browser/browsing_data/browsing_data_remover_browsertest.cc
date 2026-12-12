@@ -44,15 +44,15 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/browsing_data/content/browsing_data_model.h"
 #include "components/browsing_data/core/features.h"
+#include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/download/public/common/download_features.h"
 #include "components/history/core/browser/features.h"
 #include "components/history/core/common/pref_names.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
-#include "components/password_manager/core/browser/features/password_features.h"
-#include "components/password_manager/core/browser/features/password_manager_features_util.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/core/browser/account_reconcilor.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -97,13 +97,6 @@
 #endif
 #include "base/memory/scoped_refptr.h"
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/net/system_proxy_manager.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/browser_process_platform_part.h"
-#include "chromeos/ash/components/dbus/system_proxy/system_proxy_client.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 using content::BrowserThread;
 using content::BrowsingDataFilterBuilder;
@@ -415,6 +408,11 @@ IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverDeferredDownloadHistoryBrowserTest,
 
 // Test that the salt for media device IDs is reset when cookies are cleared.
 IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverBrowserTest, MediaDeviceIdSalt) {
+  // The test expects the upstream cookie controls mode; Phantom blocks
+  // third-party cookies by default.
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kCookieControlsMode,
+      static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
   content::RenderFrameHost* frame_host = GetBrowser()
                                              ->tab_strip_model()
                                              ->GetActiveWebContents()
@@ -953,11 +951,7 @@ const std::vector<std::string> kSupportsOriginFilteringImpl{
     "TrustTokens",
 };
 const std::vector<std::string> kSupportsOriginFilteringDelegate{
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
-    "CdmLicenses",
-#endif
-    "Cookies",           "DisableAutoSigninForProfilePasswords",
-    "DomainReliability", "MediaDeviceSalts",
+    "MediaDeviceSalts",
     "Synchronous",
 };
 
@@ -998,10 +992,6 @@ const std::vector<std::string> kDoesNotSupportOriginFilteringDelegate{
     "FaviconCacheExpiration",
 #if BUILDFLAG(ENABLE_DOWNGRADE_PROCESSING)
     "UserDataSnapshot",
-#endif
-    "WebrtcEventLogs",
-#if BUILDFLAG(IS_CHROMEOS)
-    "TpmAttestationKeys",
 #endif
 };
 
@@ -1485,12 +1475,6 @@ IN_PROC_BROWSER_TEST_P(BrowsingDataHistoryRemoverBrowserTest,
         // but there are a few bugs that need to be fixed.
         // Any addition to this list must have an associated TODO.
         static const std::vector<std::string> ignore_file_patterns = {
-#if BUILDFLAG(IS_CHROMEOS)
-            // TODO(crbug.com/40577815): Many leveldb files remain on ChromeOS.
-            // We don't know why and can't reproduce locally. ChromeOS behavior
-            // of aborting shutdown before finishing is suspected.
-            "[0-9]{6}",
-#endif
         };
         CheckUserDirectoryForString(kLocalHost, ignore_file_patterns,
                                     /*check_leveldb_content=*/true,
@@ -1547,38 +1531,6 @@ IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverBrowserTest,
     EXPECT_FALSE(HasDataForType(type));
   }
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Test that removing passwords, when System-proxy is enabled on Chrome OS,
-// sends a request to System-proxy to clear the cached user credentials.
-IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverBrowserTest,
-                       SystemProxyClearsUserCredentials_RemovePasswords) {
-  ash::SystemProxyManager::Get()->SetSystemProxyEnabledForTest(true);
-  EXPECT_EQ(0, ash::SystemProxyClient::Get()
-                   ->GetTestInterface()
-                   ->GetClearUserCredentialsCount());
-  RemoveAndWait(chrome_browsing_data_remover::DATA_TYPE_PASSWORDS);
-
-  EXPECT_EQ(1, ash::SystemProxyClient::Get()
-                   ->GetTestInterface()
-                   ->GetClearUserCredentialsCount());
-}
-
-// Test that removing cookies, when System-proxy is enabled on Chrome OS,
-// sends a request to System-proxy to clear the cached user credentials.
-IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverBrowserTest,
-                       SystemProxyClearsUserCredentials_RemoveCookies) {
-  ash::SystemProxyManager::Get()->SetSystemProxyEnabledForTest(true);
-  EXPECT_EQ(0, ash::SystemProxyClient::Get()
-                   ->GetTestInterface()
-                   ->GetClearUserCredentialsCount());
-  RemoveAndWait(content::BrowsingDataRemover::DATA_TYPE_COOKIES);
-
-  EXPECT_EQ(1, ash::SystemProxyClient::Get()
-                   ->GetTestInterface()
-                   ->GetClearUserCredentialsCount());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverBrowserTest,
                        RelatedWebsiteSetsDeletion) {

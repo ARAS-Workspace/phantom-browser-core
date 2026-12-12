@@ -7,7 +7,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/history_clusters/history_clusters_tab_helper.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_view.h"
@@ -15,6 +14,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
 #include "components/omnibox/browser/omnibox_popup_selection.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/web_contents.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/base/clipboard/scoped_clipboard_writer.h"
 #include "ui/base/models/menu_model.h"
@@ -226,15 +226,6 @@ void OmniboxPopupHandler::LogEscapeAction(
   base::UmaHistogramEnumeration("Omnibox.Escape", action);
 }
 
-void OmniboxPopupHandler::OpenAimPopup(bool via_keyboard) {
-  if (controller_) {
-    controller_->edit_model()->OpenSelection(
-        OmniboxPopupSelection(OmniboxPopupSelection::kNoMatch,
-                              OmniboxPopupSelection::FOCUSED_BUTTON_AIM),
-        via_keyboard);
-  }
-}
-
 void OmniboxPopupHandler::OnCutOrCopy(uint32_t sequence_number,
                                       bool is_cut,
                                       const std::string& full_text,
@@ -306,13 +297,6 @@ void OmniboxPopupHandler::OnCutOrCopy(uint32_t sequence_number,
                           "ByPageContext.",
                           page_context}),
             elapsed);
-      }
-    }
-
-    if (web_contents_) {
-      if (auto* clusters_helper =
-              HistoryClustersTabHelper::FromWebContents(web_contents_)) {
-        clusters_helper->OnOmniboxUrlCopied();
       }
     }
   }

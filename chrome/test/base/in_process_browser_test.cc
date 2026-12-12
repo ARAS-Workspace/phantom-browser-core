@@ -35,16 +35,12 @@
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/devtools/devtools_window.h"
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/actor/ui/actor_task_unload_handler.h"
-#endif
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/lifetime/termination_notification.h"
 #include "chrome/browser/navigation_predictor/search_engine_preconnector.h"
 #include "chrome/browser/net/chrome_network_delegate.h"
-#include "chrome/browser/net/net_error_tab_helper.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/notifications/notification_display_service_tester.h"
 #include "chrome/browser/predictors/loading_predictor_config.h"
@@ -80,9 +76,7 @@
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/test_launcher_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/captive_portal/core/buildflags.h"
 #include "components/feature_engagement/public/feature_list.h"
-#include "components/google/core/common/google_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/os_crypt/async/browser/key_provider.h"
 #include "components/password_manager/core/browser/password_manager_switches.h"
@@ -98,7 +92,6 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_features.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
-#include "services/device/public/cpp/device_features.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/test/test_network_connection_tracker.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
@@ -111,43 +104,7 @@
 #include "components/os_crypt/common/os_crypt_switches.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/test/test_file_util.h"
-#include "base/win/scoped_com_initializer.h"
-#include "base/win/windows_version.h"
-#include "components/version_info/version_info.h"
-#include "ui/base/win/atl_module.h"
-#endif
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-#include "services/device/public/cpp/test/fake_geolocation_system_permission_manager.h"
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-#include "components/captive_portal/content/captive_portal_service.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/search_engine_choice/search_engine_choice_dialog_service.h"
-#include "chrome/browser/ui/webui/whats_new/whats_new_util.h"
 #include "components/storage_monitor/test_storage_monitor.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "ash/public/cpp/test/shell_test_api.h"
-#include "ash/shell.h"
-#include "base/system/sys_info.h"
-#include "chrome/browser/ash/app_restore/full_restore_app_launch_handler.h"
-#include "chrome/browser/ash/input_method/input_method_configuration.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
-#include "chromeos/ash/components/cryptohome/cryptohome_parameters.h"
-#include "chromeos/ash/services/device_sync/device_sync_impl.h"
-#include "chromeos/ash/services/device_sync/fake_device_sync.h"
-#include "components/user_manager/user_names.h"
-#include "ui/display/display_switches.h"
-#include "ui/events/test/event_generator.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/views/test/test_desktop_screen_ozone.h"
@@ -162,73 +119,11 @@
 #include "ui/views/widget/widget.h"
 #endif
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/ui_features.h"
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 namespace {
-
-#if BUILDFLAG(IS_CHROMEOS)
-class FakeDeviceSyncImplFactory
-    : public ash::device_sync::DeviceSyncImpl::Factory {
- public:
-  FakeDeviceSyncImplFactory() = default;
-  ~FakeDeviceSyncImplFactory() override = default;
-
-  // ash::device_sync::DeviceSyncImpl::Factory:
-  std::unique_ptr<ash::device_sync::DeviceSyncBase> CreateInstance(
-      signin::IdentityManager* identity_manager,
-      gcm::GCMDriver* gcm_driver,
-      instance_id::InstanceIDDriver* instance_id_driver,
-      PrefService* profile_prefs,
-      ash::device_sync::ClientAppMetadataProvider* client_app_metadata_provider,
-      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
-      std::unique_ptr<base::OneShotTimer> timer,
-      ash::device_sync::AttestationCertificatesSyncer::
-          GetAttestationCertificatesFunction
-              get_attestation_certificates_function) override {
-    return std::make_unique<ash::device_sync::FakeDeviceSync>();
-  }
-};
-
-FakeDeviceSyncImplFactory* GetFakeDeviceSyncImplFactory() {
-  static base::NoDestructor<FakeDeviceSyncImplFactory> factory;
-  return factory.get();
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-class ChromeBrowserMainExtraPartsBrowserProcessInjection
-    : public ChromeBrowserMainExtraParts {
- public:
-  ChromeBrowserMainExtraPartsBrowserProcessInjection() = default;
-
-  // ChromeBrowserMainExtraParts implementation
-  void PreCreateMainMessageLoop() override {
-    if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
-      // Tests should not depend on the current state of the system-level
-      // location permission on platforms where the permission cannot be
-      // programmatically changed by tests. Insert a fake
-      // GeolocationSystemPermissionManager and simulate a granted system-level
-      // location permission.
-      //
-      // On ChromeOS, preserve the real manager so that tests can enable or
-      // disable the system preference.
-      auto fake_geolocation_system_permission_manager =
-          std::make_unique<device::FakeGeolocationSystemPermissionManager>();
-      fake_geolocation_system_permission_manager->SetSystemPermission(
-          device::LocationSystemPermissionStatus::kAllowed);
-      device::GeolocationSystemPermissionManager::SetInstance(
-          std::move(fake_geolocation_system_permission_manager));
-    }
-  }
-
-  ChromeBrowserMainExtraPartsBrowserProcessInjection(
-      const ChromeBrowserMainExtraPartsBrowserProcessInjection&) = delete;
-  ChromeBrowserMainExtraPartsBrowserProcessInjection& operator=(
-      const ChromeBrowserMainExtraPartsBrowserProcessInjection&) = delete;
-};
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
 // This extra parts adds a test key provider to make sure that async
 // initialization of OSCrypt Async always happens during browser_tests, but
@@ -302,27 +197,11 @@ InProcessBrowserTest::InProcessBrowserTest(
 }
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-void InProcessBrowserTest::set_launch_browser_for_testing(
-    std::unique_ptr<ash::full_restore::ScopedLaunchBrowserForTesting>
-        launch_browser_for_testing) {
-  launch_browser_for_testing_ = std::move(launch_browser_for_testing);
-}
-#endif
-
 void InProcessBrowserTest::RunScheduledLayouts() {
 #if defined(TOOLKIT_VIEWS)
   views::Widget::Widgets widgets_to_layout;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // WidgetTest::GetAllWidgets() doesn't work for ChromeOS in a production
-  // environment. We must get the Widgets ourself.
-  for (aura::Window* root_window : ash::Shell::GetAllRootWindows()) {
-    widgets_to_layout.merge(views::Widget::GetAllChildWidgets(root_window));
-  }
-#else
   widgets_to_layout = views::test::WidgetTest::GetAllWidgets();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Collect WeakPtrs to handle cases where a widget is destroyed
   // synchronously during another widget's layout (e.g. Tooltips on
@@ -383,7 +262,7 @@ void InProcessBrowserTest::Initialize() {
   disabled_features.push_back(
       performance_manager::features::kTransientKeepAlivePolicy);
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Disable session restore infobar the experiment as it causes test failures.
   disabled_features.push_back(features::kSessionRestoreInfobar);
 #endif
@@ -399,14 +278,6 @@ void InProcessBrowserTest::Initialize() {
               &InProcessBrowserTest::OnWillCreateBrowserContextKeyedServices,
               base::Unretained(this)));
 
-#if BUILDFLAG(IS_CHROMEOS)
-  launch_browser_for_testing_ =
-      std::make_unique<ash::full_restore::ScopedLaunchBrowserForTesting>();
-#endif
-#if BUILDFLAG(IS_WIN)
-  base::GetPathsAllowedToLeak() = {L"\\Sync Data", L"\\Local Storage\\leveldb",
-                                   L"\\DataSharing", L"\\Collaboration"};
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 InProcessBrowserTest::~InProcessBrowserTest() {
@@ -454,41 +325,6 @@ void InProcessBrowserTest::SetUp() {
   ASSERT_TRUE(SetUpUserDataDirectory())
       << "Could not set up user data directory.";
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // No need to redirect log for test.
-  command_line->AppendSwitch(switches::kDisableLoggingRedirect);
-
-  // Disable IME extension loading to avoid many browser tests failures.
-  ash::input_method::DisableExtensionLoading();
-
-  if (!command_line->HasSwitch(switches::kHostWindowBounds) &&
-      !base::SysInfo::IsRunningOnChromeOS()) {
-    // Adjusting window location & size so that the ash desktop window fits
-    // inside the Xvfb's default resolution. Only do that when not running
-    // on device. Otherwise, device display is not properly configured.
-    command_line->AppendSwitchASCII(switches::kHostWindowBounds,
-                                    "0+0-1280x800");
-  }
-
-  // Default to run in a signed in session of stub user if tests do not run
-  // in the login screen (--login-manager), or logged in user session
-  // (--login-user), or the guest session (--bwsi). This is essentially
-  // the same as in `ChromeBrowserMainPartsAsh::PreEarlyInitialization`
-  // but it will be done on device and only for tests.
-  if (!command_line->HasSwitch(ash::switches::kLoginManager) &&
-      !command_line->HasSwitch(ash::switches::kLoginUser) &&
-      !command_line->HasSwitch(ash::switches::kGuestSession)) {
-    command_line->AppendSwitchASCII(
-        ash::switches::kLoginUser,
-        cryptohome::Identification(user_manager::StubAccountId()).id());
-    if (!command_line->HasSwitch(ash::switches::kLoginProfile)) {
-      command_line->AppendSwitchASCII(
-          ash::switches::kLoginProfile,
-          ash::BrowserContextHelper::kTestUserBrowserContextDirName);
-    }
-  }
-#endif
-
   SetScreenInstance();
 
   // Use a mocked password storage if OS encryption is used that might block or
@@ -508,37 +344,6 @@ void InProcessBrowserTest::SetUp() {
   CHECK(command_line->HasSwitch(password_manager::kPasswordStore));
 #endif
 
-#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-  captive_portal::CaptivePortalService::set_state_for_testing(
-      captive_portal::CaptivePortalService::DISABLED_FOR_TESTING);
-#endif
-
-  chrome_browser_net::NetErrorTabHelper::set_state_for_testing(
-      chrome_browser_net::NetErrorTabHelper::TESTING_FORCE_DISABLED);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // On Chrome OS, access to files via file: scheme is restricted. Enable
-  // access to all files here since browser_tests and interactive_ui_tests
-  // rely on the ability to open any files via file: scheme.
-  ChromeNetworkDelegate::EnableAccessToAllFilesForTesting(true);
-
-  // Device sync (for multidevice "Better Together") is ChromeOS specific.
-  ash::device_sync::DeviceSyncImpl::Factory::SetCustomFactory(
-      GetFakeDeviceSyncImplFactory());
-
-  // Using a screenshot for clamshell to tablet mode transitions makes the flow
-  // async which we want to disable for most tests.
-  ash::ShellTestApi::SetTabletControllerUseScreenshotForTest(false);
-
-  // Disable the notification delay timer used to prevent non system
-  // notifications from showing up right after login.
-  ash::ShellTestApi::SetUseLoginNotificationDelayForTest(false);
-
-  // On CrOS, we need to use ash::Shell to get all root windows.
-  views::test::WidgetTest::SetRootWindowProvider(
-      base::BindRepeating(&ash::Shell::GetAllRootWindows));
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   // Redirect the default download directory to a temporary directory.
   ASSERT_TRUE(default_download_dir_.CreateUniqueTempDir());
   CHECK(base::PathService::Override(chrome::DIR_DEFAULT_DOWNLOADS,
@@ -550,18 +355,6 @@ void InProcessBrowserTest::SetUp() {
   // to fail. See crbug.com/40672885.
   Tab::SetShowHoverCardOnMouseHoverForTesting(false);
 #endif  // defined(TOOLKIT_VIEWS)
-
-  // Auto-redirect to the NTP, which can happen if remote content is enabled on
-  // What's New for tests that simulate first run, is unexpected by most tests.
-  whats_new::DisableRemoteContentForTests();
-
-#if !BUILDFLAG(IS_ANDROID)
-  // The Search Engine Choice service may attempt to show a modal dialog to the
-  // profile on browser start, which is unexpected by mosts tests. Tests which
-  // expect this can allow the prompt as desired.
-  SearchEngineChoiceDialogService::SetDialogDisabledForTests(
-      /*dialog_disabled=*/true);
-#endif
 
   EnsureBrowserContextKeyedServiceFactoriesForTestingBuilt();
 
@@ -578,10 +371,6 @@ void InProcessBrowserTest::SetUpDefaultCommandLine(
   if (exit_when_last_browser_closes_) {
     command_line->AppendSwitch(switches::kDisableZeroBrowsersOpenForTests);
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  // Do not automaximize in browser tests.
-  command_line->AppendSwitch(switches::kDisableAutoMaximizeForTests);
-#endif
 
   // Do not run the updater scheduler, which may install GoogleUpdater.
   command_line->AppendSwitch(switches::kDisableUpdaterScheduler);
@@ -589,20 +378,12 @@ void InProcessBrowserTest::SetUpDefaultCommandLine(
 
 void InProcessBrowserTest::TearDown() {
   DCHECK(!g_browser_process);
-#if BUILDFLAG(IS_WIN)
-  com_initializer_.reset();
-#endif
   BrowserTestBase::TearDown();
 
   if (embedded_https_test_server().Started()) {
     ASSERT_TRUE(embedded_https_test_server().ShutdownAndWaitUntilComplete());
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::device_sync::DeviceSyncImpl::Factory::SetCustomFactory(nullptr);
-  launch_browser_for_testing_ = nullptr;
-  views::test::WidgetTest::SetRootWindowProvider(base::NullCallback());
-#endif
 }
 
 // static
@@ -621,10 +402,6 @@ size_t InProcessBrowserTest::GetTestPreCount() {
 void InProcessBrowserTest::CreatedBrowserMainParts(
     content::BrowserMainParts* parts) {
   BrowserTestBase::CreatedBrowserMainParts(parts);
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-  static_cast<ChromeBrowserMainParts*>(parts)->AddParts(
-      std::make_unique<ChromeBrowserMainExtraPartsBrowserProcessInjection>());
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
   static_cast<ChromeBrowserMainParts*>(parts)->AddParts(
       std::make_unique<OSCryptAsyncExtraSetUp>());
 }
@@ -654,12 +431,6 @@ void InProcessBrowserTest::RecordPropertyFromMap(
 
 void InProcessBrowserTest::SetUpLocalStatePrefService(
     PrefService* local_state) {
-#if BUILDFLAG(IS_WIN)
-  // Put the current build version number in the prefs, so that pinned taskbar
-  // icons aren't migrated.
-  local_state->SetString(prefs::kShortcutMigrationVersion,
-                         std::string(version_info::GetVersionNumber()));
-#endif  // BUILDFLAG(IS_WIN);
 }
 
 Profile* InProcessBrowserTest::GetProfile() const {
@@ -811,21 +582,8 @@ Browser* InProcessBrowserTest::CreateBrowserForPopup(Profile* profile) {
   AddBlankTabAndShow(browser);
   return browser;
 }
-
-Browser* InProcessBrowserTest::CreateBrowserForApp(const std::string& app_name,
-                                                   Profile* profile) {
-  Browser* browser =
-      CreateBrowserWindow(BrowserWindowCreateParams::CreateForApp(
-                              app_name, /*trusted_source=*/false, gfx::Rect(),
-                              profile,
-                              /*user_gesture=*/true))
-          ->GetBrowserForMigrationOnly();
-  AddBlankTabAndShow(browser);
-  return browser;
-}
 #endif  // !BUILDFLAG(IS_MAC)
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 Browser* InProcessBrowserTest::CreateGuestBrowser() {
   // Get Guest profile.
   ProfileManager* profile_manager = g_browser_process->profile_manager();
@@ -844,7 +602,6 @@ Browser* InProcessBrowserTest::CreateGuestBrowser() {
   AddBlankTabAndShow(browser);
   return browser;
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 void InProcessBrowserTest::AddBlankTabAndShow(BrowserWindowInterface* browser,
                                               bool wait_for_activation) {
@@ -959,11 +716,9 @@ void InProcessBrowserTest::PreRunTestOnMainThread() {
     ensure_browser_visible(browser_->GetBrowserForMigrationOnly());
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   // Do not use the real StorageMonitor for tests, which introduces another
   // source of variability and potential slowness.
   ASSERT_TRUE(storage_monitor::TestStorageMonitor::CreateForBrowserTests());
-#endif
 
 #if BUILDFLAG(IS_MAC)
   // On Mac, without the following autorelease pool, code which is directly
@@ -980,12 +735,10 @@ void InProcessBrowserTest::PreRunTestOnMainThread() {
   // browser.
   content::RunAllPendingInMessageLoop();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Wait for the initial WebUI to complete the painting and flush all the
   // histograms, so the metrics from the initial WebUI will not affect the
   // browser test that are checking some common histograms.
   WaitUntilInitialWebUIPaintAndFlushMetricsForTesting(browser_);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   if (browser_ && global_browser_set_up_function_) {
     ASSERT_TRUE(global_browser_set_up_function_(browser_));
@@ -999,10 +752,6 @@ void InProcessBrowserTest::PreRunTestOnMainThread() {
 void InProcessBrowserTest::PostRunTestOnMainThread() {
 #if BUILDFLAG(IS_MAC)
   autorelease_pool_->Recycle();
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
-  actor::ActorTaskTabCloseConfirmDialog::SetSuppressForTesting(true);
 #endif
 
   QuitBrowsers();

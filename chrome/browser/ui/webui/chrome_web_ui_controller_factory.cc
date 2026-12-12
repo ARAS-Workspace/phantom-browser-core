@@ -19,8 +19,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/about_flags.h"
 #include "chrome/browser/buildflags.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/about/about_ui.h"
 #include "chrome/browser/ui/webui/components/components_ui.h"
@@ -33,13 +31,11 @@
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/theme_resources.h"
-#include "components/commerce/core/commerce_constants.h"
 #include "components/favicon/core/favicon_service.h"
 #include "components/favicon_base/favicon_util.h"
 #include "components/favicon_base/select_favicon_frames.h"
 #include "components/grit/components_scaled_resources.h"
 #include "components/history/core/browser/history_types.h"
-#include "components/password_manager/content/common/web_ui_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "content/public/browser/browser_thread.h"
@@ -59,75 +55,33 @@
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/webui/bookmarks/bookmarks_ui_android.h"
-#include "chrome/browser/ui/webui/history/history_ui_android.h"
-#include "components/feed/feed_feature_list.h"
-#else  // BUILDFLAG(IS_ANDROID)
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/types/expected_macros.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_ui.h"
-#include "chrome/browser/media/router/discovery/access_code/access_code_cast_feature.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/webui/app_service_internals/app_service_internals_ui.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
 #include "chrome/browser/ui/webui/downloads/downloads_ui.h"
 #include "chrome/browser/ui/webui/history/history_ui.h"
-#include "chrome/browser/ui/webui/management/management_ui.h"
-#include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
-#include "chrome/browser/ui/webui/password_manager/password_manager_ui.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/model/web_app_icon_types.h"
 #include "chrome/browser/web_applications/web_app_icon_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
-#include "components/password_manager/core/common/password_manager_features.h"
 #include "media/base/media_switches.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "ui/gfx/image/image_skia_rep.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
 #include "chrome/browser/devtools/devtools_ui_bindings.h"
 #include "chrome/browser/ui/webui/devtools/devtools_ui.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/url_constants.h"
-#include "ash/constants/webui_url_constants.h"
-#include "ash/webui/camera_app_ui/url_constants.h"
-#include "ash/webui/file_manager/url_constants.h"
-#include "ash/webui/files_internals/url_constants.h"
-#include "ash/webui/growth_internals/constants.h"
-#include "ash/webui/help_app_ui/url_constants.h"
-#include "ash/webui/mall/url_constants.h"
-#include "ash/webui/multidevice_debug/url_constants.h"
-#include "ash/webui/recorder_app_ui/url_constants.h"
-#include "ash/webui/vc_background_ui/url_constants.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/webui/app_home/app_home_ui.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/ui/webui/conflicts/conflicts_ui.h"
-#endif
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "components/webapps/isolated_web_apps/scheme.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/webui/sandbox/sandbox_internals_ui.h"
-#endif
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#include "chrome/browser/ui/webui/whats_new/whats_new_ui.h"
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -173,7 +127,6 @@ WebUIFactoryFunction GetWebUIFactoryFunction(Profile* profile,
 #endif  // BUILDFLAG(ENABLE_DEVTOOLS_FRONTEND)
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // Reads favicons for the IWA represented by `page_url` in all available sizes
 // from the disk.
 // `callback` is always run asynchronously for consistency with how extensions
@@ -231,7 +184,6 @@ void ReadIsolatedWebAppFaviconsFromDisk(
         return favicon_bitmap_results;
       }).Then(std::move(callback_async)));
 }
-#endif
 
 }  // namespace
 
@@ -266,14 +218,12 @@ void ChromeWebUIControllerFactory::GetFaviconForURL(
     const GURL& page_url,
     const std::vector<int>& desired_sizes_in_pixel,
     favicon_base::FaviconResultsCallback callback) const {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   if (page_url.SchemeIs(webapps::kIsolatedAppScheme)) {
     ReadIsolatedWebAppFaviconsFromDisk(profile, page_url, std::move(callback));
     return;
   }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   // Before determining whether page_url is an extension url, we must handle
   // overrides. This changes urls in |kChromeUIScheme| to extension urls, and
@@ -351,9 +301,7 @@ bool ChromeWebUIControllerFactory::IsWebUIAllowedToMakeNetworkRequests(
       // https://crbug.com/40583261
       origin.host() == chrome::kChromeUIDownloadsHost ||
       // https://crbug.com/376417346
-      origin.host() == chrome::kChromeUIExtensionsHost ||
-      // https://crbug.com/509216218
-      origin.host() == chrome::kChromeUIDrivePickerHostHost;
+      origin.host() == chrome::kChromeUIExtensionsHost;
 }
 
 ChromeWebUIControllerFactory::ChromeWebUIControllerFactory() = default;
@@ -364,35 +312,18 @@ scoped_refptr<base::RefCountedMemory>
 ChromeWebUIControllerFactory::GetFaviconResourceBytes(
     const GURL& page_url,
     ui::ResourceScaleFactor scale_factor) const {
-#if !BUILDFLAG(IS_ANDROID)
   // The extension scheme is handled in GetFaviconForURL.
   if (page_url.SchemeIs(extensions::kExtensionScheme)) {
     NOTREACHED();
   }
-#endif
 
-#if BUILDFLAG(IS_ANDROID)
-  // For Android, we're allowing the favicon requests for chrome native pages.
-  // Now only history and bookmarks are supported.
-  if (!content::HasWebUIScheme(page_url) &&
-      !HasFaviconForNativePage(page_url)) {
-    return nullptr;
-  }
-#else
   if (!content::HasWebUIScheme(page_url)) {
     return nullptr;
   }
-#endif
 
   if (page_url.host() == chrome::kChromeUIComponentsHost) {
     return ComponentsUI::GetFaviconResourceBytes(scale_factor);
   }
-
-#if BUILDFLAG(IS_WIN)
-  if (page_url.host() == chrome::kChromeUIConflictsHost) {
-    return ConflictsUI::GetFaviconResourceBytes(scale_factor);
-  }
-#endif
 
   if (page_url.host() == chrome::kChromeUICrashesHost) {
     return CrashesUI::GetFaviconResourceBytes(scale_factor);
@@ -426,46 +357,16 @@ ChromeWebUIControllerFactory::GetFaviconResourceBytes(
         .LoadDataResourceBytesForScale(IDR_DOWNLOADS_FAVICON, scale_factor);
   }
 
-#if !BUILDFLAG(IS_ANDROID)
-#if !BUILDFLAG(IS_CHROMEOS)
-  // The chrome://apps page is not available on Android or ChromeOS.
-  if (page_url.host() == chrome::kChromeUIAppLauncherPageHost) {
-    return webapps::AppHomeUI::GetFaviconResourceBytes(scale_factor);
-  }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-  if (page_url.host() == chrome::kChromeUINewTabPageHost ||
-      page_url.host() == chrome::kChromeUINewTabHost) {
-    return NewTabPageUI::GetFaviconResourceBytes(scale_factor);
-  }
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  if (page_url.host() == chrome::kChromeUIWhatsNewHost) {
-    return WhatsNewUI::GetFaviconResourceBytes(scale_factor);
-  }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
-  if (page_url.host() == password_manager::kChromeUIPasswordManagerHost) {
-    return PasswordManagerUI::GetFaviconResourceBytes(scale_factor);
-  }
-
-  if (page_url.host() == chrome::kChromeUIManagementHost) {
-    return ManagementUI::GetFaviconResourceBytes(scale_factor);
+  if (page_url.host() == chrome::kChromeUINewTabHost) {
+    return ui::ResourceBundle::GetSharedInstance()
+        .LoadDataResourceBytesForScale(IDR_NTP_FAVICON, scale_factor);
   }
 
   // Tab Search hosts the split tab NTP and so leveraging the NTP favicon.
   if (page_url.host() == chrome::kChromeUITabSearchHost) {
-    return NewTabPageUI::GetFaviconResourceBytes(scale_factor);
+    return ui::ResourceBundle::GetSharedInstance()
+        .LoadDataResourceBytesForScale(IDR_NTP_FAVICON, scale_factor);
   }
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
-  if (page_url.host() == chrome::kChromeUIContextualTasksHost) {
-    return ContextualTasksUI::GetFaviconResourceBytes(scale_factor);
-  }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (page_url.host() == chrome::kChromeUIExtensionsHost) {
@@ -473,26 +374,5 @@ ChromeWebUIControllerFactory::GetFaviconResourceBytes(
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (page_url.host() == ash::kChromeUIOSSettingsHost) {
-    // Chrome OS uses the general settings favicon for OS settings.
-    return ui::ResourceBundle::GetSharedInstance()
-        .LoadDataResourceBytesForScale(IDR_SETTINGS_FAVICON, scale_factor);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   return nullptr;
 }
-
-#if BUILDFLAG(IS_ANDROID)
-bool ChromeWebUIControllerFactory::HasFaviconForNativePage(
-    const GURL& page_url) const {
-  if (!page_url.SchemeIs(content::kChromeNativeScheme)) {
-    return false;
-  }
-  return page_url.host() == chrome::kChromeUIHistoryHost ||
-         page_url.host() == chrome::kChromeUIBookmarksHost ||
-         page_url.host() == chrome::kChromeUISettingsHost ||
-         page_url.host() == chrome::kChromeUIDownloadsHost;
-}
-#endif

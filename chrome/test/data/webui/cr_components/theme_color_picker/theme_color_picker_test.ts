@@ -20,8 +20,6 @@ import {$$, hasStyle, microtasksFinished} from 'chrome://webui-test/test_util.js
 
 function createTheme(isDarkMode = false): Theme {
   return {
-    hasBackgroundImage: false,
-    hasThirdPartyTheme: false,
     backgroundImageMainColor: null,
     isDarkMode,
     seedColor: {value: 0xff0000ff},
@@ -32,7 +30,6 @@ function createTheme(isDarkMode = false): Theme {
     colorsManagedByPolicy: false,
     isGreyBaseline: false,
     browserColorVariant: BrowserColorVariant.kTonalSpot,
-    followDeviceTheme: false,
   };
 }
 
@@ -390,26 +387,20 @@ suite('CrComponentsThemeColorPickerTest', () => {
     assertEquals(colorsElement.$.customColor, indexedColors[0]);
   });
 
-  [false, true].forEach(hasBackgroundImage => {
-    test(
-        `background color visible if theme has image ${hasBackgroundImage}`,
-        async () => {
-          initializeElement();
-          const theme = createTheme();
-          theme.hasBackgroundImage = hasBackgroundImage;
-          callbackRouter.setTheme(theme);
-          await callbackRouter.$.flushForTesting();
+  test('background color visible', async () => {
+    initializeElement();
+    const theme = createTheme();
+    callbackRouter.setTheme(theme);
+    await callbackRouter.$.flushForTesting();
 
-          const colors =
-              colorsElement.shadowRoot.querySelectorAll('cr-theme-color');
-          for (const color of colors) {
-            if (color.id === 'customColor') {
-              assertTrue(color.backgroundColorHidden);
-            } else {
-              assertFalse(color.backgroundColorHidden);
-            }
-          }
-        });
+    const colors = colorsElement.shadowRoot.querySelectorAll('cr-theme-color');
+    for (const color of colors) {
+      if (color.id === 'customColor') {
+        assertTrue(color.backgroundColorHidden);
+      } else {
+        assertFalse(color.backgroundColorHidden);
+      }
+    }
   });
 
   ([
@@ -438,7 +429,6 @@ suite('CrComponentsThemeColorPickerTest', () => {
           if (foregroundColor) {
             theme.foregroundColor = {value: foregroundColor};
           }
-          theme.hasBackgroundImage = true;
           theme.colorsManagedByPolicy = true;
           callbackRouter.setTheme(theme);
           await callbackRouter.$.flushForTesting();
@@ -456,11 +446,10 @@ suite('CrComponentsThemeColorPickerTest', () => {
       });
 
   // New tests covering grey baseline selection logic.
-  test('grey baseline selected when not following device theme', async () => {
+  test('grey baseline selected', async () => {
     initializeElement();
     const theme = createTheme();
     theme.isGreyBaseline = true;
-    theme.followDeviceTheme = false;
     theme.foregroundColor = null;  // Ensure not Chrome/custom color.
     callbackRouter.setTheme(theme);
     await callbackRouter.$.flushForTesting();
@@ -477,29 +466,5 @@ suite('CrComponentsThemeColorPickerTest', () => {
       colorsElement.shadowRoot.querySelectorAll('[tabindex="0"]');
     assertEquals(1, indexedColors.length);
     assertEquals(greyDefaultColorElement, indexedColors[0]);
-  });
-
-  test('grey baseline ignored when following device theme', async () => {
-    initializeElement();
-    const theme = createTheme();
-    theme.isGreyBaseline = true;
-    theme.followDeviceTheme = true;
-    theme.seedColor = {value: 0xff556677};
-    theme.foregroundColor = {value: 0xff00ff00};
-    theme.backgroundImageMainColor = {value: theme.seedColor.value};
-    callbackRouter.setTheme(theme);
-    await callbackRouter.$.flushForTesting();
-
-    const customColorElement = colorsElement.$.customColor;
-    const checkedColors =
-        colorsElement.shadowRoot.querySelectorAll<ThemeColorElement>('[checked]');
-    assertEquals(1, checkedColors.length);
-    assertEquals(customColorElement, checkedColors[0]);
-    assertEquals('true', customColorElement.getAttribute('aria-checked'));
-
-    const indexedColors =
-        colorsElement.shadowRoot.querySelectorAll('[tabindex="0"]');
-    assertEquals(1, indexedColors.length);
-    assertEquals(customColorElement, indexedColors[0]);
   });
 });

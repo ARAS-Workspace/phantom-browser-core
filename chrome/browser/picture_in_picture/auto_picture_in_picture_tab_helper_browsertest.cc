@@ -21,16 +21,10 @@
 #include "chrome/browser/picture_in_picture/auto_picture_in_picture_tab_observer_helper_base.h"
 #include "chrome/browser/picture_in_picture/auto_pip_setting_helper.h"
 #include "chrome/browser/picture_in_picture/auto_pip_setting_view.h"
-#include "chrome/browser/picture_in_picture/hats/auto_picture_in_picture_hats_service.h"
-#include "chrome/browser/picture_in_picture/hats/auto_picture_in_picture_hats_service_factory.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/hats/mock_hats_service.h"
-#include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/recently_audible_helper.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -48,7 +42,6 @@
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
-#include "components/safe_browsing/core/browser/db/fake_database_manager.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/media_session.h"
@@ -998,8 +991,7 @@ class AutoPictureInPictureTabHelperBrowserTest : public WebRtcTestBase {
     // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox is
     // enabled and then remove the two omnibox features.
     return {blink::features::kBrowserInitiatedAutomaticPictureInPicture,
-            omnibox::internal::kWebUIOmniboxPopup,
-            omnibox::internal::kWebUIOmniboxAimPopup};
+            omnibox::internal::kWebUIOmniboxPopup};
   }
 
   base::SimpleTestTickClock& test_clock() { return test_clock_; }
@@ -1017,9 +1009,7 @@ class AutoPictureInPictureWithVideoPlaybackBrowserTest
     : public AutoPictureInPictureTabHelperBrowserTest {
  public:
   AutoPictureInPictureWithVideoPlaybackBrowserTest()
-      : safe_browsing_factory_(
-            std::make_unique<safe_browsing::TestSafeBrowsingServiceFactory>()),
-        dependency_manager_subscription_(
+      : dependency_manager_subscription_(
             BrowserContextDependencyManager::GetInstance()
                 ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
                     &AutoPictureInPictureWithVideoPlaybackBrowserTest::
@@ -1040,16 +1030,6 @@ class AutoPictureInPictureWithVideoPlaybackBrowserTest
     return features;
   }
 
-  void AddDangerousUrl(const GURL& dangerous_url) {
-    fake_safe_browsing_database_manager_->AddDangerousUrl(
-        dangerous_url,
-        safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
-  }
-
-  void ClearDangerousUrl(const GURL& dangerous_url) {
-    fake_safe_browsing_database_manager_->ClearDangerousUrl(dangerous_url);
-  }
-
   MediaEngagementService* GetMediaEngagementService() const {
     return MediaEngagementServiceFactory::GetForProfile(
         browser()->GetProfile());
@@ -1064,15 +1044,7 @@ class AutoPictureInPictureWithVideoPlaybackBrowserTest
 
  protected:
   void CreatedBrowserMainParts(
-      content::BrowserMainParts* browser_main_parts) override {
-    fake_safe_browsing_database_manager_ =
-        base::MakeRefCounted<safe_browsing::FakeSafeBrowsingDatabaseManager>(
-            content::GetUIThreadTaskRunner({}));
-    safe_browsing_factory_->SetTestDatabaseManager(
-        fake_safe_browsing_database_manager_.get());
-    safe_browsing::SafeBrowsingService::RegisterFactory(
-        safe_browsing_factory_.get());
-  }
+      content::BrowserMainParts* browser_main_parts) override {}
 
   void SetTestingFactory(content::BrowserContext* context) {
     MediaEngagementServiceFactory::GetInstance()->SetTestingFactory(
@@ -1080,75 +1052,7 @@ class AutoPictureInPictureWithVideoPlaybackBrowserTest
   }
 
  private:
-  scoped_refptr<safe_browsing::FakeSafeBrowsingDatabaseManager>
-      fake_safe_browsing_database_manager_;
-  std::unique_ptr<safe_browsing::TestSafeBrowsingServiceFactory>
-      safe_browsing_factory_;
   base::CallbackListSubscription dependency_manager_subscription_;
-};
-
-struct HatsTestParams {
-  std::string result;
-  std::string trigger;
-  AutoPipSettingHelper::PromptResult prompt_result;
-};
-
-class AutoPictureInPictureTabHelperHatsBrowserTest
-    : public AutoPictureInPictureWithVideoPlaybackBrowserTest,
-      public testing::WithParamInterface<HatsTestParams> {
- public:
-  AutoPictureInPictureTabHelperHatsBrowserTest() {
-    hats_dependency_manager_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-                &AutoPictureInPictureTabHelperHatsBrowserTest::
-                    SetHatsTestingFactory,
-                base::Unretained(this)));
-  }
-
-  void SetHatsTestingFactory(content::BrowserContext* context) {
-    HatsServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating(&BuildMockHatsService));
-  }
-
-  MockHatsService* GetMockHatsService() {
-    return static_cast<MockHatsService*>(
-        HatsServiceFactory::GetForProfile(browser()->GetProfile(),
-                                          /*create_if_necessary=*/true));
-  }
-
- private:
-  base::CallbackListSubscription hats_dependency_manager_subscription_;
-};
-
-class AutoPictureInPictureTabHelperHatsDocumentPipBrowserTest
-    : public AutoPictureInPictureTabHelperHatsBrowserTest {
- public:
-  std::vector<base::test::FeatureRefAndParams>
-  GetEnabledFeaturesWithParameters() override {
-    auto features = AutoPictureInPictureTabHelperHatsBrowserTest::
-        GetEnabledFeaturesWithParameters();
-    features.emplace_back(
-        media::kAutoPictureInPictureSurveys,
-        base::FieldTrialParams({{"autopip_reason", "VideoConferencing"},
-                                {"prompt_result", GetParam().result}}));
-    return features;
-  }
-};
-
-class AutoPictureInPictureTabHelperHatsVideoPipBrowserTest
-    : public AutoPictureInPictureTabHelperHatsBrowserTest {
- public:
-  std::vector<base::test::FeatureRefAndParams>
-  GetEnabledFeaturesWithParameters() override {
-    auto features = AutoPictureInPictureTabHelperHatsBrowserTest::
-        GetEnabledFeaturesWithParameters();
-    features.emplace_back(
-        media::kAutoPictureInPictureSurveys,
-        base::FieldTrialParams({{"autopip_reason", "MediaPlayback"},
-                                {"prompt_result", GetParam().result}}));
-    return features;
-  }
 };
 
 class BrowserInitiatedAutoPictureInPictureBrowserTest
@@ -1267,11 +1171,8 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
   // inside a remote iframe.
   SwitchToNewTabAndDontExpectAutopip();
 
-  // Verify that `has_safe_url_` is false, since the video element is within a
-  // remote iframe.
   auto* tab_helper =
       AutoPictureInPictureTabHelper::FromWebContents(web_contents);
-  EXPECT_FALSE(tab_helper->has_safe_url_);
 
   // Verify that `MeetsMediaEngagementConditions` returns false (even though the
   // mock high engagement is set to return true), since the video element is
@@ -1296,63 +1197,6 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
   WaitForWasRecentlyAudible(web_contents, /*expected_recently_audible=*/false);
 
   SwitchToNewTabAndDontExpectAutopip();
-}
-
-IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
-                       DoesNotVideoAutopip_DangerousURL) {
-  // Load a page that registers for autopip and start video playback.
-  LoadAutoVideoPipPage(browser());
-  auto* web_contents = browser()->tab_strip_model()->GetActiveWebContents();
-  PlayVideo(web_contents);
-  WaitForAudioFocusGained();
-  WaitForMediaSessionPlaying(web_contents);
-  AddDangerousUrl(web_contents->GetLastCommittedURL());
-  SetExpectedHasHighEngagement(true);
-  WaitForWasRecentlyAudible(web_contents);
-
-  SwitchToNewTabAndDontExpectAutopip();
-}
-
-IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
-                       DoesNotVideoAutopip_FromSafeToDangerousURL) {
-  // Load a page that registers for autopip and start video playback.
-  LoadAutoVideoPipPage(browser());
-  auto* web_contents = browser()->tab_strip_model()->GetActiveWebContents();
-  PlayVideo(web_contents);
-  WaitForAudioFocusGained();
-  WaitForMediaSessionPlaying(web_contents);
-  SetExpectedHasHighEngagement(true);
-  WaitForWasRecentlyAudible(web_contents);
-
-  // Expect AutoPiP since URL is safe.
-  SwitchToNewTabAndBackAndExpectAutopip(/*should_video_pip=*/true,
-                                        /*should_document_pip=*/false);
-
-  // Do not expect AutoPiP since URL is unsafe.
-  AddDangerousUrl(web_contents->GetLastCommittedURL());
-  SwitchToNewTabAndDontExpectAutopip();
-}
-
-IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
-                       DoesVideoAutopip_FromDangerousToSafeURL) {
-  // Load a page that registers for autopip and start video playback.
-  LoadAutoVideoPipPage(browser());
-  auto* web_contents = browser()->tab_strip_model()->GetActiveWebContents();
-  PlayVideo(web_contents);
-  WaitForAudioFocusGained();
-  WaitForMediaSessionPlaying(web_contents);
-  AddDangerousUrl(web_contents->GetLastCommittedURL());
-  SetExpectedHasHighEngagement(true);
-  WaitForWasRecentlyAudible(web_contents);
-
-  // Do not expect AutoPiP since URL is unsafe.
-  SwitchToNewTabAndDontExpectAutopip();
-  SwitchToExistingTab(web_contents);
-
-  // Expect AutoPiP since URL is safe.
-  ClearDangerousUrl(web_contents->GetLastCommittedURL());
-  SwitchToNewTabAndBackAndExpectAutopip(/*should_video_pip=*/true,
-                                        /*should_document_pip=*/false);
 }
 
 IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
@@ -1726,13 +1570,8 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 // TODO(crbug.com/394322967): Flaky. Re-enable when fixed.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_VideoConferencing_TotalPipTimeForSessionRecorded \
-  DISABLED_VideoConferencing_TotalPipTimeForSessionRecorded
-#else
 #define MAYBE_VideoConferencing_TotalPipTimeForSessionRecorded \
   VideoConferencing_TotalPipTimeForSessionRecorded
-#endif
 IN_PROC_BROWSER_TEST_F(AutoPictureInPictureTabHelperBrowserTest,
                        MAYBE_VideoConferencing_TotalPipTimeForSessionRecorded) {
   // Load a page that registers for autopip and starts using camera/microphone.
@@ -2019,7 +1858,7 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
 }
 
 // TODO(crbug.com/335565116): Re-enable this test.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_OverlaySettingViewIsShownForVideoPip \
   DISABLED_OverlaySettingViewIsShownForVideoPip
 #else
@@ -2133,12 +1972,7 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureTabHelperBrowserTest,
   EXPECT_TRUE(original_web_contents->HasPictureInPictureDocument());
 }
 
-// TODO(https://crbug.com/371850487): failing on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ShowsMostRecentlyHiddenTab DISABLED_ShowsMostRecentlyHiddenTab
-#else
 #define MAYBE_ShowsMostRecentlyHiddenTab ShowsMostRecentlyHiddenTab
-#endif
 IN_PROC_BROWSER_TEST_F(AutoPictureInPictureTabHelperBrowserTest,
                        MAYBE_ShowsMostRecentlyHiddenTab) {
   // Load a page that registers for autopip.
@@ -2566,9 +2400,8 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
   tab_helper->set_auto_blocker_for_testing(nullptr);
 }
 
-// TODO(crbug.com/372777367): Test failing on Windows
 // TODO(crbug.com/409069588): Re-enable this test on Mac.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_DoesNotCloseAutomaticallyOpenedPip \
   DISABLED_DoesNotCloseAutomaticallyOpenedPip
 #else
@@ -2963,13 +2796,8 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
 }
 
 // TODO(crbug.com/394322967): Flaky. Re-enable when fixed.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_MediaPlayback_TotalPipTimeForSessionRecorded \
-  DISABLED_MediaPlayback_TotalPipTimeForSessionRecorded
-#else
 #define MAYBE_MediaPlayback_TotalPipTimeForSessionRecorded \
   MediaPlayback_TotalPipTimeForSessionRecorded
-#endif
 IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
                        MAYBE_MediaPlayback_TotalPipTimeForSessionRecorded) {
   // Load a page that registers for autopip and start video playback.
@@ -3003,13 +2831,8 @@ IN_PROC_BROWSER_TEST_F(AutoPictureInPictureWithVideoPlaybackBrowserTest,
 }
 
 // TODO(crbug.com/394322967): Flaky. Re-enable when fixed.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_VideoConferencingAndMediaPlayback_TotalPipTimeForSessionRecorded \
-  DISABLED_VideoConferencingAndMediaPlayback_TotalPipTimeForSessionRecorded
-#else
 #define MAYBE_VideoConferencingAndMediaPlayback_TotalPipTimeForSessionRecorded \
   VideoConferencingAndMediaPlayback_TotalPipTimeForSessionRecorded
-#endif
 IN_PROC_BROWSER_TEST_F(
     AutoPictureInPictureWithVideoPlaybackBrowserTest,
     MAYBE_VideoConferencingAndMediaPlayback_TotalPipTimeForSessionRecorded) {
@@ -3973,153 +3796,3 @@ INSTANTIATE_TEST_SUITE_P(All,
                          ::testing::Combine(::testing::Bool(),
                                             ::testing::Bool(),
                                             ::testing::Bool()));
-
-IN_PROC_BROWSER_TEST_P(AutoPictureInPictureTabHelperHatsDocumentPipBrowserTest,
-                       TriggersSurveyOnTabActivation) {
-  auto* hats_service = GetMockHatsService();
-  ON_CALL(*hats_service, CanShowAnySurvey(false))
-      .WillByDefault(testing::Return(true));
-
-  // Load a page that supports Auto-PiP (Document PiP).
-  LoadCameraMicrophonePage(browser(), "a.com");
-  auto* web_contents = browser()->tab_strip_model()->GetActiveWebContents();
-  GetUserMediaAndAccept(web_contents);
-
-  // Trigger Auto-PiP by switching to a new tab.
-  {
-    content::MediaStartStopObserver enter_pip_observer(
-        web_contents,
-        content::MediaStartStopObserver::Type::kEnterPictureInPicture);
-    OpenNewTab(browser());
-    enter_pip_observer.Wait();
-  }
-  ASSERT_TRUE(web_contents->HasPictureInPictureDocument());
-
-  // Interact with the Auto-PiP window.
-  switch (GetParam().prompt_result) {
-    case AutoPipSettingHelper::PromptResult::kAllowOnce:
-    case AutoPipSettingHelper::PromptResult::kBlock: {
-      auto* overlay_view = GetOverlayViewFromDocumentPipWindow();
-      ASSERT_TRUE(overlay_view);
-      overlay_view->get_view_for_testing()->simulate_button_press_for_testing(
-          GetParam().prompt_result == AutoPipSettingHelper::PromptResult::kBlock
-              ? AutoPipSettingView::UiResult::kBlock
-              : AutoPipSettingView::UiResult::kAllowOnce);
-      break;
-    }
-    case AutoPipSettingHelper::PromptResult::kIgnored:
-      // Simulate manual closure without making a choice.
-      PictureInPictureWindowManager::GetInstance()
-          ->ExitPictureInPictureViaWindowUi(
-              PictureInPictureWindowManager::UiBehavior::kCloseWindowOnly);
-      break;
-    default:
-      NOTREACHED();
-  }
-
-  // Switch back to the original tab and verify survey launch.
-  base::test::TestFuture<void> survey_launched;
-  EXPECT_CALL(*hats_service,
-              LaunchSurveyForWebContents(GetParam().trigger, web_contents, _, _,
-                                         _, _, _, _))
-      .WillOnce(testing::DoAll(
-          testing::InvokeWithoutArgs([&]() { survey_launched.SetValue(); }),
-          testing::Return(HatsService::LaunchError::kNone)));
-
-  SwitchToExistingTab(web_contents);
-  EXPECT_TRUE(survey_launched.Wait());
-}
-
-IN_PROC_BROWSER_TEST_P(AutoPictureInPictureTabHelperHatsVideoPipBrowserTest,
-                       TriggersSurveyOnTabActivation) {
-  auto* hats_service = GetMockHatsService();
-  ON_CALL(*hats_service, CanShowAnySurvey(false))
-      .WillByDefault(testing::Return(true));
-
-  // Load a page that supports Auto-PiP (Video PiP).
-  LoadAutoVideoPipPage(browser());
-  auto* web_contents = browser()->tab_strip_model()->GetActiveWebContents();
-  PlayVideo(web_contents);
-  WaitForAudioFocusGained();
-  WaitForMediaSessionPlaying(web_contents);
-  WaitForWasRecentlyAudible(web_contents);
-  SetExpectedHasHighEngagement(true);
-
-  // Trigger Auto-PiP by switching to a new tab.
-  {
-    content::MediaStartStopObserver enter_pip_observer(
-        web_contents,
-        content::MediaStartStopObserver::Type::kEnterPictureInPicture);
-    OpenNewTab(browser());
-    enter_pip_observer.Wait();
-  }
-  ASSERT_TRUE(web_contents->HasPictureInPictureVideo());
-
-  // Interact with the Auto-PiP window.
-  switch (GetParam().prompt_result) {
-    case AutoPipSettingHelper::PromptResult::kAllowOnce:
-    case AutoPipSettingHelper::PromptResult::kBlock: {
-      auto* overlay_view = GetOverlayViewFromVideoPipWindow();
-      ASSERT_TRUE(overlay_view);
-      overlay_view->get_view_for_testing()->simulate_button_press_for_testing(
-          GetParam().prompt_result == AutoPipSettingHelper::PromptResult::kBlock
-              ? AutoPipSettingView::UiResult::kBlock
-              : AutoPipSettingView::UiResult::kAllowOnce);
-      break;
-    }
-    case AutoPipSettingHelper::PromptResult::kIgnored:
-      // Simulate manual closure without making a choice.
-      PictureInPictureWindowManager::GetInstance()
-          ->ExitPictureInPictureViaWindowUi(
-              PictureInPictureWindowManager::UiBehavior::kCloseWindowOnly);
-      break;
-    default:
-      NOTREACHED();
-  }
-
-  // Switch back to the original tab and verify survey launch.
-  base::test::TestFuture<void> survey_launched;
-  EXPECT_CALL(*hats_service,
-              LaunchSurveyForWebContents(GetParam().trigger, web_contents, _, _,
-                                         _, _, _, _))
-      .WillOnce(testing::DoAll(
-          testing::InvokeWithoutArgs([&]() { survey_launched.SetValue(); }),
-          testing::Return(HatsService::LaunchError::kNone)));
-
-  SwitchToExistingTab(web_contents);
-  EXPECT_TRUE(survey_launched.Wait());
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    AutoPictureInPictureTabHelperHatsDocumentPipBrowserTest,
-    testing::Values(
-        HatsTestParams{
-            .result = "AllowOnce",
-            .trigger = kHatsSurveyTriggerAutoPipAllowed,
-            .prompt_result = AutoPipSettingHelper::PromptResult::kAllowOnce},
-        HatsTestParams{
-            .result = "Block",
-            .trigger = kHatsSurveyTriggerAutoPipBlocked,
-            .prompt_result = AutoPipSettingHelper::PromptResult::kBlock},
-        HatsTestParams{
-            .result = "Ignored",
-            .trigger = kHatsSurveyTriggerAutoPipPermissionPromptIgnored,
-            .prompt_result = AutoPipSettingHelper::PromptResult::kIgnored}));
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    AutoPictureInPictureTabHelperHatsVideoPipBrowserTest,
-    testing::Values(
-        HatsTestParams{
-            .result = "AllowOnce",
-            .trigger = kHatsSurveyTriggerAutoPipAllowed,
-            .prompt_result = AutoPipSettingHelper::PromptResult::kAllowOnce},
-        HatsTestParams{
-            .result = "Block",
-            .trigger = kHatsSurveyTriggerAutoPipBlocked,
-            .prompt_result = AutoPipSettingHelper::PromptResult::kBlock},
-        HatsTestParams{
-            .result = "Ignored",
-            .trigger = kHatsSurveyTriggerAutoPipPermissionPromptIgnored,
-            .prompt_result = AutoPipSettingHelper::PromptResult::kIgnored}));

@@ -580,9 +580,7 @@ IN_PROC_BROWSER_TEST_P(FileSystemURLLoaderFactoryTest, DirectoryListing) {
       listing_entries.push_back(line);
   }
 
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ("<script>start(\"foo\\\\bar\");</script>", listing_header);
-#elif BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(IS_POSIX)
   EXPECT_EQ("<script>start(\"/foo/bar\");</script>", listing_header);
 #endif
 
@@ -848,13 +846,8 @@ IN_PROC_BROWSER_TEST_P(FileSystemURLLoaderFactoryTest,
 }
 
 // TODO(crbug.com/516040951): Fix flakiness and re-enable.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_FileTestMultipleRangesNotSupported \
-  DISABLED_FileTestMultipleRangesNotSupported
-#else
 #define MAYBE_FileTestMultipleRangesNotSupported \
   FileTestMultipleRangesNotSupported
-#endif
 IN_PROC_BROWSER_TEST_P(FileSystemURLLoaderFactoryTest,
                        MAYBE_FileTestMultipleRangesNotSupported) {
   base::ScopedAllowBlockingForTesting allow_blocking;

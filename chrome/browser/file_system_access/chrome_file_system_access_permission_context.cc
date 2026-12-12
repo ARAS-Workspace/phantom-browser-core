@@ -58,7 +58,6 @@
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_uma_util.h"
 #include "components/permissions/permission_util.h"
-#include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -77,14 +76,6 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/apk_info.h"
-#include "base/android/content_uri_utils.h"
-#include "base/strings/string_util.h"
-#include "chrome/browser/glic/host/guest_util.h"  // nogncheck
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#else
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"  // nogncheck crbug.com/40147906
@@ -100,65 +91,12 @@
 #include "extensions/browser/extension_registry.h"  // nogncheck
 #include "extensions/common/extension.h"
 #endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
-#endif  // BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/file_manager/fileapi_util.h"
-#include "chrome/browser/ash/fusebox/fusebox_server.h"
-#include "content/public/browser/storage_partition.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-#include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
-#include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
-#include "chrome/browser/ui/file_system_access/file_system_access_dangerous_file_dialog.h"
-#include "components/safe_browsing/content/common/file_type_policies.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE) && BUILDFLAG(ENABLE_GUEST_VIEW)
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE) && BUILDFLAG(ENABLE_GUEST_VIEW)
 
 namespace {
-
-#if BUILDFLAG(IS_CHROMEOS)
-base::FilePath GetExternalPath(Profile* profile,
-                               storage::FileSystemContext* file_system_context,
-                               storage::ExternalMountPoints* mount_points,
-                               const base::FilePath& virtual_path) {
-  std::string ignored_mount_name;
-  storage::FileSystemMountOption ignored_mount_option;
-  base::FilePath physical_path;
-  if (!mount_points || !mount_points->CrackVirtualPath(
-                           virtual_path, &ignored_mount_name, nullptr, nullptr,
-                           &physical_path, &ignored_mount_option)) {
-    return base::FilePath();
-  }
-
-  base::FilePath resolved_path = physical_path;
-  if (file_system_context && profile) {
-    GURL external_gurl;
-    if (file_manager::util::ConvertAbsoluteFilePathToFileSystemUrl(
-            profile, physical_path, file_manager::util::GetFileManagerURL(),
-            &external_gurl)) {
-      storage::FileSystemURL external_cracked_url =
-          file_system_context->CrackURLInFirstPartyContext(external_gurl);
-      if (external_cracked_url.is_valid()) {
-        base::FilePath fusebox_path =
-            fusebox::Server::SubstituteFuseboxFilePath(external_cracked_url);
-        if (!fusebox_path.empty()) {
-          resolved_path = std::move(fusebox_path);
-        }
-      }
-    }
-  }
-  return resolved_path;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 using FileRequestData =
     FileSystemAccessPermissionRequestManager::FileRequestData;
@@ -235,105 +173,6 @@ void ShowFileSystemAccessRestrictedDirectoryDialogOnUIThread(
       origin, handle_type, std::move(callback), web_contents);
 }
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-void ShowFileSystemAccessDangerousFileDialogOnUIThread(
-    content::GlobalRenderFrameHostId frame_id,
-    const url::Origin& origin,
-    const content::PathInfo& path_info,
-    base::OnceCallback<
-        void(ChromeFileSystemAccessPermissionContext::SensitiveEntryResult)>
-        callback) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(frame_id);
-  if (!rfh || !rfh->IsActive()) {
-    // Requested from a no longer valid RenderFrameHost.
-    std::move(callback).Run(
-        ChromeFileSystemAccessPermissionContext::SensitiveEntryResult::kAbort);
-    return;
-  }
-
-  content::WebContents* web_contents =
-      content::WebContents::FromRenderFrameHost(rfh);
-  if (!web_contents) {
-    // Requested from a worker, or a no longer existing tab.
-    std::move(callback).Run(
-        ChromeFileSystemAccessPermissionContext::SensitiveEntryResult::kAbort);
-    return;
-  }
-
-  ShowFileSystemAccessDangerousFileDialog(origin, path_info,
-                                          std::move(callback), web_contents);
-}
-#endif
-
-#if BUILDFLAG(IS_WIN)
-bool ContainsInvalidDNSCharacter(base::FilePath::StringType hostname) {
-  for (base::FilePath::CharType c : hostname) {
-    if (!((c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') ||
-          (c >= L'0' && c <= L'9') || (c == L'.') || (c == L'-') ||
-          (c == L'_'))) {
-      return true;
-    }
-  }
-  return false;
-}
-
-bool MaybeIsLocalUNCPath(const base::FilePath& path) {
-  if (!path.IsNetwork()) {
-    return false;
-  }
-
-  const std::vector<base::FilePath::StringType> components =
-      path.GetComponents();
-
-  // Check for server name that could represent a local system. We only
-  // check for a very short list, as it is impossible to cover all different
-  // variants on Windows.
-  if (components.size() >= 2 &&
-      (base::FilePath::CompareEqualIgnoreCase(components[1],
-                                              FILE_PATH_LITERAL("localhost")) ||
-       components[1] == FILE_PATH_LITERAL("127.0.0.1") ||
-       components[1] == FILE_PATH_LITERAL(".") ||
-       components[1] == FILE_PATH_LITERAL("?") ||
-       ContainsInvalidDNSCharacter(components[1]))) {
-    return true;
-  }
-
-  // Check *admin* shares only (drive admin like "C$" and named admin).
-  // Note: the share component is typically components[2], but we scan all
-  // components defensively in case the structure changes.
-  for (size_t i = 2; i < components.size(); ++i) {
-    const auto& component = components[i];
-
-    // component ends with "$"
-    if (!component.empty() && component.back() == L'$') {
-      // Drive admin share: "C$".."Z$" (case-insensitive on the letter).
-      if (component.size() == 2 &&
-          ((component[0] >= L'A' && component[0] <= L'Z') ||
-           (component[0] >= L'a' && component[0] <= L'z'))) {
-        return true;
-      }
-
-      // Named admin shares: "ADMIN$", "IPC$", "PRINT$", and "FAX$"
-      if (base::FilePath::CompareEqualIgnoreCase(component,
-                                                 FILE_PATH_LITERAL("ADMIN$")) ||
-          base::FilePath::CompareEqualIgnoreCase(component,
-                                                 FILE_PATH_LITERAL("IPC$")) ||
-          base::FilePath::CompareEqualIgnoreCase(component,
-                                                 FILE_PATH_LITERAL("PRINT$")) ||
-          base::FilePath::CompareEqualIgnoreCase(component,
-                                                 FILE_PATH_LITERAL("FAX$"))) {
-        return true;
-      }
-
-      // Otherwise, it is just a hidden share (e.g. "Share$")—do not block.
-    }
-  }
-
-  return false;
-}
-#endif
-
 // A wrapper around `base::NormalizeFilePath` that returns its result instead of
 // using an out parameter.
 base::FilePath NormalizeFilePath(const base::FilePath& path) {
@@ -393,33 +232,6 @@ GenerateBlockPaths(bool should_normalize_file_path) {
       // And limit access to ~/.gnupg as well.
       BlockPath::CreateRelative(base::DIR_HOME, FILE_PATH_LITERAL(".gnupg"),
                                 BlockType::kBlockAllChildren),
-#if BUILDFLAG(IS_WIN)
-      // Some Windows specific directories to block, basically all apps, the
-      // operating system itself, as well as configuration data for apps.
-      BlockPath::CreateRelative(base::DIR_PROGRAM_FILES,
-                                BlockType::kBlockAllChildren),
-      BlockPath::CreateRelative(base::DIR_PROGRAM_FILESX86,
-                                BlockType::kBlockAllChildren),
-      BlockPath::CreateRelative(base::DIR_PROGRAM_FILES6432,
-                                BlockType::kBlockAllChildren),
-      BlockPath::CreateRelative(base::DIR_WINDOWS,
-                                BlockType::kBlockAllChildren),
-      BlockPath::CreateRelative(base::DIR_ROAMING_APP_DATA,
-                                BlockType::kBlockAllChildren),
-      BlockPath::CreateRelative(base::DIR_LOCAL_APP_DATA,
-                                BlockType::kBlockAllChildren),
-      BlockPath::CreateRelative(base::DIR_COMMON_APP_DATA,
-                                BlockType::kBlockAllChildren),
-      // Opening a file from an MTP device, such as a smartphone or a camera, is
-      // implemented by Windows as opening a file in the temporary internet
-      // files directory. To support that, allow opening files in that
-      // directory, but not whole directories.
-      BlockPath::CreateRelative(base::DIR_IE_INTERNET_CACHE,
-                                BlockType::kBlockNestedDirectories),
-      // Block */.git/hooks on Windows, see crbug.com/465668234.
-      BlockPath::CreateSuffix(FILE_PATH_LITERAL(".git/hooks"),
-                              BlockType::kBlockWrite),
-#endif
 #if BUILDFLAG(IS_MAC)
       // Similar Mac specific blocks.
       BlockPath::CreateRelative(base::DIR_APP_DATA,
@@ -458,7 +270,7 @@ GenerateBlockPaths(bool should_normalize_file_path) {
           FILE_PATH_LITERAL("Library/Mobile Documents/com~apple~CloudDocs"),
           BlockType::kDontBlockChildren),
 #endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
       // On Linux also block access to devices via /dev.
       BlockPath::CreateAbsolute(FILE_PATH_LITERAL("/dev"),
                                 BlockType::kBlockAllChildren),
@@ -484,10 +296,6 @@ GenerateBlockPaths(bool should_normalize_file_path) {
       // and windows.
       BlockPath::CreateRelative(base::DIR_CACHE, BlockType::kBlockAllChildren),
 #endif
-#if BUILDFLAG(IS_ANDROID)
-      BlockPath::CreateRelative(base::DIR_ANDROID_APP_DATA,
-                                BlockType::kBlockAllChildren),
-#endif
       // TODO(crbug.com/40095723): Refine this list, for example add
       // XDG_CONFIG_HOME when it is not set ~/.config?
   };
@@ -498,7 +306,7 @@ GenerateBlockPaths(bool should_normalize_file_path) {
   // initiated this blocklist check.
   //
   // TODO(crbug.com/375490221): Improve the ChromeOS blocklist logic.
-  constexpr bool kUseProfilePathForDirHome = BUILDFLAG(IS_CHROMEOS);
+  constexpr bool kUseProfilePathForDirHome = false;
   // Populate the hard-coded rules.
   auto block_path_rules = std::make_unique<
       ChromeFileSystemAccessPermissionContext::BlockPathRules>();
@@ -571,14 +379,6 @@ bool ShouldBlockAccessToPath(
       rule.path = NormalizeFilePath(rule.path);
     }
   }
-
-#if BUILDFLAG(IS_WIN)
-  // On Windows, local UNC paths are rejected, as UNC path can be written in a
-  // way that can bypass the blocklist.
-  if (MaybeIsLocalUNCPath(path)) {
-    return true;
-  }
-#endif
 
   base::FilePath nearest_ancestor;
   BlockType nearest_ancestor_block_type = BlockType::kDontBlockChildren;
@@ -708,90 +508,6 @@ bool IsPathOrDescendantIgnoreCase(
                     base::FilePath::CompareEqualIgnoreCase);
 }
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-void DoSafeBrowsingCheckOnUIThread(
-    content::GlobalRenderFrameHostId frame_id,
-    std::unique_ptr<content::FileSystemAccessWriteItem> item,
-    safe_browsing::CheckDownloadCallback callback) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-  safe_browsing::SafeBrowsingService* sb_service =
-      g_browser_process->safe_browsing_service();
-  if (!sb_service || !sb_service->download_protection_service() ||
-      !sb_service->download_protection_service()->enabled()) {
-    std::move(callback).Run(safe_browsing::DownloadCheckResult::UNKNOWN);
-    return;
-  }
-
-  if (!item->browser_context) {
-    content::RenderProcessHost* rph =
-        content::RenderProcessHost::FromID(frame_id.child_id);
-    if (!rph) {
-      std::move(callback).Run(safe_browsing::DownloadCheckResult::UNKNOWN);
-      return;
-    }
-    item->browser_context = rph->GetBrowserContext();
-  }
-
-  if (!item->web_contents) {
-    content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(frame_id);
-    if (rfh) {
-      DCHECK_NE(rfh->GetLifecycleState(),
-                content::RenderFrameHost::LifecycleState::kPrerendering);
-      item->web_contents =
-          content::WebContents::FromRenderFrameHost(rfh)->GetWeakPtr();
-    }
-  }
-
-  sb_service->download_protection_service()->CheckFileSystemAccessWrite(
-      std::move(item), std::move(callback));
-#else
-  std::move(callback).Run(safe_browsing::DownloadCheckResult::UNKNOWN);
-#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-}
-
-ChromeFileSystemAccessPermissionContext::AfterWriteCheckResult
-InterpretSafeBrowsingResult(safe_browsing::DownloadCheckResult result) {
-  using Result = safe_browsing::DownloadCheckResult;
-  switch (result) {
-    // Only allow downloads that are marked as SAFE or UNKNOWN by SafeBrowsing.
-    // All other types are going to be blocked. UNKNOWN could be the result of a
-    // failed safe browsing ping or if Safe Browsing is not enabled.
-    case Result::UNKNOWN:
-    case Result::SAFE:
-    case Result::ALLOWLISTED_BY_POLICY:
-    case Result::SENSITIVE_CONTENT_WARNING:
-    case Result::DEEP_SCANNED_SAFE:
-      return ChromeFileSystemAccessPermissionContext::AfterWriteCheckResult::
-          kAllow;
-
-    case Result::DANGEROUS:
-    case Result::UNCOMMON:
-    case Result::DANGEROUS_HOST:
-    case Result::POTENTIALLY_UNWANTED:
-    case Result::BLOCKED_PASSWORD_PROTECTED:
-    case Result::BLOCKED_TOO_LARGE:
-    case Result::DANGEROUS_ACCOUNT_COMPROMISE:
-    case Result::BLOCKED_SCAN_FAILED:
-    case Result::SENSITIVE_CONTENT_BLOCK:
-    case Result::FORCE_SAVE_TO_GDRIVE:
-    case Result::FORCE_SAVE_TO_ONEDRIVE:
-      return ChromeFileSystemAccessPermissionContext::AfterWriteCheckResult::
-          kBlock;
-
-    // This shouldn't be returned for File System Access write checks.
-    case Result::ASYNC_SCANNING:
-    case Result::ASYNC_LOCAL_PASSWORD_SCANNING:
-    case Result::PROMPT_FOR_SCANNING:
-    case Result::PROMPT_FOR_LOCAL_PASSWORD_SCANNING:
-    case Result::DEEP_SCANNED_FAILED:
-    case Result::IMMEDIATE_DEEP_SCAN:
-      NOTREACHED();
-  }
-  NOTREACHED();
-}
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-
 std::string GenerateLastPickedDirectoryKey(const std::string& id) {
   return id.empty() ? kDefaultLastPickedDirectoryKey
                     : base::StrCat({kCustomLastPickedDirectoryKey, "-", id});
@@ -807,17 +523,6 @@ std::string_view GetGrantKeyFromGrantType(GrantType type) {
   return type == GrantType::kWrite ? kPermissionWritableKey
                                    : kPermissionReadableKey;
 }
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-safe_browsing::DownloadFileType::DangerLevel GetFileTypeDangerLevel(
-    const base::FilePath& path) {
-  // Passing an empty source URL and null prefs ensures the result reflects
-  // only the configured danger level for the file type, without applying any
-  // download-specific overrides.
-  return safe_browsing::FileTypePolicies::GetInstance()->GetFileDangerLevel(
-      path, GURL(), /*prefs=*/nullptr);
-}
-#endif
 
 std::string StringOrEmpty(const std::string* s) {
   return s ? *s : std::string();
@@ -1564,10 +1269,6 @@ ChromeFileSystemAccessPermissionContext::
   content_settings_ = base::WrapRefCounted(
       HostContentSettingsMapFactory::GetForProfile(profile_));
 
-#if BUILDFLAG(IS_ANDROID)
-  one_time_permissions_tracker_.Observe(
-      OneTimePermissionsTrackerFactory::GetForBrowserContext(context));
-#else
   auto* provider = web_app::WebAppProvider::GetForWebApps(
       Profile::FromBrowserContext(profile_));
   if (provider) {
@@ -1592,7 +1293,6 @@ ChromeFileSystemAccessPermissionContext::
       }
     }
   }
-#endif
 }
 
 ChromeFileSystemAccessPermissionContext::
@@ -2106,12 +1806,7 @@ bool ChromeFileSystemAccessPermissionContext::CanObtainWritePermission(
 
 bool ChromeFileSystemAccessPermissionContext::IsFileTypeDangerous(
     const base::FilePath& path) {
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  return GetFileTypeDangerLevel(path) ==
-         safe_browsing::DownloadFileType::DANGEROUS;
-#else
   return false;
-#endif
 }
 
 void ChromeFileSystemAccessPermissionContext::ConfirmSensitiveEntryAccess(
@@ -2137,104 +1832,8 @@ void ChromeFileSystemAccessPermissionContext::CheckPathsAgainstEnterprisePolicy(
     std::vector<content::PathInfo> entries,
     content::GlobalRenderFrameHostId frame_id,
     EntriesAllowedByEnterprisePolicyCallback callback) {
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-  // Get WebContents pointer in order to perform enterprise content analysis.
-  content::RenderFrameHost* rfh = content::RenderFrameHost::FromID(frame_id);
-  content::WebContents* web_contents = nullptr;
-  if (!entries.empty()) {
-    if (rfh && rfh->IsActive()) {
-      web_contents = content::WebContents::FromRenderFrameHost(rfh);
-    }
-  }
-
-  if (!web_contents) {
-    std::move(callback).Run(std::move(entries));
-    return;
-  }
-
-  Profile* browser_profile = Profile::FromBrowserContext(profile());
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  if (!enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
-          browser_profile, web_contents->GetLastCommittedURL(), &data,
-          enterprise_connectors::AnalysisConnector::FILE_ATTACHED)) {
-    std::move(callback).Run(std::move(entries));
-    return;
-  }
-
-  data.reason =
-      enterprise_connectors::ContentAnalysisRequest::FILE_PICKER_DIALOG;
-  data.initiating_frame_id = frame_id;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  storage::FileSystemContext* file_system_context = nullptr;
-  if (rfh) {
-    content::SiteInstance* site_instance = rfh->GetSiteInstance();
-    if (site_instance && browser_profile) {
-      file_system_context = browser_profile->GetStoragePartition(site_instance)
-                                ->GetFileSystemContext();
-    }
-  }
-  storage::ExternalMountPoints* mount_points =
-      storage::ExternalMountPoints::GetSystemInstance();
-#endif
-
-  // Resolve virtual paths for kExternal files to their physical paths
-  // so they can be scanned, but keep the original entries (with virtual paths)
-  // to return to the caller.
-  data.paths.reserve(entries.size());
-  for (const auto& entry : entries) {
-    base::FilePath path_to_scan = entry.path;
-#if BUILDFLAG(IS_CHROMEOS)
-    if (entry.type == content::PathType::kExternal) {
-      base::FilePath resolved_path = GetExternalPath(
-          browser_profile, file_system_context, mount_points, entry.path);
-      if (!resolved_path.empty()) {
-        path_to_scan = std::move(resolved_path);
-      }
-    }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-    data.paths.push_back(std::move(path_to_scan));
-  }
-
-  // CreateForFilesInWebContents() only handles real OS files. Any kExternal
-  // entries that failed to resolve will be ignored by the scanner and
-  // reconciled based on the policy's default action (fail-open or fail-closed).
-  // TODO(crbug.com/535207208): Add a test to validate that unscannedFileEvent
-  // is reported for these unresolved files.
-  enterprise_connectors::ContentAnalysisDelegate::CreateForFilesInWebContents(
-      web_contents, std::move(data),
-      base::BindOnce(
-          &ChromeFileSystemAccessPermissionContext::OnContentAnalysisComplete,
-          weak_factory_.GetWeakPtr(), std::move(entries), std::move(callback)),
-      enterprise_connectors::DeepScanAccessPoint::UPLOAD);
-#else
   std::move(callback).Run(std::move(entries));
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 }
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-
-// TODO(crbug.com/534804380): Remove the unused `paths` parameter.
-void ChromeFileSystemAccessPermissionContext::OnContentAnalysisComplete(
-    std::vector<content::PathInfo> entries,
-    EntriesAllowedByEnterprisePolicyCallback callback,
-    std::vector<base::FilePath> paths,
-    std::vector<bool> allowed) {
-  CHECK_EQ(paths.size(), allowed.size());
-  CHECK_EQ(paths.size(), entries.size());
-
-  std::vector<content::PathInfo> result_entries;
-  for (size_t i = 0; i < paths.size(); ++i) {
-    if (allowed[i]) {
-      result_entries.emplace_back(entries[i].type, std::move(entries[i].path),
-                                  std::move(entries[i].display_name));
-    }
-  }
-
-  std::move(callback).Run(std::move(result_entries));
-}
-
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
 
 void ChromeFileSystemAccessPermissionContext::
     CheckShouldBlockAccessToPathAndReply(
@@ -2263,15 +1862,6 @@ void ChromeFileSystemAccessPermissionContext::CheckPathAgainstBlocklist(
     std::move(callback).Run(/*should_block=*/false);
     return;
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  // The only check for content-URIs is that they are not from an internal
-  // FileProvider.
-  if (path_info.path.IsContentUri()) {
-    std::move(callback).Run(base::IsContentUriFromThisApp(path_info.path));
-    return;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   // Unlike the DIR_USER_DATA check, this handles the --user-data-dir override.
   // We check for the user data dir in two different ways: directly, via the
@@ -2321,24 +1911,6 @@ void ChromeFileSystemAccessPermissionContext::PerformAfterWriteChecks(
     content::GlobalRenderFrameHostId frame_id,
     base::OnceCallback<void(AfterWriteCheckResult)> callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE,
-      base::BindOnce(
-          &DoSafeBrowsingCheckOnUIThread, frame_id, std::move(item),
-          base::BindOnce(
-              [](scoped_refptr<base::TaskRunner> task_runner,
-                 base::OnceCallback<void(AfterWriteCheckResult result)>
-                     callback,
-                 safe_browsing::DownloadCheckResult result) {
-                task_runner->PostTask(
-                    FROM_HERE,
-                    base::BindOnce(std::move(callback),
-                                   InterpretSafeBrowsingResult(result)));
-              },
-              base::SequencedTaskRunner::GetCurrentDefault(),
-              std::move(callback))));
-#else
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(
@@ -2346,7 +1918,6 @@ void ChromeFileSystemAccessPermissionContext::PerformAfterWriteChecks(
             std::move(callback).Run(AfterWriteCheckResult::kAllow);
           },
           std::move(callback)));
-#endif
 }
 
 base::expected<void, std::string>
@@ -2378,16 +1949,6 @@ ChromeFileSystemAccessPermissionContext::CanShowFilePicker(
   // contexts. Note that on desktop, <webview> is explicitly allowed to use FSA
   // in the block above to avoid breaking existing usage.
   if (rfh->GetSiteInstance()->GetSecurityPrincipal().IsGuest()) {
-#if BUILDFLAG(IS_ANDROID)
-    // Allow Glic guest contexts to use File System Access API file pickers.
-    content::WebContents* web_contents =
-        content::WebContents::FromRenderFrameHost(rfh);
-    if (glic::IsGlicGuest(web_contents) &&
-        glic::GetGuestOrigin().IsSameOriginWith(
-            rfh->GetLastCommittedOrigin())) {
-      return base::ok();
-    }
-#endif  // BUILDFLAG(IS_ANDROID)
     return base::unexpected(kDefaultNotAllowedMessage);
   }
 
@@ -2433,29 +1994,6 @@ void ChromeFileSystemAccessPermissionContext::DidCheckPathAgainstBlocklist(
                        std::move(result_callback)));
     return;
   }
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  // If attempting to save a file with a dangerous extension, prompt the user
-  // to make them confirm they actually want to save the file.
-  if (handle_type == HandleType::kFile && user_action == UserAction::kSave) {
-    // See https://crbug.com/40059513#comment5 for justification for why we show
-    // the prompt if `danger_level` is ALLOW_ON_USER_GESTURE as well as
-    // DANGEROUS.
-    auto danger_level = GetFileTypeDangerLevel(path_info.path);
-    if (danger_level == safe_browsing::DownloadFileType::DANGEROUS ||
-        danger_level ==
-            safe_browsing::DownloadFileType::ALLOW_ON_USER_GESTURE) {
-      auto result_callback =
-          base::BindPostTaskToCurrentDefault(std::move(callback));
-      content::GetUIThreadTaskRunner({})->PostTask(
-          FROM_HERE,
-          base::BindOnce(&ShowFileSystemAccessDangerousFileDialogOnUIThread,
-                         frame_id, origin, path_info,
-                         std::move(result_callback)));
-      return;
-    }
-  }
-#endif
 
   std::move(callback).Run(SensitiveEntryResult::kAllowed);
 }
@@ -3021,11 +2559,8 @@ void ChromeFileSystemAccessPermissionContext::OnAllTabsInBackgroundTimerExpired(
     const url::Origin& origin,
     const OneTimePermissionsTrackerObserver::BackgroundExpiryType&
         expiry_type) {
-  if (
-#if !BUILDFLAG(IS_ANDROID)
-      !base::FeatureList::IsEnabled(
+  if (!base::FeatureList::IsEnabled(
           features::kFileSystemAccessPersistentPermissions) ||
-#endif
       expiry_type != BackgroundExpiryType::kLongTimeout) {
     return;
   }
@@ -3047,7 +2582,6 @@ void ChromeFileSystemAccessPermissionContext::OnShutdown() {
   one_time_permissions_tracker_.Reset();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void ChromeFileSystemAccessPermissionContext::OnWebAppInstalled(
     const webapps::AppId& app_id) {
   if (!base::FeatureList::IsEnabled(
@@ -3147,7 +2681,6 @@ void ChromeFileSystemAccessPermissionContext::
     OnWebAppInstallManagerDestroyed() {
   install_manager_observation_.Reset();
 }
-#endif
 
 void ChromeFileSystemAccessPermissionContext::NavigatedAwayFromOrigin(
     const url::Origin& origin) {
@@ -3188,27 +2721,6 @@ void ChromeFileSystemAccessPermissionContext::MaybeCleanupPermissions(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Iterate over all top-level frames by iterating over all tabs in all browser
   // windows. This also counts PWAs in windows without tab strips.
-#if BUILDFLAG(IS_ANDROID)
-  for (TabModel* tabs : TabModelList::models()) {
-    if (tabs->GetProfile() != profile()) {
-      continue;
-    }
-    int tab_count = tabs->GetTabCount();
-    for (int i = 0; i < tab_count; ++i) {
-      content::WebContents* web_contents = tabs->GetWebContentsAt(i);
-      if (!web_contents) {
-        continue;
-      }
-      url::Origin tab_origin = url::Origin::Create(
-          permissions::PermissionUtil::GetLastCommittedOriginAsURL(
-              web_contents->GetPrimaryMainFrame()));
-      // Found a tab for this origin, so early exit and don't revoke grants.
-      if (tab_origin == origin) {
-        return;
-      }
-    }
-  }
-#else
   bool found_origin = false;
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [this, &origin,
@@ -3237,7 +2749,6 @@ void ChromeFileSystemAccessPermissionContext::MaybeCleanupPermissions(
   if (found_origin) {
     return;
   }
-#endif
 
   CleanupPermissions(origin);
 }
@@ -3405,11 +2916,6 @@ bool ChromeFileSystemAccessPermissionContext::
         HandleType handle_type,
         UserAction user_action,
         GrantType grant_type) {
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40101963): Enable when android persisted permissions are
-  // implemented.
-  return false;
-#else
   if (!base::FeatureList::IsEnabled(
           features::kFileSystemAccessPersistentPermissions)) {
     return false;
@@ -3459,7 +2965,6 @@ bool ChromeFileSystemAccessPermissionContext::
   }
 
   return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 std::vector<FileRequestData> ChromeFileSystemAccessPermissionContext::
@@ -3626,11 +3131,6 @@ bool ChromeFileSystemAccessPermissionContext::OriginHasExtendedPermission(
     const url::Origin& origin) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40101963): Enable when android persisted permissions are
-  // implemented.
-  return false;
-#else
   if (!base::FeatureList::IsEnabled(
           features::kFileSystemAccessPersistentPermissions)) {
     return false;
@@ -3673,7 +3173,6 @@ bool ChromeFileSystemAccessPermissionContext::OriginHasExtendedPermission(
                                             ? WebAppInstallStatus::kInstalled
                                             : WebAppInstallStatus::kUninstalled;
   return app_has_os_integration;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void ChromeFileSystemAccessPermissionContext::SetOriginExtendedPermissionByUser(
@@ -3835,7 +3334,6 @@ void ChromeFileSystemAccessPermissionContext::ScheduleUsageIconUpdate() {
 void ChromeFileSystemAccessPermissionContext::DoUsageIconUpdate() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   usage_icon_update_scheduled_ = false;
-#if !BUILDFLAG(IS_ANDROID)
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [this](BrowserWindowInterface* browser_window_interface) {
         if (browser_window_interface->GetProfile() != profile()) {
@@ -3855,7 +3353,6 @@ void ChromeFileSystemAccessPermissionContext::DoUsageIconUpdate() {
             tab_features->file_system_access_page_action_controller());
         return true;
       });
-#endif
 }
 
 base::WeakPtr<ChromeFileSystemAccessPermissionContext>
@@ -3863,7 +3360,6 @@ ChromeFileSystemAccessPermissionContext::GetWeakPtr() {
   return weak_factory_.GetWeakPtr();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void ChromeFileSystemAccessPermissionContext::UpdatePageAction(
     FileSystemAccessPageActionController* controller) {
   CHECK(controller);
@@ -3879,4 +3375,3 @@ bool ChromeFileSystemAccessPermissionContext::
   }
   return it->second.downgraded_read_paths.contains(path);
 }
-#endif

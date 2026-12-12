@@ -33,7 +33,6 @@ export class TestService extends TestBrowserProxy implements ServiceInterface {
       'deleteErrors',
       'deleteItem',
       'deleteItems',
-      'dismissSafetyHubExtensionsMenuNotification',
       'dismissMv2DeprecationNotice',
       'uninstallItem',
       'downloadActivities',
@@ -58,7 +57,6 @@ export class TestService extends TestBrowserProxy implements ServiceInterface {
       'reloadItem',
       'removeRuntimeHostPermission',
       'removeUserSpecifiedSites',
-      'repairItem',
       'requestFileSource',
       'retryLoadUnpacked',
       'setItemAllowedIncognito',
@@ -261,10 +259,6 @@ export class TestService extends TestBrowserProxy implements ServiceInterface {
     });
   }
 
-  repairItem(id: string): void {
-    this.methodCalled('repairItem', id);
-  }
-
   setProfileInDevMode(inDevMode: boolean) {
     this.methodCalled('setProfileInDevMode', inDevMode);
   }
@@ -412,10 +406,6 @@ export class TestService extends TestBrowserProxy implements ServiceInterface {
       updates: chrome.developerPrivate.ExtensionSiteAccessUpdate[]) {
     this.methodCalled('updateSiteAccess', site, updates);
     return Promise.resolve();
-  }
-
-  dismissSafetyHubExtensionsMenuNotification() {
-    this.methodCalled('dismissSafetyHubExtensionsMenuNotification');
   }
 
   dismissMv2DeprecationNotice() {

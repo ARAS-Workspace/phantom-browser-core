@@ -159,13 +159,6 @@ class DownloadTestContentBrowserClient
     : public ContentBrowserTestContentBrowserClient {
  public:
   DownloadTestContentBrowserClient() {
-#if BUILDFLAG(IS_ANDROID)
-    content_url_loader_factory_ = std::make_unique<FakeNetworkURLLoaderFactory>(
-        "HTTP/1.1 200 OK\nContent-Type: multipart/related\n\n",
-        "This is a test for download mhtml through non http/https urls",
-        /* network_accessed */ true, net::OK);
-#endif  // BUILDFLAG(IS_ANDROID)
-
     file_url_loader_factory_ = std::make_unique<FakeNetworkURLLoaderFactory>(
         "HTTP/1.1 200 OK\nContent-Type: multipart/related\n\n",
         "This is a test for download mhtml through non http/https urls",
@@ -200,16 +193,6 @@ class DownloadTestContentBrowserClient
     if (!enable_register_non_network_url_loader_) {
       return {};
     }
-
-#if BUILDFLAG(IS_ANDROID)
-    if (scheme == url::kContentScheme) {
-      mojo::PendingRemote<network::mojom::URLLoaderFactory>
-          content_factory_remote;
-      content_url_loader_factory_->Clone(
-          content_factory_remote.InitWithNewPipeAndPassReceiver());
-      return content_factory_remote;
-    }
-#endif  // BUILDFLAG(IS_ANDROID)
 
     if (scheme == url::kFileScheme) {
       mojo::PendingRemote<network::mojom::URLLoaderFactory> file_factory_remote;
@@ -3177,9 +3160,7 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest, RemoveResumedDownload) {
 }
 
 // TODO(qinmin): Flaky crashes on ASAN Linux. https://crbug.com/836689
-#if BUILDFLAG(IS_ANDROID) ||                           \
-    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && \
-        defined(ADDRESS_SANITIZER)
+#if BUILDFLAG(IS_LINUX) && defined(ADDRESS_SANITIZER)
 #define MAYBE_CancelResumedDownload DISABLED_CancelResumedDownload
 #else
 #define MAYBE_CancelResumedDownload CancelResumedDownload
@@ -4110,10 +4091,6 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest,
 
 // A download initiated by the user via alt-click on a link should download,
 // even when redirected cross origin.
-//
-// Alt-click doesn't make sense on Android, and download a HTML file results
-// in an intent, so just skip.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(DownloadContentTest,
                        DownloadAttributeSameOriginRedirectAltClick) {
   net::EmbeddedTestServer origin_one;
@@ -4181,18 +4158,11 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest,
   DownloadManagerForShell(shell())->GetAllDownloads(&downloads);
   ASSERT_EQ(1u, downloads.size());
   base::FilePath file_name = downloads[0]->GetTargetFilePath().BaseName();
-#if BUILDFLAG(IS_WIN)
-  // Windows file extension depends on system registry.
-  EXPECT_TRUE(file_name.value() == FILE_PATH_LITERAL("download.htm") ||
-              file_name.value() == FILE_PATH_LITERAL("download.html"));
-#else
   EXPECT_EQ(FILE_PATH_LITERAL("download.html"), file_name.value());
-#endif
 
   ASSERT_TRUE(origin_one.ShutdownAndWaitUntilComplete());
   ASSERT_TRUE(origin_two.ShutdownAndWaitUntilComplete());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Test that the suggested filename for data: URLs works.
 IN_PROC_BROWSER_TEST_F(DownloadContentTest, DownloadAttributeDataUrl) {
@@ -4797,13 +4767,8 @@ IN_PROC_BROWSER_TEST_F(ParallelDownloadTest, ResumptionNoPartialResponse) {
 // Verify that if a temporary error happens to one of the parallel request,
 // resuming a parallel download should still complete.
 // Flaky on fuchsia: https://crbug.com/1492656
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_ResumptionMiddleSliceTemporaryError \
-  DISABLED_ResumptionMiddleSliceTemporaryError
-#else
 #define MAYBE_ResumptionMiddleSliceTemporaryError \
   ResumptionMiddleSliceTemporaryError
-#endif
 IN_PROC_BROWSER_TEST_F(ParallelDownloadTest,
                        MAYBE_ResumptionMiddleSliceTemporaryError) {
   // Create the received slices data.
@@ -5163,11 +5128,6 @@ class MhtmlDownloadTest : public DownloadContentTest {
 // download for mhtml.
 IN_PROC_BROWSER_TEST_F(MhtmlDownloadTest,
                        AllowListForNonHTTPNotTriggerDownload) {
-#if BUILDFLAG(IS_ANDROID)
-  // "content://" is an protocol on Android.
-  GURL content_url("content://non_download.mhtml");
-  NavigateToCommittedURLAndExpectNoDownload(shell(), content_url);
-#endif
   GURL file_url("file:///non_download.mhtml");
   NavigateToCommittedURLAndExpectNoDownload(shell(), file_url);
 }
@@ -5189,7 +5149,7 @@ IN_PROC_BROWSER_TEST_F(MhtmlDownloadTest,
       download::DownloadItem::COMPLETE);
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || defined(ADDRESS_SANITIZER)
+#if BUILDFLAG(IS_LINUX) || defined(ADDRESS_SANITIZER)
 // Flaky https://crbug.com/852073
 #define MAYBE_ForceDownloadMessageRfc822Page \
   DISABLED_ForceDownloadMessageRfc822Page

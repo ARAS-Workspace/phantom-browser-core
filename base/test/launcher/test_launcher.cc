@@ -75,29 +75,7 @@
 #include "base/apple/scoped_nsautorelease_pool.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
 
-#include "base/strings/string_util_win.h"
-
-// To avoid conflicts with the macro from the Windows SDK...
-#undef GetCommandLine
-#endif
-
-#if BUILDFLAG(IS_FUCHSIA)
-#include <lib/fdio/namespace.h>
-#include <lib/zx/job.h>
-#include <lib/zx/time.h>
-
-#include "base/atomic_sequence_num.h"
-#include "base/fuchsia/default_job.h"
-#include "base/fuchsia/file_utils.h"
-#include "base/fuchsia/fuchsia_logging.h"
-#endif
-
-#if BUILDFLAG(IS_IOS)
-#include "base/path_service.h"
-#endif
 
 namespace base {
 
@@ -254,22 +232,6 @@ TestLauncherTracer* GetTestLauncherTracer() {
   return tracer;
 }
 
-#if BUILDFLAG(IS_FUCHSIA)
-zx_status_t WaitForJobExit(const zx::job& job) {
-  zx::time deadline =
-      zx::deadline_after(zx::duration(kOutputTimeout.ToZxDuration()));
-  zx_signals_t to_wait_for = ZX_JOB_NO_JOBS | ZX_JOB_NO_PROCESSES;
-  while (to_wait_for) {
-    zx_signals_t observed = 0;
-    zx_status_t status = job.wait_one(to_wait_for, deadline, &observed);
-    if (status != ZX_OK) {
-      return status;
-    }
-    to_wait_for &= ~observed;
-  }
-  return ZX_OK;
-}
-#endif  // BUILDFLAG(IS_FUCHSIA)
 
 #if BUILDFLAG(IS_POSIX)
 // Self-pipe that makes it possible to do complex shutdown handling
@@ -374,19 +336,9 @@ CommandLine PrepareCommandLineForGTest(const CommandLine& command_line,
   // Don't try to write the final XML report in child processes.
   switches.erase(kGTestOutputFlag);
 
-#if BUILDFLAG(IS_IOS)
-  // We only need the xctest flag for the parent process. Passing it to
-  // child processes will cause the tests not to run, so remove it.
-  switches.erase(switches::kEnableRunIOSUnittestsWithXCTest);
-#endif
-
   if (switches.find(switches::kTestLauncherRetriesLeft) == switches.end()) {
     switches[switches::kTestLauncherRetriesLeft] =
-#if BUILDFLAG(IS_WIN)
-        base::NumberToWString(
-#else
         base::NumberToString(
-#endif
             retries_left);
   }
 
@@ -399,11 +351,7 @@ CommandLine PrepareCommandLineForGTest(const CommandLine& command_line,
   // does not really support removing switches well, and trying to do that
   // on a CommandLine with a wrapper is known to break.
   // TODO(phajdan.jr): Give it a try to support CommandLine removing switches.
-#if BUILDFLAG(IS_WIN)
-  new_command_line.PrependWrapper(UTF8ToWide(wrapper));
-#else
   new_command_line.PrependWrapper(wrapper);
-#endif
 
   return new_command_line;
 }
@@ -426,92 +374,7 @@ int LaunchChildTestProcessWithOptions(const CommandLine& command_line,
 
   LaunchOptions new_options(options);
 
-#if BUILDFLAG(IS_WIN)
-  DCHECK(!new_options.job_handle);
-
-  win::ScopedHandle job_handle;
-  if (flags & TestLauncher::USE_JOB_OBJECTS) {
-    job_handle.Set(CreateJobObject(NULL, NULL));
-    if (!job_handle.is_valid()) {
-      LOG(ERROR) << "Could not create JobObject.";
-      return -1;
-    }
-
-    DWORD job_flags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-
-    if (!SetJobObjectLimitFlags(job_handle.get(), job_flags)) {
-      LOG(ERROR) << "Could not SetJobObjectLimitFlags.";
-      return -1;
-    }
-
-    new_options.job_handle = job_handle.get();
-  }
-#elif BUILDFLAG(IS_FUCHSIA)
-  DCHECK(!new_options.job_handle);
-
-  // Set the clone policy, deliberately omitting FDIO_SPAWN_CLONE_NAMESPACE so
-  // that we can install a different /data.
-  new_options.spawn_flags = FDIO_SPAWN_CLONE_STDIO | FDIO_SPAWN_CLONE_JOB;
-
-  const base::FilePath kDataPath(base::kPersistedDataDirectoryPath);
-  const base::FilePath kCachePath(base::kPersistedCacheDirectoryPath);
-
-  // Clone all namespace entries from the current process, except /data and
-  // /cache, which are overridden below.
-  fdio_flat_namespace_t* flat_namespace = nullptr;
-  zx_status_t result = fdio_ns_export_root(&flat_namespace);
-  ZX_CHECK(ZX_OK == result, result) << "fdio_ns_export_root";
-  for (size_t i = 0; i < flat_namespace->count; ++i) {
-    base::FilePath path(UNSAFE_TODO(flat_namespace->path[i]));
-    if (path == kDataPath || path == kCachePath) {
-      result = zx_handle_close(UNSAFE_TODO(flat_namespace->handle[i]));
-      ZX_CHECK(ZX_OK == result, result) << "zx_handle_close";
-    } else {
-      new_options.paths_to_transfer.push_back(
-          {path, UNSAFE_TODO(flat_namespace->handle[i])});
-    }
-  }
-  free(flat_namespace);
-
-  zx::job job_handle;
-  result = zx::job::create(*GetDefaultJob(), 0, &job_handle);
-  ZX_CHECK(ZX_OK == result, result) << "zx_job_create";
-  new_options.job_handle = job_handle.get();
-
-  // Give this test its own isolated /data directory by creating a new temporary
-  // subdirectory under data (/data/test-$PID) and binding paths under that to
-  // /data and /cache in the child process.
-  // Persistent data storage is mapped to /cache rather than system-provided
-  // cache storage, to avoid unexpected purges (see crbug.com/1242170).
-  CHECK(base::PathExists(kDataPath));
-
-  // Create the test subdirectory with a name that is unique to the child test
-  // process (qualified by parent PID and an autoincrementing test process
-  // index).
-  static base::AtomicSequenceNumber child_launch_index;
-  const base::FilePath child_data_path = kDataPath.AppendASCII(
-      base::StringPrintf("test-%zu-%d", base::Process::Current().Pid(),
-                         child_launch_index.GetNext()));
-  CHECK(!base::DirectoryExists(child_data_path));
-  CHECK(base::CreateDirectory(child_data_path));
-  DCHECK(base::DirectoryExists(child_data_path));
-
-  const base::FilePath test_data_dir(child_data_path.AppendASCII("data"));
-  CHECK(base::CreateDirectory(test_data_dir));
-  const base::FilePath test_cache_dir(child_data_path.AppendASCII("cache"));
-  CHECK(base::CreateDirectory(test_cache_dir));
-
-  // Transfer handles to the new directories as /data and /cache in the child
-  // process' namespace.
-  new_options.paths_to_transfer.push_back(
-      {kDataPath,
-       base::OpenDirectoryHandle(test_data_dir).TakeChannel().release()});
-  new_options.paths_to_transfer.push_back(
-      {kCachePath,
-       base::OpenDirectoryHandle(test_cache_dir).TakeChannel().release()});
-#endif  // BUILDFLAG(IS_FUCHSIA)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // To prevent accidental privilege sharing to an untrusted child, processes
   // are started with PR_SET_NO_NEW_PRIVS. Do not set that here, since this
   // new child will be privileged and trusted.
@@ -526,26 +389,9 @@ int LaunchChildTestProcessWithOptions(const CommandLine& command_line,
     // in the set.
     AutoLock lock(*GetLiveProcessesLock());
 
-#if BUILDFLAG(IS_WIN)
-    // Allow the handle used to capture stdio and stdout to be inherited by the
-    // child. Note that this is done under GetLiveProcessesLock() to ensure that
-    // only the desired child receives the handle.
-    if (new_options.stdout_handle) {
-      ::SetHandleInformation(new_options.stdout_handle, HANDLE_FLAG_INHERIT,
-                             HANDLE_FLAG_INHERIT);
-    }
-#endif
 
     process = LaunchProcess(command_line, new_options);
 
-#if BUILDFLAG(IS_WIN)
-    // Revoke inheritance so that the handle isn't leaked into other children.
-    // Note that this is done under GetLiveProcessesLock() to ensure that only
-    // the desired child receives the handle.
-    if (new_options.stdout_handle) {
-      ::SetHandleInformation(new_options.stdout_handle, HANDLE_FLAG_INHERIT, 0);
-    }
-#endif
 
     if (!process.IsValid()) {
       return -1;
@@ -589,13 +435,6 @@ int LaunchChildTestProcessWithOptions(const CommandLine& command_line,
     }
   }
 
-#if BUILDFLAG(IS_FUCHSIA)
-  zx_status_t wait_status = WaitForJobExit(job_handle);
-  if (wait_status != ZX_OK) {
-    LOG(ERROR) << "Batch leaked jobs or processes.";
-    exit_code = -1;
-  }
-#endif  // BUILDFLAG(IS_FUCHSIA)
 
   {
     // Note how we grab the log before issuing a possibly broad process kill.
@@ -603,13 +442,7 @@ int LaunchChildTestProcessWithOptions(const CommandLine& command_line,
     // to do that twice and trigger all kinds of log messages.
     AutoLock lock(*GetLiveProcessesLock());
 
-#if BUILDFLAG(IS_FUCHSIA)
-    zx_status_t status = job_handle.kill();
-    ZX_CHECK(status == ZX_OK, status);
-
-    // Cleanup the data directory.
-    CHECK(DeletePathRecursively(child_data_path));
-#elif BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(IS_POSIX)
     // It is not possible to waitpid() on any leaked sub-processes of the test
     // batch process, since those are not direct children of this process.
     // kill()ing the process-group will return a result indicating whether the
@@ -662,11 +495,9 @@ FilePath CreateChildTempDirIfSupported(const FilePath& task_temp_dir,
 // temporary directory to |environment|.
 void SetTemporaryDirectory(const FilePath& temp_dir,
                            EnvironmentMap* environment) {
-#if BUILDFLAG(IS_WIN)
-  environment->emplace(L"TMP", temp_dir.value());
-#elif BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
   environment->emplace("MAC_CHROMIUM_TMPDIR", temp_dir.value());
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#elif BUILDFLAG(IS_POSIX)
   environment->emplace("TMPDIR", temp_dir.value());
 #endif
 }
@@ -692,46 +523,14 @@ ChildProcessResults DoLaunchChildTestProcess(
   if (redirect_stdio) {
     output_file = CreateAndOpenTemporaryStream(&output_filename);
     CHECK(output_file);
-#if BUILDFLAG(IS_WIN)
-    // Paint the file so that it will be deleted when all handles are closed.
-    if (!FILEToFile(output_file.get()).DeleteOnClose(true)) {
-      PLOG(WARNING) << "Failed to mark " << output_filename.AsUTF8Unsafe()
-                    << " for deletion on close";
-    }
-#endif
   }
 
   LaunchOptions options;
 
-#if BUILDFLAG(IS_IOS)
-  // We need to allow XPC to start extension processes so magically we set this
-  // flag to 1.
-  options.environment.emplace("XPC_FLAGS", "1");
-#endif
   // Tell the child process to use its designated temporary directory.
   if (!process_temp_dir.empty()) {
     SetTemporaryDirectory(process_temp_dir, &options.environment);
   }
-#if BUILDFLAG(IS_WIN)
-
-  options.inherit_mode = test_launch_options.inherit_mode;
-  options.handles_to_inherit = test_launch_options.handles_to_inherit;
-  if (redirect_stdio) {
-    HANDLE handle =
-        reinterpret_cast<HANDLE>(_get_osfhandle(_fileno(output_file.get())));
-    CHECK_NE(INVALID_HANDLE_VALUE, handle);
-    options.stdin_handle = INVALID_HANDLE_VALUE;
-    options.stdout_handle = handle;
-    options.stderr_handle = handle;
-    // See LaunchOptions.stdout_handle comments for why this compares against
-    // FILE_TYPE_CHAR.
-    if (options.inherit_mode == base::LaunchOptions::Inherit::kSpecific &&
-        GetFileType(handle) != FILE_TYPE_CHAR) {
-      options.handles_to_inherit.push_back(handle);
-    }
-  }
-
-#else  // if !BUILDFLAG(IS_WIN)
 
   options.fds_to_remap = test_launch_options.fds_to_remap;
   if (redirect_stdio) {
@@ -741,14 +540,11 @@ ChildProcessResults DoLaunchChildTestProcess(
     options.fds_to_remap.emplace_back(output_file_fd, STDERR_FILENO);
   }
 
-#if !BUILDFLAG(IS_FUCHSIA)
   options.new_process_group = true;
-#endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   options.kill_on_parent_death = true;
 #endif
 
-#endif  // !BUILDFLAG(IS_WIN)
 
   result.exit_code = LaunchChildTestProcessWithOptions(
       command_line, options, test_launch_options.flags, result_file,
@@ -764,14 +560,9 @@ ChildProcessResults DoLaunchChildTestProcess(
           result.exit_code != 0);
 
     output_file.reset();
-#if !BUILDFLAG(IS_WIN)
-    // On Windows, the reset() above is enough to delete the file since it was
-    // painted for such after being opened. Lesser platforms require an explicit
-    // delete now.
     if (!DeleteFile(output_filename)) {
       LOG(WARNING) << "Failed to delete " << output_filename.AsUTF8Unsafe();
     }
-#endif
   }
   result.elapsed_time = TimeTicks::Now() - start_time;
   result.process_num = GetTestLauncherTracer()->RecordProcessExecution(
@@ -1668,15 +1459,8 @@ bool TestLauncher::Init(CommandLine* command_line) {
     for (auto filter_file :
          SplitStringPiece(filter, FILE_PATH_LITERAL(";"), base::TRIM_WHITESPACE,
                           base::SPLIT_WANT_ALL)) {
-#if BUILDFLAG(IS_IOS)
-      // On iOS, the filter files are bundled with the test application.
-      base::FilePath data_dir;
-      PathService::Get(DIR_SRC_TEST_DATA_ROOT, &data_dir);
-      base::FilePath filter_file_path = data_dir.Append(FilePath(filter_file));
-#else
       base::FilePath filter_file_path =
           base::MakeAbsoluteFilePath(FilePath(filter_file));
-#endif  // BUILDFLAG(IS_IOS)
 
       if (!LoadFilterFile(filter_file_path, &positive_file_filter,
                           &negative_test_filter_)) {
@@ -1791,9 +1575,6 @@ bool TestLauncher::Init(CommandLine* command_line) {
   // Operating systems (sorted alphabetically).
   // Note that they can deliberately overlap, e.g. OS_LINUX is a subset
   // of OS_POSIX.
-#if BUILDFLAG(IS_ANDROID)
-  results_tracker_.AddGlobalTag("OS_ANDROID");
-#endif
 
 #if BUILDFLAG(IS_APPLE)
   results_tracker_.AddGlobalTag("OS_APPLE");
@@ -1807,21 +1588,11 @@ bool TestLauncher::Init(CommandLine* command_line) {
   results_tracker_.AddGlobalTag("OS_FREEBSD");
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-  results_tracker_.AddGlobalTag("OS_FUCHSIA");
-#endif
 
-#if BUILDFLAG(IS_IOS)
-  results_tracker_.AddGlobalTag("OS_IOS");
-#endif
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   results_tracker_.AddGlobalTag("OS_LINUX");
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-  results_tracker_.AddGlobalTag("OS_CHROMEOS");
-#endif
 
 #if BUILDFLAG(IS_MAC)
   results_tracker_.AddGlobalTag("OS_MAC");
@@ -1839,9 +1610,6 @@ bool TestLauncher::Init(CommandLine* command_line) {
   results_tracker_.AddGlobalTag("OS_SOLARIS");
 #endif
 
-#if BUILDFLAG(IS_WIN)
-  results_tracker_.AddGlobalTag("OS_WIN");
-#endif
 
   // CPU-related tags.
 #if defined(ARCH_CPU_32_BITS)
@@ -2314,11 +2082,7 @@ void TestLauncher::OnOutputTimeout() {
   fprintf(stdout, "Still waiting for the following processes to finish:\n");
 
   for (const auto& pair : *GetLiveProcesses()) {
-#if BUILDFLAG(IS_WIN)
-    fwprintf(stdout, L"\t%s\n", pair.second.GetCommandLineString().c_str());
-#else
     fprintf(stdout, "\t%s\n", pair.second.GetCommandLineString().c_str());
-#endif
   }
 
   fflush(stdout);
@@ -2356,27 +2120,13 @@ size_t NumParallelJobs(unsigned int cores_per_job) {
     return 1U;
   }
 
-#if BUILDFLAG(IS_WIN)
-  // Use processors in all groups (Windows splits more than 64 logical
-  // processors into groups).
-  size_t cores = base::checked_cast<size_t>(
-      ::GetActiveProcessorCount(ALL_PROCESSOR_GROUPS));
-#else
   size_t cores = base::checked_cast<size_t>(SysInfo::NumberOfProcessors());
 #if BUILDFLAG(IS_MAC)
   // This is necessary to allow tests to call SetCpuSecurityMitigationsEnabled()
   // despite NumberOfProcessors() having already been called in the process.
   SysInfo::ResetCpuSecurityMitigationsEnabledForTesting();
 #endif  // BUILDFLAG(IS_MAC)
-#endif  // BUILDFLAG(IS_WIN)
 
-#if BUILDFLAG(IS_IOS) && TARGET_OS_SIMULATOR
-  // If we are targeting the simulator increase the number of jobs we use by 2x
-  // the number of cores. This is necessary because the startup of each
-  // process is slow, so using 2x empirically approaches the total machine
-  // utilization.
-  cores *= 2;
-#endif
   return std::max(size_t(1), cores / cores_per_job);
 }
 

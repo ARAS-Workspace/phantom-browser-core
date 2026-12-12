@@ -14,11 +14,8 @@
 #include "chrome/browser/sync/test/integration/sync_service_impl_harness.h"
 #include "chrome/browser/sync/test/integration/sync_test.h"
 #include "components/browser_sync/browser_sync_switches.h"
-#include "components/commerce/core/commerce_feature_list.h"
 #include "components/data_sharing/public/features.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/skills/features.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
 #include "components/sync/service/glue/sync_transport_data_prefs.h"
@@ -30,23 +27,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#endif
 
 namespace {
 
 using testing::ContainerEq;
 
 syncer::DataTypeSet GetTypesGatedBehindHistoryOptIn() {
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::FeatureList::IsEnabled(
-          syncer::kReplaceSyncPromosWithSignInPromos)) {
-    // History, Tabs and Saved Tab Groups are enabled by default on ChromeOS,
-    // when the flag is enabled.
-    return {};
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
   syncer::DataTypeSet types = {syncer::COLLABORATION_GROUP,
                                syncer::HISTORY,
                                syncer::HISTORY_DELETE_DIRECTIVES,
@@ -55,35 +41,13 @@ syncer::DataTypeSet GetTypesGatedBehindHistoryOptIn() {
                                syncer::SHARED_TAB_GROUP_ACCOUNT_DATA,
                                syncer::SESSIONS,
                                syncer::USER_EVENTS};
-  if (base::FeatureList::IsEnabled(syncer::kSyncEncryptedTabContextContainer)) {
-    types.Put(syncer::ENCRYPTED_TAB_CONTEXT_CONTAINER);
-  }
-  if (base::FeatureList::IsEnabled(syncer::kSyncNotebook)) {
-    types.Put(syncer::NOTEBOOK);
-  }
   if (base::FeatureList::IsEnabled(
           syncer::kReplaceSyncPromosWithSignInPromos)) {
     types.Put(syncer::WORKSPACE_DESK);
   }
-  if (base::FeatureList::IsEnabled(
-          syncer::kSpellcheckSeparateLocalAndAccountDictionaries)) {
-    types.Put(syncer::DICTIONARY);
-  }
   return types;
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-class SyncDisabledViaDashboardChecker : public SingleClientStatusChangeChecker {
- public:
-  explicit SyncDisabledViaDashboardChecker(syncer::SyncServiceImpl* service)
-      : SingleClientStatusChangeChecker(service) {}
-
-  bool IsExitConditionSatisfied(std::ostream* os) override {
-    *os << "Waiting for sync disabled by dashboard";
-    return service()->GetUserSettings()->IsSyncFeatureDisabledViaDashboard();
-  }
-};
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class SingleClientStandaloneTransportSyncTest : public SyncTest {
  public:
@@ -97,9 +61,7 @@ class SingleClientStandaloneTransportSyncTest : public SyncTest {
         {
             syncer::kSyncEnableContactInfoDataTypeForCustomPassphraseUsers,
             switches::kSyncEnableBookmarksInTransportMode,
-#if !BUILDFLAG(IS_ANDROID)
             syncer::kReadingListEnableSyncTransportModeUponSignIn,
-#endif  // !BUILDFLAG(IS_ANDROID)
             syncer::kReplaceSyncPromosWithSignInPromos,
             syncer::kSeparateLocalAndAccountSearchEngines,
             syncer::kSeparateLocalAndAccountThemes,
@@ -115,7 +77,6 @@ class SingleClientStandaloneTransportSyncTest : public SyncTest {
   base::test::ScopedFeatureList override_features_;
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 // TODO(crbug.com/40067025): Remove this test once
 // kReplaceSyncPromosWithSignInPromos is launched.
 IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
@@ -154,105 +115,7 @@ IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
   EXPECT_TRUE(GetSyncService(0)->GetActiveDataTypes().Has(
       kDataTypeExcludedInTransportMode));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Tests the behavior of receiving a "Reset Sync" operation from the dashboard
-// while Sync-the-feature is enabled.
-IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
-                       HandlesResetFromDashboardWhenSyncActive) {
-  ASSERT_TRUE(SetupClients());
-
-  // Set up Sync-the-feature.
-  ASSERT_TRUE(SetupSyncWithMode(SyncTest::SetupSyncMode::kSyncTheFeature));
-  ASSERT_TRUE(GetSyncService(0)->IsSyncFeatureEnabled());
-  ASSERT_TRUE(GetSyncService(0)->IsSyncFeatureActive());
-
-  // Trigger a "Reset Sync" from the dashboard and wait for it to apply. This
-  // involves clearing the server data so that the birthday gets incremented.
-  GetFakeServer()->ClearServerData();
-
-  // On Ash, the primary account should remain, and Sync should start up
-  // again in standalone transport mode, but report this specific case via
-  // IsSyncFeatureDisabledViaDashboard().
-  EXPECT_TRUE(SyncDisabledViaDashboardChecker(GetSyncService(0)).Wait());
-  EXPECT_TRUE(GetSyncService(0)->HasSyncConsent());
-  EXPECT_FALSE(GetSyncService(0)->HasDisableReason(
-      syncer::SyncService::DISABLE_REASON_NOT_SIGNED_IN));
-  EXPECT_NE(syncer::SyncService::TransportState::DISABLED,
-            GetSyncService(0)->GetTransportState());
-
-  EXPECT_TRUE(GetClient(0)->AwaitSyncTransportActive());
-  EXPECT_EQ(syncer::SyncService::TransportState::ACTIVE,
-            GetSyncService(0)->GetTransportState());
-  EXPECT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-
-  // There are no immediate plans to launch additional types on ChromeOS, so the
-  // list is hardcoded here.
-  syncer::DataTypeSet expected_types{
-      syncer::DEVICE_INFO,         syncer::NIGORI,
-      syncer::USER_CONSENTS,       syncer::SEND_TAB_TO_SELF,
-      syncer::SECURITY_EVENTS,     syncer::SHARING_MESSAGE,
-      syncer::PRIORITY_PREFERENCES};
-
-  if (base::FeatureList::IsEnabled(syncer::kSyncAccountSettings)) {
-    expected_types.Put(syncer::ACCOUNT_SETTING);
-  }
-
-  if (base::FeatureList::IsEnabled(features::kSkillsEnabled)) {
-    expected_types.Put(syncer::SKILL);
-  }
-
-  EXPECT_THAT(GetSyncService(0)->GetActiveDataTypes(),
-              ContainerEq(expected_types));
-}
-
-// Tests the behavior of receiving a "Reset Sync" operation from the dashboard
-// while Sync-the-feature is NOT enabled (transport mode is active).
-IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
-                       HandlesResetFromDashboardWhenTransportModeActive) {
-  ASSERT_TRUE(SetupClients());
-
-  // Set up Sync transport mode.
-  ASSERT_TRUE(SetupSyncWithMode(SyncTest::SetupSyncMode::kSyncTransportOnly));
-  ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-  ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureActive());
-
-  // Trigger a "Reset Sync" from the dashboard and wait for it to apply.
-  GetFakeServer()->ClearServerData();
-
-  // On Ash, the primary account should remain, and Sync should start up
-  // again in standalone transport mode, but report this specific case via
-  // IsSyncFeatureDisabledViaDashboard().
-  EXPECT_TRUE(SyncDisabledViaDashboardChecker(GetSyncService(0)).Wait());
-  EXPECT_FALSE(GetSyncService(0)->HasSyncConsent());
-  EXPECT_FALSE(GetSyncService(0)->HasDisableReason(
-      syncer::SyncService::DISABLE_REASON_NOT_SIGNED_IN));
-  EXPECT_NE(syncer::SyncService::TransportState::DISABLED,
-            GetSyncService(0)->GetTransportState());
-
-  EXPECT_TRUE(GetClient(0)->AwaitSyncTransportActive());
-  EXPECT_EQ(syncer::SyncService::TransportState::ACTIVE,
-            GetSyncService(0)->GetTransportState());
-  EXPECT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-
-  // Since kReplaceSyncPromosWithSignInPromos is enabled, the browser types
-  // should NOT be disabled (only a dashboard reset when Sync-the-feature
-  // is active should do that).
-  // Thus, the active types should be all types allowed in standalone transport
-  // mode, except the OS types which are disabled by
-  // SetSyncFeatureDisabledViaDashboard().
-  syncer::DataTypeSet expected_types = AllowedTypesInStandaloneTransportMode();
-  expected_types.RemoveAll({syncer::APP_LIST, syncer::APPS,
-                            syncer::APP_SETTINGS, syncer::ARC_PACKAGE,
-                            syncer::WEB_APPS, syncer::OS_PREFERENCES,
-                            syncer::OS_PRIORITY_PREFERENCES, syncer::PRINTERS,
-                            syncer::WIFI_CONFIGURATIONS});
-
-  EXPECT_THAT(GetSyncService(0)->GetActiveDataTypes(),
-              ContainerEq(expected_types));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
                        DataTypesEnabledInTransportModeWithoutAdditionalOptIns) {
@@ -261,11 +124,8 @@ IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
   ASSERT_EQ(syncer::SyncService::TransportState::ACTIVE,
             GetSyncService(0)->GetTransportState());
   ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-  // History sync is enabled by default on ChromeOS.
-#if !BUILDFLAG(IS_CHROMEOS)
   ASSERT_FALSE(GetSyncService(0)->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kHistory));
-#endif
 
   // Make sure that only the allowed types got activated.
   syncer::DataTypeSet expected_types =
@@ -287,21 +147,16 @@ IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
   ASSERT_EQ(syncer::SyncService::TransportState::ACTIVE,
             GetSyncService(0)->GetTransportState());
   ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-  // History sync is enabled by default on ChromeOS.
-#if !BUILDFLAG(IS_CHROMEOS)
   ASSERT_FALSE(GetSyncService(0)->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kHistory));
-#endif
 
   // Opt in to history and tabs.
   GetSyncService(0)->GetUserSettings()->SetSelectedType(
       syncer::UserSelectableType::kHistory, true);
   GetSyncService(0)->GetUserSettings()->SetSelectedType(
       syncer::UserSelectableType::kTabs, true);
-#if !BUILDFLAG(IS_ANDROID)
   GetSyncService(0)->GetUserSettings()->SetSelectedType(
       syncer::UserSelectableType::kSavedTabGroups, true);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
   ASSERT_EQ(syncer::SyncService::TransportState::ACTIVE,
@@ -339,23 +194,9 @@ IN_PROC_BROWSER_TEST_F(
 
   // Make sure that only the allowed types got activated.
   syncer::DataTypeSet expected_types =
-#if !BUILDFLAG(IS_CHROMEOS)
       Difference(AllowedTypesInStandaloneTransportMode(),
                  GetTypesGatedBehindHistoryOptIn())
-#else
-      // With a custom passphrase, the actual HISTORY types are not supported.
-      Difference(AllowedTypesInStandaloneTransportMode(),
-                 {syncer::HISTORY, syncer::HISTORY_DELETE_DIRECTIVES,
-                  syncer::USER_EVENTS})
-#endif
       ;
-
-#if BUILDFLAG(IS_ANDROID)
-  // After SyncToSignin, CONTACT_INFO are enabled for Win/Mac/Linux/ChromeOS,
-  // and disabled for other platforms. See
-  // `SyncServiceImpl::PassphraseTypeChanged`.
-  expected_types.Remove(syncer::CONTACT_INFO);
-#endif
 
   ASSERT_THAT(GetSyncService(0)->GetActiveDataTypes(),
               ContainerEq(expected_types));
@@ -373,11 +214,6 @@ IN_PROC_BROWSER_TEST_F(
 
   syncer::DataTypeSet expected_types_after_history_opt_in =
       AllowedTypesInStandaloneTransportMode();
-
-#if BUILDFLAG(IS_ANDROID)
-  // CONTACT_INFO should remain disabled since it's gated by kAutofill.
-  expected_types_after_history_opt_in.Remove(syncer::CONTACT_INFO);
-#endif
 
   // With a custom passphrase, the actual HISTORY types are not supported.
   expected_types_after_history_opt_in.Remove(syncer::HISTORY);
@@ -420,9 +256,6 @@ IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
       GetSyncService(0)->GetActiveDataTypes().Has(syncer::CONTACT_INFO));
 }
 
-// ReplaceSyncWithSigninMigrationSyncTest is
-// disabled on CrOS as the signed in, non-syncing state does not exist.
-#if !BUILDFLAG(IS_CHROMEOS)
 // A test fixture to cover migration behavior: In PRE_ tests, the
 // kReplaceSyncPromosWithSignInPromos is *dis*abled, in non-PRE_ tests it is
 // *en*abled.
@@ -441,10 +274,8 @@ class ReplaceSyncWithSigninMigrationSyncTest : public SyncTest {
         // prerequisite to account storage for preferences.
         syncer::kSeparateLocalAndAccountSearchEngines,
         switches::kSyncEnableBookmarksInTransportMode};
-#if !BUILDFLAG(IS_ANDROID)
     enabled_features.push_back(
         syncer::kReadingListEnableSyncTransportModeUponSignIn);
-#endif
     default_features_.InitWithFeatures(enabled_features,
                                        /*disabled_features=*/{});
 
@@ -509,7 +340,7 @@ IN_PROC_BROWSER_TEST_F(ReplaceSyncWithSigninMigrationSyncTest,
       syncer::UserSelectableType::kAutofill));
   EXPECT_FALSE(GetSyncService(0)->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kPayments));
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Preferences is supported in transport mode and is enabled by the migration.
   EXPECT_TRUE(GetSyncService(0)->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kPreferences));
@@ -562,7 +393,7 @@ IN_PROC_BROWSER_TEST_F(ReplaceSyncWithSigninMigrationSyncTest,
   ASSERT_EQ(GetSyncService(0)->GetUserSettings()->GetPassphraseType(),
             syncer::PassphraseType::kCustomPassphrase);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Preferences is supported now and is enabled by the migration (same as
   // for non-custom-passphrase users).
   ASSERT_TRUE(GetSyncService(0)->GetUserSettings()->GetSelectedTypes().Has(
@@ -580,10 +411,7 @@ IN_PROC_BROWSER_TEST_F(ReplaceSyncWithSigninMigrationSyncTest,
   ASSERT_TRUE(GetSyncService(0)->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kPayments));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-// On ChromeOS, there exists no sync setup incomplete state.
-#if !BUILDFLAG(IS_CHROMEOS)
 // TODO(crbug.com/40067025): Remove these tests once
 // kReplaceSyncPromosWithSignInPromos is launched.
 class SyncSetupIncompleteMigrationSyncTest : public SyncTest {
@@ -665,71 +493,6 @@ IN_PROC_BROWSER_TEST_F(SyncSetupIncompleteMigrationSyncTest,
       syncer::UserSelectableType::kHistory));
 }
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Tests that on ChromeOS, when `kReplaceSyncPromosWithSignInPromos` is enabled,
-// changing a preference in transport mode (signin-only) also updates the
-// syncing-user preference, so that it is preserved when the user is migrated
-// to kSync.
-IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
-                       PreservesSelectedTypesWhenPromotingToSync) {
-  // 1. Sign in. This starts sync in transport mode.
-  ASSERT_TRUE(SignIn());
-  ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-
-  syncer::SyncUserSettings* user_settings =
-      GetSyncService(0)->GetUserSettings();
-
-  // 2. Verify that all preferred types are enabled by default in transport
-  // mode.
-  ASSERT_TRUE(user_settings->IsSyncEverythingEnabled());
-  ASSERT_EQ(user_settings->GetSelectedTypes(),
-            user_settings->GetRegisteredSelectableTypes());
-
-  // 3. Disable Bookmarks in transport mode.
-  user_settings->SetSelectedType(syncer::UserSelectableType::kBookmarks, false);
-  ASSERT_FALSE(user_settings->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kBookmarks));
-
-  // 4. Promote to full sync (Sync-the-feature).
-  ASSERT_TRUE(SetupSyncWithMode(SyncTest::SetupSyncMode::kSyncTheFeature));
-  ASSERT_TRUE(GetSyncService(0)->IsSyncFeatureEnabled());
-  ASSERT_TRUE(GetSyncService(0)->IsSyncFeatureActive());
-
-  // 5. Verify that Bookmarks remain DISABLED after promoting to full sync.
-  EXPECT_FALSE(user_settings->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kBookmarks));
-}
-
-// Tests that on ChromeOS, when `kReplaceSyncPromosWithSignInPromos` is enabled,
-// if the user doesn't change any preferences in transport mode (signin-only),
-// all default preferences remain enabled when the user is migrated to kSync.
-IN_PROC_BROWSER_TEST_F(SingleClientStandaloneTransportSyncTest,
-                       PreservesDefaultSelectedTypesWhenPromotingToSync) {
-  // 1. Sign in. This starts sync in transport mode.
-  ASSERT_TRUE(SignIn());
-  ASSERT_FALSE(GetSyncService(0)->IsSyncFeatureEnabled());
-
-  syncer::SyncUserSettings* user_settings =
-      GetSyncService(0)->GetUserSettings();
-
-  // 2. Verify that all preferred types are enabled by default in transport
-  // mode.
-  ASSERT_TRUE(user_settings->IsSyncEverythingEnabled());
-  ASSERT_EQ(user_settings->GetSelectedTypes(),
-            user_settings->GetRegisteredSelectableTypes());
-
-  // 3. Promote to full sync (Sync-the-feature) without changing anything.
-  ASSERT_TRUE(SetupSyncWithMode(SyncTest::SetupSyncMode::kSyncTheFeature));
-  ASSERT_TRUE(GetSyncService(0)->IsSyncFeatureEnabled());
-  ASSERT_TRUE(GetSyncService(0)->IsSyncFeatureActive());
-
-  // 4. Verify that all preferred types remain enabled after promoting to sync.
-  EXPECT_TRUE(user_settings->IsSyncEverythingEnabled());
-  EXPECT_EQ(user_settings->GetSelectedTypes(),
-            user_settings->GetRegisteredSelectableTypes());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace

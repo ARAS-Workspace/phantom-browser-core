@@ -210,8 +210,7 @@ IN_PROC_BROWSER_TEST_P(WebRtcVideoCaptureServiceEnumerationBrowserTest,
 }
 
 // TODO(https://crbug.com/352672009): Flaky on Mac.
-// TODO(https://crbug.com/352092989): Flaky on Windows.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_RemoveVirtualDeviceAfterItHasBeenEnumerated \
   DISABLED_RemoveVirtualDeviceAfterItHasBeenEnumerated
 #else
@@ -235,14 +234,8 @@ IN_PROC_BROWSER_TEST_P(WebRtcVideoCaptureServiceEnumerationBrowserTest,
   DisconnectFromService();
 }
 
-// The mediadevices.ondevicechange event is currently not supported on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_AddingAndRemovingVirtualDeviceTriggersMediaElementOnDeviceChange \
-  DISABLED_AddingAndRemovingVirtualDeviceTriggersMediaElementOnDeviceChange
-#else
 #define MAYBE_AddingAndRemovingVirtualDeviceTriggersMediaElementOnDeviceChange \
   AddingAndRemovingVirtualDeviceTriggersMediaElementOnDeviceChange
-#endif
 
 IN_PROC_BROWSER_TEST_P(
     WebRtcVideoCaptureServiceEnumerationBrowserTest,

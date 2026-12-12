@@ -62,8 +62,6 @@
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/simple_message_box_internal.h"
 #include "chrome/browser/ui/views/profiles/dice_web_signin_interception_bubble_view.h"
-#include "chrome/browser/ui/webui/signin/history_sync_optin_service.h"
-#include "chrome/browser/ui/webui/signin/history_sync_optin_service_factory.h"
 #include "chrome/browser/ui/webui/signin/login_ui_service.h"
 #include "chrome/browser/ui/webui/signin/login_ui_service_factory.h"
 #include "chrome/browser/ui/webui/signin/login_ui_test_utils.h"
@@ -112,7 +110,6 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_launcher.h"
 #include "content/public/test/test_navigation_observer.h"
-#include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_switches.h"
 #include "google_apis/gaia/gaia_urls.h"
@@ -1234,21 +1231,6 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, RevokePrimaryAccountInAuthErrorState) {
 
 // Checks that Dice request header is not set from request from WebUI.
 // See https://crbug.com/40391545
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_F(DiceBrowserTest, NoDiceFromWebUI) {
-  // Navigate to Gaia and from the native tab, which uses an extension.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL("chrome:chrome-signin?reason=6")));
-
-  // Check that the request had no Dice request header.
-  if (dice_request_header_.empty()) {
-    WaitForClosure(&chrome_signin_embedded_quit_closure_);
-  }
-  EXPECT_EQ(kNoDiceRequestHeader, dice_request_header_);
-  EXPECT_EQ(0, reconcilor_blocked_count_);
-  WaitForReconcilorUnblockedCount(0);
-}
-#endif
 
 // Tests that turning off Dice via preferences works when singed out.
 IN_PROC_BROWSER_TEST_F(DiceBrowserTest, PRE_TurnOffDice_SignedOut) {
@@ -1377,10 +1359,10 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, SignInAfterToken) {
       base::BindLambdaForTesting(
           [&ntp_run_loop](content::NavigationHandle* navigation_handle) {
             const GURL& url = navigation_handle->GetURL();
-            // Some test flags (e.g. ForceWebRequestProxyForTest) can change
-            // whether the reported NTP URL is chrome://newtab or
-            // chrome://new-tab-page.
-            if (url == chrome::ChromeUINewTabPageURLAsGURL() ||
+            // chrome://newtab is rewritten to the local third-party NTP; some
+            // test flags (e.g. ForceWebRequestProxyForTest) can change whether
+            // the reported NTP URL is chrome://newtab.
+            if (url == GURL(chrome::kChromeUINewTabPageThirdPartyURL) ||
                 url == chrome::ChromeUINewTabURLAsGURL()) {
               ntp_run_loop.Quit();
             }
@@ -1674,131 +1656,6 @@ IN_PROC_BROWSER_TEST_F(DiceBrowserTest, BrowserSignInFromAddAccountTab) {
       "Signin.SigninManager.SetPrimaryAccountSigninInStage",
       PrimaryAccountSettingGaiaIntegrationState::kOnSyncHeaderReceived,
       /*expected_count=*/1);
-}
-
-class DiceBrowserTestWithSyncOptinScreen : public DiceBrowserTest {
- public:
-  DiceBrowserTestWithSyncOptinScreen() {
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/{syncer::kReplaceSyncPromosWithSignInPromos},
-        /*disabled_features=*/{});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Tests that a signed in user gets the history sync optin dialog,
-// after Sync an ENABLE_SYNC response and the user is not syncing
-// history. Accepting the dialog results in enabling the history
-// sync preference.
-IN_PROC_BROWSER_TEST_F(DiceBrowserTestWithSyncOptinScreen,
-                       EnableHistorySyncOptin) {
-  base::HistogramTester histogram_tester;
-  EXPECT_EQ(0, reconcilor_started_count_);
-
-  // Signin from the settings page.
-  signin_metrics::AccessPoint access_point =
-      signin_metrics::AccessPoint::kSettings;
-  browser()->GetFeatures().signin_view_controller()->ShowDiceEnableSyncTab(
-      access_point,
-      signin_metrics::PromoAction::PROMO_ACTION_NEW_ACCOUNT_NO_EXISTING_ACCOUNT,
-      /*email_hint=*/std::string());
-
-  // Receive token.
-  SendRefreshTokenResponse();
-  // Receive ENABLE_SYNC.
-  SendEnableSyncResponse();
-  WaitForSigninSucceeded();
-
-  EXPECT_EQ(GetMainAccountID(), GetIdentityManager()->GetPrimaryAccountId(
-                                    signin::ConsentLevel::kSignin));
-
-  // Disable all user selectable types.
-  auto* sync_service =
-      SyncServiceFactory::GetForProfile(browser()->GetProfile());
-  sync_service->GetUserSettings()->SetSelectedTypes(
-      /*sync_everything=*/false, syncer::UserSelectableTypeSet());
-  ASSERT_FALSE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kHistory));
-  ASSERT_FALSE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kTabs));
-  ASSERT_FALSE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kSavedTabGroups));
-  histogram_tester.ExpectUniqueSample("Signin.SignIn.Completed", access_point,
-                                      1);
-  EXPECT_EQ(1, reconcilor_blocked_count_);
-  WaitForReconcilorUnblockedCount(1);
-  EXPECT_EQ(1, reconcilor_started_count_);
-
-  // Wait until the next modal screen (history sync optin) is present.
-  base::test::RunUntil([&] {
-    return browser()
-        ->GetFeatures()
-        .signin_view_controller()
-        ->ShowsModalDialog();
-  });
-
-  // Dismiss the History Sync Optin UI.
-  EXPECT_TRUE(login_ui_test_utils::ConfirmHistorySyncOptinDialog(browser()));
-  EXPECT_TRUE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kHistory));
-  EXPECT_TRUE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kTabs));
-  EXPECT_TRUE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kSavedTabGroups));
-}
-
-// Regression test for crbug.com/454921096.
-// Tests that if the entry point for a sign in tab is updated to a value
-// that should not offer the history sync optin flow, then the initialized
-// history sync optin flow is aborted.
-IN_PROC_BROWSER_TEST_F(DiceBrowserTestWithSyncOptinScreen,
-                       SkipsHistorySyncScreenOnUnexpectedEntryPoint) {
-  EXPECT_EQ(0, reconcilor_started_count_);
-
-  // Open the sign-in tab from the settings page but do not complete the signin.
-  signin_metrics::AccessPoint access_point =
-      signin_metrics::AccessPoint::kSettings;
-  browser()->GetFeatures().signin_view_controller()->ShowDiceEnableSyncTab(
-      access_point,
-      signin_metrics::PromoAction::PROMO_ACTION_NEW_ACCOUNT_NO_EXISTING_ACCOUNT,
-      /*email_hint=*/std::string());
-
-  // Open the signin tab from the tabs history page (reuses the previous sign
-  // in tab with an updated entry point).
-  access_point = signin_metrics::AccessPoint::kRecentTabs;
-  signin_ui_util::SignInAndEnableHistorySync(browser(), browser()->GetProfile(),
-                                             access_point);
-  // Receive token.
-  SendRefreshTokenResponse();
-
-  // Receive ENABLE_SYNC.
-  SendEnableSyncResponse();
-  WaitForSigninSucceeded();
-
-  EXPECT_EQ(GetMainAccountID(), GetIdentityManager()->GetPrimaryAccountId(
-                                    signin::ConsentLevel::kSignin));
-
-  EXPECT_EQ(1, reconcilor_blocked_count_);
-  WaitForReconcilorUnblockedCount(1);
-  EXPECT_EQ(1, reconcilor_started_count_);
-  auto* sync_service =
-      SyncServiceFactory::GetForProfile(browser()->GetProfile());
-
-  // The history sync screen should not be shown, the history and tabs syncing
-  // is auto-enabled post-signin.
-  base::test::RunUntil([&] {
-    return HistorySyncOptinServiceFactory::GetForProfile(
-               browser()->GetProfile())
-               ->GetHistorySyncOptinHelperForTesting() == nullptr;
-  });
-  EXPECT_TRUE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kHistory));
-  EXPECT_TRUE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kTabs));
-  EXPECT_TRUE(sync_service->GetUserSettings()->GetSelectedTypes().Has(
-      syncer::UserSelectableType::kSavedTabGroups));
 }
 
 class DiceBrowserTestWithExplicitSignin : public DiceBrowserTest {
@@ -2161,11 +2018,6 @@ class DiceManageAccountBrowserTest : public DiceBrowserTest {
             true) {}
 
   void SetUp() override {
-#if BUILDFLAG(IS_WIN)
-    // Shortcut deletion delays tests shutdown on Win-7 and results in time out.
-    // See crbug.com/40686320.
-    AppShortcutManager::SuppressShortcutsForTesting();
-#endif
     DiceBrowserTest::SetUp();
   }
 

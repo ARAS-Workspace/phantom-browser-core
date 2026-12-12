@@ -54,7 +54,6 @@ std::optional<ViewID> GetViewID(
     case ImageType::kMixedScript:
     case ImageType::kProtocolHandlers:
     case ImageType::kMediaStream:
-    case ImageType::kAds:
     case ImageType::kAutomaticDownloads:
     case ImageType::kMidiSysex:
     case ImageType::kSound:
@@ -63,12 +62,6 @@ std::optional<ViewID> GetViewID(
     case ImageType::kSensors:
     case ImageType::kNotifications:
     case ImageType::kStorageAccess:
-#if BUILDFLAG(IS_CHROMEOS)
-    case ImageType::kSmartCard:
-#endif
-#if BUILDFLAG(IS_WIN)
-    case ImageType::kProtectedMediaIdentifier:
-#endif
       return std::nullopt;
   }
   NOTREACHED();

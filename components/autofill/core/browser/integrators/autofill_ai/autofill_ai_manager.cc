@@ -40,7 +40,6 @@
 #include "components/autofill/core/browser/data_manager/autofill_ai/entity_data_manager.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
-#include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #include "components/autofill/core/browser/field_type_utils.h"
 #include "components/autofill/core/browser/form_processing/autofill_ai/determine_attribute_types.h"
 #include "components/autofill/core/browser/form_structure.h"
@@ -53,7 +52,6 @@
 #include "components/autofill/core/browser/integrators/autofill_ai/metrics/autofill_ai_metrics.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/metrics/personal_context_metrics.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
-#include "components/autofill/core/browser/ml_model/autofill_ai/autofill_ai_model_executor.h"
 #include "components/autofill/core/browser/network/autofill_ai/autofill_ai_personal_context_access_manager.h"
 #include "components/autofill/core/browser/network/autofill_ai/wallet_pass_access_manager.h"
 #include "components/autofill/core/browser/permissions/autofill_ai/autofill_ai_permission_utils.h"
@@ -75,7 +73,6 @@
 #include "components/autofill/core/common/signatures.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/consent_auditor/consent_auditor.h"
-#include "components/wallet/core/common/wallet_features.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 
@@ -149,15 +146,6 @@ std::vector<std::string> GetAttributeStrikeKeys(const EntityInstance& entity,
   };
 
   return base::ToVector(entity.type().strike_keys(), value_for_strike_key);
-}
-
-base::flat_set<EntityTypeName> GetSaveEntitiesTypesNames(
-    base::span<const EntityInstance> saved_entities) {
-  base::flat_set<EntityTypeName> entity_types;
-  for (const EntityInstance& entity : saved_entities) {
-    entity_types.insert(entity.type().name());
-  }
-  return entity_types;
 }
 
 EntityInstance GetMergedEntity(
@@ -315,17 +303,6 @@ void AutofillAiManager::OnAutofillAiSuggestionsShown(
   }
   logger_.OnSuggestionsShown(form, field, entities_suggested, ukm_source_id);
 
-  auto it = user_suggestion_interactions_per_form_.Get(form.global_id());
-  // Do not overwrite cases in which a suggestion was previously accepted.
-  if (it == user_suggestion_interactions_per_form_.end() ||
-      !it->second.entity_type_accepted) {
-    user_suggestion_interactions_per_form_.Put(
-        {form.global_id(),
-         {.entity_type_accepted = std::nullopt,
-          .accepted_entity_record_type = std::nullopt,
-          .autofill_ai_field_types = field.Type().GetAutofillAiTypes()}});
-  }
-
   if (std::ranges::contains(shown_suggestions,
                             SuggestionType::kAutofillAiPrivateInferenceNotice,
                             &Suggestion::type)) {
@@ -412,11 +389,6 @@ void AutofillAiManager::OnDidFillSuggestion(
     return;
   }
   entity_manager->RecordEntityUsed(entity.guid(), base::Time::Now());
-  auto it = user_suggestion_interactions_per_form_.Get(form.global_id());
-  if (it != user_suggestion_interactions_per_form_.end()) {
-    it->second.entity_type_accepted = entity.type();
-    it->second.accepted_entity_record_type = entity.record_type();
-  }
 }
 
 void AutofillAiManager::OnEditedAutofilledField(const FormStructure& form,
@@ -482,26 +454,7 @@ bool AutofillAiManager::OnFormSubmitted(const FormStructure& form,
   //    entity. If the user has Wallet enabled and the resulting entity is not a
   //    duplicate of data saved in Wallet, a save prompt to Wallet is shown. On
   //    acceptance, the local entity is removed.
-  const bool form_imported = MaybeImportForm(form, ukm_source_id);
-  auto it = user_suggestion_interactions_per_form_.Get(form.global_id());
-  if (it != user_suggestion_interactions_per_form_.end()) {
-    const EntityDataManager* entity_manager = client_->GetEntityDataManager();
-    if (!entity_manager) {
-      LOG_AF(GetCurrentLogManager())
-          << LoggingScope::kAutofillAi << LogMessage::kAutofillAi
-          << "Entity data manager is not available";
-      return form_imported;
-    }
-    if (it->second.entity_type_accepted &&
-        it->second.accepted_entity_record_type ==
-            EntityInstance::RecordType::kPersonalContext) {
-      client_->TriggerAutofillAiFillingJourneySurvey(
-          /*suggestion_accepted=*/true, it->second.entity_type_accepted.value(),
-          GetSaveEntitiesTypesNames(entity_manager->GetEntityInstances()),
-          it->second.autofill_ai_field_types);
-    }
-  }
-  return form_imported;
+  return MaybeImportForm(form, ukm_source_id);
 }
 
 bool AutofillAiManager::MaybeImportForm(const FormStructure& form,
@@ -594,17 +547,6 @@ void AutofillAiManager::HandlePromptResult(
       case AutofillClient::AutofillAiImportPromptType::kSave:
       case AutofillClient::AutofillAiImportPromptType::kMigrate: {
         consent_auditor::ConsentAuditor::SessionId session_id;
-        // When the feature flag is disabled, `SaveWalletEntityInstance()`
-        // doesn't require a valid `session_id`.
-        if (base::FeatureList::IsEnabled(
-                wallet::features::kWalletApiPrivatePassesConsent)) {
-          CHECK(ui_context.accepted_consent_string_id.has_value());
-          CHECK(ui_context.accept_button_string_id.has_value());
-          session_id = RecordWalletPrivatePassConsent(
-              ui_context.accepted_consent_string_id.value(),
-              ui_context.accept_button_string_id.value(),
-              *client_->GetConsentAuditor(), *client_->GetIdentityManager());
-        }
         wallet_manager->SaveWalletEntityInstance(entity, session_id,
                                                  std::move(callback));
         break;

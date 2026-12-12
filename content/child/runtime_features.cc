@@ -27,7 +27,6 @@
 #include "content/public/common/content_switches.h"
 #include "device/base/features.h"
 #include "device/fido/public/features.h"
-#include "device/gamepad/public/cpp/gamepad_features.h"
 #include "device/vr/buildflags/buildflags.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/config/gpu_switches.h"
@@ -36,7 +35,6 @@
 #include "net/base/features.h"
 #include "services/device/public/cpp/device_features.h"
 #include "services/network/public/cpp/features.h"
-#include "services/webnn/public/mojom/features.mojom-features.h"
 #include "third_party/blink/public/common/buildflags.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -50,11 +48,6 @@
 #include "ui/gl/gl_switches.h"
 #include "ui/native_theme/features/native_theme_features.h"
 #include "ui/native_theme/native_theme.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#include "base/android/device_info.h"
-#endif
 
 #if BUILDFLAG(ENABLE_VR)
 #include "device/vr/public/cpp/features.h"
@@ -161,11 +154,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            raw_ref(features::kFedCmNavigationInterception), kDefault},
           {wf::EnableFedCmNavigationInterception,
            raw_ref(features::kFedCmEmbedderInitiatedLogin), kDefault},
-          {wf::EnableGamepadMultitouch,
-           raw_ref(features::kEnableGamepadMultitouch)},
-          {wf::EnableGamepadRawInputChangeEvent,
-           raw_ref(features::kGamepadRawInputChangeEvent),
-           kSetOnlyIfOverridden},
           {wf::EnableFencedFrames,
            raw_ref(features::kPrivacySandboxAdsAPIsOverride),
            kSetOnlyIfOverridden},
@@ -176,21 +164,8 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            raw_ref(features::kFractionalScrollOffsets)},
           {wf::EnableSensorExtraClasses,
            raw_ref(features::kGenericSensorExtraClasses)},
-#if BUILDFLAG(IS_ANDROID)
-          {wf::EnableGetDisplayMedia,
-           raw_ref(features::kUserMediaScreenCapturing)},
-          {wf::EnableRegionCapture,
-           raw_ref(features::kUserMediaScreenCapturing)},
-          {wf::EnableElementCapture,
-           raw_ref(features::kUserMediaScreenCapturing)},
-
-#endif
-          {wf::EnableInstalledApp, raw_ref(features::kInstalledApp)},
           {wf::EnableIntegrityPolicyScript,
            raw_ref(network::features::kIntegrityPolicyScript)},
-#if BUILDFLAG(IS_CHROMEOS)
-          {wf::EnableLockedMode, raw_ref(blink::features::kLockedMode)},
-#endif
           {wf::EnableMediaEngagementBypassAutoplayPolicies,
            raw_ref(media::kMediaEngagementBypassAutoplayPolicies)},
           {wf::EnablePaymentApp, raw_ref(features::kServiceWorkerPaymentApps)},
@@ -203,9 +178,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
           {wf::EnableSendBeaconThrowForBlobWithNonSimpleType,
            raw_ref(features::kSendBeaconThrowForBlobWithNonSimpleType)},
           {wf::EnableSharedArrayBuffer, raw_ref(features::kSharedArrayBuffer)},
-#if BUILDFLAG(IS_ANDROID)
-          {wf::EnableSmartZoom, raw_ref(features::kSmartZoom)},
-#endif
           {wf::EnableTouchDragAndDrop, raw_ref(features::kTouchDragAndDrop)},
           {wf::EnableTouchDragAndContextMenu,
            raw_ref(features::kTouchDragAndContextMenu)},
@@ -213,24 +185,10 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            raw_ref(device::kWebAuthnAmbientSignin)},
           {wf::EnableWebAuthenticationCrossDeviceFallbackUrl,
            raw_ref(device::kWebAuthnCrossDeviceFallbackUrl)},
-          {wf::EnableWebBluetooth, raw_ref(features::kWebBluetooth),
-           kSetOnlyIfOverridden},
-          {wf::EnableWebBluetoothGetDevices,
-           raw_ref(features::kWebBluetoothNewPermissionsBackend),
-           kSetOnlyIfOverridden},
-          {wf::EnableWebBluetoothWatchAdvertisements,
-           raw_ref(features::kWebBluetoothNewPermissionsBackend),
-           kSetOnlyIfOverridden},
-          {wf::EnableWebIdentityDigitalCredentials,
-           raw_ref(features::kWebIdentityDigitalCredentials), kDefault},
-          {wf::EnableWebIdentityDigitalCredentialsCreation,
-           raw_ref(features::kWebIdentityDigitalCredentialsCreation),
-           kSetOnlyIfOverridden},
           {wf::EnableWebOTP, raw_ref(features::kWebOTP), kSetOnlyIfOverridden},
           {wf::EnableWebOTPAssertionFeaturePolicy,
            raw_ref(features::kWebOTPAssertionFeaturePolicy),
            kSetOnlyIfOverridden},
-          {wf::EnableWebUSB, raw_ref(features::kWebUsb)},
           {wf::EnableWebXR, raw_ref(features::kWebXr)},
 #if BUILDFLAG(ENABLE_VR)
           {wf::EnableWebXRFrontFacing,
@@ -254,10 +212,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
   for (const auto& mapping : blinkFeatureToBaseFeatureMapping) {
     SetRuntimeFeatureFromChromiumFeature(
         *mapping.chromium_feature, mapping.option, mapping.feature_enabler);
-  }
-
-  if (features::IsPushSubscriptionChangeEventEnabled()) {
-    wf::EnablePushMessagingSubscriptionChange(true);
   }
 
   // TODO(crbug.com/40571563): Cleanup the inconsistency between custom WRF
@@ -285,10 +239,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
                content_settings::features::kApproximateGeolocationPermission)},
           {"AndroidDownloadableFontsMatching",
            raw_ref(features::kAndroidDownloadableFontsMatching)},
-#if BUILDFLAG(IS_ANDROID)
-          {"CCTNewRFMPushBehavior",
-           raw_ref(blink::features::kCCTNewRFMPushBehavior)},
-#endif
           {"CompressionDictionaryTransport",
            raw_ref(network::features::kCompressionDictionaryTransport)},
           {"CookieStoreAPIMaxAge",
@@ -300,25 +250,15 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
           {"FencedFramesLocalUnpartitionedDataAccess",
            raw_ref(blink::features::kFencedFramesLocalUnpartitionedDataAccess)},
 
-#if BUILDFLAG(IS_WIN)
-          {"FontDataServiceForCSSLocalFonts",
-           raw_ref(features::kFontDataServiceForCSSLocalFonts)},
-#endif
           {"HstsTopLevelNavigationsOnly",
            raw_ref(net::features::kHstsTopLevelNavigationsOnly)},
           {"KeyboardAccessibleTooltip",
            raw_ref(features::kKeyboardAccessibleTooltip)},
-          {"MachineLearningNeuralNetwork",
-           raw_ref(webnn::mojom::features::kWebMachineLearningNeuralNetwork),
-           kSetOnlyIfOverridden},
           {"OriginIsolationHeader", raw_ref(features::kOriginIsolationHeader)},
           {"ReduceAcceptLanguage",
            raw_ref(network::features::kReduceAcceptLanguage)},
           {"RelatedWebsitePartitionAPI",
            raw_ref(net::features::kRelatedWebsitePartitionAPI)},
-          {"SerialPortConnected", raw_ref(features::kSerialPortConnected)},
-          {"WebSerialWorldIsolatedCache",
-           raw_ref(features::kWebSerialWorldIsolatedCache)},
           {"TopicsAPI", raw_ref(network::features::kBrowsingTopics)},
           {"TouchTextEditingRedesign",
            raw_ref(features::kTouchTextEditingRedesign)},
@@ -326,10 +266,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            raw_ref(features::kTrustedTypesFromLiteral)},
           {"MediaStreamTrackTransfer",
            raw_ref(features::kMediaStreamTrackTransfer)},
-          {"ExperimentalMachineLearningNeuralNetwork",
-           raw_ref(webnn::mojom::features::
-                       kExperimentalWebMachineLearningNeuralNetwork),
-           kSetOnlyIfOverridden},
           {"RequestStorageAccessFor",
            raw_ref(content_settings::features::
                        kStorageAccessAPIRelatedWebsiteSets)},
@@ -380,13 +316,6 @@ void SetRuntimeFeaturesFromCommandLine(const base::CommandLine& command_line) {
        switches::kEnableNetworkInformationDownlinkMax, true},
       {wrf::EnableNotifications, switches::kDisableNotifications, false},
       {wrf::EnablePreciseMemoryInfo, switches::kEnablePreciseMemoryInfo, true},
-      // Chrome's Push Messaging implementation relies on Web Notifications.
-      {wrf::EnablePushMessaging, switches::kDisableNotifications, false},
-      {wrf::EnableScriptedSpeechRecognition, switches::kDisableSpeechAPI,
-       false},
-      {wrf::EnableScriptedSpeechSynthesis, switches::kDisableSpeechAPI, false},
-      {wrf::EnableScriptedSpeechSynthesis, switches::kDisableSpeechSynthesisAPI,
-       false},
       {wrf::EnableSharedWorker, switches::kDisableSharedWorkers, false},
       {wrf::EnableStandardizedBrowserZoom,
        blink::switches::kDisableStandardizedBrowserZoom, false},
@@ -404,9 +333,6 @@ void SetRuntimeFeaturesFromCommandLine(const base::CommandLine& command_line) {
        true},
       {wrf::EnableWebAudioBypassOutputBufferingOptOut,
        blink::switches::kWebAudioBypassOutputBufferingOptOut, true},
-#if BUILDFLAG(IS_ANDROID)
-      {wrf::EnableMediaSession, switches::kDisableMediaSessionAPI, false},
-#endif
   };
 
   for (const auto& mapping : switchToFeatureMapping) {
@@ -443,29 +369,11 @@ void SetCustomizedRuntimeFeaturesFromCombinedArgs(
   // CAUTION: Only add custom enabling logic here if it cannot
   // be covered by the other functions.
 
-#if BUILDFLAG(IS_ANDROID)
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_P) {
-    WebRuntimeFeatures::EnableDisplayCutoutAPI(false);
-  }
-#endif
-
   // These checks are custom wrappers around base::FeatureList::IsEnabled
   // They're moved here to distinguish them from actual base checks
   WebRuntimeFeatures::EnableOverlayScrollbars(
       ui::NativeTheme::GetInstanceForWeb()->use_overlay_scrollbar());
   WebRuntimeFeatures::EnableFluentScrollbars(ui::IsFluentScrollbarEnabled());
-#if BUILDFLAG(IS_ANDROID)
-  WebRuntimeFeatures::EnableAudioOutputDevices(
-      base::FeatureList::IsEnabled(features::kAAudioPerStreamDeviceSelection) &&
-      base::android::device_info::is_desktop());
-  WebRuntimeFeatures::EnableDesktopAndroidScrollbars(
-      command_line.HasSwitch(
-          blink::switches::kEnableDesktopAndroidScrollbars) &&
-      // This feature is not ready for non-desktop devices. See
-      // crbug.com/522529331.
-      base::android::device_info::is_desktop());
-#endif
 
   // TODO(rodneyding): This is a rare case for a stable feature
   // Need to investigate more to determine whether to refactor it.

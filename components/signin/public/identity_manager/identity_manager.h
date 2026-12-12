@@ -16,7 +16,6 @@
 #include "base/scoped_observation.h"
 #include "base/scoped_observation_traits.h"
 #include "build/build_config.h"
-#include "components/account_manager_core/account.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/signin/internal/identity_manager/primary_account_manager.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
@@ -35,18 +34,6 @@
 #include "components/signin/public/base/binding_key_registration_token_result.h"
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#include "base/containers/flat_map.h"
-#include "base/time/time.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-namespace account_manager {
-class AccountManagerFacade;
-}
-#endif
-
 namespace network {
 class SharedURLLoaderFactory;
 class TestURLLoaderFactory;
@@ -57,7 +44,6 @@ class PrefRegistrySimple;
 class AccountFetcherService;
 class AccountTrackerService;
 class GaiaCookieManagerService;
-class NewTabPageUI;
 
 namespace signin {
 
@@ -167,19 +153,6 @@ class IdentityManager : public KeyedService,
     // Called after removing an account info.
     virtual void OnExtendedAccountInfoRemoved(const AccountInfo& info) {}
 
-#if BUILDFLAG(IS_IOS)
-    // Called after the list of accounts in `GetAccountsOnDevice` changes.
-    virtual void OnAccountsOnDeviceChanged() {}
-    // Called once the batch of primary account changes ended.
-    // This method is also called for each single primary account event, when
-    // there is no batch.
-    // UI code should prefer this event instead of `OnPrimaryAccountChanged()`,
-    // to avoid UI glitches when the user wants to switch from one primary
-    // account to another (by showing sign-out temporary state).
-    // See `StartBatchOfPrimaryAccountChanges()`.
-    virtual void OnEndBatchOfPrimaryAccountChanges() {}
-#endif  // BUILDFLAG(IS_IOS)
-
     // Called on Shutdown(), for observers that aren't KeyedServices to remove
     // their observers.
     virtual void OnIdentityManagerShutdown(IdentityManager* identity_manager) {}
@@ -188,21 +161,6 @@ class IdentityManager : public KeyedService,
   // Methods to register or remove observers.
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
-
-#if BUILDFLAG(IS_IOS)
-  // Whether a batch of primary account changes is in progress. See
-  // `OnEndBatchOfPrimaryAccountChanges()`.
-  bool IsBatchOfPrimaryAccountChangesInProgress();
-
-  // Starts a batch of primary account changes by setting
-  // `batch_of_primary_account_changes_in_progress_` to `true`. As long as the
-  // batch is running, `OnEndBatchOfPrimaryAccountChanges()` are not sent when
-  // `OnPrimaryAccountChanged()` occurs.
-  // The batch needs to be used when the primary account is switched from one
-  // account to another.
-  // See `OnEndBatchOfPrimaryAccountChanges()`.
-  base::ScopedClosureRunner StartBatchOfPrimaryAccountChanges();
-#endif  // BUILDFLAG(IS_IOS)
 
   // Provides access to the core information of the user's primary account.
   // The primary account may or may not be blessed with the sync consent.
@@ -298,11 +256,6 @@ class IdentityManager : public KeyedService,
   // Returns true if a refresh token exists for |account_id|.
   bool HasAccountWithRefreshToken(const CoreAccountId& account_id) const;
 
-#if BUILDFLAG(IS_IOS)
-  bool HasAccountWithRefreshTokenOnDevice(
-      const CoreAccountId& account_id) const;
-#endif
-
   // Returns true if all refresh tokens have been loaded from disk.
   bool AreRefreshTokensLoaded() const;
 
@@ -380,8 +333,9 @@ class IdentityManager : public KeyedService,
   // Provides the information of all accounts that are present in the Gaia
   // cookie in the cookie jar, ordered by their order in the cookie.
   //
-  // When `switches::kAvoidAutoTriggerListAccountsOnStale` is enabled, this
-  // method will not trigger an update even if the accounts are stale.
+  // When `switches::kAvoidAutoTriggerListAccountsOnStale` is enabled or when
+  // `InitParameters::avoid_list_accounts_requests` is set, this method will
+  // not trigger an update even if the accounts are stale.
   AccountsInCookieJarInfo GetAccountsInCookieJar() const;
 
   // Returns the accounts in the cookie jar without triggering an internal
@@ -413,13 +367,6 @@ class IdentityManager : public KeyedService,
   // Returns pointer to the object used to seed accounts information from the
   // device-level accounts. May be null if the system has no such notion.
   DeviceAccountsSynchronizer* GetDeviceAccountsSynchronizer();
-
-#if BUILDFLAG(IS_IOS)
-  // Gets all accounts on the device, including the ones from other profiles, in
-  // the order provided by the system (usually the order in which the accounts
-  // were added).
-  [[nodiscard]] std::vector<AccountInfo> GetAccountsOnDevice() const;
-#endif
 
   // Overrides the value of the given account capability for the account.
   // Passing `std::nullopt` clears the override.
@@ -493,10 +440,10 @@ class IdentityManager : public KeyedService,
     std::unique_ptr<DeviceAccountsSynchronizer> device_accounts_synchronizer;
     std::unique_ptr<DiagnosticsProvider> diagnostics_provider;
     raw_ptr<SigninClient> signin_client = nullptr;
-#if BUILDFLAG(IS_CHROMEOS)
-    raw_ptr<account_manager::AccountManagerFacade, DanglingUntriaged>
-        account_manager_facade = nullptr;
-#endif
+    // When true, GetAccountsInCookieJar() returns the cached accounts, and
+    // OnNetworkInitialized() does not request /ListAccounts or install the
+    // Gaia cookie listener.
+    bool avoid_list_accounts_requests = false;
 
     InitParameters();
     InitParameters(InitParameters&&);
@@ -543,50 +490,6 @@ class IdentityManager : public KeyedService,
   // if a new account is not then added, and it is OK to not call this even if a
   // new account is later added.
   void PrepareForAddingNewAccount();
-
-#if BUILDFLAG(IS_ANDROID)
-  // Get the reference on the java IdentityManager.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject() const;
-
-  // Get the reference on the java IdentityManager.
-  static IdentityManager* FromJavaObject(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_identity_manager);
-
-  // Provide the reference on the java IdentityMutator.
-  base::android::ScopedJavaLocalRef<jobject> GetIdentityMutatorJavaObject();
-
-  // This method refreshes the AccountInfo associated with |account_id| when
-  // the existing account info is stale. Otherwise it's a no-op.
-  // This method triggers an OnExtendedAccountInfoUpdated() callback if the
-  // info was successfully fetched.
-  void RefreshAccountInfoIfStale(const CoreAccountId& account_id);
-
-  // Overloads for calls from java:
-  bool HasPrimaryAccount(JNIEnv* env) const;
-
-  base::android::ScopedJavaLocalRef<jobject> GetPrimaryAccountInfo(
-      JNIEnv* env) const;
-
-  base::android::ScopedJavaLocalRef<jobject> GetPrimaryAccountId(
-      JNIEnv* env) const;
-
-  base::android::ScopedJavaLocalRef<jobject> FindExtendedAccountInfoByAccountId(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_account_id) const;
-
-  base::android::ScopedJavaLocalRef<jobject>
-  FindExtendedAccountInfoByEmailAddress(
-      JNIEnv* env,
-      const base::android::JavaRef<jstring>& j_email) const;
-
-  // Refreshes all accounts with refresh tokens if they are stale. See
-  // RefreshAccountInfoIfStale(const CoreAccountId&).
-  void RefreshAccountInfoIfStale(JNIEnv* env);
-
-  // Returns true if the browser allows the primary account to be cleared.
-  bool IsClearPrimaryAccountAllowed(JNIEnv* env) const;
-#endif
 
   // Returns a weak pointer of this.
   base::WeakPtr<IdentityManager> GetWeakPtr();
@@ -653,11 +556,6 @@ class IdentityManager : public KeyedService,
       const std::string& locale,
       const std::string& picture_url);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  friend account_manager::AccountManagerFacade* GetAccountManagerFacade(
-      IdentityManager* identity_manager);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   // Temporary access to getters (e.g. GetTokenService()).
   // TODO(crbug.com/40619310): Remove this friendship by
   // extending identity_test_utils.h as needed.
@@ -712,11 +610,6 @@ class IdentityManager : public KeyedService,
   FRIEND_TEST_ALL_PREFIXES(IdentityManagerTest, FindExtendedPrimaryAccountInfo);
   FRIEND_TEST_ALL_PREFIXES(IdentityManagerTest, BatchOfPrimaryAccountChanges);
 
-  // Both classes only call FindExtendedPrimaryAccountInfo().
-  // TODO(crbug.com/40183609): Delete once the private calls have been
-  // removed.
-  friend class ::NewTabPageUI;
-
   // Returns the extended account info for the primary account. This function
   // does not require tokens to be loaded.
   // Do not add more external callers, as account info is generally not
@@ -730,9 +623,6 @@ class IdentityManager : public KeyedService,
   AccountTrackerService* GetAccountTrackerService() const;
   AccountFetcherService* GetAccountFetcherService() const;
   GaiaCookieManagerService* GetGaiaCookieManagerService() const;
-#if BUILDFLAG(IS_CHROMEOS)
-  account_manager::AccountManagerFacade* GetAccountManagerFacade() const;
-#endif
 
   // Populates and returns an AccountInfo object corresponding to |account_id|,
   // which must be an account with a refresh token.
@@ -752,10 +642,6 @@ class IdentityManager : public KeyedService,
                           const GoogleServiceAuthError& auth_error,
                           signin_metrics::SourceForRefreshTokenOperation
                               token_operation_source) override;
-#if BUILDFLAG(IS_IOS)
-  void OnAccountsOnDeviceChanged() override;
-  void OnAccountOnDeviceUpdated(const AccountInfo& account_info) override;
-#endif
 
   // GaiaCookieManagerService callbacks:
   void OnGaiaAccountsInCookieUpdated(
@@ -786,16 +672,6 @@ class IdentityManager : public KeyedService,
   void OnAccountUpdated(const AccountInfo& info);
   void OnAccountRemoved(const AccountInfo& info);
 
-#if BUILDFLAG(IS_IOS)
-  // Starts and stops the account switching. Those method can only be called by
-  // `StartBatchOfPrimaryAccountChanges()`. Only one account switching can be
-  // started at the same time.
-  void BatchOfPrimaryAccountChangesDone();
-  // Triggers `OnEndBatchOfPrimaryAccountChanges()` events. A batch of primary
-  // account changes should not be in progress when calling this method.
-  void FireOnEndBatchOfPrimaryAccountChanges();
-#endif  // BUILDFLAG(IS_IOS)
-
   // Backing signin classes.
   std::unique_ptr<AccountTrackerService> account_tracker_service_;
   std::unique_ptr<ProfileOAuth2TokenService> token_service_;
@@ -803,10 +679,9 @@ class IdentityManager : public KeyedService,
   std::unique_ptr<PrimaryAccountManager> primary_account_manager_;
   std::unique_ptr<AccountFetcherService> account_fetcher_service_;
   const raw_ptr<SigninClient> signin_client_;
-#if BUILDFLAG(IS_CHROMEOS)
-  const raw_ptr<account_manager::AccountManagerFacade, DanglingUntriaged>
-      account_manager_facade_;
-#endif
+
+  // See `InitParameters::avoid_list_accounts_requests`.
+  const bool avoid_list_accounts_requests_;
 
   std::unique_ptr<IdentityMutator> identity_mutator_;
 
@@ -833,15 +708,6 @@ class IdentityManager : public KeyedService,
   base::ObserverList<DiagnosticsObserver, true>::Unchecked
       diagnostics_observation_list_;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Java-side IdentityManager object.
-  base::android::ScopedJavaGlobalRef<jobject> java_identity_manager_;
-#endif
-#if BUILDFLAG(IS_IOS)
-  // `true` if there is an account switching back in progress.
-  // See `StartBatchOfPrimaryAccountChanges()`.
-  bool batch_of_primary_account_changes_in_progress_ = false;
-#endif  // BUILDFLAG(IS_IOS)
   base::WeakPtrFactory<IdentityManager> weak_pointer_factory_;
 };
 
@@ -865,23 +731,5 @@ struct ScopedObservationTraits<signin::IdentityManager,
 };
 
 }  // namespace base
-
-#if BUILDFLAG(IS_ANDROID)
-namespace jni_zero {
-template <>
-inline signin::IdentityManager* FromJniType<signin::IdentityManager*>(
-    JNIEnv* env,
-    const JavaRef<jobject>& j_identity_manager) {
-  return signin::IdentityManager::FromJavaObject(env, j_identity_manager);
-}
-
-template <>
-inline ScopedJavaLocalRef<jobject> ToJniType(
-    JNIEnv* env,
-    signin::IdentityManager* identity_manager) {
-  return identity_manager ? identity_manager->GetJavaObject() : nullptr;
-}
-}  // namespace jni_zero
-#endif
 
 #endif  // COMPONENTS_SIGNIN_PUBLIC_IDENTITY_MANAGER_IDENTITY_MANAGER_H_

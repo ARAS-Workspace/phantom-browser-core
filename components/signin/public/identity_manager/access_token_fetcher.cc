@@ -13,7 +13,6 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/access_token_restriction.h"
-#include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
@@ -124,13 +123,9 @@ void AccessTokenFetcher::VerifyScopeAccess() {
       primary_account_manager_->HasPrimaryAccount(ConsentLevel::kSignin);
 
   // A consumer is allowed to access the requested scopes if EVERY scope is
-  // either allowlisted for this consumer, unrestricted, or satisfies the
-  // sign-in requirements. A mix of allowlisted and unrestricted scopes is
-  // allowed, but any forbidden scope will trigger a CHECK or NOTREACHED.
+  // either unrestricted or satisfies the sign-in requirements. Any forbidden
+  // scope will trigger a CHECK or NOTREACHED.
   for (const std::string& scope : scopes_) {
-    if (IsConsumerAllowlistedForScope(oauth_consumer_id_, scope)) {
-      continue;
-    }
     OAuth2ScopeRestriction restriction = GetOAuth2ScopeRestriction(scope);
     switch (restriction) {
       case OAuth2ScopeRestriction::kNoRestriction:
@@ -166,10 +161,6 @@ bool AccessTokenFetcher::IsRefreshTokenAvailable() const {
   switch (token_source_) {
     case Source::kProfile:
       return token_service_->RefreshTokenIsAvailable(account_id_);
-#if BUILDFLAG(IS_IOS)
-    case Source::kDevice:
-      return token_service_->RefreshTokenIsAvailableOnDevice(account_id_);
-#endif
   }
 }
 
@@ -200,14 +191,6 @@ void AccessTokenFetcher::StartAccessTokenRequest() {
       access_token_request_ =
           token_service_->StartRequest(account_id_, scopes_, this);
       return;
-#if BUILDFLAG(IS_IOS)
-    case Source::kDevice:
-      token_service_->GetRefreshTokenFromDevice(
-          account_id_, scopes_,
-          base::BindOnce(&AccessTokenFetcher::RunCallbackAndMaybeDie,
-                         base::Unretained(this)));
-      return;
-#endif
   }
 }
 

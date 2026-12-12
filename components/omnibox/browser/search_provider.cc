@@ -35,7 +35,6 @@
 #include "components/history/core/browser/in_memory_database.h"
 #include "components/history/core/browser/keyword_search_term.h"
 #include "components/history/core/browser/keyword_search_term_util.h"
-#include "components/lens/lens_features.h"
 #include "components/omnibox/browser/autocomplete_enums.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
@@ -72,9 +71,7 @@
 #include "url/url_constants.h"
 #include "url/url_util.h"
 
-#if !BUILDFLAG(IS_IOS)
 #include "components/omnibox/browser/geolocation_header_service.h"
-#endif
 
 using metrics::OmniboxEventProto;
 
@@ -104,23 +101,6 @@ bool HasMultipleWords(const std::u16string& text) {
 }
 
 bool ShouldOnlyShowVerbatimMatches(const AutocompleteInput& input) {
-#if BUILDFLAG(IS_IOS)
-  const bool has_lens_inputs_in_composebox =
-      omnibox::IsComposebox(input.current_page_classification()) &&
-      input.lens_overlay_suggest_inputs().has_value() &&
-      !base::FeatureList::IsEnabled(omnibox::kComposeboxAttachmentsTypedState);
-  const bool is_image_gen_mode =
-      input.input_state().active_tool ==
-          omnibox::ToolMode::TOOL_MODE_IMAGE_GEN_UPLOAD ||
-      input.input_state().active_tool == omnibox::ToolMode::TOOL_MODE_IMAGE_GEN;
-
-  // When contextual typed state suggestions are disabled for composebox, or
-  // when in image generation mode, do not query suggest and only show
-  // verbatim matches.
-  if (has_lens_inputs_in_composebox || is_image_gen_mode) {
-    return true;
-  }
-#endif
   // Nano banana and deep search typed suggestions should be disabled.
   const bool in_tool_mode = input.input_state().active_tool !=
                             omnibox::ToolMode::TOOL_MODE_UNSPECIFIED;
@@ -269,11 +249,9 @@ void SearchProvider::Start(const AutocompleteInput& input,
     return;
   }
 
-#if !BUILDFLAG(IS_IOS)
   if (auto* geo_service = client()->GetGeolocationHeaderService()) {
     geo_service->PrimeLocation();
   }
-#endif
 
   // At this point, we could exit early if the input is on-focus or empty,
   // because offering suggestions in those scenarios is handled by
@@ -298,13 +276,6 @@ void SearchProvider::Start(const AutocompleteInput& input,
   // Ablate composebox warmup requests if the flag is enabled. Composebox does
   // not show any personalized requests and therefore warmup requests don't
   // add benefit.
-  if (omnibox::IsComposebox(input.current_page_classification()) &&
-      input.IsZeroSuggest() &&
-      base::FeatureList::IsEnabled(omnibox::kDisableComposeboxWarmupRequests)) {
-    Stop(AutocompleteStopReason::kClobbered);
-    return;
-  }
-
   keyword_input_ = input;
   const TemplateURL* keyword_provider =
       AutocompleteInput::GetSubstitutingTemplateURLForInput(model,
@@ -775,11 +746,6 @@ void SearchProvider::StartOrStopSuggestQuery(bool minimal_changes) {
   // Since there is currently no contextual search suggest or typed AI mode
   // suggest, lens contextual searchboxes and the composebox, shouldn't query
   // suggest and only the verbatim matches should be shown.
-  if (input_.current_page_classification() ==
-          OmniboxEventProto::CONTEXTUAL_SEARCHBOX &&
-      !lens::features::ShowContextualSearchboxSearchSuggest()) {
-    return;
-  }
   // Make sure the current query can be sent to at least one suggest service.
   // Don't send potentially private data to the default search provider. It's
   // okay to send potentially private data to a keyword suggest server, if any.
@@ -965,8 +931,6 @@ std::unique_ptr<network::SimpleURLLoader> SearchProvider::CreateSuggestLoader(
     search_term_args.prefetch_query_type =
         base::NumberToString(prefetch_data_.query_type);
   }
-  search_term_args.lens_overlay_suggest_inputs =
-      input.lens_overlay_suggest_inputs();
   search_term_args.input_state = input.input_state();
   search_term_args.previous_query = input.previous_query();
   search_term_args.suggest_inventory = input.suggest_inventory();
@@ -1153,7 +1117,6 @@ void SearchProvider::ConvertResultsToAutocompleteMatches() {
   // answers after the first.
   RemoveExtraAnswers(&matches);
 
-#if !BUILDFLAG(IS_IOS)
   // Only allow adding a location signaling suggestion on non-iOS, when the
   // feature is enabled, and the `GeolocationHeaderService` has a cached
   // location.
@@ -1161,7 +1124,6 @@ void SearchProvider::ConvertResultsToAutocompleteMatches() {
       base::FeatureList::IsEnabled(omnibox::kInlineLocationSignaling) &&
       client()->GetGeolocationHeaderService() &&
       client()->GetGeolocationHeaderService()->HasCachedLocation();
-#endif
 
   matches_.clear();
   size_t num_suggestions = 0;
@@ -1189,7 +1151,6 @@ void SearchProvider::ConvertResultsToAutocompleteMatches() {
 
     matches_.push_back(std::move(*i));
 
-#if !BUILDFLAG(IS_IOS)
     // If this is the first `SUBTYPE_LOCATION_SUGGEST_TRIGGER` and there is
     // room, create a duplicate location signaling suggestion.
     if (can_add_location_signaling_suggestion &&
@@ -1206,7 +1167,6 @@ void SearchProvider::ConvertResultsToAutocompleteMatches() {
         ++num_suggestions;
       }
     }
-#endif
   }
 }
 
@@ -1372,7 +1332,7 @@ SearchProvider::ScoreHistoryResultsHelper(
       scored_results.front().relevance() >= 1200) {
     AutocompleteMatch match;
     client()->Classify(scored_results.front().suggestion(), false, false,
-                       input_.current_page_classification(), &match, nullptr);
+                       input_.current_page_classification(), &match);
     // Demote this match that would normally be interpreted as a URL to have
     // the highest score a previously-issued search query could have when
     // scoring with the non-aggressive method.  A consequence of demoting
@@ -1699,7 +1659,6 @@ void SearchProvider::PrefetchImages(SearchSuggestionParser::Results* results) {
     client()->PrefetchImage(url);
 }
 
-#if !BUILDFLAG(IS_IOS)
 std::unique_ptr<AutocompleteMatch> SearchProvider::CreateLocationSignalingMatch(
     const AutocompleteMatch& match) {
   auto* geo_service = client()->GetGeolocationHeaderService();
@@ -1752,4 +1711,3 @@ std::unique_ptr<AutocompleteMatch> SearchProvider::CreateLocationSignalingMatch(
 
   return std::make_unique<AutocompleteMatch>(std::move(signaling_match));
 }
-#endif

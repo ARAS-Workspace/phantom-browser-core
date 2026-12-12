@@ -11,7 +11,7 @@
 #include "base/test/mock_callback.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/prefs/testing_pref_service.h"
@@ -25,7 +25,6 @@ namespace {
 using testing::DoAll;
 
 using QuietUiReason = PrefBasedQuietPermissionUiSelector::QuietUiReason;
-using WarningReason = PrefBasedQuietPermissionUiSelector::WarningReason;
 using Decision = PrefBasedQuietPermissionUiSelector::Decision;
 
 ACTION_P(QuitMessageLoop, loop) {
@@ -97,6 +96,5 @@ TEST_F(PrefBasedQuietPermissionUiSelectorTest, FeatureAndPrefCombinations) {
 
     // Check expectations.
     EXPECT_EQ(test_case.expected_reason, actual_decision.quiet_ui_reason);
-    EXPECT_EQ(Decision::ShowNoWarning(), actual_decision.warning_reason);
   }
 }

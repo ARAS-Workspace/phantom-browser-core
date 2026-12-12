@@ -294,13 +294,6 @@ bool operator==(const PreconnectPrediction& lhs,
          lhs.requests == rhs.requests;
 }
 
-bool operator==(const OptimizationGuidePrediction& lhs,
-                const OptimizationGuidePrediction& rhs) {
-  return lhs.decision == rhs.decision &&
-         lhs.preconnect_prediction == rhs.preconnect_prediction &&
-         lhs.predicted_subresources == rhs.predicted_subresources;
-}
-
 }  // namespace predictors
 
 namespace blink {

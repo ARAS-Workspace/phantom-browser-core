@@ -21,7 +21,6 @@
 #include "components/bookmarks/common/bookmark_constants.h"
 #include "components/bookmarks/common/bookmark_features.h"
 #include "components/browser_sync/browser_sync_switches.h"
-#include "components/password_manager/core/browser/password_manager_constants.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/gaia_id_hash.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -37,7 +36,6 @@
 
 namespace browser_sync {
 
-#if !BUILDFLAG(IS_IOS)
 namespace {
 
 // These values are persisted to logs. Entries should not be renumbered and
@@ -90,7 +88,6 @@ enum class SyncToSigninMigrationExecutionMode {
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/sync/enums.xml:SyncToSigninMigrationExecutionMode)
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
 // LINT.IfChange(SyncSetupIncompleteMigrationDecision)
@@ -103,7 +100,6 @@ enum class SyncSetupIncompleteMigrationDecision {
   kMaxValue = kDontMigrateFlagDisabled
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/sync/enums.xml:SyncSetupIncompleteMigrationDecision)
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // See docs of the kFirstTimeTriedToMigrateSyncFeaturePausedToSignin pref.
 void SetFirstTimeTriedToMigrateSyncPaused(PrefService* pref_service) {
@@ -242,10 +238,8 @@ void UndoSyncToSigninMigration(PrefService* pref_service) {
 
   // Mark the user as syncing again.
   pref_service->SetBoolean(prefs::kGoogleServicesConsentedToSync, true);
-#if !BUILDFLAG(IS_CHROMEOS)
   pref_service->SetBoolean(
       syncer::prefs::internal::kSyncInitialSyncFeatureSetupComplete, true);
-#endif
 
   // Restore the "previously syncing user" prefs too.
   pref_service->SetString(prefs::kGoogleServicesLastSyncingGaiaId,
@@ -273,9 +267,6 @@ void UndoSyncToSigninMigration(PrefService* pref_service) {
   // happened, in which case the Sync machinery will clean up the account store
   // and start over with the local-or-syncable store. Or the file move didn't
   // happen for some reason. Either way, nothing to be done here.
-
-  // Passwords: Same as bookmarks, this is an atomic file move. Nothing to be
-  // done here.
 
   // ReadingList: The migration is asynchronous. Most likely it has been
   // completed by this point, but in case it's still pending, stop attempting it
@@ -454,21 +445,6 @@ void MaybeMigrateSyncingUserToSignedInInternal(
                     syncer::DataTypeToHistogramSuffix(syncer::BOOKMARKS)}),
       bookmarks_decision);
 
-#if !BUILDFLAG(IS_ANDROID)
-  // On Android no password migration is required here, because other layers
-  // were responsible for migrating the user to the local+account model in the
-  // past.
-  const SyncToSigninMigrationDataTypeDecision passwords_decision =
-      GetSyncToSigninMigrationDataTypeDecision(
-          pref_service, syncer::PASSWORDS,
-          syncer::prefs::internal::kSyncPasswords);
-  base::UmaHistogramEnumeration(
-      base::StrCat({"Sync.SyncToSigninMigrationDecision.",
-                    GetHistogramMigratingOrNotInfix(doing_migration),
-                    syncer::DataTypeToHistogramSuffix(syncer::PASSWORDS)}),
-      passwords_decision);
-#endif  // !BUILDFLAG(IS_ANDROID)
-
   const SyncToSigninMigrationDataTypeDecision reading_list_decision =
       GetSyncToSigninMigrationDataTypeDecision(
           pref_service, syncer::READING_LIST,
@@ -491,7 +467,6 @@ void MaybeMigrateSyncingUserToSignedInInternal(
       extensions_decision);
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   const SyncToSigninMigrationDataTypeDecision themes_decision =
       GetSyncToSigninMigrationDataTypeDecision(
           pref_service, syncer::THEMES, syncer::prefs::internal::kSyncThemes);
@@ -500,7 +475,6 @@ void MaybeMigrateSyncingUserToSignedInInternal(
                     GetHistogramMigratingOrNotInfix(doing_migration),
                     syncer::DataTypeToHistogramSuffix(syncer::THEMES)}),
       themes_decision);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
   if (!doing_migration) {
     return;
@@ -545,10 +519,8 @@ void MaybeMigrateSyncingUserToSignedInInternal(
   // Also clear the "InitialSyncFeatureSetup" pref. It's not needed
   // post-migration, and that pref being true without ConsentLevel::kSync would
   // be an inconsistent state.
-#if !BUILDFLAG(IS_CHROMEOS)
   pref_service->ClearPref(
       syncer::prefs::internal::kSyncInitialSyncFeatureSetupComplete);
-#endif
 
   // Migrate the global data type prefs (used for Sync-the-feature) over to the
   // account-specific ones.
@@ -564,27 +536,6 @@ void MaybeMigrateSyncingUserToSignedInInternal(
 
   bool migration_successful = true;
   std::vector<BlockingOperation> blocking_operations;
-
-// On Android no password migration is required here, because other layers are
-// responsible for migrating the user to the local+account model, e.g.
-// SetUsesSplitStoresAndUPMForLocal(), PasswordStoreBackendMigrationDecorator.
-#if !BUILDFLAG(IS_ANDROID)
-  // Move passwords DB file, if password sync is enabled.
-  if (passwords_decision == SyncToSigninMigrationDataTypeDecision::kMigrate) {
-    base::FilePath from_path =
-        profile_path.Append(password_manager::kLoginDataForProfileFileName);
-    base::FilePath to_path =
-        profile_path.Append(password_manager::kLoginDataForAccountFileName);
-    blocking_operations.push_back(
-        base::BindOnce(&RenameFileAndReportSuccess, from_path, to_path,
-                       "Sync.SyncToSigninMigrationOutcome.PasswordsFileMove"));
-    // Mark clearing of the stats table from the newly migrated password store.
-    pref_service->SetBoolean(
-        syncer::prefs::kCleanUpStatsTableFromAccountPasswordStore, true);
-    syncer::RecordSyncToSigninMigrationStatsTableCleanupStep(
-        syncer::SyncToSigninMigrationStatsTableCleanupStep::kCleanupRequested);
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Move bookmarks json file, if bookmark sync is enabled.
   if (bookmarks_decision == SyncToSigninMigrationDataTypeDecision::kMigrate) {
@@ -631,14 +582,12 @@ void MaybeMigrateSyncingUserToSignedInInternal(
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (themes_decision == SyncToSigninMigrationDataTypeDecision::kMigrate) {
     pref_service->SetBoolean(
         syncer::prefs::internal::kMigrateThemeFromLocalToAccount, true);
     syncer::RecordSyncToSigninMigrationThemeStep(
         syncer::SyncToSigninMigrationThemeStep::kMigrationRequested);
   }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
   if (!is_blocking_allowed) {
     base::ThreadPool::PostTaskAndReplyWithResult(
@@ -655,8 +604,6 @@ void MaybeMigrateSyncingUserToSignedInInternal(
                                               std::move(blocking_operations)));
 }
 
-// On ChromeOS, there exists no sync setup incomplete state.
-#if !BUILDFLAG(IS_CHROMEOS)
 SyncSetupIncompleteMigrationDecision GetSyncSetupIncompleteMigrationDecision(
     PrefService* pref_service) {
   if (pref_service->GetString(prefs::kGoogleServicesAccountId).empty()) {
@@ -704,7 +651,6 @@ void MaybeMigrateUserWithSyncSetupIncomplete(const base::FilePath& profile_path,
   pref_service->ClearPref(
       syncer::prefs::internal::kSyncInitialSyncFeatureSetupComplete);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 
@@ -712,13 +658,8 @@ SyncToSigninMigrationDataTypeDecision GetSyncToSigninMigrationDataTypeDecision(
     const PrefService* pref_service,
     syncer::DataType type,
     const char* type_enabled_pref) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // In ChromeOS-Ash, the "initial-setup-complete" pref doesn't exist.
-  bool initial_setup_complete = true;
-#else
   bool initial_setup_complete = pref_service->GetBoolean(
       syncer::prefs::internal::kSyncInitialSyncFeatureSetupComplete);
-#endif
   bool sync_everything = pref_service->GetBoolean(
       syncer::prefs::internal::kSyncKeepEverythingSynced);
 
@@ -740,10 +681,7 @@ SyncToSigninMigrationDataTypeDecision GetSyncToSigninMigrationDataTypeDecision(
 
 void MaybeMigrateSyncingUserToSignedIn(const base::FilePath& profile_path,
                                        PrefService* pref_service) {
-  // On ChromeOS, there exists no sync setup incomplete state.
-#if !BUILDFLAG(IS_CHROMEOS)
   MaybeMigrateUserWithSyncSetupIncomplete(profile_path, pref_service);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
   MaybeMigrateSyncingUserToSignedInInternal(profile_path, pref_service, {});
 }
 
@@ -754,7 +692,6 @@ void MaybeMigrateSyncingUserToSignedInAsync(const base::FilePath& profile_path,
   MaybeMigrateSyncingUserToSignedInInternal(profile_path, pref_service,
                                             std::move(closure));
 }
-#endif  // !BUILDFLAG(IS_IOS)
 
 bool WasPrimaryAccountMigratedFromSyncingToSignedIn(
     const signin::IdentityManager* identity_manager,

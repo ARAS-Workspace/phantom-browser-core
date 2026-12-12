@@ -49,9 +49,7 @@ MULTIPROCESS_TEST_MAIN(InitFromLaunchParameters) {
 //
 // Note:
 //  - This doesn't apply on Apple platforms (which use Rendezvous Keys)
-//  - On Android the global descriptor table is managed by the launcher
-//    service, so we don't have to manually update the mapping here.
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE)
   base::GlobalDescriptors::GetInstance()->Set(
       kArbitraryDescriptorKey,
       kArbitraryDescriptorKey + base::GlobalDescriptors::kBaseDescriptor);
@@ -59,11 +57,10 @@ MULTIPROCESS_TEST_MAIN(InitFromLaunchParameters) {
 
   EXPECT_FALSE(IsTracingInitialized());
 
-  // On Windows and Fuchsia getting shmem handle from --trace-buffer-handle can
-  // only be done once and subsequent calls `UnsafeSharedMemoryRegionFrom()`
-  // calls will not get a valid `shmem_region`. So we skip tracing init, to
-  // avoid `ConnectProducer()` grabbing the shmem first.
-#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_FUCHSIA)
+  // On Fuchsia getting shmem handle from --trace-buffer-handle can only be done
+  // once and subsequent calls `UnsafeSharedMemoryRegionFrom()` calls will not
+  // get a valid `shmem_region`. So we skip tracing init, to avoid
+  // `ConnectProducer()` grabbing the shmem first.
   base::FeatureList::InitInstance("", "");
   base::ThreadPoolInstance::CreateAndStartWithDefaultParams("StartupTraceTest");
   tracing::InitTracingPostFeatureList(/*enable_consumer=*/false,
@@ -72,7 +69,6 @@ MULTIPROCESS_TEST_MAIN(InitFromLaunchParameters) {
   // Simulate launching with the serialized parameters.
   EXPECT_TRUE(IsTracingInitialized());
   EXPECT_TRUE(base::TrackEvent::IsEnabled());
-#endif  // !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_FUCHSIA)
 
   auto* command_line = base::CommandLine::ForCurrentProcess();
   base::UnsafeSharedMemoryRegion unsafe_shm;
@@ -97,10 +93,6 @@ class TraceStartupSharedMemoryTest : public ::testing::TestWithParam<bool> {
 INSTANTIATE_TEST_SUITE_P(All,
                          TraceStartupSharedMemoryTest,
                          ::testing::Values(/*launch_options.elevated=*/false
-#if BUILDFLAG(IS_WIN)
-                                           ,
-                                           /*launch_options.elevated=*/true
-#endif
                                            ));
 
 TEST_P(TraceStartupSharedMemoryTest, PassSharedMemoryRegion) {
@@ -119,10 +111,6 @@ TEST_P(TraceStartupSharedMemoryTest, PassSharedMemoryRegion) {
   base::LaunchOptions launch_options;
 
   // On windows, check both the elevated and non-elevated launches.
-#if BUILDFLAG(IS_WIN)
-  launch_options.start_hidden = true;
-  launch_options.elevated = GetParam();
-#endif
 
   // Update the launch parameters.
   base::shared_memory::SharedMemorySwitch shared_memory_switch(
@@ -141,11 +129,9 @@ TEST_P(TraceStartupSharedMemoryTest, PassSharedMemoryRegion) {
   launch_options.fds_to_remap.emplace_back(
       shared_memory_switch.out_descriptor_to_share.get(),
       kArbitraryDescriptorKey);
-#if !BUILDFLAG(IS_ANDROID)
   for (auto& pair : launch_options.fds_to_remap) {
     pair.second += base::GlobalDescriptors::kBaseDescriptor;
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE)
 
   base::WaitableEvent wait(base::WaitableEvent::ResetPolicy::AUTOMATIC,

@@ -32,55 +32,6 @@ BASE_FEATURE(kApiOdfsConfigPrivate, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kApiContextualTasksPrivate, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kApiGlicPrivate, base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kApiEnterpriseReportingPrivateOnDataMaskingRulesTriggered,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kApiEnterpriseReportingPrivateReportForceSaveToCloudEventHandled,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kApiGlicAccessFromGoogleWebpage,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kApiGlicAccessFromPromotionPage,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kApiGlicAccessFromWebContinuity,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-const base::FeatureParam<std::string> kProdPromptEndpointUrlParam(
-    &kApiGlicAccessFromGoogleWebpage,
-    /*name=*/"prod_prompt_endpoint_url",
-    /*default_value=*/
-    "https://confection.pa.googleapis.com/v1:GetPromptForWebProperty");
-
-const base::FeatureParam<std::string> kGlicInvokeApiOAuth2ScopeParam(
-    &kApiGlicAccessFromGoogleWebpage,
-    /*name=*/"glic_invoke_api_oauth2_scope",
-    /*default_value=*/
-    "https://www.googleapis.com/auth/chrome.autobrowse.readprompts");
-
-const base::FeatureParam<bool> kGlicRequireConsentForInvokeParam(
-    &kApiGlicAccessFromGoogleWebpage,
-    "glic_require_consent_for_invoke",
-    false);
-
-const base::FeatureParam<GlicOpenNewTabDisposition>::Option
-    kGlicOpenNewTabDispositionOptions[] = {
-        {GlicOpenNewTabDisposition::kForeground,
-         kGlicOpenNewTabDispositionForeground},
-        {GlicOpenNewTabDisposition::kBackground,
-         kGlicOpenNewTabDispositionBackground},
-        {GlicOpenNewTabDisposition::kForegroundIfNotConsented,
-         kGlicOpenNewTabDispositionForegroundIfNotConsented}};
-
-const base::FeatureParam<GlicOpenNewTabDisposition>
-    kGlicOpenNewTabDispositionParam{
-        &kApiGlicAccessFromGoogleWebpage, "glic_open_new_tab_disposition",
-        GlicOpenNewTabDisposition::kForegroundIfNotConsented,
-        &kGlicOpenNewTabDispositionOptions};
-
 BASE_FEATURE(kApiEnterpriseWebrtc, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kApiProxyOverrideRulesPrivate, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -114,12 +65,6 @@ BASE_FEATURE(kCheckingNoExtensionIdInExtensionIpcs,
 
 BASE_FEATURE(kComponentExtensionAllowWorkerChromeResources,
              base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kCWSReviewPromptingNativeUI,
-             "CWSReviewPromptingNativeUI",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kEnableWebHidInWebView, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kExtensionAutoRejectIncognitoConnectability,
              base::FEATURE_ENABLED_BY_DEFAULT);
@@ -156,13 +101,7 @@ BASE_FEATURE(kExtensionProtocolHandlers, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kExtensionTabContextMenu, base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kExtensionsMenuAccessControl,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+BASE_FEATURE(kExtensionsMenuAccessControl, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kExtensionsMenuAccessControlWithPermittedSites,
              "ExtensionsMenuAccessControlWithPermittedSitesName",
@@ -178,20 +117,6 @@ BASE_FEATURE(kForceWebRequestProxyForTest, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kLaunchWindowsNativeHostsDirectly,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kSafeBrowsingCrxAllowlistAutoDisable,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-
-// TODO(https://crbug.com/328494022): Disable this on ChromeOS, too, and then
-// eventually remove it.
-BASE_FEATURE(kWebstoreHostedApp,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif  // BUILDFLAG(IS_CHROMEOS)
-);
-
 BASE_FEATURE(kDeclarativeNetRequestSafeRuleLimits,
              "DeclarativeNetRequestSafeDynamicRules",
              base::FEATURE_ENABLED_BY_DEFAULT);
@@ -201,16 +126,13 @@ BASE_FEATURE(kExperimentalOmniboxLabs, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kDeclarativeNetRequestResponseHeaderMatching,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-BASE_FEATURE(kIncludeJSCallStackInExtensionApiRequest,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kUseNewServiceWorkerTaskQueue, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDeclarativeNetRequestHeaderSubstitution,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDisableDisableExtensionsExceptCommandLineSwitch,
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
@@ -218,18 +140,12 @@ BASE_FEATURE(kDisableDisableExtensionsExceptCommandLineSwitch,
 );
 
 BASE_FEATURE(kDisableExtensionsOnChromeUrlsSwitch,
-// TODO (crbug.com/426554244): Determine if this switch should be
-// removed for desktop-android builds as well.
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS) && \
-    !BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
 #endif
 );
-
-BASE_FEATURE(kEnterpriseExtensionDOMActivityTelemetry,
-             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kDebuggerAPIRestrictedToDevMode,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -242,8 +158,6 @@ BASE_FEATURE(kAvoidCloneArgsOnExtensionFunctionDispatch,
 
 BASE_FEATURE(kExtensionContentVerificationUsesExtensionRoot,
              base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kEnableShouldShowPromotion, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kSearchEngineExplicitChoiceDialog,
              base::FEATURE_DISABLED_BY_DEFAULT);

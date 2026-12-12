@@ -12,16 +12,9 @@ import("//testing/test.gni")
 
 import("//third_party/inspector_protocol/inspector_protocol.gni")
 
-always_enable_blending_for_primary = is_castos || is_cast_android
-assert(enable_cast_overlay_strategy || !always_enable_blending_for_primary)
-
 buildflag_header("buildflags") {
   header = "buildflags.h"
-  flags = [
-    "USE_VIZ_DEBUGGER=$use_viz_debugger",
-    "ENABLE_CAST_OVERLAY_STRATEGY=$enable_cast_overlay_strategy",
-    "ALWAYS_ENABLE_BLENDING_FOR_PRIMARY=$always_enable_blending_for_primary",
-  ]
+  flags = [ "USE_VIZ_DEBUGGER=$use_viz_debugger" ]
 }
 
 if (enable_vulkan) {
@@ -30,13 +23,6 @@ if (enable_vulkan) {
 
     defines = [ "VIZ_VULKAN_CONTEXT_PROVIDER_IMPLEMENTATION" ]
 
-    # TODO(cblume): http://crbug.com/911313
-    # Abstract out the platform specific defines. Right now we need the android
-    # platform specific define here to be able to include android specific
-    # functions.
-    if (is_android) {
-      defines += [ "VK_USE_PLATFORM_ANDROID_KHR" ]
-    }
     sources = [
       "gpu/vulkan_context_provider.h",
       "gpu/vulkan_in_process_context_provider.cc",
@@ -248,28 +234,6 @@ viz_component("common") {
     "//ui/gl",
     "//ui/latency",
   ]
-
-  if (is_win) {
-    sources += [
-      "display/use_layered_window.cc",
-      "display/use_layered_window.h",
-    ]
-
-    deps += [ "//ui/base" ]
-  }
-
-  if (is_ios) {
-    sources += [
-      "frame_sinks/external_begin_frame_source_ios.h",
-      "frame_sinks/external_begin_frame_source_ios.mm",
-    ]
-
-    frameworks = [ "CoreGraphics.framework" ]
-  }
-
-  if (is_android) {
-    deps += [ "//gpu/config" ]
-  }
 
   public_deps = [
     ":buildflags",

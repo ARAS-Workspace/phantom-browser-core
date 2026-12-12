@@ -8,18 +8,11 @@
 namespace signin {
 
 namespace oauth_consumer_name {
-inline extern const char kEnterprisePlusAddressName[] =
-    "enterprise_plus_address";
 inline extern const char kGlicUserStatusName[] = "glic_user_status";
-inline extern const char kIndigoName[] = "indigo";
 inline extern const char kDrivePickerHostName[] = "drive_picker_host";
 inline extern const char kGlicInvokeApiName[] = "glic_invoke_api";
 inline extern const char kSkillsServiceName[] = "skills_service";
 inline extern const char kContextualTasksName[] = "contextual_tasks";
-inline extern const char kBrowserActuatorName[] = "browser_actuator";
-inline extern const char kTabContextContainersServiceName[] =
-    "tab_context_containers_service";
-inline extern const char kSiteTokenProviderName[] = "site_token_provider";
 }  // namespace oauth_consumer_name
 
 // LINT.IfChange(OAuthConsumerId)
@@ -30,7 +23,7 @@ enum class OAuthConsumerId {
   kWallpaperGooglePhotosFetcher = 1,
   kWallpaperFetcherDelegate = 2,
   // kIpProtectionService = 3, // Removed due to deprecation.
-  kSanitizedImageSource = 4,
+  // kSanitizedImageSource = 4, // Removed due to deprecation.
   kOptimizationGuideGetHints = 5,
   kOptimizationGuideModelExecution = 6,
   kNearbySharing = 7,
@@ -59,17 +52,16 @@ enum class OAuthConsumerId {
   kKAnonymityService = 29,
   kFeedbackUploader = 30,
   kPasswordSharingRecipientsDownloader = 31,
-  kWebHistoryService = 32,
+  // kWebHistoryService = 32, // Removed due to deprecation.
   kComposeboxQueryController = 33,
   kDocumentSuggestionsService = 34,
   kEnterpriseSearchAggregator = 35,
   kParentPermissionDialog = 36,
   kUserCloudSigninRestrictionPolicyFetcher = 37,
-  kCloudPolicyClientRegistration = 38,
   kSafeBrowsing = 39,
   kTailoredSecurityService = 40,
   kLensOverlayQueryController = 41,
-  kTrustedVaultFrontend = 42,
+  // kTrustedVaultFrontend = 42, // Removed due to deprecation.
   kFeedNetwork = 43,
   kAutofillPayments = 44,
   kPaymentsAccessTokenFetcher = 45,
@@ -90,15 +82,15 @@ enum class OAuthConsumerId {
   kNearbyPresenceServerClient = 60,
   kCryptAuthClient = 61,
   kAmbientMode = 62,
-  kProfileDownloader = 63,
-  kDataSharingAndroid = 64,
+  // kProfileDownloader = 63, // Removed due to deprecation.
+  // kDataSharingAndroid = 64, // Removed due to deprecation.
   kExtensionsIdentityAPI = 65,
   kManta = 66,
   kChromeMemex = 67,
-  kDevtoolsAida = 68,
+  // kDevtoolsAida = 68, // Removed due to deprecation.
   kChromeOsBabelOrca = 69,
   kChromeOsBocaSchoolToolsAuth = 70,
-  kSharedDataPreview = 71,
+  // kSharedDataPreview = 71, // Removed due to deprecation.
   kAccessCodeCastDiscovery = 72,
   kAuthServiceDriveApi = 73,
   kAuthServiceCalendar = 74,
@@ -106,22 +98,22 @@ enum class OAuthConsumerId {
   kAuthServiceTasksClient = 76,
   kYouTubeMusic = 77,
   kContextualTasks = 78,
-  kEnterprisePlusAddress = 79,
+  // kEnterprisePlusAddress = 79, // Removed due to deprecation.
   kGlicUserStatus = 80,
-  kDevtoolsGdp = 81,
+  // kDevtoolsGdp = 81, // Removed due to deprecation.
   kAshDriveIntegration = 82,
   kAshBocaClassroomPageHandler = 83,
   kAshScannerKeyedService = 84,
   kAshAutotestPrivateApi = 85,
-  kSyncDeviceStatisticsMetrics = 86,
+  // kSyncDeviceStatisticsMetrics = 86, // Removed due to deprecation.
   kPrivateAiService = 87,
   kWalletPasses = 88,
   kAimEligibilityService = 89,
-  kDevtoolsAiCode = 90,
+  // kDevtoolsAiCode = 90, // Removed due to deprecation.
   kAccessibilityAnnotator = 91,
   kActorLoginPermissionService = 92,
-  kGapisService = 93,
-  kOneTimeTokenService = 94,
+  // kGapisService = 93, // Removed due to deprecation.
+  // kOneTimeTokenService = 94, // Removed due to deprecation.
   kMultistepFilter = 95,
   kIndigo = 96,
   kGlicInvokeApi = 97,
@@ -132,10 +124,10 @@ enum class OAuthConsumerId {
   kSyncPreview = 102,
   kFpopService = 103,
   kNotebooksService = 104,
-  kRemoteActorLoginCredentialsService = 105,
-  kBrowserActuator = 106,
-  kTabContextContainersService = 107,
-  kSiteTokenProvider = 108,
+  // kRemoteActorLoginCredentialsService = 105, // Removed due to deprecation.
+  // kBrowserActuator = 106, // Removed due to deprecation.
+  // kTabContextContainersService = 107, // Removed due to deprecation.
+  // kSiteTokenProvider = 108, // Removed due to deprecation.
   kDeviceAuthorizationRequest = 109,
   kMaxValue = kDeviceAuthorizationRequest,
 };

@@ -38,7 +38,6 @@
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
 #include "chrome/browser/ui/startup/bad_flags_prompt.h"
-#include "chrome/browser/ui/startup/google_api_keys_infobar_delegate.h"
 #include "chrome/browser/ui/startup/obsolete_system_infobar_delegate.h"
 #include "chrome/browser/ui/startup/oscryptasync_availability_infobar_delegate.h"
 #include "chrome/browser/ui/tab_sharing/mock_tab_sharing_ui.h"
@@ -72,13 +71,7 @@
 #include "chrome/browser/plugins/reload_plugin_infobar_delegate.h"
 #endif
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_infobar_delegate.h"
-#endif
-
-#if BUILDFLAG(IS_MAC) && BUILDFLAG(ENABLE_UPDATER)
-#include "chrome/browser/ui/cocoa/keystone_infobar_delegate.h"
-#endif
 
 using extensions::InstallPromptData;
 
@@ -169,7 +162,6 @@ class InfoBarUiTest : public TestInfoBar,
           infobars::kCentralizedInfoBarFramework,
           {{"MigratedCollectedCookies", "true"},
            {"MigratedPageInfo", "true"},
-           {"MigratedGoogleApiKeys", "true"},
            {"MigratedObsoleteSystem", "true"}});
     } else {
       feature_list_.InitAndDisableFeature(
@@ -220,7 +212,6 @@ void InfoBarUiTest::ShowUi(const std::string& name) {
           {"installation_error", IBD::INSTALLATION_ERROR_INFOBAR_DELEGATE},
           {"bad_flags", IBD::BAD_FLAGS_INFOBAR_DELEGATE},
           {"default_browser", IBD::DEFAULT_BROWSER_INFOBAR_DELEGATE},
-          {"google_api_keys", IBD::GOOGLE_API_KEYS_INFOBAR_DELEGATE},
           {"obsolete_system", IBD::OBSOLETE_SYSTEM_INFOBAR_DELEGATE},
           {"oscryptasync_availability",
            IBD::OSCRYPTASYNC_AVAILABILITY_INFOBAR_DELEGATE},
@@ -286,11 +277,7 @@ void InfoBarUiTest::ShowUi(const std::string& name) {
       break;
 
     case IBD::KEYSTONE_PROMOTION_INFOBAR_DELEGATE_MAC:
-#if BUILDFLAG(IS_MAC) && BUILDFLAG(ENABLE_UPDATER)
-      KeystonePromotionInfoBarDelegate::Create(GetWebContents());
-#else
       ADD_FAILURE() << "This infobar is not supported on this OS.";
-#endif
       break;
 
     case IBD::COLLECTED_COOKIES_INFOBAR_DELEGATE:
@@ -321,27 +308,9 @@ void InfoBarUiTest::ShowUi(const std::string& name) {
       break;
 
     case IBD::DEFAULT_BROWSER_INFOBAR_DELEGATE:
-#if BUILDFLAG(IS_CHROMEOS)
-      ADD_FAILURE() << "This infobar is not supported on this OS.";
-#else
       DefaultBrowserInfoBarDelegate::Create(GetInfoBarManager(),
                                             browser()->GetProfile(),
                                             /*can_pin_to_taskbar=*/false);
-#endif
-      break;
-
-    case IBD::GOOGLE_API_KEYS_INFOBAR_DELEGATE:
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)) {
-        if (auto* browser_infobar_manager =
-                infobars::BrowserInfoBarManager::From(g_browser_process)) {
-          browser_infobar_manager->Show(
-              GetTab(),
-              infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE);
-        }
-      } else {
-        GoogleApiKeysInfoBarDelegate::Create(GetInfoBarManager());
-      }
       break;
 
     case IBD::OBSOLETE_SYSTEM_INFOBAR_DELEGATE:
@@ -419,13 +388,7 @@ bool InfoBarUiTest::VerifyUi() {
                         test_info->name()) != ui::test::ActionResult::kFailed);
 }
 
-#if BUILDFLAG(IS_WIN)
-// TODO(crbug.com/40261456): This test case has been frequently failing on
-// "Win10 Tests x64" since 2024-05-08.
-#define MAYBE_InvokeUi_dev_tools DISABLED_InvokeUi_dev_tools
-#else
 #define MAYBE_InvokeUi_dev_tools InvokeUi_dev_tools
-#endif
 IN_PROC_BROWSER_TEST_P(InfoBarUiTest, MAYBE_InvokeUi_dev_tools) {
   ShowAndVerifyUi();
 }
@@ -452,12 +415,6 @@ IN_PROC_BROWSER_TEST_P(InfoBarUiTest, InvokeUi_file_access_disabled) {
   ShowAndVerifyUi();
 }
 
-#if BUILDFLAG(IS_MAC) && BUILDFLAG(ENABLE_UPDATER)
-IN_PROC_BROWSER_TEST_P(InfoBarUiTest, InvokeUi_keystone_promotion) {
-  ShowAndVerifyUi();
-}
-#endif
-
 IN_PROC_BROWSER_TEST_P(InfoBarUiTest, InvokeUi_collected_cookies) {
   ShowAndVerifyUi();
 }
@@ -470,13 +427,7 @@ IN_PROC_BROWSER_TEST_P(InfoBarUiTest, InvokeUi_bad_flags) {
   ShowAndVerifyUi();
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_P(InfoBarUiTest, InvokeUi_default_browser) {
-  ShowAndVerifyUi();
-}
-#endif
-
-IN_PROC_BROWSER_TEST_P(InfoBarUiTest, InvokeUi_google_api_keys) {
   ShowAndVerifyUi();
 }
 
@@ -492,33 +443,17 @@ IN_PROC_BROWSER_TEST_P(InfoBarUiTest, InvokeUi_page_info) {
   ShowAndVerifyUi();
 }
 
-#if BUILDFLAG(IS_WIN)
-// TODO(crbug.com/40261456): This test case has been frequently failing on
-// "Win10 Tests x64" since 2024-05-08.
-#define MAYBE_InvokeUi_automation DISABLED_InvokeUi_automation
-#else
 #define MAYBE_InvokeUi_automation InvokeUi_automation
-#endif
 IN_PROC_BROWSER_TEST_P(InfoBarUiTest, MAYBE_InvokeUi_automation) {
   ShowAndVerifyUi();
 }
 
-// Consistently failing on Windows https://crbug.com/40921752.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_InvokeUi_tab_sharing DISABLED_InvokeUi_tab_sharing
-#else
 #define MAYBE_InvokeUi_tab_sharing InvokeUi_tab_sharing
-#endif
 IN_PROC_BROWSER_TEST_P(InfoBarUiTest, MAYBE_InvokeUi_tab_sharing) {
   ShowAndVerifyUi();
 }
 
-// Consistently failing on Windows https://crbug.com/40921752.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_InvokeUi_multiple_infobars DISABLED_InvokeUi_multiple_infobars
-#else
 #define MAYBE_InvokeUi_multiple_infobars InvokeUi_multiple_infobars
-#endif
 IN_PROC_BROWSER_TEST_P(InfoBarUiTest, MAYBE_InvokeUi_multiple_infobars) {
   ShowAndVerifyUi();
 }

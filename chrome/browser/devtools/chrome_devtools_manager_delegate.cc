@@ -66,14 +66,6 @@
 #include "ui/gfx/switches.h"
 #include "ui/views/controls/webview/webview.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chromeos/constants/chromeos_features.h"
-#endif
-
-static_assert(!BUILDFLAG(IS_ANDROID),
-              "This file should not be included in Android build");
-
 using content::DevToolsAgentHost;
 
 const char ChromeDevToolsManagerDelegate::kTypeApp[] = "app";
@@ -185,11 +177,8 @@ ChromeDevToolsManagerDelegate::ChromeDevToolsManagerDelegate() {
   DCHECK(!g_instance);
   g_instance = this;
 
-#if !BUILDFLAG(IS_CHROMEOS)
-  // Only create and hold keep alive for automation test for non ChromeOS.
-  // ChromeOS automation test (aka tast) manages chrome instance via session
-  // manager daemon. The extra keep alive is not needed and makes ChromeOS
-  // not able to shutdown chrome properly. See https://crbug.com/40167603.
+  // Only create and hold keep alive for automation test for non. See
+  // https://crbug.com/40167603.
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
   if ((command_line->HasSwitch(switches::kNoStartupWindow) ||
        command_line->HasSwitch(switches::kHeadless)) &&
@@ -214,7 +203,6 @@ ChromeDevToolsManagerDelegate::ChromeDevToolsManagerDelegate() {
           profile, ProfileKeepAliveOrigin::kRemoteDebugging);
     }
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
 ChromeDevToolsManagerDelegate::~ChromeDevToolsManagerDelegate() {

@@ -31,9 +31,7 @@ namespace syncer {
 class SyncService;
 }
 
-#if !BUILDFLAG(IS_FUCHSIA)
 class GoogleGroupsManager;
-#endif
 
 namespace autofill {
 
@@ -114,7 +112,7 @@ enum class AutofillAiOptInStatus {
 
 // Returns whether all permission-related requirements are met for `action` and
 // a given `entity_type`. This includes:
-// - Feature state (`kAutofillAiWithDataSchema`, `kAutofillAiServerModel`).
+// - Feature state (`kAutofillAiWithDataSchema`).
 // - Pref state (prefs for address Autofill, AutofillAI and the related policy
 //   prefs.)
 // - Account state (sign-in status).
@@ -132,9 +130,7 @@ bool MayPerformAutofillAiAction(
     std::string* debug_message = nullptr);
 
 bool MayPerformAutofillAiAction(
-#if !BUILDFLAG(IS_FUCHSIA)
     const GoogleGroupsManager* google_groups_manager,
-#endif
     const PrefService* prefs,
     const EntityDataManager* edm,
     const signin::IdentityManager* identity_manager,
@@ -183,9 +179,7 @@ bool MayPerformAutofillAiAction(
 bool SetAutofillAiOptInStatus(AutofillClient& client,
                               AutofillAiOptInStatus opt_in_status);
 bool SetAutofillAiOptInStatus(
-#if !BUILDFLAG(IS_FUCHSIA)
     const GoogleGroupsManager* google_groups_manager,
-#endif
     PrefService* prefs,
     const EntityDataManager* edm,
     const signin::IdentityManager* identity_manager,

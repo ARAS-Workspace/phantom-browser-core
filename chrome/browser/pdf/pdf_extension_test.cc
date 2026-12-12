@@ -803,13 +803,11 @@ IN_PROC_BROWSER_TEST_P(PDFPluginDisabledTest, DirectNavigationToPDF) {
 
 // TODO(crbug.com/40762344): fix flakiness and reenable. Also, that test
 // became flaky on Windows, see crbug.com/40838806.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_EmbedPdfPlaceholderWithCSP DISABLED_EmbedPdfPlaceholderWithCSP
 #else
 #define MAYBE_EmbedPdfPlaceholderWithCSP EmbedPdfPlaceholderWithCSP
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) ||
-        // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_P(PDFPluginDisabledTest,
                        MAYBE_EmbedPdfPlaceholderWithCSP) {
   // Navigate to a page with CSP that uses <embed> to embed a PDF as a plugin.
@@ -829,12 +827,7 @@ IN_PROC_BROWSER_TEST_P(PDFPluginDisabledTest,
   ValidateSingleSuccessfulDownloadAndNoPDFPluginLaunch();
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-// TODO(crbug.com/40923384): Deflake and reenable the test.
-#define MAYBE_IframePdfPlaceholderWithCSP DISABLED_IframePdfPlaceholderWithCSP
-#else
 #define MAYBE_IframePdfPlaceholderWithCSP IframePdfPlaceholderWithCSP
-#endif
 IN_PROC_BROWSER_TEST_P(PDFPluginDisabledTest,
                        MAYBE_IframePdfPlaceholderWithCSP) {
   // Navigate to a page that uses <iframe> to embed a PDF as a plugin.
@@ -1086,19 +1079,22 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, LinkPermissions) {
       LoadPdfGetExtensionHost(embedded_test_server()->GetURL("/pdf/test.pdf"));
   ASSERT_TRUE(extension_host);
 
-  // chrome://favicon links should be allowed for PDFs, while chrome://settings
-  // links should not.
-  GURL valid_link_url(std::string(chrome::kChromeUIFaviconURL) +
-                      "https://www.google.ca/");
+  // chrome://extension-icon links should be allowed for PDFs, while
+  // chrome://favicon and chrome://settings links should not.
+  GURL valid_link_url(chrome::kChromeUIExtensionIconURL);
+  GURL favicon_link_url(std::string(chrome::kChromeUIFaviconURL) +
+                        "https://www.google.ca/");
   GURL invalid_link_url(chrome::kChromeUISettingsURL);
 
   GURL unfiltered_valid_link_url(valid_link_url);
   content::RenderProcessHost* rph = extension_host->GetProcess();
   rph->FilterURL(true, &valid_link_url);
+  rph->FilterURL(true, &favicon_link_url);
   rph->FilterURL(true, &invalid_link_url);
 
   // Invalid link URLs should be changed to "about:blank#blocked" when filtered.
   EXPECT_EQ(unfiltered_valid_link_url, valid_link_url);
+  EXPECT_EQ(GURL(content::kBlockedURL), favicon_link_url);
   EXPECT_EQ(GURL(content::kBlockedURL), invalid_link_url);
 }
 
@@ -1248,7 +1244,7 @@ IN_PROC_BROWSER_TEST_F(PDFExtensionTestWithoutOopifOverride,
 }
 
 // Flaky, http://crbug.com/41345877
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_PdfZoomWithoutBubble DISABLED_PdfZoomWithoutBubble
 #else
 #define MAYBE_PdfZoomWithoutBubble PdfZoomWithoutBubble
@@ -1538,13 +1534,7 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionScrollTest,
                                        /*alt=*/false,
                                        /*command=*/false);
   ASSERT_NO_FATAL_FAILURE(scroll_waiter.Wait());
-#if BUILDFLAG(IS_WIN)
-  constexpr int kFirstPosition = 917;
-#elif BUILDFLAG(IS_CHROMEOS)
-  constexpr int kFirstPosition = 937;
-#else
   constexpr int kFirstPosition = 918;
-#endif
   EXPECT_NEAR(kFirstPosition, GetViewportScrollPositionY(extension_host),
               kScrollPositionEpsilon);
 
@@ -1557,13 +1547,7 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionScrollTest,
                                        /*alt=*/false,
                                        /*command=*/false);
   ASSERT_NO_FATAL_FAILURE(scroll_waiter.Wait());
-#if BUILDFLAG(IS_WIN)
-  constexpr int kSecondPosition = 1834;
-#elif BUILDFLAG(IS_CHROMEOS)
-  constexpr int kSecondPosition = 1875;
-#else
   constexpr int kSecondPosition = 1836;
-#endif
   EXPECT_NEAR(kSecondPosition, GetViewportScrollPositionY(extension_host),
               kScrollPositionEpsilon);
 
@@ -1650,11 +1634,7 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, SelectAllShortcut) {
                             /*alt=*/false, command);
   run_loop.Run();
 
-#if BUILDFLAG(IS_WIN)
-  constexpr char kExpectedText[] = "this is some text\r\nsome more text";
-#else
   constexpr char kExpectedText[] = "this is some text\nsome more text";
-#endif
   EXPECT_EQ(base::UTF16ToUTF8(view->GetSelectedText()), kExpectedText);
 }
 
@@ -2734,14 +2714,8 @@ IN_PROC_BROWSER_TEST_P(PDFExtensionTest, CtrlWheelInvokesCustomZoom) {
                                std::move(send_ctrl_wheel));
 }
 
-// Flaky on ChromeOS (https://crbug.com/41436172)
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_TouchscreenPinchInvokesCustomZoom \
-  DISABLED_TouchscreenPinchInvokesCustomZoom
-#else
 #define MAYBE_TouchscreenPinchInvokesCustomZoom \
   TouchscreenPinchInvokesCustomZoom
-#endif
 IN_PROC_BROWSER_TEST_P(PDFExtensionTest,
                        MAYBE_TouchscreenPinchInvokesCustomZoom) {
   content::RenderFrameHost* extension_host =

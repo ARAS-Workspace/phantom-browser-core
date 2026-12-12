@@ -17,8 +17,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
-#include "chrome/browser/contextual_search/contextual_search_service_factory.h"
-#include "chrome/browser/ui/contextual_search/searchbox_context_data.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/omnibox/chrome_omnibox_client.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
@@ -33,12 +31,6 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/contextual_search/contextual_search_metrics_recorder.h"
-#include "components/contextual_search/mock_contextual_search_service.h"
-#include "components/contextual_search/mock_contextual_search_session_handle.h"
-#include "components/contextual_tasks/public/features.h"
-#include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
-#include "components/contextual_tasks/public/query_contextualizer.h"
 #include "components/dom_distiller/core/url_constants.h"
 #include "components/dom_distiller/core/url_utils.h"
 #include "components/omnibox/browser/actions/omnibox_action.h"
@@ -103,85 +95,9 @@ void OpenUrlFromEditBox(OmniboxController* controller,
     model->SetUserText(url_text);
   }
   model->OnSetFocus(false);
-  model->OpenMatchForTesting(match, WindowOpenDisposition::CURRENT_TAB, GURL(),
+  model->OpenMatchForTesting(match, WindowOpenDisposition::CURRENT_TAB,
                              std::u16string(), 0);
 }
-
-class FakeQueryContextualizerDelegate
-    : public contextual_tasks::QueryContextualizer::Delegate {
- public:
-  GURL GetTabUrl(contextual_tasks::QueryContextualizer::TabId id) override {
-    return GURL();
-  }
-  SessionID GetTabSessionId(
-      contextual_tasks::QueryContextualizer::TabId id) override {
-    return SessionID::InvalidValue();
-  }
-  void GetPageContext(
-      contextual_tasks::QueryContextualizer::TabId id,
-      base::OnceCallback<void(std::unique_ptr<lens::ContextualInputData>)>
-          callback) override {
-    std::move(callback).Run(nullptr);
-  }
-  bool IsTabValid(contextual_tasks::QueryContextualizer::TabId id) override {
-    return false;
-  }
-  std::optional<lens::ImageEncodingOptions>
-  GetTabViewportEncodingOptionsForQueryContextualizer() override {
-    return std::nullopt;
-  }
-
-  contextual_search::ContextualSearchSessionHandle*
-  GetOrCreateSessionHandleForQueryContextualizer() override {
-    return nullptr;
-  }
-  void GetRelevantTabsForQuery(
-      const std::string& query_text,
-      const std::vector<GURL>& attached_context_urls,
-      base::OnceCallback<void(
-          std::vector<contextual_tasks::QueryContextualizer::TabId>)> callback)
-      override {
-    std::move(callback).Run({});
-  }
-};
-
-using TaskIdType = std::optional<base::Uuid>;
-using TabIdList = std::vector<contextual_tasks::QueryContextualizer::TabId>;
-using IneligibleCallback =
-    contextual_tasks::QueryContextualizer::PageContextIneligibleCallback;
-using ProcessedCallback =
-    contextual_tasks::QueryContextualizer::TabProcessedCallback;
-using ContCallback =
-    contextual_tasks::QueryContextualizer::ContextualizedCallback;
-
-class MockQueryContextualizer : public contextual_tasks::QueryContextualizer {
- public:
-  MockQueryContextualizer(
-      contextual_tasks::ContextualTasksService* service,
-      contextual_tasks::QueryContextualizer::Delegate* delegate)
-      : QueryContextualizer(service, delegate) {}
-  ~MockQueryContextualizer() override = default;
-
-  void Contextualize(contextual_tasks::QueryContextualizer::ContextualizeParams
-                         params) override {
-    std::vector<contextual_tasks::QueryContextualizer::TabId> force_tabs =
-        params.auto_suggested_chip_tabs;
-    if (force_tabs.empty()) {
-      force_tabs = params.tabs_for_contextual_searchbox_first_turn;
-    }
-    MockContextualize(params.task_id, params.query_text,
-                      params.tabs_to_recontextualize, force_tabs);
-    std::move(params.complete_callback).Run(nullptr);
-  }
-
-  MOCK_METHOD(void,
-              MockContextualize,
-              (const TaskIdType& task_id,
-               const std::string& query_text,
-               const TabIdList& tabs_to_recontextualize,
-               const TabIdList& tabs_to_force_contextualize),
-              ());
-};
 
 }  // namespace
 
@@ -328,41 +244,6 @@ TEST_F(OmniboxEditModelTest, RevertZeroSuggestTemporaryText) {
   EXPECT_EQ(u"https://www.example.com/", view()->GetText());
   EXPECT_FALSE(model()->user_input_in_progress());
   EXPECT_TRUE(view()->IsSelectAll());
-}
-
-// This verifies the fix for a bug where calling OpenMatch() with a valid
-// alternate nav URL would fail a DCHECK if the input began with "http://".
-// The failure was due to erroneously trying to strip the scheme from the
-// resulting fill_into_edit.  Alternate nav matches are never shown, so there's
-// no need to ever try and strip this scheme.
-TEST_F(OmniboxEditModelTest, AlternateNavHasHTTP) {
-  AutocompleteMatch match(
-      controller()->autocomplete_controller()->search_provider(), 0, false,
-      AutocompleteMatchType::SEARCH_WHAT_YOU_TYPED);
-  // |match.destination_url| has to be set to ensure that OnAutocompleteAccept
-  // is called and |alternate_nav_match| is populated.
-  match.destination_url = GURL("https://foo/");
-  const GURL alternate_nav_url("http://abcd/");
-
-  AutocompleteMatch alternate_nav_match;
-  EXPECT_CALL(*client(), OnAutocompleteAccept(_, _, _, _, _, _, _, _, _, _, _))
-      .WillOnce(SaveArg<10>(&alternate_nav_match));
-
-  model()->OnSetFocus(false);  // Avoids DCHECK in OpenMatch().
-  model()->SetUserText(u"http://abcd");
-  model()->OpenMatchForTesting(match, WindowOpenDisposition::CURRENT_TAB,
-                               alternate_nav_url, std::u16string(), 0);
-  EXPECT_TRUE(
-      AutocompleteInput::HasHTTPScheme(alternate_nav_match.fill_into_edit));
-
-  EXPECT_CALL(*client(), OnAutocompleteAccept(_, _, _, _, _, _, _, _, _, _, _))
-      .WillOnce(SaveArg<10>(&alternate_nav_match));
-
-  model()->SetUserText(u"abcd");
-  model()->OpenMatchForTesting(match, WindowOpenDisposition::CURRENT_TAB,
-                               alternate_nav_url, std::u16string(), 0);
-  EXPECT_TRUE(
-      AutocompleteInput::HasHTTPScheme(alternate_nav_match.fill_into_edit));
 }
 
 TEST_F(OmniboxEditModelTest, CurrentMatch) {
@@ -782,10 +663,10 @@ TEST_F(OmniboxEditModelPopupTest,
   ASSERT_TRUE(nonfeatured_turl);
 
   // Create matches
-  AutocompleteMatch gemini_match(nullptr, 0, false,
-                                 AutocompleteMatchType::STARTER_PACK);
-  gemini_match.keyword = u"@gemini";
-  gemini_match.associated_keyword = u"@gemini";
+  AutocompleteMatch bookmarks_match(nullptr, 0, false,
+                                    AutocompleteMatchType::STARTER_PACK);
+  bookmarks_match.keyword = u"@bookmarks";
+  bookmarks_match.associated_keyword = u"@bookmarks";
 
   AutocompleteMatch sitesearch_featured_match(
       nullptr, 0, false, AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH);
@@ -799,7 +680,7 @@ TEST_F(OmniboxEditModelPopupTest,
 
   // Create a result with matches.
   ACMatches matches;
-  matches.push_back(gemini_match);
+  matches.push_back(bookmarks_match);
   matches.push_back(sitesearch_featured_match);
   matches.push_back(sitesearch_nonfeatured_match);
   AutocompleteResult* result = &AutocompleteControllerPublishedResult();
@@ -811,7 +692,7 @@ TEST_F(OmniboxEditModelPopupTest,
     std::u16string input_text;
     std::u16string expected_label;
   } test_cases[] = {
-      {0, u"@gemini", u"@gemini, Ask Gemini"},
+      {0, u"@bookmarks", u"@bookmarks, Search Bookmarks"},
       {1, u"@sitesearch", u"@sitesearch, Search SiteSearch"},
       {2, u"sitesearch", u"Search SiteSearch"},
   };
@@ -916,7 +797,6 @@ TEST_F(OmniboxEditModelPopupTest, PopupPositionChanging) {
   }
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(OmniboxEditModelPopupTest, PopupStepSelection) {
   ACMatches matches;
   for (size_t i = 0; i < 6; ++i) {
@@ -1023,10 +903,7 @@ TEST_F(OmniboxEditModelPopupTest, PopupStepSelection) {
   model()->OnUpOrDownPressed(true, true);
   EXPECT_EQ(Selection(5, Selection::NORMAL), model()->GetPopupSelection());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// Actions are not part of the selection stepping in Android at all.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(OmniboxEditModelPopupTest, PopupStepSelectionWithActions) {
   omnibox_feature_configs::ScopedConfigForTesting<
       omnibox_feature_configs::Toolbelt>
@@ -1136,7 +1013,6 @@ TEST_F(OmniboxEditModelPopupTest, PopupStepSelectionWithActions) {
   model()->OnUpOrDownPressed(true, true);
   EXPECT_EQ(Selection(3, Selection::NORMAL), model()->GetPopupSelection());
 }
-#endif
 
 TEST_F(OmniboxEditModelPopupTest, PopupInlineAutocompleteAndTemporaryText) {
   base::test::ScopedFeatureList feature_list;
@@ -1276,8 +1152,6 @@ TEST_F(OmniboxEditModelPopupTest, ResetFocusOnResultChange) {
             OmniboxPopupSelection(0u, Selection::NORMAL));
 }
 
-// Android handles actions and metrics differently from other platforms.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(OmniboxEditModelPopupTest, OpenActionSelectionLogsOmniboxEvent) {
   base::HistogramTester histogram_tester;
   ACMatches matches;
@@ -1308,7 +1182,6 @@ TEST_F(OmniboxEditModelPopupTest, OpenActionSelectionLogsOmniboxEvent) {
             WindowOpenDisposition::SWITCH_TO_TAB);
   histogram_tester.ExpectUniqueSample("Omnibox.EventCount", 1, 1);
 }
-#endif
 
 TEST_F(OmniboxEditModelPopupTest, OpenThumbsDownSelectionShowsFeedback) {
   // Set the input on the controller.
@@ -1399,7 +1272,6 @@ TEST_F(OmniboxEditModelPopupTest, OpenThumbsDownSelectionShowsFeedback) {
   EXPECT_EQ(FeedbackType::kNone, result->match_at(1)->feedback_type);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // Tests the `GetMatchIcon()` method, verifying that a page favicon is used for
 // `URL_WHAT_YOU_TYPED` matches.
 TEST_F(OmniboxEditModelPopupTest,
@@ -1520,7 +1392,6 @@ TEST_F(OmniboxEditModelPopupTest,
   gfx::test::CheckColors(bitmap.getColor(0, 0),
                          image.ToSkBitmap()->getColor(0, 0));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // Tests the `GetMatchIcon()` method, verifying that the extension's icon is
@@ -1696,7 +1567,6 @@ TEST_F(OmniboxEditModelTest, IPv4AddressPartsCount) {
                            base::Bucket(4, 1)));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // The keyword mode feature is only available on Desktop. Do not test on mobile.
 TEST_F(OmniboxEditModelTest, OpenTabMatch) {
   // When the match comes from the Open Tab Provider while in keyword mode,
@@ -1708,84 +1578,34 @@ TEST_F(OmniboxEditModelTest, OpenTabMatch) {
   match.from_keyword = true;
 
   WindowOpenDisposition disposition;
-  EXPECT_CALL(*client(), OnAutocompleteAccept(_, _, _, _, _, _, _, _, _, _, _))
+  EXPECT_CALL(*client(), OnAutocompleteAccept(_, _, _, _, _, _, _, _, _, _))
       .WillOnce(SaveArg<2>(&disposition));
 
   model()->OnSetFocus(false);  // Avoids DCHECK in OpenMatch().
   model()->SetUserText(u"http://abcd");
   model()->OpenMatchForTesting(match, WindowOpenDisposition::CURRENT_TAB,
-                               GURL(), std::u16string(), 0);
+                               std::u16string(), 0);
   EXPECT_EQ(disposition, WindowOpenDisposition::SWITCH_TO_TAB);
 
-  EXPECT_CALL(*client(), OnAutocompleteAccept(_, _, _, _, _, _, _, _, _, _, _))
+  EXPECT_CALL(*client(), OnAutocompleteAccept(_, _, _, _, _, _, _, _, _, _))
       .WillOnce(SaveArg<2>(&disposition));
 
   // Suggestions not from the Open Tab Provider or not from keyword mode should
   // not change the disposition.
   match.from_keyword = false;
   model()->OpenMatchForTesting(match, WindowOpenDisposition::CURRENT_TAB,
-                               GURL(), std::u16string(), 0);
+                               std::u16string(), 0);
   EXPECT_EQ(disposition, WindowOpenDisposition::CURRENT_TAB);
 
-  EXPECT_CALL(*client(), OnAutocompleteAccept(_, _, _, _, _, _, _, _, _, _, _))
+  EXPECT_CALL(*client(), OnAutocompleteAccept(_, _, _, _, _, _, _, _, _, _))
       .WillOnce(SaveArg<2>(&disposition));
 
   match.provider = controller()->autocomplete_controller()->search_provider();
   match.type = AutocompleteMatchType::SEARCH_WHAT_YOU_TYPED;
   match.from_keyword = true;
   model()->OpenMatchForTesting(match, WindowOpenDisposition::CURRENT_TAB,
-                               GURL(), std::u16string(), 0);
+                               std::u16string(), 0);
   EXPECT_EQ(disposition, WindowOpenDisposition::CURRENT_TAB);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-TEST_F(OmniboxEditModelTest, OpenAiModeTriggersContextualize) {
-  // Create a new model so it initializes QueryContextualizer. We inject our
-  // mock contextualizer using the setter to verify interactions.
-  auto mock_service =
-      std::make_unique<contextual_tasks::MockContextualTasksService>();
-  auto fake_delegate = std::make_unique<FakeQueryContextualizerDelegate>();
-  auto mock_contextualizer = std::make_unique<MockQueryContextualizer>(
-      mock_service.get(), fake_delegate.get());
-
-  auto* mock_ptr = mock_contextualizer.get();
-  model()->SetQueryContextualizerForTesting(std::move(mock_contextualizer));
-
-  AutocompleteMatch match;
-  match.type = AutocompleteMatchType::SEARCH_SUGGEST;
-  match.contents = u"test query";
-  model()->SetCurrentMatchForTest(match);
-
-  EXPECT_CALL(*mock_ptr, MockContextualize(_, "test query", _, _)).Times(1);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kClickOrGesture);
-
-  // Reset the mock contextualizer so it is destroyed before the local
-  // mock_service and fake_delegate it points to.
-  model()->SetQueryContextualizerForTesting(nullptr);
-}
-
-TEST_F(OmniboxEditModelTest, OpenAiModeTriggersContextualizeWithoutService) {
-  // Inject our mock contextualizer with a null service.
-  auto fake_delegate = std::make_unique<FakeQueryContextualizerDelegate>();
-  auto mock_contextualizer =
-      std::make_unique<MockQueryContextualizer>(nullptr, fake_delegate.get());
-
-  auto* mock_ptr = mock_contextualizer.get();
-  model()->SetQueryContextualizerForTesting(std::move(mock_contextualizer));
-
-  AutocompleteMatch match;
-  match.type = AutocompleteMatchType::SEARCH_SUGGEST;
-  match.contents = u"test query";
-  model()->SetCurrentMatchForTest(match);
-
-  EXPECT_CALL(*mock_ptr, MockContextualize(_, "test query", _, _)).Times(1);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kClickOrGesture);
-
-  // Reset the mock contextualizer so it is destroyed before the local
-  // fake_delegate it points to.
-  model()->SetQueryContextualizerForTesting(nullptr);
 }
 
 TEST_F(OmniboxEditModelTest, LogAnswerUsed) {
@@ -1796,7 +1616,7 @@ TEST_F(OmniboxEditModelTest, LogAnswerUsed) {
   match.answer_type = omnibox::ANSWER_TYPE_WEATHER;
   match.destination_url = GURL("https://foo");
   model()->OpenMatchForTesting(match, WindowOpenDisposition::CURRENT_TAB,
-                               GURL(), std::u16string(), 0);
+                               std::u16string(), 0);
   histogram_tester.ExpectUniqueSample("Omnibox.SuggestionUsed.AnswerInSuggest",
                                       8, 1);
 }
@@ -1911,286 +1731,6 @@ TEST_F(OmniboxEditModelPopupTest,
   model()->SetPopupSelection(OmniboxPopupSelection(4));
   EXPECT_TRUE(
       model()->MaybeGetPopupAccessibilityLabelForIPHSuggestion().empty());
-}
-
-TEST_F(OmniboxEditModelPopupTest, AimPopupDisabled) {
-  base::HistogramTester histogram_tester;
-
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(false));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(1);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kKeyboard);
-
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.AimEntrypoint.Activated.ViaKeyboard", true, 1);
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.AimEntrypoint.Activated.UserTextPresent", false, 1);
-}
-
-TEST_F(OmniboxEditModelPopupTest, AimPopupEnabledNavigationFallback) {
-  base::HistogramTester histogram_tester;
-
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(1);
-
-  model()->SetUserText(u"query");  // User input in progress.
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kKeyboard);
-
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.AimEntrypoint.Activated.ViaKeyboard", true, 1);
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.AimEntrypoint.Activated.UserTextPresent", true, 1);
-}
-
-TEST_F(OmniboxEditModelPopupTest, AimPopupEnabledPopupOpened) {
-  base::HistogramTester histogram_tester;
-
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(0);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu);
-
-  EXPECT_EQ(OmniboxPopupState::kAim,
-            controller()->popup_state_manager()->popup_state());
-
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.AimEntrypoint.Activated.ViaKeyboard", false, 1);
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.AimEntrypoint.Activated.UserTextPresent", false, 1);
-}
-
-TEST_F(OmniboxEditModelPopupTest, RecordAiModeMetrics_ThirdParty) {
-  auto* service = client()->GetAiModeButtonService();
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).WillRepeatedly(Return());
-
-  // Test google config.
-  {
-    AiModeButtonUiConfig google_config(
-        SearchEngineType::SEARCH_ENGINE_GOOGLE, u"AI Mode", u"Google",
-        /*favicon_url=*/"", /*navigation_url=*/"",
-        /*navigation_url_empty=*/"");
-    service->current_ui_config_ = google_config;
-
-    base::HistogramTester histogram_tester;
-    model()->RecordAiModeMetrics(u"",
-                                 OmniboxEditModel::AimActivation::kKeyboard);
-
-    // Verify base metrics are recorded.
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Activated.ViaKeyboard", true, 1);
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Activated.UserTextPresent", false, 1);
-    histogram_tester.ExpectBucketCount("Omnibox.AimEntrypoint.Shown", false, 1);
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Shown.ByPageContext.OTHER", false, 1);
-
-    // Verify Google sliced metrics are recorded.
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Activated.ViaKeyboard.google", true, 1);
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Activated.UserTextPresent.google", false, 1);
-    histogram_tester.ExpectBucketCount("Omnibox.AimEntrypoint.Shown.google",
-                                       false, 1);
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Shown.ByPageContext.OTHER.google", false, 1);
-
-    // Verify 3P sliced metrics are NOT recorded.
-    histogram_tester.ExpectTotalCount(
-        "Omnibox.AimEntrypoint.Activated.ViaKeyboard.3p", 0);
-    histogram_tester.ExpectTotalCount(
-        "Omnibox.AimEntrypoint.Activated.UserTextPresent.3p", 0);
-    histogram_tester.ExpectTotalCount("Omnibox.AimEntrypoint.Shown.3p", 0);
-    histogram_tester.ExpectTotalCount(
-        "Omnibox.AimEntrypoint.Shown.ByPageContext.OTHER.3p", 0);
-  }
-
-  // Test 3P config.
-  {
-    AiModeButtonUiConfig third_party_config(
-        SearchEngineType::SEARCH_ENGINE_YAHOO, u"Yahoo AI", u"Yahoo",
-        /*favicon_url=*/"", /*navigation_url=*/"",
-        /*navigation_url_empty=*/"");
-    service->current_ui_config_ = third_party_config;
-
-    base::HistogramTester histogram_tester;
-    model()->RecordAiModeMetrics(u"",
-                                 OmniboxEditModel::AimActivation::kKeyboard);
-
-    // Verify base metrics are recorded.
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Activated.ViaKeyboard", true, 1);
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Activated.UserTextPresent", false, 1);
-    histogram_tester.ExpectBucketCount("Omnibox.AimEntrypoint.Shown", false, 1);
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Shown.ByPageContext.OTHER", false, 1);
-
-    // Verify Google sliced metrics are recorded.
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Activated.ViaKeyboard.3p", true, 1);
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Activated.UserTextPresent.3p", false, 1);
-    histogram_tester.ExpectBucketCount("Omnibox.AimEntrypoint.Shown.3p", false,
-                                       1);
-    histogram_tester.ExpectBucketCount(
-        "Omnibox.AimEntrypoint.Shown.ByPageContext.OTHER.3p", false, 1);
-
-    // Verify 3P sliced metrics are NOT recorded.
-    histogram_tester.ExpectTotalCount(
-        "Omnibox.AimEntrypoint.Activated.ViaKeyboard.google", 0);
-    histogram_tester.ExpectTotalCount(
-        "Omnibox.AimEntrypoint.Activated.UserTextPresent.google", 0);
-    histogram_tester.ExpectTotalCount("Omnibox.AimEntrypoint.Shown.google", 0);
-    histogram_tester.ExpectTotalCount(
-        "Omnibox.AimEntrypoint.Shown.ByPageContext.OTHER.google", 0);
-  }
-}
-
-TEST_F(OmniboxEditModelPopupTest, AimPopupEnabled_ForcedNavigationDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(omnibox::kAiModeEntryPointAlwaysNavigates);
-
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(0);
-
-  controller()->popup_state_manager()->SetPopupState(OmniboxPopupState::kNone);
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu);
-
-  EXPECT_EQ(OmniboxPopupState::kAim,
-            controller()->popup_state_manager()->popup_state());
-
-  controller()->popup_state_manager()->SetPopupState(OmniboxPopupState::kNone);
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kKeyboard);
-
-  EXPECT_EQ(OmniboxPopupState::kAim,
-            controller()->popup_state_manager()->popup_state());
-}
-
-TEST_F(OmniboxEditModelPopupTest, AimPopupEnabled_ForcedNavigationEnabled) {
-  base::HistogramTester histogram_tester;
-  base::UserActionTester user_action_tester;
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(omnibox::kAiModeEntryPointAlwaysNavigates);
-  controller()->popup_state_manager()->SetPopupState(OmniboxPopupState::kNone);
-
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(1);
-
-  model()->SetUserText(u"query");
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kKeyboard);
-
-  EXPECT_EQ(OmniboxPopupState::kNone,
-            controller()->popup_state_manager()->popup_state());
-
-  EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualSearch.UserAction.SubmitQueryV2.WithoutContext."
-                "Omnibox"),
-            1);
-  histogram_tester.ExpectUniqueSample(
-      "ContextualSearch.UserAction.SubmitQueryV2.Omnibox",
-      contextual_search::ContextualSearchContextState::kWithoutContext, 1);
-
-  testing::Mock::VerifyAndClearExpectations(client());
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(0);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu);
-
-  EXPECT_EQ(OmniboxPopupState::kAim,
-            controller()->popup_state_manager()->popup_state());
-}
-
-TEST_F(OmniboxEditModelPopupTest, AiModeButtonClickNtpOmnibox) {
-  base::HistogramTester histogram_tester;
-  base::UserActionTester user_action_tester;
-
-  client()->location_bar_model()->set_page_classification(
-      metrics::OmniboxEventProto::INSTANT_NTP_WITH_OMNIBOX_AS_STARTING_FOCUS);
-
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(0);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kClickOrGesture);
-
-  EXPECT_EQ(OmniboxPopupState::kAim,
-            controller()->popup_state_manager()->popup_state());
-
-  EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualSearch.AiModeButtonClick.NtpOmnibox"),
-            1);
-  histogram_tester.ExpectUniqueSample(
-      "ContextualSearch.AiModeButtonClick.NtpOmnibox", true, 1);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu);
-
-  EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualSearch.AiModeButtonClick.NtpOmnibox"),
-            1);
-  histogram_tester.ExpectUniqueSample(
-      "ContextualSearch.AiModeButtonClick.NtpOmnibox", true, 1);
-}
-
-TEST_F(OmniboxEditModelPopupTest, AiModeButtonClickSrpOmnibox) {
-  base::HistogramTester histogram_tester;
-  base::UserActionTester user_action_tester;
-
-  client()->location_bar_model()->set_page_classification(
-      metrics::OmniboxEventProto::
-          SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT);
-
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(0);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kKeyboard);
-
-  EXPECT_EQ(OmniboxPopupState::kAim,
-            controller()->popup_state_manager()->popup_state());
-
-  EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualSearch.AiModeButtonClick.SrpOmnibox"),
-            1);
-  histogram_tester.ExpectUniqueSample(
-      "ContextualSearch.AiModeButtonClick.SrpOmnibox", true, 1);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu);
-
-  EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualSearch.AiModeButtonClick.SrpOmnibox"),
-            1);
-  histogram_tester.ExpectUniqueSample(
-      "ContextualSearch.AiModeButtonClick.SrpOmnibox", true, 1);
-}
-
-TEST_F(OmniboxEditModelPopupTest, AiModeButtonClickWebOmnibox) {
-  base::HistogramTester histogram_tester;
-  base::UserActionTester user_action_tester;
-
-  client()->location_bar_model()->set_page_classification(
-      metrics::OmniboxEventProto::OTHER);
-
-  EXPECT_CALL(*client(), IsAimPopupEnabled()).WillRepeatedly(Return(true));
-  EXPECT_CALL(*client(), OpenUrl(_, _)).Times(0);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kKeyboard);
-
-  EXPECT_EQ(OmniboxPopupState::kAim,
-            controller()->popup_state_manager()->popup_state());
-
-  EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualSearch.AiModeButtonClick.WebOmnibox"),
-            1);
-  histogram_tester.ExpectUniqueSample(
-      "ContextualSearch.AiModeButtonClick.WebOmnibox", true, 1);
-
-  model()->OpenAiMode(OmniboxEditModel::AimActivation::kContextMenu);
-
-  EXPECT_EQ(user_action_tester.GetActionCount(
-                "ContextualSearch.AiModeButtonClick.WebOmnibox"),
-            1);
-  histogram_tester.ExpectUniqueSample(
-      "ContextualSearch.AiModeButtonClick.WebOmnibox", true, 1);
 }
 
 // Test observer that clears results when OnContentsChanged is called,
@@ -2334,196 +1874,4 @@ TEST_F(OmniboxEditModelPopupTest, OpenFeaturedSearchMatch) {
   EXPECT_TRUE(model()->is_keyword_selected());
   EXPECT_EQ(u"@bookmarks", model()->keyword());
   EXPECT_FALSE(model()->is_keyword_hint());
-}
-
-TEST_F(OmniboxEditModelTest, NavigateToThirdPartyAiMode) {
-  // Setup testing config.
-  AiModeButtonUiConfig test_config(
-      SearchEngineType::SEARCH_ENGINE_YAHOO, u"Yahoo AI", u"Yahoo",
-      "https://url.com/favicon.ico", "https://url.com/search?p={searchTerms}",
-      "https://url-empty.com");
-  client()->GetAiModeButtonService()->current_ui_config_ = test_config;
-
-  // Test with query.
-  EXPECT_CALL(*client(), OpenUrl(GURL("https://url.com/search?p=query"),
-                                 WindowOpenDisposition::CURRENT_TAB))
-      .Times(1);
-  model()->NavigateToThirdPartyAiMode(u"query");
-
-  // Test without query.
-  EXPECT_CALL(*client(), OpenUrl(GURL("https://url-empty.com"),
-                                 WindowOpenDisposition::CURRENT_TAB))
-      .Times(1);
-  model()->NavigateToThirdPartyAiMode(u"");
-}
-
-class OmniboxEditModelContextualSearchTest
-    : public BrowserWithTestWindowTest {
- public:
-  OmniboxEditModelContextualSearchTest() = default;
-  ~OmniboxEditModelContextualSearchTest() override = default;
-
-  void SetUp() override {
-    BrowserWithTestWindowTest::SetUp();
-
-    // Create the ChromeOmniboxClient.
-    auto omnibox_client = std::make_unique<ChromeOmniboxClient>(
-        /*location_bar=*/nullptr, browser(), profile());
-
-    // Create the OmniboxController.
-    controller_ =
-        std::make_unique<OmniboxController>(std::move(omnibox_client));
-
-    // Create the TestOmniboxEditModel.
-    auto edit_model = std::make_unique<TestOmniboxEditModel>(
-        controller_.get(), profile()->GetPrefs());
-    model_ = edit_model.get();
-    controller_->SetEditModelForTesting(std::move(edit_model));
-  }
-
-  void TearDown() override {
-    model_ = nullptr;
-    controller_.reset();
-    BrowserWithTestWindowTest::TearDown();
-  }
-
-  TestOmniboxEditModel* model() { return model_; }
-  OmniboxController* controller() { return controller_.get(); }
-
- private:
-  std::unique_ptr<OmniboxController> controller_;
-  raw_ptr<TestOmniboxEditModel> model_ = nullptr;
-};
-
-TEST_F(OmniboxEditModelContextualSearchTest,
-       NavigateToAiModeWithSessionCreatesSearchUrl) {
-  auto session_handle =
-      std::make_unique<contextual_search::MockContextualSearchSessionHandle>();
-  EXPECT_CALL(*session_handle, CreateSearchUrl(_, _)).Times(1);
-
-  model()
-      ->NavigateToAiModeWithContextualizerOnContextualizationCompleteForTesting(
-          u"test query", WindowOpenDisposition::CURRENT_TAB,
-          session_handle->AsWeakPtr());
-}
-
-TEST_F(OmniboxEditModelContextualSearchTest,
-       NavigateToAiModeWithNullSessionCreatesSessionHandleAndSearchUrl) {
-  // Set the testing factory for ContextualSearchService.
-  ContextualSearchServiceFactory::GetInstance()->SetTestingFactory(
-      profile(), base::BindRepeating([](content::BrowserContext* context)
-                                         -> std::unique_ptr<KeyedService> {
-        return std::make_unique<contextual_search::MockContextualSearchService>(
-            /*identity_manager=*/nullptr,
-            /*url_loader_factory=*/nullptr,
-            /*template_url_service=*/nullptr,
-            /*variations_client=*/nullptr, version_info::Channel::UNKNOWN,
-            /*locale=*/"");
-      }));
-
-  auto* contextual_search_service =
-      static_cast<contextual_search::MockContextualSearchService*>(
-          ContextualSearchServiceFactory::GetForProfile(profile()));
-  ASSERT_TRUE(contextual_search_service);
-
-  auto session_handle =
-      std::make_unique<contextual_search::MockContextualSearchSessionHandle>();
-  auto* session_handle_ptr = session_handle.get();
-  EXPECT_CALL(*session_handle_ptr, CreateSearchUrl(_, _)).Times(1);
-
-  // When CreateSession is called, return our mock session handle.
-  EXPECT_CALL(*contextual_search_service, CreateSession(_, _, _))
-      .WillOnce(
-          [&](std::unique_ptr<
-                  contextual_search::ContextualSearchContextController::
-                      ConfigParams> config_params,
-              contextual_search::ContextualSearchSource source,
-              std::optional<lens::LensOverlayInvocationSource>
-                  invocation_source) { return std::move(session_handle); });
-
-  // Call the complete callback with nullptr (as if no session handle exists
-  // yet).
-  model()
-      ->NavigateToAiModeWithContextualizerOnContextualizationCompleteForTesting(
-          u"test query", WindowOpenDisposition::CURRENT_TAB, nullptr);
-}
-
-TEST_F(OmniboxEditModelTest, OpenComposeboxForAskG) {
-  EXPECT_NE(controller()->popup_state_manager()->popup_state(),
-            OmniboxPopupState::kAim);
-
-  model()->OpenComposeboxForAskG();
-
-  EXPECT_EQ(controller()->popup_state_manager()->popup_state(),
-            OmniboxPopupState::kAim);
-}
-
-TEST_F(OmniboxEditModelTest, OpenMatchWithActionPreservesPopupState) {
-  class TestAimAction : public OmniboxAction {
-   public:
-    TestAimAction()
-        : OmniboxAction(OmniboxAction::LabelStrings(), GURL()) {}
-    void Execute(ExecutionContext& context) const override {
-      context.client_->OpenComposeboxForAskG();
-    }
-
-   protected:
-    ~TestAimAction() override = default;
-  };
-
-  AutocompleteMatch match(
-      controller()->autocomplete_controller()->search_provider(), 1000, false,
-      AutocompleteMatchType::SEARCH_SUGGEST);
-  match.takeover_action = base::MakeRefCounted<TestAimAction>();
-
-  EXPECT_NE(controller()->popup_state_manager()->popup_state(),
-            OmniboxPopupState::kAim);
-
-  model()->OnSetFocus(false);
-  model()->OpenMatchForTesting(
-      match, WindowOpenDisposition::CURRENT_TAB, GURL(), std::u16string(),
-      /*index=*/0, base::TimeTicks::Now());
-
-  EXPECT_EQ(controller()->popup_state_manager()->popup_state(),
-            OmniboxPopupState::kAim);
-}
-
-TEST_F(OmniboxEditModelContextualSearchTest,
-       OpenComposeboxForAskGPopulatesContext) {
-  const GURL expected_url("https://example.com/test-page");
-  AddTab(browser(), expected_url);
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(web_contents);
-
-  tabs::TabInterface* tab = browser()->tab_strip_model()->GetActiveTab();
-  ASSERT_TRUE(tab);
-  int32_t expected_tab_handle = tab->GetHandle().raw_value();
-  SessionID session_id = sessions::SessionTabHelper::IdForTab(web_contents);
-
-  // Trigger the AskG flow.
-  model()->OpenComposeboxForAskG();
-
-  // Verify the popup state is correct.
-  EXPECT_EQ(controller()->popup_state_manager()->popup_state(),
-            OmniboxPopupState::kAim);
-
-  // Verify context was populated correctly with TabHandle (not SessionID).
-  SearchboxContextData* context_data =
-      browser()->GetFeatures().searchbox_context_data();
-  ASSERT_TRUE(context_data);
-
-  std::unique_ptr<SearchboxContextData::Context> context =
-      context_data->TakePendingContext();
-  ASSERT_TRUE(context);
-  ASSERT_EQ(context->file_infos.size(), 1u);
-
-  const auto& attachment = context->file_infos[0];
-  ASSERT_TRUE(attachment->is_tab_attachment());
-
-  const auto& tab_attachment = attachment->get_tab_attachment();
-  EXPECT_EQ(tab_attachment->tab_id, expected_tab_handle);
-  EXPECT_NE(tab_attachment->tab_id, session_id.id());
-  EXPECT_EQ(tab_attachment->url, expected_url);
 }

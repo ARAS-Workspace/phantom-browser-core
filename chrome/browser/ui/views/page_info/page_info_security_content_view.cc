@@ -55,44 +55,18 @@ void PageInfoSecurityContentView::SetIdentityInfo(
 
   const int icon_size = GetLayoutConstant(LayoutConstant::kPageInfoIconSize);
   if (security_description->summary_style == SecuritySummaryColor::RED) {
-    if (identity_info.safe_browsing_status ==
-            PageInfo::SAFE_BROWSING_STATUS_MALWARE ||
-        identity_info.safe_browsing_status ==
-            PageInfo::SAFE_BROWSING_STATUS_SOCIAL_ENGINEERING ||
-        identity_info.safe_browsing_status ==
-            PageInfo::SAFE_BROWSING_STATUS_UNWANTED_SOFTWARE) {
-      security_view_->SetIcon(ui::ImageModel::FromVectorIcon(
-          features::IsRoundedIconsEnabled() ? vector_icons::kDangerousFilledIcon
-                                            : vector_icons::kDangerousOldIcon,
-          ui::kColorAlertHighSeverity, icon_size));
-    } else {
-      security_view_->SetIcon(ui::ImageModel::FromVectorIcon(
-          features::IsRoundedIconsEnabled()
-              ? vector_icons::kWarningFilledIcon
-              : vector_icons::kNotSecureWarningOldIcon,
-          ui::kColorAlertHighSeverity, icon_size));
-    }
+    security_view_->SetIcon(ui::ImageModel::FromVectorIcon(
+        features::IsRoundedIconsEnabled()
+            ? vector_icons::kWarningFilledIcon
+            : vector_icons::kNotSecureWarningOldIcon,
+        ui::kColorAlertHighSeverity, icon_size));
     security_view_->SetSummary(security_description->summary, STYLE_RED);
-  } else if (security_description->summary_style ==
-                 SecuritySummaryColor::ENTERPRISE &&
-             (identity_info.safe_browsing_status ==
-                  PageInfo::SAFE_BROWSING_STATUS_MANAGED_POLICY_WARN ||
-              identity_info.safe_browsing_status ==
-                  PageInfo::SAFE_BROWSING_STATUS_MANAGED_POLICY_BLOCK)) {
-    security_view_->SetIcon(PageInfoViewFactory::GetImageModel(
-        features::IsRoundedIconsEnabled() ? vector_icons::kDomainIcon
-                                          : vector_icons::kBusinessOldIcon));
-    security_view_->SetSummary(security_description->summary,
-                               views::style::STYLE_BODY_3_MEDIUM);
   } else {
     security_view_->SetIcon(PageInfoViewFactory::GetConnectionSecureIcon());
     security_view_->SetSummary(security_description->summary,
                                views::style::STYLE_BODY_3_MEDIUM);
   }
-  security_view_->SetDetailsWithLearnMore(
-      security_description->details,
-      base::BindRepeating(&PageInfoSecurityContentView::SecurityDetailsClicked,
-                          base::Unretained(this)));
+  security_view_->SetDetails(security_description->details);
 
   // The "re-enable warnings" button is shown if the user has bypassed SSL
   // error interstitials or HTTP warning interstitials (with HTTPS-First Mode
@@ -252,39 +226,12 @@ void PageInfoSecurityContentView::SetIdentityInfo(
         views::style::STYLE_BODY_4, kColorPageInfoSubtitleForeground);
   }
 
-  if (identity_info.show_change_password_buttons) {
-    security_view_->AddPasswordReuseButtons(
-        identity_info.safe_browsing_status,
-        base::BindRepeating(
-            [](PageInfoSecurityContentView* view) {
-              view->presenter_->OnChangePasswordButtonPressed();
-            },
-            this),
-        base::BindRepeating(
-            [](PageInfoSecurityContentView* view) {
-              view->GetWidget()->Close();
-              view->presenter_->OnAllowlistPasswordReuseButtonPressed();
-            },
-            this));
-  }
   PreferredSizeChanged();
 }
 
 void PageInfoSecurityContentView::ResetDecisionsClicked() {
   presenter_->OnRevokeSSLErrorBypassButtonPressed();
   GetWidget()->Close();
-}
-
-void PageInfoSecurityContentView::SecurityDetailsClicked(
-    const ui::Event& event) {
-  if (security_description_type_ == SecurityDescriptionType::SAFETY_TIP) {
-    presenter_->OpenSafetyTipHelpCenterPage();
-  } else if (security_description_type_ ==
-             SecurityDescriptionType::SAFE_BROWSING) {
-    presenter_->OpenSafeBrowsingHelpCenterPage(&event);
-  } else {
-    presenter_->OpenConnectionHelpCenterPage(event);
-  }
 }
 
 BEGIN_METADATA(PageInfoSecurityContentView)

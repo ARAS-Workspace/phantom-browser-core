@@ -34,12 +34,6 @@
 #include "services/audio/service.h"
 #include "services/audio/service_factory.h"
 
-#if BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS) && BUILDFLAG(IS_WIN)
-#define PASS_EDID_ON_COMMAND_LINE 1
-#include "ui/display/util/edid_parser.h"
-#include "ui/display/win/audio_edid_scan.h"
-#endif  // BUILDFLAG(ENABLE_PASSTHROUGH_AUDIO_CODECS) && BUILDFLAG(IS_WIN)
-
 namespace content {
 
 namespace {
@@ -86,13 +80,6 @@ void LaunchAudioServiceInProcess(
   if (!BrowserMainLoop::GetInstance())
     return;
 
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(USE_CRAS)
-  if (GetContentClient()->browser()->EnforceSystemAudioEchoCancellation()) {
-    base::CommandLine::ForCurrentProcess()->AppendSwitch(
-        switches::kSystemAecEnabled);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(USE_CRAS)
-
   // TODO(crbug.com/40580951): Remove
   // BrowserMainLoop::GetAudioManager().
   audio::Service::GetInProcessTaskRunner()->PostTask(
@@ -124,19 +111,11 @@ void LaunchAudioServiceOutOfProcess(
   // UI MessageLoop type, to run AVFoundation and CoreAudio code.
   // See https://crbug.com/834581.
   switches.push_back(switches::kMessageLoopTypeUi);
-#elif BUILDFLAG(IS_WIN)
-  if (GetContentClient()->browser()->ShouldEnableAudioProcessHighPriority())
-    switches.push_back(switches::kAudioProcessHighPriority);
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)
 #ifdef PASS_EDID_ON_COMMAND_LINE
   switches.push_back(base::StrCat({switches::kAudioCodecsFromEDID, "=",
                                    base::NumberToString(codec_bitmask)}));
 #endif  // PASS_EDID_ON_COMMAND_LINE
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(USE_CRAS)
-  if (GetContentClient()->browser()->EnforceSystemAudioEchoCancellation()) {
-    switches.push_back(switches::kSystemAecEnabled);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(USE_CRAS)
   ServiceProcessHost::Launch(
       std::move(receiver),
       ServiceProcessHost::Options()

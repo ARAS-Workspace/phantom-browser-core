@@ -67,15 +67,9 @@
 #include "ui/gfx/scrollbar_size.h"
 #include "ui/views/widget/widget.h"
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 #include "chrome/browser/download/bubble/download_display_controller.h"
 #include "chrome/browser/ui/download/download_display.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/views/win/hwnd_util.h"
-#endif
 
 namespace extensions {
 namespace {
@@ -94,14 +88,12 @@ class CreateAndLoadUserWebContentsObserver
             })) {}
 };
 
-#if !BUILDFLAG(IS_CHROMEOS)
 bool IsDownloadSurfaceVisible(BrowserWindow* window) {
   return window->GetDownloadBubbleUIController()
       ->GetDownloadDisplayController()
       ->download_display_for_testing()
       ->IsShowingDetails();
 }
-#endif
 
 // Helper to ensure all extension hosts are destroyed during the test. If a host
 // is still alive, the Profile can not be destroyed in
@@ -406,7 +398,7 @@ IN_PROC_BROWSER_TEST_F(BrowserActionInteractiveTest,
 
   // Non-Aura Linux uses a singleton for the popup, so it looks like all windows
   // have popups if there is any popup open.
-#if !((BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && !defined(USE_AURA))
+#if !(BUILDFLAG(IS_LINUX) && !defined(USE_AURA))
   // Starting window does not have a popup.
   EXPECT_FALSE(ExtensionActionTestHelper::Create(browser())->HasPopup());
 #endif
@@ -664,39 +656,6 @@ IN_PROC_BROWSER_TEST_F(BrowserActionInteractiveViewsTest,
   chrome::CloseWindow(browser());
 }
 
-#if BUILDFLAG(IS_WIN)
-// Forcibly closing a browser HWND with a popup should not cause a crash.
-IN_PROC_BROWSER_TEST_F(BrowserActionInteractiveTest, DestroyHWNDDoesNotCrash) {
-  OpenPopupViaAPI(false);
-
-  ToolbarActionViewModel* popup_owner =
-      extensions_container()->popup_owner_for_testing();
-  ASSERT_TRUE(popup_owner);
-  const gfx::NativeView popup_view =
-      popup_owner->GetPopupNativeViewForTesting();
-  EXPECT_NE(gfx::NativeView(), popup_view);
-
-  const HWND popup_hwnd = views::HWNDForNativeView(popup_view);
-  EXPECT_EQ(TRUE, ::IsWindow(popup_hwnd));
-  const HWND browser_hwnd =
-      views::HWNDForNativeView(browser()->GetWindow()->GetNativeWindow());
-  EXPECT_EQ(TRUE, ::IsWindow(browser_hwnd));
-
-  // Create a new browser window to prevent the message loop from terminating.
-  browser()->OpenURL(
-      content::OpenURLParams(GURL("chrome://version"), content::Referrer(),
-                             WindowOpenDisposition::NEW_WINDOW,
-                             ui::PAGE_TRANSITION_TYPED, false),
-      /*navigation_handle_callback=*/{});
-
-  // Forcibly closing the browser HWND should not cause a crash.
-  EXPECT_EQ(TRUE, ::CloseWindow(browser_hwnd));
-  EXPECT_EQ(TRUE, ::DestroyWindow(browser_hwnd));
-  EXPECT_EQ(FALSE, ::IsWindow(browser_hwnd));
-  EXPECT_EQ(FALSE, ::IsWindow(popup_hwnd));
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 class MainFrameSizeWaiter : public content::WebContentsObserver {
  public:
   MainFrameSizeWaiter(content::WebContents* web_contents,
@@ -725,10 +684,7 @@ class MainFrameSizeWaiter : public content::WebContentsObserver {
   base::RunLoop run_loop_;
 };
 
-// TODO(crbug.com/40791502): Test crashes on Windows
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_BrowserActionPopup DISABLED_BrowserActionPopup
-#elif BUILDFLAG(IS_LINUX) && \
+#if BUILDFLAG(IS_LINUX) && \
     (defined(THREAD_SANITIZER) || defined(ADDRESS_SANITIZER))
 // TODO(crbug.com/40803969): Test is flaky for linux tsan and asan builds
 #define MAYBE_BrowserActionPopup DISABLED_BrowserActionPopup
@@ -1230,13 +1186,7 @@ IN_PROC_BROWSER_TEST_F(NavigatingExtensionPopupInteractiveTest,
   EXPECT_TRUE(base::PathExists(
       downloads_directory.AppendASCII("download-test3-attachment.gif")));
 
-  // The test verification below is applicable only to scenarios where the
-  // download surface is supported - on ChromeOS, instead of the download
-  // surface, there is a download notification in the right-bottom corner of the
-  // screen.
-#if !BUILDFLAG(IS_CHROMEOS)
   EXPECT_TRUE(IsDownloadSurfaceVisible(BrowserWindow::FromBrowser(browser())));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(NavigatingExtensionPopupInteractiveTest,
@@ -1266,13 +1216,7 @@ IN_PROC_BROWSER_TEST_F(NavigatingExtensionPopupInteractiveTest,
   EXPECT_TRUE(base::PathExists(
       downloads_directory.AppendASCII("download-test3-attachment.gif")));
 
-  // The test verification below is applicable only to scenarios where the
-  // download surface is supported - on ChromeOS, instead of the download
-  // surface, there is a download notification in the right-bottom corner of the
-  // screen.
-#if !BUILDFLAG(IS_CHROMEOS)
   EXPECT_TRUE(IsDownloadSurfaceVisible(BrowserWindow::FromBrowser(browser())));
-#endif
 }
 
 }  // namespace

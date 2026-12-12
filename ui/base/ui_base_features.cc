@@ -11,16 +11,8 @@
 #include "base/metrics/field_trial_params.h"
 #include "build/build_config.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif
-
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ui/base/shortcut_mapping_pref_delegate.h"
 #endif
 
 namespace features {
@@ -34,48 +26,6 @@ BASE_FEATURE_PARAM(bool,
                    &kSendEmptyGestureScrollUpdate,
                    "filter_out_empty_updates",
                    false);
-
-#if BUILDFLAG(IS_WIN)
-// If enabled, calculate native window occlusion - Windows-only.
-BASE_FEATURE(kCalculateNativeWinOcclusion, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Once enabled, the exact behavior is dictated by the field trial param
-// name `kApplyNativeOcclusionToCompositorType`.
-BASE_FEATURE(kApplyNativeOcclusionToCompositor,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// If enabled, native window occlusion tracking will always be used, even if
-// CHROME_HEADLESS is set.
-BASE_FEATURE(kAlwaysTrackNativeWindowOcclusionForTest,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// If enabled, native window occlusion tracking listens for
-// EVENT_OBJECT_DESTROY on top-level windows that previously occluded a tracked
-// window, and recalculates occlusion when one of them is destroyed. This
-// covers the case where the owning process is forcibly terminated (e.g., via
-// TerminateProcess), which doesn't reliably fire EVENT_OBJECT_HIDE or
-// EVENT_SYSTEM_FOREGROUND. Enabled by default; behind a feature flag so it
-// can be disabled remotely via Finch if a regression is observed. See
-// https://crbug.com/510416850 for context.
-BASE_FEATURE(kRecalculateNativeWinOcclusionOnWindowDestroy,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Field trial param name for `kApplyNativeOcclusionToCompositor`.
-const base::FeatureParam<std::string> kApplyNativeOcclusionToCompositorType{
-    &kApplyNativeOcclusionToCompositor, "type", /*default=*/""};
-
-// When the WindowTreeHost is occluded or hidden, resources are released and
-// the compositor is hidden. See WindowTreeHost for specifics on what this
-// does.
-const char kApplyNativeOcclusionToCompositorTypeRelease[] = "release";
-// When the WindowTreeHost is occluded the frame rate is throttled.
-const char kApplyNativeOcclusionToCompositorTypeThrottle[] = "throttle";
-// Release when hidden, throttle when occluded.
-const char kApplyNativeOcclusionToCompositorTypeThrottleAndRelease[] =
-    "throttle_and_release";
-
-BASE_FEATURE(kHideCursorWhileTyping, base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_MAC)
 BASE_FEATURE(kOnlyUseWindowResizeHelperOnResize,
@@ -92,47 +42,6 @@ BASE_FEATURE(kAsyncLiveResize, base::FEATURE_DISABLED_BY_DEFAULT);
 // compositor frame has been received.
 BASE_FEATURE(kAlphaInsteadOfCATransaction, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Integrate input method specific settings to Chrome OS settings page.
-// https://crbug.com/895886.
-BASE_FEATURE(kSettingsShowsPerKeyboardSettings,
-             "InputMethodIntegratedSettings",
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE(kDeprecateAltClick, base::FEATURE_DISABLED_BY_DEFAULT);
-
-bool IsDeprecateAltClickEnabled() {
-  return base::FeatureList::IsEnabled(kDeprecateAltClick);
-}
-
-BASE_FEATURE(kNotificationsIgnoreRequireInteraction,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsNotificationsIgnoreRequireInteractionEnabled() {
-  return base::FeatureList::IsEnabled(kNotificationsIgnoreRequireInteraction);
-}
-
-// Enables settings that allow users to remap the F11 and F12 keys in the
-// "Customize keyboard keys" page.
-BASE_FEATURE(kSupportF11AndF12KeyShortcuts, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool AreF11AndF12ShortcutsEnabled() {
-  // TODO(crbug.com/40203434): Remove this once kDeviceI18nShortcutsEnabled
-  // policy is deprecated. This policy allows managed users to still be able to
-  // use deprecated legacy shortcuts which some enterprise customers rely on.
-  if (::ui::ShortcutMappingPrefDelegate::IsInitialized()) {
-    ::ui::ShortcutMappingPrefDelegate* instance =
-        ::ui::ShortcutMappingPrefDelegate::GetInstance();
-    if (instance && instance->IsDeviceEnterpriseManaged()) {
-      return instance->IsI18nShortcutPrefEnabled() &&
-             base::FeatureList::IsEnabled(
-                 features::kSupportF11AndF12KeyShortcuts);
-    }
-  }
-  return base::FeatureList::IsEnabled(features::kSupportF11AndF12KeyShortcuts);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_OZONE)
 BASE_FEATURE(kOzoneBubblesUsePlatformWidgets, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -158,11 +67,7 @@ BASE_FEATURE(kGlobalShortcutsPortalPreferredTrigger,
 // blink. Currently enabled by default on Windows only.
 // TODO(crbug.com/40845719) - Implement for other platforms.
 BASE_FEATURE(kSystemCursorSizeSupported,
-#if BUILDFLAG(IS_WIN)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
 bool IsSystemCursorSizeSupported() {
@@ -204,33 +109,16 @@ BASE_FEATURE(kUiCompositorUsesLayerLists, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables the use of a touch fling curve that is based on the behavior of
 // native apps on Windows.
 BASE_FEATURE(kExperimentalFlingAnimation,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
 #endif
 );
 
-#if BUILDFLAG(IS_ANDROID)
-// Whether to use the desktop scrolling behavior on Android. This is intended
-// for desktop Android, though it's available everywhere.
-BASE_FEATURE(kDesktopFlingCurveOnAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Whether to suppress legacy overscroll edge glow (OverscrollGlow) on Android.
-// This is intended for desktop Android, where neither elastic stretch nor
-// legacy shade should be shown.
-BASE_FEATURE(kSuppressOverscrollGlow, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
-
 #if !BUILDFLAG(IS_APPLE)
 // Cached in Java as well, make sure defaults are updated together.
-BASE_FEATURE(kElasticOverscroll,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else  // BUILDFLAG(IS_ANDROID)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
+BASE_FEATURE(kElasticOverscroll, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
 
 // Limits the scroll delta to the size of the scroller when scrolled using the
@@ -243,32 +131,12 @@ BASE_FEATURE(kFocusFollowsCursor, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kDragDropOnlySynthesizeHttpOrHttpsUrlsFromText,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_CHROMEOS)
-bool IsImprovedKeyboardShortcutsEnabled() {
-  // TODO(crbug.com/40203434): Remove this once kDeviceI18nShortcutsEnabled
-  // policy is deprecated.
-  if (::ui::ShortcutMappingPrefDelegate::IsInitialized()) {
-    ::ui::ShortcutMappingPrefDelegate* instance =
-        ::ui::ShortcutMappingPrefDelegate::GetInstance();
-    if (instance && instance->IsDeviceEnterpriseManaged()) {
-      return instance->IsI18nShortcutPrefEnabled();
-    }
-  }
-  return true;
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // Whether to enable new touch text editing features such as extra touch
 // selection gestures and quick menu options. Planning to release for ChromeOS
 // first, then possibly also enable some parts for other platforms later.
 // TODO(b/262297017): Clean up after touch text editing redesign ships.
 BASE_FEATURE(kTouchTextEditingRedesign,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
 bool IsTouchTextEditingRedesignEnabled() {
@@ -277,8 +145,7 @@ bool IsTouchTextEditingRedesignEnabled() {
 
 // This feature enables drag and drop using touch input devices.
 BASE_FEATURE(kTouchDragAndDrop,
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
@@ -304,8 +171,7 @@ bool IsForcedColorsEnabled() {
 // and Linux. This feature will be released for other platforms in later
 // milestones.
 BASE_FEATURE(kEyeDropper,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
@@ -373,13 +239,8 @@ BASE_FEATURE(kUIDebugTools,
 
 bool IsSwipeToMoveCursorEnabled() {
   static const bool enabled =
-#if BUILDFLAG(IS_ANDROID)
-      base::android::android_info::sdk_int() >=
-      base::android::android_info::SDK_VERSION_R;
-#else
       base::FeatureList::IsEnabled(kSwipeToMoveCursor) ||
       IsTouchTextEditingRedesignEnabled();
-#endif
   return enabled;
 }
 
@@ -431,19 +292,10 @@ bool IsVariableRefreshRateAlwaysOn() {
 
 BASE_FEATURE(kBubbleMetricsApi, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_WIN)
-BASE_FEATURE(kUseGammaContrastRegistrySettings,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_WIN)
-
 BASE_FEATURE(kBubbleFrameViewTitleIsHeading, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kEnableGestureBeginEndTypes,
-#if !BUILDFLAG(IS_CHROMEOS)
              base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 );
 
 BASE_FEATURE(kUseUtf8EncodingForSvgImage, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -465,11 +317,7 @@ BASE_FEATURE(kNonBlockingOsClipboardReads, base::FEATURE_ENABLED_BY_DEFAULT);
 // to be done via corner points. See https://crbug.com/720596 for details.
 BASE_FEATURE(kEnablePixelCanvasRecording,
              "enable-pixel-canvas-recording",
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
 bool IsPixelCanvasRecordingEnabled() {
@@ -527,7 +375,7 @@ BASE_FEATURE(kWebUIRoundedIcons, base::FEATURE_DISABLED_BY_DEFAULT);
 // Updates the default dark neutrals for the theme palette.
 BASE_FEATURE(kChromeDarkNeutrals26, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 BASE_FEATURE(kUsePortalAccentColor, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif
 

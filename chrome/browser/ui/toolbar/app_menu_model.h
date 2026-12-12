@@ -12,7 +12,6 @@
 #include "base/timer/elapsed_timer.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_constants.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/user_education/common/menu/highlighting_simple_menu_model_delegate.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -113,7 +112,7 @@ enum AppMenuAction {
   MENU_ACTION_SAFETY_HUB_MANAGE_EXTENSIONS = 91,
   MENU_ACTION_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL = 92,
   // MENU_ACTION_DECLUTTER_TABS = 93, // DEPRECATED
-  MENU_ACTION_OPEN_GLIC = 94,
+  // MENU_ACTION_OPEN_GLIC = 94, // DEPRECATED
   MENU_ACTION_FIND_EXTENSIONS = 95,
   MENU_SHOW_SIGNIN = 96,
   MENU_ACTION_RECENT_TABS_SEE_DEVICE_TABS = 97,
@@ -127,8 +126,6 @@ enum AppMenuAction {
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ui/enums.xml:WrenchMenuAction)
 
-enum class AlertMenuItem { kNone, kPasswordManager };
-
 // Function to record WrenchMenu.MenuAction histogram
 void LogWrenchMenuAction(AppMenuAction action_id);
 
@@ -141,8 +138,6 @@ void SetCommandIcon(ui::SimpleMenuModel* model,
 class ToolsMenuModel : public ui::SimpleMenuModel {
  public:
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kPerformanceMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kChromeLabsMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kReadingModeMenuItem);
 
   ToolsMenuModel(ui::SimpleMenuModel::Delegate* delegate,
                  BrowserWindowInterface* browser);
@@ -159,7 +154,6 @@ class ToolsMenuModel : public ui::SimpleMenuModel {
 class ExtensionsMenuModel : public ui::SimpleMenuModel {
  public:
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kManageExtensionsMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kVisitChromeWebStoreMenuItem);
 
   ExtensionsMenuModel(ui::SimpleMenuModel::Delegate* delegate,
                       BrowserWindowInterface* browser);
@@ -168,22 +162,6 @@ class ExtensionsMenuModel : public ui::SimpleMenuModel {
   ExtensionsMenuModel& operator=(const ExtensionsMenuModel&) = delete;
 
   ~ExtensionsMenuModel() override;
-
- private:
-  void Build(BrowserWindowInterface* browser);
-};
-
-class HelpMenuModel : public ui::SimpleMenuModel {
- public:
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kReportUnsafeSiteMenuItem);
-
-  HelpMenuModel(ui::SimpleMenuModel::Delegate* delegate,
-                BrowserWindowInterface* browser);
-
-  HelpMenuModel(const HelpMenuModel&) = delete;
-  HelpMenuModel& operator=(const HelpMenuModel&) = delete;
-
-  ~HelpMenuModel() override;
 
  private:
   void Build(BrowserWindowInterface* browser);
@@ -204,30 +182,20 @@ class AppMenuModel : public ui::SimpleMenuModel,
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kClearBrowsingDataMenuItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kMoreToolsMenuItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kIncognitoMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kPasswordAndAutofillMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kPasswordManagerMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kContactInfoMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kIdentityDocsMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kTravelMenuItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kShowLensOverlay);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kSaveAndShareMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCastTitleItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kInstallAppItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kCreateShortcutItem);
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kSetBrowserAsDefaultMenuItem);
-  DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kHelpMenuItem);
 
   // Internal placeholder container command IDs.
   static constexpr int kEditMenuPlaceholder = kEditMenuId;
   static constexpr int kZoomMenuPlaceholder = kZoomMenuId;
-  static constexpr int kPasswordsAndAutofillMenuPlaceholder =
-      kPasswordsAndAutofillMenuId;
   static constexpr int kFindAndEditMenuPlaceholder = kFindAndEditMenuId;
   static constexpr int kSaveAndShareMenuPlaceholder = kSaveAndShareMenuId;
   static constexpr int kRecentTabsMenuPlaceholder = kRecentTabsMenuId;
   static constexpr int kSharingHubMenuPlaceholder = kSharingHubMenuId;
   static constexpr int kProfileMenuPlaceholder = kProfileMenuId;
-  static constexpr int kReadingListMenuPlaceholder = kReadingListMenuId;
   static constexpr int kExtensionsSubmenuPlaceholder = kExtensionsSubMenuId;
   static constexpr int kBookmarksMenuPlaceholder = kBookmarksMenuId;
   static constexpr int kSavedTabGroupsMenuPlaceholder = kSavedTabGroupsMenuId;
@@ -253,19 +221,13 @@ class AppMenuModel : public ui::SimpleMenuModel,
 
   // TODO(mickeyburks): Highlight menu items dynamically through
   // TutorialDescription instead of hardcoding specific tutorials here.
-  // Returns the alert menu item that should be highlighted if a tutorial
-  // is currently running in the given browser.
-  static AlertMenuItem GetAlertItemForRunningTutorial(
-      BrowserWindowInterface* browser);
-
   // Creates an app menu model for the given browser. Init() must be called
   // before passing this to an AppMenu. |app_menu_icon_controller|, if provided,
   // is used to decide whether or not to include an item for opening the upgrade
   // dialog.
   AppMenuModel(ui::AcceleratorProvider* provider,
                BrowserWindowInterface* browser,
-               AppMenuIconController* app_menu_icon_controller = nullptr,
-               AlertMenuItem alert_item = AlertMenuItem::kNone);
+               AppMenuIconController* app_menu_icon_controller = nullptr);
 
   AppMenuModel(const AppMenuModel&) = delete;
   AppMenuModel& operator=(const AppMenuModel&) = delete;
@@ -282,7 +244,6 @@ class AppMenuModel : public ui::SimpleMenuModel,
   void ExecuteCommand(int command_id, int event_flags) override;
   bool IsCommandIdChecked(int command_id) const override;
   bool IsCommandIdEnabled(int command_id) const override;
-  bool IsCommandIdAlerted(int command_id) const override;
   bool GetAcceleratorForCommandId(int command_id,
                                   ui::Accelerator* accelerator) const override;
 
@@ -314,13 +275,6 @@ class AppMenuModel : public ui::SimpleMenuModel,
   // took to select the command.
   void LogMenuMetrics(int command_id);
 
-  // Logs UMA metrics when the user interacted with a Safety Hub notification
-  // in the menu. When an expected module is provided, the metrics will only be
-  // logged when the module matches the one for which there is an active menu
-  // notification.
-  void LogSafetyHubInteractionMetrics(safety_hub::SafetyHubModuleType sh_module,
-                                      int event_flags);
-
  private:
   // Adds actionable global error menu items to the menu.
   // Examples: Extension permissions and sign in errors.
@@ -330,16 +284,6 @@ class AppMenuModel : public ui::SimpleMenuModel,
   // Adds actionable default browser prompt menu items to the menu. Returns a
   // boolean indicating whether any menu items were added.
   bool AddDefaultBrowserMenuItems();
-
-  // Adds the Safety Hub menu notifications to the menu. Returns a boolean
-  // indicating whether any menu items were added.
-  [[nodiscard]] bool AddSafetyHubMenuItem();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Disables/Enables the settings item based on kSystemFeaturesDisableList
-  // pref.
-  void UpdateSettingsItemState();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Time menu has been open. Used by LogMenuMetrics() to record the time
   // to action when the user selects a menu item.
@@ -366,8 +310,6 @@ class AppMenuModel : public ui::SimpleMenuModel,
   const raw_ptr<AppMenuIconController> app_menu_icon_controller_;
 
   PrefChangeRegistrar local_state_pref_change_registrar_;
-
-  const AlertMenuItem alert_item_;
 };
 
 #endif  // CHROME_BROWSER_UI_TOOLBAR_APP_MENU_MODEL_H_

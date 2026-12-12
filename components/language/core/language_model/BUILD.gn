@@ -18,7 +18,6 @@ static_library("language_model") {
     "//components/pref_registry",
     "//components/prefs",
     "//components/strings",
-    "//components/translate/core/browser",
     "//ui/base",
   ]
 }
@@ -32,12 +31,11 @@ source_set("unit_tests") {
     "//components/language/core/browser:test_support",
     "//components/language/core/common",
     "//components/language/core/language_model",
+    "//components/language_detection/core",
     "//components/pref_registry",
     "//components/prefs",
     "//components/prefs:test_support",
     "//components/sync_preferences:test_support",
-    "//components/translate/core/browser",
-    "//components/translate/core/common",
     "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",

@@ -24,9 +24,6 @@ class ActiveScriptWrappableCreationKey final {
   friend class BackgroundFetchRegistration;
   friend class BaseAudioContext;
   friend class BatteryManager;
-  friend class BeforeInstallPromptEvent;
-  friend class BluetoothDevice;
-  friend class BluetoothRemoteGATTCharacteristic;
   friend class BroadcastChannel;
   friend class CacheStorage;
   friend class CanvasRenderingContext;
@@ -48,7 +45,6 @@ class ActiveScriptWrappableCreationKey final {
   template <typename NativeFrameType>
   friend class FrameQueueUnderlyingSource;
   friend class Geolocation;
-  friend class HIDDevice;
   friend class HTMLImageElement;
   friend class HTMLInputElement;
   friend class HTMLMediaElement;
@@ -77,11 +73,8 @@ class ActiveScriptWrappableCreationKey final {
   friend class MojoWatcher;
   friend class MutationObserver;
   friend class NavigatorManagedData;
-  friend class NDEFReader;
   friend class NetworkInformation;
   friend class Notification;
-  friend class PaymentRequest;
-  friend class PaymentResponse;
   friend class PerformanceObserver;
   friend class PermissionStatus;
   friend class PictureInPictureWindow;
@@ -96,12 +89,9 @@ class ActiveScriptWrappableCreationKey final {
   friend class RTCPeerConnection;
   friend class ScriptProcessorNode;
   friend class Sensor;
-  friend class SerialPort;
   friend class ServiceWorker;
   friend class ServiceWorkerRegistration;
   friend class SharedWorker;
-  friend class SmartCardReader;
-  friend class SmartCardReaderPresenceObserver;
   friend class SourceBuffer;
   friend class SpeechRecognition;
   friend class SVGImageElement;

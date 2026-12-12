@@ -46,12 +46,6 @@
 #define BLUETOOTH_LOG(level)                         \
   DEVICE_LOG(::device_event_log::LOG_TYPE_BLUETOOTH, \
              ::device_event_log::LOG_LEVEL_##level)
-#define USB_LOG(level)                         \
-  DEVICE_LOG(::device_event_log::LOG_TYPE_USB, \
-             ::device_event_log::LOG_LEVEL_##level)
-#define USB_PLOG(level)                         \
-  DEVICE_PLOG(::device_event_log::LOG_TYPE_USB, \
-              ::device_event_log::LOG_LEVEL_##level)
 #define HID_LOG(level)                         \
   DEVICE_LOG(::device_event_log::LOG_TYPE_HID, \
              ::device_event_log::LOG_LEVEL_##level)
@@ -64,12 +58,6 @@
 #define PRINTER_LOG(level)                         \
   DEVICE_LOG(::device_event_log::LOG_TYPE_PRINTER, \
              ::device_event_log::LOG_LEVEL_##level)
-#define SERIAL_LOG(level)                         \
-  DEVICE_LOG(::device_event_log::LOG_TYPE_SERIAL, \
-             ::device_event_log::LOG_LEVEL_##level)
-#define SERIAL_PLOG(level)                         \
-  DEVICE_PLOG(::device_event_log::LOG_TYPE_SERIAL, \
-              ::device_event_log::LOG_LEVEL_##level)
 #define CAMERA_LOG(level)                         \
   DEVICE_LOG(::device_event_log::LOG_TYPE_CAMERA, \
              ::device_event_log::LOG_LEVEL_##level)
@@ -86,15 +74,9 @@
   DEVICE_LOG(::device_event_log::LOG_TYPE_FIRMWARE, \
              ::device_event_log::LOG_LEVEL_##level)
 
-#if BUILDFLAG(IS_ANDROID) && defined(OFFICIAL_BUILD)
-// FIDO_LOG is discarded for release Android builds in order to reduce binary
-// size.
-#define FIDO_LOG(level) EAT_CHECK_STREAM_PARAMS()
-#else
 #define FIDO_LOG(level)                         \
   DEVICE_LOG(::device_event_log::LOG_TYPE_FIDO, \
              ::device_event_log::LOG_LEVEL_##level)
-#endif
 
 // Generally prefer the above macros unless |type| or |level| is not constant.
 
@@ -120,8 +102,7 @@
 
 namespace device_event_log {
 
-// Used to specify the type of event. Consider updating chrome://device-log
-// when adding new types (see device_log_ui.cc).
+// Used to specify the type of event.
 enum LogType {
   // Shill / network configuration related events.
   LOG_TYPE_NETWORK = 0,

@@ -21,10 +21,6 @@
 #include "media/media_buildflags.h"
 #include "media/mojo/buildflags.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
-
 // External Clear Key is a test-only key system that has mostly the same
 // functionality as Clear Key key system. Unlike Clear Key, which is implemented
 // by AesDecryptor in the render process directly, External Clear Key is
@@ -216,12 +212,7 @@ IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_AudioClearVideo_WebM) {
   TestSimplePlayback("bear-320x240-av_enc-a.webm");
 }
 
-// TODO(crbug.com/40784898): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Playback_VideoAudio_WebM DISABLED_Playback_VideoAudio_WebM
-#else
 #define MAYBE_Playback_VideoAudio_WebM Playback_VideoAudio_WebM
-#endif
 IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, MAYBE_Playback_VideoAudio_WebM) {
   TestSimplePlayback("bear-320x240-av_enc-av.webm");
 }
@@ -244,13 +235,7 @@ IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_VideoClearAudio_WebM) {
   TestSimplePlayback("bear-320x240-av_enc-v.webm");
 }
 
-// TODO(crbug.com/40784898): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Playback_VideoAudio_WebM_Opus \
-  DISABLED_Playback_VideoAudio_WebM_Opus
-#else
 #define MAYBE_Playback_VideoAudio_WebM_Opus Playback_AudioOnly_WebM_Opus
-#endif
 IN_PROC_BROWSER_TEST_P(EncryptedMediaTest,
                        MAYBE_Playback_VideoAudio_WebM_Opus) {
   TestSimplePlayback("bear-320x240-opus-a_enc-a.webm");
@@ -281,10 +266,7 @@ IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_VideoOnly_MP4_VP9) {
   TestSimplePlayback("bear-320x240-v_frag-vp9-cenc.mp4");
 }
 
-// TODO(crbug.com/40513452): Decide when it's supported on Android.
-#if !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_FUCHSIA) && defined(ARCH_CPU_ARM_FAMILY))
+#if BUILDFLAG(IS_MAC)
 // TODO(crbug.com/40187305): Failing on Mac.
 // TODO(crbug.com/40208879): Failing on Fuchsia arm.
 #define MAYBE_Playback_VideoOnly_WebM_VP9Profile2 \
@@ -298,7 +280,7 @@ IN_PROC_BROWSER_TEST_P(EncryptedMediaTest,
   TestSimplePlayback("bear-320x240-v-vp9_profile2_subsample_cenc-v.webm");
 }
 
-#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_FUCHSIA) && defined(ARCH_CPU_ARM_FAMILY))
+#if BUILDFLAG(IS_MAC)
 // TODO(crbug.com/40805145): Failing on Mac.
 // TODO(crbug.com/40208879): Failing on Fuchsia arm.
 #define MAYBE_Playback_VideoOnly_MP4_VP9Profile2 \
@@ -316,21 +298,14 @@ IN_PROC_BROWSER_TEST_P(EncryptedMediaTest,
 
   TestSimplePlayback("bear-320x240-v-vp9_profile2_subsample_cenc-v.mp4");
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_AV1_DECODER)
 IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_VideoOnly_WebM_AV1) {
   TestSimplePlayback("bear-av1-cenc.webm");
 }
 
-// TODO(crbug.com/40863206): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Playback_VideoOnly_WebM_AV1_10bit \
-  DISABLED_Playback_VideoOnly_WebM_AV1_10bit
-#else
 #define MAYBE_Playback_VideoOnly_WebM_AV1_10bit \
   Playback_VideoOnly_WebM_AV1_10bit
-#endif
 IN_PROC_BROWSER_TEST_P(EncryptedMediaTest,
                        MAYBE_Playback_VideoOnly_WebM_AV1_10bit) {
   TestSimplePlayback("bear-av1-320x180-10bit-cenc.webm");
@@ -358,25 +333,14 @@ IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_VideoOnly_MP4_AV1_10bit) {
 // Strictly speaking this is not an "encrypted" media test. Keep it here for
 // completeness.
 // TODO(crbug.com/330190697): Flaky on Fuchsia, deflake and re-enable the test.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_ConfigChangeVideo_ClearToClear \
-  DISABLED_ConfigChangeVideo_ClearToClear
-#else
 #define MAYBE_ConfigChangeVideo_ClearToClear ConfigChangeVideo_ClearToClear
-#endif
 IN_PROC_BROWSER_TEST_P(EncryptedMediaTest,
                        MAYBE_ConfigChangeVideo_ClearToClear) {
   TestConfigChange(ConfigChangeType::CLEAR_TO_CLEAR);
 }
 
-// Failed on Android, see https://crbug.com/1014540.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ConfigChangeVideo_ClearToEncrypted \
-  DISABLED_ConfigChangeVideo_ClearToEncrypted
-#else
 #define MAYBE_ConfigChangeVideo_ClearToEncrypted \
   ConfigChangeVideo_ClearToEncrypted
-#endif
 IN_PROC_BROWSER_TEST_P(EncryptedMediaTest,
                        MAYBE_ConfigChangeVideo_ClearToEncrypted) {
   TestConfigChange(ConfigChangeType::CLEAR_TO_ENCRYPTED);
@@ -391,12 +355,7 @@ IN_PROC_BROWSER_TEST_P(EncryptedMediaTest,
   TestConfigChange(ConfigChangeType::ENCRYPTED_TO_ENCRYPTED);
 }
 
-// Fails on Android (https://crbug.com/778245 and https://crbug.com/1023638).
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_FrameSizeChangeVideo DISABLED_FrameSizeChangeVideo
-#else
 #define MAYBE_FrameSizeChangeVideo FrameSizeChangeVideo
-#endif
 IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, MAYBE_FrameSizeChangeVideo) {
   TestFrameSizeChange();
 }
@@ -412,12 +371,7 @@ IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, Playback_Encryption_CBC1) {
                       media::kErrorTitle);
 }
 
-// TODO(crbug.com/40863223): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Playback_Encryption_CENS DISABLED_Playback_Encryption_CENS
-#else
 #define MAYBE_Playback_Encryption_CENS Playback_Encryption_CENS
-#endif
 IN_PROC_BROWSER_TEST_P(EncryptedMediaTest, MAYBE_Playback_Encryption_CENS) {
   RunMultipleFileTest("bear-640x360-v_frag-cens.mp4", std::string(),
                       media::kErrorTitle);

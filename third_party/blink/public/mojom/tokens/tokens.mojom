@@ -137,19 +137,3 @@ union WebGPUExecutionContextToken {
   SharedWorkerToken shared_worker_token;
   ServiceWorkerToken service_worker_token;
 };
-
-struct WebNNContextToken {
-  mojo_base.mojom.UnguessableToken value;
-};
-
-struct WebNNPendingConstantToken {
-  mojo_base.mojom.UnguessableToken value;
-};
-
-struct WebNNTensorToken {
-  mojo_base.mojom.UnguessableToken value;
-};
-
-struct WebNNGraphToken {
-  mojo_base.mojom.UnguessableToken value;
-};

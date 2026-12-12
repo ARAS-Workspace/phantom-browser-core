@@ -13,8 +13,6 @@
 namespace page_image_service {
 
 constexpr char kBackendHistogramName[] = "PageImageService.Backend";
-constexpr char kBackendOptimizationGuideResultHistogramName[] =
-    "PageImageService.Backend.OptimizationGuide.Result";
 constexpr char kBackendSuggestResultHistogramName[] =
     "PageImageService.Backend.Suggest.Result";
 constexpr char kConsentStatusHistogramName[] = "PageImageService.ConsentStatus";

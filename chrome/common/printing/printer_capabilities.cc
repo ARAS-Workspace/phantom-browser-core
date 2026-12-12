@@ -29,15 +29,6 @@
 #include "printing/print_job_constants.h"
 #include "ui/base/l10n/l10n_util.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/strings/string_split.h"
-#include "base/strings/utf_string_conversions.h"
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/common/printing/ipp_l10n.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 #if BUILDFLAG(PRINT_MEDIA_L10N_ENABLED)
 #include "components/printing/common/print_media_l10n.h"
 #endif  // BUILDFLAG(PRINT_MEDIA_L10N_ENABLED)
@@ -79,37 +70,6 @@ void PopulateAndSortAllPaperNames(PrinterSemanticCapsAndDefaults& info) {
 }
 #endif  // BUILDFLAG(PRINT_MEDIA_L10N_ENABLED)
 
-#if BUILDFLAG(IS_CHROMEOS)
-void PopulateMediaTypeLocalization(
-    PrinterSemanticCapsAndDefaults::MediaTypes& media_types) {
-  auto& l10n_map = CapabilityLocalizationMap();
-  for (auto& value : media_types) {
-    auto value_it =
-        l10n_map.find(base::StrCat({"media-type/", value.vendor_id}));
-    if (value_it != l10n_map.end()) {
-      value.display_name = l10n_util::GetStringUTF8(value_it->second);
-    }
-  }
-}
-
-void PopulateAdvancedCapsLocalization(
-    std::vector<AdvancedCapability>* advanced_capabilities) {
-  auto& l10n_map = CapabilityLocalizationMap();
-  for (AdvancedCapability& capability : *advanced_capabilities) {
-    auto capability_it = l10n_map.find(capability.name);
-    if (capability_it != l10n_map.end())
-      capability.display_name = l10n_util::GetStringUTF8(capability_it->second);
-
-    for (AdvancedCapabilityValue& value : capability.values) {
-      auto value_it =
-          l10n_map.find(base::StrCat({capability.name, "/", value.name}));
-      if (value_it != l10n_map.end())
-        value.display_name = l10n_util::GetStringUTF8(value_it->second);
-    }
-  }
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // Returns a dictionary representing printer capabilities as CDD, or
 // a Value of type NONE if no capabilities are provided.
 base::Value AssemblePrinterCapabilities(const std::string& device_name,
@@ -126,41 +86,10 @@ base::Value AssemblePrinterCapabilities(const std::string& device_name,
   PopulateAndSortAllPaperNames(*caps);
 #endif  // BUILDFLAG(PRINT_MEDIA_L10N_ENABLED)
 
-#if BUILDFLAG(IS_CHROMEOS)
-  PopulateMediaTypeLocalization(caps->media_types);
-
-  if (!has_secure_protocol) {
-    caps->pin_supported = false;
-  }
-
-  PopulateAdvancedCapsLocalization(&caps->advanced_capabilities);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   return cloud_print::PrinterSemanticCapsAndDefaultsToCdd(*caps);
 }
 
 }  // namespace
-
-#if BUILDFLAG(IS_WIN)
-std::string GetUserFriendlyName(std::string_view printer_name) {
-  // `printer_name` may be a UNC path like \\printserver\printername.
-  if (!base::StartsWith(printer_name, "\\\\",
-                        base::CompareCase::INSENSITIVE_ASCII)) {
-    return std::string(printer_name);
-  }
-
-  // If it is a UNC path, split the "printserver\printername" portion and
-  // generate a friendly name, like Windows does.
-  std::string_view printer_name_trimmed = printer_name.substr(2);
-  std::vector<std::string_view> tokens = base::SplitStringPiece(
-      printer_name_trimmed, "\\", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
-  if (tokens.size() != 2 || tokens[0].empty() || tokens[1].empty())
-    return std::string(printer_name);
-  return l10n_util::GetStringFUTF8(
-      IDS_PRINT_PREVIEW_FRIENDLY_WIN_NETWORK_PRINTER_NAME,
-      base::UTF8ToUTF16(tokens[1]), base::UTF8ToUTF16(tokens[0]));
-}
-#endif
 
 base::DictValue AssemblePrinterSettings(const std::string& device_name,
                                         const PrinterBasicInfo& basic_info,
@@ -172,13 +101,6 @@ base::DictValue AssemblePrinterSettings(const std::string& device_name,
   printer_info.Set(kSettingPrinterDescription, basic_info.printer_description);
 
   base::DictValue options;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  printer_info.Set(
-      kCUPSEnterprisePrinter,
-      basic_info.options.contains(kCUPSEnterprisePrinter) &&
-          basic_info.options.at(kCUPSEnterprisePrinter) == kValueTrue);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   printer_info.Set(kSettingPrinterOptions, std::move(options));
 

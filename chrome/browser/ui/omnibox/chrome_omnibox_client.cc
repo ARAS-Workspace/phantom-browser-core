@@ -18,7 +18,6 @@
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
 #include "base/notreached.h"
-#include "base/rand_util.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -32,14 +31,10 @@
 #include "chrome/browser/autocomplete/shortcuts_backend_factory.h"
 #include "chrome/browser/bitmap_fetcher/bitmap_fetcher_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/command_updater.h"
 #include "chrome/browser/extensions/api/omnibox/omnibox_api.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
-#include "chrome/browser/feedback/public/feedback_source.h"
-#include "chrome/browser/feedback/show_feedback_page.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/history_embeddings/history_embeddings_utils.h"
 #include "chrome/browser/omnibox/autocomplete_controller_emitter_factory.h"
 #include "chrome/browser/page_load_metrics/chrome_initiator_location.h"
 #include "chrome/browser/predictors/autocomplete_action_predictor.h"
@@ -55,7 +50,6 @@
 #include "chrome/browser/preloading/prerender/prerender_utils.h"
 #include "chrome/browser/preloading/search_preload/search_preload_service.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/search_engines/ai_mode_button_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ssl/typed_navigation_upgrade_throttle.h"
 #include "chrome/browser/ui/bookmarks/bookmark_stats.h"
@@ -63,20 +57,14 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/browser/ui/hats/hats_service.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/layout_constants.h"
-#include "chrome/browser/ui/lens/lens_search_controller.h"
-#include "chrome/browser/ui/lens/lens_searchbox_controller.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/omnibox/chrome_omnibox_navigation_observer.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
-#include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/search_engines/dse_reset_dialog.h"
-#include "chrome/common/channel_info.h"
 #include "chrome/common/pref_names.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/favicon/content/content_favicon_driver.h"
@@ -86,17 +74,12 @@
 #include "components/omnibox/browser/autocomplete_result.h"
 #include "components/omnibox/browser/base_search_provider.h"
 #include "components/omnibox/browser/location_bar_model.h"
-#include "components/omnibox/browser/most_visited_sites_provider.h"
-#include "components/omnibox/browser/omnibox_prefs.h"
-#include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/search_provider.h"
 #include "components/omnibox/browser/shortcuts_backend.h"
-#include "components/omnibox/browser/zero_suggest_provider.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/page_load_metrics/browser/navigation_handle_user_data.h"
 #include "components/profile_metrics/browser_profile_type.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -129,15 +112,10 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/ui/extensions/settings_api_bubble_helpers.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/search_engines/default_search_extension_controlled_controller.h"
 #include "extensions/common/extension_features.h"
 #endif
-#endif
-
-#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "base/time/time.h"
-#include "chrome/browser/safe_browsing/extension_telemetry/extension_telemetry_service.h"
 #endif
 
 namespace {
@@ -146,13 +124,7 @@ using ExtensionControlledDialogResult =
     ChromeOmniboxClient::ExtensionControlledDialogResult;
 using predictors::AutocompleteActionPredictor;
 
-LensSearchController* GetLensSearchController(
-    content::WebContents* web_contents) {
-  return web_contents ? LensSearchController::FromTabWebContents(web_contents)
-                      : nullptr;
-}
-
-#if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
+#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(IS_MAC)
 // Guards a withheld navigation against a continuation that is never invoked.
 //
 // OpenMatch() abandons a pending navigation while the extension-DSE
@@ -309,7 +281,7 @@ bool ChromeOmniboxClient::
     ShowConfirmationDialogIfDefaultSearchExtensionControlled(
         const GURL& url,
         base::OnceCallback<void(ExtensionControlledDialogResult)> callback) {
-#if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
+#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(IS_MAC)
   CHECK(base::FeatureList::IsEnabled(
       extensions_features::kSearchEngineExplicitChoiceDialog));
   if (!browser_) {
@@ -371,10 +343,6 @@ ChromeOmniboxClient::GetAutocompleteControllerEmitter() {
 
 TemplateURLService* ChromeOmniboxClient::GetTemplateURLService() {
   return TemplateURLServiceFactory::GetForProfile(profile_);
-}
-
-AiModeButtonService* ChromeOmniboxClient::GetAiModeButtonService() {
-  return AiModeButtonServiceFactory::GetForProfile(profile_);
 }
 
 const AutocompleteSchemeClassifier& ChromeOmniboxClient::GetSchemeClassifier()
@@ -468,15 +436,6 @@ GURL ChromeOmniboxClient::GetNavigationEntryURL() const {
   return location_bar_->GetLocationBarModel()->GetURL();
 }
 
-bool ChromeOmniboxClient::IsContextualTasksPage() const {
-  return location_bar_->GetLocationBarModel()->IsContextualTasksPage();
-}
-
-GURL ChromeOmniboxClient::GetContextualTasksInnerFrameURL() const {
-  return location_bar_->GetLocationBarModel()
-      ->GetContextualTasksInnerFrameURL();
-}
-
 metrics::OmniboxEventProto::PageClassification
 ChromeOmniboxClient::GetPageClassification(bool is_prefetch) const {
   return location_bar_->GetLocationBarModel()->GetPageClassification(
@@ -540,126 +499,6 @@ void ChromeOmniboxClient::OnFocusChanged(OmniboxFocusState state,
   if (auto* helper =
           OmniboxTabHelper::FromWebContents(location_bar_->GetWebContents())) {
     helper->OnFocusChanged(state, reason);
-  }
-}
-
-void ChromeOmniboxClient::MaybeShowOnFocusHatsSurvey(
-    AutocompleteProviderClient* client) {
-  if (!g_browser_process ||
-      !base::StartsWith(g_browser_process->GetApplicationLocale(), "en")) {
-    return;
-  }
-
-  // Check zero-suggest eligibility criteria.
-  auto classification = GetPageClassification(/*is_prefetch=*/false);
-  AutocompleteInput input(
-      GetNavigationEntryURL().IsAboutBlank()
-          ? u""
-          : base::UTF8ToUTF16(GetNavigationEntryURL().spec()),
-      classification, GetSchemeClassifier());
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-  input.set_current_url(GetNavigationEntryURL());
-  if (!ZeroSuggestProvider::GetResultTypeAndEligibility(client, input).second ||
-      !MostVisitedSitesProvider::AllowMostVisitedSitesSuggestions(client,
-                                                                  input)) {
-    return;
-  }
-
-  // If the content is for an SRP or Web Page.
-  if (!omnibox::IsSearchResultsPage(classification) &&
-      !omnibox::IsOtherWebPage(classification)) {
-    return;
-  }
-
-  auto focus_count = GetPrefs()->GetInteger(omnibox::kFocusedSrpWebCount);
-  focus_count += 1;
-
-  if (focus_count <
-      static_cast<int>(omnibox_feature_configs::
-                           HappinessTrackingSurveyForOmniboxOnFocusZps::Get()
-                               .focus_threshold)) {
-    GetPrefs()->SetInteger(omnibox::kFocusedSrpWebCount, focus_count);
-    return;
-  }
-
-  const auto survey_delay_time_ms =
-      omnibox_feature_configs::HappinessTrackingSurveyForOmniboxOnFocusZps::
-          Get()
-              .survey_delay;
-  base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE,
-      base::BindOnce(&ChromeOmniboxClient::CheckConditionsAndLaunchSurvey,
-                     weak_factory_.GetWeakPtr()),
-      base::Milliseconds(survey_delay_time_ms));
-}
-
-void ChromeOmniboxClient::CheckConditionsAndLaunchSurvey() {
-  // Roll the dice as we want to show one of two surveys to the treatment
-  // group but only one survey to the control group.
-  bool show_happiness_survey = base::RandIntInclusive(0, 1) == 0;
-
-  // Don't show the suggestions utility survey to control group.
-  if (!omnibox_feature_configs::OmniboxUrlSuggestionsOnFocus::Get().enabled &&
-      !show_happiness_survey) {
-    return;
-  }
-
-  // Get channel string to return as PSD.
-  std::string channel;
-  switch (chrome::GetChannel()) {
-    case version_info::Channel::STABLE:
-      channel = "stable";
-      break;
-    case version_info::Channel::BETA:
-      channel = "beta";
-      break;
-    case version_info::Channel::DEV:
-      channel = "dev";
-      break;
-    case version_info::Channel::CANARY:
-      channel = "canary";
-      break;
-    default:
-      channel = "unknown";
-  }
-
-  const std::string& survey_trigger =
-      show_happiness_survey ? kHatsSurveyTriggerOnFocusZpsSuggestionsHappiness
-                            : kHatsSurveyTriggerOnFocusZpsSuggestionsUtility;
-
-  const std::string& trigger_id =
-      show_happiness_survey
-          ? omnibox_feature_configs::
-                HappinessTrackingSurveyForOmniboxOnFocusZps::Get()
-                    .happiness_trigger_id
-          : omnibox_feature_configs::
-                HappinessTrackingSurveyForOmniboxOnFocusZps::Get()
-                    .utility_trigger_id;
-
-  HatsService* hats_service =
-      HatsServiceFactory::GetForProfile(profile_, /*create_if_necessary=*/true);
-
-  if (!browser_) {
-    return;
-  }
-
-  auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser_);
-
-  if (!browser_view) {
-    return;
-  }
-
-  auto* location_bar = browser_view->GetLocationBar();
-
-  // Don't show the HaTS survey if the location bar has focus.
-  if (location_bar && !location_bar->IsFocusWithin()) {
-    hats_service->LaunchSurvey(
-        survey_trigger, base::DoNothing(), base::DoNothing(), {},
-        {{"page classification",
-          metrics::OmniboxEventProto::PageClassification_Name(
-              GetPageClassification(/*is_prefetch=*/false))},
-         {"channel", channel}},
-        trigger_id, HatsService::SurveyOptions());
   }
 }
 
@@ -911,21 +750,6 @@ void ChromeOmniboxClient::OnNavigationLikely(
   }
 }
 
-void ChromeOmniboxClient::ShowFeedbackPage(const std::u16string& input_text,
-                                           const GURL& destination_url) {
-  base::DictValue ai_metadata;
-  ai_metadata.Set("input", base::UTF16ToUTF8(input_text));
-  ai_metadata.Set("destination_url", destination_url.spec());
-  chrome::ShowFeedbackPage(
-      browser_, feedback::kFeedbackSourceAI,
-      /*description_template=*/std::string(),
-      /*description_placeholder_text=*/
-      l10n_util::GetStringUTF8(IDS_HISTORY_EMBEDDINGS_FEEDBACK_PLACEHOLDER),
-      /*category_tag=*/"genai_history",
-      /*extra_diagnostics=*/std::string(),
-      /*autofill_metadata=*/base::DictValue(), std::move(ai_metadata));
-}
-
 void ChromeOmniboxClient::OnAutocompleteAccept(
     const GURL& destination_url,
     TemplateURLRef::PostContent* post_content,
@@ -936,11 +760,9 @@ void ChromeOmniboxClient::OnAutocompleteAccept(
     bool destination_url_entered_without_scheme,
     bool destination_url_entered_with_http_scheme,
     const std::u16string& text,
-    const AutocompleteMatch& match,
-    const AutocompleteMatch& alternative_nav_match) {
+    const AutocompleteMatch& match) {
   TRACE_EVENT("omnibox", "ChromeOmniboxClient::OnAutocompleteAccept", "text",
-              text, "match", match, "alternative_nav_match",
-              alternative_nav_match);
+              text, "match", match);
 
   std::string extra_headers;
   for (const auto& header : match.extra_headers) {
@@ -965,13 +787,13 @@ void ChromeOmniboxClient::OnAutocompleteAccept(
       }
     }
     ChromeOmniboxNavigationObserver::Create(navigation.get(), profile_, text,
-                                            match, alternative_nav_match);
+                                            match);
     search_engines::MaybeShowSearchEngineResetNotification(browser_,
                                                            match_type);
   }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   if (!base::FeatureList::IsEnabled(
           extensions_features::kSearchEngineExplicitChoiceDialog)) {
     extensions::MaybeShowExtensionControlledSearchNotification(
@@ -981,15 +803,6 @@ void ChromeOmniboxClient::OnAutocompleteAccept(
   extensions::MaybeShowExtensionControlledSearchNotification(
       location_bar_->GetWebContents(), match_type);
 #endif
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  if (AutocompleteMatch::IsSearchType(match_type)) {
-    if (auto* telemetry_service =
-            safe_browsing::ExtensionTelemetryService::Get(profile_)) {
-      telemetry_service->OnOmniboxSearch(match);
-    }
-  }
-#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 }
 
@@ -1041,24 +854,6 @@ void ChromeOmniboxClient::OpenIphLink(GURL gurl) {
   NavigateParams params(profile_, gurl, transition);
   params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
   Navigate(&params);
-}
-
-bool ChromeOmniboxClient::IsHistoryEmbeddingsEnabled() const {
-  return history_embeddings::IsHistoryEmbeddingsEnabledForProfile(profile_);
-}
-
-bool ChromeOmniboxClient::IsAimPopupEnabled() const {
-  return omnibox::IsAimPopupEnabled(profile_);
-}
-
-std::optional<lens::proto::LensOverlaySuggestInputs>
-ChromeOmniboxClient::GetLensOverlaySuggestInputs() const {
-  if (LensSearchController* lens_search_controller =
-          GetLensSearchController(location_bar_->GetWebContents())) {
-    return lens_search_controller->lens_searchbox_controller()
-        ->GetLensSuggestInputs();
-  }
-  return std::nullopt;
 }
 
 void ChromeOmniboxClient::MaybePrewarmForDefaultSearchEngine(

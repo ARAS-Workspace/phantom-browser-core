@@ -10,7 +10,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "content/public/common/content_switches.h"
 #include "media/base/demuxer.h"
 #include "media/base/renderer_factory.h"
@@ -26,10 +25,7 @@ namespace content {
 
 void ContentRendererClient::SetUpWebAssemblyTrapHandler() {
   constexpr bool use_v8_trap_handler =
-#if BUILDFLAG(IS_WIN)
-      // On Windows we use the default trap handler provided by V8.
-      true
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
       // On macOS, Crashpad uses exception ports to handle signals in a
       // different process. As we cannot just pass a callback to this other
       // process, we ask V8 to install its own signal handler to deal with
@@ -137,17 +133,6 @@ ContentRendererClient::GetProtocolHandlerSecurityLevel(
   return blink::ProtocolHandlerSecurityLevel::kStrict;
 }
 
-#if BUILDFLAG(IS_ANDROID)
-bool ContentRendererClient::HandleNavigation(
-    RenderFrame* render_frame,
-    blink::WebFrame* frame,
-    const blink::WebURLRequest& request,
-    blink::WebNavigationType type,
-    blink::WebNavigationPolicy default_policy) {
-  return false;
-}
-#endif
-
 void ContentRendererClient::WillSendRequest(
     blink::WebLocalFrame* frame,
     ui::PageTransition transition_type,
@@ -250,13 +235,11 @@ ContentRendererClient::CreateWorkerContentSettingsClient(
   return nullptr;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 std::unique_ptr<media::SpeechRecognitionClient>
 ContentRendererClient::CreateSpeechRecognitionClient(
     RenderFrame* render_frame) {
   return nullptr;
 }
-#endif
 
 bool ContentRendererClient::ShouldEnforceWebRTCRoutingPreferences() {
   return true;
@@ -312,12 +295,6 @@ ContentRendererClient::GetBaseRendererFactory(
   return nullptr;
 }
 
-#if BUILDFLAG(ENABLE_CAST_RECEIVER)
-std::unique_ptr<cast_streaming::ResourceProvider>
-ContentRendererClient::CreateCastStreamingResourceProvider() {
-  return nullptr;
-}
-#endif
 
 
 }  // namespace content

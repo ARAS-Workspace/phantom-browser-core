@@ -152,6 +152,7 @@ class ChromeWebPlatformSecurityMetricsBrowserTest : public policy::PolicyTest {
         // feature flags prevent that:
         blink::features::kOriginAgentClusterDefaultEnabled,
         features::kOriginKeyedProcessesByDefault,
+        features::kStrictOriginIsolation,
         // Subsampling metrics recording makes the test observing the metrics
         // fail almost every time. Disable subsampling.
         blink::features::kSubSampleWindowProxyUsageMetrics,
@@ -162,7 +163,6 @@ class ChromeWebPlatformSecurityMetricsBrowserTest : public policy::PolicyTest {
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove these two Features.
         omnibox::internal::kWebUIOmniboxPopup,
-        omnibox::internal::kWebUIOmniboxAimPopup,
     };
   }
 

@@ -47,7 +47,6 @@
 #include "components/surface_embed/common/surface_embed.mojom.h"
 #include "components/variations/service/variations_service.h"
 #include "content/public/browser/client_certificate_delegate.h"
-#include "content/public/browser/digital_identity_provider.h"
 #include "content/public/browser/login_delegate.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
@@ -83,7 +82,6 @@
 #include "net/dns/public/insecure_dns_mode.h"
 #include "net/dns/public/secure_dns_mode.h"
 #include "net/ssl/client_cert_identity.h"
-#include "services/device/public/cpp/geolocation/location_system_permission_status.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/network_service_buildflags.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
@@ -102,51 +100,21 @@
 #include "url/url_canon.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/apk_assets.h"
-#include "base/android/path_utils.h"
-#include "content/shell/android/shell_descriptors.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/crash/content/browser/crash_handler_host_linux.h"
-#endif
-
-#if BUILDFLAG(IS_MAC)
-#include "services/device/public/cpp/test/fake_geolocation_system_permission_manager.h"
-#endif
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 #include "components/crash/core/app/crash_switches.h"
 #include "components/crash/core/app/crashpad.h"
 #include "content/public/common/content_descriptors.h"
 #endif
 
-#if BUILDFLAG(ENABLE_CAST_RENDERER)
-#include "media/mojo/services/media_service_factory.h"  // nogncheck
-#endif
 
 #if BUILDFLAG(IS_CT_SUPPORTED)
 #include "services/network/public/mojom/ct_log_info.mojom.h"
 #endif
 
-#if BUILDFLAG(IS_IOS)
-#include "components/permissions/bluetooth_delegate_impl.h"
-#include "content/shell/browser/bluetooth/shell_bluetooth_delegate_impl_client.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "media/mojo/mojom/media_foundation_preferences.mojom.h"
-#include "media/mojo/services/media_foundation_preferences.h"
-#endif  // BUILDFLAG(IS_WIN)
 
 namespace content {
 
 namespace {
-
-#if BUILDFLAG(IS_IOS)
-inline constexpr char kJITEnabled[] = "settings.javascript.jit";
-#endif
 
 using PerformanceManagerRegistry =
     performance_manager::PerformanceManagerRegistry;
@@ -159,11 +127,7 @@ GetShellContentBrowserClientInstancesImpl() {
   return *instances;
 }
 
-#if BUILDFLAG(IS_ANDROID)
-int GetCrashSignalFD(const base::CommandLine& command_line) {
-  return crashpad::CrashHandlerHost::Get()->GetDeathSignalSocket();
-}
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 int GetCrashSignalFD(const base::CommandLine& command_line) {
   int fd;
   pid_t pid;
@@ -215,19 +179,6 @@ void BindNetworkHintsHandler(
                                                        std::move(receiver));
 }
 
-#if BUILDFLAG(IS_WIN)
-void BindMediaFoundationPreferences(
-    content::RenderFrameHost* frame_host,
-    mojo::PendingReceiver<media::mojom::MediaFoundationPreferences> receiver) {
-  // Passing in a NullCallback since we don't have MediaFoundationServiceMonitor
-  // in content.
-  MediaFoundationPreferencesImpl::Create(frame_host->GetSiteInstance()
-                                             ->GetSecurityPrincipal()
-                                             .GetDeprecatedSiteURL(),
-                                         base::NullCallback(),
-                                         std::move(receiver));
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 base::flat_set<url::Origin> GetIsolatedContextOriginSetFromFlag() {
   std::string cmdline_origins(
@@ -253,19 +204,7 @@ base::flat_set<url::Origin> GetIsolatedContextOriginSetFromFlag() {
 // to be created (actually, ContentBrowserTestContentBrowserClient). Any state
 // needed should be added here so that it's shared between the instances.
 struct SharedState {
-  SharedState() {
-#if BUILDFLAG(IS_MAC)
-    location_manager =
-        std::make_unique<device::FakeGeolocationSystemPermissionManager>();
-    location_manager->SetSystemPermission(
-        device::LocationSystemPermissionStatus::kAllowed);
-#endif
-  }
-
-#if BUILDFLAG(IS_MAC)
-  std::unique_ptr<device::FakeGeolocationSystemPermissionManager>
-      location_manager;
-#endif
+  SharedState() = default;
 
   // Owned by content::BrowserMainLoop.
   raw_ptr<ShellBrowserMainParts, DanglingUntriaged> shell_browser_main_parts =
@@ -287,10 +226,6 @@ std::unique_ptr<PrefService> CreateLocalState() {
   metrics::MetricsService::RegisterPrefs(pref_registry.get());
   variations::VariationsService::RegisterPrefs(pref_registry.get());
 
-#if BUILDFLAG(IS_IOS)
-  pref_registry->RegisterBooleanPref(kJITEnabled, true);
-#endif
-
   base::FilePath path;
   CHECK(base::PathService::Get(SHELL_DIR_USER_DATA, &path));
   path = path.AppendASCII("Local State");
@@ -305,39 +240,6 @@ std::unique_ptr<PrefService> CreateLocalState() {
 bool AreIsolatedWebAppsEnabled() {
   return base::FeatureList::IsEnabled(features::kIsolatedWebApps);
 }
-
-// A dummy DigitalIdentityProvider that hangs (never invokes the callback) to
-// simulate the browser waiting for user interaction on the selection UI.
-// This is the default expectation for Digital Credential APIs in WPTs when
-// no user interaction is simulated.
-class ShellDigitalIdentityProvider : public content::DigitalIdentityProvider {
- public:
-  ShellDigitalIdentityProvider() = default;
-  ~ShellDigitalIdentityProvider() override = default;
-
-  bool IsLastCommittedOriginLowRisk(
-      content::RenderFrameHost& render_frame_host) const override {
-    return false;
-  }
-
-  DigitalIdentityInterstitialAbortCallback ShowDigitalIdentityInterstitial(
-      content::WebContents& web_contents,
-      const url::Origin& origin,
-      content::DigitalIdentityInterstitialType interstitial_type,
-      DigitalIdentityInterstitialCallback callback) override {
-    return base::OnceClosure();
-  }
-
-  void Get(content::WebContents* web_contents,
-           const url::Origin& origin,
-           base::ValueView request,
-           DigitalIdentityCallback callback) override {}
-
-  void Create(content::WebContents* web_contents,
-              const url::Origin& origin,
-              base::ValueView request,
-              DigitalIdentityCallback callback) override {}
-};
 
 }  // namespace
 
@@ -465,7 +367,7 @@ void ShellContentBrowserClient::AppendExtraCommandLineSwitches(
   command_line->CopySwitchesFrom(*base::CommandLine::ForCurrentProcess(),
                                  kForwardSwitches);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kEnableCrashReporter)) {
     int fd;
@@ -476,7 +378,7 @@ void ShellContentBrowserClient::AppendExtraCommandLineSwitches(
           base::NumberToString(pid));
     }
   }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
   if (command_line->GetSwitchValueASCII(switches::kProcessType) ==
           switches::kRendererProcess &&
@@ -484,40 +386,6 @@ void ShellContentBrowserClient::AppendExtraCommandLineSwitches(
     command_line->AppendSwitch(switches::kEnableIsolatedWebAppsInRenderer);
   }
 
-#if BUILDFLAG(IS_IOS)
-  if (command_line->GetSwitchValueASCII(switches::kProcessType) ==
-          switches::kRendererProcess &&
-      !IsJITEnabled()) {
-    command_line->AppendSwitchASCII(blink::switches::kJavaScriptFlags,
-                                    "--jitless");
-  }
-#endif
-}
-
-#if BUILDFLAG(IS_IOS)
-bool ShellContentBrowserClient::IsJITEnabled() {
-  return GetSharedState().local_state->GetBoolean(kJITEnabled);
-}
-
-void ShellContentBrowserClient::SetJITEnabled(bool value) {
-  GetSharedState().local_state->SetBoolean(kJITEnabled, value);
-  GetSharedState().local_state->CommitPendingWrite();
-}
-#endif
-
-device::GeolocationSystemPermissionManager*
-ShellContentBrowserClient::GetGeolocationSystemPermissionManager() {
-#if BUILDFLAG(IS_MAC)
-  return GetSharedState().location_manager.get();
-#elif BUILDFLAG(IS_IOS)
-  // TODO(crbug.com/1431447, 1411704): Unify this to
-  // FakeGeolocationSystemPermissionManager once exploring browser features in
-  // ContentShell on iOS is done.
-  return GetSharedState()
-      .shell_browser_main_parts->GetGeolocationSystemPermissionManager();
-#else
-  return nullptr;
-#endif
 }
 
 std::string ShellContentBrowserClient::GetAcceptLangs(BrowserContext* context) {
@@ -569,11 +437,6 @@ base::OnceClosure ShellContentBrowserClient::SelectClientCertificate(
   return base::OnceClosure();
 }
 
-SpeechRecognitionManagerDelegate*
-ShellContentBrowserClient::CreateSpeechRecognitionManagerDelegate() {
-  return new ShellSpeechRecognitionManagerDelegate();
-}
-
 void ShellContentBrowserClient::OverrideWebPreferences(
     WebContents* web_contents,
     SiteInstance& main_frame_site,
@@ -621,12 +484,6 @@ void ShellContentBrowserClient::ExposeInterfacesToChild(
 mojo::Remote<::media::mojom::MediaService>
 ShellContentBrowserClient::RunSecondaryMediaService() {
   mojo::Remote<::media::mojom::MediaService> remote;
-#if BUILDFLAG(ENABLE_CAST_RENDERER)
-  static base::SequenceLocalStorageSlot<std::unique_ptr<::media::MediaService>>
-      service;
-  service.emplace(::media::CreateMediaServiceForTesting(
-      remote.BindNewPipeAndPassReceiver()));
-#endif
   return remote;
 }
 
@@ -639,10 +496,6 @@ void ShellContentBrowserClient::RegisterBrowserInterfaceBindersForFrame(
   map->Add<network_hints::mojom::NetworkHintsHandler>(&BindNetworkHintsHandler);
   map->Add<content::rust_test::mojom::RustTestService>(
       base::BindRepeating(&BindRustTestServiceReceiver));
-#if BUILDFLAG(IS_WIN)
-  map->Add<media::mojom::MediaFoundationPreferences>(
-      &BindMediaFoundationPreferences);
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 void ShellContentBrowserClient::
@@ -705,11 +558,7 @@ base::DictValue ShellContentBrowserClient::GetNetLogConstants() {
   client_constants.Set("name", "content_shell");
   base::CommandLine::StringType command_line =
       base::CommandLine::ForCurrentProcess()->GetCommandLineString();
-#if BUILDFLAG(IS_WIN)
-  client_constants.Set("command_line", base::WideToUTF8(command_line));
-#else
   client_constants.Set("command_line", command_line);
-#endif
   base::DictValue constants;
   constants.Set("clientInfo", std::move(client_constants));
   return constants;
@@ -737,12 +586,6 @@ std::string ShellContentBrowserClient::GetUserAgent() {
 
   std::string product =
       base::StringPrintf("Chrome/%s.0.0.0", CONTENT_SHELL_MAJOR_VERSION);
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-          embedder_support::kUseMobileUserAgent)) {
-    product += " Mobile";
-  }
-#endif
 
   return embedder_support::BuildUnifiedPlatformUserAgentFromProduct(product);
 }
@@ -763,24 +606,17 @@ void ShellContentBrowserClient::OverrideURLLoaderFactoryParams(
   }
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 void ShellContentBrowserClient::GetAdditionalMappedFilesForChildProcess(
     const base::CommandLine& command_line,
     int child_process_id,
     content::PosixFileDescriptorInfo* mappings) {
-#if BUILDFLAG(IS_ANDROID)
-  mappings->ShareWithRegion(
-      kShellPakDescriptor,
-      base::GlobalDescriptors::GetInstance()->Get(kShellPakDescriptor),
-      base::GlobalDescriptors::GetInstance()->GetRegion(kShellPakDescriptor));
-#endif
   int crash_signal_fd = GetCrashSignalFD(command_line);
   if (crash_signal_fd >= 0) {
     mappings->Share(kCrashDumpSignal, crash_signal_fd);
   }
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 
 // Note that ShellContentBrowserClient overrides this method to work around
 // test flakiness that happens when NetworkService::SetTestDohConfigForTesting()
@@ -788,9 +624,6 @@ void ShellContentBrowserClient::GetAdditionalMappedFilesForChildProcess(
 // TODO(crbug.com/41494161): Remove that override once the flakiness is fixed.
 void ShellContentBrowserClient::OnNetworkServiceCreated(
     network::mojom::NetworkService* network_service) {
-  // TODO(bashi): Consider enabling this for Android. Excluded because the
-  // built-in resolver may not work on older SDK versions.
-#if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(net::features::kAsyncDns)) {
     network_service->ConfigureStubHostResolver(
         net::InsecureDnsMode::kEnabledBuiltIn,
@@ -799,7 +632,6 @@ void ShellContentBrowserClient::OnNetworkServiceCreated(
         /*additional_dns_types_enabled=*/true,
         /*fallback_doh_nameservers=*/{});
   }
-#endif
 }
 
 void ShellContentBrowserClient::ConfigureNetworkContextParams(
@@ -817,16 +649,6 @@ std::vector<base::FilePath>
 ShellContentBrowserClient::GetNetworkContextsParentDirectory() {
   return {browser_context()->GetPath()};
 }
-
-#if BUILDFLAG(IS_IOS)
-BluetoothDelegate* ShellContentBrowserClient::GetBluetoothDelegate() {
-  if (!bluetooth_delegate_) {
-    bluetooth_delegate_ = std::make_unique<permissions::BluetoothDelegateImpl>(
-        std::make_unique<ShellBluetoothDelegateImplClient>());
-  }
-  return bluetooth_delegate_.get();
-}
-#endif
 
 void ShellContentBrowserClient::BindBrowserControlInterface(
     mojo::ScopedMessagePipeHandle pipe) {
@@ -901,11 +723,6 @@ void ShellContentBrowserClient::OnWebContentsCreated(
 void ShellContentBrowserClient::CreateFeatureListAndFieldTrials() {
   GetSharedState().local_state = CreateLocalState();
   SetupFieldTrials();
-}
-
-std::unique_ptr<DigitalIdentityProvider>
-ShellContentBrowserClient::CreateDigitalIdentityProvider() {
-  return std::make_unique<ShellDigitalIdentityProvider>();
 }
 
 // Tests may install their own ShellContentBrowserClient, track the list here.

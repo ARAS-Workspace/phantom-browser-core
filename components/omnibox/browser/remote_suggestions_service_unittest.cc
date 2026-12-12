@@ -21,9 +21,9 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "base/types/optional_ref.h"
-#include "components/lens/lens_features.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/search_engines/search_engines_test_environment.h"
+#include "components/search_engines/template_url_data_util.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "net/base/load_flags.h"
@@ -36,6 +36,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 
 namespace {
 
@@ -161,6 +162,17 @@ class RemoteSuggestionsServiceTest : public testing::Test {
     return *search_engines_test_environment_.template_url_service();
   }
 
+  // The fallback default search provider is DuckDuckGo; add Google and make
+  // it the user selected default search provider.
+  void SelectGoogleAsDefaultSearchProvider() {
+    TemplateURL* google_provider = template_url_service().Add(
+        std::make_unique<TemplateURL>(*TemplateURLDataFromPrepopulatedEngine(
+            TemplateURLPrepopulateData::google)));
+    ASSERT_TRUE(google_provider);
+    template_url_service().SetUserSelectedDefaultSearchProvider(
+        google_provider);
+  }
+
   std::string response_body() { return response_body_; }
 
  protected:
@@ -180,10 +192,10 @@ TEST_F(RemoteSuggestionsServiceTest, AttachCookies_ZeroPrefixSuggest) {
       }));
 
   RemoteSuggestionsService service(
-      /*document_suggestions_service_=*/nullptr,
       /*enterprise_search_aggregator_suggestions_service_*/ nullptr,
       GetUrlLoaderFactory());
 
+  SelectGoogleAsDefaultSearchProvider();
   TemplateURLRef::SearchTermsArgs search_terms_args;
   search_terms_args.current_page_url = "https://www.google.com/";
   auto loader = service.StartZeroPrefixSuggestionsRequest(
@@ -210,10 +222,10 @@ TEST_F(RemoteSuggestionsServiceTest, AttachCookies_Suggest) {
       }));
 
   RemoteSuggestionsService service(
-      /*document_suggestions_service_=*/nullptr,
       /*enterprise_search_aggregator_suggestions_service_*/ nullptr,
       GetUrlLoaderFactory());
 
+  SelectGoogleAsDefaultSearchProvider();
   TemplateURLRef::SearchTermsArgs search_terms_args;
   search_terms_args.current_page_url = "https://www.google.com/";
   auto loader = service.StartSuggestionsRequest(
@@ -239,7 +251,6 @@ TEST_F(RemoteSuggestionsServiceTest, AttachCookies_DeleteSuggest) {
       }));
 
   RemoteSuggestionsService service(
-      /*document_suggestions_service_=*/nullptr,
       /*enterprise_search_aggregator_suggestions_service_*/ nullptr,
       GetUrlLoaderFactory());
   auto loader = service.StartDeletionRequest(
@@ -261,10 +272,10 @@ TEST_F(RemoteSuggestionsServiceTest, BypassCache) {
       }));
 
   RemoteSuggestionsService service(
-      /*document_suggestions_service_=*/nullptr,
       /*enterprise_search_aggregator_suggestions_service_*/ nullptr,
       GetUrlLoaderFactory());
 
+  SelectGoogleAsDefaultSearchProvider();
   TemplateURLRef::SearchTermsArgs search_terms_args;
   search_terms_args.current_page_url = "https://www.google.com/";
   search_terms_args.bypass_cache = true;
@@ -295,7 +306,6 @@ TEST_F(RemoteSuggestionsServiceTest, Observer) {
           std::make_unique<TemplateURL>(template_url_data)));
 
   RemoteSuggestionsService service(
-      /*document_suggestions_service_=*/nullptr,
       /*enterprise_search_aggregator_suggestions_service_*/ nullptr,
       GetUrlLoaderFactory());
   TestObserver observer(&service);
@@ -344,7 +354,6 @@ TEST_F(RemoteSuggestionsServiceTest, ResponseTimeHistograms) {
           std::make_unique<TemplateURL>(template_url_data)));
 
   RemoteSuggestionsService service(
-      /*document_suggestions_service_=*/nullptr,
       /*enterprise_search_aggregator_suggestions_service_*/ nullptr,
       GetUrlLoaderFactory());
   TestObserver observer(&service);
@@ -468,7 +477,6 @@ TEST_F(RemoteSuggestionsServiceTest, Delegate) {
           std::make_unique<TemplateURL>(template_url_data)));
 
   RemoteSuggestionsService service(
-      /*document_suggestions_service_=*/nullptr,
       /*enterprise_search_aggregator_suggestions_service_*/ nullptr,
       GetUrlLoaderFactory());
 
@@ -625,597 +633,6 @@ TEST_F(RemoteSuggestionsServiceTest,
   // 'azi' should not be getting attached since it is default.
   CheckUrl(url, "https://www.google.com/suggest",
            {{"q", "query"}, {"client", "chrome-compose"}});
-}
-
-TEST_F(RemoteSuggestionsServiceTest,
-       LensOverlaySuggestInputsAppendedQueryParamsForContextualSearchbox) {
-  // Set up a Google search provider.
-  auto google_template_url = CreateGoogleTemplateURL();
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX;
-  search_terms_args.lens_overlay_suggest_inputs =
-      std::make_optional<lens::proto::LensOverlaySuggestInputs>();
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_image_signals(
-      "iil");
-
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params is appended for empty Lens suggest inputs.
-  // iil is not expected to be sent for contextual searchbox requests.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-contextual"}, {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_request_id(
-      "vsrid");
-  search_terms_args.lens_overlay_suggest_inputs->set_search_session_id(
-      "gsessionid");
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params are appended for empty Lens suggest inputs
-  // because send_gsession_vsrid_for_contextual_suggest is false.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-contextual"}, {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_gsession_vsrid_for_contextual_suggest(true);
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended gsessionid and vsrids.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_contextual_visual_input_type("vit");
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended vit.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-}
-
-TEST_F(RemoteSuggestionsServiceTest,
-       LensOverlaySuggestInputsAppendedQueryParamsForLensComposeboxContextual) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      lens::features::kLensAimSuggestions,
-      {{lens::features::kLensAimSuggestionsType.name,
-        lens::features::kLensAimSuggestionsTypeContextual}});
-
-  // Set up a Google search provider.
-  auto google_template_url = CreateGoogleTemplateURL();
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::LENS_SIDE_PANEL_COMPOSEBOX;
-  search_terms_args.lens_overlay_suggest_inputs =
-      std::make_optional<lens::proto::LensOverlaySuggestInputs>();
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_image_signals(
-      "iil");
-
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params is appended for empty Lens suggest inputs.
-  // iil is not expected to be sent for contextual searchbox requests.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-contextual"}, {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_request_id(
-      "vsrid");
-  search_terms_args.lens_overlay_suggest_inputs->set_search_session_id(
-      "gsessionid");
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params are appended for empty Lens suggest inputs
-  // because send_gsession_vsrid_for_contextual_suggest is false.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-contextual"}, {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_gsession_vsrid_for_contextual_suggest(true);
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended gsessionid and vsrids.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_contextual_visual_input_type("vit");
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended vit.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-}
-
-TEST_F(RemoteSuggestionsServiceTest,
-       LensOverlaySuggestInputsAppendedQueryParamsForLensComposeboxMultimodal) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      lens::features::kLensAimSuggestions,
-      {{lens::features::kLensAimSuggestionsType.name,
-        lens::features::kLensAimSuggestionsTypeMultimodal}});
-
-  // Set up a Google search provider.
-  auto google_template_url = CreateGoogleTemplateURL();
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::LENS_SIDE_PANEL_COMPOSEBOX;
-  search_terms_args.lens_overlay_suggest_inputs =
-      std::make_optional<lens::proto::LensOverlaySuggestInputs>();
-
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Just the client param is appended.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-multimodal"}, {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_image_signals(
-      "iil");
-
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // The iil query param is appended.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-multimodal"},
-            {"iil", "iil"},
-            {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_request_id(
-      "vsrid");
-  search_terms_args.lens_overlay_suggest_inputs->set_search_session_id(
-      "gsessionid");
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_encoded_visual_search_interaction_log_data("vsint");
-
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params are appended for empty Lens suggest inputs
-  // because send_gsession_vsrid_vit_for_lens_suggest and
-  // send_vsint_for_lens_suggest are false.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-multimodal"},
-            {"iil", "iil"},
-            {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_gsession_vsrid_vit_for_lens_suggest(true);
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended gsessionid and vsrids.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-multimodal"},
-            {"iil", "iil"},
-            {"gs_ps", "1"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_contextual_visual_input_type("vit");
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended vit.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-multimodal"},
-            {"iil", "iil"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_vsint_for_lens_suggest(true);
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended vsint.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-multimodal"},
-            {"iil", "iil"},
-            {"vsint", "vsint"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-}
-
-TEST_F(RemoteSuggestionsServiceTest,
-       LensOverlaySuggestInputsAppendedQueryParamsForLensSearchbox) {
-  // Set up a Google search provider.
-  auto google_template_url = CreateGoogleTemplateURL();
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::LENS_SIDE_PANEL_SEARCHBOX;
-  search_terms_args.lens_overlay_suggest_inputs =
-      std::make_optional<lens::proto::LensOverlaySuggestInputs>();
-
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Just just the client param is appended.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-multimodal"}});
-
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_image_signals(
-      "iil");
-
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // The iil query param is appended.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-multimodal"}, {"iil", "iil"}});
-
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_request_id(
-      "vsrid");
-  search_terms_args.lens_overlay_suggest_inputs->set_search_session_id(
-      "gsessionid");
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_encoded_visual_search_interaction_log_data("vsint");
-
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params are appended for empty Lens suggest inputs
-  // because send_gsession_vsrid_vit_for_lens_suggest and
-  // send_vsint_for_lens_suggest are false.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-multimodal"}, {"iil", "iil"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_gsession_vsrid_vit_for_lens_suggest(true);
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended gsessionid and vsrids.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-multimodal"},
-            {"iil", "iil"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_contextual_visual_input_type("vit");
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended vit.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-multimodal"},
-            {"iil", "iil"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_vsint_for_lens_suggest(true);
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended vsint.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-multimodal"},
-            {"iil", "iil"},
-            {"vsint", "vsint"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-}
-
-TEST_F(
-    RemoteSuggestionsServiceTest,
-    LensOverlaySuggestInputsAppendedQueryParamsForComposeSearchboxIfSignals) {
-  // Set up a Google search provider.
-  auto google_template_url = CreateGoogleTemplateURL();
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::NTP_COMPOSEBOX;
-  search_terms_args.lens_overlay_suggest_inputs =
-      std::make_optional<lens::proto::LensOverlaySuggestInputs>();
-
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_request_id(
-      "vsrid");
-  search_terms_args.lens_overlay_suggest_inputs->set_search_session_id(
-      "gsessionid");
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params are appended for empty Lens suggest inputs
-  // because send_gsession_vsrid_for_contextual_suggest is false.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-contextual"}, {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_gsession_vsrid_for_contextual_suggest(true);
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended gsessionid and vsrids.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_contextual_visual_input_type("vit");
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended vit.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.input_state.image_gen_upload_active = true;
-  search_terms_args.input_state.active_tool =
-      omnibox::ToolMode::TOOL_MODE_IMAGE_GEN;
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // When image_gen_upload_active is true, client=chrome-contextual is omitted,
-  // but vsrid, gsessionid, vit, gs_ps, and azm=7 (IMAGE_GEN_UPLOAD) are sent.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"},
-            {"azm", "7"}});
-
-  search_terms_args.input_state.image_gen_upload_active = false;
-  search_terms_args.input_state.active_tool =
-      omnibox::ToolMode::TOOL_MODE_CANVAS;
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // When active_tool is TOOL_MODE_CANVAS, client=chrome-contextual is omitted,
-  // but vsrid, gsessionid, vit, gs_ps, and azm=2 (CANVAS) are sent.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"},
-            {"azm", "2"}});
-
-  search_terms_args.input_state.active_tool =
-      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH;
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // When active_tool is TOOL_MODE_DEEP_SEARCH, client=chrome-contextual is
-  // omitted, but vsrid, gsessionid, vit, gs_ps, and azm=1 (DEEP_SEARCH) are
-  // sent.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"},
-            {"azm", "1"}});
-}
-
-TEST_F(
-    RemoteSuggestionsServiceTest,
-    LensOverlaySuggestInputsAppendedQueryParamsForRealboxSearchboxIfSignals) {
-  // Set up a Google search provider.
-  auto google_template_url = CreateGoogleTemplateURL();
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::NTP_REALBOX;
-  search_terms_args.lens_overlay_suggest_inputs =
-      std::make_optional<lens::proto::LensOverlaySuggestInputs>();
-
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_request_id(
-      "vsrid");
-  search_terms_args.lens_overlay_suggest_inputs->set_search_session_id(
-      "gsessionid");
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params are appended for empty Lens suggest inputs
-  // because send_gsession_vsrid_for_contextual_suggest is false.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"}, {"client", "chrome-contextual"}, {"gs_ps", "1"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_gsession_vsrid_for_contextual_suggest(true);
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended gsessionid and vsrids.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_contextual_visual_input_type("vit");
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Appended vit.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"vit", "vit"},
-            {"vsrid", "vsrid"},
-            {"gsessionid", "gsessionid"}});
-}
-
-TEST_F(RemoteSuggestionsServiceTest,
-       LensOverlaySuggestInputsAppendedNothingForOtherPageClassifications) {
-  // Set up a Google search provider.
-  auto google_template_url = CreateGoogleTemplateURL();
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::NTP_ZPS_PREFETCH;
-  search_terms_args.lens_overlay_suggest_inputs =
-      std::make_optional<lens::proto::LensOverlaySuggestInputs>();
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_image_signals(
-      "iil");
-  search_terms_args.lens_overlay_suggest_inputs->set_encoded_request_id(
-      "vsrid");
-  search_terms_args.lens_overlay_suggest_inputs->set_search_session_id(
-      "gsessionid");
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_encoded_visual_search_interaction_log_data("vsint");
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_contextual_visual_input_type("vit");
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_gsession_vsrid_for_contextual_suggest(true);
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_vsint_for_lens_suggest(true);
-  search_terms_args.lens_overlay_suggest_inputs
-      ->set_send_gsession_vsrid_vit_for_lens_suggest(true);
-
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Nothing appended.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest", {{"q", "query"}});
-}
-
-TEST_F(RemoteSuggestionsServiceTest,
-       LensOverlaySuggestInputsAppendedNothingForNonGoogleSearch) {
-  // Set up a non-Google search provider.
-  TemplateURLData template_url_data;
-  template_url_data.SetURL("https://www.example.com/search?q={searchTerms}");
-  template_url_data.suggestions_url =
-      "https://www.example.com/suggest?q={searchTerms}";
-  TemplateURL template_url(template_url_data);
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  lens::proto::LensOverlaySuggestInputs lens_overlay_suggest_inputs;
-  lens_overlay_suggest_inputs.set_encoded_image_signals("xyz");
-  lens_overlay_suggest_inputs.set_encoded_request_id("vsrid");
-  lens_overlay_suggest_inputs.set_search_session_id("gsessionid");
-  lens_overlay_suggest_inputs.set_encoded_visual_search_interaction_log_data(
-      "vsint");
-  lens_overlay_suggest_inputs.set_contextual_visual_input_type("vit");
-  lens_overlay_suggest_inputs.set_send_gsession_vsrid_for_contextual_suggest(
-      true);
-  lens_overlay_suggest_inputs.set_send_vsint_for_lens_suggest(true);
-  lens_overlay_suggest_inputs.set_send_gsession_vsrid_vit_for_lens_suggest(
-      true);
-  search_terms_args.lens_overlay_suggest_inputs = lens_overlay_suggest_inputs;
-
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::NTP_REALBOX;
-
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      template_url, search_terms_args, SearchTermsData());
-
-  // No additional query params is appended for the realbox entry point.
-  CheckUrl(endpoint_url, "https://www.example.com/suggest", {{"q", "query"}});
-
-  // No additional query params is appended for the multimodal searchbox entry
-  // point for non-Google template URL.
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::LENS_SIDE_PANEL_SEARCHBOX;
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      template_url, search_terms_args, SearchTermsData());
-  CheckUrl(endpoint_url, "https://www.example.com/suggest", {{"q", "query"}});
-
-  // No additional query params is appended for the non-multimodal searchbox
-  // entry point for non-Google template URL.
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::SEARCH_SIDE_PANEL_SEARCHBOX;
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      template_url, search_terms_args, SearchTermsData());
-  CheckUrl(endpoint_url, "https://www.example.com/suggest", {{"q", "query"}});
-
-  // No additional query params is appended for the contextual searchbox entry
-  // point for non-Google template URL.
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX;
-  endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      template_url, search_terms_args, SearchTermsData());
-  CheckUrl(endpoint_url, "https://www.example.com/suggest", {{"q", "query"}});
-}
-
-TEST_F(
-    RemoteSuggestionsServiceTest,
-    LensOverlaySuggestInputsAppendedQueryParamsForContextualSearchboxWithPageTitleAndUrl) {
-  // Set up a Google search provider.
-  auto google_template_url = CreateGoogleTemplateURL();
-
-  TemplateURLRef::SearchTermsArgs search_terms_args(u"query");
-  search_terms_args.page_classification =
-      metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX;
-  search_terms_args.lens_overlay_suggest_inputs =
-      std::make_optional<lens::proto::LensOverlaySuggestInputs>();
-
-  search_terms_args.lens_overlay_suggest_inputs->set_send_page_title_and_url(
-      true);
-  search_terms_args.lens_overlay_suggest_inputs->set_page_title("Page Title");
-  search_terms_args.lens_overlay_suggest_inputs->set_page_url(
-      "https://page.url");
-
-  GURL endpoint_url = RemoteSuggestionsService::EndpointUrl(
-      *google_template_url, search_terms_args, SearchTermsData());
-
-  // Verify pageTitle and url are appended.
-  CheckUrl(endpoint_url, "https://www.google.com/suggest",
-           {{"q", "query"},
-            {"client", "chrome-contextual"},
-            {"gs_ps", "1"},
-            {"pageTitle", "Page+Title"},
-            {"url", "https%3A%2F%2Fpage.url"}});
 }
 
 TEST_F(RemoteSuggestionsServiceTest, LensOverlaySuggestPath) {

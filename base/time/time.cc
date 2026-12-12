@@ -119,15 +119,7 @@ Time Time::Midnight(bool is_local) const {
   exploded.hour = 1;
   [[maybe_unused]] const bool result =
       FromExploded(is_local, exploded, &out_time);
-#if BUILDFLAG(IS_CHROMEOS) && defined(ARCH_CPU_ARM_FAMILY)
-  // TODO(crbug.com/40800460): DCHECKs have limited coverage during automated
-  // testing on CrOS and this check failed when tested on an experimental
-  // builder. Testing for ARCH_CPU_ARM_FAMILY prevents regressing coverage on
-  // x86_64, which is already enabled. See go/chrome-dcheck-on-cros or
-  // http://crbug.com/1113456 for more details.
-#else
   DCHECK(result);  // This function must not fail.
-#endif
   return out_time;
 }
 
@@ -238,7 +230,6 @@ LiveTicks LiveTicks::Now() {
   return internal::g_live_ticks_now_function.load(std::memory_order_relaxed)();
 }
 
-#if !BUILDFLAG(IS_WIN)
 namespace subtle {
 LiveTicks LiveTicksNowIgnoringOverride() {
   // On non-windows platforms LiveTicks is equivalent to TimeTicks already.
@@ -247,8 +238,6 @@ LiveTicks LiveTicksNowIgnoringOverride() {
   return LiveTicks() + (TimeTicks::Now() - TimeTicks());
 }
 }  // namespace subtle
-
-#endif
 
 std::ostream& operator<<(std::ostream& os, LiveTicks live_ticks) {
   const TimeDelta as_time_delta = live_ticks - LiveTicks();

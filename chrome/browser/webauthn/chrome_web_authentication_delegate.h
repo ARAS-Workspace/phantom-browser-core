@@ -57,22 +57,6 @@ class ChromeWebAuthenticationDelegate final
   content::WebAuthenticationRequestProxy* MaybeGetRequestProxy(
       content::BrowserContext* browser_context,
       const url::Origin& caller_origin) override;
-  void PasskeyUnrecognized(content::WebContents* web_contents,
-                           const url::Origin& origin,
-                           const std::vector<uint8_t>& passkey_credential_id,
-                           const std::string& relying_party_id) override;
-  void SignalAllAcceptedCredentials(content::WebContents* web_contents,
-                                    const url::Origin& origin,
-                                    const std::string& relying_party_id,
-                                    const std::vector<uint8_t>& user_id,
-                                    const std::vector<std::vector<uint8_t>>&
-                                        all_accepted_credentials_ids) override;
-  void UpdateUserPasskeys(content::WebContents* web_contents,
-                          const url::Origin& origin,
-                          const std::string& relying_party_id,
-                          std::vector<uint8_t>& user_id,
-                          const std::string& name,
-                          const std::string& display_name) override;
   void BrowserProvidedPasskeysAvailable(
       content::BrowserContext* browser_context,
       base::OnceCallback<void(bool)> callback) override;
@@ -81,15 +65,7 @@ class ChromeWebAuthenticationDelegate final
   std::optional<TouchIdAuthenticatorConfig> GetTouchIdAuthenticatorConfig(
       content::BrowserContext* browser_context) override;
 #endif  // BUILDFLAG(IS_MAC)
-#if BUILDFLAG(IS_CHROMEOS)
-  ChromeOSGenerateRequestIdCallback GetGenerateRequestIdCallback(
-      content::RenderFrameHost* render_frame_host) override;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
- private:
-  // Caches the result from looking up whether a TPM is available for Enclave
-  // requests.
-  std::optional<bool> tpm_available_;
   base::WeakPtrFactory<ChromeWebAuthenticationDelegate> weak_ptr_factory_{this};
 };
 

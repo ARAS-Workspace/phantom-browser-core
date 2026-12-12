@@ -54,18 +54,8 @@
 #include "media/filters/iamf_audio_decoder.h"
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
-#include "media/base/android/media_codec_util.h"
-#include "media/filters/android/media_codec_audio_decoder.h"
-#endif
-
 #if BUILDFLAG(IS_MAC)
 #include "media/filters/mac/audio_toolbox_audio_decoder.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_com_initializer.h"
-#include "media/filters/win/media_foundation_audio_decoder.h"
 #endif
 
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)
@@ -178,19 +168,10 @@ class AudioDecoderTest
             task_environment_.GetMainThreadTaskRunner(), &media_log_);
         break;
 #endif
-#if BUILDFLAG(IS_ANDROID)
-      case AudioDecoderType::kMediaCodec:
-        decoder_ = std::make_unique<MediaCodecAudioDecoder>(
-            task_environment_.GetMainThreadTaskRunner());
-        break;
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
       case AudioDecoderType::kAudioToolbox:
         decoder_ =
             std::make_unique<AudioToolboxAudioDecoder>(media_log_.Clone());
-        break;
-#elif BUILDFLAG(IS_WIN)
-      case AudioDecoderType::kMediaFoundation:
-        decoder_ = MediaFoundationAudioDecoder::Create();
         break;
 #endif
       default:
@@ -213,10 +194,8 @@ class AudioDecoderTest
 
 #if BUILDFLAG(ENABLE_SYMPHONIA)
     const std::vector<base::test::FeatureRef> symphonia_features = {
-        { kSymphoniaAudioDecoding,
-          kSymphoniaMp3Decoding,
-          kSymphoniaPcmDecoding,
-          kSymphoniaVorbisDecoding }};
+        {kSymphoniaAudioDecoding, kSymphoniaMp3Decoding, kSymphoniaPcmDecoding,
+         kSymphoniaVorbisDecoding}};
 
     if (decoder_type_ == AudioDecoderType::kSymphonia) {
       enabled_features.insert(enabled_features.end(),
@@ -334,23 +313,6 @@ class AudioDecoderTest
     ASSERT_TRUE(AVCodecContextToAudioDecoderConfig(
         reader_->codec_context_for_testing(), EncryptionScheme::kUnencrypted,
         &config));
-
-#if (BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)) && \
-    BUILDFLAG(USE_PROPRIETARY_CODECS)
-    // MediaCodec type requires config->extra_data() for AAC codec. For ADTS
-    // streams we need to extract it with a separate procedure.
-    if ((decoder_type_ == AudioDecoderType::kMediaCodec ||
-         decoder_type_ == AudioDecoderType::kMediaFoundation) &&
-        codec() == AudioCodec::kAAC && config.extra_data().empty()) {
-      const auto header = ADTSStreamParser::ParseHeader(AVPacketData(*packet));
-      ASSERT_TRUE(header.has_value());
-      config.Initialize(AudioCodec::kAAC, kSampleFormatS16,
-                        ChannelLayoutConfig::FromLayout(header->channel_layout),
-                        header->sample_rate, header->extra_data,
-                        EncryptionScheme::kUnencrypted, base::TimeDelta(), 0);
-      ASSERT_FALSE(config.extra_data().empty());
-    }
-#endif
 
     av_packet_unref(packet.get());
 
@@ -585,11 +547,6 @@ class AudioDecoderTest
 
   base::test::SingleThreadTaskEnvironment task_environment_;
 
-#if BUILDFLAG(IS_WIN)
-  // MediaFoundationAudioDecoder calls CoInitialize() when creating the decoder.
-  base::win::ScopedCOMInitializer com_initializer_;
-#endif  // BUILDFLAG(IS_WIN)
-
   NullMediaLog media_log_;
   scoped_refptr<DecoderBuffer> data_;
   const char* filename_ = nullptr;
@@ -637,36 +594,7 @@ constexpr TestParams kHatBrokenParams = {
     44100,
     CHANNEL_LAYOUT_MONO};
 
-#if BUILDFLAG(IS_ANDROID)
-constexpr TestParams kMediaCodecTestParams[] = {
-    kBearOpusParams,
-#if BUILDFLAG(USE_PROPRIETARY_CODECS)
-    {AudioCodec::kAAC,
-     "sfx.adts",
-     {{
-         {0, 23219, "-1.80,-1.49,-0.23,1.11,1.54,-0.11,"},
-         {23219, 23219, "-1.90,-1.53,-0.15,1.28,1.23,-0.33,"},
-         {46439, 23219, "0.54,0.88,2.19,3.54,3.24,1.63,"},
-     }},
-     0,
-     44100,
-     CHANNEL_LAYOUT_MONO},
-    {AudioCodec::kAAC,
-     "bear-audio-implicit-he-aac-v2.aac",
-     {{
-         {0, 42666, "-1.76,-0.12,1.72,1.45,0.10,-1.32,"},
-         {42666, 42666, "-1.78,-0.13,1.70,1.44,0.09,-1.32,"},
-         {85333, 42666, "-1.78,-0.13,1.70,1.44,0.08,-1.33,"},
-     }},
-     0,
-     24000,
-     CHANNEL_LAYOUT_MONO},
-#endif  // defined(USE_PROPRIETARY_CODECS)
-};
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)) && \
-    BUILDFLAG(USE_PROPRIETARY_CODECS)
+#if BUILDFLAG(IS_MAC) && BUILDFLAG(USE_PROPRIETARY_CODECS)
 // Note: We don't test hashes for xHE-AAC content since the decoder is provided
 // by the operating system and will apply DRC based on device specific params.
 //
@@ -686,16 +614,7 @@ constexpr TestParams kXheAacTestParams[] = {
      48000,
      CHANNEL_LAYOUT_STEREO,
      AudioCodecProfile::kXHE_AAC,
-#if BUILDFLAG(IS_WIN)
-     DataExpectations({{
-         {0, 37666, nullptr},
-         {37666, 42666, nullptr},
-         {80333, 42666, nullptr},
-     }})
-#endif
     },
-// Windows doesn't support 29.4kHz
-#if !BUILDFLAG(IS_WIN)
     {AudioCodec::kAAC,
      "noise-xhe-aac-mono.mp4",
      {{
@@ -707,7 +626,6 @@ constexpr TestParams kXheAacTestParams[] = {
      29400,
      CHANNEL_LAYOUT_UNSUPPORTED,
      AudioCodecProfile::kXHE_AAC},
-#endif
     {AudioCodec::kAAC,
      "noise-xhe-aac-44kHz.mp4",
      {{
@@ -719,17 +637,9 @@ constexpr TestParams kXheAacTestParams[] = {
      44100,
      CHANNEL_LAYOUT_STEREO,
      AudioCodecProfile::kXHE_AAC,
-#if BUILDFLAG(IS_WIN)
-     DataExpectations({{
-         {0, 18231, nullptr},
-         {18231, 23219, nullptr},
-         {41451, 23219, nullptr},
-     }})
-#endif
     },
 };
-#endif  // (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)) &&
-        // BUILDFLAG(USE_PROPRIETARY_CODECS)
+#endif  // BUILDFLAG(IS_MAC) && BUILDFLAG(USE_PROPRIETARY_CODECS)
 
 constexpr DataExpectations kSfxFlacExpectations = {{
     {0, 104489, "-2.42,-1.12,0.71,1.70,1.09,-0.68,"},
@@ -898,8 +808,7 @@ constexpr TestParams kIamfTestParams[] = {
 #endif
 
 void AudioDecoderTest::SetReinitializeParams() {
-#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)) && \
-    BUILDFLAG(USE_PROPRIETARY_CODECS)
+#if BUILDFLAG(IS_MAC) && BUILDFLAG(USE_PROPRIETARY_CODECS)
   // AudioToolbox and MediaFoundation only support xHE-AAC, so we can't use the
   // Opus params. We can instead just swap between the two test parameter sets.
   if (decoder_type_ == AudioDecoderType::kAudioToolbox ||
@@ -1217,34 +1126,11 @@ INSTANTIATE_TEST_SUITE_P(Iamf,
                                  ValuesIn(kIamfTestParams)));
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
-std::vector<TestParams> GetAndroidParams() {
-  std::vector<TestParams> params;
-  params.insert(params.end(), std::cbegin(kMediaCodecTestParams),
-                std::cend(kMediaCodecTestParams));
-#if BUILDFLAG(USE_PROPRIETARY_CODECS)
-  params.insert(params.end(), std::cbegin(kXheAacTestParams),
-                std::cend(kXheAacTestParams));
-#endif
-  return params;
-}
-
-INSTANTIATE_TEST_SUITE_P(MediaCodec,
-                         AudioDecoderTest,
-                         Combine(Values(AudioDecoderType::kMediaCodec),
-                                 ValuesIn(GetAndroidParams())));
-#endif
-
 #if BUILDFLAG(USE_PROPRIETARY_CODECS)
 #if BUILDFLAG(IS_MAC)
 INSTANTIATE_TEST_SUITE_P(AudioToolbox,
                          AudioDecoderTest,
                          Combine(Values(AudioDecoderType::kAudioToolbox),
-                                 ValuesIn(kXheAacTestParams)));
-#elif BUILDFLAG(IS_WIN)
-INSTANTIATE_TEST_SUITE_P(MediaFoundation,
-                         AudioDecoderTest,
-                         Combine(Values(AudioDecoderType::kMediaFoundation),
                                  ValuesIn(kXheAacTestParams)));
 #endif
 #endif

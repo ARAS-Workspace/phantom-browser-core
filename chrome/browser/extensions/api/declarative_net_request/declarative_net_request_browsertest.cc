@@ -1408,12 +1408,7 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest,
   }
 }
 
-#if BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/371298229): Flaky on Android.
-#define MAYBE_BlockRequests_RequestDomains DISABLED_BlockRequests_RequestDomains
-#else
 #define MAYBE_BlockRequests_RequestDomains BlockRequests_RequestDomains
-#endif
 // Tests the "requestDomains" and "excludedRequestDomains" properties of
 // declarativeNetRequest rule conditions.
 IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest,
@@ -1551,7 +1546,6 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest,
   }
 
   // Test requests made outside of tabs (from a shared worker).
-#if !BUILDFLAG(IS_ANDROID)
   // TODO(https://crbug.com/40290702): Enable once SharedWorker support comes to
   // Android.
   struct {
@@ -1586,7 +1580,6 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest,
       EXPECT_EQ("TypeError: Failed to fetch", actual_response);
     }
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 // Tests the "domainType" property of a declarative rule condition.
@@ -1800,12 +1793,7 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest, AllowBlock) {
 }
 
 // Tests allowing rules for redirects.
-// TODO(crbug.com/crbug.com/371298229): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_AllowRedirect DISABLED_AllowRedirect
-#else
 #define MAYBE_AllowRedirect AllowRedirect
-#endif
 IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest, MAYBE_AllowRedirect) {
   set_config_flags(ConfigFlag::kConfig_HasBackgroundScript);
 
@@ -1906,12 +1894,7 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest, MAYBE_AllowRedirect) {
 }
 
 // Test is flaky on win. http://crbug.com/40786216.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_Enable_Disable_Reload_Uninstall \
-  DISABLED_Enable_Disable_Reload_Uninstall
-#else
 #define MAYBE_Enable_Disable_Reload_Uninstall Enable_Disable_Reload_Uninstall
-#endif
 // Tests that the extension ruleset is active only when the extension is
 // enabled.
 IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest,
@@ -2529,7 +2512,7 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest, HostAccessPermission) {
   }
 }
 
-#if (BUILDFLAG(IS_MAC) && !defined(NDEBUG)) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC) && !defined(NDEBUG)
 // Times out on mac-debug: https://crbug.com/40737441
 // Flaky on Android: https://crbug.com/371298229
 #define MAYBE_ChromeURLS DISABLED_ChromeURLS
@@ -4361,11 +4344,10 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest,
 }
 
 // Test that the action matched badge text for an extension is visible in an
-// incognito context if the extension is incognito enabled.
-// Test is disabled on Mac/Linux/CrOS. See https://crbug.com/40811259
-// TODO(crbug.com/393191910): Port to desktop Android. The test fails with
-// no stack and no logs.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// incognito context if the extension is incognito enabled. Test is disabled on
+// Mac/Linux. See https://crbug.com/40811259 TODO(crbug.com/393191910): Port to
+// desktop Android. The test fails with no stack and no logs.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_ActionsMatchedCountAsBadgeTextIncognito \
   DISABLED_ActionsMatchedCountAsBadgeTextIncognito
 #else
@@ -7985,13 +7967,7 @@ IN_PROC_BROWSER_TEST_P(DNRMatchResponseHeadersBrowserTest,
 
 // Verify that getMatchedRules returns the correct rule matches for rules which
 // match on response headers.
-// TODO(crbug.com/crbug.com/371298229): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_GetMatchedRules_SingleExtension \
-  DISABLED_GetMatchedRules_SingleExtension
-#else
 #define MAYBE_GetMatchedRules_SingleExtension GetMatchedRules_SingleExtension
-#endif
 IN_PROC_BROWSER_TEST_P(DNRMatchResponseHeadersBrowserTest,
                        MAYBE_GetMatchedRules_SingleExtension) {
   set_config_flags(ConfigFlag::kConfig_HasBackgroundScript |
@@ -8149,14 +8125,8 @@ IN_PROC_BROWSER_TEST_P(DNRMatchResponseHeadersBrowserTest,
 
 // Verify that getMatchedRules returns the correct rule matches for rules which
 // match on response headers between different extensions.
-// TODO(crbug.com/crbug.com/371298229): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_GetMatchedRules_MultipleExtensions \
-  DISABLED_GetMatchedRules_MultipleExtensions
-#else
 #define MAYBE_GetMatchedRules_MultipleExtensions \
   GetMatchedRules_MultipleExtensions
-#endif
 IN_PROC_BROWSER_TEST_P(DNRMatchResponseHeadersBrowserTest,
                        MAYBE_GetMatchedRules_MultipleExtensions) {
   set_config_flags(ConfigFlag::kConfig_HasBackgroundScript |
@@ -8885,7 +8855,6 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestThrottledRulesetLoadBrowserTest,
 const auto kExtensionLoadTypes =
     ::testing::Values(ExtensionLoadType::PACKED, ExtensionLoadType::UNPACKED);
 
-#if !BUILDFLAG(IS_ANDROID)
 // Tests that an extension must have local file access to redirect TO file URLs.
 // Disabled on Android since it heavily discourages direct file scheme URL
 // access.
@@ -8955,7 +8924,6 @@ IN_PROC_BROWSER_TEST_P(DeclarativeNetRequestBrowserTest, FileUrlRedirect) {
   run_test("ext_denied", false);
   run_test("ext_allowed", true);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 INSTANTIATE_TEST_SUITE_P(All,
                          DeclarativeNetRequestBrowserTest,

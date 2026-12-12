@@ -62,11 +62,6 @@ bool ChromeWebViewGuestDelegate::HandleContextMenu(
 
   ContextMenuDelegate* menu_delegate =
       ContextMenuDelegate::FromWebContents(web_contents);
-#if BUILDFLAG(IS_ANDROID)
-  if (!menu_delegate) {  // TODO(b/479602478): May be null on Android.
-    return false;
-  }
-#endif
 
   if ((params.source_type == ui::mojom::MenuSourceType::kLongPress ||
        params.source_type == ui::mojom::MenuSourceType::kLongTap ||
@@ -162,9 +157,7 @@ void ChromeWebViewGuestDelegate::SetClientHintsEnabled(bool enable) {
 
 bool ChromeWebViewGuestDelegate::ShouldForwardOpenUrlFromTabToOwnerWebContents(
     const GURL& owner_url) {
-  // Allow contextual tasks URL to redirect to owner_web_cotnents.
-  return owner_url.scheme() == content::kChromeUIScheme &&
-         owner_url.host() == chrome::kChromeUIContextualTasksHost;
+  return false;
 }
 
 }  // namespace extensions

@@ -13,26 +13,19 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
-#include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_features.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
-#include "chrome/browser/password_manager/password_manager_test_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sharing_hub/sharing_hub_features.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/global_error/global_error.h"
 #include "chrome/browser/ui/global_error/global_error_service.h"
 #include "chrome/browser/ui/global_error/global_error_service_factory.h"
-#include "chrome/browser/ui/safety_hub/password_status_check_service.h"
-#include "chrome/browser/ui/safety_hub/password_status_check_service_factory.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_test_util.h"
 #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt_manager.h"
 #include "chrome/browser/ui/tabs/recent_tabs_sub_menu_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_icon_controller.h"
@@ -43,13 +36,10 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/password_manager/core/browser/password_store/test_password_store.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
 #include "components/search/ntp_features.h"
-#include "components/send_tab_to_self/features.h"
-#include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -58,12 +48,6 @@
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ui_base_features.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/policy/system_features_disable_list_policy_handler.h"
-#include "chromeos/constants/chromeos_features.h"
-#include "components/policy/core/common/policy_pref_names.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 using ::testing::_;
 
@@ -116,10 +100,6 @@ class AppMenuModelTest : public InProcessBrowserTest,
 
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
-    safety_hub_test_util::CreateRevokedPermissionsService(
-        browser()->GetProfile());
-    safety_hub_test_util::CreateNotificationPermissionsReviewService(
-        browser()->GetProfile());
   }
 
   AppMenuModelTest(const AppMenuModelTest&) = delete;
@@ -283,7 +263,7 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTest, GlobalError) {
   EXPECT_EQ(1, error1->execute_count());
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 IN_PROC_BROWSER_TEST_F(AppMenuModelTest, DefaultBrowserPrompt) {
   DefaultBrowserPromptManager::GetInstance()->MaybeShowPrompt();
   FakeIconDelegate fake_delegate;
@@ -299,7 +279,7 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTest, DefaultBrowserPrompt) {
       model.GetIndexOfCommandId(IDC_SET_BROWSER_AS_DEFAULT).value();
   EXPECT_TRUE(model.IsEnabledAt(default_prompt_index));
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 IN_PROC_BROWSER_TEST_F(AppMenuModelTest, PerformanceItem) {
   AppMenuModel model(this, browser());
@@ -330,26 +310,9 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTest, CustomizeChromeLogMetrics) {
   EXPECT_EQ(1, model.log_metrics_count_);
 }
 
-class AppMenuModelGlicTest : public AppMenuModelTest {
- public:
-  AppMenuModelGlicTest() {
-    feature_list_.InitWithFeatures({features::kGlic, features::kGlicRollout},
-                                   {});
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(AppMenuModelGlicTest, GlicItem) {
-  TestLogMetricsAppMenuModel model(this, browser());
-  model.Init();
-  model.ExecuteCommand(IDC_OPEN_GLIC, 0);
-  EXPECT_EQ(1, model.log_metrics_count_);
-}
-
 IN_PROC_BROWSER_TEST_F(AppMenuModelTest, DoNotShowShareSubMenuItem) {
   PrefService* prefs = browser()->GetProfile()->GetPrefs();
-#if !BUILDFLAG(IS_CHROMEOS)
   prefs->SetBoolean(prefs::kDesktopSharingHubEnabled, false);
-#endif
   prefs->SetBoolean(prefs::kDisableScreenshots, true);
 
   AppMenuModel model(this, browser());
@@ -362,7 +325,7 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTest, DoNotShowShareSubMenuItem) {
           .value());
   ASSERT_NE(submenu, nullptr);
 
-  size_t expected_item_count = 7;
+  size_t expected_item_count = 3;
   if (!sharing_hub::SharingIsDisabledByPolicy(browser()->GetProfile()) ||
       sharing_hub::DesktopScreenshotsFeatureEnabled(browser()->GetProfile())) {
     expected_item_count += 2;
@@ -386,7 +349,6 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTest, ModelHasIcons) {
       kRecentTabsNoDeviceTabsId,
       IDC_ABOUT,
       RecentTabsSubMenuModel::GetDisabledRecentlyClosedHeaderCommandId(),
-      IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE,
       IDC_TAKE_SCREENSHOT,
       IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_SHOW,
       IDC_BOOKMARK_BAR_SUBMENU_ALWAYS_HIDE,
@@ -428,58 +390,25 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTest, ModelHasIcons) {
   check_for_icons(u"<Root Menu>", &model);
 }
 
-class ExtensionsMenuModelTest : public AppMenuModelTest,
-                                public testing::WithParamInterface<bool> {
- public:
-  ExtensionsMenuModelTest() {
-    if (GetParam()) {
-      scoped_feature_list_.InitAndEnableFeature(
-          features::kExtensionsCollapseMainMenu);
-    } else {
-      scoped_feature_list_.InitAndDisableFeature(
-          features::kExtensionsCollapseMainMenu);
-    }
-  }
-  ~ExtensionsMenuModelTest() override = default;
+using ExtensionsMenuModelTest = AppMenuModelTest;
 
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-INSTANTIATE_TEST_SUITE_P(,
-                         ExtensionsMenuModelTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& param) {
-                           return param.param ? "Collapse" : "DoNotCollapse";
-                         });
-
-// Tests that extensions sub menu (when enabled) generates the correct elements
-// or does not generate its elements when disabled.
-IN_PROC_BROWSER_TEST_P(ExtensionsMenuModelTest, ExtensionsMenu) {
+// Tests that the extensions sub menu only has the manage extensions item: it
+// has no web store item.
+IN_PROC_BROWSER_TEST_F(ExtensionsMenuModelTest, ExtensionsMenu) {
   AppMenuModel model(this, browser());
   model.Init();
 
-  if (GetParam()) {
-    const auto index = model.GetIndexOfCommandId(IDC_FIND_EXTENSIONS);
-    ASSERT_TRUE(index.has_value());
-    EXPECT_EQ(nullptr, model.GetSubmenuModelAt(*index));
-  } else {
-    ASSERT_TRUE(
-        model.GetIndexOfCommandId(AppMenuModel::kExtensionsSubmenuPlaceholder));
-    ui::MenuModel* extensions_submenu = model.GetSubmenuModelAt(
-        model.GetIndexOfCommandId(AppMenuModel::kExtensionsSubmenuPlaceholder)
-            .value());
-    ASSERT_NE(extensions_submenu, nullptr);
-    ASSERT_EQ(2ul, extensions_submenu->GetItemCount());
-    EXPECT_EQ(IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS,
-              extensions_submenu->GetCommandIdAt(0));
-    EXPECT_EQ(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE,
-              extensions_submenu->GetCommandIdAt(1));
-  }
+  ASSERT_TRUE(
+      model.GetIndexOfCommandId(AppMenuModel::kExtensionsSubmenuPlaceholder));
+  ui::MenuModel* extensions_submenu = model.GetSubmenuModelAt(
+      model.GetIndexOfCommandId(AppMenuModel::kExtensionsSubmenuPlaceholder)
+          .value());
+  ASSERT_NE(extensions_submenu, nullptr);
+  ASSERT_EQ(1ul, extensions_submenu->GetItemCount());
+  EXPECT_EQ(IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS,
+            extensions_submenu->GetCommandIdAt(0));
 }
 
-// Profile row does not show on ChromeOS.
-#if !BUILDFLAG(IS_CHROMEOS)
 class TestAppMenuModelMetricsTest : public AppMenuModelTest,
                                     public testing::WithParamInterface<int> {
  public:
@@ -514,34 +443,8 @@ INSTANTIATE_TEST_SUITE_P(
                     IDC_OPEN_GUEST_PROFILE,
                     IDC_ADD_NEW_PROFILE,
                     IDC_MANAGE_CHROME_PROFILES,
-                    IDC_READING_LIST_MENU_ADD_TAB,
-                    IDC_READING_LIST_MENU_SHOW_UI,
-                    IDC_SHOW_PASSWORD_MANAGER,
                     IDC_SHOW_PAYMENT_METHODS,
-                    IDC_SHOW_CONTACT_INFO,
-                    IDC_SHOW_IDENTITY_DOCS,
-                    IDC_SHOW_TRAVEL,
                     AppMenuModel::kMinOtherProfileCommandId));
-
-IN_PROC_BROWSER_TEST_F(AppMenuModelTest, YourSavedInfoSubmenusShown) {
-  AppMenuModel model(this, browser());
-  model.Init();
-
-  const size_t your_saved_info_menu_index =
-      model
-          .GetIndexOfCommandId(
-              AppMenuModel::kPasswordsAndAutofillMenuPlaceholder)
-          .value();
-  ui::SimpleMenuModel* your_saved_info_menu = static_cast<ui::SimpleMenuModel*>(
-      model.GetSubmenuModelAt(your_saved_info_menu_index));
-
-  EXPECT_TRUE(your_saved_info_menu->GetIndexOfCommandId(IDC_SHOW_CONTACT_INFO)
-                  .has_value());
-  EXPECT_TRUE(your_saved_info_menu->GetIndexOfCommandId(IDC_SHOW_IDENTITY_DOCS)
-                  .has_value());
-  EXPECT_TRUE(
-      your_saved_info_menu->GetIndexOfCommandId(IDC_SHOW_TRAVEL).has_value());
-}
 
 IN_PROC_BROWSER_TEST_F(AppMenuModelTest, ProfileSyncOnTest) {
   signin::IdentityManager* identity_manager =
@@ -559,87 +462,6 @@ IN_PROC_BROWSER_TEST_F(AppMenuModelTest, ProfileSyncOnTest) {
       profile_menu->GetIndexOfCommandId(IDC_SHOW_SYNC_SETTINGS).value();
   EXPECT_TRUE(profile_menu->IsEnabledAt(sync_settings_index));
 }
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-bool DoesHelpMenuHaveCommand(const AppMenuModel& model, int command_id) {
-  const size_t help_menu_index =
-      model.GetIndexOfCommandId(AppMenuModel::kHelpMenuPlaceholder).value();
-  ui::SimpleMenuModel* help_menu = static_cast<ui::SimpleMenuModel*>(
-      model.GetSubmenuModelAt(help_menu_index));
-  return help_menu->GetIndexOfCommandId(command_id).has_value();
-}
-
-IN_PROC_BROWSER_TEST_F(AppMenuModelTest, Feedback_UserFeedbackAllowedPolicy) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed,
-                                                  true);
-  {
-    AppMenuModel model(this, browser());
-    model.Init();
-    EXPECT_TRUE(DoesHelpMenuHaveCommand(model, IDC_FEEDBACK));
-  }
-
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed,
-                                                  false);
-  {
-    AppMenuModel model(this, browser());
-    model.Init();
-    EXPECT_FALSE(DoesHelpMenuHaveCommand(model, IDC_FEEDBACK));
-  }
-}
-
-class AppMenuReportUnsafeSiteTest : public base::test::WithFeatureOverride,
-                                    public AppMenuModelTest {
- public:
-  AppMenuReportUnsafeSiteTest()
-      : WithFeatureOverride(features::kReportUnsafeSite) {}
-  ~AppMenuReportUnsafeSiteTest() override = default;
-};
-
-IN_PROC_BROWSER_TEST_P(AppMenuReportUnsafeSiteTest,
-                       ReportUnsafeSite_UserFeedbackAllowedPolicy) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed,
-                                                  true);
-  {
-    AppMenuModel model(this, browser());
-    model.Init();
-    EXPECT_EQ(IsParamFeatureEnabled(),
-              DoesHelpMenuHaveCommand(model, IDC_REPORT_UNSAFE_SITE));
-  }
-
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed,
-                                                  false);
-  {
-    AppMenuModel model(this, browser());
-    model.Init();
-    EXPECT_FALSE(DoesHelpMenuHaveCommand(model, IDC_REPORT_UNSAFE_SITE));
-  }
-}
-
-IN_PROC_BROWSER_TEST_P(AppMenuReportUnsafeSiteTest,
-                       ReportUnsafeSite_SafeBrowsingDisabled) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed,
-                                                  true);
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                  true);
-  {
-    AppMenuModel model(this, browser());
-    model.Init();
-    EXPECT_EQ(IsParamFeatureEnabled(),
-              DoesHelpMenuHaveCommand(model, IDC_REPORT_UNSAFE_SITE));
-  }
-
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                  false);
-  {
-    AppMenuModel model(this, browser());
-    model.Init();
-    EXPECT_FALSE(DoesHelpMenuHaveCommand(model, IDC_REPORT_UNSAFE_SITE));
-  }
-}
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(AppMenuReportUnsafeSiteTest);
-
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
 class AppMenuModelSigninPromoTest : public base::test::WithFeatureOverride,
                                     public AppMenuModelTest {
@@ -789,143 +611,9 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(profile_menu->GetIndexOfCommandId(0).has_value());
 }
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Tests settings menu items is disabled in the app menu when
-// kSystemFeaturesDisableList is set.
-IN_PROC_BROWSER_TEST_F(AppMenuModelTest, DisableSettingsItem) {
-  AppMenuModel model(this, browser());
-  model.Init();
-  const size_t options_index = model.GetIndexOfCommandId(IDC_OPTIONS).value();
-  EXPECT_TRUE(model.IsEnabledAt(options_index));
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const size_t help_menu_index =
-      model.GetIndexOfCommandId(AppMenuModel::kHelpMenuPlaceholder).value();
-  ui::SimpleMenuModel* help_menu = static_cast<ui::SimpleMenuModel*>(
-      model.GetSubmenuModelAt(help_menu_index));
-  const size_t about_index = help_menu->GetIndexOfCommandId(IDC_ABOUT).value();
-  EXPECT_TRUE(help_menu->IsEnabledAt(about_index));
-#else
-  const size_t about_index = model.GetIndexOfCommandId(IDC_ABOUT).value();
-  EXPECT_TRUE(model.IsEnabledAt(about_index));
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-
-  {
-    ScopedListPrefUpdate update(
-        g_browser_process->local_state(),
-        policy::policy_prefs::kSystemFeaturesDisableList);
-    update->Append(static_cast<int>(policy::SystemFeature::kBrowserSettings));
-  }
-  EXPECT_FALSE(model.IsEnabledAt(options_index));
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_FALSE(help_menu->IsEnabledAt(about_index));
-#else
-  EXPECT_FALSE(model.IsEnabledAt(about_index));
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-
-  {
-    ScopedListPrefUpdate update(
-        g_browser_process->local_state(),
-        policy::policy_prefs::kSystemFeaturesDisableList);
-    update->clear();
-  }
-  EXPECT_TRUE(model.IsEnabledAt(options_index));
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  EXPECT_TRUE(help_menu->IsEnabledAt(about_index));
-#else
-  EXPECT_TRUE(model.IsEnabledAt(about_index));
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-class TestAppMenuModelSafetyHubTest : public AppMenuModelTest {
- public:
-  TestAppMenuModelSafetyHubTest() {
-    // Disruptive notification revocation disables the notification review
-    // module.
-    // TODO(https://crbug.com/496616827): Clean up this test when removing the
-    // notification review module logic.
-    scoped_feature_list_.InitAndDisableFeature(
-        features::kSafetyHubDisruptiveNotificationRevocation);
-  }
-
-  void SetUpBrowserContextKeyedServices(
-      content::BrowserContext* context) override {
-    AppMenuModelTest::SetUpBrowserContextKeyedServices(context);
-    CreateAndUseTestPasswordStore(context);
-  }
-
-  void SetUpOnMainThread() override {
-    AppMenuModelTest::SetUpOnMainThread();
-
-    // Let PasswordStatusCheckService run until it fetches the latest data.
-    PasswordStatusCheckService* password_service =
-        safety_hub_test_util::CreateAndUsePasswordStatusService(profile());
-
-    safety_hub_test_util::UpdatePasswordCheckServiceAsync(password_service);
-    EXPECT_EQ(password_service->compromised_credential_count(), 0UL);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(TestAppMenuModelSafetyHubTest,
-                       SafetyHubMenuNotification) {
-  // When there is no issue identified by Safety Hub, there shouldn't be an
-  // entry in the AppMenu either.
-  AppMenuModel model(this, browser());
-  model.Init();
-  EXPECT_FALSE(model.GetIndexOfCommandId(IDC_OPEN_SAFETY_HUB).has_value());
-
-  safety_hub_test_util::GenerateSafetyHubMenuNotification(profile());
-
-  AppMenuModel new_model(this, browser());
-  new_model.Init();
-
-  // The notification should be shown with the correct label and command.
-  EXPECT_TRUE(new_model.GetIndexOfCommandId(IDC_OPEN_SAFETY_HUB).has_value());
-  const size_t menu_index =
-      new_model.GetIndexOfCommandId(IDC_OPEN_SAFETY_HUB).value();
-  new_model.ActivatedAt(menu_index);
-  EXPECT_TRUE(new_model.IsEnabledAt(menu_index));
-  EXPECT_FALSE(new_model.GetLabelAt(menu_index).empty());
-}
-
 class TabSearchMenuModelTest : public AppMenuModelTest {
  public:
-  TabSearchMenuModelTest() {
-    glic_enabled_feature_list_.InitWithFeatures(
-        {
-#if BUILDFLAG(IS_CHROMEOS)
-            chromeos::features::kFeatureManagementGlic
-#endif  // BUILDFLAG(IS_CHROMEOS)
-        },
-        /*disabled_features=*/{features::kGlicLocaleFiltering,
-                               features::kGlicCountryFiltering});
-  }
-
   ~TabSearchMenuModelTest() override = default;
-
-  void SetUpOnMainThread() override {
-    AppMenuModelTest::SetUpOnMainThread();
-    // This is necessary because the global features that GlicEnabling depends
-    // on are not initialized for glic.
-    glic::GlicEnabling::SetBypassEnablementChecksForTesting(true);
-  }
-
-  void TearDownOnMainThread() override {
-    glic::GlicEnabling::SetBypassEnablementChecksForTesting(false);
-    AppMenuModelTest::TearDownOnMainThread();
-  }
-
- private:
-  base::test::ScopedFeatureList glic_enabled_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(TabSearchMenuModelTest, TabSearchItem) {
@@ -995,165 +683,3 @@ IN_PROC_BROWSER_TEST_P(AppMenuModelBookmarkBarTest, BookmarkBarSubmenu) {
 }
 
 INSTANTIATE_TEST_SUITE_P(All, AppMenuModelBookmarkBarTest, testing::Bool());
-
-class AppMenuModelEnterpriseReleaseNotesTest
-    : public base::test::WithFeatureOverride,
-      public AppMenuModelTest {
- public:
-  AppMenuModelEnterpriseReleaseNotesTest()
-      : WithFeatureOverride(features::kEnterpriseReleaseNotes) {}
-  ~AppMenuModelEnterpriseReleaseNotesTest() override = default;
-};
-
-IN_PROC_BROWSER_TEST_P(AppMenuModelEnterpriseReleaseNotesTest, MenuVisibility) {
-  {
-    AppMenuModel model(this, browser());
-    model.Init();
-    EXPECT_FALSE(model.GetIndexOfCommandId(IDC_CHROME_ENTERPRISE_RELEASE_NOTES)
-                     .has_value());
-  }
-
-  policy::ScopedManagementServiceOverrideForTesting profile_management(
-      policy::ManagementServiceFactory::GetForProfile(profile()),
-      policy::EnterpriseManagementAuthority::CLOUD_DOMAIN);
-
-  {
-    AppMenuModel model(this, browser());
-    model.Init();
-#if BUILDFLAG(IS_LINUX)
-    EXPECT_EQ(IsParamFeatureEnabled(),
-              model.GetIndexOfCommandId(IDC_CHROME_ENTERPRISE_RELEASE_NOTES)
-                  .has_value());
-#else
-    EXPECT_FALSE(model.GetIndexOfCommandId(IDC_CHROME_ENTERPRISE_RELEASE_NOTES)
-                     .has_value());
-#endif
-  }
-}
-
-INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(AppMenuModelEnterpriseReleaseNotesTest);
-
-namespace {
-
-using send_tab_to_self::EntryPointDisplayReason;
-using send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2;
-using send_tab_to_self::StubSendTabToSelfSyncService;
-
-class AppMenuModelSendTabToSelfTest : public AppMenuModelTest {
- public:
-  AppMenuModelSendTabToSelfTest() = default;
-  ~AppMenuModelSendTabToSelfTest() override = default;
-
-  void SetUpBrowserContextKeyedServices(
-      content::BrowserContext* context) override {
-    AppMenuModelTest::SetUpBrowserContextKeyedServices(context);
-    SendTabToSelfSyncServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating([](content::BrowserContext* context)
-                                         -> std::unique_ptr<KeyedService> {
-          return std::make_unique<StubSendTabToSelfSyncService>();
-        }));
-  }
-};
-
-class AppMenuModelSendTabToSelfEnhancedEnabledTest
-    : public AppMenuModelSendTabToSelfTest {
- public:
-  AppMenuModelSendTabToSelfEnhancedEnabledTest() {
-    feature_list_.InitAndEnableFeature(kSendTabToSelfEnhancedDesktopUIv2);
-  }
-};
-
-class AppMenuModelSendTabToSelfEnhancedDisabledTest
-    : public AppMenuModelSendTabToSelfTest {
- public:
-  AppMenuModelSendTabToSelfEnhancedDisabledTest() {
-    feature_list_.InitAndDisableFeature(kSendTabToSelfEnhancedDesktopUIv2);
-  }
-};
-
-// Tests that when kSendTabToSelfEnhancedDesktopUIv2 feature is enabled, the
-// "Send to Your Devices" item in the Save and Share submenu is a submenu model.
-IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfEnhancedEnabledTest,
-                       SendTabToSelfSaveAndShareSubmenuEnabled) {
-  auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
-      SendTabToSelfSyncServiceFactory::GetForProfile(profile()));
-  sync_service->SetEntryPointDisplayReason(
-      EntryPointDisplayReason::kOfferFeature);
-
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL("https://example.com")));
-
-  AppMenuModel model(this, browser());
-  model.Init();
-
-  const size_t save_and_share_index =
-      model.GetIndexOfCommandId(AppMenuModel::kSaveAndShareMenuPlaceholder)
-          .value();
-  ui::SimpleMenuModel* save_and_share_menu = static_cast<ui::SimpleMenuModel*>(
-      model.GetSubmenuModelAt(save_and_share_index));
-
-  const size_t send_tab_index =
-      save_and_share_menu->GetIndexOfCommandId(IDC_SEND_TAB_TO_SELF).value();
-  EXPECT_EQ(ui::MenuModel::TYPE_SUBMENU,
-            save_and_share_menu->GetTypeAt(send_tab_index));
-  EXPECT_NE(nullptr, save_and_share_menu->GetSubmenuModelAt(send_tab_index));
-}
-
-// Tests that when kSendTabToSelfEnhancedDesktopUIv2 feature is disabled, the
-// "Send to Your Devices" item in the Save and Share submenu remains a simple
-// command.
-IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfEnhancedDisabledTest,
-                       SendTabToSelfSaveAndShareSubmenuDisabled) {
-  auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
-      SendTabToSelfSyncServiceFactory::GetForProfile(profile()));
-  sync_service->SetEntryPointDisplayReason(
-      EntryPointDisplayReason::kOfferFeature);
-
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL("https://example.com")));
-
-  AppMenuModel model(this, browser());
-  model.Init();
-
-  const size_t save_and_share_index =
-      model.GetIndexOfCommandId(AppMenuModel::kSaveAndShareMenuPlaceholder)
-          .value();
-  ui::SimpleMenuModel* save_and_share_menu = static_cast<ui::SimpleMenuModel*>(
-      model.GetSubmenuModelAt(save_and_share_index));
-
-  const size_t send_tab_index =
-      save_and_share_menu->GetIndexOfCommandId(IDC_SEND_TAB_TO_SELF).value();
-  EXPECT_EQ(ui::MenuModel::TYPE_COMMAND,
-            save_and_share_menu->GetTypeAt(send_tab_index));
-}
-
-// Tests that when Send Tab to Self is not offered for the active page,
-// the item is still present in the Save and Share submenu as a fallback command
-// item.
-IN_PROC_BROWSER_TEST_F(AppMenuModelSendTabToSelfEnhancedEnabledTest,
-                       SendTabToSelfSaveAndShareNotOffered) {
-  auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
-      SendTabToSelfSyncServiceFactory::GetForProfile(profile()));
-  sync_service->SetEntryPointDisplayReason(std::nullopt);
-
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL("https://example.com")));
-
-  AppMenuModel model(this, browser());
-  model.Init();
-
-  const size_t save_and_share_index =
-      model.GetIndexOfCommandId(AppMenuModel::kSaveAndShareMenuPlaceholder)
-          .value();
-  ui::SimpleMenuModel* save_and_share_menu = static_cast<ui::SimpleMenuModel*>(
-      model.GetSubmenuModelAt(save_and_share_index));
-
-  const std::optional<size_t> send_tab_index =
-      save_and_share_menu->GetIndexOfCommandId(IDC_SEND_TAB_TO_SELF);
-  ASSERT_TRUE(send_tab_index.has_value());
-  EXPECT_EQ(ui::MenuModel::TYPE_COMMAND,
-            save_and_share_menu->GetTypeAt(send_tab_index.value()));
-  EXPECT_FALSE(save_and_share_menu->IsEnabledAt(send_tab_index.value()));
-}
-
-}  // namespace

@@ -54,14 +54,9 @@ source_set("unit_tests") {
     "//components/autofill/core/browser",
     "//components/autofill/core/common",
     "//components/os_crypt/async/browser:test_support",
-    "//components/password_manager/core/browser",
-    "//components/plus_addresses/core/browser/webdata",
     "//components/search_engines",
     "//components/signin/public/webdata",
     "//sql:test_support",
     "//testing/gtest",
   ]
-  if (is_ios) {
-    deps += [ "//components/test:web_database_test_bundle_data" ]
-  }
 }

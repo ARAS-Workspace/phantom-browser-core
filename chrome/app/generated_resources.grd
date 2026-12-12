@@ -277,11 +277,7 @@ are declared in tools/grit/grit_args.gni.
   <release seq="1">
     <!-- IMPORTANT: .grdp files must be in the same directory as this file -->
     <messages fallback_to_english="true">
-      <!-- Access Code Cast specific strings -->
-      <part file="access_code_cast_strings.grdp" />
-
       <!-- Actor specific strings -->
-      <part file="actor_strings.grdp" />
 
       <!-- App Management specific strings -->
       <part file="app_management_strings.grdp" />
@@ -290,19 +286,12 @@ are declared in tools/grit/grit_args.gni.
       <part file="bookmarks_strings.grdp" />
 
       <!-- Glic specific strings -->
-      <part file="glic_strings.grdp" />
 
       <!-- Global Media Controls specific strings -->
       <part file="gmc_strings.grdp" />
 
       <!-- Media live preview specific strings -->
       <part file="media_live_preview_strings.grdp" />
-
-      <!-- Media Router specific strings -->
-      <part file="media_router_strings.grdp" />
-
-      <!-- Notebooks specific strings -->
-      <part file="notebooks_strings.grdp" />
 
       <!-- Profiles specific strings -->
       <part file="profiles_strings.grdp" />
@@ -339,19 +328,9 @@ are declared in tools/grit/grit_args.gni.
         <part file="extensions_strings.grdp" />
       </if>
 
-      <!-- Nearby Share specific strings -->
-      <if expr="not is_android">
-        <part file="nearby_share_strings.grdp" />
-      </if>
-
       <!-- What's New strings -->
       <if expr="not is_android">
         <part file="whats_new_strings.grdp" />
-      </if>
-
-       <!-- Password Manager strings -->
-      <if expr="not is_android">
-        <part file="password_manager_ui_strings.grdp" />
       </if>
 
       <!-- Printing specific strings -->
@@ -360,7 +339,6 @@ are declared in tools/grit/grit_args.gni.
       </if>
 
       <!-- Skills specific strings -->
-      <part file="skills_strings.grdp" />
 
       <!-- Strings that are only used when VR devices are supported -->
       <if expr="enable_vr">
@@ -525,44 +503,8 @@ are declared in tools/grit/grit_args.gni.
       <message name="IDS_HISTORY_OPEN_TABS_MENU_ITEM" desc="Label displayed in history sidebar button to display synced tabs from other devices.">
         Tabs from other devices
       </message>
-      <message name="IDS_HISTORY_TURN_ON_SYNC_BUTTON" desc="Label displayed on a button to let user turn on sync or sign in to Chrome to get synced tab history.">
-        Turn on sync
-      </message>
-      <message name="IDS_HISTORY_TURN_ON_SYNC_PROMO" desc="Text of the turn on sync/sign-in promo. This will show up if a user is not logged in and has no synced tabs.">
-        Continue from another device
-      </message>
-      <message name="IDS_HISTORY_TURN_ON_SYNC_PROMO_DESC" desc="Description of the turn on sync/sign-in promo. Further tells users to turn o sync/sign in to Chrome to see synced tabs from other devices.">
-        To get your tabs from your other devices, turn on sync
-      </message>
       <!-- Sign in on your phone (QR code) strings  -->
-      <message name="IDS_HISTORY_SIGNIN_ON_PHONE_PROMO_TITLE" desc="Title of the Cross device sign in promo on the History page, the promo will open the QR code bubble that allows the user to sign in on their phone.">
-        Pick up where you left off
-      </message>
-      <message name="IDS_HISTORY_SIGNIN_ON_PHONE_PROMO_SUBTITLE" desc="Subtitle of the Cross device sign in promo on the History page, the promo will open the QR code bubble that allows the user to sign in on their phone.">
-        Easily get back to sites you've visited by signing in to the same account on both devices
-      </message>
-      <message name="IDS_HISTORY_SIGNIN_ON_PHONE_PROMO_BUTTON" desc="Action button of the Cross device sign in promo on the History page, the promo will open the QR code bubble that allows the user to sign in on their phone. Clicking this button opens the QR code bubble.">
-        Sign in on your phone
-      </message>
 
-      <message name="IDS_HISTORY_SYNC_HISTORY_PROMO" desc="Text of the sync hystory promo. This will show up if a user is not logged in and has no synced tabs.">
-        Browse across devices
-      </message>
-      <message name="IDS_RECENT_TABS_SYNC_HISTORY_PROMO_BODY_SIGNED_OUT" desc="Body of the sync hystory promo for signed out users. Tells users to sign in and sync hystory to see synced tabs, passwords, and other data from other devices.">
-        To get your tabs from your other devices, sign in and sync history. You’ll also get your passwords and more on all your devices. You can stop syncing anytime in settings. Google may personalize Search and other services based on your history.
-      </message>
-      <message name="IDS_RECENT_TABS_SYNC_HISTORY_PROMO_BODY_PENDING_SIGN_IN" desc="Body of the sync hystory promo for users with pending sign in, who have history sync off.">
-        To get your tabs from your other devices, verify it’s you and sync your history and tabs. You can stop syncing anytime in settings. Google may personalize Search and other services based on your history.
-      </message>
-      <message name="IDS_RECENT_TABS_SYNC_HISTORY_PROMO_BODY_PENDING_SIGN_IN_SYNC_HISTORY_ON" desc="Body of the sync hystory promo for users with pending sign in, who have history sync on.">
-        To get your tabs from your other devices, verify it’s you. You can stop syncing anytime in settings. Google may personalize Search and other services based on your history.
-      </message>
-      <message name="IDS_RECENT_TABS_SYNC_HISTORY_PROMO_BODY_SIGNED_IN_SYNC_OFF" desc="Body of the sync hystory promo for signed in users with sync turned off.">
-        To get your tabs from your other devices, sync your history and tabs to <ph name="ACCOUNT_EMAIL">$1<ex>john@google.com</ex></ph>. You can stop syncing anytime in settings. Google may personalize Search and other services based on your history.
-      </message>
-      <message name="IDS_HISTORY_SYNC_HISTORY_BUTTON" desc="Label displayed on a button to let user turn on sync history or sign in to Chrome to get synced tab history.">
-        Sync history
-      </message>
 
       <!-- Generic terms -->
       <message name="IDS_EDIT" desc="Edit menu item">
@@ -688,12 +630,6 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_INSPECTBACKGROUNDPAGE" desc="The name of the Inspect Background Page command in the packaged app content area context menu">
             Inspect &amp;background page
           </message>
-          <message name="IDS_CONTENT_CONTEXT_READING_MODE" desc="Context menu menuitem to open page in reading mode view">
-           Open in reading mode
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_LISTEN_TO_THIS_PAGE" desc="Context menu item to listen to this page">
-           Listen to this page
-          </message>
           <message name="IDS_CONTENT_CONTEXT_CLOSE_GLIC" desc="Context menu item to close glic view">
            Close
           </message>
@@ -723,14 +659,14 @@ are declared in tools/grit/grit_args.gni.
             &amp;View frame source
           </message>
 
-          <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKNEWTAB_INAPP in google_chrome_strings.grd and chromium_strings.grd. -->
+          <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKNEWTAB_INAPP in chromium_strings.grd. -->
           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWTAB" desc="The name of the Open Link in New Tab command in the content area context menu">
             Open link in new &amp;tab
           </message>
           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWWINDOW" desc="The name of the Open Link in New Window command in the content area context menu">
             Open link in new &amp;window
           </message>
-          <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP in google_chrome_strings.grd and chromium_strings.grd. -->
+          <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP in chromium_strings.grd. -->
           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD" desc="The name of the open a link in Incognito window command">
             Open link in inco&amp;gnito window
           </message>
@@ -776,7 +712,6 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_OPENLINKWEBAPP_NEWTAB" desc="The name of the command to open a link in a new tab of the same app the user is currently in">
             Open link in new <ph name="APP">$1<ex>Gmail App</ex></ph> tab
           </message>
-
 
           <message name="IDS_CONTENT_CONTEXT_SAVELINKAS" desc="The name of the Save Link As command in the content area context menu">
             Save lin&amp;k as...
@@ -907,14 +842,6 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE" desc="The name of the 'Paste as plain text' command in the content area context menu">
             Paste as plain text
           </message>
-          <message name="IDS_CONTENT_CONTEXT_ADD_TO_DICTIONARY" desc="The name of the Add to dictionary command in the content area context menu">
-            &amp;Add to dictionary
-          </message>
-          <if expr="is_macosx">
-            <message name="IDS_CONTENT_CONTEXT_REMOVE_FROM_DICTIONARY" desc="The name of the Remove from Dictionary command in the content area context menu">
-              &amp;Remove from dictionary
-            </message>
-          </if>
           <message name="IDS_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_MENU_OPTION" desc="The context-menu item that asks whether to integrate the accessibility image labeling service of Google to Chrome.">
             Get image descriptions from Google
           </message>
@@ -927,38 +854,8 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_RUN_LAYOUT_EXTRACTION" desc="The context-menu item that runs a local machine intelligence model to extract visual layout semantics.">
            Recognize visual layout semantics
           </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_ASK_GOOGLE" desc="The context-menu item that asks whether to integrate the spelling service of Google to Chrome.">
-            Use enhanced spell check
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_BUBBLE_TITLE" desc="The title of the confirmation modal that pops up when the user turns on 'Use enhanced spell check'">
-            Turn on enhanced spell check
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_BUBBLE_ENABLE" desc="The button text that allows integrating the spelling service of Google.">
-            Turn on
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_BUBBLE_DISABLE" desc="The button text that disallows integrating the spelling service of Google.">
-            Cancel
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_CHECKING" desc="The place-holder message shown while the Spelling service is checking text">
-            Loading suggestion
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_NO_SUGGESTIONS_FROM_GOOGLE" desc="The message shown when we cannot get any more suggestions from the Spelling service">
-            No more suggestions from Google
-          </message>
           <message name="IDS_CONTENT_CONTEXT_SELECTALL" desc="The name of the Select All command in the content area context menu">
             Select &amp;all
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_PARTIAL_TRANSLATE" desc="The name of the Partial Translate command in the content area context menu">
-            &amp;Translate selection to <ph name="LANGUAGE">$1<ex>English</ex></ph>
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_PARTIAL_TRANSLATE_V2" desc="The name of the Partial Translate command in the content area context menu when simplified menu is enabled and there is no specific selection text to display.">
-            &amp;Translate selection
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_PARTIAL_TRANSLATE_SELECTION" desc="The name of the Translate command in the content area context menu when there is a text selection.">
-            &amp;Translate “<ph name="SELECTION">$1<ex>text</ex></ph>” to <ph name="LANGUAGE">$2<ex>English</ex></ph>
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_PARTIAL_TRANSLATE_SELECTION_V2" desc="The name of the Translate command in the content area context menu when there is a text selection and menu simplification is enabled.">
-            &amp;Translate “<ph name="SELECTION">$1<ex>text</ex></ph>”
           </message>
           <message name="IDS_CONTENT_CONTEXT_SEARCHWEBFOR" desc="The name of the Search the Web for “string” command in the content area context menu">
             &amp;Search <ph name="SEARCH_ENGINE">$1<ex>Google</ex></ph> for “<ph name="SEARCH_TERMS">$2<ex>flowers</ex></ph>”
@@ -972,9 +869,6 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_SEARCHLENSFORIMAGE" desc="The name of the Search Lens for Image command in the content area context menu">
             Search image with <ph name="VISUAL_SEARCH_PROVIDER">$1<ex>Google Lens</ex></ph>
           </message>
-          <message name="IDS_CONTENT_CONTEXT_LENS_REGION_SEARCH_ALT1" desc="The name of the Lens Region Search command in the content area context menu">
-            Search page with <ph name="VISUAL_SEARCH_PROVIDER">$1<ex>Google Lens</ex></ph>
-          </message>
           <message name="IDS_CONTENT_CONTEXT_LENS_REGION_SEARCH" desc="The name of the Lens Region Search command in the content area context menu">
             Search images with <ph name="VISUAL_SEARCH_PROVIDER">$1<ex>Google Lens</ex></ph>
           </message>
@@ -983,9 +877,6 @@ are declared in tools/grit/grit_args.gni.
           </message>
           <message name="IDS_CONTENT_CONTEXT_GENERATEPASSWORD" desc="The name of the Generate Password command in the content area context menu">
             Suggest password...
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_USE_PASSKEY_FROM_ANOTHER_DEVICE" desc="The name of the Use passkey from another device command in the content area context menu">
-            Use passkey from another device
           </message>
           <message name="IDS_CONTENT_CONTEXT_MORE_APPS" desc="The label for the parent item of the submenu in the content area context menu.">
             More
@@ -999,15 +890,6 @@ are declared in tools/grit/grit_args.gni.
           <!-- TODO(481979475): remove non translateable flag  -->
           <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_AT_MEMORY" desc="Main action pattern for enhanced autofill. It functions as a concise command in the content area context menu explaining that Chrome will locate relevant information and insert it into a form." translateable="false">
             Find and fill
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_SELECT_PASSWORD" desc="This is a context menu entry in the passwords submenu. It triggers the password selection bubble.">
-            Select password
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_IMPORT_PASSWORDS" desc="This is a context menu entry. It opens chrome://password-manager. It can be either in the context menu (for non-syncing users) or in the passwords submenu (for syncing users).">
-            Import passwords
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_SUGGEST_PASSWORD" desc="This is a context menu entry in the passwords submenu. It triggers password generation.">
-            Suggest password...
           </message>
         </if>
         <if expr="use_titlecase">
@@ -1037,12 +919,6 @@ are declared in tools/grit/grit_args.gni.
           </message>
           <message name="IDS_CONTENT_CONTEXT_INSPECTBACKGROUNDPAGE" desc="In Title Case: The name of the Inspect Background Page command in the packaged app content area context menu">
             Inspect &amp;Background Page
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_READING_MODE" desc="Context menu menuitem to open page in reading mode view">
-           Open in Reading Mode
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_LISTEN_TO_THIS_PAGE" desc="In Title Case: Context menu item to listen to this page">
-           Listen to This Page
           </message>
           <message name="IDS_CONTENT_CONTEXT_CLOSE_GLIC" desc="Context menu item to close glic view">
            Close
@@ -1076,14 +952,14 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_VIEWFRAMESOURCE" desc="In Title Case: The name of the View Frame Source command in the content area context menu">
             &amp;View Frame Source
           </message>
-          <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKNEWTAB_INAPP in google_chrome_strings.grd and chromium_strings.grd. -->
+          <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKNEWTAB_INAPP in chromium_strings.grd. -->
           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWTAB" desc="In Title Case: The name of the Open Link in New Tab command in the content area context menu">
             Open Link in New &amp;Tab
           </message>
           <message name="IDS_CONTENT_CONTEXT_OPENLINKNEWWINDOW" desc="In Title Case: The name of the Open Link in New Window command in the content area context menu">
             Open Link in New &amp;Window
           </message>
-          <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP in google_chrome_strings.grd and chromium_strings.grd. -->
+          <!-- Also update IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD_INAPP in chromium_strings.grd. -->
           <message name="IDS_CONTENT_CONTEXT_OPENLINKOFFTHERECORD" desc="In Title Case: The name of the open a link in Incognito window command">
             Open Link in Inco&amp;gnito Window
           </message>
@@ -1129,7 +1005,6 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_OPENLINKWEBAPP_NEWTAB" desc="In Title Case: The name of the command to open a link in a new tab of the same app the user is currently in">
             Open Link in new <ph name="APP">$1<ex>Gmail App</ex></ph> Tab
           </message>
-
 
           <message name="IDS_CONTENT_CONTEXT_SAVELINKAS" desc="In Title Case: The name of the Save Link As command in the content area context menu">
             Save Lin&amp;k As...
@@ -1272,14 +1147,6 @@ are declared in tools/grit/grit_args.gni.
               Paste As Plain Text
             </message>
           </if>
-          <message name="IDS_CONTENT_CONTEXT_ADD_TO_DICTIONARY" desc="In Title Case: The name of the Add to dictionary command in the content area context menu">
-            &amp;Add to Dictionary
-          </message>
-          <if expr="is_macosx">
-            <message name="IDS_CONTENT_CONTEXT_REMOVE_FROM_DICTIONARY" desc="In Title Case: The name of the Remove from Dictionary command in the content area context menu">
-              &amp;Remove from Dictionary
-            </message>
-          </if>
           <message name="IDS_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_MENU_OPTION" desc="The context-menu item that asks whether to integrate the accessibility image labeling service of Google to Chrome.">
             Get Image Descriptions from Google
           </message>
@@ -1295,35 +1162,8 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_RUN_LAYOUT_EXTRACTION" desc="In Title Case: The context-menu item that runs a local machine intelligence model to extract visual layout semantics.">
            Recognize Visual Layout Semantics
           </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_ASK_GOOGLE" desc="In Title Case: The context-menu item that asks whether to integrate the spelling service of Google to Chrome.">
-            Use Enhanced Spell Check
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_BUBBLE_TITLE" desc="The title of the confirmation modal that pops up when the user turns on 'Use enhanced spell check'">
-            Turn On Enhanced Spell Check
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_BUBBLE_ENABLE" desc="In Title Case: The button text that allows integrating the spelling service of Google.">
-            Turn On
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_BUBBLE_DISABLE" desc="In Title Case: The button text that disallows integrating the spelling service of Google.">
-            Cancel
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_CHECKING" desc="The place-holder message shown while the Spelling service is checking text">
-            Loading suggestion
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_SPELLING_NO_SUGGESTIONS_FROM_GOOGLE" desc="The message shown when we cannot get any more suggestions from the Spelling service">
-            No more suggestions from Google
-          </message>
           <message name="IDS_CONTENT_CONTEXT_SELECTALL" desc="In Title Case: The name of the Select All command in the content area context menu">
             Select &amp;All
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_PARTIAL_TRANSLATE" desc="In Title Case: The name of the Partial Translate command in the content area context menu">
-            &amp;Translate Selection to <ph name="LANGUAGE">$1<ex>English</ex></ph>
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_PARTIAL_TRANSLATE_V2" desc="In Title Case: The name of the Partial Translate command in the content area context menu when simplified menu is enabled and there is no specific selection text to display.">
-            &amp;Translate Selection
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_PARTIAL_TRANSLATE_SELECTION_V2" desc="In Title Case: The name of the Translate command in the content area context menu when there is a text selection and menu simplification is enabled.">
-            &amp;Translate “<ph name="SELECTION">$1<ex>text</ex></ph>”
           </message>
           <message name="IDS_CONTENT_CONTEXT_SEARCHWEBFOR" desc="In Title Case: The name of the Search the Web for “string” command in the content area context menu">
             &amp;Search <ph name="SEARCH_ENGINE">$1<ex>Google</ex></ph> for “<ph name="SEARCH_TERMS">$2<ex>flowers</ex></ph>”
@@ -1337,9 +1177,6 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_CONTENT_CONTEXT_SEARCHLENSFORIMAGE" desc="In Title Case: The name of the Search Lens for Image command in the content area context menu">
             Search Image with <ph name="VISUAL_SEARCH_PROVIDER">$1<ex>Google Lens</ex></ph>
           </message>
-          <message name="IDS_CONTENT_CONTEXT_LENS_REGION_SEARCH_ALT1" desc="In Title Case: The name of the Lens Region Search command in the content area context menu">
-            Search Page with <ph name="VISUAL_SEARCH_PROVIDER">$1<ex>Google</ex></ph>
-          </message>
           <message name="IDS_CONTENT_CONTEXT_LENS_REGION_SEARCH" desc="In Title Case: The name of the Lens Region Search command in the content area context menu">
             Search Images with <ph name="VISUAL_SEARCH_PROVIDER">$1<ex>Google Lens</ex></ph>
           </message>
@@ -1348,9 +1185,6 @@ are declared in tools/grit/grit_args.gni.
           </message>
           <message name="IDS_CONTENT_CONTEXT_GENERATEPASSWORD" desc="In Title Case: The name of the Generate Password command in the content area context menu">
             Suggest Password...
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_USE_PASSKEY_FROM_ANOTHER_DEVICE" desc="In Title Case: The name of the Use passkey from another device command in the content area context menu">
-            Use Passkey from Another Device
           </message>
           <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FEEDBACK" desc="In Title Case: The name of the Autofill Feedback command in the content area context menu">
             Help Improve Autofill
@@ -1362,15 +1196,6 @@ are declared in tools/grit/grit_args.gni.
           <!-- TODO(359570730): remove non translateable flag  -->
           <message name="IDS_CONTENT_CONTEXT_AUTOFILL_PREDICTION_IMPROVEMENTS" desc="In Title Case: The name of the Autofill manual fallback for payment methods attribute command in the content area context menu." translateable="false">
             Autocomplete
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_SELECT_PASSWORD" desc="In Title Case: This is a context menu entry in the passwords submenu. It triggers the password selection bubble.">
-            Select Password
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_IMPORT_PASSWORDS" desc="In Title Case: This is a context menu entry. It opens chrome://password-manager. It can be either in the context menu (for non-syncing users) or in the passwords submenu (for syncing users).">
-            Import Passwords
-          </message>
-          <message name="IDS_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_SUGGEST_PASSWORD" desc="In Title Case: This is a context menu entry in the passwords submenu. It triggers password generation.">
-            Suggest Password...
           </message>
         </if>
 
@@ -1435,9 +1260,6 @@ are declared in tools/grit/grit_args.gni.
           </message>
           <message name="IDS_YOUR_SAVED_INFO_CONTACT_INFO_SUBMENU_OPTION" desc="The text label of the contact info option for the Your saved info submenu that allows user to manage their list of saved addresses and Autofill preferences for addresses.">
             &amp;Contact info
-          </message>
-          <message name="IDS_PASSWORDS_AND_AUTOFILL_MENU" desc="The text label of the passwords and autofill menu item">
-            Passwords and &amp;autofill
           </message>
         <if expr="is_win or is_macosx or is_linux">
           <message name="IDS_RELAUNCH_TO_UPDATE_ALT" desc="Alternate text label of the relaunch to update Chrome menu item">
@@ -1504,17 +1326,11 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_PAYMENT_METHOD_SUBMENU_OPTION" desc="The text label of the payment method for the passwords and autofill submenu">
             &amp;Payment methods
           </message>
-          <message name="IDS_YOUR_SAVED_INFO_PAYMENTS_SUBMENU_OPTION" desc="The text label of the payments option for the Your saved info submenu that allows user to manage their list of saved payment methods and Autofill preferences for payment methods.">
-            &amp;Payments
-          </message>
           <message name="IDS_SAVE_AND_SHARE_MENU" desc="The text label of the Save and share sub menu item">
             &amp;Save and share
           </message>
           <message name="IDS_CAST_SAVE_AND_SHARE_MENU" desc="The text label of the Cast, save, and share sub menu item">
             Cast, save, and share
-          </message>
-          <message name="IDS_SAVE_AND_SHARE_MENU_CAST" desc="The text label of the Cast section of the Save and share sub menu">
-            Cast
           </message>
           <message name="IDS_SAVE_AND_SHARE_MENU_SAVE" desc="The text label of the Save section of the Save and share sub menu">
             Save
@@ -1580,9 +1396,6 @@ are declared in tools/grit/grit_args.gni.
           </message>
           <message name="IDS_YOUR_SAVED_INFO_CONTACT_INFO_SUBMENU_OPTION" desc="In Title Case: The text label of the contact info option for the Your saved info submenu that allows user to manage their list of saved addresses and Autofill preferences for addresses.">
             &amp;Contact Info
-          </message>
-          <message name="IDS_PASSWORDS_AND_AUTOFILL_MENU" desc="In Title Case: The text label of the passwords and autofill menu item">
-            Passwords and &amp;Autofill
           </message>
           <if expr="is_win or is_macosx or is_linux">
               <message name="IDS_RELAUNCH_TO_UPDATE_ALT" desc="In Title Case: Alternate text label of the relaunch to update Chrome menu item">
@@ -1652,20 +1465,11 @@ are declared in tools/grit/grit_args.gni.
           <message name="IDS_PAYMENT_METHOD_SUBMENU_OPTION" desc="In Title Case: The text label of the payment method for the passwords and autofill submenu">
             &amp;Payment Methods
           </message>
-          <message name="IDS_YOUR_SAVED_INFO_PAYMENTS_SUBMENU_OPTION" desc="In Title Case: The text label of the payments option for the Your saved info submenu that allows user to manage their list of saved payment methods and Autofill preferences for payment methods.">
-            &amp;Payments
-          </message>
           <message name="IDS_SAVE_AND_SHARE_MENU" desc="In Title Case: The text label of the Save and share sub menu item">
             &amp;Save and Share
           </message>
-          <message name="IDS_SAVE_SHARE_AND_CAST_MENU" desc="In Title Case: The text label of the Save, share, and cast sub menu item">
-            Save, Share, and Cast
-          </message>
           <message name="IDS_CAST_SAVE_AND_SHARE_MENU" desc="In Title Case: The text label of the Cast, save, and share sub menu item">
             Cast, Save, and Share
-          </message>
-          <message name="IDS_SAVE_AND_SHARE_MENU_CAST" desc="In Title Case: The text label of the Cast section of the Save and share sub menu">
-            Cast
           </message>
           <message name="IDS_SAVE_AND_SHARE_MENU_SAVE" desc="In Title Case: The text label of the Save section of the Save and share sub menu">
             Save
@@ -1765,9 +1569,6 @@ are declared in tools/grit/grit_args.gni.
         <message name="IDS_TAKE_SCREENSHOT" desc="The text label of the Take Screenshot menu item">
           T&amp;ake screenshot
         </message>
-        <message name="IDS_REPORT_UNSAFE_SITE" desc="Text label of the Report Unsafe Site menu item">
-          Report an &amp;unsafe site...
-        </message>
         <message name="IDS_RESTORE_SPLIT" desc="The text label of the Restore Split View menu item.">
           R&amp;estore split view
         </message>
@@ -1791,9 +1592,6 @@ are declared in tools/grit/grit_args.gni.
         </message>
         <message name="IDS_NAME_WINDOW" desc="The text label of the Name Window menu item, used to give a user-specified name to a window.">
           Name &amp;window...
-        </message>
-        <message name="IDS_CHROMELABS" desc="The text label of the Chrome Labs menu item">
-          Chrome &amp;Labs...
         </message>
       </if>
       <if expr="use_titlecase">
@@ -1836,9 +1634,6 @@ are declared in tools/grit/grit_args.gni.
         <message name="IDS_REOPEN_SPLIT" desc="In Title Case: The text label of the Reopen Closed Split menu item">
           Reopen Closed Split View
         </message>
-        <message name="IDS_REPORT_UNSAFE_SITE" desc="In Title Case: Text label of the Report Unsafe Site menu item">
-          Report an &amp;Unsafe Site...
-        </message>
         <message name="IDS_RESTORE_WINDOW" desc="In Title Case: The text label of the Restore Window menu item">
           &amp;Restore Window
         </message>
@@ -1847,9 +1642,6 @@ are declared in tools/grit/grit_args.gni.
         </message>
         <message name="IDS_NAME_WINDOW" desc="In Title Case: The text label of the Name Window menu item, used to give a user-specified name to a window.">
           Name &amp;Window...
-        </message>
-        <message name="IDS_CHROMELABS" desc="In Title Case: The text label of the Chrome Labs menu item">
-          Chrome &amp;Labs...
         </message>
       </if>
 
@@ -1893,17 +1685,8 @@ are declared in tools/grit/grit_args.gni.
       <message name="IDS_MANAGED" desc="The text label of the 'Managed by' UI in the app menu, for enterprise users">
         Managed by your organization
       </message>
-      <message name="IDS_MANAGED_BY" desc="The text label of the 'Managed by' UI in the app menu, for enterprise users. MANAGER can be a domain or an email address.">
-        Managed by <ph name="MANAGER">$1<ex>example.com</ex></ph>
-      </message>
       <message name="IDS_MANAGED_BY_PARENT" desc="The text label shown in the app menu for users subject to parental controls.">
         Managed by your parent
-      </message>
-      <message name="IDS_PROFILE_MANAGED_BY" desc="The text label of the 'Managed by' UI in the app menu, for enterprise users where only the profile is managed as opposed to the whole browser. MANAGER can be a domain or an email address.">
-        Profile managed by <ph name="MANAGER">$1<ex>example.com</ex></ph>
-      </message>
-      <message name="IDS_BROWSER_PROFILE_MANAGED" desc="The text label of the 'Managed by' UI in the app menu, for enterprise users where the profile is managed by a different entity from the browser.">
-        Your browser and profile are managed
       </message>
       <message name="IDS_CHROME_ENTERPRISE_RELEASE_NOTES" desc="Menu item to open the Chrome Enterprise and Education release notes.">
         Chrome Enterprise release notes
@@ -1957,15 +1740,11 @@ are declared in tools/grit/grit_args.gni.
         <message name="IDS_OPTIONS" desc="The text label of the Options menu item">
           &amp;Options
         </message>
+        <if expr="is_linux">
         <message name="IDS_HELP_PAGE" desc="The text label of the Help Center menu item">
           H&amp;elp center
         </message>
-        <message name="IDS_BETA_FORUM" desc="The text label of the menu item that takes the user to the forum for Beta Chrome.">
-          Beta forum
-        </message>
-        <message name="IDS_GET_HELP" desc="The text label of the Get Help menu item">
-          Get H&amp;elp
-        </message>
+        </if>
         <message name="IDS_EXIT" desc="The text label of the Exit menu item">
           E&amp;xit
         </message>
@@ -2016,15 +1795,11 @@ are declared in tools/grit/grit_args.gni.
         <message name="IDS_OPTIONS" desc="In Title Case: The text label of the Options menu item">
           &amp;Options
         </message>
+        <if expr="is_linux">
         <message name="IDS_HELP_PAGE" desc="The text label of the Help Center menu item">
           H&amp;elp Center
         </message>
-        <message name="IDS_BETA_FORUM" desc="The text label of the menu item that takes the user to the forum for Beta Chrome.">
-          Beta Forum
-        </message>
-        <message name="IDS_GET_HELP" desc="The text label of the Get Help menu item">
-          Get H&amp;elp
-        </message>
+        </if>
         <message name="IDS_EXIT" desc="In Title Case: The text label of the Exit menu item">
           E&amp;xit
         </message>
@@ -3595,14 +3370,6 @@ are declared in tools/grit/grit_args.gni.
       </message>
 
       <!-- Desktop omnibox PWA install icon -->
-      <if expr="not is_android">
-        <message name="IDS_OMNIBOX_PWA_INSTALL_ICON_LABEL" desc="String for the omnibox icon label promoting an app installation">
-          Install
-        </message>
-        <message name="IDS_OMNIBOX_PWA_INSTALL_ICON_TOOLTIP" desc="Tooltip for the omnibox icon label promoting an app installation">
-          Install <ph name="APP_NAME">$1<ex>Google Maps</ex></ph>
-        </message>
-      </if>
 
       <if expr="not is_android">
         <message name="IDS_WEBAPP_UPDATE_REVIEW_ACCEPT_BUTTON" desc="The text content of the acceptance button for the PWA app update review dialog. Clicking on this button confirms the user wants to update how the installed app looks.">
@@ -3825,16 +3592,6 @@ are declared in tools/grit/grit_args.gni.
       </if>
 
       <!-- "Create application shortcuts" menu item -->
-      <if expr="use_titlecase">
-        <message name="IDS_ADD_TO_OS_LAUNCH_SURFACE" desc="In Title Case: Menu text for adding a bookmark app shortcut to the operating system.">
-          Create &amp;Shortcut...
-        </message>
-      </if>
-      <if expr="not use_titlecase">
-        <message name="IDS_ADD_TO_OS_LAUNCH_SURFACE" desc="Menu text for adding a bookmark app shortcut to the operating system.">
-          Create &amp;shortcut...
-        </message>
-      </if>
 
       <!-- "Install web app" menu item -->
       <if expr="use_titlecase">
@@ -5620,9 +5377,6 @@ are declared in tools/grit/grit_args.gni.
         <message name="IDS_EXTENSION_PROMPT_WARNING_MEDIA_GALLERIES_READ_WRITE_DELETE" desc="Permission string for access to read, write and delete to all of the user's media galleries.">
           Read, change and delete photos, music, and other media from your computer
         </message>
-        <message name="IDS_EXTENSION_PROMPT_WARNING_SYNCFILESYSTEM" desc="Permission string for synchronizing files to the user's Google Drive">
-          Store data in your Google Drive account
-        </message>
         <message name="IDS_EXTENSION_PROMPT_WARNING_NATIVE_MESSAGING" desc="Permission string for Native Messaging API.">
           Communicate with cooperating native applications
         </message>
@@ -5655,9 +5409,6 @@ are declared in tools/grit/grit_args.gni.
         </message>
         <message name="IDS_EXTENSION_PROMPT_WARNING_AUTOFILL_PRIVATE" desc="Permission string for access to autofill settings.">
           Read and change autofill settings
-        </message>
-        <message name="IDS_EXTENSION_PROMPT_WARNING_PASSWORDS_PRIVATE" desc="Permission string for access to passwords settings.">
-          Read and change saved password settings
         </message>
         <message name="IDS_EXTENSION_PROMPT_WARNING_USERS_PRIVATE" desc="Permission string for access to user accounts.">
           Read and change allowlisted users
@@ -6274,10 +6025,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_EXTENSIONS_ADDED_WITHOUT_KNOWLEDGE" desc="Text shown in the extensions settings for items that might have been forcefully added to Chrome without the user's knowledge">
         This extension is not listed in the <ph name="IDS_EXTENSION_WEB_STORE_TITLE">$1<ex>Chrome Web Store</ex></ph> and may have been added without your knowledge.
       </message>
-      <message name="IDS_EXTENSIONS_ADDED_WITHOUT_KNOWLEDGE_LEARN_MORE" desc="Text read by screen readers for a link labeled 'Learn more' that links to a Help article about disabled extensions.">
-        Learn more about disabled extensions.
-      </message>
-
 
       <!-- Begin Extension Settings Overridden Dialog strings. -->
       <message name="IDS_EXTENSION_SETTINGS_OVERRIDDEN_DIALOG_CHANGE_IT_BACK" desc="The text of the button to revert to old settings; displayed in the dialog describing settings overridden by an extension.">
@@ -6390,12 +6137,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
           Old versions of Chrome apps won't open after December 2022. You can check if there's a new version available.
         </message>
       </if>
-      <message name="IDS_DEPRECATED_APPS_LEARN_MORE" desc="Redirects to a link with more information on chrome apps deprecation">
-        Learn more
-      </message>
-      <message name="IDS_DEPRECATED_APPS_LEARN_MORE_AX_LABEL" desc="Accessibility label text for IDS_DEPRECATED_APPS_LEARN_MORE link">
-        Learn more about unsupported Chrome apps
-      </message>
       <message name="IDS_DEPRECATED_APPS_DELETION_LINK" desc="Contains link to trigger the deprecated apps deletion dialog from chrome://apps">
         {NUM_APPS, plural,
         =1 {Remove 1 unsupported app}
@@ -6890,51 +6631,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
         Unknown
       </message>
 
-      <message name="IDS_PASSWORD_MANAGER_ACCOUNT_CHOOSER_TITLE" desc="The title of the account chooser dialog.">
-        Sign in as
-      </message>
-
-      <if expr="not use_titlecase">
-        <message name="IDS_PASSWORD_GENERATION_SUGGESTION_GPM" desc="Text shown next to a generated password describing it as a suggestion.">
-          Use strong password
-        </message>
-        <message name="IDS_PASSWORD_GENERATION_SUGGESTION_GPM_WITHOUT_STRONG" desc="Text shown next to a generated password describing it as a suggestion.">
-          Use suggested password
-        </message>
-        <message name="IDS_PASSWORD_GENERATION_NUDGE_CANCEL_BUTTON" desc="Text shown on a cancel button in the password generation flow.">
-          Choose your own
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_CONFIRM_SAVED_TITLE" desc="The title text used in the passwords bubble after the user has saved a password.">
-          Password saved
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_CONFIRM_UPDATE_TITLE" desc="The title text used in the passwords bubble after the user has updated a password.">
-          Password updated
-        </message>
-      </if>
-      <if expr="use_titlecase">
-        <message name="IDS_PASSWORD_GENERATION_SUGGESTION_GPM" desc="In Title Case: Text shown next to a generated password describing it as a suggestion.">
-          Use Strong Password
-        </message>
-        <message name="IDS_PASSWORD_GENERATION_SUGGESTION_GPM_WITHOUT_STRONG" desc="In Title Case: Text shown next to a generated password describing it as a suggestion.">
-          Use Suggested Password
-        </message>
-        <message name="IDS_PASSWORD_GENERATION_NUDGE_CANCEL_BUTTON" desc="Text shown on a cancel button in the password generation flow.">
-          Choose Your Own
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_CONFIRM_SAVED_TITLE" desc="The title text used in the passwords bubble after the user has saved a password.">
-          Password Saved
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_CONFIRM_UPDATE_TITLE" desc="The title text used in the passwords bubble after the user has updated a password.">
-          Password Updated
-        </message>
-      </if>
-
-       <message name="IDS_PASSWORD_GENERATION_EDITING_SUGGESTION" desc="Notification text next to the generated password assuring the user that the password has been saved.">
-        Saved password
-      </message>
-      <message name="IDS_SAVE_PASSWORD" desc="The title of the save password bubble when a password can be saved." formatter_data="android_java">
-        Save password?
-      </message>
       <message name="IDS_SAVE_ACCOUNT" desc="The title of the save password bubble when a federated credential can be saved.">
         Save username?
       </message>
@@ -6946,9 +6642,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
       <message name="IDS_ADD_USERNAME_BODY" desc="Body text in the add username bubble.">
         To help Google Password Manager save your sign-in info, add your username for this site
-      </message>
-      <message name="IDS_UPDATE_PASSWORD" desc="The title of the save password bubble when a password can be updated.">
-        Update password?
       </message>
       <message name="IDS_VERIFY_IT_IS_YOU" desc="The title of the password manager error message when the user needs to sign in to save a password.">
         Verify it's you
@@ -6967,39 +6660,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
           Sign in
         </message>
       </if>
-      <message name="IDS_SAVE_PASSWORD_DIFFERENT_DOMAINS_TITLE" desc="The title of the save password bubble when the submitted form origin isn't equal to the page origin.">
-        Save password for <ph name="ORIGIN">$1<ex>example.com</ex></ph>?
-      </message>
-      <message name="IDS_UPDATE_PASSWORD_DIFFERENT_DOMAINS_TITLE" desc="The title of the update password bubble when the submitted form origin isn't equal to saved credentials origin.">
-        Update password for <ph name="ORIGIN">$1<ex>example.com</ex></ph>?
-      </message>
-      <message name="IDS_SAVE_PASSWORD_FOOTER" desc="The footer text of the bubble that offers user to save a password to Chrome.">
-        Passwords are saved in your Google Account so you can use them on any device
-      </message>
-      <message name="IDS_PASSWORD_BUBBLES_PASSWORD_MANAGER_LINK_TEXT_SYNCED_TO_ACCOUNT" desc="The text of the Google Password Manager links displayed on Password Manager bubbles footer when the credentials are synced to the Google account.">
-        Google Password Manager
-      </message>
-      <message name="IDS_PASSWORD_BUBBLES_FOOTER_SYNCED_TO_ACCOUNT" desc="The footer text of the bubbles that offers users to save, update or manage stored passwords in Chrome and synced to their Google account.">
-        You can use saved passwords on any device. They're saved to <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph> for <ph name="EMAIL">$2<ex>user@gmail.com</ex></ph>.
-      </message>
-      <message name="IDS_PASSWORD_BUBBLES_FOOTER_TRUSTED_VAULT_ERROR" desc="The footer text of the bubbles when there is a trusted vault error, telling the user their passwords are saved to Google Password Manager.">
-        Your passwords are saved to <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph> for <ph name="EMAIL">$2<ex>user@gmail.com</ex></ph>.
-      </message>
-      <message name="IDS_PASSWORD_BUBBLES_SUBTITLE_TRUSTED_VAULT_ERROR" desc="The subtitle of the password bubble when saving is blocked by a trusted vault error, telling the user they need to verify their identity to get passwords on all devices.">
-        Verify it's you to get it on all devices with your Google Account
-      </message>
-      <message name="IDS_PASSWORD_BUBBLES_FOOTER_SAVING_ON_DEVICE" desc="The footer text of the bubbles that offers users to save, update or manage stored passwords only locally in Chrome.">
-        Passwords are saved to <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph> on this device.
-      </message>
-      <message name="IDS_PASSWORD_GENERATION_PROMPT_GOOGLE_PASSWORD_MANAGER" desc="Autofill dropdown text describing password generation.">
-          You won't need to remember this password. It will be saved to <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph> for <ph name="EMAIL">$2<ex>user@gmail.com</ex></ph>.
-      </message>
-      <message name="IDS_PASSWORD_GENERATION_NUDGE_TITLE" desc="Autofill dropdown title describing password generation.">
-          <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph> created a strong password for this website
-      </message>
-      <message name="IDS_PASSWORD_MANAGEMENT_BUBBLE_FOOTER_ACCOUNT_STORE_USERS" desc="The footer text of the managment bubble the lists saved password for this website. This is used only for account store users.">
-        Passwords are saved to <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph>.
-      </message>
       <message name="IDS_PASSWORD_SAVED_CONFIRMATION_MESSAGE_DESCRIPTION" desc="The description in the Google Password Manager's message that appears after saving a password. This message might be shown after saving a generated password or after the user fixed an error that then allowed for the password to be saved.">
         You can view and manage saved passwords in Google Password Manager
       </message>
@@ -7009,58 +6669,16 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_PASSWORD_MANAGER_UPDATE_PASSWORD_SIGNED_IN_MESSAGE_DESCRIPTION" desc="The description of the Google Password Manager's update password message when the user is signed in.">
         In Google Password Manager for <ph name="ACCOUNT">$1<ex>user@gmail.com</ex></ph>
       </message>
-      <message name="IDS_PASSWORD_CROSS_DOMAIN_FILLING_CONFIRMATION_TITLE" desc="The title of the cross domain filling confirmation popup.">
-        Use your <ph name="PASSWORD_DOMAIN">$1<ex>example.com</ex> password?</ph>
-      </message>
-      <message name="IDS_PASSWORD_CROSS_DOMAIN_FILLING_CONFIRMATION_DESCRIPTION" desc="The description of the cross domain filling confirmation popup.">
-        You will use your <ph name="PASSWORD_DOMAIN">$1<ex>example.com</ex></ph> password on <ph name="DOMAIN">$2<ex>example.de</ex></ph>. Only use your password if you trust <ph name="DOMAIN">$2<ex>example.de</ex></ph>.
-      </message>
-      <message name="IDS_PASSWORD_CROSS_DOMAIN_FILLING_CONFIRMATION_CONFIRM_BUTTON_LABEL" desc="The confirmation button label of the cross domain filling confirmation popup.">
-        Use Password
-      </message>
-      <message name="IDS_PASSWORD_CROSS_DOMAIN_FILLING_WARNING_DESCRIPTION"
-      desc="The description of the cross domain password filling warning popup.">
-        <ph name="PASSWORD_DOMAIN">$1<ex>example.com</ex></ph> and <ph name="DOMAIN">$2<ex>example.de</ex></ph> seem to be related. Make sure you trust <ph name="DOMAIN">$2<ex>example.de</ex></ph> before using your password.
-      </message>
       <if expr="use_titlecase">
         <message name="IDS_PASSWORD_MANAGER_ACCOUNT_CHOOSER_SIGN_IN" desc="In Title Case: The title of the Sign in button in the account chooser when there is one account.">
           Sign In
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_MANAGE_PASSWORDS_BUTTON" desc="In Title Case: The label of the 'Manage Passwords' button in the manage-passwords bubble.">
-          Manage Passwords
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_MANAGE_PASSWORD_BUTTON" desc="In Title Case: The label of the 'Manage Password' button in the password details bubble.">
-          Manage Password
         </message>
       </if>
       <if expr="not use_titlecase">
         <message name="IDS_PASSWORD_MANAGER_ACCOUNT_CHOOSER_SIGN_IN" desc="The title of the Sign in button in the account chooser when there is one account.">
           Sign in
         </message>
-        <message name="IDS_PASSWORD_MANAGER_MANAGE_PASSWORDS_BUTTON" desc="The label of the 'Manage passwords' link in the manage-passwords bubble.">
-          Manage passwords
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_MANAGE_PASSWORD_BUTTON" desc="The label of the 'Manage password' link in the password details bubble.">
-          Manage password
-        </message>
       </if>
-      <message name="IDS_SETTINGS_PASSWORDS_ANDROID_APP" desc="Label for the app a password is for when displaying a credential and the real app display name could not be obtained.">
-        App (<ph name="ANDROID_PACKAGE_NAME">$1<ex>com.netflix.mediaclient</ex></ph>)
-      </message>
-      <message name="IDS_SHARED_PASSWORDS_NOTIFICATION_GOT_IT_BUTTON" desc="The button text on the shared passwords notification bubble to inform the user that one of the stored passwords for this website has been received via the password sharing feature.">
-        Got it
-      </message>
-      <message name="IDS_SHARED_PASSWORDS_NOTIFICATION_TEXT_SINGLE_PASSWORD" desc="The text that is displayed in the shared passwords notification bubble to inform the user that one the stored passwords for this website has been received via the password sharing feature.">
-        <ph name="SENDER_NAME">$1<ex>Elisa Becket</ex></ph> has shared a password with you for <ph name="WEBSITE_NAME">$2<ex>amazon.com</ex></ph>. You can use it in the sign-in form.
-      </message>
-      <message name="IDS_SHARED_PASSWORDS_NOTIFICATION_TEXT_MULTIPLE_PASSWORD" desc="The text that is displayed in the shared passwords notification bubble to inform the user that many of the stored passwords for this website has been received via the password sharing feature.">
-        There are passwords shared with you for <ph name="WEBSITE_NAME">$1<ex>amazon.com</ex></ph>. You can use them in the sign-in form.
-      </message>
-      <message name="IDS_SHARED_PASSWORDS_NOTIFICATION_TITLE" desc="The title text that is used in the shared passwords notification bubble to inform the user that one of the stored passwords for this website has been received via the password sharing feature.">
-        {NUM_PASSWORDS, plural,
-        =1 {New password for this site}
-        other {New passwords for this site}}
-      </message>
       <!-- Password manager onboarding strings -->
       <message name="IDS_PASSWORD_MANAGER_ONBOARDING_TITLE_A" desc="The title shown in the password manager onboarding dialog.">
         Save your passwords?
@@ -7540,7 +7158,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
           Settings
         </message>
       </if>
-
 
       <!-- NTP -->
       <!-- Google Drive integration disclaimer for New Tab Page -->
@@ -8729,51 +8346,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
         You can only add up to <ph name="COUNT">$1<ex>10</ex></ph> files
       </message>
 
-      <message name="IDS_NTP_ACTION_CHIP_TAB_HEADING_1" desc="Heading of the tab action chip on the NTP." >
-        Ask about previous tab
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_TAB_HEADING_2" desc="Heading of the tab action chip on the NTP." >
-        Ask about a tab
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_TAB_BODY_1" desc="Body text in the tab action chip describing the use of the chip." >
-        Ask about this tab
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_TAB_BODY_2" desc="Body text in the tab action chip describing the use of the chip." >
-        Search deeply on a tab
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_CREATE_IMAGE_HEADING" desc="Heading of the create image action chip on the NTP." >
-        Create image
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_CREATE_IMAGE_BODY_1" desc="Body text in the create image action chip describing the use of the chip.">
-        Add an image and reimagine it
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_CREATE_IMAGE_BODY_2" desc="Body text in the create image action chip describing the use of the chip.">
-        Reimagine a photo
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_DEEP_SEARCH_HEADING" desc="Heading of the deep search action chip on the NTP.">
-        Research a topic
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_DEEP_SEARCH_BODY" desc="Body text in the deep search action chip describing the use of the chip.">
-        Dive deep into something new
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_CANVAS_HEADING" desc="Heading of the canvas action chip on the NTP.">
-        Canvas
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_CANVAS_BODY" desc="Body text in the canvas action chip describing the use of the chip.">
-        Write, plan, code, and more
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_STARTER_HEADING" desc="Heading of the conversation starter action chip on the NTP.">
-        Do more with AI Mode
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_STARTER_BODY" desc="Body text in the conversation starter action chip describing the use of the chip.">
-        Create, plan, summarize
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_DISABLE_TEXT" desc="Text for menu option to disable action chip feature.">
-        Disable suggestions
-      </message>
-      <message name="IDS_NTP_ACTION_CHIPS_UNDO_DISABLEMENT_TOAST_MESSAGE" desc="Text for the toast that appears when the user disables action chips from the NTP. Clicking on it re-enables the action chips.">
-        You won't see suggestions on this page again
-      </message>
       <message name="IDS_COMPOSE_REMOVE_TOOL_CHIP_A11Y_LABEL" desc="A11y text for removing a tool in the composebox.">
         Remove <ph name="TOOL_NAME">$1<ex>Deep Search</ex></ph>
       </message>
@@ -8788,15 +8360,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
       <message name="IDS_COMPOSE_ASK_ABOUT_THIS_PAGE_ARIA_LABEL" desc="The aria-label for the button that allows the user to ask a question about the content of their most recent tab. The $1 is a placeholder for the page title.">
         Ask Google about previous page: <ph name="PAGE_TITLE">$1</ph>
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_BRAINSTORM_HEADING" desc="Heading of the brainstorm action chip on the NTP." >
-        Brainstorm
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_HELP_ME_LEARN_HEADING" desc="Heading of the help me learn action chip on the NTP." >
-        Help me learn
-      </message>
-      <message name="IDS_NTP_ACTION_CHIP_WRITE_EDIT_HEADING" desc="Heading of the write or edit action chip on the NTP." >
-        Write or edit
       </message>
       <!-- NTP Modules -->
       <message name="IDS_NTP_MODULES_SETUP_LIST_DISABLE_TOAST_MESSAGE" desc="Text shown in the toast confirming a module has been disabled.">
@@ -8831,9 +8394,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
       <message name="IDS_NTP_MODULES_DISMISS_BUTTON_TEXT" desc="Text shown on the disable button of an NTP module.">
         Hide <ph name="MODULE_TITLE">$1<ex>Office Chairs</ex></ph>
-      </message>
-      <message name="IDS_NTP_MODULES_DRIVE_MORE_ACTIONS_BUTTON_TEXT" desc="The tooltip and accessibility label for the 3 dot menu on a module.">
-        More actions for Google Drive Files
       </message>
       <message name="IDS_NTP_MODULES_DISABLE_BUTTON_TEXT" desc="Text shown on the disable button of an NTP module.">
         Never show <ph name="MODULE_NAME">$1<ex>shopping suggestions</ex></ph>
@@ -8871,15 +8431,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_SHOPPING_TASKS_LOWER" desc="Name of the shopping tasks module in lowercase shown in various UIs.">
         shopping suggestions
       </message>
-      <message name="IDS_NTP_MODULES_DRIVE_DISABLE_BUTTON_TEXT" desc="Text shown on the disable button of a NTP Drive module v2.">
-       Never show Drive files
-      </message>
-      <message name="IDS_NTP_MODULES_DRIVE_DISABLE_BUTTON_TEXT_V2" desc="Text shown on the disable button of a NTP Drive module v2.">
-       Don't show Drive
-      </message>
-      <message name="IDS_NTP_MODULES_DRIVE_NAME" desc="Name of the Drive module in sentence case shown in various UIs.">
-        Google Drive
-      </message>
       <message name="IDS_NTP_MODULES_FILES_SENTENCE" desc="Name of the files in the Drive and Microsoft files module in sentence case shown in various UIs.">
         Files
       </message>
@@ -8888,18 +8439,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
       <message name="IDS_NTP_MODULES_DUMMY_TITLE" translateable="false" desc="Title shown in the header of the dummy module and various other UIs.">
         Super Duper Module
-      </message>
-      <message name="IDS_NTP_MODULES_DRIVE_INFO" desc="Text shown in the body of the info dialog of the drive module.">
-        You’re seeing suggested files to help you easily get back to your most recent activity in Google Drive.
-        <ph name="BREAK">&lt;br&gt;</ph>
-        <ph name="BREAK">&lt;br&gt;</ph>
-        You can manage settings from the card menu or see more options in Customize Chrome.
-      </message>
-      <message name="IDS_NTP_MODULES_DRIVE_SEE_MORE" desc="A label for the see more button in the Drive module.">
-        See more
-      </message>
-      <message name="IDS_NTP_MODULES_DRIVE_SEE_MORE_ACCNAME" is_accessibility_with_no_ui="true" desc="Screen reader announcement when the see more link is focused in the Drive module.">
-        See more in Google Drive
       </message>
       <message name="IDS_NTP_MODULES_MICROSOFT_FILES_NAME" desc="Name of the Microsoft files module in sentence case shown in various UIs.">
         SharePoint and OneDrive files
@@ -8933,27 +8472,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
       <message name="IDS_NTP_MODULES_DISMISS_FOR_DAYS_BUTTON_TEXT" desc="Text shown on the dismiss button of an NTP module that specifies length of time in days.">
         Hide for <ph name="DISMISS_DAYS">$1<ex>5</ex></ph> days
-      </message>
-      <message name="IDS_NTP_MODULES_GOOGLE_CALENDAR_DISMISS_TOAST_MESSAGE" desc="Text shown on the toast on the NTP indicating that the Google Calendar card has been dismissed.">
-        Google Calendar hidden
-      </message>
-      <message name="IDS_NTP_MODULES_GOOGLE_CALENDAR_DISABLE_TOAST_MESSAGE" desc="Text shown on the toast on the NTP indicating that the Google Calendar card has been disabled.">
-        You won't see Google Calendar on this page again
-      </message>
-      <message name="IDS_NTP_MODULES_GOOGLE_CALENDAR_INFO" desc="Text shown in the body of the info dialog of the google calendar module.">
-        You’re seeing your calendar to help you easily navigate to your next event in Google Calendar.
-        <ph name="BREAK">&lt;br&gt;</ph>
-        <ph name="BREAK">&lt;br&gt;</ph>
-        You can manage settings from the card menu or see more options in Customize Chrome.
-      </message>
-      <message name="IDS_NTP_MODULES_GOOGLE_CALENDAR_MORE_ACTIONS" desc="Text shown on the tooltip for the 3 dot menu on the Google Calendar card on the NTP.">
-        More actions for Google Calendar
-      </message>
-      <message name="IDS_NTP_MODULES_GOOGLE_CALENDAR_TITLE" desc="Title of the Google Calendar module shown in various UIs for Customize Chrome and the NTP." meaning="Title of feature for showing a glimpse of a user's Google Calendar.">
-        Google Calendar
-      </message>
-      <message name="IDS_NTP_MODULES_GOOGLE_CALENDAR_DISABLE_BUTTON_TEXT" desc="Text shown on the disable button of a NTP Google Calendar card.">
-        Don't show Google Calendar
       </message>
       <message name="IDS_NTP_MODULES_MICROSOFT_SIGN_OUT_BUTTON_TEXT" desc="Button text for signing out of Microsoft for the Microsoft cards on the NTP." meaning="Sign out of account.">
         Sign out of Microsoft
@@ -9192,9 +8710,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <!-- New Tab Footer -->
       <message name="IDS_NEW_TAB_FOOTER_NAME" desc="The name of the New Tab Footer feature, a UI that may show at the bottom of the New Tab Page." translateable="false">
         New Tab Footer
-      </message>
-       <message name="IDS_OPENS_MANAGEMENT_PAGE" desc="ARIA (accessibility) role description for a link in the New Tab footer which opens the chrome://management page in the current tab.">
-        Learn about how your browser is managed
       </message>
       <message name="IDS_HIDE_NEW_TAB_FOOTER" desc="Label for option to hide New Tab Footer feature, a UI that may show at the bottom of the New Tab Page.">
         Hide footer on New Tab page
@@ -9662,459 +9177,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
         In other folders
       </message>
 
-      <!-- Reading mode strings -->
-      <if expr="use_titlecase">
-        <message name="IDS_SHOW_READING_MODE_SIDE_PANEL" desc="Context menu entry point to open the reading mode feature in the side panel.">
-          Reading Mode
-        </message>
-      </if>
-      <if expr="not use_titlecase">
-        <message name="IDS_SHOW_READING_MODE_SIDE_PANEL" desc="Context menu entry point to open the reading mode feature in the side panel.">
-          Reading mode
-        </message>
-      </if>
-      <if expr="use_titlecase">
-        <message name="IDS_READING_MODE_TITLE" desc="Title of the reading mode feature, which gives users an accessible reading experience.">
-          Reading Mode
-        </message>
-      </if>
-      <if expr="not use_titlecase">
-        <message name="IDS_READING_MODE_TITLE" desc="Title of the reading mode feature, which gives users an accessible reading experience.">
-          Reading mode
-        </message>
-      </if>
-      <message name="IDS_IMMERSIVE_READING_MODE_OPENED_ANNOUNCEMENT" desc="Accessibility announcement read by screen readers when reading mode is opened." is_accessibility_with_no_ui="true">
-        Reading mode opened, full page view
-      </message>
-      <if expr="is_macosx">
-        <message name="IDS_READING_MODE_TOOLTIP" desc="Tooltip for the reading mode feature, which gives users an accessible reading experience.">
-          Reading mode (<ph name="READING_MODE_SHORTCUT">$1<ex>⌥⌘R</ex></ph>)
-        </message>
-        <message name="IDS_READING_MODE_LINE_FOCUS_SHORTCUT_LABEL" desc="Keyboard shortcut for turning on and off the line focus feature in Reading mode.">
-          ⌥L
-        </message>
-      </if>
-      <if expr="not is_macosx">
-        <message name="IDS_READING_MODE_TOOLTIP" desc="Tooltip for the reading mode feature, which gives users an accessible reading experience.">
-          Reading mode (<ph name="READING_MODE_SHORTCUT">$1<ex>Alt+Shift+R</ex></ph>)
-        </message>
-        <message name="IDS_READING_MODE_LINE_FOCUS_SHORTCUT_LABEL" desc="Keyboard shortcut for turning on and off the line focus feature in Reading mode.">
-          Alt+L
-        </message>
-      </if>
-      <message name="IDS_READING_MODE_NOT_SELECTABLE_HEADER" desc="Header for reading mode when the current webpage cannot be opened in reading mode, even when selecting text.">
-        Reading mode isn’t available on this page
-      </message>
-      <message name="IDS_READING_MODE_EMPTY_STATE_HEADER" desc="Header for reading mode when the current webpage cannot be opened in reading mode.">
-        Highlight the text you want to open in reading mode
-      </message>
-      <message name="IDS_READING_MODE_EMPTY_STATE_SUBHEADER" desc="Subheader for reading mode when the current webpage cannot be opened in reading mode.">
-        Reading mode can't find the main content on this page
-      </message>
-      <message name="IDS_READING_MODE_TOOLBAR_LABEL" desc="Accessibility label for the text formatting toolbar of the reading mode feature. Spoken by screen readers.">
-        Text formatting
-      </message>
-      <message name="IDS_READING_MODE_READ_ALOUD_TOOLBAR_LABEL" desc="Accessibility label for the Reading Mode toolbar that has options for text formating and reading aloud text. Spoken by screen readers.">
-        Read Aloud and Text formatting
-      </message>
-      <message name="IDS_READING_MODE_FONT_SIZE" desc="Accessibility label for button that opens a dropdown with options for changing the font size for reading mode.">
-        Font size
-      </message>
-      <message name="IDS_READING_MODE_FONT_NAME_COMBOBOX_LABEL" desc="Accessibility label for the font name combobox of the reading mode feature.">
-        Font
-      </message>
-      <message name="IDS_READING_MODE_DECREASE_FONT_SIZE_BUTTON_LABEL" desc="Accessibility label for the decrease font size button of the reading mode feature.">
-        Decrease font size
-      </message>
-      <message name="IDS_READING_MODE_INCREASE_FONT_SIZE_BUTTON_LABEL" desc="Accessibility label for the increase font size button of the reading mode feature.">
-        Increase font size
-      </message>
-      <message name="IDS_READING_MODE_INCREASE_FONT_SIZE_ANNOUNCEMENT" desc="Accessibility aria announcement for increasing font size.">
-        Font size increased
-      </message>
-      <message name="IDS_READING_MODE_DECREASE_FONT_SIZE_ANNOUNCEMENT" desc="Accessibility aria announcement for increasing font size.">
-        Font size decreased
-      </message>
-      <message name="IDS_READING_MODE_DISABLE_LINKS_BUTTON_LABEL" desc="Accessibility label for the button that disables all links in reading mode content.">
-        Disable links
-      </message>
-      <message name="IDS_READING_MODE_ENABLE_LINKS_BUTTON_LABEL" desc="Accessibility label for the button that enables all links in reading mode content.">
-        Enable links
-      </message>
-      <message name="IDS_READING_MODE_IMAGES_LABEL" desc="Accessibility label for the enable images menu item in reading mode.">
-        Images
-      </message>
-      <message name="IDS_READING_MODE_DISABLE_IMAGES_BUTTON_LABEL" desc="Accessibility label for the button that disables showing images in reading mode content.">
-        Disable images
-      </message>
-      <message name="IDS_READING_MODE_ENABLE_IMAGES_BUTTON_LABEL" desc="Accessibility label for the button that enables showing images in reading mode content.">
-        Enable images
-      </message>
-      <message name="IDS_READING_MODE_PIN_LABEL" desc="Accessibility label for the pin reading mode menu item in reading mode.">
-        Pin reading mode
-      </message>
-      <message name="IDS_READING_MODE_DISABLE_PIN_BUTTON_LABEL" desc="Accessibility label for the button that unpins reading mode from the toolbar.">
-        Pin reading mode
-      </message>
-      <message name="IDS_READING_MODE_ENABLE_PIN_BUTTON_LABEL" desc="Accessibility label for the button that pins reading mode to the toolbar.">
-        Unpin reading mode
-      </message>
-      <message name="IDS_READING_MODE_APPEARANCE_LABEL" desc="Accessibility label for the appearance combobox of the reading mode feature.">
-        Appearance
-      </message>
-      <message name="IDS_READING_MODE_MEDIA_LABEL" desc="Accessibility label for the media combobox of the reading mode feature.">
-        Media
-      </message>
-      <message name="IDS_READING_MODE_COLORS_COMBOBOX_LABEL" desc="Accessibility label for the colors combobox of the reading mode feature.">
-        Color theme
-      </message>
-      <message name="IDS_READING_MODE_LINE_SPACING_COMBOBOX_LABEL" desc="Accessibility label for the line height combobox of the reading mode feature.">
-        Line height
-      </message>
-      <message name="IDS_READING_MODE_LETTER_SPACING_COMBOBOX_LABEL" desc="Accessibility label for the letter spacing combobox of the reading mode feature.">
-        Letter spacing
-      </message>
-      <message name="IDS_READING_MODE_SPACING_COMBOBOX_STANDARD" desc="Combobox option for setting letter and line spacing of text in the reading mode feature. Standard means that leters/lines are spaced in the browser's default manner.">
-        Standard
-      </message>
-      <message name="IDS_READING_MODE_SPACING_COMBOBOX_LOOSE" desc="Combobox option for setting line spacing of text in the reading mode feature. Loose means that lines are spaced far apart.">
-        Loose
-      </message>
-      <message name="IDS_READING_MODE_SPACING_COMBOBOX_VERY_LOOSE" desc="Combobox option for setting line spacing of text in the reading mode feature. Very loose means that lines are spaced very far apart.">
-        Very loose
-      </message>
-      <message name="IDS_READING_MODE_SPACING_COMBOBOX_WIDE" desc="Combobox option for setting letter spacing of text in the reading mode feature. Wide means that letters are spaced far apart.">
-        Wide
-      </message>
-      <message name="IDS_READING_MODE_SPACING_COMBOBOX_VERY_WIDE" desc="Combobox option for setting letter spacing of text in the reading mode feature. Very wide means that letters are spaced very far apart.">
-        Very wide
-      </message>
-      <message name="IDS_READING_MODE_TEXT_STYLE_LABEL" desc="Accessibility label for the text styling settings menu of the reading mode feature.">
-        Text
-      </message>
-      <message name="IDS_READING_MODE_DEFAULT_COLOR_LABEL" desc="Combobox option for setting the color theme for the reading mode feature. This option corresponds to either the light or dark theme depending on the user's operating system theme.">
-        Default
-      </message>
-      <message name="IDS_READING_MODE_LIGHT_COLOR_LABEL" desc="Combobox option for setting the color theme for the reading mode feature.">
-        Light
-      </message>
-      <message name="IDS_READING_MODE_DARK_COLOR_LABEL" desc="Combobox option for setting the color theme for the reading mode feature.">
-        Dark
-      </message>
-      <message name="IDS_READING_MODE_YELLOW_COLOR_LABEL" desc="Combobox option for setting the color theme for the reading mode feature.">
-        Yellow
-      </message>
-      <message name="IDS_READING_MODE_HIGH_CONTRAST_COLOR_LABEL" desc="Combobox option for setting the color theme for the reading mode feature.">
-        High contrast
-      </message>
-      <message name="IDS_READING_MODE_LOW_CONTRAST_LIGHT_COLOR_LABEL" desc="Combobox option for setting the color theme for the reading mode feature.">
-        Low contrast light
-      </message>
-      <message name="IDS_READING_MODE_LOW_CONTRAST_DARK_COLOR_LABEL" desc="Combobox option for setting the color theme for the reading mode feature.">
-        Low contrast dark
-      </message>
-      <message name="IDS_READING_MODE_BLUE_COLOR_LABEL" desc="Combobox option for setting the color theme for the reading mode feature.">
-        Blue
-      </message>
-      <message name="IDS_READING_MODE_VOICE_HIGHLIGHT" desc="Accessibility label for button that opens a dropdown with options for changing the highlight granularity for following along with speech in Read Aloud.">
-        Voice highlight
-      </message>
-      <message name="IDS_READING_MODE_AUTO_HIGHLIGHT_LABEL" desc="Dropdown option that makes read aloud highlight words, phrases or sentences, depending on the voice speed.">
-        Adaptive highlighting
-      </message>
-      <message name="IDS_READING_MODE_WORD_HIGHLIGHT_LABEL" desc="Dropdown option for setting the word highlight granularity in Read Aloud.">
-        Word
-      </message>
-      <message name="IDS_READING_MODE_PHRASE_HIGHLIGHT_LABEL" desc="Dropdown option for setting the phrase highlight granularity in Read Aloud.">
-        Phrase
-      </message>
-      <message name="IDS_READING_MODE_SENTENCE_HIGHLIGHT_LABEL" desc="Dropdown option for setting the sentence highlight granularity in Read Aloud.">
-        Sentence
-      </message>
-      <message name="IDS_READING_MODE_OFF_HIGHLIGHT_LABEL" desc="Dropdown option for turning off highlighting in Read Aloud.">
-        Off
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_WINDOW_HEADING" desc="Heading in dropdown menu for the sliding window line focus options.">
-        Highlight
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_STYLE_HEADING" desc="Heading in dropdown menu for choosing the line focus visual style.">
-        Style
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_SMALL_FOCUS_LABEL" desc="Dropdown option for the small height window line focus option.">
-        Small focus
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_MEDIUM_FOCUS_LABEL" desc="Dropdown option for the medium height window line focus option.">
-        Medium focus
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_LARGE_FOCUS_LABEL" desc="Dropdown option for the large height window line focus option.">
-        Large focus
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_UNDERLINE_LABEL" desc="Dropdown option for the single-line underline line focus option.">
-        Underline
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_LINE_HEADING" desc="Heading in dropdown menu for the single underline line focus options.">
-        Line
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_MOVEMENT_HEADING" desc="Heading in dropdown menu for choosing the line focus movement type.">
-        Movement
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_STATIC_LABEL" desc="Dropdown option for the line focus option of staying in the middle of the panel.">
-        Static
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_STATIC_LINE_LABEL" desc="Dropdown option for the line focus option of a single static line in the middle of the panel.">
-        Static line
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_CURSOR_LINE_LABEL" desc="Dropdown option for the line focus option of a single line following the cursor.">
-        Follow cursor
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_OFF_LABEL" desc="Dropdown option for turning off line focus.">
-        Off
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_ON_LABEL" desc="Dropdown option for turning on line focus.">
-        On
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_SMALL_FOCUS_LABEL_SCREENREADER" desc="Screen reader label for the dropdown option for the small height window line focus option.">
-        Small focus style
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_MEDIUM_FOCUS_LABEL_SCREENREADER" desc="Screen reader label for the dropdown option for the medium height window line focus option.">
-        Medium focus style
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_LARGE_FOCUS_LABEL_SCREENREADER" desc="Screen reader label for the dropdown option for the large height window line focus option.">
-        Large focus style
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_UNDERLINE_LABEL_SCREENREADER" desc="Screen reader label for the dropdown option for the single-line underline line focus option.">
-        Underline style
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_STATIC_LABEL_SCREENREADER" desc="Screen reader label for the dropdown option for the line focus option of staying in the middle of the panel.">
-        Static movement
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_CURSOR_LINE_LABEL_SCREENREADER" desc="Screen reader label for the dropdown option for the line focus option of a single line following the cursor.">
-        Follow cursor movement
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_OFF_LABEL_SCREENREADER" desc="Screen reader label for the dropdown option for turning off line focus.">
-        Off (disable line focus)
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_ON_LABEL_SCREENREADER" desc="Screen reader label for the dropdown option for turning on line focus.">
-        On (enable line focus)
-      </message>
-      <if expr="is_macosx">
-        <message name="IDS_READING_MODE_KEYBOARD_SHORTCUT_IPH_BODY" desc="Text for the help bubble describing the keyboard shortcut used to open and close reading mode.">
-          Open reading mode faster with a shortcut. Press ⌥ + ⌘ + R to toggle reading mode.
-        </message>
-        <message name="IDS_READING_MODE_KEYBOARD_SHORTCUT_IPH_SCREENREADER" is_accessibility_with_no_ui="true" desc="Accessible text for the help bubble describing the keyboard shortcut used to open and close reading mode.">
-          Open reading mode faster with a shortcut. Press ⌥ + ⌘ + R to toggle reading mode.
-        </message>
-      </if>
-      <if expr="not is_macosx">
-        <message name="IDS_READING_MODE_KEYBOARD_SHORTCUT_IPH_BODY" desc="Text for the help bubble describing the keyboard shortcut used to open and close reading mode.">
-          Open reading mode faster with a shortcut. Press Alt + Shift + R to toggle reading mode.
-        </message>
-        <message name="IDS_READING_MODE_KEYBOARD_SHORTCUT_IPH_SCREENREADER" is_accessibility_with_no_ui="true" desc="Accessible text for the help bubble describing the keyboard shortcut used to open and close reading mode.">
-          Open reading mode faster with a shortcut. Press Alt + Shift + R to toggle reading mode.
-        </message>
-      </if>
-      <message name="IDS_READ_ANYTHING_LOADING" desc="Message to show while Read Anything is figuring out what text to display.">
-        Getting ready
-      </message>
-      <message name="IDS_READING_MODE_FONT_RESET" desc="Label for button that resets the font size of the reading mode feature back to the default font setting.">
-        Reset
-      </message>
-      <message name="IDS_READING_MODE_FONT_RESET_TOOLTIP" desc="Tooltip for the 'Reset' font size button in reading mode.">
-        Reset to default zoom level
-      </message>
-      <message name="IDS_READING_MODE_TURN_HIGHLIGHT_OFF" desc="Tooltip label for button that turns off highlighting in Read Aloud.">
-        Turn off highlight
-      </message>
-      <message name="IDS_READING_MODE_TURN_HIGHLIGHT_ON" desc="Tooltip label for button that turns on highlighting in Read Aloud.">
-        Turn on highlight
-      </message>
-      <message name="IDS_READING_MODE_AI_PLAYBACK_TURN_ON" desc="Tooltip label for button that turns on AI Playback in Read Aloud.">
-        Turn on AI Playback
-      </message>
-      <message name="IDS_READING_MODE_AI_PLAYBACK_TURN_OFF" desc="Tooltip label for button that turns off AI Playback in Read Aloud.">
-        Turn off AI Playback
-      </message>
-      <message name="IDS_READING_MODE_PLAY_DESCRIPTION" desc="Accessibility description for button that plays speech in Read Aloud.">
-        Listen to the text with natural voice
-      </message>
-      <message name="IDS_READING_MODE_PLAY_SPEECH" desc="Accessible name for button that plays speech in Read Aloud.">
-        Play / pause, keyboard shortcut k
-      </message>
-      <message name="IDS_READING_MODE_PLAY_TOOLTIP" desc="Tooltip label for button that plays speech in Read Aloud.">
-        Play (k)
-      </message>
-      <message name="IDS_READING_MODE_PREVIEW_TOOLTIP" desc="Tooltip label for button that previews speech in Read Aloud.">
-        Play
-      </message>
-      <message name="IDS_READING_MODE_PAUSE_TOOLTIP" desc="Tooltip label for button that pauses speech in Read Aloud.">
-        Pause (k)
-      </message>
-      <message name="IDS_READING_MODE_STOP_SPEECH" desc="Accessibility label for button that stops speech in Read Aloud.">
-        Stop
-      </message>
-      <message name="IDS_READING_MODE_NAVIGATE_PREVIOUS_SENTENCE" desc="Accessibility label for button that moves speech in Read Aloud to the previous sentence.">
-        Previous sentence
-      </message>
-      <message name="IDS_READING_MODE_NAVIGATE_NEXT_SENTENCE" desc="Accessibility label for button that moves speech in Read Aloud to the next sentence.">
-        Next sentence
-      </message>
-      <message name="IDS_READING_MODE_MORE_OPTIONS" desc="Accessibility label for button that contains more text style options for the reading mode feature.">
-        More options
-      </message>
-      <message name="IDS_READING_MODE_SETTINGS" desc="Accessibility label for button that contains settings menu for the immersive reading mode feature.">
-        Settings
-      </message>
-      <message name="IDS_READING_MODE_TRANSLATE" desc="Accessibility label for button that opens the translation box for the reading mode feature.">
-        Translate
-      </message>
-      <message name="IDS_READING_MODE_VOICE_SPEED" desc="Accessibility label for button that opens a dropdown with options for changing the speed of the voice for Read Aloud.">
-        Voice speed
-      </message>
-      <message name="IDS_READING_MODE_VOICE_SPEED_WITH_RATE" desc="Accessibility label for button that opens a dropdown with options for changing the speed of the voice for Read Aloud.">
-        Voice speed <ph name="RATE">$1<ex>1</ex></ph>x
-      </message>
-      <message name="IDS_READING_MODE_VOICE_SPEED_OPTION_TITLE" desc="Title for the dropdown menu options that change the speed of the voice for Read Aloud.">
-        <ph name="RATE">$1<ex>1.2</ex></ph>x
-      </message>
-      <message name="IDS_READING_MODE_VOICE_SELECTION" desc="Accessibility label for button that opens a dropdown with options for changing the voice used for Read Aloud.">
-        Voice selection
-      </message>
-      <message name="IDS_READING_MODE_SYSTEM_VOICE" desc="Title for the dropdown menu option that selects the default system TTS voice for use with Read Aloud.">
-        System text-to-speech voice
-      </message>
-      <message name="IDS_READING_MODE_ITEM_SELECTED" desc="Accessibility label for an icon that indicates a menu item in Reading mode is selected.">
-        Selected.
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU" desc="Label for a button that opens a dialog with options for managing language preferences for Read Aloud.">
-        Languages...
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_TITLE" desc="Dialog title label for a dialog with options for managing language preferences for Read Aloud.">
-        Languages
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_CLOSE" desc="Label for a button to close a dialog with options for managing language preferences for Read Aloud.">
-        Close language menu
-      </message>
-      <if expr="is_macosx">
-        <message name="IDS_READING_MODE_CLOSE" desc="Tooltip and screen reader label for a button to close reading mode.">
-          Close reading mode (<ph name="SHORTCUT">$1<ex>⌥⌘R</ex></ph>)
-        </message>
-      </if>
-      <if expr="not is_macosx">
-        <message name="IDS_READING_MODE_CLOSE" desc="Tooltip and screen reader label for a button to close reading mode.">
-          Close reading mode (<ph name="SHORTCUT">$1<ex>Alt+Shift+R</ex></ph>)
-        </message>
-      </if>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_NO_RESULTS" desc="Text shown in the Read Aloud language menu after a search yields no matching languages.">
-        No results found
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_SEARCH_LABEL" desc="Label for a search field that searches for language preference to be managed for Read Aloud.">
-        Search
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_SEARCH_CLEAR" desc="Accessibility label for a button to clear search field that searches for language preference to be managed for Read Aloud.">
-        Clear search
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_DOWNLOADING" desc="Label for status text when a voice is downloading from the Read Aloud language menu.">
-        Downloading voices...
-      </message>
-      <message name="IDS_READING_MODE_VOICE_MENU_DOWNLOADING" desc="Label for status text when a voice is downloading from the Read Aloud voice menu.">
-        Downloading <ph name="LANGUAGE">$1<ex>English</ex></ph> voices...
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_VOICES_UNAVAILABLE" desc="Label for status text when a voice attempted to be downloaded from the Read Aloud language menu is unavailable.">
-        Some Google voices may not be available right now
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_NO_INTERNET" desc="Label for status text when no internet prevents a voice from downloading from the Read Aloud language menu.">
-        No internet
-      </message>
-      <message name="IDS_READING_MODE_CANT_USE_READ_ALOUD" desc="Label for toast message that shows when there are no voices available on the device and no internet prevents a voice from downloading.">
-        Can't use Read Aloud right now.
-      </message>
-      <message name="IDS_READING_MODE_VOICE_MENU_NO_INTERNET" desc="Label for status text when no internet prevents a voice from downloading any voices from the Read Aloud language menu.">
-        There are no <ph name="LANGUAGE">$1<ex>English</ex></ph> voices on your device. Connect to the internet, and try again.
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_DOWNLOAD_FAILED" desc="Label for generic status text when there was an error when downloading a voice from the Read Aloud language menu and there's no more details on the error.">
-        Download failed
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_NO_SPACE" desc="Label for status text when no space on disk prevents a voice from downloading from the Read Aloud language menu.">
-        To install this language, clear space on your device
-      </message>
-      <message name="IDS_READING_MODE_TOAST_NO_SPACE" desc="Label for tost message when no space on disk prevents a voice from downloading and there are no voices available at all.">
-        To use Read Aloud, clear space on your device
-      </message>
-      <message name="IDS_READING_MODE_VOICE_MENU_NO_SPACE" desc="Label for status text when no no space on disk prevents a voice from downloading any voices from the Read Aloud language menu.">
-        There are no <ph name="LANGUAGE">$1<ex>English</ex></ph> voices on your device. Clear space on your device, and try again.
-      </message>
-      <message name="IDS_READING_MODE_VOICE_MENU_PREVIEW_LANGUAGE" desc="Accessibility label for a button to preview a voice in a specfic language.">
-        preview voice for <ph name="LANGUAGE">$1<ex>English</ex></ph>
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_NO_SPACE_BUT_VOICES_EXIST" desc="Label for status text when no space on disk prevents a voice from downloading from the Read Aloud language menu but there are already installed voices for the language.">
-        For higher quality voices, clear space on your device
-      </message>
-      <message name="IDS_READING_MODE_LANGUAGE_MENU_ITEM_LABEL" desc="Accessibility label for a line item in the language menu containing a language name and a preview button.">
-        <ph name="LANGUAGE">$1<ex>English</ex></ph>, use right arrow key to preview voice
-      </message>
-      <message name="IDS_READING_MODE_VOICE_DOWNLOADED_TITLE" desc="Title for a notification to alert the user that a high quality TTS voice data file has been downloaded.">
-        High-quality <ph name="LANGUAGE">$1<ex>English</ex></ph> voice files downloaded
-      </message>
-      <message name="IDS_READING_MODE_VOICE_DOWNLOADED_MESSAGE" desc="Message for a notification to alert the user that a high quality TTS voice data file has been downloaded.">
-        Voice files are shared among users to save disk space
-      </message>
-      <message name="IDS_READING_MODE_SIDE_PANEL_PROMO"
-               desc="Text for the in-product-help bubble shown for the reading mode bubble.">
-        To show a simplified view of this page, open the side panel and select Reading mode
-      </message>
-      <message name="IDS_READING_MODE_SIDE_PANEL_PROMO_PINNING"
-               desc="Text for the in-product-help bubble shown for the reading mode bubble when Side Panel Pinning is enabled.">
-        To see a simplified view of this page, go to More Tools > Reading Mode
-      </message>
-      <message name="IDS_READING_MODE_OMNIBOX_ENTRY_POINT_PROMO"
-               desc="Text for the in-product-help bubble shown for the reading mode omnibox entry point.">
-        Read comfortably with minimal distractions
-      </message>
-      <message name="IDS_READING_MODE_OMNIBOX_ENTRY_POINT_PROMO_SCREEN_READER"
-               desc="Text for the in-product-help bubble shown for the reading mode omnibox entry point for use when surfacing the bubble to a screen reader">
-        Read comfortably with minimal distractions using the Reading mode button on the toolbar
-      </message>
-     <message name="IDS_READING_MODE_VOICE_PREVIEW_STRING" desc="Message to be played when a user previews a voice for Read Aloud.">
-        Hi. This is a preview
-      </message>
-     <message name="IDS_READING_MODE_FONT_LOADING_STRING" desc="Text added to a font name in the Reading Mode font dropdown when the font style hasn't loaded yet.">
-         (loading)
-      </message>
-      <message name="IDS_READING_MODE_LINE_FOCUS_LABEL" desc="Accessibility label for the line focus menu item in reading mode.">
-        Line focus
-      </message>
-      <message name="IDS_READING_MODE_TURN_LINE_FOCUS_OFF_LABEL" desc="Text for the toolbar button in reading mode that turns off line focus. Displays only when line focus is on.">
-        Turn off focus
-      </message>
-      <message name="IDS_READING_MODE_SIDE_PANEL_LABEL" desc="Accessibility label for the Side panel option in view menu for reading mode.">
-        Side panel
-      </message>
-      <message name="IDS_READING_MODE_VIEW_FULL_PAGE_LABEL" desc="Accessibility label for the Full page option in view menu for reading mode.">
-        Full page
-      </message>
-      <message name="IDS_READING_MODE_FULL_SCREEN_LABEL" desc="Accessibility label for the Full screen option in view menu for reading mode.">
-        Full screen
-      </message>
-      <message name="IDS_READING_MODE_VIEW_LABEL" desc="Accessibility label for the view menu item in reading mode.">
-        View
-      </message>
-      <message name="IDS_READING_MODE_LINKS_LABEL" desc="Accessibility label for the links menu item in reading mode.">
-        Links
-      </message>
-      <message name="IDS_READING_MODE_PRESENTATION_MODE_IPH_BODY" desc="Text for the help bubble describing how to toggle reading mode from immersive mode to side panel mode.">
-        Switch back to the side-by-side view by opening Settings, then View, and select Side Panel.
-      </message>
-      <message name="IDS_READING_MODE_PRESENTATION_MODE_IPH_SCREENREADER" is_accessibility_with_no_ui="true" desc="Text for the help bubble describing how to toggle reading mode from immersive mode to side panel mode.">
-        Switch back to the side-by-side view by opening Settings, then View, and select Side Panel.
-      </message>
-
       <!-- Google Lens side panel -->
-      <message name="IDS_GOOGLE_LENS_TITLE" desc="Title of the Google Lens side panel">
-        Google Lens
-      </message>
-      <message name="IDS_LENS_DEFAULT_TITLE" desc="Default title of the Lens side panel">
-        Image Search
-      </message>
       <message name="IDS_LENS_COBROWSE_IPH_HEADER" desc="Instruction for the user to use Google Lens visual selection in co browse panel.">
         Select anything on the page to search
       </message>
@@ -10132,17 +9195,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_ACCDESCRIPTION_BACK" desc="Help text that explains to keyboard users how to interact with the back button, similar to the tooltip presented to mouse users.">
         Press to go back, context menu to see history
       </message>
-      <message name="IDS_TOOLTIP_CHROMELABS_BUTTON" desc="The tooltip for the Chrome Labs button in the toolbar">
-        Enable featured experiments
-      </message>
       <message name="IDS_TOOLTIP_LEFT_ALIGNED_SIDE_PANEL_BUTTON" desc="The tooltip for the left aligned side panel toggle button">
         Toggle left aligned side panel
-      </message>
-      <message name="IDS_TOOLTIP_CHROMELABS_COMBOBOX" desc="The tooltip for the Chrome Labs combobox to select between experiment states">
-        Select experiment state for <ph name="EXPERIMENT_NAME">$1<ex>Tab Scrolling</ex></ph>
-      </message>
-      <message name="IDS_TOOLTIP_CHROMELABS_FEEDBACK_BUTTON" desc="The tooltip for the Chrome Labs Send Feedback button">
-        Send feedback for <ph name="EXPERIMENT_NAME">$1<ex>Tab Scrolling</ex></ph>
       </message>
       <message name="IDS_TOOLTIP_FORWARD" desc="The tooltip for forward button">
         Click to go forward, hold to see history
@@ -10232,9 +9286,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
       <message name="IDS_LENS_SEARCH_UPLOAD_DIALOG_CLOSE_BUTTON_LABEL" desc="Aria label for the button to close the upload dialog.">
         Close
-      </message>
-      <message name="IDS_LENS_SEARCH_UPLOAD_DIALOG_TITLE" desc="Title on dialog to upload an image to Google Lens.">
-        Search any image with Google Lens
       </message>
       <message name="IDS_LENS_SEARCH_UPLOAD_DIALOG_TITLE_SHORT" desc="Short title on dialog to upload an image to Google Lens.">
         Search any image with Lens
@@ -10628,7 +9679,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
         </message>
       </if>
 
-      <!--TODO(crbug.com/339262105): Clean up the old password promo methods after the generic promo launch.-->
       <!--iOS password promo strings-->
       <if expr="_google_chrome">
         <if expr="not is_android">
@@ -10916,9 +9966,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_TAB_GROUP_EDITOR_BUBBLE_FOOTER_SYNC_ENABLED" desc="Text shown on the footer of the editor bubble when sync is enabled, if visible">
         Your tab groups automatically save and update across all your signed-in devices.
       </message>
-      <message name="IDS_TAB_GROUP_EDITOR_BUBBLE_FOOTER_LEARN_MORE" desc="Link shown in the tab group editor bubble footer to learn more about tabs">
-        Learn more about tabs
-      </message>
       <message name="IDS_ACCNAME_TAB_GROUPS_EVERYTHING" desc="The accessible name for the tab group everything button in the bookmarks bar.">
         Tab groups
       </message>
@@ -10937,23 +9984,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_ACCNAME_SAVED_TAB_GROUP_BUTTON_ROLE_DESCRIPTION" desc="The accessible role description for tab group buttons.">
         Saved Tab Group button
       </message>
-      <message name="IDS_ACCNAME_CHROMELABS_BUTTON" desc="The accessible name for the Chrome Labs experiments button">
-        Experiments
-      </message>
       <message name="IDS_ACCNAME_LEFT_ALIGNED_SIDE_PANEL_BUTTON" desc="The accessible name for the left aligned side panel toggle button">
         Left aligned side panel
-      </message>
-      <message name="IDS_ACCESSIBLE_TEXT_CHROMELABS_BUTTON_ADDED_BY_ENTERPRISE_POLICY" desc="The text read out by the screen reader when the Chrome Labs experiments button is added to the toolbar by an enterprise policy change.">
-        Enterprise policy changed. Experiments button added to toolbar. Click the button to open a dialog to enable experiments.
-      </message>
-      <message name="IDS_ACCESSIBLE_TEXT_CHROMELABS_BUTTON_REMOVED_BY_ENTERPRISE_POLICY" desc="The text read out by the screen reader when the Chrome Labs experiments button is removed from the toolbar by an enterprise policy change.">
-        Enterprise policy changed. Experiments button removed from toolbar.
-      </message>
-      <message name="IDS_ACCNAME_CHROMELABS_COMBOBOX" desc="The accessible name for the experiment's combobox to select between experiment states. ">
-        Select experiment state for the <ph name="EXPERIMENT_NAME">$1<ex>Tab Scrolling</ex></ph> experiment.
-      </message>
-       <message name="IDS_ACCNAME_CHROMELABS_COMBOBOX_MAC" desc="The accessible name for the experiment's combobox to select between experiment states. This is used only for MacOS">
-        Select experiment state for the <ph name="EXPERIMENT_NAME">$1<ex>Tab Scrolling</ex></ph> experiment. Experiment description: <ph name="EXPERIMENT_DESCRIPTION">$2<ex>Enables tab strip to scroll left and right when full.</ex></ph>
       </message>
       <message name="IDS_ACCNAME_SEPARATOR" desc="The accessible name for a separator.">
         Separator
@@ -11121,9 +10153,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_READING_LIST_ENTRY_POINT_PROMO" desc="Text shown on promotional UI to encourage users to add a tab to their reading list">
         To add this page to your reading list, click the Bookmark icon
       </message>
-      <message name="IDS_DESKTOP_PWA_INSTALL_PROMO" desc="Text shown on promotional UI appearing next to the PWA install icon">
-        To get back here quickly, install <ph name="APP_NAME">$1<ex>Google Maps</ex></ph> by clicking the install button
-      </message>
       <message name="IDS_DESKTOP_PWA_LINK_CAPTURING_TEXT" desc="Text shown on app opened via link capturing.">
         You can change how links open in App settings
       </message>
@@ -11275,24 +10304,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
         You can now give your browser a new look at any time from the Customize Chrome menu
       </message>
 
-      <!-- Password Manager Tutorial Strings -->
-      <if expr="use_titlecase">
-        <message name="IDS_TUTORIAL_PASSWORD_MANAGER_CLICK_PASSWORDS_MENU" desc="The description of the 'click passwords and autofill' step in password manager tutorial">
-          Click “Passwords and Autofill”
-        </message>
-      </if>
-      <if expr="not use_titlecase">
-        <message name="IDS_TUTORIAL_PASSWORD_MANAGER_CLICK_PASSWORDS_MENU" desc="The description of the 'click passwords and autofill' step in password manager tutorial">
-          Click “Passwords and autofill”
-        </message>
-      </if>
-      <message name="IDS_TUTORIAL_PASSWORD_MANAGER_ADD_SHORTCUT" desc="The description of the 'add shortcut' step in password manager tutorial">
-        Click “Add Shortcut”
-      </message>
-      <message name="IDS_TUTORIAL_PASSWORD_MANAGER_CLICK_INSTALL" desc="The description of the 'click install' step in password manager tutorial">
-        Click “Install”
-      </message>
-
       <!-- Lens Overlay Tutorial Strings -->
       <message name="IDS_TUTORIAL_LENS_OVERLAY_CLICK_ADDRESS_BAR" desc="The description of the 'click the address bar' step in Lens overlay tutorial">
         Click the address bar
@@ -11362,9 +10373,6 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_PASSWORDS_AUTO_SIGNIN_DESCRIPTION" desc="Text under 'Auto sign-in' checkbox">
         Automatically sign in to websites using stored credentials. When the feature is disabled, you will be asked for confirmation every time before signing in to a website.
       </message>
-      <message name="IDS_PASSWORDS_VIA_FEDERATION" desc="Text for federated credential's value.">
-        with <ph name="PROVIDER">$1<ex>facebook.com</ex></ph>
-      </message>
 
       <!-- Confirm MessageBox Dialog -->
       <message name="IDS_CONFIRM_MESSAGEBOX_YES_BUTTON_LABEL" desc="Confirm MessageBox Dialog's 'Yes' button text">
@@ -11396,74 +10404,7 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
 
       <!-- Password Manager -->
-      <if expr="use_titlecase">
-        <message name="IDS_PASSWORD_MANAGER_CANCEL_BUTTON" desc="Label for the 'dismiss' button in the Manage Password bubble/Update Password infobar. These UIs ask the user if they wish to perform some action with saved passwords, e.g. updating or deleting them; the button dismisses the UI without taking the suggested action.">
-          No Thanks
-        </message>
-      </if>
-      <if expr="not use_titlecase">
-        <message name="IDS_PASSWORD_MANAGER_CANCEL_BUTTON" desc="Label for the 'dismiss' button in the Manage Password bubble/Update Password infobar. These UIs ask the user if they wish to perform some action with saved passwords, e.g. updating or deleting them; the button dismisses the UI without taking the suggested action.">
-          No thanks
-        </message>
-      </if>
-      <message name="IDS_PASSWORD_MANAGER_USERNAME_LABEL" desc="Label for the username field in a prompt to store new credential" formatter_data="android_java">
-        Username
-      </message>
-      <message name="IDS_PASSWORD_MANAGER_PASSWORD_LABEL" desc="Label for the password field in a prompt to store new credential" formatter_data="android_java">
-        Password
-      </message>
       <if expr="not is_android">
-        <message name="IDS_PASSWORD_MANAGER_UPDATED_BUBBLE_TITLE" desc="Title of the bubble notifying the user that the password was updated.">
-          Password updated
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_MORE_TO_FIX_BODY_MESSAGE_GOOGLE_PASSWORD_MANAGER" desc="The content of the bubble notifying that there are no more problems with compromised credentials.">
-          {COUNT, plural,
-          =1 {Successfully changed the compromised password.
-
-You have # more compromised password. Google Password Manager recommends checking this password now.}
-          other {Successfully changed the compromised password.
-
-You have # more compromised passwords. Google Password Manager recommends checking these passwords now.}}
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_SAFE_STATE_BODY_MESSAGE_GOOGLE_PASSWORD_MANAGER" desc="The content of the bubble notifying that there are more problems to fix after the user changed a compromised password.">
-          Successfully changed the compromised password.
-
-Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph>.
-        </message>
-
-        <if expr="not use_titlecase">
-          <message name="IDS_PASSWORD_MANAGER_CHECK_REMAINING_BUTTON" desc="Button text to check left compromised passwords.">
-            Check remaining passwords
-          </message>
-        </if>
-        <if expr="use_titlecase">
-          <message name="IDS_PASSWORD_MANAGER_CHECK_REMAINING_BUTTON" desc="In Title Case: Button text to check left compromised passwords.">
-            Check Remaining Passwords
-          </message>
-        </if>
-
-        <message name="IDS_PASSWORD_MANAGER_SAVE_BUTTON" desc="Save button text for password manager">
-          Save
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_MOVE_BUBBLE_CANCEL_BUTTON" desc="Text for the cancel button in the password manager move bubble.">
-          No thanks
-        </message>
-        <if expr="use_titlecase">
-          <message name="IDS_PASSWORD_MANAGER_UPDATE_BUTTON" desc="In Title Case: Update button text for password manager">
-            Update Password
-          </message>
-        </if>
-        <if expr="not use_titlecase">
-          <message name="IDS_PASSWORD_MANAGER_UPDATE_BUTTON" desc="Update button text for password manager">
-            Update password
-          </message>
-        </if>
-        <message name="IDS_PASSWORD_MANAGER_SHORT_UPDATE_BUTTON" desc="Update button text for password manager for short width dialog">
-          Update
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_BUBBLE_BLOCKLIST_BUTTON" desc="Button text for the 'Save Password' bubble's 'Never remember for this site' option">
-          Never
-        </message>
         <message name="IDS_PASSWORD_MANAGER_DESTINATION_DROPDOWN_ACCESSIBLE_NAME" desc="Accessible name of destination dropdown in the password save bubble">
           Select where to save your password
         </message>
@@ -11479,79 +10420,13 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         <message name="IDS_PASSWORD_MANAGER_IPH_BODY_SAVE_TO_ACCOUNT" desc="Body of the in Product Help shown when the 'Save to account` is selected">
           You can save this password in your Google Account or only on this device
         </message>
-        <message name="IDS_PASSWORDS_SAVE_PRIMING_PROMO_BODY_TEMPLATE" is_accessibility_with_no_ui="true" desc="Placeholder for string to be shown for IPH prompting users to consider saving passwords">
-          <ph name="message">$1<ex>Use Google Password Manager to sign in faster</ex></ph>
-        </message>
-        <message name="IDS_PASSWORDS_SAVE_PRIMING_PROMO_BODY_SIGNED_IN" desc="Body of IPH prompting users to consider saving passwords">
-          Use Google Password Manager to sign in faster to sites from any of your devices
-        </message>
-        <message name="IDS_PASSWORDS_SAVE_PRIMING_PROMO_BODY_NOT_SIGNED_IN" desc="Body of IPH prompting users to consider saving passwords">
-          To save strong passwords with Google Password Manager, sign in to Chrome
-        </message>
-        <message name="IDS_PASSWORDS_SAVE_PRIMING_PROMO_SCREENREADER" is_accessibility_with_no_ui="true" desc="Screenreader text for IPH prompting users to consider saving passwords">
-          You can save passwords with Google Password Manager when you are signed in to Chrome
-        </message>
-        <message name="IDS_PASSWORDS_SAVE_RECOVERY_PROMO_BODY" desc="Body of IPH prompting users to reconsider saving passwords">
-          To save your password to Google Password Manager, click the key
-        </message>
-        <message name="IDS_PASSWORDS_SAVE_RECOVERY_PROMO_SCREENREADER" is_accessibility_with_no_ui="true" desc="Screenreader text for IPH prompting users to reconsider saving passwords">
-          To save your password to Google Password Manager, the Password Manager icon in the Location Bar
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_TOOLTIP_BLOCKED" desc="Text for the 'Manage Passwords' when the user has blocked saving passwords for this site">
-          Never for this site
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_IPH_MANAGEMENT_BUBBLE_AFTER_SAVE" desc="Body of the in Product Help shown after saving a password informing the user about the password management bubble">
-          To view your password or add a note about it, click the key icon
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_IPH_MANAGEMENT_BUBBLE_AFTER_SAVE_SCREENREADER" desc="Text announced with the in Product Help after saving a password informing the user about the password management bubble">
-          To view your password or add a note about it, select manage your passwords in the search and address bar
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_IPH_SHARE_PASSWORD_BUTTON" desc="Body of the in Product Help for Share Password Button in Password Manager.">
-          You can securely share a copy of your password with someone in your family group
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_IPH_SHARE_PASSWORD_BUTTON_SCREENREADER" desc="Text announced with the in Product Help for Share Password Button in Password Manager.">
-          Use Share button at the bottom of the card to share a copy of your password with someone in your family group
-        </message>
         <message name="IDS_PASSWORD_MANAGER_IPH_ACCOUNT_STORAGE_TOGGLE" desc="Body of the in Product Help for account storage toggle in Password Manager.">
           You can turn off this setting to save your passwords only on this device
         </message>
-        <message name="IDS_PASSWORD_MANAGER_IPH_CREATE_SHORTCUT_TITLE" desc="Body of the in Product Help shown after successfully logging into a website telling user about how to create a shortcut">
-          Get to your saved passwords quicker
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_IPH_MANAGEMENT_BUBBLE_DURING_SIGNIN" desc="Body of the in Product Help shown during sign-in flows informing the user about the password management bubble">
-          You saved a note for a password on this site. To view it, click the key icon.
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_IPH_MANAGEMENT_BUBBLE_DURING_SIGNIN_SCREENREADER" desc="Text announced with the in Product Help shown during sign-in flows informing the user about the password management bubble">
-          You saved a note for a password on this site. To view it, select manage your passwords in the search and address bar.
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_TOOLTIP_SAVE" desc="Text for the 'Manage Passwords' icon's 'password to be saved' state">
-          Save your password
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_TOOLTIP_MANAGE" desc="Text for the 'Manage Passwords' icon's 'saving passwords' state">
-          Manage your passwords
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_TOOLTIP_MOVE" desc="Text for the 'Manage Passwords' icon's 'move password to account' state">
-          Move your password
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_TOOLTIP_PROTECT" desc="Text for the 'Manage Passwords' icon's 'protect passwords' state">
-          Protect your passwords
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_TOOLTIP_SHARED_NOTIFICATION" desc="Text for the 'Manage Passwords' icon's 'shared password notification' state">
-          New password received
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_TOOLTIP_KEYCHAIN_ERROR" desc="Text for the 'Manage Passwords' icon's 'keychain error' state">
-          Fix password error
-        </message>
       </if>
       <if expr="is_android">
-        <message name="IDS_PASSWORD_MANAGER_SAVE_BUTTON" desc="Mobile: Button text for the 'Save Password' infobar's 'Remember password' option"  formatter_data="android_java">
-          Save
-        </message>
         <message name="IDS_PASSWORD_MANAGER_BLOCKLIST_BUTTON" desc="Mobile: Button text for the 'Save Password' infobar's 'Never remember for this site' option">
           Never
-        </message>
-        <message name="IDS_PASSWORD_MANAGER_UPDATE_BUTTON" desc="Label for the 'update' button in the Update Password infobar. This infobar asks if the user wishes to update the saved password for a site to a new password the user has just entered; the button applies the suggested update." formatter_data="android_java">
-          Update
         </message>
         <message name="IDS_PASSWORD_MANAGER_CONTINUE_BUTTON" desc="Label for the 'continue' button in the Update Password prompt that will be followed by username confirmation dialog. This prompt asks if the user wishes to update the saved password for a site to a new password the user has just entered; the button applies the suggested update.">
           Continue
@@ -11634,8 +10509,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         <message name="IDS_IMPORT_FROM_BOOKMARKS_HTML_FILE" desc="browser combo box: Bookmarks HTML File">
           Bookmarks HTML File
         </message>
-
-
 
         <!-- Import progress popup -->
         <if expr="is_macosx">
@@ -11792,25 +10665,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       <!-- Delete Browsing Data -->
       <message name="IDS_CLEAR_BROWSING_DATA_TITLE" desc="Dialog title">
         Delete browsing data
-      </message>
-      <message name="IDS_CLEAR_BROWSING_DATA_HISTORY_NOTICE" desc="A dialog informing the user that their Chrome browsing history was deleted, but other forms of history can still be found on Google My Activity.">
-        The selected data has been removed from Chrome and synced devices. Your Google Account may have other forms of browsing history like searches and activity from other Google services at <ph name="BEGIN_LINK">&lt;a target="_blank" href="$1"&gt;</ph>myactivity.google.com<ph name="END_LINK">&lt;/a&gt;</ph>.
-      </message>
-      <message name="IDS_CLEAR_BROWSING_DATA_HISTORY_NOTICE_TITLE" desc="Title of a dialog that informs the user that the deletion of Chrome's browsing data has been completed.">
-        Deleted Chrome data
-      </message>
-      <message name="IDS_CLEAR_BROWSING_DATA_HISTORY_NOTICE_OK" desc="Button in a dialog that informs the user that the deletion of Chrome's browsing data has been completed.">
-        Ok, got it
-      </message>
-      <!-- TODO(crbug.com/40137391): Add proper strings and make them translateable. -->
-      <message name="IDS_CLEAR_BROWSING_DATA_PASSWORDS_NOTICE" desc="Body text of a dialog informing the user that some of their passwords were not successfully deleted." translateable="false">
-        We were not able to delete all passwords stored in your Google Account. Try again or visit <ph name="BEGIN_LINK">&lt;a target="_blank" href="$1"&gt;</ph>passwords.google.com<ph name="END_LINK">&lt;/a&gt;</ph>.
-      </message>
-      <message name="IDS_CLEAR_BROWSING_DATA_PASSWORDS_NOTICE_TITLE" desc="Title of a dialog informing the user that some of their passwords were not successfully deleted." translateable="false">
-        Some passwords were not deleted
-      </message>
-      <message name="IDS_CLEAR_BROWSING_DATA_PASSWORDS_NOTICE_OK" desc="Button in a dialog informing the user that some of their passwords were not successfully deleted." translateable="false">
-        Ok, got it
       </message>
 
       <!-- Content Settings dialog data -->
@@ -12244,7 +11098,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         </message>
       </if>
 
-
       <!-- Side By Side -->
       <message name="IDS_ACCNAME_SPLIT_TABS_RESIZE" desc="Screen reader announcement when the side by side resize handle is focused.">
         Split View Resize Handle (draggable)
@@ -12536,24 +11389,12 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         </message>
       </if>
 
-        <message name="IDS_SAVED_TAB_GROUPS_V2_INTRO_IPH_APP_MENU_SYNCED_BODY" desc="The text of an IPH that shows up when the browser is started with tab groups defaulted to saved, sync is on, and there is no bookmarks bar.">
-          Your tab groups are saved here and get updated across all your signed-in devices
-        </message>
-
         <message name="IDS_SAVED_TAB_GROUPS_V2_INTRO_DEFAULT_BODY_A11Y" is_accessibility_with_no_ui="true" desc="The A11y text of an IPH that shows up when the browser is started with tab groups defaulted to saved. Used for sync on/off and bookmarks bar displayed/not">
           Your tab groups are saved in the bookmarks bar, app menu and get updated across all your signed-in devices if sync is turned on
         </message>
 
         <message name="IDS_SAVED_TAB_GROUPS_V2_INTRO_IPH_APP_MENU_NOT_SYNCED_BODY" desc="The text of an IPH that shows up when the browser is started with tab groups defaulted to saved, sync is off, and there is no bookmarks bar.">
           Your tab groups are saved here
-        </message>
-
-        <message name="IDS_SAVED_TAB_GROUPS_V2_INTRO_IPH_BOOKMARKS_BAR_SYNCED_BODY" desc="The text of an IPH that shows up when the browser is started with tab groups defaulted to saved, sync is on, and there is a bookmarks bar.">
-          Your tab groups automatically save and update across all your devices
-        </message>
-
-        <message name="IDS_SAVED_TAB_GROUPS_V2_INTRO_IPH_BOOKMARKS_BAR_NOT_SYNCED_BODY" desc="The text of an IPH that shows up when the browser is started with tab groups defaulted to saved, sync is off, and there is a bookmarks bar.">
-          Your tab groups now automatically save
         </message>
 
         <message name="IDS_RESUMPTION_RAIL_IPH_TITLE" desc="The title text of an IPH that shows up to educate users about the Resumption Rail feature entrypoint.">
@@ -12988,7 +11829,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
               {NUM_GROUPS, plural, =1 {Leave Group} other {Leave Groups}}
             </message>
           <!-- /Delete Last Tab Dialog -->
-
 
           <!-- Recent Activity -->
             <message name="IDS_DATA_SHARING_RECENT_ACTIVITY_TITLE" desc="Title for the recent activity dialog.">
@@ -13694,11 +12534,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
           </message>
         </if>
       </if> <!-- not is_android -->
-      <if expr="(not is_android or enable_extensions_core) and not is_chromeos">
-        <message name="IDS_HELP_MANAGED_BY_YOUR_PARENT" desc="The text label shown in chrome://settings/help for users subject to parental controls.">
-          Your browser is managed by your parent
-        </message>
-      </if>
 
       <if expr="is_chromeos">
         <message name="IDS_ARC_LABEL" desc="Label for ARC">
@@ -13724,7 +12559,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         <message name="IDS_MANAGE_EXTENSIONS_SETTING_WINDOWS_TITLE" desc="Title that appears in the dialogue title bar for manage extensions settings">
           Extensions
         </message>
-
 
         <message name="IDS_CONTROLLED_SETTING_EXTENSION" desc="Text displayed in the controlled settings bubble when a setting's value is enforced by an extension.">
           This setting is enforced by the "<ph name="NAME">$1<ex>Google Cast</ex></ph>" extension.
@@ -13775,9 +12609,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         <!-- Enhanced Safe Browsing CRX allowlist warning -->
         <message name="IDS_EXTENSIONS_SAFE_BROWSING_CRX_ALLOWLIST_WARNING" desc="A warning shown in 'chrome://extensions' when the extension is not included in the Enhanced Safe Browsing CRX allowlist.">
            This extension is not trusted by Enhanced Safe Browsing.
-        </message>
-        <message name="IDS_EXTENSIONS_SAFE_BROWSING_CRX_ALLOWLIST_WARNING_LEARN_MORE" desc="Text read by screen readers for a link labeled 'Learn more' that links to a Help article about Enhanced Safe Browsing.">
-          Learn more about Enhanced Safe Browsing.
         </message>
         <message name="IDS_EXTENSIONS_ACCESS_REQUESTS_LEARN_MORE" desc="Text read by screen readers for a link labeled 'Learn more' that links to a Help article about Extensions' access requests.">
           Learn more about access requests.
@@ -14019,9 +12850,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
       <message name="IDS_SHARING_HUB_SAVE_PAGE_LABEL" desc="The text label for the save page button in the Sharing Hub dialog and app menu.">
         Save page as...
       </message>
-      <message name="IDS_SHARING_HUB_MEDIA_ROUTER_LABEL" desc="The text label for the media router button in the Sharing Hub dialog and app menu.">
-        Cast...
-      </message>
       <message name="IDS_SHARING_HUB_SHARE_LABEL" desc="The Label for the Third Party Targets in the Sharing Hub dialog.">
         Share link to
       </message>
@@ -14077,7 +12905,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
           Call from <ph name="DEVICE_NAME">$1<ex>Jimmy's Pixel</ex></ph>
         </message>
       </if>
-
 
       <!-- Collected cookies window -->
       <message name="IDS_COLLECTED_COOKIES_DIALOG_TITLE" desc="The title of the collect cookies dialog">
@@ -14307,7 +13134,7 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
           </message>
         </if>
       </if>
-      <if expr="not is_android or enable_extensions_core">
+      <if expr="is_chromeos">
         <message name="IDS_MANAGED_WITH_HYPERLINK" desc="Message to end users in Enterprise/EDU, with a link for more info (non-ChromeOS)">
           Your <ph name="BEGIN_LINK">&lt;a href="$1"&gt;</ph>browser is managed<ph name="END_LINK">&lt;/a&gt;</ph> by your organization
         </message>
@@ -14328,12 +13155,6 @@ Check your passwords anytime in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google 
         </message>
         <message name="IDS_MANAGED_BY_PARENT_WITH_HYPERLINK" desc="Message to supervised end users, with a link for more info.">
           Your <ph name="BEGIN_LINK">&lt;a href="$1"&gt;</ph>browser is managed<ph name="END_LINK">&lt;/a&gt;</ph> by your parent
-        </message>
-        <message name="IDS_BROWSER_MANAGED_AND_PROFILE_MANAGED_BY_TOOLTIP" desc="Text displayed in a tooltip to inform that the browser is managed by BROWSER_DOMAIN and the profile by PROFILE_DOMAIN.">
-          Browser managed by an organization, profile managed by <ph name="PROFILE_DOMAIN">$1<ex>bar.com</ex></ph>
-        </message>
-        <message name="IDS_BROWSER_AND_PROFILE_DIFFERENT_MANAGED_BY_TOOLTIP" desc="Text displayed in a tooltip to inform that the browser is managed by BROWSER_DOMAIN and the profile by PROFILE_DOMAIN.">
-         Browser managed by <ph name="BROWSER_DOMAIN">$1<ex>foo.com</ex></ph>, profile managed by <ph name="PROFILE_DOMAIN">$2<ex>bar.com</ex></ph>
         </message>
       </if>
 
@@ -14870,17 +13691,11 @@ This can include information about installed software, files, your browser, the 
         </message>
 
         <!-- Account Preview Signin Promo Subtitles -->
-        <message name="IDS_ACCOUNT_PREVIEW_PROMO_SUBTITLE_PASSWORDS_WITH_DEVICE" desc="Subtitle of a sign-in promo informing the user they can access their passwords from their other device.">
-          Sign in to get your passwords and more from <ph name="DEVICE">$1<ex>your phone</ex></ph>
-        </message>
         <message name="IDS_ACCOUNT_PREVIEW_PROMO_SUBTITLE_BOOKMARKS_WITH_DEVICE" desc="Subtitle of a sign-in promo informing the user they can access their bookmarks from their other device.">
           Sign in to get your bookmarks and more from <ph name="DEVICE">$1<ex>your phone</ex></ph>
         </message>
         <message name="IDS_ACCOUNT_PREVIEW_PROMO_SUBTITLE_SAVED_INFO_WITH_DEVICE" desc="Subtitle of a sign-in promo informing the user they can access their saved info (such as autofill data, addresses, and payment methods) from their other device.">
           Sign in to get your saved info and more from <ph name="DEVICE">$1<ex>your phone</ex></ph>
-        </message>
-        <message name="IDS_ACCOUNT_PREVIEW_PROMO_SUBTITLE_PASSWORDS" desc="Subtitle of a sign-in promo informing the user they can access their passwords on all their devices.">
-          Sign in to get your passwords and more on all your devices
         </message>
         <message name="IDS_ACCOUNT_PREVIEW_PROMO_SUBTITLE_BOOKMARKS" desc="Subtitle of a sign-in promo informing the user they can access their bookmarks on all their devices.">
           Sign in to get your bookmarks and more on all your devices
@@ -15258,12 +14073,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_SYNC_ERROR_USER_MENU_TITLE" desc="Title of the sync/signin error header of desktop user menu.">
         Sync isn't working
       </message>
-      <message name="IDS_SYNC_ERROR_PASSWORDS_USER_MENU_ERROR_DESCRIPTION" desc="Error description of the sync/signin error header of desktop user menu.">
-        Verify it's you to use and save passwords in your account, <ph name="ACCOUNT_EMAIL">$1<ex>elisa.beckett@gmail.com</ex></ph>
-      </message>
-      <message name="IDS_SYNC_ERROR_RECOVERABILITY_DEGRADED_FOR_PASSWORDS_USER_MENU_ERROR_DESCRIPTION" desc="Error description of a sync error header of desktop user menu that prompts the user to add recovery options.">
-        Verify it's you to make sure you can always use the passwords in your account, <ph name="ACCOUNT_EMAIL">$1<ex>elisa.beckett@gmail.com</ex></ph>
-      </message>
       <message name="IDS_SYNC_NEEDS_VERIFICATION_BUBBLE_VIEW_TITLE" desc="Title in the sync error bubble view/notification for the case where sync needs to verify the user.">
         Sync needs to verify it's you
       </message>
@@ -15439,17 +14248,11 @@ Please help our engineers fix this problem. Tell us what happened right before y
 
       <!-- Translate Bubble -->
       <if expr="toolkit_views">
-      <message name="IDS_PARTIAL_TRANSLATE_BUBBLE_WAITING_TITLE" desc="Title text for the partial translate bubble when waiting for translation to be completed.">
-          Waiting for translation
-        </message>
         <message name="IDS_TRANSLATE_BUBBLE_BEFORE_TRANSLATE_TITLE" desc="Title text for the translate bubble when asking to translate a page.">
           Translate this page?
         </message>
         <message name="IDS_TRANSLATE_BUBBLE_TRANSLATED_TITLE" desc="Title text for the translate bubble label when the page has been translated from one language to another">
           Translated
-        </message>
-        <message name="IDS_PARTIAL_TRANSLATE_BUBBLE_COULD_NOT_TRANSLATE_TITLE" desc="Title text for the partial translate bubble label when the text selection could not be translated. This is also announced to the screenreader.">
-          This selection couldn't be translated
         </message>
         <message name="IDS_TRANSLATE_BUBBLE_COULD_NOT_TRANSLATE_TITLE" desc="Title text for the translate bubble label when the page could not be translated. This is also announced to the screenreader.">
           This page couldn't be translated
@@ -15478,9 +14281,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
           </message>
           <message name="IDS_TRANSLATE_BUBBLE_OPEN_LANGUAGE_SETTINGS" desc="Text to show for the translate bubble menu item that opens language settings.">
             Open language settings
-          </message>
-          <message name="IDS_PARTIAL_TRANSLATE_BUBBLE_CHANGE_SOURCE_LANGUAGE" desc="Text for the partial translate bubble menu item that lets the user open a dialog to choose another source language for translation, from a list of available languages.">
-            Selection not in <ph name="language">$1<ex>French</ex></ph>
           </message>
           <message name="IDS_TRANSLATE_BUBBLE_ACCEPT" desc="Text to show for the translate bubble button to accept translation.">
             Translate
@@ -15524,12 +14324,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
           <message name="IDS_TRANSLATE_BUBBLE_ADVANCED_SOURCE" desc="Text to show as the title in the advanced source language view for TAB UI">
             Page language to translate
           </message>
-          <message name="IDS_PARTIAL_TRANSLATE_BUBBLE_ADVANCED_SOURCE" desc="Text to show as the title in the advanced source language view for TAB UI in the partial translate bubble">
-            Language to translate from
-          </message>
-          <message name="IDS_PARTIAL_TRANSLATE_BUBBLE_TRANSLATE_FULL_PAGE" desc="Text to show for the partial translate bubble button to start a full page translation">
-            Translate full page
-          </message>
         </if>
         <if expr="use_titlecase">
           <message name="IDS_TRANSLATE_BUBBLE_ADVANCED_BUTTON" desc="In Title Case: Text to show for the translate bubble button to jump to the advanced panel.">
@@ -15546,9 +14340,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
           </message>
           <message name="IDS_TRANSLATE_BUBBLE_OPEN_LANGUAGE_SETTINGS" desc="In Title Case: Text to show for the translate bubble menu item that opens language settings.">
             Open Language Settings
-          </message>
-          <message name="IDS_PARTIAL_TRANSLATE_BUBBLE_CHANGE_SOURCE_LANGUAGE" desc="In Title Case: Text to show for the partial translate bubble menu item which invokes the source language menu.">
-            Selection Not in <ph name="language">$1<ex>French</ex></ph>
           </message>
           <message name="IDS_TRANSLATE_BUBBLE_ACCEPT" desc="In Title Case: Text to show for the translate bubble button to accept translation.">
             Translate
@@ -15591,12 +14382,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
           </message>
           <message name="IDS_TRANSLATE_BUBBLE_ADVANCED_SOURCE" desc="In Title Case: Text to show as the title in the advanced source language view for TAB UI">
             Page Language to Translate
-          </message>
-          <message name="IDS_PARTIAL_TRANSLATE_BUBBLE_ADVANCED_SOURCE" desc="In Title Case: Text to show as the title in the advanced source language view for TAB UI in the partial translate bubble">
-            Language to Translate from
-          </message>
-          <message name="IDS_PARTIAL_TRANSLATE_BUBBLE_TRANSLATE_FULL_PAGE" desc="In Title Case: Text to show for the partial translate bubble button to start a full page translation">
-            Translate Full Page
           </message>
         </if>
         <message name="IDS_TRANSLATE_BUBBLE_RESET" desc="Text to show for the language combobox to revert to its original state in the advanced view under TAB UI">
@@ -15689,7 +14474,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
         </message>
       </if>
 
-
       <!-- Mac AppleScript -->
       <if expr="is_macosx">
         <message name="IDS_GET_PROFILE_ERROR_APPLESCRIPT_MAC" desc="Error dialog title to be displayed when profile fails to load.  Mac-only.">
@@ -15733,7 +14517,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
         </message>
       </if> <!-- is_macosx -->
 
-
       <!-- Mac Menubar Menus -->
       <if expr="is_macosx">
         <!-- Menubar Menu Titles -->
@@ -15755,9 +14538,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
         </message>
         <message name="IDS_TAB_MENU_MAC" desc="In Title Case: The menu title of the Mac tab menu." meaning="Top-level menu, tab as in the UI element in the tabstrip containing a website">
           Tab
-        </message>
-        <message name="IDS_HELP_MENU_MAC" desc="In Title Case: The menu title of the Mac help menu." meaning="Top-level menu">
-          Help
         </message>
         <!-- App menu -->
         <message name="IDS_ABOUT_MAC" desc="In Title Case: The Mac menu item to open the about box.">
@@ -15873,22 +14653,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
         </message>
         <message name="IDS_EDIT_JUMP_TO_SELECTION_MAC" desc="In Title Case: The Mac menu item for jump to selection in the edit menu.">
           Jump to Selection
-        </message>
-        <!-- Edit::Spelling and Grammar submenu -->
-        <message name="IDS_EDIT_SPELLING_GRAMMAR_MAC" desc="In Title Case: The Mac menu item for spelling and grammar submenu in the edit menu.">
-          Spelling and Grammar
-        </message>
-        <message name="IDS_EDIT_SHOW_SPELLING_GRAMMAR_MAC" desc="In Title Case: The Mac menu item for show spelling and grammar in the edit menu.">
-          Show Spelling and Grammar
-        </message>
-        <message name="IDS_EDIT_CHECK_DOCUMENT_MAC" desc="In Title Case: The Mac menu item for check document in the edit menu.">
-          Check Document Now
-        </message>
-        <message name="IDS_EDIT_CHECK_SPELLING_TYPING_MAC" desc="In Title Case: The Mac menu item for check spelling while typing in the edit menu.">
-          Check Spelling While Typing
-        </message>
-        <message name="IDS_EDIT_CHECK_GRAMMAR_MAC" desc="In Title Case: The Mac menu item for check grammar with spelling in the edit menu.">
-          Check Grammar With Spelling
         </message>
         <!-- Edit::Substitutions submenu -->
         <message name="IDS_EDIT_SUBSTITUTIONS_MAC" desc="In Title Case: The Mac menu item for the substitutions submenu in the edit menu.">
@@ -16052,13 +14816,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
         </message>
         <message name="IDS_GROUP_TARGET_TAB_MAC" desc="In Title Case: The Mac menu item for adding the selected tab(s) to a new tab group.">
           Group Selected Tab
-        </message>
-        <!-- Help menu -->
-        <message name="IDS_FEEDBACK_MAC" desc="In Title Case: The Mac menu item to report a bug in the Help menu.">
-          Report an Issue...
-        </message>
-        <message name="IDS_HELP_MAC" desc="The Mac menu item to show help in the Help menu.">
-          <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> Help
         </message>
       </if> <!-- is_macosx -->
 
@@ -16337,13 +15094,9 @@ Please help our engineers fix this problem. Tell us what happened right before y
         Can't access camera &amp; microphone
       </message>
 
-
       <!-- Protected media identifier permission infobar -->
       <message name="IDS_MANAGE_PASSWORDS_CONFIRM_GENERATED_TEXT" desc="A message that the browser shows after saving a password it has autogenerated for the user. This message appears in a bubble and contains a link to all the user's saved autogenerated passwords. The link text is a separate string in the translation console and appears here as placeholder text.">
         View and manage saved passwords in your <ph name="SAVED_PASSWORDS_STORE">$1<ex>Google Account</ex></ph>
-      </message>
-      <message name="IDS_PASSWORDS_WEB_LINK" translateable="false">
-        https://passwords.google.com
       </message>
       <if expr="is_android">
         <message name="IDS_MANAGE_PASSWORDS_CONFIRM_GENERATED_TEXT_INFOBAR" desc="A message that the browser shows after saving a password it has autogenerated for the user. This message appears in an infobar and contains a link to all the user's saved autogenerated passwords. The link text is a separate string in the translation console and appears here as placeholder text.">
@@ -16353,74 +15106,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_MANAGE_PASSWORDS_LINK" desc="The text for a link to the user's saved passwords. This is inserted into an infobar or a bubble that the browser shows to the user. The infobar and the bubble use a separate string in the translation console that has a placeholder for this link title.">
         Google Account
       </message>
-      <message name="IDS_MANAGE_PASSWORDS_TITLE" desc="The title text that is used in the manage passwords bubble when a password is autofilled or after a user has stored a password.">
-        Saved passwords for this site
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_NO_PASSWORDS_TITLE" desc="The title text that is used in the manage passwords bubble when no passwords are available.">
-        No passwords saved for this site
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_DIFFERENT_DOMAIN_TITLE" desc="The title text that is used in the manage passwords bubble when a password is autofilled or after a user has stored a password.">
-        Saved passwords for <ph name="ORIGIN">$1<ex>example.com</ex></ph>
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_DIFFERENT_DOMAIN_NO_PASSWORDS_TITLE" desc="The title text that is used in the manage passwords bubble when no passwords are available for a different domain.">
-        No passwords saved for <ph name="ORIGIN">$1<ex>example.com</ex></ph>
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_SHOW_PASSWORD" desc="The tooltip of a button that is used in the manage pending password bubble for revealing the password.">
-        Show password
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_HIDE_PASSWORD" desc="The tooltip of a button that is used in the manage pending password bubble for hiding the password.">
-        Hide password
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_EMPTY_NOTE" desc="The text displayed in the note label when the note is empty in the credential details view of the password management bubble.">
-        No note added
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_EDIT_USERNAME_TOOLTIP" desc="The tooltip of a button that is used in the credential details view of the password management bubble for editing the username.">
-        Edit username
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_EDIT_NOTE_TOOLTIP" desc="The tooltip of a button that is used in the credential details view of the password management bubble for editing the note attached to the password.">
-        Edit note
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_NOTE_ACCESSIBLE_NAME" desc="Name used by screen readers for the password note label in the credential details view of the password management bubble.">
-        Note: <ph name="NOTE">$1<ex>note</ex></ph>
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_NOTE_TEXTFIELD" is_accessibility_with_no_ui="true" desc="Name used by screen readers for the note text field in the credential details view of the password management bubble.">
-        Note
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_UPDATE" desc="The text of the button to update the credential details in the password management bubble.">
-        Update
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_USERNAME_ACCESSIBLE_NAME" desc="Name used by screen readers for the username label in the credential details view of the password management bubble.">
-        Username: <ph name="USERNAME">$1<ex>user@gmail.com</ex></ph>
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_USERNAME_TEXTFIELD" is_accessibility_with_no_ui="true" desc="Name used by screen readers for the username text field in the credential details view of the password management bubble.">
-        Username
-      </message>
-
-      <message name="IDS_MANAGE_PASSWORDS_AUTO_SIGNIN_TITLE_MD" desc="The title of the auto-signin toast in Material Design mode.">
-        Signing in as
-      </message>
-      <message name="IDS_MANAGE_PASSWORDS_AUTO_SIGNIN_TOAST_BODY" desc="The body of the auto-signin toast showing the username being signed in.">
-        Signed in as <ph name="USERNAME">$1<ex>user@example.com</ex></ph>
-      </message>
-      <message name="IDS_AUTO_SIGNIN_FIRST_RUN_TITLE_MANY_DEVICES" desc="The title of the dialog during the autosign-in first run experience for the Chrome syncing users.">
-        Sign in easily across devices
-      </message>
-      <message name="IDS_AUTO_SIGNIN_FIRST_RUN_TITLE_LOCAL_DEVICE" desc="The title of the dialog during the autosign-in first run experience for the Chrome signed out users.">
-        Sign in easily
-      </message>
-      <message name="IDS_AUTO_SIGNIN_FIRST_RUN_TEXT" desc="The text of the dialog during the autosign-in first run experience for the Chrome signed out users.">
-        <ph name="PASSWORD_MANAGER_BRAND">$1<ex>Google Password Manager</ex></ph> remembers how you signed in and automatically signs you in when possible. When off, you'll be asked for confirmation every time.
-      </message>
-      <if expr="use_titlecase">
-        <message name="IDS_AUTO_SIGNIN_FIRST_RUN_OK" desc="The text of the OK button in the dialog during the autosign-in first run experience.">
-          OK, Got It
-        </message>
-      </if>
-      <if expr="not use_titlecase">
-        <message name="IDS_AUTO_SIGNIN_FIRST_RUN_OK" desc="The text of the OK button in the dialog during the autosign-in first run experience.">
-          OK, got it
-        </message>
-      </if>
 
       <!-- Extra Mac UI Strings -->
       <if expr="is_macosx">
@@ -16808,7 +15493,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_SHARE_THIS_TAB_AUDIO_SHARE" desc="Text for the audio toggle on the tab-sharing dialog. If the toggle is enabled, tab audio will be shared; otherwise only video.">
         Also allow tab audio
       </message>
-
 
       <message name="IDS_TAB_CAPTURE_TERMINATED_BY_POLICY_TITLE" desc="Title for a confirmation dialog shown on the captured tab when capture of that tab is terminated due to enterprise policy.">
         Screen sharing has ended
@@ -17214,14 +15898,8 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_WEBHID_SYSTEM_TRAY_ICON_HID_SETTINGS" desc="Text for the WebHID system tray icon button that opens the HID settings page.">
         HID settings
       </message>
-      <message name="IDS_WEBHID_SYSTEM_TRAY_ICON_ABOUT_HID_DEVICE" desc="Text for the WebHID system tray icon button that opens the learn more page for the HID device.">
-        About HID devices
-      </message>
       <message name="IDS_WEBUSB_SYSTEM_TRAY_ICON_USB_SETTINGS" desc="Text for the WebUSB system tray icon button that opens the USB settings page.">
         USB settings
-      </message>
-      <message name="IDS_WEBUSB_SYSTEM_TRAY_ICON_ABOUT_USB_DEVICE" desc="Text for the WebUSB system tray icon button that opens the learn more page for the USB device.">
-        About USB devices
       </message>
       <if expr="is_chromeos">
         <then>
@@ -18245,12 +16923,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
           =1 {Wrong PIN. 1 attempt remaining.}
           other {Wrong PIN. # attempts remaining.}}
       </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_SAVED_TITLE" desc="The title of a bubble that is displayed as a confirmation that a passkey was created and saved in Google Password Manager. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        Passkey saved
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_SAVED_PIN_CREATED_TITLE" desc="The title of a bubble that is displayed as a confirmation that a passkey was saved in Google Password Manager and the recovery PIN for Google Password Manager was also created in the same flow. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        Passkey saved and PIN created
-      </message>
       <message name="IDS_WEBAUTHN_SHOW_PIN" desc="The tooltip of a button that is used to show the PIN.">
         Show PIN
       </message>
@@ -18272,36 +16944,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <message name="IDS_WEBAUTHN_GPM_PIN_LENGTH_HINT" desc="The hint that is displayed during the creation of an alphanumeric Google Password Manager PIN, explaining its minimal length requirement whenever the currently typed length is not enough.">
         Your PIN can be 4 characters or more
       </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_SAVED_LABEL" desc="The label in a bubble that is displayed as a confirmation that a passkey was created and saved in Google Password Manager, explaining that the passkeys can be managed in Google Password Manager. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        You can view and manage your passkeys saved in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph>
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_SAVED_LINK" desc="Link text within a bubble that is displayed as a confirmation that a passkey was created and saved in Google Password Manager. See IDS_WEBAUTHN_GPM_PASSKEY_SAVED_LABEL for more details.">
-        Google Password Manager
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_UPDATE_NEEDED_TITLE" desc="The title of a bubble that is displayed to notify that the passkey the user tried to use was deleted from the site, explaining to the user that they need to sign in with some other method. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        This passkey was deleted from this site
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_UPDATE_NEEDED_LABEL" desc="The label in a bubble that is displayed to notify that the passkey the user tried to use was deleted from the site, explaining to the user that they need to sign in with some other method. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        Sign in using a password or other recovery method
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_UPDATED_TITLE" desc="The title of a bubble that is displayed as a confirmation that a passkey was updated with the current user details in Google Password Manager. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        Updated passkey
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_UPDATED_LABEL" desc="The label in a bubble that is displayed as a confirmation that a passkey was updated with the current user details in Google Password Manager, explaining that the passkeys can be managed in Google Password Manager. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        Manage your passwords &amp; passkeys in <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph>
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_UPDATED_LINK" desc="Link text that directs the user to the Google Password Manager passwords page within a bubble that is displayed as a confirmation that a passkey was updated with the current user details in Google Password Manager. See IDS_WEBAUTHN_GPM_PASSKEY_UPDATED_LABEL for more details.">
-        Google Password Manager
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_DELETED_TITLE" desc="The title of a bubble that is displayed as a confirmation that a passkey was deleted in Google Password Manager. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        Deleted passkey
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_DOESNT_WORK_LABEL" desc="The label in a bubble that is displayed after a passkey is deleted from a site. Since the passkey is now useless, it will be automatically removed from Google Password Manager after about 30 days. Refer to Glossary for the meaning of 'passkey'; do not translate it as 'password'">
-        This passkey doesn't work anymore. It will get deleted soon from <ph name="GOOGLE_PASSWORD_MANAGER">$1<ex>Google Password Manager</ex></ph>.
-      </message>
-      <message name="IDS_WEBAUTHN_GPM_PASSKEY_DELETED_LINK" desc="Link text that directs the user to the Google Password Manager passwords page within a bubble that is displayed as a confirmation that a passkey was deleted in Google Password Manager. See IDS_WEBAUTHN_GPM_PASSKEY_DELETED_LABEL for more details.">
-        Google Password Manager
-      </message>
       <message name="IDS_WEBAUTHN_GPM_SETTINGS" desc="The label in a button that opens Google Password Manager settings.">
         Settings
       </message>
@@ -18309,26 +16951,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <!-- WebAuthn passkey / password selector UIs -->
       <message name="IDS_WEBAUTHN_SIGN_IN_TO_WEBSITE_DIALOG_TITLE" desc="The title of a bubble that displays passkeys or passwords for signing in to a given site.">
         Sign in to <ph name="RP_ID">$1<ex>webauthn.io</ex></ph>
-      </message>
-      <message name="IDS_WEBAUTHN_SIGN_IN_AS_PROMPT" desc="The text of a prompt that allows the user to sign in to a website using an account with the provided username." translateable="false">
-        Sign in as <ph name="USERNAME">$1<ex>elisa@example.com</ex></ph>
-      </message>
-
-      <!-- WebAuthn Automatic Passkey Upgrades -->
-      <message name="IDS_PASSKEY_UPGRADE_BUBBLE_TITLE" desc="The title of a bubble that informs the user a passkey was created for them automatically. Refer to Glossary for the meaning of 'passkey'.">
-        Sign in faster next time
-      </message>
-
-      <message name="IDS_PASSKEY_UPGRADE_BUBBLE_DESCRIPTION" desc="The body of a bubble that informs the user a passkey was created for them automatically. Refer to Glossary for the meaning of 'passkey'.">
-        <ph name="RP_ID">$1<ex>example.com</ex></ph> just created a passkey for your account. Passkeys offer a faster and safer way to sign in and are saved in Google Password Manager for <ph name="USER">$2<ex>elisa.beckett@gmail.com</ex></ph>. <ph name="LEARN_MORE">$3<ex>Learn more about passkeys</ex></ph>
-      </message>
-
-      <message name="IDS_PASSKEY_UPGRADE_BUBBLE_LEARN_MORE" desc="A link in the body of a bubble that informs the user a passkey was created for them automatically. The link opens a Google help center article on passkeys. Refer to Glossary for the meaning of 'passkey'.">
-        Learn more about passkeys
-      </message>
-
-      <message name="IDS_PASSKEY_UPGRADE_BUBBLE_MANAGE_BUTTON" desc="The label of a button that opens Google Password Manager settings. Refer to Glossary for the meaning of 'passkey'.">
-        Manage passwords and passkeys
       </message>
 
       <!-- Web-modal dialog shown during Digital Credential request -->
@@ -18697,7 +17319,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       <ph name="APP_NAME">$1<ex>Google Photos</ex></ph> and a few more apps are blocked on your <ph name="DEVICE_TYPE">$2<ex>Chromebook</ex></ph>
     </message>
 
-
     <message name="IDS_APP_LOCAL_BLOCK_HEADING" desc="Tells the child that parent can unblock the app in the settings.">
       Ask your parent to allow access in Settings
     </message>
@@ -18750,40 +17371,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       Window name
     </message>
 
-    <!-- ChromeLabs bubble -->
-    <message name="IDS_CHROMELABS_RELAUNCH_BUTTON_LABEL"
-             desc="Label on the button in the footer of the Chrome Labs bubble which will relaunch the browser.">
-      Relaunch
-    </message>
-    <message name="IDS_WINDOW_TITLE_EXPERIMENTS"
-             desc="Window title for the Chrome Labs bubble">
-      Experiments
-    </message>
-    <if expr="use_titlecase">
-    <message name="IDS_CHROMELABS_SEND_FEEDBACK" desc="In Title Case: The label for the button that will allow users to submit feedback from Chrome Labs.">
-        Send Feedback
-    </message>
-    </if>
-    <if expr="not use_titlecase">
-      <message name="IDS_CHROMELABS_SEND_FEEDBACK" desc="The label for the button that will allow users to submit feedback from Chrome Labs.">
-        Send feedback
-    </message>
-    </if>
-    <message name="IDS_CHROMELABS_SEND_FEEDBACK_DESCRIPTION_PLACEHOLDER" desc="The placeholder text for the send feedback dialog to submit feedback for each experiment.">
-      Send feedback for <ph name="EXPERIMENT_NAME">$1<ex>Tab Scrolling</ex></ph>.
-    </message>
-    <message name="IDS_CHROMELABS_DEFAULT" desc="Label for combobox option for the default experiment state">
-      Default
-    </message>
-    <message name="IDS_CHROMELABS_ENABLED" desc="Label for combobox option for the enable experiment state">
-      Enabled
-    </message>
-    <message name="IDS_CHROMELABS_DISABLED" desc="Label for combobox option for the disabled experiment state">
-      Disabled
-    </message>
-    <message name = "IDS_CHROMELABS_ENABLED_WITH_VARIATION_NAME" desc="Label for combobox option for an enabled variation that will have a description describing what variation is enabled in the placeholder.">
-      Enabled – <ph name="VARIATION_NAME">$1<ex>tabs shrink to pinned tab width</ex></ph>
-    </message>
     <!-- Lens Region Search bubble dialog -->
     <message name="IDS_LENS_REGION_SEARCH_BUBBLE_TEXT" desc="Text that is shown in the Lens Region Search education bubble when starting the feature. Informs the user to drag over the screen to select a region to search with Google Lens.">
       Select an area to search with Lens
@@ -19733,28 +18320,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
       </message>
     </if>
 
-    <!-- Chrome-specific PDF strings -->
-    <if expr="enable_pdf">
-      <message name="IDS_PDF_GLIC_SUMMARIZE" desc="Button label for the button to summarize PDFs.">
-        Summarize
-      </message>
-      <message name="IDS_PDF_GLIC_SUMMARIZE_WITH_GEMINI" desc="Button label for the button to summarize PDFs, used in an experiment arm where the button mentions Gemini.">
-        Summarize with Gemini
-      </message>
-      <message name="IDS_PDF_GLIC_SUMMARIZE_TOOLTIP" desc="Tooltip for the button to summarize PDFs with Gemini.">
-        Summarize with Gemini
-      </message>
-      <message name="IDS_PDF_GLIC_SUMMARIZE_PROMPT" desc="Prompt sent to Gemini to summarize a PDF document.">
-        Summarize this document
-      </message>
-      <message name="IDS_PDF_GLIC_SUMMARIZE_IPH_TITLE" desc="Title of the In Product Help bubble shown for the button to summarize PDF.">
-        Summarize with Gemini
-      </message>
-      <message name="IDS_PDF_GLIC_SUMMARIZE_IPH_GOT_IT" desc="Label on a button inside In Product Help Bubble that acknowledges it and dismisses the bubble.">
-        Got it
-      </message>
-    </if>
-
     <!-- Protected content identifiers permission -->
     <if expr="is_win">
       <message name="IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_TITLE" desc="Title of the info bubble shown when a site has been allowed to use identifiers to play protected content.">
@@ -19798,32 +18363,6 @@ Please help our engineers fix this problem. Tell us what happened right before y
         Add extensions to stay organized, simplify tasks, and enhance your browsing
       </message>
     </if>
-
-    <!-- Save to Drive -->
-    <message name="IDS_ACCOUNT_CHOOSER_SINGLE_ACCOUNT_TITLE" desc="Text to prompt a user to save a file to their account.">
-      Save to your account
-    </message>
-    <message name="IDS_ACCOUNT_CHOOSER_MULTI_ACCOUNT_TITLE" desc="Text to prompt a user to choose an account to save a file to.">
-      Choose your account
-    </message>
-    <message name="IDS_ACCOUNT_CHOOSER_SUBTITLE" desc="Text description for saving files to Drive via Chrome PDF viewer.">
-      Find your <ph name="FILENAME">$1<ex>document.pdf</ex></ph> in the <ph name="FEATURE_NAME">$2<ex>Saved from Chrome</ex></ph> folder
-    </message>
-    <message name="IDS_SAVE_TO_DRIVE_FOLDER_NAME" desc="Name of the folder in Drive where files saved from Chrome are stored." meaning="Name of the folder in Drive where files saved from Chrome are stored. Please use the short version of the branded term for Google Chrome i.e. Chrome">
-      Saved from Chrome
-    </message>
-    <message name="IDS_ACCOUNT_CHOOSER_DRIVE" desc="Google Drive product name.">
-      Drive
-    </message>
-    <message name="IDS_ACCOUNT_CHOOSER_ADD_ACCOUNT" desc="Text for the button to add an account.">
-      Use a different account
-    </message>
-    <message name="IDS_ACCOUNT_CHOOSER_RADIO_GROUP_ACCESSIBILITY_LABEL" is_accessibility_with_no_ui="true" desc="Text for account chooser radio group's accessibility label.">
-      Account selection
-    </message>
-    <message name="IDS_ACCOUNT_CHOOSER_HEADER_ACCESSIBILITY_LABEL" is_accessibility_with_no_ui="true" desc="Text for the account chooser header's accessibility label.  'Drive' is a product name, please translate accordingly.">
-      Choose Drive account
-    </message>
 
     <!-- Tips Notifications-->
     <message name="IDS_TIPS_NOTIFICATIONS_HELPFUL_BUTTON_TEXT" desc="Text for the helpful button found on tips notifications.">
@@ -19884,365 +18423,7 @@ Please help our engineers fix this problem. Tell us what happened right before y
       You can reopen tabs that you've recently closed from wherever you use Chrome
     </message>
 
-    <!-- chrome://updater -->
-    <if expr="is_linux or is_macosx or is_win">
-      <message name="IDS_UPDATER_ACTIVATION_FAILED" desc="Summary of a failed attempt by the Chrome Updater to become authoritative in managing updates on the machine.">
-        Activation failed
-      </message>
-      <message name="IDS_UPDATER_ACTIVATION_SUCCEEDED" desc="Summary of a successful attempt by the Chrome Updater to become authoritative in managing updates on the machine.">
-        Activation succeeded
-      </message>
-      <message name="IDS_UPDATER_ADD_FILTER" desc="In Title Case: Title of the button to add a filter over a list of Chrome Updater logs.">
-        Add Filter
-      </message>
-      <message name="IDS_UPDATER_APP" desc="In Title Case: Title of the chip which filters logs by application (e.g. 'Google Chrome').">
-        App
-      </message>
-      <message name="IDS_UPDATER_APP_COLUMN" desc="Title of a column in a table displaying the list of applications managed by Chrome's updater which displays the application's name or identifier string.">
-        Application
-      </message>
-      <message name="IDS_UPDATER_APPLY" desc="Label on a button to apply the selected filters.">
-        Apply
-      </message>
-      <message name="IDS_UPDATER_APP_NAME_OR_ID" desc="Placeholder text in a search box asking the user to enter an application name or identifier string.">
-        App Name or ID
-      </message>
-      <message name="IDS_UPDATER_APP_POLICIES" desc="Header for a section of the enterprise policy table detailing the policies in effect for a specific application.">
-        <ph name="APP_NAME">$1<ex>Google Chrome</ex></ph> policies
-      </message>
-      <message name="IDS_UPDATER_APP_STATES_QUERY_FAILED" desc="An error message indicating that the list of installed applications could not be retrieved from Chrome's updater.">
-        Failed to query installed applications.
-      </message>
-      <message name="IDS_UPDATER_CANCEL" desc="Label on a button to cancel the current action or close a menu.">
-        Cancel
-      </message>
-      <message name="IDS_UPDATER_CLEAR_ALL_FILTERS" desc="Tooltip or accessibility label for a button that removes all active search filters.">
-        Clear all filters
-      </message>
-      <message name="IDS_UPDATER_COLLAPSE_ALL" desc="Label for a button that collapses all expanded items in a list.">
-        Collapse All
-      </message>
-      <message name="IDS_UPDATER_COMMAND_LINE" desc="Label preceding the command line of an executed program in the summary of a logged Chrome Updater event">
-        Command line:
-      </message>
-      <message name="IDS_UPDATER_COMMAND_OUTCOME" desc="Summary of an event in which a command line program was executed.">
-        Command exited with code <ph name="EXIT_CODE">$1<ex>0</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_COMMON" desc="Header string for a section of common options in a filter menu.">
-        Common
-      </message>
-      <message name="IDS_UPDATER_DATE" desc="Label for a filter category allowing the user to filter logs by date.">
-        Date
-      </message>
-      <message name="IDS_UPDATER_DATE_FILTER_AFTER" desc="Text displayed in a filter chip indicating logs are shown after a specific date.">
-        After <ph name="START_DATE">$1<ex>Jan 1, 2025</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_DATE_FILTER_BEFORE" desc="Text displayed in a filter chip indicating logs are shown before a specific date.">
-        Before <ph name="END_DATE">$1<ex>Jan 1, 2025</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_DATE_FILTER_RANGE" desc="Text displayed in a filter chip indicating logs are shown within a date range.">
-        <ph name="START_DATE">$1<ex>Jan 1, 2025</ex></ph> to <ph name="END_DATE">$2<ex>Feb 1, 2025</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_DISPLAYED_EVENTS_COUNT" desc="Text displayed above a filtered list of events in the Chrome Updater log indicating how many events match the filter and are displayed. The number of displayed events is greater than or equal to zero. The number of total events is one or more.">
-        Displaying <ph name="NUM_DISPLAYED_EVENTS">$1<ex>17</ex></ph> of <ph name="NUM_TOTAL_EVENTS">$2<ex>1149</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_DURATION" desc="Text indicating the duration of a Chrome Updater event in a log.">
-        Duration: <ph name="DURATION">$1<ex>1m 12s</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_EFFECTIVE_POLICY_SET" desc="Label for an expandable section which displays the enterprise policies which controlled the behavior of an action taken by the Chrome Updater in its event log.">
-        Enterprise Policies
-      </message>
-      <message name="IDS_UPDATER_END_DATE" desc="Label for the end date input field.">
-        End Date:
-      </message>
-      <message name="IDS_UPDATER_ERROR_ACCESS_DENIED" desc="Error message indicating that Chrome's updater could not communicate with a remote server due to the request being blocked (e.g. by a firewall or proxy server).">
-        The update was blocked by network policy or a proxy server.
-      </message>
-      <message name="IDS_UPDATER_ERROR_CORRUPT" desc="Error message indicating that an update package is invalid or corrupted.">
-        The downloaded update does not contain the expected content.
-      </message>
-      <message name="IDS_UPDATER_ERROR_DISABLED" desc="Error message indicating that an action recorded in the event log could not be taken by Chrome's updater because it was disallowed by enterprise policy.">
-        The action was disallowed by the configured policies.
-      </message>
-      <message name="IDS_UPDATER_ERROR_DISK_FULL" desc="Error message indicating that an update could not be downloaded or applied because the disk is full.">
-        The update failed because the system lacks sufficient storage space.
-      </message>
-      <message name="IDS_UPDATER_ERROR_DOWNLOAD" desc="Generic error message indicating that Chrome's Updater encountered an issue while downloading content (e.g. an update).">
-        Failed to download content due to an unknown reason.
-      </message>
-      <message name="IDS_UPDATER_ERROR_INSTALL" desc="Generic error message indicating that an error occurred while installing an update.">
-        Installation failed due to an unknown reason.
-      </message>
-      <message name="IDS_UPDATER_ERROR_INSTALLER_FAILED" desc="Error message indicating that an application's (e.g. Chrome's) installer program failed to complete successfully.">
-        The application's installer program failed.
-      </message>
-      <message name="IDS_UPDATER_ERROR_NETWORK" desc="Error message indicating that a network communication error occurred with the update server.">
-        A network error occurred. Check your internet connection and network settings.
-      </message>
-      <message name="IDS_UPDATER_ERROR_RESTRICTED" desc="Error message indicating that an update check was refused by the server because the application is restricted in the user's region.">
-        The application is restricted in this region.
-      </message>
-      <message name="IDS_UPDATER_ERROR_UNPACK" desc="Generic error message indicating that an error occurred while unpacking an update package.">
-        The update package could not be unpacked.
-      </message>
-      <message name="IDS_UPDATER_ERROR_UPDATE_CHECK" desc="Generic error message indicating that an error occurred while checking for updates.">
-        The update check failed.
-      </message>
-      <message name="IDS_UPDATER_ERROR_UNKNOWN" desc="Generic error message indicating that an operation recorded in Chrome's updater's event log failed for a reason unknown to Chrome.">
-        The operation failed due to an unknown reason.
-      </message>
-      <message name="IDS_UPDATER_EVENT_LIST_TITLE" desc="Title for a section of the chrome://updater page which displays an event log detailing the activity of Chrome's updater on a user's system.">
-        Event History
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE" desc="Label for a filter category allowing the user to filter logs by the type of event.">
-        Event Type
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_ACTIVATE" desc="Label for an action carried out by the Chrome Updater in which a particular version of the software becomes authoritative in managing updates on the machine.">
-        Activate
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_APP_COMMAND" desc="Label for an action carried out by the Chrome Updater in which it executes a command on behalf of another application.">
-        App Command
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_INSTALL" desc="Label for an action carried out by the Chrome Updater in which it attempts installation of software.">
-        Install
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_LOAD_POLICY" desc="Label for an action carried out by the Chrome Updater in which it loads enterprise policies from external sources that govern the behavior of the updater.">
-        Load Policy
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_PERSISTED_DATA" desc="Label for an action carried out by the Chrome Updater in which it records a snapshot of its internal data structures.">
-        Persisted Data
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_POST_REQUEST" desc="Label for an action carried out by the Chrome Updater in which it performs an HTTP POST request.">
-        POST Request
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_QUALIFY" desc="Label for an action carried out by the Chrome Updater in which a new version of the software performs self-health checks before becoming the authoritative updater on the system.">
-        Self Test
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_UNINSTALL" desc="Label for an action carried out by the Chrome Updater in which it notices the removal of a piece of software from the system.">
-        Uninstall
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_UPDATE" desc="Label for an action carried out by the Chrome Updater in which it attempts to update a piece of software from the system.">
-        Update
-      </message>
-      <message name="IDS_UPDATER_EVENT_TYPE_UPDATER_PROCESS" desc="Label for an action carried out by the Chrome Updater in which it starts or stops a local system process.">
-        Updater Process
-      </message>
-      <message name="IDS_UPDATER_EXPAND_ALL" desc="Label for a button that expands all collapsed items in a list.">
-        Expand All
-      </message>
-      <message name="IDS_UPDATER_EXPORT_HISTORY_FILE" desc="Label for the button that redirects users to Chrome's support tool, allowing them to export Chrome Updater's history files.">
-        Export History Files
-      </message>
-      <message name="IDS_UPDATER_FILTER_CHIP_APP" desc="Text displayed in a filter chip showing the selected application's names or identifier strings.">
-        App: <ph name="APPS">$1<ex>Google Chrome, Google Chrome Beta, Google Chrome Canary, {6BBAE539-2232-434A-A4E5-9A33560C6284}</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_FILTER_CHIP_DATE" desc="Text displayed in a filter chip showing the selected date range.">
-        Date: <ph name="DATE_RANGE">$1<ex>Jan 1, 2025 to Feb 1, 2025</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_FILTER_CHIP_EVENT_TYPE" desc="Text displayed in a filter chip showing the selected event types.">
-        Event Type: <ph name="EVENT_TYPES">$1<ex>Update, Install</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_FILTER_CHIP_UPDATE_OUTCOME" desc="Text displayed in a filter chip showing the selected update outcomes.">
-        Update Outcome: <ph name="OUTCOMES">$1<ex>Updated, Update Error</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_FILTER_CHIP_UPDATER_SCOPE" desc="Text displayed in a filter chip showing the selected updater scopes.">
-        Updater Scope: <ph name="OUTCOMES">$1<ex>Per-system updater, Per-user updater</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_HELP_CENTER_TOOLTIP" desc="Tooltip for the help center link about maintaining Chrome updates.">
-        Learn more about maintaining Chrome updates
-      </message>
-      <message name="IDS_UPDATER_INACTIVE_VERSIONS_LABEL" desc="A label for a list of inactive versions of the Chrome Updater. Multiple Chrome Updater versions may be present on a users machine but only one may be active at a time.">
-        Inactive Versions:
-      </message>
-      <message name="IDS_UPDATER_INSTALL_PATH_LABEL" desc="A label for a filesystem path indicating where the Chrome Updater is installed on a user's system.">
-        Install Path:
-      </message>
-      <message name="IDS_UPDATER_INSTALL_SUMMARY" desc="Summary of an event in which software was installed, including the version.">
-        Installed version <ph name="VERSION">$1<ex>1.2.3.4</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_INSTALLED_APPS_TITLE" desc="Title for a section of the chrome://updater page which displays a table of applications known to the updater on the user's system.">
-        Installed Applications
-      </message>
-      <message name="IDS_UPDATER_INTERNAL" desc="Label used to indicate that a logged Chrome Updater event pertains to the updater itself and not an app managed by the updater (e.g. Google Chrome).">
-        Internal
-      </message>
-      <message name="IDS_UPDATER_LAST_CHECKED_LABEL" desc="A label for a timestamp indicating the last time the Chrome Updater checked for an update.">
-        Last Update Check:
-      </message>
-      <message name="IDS_UPDATER_LAST_STARTED_LABEL" desc="A label for a timestamp indicating the last time the Chrome Updater performed its periodic tasks.">
-        Last Periodic Task Run:
-      </message>
-      <message name="IDS_UPDATER_LEARN_MORE" desc="Label for a button that opens a help center article.">
-        Learn More
-      </message>
-      <message name="IDS_UPDATER_LOAD_HISTORY_FILE" desc="Label for the button that allows users to upload one or more external updater history files for display.">
-        Load History Files
-      </message>
-      <message name="IDS_UPDATER_LOAD_HISTORY_FILE_ERROR" desc="Error message displayed when one or more uploaded history files could not be parsed or processed.">
-        Failed to load history. Ensure files contain valid updater logs.
-      </message>
-      <message name="IDS_UPDATER_NO_APPS_FOUND" desc="A message indicating that Chrome's updater is not managing any applications on the user's system.">
-        No applications are installed.
-      </message>
-      <message name="IDS_UPDATER_NO_POLICIES" desc="A message indicating that no enterprise policies are in effect for the Chrome Updater or any of its managed applications.">
-        No policies are in effect.
-      </message>
-      <message name="IDS_UPDATER_NO_UPDATER_FOUND" desc="A message indicating that Chrome's updater does not appear to be installed on the user's machine.">
-        No updater installations could be found.
-      </message>
-      <message name="IDS_UPDATER_NEVER" desc="Text indicating that that an action has never happened. For instance, this is used in place of a timestamp to indicate that an instance of the Chrome Updater has never checked for any updates.">
-        Never
-      </message>
-      <message name="IDS_UPDATER_NEXT_VERSION" desc="Label indicating the version of a software installation that the Chrome Updater tried to update to.">
-        Next version: <ph name="VERSION">$1<ex>1.2.3.4</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_NO_UPDATE" desc="Summary of an update event where the server indicated that no update was available. The text should indicate that the service was successfully able to check for an update. Not being offered an update is a normal occurance, the text should not suggest that any sort of error occured.">
-        Update check completed successfully. No update was available
-      </message>
-      <message name="IDS_UPDATER_OMAHA_REQUEST" desc="Label for a collapsible section displaying or chip indicating the presence of Omaha protocol request data in JSON format.">
-        Omaha Request
-      </message>
-      <message name="IDS_UPDATER_OMAHA_RESPONSE" desc="Label for a collapsible section displaying the Omaha protocol request data in JSON format.">
-        Omaha Response
-      </message>
-      <message name="IDS_UPDATER_OTHER" desc="Header string for a section of miscellaneous options in a filter menu.">
-        Other
-      </message>
-      <message name="IDS_UPDATER_OUTCOME" desc="Summary of an event with a specific outcome.">
-        Operation completed with outcome: <ph name="OUTCOME">$1<ex>DISK_FULL</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_OUTCOME_UNKNOWN" desc="Summary of an event carried out by the Chrome Updater where the outcome is unknown.">
-        Operation completed with unknown outcome
-      </message>
-      <message name="IDS_UPDATER_PAGE_TITLE" desc="Title of the chrome://updater page, which displays information about the state and history of the Chrome updater installation on the users machine.">
-        Updater
-      </message>
-      <message name="IDS_UPDATER_PARSE_ERROR_EVENTS" desc="Message indicating that one or more events could not be parsed and are hidden from the Chrome Updater event log.">
-        {NUM_EVENTS, plural, =1 {1 event could not be parsed and is not shown} other {# events could not be parsed and are not shown}}
-      </message>
-      <message name="IDS_UPDATER_PERSISTED_DATA_SUMMARY" desc="Summary of an event indicating how many apps are registered.">
-        <ph name="APP_COUNT">$1<ex>5</ex></ph> apps registered
-      </message>
-      <message name="IDS_UPDATER_POLICY_CONFLICT_WARNING" desc="Tooltip for a warning icon in the enterprise policy table indicating that a policy has been configured differently from multiple sources.">
-        Policy configured with conflicting values from multiple sources.
-      </message>
-      <message name="IDS_UPDATER_POLICY_IGNORED" desc="Label for a value of an enterprise policy that is being ignored because another source has higher priority.">
-        Ignored:
-      </message>
-      <message name="IDS_UPDATER_POLICY_NAME" desc="Title of a column in the enterprise policy table which displays the name of the policy.">
-        Policy Name
-      </message>
-      <message name="IDS_UPDATER_POLICY_OK" desc="Tooltip for a checkmark icon in the enterprise policy table indicating that a policy has been configured.">
-        Policy configured.
-      </message>
-      <message name="IDS_UPDATER_POLICY_SOURCE" desc="Title of a column in the enterprise policy table which displays the source of the policy (e.g. 'Platform', 'Cloud').">
-        Source
-      </message>
-      <message name="IDS_UPDATER_POLICY_STATUS" desc="Title of a column in the enterprise policy table which displays the status of the policy.">
-        Status
-      </message>
-      <message name="IDS_UPDATER_POLICY_VALUE" desc="Title of a column in the enterprise policy table which displays the value of the policy.">
-        Policy Value
-      </message>
-      <message name="IDS_UPDATER_PROCESS_SUMMARY" desc="Summary of an event that involved executing a command on the system, including the numeric exit code.">
-        Process exited with code <ph name="EXIT_CODE">$1<ex>0</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_QUALIFICATION_FAILED" desc="Summary of an event in which the Chrome Updater's self-check failed, indicating that the program is not working as intended and should not manage updates for Chrome.">
-        Self test failed
-      </message>
-      <message name="IDS_UPDATER_QUALIFICATION_SUCCEEDED" desc="Summary of an event in which the Chrome Updater's self-check succeeded, indicating that the program is working as intended and should manage updates for Chrome">
-        Self test succeeded
-      </message>
-      <message name="IDS_UPDATER_QUERY_FAILED" desc="An error message indicating that Chrome's updater's state could not be queried.">
-        Failed to query the updater state.
-      </message>
-      <message name="IDS_UPDATER_REMOVE_FILTER" desc="Accessibility label for the button that removes a specific filter chip.">
-        Remove filter
-      </message>
-      <message name="IDS_UPDATER_RETURN_TO_LOCAL" desc="Label for the button that returns the page to displaying data from the user's updater installation after viewing the data contained in one or more history files.">
-        View Local Data
-      </message>
-      <message name="IDS_UPDATER_SCOPE" desc="Label for a filter category allowing the user to filter Chrome Updater logs by the scope of the updater. Chrome Updater may be scoped per-user or per-system.">
-        Updater Scope
-      </message>
-      <message name="IDS_UPDATER_SCOPE_SYSTEM" desc="Tooltip explaining that an event belongs to a per-system installation of the updater as opposed to a per-user installation.">
-        Per-system updater
-      </message>
-      <message name="IDS_UPDATER_SCOPE_USER" desc="Tooltip explaining that an event belongs to a per-user installation of the updater as opposed to a per-system installation.">
-        Per-user updater
-      </message>
-      <message name="IDS_UPDATER_START_DATE" desc="Label for the start date input field.">
-        Start Date:
-      </message>
-      <message name="IDS_UPDATER_STATE_TITLE" desc="Title for a section of the chrome://updater page which displays information about the current state of the instances of Chrome's updater on the user's system.">
-        Status
-      </message>
-      <message name="IDS_UPDATER_UNDATED_EVENTS" desc="Message indicating that the timestamp of one or more events was not able to determined. Events without timestamps can't be displayed in the Chrome Updater event log.">
-        {NUM_EVENTS, plural, =1 {1 event could not be dated and is not shown} other {# events could not be dated and are not shown}}
-      </message>
-      <message name="IDS_UPDATER_UNINSTALL_SUMMARY" desc="Summary of an uninstall event, including version and reason.">
-        Uninstalled version <ph name="VERSION">$1<ex>1.2.3.4</ex></ph>, reason: <ph name="REASON">$2<ex>NO_APPS_REMAINING</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_UPDATED_TO" desc="Summary of an update event that succeeded, including the new version.">
-        Updated to version <ph name="VERSION">$1<ex>1.2.3.4</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_UPDATER_POLICIES" desc="Header for a section of the enterprise policy table detailing the policies in effect for the Chrome Updater itself.">
-        Updater policies
-      </message>
-      <message name="IDS_UPDATER_UPDATER_VERSION" desc="Label indicating the version of the updater itself.">
-        Updater version: <ph name="VERSION">$1<ex>1.2.3.4</ex></ph>
-      </message>
-      <message name="IDS_UPDATER_VERSION_COLUMN" desc="Title of the column in a table presenting the list of applications installed and managed by Chrome's updater.">
-        Version
-      </message>
-      <message name="IDS_UPDATER_VERSION_LABEL" desc="A label for the version of the updater.">
-        Version:
-      </message>
-      <message name="IDS_UPDATER_VIEWING_HISTORY_FILES" desc="Banner text indicating that the page is currently displaying data from an uploaded history file rather than the local machine.">
-        {NUM_EVENTS, plural, =1 {Viewing history from 1 file} other {Viewing history from # files}}
-      </message>
-      <message name="IDS_UPDATER_UPDATE_ERROR" desc="Summary of an update event that failed.">
-        Update operation failed
-      </message>
-      <message name="IDS_UPDATER_UPDATE_OUTCOME" desc="Label for a filter category allowing the user to filter logs by the outcome of the update attempt.">
-        Update Outcome
-      </message>
-      <message name="IDS_UPDATER_UPDATE_OUTCOME_NO_UPDATE" desc="Label for the outcome of an update attempt in which no update was avaialble.">
-        No Update
-      </message>
-      <message name="IDS_UPDATER_UPDATE_OUTCOME_UPDATED" desc="Label for the outcome of an update attempt in which an update was successfully applied.">
-        Updated
-      </message>
-      <message name="IDS_UPDATER_UPDATE_OUTCOME_UPDATE_ERROR" desc="Label for the outcome of an update attempt in which the update could not complete because of an error.">
-        Update Error
-      </message>
-      <message name="IDS_UPDATER_VIEW_ALL_CHROME_POLICIES" desc="Label for a button that opens the chrome://policy page.">
-        View all Chrome Policies
-      </message>
-      <message name="IDS_UPDATER_VIEW_RAW_DETAILS" desc="Title of the button to display the contents of a Chrome Updater log in JSON format">
-        Source
-      </message>
-    </if>
     <!-- chrome://feedback/report-unsafe-site -->
-    <message name="IDS_REPORT_UNSAFE_SITE_DIALOG_INCLUDE_SCREENSHOT_CHECKBOX_LABEL" desc="Label for checkbox to include screenshot in report unsafe-site-report sent to Google">
-      Include screenshot
-    </message>
-    <message name="IDS_REPORT_UNSAFE_SITE_DIALOG_SEND_BUTTON_LABEL" desc="Dialog button label to send unsafe-site-report to Google">
-      Send
-    </message>
-    <message name="IDS_REPORT_UNSAFE_SITE_DIALOG_URL_LABEL" desc="Label which denotes URL of the unsafe-site in report-unsafe-site dialog">
-      URL
-    </message>
-    <message name="IDS_REPORT_UNSAFE_SITE_DIALOG_SENDING_BUTTON_LABEL" desc="Dialog button label while unsafe-site-report is sending to Google">
-      Sending...
-    </message>
-    <message name="IDS_REPORT_UNSAFE_SITE_CONFIRMATION_TOAST" desc="Message confirmation after unsafe-site-report sends to Google">
-      Report sent
-    </message>
-    <message name="IDS_REPORT_UNSAFE_SITE_A11Y_IMAGE_TEXT" desc="Aria label for the screenshot image of the site to be reported to Google.">
-      Screenshot
-    </message>
-
 
     <!-- Chrome finds Notifications -->
     <message name="IDS_CHROME_FINDS_NOTIFICATIONS_HELPFUL_BUTTON_TEXT" desc="Text for the helpful button found on Chrome finds notifications.">

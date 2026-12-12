@@ -45,52 +45,9 @@ source_set("status_icons") {
       deps += [ "//content/public/browser" ]
     }
   }
-
-  if (is_chromeos) {
-    sources += [
-      "status_icon_chromeos.cc",
-      "status_icon_chromeos.h",
-      "status_tray_chromeos.cc",
-      "status_tray_chromeos.h",
-    ]
-    public_deps += [
-      "//chrome/browser/status_icons",
-      "//ui/display",
-      "//ui/gfx",
-    ]
-    deps += [
-      "//ash",
-      "//ash/constants",
-      "//base",
-    ]
-  }
-
-  if (is_win) {
-    sources = [
-      "status_icon_win.cc",
-      "status_icon_win.h",
-      "status_tray_state_changer_win.cc",
-      "status_tray_state_changer_win.h",
-      "status_tray_win.cc",
-      "status_tray_win.h",
-    ]
-    public_deps += [
-      "//base",
-      "//chrome/browser/status_icons",
-    ]
-    deps += [
-      "//chrome/browser/lifetime",
-      "//chrome/common:non_code_constants",
-      "//skia",
-      "//ui/display",
-      "//ui/gfx",
-      "//ui/message_center/public/cpp",
-      "//ui/views",
-    ]
-  }
 }
 
-if (is_win || use_dbus) {
+if (use_dbus) {
   source_set("unit_tests") {
     testonly = true
     sources = []
@@ -102,29 +59,9 @@ if (is_win || use_dbus) {
       "//ui/views:test_support",
     ]
 
-    if (is_win) {
-      sources += [ "status_tray_win_unittest.cc" ]
-    }
-
     if (use_dbus) {
       sources += [ "status_icon_linux_dbus_unittest.cc" ]
       deps += [ "//dbus:test_support" ]
     }
-  }
-}
-
-if (is_win) {
-  source_set("interactive_ui_tests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "status_tray_state_changer_interactive_uitest_win.cc" ]
-    deps = [
-      ":status_icons",
-      "//base",
-      "//chrome/browser/status_icons",
-      "//skia",
-      "//testing/gtest",
-      "//ui/gfx",
-    ]
   }
 }

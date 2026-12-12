@@ -44,17 +44,6 @@
 #include "ui/gfx/image/image_skia.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "ui/base/dragdrop/os_exchange_data_provider_win.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "base/pickle.h"
-#include "ui/base/clipboard/clipboard_format_type.h"
-#include "ui/base/clipboard/custom_data_helper.h"
-#include "ui/base/dragdrop/os_exchange_data_provider_non_backed.h"
-#endif
-
 #if BUILDFLAG(IS_LINUX) && BUILDFLAG(SUPPORTS_OZONE_X11)
 #include "ui/base/x/selection_utils.h"
 #include "ui/base/x/x11_os_exchange_data_provider.h"
@@ -137,36 +126,6 @@ class TestDragDropClient : public aura::client::DragDropClient {
   gfx::Point last_screen_location_;
   std::optional<ui::mojom::DragEventSource> last_source_;
 };
-
-#if BUILDFLAG(IS_WIN)
-// An OSExchangeDataProvider that exposes virtual files but lets the test
-// control when the temp-file retrieval callback is invoked.
-class DeferredVirtualFileProvider : public ui::OSExchangeDataProviderWin {
- public:
-  using TempFilesCallback = base::OnceCallback<void(
-      const std::vector<std::pair<base::FilePath, base::FilePath>>&)>;
-
-  bool HasVirtualFilenames() const override { return true; }
-
-  std::optional<std::vector<ui::FileInfo>> GetVirtualFilenames()
-      const override {
-    return std::vector<ui::FileInfo>{
-        {base::FilePath(FILE_PATH_LITERAL("temp.tmp")),
-         base::FilePath(FILE_PATH_LITERAL("file.txt"))}};
-  }
-
-  void GetVirtualFilesAsTempFiles(TempFilesCallback callback) const override {
-    pending_callback_ = std::move(callback);
-  }
-
-  TempFilesCallback TakePendingCallback() {
-    return std::move(pending_callback_);
-  }
-
- private:
-  mutable TempFilesCallback pending_callback_;
-};
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace
 
@@ -300,7 +259,7 @@ TEST_F(WebContentsViewAuraTest, WebContentsDestroyedDuringClick) {
                              ui::EF_LEFT_MOUSE_BUTTON, 0);
   ui::EventHandler* event_handler = GetView();
   event_handler->OnMouseEvent(&mouse_event);
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // The web-content is not activated during mouse-press on Linux.
   // See comment in WebContentsViewAura::OnMouseEvent() for more details.
   EXPECT_NE(web_contents(), nullptr);
@@ -317,17 +276,10 @@ TEST_F(WebContentsViewAuraTest, OccludeView) {
 
 // TODO(crbug.com/40190725): Enable these tests on Fuchsia when
 // OSExchangeDataProviderFactory::CreateProvider is implemented.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_DragDropFiles DISABLED_DragDropFiles
-#define MAYBE_DragDropFilesOriginateFromRenderer \
-  DISABLED_DragDropFilesOriginateFromRenderer
-#define MAYBE_DragDropImageFromRenderer DISABLED_DragDropImageFromRenderer
-#else
 #define MAYBE_DragDropFiles DragDropFiles
 #define MAYBE_DragDropFilesOriginateFromRenderer \
   DragDropFilesOriginateFromRenderer
 #define MAYBE_DragDropImageFromRenderer DragDropImageFromRenderer
-#endif
 
 TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFiles) {
   WebContentsViewAura* view = GetView();
@@ -336,24 +288,11 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFiles) {
   const std::u16string string_data = u"Some string data";
   data->SetString(string_data);
 
-#if BUILDFLAG(IS_WIN)
-  const std::vector<ui::FileInfo> test_file_infos = {
-      {base::FilePath(FILE_PATH_LITERAL("C:\\tmp\\test_file1")),
-       base::FilePath()},
-      {base::FilePath(FILE_PATH_LITERAL("C:\\tmp\\test_file2")),
-       base::FilePath()},
-      {
-          base::FilePath(FILE_PATH_LITERAL("C:\\tmp\\test_file3")),
-          base::FilePath(),
-      },
-  };
-#else
   const std::vector<ui::FileInfo> test_file_infos = {
       {base::FilePath(FILE_PATH_LITERAL("/tmp/test_file1")), base::FilePath()},
       {base::FilePath(FILE_PATH_LITERAL("/tmp/test_file2")), base::FilePath()},
       {base::FilePath(FILE_PATH_LITERAL("/tmp/test_file3")), base::FilePath()},
   };
-#endif
   data->SetFilenames(test_file_infos);
   data->SetFileContents(base::FilePath(FILE_PATH_LITERAL("ignored")),
                         base::byte_span_from_cstring("ignored"));
@@ -366,7 +305,7 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFiles) {
   view->OnDragEntered(event);
   ASSERT_NE(nullptr, view->current_drag_data_);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // By design, Linux implementations return an empty string if file data
   // is also present.
   EXPECT_TRUE(!view->current_drag_data_->text ||
@@ -406,7 +345,7 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFiles) {
 
   CheckDropData(view);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // By design, Linux implementations returns an empty string if file data
   // is also present.
   EXPECT_TRUE(!drop_complete_data_->drop_data.text ||
@@ -431,24 +370,11 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFilesOriginateFromRenderer) {
   const std::u16string string_data = u"Some string data";
   data->SetString(string_data);
 
-#if BUILDFLAG(IS_WIN)
-  const std::vector<ui::FileInfo> test_file_infos = {
-      {base::FilePath(FILE_PATH_LITERAL("C:\\tmp\\test_file1")),
-       base::FilePath()},
-      {base::FilePath(FILE_PATH_LITERAL("C:\\tmp\\test_file2")),
-       base::FilePath()},
-      {
-          base::FilePath(FILE_PATH_LITERAL("C:\\tmp\\test_file3")),
-          base::FilePath(),
-      },
-  };
-#else
   const std::vector<ui::FileInfo> test_file_infos = {
       {base::FilePath(FILE_PATH_LITERAL("/tmp/test_file1")), base::FilePath()},
       {base::FilePath(FILE_PATH_LITERAL("/tmp/test_file2")), base::FilePath()},
       {base::FilePath(FILE_PATH_LITERAL("/tmp/test_file3")), base::FilePath()},
   };
-#endif
   data->SetFilenames(test_file_infos);
 
   // Simulate the drag originating in the renderer process, in which case
@@ -464,7 +390,7 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFilesOriginateFromRenderer) {
   view->OnDragEntered(event);
   ASSERT_NE(nullptr, view->current_drag_data_);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // By design, Linux implementations return an empty string if file data
   // is also present.
   EXPECT_TRUE(!view->current_drag_data_->text ||
@@ -473,11 +399,7 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFilesOriginateFromRenderer) {
   EXPECT_EQ(string_data, view->current_drag_data_->text);
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-  ASSERT_FALSE(view->current_drag_data_->filenames.empty());
-#else
   ASSERT_TRUE(view->current_drag_data_->filenames.empty());
-#endif
 
   // Simulate drop.
   auto callback = base::BindOnce(&WebContentsViewAuraTest::OnDropComplete,
@@ -496,7 +418,7 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFilesOriginateFromRenderer) {
 
   CheckDropData(view);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // By design, Linux implementations returns an empty string if file data is
   // also present.
   EXPECT_TRUE(!drop_complete_data_->drop_data.text ||
@@ -505,13 +427,7 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropFilesOriginateFromRenderer) {
   EXPECT_EQ(string_data, drop_complete_data_->drop_data.text);
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // CHROMEOS never filters out files from a drop, even if the drag
-  // originated from a renderer, because otherwise, it breaks the Files app.
-  ASSERT_FALSE(drop_complete_data_->drop_data.filenames.empty());
-#else
   ASSERT_TRUE(drop_complete_data_->drop_data.filenames.empty());
-#endif
 }
 
 TEST_F(WebContentsViewAuraTest, MAYBE_DragDropImageFromRenderer) {
@@ -601,455 +517,6 @@ TEST_F(WebContentsViewAuraTest, MAYBE_DragDropImageFromRenderer) {
   EXPECT_EQ("",
             drop_complete_data_->drop_data.file_contents_content_disposition);
 }
-
-#if BUILDFLAG(IS_WIN)
-
-TEST_F(WebContentsViewAuraTest, DragDropVirtualFiles) {
-  WebContentsViewAura* view = GetView();
-  auto data = std::make_unique<ui::OSExchangeData>();
-
-  const std::u16string string_data = u"Some string data";
-  data->SetString(string_data);
-
-  const std::vector<std::pair<base::FilePath, base::span<const uint8_t>>>
-      test_filenames_and_contents = {
-          {base::FilePath(FILE_PATH_LITERAL("filename.txt")),
-           base::byte_span_from_cstring("just some data")},
-          {base::FilePath(FILE_PATH_LITERAL("another filename.txt")),
-           base::byte_span_from_cstring("just some data\0with\0nulls")},
-          {base::FilePath(FILE_PATH_LITERAL("and another filename.txt")),
-           base::byte_span_from_cstring("just some more data")},
-      };
-
-  // Simulate windows explorer behavior for files from zip
-  data->provider().SetVirtualFileContentsForTesting(
-      test_filenames_and_contents, TYMED_ISTREAM,
-      /*show_cfhdrop_without_data=*/true);
-  ui::DropTargetEvent event(*data.get(), kClientPt, kScreenPt,
-                            ui::DragDropTypes::DRAG_COPY);
-
-  // Simulate drag enter.
-  EXPECT_EQ(nullptr, view->current_drag_data_);
-  view->OnDragEntered(event);
-  ASSERT_NE(nullptr, view->current_drag_data_);
-
-  EXPECT_EQ(string_data, view->current_drag_data_->text);
-
-  const base::FilePath path_placeholder(FILE_PATH_LITERAL("temp.tmp"));
-  std::vector<ui::FileInfo> retrieved_file_infos =
-      view->current_drag_data_->filenames;
-  ASSERT_EQ(test_filenames_and_contents.size(), retrieved_file_infos.size());
-  for (size_t i = 0; i < retrieved_file_infos.size(); i++) {
-    EXPECT_EQ(test_filenames_and_contents[i].first,
-              retrieved_file_infos[i].display_name);
-    EXPECT_EQ(path_placeholder, retrieved_file_infos[i].path);
-  }
-
-  // Simulate drop (completes asynchronously since virtual file data is
-  // present).
-  auto callback = base::BindOnce(&WebContentsViewAuraTest::OnDropComplete,
-                                 base::Unretained(this));
-  view->RegisterDropCallbackForTesting(std::move(callback));
-
-  base::RunLoop run_loop;
-  async_drop_closure_ = run_loop.QuitClosure();
-
-  auto drop_cb = view->GetDropCallback(event);
-  ASSERT_TRUE(drop_cb);
-  ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
-  std::move(drop_cb).Run(std::move(data), output_drag_op,
-                         /*drag_image_layer_owner=*/nullptr);
-  run_loop.Run();
-
-  CheckDropData(view);
-
-  EXPECT_EQ(string_data, drop_complete_data_->drop_data.text);
-
-  base::FilePath temp_dir;
-  EXPECT_TRUE(base::GetTempDir(&temp_dir));
-
-  retrieved_file_infos = drop_complete_data_->drop_data.filenames;
-  ASSERT_EQ(test_filenames_and_contents.size(), retrieved_file_infos.size());
-  for (size_t i = 0; i < retrieved_file_infos.size(); i++) {
-    EXPECT_EQ(test_filenames_and_contents[i].first,
-              retrieved_file_infos[i].display_name);
-    // Check if the temp files that back the virtual files are actually created
-    // in the temp directory. Need to compare long file paths here because
-    // GetTempDir can return a short ("8.3") path if the test is run
-    // under a username that is too long.
-    EXPECT_EQ(base::MakeLongFilePath(temp_dir),
-              base::MakeLongFilePath(retrieved_file_infos[i].path.DirName()));
-    EXPECT_EQ(test_filenames_and_contents[i].first.Extension(),
-              retrieved_file_infos[i].path.Extension());
-    std::optional<std::vector<uint8_t>> read_contents =
-        ReadFileToBytes(retrieved_file_infos[i].path);
-    ASSERT_TRUE(read_contents.has_value());
-    EXPECT_EQ(test_filenames_and_contents[i].second, read_contents.value());
-  }
-}
-
-// Ensures that when two virtual file drops overlap, navigations during the
-// first drop's extraction are correctly respected and disallow the drop.
-// This is a regression test for https://crbug.com/503720291.
-TEST_F(WebContentsViewAuraTest,
-       DragDropVirtualFilesNavigationObservedAcrossOverlappingDrops) {
-  WebContentsViewAura* view = GetView();
-
-  // First virtual file drop.
-  auto first_provider = std::make_unique<DeferredVirtualFileProvider>();
-  DeferredVirtualFileProvider* first_provider_ptr = first_provider.get();
-  auto first_data =
-      std::make_unique<ui::OSExchangeData>(std::move(first_provider));
-  ui::DropTargetEvent first_event(*first_data.get(), kClientPt, kScreenPt,
-                                  ui::DragDropTypes::DRAG_COPY);
-  view->OnDragEntered(first_event);
-  ASSERT_NE(nullptr, view->current_drag_data_);
-
-  std::optional<bool> first_drop_allowed;
-  view->RegisterDropCallbackForTesting(base::BindLambdaForTesting(
-      [&](RenderWidgetHostImpl*, const DropData&, const gfx::PointF&,
-          const gfx::PointF&, int,
-          bool drop_allowed) { first_drop_allowed = drop_allowed; }));
-
-  ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
-  auto first_drop_cb = view->GetDropCallback(first_event);
-  ASSERT_TRUE(first_drop_cb);
-  std::move(first_drop_cb)
-      .Run(std::move(first_data), output_drag_op,
-           /*drag_image_layer_owner=*/nullptr);
-  DeferredVirtualFileProvider::TempFilesCallback first_temp_files_cb =
-      first_provider_ptr->TakePendingCallback();
-  ASSERT_TRUE(first_temp_files_cb);
-
-  // A navigation completes while the first drop's temp-file retrieval is
-  // pending.
-  NavigateAndCommit(GURL("https://b.test/"));
-
-  // A second virtual file drag enters and is dropped while the first drop's
-  // temp-file retrieval is still pending.
-  auto second_provider = std::make_unique<DeferredVirtualFileProvider>();
-  DeferredVirtualFileProvider* second_provider_ptr = second_provider.get();
-  auto second_data =
-      std::make_unique<ui::OSExchangeData>(std::move(second_provider));
-  ui::DropTargetEvent second_event(*second_data.get(), kClientPt, kScreenPt,
-                                   ui::DragDropTypes::DRAG_COPY);
-  view->OnDragEntered(second_event);
-  ASSERT_NE(nullptr, view->current_drag_data_);
-
-  auto second_drop_cb = view->GetDropCallback(second_event);
-  ASSERT_TRUE(second_drop_cb);
-  std::move(second_drop_cb)
-      .Run(std::move(second_data), output_drag_op,
-           /*drag_image_layer_owner=*/nullptr);
-  DeferredVirtualFileProvider::TempFilesCallback second_temp_files_cb =
-      second_provider_ptr->TakePendingCallback();
-  ASSERT_TRUE(second_temp_files_cb);
-
-  // Temp-file retrieval for the first drop completes.
-  std::move(first_temp_files_cb)
-      .Run({{base::FilePath(FILE_PATH_LITERAL("first.tmp")),
-             base::FilePath(FILE_PATH_LITERAL("file.txt"))}});
-
-  // The first drop must be disallowed because the page navigated after that
-  // drop was initiated, regardless of any later drag activity.
-  ASSERT_TRUE(first_drop_allowed.has_value());
-  EXPECT_FALSE(first_drop_allowed.value());
-}
-
-TEST_F(WebContentsViewAuraTest, DragDropVirtualFiles_DestroyDuringExtraction) {
-  WebContentsViewAura* view = GetView();
-
-  // First virtual file drop.
-  auto provider = std::make_unique<DeferredVirtualFileProvider>();
-  DeferredVirtualFileProvider* provider_ptr = provider.get();
-  auto data = std::make_unique<ui::OSExchangeData>(std::move(provider));
-  ui::DropTargetEvent event(*data.get(), kClientPt, kScreenPt,
-                            ui::DragDropTypes::DRAG_COPY);
-  view->OnDragEntered(event);
-
-  auto drop_cb = view->GetDropCallback(event);
-  ASSERT_TRUE(drop_cb);
-  ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
-  std::move(drop_cb).Run(std::move(data), output_drag_op,
-                         /*drag_image_layer_owner=*/nullptr);
-  DeferredVirtualFileProvider::TempFilesCallback temp_files_cb =
-      provider_ptr->TakePendingCallback();
-  ASSERT_TRUE(temp_files_cb);
-
-  // Destroy WebContents (and thus WebContentsViewAura) while extraction is
-  // pending.
-  DeleteContents();
-
-  // Now run the callback. It should not crash.
-  std::move(temp_files_cb)
-      .Run({{base::FilePath(FILE_PATH_LITERAL("first.tmp")),
-             base::FilePath(FILE_PATH_LITERAL("file.txt"))}});
-}
-
-TEST_F(WebContentsViewAuraTest, DragDropVirtualFiles_UnrelatedNavigation) {
-  WebContentsViewAura* view = GetView();
-
-  NavigateAndCommit(GURL("https://a.test/"));
-
-  // First virtual file drop.
-  auto provider = std::make_unique<DeferredVirtualFileProvider>();
-  DeferredVirtualFileProvider* provider_ptr = provider.get();
-  auto data = std::make_unique<ui::OSExchangeData>(std::move(provider));
-  ui::DropTargetEvent event(*data.get(), kClientPt, kScreenPt,
-                            ui::DragDropTypes::DRAG_COPY);
-  view->OnDragEntered(event);
-
-  std::optional<bool> drop_allowed;
-  view->RegisterDropCallbackForTesting(base::BindLambdaForTesting(
-      [&](RenderWidgetHostImpl*, const DropData&, const gfx::PointF&,
-          const gfx::PointF&, int, bool allowed) { drop_allowed = allowed; }));
-
-  auto drop_cb = view->GetDropCallback(event);
-  ASSERT_TRUE(drop_cb);
-  ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
-  std::move(drop_cb).Run(std::move(data), output_drag_op,
-                         /*drag_image_layer_owner=*/nullptr);
-  DeferredVirtualFileProvider::TempFilesCallback temp_files_cb =
-      provider_ptr->TakePendingCallback();
-  ASSERT_TRUE(temp_files_cb);
-
-  // Create and navigate an unrelated WebContents.
-  std::unique_ptr<WebContents> unrelated_contents = CreateTestWebContents();
-  content::NavigationSimulator::NavigateAndCommitFromBrowser(
-      unrelated_contents.get(), GURL("https://unrelated.test/"));
-
-  // Temp-file retrieval for the drop completes.
-  std::move(temp_files_cb)
-      .Run({{base::FilePath(FILE_PATH_LITERAL("first.tmp")),
-             base::FilePath(FILE_PATH_LITERAL("file.txt"))}});
-
-  // The drop should still be allowed because the navigation was in an unrelated
-  // WebContents.
-  ASSERT_TRUE(drop_allowed.has_value());
-  EXPECT_TRUE(drop_allowed.value());
-}
-
-TEST_F(WebContentsViewAuraTest, DragDropVirtualFilesOriginateFromRenderer) {
-  WebContentsViewAura* view = GetView();
-  auto data = std::make_unique<ui::OSExchangeData>();
-
-  const std::u16string string_data = u"Some string data";
-  data->SetString(string_data);
-
-  const std::vector<std::pair<base::FilePath, base::span<const uint8_t>>>
-      test_filenames_and_contents = {
-          {base::FilePath(FILE_PATH_LITERAL("filename.txt")),
-           base::byte_span_from_cstring("just some data")},
-          {base::FilePath(FILE_PATH_LITERAL("another filename.txt")),
-           base::byte_span_from_cstring("just some data\0with\0nulls")},
-          {base::FilePath(FILE_PATH_LITERAL("and another filename.txt")),
-           base::byte_span_from_cstring("just some more data")},
-      };
-
-  data->provider().SetVirtualFileContentsForTesting(test_filenames_and_contents,
-                                                    TYMED_ISTREAM);
-
-  // Simulate the drag originating in the renderer process, in which case
-  // any file data should be filtered out (anchor drag scenario).
-  data->MarkRendererTaintedFromOrigin(url::Origin());
-
-  ui::DropTargetEvent event(*data.get(), kClientPt, kScreenPt,
-                            ui::DragDropTypes::DRAG_COPY);
-
-  // Simulate drag enter.
-  EXPECT_EQ(nullptr, view->current_drag_data_);
-  view->OnDragEntered(event);
-  ASSERT_NE(nullptr, view->current_drag_data_);
-
-  EXPECT_EQ(string_data, view->current_drag_data_->text);
-
-  ASSERT_TRUE(view->current_drag_data_->filenames.empty());
-
-  // Simulate drop (completes asynchronously since virtual file data is
-  // present).
-  auto callback = base::BindOnce(&WebContentsViewAuraTest::OnDropComplete,
-                                 base::Unretained(this));
-  view->RegisterDropCallbackForTesting(std::move(callback));
-
-  base::RunLoop run_loop;
-  async_drop_closure_ = run_loop.QuitClosure();
-
-  auto drop_cb = view->GetDropCallback(event);
-  ASSERT_TRUE(drop_cb);
-  ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
-  std::move(drop_cb).Run(std::move(data), output_drag_op,
-                         /*drag_image_layer_owner=*/nullptr);
-  run_loop.Run();
-
-  CheckDropData(view);
-
-  EXPECT_EQ(string_data, drop_complete_data_->drop_data.text);
-
-  ASSERT_TRUE(drop_complete_data_->drop_data.filenames.empty());
-}
-
-TEST_F(WebContentsViewAuraTest, DragDropUrlData) {
-  WebContentsViewAura* view = GetView();
-  auto data = std::make_unique<ui::OSExchangeData>();
-  data->MarkRendererTaintedFromOrigin(url::Origin());
-
-  const std::string url_spec = "https://www.wikipedia.org/";
-  const GURL url(url_spec);
-  const std::u16string url_title = u"Wikipedia";
-  data->SetURL(url, url_title);
-
-  // SetUrl should also add a virtual .url (internet shortcut) file.
-  std::optional<std::vector<ui::FileInfo>> file_infos =
-      data->GetVirtualFilenames();
-  ASSERT_TRUE(file_infos.has_value());
-  ASSERT_EQ(1ULL, file_infos.value().size());
-  EXPECT_EQ(base::FilePath(base::UTF16ToWide(url_title) + L".download"),
-            file_infos.value()[0].display_name);
-
-  ui::DropTargetEvent event(*data.get(), kClientPt, kScreenPt,
-                            ui::DragDropTypes::DRAG_COPY);
-
-  // Simulate drag enter.
-  EXPECT_EQ(nullptr, view->current_drag_data_);
-  view->OnDragEntered(event);
-  ASSERT_NE(nullptr, view->current_drag_data_);
-
-  EXPECT_EQ(url_spec, view->current_drag_data_->url_infos.front().url);
-  EXPECT_EQ(url_title, view->current_drag_data_->url_infos.front().title);
-
-  // Virtual files should not have been retrieved if url data present.
-  EXPECT_TRUE(view->current_drag_data_->filenames.empty());
-  // Shortcut *.url file contents created by SetURL() should be ignored
-  // (https://crbug.com/1274395).
-  EXPECT_TRUE(view->current_drag_data_->file_contents_source_url.is_empty());
-  EXPECT_TRUE(view->current_drag_data_->file_contents.empty());
-
-  // Simulate drop (completes asynchronously since virtual file data is
-  // present).
-  auto callback = base::BindOnce(&WebContentsViewAuraTest::OnDropComplete,
-                                 base::Unretained(this));
-  view->RegisterDropCallbackForTesting(std::move(callback));
-
-  base::RunLoop run_loop;
-  async_drop_closure_ = run_loop.QuitClosure();
-
-  auto drop_cb = view->GetDropCallback(event);
-  ASSERT_TRUE(drop_cb);
-  ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
-  std::move(drop_cb).Run(std::move(data), output_drag_op,
-                         /*drag_image_layer_owner=*/nullptr);
-  run_loop.Run();
-
-  CheckDropData(view);
-
-  EXPECT_EQ(url_spec, drop_complete_data_->drop_data.url_infos.front().url);
-  EXPECT_EQ(url_title, drop_complete_data_->drop_data.url_infos.front().title);
-
-  // Virtual files should not have been retrieved if url data present.
-  EXPECT_TRUE(drop_complete_data_->drop_data.filenames.empty());
-  EXPECT_TRUE(
-      drop_complete_data_->drop_data.file_contents_source_url.is_empty());
-  EXPECT_TRUE(drop_complete_data_->drop_data.file_contents.empty());
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_CHROMEOS)
-
-TEST_F(WebContentsViewAuraTest, StartDragging) {
-  const char kGmailUrl[] = "http://mail.google.com/";
-  NavigateAndCommit(GURL(kGmailUrl));
-  FocusWebContentsOnMainFrame();
-
-  TestDragDropClient drag_drop_client;
-  aura::client::SetDragDropClient(root_window(), &drag_drop_client);
-
-  WebContentsViewAura* view = GetView();
-  // This condition is needed to avoid calling WebContentsViewAura::EndDrag
-  // which will result NOTREACHED being called in
-  // `RenderWidgetHostViewBase::TransformPointToCoordSpaceForView`.
-  view->drag_in_progress_ = true;
-
-  DropData drop_data;
-  drop_data.text.emplace(u"Hello World!");
-  view->StartDragging(*main_rfh(), drop_data,
-                      blink::DragOperationsMask::kDragOperationNone,
-                      gfx::ImageSkia(), gfx::Vector2d(), gfx::Rect(),
-                      blink::mojom::DragEventSourceInfo());
-
-  ui::OSExchangeData* exchange_data = drag_drop_client.GetDragDropData();
-  EXPECT_TRUE(exchange_data);
-  EXPECT_TRUE(exchange_data->GetSource());
-  EXPECT_TRUE(exchange_data->GetSource()->IsUrlType());
-  EXPECT_EQ(*(exchange_data->GetSource()->GetURL()), GURL(kGmailUrl));
-}
-
-namespace {
-
-std::unique_ptr<ui::OSExchangeData> MakeExchangeDataWithFilesAppCustomTypes(
-    const GURL& source_url) {
-  std::unordered_map<std::u16string, std::u16string> custom_data;
-  custom_data[u"fs/tag"] = u"filemanager-data";
-  custom_data[u"fs/sources"] =
-      u"filesystem:chrome://file-manager/external/Downloads-hash/a.txt";
-  custom_data[u"fs/sourceRootURL"] =
-      u"filesystem:chrome://file-manager/external/Downloads-hash/";
-  custom_data[u"text/custom"] = u"other";
-  base::Pickle pickle;
-  ui::WriteCustomDataToPickle(custom_data, &pickle);
-
-  auto data = std::make_unique<ui::OSExchangeData>(
-      std::make_unique<ui::OSExchangeDataProviderNonBacked>());
-  data->SetPickledData(ui::ClipboardFormatType::DataTransferCustomType(),
-                       pickle);
-  data->SetSource(std::make_unique<ui::DataTransferEndpoint>(source_url));
-  return data;
-}
-
-}  // namespace
-
-// The 'fs/*' DataTransfer custom-data types are used by the ChromeOS Files app
-// to carry filesystem URLs between its own windows. They must only be honoured
-// when the drag source is a WebUI page; drags from ordinary web content should
-// have them removed before reaching the drop target so that targets which
-// resolve them (e.g. the Files app) only act on data the app itself produced.
-TEST_F(WebContentsViewAuraTest, DragEnterFilesAppCustomTypesFromWebSource) {
-  WebContentsViewAura* view = GetView();
-  auto data =
-      MakeExchangeDataWithFilesAppCustomTypes(GURL("https://www.example.com/"));
-
-  ui::DropTargetEvent event(*data.get(), kClientPt, kScreenPt,
-                            ui::DragDropTypes::DRAG_COPY);
-  EXPECT_EQ(nullptr, view->current_drag_data_);
-  view->OnDragEntered(event);
-  ASSERT_NE(nullptr, view->current_drag_data_);
-
-  const auto& custom_data = view->current_drag_data_->custom_data;
-  EXPECT_EQ(custom_data.end(), custom_data.find(u"fs/tag"));
-  EXPECT_EQ(custom_data.end(), custom_data.find(u"fs/sources"));
-  EXPECT_EQ(custom_data.end(), custom_data.find(u"fs/sourceRootURL"));
-  ASSERT_NE(custom_data.end(), custom_data.find(u"text/custom"));
-  EXPECT_EQ(u"other", custom_data.at(u"text/custom"));
-}
-
-TEST_F(WebContentsViewAuraTest, DragEnterFilesAppCustomTypesFromWebUISource) {
-  WebContentsViewAura* view = GetView();
-  auto data =
-      MakeExchangeDataWithFilesAppCustomTypes(GURL("chrome://file-manager/"));
-
-  ui::DropTargetEvent event(*data.get(), kClientPt, kScreenPt,
-                            ui::DragDropTypes::DRAG_COPY);
-  EXPECT_EQ(nullptr, view->current_drag_data_);
-  view->OnDragEntered(event);
-  ASSERT_NE(nullptr, view->current_drag_data_);
-
-  const auto& custom_data = view->current_drag_data_->custom_data;
-  EXPECT_NE(custom_data.end(), custom_data.find(u"fs/tag"));
-  EXPECT_NE(custom_data.end(), custom_data.find(u"fs/sources"));
-  EXPECT_NE(custom_data.end(), custom_data.find(u"fs/sourceRootURL"));
-  EXPECT_NE(custom_data.end(), custom_data.find(u"text/custom"));
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class BlockDragContentBrowserClient : public ContentBrowserClient {
  public:

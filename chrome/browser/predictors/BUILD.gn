@@ -5,7 +5,7 @@
 import("//extensions/buildflags/buildflags.gni")
 import("//third_party/protobuf/proto_library.gni")
 
-assert(is_win || is_mac || is_linux || is_chromeos || is_android)
+assert(is_mac || is_linux)
 
 proto_library("resource_prefetch_predictor_proto") {
   sources = [ "resource_prefetch_predictor.proto" ]
@@ -40,7 +40,6 @@ source_set("predictors") {
     "perform_network_context_prefetch.h",
     "predictor_database.h",
     "predictor_database_factory.h",
-    "predictors_enums.h",
     "predictors_switches.h",
     "predictors_traffic_annotations.h",
     "prefetch_manager.h",
@@ -56,7 +55,6 @@ source_set("predictors") {
     "//components/history/core/browser",
     "//components/keyed_service/core",
     "//components/network_hints/common:mojo_bindings",
-    "//components/optimization_guide/core",
     "//components/sqlite_proto",
     "//content/public/browser",
     "//net",
@@ -94,7 +92,6 @@ source_set("impl") {
     "//chrome/browser:browser_features",
     "//chrome/browser:browser_process",
     "//chrome/browser/history",
-    "//chrome/browser/optimization_guide",
     "//chrome/browser/preloading",
     "//chrome/browser/preloading:prefs",
     "//chrome/browser/preloading/prefetch/no_state_prefetch",
@@ -108,11 +105,10 @@ source_set("impl") {
     "//components/no_state_prefetch/browser",
     "//components/omnibox/browser",
     "//components/omnibox/common",
-    "//components/optimization_guide/core",
-    "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/prefs",
     "//components/variations/net",
     "//extensions/buildflags",
+    "//services/metrics/public/cpp:ukm_builders",
     "//services/network/public/cpp",
     "//sql",
     "//third_party/blink/public/common:headers",
@@ -161,8 +157,6 @@ source_set("unit_tests") {
     ":test_support",
     "//base/test:test_support",
     "//chrome/browser/history",
-    "//chrome/browser/optimization_guide",
-    "//chrome/browser/optimization_guide:test_support",
     "//chrome/browser/preloading",
     "//chrome/browser/preloading:prefs",
     "//chrome/browser/sessions",
@@ -171,8 +165,6 @@ source_set("unit_tests") {
     "//components/no_state_prefetch/browser",
     "//components/omnibox/browser",
     "//components/omnibox/common",
-    "//components/optimization_guide/core",
-    "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/sessions",
     "//components/ukm:test_support",
     "//components/variations",
@@ -189,30 +181,25 @@ source_set("unit_tests") {
   ]
 }
 
-if (!is_android) {
-  source_set("browser_tests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "loading_predictor_browsertest.cc" ]
-    deps = [
-      ":predictors",
-      ":test_support",
-      "//chrome/browser:browser_features",
-      "//chrome/browser:browser_process",
-      "//chrome/browser/optimization_guide",
-      "//chrome/browser/ui",
-      "//chrome/common",
-      "//chrome/test:test_support",
-      "//chrome/test:test_support_ui",
-      "//components/no_state_prefetch/browser",
-      "//components/optimization_guide/core",
-      "//components/optimization_guide/proto:optimization_guide_proto",
-      "//components/page_load_metrics/browser:test_support",
-      "//content/test:test_support",
-      "//net:test_support",
-      "//services/network/public/cpp",
-      "//services/network/public/mojom",
-      "//third_party/blink/public/common:headers",
-    ]
-  }
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "loading_predictor_browsertest.cc" ]
+  deps = [
+    ":predictors",
+    ":test_support",
+    "//chrome/browser:browser_features",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/ui",
+    "//chrome/common",
+    "//chrome/test:test_support",
+    "//chrome/test:test_support_ui",
+    "//components/no_state_prefetch/browser",
+    "//components/page_load_metrics/browser:test_support",
+    "//content/test:test_support",
+    "//net:test_support",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+    "//third_party/blink/public/common:headers",
+  ]
 }

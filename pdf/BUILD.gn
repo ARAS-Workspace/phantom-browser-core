@@ -5,23 +5,17 @@
 import("//build/buildflag_header.gni")
 import("//content/public/common/features.gni")
 import("//pdf/features.gni")
-import("//services/screen_ai/buildflags/features.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 import("//testing/test.gni")
 import("//third_party/pdfium/pdfium.gni")
 import("//tools/grit/repack.gni")
 import("//v8/gni/v8.gni")
 
-if (is_ios) {
-  import("//build/config/ios/bundle_data_from_filelist.gni")
-}
-
 # Generate a buildflag header for compile-time checking of PDF support.
 buildflag_header("buildflags") {
   header = "buildflags.h"
   flags = [
     "ENABLE_PDF_INK2=$enable_pdf_ink2",
-    "ENABLE_PDF_SAVE_TO_DRIVE=$enable_pdf_save_to_drive",
     "ENABLE_PDF=$enable_pdf",
   ]
 }
@@ -66,13 +60,8 @@ if (enable_pdf) {
       ":internal",
       "//base",
       "//build:chromeos_buildflags",
-      "//services/screen_ai/buildflags",
       "//ui/gfx/geometry",
     ]
-
-    if (is_chromeos && enable_screen_ai_service) {
-      public_deps = [ ":pdf_progressive_searchifier" ]
-    }
   }
 
   source_set("features") {
@@ -168,8 +157,6 @@ if (enable_pdf) {
       "pdfium/pdfium_form_filler.h",
       "pdfium/pdfium_mem_buffer_file_write.cc",
       "pdfium/pdfium_mem_buffer_file_write.h",
-      "pdfium/pdfium_ocr.cc",
-      "pdfium/pdfium_ocr.h",
       "pdfium/pdfium_page.cc",
       "pdfium/pdfium_page.h",
       "pdfium/pdfium_permissions.cc",
@@ -222,7 +209,6 @@ if (enable_pdf) {
       "//gin",
       "//pdf/loader",
       "//printing",
-      "//services/screen_ai/buildflags",
       "//third_party/blink/public:blink_headers",
       "//third_party/blink/public/common:headers",
       "//third_party/highway:libhwy",
@@ -236,7 +222,7 @@ if (enable_pdf) {
       "//ui/gfx/range",
     ]
 
-    if (is_linux || is_chromeos) {
+    if (is_linux) {
       sources += [
         "pdfium/pdfium_font_helpers.cc",
         "pdfium/pdfium_font_helpers.h",
@@ -245,23 +231,6 @@ if (enable_pdf) {
       ]
 
       deps += [ "//components/services/font/public/cpp" ]
-    }
-
-    if (is_win) {
-      sources += [
-        "pdfium/pdfium_font_helpers.cc",
-        "pdfium/pdfium_font_helpers.h",
-        "pdfium/pdfium_font_win.cc",
-        "pdfium/pdfium_font_win.h",
-      ]
-      deps += [ "//third_party/re2" ]
-    }
-
-    if (is_chromeos) {
-      sources += [
-        "flatten_pdf_result.cc",
-        "flatten_pdf_result.h",
-      ]
     }
 
     if (enable_pdf_ink2) {
@@ -299,40 +268,6 @@ if (enable_pdf) {
 
       public_deps += [ "//third_party/ink" ]
       deps += [ "//pdf/mojom" ]
-    }
-
-    if (enable_screen_ai_service) {
-      sources += [
-        "pdfium/pdfium_on_demand_searchifier.cc",
-        "pdfium/pdfium_on_demand_searchifier.h",
-        "pdfium/pdfium_searchify.cc",
-        "pdfium/pdfium_searchify.h",
-        "pdfium/pdfium_searchify_font.cc",
-        "pdfium/pdfium_searchify_font.h",
-      ]
-
-      public_deps += [ "//services/screen_ai/public/mojom" ]
-      deps += [ "//services/screen_ai/public/cpp:utilities" ]
-
-      if (is_chromeos) {
-        sources += [
-          "pdfium/pdfium_progressive_searchifier.cc",
-          "pdfium/pdfium_progressive_searchifier.h",
-        ]
-
-        deps += [ ":pdf_progressive_searchifier" ]
-      }
-    }
-  }
-
-  if (is_chromeos && enable_screen_ai_service) {
-    source_set("pdf_progressive_searchifier") {
-      public = [ "pdf_progressive_searchifier.h" ]
-
-      public_deps = [
-        "//services/screen_ai/public/mojom",
-        "//skia",
-      ]
     }
   }
 
@@ -386,7 +321,6 @@ if (enable_pdf) {
 
     deps = [
       ":pdf_accessibility_constants_helper",
-      "//services/screen_ai/buildflags",
       "//skia",
       "//ui/gfx/geometry",
     ]
@@ -406,13 +340,6 @@ if (enable_pdf) {
       "post_message_receiver.h",
       "v8_value_converter.h",
     ]
-
-    if (enable_pdf_save_to_drive) {
-      sources += [
-        "save_data_buffer_handler_for_drive.cc",
-        "save_data_buffer_handler_for_drive.h",
-      ]
-    }
 
     friend = [ ":pdf_unittests" ]
 
@@ -439,7 +366,6 @@ if (enable_pdf) {
       "//pdf/loader",
       "//printing",
       "//services/network/public/mojom:url_loader_base",
-      "//services/screen_ai/buildflags",
       "//skia",
       "//third_party/blink/public:blink_headers",
       "//third_party/blink/public/common:headers",
@@ -486,7 +412,6 @@ if (enable_pdf) {
       "//cc:test_support",
       "//pdf/loader",
       "//printing",
-      "//services/screen_ai/buildflags",
       "//testing/gmock",
       "//testing/gtest",
       "//third_party/blink/public:blink",
@@ -507,7 +432,6 @@ if (enable_pdf) {
       "paint_manager_simd_unittest.cc",
       "paint_manager_unittest.cc",
       "parsed_params_unittest.cc",
-      "pdf_annotation_agent_unittest.cc",
       "pdf_caret_unittest.cc",
       "pdf_rect_unittest.cc",
       "pdf_transform_unittest.cc",
@@ -535,10 +459,6 @@ if (enable_pdf) {
       "ui/thumbnail_unittest.cc",
     ]
 
-    if (is_win) {
-      sources += [ "pdfium/pdfium_font_win_unittest.cc" ]
-    }
-
     data = [ "test/data/" ]
 
     deps = [
@@ -564,7 +484,6 @@ if (enable_pdf) {
       "//pdf/loader",
       "//pdf/loader:unit_tests",
       "//printing",
-      "//services/screen_ai/buildflags",
       "//skia",
       "//testing/gmock",
       "//testing/gtest",
@@ -611,13 +530,6 @@ if (enable_pdf) {
       ]
 
       data_deps += [ "//third_party/test_fonts" ]
-    }
-
-    if (enable_screen_ai_service) {
-      sources += [
-        "pdfium/pdfium_on_demand_searchifier_unittest.cc",
-        "pdfium/pdfium_searchify_unittest.cc",
-      ]
     }
 
     if (v8_use_external_startup_data) {
@@ -667,12 +579,5 @@ if (enable_pdf) {
   group("features") {
   }
   group("pdf") {
-  }
-}
-
-if (is_ios) {
-  bundle_data_from_filelist("pdf_test_bundle_data") {
-    testonly = true
-    filelist_name = "test/pdf_test_bundle_data.filelist"
   }
 }

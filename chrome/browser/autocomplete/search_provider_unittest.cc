@@ -30,7 +30,6 @@
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_provider_client.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
-#include "chrome/browser/autocomplete/document_suggestions_service_factory.h"
 #include "chrome/browser/autocomplete/remote_suggestions_service_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
@@ -39,7 +38,6 @@
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
 #include "chrome/common/chrome_switches.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -49,8 +47,6 @@
 #include "components/google/core/common/google_switches.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/common/pref_names.h"
-#include "components/lens/lens_features.h"
-#include "components/lens/proto/server/lens_overlay_response.pb.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_controller_config.h"
 #include "components/omnibox/browser/autocomplete_input.h"
@@ -87,10 +83,6 @@
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/navigational_intent.pb.h"
 #include "ui/base/device_form_factor.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/location/android/mock_location_settings.h"
-#endif
 
 using base::ASCIIToUTF16;
 using testing::_;
@@ -141,6 +133,12 @@ class TestAutocompleteProviderClient : public ChromeAutocompleteProviderClient {
     is_url_data_collection_active_ = is_url_data_collection_active;
   }
 
+  bool SearchSuggestEnabled() const override { return search_suggest_enabled_; }
+
+  void set_search_suggest_enabled(bool search_suggest_enabled) {
+    search_suggest_enabled_ = search_suggest_enabled;
+  }
+
   scoped_refptr<network::SharedURLLoaderFactory> GetURLLoaderFactory()
       override {
     return shared_factory_;
@@ -148,6 +146,7 @@ class TestAutocompleteProviderClient : public ChromeAutocompleteProviderClient {
 
  private:
   bool is_url_data_collection_active_ = true;
+  bool search_suggest_enabled_ = true;
   scoped_refptr<network::SharedURLLoaderFactory> shared_factory_;
 };
 
@@ -155,7 +154,6 @@ std::unique_ptr<KeyedService> BuildRemoteSuggestionsServiceWithURLLoader(
     network::TestURLLoaderFactory* test_url_loader_factory,
     content::BrowserContext* context) {
   return std::make_unique<RemoteSuggestionsService>(
-      /*document_suggestions_service=*/nullptr,
       /*enterprise_search_aggregator_suggestions_service=*/nullptr,
       test_url_loader_factory->GetSafeWeakWrapper());
 }
@@ -821,7 +819,7 @@ TEST_F(SearchProviderTest, QueryKeywordProvider) {
 }
 
 TEST_F(SearchProviderTest, SendDataToSuggestAtAppropriateTimes) {
-  constexpr bool file_name_treated_as_query = BUILDFLAG(IS_ANDROID);
+  constexpr bool file_name_treated_as_query = false;
   struct {
     std::string_view input;
     const bool expect_to_send_to_default_provider;
@@ -3751,17 +3749,17 @@ TEST_F(SearchProviderTest, CanSendRequestWithURL) {
   EXPECT_TRUE(test_srp(&google_template_url, client_.get()));
 
   // Disable Suggest.
-  profile_->GetPrefs()->SetBoolean(prefs::kSearchSuggestEnabled, false);
+  client_->set_search_suggest_enabled(false);
 
-  // Does not require Suggest to be enabled.
-  EXPECT_TRUE(test_lens(&google_template_url, client_.get()));
+  // Requires Suggest to be enabled.
+  EXPECT_FALSE(test_lens(&google_template_url, client_.get()));
   // Requires Suggest to be enabled.
   EXPECT_FALSE(test_other(&google_template_url, client_.get()));
   // Requires Suggest to be enabled.
   EXPECT_FALSE(test_srp(&google_template_url, client_.get()));
 
   // Re-enable Suggest.
-  profile_->GetPrefs()->SetBoolean(prefs::kSearchSuggestEnabled, true);
+  client_->set_search_suggest_enabled(true);
 
   // Ensure the state is properly reset.
   EXPECT_TRUE(test_lens(&google_template_url, client_.get()));
@@ -3771,8 +3769,8 @@ TEST_F(SearchProviderTest, CanSendRequestWithURL) {
   // Disable personalized URL data collection.
   client_->set_is_url_data_collection_active(false);
 
-  // Does not require personalized URL data collection to be enabled.
-  EXPECT_TRUE(test_lens(&google_template_url, client_.get()));
+  // Requires personalized URL data collection to be enabled.
+  EXPECT_FALSE(test_lens(&google_template_url, client_.get()));
   // Requires personalized URL data collection to be enabled.
   EXPECT_FALSE(test_other(&google_template_url, client_.get()));
   // Does not require personalized URL data collection to be enabled.
@@ -3790,8 +3788,8 @@ TEST_F(SearchProviderTest, CanSendRequestWithURL) {
   ChromeAutocompleteProviderClient incognito_client(
       profile_->GetPrimaryOTRProfile(/*create_if_needed=*/false));
 
-  // Can make Suggest requests in incognito mode.
-  EXPECT_TRUE(test_lens(&google_template_url, &incognito_client));
+  // Don't make Suggest requests in incognito mode.
+  EXPECT_FALSE(test_lens(&google_template_url, &incognito_client));
   // Don't make Suggest requests in incognito mode.
   EXPECT_FALSE(test_other(&google_template_url, &incognito_client));
   // Don't make Suggest requests in incognito mode.
@@ -4248,28 +4246,6 @@ TEST_F(SearchProviderRequestTest, SendRequestWithURL) {
       "suggest?q=foo&url=https%3A%2F%2Fwww.example.com%2F&"));
 }
 
-TEST_F(SearchProviderRequestTest, LensContextualSearchboxSuggestRequest) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{lens::features::kLensOverlayContextualSearchbox,
-        {
-            {"show-contextual-searchbox-search-suggest", "true"},
-        }}},
-      /*disabled_features=*/{});
-  // Start a query.
-  AutocompleteInput input(u"foo",
-                          metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX,
-                          ChromeAutocompleteSchemeClassifier(profile_.get()));
-  provider_->Start(input, false);
-
-  // Make sure the default provider's suggest endpoint is queried when
-  // contextual searchbox search suggest is enabled.
-  base::RunLoop().RunUntilIdle();
-  EXPECT_FALSE(provider_->done());
-  EXPECT_TRUE(test_url_loader_factory_.IsPending(
-      "https://www.google.com/suggest?q=foo&client=chrome-contextual"));
-}
-
 TEST_F(SearchProviderRequestTest, NoRequestWithAimToolMode) {
   // Start a query.
   AutocompleteInput input(u"foo", metrics::OmniboxEventProto::NTP_COMPOSEBOX,
@@ -4284,6 +4260,9 @@ TEST_F(SearchProviderRequestTest, NoRequestWithAimToolMode) {
 }
 
 TEST_F(SearchProviderRequestTest, LensContextualSearchboxNoSuggestRequest) {
+  // Disable Suggest.
+  client_->set_search_suggest_enabled(false);
+
   // Start a query.
   AutocompleteInput input(u"foo",
                           metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX,
@@ -4291,29 +4270,10 @@ TEST_F(SearchProviderRequestTest, LensContextualSearchboxNoSuggestRequest) {
   provider_->Start(input, false);
 
   // Make sure the default provider's suggest endpoint is not queried for
-  // contextual searchboxes.
+  // contextual searchboxes while Suggest is disabled.
   base::RunLoop().RunUntilIdle();
-  EXPECT_FALSE(test_url_loader_factory_.IsPending(
-      "https://www.google.com/suggest?q=foo&client=chrome-contextual"));
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
   EXPECT_TRUE(provider_->done());
-}
-
-TEST_F(SearchProviderRequestTest, SendRequestWithLensInteractionResponse) {
-  // Start a query.
-  AutocompleteInput input(u"foo",
-                          metrics::OmniboxEventProto::LENS_SIDE_PANEL_SEARCHBOX,
-                          ChromeAutocompleteSchemeClassifier(profile_.get()));
-  lens::proto::LensOverlaySuggestInputs lens_overlay_suggest_inputs;
-  lens_overlay_suggest_inputs.set_encoded_image_signals("xyz");
-  input.set_lens_overlay_suggest_inputs(lens_overlay_suggest_inputs);
-  provider_->Start(input, false);
-
-  // Make sure the default provider's suggest endpoint was queried with the
-  // expected client and Lens Suggest signals.
-  base::RunLoop().RunUntilIdle();
-  EXPECT_FALSE(provider_->done());
-  EXPECT_TRUE(test_url_loader_factory_.IsPending(
-      "https://www.google.com/suggest?q=foo&client=chrome-multimodal&iil=xyz"));
 }
 
 // SearchProviderInvalidSuggestEndpointTest ------------------------------------
@@ -4410,36 +4370,6 @@ TEST_F(SearchProviderOTRTest, DoesNotSendZeroSuggestRequest) {
   EXPECT_TRUE(test_url_loader_factory_.pending_requests()->empty());
 }
 
-TEST_F(SearchProviderOTRTest, SendSuggestRequestForLens) {
-  // Start a query.
-  AutocompleteInput input(u"foo",
-                          metrics::OmniboxEventProto::LENS_SIDE_PANEL_SEARCHBOX,
-                          ChromeAutocompleteSchemeClassifier(profile_.get()));
-  provider_->Start(input, false);
-
-  // Make sure the provdier was run and the default search engine's suggest
-  // endpoint was queried.
-  base::RunLoop().RunUntilIdle();
-  EXPECT_FALSE(provider_->done());
-  EXPECT_TRUE(test_url_loader_factory_.IsPending(
-      "https://www.google.com/suggest?q=foo&client=chrome-multimodal"));
-}
-
-TEST_F(SearchProviderOTRTest, SendZeroSuggestRequestForLens) {
-  // Start a zero-prefix query.
-  AutocompleteInput input(u"", metrics::OmniboxEventProto::CONTEXTUAL_SEARCHBOX,
-                          ChromeAutocompleteSchemeClassifier(profile_.get()));
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-  zero_suggest_provider_->Start(input, false);
-
-  // Make sure the provdier was run and the default search engine's suggest
-  // endpoint was queried.
-  base::RunLoop().RunUntilIdle();
-  EXPECT_FALSE(zero_suggest_provider_->done());
-  EXPECT_TRUE(test_url_loader_factory_.IsPending(
-      "https://www.google.com/suggest?q=&client=chrome-contextual"));
-}
-
 // SearchProviderCommandLineOverrideTest -------------------------------------
 //
 // Like SearchProviderTest.  The only addition is that it sets additional
@@ -4479,21 +4409,6 @@ class SearchProviderInlineLocationSignalingConfigurableTest
                                const std::string& wording,
                                bool site_permission_allowed = false,
                                bool precise = false) {
-#if BUILDFLAG(IS_ANDROID)
-    GeolocationHeaderServiceFactory::GetInstance()->SetTestingFactory(
-        profile_.get(),
-        base::BindRepeating([](content::BrowserContext* context)
-                                -> std::unique_ptr<KeyedService> {
-          Profile* profile = Profile::FromBrowserContext(context);
-          auto mock_location_settings =
-              std::make_unique<MockLocationSettings>();
-          MockLocationSettings::SetLocationStatus(true, true, true);
-          return std::make_unique<GeolocationHeaderService>(
-              HostContentSettingsMapFactory::GetForProfile(profile),
-              TemplateURLServiceFactory::GetForProfile(profile),
-              std::move(mock_location_settings));
-        }));
-#endif
     scoped_feature_list_.Reset();
     scoped_feature_list_.InitWithFeaturesAndParameters(
         {{omnibox::kInlineLocationSignaling,

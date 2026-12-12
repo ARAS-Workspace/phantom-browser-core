@@ -29,13 +29,12 @@
 #include "components/autofill/core/browser/data_model/payments/bnpl_issuer.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/payments/amount_extraction_manager.h"
 #include "components/autofill/core/browser/payments/constants.h"
+#include "components/autofill/core/browser/payments/currency_formatter.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "components/autofill/core/browser/suggestions/suggestion.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
-#include "components/payments/core/currency_formatter.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/range/range.h"
@@ -107,83 +106,19 @@ bool BnplTosModel::operator==(const BnplTosModel&) const = default;
 std::vector<BnplIssuerContext> GetSortedBnplIssuerContext(
     const AutofillClient& client,
     std::optional<int64_t> checkout_amount,
-    std::optional<AiAmountExtractionResult::Error> amount_extraction_error,
     std::vector<BnplIssuer> enforced_order) {
-  AutofillOptimizationGuideDecider* autofill_optimization_guide =
-      client.GetAutofillOptimizationGuideDecider();
-  const GURL& merchant_url =
-      client.GetLastCommittedPrimaryMainFrameOrigin().GetURL();
-
   const std::vector<BnplIssuer>& issuers =
       enforced_order.empty() ? client.GetPaymentsAutofillClient()
                                    ->GetPaymentsDataManager()
                                    .GetBnplIssuers()
                              : enforced_order;
 
-  // Check BNPL issuer eligibility for the current page and save the
-  // eligibility with the corresponding issuer to the vector of
-  // `BnplIssuerContext`.
+  // BNPL issuer merchant allowlists came from the optimization guide; without
+  // them no issuer supports the current page.
   std::vector<BnplIssuerContext> result = base::ToVector(
-      issuers,
-      [&autofill_optimization_guide, &merchant_url, checkout_amount,
-       amount_extraction_error](const BnplIssuer& issuer) -> BnplIssuerContext {
-        // For MVP, BNPL will only target US users and support USD.
-        const base::optional_ref<const BnplIssuer::EligiblePriceRange>
-            price_range =
-                issuer.GetEligiblePriceRangeForCurrency(/*currency=*/"USD");
-        CHECK(price_range.has_value());
-
-        BnplIssuerEligibilityForPage eligibility;
-        if (!autofill_optimization_guide->IsUrlEligibleForBnplIssuer(
-                issuer.issuer_id(), merchant_url)) {
-          eligibility = BnplIssuerEligibilityForPage::
-              kNotEligibleIssuerDoesNotSupportMerchant;
-        } else if (amount_extraction_error.has_value()) {
-          switch (amount_extraction_error.value()) {
-            case AiAmountExtractionResult::Error::kFailureToGenerateApc:
-              eligibility = BnplIssuerEligibilityForPage::
-                  kNotEligibleAmountExtractionErrorFailureToGenerateApc;
-              break;
-            case AiAmountExtractionResult::Error::kMissingServerResponse:
-              eligibility = BnplIssuerEligibilityForPage::
-                  kNotEligibleAmountExtractionErrorMissingServerResponse;
-              break;
-            case AiAmountExtractionResult::Error::kNegativeAmount:
-              eligibility = BnplIssuerEligibilityForPage::
-                  kNotEligibleAmountExtractionErrorNegativeAmount;
-              break;
-            case AiAmountExtractionResult::Error::kAmountMissing:
-              eligibility = BnplIssuerEligibilityForPage::
-                  kNotEligibleAmountExtractionErrorAmountMissing;
-              break;
-            case AiAmountExtractionResult::Error::kMissingCurrency:
-              eligibility = BnplIssuerEligibilityForPage::
-                  kNotEligibleAmountExtractionErrorMissingCurrency;
-              break;
-            case AiAmountExtractionResult::Error::kUnsupportedCurrency:
-              eligibility = BnplIssuerEligibilityForPage::
-                  kNotEligibleAmountExtractionErrorUnsupportedCurrency;
-              break;
-            case AiAmountExtractionResult::Error::kTimeout:
-              eligibility = BnplIssuerEligibilityForPage::
-                  kNotEligibleAmountExtractionErrorTimeout;
-              break;
-          }
-        } else if (!checkout_amount) {
-          // The only case this code gets hit is if the BNPL issuer needs to be
-          // shown before the LLM call returns a valid checkout amount.
-          eligibility = BnplIssuerEligibilityForPage::
-              kTemporarilyEligibleCheckoutAmountNotYetKnown;
-        } else if (checkout_amount < price_range->price_lower_bound) {
-          eligibility =
-              BnplIssuerEligibilityForPage::kNotEligibleCheckoutAmountTooLow;
-        } else if (checkout_amount > price_range->price_upper_bound) {
-          eligibility =
-              BnplIssuerEligibilityForPage::kNotEligibleCheckoutAmountTooHigh;
-        } else {
-          eligibility = BnplIssuerEligibilityForPage::kIsEligible;
-        }
-        return {issuer, eligibility};
+      issuers, [](const BnplIssuer& issuer) -> BnplIssuerContext {
+        return {issuer, BnplIssuerEligibilityForPage::
+                            kNotEligibleIssuerDoesNotSupportMerchant};
       });
 
   if (enforced_order.empty()) {
@@ -262,10 +197,6 @@ std::u16string GetBnplIssuerSelectionOptionText(
       switch (issuer_id) {
         case BnplIssuer::IssuerId::kBnplAffirm:
         case BnplIssuer::IssuerId::kBnplAfterpay:
-#if BUILDFLAG(IS_ANDROID)
-          return l10n_util::GetStringUTF16(
-              IDS_AUTOFILL_BNPL_ISSUER_SELECTION_TEXT_AFFIRM_BOTTOM_SHEET);
-#else
           if (base::FeatureList::IsEnabled(
                   features::kAutofillEnablePayNowPayLaterTabs)) {
             return l10n_util::GetStringUTF16(
@@ -274,12 +205,7 @@ std::u16string GetBnplIssuerSelectionOptionText(
             return l10n_util::GetStringUTF16(
                 IDS_AUTOFILL_CARD_BNPL_SELECT_PROVIDER_PAYMENT_OPTION_AFFIRM_AND_AFTERPAY);
           }
-#endif  // BUILDFLAG(IS_ANDROID)
         case BnplIssuer::IssuerId::kBnplZip:
-#if BUILDFLAG(IS_ANDROID)
-          return l10n_util::GetStringUTF16(
-              IDS_AUTOFILL_BNPL_ISSUER_SELECTION_TEXT_ZIP_BOTTOM_SHEET);
-#else
           if (base::FeatureList::IsEnabled(
                   features::kAutofillEnablePayNowPayLaterTabs)) {
             return l10n_util::GetStringUTF16(
@@ -289,12 +215,7 @@ std::u16string GetBnplIssuerSelectionOptionText(
                 IDS_AUTOFILL_CARD_BNPL_SELECT_PROVIDER_PAYMENT_OPTION_ZIP);
           }
 
-#endif  // BUILDFLAG(IS_ANDROID)
         case BnplIssuer::IssuerId::kBnplKlarna:
-#if BUILDFLAG(IS_ANDROID)
-          return l10n_util::GetStringUTF16(
-              IDS_AUTOFILL_BNPL_ISSUER_SELECTION_TEXT_KLARNA_BOTTOM_SHEET);
-#else
           if (base::FeatureList::IsEnabled(
                   features::kAutofillEnablePayNowPayLaterTabs)) {
             return l10n_util::GetStringUTF16(
@@ -303,7 +224,6 @@ std::u16string GetBnplIssuerSelectionOptionText(
             return l10n_util::GetStringUTF16(
                 IDS_AUTOFILL_CARD_BNPL_SELECT_PROVIDER_PAYMENT_OPTION_KLARNA);
           }
-#endif  // BUILDFLAG(IS_ANDROID)
       }
       NOTREACHED();
     case BnplIssuerEligibilityForPage::kNotEligibleIssuerDoesNotSupportMerchant:
@@ -385,80 +305,16 @@ TextWithLink GetBnplUiFooterText() {
   return text_with_link;
 }
 
-TextWithLink GetBnplUiFooterTextForAi(
-    const PaymentsDataManager& payments_data_manager) {
-  TextWithLink text_with_link;
-  std::u16string payments_settings_link_text = l10n_util::GetStringUTF16(
-      IDS_AUTOFILL_CARD_BNPL_SELECT_PROVIDER_FOOTNOTE_HIDE_OPTION_PAYMENT_SETTINGS_LINK_TEXT);
-  size_t offset = 0;
-  text_with_link.text = l10n_util::GetStringFUTF16(
-      base::FeatureList::IsEnabled(features::kAutofillEnablePayNowPayLaterTabs)
-          ? IDS_AUTOFILL_CARD_BNPL_PAY_LATER_OPTIONS_AI_FOOTNOTE
-          : IDS_AUTOFILL_CARD_BNPL_SELECT_PROVIDER_AI_FOOTNOTE,
-      payments_settings_link_text, &offset);
-
-  text_with_link.offset =
-      gfx::Range(offset, offset + payments_settings_link_text.length());
-  if (!payments_data_manager
-           .IsAutofillAmountExtractionAiTermsSeenPrefEnabled()) {
-    std::u16string ai_notice = l10n_util::GetStringUTF16(
-        IDS_AUTOFILL_CARD_BNPL_SELECT_PROVIDER_FOOTNOTE_FOR_AI_AMOUNT_EXTRACTION_NOTE);
-    text_with_link.bold_range = gfx::Range(0, ai_notice.length());
-  }
-  return text_with_link;
-}
-
 bool ShouldShowBnplSuggestions(const AutofillClient& client,
                                FieldType trigger_field_type) {
-  // If this is called on Chrome Android, it must be called due to attempting to
-  // add BNPL to the keyboard accessory suggestions, which is not supported.
-  if constexpr (BUILDFLAG(IS_ANDROID)) {
-    return false;
-  }
-  // BNPL suggestions should not be shown for CVC fields.
-  if (kCvcFieldTypes.contains(trigger_field_type)) {
-    return false;
-  }
-  // BNPL suggestions require that at least one BNPL issuer is present and the
-  // domain is eligible for BNPL.
-  if (!IsEligibleForBnpl(client)) {
-    return false;
-  }
-  // This feature can only be enabled by the feature flag:
-  // `kAutofillEnableAiBasedAmountExtraction`.
-  return base::FeatureList::IsEnabled(
-      features::kAutofillEnableAiBasedAmountExtraction);
+  // BNPL suggestions required AI-based amount extraction.
+  return false;
 }
 
 bool IsEligibleForBnpl(const AutofillClient& client) {
-  // BNPL is not supported in off-the-record (incognito) mode.
-  if (client.IsOffTheRecord()) {
-    return false;
-  }
-
-  AutofillOptimizationGuideDecider* autofill_optimization_guide_decider =
-      client.GetAutofillOptimizationGuideDecider();
-  if (!autofill_optimization_guide_decider) {
-    return false;
-  }
-
-  const GURL& url = client.GetLastCommittedPrimaryMainFrameURL();
-
-  return std::ranges::any_of(
-      client.GetPaymentsAutofillClient()
-          ->GetPaymentsDataManager()
-          .GetBnplIssuers(),
-      [&autofill_optimization_guide_decider,
-       &url](const BnplIssuer& bnpl_issuer) {
-        return autofill_optimization_guide_decider->IsUrlEligibleForBnplIssuer(
-            bnpl_issuer.issuer_id(), url);
-      });
-}
-
-bool ShouldStartPayLaterWithLoadingSpinner(
-    const PaymentsDataManager& payments_data_manager) {
-  return payments_data_manager
-      .IsAutofillAmountExtractionAiTermsSeenPrefEnabled();
+  // BNPL issuer merchant allowlists came from the optimization guide; without
+  // them no page is eligible.
+  return false;
 }
 
 bool ShouldShowBnplLinkedPill(const Suggestion& suggestion) {

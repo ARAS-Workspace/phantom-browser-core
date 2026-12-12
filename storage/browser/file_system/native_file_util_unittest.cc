@@ -15,15 +15,6 @@
 #include "storage/browser/file_system/native_file_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/content_uri_utils.h"
-#include "base/test/android/content_uri_test_utils.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "windows.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace storage {
 namespace {
 
@@ -69,19 +60,6 @@ class NativeFileUtilTest : public testing::Test {
   }
 #endif  // BUILDFLAG(IS_POSIX)
 
-#if BUILDFLAG(IS_WIN)
-  void ExpectFileHasPermissionsWin(base::FilePath file,
-                                   DWORD expected_attributes) {
-    base::File::Info file_info;
-    DWORD attributes;
-    ASSERT_TRUE(FileExists(file));
-
-    attributes = ::GetFileAttributes(file.value().c_str());
-    EXPECT_NE(attributes, INVALID_FILE_ATTRIBUTES);
-    EXPECT_EQ(attributes, expected_attributes);
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
  private:
   base::ScopedTempDir data_dir_;
 };
@@ -122,29 +100,6 @@ TEST_F(NativeFileUtilTest, EnsureFileExists) {
   ASSERT_EQ(base::File::FILE_OK,
             NativeFileUtil::EnsureFileExists(file_name, &created));
   EXPECT_FALSE(created);
-
-#if BUILDFLAG(IS_ANDROID)
-  // Delete file and recreate using content-URI rather than path.
-  ASSERT_TRUE(base::DeleteFile(file_name));
-  base::FilePath parent =
-      *base::test::android::GetInMemoryContentTreeUriFromCacheDirDirectory(
-          Path());
-  base::FilePath content_uri = base::ContentUriGetChildDocumentOrQuery(
-      parent, "foobar", "text/plain", /*is_directory=*/false,
-      /*create=*/true);
-  ASSERT_FALSE(content_uri.empty());
-
-  EXPECT_EQ(base::File::FILE_OK,
-            NativeFileUtil::EnsureFileExists(content_uri, &created));
-  EXPECT_TRUE(created);
-
-  EXPECT_TRUE(FileExists(file_name));
-  EXPECT_EQ(0, GetSize(file_name));
-
-  EXPECT_EQ(base::File::FILE_OK,
-            NativeFileUtil::EnsureFileExists(file_name, &created));
-  EXPECT_FALSE(created);
-#endif
 }
 
 TEST_F(NativeFileUtilTest, CreateAndDeleteDirectory) {
@@ -163,32 +118,6 @@ TEST_F(NativeFileUtilTest, CreateAndDeleteDirectory) {
   ASSERT_EQ(base::File::FILE_OK, NativeFileUtil::DeleteDirectory(dir_name));
   EXPECT_FALSE(base::DirectoryExists(dir_name));
   EXPECT_FALSE(NativeFileUtil::DirectoryExists(dir_name));
-
-#if BUILDFLAG(IS_ANDROID)
-  base::FilePath parent =
-      *base::test::android::GetInMemoryContentTreeUriFromCacheDirDirectory(
-          Path());
-  base::FilePath query = base::ContentUriGetChildDocumentOrQuery(
-      parent, "test_dir", "", /*is_directory=*/true, /*create=*/true);
-  ASSERT_FALSE(query.empty());
-  ASSERT_EQ(base::File::FILE_OK,
-            NativeFileUtil::CreateDirectory(query, false /* exclusive */,
-                                            false /* recursive */));
-  base::FilePath content_uri =
-      base::ContentUriGetDocumentFromQuery(query, /*create=*/false);
-  ASSERT_FALSE(content_uri.empty());
-
-  EXPECT_TRUE(NativeFileUtil::DirectoryExists(content_uri));
-  EXPECT_TRUE(base::DirectoryExists(dir_name));
-
-  ASSERT_EQ(base::File::FILE_ERROR_EXISTS,
-            NativeFileUtil::CreateDirectory(content_uri, true /* exclusive */,
-                                            false /* recursive */));
-
-  ASSERT_EQ(base::File::FILE_OK, NativeFileUtil::DeleteDirectory(content_uri));
-  EXPECT_FALSE(NativeFileUtil::DirectoryExists(content_uri));
-  EXPECT_FALSE(base::DirectoryExists(dir_name));
-#endif
 }
 
 // TODO(crbug.com/40511450): Remove this test once last_access_time has
@@ -196,7 +125,6 @@ TEST_F(NativeFileUtilTest, CreateAndDeleteDirectory) {
 // which breaks this test that relies on it. Since PPAPI is being deprecated,
 // this test is excluded from the Fuchsia build.
 // See https://crbug.com/1077456 for details.
-#if !BUILDFLAG(IS_FUCHSIA)
 TEST_F(NativeFileUtilTest, TouchFileAndGetFileInfo) {
   base::FilePath file_name = Path("test_file");
   base::File::Info native_info;
@@ -229,7 +157,6 @@ TEST_F(NativeFileUtilTest, TouchFileAndGetFileInfo) {
   EXPECT_EQ(new_accessed, info.last_accessed);
   EXPECT_EQ(new_modified, info.last_modified);
 }
-#endif  // !BUILDFLAG(IS_FUCHSIA)
 
 TEST_F(NativeFileUtilTest, CreateFileEnumerator) {
   base::FilePath path_1 = Path("dir1");
@@ -289,42 +216,6 @@ TEST_F(NativeFileUtilTest, Truncate) {
 
   EXPECT_TRUE(FileExists(file_name));
   EXPECT_EQ(1020, GetSize(file_name));
-
-#if BUILDFLAG(IS_ANDROID)
-  base::FilePath content_uri =
-      *base::test::android::GetContentUriFromCacheDirFilePath(file_name);
-
-  // Content-URIs only support truncate to zero.
-  base::WriteFile(file_name, "foobar");
-  EXPECT_EQ(base::File::FILE_ERROR_FAILED,
-            NativeFileUtil::Truncate(content_uri, 1020));
-  EXPECT_TRUE(FileExists(file_name));
-  EXPECT_EQ(6, GetSize(file_name));
-
-  EXPECT_EQ(base::File::FILE_OK, NativeFileUtil::Truncate(content_uri, 0));
-  EXPECT_TRUE(FileExists(file_name));
-  EXPECT_EQ(0, GetSize(file_name));
-
-  // Virtual document paths only support truncate to zero.
-  base::ScopedTempDir temp_dir;
-  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
-  base::FilePath dir_vp =
-      *base::test::android::GetVirtualDocumentPathFromCacheDirDirectory(
-          temp_dir.GetPath());
-  base::FilePath file_vp = dir_vp.Append("truncated");
-  ASSERT_TRUE(file_vp.IsVirtualDocumentPath());
-
-  base::FilePath file_path = temp_dir.GetPath().AppendASCII("truncated");
-  base::WriteFile(file_path, "foobar");
-  EXPECT_EQ(base::File::FILE_ERROR_FAILED,
-            NativeFileUtil::Truncate(file_vp, 1020));
-  EXPECT_TRUE(base::PathExists(file_path));
-  EXPECT_EQ(6, GetSize(file_path));
-
-  EXPECT_EQ(base::File::FILE_OK, NativeFileUtil::Truncate(file_vp, 0));
-  EXPECT_TRUE(base::PathExists(file_path));
-  EXPECT_EQ(0, GetSize(file_path));
-#endif
 }
 
 TEST_F(NativeFileUtilTest, CopyFile) {
@@ -459,13 +350,6 @@ TEST_F(NativeFileUtilTest, MoveFile) {
       NativeFileUtil::CopyOrMoveFile(
           dir, to_file, FileSystemOperation::CopyOrMoveOptionSet(), move));
 
-#if BUILDFLAG(IS_WIN)
-  // Source is a directory, destination is a directory.
-  EXPECT_EQ(base::File::FILE_ERROR_NOT_A_FILE,
-            NativeFileUtil::CopyOrMoveFile(
-                dir, dir2, FileSystemOperation::CopyOrMoveOptionSet(), move));
-#endif
-
   ASSERT_EQ(base::File::FILE_OK,
             NativeFileUtil::EnsureFileExists(from_file, &created));
   ASSERT_TRUE(FileExists(from_file));
@@ -519,7 +403,6 @@ TEST_F(NativeFileUtilTest, MoveFile_Directory) {
   EXPECT_EQ(1020, GetSize(to_file));
 }
 
-#if !BUILDFLAG(IS_WIN)
 TEST_F(NativeFileUtilTest, MoveFile_OverwriteEmptyDirectory) {
   base::FilePath from_directory = Path("fromdirectory");
   base::FilePath to_directory = Path("todirectory");
@@ -549,7 +432,6 @@ TEST_F(NativeFileUtilTest, MoveFile_OverwriteEmptyDirectory) {
   EXPECT_TRUE(FileExists(to_file));
   EXPECT_EQ(1020, GetSize(to_file));
 }
-#endif
 
 TEST_F(NativeFileUtilTest, PreserveLastModified) {
   base::FilePath from_file = Path("fromfile");
@@ -602,7 +484,7 @@ TEST_F(NativeFileUtilTest, PreserveLastModified) {
 }
 
 // This test is disabled on Fuchsia because file permissions are not supported.
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_POSIX)
 TEST_F(NativeFileUtilTest, PreserveDestinationPermissions) {
   // Ensure both the src and dest files exist.
   base::FilePath to_file = Path("to-file");
@@ -621,9 +503,6 @@ TEST_F(NativeFileUtilTest, PreserveDestinationPermissions) {
 #if BUILDFLAG(IS_POSIX)
   int dest_initial_mode;
   ASSERT_TRUE(base::GetPosixFilePermissions(to_file, &dest_initial_mode));
-#elif BUILDFLAG(IS_WIN)
-  DWORD dest_initial_attributes = ::GetFileAttributes(to_file.value().c_str());
-  ASSERT_NE(dest_initial_attributes, INVALID_FILE_ATTRIBUTES);
 #endif  // BUILDFLAG(IS_POSIX)
 
   // Give dest file some distinct permissions it didn't have before.
@@ -631,11 +510,6 @@ TEST_F(NativeFileUtilTest, PreserveDestinationPermissions) {
   int old_dest_mode = dest_initial_mode | S_IRGRP | S_IXOTH;
   EXPECT_NE(old_dest_mode, dest_initial_mode);
   EXPECT_TRUE(base::SetPosixFilePermissions(to_file, old_dest_mode));
-#elif BUILDFLAG(IS_WIN)
-  DWORD old_dest_attributes = FILE_ATTRIBUTE_NORMAL;
-  EXPECT_NE(old_dest_attributes, dest_initial_attributes);
-  EXPECT_TRUE(
-      ::SetFileAttributes(to_file.value().c_str(), old_dest_attributes));
 #endif  // BUILDFLAG(IS_POSIX)
 
   // Test for copy (nosync).
@@ -646,8 +520,6 @@ TEST_F(NativeFileUtilTest, PreserveDestinationPermissions) {
                 NativeFileUtil::COPY_NOSYNC));
 #if BUILDFLAG(IS_POSIX)
   ExpectFileHasPermissionsPosix(to_file, old_dest_mode);
-#elif BUILDFLAG(IS_WIN)
-  ExpectFileHasPermissionsWin(to_file, old_dest_attributes);
 #endif  // BUILDFLAG(IS_POSIX)
 
   // Test for copy (sync).
@@ -658,8 +530,6 @@ TEST_F(NativeFileUtilTest, PreserveDestinationPermissions) {
                 NativeFileUtil::COPY_SYNC));
 #if BUILDFLAG(IS_POSIX)
   ExpectFileHasPermissionsPosix(to_file, old_dest_mode);
-#elif BUILDFLAG(IS_WIN)
-  ExpectFileHasPermissionsWin(to_file, old_dest_attributes);
 #endif  // BUILDFLAG(IS_POSIX)
 
   // Test for move.
@@ -670,14 +540,12 @@ TEST_F(NativeFileUtilTest, PreserveDestinationPermissions) {
                 NativeFileUtil::MOVE));
 #if BUILDFLAG(IS_POSIX)
   ExpectFileHasPermissionsPosix(to_file, old_dest_mode);
-#elif BUILDFLAG(IS_WIN)
-  ExpectFileHasPermissionsWin(to_file, old_dest_attributes);
 #endif  // BUILDFLAG(IS_POSIX)
 }
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_POSIX)
 
 // This test is disabled on Fuchsia because file permissions are not supported.
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_POSIX)
 TEST_F(NativeFileUtilTest, PreserveLastModifiedAndDestinationPermissions) {
   base::FilePath from_file = Path("fromfile");
   base::FilePath to_file1 = Path("tofile1");
@@ -714,9 +582,6 @@ TEST_F(NativeFileUtilTest, PreserveLastModifiedAndDestinationPermissions) {
 #if BUILDFLAG(IS_POSIX)
   int dest_initial_mode;
   ASSERT_TRUE(base::GetPosixFilePermissions(to_file1, &dest_initial_mode));
-#elif BUILDFLAG(IS_WIN)
-  DWORD dest_initial_attributes = ::GetFileAttributes(to_file1.value().c_str());
-  ASSERT_NE(dest_initial_attributes, INVALID_FILE_ATTRIBUTES);
 #endif  // BUILDFLAG(IS_POSIX)
 
   // Give dest files some distinct permissions they didn't have before.
@@ -726,15 +591,6 @@ TEST_F(NativeFileUtilTest, PreserveLastModifiedAndDestinationPermissions) {
   EXPECT_TRUE(base::SetPosixFilePermissions(to_file1, old_dest_mode));
   EXPECT_TRUE(base::SetPosixFilePermissions(to_file2, old_dest_mode));
   EXPECT_TRUE(base::SetPosixFilePermissions(to_file3, old_dest_mode));
-#elif BUILDFLAG(IS_WIN)
-  DWORD old_dest_attributes = FILE_ATTRIBUTE_NORMAL;
-  EXPECT_NE(old_dest_attributes, dest_initial_attributes);
-  EXPECT_TRUE(
-      ::SetFileAttributes(to_file1.value().c_str(), old_dest_attributes));
-  EXPECT_TRUE(
-      ::SetFileAttributes(to_file2.value().c_str(), old_dest_attributes));
-  EXPECT_TRUE(
-      ::SetFileAttributes(to_file3.value().c_str(), old_dest_attributes));
 #endif  // BUILDFLAG(IS_POSIX)
 
   // Test for copy (nosync).
@@ -752,8 +608,6 @@ TEST_F(NativeFileUtilTest, PreserveLastModifiedAndDestinationPermissions) {
 
 #if BUILDFLAG(IS_POSIX)
   ExpectFileHasPermissionsPosix(to_file1, old_dest_mode);
-#elif BUILDFLAG(IS_WIN)
-  ExpectFileHasPermissionsWin(to_file1, old_dest_attributes);
 #endif  // BUILDFLAG(IS_POSIX)
 
   // Test for copy (sync).
@@ -769,8 +623,6 @@ TEST_F(NativeFileUtilTest, PreserveLastModifiedAndDestinationPermissions) {
 
 #if BUILDFLAG(IS_POSIX)
   ExpectFileHasPermissionsPosix(to_file2, old_dest_mode);
-#elif BUILDFLAG(IS_WIN)
-  ExpectFileHasPermissionsWin(to_file2, old_dest_attributes);
 #endif  // BUILDFLAG(IS_POSIX)
 
   // Test for move.
@@ -786,10 +638,8 @@ TEST_F(NativeFileUtilTest, PreserveLastModifiedAndDestinationPermissions) {
 
 #if BUILDFLAG(IS_POSIX)
   ExpectFileHasPermissionsPosix(to_file3, old_dest_mode);
-#elif BUILDFLAG(IS_WIN)
-  ExpectFileHasPermissionsWin(to_file3, old_dest_attributes);
 #endif  // BUILDFLAG(IS_POSIX)
 }
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace storage

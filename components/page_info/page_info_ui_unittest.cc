@@ -16,11 +16,9 @@ namespace {
 
 class MockPageInfoUiDelegate : public PageInfoUiDelegate {
  public:
-#if !BUILDFLAG(IS_ANDROID)
   MOCK_METHOD(bool, IsBlockAutoPlayEnabled, (), (override));
   MOCK_METHOD(bool, IsMultipleTabsOpen, (), (override));
   MOCK_METHOD(void, OpenSiteSettingsFileSystem, (), (override));
-#endif
   MOCK_METHOD(content::PermissionResult,
               GetPermissionResult,
               (blink::PermissionType permission),
@@ -29,15 +27,10 @@ class MockPageInfoUiDelegate : public PageInfoUiDelegate {
               GetEmbargoResult,
               (ContentSettingsType type),
               (override));
-  MOCK_METHOD(void,
-              GetMerchantTrustInfo,
-              (page_info::MerchantDataCallback callback),
-              (override));
 };
 
 }  // namespace
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST(PageInfoUITest, PermissionStateToUIString) {
   content_settings::ContentSettingsRegistry::GetInstance();
   MockPageInfoUiDelegate delegate;
@@ -54,12 +47,15 @@ TEST(PageInfoUITest, PermissionStateToUIString) {
       l10n_util::GetStringUTF16(IDS_PAGE_INFO_STATE_TEXT_POINTER_LOCK_ASK),
       PageInfoUI::PermissionStateToUIString(&delegate, permission_info));
 }
-#endif
 
-TEST(PageInfoUITest, GetSecurityDescriptionWarnableSuspiciousSite) {
+TEST(PageInfoUITest, GetSecurityDescriptionSafetyTipLookalike) {
+  // A valid certificate on an encrypted connection is otherwise described
+  // as secure; the lookalike Safety Tip takes precedence.
   PageInfoUI::IdentityInfo identity_info;
-  identity_info.safe_browsing_status =
-      PageInfo::SAFE_BROWSING_STATUS_WARNABLE_SUSPICIOUS_SITE;
+  identity_info.identity_status = PageInfo::SITE_IDENTITY_STATUS_CERT;
+  identity_info.connection_status = PageInfo::SITE_CONNECTION_STATUS_ENCRYPTED;
+  identity_info.safety_tip_info = {security_state::SafetyTipStatus::kLookalike,
+                                   GURL("https://google.com")};
 
   PageInfoUI page_info_ui;
   std::unique_ptr<PageInfoUI::SecurityDescription> description =
@@ -68,9 +64,9 @@ TEST(PageInfoUITest, GetSecurityDescriptionWarnableSuspiciousSite) {
   ASSERT_NE(description, nullptr);
   EXPECT_EQ(description->summary_style, PageInfoUI::SecuritySummaryColor::RED);
   EXPECT_EQ(description->summary,
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_SUSPICIOUS_SITE_SUMMARY));
+            l10n_util::GetStringFUTF16(IDS_PAGE_INFO_SAFETY_TIP_LOOKALIKE_TITLE,
+                                       u"google.com"));
   EXPECT_EQ(description->details,
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_SUSPICIOUS_SITE_DETAILS));
-  EXPECT_EQ(description->type,
-            PageInfoUI::SecurityDescriptionType::SAFE_BROWSING);
+            l10n_util::GetStringUTF16(IDS_PAGE_INFO_SAFETY_TIP_DESCRIPTION));
+  EXPECT_EQ(description->type, PageInfoUI::SecurityDescriptionType::SAFETY_TIP);
 }

@@ -83,22 +83,6 @@
     "dependencies": ["permission:contextualTasksPrivate"],
     "feature_flag": "ApiContextualTasksPrivate"
   },
-  "experimentalActor": {
-    "contexts": ["privileged_extension"],
-    "dependencies": ["permission:experimentalActor"]
-  },
-  "experimentalAiData": {
-    "contexts": ["privileged_extension"],
-    "dependencies": ["permission:experimentalAiData"]
-  },
-  "glicPrivate": {
-    "contexts": ["privileged_extension"],
-    "dependencies": ["permission:glicPrivate"],
-    "feature_flag": "ApiGlicPrivate"
-  },
-  "glicPrivate.invoke": {
-    "dependencies": ["permission:glicPrivate.invoke"]
-  },
   "app": {
     "blocklist": [
       "2FC374607C2DF285634B67C64A2E356C607091C3",  // Quickoffice
@@ -139,17 +123,12 @@
     // "desktop_android" is not supported.
     "platforms": ["chromeos", "linux", "mac", "win"]
   }],
-  "autotestPrivate": {
-    "dependencies": ["permission:autotestPrivate"],
-    "contexts": ["privileged_extension"]
-  },
   "bookmarkManagerPrivate": {
     "channel": "stable",
     "contexts": ["webui"],
     "matches": [
       "chrome://bookmarks/*",
-      "chrome://bookmarks-side-panel.top-chrome/*",
-      "chrome://read-later.top-chrome/*"
+      "chrome://bookmarks-side-panel.top-chrome/*"
     ],
     // "desktop_android" is not supported.
     "platforms": ["chromeos", "linux", "mac", "win"]
@@ -164,7 +143,6 @@
     "matches": [
       "chrome://bookmarks/*",
       "chrome://bookmarks-side-panel.top-chrome/*",
-      "chrome://read-later.top-chrome/*",
       "chrome://welcome/*"
     ]
   }],
@@ -257,17 +235,13 @@
       "chrome://add-supervision/*",
       "chrome://chrome-signin/*",
       "chrome://contextual-tasks/*",
-      "chrome://glic/*",
-      "chrome://glic-fre/*",
-      "chrome://glic-experimental-opt-in/*",
       "chrome://graduation/*",
       "chrome://mobilesetup/*",
       "chrome://oobe/*",
       "chrome://os-settings/*",
       "chrome://parent-access/*",
       "chrome://password-change/*",
-      "chrome://lock-reauth/*",
-      "chrome://skills/*"
+      "chrome://lock-reauth/*"
     ]
   }, {
     "internal": true,
@@ -347,34 +321,6 @@
     "dependencies": ["permission:cookies"],
     "contexts": ["privileged_extension"]
   },
-  "crashReportPrivate": [{
-    "dependencies": ["permission:crashReportPrivate"],
-    "contexts": ["privileged_extension"],
-    "default_parent": true
-  },
-  {
-    "channel": "stable",
-    "contexts": [
-      "webui"
-    ],
-    "matches": [
-      "chrome://camera-app/*",
-      "chrome://media-app/*",
-      "chrome://recorder-app/*"
-    ]
-  },
-  {
-    "channel": "stable",
-    "contexts": ["webui_untrusted"],
-    "matches": [
-      "chrome-untrusted://boca-app/*",
-      "chrome-untrusted://camera-app/*",
-      "chrome-untrusted://help-app/*",
-      "chrome-untrusted://media-app/*",
-      "chrome-untrusted://projector/*",
-      "chrome-untrusted://projector-annotator/*"
-    ]
-  }],
   "debugger": {
     "dependencies": ["permission:debugger"],
     "contexts": ["privileged_extension"],
@@ -414,10 +360,6 @@
     "dependencies": ["manifest:devtools_page"],
     "contexts": ["privileged_extension"]
   },
-  "dictationPrivate": {
-    "dependencies": ["permission:dictationPrivate"],
-    "contexts": ["privileged_extension"]
-  },
   "documentScan": {
     "dependencies": ["permission:documentScan"],
     "contexts": ["privileged_extension"]
@@ -433,10 +375,6 @@
   },
   "echoPrivate": {
     "dependencies": ["permission:echoPrivate"],
-    "contexts": ["privileged_extension"]
-  },
-  "enterprise.hardwarePlatform": {
-    "dependencies": ["permission:enterprise.hardwarePlatform"],
     "contexts": ["privileged_extension"]
   },
   "enterprise.deviceAttributes": {
@@ -467,28 +405,6 @@
   "enterprise.platformKeysPrivate": {
     "dependencies": ["permission:enterprise.platformKeysPrivate"],
     "contexts": ["privileged_extension"]
-  },
-  "enterprise.reportingPrivate": {
-    "dependencies": ["permission:enterprise.reportingPrivate"],
-    "contexts": ["privileged_extension"]
-  },
-  "enterprise.reportingPrivate.getFileSystemInfo": {
-    "platforms": ["win", "mac", "linux"]
-  },
-  "enterprise.reportingPrivate.getSettings": {
-    "platforms": ["win", "mac"]
-  },
-  "enterprise.reportingPrivate.getAvInfo": {
-    "platforms": ["win"]
-  },
-  "enterprise.reportingPrivate.getHotfixes": {
-    "platforms": ["win"]
-  },
-  "enterprise.reportingPrivate.onDataMaskingRulesTriggered": {
-    "feature_flag": "ApiEnterpriseReportingPrivateOnDataMaskingRulesTriggered"
-  },
-  "enterprise.reportingPrivate.reportForceSaveToCloudEventHandled": {
-    "feature_flag": "ApiEnterpriseReportingPrivateReportForceSaveToCloudEventHandled"
   },
   "proxyOverrideRulesPrivate": {
     "dependencies": ["permission:proxyOverrideRulesPrivate"],
@@ -643,10 +559,6 @@
     "dependencies": ["permission:fontSettings"],
     "contexts": ["privileged_extension"]
   },
-  "gcm": {
-    "dependencies": ["permission:gcm"],
-    "contexts": ["privileged_extension"]
-  },
   "history": {
     "dependencies": ["permission:history"],
     "contexts": ["privileged_extension"]
@@ -659,13 +571,6 @@
     "channel": "dev",
     "dependencies": ["permission:identity"],
     "contexts": ["privileged_extension"]
-  },
-  "indigoPrivate": {
-    "dependencies": ["permission:indigoPrivate"],
-    "contexts": [
-      "privileged_extension"
-    ],
-    "disallow_for_service_workers": true
   },
   "imageLoaderPrivate": {
     "dependencies": ["permission:imageLoaderPrivate"],
@@ -689,10 +594,6 @@
       "chrome://settings/*"
     ]
   }],
-  "instanceID": {
-    "dependencies": ["permission:gcm"],
-    "contexts": ["privileged_extension"]
-  },
   "languageSettingsPrivate": [{
     "dependencies": ["permission:languageSettingsPrivate"],
     "contexts": ["privileged_extension"]
@@ -785,10 +686,6 @@
     "dependencies": ["permission:mediaPlayerPrivate"],
     "contexts": ["privileged_extension"]
   },
-  "mdns": {
-    "dependencies": ["permission:mdns"],
-    "contexts": ["privileged_extension"]
-  },
   "notifications": {
     "dependencies": ["permission:notifications"],
     "contexts": ["privileged_extension"]
@@ -805,17 +702,6 @@
     "dependencies": ["permission:pageCapture"],
     "contexts": ["privileged_extension"]
   },
-  "passwordsPrivate": [{
-    "dependencies": ["permission:passwordsPrivate"],
-    "contexts": ["privileged_extension"]
-  }, {
-    "channel": "stable",
-    "contexts": ["webui"],
-    "matches": [
-      "chrome://settings/*",
-      "chrome://password-manager/*"
-    ]
-  }],
   "permissions": {
     "channel": "stable",
     "extension_types": [
@@ -882,10 +768,6 @@
     ],
     "platforms": ["chromeos"]
   },
-  "readingList": {
-    "dependencies": ["permission:readingList"],
-    "contexts": ["privileged_extension"]
-  },
   "resourcesPrivate": [{
     "dependencies": ["permission:resourcesPrivate"],
     "contexts": ["privileged_extension"]
@@ -896,10 +778,6 @@
       "chrome://print/*"
     ]
   }],
-  "safeBrowsingPrivate": {
-    "dependencies": ["permission:safeBrowsingPrivate"],
-    "contexts": ["privileged_extension"]
-  },
   "search": {
     "dependencies": ["permission:search"],
     "contexts": ["privileged_extension"]
@@ -962,7 +840,6 @@
     "matches": [
       "chrome://bookmarks/*",
       "chrome://bookmarks-side-panel.top-chrome/*",
-      "chrome://read-later.top-chrome/*",
       "chrome://tab-strip.top-chrome/*"
     ]
   }, {
@@ -1034,20 +911,6 @@
     "dependencies": ["permission:topSites"],
     "contexts": ["privileged_extension"]
   },
-  "tts": [{
-    "dependencies": ["permission:tts"],
-    "contexts": ["privileged_extension"]
-  }, {
-    "channel": "stable",
-    "contexts": ["webui"],
-    "matches": [
-      "chrome://oobe/*"
-    ]
-  }],
-  "ttsEngine": {
-    "dependencies": ["permission:ttsEngine"],
-    "contexts": ["privileged_extension"]
-  },
   "usersPrivate": [{
     "dependencies": ["permission:usersPrivate"],
     "contexts": ["privileged_extension"],
@@ -1084,21 +947,6 @@
   "webrtcDesktopCapturePrivate": {
     "dependencies": ["permission:webrtcDesktopCapturePrivate"],
     "contexts": ["privileged_extension"]
-  },
-  "webrtcLoggingPrivate": {
-    "dependencies": ["permission:webrtcLoggingPrivate"],
-    "contexts": ["privileged_extension"]
-  },
-  "webrtcLoggingPrivate.getLogsDirectory": {
-    "component_extensions_auto_granted": false,
-    "allowlist": [
-      // Extension used for API test.
-      "ADFA45434ABA2F1A4647E673F53FF37F8F6047A3",
-      "4F25792AF1AA7483936DE29C07806F203C7170A0",  // http://crbug.com/40545416
-      "BD8781D757D830FC2E85470A1B6E8A718B7EE0D9",  // http://crbug.com/40545416
-      "4AC2B6C63C6480D150DFDA13E4A5956EB1D0DDBB",  // http://crbug.com/40545416
-      "81986D4F846CEDDDB962643FA501D1780DD441BB"   // http://crbug.com/40545416
-    ]
   },
   "webviewTag": {
     "internal": true,

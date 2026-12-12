@@ -11,9 +11,9 @@
             },
             {
                 "domain": "Page",
-                "include": [ "enable", "disable", "setAdBlockingEnabled", "getInstallabilityErrors", "getManifestIcons", "printToPDF", "getAppId", "setSPCTransactionMode", "setRPHRegistrationMode" ],
+                "include": [ "enable", "disable", "printToPDF", "setRPHRegistrationMode" ],
                 "include_events": [],
-                "async": ["getInstallabilityErrors", "getManifestIcons", "printToPDF", "getAppId" ]
+                "async": [ "printToPDF" ]
             },
             {
                 "domain": "Browser",
@@ -24,10 +24,6 @@
                 "domain": "Target",
                 "include": [ "setRemoteLocations", "createTarget" ],
                 "include_events": []
-            },
-            {
-                "domain": "Cast",
-                "async": ["startDesktopMirroring", "startTabMirroring"]
             },
             {
                 "domain": "Emulation",
@@ -58,10 +54,6 @@
             {
                 "domain": "Autofill",
                 "async": [ "setAddresses", "trigger" ]
-            },
-            {
-                "domain": "PWA",
-                "async": [ "changeAppUserSettings", "getOsAppState", "install", "launch", "launchFilesInApp", "uninstall" ]
             },
             {
               "domain": "WebMCP",

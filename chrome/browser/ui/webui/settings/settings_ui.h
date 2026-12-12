@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_SETTINGS_SETTINGS_UI_H_
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_SETTINGS_UI_H_
 
-#include "base/callback_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/buildflags.h"
@@ -21,11 +20,8 @@
 #include "ui/webui/resources/cr_components/customize_color_scheme_mode/customize_color_scheme_mode.mojom.h"
 #include "ui/webui/resources/cr_components/help_bubble/help_bubble.mojom.h"
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "ui/webui/resources/cr_components/signin/signin.mojom.h"
 #include "ui/webui/resources/cr_components/theme_color_picker/theme_color_picker.mojom.h"
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-#include "ui/webui/resources/js/batch_upload_promo/batch_upload_promo.mojom.h"
 
 namespace content {
 class WebUIMessageHandler;
@@ -35,11 +31,8 @@ namespace user_prefs {
 class PrefRegistrySyncable;
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 class ThemeColorPickerHandler;
 class SigninUtilsHandler;
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-class BatchUploadPromoHandler;
 
 class CustomizeColorSchemeModeHandler;
 namespace settings {
@@ -59,15 +52,12 @@ class SettingsUI
       public help_bubble::mojom::HelpBubbleHandlerFactory,
       public customize_color_scheme_mode::mojom::
           CustomizeColorSchemeModeHandlerFactory
-#if !BUILDFLAG(IS_CHROMEOS)
     ,
       // chrome://settings/manageProfile which only exists on !IS_CHROMEOS
       // requires mojo bindings.
       public theme_color_picker::mojom::ThemeColorPickerHandlerFactory,
       public signin::mojom::SigninPageHandlerFactory
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-    ,
-      public batch_upload_promo::mojom::PageHandlerFactory {
+    {
  public:
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
@@ -78,13 +68,6 @@ class SettingsUI
 
   ~SettingsUI() override;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Initializes the WebUI message handlers for CrOS-specific settings that are
-  // still shown in the browser settings UI.
-  void InitBrowserSettingsWebUIHandlers();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_CHROMEOS)
   // Instantiates the implementor of the
   // theme_color_picker::mojom::ThemeColorPickerHandlerFactory mojo interface
   // passing the pending receiver that will be internally bound.
@@ -94,14 +77,6 @@ class SettingsUI
 
   void BindInterface(
       mojo::PendingReceiver<signin::mojom::SigninPageHandlerFactory>
-          pending_receiver);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-  // Instantiates the implementor of the
-  // batch_upload_promo::mojom::PageHandlerFactory mojo interface
-  // passing the pending receiver that will be internally bound.
-  void BindInterface(
-      mojo::PendingReceiver<batch_upload_promo::mojom::PageHandlerFactory>
           pending_receiver);
 
   // Implements support for help bubbles (IPH, tutorials, etc.) in settings
@@ -119,15 +94,6 @@ class SettingsUI
   void AddSettingsPageUIHandler(
       std::unique_ptr<content::WebUIMessageHandler> handler);
 
-  // Makes a request to show a HaTS survey.
-  void TryShowHatsSurveyWithTimeout();
-
-  // Updates, based on account and profile state, the loadTimeData values that
-  // control whether the glic settings page should be shown. Returns the enabled
-  // value.
-  void UpdateShowGlicState();
-
-#if !BUILDFLAG(IS_CHROMEOS)
   // theme_color_picker::mojom::ThemeColorPickerHandlerFactory:
   void CreateThemeColorPickerHandler(
       mojo::PendingRemote<theme_color_picker::mojom::ThemeColorPickerClient>
@@ -146,17 +112,6 @@ class SettingsUI
   std::unique_ptr<SigninUtilsHandler> signin_handler_;
   mojo::Receiver<signin::mojom::SigninPageHandlerFactory>
       signin_handler_factory_receiver_{this};
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-  // batch_upload_promo::mojom::PageHandlerFactory:
-  void CreateBatchUploadPromoHandler(
-      mojo::PendingRemote<batch_upload_promo::mojom::Page> pending_page,
-      mojo::PendingReceiver<batch_upload_promo::mojom::PageHandler>
-          pending_page_handler) override;
-
-  std::unique_ptr<BatchUploadPromoHandler> batch_upload_promo_handler_;
-  mojo::Receiver<batch_upload_promo::mojom::PageHandlerFactory>
-      batch_upload_promo_factory_receiver_{this};
 
   // help_bubble::mojom::HelpBubbleHandlerFactory:
   void CreateHelpBubbleHandler(
@@ -181,8 +136,6 @@ class SettingsUI
   mojo::Receiver<customize_color_scheme_mode::mojom::
                      CustomizeColorSchemeModeHandlerFactory>
       customize_color_scheme_mode_handler_factory_receiver_{this};
-
-  base::CallbackListSubscription glic_settings_state_subscription_;
 
   WEB_UI_CONTROLLER_TYPE_DECL();
 };

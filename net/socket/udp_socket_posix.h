@@ -450,8 +450,8 @@ class NET_EXPORT UDPSocketPosix {
       size_t buf_len,
       size_t maximum_packet_size);
 
-  // recvmmsg() and GRO are only available on Linux, ChromeOS, and Android.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+  // recvmmsg() and GRO are only available on Linux.
+#if BUILDFLAG(IS_LINUX)
   base::expected<DatagramsMetadata, Error> InternalReadMultipleWithGro(
       IOBuffer* buffer,
       size_t buf_len,

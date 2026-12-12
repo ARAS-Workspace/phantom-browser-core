@@ -14,7 +14,6 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/command_line.h"
 #include "base/containers/to_vector.h"
 #include "base/run_loop.h"
@@ -24,15 +23,12 @@
 #include "chrome/browser/extensions/external_provider_manager.h"
 #include "chrome/browser/prefs/session_startup_pref.h"  // nogncheck
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/search/search.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_service_factory.h"
 #include "chrome/browser/search_engines/template_url_prepopulate_data_resolver_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/search_engines/ui_thread_search_terms_data.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
-#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/default_search_manager.h"
@@ -49,14 +45,13 @@
 #include "extensions/common/feature_switch.h"
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/common/switches.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
 
 namespace {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 // Prepopulated id hardcoded in test_extension. We select it to be a
 // prepopulated ID unlikely to match an engine that is part of the TopEngines
 // tier for the environments where the test run, but still matches some
@@ -224,20 +219,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionBrowserTest, OverridenDSEPersists) {
   ExpectSimilar(extension_dse.get(), current_dse);
   EXPECT_EQ(DefaultSearchManager::FROM_EXTENSION, source);
 
-  // Check that new tab url is correctly overriden by extension.
-  std::string actual_new_tab_url = search::GetNewTabPageURL(profile).spec();
-  EXPECT_FALSE(actual_new_tab_url.empty());
-  TemplateURL ext_turl(*extension_dse,
-                       TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION);
-
-  std::string new_tab_url_ext = ext_turl.new_tab_url_ref().ReplaceSearchTerms(
-      TemplateURLRef::SearchTermsArgs(std::u16string()),
-      UIThreadSearchTermsData());
-
-  // A custom NTP URL from the prepopulated data is used.
-  EXPECT_NE(actual_new_tab_url, chrome::kChromeUINewTabPageThirdPartyURL);
-  EXPECT_EQ(actual_new_tab_url, new_tab_url_ext);
-
   // Check that after template url service is loaded, extension dse persists.
   TemplateURLService* url_service =
       TemplateURLServiceFactory::GetForProfile(profile);
@@ -362,7 +343,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionSettingsOverrideTest,
                         "is not allowed for specified platform."),
             extension->install_warnings().front().message);
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace
 }  // namespace extensions

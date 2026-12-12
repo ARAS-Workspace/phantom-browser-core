@@ -38,12 +38,9 @@ bool IsAllowedActionableAlert(const base::Feature& promo_feature) {
   // Add the text names of allowlisted actionable alerts here:
   static constexpr auto kAllowedPromoNames =
       base::MakeFixedFlatSet<std::string_view>({
-          "IPH_DownloadEsbPromo",
           "IPH_HighEfficiencyMode",
-          "IPH_iOSEnhancedBrowsingDesktop",
           "IPH_SignInBenefits",
           "IPH_SignInBenefitsNewSignin",
-          "IPH_SupervisedUserProfileSignin",
           "IPH_TabSearchToolbarButton",
       });
   return kAllowedPromoNames.contains(promo_feature.name);
@@ -85,11 +82,7 @@ bool IsAllowedCustomUiPromo(const base::Feature& promo_feature) {
   //
   // Add the text names of allowlisted rotating promos here:
   static constexpr auto kAllowedPromoNames =
-      base::MakeFixedFlatSet<std::string_view>(
-          {"IPH_AutofillAtMemory", "IPH_ExtensionsZeroStatePromo",
-           "IPH_iOSEnhancedBrowsingDesktop", "IPH_iOSLensPromoDesktop",
-           "IPH_iOSPasswordPromoDesktop", "IPH_iOSTabGroupsDesktop",
-           "IPH_iOSPriceTrackingDesktop"});
+      base::MakeFixedFlatSet<std::string_view>({"IPH_AutofillAtMemory"});
   return kAllowedPromoNames.contains(promo_feature.name);
 }
 
@@ -117,7 +110,6 @@ bool IsAllowedLegacyPromo(const base::Feature& promo_feature) {
           "IPH_DesktopPwaInstall",
           "IPH_DesktopSharedHighlighting",
           "IPH_GMCCastStartStop",
-          "IPH_PriceTrackingInSidePanel",
           "IPH_ReadingListDiscovery",
           "IPH_ReadingListInSidePanel",
           "IPH_TabSearch",

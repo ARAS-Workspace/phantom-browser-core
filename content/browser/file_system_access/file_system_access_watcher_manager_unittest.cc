@@ -59,7 +59,6 @@ namespace {
 
 constexpr char kTestMountPoint[] = "testfs";
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 void SpinEventLoopForABit() {
   base::RunLoop loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
@@ -68,27 +67,20 @@ void SpinEventLoopForABit() {
 }
 
 bool ReportsModifiedPathForLocalObservations() {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   return true;
 #else
   return false;
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 }
 
 bool ReportsChangeInfoForLocalObservations() {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   return true;
 #else
   return false;
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN) ||
-        // BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA) &&
-        // !BUILDFLAG(IS_IOS)
 
 // Accumulates changes it receives from the given `observation`.
 class ChangeAccumulator {
@@ -268,11 +260,7 @@ class FileSystemAccessWatcherManagerTestBase : public testing::Test {
       : task_environment_(std::forward<TaskEnvironmentTraits>(traits)...) {}
 
   void SetUp() override {
-#if BUILDFLAG(IS_WIN)
-    ASSERT_TRUE(dir_.CreateUniqueTempDir());
-    // Convert path to long format to avoid mixing long and 8.3 formats in test.
-    ASSERT_TRUE(dir_.Set(base::MakeLongFilePath(dir_.Take())));
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
     // Temporary files in Mac are created under /var/, which is a symlink that
     // resolves to /private/var/. Set `dir_` directly to the resolved file
     // path, given that the expected FSEvents event paths are reported as
@@ -531,8 +519,7 @@ class FileSystemAccessWatcherManagerRealIOTest
   }
 };
 
-// Watching the local file system is not supported on Android or Fuchsia.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
+// Watching the local file system is not supported on Fuchsia.
 TEST_F(FileSystemAccessWatcherManagerTest, BasicRegistration) {
   base::FilePath dir_path = dir_.GetPath().AppendASCII("dir");
   auto dir_url = manager_->CreateFileSystemURLFromPath(PathInfo(dir_path));
@@ -575,8 +562,6 @@ TEST_F(FileSystemAccessWatcherManagerTest, BasicRegistration) {
   EXPECT_FALSE(
       watcher_manager().HasSourceContainingScopeForTesting(*observation_scope));
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA) &&
-        // !BUILDFLAG(IS_IOS)
 
 TEST_F(FileSystemAccessWatcherManagerTest, BasicRegistrationUnownedSource) {
   base::FilePath file_path = dir_.GetPath().AppendASCII("foo");
@@ -652,12 +637,7 @@ TEST_F(FileSystemAccessWatcherManagerTest, IgnoreSwapFileChanges) {
 
   auto observation_or_error = ObserveDirectory(dir_url, /*is_recursive=*/false);
 
-// Watching the local file system is not supported on Android, iOS, or Fuchsia.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-  ASSERT_FALSE(observation_or_error.has_value());
-  EXPECT_EQ(observation_or_error.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-#else
+  // Watching the local file system is not supported on Fuchsia.
   if (!ReportsChangeInfoForLocalObservations()) {
     GTEST_SKIP();
   }
@@ -678,15 +658,6 @@ TEST_F(FileSystemAccessWatcherManagerTest, IgnoreSwapFileChanges) {
   SpinEventLoopForABit();
 
   FilePathType file_path_type = FilePathType::kFile;
-#if BUILDFLAG(IS_WIN)
-  // There is no way to know the correct handle type on Windows in this
-  // scenario.
-  //
-  // Window's content::FilePathWatcher uses base::GetFileInfo to figure out the
-  // file path type. Since `fileInDir` is deleted, there is nothing to call
-  // base::GetFileInfo on.
-  file_path_type = FilePathType::kUnknown;
-#endif  // BUILDFLAG(IS_WIN)
 
   auto expected_url =
       manager_->CreateFileSystemURLFromPath(PathInfo(non_swap_file_path));
@@ -699,7 +670,6 @@ TEST_F(FileSystemAccessWatcherManagerTest, IgnoreSwapFileChanges) {
     return testing::Matches(testing::ContainerEq(expected_changes))(
         accumulator.changes());
   }));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
 }
 
 TEST_F(FileSystemAccessWatcherManagerTest, RemoveObservation) {
@@ -1042,12 +1012,7 @@ TEST_F(FileSystemAccessWatcherManagerTest, WatchLocalDirectory) {
   auto observation_or_error = ObserveDirectory(dir_url,
                                                /*is_recursive=*/false);
 
-// Watching the local file system is not supported on Android, iOS, or Fuchsia.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-  ASSERT_FALSE(observation_or_error.has_value());
-  EXPECT_EQ(observation_or_error.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-#else
+  // Watching the local file system is not supported on Fuchsia.
   ASSERT_TRUE(observation_or_error.has_value());
   // Constructing an observation registers it with the manager.
   ChangeAccumulator accumulator(std::move(observation_or_error));
@@ -1070,7 +1035,6 @@ TEST_F(FileSystemAccessWatcherManagerTest, WatchLocalDirectory) {
     return testing::Matches(testing::ContainerEq(expected_changes))(
         accumulator.changes());
   }));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
 }
 
 TEST_F(FileSystemAccessWatcherManagerTest,
@@ -1087,13 +1051,7 @@ TEST_F(FileSystemAccessWatcherManagerTest,
   auto observation_or_error = ObserveDirectory(dir_url,
                                                /*is_recursive=*/false);
 
-  // Watching the local file system is not supported on Android, iOS, or
-  // Fuchsia.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-  ASSERT_FALSE(observation_or_error.has_value());
-  EXPECT_EQ(observation_or_error.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-#else
+  // Watching the local file system is not supported on Fuchsia.
   ASSERT_TRUE(observation_or_error.has_value());
 
   ChangeAccumulator accumulator(std::move(observation_or_error));
@@ -1109,7 +1067,6 @@ TEST_F(FileSystemAccessWatcherManagerTest,
   // of this observation.
   SpinEventLoopForABit();
   EXPECT_THAT(accumulator.changes(), testing::IsEmpty());
-#endif  // BUILDFLAG(IS_ANDROID)|| BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
 }
 
 TEST_F(FileSystemAccessWatcherManagerTest, WatchLocalDirectoryRecursively) {
@@ -1125,13 +1082,7 @@ TEST_F(FileSystemAccessWatcherManagerTest, WatchLocalDirectoryRecursively) {
   auto observation_or_error = ObserveDirectory(dir_url,
                                                /*is_recursive=*/true);
 
-  // Watching the local file system is not supported on Android or Fuchsia.
-  // Recursive watching of the local file system is not supported on iOS.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-  ASSERT_FALSE(observation_or_error.has_value());
-  EXPECT_EQ(observation_or_error.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-#else
+  // Watching the local file system is not supported on Fuchsia.
   ASSERT_TRUE(observation_or_error.has_value());
 
   ChangeAccumulator accumulator(std::move(observation_or_error));
@@ -1152,7 +1103,6 @@ TEST_F(FileSystemAccessWatcherManagerTest, WatchLocalDirectoryRecursively) {
     return testing::Matches(testing::Not(testing::IsEmpty()))(
         accumulator.changes());
   }));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
 }
 
 TEST_F(FileSystemAccessWatcherManagerTest, WatchLocalFile) {
@@ -1164,13 +1114,7 @@ TEST_F(FileSystemAccessWatcherManagerTest, WatchLocalFile) {
 
   auto observation_or_error = ObserveFile(file_url);
 
-  // Watching the local file system is not supported on Android, Fuchsia, or
-  // iOS.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-  ASSERT_FALSE(observation_or_error.has_value());
-  EXPECT_EQ(observation_or_error.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-#else
+  // Watching the local file system is not supported on Fuchsia.
   ASSERT_TRUE(observation_or_error.has_value());
 
   ChangeAccumulator accumulator(std::move(observation_or_error));
@@ -1178,28 +1122,16 @@ TEST_F(FileSystemAccessWatcherManagerTest, WatchLocalFile) {
   // Deleting the watched file should notify `accumulator`.
   DeleteFile(file_path);
 
-#if BUILDFLAG(IS_WIN)
-  // There is no way to know the correct handle type on Windows in this
-  // scenario.
-  //
-  // Window's content::FilePathWatcher uses base::GetFileInfo to figure out the
-  // file path type. Since `fileInDir` is deleted, there is nothing to call
-  // base::GetFileInfo on.
-  ChangeInfo change_info(FilePathType::kUnknown, ChangeType::kDeleted,
-                         file_url.path());
-#else
   ChangeInfo change_info =
       ReportsChangeInfoForLocalObservations()
           ? ChangeInfo(FilePathType::kFile, ChangeType::kDeleted,
                        file_url.path())
           : ChangeInfo();
-#endif
   std::list<Change> expected_changes = {{file_url, change_info}};
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return testing::Matches(testing::ContainerEq(expected_changes))(
         accumulator.changes());
   }));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
 }
 
 TEST_F(FileSystemAccessWatcherManagerTest,
@@ -1214,19 +1146,7 @@ TEST_F(FileSystemAccessWatcherManagerTest,
   auto observation_or_error2 = ObserveFile(file_url);
   auto observation_or_error3 = ObserveFile(file_url);
 
-  // Watching the local file system is not supported on Android, iOS, or
-  // Fuchsia.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-  ASSERT_FALSE(observation_or_error1.has_value());
-  ASSERT_FALSE(observation_or_error2.has_value());
-  ASSERT_FALSE(observation_or_error3.has_value());
-  EXPECT_EQ(observation_or_error1.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-  EXPECT_EQ(observation_or_error2.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-  EXPECT_EQ(observation_or_error3.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-#else
+  // Watching the local file system is not supported on Fuchsia.
   ASSERT_TRUE(observation_or_error1.has_value());
   ASSERT_TRUE(observation_or_error2.has_value());
   ASSERT_TRUE(observation_or_error3.has_value());
@@ -1238,22 +1158,11 @@ TEST_F(FileSystemAccessWatcherManagerTest,
   // Deleting the watched file should notify each `accumulator`.
   DeleteFile(file_path);
 
-#if BUILDFLAG(IS_WIN)
-  // There is no way to know the correct handle type on Windows in this
-  // scenario.
-  //
-  // Window's content::FilePathWatcher uses base::GetFileInfo to figure out the
-  // file path type. Since `fileInDir` is deleted, there is nothing to call
-  // base::GetFileInfo on.
-  ChangeInfo change_info(FilePathType::kUnknown, ChangeType::kDeleted,
-                         file_url.path());
-#else
   ChangeInfo change_info =
       ReportsChangeInfoForLocalObservations()
           ? ChangeInfo(FilePathType::kFile, ChangeType::kDeleted,
                        file_url.path())
           : ChangeInfo();
-#endif
   std::list<Change> expected_changes = {{file_url, change_info}};
   const auto expected_changes_matcher = testing::ContainerEq(expected_changes);
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -1261,7 +1170,6 @@ TEST_F(FileSystemAccessWatcherManagerTest,
            testing::Matches(expected_changes_matcher)(accumulator2.changes()) &&
            testing::Matches(expected_changes_matcher)(accumulator3.changes());
   }));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
 }
 
 TEST_F(FileSystemAccessWatcherManagerTest, OutOfScope) {
@@ -1275,13 +1183,7 @@ TEST_F(FileSystemAccessWatcherManagerTest, OutOfScope) {
 
   auto observation_or_error = ObserveFile(file_url);
 
-  // Watching the local file system is not supported on Android, Fuchsia, or
-  // iOS.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-  ASSERT_FALSE(observation_or_error.has_value());
-  EXPECT_EQ(observation_or_error.error()->status,
-            blink::mojom::FileSystemAccessStatus::kNotSupportedError);
-#else
+  // Watching the local file system is not supported on Fuchsia.
   ASSERT_TRUE(observation_or_error.has_value());
 
   ChangeAccumulator accumulator(std::move(observation_or_error));
@@ -1295,7 +1197,6 @@ TEST_F(FileSystemAccessWatcherManagerTest, OutOfScope) {
   SpinEventLoopForABit();
 
   EXPECT_THAT(accumulator.changes(), testing::IsEmpty());
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
 }
 
 TEST_F(FileSystemAccessWatcherManagerTest,

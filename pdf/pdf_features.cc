@@ -41,8 +41,6 @@ BASE_FEATURE(kPdfPortfolio, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enables PDF WebUI save to get PDF content from renderer in blocks.
 BASE_FEATURE(kPdfGetSaveDataInBlocks, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kPdfSearchifySave, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Enables accessibility tags in PDFs to be parsed and integrated into the
 // accessibility tree by Chrome's PDF Viewer. Accessibility tags provide
 // structure and semantics to the text found in a PDF, e.g. they could mark a
@@ -59,19 +57,6 @@ const base::FeatureParam<bool> kPdfUseSkiaPremultiplied{
 // Feature has no effect if Chrome is built with no XFA support.
 BASE_FEATURE(kPdfXfaSupport, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_WIN)
-// Enables PDFium's version 2 font mapping interface, which uses per-request
-// font matching instead of enumerating all fonts upfront. This should improve
-// PDF loading performance on Windows, since the version 2 interface makes
-// PDFium call MapFont() directly for each font request rather than searching a
-// pre-built font list.
-//
-// TODO(crbug.com/500793593): Remove this flag and the code that exists only to
-// support the version 1 font mapping interface, once this safely rolls out.
-BASE_FEATURE(kPdfiumPerRequestFontMatchingWin,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
-
 #if BUILDFLAG(ENABLE_PDF_INK2)
 BASE_FEATURE(kPdfInk2, base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -79,20 +64,6 @@ BASE_FEATURE(kPdfInk2, base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<bool> kPdfInk2TextAnnotations{
     &kPdfInk2, "text-annotations", false};
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
-
-#if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-// Saves the PDF file to Google Drive.
-BASE_FEATURE(kPdfSaveToDrive, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Enables the survey for saving PDF to Google Drive.
-BASE_FEATURE(kPdfSaveToDriveSurvey, base::FEATURE_DISABLED_BY_DEFAULT);
-// The consumer survey trigger ID.
-const base::FeatureParam<std::string> kPdfSaveToDriveSurveyConsumerTriggerId{
-    &kPdfSaveToDriveSurvey, "consumer-trigger-id", ""};
-// The enterprise survey trigger ID.
-const base::FeatureParam<std::string> kPdfSaveToDriveSurveyEnterpriseTriggerId{
-    &kPdfSaveToDriveSurvey, "enterprise-trigger-id", ""};
-#endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 
 void SetIsOopifPdfPolicyEnabled(bool is_oopif_pdf_policy_enabled) {
   g_is_oopif_pdf_policy_enabled = is_oopif_pdf_policy_enabled;

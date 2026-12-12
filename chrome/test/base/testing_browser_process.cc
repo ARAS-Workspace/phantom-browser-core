@@ -12,15 +12,12 @@
 #include "base/path_service.h"
 #include "base/strings/string_util.h"
 #include "base/test/task_environment.h"
-#include "base/time/default_clock.h"
-#include "base/time/default_tick_clock.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browser_process_impl.h"
 #include "chrome/browser/download/download_request_limiter.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
-#include "chrome/browser/media/webrtc/webrtc_log_uploader.h"
 #include "chrome/browser/notifications/notification_platform_bridge.h"
 #include "chrome/browser/notifications/stub_notification_platform_bridge.h"
 #include "chrome/browser/notifications/system_notification_helper.h"
@@ -30,8 +27,6 @@
 #include "chrome/browser/printing/print_job_manager.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/resource_coordinator/resource_coordinator_parts.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
-#include "chrome/browser/serial/serial_policy_allowed_ports.h"
 #include "chrome/browser/status_icons/status_tray.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/testing_browser_process_platform_part.h"
@@ -40,37 +35,26 @@
 #include "components/application_locale_storage/application_locale_storage.h"
 #include "components/embedder_support/origin_trials/origin_trials_settings_storage.h"
 #include "components/metrics/metrics_service.h"
-#include "components/network_time/network_time_tracker.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/permissions/permissions_client.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
-#include "components/supervised_user/core/browser/device_parental_controls.h"
-#include "components/supervised_user/core/browser/device_parental_controls_noop_impl.h"
 #include "content/public/browser/network_service_instance.h"
 #include "extensions/buildflags/buildflags.h"
 #include "media/media_buildflags.h"
 #include "printing/buildflags/buildflags.h"
-#include "services/device/public/cpp/geolocation/buildflags.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/test/test_network_connection_tracker.h"
 #include "services/network/test/test_network_quality_tracker.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-#include "services/device/public/cpp/device_features.h"  // nogncheck
-#include "services/device/public/cpp/geolocation/geolocation_system_permission_manager.h"  // nogncheck
-#include "services/device/public/cpp/test/fake_geolocation_system_permission_manager.h"  // nogncheck
-#endif
 
 #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
 #include "chrome/browser/background/extensions/background_mode_manager.h"
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-#include "chrome/browser/apps/platform_apps/chrome_apps_browser_api_provider.h"
 #include "chrome/browser/ui/apps/chrome_app_window_client.h"
 #include "components/storage_monitor/storage_monitor.h"  // nogncheck crbug.com/40147906
 #include "components/storage_monitor/test_storage_monitor.h"  // nogncheck crbug.com/40147906
@@ -85,34 +69,13 @@
 #include "chrome/browser/printing/print_preview_dialog_controller.h"
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/hid/hid_pinned_notification.h"
-#include "chrome/browser/usb/usb_pinned_notification.h"
-#else
-#include "chrome/browser/hid/hid_status_icon.h"
-#include "chrome/browser/usb/usb_status_icon.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/web_applications/isolated_web_apps/runtime_init.h"
 #include "components/component_updater/component_updater_service.h"
 #include "components/keep_alive_registry/keep_alive_registry.h"
-#if !BUILDFLAG(IS_CHROMEOS)
-#include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
-#include "chrome/browser/media_galleries/media_file_system_registry.h"
-#endif
 
 #if BUILDFLAG(ENABLE_CHROME_NOTIFICATIONS)
 #include "chrome/browser/notifications/notification_ui_manager.h"
 #endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/supervised_user/core/browser/android/android_parental_controls.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -140,17 +103,6 @@ void TestingBrowserProcess::CreateInstance() {
   // ChromeExtensionsBrowserClient).
   g_browser_process = process;
   process->Init();
-
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-  if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
-    auto fake_geolocation_system_permission_manager =
-        std::make_unique<device::FakeGeolocationSystemPermissionManager>();
-    fake_geolocation_system_permission_manager->SetSystemPermission(
-        device::LocationSystemPermissionStatus::kAllowed);
-    device::GeolocationSystemPermissionManager::SetInstance(
-        std::move(fake_geolocation_system_permission_manager));
-  }
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
 }
 
 // static
@@ -165,13 +117,6 @@ void TestingBrowserProcess::TearDownAndDeleteInstance() {
 
 TestingBrowserProcess::TestingBrowserProcess()
     : testing_local_state_(std::make_unique<TestingPrefServiceSimple>()),
-#if BUILDFLAG(IS_ANDROID)
-      device_parental_controls_(
-          std::make_unique<supervised_user::AndroidParentalControls>()),
-#else
-      device_parental_controls_(
-          std::make_unique<supervised_user::DeviceParentalControlsNoOpImpl>()),
-#endif
       platform_part_(std::make_unique<TestingBrowserProcessPlatformPart>()),
       os_crypt_async_(os_crypt_async::GetTestOSCryptAsyncForTesting()) {
   RegisterLocalState(testing_local_state_->registry());
@@ -206,18 +151,11 @@ TestingBrowserProcess::~TestingBrowserProcess() {
   extensions::AppWindowClient::Set(nullptr);
 #endif
 
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-  if (features::IsOsLevelGeolocationPermissionSupportEnabled()) {
-    device::GeolocationSystemPermissionManager::SetInstance(nullptr);
-  }
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-
   if (test_network_connection_tracker_) {
     content::SetNetworkConnectionTrackerForTesting(nullptr);
   }
 
   // Destroy objects in the same way as BrowserProcessImpl does.
-  serial_policy_allowed_ports_.reset();
   testing_local_state_.reset();
   browser_policy_connector_.reset();
 
@@ -306,26 +244,15 @@ void TestingBrowserProcess::Init() {
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-  extensions_browser_client_->AddAPIProvider(
-      std::make_unique<chrome_apps::ChromeAppsBrowserAPIProvider>());
   extensions::AppWindowClient::Set(ChromeAppWindowClient::GetInstance());
 #endif
 
   // Make sure permissions client has been set.
   ChromePermissionsClient::GetInstance();
 
-#if !BUILDFLAG(IS_ANDROID)
   web_app::InitializeIsolatedWebAppRuntime(
       base::PassKey<TestingBrowserProcess>());
   KeepAliveRegistry::GetInstance()->SetIsShuttingDown(false);
-#if BUILDFLAG(IS_CHROMEOS)
-  hid_system_tray_icon_ = std::make_unique<HidPinnedNotification>();
-  usb_system_tray_icon_ = std::make_unique<UsbPinnedNotification>();
-#else
-  hid_system_tray_icon_ = std::make_unique<HidStatusIcon>();
-  usb_system_tray_icon_ = std::make_unique<UsbStatusIcon>();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 void TestingBrowserProcess::EndSession() {}
@@ -425,13 +352,8 @@ TestingBrowserProcess::browser_policy_connector() {
         chrome::DIR_POLICY_FILES, local_policy_path, true, false));
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-    browser_policy_connector_ =
-        std::make_unique<policy::BrowserPolicyConnectorAsh>();
-#else
     browser_policy_connector_ =
         std::make_unique<policy::ChromeBrowserPolicyConnector>();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
     // Note: creating the ChromeBrowserPolicyConnector invokes BrowserThread::
     // GetTaskRunnerForThread(), which initializes a base::LazyInstance of
@@ -470,15 +392,6 @@ StatusTray* TestingBrowserProcess::status_tray() {
   return status_tray_.get();
 }
 
-safe_browsing::SafeBrowsingService*
-TestingBrowserProcess::safe_browsing_service() {
-  return sb_service_.get();
-}
-
-WebRtcLogUploader* TestingBrowserProcess::webrtc_log_uploader() {
-  return webrtc_log_uploader_.get();
-}
-
 subresource_filter::RulesetService*
 TestingBrowserProcess::subresource_filter_ruleset_service() {
   return subresource_filter_ruleset_service_.get();
@@ -507,12 +420,6 @@ TestingBrowserProcess::notification_platform_bridge() {
   }
   return notification_platform_bridge_.get();
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-IntranetRedirectDetector* TestingBrowserProcess::intranet_redirect_detector() {
-  return nullptr;
-}
-#endif
 
 void TestingBrowserProcess::CreateDevToolsProtocolHandler() {}
 
@@ -562,18 +469,6 @@ TestingBrowserProcess::background_printing_manager() {
 #endif
 }
 
-#if BUILDFLAG(IS_ANDROID)
-supervised_user::AndroidParentalControls&
-TestingBrowserProcess::android_parental_controls() {
-  return *device_parental_controls_;
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
-supervised_user::DeviceParentalControls&
-TestingBrowserProcess::device_parental_controls() {
-  return *device_parental_controls_;
-}
-
 const std::string& TestingBrowserProcess::GetApplicationLocale() {
   CHECK(features_);
   CHECK(features_->application_locale_storage());
@@ -608,40 +503,8 @@ TestingBrowserProcess::activity_reporter() {
 
 component_updater::ComponentUpdateService*
 TestingBrowserProcess::component_updater() {
-#if !BUILDFLAG(IS_ANDROID)
   return component_updater_.get();
-#else
-  return nullptr;
-#endif
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-MediaFileSystemRegistry* TestingBrowserProcess::media_file_system_registry() {
-  if (!media_file_system_registry_) {
-    media_file_system_registry_ = std::make_unique<MediaFileSystemRegistry>();
-  }
-  return media_file_system_registry_.get();
-}
-#endif
-
-network_time::NetworkTimeTracker*
-TestingBrowserProcess::network_time_tracker() {
-  if (!network_time_tracker_) {
-    CHECK(local_state());
-    network_time_tracker_ = std::make_unique<network_time::NetworkTimeTracker>(
-        std::unique_ptr<base::Clock>(new base::DefaultClock()),
-        std::unique_ptr<base::TickClock>(new base::DefaultTickClock()),
-        local_state(), nullptr,
-        network_time::NetworkTimeTracker::FETCHES_ON_DEMAND_ONLY);
-  }
-  return network_time_tracker_.get();
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-gcm::GCMDriver* TestingBrowserProcess::gcm_driver() {
-  return nullptr;
-}
-#endif
 
 resource_coordinator::ResourceCoordinatorParts*
 TestingBrowserProcess::resource_coordinator_parts() {
@@ -651,34 +514,6 @@ TestingBrowserProcess::resource_coordinator_parts() {
   }
   return resource_coordinator_parts_.get();
 }
-
-SerialPolicyAllowedPorts* TestingBrowserProcess::serial_policy_allowed_ports() {
-  if (!serial_policy_allowed_ports_) {
-    serial_policy_allowed_ports_ =
-        std::make_unique<SerialPolicyAllowedPorts>(local_state());
-  }
-  return serial_policy_allowed_ports_.get();
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-HidSystemTrayIcon* TestingBrowserProcess::hid_system_tray_icon() {
-  return hid_system_tray_icon_.get();
-}
-
-void TestingBrowserProcess::set_hid_system_tray_icon_for_test(
-    std::unique_ptr<HidSystemTrayIcon> icon) {
-  hid_system_tray_icon_ = std::move(icon);
-}
-
-UsbSystemTrayIcon* TestingBrowserProcess::usb_system_tray_icon() {
-  return usb_system_tray_icon_.get();
-}
-
-void TestingBrowserProcess::set_usb_system_tray_icon_for_test(
-    std::unique_ptr<UsbSystemTrayIcon> icon) {
-  usb_system_tray_icon_ = std::move(icon);
-}
-#endif
 
 os_crypt_async::OSCryptAsync* TestingBrowserProcess::os_crypt_async() {
   return os_crypt_async_.get();
@@ -692,11 +527,7 @@ void TestingBrowserProcess::set_additional_os_crypt_async_provider_for_test(
 }
 
 BuildState* TestingBrowserProcess::GetBuildState() {
-#if !BUILDFLAG(IS_ANDROID)
   return &build_state_;
-#else
-  return nullptr;
-#endif
 }
 
 GlobalFeatures* TestingBrowserProcess::GetFeatures() {
@@ -759,7 +590,6 @@ void TestingBrowserProcess::MaybeStartTearDown() {
   }
   is_torn_down_ = true;
 
-  network_time_tracker_.reset();
 #if BUILDFLAG(ENABLE_CHROME_NOTIFICATIONS)
   notification_ui_manager_.reset();
 #endif
@@ -768,17 +598,6 @@ void TestingBrowserProcess::MaybeStartTearDown() {
 
 void TestingBrowserProcess::ShutdownBrowserPolicyConnector() {
   if (browser_policy_connector_) {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-    // Initial cleanup for ChromeBrowserCloudManagement, shutdown components
-    // that depend on profile and notification system. For example,
-    // ProfileManager observer and KeyServices observer need to be removed
-    // before profiles.
-    auto* cloud_management_controller =
-        browser_policy_connector_->chrome_browser_cloud_management_controller();
-    if (cloud_management_controller) {
-      cloud_management_controller->ShutDown();
-    }
-#endif
     browser_policy_connector_->Shutdown();
   }
 }
@@ -786,16 +605,6 @@ void TestingBrowserProcess::ShutdownBrowserPolicyConnector() {
 TestingBrowserProcessPlatformPart*
 TestingBrowserProcess::GetTestPlatformPart() {
   return platform_part_.get();
-}
-
-void TestingBrowserProcess::SetSafeBrowsingService(
-    safe_browsing::SafeBrowsingService* sb_service) {
-  sb_service_ = sb_service;
-}
-
-void TestingBrowserProcess::SetWebRtcLogUploader(
-    std::unique_ptr<WebRtcLogUploader> uploader) {
-  webrtc_log_uploader_ = std::move(uploader);
 }
 
 void TestingBrowserProcess::SetRulesetService(
@@ -812,13 +621,11 @@ void TestingBrowserProcess::SetStatusTray(
   status_tray_ = std::move(status_tray);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void TestingBrowserProcess::SetComponentUpdater(
     std::unique_ptr<component_updater::ComponentUpdateService>
         component_updater) {
   component_updater_ = std::move(component_updater);
 }
-#endif
 
 TestingPrefServiceSimple* TestingBrowserProcess::GetTestingLocalState() {
   return testing_local_state_.get();

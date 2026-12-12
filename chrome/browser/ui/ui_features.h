@@ -29,7 +29,7 @@ BASE_DECLARE_FEATURE(kCompositorLoadingThrobber);
 
 BASE_DECLARE_FEATURE(kCtrlTabMru);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 BASE_DECLARE_FEATURE(kDseIntegrity);
 BASE_DECLARE_FEATURE(kFewerUpdateConfirmations);
 BASE_DECLARE_FEATURE(kLegacySearchIntegrityCheck);
@@ -62,18 +62,13 @@ bool IsWebuiRefresh2026Enabled();
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-// Controls how extensions show up in the main menu. When enabled, if the
-// current profile has no extensions, instead of a full extensions submenu, only
-// the "Discover Chrome Extensions" item will be present.
-BASE_DECLARE_FEATURE(kExtensionsCollapseMainMenu);
-
 // When enabled, newly installed extensions are pinned to the toolbar by
 // default.
 BASE_DECLARE_FEATURE(kExtensionsPinnedByDefault);
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 BASE_DECLARE_FEATURE(kPdfInfoBar);
 BASE_DECLARE_FEATURE(kSeparateDefaultAndPinPrompt);
 BASE_DECLARE_FEATURE_PARAM(int, kSeparateDefaultAndPinPromptRandSeed);
@@ -83,9 +78,9 @@ BASE_DECLARE_FEATURE_PARAM(int, kSeparateDefaultAndPinPromptDefaultMaxCount);
 BASE_DECLARE_FEATURE_PARAM(int,
                            kSeparateDefaultAndPinPromptDefaultCooldownDays);
 BASE_DECLARE_FEATURE_PARAM(int, kSeparateDefaultAndPinPromptMessageVersion);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // When enabled, user may see the session restore UI flow.
 BASE_DECLARE_FEATURE(kSessionRestoreInfobar);
 
@@ -170,9 +165,6 @@ BASE_DECLARE_FEATURE(kPreloadTopChromeWebUILessNavigations);
 
 BASE_DECLARE_FEATURE(kPressAndHoldEscToExitBrowserFullscreen);
 
-#if BUILDFLAG(IS_WIN)
-BASE_DECLARE_FEATURE(kProcessIsolationSettings);
-#endif  // BUILDFLAG(IS_WIN)
 
 BASE_DECLARE_FEATURE(kRealboxVirtualFocusNavigation);
 
@@ -192,13 +184,10 @@ BASE_DECLARE_FEATURE(kTabDuplicateMetrics);
 
 BASE_DECLARE_FEATURE(kCollapseTabGroupDuringDrag);
 
-#if !BUILDFLAG(IS_ANDROID)
 BASE_DECLARE_FEATURE(kNewTabButtonContextMenu);
 
 BASE_DECLARE_FEATURE(kTabGroupHoverCards);
 bool IsTabGroupHoverCardsEnabled();
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 BASE_DECLARE_FEATURE(kTabHoverCardImages);
 
@@ -236,15 +225,6 @@ BASE_DECLARE_FEATURE(kTabModalUsesDesktopWidget);
 
 BASE_DECLARE_FEATURE(kTearOffWebAppTabOpensWebAppWindow);
 
-#if !BUILDFLAG(IS_ANDROID)
-// Enables a three-button password save dialog variant (essentially adding a
-// "not now" button alongside "never").
-BASE_DECLARE_FEATURE(kThreeButtonPasswordSaveDialog);
-
-// Enables a split button for the "Cancel" action in the Password Save bubble.
-BASE_DECLARE_FEATURE(kPasswordSaveUpdateDropdownMenuExperiment);
-#endif
-
 // Feature which uses a flyover animation for animating side panels (and
 // expansion/contraction of the Vertical Tab Strip).
 //
@@ -259,14 +239,8 @@ BASE_DECLARE_FEATURE(kUseDefaultDeadlineWhenAnimatingBounds);
 
 // TODO(crbug.com/460764864): Cleanup all the enterprise badging feature flags.
 BASE_DECLARE_FEATURE(kEnterpriseProfileBadgingForMenu);
-BASE_DECLARE_FEATURE(kNTPFooterBadgingPolicies);
 
 BASE_DECLARE_FEATURE(kEnterpriseManagementDisclaimerUsesCustomLabel);
-BASE_DECLARE_FEATURE(kEnterpriseReleaseNotes);
-BASE_DECLARE_FEATURE(kManagedProfileRequiredInterstitial);
-// Enables WebUI migration for chrome://management on Android Mobile.
-BASE_DECLARE_FEATURE(kMigrateManagementPageToWebUIOnMobile);
-
 
 // Cocoa to views migration.
 #if BUILDFLAG(IS_MAC)
@@ -276,13 +250,6 @@ BASE_DECLARE_FEATURE(kViewsJSAppModalDialog);
 // Controls whether the site-specific data dialog shows a related installed
 // applications section.
 BASE_DECLARE_FEATURE(kPageSpecificDataDialogRelatedInstalledAppsSection);
-
-// Feature for the promotion banner on the top of chrome://management page
-BASE_DECLARE_FEATURE(kEnableManagementPromotionBanner);
-
-// Gates the optimization to cache LocationBarView in
-// LensOverlayHomeworkPageActionController.
-BASE_DECLARE_FEATURE(kLensOverlayHomeworkPageActionFocusOptimization);
 
 // Enables the anchored message bubble to close when deactivated (e.g. when
 // losing focus).
@@ -297,18 +264,12 @@ BASE_DECLARE_FEATURE(kAiModePageActionOptimization);
 
 BASE_DECLARE_FEATURE(kPageActionsPrioritySelector);
 
-
-// If enabled, the by date history will show in the side panel.
-BASE_DECLARE_FEATURE(kByDateHistoryInSidePanel);
-
 // If enabled, the "Tabs from other devices" side panel will be available.
 BASE_DECLARE_FEATURE(kTabsFromOtherDevicesSidePanel);
 
 // If enabled, the "Tabs from other devices" toolbar button will be pinned by
 // default.
 BASE_DECLARE_FEATURE(kTabsFromOtherDevicesSidePanelPinnedByDefault);
-
-#if !BUILDFLAG(IS_ANDROID)
 
 bool IsWebUIReloadButtonEnabled();
 
@@ -343,17 +304,10 @@ bool IsWebUIToolbarEnabled();
 
 // Returns true if all toolbar controls are being handled by WebUI.
 bool IsWebUIToolbarFullyEnabled();
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Controls whether to show a toast for Chrome non milestone update.
 BASE_DECLARE_FEATURE(kNonMilestoneUpdateToast);
 
-
-#if BUILDFLAG(IS_ANDROID)
-BASE_DECLARE_FEATURE(kAndroidAnimatedProgressBarInBrowser);
-
-bool IsAndroidAnimatedProgressBarInBrowserEnabled();
-#endif  // BUILDFLAG(IS_ANDROID)
 
 BASE_DECLARE_FEATURE(kAiOverlayDialog);
 BASE_DECLARE_FEATURE_PARAM(std::string, kAiOverlayDialogApiKey);
@@ -371,8 +325,6 @@ BASE_DECLARE_FEATURE(kOmniboxResizingPrioritization);
 BASE_DECLARE_FEATURE(kToolbarAppMenuLabelResizing);
 
 BASE_DECLARE_FEATURE(kToolbarProfileChipResizing);
-
-BASE_DECLARE_FEATURE(kToolbarGlicButtonResizing);
 
 // Whether or not OSCryptAsyncAvailabilityInfoBarDelegate is enabled.
 // Currently only used on MacOS as that's the only platform we can

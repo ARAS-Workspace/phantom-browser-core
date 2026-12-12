@@ -11,12 +11,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 
-namespace credential_management {
-class ContentCredentialManager;
-}
 namespace autofill {
-
-class PasswordManagerAutofillHelper;
 
 // Common base class for those AutofillClients that have the //content layer.
 //
@@ -43,15 +38,8 @@ class ContentAutofillClient
       base::PassKey<ContentAutofillDriver> pass_key,
       ContentAutofillDriver& driver) = 0;
 
-  // Returns the ContentCredentialManager for the WebContents that handles
-  // navigator.credentials requests or nullptr if none is available.
-  virtual credential_management::ContentCredentialManager*
-  GetContentCredentialManager() = 0;
-
   // Implementation of AutofillClient:
   bool DocumentUsedWebOTP() final;
-  PasswordManagerAutofillHelperDelegate* GetPasswordManagerAutofillHelper()
-      override;
   AutofillManager* GetAutofillManagerForPrimaryMainFrame() override;
   std::u16string_view GetPageTitle() const override;
 
@@ -59,8 +47,6 @@ class ContentAutofillClient
   friend class content::WebContentsUserData<ContentAutofillClient>;
 
   ContentAutofillDriverFactory autofill_driver_factory_;
-  std::unique_ptr<PasswordManagerAutofillHelper>
-      password_manager_autofill_helper_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };

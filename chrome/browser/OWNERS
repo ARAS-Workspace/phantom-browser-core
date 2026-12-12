@@ -48,8 +48,6 @@ per-file chrome_security_exploit_browsertest.cc=file://content/OWNERS
 
 per-file chrome_service_worker_browsertest.cc=file://content/browser/service_worker/OWNERS
 
-per-file chrome_webusb_browser_client*=file://chrome/browser/usb/OWNERS
-
 per-file chrome_worker_browsertest.cc=file://content/browser/worker_host/OWNERS
 per-file ukm_worker_browsertest.cc=file://content/browser/worker_host/OWNERS
 
@@ -61,7 +59,6 @@ per-file flag-never-expire-list.json=ellyjones@chromium.org
 
 per-file load_library_perf_test.*=xhwang@chromium.org
 
-per-file multi_network_browser_test.cc=stefanoduo@google.com
 
 per-file *.mm=file://ui/base/cocoa/OWNERS
 per-file *_mac.h=file://ui/base/cocoa/OWNERS
@@ -75,8 +72,6 @@ per-file after_startup_task_utils*=joenotcharles@google.com
 per-file *linux*=thomasanderson@chromium.org
 
 per-file unload_browsertest.cc=file://content/OWNERS
-
-per-file web_bluetooth*=file://content/browser/bluetooth/OWNERS
 
 # For security review.
 per-file chrome_browser_interface_binders*=set noparent

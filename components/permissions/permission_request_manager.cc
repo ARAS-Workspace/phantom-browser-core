@@ -14,7 +14,6 @@
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
@@ -41,10 +40,10 @@
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_prompt.h"
 #include "components/permissions/permission_request.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/permission_uma_util.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/permissions_client.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "components/permissions/switches.h"
@@ -58,49 +57,12 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
-#include "ui/base/window_open_disposition_utils.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "components/permissions/android/android_permission_util.h"
-#endif
-
 namespace permissions {
-
-const char kAbusiveNotificationRequestsEnforcementMessage[] =
-    "Chrome is blocking notification permission requests on this site because "
-    "the site tends to show permission requests that mislead, trick, or force "
-    "users into allowing notifications. You should fix the issues as soon as "
-    "possible and submit your site for another review. Learn more at "
-    "https://support.google.com/webtools/answer/9799048.";
-
-const char kAbusiveNotificationRequestsWarningMessage[] =
-    "Chrome might start blocking notification permission requests on this site "
-    "in the future because the site tends to show permission requests that "
-    "mislead, trick, or force users into allowing notifications. You should "
-    "fix the issues as soon as possible and submit your site for another "
-    "review. Learn more at https://support.google.com/webtools/answer/9799048.";
-
-constexpr char kAbusiveNotificationContentEnforcementMessage[] =
-    "Chrome is blocking notification permission requests on this site because "
-    "the site tends to show notifications with content that mislead or trick "
-    "users. You should fix the issues as soon as possible and submit your site "
-    "for another review. Learn more at "
-    "https://support.google.com/webtools/answer/9799048";
-
-constexpr char kAbusiveNotificationContentWarningMessage[] =
-    "Chrome might start blocking notification permission requests on this site "
-    "in the future because the site tends to show notifications with content "
-    "that mislead or trick users. You should fix the issues as soon as "
-    "possible and submit your site for another review. Learn more at "
-    "https://support.google.com/webtools/answer/9799048";
-
-constexpr char kDisruptiveNotificationBehaviorEnforcementMessage[] =
-    "Chrome is blocking notification permission requests on this site because "
-    "the site exhibits behaviors that may be disruptive to users.";
 
 const char kGestureGatedNotificationMessage[] =
     "The Notification permission request was suppressed and shown as a quiet "
@@ -136,20 +98,16 @@ bool ShouldShowQuietRequestAgainIfPreempted(
 }
 
 bool IsMediaRequest(RequestType type) {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (type == RequestType::kCameraPanTiltZoom) {
     return true;
   }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   return type == RequestType::kMicStream || type == RequestType::kCameraStream;
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 bool IsExclusiveAccessRequest(RequestType type) {
   return type == RequestType::kPointerLock ||
          type == RequestType::kKeyboardLock;
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 bool ShouldGroupRequests(PermissionRequest* a, PermissionRequest* b) {
   if (a->requesting_origin() != b->requesting_origin()) {
@@ -159,12 +117,10 @@ bool ShouldGroupRequests(PermissionRequest* a, PermissionRequest* b) {
   if (IsMediaRequest(a->request_type()) && IsMediaRequest(b->request_type())) {
     return true;
   }
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (IsExclusiveAccessRequest(a->request_type()) &&
       IsExclusiveAccessRequest(b->request_type())) {
     return true;
   }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   return false;
 }
 
@@ -179,11 +135,7 @@ bool RequestExistsExactlyOnce(
 }
 
 tabs::TabInterface* GetTabInterface(content::WebContents* web_contents) {
-#if BUILDFLAG(IS_ANDROID)
-  return nullptr;
-#else
   return tabs::TabInterface::MaybeGetFromContents(web_contents);
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 }  // namespace
@@ -241,27 +193,6 @@ void PermissionRequestManager::AddRequest(
     request->Cancelled();
     return;
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  if (!base::FeatureList::IsEnabled(
-          features::kReturnDeniedForNotificationsWhenNoAppLevelSettings) &&
-      request->GetContentSettingsType() == ContentSettingsType::NOTIFICATIONS) {
-    bool app_level_settings_allow_site_notifications =
-        enabled_app_level_notification_permission_for_testing_.has_value()
-            ? enabled_app_level_notification_permission_for_testing_.value()
-            : DoesAppLevelSettingsAllowSiteNotifications();
-    base::UmaHistogramBoolean(
-        "Permissions.Prompt.Notifications.EnabledAppLevel",
-        app_level_settings_allow_site_notifications);
-
-    if (!app_level_settings_allow_site_notifications) {
-      // Automatically cancel site Notification requests when Chrome is not
-      // able to send notifications in an app level.
-      request->Cancelled();
-      return;
-    }
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   if (is_notification_prompt_cooldown_active_ &&
       request->GetContentSettingsType() == ContentSettingsType::NOTIFICATIONS) {
@@ -655,7 +586,6 @@ void PermissionRequestManager::Accept(const PromptOptions& prompt_options) {
     PermissionGrantedIncludingDuplicates(request.get(), prompt_options,
                                          /*is_one_time=*/false);
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     std::optional<ContentSettingsType> content_settings_type =
         RequestTypeToContentSettingsType(request->request_type());
     if (content_settings_type.has_value()) {
@@ -664,7 +594,6 @@ void PermissionRequestManager::Accept(const PromptOptions& prompt_options) {
           PermissionSourceUI::PROMPT, web_contents()->GetBrowserContext(),
           base::Time::Now());
     }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   }
 
   NotifyRequestDecided(action);
@@ -821,24 +750,6 @@ void PermissionRequestManager::FinalizeCurrentRequests() {
   ScheduleDequeueRequestIfNeeded();
 }
 
-void PermissionRequestManager::OpenHelpCenterLink(const ui::Event& event) {
-  CHECK_GT(requests_.size(), 0u);
-  switch (requests_[0]->request_type()) {
-    case permissions::RequestType::kStorageAccess:
-      GetAssociatedWebContents()->OpenURL(
-          content::OpenURLParams(
-              GURL(permissions::kEmbeddedContentHelpCenterURL),
-              content::Referrer(),
-              ui::DispositionFromEventFlags(
-                  event.flags(), WindowOpenDisposition::NEW_FOREGROUND_TAB),
-              ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/false),
-          /*navigation_handle_callback=*/{});
-      break;
-    default:
-      NOTREACHED();
-  }
-}
-
 void PermissionRequestManager::PreIgnoreQuietPrompt() {
   // Random number of seconds in the range [1.0, 2.0).
   double delay_seconds = 1.0 + 1.0 * base::RandDouble();
@@ -888,10 +799,6 @@ void PermissionRequestManager::SetManageClicked() {
   set_manage_clicked();
 }
 
-void PermissionRequestManager::SetLearnMoreClicked() {
-  set_learn_more_clicked();
-}
-
 base::WeakPtr<PermissionPrompt::Delegate>
 PermissionRequestManager::GetWeakPtr() {
   return weak_factory_.GetWeakPtr();
@@ -922,15 +829,11 @@ bool PermissionRequestManager::RecreateView() {
   if (!view_) {
     current_request_prompt_disposition_ =
         PermissionPromptDisposition::NONE_VISIBLE;
-    if (ShouldDropCurrentRequestIfCannotShowQuietly()) {
-      CurrentRequestsDecided(PermissionAction::IGNORED,
-                             /*prompt_options=*/std::monostate());
-      // Use `ShouldCurrentRequestUsePermissionElementSecondaryUI` to also
-      // include allowlisted surfaces.
-    } else if (PermissionUtil::
-                   ShouldCurrentRequestUsePermissionElementSecondaryUI(
-                       this, web_contents()) ||
-               IsCurrentRequestExclusiveAccess()) {
+    // Use `ShouldCurrentRequestUsePermissionElementSecondaryUI` to also
+    // include allowlisted surfaces.
+    if (PermissionUtil::ShouldCurrentRequestUsePermissionElementSecondaryUI(
+            this, web_contents()) ||
+        IsCurrentRequestExclusiveAccess()) {
       Ignore(/*prompt_options=*/std::monostate());
     }
     NotifyPromptRecreateFailed();
@@ -1124,8 +1027,7 @@ void PermissionRequestManager::DequeueRequestIfNeeded() {
                  kPermissionsGestureGatedPromptsMuteGeolocation.Get())) {
           current_request_ui_to_use_ =
               PermissionUiSelector::Decision::UseQuietUi(
-                  QuietUiReason::kTriggeredDueToLackOfGesture,
-                  PermissionUiSelector::Decision::ShowNoWarning());
+                  QuietUiReason::kTriggeredDueToLackOfGesture);
           ShowPrompt();
           return;
         }
@@ -1209,13 +1111,6 @@ void PermissionRequestManager::ShowPrompt() {
     PermissionUmaUtil::PermissionPromptShown(requests_);
 
     if (!requests_.empty()) {
-#if BUILDFLAG(IS_ANDROID)
-      if (requests_[0]->GetContentSettingsType() ==
-          ContentSettingsType::NOTIFICATIONS) {
-        has_requested_notifications_ = true;
-      }
-#endif  // BUILDFLAG(IS_ANDROID)
-
       // The session duration before a permission prompt is displayed is only
       // recorded for geolocation and notifications requests because these two
       // permission types are supported by the PermissionsAI and potentially can
@@ -1243,19 +1138,8 @@ void PermissionRequestManager::ShowPrompt() {
     if (quiet_ui_reason) {
       switch (*quiet_ui_reason) {
         case QuietUiReason::kEnabledInPrefs:
-        case QuietUiReason::kTriggeredByCrowdDeny:
         case QuietUiReason::kServicePredictedVeryUnlikelyGrant:
         case QuietUiReason::kOnDevicePredictedVeryUnlikelyGrant:
-          break;
-        case QuietUiReason::kTriggeredDueToAbusiveRequests:
-          LogWarningToConsole(kAbusiveNotificationRequestsEnforcementMessage);
-          break;
-        case QuietUiReason::kTriggeredDueToAbusiveContent:
-          LogWarningToConsole(kAbusiveNotificationContentEnforcementMessage);
-          break;
-        case QuietUiReason::kTriggeredDueToDisruptiveBehavior:
-          LogWarningToConsole(
-              kDisruptiveNotificationBehaviorEnforcementMessage);
           break;
         case QuietUiReason::kTriggeredDueToLackOfGesture:
           if (requests_[0]->request_type() == RequestType::kNotifications) {
@@ -1269,25 +1153,6 @@ void PermissionRequestManager::ShowPrompt() {
       base::RecordAction(base::UserMetricsAction(
           "Notifications.Quiet.PermissionRequestShown"));
     }
-
-    PermissionsClient::Get()->TriggerPromptHatsSurveyIfEnabled(
-        web_contents(), requests_[0]->request_type(), std::nullopt,
-        DetermineCurrentRequestUIDisposition(),
-        DetermineCurrentRequestUIDispositionReasonForUMA(),
-        requests_[0]->GetGestureType(),
-        /*prompt_display_duration=*/std::nullopt, /*is_post_prompt=*/false,
-        web_contents()
-            ->GetPrimaryMainFrame()
-            ->GetLastCommittedOrigin()
-            .GetURL(),
-        current_request_pepc_prompt_position_,
-        GetRequestInitialStatus(requests_[0].get()),
-        hats_shown_callback_.has_value()
-            ? std::move(hats_shown_callback_.value())
-            : base::DoNothing(),
-        /*prompt_options=*/std::monostate());
-
-    hats_shown_callback_.reset();
   }
   current_request_already_displayed_ = true;
   current_request_first_display_time_ = base::Time::Now();
@@ -1304,11 +1169,6 @@ void PermissionRequestManager::ShowPrompt() {
   if (auto_response_for_test_ != NONE) {
     DoAutoResponseForTesting();
   }
-}
-
-void PermissionRequestManager::SetHatsShownCallback(
-    base::OnceCallback<void()> callback) {
-  hats_shown_callback_ = std::move(callback);
 }
 
 void PermissionRequestManager::DeletePrompt() {
@@ -1329,17 +1189,11 @@ void PermissionRequestManager::ResetViewStateForCurrentRequest() {
   current_request_first_display_time_ = base::Time();
   current_request_decision_time_ = base::Time();
   current_request_prompt_disposition_.reset();
-  prediction_grant_likelihood_.reset();
-  permission_request_relevance_.reset();
-  permission_ai_relevance_model_.reset();
   current_request_ui_to_use_.reset();
-  was_decision_held_back_.reset();
   selector_decisions_.clear();
   should_dismiss_current_request_ = false;
   did_show_prompt_ = false;
   did_click_manage_ = false;
-  did_click_learn_more_ = false;
-  hats_shown_callback_.reset();
   current_request_pepc_prompt_position_.reset();
   current_requests_initial_statuses_.clear();
   if (view_) {
@@ -1373,13 +1227,11 @@ void PermissionRequestManager::CurrentRequestsDecided(
 
   std::optional<permissions::PermissionIgnoredReason> ignore_reason =
       std::nullopt;
-#if !BUILDFLAG(IS_ANDROID)
   // ignore reason metric currently not supported on android
   if (permission_action == PermissionAction::IGNORED) {
     ignore_reason = std::make_optional(
         PermissionsClient::Get()->DetermineIgnoreReason(web_contents()));
   }
-#endif
 
   content::BrowserContext* browser_context =
       web_contents()->GetBrowserContext();
@@ -1390,9 +1242,7 @@ void PermissionRequestManager::CurrentRequestsDecided(
         time_to_decision, DetermineCurrentRequestUIDisposition(),
         DetermineCurrentRequestUIDispositionReasonForUMA(),
         view_ ? std::optional(view_->GetPromptVariants()) : std::nullopt,
-        prediction_grant_likelihood_, permission_request_relevance_,
-        permission_ai_relevance_model_, was_decision_held_back_, ignore_reason,
-        did_show_prompt_, did_click_manage_, did_click_learn_more_,
+        ignore_reason, did_show_prompt_, did_click_manage_,
         requests_[0]->GetContentSettingsType() ==
                 ContentSettingsType::GEOLOCATION_WITH_OPTIONS
             ? std::make_optional<GeolocationAccuracy>(
@@ -1475,10 +1325,6 @@ void PermissionRequestManager::CurrentRequestsDecided(
 }
 
 void PermissionRequestManager::CleanUpRequests() {
-#if BUILDFLAG(IS_ANDROID)
-  has_requested_notifications_ = false;
-#endif  // BUILDFLAG(IS_ANDROID)
-
   // No need to execute the preignore logic as we canceling currently active
   // requests anyway.
   preignore_timer_.Stop();
@@ -1657,39 +1503,14 @@ bool PermissionRequestManager::IsRequestInProgress() const {
 }
 
 bool PermissionRequestManager::CanRestorePrompt() {
-#if BUILDFLAG(IS_ANDROID)
-  return false;
-#else
   return IsRequestInProgress() &&
          current_request_prompt_disposition_.has_value() && !view_;
-#endif
 }
 
 void PermissionRequestManager::RestorePrompt() {
   if (CanRestorePrompt()) {
     ShowPrompt();
   }
-}
-
-bool PermissionRequestManager::ShouldDropCurrentRequestIfCannotShowQuietly()
-    const {
-  std::optional<QuietUiReason> quiet_ui_reason = ReasonForUsingQuietUi();
-  if (quiet_ui_reason.has_value()) {
-    switch (quiet_ui_reason.value()) {
-      case QuietUiReason::kEnabledInPrefs:
-      case QuietUiReason::kServicePredictedVeryUnlikelyGrant:
-      case QuietUiReason::kOnDevicePredictedVeryUnlikelyGrant:
-      case QuietUiReason::kTriggeredByCrowdDeny:
-      case QuietUiReason::kTriggeredDueToLackOfGesture:
-        return false;
-      case QuietUiReason::kTriggeredDueToAbusiveRequests:
-      case QuietUiReason::kTriggeredDueToAbusiveContent:
-      case QuietUiReason::kTriggeredDueToDisruptiveBehavior:
-        return true;
-    }
-  }
-
-  return false;
 }
 
 void PermissionRequestManager::NotifyTabActiveChanged(bool is_active) {
@@ -1757,35 +1578,10 @@ PermissionRequestManager::TakePermissionUiDecisionIfReady() {
 
   for (size_t i = 0; i < selector_decisions_.size(); i++) {
     const std::optional<UiDecision>& decision = selector_decisions_[i];
-    const std::unique_ptr<PermissionUiSelector>& selector =
-        permission_ui_selectors_[i];
-
     if (!decision.has_value()) {
       // We should wait for all higher priority selectors before taking a
       // decision.
       return std::nullopt;
-    }
-
-    if (selector->IsPermissionRequestSupported(
-            requests_.front()->request_type())) {
-      if (!prediction_grant_likelihood_.has_value()) {
-        prediction_grant_likelihood_ =
-            selector->PredictedGrantLikelihoodForUKM();
-      }
-
-      if (!permission_request_relevance_.has_value()) {
-        permission_request_relevance_ =
-            selector->PermissionRequestRelevanceForUKM();
-      }
-
-      if (!permission_ai_relevance_model_.has_value()) {
-        permission_ai_relevance_model_ =
-            selector->PermissionAiRelevanceModelForUKM();
-      }
-
-      if (!was_decision_held_back_.has_value()) {
-        was_decision_held_back_ = selector->WasSelectorDecisionHeldback();
-      }
     }
 
     if (decision->quiet_ui_reason.has_value()) {
@@ -1800,8 +1596,7 @@ PermissionRequestManager::TakePermissionUiDecisionIfReady() {
     }
   }
   // If all selectors are done and none was conclusive, show a normal UI.
-  return UiDecision::UseNormalUi(UiDecision::ShowNoWarning(),
-                                 first_selected_geolocation_accuracy);
+  return UiDecision::UseNormalUi(first_selected_geolocation_accuracy);
 }
 
 void PermissionRequestManager::OnPermissionUiSelectorDone(
@@ -1810,19 +1605,6 @@ void PermissionRequestManager::OnPermissionUiSelectorDone(
   if (current_request_ui_to_use_.has_value()) {
     // We have already made a decision - nothing to do.
     return;
-  }
-
-  if (decision.warning_reason) {
-    switch (*(decision.warning_reason)) {
-      case WarningReason::kAbusiveRequests:
-        LogWarningToConsole(kAbusiveNotificationRequestsWarningMessage);
-        break;
-      case WarningReason::kAbusiveContent:
-        LogWarningToConsole(kAbusiveNotificationContentWarningMessage);
-        break;
-      case WarningReason::kDisruptiveBehavior:
-        break;
-    }
   }
 
   CHECK_LT(selector_index, selector_decisions_.size());
@@ -1837,8 +1619,7 @@ void PermissionRequestManager::OnPermissionUiSelectorDone(
 
 void PermissionRequestManager::SwitchToLoudPrompt() {
   current_request_ui_to_use_ =
-      UiDecision::UseNormalUi(UiDecision::ShowNoWarning(),
-                              current_request_ui_to_use_->geolocation_accuracy);
+      UiDecision::UseNormalUi(current_request_ui_to_use_->geolocation_accuracy);
   view_.reset();
   ShowPrompt();
 }
@@ -1860,11 +1641,6 @@ PermissionRequestManager::DetermineCurrentRequestUIDispositionReasonForUMA() {
   switch (*quiet_ui_reason) {
     case QuietUiReason::kEnabledInPrefs:
       return PermissionPromptDispositionReason::USER_PREFERENCE_IN_SETTINGS;
-    case QuietUiReason::kTriggeredByCrowdDeny:
-    case QuietUiReason::kTriggeredDueToAbusiveRequests:
-    case QuietUiReason::kTriggeredDueToAbusiveContent:
-    case QuietUiReason::kTriggeredDueToDisruptiveBehavior:
-      return PermissionPromptDispositionReason::SAFE_BROWSING_VERDICT;
     case QuietUiReason::kServicePredictedVeryUnlikelyGrant:
       return PermissionPromptDispositionReason::PREDICTION_SERVICE;
     case QuietUiReason::kOnDevicePredictedVeryUnlikelyGrant:
@@ -1904,12 +1680,8 @@ void PermissionRequestManager::DoAutoResponseForTesting() {
 }
 
 bool PermissionRequestManager::IsCurrentRequestExclusiveAccess() const {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   return IsRequestInProgress() &&
          IsExclusiveAccessRequest(requests_[0]->request_type());
-#else
-  return false;
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 }
 
 PermissionEmbargoStatus

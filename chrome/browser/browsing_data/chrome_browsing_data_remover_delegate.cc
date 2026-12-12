@@ -41,7 +41,6 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/crash_upload_list/crash_upload_list.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
-#include "chrome/browser/domain_reliability/service_factory.h"
 #include "chrome/browser/downgrade/snapshot_file_collector.h"
 #include "chrome/browser/downgrade/user_data_downgrade.h"  // nogncheck
 #include "chrome/browser/download/download_core_service.h"
@@ -52,38 +51,25 @@
 #include "chrome/browser/file_system_access/file_system_access_permission_context_factory.h"
 #include "chrome/browser/heavy_ad_intervention/heavy_ad_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
-#include "chrome/browser/history/web_history_service_factory.h"
 #include "chrome/browser/language/url_language_histogram_factory.h"
 #include "chrome/browser/login_detection/login_detection_prefs.h"
 #include "chrome/browser/media/media_engagement_service.h"
 #include "chrome/browser/media/webrtc/media_device_salt_service_factory.h"
-#include "chrome/browser/media/webrtc/webrtc_event_log_manager.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
-#include "chrome/browser/password_manager/factories/account_password_store_factory.h"
-#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
-#include "chrome/browser/payments/browser_binding/browser_bound_key_deleter_service.h"
-#include "chrome/browser/payments/browser_binding/browser_bound_key_deleter_service_factory.h"
 #include "chrome/browser/permissions/permission_actions_history_factory.h"
 #include "chrome/browser/permissions/permission_decision_auto_blocker_factory.h"
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/no_state_prefetch_manager_factory.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/search_prefetch_service.h"
 #include "chrome/browser/preloading/prefetch/search_prefetch/search_prefetch_service_factory.h"
-#include "chrome/browser/private_verification_tokens/private_verification_tokens_service.h"
-#include "chrome/browser/private_verification_tokens/private_verification_tokens_service_factory.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/reading_list/reading_list_model_factory.h"
-#include "chrome/browser/safe_browsing/verdict_cache_manager_factory.h"
 #include "chrome/browser/search_engine_choice/search_engine_choice_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/spellchecker/spellcheck_factory.h"
-#include "chrome/browser/spellchecker/spellcheck_service.h"
+
 #include "chrome/browser/strike_database/strike_database_factory.h"
-#include "chrome/browser/sync/sync_service_factory.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/find_bar/find_bar_state.h"
 #include "chrome/browser/ui/find_bar/find_bar_state_factory.h"
 #include "chrome/browser/webdata_services/web_data_service_factory.h"
@@ -114,24 +100,15 @@
 #include "components/history/core/common/pref_names.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/language/core/browser/url_language_histogram.h"
-#include "components/lens/lens_features.h"
 #include "components/media_device_salt/media_device_salt_service.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/open_from_clipboard/clipboard_recent_content.h"
-#include "components/password_manager/core/browser/features/password_features.h"
-#include "components/password_manager/core/browser/features/password_manager_features_util.h"
-#include "components/password_manager/core/browser/password_manager_metrics_util.h"
-#include "components/password_manager/core/browser/password_store/password_store_interface.h"
-#include "components/password_manager/core/browser/password_store/smart_bubble_stats_store.h"
-#include "components/payments/content/web_payments_web_data_service.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_actions_history.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/prefs/pref_service.h"
-#include "components/reading_list/core/reading_list_model.h"
-#include "components/safe_browsing/core/browser/verdict_cache_manager.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
 #include "components/search_engines/template_url_service.h"
@@ -142,11 +119,7 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/strike_database/strike_database.h"
-#include "components/sync/service/sync_service.h"
-#include "components/sync/service/sync_user_settings.h"
 #include "components/web_cache/browser/web_cache_manager.h"
-#include "components/webrtc_logging/browser/log_cleanup.h"
-#include "components/webrtc_logging/browser/text_log_list.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
@@ -156,13 +129,11 @@
 #include "content/public/browser/ssl_host_state_delegate.h"
 #include "content/public/browser/storage_partition.h"
 #include "device/fido/platform_credential_store.h"
-#include "google_apis/gaia/gaia_urls.h"
 #include "media/base/media_switches.h"
 #include "media/mojo/services/video_decode_perf_history.h"
 #include "media/mojo/services/webrtc_video_perf_history.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "net/base/features.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/http/http_transaction_factory.h"
 #include "net/net_buildflags.h"
@@ -170,28 +141,6 @@
 #include "services/tracing/public/cpp/background_tracing/background_tracing_manager.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/android/customtabs/chrome_origin_verifier.h"
-#include "chrome/browser/android/oom_intervention/oom_intervention_decider.h"
-#include "chrome/browser/android/webapps/webapp_registry.h"
-#include "chrome/browser/feed/feed_service_factory.h"
-#include "chrome/browser/offline_pages/offline_page_model_factory.h"
-#include "chrome/browser/settings/jni_headers/RecentSearchQueue_jni.h"
-#include "chrome/browser/share/share_history.h"
-#include "chrome/browser/share/share_ranking.h"
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#include "components/cdm/browser/media_drm_storage_impl.h"  // nogncheck crbug.com/40147906
-#include "components/feed/core/v2/public/feed_service.h"    // nogncheck
-#include "components/feed/feed_feature_list.h"
-#include "components/installedapp/android/jni_headers/PackageHash_jni.h"
-#include "components/offline_pages/core/offline_page_feature.h"
-#include "components/offline_pages/core/offline_page_model.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/new_tab_page/microsoft_auth/microsoft_auth_service.h"
-#include "chrome/browser/new_tab_page/microsoft_auth/microsoft_auth_service_factory.h"
 #include "chrome/browser/user_education/browser_user_education_storage_service.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
@@ -200,36 +149,12 @@
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "content/public/browser/isolated_web_apps_policy.h"
 #include "content/public/browser/storage_partition_config.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/activity_log/activity_log.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/common/constants.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/net/system_proxy_manager.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/browser_process_platform_part.h"
-#include "chromeos/ash/components/cryptohome/cryptohome_parameters.h"
-#include "chromeos/ash/components/dbus/attestation/attestation_client.h"
-#include "chromeos/ash/components/dbus/attestation/interface.pb.h"
-#include "chromeos/ash/components/dbus/constants/attestation_constants.h"
-#include "chromeos/ash/components/dbus/dbus_thread_manager.h"
-#include "chromeos/components/mahi/public/cpp/mahi_manager.h"
-#include "chromeos/constants/chromeos_features.h"
-#include "components/user_manager/user.h"
-#include "device/fido/cros/credential_store.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/media/cdm_document_service_impl.h"
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
-#endif
 
 using base::UserMetricsAction;
 using content::BrowserContext;
@@ -271,27 +196,8 @@ bool DoesOriginMatchEmbedderMask(uint64_t origin_type_mask,
 
 ChromeBrowsingDataRemoverDelegate::ChromeBrowsingDataRemoverDelegate(
     BrowserContext* browser_context)
-    : profile_(Profile::FromBrowserContext(browser_context))
-#if BUILDFLAG(IS_ANDROID)
-      ,
-      webapp_registry_(std::make_unique<WebappRegistry>())
-#endif
-      ,
-      credential_store_(MakeCredentialStore()) {
-  domain_reliability_clearer_ = base::BindRepeating(
-      [](BrowserContext* browser_context,
-         content::BrowsingDataFilterBuilder* filter_builder,
-         network::mojom::NetworkContext_DomainReliabilityClearMode mode,
-         network::mojom::NetworkContext::ClearDomainReliabilityCallback
-             callback) {
-        network::mojom::NetworkContext* network_context =
-            browser_context->GetDefaultStoragePartition()->GetNetworkContext();
-        network_context->ClearDomainReliability(
-            filter_builder->BuildNetworkServiceFilter(), mode,
-            std::move(callback));
-      },
-      browser_context);
-}
+    : profile_(Profile::FromBrowserContext(browser_context)),
+      credential_store_(MakeCredentialStore()) {}
 
 ChromeBrowsingDataRemoverDelegate::~ChromeBrowsingDataRemoverDelegate() =
     default;
@@ -420,8 +326,7 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
       // TODO(dmurph): Support all backends with filter (crbug.com/40152186).
       base::RecordAction(UserMetricsAction("ClearBrowsingData_History"));
       history_service->DeleteLocalAndRemoteHistoryBetween(
-          WebHistoryServiceFactory::GetForProfile(profile_), delete_begin_,
-          delete_end_, history::kNoAppIdFilter,
+          delete_begin_, delete_end_, history::kNoAppIdFilter,
           CreateTaskCompletionClosure(TracingDataType::kHistory),
           &history_task_tracker_);
     }
@@ -476,25 +381,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
           prerender::NoStatePrefetchManager::CLEAR_PRERENDER_HISTORY);
     }
 
-    base::ThreadPool::PostTaskAndReply(
-        FROM_HERE, {base::TaskPriority::USER_VISIBLE, base::MayBlock()},
-        base::BindOnce(&webrtc_logging::DeleteOldAndRecentWebRtcLogFiles,
-                       webrtc_logging::TextLogList::
-                           GetWebRtcLogDirectoriesForBrowserContextPath(
-                               profile_->GetPath()),
-                       delete_begin_),
-        CreateTaskCompletionClosure(TracingDataType::kWebrtcLogs));
-
-#if BUILDFLAG(IS_ANDROID)
-    // Clear the history information (last launch time and origin URL) of any
-    // registered webapps.
-    webapp_registry_->ClearWebappHistoryForUrls(filter);
-
-    // The ChromeOriginVerifier caches origins for Trusted Web Activities that
-    // have been verified and stores them in Android Preferences.
-    customtabs::ChromeOriginVerifier::ClearBrowsingData();
-#endif
-
     heavy_ad_intervention::HeavyAdService* heavy_ad_service =
         HeavyAdServiceFactory::GetForBrowserContext(profile_);
     if (heavy_ad_service && heavy_ad_service->heavy_ad_blocklist()) {
@@ -507,24 +393,10 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     if (optimization_guide_keyed_service)
       optimization_guide_keyed_service->ClearData();
 
-#if !BUILDFLAG(IS_ANDROID)
     // Remove localStorage data from Lens Overlay UI whenever any history is
     // deleted.
-    if (lens::features::IsLensOverlayTranslateLanguagesFetchEnabled()) {
-      profile_->GetDefaultStoragePartition()->ClearDataForOrigin(
-          content::StoragePartition::REMOVE_DATA_MASK_LOCAL_STORAGE,
-          GURL(chrome::kChromeUILensOverlayUntrustedURL), base::DoNothing());
-    }
-#endif
 
     content::PrefetchServiceDelegate::ClearData(profile_);
-
-#if BUILDFLAG(IS_ANDROID)
-    OomInterventionDecider* oom_intervention_decider =
-        OomInterventionDecider::GetForBrowserContext(profile_);
-    if (oom_intervention_decider)
-      oom_intervention_decider->ClearData();
-#endif
 
     // The SSL Host State that tracks SSL interstitial "proceed" decisions may
     // include origins that the user has visited, so it must be cleared.
@@ -569,25 +441,16 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     FindBarStateFactory::GetForBrowserContext(profile_)->SetLastSearchText(
         std::u16string(), /*web_contents=*/nullptr);
 
-#if BUILDFLAG(IS_ANDROID)
-    if (auto* share_history = sharing::ShareHistory::Get(profile_))
-      share_history->Clear(delete_begin_, delete_end_);
-    if (auto* share_ranking = sharing::ShareRanking::Get(profile_))
-      share_ranking->Clear(delete_begin_, delete_end_);
-#endif
-
     // Also clear the last used time in bookmarks.
     auto* bookmark_model = BookmarkModelFactory::GetForBrowserContext(profile_);
     if (bookmark_model && bookmark_model->loaded()) {
       bookmark_model->ClearLastUsedTimeInRange(delete_begin, delete_end);
     }
 
-#if !BUILDFLAG(IS_ANDROID)
     // Clear any stored User Education session data. Note that we can't clear a
     // specific date range, as this is used for longitudinal metrics reporting,
     // so selectively deleting entries would make the telemetry invalid.
     BrowserUserEducationStorageService::ClearUsageHistory(profile_);
-#endif
 
     // Cleared for DATA_TYPE_HISTORY, DATA_TYPE_COOKIES and DATA_TYPE_PASSWORDS.
     browsing_data::RemoveFederatedSiteSettingsData(delete_begin_, delete_end_,
@@ -627,12 +490,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     base::RecordAction(UserMetricsAction("ClearBrowsingData_Cookies"));
 
     network::mojom::NetworkContext* safe_browsing_context = nullptr;
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-    safe_browsing::SafeBrowsingService* sb_service =
-        g_browser_process->safe_browsing_service();
-    if (sb_service)
-      safe_browsing_context = sb_service->GetNetworkContext(profile_);
-#endif
 
     // Cleared for DATA_TYPE_HISTORY, DATA_TYPE_COOKIES and DATA_TYPE_PASSWORDS.
     browsing_data::RemoveFederatedSiteSettingsData(delete_begin_, delete_end_,
@@ -646,15 +503,9 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
           base::BindOnce(
               &ChromeBrowsingDataRemoverDelegate::CreateTaskCompletionClosure,
               base::Unretained(this), TracingDataType::kCookies));
-      safe_browsing::VerdictCacheManagerFactory::GetForProfile(profile_)
-          ->OnCookiesDeleted();
     }
 
     if (filter_builder->MatchesMostOriginsAndDomains()) {
-#if BUILDFLAG(IS_ANDROID)
-      Java_PackageHash_onCookiesDeleted(base::android::AttachCurrentThread(),
-                                        profile_->GetJavaObject());
-#endif
     }
 
     // Persistent Origin Trial tokens are only saved until the next page
@@ -681,67 +532,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
           delete_begin_, delete_end_, std::move(storage_key_matcher),
           CreateTaskCompletionClosure(TracingDataType::kMediaDeviceSalts));
     }
-
-#if !BUILDFLAG(IS_ANDROID)
-    // Remove local storage data from New Tab page when whenever there's a
-    // Microsoft auth service and cookies and site data is cleared.
-    MicrosoftAuthService* microsoft_auth_service =
-        MicrosoftAuthServiceFactory::GetForProfile(profile_);
-    if (microsoft_auth_service) {
-      microsoft_auth_service->ClearAuthData();
-
-      profile_->GetDefaultStoragePartition()->ClearDataForOrigin(
-          content::StoragePartition::REMOVE_DATA_MASK_LOCAL_STORAGE,
-          chrome::ChromeUINewTabPageURLAsGURL(), base::DoNothing());
-    }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-    if (filter_builder->MatchesMostOriginsAndDomains()) {
-      if (payments::
-              BrowserBoundKeyDeleterService* browser_bound_key_deleter_service =
-                  payments::BrowserBoundKeyDeleterServiceFactory::GetForProfile(
-                      profile_)) {
-        browser_bound_key_deleter_service->RemoveInvalidBBKs();
-      }
-    }
-
-#if BUILDFLAG(IS_CHROMEOS)
-    if (ash::SystemProxyManager::Get() &&
-        filter_builder->MatchesMostOriginsAndDomains()) {
-      // Sends a request to the System-proxy daemon to clear the proxy user
-      // credentials. System-proxy retrieves proxy username and password from
-      // the NetworkService, but not the creation time of the credentials. The
-      // |ClearUserCredentials| request will remove all the cached proxy
-      // credentials. If credentials prior to |delete_begin_| are removed from
-      // System-proxy, the daemon will send a D-Bus request to Chrome to fetch
-      // them from the NetworkService when needed.
-      ash::SystemProxyManager::Get()->ClearUserCredentials();
-    }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-  }
-
-  //////////////////////////////////////////////////////////////////////////////
-  // DATA_TYPE_PRIVATE_VERIFICATION_TOKENS
-  if (remove_mask & constants::DATA_TYPE_PRIVATE_VERIFICATION_TOKENS) {
-    if (base::FeatureList::IsEnabled(
-            net::features::kEnablePrivateVerificationTokens)) {
-      if (auto* pvt_service =
-              PrivateVerificationTokensServiceFactory::GetForProfile(
-                  profile_)) {
-        auto done_closure = CreateTaskCompletionClosure(
-            TracingDataType::kPrivateVerificationTokens);
-
-        if (filter_builder->MatchesAllOriginsAndDomains()) {
-          pvt_service->DeleteTokens(delete_begin_, delete_end_,
-                                    std::move(done_closure),
-                                    /*issuers=*/std::nullopt);
-        } else {
-          pvt_service->DeleteTokensByFilter(
-              delete_begin_, delete_end_,
-              filter_builder->BuildStorageKeyFilter(), std::move(done_closure));
-        }
-      }
-    }
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -765,9 +555,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     if (handler_registry)
       handler_registry->ClearUserDefinedHandlers(delete_begin_, delete_end_);
 
-    ChromeTranslateClient::CreateTranslatePrefs(prefs)
-        ->DeleteNeverPromptSitesBetween(delete_begin_, delete_end_);
-
     host_content_settings_map_->ClearSettingsForOneTypeWithPredicate(
         ContentSettingsType::PERMISSION_AUTOREVOCATION_DATA, delete_begin,
         delete_end, website_settings_filter);
@@ -781,7 +568,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
         ContentSettingsType::COOKIE_CONTROLS_METADATA, delete_begin, delete_end,
         website_settings_filter);
 
-#if !BUILDFLAG(IS_ANDROID)
     content::HostZoomMap* zoom_map =
         content::HostZoomMap::GetDefaultForBrowserContext(profile_);
     zoom_map->ClearZoomLevels(delete_begin, delete_end_);
@@ -790,7 +576,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     // cleared.
     performance_manager::user_tuning::prefs::ClearTabDiscardExceptions(
         prefs, delete_begin_, delete_end_);
-#endif  // !BUILDFLAG(IS_ANDROID)
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -812,28 +597,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
 
   //////////////////////////////////////////////////////////////////////////////
   // DATA_TYPE_LOCAL_CUSTOM_DICTIONARY
-  if (remove_mask & constants::DATA_TYPE_LOCAL_CUSTOM_DICTIONARY) {
-    auto* spellcheck = SpellcheckServiceFactory::GetForContext(profile_);
-    if (spellcheck) {
-      auto* dict = spellcheck->GetCustomDictionary();
-      if (dict)
-        dict->Clear();
-    }
-  }
-
-  //////////////////////////////////////////////////////////////////////////////
-  // DATA_TYPE_READING_LIST
-  if (remove_mask & constants::DATA_TYPE_READING_LIST) {
-    auto* reading_list_model =
-        ReadingListModelFactory::GetForBrowserContext(profile_);
-    if (reading_list_model) {
-      if (delete_begin_.is_null() && delete_end_.is_max()) {
-        reading_list_model->DeleteAllEntries(FROM_HERE);
-      } else {
-        NOTIMPLEMENTED();
-      }
-    }
-  }
 
   //////////////////////////////////////////////////////////////////////////////
   // DATA_TYPE_PERSISTENT_PERMISSION
@@ -893,7 +656,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
         ContentSettingsType::FILE_SYSTEM_LAST_PICKED_DIRECTORY, delete_begin,
         delete_end, website_settings_filter);
 
-#if !BUILDFLAG(IS_ANDROID)
     host_content_settings_map_->ClearSettingsForOneTypeWithPredicate(
         ContentSettingsType::INITIALIZED_TRANSLATIONS, delete_begin_,
         delete_end_, website_settings_filter);
@@ -901,7 +663,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     host_content_settings_map_->ClearSettingsForOneTypeWithPredicate(
         ContentSettingsType::INTENT_PICKER_DISPLAY, delete_begin_, delete_end_,
         website_settings_filter);
-#endif
 
     host_content_settings_map_->ClearSettingsForOneTypeWithPredicate(
         ContentSettingsType::NOTIFICATION_INTERACTIONS, delete_begin_,
@@ -936,18 +697,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
   // Password manager
   if (remove_mask & constants::DATA_TYPE_PASSWORDS) {
     CHECK(nullable_filter.is_null());
-    base::RecordAction(UserMetricsAction("ClearBrowsingData_Passwords"));
-    auto password_store = ProfilePasswordStoreFactory::GetForProfile(
-        profile_, ServiceAccessType::EXPLICIT_ACCESS);
-
-    if (password_store) {
-      password_store->RemoveLoginsCreatedBetween(
-          FROM_HERE, delete_begin_, delete_end_,
-          CreateTaskCompletionCallback(
-              TracingDataType::kPasswords,
-              /* data_type_mask= */ constants::DATA_TYPE_PASSWORDS));
-    }
-
     profile_->GetDefaultStoragePartition()
         ->GetNetworkContext()
         ->ClearHttpAuthCache(
@@ -956,19 +705,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
             filter_builder->BuildNetworkServiceFilter(),
             CreateTaskCompletionClosureForMojo(
                 TracingDataType::kHttpAuthCache));
-
-#if BUILDFLAG(IS_CHROMEOS)
-    if (ash::SystemProxyManager::Get()) {
-      // Sends a request to the System-proxy daemon to clear the proxy user
-      // credentials. System-proxy retrieves proxy username and password from
-      // the NetworkService, but not the creation time of the credentials. The
-      // |ClearUserCredentials| request will remove all the cached proxy
-      // credentials. If credentials prior to |delete_begin_| are removed from
-      // System-proxy, the daemon will send a D-Bus request to Chrome to fetch
-      // them from the NetworkService when needed.
-      ash::SystemProxyManager::Get()->ClearUserCredentials();
-    }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
     if (credential_store_) {
       credential_store_->DeleteCredentials(
@@ -980,58 +716,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     browsing_data::RemoveFederatedSiteSettingsData(delete_begin_, delete_end_,
                                                    website_settings_filter,
                                                    host_content_settings_map_);
-
-    // Record that a password removal action happened for the profile store.
-    AddPasswordRemovalReason(
-        profile_->GetPrefs(), password_manager::IsAccountStore(false),
-        password_manager::metrics_util::PasswordManagerCredentialRemovalReason::
-            kClearBrowsingData);
-  }
-
-  if (remove_mask & constants::DATA_TYPE_ACCOUNT_PASSWORDS) {
-    CHECK(nullable_filter.is_null());
-    auto account_store = AccountPasswordStoreFactory::GetForProfile(
-        profile_, ServiceAccessType::EXPLICIT_ACCESS);
-
-    if (account_store) {
-      account_store->RemoveLoginsCreatedBetween(
-          FROM_HERE, delete_begin_, delete_end_,
-          CreateTaskCompletionCallback(TracingDataType::kAccountPasswords,
-                                       constants::DATA_TYPE_ACCOUNT_PASSWORDS));
-    }
-
-    // Record that a password removal action happened for the account store.
-    AddPasswordRemovalReason(
-        profile_->GetPrefs(), password_manager::IsAccountStore(true),
-        password_manager::metrics_util::PasswordManagerCredentialRemovalReason::
-            kClearBrowsingData);
-  }
-
-  CHECK(deferred_disable_passwords_auto_signin_cb_.is_null());
-  if ((remove_mask & content::BrowsingDataRemover::DATA_TYPE_COOKIES) &&
-      !filter_builder->PartitionedCookiesOnly()) {
-    // Unretained() is safe, this is only executed in OnTasksComplete() if the
-    // object is still alive. Also, see the field docs for motivation.
-    deferred_disable_passwords_auto_signin_cb_ = base::BindOnce(
-        &ChromeBrowsingDataRemoverDelegate::DisablePasswordsAutoSignin,
-        base::Unretained(this), filter);
-  }
-
-  if (remove_mask & constants::DATA_TYPE_HISTORY) {
-    password_manager::PasswordStoreInterface* password_store =
-        ProfilePasswordStoreFactory::GetForProfile(
-            profile_, ServiceAccessType::EXPLICIT_ACCESS)
-            .get();
-
-    if (password_store) {
-      password_manager::SmartBubbleStatsStore* stats_store =
-          password_store->GetSmartBubbleStatsStore();
-      if (stats_store) {
-        stats_store->RemoveStatisticsByOriginAndTime(
-            nullable_filter, delete_begin_, delete_end_,
-            CreateTaskCompletionClosure(TracingDataType::kPasswordsStatistics));
-      }
-    }
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -1078,24 +762,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     }
   }
 
-  if ((remove_mask & constants::DATA_TYPE_PASSWORDS)
-#if !BUILDFLAG(IS_ANDROID)
-      || (remove_mask & constants::DATA_TYPE_FORM_DATA)
-#endif  // !BUILDFLAG(IS_ANDROID)
-  ) {
-    scoped_refptr<payments::WebPaymentsWebDataService>
-        payment_web_data_service =
-            webdata_services::WebDataServiceWrapperFactory::
-                GetWebPaymentsWebDataServiceForBrowserContext(
-                    profile_, ServiceAccessType::EXPLICIT_ACCESS);
-    if (payment_web_data_service) {
-      payment_web_data_service->ClearSecurePaymentConfirmationCredentials(
-          delete_begin_, delete_end_,
-          CreateTaskCompletionClosure(
-              TracingDataType::kSecurePaymentConfirmationCredentials));
-    }
-  }
-
   //////////////////////////////////////////////////////////////////////////////
   // DATA_TYPE_CACHE
   if (remove_mask & content::BrowsingDataRemover::DATA_TYPE_CACHE) {
@@ -1126,49 +792,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
               profile_));
     }
 
-#if BUILDFLAG(IS_ANDROID)
-    if (filter_builder->MatchesMostOriginsAndDomains()) {
-      // Don't bridge through if the service isn't present, which means
-      // we're probably running in a native unit test.
-      feed::FeedService* service =
-          feed::FeedServiceFactory::GetForBrowserContext(profile_);
-      if (service) {
-        service->ClearCachedData();
-      }
-    }
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_ANDROID)
-    // For now we're considering offline pages as cache, so if we're removing
-    // cache we should remove offline pages as well.
-    if (remove_mask & content::BrowsingDataRemover::DATA_TYPE_CACHE) {
-      auto* offline_page_model =
-          offline_pages::OfflinePageModelFactory::GetForBrowserContext(
-              profile_);
-      if (offline_page_model)
-        offline_page_model->DeleteCachedPagesByURLPredicate(
-            filter,
-            base::IgnoreArgs<offline_pages::OfflinePageModel::DeletePageResult>(
-                CreateTaskCompletionClosure(TracingDataType::kOfflinePages)));
-
-      // Deletes the recent search entries for Android Settings.
-      Java_RecentSearchQueue_deleteDiskData(
-          base::android::AttachCurrentThread());
-    }
-#endif
-
-    // TODO(crbug.com/41380998): Remove null-check.
-    if (filter_builder->MatchesMostOriginsAndDomains()) {
-      auto* webrtc_event_log_manager = WebRtcEventLogManager::GetInstance();
-      if (webrtc_event_log_manager) {
-        webrtc_event_log_manager->ClearCacheForBrowserContext(
-            profile_, delete_begin_, delete_end_,
-            CreateTaskCompletionClosure(TracingDataType::kWebrtcEventLogs));
-      } else {
-        LOG(ERROR) << "WebRtcEventLogManager not instantiated.";
-      }
-    }
-
     // Mark cached favicons as expired to force redownload on next visit.
     if (filter_builder->MatchesMostOriginsAndDomains()) {
       history::HistoryService* history_service =
@@ -1183,13 +806,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
       }
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    // If the cache from the browser is cleared. Mahi should clear its cache.
-    if (filter_builder->MatchesMostOriginsAndDomains() &&
-        chromeos::features::IsMahiEnabled() && chromeos::MahiManager::Get()) {
-      chromeos::MahiManager::Get()->ClearCache();
-    }
-#endif
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -1199,52 +815,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     // Licenses.
     base::RecordAction(UserMetricsAction("ClearBrowsingData_ContentLicenses"));
 
-#if BUILDFLAG(IS_CHROMEOS)
-    // On Chrome OS, delete any content protection platform keys.
-    // Platform keys do not support filtering by domain, so skip this if
-    // clearing only a specified set of sites.
-    if (filter_builder->MatchesMostOriginsAndDomains()) {
-      const user_manager::User* user =
-          ash::ProfileHelper::Get()->GetUserByProfile(profile_);
-      if (!user) {
-        LOG(WARNING) << "Failed to find user for current profile.";
-      } else {
-        ::attestation::DeleteKeysRequest request;
-        request.set_username(cryptohome::CreateAccountIdentifierFromAccountId(
-                                 user->GetAccountId())
-                                 .account_id());
-        request.set_key_label_match(
-            ash::attestation::kContentProtectionKeyPrefix);
-        request.set_match_behavior(
-            ::attestation::DeleteKeysRequest::MATCH_BEHAVIOR_PREFIX);
-
-        auto clear_platform_keys_callback = base::BindOnce(
-            &ChromeBrowsingDataRemoverDelegate::OnClearPlatformKeys,
-            weak_ptr_factory_.GetWeakPtr(),
-            CreateTaskCompletionClosure(TracingDataType::kTpmAttestationKeys));
-        ash::AttestationClient::Get()->DeleteKeys(
-            request, base::BindOnce(
-                         [](decltype(clear_platform_keys_callback) cb,
-                            const ::attestation::DeleteKeysReply& reply) {
-                           std::move(cb).Run(reply.status() ==
-                                             ::attestation::STATUS_SUCCESS);
-                         },
-                         std::move(clear_platform_keys_callback)));
-      }
-    }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_ANDROID)
-    cdm::MediaDrmStorageImpl::ClearMatchingLicenses(
-        prefs, delete_begin_, delete_end, nullable_filter,
-        CreateTaskCompletionClosure(TracingDataType::kCdmLicenses));
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_WIN)
-    CdmDocumentServiceImpl::ClearCdmData(
-        profile_, delete_begin, delete_end, nullable_filter,
-        CreateTaskCompletionClosure(TracingDataType::kCdmLicenses));
-#endif  // BUILDFLAG(IS_WIN)
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -1295,22 +865,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
   }
 
   //////////////////////////////////////////////////////////////////////////////
-  // Domain reliability.
-  if (remove_mask & (content::BrowsingDataRemover::DATA_TYPE_COOKIES |
-                     constants::DATA_TYPE_HISTORY)) {
-    network::mojom::NetworkContext_DomainReliabilityClearMode mode;
-    if (remove_mask & content::BrowsingDataRemover::DATA_TYPE_COOKIES)
-      mode = network::mojom::NetworkContext::DomainReliabilityClearMode::
-          CLEAR_CONTEXTS;
-    else
-      mode = network::mojom::NetworkContext::DomainReliabilityClearMode::
-          CLEAR_BEACONS;
-    domain_reliability_clearer_.Run(filter_builder, mode,
-                                    CreateTaskCompletionClosureForMojo(
-                                        TracingDataType::kDomainReliability));
-  }
-
-  //////////////////////////////////////////////////////////////////////////////
   // Persisted isolated origins.
   // Clear persisted isolated origins when cookies and other site data are
   // cleared (DATA_TYPE_ISOLATED_ORIGINS is part of DATA_TYPE_SITE_DATA), or
@@ -1344,15 +898,9 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
 
 //////////////////////////////////////////////////////////////////////////////
 // DATA_TYPE_WEB_APP_DATA
-#if BUILDFLAG(IS_ANDROID)
-  // Clear all data associated with registered webapps.
-  if (remove_mask & constants::DATA_TYPE_WEB_APP_DATA)
-    webapp_registry_->UnregisterWebappsForUrls(filter);
-#endif
 
 //////////////////////////////////////////////////////////////////////////////
 // Remove web app history.
-#if !BUILDFLAG(IS_ANDROID)
   if (remove_mask & constants::DATA_TYPE_HISTORY &&
       web_app::AreWebAppsEnabled(profile_)) {
     auto* web_app_provider =
@@ -1361,7 +909,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
         delete_begin, delete_end,
         CreateTaskCompletionClosure(TracingDataType::kWebAppHistory));
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   //////////////////////////////////////////////////////////////////////////////
   // Remove external protocol data.
@@ -1408,7 +955,6 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
     login_detection::prefs::RemoveLoginDetectionData(prefs);
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   //////////////////////////////////////////////////////////////////////////////
   // Isolated Web Apps.
   // If no StoragePartition was specified in the filter, make additional
@@ -1457,30 +1003,11 @@ void ChromeBrowsingDataRemoverDelegate::RemoveEmbedderData(
       }
     }
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   //////////////////////////////////////////////////////////////////////////////
   // DATA_TYPE_TABS
   if (remove_mask & constants::DATA_TYPE_TABS) {
-#if BUILDFLAG(IS_ANDROID)
-    base::RecordAction(UserMetricsAction("ClearBrowsingData_Tabs"));
-
-    for (TabModel* tab_model : TabModelList::models()) {
-      if (tab_model->GetProfile() != profile_ || tab_model->IsOffTheRecord()) {
-        continue;
-      }
-
-      tab_model->CloseTabsNavigatedInTimeWindow(delete_begin, delete_end);
-    }
-
-    TabModel* archived_tab_model = TabModelList::GetArchivedTabModel();
-    if (archived_tab_model) {
-      archived_tab_model->CloseTabsNavigatedInTimeWindow(delete_begin,
-                                                         delete_end);
-    }
-#else   // BUILDFLAG(IS_ANDROID)
     NOTIMPLEMENTED();
-#endif  // BUILDFLAG(IS_ANDROID)
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -1570,15 +1097,6 @@ void ChromeBrowsingDataRemoverDelegate::OnTaskComplete(
   if (!pending_sub_tasks_.empty())
     return;
 
-  if (deferred_disable_passwords_auto_signin_cb_) {
-    std::move(deferred_disable_passwords_auto_signin_cb_).Run();
-
-    // Might have added new tasks.
-    if (!pending_sub_tasks_.empty()) {
-      return;
-    }
-  }
-
   slow_pending_tasks_closure_.Cancel();
 
   DCHECK(!callback_.is_null());
@@ -1597,8 +1115,6 @@ const char* ChromeBrowsingDataRemoverDelegate::GetHistogramSuffix(
       return "AutofillData";
     case TracingDataType::kAutofillOrigins:
       return "AutofillOrigins";
-    case TracingDataType::kDomainReliability:
-      return "DomainReliability";
     case TracingDataType::kWebrtcLogs:
       return "WebrtcLogs";
     case TracingDataType::kVideoDecodeHistory:
@@ -1645,8 +1161,6 @@ const char* ChromeBrowsingDataRemoverDelegate::GetHistogramSuffix(
       return "WebrtcVideoPerfHistory";
     case TracingDataType::kMediaDeviceSalts:
       return "MediaDeviceSalts";
-    case TracingDataType::kPrivateVerificationTokens:
-      return "PrivateVerificationTokens";
   }
 }
 // LINT.ThenChange(//tools/metrics/histograms/metadata/history/histograms.xml:History.ClearBrowsingData.Duration.ChromeTask.Task)
@@ -1671,16 +1185,6 @@ ChromeBrowsingDataRemoverDelegate::CreateTaskCompletionClosure(
                         /*success=*/true);
 }
 
-base::OnceCallback<void(bool)>
-ChromeBrowsingDataRemoverDelegate::CreateTaskCompletionCallback(
-    TracingDataType data_type,
-    uint64_t data_type_mask) {
-  OnTaskStarted(data_type);
-  return base::BindOnce(&ChromeBrowsingDataRemoverDelegate::OnTaskComplete,
-                        weak_ptr_factory_.GetWeakPtr(), data_type,
-                        data_type_mask, base::TimeTicks::Now());
-}
-
 base::OnceClosure
 ChromeBrowsingDataRemoverDelegate::CreateTaskCompletionClosureForMojo(
     TracingDataType data_type) {
@@ -1703,74 +1207,12 @@ void ChromeBrowsingDataRemoverDelegate::RecordUnfinishedSubTasks() {
   }
 }
 
-#if BUILDFLAG(IS_ANDROID)
-void ChromeBrowsingDataRemoverDelegate::OverrideWebappRegistryForTesting(
-    std::unique_ptr<WebappRegistry> webapp_registry) {
-  webapp_registry_ = std::move(webapp_registry);
-}
-#endif
-
-void ChromeBrowsingDataRemoverDelegate::
-    OverrideDomainReliabilityClearerForTesting(
-        DomainReliabilityClearer clearer) {
-  domain_reliability_clearer_ = std::move(clearer);
-}
-
 bool ChromeBrowsingDataRemoverDelegate::IsForAllTime() const {
   return delete_begin_ == base::Time() && delete_end_ == base::Time::Max();
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void ChromeBrowsingDataRemoverDelegate::OnClearPlatformKeys(
-    base::OnceClosure done,
-    bool result) {
-  LOG_IF(ERROR, !result) << "Failed to clear platform keys.";
-  std::move(done).Run();
-}
-#endif
-
 std::unique_ptr<device::fido::PlatformCredentialStore>
 ChromeBrowsingDataRemoverDelegate::MakeCredentialStore() {
   return
-#if BUILDFLAG(IS_CHROMEOS)
-      std::make_unique<
-          device::fido::cros::PlatformAuthenticatorCredentialStore>();
-#else
       nullptr;
-#endif
 }
-
-void ChromeBrowsingDataRemoverDelegate::DisablePasswordsAutoSignin(
-    const base::RepeatingCallback<bool(const GURL&)>& url_filter) {
-  scoped_refptr<password_manager::PasswordStoreInterface> profile_store =
-      ProfilePasswordStoreFactory::GetForProfile(
-          profile_, ServiceAccessType::EXPLICIT_ACCESS);
-  scoped_refptr<password_manager::PasswordStoreInterface> account_store =
-      AccountPasswordStoreFactory::GetForProfile(
-          profile_, ServiceAccessType::EXPLICIT_ACCESS);
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(profile_);
-  if (profile_store) {
-    profile_store->DisableAutoSignInForOrigins(
-        url_filter,
-        CreateTaskCompletionClosure(
-            TracingDataType::kDisableAutoSigninForProfilePasswords));
-  }
-  if (account_store &&
-      // TODO(crbug.com/470332074): This should check for
-      // "enabled" instead of "active" because this code is just trying to
-      // delete data from all relevant places. The if() statement is just making
-      // sure the storage exists before we make a deletion call on it. This
-      // seems to match the semantics of "enabled".
-      password_manager::features_util::IsAccountStorageActive(sync_service)) {
-    account_store->DisableAutoSignInForOrigins(
-        url_filter,
-        CreateTaskCompletionClosure(
-            TracingDataType::kDisableAutoSigninForAccountPasswords));
-  }
-}
-
-#if BUILDFLAG(IS_ANDROID)
-DEFINE_JNI(PackageHash)
-DEFINE_JNI(RecentSearchQueue)
-#endif

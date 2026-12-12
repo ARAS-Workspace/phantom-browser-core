@@ -52,7 +52,6 @@ group("api_implementations") {
     "//extensions/browser/api/system_network",
     "//extensions/browser/api/test",
     "//extensions/browser/api/user_scripts",
-    "//extensions/browser/api/webstore_private",
   ]
 
   # APIs that are currently not supported on desktop-android.
@@ -64,7 +63,6 @@ group("api_implementations") {
       "//extensions/browser/api/app_window",
       "//extensions/browser/api/audio",
       "//extensions/browser/api/automation_internal",
-      "//extensions/browser/api/feedback_private",
       "//extensions/browser/api/file_system",
       "//extensions/browser/api/mime_handler",
       "//extensions/browser/api/mime_handler_private",
@@ -78,22 +76,6 @@ group("api_implementations") {
       "//extensions/browser/api/system_info",
       "//extensions/browser/api/system_storage",
     ]
-
-    if (is_chromeos) {
-      public_deps += [
-        "//extensions/browser/api/bluetooth",
-        "//extensions/browser/api/bluetooth_low_energy",
-        "//extensions/browser/api/bluetooth_socket",
-        "//extensions/browser/api/cec_private",
-        "//extensions/browser/api/clipboard",
-        "//extensions/browser/api/diagnostics",
-        "//extensions/browser/api/media_perception_private",
-        "//extensions/browser/api/serial",
-        "//extensions/browser/api/virtual_keyboard",
-        "//extensions/browser/api/virtual_keyboard_private",
-        "//extensions/browser/api/webcam_private",
-      ]
-    }
   }
 
   if (enable_guest_view) {
@@ -101,9 +83,6 @@ group("api_implementations") {
       "//extensions/browser/api/guest_view",
       "//extensions/browser/api/guest_view/web_view",
     ]
-    if (is_chromeos) {
-      public_deps += [ "//extensions/browser/api/guest_view/app_view" ]
-    }
   }
 }
 
@@ -152,8 +131,6 @@ function_registration("api_registration") {
 
   custom_impl_schemas = [
     "app_view_guest_internal",
-    "bluetooth_private",
-    "clipboard",
     "events",
     "guest_view_internal",
     "printer_provider_internal",
@@ -162,10 +139,7 @@ function_registration("api_registration") {
   ]
 
   inputs = [
-    "bluetooth/bluetooth_private_api.h",
-    "clipboard/clipboard_api.h",
     "declarative/declarative_api.h",
-    "guest_view/app_view/app_view_guest_internal_api.h",
     "guest_view/guest_view_internal_api.h",
     "guest_view/web_view/web_view_internal_api.h",
     "printer_provider/printer_provider_internal_api.h",
@@ -199,9 +173,4 @@ source_set("extensions_api_client") {
     "//extensions/browser/api/messaging:native_messaging",
     "//extensions/browser/api/system_display:display_info_provider",
   ]
-
-  if (is_chromeos) {
-    public_deps += [ "//extensions/browser/api/clipboard:clipboard_types" ]
-    deps += [ "//extensions/browser/api/virtual_keyboard_private:virtual_keyboard_delegate" ]
-  }
 }

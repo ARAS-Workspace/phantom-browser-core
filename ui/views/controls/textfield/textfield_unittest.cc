@@ -71,18 +71,9 @@
 #include "ui/views/widget/widget_utils.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
-
 #if BUILDFLAG(IS_LINUX)
 #include "ui/linux/fake_linux_ui.h"
 #include "ui/linux/linux_ui.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ui/aura/window.h"
-#include "ui/wm/core/ime_util_chromeos.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -231,17 +222,6 @@ class MockInputMethod : public ui::InputMethodBase {
       count_show_virtual_keyboard_++;
     }
   }
-
-#if BUILDFLAG(IS_WIN)
-  bool OnUntranslatedIMEMessage(
-      const CHROME_MSG event,
-      InputMethod::NativeEventResult* result) override {
-    return false;
-  }
-  void OnInputLocaleChanged() override {}
-  bool IsInputLocaleCJK() const override { return false; }
-  void OnUrlChanged() override {}
-#endif
 
   bool untranslated_ime_message_called() const {
     return untranslated_ime_message_called_;
@@ -619,11 +599,7 @@ bool TextfieldTest::TestingNativeMac() const {
 }
 
 bool TextfieldTest::TestingNativeCrOs() const {
-#if BUILDFLAG(IS_CHROMEOS)
-  return true;
-#else
   return false;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void TextfieldTest::SendKeyPress(ui::KeyboardCode key_code, int flags) {
@@ -1123,7 +1099,7 @@ TEST_F(TextfieldTest, KeyTest) {
   }
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 // Control key shouldn't generate a printable character on Linux.
 TEST_F(TextfieldTest, KeyTestControlModifier) {
   InitTextfield();
@@ -1145,7 +1121,7 @@ TEST_F(TextfieldTest, KeyTestControlModifier) {
 }
 #endif
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_KeysWithModifiersTest KeysWithModifiersTest
 #else
 // TODO(crbug.com/41274325): Implement keyboard layout changing for other
@@ -1284,13 +1260,7 @@ TEST_F(TextfieldTest, ControlAndSelectTest) {
 
   // Test word select.
   SendWordEvent(ui::VKEY_RIGHT, true);
-#if BUILDFLAG(IS_WIN)  // Windows breaks on word starts and includes spaces.
-  EXPECT_EQ(u"one ", textfield_->GetSelectedText());
-  SendWordEvent(ui::VKEY_RIGHT, true);
-  EXPECT_EQ(u"one two ", textfield_->GetSelectedText());
-#else  // Non-Windows breaks on word ends and does NOT include spaces.
   EXPECT_EQ(u"one two", textfield_->GetSelectedText());
-#endif
   SendWordEvent(ui::VKEY_RIGHT, true);
   EXPECT_EQ(u"one two three", textfield_->GetSelectedText());
   SendWordEvent(ui::VKEY_LEFT, true);
@@ -1327,11 +1297,7 @@ TEST_F(TextfieldTest, WordSelection) {
 
   // Select word towards right.
   SendWordEvent(ui::VKEY_RIGHT, true);
-#if BUILDFLAG(IS_WIN)  // Select word right includes space/punctuation.
-  EXPECT_EQ(u"67 ", textfield_->GetSelectedText());
-#else  // Non-Win: select word right does NOT include space/punctuation.
   EXPECT_EQ(u"67", textfield_->GetSelectedText());
-#endif
   SendWordEvent(ui::VKEY_RIGHT, true);
   EXPECT_EQ(u"67 89", textfield_->GetSelectedText());
 
@@ -1567,7 +1533,7 @@ TEST_F(TextfieldTest, InsertionDeletionTest) {
   SendWordEvent(ui::VKEY_LEFT, shift);
   shift = true;
   SendWordEvent(ui::VKEY_BACK, shift);
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   EXPECT_EQ(u"three ", textfield_->GetText());
 #else
   EXPECT_EQ(u"one three ", textfield_->GetText());
@@ -1578,20 +1544,14 @@ TEST_F(TextfieldTest, InsertionDeletionTest) {
   shift = false;
   SendHomeEvent(shift);
   SendWordEvent(ui::VKEY_DELETE, shift);
-#if BUILDFLAG(IS_WIN)  // Delete word incldes space/punctuation.
-  EXPECT_EQ(u"two three four", textfield_->GetText());
-#else  // Non-Windows: delete word does NOT include space/punctuation.
   EXPECT_EQ(u" two three four", textfield_->GetText());
-#endif
   // Delete to a line break on Linux and ChromeOS, to a word break on Windows
   // and Mac.
   SendWordEvent(ui::VKEY_RIGHT, shift);
   shift = true;
   SendWordEvent(ui::VKEY_DELETE, shift);
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   EXPECT_EQ(u" two", textfield_->GetText());
-#elif BUILDFLAG(IS_WIN)
-  EXPECT_EQ(u"two four", textfield_->GetText());
 #else
   EXPECT_EQ(u" two four", textfield_->GetText());
 #endif
@@ -1951,20 +1911,6 @@ TEST_F(TextfieldTest, CursorMovement) {
   EXPECT_EQ(u"one two thre ", textfield_->GetText());
   EXPECT_EQ(u"one two thre ", last_contents_);
 
-#if BUILDFLAG(IS_WIN)  // Move right by word includes space/punctuation.
-  // Ctrl+Right should move the cursor to the end of the last word.
-  SendWordEvent(ui::VKEY_RIGHT, shift);
-  SendKeyEvent(ui::VKEY_E);
-  EXPECT_EQ(u"one two thre e", textfield_->GetText());
-  EXPECT_EQ(u"one two thre e", last_contents_);
-
-  // Ctrl+Right again should not move the cursor, because
-  // it is aleady at the end.
-  SendWordEvent(ui::VKEY_RIGHT, shift);
-  SendKeyEvent(ui::VKEY_BACK);
-  EXPECT_EQ(u"one two thre ", textfield_->GetText());
-  EXPECT_EQ(u"one two thre ", last_contents_);
-#else  // Non-Windows: move right by word does NOT include space/punctuation.
   // Ctrl+Right should move the cursor to the end of the last word.
   SendWordEvent(ui::VKEY_RIGHT, shift);
   SendKeyEvent(ui::VKEY_E);
@@ -1976,7 +1922,6 @@ TEST_F(TextfieldTest, CursorMovement) {
   SendKeyEvent(ui::VKEY_BACK);
   EXPECT_EQ(u"one two three", textfield_->GetText());
   EXPECT_EQ(u"one two three", last_contents_);
-#endif
   // Test with leading whitespace.
   textfield_->SetText(u" ne two");
 
@@ -1986,10 +1931,6 @@ TEST_F(TextfieldTest, CursorMovement) {
   // Ctrl+Right, then Ctrl+Left should move the cursor to the beginning of the
   // first word.
   SendWordEvent(ui::VKEY_RIGHT, shift);
-#if BUILDFLAG(IS_WIN)  // Windows breaks on word start, move further to pass
-                       // "ne".
-  SendWordEvent(ui::VKEY_RIGHT, shift);
-#endif
   SendWordEvent(ui::VKEY_LEFT, shift);
   SendKeyEvent(ui::VKEY_O);
   EXPECT_EQ(u" one two", textfield_->GetText());
@@ -2273,64 +2214,6 @@ TEST_F(TextfieldTest, DragUpOrDownSelectsToEnd) {
   DragMouseTo(gfx::Point(left_x, 500));
   EXPECT_EQ(expected_left, textfield_->GetSelectedText());  // SW.
 }
-
-#if BUILDFLAG(IS_WIN)
-TEST_F(TextfieldTest, DragAndDrop_AcceptDrop) {
-  InitTextfield();
-  textfield_->SetText(u"hello world");
-
-  ui::OSExchangeData data;
-  std::u16string string(u"string ");
-  data.SetString(string);
-  int formats = 0;
-  std::set<ui::ClipboardFormatType> format_types;
-
-  // Ensure that disabled textfields do not accept drops.
-  textfield_->SetEnabled(false);
-  EXPECT_FALSE(textfield_->GetDropFormats(&formats, &format_types));
-  EXPECT_EQ(0, formats);
-  EXPECT_TRUE(format_types.empty());
-  EXPECT_FALSE(textfield_->CanDrop(data));
-  textfield_->SetEnabled(true);
-
-  // Ensure that read-only textfields do not accept drops.
-  textfield_->SetReadOnly(true);
-  EXPECT_FALSE(textfield_->GetDropFormats(&formats, &format_types));
-  EXPECT_EQ(0, formats);
-  EXPECT_TRUE(format_types.empty());
-  EXPECT_FALSE(textfield_->CanDrop(data));
-  textfield_->SetReadOnly(false);
-
-  // Ensure that enabled and editable textfields do accept drops.
-  EXPECT_TRUE(textfield_->GetDropFormats(&formats, &format_types));
-  EXPECT_EQ(ui::OSExchangeData::STRING, formats);
-  EXPECT_TRUE(format_types.empty());
-  EXPECT_TRUE(textfield_->CanDrop(data));
-  gfx::PointF drop_point(GetCursorPositionX(6), 0);
-  ui::DropTargetEvent drop(
-      data, drop_point, drop_point,
-      ui::DragDropTypes::DRAG_COPY | ui::DragDropTypes::DRAG_MOVE);
-  EXPECT_EQ(ui::DragDropTypes::DRAG_COPY | ui::DragDropTypes::DRAG_MOVE,
-            textfield_->OnDragUpdated(drop));
-  ui::mojom::DragOperation output_drag_op = ui::mojom::DragOperation::kNone;
-  auto cb = textfield_->GetDropCallback(drop);
-  std::move(cb).Run(drop, output_drag_op, /*drag_image_layer_owner=*/nullptr);
-  EXPECT_EQ(ui::mojom::DragOperation::kCopy, output_drag_op);
-  EXPECT_EQ(u"hello string world", textfield_->GetText());
-
-  // Ensure that textfields do not accept non-OSExchangeData::STRING types.
-  ui::OSExchangeData bad_data;
-  bad_data.SetFilename(base::FilePath(FILE_PATH_LITERAL("x")));
-  ui::ClipboardFormatType fmt = ui::ClipboardFormatType::BitmapType();
-  bad_data.SetPickledData(fmt, base::Pickle());
-  bad_data.SetFileContents(base::FilePath(L"x"),
-                           base::byte_span_from_cstring("x"));
-  bad_data.SetHtml(std::u16string(u"x"), GURL("x.org"));
-  ui::DownloadFileInfo download(base::FilePath(), nullptr);
-  bad_data.provider().SetDownloadFileInfo(&download);
-  EXPECT_FALSE(textfield_->CanDrop(bad_data));
-}
-#endif
 
 TEST_F(TextfieldTest, DragAndDrop_InitiateDrag) {
   InitTextfield();
@@ -3506,13 +3389,8 @@ TEST_F(TextfieldTest, HitOutsideTextAreaInRTLTest) {
 
 // TODO(https://crbug.com/361276581, https://crbug.com/361247468): Flakes on
 // Fuschia cast Debug bots.
-#if BUILDFLAG(IS_FUCHSIA) && !defined(NDEBUG)
-#define MAYBE_OverflowTest DISABLED_OverflowTest
-#define MAYBE_OverflowInRTLTest DISABLED_OverflowInRTLTest
-#else
 #define MAYBE_OverflowTest OverflowTest
 #define MAYBE_OverflowInRTLTest OverflowInRTLTest
-#endif
 TEST_F(TextfieldTest, MAYBE_OverflowTest) {
   InitTextfield();
 
@@ -3610,8 +3488,7 @@ TEST_F(TextfieldTest, CommitEmptyComposingTextTest) {
   EXPECT_EQ(composed_text_length, 0u);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-// SetCompositionFromExistingText is only available on Windows and Chrome OS.
+#if BUILDFLAG(IS_LINUX)
 TEST_F(TextfieldTest, SetCompositionFromExistingTextTest) {
   InitTextfield();
   textfield_->SetText(u"abc");
@@ -4451,63 +4328,6 @@ TEST_F(TextfieldTest, SetAccessibleNameNotifiesAccessibilityEvent) {
   EXPECT_EQ(data.GetNameFrom(), ax::mojom::NameFrom::kAttribute);
 }
 
-// TODO(crbug.com/40672441): Remove this once ViewsAX is enabled on Windows.
-// kTextChanged from SetValue() is only fired on Windows so that UIA fires
-// UIA_Text_TextChangedEventId.
-#if BUILDFLAG(IS_WIN)
-// Changing the value of the textfield should trigger a kTextChanged event.
-TEST_F(TextfieldTest, SetValueAccessibilityEvents) {
-  InitTextfield();
-  std::u16string value = u"hello world";
-  test::AXEventCounter counter(views::AXUpdateNotifier::Get());
-  EXPECT_EQ(0, counter.GetCount(ax::mojom::Event::kTextChanged));
-  textfield_->GetViewAccessibility().SetValue(value);
-  EXPECT_EQ(1, counter.GetCount(ax::mojom::Event::kTextChanged));
-  EXPECT_EQ(value, textfield_->GetViewAccessibility().GetValue());
-}
-#endif
-
-#if BUILDFLAG(IS_WIN)
-TEST_F(TextfieldTest, AccessibilityAttributes) {
-  InitTextfield();
-
-  ViewAXPlatformNodeDelegate* delegate =
-      static_cast<ViewAXPlatformNodeDelegate*>(
-          &textfield_->GetViewAccessibility());
-
-  textfield_->GetViewAccessibility().EnsureAtomicViewAXTreeManager();
-  textfield_->SetText(u"this is the textfield");
-  textfield_->SetBounds(1, 2, 3, 4);
-
-  ui::AXNodeData actual =
-      delegate->GetAtomicViewAXTreeManagerForTesting()->GetRoot()->data();
-
-  EXPECT_EQ(ax::mojom::Role::kTextField, actual.role);
-  EXPECT_TRUE(actual.HasState(ax::mojom::State::kEditable) &&
-              actual.HasState(ax::mojom::State::kFocusable));
-  EXPECT_EQ(textfield_->GetAccessibleName(),
-            actual.GetString16Attribute(ax::mojom::StringAttribute::kName));
-  EXPECT_EQ(textfield_->GetText(),
-            actual.GetString16Attribute(ax::mojom::StringAttribute::kValue));
-  EXPECT_EQ(
-      textfield_->GetPlaceholderText(),
-      actual.GetString16Attribute(ax::mojom::StringAttribute::kPlaceholder));
-
-  EXPECT_EQ(static_cast<const int>(textfield_->GetSelectedRange().start()),
-            actual.GetIntAttribute(ax::mojom::IntAttribute::kTextSelStart));
-  EXPECT_EQ(static_cast<const int>(textfield_->GetSelectedRange().end()),
-            actual.GetIntAttribute(ax::mojom::IntAttribute::kTextSelEnd));
-
-  EXPECT_EQ(gfx::Rect(1, 2, 3, 4),
-            gfx::ToEnclosingRect(actual.relative_bounds.bounds));
-
-  EXPECT_EQ(
-      textfield_->GetBoundsInScreen(),
-      delegate->GetBoundsRect(ui::AXCoordinateSystem::kScreenDIPs,
-                              ui::AXClippingBehavior::kUnclipped, nullptr));
-}
-#endif
-
 TEST_F(TextfieldTest, AccessiblePlaceholderTest) {
   InitTextfield();
 
@@ -4549,42 +4369,6 @@ TEST_F(TextfieldTest, AccessibleNameFromLabel) {
                 ax::mojom::IntListAttribute::kLabelledbyIds)[0],
             label_data.id);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Check that when accessibility virtual keyboard is enabled, windows are
-// shifted up when focused and restored when focus is lost.
-TEST_F(TextfieldTest, VirtualKeyboardFocusEnsureCaretNotInRect) {
-  InitTextfield();
-
-  aura::Window* root_window = GetRootWindow(widget_.get());
-  int keyboard_height = 200;
-  gfx::Rect root_bounds = root_window->bounds();
-  gfx::Rect orig_widget_bounds = gfx::Rect(0, 300, 400, 200);
-  gfx::Rect shifted_widget_bounds = gfx::Rect(0, 200, 400, 200);
-  gfx::Rect keyboard_view_bounds =
-      gfx::Rect(0, root_bounds.height() - keyboard_height, root_bounds.width(),
-                keyboard_height);
-
-  // Focus the window.
-  widget_->SetBounds(orig_widget_bounds);
-  input_method()->SetFocusedTextInputClient(textfield_);
-  EXPECT_EQ(widget_->GetNativeView()->bounds(), orig_widget_bounds);
-
-  // Simulate virtual keyboard.
-  input_method()->SetVirtualKeyboardBounds(keyboard_view_bounds);
-
-  // Window should be shifted.
-  EXPECT_EQ(widget_->GetNativeView()->bounds(), shifted_widget_bounds);
-
-  // Detach the textfield from the IME
-  input_method()->DetachTextInputClient(textfield_);
-  wm::RestoreWindowBoundsOnClientFocusLost(
-      widget_->GetNativeView()->GetToplevelWindow());
-
-  // Window should be restored.
-  EXPECT_EQ(widget_->GetNativeView()->bounds(), orig_widget_bounds);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // No touch on desktop Mac. Tracked in http://crbug.com/445520.
 #if !BUILDFLAG(IS_MAC)

@@ -9,14 +9,6 @@
 #include "content/public/browser/web_contents.h"
 #include "ui/base/models/menu_model.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/chromeos/policy/dlp/dlp_rules_manager.h"
-#endif
-
-#if BUILDFLAG(ENABLE_COMPOSE)
-#include "chrome/browser/compose/chrome_compose_client.h"
-#endif
-
 TestRenderViewContextMenu::TestRenderViewContextMenu(
     content::RenderFrameHost& render_frame_host,
     content::ContextMenuParams params)
@@ -109,28 +101,4 @@ BrowserWindowInterface* TestRenderViewContextMenu::GetBrowser() const {
   return RenderViewContextMenu::GetBrowser();
 }
 
-void TestRenderViewContextMenu::Show() {
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-const policy::DlpRulesManager* TestRenderViewContextMenu::GetDlpRulesManager()
-    const {
-  return dlp_rules_manager_;
-}
-
-void TestRenderViewContextMenu::set_dlp_rules_manager(
-    policy::DlpRulesManager* dlp_rules_manager) {
-  dlp_rules_manager_ = dlp_rules_manager;
-}
-#endif
-
-#if BUILDFLAG(ENABLE_COMPOSE)
-ChromeComposeClient* TestRenderViewContextMenu::GetChromeComposeClient() const {
-  return compose_client_;
-}
-
-void TestRenderViewContextMenu::SetChromeComposeClient(
-    ChromeComposeClient* compose_client) {
-  compose_client_ = compose_client;
-}
-#endif  // BUILDFLAG(ENABLE_COMPOSE)
+void TestRenderViewContextMenu::Show() {}

@@ -760,14 +760,7 @@ TEST_F(WebContentsImplTest, CrossSiteBoundaries) {
 
 // Test that navigating across a site boundary after a crash creates a new
 // RFH without requiring a cross-site transition (i.e., PENDING state).
-// TODO(crbug.com/375057184): Determine why this test crashes on Android and
-// re-enable it.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CrossSiteBoundariesAfterCrash \
-  DISABLED_CrossSiteBoundariesAfterCrash
-#else
 #define MAYBE_CrossSiteBoundariesAfterCrash CrossSiteBoundariesAfterCrash
-#endif
 TEST_F(WebContentsImplTest, MAYBE_CrossSiteBoundariesAfterCrash) {
   // Ensure that the cross-site transition will also be cross-process on
   // Android.
@@ -2436,7 +2429,7 @@ TEST_F(WebContentsImplTest, HandleWheelEvent) {
   event = blink::SyntheticWebMouseWheelEventBuilder::Build(
       0, 0, 0, 1, modifiers, ui::ScrollGranularity::kScrollByPixel);
   bool handled = contents()->HandleWheelEvent(event);
-#if defined(USE_AURA) || BUILDFLAG(IS_ANDROID)
+#if defined(USE_AURA)
   EXPECT_TRUE(handled);
   EXPECT_EQ(1, delegate->GetAndResetContentsZoomChangedCallCount());
   EXPECT_TRUE(delegate->last_zoom_in());
@@ -2450,7 +2443,7 @@ TEST_F(WebContentsImplTest, HandleWheelEvent) {
   event = blink::SyntheticWebMouseWheelEventBuilder::Build(
       0, 0, 2, -5, modifiers, ui::ScrollGranularity::kScrollByPixel);
   handled = contents()->HandleWheelEvent(event);
-#if defined(USE_AURA) || BUILDFLAG(IS_ANDROID)
+#if defined(USE_AURA)
   EXPECT_TRUE(handled);
   EXPECT_EQ(1, delegate->GetAndResetContentsZoomChangedCallCount());
   EXPECT_FALSE(delegate->last_zoom_in());
@@ -3306,146 +3299,6 @@ TEST_F(WebContentsImplTest, RegisterProtocolHandlerInvalidURLSyntax) {
   }
 
   contents()->SetDelegate(nullptr);
-}
-
-TEST_F(WebContentsImplTest, Usb) {
-  testing::StrictMock<TestWebContentsObserver> observer(contents());
-  EXPECT_FALSE(contents()->IsCapabilityActive(WebContentsCapabilityType::kUSB));
-
-  EXPECT_CALL(observer,
-              OnCapabilityTypesChanged(WebContentsCapabilityType::kUSB, true))
-      .WillOnce([&]() {
-        // Accessor must return the updated state when the observer is notified.
-        EXPECT_TRUE(
-            contents()->IsCapabilityActive(WebContentsCapabilityType::kUSB));
-      });
-  contents()->TestIncrementUsbActiveFrameCount();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-  EXPECT_TRUE(contents()->IsCapabilityActive(WebContentsCapabilityType::kUSB));
-
-  // Additional increment/decrement don't modify state.
-  contents()->TestIncrementUsbActiveFrameCount();
-  EXPECT_TRUE(contents()->IsCapabilityActive(WebContentsCapabilityType::kUSB));
-  contents()->TestDecrementUsbActiveFrameCount();
-  EXPECT_TRUE(contents()->IsCapabilityActive(WebContentsCapabilityType::kUSB));
-
-  EXPECT_CALL(observer,
-              OnCapabilityTypesChanged(WebContentsCapabilityType::kUSB, false))
-      .WillOnce([&]() {
-        EXPECT_FALSE(
-            contents()->IsCapabilityActive(WebContentsCapabilityType::kUSB));
-      });
-  contents()->TestDecrementUsbActiveFrameCount();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-  EXPECT_FALSE(contents()->IsCapabilityActive(WebContentsCapabilityType::kUSB));
-}
-
-TEST_F(WebContentsImplTest, Hid) {
-  testing::StrictMock<TestWebContentsObserver> observer(contents());
-  EXPECT_FALSE(contents()->IsCapabilityActive(WebContentsCapabilityType::kHID));
-
-  EXPECT_CALL(observer,
-              OnCapabilityTypesChanged(WebContentsCapabilityType::kHID, true))
-      .WillOnce([&]() {
-        // Accessor must return the updated state when the observer is notified.
-        EXPECT_TRUE(
-            contents()->IsCapabilityActive(WebContentsCapabilityType::kHID));
-      });
-  contents()->TestIncrementHidActiveFrameCount();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-  EXPECT_TRUE(contents()->IsCapabilityActive(WebContentsCapabilityType::kHID));
-
-  // Additional increment/decrement don't modify state.
-  contents()->TestIncrementHidActiveFrameCount();
-  EXPECT_TRUE(contents()->IsCapabilityActive(WebContentsCapabilityType::kHID));
-  contents()->TestDecrementHidActiveFrameCount();
-  EXPECT_TRUE(contents()->IsCapabilityActive(WebContentsCapabilityType::kHID));
-
-  EXPECT_CALL(observer,
-              OnCapabilityTypesChanged(WebContentsCapabilityType::kHID, false))
-      .WillOnce([&]() {
-        EXPECT_FALSE(
-            contents()->IsCapabilityActive(WebContentsCapabilityType::kHID));
-      });
-  contents()->TestDecrementHidActiveFrameCount();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-  EXPECT_FALSE(contents()->IsCapabilityActive(WebContentsCapabilityType::kHID));
-}
-
-TEST_F(WebContentsImplTest, Serial) {
-  testing::StrictMock<TestWebContentsObserver> observer(contents());
-  EXPECT_FALSE(
-      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
-
-  EXPECT_CALL(observer, OnCapabilityTypesChanged(
-                            WebContentsCapabilityType::kSerial, true))
-      .WillOnce([&]() {
-        // Accessor must return the updated state when the observer is notified.
-        EXPECT_TRUE(
-            contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
-      });
-  contents()->TestIncrementSerialActiveFrameCount();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-  EXPECT_TRUE(
-      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
-
-  // Additional increment/decrement don't modify state.
-  contents()->TestIncrementSerialActiveFrameCount();
-  EXPECT_TRUE(
-      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
-  contents()->TestDecrementSerialActiveFrameCount();
-  EXPECT_TRUE(
-      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
-
-  EXPECT_CALL(observer, OnCapabilityTypesChanged(
-                            WebContentsCapabilityType::kSerial, false))
-      .WillOnce([&]() {
-        EXPECT_FALSE(
-            contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
-      });
-  contents()->TestDecrementSerialActiveFrameCount();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-  EXPECT_FALSE(
-      contents()->IsCapabilityActive(WebContentsCapabilityType::kSerial));
-}
-
-TEST_F(WebContentsImplTest, Bluetooth) {
-  testing::StrictMock<TestWebContentsObserver> observer(contents());
-  EXPECT_FALSE(contents()->IsCapabilityActive(
-      WebContentsCapabilityType::kBluetoothConnected));
-
-  EXPECT_CALL(observer,
-              OnCapabilityTypesChanged(
-                  WebContentsCapabilityType::kBluetoothConnected, true))
-      .WillOnce([&]() {
-        // Accessor must return the updated state when the observer is notified.
-        EXPECT_TRUE(contents()->IsCapabilityActive(
-            WebContentsCapabilityType::kBluetoothConnected));
-      });
-  contents()->TestIncrementBluetoothConnectedDeviceCount();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-  EXPECT_TRUE(contents()->IsCapabilityActive(
-      WebContentsCapabilityType::kBluetoothConnected));
-
-  // Additional increment/decrement don't modify state.
-  contents()->TestIncrementBluetoothConnectedDeviceCount();
-  EXPECT_TRUE(contents()->IsCapabilityActive(
-      WebContentsCapabilityType::kBluetoothConnected));
-  contents()->TestDecrementBluetoothConnectedDeviceCount();
-  EXPECT_TRUE(contents()->IsCapabilityActive(
-      WebContentsCapabilityType::kBluetoothConnected));
-
-  EXPECT_CALL(observer,
-              OnCapabilityTypesChanged(
-                  WebContentsCapabilityType::kBluetoothConnected, false))
-      .WillOnce([&]() {
-        EXPECT_FALSE(contents()->IsCapabilityActive(
-            WebContentsCapabilityType::kBluetoothConnected));
-      });
-  contents()->TestDecrementBluetoothConnectedDeviceCount();
-  testing::Mock::VerifyAndClearExpectations(&observer);
-  EXPECT_FALSE(contents()->IsCapabilityActive(
-      WebContentsCapabilityType::kBluetoothConnected));
 }
 
 TEST_F(WebContentsImplTest, BadDownloadImageResponseFromRenderer) {

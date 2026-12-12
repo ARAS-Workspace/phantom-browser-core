@@ -17,7 +17,6 @@
 #include "chrome/browser/ui/find_bar/find_bar.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
-#include "components/sharing_message/sharing_dialog_data.h"
 #include "components/user_education/common/new_badge/new_badge_controller.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/web_contents.h"
@@ -321,22 +320,6 @@ void TestBrowserWindow::DeleteBrowserWindow() {
   delete this;
 }
 
-ShowTranslateBubbleResult TestBrowserWindow::ShowTranslateBubble(
-    content::WebContents* contents,
-    translate::TranslateStep step,
-    const std::string& source_language,
-    const std::string& target_language,
-    translate::TranslateErrors error_type,
-    bool is_user_gesture) {
-  return ShowTranslateBubbleResult::kSuccess;
-}
-
-
-#if BUILDFLAG(IS_CHROMEOS)
-void TestBrowserWindow::ToggleMultitaskMenu() {
-  return;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 DownloadBubbleUIController* TestBrowserWindow::GetDownloadBubbleUIController() {
   return nullptr;

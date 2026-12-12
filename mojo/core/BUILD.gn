@@ -100,12 +100,6 @@ source_set("impl_for_embedder") {
     "//third_party/ipcz/src:ipcz",
   ]
 
-  if (is_fuchsia) {
-    sources += [ "channel_fuchsia.cc" ]
-
-    public_deps += [ "//third_party/fuchsia-sdk/sdk/pkg/fdio" ]
-  }
-
   if (is_posix && !mojo_use_apple_channel) {
     sources += [
       "broker_posix.cc",
@@ -113,7 +107,7 @@ source_set("impl_for_embedder") {
       "channel_posix.h",
     ]
 
-    if (is_linux || is_chromeos || is_android) {
+    if (is_linux) {
       sources += [
         "channel_linux.cc",
         "channel_linux.h",
@@ -136,17 +130,6 @@ source_set("impl_for_embedder") {
 
   defines = [ "MOJO_SYSTEM_IMPL_IMPLEMENTATION" ]
   deps = [ "//crypto" ]
-
-  if (is_win) {
-    sources += [
-      "broker_win.cc",
-      "channel_win.cc",
-    ]
-  }
-
-  if (is_android || is_chromeos) {
-    defines += [ "MOJO_CORE_LEGACY_PROTOCOL" ]
-  }
 
   if (!is_debug && !optimize_for_size) {
     configs -= [ "//build/config/compiler:default_optimization" ]

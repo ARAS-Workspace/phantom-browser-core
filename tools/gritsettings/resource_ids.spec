@@ -32,13 +32,7 @@
   #
   # chrome/ and ios/chrome/ must start at the same id.
   # App only use one file depending on whether it is iOS or other platform.
-  # Chromium strings and Google Chrome strings must start at the same id.
-  # We only use one file depending on whether we're building Chromium or
-  # Google Chrome.
   "chrome/app/chromium_strings.grd": {
-    "messages": [800],
-  },
-  "chrome/app/google_chrome_strings.grd": {
     "messages": [800],
   },
 
@@ -46,7 +40,7 @@
   # strings.
   "chrome/app/generated_resources.grd": {
     # Big alignment since strings (previous item) are frequently added.
-    "META": {"join": 2, "align": 200},
+    "META": {"align": 200},
     "messages": [1000],
   },
 
@@ -97,33 +91,10 @@
     "includes": [2200],
     "structures": [2220],
   },
-  # Both browser_resources.grd for chrome/browser/actor/resources and
-  # chrome/browser/actor/resources/internal start with the same ids because only
-  # one of them is built depending on if is_chrome_branded is true.
-  "chrome/browser/actor/resources/internal/browser_resources.grd": {
-    "structures": [2230],
-    "messages": [2235],
-    "includes": [2240],
-  },
-  "chrome/browser/actor/resources/browser_resources.grd": {
-    "structures": [2230],
-    "messages": [2235],
-    "includes": [2240],
-  },
-  "chrome/browser/actor/resources/common_resources.grd": {
-    "META": {"join": 2},
-    "messages": [2245],
-  },
   "chrome/browser/dev_ui_browser_resources.grd": {
     "includes": [2250],
   },
-  # Both indigo_strings.grd for chrome/browser/indigo/resources and
-  # chrome/browser/indigo/resources/internal start with the same ids because
-  # only one of them is built.
   "chrome/browser/indigo/resources/internal/indigo_strings.grd": {
-    "messages": [2255],
-  },
-  "chrome/browser/indigo/resources/indigo_strings.grd": {
     "messages": [2255],
   },
   "chrome/browser/nearby_sharing/internal/nearby_share_internal_icons.grd": {
@@ -159,34 +130,7 @@
   "chrome/browser/resources/preinstalled_web_apps/resources.grd": {
     "includes": [2500],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/drive_picker_host/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [2505],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/drive_picker_host/untrusted/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [2515],
-  },
-  # chrome/browser/glic/resources/internal/browser_resources.grd and
-  # chrome/browser/glic/resources/browser_resources.grd must share the same id
-  # because they define the same resources, but only one of them is built
-  # depending on whether src_internal is available.
-  "chrome/browser/glic/resources/internal/browser_resources.grd": {
-    "messages": [2540],
-    "includes": [2600],
-  },
-  "chrome/browser/glic/resources/browser_resources.grd": {
-    "messages": [2540],
-    "includes": [2600],
-  },
-  # chrome/browser/indigo/resources/internal/browser_resources.grd and
-  # chrome/browser/indigo/resources/browser_resources.grd must share the same id
-  # because they define the same resources, but only one of them is built
-  # depending on whether src_internal is available.
   "chrome/browser/indigo/resources/internal/browser_resources.grd": {
-    "includes": [2640],
-  },
-  "chrome/browser/indigo/resources/browser_resources.grd": {
     "includes": [2640],
   },
   # END chrome/browser section.
@@ -197,33 +141,9 @@
     "META": {"align": 100, "sizes": {"includes": [10]}},
     "includes": [2700],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/access_code_cast/resources.grd": {
-    "META": {"sizes": {"includes": [50]}},
-    "includes": [2720],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/accessibility/resources.grd": {
     "META": {"sizes": {"includes": [10],}},
     "includes": [2740],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/components/actor/core/internals/resources/resources.grd": {
-    "META": {"sizes": {"includes": [10],}},
-    "includes": [2750],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/actor_overlay/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [2755],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/app_home/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [2760],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/app_service_internals/resources.grd": {
-    "META": {"sizes": {"includes": [5],}},
-    "includes": [2780],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/app_settings/resources.grd": {
-    "META": {"sizes": {"includes": [45]}},
-    "includes": [2800],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/ash/extended_updates/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
@@ -241,17 +161,9 @@
     "META": {"sizes": {"includes": [1000],}},
     "includes": [2860],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/bluetooth_internals/resources.grd": {
-    "META": {"sizes": {"includes": [50],}},
-    "includes": [2880],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/bookmarks/resources.grd": {
     "META": {"sizes": {"includes": [50],}},
     "includes": [2900],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/browser_switch/resources.grd": {
-    "META": {"sizes": {"includes": [10],}},
-    "includes": [2920],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/certificate_manager/resources.grd": {
     "META": {"sizes": {"includes": [50],}},
@@ -260,10 +172,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/certificate_viewer/resources.grd": {
     "META": {"sizes": {"includes": [10],}},
     "includes": [2960],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/chrome_finds_internals/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [2970],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/chromeos/account_manager/resources.grd": {
     "META": {"sizes": {"includes": [30],}},
@@ -437,37 +345,13 @@
     "META": {"sizes": {"includes": [5]}},
     "includes": [3750],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/components/enterprise/connectors/resources/resources.grd": {
-    "META": {"sizes": {"includes": [15]}},
-    "includes": [3760],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/content_annotator_internals/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [3765],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/context_hub/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [3768],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/contextual_cueing/internals/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [3769],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/contextual_tasks/extension/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [3770],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/contextual_tasks/resources.grd": {
-    "META": {"sizes": {"includes": [100]}},
-    "includes": [3771],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/data_sharing/resources.grd": {
    "META": {"sizes": {"includes": [20]}},
     "includes": [3780],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/device_log/resources.grd": {
-    "META": {"sizes": {"includes": [5],}},
-    "includes": [3820],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/discards/resources.grd": {
     "META": {"sizes": {"includes": [20],}},
@@ -501,37 +385,9 @@
     "META": {"sizes": {"includes": [8],}},
     "includes": [3925],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/family_link_user_internals/resources.grd": {
-    "META": {"sizes": {"includes": [5]}},
-    "includes": [3930],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/feed/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [3940],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/feed_internals/resources.grd": {
-    "META": {"sizes": {"includes": [10],}},
-    "includes": [3960],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/feedback/resources.grd": {
-    "META": {"sizes": {"includes": [40],}},
-    "includes": [3980],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/gaia_auth_host/resources.grd": {
     "META": {"sizes": {"includes": [20],}},
     "includes": [4000],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/glic/resources.grd": {
-    "META": {"sizes": {"includes": [60]}},
-    "includes": [4010],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/glic/experimental_opt_in/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4020],
-  },
-    "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/glic/selection_overlay/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4033],
   },
     "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/guest_view_shared/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
@@ -540,14 +396,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/history/resources.grd": {
     "META": {"sizes": {"includes": [60]}},
     "includes": [4040],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/indigo/resources.grd": {
-    "META": {"sizes": {"includes": [20],}},
-    "includes": [4043],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/indigo_internals/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-     "includes": [4045],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/infobar_internals/resources.grd": {
     "META": {"sizes": {"includes": [10],}},
@@ -565,57 +413,17 @@
     "META": {"sizes": {"includes": [10],}},
     "includes": [4100],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/intro/resources.grd": {
-    "META": {"sizes": {"includes": [80],}},
-    "includes": [4110],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/iwa_dev/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [4150],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/key_value_pair_viewer_shared/resources.grd": {
    "META": {"sizes": {"includes": [10]}},
     "includes": [4160],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/components/private_ai/private_ai_internals/resources/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4170],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/lens/overlay/resources.grd": {
-    "META": {"sizes": {"includes": [90]}},
-    "includes": [4180],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/lens/shared/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [4240],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/location_internals/resources.grd": {
-    "META": {"sizes": {"includes": [10],}},
-    "includes": [4260],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/management/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4280],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/media/resources.grd": {
     "META": {"sizes": {"includes": [20],}},
     "includes": [4300],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/media_router/cast_feedback/resources.grd": {
-    "META": {"sizes": {"includes": [10],}},
-    "includes": [4320],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/media_router/internals/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4340],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/memory_internals/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [4360],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/multistep_filter_internals/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4370],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/net_internals/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
@@ -624,18 +432,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/new_tab_footer/resources.grd": {
     "META": {"sizes": {"includes": [15]}},
     "includes": [4390],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/new_tab_page/resources.grd": {
-    "META": {"sizes": {"includes": [200]}},
-    "includes": [4400],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/new_tab_page/untrusted/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [4410],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/new_tab_page_instant/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4420],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/new_tab_page_third_party/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
@@ -665,17 +461,9 @@
     "META": {"sizes": {"includes": [40]}},
     "includes": [4500],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/on_device_translation_internals/resources.grd": {
-    "META": {"sizes": {"includes": [5]}},
-    "includes": [4510],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/organizer_panel/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [4515],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/password_manager/resources.grd": {
-    "META": {"sizes": {"includes": [200]}},
-    "includes": [4520],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/pdf/resources.grd": {
     "META": {"sizes": {"includes": [200]}},
@@ -717,18 +505,6 @@
     "META": {"sizes": {"includes": [5]}},
     "includes": [4690],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/search_engine_choice/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [4700],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/segmentation_internals/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4720],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/reset_password/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [4730],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/settings/resources.grd": {
     "META": {"sizes": {"includes": [700],}},
     "includes": [4740],
@@ -749,10 +525,6 @@
     "META": {"sizes": {"includes": [30],}},
     "includes": [4790],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/commerce/resources.grd": {
-    "META": {"sizes": {"includes": [20],}},
-    "includes": [4800],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/customize_chrome/code_cache_resources.grd": {
     "META": {"sizes": {"includes": [80],}},
     "includes": [4820],
@@ -760,26 +532,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/customize_chrome/resources.grd": {
     "META": {"sizes": {"includes": [100],}},
     "includes": [4840],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/history/resources.grd": {
-    "META": {"sizes": {"includes": [5],}},
-    "includes": [4850],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/history_clusters/resources.grd": {
-    "META": {"sizes": {"includes": [5],}},
-    "includes": [4860],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/read_anything/resources.grd": {
-    "META": {"sizes": {"includes": [100],}},
-    "includes": [4880],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/reading_list/code_cache_resources.grd": {
-    "META": {"sizes": {"includes": [15],}},
-    "includes": [4890],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/reading_list/resources.grd": {
-    "META": {"sizes": {"includes": [15],}},
-    "includes": [4900],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/side_panel/shared/code_cache_resources.grd": {
     "META": {"sizes": {"includes": [15],}},
@@ -801,10 +553,6 @@
     "META": {"sizes": {"includes": [10]}},
     "includes": [4940],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/signin/history_sync_optin/resources.grd": {
-    "META": {"sizes": {"includes": [20],}},
-    "includes": [4950],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/signin/profile_picker/resources.grd": {
     "META": {"sizes": {"includes": [50],}},
     "includes": [4960],
@@ -817,10 +565,6 @@
     "META": {"sizes": {"includes": [10],}},
     "includes": [4990],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/skills/resources.grd": {
-    "META": {"sizes": {"includes": [50],}},
-    "includes": [4991],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/subresource_filter/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [4995],
@@ -829,10 +573,7 @@
     "META": {"sizes": {"includes": [10]}},
     "includes": [5000],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/support_tool/resources.grd": {
-    "META": {"sizes": {"includes": [30]}},
-    "includes": [5020],
-  }, "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/tab_group_home/resources.grd": {
+  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/tab_group_home/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
     "includes": [5030],
   },
@@ -848,17 +589,9 @@
     "META": {"sizes": {"includes": [20]}},
     "includes": [5070],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/usb_internals/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [5080],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/user_education_internals/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
     "includes": [5090],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/web_app_internals/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [5100],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/webapks/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
@@ -868,14 +601,6 @@
     "META": {"sizes": {"includes": [90]}},
     "includes": [5140],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/webui_js_error/resources.grd": {
-   "META": {"sizes": {"includes": [10],}},
-   "includes": [5160],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/whats_new/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [5200],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/chromeos/floating_workspace/resources.grd": {
     "META": {"sizes": {"includes": [10],}},
     "includes": [5210],
@@ -883,10 +608,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/color_pipeline_internals/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [5220],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/watermark/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [5230],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/webui_browser/resources.grd": {
     "META": {"sizes": {"includes": [80]}},
@@ -900,14 +621,6 @@
     "META": {"sizes": {"includes": [5]}},
     "includes": [5270],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/updater/resources.grd": {
-    "META": {"sizes": {"includes": [100]}},
-    "includes": [5280],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/webnn_internals/resources.grd": {
-    "META": {"sizes": {"includes": [16]}},
-    "includes": [5290],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/chromeos/emulator/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
     "includes": [5330],
@@ -915,10 +628,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/tab_strip_internals/resources.grd": {
     "META": {"sizes": {"includes": [20]}},
     "includes": [5350],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/ttc/resources/resources.grd": {
-    "META": {"sizes": {"includes": [30]}},
-    "includes": [5370],
   },
   # END chrome/ WebUI resources section
 
@@ -931,10 +640,6 @@
   "<(SHARED_INTERMEDIATE_DIR)/chrome/common/chromeos/extensions/chromeos_system_extensions_resources.grd": {
     "META": {"sizes": {"includes": [10],}},
     "includes": [5520],
-  },
-  "chrome/credential_provider/gaiacp/gaia_resources.grd": {
-    "includes": [5540],
-    "messages": [5560],
   },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/renderer/resources/resources.grd": {
     "META": {"sizes": {"includes": [100]}},
@@ -1255,12 +960,6 @@
   "components/headless/command_handler/headless_command.grd": {
     "includes": [7120],
   },
-  # metrics/internal/server_urls.grd and metrics/server_urls.grd must share the
-  # same id because they define the same strings, but only one of them is built
-  # depending on whether src_internal is available.
-  "components/metrics/internal/server_urls.grd": {
-    "messages": [7130],
-  },
   "components/metrics/server_urls.grd": {
     "messages": [7130],
   },
@@ -1290,21 +989,9 @@
   "components/resources/dev_ui_components_resources.grd": {
     "includes": [7260],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/components/autofill/core/browser/autofill_and_password_manager_internals/resources.grd": {
-    "META": {"sizes": {"includes": [5]}},
-    "includes": [7270],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/autofill_ml_internals/resources.grd": {
-    "META": {"sizes": {"includes": [20]}},
-    "includes": [7280],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/components/browser_apis/tab_strip/resources/resources.grd": {
     "META": {"sizes": {"includes": [15]}},
     "includes": [7290],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/components/commerce/core/internals/resources/resources.grd": {
-    "META": {"sizes": {"includes": [30]}},
-    "includes": [7300],
   },
   "<(SHARED_INTERMEDIATE_DIR)/components/data_sharing/data_sharing_internals/resources/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
@@ -1322,49 +1009,25 @@
     "META": {"sizes": {"includes": [5]}},
     "includes": [7350],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/components/history_clusters/history_clusters_internals/resources/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [7360],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/components/management/resources/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [7370],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/components/metrics/debug/resources.grd": {
-    "META": {"sizes": {"includes": [25]}},
-    "includes": [7380],
   },
   "<(SHARED_INTERMEDIATE_DIR)/components/net_log/resources/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [7385],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/components/notebooks/internals/webui/resources/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [7390],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/components/ntp_tiles/webui/resources/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [7395],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/components/optimization_guide/optimization_guide_internals/resources/resources.grd": {
-    "META": {"sizes": {"includes": [10]}},
-    "includes": [7400],
   },
   "<(SHARED_INTERMEDIATE_DIR)/components/policy/resources/webui/resources.grd": {
     "META": {"sizes": {"includes": [50]}},
     "includes": [7420],
   },
-  "<(SHARED_INTERMEDIATE_DIR)/components/webui/safe_browsing/resources/resources.grd": {
-    "META": {"sizes": {"includes": [5]}},
-    "includes": [7425],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/components/signin/core/browser/resources/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
     "includes": [7430],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/components/translate/translate_internals/resources.grd": {
-    "META": {"sizes": {"includes": [5]}},
-    "includes": [7435],
   },
   "<(SHARED_INTERMEDIATE_DIR)/components/ukm/debug/resources.grd": {
     "META": {"sizes": {"includes": [5]}},
@@ -1394,17 +1057,9 @@
    "META": {"sizes": {"includes": [30],}},
     "includes": [7480],
   },
-    "<(SHARED_INTERMEDIATE_DIR)/components/webui/regional_capabilities_internals/resources/resources.grd": {
-    "META": {"sizes": {"includes": [5]}},
-    "includes": [7490],
-  },
   "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/unexportable_keys_internals/resources.grd": {
     "META": {"sizes": {"includes": [10]}},
     "includes": [7495],
-  },
-  "<(SHARED_INTERMEDIATE_DIR)/chrome/browser/resources/feature_showcase/resources.grd": {
-    "META": {"sizes": {"includes": [50]}},
-    "includes": [7505],
   },
   # END components/ section.
 
@@ -1630,10 +1285,6 @@
     "includes": [9300],
   },
 
-  "device/bluetooth/bluetooth_strings.grd": {
-    "messages": [9320],
-  },
-
   "device/fido/fido_strings.grd": {
     "messages": [9340],
   },
@@ -1667,9 +1318,6 @@
     "messages": [9520],
   },
 
-  "services/device/public/cpp/usb/resources/usb_ids_resources.grd": {
-    "includes": [9530],
-  },
   "services/services_strings.grd": {
     "messages": [9540],
   },

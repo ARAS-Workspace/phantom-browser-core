@@ -23,11 +23,6 @@
 #include <unistd.h>
 #endif
 
-#if BUILDFLAG(IS_WIN)
-struct _EXCEPTION_POINTERS;
-struct _CONTEXT;
-#endif
-
 namespace base::debug {
 
 // Enables stack dump to console output on exception and signals.
@@ -40,15 +35,6 @@ namespace base::debug {
 // that are loaded in memory and caches their file descriptors (this cannot be
 // done in official builds because it has security implications).
 BASE_EXPORT bool EnableInProcessStackDumping();
-
-#if BUILDFLAG(IS_WIN)
-// Returns `true` if EnableInProcessStackDumping() was called and succeeded.
-// Only supported on Windows.
-BASE_EXPORT bool InProcessStackDumpingEnabledForTesting();
-
-// Allows tests to exercise code that runs when symbolization is not available.
-BASE_EXPORT bool DisableInProcessStackDumpingForTesting();
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_POSIX)
 // Sets a first-chance callback for the stack dump signal handler. This callback
@@ -74,15 +60,9 @@ BASE_EXPORT uintptr_t GetStackEnd();
 class BASE_EXPORT StackTrace {
  public:
   // LINT.IfChange(max_stack_frames)
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/41437515): Testing indicates that Android has issues
-  // with a larger value here, so leave Android at 62.
-  static constexpr size_t kMaxTraces = 62;
-#else
   // For other platforms, use 250. This seems reasonable without
   // being huge.
   static constexpr size_t kMaxTraces = 250;
-#endif
   // LINT.ThenChange(dwarf_line_no.cc:max_stack_frames)
 
   // Creates a stacktrace from the current location.
@@ -96,14 +76,6 @@ class BASE_EXPORT StackTrace {
   // as returned by Addresses()). Only the first `kMaxTraces` of the span will
   // be used.
   explicit StackTrace(span<const void* const> trace);
-
-#if BUILDFLAG(IS_WIN)
-  // Creates a stacktrace for an exception.
-  // Note: this function will throw an import not found (StackWalk64) exception
-  // on system without dbghelp 5.1.
-  StackTrace(_EXCEPTION_POINTERS* exception_pointers);
-  StackTrace(const _CONTEXT* context);
-#endif
 
   // Returns true if this current test environment is expected to have
   // symbolized frames when printing a stack trace.
@@ -164,10 +136,6 @@ class BASE_EXPORT StackTrace {
   // Returns true if generation of symbolized stack traces is to be suppressed.
   static bool ShouldSuppressOutput();
 
-#if BUILDFLAG(IS_WIN)
-  void InitTrace(const _CONTEXT* context_record);
-#endif
-
   std::array<const void*, kMaxTraces> trace_;
 
   // The number of valid frames in |trace_|, or 0 if collection was suppressed.
@@ -208,7 +176,7 @@ class BASE_EXPORT OverrideStackTraceOutputForTesting {
 // scanning area at the origin of the stack, wasting time and not finding any
 // frames (since Android libraries don't have frame pointers). Scanning is not
 // enabled on other posix platforms due to legacy reasons.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 constexpr bool kEnableScanningByDefault = true;
 #else
 constexpr bool kEnableScanningByDefault = false;
@@ -284,7 +252,7 @@ class BASE_EXPORT ScopedStackFrameLinker {
 
 namespace internal {
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
 // POSIX doesn't define any async-signal safe function for converting
 // an integer to ASCII. We'll have to define our own version.
 // itoa_r() converts a (signed) integer to ASCII. It returns "buf", if the
@@ -295,7 +263,7 @@ BASE_EXPORT void itoa_r(intptr_t i,
                         int base,
                         size_t padding,
                         base::span<char> buf);
-#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace internal
 

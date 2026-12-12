@@ -18,25 +18,17 @@
 #include "chrome/browser/ui/bookmarks/bookmark_bar.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_bubble_type.h"
-#include "chrome/browser/ui/hats/hats_service.h"
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
-#include "chrome/browser/ui/translate/partial_translate_bubble_model.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/webui/tab_search/tab_search.mojom.h"
 #include "chrome/common/buildflags.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/translate/core/browser/translate_step.h"
-#include "components/translate/core/common/translate_errors.h"
 #include "ui/base/base_window.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
 #include "ui/base/window_open_disposition.h"
 #include "ui/gfx/native_ui_types.h"
 #include "url/origin.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#error This file should only be included on desktop.
-#endif
 
 class Browser;
 class BrowserView;
@@ -75,19 +67,6 @@ class ThemeProvider;
 namespace web_modal {
 class WebContentsModalDialogHost;
 }
-
-enum class ShowTranslateBubbleResult {
-  // The Full Page Translate bubble was successfully shown.
-  kSuccess,
-
-  // The various reasons for which the Full Page Translate bubble could fail to
-  // be shown.
-  kBrowserWindowNotValid,
-  kBrowserWindowMinimized,
-  kBrowserWindowNotActive,
-  kWebContentsNotActive,
-  kEditableFieldIsActive,
-};
 
 enum class BrowserThemeChangeType {
   // User changes the browser theme.
@@ -346,24 +325,6 @@ class BrowserWindow : public ui::BaseWindow {
   // |already_bookmarked| is true if the url is already bookmarked.
   virtual void ShowBookmarkBubble(const GURL& url, bool already_bookmarked) = 0;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Toggles the multitask menu on the browser frame size button.
-  virtual void ToggleMultitaskMenu() = 0;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  // Shows the Full Page Translate bubble.
-  //
-  // |is_user_gesture| is true when the bubble is shown on the user's deliberate
-  // action.
-  virtual ShowTranslateBubbleResult ShowTranslateBubble(
-      content::WebContents* contents,
-      translate::TranslateStep step,
-      const std::string& source_language,
-      const std::string& target_language,
-      translate::TranslateErrors error_type,
-      bool is_user_gesture) = 0;
-
-
   // Returns the DownloadBubbleUIController. Returns null if Download Bubble
   // UI is not enabled, or if the download toolbar button does not exist.
   virtual DownloadBubbleUIController* GetDownloadBubbleUIController() = 0;
@@ -425,36 +386,6 @@ class BrowserWindow : public ui::BaseWindow {
   // customization bubble is shown, the IPH should be shown after.
   virtual void MaybeShowProfileSwitchIPH() = 0;
 
-  // Attempts showing the In-Product-Help for supervised user profiles.
-  // This should be invoked for new signed-in supervised profiles created
-  // by FRE, the profile picker, profile menu or chrome menu.
-  // If the profile customization bubble is shown, the IPH should be shown
-  // after.
-  // TODO(351333491): To specify if this will be invoked on signing-in/turning
-  // on sync for an existing profile.
-  virtual void MaybeShowSupervisedUserProfileSignInIPH() = 0;
-
-  // Shows User Happiness Tracking Survey's dialog after the survey associated
-  // with |site_id| has been successfully loaded. Failure to load the survey
-  // will result in the dialog not being shown. |product_specific_bits_data| and
-  // |product_specific_string_data| should contain key-value pairs where the
-  // keys match the field names set for the survey in hats_service.cc, and the
-  // values are those which will be associated with the survey response.
-  // The parameters |hats_histogram_name| and |hats_survey_ukm_id| allows HaTS
-  // to log to UMA and UKM, respectively. These values are are populated in
-  // chrome/browser/ui/hats/survey_config.cc and can be configured in finch.
-  // Surveys that opt-in to UMA and UKM will need to have surveys reviewed by
-  // privacy to ensure they are appropriate to log to UMA and/or UKM. This is
-  // enforced through the OWNERS mechanism.
-  virtual void ShowHatsDialog(
-      const std::string& site_id,
-      const std::optional<std::string>& hats_histogram_name,
-      const std::optional<uint64_t> hats_survey_ukm_id,
-      base::OnceClosure success_callback,
-      base::OnceClosure failure_callback,
-      const SurveyBitsData& product_specific_bits_data,
-      const SurveyStringData& product_specific_string_data) = 0;
-
   // Returns object implementing ExclusiveAccessContext interface.
   virtual ExclusiveAccessContext* GetExclusiveAccessContext() = 0;
 
@@ -496,9 +427,6 @@ class BrowserWindow : public ui::BaseWindow {
   virtual bool GetCanResize() = 0;
 
   virtual ui::mojom::WindowShowState GetWindowShowState() const = 0;
-
-  // Shows the Chrome Labs bubble if enabled.
-  virtual void ShowChromeLabs() = 0;
 
   // In production code BrowserView is the only subclass for BrowserWindow. The
   // fact that this is not true in some tests is a problem with the tests. See

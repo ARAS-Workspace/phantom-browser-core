@@ -11,7 +11,6 @@
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/notreached.h"
-#include "base/strings/strcat.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/extensions/sync/extension_sync_service.h"
@@ -22,7 +21,6 @@
 #include "chrome/common/extensions/sync_helper.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/crx_file/id_util.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/variations/variations_associated_data.h"
@@ -43,23 +41,16 @@
 #include "extensions/browser/user_script_manager.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension.h"
-#include "extensions/common/extension_urls.h"
 #include "extensions/common/features/feature_developer_mode_only.h"
 #include "extensions/common/icons/extension_icon_set.h"
 #include "extensions/common/manifest_handlers/incognito_info.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/switches.h"
-#include "net/base/url_util.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "chrome/common/extensions/manifest_handlers/settings_overrides_handler.h"
 #include "extensions/common/manifest_handlers/chrome_url_overrides_handler.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chromeos/ash/components/file_manager/app_id.h"
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -95,24 +86,6 @@ std::string ReloadExtensionIfEnabled(const std::string& extension_id,
   return ReloadExtension(extension_id, context);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Returns true if the extension ID is found in the InstallForceList policy. Is
-// checked by HasIsolatedStorage() when the extension is not found in the
-// registry.
-bool IsForceInstalledExtension(const ExtensionId& extension_id,
-                               content::BrowserContext* context) {
-  ExtensionPrefs* extension_prefs = ExtensionPrefs::Get(context);
-  const PrefService::Preference* const pref =
-      extension_prefs->pref_service()->FindPreference(
-          pref_names::kInstallForceList);
-  if (!pref || !pref->IsManaged() ||
-      pref->GetType() != base::Value::Type::DICT) {
-    return false;
-  }
-  return pref->GetValue()->GetDict().Find(extension_id) != nullptr;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // Returns true if the profile is a sign-in profile and the extension is policy
 // installed. `is_policy_installed` can be passed to the method if its value is
 // known (i.e. the extension was found in the registry and the extension
@@ -122,32 +95,9 @@ bool IsLoginScreenExtension(
     ExtensionId extension_id,
     content::BrowserContext* context,
     std::optional<bool> is_policy_installed = std::nullopt) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // Verify the force-installed extension list if no value for
-  // `is_policy_installed` was passed.
-  if (is_policy_installed == std::nullopt) {
-    is_policy_installed = IsForceInstalledExtension(extension_id, context);
-  }
-  Profile* profile = Profile::FromBrowserContext(context);
-  return profile && ash::ProfileHelper::IsSigninProfile(profile) &&
-         is_policy_installed.value();
-#else
   return false;
-#endif
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-bool IsPolicyInstalled(const ExtensionId& extension_id,
-                       content::BrowserContext* context) {
-  const Extension* extension =
-      ExtensionRegistry::Get(context)->GetInstalledExtension(extension_id);
-  if (!extension) {
-    return false;
-  }
-
-  return Manifest::IsPolicyLocation(extension->location());
-}
-#endif
 }  // namespace
 
 bool HasIsolatedStorage(const ExtensionId& extension_id,
@@ -162,13 +112,6 @@ bool HasIsolatedStorage(const ExtensionId& extension_id,
 
 bool HasIsolatedStorage(const Extension& extension,
                         content::BrowserContext* context) {
-#if BUILDFLAG(IS_CHROMEOS)
-  const bool is_policy_extension =
-      Manifest::IsPolicyLocation(extension.location());
-  if (IsLoginScreenExtension(extension.id(), context, is_policy_extension)) {
-    return true;
-  }
-#endif
 
   return extension.is_platform_app();
 }
@@ -202,9 +145,6 @@ void SetIsIncognitoEnabled(const std::string& extension_id,
       return;
     }
 
-    // TODO(crbug.com/356905053): Enable handling component extensions on
-    // desktop android.
-#if !BUILDFLAG(IS_ANDROID)
     // TODO(treib,kalman): Should this be Manifest::IsComponentLocation(..)?
     // (which also checks for kExternalComponent).
     if (extension->location() == mojom::ManifestLocation::kComponent) {
@@ -213,30 +153,15 @@ void SetIsIncognitoEnabled(const std::string& extension_id,
       // See http://crbug.com/40716400 and associated CLs for the sordid
       // history.
       bool syncable = sync_helper::IsSyncableComponentExtension(extension);
-#if BUILDFLAG(IS_CHROMEOS)
-      // For some users, the file manager app somehow ended up being synced even
-      // though it's supposed to be unsyncable; see crbug.com/40452071. If the
-      // bad data ever gets cleaned up, this hack should be removed.
-      syncable = syncable || extension->id() == file_manager::kFileManagerAppId;
-#endif
       DCHECK(syncable);
 
       // If we are here, make sure the we aren't trying to change the value.
       DCHECK_EQ(enabled, IsIncognitoEnabled(extension_id, context));
       return;
     }
-#endif  // !BUILDFLAG(IS_ANDROID)
   }
 
   ExtensionPrefs* extension_prefs = ExtensionPrefs::Get(context);
-#if BUILDFLAG(IS_CHROMEOS)
-  // Admin installed extensions should not be restartable, so we will apply the
-  // change when Chrome restarts.
-  if (IsPolicyInstalled(extension_id, context)) {
-    extension_prefs->SetIsIncognitoEnabledDelayed(extension_id, enabled);
-    return;
-  }
-#endif
   // Broadcast unloaded and loaded events to update browser state. Only bother
   // if the value changed and the extension is actually enabled, since there is
   // no UI otherwise.
@@ -260,15 +185,6 @@ void SetIsIncognitoEnabled(const std::string& extension_id,
 void SetAllowFileAccess(const std::string& extension_id,
                         content::BrowserContext* context,
                         bool allow) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // Admin installed extensions should not be restartable, so we will apply the
-  // change when Chrome restarts.
-  if (IsPolicyInstalled(extension_id, context)) {
-    ExtensionPrefs::Get(context)->SetAllowFileAccessDelayed(extension_id,
-                                                            allow);
-    return;
-  }
-#endif
   // Reload to update browser state if the value changed. We need to reload even
   // if the extension is disabled, in order to make sure file access is
   // reinitialized correctly.
@@ -356,7 +272,6 @@ void SetDeveloperModeForProfile(Profile* profile, bool in_developer_mode) {
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kShouldGarbageCollectStoragePartitions,
                                 false);
-  registry->RegisterBooleanPref(prefs::kExtensionReviewPromptsAllowed, true);
 }
 
 bool AreExtensionsDisabled(const base::CommandLine& command_line,
@@ -384,20 +299,7 @@ bool IsMojoJsEnabledForExtension(const Extension* extension,
       ->IsMojoJsEnabled(extension);
 }
 
-bool IsJsErrorReportingEnabledForExtension(const Extension* extension,
-                                           content::BrowserContext* context) {
-  return ExtensionMojoBinderRegistryFactory::GetForBrowserContext(context)
-      ->IsJsErrorReportingEnabled(extension);
-}
-
-bool ShouldCrashOnExtensionJsErrorInDevelopmentBuild(
-    const Extension* extension,
-    content::BrowserContext* context) {
-  return ExtensionMojoBinderRegistryFactory::GetForBrowserContext(context)
-      ->ShouldCrashOnJsErrorInDevelopmentBuild(extension);
-}
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 DseNtpOverrideType GetDseNtpOverrideType(const Extension& extension) {
   enum Flags {
     kNone = 0,
@@ -432,28 +334,5 @@ DseNtpOverrideType GetDseNtpOverrideType(const Extension& extension) {
   }
 }
 #endif
-
-GURL GetCWSWritingReviewUrl(const ExtensionId& extension_id,
-                            CWSReviewSource source) {
-  CHECK(crx_file::id_util::IdIsValid(extension_id));
-
-  const char* source_str = nullptr;
-  switch (source) {
-    case CWSReviewSource::kExtensionsMenu:
-      source_str = "extensions_menu";
-      break;
-    case CWSReviewSource::kExtensionsPage:
-      source_str = "extensions_page";
-      break;
-    case CWSReviewSource::kContextMenu:
-      source_str = "context_menu";
-      break;
-  }
-
-  GURL review_url = extension_urls::GetNewWebstoreLaunchURL().Resolve(
-      base::StrCat({"detail/", extension_id, "/reviews"}));
-  review_url = net::AppendQueryParameter(review_url, "action", "write");
-  return net::AppendQueryParameter(review_url, "source", source_str);
-}
 
 } // namespace extensions::util

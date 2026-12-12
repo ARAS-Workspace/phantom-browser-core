@@ -23,7 +23,6 @@
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/favicon/favicon_utils.h"
-#include "chrome/browser/favicon/history_ui_favicon_request_handler_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/sessions/session_restore.h"
@@ -44,10 +43,8 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
-#include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/favicon/core/history_ui_favicon_request_handler.h"
 #include "components/favicon_base/favicon_types.h"
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -292,16 +289,10 @@ bool RecentTabsSubMenuModel::ExecuteCustomCommand(int command_id,
                                                   int event_flags) {
   // Supported custom commands.
   static constexpr auto custom_commands = base::MakeFixedFlatSet<int>(
-      {IDC_SHOW_HISTORY, IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-       IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
+      {IDC_SHOW_HISTORY, IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL,
        IDC_RECENT_TABS_LOGIN_FOR_DEVICE_TABS, IDC_RECENT_TABS_SEE_DEVICE_TABS});
 
   if (!custom_commands.contains(command_id)) {
-    return false;
-  }
-  if (command_id == IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL &&
-      !HistoryClustersSidePanelCoordinator::IsSupported(
-          browser_->GetProfile())) {
     return false;
   }
   if (command_id == IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL &&
@@ -316,8 +307,7 @@ bool RecentTabsSubMenuModel::ExecuteCustomCommand(int command_id,
     LogWrenchMenuAction(MENU_ACTION_SHOW_HISTORY);
   }
 
-  if (command_id == IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL ||
-      command_id == IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL ||
+  if (command_id == IDC_SHOW_TABS_FROM_OTHER_DEVICES_SIDE_PANEL ||
       command_id == IDC_SHOW_HISTORY) {
     actions::ActionInvocationContext context =
         actions::ActionInvocationContext::Builder()
@@ -438,16 +428,6 @@ void RecentTabsSubMenuModel::Build() {
                      ? vector_icons::kHistoryIcon
                      : vector_icons::kHistoryChromeRefreshOldIcon);
   if (browser_->GetFeatures().side_panel_ui()) {
-    if (HistoryClustersSidePanelCoordinator::IsSupported(
-            browser_->GetProfile())) {
-      InsertItemWithStringIdAt(next_command_id++,
-                               IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-                               IDS_HISTORY_CLUSTERS_SHOW_SIDE_PANEL);
-      SetCommandIcon(this, IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-                     features::IsRoundedIconsEnabled()
-                         ? vector_icons::kHistoryIcon
-                         : vector_icons::kHistoryChromeRefreshOldIcon);
-    }
     if (TabsFromOtherDevicesSidePanelCoordinator::IsSupported(
             browser_->GetProfile())) {
       InsertItemWithStringIdAt(next_command_id++,
@@ -534,7 +514,6 @@ void RecentTabsSubMenuModel::BuildLocalEntries() {
 }
 
 void RecentTabsSubMenuModel::BuildTabsFromOtherDevices() {
-#if !BUILDFLAG(IS_CHROMEOS)
   if (syncer::IsReplaceSyncPromosWithSignInPromosEnabled()) {
     syncer::SyncService* sync_service =
         SyncServiceFactory::GetForProfile(browser_->GetProfile());
@@ -567,7 +546,6 @@ void RecentTabsSubMenuModel::BuildTabsFromOtherDevices() {
         break;
     }
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   // All other devices' items (device headers or tabs) use AddItem*() to append
   // a menu item, because they take always place in the end of menu.
@@ -1030,36 +1008,24 @@ void RecentTabsSubMenuModel::AddTabFavicon(int command_id,
   // Set default icon first.
   menu_model->SetIcon(index_in_menu, favicon::GetDefaultFaviconModel());
 
-  const bool is_local_tab = IsCommandType(CommandType::LocalTab, command_id);
-  if (is_local_tab) {
-    // Request only from local storage to avoid leaking user data.
-    favicon::FaviconService* favicon_service =
-        FaviconServiceFactory::GetForProfile(
-            browser_->GetProfile(), ServiceAccessType::EXPLICIT_ACCESS);
-    // Can be null for tests.
-    if (!favicon_service) {
-      return;
-    }
-    favicon_service->GetFaviconImageForPageURL(
-        url,
-        base::BindOnce(&RecentTabsSubMenuModel::OnFaviconDataAvailable,
-                       weak_ptr_factory_.GetWeakPtr(), command_id, menu_model),
-        &local_tab_cancelable_task_tracker_);
-  } else {
-    favicon::HistoryUiFaviconRequestHandler*
-        history_ui_favicon_request_handler =
-            HistoryUiFaviconRequestHandlerFactory::GetForBrowserContext(
-                browser_->GetProfile());
-    // Can be null for tests.
-    if (!history_ui_favicon_request_handler) {
-      return;
-    }
-    history_ui_favicon_request_handler->GetFaviconImageForPageURL(
-        url,
-        base::BindOnce(&RecentTabsSubMenuModel::OnFaviconDataAvailable,
-                       weak_ptr_factory_for_other_devices_tab_.GetWeakPtr(),
-                       command_id, menu_model));
+  // Request only from local storage to avoid leaking user data.
+  favicon::FaviconService* favicon_service =
+      FaviconServiceFactory::GetForProfile(browser_->GetProfile(),
+                                           ServiceAccessType::EXPLICIT_ACCESS);
+  // Can be null for tests.
+  if (!favicon_service) {
+    return;
   }
+  const bool is_local_tab = IsCommandType(CommandType::LocalTab, command_id);
+  favicon_service->GetFaviconImageForPageURL(
+      url,
+      base::BindOnce(&RecentTabsSubMenuModel::OnFaviconDataAvailable,
+                     is_local_tab
+                         ? weak_ptr_factory_.GetWeakPtr()
+                         : weak_ptr_factory_for_other_devices_tab_.GetWeakPtr(),
+                     command_id, menu_model),
+      is_local_tab ? &local_tab_cancelable_task_tracker_
+                   : &other_devices_tab_cancelable_task_tracker_);
 }
 
 void RecentTabsSubMenuModel::OnFaviconDataAvailable(

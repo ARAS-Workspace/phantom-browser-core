@@ -55,14 +55,6 @@ class ServiceWorkerQuotaClient;
 class ServiceWorkerRegistration;
 struct ServiceWorkerContextSynchronousObserverList;
 
-#if !BUILDFLAG(IS_ANDROID)
-class ServiceWorkerHidDelegateObserver;
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
-class ServiceWorkerUsbDelegateObserver;
-#endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
-
 // A smart pointer of `ServiceWorkerClient`.
 //
 // - If `CommitResponseAndRelease()` is not called, this works as a
@@ -355,12 +347,6 @@ class CONTENT_EXPORT ServiceWorkerContextCore
   // Called when a Service Worker navigates an existing tab.
   void OnClientNavigated(const GURL& script_url, const GURL& url);
 
-  // Called when a Service Worker (of an ESB user) makes network requests during
-  // a push event.
-  void OnPushEventFinished(
-      const GURL& script_url,
-      const std::optional<std::vector<GURL>>& requested_urls);
-
   // OnControlleeAdded/Removed are called asynchronously. It is possible the
   // service worker client identified by |client_uuid| was already destroyed
   // when they are called. Note regarding BackForwardCache integration:
@@ -572,23 +558,6 @@ class CONTENT_EXPORT ServiceWorkerContextCore
     test_version_observers_.RemoveObserver(observer);
   }
 
-#if !BUILDFLAG(IS_ANDROID)
-  ServiceWorkerHidDelegateObserver* hid_delegate_observer();
-
-  void SetServiceWorkerHidDelegateObserverForTesting(
-      std::unique_ptr<ServiceWorkerHidDelegateObserver> hid_delegate_observer);
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
-  // In the service worker case, WebUSB is only available in extension service
-  // workers. Limit ServiceWorkerUsbDelegateObserver to platforms that support
-  // extensions.
-  ServiceWorkerUsbDelegateObserver* usb_delegate_observer();
-
-  void SetServiceWorkerUsbDelegateObserverForTesting(
-      std::unique_ptr<ServiceWorkerUsbDelegateObserver> usb_delegate_observer);
-#endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
-
  private:
   friend class ServiceWorkerContextCoreTest;
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerContextCoreTest, FailureInfo);
@@ -703,14 +672,6 @@ class CONTENT_EXPORT ServiceWorkerContextCore
   std::deque<WarmUpRequest> warm_up_requests_;
 
   bool is_processing_warming_up_ = false;
-
-#if !BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<ServiceWorkerHidDelegateObserver> hid_delegate_observer_;
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
-  std::unique_ptr<ServiceWorkerUsbDelegateObserver> usb_delegate_observer_;
-#endif  // !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
 
   base::ObserverList<TestVersionObserver> test_version_observers_;
 

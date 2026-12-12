@@ -13,7 +13,7 @@
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/strings/grit/components_strings.h"
-#include "omnibox_event.pb.h"
+#include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/omnibox_proto/groups.pb.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -92,15 +92,7 @@ const GroupConfigMap& BuildDefaultHubTypedGroups(bool is_incognito) {
     group_map = {
         // clang-format off
                 {GROUP_MOBILE_OPEN_TABS,
-#if BUILDFLAG(IS_ANDROID)
-         !is_incognito
-             ? CreateGroup(SECTION_MOBILE_OPEN_TABS,
-                           GroupConfig_RenderType_DEFAULT_VERTICAL,
-                           IDS_OMNIBOX_HUB_TYPED_MATCH_HEADER)
-             : CreateGroup(SECTION_MOBILE_OPEN_TABS)
-#else
              CreateGroup(SECTION_MOBILE_OPEN_TABS)
-#endif
         },
         {GROUP_MOBILE_BOOKMARKS,
              CreateGroup(SECTION_MOBILE_BOOKMARKS,
@@ -128,15 +120,7 @@ const GroupConfigMap& BuildDefaultTabSearchOverlayGroups(bool is_incognito) {
     group_map = {
         // clang-format off
         {GROUP_MOBILE_OPEN_TABS,
-#if BUILDFLAG(IS_ANDROID)
-         !is_incognito
-             ? CreateGroup(SECTION_MOBILE_OPEN_TABS,
-                           GroupConfig_RenderType_DEFAULT_VERTICAL,
-                           IDS_OMNIBOX_HUB_TYPED_MATCH_HEADER)
-             : CreateGroup(SECTION_MOBILE_OPEN_TABS)
-#else
              CreateGroup(SECTION_MOBILE_OPEN_TABS)
-#endif
         },
         {GROUP_MOBILE_HISTORY,
              CreateGroup(SECTION_MOBILE_HISTORY,

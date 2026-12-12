@@ -246,21 +246,6 @@ NTPUserDataLogger::NTPUserDataLogger(
 
 NTPUserDataLogger::~NTPUserDataLogger() = default;
 
-// static
-void NTPUserDataLogger::LogOneGoogleBarFetchDuration(
-    bool success,
-    const base::TimeDelta& duration) {
-  DEPRECATED_UMA_HISTOGRAM_MEDIUM_TIMES(
-      "NewTabPage.OneGoogleBar.RequestLatency", duration);
-  if (success) {
-    DEPRECATED_UMA_HISTOGRAM_MEDIUM_TIMES(
-        "NewTabPage.OneGoogleBar.RequestLatency.Success", duration);
-  } else {
-    DEPRECATED_UMA_HISTOGRAM_MEDIUM_TIMES(
-        "NewTabPage.OneGoogleBar.RequestLatency.Failure", duration);
-  }
-}
-
 void NTPUserDataLogger::LogEvent(NTPLoggingEventType event,
                                  base::TimeDelta time) {
   if (!DefaultSearchProviderIsGoogle()) {
@@ -408,9 +393,7 @@ void NTPUserDataLogger::EmitNtpStatistics(base::TimeDelta load_time,
   bool is_google = DefaultSearchProviderIsGoogle();
 
   // Split between NTP variants.
-  if (ntp_url_ == chrome::ChromeUINewTabPageURLAsGURL()) {
-    UMA_HISTOGRAM_LOAD_TIME("NewTabPage.LoadTime.WebUINTP", load_time);
-  } else if (ntp_url_ == GURL(chrome::kChromeUINewTabPageThirdPartyURL)) {
+  if (ntp_url_ == GURL(chrome::kChromeUINewTabPageThirdPartyURL)) {
     UMA_HISTOGRAM_LOAD_TIME("NewTabPage.LoadTime.WebUI3PNTP", load_time);
   }
 

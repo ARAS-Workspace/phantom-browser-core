@@ -14,7 +14,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/metrics/histogram_macros.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "base/system/sys_info.h"
@@ -89,20 +88,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/commerce/price_tracking/android/price_tracking_notification_bridge.h"
-#include "chrome/browser/optimization_guide/android/jni_headers/OptimizationGuideBridge_shared_jni.h"
-#include "chrome/browser/optimization_guide/android/optimization_guide_bridge.h"
-#include "chrome/browser/optimization_guide/android/optimization_guide_tab_url_provider_android.h"
-#else
 #include "chrome/browser/optimization_guide/optimization_guide_tab_url_provider.h"
-#endif
-
-#include "chrome/browser/private_ai/private_ai_service_factory.h"
-#include "components/optimization_guide/core/model_execution/private_ai_model_execution_fetcher.h"
-#include "components/private_ai/client.h"    // nogncheck
-#include "components/private_ai/features.h"  // nogncheck
-#include "components/private_ai/private_ai_service.h"
 
 namespace {
 
@@ -138,39 +124,6 @@ Profile* GetProfileForOTROptimizationGuide(Profile* profile) {
   return profile->GetOriginalProfile();
 }
 
-class FetcherDelegate : public ModelExecutionManager::Delegate {
- public:
-  ~FetcherDelegate() override = default;
-
-  // Takes a BrowserContext instead of a private_ai::Client directly to avoid a
-  // dangling pointer. The KeyedService dependency (DependsOn) ensures that
-  // the PrivateAiService outlives this service during normal shutdown. However,
-  // in tests, the PrivateAiService can be replaced with a test factory after
-  // this service has been created, immediately destroying the original
-  // PrivateAiService and its Client. Holding a BrowserContext allows for
-  // fetching the correct, current PrivateAiService instance at execution time.
-  explicit FetcherDelegate(content::BrowserContext* browser_context)
-      : browser_context_(browser_context) {
-    CHECK(browser_context_);
-  }
-
-  std::unique_ptr<optimization_guide::ModelExecutionFetcher>
-  CreatePrivateAiFetcher() override {
-    private_ai::PrivateAiService* private_ai_service =
-        private_ai::PrivateAiServiceFactory::GetForProfile(
-            Profile::FromBrowserContext(browser_context_));
-    if (!private_ai_service) {
-      return nullptr;
-    }
-    private_ai::Client* client = private_ai_service->GetClient();
-    return std::make_unique<optimization_guide::PrivateAiModelExecutionFetcher>(
-        client);
-  }
-
- private:
-  raw_ptr<content::BrowserContext> browser_context_;
-};
-
 ModelExecutionFeaturesController::SettingsVisibilityResult
 ShouldHideHistorySearch(PrefService* local_state) {
   using SettingsVisibilityResult =
@@ -203,10 +156,6 @@ OptimizationGuideKeyedService::MaybeCreatePushNotificationManager(
   if (optimization_guide::features::IsPushNotificationsEnabled()) {
     auto push_notification_manager =
         std::make_unique<optimization_guide::PushNotificationManager>();
-#if BUILDFLAG(IS_ANDROID)
-    push_notification_manager->AddObserver(
-        PriceTrackingNotificationBridge::GetForBrowserContext(profile));
-#endif
     return push_notification_manager;
   }
   return nullptr;
@@ -258,18 +207,6 @@ OptimizationGuideKeyedService::CreateModelBrokerClient() {
       std::move(remote), optimization_guide_logger_->GetWeakPtr());
 }
 
-#if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<JOptimizationGuideBridge>
-OptimizationGuideKeyedService::GetJavaObject() {
-  if (!android_bridge_) {
-    android_bridge_ =
-        std::make_unique<optimization_guide::android::OptimizationGuideBridge>(
-            this);
-  }
-  return android_bridge_->GetJavaObject();
-}
-#endif
-
 void OptimizationGuideKeyedService::Initialize() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
@@ -300,24 +237,8 @@ void OptimizationGuideKeyedService::Initialize() {
     top_host_provider_ =
         optimization_guide::CommandLineTopHostProvider::CreateIfEnabled();
 
-    bool optimization_guide_fetching_enabled =
-        optimization_guide::IsUserPermittedToFetchFromRemoteOptimizationGuide(
-            profile->IsOffTheRecord(), profile->GetPrefs());
-    UMA_HISTOGRAM_BOOLEAN("OptimizationGuide.RemoteFetchingEnabled",
-                          optimization_guide_fetching_enabled);
-    ChromeMetricsServiceAccessor::RegisterSyntheticFieldTrial(
-        "SyntheticOptimizationGuideRemoteFetching",
-        optimization_guide_fetching_enabled ? "Enabled" : "Disabled",
-        variations::SyntheticTrialAnnotationMode::kCurrentLog);
-
-#if BUILDFLAG(IS_ANDROID)
-    tab_url_provider_ = std::make_unique<
-        optimization_guide::android::OptimizationGuideTabUrlProviderAndroid>(
-        profile);
-#else
     tab_url_provider_ =
         std::make_unique<OptimizationGuideTabUrlProvider>(profile);
-#endif
 
     hint_store_ =
         optimization_guide::features::ShouldPersistHintsToDisk()
@@ -335,8 +256,7 @@ void OptimizationGuideKeyedService::Initialize() {
   DCHECK(optimization_guide_logger_);
   hints_manager_ = std::make_unique<optimization_guide::ChromeHintsManager>(
       profile, profile->GetPrefs(), hint_store, top_host_provider_.get(),
-      tab_url_provider_.get(), url_loader_factory,
-      MaybeCreatePushNotificationManager(profile),
+      tab_url_provider_.get(), MaybeCreatePushNotificationManager(profile),
       IdentityManagerFactory::GetForProfile(profile),
       optimization_guide_logger_.get());
 
@@ -397,15 +317,9 @@ void OptimizationGuideKeyedService::InitializeModelExecution(Profile* profile) {
         "HistorySearch");
   }
 
-  std::unique_ptr<ModelExecutionManager::Delegate> delegate;
-
-  if (base::FeatureList::IsEnabled(private_ai::kPrivateAi)) {
-    delegate = std::make_unique<FetcherDelegate>(browser_context_);
-  }
-
   model_execution_manager_ = std::make_unique<ModelExecutionManager>(
       url_loader_factory, IdentityManagerFactory::GetForProfile(profile),
-      std::move(delegate), optimization_guide_logger_.get(),
+      /*delegate=*/nullptr, optimization_guide_logger_.get(),
       model_quality_logs_uploader_service_
           ? model_quality_logs_uploader_service_->GetWeakPtr()
           : nullptr);
@@ -491,24 +405,6 @@ void OptimizationGuideKeyedService::CanApplyOptimization(
                                        std::move(callback));
 }
 
-void OptimizationGuideKeyedService::CanApplyOptimizationOnDemand(
-    const std::vector<GURL>& urls,
-    const base::flat_set<optimization_guide::proto::OptimizationType>&
-        optimization_types,
-    optimization_guide::proto::RequestContext request_context,
-    optimization_guide::OnDemandOptimizationGuideDecisionRepeatingCallback
-        callback,
-    std::optional<optimization_guide::proto::RequestContextMetadata>
-        request_context_metadata) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  DCHECK(request_context !=
-         optimization_guide::proto::RequestContext::CONTEXT_UNSPECIFIED);
-
-  hints_manager_->CanApplyOptimizationOnDemand(urls, optimization_types,
-                                               request_context, callback,
-                                               request_context_metadata);
-}
-
 std::unique_ptr<optimization_guide::OnDeviceSession>
 OptimizationGuideKeyedService::StartSession(
     optimization_guide::mojom::OnDeviceFeature feature,
@@ -590,14 +486,6 @@ void OptimizationGuideKeyedService::AddHintWithMultipleOptimizationsForTesting(
         optimization_types_and_metadata) {
   hints_manager_->AddHintWithMultipleOptimizationsForTesting(  // IN-TEST
       url, optimization_types_and_metadata);
-}
-
-void OptimizationGuideKeyedService::AddOnDemandHintForTesting(
-    const GURL& url,
-    optimization_guide::proto::OptimizationType optimization_type,
-    const optimization_guide::OptimizationGuideDecisionWithMetadata& decision) {
-  hints_manager_->AddOnDemandHintForTesting(url, optimization_type,  // IN-TEST
-                                            decision);
 }
 
 void OptimizationGuideKeyedService::AddExecutionResultForTesting(
@@ -698,12 +586,10 @@ bool OptimizationGuideKeyedService::IsSettingVisible(
     return false;
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   if (base::FeatureList::IsEnabled(
           optimization_guide::features::kAiSettingsPageForceAvailable)) {
     return true;
   }
-#endif
 
   using SettingsVisibilityResult =
       ModelExecutionFeaturesController::SettingsVisibilityResult;

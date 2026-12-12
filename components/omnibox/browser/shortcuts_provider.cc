@@ -32,8 +32,6 @@
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_match_classification.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
-#include "components/omnibox/browser/autocomplete_scoring_signals_annotator.h"
-#include "components/omnibox/browser/history_cluster_provider.h"
 #include "components/omnibox/browser/history_url_provider.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/omnibox_triggered_feature_service.h"
@@ -48,12 +46,6 @@
 #include "third_party/metrics_proto/omnibox_input_type.pb.h"
 #include "third_party/metrics_proto/omnibox_scoring_signals.pb.h"
 #include "third_party/omnibox_proto/groups.pb.h"
-
-#if !BUILDFLAG(IS_IOS)
-#include "components/history_clusters/core/config.h"  // nogncheck
-#endif                                                // !BUILDFLAG(IS_IOS)
-
-constexpr bool kIsDesktop = !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS);
 
 namespace {
 
@@ -274,9 +266,6 @@ void ShortcutsProvider::DoAutocomplete(const AutocompleteInput& input,
   // Get the shortcuts from the database with keys that partially or completely
   // match the input string.
   std::vector<ShortcutMatch> shortcut_matches;
-  // Track history cluster shortcuts separately, so they don't consume
-  // `provider_max_matches_`.
-  std::vector<ShortcutMatch> history_cluster_shortcut_matches;
 
   // Group the matching shortcuts by stripped `destination_url`, score them
   // together, and create a single `ShortcutMatch`.
@@ -303,20 +292,14 @@ void ShortcutsProvider::DoAutocomplete(const AutocompleteInput& input,
     if (shortcut_match.relevance == 0)
       continue;
 
-    if (kIsDesktop &&
-        AutocompleteMatch::IsFeaturedSearchType(shortcut_match.type)) {
+    if (AutocompleteMatch::IsFeaturedSearchType(shortcut_match.type)) {
       // Let FeaturedSearchProvider win for feature search shortcuts (e.g.
       // starter pack and feature site search created by policy); they should
       // not allow default or inline autocomplete for the keyword mode refresh.
       continue;
     }
 
-    if (shortcut_match.shortcut->match_core.type ==
-        AutocompleteMatch::Type::HISTORY_CLUSTER) {
-      history_cluster_shortcut_matches.push_back(shortcut_match);
-    } else {
-      shortcut_matches.push_back(shortcut_match);
-    }
+    shortcut_matches.push_back(shortcut_match);
   }
 
   if (!shortcut_matches.empty()) {
@@ -354,26 +337,18 @@ void ShortcutsProvider::DoAutocomplete(const AutocompleteInput& input,
                    ? elem1.contents < elem2.contents
                    : elem1.relevance > elem2.relevance;
       });
-  // TODO(manukh): Some inputs have 1000+ shortcuts. Even if
-  //   `IsMlUrlScoringUnlimitedNumCandidatesEnabled()` is enabled, we should use
-  //   some limit, greater than `provider_max_matches_`, but less than 1000.
-  //   Likewise for other providers.
-  bool ignore_provider_limit =
-      OmniboxFieldTrial::IsMlUrlScoringUnlimitedNumCandidatesEnabled();
-  if (!ignore_provider_limit &&
-      shortcut_matches.size() > provider_max_matches_) {
+  if (shortcut_matches.size() > provider_max_matches_) {
     shortcut_matches.erase(shortcut_matches.begin() + provider_max_matches_,
                            shortcut_matches.end());
   }
 
   // Create and initialize autocomplete matches from shortcut matches.
-  matches_.reserve(shortcut_matches.size() +
-                   history_cluster_shortcut_matches.size());
+  matches_.reserve(shortcut_matches.size());
   std::ranges::transform(
       shortcut_matches, std::back_inserter(matches_),
       [&](const auto& shortcut_match) {
         // Guarantee that all relevance scores are decreasing (but do not assign
-        // any scores below 1). Only do this for non-history cluster shortcuts.
+        // any scores below 1).
         max_relevance = std::min(max_relevance, shortcut_match.relevance);
         int relevance = max_relevance;
         if (max_relevance > 1)
@@ -386,29 +361,7 @@ void ShortcutsProvider::DoAutocomplete(const AutocompleteInput& input,
         return match;
       });
 
-  ResizeMatches(provider_max_matches_, ignore_provider_limit);
-  std::ranges::transform(
-      history_cluster_shortcut_matches, std::back_inserter(matches_),
-      [&](const auto& shortcut_match) {
-        auto match =
-            ShortcutMatchToACMatch(shortcut_match, shortcut_match.relevance,
-                                   input, fixed_up_input, lower_input);
-    // Guard this as `HistoryClusterProvider` doesn't exist on iOS.
-    // Though this code will never run on iOS regardless.
-#if !BUILDFLAG(IS_IOS)
-        // `lower_input` is only what the user typed, e.g. "new y" instead of
-        // "new york". Use `match.description`, which is the whole string.
-        // This is a bit hacky, but accurately reflects how
-        // `HistoryClusterProvider` constructed the original match.
-        std::string matching_string = base::UTF16ToUTF8(match.description);
-        // Shortcut-generated HC matches have empty `ClusterKeywordData()`s,
-        // because it wasn't generated via an entity match in the first place.
-        HistoryClusterProvider::CompleteHistoryClustersMatch(
-            matching_string, history::ClusterKeywordData(), &match);
-#endif  // !BUILDFLAG(IS_IOS)
-
-        return match;
-      });
+  ResizeMatches(provider_max_matches_);
 }
 
 ShortcutMatch ShortcutsProvider::CreateScoredShortcutMatch(
@@ -553,12 +506,8 @@ AutocompleteMatch ShortcutsProvider::ShortcutMatchToACMatch(
             !input.prevent_inline_autocomplete() ||
             match.inline_autocompletion.empty();
       }
-#if !BUILDFLAG(IS_IOS)
     } else if (match.type != AutocompleteMatch::Type::HISTORY_CLUSTER) {
       // Don't default history cluster suggestions.
-#else
-    } else {
-#endif
       // Try rich autocompletion first. For document suggestions, hide the
       // URL from `additional_text` and don't try to inline the metadata (e.g.
       // 'Google Docs' or '1/1/2023').

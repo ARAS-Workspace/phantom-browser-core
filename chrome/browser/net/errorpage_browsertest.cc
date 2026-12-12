@@ -43,7 +43,6 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/browsing_data/content/browsing_data_helper.h"
 #include "components/error_page/content/browser/net_error_auto_reloader.h"
-#include "components/google/core/common/google_util.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -79,12 +78,6 @@
 #include "net/test/url_request/url_request_mock_http_job.h"
 #include "services/network/public/cpp/features.h"
 #include "ui/base/l10n/l10n_util.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "chrome/browser/ash/system_web_apps/test_support/system_web_app_browsertest_base.h"  // nogncheck
-#include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"  // nogncheck
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 using content::BrowserThread;
 using content::NavigationController;
@@ -609,11 +602,7 @@ IN_PROC_BROWSER_TEST_F(DNSErrorPageTest, IFrameDNSError) {
 }
 
 // This test fails regularly on win_rel trybots. See crbug.com/40769902
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_IFrameDNSError_GoBack DISABLED_IFrameDNSError_GoBack
-#else
 #define MAYBE_IFrameDNSError_GoBack IFrameDNSError_GoBack
-#endif
 // Test that a DNS error occurring in an iframe does not result in an
 // additional session history entry.
 IN_PROC_BROWSER_TEST_F(DNSErrorPageTest, MAYBE_IFrameDNSError_GoBack) {
@@ -627,7 +616,7 @@ IN_PROC_BROWSER_TEST_F(DNSErrorPageTest, MAYBE_IFrameDNSError_GoBack) {
 // This test fails regularly on win_rel trybots. See crbug.com/40769902
 //
 // This fails on linux_aura bringup: http://crbug.com/40295645
-#if BUILDFLAG(IS_WIN) || (BUILDFLAG(IS_LINUX) && defined(USE_AURA))
+#if BUILDFLAG(IS_LINUX) && defined(USE_AURA)
 #define MAYBE_IFrameDNSError_GoBackAndForward DISABLED_IFrameDNSError_GoBackAndForward
 #else
 #define MAYBE_IFrameDNSError_GoBackAndForward IFrameDNSError_GoBackAndForward
@@ -761,12 +750,8 @@ IN_PROC_BROWSER_TEST_F(DNSErrorPageTest, Incognito) {
   // Verify that the expected error page is being displayed.
   ExpectDisplayingErrorPage(incognito_browser, net::ERR_NAME_NOT_RESOLVED);
 
-#if !BUILDFLAG(IS_CHROMEOS)
-  // Can't currently show the diagnostics in incognito on any platform but
-  // ChromeOS.
   EXPECT_FALSE(WebContentsCanShowDiagnosticsTool(
       incognito_browser->tab_strip_model()->GetActiveWebContents()));
-#endif
 
   // Diagnostics button should be displayed, if available.
   EXPECT_EQ(WebContentsCanShowDiagnosticsTool(
@@ -894,10 +879,6 @@ class ErrorPageOfflineTest : public ErrorPageTest {
                      base::Value(value_of_allow_dinosaur_easter_egg_), nullptr);
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    SetEnterpriseUsersProfileDefaults(&policy_map);
-#endif
-
     policy_provider_.UpdateChromePolicy(policy_map);
     policy::PushProfilePolicyConnectorProviderForTesting(&policy_provider_);
     ErrorPageTest::SetUpInProcessBrowserTestFixture();
@@ -960,19 +941,10 @@ IN_PROC_BROWSER_TEST_F(ErrorPageOfflineTestWithAllowDinosaurFalse,
   EXPECT_EQ(disabled_text, result);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(ErrorPageOfflineTest, CheckEasterEggIsDisabled) {
-  std::string result = NavigateToPageAndReadText();
-  std::string disabled_text =
-      l10n_util::GetStringUTF8(IDS_ERRORPAGE_FUN_DISABLED);
-  EXPECT_EQ(disabled_text, result);
-}
-#else
 IN_PROC_BROWSER_TEST_F(ErrorPageOfflineTest, CheckEasterEggIsAllowed) {
   std::string result = NavigateToPageAndReadText();
   EXPECT_EQ("", result);
 }
-#endif
 
 IN_PROC_BROWSER_TEST_F(ErrorPageOfflineTestWithAllowDinosaurTrue,
                        CheckEasterEggHighScoreLoaded) {
@@ -1128,42 +1100,5 @@ IN_PROC_BROWSER_TEST_F(ErrorPageSniffTest,
 
   ExpectDisplayingErrorPage(browser(), net::ERR_INVALID_RESPONSE);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// For ChromeOS, launches appropriate diagnostics app.
-void ClickDiagnosticsLink(BrowserWindowInterface* browser) {
-  DCHECK(IsDisplayingDiagnosticsLink(browser));
-  EXPECT_TRUE(
-      content::ExecJs(browser->tab_strip_model()->GetActiveWebContents(),
-                      "document.getElementById('diagnose-link').click();"));
-}
-
-// On ChromeOS "Running Connectivity Diagnostics" link on error page should
-// launch chrome://diagnostics/?connectivity app by default.
-using ErrorPageOfflineAppLaunchTest = ash::SystemWebAppBrowserTestBase;
-
-IN_PROC_BROWSER_TEST_F(ErrorPageOfflineAppLaunchTest, DiagnosticsConnectivity) {
-  WaitForTestSystemAppInstall();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(),
-      URLRequestFailedJob::GetMockHttpUrl(net::ERR_INTERNET_DISCONNECTED)));
-
-  const GURL expected_url = GURL("chrome://diagnostics/?connectivity");
-  content::TestNavigationObserver observer(expected_url);
-  observer.StartWatchingNewWebContents();
-
-  // Click to open diagnostics app.
-  ClickDiagnosticsLink(browser());
-  observer.Wait();
-  EXPECT_TRUE(observer.last_navigation_succeeded());
-
-  // The active screen should be Connectivity Diagnostics app.
-  content::WebContents* contents = GlobalBrowserCollection::GetInstance()
-                                       ->GetLastActiveBrowser()
-                                       ->GetTabStripModel()
-                                       ->GetActiveWebContents();
-  EXPECT_EQ(expected_url, contents->GetVisibleURL());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace

@@ -16,14 +16,8 @@ constexpr base::FeatureParam<ScrollbarMode>::Option kScrollbarModeOptions[] = {
     {ScrollbarMode::kClassic, "classic"},
 };
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_IOS)
-constexpr base::FeatureState kOverlayScrollbarFeatureState =
-    base::FEATURE_ENABLED_BY_DEFAULT;
-#else
 constexpr base::FeatureState kOverlayScrollbarFeatureState =
     base::FEATURE_DISABLED_BY_DEFAULT;
-#endif
 
 // Controls the scrollbar mode in Blink (i.e. web content) on Windows, Linux,
 // and ChromeOS.
@@ -68,7 +62,7 @@ bool IsFluentOverlayScrollbarEnabled() {
 
 bool IsFluentScrollbarEnabled() {
 // Fluent scrollbars are only used for some OSes due to UI design guidelines.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
   return true;
 #else
   return false;

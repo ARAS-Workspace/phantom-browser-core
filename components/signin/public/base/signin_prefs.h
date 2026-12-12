@@ -124,17 +124,11 @@ class SigninPrefs {
   int IncrementChromeSigninInterceptionDismissCount(const GaiaId& gaia_id);
   int GetChromeSigninInterceptionDismissCount(const GaiaId& gaia_id) const;
 
-  void IncrementPasswordSigninPromoImpressionCount(const GaiaId& gaia_id);
-  int GetPasswordSigninPromoImpressionCount(const GaiaId& gaia_id) const;
-
   void IncrementAddressSigninPromoImpressionCount(const GaiaId& gaia_id);
   int GetAddressSigninPromoImpressionCount(const GaiaId& gaia_id) const;
 
   void IncrementBookmarkSigninPromoImpressionCount(const GaiaId& gaia_id);
   int GetBookmarkSigninPromoImpressionCount(const GaiaId& gaia_id) const;
-
-  void IncrementSearchAIModeSigninPromoImpressionCount(const GaiaId& gaia_id);
-  int GetSearchAIModeSigninPromoImpressionCount(const GaiaId& gaia_id) const;
 
   void IncrementAutofillSigninPromoDismissCount(const GaiaId& gaia_id);
   int GetAutofillSigninPromoDismissCount(const GaiaId& gaia_id) const;
@@ -144,12 +138,6 @@ class SigninPrefs {
 
   void IncrementBookmarkSigninPromoDismissCount(const GaiaId& gaia_id);
   int GetBookmarkSigninPromoDismissCount(const GaiaId& gaia_id) const;
-
-  void IncrementPasswordSigninPromoDismissCount(const GaiaId& gaia_id);
-  int GetPasswordSigninPromoDismissCount(const GaiaId& gaia_id) const;
-
-  void IncrementSearchAIModeSigninPromoDismissCount(const GaiaId& gaia_id);
-  int GetSearchAIModeSigninPromoDismissCount(const GaiaId& gaia_id) const;
 
   void SetExtensionsExplicitBrowserSignin(const GaiaId& gaia_id, bool enabled);
   bool GetExtensionsExplicitBrowserSignin(const GaiaId& gaia_id) const;
@@ -163,18 +151,6 @@ class SigninPrefs {
   void ClearPolicyDisclaimerLastRegistrationFailureTime(const GaiaId& gaia_id);
   std::optional<base::Time> GetPolicyDisclaimerLastRegistrationFailureTime(
       const GaiaId& gaia_id) const;
-
-  void SetSearchAIModeSigninPromoLastImpressionTime(
-      const GaiaId& gaia_id,
-      base::Time last_impression_time);
-  std::optional<base::Time> GetSearchAIModeSigninPromoLastImpressionTime(
-      const GaiaId& gaia_id) const;
-
-  // Sync promo on the avatar button.
-  void IncrementSyncPromoIdentityPillShownCount(const GaiaId& gaia_id);
-  int GetSyncPromoIdentityPillShownCount(const GaiaId& gaia_id) const;
-  void IncrementSyncPromoIdentityPillUsedCount(const GaiaId& gaia_id);
-  int GetSyncPromoIdentityPillUsedCount(const GaiaId& gaia_id) const;
 
   // History sync promo on the history page.
   int GetHistoryPageHistorySyncPromoShownCount(const GaiaId& gaia_id) const;
@@ -190,14 +166,6 @@ class SigninPrefs {
   void SetHistoryPageHistorySyncPromoShownAfterDismissal(const GaiaId& gaia_id);
   bool GetHistoryPageHistorySyncPromoShownAfterDismissal(
       const GaiaId& gaia_id) const;
-
-  // Returns a dictionary of the avatar button promo count for `gaia_id`, if the
-  // dictionary didn't exist it will create it.
-  // The returned dictionary will not notify observers for underlying pref
-  // changes. If this will be required later on, consider returning a
-  // `ScopedDictPrefUpdate` instead.
-  base::DictValue& GetOrCreateAvatarButtonPromoCountDictionary(
-      const GaiaId& gaia_id);
 
   // Returns a dictionary of the cross-device promo preferences for `gaia_id`,
   // if the dictionary didn't exist it will create it.

@@ -14,84 +14,6 @@
 
 namespace performance_manager::features {
 
-#if !BUILDFLAG(IS_ANDROID)
-BASE_FEATURE(kPerformanceControlsPPMSurvey, base::FEATURE_DISABLED_BY_DEFAULT);
-
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kPerformanceControlsPPMSurveyMinDelay,
-                   &kPerformanceControlsPPMSurvey,
-                   "ppm_survey_min_delay",
-                   base::Minutes(2));
-
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kPerformanceControlsPPMSurveyMaxDelay,
-                   &kPerformanceControlsPPMSurvey,
-                   "ppm_survey_max_delay",
-                   base::Minutes(60));
-
-BASE_FEATURE_PARAM(bool,
-                   kPerformanceControlsPPMSurveyUniformSampleValue,
-                   &kPerformanceControlsPPMSurvey,
-                   "ppm_survey_uniform_sample",
-                   true);
-
-// Depending on platform, clients will be split into 1-3 segments based on the
-// amount of physical RAM they have. "ppm_survey_segment_name1" through
-// "ppm_survey_segment_name3" give the names of the segments, which will be
-// included in the PPM survey string data.
-//
-// "ppm_survey_segment_max_memory_gb1" and "ppm_survey_segment_max_memory_gb2"
-// define the upper bounds of segments 1 and 2. The lower bound of segment 1 is
-// always 0 GB; if "ppm_survey_segment_max_memory_gb1" is 0, it has no upper
-// bound so it's the only defined segment ("ppm_survey_segment_name2", etc, are
-// ignored). Otherwise "ppm_survey_segment_max_memory_gb1" is the upper bound
-// (inclusive) of segment 1 and the lower bound (exclusive) of segment 2.
-//
-// Likewise, if "ppm_survey_segment_max_memory_gb2" is 0, segment 2 has no upper
-// bound so this platform has only 2 defined segments. Otherwise
-// "ppm_survey_segment_max_memory_gb2" is the upper bound (inclusive) of segment
-// 2 and the lower bound (exclusive) of segment 3. Segment 3 is the last segment
-// that can be defined so it never has an upper bound.
-//
-// Comparing the client's physical RAM to the boundaries of each defined segment
-// determines which one the client falls into. The default parameters give the
-// trivial case with only 1 segment containing all users.
-//
-// If the name parameter of the client's segment is an empty string, that
-// segment has already received enough survey responses so clients in that
-// segment should not see the survey.
-BASE_FEATURE_PARAM(std::string,
-                   kPerformanceControlsPPMSurveySegmentName1,
-                   &kPerformanceControlsPPMSurvey,
-                   "ppm_survey_segment_name1",
-                   // All clients fall into this segment when
-                   // "ppm_survey_segment_max_memory_gb1" is 0.
-                   "Default");
-BASE_FEATURE_PARAM(std::string,
-                   kPerformanceControlsPPMSurveySegmentName2,
-                   &kPerformanceControlsPPMSurvey,
-                   "ppm_survey_segment_name2",
-                   // Default is "Invalid" since this should never be used when
-                   // "ppm_survey_segment_max_memory_gb1" is 0.
-                   "Invalid1");
-BASE_FEATURE_PARAM(std::string,
-                   kPerformanceControlsPPMSurveySegmentName3,
-                   &kPerformanceControlsPPMSurvey,
-                   "ppm_survey_segment_name3",
-                   // Default is "Invalid" since this should never be used when
-                   // "ppm_survey_segment_max_memory_gb1" is 0.
-                   "Invalid2");
-BASE_FEATURE_PARAM(size_t,
-                   kPerformanceControlsPPMSurveySegmentMaxMemoryGB1,
-                   &kPerformanceControlsPPMSurvey,
-                   "ppm_survey_segment_max_memory_gb1",
-                   0);
-BASE_FEATURE_PARAM(size_t,
-                   kPerformanceControlsPPMSurveySegmentMaxMemoryGB2,
-                   &kPerformanceControlsPPMSurvey,
-                   "ppm_survey_segment_max_memory_gb2",
-                   0);
-
 BASE_FEATURE(kPerformanceInterventionDemoMode,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -136,12 +58,6 @@ BASE_FEATURE_PARAM(int,
                    &kPerformanceInterventionNotificationStringImprovements,
                    "string_version",
                    1);
-
-#if BUILDFLAG(IS_CHROMEOS)
-BASE_FEATURE(kUnthrottledTabProcessReporting, base::FEATURE_ENABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#endif
 
 BASE_FEATURE(kLevelDBSiteDataStoreBestEffort,
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -265,12 +181,7 @@ BASE_FEATURE(kUnimportantFramesPriority, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kThrottleUnimportantFrameRate, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kKeepDefaultSearchEngineRendererAlive,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
-             base::FEATURE_ENABLED_BY_DEFAULT
-#endif
-);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kBoostClosingTabs, base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -299,13 +210,6 @@ BASE_FEATURE_PARAM(size_t,
 
 BASE_FEATURE(kExtensionServiceWorkerVoter, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_WIN)
-// A feature to use ABOVE_NORMAL_PRIORITY_CLASS for Browser on Windows by
-// setting base::Priority::kUserBlocking. This should be used together with
-// kUserBlockingAboveNormalPriority.
-BASE_FEATURE(kBrowserProcessAboveNormalPriority,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
 // When enabled, this feature prevents the browser from proactively discarding
 // tabs to save memory. This is used to measure the impact of tab discarding on
 // memory usage and user experience compared to other memory saving features.
@@ -313,8 +217,6 @@ BASE_FEATURE(kDisableTabDiscarding, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kUseLoadingStateToDetectBackgroundTitleOrFaviconUpdate,
              base::FEATURE_ENABLED_BY_DEFAULT);
-
-BASE_FEATURE(kGlicActuationPriorityVoter, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kIgnoreMediaQueryFaviconUpdates, base::FEATURE_ENABLED_BY_DEFAULT);
 

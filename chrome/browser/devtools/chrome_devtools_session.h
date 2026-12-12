@@ -18,10 +18,8 @@ class AdsHandler;
 class AutofillHandler;
 class EmulationHandler;
 class BrowserHandler;
-class CastHandler;
 class ExtensionsHandler;
 class PageHandler;
-class PWAHandler;
 class SecurityHandler;
 class StorageHandler;
 class SystemInfoHandler;
@@ -46,18 +44,13 @@ class ChromeDevToolsSession : public ChromeDevToolsSessionBase {
   std::unique_ptr<AutofillHandler> autofill_handler_;
   std::unique_ptr<ExtensionsHandler> extensions_handler_;
   std::unique_ptr<BrowserHandler> browser_handler_;
-  std::unique_ptr<CastHandler> cast_handler_;
   std::unique_ptr<EmulationHandler> emulation_handler_;
   std::unique_ptr<PageHandler> page_handler_;
-  std::unique_ptr<PWAHandler> pwa_handler_;
   std::unique_ptr<SecurityHandler> security_handler_;
   std::unique_ptr<StorageHandler> storage_handler_;
   std::unique_ptr<SystemInfoHandler> system_info_handler_;
   std::unique_ptr<TargetHandler> target_handler_;
   std::unique_ptr<WebMCPHandler> webmcp_handler_;
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<WindowManagerHandler> window_manager_handler_;
-#endif
 };
 
 #endif  // CHROME_BROWSER_DEVTOOLS_CHROME_DEVTOOLS_SESSION_H_

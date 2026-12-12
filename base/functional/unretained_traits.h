@@ -84,15 +84,14 @@ struct SupportsUnretainedImpl {
 // - non-test code
 // - non-official code (because these builds don't run as part of the default CQ
 //   and are slower due to PGO and LTO)
-// - Android, Linux or Windows
+// - Linux
 //
 // to make this easier to land without potentially breaking the tree.
 //
 // TODO(crbug.com/40247956): Enable this on all platforms, then in
 // official builds, and then in non-test code as well.
 #if defined(FORCE_UNRETAINED_COMPLETENESS_CHECKS_FOR_TESTS) || \
-    (!defined(UNIT_TEST) && !defined(OFFICIAL_BUILD) &&        \
-     (BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)))
+    (!defined(UNIT_TEST) && !defined(OFFICIAL_BUILD) && BUILDFLAG(IS_LINUX))
       static_assert(v,
                     "Argument requires unretained storage, but type is not "
                     "fully defined. This prevents determining whether "

@@ -29,10 +29,6 @@
 #include "chrome/browser/chrome_browser_main.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
 #include "chrome/browser/net/system_network_context_manager.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
-#include "chrome/browser/predictors/predictors_features.h"
-#include "chrome/browser/predictors/predictors_switches.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -44,8 +40,6 @@
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/metrics_services_manager/metrics_services_manager.h"
-#include "components/optimization_guide/core/optimization_guide_features.h"
-#include "components/optimization_guide/proto/hints.pb.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
@@ -81,15 +75,8 @@
 #include "third_party/zlib/google/compression_utils.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/android/tab_android.h"
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#include "chrome/test/base/android/android_ui_test_utils.h"
-#else
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/test/base/ui_test_utils.h"
-#endif
 
 namespace variations {
 namespace {
@@ -183,46 +170,6 @@ VariationsSeed CreateTestSeedWithLimitedEntropyLayer(
 
   return seed;
 }
-
-#if BUILDFLAG(IS_ANDROID)
-TabModel* FindTabModelForProfile(content::BrowserContext* context) {
-  for (TabModel* model : TabModelList::models()) {
-    if (model->GetProfile() == context) {
-      return model;
-    }
-  }
-  return nullptr;
-}
-
-void OpenUrlInNewTab(content::BrowserContext* context,
-                     content::WebContents* parent,
-                     const GURL& url) {
-  CHECK(parent);
-  CHECK(context);
-  TabModel* tab_model = TabModelList::GetTabModelForWebContents(parent);
-
-  std::unique_ptr<content::WebContents> contents =
-      content::WebContents::Create(content::WebContents::CreateParams(context));
-  content::WebContents* raw_web_contents = contents.get();
-  auto* new_tab =
-      tab_model->CreateTab(TabAndroid::FromWebContents(parent),
-                           std::move(contents), TabModel::kInvalidIndex,
-                           TabModel::TabLaunchType::FROM_RECENT_TABS_FOREGROUND,
-                           /*should_pin=*/false);
-
-  content::NavigateToURLBlockUntilNavigationsComplete(
-      raw_web_contents, url, /*number_of_navigations=*/1,
-      /*ignore_uncommitted_navigations=*/false);
-
-  TabModel* new_tab_model = FindTabModelForProfile(context);
-  ASSERT_NE(new_tab_model, nullptr);
-  ASSERT_TRUE(new_tab_model->IsOffTheRecord());
-
-  tabs::TabHandle new_tab_handle = new_tab->GetHandle();
-  ASSERT_NE(new_tab_handle.raw_value(), 0);
-  new_tab_model->ActivateTab(new_tab_handle);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 GURL GetGoogleUrlWithPath(const std::string& path,
                           net::EmbeddedTestServer* server) {
@@ -373,20 +320,6 @@ class VariationsHttpHeadersBrowserTest : public PlatformBrowserTest {
   void TearDownOnMainThread() override {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-#if BUILDFLAG(IS_ANDROID)
-    // TODO(crbug.com/480962318): Remove this workaround when fixed.
-    // On Android there seems to be a race between deinitialization of the
-    // FeatureList through the browsertest and Android actual UI thread.
-    // This results in rare crash in
-    // BluetoothNotificationManager.clearBluetoothNotifications().
-    // The workaround is to drain the RunLoop before allowing the test
-    // to tear down.
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, run_loop.QuitClosure());
-    run_loop.Run();
-    sync();
-#endif
     PlatformBrowserTest::TearDownOnMainThread();
   }
 
@@ -396,17 +329,10 @@ class VariationsHttpHeadersBrowserTest : public PlatformBrowserTest {
     CHECK(!chrome_test_utils::GetProfile(this)->IsIncognitoProfile());
     const GURL url("about:blank");
 
-#if BUILDFLAG(IS_ANDROID)
-    Profile* otr_profile =
-        chrome_test_utils::GetProfile(this)->GetPrimaryOTRProfile(
-            /*create_if_needed=*/true);
-    OpenUrlInNewTab(otr_profile, GetWebContents(), url);
-#else
     BrowserWindowInterface* incognito =
         CreateIncognitoBrowser(chrome_test_utils::GetProfile(this));
     SetBrowser(incognito);
     NavigateToURL(url);
-#endif
     ASSERT_TRUE(chrome_test_utils::GetProfile(this)->IsIncognitoProfile());
   }
 
@@ -705,7 +631,6 @@ class VariationsHttpHeadersBrowserTestWithLimitedLayerBase
   // BrowserTestBase:
   void SetUpCommandLine(base::CommandLine* command_line) override {
     command_line->AppendSwitch(switches::kAcceptEmptySeedSignatureForTesting);
-    DisableTestingConfig();
     VariationsHttpHeadersBrowserTest::SetUpCommandLine(command_line);
   }
 
@@ -1403,86 +1328,6 @@ IN_PROC_BROWSER_TEST_F(VariationsHttpHeadersBrowserTest,
                        DedicatedWorkerScript) {
   WorkerScriptTest("/workers/create_dedicated_worker.html",
                    "/workers/import_scripts_dedicated_worker.js");
-}
-
-// A test fixture for testing prefetches from the Loading Predictor.
-class VariationsHttpHeadersBrowserTestWithOptimizationGuide
-    : public VariationsHttpHeadersBrowserTest {
- public:
-  VariationsHttpHeadersBrowserTestWithOptimizationGuide() {
-    std::vector<base::test::FeatureRefAndParams> enabled = {
-        {features::kLoadingPredictorPrefetch, {}},
-        {features::kLoadingPredictorUseOptimizationGuide,
-         {{"use_predictions_for_preconnect", "true"}}},
-        {optimization_guide::features::kOptimizationHints, {}}};
-    std::vector<base::test::FeatureRef> disabled = {
-        features::kLoadingPredictorUseLocalPredictions};
-    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
-  }
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    VariationsHttpHeadersBrowserTest::SetUpCommandLine(command_line);
-    command_line->AppendSwitch(
-        ::switches::kLoadingPredictorAllowLocalRequestForTesting);
-  }
-
-  std::unique_ptr<content::TestNavigationManager> NavigateToURLAsync(
-      const GURL& url) {
-    content::WebContents* tab = GetWebContents();
-    DCHECK(tab);
-    auto observer = std::make_unique<content::TestNavigationManager>(tab, url);
-    tab->GetController().LoadURL(url, content::Referrer(),
-                                 ui::PAGE_TRANSITION_TYPED, std::string());
-    return observer;
-  }
-
-  void SetUpOptimizationHint(
-      const GURL& url,
-      const std::vector<std::string>& predicted_subresource_urls) {
-    auto* optimization_guide_keyed_service =
-        OptimizationGuideKeyedServiceFactory::GetForProfile(
-            chrome_test_utils::GetProfile(this));
-    ASSERT_TRUE(optimization_guide_keyed_service);
-
-    optimization_guide::proto::LoadingPredictorMetadata
-        loading_predictor_metadata;
-    for (const auto& subresource_url : predicted_subresource_urls) {
-      loading_predictor_metadata.add_subresources()->set_url(subresource_url);
-    }
-
-    optimization_guide::OptimizationMetadata optimization_metadata;
-    optimization_metadata.set_loading_predictor_metadata(
-        loading_predictor_metadata);
-    optimization_guide_keyed_service->AddHintForTesting(
-        url, optimization_guide::proto::LOADING_PREDICTOR,
-        optimization_metadata);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// Verify in an integration test that that the variations header (X-Client-Data)
-// is correctly attached to prefetch requests from the Loading Predictor.
-IN_PROC_BROWSER_TEST_F(VariationsHttpHeadersBrowserTestWithOptimizationGuide,
-                       Prefetch) {
-  GURL url = server()->GetURL("test.com", "/simple_page.html");
-  GURL google_url = GetGoogleSubresourceUrl(server());
-  GURL non_google_url = GetExampleUrl(server());
-
-  // Set up optimization hints.
-  std::vector<std::string> hints = {google_url.spec(), non_google_url.spec()};
-  SetUpOptimizationHint(url, hints);
-
-  // Navigate.
-  auto observer = NavigateToURLAsync(url);
-  EXPECT_TRUE(observer->WaitForRequestStart());
-  WaitForRequest(google_url);
-  WaitForRequest(non_google_url);
-
-  // Expect header on google urls only.
-  EXPECT_TRUE(HasReceivedHeader(google_url, "X-Client-Data"));
-  EXPECT_FALSE(HasReceivedHeader(non_google_url, "X-Client-Data"));
 }
 
 }  // namespace

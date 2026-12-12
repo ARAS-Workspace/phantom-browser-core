@@ -170,8 +170,7 @@ TEST_P(HangWatcherEnabledTest, HangWatcherEnabled) {
 
 TEST(HangWatcherGpuEnabledTest, HangWatcherEnabledOnGpuProcessByDefault) {
   ManualHangWatcher hang_watcher(HangWatcher::ProcessType::kGPUProcess);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   EXPECT_TRUE(hang_watcher.IsEnabled());
 #else
   EXPECT_FALSE(hang_watcher.IsEnabled());
@@ -505,11 +504,7 @@ INSTANTIATE_TEST_SUITE_P(
 // Checks that Any and AnyCritical are correctly recorded for different process
 // and thread types.
 // TODO(crbug.com/446160865): Re-enable this test.
-#if BUILDFLAG(IS_IOS)
-#define MAYBE_AnyCriticalThreadHung DISABLED_AnyCriticalThreadHung
-#else
 #define MAYBE_AnyCriticalThreadHung AnyCriticalThreadHung
-#endif
 TEST_P(HangWatcherAnyCriticalThreadTests, MAYBE_AnyCriticalThreadHung) {
   ScopedFeatureList enable_hang_watcher(kEnableHangWatcher);
   ScopedFeatureList enable_gpu_hang_watcher(kEnableHangWatcherOnGpuProcess);
@@ -897,8 +892,7 @@ TEST_F(HangWatcherTest, Hang) {
   EXPECT_EQ(hang_watcher.GetHangCount(), 1);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // Tests that hangs get recorded for the GPU process by default.
 TEST_F(HangWatcherTest, GpuProcessHangReportingEnabledByDefault) {
   ManualHangWatcher hang_watcher(HangWatcher::ProcessType::kGPUProcess);

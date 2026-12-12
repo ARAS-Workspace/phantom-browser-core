@@ -202,24 +202,14 @@ std::string GetUserActionableErrorString(
     case SyncService::UserActionableError::
         kTrustedVaultRecoverabilityDegradedForEverything:
       return "Trusted vault recoverability degraded for everything";
-#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
     case SyncService::UserActionableError::kNeedsSettingsConfirmation:
       return "Needs settings confirmation";
     case SyncService::UserActionableError::kUnrecoverableError:
       return "Unrecoverable error";
-#endif  // !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_ANDROID)
-    case SyncService::UserActionableError::kNeedsUPMBackendUpgrade:
-      return "Needs UPM backend upgrade";
-#endif  // BUILDFLAG(IS_ANDROID)
     case SyncService::UserActionableError::kNeedsClientUpgrade:
       return "Client version is too old and needs upgrade";
     case SyncService::UserActionableError::kBookmarksLimitExceeded:
       return "Bookmarks limit exceeded";
-#if BUILDFLAG(IS_IOS)
-    case SyncService::UserActionableError::kDeviceManagementError:
-      return "Device Management error";
-#endif  // BUILDFLAG(IS_IOS)
   }
 
   NOTREACHED();
@@ -419,8 +409,6 @@ base::DictValue ConstructAboutInformation(
   Stat<bool>* is_any_throttled_or_backoff =
       section_network->AddBoolStat("Throttled or Backoff");
   Stat<std::string>* retry_time = section_network->AddStringStat("Retry Time");
-  Stat<bool>* are_notifications_enabled =
-      section_network->AddBoolStat("Notifications Enabled");
 
   Section* section_encryption =
       section_list.AddSection("Encryption", /*is_sensitive=*/false);
@@ -462,8 +450,6 @@ base::DictValue ConstructAboutInformation(
 
   Section* section_counters =
       section_list.AddSection("Running Totals", /*is_sensitive=*/false);
-  Stat<int>* notifications_received =
-      section_counters->AddIntStat("Notifications Received");
   Stat<int>* updates_received =
       section_counters->AddIntStat("Updates Downloaded");
   Stat<int>* tombstone_updates =
@@ -580,11 +566,6 @@ base::DictValue ConstructAboutInformation(
     retry_time->Set(GetTimeStr(full_status.retry_time,
                                "Scheduler is not in backoff or throttled"));
   }
-  if (is_status_valid) {
-    are_notifications_enabled->Set(
-        full_status.notifications_enabled,
-        /*is_good=*/full_status.notifications_enabled);
-  }
 
   // Encryption.
   if (service->IsEngineInitialized()) {
@@ -646,7 +627,6 @@ base::DictValue ConstructAboutInformation(
 
   // Running Totals.
   if (is_status_valid) {
-    notifications_received->Set(full_status.notifications_received);
     updates_received->Set(full_status.updates_received);
     tombstone_updates->Set(full_status.tombstone_updates_received);
     successful_commits->Set(full_status.num_commits_total);
@@ -704,13 +684,7 @@ base::DictValue ConstructAboutInformation(
   about_info.Set("unrecoverable_error_detected",
                  base::Value(service->HasUnrecoverableError()));
 
-  // Sync-the-feature should not be enabled on mobile platforms, where the
-  // sync-to-signin migration is completed.
-  const bool allow_enabling_sync_the_feature =
-      !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS);
-
-  about_info.Set("allow_enabling_sync_the_feature",
-                 base::Value(allow_enabling_sync_the_feature));
+  about_info.Set("allow_enabling_sync_the_feature", base::Value(true));
 
   if (service->HasUnrecoverableError()) {
     std::string unrecoverable_error_message =

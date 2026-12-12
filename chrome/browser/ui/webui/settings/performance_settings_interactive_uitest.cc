@@ -11,7 +11,6 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/power_monitor_test_utils.h"
 #include "base/test/scoped_feature_list.h"
-#include "build/branding_buildflags.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/performance_manager/public/user_tuning/battery_saver_mode_manager.h"
 #include "chrome/browser/profiles/profile.h"
@@ -24,7 +23,6 @@
 #include "chrome/browser/ui/performance_controls/test_support/memory_saver_interactive_test_mixin.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/webui/feedback/feedback_dialog.h"
 #include "chrome/browser/ui/webui/test_support/webui_interactive_test_mixin.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -35,11 +33,6 @@
 #include "content/public/test/browser_test.h"
 #include "net/dns/mock_host_resolver.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "chrome/test/base/ash/interactive/interactive_ash_test.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 using performance_manager::user_tuning::prefs::BatterySaverModeState;
 using performance_manager::user_tuning::prefs::MemorySaverModeAggressiveness;
@@ -89,30 +82,6 @@ const WebContentsInteractionTestUtil::DeepQuery kExceptionDialogAddButton = {
     "tab-discard-exception-list",
     "tab-discard-exception-tabbed-add-dialog",
     "cr-button#actionButton"};
-
-const WebContentsInteractionTestUtil::DeepQuery kPerformanceFeedbackButton = {
-    "settings-ui",
-    "settings-main",
-    "settings-performance-page-index",
-    "settings-performance-page",
-    "settings-section",
-    "cr-icon-button#feedback"};
-
-const WebContentsInteractionTestUtil::DeepQuery kMemorySaverFeedbackButton = {
-    "settings-ui",
-    "settings-main",
-    "settings-performance-page-index",
-    "settings-memory-page",
-    "settings-section",
-    "cr-icon-button#feedback"};
-
-const WebContentsInteractionTestUtil::DeepQuery kBatterySaverFeedbackButton = {
-    "settings-ui",
-    "settings-main",
-    "settings-performance-page-index",
-    "settings-battery-page",
-    "settings-section",
-    "cr-icon-button#feedback"};
 
 }  // namespace
 
@@ -170,48 +139,6 @@ IN_PROC_BROWSER_TEST_F(PerformanceSettingsInteractiveTest,
       CheckDiscardRingTreatmentLogged(true, 1, histogram_tester));
 }
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-#if !BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(PerformanceSettingsInteractiveTest,
-                       PerformanceSendFeedbackDialogOpens) {
-  RunTestSequence(
-      InstrumentTab(kPerformanceSettingsPage),
-      NavigateWebContents(
-          kPerformanceSettingsPage,
-          GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage))),
-      ClickElement(kPerformanceSettingsPage, kPerformanceFeedbackButton),
-      InAnyContext(WaitForShow(FeedbackDialog::kFeedbackDialogForTesting)));
-}
-
-#elif BUILDFLAG(IS_CHROMEOS)
-class PerformanceSettingsCrosInteractiveTest
-    : public WebUiInteractiveTestMixin<InteractiveAshTest> {};
-
-IN_PROC_BROWSER_TEST_F(PerformanceSettingsCrosInteractiveTest,
-                       PerformanceSendFeedbackDialogOpens) {
-  SetupContextWidget();
-  InstallSystemApps();
-
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOsFeedbackDialogElementId);
-  CreateBrowserWindow(
-      GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage)));
-  BrowserWindowInterface* const browser =
-      GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
-  ASSERT_NE(browser, nullptr);
-
-  RunTestSequence(
-      InContext(BrowserElements::From(browser)->GetContext(),
-                InstrumentTab(kPerformanceSettingsPage)),
-      WaitForElementToRender(kPerformanceSettingsPage,
-                             kPerformanceFeedbackButton),
-      InstrumentNextTab(kOsFeedbackDialogElementId, AnyBrowser()),
-      ClickElement(kPerformanceSettingsPage, kPerformanceFeedbackButton),
-      WaitForShow(kOsFeedbackDialogElementId));
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-
 class MemorySettingsInteractiveTest
     : public MemorySaverInteractiveTestMixin<
           WebUiInteractiveTestMixin<InteractiveBrowserTest>> {
@@ -266,29 +193,6 @@ IN_PROC_BROWSER_TEST_F(MemorySettingsInteractiveTest, MemorySaverPrefChanged) {
 }
 
 IN_PROC_BROWSER_TEST_F(MemorySettingsInteractiveTest,
-                       MemorySaverLearnMoreLinkNavigates) {
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kLearnMorePage);
-  const DeepQuery memory_saver_learn_more = {"settings-ui",
-                                             "settings-main",
-                                             "settings-performance-page-index",
-                                             "settings-memory-page",
-                                             "settings-toggle-button",
-                                             "a#learn-more"};
-
-  RunTestSequence(
-      InstrumentTab(kPerformanceSettingsPage),
-      NavigateWebContents(
-          kPerformanceSettingsPage,
-          GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage))),
-      InstrumentNextTab(kLearnMorePage),
-      ClickElement(kPerformanceSettingsPage, memory_saver_learn_more),
-      WaitForShow(kLearnMorePage),
-      CheckResult([&]() { return browser()->tab_strip_model()->count(); }, 2),
-      WaitForWebContentsReady(kLearnMorePage,
-                              GURL(chrome::kMemorySaverModeLearnMoreUrl)));
-}
-
-IN_PROC_BROWSER_TEST_F(MemorySettingsInteractiveTest,
                        MemorySaverMetricsShouldLogOnToggle) {
   base::HistogramTester histogram_tester;
 
@@ -315,48 +219,6 @@ IN_PROC_BROWSER_TEST_F(MemorySettingsInteractiveTest,
       CheckMemorySaverModeLogged(MemorySaverModeState::kEnabled, 1,
                                  histogram_tester));
 }
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-#if !BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(MemorySettingsInteractiveTest,
-                       MemorySaverSendFeedbackDialogOpens) {
-  RunTestSequence(
-      InstrumentTab(kPerformanceSettingsPage),
-      NavigateWebContents(
-          kPerformanceSettingsPage,
-          GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage))),
-      ClickElement(kPerformanceSettingsPage, kMemorySaverFeedbackButton),
-      InAnyContext(WaitForShow(FeedbackDialog::kFeedbackDialogForTesting)));
-}
-
-#elif BUILDFLAG(IS_CHROMEOS)
-class MemorySettingsCrosInteractiveTest
-    : public WebUiInteractiveTestMixin<InteractiveAshTest> {};
-
-IN_PROC_BROWSER_TEST_F(MemorySettingsCrosInteractiveTest,
-                       MemorySaverSendFeedbackDialogOpens) {
-  SetupContextWidget();
-  InstallSystemApps();
-
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOsFeedbackDialogElementId);
-  CreateBrowserWindow(
-      GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage)));
-  BrowserWindowInterface* const browser =
-      GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
-  ASSERT_NE(browser, nullptr);
-
-  RunTestSequence(
-      InContext(BrowserElements::From(browser)->GetContext(),
-                InstrumentTab(kPerformanceSettingsPage)),
-      WaitForElementToRender(kPerformanceSettingsPage,
-                             kMemorySaverFeedbackButton),
-      InstrumentNextTab(kOsFeedbackDialogElementId, AnyBrowser()),
-      ClickElement(kPerformanceSettingsPage, kMemorySaverFeedbackButton),
-      WaitForShow(kOsFeedbackDialogElementId));
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 
 class MemorySaverAggressivenessSettingsInteractiveTest
     : public MemorySettingsInteractiveTest {
@@ -486,7 +348,6 @@ IN_PROC_BROWSER_TEST_F(MemorySaverAggressivenessSettingsInteractiveTest,
           histogram_tester));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 class BatterySettingsInteractiveTest
     : public BatterySaverBrowserTestMixin<
           WebUiInteractiveTestMixin<InteractiveBrowserTest>> {
@@ -506,30 +367,6 @@ class BatterySettingsInteractiveTest
     }));
   }
 };
-
-IN_PROC_BROWSER_TEST_F(BatterySettingsInteractiveTest,
-                       BatterySaverLearnMoreLink) {
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kLearnMorePage);
-  const DeepQuery battery_saver_learn_more = {"settings-ui",
-                                              "settings-main",
-                                              "settings-performance-page-index",
-                                              "settings-battery-page",
-                                              "settings-toggle-button",
-                                              "a#learn-more"};
-
-  RunTestSequence(
-      InstrumentTab(kPerformanceSettingsPage),
-      NavigateWebContents(
-          kPerformanceSettingsPage,
-          GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage))),
-      InstrumentNextTab(kLearnMorePage),
-      ScrollIntoView(kPerformanceSettingsPage, battery_saver_learn_more),
-      ClickElement(kPerformanceSettingsPage, battery_saver_learn_more),
-      WaitForShow(kLearnMorePage),
-      CheckResult([&]() { return browser()->tab_strip_model()->count(); }, 2),
-      WaitForWebContentsReady(kLearnMorePage,
-                              GURL(chrome::kBatterySaverModeLearnMoreUrl)));
-}
 
 IN_PROC_BROWSER_TEST_F(BatterySettingsInteractiveTest,
                        BatterySaverMetricsShouldLogOnToggle) {
@@ -597,89 +434,6 @@ IN_PROC_BROWSER_TEST_F(BatterySettingsInteractiveTest,
       CheckBatteryStateLogged(
           histogram_tester, BatterySaverModeState::kEnabledBelowThreshold, 2));
 }
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-IN_PROC_BROWSER_TEST_F(BatterySettingsInteractiveTest,
-                       BatterySaverSendFeedbackDialogOpens) {
-  RunTestSequence(
-      InstrumentTab(kPerformanceSettingsPage),
-      NavigateWebContents(
-          kPerformanceSettingsPage,
-          GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage))),
-      ClickElement(kPerformanceSettingsPage, kBatterySaverFeedbackButton),
-      InAnyContext(WaitForShow(FeedbackDialog::kFeedbackDialogForTesting)));
-}
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-
-#elif BUILDFLAG(IS_CHROMEOS)
-class BatterySettingsInteractiveTest
-    : public WebUiInteractiveTestMixin<InteractiveAshTest> {
- public:
-  BatterySettingsInteractiveTest()
-      : scoped_feature_list_(ash::features::kBatterySaver) {}
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitch(
-        performance_manager::user_tuning::BatterySaverModeManager::
-            kForceDeviceHasBatterySwitch);
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(BatterySettingsInteractiveTest,
-                       BatterySaverSettingsLinksToOSSettings) {
-  SetupContextWidget();
-  InstallSystemApps();
-
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOsSettingsElementId);
-
-  const DeepQuery battery_saver_link_row = {
-      "settings-ui", "settings-main", "settings-performance-page-index",
-      "settings-battery-page", "cr-link-row#batterySaverOSSettingsLinkRow"};
-
-  CreateBrowserWindow(
-      GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage)));
-  BrowserWindowInterface* const browser =
-      GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
-  ASSERT_NE(browser, nullptr);
-
-  RunTestSequence(
-      InContext(BrowserElements::From(browser)->GetContext(),
-                InstrumentTab(kPerformanceSettingsPage)),
-      WaitForElementToRender(kPerformanceSettingsPage, battery_saver_link_row),
-      InstrumentNextTab(kOsSettingsElementId, AnyBrowser()),
-      ClickElement(kPerformanceSettingsPage, battery_saver_link_row),
-      WaitForShow(kOsSettingsElementId),
-      WaitForWebContentsReady(kOsSettingsElementId,
-                              GURL("chrome://os-settings/power")));
-}
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-IN_PROC_BROWSER_TEST_F(BatterySettingsInteractiveTest,
-                       BatterySaverSendFeedbackDialogOpens) {
-  SetupContextWidget();
-  InstallSystemApps();
-
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOsFeedbackDialogElementId);
-  CreateBrowserWindow(
-      GURL(chrome::GetSettingsUrl(chrome::kPerformanceSubPage)));
-  BrowserWindowInterface* const browser =
-      GlobalBrowserCollection::GetInstance()->GetLastActiveBrowser();
-  ASSERT_NE(browser, nullptr);
-
-  RunTestSequence(
-      InContext(BrowserElements::From(browser)->GetContext(),
-                InstrumentTab(kPerformanceSettingsPage)),
-      WaitForElementToRender(kPerformanceSettingsPage,
-                             kBatterySaverFeedbackButton),
-      InstrumentNextTab(kOsFeedbackDialogElementId, AnyBrowser()),
-      ClickElement(kPerformanceSettingsPage, kBatterySaverFeedbackButton),
-      WaitForShow(kOsFeedbackDialogElementId));
-}
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 class TabDiscardExceptionsSettingsInteractiveTest
     : public MemorySaverInteractiveTestMixin<
@@ -826,7 +580,7 @@ IN_PROC_BROWSER_TEST_F(TabDiscardExceptionsSettingsInteractiveTest,
       // Verify that the entry hides since the tab has navigated to a chrome
       // page
       NavigateWebContents(kSecondTabContent,
-                          GURL(chrome::kChromeUINewTabPageURL)),
+                          GURL(chrome::kChromeUINewTabPageThirdPartyURL)),
       WaitForElementToHide(kPerformanceSettingsPage, kExceptionDialogEntry));
 }
 

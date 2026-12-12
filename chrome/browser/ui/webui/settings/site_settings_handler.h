@@ -175,9 +175,6 @@ class SiteSettingsHandler
   // setting (such as enabled or blocked).
   void HandleGetStorageAccessExceptionList(const base::ListValue& args);
 
-  // Returns the list of chooser exceptions for a given chooser type.
-  void HandleGetChooserExceptionList(const base::ListValue& args);
-
   // Returns the list of the allowed permission grants as defined by the
   // File System Access API.
   void HandleGetFileSystemGrants(const base::ListValue& args);
@@ -198,12 +195,6 @@ class SiteSettingsHandler
   // Handles setting and resetting an origin permission.
   void HandleResetCategoryPermissionForPattern(const base::ListValue& args);
   void HandleSetCategoryPermissionForPattern(const base::ListValue& args);
-
-  // TODO(andypaicu, crbug.com/40592192): Update to only expect a list of three
-  // arguments, replacing the current (requesting,embedding) arguments with
-  // simply (origin) and update all call sites.
-  // Handles resetting a chooser exception for the given site.
-  void HandleResetChooserExceptionForSite(const base::ListValue& args);
 
   // Returns whether the pattern is valid given the type.
   void HandleIsPatternValidForType(const base::ListValue& args);
@@ -251,7 +242,6 @@ class SiteSettingsHandler
   // TODO(crbug.com/40101962): Remove this friend class when the Persistent
   // Permissions feature flag is removed.
   friend class PersistentPermissionsSiteSettingsHandlerTest;
-  friend class SmartCardReaderPermissionsSiteSettingsHandlerTest;
 
   // Rebuilds the BrowsingDataModel. Pending requests are serviced when the
   // browsing data model is built.
@@ -333,9 +323,6 @@ class SiteSettingsHandler
   // Returns a dictionary containing the lists of the allowed permission
   // grant objects granted via the File System Access API, per origin.
   base::ListValue PopulateFileSystemGrantData();
-
-  // Sends the list of notification permissions to review to the WebUI.
-  void SendNotificationPermissionReviewList();
 
   // Returns the list of permissions blocked at the system level.
   base::Value GetSystemDeniedPermissions();

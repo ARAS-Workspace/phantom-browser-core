@@ -25,14 +25,11 @@
 #include "chrome/browser/extensions/api/metrics_private/chrome_metrics_private_delegate.h"
 #include "chrome/browser/extensions/api/storage/managed_value_store_cache.h"
 #include "chrome/browser/extensions/api/storage/sync_value_store_cache.h"
-#include "chrome/browser/extensions/api/webstore_private/chrome_webstore_private_api_delegate.h"
 #include "chrome/browser/extensions/extension_action_dispatcher.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/extensions/system_display/display_info_provider.h"
 #include "chrome/browser/favicon/favicon_utils.h"
-#include "chrome/browser/supervised_user/supervised_user_extensions_delegate_impl.h"
-#include "chrome/browser/supervised_user/supervised_user_service_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
@@ -55,7 +52,6 @@
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
 #include "extensions/browser/extension_registry.h"
-#include "extensions/browser/supervised_user_extensions_delegate.h"
 #include "extensions/buildflags/buildflags.h"
 #include "google_apis/gaia/gaia_urls.h"
 #include "pdf/buildflags.h"
@@ -66,11 +62,6 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/guest_view/app_view/chrome_app_view_guest_delegate.h"
-#include "extensions/browser/api/virtual_keyboard_private/virtual_keyboard_delegate.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/guest_view/mime_handler_view/chrome_mime_handler_view_guest_delegate.h"
@@ -85,22 +76,7 @@
 
 #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/extensions/api/feedback_private/chrome_feedback_private_delegate.h"
 #include "chrome/browser/extensions/api/file_system/chrome_file_system_delegate.h"
-#include "chrome/browser/search/instant_service.h"
-#include "chrome/browser/search/instant_service_factory.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/extensions/api/file_handlers/non_native_file_system_delegate_chromeos.h"
-#include "chrome/browser/extensions/api/file_system/chrome_file_system_delegate_ash.h"
-#include "chrome/browser/extensions/api/file_system/consent_provider_impl.h"
-#include "chrome/browser/extensions/api/media_perception_private/media_perception_api_delegate_chromeos.h"
-#include "chrome/browser/extensions/api/virtual_keyboard_private/chrome_virtual_keyboard_delegate.h"
-#include "chrome/browser/extensions/clipboard_extension_helper_chromeos.h"
-#include "chromeos/ash/components/settings/cros_settings.h"
-#endif
 
 #if BUILDFLAG(ENABLE_PRINTING)
 #include "chrome/browser/printing/printing_init.h"
@@ -110,9 +86,7 @@ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
 
-ChromeExtensionsAPIClient::ChromeExtensionsAPIClient()
-    : webstore_private_api_delegate_(
-          std::make_unique<ChromeWebstorePrivateAPIDelegate>()) {}
+ChromeExtensionsAPIClient::ChromeExtensionsAPIClient() = default;
 
 ChromeExtensionsAPIClient::~ChromeExtensionsAPIClient() = default;
 
@@ -177,26 +151,6 @@ bool ChromeExtensionsAPIClient::ShouldHideBrowserNetworkRequest(
       is_browser_request &&
       request.initiator ==
           url::Origin::Create(chrome::ChromeUINewTabURLAsGURL());
-
-  // Hide requests made by the browser on behalf of the 1P WebUI NTP.
-  is_sensitive_request |=
-      is_browser_request &&
-      request.initiator ==
-          url::Origin::Create(chrome::ChromeUINewTabPageURLAsGURL());
-
-  // Android does not support instant.
-#if !BUILDFLAG(IS_ANDROID)
-  // Hide requests made by the NTP Instant renderer.
-  auto* instant_service =
-      context
-          ? InstantServiceFactory::GetForProfile(static_cast<Profile*>(context))
-          : nullptr;
-  if (instant_service) {
-    // TODO(crbug.com/379869738): Remove GetUnsafeValue.
-    is_sensitive_request |= instant_service->IsInstantProcess(
-        request.global_id.child_id.GetUnsafeValue());
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   return is_sensitive_request;
 }
@@ -342,13 +296,6 @@ void ChromeExtensionsAPIClient::OpenFileUrlForTesting(
 
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
 
-#if BUILDFLAG(IS_CHROMEOS)
-std::unique_ptr<AppViewGuestDelegate>
-ChromeExtensionsAPIClient::CreateAppViewGuestDelegate() const {
-  return std::make_unique<ChromeAppViewGuestDelegate>();
-}
-#endif
-
 std::unique_ptr<ExtensionOptionsGuestDelegate>
 ChromeExtensionsAPIClient::CreateExtensionOptionsGuestDelegate(
     ExtensionOptionsGuest* guest) const {
@@ -382,18 +329,6 @@ ChromeExtensionsAPIClient::CreateWebViewPermissionHelperDelegate(
 }
 #endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
-#if BUILDFLAG(IS_CHROMEOS)
-std::unique_ptr<ConsentProvider>
-ChromeExtensionsAPIClient::CreateConsentProvider(
-    content::BrowserContext* browser_context) const {
-  auto consent_provider_delegate =
-      std::make_unique<file_system_api::ConsentProviderDelegate>(
-          Profile::FromBrowserContext(browser_context));
-  return std::make_unique<file_system_api::ConsentProviderImpl>(
-      std::move(consent_provider_delegate));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 scoped_refptr<ContentRulesRegistry>
 ChromeExtensionsAPIClient::CreateContentRulesRegistry(
     content::BrowserContext* browser_context,
@@ -404,42 +339,9 @@ ChromeExtensionsAPIClient::CreateContentRulesRegistry(
                      base::Unretained(browser_context)));
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-bool ChromeExtensionsAPIClient::ShouldAllowDetachingUsb(int vid,
-                                                        int pid) const {
-  const base::ListValue* policy_list;
-  if (ash::CrosSettings::Get()->GetList(ash::kUsbDetachableAllowlist,
-                                        &policy_list)) {
-    for (const auto& entry : *policy_list) {
-      const base::DictValue* entry_dict = entry.GetIfDict();
-      if (entry_dict &&
-          entry_dict->FindInt(ash::kUsbDetachableAllowlistKeyVid) == vid &&
-          entry_dict->FindInt(ash::kUsbDetachableAllowlistKeyPid) == pid) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
-std::unique_ptr<VirtualKeyboardDelegate>
-ChromeExtensionsAPIClient::CreateVirtualKeyboardDelegate(
-    content::BrowserContext* browser_context) const {
-  return std::make_unique<ChromeVirtualKeyboardDelegate>(browser_context);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 ManagementAPIDelegate* ChromeExtensionsAPIClient::CreateManagementAPIDelegate()
     const {
   return new ChromeManagementAPIDelegate;
-}
-
-std::unique_ptr<SupervisedUserExtensionsDelegate>
-ChromeExtensionsAPIClient::CreateSupervisedUserExtensionsDelegate(
-    content::BrowserContext* browser_context) const {
-  return std::make_unique<SupervisedUserExtensionsDelegateImpl>(
-      browser_context);
 }
 
 std::unique_ptr<DisplayInfoProvider>
@@ -462,26 +364,11 @@ MessagingDelegate* ChromeExtensionsAPIClient::GetMessagingDelegate() {
   return messaging_delegate_.get();
 }
 
-// The APIs that require these methods are not supported on Android.
-#if !BUILDFLAG(IS_ANDROID)
 FileSystemDelegate* ChromeExtensionsAPIClient::GetFileSystemDelegate() {
   if (!file_system_delegate_) {
-#if BUILDFLAG(IS_CHROMEOS)
-    file_system_delegate_ = std::make_unique<ChromeFileSystemDelegateAsh>();
-#else
     file_system_delegate_ = std::make_unique<ChromeFileSystemDelegate>();
-#endif
   }
   return file_system_delegate_.get();
-}
-
-FeedbackPrivateDelegate*
-ChromeExtensionsAPIClient::GetFeedbackPrivateDelegate() {
-  if (!feedback_private_delegate_) {
-    feedback_private_delegate_ =
-        std::make_unique<ChromeFeedbackPrivateDelegate>();
-  }
-  return feedback_private_delegate_.get();
 }
 
 AutomationInternalApiDelegate*
@@ -491,56 +378,6 @@ ChromeExtensionsAPIClient::GetAutomationInternalApiDelegate() {
         std::make_unique<ChromeAutomationInternalApiDelegate>();
   }
   return extensions_automation_api_delegate_.get();
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-MediaPerceptionAPIDelegate*
-ChromeExtensionsAPIClient::GetMediaPerceptionAPIDelegate() {
-  if (!media_perception_api_delegate_) {
-    media_perception_api_delegate_ =
-        std::make_unique<MediaPerceptionAPIDelegateChromeOS>();
-  }
-  return media_perception_api_delegate_.get();
-}
-
-NonNativeFileSystemDelegate*
-ChromeExtensionsAPIClient::GetNonNativeFileSystemDelegate() {
-  if (!non_native_file_system_delegate_) {
-    non_native_file_system_delegate_ =
-        std::make_unique<NonNativeFileSystemDelegateChromeOS>();
-  }
-  return non_native_file_system_delegate_.get();
-}
-
-void ChromeExtensionsAPIClient::SaveImageDataToClipboard(
-    std::vector<uint8_t> image_data,
-    api::clipboard::ImageType type,
-    AdditionalDataItemList additional_items,
-    base::OnceClosure success_callback,
-    base::OnceCallback<void(const std::string&)> error_callback) {
-  if (!clipboard_extension_helper_) {
-    clipboard_extension_helper_ = std::make_unique<ClipboardExtensionHelper>();
-  }
-  clipboard_extension_helper_->DecodeAndSaveImageData(
-      std::move(image_data), type, std::move(additional_items),
-      std::move(success_callback), std::move(error_callback));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-std::vector<KeyedServiceBaseFactory*>
-ChromeExtensionsAPIClient::GetFactoryDependencies() {
-  std::vector<KeyedServiceBaseFactory*> dependencies;
-#if !BUILDFLAG(IS_ANDROID)
-  dependencies.push_back(InstantServiceFactory::GetInstance());
-#endif
-  dependencies.push_back(supervised_user::SupervisedUserServiceFactory::GetInstance());
-  return dependencies;
-}
-
-WebstorePrivateAPIDelegate*
-ChromeExtensionsAPIClient::GetWebstorePrivateAPIDelegate() {
-  return webstore_private_api_delegate_.get();
 }
 
 std::unique_ptr<NativeMessagePortDispatcher>

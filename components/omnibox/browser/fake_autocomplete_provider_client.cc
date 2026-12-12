@@ -19,26 +19,10 @@
 FakeAutocompleteProviderClient::FakeAutocompleteProviderClient() {
   set_template_url_service(
       search_engines_test_enviroment_.template_url_service());
-  document_suggestions_service_ =
-      std::make_unique<DocumentSuggestionsService>(
-          /*identity_manager=*/nullptr,
-          /*url_loader_factory=*/nullptr);
-
-  on_device_tail_model_service_ =
-      std::make_unique<FakeOnDeviceTailModelService>();
-  scoring_model_service_ =
-      std::make_unique<FakeAutocompleteScoringModelService>();
 
   fake_tab_group_sync_service_ =
       std::make_unique<tab_groups::FakeTabGroupSyncService>();
 
-  AimEligibilityService::RegisterProfilePrefs(
-      search_engines_test_enviroment_.pref_service().registry());
-  mock_aim_eligibility_service_ = std::make_unique<MockAimEligibilityService>(
-      search_engines_test_enviroment_.pref_service(),
-      search_engines_test_enviroment_.template_url_service(),
-      /*url_loader_factory=*/nullptr,
-      /*identity_manager=*/nullptr, AimEligibilityService::Configuration());
 }
 
 FakeAutocompleteProviderClient::~FakeAutocompleteProviderClient() {
@@ -76,27 +60,12 @@ history::HistoryService* FakeAutocompleteProviderClient::GetHistoryService() {
   return history_service_.get();
 }
 
-history_clusters::HistoryClustersService*
-FakeAutocompleteProviderClient::GetHistoryClustersService() {
-  return history_clusters_service_;
-}
-
-history_embeddings::HistoryEmbeddingsSearch*
-FakeAutocompleteProviderClient::GetHistoryEmbeddingsSearch() {
-  return history_embeddings_search_.get();
-}
-
 bookmarks::BookmarkModel* FakeAutocompleteProviderClient::GetBookmarkModel() {
   return bookmark_model_.get();
 }
 
 InMemoryURLIndex* FakeAutocompleteProviderClient::GetInMemoryURLIndex() {
   return in_memory_url_index_.get();
-}
-
-DocumentSuggestionsService*
-FakeAutocompleteProviderClient::GetDocumentSuggestionsService() const {
-  return document_suggestions_service_.get();
 }
 
 scoped_refptr<ShortcutsBackend>
@@ -124,21 +93,6 @@ scoped_refptr<history::TopSites> FakeAutocompleteProviderClient::GetTopSites() {
 
 std::string FakeAutocompleteProviderClient::ProfileUserName() const {
   return "goodEmail@gmail.com";
-}
-
-OnDeviceTailModelService*
-FakeAutocompleteProviderClient::GetOnDeviceTailModelService() const {
-  return on_device_tail_model_service_.get();
-}
-
-FakeAutocompleteScoringModelService*
-FakeAutocompleteProviderClient::GetAutocompleteScoringModelService() const {
-  return scoring_model_service_.get();
-}
-
-AimEligibilityService*
-FakeAutocompleteProviderClient::GetAimEligibilityService() const {
-  return mock_aim_eligibility_service_.get();
 }
 
 void FakeAutocompleteProviderClient::ResetGeolocationPermissionToAsk(

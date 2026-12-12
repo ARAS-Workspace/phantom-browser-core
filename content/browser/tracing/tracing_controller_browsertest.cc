@@ -21,7 +21,6 @@
 #include "base/trace_event/trace_config.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "content/browser/tracing/tracing_controller_impl.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -33,17 +32,6 @@
 #include "content/shell/browser/shell.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/tracing/public/cpp/tracing_features.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/ash/components/dbus/debug_daemon/debug_daemon_client.h"
-#include "chromeos/ash/components/system/fake_statistics_provider.h"
-#include "chromeos/ash/components/system/statistics_provider.h"
-#include "content/browser/tracing/cros_tracing_agent.h"
-#endif
-
-#if BUILDFLAG(IS_CASTOS)
-#include "content/browser/tracing/cast_tracing_agent.h"
-#endif
 
 using base::trace_event::TraceConfig;
 
@@ -84,22 +72,11 @@ class TracingControllerTest : public ContentBrowserTest {
     enable_recording_done_callback_count_ = 0;
     disable_recording_done_callback_count_ = 0;
 
-#if BUILDFLAG(IS_CHROMEOS)
-    ash::DebugDaemonClient::InitializeFake();
-    // Set statistic provider for hardware class tests.
-    ash::system::StatisticsProvider::SetTestProvider(
-        &fake_statistics_provider_);
-    fake_statistics_provider_.SetMachineStatistic(
-        ash::system::kHardwareClassKey, "test-hardware-class");
-#endif
     ContentBrowserTest::SetUp();
   }
 
   void TearDown() override {
     ContentBrowserTest::TearDown();
-#if BUILDFLAG(IS_CHROMEOS)
-    ash::DebugDaemonClient::Shutdown();
-#endif
   }
 
   void Navigate(Shell* shell) {
@@ -292,11 +269,6 @@ class TracingControllerTest : public ContentBrowserTest {
     }
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
- protected:
-  ash::system::ScopedFakeStatisticsProvider fake_statistics_provider_;
-#endif
-
  private:
   int get_categories_done_callback_count_;
   int enable_recording_done_callback_count_;
@@ -305,18 +277,6 @@ class TracingControllerTest : public ContentBrowserTest {
   std::unique_ptr<std::string> last_data_;
 };
 
-// Consistent failures on Android Asan https://crbug.com/1045519
-#if BUILDFLAG(IS_ANDROID) && defined(ADDRESS_SANITIZER)
-#define MAYBE_EnableAndStopTracing DISABLED_EnableAndStopTracing
-#define MAYBE_EnableAndStopTracingWithFilePath \
-  DISABLED_EnableAndStopTracingWithFilePath
-#define MAYBE_EnableAndStopTracingWithCompression \
-  DISABLED_EnableAndStopTracingWithCompression
-#define MAYBE_EnableAndStopTracingWithEmptyFile \
-  DISABLED_EnableAndStopTracingWithEmptyFile
-#define MAYBE_DoubleStopTracing DISABLED_DoubleStopTracing
-#define MAYBE_ProcessesPresentInTrace DISABLED_ProcessesPresentInTrace
-#else
 #define MAYBE_EnableAndStopTracing EnableAndStopTracing
 #define MAYBE_EnableAndStopTracingWithFilePath EnableAndStopTracingWithFilePath
 #define MAYBE_EnableAndStopTracingWithCompression \
@@ -325,7 +285,6 @@ class TracingControllerTest : public ContentBrowserTest {
   EnableAndStopTracingWithEmptyFile
 #define MAYBE_DoubleStopTracing DoubleStopTracing
 #define MAYBE_ProcessesPresentInTrace ProcessesPresentInTrace
-#endif
 
 IN_PROC_BROWSER_TEST_F(TracingControllerTest, GetCategories) {
   Navigate(shell());
@@ -398,20 +357,10 @@ IN_PROC_BROWSER_TEST_F(TracingControllerTest, MAYBE_DoubleStopTracing) {
   run_loop.Run();
 }
 
-// Only CrOS and Cast support system tracing.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_CASTOS)
-#define MAYBE_SystemTraceEvents SystemTraceEvents
-#else
 #define MAYBE_SystemTraceEvents DISABLED_SystemTraceEvents
-#endif
 class SystemTraceTracingControllerTest : public TracingControllerTest {
  public:
   SystemTraceTracingControllerTest() {
-#if BUILDFLAG(IS_CHROMEOS)
-    feature_list_.InitAndEnableFeature(kCrOSTracingDataSource);
-#elif BUILDFLAG(IS_CASTOS)
-    feature_list_.InitAndEnableFeature(kCastTracingDataSource);
-#endif
   }
 
  private:

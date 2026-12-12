@@ -35,10 +35,6 @@
 #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/win_util.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace {
 
 void SetOverrides(sync_preferences::TestingPrefServiceSyncable* prefs,
@@ -65,7 +61,10 @@ void SetOverrides(sync_preferences::TestingPrefServiceSyncable* prefs,
             .Set("alternate_urls", std::move(alternate_urls)));
   };
 
-  add_definition(100, update ? "new_foo" : "foo", "https://atlas.com");
+  // The first definition has the ID of DuckDuckGo, the fallback default search
+  // engine, so that it is the fallback engine while the overrides apply.
+  add_definition(TemplateURLPrepopulateData::duckduckgo.id,
+                 update ? "new_foo" : "foo", "https://atlas.com");
   add_definition(101, update ? "new_bar" : "bar", "https://brave.com");
   add_definition(102, update ? "new_bar" : "bar", "https://conduit.com");
   add_definition(103, "at.yahoo.com", "https://at.search.yahoo.com");
@@ -179,9 +178,9 @@ TEST_F(DefaultSearchManagerTest, DefaultSearchSetByUserPref) {
   std::unique_ptr<TemplateURLData> fallback_t_url_data =
       prepopulate_data_resolver().GetFallbackSearch();
   EXPECT_EQ(fallback_t_url_data->keyword(),
-            TemplateURLPrepopulateData::google.keyword);
+            TemplateURLPrepopulateData::duckduckgo.keyword);
   EXPECT_EQ(fallback_t_url_data->prepopulate_id,
-            TemplateURLPrepopulateData::google.id);
+            TemplateURLPrepopulateData::duckduckgo.id);
   DefaultSearchManager::Source source = DefaultSearchManager::FROM_POLICY;
   // If no user pref is set, we should use the pre-populated values.
   ExpectSimilar(fallback_t_url_data.get(),
@@ -234,19 +233,19 @@ TEST_F(DefaultSearchManagerTest, DefaultSearchOverridesIgnoredWhenFlagEnabled) {
   SetOverrides(pref_service(), false);
   auto manager = create_manager();
 
-  // The fallback engine should be the default prepopulated one (Google), not
-  // the one from overrides.
+  // The fallback engine should be the default prepopulated one (DuckDuckGo),
+  // not the one from overrides.
   std::unique_ptr<TemplateURLData> fallback_t_url_data =
       prepopulate_data_resolver().GetFallbackSearch();
   EXPECT_EQ(fallback_t_url_data->keyword(),
-            TemplateURLPrepopulateData::google.keyword);
+            TemplateURLPrepopulateData::duckduckgo.keyword);
   EXPECT_EQ(fallback_t_url_data->prepopulate_id,
-            TemplateURLPrepopulateData::google.id);
+            TemplateURLPrepopulateData::duckduckgo.id);
 
   DefaultSearchManager::Source source = DefaultSearchManager::FROM_POLICY;
   const TemplateURLData* engine = manager->GetDefaultSearchEngine(&source);
   ASSERT_TRUE(engine);
-  EXPECT_EQ(engine->keyword(), TemplateURLPrepopulateData::google.keyword);
+  EXPECT_EQ(engine->keyword(), TemplateURLPrepopulateData::duckduckgo.keyword);
   EXPECT_EQ(DefaultSearchManager::FROM_FALLBACK, source);
 }
 
@@ -258,12 +257,13 @@ TEST_F(DefaultSearchManagerTest, DefaultSearchSetByOverrides) {
   SetOverrides(pref_service(), false);
   auto manager = create_manager();
 
+  // The fallback engine is the DuckDuckGo entry from the overrides.
   std::unique_ptr<TemplateURLData> fallback_t_url_data =
       prepopulate_data_resolver().GetFallbackSearch();
   EXPECT_NE(fallback_t_url_data->keyword(),
-            TemplateURLPrepopulateData::google.keyword);
-  EXPECT_NE(fallback_t_url_data->prepopulate_id,
-            TemplateURLPrepopulateData::google.id);
+            TemplateURLPrepopulateData::duckduckgo.keyword);
+  EXPECT_EQ(fallback_t_url_data->prepopulate_id,
+            TemplateURLPrepopulateData::duckduckgo.id);
 
   DefaultSearchManager::Source source = DefaultSearchManager::FROM_POLICY;
   EXPECT_TRUE(manager->GetDefaultSearchEngine(&source));
@@ -524,7 +524,7 @@ TEST_F(DefaultSearchManagerTest,
   ExpectSimilar(builtin_engine, ignored_extension_engine.get());
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 TEST_F(DefaultSearchManagerTest, DefaultSearchReset) {
   base::test::ScopedFeatureList feature_list{
       switches::kResetTamperedDefaultSearchEngine};
@@ -691,55 +691,6 @@ TEST_F(DefaultSearchManagerTest, UserDseChangeDisablesResetNotification) {
   EXPECT_FALSE(pref_service()->GetBoolean(
       prefs::kUnacknowledgedDefaultSearchEngineResetOccurred));
 }
-
-#if BUILDFLAG(IS_WIN)
-TEST_F(DefaultSearchManagerTest,
-       DefaultSearchResetOnEnterpriseDeviceWithoutPolicy) {
-  base::test::ScopedFeatureList feature_list{
-      switches::kResetTamperedDefaultSearchEngine};
-  // Simulate an enterprise device.
-  base::win::ScopedDomainStateForTesting scoped_domain_state_(true);
-  base::HistogramTester histograms;
-
-  auto user_data = set_default_search_provider_data_pref("search_engine_A");
-  set_mirrored_default_search_provider_data_pref("search_engine_B");
-
-  auto manager = create_manager();
-
-  // The DSE prefs SHOULD be cleared since there is no policy enforcing it,
-  // even though it is an enterprise device.
-  EXPECT_TRUE(
-      pref_service()
-          ->GetDict(DefaultSearchManager::kDefaultSearchProviderDataPrefName)
-          .empty());
-  EXPECT_TRUE(
-      pref_service()
-          ->GetDict(
-              DefaultSearchManager::kMirroredDefaultSearchProviderDataPrefName)
-          .empty());
-
-  // DSE reset was executed.
-  histograms.ExpectUniqueSample(
-      DefaultSearchManager::kDefaultSearchEngineMirrorCheckOutcomeMetric,
-      static_cast<int>(
-          DefaultSearchManager::DefaultSearchEngineMirrorCheckOutcomeType::
-              kMirrorCheckReset),
-      1);
-
-  // Reset DID occur.
-  EXPECT_TRUE(pref_service()->GetBoolean(
-      prefs::kUnacknowledgedDefaultSearchEngineResetOccurred));
-  // A mirror check reset time IS recorded.
-  EXPECT_FALSE(pref_service()->GetTime(
-                   prefs::kDefaultSearchEngineMirrorCheckResetTimeStamp) ==
-               base::Time());
-
-  // The DSE should now be the fallback.
-  DefaultSearchManager::Source source;
-  manager->GetDefaultSearchEngine(&source);
-  EXPECT_EQ(DefaultSearchManager::FROM_FALLBACK, source);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 TEST_F(DefaultSearchManagerTest, DontResetDefaultSearchIfFeatureDisabled) {
   base::test::ScopedFeatureList feature_list;
@@ -950,4 +901,4 @@ TEST_F(DefaultSearchManagerTest, EncryptionResetSetsUnacknowledgedResetPref) {
                   prefs::kDefaultSearchEngineMirrorCheckResetTimeStamp) ==
               base::Time());
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)

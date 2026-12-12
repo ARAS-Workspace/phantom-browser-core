@@ -14,7 +14,6 @@
 #include "build/build_config.h"
 #include "components/crash/core/common/crash_key.h"
 #include "components/discardable_memory/client/client_discardable_shared_memory_manager.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/services/print_compositor/public/cpp/print_service_mojo_types.h"
 #include "content/public/utility/utility_thread.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -29,17 +28,11 @@
 #include "ui/accessibility/ax_tree_update.h"
 #include "ui/gfx/skia_span_util.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "content/public/child/font_integration_init.h"
-#elif BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/skia/include/core/SkFontMgr.h"
-#elif BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#elif BUILDFLAG(IS_POSIX)
 #include "third_party/blink/public/platform/platform.h"
-#endif
-
-#if BUILDFLAG(ENTERPRISE_WATERMARK)
-#include "components/services/print_compositor/print_watermark.h"
 #endif
 
 using MojoDiscardableSharedMemoryManager =
@@ -85,16 +78,11 @@ PrintCompositorImpl::PrintCompositorImpl(
   if (!initialize_environment)
     return;
 
-#if BUILDFLAG(IS_WIN)
-  // Initialize child process font integration so skia can use it.
-  content::InitializeFontIntegration();
-#endif
-
   // Hook up blink's codecs so skia can call them.
   SkGraphics::SetImageGeneratorFromEncodedDataFactory(
       blink::WebImageGenerator::CreateAsSkImageGenerator);
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
   content::UtilityThread::Get()->EnsureBlinkInitializedWithSandboxSupport();
   // Check that we have sandbox support on this platform.
   DCHECK(blink::Platform::Current()->GetSandboxSupport());
@@ -112,9 +100,6 @@ PrintCompositorImpl::PrintCompositorImpl(
 }
 
 PrintCompositorImpl::~PrintCompositorImpl() {
-#if BUILDFLAG(IS_WIN)
-  content::UninitializeFontIntegration();
-#endif
 }
 
 void PrintCompositorImpl::SetAddonForTesting(std::unique_ptr<Addon> addon) {
@@ -543,20 +528,5 @@ void PrintCompositorImpl::SetGenerateDocumentOutline(
 void PrintCompositorImpl::SetTitle(const std::string& title) {
   title_ = title;
 }
-
-#if BUILDFLAG(ENTERPRISE_WATERMARK)
-void PrintCompositorImpl::SetWatermarkBlock(
-    watermark::mojom::WatermarkBlockPtr watermark_block) {
-  if (watermark_block) {
-    auto watermark =
-        std::make_unique<PrintWatermark>(std::move(watermark_block));
-    watermark_for_testing_ = watermark.get();
-    addon_ = std::move(watermark);
-  } else {
-    watermark_for_testing_ = nullptr;
-    addon_.reset();
-  }
-}
-#endif
 
 }  // namespace printing

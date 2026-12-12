@@ -161,21 +161,11 @@
 #include "ui/gfx/skbitmap_operations.h"
 #include "ui/snapshot/snapshot.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "content/browser/renderer_host/input/fling_scheduler_android.h"
-#include "ui/android/view_android.h"
-#endif
-
 #if BUILDFLAG(IS_MAC)
 #include "content/browser/renderer_host/input/fling_scheduler_mac.h"
 #include "services/device/public/mojom/wake_lock_provider.mojom.h"
 #include "ui/accelerated_widget_mac/window_resize_helper_mac.h"
 #include "ui/base/cocoa/cursor_accessibility_scale_factor.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/aura/window.h"
-#include "ui/aura/window_tree_host.h"
 #endif
 
 using blink::DragOperationsMask;
@@ -1006,28 +996,6 @@ void RenderWidgetHostImpl::CancelSuccessfulPresentationTimeRequest() {
   CHECK(!pending_show_params_);
   blink_widget_->CancelSuccessfulPresentationTimeRequest();
 }
-
-#if BUILDFLAG(IS_ANDROID)
-void RenderWidgetHostImpl::SetImportance(ChildProcessImportance importance) {
-  if (importance_ == importance) {
-    return;
-  }
-  importance_ = importance;
-  GetProcess()->UpdateClientPriority(this);
-}
-
-void RenderWidgetHostImpl::AddImeInputEventObserver(
-    RenderWidgetHost::InputEventObserver* observer) {
-  if (!ime_input_event_observers_.HasObserver(observer)) {
-    ime_input_event_observers_.AddObserver(observer);
-  }
-}
-
-void RenderWidgetHostImpl::RemoveImeInputEventObserver(
-    RenderWidgetHost::InputEventObserver* observer) {
-  ime_input_event_observers_.RemoveObserver(observer);
-}
-#endif
 
 blink::VisualProperties RenderWidgetHostImpl::GetInitialVisualProperties() {
   blink::VisualProperties initial_props = GetVisualProperties();
@@ -2208,10 +2176,10 @@ base::TimeDelta RenderWidgetHostImpl::GetHungRendererDelayForTesting() {
 
 RenderProcessHostPriorityClient::Priority RenderWidgetHostImpl::GetPriority() {
   RenderProcessHostPriorityClient::Priority priority = {
-      is_hidden_,  frame_depth_, intersects_viewport_, is_discarding_,
-#if BUILDFLAG(IS_ANDROID)
-      importance_,
-#endif
+      is_hidden_,
+      frame_depth_,
+      intersects_viewport_,
+      is_discarding_,
   };
   bool should_contribute = should_contribute_priority_to_process_;
   if (owner_delegate_ && !owner_delegate_->IsMainFrameActive()) {
@@ -2228,9 +2196,6 @@ RenderProcessHostPriorityClient::Priority RenderWidgetHostImpl::GetPriority() {
     priority.is_hidden = true;
     priority.frame_depth = RenderProcessHostImpl::kMaxFrameDepthForPriority;
     priority.is_discarding = false;
-#if BUILDFLAG(IS_ANDROID)
-    priority.importance = ChildProcessImportance::NORMAL;
-#endif
   }
   return priority;
 }
@@ -2430,11 +2395,6 @@ void RenderWidgetHostImpl::ImeSetComposition(
       text, ime_text_spans, replacement_range, selection_start, selection_end,
       ime_state, /*target_dom_node_id=*/blink::DOMNodeIdType(),
       base::OnceClosure());
-#if BUILDFLAG(IS_ANDROID)
-  for (auto& observer : ime_input_event_observers_) {
-    observer.OnImeSetComposingTextEvent(text);
-  }
-#endif
 }
 
 void RenderWidgetHostImpl::ImeCommitText(
@@ -2446,20 +2406,10 @@ void RenderWidgetHostImpl::ImeCommitText(
   GetWidgetInputHandler()->ImeCommitText(
       text, ime_text_spans, replacement_range, relative_cursor_pos,
       /*target_dom_node_id=*/blink::DOMNodeIdType(), base::OnceClosure());
-#if BUILDFLAG(IS_ANDROID)
-  for (auto& observer : ime_input_event_observers_) {
-    observer.OnImeTextCommittedEvent(text);
-  }
-#endif
 }
 
 void RenderWidgetHostImpl::ImeFinishComposingText(bool keep_selection) {
   GetWidgetInputHandler()->ImeFinishComposingText(keep_selection);
-#if BUILDFLAG(IS_ANDROID)
-  for (auto& observer : ime_input_event_observers_) {
-    observer.OnImeFinishComposingTextEvent();
-  }
-#endif
 }
 
 void RenderWidgetHostImpl::ImeCancelComposition() {
@@ -2766,22 +2716,6 @@ void RenderWidgetHostImpl::ForwardDelegatedInkPoint(
       [&](perfetto::EventContext ctx) {
         ctx.AddDebugAnnotation("delegated point",
                                delegated_ink_point.ToString());
-#if BUILDFLAG(IS_WIN)
-        aura::Window* root_window = view_->GetNativeView()->GetRootWindow();
-        if (root_window) {
-          const HWND hwnd = root_window->GetHost()->GetAcceleratedWidget();
-          POINT client_pt = {
-              static_cast<LONG>(delegated_ink_point.point().x()),
-              static_cast<LONG>(delegated_ink_point.point().y())};
-          ::ClientToScreen(hwnd, &client_pt);
-          const gfx::PointF screen_point =
-              gfx::PointF(client_pt.x, client_pt.y);
-          ctx.AddDebugAnnotation("screen point", screen_point.ToString());
-        } else {
-          ctx.AddDebugAnnotation(
-              "screen point", "Can't convert to screen point - no root window");
-        }
-#endif
       });
 
   // Calling this will result in IPC calls to get |delegated_ink_point| to
@@ -3134,49 +3068,9 @@ void RenderWidgetHostImpl::StartDragging(
   gfx::ImageSkia image = gfx::ImageSkia::CreateFromBitmap(bitmap, scale);
   gfx::Vector2d offset = cursor_offset_in_dip;
   gfx::Rect rect = drag_obj_rect_in_dip;
-#if BUILDFLAG(IS_WIN)
-  // Scale the offset by device scale factor, otherwise the drag
-  // image location doesn't line up with the drop location (drag destination).
-  // TODO(crbug.com/40859305): this conversion should not be necessary.
-  gfx::Vector2dF scaled_offset = static_cast<gfx::Vector2dF>(offset);
-  scaled_offset.Scale(scale);
-  offset = gfx::ToRoundedVector2d(scaled_offset);
-  gfx::RectF scaled_rect = static_cast<gfx::RectF>(rect);
-  scaled_rect.Scale(scale);
-  rect = gfx::ToRoundedRect(scaled_rect);
-#endif
   view->StartDragging(source_rfh, filtered_data, drag_operations_mask, image,
                       offset, rect, *event_info);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-void RenderWidgetHostImpl::AsyncStartDragging(
-    WeakDocumentPtr source_document,
-    blink::mojom::DragDataPtr drag_data,
-    blink::DragOperationsMask drag_operations_mask,
-    const SkBitmap& unsafe_bitmap,
-    const gfx::Vector2d& cursor_offset_in_dip,
-    const gfx::Rect& drag_obj_rect_in_dip,
-    blink::mojom::DragEventSourceInfoPtr event_info) {
-  RenderFrameHost* source_rfh = source_document.AsRenderFrameHostIfValid();
-  if (!source_rfh) {
-    // This should be relatively rare: if the drag can't start because the
-    // source document is already gone, the input sequence is consumed and
-    // nothing will happen.
-    return;
-  }
-  if (source_rfh->IsInactiveAndDisallowActivation(
-          DisallowActivationReasonId::kStartDragging)) {
-    // Don't process dragging from inactive documents.
-    // TODO(crbug.com/523886022): Add more checks for e.g. visibility.
-    return;
-  }
-
-  StartDragging(*source_rfh, std::move(drag_data), drag_operations_mask,
-                unsafe_bitmap, cursor_offset_in_dip, drag_obj_rect_in_dip,
-                std::move(event_info));
-}
-#endif
 
 // static
 bool RenderWidgetHostImpl::DidVisualPropertiesSizeChange(
@@ -3464,18 +3358,12 @@ void RenderWidgetHostImpl::MaybeNotifyReadyForInput() {
 }
 
 void RenderWidgetHostImpl::UpdateElementFocusForStylusWriting(
-#if BUILDFLAG(IS_WIN)
-    const gfx::Rect& focus_widget_rect_in_dips
-#endif  // BUILDFLAG(IS_WIN)
 ) {
   if (blink_frame_widget_) {
     auto callback = base::BindOnce(
         &RenderWidgetHostImpl::OnUpdateElementFocusForStylusWritingHandled,
         weak_factory_.GetWeakPtr());
     blink_frame_widget_->OnStartStylusWriting(
-#if BUILDFLAG(IS_WIN)
-        focus_widget_rect_in_dips,
-#endif  // BUILDFLAG(IS_WIN)
         std::move(callback));
   }
 }
@@ -3485,31 +3373,11 @@ void RenderWidgetHostImpl::OnUpdateElementFocusForStylusWritingHandled(
   if (!view_) {
     return;
   }
-#if BUILDFLAG(IS_WIN)
-  if (focus_result && focus_result->proximate_bounds) {
-    if (focus_result->proximate_bounds->range.length() !=
-        focus_result->proximate_bounds->widget_bounds_in_dips.size()) {
-      mojo::ReportBadMessage("mismatched range and bounds length received");
-      return;
-    }
-    if (focus_result->proximate_bounds->range.is_reversed()) {
-      mojo::ReportBadMessage("unexpected reversed range");
-      return;
-    }
-  }
-#endif  // BUILDFLAG(IS_WIN)
   view_->OnEditElementFocusedForStylusWriting(std::move(focus_result));
 }
 
 void RenderWidgetHostImpl::PassImeRenderWidgetHost(
-    mojo::PendingRemote<blink::mojom::ImeRenderWidgetHost> pending_remote) {
-#if BUILDFLAG(IS_ANDROID)
-  if (!blink_frame_widget_) {
-    return;
-  }
-  blink_frame_widget_->PassImeRenderWidgetHost(std::move(pending_remote));
-#endif
-}
+    mojo::PendingRemote<blink::mojom::ImeRenderWidgetHost> pending_remote) {}
 
 void RenderWidgetHostImpl::SetMouseCapture(bool capture) {
   if (!delegate_ || !delegate_->GetInputEventRouter()) {
@@ -3738,17 +3606,8 @@ RenderWidgetHostImpl::BindAndGenerateCreateFrameWidgetParams() {
   // pipes if this method is called again.
   initial_frame_sink_pipes_.reset();
 
-  // We currently skip the early frame sink creation optimization on ChromeOS
-  // due to issues with tab-dragging on tablet mode.
-  // TODO(crbug.com/496408117): Make this work on ChromeOS too.
-#if !BUILDFLAG(IS_CHROMEOS)
   // We can't do early frame sink creation if synchronous compositor is used.
-  const bool using_sync_compositing =
-#if BUILDFLAG(IS_ANDROID)
-      GetContentClient()->UsingSynchronousCompositing();
-#else
-      false;
-#endif  // !BUILDFLAG(IS_ANDROID)
+  const bool using_sync_compositing = false;
   if (!using_sync_compositing && GetProcess()->ShouldSendGpuChannelEarly()) {
     auto initial_frame_sink_params =
         blink::mojom::InitialFrameSinkParams::New();
@@ -3769,7 +3628,6 @@ RenderWidgetHostImpl::BindAndGenerateCreateFrameWidgetParams() {
                       std::move(initial_frame_sink_pipes_->viz_rir_client));
     }
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   params->visual_properties = GetInitialVisualProperties();
 
@@ -3859,12 +3717,11 @@ void RenderWidgetHostImpl::GotResponseToForceRedraw(int snapshot_id) {
   if (pending_browser_snapshots_.empty()) {
     return;
   }
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-  // On Mac, when using CoreAnimation, or Win32 when using GDI, there is a
-  // delay between when content is drawn to the screen, and when the
-  // snapshot will actually pick up that content. Insert a manual delay of
-  // 1/6th of a second (to simulate 10 frames at 60 fps) before actually
-  // taking the snapshot.
+#if BUILDFLAG(IS_MAC)
+  // On Mac, when using CoreAnimation, there is a delay between when content is
+  // drawn to the screen, and when the snapshot will actually pick up that
+  // content. Insert a manual delay of 1/6th of a second (to simulate 10 frames
+  // at 60 fps) before actually taking the snapshot.
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE,
       base::BindOnce(&RenderWidgetHostImpl::WindowSnapshotReachedScreen,
@@ -3884,14 +3741,7 @@ void RenderWidgetHostImpl::WindowSnapshotReachedScreen(int snapshot_id) {
   CHECK(base::CurrentUIThread::IsSet());
 
   if (!pending_browser_snapshots_.empty()) {
-#if BUILDFLAG(IS_ANDROID)
-    // On Android, call sites should pass in the bounds with correct offset
-    // to capture the intended content area.
-    gfx::Rect snapshot_bounds(GetView()->GetViewBounds());
-    snapshot_bounds.Offset(0, GetView()->GetNativeView()->content_offset());
-#else
     gfx::Rect snapshot_bounds(GetView()->GetViewBounds().size());
-#endif
 
     ui::GrabViewSnapshot(
         GetView()->GetNativeView(), snapshot_bounds,
@@ -4102,8 +3952,6 @@ std::unique_ptr<input::FlingSchedulerBase>
 RenderWidgetHostImpl::MakeFlingScheduler() {
 #if BUILDFLAG(IS_MAC)
   return std::make_unique<FlingSchedulerMac>(this);
-#elif BUILDFLAG(IS_ANDROID)
-  return std::make_unique<FlingSchedulerAndroid>(this);
 #else
   return std::make_unique<FlingScheduler>(this);
 #endif

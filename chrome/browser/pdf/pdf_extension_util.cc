@@ -16,10 +16,8 @@
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/api/pdf_viewer_private.h"
-#include "chrome/common/url_constants.h"
 #include "chrome/grit/browser_resources.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/pdf_resources_map.h"
@@ -43,20 +41,11 @@
 #include "ui/base/webui/web_ui_util.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
-#include "components/user_manager/user.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 #if BUILDFLAG(ENABLE_PDF_INK2)
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
-
-#if BUILDFLAG(ENABLE_PDF_INK2) || BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-#include "chrome/browser/profiles/profile.h"
-#endif  // BUILDFLAG(ENABLE_PDF_INK2) || BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 
 namespace pdf_extension_util {
 
@@ -93,16 +82,6 @@ base::DictValue GetCommonStrings() {
   return dict;
 }
 
-// Returns the resource id for the glic summarize button label, honoring the
-// experiment param that swaps in a longer "Summarize with Gemini" label.
-int GetGlicSummarizeButtonLabelId() {
-  if (base::FeatureList::IsEnabled(features::kPdfGlicSummarize) &&
-      features::kPdfGlicSummarizeUseLongButtonText.Get()) {
-    return IDS_PDF_GLIC_SUMMARIZE_WITH_GEMINI;
-  }
-  return IDS_PDF_GLIC_SUMMARIZE;
-}
-
 // Gets strings that are used only by the stand-alone PDF Viewer.
 base::DictValue GetPdfViewerStrings() {
   static constexpr webui::LocalizedString kPdfResources[] = {
@@ -111,7 +90,6 @@ base::DictValue GetPdfViewerStrings() {
       {"bookmarks", IDS_PDF_BOOKMARKS},
       {"downloadEdited", IDS_PDF_DOWNLOAD_EDITED},
       {"downloadOriginal", IDS_PDF_DOWNLOAD_ORIGINAL},
-      {"glicSummarizeTooltip", IDS_PDF_GLIC_SUMMARIZE_TOOLTIP},
       {"labelPageNumber", IDS_PDF_LABEL_PAGE_NUMBER},
       {"moreActions", IDS_DOWNLOAD_MORE_ACTIONS},
       {"oversizeAttachmentWarning", IDS_PDF_OVERSIZE_ATTACHMENT_WARNING},
@@ -142,7 +120,6 @@ base::DictValue GetPdfViewerStrings() {
       {"rotationStateLabel90", IDS_PDF_ROTATION_STATE_LABEL_90},
       {"rotationStateLabel180", IDS_PDF_ROTATION_STATE_LABEL_180},
       {"rotationStateLabel270", IDS_PDF_ROTATION_STATE_LABEL_270},
-      {"searchifyInProgress", IDS_PDF_SEARCHIFY_IN_PROGRESS},
       {"sidebarLabel", IDS_PDF_SIDEBAR_LABEL},
       {"thumbnailPageAriaLabel", IDS_PDF_THUMBNAIL_PAGE_ARIA_LABEL},
       {"tooltipAttachments", IDS_PDF_TOOLTIP_ATTACHMENTS},
@@ -228,41 +205,11 @@ base::DictValue GetPdfViewerStrings() {
       {"ink2TextStyles", IDS_PDF_INK2_TEXT_STYLES},
       {"ink2Tool", IDS_PDF_INK2_ANNOTATION_TOOL},
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
-
-#if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-      {"saveToDriveDialogCancelUploadButtonLabel",
-       IDS_SAVE_TO_DRIVE_DIALOG_CANCEL_UPLOAD_BUTTON_LABEL},
-      {"saveToDriveDialogConnectionErrorMessage",
-       IDS_SAVE_TO_DRIVE_DIALOG_CONNECTION_ERROR_MESSAGE},
-      {"saveToDriveDialogErrorTitle", IDS_SAVE_TO_DRIVE_DIALOG_ERROR_TITLE},
-      {"saveToDriveDialogManageStorageButtonLabel",
-       IDS_SAVE_TO_DRIVE_DIALOG_MANAGE_STORAGE_BUTTON_LABEL},
-      {"saveToDriveDialogOpenInDriveButtonLabel",
-       IDS_SAVE_TO_DRIVE_DIALOG_OPEN_IN_DRIVE_BUTTON_LABEL},
-      {"saveToDriveDialogRetryButtonLabel",
-       IDS_SAVE_TO_DRIVE_DIALOG_RETRY_BUTTON_LABEL},
-      {"saveToDriveDialogSessionTimeoutErrorMessage",
-       IDS_SAVE_TO_DRIVE_DIALOG_SESSION_TIMEOUT_ERROR_MESSAGE},
-      {"saveToDriveDialogStorageFullErrorMessage",
-       IDS_SAVE_TO_DRIVE_DIALOG_STORAGE_FULL_ERROR_MESSAGE},
-      {"saveToDriveDialogSuccessMessage",
-       IDS_SAVE_TO_DRIVE_DIALOG_SUCCESS_MESSAGE},
-      {"saveToDriveDialogSuccessTitle", IDS_SAVE_TO_DRIVE_DIALOG_SUCCESS_TITLE},
-      {"saveToDriveDialogUnknownErrorMessage",
-       IDS_SAVE_TO_DRIVE_DIALOG_UNKNOWN_ERROR_MESSAGE},
-      {"saveToDriveDialogUploadingTitle",
-       IDS_SAVE_TO_DRIVE_DIALOG_UPLOADING_TITLE},
-      {"tooltipSaveToDrive", IDS_PDF_TOOLTIP_SAVE_TO_DRIVE},
-#endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
   };
   base::DictValue dict;
   for (const auto& resource : kPdfResources) {
     dict.Set(resource.name, l10n_util::GetStringUTF16(resource.id));
   }
-
-  dict.Set("glicSummarize",
-           l10n_util::GetStringUTF16(GetGlicSummarizeButtonLabelId()));
-
 #if BUILDFLAG(ENABLE_PDF_INK2)
   std::u16string edit_string = l10n_util::GetStringUTF16(IDS_EDIT);
   std::erase(edit_string, '&');
@@ -275,11 +222,7 @@ base::DictValue GetPdfViewerStrings() {
 }
 
 bool IsPrintingEnabled(content::BrowserContext* context) {
-#if BUILDFLAG(IS_CHROMEOS)
-  return ash::IsUserBrowserContext(context);
-#else
   return true;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 #if BUILDFLAG(ENABLE_PDF_INK2)
@@ -295,39 +238,6 @@ bool IsPdfInk2AnnotationsEnabled(content::BrowserContext* context) {
          IsPdfAnnotationsEnabledByPolicy(context);
 }
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
-
-#if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-bool IsPdfSaveToDriveEnabled(content::BrowserContext* context) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS, only regular user session has accounts associated with the
-  // browser.
-
-  // Only allow regular user session profiles.
-  auto* user =
-      ash::BrowserContextHelper::Get()->GetUserByBrowserContext(context);
-  if (!user) {
-    return false;
-  }
-  switch (user->GetType()) {
-    case user_manager::UserType::kRegular:
-    case user_manager::UserType::kChild:
-      // These are regular user sessions.
-      break;
-    case user_manager::UserType::kGuest:
-    case user_manager::UserType::kPublicAccount:
-    case user_manager::UserType::kKioskChromeApp:
-    case user_manager::UserType::kKioskWebApp:
-    case user_manager::UserType::kKioskIWA:
-    case user_manager::UserType::kKioskArcvmApp:
-      // Disallows guest, managed guest and kiosk app sessions.
-      return false;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  return base::FeatureList::IsEnabled(chrome_pdf::features::kPdfSaveToDrive) &&
-         !Profile::FromBrowserContext(context)->IsOffTheRecord();
-}
-#endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 
 }  // namespace
 
@@ -370,11 +280,6 @@ base::DictValue GetAdditionalData(content::WebContents* web_contents) {
   dict.Set("pdfGetSaveDataInBlocks",
            base::FeatureList::IsEnabled(
                chrome_pdf::features::kPdfGetSaveDataInBlocks));
-  dict.Set("pdfGlicSummarizeEnabled",
-           ShouldShowGlicSummarizeButton(web_contents));
-  dict.Set(
-      "pdfSearchifySaveEnabled",
-      base::FeatureList::IsEnabled(chrome_pdf::features::kPdfSearchifySave));
   dict.Set("pdfUseShowSaveFilePicker",
            base::FeatureList::IsEnabled(
                chrome_pdf::features::kPdfUseShowSaveFilePicker));
@@ -386,13 +291,6 @@ base::DictValue GetAdditionalData(content::WebContents* web_contents) {
   dict.Set("pdfTextAnnotationsEnabled",
            use_ink2 && chrome_pdf::features::kPdfInk2TextAnnotations.Get());
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
-
-#if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-  const bool save_to_drive_enabled = IsPdfSaveToDriveEnabled(context);
-  dict.Set("pdfSaveToDrive", save_to_drive_enabled);
-  dict.Set("pdfSaveToDriveHelpCenterURL",
-           chrome::kPdfViewerSaveToDriveHelpCenterURL);
-#endif
 
   return dict;
 }
@@ -479,40 +377,6 @@ void DispatchShouldUpdateViewportEvent(content::RenderFrameHost* embedder_host,
   extensions::EventRouter* event_router = extensions::EventRouter::Get(context);
   event_router->DispatchEventToExtension(extension_misc::kPdfExtensionId,
                                          std::move(event));
-}
-
-bool ShouldShowGlicSummarizeButton(content::WebContents* web_contents) {
-  if (!web_contents) {
-    return false;
-  }
-
-  // When the PDF viewer is hosted in a MimeHandlerViewGuest (legacy GuestView,
-  // e.g. on ChromeOS where kPdfOopif is disabled), `web_contents` is the inner
-  // guest contents which has no TabInterface attached. Walk up to the embedder
-  // so the tab lookup below matches the click handler in
-  // PdfViewerPrivateGlicSummarizeFunction::Run().
-  if (!chrome_pdf::features::IsOopifPdfEnabled()) {
-    if (auto* guest =
-            extensions::MimeHandlerViewGuest::FromWebContents(web_contents)) {
-      web_contents = guest->embedder_web_contents();
-      if (!web_contents) {
-        return false;
-      }
-    }
-  }
-
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
-  if (!glic::GlicEnabling::IsEnabledForProfile(profile)) {
-    return false;
-  }
-
-  auto* tab_interface = tabs::TabInterface::MaybeGetFromContents(web_contents);
-  if (tab_interface && !tab_interface->IsInNormalWindow()) {
-    return false;
-  }
-
-  return base::FeatureList::IsEnabled(features::kPdfGlicSummarize);
 }
 
 }  // namespace pdf_extension_util

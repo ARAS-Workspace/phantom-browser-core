@@ -13,23 +13,6 @@
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "pdf/document_metadata.h"
-#include "services/screen_ai/buildflags/buildflags.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "pdf/flatten_pdf_result.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-#include <memory>
-
-#include "base/functional/callback_forward.h"
-#include "services/screen_ai/public/mojom/screen_ai_service.mojom.h"
-#include "third_party/skia/include/core/SkBitmap.h"
-#endif  // BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 namespace gfx {
 class Rect;
@@ -39,80 +22,7 @@ class SizeF;
 
 namespace chrome_pdf {
 
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-class PdfProgressiveSearchifier;
-#endif  // BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-
 void SetUseSkiaRendererPolicy(bool use_skia);
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Create a flattened PDF document from an existing PDF document.
-// `input_buffer` is the buffer that contains the entire PDF document to be
-// flattened.
-std::optional<FlattenPdfResult> CreateFlattenedPdf(
-    base::span<const uint8_t> input_buffer);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN)
-// Printing modes - type to convert PDF to for printing. See PDFium's
-// FPDF_SetPrintMode() for details.
-enum PrintingMode {
-  kEmf = 0,
-  kTextOnly = 1,
-  kPostScript2 = 2,
-  kPostScript3 = 3,
-  // Values 4 and 5 are similar to `kPostScript2` and `kPostScript3`, but are
-  // not intended for use in sandboxed environments like Chromium's.
-  kEmfWithReducedRasterization = 6,
-  kPostScript3WithType42Fonts = 7,
-  // Value 8 is similar to `kPostScript3WithType42Fonts`, but is not intended
-  // for use in sandboxed environments like Chromium's.
-};
-
-// `pdf_buffer` is the buffer that contains the entire PDF document to be
-//     rendered.
-// `page_index` is the 0-based index of the page to be rendered.
-// `dc` is the device context to render into.
-// `dpi_x` and `dpi_y` is the resolution.
-// `bounds_origin_x`, `bounds_origin_y`, `bounds_width` and `bounds_height`
-//     specify a bounds rectangle within the DC in which to render the PDF
-//     page.
-// `fit_to_bounds` specifies whether the output should be shrunk to fit the
-//     supplied bounds if the page size is larger than the bounds in any
-//     dimension. If this is false, parts of the PDF page that lie outside
-//     the bounds will be clipped.
-// `stretch_to_bounds` specifies whether the output should be stretched to fit
-//     the supplied bounds if the page size is smaller than the bounds in any
-//     dimension.
-// If both `fit_to_bounds` and `stretch_to_bounds` are true, then
-//     `fit_to_bounds` is honored first.
-// `keep_aspect_ratio` If any scaling is to be done is true, this flag
-//     specifies whether the original aspect ratio of the page should be
-//     preserved while scaling.
-// `center_in_bounds` specifies whether the final image (after any scaling is
-//     done) should be centered within the given bounds.
-// `autorotate` specifies whether the final image should be rotated to match
-//     the output bound.
-// `use_color` specifies color or grayscale.
-// Returns false if the document or the page number are not valid.
-bool RenderPDFPageToDC(base::span<const uint8_t> pdf_buffer,
-                       int page_index,
-                       HDC dc,
-                       int dpi_x,
-                       int dpi_y,
-                       int bounds_origin_x,
-                       int bounds_origin_y,
-                       int bounds_width,
-                       int bounds_height,
-                       bool fit_to_bounds,
-                       bool stretch_to_bounds,
-                       bool keep_aspect_ratio,
-                       bool center_in_bounds,
-                       bool autorotate,
-                       bool use_color);
-
-void SetPDFUsePrintMode(int mode);
-#endif  // BUILDFLAG(IS_WIN)
 
 // `page_count` and `max_page_width` are optional and can be NULL.
 // Returns false if the document is not valid.
@@ -225,27 +135,6 @@ std::vector<uint8_t> ConvertPdfDocumentToNupPdf(
     size_t pages_per_sheet,
     const gfx::Size& page_size,
     const gfx::Rect& printable_area);
-
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-// Converts an inaccessible PDF to a searchable PDF.
-// `pdf_buffer` is the buffer of the inaccessible PDF.
-// `perform_ocr_callback` is the callback that takes an image and outputs
-//     the OCR result. It may be called multiple times.
-//
-// The conversion is done by performing OCR on each image in the PDF and adding
-// a layer of invisible text to the PDF to make text on images accessible. Each
-// execution should take place in an isolated process, and each process should
-// be terminated upon completion of the conversion. An empty vector is returned
-// on failure.
-std::vector<uint8_t> Searchify(
-    base::span<const uint8_t> pdf_buffer,
-    base::RepeatingCallback<screen_ai::mojom::VisualAnnotationPtr(
-        const SkBitmap& bitmap)> perform_ocr_callback);
-
-// Creates a PDF searchifier for future operations, such as adding and deleting
-// pages, and saving PDFs. Crashes if failed to create.
-std::unique_ptr<PdfProgressiveSearchifier> CreateProgressiveSearchifier();
-#endif  // BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 }  // namespace chrome_pdf
 

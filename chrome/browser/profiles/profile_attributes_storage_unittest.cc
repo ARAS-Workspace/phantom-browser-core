@@ -8,11 +8,8 @@
 
 #include <array>
 #include <string>
-#include <string_view>
 
-#include "base/files/file_util.h"
 #include "base/format_macros.h"
-#include "base/functional/bind.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
@@ -25,7 +22,6 @@
 #include "chrome/browser/profiles/avatar_menu.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
-#include "chrome/browser/profiles/profile_avatar_downloader.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/signin_util.h"
@@ -39,7 +35,6 @@
 #include "components/profile_metrics/state.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
-#include "components/supervised_user/core/common/supervised_user_constants.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_utils.h"
@@ -51,18 +46,11 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/image/image.h"
-#include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "ui/native_theme/mock_os_settings_provider.h"
 #include "ui/native_theme/native_theme.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
-#endif
 
 using ::testing::Mock;
 using ::testing::_;
@@ -163,18 +151,10 @@ class ProfileAttributesTestObserver
                void(const base::FilePath& profile_path));
   MOCK_METHOD1(OnProfileUserManagementAcceptanceChanged,
                void(const base::FilePath& profile_path));
-  MOCK_METHOD1(OnProfileManagementEnrollmentTokenChanged,
-               void(const base::FilePath& profile_path));
-  MOCK_METHOD1(OnProfileManagementIdChanged,
-               void(const base::FilePath& profile_path));
 };
 
 size_t GetDefaultAvatarIconResourceIDAtIndex(int index) {
-#if BUILDFLAG(IS_WIN)
-  return profiles::GetOldDefaultAvatar2xIconResourceIDAtIndex(index);
-#else
   return profiles::GetDefaultAvatarIconResourceIDAtIndex(index);
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 std::u16string ConcatenateGaiaAndProfileNames(
@@ -189,10 +169,6 @@ class ProfileAttributesStorageTest : public testing::Test {
  public:
   ProfileAttributesStorageTest()
       : testing_profile_manager_(TestingBrowserProcess::GetGlobal()) {
-#if BUILDFLAG(IS_CHROMEOS)
-    scoped_cros_settings_test_helper_ =
-        std::make_unique<ash::ScopedCrosSettingsTestHelper>();
-#endif
   }
 
   ~ProfileAttributesStorageTest() override = default;
@@ -224,9 +200,6 @@ class ProfileAttributesStorageTest : public testing::Test {
     EXPECT_CALL(observer_, OnProfileThemeColorsChanged(_)).Times(0);
     EXPECT_CALL(observer_, OnProfileHostedDomainChanged(_)).Times(0);
     EXPECT_CALL(observer_, OnProfileIsManagedChanged(_)).Times(0);
-    EXPECT_CALL(observer_, OnProfileManagementEnrollmentTokenChanged(_))
-        .Times(0);
-    EXPECT_CALL(observer_, OnProfileManagementIdChanged(_)).Times(0);
   }
 
   void EnableObserver() { scoped_observation_.Observe(storage()); }
@@ -308,10 +281,6 @@ class ProfileAttributesStorageTest : public testing::Test {
 
  private:
   content::BrowserTaskEnvironment task_environment_;
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<ash::ScopedCrosSettingsTestHelper>
-      scoped_cros_settings_test_helper_;
-#endif
   TestingProfileManager testing_profile_manager_;
   ProfileAttributesTestObserver observer_;
   base::ScopedObservation<ProfileAttributesStorage,
@@ -363,25 +332,20 @@ TEST_F(ProfileAttributesStorageTest, AddProfiles) {
   DisableObserver();  // This test doesn't test observers.
 
   EXPECT_EQ(0u, storage()->GetNumberOfProfiles());
-  // Avatar icons not used on Android.
-#if !BUILDFLAG(IS_ANDROID)
   ui::ResourceBundle& rb = ui::ResourceBundle::GetSharedInstance();
-#endif
 
   for (size_t i = 0; i < 4u; ++i) {
     base::FilePath profile_path =
         GetProfilePath(base::StringPrintf("path_%zu", i));
     std::u16string profile_name =
         base::ASCIIToUTF16(base::StringPrintf("name_%zu", i));
-#if !BUILDFLAG(IS_ANDROID)
 
     size_t icon_id = GetDefaultAvatarIconResourceIDAtIndex(i);
     const SkBitmap* icon = rb.GetImageNamed(icon_id).ToSkBitmap();
 
-#endif  // !BUILDFLAG(IS_ANDROID)
     std::string supervised_user_id;
     if (i == 3u)
-      supervised_user_id = supervised_user::kChildAccountSUID;
+      supervised_user_id = "ChildAccountSUID";
 
     ProfileAttributesInitParams params;
     params.profile_path = profile_path;
@@ -404,11 +368,9 @@ TEST_F(ProfileAttributesStorageTest, AddProfiles) {
     EXPECT_EQ(expected_profile_name, entry->GetName());
 
     EXPECT_EQ(profile_path, entry->GetPath());
-#if !BUILDFLAG(IS_ANDROID)
     const SkBitmap* actual_icon = entry->GetAvatarIcon().ToSkBitmap();
     EXPECT_EQ(icon->width(), actual_icon->width());
     EXPECT_EQ(icon->height(), actual_icon->height());
-#endif
     EXPECT_EQ(i == 3u, entry->IsSupervised());
     EXPECT_EQ(supervised_user_id, entry->GetSupervisedUserId());
   }
@@ -429,9 +391,7 @@ TEST_F(ProfileAttributesStorageTest, AddProfiles) {
     std::u16string expected_profile_name =
         ConcatenateGaiaAndProfileNames(gaia_name, profile_name);
     EXPECT_EQ(expected_profile_name, entry->GetName());
-#if !BUILDFLAG(IS_ANDROID)
     EXPECT_EQ(i, entry->GetAvatarIconIndex());
-#endif
     EXPECT_EQ(true, entry->GetBackgroundStatus());
     EXPECT_EQ(gaia_name, entry->GetGAIAName());
   }
@@ -603,12 +563,7 @@ TEST_F(ProfileAttributesStorageTest, AddStubProfile) {
 }
 
 TEST_F(ProfileAttributesStorageTest, InitialValues) {
-#if BUILDFLAG(IS_ANDROID)
-  // Android has only one default avatar.
-  size_t kIconIndex = 0;
-#else
   size_t kIconIndex = 1;
-#endif
   base::FilePath profile_path = GetProfilePath("testing_profile_path");
   EXPECT_CALL(observer(), OnProfileAdded(profile_path)).Times(1);
 
@@ -807,14 +762,6 @@ TEST_F(ProfileAttributesStorageTest, EntryAccessors) {
   EXPECT_CALL(observer(), OnProfileUserManagementAcceptanceChanged(_)).Times(2);
   TEST_BOOL_ACCESSORS(ProfileAttributesEntry, entry,
                       UserAcceptedAccountManagement);
-
-  EXPECT_CALL(observer(), OnProfileManagementEnrollmentTokenChanged(path))
-      .Times(2);
-  TEST_STRING_ACCESSORS(ProfileAttributesEntry, entry,
-                        ProfileManagementEnrollmentToken);
-
-  EXPECT_CALL(observer(), OnProfileManagementIdChanged(path)).Times(2);
-  TEST_STRING_ACCESSORS(ProfileAttributesEntry, entry, ProfileManagementId);
 
   VerifyAndResetCallExpectations();
 }
@@ -1132,7 +1079,7 @@ TEST_F(ProfileAttributesStorageTest, SupervisedUsersAccessors) {
   ASSERT_TRUE(entry->IsSupervised());
 
   EXPECT_CALL(observer(), OnProfileSupervisedUserIdChanged(path)).Times(1);
-  entry->SetSupervisedUserId(supervised_user::kChildAccountSUID);
+  entry->SetSupervisedUserId("ChildAccountSUID");
   VerifyAndResetCallExpectations();
   ASSERT_TRUE(entry->IsSupervised());
 }
@@ -1157,7 +1104,7 @@ TEST_F(ProfileAttributesStorageTest, CreateSupervisedTestingProfile) {
     bool is_supervised = entry->GetName() == supervised_user_name;
     EXPECT_EQ(is_supervised, entry->IsSupervised());
     std::string supervised_user_id =
-        is_supervised ? supervised_user::kChildAccountSUID : "";
+        is_supervised ? "ChildAccountSUID" : "";
     EXPECT_EQ(supervised_user_id, entry->GetSupervisedUserId());
   }
 }
@@ -1392,8 +1339,6 @@ TEST_F(ProfileAttributesStorageTest, ProfileForceSigninLock) {
   ASSERT_FALSE(entry->IsSigninRequired());
 }
 
-// Avatar icons not used on Android.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ProfileAttributesStorageTest, AvatarIconIndex) {
   base::FilePath profile_path = AddTestingProfile();
 
@@ -1412,10 +1357,8 @@ TEST_F(ProfileAttributesStorageTest, AvatarIconIndex) {
   VerifyAndResetCallExpectations();
   ASSERT_EQ(3U, entry->GetAvatarIconIndex());
 }
-#endif
 
 // High res avatar downloading is only supported on desktop.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 // Verifies that GetAvatarIconWithType() returns the correct AvatarIconType
 // for each branch: GAIA picture, placeholder avatar, and non-placeholder
 // avatar.
@@ -1487,168 +1430,6 @@ TEST_F(ProfileAttributesStorageTest, GetAvatarIconWithType) {
   }
 }
 
-TEST_F(ProfileAttributesStorageTest, DownloadHighResAvatarTest) {
-  storage()->set_disable_avatar_download_for_testing(false);
-
-  const size_t kIconIndex = 0;
-  base::FilePath icon_path =
-      profiles::GetPathOfHighResAvatarAtIndex(kIconIndex);
-
-  ASSERT_EQ(0U, storage()->GetNumberOfProfiles());
-  base::FilePath profile_path = GetProfilePath("path_1");
-  EXPECT_CALL(observer(), OnProfileAdded(profile_path)).Times(1);
-  ProfileAttributesInitParams params;
-  params.profile_path = profile_path;
-  params.profile_name = u"name_1";
-  params.icon_index = kIconIndex;
-  storage()->AddProfile(std::move(params));
-  ASSERT_EQ(1U, storage()->GetNumberOfProfiles());
-  VerifyAndResetCallExpectations();
-
-  // Make sure there are no avatars already on disk.
-  content::RunAllTasksUntilIdle();
-  ASSERT_FALSE(base::PathExists(icon_path));
-
-  // We haven't downloaded any high-res avatars yet.
-  EXPECT_EQ(0U, storage()->cached_avatar_images_.size());
-
-  // After adding a new profile, the download of high-res avatar will be
-  // triggered. But the downloader won't ever call OnFetchComplete in the test.
-  EXPECT_EQ(1U, storage()->avatar_images_downloads_in_progress_.size());
-
-  // |GetHighResAvater| does not contain a cached avatar, so it should return
-  // null.
-  ProfileAttributesEntry* entry =
-      storage()->GetProfileAttributesWithPath(profile_path);
-  ASSERT_NE(entry, nullptr);
-  EXPECT_FALSE(entry->GetHighResAvatar());
-
-  // The previous |GetHighResAvater| starts |LoadAvatarPictureFromPath| async.
-  // The async code will end up at |OnAvatarPictureLoaded| storing an empty
-  // image in the storage.
-  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(profile_path)).Times(1);
-  content::RunAllTasksUntilIdle();
-  VerifyAndResetCallExpectations();
-  std::string icon_filename =
-      profiles::GetDefaultAvatarIconFileNameAtIndex(kIconIndex);
-  EXPECT_EQ(1U, storage()->cached_avatar_images_.size());
-  EXPECT_TRUE(storage()->cached_avatar_images_[icon_filename].IsEmpty());
-
-  // Simulate downloading a high-res avatar.
-  ProfileAvatarDownloader avatar_downloader(
-      kIconIndex,
-      base::BindOnce(&ProfileAttributesStorage::SaveAvatarImageAtPathNoCallback,
-                     base::Unretained(storage()), entry->GetPath()));
-
-  // Put a real bitmap into "bitmap": a 2x2 bitmap of green 32 bit pixels.
-  SkBitmap bitmap;
-  bitmap.allocN32Pixels(2, 2);
-  bitmap.eraseColor(SK_ColorGREEN);
-
-  avatar_downloader.OnFetchComplete(GURL("http://www.google.com/avatar.png"),
-                                    &bitmap);
-
-  // Now the download should not be in progress anymore.
-  EXPECT_EQ(0U, storage()->avatar_images_downloads_in_progress_.size());
-
-  // The image should have been cached.
-  EXPECT_EQ(1U, storage()->cached_avatar_images_.size());
-  EXPECT_FALSE(storage()->cached_avatar_images_[icon_filename].IsEmpty());
-  EXPECT_EQ(&storage()->cached_avatar_images_[icon_filename],
-            entry->GetHighResAvatar());
-
-  // Since we are not using GAIA image, |GetAvatarIcon| should return the same
-  // image as |GetHighResAvatar| in desktop. Since it returns a copy, the
-  // backing object needs to get checked.
-  const gfx::ImageSkia* avatar_icon = entry->GetAvatarIcon().ToImageSkia();
-  const gfx::ImageSkia* cached_icon =
-      storage()->cached_avatar_images_[icon_filename].ToImageSkia();
-  EXPECT_TRUE(avatar_icon->BackedBySameObjectAs(*cached_icon));
-
-  // Finish the async calls that save the image to the disk.
-  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(profile_path)).Times(1);
-  content::RunAllTasksUntilIdle();
-  VerifyAndResetCallExpectations();
-
-  // Clean up.
-  EXPECT_NE(std::string::npos, icon_path.MaybeAsASCII().find(icon_filename));
-  ASSERT_TRUE(base::PathExists(icon_path));
-  EXPECT_TRUE(base::DeleteFile(icon_path));
-  EXPECT_FALSE(base::PathExists(icon_path));
-}
-
-TEST_F(ProfileAttributesStorageTest, NothingToDownloadHighResAvatarTest) {
-  storage()->set_disable_avatar_download_for_testing(false);
-
-  const size_t kIconIndex = profiles::GetPlaceholderAvatarIndex();
-
-  EXPECT_EQ(0U, storage()->GetNumberOfProfiles());
-  base::FilePath profile_path = GetProfilePath("path_1");
-  EXPECT_CALL(observer(), OnProfileAdded(profile_path)).Times(1);
-  ProfileAttributesInitParams params;
-  params.profile_path = profile_path;
-  params.profile_name = u"name_1";
-  params.icon_index = kIconIndex;
-  storage()->AddProfile(std::move(params));
-  EXPECT_EQ(1U, storage()->GetNumberOfProfiles());
-  content::RunAllTasksUntilIdle();
-
-  // We haven't tried to download any high-res avatars as the specified icon is
-  // just a placeholder.
-  EXPECT_EQ(0U, storage()->cached_avatar_images_.size());
-  EXPECT_EQ(0U, storage()->avatar_images_downloads_in_progress_.size());
-}
-
-TEST_F(ProfileAttributesStorageTest, LoadAvatarFromDiskTest) {
-  const size_t kIconIndex = 0;
-  base::FilePath icon_path =
-      profiles::GetPathOfHighResAvatarAtIndex(kIconIndex);
-
-  // Create the avatar on the disk, which is a valid 1x1 transparent png.
-  base::FilePath dir = icon_path.DirName();
-  ASSERT_FALSE(base::DirectoryExists(dir));
-  ASSERT_TRUE(base::CreateDirectory(dir));
-  ASSERT_FALSE(base::PathExists(icon_path));
-  const char bitmap[] =
-      "\x89\x50\x4E\x47\x0D\x0A\x1A\x0A\x00\x00\x00\x0D\x49\x48\x44\x52"
-      "\x00\x00\x00\x01\x00\x00\x00\x01\x01\x00\x00\x00\x00\x37\x6E\xF9"
-      "\x24\x00\x00\x00\x0A\x49\x44\x41\x54\x08\x1D\x63\x60\x00\x00\x00"
-      "\x02\x00\x01\xCF\xC8\x35\xE5\x00\x00\x00\x00\x49\x45\x4E\x44\xAE"
-      "\x42\x60\x82";
-  base::WriteFile(icon_path, std::string_view(bitmap, sizeof(bitmap)));
-  ASSERT_TRUE(base::PathExists(icon_path));
-
-  // Add a new profile.
-  ASSERT_EQ(0U, storage()->GetNumberOfProfiles());
-  base::FilePath profile_path = GetProfilePath("path_1");
-  EXPECT_CALL(observer(), OnProfileAdded(profile_path)).Times(1);
-  ProfileAttributesInitParams params;
-  params.profile_path = profile_path;
-  params.profile_name = u"name_1";
-  params.icon_index = kIconIndex;
-  storage()->AddProfile(std::move(params));
-  EXPECT_EQ(1U, storage()->GetNumberOfProfiles());
-  VerifyAndResetCallExpectations();
-
-  // Load the avatar image.
-  storage()->set_disable_avatar_download_for_testing(false);
-  ProfileAttributesEntry* entry =
-      storage()->GetProfileAttributesWithPath(profile_path);
-  ASSERT_NE(entry, nullptr);
-  ASSERT_FALSE(entry->IsUsingGAIAPicture());
-  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(profile_path)).Times(1);
-  entry->GetAvatarIcon();
-
-  // Wait until the avatar image finish loading.
-  content::RunAllTasksUntilIdle();
-  VerifyAndResetCallExpectations();
-
-  // Clean up.
-  EXPECT_TRUE(base::DeleteFile(icon_path));
-  EXPECT_FALSE(base::PathExists(icon_path));
-}
-#endif
-
 TEST_F(ProfileAttributesStorageTest, ProfilesState_ActiveMultiProfile) {
   EXPECT_EQ(0U, storage()->GetNumberOfProfiles());
   for (size_t i = 0; i < 5; ++i)
@@ -1678,9 +1459,6 @@ TEST_F(ProfileAttributesStorageTest, ProfilesState_ActiveMultiProfile) {
       "Profile.State.LastUsed_LatentMultiProfileOthers", 0);
 }
 
-// On Android (at least on KitKat), all profiles are considered active (because
-// ActiveTime is not set in production). Thus, these test does not work.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ProfileAttributesStorageTest, ProfilesState_LatentMultiProfile) {
   EXPECT_EQ(0U, storage()->GetNumberOfProfiles());
   for (size_t i = 0; i < 5; ++i)
@@ -1708,7 +1486,6 @@ TEST_F(ProfileAttributesStorageTest, ProfilesState_LatentMultiProfile) {
   histogram_tester.ExpectTotalCount("Profile.State.LastUsed_ActiveMultiProfile",
                                     0);
 }
-#endif
 
 TEST_F(ProfileAttributesStorageTest, ProfilesState_SingleProfile) {
   EXPECT_EQ(0U, storage()->GetNumberOfProfiles());
@@ -1733,8 +1510,6 @@ TEST_F(ProfileAttributesStorageTest, ProfilesState_SingleProfile) {
       "Profile.State.LastUsed_LatentMultiProfileOthers", 0);
 }
 
-// Themes aren't used on Android
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ProfileAttributesStorageTest, ProfileThemeColors) {
   ui::MockOsSettingsProvider os_settings_provider;
   base::FilePath profile_path = AddTestingProfile();
@@ -1774,7 +1549,6 @@ TEST_F(ProfileAttributesStorageTest, ProfileThemeColors) {
   EXPECT_EQ(entry->GetProfileThemeColors(), GetDefaultProfileThemeColors());
   VerifyAndResetCallExpectations();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ProfileAttributesStorageTest, GAIAPicture) {
   const int kDefaultAvatarIndex = 0;
@@ -1824,8 +1598,6 @@ TEST_F(ProfileAttributesStorageTest, GAIAPicture) {
   VerifyAndResetCallExpectations();
   EXPECT_FALSE(entry->IsUsingDefaultAvatar());
   EXPECT_FALSE(entry->IsUsingGAIAPicture());
-// Avatar icons not used on Android.
-#if !BUILDFLAG(IS_ANDROID)
 
   size_t other_avatar_id =
       GetDefaultAvatarIconResourceIDAtIndex(kOtherAvatarIndex);
@@ -1833,7 +1605,6 @@ TEST_F(ProfileAttributesStorageTest, GAIAPicture) {
       ui::ResourceBundle::GetSharedInstance().GetImageNamed(other_avatar_id));
   EXPECT_TRUE(
       gfx::test::AreImagesEqual(other_avatar_image, entry->GetAvatarIcon()));
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   // Explicitly setting the GAIA picture should make it preferred again.
   EXPECT_CALL(observer(), OnProfileAvatarChanged(profile_path)).Times(1);
@@ -1850,10 +1621,8 @@ TEST_F(ProfileAttributesStorageTest, GAIAPicture) {
   VerifyAndResetCallExpectations();
   EXPECT_FALSE(entry->IsUsingGAIAPicture());
   EXPECT_TRUE(gfx::test::AreImagesEqual(gaia_image, *entry->GetGAIAPicture()));
-#if !BUILDFLAG(IS_ANDROID)
   EXPECT_TRUE(
       gfx::test::AreImagesEqual(other_avatar_image, entry->GetAvatarIcon()));
-#endif
 }
 
 TEST_F(ProfileAttributesStorageTest, PersistGAIAPicture) {
@@ -1942,7 +1711,6 @@ TEST_F(ProfileAttributesStorageTest, GetAllProfilesKeys) {
             base::flat_set<std::string>({path.BaseName().MaybeAsASCII()}));
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 TEST_F(ProfileAttributesStorageTest, GetGaiaImageForAvatarMenu) {
   storage()->set_disable_avatar_download_for_testing(false);
 
@@ -1993,7 +1761,6 @@ TEST_F(ProfileAttributesStorageTest, GetGaiaImageForAvatarMenu) {
                                               kArbitraryPreferredSize));
   EXPECT_TRUE(gfx::test::AreImagesEqual(gaia_image, image_loaded));
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(ProfileAttributesStorageTest, ChooseNameForNewProfile) {
   DisableObserver();  // This test doesn't test observers.
@@ -2018,7 +1785,6 @@ TEST_F(ProfileAttributesStorageTest, ChooseNameForNewProfile) {
   }
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 TEST_F(ProfileAttributesStorageTest,
        MigrateLegacyProfileNamesAndRecomputeIfNeeded) {
   DisableObserver();  // This test doesn't test observers.
@@ -2102,7 +1868,6 @@ TEST_F(ProfileAttributesStorageTest,
   }
   EXPECT_EQ(actual_profile_names, expected_profile_names);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(ProfileAttributesStorageTest,
        InitialSavedOrderValidWithAddRemoveProfiles) {

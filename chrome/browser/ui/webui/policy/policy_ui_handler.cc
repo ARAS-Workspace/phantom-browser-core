@@ -11,7 +11,6 @@
 #include <string>
 #include <utility>
 
-#include "base/barrier_closure.h"
 #include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_map.h"
@@ -25,7 +24,6 @@
 #include "base/json/json_writer.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/task_traits.h"
@@ -36,16 +34,12 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
-#include "chrome/browser/enterprise/reporting/cloud_profile_reporting_service.h"
-#include "chrome/browser/enterprise/reporting/cloud_profile_reporting_service_factory.h"
-#include "chrome/browser/enterprise/util/affiliation.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/policy/policy_ui_utils.h"
 #include "chrome/browser/policy/policy_value_and_status_aggregator.h"
 #include "chrome/browser/policy/profile_policy_connector.h"
 #include "chrome/browser/policy/schema_registry_service.h"
-#include "chrome/browser/policy/status_provider/status_provider_util.h"
 #include "chrome/browser/policy/value_provider/chrome_policies_value_provider.h"
 #include "chrome/browser/policy/value_provider/value_provider_util.h"
 #include "chrome/browser/profiles/profile.h"
@@ -55,33 +49,21 @@
 #include "chrome/common/channel_info.h"
 #include "chrome/grit/branded_strings.h"
 #include "components/crx_file/id_util.h"
-#include "components/enterprise/browser/controller/browser_dm_token_storage.h"
-#include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
-#include "components/enterprise/browser/reporting/common_pref_names.h"
 #include "components/policy/core/browser/configuration_policy_handler_list.h"
 #include "components/policy/core/browser/policy_conversions.h"
 #include "components/policy/core/browser/webui/json_generation.h"
 #include "components/policy/core/browser/webui/policy_webui_constants.h"
 #include "components/policy/core/browser/webui/statistics_collector.h"
-#include "components/policy/core/common/cloud/cloud_policy_manager.h"
-#include "components/policy/core/common/cloud/cloud_policy_refresh_scheduler.h"
-#include "components/policy/core/common/cloud/cloud_policy_util.h"
-#include "components/policy/core/common/cloud/enterprise_metrics.h"
 #include "components/policy/core/common/local_test_policy_loader.h"
 #include "components/policy/core/common/local_test_policy_provider.h"
 #include "components/policy/core/common/policy_details.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "components/policy/core/common/policy_pref_names.h"
-#include "components/policy/core/common/policy_scheduler.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/core/common/policy_utils.h"
-#include "components/policy/core/common/remote_commands/remote_commands_fetch_reason.h"
-#include "components/policy/core/common/remote_commands/remote_commands_service.h"
 #include "components/policy/core/common/schema.h"
 #include "components/policy/core/common/schema_map.h"
 #include "components/policy/policy_constants.h"
-#include "components/policy/proto/device_management_backend.pb.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -97,24 +79,6 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/webui_util.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/policy/core/browser_policy_connector_ash.h"
-#include "chrome/browser/ash/policy/core/device_cloud_policy_store_ash.h"
-#include "chrome/browser/ash/policy/core/device_local_account_policy_service.h"
-#include "chrome/browser/ash/policy/core/user_cloud_policy_manager_ash.h"
-#include "chrome/browser/ash/policy/off_hours/device_off_hours_controller.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/browser_process_platform_part.h"
-#include "components/user_manager/user_manager.h"
-#else
-#include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/enterprise/identifiers/profile_id_service_factory.h"
-#include "components/enterprise/browser/identifiers/profile_id_service.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // LINT.IfChange
 
@@ -140,8 +104,7 @@ PolicyUIHandler::PolicyUIHandler(
 
 PolicyUIHandler::~PolicyUIHandler() {
   policy::RecordPolicyUIButtonUsage(reload_policies_count_,
-                                    export_to_json_count_, copy_to_json_count_,
-                                    upload_report_count_);
+                                    export_to_json_count_, copy_to_json_count_);
 }
 
 void PolicyUIHandler::AddCommonLocalizedStringsToSource(
@@ -186,10 +149,6 @@ void PolicyUIHandler::AddCommonLocalizedStringsToSource(
       {"sort", IDS_POLICY_TABLE_COLUMN_SORT},
       {"sortAscending", IDS_POLICY_TABLE_COLUMN_SORT_ASCENDING},
       {"sortDescending", IDS_POLICY_TABLE_COLUMN_SORT_DESCENDING},
-#if !BUILDFLAG(IS_CHROMEOS)
-      {"reportUploading", IDS_REPORT_UPLOADING},
-      {"reportUploaded", IDS_REPORT_UPLOADED},
-#endif  // !BUILDFLAG(IS_CHROMEOS)
   };
   source->AddLocalizedStrings(kStrings);
 
@@ -197,13 +156,6 @@ void PolicyUIHandler::AddCommonLocalizedStringsToSource(
 }
 
 void PolicyUIHandler::RegisterMessages() {
-  auto update_callback(base::BindRepeating(&PolicyUIHandler::SendStatus,
-                                           base::Unretained(this)));
-  pref_change_registrar_ = std::make_unique<PrefChangeRegistrar>();
-  pref_change_registrar_->Init(g_browser_process->local_state());
-  pref_change_registrar_->Add(
-      enterprise_reporting::kLastUploadSucceededTimestamp, update_callback);
-
   policy_value_and_status_aggregator_ = policy::PolicyValueAndStatusAggregator::
       CreateDefaultPolicyValueAndStatusAggregator(&profile_.get());
   policy_value_and_status_observation_.Observe(
@@ -255,38 +207,14 @@ void PolicyUIHandler::RegisterMessages() {
       base::BindRepeating(&PolicyUIHandler::HandleGetAppliedTestPolicies,
                           base::Unretained(this)));
 
-#if !BUILDFLAG(IS_ANDROID)
-  web_ui()->RegisterMessageCallback(
-      "shouldShowPromotion",
-      base::BindRepeating(&PolicyUIHandler::HandleShouldShowPromotion,
-                          base::Unretained(this)));
-  web_ui()->RegisterMessageCallback(
-      "setBannerDismissed",
-      base::BindRepeating(&PolicyUIHandler::HandleSetBannerDismissed,
-                          base::Unretained(this)));
-  web_ui()->RegisterMessageCallback(
-      "recordBannerRedirected",
-      base::BindRepeating(&PolicyUIHandler::HandleRecordBannerRedirected,
-                          base::Unretained(this)));
-#endif
-
   web_ui()->RegisterMessageCallback(
       "getPoliciesJson",
       base::BindRepeating(&PolicyUIHandler::HandleGetPoliciesJson,
                           base::Unretained(this)));
-#if !BUILDFLAG(IS_CHROMEOS)
-  web_ui()->RegisterMessageCallback(
-      "uploadReport", base::BindRepeating(&PolicyUIHandler::HandleUploadReport,
-                                          base::Unretained(this)));
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
 void PolicyUIHandler::OnPolicyValueAndStatusChanged() {
   SendPolicies();
-  // Send also the status to UI because when policy value is updated, policy
-  // status also might be updated and PolicyStatusProviders may not be listening
-  // this change.
-  SendStatus();
 }
 
 void PolicyUIHandler::OnSchemaRegistryUpdated(bool has_new_schemas) {
@@ -302,38 +230,14 @@ void PolicyUIHandler::SendSchema() {
 }
 
 void PolicyUIHandler::HandleListenPoliciesUpdates(const base::ListValue& args) {
-  // Send initial policy values and status to UI page.
+  // Send initial policy values to UI page.
   AllowJavascript();
   SendSchema();
   SendPolicies();
-  SendStatus();
 }
 
 void PolicyUIHandler::HandleReloadPolicies(const base::ListValue&) {
   reload_policies_count_ += 1;
-#if BUILDFLAG(IS_CHROMEOS)
-  // Allow user to manually fetch remote commands. Useful for testing or when
-  // the invalidation service is not working properly.
-  policy::CloudPolicyManager* const device_manager =
-      g_browser_process->platform_part()
-          ->browser_policy_connector_ash()
-          ->GetDeviceCloudPolicyManager();
-  policy::CloudPolicyManager* const user_manager =
-      profile_->GetUserCloudPolicyManagerAsh();
-
-  // Fetch both device and user remote commands.
-  for (policy::CloudPolicyManager* manager : {device_manager, user_manager}) {
-    // Active Directory management has no CloudPolicyManager.
-    if (manager) {
-      policy::RemoteCommandsService* const remote_commands_service =
-          manager->core()->remote_commands_service();
-      if (remote_commands_service) {
-        remote_commands_service->FetchRemoteCommands(
-            policy::RemoteCommandsFetchReason::kUserRequest);
-      }
-    }
-  }
-#endif
   policy_value_and_status_aggregator_->Refresh();
 }
 
@@ -367,13 +271,11 @@ void PolicyUIHandler::SetLocalTestPoliciesImpl(
               ->local_test_policy_provider());
   CHECK(local_test_provider);
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   profile_->GetPrefs()->ClearPref(
       prefs::kUserCloudSigninPolicyResponseFromPolicyTestPage);
   profile_->GetPrefs()->SetDefaultPrefValue(
       prefs::kUserCloudSigninPolicyResponseFromPolicyTestPage,
       base::Value(profile_separation_policy_response));
-#endif
 
   profile_->GetProfilePolicyConnector()->UseLocalTestPolicyProvider();
 
@@ -389,13 +291,11 @@ void PolicyUIHandler::RevertLocalTestPolicies() {
   if (!PolicyUI::ShouldLoadTestPage(&profile_.get())) {
     return;
   }
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   profile_->GetPrefs()->ClearPref(
       prefs::kUserCloudSigninPolicyResponseFromPolicyTestPage);
   profile_->GetPrefs()->SetDefaultPrefValue(
       prefs::kUserCloudSigninPolicyResponseFromPolicyTestPage,
       base::Value(std::string()));
-#endif
   profile_->GetProfilePolicyConnector()->RevertUseLocalTestPolicyProvider();
 }
 
@@ -469,53 +369,6 @@ void PolicyUIHandler::GetPolicyLogs(GetPolicyLogsCallback callback) {
   std::move(callback).Run(policy::PolicyLogger::GetInstance()->GetAsMojoList());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
-void PolicyUIHandler::HandleUploadReport(const base::ListValue& args) {
-  upload_report_count_ += 1;
-  DCHECK_EQ(1u, args.size());
-  const std::string& callback_id = args[0].GetString();
-  auto* report_scheduler = g_browser_process->browser_policy_connector()
-                               ->chrome_browser_cloud_management_controller()
-                               ->report_scheduler();
-
-  auto* cloud_profile_reporting_service =
-      enterprise_reporting::CloudProfileReportingServiceFactory::GetForProfile(
-          Profile::FromWebUI(web_ui()));
-  auto* profile_report_scheduler =
-      cloud_profile_reporting_service
-          ? cloud_profile_reporting_service->report_scheduler()
-          : nullptr;
-
-  if (report_scheduler && profile_report_scheduler) {
-    const auto on_report_uploaded = base::BarrierClosure(
-        2, base::BindOnce(&PolicyUIHandler::OnReportUploaded,
-                          weak_factory_.GetWeakPtr(), callback_id));
-    report_scheduler->UploadReport(on_report_uploaded);
-    profile_report_scheduler->UploadReport(on_report_uploaded);
-    return;
-  }
-
-  if (report_scheduler) {
-    report_scheduler->UploadReport(
-        base::BindOnce(&PolicyUIHandler::OnReportUploaded,
-                       weak_factory_.GetWeakPtr(), callback_id));
-    return;
-  }
-
-  if (profile_report_scheduler) {
-    profile_report_scheduler->UploadReport(
-        base::BindOnce(&PolicyUIHandler::OnReportUploaded,
-                       weak_factory_.GetWeakPtr(), callback_id));
-    return;
-  }
-
-  // TODO(335639255): Consider disable the button when neither report
-  // scheduler are ready. On at least show an error message to ask people
-  // to try again.
-  OnReportUploaded(callback_id);
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 void PolicyUIHandler::SendPolicies() {
   if (!IsJavascriptAllowed()) {
     return;
@@ -527,102 +380,6 @@ void PolicyUIHandler::SendPolicies() {
       base::Value(
           policy_value_and_status_aggregator_->GetAggregatedPolicyValues()));
 }
-
-void PolicyUIHandler::SendStatus() {
-  if (IsMojoMigrationEnabled()) {
-    client_->StatusUpdated(
-        policy_value_and_status_aggregator_->GetAggregatedPolicyStatusMojo());
-  } else {
-    if (!IsJavascriptAllowed()) {
-      return;
-    }
-
-    FireWebUIListener(
-        "status-updated",
-        policy_value_and_status_aggregator_->GetAggregatedPolicyStatus());
-  }
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-void PolicyUIHandler::OnPromotionEligibilityFetchedWebUiWrapper(
-    base::Value callback_id,
-    bool response) {
-  AllowJavascript();
-  ResolveJavascriptCallback(callback_id, response);
-}
-
-void PolicyUIHandler::HandleShouldShowPromotion(const base::ListValue& args) {
-  CheckPromotionEligibility(base::BindOnce(
-      &PolicyUIHandler::OnPromotionEligibilityFetchedWebUiWrapper,
-      weak_factory_.GetWeakPtr(), args[0].Clone()));
-}
-
-void PolicyUIHandler::CheckPromotionEligibility(
-    CheckPromotionEligibilityCallback callback) {
-  bool dismissed_banner_pref = profile_->GetPrefs()->GetBoolean(
-      policy::policy_prefs::kHasDismissedPolicyPagePromotionBanner);
-
-  promotion_eligibility_checker_ = policy::CreatePromotionEligibilityChecker(
-      &profile_.get(), dismissed_banner_pref, /*feature_enabled=*/true);
-  if (!promotion_eligibility_checker_) {
-    OnPromotionEligibilityFetched(
-        std::move(callback),
-        enterprise_management::GetUserEligiblePromotionsResponse());
-    return;
-  }
-  promotion_eligibility_checker_->MaybeCheckPromotionEligibility(
-      base::BindOnce(&PolicyUIHandler::OnPromotionEligibilityFetched,
-                     weak_factory_.GetWeakPtr(), std::move(callback)));
-  return;
-}
-
-void PolicyUIHandler::HandleSetBannerDismissed(const base::ListValue& args) {
-  SetBannerDismissed();
-}
-
-void PolicyUIHandler::SetBannerDismissed() {
-  base::UmaHistogramEnumeration(
-      "Enterprise.PolicyPromotionBannerAction",
-      policy::PolicyPromotionBannerAction::kBannerDismissed);
-  profile_->GetPrefs()->SetBoolean(
-      policy::policy_prefs::kHasDismissedPolicyPagePromotionBanner, true);
-}
-
-void PolicyUIHandler::HandleRecordBannerRedirected(
-    const base::ListValue& args) {
-  RecordBannerRedirected();
-}
-
-void PolicyUIHandler::RecordBannerRedirected() {
-  base::UmaHistogramEnumeration(
-      "Enterprise.PolicyPromotionBannerAction",
-      policy::PolicyPromotionBannerAction::kBannerRedirected);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_CHROMEOS)
-void PolicyUIHandler::OnReportUploaded(const std::string& callback_id) {
-  if (!IsJavascriptAllowed()) {
-    return;
-  }
-  ResolveJavascriptCallback(base::Value(callback_id),
-                            /*response=*/base::Value());
-  SendStatus();
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID)
-void PolicyUIHandler::OnPromotionEligibilityFetched(
-    CheckPromotionEligibilityCallback callback,
-    enterprise_management::GetUserEligiblePromotionsResponse response) {
-  bool should_show_promotion = response.promotions().policy_page_promotion() ==
-                               enterprise_management::CHROME_ENTERPRISE_CORE;
-  // Log the UMA metric for the promotion banner displayed.
-  base::UmaHistogramBoolean("Enterprise.PolicyPromotionBannerDisplayed",
-                            should_show_promotion);
-  std::move(callback).Run(should_show_promotion);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 std::string PolicyUIHandler::GetPoliciesJsonImpl(
     policy::mojom::GetPoliciesReason reason) {

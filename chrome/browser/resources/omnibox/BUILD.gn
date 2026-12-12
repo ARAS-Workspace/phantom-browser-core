@@ -7,21 +7,8 @@ import("//ui/webui/resources/tools/build_webui.gni")
 build_webui("build") {
   grd_prefix = "omnibox"
 
-  web_component_files = [
-    "ml/ml_calculator.ts",
-    "ml/ml_chart.ts",
-    "ml/ml_table.ts",
-    "ml/ml_ui.ts",
-  ]
-
   static_files = [
     "icon_tabs.svg",
-    "ml/ml.css",
-    "ml/ml.html",
-    "ml/ml_calculator.css",
-    "ml/ml_chart.css",
-    "ml/ml_table.css",
-    "ml/ml_ui.css",
     "omnibox.css",
     "omnibox.html",
     "omnibox_input.css",
@@ -33,7 +20,6 @@ build_webui("build") {
   # they don't use dedicated HTML files for each web component and therefore for
   # the purposes of build_webui() are passed as ts_files.
   ts_files = [
-    "ml/ml_browser_proxy.ts",
     "omnibox.ts",
     "omnibox_element.ts",
     "omnibox_input.ts",
@@ -58,14 +44,8 @@ build_webui("build") {
     "//ui/webui/resources/mojo:build_ts",
   ]
 
-  extra_grdp_deps = [
-    "aim_eligibility:build_grdp",
-    "logging:build_grdp",
-  ]
-  extra_grdp_files = [
-    "$target_gen_dir/aim_eligibility/resources.grdp",
-    "$target_gen_dir/logging/resources.grdp",
-  ]
+  extra_grdp_deps = [ "logging:build_grdp" ]
+  extra_grdp_files = [ "$target_gen_dir/logging/resources.grdp" ]
 
   webui_context_type = "trusted"
 }

@@ -15,6 +15,7 @@
 #include "chrome/browser/image_fetcher/image_decoder_impl.h"
 #include "chrome/browser/metrics/profile_metrics_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/pref_registry/pref_registry_syncable.h"
@@ -37,17 +38,6 @@
 #include "components/unexportable_keys/unexportable_key_service.h"  // nogncheck
 #endif  // BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/browser_process_platform_part.h"
-#include "chromeos/ash/components/account_manager/account_manager_factory.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/functional/bind.h"
-#include "chrome/browser/signin/signin_util_win.h"
-#endif
 
 void IdentityManagerFactory::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
@@ -134,6 +124,10 @@ IdentityManagerFactory::BuildServiceInstanceForBrowserContext(
         CookieSettingsFactory::GetForProfile(profile);
     params.delete_signin_cookies_on_exit =
         signin::SettingsDeleteSigninCookiesOnExit(cookie_settings.get());
+    // IsDiceSignInAllowed() is false without an OAuth client; the cookie jar
+    // is then read from the cache only.
+    params.avoid_list_accounts_requests =
+        !AccountConsistencyModeManager::IsDiceSignInAllowed(/*entry=*/nullptr);
   }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -146,21 +140,6 @@ IdentityManagerFactory::BuildServiceInstanceForBrowserContext(
           profile, unexportable_keys::KeyPurpose::kRefreshTokenBinding);
 #endif  // BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
 #endif  // #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-
-#if BUILDFLAG(IS_CHROMEOS)
-  if (ash::ProfileHelper::IsUserProfile(profile)) {
-    params.account_manager_facade =
-        ash::AccountManagerFactory::Get()->GetAccountManagerFacade(
-            profile->GetPath().value());
-    params.is_regular_profile = true;
-  }
-#endif
-
-#if BUILDFLAG(IS_WIN)
-  params.reauth_callback =
-      base::BindRepeating(&signin_util::ReauthWithCredentialProviderIfPossible,
-                          base::Unretained(profile));
-#endif
 
   params.profile_metrics_service =
       ProfileMetricsServiceFactory::GetForProfile(profile);

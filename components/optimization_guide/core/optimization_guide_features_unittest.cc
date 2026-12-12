@@ -19,7 +19,6 @@
 #include "components/optimization_guide/core/feature_registry/mqls_feature_registry.h"
 #include "components/optimization_guide/proto/models.pb.h"
 #include "components/prefs/testing_pref_service.h"
-#include "google_apis/gaia/gaia_constants.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -44,14 +43,11 @@ TEST_F(OptimizationGuideFeaturesTest, ModelQualityLoggingDefault) {
 
   EXPECT_TRUE(features::IsModelQualityLoggingEnabled());
 
-  // Compose and wallpaper search should be enabled by
-  // default whereas product specifications should be disabled by default.
+  // Compose should be enabled by default whereas product specifications should
+  // be disabled by default.
   MqlsFeatureRegistry& registry = MqlsFeatureRegistry::GetInstance();
   EXPECT_TRUE(features::IsModelQualityLoggingEnabledForFeature(
       registry.GetFeature(proto::LogAiDataRequest::FeatureCase::kCompose)));
-  EXPECT_TRUE(
-      features::IsModelQualityLoggingEnabledForFeature(registry.GetFeature(
-          proto::LogAiDataRequest::FeatureCase::kWallpaperSearch)));
   EXPECT_FALSE(
       features::IsModelQualityLoggingEnabledForFeature(registry.GetFeature(
           proto::LogAiDataRequest::FeatureCase::kProductSpecifications)));
@@ -80,10 +76,6 @@ TEST_F(OptimizationGuideFeaturesTest, ComposeModelQualityLoggingDisabled) {
 
   EXPECT_TRUE(features::IsModelQualityLoggingEnabled());
   EXPECT_FALSE(features::IsModelQualityLoggingEnabledForFeature(metadata));
-  // WallpaperSearch should still be enabled.
-  EXPECT_TRUE(
-      features::IsModelQualityLoggingEnabledForFeature(registry.GetFeature(
-          proto::LogAiDataRequest::FeatureCase::kWallpaperSearch)));
 }
 
 TEST_F(OptimizationGuideFeaturesTest, ModelQualityLoggingDisabled) {
@@ -96,21 +88,6 @@ TEST_F(OptimizationGuideFeaturesTest, ModelQualityLoggingDisabled) {
   MqlsFeatureRegistry& registry = MqlsFeatureRegistry::GetInstance();
   EXPECT_FALSE(features::IsModelQualityLoggingEnabledForFeature(
       registry.GetFeature(proto::LogAiDataRequest::FeatureCase::kCompose)));
-  EXPECT_FALSE(
-      features::IsModelQualityLoggingEnabledForFeature(registry.GetFeature(
-          proto::LogAiDataRequest::FeatureCase::kWallpaperSearch)));
-}
-
-TEST_F(OptimizationGuideFeaturesTest,
-       OptimizationGuidePersonalizedFetchingDefaultBehaviour) {
-  features::RequestContextSet allowedContexts =
-      features::GetAllowedContextsForPersonalizedMetadata();
-
-  // Check contexts.
-  EXPECT_FALSE(
-      allowedContexts.Has(optimization_guide::proto::CONTEXT_UNSPECIFIED));
-  EXPECT_TRUE(allowedContexts.Has(
-      optimization_guide::proto::CONTEXT_PAGE_INSIGHTS_HUB));
 }
 
 TEST_F(OptimizationGuideFeaturesTest,

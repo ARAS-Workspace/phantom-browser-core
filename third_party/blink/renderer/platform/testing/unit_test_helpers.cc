@@ -57,7 +57,7 @@ base::FilePath WebTestsFilePath() {
   base::FilePath path;
   base::PathService::Get(base::DIR_SRC_TEST_DATA_ROOT, &path);
   return base::MakeAbsoluteFilePath(
-      path.Append(FILE_PATH_LITERAL("third_party/blink/web_tests")));
+      path.Append(FILE_PATH_LITERAL("chrome/test/data/web_tests")));
 }
 
 }  // namespace

@@ -46,9 +46,6 @@ class ThemeSource : public content::URLDataSource {
       content::URLDataSource::GotDataCallback callback) override;
   std::string GetMimeType(const GURL& url) override;
   bool AllowCaching() override;
-  bool ShouldServiceRequest(const GURL& url,
-                            content::BrowserContext* browser_context,
-                            int render_process_id) override;
   std::string GetAccessControlAllowOriginForOrigin(
       const std::string& origin) override;
   std::string GetContentSecurityPolicy(
@@ -73,10 +70,6 @@ class ThemeSource : public content::URLDataSource {
   void SendColorsCss(const GURL& url,
                      const content::WebContents::Getter& wc_getter,
                      content::URLDataSource::GotDataCallback callback);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void SendTypographyCss(content::URLDataSource::GotDataCallback callback);
-#endif
 
   // The profile this object was initialized with.
   raw_ptr<Profile, FlakyDanglingUntriaged> profile_;

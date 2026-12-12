@@ -49,11 +49,9 @@ using ::testing::Test;
 
 namespace {
 
-#if BUILDFLAG(IS_WIN)
-static const char kDownloadPath[] = "c:\\\\path\\to\\download";
-#elif BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(IS_POSIX)
 static const char kDownloadPath[] = "/path/to/download";
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_POSIX)
 
 class MockDelegate : public DevToolsFileHelper::Delegate {
  public:
@@ -253,57 +251,6 @@ TEST_F(DevToolsFileHelperTest, Append) {
   EXPECT_EQ(base::ReadFileToBytes(tf.path()), data);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(DevToolsFileHelperTest, SaveToFileContentUri) {
-  base::ScopedTempFile tf;
-  ASSERT_TRUE(tf.Create());
-  const std::vector<uint8_t> data{'s', 'o', 'm', 'e', ' ', 't', 'e', 'x', 't'};
-
-  base::FilePath content_uri =
-      *base::test::android::GetContentUriFromCacheDirFilePath(tf.path());
-
-  ui::SelectedFileInfo file_info(content_uri);
-  file_info.display_name = "test.txt";
-
-  base::RunLoop run_loop;
-  file_helper()->Save(
-      "https://example.com/test.txt", "some text",
-      /* save_as */ true,
-      /* is_base64 */ false, FakeSelectFileCallback(file_info),
-      base::BindLambdaForTesting([&](const std::string&) { run_loop.Quit(); }),
-      base::DoNothing());
-  run_loop.Run();
-
-  EXPECT_EQ(base::ReadFileToBytes(tf.path()), data);
-}
-
-TEST_F(DevToolsFileHelperTest, AppendContentUri) {
-  base::ScopedTempFile tf;
-  ASSERT_TRUE(tf.Create());
-  const std::vector<uint8_t> data{'s', 'o', 'm', 'e', ' ', 't', 'e', 'x', 't'};
-
-  base::FilePath content_uri =
-      *base::test::android::GetContentUriFromCacheDirFilePath(tf.path());
-
-  ui::SelectedFileInfo file_info(content_uri);
-  file_info.display_name = "test.txt";
-
-  base::test::TestFuture<const std::string&> future1;
-  file_helper()->Save("https://example.com/test.txt", "some",
-                      /* save_as */ true,
-                      /* is_base64 */ false, FakeSelectFileCallback(file_info),
-                      future1.GetCallback(), base::DoNothing());
-  EXPECT_TRUE(future1.Wait());
-
-  base::test::TestFuture<void> future2;
-  file_helper()->Append("https://example.com/test.txt", " text",
-                        future2.GetCallback());
-  EXPECT_TRUE(future2.Wait());
-
-  EXPECT_EQ(base::ReadFileToBytes(tf.path()), data);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 TEST_F(DevToolsFileHelperTest, AddFileSystemWithIllegalTypeAutomatic) {
   EXPECT_CALL(delegate(), FileSystemAdded("<illegal type>", IsNull()));
 
@@ -351,9 +298,6 @@ TEST_F(DevToolsFileHelperTest, ConnectAutomaticFileSystemWithRelativePath) {
 
 TEST_F(DevToolsFileHelperTest, ConnectAutomaticFileSystemWithNetworkPath) {
   std::vector<std::string> network_paths = {"//attacker.com/share"};
-#if BUILDFLAG(IS_WIN)
-  network_paths.push_back("\\\\attacker.com\\share");
-#endif
 
   for (const std::string& path_str : network_paths) {
     base::MockCallback<DevToolsFileHelper::ConnectCallback> connect_cb;
@@ -370,11 +314,7 @@ TEST_F(DevToolsFileHelperTest, ConnectAutomaticFileSystemWithNetworkPath) {
 }
 
 TEST_F(DevToolsFileHelperTest, ConnectAutomaticFileSystemWithParentReferences) {
-#if BUILDFLAG(IS_WIN)
-  std::string traversal_path = "c:\\foo\\bar\\..\\baz";
-#else
   std::string traversal_path = "/foo/bar/../baz";
-#endif
 
   base::MockCallback<DevToolsFileHelper::ConnectCallback> connect_cb;
   EXPECT_CALL(connect_cb, Run(false));

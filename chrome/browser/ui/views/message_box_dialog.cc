@@ -33,16 +33,6 @@
 #include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/ui/base/window_properties.h"
-#include "ui/aura/window.h"  // nogncheck
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/base/win/message_box_win.h"
-#include "ui/views/win/hwnd_util.h"
-#endif
-
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/cocoa/simple_message_box_cocoa.h"
 #endif
@@ -50,19 +40,6 @@
 namespace {
 
 static bool g_message_box_is_showing_sync = false;
-
-#if BUILDFLAG(IS_WIN)
-UINT GetMessageBoxFlagsFromType(chrome::MessageBoxType type) {
-  UINT flags = MB_SETFOREGROUND;
-  switch (type) {
-    case chrome::MESSAGE_BOX_TYPE_WARNING:
-      return flags | MB_OK | MB_ICONWARNING;
-    case chrome::MESSAGE_BOX_TYPE_QUESTION:
-      return flags | MB_YESNO | MB_ICONQUESTION;
-  }
-  NOTREACHED();
-}
-#endif
 
 chrome::MessageBoxResult ShowSync(gfx::NativeWindow parent,
                                   std::u16string_view title,
@@ -97,9 +74,6 @@ bool CanUseNativeMessageBox(bool has_checkbox) {
   // Only Windows and macOS have native message box.
 #if BUILDFLAG(IS_MAC)
   return true;
-#elif BUILDFLAG(IS_WIN)
-  // Windows message box cannot display checkbox.
-  return !has_checkbox;
 #else
   return false;
 #endif
@@ -140,14 +114,7 @@ void ShowNativeMessageBox(gfx::NativeWindow parent,
                           MessageBoxDialog::MessageBoxResultCallback callback) {
   const bool has_checkbox = !checkbox_text.empty();
   CHECK(CanUseNativeMessageBox(has_checkbox));
-#if BUILDFLAG(IS_WIN)
-  int result = ui::MessageBox(views::HWNDForNativeWindow(parent),
-                              base::AsWString(message), base::AsWString(title),
-                              GetMessageBoxFlagsFromType(type));
-  std::move(callback).Run((result == IDYES || result == IDOK)
-                              ? chrome::MESSAGE_BOX_RESULT_YES
-                              : chrome::MESSAGE_BOX_RESULT_NO);
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   // Even though this function could return a value synchronously here in
   // principle, in practice call sites do not expect any behavior other than a
   // return of DEFERRED and an invocation of the callback.
@@ -207,12 +174,9 @@ chrome::MessageBoxResult MessageBoxDialog::Show(
   // Auto‑dismiss only for synchronous boxes.
   dialog->set_close_on_deactivate(g_message_box_is_showing_sync);
 
-  // System modals have no parent and are only supported on ChromeOS Ash.
-  const bool is_modal = parent || BUILDFLAG(IS_CHROMEOS);
   views::Widget* widget = nullptr;
-  if (is_modal) {
-    dialog->SetModalType(parent ? ui::mojom::ModalType::kWindow
-                                : ui::mojom::ModalType::kSystem);
+  if (parent) {
+    dialog->SetModalType(ui::mojom::ModalType::kWindow);
     widget = constrained_window::CreateBrowserModalDialogViews(dialog, parent);
   } else {
     widget = views::DialogDelegate::CreateDialogWidget(
@@ -247,14 +211,6 @@ bool MessageBoxDialog::ShouldShowCloseButton() const {
 
 void MessageBoxDialog::OnWidgetActivationChanged(views::Widget* widget,
                                                  bool active) {
-#if BUILDFLAG(IS_CHROMEOS)
-  if (GetWidget()->GetNativeWindow()->GetProperty(
-          chromeos::kIsShowingInOverviewKey)) {
-    // Prevent this from closing while starting overview mode for better UX.
-    // See crbug.com/40631180.
-    return;
-  }
-#endif
 
   if (!active && close_on_deactivate_) {
     GetWidget()->Close();

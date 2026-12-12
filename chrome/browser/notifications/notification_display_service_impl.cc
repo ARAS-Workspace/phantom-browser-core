@@ -17,11 +17,9 @@
 #include "chrome/browser/notifications/notification_display_service_factory.h"
 #include "chrome/browser/notifications/persistent_notification_handler.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/updates/announcement_notification/announcement_notification_handler.h"
 #include "chrome/common/pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/browser_thread.h"
 #include "extensions/buildflags/buildflags.h"
 #include "ui/message_center/public/cpp/notification.h"
@@ -30,28 +28,10 @@
 #include "chrome/browser/extensions/api/notifications/extension_notification_handler.h"
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
-#include "chrome/browser/sharing/sharing_notification_handler.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/nearby_sharing/nearby_notification_handler.h"
-#include "chrome/browser/nearby_sharing/nearby_sharing_service_factory.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/notifications/muted_notification_handler.h"
 #include "chrome/browser/notifications/screen_capture_notification_blocker.h"
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/default_browser/default_browser_changed_notification_handler.h"
 #include "chrome/browser/default_browser/default_browser_features.h"
-#endif
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/tailored_security/notification_handler_desktop.h"
-#endif
 
 // static
 NotificationDisplayServiceImpl* NotificationDisplayServiceImpl::GetForProfile(
@@ -78,25 +58,11 @@ NotificationDisplayServiceImpl::NotificationDisplayServiceImpl(Profile* profile)
     AddNotificationHandler(NotificationHandler::Type::WEB_PERSISTENT,
                            std::make_unique<PersistentNotificationHandler>());
 
-#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \
-     BUILDFLAG(IS_WIN)) &&                                                 \
-    BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-    AddNotificationHandler(
-        NotificationHandler::Type::TAILORED_SECURITY,
-        std::make_unique<safe_browsing::TailoredSecurityNotificationHandler>());
-#endif
-
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     AddNotificationHandler(
         NotificationHandler::Type::EXTENSION,
         std::make_unique<extensions::ExtensionNotificationHandler>());
 #endif
-
-#if !BUILDFLAG(IS_ANDROID)
-    AddNotificationHandler(NotificationHandler::Type::SHARING,
-                           std::make_unique<SharingNotificationHandler>());
-    AddNotificationHandler(NotificationHandler::Type::ANNOUNCEMENT,
-                           std::make_unique<AnnouncementNotificationHandler>());
 
     auto screen_capture_blocker =
         std::make_unique<ScreenCaptureNotificationBlocker>(this);
@@ -106,7 +72,6 @@ NotificationDisplayServiceImpl::NotificationDisplayServiceImpl(Profile* profile)
     notification_queue_.AddNotificationBlocker(
         std::move(screen_capture_blocker));
 
-#if !BUILDFLAG(IS_CHROMEOS)
     if (default_browser::IsDefaultBrowserFrameworkEnabled() &&
         default_browser::IsDefaultBrowserChangedOsNotificationEnabled()) {
       AddNotificationHandler(
@@ -114,16 +79,7 @@ NotificationDisplayServiceImpl::NotificationDisplayServiceImpl(Profile* profile)
           std::make_unique<
               default_browser::DefaultBrowserChangedNotificationHandler>());
     }
-#endif
-#endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-    if (NearbySharingServiceFactory::IsNearbyShareSupportedForBrowserContext(
-            profile_)) {
-      AddNotificationHandler(NotificationHandler::Type::NEARBY_SHARE,
-                             std::make_unique<NearbyNotificationHandler>());
-    }
-#endif
   }
 
   bridge_delegator_ = std::make_unique<NotificationPlatformBridgeDelegator>(

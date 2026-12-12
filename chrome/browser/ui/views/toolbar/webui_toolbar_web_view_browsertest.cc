@@ -40,11 +40,9 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -108,16 +106,15 @@
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "components/collaboration/public/features.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
+#include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/contextual_tasks/public/features.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/data_sharing/public/features.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/permissions/test/permission_request_observer.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/translate/core/browser/translate_step.h"
-#include "components/translate/core/common/translate_errors.h"
 #include "components/vector_icons/vector_icons.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/zoom/zoom_controller.h"
@@ -188,11 +185,6 @@
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #include "ui/webui/tracked_element/tracked_element_web_ui.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "ash/constants/ash_pref_names.h"
-#include "chromeos/dbus/power/power_manager_client.h"
-#endif
 
 namespace {
 constexpr int kNumMaxRecoveryTime = 2;
@@ -207,11 +199,9 @@ constexpr char kHomeSelector[] = "#home";
 constexpr char kAppMenuButtonSelector[] = "#app-menu";
 
 
-#if !BUILDFLAG(IS_CHROMEOS)
 std::string GetAppMenuPropertyJS(const std::string& property) {
   return base::StrCat({GetButtonAppJS(kAppMenuButtonSelector), property});
 }
-#endif
 
 std::string GetValueForCSSProperty(const std::string& element_js,
                                    const std::string& property) {
@@ -413,15 +403,11 @@ class WebUIToolbarWebViewPixelBrowserTest : public InProcessBrowserTest {
          features::kWebUILocationBar, features::kWebUIExtensionsContainer,
          features::kSkipIPCChannelPausingForNonGuests,
          features::kWebUIInProcessResourceLoadingV2,
-#if BUILDFLAG(IS_CHROMEOS)
-         ash::features::kBatterySaver,
-#endif
          features::kWebUIBatterySaverButton},
         /*disabled_features=*/
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove these two Features.
-        {omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+        {omnibox::internal::kWebUIOmniboxPopup});
   }
 
   void SetUp() override {
@@ -433,6 +419,11 @@ class WebUIToolbarWebViewPixelBrowserTest : public InProcessBrowserTest {
     InProcessBrowserTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
     ASSERT_TRUE(embedded_test_server()->Start());
+    // These tests expect the upstream cookie controls mode; Phantom blocks
+    // third-party cookies by default.
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kCookieControlsMode,
+        static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
 
     // Force the color mode to light to avoid flakiness.
     ThemeServiceFactory::GetForProfile(browser()->GetProfile())
@@ -1253,15 +1244,10 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPixelBrowserTest,
   EXPECT_FALSE(IsButtonVisible(webui_web_contents, bsm_selector));
 
   // 2. Enable Battery Saver.
-#if BUILDFLAG(IS_CHROMEOS)
-  g_browser_process->local_state()->SetBoolean(ash::prefs::kPowerBatterySaver,
-                                               true);
-#else
   g_browser_process->local_state()->SetInteger(
       performance_manager::user_tuning::prefs::kBatterySaverModeState,
       static_cast<int>(performance_manager::user_tuning::prefs::
                            BatterySaverModeState::kEnabled));
-#endif
 
   // 3. Verify it becomes visible.
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -1313,15 +1299,10 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPixelBrowserTest,
   destroyed_waiter.Wait();
 
   // 6. Disable Battery Saver and verify it becomes hidden again.
-#if BUILDFLAG(IS_CHROMEOS)
-  g_browser_process->local_state()->SetBoolean(ash::prefs::kPowerBatterySaver,
-                                               false);
-#else
   g_browser_process->local_state()->SetInteger(
       performance_manager::user_tuning::prefs::kBatterySaverModeState,
       static_cast<int>(performance_manager::user_tuning::prefs::
                            BatterySaverModeState::kDisabled));
-#endif
 
   EXPECT_TRUE(base::test::RunUntil([&]() {
     return !webui_toolbar_view->battery_saver_control_.IsVisible();
@@ -1477,8 +1458,7 @@ class WebUIToolbarWebViewStabilityAboutBlankTest
           /*disabled_features=*/
           // TODO(crbug.com/452061489): Fix tests that fail when the WebUI
           // Omnibox is enabled and then remove these two Features.
-          {omnibox::internal::kWebUIOmniboxPopup,
-           omnibox::internal::kWebUIOmniboxAimPopup});
+          {omnibox::internal::kWebUIOmniboxPopup});
     } else {
       param_feature_list_.InitWithFeatures(
           /*enabled_features=*/{},
@@ -1486,8 +1466,7 @@ class WebUIToolbarWebViewStabilityAboutBlankTest
           // TODO(crbug.com/452061489): Fix tests that fail when the WebUI
           // Omnibox is enabled and then remove the two omnibox Features below.
           {features::kDebugTopChromeWebUI,
-           omnibox::internal::kWebUIOmniboxPopup,
-           omnibox::internal::kWebUIOmniboxAimPopup});
+           omnibox::internal::kWebUIOmniboxPopup});
     }
   }
 
@@ -2642,10 +2621,6 @@ IN_PROC_BROWSER_TEST_F(WebUIAppMenuBrowserTest, CheckAppMenuFocusSync) {
       base::test::RunUntil([&]() { return !app_menu_control->HasFocus(); }));
 }
 
-// WebUIAppMenuButtonStateTest is disabled on ChromeOS because update and global
-// error badging on the app menu icon is not supported on that platform (they
-// are instead handled by the system tray).
-#if !BUILDFLAG(IS_CHROMEOS)
 class MockGlobalError : public GlobalError {
  public:
   explicit MockGlobalError(GlobalError::Severity severity)
@@ -2842,7 +2817,6 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<AppMenuStateTestParam>& info) {
       return info.param.test_name;
     });
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 class WebUIAvatarButtonBrowserTest : public WebUIToolbarWebViewBrowserTest {
  public:
@@ -3412,7 +3386,7 @@ IN_PROC_BROWSER_TEST_F(WebUIReloadButtonBrowserTest, FrameCacheUsage) {
 #define MAYBE_EndToEndTabSwitchMitigation EndToEndTabSwitchMitigation
 #endif
 IN_PROC_BROWSER_TEST_F(WebUIReloadButtonBrowserTest,
-                       EndToEndTabSwitchMitigation) {
+                       MAYBE_EndToEndTabSwitchMitigation) {
   // Set max saved frames to 2 (1 for the active tab + 1 for 1 background tab).
   content::SetMaxUnlockedCompositorFramesForTesting(2);
 
@@ -3680,11 +3654,7 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewSplitTabsBrowserTest,
 }
 
 // TODO(crbug.com/524808223): Re-enable this test.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_VerifySplitTabLocations DISABLED_VerifySplitTabLocations
-#else
 #define MAYBE_VerifySplitTabLocations VerifySplitTabLocations
-#endif
 IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewSplitTabsBrowserTest,
                        MAYBE_VerifySplitTabLocations) {
   WebUIToolbarWebView* webui_toolbar_view = GetWebUIToolbarWebView(browser());
@@ -3821,17 +3791,8 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewBrowserTest,
   SimulateUriListDropOnToolbar(web_contents,
                                "javascript:void(document.title='PWNED')");
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS, unsafe schemes dropped on toolbar are redirected to
-  // about:blank#blocked.
-  content::TestNavigationObserver navigation_observer(active_contents);
-  navigation_observer.Wait();
-  EXPECT_EQ(active_contents->GetLastCommittedURL(),
-            GURL("about:blank#blocked"));
-#else
   // Wait to see if any navigation starts (it should not).
   counter.WaitForNoNavigations();
-#endif
 
   // Verify that the title remained empty (javascript was not executed).
   EXPECT_EQ("",
@@ -3863,17 +3824,8 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewBrowserTest,
   SimulateUriListDropOnToolbar(
       web_contents, "javascript:javascript:void(document.title='PWNED')");
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS, unsafe schemes dropped on toolbar are redirected to
-  // about:blank#blocked.
-  content::TestNavigationObserver navigation_observer(active_contents);
-  navigation_observer.Wait();
-  EXPECT_EQ(active_contents->GetLastCommittedURL(),
-            GURL("about:blank#blocked"));
-#else
   // Wait to see if any navigation starts (it should not).
   counter.WaitForNoNavigations();
-#endif
 
   // Verify that the title remained empty (javascript was not executed).
   EXPECT_EQ("",
@@ -3995,8 +3947,9 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewBrowserTest,
                            ->GetLastCommittedURL();
 
   EXPECT_TRUE(committed_url.SchemeIs(url::kHttpsScheme));
-  EXPECT_EQ("www.google.com", committed_url.host());
-  EXPECT_EQ("/search", committed_url.path());
+  // Phantom searches with DuckDuckGo by default.
+  EXPECT_EQ("duckduckgo.com", committed_url.host());
+  EXPECT_EQ("/", committed_url.path());
   // The query should contain "q=hello+world" (spaces are URL-encoded as + or
   // %20).
   EXPECT_TRUE(
@@ -5304,6 +5257,11 @@ class WebUIToolbarWebViewContentSettingsBrowserTest
     WebUIToolbarWebViewBrowserTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
     ASSERT_TRUE(embedded_test_server()->Start());
+    // These tests expect the upstream cookie controls mode; Phantom blocks
+    // third-party cookies by default.
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kCookieControlsMode,
+        static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
   }
 
  protected:
@@ -5391,16 +5349,16 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewContentSettingsBrowserTest,
   content::WebContents* active_contents =
       browser()->tab_strip_model()->GetActiveWebContents();
 
-  // Block ads, which has explanatory text.
-  TriggerContentBlocked(active_contents, ContentSettingsType::ADS);
+  // Block popups, which has explanatory text.
+  TriggerContentBlocked(active_contents, ContentSettingsType::POPUPS);
 
-  auto type = toolbar_ui_api::mojom::ContentSettingImageType::kAds;
+  auto type = toolbar_ui_api::mojom::ContentSettingImageType::kPopups;
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return IsIconVisible(web_ui_contents, type); }));
 
   // Verify state property has correct explanatory text.
   std::string expected_text =
-      l10n_util::GetStringUTF8(IDS_BLOCKED_ADS_PROMPT_TITLE);
+      l10n_util::GetStringUTF8(IDS_BLOCKED_POPUPS_EXPLANATORY_TEXT);
 
   ASSERT_TRUE(base::test::RunUntil([&web_ui_contents, &expected_text, type] {
     return content::EvalJs(web_ui_contents,
@@ -5634,12 +5592,7 @@ IN_PROC_BROWSER_TEST_P(WebUIToolbarWebViewPermissionBrowserTest,
   EXPECT_FALSE(test_api.manager()->IsRequestInProgress());
 }
 
-// TODO(crbug.com/532463469): Flaky on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_LocationIconSuppressionE2E DISABLED_LocationIconSuppressionE2E
-#else
 #define MAYBE_LocationIconSuppressionE2E LocationIconSuppressionE2E
-#endif
 IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewPermissionBrowserTest,
                        MAYBE_LocationIconSuppressionE2E) {
   WebUIToolbarWebView* webui_toolbar_view = GetWebUIToolbarWebView(browser());
@@ -5751,8 +5704,8 @@ class WebUIToolbarSynchronousStartupBrowserTest
 // `true` directly upon cold window display confirms that the initial window
 // dependencies accurately hydrated synchronous startup data during early
 // `BrowserView::Init()` sequences.
-// TODO(crbug.com/540971327): Test is flaky on Linux and ChromeOS.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// TODO(crbug.com/540971327): Test is flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_ColdWindowLaunch DISABLED_ColdWindowLaunch
 #else
 #define MAYBE_ColdWindowLaunch ColdWindowLaunch

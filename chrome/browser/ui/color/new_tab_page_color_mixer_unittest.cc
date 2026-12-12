@@ -37,14 +37,6 @@ TEST(NewTabPageColorMixer, LightAndDarkThemeColors) {
     EXPECT_EQ(provider.GetColor(kColorNewTabPageBackground), toolbar_color);
     EXPECT_EQ(provider.GetColor(kColorNewTabPageButtonBackground),
               toolbar_color);
-
-    if (toolbar_color == SK_ColorWHITE) {
-      EXPECT_EQ(provider.GetColor(kColorNewTabPageModuleBackground),
-                gfx::kGoogleGrey100);
-    } else {
-      EXPECT_EQ(provider.GetColor(kColorNewTabPageModuleBackground),
-                gfx::kGoogleGrey800);
-    }
   }
 }
 
@@ -84,7 +76,6 @@ TEST(NewTabPageColorMixer, DefaultColorComprehensiveThemeColor) {
             kSampleToolbarColor);
   EXPECT_EQ(provider.GetColor(kColorNewTabPageButtonForeground),
             gfx::kGoogleBlue600);
-  EXPECT_EQ(provider.GetColor(kColorNewTabPageLink), gfx::kGoogleBlue600);
   EXPECT_EQ(provider.GetColor(kColorNewTabPageMostVisitedTileBackground),
             gfx::kGoogleGrey100);
 }

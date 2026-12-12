@@ -30,7 +30,6 @@
 #include "components/autofill/core/common/autofill_constants.h"
 #include "components/os_crypt/async/browser/test_utils.h"
 #include "components/os_crypt/async/common/test_encryptor.h"
-#include "components/plus_addresses/core/browser/webdata/plus_address_table.h"
 #include "components/search_engines/keyword_table.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/signin/public/webdata/token_service_table.h"
@@ -98,7 +97,6 @@ class WebDatabaseMigrationTest : public testing::Test {
     autofill::PaymentsAutofillTable payments_autofill_table;
     autofill::ValuablesTable valuables_table;
     KeywordTable keyword_table;
-    plus_addresses::PlusAddressTable plus_address_table;
     TokenServiceTable token_service_table;
 
     WebDatabase db;
@@ -108,7 +106,6 @@ class WebDatabaseMigrationTest : public testing::Test {
     db.AddTable(&entity_table);
     db.AddTable(&payments_autofill_table);
     db.AddTable(&keyword_table);
-    db.AddTable(&plus_address_table);
     db.AddTable(&token_service_table);
     db.AddTable(&valuables_table);
 
@@ -1246,75 +1243,6 @@ TEST_F(WebDatabaseMigrationTest, MigrateVersion124ToCurrent) {
   }
 }
 
-TEST_F(WebDatabaseMigrationTest, MigrateVersion125ToCurrent) {
-  ASSERT_NO_FATAL_FAILURE(LoadDatabase(FILE_PATH_LITERAL("version_125.sql")));
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(125, VersionFromConnection(&connection));
-    EXPECT_FALSE(connection.DoesTableExist("plus_addresses"));
-  }
-  DoMigration();
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(WebDatabase::kCurrentVersionNumber,
-              VersionFromConnection(&connection));
-    EXPECT_TRUE(connection.DoesTableExist("plus_addresses"));
-  }
-}
-
-TEST_F(WebDatabaseMigrationTest, MigrateVersion126ToCurrent) {
-  ASSERT_NO_FATAL_FAILURE(LoadDatabase(FILE_PATH_LITERAL("version_126.sql")));
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(126, VersionFromConnection(&connection));
-    EXPECT_FALSE(connection.DoesColumnExist("plus_addresses", "profile_id"));
-    EXPECT_FALSE(
-        connection.DoesTableExist("plus_address_sync_model_type_state"));
-    EXPECT_FALSE(
-        connection.DoesTableExist("plus_address_sync_entity_metadata"));
-  }
-  DoMigration();
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(WebDatabase::kCurrentVersionNumber,
-              VersionFromConnection(&connection));
-    EXPECT_TRUE(connection.DoesColumnExist("plus_addresses", "profile_id"));
-    EXPECT_TRUE(
-        connection.DoesTableExist("plus_address_sync_model_type_state"));
-    EXPECT_TRUE(connection.DoesTableExist("plus_address_sync_entity_metadata"));
-  }
-}
-
-// Expect that version 128 altered the type plus_addresses' primary key column
-// from INTEGER to VARCHAR.
-TEST_F(WebDatabaseMigrationTest, MigrateVersion127ToCurrent) {
-  ASSERT_NO_FATAL_FAILURE(LoadDatabase(FILE_PATH_LITERAL("version_127.sql")));
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(127, VersionFromConnection(&connection));
-    EXPECT_NE(
-        connection.GetSchema().find(
-            "CREATE TABLE plus_addresses (profile_id INTEGER PRIMARY KEY"),
-        std::string::npos);
-  }
-  DoMigration();
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(WebDatabase::kCurrentVersionNumber,
-              VersionFromConnection(&connection));
-    EXPECT_NE(
-        connection.GetSchema().find(
-            "CREATE TABLE plus_addresses (profile_id VARCHAR PRIMARY KEY"),
-        std::string::npos);
-  }
-}
-
 TEST_F(WebDatabaseMigrationTest, MigrateVersion128ToCurrent) {
   ASSERT_NO_FATAL_FAILURE(LoadDatabase(FILE_PATH_LITERAL("version_128.sql")));
   {
@@ -1517,99 +1445,6 @@ TEST_F(WebDatabaseMigrationTest, MigrateVersion135ToCurrent) {
   }
 }
 
-#if BUILDFLAG(IS_WIN)
-class WebDatabaseMigrationTestEncryption
-    : public WebDatabaseMigrationTest,
-      public ::testing::WithParamInterface<bool> {
- protected:
-  auto& IsEncryptionAvailable() { return GetParam(); }
-};
-
-// Tests addition of the url_hash column to the keywords table.
-TEST_P(WebDatabaseMigrationTestEncryption, MigrateVersion136ToCurrent) {
-  encryptor_->set_encryption_available_for_testing(IsEncryptionAvailable());
-  encryptor_->set_decryption_available_for_testing(IsEncryptionAvailable());
-
-  ASSERT_NO_FATAL_FAILURE(LoadDatabase(FILE_PATH_LITERAL("version_136.sql")));
-  const char kTestUrl[] = "chrome://test/?q={searchTerms}";
-  const std::string_view kTestKeyword = "@testing";
-  const TemplateURLID kTestId = 1;
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(136, VersionFromConnection(&connection));
-    EXPECT_FALSE(connection.DoesColumnExist("keywords", "url_hash"));
-
-    // Insert a keyword to test that it is migrated correctly.
-    ASSERT_TRUE(connection.ExecuteScriptForTesting(base::StrCat(
-        {"INSERT INTO keywords VALUES(", base::NumberToString(kTestId),
-         ",'Test','", kTestKeyword, "','','", kTestUrl,
-         "',1,'',0,0,'','',0,0,0,'','[]','','','','','',0,0,1,2,0,0);"})));
-  }
-  DoMigration();
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(WebDatabase::kCurrentVersionNumber,
-              VersionFromConnection(&connection));
-    EXPECT_TRUE(connection.DoesColumnExist("keywords", "url_hash"));
-    sql::Statement stmt(
-        connection.GetUniqueStatement("SELECT url_hash FROM keywords"));
-    EXPECT_TRUE(stmt.Step());
-    const auto type = stmt.GetColumnType(0);
-    if (!IsEncryptionAvailable()) {
-      EXPECT_EQ(type, sql::ColumnType::kNull);
-      return;
-    }
-
-    EXPECT_EQ(type, sql::ColumnType::kBlob);
-    const auto encrypted_hash = stmt.ColumnBlob(0);
-    const auto hash = encryptor_->DecryptData(encrypted_hash);
-    EXPECT_TRUE(hash.has_value());
-    TemplateURLData data;
-    data.id = kTestId;
-    data.SetURL(kTestUrl);
-    data.SetKeyword(base::UTF8ToUTF16(kTestKeyword));
-    data.starter_pack_id = 2;
-    auto expected_hash = data.GenerateHash();
-    EXPECT_EQ(hash->size(), expected_hash.size());
-    EXPECT_TRUE(std::ranges::equal(
-        hash.value(), expected_hash,
-        [](char c, uint8_t b) { return static_cast<uint8_t>(c) == b; }));
-  }
-}
-
-INSTANTIATE_TEST_SUITE_P(/*empty*/,
-                         WebDatabaseMigrationTestEncryption,
-                         testing::Bool(),
-                         [](const auto& info) {
-                           return info.param ? "Encryption" : "NoEncryption";
-                         });
-
-// Tests migration of a keywords table with an empty url, which is invalid. The
-// entry should not be migrated, and the test should not crash. The dropping of
-// the invalid entry takes place upon the first GetKeywords call, and this is
-// tested elsewhere in KeywordTableTest.KeywordBadUrl. This test is only valid
-// on Windows because the bad url detection only happens if encrypted hashing is
-// enabled.
-TEST_F(WebDatabaseMigrationTest, MigrateVersion136ToCurrentBadUrl) {
-  ASSERT_NO_FATAL_FAILURE(LoadDatabase(FILE_PATH_LITERAL("version_136.sql")));
-  const TemplateURLID kTestId = 99;
-  {
-    sql::Database connection(sql::test::kTestTag);
-    ASSERT_TRUE(connection.Open(GetDatabasePath()));
-    EXPECT_EQ(136, VersionFromConnection(&connection));
-    EXPECT_FALSE(connection.DoesColumnExist("keywords", "url_hash"));
-
-    // Insert a keyword to test that it is migrated correctly.
-    ASSERT_TRUE(connection.ExecuteScriptForTesting(base::StrCat(
-        {"INSERT INTO keywords VALUES(", base::NumberToString(kTestId),
-         ",'Test','@test','','", /*url=*/"",
-         "',1,'',0,0,'','',0,0,0,'','[]','','','','','',0,0,1,2,0,0);"})));
-  }
-  DoMigration();
-}
-#else
 // On non-Windows the 136 to 137 migration does nothing except update add the
 // `url_hash` column and update the database version.
 TEST_F(WebDatabaseMigrationTest, MigrateVersion136ToCurrent) {
@@ -1629,7 +1464,6 @@ TEST_F(WebDatabaseMigrationTest, MigrateVersion136ToCurrent) {
     EXPECT_TRUE(connection.DoesColumnExist("keywords", "url_hash"));
   }
 }
-#endif  // BUILDFLAG(IS_WIN)
 
 TEST_F(WebDatabaseMigrationTest, MigrateVersion137ToCurrent) {
   ASSERT_NO_FATAL_FAILURE(LoadDatabase(FILE_PATH_LITERAL("version_137.sql")));

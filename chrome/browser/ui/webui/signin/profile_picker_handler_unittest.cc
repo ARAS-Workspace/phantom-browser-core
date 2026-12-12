@@ -27,7 +27,6 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
-#include "components/supervised_user/core/common/pref_names.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
@@ -67,15 +66,13 @@ void VerifyProfileEntry(const base::DictValue& dict,
 
 class ProfilePickerHandlerTest : public testing::Test {
  public:
-  explicit ProfilePickerHandlerTest(bool is_glic_version = false)
-      : is_glic_version_(is_glic_version),
-        profile_manager_(TestingBrowserProcess::GetGlobal()) {
-  }
+  ProfilePickerHandlerTest()
+      : profile_manager_(TestingBrowserProcess::GetGlobal()) {}
 
   void SetUp() override {
     ASSERT_TRUE(profile_manager_.SetUp());
 
-    handler_ = std::make_unique<ProfilePickerHandler>(is_glic_version_);
+    handler_ = std::make_unique<ProfilePickerHandler>();
     web_ui_profile_ = GetWebUIProfile();
     web_ui_.set_web_contents(
         web_contents_factory_.CreateWebContents(web_ui_profile_));
@@ -103,15 +100,13 @@ class ProfilePickerHandlerTest : public testing::Test {
   }
 
   void VerifyIfGuestModeUpdateWasCalled(bool expected_guest_mode) {
-    auto it = std::ranges::find_if(web_ui()->call_data(), [](auto& data_ptr) {
-      return data_ptr->function_name() == "cr.webUIListenerCallback" &&
-             data_ptr->arg1()->GetString() == "guest-mode-availability-updated";
-    });
-
     std::optional<bool> guest_mode_update_value;
-    if (it != web_ui()->call_data().end()) {
-      CHECK(it->get()->arg2()->is_bool());
-      guest_mode_update_value = it->get()->arg2()->GetBool();
+    for (const auto& data_ptr : web_ui()->call_data()) {
+      if (data_ptr->function_name() == "cr.webUIListenerCallback" &&
+          data_ptr->arg1()->GetString() == "guest-mode-availability-updated") {
+        CHECK(data_ptr->arg2()->is_bool());
+        guest_mode_update_value = data_ptr->arg2()->GetBool();
+      }
     }
 
     EXPECT_EQ(guest_mode_update_value, expected_guest_mode);
@@ -155,8 +150,6 @@ class ProfilePickerHandlerTest : public testing::Test {
   ProfilePickerHandler* handler() { return handler_.get(); }
 
  private:
-  const bool is_glic_version_;
-
   content::BrowserTaskEnvironment task_environment_;
   TestingProfileManager profile_manager_;
   content::TestWebContentsFactory web_contents_factory_;
@@ -356,9 +349,7 @@ TEST_F(SupervisedProfilePickerHandlerTest,
   web_ui()->ClearTrackedCalls();
 
   // Make Profile B supervised.
-  profile_b_ptr->AsTestingProfile()->SetIsSupervisedProfile();
-  profile_b->SetSupervisedUserId(
-      profile_b_ptr->GetPrefs()->GetString(prefs::kSupervisedUserId));
+  profile_b->SetSupervisedUserId("ChildAccountSUID");
 
   // Guest mode should be set to disabled.
   VerifyIfGuestModeUpdateWasCalled(/*expected_guest_mode=*/false);
@@ -378,7 +369,6 @@ TEST_F(SupervisedProfilePickerHandlerTest,
   web_ui()->ClearTrackedCalls();
 
   // Remove supervision from the profile.
-  profile_ptr->AsTestingProfile()->SetIsSupervisedProfile(false);
   profile->SetSupervisedUserId("");
 
   // An update of of the profile was triggered.
@@ -433,22 +423,4 @@ TEST_F(ProfilePickerHandlerTest, UpdateProfileOrder) {
         entries_to_names(storage->GetAllProfilesAttributesSortedForDisplay()),
         expected_profile_order_names);
   }
-}
-
-class ProfilePickerHandlerGlicVersionTest : public ProfilePickerHandlerTest {
- public:
-  ProfilePickerHandlerGlicVersionTest()
-      : ProfilePickerHandlerTest(/*is_glic_version=*/true) {}
-};
-
-TEST_F(ProfilePickerHandlerGlicVersionTest, FilteringProfileEntries) {
-  ProfileAttributesEntry* eligible_1 = CreateTestingProfile("E1");
-  eligible_1->SetIsGlicEligible(true);
-  ProfileAttributesEntry* eligible_2 = CreateTestingProfile("E2");
-  eligible_2->SetIsGlicEligible(true);
-
-  ProfileAttributesEntry* ineligible_1 = CreateTestingProfile("I1");
-  ineligible_1->SetIsGlicEligible(false);
-
-  InitializeMainViewAndVerifyProfileList({eligible_1, eligible_2});
 }

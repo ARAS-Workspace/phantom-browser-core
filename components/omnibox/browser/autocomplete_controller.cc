@@ -14,7 +14,6 @@
 #include <memory>
 #include <numeric>
 #include <optional>
-#include <queue>
 #include <set>
 #include <string>
 #include <tuple>
@@ -38,37 +37,26 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
-#include "base/timer/elapsed_timer.h"
 #include "base/trace_event/memory_dump_manager.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
-#include "components/history_embeddings/core/history_embeddings_features.h"
-#include "components/lens/lens_features.h"
-#include "components/omnibox/browser/actions/contextual_search_action.h"
 #include "components/omnibox/browser/actions/omnibox_action_in_suggest.h"
 #include "components/omnibox/browser/actions/omnibox_pedal_provider.h"
-#include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/omnibox/browser/autocomplete_enums.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
-#include "components/omnibox/browser/autocomplete_scoring_signals_annotator.h"
 #include "components/omnibox/browser/bookmark_provider.h"
-#include "components/omnibox/browser/bookmark_scoring_signals_annotator.h"
 #include "components/omnibox/browser/builtin_provider.h"
 #include "components/omnibox/browser/calculator_provider.h"
 #include "components/omnibox/browser/clipboard_provider.h"
-#include "components/omnibox/browser/contextual_search_provider.h"
 #include "components/omnibox/browser/cross_device_tab_provider.h"
-#include "components/omnibox/browser/document_provider.h"
 #include "components/omnibox/browser/enterprise_search_aggregator_provider.h"
 #include "components/omnibox/browser/featured_search_provider.h"
-#include "components/omnibox/browser/history_embeddings_provider.h"
 #include "components/omnibox/browser/history_fuzzy_provider.h"
 #include "components/omnibox/browser/history_quick_provider.h"
-#include "components/omnibox/browser/history_scoring_signals_annotator.h"
 #include "components/omnibox/browser/history_url_provider.h"
 #include "components/omnibox/browser/keyword_provider.h"
 #include "components/omnibox/browser/local_history_zero_suggest_provider.h"
@@ -76,16 +64,12 @@
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/omnibox_log.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
-#include "components/omnibox/browser/on_device_head_provider.h"
 #include "components/omnibox/browser/open_tab_provider.h"
 #include "components/omnibox/browser/page_classification_functions.h"
-#include "components/omnibox/browser/recently_closed_tabs_provider.h"
 #include "components/omnibox/browser/search_provider.h"
-#include "components/omnibox/browser/search_scoring_signals_annotator.h"
 #include "components/omnibox/browser/shortcuts_provider.h"
 #include "components/omnibox/browser/tab_group_provider.h"
 #include "components/omnibox/browser/unscoped_extension_provider.h"
-#include "components/omnibox/browser/url_scoring_signals_annotator.h"
 #include "components/omnibox/browser/voice_suggest_provider.h"
 #include "components/omnibox/browser/zero_suggest_provider.h"
 #include "components/omnibox/browser/zero_suggest_verbatim_match_provider.h"
@@ -101,7 +85,6 @@
 #include "net/base/url_util.h"
 #include "net/http/http_util.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
-#include "third_party/metrics_proto/omnibox_scoring_signals.pb.h"
 #include "third_party/omnibox_proto/chrome_searchbox_stats.pb.h"
 #include "third_party/omnibox_proto/types.pb.h"
 #include "ui/base/device_form_factor.h"
@@ -109,135 +92,12 @@
 #include "url/url_canon.h"
 #include "url/url_util.h"
 
-#if !BUILDFLAG(IS_IOS)
-#include "components/history_clusters/core/config.h"  // nogncheck
-#include "components/omnibox/browser/actions/history_clusters_action.h"
 #include "components/omnibox/browser/geolocation_header_service.h"
-#include "components/omnibox/browser/history_cluster_provider.h"
 #include "components/open_from_clipboard/clipboard_recent_content_generic.h"
-#endif
-
-#include "components/omnibox/browser/autocomplete_scoring_model_service.h"
 
 namespace {
 
-using ScoringSignals = ::metrics::OmniboxScoringSignals;
-using ProviderType = AutocompleteProvider::Type;
 using OEP = metrics::OmniboxEventProto;
-
-constexpr bool kIsDesktop =
-    !(BUILDFLAG(IS_IOS) ||
-      (BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID)));
-constexpr bool is_android = !!BUILDFLAG(IS_ANDROID);
-
-void RecordMlScoreCoverage(size_t matches_with_non_null_scores,
-                           size_t total_scored_matches) {
-  int percent_score_coverage =
-      matches_with_non_null_scores * 100 / total_scored_matches;
-  base::UmaHistogramPercentage(
-      "Omnibox.URLScoringModelExecuted.MLScoreCoverage",
-      percent_score_coverage);
-}
-
-// Records the coverage (i.e. null vs non-null values) for each of the
-// `scoring_signals` associated with matches generated by the given `provider`.
-void RecordScoringSignalCoverageForProvider(
-    const ScoringSignals& scoring_signals,
-    const AutocompleteProvider* provider) {
-  // Keep consistent:
-  // - omnibox_event.proto `ScoringSignals`
-  // - omnibox_scoring_signals.proto `OmniboxScoringSignals`
-  // - autocomplete_scoring_model_handler.cc
-  //   `AutocompleteScoringModelHandler::ExtractInputFromScoringSignals()`
-  // - autocomplete_match.cc `AutocompleteMatch::MergeScoringSignals()`
-  // - autocomplete_controller.cc `RecordScoringSignalCoverageForProvider()`
-  // - omnibox_metrics_provider.cc `GetScoringSignalsForLogging()`
-  // - omnibox.mojom `struct Signals`
-  // - omnibox_page_handler.cc
-  //   `TypeConverter<AutocompleteMatch::ScoringSignals, mojom::SignalsPtr>`
-  // - omnibox_page_handler.cc `TypeConverter<mojom::SignalsPtr,
-  //   AutocompleteMatch::ScoringSignals>`
-  // - omnibox_util.ts `signalNames`
-  // - omnibox/histograms.xml
-  //   `Omnibox.URLScoringModelExecuted.ScoringSignalCoverage`
-
-  if (!provider) {
-    return;
-  }
-
-  // Map from each scoring signal type to whether or not it has a non-null
-  // value.
-  std::vector<std::pair<std::string, bool>> scoring_signal_values{
-      {"typed_count", scoring_signals.has_typed_count()},
-      {"visit_count", scoring_signals.has_visit_count()},
-      {"elapsed_time_last_visit_secs",
-       scoring_signals.has_elapsed_time_last_visit_secs()},
-      {"shortcut_visit_count", scoring_signals.has_shortcut_visit_count()},
-      {"shortest_shortcut_len", scoring_signals.has_shortest_shortcut_len()},
-      {"elapsed_time_last_shortcut_visit_sec",
-       scoring_signals.has_elapsed_time_last_shortcut_visit_sec()},
-      {"is_host_only", scoring_signals.has_is_host_only()},
-      {"num_bookmarks_of_url", scoring_signals.has_num_bookmarks_of_url()},
-      {"first_bookmark_title_match_position",
-       scoring_signals.has_first_bookmark_title_match_position()},
-      {"total_bookmark_title_match_length",
-       scoring_signals.has_total_bookmark_title_match_length()},
-      {"num_input_terms_matched_by_bookmark_title",
-       scoring_signals.has_num_input_terms_matched_by_bookmark_title()},
-      {"first_url_match_position",
-       scoring_signals.has_first_url_match_position()},
-      {"total_url_match_length", scoring_signals.has_total_url_match_length()},
-      {"host_match_at_word_boundary",
-       scoring_signals.has_host_match_at_word_boundary()},
-      {"total_host_match_length",
-       scoring_signals.has_total_host_match_length()},
-      {"total_path_match_length",
-       scoring_signals.has_total_path_match_length()},
-      {"total_query_or_ref_match_length",
-       scoring_signals.has_total_query_or_ref_match_length()},
-      {"total_title_match_length",
-       scoring_signals.has_total_title_match_length()},
-      {"has_non_scheme_www_match",
-       scoring_signals.has_has_non_scheme_www_match()},
-      {"num_input_terms_matched_by_title",
-       scoring_signals.has_num_input_terms_matched_by_title()},
-      {"num_input_terms_matched_by_url",
-       scoring_signals.has_num_input_terms_matched_by_url()},
-      {"length_of_url", scoring_signals.has_length_of_url()},
-      {"site_engagement", scoring_signals.has_site_engagement()},
-      {"allowed_to_be_default_match",
-       scoring_signals.has_allowed_to_be_default_match()},
-      {"search_suggest_relevance",
-       scoring_signals.has_search_suggest_relevance()},
-      {"is_search_suggest_entity",
-       scoring_signals.has_is_search_suggest_entity()},
-      {"is_verbatim", scoring_signals.has_is_verbatim()},
-      {"is_navsuggest", scoring_signals.has_is_navsuggest()},
-      {"is_search_suggest_tail", scoring_signals.has_is_search_suggest_tail()},
-      {"is_answer_suggest", scoring_signals.has_is_answer_suggest()},
-      {"is_calculator_suggest", scoring_signals.has_is_calculator_suggest()},
-  };
-
-  const std::string provider_type = provider->GetName();
-
-  for (const auto& pair : scoring_signal_values) {
-    base::UmaHistogramBoolean(
-        "Omnibox.URLScoringModelExecuted.ScoringSignalCoverage." +
-            provider_type + "." + pair.first,
-        pair.second);
-  }
-}
-
-void RecordMlScoringElapsedTime(base::TimeDelta elapsed) {
-  UMA_HISTOGRAM_CUSTOM_MICROSECONDS_TIMES(
-      "Omnibox.URLScoringModelExecuted.ElapsedTime", elapsed,
-      base::Microseconds(1), base::Milliseconds(3), 100);
-}
-
-void RecordTotalMatchesScored(size_t num_scored) {
-  base::UmaHistogramCounts1000("Omnibox.URLScoringModelExecuted.Matches",
-                               num_scored);
-}
 
 // Appends available autocompletion of the given type, subtype, and number to
 // the existing available autocompletions string, encoding according to the
@@ -521,25 +381,6 @@ void AutocompleteController::ExtendMatchSubtypes(
   }
 }
 
-// static
-int AutocompleteController::ApplyPiecewiseScoringTransform(
-    double ml_score,
-    std::vector<std::pair<double, int>> break_points) {
-  // Start and end points for the line segment whose domain contains `ml_score`.
-  std::pair<double, int> start;
-  std::pair<double, int> end;
-  for (size_t i = 0; i < break_points.size() - 1; i++) {
-    start = break_points[i];
-    end = break_points[i + 1];
-    if (ml_score <= end.first) {
-      double m = (end.second - start.second) / (end.first - start.first);
-      double b = end.second - m * end.first;
-      return m * ml_score + b;
-    }
-  }
-  return 0;
-}
-
 AutocompleteController::AutocompleteController(
     std::unique_ptr<AutocompleteProviderClient> provider_client,
     const AutocompleteControllerConfig& config)
@@ -556,44 +397,6 @@ AutocompleteController::AutocompleteController(
   // for the other sync providers to complete.
   InitializeAsyncProviders(config_.provider_types);
   InitializeSyncProviders(config_.provider_types);
-
-  // Ideally, we'd check `IsApplicationLocaleSupportedByJourneys()` when
-  // constructing `provider_types`. But that's usually constructed in
-  // `AutocompleteClassifier::DefaultOmniboxProviders` which can't depend on the
-  // browser dir to detect locale. The alternative of piping in the locale from
-  // each call site seems too intrusive for a temporary condition (some call
-  // sites are also in the components dir). All callers of
-  // `DefaultOmniboxProviders` only use it to then construct
-  // `AutocompleteController`, so placing the check here instead has no behavior
-  // change.
-  // TODO(manukh): Move this to `InitializeAsyncProviders()`.
-#if !BUILDFLAG(IS_IOS)
-  // HistoryClusters is not enabled on iOS.
-  if (config_.provider_types &
-          AutocompleteProvider::TYPE_HISTORY_CLUSTER_PROVIDER &&
-      history_clusters::IsApplicationLocaleSupportedByJourneys(
-          provider_client_->GetApplicationLocale()) &&
-      search_provider_ && history_url_provider_ && history_quick_provider_) {
-    providers_.push_back(base::MakeRefCounted<HistoryClusterProvider>(
-        provider_client_.get(), this, search_provider_, history_url_provider_,
-        history_quick_provider_));
-  }
-#endif
-
-  // Create URL scoring signal annotators.
-  if (OmniboxFieldTrial::IsPopulatingUrlScoringSignalsEnabled() &&
-      OmniboxFieldTrial::AreScoringSignalsAnnotatorsEnabled()) {
-    url_scoring_signals_annotators_.push_back(
-        std::make_unique<HistoryScoringSignalsAnnotator>(
-            provider_client_.get()));
-    url_scoring_signals_annotators_.push_back(
-        std::make_unique<BookmarkScoringSignalsAnnotator>(
-            provider_client_.get()));
-    url_scoring_signals_annotators_.push_back(
-        std::make_unique<UrlScoringSignalsAnnotator>());
-    url_scoring_signals_annotators_.push_back(
-        std::make_unique<SearchScoringSignalsAnnotator>());
-  }
 
   base::trace_event::MemoryDumpManager::GetInstance()->RegisterDumpProvider(
       this, "AutocompleteController",
@@ -879,15 +682,12 @@ void AutocompleteController::OnProviderUpdate(
   }
 
   // Allow some providers to trigger updates after `stop_timer_` has fired.
-  // TODO(crbug.com/364303536) This is a temporary fix for allowing history
-  //   embedding answers to `UpdateResults()` after `stop_timer_` has fired.
   // TODO(crbug.com/408512535): This is a temporary fix for allowing the
   //   contextual search provider to `UpdateResults()` after `stop_timer_` has
   //   fired.
   bool allow_post_done_updates =
       provider &&
-      (provider->type() == AutocompleteProvider::TYPE_HISTORY_EMBEDDINGS ||
-       provider->type() == AutocompleteProvider::TYPE_UNSCOPED_EXTENSION ||
+      (provider->type() == AutocompleteProvider::TYPE_UNSCOPED_EXTENSION ||
        provider->type() == AutocompleteProvider::TYPE_CONTEXTUAL_SEARCH ||
        provider->type() ==
            AutocompleteProvider::TYPE_ENTERPRISE_SEARCH_AGGREGATOR);
@@ -950,13 +750,11 @@ void AutocompleteController::ResetSession() {
 
 void AutocompleteController::MaybeProcessInlineLocationSuggestionMatch(
     const AutocompleteMatch& match) {
-#if !BUILDFLAG(IS_IOS)
   if (auto* geolocation_header_service =
           provider_client_->GetGeolocationHeaderService()) {
     geolocation_header_service->MaybeRecordInlineLocationSuggestionClicked(
         match);
   }
-#endif
 
   if (match.subtypes.contains(omnibox::SUBTYPE_LOCATION_SUGGEST_TRIGGER) &&
       match.extra_headers.contains(kXGeoHeader)) {
@@ -1007,19 +805,6 @@ void AutocompleteController::UpdateSearchTermsArgsWithAdditionalSearchboxStats(
   // can stop logging this deprecated field.
   search_terms_args.searchbox_stats.set_experiment_stats(experiment_stats);
 
-#if BUILDFLAG(IS_IOS)
-  // Append the omnibox position when it's set to experiment_stats_v2.
-  if (steady_state_omnibox_position_ != OEP::UNKNOWN_POSITION) {
-    const auto omnibox_position_stat = GetOmniboxPositionExperimentStatsV2();
-    auto* reported_experiment_stats_v2 =
-        search_terms_args.searchbox_stats.add_experiment_stats_v2();
-    reported_experiment_stats_v2->set_type_int(
-        omnibox_position_stat.type_int());
-    reported_experiment_stats_v2->set_int_value(
-        omnibox_position_stat.int_value());
-  }
-#endif
-
   if (smart_compose_stats_.has_value()) {
     *search_terms_args.searchbox_stats.mutable_smart_compose_stats() =
         smart_compose_stats_.value();
@@ -1054,9 +839,6 @@ void AutocompleteController::SetMatchDestinationURL(
   if (url.is_valid()) {
     match->destination_url = std::move(url);
   }
-#if BUILDFLAG(IS_ANDROID)
-  match->UpdateJavaNavigationDetails();
-#endif
 }
 
 void AutocompleteController::GroupSuggestionsBySearchVsURL(size_t begin,
@@ -1088,25 +870,6 @@ std::u16string AutocompleteController::GetSuggestionGroupHeaderText(
     auto header_text =
         result().GetHeaderForSuggestionGroup(suggestion_group_id.value());
 
-    bool has_toolbelt_lens_action =
-        contextual_search_provider() &&
-        contextual_search_provider()->HasToolbeltLensAction();
-    const auto* client = autocomplete_provider_client();
-    bool has_lens_search_chip =
-        client->IsOmniboxNextLensSearchChipEnabled() &&
-        ContextualSearchProvider::LensEntrypointEligible(input_, client);
-
-    if (suggestion_group_id.value() == omnibox::GROUP_CONTEXTUAL_SEARCH &&
-        (has_toolbelt_lens_action || has_lens_search_chip)) {
-      if (base::FeatureList::IsEnabled(omnibox::kHideContextualGroupHeaders) ||
-          has_lens_search_chip) {
-        return u"";
-      }
-      return header_text.empty()
-                 ? l10n_util::GetStringUTF16(
-                       IDS_CONTEXTUAL_SEARCH_OPEN_LENS_ACTION_LABEL)
-                 : header_text;
-    }
     return force_hide_row_header ? u"" : header_text;
   }
   return u"";
@@ -1121,10 +884,6 @@ bool AutocompleteController::ShouldRunProvider(
   // If zero prefix suggest is disabled for the Lens contextual searchbox, only
   // run the typed search provider. Else, will use the IsLensSearchbox check
   // below.
-  if (input_.current_page_classification() == OEP::CONTEXTUAL_SEARCHBOX &&
-      !lens::features::ShowContextualSearchboxZeroPrefixSuggest()) {
-    return provider->type() == AutocompleteProvider::TYPE_SEARCH;
-  }
 
   // Only a subset of providers are run for the Lens searchboxes.
   if (omnibox::IsLensSearchbox(input_.current_page_classification())) {
@@ -1138,29 +897,10 @@ bool AutocompleteController::ShouldRunProvider(
            provider->type() == AutocompleteProvider::TYPE_VERBATIM_MATCH;
   }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // Should only be run for the composebox.
   if (provider->type() == AutocompleteProvider::TYPE_VERBATIM_MATCH) {
     return false;
   }
-#endif
-
-  // For contextual realbox queries, we only want to run a subset of providers
-  // to filter out irrelevant suggestions (like history suggestions).
-  if (input_.current_page_classification() == OEP::NTP_REALBOX &&
-      input_.lens_overlay_suggest_inputs().has_value()) {
-    return provider->type() == AutocompleteProvider::TYPE_ZERO_SUGGEST ||
-           provider->type() == AutocompleteProvider::TYPE_SEARCH;
-  }
-
-#if BUILDFLAG(IS_ANDROID)
-  if (omnibox::IsAndroidHubOrTabSearch(input_.current_page_classification())) {
-    return provider->type() == AutocompleteProvider::TYPE_SEARCH ||
-           provider->type() == AutocompleteProvider::TYPE_OPEN_TAB ||
-           provider->type() == AutocompleteProvider::TYPE_BOOKMARK ||
-           provider->type() == AutocompleteProvider::TYPE_HISTORY_QUICK;
-  }
-#endif
 
   // Always let the `ContextualSearchProvider` generate the toolbelt match,
   // even when in keyword modes. Note this comes after above checks
@@ -1206,10 +946,9 @@ bool AutocompleteController::ShouldRunProvider(
                   template_url_starter_pack_data::StarterPackId::kBookmarks);
 
         // @History starter pack scope - run the history providers & featured
-        // search for embeddings IPH suggestions.
+        // search.
         case AutocompleteProvider::TYPE_HISTORY_QUICK:
         case AutocompleteProvider::TYPE_HISTORY_URL:
-        case AutocompleteProvider::TYPE_HISTORY_EMBEDDINGS:
         case AutocompleteProvider::TYPE_FEATURED_SEARCH:
           return (keyword_turl->starter_pack_id() ==
                   template_url_starter_pack_data::StarterPackId::kHistory);
@@ -1276,10 +1015,6 @@ bool AutocompleteController::ShouldRunProvider(
 
     case AutocompleteProvider::TYPE_OPEN_TAB:
       return config_.unscoped_open_tab_suggestions;
-#if !BUILDFLAG(IS_IOS)
-    case AutocompleteProvider::TYPE_HISTORY_EMBEDDINGS:
-      return history_embeddings::GetFeatureParameters().omnibox_unscoped;
-#endif
     default:
       break;
   }
@@ -1331,45 +1066,23 @@ void AutocompleteController::InitializeAsyncProviders(int provider_types) {
     history_url_provider_ = history_url_provider.get();
     providers_.push_back(std::move(history_url_provider));
   }
-  if (provider_types & AutocompleteProvider::TYPE_DOCUMENT) {
-    document_provider_ = DocumentProvider::Create(provider_client_.get(), this);
-    providers_.push_back(document_provider_.get());
-  }
   if (provider_types &
       AutocompleteProvider::TYPE_ENTERPRISE_SEARCH_AGGREGATOR) {
     providers_.push_back(
         base::MakeRefCounted<EnterpriseSearchAggregatorProvider>(
             provider_client_.get(), this));
   }
-  if (provider_types & AutocompleteProvider::TYPE_ON_DEVICE_HEAD) {
-    on_device_head_provider_ =
-        OnDeviceHeadProvider::Create(provider_client_.get(), this);
-    providers_.push_back(on_device_head_provider_.get());
-  }
   if (provider_types & AutocompleteProvider::TYPE_CALCULATOR &&
       search_provider_) {
     providers_.push_back(base::MakeRefCounted<CalculatorProvider>(
         provider_client_.get(), this, search_provider_));
   }
-#if !BUILDFLAG(IS_IOS)
-  if (provider_types & AutocompleteProvider::TYPE_HISTORY_EMBEDDINGS) {
-    providers_.push_back(base::MakeRefCounted<HistoryEmbeddingsProvider>(
-        provider_client_.get(), this));
-  }
-#endif
   if (provider_types & AutocompleteProvider::TYPE_UNSCOPED_EXTENSION) {
     auto unscoped_extension_provider =
         base::MakeRefCounted<UnscopedExtensionProvider>(provider_client_.get(),
                                                         this);
     unscoped_extension_provider_ = unscoped_extension_provider.get();
     providers_.push_back(std::move(unscoped_extension_provider));
-  }
-  if (provider_types & AutocompleteProvider::TYPE_CONTEXTUAL_SEARCH) {
-    auto contextual_search_provider =
-        base::MakeRefCounted<ContextualSearchProvider>(provider_client_.get(),
-                                                       this);
-    contextual_search_provider_ = contextual_search_provider.get();
-    providers_.push_back(std::move(contextual_search_provider));
   }
 }
 
@@ -1420,7 +1133,6 @@ void AutocompleteController::InitializeSyncProviders(int provider_types) {
         provider_client_.get()));
   }
   if (provider_types & AutocompleteProvider::TYPE_CLIPBOARD) {
-#if !BUILDFLAG(IS_IOS)
     // On iOS, a global ClipboardRecentContent should've been created by now
     // (if enabled).  If none has been created (e.g., we're on a different
     // platform), use the generic implementation, which AutocompleteController
@@ -1431,7 +1143,6 @@ void AutocompleteController::InitializeSyncProviders(int provider_types) {
       ClipboardRecentContent::SetInstance(
           std::make_unique<ClipboardRecentContentGeneric>());
     }
-#endif
     // ClipboardRecentContent can be null in iOS tests.  For non-iOS, we
     // create a ClipboardRecentContent as above (for both Chrome and tests).
     if (ClipboardRecentContent::GetInstance()) {
@@ -1466,20 +1177,10 @@ void AutocompleteController::InitializeSyncProviders(int provider_types) {
     featured_search_provider_ = featured_search_provider.get();
     providers_.push_back(std::move(featured_search_provider));
   }
-  if (provider_types & AutocompleteProvider::TYPE_RECENTLY_CLOSED_TABS) {
-    providers_.push_back(base::MakeRefCounted<RecentlyClosedTabsProvider>(
-        provider_client_.get(), this));
-  }
   if (provider_types & AutocompleteProvider::TYPE_CROSS_DEVICE_TAB) {
     providers_.push_back(
         base::MakeRefCounted<CrossDeviceTabProvider>(provider_client_.get()));
   }
-#if BUILDFLAG(IS_ANDROID)
-  if (provider_types & AutocompleteProvider::TYPE_TAB_GROUP) {
-    providers_.push_back(
-        base::MakeRefCounted<TabGroupProvider>(provider_client_.get()));
-  }
-#endif
 }
 
 void AutocompleteController::UpdateResult(UpdateType update_type,
@@ -1555,17 +1256,10 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
   OldResult old_result(update_type, input_, &internal_result_);
   AggregateNewMatches();
 
-  MlRerank(old_result);
-
-  // If the entrypoints aren't visible, then Lens is active and contextual
-  // suggestions shouldn't be shown.
-  const bool is_lens_active =
-      !autocomplete_provider_client()->AreLensEntrypointsVisible();
+  const bool is_lens_active = false;
   const bool can_show_contextual_suggestions = CanShowContextualSuggestions(
       autocomplete_provider_client()->IsPagePaywalled());
-  const bool mia_enabled =
-      omnibox_feature_configs::MiaZPS::Get().enabled &&
-      AimEligibilityService::IsAimAllowedByPolicy(provider_client_->GetPrefs());
+  const bool mia_enabled = omnibox_feature_configs::MiaZPS::Get().enabled;
   const bool is_incognito = provider_client_->IsOffTheRecord();
 
   if (update_type == UpdateType::kSyncPass ||
@@ -1591,11 +1285,7 @@ void AutocompleteController::UpdateResult(UpdateType update_type,
 
   PostProcessMatches();
 
-  const bool is_lens_enabled = autocomplete_provider_client()->IsLensEnabled();
-
-  internal_result_.set_has_contextual_chips(
-      autocomplete_provider_client()->IsOmniboxNextAimPopupEnabled() &&
-      (is_lens_enabled || can_show_contextual_suggestions));
+  internal_result_.set_has_contextual_chips(false);
 
   bool default_match_changed = CheckWhetherDefaultMatchChanged(
       old_result.last_default_match,
@@ -1663,40 +1353,6 @@ void AutocompleteController::AggregateNewMatches() {
       !search_provider_->get_smart_compose_inline_hint().empty()) {
     internal_result_.set_smart_compose_inline_hint(
         search_provider_->get_smart_compose_inline_hint());
-  }
-}
-
-void AutocompleteController::MlRerank(OldResult& old_result) {
-  // Annotate the eligible matches in `internal_result_` with additional scoring
-  // signals. The additional signals in `internal_result_` will be lost when
-  // `UpdateResult()` is called again. Currently, `internal_result_` is updated
-  // in each `UpdateResult()` call.
-  if (OmniboxFieldTrial::IsPopulatingUrlScoringSignalsEnabled() &&
-      OmniboxFieldTrial::AreScoringSignalsAnnotatorsEnabled()) {
-    for (const auto& annotator : url_scoring_signals_annotators_) {
-      annotator->AnnotateResult(input_, &internal_result_);
-    }
-  }
-
-  if (internal_result_.empty()) {
-    return;
-  }
-  if (!OmniboxFieldTrial::IsMlUrlScoringEnabled()) {
-    return;
-  }
-  if (!provider_client_->GetAutocompleteScoringModelService()) {
-    return;
-  }
-  if (config_.disable_ml) {
-    return;
-  }
-
-  if (OmniboxFieldTrial::GetMLConfig().piecewise_mapped_search_blending) {
-    RunBatchUrlScoringModelPiecewiseMappedSearchBlending(old_result);
-  } else if (OmniboxFieldTrial::GetMLConfig().mapped_search_blending) {
-    RunBatchUrlScoringModelMappedSearchBlending(old_result);
-  } else {
-    RunBatchUrlScoringModel(old_result);
   }
 }
 
@@ -1787,17 +1443,10 @@ void AutocompleteController::AttachActions() {
     return;
   }
 
-#if !BUILDFLAG(IS_IOS)
   if (omnibox_feature_configs::ContextualSearch::Get()
           .contextual_zero_suggest_lens_fulfillment &&
       input_.IsZeroSuggest()) {
     internal_result_.AttachContextualSearchFulfillmentActionToMatches();
-
-    // This should intentionally override the fulfillment action if present.
-    if (omnibox_feature_configs::ContextualSearch::Get()
-            .suggestions_fulfilled_by_lens_supported) {
-      internal_result_.AttachContextualSearchOpenLensActionToMatches();
-    }
 
   } else if (input_.in_keyword_mode()) {
     AutocompleteInput keyword_input = input_;
@@ -1811,41 +1460,21 @@ void AutocompleteController::AttachActions() {
             template_url_starter_pack_data::StarterPackId::kPage) {
       internal_result_.AttachContextualSearchFulfillmentActionToMatches();
 
-      // This should intentionally override the fulfillment action if present.
-      if (omnibox_feature_configs::ContextualSearch::Get()
-              .suggestions_fulfilled_by_lens_supported) {
-        internal_result_.AttachContextualSearchOpenLensActionToMatches();
-      }
       return;
     }
   }
-#endif  // !BUILDFLAG(IS_IOS)
 
   // TabMatcher should run for ZPS for the Hub since open tab suggestions are
   // shown there.
   if (!input_.IsZeroSuggest() ||
       omnibox::IsAndroidHubOrTabSearch(input_.current_page_classification())) {
-    // Do not look for matching tabs on Android unless we collected all the
-    // suggestions. Tab matching is an expensive process with multiple JNI calls
-    // involved. Run it only when all the suggestions are collected.
-    bool perform_tab_match = is_android ? done() : true;
-    if (perform_tab_match) {
-      internal_result_.ConvertOpenTabMatches(provider_client_.get(), &input_);
-    }
+    internal_result_.ConvertOpenTabMatches(provider_client_.get(), &input_);
 
     internal_result_.AttachPedalsToMatches(input_, *provider_client_);
   }
 
   internal_result_.TrimOmniboxActions(input_.IsZeroSuggest());
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   internal_result_.SplitActionsToSuggestions();
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(omnibox::kOmniboxSiteSearch)) {
-    internal_result_.AttachSiteSearchActionToMatches(template_url_service_);
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void AutocompleteController::UpdateAssociatedKeywords(
@@ -1954,23 +1583,12 @@ void AutocompleteController::UpdateKeywordDescriptions(
     return;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // Do not include search engine name for the DSE.
-  auto* default_engine = template_url_service_->GetDefaultSearchProvider();
-#endif
-
   std::u16string last_keyword;
   for (auto i(result->begin()); i != result->end(); ++i) {
     if (AutocompleteMatch::IsSearchType(i->type)) {
       if (i->HasCustomDescription() || IsUnscopedExtensionMatch(*i)) {
         continue;
       }
-
-#if BUILDFLAG(IS_ANDROID)
-      if (default_engine && i->keyword == default_engine->keyword()) {
-        continue;
-      }
-#endif
 
       i->description.clear();
       i->description_class.clear();
@@ -2210,19 +1828,6 @@ void AutocompleteController::UpdateSearchboxStats(AutocompleteResult* result) {
       }
     }
 
-    // If the match's takeover action is contextual search fulfillment, update
-    // it's destination url with the updated search_terms_args.
-    if (match->takeover_action) {
-      auto* contextual_takover_action =
-          ContextualSearchFulfillmentAction::FromAction(
-              match->takeover_action.get());
-      if (contextual_takover_action) {
-        contextual_takover_action->set_fulfillment_url(
-            ComputeURLFromSearchTermsArgs(
-                match->GetTemplateURL(template_url_service_),
-                *match->search_terms_args));
-      }
-    }
   }
 }
 
@@ -2390,13 +1995,6 @@ size_t AutocompleteController::InjectAdHocMatch(AutocompleteMatch match) {
   return index;
 }
 
-#if BUILDFLAG(IS_IOS)
-void AutocompleteController::SetSteadyStateOmniboxPosition(
-    OEP::OmniboxPosition position) {
-  steady_state_omnibox_position_ = position;
-}
-#endif
-
 const omnibox::metrics::ChromeSearchboxStats::ExperimentStatsV2
 AutocompleteController::GetOmniboxPositionExperimentStatsV2() const {
   // Field number of the omnibox position in
@@ -2419,410 +2017,6 @@ AutocompleteController::GetOmniboxPositionExperimentStatsV2() const {
       break;
   }
   return experiment_stats_v2;
-}
-
-void AutocompleteController::RunBatchUrlScoringModel(OldResult& old_result) {
-  TRACE_EVENT0("omnibox", "AutocompleteController::RunBatchUrlScoringModel");
-
-  // Dedupe matches; otherwise, e.g., duplicate bookmark and history matches
-  // would be scored independently with their partial signals.
-  internal_result_.DeduplicateMatches(input_, template_url_service_);
-
-  size_t eligible_matches_count = std::ranges::count_if(
-      internal_result_.matches_,
-      [](const auto& match) { return match.IsMlScoringEligible(); });
-
-  if (eligible_matches_count == 0) {
-    return;
-  }
-
-  // Run the model for the eligible matches. Keep a reference to those matches
-  // to later redistribute their relevance scores based on the model output.
-  std::vector<const ScoringSignals*> batch_scoring_signals;
-  batch_scoring_signals.reserve(eligible_matches_count);
-  std::vector<ACMatches::iterator> eligible_match_itrs;
-  for (auto match_itr = internal_result_.begin();
-       match_itr != internal_result_.end(); ++match_itr) {
-    if (!match_itr->IsMlScoringEligible()) {
-      continue;
-    }
-
-    RecordScoringSignalCoverageForProvider(match_itr->scoring_signals.value(),
-                                           match_itr->provider.get());
-
-    batch_scoring_signals.push_back(&match_itr->scoring_signals.value());
-    eligible_match_itrs.push_back(match_itr);
-  }
-
-  auto elapsed_timer = base::ElapsedTimer();
-  const auto ml_scores = provider_client_->GetAutocompleteScoringModelService()
-                             ->BatchScoreAutocompleteUrlMatchesSync(
-                                 std::move(batch_scoring_signals));
-  if (ml_scores.empty()) {
-    return;
-  }
-
-  if (ml_scores.size() != eligible_match_itrs.size()) {
-    NOTREACHED();
-  }
-
-  // Record how many eligible matches the model was executed for.
-  RecordTotalMatchesScored(ml_scores.size());
-
-  // Record how long it took to execute the model for all eligible matches.
-  RecordMlScoringElapsedTime(elapsed_timer.Elapsed());
-
-  // Record whether the model was executed for at least one eligible match.
-  provider_client_->GetOmniboxTriggeredFeatureService()->FeatureTriggered(
-      metrics::OmniboxEventProto_Feature_ML_URL_SCORING);
-
-  // The goal is to redistribute the existing relevance scores among the
-  // eligible matches according to the model prediction scores.
-  // `relevance_heap` is a max heap containing the (legacy) relevance scores,
-  // while `prediction_and_match_itr_heap` is a max heap containing tuples of
-  // the form (ml_score, legacy_score, match_itr). If two matches have the same
-  // ML score (e.g. two remote document suggestions w/o local scoring signals),
-  // then the legacy score will be used to break ties.
-  std::priority_queue<int> relevance_heap;
-  std::priority_queue<std::tuple<float, int, AutocompleteResult::iterator>>
-      prediction_and_match_itr_heap;
-  size_t score_coverage_count = 0;
-  // Likewise, keep the same number of shortcut boosted suggestions but reassign
-  // them to the highest scoring suggestions.
-  size_t boosted_shortcut_count = 0;
-  for (size_t index = 0; index < ml_scores.size(); index++) {
-    const auto& prediction = ml_scores[index];
-    if (!prediction.has_value()) {
-      continue;
-    }
-    score_coverage_count++;
-
-    auto match_itr = eligible_match_itrs[index];
-    relevance_heap.emplace(match_itr->relevance);
-    prediction_and_match_itr_heap.emplace(prediction.value(),
-                                          match_itr->relevance, match_itr);
-    if (match_itr->shortcut_boosted) {
-      boosted_shortcut_count++;
-    }
-  }
-
-  // Record the percentage of matches that were assigned non-null scores by
-  // the ML scoring model.
-  RecordMlScoreCoverage(score_coverage_count, ml_scores.size());
-
-  while (!relevance_heap.empty()) {
-    // If not in the counterfactual treatment, assign the highest relevance
-    // score to the match with the highest respective model prediction score.
-    if (!OmniboxFieldTrial::IsMlUrlScoringCounterfactual()) {
-      auto match_itr = std::get<2>(prediction_and_match_itr_heap.top());
-      match_itr->RecordAdditionalInfo("ml legacy relevance",
-                                      match_itr->relevance);
-      match_itr->RecordAdditionalInfo(
-          "ml model output", std::get<0>(prediction_and_match_itr_heap.top()));
-      match_itr->relevance = relevance_heap.top();
-      if (boosted_shortcut_count) {
-        match_itr->RecordAdditionalInfo("ML shortcut boosted", "true");
-        match_itr->shortcut_boosted = true;
-        boosted_shortcut_count--;
-      } else {
-        match_itr->shortcut_boosted = false;
-      }
-    }
-    relevance_heap.pop();
-    prediction_and_match_itr_heap.pop();
-  }
-
-  for (Observer& obs : observers_) {
-    obs.OnMlScored(this, internal_result_);
-  }
-}
-
-void AutocompleteController::RunBatchUrlScoringModelMappedSearchBlending(
-    OldResult& old_result) {
-  TRACE_EVENT0(
-      "omnibox",
-      "AutocompleteController::RunBatchUrlScoringModelMappedSearchBlending");
-
-  // Sort according to traditional scores.
-  // This is needed in order to ensure that the relevance score assignment logic
-  // can properly break ties when two (or more) URL suggestions have the same ML
-  // score.
-  internal_result_.Sort(input_, template_url_service_,
-                        old_result.default_match_to_preserve);
-
-  // Run the model for the eligible matches.
-  std::vector<const ScoringSignals*> batch_scoring_signals;
-  std::vector<size_t> scored_positions;
-  for (size_t i = 0; i < internal_result_.size(); ++i) {
-    const auto& match = internal_result_.matches_[i];
-    if (!match.IsMlScoringEligible()) {
-      continue;
-    }
-
-    RecordScoringSignalCoverageForProvider(match.scoring_signals.value(),
-                                           match.provider.get());
-
-    batch_scoring_signals.push_back(&match.scoring_signals.value());
-    scored_positions.push_back(i);
-  }
-
-  if (batch_scoring_signals.empty()) {
-    return;
-  }
-
-  auto elapsed_timer = base::ElapsedTimer();
-  const auto ml_scores = provider_client_->GetAutocompleteScoringModelService()
-                             ->BatchScoreAutocompleteUrlMatchesSync(
-                                 std::move(batch_scoring_signals));
-  if (ml_scores.empty()) {
-    return;
-  }
-
-  if (ml_scores.size() != scored_positions.size()) {
-    NOTREACHED();
-  }
-
-  // Record how many eligible matches the model was executed for.
-  RecordTotalMatchesScored(ml_scores.size());
-
-  // Record how long it took to execute the model for all eligible matches.
-  RecordMlScoringElapsedTime(elapsed_timer.Elapsed());
-
-  // Record whether the model was executed for at least one eligible match.
-  provider_client_->GetOmniboxTriggeredFeatureService()->FeatureTriggered(
-      metrics::OmniboxEventProto_Feature_ML_URL_SCORING);
-
-  if (OmniboxFieldTrial::IsMlUrlScoringCounterfactual()) {
-    return;
-  }
-
-  const int min = OmniboxFieldTrial::GetMLConfig().mapped_search_blending_min;
-  const int max = OmniboxFieldTrial::GetMLConfig().mapped_search_blending_max;
-  const int grouping_threshold = OmniboxFieldTrial::GetMLConfig()
-                                     .mapped_search_blending_grouping_threshold;
-
-  size_t score_coverage_count = 0;
-  for (size_t i = 0; i < ml_scores.size(); ++i) {
-    const auto& prediction = ml_scores[i];
-    float p_value = prediction.value_or(0);
-    if (prediction.has_value()) {
-      score_coverage_count++;
-    }
-    auto& match = internal_result_.matches_[scored_positions[i]];
-    match.RecordAdditionalInfo("ml legacy relevance", match.relevance);
-    match.RecordAdditionalInfo("ml model output", p_value);
-    match.relevance = min + p_value * (max - min);
-    match.shortcut_boosted = match.relevance > grouping_threshold;
-  }
-
-  // Record the percentage of matches that were assigned non-null scores by
-  // the ML scoring model.
-  RecordMlScoreCoverage(score_coverage_count, ml_scores.size());
-
-  // Following the initial relevance assignment, build a sorted list of
-  // values which will contain the finalized set of relevance scores for URL
-  // suggestions.
-  std::vector<int> scores_pool;
-  for (size_t i = 0; i < internal_result_.size(); ++i) {
-    const auto& match = internal_result_.matches_[i];
-    if (!match.IsMlScoringEligible()) {
-      continue;
-    }
-    scores_pool.push_back(match.relevance);
-  }
-  std::ranges::sort(scores_pool, std::greater<>());
-
-  // Avoid duplicate scores by ensuring that no two URL suggestions are assigned
-  // the same score.
-  int max_score = INT_MAX;
-  for (auto& score : scores_pool) {
-    score = std::min(score, max_score - 1);
-    max_score = score;
-  }
-
-  std::vector<std::pair<float, size_t>> prediction_and_position_heap;
-  for (size_t i = 0; i < ml_scores.size(); ++i) {
-    const auto& prediction = ml_scores[i];
-    prediction_and_position_heap.push_back(
-        {prediction.value_or(0), scored_positions[i]});
-  }
-  std::ranges::stable_sort(prediction_and_position_heap, std::greater<>(),
-                           [](const auto& pair) { return pair.first; });
-
-  // Assign the finalized relevance scores to each URL suggestion in order of
-  // priority (i.e. ML score).
-  for (size_t i = 0; i < prediction_and_position_heap.size(); ++i) {
-    auto& match =
-        internal_result_.matches_[prediction_and_position_heap[i].second];
-    match.relevance = scores_pool[i];
-  }
-
-  for (Observer& obs : observers_) {
-    obs.OnMlScored(this, internal_result_);
-  }
-}
-
-void AutocompleteController::
-    RunBatchUrlScoringModelPiecewiseMappedSearchBlending(
-        OldResult& old_result) {
-  TRACE_EVENT0("omnibox",
-               "AutocompleteController::"
-               "RunBatchUrlScoringModelPiecewiseMappedSearchBlending");
-
-  using PiecewiseMappingVariant = OmniboxFieldTrial::PiecewiseMappingVariant;
-
-  const auto break_points = OmniboxFieldTrial::GetPiecewiseMappingBreakPoints();
-  if (break_points.empty()) {
-    return;
-  }
-
-  const auto break_points_verbatim_url =
-      OmniboxFieldTrial::GetPiecewiseMappingBreakPoints(
-          PiecewiseMappingVariant::kVerbatimUrl);
-  const auto break_points_search =
-      OmniboxFieldTrial::GetPiecewiseMappingBreakPoints(
-          PiecewiseMappingVariant::kSearch);
-
-  // Sort according to traditional scores.
-  // This is needed in order to ensure that the relevance score assignment logic
-  // can properly break ties when two (or more) URL suggestions have the same ML
-  // score.
-  internal_result_.Sort(input_, template_url_service_,
-                        old_result.default_match_to_preserve);
-
-  // Run the model for the eligible matches.
-  std::vector<const ScoringSignals*> batch_scoring_signals;
-  std::vector<size_t> scored_positions;
-  for (size_t i = 0; i < internal_result_.size(); ++i) {
-    const auto& match = internal_result_.matches_[i];
-    if (!match.IsMlScoringEligible()) {
-      continue;
-    }
-
-    RecordScoringSignalCoverageForProvider(match.scoring_signals.value(),
-                                           match.provider.get());
-
-    batch_scoring_signals.push_back(&match.scoring_signals.value());
-    scored_positions.push_back(i);
-  }
-
-  if (batch_scoring_signals.empty()) {
-    return;
-  }
-
-  auto elapsed_timer = base::ElapsedTimer();
-  const auto ml_scores = provider_client_->GetAutocompleteScoringModelService()
-                             ->BatchScoreAutocompleteUrlMatchesSync(
-                                 std::move(batch_scoring_signals));
-  if (ml_scores.empty()) {
-    return;
-  }
-
-  if (ml_scores.size() != scored_positions.size()) {
-    NOTREACHED();
-  }
-
-  // Record how many eligible matches the model was executed for.
-  RecordTotalMatchesScored(ml_scores.size());
-
-  // Record how long it took to execute the model for all eligible matches.
-  RecordMlScoringElapsedTime(elapsed_timer.Elapsed());
-
-  // Record whether the model was executed for at least one eligible match.
-  provider_client_->GetOmniboxTriggeredFeatureService()->FeatureTriggered(
-      metrics::OmniboxEventProto_Feature_ML_URL_SCORING);
-
-  if (OmniboxFieldTrial::IsMlUrlScoringCounterfactual()) {
-    return;
-  }
-
-  const int grouping_threshold =
-      OmniboxFieldTrial::GetMLConfig()
-          .piecewise_mapped_search_blending_grouping_threshold;
-  const int relevance_bias =
-      OmniboxFieldTrial::GetMLConfig()
-          .piecewise_mapped_search_blending_relevance_bias;
-
-  size_t score_coverage_count = 0;
-  for (size_t i = 0; i < ml_scores.size(); ++i) {
-    const auto& prediction = ml_scores[i];
-    float p_value = prediction.value_or(0);
-    if (prediction.has_value()) {
-      score_coverage_count++;
-    }
-    auto& match = internal_result_.matches_[scored_positions[i]];
-    match.RecordAdditionalInfo("ml legacy relevance", match.relevance);
-    match.RecordAdditionalInfo("ml model output", p_value);
-
-    const auto* break_points_for_transform = &break_points;
-    if (match.IsVerbatimUrlSuggestion() && !break_points_verbatim_url.empty()) {
-      break_points_for_transform = &break_points_verbatim_url;
-    } else if (AutocompleteMatch::IsSearchType(match.type) &&
-               !break_points_search.empty()) {
-      break_points_for_transform = &break_points_search;
-    }
-    match.relevance =
-        ApplyPiecewiseScoringTransform(p_value, *break_points_for_transform) +
-        relevance_bias;
-
-    // Shortcut boosting should only be applied to shortcut suggestions that
-    // have been used (visited) more than once. This logic will also overwrite
-    // whatever value was originally set by ShortcutsProvider for the
-    // `shortcut_boosted` property.
-    const bool is_shortcut = match.provider && match.provider->type() ==
-                                                   ProviderType::TYPE_SHORTCUTS;
-    const bool has_enough_visits = match.scoring_signals.has_value() &&
-                                   match.scoring_signals->has_visit_count() &&
-                                   match.scoring_signals->visit_count() >= 2;
-    match.shortcut_boosted = is_shortcut && has_enough_visits &&
-                             match.relevance > grouping_threshold;
-  }
-
-  // Record the percentage of matches that were assigned non-null scores by
-  // the ML scoring model.
-  RecordMlScoreCoverage(score_coverage_count, ml_scores.size());
-
-  // Following the initial relevance assignment, build a sorted list of
-  // values which will contain the finalized set of relevance scores for URL
-  // suggestions.
-  std::vector<int> scores_pool;
-  for (size_t i = 0; i < internal_result_.size(); ++i) {
-    const auto& match = internal_result_.matches_[i];
-    if (!match.IsMlScoringEligible()) {
-      continue;
-    }
-    scores_pool.push_back(match.relevance);
-  }
-  std::ranges::sort(scores_pool, std::greater<>());
-
-  // Avoid duplicate scores by ensuring that no two URL suggestions are assigned
-  // the same score.
-  int max_score = INT_MAX;
-  for (auto& score : scores_pool) {
-    score = std::min(score, max_score - 1);
-    max_score = score;
-  }
-
-  std::vector<std::pair<float, size_t>> prediction_and_position_heap;
-  for (size_t i = 0; i < ml_scores.size(); ++i) {
-    const auto& prediction = ml_scores[i];
-    prediction_and_position_heap.push_back(
-        {prediction.value_or(0), scored_positions[i]});
-  }
-  std::ranges::stable_sort(prediction_and_position_heap, std::greater<>(),
-                           [](const auto& pair) { return pair.first; });
-
-  // Assign the finalized relevance scores to each URL suggestion in order of
-  // priority (i.e. ML score).
-  for (size_t i = 0; i < prediction_and_position_heap.size(); ++i) {
-    auto& match =
-        internal_result_.matches_[prediction_and_position_heap[i].second];
-    match.relevance = scores_pool[i];
-  }
-
-  for (Observer& obs : observers_) {
-    obs.OnMlScored(this, internal_result_);
-  }
 }
 
 void AutocompleteController::MaybeRemoveCompanyEntityImages(
@@ -2865,7 +2059,7 @@ void AutocompleteController::MaybeRemoveCompanyEntityImages(
 void AutocompleteController::MaybeCleanSuggestionsForKeywordMode(
     const AutocompleteInput& input,
     AutocompleteResult* result) {
-  if (!kIsDesktop || input.current_page_classification() == OEP::NTP_REALBOX) {
+  if (input.current_page_classification() == OEP::NTP_REALBOX) {
     // Realbox doesn't support keyword mode yet, so keep original list intact.
     return;
   }
@@ -2935,9 +2129,7 @@ void AutocompleteController::MaybeCleanIphSuggestions(
   bool has_toolbelt = std::ranges::any_of(result->begin(), result->end(),
                                           &AutocompleteMatch::IsToolbelt);
   if (has_toolbelt) {
-    result->EraseMatchesWhere([](const auto& match) {
-      return match.IsIphSuggestion() &&
-             match.iph_type != IphType::kHistoryEmbeddingsDisclaimer;
-    });
+    result->EraseMatchesWhere(
+        [](const auto& match) { return match.IsIphSuggestion(); });
   }
 }

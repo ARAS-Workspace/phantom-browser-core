@@ -8,15 +8,10 @@
 
 #include "base/values.h"
 #include "build/build_config.h"
-#include "components/policy/core/common/cloud/cloud_policy_client.h"
 #include "components/policy/core/common/policy_bundle.h"
 #include "components/policy/core/common/policy_switches.h"
 #include "components/policy/core/common/policy_types.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif
 
 namespace policy {
 
@@ -72,11 +67,6 @@ TEST_F(CommandLinePolicyProviderTest, Creator) {
       version_info::Channel::STABLE};
   for (auto channel : channels) {
     bool is_created = false;
-#if BUILDFLAG(IS_ANDROID)
-    is_created = channel != version_info::Channel::BETA &&
-                 channel != version_info::Channel::STABLE &&
-                 base::android::android_info::is_debug_android();
-#endif  // BUILDFLAG(IS_ANDROID)
     auto policy_provider = CreatePolicyProviderWithCheck(channel);
     if (is_created)
       EXPECT_TRUE(policy_provider);

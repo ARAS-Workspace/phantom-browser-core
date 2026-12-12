@@ -18,7 +18,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
-#include "components/history_embeddings/core/history_embeddings_features.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
@@ -45,7 +44,6 @@ namespace {
 constexpr char16_t kBookmarksKeyword[] = u"@bookmarks";
 constexpr char16_t kHistoryKeyword[] = u"@history";
 constexpr char16_t kTabsKeyword[] = u"@tabs";
-constexpr char16_t kGeminiKeyword[] = u"@gemini";
 
 const std::string kBookmarksUrl =
     template_url_starter_pack_data::bookmarks.destination_url;
@@ -53,12 +51,8 @@ const std::string kHistoryUrl =
     template_url_starter_pack_data::history.destination_url;
 const std::string kTabsUrl =
     template_url_starter_pack_data::tabs.destination_url;
-const std::string kGeminiUrl =
-    template_url_starter_pack_data::gemini.destination_url;
 const std::string kPageUrl =
     template_url_starter_pack_data::page.destination_url;
-const std::string kAiModeUrl =
-    template_url_starter_pack_data::ai_mode.destination_url;
 
 struct TestData {
   const std::u16string input;
@@ -212,14 +206,10 @@ TEST_F(FeaturedSearchProviderTest, NonAtPrefix) {
 }
 
 TEST_F(FeaturedSearchProviderTest, DoesNotSupportMatchesOnFocus) {
-  history_embeddings::ScopedFeatureParametersForTesting feature_parameters(
-      base::BindOnce([](history_embeddings::FeatureParameters& parameters) {
-        parameters.omnibox_scoped = false;
-      }));
+  // Keep the @history scope promo IPH from being shown in the zero state.
+  client_->GetPrefs()->SetBoolean(omnibox::kDismissedHistoryScopePromo, true);
   base::test::ScopedFeatureList features;
-  features.InitWithFeaturesAndParameters(
-      {{history_embeddings::kHistoryEmbeddings, {}}},
-      {omnibox::kStarterPackIPH});
+  features.InitWithFeatures({}, {omnibox::kStarterPackIPH});
 
   AutocompleteInput input(u"@tabs", metrics::OmniboxEventProto::OTHER,
                           TestSchemeClassifier());
@@ -230,8 +220,7 @@ TEST_F(FeaturedSearchProviderTest, DoesNotSupportMatchesOnFocus) {
 
 TEST_F(FeaturedSearchProviderTest, StarterPack) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures({omnibox::kAiModeStartPack},
-                            {omnibox::kStarterPackExpansion});
+  features.InitWithFeatures({}, {omnibox::kStarterPackExpansion});
 
   AddStarterPackEntriesToTemplateUrlService();
 
@@ -246,12 +235,8 @@ TEST_F(FeaturedSearchProviderTest, StarterPack) {
       {u"@bookmarksasld", {}},
       {u"tabs", {}},
 
-      // With the expansion flag disabled, typing the `@gemini` keyword should
-      // not provide the Gemini suggestion.
-      {u"@gemini", {}},
-
       // Typing '@' should give all the starter pack suggestions.
-      {u"@", {kAiModeUrl, kBookmarksUrl, kHistoryUrl, kTabsUrl}},
+      {u"@", {kBookmarksUrl, kHistoryUrl, kTabsUrl}},
 
       // Typing a portion of "@bookmarks" should give the bookmarks suggestion.
       {std::u16string(kBookmarksKeyword, 0, 3), {kBookmarksUrl}},
@@ -271,8 +256,7 @@ TEST_F(FeaturedSearchProviderTest, StarterPack) {
 
 TEST_F(FeaturedSearchProviderTest, StarterPackExpansion) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack}, {});
+  features.InitWithFeatures({omnibox::kStarterPackExpansion}, {});
 
   AddStarterPackEntriesToTemplateUrlService();
   std::vector<TestData> typing_scheme_cases = {
@@ -285,10 +269,9 @@ TEST_F(FeaturedSearchProviderTest, StarterPackExpansion) {
       {u"@historyasdjflk", {}},
       {u"@bookmarksasld", {}},
       {u"tabs", {}},
-      {u"gemi", {}},
 
       // Typing '@' should give all the starter pack suggestions.
-      {u"@", {kAiModeUrl, kBookmarksUrl, kGeminiUrl, kHistoryUrl, kTabsUrl}},
+      {u"@", {kBookmarksUrl, kHistoryUrl, kTabsUrl}},
 
       // Typing a portion of "@bookmarks" should give the bookmarks suggestion.
       {std::u16string(kBookmarksKeyword, 0, 3), {kBookmarksUrl}},
@@ -301,10 +284,6 @@ TEST_F(FeaturedSearchProviderTest, StarterPackExpansion) {
       // Typing a portion of "@tabs" should give the default urls.
       {std::u16string(kTabsKeyword, 0, 3), {kTabsUrl}},
       {kTabsKeyword, {kTabsUrl}},
-
-      // Typing a portion of "@gemini" should give the default urls.
-      {std::u16string(kGeminiKeyword, 0, 3), {kGeminiUrl}},
-      {kGeminiKeyword, {kGeminiUrl}},
   };
 
   RunTest(typing_scheme_cases);
@@ -312,8 +291,7 @@ TEST_F(FeaturedSearchProviderTest, StarterPackExpansion) {
 
 TEST_F(FeaturedSearchProviderTest, StarterPackExpansionRelevance) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack}, {});
+  features.InitWithFeatures({omnibox::kStarterPackExpansion}, {});
   omnibox_feature_configs::ScopedConfigForTesting<
       omnibox_feature_configs::ContextualSearch>
       scoped_config;
@@ -337,7 +315,10 @@ TEST_F(FeaturedSearchProviderTest, StarterPackExpansionRelevance) {
   });
 
   auto expected_match_order = std::vector<std::string>{
-      kAiModeUrl, kGeminiUrl, kHistoryUrl, kBookmarksUrl, kPageUrl, kTabsUrl,
+      kHistoryUrl,
+      kBookmarksUrl,
+      kPageUrl,
+      kTabsUrl,
   };
   ASSERT_EQ(matches.size(), expected_match_order.size());
   for (size_t i = 0; i < matches.size(); i++) {
@@ -347,8 +328,7 @@ TEST_F(FeaturedSearchProviderTest, StarterPackExpansionRelevance) {
 
 TEST_F(FeaturedSearchProviderTest, FeaturedEnterpriseSearch) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack}, {});
+  features.InitWithFeatures({omnibox::kStarterPackExpansion}, {});
 
   AddStarterPackEntriesToTemplateUrlService();
 
@@ -386,8 +366,8 @@ TEST_F(FeaturedSearchProviderTest, FeaturedEnterpriseSearch) {
       // alphabetical order). Re-ordering by relevance will be made
       // later on.
       {u"@",
-       {kAiModeUrl, kBookmarksUrl, FeaturedUrlN(1), FeaturedUrlN(2),
-        FeaturedUrlN(4), FeaturedUrlN(5), kGeminiUrl, kHistoryUrl, kTabsUrl}},
+       {kBookmarksUrl, FeaturedUrlN(1), FeaturedUrlN(2), FeaturedUrlN(4),
+        FeaturedUrlN(5), kHistoryUrl, kTabsUrl}},
 
       // Typing a portion of "@featured" should give the featured engine
       // suggestions.
@@ -402,9 +382,7 @@ TEST_F(FeaturedSearchProviderTest, FeaturedEnterpriseSearch) {
 TEST_F(FeaturedSearchProviderTest, ZeroSuggestStarterPackIPHSuggestion) {
   base::test::ScopedFeatureList features;
   features.InitWithFeatures(
-      {omnibox::kStarterPackExpansion, omnibox::kStarterPackIPH,
-       omnibox::kAiModeStartPack},
-      {});
+      {omnibox::kStarterPackExpansion, omnibox::kStarterPackIPH}, {});
 
   // "Focus" omnibox with zero input to put us in Zero suggest mode.
   AutocompleteInput input;
@@ -428,20 +406,17 @@ TEST_F(FeaturedSearchProviderTest, ZeroSuggestStarterPackIPHSuggestion) {
   AddStarterPackEntriesToTemplateUrlService();
   std::vector<TestData> typing_scheme_cases = {
       // Typing '@' should give all the starter pack suggestions, and no IPH.
-      {u"@", {kAiModeUrl, kBookmarksUrl, kGeminiUrl, kHistoryUrl, kTabsUrl}}};
+      {u"@", {kBookmarksUrl, kHistoryUrl, kTabsUrl}}};
   RunTest(typing_scheme_cases);
 }
 
 TEST_F(FeaturedSearchProviderTest,
        ZeroSuggestStarterPackIPHSuggestion_DeleteMatch) {
-  history_embeddings::ScopedFeatureParametersForTesting feature_parameters(
-      base::BindOnce([](history_embeddings::FeatureParameters& parameters) {
-        parameters.omnibox_scoped = false;
-      }));
+  // Keep the @history scope promo IPH from being shown in the zero state.
+  client_->GetPrefs()->SetBoolean(omnibox::kDismissedHistoryScopePromo, true);
   base::test::ScopedFeatureList features;
   features.InitWithFeaturesAndParameters(
       {
-          {history_embeddings::kHistoryEmbeddings, {}},
           {omnibox::kStarterPackExpansion, {}},
           {omnibox::kStarterPackIPH, {}},
       },
@@ -477,9 +452,8 @@ TEST_F(FeaturedSearchProviderTest,
 TEST_F(FeaturedSearchProviderTest,
        ZeroSuggestFeaturedEnterpriseSiteSearchIPHSuggestion) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack},
-      {omnibox::kStarterPackIPH});
+  features.InitWithFeatures({omnibox::kStarterPackExpansion},
+                            {omnibox::kStarterPackIPH});
 
   AddStarterPackEntriesToTemplateUrlService();
 
@@ -517,22 +491,18 @@ TEST_F(FeaturedSearchProviderTest,
   std::vector<TestData> typing_scheme_cases = {
       // Typing '@' should give all the starter pack suggestions, and no IPH.
       {u"@",
-       {kAiModeUrl, kBookmarksUrl, FeaturedUrlN(1), FeaturedUrlN(2), kGeminiUrl,
-        kHistoryUrl, kTabsUrl}}};
+       {kBookmarksUrl, FeaturedUrlN(1), FeaturedUrlN(2), kHistoryUrl,
+        kTabsUrl}}};
   RunTest(typing_scheme_cases);
 }
 
 TEST_F(FeaturedSearchProviderTest,
        ZeroSuggestFeaturedSiteSearchIPHSuggestion_DeleteMatch) {
-  history_embeddings::ScopedFeatureParametersForTesting feature_parameters(
-      base::BindOnce([](history_embeddings::FeatureParameters& parameters) {
-        parameters.omnibox_scoped = false;
-      }));
+  // Keep the @history scope promo IPH from being shown in the zero state.
+  client_->GetPrefs()->SetBoolean(omnibox::kDismissedHistoryScopePromo, true);
   base::test::ScopedFeatureList features;
-  features.InitWithFeaturesAndParameters(
-      {{history_embeddings::kHistoryEmbeddings, {}},
-       {omnibox::kStarterPackExpansion, {}}},
-      {omnibox::kStarterPackIPH});
+  features.InitWithFeatures({omnibox::kStarterPackExpansion},
+                            {omnibox::kStarterPackIPH});
 
   AddStarterPackEntriesToTemplateUrlService();
 
@@ -579,16 +549,11 @@ TEST_F(FeaturedSearchProviderTest,
 
 TEST_F(FeaturedSearchProviderTest,
        ZeroSuggestStarterPackIPHAfterFeaturedSiteSearchIPHDeleted) {
-  history_embeddings::ScopedFeatureParametersForTesting feature_parameters(
-      base::BindOnce([](history_embeddings::FeatureParameters& parameters) {
-        parameters.omnibox_scoped = false;
-      }));
+  // Keep the @history scope promo IPH from being shown in the zero state.
+  client_->GetPrefs()->SetBoolean(omnibox::kDismissedHistoryScopePromo, true);
   base::test::ScopedFeatureList features;
-  features.InitWithFeaturesAndParameters(
-      {{history_embeddings::kHistoryEmbeddings, {}},
-       {omnibox::kStarterPackExpansion, {}},
-       {omnibox::kStarterPackIPH, {}}},
-      {});
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kStarterPackIPH}, {});
 
   AddStarterPackEntriesToTemplateUrlService();
 
@@ -654,9 +619,8 @@ TEST_F(FeaturedSearchProviderTest,
 TEST_F(FeaturedSearchProviderTest,
        ZeroSuggestEnterpriseSearchAggregatorIPHSuggestion) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack},
-      {omnibox::kStarterPackIPH});
+  features.InitWithFeatures({omnibox::kStarterPackExpansion},
+                            {omnibox::kStarterPackIPH});
 
   AddStarterPackEntriesToTemplateUrlService();
 
@@ -688,22 +652,18 @@ TEST_F(FeaturedSearchProviderTest,
   std::vector<TestData> typing_scheme_cases = {
       // Typing '@' should give all the starter pack suggestions, and no IPH.
       {u"@",
-       {kAiModeUrl, kBookmarksUrl, FeaturedUrlN(1), FeaturedUrlN(4), kGeminiUrl,
-        kHistoryUrl, kTabsUrl}}};
+       {kBookmarksUrl, FeaturedUrlN(1), FeaturedUrlN(4), kHistoryUrl,
+        kTabsUrl}}};
   RunTest(typing_scheme_cases);
 }
 
 TEST_F(FeaturedSearchProviderTest,
        ZeroSuggestEnterpriseSearchAggregatorIPHSuggestion_DeleteMatch) {
-  history_embeddings::ScopedFeatureParametersForTesting feature_parameters(
-      base::BindOnce([](history_embeddings::FeatureParameters& parameters) {
-        parameters.omnibox_scoped = false;
-      }));
+  // Keep the @history scope promo IPH from being shown in the zero state.
+  client_->GetPrefs()->SetBoolean(omnibox::kDismissedHistoryScopePromo, true);
   base::test::ScopedFeatureList features;
-  features.InitWithFeaturesAndParameters(
-      {{history_embeddings::kHistoryEmbeddings, {}},
-       {omnibox::kStarterPackExpansion, {}}},
-      {omnibox::kStarterPackIPH});
+  features.InitWithFeatures({omnibox::kStarterPackExpansion},
+                            {omnibox::kStarterPackIPH});
 
   AddStarterPackEntriesToTemplateUrlService();
 
@@ -742,16 +702,11 @@ TEST_F(FeaturedSearchProviderTest,
 TEST_F(
     FeaturedSearchProviderTest,
     ZeroSuggestFeaturedSiteSearchIPHAfterEnterpriseSearchAggregatorIPHDeleted) {
-  history_embeddings::ScopedFeatureParametersForTesting feature_parameters(
-      base::BindOnce([](history_embeddings::FeatureParameters& parameters) {
-        parameters.omnibox_scoped = false;
-      }));
+  // Keep the @history scope promo IPH from being shown in the zero state.
+  client_->GetPrefs()->SetBoolean(omnibox::kDismissedHistoryScopePromo, true);
   base::test::ScopedFeatureList features;
-  features.InitWithFeaturesAndParameters(
-      {{history_embeddings::kHistoryEmbeddings, {}},
-       {omnibox::kStarterPackExpansion, {}},
-       {omnibox::kStarterPackIPH, {}}},
-      {});
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kStarterPackIPH}, {});
 
   AddStarterPackEntriesToTemplateUrlService();
 
@@ -810,153 +765,25 @@ TEST_F(FeaturedSearchProviderTest, HistoryEmbedding_Iphs) {
   zero_input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
   AutocompleteInput non_zero_input(u"x", metrics::OmniboxEventProto::OTHER,
                                    TestSchemeClassifier());
-  AutocompleteInput scope_input(u"@history", metrics::OmniboxEventProto::OTHER,
-                                TestSchemeClassifier());
 
-  auto mock_setting = [&](bool setting_visible, bool setting_opted_in) {
-    CHECK(!setting_opted_in || setting_visible);
-    EXPECT_CALL(*client_, IsHistoryEmbeddingsSettingVisible())
-        .WillRepeatedly(testing::Return(setting_visible));
-    EXPECT_CALL(*client_, IsHistoryEmbeddingsEnabled())
-        .WillRepeatedly(testing::Return(setting_opted_in));
-  };
-
-  // No IPH is shown when the feature is disabled.
+  // '@history' promo is shown in the zero state.
   {
-    history_embeddings::ScopedFeatureParametersForTesting feature_parameters(
-        base::BindOnce([](history_embeddings::FeatureParameters& parameters) {
-          parameters.omnibox_scoped = false;
-        }));
-    base::test::ScopedFeatureList disabled_features;
-    disabled_features.InitAndEnableFeatureWithParameters(
-        history_embeddings::kHistoryEmbeddings, {});
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(zero_input, {});
-    }
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(non_zero_input, {});
-    }
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(scope_input, {});
-    }
+    SCOPED_TRACE("");
+    RunAndVerifyIph(zero_input,
+                    {{IphType::kHistoryScopePromo,
+                      u"Type @history to search your browsing history"}});
   }
-
-  // '@history' promo is shown when embeddings is not opted-in (even if the
-  // feature is enabled).
+  // Not shown for non-zero input.
   {
-    base::test::ScopedFeatureList features;
-    features.InitWithFeatures({{history_embeddings::kHistoryEmbeddings}}, {});
-    mock_setting(false, false);
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(zero_input,
-                      {{IphType::kHistoryScopePromo,
-                        u"Type @history to search your browsing history"}});
-    }
-    // Not shown for non-zero input.
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(non_zero_input, {});
-    }
-
-    // '@history' AI promo is shown when embeddings is opted-in.
-    mock_setting(true, true);
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(
-          zero_input,
-          {{IphType::kHistoryEmbeddingsScopePromo,
-            u"Type @history to search your browsing history, powered by AI"}});
-    }
-    // Not shown for non-zero input.
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(non_zero_input, {});
-    }
-
-    // chrome://settings/ai/historySearch promo shown when not opted-in and in
-    // @history scope.
-    mock_setting(true, false);
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(
-          scope_input,
-          {{IphType::kHistoryEmbeddingsSettingsPromo,
-            // Should end with whitespace since there's a link following it.
-            u"For a more powerful way to search your browsing history, turn "
-            u"on ",
-            u"History search, powered by AI",
-            GURL("chrome://settings/ai/historySearch")}});
-    }
-    // Not shown for unscoped inputs. Zero input will show the '@history' promo
-    // tested above, so just test `non_zero_input` here.
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(non_zero_input, {});
-    }
-    // Not shown if the setting isn't available.
-    mock_setting(false, false);
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(scope_input, {});
-    }
-
-    // Disclaimer shown when opted-in and in @history scope.
-    mock_setting(true, true);
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(
-          scope_input,
-          {{IphType::kHistoryEmbeddingsDisclaimer,
-            // Should end with whitespace since there's a link following it.
-            u"Your searches, best matches, and their page contents are sent to "
-            u"Google and may be seen by human reviewers to improve this "
-            u"feature. "
-            u"This is an experimental feature and won't always get it right. ",
-            u"Learn more", GURL("chrome://settings/ai/historySearch")}});
-    }
-    // Not shown for unscoped inputs. Zero input will show the '@history' AI
-    // promo tested above, so just test `non_zero_input` here.
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(non_zero_input, {});
-    }
-  }
-
-  // Not shown if omnibox entry is disabled, even if embeddings is overall
-  // enabled.
-  {
-    history_embeddings::ScopedFeatureParametersForTesting feature_parameters(
-        base::BindOnce([](history_embeddings::FeatureParameters& parameters) {
-          parameters.omnibox_scoped = false;
-        }));
-    base::test::ScopedFeatureList features_without_omnibox;
-    features_without_omnibox.InitAndEnableFeatureWithParameters(
-        history_embeddings::kHistoryEmbeddings, {});
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(zero_input, {});
-    }
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(non_zero_input, {});
-    }
-    {
-      SCOPED_TRACE("");
-      RunAndVerifyIph(scope_input, {});
-    }
+    SCOPED_TRACE("");
+    RunAndVerifyIph(non_zero_input, {});
   }
 }
 
 TEST_F(FeaturedSearchProviderTest, IphShownLimit) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures({{omnibox::kStarterPackExpansion},
-                             {omnibox::kStarterPackIPH},
-                             {history_embeddings::kHistoryEmbeddings}},
-                            {});
+  features.InitWithFeatures(
+      {omnibox::kStarterPackExpansion, omnibox::kStarterPackIPH}, {});
   AddStarterPackEntriesToTemplateUrlService();
   AutocompleteInput input;
   input.set_focus_type(metrics::INTERACTION_FOCUS);
@@ -1012,8 +839,7 @@ TEST_F(FeaturedSearchProviderTest, IphShownLimit) {
 
 TEST_F(FeaturedSearchProviderTest, OffTheRecord_HistoryEmbeddings) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures({history_embeddings::kHistoryEmbeddings},
-                            {omnibox::kStarterPackIPH});
+  features.InitWithFeatures({}, {omnibox::kStarterPackIPH});
   AddStarterPackEntriesToTemplateUrlService();
   AutocompleteInput input;
   input.set_focus_type(metrics::INTERACTION_FOCUS);
@@ -1029,9 +855,8 @@ TEST_F(FeaturedSearchProviderTest, OffTheRecord_HistoryEmbeddings) {
 
 TEST_F(FeaturedSearchProviderTest, OffTheRecord_FeaturedEnterpriseSearch) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {omnibox::kStarterPackExpansion, omnibox::kAiModeStartPack},
-      {omnibox::kStarterPackIPH});
+  features.InitWithFeatures({omnibox::kStarterPackExpansion},
+                            {omnibox::kStarterPackIPH});
   AddStarterPackEntriesToTemplateUrlService();
   AddFeaturedEnterpriseSearchEngine(FeaturedKeywordN(1), FeaturedUrlN(1),
                                     TemplateURLData::PolicyOrigin::kSiteSearch);
@@ -1052,7 +877,6 @@ TEST_F(FeaturedSearchProviderTest, OffTheRecord_FeaturedEnterpriseSearch) {
   std::vector<TestData> typing_scheme_cases = {
       // Typing '@' should give all the starter pack suggestions (excluding
       // history), featured site search engine, and no IPH.
-      {u"@",
-       {kAiModeUrl, kBookmarksUrl, FeaturedUrlN(1), kGeminiUrl, kTabsUrl}}};
+      {u"@", {kBookmarksUrl, FeaturedUrlN(1), kTabsUrl}}};
   RunTest(typing_scheme_cases);
 }

@@ -40,10 +40,6 @@
 #include "base/mac/mac_util.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
-
 using testing::ElementsAre;
 
 namespace blink {
@@ -156,8 +152,6 @@ class HarfBuzzShaperTest : public FontTestBase {
   const char* kSystemColorEmojiFont = "Apple Color Emoji";
 #elif BUILDFLAG(IS_ANDROID)
   const char* kSystemColorEmojiFont = "Noto Color Emoji";
-#elif BUILDFLAG(IS_WIN)
-  const char* kSystemColorEmojiFont = "Segoe UI Emoji";
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -165,8 +159,6 @@ class HarfBuzzShaperTest : public FontTestBase {
   const char* kSystemMonoTextDefaultEmojiFont = "Hiragino Mincho ProN";
 #elif BUILDFLAG(IS_ANDROID)
   const char* kSystemMonoEmojiFont = "Noto Sans Symbols";
-#elif BUILDFLAG(IS_WIN)
-  const char* kSystemMonoEmojiFont = "Segoe UI Symbol";
 #endif
 
   String GetShapedFontFamilyNameForEmojiVS(Font& font, String text) {
@@ -743,8 +735,8 @@ TEST_P(ShapeParameterTest, MaxGlyphsClusterDevanagari) {
   HarfBuzzShaper shaper(string);
   const ShapeResult* result = ShapeWithParameter(&shaper);
   EXPECT_EQ(length, result->NumCharacters());
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA)
-  // Linux and Fuchsia use Lohit Devanagari. When using that font the shaper
+#if BUILDFLAG(IS_LINUX)
+  // Linux uses Lohit Devanagari. When using that font the shaper
   // returns 32767 glyphs instead of 32769.
   // TODO(crbug.com/933551): Add Noto Sans Devanagari to
   // //third_party/test_fonts and use it here.
@@ -800,7 +792,7 @@ TEST_F(HarfBuzzShaperTest, IdeographicSpace) {
   EXPECT_EQ(run_font_data.size(), 1u);
 }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
 TEST_F(HarfBuzzShaperTest, SystemEmojiVS15) {
 
   Font* mono_font = CreateNotoEmoji();
@@ -918,7 +910,7 @@ TEST_F(HarfBuzzShaperTest, FontVariantEmojiTextSystemFallback) {
     GTEST_SKIP();
   }
   const char* mono_font_name = "STIX Two Math";
-#elif BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
+#elif BUILDFLAG(IS_ANDROID)
   const char* mono_font_name = kSystemMonoEmojiFont;
 #endif
   String text(u"\u26CE");
@@ -1808,8 +1800,8 @@ TEST_F(HarfBuzzShaperTest, SafeToBreakLatinDiscretionaryLigatures) {
 }
 
 // TODO(crbug.com/870712): This test fails due to font fallback differences on
-// Android and Fuchsia.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
+// Android.
+#if BUILDFLAG(IS_ANDROID)
 #define MAYBE_SafeToBreakArabicCommonLigatures \
   DISABLED_SafeToBreakArabicCommonLigatures
 #else

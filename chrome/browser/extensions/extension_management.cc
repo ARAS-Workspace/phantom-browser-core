@@ -27,7 +27,6 @@
 #include "base/version.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
-#include "chrome/browser/extensions/cws_info_service_factory.h"
 #include "chrome/browser/extensions/extension_management_constants.h"
 #include "chrome/browser/extensions/extension_management_internal.h"
 #include "chrome/browser/extensions/external_policy_loader.h"
@@ -43,12 +42,10 @@
 #include "chrome/common/extensions/extension_constants.h"
 #include "chrome/common/pref_names.h"
 #include "components/crx_file/id_util.h"
-#include "components/enterprise/browser/reporting/common_pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/common/content_switches.h"
 #include "extensions/browser/blocklist_extension_prefs.h"
-#include "extensions/browser/cws_info_service.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
 #include "extensions/browser/managed_installation_mode.h"
@@ -64,22 +61,13 @@
 #include "extensions/common/url_pattern.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "google_apis/gaia/gaia_auth_util.h"
-#endif
-
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#else
-#include "components/enterprise/browser/reporting/common_pref_names.h"
-#endif
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "chrome/browser/extensions/management/management_util.h"
 #endif
 
@@ -87,7 +75,7 @@ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 // Disables off-store force-installed extensions in low trust environments.
 BASE_FEATURE(kDisableOffstoreForceInstalledExtensionsInLowTrustEnviroment,
              base::FEATURE_ENABLED_BY_DEFAULT);
@@ -102,9 +90,6 @@ ExtensionManagement::ExtensionManagement(Profile* profile)
     : profile_(profile), pref_service_(profile_->GetPrefs()) {
   TRACE_EVENT0("browser,startup",
                "ExtensionManagement::ExtensionManagement::ctor");
-#if BUILDFLAG(IS_CHROMEOS)
-  is_signin_profile_ = ash::ProfileHelper::IsSigninProfile(profile);
-#endif
   pref_change_registrar_.Init(pref_service_);
   base::RepeatingClosure pref_change_callback = base::BindRepeating(
       &ExtensionManagement::OnExtensionPrefChanged, base::Unretained(this));
@@ -118,16 +103,6 @@ ExtensionManagement::ExtensionManagement(Profile* profile)
                              pref_change_callback);
   pref_change_registrar_.Add(pref_names::kAllowedTypes, pref_change_callback);
   pref_change_registrar_.Add(pref_names::kExtensionManagement,
-                             pref_change_callback);
-  pref_change_registrar_.Add(
-      enterprise_reporting::kCloudExtensionRequestEnabled,
-      pref_change_callback);
-#if !BUILDFLAG(IS_CHROMEOS)
-  pref_change_registrar_.Add(enterprise_reporting::kCloudReportingEnabled,
-                             pref_change_callback);
-#endif
-
-  pref_change_registrar_.Add(pref_names::kExtensionUnpublishedAvailability,
                              pref_change_callback);
 
   // Note that both |global_settings_| and |default_settings_| will be null
@@ -342,36 +317,6 @@ bool ExtensionManagement::IsAllowedManifestType(
   return std::ranges::contains(allowed_types, manifest_type);
 }
 
-bool ExtensionManagement::IsAllowedByUnpublishedAvailabilityPolicy(
-    const Extension* extension) {
-  // This policy only applies to extensions that update from CWS.
-  if (!UpdatesFromWebstore(*extension)) {
-    return true;
-  }
-  if (global_settings_->unpublished_availability_setting ==
-      internal::GlobalSettings::UnpublishedAvailability::kAllowUnpublished) {
-    return true;
-  }
-  if (!cws_info_service_) {
-    cws_info_service_ = CWSInfoServiceFactory::GetForProfile(profile_);
-  }
-  // Return the current published status of the extension in CWS if available.
-  // Otherwise assume the extension is currently published and return true.
-  // Ignore extensions taken down for malware as they are blocklisted and
-  // unloaded independently of policy.
-  // Current publish status may not available if the policy setting just changed
-  // to |kDisableUnpublished|. The actual publish status will be retrieved
-  // by CWSInfoService separately and will trigger this same policy check.
-  std::optional<CWSInfoServiceInterface::CWSInfo> cws_info =
-      cws_info_service_->GetCWSInfo(*extension);
-  if (cws_info.has_value() && cws_info->is_present &&
-      cws_info->violation_type !=
-          CWSInfoServiceInterface::CWSViolationType::kMalware) {
-    return cws_info->is_live;
-  }
-  return true;
-}
-
 bool ExtensionManagement::IsAllowedByUnpackedDeveloperModePolicy(
     const Extension& extension) {
   if (!base::FeatureList::IsEnabled(
@@ -396,7 +341,7 @@ bool ExtensionManagement::IsAllowedByUnpackedDeveloperModePolicy(
 
 bool ExtensionManagement::IsGreylistedForceInstalledInLowTrustEnvironment(
     const ExtensionId& extension_id) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   if (!base::FeatureList::IsEnabled(
           kDisableForceInstalledExtensionsInLowTrustEnviromentWhenGreylisted)) {
     return false;
@@ -422,7 +367,7 @@ bool ExtensionManagement::IsGreylistedForceInstalledInLowTrustEnvironment(
 
 bool ExtensionManagement::IsForceInstalledInLowTrustEnvironment(
     const Extension& extension) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   if (GetInstallationMode(&extension) != ManagedInstallationMode::kForced) {
     return false;
   }
@@ -440,7 +385,7 @@ bool ExtensionManagement::IsForceInstalledInLowTrustEnvironment(
 
 bool ExtensionManagement::ShouldBlockForceInstalledOffstoreExtension(
     const Extension& extension) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   if (!base::FeatureList::IsEnabled(
           kDisableOffstoreForceInstalledExtensionsInLowTrustEnviroment)) {
     return false;
@@ -617,13 +562,6 @@ void ExtensionManagement::Refresh() {
       LoadListPreference(pref_names::kAllowedTypes, true);
   const base::DictValue* dict_pref =
       LoadDictPreference(pref_names::kExtensionManagement, true);
-  const base::Value* extension_request_pref =
-      LoadPreference(enterprise_reporting::kCloudExtensionRequestEnabled, false,
-                     base::Value::Type::BOOLEAN);
-
-  const base::Value* unpublished_availability_pref =
-      LoadPreference(pref_names::kExtensionUnpublishedAvailability,
-                     /*force_managed=*/true, base::Value::Type::INTEGER);
 
   // Reset all settings.
   global_settings_ = std::make_unique<internal::GlobalSettings>();
@@ -632,8 +570,7 @@ void ExtensionManagement::Refresh() {
   default_settings_ = std::make_unique<internal::IndividualSettings>();
 
   // Parse default settings.
-  if ((denied_list_pref && denied_list_pref->contains("*")) ||
-      (extension_request_pref && extension_request_pref->GetBool())) {
+  if (denied_list_pref && denied_list_pref->contains("*")) {
     default_settings_->installation_mode = ManagedInstallationMode::kBlocked;
   }
 
@@ -708,12 +645,6 @@ void ExtensionManagement::Refresh() {
         }
       }
     }
-  }
-
-  if (unpublished_availability_pref) {
-    global_settings_->unpublished_availability_setting =
-        static_cast<internal::GlobalSettings::UnpublishedAvailability>(
-            unpublished_availability_pref->GetInt());
   }
 
   if (dict_pref) {

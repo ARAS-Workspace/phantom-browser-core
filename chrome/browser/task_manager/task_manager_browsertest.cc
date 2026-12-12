@@ -227,6 +227,11 @@ class TaskManagerOOPIFBrowserTest : public TaskManagerBrowserTest,
   bool ShouldExpectSubframes() {
     return content::AreAllSitesIsolatedForTesting();
   }
+
+  std::u16string MatchSubframeSite(std::string_view host) {
+    return MatchSubframe(
+        embedded_test_server()->GetURL(host, "/").spec().c_str());
+  }
 };
 
 INSTANTIATE_TEST_SUITE_P(DefaultIsolation,
@@ -236,7 +241,7 @@ INSTANTIATE_TEST_SUITE_P(SitePerProcess,
                          TaskManagerOOPIFBrowserTest,
                          ::testing::Values(true));
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_ShutdownWhileOpen DISABLED_ShutdownWhileOpen
 #else
 #define MAYBE_ShutdownWhileOpen ShutdownWhileOpen
@@ -424,182 +429,6 @@ IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, NoticeExtensionTab) {
   ASSERT_FALSE(model()->GetTabId(background_page.value()).is_valid());
 }
 
-IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, NoticeAppTabChanges) {
-  ShowTaskManager();
-
-  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII("packaged_app")));
-  const extensions::Extension* extension =
-      extension_registry()->GetExtensionById(
-          last_loaded_extension_id(), extensions::ExtensionRegistry::ENABLED);
-
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAboutBlankTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyApp()));
-
-  // Open a new tab to the app's launch URL and make sure we notice that.
-  GURL url(extension->GetResourceURL("main.html"));
-  ASSERT_TRUE(AddTabAtIndex(0, url, ui::PAGE_TRANSITION_TYPED));
-
-  // There should be 1 "App: " tab and the original new tab page.
-  ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchApp("Packaged App Test")));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyApp()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAboutBlankTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-
-  // Check that the third entry (main.html) is of type extension and has both
-  // a tab contents and an extension.
-  std::optional<size_t> app_tab =
-      FindResourceIndex(MatchApp("Packaged App Test"));
-  ASSERT_TRUE(app_tab.has_value());
-  ASSERT_TRUE(model()->GetTabId(app_tab.value()).is_valid());
-  ASSERT_EQ(2, browser()->tab_strip_model()->count());
-
-  // Unload extension to make sure the tab goes away.
-  UnloadExtension(last_loaded_extension_id());
-
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyApp()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAboutBlankTab()));
-  ASSERT_EQ(1, browser()->tab_strip_model()->count());
-}
-
-IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, NoticeAppTab) {
-  ASSERT_TRUE(LoadExtension(
-      test_data_dir_.AppendASCII("packaged_app")));
-  const extensions::Extension* extension =
-      extension_registry()->GetExtensionById(
-          last_loaded_extension_id(), extensions::ExtensionRegistry::ENABLED);
-
-  // Open a new tab to the app's launch URL and make sure we notice that.
-  GURL url(extension->GetResourceURL("main.html"));
-  ASSERT_TRUE(AddTabAtIndex(0, url, ui::PAGE_TRANSITION_TYPED));
-
-  ShowTaskManager();
-
-  ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchApp("Packaged App Test")));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyApp()));
-
-  // Check that the third entry (main.html) is of type extension and has both
-  // a tab contents and an extension.
-  std::optional<size_t> app_tab =
-      FindResourceIndex(MatchApp("Packaged App Test"));
-  ASSERT_TRUE(app_tab.has_value());
-  ASSERT_TRUE(model()->GetTabId(app_tab.value()).is_valid());
-}
-
-IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, NoticeHostedAppTabChanges) {
-  ShowTaskManager();
-
-  // The app under test acts on URLs whose host is "localhost",
-  // so the URLs we navigate to must have host "localhost".
-  GURL::Replacements replace_host;
-  replace_host.SetHostStr("localhost");
-  GURL base_url = embedded_test_server()->GetURL(
-      "/extensions/api_test/app_process/");
-  base_url = base_url.ReplaceComponents(replace_host);
-
-  // Open a new tab to an app URL before the app is loaded.
-  GURL url(base_url.Resolve("path1/empty.html"));
-  NavigateToURLWithDisposition(browser(), url,
-                               WindowOpenDisposition::NEW_FOREGROUND_TAB,
-                               ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-
-  // Check that the new entry's title starts with "Tab:".
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnyTab()));
-
-  // Load the hosted app and make sure it still starts with "Tab:",
-  // since it hasn't changed to an app process yet.
-  ASSERT_TRUE(LoadExtension(
-      test_data_dir_.AppendASCII("api_test").AppendASCII("app_process")));
-  // Force the TaskManager to query the title.
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAboutBlankTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchTab("Unmodified")));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-
-  // Now reload and check that the last entry's title now starts with "App:".
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  // Force the TaskManager to query the title.
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAboutBlankTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyApp()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchApp("Unmodified")));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-
-  // Disable extension and reload.
-  DisableExtension(last_loaded_extension_id());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  // The hosted app should now show up as a normal "Tab: ".
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAboutBlankTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchTab("Unmodified")));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyApp()));
-}
-
-IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, NoticeHostedAppTabAfterReload) {
-  // The app under test acts on URLs whose host is "localhost",
-  // so the URLs we navigate to must have host "localhost".
-  GURL base_url = embedded_test_server()->GetURL(
-      "localhost", "/extensions/api_test/app_process/");
-
-  // Open a new tab to an app URL before the app is loaded.
-  GURL url(base_url.Resolve("path1/empty.html"));
-  NavigateToURLWithDisposition(browser(), url,
-                               WindowOpenDisposition::NEW_FOREGROUND_TAB,
-                               ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-
-  // Load the hosted app and make sure it still starts with "Tab:",
-  // since it hasn't changed to an app process yet.
-  ASSERT_TRUE(LoadExtension(
-      test_data_dir_.AppendASCII("api_test").AppendASCII("app_process")));
-
-  // Now reload, which should transition this tab to being an App.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  ShowTaskManager();
-
-  // The TaskManager should show this as an "App: "
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyApp()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-}
-
-IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, NoticeHostedAppTabBeforeReload) {
-  // The app under test acts on URLs whose host is "localhost",
-  // so the URLs we navigate to must have host "localhost".
-  GURL base_url = embedded_test_server()->GetURL(
-      "localhost", "/extensions/api_test/app_process/");
-
-  // Open a new tab to an app URL before the app is loaded.
-  GURL url(base_url.Resolve("path1/empty.html"));
-  NavigateToURLWithDisposition(browser(), url,
-                               WindowOpenDisposition::NEW_FOREGROUND_TAB,
-                               ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
-
-  // Load the hosted app and make sure it still starts with "Tab:",
-  // since it hasn't changed to an app process yet.
-  ASSERT_TRUE(LoadExtension(
-      test_data_dir_.AppendASCII("api_test").AppendASCII("app_process")));
-
-  ShowTaskManager();
-
-  // The TaskManager should show this as a "Tab: " because the page hasn't been
-  // reloaded since the hosted app was installed.
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnyTab()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyApp()));
-  ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnyExtension()));
-}
-
 // Regression test for http://crbug.com/40970634.
 IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, ReloadExtension) {
   ShowTaskManager();
@@ -699,7 +528,7 @@ IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, JSHeapMemory) {
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchTab("title1.html")));
 }
 
-#if defined(MEMORY_SANITIZER) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if defined(MEMORY_SANITIZER) || BUILDFLAG(IS_LINUX)
 // This tests times out when MSan is enabled. See https://crbug.com/41417851.
 // Failing on Linux CFI. See https://crbug.com/41476833.
 #define MAYBE_SentDataObserved DISABLED_SentDataObserved
@@ -743,7 +572,7 @@ IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest, MAYBE_SentDataObserved) {
             model()->GetColumnValue(ColumnSpecifier::TOTAL_NETWORK_USE, 0));
 }
 
-#if defined(MEMORY_SANITIZER) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if defined(MEMORY_SANITIZER) || BUILDFLAG(IS_LINUX)
 // This tests times out when MSan is enabled. See https://crbug.com/41417851.
 // Failing on Linux CFI. See https://crbug.com/41476833.
 #define MAYBE_TotalSentDataObserved DISABLED_TotalSentDataObserved
@@ -949,9 +778,9 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest, SubframeHistoryNavigation) {
   ASSERT_NO_FATAL_FAILURE(
       WaitForTaskManagerRows(1, MatchTab("Cross-site iframe factory")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnySubframe()));
 
   content::WebContents* tab =
@@ -972,26 +801,26 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest, SubframeHistoryNavigation) {
                       "frames[0][0].location.href = '" + d_url.spec() + "';"));
 
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(0, MatchSubframe("http://c.com/")));
+      WaitForTaskManagerRows(0, MatchSubframeSite("c.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://d.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("d.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://e.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("e.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(3, MatchAnySubframe()));
 
   ASSERT_TRUE(chrome::CanGoBack(browser()));
   chrome::GoBack(browser(), WindowOpenDisposition::CURRENT_TAB);
 
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(0, MatchSubframe("http://d.com/")));
+      WaitForTaskManagerRows(0, MatchSubframeSite("d.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(0, MatchSubframe("http://e.com/")));
+      WaitForTaskManagerRows(0, MatchSubframeSite("e.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnySubframe()));
 
   ASSERT_TRUE(chrome::CanGoForward(browser()));
@@ -1000,27 +829,27 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest, SubframeHistoryNavigation) {
   // When the subframe appears in the cloned process, it must have a valid
   // process ID.
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerStatToExceed(
-      MatchSubframe("http://d.com/"), ColumnSpecifier::PROCESS_ID,
+      MatchSubframeSite("d.com"), ColumnSpecifier::PROCESS_ID,
       base::kNullProcessId));
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerStatToExceed(
-      MatchSubframe("http://e.com/"), ColumnSpecifier::PROCESS_ID,
+      MatchSubframeSite("e.com"), ColumnSpecifier::PROCESS_ID,
       base::kNullProcessId));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(0, MatchSubframe("http://c.com/")));
+      WaitForTaskManagerRows(0, MatchSubframeSite("c.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://d.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("d.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://e.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("e.com")));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+      WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(3, MatchAnySubframe()));
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnyTab()));
 
   // Subframe processes should report some amount of physical memory usage.
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerStatToExceed(
-      MatchSubframe("http://d.com/"), ColumnSpecifier::MEMORY_FOOTPRINT, 1000));
+      MatchSubframeSite("d.com"), ColumnSpecifier::MEMORY_FOOTPRINT, 1000));
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerStatToExceed(
-      MatchSubframe("http://e.com/"), ColumnSpecifier::MEMORY_FOOTPRINT, 1000));
+      MatchSubframeSite("e.com"), ColumnSpecifier::MEMORY_FOOTPRINT, 1000));
 }
 
 IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest, KillSubframe) {
@@ -1046,12 +875,12 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest, KillSubframe) {
     expected_c_subframes = 0;
   }
 
-  auto check_num_subframes = [](int expected_b_subframes,
-                                int expected_c_subframes) {
+  auto check_num_subframes = [this](int expected_b_subframes,
+                                    int expected_c_subframes) {
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(
-        expected_b_subframes, MatchSubframe("http://b.com/")));
+        expected_b_subframes, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(
-        expected_c_subframes, MatchSubframe("http://c.com/")));
+        expected_c_subframes, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(
         expected_b_subframes + expected_c_subframes, MatchAnySubframe()));
   };
@@ -1080,7 +909,7 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest, KillSubframe) {
   {
     content::ScopedAllowRendererCrashes scoped_allow_renderer_crashes;
     std::optional<size_t> subframe_b =
-        FindResourceIndex(MatchSubframe("http://b.com/"));
+        FindResourceIndex(MatchSubframeSite("b.com"));
     ASSERT_TRUE(subframe_b.has_value());
     ASSERT_TRUE(model()->GetTabId(subframe_b.value()).is_valid());
     model()->Kill(subframe_b.value());
@@ -1136,9 +965,9 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest, NavigateToSubframeProcess) {
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnySubframe()));
   } else {
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnySubframe()));
   }
 
@@ -1197,9 +1026,9 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnySubframe()));
   } else {
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnySubframe()));
   }
 
@@ -1210,9 +1039,9 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnySubframe()));
   } else {
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnySubframe()));
   }
 }
@@ -1242,9 +1071,9 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnySubframe()));
   } else {
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnySubframe()));
   }
 
@@ -1264,9 +1093,9 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnySubframe()));
   } else {
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(0, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(0, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnySubframe()));
   }
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchTab("aac")));
@@ -1279,9 +1108,9 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnySubframe()));
   } else {
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(0, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(0, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnySubframe()));
   }
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchTab("aac")));
@@ -1309,9 +1138,9 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnySubframe()));
   } else {
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(2, MatchAnySubframe()));
   }
 
@@ -1350,11 +1179,11 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
 
   if (ShouldExpectSubframes()) {
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://d.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("d.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(3, MatchAnySubframe()));
   }
   ASSERT_NO_FATAL_FAILURE(
@@ -1366,13 +1195,13 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
   std::vector<size_t> subframe_offsets;
   if (ShouldExpectSubframes()) {
     std::optional<size_t> index_b =
-        FindResourceIndex(MatchSubframe("http://b.com/"));
+        FindResourceIndex(MatchSubframeSite("b.com"));
     ASSERT_TRUE(index_b.has_value());
     std::optional<size_t> index_c =
-        FindResourceIndex(MatchSubframe("http://c.com/"));
+        FindResourceIndex(MatchSubframeSite("c.com"));
     ASSERT_TRUE(index_c.has_value());
     std::optional<size_t> index_d =
-        FindResourceIndex(MatchSubframe("http://d.com/"));
+        FindResourceIndex(MatchSubframeSite("d.com"));
     ASSERT_TRUE(index_d.has_value());
     subframe_offsets = {index_b.value() - index.value(),
                         index_c.value() - index.value(),
@@ -1394,13 +1223,13 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
   if (ShouldExpectSubframes()) {
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(6, MatchAnySubframe()));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(2, MatchSubframe("http://b.com/")));
+        WaitForTaskManagerRows(2, MatchSubframeSite("b.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(2, MatchSubframe("http://c.com/")));
+        WaitForTaskManagerRows(2, MatchSubframeSite("c.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://d.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("d.com")));
     ASSERT_NO_FATAL_FAILURE(
-        WaitForTaskManagerRows(1, MatchSubframe("http://a.com/")));
+        WaitForTaskManagerRows(1, MatchSubframeSite("a.com")));
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(6, MatchAnySubframe()));
   } else {
     ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(0, MatchAnySubframe()));
@@ -1424,19 +1253,19 @@ IN_PROC_BROWSER_TEST_P(TaskManagerOOPIFBrowserTest,
     // Tab 2's a.com subframe should share Tab 1's main frame process and go
     // directly below it.
     EXPECT_EQ(index.value() + 1,
-              FindResourceIndex(MatchSubframe("http://a.com/")));
+              FindResourceIndex(MatchSubframeSite("a.com")));
 
     // The other tab 2 subframes (b.com and c.com) should join existing
     // subframe processes from tab 1.  Check that the b.com and c.com subframe
     // processes now have two rows each.
     std::optional<size_t> subframe_b_index =
-        FindResourceIndex(MatchSubframe("http://b.com/"));
+        FindResourceIndex(MatchSubframeSite("b.com"));
     ASSERT_TRUE(subframe_b_index.has_value());
     std::optional<size_t> subframe_c_index =
-        FindResourceIndex(MatchSubframe("http://c.com/"));
+        FindResourceIndex(MatchSubframeSite("c.com"));
     ASSERT_TRUE(subframe_c_index.has_value());
     std::optional<size_t> subframe_d_index =
-        FindResourceIndex(MatchSubframe("http://d.com/"));
+        FindResourceIndex(MatchSubframeSite("d.com"));
     ASSERT_TRUE(subframe_d_index.has_value());
     EXPECT_EQ(
         "Subframe: http://b.com/",
@@ -1576,11 +1405,7 @@ class PrerenderTaskBrowserTest : public TaskManagerBrowserTest {
 }  // namespace
 
 // TODO(crbug.com/40232771): Flaky on Windows7.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ProperlyShowsTasks DISABLED_ProperlyShowsTasks
-#else
 #define MAYBE_ProperlyShowsTasks ProperlyShowsTasks
-#endif
 // Tests that the task manager properly:
 // 1. shows the Prerender entry when the speculation rule is injected;
 // 2. shows the Prerender entry when the manager is closed and reopened.
@@ -1647,12 +1472,7 @@ IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest, MAYBE_ProperlyShowsTasks) {
 }
 
 // TODO(crbug.com/40232771): Flaky on Windows7.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DeletesTaskAfterPrerenderKilled \
-  DISABLED_DeletesTaskAfterPrerenderKilled
-#else
 #define MAYBE_DeletesTaskAfterPrerenderKilled DeletesTaskAfterPrerenderKilled
-#endif
 // Tests that the task manager properly deletes the prerender task once the
 // prerender is cancelled.
 IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest,
@@ -1690,13 +1510,8 @@ IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest,
 }
 
 // TODO(crbug.com/40232771): Flaky on Windows7.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DeletesTaskAfterTriggerPageKilled \
-  DISABLED_DeletesTaskAfterTriggerPageKilled
-#else
 #define MAYBE_DeletesTaskAfterTriggerPageKilled \
   DeletesTaskAfterTriggerPageKilled
-#endif
 // Tests that the task manager properly deletes the task of the trigger tab and
 // prerender when the trigger is terminated.
 IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest,
@@ -1736,13 +1551,8 @@ IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest,
 }
 
 // TODO(crbug.com/40232771): Flaky on Windows7.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ProperlyShowsPrerenderTaskByAutocompletePredictor \
-  DISABLED_ProperlyShowsPrerenderTaskByAutocompletePredictor
-#else
 #define MAYBE_ProperlyShowsPrerenderTaskByAutocompletePredictor \
   ProperlyShowsPrerenderTaskByAutocompletePredictor
-#endif
 // Test that the autocomplete action predictor trigger Prerender tasks are
 // properly displayed. Such predictor is used to trigger Omnibox Prerender.
 IN_PROC_BROWSER_TEST_F(
@@ -1816,13 +1626,8 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 // TODO(crbug.com/40232771): Flaky on Windows7.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_OmniboxPrerenderActivationClearsTask \
-  DISABLED_OmniboxPrerenderActivationClearsTask
-#else
 #define MAYBE_OmniboxPrerenderActivationClearsTask \
   OmniboxPrerenderActivationClearsTask
-#endif
 // Test that the Omnibox-triggered prerender activation clears the prerender
 // entry in the task manager.
 IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest,
@@ -1868,11 +1673,7 @@ IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest,
 }
 
 // TODO(crbug.com/40232771): Flaky on Windows7.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_NewTabPrerenderShowsTask DISABLED_NewTabPrerenderShowsTask
-#else
 #define MAYBE_NewTabPrerenderShowsTask NewTabPrerenderShowsTask
-#endif
 // Tests that prerendering a new tab (target_hint=_blank) shows a "Prerender:"
 // entry in the task manager, and that the entry disappears after activation and
 // is replaced by a regular tab entry.
@@ -1921,13 +1722,8 @@ IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest,
 }
 
 // TODO(crbug.com/40232771): Flaky on Windows7.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_NewTabPrerenderDeletesTaskOnCancel \
-  DISABLED_NewTabPrerenderDeletesTaskOnCancel
-#else
 #define MAYBE_NewTabPrerenderDeletesTaskOnCancel \
   NewTabPrerenderDeletesTaskOnCancel
-#endif
 // Tests that cancelling a new tab prerender removes its entry from the task
 // manager.
 IN_PROC_BROWSER_TEST_F(PrerenderTaskBrowserTest,
@@ -2306,7 +2102,7 @@ IN_PROC_BROWSER_TEST_F(TaskManagerBrowserTest,
       WaitForTaskManagerRows(1, MatchTab("Title Of Awesomeness")));
   ASSERT_NO_FATAL_FAILURE(WaitForTaskManagerRows(1, MatchAnySubframe()));
   ASSERT_NO_FATAL_FAILURE(
-      WaitForTaskManagerRows(1, MatchSubframe("http://b.test/")));
+      WaitForTaskManagerRows(1, MatchSubframe("http://b.test:*/")));
 
   HideTaskManager();
   // Get hold of the subframe RFH, and stop it from being deleted.

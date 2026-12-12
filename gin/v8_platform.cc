@@ -227,11 +227,6 @@ ThreadIsolatedAllocator* V8Platform::GetThreadIsolatedAllocator() {
 #endif  // PA_BUILDFLAG(ENABLE_THREAD_ISOLATION)
 
 void V8Platform::OnCriticalMemoryPressure() {
-// We only have a reservation on 32-bit Windows systems.
-// TODO(bbudge) Make the #if's in BlinkInitializer match.
-#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_32_BITS)
-  partition_alloc::ReleaseReservation();
-#endif
 }
 
 size_t V8Platform::GetZeroSegmentSize() {

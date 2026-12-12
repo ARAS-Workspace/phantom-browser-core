@@ -19,26 +19,21 @@
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_constants.h"
 #include "chrome/browser/browsing_data/counters/browsing_data_counter_factory.h"
 #include "chrome/browser/browsing_data/counters/browsing_data_counter_utils.h"
-#include "chrome/browser/history/web_history_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toasts/toast_features.h"
-#include "chrome/common/channel_info.h"
 #include "chrome/common/url_constants.h"
 #include "components/browsing_data/content/browsing_data_helper.h"
 #include "components/browsing_data/core/browsing_data_utils.h"
 #include "components/browsing_data/core/cookie_or_cache_deletion_choice.h"
 #include "components/browsing_data/core/features.h"
-#include "components/browsing_data/core/history_notice_utils.h"
 #include "components/browsing_data/core/pref_names.h"
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_member.h"
@@ -60,16 +55,12 @@ using BrowsingDataType = browsing_data::BrowsingDataType;
 
 namespace {
 
-const int kMaxTimesHistoryNoticeShown = 1;
-
 // TODO(msramek): Get the list of deletion preferences from the JS side.
 const char* kCounterPrefs[] = {
     browsing_data::prefs::kDeleteBrowsingHistory,
     browsing_data::prefs::kDeleteCache,
     browsing_data::prefs::kDeleteCookies,
     browsing_data::prefs::kDeleteDownloadHistory,
-    browsing_data::prefs::kDeleteFormData,
-    browsing_data::prefs::kDeleteHostedAppsData,
     browsing_data::prefs::kDeleteSiteSettings,
 };
 
@@ -82,8 +73,7 @@ namespace settings {
 ClearBrowsingDataHandler::ClearBrowsingDataHandler(content::WebUI* webui,
                                                    Profile* profile)
     : profile_(profile),
-      sync_service_(SyncServiceFactory::GetForProfile(profile_)),
-      show_history_deletion_dialog_(false) {}
+      sync_service_(SyncServiceFactory::GetForProfile(profile_)) {}
 
 ClearBrowsingDataHandler::~ClearBrowsingDataHandler() = default;
 
@@ -158,8 +148,6 @@ void ClearBrowsingDataHandler::HandleClearBrowsingData(
 
   CHECK(args_list[1].is_list());
   const base::ListValue& data_type_list = args_list[1].GetList();
-  auto* sentiment_service = TrustSafetySentimentServiceFactory::GetForProfile(
-      Profile::FromWebUI(web_ui()));
   for (const base::Value& type : data_type_list) {
     const std::string pref_name = type.GetString();
     std::optional<BrowsingDataType> data_type =
@@ -205,11 +193,6 @@ void ClearBrowsingDataHandler::HandleClearBrowsingData(
         NOTIMPLEMENTED();
         break;
     }
-
-    // Inform the T&S sentiment service that this datatype was cleared.
-    if (sentiment_service) {
-      sentiment_service->ClearedBrowsingData(*data_type);
-    }
   }
 
   base::flat_set<BrowsingDataType> data_types(std::move(data_type_vector));
@@ -253,34 +236,6 @@ void ClearBrowsingDataHandler::OnClearingTaskFinished(
     const std::string& webui_callback_id,
     const base::flat_set<BrowsingDataType>& data_types,
     uint64_t failed_data_types) {
-  PrefService* prefs = profile_->GetPrefs();
-  int history_notice_shown_times = prefs->GetInteger(
-      browsing_data::prefs::kClearBrowsingDataHistoryNoticeShownTimes);
-
-  // When the deletion is complete, we might show an additional dialog with
-  // a notice about other forms of browsing history. This is the case if
-  const bool show_history_notice =
-      // 1. The dialog is relevant for the user.
-      show_history_deletion_dialog_ &&
-      // 2. The notice has been shown less than |kMaxTimesHistoryNoticeShown|.
-      history_notice_shown_times < kMaxTimesHistoryNoticeShown &&
-      // 3. The selected data types contained browsing history.
-      data_types.find(BrowsingDataType::HISTORY) != data_types.end();
-
-  if (show_history_notice) {
-    // Increment the preference.
-    prefs->SetInteger(
-        browsing_data::prefs::kClearBrowsingDataHistoryNoticeShownTimes,
-        history_notice_shown_times + 1);
-  }
-
-  bool show_passwords_notice =
-      (failed_data_types & chrome_browsing_data_remover::DATA_TYPE_PASSWORDS);
-
-  base::DictValue result;
-  result.Set("showHistoryNotice", show_history_notice);
-  result.Set("showPasswordsNotice", show_passwords_notice);
-
   tabs::TabInterface* const tab =
       tabs::TabInterface::MaybeGetFromContents(web_ui()->GetWebContents());
   if (toast_features::IsEnabled(toast_features::kClearBrowsingDataToast)) {
@@ -307,7 +262,7 @@ void ClearBrowsingDataHandler::OnClearingTaskFinished(
         browsing_data_important_sites_util::kClearBrowsingDataHistoryEventId);
   }
 
-  ResolveJavascriptCallback(base::Value(webui_callback_id), result);
+  ResolveJavascriptCallback(base::Value(webui_callback_id), base::Value());
 }
 
 void ClearBrowsingDataHandler::HandleInitialize(const base::ListValue& args) {
@@ -319,7 +274,6 @@ void ClearBrowsingDataHandler::HandleInitialize(const base::ListValue& args) {
   weak_ptr_factory_.InvalidateWeakPtrs();
 
   UpdateSyncState();
-  RefreshHistoryNotice();
 
   // Restart the counters each time the dialog is reopened.
   //
@@ -393,27 +347,6 @@ base::DictValue ClearBrowsingDataHandler::CreateSyncStateEvent() {
                   IDS_SETTINGS_CLEAR_NON_GOOGLE_SEARCH_HISTORY_NON_PREPOPULATED_DSE));
   }
   return event;
-}
-
-void ClearBrowsingDataHandler::RefreshHistoryNotice() {
-  // If the dialog with history notice has been shown less than
-  // |kMaxTimesHistoryNoticeShown| times, we might have to show it when the
-  // user deletes history. Find out if the conditions are met.
-  int notice_shown_times = profile_->GetPrefs()->GetInteger(
-      browsing_data::prefs::kClearBrowsingDataHistoryNoticeShownTimes);
-
-  if (notice_shown_times < kMaxTimesHistoryNoticeShown) {
-    browsing_data::ShouldPopupDialogAboutOtherFormsOfBrowsingHistory(
-        sync_service_, WebHistoryServiceFactory::GetForProfile(profile_),
-        chrome::GetChannel(),
-        base::BindOnce(&ClearBrowsingDataHandler::UpdateHistoryDeletionDialog,
-                       weak_ptr_factory_.GetWeakPtr()));
-  }
-}
-
-void ClearBrowsingDataHandler::UpdateHistoryDeletionDialog(bool show) {
-  // This is used by OnClearingTaskFinished (when the deletion finishes).
-  show_history_deletion_dialog_ = show;
 }
 
 void ClearBrowsingDataHandler::AddCounter(

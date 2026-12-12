@@ -16,10 +16,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/strings/utf_string_conversions.h"
-#endif
-
 using crash_reporter::GetCrashKeyValue;
 using ::testing::IsEmpty;
 
@@ -48,11 +44,6 @@ TEST_F(CrashKeysTest, ShouldIgnoreBoringFlags) {
   command_line.AppendSwitch("--device-management-url=https://foo/bar");
   command_line.AppendSwitch(
       base::StrCat({"--", switches::kGpuPreferences, "=ABC123"}));
-#if BUILDFLAG(IS_CHROMEOS)
-  command_line.AppendSwitch("--user-data-dir=/tmp");
-  command_line.AppendSwitch("--default-wallpaper-small=test.png");
-  expected_num_switches = "9";
-#endif
 
   crash_keys::SetCrashKeysFromCommandLine(command_line);
 
@@ -69,16 +60,7 @@ namespace {
 
 void InitFromArgv(base::CommandLine& command_line,
                   std::initializer_list<std::string> args) {
-#if BUILDFLAG(IS_WIN)
-  // Convert arguments to wstring on windows.
-  base::CommandLine::StringVector arg_vector;
-  for (std::string arg : args) {
-    arg_vector.push_back(base::ASCIIToWide(arg));
-  }
-  command_line.InitFromArgv(arg_vector);
-#else
   command_line.InitFromArgv(args);
-#endif
 }
 
 }  // namespace

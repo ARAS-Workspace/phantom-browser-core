@@ -177,28 +177,6 @@
       ]
     }
   ],
-  "cecPrivate": {
-    "channel": "stable",
-    "extension_types": ["platform_app"],
-    "platforms": ["chromeos"],
-    "session_types": ["kiosk"],
-    "allowlist": [
-      "1C93BD3CF875F4A73C0B2A163BB8FBDA8B8B3D80",  // http://crbug.com/824667#c15
-      "A3BC37E2148AC4E99BE4B16AF9D42DD1E592BBBE",  // http://crbug.com/824667#c15
-      "307E96539209F95A1A8740C713E6998A73657D96",  // http://crbug.com/824667#c15
-      "E703483CEF33DEC18B4B6DD84B5C776FB9182BDB",  // http://crbug.com/824667#c15
-      "4F25792AF1AA7483936DE29C07806F203C7170A0",  // http://crbug.com/824667#c15
-      "BD8781D757D830FC2E85470A1B6E8A718B7EE0D9",  // http://crbug.com/824667#c15
-      "4AC2B6C63C6480D150DFDA13E4A5956EB1D0DDBB",  // http://crbug.com/824667#c15
-      "81986D4F846CEDDDB962643FA501D1780DD441BB",  // http://crbug.com/824667#c15
-      "A9A9FC0228ADF541F0334F22BEFB8F9C245B21D7"   // http://crbug.com/839189
-    ]
-  },
-  "clipboard": {
-    "channel": "dev",
-    "extension_types": ["platform_app"],
-    "platforms": ["chromeos"]
-  },
   "declarativeNetRequest": {
     "channel": "stable",
     "extension_types": ["extension"]
@@ -261,27 +239,6 @@
       "A28C9619C4C41306FA5236FB4D94DA812F504DE8"   // http://crbug.com/429886
     ]
   },
-  "feedbackPrivate": {
-    "channel": "stable",
-    "extension_types": ["extension", "platform_app"],
-    // "desktop_android" is not supported.
-    "platforms": ["chromeos", "linux", "mac", "win"],
-    "allowlist": [
-      "7910EAFDAF64B947E1CB31B333A9BD14CA556B6C",  // Feedback UI.
-      "1C93BD3CF875F4A73C0B2A163BB8FBDA8B8B3D80",  // http://crbug.com/293683
-      "A3BC37E2148AC4E99BE4B16AF9D42DD1E592BBBE",  // http://crbug.com/293683
-      "8C3741E3AF0B93B6E8E0DDD499BB0B74839EA578",  // http://crbug.com/234235
-      "E703483CEF33DEC18B4B6DD84B5C776FB9182BDB",  // http://crbug.com/234235
-      "307E96539209F95A1A8740C713E6998A73657D96",  // http://crbug.com/329690
-      "4F25792AF1AA7483936DE29C07806F203C7170A0",  // http://crbug.com/407693
-      "BD8781D757D830FC2E85470A1B6E8A718B7EE0D9",  // http://crbug.com/407693
-      "4AC2B6C63C6480D150DFDA13E4A5956EB1D0DDBB",  // http://crbug.com/407693
-      "81986D4F846CEDDDB962643FA501D1780DD441BB",  // http://crbug.com/407693
-      "A9A9FC0228ADF541F0334F22BEFB8F9C245B21D7",  // http://crbug.com/839189
-      "D7986543275120831B39EF28D1327552FC343960",  // http://crbug.com/1103025
-      "A291B26E088FA6BA53FFD72F0916F06EBA7C585A"   // http://crbug.com/1103025
-       ]
-  },
   "fileSystem": [{
     "channel": "stable",
     "extension_types": ["platform_app"],
@@ -324,26 +281,6 @@
   "fileSystem.requestFileSystem": {
     "platforms": ["chromeos"]
   },
-  "hid": [
-    {
-      "channel": "stable",
-      "extension_types": ["platform_app"],
-      // "desktop_android" is not supported.
-      "platforms": ["chromeos", "linux", "mac", "win"]
-    },
-    {
-      "channel": "stable",
-      "extension_types": ["extension"],
-      // "desktop_android" is not supported.
-      "platforms": ["chromeos", "linux", "mac", "win"],
-      "allowlist": [
-        "D7CD4B3956B1F6E970E4AFCBCD4094B1EF4D07B9",  // http://crbug.com/710541
-        "D4EFCCC0CC612380762758BB96C7997224BD6395",  // http://crbug.com/710541
-        "4839A26B29CD1BD021B2E126EF6D28C9CB84018B",  // http://crbug.com/710541
-        "8F44FBB4474CCDF23450B166C9E83E85BD03AE24"   // http://crbug.com/710541
-      ]
-    }
-  ],
   "idle": {
     "channel": "stable",
     "extension_types": ["extension", "legacy_packaged_app", "platform_app"]
@@ -593,11 +530,6 @@
     "channel": "stable",
     "extension_types": ["extension", "legacy_packaged_app", "platform_app"]
   },
-  "serial": {
-    "channel": "stable",
-    "extension_types": ["platform_app"],
-    "platforms": ["chromeos"]
-  },
   "socket": {
     "channel": "stable",
     "extension_types": ["platform_app"],
@@ -697,27 +629,6 @@
       "extension", "legacy_packaged_app", "hosted_app", "platform_app"
     ]
   },
-  "usb": {
-    "channel": "stable",
-    "extension_types": ["platform_app"],
-    "platforms": ["chromeos"]
-  },
-  "usbDevices": [
-    {
-      "channel": "stable",
-      "extension_types": ["platform_app"]
-    },
-    {
-      "channel": "stable",
-      "extension_types": ["extension"],
-      "allowlist": [
-        "D7CD4B3956B1F6E970E4AFCBCD4094B1EF4D07B9",  // http://crbug.com/710541
-        "D4EFCCC0CC612380762758BB96C7997224BD6395",  // http://crbug.com/710541
-        "4839A26B29CD1BD021B2E126EF6D28C9CB84018B",  // http://crbug.com/710541
-        "8F44FBB4474CCDF23450B166C9E83E85BD03AE24"   // http://crbug.com/710541
-      ]
-    }
-  ],
   "videoCapture": [
     {
       "channel": "stable",

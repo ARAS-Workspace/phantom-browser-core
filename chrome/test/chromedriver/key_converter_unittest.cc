@@ -143,30 +143,6 @@ TEST(KeyConverter, WebDriverSpecialNonCharKey) {
   CheckEventsReleaseModifiers(keys, key_events);
 }
 
-#if BUILDFLAG(IS_WIN)
-TEST(KeyConverter, NeedsCtrlAndAlt) {
-  KeyEventBuilder ctrl_builder;
-  ctrl_builder.SetKeyCode(ui::VKEY_CONTROL);
-
-  KeyEventBuilder alt_builder;
-  alt_builder.SetKeyCode(ui::VKEY_MENU);
-
-  KeyEventBuilder q_builder;
-  q_builder.SetModifiers(kControlKeyModifierMask | kAltKeyModifierMask)
-      ->SetKeyCode(ui::VKEY_Q)
-      ->SetText("q", "@");
-
-  std::vector<KeyEvent> key_events;
-  key_events.push_back(ctrl_builder.SetType(kRawKeyDownEventType)->Build());
-  key_events.push_back(alt_builder.SetType(kRawKeyDownEventType)->Build());
-  q_builder.Generate(&key_events);
-  key_events.push_back(alt_builder.SetType(kKeyUpEventType)->Build());
-  key_events.push_back(ctrl_builder.SetType(kKeyUpEventType)->Build());
-
-  ui::ScopedKeyboardLayout keyboard_layout(ui::KEYBOARD_LAYOUT_GERMAN);
-  CheckEventsReleaseModifiers("@", key_events);
-}
-#endif
 
 TEST(KeyConverter, UppercaseCharDoesShift) {
   ui::ScopedKeyboardLayout keyboard_layout(ui::KEYBOARD_LAYOUT_ENGLISH_US);
@@ -248,7 +224,7 @@ TEST(KeyConverter, ToggleModifiers) {
   CheckEventsReleaseModifiers(keys, key_events);
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 // Fails on bots: crbug.com/40301345
 #define MAYBE_AllEnglishKeyboardSymbols DISABLED_AllEnglishKeyboardSymbols
 #else
@@ -306,7 +282,7 @@ TEST(KeyConverter, AllEnglishKeyboardTextChars) {
 TEST(KeyConverter, AllSpecialWebDriverKeysOnEnglishKeyboard) {
   ui::ScopedKeyboardLayout keyboard_layout(ui::KEYBOARD_LAYOUT_ENGLISH_US);
   const auto kTextForKeys = std::to_array<char>({
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
       0,   0,   0,   0,   '\t', 0,   '\r', '\r', 0,   0,   0,   0,   0,
 #else
       0,   0,   0,   0,   0,   0,   '\r', '\r', 0,   0,   0,   0,   0,

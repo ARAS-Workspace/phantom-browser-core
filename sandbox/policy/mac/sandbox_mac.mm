@@ -17,18 +17,13 @@
 #include "sandbox/policy/mac/cdm.sb.h"
 #include "sandbox/policy/mac/common.sb.h"
 #include "sandbox/policy/mac/gpu.sb.h"
-#include "sandbox/policy/mac/mirroring.sb.h"
 #include "sandbox/policy/mac/network.sb.h"
 #include "sandbox/policy/mac/on_device_model_execution.sb.h"
-#include "sandbox/policy/mac/on_device_translation.sb.h"
 #include "sandbox/policy/mac/print_backend.sb.h"
 #include "sandbox/policy/mac/print_compositor.sb.h"
 #include "sandbox/policy/mac/proxy_resolver.sb.h"
 #include "sandbox/policy/mac/renderer.sb.h"
-#include "sandbox/policy/mac/screen_ai.sb.h"
-#include "sandbox/policy/mac/speech_recognition.sb.h"
 #include "sandbox/policy/mac/utility.sb.h"
-#include "sandbox/policy/mac/webnn_model_compilation.sb.h"
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 
 namespace sandbox::policy {
@@ -58,26 +53,16 @@ std::string GetSandboxProfile(sandbox::mojom::Sandbox sandbox_type) {
         return kSeatbeltPolicyString_cdm;
       case sandbox::mojom::Sandbox::kGpu:
         return kSeatbeltPolicyString_gpu;
-      case sandbox::mojom::Sandbox::kMirroring:
-        return kSeatbeltPolicyString_mirroring;
       case sandbox::mojom::Sandbox::kNetwork:
         return kSeatbeltPolicyString_network;
       case sandbox::mojom::Sandbox::kPrintBackend:
         return kSeatbeltPolicyString_print_backend;
       case sandbox::mojom::Sandbox::kPrintCompositor:
         return kSeatbeltPolicyString_print_compositor;
-      case sandbox::mojom::Sandbox::kScreenAI:
-        return kSeatbeltPolicyString_screen_ai;
-      case sandbox::mojom::Sandbox::kSpeechRecognition:
-        return kSeatbeltPolicyString_speech_recognition;
       case sandbox::mojom::Sandbox::kOnDeviceModelExecution:
         return kSeatbeltPolicyString_on_device_model_execution;
-      case sandbox::mojom::Sandbox::kOnDeviceTranslation:
-        return kSeatbeltPolicyString_on_device_translation;
       case sandbox::mojom::Sandbox::kProxyResolver:
         return kSeatbeltPolicyString_proxy_resolver;
-      case sandbox::mojom::Sandbox::kWebNNModelCompilation:
-        return kSeatbeltPolicyString_webnn_model_compilation;
       // `kService` and `kUtility` are the same on OS_MAC, so fallthrough.
       case sandbox::mojom::Sandbox::kService:
       case sandbox::mojom::Sandbox::kServiceWithJit:

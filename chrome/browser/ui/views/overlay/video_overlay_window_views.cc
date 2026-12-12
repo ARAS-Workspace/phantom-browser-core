@@ -34,8 +34,6 @@
 #include "chrome/browser/ui/views/overlay/hang_up_button.h"
 #include "chrome/browser/ui/views/overlay/minimize_button.h"
 #include "chrome/browser/ui/views/overlay/overlay_controls_fade_animation.h"
-#include "chrome/browser/ui/views/overlay/overlay_window_live_caption_button.h"
-#include "chrome/browser/ui/views/overlay/overlay_window_live_caption_dialog.h"
 #include "chrome/browser/ui/views/overlay/playback_image_button.h"
 #include "chrome/browser/ui/views/overlay/resize_handle_button.h"
 #include "chrome/browser/ui/views/overlay/simple_overlay_window_image_button.h"
@@ -77,25 +75,6 @@
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/window/frame_view.h"
 #include "url/origin.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/public/cpp/window_properties.h"  // nogncheck
-#include "chromeos/ui/base/app_types.h"
-#include "chromeos/ui/base/chromeos_ui_constants.h"
-#include "chromeos/ui/base/window_properties.h"
-#include "ui/aura/client/aura_constants.h"
-#include "ui/aura/window.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/shell_integration_win.h"
-#include "content/public/browser/render_widget_host_view.h"
-#include "ui/aura/window.h"
-#include "ui/aura/window_tree_host.h"
-#include "ui/base/ime/text_input_client.h"
-#include "ui/base/ime/win/tsf_input_scope.h"
-#include "ui/base/win/shell.h"
-#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/views/overlay/video_overlay_window_native_widget_mac.h"
@@ -242,40 +221,10 @@ class OverlayWindowFrameView : public views::FrameView {
       return window_component;
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    // If the resize handle is clicked on, we want to force the hit test to
-    // force a resize drag.
-    if (window->AreControlsVisible() &&
-        window->GetResizeHandleControlsBounds().Contains(point)) {
-      return window->GetResizeHTComponent();
-    }
-#endif
-
-    // If the live caption dialog is open, then we'll want to capture all mouse
-    // clicks within the window so we can use them to close the dialog when the
-    // user clicks outside of it.
-    if (!window->GetLiveCaptionDialogBounds().IsEmpty()) {
-      return window_component;
-    }
 
     // Allows for dragging and resizing the window.
     return (window_component == HTNOWHERE) ? HTCAPTION : window_component;
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  void UpdateWindowRoundedCorners() override {
-    // The first call to  occurs in `UpdateWindowRoundedCorners()`. However, the
-    // layer is initialized after the widget is initialized, hence the null
-    // check.
-    ui::Layer* root_view_layer = GetWidget()->GetRootView()->layer();
-    if (root_view_layer) {
-      const gfx::RoundedCornersF window_radii(
-          chromeos::kPipRoundedCornerRadius);
-
-      root_view_layer->SetRoundedCornerRadius(window_radii);
-      root_view_layer->SetIsFastRoundedCorner(true);
-    }
-  }
-#endif
 
   // views::ViewTargeterDelegate:
   bool DoesIntersectRect(const View* target,
@@ -344,12 +293,7 @@ std::unique_ptr<VideoOverlayWindowViews> VideoOverlayWindowViews::Create(
   params.layer_type = ui::LAYER_NOT_DRAWN;
   params.delegate = new OverlayWindowWidgetDelegate();
 
-// Fade in animation is disabled for Document and Video Picture-in-Picture on
-// Windows. On Windows, resizable windows can not be translucent. See
-// crbug.com/425711450.
-#if !BUILDFLAG(IS_WIN)
   params.opacity = views::Widget::InitParams::WindowOpacity::kTranslucent;
-#endif
 
 #if BUILDFLAG(IS_MAC)
   // On Mac, we override the default native widget with our own subclass, which
@@ -359,57 +303,8 @@ std::unique_ptr<VideoOverlayWindowViews> VideoOverlayWindowViews::Create(
       new VideoOverlayWindowNativeWidgetMac(overlay_window.get());
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_CHROMEOS)
-  params.init_properties_container.SetProperty(chromeos::kAppTypeKey,
-                                               chromeos::AppType::BROWSER);
-  params.rounded_corners =
-      gfx::RoundedCornersF(chromeos::kPipRoundedCornerRadius);
-#endif
-
   overlay_window->Init(std::move(params));
   overlay_window->OnRootViewReady();
-
-#if BUILDFLAG(IS_WIN)
-  std::wstring app_user_model_id;
-  BrowserWindowInterface* browser =
-      GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-          controller->GetWebContents());
-  if (browser) {
-    Browser* raw_browser = browser->GetBrowserForMigrationOnly();
-    const base::FilePath& profile_path = browser->GetProfile()->GetPath();
-    // Set the window app id to GetAppUserModelIdForApp if the original window
-    // is an app window, GetAppUserModelIdForBrowser if it's a browser window.
-    app_user_model_id =
-        browser->GetType() == BrowserWindowInterface::Type::TYPE_APP
-            ? shell_integration::win::GetAppUserModelIdForApp(
-                  base::UTF8ToWide(BrowserInitState::From(raw_browser)
-                                       ->create_params()
-                                       .app_name),
-                  profile_path)
-            : shell_integration::win::GetAppUserModelIdForBrowser(profile_path);
-    if (!app_user_model_id.empty()) {
-      ui::win::SetAppIdForWindow(
-          app_user_model_id,
-          overlay_window->GetNativeWindow()->GetHost()->GetAcceleratedWidget());
-    }
-  }
-
-  // Default to private input scope in the case where we don't have a
-  // TextInputClient, such as when this is running inside an InnerWebContents.
-  InputScope input_scope = IS_PRIVATE;
-  ui::TextInputClient* text_input_client = overlay_window->GetController()
-                                               ->GetWebContents()
-                                               ->GetRenderWidgetHostView()
-                                               ->GetTextInputClient();
-  if (text_input_client && text_input_client->ShouldDoLearning()) {
-    input_scope = IS_DEFAULT;
-  }
-
-  ui::tsf_inputscope::SetInputScope(
-      overlay_window->GetNativeWindow()->GetHost()->GetAcceleratedWidget(),
-      input_scope);
-
-#endif  // BUILDFLAG(IS_WIN)
 
   PictureInPictureOcclusionTracker* tracker =
       PictureInPictureWindowManager::GetInstance()->GetOcclusionTracker();
@@ -580,14 +475,6 @@ void VideoOverlayWindowViews::OnNativeWidgetMove() {
   // window.
   UpdateMaxSize(GetWorkAreaForWindow());
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Update the positioning of some icons when the window is moved.
-  WindowQuadrant quadrant =
-      GetCurrentWindowQuadrant(GetBounds(), GetController());
-
-  UpdateResizeHandleBounds(quadrant);
-#endif
-
   views::Widget::OnNativeWidgetMove();
 }
 
@@ -615,17 +502,6 @@ void VideoOverlayWindowViews::OnKeyEvent(ui::KeyEvent* event) {
       event->key_code() == ui::VKEY_TAB) {
     UpdateControlsVisibility(true);
   }
-
-// On Windows, the Alt+F4 keyboard combination closes the window. Only handle
-// closure on key press so Close() is not called a second time when the key
-// is released.
-#if BUILDFLAG(IS_WIN)
-  if (event->type() == ui::EventType::kKeyPressed && event->IsAltDown() &&
-      event->key_code() == ui::VKEY_F4) {
-    CloseAndPauseIfAvailable();
-    event->SetHandled();
-  }
-#endif  // BUILDFLAG(IS_WIN)
 
   // If there's no focused control, then we handle certain keys as if they went
   // to the relevant control.
@@ -677,14 +553,6 @@ void VideoOverlayWindowViews::OnMouseEvent(ui::MouseEvent* event) {
     }
 
     case ui::EventType::kMousePressed:
-      // Hide the live caption dialog if it's visible and the user clicks
-      // outside of it.
-      if (live_caption_dialog_ && live_caption_dialog_->GetVisible() &&
-          !GetLiveCaptionDialogBounds().Contains(event->location()) &&
-          !GetLiveCaptionButtonBounds().Contains(event->location())) {
-        SetLiveCaptionDialogVisibility(false);
-        return;
-      }
       break;
 
     default:
@@ -715,24 +583,6 @@ bool VideoOverlayWindowViews::ShowControlsForGestureIfNecessary(
   return false;
 }
 
-bool VideoOverlayWindowViews::HideLiveCaptionDialogForGestureIfNecessary(
-    ui::GestureEvent* event) {
-  if (event->type() != ui::EventType::kGestureTap) {
-    return false;
-  }
-
-  if (!live_caption_dialog_->GetVisible()) {
-    return false;
-  }
-
-  if (!GetLiveCaptionDialogBounds().Contains(event->location())) {
-    SetLiveCaptionDialogVisibility(false);
-    event->SetHandled();
-    return true;
-  }
-
-  return false;
-}
 
 void VideoOverlayWindowViews::ReEnableControlsAfterMove() {
   is_moving_ = false;
@@ -1027,9 +877,7 @@ bool VideoOverlayWindowViews::ControlsHitTestContainsPoint(
       GetToggleCameraButtonBounds().Contains(point) ||
       GetHangUpButtonBounds().Contains(point) ||
       GetToggleMuteButtonBounds().Contains(point) ||
-      GetProgressViewBounds().Contains(point) ||
-      GetLiveCaptionButtonBounds().Contains(point) ||
-      GetLiveCaptionDialogBounds().Contains(point)) {
+      GetProgressViewBounds().Contains(point)) {
     return true;
   }
   return false;
@@ -1234,16 +1082,6 @@ void VideoOverlayWindowViews::SetUpViews() {
       views::CreateRoundedRectBackground(ui::kColorSysOnTonalContainer, 4));
   live_status->SetVisible(false);
 
-  auto live_caption_button = std::make_unique<OverlayWindowLiveCaptionButton>(
-      base::BindRepeating(&VideoOverlayWindowViews::OnLiveCaptionButtonPressed,
-                          base::Unretained(this)));
-  live_caption_button->SetSize(kActionButtonSize);
-  live_caption_button->SetIsLiveCaptionDialogOpen(false);
-
-  auto live_caption_dialog = std::make_unique<OverlayWindowLiveCaptionDialog>(
-      Profile::FromBrowserContext(
-          controller_->GetWebContents()->GetBrowserContext()));
-  live_caption_dialog->SetVisible(false);
 
   auto toggle_microphone_button =
       std::make_unique<ToggleMicrophoneButton>(base::BindRepeating(
@@ -1279,11 +1117,6 @@ void VideoOverlayWindowViews::SetUpViews() {
         base::Unretained(this)));
     toggle_mute_button->SetSize(kActionButtonSize);
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  auto resize_handle_view =
-      std::make_unique<ResizeHandleButton>(views::Button::PressedCallback());
-#endif
 
   // view::View that holds the video. -----------------------------------------
   video_view->SetPaintToLayer(ui::LAYER_SURFACE);
@@ -1377,10 +1210,6 @@ void VideoOverlayWindowViews::SetUpViews() {
   live_status_ =
       playback_controls_container_view_->AddChildView(std::move(live_status));
 
-  live_caption_button_ = playback_controls_container_view_->AddChildView(
-      std::move(live_caption_button));
-  live_caption_dialog_ =
-      controls_container_view_->AddChildView(std::move(live_caption_dialog));
 
   toggle_camera_button_ = vc_controls_container_view_->AddChildView(
       std::move(toggle_camera_button));
@@ -1394,18 +1223,9 @@ void VideoOverlayWindowViews::SetUpViews() {
         std::move(toggle_mute_button));
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  resize_handle_view_ =
-      controls_container_view_->AddChildView(std::move(resize_handle_view));
-#endif
 }
 
 void VideoOverlayWindowViews::OnRootViewReady() {
-#if BUILDFLAG(IS_CHROMEOS)
-  GetNativeWindow()->SetProperty(ash::kWindowPipTypeKey, true);
-  highlight_border_overlay_ =
-      std::make_unique<HighlightBorderOverlay>(this, nullptr);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   GetRootView()->SetPaintToLayer(ui::LAYER_TEXTURED);
   GetRootView()->layer()->SetName("RootView");
@@ -1490,10 +1310,6 @@ void VideoOverlayWindowViews::OnUpdateControlsBounds() {
 
   WindowQuadrant quadrant = GetCurrentWindowQuadrant(GetBounds(), controller_);
   close_controls_view_->SetPosition(GetBounds().size(), quadrant);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  UpdateResizeHandleBounds(quadrant);
-#endif
 
   constexpr int kTopControlsHeight = 34;
   constexpr int kBottomControlsHeight = 64;
@@ -1672,24 +1488,13 @@ void VideoOverlayWindowViews::OnUpdateControlsBounds() {
        kTimestampHeight});
   live_status_->SetVisible(is_live_);
 
-  gfx::Rect live_caption_button_bounds(
-      bottom_controls_bounds.right() - kBottomControlsHorizontalMargin -
-          kActionButtonSize.width(),
-      bottom_controls_bounds.bottom() - kBottomControlsVerticalMargin -
-          kActionButtonSize.height(),
-      live_caption_button_->width(), live_caption_button_->height());
-
-  live_caption_button_->SetPosition(live_caption_button_bounds.origin());
-
   if (toggle_mute_button_) {
     toggle_mute_button_->SetPosition(
-        {live_caption_button_bounds.x() - kActionButtonSize.width() - 4,
-         live_caption_button_bounds.y()});
+        {bottom_controls_bounds.right() - kBottomControlsHorizontalMargin -
+             kActionButtonSize.width(),
+         bottom_controls_bounds.bottom() - kBottomControlsVerticalMargin -
+             kActionButtonSize.height()});
   }
-
-  live_caption_dialog_->SetPosition(
-      {live_caption_button_bounds.right() - live_caption_dialog_->width(),
-       live_caption_button_bounds.y() - live_caption_dialog_->height()});
 
   // The play/pause button and replay/forward 10 seconds buttons should not be
   // visible while dragging the progress bar or for live media.
@@ -1702,16 +1507,6 @@ void VideoOverlayWindowViews::OnUpdateControlsBounds() {
   forward_10_seconds_button_->SetVisible(!is_dragging_progress_bar &&
                                          !is_live_);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-void VideoOverlayWindowViews::UpdateResizeHandleBounds(
-    WindowQuadrant quadrant) {
-  resize_handle_view_->SetPosition(GetBounds().size(), quadrant);
-  GetNativeWindow()->SetProperty(
-      ash::kWindowPipResizeHandleBoundsKey,
-      new gfx::Rect(GetResizeHandleControlsBounds()));
-}
-#endif
 
 bool VideoOverlayWindowViews::IsActive() const {
   return views::Widget::IsActive();
@@ -1728,23 +1523,13 @@ void VideoOverlayWindowViews::Close() {
 }
 
 void VideoOverlayWindowViews::ShowInactive() {
-// Fade in animation is disabled for Document and Video Picture-in-Picture on
-// Windows. On Windows, resizable windows can not be translucent. See
-// crbug.com/425711450.
-#if BUILDFLAG(IS_WIN)
-  views::Widget::ShowInactive();
-#else
   if (!fade_animator_) {
     fade_animator_ = std::make_unique<PictureInPictureWidgetFadeAnimator>();
   }
   fade_animator_->AnimateShowWindow(
       this, PictureInPictureWidgetFadeAnimator::WidgetShowType::kShowInactive);
-#endif
 
   views::Widget::SetVisibleOnAllWorkspaces(true);
-#if BUILDFLAG(IS_CHROMEOS)
-  non_client_view()->frame_view()->UpdateWindowRoundedCorners();
-#endif
 
   // If there is an existing overlay view, remove it now.
   RemoveOverlayViewIfExists();
@@ -2044,11 +1829,6 @@ void VideoOverlayWindowViews::OnGestureEvent(ui::GestureEvent* event) {
     return;
   }
 
-  // Use the gesture to hide the live caption dialog if it's visible and the
-  // user taps outside of it.
-  if (HideLiveCaptionDialogForGestureIfNecessary(event)) {
-    return;
-  }
 
   // Otherwise, just use default gesture event handling.
   views::Widget::OnGestureEvent(event);
@@ -2070,12 +1850,6 @@ gfx::Rect VideoOverlayWindowViews::GetCloseControlsBounds() {
 gfx::Rect VideoOverlayWindowViews::GetMinimizeControlsBounds() {
   return minimize_button_->GetMirroredBounds();
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-gfx::Rect VideoOverlayWindowViews::GetResizeHandleControlsBounds() {
-  return resize_handle_view_->GetMirroredBounds();
-}
-#endif
 
 gfx::Rect VideoOverlayWindowViews::GetPlayPauseControlsBounds() {
   return play_pause_controls_view_->GetMirroredBounds();
@@ -2113,16 +1887,7 @@ gfx::Rect VideoOverlayWindowViews::GetProgressViewBounds() {
   return progress_view_->GetMirroredBounds();
 }
 
-gfx::Rect VideoOverlayWindowViews::GetLiveCaptionButtonBounds() {
-  return live_caption_button_->GetMirroredBounds();
-}
 
-gfx::Rect VideoOverlayWindowViews::GetLiveCaptionDialogBounds() {
-  if (!live_caption_dialog_->GetVisible()) {
-    return gfx::Rect();
-  }
-  return live_caption_dialog_->GetMirroredBounds();
-}
 
 gfx::Rect VideoOverlayWindowViews::GetToggleMuteButtonBounds() {
   if (!toggle_mute_button_) {
@@ -2171,12 +1936,6 @@ bool VideoOverlayWindowViews::IsTrustedForMediaPlayback() const {
 
   return HasHighMediaEngagement(origin);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-int VideoOverlayWindowViews::GetResizeHTComponent() const {
-  return resize_handle_view_->GetHTComponent();
-}
-#endif
 
 void VideoOverlayWindowViews::TogglePlayPause() {
   // Retrieve expected active state based on what command was sent in
@@ -2267,15 +2026,7 @@ views::Label* VideoOverlayWindowViews::live_status_for_testing() const {
   return live_status_;
 }
 
-OverlayWindowLiveCaptionButton*
-VideoOverlayWindowViews::live_caption_button_for_testing() const {
-  return live_caption_button_;
-}
 
-OverlayWindowLiveCaptionDialog*
-VideoOverlayWindowViews::live_caption_dialog_for_testing() const {
-  return live_caption_dialog_;
-}
 
 views::ImageView* VideoOverlayWindowViews::favicon_view_for_testing() const {
   return favicon_view_;
@@ -2302,12 +2053,6 @@ VideoOverlayWindowViews::back_to_tab_button_for_testing() const {
 gfx::Point VideoOverlayWindowViews::close_image_position_for_testing() const {
   return close_controls_view_->origin();
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-gfx::Point VideoOverlayWindowViews::resize_handle_position_for_testing() const {
-  return resize_handle_view_->origin();
-}
-#endif
 
 VideoOverlayWindowViews::PlaybackState
 VideoOverlayWindowViews::playback_state_for_testing() const {
@@ -2406,40 +2151,7 @@ void VideoOverlayWindowViews::UpdateTimestampLabel(base::TimeDelta current_time,
   }
 }
 
-void VideoOverlayWindowViews::OnLiveCaptionButtonPressed() {
-  SetLiveCaptionDialogVisibility(!live_caption_dialog_->GetVisible());
-}
 
-void VideoOverlayWindowViews::SetLiveCaptionDialogVisibility(
-    bool wanted_visibility) {
-  if (wanted_visibility == live_caption_dialog_->GetVisible()) {
-    return;
-  }
-  live_caption_dialog_->SetVisible(wanted_visibility);
-  live_caption_button_->SetIsLiveCaptionDialogOpen(wanted_visibility);
-
-  views::View* controls_to_be_disabled_when_live_caption_is_open[] = {
-      minimize_button_.get(),
-      back_to_tab_button_.get(),
-      close_controls_view_.get(),
-      replay_10_seconds_button_.get(),
-      play_pause_controls_view_.get(),
-      forward_10_seconds_button_.get(),
-      previous_track_controls_view_.get(),
-      progress_view_.get(),
-      next_track_controls_view_.get(),
-      toggle_camera_button_.get(),
-      toggle_microphone_button_.get(),
-      hang_up_button_.get()};
-  for (auto* control : controls_to_be_disabled_when_live_caption_is_open) {
-    control->SetEnabled(!wanted_visibility);
-  }
-  // Handled separately since it's disabled by default and may not exist in some
-  // configurations.
-  if (toggle_mute_button_) {
-    toggle_mute_button_->SetEnabled(!wanted_visibility);
-  }
-}
 
 void VideoOverlayWindowViews::OnFaviconReceived(const SkBitmap& image) {
   UpdateFavicon(GetCorrectColorTypeImage(image));

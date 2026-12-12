@@ -145,19 +145,11 @@ def CheckWebDevStyle(input_api, output_api):
 
 def CheckNoNewJs(input_api, output_api):
   EXCLUDED_PATHS = [
-    'chrome/browser/resources/bluetooth_internals/',
     'chrome/browser/resources/chromeos/',
-    'chrome/browser/resources/device_log/',
-    # TODO(crbug.com/403113291): Migrate incognito_navigation_blocked_page to
-    # TypeScript and remove exception.
-    'chrome/browser/resources/enterprise/incognito_navigation_blocked_page/',
     'chrome/browser/resources/gaia_auth_host/',
-    'chrome/browser/resources/hangout_services/',
     'chrome/browser/resources/inspect/',
     'chrome/browser/resources/net_internals/',
-    'chrome/browser/resources/network_speech_synthesis/',
     'chrome/browser/resources/new_tab_page_incognito_guest/',
-    'chrome/browser/resources/reading_mode_gdocs_helper/',
   ]
 
   normalized_excluded_paths = []
@@ -180,7 +172,6 @@ def CheckNoNewPolymer(input_api, output_api):
     'chrome/browser/resources/ash/',
     'chrome/browser/resources/chromeos/',
     'chrome/browser/resources/lens/overlay/',
-    'chrome/browser/resources/password_manager/',
     'chrome/browser/resources/settings/',
     # Temporary exception to allow refactoring before Lit migration.
     'chrome/browser/resources/side_panel/bookmarks/',

@@ -21,42 +21,24 @@ source_set("messaging") {
     "native_messaging_host_manifest.h",
   ]
 
-  if (!is_chromeos) {
-    sources += [
-      "native_messaging_policy_handler.cc",
-      "native_messaging_policy_handler.h",
-    ]
+  sources += [
+    "native_messaging_policy_handler.cc",
+    "native_messaging_policy_handler.h",
+  ]
 
-    if (!is_android) {
-      sources += [
-        "launch_context.cc",
-        "launch_context.h",
-        "native_message_process_host.cc",
-        "native_message_process_host.h",
-        "native_messaging_launch_from_native.cc",
-        "native_messaging_launch_from_native.h",
-        "native_process_launcher.cc",
-        "native_process_launcher.h",
-      ]
-    }
+  sources += [
+    "launch_context.cc",
+    "launch_context.h",
+    "native_message_process_host.cc",
+    "native_message_process_host.h",
+    "native_messaging_launch_from_native.cc",
+    "native_messaging_launch_from_native.h",
+    "native_process_launcher.cc",
+    "native_process_launcher.h",
+  ]
 
-    if (is_posix) {
-      sources += [ "launch_context_posix.cc" ]
-    }
-  }
-
-  if (is_chromeos) {
-    sources += [
-      "native_message_built_in_host.cc",
-      "native_message_built_in_host.h",
-      "native_message_echo_host.cc",
-      "native_message_echo_host.h",
-      "native_message_host_chromeos.cc",
-    ]
-  }
-
-  if (is_win) {
-    sources += [ "launch_context_win.cc" ]
+  if (is_posix) {
+    sources += [ "launch_context_posix.cc" ]
   }
 
   public_deps = [
@@ -84,31 +66,7 @@ source_set("messaging") {
     "//url",
   ]
 
-  if (!is_android) {
-    deps += [ "//components/keep_alive_registry" ]
-  }
-
-  if (is_chromeos) {
-    deps += [
-      "//chrome/browser/ash/arc/extensions",
-      "//chrome/browser/ash/drive",
-      "//chrome/browser/ash/guest_os",
-      "//chrome/browser/chromeos/drivefs:native_message_host_origins",
-      "//remoting/host/it2me:chrome_os_host",
-    ]
-  }
-
-  if (is_win) {
-    deps += [
-      "//chrome/browser/win:isolated_browser_support",
-      "//components/app_launch_prefetch",
-      "//ui/views",
-    ]
-  }
-
-  if (is_android) {
-    deps += [ "android" ]
-  }
+  deps += [ "//components/keep_alive_registry" ]
 }
 
 source_set("test_support") {
@@ -138,14 +96,12 @@ source_set("unit_tests") {
   sources = []
 
   if (enable_extensions) {
-    if (!is_chromeos) {
-      sources += [
-        "native_message_process_host_unittest.cc",
-        "native_messaging_host_manifest_unittest.cc",
-        "native_messaging_launch_from_native_unittest.cc",
-        "native_messaging_policy_handler_unittest.cc",
-      ]
-    }
+    sources += [
+      "native_message_process_host_unittest.cc",
+      "native_messaging_host_manifest_unittest.cc",
+      "native_messaging_launch_from_native_unittest.cc",
+      "native_messaging_policy_handler_unittest.cc",
+    ]
   }
 
   deps = [
@@ -194,62 +150,31 @@ source_set("platform_browser_tests") {
   ]
 }
 
-if (!is_android) {
-  source_set("browser_tests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
 
-    sources = [
-      "message_tracker_browsertest.cc",
-      "native_messaging_apitest.cc",
-    ]
+  sources = [
+    "message_tracker_browsertest.cc",
+    "native_messaging_apitest.cc",
+  ]
 
-    deps = [
-      ":messaging",
-      ":test_support",
-      "//base",
-      "//base/test:test_support",
-      "//chrome/browser/profiles:profile",
-      "//chrome/browser/ui",
-      "//chrome/browser/ui/startup",
-      "//chrome/test:test_support",
-      "//extensions:test_support",
-      "//extensions/browser",
-      "//extensions/common",
-      "//testing/gtest",
-    ]
+  deps = [
+    ":messaging",
+    ":test_support",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/profiles:profile",
+    "//chrome/browser/ui",
+    "//chrome/browser/ui/startup",
+    "//chrome/test:test_support",
+    "//extensions:test_support",
+    "//extensions/browser",
+    "//extensions/common",
+    "//testing/gtest",
+  ]
 
-    if (enable_background_mode) {
-      deps += [ "//chrome/browser/background/extensions" ]
-    }
-  }
-}
-
-if (is_win) {
-  # The files below are required to exercise the code that properly launches
-  # Native Hosts with paths containing characters that are problematic for
-  # cmd.exe. crbug.com/41084583
-  executable("native_messaging_test_echo_host") {
-    testonly = true
-    sources = [ "native_messaging_test_echo_host.cc" ]
-    deps = [ "//base" ]
-  }
-
-  copy("native_messaging_test_echo_&_host") {
-    testonly = true
-    src_tool = ":native_messaging_test_echo_host"
-    sources = [ get_label_info(src_tool, "root_out_dir") +
-                "/native_messaging_test_echo_host.exe" ]
-    outputs = [ "$root_build_dir/native_messaging_test_echo_&_host.exe" ]
-    deps = [ src_tool ]
-  }
-
-  copy("native_messaging_test_echo_space_host") {
-    testonly = true
-    src_tool = ":native_messaging_test_echo_host"
-    sources = [ get_label_info(src_tool, "root_out_dir") +
-                "/native_messaging_test_echo_host.exe" ]
-    outputs = [ "$root_build_dir/native_messaging_test_echo_ _host.exe" ]
-    deps = [ src_tool ]
+  if (enable_background_mode) {
+    deps += [ "//chrome/browser/background/extensions" ]
   }
 }

@@ -50,12 +50,9 @@ class BookmarkUtilsTest : public testing::Test,
 
   ~BookmarkUtilsTest() override {}
 
-// Copy and paste is not yet supported on iOS. http://crbug.com/228147
-#if !BUILDFLAG(IS_IOS)
   void TearDown() override {
     ui::Clipboard::DestroyClipboardForCurrentThread();
   }
-#endif  // !BUILDFLAG(IS_IOS)
 
   // Certain user actions require multiple changes to the bookmark model,
   // however these modifications need to be atomic for the undo framework. The
@@ -64,12 +61,8 @@ class BookmarkUtilsTest : public testing::Test,
   // expect one call each to GroupedBookmarkChangesBeginning/Ended.
   void ExpectGroupedChangeCount(int expected_beginning_count,
                                 int expected_ended_count) {
-    // The undo framework is not used under Android.  Thus the group change
-    // events will not be fired and so should not be tested for Android.
-#if !BUILDFLAG(IS_ANDROID)
     EXPECT_EQ(grouped_changes_beginning_count_, expected_beginning_count);
     EXPECT_EQ(grouped_changes_ended_count_, expected_ended_count);
-#endif
   }
 
   base::HistogramTester* histogram() { return &histogram_; }
@@ -257,14 +250,10 @@ TEST_F(BookmarkUtilsTest, GetParentForNewNodes_ClientOverride) {
   std::unique_ptr<BookmarkModel> model(
       TestBookmarkClient::CreateModelWithClient(std::move(client)));
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_EQ(model->mobile_node(), GetParentForNewNodes(model.get(), GURL()));
-#else
   EXPECT_EQ(model->other_node(), GetParentForNewNodes(model.get(), GURL()));
   model->CreateAccountPermanentFolders();
   EXPECT_EQ(model->account_other_node(),
             GetParentForNewNodes(model.get(), GURL()));
-#endif
 
   const BookmarkNode* folder_to_suggest =
       model->AddFolder(model->bookmark_bar_node(), 0, u"Suggested");
@@ -342,7 +331,6 @@ TEST_F(BookmarkUtilsTest, RemoveAllBookmarks) {
   EXPECT_EQ(1u, managed_node->children().size());
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 TEST_F(
     BookmarkUtilsTest,
     GetRecentlyUsedFoldersWithOnlyLocalBookmarks_PermanentNodesOrderUnaffectedByDisplay) {
@@ -932,7 +920,6 @@ TEST_F(BookmarkUtilsTest, GetPermanentNodesForDisplayWithSyncEnabled) {
   EXPECT_THAT(permanent_display_nodes.local_nodes,
               ElementsAre(model->bookmark_bar_node(), model->other_node()));
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 TEST_F(BookmarkUtilsTest,
        GetMostRecentlyModifiedUserFolders_DefaultOrderWithoutAccountBookmarks) {
@@ -940,13 +927,8 @@ TEST_F(BookmarkUtilsTest,
   ASSERT_FALSE(model->account_other_node());
 
   // The local other node should come first in order.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
-              ElementsAre(model->mobile_node()));
-#else   // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
               ElementsAre(model->other_node(), model->bookmark_bar_node()));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 
 TEST_F(BookmarkUtilsTest,
@@ -956,14 +938,9 @@ TEST_F(BookmarkUtilsTest,
 
   // The account other node should come first in order. Local nodes are not
   // included if empty.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
-              ElementsAre(model->account_mobile_node(), model->mobile_node()));
-#else   // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
               ElementsAre(model->account_other_node(),
                           model->account_bookmark_bar_node()));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 TEST_F(
     BookmarkUtilsTest,
@@ -977,13 +954,8 @@ TEST_F(
 
   std::vector<raw_ptr<const BookmarkNode>> recently_modified =
       GetMostRecentlyModifiedUserFolders(model.get());
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  ASSERT_THAT(recently_modified,
-              ElementsAre(model->bookmark_bar_node(), model->mobile_node()));
-#else   // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   ASSERT_THAT(recently_modified,
               ElementsAre(model->bookmark_bar_node(), model->other_node()));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
   // Creating the account permanent folders should push the account other node
   // to the front of the list.
@@ -992,16 +964,10 @@ TEST_F(
 
   // The permanent account nodes should come first in order, then the local
   // ones. The account other node comes first.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_THAT(recently_modified,
-              ElementsAre(model->account_mobile_node(),
-                          model->bookmark_bar_node(), model->mobile_node()));
-#else   // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   EXPECT_THAT(recently_modified,
               ElementsAre(model->account_other_node(),
                           model->account_bookmark_bar_node(),
                           model->bookmark_bar_node(), model->other_node()));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 
 TEST_F(
@@ -1016,16 +982,10 @@ TEST_F(
                 GURL("http://google.com"));
 
   // The local bookmark bar should come first in order.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
-              ElementsAre(model->bookmark_bar_node(),
-                          model->account_mobile_node(), model->mobile_node()));
-#else   // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   EXPECT_THAT(
       GetMostRecentlyModifiedUserFolders(model.get()),
       ElementsAre(model->bookmark_bar_node(), model->account_other_node(),
                   model->account_bookmark_bar_node(), model->other_node()));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 
 TEST_F(
@@ -1040,15 +1000,9 @@ TEST_F(
                 GURL("http://google.com"));
 
   // The account bookmark bar should come first in order.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
-              ElementsAre(model->account_bookmark_bar_node(),
-                          model->account_mobile_node(), model->mobile_node()));
-#else   // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
               ElementsAre(model->account_bookmark_bar_node(),
                           model->account_other_node()));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 
 TEST_F(
@@ -1076,11 +1030,6 @@ TEST_F(
   model->SetDateFolderModified(local_folder1,
                                base::Time::FromMillisecondsSinceUnixEpoch(5));
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  model->SetDateFolderModified(model->mobile_node(),
-                               base::Time::FromMillisecondsSinceUnixEpoch(6));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-
   // This simulates signing out and in again, or turning account storage for
   // bookmarks off and on through the settings. Doing this should row the
   // account permanent nodes first, and then follow the order of the last
@@ -1091,18 +1040,11 @@ TEST_F(
   // The permanent account nodes should come first in order, then the local
   // permanent folders and non-permanent nodes. The account other node comes
   // first.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
-              ElementsAre(model->account_mobile_node(), model->mobile_node(),
-                          local_folder1, model->other_node(), local_folder2,
-                          model->bookmark_bar_node()));
-#else   // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   EXPECT_THAT(GetMostRecentlyModifiedUserFolders(model.get()),
               ElementsAre(model->account_other_node(),
                           model->account_bookmark_bar_node(), local_folder1,
                           model->other_node(), local_folder2,
                           model->bookmark_bar_node()));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 
 }  // namespace

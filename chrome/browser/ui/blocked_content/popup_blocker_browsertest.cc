@@ -26,9 +26,6 @@
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/os_integration/os_integration_manager.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
@@ -72,7 +69,7 @@
 #include "ui/events/keycodes/dom/keycode_converter.h"
 #include "ui/views/widget/widget.h"
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #include "third_party/blink/public/common/switches.h"
 #endif
 
@@ -118,7 +115,7 @@ class PopupBlockerBrowserTest : public InProcessBrowserTest {
     ASSERT_TRUE(embedded_test_server()->Start());
   }
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   void SetUpCommandLine(base::CommandLine* command_line) override {
     // Testing on some platforms is flaky due to slower loading interacting with
     // deferred commits.
@@ -259,8 +256,8 @@ IN_PROC_BROWSER_TEST_F(PopupBlockerBrowserTest, BlockWebContentsCreation) {
                kDontCheckTitle);
 }
 
-// TODO(crbug.com/40144522): Flaky on Mac ASAN and Chrome OS.
-#if (BUILDFLAG(IS_MAC) && defined(ADDRESS_SANITIZER)) || BUILDFLAG(IS_CHROMEOS)
+// TODO(crbug.com/40144522): Flaky on Mac ASAN.
+#if BUILDFLAG(IS_MAC) && defined(ADDRESS_SANITIZER)
 #define MAYBE_BlockWebContentsCreationIncognito \
   DISABLED_BlockWebContentsCreationIncognito
 #else
@@ -474,8 +471,7 @@ IN_PROC_BROWSER_TEST_F(PopupBlockerBrowserTest,
 // https://codereview.chromium.org/23903056
 // BUG=https://code.google.com/p/chromium/issues/detail?id=295299
 // TODO(ananta). Debug and fix this test.
-#if defined(USE_AURA) && \
-    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN))
+#if defined(USE_AURA) && BUILDFLAG(IS_LINUX)
 #define MAYBE_WindowFeatures DISABLED_WindowFeatures
 #else
 #define MAYBE_WindowFeatures WindowFeatures
@@ -712,35 +708,6 @@ IN_PROC_BROWSER_TEST_F(PopupBlockerBrowserTest, MAYBE_PrintPreviewPopUnder) {
 }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
-class PopupBlockerBrowserTestWithWebApps : public PopupBlockerBrowserTest {
- private:
-  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
-};
-
-// Reentrancy regression test for PopunderPreventer attempting to activate a
-// fullscreen web app window that is being closed; see crbug.com/331095620.
-// TODO(crbug.com/335493696): Mac shims don't work with faked fullscreen.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_CloseFullscreenStandaloneWebApp \
-  DISABLED_CloseFullscreenStandaloneWebApp
-#else
-#define MAYBE_CloseFullscreenStandaloneWebApp CloseFullscreenStandaloneWebApp
-#endif
-IN_PROC_BROWSER_TEST_F(PopupBlockerBrowserTestWithWebApps,
-                       MAYBE_CloseFullscreenStandaloneWebApp) {
-  GURL url = embedded_test_server()->GetURL("/web_apps/basic.html");
-  webapps::AppId id = web_app::InstallWebAppFromPage(browser(), url);
-  Browser* app =
-      web_app::LaunchWebAppBrowserAndWait(browser()->GetProfile(), id);
-  WebContents* tab = app->tab_strip_model()->GetActiveWebContents();
-  tab->GetDelegate()->EnterFullscreenModeForTab(tab->GetPrimaryMainFrame(), {});
-  ui_test_utils::FullscreenWaiter(app, {.tab_fullscreen = true}).Wait();
-
-  ui_test_utils::BrowserDestroyedObserver observer(app);
-  app->GetWindow()->Close();
-  observer.Wait();
-}
-
 // Tests that Ctrl+Enter/Cmd+Enter keys on a link open the background tab.
 // TODO(crbug.com/40901768): Re-enable this test
 IN_PROC_BROWSER_TEST_F(PopupBlockerBrowserTest, DISABLED_CtrlEnterKey) {
@@ -771,11 +738,7 @@ IN_PROC_BROWSER_TEST_F(PopupBlockerBrowserTest, DISABLED_CtrlEnterKey) {
 
 // Tests that the tapping gesture with cntl/cmd key on a link open the
 // background tab.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_TapGestureWithCtrlKey DISABLED_TapGestureWithCtrlKey
-#else
 #define MAYBE_TapGestureWithCtrlKey TapGestureWithCtrlKey
-#endif
 IN_PROC_BROWSER_TEST_F(PopupBlockerBrowserTest, MAYBE_TapGestureWithCtrlKey) {
   WebContents* tab = browser()->tab_strip_model()->GetActiveWebContents();
 
@@ -868,7 +831,7 @@ IN_PROC_BROWSER_TEST_F(PopupBlockerBrowserTest, PopupsDisableBackForwardCache) {
 // triggered from a different WebContents. Regression test for
 // https://crbug.com/40719662
 // Flaky on windows and mac: b/40896665.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_PopupTriggeredFromDifferentWebContents \
   DISABLED_PopupTriggeredFromDifferentWebContents
 #else

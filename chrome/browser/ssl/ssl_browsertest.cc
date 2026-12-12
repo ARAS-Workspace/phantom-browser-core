@@ -75,7 +75,6 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
-#include "chrome/common/extensions/api/safe_browsing_private.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/test_launcher_utils.h"
@@ -87,18 +86,13 @@
 #include "components/error_page/content/browser/net_error_auto_reloader.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/network_session_configurator/common/network_switches.h"
-#include "components/network_time/network_time_test_utils.h"
-#include "components/network_time/network_time_tracker.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/testing_pref_service.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/security_interstitials/content/bad_clock_blocking_page.h"
-#include "components/security_interstitials/content/captive_portal_blocking_page.h"
 #include "components/security_interstitials/content/common_name_mismatch_handler.h"
 #include "components/security_interstitials/content/insecure_form_blocking_page.h"
 #include "components/security_interstitials/content/insecure_form_navigation_throttle.h"
@@ -218,16 +212,6 @@
 #include "net/cert/nss_cert_database.h"
 #include "net/cert/x509_util_nss.h"
 #endif  // BUILDFLAG(USE_NSS_CERTS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "base/path_service.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/policy/profile_policy_connector.h"
-#include "chrome/browser/policy/profile_policy_connector_builder.h"
-#include "components/policy/core/common/policy_namespace.h"
-#include "components/policy/core/common/policy_service.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 using content::WebContents;
 namespace AuthState = ssl_test_util::AuthState;
@@ -384,24 +368,6 @@ bool ComparePreAndPostInterstitialSSLStatuses(const content::SSLStatus& one,
          // filled in by the time of an interstitial.
          one.connection_status == two.connection_status &&
          one.pkp_bypassed == two.pkp_bypassed;
-}
-
-void ExpectInterstitialElementHidden(WebContents* tab,
-                                     const std::string& element_id,
-                                     bool expect_hidden) {
-  content::RenderFrameHost* frame = tab->GetPrimaryMainFrame();
-  // Send CMD_TEXT_FOUND to indicate that the 'hidden' class is found, and
-  // CMD_TEXT_NOT_FOUND if not.
-  std::string command = base::StringPrintf(
-      "document.querySelector('#%s')"
-      "    .classList.contains('hidden')"
-      " ? %d : %d;",
-      element_id.c_str(), security_interstitials::CMD_TEXT_FOUND,
-      security_interstitials::CMD_TEXT_NOT_FOUND);
-  int result = content::EvalJs(frame, command).ExtractInt();
-  EXPECT_EQ(expect_hidden ? security_interstitials::CMD_TEXT_FOUND
-                          : security_interstitials::CMD_TEXT_NOT_FOUND,
-            result);
 }
 
 }  // namespace
@@ -826,13 +792,10 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestBrokenHTTPSMetricsReporting_Proceed) {
   histograms.ExpectTotalCount(decision_histogram, 1);
   histograms.ExpectBucketCount(decision_histogram,
                                security_interstitials::MetricsHelper::SHOW, 1);
-  histograms.ExpectTotalCount(interaction_histogram, 2);
+  histograms.ExpectTotalCount(interaction_histogram, 1);
   histograms.ExpectBucketCount(
       interaction_histogram,
       security_interstitials::MetricsHelper::TOTAL_VISITS, 1);
-  histograms.ExpectBucketCount(
-      interaction_histogram,
-      security_interstitials::MetricsHelper::SHOW_ENHANCED_PROTECTION, 1);
 
   // Decision should be recorded.
   SendInterstitialCommand(browser()->tab_strip_model()->GetActiveWebContents(),
@@ -840,7 +803,7 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestBrokenHTTPSMetricsReporting_Proceed) {
   histograms.ExpectTotalCount(decision_histogram, 2);
   histograms.ExpectBucketCount(
       decision_histogram, security_interstitials::MetricsHelper::PROCEED, 1);
-  histograms.ExpectTotalCount(interaction_histogram, 2);
+  histograms.ExpectTotalCount(interaction_histogram, 1);
   histograms.ExpectBucketCount(
       interaction_histogram,
       security_interstitials::MetricsHelper::TOTAL_VISITS, 1);
@@ -866,13 +829,10 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestBrokenHTTPSMetricsReporting_DontProceed) {
   histograms.ExpectTotalCount(decision_histogram, 1);
   histograms.ExpectBucketCount(decision_histogram,
                                security_interstitials::MetricsHelper::SHOW, 1);
-  histograms.ExpectTotalCount(interaction_histogram, 2);
+  histograms.ExpectTotalCount(interaction_histogram, 1);
   histograms.ExpectBucketCount(
       interaction_histogram,
       security_interstitials::MetricsHelper::TOTAL_VISITS, 1);
-  histograms.ExpectBucketCount(
-      interaction_histogram,
-      security_interstitials::MetricsHelper::SHOW_ENHANCED_PROTECTION, 1);
 
   // Decision should be recorded.
   SendInterstitialCommand(browser()->tab_strip_model()->GetActiveWebContents(),
@@ -881,7 +841,7 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestBrokenHTTPSMetricsReporting_DontProceed) {
   histograms.ExpectBucketCount(
       decision_histogram, security_interstitials::MetricsHelper::DONT_PROCEED,
       1);
-  histograms.ExpectTotalCount(interaction_histogram, 2);
+  histograms.ExpectTotalCount(interaction_histogram, 1);
   histograms.ExpectBucketCount(
       interaction_histogram,
       security_interstitials::MetricsHelper::TOTAL_VISITS, 1);
@@ -1006,27 +966,6 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestHTTPSErrorCausedByClockUsingBuildTime) {
   mock_clock->Advance(base::Days(367));
   SSLErrorHandler::SetClockForTesting(mock_clock.get());
   ssl_errors::SetBuildTimeForTesting(base::Time::NowFromSystemTime());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_expired_.GetURL("/title1.html")));
-  WebContents* clock_tab = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(
-      chrome_browser_interstitials::IsShowingBadClockInterstitial(clock_tab));
-  ssl_test_util::CheckSecurityState(clock_tab, net::CERT_STATUS_DATE_INVALID,
-                                    security_state::DANGEROUS,
-                                    AuthState::SHOWING_INTERSTITIAL);
-}
-
-IN_PROC_BROWSER_TEST_F(SSLUITest, TestHTTPSErrorCausedByClockUsingNetwork) {
-  ASSERT_TRUE(https_server_expired_.Start());
-
-  // Set network forward ten minutes, which is sufficient to trigger
-  // the interstitial.
-  g_browser_process->network_time_tracker()->UpdateNetworkTime(
-      base::Time::Now() + base::Minutes(10),
-      base::Milliseconds(1),   /* resolution */
-      base::Milliseconds(500), /* latency */
-      base::TimeTicks::Now() /* posting time of this update */);
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server_expired_.GetURL("/title1.html")));
@@ -1467,78 +1406,10 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestBrowserUseClientCertStoreDynamicUpdate) {
       ShowSSLClientCertificateSelectorTestingHook());
 }
 
-// Tests that requests from service workers can also use certificates
-// auto-selected by policy.
-// https://crbug.com/40894162.
-IN_PROC_BROWSER_TEST_F(SSLUITest, TestServiceWorkerRequestsUseClientCertStore) {
-  // Make the browser use the ClientCertStoreStub instead of the regular one.
-  ProfileNetworkContextServiceFactory::GetForContext(browser()->GetProfile())
-      ->set_client_cert_store_factory_for_testing(
-          base::BindRepeating(&CreateCertStore));
-
-  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
-  {
-    net::SSLServerConfig ssl_config;
-    ssl_config.client_cert_type =
-        net::SSLServerConfig::ClientCertType::REQUIRE_CLIENT_CERT;
-    https_server.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES,
-                              ssl_config);
-  }
-  https_server.ServeFilesFromSourceDirectory("chrome/test/data");
-
-  ASSERT_TRUE(https_server.Start());
-
-  // We set up a page that installs a service worker to perform a fetch to
-  // a separate, cross-origin resource. We need this to be a cross-origin
-  // because visiting the first site (to install the service worker) requires
-  // a cert to be present, so subsequent fetches to that site will succeed
-  // without a separate certificate prompt.
-
-  // Note: These domain names need to match those in
-  // //net/data/ssl/certificates/test_names.pem.
-  GURL requestor_url =
-      https_server.GetURL("a.test", "/ssl/service_worker_fetch/page.html");
-  GURL target_url =
-      https_server.GetURL("b.test", "/ssl/service_worker_fetch/target.txt");
-
-  // Add an entry into AutoSelectCertificateForUrls policy for automatic client
-  // cert selection for both the requestor and target URLs.
-  WebContents* tab = browser()->tab_strip_model()->GetActiveWebContents();
-  Profile* profile = Profile::FromBrowserContext(tab->GetBrowserContext());
-  DCHECK(profile);
-  base::ListValue filters;
-  filters.Append(base::DictValue());
-  base::DictValue setting;
-  setting.Set("filters", std::move(filters));
-  HostContentSettingsMapFactory::GetForProfile(profile)
-      ->SetWebsiteSettingDefaultScope(
-          requestor_url, GURL(), ContentSettingsType::AUTO_SELECT_CERTIFICATE,
-          base::Value(setting.Clone()));
-  HostContentSettingsMapFactory::GetForProfile(profile)
-      ->SetWebsiteSettingDefaultScope(
-          target_url, GURL(), ContentSettingsType::AUTO_SELECT_CERTIFICATE,
-          base::Value(std::move(setting)));
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), requestor_url));
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  // Check the navigation succeeded. The title check verifies we didn't e.g.
-  // get a privacy error.
-  EXPECT_EQ(requestor_url, web_contents->GetLastCommittedURL());
-  EXPECT_EQ(u"My Title", web_contents->GetTitle());
-
-  // Perform a fetch from a worker and validate that it succeeds.
-  EXPECT_EQ(
-      "text content\n",
-      content::EvalJs(web_contents,
-                      content::JsReplace("doFetchInWorker($1);", target_url)));
-}
-
 // Tests that if an extension service worker requests a resource where a
 // client cert is optional (not required) and there are no client certs, the
 // request will continue without a certificate (as opposed to abort).
-#if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
 IN_PROC_BROWSER_TEST_F(
     SSLUITest,
     TestExtensionServiceWorkerCanContinueWithoutACertificate) {
@@ -1851,62 +1722,6 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestDisplaysInsecureForm) {
       expected_level, AuthState::DISPLAYED_FORM_WITH_INSECURE_ACTION);
 }
 
-// Verifies that an SSL interstitial generates SafeBrowsing extension api
-// events.
-IN_PROC_BROWSER_TEST_F(SSLUITest, TestExtensionEvents) {
-  class ExtensionEventObserver : public extensions::EventRouter::TestObserver {
-   public:
-    ExtensionEventObserver() = default;
-
-    ExtensionEventObserver(const ExtensionEventObserver&) = delete;
-    ExtensionEventObserver& operator=(const ExtensionEventObserver&) = delete;
-
-    ~ExtensionEventObserver() override = default;
-
-    // extensions::EventRouter::TestObserver:
-    void OnWillDispatchEvent(const extensions::Event& event) override {
-      event_names_.push_back(event.event_name);
-    }
-
-    void OnDidDispatchEventToProcess(const extensions::Event& event,
-                                     int process_id) override {}
-
-    const std::vector<std::string>& event_names() const { return event_names_; }
-
-   private:
-    std::vector<std::string> event_names_;
-  };
-
-  ExtensionEventObserver observer;
-  extensions::EventRouter::Get(browser()->GetProfile())
-      ->AddObserverForTesting(&observer);
-
-  ASSERT_TRUE(https_server_expired_.Start());
-
-  GURL request_url = https_server_expired_.GetURL("/title1.html");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), request_url));
-
-  WebContents* tab = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(tab != nullptr);
-  ssl_test_util::CheckAuthenticationBrokenState(
-      tab, net::CERT_STATUS_DATE_INVALID, AuthState::SHOWING_INTERSTITIAL);
-
-  // Verifies that security interstitial shown event is observed.
-  EXPECT_TRUE(std::ranges::contains(
-      observer.event_names(), extensions::api::safe_browsing_private::
-                                  OnSecurityInterstitialShown::kEventName));
-
-  ProceedThroughInterstitial(tab);
-
-  // Verifies that security interstitial proceeded event is observed.
-  EXPECT_TRUE(std::ranges::contains(
-      observer.event_names(), extensions::api::safe_browsing_private::
-                                  OnSecurityInterstitialProceeded::kEventName));
-
-  extensions::EventRouter::Get(browser()->GetProfile())
-      ->RemoveObserverForTesting(&observer);
-}
-
 // Visits a page that runs insecure content and tries to suppress the insecure
 // content warnings by randomizing location.hash.
 // Based on http://crbug.com/40092102
@@ -1981,7 +1796,7 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestUnsafeContents) {
 
 // Visits a page with insecure content loaded by JS (after the initial page
 // load).
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 // flaky http://crbug.com/40375913
 #define MAYBE_TestDisplaysInsecureContentLoadedFromJS \
   DISABLED_TestDisplaysInsecureContentLoadedFromJS
@@ -2210,10 +2025,9 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestRefNavigation) {
 }
 
 // Tests that closing a page that opened a pop-up with an interstitial does not
-// crash the browser (crbug.com/40979342).
-// TODO(crbug.com/40714131, crbug.com/40848837): Test is flaky on Linux and
-// Chrome OS.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// crash the browser (crbug.com/40979342). TODO(crbug.com/40714131,
+// crbug.com/40848837): Test is flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_TestCloseTabWithUnsafePopup DISABLED_TestCloseTabWithUnsafePopup
 #else
 #define MAYBE_TestCloseTabWithUnsafePopup TestCloseTabWithUnsafePopup
@@ -3314,7 +3128,6 @@ IN_PROC_BROWSER_TEST_F(SSLUITestIgnoreCertErrors, TestWSS) {
 // Visit a page and establish a WebSocket connection over bad https with
 // --ignore-certificate-errors-spki-list. The connection should be established
 // without interstitial page showing.
-#if !BUILDFLAG(IS_CHROMEOS)  // Chrome OS does not support the flag.
 IN_PROC_BROWSER_TEST_F(SSLUITestIgnoreCertErrorsBySPKIWSS, TestWSSExpired) {
   ASSERT_TRUE(wss_server_expired_.Start());
 
@@ -3334,11 +3147,9 @@ IN_PROC_BROWSER_TEST_F(SSLUITestIgnoreCertErrorsBySPKIWSS, TestWSSExpired) {
   const std::u16string result = watcher.WaitAndGetTitle();
   EXPECT_TRUE(base::EqualsCaseInsensitiveASCII(result, "pass"));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Test that HTTPS pages with a bad certificate don't show an interstitial if
 // the public key matches a value from --ignore-certificate-errors-spki-list.
-#if !BUILDFLAG(IS_CHROMEOS)  // Chrome OS does not support the flag.
 IN_PROC_BROWSER_TEST_F(SSLUITestIgnoreCertErrorsBySPKIHTTPS, TestHTTPS) {
   ASSERT_TRUE(https_server_mismatched_.Start());
 
@@ -3355,11 +3166,9 @@ IN_PROC_BROWSER_TEST_F(SSLUITestIgnoreCertErrorsBySPKIHTTPS, TestHTTPS) {
   ui_test_utils::GetCurrentTabTitle(browser(), &title);
   EXPECT_EQ(title, u"This script has loaded");
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Test subresources from an origin with a bad certificate are loaded if the
 // public key matches a value from --ignore-certificate-errors-spki-list.
-#if !BUILDFLAG(IS_CHROMEOS)  // Chrome OS does not support the flag.
 IN_PROC_BROWSER_TEST_F(SSLUITestIgnoreCertErrorsBySPKIHTTPS,
                        TestInsecureSubresource) {
   ASSERT_TRUE(https_server_.Start());
@@ -3379,7 +3188,6 @@ IN_PROC_BROWSER_TEST_F(SSLUITestIgnoreCertErrorsBySPKIHTTPS,
   // The actual image (Google logo) is 276 pixels wide.
   EXPECT_GT(content::EvalJs(tab, "ImageWidth();"), 200);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Verifies that the interstitial can proceed, even if JavaScript is disabled.
 IN_PROC_BROWSER_TEST_F(SSLUITest, TestInterstitialJavaScriptProceeds) {
@@ -3461,6 +3269,12 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestLearnMoreLinkContainsErrorCode) {
                 ->GetVisibleURL()
                 .GetRef(),
             base::NumberToString(net::ERR_CERT_DATE_INVALID));
+  EXPECT_EQ(browser()
+                ->tab_strip_model()
+                ->GetActiveWebContents()
+                ->GetVisibleURL()
+                .GetHost(),
+            "connection-help");
 }
 
 // Checks that interstitials are not used for subframe SSL errors. Regression
@@ -3543,21 +3357,6 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestInterstitialLinksOpenInNewTab) {
   content::TestNavigationObserver nav_observer(nullptr);
   nav_observer.StartWatchingNewWebContents();
 
-  SSLBlockingPage* ssl_interstitial =
-      static_cast<SSLBlockingPage*>(GetInterstitialPage(interstitial_tab));
-  security_interstitials::SecurityInterstitialControllerClient* client =
-      GetControllerClientFromSSLBlockingPage(ssl_interstitial);
-
-  // Mock out the help center URL so that our test will hit the test server
-  // instead of a real server.
-  // NOTE: The CMD_OPEN_HELP_CENTER code in
-  // components/security_interstitials/core/ssl_error_ui.cc ends up appending
-  // a path to whatever URL is passed to it. Since that path doesn't exist on
-  // our test server, this results in a 404. This is expected behavior, and
-  // things are still working as expected so long as the test passes!
-  const GURL mock_help_center_url = https_server_.GetURL("/title1.html");
-  client->SetBaseHelpCenterUrlForTesting(mock_help_center_url);
-
   EXPECT_EQ(1, browser()->tab_strip_model()->count());
 
   SendInterstitialCommand(interstitial_tab,
@@ -3568,8 +3367,7 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, TestInterstitialLinksOpenInNewTab) {
   EXPECT_EQ(2, browser()->tab_strip_model()->count());
   WebContents* new_tab = browser()->tab_strip_model()->GetActiveWebContents();
   ASSERT_TRUE(new_tab);
-  EXPECT_EQ(mock_help_center_url.GetHost(),
-            new_tab->GetLastCommittedURL().GetHost());
+  EXPECT_EQ("connection-help", new_tab->GetLastCommittedURL().GetHost());
 }
 
 // Verifies that switching tabs, while showing interstitial page, will not
@@ -4018,309 +3816,6 @@ IN_PROC_BROWSER_TEST_F(SSLUITest,
   content::SSLStatus after_interstitial_ssl_status = entry->GetSSL();
   EXPECT_TRUE(ComparePreAndPostInterstitialSSLStatuses(
       clock_interstitial_ssl_status, after_interstitial_ssl_status));
-}
-
-// A fixture for testing on-demand network time queries on SSL
-// certificate date errors. It can simulate a delayed network time
-// request, and it allows the user to configure the experimental
-// parameters of the NetworkTimeTracker. Expects only one network time
-// request to be issued during the test.
-class SSLNetworkTimeBrowserTest : public SSLUITest {
- public:
-  SSLNetworkTimeBrowserTest() : SSLUITest() {
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        network_time::kNetworkTimeServiceQuerying,
-        {{"FetchBehavior", "on-demand-only"}});
-  }
-
-  SSLNetworkTimeBrowserTest(const SSLNetworkTimeBrowserTest&) = delete;
-  SSLNetworkTimeBrowserTest& operator=(const SSLNetworkTimeBrowserTest&) =
-      delete;
-
-  ~SSLNetworkTimeBrowserTest() override = default;
-
-  void SetUpOnMainThread() override {
-    SSLUITest::SetUpOnMainThread();
-    controllable_response_ =
-        std::make_unique<net::test_server::ControllableHttpResponse>(
-            embedded_test_server(), "/", true);
-    ASSERT_TRUE(embedded_test_server()->Start());
-    g_browser_process->network_time_tracker()->SetTimeServerURLForTesting(
-        embedded_test_server()->GetURL("/"));
-  }
-
- protected:
-  void TriggerTimeResponse() {
-    std::string response = "HTTP/1.1 200 OK\nContent-type: text/plain\n";
-    response += base::StringPrintf(
-        "Content-Length: %1d\n",
-        static_cast<int>(strlen(network_time::kGoodTimeResponseBody[0])));
-    response +=
-        "x-cup-server-proof: " +
-        std::string(network_time::kGoodTimeResponseServerProofHeader[0]);
-    response += "\n\n";
-    response += std::string(network_time::kGoodTimeResponseBody[0]);
-    controllable_response_->WaitForRequest();
-    controllable_response_->Send(response);
-  }
-
-  // Asserts that the first time request to the server is currently pending.
-  void CheckTimeQueryPending() {
-    base::Time unused_time;
-    base::TimeDelta unused_uncertainty;
-    ASSERT_EQ(network_time::NetworkTimeTracker::NETWORK_TIME_FIRST_SYNC_PENDING,
-              g_browser_process->network_time_tracker()->GetNetworkTime(
-                  &unused_time, &unused_uncertainty));
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-  std::unique_ptr<net::test_server::ControllableHttpResponse>
-      controllable_response_;
-};
-
-// Tests that if an on-demand network time fetch returns that the clock
-// is okay, a normal SSL interstitial is shown.
-IN_PROC_BROWSER_TEST_F(SSLNetworkTimeBrowserTest, OnDemandFetchClockOk) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  // Use a testing clock set to the time that GoodTimeResponseHandler
-  // returns, to simulate the system clock matching the network time.
-  base::SimpleTestClock testing_clock;
-  SSLErrorHandler::SetClockForTesting(&testing_clock);
-  testing_clock.SetNow(base::Time::FromMillisecondsSinceUnixEpoch(
-      network_time::kGoodTimeResponseHandlerJsTime[0]));
-  // Set the build time to match the testing clock, to ensure that the
-  // build time heuristic doesn't fire.
-  ssl_errors::SetBuildTimeForTesting(testing_clock.Now());
-
-  // Set a long timeout to ensure that the on-demand time fetch completes.
-  SSLErrorHandler::SetInterstitialDelayForTesting(base::Hours(1));
-
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(contents);
-  SSLInterstitialTimerObserver interstitial_timer_observer(contents);
-
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), https_server_expired_.GetURL("/"),
-      WindowOpenDisposition::CURRENT_TAB, ui_test_utils::BROWSER_TEST_NO_WAIT);
-
-  // Once |interstitial_timer_observer| has fired, the request has been
-  // sent. Override the nonce that NetworkTimeTracker expects so that
-  // when the response comes back, it will validate. The nonce can only
-  // be overriden for the current in-flight request, so the test must
-  // call OverrideNonceForTesting() after the request has been sent and
-  // before the response has been received.
-  interstitial_timer_observer.WaitForTimerStarted();
-  g_browser_process->network_time_tracker()->OverrideNonceForTesting(123123123);
-  TriggerTimeResponse();
-
-  EXPECT_TRUE(contents->IsLoading());
-  // False, because an interstitial is not a normal load result.
-  EXPECT_FALSE(content::WaitForLoadStop(contents));
-
-  ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(contents));
-}
-
-// Tests that if an on-demand network time fetch returns that the clock
-// is wrong, a bad clock interstitial is shown.
-IN_PROC_BROWSER_TEST_F(SSLNetworkTimeBrowserTest, OnDemandFetchClockWrong) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  // Use a testing clock set to a time that is different from what
-  // GoodTimeResponseHandler returns, simulating a system clock that is
-  // 30 days ahead of the network time.
-  base::SimpleTestClock testing_clock;
-  SSLErrorHandler::SetClockForTesting(&testing_clock);
-  testing_clock.SetNow(base::Time::FromMillisecondsSinceUnixEpoch(
-      network_time::kGoodTimeResponseHandlerJsTime[0]));
-  testing_clock.Advance(base::Days(30));
-  // Set the build time to match the testing clock, to ensure that the
-  // build time heuristic doesn't fire.
-  ssl_errors::SetBuildTimeForTesting(testing_clock.Now());
-
-  // Set a long timeout to ensure that the on-demand time fetch completes.
-  SSLErrorHandler::SetInterstitialDelayForTesting(base::Hours(1));
-
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(contents);
-  SSLInterstitialTimerObserver interstitial_timer_observer(contents);
-
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), https_server_expired_.GetURL("/"),
-      WindowOpenDisposition::CURRENT_TAB, ui_test_utils::BROWSER_TEST_NO_WAIT);
-
-  // Once |interstitial_timer_observer| has fired, the request has been
-  // sent. Override the nonce that NetworkTimeTracker expects so that
-  // when the response comes back, it will validate. The nonce can only
-  // be overriden for the current in-flight request, so the test must
-  // call OverrideNonceForTesting() after the request has been sent and
-  // before the response has been received.
-  interstitial_timer_observer.WaitForTimerStarted();
-  g_browser_process->network_time_tracker()->OverrideNonceForTesting(123123123);
-  TriggerTimeResponse();
-
-  EXPECT_TRUE(contents->IsLoading());
-  // False, because an interstitial is not a normal load result.
-  EXPECT_FALSE(content::WaitForLoadStop(contents));
-
-  ASSERT_TRUE(
-      chrome_browser_interstitials::IsShowingBadClockInterstitial(contents));
-}
-
-// Tests that if the timeout expires before the network time fetch
-// returns, then a normal SSL interstitial is shown.
-IN_PROC_BROWSER_TEST_F(SSLNetworkTimeBrowserTest,
-                       TimeoutExpiresBeforeFetchCompletes) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  // Set the timer to fire immediately.
-  SSLErrorHandler::SetInterstitialDelayForTesting(base::TimeDelta());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           https_server_expired_.GetURL("/")));
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(contents);
-
-  ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(contents));
-
-  // Navigate away, and then trigger the network time response; no crash should
-  // occur.
-  ASSERT_TRUE(https_server_.Start());
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), https_server_.GetURL("/")));
-  ASSERT_NO_FATAL_FAILURE(CheckTimeQueryPending());
-  TriggerTimeResponse();
-}
-
-// Tests that if the user stops the page load before either the network
-// time fetch completes or the timeout expires, then there is no interstitial.
-IN_PROC_BROWSER_TEST_F(SSLNetworkTimeBrowserTest, StopBeforeTimeoutExpires) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  // Set the timer to a long delay.
-  SSLErrorHandler::SetInterstitialDelayForTesting(base::Hours(1));
-
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(contents);
-  SSLInterstitialTimerObserver interstitial_timer_observer(contents);
-
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), https_server_expired_.GetURL("/"),
-      WindowOpenDisposition::CURRENT_TAB, ui_test_utils::BROWSER_TEST_NO_WAIT);
-  interstitial_timer_observer.WaitForTimerStarted();
-
-  EXPECT_TRUE(contents->IsLoading());
-  contents->Stop();
-  EXPECT_TRUE(content::WaitForLoadStop(contents));
-
-  // Make sure that the |SSLErrorHandler| is deleted.
-  EXPECT_FALSE(SSLErrorHandler::FromWebContents(contents));
-  EXPECT_FALSE(chrome_browser_interstitials::IsShowingInterstitial(contents));
-  EXPECT_FALSE(contents->IsLoading());
-
-  // Navigate away, and then trigger the network time response; no crash should
-  // occur.
-  ASSERT_TRUE(https_server_.Start());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_.GetURL("/title1.html")));
-  ASSERT_NO_FATAL_FAILURE(CheckTimeQueryPending());
-  TriggerTimeResponse();
-}
-
-// Tests that if the user reloads the page before either the network
-// time fetch completes or the timeout expires, then there is no interstitial.
-IN_PROC_BROWSER_TEST_F(SSLNetworkTimeBrowserTest, ReloadBeforeTimeoutExpires) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  // Set the timer to a long delay.
-  SSLErrorHandler::SetInterstitialDelayForTesting(base::Hours(1));
-
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  SSLInterstitialTimerObserver interstitial_timer_observer(contents);
-
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), https_server_expired_.GetURL("/"),
-      WindowOpenDisposition::CURRENT_TAB, ui_test_utils::BROWSER_TEST_NO_WAIT);
-  interstitial_timer_observer.WaitForTimerStarted();
-
-  EXPECT_TRUE(contents->IsLoading());
-  content::TestNavigationObserver observer(contents);
-  chrome::Reload(browser(), WindowOpenDisposition::CURRENT_TAB);
-  observer.Wait();
-
-  // Make sure that the |SSLErrorHandler| is deleted.
-  EXPECT_FALSE(SSLErrorHandler::FromWebContents(contents));
-  EXPECT_FALSE(chrome_browser_interstitials::IsShowingInterstitial(contents));
-  EXPECT_FALSE(contents->IsLoading());
-
-  // Navigate away, and then trigger the network time response and wait
-  // for the response; no crash should occur.
-  ASSERT_TRUE(https_server_.Start());
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), https_server_.GetURL("/")));
-  ASSERT_NO_FATAL_FAILURE(CheckTimeQueryPending());
-  TriggerTimeResponse();
-}
-
-// Tests that if the user navigates away before either the network time
-// fetch completes or the timeout expires, then there is no
-// interstitial.
-IN_PROC_BROWSER_TEST_F(SSLNetworkTimeBrowserTest,
-                       NavigateAwayBeforeTimeoutExpires) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  ASSERT_TRUE(https_server_.Start());
-  // Set the timer to a long delay.
-  SSLErrorHandler::SetInterstitialDelayForTesting(base::Hours(1));
-
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  SSLInterstitialTimerObserver interstitial_timer_observer(contents);
-
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), https_server_expired_.GetURL("/"),
-      WindowOpenDisposition::CURRENT_TAB, ui_test_utils::BROWSER_TEST_NO_WAIT);
-  interstitial_timer_observer.WaitForTimerStarted();
-
-  EXPECT_TRUE(contents->IsLoading());
-  content::TestNavigationObserver observer(contents, 1);
-  browser()->OpenURL(
-      content::OpenURLParams(https_server_.GetURL("/"), content::Referrer(),
-                             WindowOpenDisposition::CURRENT_TAB,
-                             ui::PAGE_TRANSITION_TYPED, false),
-      /*navigation_handle_callback=*/{});
-  observer.Wait();
-
-  // Make sure that the |SSLErrorHandler| is deleted.
-  EXPECT_FALSE(SSLErrorHandler::FromWebContents(contents));
-  EXPECT_FALSE(chrome_browser_interstitials::IsShowingInterstitial(contents));
-  EXPECT_FALSE(contents->IsLoading());
-
-  // Navigate away, and then trigger the network time response and wait
-  // for the response; no crash should occur.
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), https_server_.GetURL("/")));
-  ASSERT_NO_FATAL_FAILURE(CheckTimeQueryPending());
-  TriggerTimeResponse();
-}
-
-// Tests that if the user closes the tab before the network time fetch
-// completes, it doesn't cause a crash.
-IN_PROC_BROWSER_TEST_F(SSLNetworkTimeBrowserTest,
-                       CloseTabBeforeNetworkFetchCompletes) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  // Set the timer to fire immediately.
-  SSLErrorHandler::SetInterstitialDelayForTesting(base::TimeDelta());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           https_server_expired_.GetURL("/")));
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(contents);
-
-  ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(contents));
-
-  // Open a second tab, close the first, and then trigger the network time
-  // response and wait for the response; no crash should occur.
-  ASSERT_TRUE(https_server_.Start());
-  ASSERT_FALSE(
-      AddTabAtIndex(1, https_server_.GetURL("/"), ui::PAGE_TRANSITION_TYPED));
-  chrome::CloseWebContents(browser(), contents, false);
-  ASSERT_NO_FATAL_FAILURE(CheckTimeQueryPending());
-  TriggerTimeResponse();
 }
 
 class CommonNameMismatchBrowserTest : public CertVerifierBrowserTest {
@@ -4785,8 +4280,8 @@ class SSLBlockingPageIDNTest
   }
 };
 
-// Flaky on mac OS and Windows: https://crbug.com/41300407
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+// Flaky on mac OS: https://crbug.com/41300407
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SSLBlockingPageDecodesIDN DISABLED_SSLBlockingPageDecodesIDN
 #else
 #define MAYBE_SSLBlockingPageDecodesIDN SSLBlockingPageDecodesIDN
@@ -5263,60 +4758,6 @@ IN_PROC_BROWSER_TEST_F(SSLUITestIgnoreLocalhostCertErrors,
       browser(), embedded_test_server()->GetURL("/ssl/google.html")));
   WebContents* tab = browser()->tab_strip_model()->GetActiveWebContents();
   ASSERT_TRUE(content::ExecJs(tab, "window.open()"));
-}
-
-std::unique_ptr<chrome_browser_ssl::SSLErrorAssistantConfig>
-MakeCaptivePortalConfig(int version_id,
-                        const std::set<std::string>& spki_hashes) {
-  auto config_proto =
-      std::make_unique<chrome_browser_ssl::SSLErrorAssistantConfig>();
-  config_proto->set_version_id(version_id);
-  for (const std::string& hash : spki_hashes) {
-    config_proto->add_captive_portal_cert()->set_sha256_hash(hash);
-  }
-  return config_proto;
-}
-
-// Tests the scenario where the OS reports a captive portal. A captive portal
-// interstitial should be displayed. The test then switches OS captive portal
-// status to false and reloads the page. This time, a normal SSL interstitial
-// will be displayed.
-IN_PROC_BROWSER_TEST_F(SSLUITest, OSReportsCaptivePortal) {
-  ASSERT_TRUE(https_server_mismatched_.Start());
-  base::HistogramTester histograms;
-  bool netwok_connectivity_reported = false;
-  SSLErrorHandler::SetOSReportsCaptivePortalForTesting(true);
-  SSLErrorHandler::SetReportNetworkConnectivityCallbackForTesting(
-      base::BindLambdaForTesting([&]() {
-        SSLErrorHandler::SetOSReportsCaptivePortalForTesting(false);
-        netwok_connectivity_reported = true;
-      }));
-
-  // Navigate to an unsafe page on the server.
-  WebContents* tab = browser()->tab_strip_model()->GetActiveWebContents();
-  SSLInterstitialTimerObserver interstitial_timer_observer(tab);
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_mismatched_.GetURL("/ssl/blank_page.html")));
-
-  ASSERT_TRUE(
-      chrome_browser_interstitials::IsShowingCaptivePortalInterstitial(tab));
-  EXPECT_FALSE(interstitial_timer_observer.timer_started());
-
-  // Check that the histogram for the captive portal cert was recorded.
-  histograms.ExpectTotalCount(SSLErrorHandler::GetHistogramNameForTesting(), 3);
-  histograms.ExpectBucketCount(SSLErrorHandler::GetHistogramNameForTesting(),
-                               SSLErrorHandler::HANDLE_ALL, 1);
-  histograms.ExpectBucketCount(
-      SSLErrorHandler::GetHistogramNameForTesting(),
-      SSLErrorHandler::SHOW_CAPTIVE_PORTAL_INTERSTITIAL_OVERRIDABLE, 1);
-  histograms.ExpectBucketCount(SSLErrorHandler::GetHistogramNameForTesting(),
-                               SSLErrorHandler::OS_REPORTS_CAPTIVE_PORTAL, 1);
-
-  // Reload the URL. This time the OS should not report a captive portal.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_mismatched_.GetURL("/ssl/blank_page.html")));
-  ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(tab));
-  EXPECT_TRUE(netwok_connectivity_reported);
 }
 
 // Tests that the committed interstitial flag triggers the code path to show an
@@ -5945,7 +5386,7 @@ class SSLUIMITMSoftwareTest : public CertVerifierBrowserTest {
     SSLInterstitialTimerObserver interstitial_timer_observer(tab);
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetHSTSTestURL()));
     ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(tab));
-    EXPECT_TRUE(interstitial_timer_observer.timer_started());
+    EXPECT_FALSE(interstitial_timer_observer.timer_started());
 
     // Check that a MITM software interstitial was not recorded in histogram.
     histograms.ExpectTotalCount(SSLErrorHandler::GetHistogramNameForTesting(),
@@ -6071,7 +5512,7 @@ IN_PROC_BROWSER_TEST_F(
   SSLInterstitialTimerObserver interstitial_timer_observer(tab);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetHSTSTestURL()));
   ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(tab));
-  EXPECT_TRUE(interstitial_timer_observer.timer_started());
+  EXPECT_FALSE(interstitial_timer_observer.timer_started());
 
   // Check that a MITM software interstitial was not recorded in histogram.
   histograms.ExpectTotalCount(SSLErrorHandler::GetHistogramNameForTesting(), 2);
@@ -6118,7 +5559,7 @@ IN_PROC_BROWSER_TEST_F(
   SSLInterstitialTimerObserver interstitial_timer_observer(tab);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetHSTSTestURL()));
   ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(tab));
-  EXPECT_TRUE(interstitial_timer_observer.timer_started());
+  EXPECT_FALSE(interstitial_timer_observer.timer_started());
 
   // Check that a MITM software interstitial was not recorded in histogram.
   histograms.ExpectTotalCount(SSLErrorHandler::GetHistogramNameForTesting(), 2);
@@ -6163,7 +5604,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIMITMSoftwareEnabledTest,
   SSLInterstitialTimerObserver interstitial_timer_observer(tab);
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetHSTSTestURL()));
   ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(tab));
-  EXPECT_TRUE(interstitial_timer_observer.timer_started());
+  EXPECT_FALSE(interstitial_timer_observer.timer_started());
 
   // Check that a MITM software interstitial was not recorded in histogram.
   histograms.ExpectTotalCount(SSLErrorHandler::GetHistogramNameForTesting(), 2);
@@ -6214,7 +5655,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIMITMSoftwareEnabledTest,
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server()->GetURL("/ssl/blank_page.html")));
   ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(tab));
-  EXPECT_TRUE(interstitial_timer_observer.timer_started());
+  EXPECT_FALSE(interstitial_timer_observer.timer_started());
 
   // Check that the histogram for an overridable SSL interstitial was
   // recorded.
@@ -6372,55 +5813,7 @@ IN_PROC_BROWSER_TEST_F(SSLUITest, OpenHelpCenterInNewTab) {
   ASSERT_TRUE(new_tab);
   EXPECT_NE(new_tab, interstitial_tab);
   EXPECT_FALSE(chrome_browser_interstitials::IsShowingInterstitial(new_tab));
-}
-
-IN_PROC_BROWSER_TEST_F(SSLUITest, OpenReportingPrivacyInNewTab) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  WebContents* interstitial_tab =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_expired_.GetURL("/ssl/google.html")));
-  ASSERT_TRUE(
-      chrome_browser_interstitials::IsShowingSSLInterstitial(interstitial_tab));
-
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-
-  content::TestNavigationObserver nav_observer(nullptr);
-  nav_observer.StartWatchingNewWebContents();
-  SendInterstitialCommand(
-      interstitial_tab,
-      security_interstitials::CMD_OPEN_REPORTING_PRIVACY_IN_NEW_TAB);
-  nav_observer.Wait();
-
-  EXPECT_EQ(2, browser()->tab_strip_model()->count());
-  WebContents* new_tab = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(new_tab);
-  EXPECT_NE(new_tab, interstitial_tab);
-  EXPECT_FALSE(chrome_browser_interstitials::IsShowingInterstitial(new_tab));
-}
-
-IN_PROC_BROWSER_TEST_F(SSLUITest, OpenWhitepaperInNewTab) {
-  ASSERT_TRUE(https_server_expired_.Start());
-  WebContents* interstitial_tab =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_expired_.GetURL("/ssl/google.html")));
-  ASSERT_TRUE(
-      chrome_browser_interstitials::IsShowingSSLInterstitial(interstitial_tab));
-
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-
-  content::TestNavigationObserver nav_observer(nullptr);
-  nav_observer.StartWatchingNewWebContents();
-  SendInterstitialCommand(
-      interstitial_tab, security_interstitials::CMD_OPEN_WHITEPAPER_IN_NEW_TAB);
-  nav_observer.Wait();
-
-  EXPECT_EQ(2, browser()->tab_strip_model()->count());
-  WebContents* new_tab = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(new_tab);
-  EXPECT_NE(new_tab, interstitial_tab);
-  EXPECT_FALSE(chrome_browser_interstitials::IsShowingInterstitial(new_tab));
+  EXPECT_EQ("connection-help", new_tab->GetLastCommittedURL().GetHost());
 }
 
 IN_PROC_BROWSER_TEST_F(SSLUITest, ShowCertificateViewer) {
@@ -6572,7 +5965,7 @@ class SSLUIDynamicInterstitialTest : public CertVerifierBrowserTest {
     chrome_browser_ssl::DynamicInterstitial* filter =
         config_proto->add_dynamic_interstitial();
     filter->set_interstitial_type(chrome_browser_ssl::DynamicInterstitial::
-                                      INTERSTITIAL_PAGE_CAPTIVE_PORTAL);
+                                      INTERSTITIAL_PAGE_MITM_SOFTWARE);
     filter->set_cert_error(
         chrome_browser_ssl::DynamicInterstitial::ERR_CERT_COMMON_NAME_INVALID);
 
@@ -6642,7 +6035,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest, Match) {
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    ASSERT_EQ(CaptivePortalBlockingPage::kTypeForTesting,
+    ASSERT_EQ(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -6677,7 +6070,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest, MatchUnknownCertError) {
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    ASSERT_EQ(CaptivePortalBlockingPage::kTypeForTesting,
+    ASSERT_EQ(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -6713,7 +6106,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest,
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    ASSERT_EQ(CaptivePortalBlockingPage::kTypeForTesting,
+    ASSERT_EQ(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -6749,7 +6142,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest,
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    ASSERT_EQ(CaptivePortalBlockingPage::kTypeForTesting,
+    ASSERT_EQ(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -6786,7 +6179,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest, MismatchHash) {
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    EXPECT_NE(CaptivePortalBlockingPage::kTypeForTesting,
+    EXPECT_NE(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -6822,7 +6215,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest, MismatchCertError) {
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    EXPECT_NE(CaptivePortalBlockingPage::kTypeForTesting,
+    EXPECT_NE(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -6857,7 +6250,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest, MismatchCommonNameRegex) {
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    EXPECT_NE(CaptivePortalBlockingPage::kTypeForTesting,
+    EXPECT_NE(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -6893,7 +6286,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest,
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    EXPECT_NE(CaptivePortalBlockingPage::kTypeForTesting,
+    EXPECT_NE(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -6929,7 +6322,7 @@ IN_PROC_BROWSER_TEST_F(SSLUIDynamicInterstitialTest, MismatchWhenOverridable) {
     security_interstitials::SecurityInterstitialPage* interstitial_page =
         GetInterstitialDelegate(tab);
     ASSERT_TRUE(interstitial_page);
-    EXPECT_NE(CaptivePortalBlockingPage::kTypeForTesting,
+    EXPECT_NE(MITMSoftwareBlockingPage::kTypeForTesting,
               interstitial_page->GetTypeForTesting());
   }
 }
@@ -7121,80 +6514,6 @@ IN_PROC_BROWSER_TEST_F(SSLUIAutoReloadTest, AutoReloadDisabled) {
   const std::optional<base::OneShotTimer>& timer =
       reloader->next_reload_timer_for_testing();
   EXPECT_EQ(std::nullopt, timer);
-}
-
-class SSLUITestWithEnhancedProtectionMessage : public SSLUITest {
- public:
-  SSLUITestWithEnhancedProtectionMessage() = default;
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(SSLUITestWithEnhancedProtectionMessage,
-                       VerifyEnhancedProtectionMessageShown) {
-  base::HistogramTester histograms;
-  const std::string interaction_histogram =
-      "interstitial.ssl_overridable.interaction";
-
-  safe_browsing::SetExtendedReportingPrefForTests(
-      browser()->GetProfile()->GetPrefs(), true);
-  safe_browsing::SetSafeBrowsingState(
-      browser()->GetProfile()->GetPrefs(),
-      safe_browsing::SafeBrowsingState::STANDARD_PROTECTION);
-  ASSERT_TRUE(https_server_expired_.Start());
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(contents);
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_expired_.GetURL("/ssl/google.html")));
-  ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(contents));
-  ExpectInterstitialElementHidden(contents, "enhanced-protection-message",
-                                  false /* expect_hidden */);
-
-  histograms.ExpectTotalCount(interaction_histogram, 2);
-  histograms.ExpectBucketCount(
-      interaction_histogram,
-      security_interstitials::MetricsHelper::TOTAL_VISITS, 1);
-  histograms.ExpectBucketCount(
-      interaction_histogram,
-      security_interstitials::MetricsHelper::SHOW_ENHANCED_PROTECTION, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(SSLUITestWithEnhancedProtectionMessage,
-                       VerifyEnhancedProtectionMessageNotShownAlreadyInEp) {
-  safe_browsing::SetExtendedReportingPrefForTests(
-      browser()->GetProfile()->GetPrefs(), true);
-  safe_browsing::SetSafeBrowsingState(
-      browser()->GetProfile()->GetPrefs(),
-      safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION);
-  ASSERT_TRUE(https_server_expired_.Start());
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(contents);
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_expired_.GetURL("/ssl/google.html")));
-  ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(contents));
-  ExpectInterstitialElementHidden(contents, "extended-reporting-opt-in",
-                                  true /* expect_hidden */);
-  ExpectInterstitialElementHidden(contents, "enhanced-protection-message",
-                                  true /* expect_hidden */);
-}
-
-IN_PROC_BROWSER_TEST_F(SSLUITestWithEnhancedProtectionMessage,
-                       VerifyEnhancedProtectionMessageNotShownManaged) {
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kSafeBrowsingProtectionLevel,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_CLOUD,
-               base::Value(/* standard protection */ 1), nullptr);
-  UpdateChromePolicy(policies);
-  ASSERT_TRUE(https_server_expired_.Start());
-  WebContents* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(contents);
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server_expired_.GetURL("/ssl/google.html")));
-  ASSERT_TRUE(chrome_browser_interstitials::IsShowingSSLInterstitial(contents));
-  ExpectInterstitialElementHidden(contents, "enhanced-protection-message",
-                                  true /* expect_hidden */);
 }
 
 class InsecureFormNavigationThrottleFencedFrameBrowserTest

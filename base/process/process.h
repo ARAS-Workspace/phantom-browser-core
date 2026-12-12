@@ -15,17 +15,9 @@
 #include "build/blink_buildflags.h"
 #include "build/build_config.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_handle.h"
-#endif
-
-#if BUILDFLAG(IS_FUCHSIA)
-#include <lib/zx/process.h>
-#endif
-
-#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_APPLE)
 #include "base/feature_list.h"
-#endif  // BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_APPLE)
 
 #if BUILDFLAG(IS_APPLE)
 #include "base/process/port_provider_mac.h"
@@ -33,15 +25,6 @@
 
 namespace base {
 
-#if BUILDFLAG(IS_CHROMEOS)
-// FlattenCpuCgroups feature uses /sys/fs/cgroup/cpu/chrome_renderers and
-// /sys/fs/cgroup/cpu/chrome_renderers_background cpu cgroups for renderer
-// processes instead of nested cpu cgroups. Nested cpu cgroups has an overhead
-// on task scheduling.
-BASE_EXPORT BASE_DECLARE_FEATURE(kFlattenCpuCgroups);
-
-class ProcessPriorityDelegate;
-#endif
 
 // Provides a move-only encapsulation of a process.
 //
@@ -88,11 +71,6 @@ class BASE_EXPORT Process {
   // address space and duplicate handles).
   static Process OpenWithExtraPrivileges(ProcessId pid);
 
-#if BUILDFLAG(IS_WIN)
-  // Returns a Process for the given |pid|, using some |desired_access|.
-  // See ::OpenProcess documentation for valid |desired_access|.
-  static Process OpenWithAccess(ProcessId pid, DWORD desired_access);
-#endif
 
   // Returns true if changing the priority of processes through `SetPriority()`
   // is possible.
@@ -134,16 +112,6 @@ class BASE_EXPORT Process {
   // Close the process handle. This will not terminate the process.
   void Close();
 
-  // Returns true if this process is still running. This is only safe on Windows
-  // (and maybe Fuchsia?), because the ProcessHandle will keep the zombie
-  // process information available until itself has been released. But on Posix,
-  // the OS may reuse the ProcessId.
-#if BUILDFLAG(IS_WIN)
-  bool IsRunning() const {
-    return !WaitForExitWithTimeout(base::TimeDelta(), nullptr);
-  }
-#endif
-
   // Terminates the process with extreme prejudice. The given |exit_code| will
   // be the exit code of the process. If |wait| is true, this method will wait
   // for up to one minute for the process to actually terminate.
@@ -151,20 +119,6 @@ class BASE_EXPORT Process {
   // NOTE: |exit_code| is only used on OS_WIN.
   bool Terminate(int exit_code, bool wait) const;
 
-#if BUILDFLAG(IS_WIN)
-  enum class WaitExitStatus {
-    PROCESS_EXITED,
-    STOP_EVENT_SIGNALED,
-    FAILED,
-  };
-
-  // Waits for the process to exit, or the specified |stop_event_handle| to be
-  // set. Returns value indicating which event was set. The given |exit_code|
-  // will be the exit code of the process.
-  WaitExitStatus WaitForExitOrEvent(
-      const base::win::ScopedHandle& stop_event_handle,
-      int* exit_code) const;
-#endif  // BUILDFLAG(IS_WIN)
 
   // Waits for the process to exit. Returns true on success.
   // On POSIX, if the process has been signaled then |exit_code| is set to -1.
@@ -207,8 +161,7 @@ class BASE_EXPORT Process {
     kMaxValue = kUserBlocking,
   };
 
-#if (BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_IOS) && BUILDFLAG(USE_BLINK))) && \
-    !BUILDFLAG(IS_IOS_TVOS)
+#if BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_IOS_TVOS)
   // The Mac needs a Mach port in order to manipulate a process's priority,
   // and there's no good way to get that from base given the pid. These Mac
   // variants of the `GetPriority()` and `SetPriority()` API take a port
@@ -230,49 +183,16 @@ class BASE_EXPORT Process {
   // Sets the priority of the process process. Returns true if the priority was
   // changed, false otherwise.
   bool SetPriority(Priority priority);
-#endif  // BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_IOS) && BUILDFLAG(USE_BLINK))
+#endif  // BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_IOS_TVOS)
 
   // Returns an integer representing the priority of a process. The meaning
   // of this value is OS dependent.
   int GetOSPriority() const;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Get the PID in its PID namespace.
-  // If the process is not in a PID namespace or /proc/<pid>/status does not
-  // report NSpid, kNullProcessId is returned.
-  ProcessId GetPidInNamespace() const;
-#endif
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Returns true if the process has any seccomp policy applied.
   bool IsSeccompSandboxed();
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Sets a delegate which handles process priority changes. This
-  // must be externally synchronized with any call to base::Process methods.
-  static void SetProcessPriorityDelegate(ProcessPriorityDelegate* delegate);
-
-  // Initializes the process's priority.
-  //
-  // This should be called before SetPriority().
-  //
-  // If SchedQoSOnResourcedForChrome is enabled, this creates a cache entry for
-  // the process priority. The returned `base::Process::PriorityEntry` should be
-  // freed when the process is terminated so that the cached entry is freed from
-  // the internal map.
-  //
-  // If OneGroupPerRenderer is enabled, it also creates a unique cgroup for the
-  // process.
-  // This is a no-op if the Process is not valid or if it has already been
-  // called.
-  void InitializePriority();
-
-  // Clears the entities initialized by InitializePriority().
-  //
-  // This is no-op if SchedQoSOnResourcedForChrome is disabled.
-  void ForgetPriority();
-#endif  // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_APPLE)
   // Sets the priority of the current process to its default value.
@@ -281,53 +201,15 @@ class BASE_EXPORT Process {
   static void SetCurrentTaskDefaultRole();
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_IOS) && BUILDFLAG(USE_BLINK)
-  using TerminateCallback = bool (*)(ProcessHandle handle,
-                                     int exit_code,
-                                     bool wait);
-  using WaitForExitCallback = bool (*)(ProcessHandle handle,
-                                       int* exit_code,
-                                       base::TimeDelta timeout);
-  // Function ptrs to implement termination without polluting //base with
-  // BrowserEngineKit APIs.
-  static void SetTerminationHooks(TerminateCallback terminate_callback,
-                                  WaitForExitCallback wait_callback);
-#if TARGET_OS_SIMULATOR
-  // Methods for supporting both "content processes" and traditional
-  // forked processes. For non-simulator builds on iOS every process would
-  // be a "content process" so we don't need the conditionals.
-  void SetIsContentProcess();
-  bool IsContentProcess() const;
-#endif
-#endif
-
  private:
-#if !BUILDFLAG(IS_IOS) || (BUILDFLAG(IS_IOS) && TARGET_OS_SIMULATOR)
   bool TerminateInternal(int exit_code, bool wait) const;
   bool WaitForExitWithTimeoutImpl(base::ProcessHandle handle,
                                   int* exit_code,
                                   base::TimeDelta timeout) const;
-#endif
 
-#if BUILDFLAG(IS_WIN)
-  win::ScopedHandle process_;
-#elif BUILDFLAG(IS_FUCHSIA)
-  zx::process process_;
-#else
   ProcessHandle process_;
-#endif
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_FUCHSIA)
-  bool is_current_process_;
-#endif
 
-#if BUILDFLAG(IS_IOS) && BUILDFLAG(USE_BLINK) && TARGET_OS_SIMULATOR
-  // A flag indicating that this is a "content process". iOS does not support
-  // generic process invocation but it does support some types of well defined
-  // processes. These types of processes are defined at the //content layer so
-  // for termination we defer to some globally initialized callbacks.
-  bool content_process_ = false;
-#endif
 };
 
 BASE_EXPORT const char* ProcessPriorityToString(
@@ -336,13 +218,6 @@ BASE_EXPORT const char* ProcessPriorityToString(
 BASE_EXPORT std::ostream& operator<<(std::ostream& os,
                                      Process::Priority priority);
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Exposed for testing.
-// Given the contents of the /proc/<pid>/cgroup file, determine whether the
-// process is backgrounded or not.
-BASE_EXPORT Process::Priority GetProcessPriorityCGroup(
-    std::string_view cgroup_contents);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace base
 

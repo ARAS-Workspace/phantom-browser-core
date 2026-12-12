@@ -103,11 +103,6 @@ class ProfileHelperTest : public InProcessBrowserTest {
 
  protected:
   void SetUp() override {
-    // Shortcut deletion delays tests shutdown on Win-7 and results in time out.
-    // See crbug.com/40686320.
-#if BUILDFLAG(IS_WIN)
-    AppShortcutManager::SuppressShortcutsForTesting();
-#endif
     InProcessBrowserTest::SetUp();
   }
 };
@@ -283,12 +278,6 @@ IN_PROC_BROWSER_TEST_P(ProfileHelperTestWithDestroyProfile,
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-INSTANTIATE_TEST_SUITE_P(DestroyProfileOnBrowserClose,
-                         ProfileHelperTestWithDestroyProfile,
-                         testing::Values(false));
-#else
 INSTANTIATE_TEST_SUITE_P(DestroyProfileOnBrowserClose,
                          ProfileHelperTestWithDestroyProfile,
                          testing::Bool());
-#endif  // BUILDFLAG(IS_CHROMEOS)

@@ -44,12 +44,6 @@ TestPermissionsClient::GetCookieSettings(
   return nullptr;
 }
 
-bool TestPermissionsClient::IsSubresourceFilterActivated(
-    content::BrowserContext* browser_context,
-    const GURL& url) {
-  return false;
-}
-
 OriginKeyedPermissionActionService*
 TestPermissionsClient::GetOriginKeyedPermissionActionService(
     content::BrowserContext* browser_context) {
@@ -65,12 +59,6 @@ PermissionDecisionAutoBlocker*
 TestPermissionsClient::GetPermissionDecisionAutoBlocker(
     content::BrowserContext* browser_context) {
   return &autoblocker_;
-}
-
-ObjectPermissionContextBase* TestPermissionsClient::GetChooserContext(
-    content::BrowserContext* browser_context,
-    ContentSettingsType type) {
-  return nullptr;
 }
 
 void TestPermissionsClient::GetUkmSourceId(
@@ -117,12 +105,5 @@ void TestPermissionsClient::SetIsPrivilegedInternalWebUI(
     bool is_privileged_internal_web_ui) {
   is_privileged_internal_web_ui_ = is_privileged_internal_web_ui;
 }
-
-#if BUILDFLAG(IS_ANDROID)
-// Gets the name of the embedder.
-const std::u16string TestPermissionsClient::GetClientApplicationName() const {
-  return u"Chrome";
-}
-#endif
 
 }  // namespace permissions

@@ -4,8 +4,6 @@
 
 import("//ui/webui/resources/tools/build_webui.gni")
 
-assert(!is_android)
-
 build_webui("build") {
   grd_prefix = "settings_shared"
   grd_resource_path_prefix = "shared/settings"
@@ -20,8 +18,6 @@ build_webui("build") {
   ]
 
   ts_files = [
-    "a11y_page/ax_annotations_browser_proxy.ts",
-    "a11y_page/captions_browser_proxy.ts",
     "appearance_page/fonts_browser_proxy.ts",
     "controls/cr_policy_pref_mixin.ts",
     "controls/cr_policy_pref_mixin_lit.ts",
@@ -51,13 +47,6 @@ build_webui("build") {
     "//tools/typescript/definitions/metrics_private.d.ts",
     "//tools/typescript/definitions/settings_private.d.ts",
   ]
-  if (is_chromeos) {
-    ts_definitions += [
-      "//tools/typescript/definitions/quick_unlock_private.d.ts",
-      "//tools/typescript/definitions/runtime.d.ts",
-      "//tools/typescript/definitions/tabs.d.ts",
-    ]
-  }
   ts_deps = [
     "//third_party/lit/v3_0:build_ts",
     "//third_party/polymer/v3_0:library",

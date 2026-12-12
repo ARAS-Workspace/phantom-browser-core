@@ -30,7 +30,6 @@ void ApplyGM3OmniboxTextColor(ui::ColorMixer& mixer,
                               const ui::ColorProviderKey& key) {
   mixer[kColorOmniboxText] = {ui::kColorSysOnSurface};
   mixer[kColorOmniboxTextDimmed] = {ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorOmniboxResultsTextAnswer] = {ui::kColorSysOnSurfacePrimary};
   mixer[kColorOmniboxSelectionBackground] = {ui::kColorSysStateTextHighlight};
   mixer[kColorOmniboxSelectionForeground] = {ui::kColorSysStateOnTextHighlight};
 
@@ -75,14 +74,6 @@ void ApplyCR2023OmniboxIconColors(ui::ColorMixer& mixer,
 
   mixer[kColorPageInfoForeground] = {ui::kColorSysOnSurface};
   mixer[kColorPageInfoSubtitleForeground] = {ui::kColorSysOnSurfaceSubtle};
-
-  // Security chip.
-  mixer[kColorOmniboxSecurityChipDangerousBackground] = {ui::kColorSysError};
-  mixer[kColorOmniboxSecurityChipText] = {ui::kColorSysOnError};
-  mixer[kColorOmniboxSecurityChipInkDropHover] = {
-      ui::kColorSysStateHoverOnProminent};
-  mixer[kColorOmniboxSecurityChipInkDropRipple] = {
-      ui::kColorSysStateRippleNeutralOnProminent};
 }
 
 // Apply updates to the Omnibox "expanded state" color tokens per CR2023 spec.
@@ -170,9 +161,6 @@ void ApplyCR2023OmniboxExpandedStateColors(ui::ColorMixer& mixer,
 // custom theme).
 void ApplyOmniboxCR2023FallbackColors(ui::ColorMixer& mixer,
                                       const ui::ColorProviderKey& key) {
-  // Fallbacks for colors set in `ApplyGM3OmniboxTextColor()`:
-  mixer[kColorOmniboxResultsTextAnswer] = {ui::kColorSysOnSurfacePrimary};
-
   // Fallbacks for colors set in `ApplyCR2023OmniboxExpandedStateColors()`:
   mixer[kColorOmniboxResultsBackgroundHoverOverlay] = {
       ui::SetAlpha(ui::GetColorWithMaxContrast(kColorOmniboxResultsBackground),
@@ -311,7 +299,6 @@ void AddOmniboxColorMixer(ui::ColorProvider* provider,
   mixer[kColorOmniboxResultsBackgroundSelected] = ui::BlendTowardMaxContrast(
       ui::GetColorWithMaxContrast(kColorOmniboxResultsTextSelected),
       gfx::kGoogleGreyAlpha200);
-  mixer[kColorOmniboxResultsChipBackground] = {ui::kColorSysNeutralContainer};
   mixer[kColorOmniboxComposeboxContextEntrypointBackground] =
       ui::AlphaBlend({ui::kColorSysStateHoverOnSubtle},
                      {kColorOmniboxResultsBackground}, 0xFF);
@@ -452,18 +439,6 @@ void AddOmniboxColorMixer(ui::ColorProvider* provider,
     mixer[kColorOmniboxSecurityChipSecure] =
         security_chip_color(gfx::kGoogleGrey500, gfx::kGoogleGrey700);
     mixer[kColorOmniboxSecurityChipDefault] = {kColorOmniboxSecurityChipSecure};
-    mixer[kColorOmniboxSecurityChipDangerousBackground] =
-        ui::SelectBasedOnDarkInput(kColorOmniboxResultsBackground,
-                                   gfx::kGoogleRed300, gfx::kGoogleRed800);
-    mixer[kColorOmniboxSecurityChipText] = ui::SelectBasedOnDarkInput(
-        kColorOmniboxSecurityChipDangerousBackground,
-        ui::GetColorWithMaxContrast(
-            kColorOmniboxSecurityChipDangerousBackground),
-        gfx::kGoogleRed800);
-    mixer[kColorOmniboxSecurityChipInkDropHover] = {
-        ui::SetAlpha(kColorOmniboxSecurityChipText, std::ceil(0.10f * 255.0f))};
-    mixer[kColorOmniboxSecurityChipInkDropRipple] = {
-        ui::SetAlpha(kColorOmniboxSecurityChipText, std::ceil(0.16f * 255.0f))};
   }
 
   // TODO(manukh): `kColorOmniboxResultsIconGM3Background` is unused currently,

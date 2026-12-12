@@ -375,8 +375,7 @@ WebUIToolbarWebView::WebUIToolbarWebView(
               toolbar_ui_api::mojom::SecurityChipAccessibilityState::New(
                   /*label=*/std::u16string(),
                   /*description=*/std::u16string()),
-              /*is_clickable=*/false, /*is_text_dangerous=*/false,
-              /*is_visible=*/true),
+              /*is_clickable=*/false, /*is_visible=*/true),
           /*activity_indicators=*/
           std::vector<toolbar_ui_api::mojom::ContentSettingImageStatePtr>(),
           /*permission_dashboard=*/nullptr);
@@ -623,7 +622,6 @@ void WebUIToolbarWebView::HandleContextMenu(
     case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionSidePanelShowReadAnything:
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionCopyUrl:
-    case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionSendTabToSelf:
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionTaskManager:
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionDevTools:
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionTabSearch:
@@ -631,15 +629,9 @@ void WebUIToolbarWebView::HandleContextMenu(
         kPinnedActionSidePanelShowContextualTasks:
     case toolbar_ui_api::mojom::ContextMenuType::kPinnedActionSidePanelShowLens:
     case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSidePanelShowAboutThisSite:
-    case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionSidePanelShowCustomizeChrome:
     case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionSidePanelShowShoppingInsights:
-    case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSidePanelShowMerchantTrust:
-    case toolbar_ui_api::mojom::ContextMenuType::
-        kPinnedActionSendSharedTabGroupFeedback:
     case toolbar_ui_api::mojom::ContextMenuType::
         kPinnedActionSidePanelShowComments:
       pinned_toolbar_actions_.HandleContextMenu(menu_type, screen_rect, source);

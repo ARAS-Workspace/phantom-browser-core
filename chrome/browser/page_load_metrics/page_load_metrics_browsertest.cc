@@ -66,6 +66,8 @@
 #include "chrome/common/url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/content_settings/core/browser/cookie_settings.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
@@ -292,6 +294,13 @@ class PageLoadMetricsBrowserTest : public InProcessBrowserTest {
 
   // Triggers nostate prefetch of |url|.
   void TriggerNoStatePrefetch(const GURL& url) {
+    // Phantom starts the cookie controls mode at kBlockThirdParty, and the
+    // prefetch manager skips the prefetch while third-party cookies are
+    // blocked. The helper switches the profile to the mode that allows them.
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kCookieControlsMode,
+        static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
+
     prerender::NoStatePrefetchManager* no_state_prefetch_manager =
         prerender::NoStatePrefetchManagerFactory::GetForBrowserContext(
             browser()->GetProfile());
@@ -1015,8 +1024,8 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest, NoPaintForEmptyDocument) {
                                       0);
 }
 
-// TODO(crbug.com/41472183): Flaky on Win and Linux.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+// TODO(crbug.com/41472183): Flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_NoPaintForEmptyDocumentInChildFrame \
   DISABLED_NoPaintForEmptyDocumentInChildFrame
 #else
@@ -1099,12 +1108,7 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest, PaintInMultipleChildFrames) {
   histogram_tester_->ExpectTotalCount(internal::kHistogramFirstPaint, 1);
 }
 
-// TODO(crbug.com/334416161): Re-enable this test on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PaintInMainAndChildFrame DISABLED_PaintInMainAndChildFrame
-#else
 #define MAYBE_PaintInMainAndChildFrame PaintInMainAndChildFrame
-#endif
 IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest,
                        MAYBE_PaintInMainAndChildFrame) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1297,12 +1301,7 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest, DocumentWriteBlock) {
       internal::kHistogramDocWriteBlockParseStartToFirstContentfulPaint, 1);
 }
 
-// TODO(crbug.com/334416161): Re-enable this test on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DocumentWriteReload DISABLED_DocumentWriteReload
-#else
 #define MAYBE_DocumentWriteReload DocumentWriteReload
-#endif
 IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest, MAYBE_DocumentWriteReload) {
   ASSERT_TRUE(embedded_test_server()->Start());
 
@@ -2213,10 +2212,6 @@ class SessionRestorePageLoadMetricsBrowserTest
 
     SessionStartupPref::SetStartupPref(
         profile, SessionStartupPref(SessionStartupPref::LAST));
-#if BUILDFLAG(IS_CHROMEOS)
-    SessionServiceTestHelper helper(profile);
-    helper.SetForceBrowserNotAliveWithNoWindows(true);
-#endif
 
     auto keep_alive = std::make_unique<ScopedKeepAlive>(
         KeepAliveOrigin::SESSION_RESTORE, KeepAliveRestartOption::DISABLED);
@@ -2411,12 +2406,7 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsResourceLoadBrowserTest,
   waiter->Wait();
 }
 
-// TODO(crbug.com/334416161): Re-enable this test on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_InputEventsForClick DISABLED_InputEventsForClick
-#else
 #define MAYBE_InputEventsForClick InputEventsForClick
-#endif
 IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest, MAYBE_InputEventsForClick) {
   embedded_test_server()->ServeFilesFromSourceDirectory("content/test/data");
   content::SetupCrossSiteRedirector(embedded_test_server());
@@ -2817,12 +2807,7 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest, InputEventsForOmniboxMatch) {
   VerifyNavigationMetrics({url});
 }
 
-// TODO(crbug.com/334416161): Re-enable this test on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_InputEventsForJavaScriptHref DISABLED_InputEventsForJavaScriptHref
-#else
 #define MAYBE_InputEventsForJavaScriptHref InputEventsForJavaScriptHref
-#endif
 IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest,
                        MAYBE_InputEventsForJavaScriptHref) {
   embedded_test_server()->ServeFilesFromSourceDirectory("content/test/data");
@@ -3534,8 +3519,7 @@ INSTANTIATE_TEST_SUITE_P(
                        blink::kChromeUIProcessInternalsURL}));
 
 // Test is flaky. https://crbug.com/40202043
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_PageLCPAnimatedImage DISABLED_PageLCPAnimatedImage
 #else
 #define MAYBE_PageLCPAnimatedImage PageLCPAnimatedImage
@@ -3616,12 +3600,7 @@ IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest, SameOriginNavigation) {
       "PageLoad.Clients.SameOrigin.LargestContentfulPaint", 1);
 }
 
-// TODO(crbug.com/334416161): Re-enable this test on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_CrossOriginNavigation DISABLED_CrossOriginNavigation
-#else
 #define MAYBE_CrossOriginNavigation CrossOriginNavigation
-#endif
 IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTest,
                        MAYBE_CrossOriginNavigation) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -3670,14 +3649,8 @@ class PageLoadMetricsBrowserTestWithFencedFrames
   content::test::FencedFrameTestHelper helper_;
 };
 
-// TODO(crbug.com/334416161): Re-enable this test on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PageLoadPrivacySandboxAdsFencedFramesMetrics \
-  DISABLED_PageLoadPrivacySandboxAdsFencedFramesMetrics
-#else
 #define MAYBE_PageLoadPrivacySandboxAdsFencedFramesMetrics \
   PageLoadPrivacySandboxAdsFencedFramesMetrics
-#endif
 IN_PROC_BROWSER_TEST_F(PageLoadMetricsBrowserTestWithFencedFrames,
                        MAYBE_PageLoadPrivacySandboxAdsFencedFramesMetrics) {
   ASSERT_TRUE(https_server().Start());

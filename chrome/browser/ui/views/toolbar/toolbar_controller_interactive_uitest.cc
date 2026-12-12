@@ -92,9 +92,6 @@ class ToolbarControllerUiTest : public InteractiveFeaturePromoTest,
     embedded_test_server()->StartAcceptingConnections();
     InteractiveFeaturePromoTest::SetUpOnMainThread();
     browser_view_ = BrowserView::GetBrowserViewForBrowser(browser());
-    PinnedToolbarActionsModel* const actions_model =
-        PinnedToolbarActionsModel::Get(browser()->GetProfile());
-    actions_model->UpdatePinnedState(kActionShowChromeLabs, false);
     CHECK(!features::IsWebUIPinnedToolbarActionsEnabled())
         << "Test needs modification to support WebUIPinnedToolbarActions";
     views::test::WaitForAnimatingLayoutManager(
@@ -413,24 +410,6 @@ class ToolbarControllerUiTest : public InteractiveFeaturePromoTest,
         WaitForHide(kSidePanelElementId));
   }
 
-  auto PinReadingModeToToolbar() {
-    return Steps(
-        Do([=, this]() {
-          chrome::ExecuteCommandWithContext(
-              browser(), IDC_SHOW_READING_MODE_SIDE_PANEL,
-              actions::ActionInvocationContext::Builder()
-                  .SetProperty(
-                      kSidePanelOpenTriggerKey,
-                      static_cast<std::underlying_type_t<SidePanelOpenTrigger>>(
-                          SidePanelOpenTrigger::kToolbarButton))
-                  .Build());
-        }),
-        WaitForShow(kSidePanelElementId),
-        PressButton(kSidePanelPinButtonElementId),
-        PressButton(kSidePanelCloseButtonElementId),
-        WaitForHide(kSidePanelElementId));
-  }
-
   auto PinActionsAndVerifyDisplayed(std::vector<actions::ActionId> ids) {
     return Steps(
         Do([this, ids]() {
@@ -682,13 +661,7 @@ INSTANTIATE_TEST_SUITE_P(
     ToolbarControllerOrderingOmniboxResizingPrioritizationUiTest,
     ::testing::Bool());
 
-// TODO(crbug.com/41495158): Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_StartBrowserWithThresholdWidth \
-  DISABLED_StartBrowserWithThresholdWidth
-#else
 #define MAYBE_StartBrowserWithThresholdWidth StartBrowserWithThresholdWidth
-#endif
 IN_PROC_BROWSER_TEST_P(ToolbarControllerUiTest,
                        MAYBE_StartBrowserWithThresholdWidth) {
   const auto threshold = overflow_threshold_width();
@@ -729,14 +702,8 @@ IN_PROC_BROWSER_TEST_P(ToolbarControllerUiTest,
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "ResponsiveToolbar.OverflowButtonHidden"));
 }
-// TODO(crbug.com/41495158): Flaky on Windows.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_StartBrowserWithWidthSmallerThanThreshold \
-  DISABLED_StartBrowserWithWidthSmallerThanThreshold
-#else
 #define MAYBE_StartBrowserWithWidthSmallerThanThreshold \
   StartBrowserWithWidthSmallerThanThreshold
-#endif
 IN_PROC_BROWSER_TEST_P(ToolbarControllerUiTest,
                        MAYBE_StartBrowserWithWidthSmallerThanThreshold) {
   const auto threshold = overflow_threshold_width();
@@ -1148,41 +1115,7 @@ IN_PROC_BROWSER_TEST_P(ToolbarControllerUiTest,
   }
 }
 
-// Verify fixing animation loop bug (crbug.com/).
-// Steps to reproduce:
-// 1  Set browser with to a big value that nothing should overflow.
-// 2. Have 1 pinned extension button in extensions container.
-// 3. Have 2 pinned buttons in pinned toolbar container.
-// 4. Set browser width to when PinnedToolbarContainer starts to overflow. In
-// this case both pinned buttons in PinnedToolbarContainer should overflow,
-// overflow button should show. Verify: The pinned extension button should still
-// be visible because there's enough space for it. Extensions container should
-// not have animation because its visibility didn't change.
-// TODO(crbug.com/41495158): Flaky on Windows and Mac.
-// TODO(crbug.com/472508632): Test is failing on Linux & CrOS.
-IN_PROC_BROWSER_TEST_P(ToolbarControllerUiTest,
-                       DISABLED_ExtensionHasNoAnimationLoop) {
-  RunTestSequence(
-      LoadAndPinExtensionButton(), PinBookmarkToToolbar(),
-      PinReadingModeToToolbar(), Do([this]() {
-        SetBrowserWidth(GetOverflowThresholdWidthInPinnedSidePanelContainer() -
-                        1);
-      }),
-      WaitForShow(kToolbarOverflowButtonElementId));
-
-  EXPECT_FALSE(BrowserView::GetBrowserViewForBrowser(browser())
-                   ->toolbar()
-                   ->extensions_container()
-                   ->GetAnimatingLayoutManager()
-                   ->is_animating());
-}
-
-// TODO(crbug.com/41495158): Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DoNotShowIphWhenOverflowed DISABLED_DoNotShowIphWhenOverflowed
-#else
 #define MAYBE_DoNotShowIphWhenOverflowed DoNotShowIphWhenOverflowed
-#endif
 IN_PROC_BROWSER_TEST_P(ToolbarControllerUiTest,
                        MAYBE_DoNotShowIphWhenOverflowed) {
   const auto threshold = overflow_threshold_width();
@@ -1224,7 +1157,7 @@ IN_PROC_BROWSER_TEST_P(ToolbarControllerOrderingUiTest, PriorityOrder) {
       // instead of potentially affecting another element of higher priority.
       PinActionsAndVerifyDisplayed(
           {ChromeActionIds::kActionSidePanelShowBookmarks,
-           ChromeActionIds::kActionSidePanelShowReadingList}),
+           ChromeActionIds::kActionPrint}),
       WaitForElementVisibility(kToolbarHomeButtonElementId, true),
       WaitForElementVisibility(kToolbarForwardButtonElementId, true),
       CheckActionItemOverflowed(ChromeActionIds::kActionSidePanelShowBookmarks,
@@ -1278,7 +1211,7 @@ IN_PROC_BROWSER_TEST_P(
       // instead of potentially affecting another element of higher priority.
       PinActionsAndVerifyDisplayed(
           {ChromeActionIds::kActionSidePanelShowBookmarks,
-           ChromeActionIds::kActionSidePanelShowReadingList}),
+           ChromeActionIds::kActionPrint}),
       WaitForElementVisibility(kToolbarHomeButtonElementId, true),
       WaitForElementVisibility(kToolbarForwardButtonElementId, true),
       CheckActionItemOverflowed(ChromeActionIds::kActionSidePanelShowBookmarks,

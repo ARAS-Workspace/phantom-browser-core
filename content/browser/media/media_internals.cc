@@ -45,10 +45,8 @@
 #include "sandbox/policy/features.h"
 #include "sandbox/policy/sandbox_type.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/time/time.h"
 #include "media/filters/decrypting_video_decoder.h"
-#endif
 
 namespace content {
 
@@ -512,7 +510,7 @@ void MediaInternals::SendGeneralAudioInformation() {
   audio_info_data.Set(media::kChromeWideEchoCancellation.name,
                       base::Value(chrome_wide_echo_cancellation_value_string));
 #endif
-#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
+#if BUILDFLAG(IS_MAC)
   std::string system_echo_cancellation_value_string =
       media::IsSystemEchoCancellationEnforced() ? "Enabled" : "Disabled";
   audio_info_data.Set(media::kEnforceSystemEchoCancellation.name,

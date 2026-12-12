@@ -36,10 +36,6 @@ std::ostream& operator<<(std::ostream& os, MessagePumpType type) {
       return os << "CUSTOM";
     case MessagePumpType::IO:
       return os << "IO";
-#if BUILDFLAG(IS_ANDROID)
-    case MessagePumpType::JAVA:
-      return os << "JAVA";
-#endif
 #if BUILDFLAG(IS_APPLE)
     case MessagePumpType::NS_RUNLOOP:
       return os << "NS_RUNLOOP";
@@ -51,10 +47,6 @@ std::ostream& operator<<(std::ostream& os, MessagePumpType type) {
 
 #if BUILDFLAG(IS_POSIX)
 #include "base/threading/platform_thread_internal_posix.h"
-#elif BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/threading/platform_thread_win.h"
 #endif
 
 #if BUILDFLAG(IS_APPLE)
@@ -67,16 +59,12 @@ std::ostream& operator<<(std::ostream& os, MessagePumpType type) {
 #include "base/time/time.h"
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include <pthread.h>
 #include <sys/syscall.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/system/sys_info.h"
 #endif
 
 using ::testing::_;
@@ -392,23 +380,12 @@ TEST(PlatformThreadTest, SetDefaultThreadType) {
   TestSetDefaultThreadType();
 }
 
-#if BUILDFLAG(IS_WIN)
-// Test changing a created thread's priority in an IDLE_PRIORITY_CLASS process
-// (regression test for https://crbug.com/901483).
-TEST(PlatformThreadTest,
-     SetDefaultThreadTypeWithThreadModeBackgroundIdleProcess) {
-  ::SetPriorityClass(Process::Current().Handle(), IDLE_PRIORITY_CLASS);
-  TestSetDefaultThreadType();
-  ::SetPriorityClass(Process::Current().Handle(), NORMAL_PRIORITY_CLASS);
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 // Ideally PlatformThread::CanChangeThreadType() would be true on all
 // platforms for all priorities. This not being the case. This test documents
 // and hardcodes what we know. Please inform scheduler-dev@chromium.org if this
 // proprerty changes for a given platform.
 TEST(PlatformThreadTest, CanChangeThreadType) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // On Ubuntu, RLIMIT_NICE and RLIMIT_RTPRIO are 0 by default, so we won't be
   // able to increase priority to any level unless we are root (euid == 0).
   bool kCanIncreasePriority = false;
@@ -423,14 +400,6 @@ TEST(PlatformThreadTest, CanChangeThreadType) {
   for (auto type : kAllThreadTypes) {
     EXPECT_TRUE(PlatformThread::CanChangeThreadType(type, type));
   }
-#if BUILDFLAG(IS_FUCHSIA)
-  EXPECT_FALSE(PlatformThread::CanChangeThreadType(ThreadType::kBackground,
-                                                   ThreadType::kUtility));
-  EXPECT_FALSE(PlatformThread::CanChangeThreadType(ThreadType::kBackground,
-                                                   ThreadType::kDefault));
-  EXPECT_FALSE(PlatformThread::CanChangeThreadType(ThreadType::kDefault,
-                                                   ThreadType::kBackground));
-#else
   EXPECT_EQ(PlatformThread::CanChangeThreadType(ThreadType::kBackground,
                                                 ThreadType::kUtility),
             kCanIncreasePriority);
@@ -439,24 +408,16 @@ TEST(PlatformThreadTest, CanChangeThreadType) {
             kCanIncreasePriority);
   EXPECT_TRUE(PlatformThread::CanChangeThreadType(ThreadType::kDefault,
                                                   ThreadType::kBackground));
-#endif
   EXPECT_EQ(PlatformThread::CanChangeThreadType(ThreadType::kBackground,
                                                 ThreadType::kPresentation),
             kCanIncreasePriority);
   EXPECT_EQ(PlatformThread::CanChangeThreadType(ThreadType::kBackground,
                                                 ThreadType::kRealtimeAudio),
             kCanIncreasePriority);
-#if BUILDFLAG(IS_FUCHSIA)
-  EXPECT_FALSE(PlatformThread::CanChangeThreadType(ThreadType::kPresentation,
-                                                   ThreadType::kBackground));
-  EXPECT_FALSE(PlatformThread::CanChangeThreadType(ThreadType::kRealtimeAudio,
-                                                   ThreadType::kBackground));
-#else
   EXPECT_TRUE(PlatformThread::CanChangeThreadType(ThreadType::kPresentation,
                                                   ThreadType::kBackground));
   EXPECT_TRUE(PlatformThread::CanChangeThreadType(ThreadType::kRealtimeAudio,
                                                   ThreadType::kBackground));
-#endif
 }
 
 TEST(PlatformThreadTest, SetDefaultThreadTypeTest) {
@@ -471,17 +432,10 @@ TEST(PlatformThreadTest, SetDefaultThreadTypeTest) {
                                       ThreadType::kPresentation);
   TestPriorityResultingFromThreadType(ThreadType::kRealtimeAudio,
                                       ThreadType::kRealtimeAudio);
-#if BUILDFLAG(IS_WIN)
-  // Currently only on Windows, kInteractive maps to a higher priority than
-  // kDisplayCritical.
-  TestPriorityResultingFromThreadType(ThreadType::kAudioProcessing,
-                                      ThreadType::kAudioProcessing);
-#else
   // On other platforms, kInteractive maps to the same priority as
   // kDisplayCritical.
   TestPriorityResultingFromThreadType(ThreadType::kAudioProcessing,
                                       ThreadType::kPresentation);
-#endif
 }
 
 TEST(PlatformThreadTest, SetHugeThreadName) {
@@ -495,12 +449,7 @@ TEST(PlatformThreadTest, SetHugeThreadName) {
 
 TEST(PlatformThreadTest, GetDefaultThreadStackSize) {
   size_t stack_size = PlatformThread::GetDefaultThreadStackSize();
-#if BUILDFLAG(IS_IOS)
-  EXPECT_EQ(1024u * 1024u, stack_size);
-#elif BUILDFLAG(IS_WIN) || BUILDFLAG(IS_FUCHSIA) ||                           \
-    ((BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && defined(__GLIBC__) && \
-     !defined(THREAD_SANITIZER)) ||                                           \
-    (BUILDFLAG(IS_ANDROID) && !defined(ADDRESS_SANITIZER))
+#if BUILDFLAG(IS_LINUX) && defined(__GLIBC__) && !defined(THREAD_SANITIZER)
   EXPECT_EQ(0u, stack_size);
 #else
   EXPECT_GT(stack_size, 0u);
@@ -656,7 +605,7 @@ INSTANTIATE_TEST_SUITE_P(
 
 #endif  // BUILDFLAG(IS_APPLE)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 
 namespace {
 
@@ -727,119 +676,7 @@ TEST(PlatformThreadTidCacheTest, MainThreadSecond) {
 
 }  // namespace
 
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_ANDROID)
-
-namespace {
-// Helper function to put all the UNSAFE_BUFFERS() in a single place.
-int NumberOfAllowedProcessors() {
-  cpu_set_t cpuset;
-  // SAFETY: Here and below, these macros are part of system headers, and we
-  // cannot assume their content, however it checks the bounds.
-  UNSAFE_BUFFERS(CPU_ZERO(&cpuset));
-  EXPECT_EQ(0, sched_getaffinity(0, sizeof(cpu_set_t), &cpuset));
-  return UNSAFE_BUFFERS(CPU_COUNT(&cpuset));
-}
-}  // namespace
-
-TEST(PlatformThreadCpuAffinity, DefaultToAllCores) {
-  if (!IsEligibleForBigCoreAffinityChange()) {
-    GTEST_SKIP();
-  }
-
-  test::ScopedFeatureList feature_list{kRestrictBigCoreThreadAffinity};
-  EXPECT_EQ(SysInfo::NumberOfProcessors(), NumberOfAllowedProcessors());
-}
-
-TEST(PlatformThreadCpuAffinity, RestrictAffinity) {
-  // Need at least three distinct classes to test affinity, skip if there are
-  // fewer CPUs than that.
-  if (SysInfo::NumberOfProcessors() < 3) {
-    GTEST_SKIP();
-  }
-
-  std::vector<uint64_t> fake_frequencies = SysInfo::MaxFrequencyPerProcessor();
-  if (fake_frequencies.empty()) {
-    GTEST_SKIP() << "Cannot determine frequencies. This can happen in VMs for "
-                 << "instance";
-  }
-
-  for (size_t i = 0; i < fake_frequencies.size(); i++) {
-    fake_frequencies[i] = static_cast<uint64_t>(1000000000) + (i * 100000000);
-  }
-  SetMaxFrequencyPerProcessorOverrideForTesting(&fake_frequencies);
-  ASSERT_TRUE(IsEligibleForBigCoreAffinityChange());
-
-  {
-    test::ScopedFeatureList feature_list{kRestrictBigCoreThreadAffinity};
-
-    EXPECT_EQ(SysInfo::NumberOfProcessors(), NumberOfAllowedProcessors());
-    PlatformThread::SetDefaultThreadType(ThreadType::kBackground);
-    EXPECT_EQ(SysInfo::NumberOfProcessors() - 1, NumberOfAllowedProcessors());
-    PlatformThread::SetDefaultThreadType(ThreadType::kPresentation);
-    EXPECT_EQ(SysInfo::NumberOfProcessors(), NumberOfAllowedProcessors());
-    PlatformThread::SetDefaultThreadType(ThreadType::kDefault);
-    EXPECT_EQ(SysInfo::NumberOfProcessors() - 1, NumberOfAllowedProcessors());
-
-    // Make sure that affinity is reset to everything, as when the feature is
-    // disabled, the affinity will stay to the value it had previously.
-    PlatformThread::SetDefaultThreadType(ThreadType::kPresentation);
-    EXPECT_EQ(SysInfo::NumberOfProcessors(), NumberOfAllowedProcessors());
-  }
-
-  {
-    test::ScopedFeatureList feature_list;
-    feature_list.InitAndDisableFeature(kRestrictBigCoreThreadAffinity);
-
-    PlatformThread::SetDefaultThreadType(ThreadType::kBackground);
-    EXPECT_EQ(SysInfo::NumberOfProcessors(), NumberOfAllowedProcessors());
-    PlatformThread::SetDefaultThreadType(ThreadType::kDefault);
-    EXPECT_EQ(SysInfo::NumberOfProcessors(), NumberOfAllowedProcessors());
-  }
-
-  SetMaxFrequencyPerProcessorOverrideForTesting(nullptr);
-}
-
-TEST(PlatformThreadCpuAffinity, RestrictAffinityNoopWithTwoCoreTypes) {
-  // Only two core types.
-  std::vector<uint64_t> fake_frequencies = SysInfo::MaxFrequencyPerProcessor();
-  for (size_t i = 0; i < fake_frequencies.size(); i++) {
-    fake_frequencies[i] = i % 2 ? 1000000000 : 1500000000;
-  }
-  SetMaxFrequencyPerProcessorOverrideForTesting(&fake_frequencies);
-  EXPECT_FALSE(IsEligibleForBigCoreAffinityChange());
-
-  test::ScopedFeatureList feature_list{kRestrictBigCoreThreadAffinity};
-
-  EXPECT_EQ(SysInfo::NumberOfProcessors(), NumberOfAllowedProcessors());
-  PlatformThread::SetDefaultThreadType(ThreadType::kBackground);
-  EXPECT_EQ(SysInfo::NumberOfProcessors(), NumberOfAllowedProcessors());
-
-  SetMaxFrequencyPerProcessorOverrideForTesting(nullptr);
-}
-
-TEST(PlatformThreadCpuAffinity, IsEligibleForBigCoreAffinityChange) {
-  std::vector<uint64_t> fake_frequencies;
-  SetMaxFrequencyPerProcessorOverrideForTesting(&fake_frequencies);
-  EXPECT_FALSE(IsEligibleForBigCoreAffinityChange());
-
-  fake_frequencies = {1000, 2000};
-  EXPECT_FALSE(IsEligibleForBigCoreAffinityChange());
-
-  fake_frequencies = {1000, 2000, 3000};
-  EXPECT_TRUE(IsEligibleForBigCoreAffinityChange());
-
-  fake_frequencies = {1000, 2000, 2000, 3000};
-  EXPECT_TRUE(IsEligibleForBigCoreAffinityChange());
-
-  fake_frequencies = {1000, 1000, 1000};
-  EXPECT_FALSE(IsEligibleForBigCoreAffinityChange());
-
-  SetMaxFrequencyPerProcessorOverrideForTesting(nullptr);
-}
-
-#endif  // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 
 class PlatformThreadThreadTypeManagerTest : public ::testing::Test,
                                             public internal::ThreadTypeManager {

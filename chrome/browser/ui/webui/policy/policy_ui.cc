@@ -49,11 +49,9 @@
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/webui_util.h"
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 #include "base/command_line.h"
 #include "chrome/browser/enterprise/reporting/browser_launch/scoped_initial_command_line.h"
 #include "chrome/common/chrome_switches.h"
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 // LINT.IfChange
 
@@ -62,21 +60,9 @@ namespace {
 // Returns the operating system information to be displayed on
 // chrome://policy/logs page.
 std::string GetOsInfo() {
-#if BUILDFLAG(IS_ANDROID)
-  // The base format for the OS version and build.
-  constexpr char kOSVersionAndBuildFormat[] = "Android %s %s";
-  return base::StringPrintf(
-      kOSVersionAndBuildFormat,
-      (base::SysInfo::OperatingSystemVersion()).c_str(),
-      (embedder_support::GetAndroidOSInfo(
-           embedder_support::IncludeAndroidBuildNumber::Include,
-           embedder_support::IncludeAndroidModel::Include))
-          .c_str());
-#else
   return base::StringPrintf("%s %s",
                             base::SysInfo::OperatingSystemName().c_str(),
                             base::SysInfo::OperatingSystemVersion().c_str());
-#endif  //  BUILDFLAG (IS_ANDROID)
 }
 
 // Returns the version information to be displayed on the chrome://policy/logs
@@ -92,7 +78,6 @@ base::DictValue GetVersionInfo() {
   return version_info;
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 namespace {
 
 // List of command-line switches that are not considered user-specified,
@@ -120,7 +105,6 @@ std::string GetCustomCommandLineArguments(
 
   return arguments;
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 void CreateAndAddPolicyUIHtmlSource(Profile* profile) {
   content::WebUIDataSource* source = content::WebUIDataSource::CreateAndAdd(
@@ -133,75 +117,18 @@ void CreateAndAddPolicyUIHtmlSource(Profile* profile) {
       {"copyPoliciesJSON", IDS_COPY_POLICIES_JSON},
       {"exportPoliciesJSON", IDS_EXPORT_POLICIES_JSON},
       {"filterPlaceholder", IDS_POLICY_FILTER_PLACEHOLDER},
-      {"hideExpandedStatus", IDS_POLICY_HIDE_EXPANDED_STATUS},
-      {"isAffiliatedYes", IDS_POLICY_IS_AFFILIATED_YES},
-      {"isAffiliatedNo", IDS_POLICY_IS_AFFILIATED_NO},
-      {"labelAssetId", IDS_POLICY_LABEL_ASSET_ID},
-      {"labelClientId", IDS_POLICY_LABEL_CLIENT_ID},
-      {"labelDirectoryApiId", IDS_POLICY_LABEL_DIRECTORY_API_ID},
-      {"labelError", IDS_POLICY_LABEL_ERROR},
-      {"labelWarning", IDS_POLICY_HEADER_WARNING},
-      {"labelGaiaId", IDS_POLICY_LABEL_GAIA_ID},
-      {"labelIsAffiliated", IDS_POLICY_LABEL_IS_AFFILIATED},
-      {"labelLastCloudReportSentTimestamp",
-       IDS_POLICY_LABEL_LAST_CLOUD_REPORT_SENT_TIMESTAMP},
-      {"labelLocation", IDS_POLICY_LABEL_LOCATION},
-      {"labelMachineEnrollmentDomain",
-       IDS_POLICY_LABEL_MACHINE_ENROLLMENT_DOMAIN},
-      {"labelMachineEnrollmentMachineName",
-       IDS_POLICY_LABEL_MACHINE_ENROLLMENT_MACHINE_NAME},
-      {"labelMachineEnrollmentToken",
-       IDS_POLICY_LABEL_MACHINE_ENROLLMENT_TOKEN},
-      {"labelMachineEntrollmentDeviceId",
-       IDS_POLICY_LABEL_MACHINE_ENROLLMENT_DEVICE_ID},
-      {"labelIsOffHoursActive", IDS_POLICY_LABEL_IS_OFFHOURS_ACTIVE},
-      {"labelPoliciesPush", IDS_POLICY_LABEL_PUSH_POLICIES},
       {"labelPrecedence", IDS_POLICY_LABEL_PRECEDENCE},
-      {"labelProfileId", IDS_POLICY_LABEL_PROFILE_ID},
-      {"labelRefreshInterval", IDS_POLICY_LABEL_REFRESH_INTERVAL},
-      {"labelPolicyFetch", IDS_POLICY_LABEL_POLICY_FETCH},
-      {"labelExtensionInstallPolicyFetch",
-       IDS_POLICY_LABEL_EXTENSION_INSTALL_POLICY_FETCH},
-      {"labelStatus", IDS_POLICY_LABEL_STATUS},
-      {"labelTimeSinceLastFetchAttempt",
-       IDS_POLICY_LABEL_TIME_SINCE_LAST_FETCH_ATTEMPT},
-      {"labelTimeSinceLastRefresh", IDS_POLICY_LABEL_TIME_SINCE_LAST_REFRESH},
-      {"labelUsername", IDS_POLICY_LABEL_USERNAME},
-      {"labelManagedBy", IDS_POLICY_LABEL_MANAGED_BY},
-      {"labelVersion", IDS_POLICY_LABEL_VERSION},
       {"moreActions", IDS_POLICY_MORE_ACTIONS},
       {"noPoliciesSet", IDS_POLICY_NO_POLICIES_SET},
-      {"offHoursActive", IDS_POLICY_OFFHOURS_ACTIVE},
-      {"offHoursNotActive", IDS_POLICY_OFFHOURS_NOT_ACTIVE},
       {"policyCopyValue", IDS_POLICY_COPY_VALUE},
-      {"policiesPushOff", IDS_POLICY_PUSH_POLICIES_OFF},
-      {"policiesPushOn", IDS_POLICY_PUSH_POLICIES_ON},
-      {"policyLearnMore", IDS_POLICY_LEARN_MORE},
       {"reloadPolicies", IDS_POLICY_RELOAD_POLICIES},
-      {"showExpandedStatus", IDS_POLICY_SHOW_EXPANDED_STATUS},
       {"showLess", IDS_POLICY_SHOW_LESS},
       {"showMore", IDS_POLICY_SHOW_MORE},
       {"showUnset", IDS_POLICY_SHOW_UNSET},
       {"signinProfile", IDS_POLICY_SIGNIN_PROFILE},
       {"status", IDS_POLICY_STATUS},
-      {"statusErrorManagedNoPolicy", IDS_POLICY_STATUS_ERROR_MANAGED_NO_POLICY},
-      {"statusFlexOrgNoPolicy", IDS_POLICY_STATUS_FLEX_ORG_NO_POLICY},
-      {"statusDevice", IDS_POLICY_STATUS_DEVICE},
-      {"statusMachine", IDS_POLICY_STATUS_MACHINE},
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-      {"statusUpdater", IDS_POLICY_STATUS_UPDATER},
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-      {"statusUser", IDS_POLICY_STATUS_USER},
-#if !BUILDFLAG(IS_CHROMEOS)
-      {"uploadReport", IDS_UPLOAD_REPORT},
-#endif  // !BUILDFLAG(IS_CHROMEOS)
       {"viewLogs", IDS_VIEW_POLICY_LOGS},
-#if !BUILDFLAG(IS_ANDROID)
       {"commandLineFlagsWarning", IDS_POLICY_COMMAND_LINE_FLAGS_WARNING},
-      {"promotionBannerTitle", IDS_POLICY_BANNER_PROMOTION_TITLE},
-      {"promotionBannerDesc", IDS_POLICY_BANNER_PROMOTION_DESC},
-      {"promotionBannerBtn", IDS_POLICY_BANNER_PROMOTION_BTN},
-#endif
   };
   source->AddLocalizedStrings(kStrings);
 
@@ -298,15 +225,11 @@ void CreateAndAddPolicyUIHtmlSource(Profile* profile) {
       "policyPageMojoMigrationEnabled",
       base::FeatureList::IsEnabled(policy::features::kPolicyPageMojoMigration));
 
-  source->AddBoolean("hideUploadReportButton", profile->IsOffTheRecord());
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   std::string custom_arguments =
       GetCustomCommandLineArguments(GetInitialBrowserCommandLine());
   source->AddBoolean(policy::kHasCustomCommandLineArguments,
                      !custom_arguments.empty());
   source->AddString(policy::kCustomCommandLineArguments, custom_arguments);
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 }
 
 }  // namespace
@@ -339,8 +262,6 @@ WEB_UI_CONTROLLER_TYPE_IMPL(PolicyUI)
 void PolicyUI::RegisterProfilePrefs(PrefRegistrySimple* registry) {
   registry->RegisterBooleanPref(policy::policy_prefs::kPolicyTestPageEnabled,
                                 true);
-  registry->RegisterBooleanPref(
-      policy::policy_prefs::kHasDismissedPolicyPagePromotionBanner, false);
 }
 
 // static

@@ -68,7 +68,6 @@ _HEADER_EXTENSIONS = r'\.(h|hpp|hxx)$'
 
 # Paths with sources that don't use //base.
 _NON_BASE_DEPENDENT_PATHS = (
-    r'^chrome/browser/browser_switcher/bho/',
     r'^tools/win/',
 )
 
@@ -101,9 +100,7 @@ _TEST_CODE_EXCLUDED_PATHS = (
     # EarlGrey app side code for tests.
     r'ios/.*_app_interface\.mm$',
     # Views Examples code
-    r'ui/views/examples/.*',
-    # Chromium Codelab
-    r'codelabs/*')
+    r'ui/views/examples/.*')
 
 _THIRD_PARTY_EXCEPT_BLINK = '(?:ios/)?third_party/(?!blink/)'
 
@@ -799,7 +796,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             '^net/tools/cert_verify_tool/',
             '^services/cert_verifier/',
             '^components/certificate_transparency/',
-            '^components/media_router/common/providers/cast/certificate/',
             '^components/trusted_vault/',
             # gRPC provides some C++ libraries that use std::shared_ptr<>.
             '^chromeos/ash/services/libassistant/grpc/',
@@ -985,7 +981,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             r'base/debug/buffered_dwarf_reader\.h',
 
             # Needed to use QUICHE API.
-            r'components/private_ai/phosphor/.*',
             r'net/third_party/quiche/overrides/quiche_platform_impl/quiche_stack_trace_impl\.*',
             r'services/network/web_transport\.cc',
 
@@ -1073,7 +1068,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             r'chrome/services/sharing/nearby/platform/input_file.h',
             r'chrome/services/sharing/nearby/platform/output_file.cc',
             r'chrome/services/sharing/nearby/platform/output_file.h',
-            r'components/cross_device/nearby/system_clock.cc',
             _THIRD_PARTY_EXCEPT_BLINK  # Not an error in third_party folders.
         ],
     ),
@@ -1099,8 +1093,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         [
             # Not an error in third_party folders:
             _THIRD_PARTY_EXCEPT_BLINK,
-            # This uses openscreen API depending on std::chrono.
-            'components/openscreen_platform/task_runner.cc',
         ]),
     BanRule(
         r'/#include <exception>',
@@ -1162,9 +1154,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             r'chromecast/base/observer_unittest\.cc',
             r'chromecast/browser/cast_web_view\.h',
             r'chromecast/public/cast_media_shlib\.h',
-            r'device/bluetooth/floss/exported_callback_manager\.h',
-            r'device/bluetooth/floss/floss_dbus_client\.h',
-            r'device/fido/cable/v2_handshake_unittest\.cc',
             r'device/fido/pin\.cc',
             r'services/tracing/perfetto/test_utils\.h',
             # Should use base::FunctionRef.
@@ -1178,7 +1167,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             r'components/omnibox/browser/autocomplete_result\.cc',
             r'device/fido/win/webauthn_api\.cc',
             r'media/audio/alsa/alsa_util\.cc',
-            r'media/remoting/stream_provider\.h',
             r'sql/vfs_wrapper\.cc',
             # TODO(https://crbug.com/1364585): Remove usage and exception list
             # entries.
@@ -2321,7 +2309,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
             r'^chromeos/ash/experiences/arc/session/serial_number_util_unittest\.cc',
             r'^components/history/core/browser/visit_annotations_database\.cc',
             r'^components/history/core/browser/visit_annotations_database_unittest\.cc',
-            r'^components/password_manager/core/browser/credentials_cleaner_unittest\.cc',
             r'^content/browser/file_system_access/file_system_access_file_writer_impl_unittest\.cc',
             r'^net/cookies/parsed_cookie_unittest\.cc',
             r'^third_party/blink/renderer/modules/webcodecs/test_helpers\.cc',
@@ -2672,7 +2659,6 @@ _GENERIC_PYDEPS_FILES = [
     'build/fuchsia/starview/run_cuttlefish_test.pydeps',
     'build/fuchsia/test/component_storage_test.pydeps',
     'build/protoc_java.pydeps',
-    'chrome/browser/resources/glic/glic_api_impl/generate_impl/parse.pydeps',
     'chrome/test/chromedriver/log_replay/client_replay_unittest.pydeps',
     'chrome/test/chromedriver/test/run_py_tests.pydeps',
     'chrome/test/media/performance/openscreen_cast_performance_test.pydeps',
@@ -2683,7 +2669,6 @@ _GENERIC_PYDEPS_FILES = [
     'components/cronet/tools/check_combined_proguard_file.pydeps',
     'components/cronet/tools/generate_proguard_file.pydeps',
     'components/cronet/tools/jar_src.pydeps',
-    'components/language/content/browser/ulp_language_code_locator/ulp_serialized_to_static_c.pydeps',
     'components/module_installer/android/module_desc_java.pydeps',
     'components/policy/tools/template_writers/template_formatter.pydeps',
     'content/public/android/generate_child_service.pydeps',
@@ -2747,7 +2732,7 @@ _KNOWN_ROBOTS = set() | set('%s@appspot.gserviceaccount.com' % s for s in (
                 ('chromium-internal-autoroll', )
             ) | set(
                 '%s@system.gserviceaccount.com' % s for s in
-                ('chrome-screen-ai-releaser', 'crash-eng', 'crash',
+                ('crash-eng', 'crash',
                  'meet-tools-roll-into-chromium')
             ) | set(
                 '%s@owners-cleanup-prod.google.com.iam.gserviceaccount.com' % s
@@ -4157,20 +4142,14 @@ def CheckSpamLogging(input_api, output_api):
             r'^chrome/browser/ash/policy/remote_commands/user_command_arc_job\.cc$',
             r'^chrome/browser/chrome_browser_main\.cc$',
             r'^chrome/browser/ui/startup/startup_browser_creator\.cc$',
-            r'^chrome/browser/browser_switcher/bho/.*',
             r'^chrome/browser/diagnostics/diagnostics_writer\.cc$',
-            r'^chrome/chrome_elf/dll_hash/dll_hash_main\.cc$',
             r'^chrome/installer/setup/.*',
             # crdmg runs as a separate binary which intentionally does
             # not depend on base logging.
             r'^chrome/utility/safe_browsing/mac/crdmg\.cc$',
             r'^chromecast/',
-            r'^components/cast',
-            r'^components/media_control/renderer/media_playback_options\.cc$',
             r'^components/policy/core/common/policy_logger\.cc$',
             r'^components/supervised_user/core/browser/android/content_filters_observer_bridge\.cc',
-            r'^components/viz/service/display/'
-            r'overlay_strategy_underlay_cast\.cc$',
             r'^components/zucchini/.*',
             # Apéritif runs prior to system and //base static initializers, so it
             # cannot depend on base logging.
@@ -4192,8 +4171,6 @@ def CheckSpamLogging(input_api, output_api):
             r'^remoting/base/logging\.h$',
             r'^remoting/host/.*',
             r'^sandbox/linux/.*',
-            r'^services/webnn/tflite/graph_impl_tflite\.cc$',
-            r'^services/webnn/coreml/graph_impl_coreml\.mm$',
             r'^storage/browser/file_system/dump_file_system\.cc$',
             r'^testing/perf/',
             r'^tools/',
@@ -5650,8 +5627,7 @@ def CheckNoDeprecatedCss(input_api, output_api):
             # ellipsis effect which can only be used with -webkit-box.
             r'ui/webui/resources/cr_components/most_visited/.*\.css$',
             r'ui/webui/resources/cr_components/composebox/composebox_match.css$',
-            r'ui/webui/resources/cr_components/searchbox/searchbox_match.css$',
-            r'^chrome/browser/resources/new_tab_page/action_chips/action_chips\.css$'
+            r'ui/webui/resources/cr_components/searchbox/searchbox_match.css$'
         ))
     file_filter = lambda f: input_api.FilterSourceFile(
         f, files_to_check=file_inclusion_pattern, files_to_skip=files_to_skip)
@@ -6257,7 +6233,6 @@ _ACCESSIBILITY_PATHS = (
     r'^content/tests/data/accessibility/',
     r'^extensions/renderer/api/automation/',
     r'^services/accessibility/',
-    r'^services/screen_ai/',
     r'^ui/accessibility/',
     r'^ui/views/accessibility/',
 )

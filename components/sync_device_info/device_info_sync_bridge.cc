@@ -176,24 +176,6 @@ bool IsChromeClient(const DeviceInfoSpecifics& specifics) {
   return specifics.has_chrome_version_info() || specifics.has_chrome_version();
 }
 
-DeviceInfo::GlicExperimentalTriggeringState
-SpecificsToGlicExperimentalTriggeringState(
-    const DeviceInfoSpecifics& specifics) {
-  if (specifics.feature_fields().has_glic_experimental_triggering_state()) {
-    return ToDeviceInfoGlicExperimentalTriggeringState(
-        specifics.feature_fields().glic_experimental_triggering_state());
-  }
-  return DeviceInfo::GlicExperimentalTriggeringState::kUnavailable;
-}
-
-std::optional<int> SpecificsToGlicExperimentalTriggeringVersion(
-    const DeviceInfoSpecifics& specifics) {
-  if (specifics.feature_fields().has_glic_experimental_triggering_version()) {
-    return specifics.feature_fields().glic_experimental_triggering_version();
-  }
-  return std::nullopt;
-}
-
 // Converts DeviceInfoSpecifics into DeviceInfo.
 DeviceInfo SpecificsToModel(const DeviceInfoSpecifics& specifics) {
   const DeviceInfo::FormFactor device_form_factor =
@@ -235,8 +217,6 @@ DeviceInfo SpecificsToModel(const DeviceInfoSpecifics& specifics) {
       SpecificsToAutoSignOutLastSigninTimestamp(specifics),
       specifics.feature_fields().desktop_to_ios_promo_receiving_enabled(),
       SpecificsToDesktopToIOSPromoReceivingTypes(specifics),
-      SpecificsToGlicExperimentalTriggeringState(specifics),
-      SpecificsToGlicExperimentalTriggeringVersion(specifics),
       android_os_build_fingerprint_prefix);
 }
 
@@ -280,17 +260,6 @@ std::unique_ptr<DeviceInfoSpecifics> MakeLocalDeviceSpecifics(
   specifics->set_manufacturer(info.manufacturer_name());
   specifics->set_model(info.model_name());
 
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(kSyncUploadAndroidBuildFingerprintPrefix)) {
-    const std::optional<std::string>& android_os_build_fingerprint_prefix =
-        info.android_os_build_fingerprint_prefix();
-    if (android_os_build_fingerprint_prefix.has_value()) {
-      specifics->set_android_os_build_fingerprint_prefix(
-          *android_os_build_fingerprint_prefix);
-    }
-  }
-#endif
-
   const std::string full_hardware_class = info.full_hardware_class();
   if (!full_hardware_class.empty()) {
     specifics->set_full_hardware_class(full_hardware_class);
@@ -331,18 +300,6 @@ std::unique_ptr<DeviceInfoSpecifics> MakeLocalDeviceSpecifics(
                 .value()
                 .ToDeltaSinceWindowsEpoch()
                 .InMicroseconds());
-  }
-  feature_fields->set_glic_experimental_triggering_state(
-      ToGlicExperimentalTriggeringStateProto(
-          info.glic_experimental_triggering_state()));
-  if (info.glic_experimental_triggering_version().has_value()) {
-    feature_fields->set_glic_experimental_triggering_version(
-        *info.glic_experimental_triggering_version());
-  } else {
-    // Clear the field if the local device does not have a version, ensuring
-    // the local device's state (unavailable) is authoritatively reflected in
-    // the synced proto.
-    feature_fields->clear_glic_experimental_triggering_version();
   }
   const std::optional<DeviceInfo::SharingInfo>& sharing_info =
       info.sharing_info();
@@ -423,11 +380,7 @@ bool IsStoredLocalDeviceInfoStillAccurate(const DeviceInfo* stored,
              stored->fcm_registration_token() &&
          current->interested_data_types() == stored->interested_data_types() &&
          current->auto_sign_out_last_signin_timestamp() ==
-             stored->auto_sign_out_last_signin_timestamp() &&
-         current->glic_experimental_triggering_state() ==
-             stored->glic_experimental_triggering_state() &&
-         current->glic_experimental_triggering_version() ==
-             stored->glic_experimental_triggering_version();
+             stored->auto_sign_out_last_signin_timestamp();
 }
 
 int CalculateMaxConcurrentEvents(const std::multimap<base::Time, int>& events) {
@@ -496,12 +449,6 @@ void DeviceInfoSyncBridge::RefreshLocalDeviceInfoIfNeeded() {
   }
 
   ReconcileLocalAndStored();
-}
-
-void DeviceInfoSyncBridge::SetCommittedAdditionalInterestedDataTypesCallback(
-    base::RepeatingCallback<void(const DataTypeSet&)> callback) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  new_interested_data_types_callback_ = std::move(callback);
 }
 
 void DeviceInfoSyncBridge::OnSyncStarting(
@@ -987,9 +934,7 @@ void DeviceInfoSyncBridge::OnReadAllMetadata(
   // initialize the provider immediately.
   local_cache_guid_ = local_cache_guid_in_metadata;
 
-  // Get stored sync invalidation fields to initialize local device info. This
-  // is needed to prevent an unnecessary DeviceInfo commit on browser startup
-  // when the SyncInvalidationsService is not initialized.
+  // Get the stored device info fields to initialize local device info.
   auto iter = all_data_.find(local_cache_guid_);
   CHECK(iter != all_data_.end());
 
@@ -1057,16 +1002,6 @@ bool DeviceInfoSyncBridge::ReconcileLocalAndStored() {
                          base::Unretained(this)));
       return false;
     }
-  }
-
-  // Initiate an additional GetUpdates request if there are new data types
-  // enabled (on successful commit).
-  const DataTypeSet new_data_types =
-      Difference(current_info->interested_data_types(),
-                 previous_device_info.interested_data_types());
-  if (new_interested_data_types_callback_ && !new_data_types.empty()) {
-    device_info_synced_callback_list_.push_back(
-        base::BindOnce(new_interested_data_types_callback_, new_data_types));
   }
 
   // If there was a force-upload request, it has been satisfied now.

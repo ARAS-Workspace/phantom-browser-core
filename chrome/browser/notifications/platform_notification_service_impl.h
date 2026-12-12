@@ -23,7 +23,6 @@
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/platform_notification_service.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
-#include "ui/gfx/image/image_skia.h"
 #include "ui/message_center/public/cpp/notification.h"
 
 class GURL;
@@ -91,7 +90,6 @@ class PlatformNotificationServiceImpl
   friend class PersistentNotificationHandlerTest;
   friend class PlatformNotificationServiceBrowserTest;
   friend class PlatformNotificationServiceTest;
-  friend class PushMessagingBrowserTest;
   FRIEND_TEST_ALL_PREFIXES(PlatformNotificationServiceTest,
                            CreateNotificationFromData);
   FRIEND_TEST_ALL_PREFIXES(PlatformNotificationServiceTest_WebApps,
@@ -102,35 +100,6 @@ class PlatformNotificationServiceImpl
                            RecordNotificationUkmEvent);
   FRIEND_TEST_ALL_PREFIXES(PlatformNotificationServiceTest_WebApps,
                            IncomingCallWebApp);
-  FRIEND_TEST_ALL_PREFIXES(
-      PlatformNotificationServiceTest_WebAppNotificationIconAndTitle,
-      FindWebAppIconAndTitle_NoApp);
-  FRIEND_TEST_ALL_PREFIXES(
-      PlatformNotificationServiceTest_WebAppNotificationIconAndTitle,
-      FindWebAppIconAndTitle);
-  FRIEND_TEST_ALL_PREFIXES(
-      PlatformNotificationServiceTest_ReportNotificationContentDetectionData,
-      UpdateNotificationDatabaseMetadata);
-  FRIEND_TEST_ALL_PREFIXES(
-      PlatformNotificationServiceTest_AutoRevokeSuspiciousNotification,
-      RecordSuspiciousNotification);
-  FRIEND_TEST_ALL_PREFIXES(
-      PlatformNotificationServiceTest_AutoRevokeSuspiciousNotification,
-      NotSuspiciousNoEngagementRecorded);
-  FRIEND_TEST_ALL_PREFIXES(
-      PlatformNotificationServiceTest_AutoRevokeSuspiciousNotification,
-      RevokeNotificationPermission);
-  FRIEND_TEST_ALL_PREFIXES(
-      PlatformNotificationServiceTest_AutoRevokeSuspiciousNotification,
-      DoNotRevokeWhenFeatureDisabled);
-  FRIEND_TEST_ALL_PREFIXES(
-      PlatformNotificationServiceTest_AutoRevokeSuspiciousNotification,
-      RevokeNotificationPermission_UpdateNotificationDatabaseMetadata);
-
-  struct WebAppIconAndTitle {
-    gfx::ImageSkia icon;
-    std::u16string title;
-  };
 
   // KeyedService implementation.
   void Shutdown() override;
@@ -165,12 +134,6 @@ class PlatformNotificationServiceImpl
   std::optional<webapps::AppId> FindWebAppId(
       const GURL& web_app_hint_url) const;
 
-  // Finds the icon and title associated with |web_app_id| when this
-  // is part of an installed experience, and the notification can be attributed
-  // as such.
-  std::optional<WebAppIconAndTitle> FindWebAppIconAndTitle(
-      const GURL& web_app_hint_url) const;
-
   // Identifies whether the notification was sent from an installed web app or
   // not.
   bool IsActivelyInstalledWebAppScope(const GURL& web_app_url) const;
@@ -179,44 +142,11 @@ class PlatformNotificationServiceImpl
   void ClearClosedNotificationsForTesting() { closed_notifications_.clear(); }
 
   // Update the notification entry in the `NotificationDatabase` with
-  // `serialized_content_detection_metadata` for possible MQLS logging later.
-  // Update `persistent_metadata`, given the value of `should_show_warning`, to
-  // tell the front end whether to display the notification or the warning.
-  // Increment warning shown count based on `should_show_warning` and revoke
-  // notification permission if applicable.
-  void HandleOnDeviceModelResponseThenMaybeDisplay(
-      const message_center::Notification& notification,
-      std::unique_ptr<PersistentNotificationMetadata> persistent_metadata,
-      bool should_show_warning,
-      std::optional<std::string> serialized_content_detection_metadata);
-
   // Logs metrics when displaying a persistent notification.
   void LogPersistentNotificationShownMetrics(
       const blink::PlatformNotificationData& notification_data,
       const GURL& origin,
       const GURL& notification_origin);
-
-  // Returns true if the user tapped "Always allow" on a notification warning
-  // for `origin`.
-  bool AreSuspiciousNotificationsAllowlistedByUser(const GURL& origin);
-
-  // `WriteResourcesResultCallback` callback that updates the
-  // `persistent_metadata` and displays the notification with a call to
-  // `DoUpdatePersistentMetadataThenDisplay`, after updating the notification
-  // database with serialized metadata. Note the `success` value is currently
-  // unused.
-  void DidUpdatePersistentMetadata(
-      std::unique_ptr<PersistentNotificationMetadata> persistent_metadata,
-      message_center::Notification notification,
-      bool should_show_warning,
-      bool success);
-
-  // Helper method for updating `persistent_metadata`, given the value of
-  // `should_show_warning` then displaying the notification.
-  void DoUpdatePersistentMetadataThenDisplay(
-      std::unique_ptr<PersistentNotificationMetadata> persistent_metadata,
-      message_center::Notification notification,
-      bool should_show_warning);
 
   // The profile for this instance or NULL if the initial profile has been
   // shutdown already.

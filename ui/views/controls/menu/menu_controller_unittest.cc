@@ -1059,16 +1059,6 @@ gfx::Insets MenuControllerTest::GetBorderAndShadowInsets(bool is_submenu) {
   const MenuConfig& menu_config = MenuConfig::instance();
   int elevation = menu_config.bubble_menu_shadow_elevation;
   BubbleBorder::Shadow shadow_type = BubbleBorder::STANDARD_SHADOW;
-#if BUILDFLAG(IS_CHROMEOS)
-  // Increase the submenu shadow elevation and change the shadow style to
-  // ChromeOS system UI shadow style when using Ash System UI layout.
-  if (menu_controller_->use_ash_system_ui_layout()) {
-    if (is_submenu) {
-      elevation = menu_config.bubble_submenu_shadow_elevation;
-    }
-    shadow_type = BubbleBorder::CHROMEOS_SYSTEM_UI_SHADOW;
-  }
-#endif
   return BubbleBorder::GetBorderAndShadowInsets(elevation, shadow_type);
 }
 
@@ -3977,12 +3967,7 @@ TEST_F(MenuControllerTest, ContextMenuShownOnShiftF10Key) {
   // delegate.
   DispatchKeyWithFlags(ui::VKEY_F10, false, true, false, false);
 
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(1, menu_delegate()->show_context_menu_count());
-  EXPECT_EQ(pending_state_item(), menu_delegate()->show_context_menu_source());
-#else
   EXPECT_EQ(0, menu_delegate()->show_context_menu_count());
-#endif
 }
 
 // Test that the active descendant on the SubmenuView is updated to the

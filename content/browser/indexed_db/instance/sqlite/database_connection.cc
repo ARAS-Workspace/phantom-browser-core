@@ -96,13 +96,6 @@ static_assert(
     2 == static_cast<int>(
              IndexedDBExternalObject::ObjectType::kFileSystemAccessHandle));
 
-#if BUILDFLAG(IS_WIN)
-// This exists as an escape hatch and/or to experiment with its impact on
-// reliability metrics.
-BASE_FEATURE(kIdbSqliteExclusiveDatabaseFileLock,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-#endif
-
 // The delay before a released `DatabaseConnection` actually destructs. This
 // gives the page a chance to re-open the same database without the overhead of
 // closing and re-opening the underlying SQLite connection.
@@ -314,11 +307,8 @@ std::tuple<bool, unsigned int /*freelist_percentage*/> NeedsVacuum(
     sql::Database& db) {
   unsigned int freelist_percentage =
       base::ClampDiv(GetFreelistCount(db) * 100, GetPageCount(db));
-  // Default autovacuum is enabled on Android, so reclaiming free space is
-  // not a reason to vacuum.
   // TODO(crbug.com/436880909): consider vacuuming old-ish databases that
   // may be fragmented.
-#if !BUILDFLAG(IS_ANDROID)
   // Note that //sql configures a multi-page chunk size for large DBs, so if
   // this threshold is too low (<25%), vacuuming may not always reduce the
   // file size. See SQLITE_FCNTL_CHUNK_SIZE.
@@ -326,7 +316,6 @@ std::tuple<bool, unsigned int /*freelist_percentage*/> NeedsVacuum(
   if (freelist_percentage >= kMinFreelistPercentageForVacuum) {
     return {true, freelist_percentage};
   }
-#endif
   return {false, freelist_percentage};
 }
 
@@ -1189,16 +1178,9 @@ base::OnceCallback<void(bool)> DatabaseConnection::GetCleanupTask() && {
     // `Transaction`s, `Connection`s and `Database`s. When the last
     // `BackingStore::Database` is deleted, `this` is deleted, at which point
     // recovery is attempted if `sql_error_` warrants it.
-#if BUILDFLAG(IS_FUCHSIA)
-    // Recovery is not supported with WAL mode DBs in Fuchsia.
-    if (had_sql_error && sql::IsErrorCatastrophic(*sql_error_)) {
-      should_delete_db = true;
-    }
-#else
     should_attempt_recovery =
         had_sql_error &&
         sql::Recovery::ShouldAttemptRecovery(db_.get(), *sql_error_);
-#endif
 
     // Determine whether to vacuum.
     if (!had_sql_error && !should_delete_db) {
@@ -1243,12 +1225,6 @@ Status DatabaseConnection::Init(std::optional<std::u16string_view> name) {
                      .set_wal_commit_callback(base::BindRepeating(
                          &DatabaseConnection::OnWalFileWritten,
                          wal_checkpoint_weak_factory_.GetWeakPtr()));
-
-#if BUILDFLAG(IS_WIN)
-  // *Enforce* exclusivity on Windows, for the purposes of reliability.
-  options.set_exclusive_database_file_lock(
-      base::FeatureList::IsEnabled(kIdbSqliteExclusiveDatabaseFileLock));
-#endif
 
   if (g_vfs_name_override) {
     options.set_vfs_name_discouraged(g_vfs_name_override);
@@ -2156,7 +2132,6 @@ StatusOr<BackingStore::RecordIdentifier> DatabaseConnection::PutRecord(
 
     // Maybe compress, updating `bits_span` and `bits_copy` as appropriate.
     if (bits_span.size() >= kMinimumCompressionSize.InBytes()) {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_FUCHSIA)
       size_t max_compressed_size = ZSTD_compressBound(bits_span.size());
       std::vector<uint8_t> compressed_bits(max_compressed_size);
 
@@ -2165,18 +2140,6 @@ StatusOr<BackingStore::RecordIdentifier> DatabaseConnection::PutRecord(
           compressed_bits.data(), compressed_bits.size(), bits_span.data(),
           bits_span.size(), /*compressionLevel=*/-4);
       compression_type = CompressionType::kZstd;
-#else
-      size_t max_compressed_size =
-          snappy::MaxCompressedLength(bits_span.size());
-      std::vector<uint8_t> compressed_bits(max_compressed_size);
-      size_t compressed_length = 0;
-      base::span<const char> src = base::as_chars(bits_span);
-      base::span<char> dest =
-          base::as_writable_chars(base::span(compressed_bits));
-      snappy::RawCompress(src.data(), src.size(), dest.data(),
-                          &compressed_length);
-      compression_type = CompressionType::kSnappy;
-#endif
       base::UmaHistogramPercentage(
           "IndexedDB.SQLite.PutRecord.CompressionRatio",
           static_cast<int>(100.0 * compressed_length / bits_span.size()));

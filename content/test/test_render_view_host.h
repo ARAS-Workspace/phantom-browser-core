@@ -84,7 +84,6 @@ class TestRenderWidgetHostView : public RenderWidgetHostViewBase,
 #if BUILDFLAG(IS_MAC)
   void SetActive(bool active) override;
   void ShowDefinitionForSelection() override {}
-  void SpeakSelection() override;
   void SetWindowFrameInScreen(const gfx::Rect& rect) override;
   void ShowSharePicker(
       const std::string& title,
@@ -94,19 +93,6 @@ class TestRenderWidgetHostView : public RenderWidgetHostViewBase,
       blink::mojom::ShareService::ShareCallback callback) override;
   uint64_t GetNSViewId() const override;
 #endif  // BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_ANDROID)
-  bool IsTouchSequencePotentiallyActiveOnViz() override;
-
-  void RequestInputBackForDragAndDrop(
-      WeakDocumentPtr source_document,
-      blink::mojom::DragDataPtr drag_data,
-      blink::DragOperationsMask drag_operations_mask,
-      SkBitmap bitmap,
-      gfx::Vector2d cursor_offset_in_dip,
-      gfx::Rect drag_obj_rect_in_dip,
-      blink::mojom::DragEventSourceInfoPtr event_info) override {}
-#endif
 
   // Notified in response to a CommitPending where there is no content for
   // TakeFallbackContentFrom to use.
@@ -192,9 +178,7 @@ class TestRenderWidgetHostView : public RenderWidgetHostViewBase,
   bool is_showing_;
   bool is_occluded_;
   PageVisibilityState page_visibility_ = PageVisibilityState::kHidden;
-#if !BUILDFLAG(IS_IOS)
   ui::DummyTextInputClient text_input_client_;
-#endif
   ui::Cursor last_cursor_;
 
   bool clear_fallback_surface_for_commit_pending_called_ = false;

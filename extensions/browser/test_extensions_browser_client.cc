@@ -8,18 +8,16 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "components/update_client/configurator.h"
-#include "components/update_client/test_configurator.h"
 #include "content/public/browser/browser_context.h"
 #include "extensions/browser/extension_host_delegate.h"
 #include "extensions/browser/kiosk/kiosk_delegate.h"
-#include "extensions/browser/safe_browsing_delegate.h"
 #include "extensions/browser/test_runtime_api_delegate.h"
 #include "extensions/browser/updater/null_extension_cache.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/switches.h"
 #include "extensions/common/url_pattern_set.h"
+#include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -109,7 +107,6 @@ class TestKioskDelegate : public KioskDelegate {
 TestExtensionsBrowserClient::TestExtensionsBrowserClient(
     BrowserContext* main_context)
     : extension_cache_(std::make_unique<NullExtensionCache>()),
-      safe_browsing_delegate_(std::make_unique<SafeBrowsingDelegate>()),
       extension_management_client_(
           std::make_unique<TestExtensionManagementClient>()),
       kiosk_delegate_(std::make_unique<TestKioskDelegate>()) {
@@ -122,11 +119,6 @@ TestExtensionsBrowserClient::TestExtensionsBrowserClient()
     : TestExtensionsBrowserClient(nullptr) {}
 
 TestExtensionsBrowserClient::~TestExtensionsBrowserClient() = default;
-
-void TestExtensionsBrowserClient::SetUpdateClientFactory(
-    base::RepeatingCallback<update_client::UpdateClient*(void)> factory) {
-  update_client_factory_ = std::move(factory);
-}
 
 void TestExtensionsBrowserClient::SetMainContext(
     content::BrowserContext* main_context) {
@@ -210,13 +202,6 @@ bool TestExtensionsBrowserClient::AreExtensionsDisabledForContext(
     content::BrowserContext* context) {
   return false;
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-bool TestExtensionsBrowserClient::IsActiveContext(
-    content::BrowserContext* browser_context) const {
-  return true;
-}
-#endif
 
 bool TestExtensionsBrowserClient::IsGuestSession(
     BrowserContext* context) const {
@@ -377,26 +362,8 @@ KioskDelegate* TestExtensionsBrowserClient::GetKioskDelegate() {
   return kiosk_delegate_.get();
 }
 
-SafeBrowsingDelegate* TestExtensionsBrowserClient::GetSafeBrowsingDelegate() {
-  return safe_browsing_delegate_.get();
-}
-
 UserScriptListener* TestExtensionsBrowserClient::GetUserScriptListener() {
   return user_script_listener_;
-}
-
-scoped_refptr<update_client::UpdateClient>
-TestExtensionsBrowserClient::CreateUpdateClient(
-    scoped_refptr<update_client::Configurator> /*configurator*/) {
-  return update_client_factory_.is_null()
-             ? nullptr
-             : base::WrapRefCounted(update_client_factory_.Run());
-}
-
-scoped_refptr<update_client::Configurator>
-TestExtensionsBrowserClient::CreateUpdateClientConfigurator(
-    content::BrowserContext* context) {
-  return base::MakeRefCounted<update_client::TestConfigurator>(nullptr);
 }
 
 std::string TestExtensionsBrowserClient::GetApplicationLocale() {
@@ -407,15 +374,6 @@ ExtensionManagementClient*
 TestExtensionsBrowserClient::GetExtensionManagementClient(
     content::BrowserContext* context) {
   return extension_management_client_.get();
-}
-
-bool TestExtensionsBrowserClient::IsTelemetryLoggingEnabled(
-    content::BrowserContext* context) {
-  return telemetry_logging_enabled_;
-}
-
-void TestExtensionsBrowserClient::SetTelemetryLoggingEnabled(bool enabled) {
-  telemetry_logging_enabled_ = enabled;
 }
 
 }  // namespace extensions

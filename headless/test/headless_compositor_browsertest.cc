@@ -49,8 +49,7 @@ class HeadlessCompositorBrowserTest : public HeadlessProtocolBrowserTest {
 // chromium/src/headless/lib/browser/protocol/target_handler.cc?
 // rcl=5811aa08e60ba5ac7622f029163213cfbdb682f7&l=32
 // TODO(crbug.com/40656275): Suite is flaky on TSan Linux.
-#if BUILDFLAG(IS_MAC) || ((BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && \
-                          defined(THREAD_SANITIZER))
+#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_LINUX) && defined(THREAD_SANITIZER))
 #define HEADLESS_COMPOSITOR_TEST(TEST_NAME, SCRIPT_NAME)  \
   HEADLESS_PROTOCOL_TEST_F(HeadlessCompositorBrowserTest, \
                            DISABLED_##TEST_NAME, SCRIPT_NAME)
@@ -69,8 +68,7 @@ HEADLESS_COMPOSITOR_TEST(CompositorImageAnimation,
                          "virtual-time/compositor-image-animation-test.js")
 
 // Flaky on all platforms. TODO(crbug.com/41471823): Re-enable.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_CompositorCssAnimation DISABLED_CompositorCssAnimation
 #else
 #define MAYBE_CompositorCssAnimation CompositorCssAnimation
@@ -152,8 +150,8 @@ HEADLESS_COMPOSITOR_TEST(RendererCssUrlFilter,
                          "virtual-time/renderer-css-url-filter.js")
 HEADLESS_COMPOSITOR_TEST(RendererCanvas, "virtual-time/renderer-canvas.js")
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
-// Flaky on at least Linux and Windows: crbug.com/1294751.
+#if BUILDFLAG(IS_LINUX)
+// Flaky on at least Linux: crbug.com/1294751.
 #define MAYBE_RendererOpacityAnimation DISABLED_RendererOpacityAnimation
 #else
 #define MAYBE_RendererOpacityAnimation RendererOpacityAnimation

@@ -41,11 +41,6 @@
 -LanguageDetectionJavascriptTest.LongTextContent
 -LanguageDetectionJavascriptTest.RetrieveBufferedTextContent
 
-# TODO(crbug.com/332939159): Test currently fails on iOS Blink.
--PageContentAnnotationsModelManagerTest.CalledTwice
--PageContentAnnotationsModelManagerTest.NotifyWhenModelAvailable_VisibilityOnly
--PageContentAnnotationsModelManagerTest.PageVisibility
-
 # TODO(crbug.com/40945936): Test currently fails on iOS blink. And,
 # https://crrev.com/c/5854580 changed some test type to value-parameterized
 # tests.
@@ -180,10 +175,6 @@
 -SharedPasswordControllerTest.ScrollAndCheckViewAreaVisible
 -SharedPasswordControllerTest.SelectPasskeySuggestion
 -SharedPasswordControllerTest.SelectPasswordSuggestionWithAutoSubmission
-
-# TODO(crbug.com/40945948): Test currently fails on iOS blink.
--SecurityStateUtilsTest.GetMaliciousContentStatus
--SecurityStateUtilsTest.GetSecurityLevelForWebStateMaliciousContent
 
 # TODO(crbug.com/40945952): Test currently fails on iOS blink.
 -AccountConsistencyServiceTest.SigninAddCookieOnMainDomains
@@ -389,7 +380,6 @@
 -SafariDataImporterTest.Bookmarks_Folders
 -SafariDataImporterTest.Bookmarks_MiscJunk
 -SafariDataImporterTest.Bookmarks_NoTopLevelDL
--SafariDataImporterTest.Bookmarks_ReadingList
 -SafariDataImporterTest.CancelImport
 -SafariDataImporterTest.DuplicateBookmarkFolders
 -SafariDataImporterTest.HandleGarbageFile
@@ -401,24 +391,13 @@
 -SafariDataImporterTest.ImportFileEndToEndWithDefaultThreshold
 -SafariDataImporterTest.ImportHistory
 -SafariDataImporterTest.ImportHistoryBlockedByPolicy
--SafariDataImporterTest.ImportPasswords
--SafariDataImporterTest.ImportPasswordsBlockedByPolicy
 -SafariDataImporterTest.ImportPaymentCardsBlockedByPolicy
--SafariDataImporterTest.ImportReadingListBlockedByPolicy
 -SafariDataImporterTest.ImportsEmptyFolder
 -SafariDataImporterTest.ImportSingleBookmark
 -SafariDataImporterTest.ImportsMultipleBookmarks
--SafariDataImporterTest.ImportsMultipleReadingListItems
 -SafariDataImporterTest.ImportsNestedBookmark
--SafariDataImporterTest.ImportToBothStoresSequentially
 -SafariDataImporterTest.ImportWithNoBookmarks
--SafariDataImporterTest.NoPassword
 -SafariDataImporterTest.NoPaymentCard
--SafariDataImporterTest.PasswordImport
--SafariDataImporterTest.PasswordImportConflicts
--SafariDataImporterTest.PasswordsImportedToAccountStoreWhenSyncIsEnabled
--SafariDataImporterTest.PasswordsImportedToProfileStoreWhenSyncIsDisabled
--SafariDataImporterTest.PasswordsImportLocallyWithSyncTypesListDisabled
 -SafariDataImporterTest.PrepareImportFileTwice
 -SafariDataImporterTest.TotalFailure
 -SqliteVfsMultiprocessTest.AbandonAndReconnect/Rollback

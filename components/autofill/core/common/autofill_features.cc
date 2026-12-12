@@ -21,19 +21,8 @@ namespace autofill::features {
 // but only in certain countries on mobile.
 // Note that even on desktop, the Wallet private passes integration is only
 // launched outside of WALLET_UNSUPPORTED_COUNTRIES.
-#if BUILDFLAG(IS_ANDROID)
-#define DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(feature_name)           \
-  BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(feature_name,                         \
-                                         base::FEATURE_DISABLED_FOR_COUNTRIES, \
-                                         WALLET_UNSUPPORTED_COUNTRIES)
-#elif BUILDFLAG(IS_IOS)
-#define DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(feature_name) \
-  BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(                            \
-      feature_name, base::FEATURE_ENABLED_FOR_COUNTRIES, "us")
-#else
 #define DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(feature_name) \
   BASE_FEATURE(feature_name, base::FEATURE_ENABLED_BY_DEFAULT)
-#endif
 
 BASE_FEATURE(kActorFormFillingServiceEnableAddress,
              base::FEATURE_ENABLED_BY_DEFAULT);
@@ -155,57 +144,12 @@ BASE_FEATURE_PARAM(bool,
 BASE_FEATURE(kAutofillAddressSuggestionsOnTypingHasStrikeDatabase,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Feature flag controlling the display of surveys when a user declines the
-// save prompt of Autofill address and a user does not have any address stored.
-// The goal is to understand the reason and work towards improving acceptance.
-BASE_FEATURE(kAutofillAddressUserDeclinedSaveSurvey,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Feature flag controlling the display of surveys when a user does not
-// accept an Autofill suggestion. The goal is to understand the reason and work
-// towards improving acceptance.
-BASE_FEATURE(kAutofillAddressUserDeclinedSuggestionSurvey,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Feature flag to control the displaying of an ongoing hats survey that
-// measures users perception of Autofill. Differently from other surveys,
-// the Autofill user perception survey will not have a specific target
-// number of answers where it will be fully stop, instead, it will run
-// indefinitely. A target number of full answers exists, but per quarter. The
-// goal is to have a go to place to understand how users are perceiving autofill
-// across quarters.
-BASE_FEATURE(kAutofillAddressUserPerceptionSurvey,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// If enabled (and if `AutofillAiServerModel` is also enabled), this ignores
-// the `may_run_server_model` boolean sent by the Autofill server and, instead,
-// queries the server model for every encountered form that is not already
-// cached locally.
-// Only intended for testing.
-BASE_FEATURE(kAutofillAiAlwaysTriggerServerModel,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 // If enabled Autofill AI becomes available by default and the previous enable
 // toggle controls whether online model runs and MQLS logging are allowed.
 // TODO(crbug.com/440488776): Remove once clean up happens.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiAvailableByDefault);
-#endif
 
 // If enabled, AutofillAi entities will be deduped on every major milestone.
 DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiDedupeEntities);
-
-#if BUILDFLAG(IS_ANDROID)
-// When enabled, the entity save/update prompt displays an edit button that
-// opens the entity editor on click.
-BASE_FEATURE(kAutofillAiEditEntitiesFromSaveUpdatePrompt,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_ANDROID)
-
-// When enabled, a HaTS survey is shown after a walletable suggestion is
-// displayed and the form submitted. The survey does not require the suggestion
-// to be accepted.
-BASE_FEATURE(kAutofillAiFillingSurvey, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // If enabled, no GeoIp requirements are imposed for AutofillAi.
 // Note that this feature can be modified as follows (all assuming that
@@ -273,104 +217,13 @@ BASE_FEATURE(kAutofillAiPrivateAiShadowMetric,
 // TODO(crbug.com/468236932): Remove once feature is launched.
 DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiReauthRequired);
 
-// When enabled, a HaTS survey is shown after the save prompt for a walletable
-// entity was interacted with.
-BASE_FEATURE(kAutofillAiSavePromptSurvey, base::FEATURE_DISABLED_BY_DEFAULT);
-BASE_FEATURE_PARAM(
-    std::string,
-    kAutofillAiSavePromptSurveyAcceptedTriggerId,
-    &kAutofillAiSavePromptSurvey,
-    "autofill_ai_walletable_entity_save_prompt_survey_accepted_trigger_id",
-    "");
-BASE_FEATURE_PARAM(
-    std::string,
-    kAutofillAiSavePromptSurveyDeclinedTriggerId,
-    &kAutofillAiSavePromptSurvey,
-    "autofill_ai_walletable_entity_save_prompt_survey_declined_trigger_id",
-    "");
-
-// If enabled, the client may trigger the server model for AutofillAI type
-// predictions.
-DEFINE_FEATURE_WITH_MOBILE_COUNTRY_RESTRICTION(kAutofillAiServerModel);
-
-// The maximum duration for which an AutofillAI server model response is kept in
-// the local cache. NOTE: It is advisable to choose a value that is at least as
-// large as the cache duration for Autofill server responses to limit cases in
-// which the model is run multiple times for the same form.
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kAutofillAiServerModelCacheAge,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_cache_age",
-                   base::Days(7));
-
-// The maximum size of the AutofillAI server model cache.
-BASE_FEATURE_PARAM(int,
-                   kAutofillAiServerModelCacheSize,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_cache_size",
-                   100);
-
-// The timeout for running the AutofillAI server model.
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kAutofillAiServerModelExecutionTimeout,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_execution_timeout",
-                   base::Seconds(60));
-
-// Whether AnnotatedPageContent is included in the request to the AutofillAI
-// model.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillAiServerModelSendPageContent,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_send_apc",
-                   true);
-
-// Whether the page's full URL is included in the data sent to the model.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillAiServerModelSendPageUrl,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_send_page_url",
-                   false);
-
-// Whether the user may use the locally cached results from the server model
-// to provide AutofillAI predictions for filling and importing.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillAiServerModelUseCacheResults,
-                   &kAutofillAiServerModel,
-                   "autofill_ai_model_use_cache_results",
-                   true);
-
 // If enabled, AutofillAi supports shipment entities.
 BASE_FEATURE(kAutofillAiShipment, base::FEATURE_ENABLED_BY_DEFAULT);
-
-#if BUILDFLAG(IS_ANDROID)
-// If enabled, the user is notified about a failure to upstream data to Wallet
-// via a dialog instead of a snackbar.
-BASE_FEATURE(kAutofillAiShowDialogInSettingsWhenUpstreamingFails,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// If enabled, a loading dialog is shown to the user during the time their data
-// is fetched from the server for personal context entities.
-BASE_FEATURE(kAutofillAiShowPersonalContextFillingYourInfoDialog,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// If enabled, a loading dialog is shown to the user during the time their data
-// is fetched from the server for server wallet entities.
-BASE_FEATURE(kAutofillAiShowServerWalletFillingYourInfoDialog,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // Controls whether a banner is shown in settings when wallet data sharing is
 // disabled.
 BASE_FEATURE(kAutofillAiShowWalletDisabledBanner,
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-#if BUILDFLAG(IS_ANDROID)
-// If enabled, the entity editor on Android uses the date picker from the
-// material design library instead of the ad-hoc date picker implementation.
-BASE_FEATURE(kAutofillAiUseMaterialDatePickerInEntityEditor,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // If enabled, the client may trigger the server model for AutofillAI type
 // predictions using Private AI Compute.
@@ -398,15 +251,9 @@ BASE_FEATURE_PARAM(int,
                    0);
 
 // If enabled, AutofillAi supports private passes entities from Google Wallet.
-#if BUILDFLAG(IS_IOS)
-BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillAiWalletPrivatePasses,
-                                       base::FEATURE_ENABLED_FOR_COUNTRIES,
-                                       "us");
-#else
 BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kAutofillAiWalletPrivatePasses,
                                        base::FEATURE_DISABLED_FOR_COUNTRIES,
                                        WALLET_UNSUPPORTED_COUNTRIES);
-#endif
 
 // When enabled, account-related eligibility criteria (minor status, location)
 // are determined based on a capability, rather than approximated through
@@ -509,14 +356,6 @@ BASE_FEATURE(kAutofillAndroidDisableSuggestionsOnJSFocus,
 BASE_FEATURE(kAutofillAndroidKeyboardAccessoryDynamicPositioning,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_ANDROID)
-// If enabled, on Android, hovering over an Autofill suggestion in the keyboard
-// accessory triggers a preview of the suggestion.
-// TODO(crbug.com/542535472): Remove when launched.
-BASE_FEATURE(kAutofillAndroidKeyboardAccessoryHoverPreview,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_ANDROID)
-
 // Feature flag for kAutofillAtMemory.
 BASE_FEATURE(kAutofillAtMemory, base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -585,10 +424,6 @@ BASE_FEATURE(kAutofillCheckTriggeringFieldDoesNotChangeDuringFilling,
 // When enabled, deduce country of a new address profile based on the phone
 // number if not explicitly observed.
 BASE_FEATURE(kAutofillComplementCountryUsingPhoneNumber,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Same as `kAutofillAddressUserPerceptionSurvey` but for credit card forms.
-BASE_FEATURE(kAutofillCreditCardUserPerceptionSurvey,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 // If enabled, `FormPredictionsTracker` will wait up to 1 second
@@ -743,13 +578,6 @@ BASE_FEATURE(kAutofillEnableNonAffiliatedLoyaltyCardsFilling,
 BASE_FEATURE(kAutofillEnableOneTimeCodeHeuristics,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_ANDROID)
-// Controls if Chrome Autofill UI surfaces ignore touch events if something is
-// fully or partially obscuring the Chrome window.
-BASE_FEATURE(kAutofillEnableSecurityTouchEventFilteringAndroid,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_ANDROID)
-
 // Kill switch: If enabled, `AutofillField` may not suppress suggestions on
 // field that has autocomplete=unrecognized attribute.
 BASE_FEATURE(kAutofillEnableSkippingUnrecognizedAttribute,
@@ -840,31 +668,6 @@ BASE_FEATURE_PARAM(int,
                    &kAutofillLabelSensitiveAutocomplete,
                    "autocomplete_label_sensitive_migration_generation",
                    0);
-
-// When enabled, all behaviours related to the on-device machine learning
-// model for field type predictions will be guarded.
-// TODO(crbug.com/40276177): Remove when launched.
-BASE_FEATURE(kAutofillModelPredictions, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When true, use the machine learning model as the active `HeuristicSource`,
-// else use the source provided by `kAutofillParsingPatternActiveSource`.
-// It is defined with `BASE_FEATURE_PARAM()` to enable caching as the parameter
-// is accesses in several getters.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillModelPredictionsAreActive,
-                   &kAutofillModelPredictions,
-                   "model_active",
-                   false);
-
-// When true, apply small form rules to ML predictions - if there are too few
-// fields or too few distinct types, predictions are cleared. There are some
-// special cases. See
-// `FormFieldParser::ClearCandidatesIfHeuristicsDidNotFindEnoughFields`.
-BASE_FEATURE_PARAM(bool,
-                   kAutofillModelPredictionsSmallFormRules,
-                   &kAutofillModelPredictions,
-                   "small_form_rules",
-                   false);
 
 // When Enabled Autofill server will stop applying small form rule and Chrome
 // will take care of this logic.
@@ -1061,72 +864,6 @@ BASE_FEATURE(kAutofillUseOriginalPayloadIos, base::FEATURE_ENABLED_BY_DEFAULT);
 // TODO(crbug.com/431737839): Clean up when roll out finishes successfully.
 BASE_FEATURE(kAutofillUseStructuralSignatureInsteadOfSecondary,
              base::FEATURE_ENABLED_BY_DEFAULT);
-
-// When enabled, the field classification model uses runtime caching to not run
-// models on the same inputs multiple times.
-// TODO(crbug.com/371933424). Clean up when launched, if not used for Autofill
-// experiments.
-BASE_FEATURE(kFieldClassificationModelCaching,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif
-);
-
-// The feature will be tested and rolled out independently on iOS.
-BASE_FEATURE(kGlicActorAutofill,
-#if BUILDFLAG(IS_IOS)
-             base::FEATURE_DISABLED_BY_DEFAULT
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT
-#endif  // BUILDFLAG(IS_IOS)
-);
-
-// The amount of time to wait for a fill to happen if no credit card fetch is
-// ongoing.
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kGlicActorAutofillFillingTimeout,
-                   &kGlicActorAutofill,
-                   "glic-actor-autofill-filling-timeout",
-                   base::Seconds(2));
-
-// The maximum amount of time to wait for a fill to happen (including credit
-// card fetches)
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kGlicActorAutofillMaximumTimeout,
-                   &kGlicActorAutofill,
-                   "glic-actor-autofill-maximum-timeout",
-                   base::Minutes(1));
-
-// When enabled, a HaTS survey is shown after the user visited "Contact info"
-// settings page.
-BASE_FEATURE(kManageContactInfoPerceptionSurvey,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When enabled, a HaTS survey is shown after the user visited "Identity docs"
-// settings page.
-BASE_FEATURE(kManageIdentityDocsPerceptionSurvey,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When enabled, a HaTS survey is shown after the user visited Password Manager
-// management surface.
-BASE_FEATURE(kManagePasswordsPerceptionSurvey,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When enabled, a HaTS survey is shown after the user visited "Payments"
-// settings page.
-BASE_FEATURE(kManagePaymentsPerceptionSurvey,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When enabled, a HaTS survey is shown after the user visited "Travel"
-// settings page.
-BASE_FEATURE(kManageTravelPerceptionSurvey, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// When enabled, a HaTS survey is shown after the user visited "Your saved info"
-// settings page.
-BASE_FEATURE(kManageYourSavedInfoPerceptionSurvey,
-             base::FEATURE_DISABLED_BY_DEFAULT);
 
 // If enabled, the AuthenticatorSelectionDialogBridge will reset the native
 // pointer when the dialog is dismissed.

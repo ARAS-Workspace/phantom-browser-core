@@ -21,8 +21,6 @@
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/sessions/app_session_service_factory.h"
-#include "chrome/browser/sessions/app_session_service_test_helper.h"
 #include "chrome/browser/sessions/session_restore_test_helper.h"
 #include "chrome/browser/sessions/session_service_factory.h"
 #include "chrome/browser/sessions/session_service_test_helper.h"
@@ -220,20 +218,10 @@ class EncryptedSessionStorageBrowserTestBase : public InProcessBrowserTest {
                   collaboration::messaging::EmptyMessagingBackendService>();
             }));
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitch(switches::kCreateBrowserOnStartupForTests);
-  }
-#endif
 
   void SetUpOnMainThread() override {
     host_resolver()->AddRule("*", "127.0.0.1");
     content::SetupCrossSiteRedirector(embedded_test_server());
-
-#if BUILDFLAG(IS_CHROMEOS)
-    SessionServiceTestHelper helper(browser()->GetProfile());
-    helper.SetForceBrowserNotAliveWithNoWindows(true);
-#endif
 
     if (browser()) {
       SessionStartupPref pref(SessionStartupPref::LAST);
@@ -892,8 +880,7 @@ class SessionRestoreAcrossStagesTest : public RestoreAcrossStagesTestBase {
     // Tab 2 should show GetUrl(2) and be active
     EXPECT_EQ(1, w2_model->active_index());
     content::WebContents* w2_tab2 = w2_model->GetWebContentsAt(1);
-    if (w2_tab2->GetURL() == GURL("chrome://newtab/") ||
-        w2_tab2->GetURL() == GURL("chrome://new-tab-page/")) {
+    if (w2_tab2->GetURL() == GURL("chrome://newtab/")) {
       w2_tab2->GetController().GoBack();
       content::WaitForLoadStop(w2_tab2);
     }

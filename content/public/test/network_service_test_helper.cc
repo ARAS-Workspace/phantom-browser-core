@@ -58,21 +58,11 @@
 #include "services/network/network_context.h"
 #include "services/network/network_service.h"
 #include "services/network/public/cpp/features.h"
-#include "services/network/public/cpp/network_service_buildflags.h"
 #include "services/network/public/cpp/originating_process_id.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/mojom/network_change_manager.mojom.h"
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "services/network/public/mojom/network_service_test.mojom.h"
-
-#if BUILDFLAG(IS_CT_SUPPORTED)
-#include "services/network/sct_auditing/sct_auditing_cache.h"
-#include "services/network/sct_auditing/sct_auditing_reporter.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/test/android/url_utils.h"
-#endif
 
 namespace content {
 namespace {
@@ -620,15 +610,6 @@ class NetworkServiceTestHelper::NetworkServiceTestImpl
     std::move(callback).Run(count);
   }
 
-  void SetSCTAuditingRetryDelay(
-      std::optional<base::TimeDelta> delay,
-      SetSCTAuditingRetryDelayCallback callback) override {
-#if BUILDFLAG(IS_CT_SUPPORTED)
-    network::SCTAuditingReporter::SetRetryDelayForTesting(delay);
-#endif
-    std::move(callback).Run();
-  }
-
   void GetEnvironmentVariableValue(
       const std::string& name,
       GetEnvironmentVariableValueCallback callback) override {
@@ -777,7 +758,7 @@ class NetworkServiceTestHelper::NetworkServiceTestImpl
   void AllowsGSSAPILibraryLoad(
       AllowsGSSAPILibraryLoadCallback callback) override {
     bool allow_gssapi_library_load;
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
     allow_gssapi_library_load =
         network::NetworkService::GetNetworkServiceForTesting()
             ->http_auth_dynamic_network_service_params_for_testing()
@@ -789,16 +770,6 @@ class NetworkServiceTestHelper::NetworkServiceTestImpl
     std::move(callback).Run(allow_gssapi_library_load);
   }
 
-#if BUILDFLAG(IS_WIN)
-  void DisableExclusiveCookieDatabaseLockingForTesting(
-      DisableExclusiveCookieDatabaseLockingForTestingCallback callback)
-      override {
-    network::NetworkService::GetNetworkServiceForTesting()
-        ->disable_exclusive_cookie_database_locking_for_testing();
-    std::move(callback).Run();
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
   void IsHappyEyeballsV3Enabled(
       IsHappyEyeballsV3EnabledCallback callback) override {
     const bool enabled = network::NetworkService::GetNetworkServiceForTesting()
@@ -806,15 +777,6 @@ class NetworkServiceTestHelper::NetworkServiceTestImpl
                              ->IsHappyEyeballsV3Enabled();
     std::move(callback).Run(enabled);
   }
-
-#if BUILDFLAG(IS_MAC)
-  void SetUseMockURLSessionURLLoaderForTesting(
-      bool use_mock_url_session_url_loader) override {
-    network::NetworkService::GetNetworkServiceForTesting()
-        ->SetUseMockURLSessionURLLoaderForTesting(
-            use_mock_url_session_url_loader);
-  }
-#endif
 
   void HasRawHeadersAccess(uint32_t process_id,
                            const GURL& url,

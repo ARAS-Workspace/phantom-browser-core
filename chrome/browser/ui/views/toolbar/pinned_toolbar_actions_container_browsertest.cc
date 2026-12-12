@@ -13,8 +13,6 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
-#include "chrome/browser/translate/translate_test_utils.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/actions/chrome_actions.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -37,17 +35,11 @@
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_button_status_indicator.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_test_helper.h"
-#include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
-#include "components/translate/content/browser/translate_waiter.h"
-#include "components/translate/core/browser/translate_manager.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -67,23 +59,7 @@ class PinnedToolbarActionsContainerBrowserTest : public InProcessBrowserTest {
   PinnedToolbarActionsContainerBrowserTest() = default;
 
   void SetUpOnMainThread() override {
-    PinnedToolbarActionsModel* const actions_model =
-        PinnedToolbarActionsModel::Get(browser()->GetProfile());
-    actions_model->UpdatePinnedState(kActionShowChromeLabs, false);
     views::test::WaitForAnimatingLayoutManager(container());
-    // OS integration is needed to be able to launch web applications. This
-    // override ensures OS integration doesn't leave any traces.
-    override_registration_ =
-        web_app::OsIntegrationTestOverrideImpl::OverrideForTesting();
-  }
-
-  void TearDownOnMainThread() override {
-    for (Profile* profile :
-         g_browser_process->profile_manager()->GetLoadedProfiles()) {
-      web_app::test::UninstallAllWebApps(profile);
-    }
-    override_registration_.reset();
-    InProcessBrowserTest::TearDownOnMainThread();
   }
 
   content::WebContents* GetWebContents() {
@@ -101,19 +77,6 @@ class PinnedToolbarActionsContainerBrowserTest : public InProcessBrowserTest {
         browser_view()->toolbar_button_provider()->GetPinnedToolbarActions());
   }
 
-  void TranslatePage(content::WebContents* web_contents) {
-    ChromeTranslateClient* chrome_translate_client =
-        ChromeTranslateClient::FromWebContents(web_contents);
-
-    chrome_translate_client->GetTranslateManager()
-        ->GetLanguageState()
-        ->SetSourceLanguage("fr");
-
-    chrome_translate_client->GetTranslateManager()
-        ->GetLanguageState()
-        ->SetCurrentLanguage("en");
-  }
-
   Browser* CreateBrowser() {
     BrowserWindowCreateParams params(browser()->GetProfile(),
                                      /*from_user_gesture=*/true);
@@ -122,17 +85,6 @@ class PinnedToolbarActionsContainerBrowserTest : public InProcessBrowserTest {
     browser->GetWindow()->Show();
     return browser;
   }
-
-  WebAppFrameToolbarTestHelper& toolbar_helper() {
-    return web_app_frame_toolbar_helper_;
-  }
-
- protected:
-  // OS integration is needed to be able to launch web applications. This
-  // override ensures OS integration doesn't leave any traces.
-  std::unique_ptr<web_app::OsIntegrationTestOverrideImpl::BlockingRegistration>
-      override_registration_;
-  WebAppFrameToolbarTestHelper web_app_frame_toolbar_helper_;
 };
 
 IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
@@ -179,46 +131,14 @@ IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
-                       TranslateStatusIndicator) {
-  PinnedToolbarActionsModel* const actions_model =
-      PinnedToolbarActionsModel::Get(browser()->GetProfile());
-  actions_model->UpdatePinnedState(kActionShowTranslate, true);
-
-  EXPECT_EQ(container()->IsActionPinned(kActionShowTranslate), true);
-
-  auto* pinned_button = container()->GetButtonFor(kActionShowTranslate);
-  EXPECT_EQ(pinned_button->GetVisible(), true);
-  EXPECT_EQ(pinned_button->GetEnabled(), false);
-  EXPECT_EQ(pinned_button->GetStatusIndicatorForTesting()->GetVisible(), false);
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // Open a new tab with a page in French.
-  ASSERT_TRUE(AddTabAtIndex(
-      0, GURL(embedded_test_server()->GetURL("/french_page.html")),
-      ui::PAGE_TRANSITION_TYPED));
-
-  TranslatePage(browser()->tab_strip_model()->GetActiveWebContents());
-  EXPECT_EQ(pinned_button->GetStatusIndicatorForTesting()->GetVisible(), true);
-
-  // Status indicator should still be visible after creating a new browser.
-  CreateBrowser();
-  EXPECT_EQ(pinned_button->GetStatusIndicatorForTesting()->GetVisible(), true);
-
-  // Navigate to non-translated page.
-  browser()->tab_strip_model()->ActivateTabAt(1);
-  EXPECT_EQ(pinned_button->GetStatusIndicatorForTesting()->GetVisible(), false);
-}
-
-IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
                        ButtonsSetToNotVisibleNotSeenAfterLayout) {
   PinnedToolbarActionsModel* const actions_model =
       PinnedToolbarActionsModel::Get(browser()->GetProfile());
-  actions_model->UpdatePinnedState(kActionShowTranslate, true);
+  actions_model->UpdatePinnedState(kActionPrint, true);
 
-  EXPECT_EQ(container()->IsActionPinned(kActionShowTranslate), true);
+  EXPECT_EQ(container()->IsActionPinned(kActionPrint), true);
 
-  auto* pinned_button = container()->GetButtonFor(kActionShowTranslate);
+  auto* pinned_button = container()->GetButtonFor(kActionPrint);
   EXPECT_EQ(pinned_button->GetVisible(), true);
   pinned_button->SetVisible(false);
   container()->InvalidateLayout();
@@ -280,7 +200,6 @@ IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
   EXPECT_TRUE(pinned_button->IsActive());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
                        QRCodeUpdatesWithSharingHubPrefChanges) {
   PinnedActionToolbarButton* button =
@@ -304,7 +223,6 @@ IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
   views::test::WaitForAnimatingLayoutManager(container());
   EXPECT_EQ(pinned_button->GetVisible(), false);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
                        QRCodeUpdatesWithPolicyPrefChanges) {
@@ -325,45 +243,20 @@ IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
-                       NoPinnedButtonsInWebApps) {
-  PinnedToolbarActionsModel* const actions_model =
-      PinnedToolbarActionsModel::Get(browser()->GetProfile());
-
-  // Pin a few buttons and verify they exist.
-  actions_model->UpdatePinnedState(kActionShowTranslate, true);
-  actions_model->UpdatePinnedState(kActionSidePanelShowBookmarks, true);
-  actions_model->UpdatePinnedState(kActionPrint, true);
-  views::test::WaitForAnimatingLayoutManager(container());
-  EXPECT_EQ(container()->IsActionPinned(kActionShowTranslate), true);
-  EXPECT_EQ(container()->IsActionPinned(kActionSidePanelShowBookmarks), true);
-  EXPECT_EQ(container()->IsActionPinned(kActionPrint), true);
-
-  // Open a web app and verify none of the buttons previously pinned exist.
-  const GURL app_url("https://test.org");
-  toolbar_helper().InstallAndLaunchWebApp(browser(), app_url);
-  PinnedToolbarActions* web_app_container =
-      toolbar_helper().web_app_frame_toolbar()->GetPinnedToolbarActions();
-  EXPECT_EQ(web_app_container->IsActionPinned(kActionShowTranslate), false);
-  EXPECT_EQ(web_app_container->IsActionPinned(kActionSidePanelShowBookmarks),
-            false);
-  EXPECT_EQ(web_app_container->IsActionPinned(kActionPrint), false);
-}
-
-IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
                        PinnedButtonPinningAndUnpinning) {
   PinnedToolbarActionsModel* const actions_model =
       PinnedToolbarActionsModel::Get(browser()->GetProfile());
 
   actions::ActionItem* action_item =
-      actions::ActionManager::Get().FindAction(kActionShowTranslate);
+      actions::ActionManager::Get().FindAction(kActionPrint);
 
   // Verify button is visible when pinned.
   action_item->SetProperty(
       actions::kActionItemPinnableKey,
       static_cast<int>(actions::ActionPinnableState::kPinnable));
-  actions_model->UpdatePinnedState(kActionShowTranslate, true);
+  actions_model->UpdatePinnedState(kActionPrint, true);
   views::test::WaitForAnimatingLayoutManager(container());
-  auto* button_before = container()->GetButtonFor(kActionShowTranslate);
+  auto* button_before = container()->GetButtonFor(kActionPrint);
   EXPECT_EQ(button_before->GetVisible(), true);
 
   // Verify button is no longer visible after setting to not pinnable.
@@ -371,7 +264,7 @@ IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
       actions::kActionItemPinnableKey,
       static_cast<int>(actions::ActionPinnableState::kNotPinnable));
   views::test::WaitForAnimatingLayoutManager(container());
-  auto* button_during = container()->GetButtonFor(kActionShowTranslate);
+  auto* button_during = container()->GetButtonFor(kActionPrint);
   views::test::WaitForAnimatingLayoutManager(container());
   EXPECT_EQ(button_during->GetVisible(), false);
 
@@ -380,7 +273,7 @@ IN_PROC_BROWSER_TEST_F(PinnedToolbarActionsContainerBrowserTest,
       actions::kActionItemPinnableKey,
       static_cast<int>(actions::ActionPinnableState::kPinnable));
   views::test::WaitForAnimatingLayoutManager(container());
-  auto* button_after = container()->GetButtonFor(kActionShowTranslate);
+  auto* button_after = container()->GetButtonFor(kActionPrint);
   views::test::WaitForAnimatingLayoutManager(container());
   EXPECT_EQ(button_after->GetVisible(), true);
 }
@@ -394,7 +287,6 @@ class PinnedToolbarActionsContainerTest
     PinnedToolbarActionsContainerBrowserTest::SetUpOnMainThread();
     model_ = PinnedToolbarActionsModel::Get(browser()->GetProfile());
     ASSERT_TRUE(model_);
-    model_->UpdatePinnedState(kActionShowChromeLabs, false);
     WaitForAnimations();
   }
 

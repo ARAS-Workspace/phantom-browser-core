@@ -26,10 +26,6 @@
 #include "chrome/browser/notifications/notification_platform_bridge_message_center.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/notifications/notification_platform_bridge_win.h"
-#endif
-
 namespace {
 
 // Returns if the current platform has system notifications enabled.
@@ -50,11 +46,6 @@ namespace {
 // Please try to keep this comment up to date when changing behaviour on one of
 // the platforms supported by the browser.
 bool SystemNotificationsEnabled(Profile* profile) {
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-  return true;
-#elif BUILDFLAG(IS_WIN)
-  return NotificationPlatformBridgeWin::SystemNotificationEnabled();
-#else
 #if BUILDFLAG(IS_LINUX)
   if (profile) {
     // Prefs take precedence over flags.
@@ -66,7 +57,6 @@ bool SystemNotificationsEnabled(Profile* profile) {
 #endif  // BUILDFLAG(IS_LINUX)
   return base::FeatureList::IsEnabled(features::kNativeNotifications) &&
          base::FeatureList::IsEnabled(features::kSystemNotifications);
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 }
 
 NotificationPlatformBridge* GetSystemNotificationPlatformBridge(

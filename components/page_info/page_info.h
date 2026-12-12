@@ -20,7 +20,6 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/cookie_controls_state.h"
 #include "components/page_info/core/page_info_action.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/security_state/core/security_state.h"
 #include "content/public/browser/reload_type.h"
 #include "content/public/browser/web_contents.h"
@@ -28,10 +27,6 @@
 
 namespace net {
 class X509Certificate;
-}
-
-namespace permissions {
-class ObjectPermissionContextBase;
 }
 
 namespace ui {
@@ -98,38 +93,12 @@ class PageInfo : private content_settings::CookieControlsObserver,
     SITE_IDENTITY_STATUS_ISOLATED_WEB_APP,
   };
 
-  // Safe Browsing status of a website.
-  enum SafeBrowsingStatus {
-    SAFE_BROWSING_STATUS_NONE = 0,
-    // The website has been flagged by Safe Browsing as dangerous for
-    // containing malware, social engineering, unwanted software, or password
-    // reuse on a low reputation site.
-    SAFE_BROWSING_STATUS_MALWARE,
-    SAFE_BROWSING_STATUS_SOCIAL_ENGINEERING,
-    SAFE_BROWSING_STATUS_UNWANTED_SOFTWARE,
-    SAFE_BROWSING_STATUS_SAVED_PASSWORD_REUSE,
-    SAFE_BROWSING_STATUS_SIGNED_IN_SYNC_PASSWORD_REUSE,
-    SAFE_BROWSING_STATUS_SIGNED_IN_NON_SYNC_PASSWORD_REUSE,
-    SAFE_BROWSING_STATUS_ENTERPRISE_PASSWORD_REUSE,
-    SAFE_BROWSING_STATUS_BILLING,
-    SAFE_BROWSING_STATUS_MANAGED_POLICY_WARN,
-    SAFE_BROWSING_STATUS_MANAGED_POLICY_BLOCK,
-    SAFE_BROWSING_STATUS_WARNABLE_SUSPICIOUS_SITE,
-  };
-
   // Events for UMA. Do not reorder or change! Exposed in header so enum is
   // accessible from test.
   enum SSLCertificateDecisionsDidRevoke {
     USER_CERT_DECISIONS_NOT_REVOKED = 0,
     USER_CERT_DECISIONS_REVOKED = 1,
     END_OF_SSL_CERTIFICATE_DECISIONS_DID_REVOKE_ENUM
-  };
-
-  struct ChooserUIInfo {
-    ContentSettingsType content_settings_type;
-    int description_string_id;
-    int allowed_by_policy_description_string_id;
-    int delete_tooltip_string_id;
   };
 
   // |PermissionInfo| contains information about a single permission |type| for
@@ -158,11 +127,6 @@ class PageInfo : private content_settings::CookieControlsObserver,
     base::Time last_used;
     // Whether the permission is in use.
     bool is_in_use = false;
-
-#if BUILDFLAG(IS_ANDROID)
-    // Whether the permission was requested in this session.
-    bool is_requested = false;
-#endif  // BUILDFLAG(IS_ANDROID)
   };
 
   // Creates a PageInfo for the passed |url| using the given |ssl| status
@@ -204,10 +168,6 @@ class PageInfo : private content_settings::CookieControlsObserver,
                                std::optional<url::Origin> requesting_origin,
                                bool is_one_time);
 
-  // This method is called whenever access to an object is revoked.
-  void OnSiteChosenObjectDeleted(const ChooserUIInfo& ui_info,
-                                 const base::Value& object);
-
   // This method is called by the UI when the UI is closing.
   // If specified, |reload_prompt| is set to whether closing the UI resulted in
   // a prompt to the user to reload the page.
@@ -242,35 +202,11 @@ class PageInfo : private content_settings::CookieControlsObserver,
   // Handles opening the connection help center page and records the event.
   void OpenConnectionHelpCenterPage(const ui::Event& event);
 
-  // Handles opening the Safe Browsing help center page and records the event.
-  void OpenSafeBrowsingHelpCenterPage(const ui::Event* event = nullptr,
-                                      bool is_suspicious_site = false);
-
-  // Notifies delegate of Suspicious Site Warning user actions.
-  void OnSuspiciousSiteBackToSafety();
-  void OnSuspiciousSiteMarkAsSafe();
-
   // Handles opening the settings page for a permission.
   void OpenContentSettingsExceptions(ContentSettingsType content_settings_type);
 
-  // This method is called when the user pressed "Change password" button.
-  void OnChangePasswordButtonPressed();
-
-  // This method is called when the user pressed "Mark as legitimate" button.
-  void OnAllowlistPasswordReuseButtonPressed();
-
   // This method is called when the user opens the Cookies & Site Data subpage.
   void OnCookiesPageOpened();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  bool ShouldSyncCookiesForCurrentUrl();
-#endif
-
-  // Return a pointer to the ObjectPermissionContextBase corresponding to the
-  // content settings type, |type|. Returns nullptr for content settings
-  // for which there's no ObjectPermissionContextBase.
-  permissions::ObjectPermissionContextBase* GetChooserContextFromUIInfo(
-      const ChooserUIInfo& ui_info) const;
 
   // Accessors.
   const SiteConnectionStatus& site_connection_status() const {
@@ -279,10 +215,6 @@ class PageInfo : private content_settings::CookieControlsObserver,
 
   const SiteIdentityStatus& site_identity_status() const {
     return site_identity_status_;
-  }
-
-  const SafeBrowsingStatus& safe_browsing_status() const {
-    return safe_browsing_status_;
   }
 
   const GURL& site_url() const { return site_url_; }
@@ -359,23 +291,9 @@ class PageInfo : private content_settings::CookieControlsObserver,
   void PresentPageFeatureInfo();
 
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  // Records a password reuse event. If FULL_SAFE_BROWSING is defined, this
-  // function WILL record an event. Callers should check conditions beforehand.
-  void RecordPasswordReuseEvent();
-#endif
-
   // Helper function to get the |HostContentSettingsMap| associated with
   // |PageInfo|.
   HostContentSettingsMap* GetContentSettings() const;
-
-  // Helper function to get the Safe Browsing status and details by malicious
-  // content status.
-  // TODO(jdeblasio): Eliminate this and just use MaliciousContentStatus?
-  void GetSafeBrowsingStatusByMaliciousContentStatus(
-      security_state::MaliciousContentStatus malicious_content_status,
-      PageInfo::SafeBrowsingStatus* status,
-      std::u16string* details);
 
   // Returns PageSpecificContentSettings for the observed WebContents if
   // present, nullptr otherwise.
@@ -420,9 +338,6 @@ class PageInfo : private content_settings::CookieControlsObserver,
   // Status of the website's identity verification check.
   SiteIdentityStatus site_identity_status_;
 
-  // Safe Browsing status of the website.
-  SafeBrowsingStatus safe_browsing_status_;
-
   // Safety tip info of the website. Set regardless of whether the feature is
   // enabled to show the UI.
   security_state::SafetyTipInfo safety_tip_info_;
@@ -439,13 +354,6 @@ class PageInfo : private content_settings::CookieControlsObserver,
   // TODO(markusheintz): Move the creation of all the std::u16string typed UI
   // strings below to the corresponding UI code, in order to prevent
   // unnecessary UTF-8 string conversions.
-
-#if BUILDFLAG(IS_ANDROID)
-  // Details about the website's identity. If the website's identity has been
-  // verified then |identity_status_description_android_| contains who verified
-  // the identity. This string will be displayed in the UI.
-  std::u16string identity_status_description_android_;
-#endif
 
   // Set when the user has explicitly bypassed an SSL error for this host
   // and/or the user has explicitly bypassed an HTTP warning (from HTTPS-First
@@ -472,21 +380,11 @@ class PageInfo : private content_settings::CookieControlsObserver,
 
   security_state::VisibleSecurityState visible_security_state_for_metrics_;
 
-  // Set when the user ignored the password reuse modal warning dialog. When
-  // |show_change_password_buttons_| is true, the page identity area of the page
-  // info will include buttons to change corresponding password, and to
-  // whitelist current site.
-  bool show_change_password_buttons_;
-
   // The time the Page Info UI is opened, for measuring total time open.
   base::TimeTicks start_time_;
 
   // Records whether the user interacted with the bubble beyond opening it.
   bool did_perform_action_;
-
-  // Description of the Safe Browsing status. Non-empty if
-  // MaliciousContentStatus isn't NONE.
-  std::u16string safe_browsing_details_;
 
   std::u16string site_name_for_testing_;
 

@@ -5,6 +5,7 @@
 #include "chrome/browser/download/bubble/download_display_controller.h"
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/power_monitor/power_monitor.h"
 #include "base/task/sequenced_task_runner.h"
@@ -307,13 +308,10 @@ void DownloadDisplayController::UpdateToolbarButtonState(
     }
   }
 
-  if (info.has_deep_scanning) {
-    updates.new_state = DownloadIconState::kDeepScanning;
-  }
   // A download requiring a content check may be marked as such as soon as it
   // starts, but we only display a pending content check icon if the content
   // check is the only thing blocking completion.
-  else if (info.has_content_check && progress_info.progress_percentage == 100) {
+  if (info.has_content_check && progress_info.progress_percentage == 100) {
     updates.new_state = DownloadIconState::kContentCheckPending;
   }
 

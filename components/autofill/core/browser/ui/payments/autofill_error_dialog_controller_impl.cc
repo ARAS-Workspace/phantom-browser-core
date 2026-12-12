@@ -13,7 +13,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/payments/autofill_error_dialog_context.h"
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_controller.h"
 #include "components/autofill/core/browser/ui/payments/autofill_error_dialog_view.h"
@@ -97,19 +96,9 @@ const std::u16string AutofillErrorDialogControllerImpl::GetTitle() {
       return l10n_util::GetStringUTF16(
           IDS_AUTOFILL_IBAN_UNMASK_ERROR_DIALOG_TITLE);
     case AutofillErrorDialogType::kCreditCardUploadError:
-#if BUILDFLAG(IS_IOS)
-      return l10n_util::GetStringUTF16(
-          IDS_AUTOFILL_SAVE_CARD_CONFIRMATION_FAILURE_TITLE_TEXT);
-#else
       NOTREACHED();
-#endif  // BUILDFLAG(IS_IOS)
     case AutofillErrorDialogType::kVirtualCardEnrollmentTemporaryError:
-#if BUILDFLAG(IS_IOS)
-      return l10n_util::GetStringUTF16(
-          IDS_AUTOFILL_VIRTUAL_CARD_TEMPORARY_ERROR_TITLE);
-#else
       NOTREACHED();
-#endif  // BUILDFLAG(IS_IOS)
     case AutofillErrorDialogType::kBnplTemporaryError:
     case AutofillErrorDialogType::kBnplPermanentError:
       return l10n_util::GetStringUTF16(IDS_AUTOFILL_BNPL_ERROR_DIALOG_TITLE);
@@ -161,21 +150,9 @@ const std::u16string AutofillErrorDialogControllerImpl::GetDescription() {
       return l10n_util::GetStringUTF16(
           IDS_AUTOFILL_IBAN_UNMASK_ERROR_DIALOG_MESSAGE);
     case AutofillErrorDialogType::kCreditCardUploadError:
-#if BUILDFLAG(IS_IOS)
-      return l10n_util::GetStringUTF16(
-          base::FeatureList::IsEnabled(features::kAutofillEnableWalletBranding)
-              ? IDS_AUTOFILL_SAVE_CARD_TO_WALLET_CONFIRMATION_FAILURE_DESCRIPTION_TEXT
-              : IDS_AUTOFILL_SAVE_CARD_CONFIRMATION_FAILURE_DESCRIPTION_TEXT);
-#else
       NOTREACHED();
-#endif  // BUILDFLAG(IS_IOS)
     case AutofillErrorDialogType::kVirtualCardEnrollmentTemporaryError:
-#if BUILDFLAG(IS_IOS)
-      return l10n_util::GetStringUTF16(
-          IDS_AUTOFILL_VIRTUAL_CARD_TEMPORARY_ERROR_DESCRIPTION);
-#else
       NOTREACHED();
-#endif  // BUILDFLAG(IS_IOS)
     case AutofillErrorDialogType::kBnplTemporaryError:
       return l10n_util::GetStringUTF16(
           IDS_AUTOFILL_BNPL_TEMPORARY_ERROR_DESCRIPTION);
@@ -195,12 +172,8 @@ const std::u16string AutofillErrorDialogControllerImpl::GetButtonLabel() {
           AutofillErrorDialogType::kCreditCardUploadError ||
       error_dialog_context_.type ==
           AutofillErrorDialogType::kVirtualCardEnrollmentTemporaryError) {
-#if BUILDFLAG(IS_IOS)
-    return l10n_util::GetStringUTF16(IDS_OK);
-#else  // BUILDFLAG(IS_IOS)
     // Not reachable on non-iOS platforms.
     NOTREACHED();
-#endif
   }
 
   return l10n_util::GetStringUTF16(

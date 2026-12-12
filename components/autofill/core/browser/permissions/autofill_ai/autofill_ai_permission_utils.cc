@@ -52,9 +52,7 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_FUCHSIA)
 #include "components/variations/service/google_groups_manager.h"  // nogncheck
-#endif  // !BUILDFLAG(IS_FUCHSIA)
 
 namespace autofill {
 namespace {
@@ -211,7 +209,7 @@ void MaybeOutputReason(std::string* out, std::string_view message) {
 }
 
 // Checks whether all requirements for `base::Feature` state are satisfied
-// (`kAutofillAiWithDataSchema`, `kAutofillAiServerModel`).
+// (`kAutofillAiWithDataSchema`).
 [[nodiscard]] bool SatisfiesFeatureRequirements(
     FeatureCheck is_enabled,
     bool has_entity_data_saved,
@@ -251,10 +249,8 @@ void MaybeOutputReason(std::string* out, std::string_view message) {
     case AutofillAiAction::kIphForOptIn:
       return is_enabled(feature_engagement::kIPHAutofillAiOptInFeature);
     case AutofillAiAction::kServerClassificationModel:
-      return is_enabled(features::kAutofillAiServerModel);
     case AutofillAiAction::kUseCachedServerClassificationModelResults:
-      return is_enabled(features::kAutofillAiServerModel) &&
-             features::kAutofillAiServerModelUseCacheResults.Get();
+      return false;
     case AutofillAiAction::kImportToWallet:
       CHECK(entity_type) << "An entity type is required to check if an entity "
                             "can be upstreamed";
@@ -316,9 +312,7 @@ void MaybeOutputReason(std::string* out, std::string_view message) {
 
 // Checks whether preference-related requirements are satisfied.
 [[nodiscard]] bool SatisfiesPreferenceRequirements(
-#if !BUILDFLAG(IS_FUCHSIA)
     const GoogleGroupsManager* google_groups_manager,
-#endif
     const PrefService* prefs,
     const signin::IdentityManager* identity_manager,
     bool is_wallet_public_pass_storage_enabled,
@@ -708,17 +702,7 @@ base::flat_set<int32_t> GetAutofillAmbientAutofillEligibleTiers() {
 // Returns whether the current Android hardware model is configured as eligible
 // for Ambient Autofill by feature parameters.
 [[nodiscard]] bool IsAndroidDeviceEligibleForAmbientAutofill() {
-#if BUILDFLAG(IS_ANDROID)
-  const std::string model_name = base::SysInfo::HardwareModelName();
-  const std::string enabled_devices_str =
-      features::kAutofillAmbientAutofillEnabledDevices.Get();
-  return std::ranges::contains(
-      base::SplitStringPiece(enabled_devices_str, ",", base::TRIM_WHITESPACE,
-                             base::SPLIT_WANT_NONEMPTY),
-      model_name);
-#else
   return false;
-#endif
 }
 
 }  // namespace
@@ -728,9 +712,7 @@ bool MayPerformAutofillAiAction(const AutofillClient& client,
                                 std::optional<EntityType> entity_type,
                                 std::string* debug_message) {
   return MayPerformAutofillAiAction(
-#if !BUILDFLAG(IS_FUCHSIA)
       client.GetGoogleGroupsManager(),
-#endif
       client.GetPrefs(), client.GetEntityDataManager(),
       client.GetIdentityManager(), client.GetSyncService(),
       client.IsWalletPublicPassStorageEnabled(), client.IsOffTheRecord(),
@@ -741,9 +723,7 @@ bool MayPerformAutofillAiAction(const AutofillClient& client,
 }
 
 bool MayPerformAutofillAiAction(
-#if !BUILDFLAG(IS_FUCHSIA)
     const GoogleGroupsManager* google_groups_manager,
-#endif
     const PrefService* prefs,
     const EntityDataManager* edm,
     const signin::IdentityManager* identity_manager,
@@ -759,13 +739,9 @@ bool MayPerformAutofillAiAction(
     std::optional<EntityType> entity_type,
     std::string* debug_message) {
   auto feature_check = [&](const base::Feature& feature) {
-#if !BUILDFLAG(IS_FUCHSIA)
     return google_groups_manager
                ? google_groups_manager->IsFeatureEnabledForProfile(feature)
                : base::FeatureList::IsEnabled(feature);
-#else
-    return base::FeatureList::IsEnabled(feature);
-#endif
   };
 
   if (!edm) {
@@ -786,9 +762,7 @@ bool MayPerformAutofillAiAction(
   }
 
   if (!SatisfiesPreferenceRequirements(
-#if !BUILDFLAG(IS_FUCHSIA)
           google_groups_manager,
-#endif
           prefs, identity_manager, is_wallet_public_pass_storage_enabled,
           has_entity_data_saved, action, entity_type, debug_message)) {
     return false;
@@ -855,9 +829,7 @@ bool GetObsoleteAutofillAiOptInStatus(
 bool SetAutofillAiOptInStatus(AutofillClient& client,
                               AutofillAiOptInStatus opt_in_status) {
   return SetAutofillAiOptInStatus(
-#if !BUILDFLAG(IS_FUCHSIA)
       client.GetGoogleGroupsManager(),
-#endif
       client.GetPrefs(), client.GetEntityDataManager(),
       client.GetIdentityManager(), client.GetSyncService(),
       client.IsWalletPublicPassStorageEnabled(), client.IsOffTheRecord(),
@@ -867,9 +839,7 @@ bool SetAutofillAiOptInStatus(AutofillClient& client,
 }
 
 bool SetAutofillAiOptInStatus(
-#if !BUILDFLAG(IS_FUCHSIA)
     const GoogleGroupsManager* google_groups_manager,
-#endif
     PrefService* prefs,
     const EntityDataManager* edm,
     const signin::IdentityManager* identity_manager,
@@ -883,9 +853,7 @@ bool SetAutofillAiOptInStatus(
         personal_context_eligibility_state,
     AutofillAiOptInStatus opt_in_status) {
   if (!MayPerformAutofillAiAction(
-#if !BUILDFLAG(IS_FUCHSIA)
           google_groups_manager,
-#endif
           prefs, edm, identity_manager, sync_service,
           is_wallet_public_pass_storage_enabled, is_off_the_record,
           country_code, subscription_service,
@@ -972,11 +940,7 @@ bool IsAutofillAiEntityTypeBlockedByPolicy(const AutofillClient& client,
 }
 
 bool IsAutofillAiDefaultAvailabilityEnabled() {
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  return base::FeatureList::IsEnabled(features::kAutofillAiAvailableByDefault);
-#else
   return true;
-#endif
 }
 
 [[nodiscard]] bool IsDeviceOrSubscriptionTierEligibleForAmbientAutofill(

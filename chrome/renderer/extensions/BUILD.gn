@@ -16,7 +16,6 @@ source_set("extensions") {
     "api/identity_hooks_delegate.h",
     "api/tabs_hooks_delegate.h",
     "chrome_extensions_renderer_client.h",
-    "chrome_policy_activity_log_filter_delegate.h",
     "renderer_permissions_policy_delegate.h",
   ]
 
@@ -31,7 +30,6 @@ source_set("extensions") {
     "api/page_capture_custom_bindings.h",
     "api/tabs_hooks_delegate.cc",
     "chrome_extensions_renderer_client.cc",
-    "chrome_policy_activity_log_filter_delegate.cc",
     "chrome_resource_request_policy_delegate.cc",
     "chrome_resource_request_policy_delegate.h",
     "renderer_permissions_policy_delegate.cc",
@@ -72,8 +70,6 @@ source_set("extensions") {
       "api/accessibility_private_hooks_delegate.h",
       "api/app_hooks_delegate.cc",
       "api/app_hooks_delegate.h",
-      "api/sync_file_system_custom_bindings.cc",
-      "api/sync_file_system_custom_bindings.h",
     ]
 
     public_deps += [ "//v8:v8_headers" ]
@@ -84,28 +80,8 @@ source_set("extensions") {
       "//extensions/common:mojom",
       "//net",
       "//printing/buildflags",
-      "//storage/common",
       "//ui/base",
     ]
-
-    if (is_chromeos) {
-      sources += [
-        "api/file_browser_handler_custom_bindings.cc",
-        "api/file_browser_handler_custom_bindings.h",
-        "api/file_manager_private_custom_bindings.cc",
-        "api/file_manager_private_custom_bindings.h",
-        "api/media_galleries_custom_bindings.cc",
-        "api/media_galleries_custom_bindings.h",
-        "api/platform_keys_natives.cc",
-        "api/platform_keys_natives.h",
-      ]
-      if (use_cups) {
-        sources += [
-          "api/printing_hooks_delegate.cc",
-          "api/printing_hooks_delegate.h",
-        ]
-      }
-    }
 
     if (enable_pdf_ink2) {
       sources += [
@@ -125,7 +101,6 @@ source_set("unit_tests") {
     "api/identity_hooks_delegate_unittest.cc",
     "api/tabs_hooks_delegate_unittest.cc",
     "chrome_native_extension_bindings_system_unittest.cc",
-    "chrome_policy_activity_log_filter_delegate_unittest.cc",
     "custom_types_unittest.cc",
     "renderer_permissions_policy_delegate_unittest.cc",
   ]
@@ -133,17 +108,11 @@ source_set("unit_tests") {
   deps = [
     ":extensions",
     "//base/test:test_support",
-    "//chrome/common:chrome_features",
     "//chrome/common:non_code_constants",
     "//chrome/common/extensions",
-    "//chrome/renderer:process_state",
     "//content/test:test_support",
     "//extensions:test_support",
     "//extensions/renderer:unit_test_support",
     "//testing/gtest",
   ]
-
-  if (is_chromeos) {
-    sources += [ "api/accessibility_private_hooks_delegate_unittest.cc" ]
-  }
 }

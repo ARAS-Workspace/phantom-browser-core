@@ -26,11 +26,6 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/gurl.h"
 
-namespace optimization_guide {
-class ModelQualityLogEntry;
-class ModelQualityLogsUploaderService;
-}  // namespace optimization_guide
-
 namespace ukm {
 class UkmRecorder;
 }  // namespace ukm
@@ -63,11 +58,8 @@ enum class AtMemoryQueryCompletedStatus {
 class AtMemoryMetricsRecorder {
  public:
   AtMemoryMetricsRecorder(
-      optimization_guide::ModelQualityLogsUploaderService* uploader_service,
       ukm::UkmRecorder* ukm_recorder,
       ukm::SourceId ukm_source_id,
-      GURL url,
-      std::u16string_view title,
       const FieldGlobalId& field_id,
       FormSignature form_signature,
       FieldSignature field_signature);
@@ -142,12 +134,6 @@ class AtMemoryMetricsRecorder {
   // due to typing in the search bar) do not change the session.
   const base::Token session_id_token_;
 
-  // The URL of the primary page the user triggered the AtMemory search on.
-  const GURL url_;
-
-  // The title of the primary page the user triggered the AtMemory search on.
-  const std::u16string title_;
-
   // Identifiers of the field that the user triggered AtMemory on.
   const FieldGlobalId field_id_;
   const FormSignature form_signature_;
@@ -201,16 +187,6 @@ class AtMemoryMetricsRecorder {
 
   // Used to assemble the data emitted in an `AtMemory.SearchQuery` record.
   std::optional<ukm::builders::AtMemory_SearchQuery> ukm_search_query_builder_;
-
-  // Members related to MQLS:
-
-  // The uploader service used to log metrics to MQLS. Guaranteed to outlive
-  // `this`.
-  const raw_ptr<optimization_guide::ModelQualityLogsUploaderService>
-      uploader_service_;
-
-  // The pending log entry to be uploaded to MQLS for the query.
-  std::unique_ptr<optimization_guide::ModelQualityLogEntry> pending_log_entry_;
 };
 
 }  // namespace autofill

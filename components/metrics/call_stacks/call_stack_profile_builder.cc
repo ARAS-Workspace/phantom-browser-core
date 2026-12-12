@@ -22,7 +22,6 @@
 #include "base/profiler/stack_sampling_profiler.h"
 #include "base/strings/string_view_util.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "components/metrics/call_stacks/call_stack_profile_encoding.h"
 #include "components/sampling_profiler/call_stack_profile_params.h"
 
@@ -184,16 +183,6 @@ void CallStackProfileBuilder::OnSampleCompleted(
 
     // Write CallStackProfile::Location protobuf message.
     uintptr_t instruction_pointer = frame.instruction_pointer;
-#if BUILDFLAG(IS_IOS)
-#if !TARGET_OS_SIMULATOR
-    // Some iOS devices enable pointer authentication, which uses the
-    // higher-order bits of pointers to store a signature. Strip that signature
-    // off before computing the module_offset.
-    // TODO(crbug.com/40131654): Use the ptrauth_strip() macro once it is
-    // available.
-    instruction_pointer &= 0xFFFFFFFFF;
-#endif  // !TARGET_OS_SIMULATOR
-#endif  // BUILDFLAG(IS_IOS)
 
     ptrdiff_t module_offset =
         reinterpret_cast<const char*>(instruction_pointer) -

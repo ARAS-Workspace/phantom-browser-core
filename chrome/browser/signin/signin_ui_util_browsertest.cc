@@ -94,12 +94,6 @@ class MockSigninUiDelegate : public SigninUiDelegateImplDice {
                bool user_already_signed_in),
               ());
   MOCK_METHOD(void,
-              ShowHistorySyncOptinUI,
-              (Profile * profile,
-               const CoreAccountId& account_id,
-               signin_metrics::AccessPoint access_point),
-              ());
-  MOCK_METHOD(void,
               ShowReauthUI,
               (Profile * profile,
                const std::string& email,
@@ -284,10 +278,6 @@ class SigninUiUtilTest_ReplaceSyncPromosWithSignInPromos
                                  promo_action, account_id, signin_aborted_mode,
                                  is_sync_promo, user_already_signed_in))
         .Times(IsReplaceSyncPromosWithSignInPromosEnabled() ? 0 : 1);
-    EXPECT_CALL(mock_delegate_,
-                ShowHistorySyncOptinUI(browser()->GetProfile(), account_id,
-                                       access_point))
-        .Times(IsReplaceSyncPromosWithSignInPromosEnabled() ? 1 : 0);
   }
 
  protected:
@@ -872,7 +862,7 @@ IN_PROC_BROWSER_TEST_F(
       ShouldShowAnimatedIdentityOnOpeningWindow(*browser()->GetProfile()));
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 class SigninUiUtilTest_HistorySyncOptinTest : public SigninUiUtilTestBase {
  public:
@@ -1030,6 +1020,6 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(sync_service()->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kSavedTabGroups));
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 }  // namespace signin_ui_util

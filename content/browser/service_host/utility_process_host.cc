@@ -54,10 +54,6 @@
 #include "ui/base/ui_base_switches.h"
 #include "ui/gl/gl_switches.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "services/network/public/mojom/network_service.mojom.h"
-#endif
-
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_switches.h"
 #endif
@@ -66,19 +62,10 @@
 #include "content/browser/v8_snapshot_files.h"
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "base/files/file_util.h"
 #include "base/files/scoped_file.h"
 #include "base/pickle.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/synchronization/waitable_event.h"
-#include "components/app_launch_prefetch/app_launch_prefetch.h"
-#include "services/audio/public/mojom/audio_service.mojom.h"
-#include "services/network/public/mojom/network_service.mojom.h"
-#include "services/webnn/public/mojom/webnn_compiler_service.mojom.h"
-#include "services/webnn/webnn_switches.h"
 #endif
 
 #if BUILDFLAG(ENABLE_GPU_CHANNEL_MEDIA_CAPTURE)
@@ -99,7 +86,7 @@ namespace content {
 
 namespace {
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 base::ScopedFD PassNetworkContextParentDirs(
     std::vector<base::FilePath> network_context_parent_dirs) {
   base::Pickle pickle;
@@ -122,25 +109,7 @@ base::ScopedFD PassNetworkContextParentDirs(
 
   return read_fd;
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN)
-base::CommandLine::StringViewType UtilityToAppLaunchPrefetchArg(
-    const std::string& utility_type) {
-  // Set the default prefetch type for utility processes.
-  app_launch_prefetch::SubprocessType prefetch_type =
-      app_launch_prefetch::SubprocessType::kUtilityOther;
-
-  if (utility_type == network::mojom::NetworkService::Name_) {
-    prefetch_type = app_launch_prefetch::SubprocessType::kUtilityNetworkService;
-  } else if (utility_type == storage::mojom::StorageService::Name_) {
-    prefetch_type = app_launch_prefetch::SubprocessType::kUtilityStorage;
-  } else if (utility_type == audio::mojom::AudioService::Name_) {
-    prefetch_type = app_launch_prefetch::SubprocessType::kUtilityAudio;
-  }
-  return app_launch_prefetch::GetPrefetchSwitch(prefetch_type);
-}
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX)
 
 }  // namespace
 
@@ -153,7 +122,7 @@ void UtilityProcessHost::RegisterUtilityMainThreadFactory(
 
 UtilityProcessHost::Options::Options()
     : sandbox_type_(sandbox::mojom::Sandbox::kUtility),
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
       child_flags_(ChildProcessHost::CHILD_ALLOW_SELF),
 #else
       child_flags_(ChildProcessHost::CHILD_NORMAL),
@@ -227,14 +196,6 @@ UtilityProcessHost::Options::WithExtraCommandLineSwitchKeyValues(
   extra_switch_key_values_ = std::move(switch_key_values);
   return *this;
 }
-
-#if BUILDFLAG(IS_WIN)
-UtilityProcessHost::Options& UtilityProcessHost::Options::WithPreloadLibraries(
-    const std::vector<base::FilePath>& preloads) {
-  preload_libraries_ = preloads;
-  return *this;
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 UtilityProcessHost::Options&
 UtilityProcessHost::Options::WithGpuClientAllowed() {
@@ -348,17 +309,6 @@ bool UtilityProcessHost::StartProcess() {
   bool has_cmd_prefix =
       browser_command_line.HasSwitch(switches::kUtilityCmdPrefix);
 
-#if BUILDFLAG(IS_ANDROID)
-  // readlink("/prof/self/exe") sometimes fails on Android at startup.
-  // As a workaround skip calling it here, since the executable name is
-  // not needed on Android anyway. See crbug.com/500854.
-  std::unique_ptr<base::CommandLine> cmd_line =
-      std::make_unique<base::CommandLine>(base::CommandLine::NO_PROGRAM);
-  if (options_.metrics_name_ == network::mojom::NetworkService::Name_ &&
-      base::FeatureList::IsEnabled(features::kWarmUpNetworkProcess)) {
-    process_->EnableWarmUpConnection();
-  }
-#else  // BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_MAC)
   if (options_.sandbox_type_ == sandbox::mojom::Sandbox::kServiceWithJit) {
     DCHECK_EQ(options_.child_flags_, ChildProcessHost::CHILD_RENDERER);
@@ -382,7 +332,6 @@ bool UtilityProcessHost::StartProcess() {
 
   std::unique_ptr<base::CommandLine> cmd_line =
       std::make_unique<base::CommandLine>(exe_path);
-#endif  // BUILDFLAG(IS_ANDROID)
 
   cmd_line->AppendSwitchASCII(switches::kProcessType,
                               switches::kUtilityProcess);
@@ -391,11 +340,6 @@ bool UtilityProcessHost::StartProcess() {
                               options_.metrics_name_);
   std::string locale = GetContentClient()->browser()->GetApplicationLocale();
   cmd_line->AppendSwitchASCII(switches::kLang, locale);
-
-#if BUILDFLAG(IS_WIN)
-  cmd_line->AppendArgNative(
-      UtilityToAppLaunchPrefetchArg(options_.metrics_name_));
-#endif  // BUILDFLAG(IS_WIN)
 
   sandbox::policy::SetCommandLineFlagsForSandboxType(cmd_line.get(),
                                                      options_.sandbox_type_);
@@ -413,7 +357,7 @@ bool UtilityProcessHost::StartProcess() {
       sandbox::policy::switches::kNoSandbox,
       sandbox::policy::switches::kDisableLandlockSandbox,
       sandbox::policy::switches::kDisableSeccompFilterSandbox,
-#if BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
       switches::kDisableDevShmUsage,
 #endif
 #if BUILDFLAG(ENABLE_VRP_FLAGS)
@@ -448,30 +392,16 @@ bool UtilityProcessHost::StartProcess() {
       switches::kFailAudioStreamCreation,
       switches::kMuteAudio,
       switches::kUseFileForFakeAudioCapture,
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FREEBSD) || \
-    BUILDFLAG(IS_SOLARIS)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_FREEBSD) || BUILDFLAG(IS_SOLARIS)
       switches::kAlsaInputDevice,
       switches::kAlsaOutputDevice,
 #endif
 #if BUILDFLAG(USE_CRAS)
       switches::kUseCras,
 #endif
-#if BUILDFLAG(IS_WIN)
-      switches::kDisableHighResTimer,
-      switches::kEnableExclusiveAudio,
-      switches::kForceWaveAudio,
-      switches::kRaiseTimerFrequency,
-      switches::kTrySupportedChannelLayouts,
-      switches::kWaveOutBuffers,
-      switches::kWebXrForceRuntime,
-      sandbox::policy::switches::kAddXrAppContainerCaps,
-#endif
 #if BUILDFLAG(ENABLE_VR)
       device::switches::kWebXrHandAnonymizationStrategy,
       device::switches::kWebXrMaxFramebufferScale,
-#endif
-#if BUILDFLAG(IS_CHROMEOS)
-      switches::kSchedulerBoostUrgent,
 #endif
       switches::kFakeBackgroundBlurTogglePeriod,
 #if BUILDFLAG(USE_V4L2_CODEC)
@@ -485,16 +415,6 @@ bool UtilityProcessHost::StartProcess() {
 #endif
   };
   cmd_line->CopySwitchesFrom(browser_command_line, kSwitchNames);
-#if BUILDFLAG(IS_WIN)
-  // Propagate WebNN-specific switches to the compiler process regardless of
-  // sandbox type, since sandbox may be overridden by
-  // --disable-webnn-compiler-sandbox.
-  if (options_.metrics_name_ == webnn::mojom::WebNNCompilerService::Name_) {
-    cmd_line->CopySwitchesFrom(
-        browser_command_line,
-        switches::GetWebNNSwitchesCopiedFromGpuProcessHost());
-  }
-#endif
 
   network_session_configurator::CopyNetworkSwitches(browser_command_line,
                                                     cmd_line.get());
@@ -526,24 +446,12 @@ bool UtilityProcessHost::StartProcess() {
     cmd_line->AppendSwitchASCII(key, value);
   }
 
-#if BUILDFLAG(IS_WIN)
-  if (media::IsMediaFoundationD3D11VideoCaptureEnabled()) {
-    // MediaFoundationD3D11VideoCapture requires Gpu memory buffers,
-    // which are unavailable if the GPU process isn't running or if
-    // D3D shared images are not supported.
-    if (!GpuDataManagerImpl::GetInstance()->IsGpuCompositingDisabled() &&
-        GpuDataManagerImpl::GetInstance()->GetGPUInfo().shared_image_d3d) {
-      cmd_line->AppendSwitch(switches::kVideoCaptureUseGpuMemoryBuffer);
-    }
-  }
-#endif
-
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
   options_.file_data_->files_to_preload.merge(
       GetV8SnapshotFilesToPreload(*cmd_line));
 #endif  // BUILDFLAG(IS_POSIX)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // The network service should have access to the parent directories
   // necessary for its usage.
   if (options_.sandbox_type_ == sandbox::mojom::Sandbox::kNetwork) {
@@ -552,9 +460,9 @@ bool UtilityProcessHost::StartProcess() {
     options_.file_data_->files_to_preload[kNetworkContextParentDirsDescriptor] =
         PassNetworkContextParentDirs(std::move(network_context_parent_dirs));
   }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(ENABLE_GPU_CHANNEL_MEDIA_CAPTURE) && !BUILDFLAG(IS_WIN)
+#if BUILDFLAG(ENABLE_GPU_CHANNEL_MEDIA_CAPTURE)
   // Pass `kVideoCaptureUseGpuMemoryBuffer` flag to video capture service only
   // when the video capture use GPU memory buffer enabled.
   if (options_.metrics_name_ ==
@@ -571,23 +479,11 @@ bool UtilityProcessHost::StartProcess() {
       cmd_line->AppendSwitch(switches::kVideoCaptureUseGpuMemoryBuffer);
     }
   }
-#endif  // BUILDFLAG(ENABLE_GPU_CHANNEL_MEDIA_CAPTURE) && !BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(ENABLE_GPU_CHANNEL_MEDIA_CAPTURE)
 
   std::unique_ptr<UtilitySandboxedProcessLauncherDelegate> delegate =
       std::make_unique<UtilitySandboxedProcessLauncherDelegate>(
           options_.sandbox_type_, options_.env_, *cmd_line);
-
-#if BUILDFLAG(IS_WIN)
-  if (!options_.preload_libraries_.empty()) {
-    delegate->SetPreloadLibraries(options_.preload_libraries_);
-  }
-
-  // Not possible to transfer the event for an unsandboxed process.
-  if (!sandbox::policy::IsUnsandboxedSandboxType(options_.sandbox_type_)) {
-    delegate->SetBootstrapStatusEvent(bootstrap_signal_event_.emplace());
-  }
-
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(USE_ZYGOTE)
   if (options_.zygote_for_testing_.has_value()) {
@@ -603,11 +499,9 @@ bool UtilityProcessHost::StartProcess() {
 
 void UtilityProcessHost::OnProcessLaunched() {
   launch_state_ = LaunchState::kLaunchComplete;
-#if !BUILDFLAG(IS_ANDROID)
   if (options_.priority_.has_value()) {
     process_->SetProcessPriority(options_.priority_.value());
   }
-#endif
   if (client_) {
     client_->OnProcessLaunched(process_->GetProcess());
   }
@@ -628,13 +522,6 @@ void UtilityProcessHost::OnProcessCrashed(int exit_code) {
 
   Client::CrashType type = Client::CrashType::kPostIpcInitialization;
 
-#if BUILDFLAG(IS_WIN)
-  if (bootstrap_signal_event_) {
-    type = bootstrap_signal_event_->IsSignaled()
-               ? Client::CrashType::kPostIpcInitialization
-               : Client::CrashType::kPreIpcInitialization;
-  }
-#endif  // BUILDFLAG(IS_WIN)
   client->OnProcessCrashed(type);
 }
 

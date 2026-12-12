@@ -22,14 +22,6 @@
 #include "content/public/common/process_type.h"
 #include "services/network/public/mojom/network_service.mojom.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_com_initializer.h"
-#endif
-
 namespace content {
 
 BrowserProcessIOThread::BrowserProcessIOThread(
@@ -60,10 +52,6 @@ void BrowserProcessIOThread::AllowBlockingForTesting() {
 void BrowserProcessIOThread::Init() {
   DCHECK_CALLED_ON_VALID_THREAD(browser_thread_checker_);
 
-#if BUILDFLAG(IS_WIN)
-  com_initializer_ = std::make_unique<base::win::ScopedCOMInitializer>();
-#endif
-
   if (!is_blocking_allowed_for_testing_) {
     base::DisallowUnresponsiveTasks();
   }
@@ -72,24 +60,12 @@ void BrowserProcessIOThread::Init() {
 void BrowserProcessIOThread::Run(base::RunLoop* run_loop) {
   DCHECK_CALLED_ON_VALID_THREAD(browser_thread_checker_);
 
-#if BUILDFLAG(IS_ANDROID)
-  // Not to reset thread name to "Thread-???" by VM, attach VM with thread name.
-  // Though it may create unnecessary VM thread objects, keeping thread name
-  // gives more benefit in debugging in the platform.
-  if (!thread_name().empty()) {
-    base::android::AttachCurrentThreadWithName(thread_name());
-  }
-#endif
-
   IOThreadRun(run_loop);
 }
 
 void BrowserProcessIOThread::CleanUp() {
   DCHECK_CALLED_ON_VALID_THREAD(browser_thread_checker_);
 
-#if BUILDFLAG(IS_WIN)
-  com_initializer_.reset();
-#endif
 }
 
 void BrowserProcessIOThread::IOThreadRun(base::RunLoop* run_loop) {
@@ -115,10 +91,6 @@ void BrowserProcessIOThread::ProcessHostCleanUp() {
 #if BUILDFLAG(CLANG_PROFILING)
       // On profiling build, browser_tests runs 10x slower.
       const int kMaxSecondsToWaitForNetworkProcess = 100;
-#elif BUILDFLAG(IS_CHROMEOS)
-      // ChromeOS will kill the browser process if it doesn't shut down within
-      // 3 seconds, so make sure we wait for less than that.
-      const int kMaxSecondsToWaitForNetworkProcess = 1;
 #else
       const int kMaxSecondsToWaitForNetworkProcess = 10;
 #endif

@@ -31,11 +31,6 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "net/base/network_isolation_key.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/child_process_binding_types.h"
-#include "content/public/browser/android/child_process_importance.h"
-#endif
-
 namespace blink {
 class StorageKey;
 }  // namespace blink
@@ -142,13 +137,6 @@ class MockRenderProcessHost : public RenderProcessHost {
   void SetPriorityOverride(base::Process::Priority priority) override;
   bool HasPriorityOverride() override;
   void ClearPriorityOverride() override;
-#if BUILDFLAG(IS_ANDROID)
-  void GraduateSpareToNormalRendererPriority() override;
-  bool ShouldThrottleNavigationForSpareRendererGraduation() override;
-  ChildProcessImportance GetEffectiveImportance() override;
-  base::android::ChildBindingState GetEffectiveChildBindingState() override;
-  void DumpProcessStack() override;
-#endif
   void SetSuddenTerminationAllowed(bool allowed) override;
   BrowserContext* GetBrowserContext() override;
   bool InSameStoragePartition(StoragePartition* partition) override;
@@ -157,10 +145,6 @@ class MockRenderProcessHost : public RenderProcessHost {
   FilterURLResult FilterURL(bool empty_allowed, GURL* url) override;
   void EnableAudioDebugRecordings(const base::FilePath& file) override;
   void DisableAudioDebugRecordings() override;
-  WebRtcStopRtpDumpCallback StartRtpDump(
-      bool incoming,
-      bool outgoing,
-      WebRtcRtpPacketCallback packet_callback) override;
   void BindReceiver(mojo::GenericPendingReceiver receiver) override;
   std::unique_ptr<base::PersistentMemoryAllocator> TakeMetricsAllocator()
       override;
@@ -242,11 +226,6 @@ class MockRenderProcessHost : public RenderProcessHost {
       const blink::StorageKey& storage_key,
       mojo::PendingReceiver<blink::mojom::QuotaManagerHost> receiver) override {
   }
-#if BUILDFLAG(IS_FUCHSIA)
-  void BindMediaCodecProvider(
-      mojo::PendingReceiver<media::mojom::FuchsiaMediaCodecProvider> receiver)
-      override {}
-#endif
   void CreateLockManager(
       const blink::StorageKey& storage_key,
       mojo::PendingReceiver<blink::mojom::LockManager> receiver) override {}
@@ -262,10 +241,6 @@ class MockRenderProcessHost : public RenderProcessHost {
       const url::Origin& origin,
       mojo::PendingReceiver<blink::mojom::PermissionService> receiver)
       override {}
-  void CreatePaymentManagerForOrigin(
-      const url::Origin& origin,
-      mojo::PendingReceiver<payments::mojom::PaymentManager> receiver)
-      override {}
   void CreateNotificationService(
       GlobalRenderFrameHostId rfh_id,
       RenderProcessHost::NotificationServiceCreatorType creator_type,
@@ -279,11 +254,6 @@ class MockRenderProcessHost : public RenderProcessHost {
 
   std::string GetInfoForBrowserContextDestructionCrashReporting() override;
   void WriteIntoTrace(perfetto::TracedProto<TraceProto> proto) const override;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void ReinitializeLogging(uint32_t logging_dest,
-                           base::ScopedFD log_file_descriptor) override;
-#endif
 
   void SetBatterySaverMode(bool battery_saver_mode_enabled) override {}
   uint64_t GetPrivateMemoryFootprint() override;

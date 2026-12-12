@@ -4,10 +4,7 @@
 
 #include "components/signin/public/base/oauth_consumer_registry.h"
 
-#include "base/feature_list.h"
 #include "base/notreached.h"
-#include "components/contextual_tasks/public/features.h"
-#include "components/wallet/core/common/wallet_features.h"
 #include "google_apis/gaia/gaia_constants.h"
 
 namespace {
@@ -20,10 +17,6 @@ constexpr char kAccountsReauthOAuth2Scope[] =
     "https://www.googleapis.com/auth/accounts.reauth";
 constexpr char kAgenticPermissionOAuth2Scope[] =
     "https://www.googleapis.com/auth/agenticpermission";
-// OAuth2 scope for DevTools GenAI features.
-constexpr char kAiCodeOAuth2Scope[] = "https://www.googleapis.com/auth/aicode";
-// OAuth2 scope for DevTools GenAI features.
-constexpr char kAidaOAuth2Scope[] = "https://www.googleapis.com/auth/aida";
 // OAuth2 scope for access to audit recording (ARI).
 constexpr char kAuditRecordingOAuth2Scope[] =
     "https://www.googleapis.com/auth/auditrecording-pa";
@@ -104,15 +97,6 @@ constexpr char kGCMCheckinServerOAuth2Scope[] =
     "https://www.googleapis.com/auth/android_checkin";
 constexpr char kGCMGroupServerOAuth2Scope[] =
     "https://www.googleapis.com/auth/gcm";
-// OAuth2 scope for DevTools Google Developer Program features.
-constexpr char kGdpOAuth2Scope[] =
-    "https://www.googleapis.com/auth/devprofiles.full_control";
-// OAuth2 scope for readonly access to Gmail metadata.
-constexpr char kGmailMetadataOAuth2Scope[] =
-    "https://www.googleapis.com/auth/gmail.metadata";
-// OAuth2 scope for readonly access to Gmail OTP email data.
-constexpr char kGmailOtpReadonlyOAuth2Scope[] =
-    "https://www.googleapis.com/auth/gmail.otp.readonly";
 // OAuth 2 scope for the k-Anonymity Service API.
 constexpr char kKAnonymityServiceOAuth2Scope[] =
     "https://www.googleapis.com/auth/chromekanonymity";
@@ -137,9 +121,6 @@ constexpr char kNearbyPresenceOAuth2Scope[] =
 // OAuth2 scope for access to nearby sharing.
 constexpr char kNearbyShareOAuth2Scope[] =
     "https://www.googleapis.com/auth/nearbysharing-pa";
-// OAuth2 scope for One Time Token Service.
-constexpr char kOneTimeTokenOAuth2Scope[] =
-    "https://www.googleapis.com/auth/chrome.passwords.onetimetoken";
 // OAuth2 scopes for Optimization Guide.
 constexpr char kOptimizationGuideServiceGetHintsOAuth2Scope[] =
     "https://www.googleapis.com/auth/chrome-optimization-guide";
@@ -148,9 +129,6 @@ constexpr char kOptimizationGuideServiceModelExecutionOAuth2Scope[] =
 // OAuth2 scope for access to the parent approval widget.
 constexpr char kParentApprovalOAuth2Scope[] =
     "https://www.googleapis.com/auth/kids.parentapproval";
-// OAuth2 scope for Passbox credential sharing.
-constexpr char kPassboxCredentialOAuth2Scope[] =
-    "https://www.googleapis.com/auth/passbox.credential";
 // OAuth 2 scope for Google Password Manager passkey enclaves.
 constexpr char kPasskeysEnclaveOAuth2Scope[] =
     "https://www.googleapis.com/auth/secureidentity.action";
@@ -218,7 +196,6 @@ constexpr char kFpopServiceName[] = "fpop_service";
 constexpr char kWallpaperGooglePhotosFetcherName[] =
     "wallpaper_google_photos_fetcher";
 constexpr char kWallpaperFetcherDelegateName[] = "wallpaper_fetcher_delegate";
-constexpr char kSanitizedImageSourceName[] = "sanitized_image_source";
 constexpr char kOptimizationGuideGetHintsName[] =
     "optimization_guide_get_hints";
 constexpr char kOptimizationGuideModelExecutionName[] =
@@ -252,7 +229,6 @@ constexpr char kKAnonymityServiceName[] = "k_anonymity_service";
 constexpr char kFeedbackUploaderName[] = "feedback_uploader";
 constexpr char kPasswordSharingRecipientsDownloaderName[] =
     "password_sharing_recipients_downloader";
-constexpr char kWebHistoryServiceName[] = "web_history";
 constexpr char kComposeboxQueryControllerName[] = "ComposeboxQueryController";
 constexpr char kDocumentSuggestionsServiceName[] =
     "document_suggestions_service";
@@ -261,13 +237,10 @@ constexpr char kEnterpriseSearchAggregatorName[] =
 constexpr char kParentPermissionDialogName[] = "parent_permission_dialog";
 constexpr char kUserCloudSigninRestrictionPolicyFetcherName[] =
     "user_cloud_signin_restriction_policy_fetcher";
-constexpr char kCloudPolicyClientRegistrationName[] =
-    "cloud_policy_client_registration";
 constexpr char kSafeBrowsingName[] = "safe_browsing_service";
 constexpr char kTailoredSecurityServiceName[] = "tailored_security_service";
 constexpr char kLensOverlayQueryControllerName[] =
     "lens_overlay_query_controller";
-constexpr char kTrustedVaultFrontendName[] = "trusted_vault_frontend";
 constexpr char kFeedNetworkName[] = "feed_network";
 constexpr char kAutofillPaymentsName[] = "autofill_payments";
 constexpr char kPaymentsAccessTokenFetcherName[] =
@@ -293,17 +266,13 @@ constexpr char kNearbyPresenceServerClientName[] =
     "nearby_presence_server_client";
 constexpr char kCryptAuthClientName[] = "crypt_auth_client";
 constexpr char kAmbientModeName[] = "ambient_mode";
-constexpr char kProfileDownloaderName[] = "profile_downloader";
-constexpr char kDataSharingAndroidName[] = "data_sharing_android";
 constexpr char kExtensionsIdentityAPIName[] = "extensions_identity_api";
 constexpr char kMantaName[] = "manta";
 constexpr char kChromeMemexName[] = "chrome_memex";
-constexpr char kDevtoolsAidaName[] = "devtools_aida_client";
-constexpr char kDevtoolsAiCodeName[] = "devtools_aicode_client";
+constexpr char kAimEligibilityServiceName[] = "aim_eligibility_service";
 constexpr char kChromeOsBabelOrcaName[] = "chromeos_babel_orca";
 constexpr char kChromeOsBocaSchoolToolsAuthName[] =
     "chromeos_boca_school_tools_auth";
-constexpr char kSharedDataPreviewName[] = "shared_data_preview";
 constexpr char kAccessCodeCastDiscoveryName[] = "access_code_cast_discovery";
 constexpr char kAuthServiceDriveApiName[] = "auth_service_drive_api";
 constexpr char kAuthServiceCalendarName[] = "auth_service_calendar";
@@ -312,34 +281,24 @@ constexpr char kAuthServiceGlanceablesClassroomName[] =
 constexpr char kAuthServiceTasksClientName[] = "auth_service_tasks_client";
 constexpr char kYouTubeMusicName[] = "youtube_music";
 
-constexpr char kDevtoolsGdpName[] = "devtools_gdp_client";
 constexpr char kAshDriveIntegrationName[] = "ash_drive_integration";
 constexpr char kAshClassroomPageHandlerName[] = "ash_classroom_page_handler";
 constexpr char kAshScannerKeyedServiceName[] = "ash_scanner_keyed_service";
 constexpr char kAshAutotestPrivateApiName[] = "ash_autotest_private_api";
-constexpr char kSyncDeviceStatisticsMetricsName[] =
-    "sync_device_statistics_metrics";
 constexpr char kPrivateAiServiceName[] = "private_ai_service";
 constexpr char kWalletPassesName[] = "wallet_passes";
-constexpr char kAimEligibilityServiceName[] = "aim_eligibility_service";
 constexpr char kAccessibilityAnnotatorName[] = "accessibility_annotator";
 constexpr char kActorLoginPermissionServiceName[] =
     "actor_login_permission_service";
-constexpr char kGapisServiceName[] = "gapis_service";
-constexpr char kOneTimeTokenServiceName[] = "one_time_token_service";
 constexpr char kMultistepFilterName[] = "multistep_filter";
 constexpr char kContextMemoryServiceName[] = "context_memory_service";
 constexpr char kSyncPreviewName[] = "chromesync_preview";
 constexpr char kNotebooksServiceName[] = "notebooks_service";
-constexpr char kRemoteActorLoginCredentialsServiceName[] =
-    "remote_actor_login_credentials_service";
 constexpr char kDeviceAuthorizationRequestName[] =
     "device_authorization_request";
 }  // namespace
 
 namespace signin {
-
-BASE_FEATURE(kWebHistoryUseSpecificScope, base::FEATURE_ENABLED_BY_DEFAULT);
 
 OAuthConsumer GetOAuthConsumerForDynamicScopes(
     OAuthConsumerId oauth_consumer_id,
@@ -369,10 +328,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
     case OAuthConsumerId::kWallpaperFetcherDelegate:
       return OAuthConsumer(
           /*name=*/kWallpaperFetcherDelegateName,
-          /*scopes=*/{kPhotosModuleImageOAuth2Scope});
-    case OAuthConsumerId::kSanitizedImageSource:
-      return OAuthConsumer(
-          /*name=*/kSanitizedImageSourceName,
           /*scopes=*/{kPhotosModuleImageOAuth2Scope});
     case OAuthConsumerId::kOptimizationGuideGetHints:
       return OAuthConsumer(
@@ -488,16 +443,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kPasswordSharingRecipientsDownloaderName,
           /*scopes=*/{GaiaConstants::kChromeSyncOAuth2Scope});
-    case OAuthConsumerId::kWebHistoryService:
-      if (base::FeatureList::IsEnabled(kWebHistoryUseSpecificScope)) {
-        return OAuthConsumer(
-            /*name=*/kWebHistoryServiceName,
-            /*scopes=*/{kWebHistoryOAuth2Scope});
-      } else {
-        return OAuthConsumer(
-            /*name=*/kWebHistoryServiceName,
-            /*scopes=*/{GaiaConstants::kChromeSyncOAuth2Scope});
-      }
     case OAuthConsumerId::kComposeboxQueryController:
       return OAuthConsumer(
           /*name=*/kComposeboxQueryControllerName,
@@ -519,11 +464,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kUserCloudSigninRestrictionPolicyFetcherName,
           /*scopes=*/{GaiaConstants::kSecureConnectOAuth2Scope});
-    case OAuthConsumerId::kCloudPolicyClientRegistration:
-      return OAuthConsumer(
-          /*name=*/kCloudPolicyClientRegistrationName,
-          /*scopes=*/{GaiaConstants::kDeviceManagementServiceOAuth,
-                      GaiaConstants::kGoogleUserInfoEmail});
     case OAuthConsumerId::kSafeBrowsing:
       return OAuthConsumer(
           /*name=*/kSafeBrowsingName,
@@ -536,10 +476,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kLensOverlayQueryControllerName,
           /*scopes=*/{GaiaConstants::kLensOAuth2Scope});
-    case OAuthConsumerId::kTrustedVaultFrontend:
-      return OAuthConsumer(
-          /*name=*/kTrustedVaultFrontendName,
-          /*scopes=*/{kCryptAuthOAuth2Scope});
     case OAuthConsumerId::kFeedNetwork:
       return OAuthConsumer(
           /*name=*/kFeedNetworkName,
@@ -621,16 +557,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kAmbientModeName,
           /*scopes=*/{kPhotosOAuth2Scope, kCastBackdropOAuth2Scope});
-    case OAuthConsumerId::kProfileDownloader:
-      return OAuthConsumer(
-          /*name=*/kProfileDownloaderName,
-          /*scopes=*/{GaiaConstants::kGoogleUserInfoProfile,
-                      GaiaConstants::kGoogleUserInfoEmail});
-    case OAuthConsumerId::kDataSharingAndroid:
-      return OAuthConsumer(
-          /*name=*/kDataSharingAndroidName,
-          /*scopes=*/{kPeopleApiReadWriteOAuth2Scope,
-                      kPeopleApiReadOnlyOAuth2Scope});
     case OAuthConsumerId::kExtensionsIdentityAPI:
       return OAuthConsumer(
           /*name=*/kExtensionsIdentityAPIName,
@@ -643,10 +569,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kChromeMemexName,
           /*scopes=*/{kChromeMemexOAuth2Scope});
-    case OAuthConsumerId::kDevtoolsAida:
-      return OAuthConsumer(
-          /*name=*/kDevtoolsAidaName,
-          /*scopes=*/{kAidaOAuth2Scope});
     case OAuthConsumerId::kChromeOsBabelOrca:
       return OAuthConsumer(
           /*name=*/kChromeOsBabelOrcaName,
@@ -655,10 +577,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kChromeOsBocaSchoolToolsAuthName,
           /*scopes=*/{kSchoolToolsAuthScope});
-    case OAuthConsumerId::kSharedDataPreview:
-      return OAuthConsumer(
-          /*name=*/kSharedDataPreviewName,
-          /*scopes=*/{GaiaConstants::kChromeSyncOAuth2Scope});
     case OAuthConsumerId::kAccessCodeCastDiscovery:
       return OAuthConsumer(
           /*name=*/kAccessCodeCastDiscoveryName,
@@ -688,16 +606,10 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
           /*scopes=*/{kYouTubeMusicOAuth2Scope});
     case OAuthConsumerId::kContextualTasks:
       return GetOAuthConsumerForContextualTasks();
-    case OAuthConsumerId::kEnterprisePlusAddress:
-      return GetOAuthConsumerForEnterprisePlusAddress();
     case OAuthConsumerId::kGlicUserStatus:
       return GetOAuthConsumerForGlicUserStatus();
     case OAuthConsumerId::kIndigo:
-      return GetOAuthConsumerForIndigo();
-    case OAuthConsumerId::kDevtoolsGdp:
-      return OAuthConsumer(
-          /*name=*/kDevtoolsGdpName,
-          /*scopes=*/{kGdpOAuth2Scope});
+      NOTREACHED();
     case OAuthConsumerId::kAshDriveIntegration:
       return OAuthConsumer(
           /*name=*/kAshDriveIntegrationName,
@@ -719,29 +631,18 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       // This consumer id should be converted using
       // GetOAuthConsumerForDynamicScopes().
       NOTREACHED();
-    case OAuthConsumerId::kSyncDeviceStatisticsMetrics:
-      return OAuthConsumer(
-          /*name=*/kSyncDeviceStatisticsMetricsName,
-          /*scopes=*/{GaiaConstants::kChromeSyncOAuth2Scope});
     case OAuthConsumerId::kPrivateAiService:
       return OAuthConsumer(
           /*name=*/kPrivateAiServiceName,
           /*scopes=*/{kPrivateAiAuthScope});
-    case OAuthConsumerId::kWalletPasses: {
-      CHECK(base::FeatureList::IsEnabled(
-          wallet::features::kWalletApiPrivatePassesEnabled));
+    case OAuthConsumerId::kWalletPasses:
       return signin::OAuthConsumer(
           /*name=*/kWalletPassesName,
           /*scopes=*/{kWalletPassesOAuth2Scope});
-    }
     case OAuthConsumerId::kAimEligibilityService:
       return OAuthConsumer(
           /*name=*/kAimEligibilityServiceName,
           /*scopes=*/{GaiaConstants::kSearchResultsOAuth2Scope});
-    case OAuthConsumerId::kDevtoolsAiCode:
-      return OAuthConsumer(
-          /*name=*/kDevtoolsAiCodeName,
-          /*scopes=*/{kAiCodeOAuth2Scope});
     case OAuthConsumerId::kAccessibilityAnnotator:
       // TODO(b/493530228): Use narrow scope for the accessibility annotator.
       return OAuthConsumer(
@@ -751,15 +652,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kActorLoginPermissionServiceName,
           /*scopes=*/{kAgenticPermissionOAuth2Scope});
-    case OAuthConsumerId::kGapisService:
-      return OAuthConsumer(
-          /*name=*/kGapisServiceName,
-          /*scopes=*/{GaiaConstants::kChromeSyncOAuth2Scope});
-    case OAuthConsumerId::kOneTimeTokenService:
-      return OAuthConsumer(
-          /*name=*/kOneTimeTokenServiceName,
-          /*scopes=*/{kOneTimeTokenOAuth2Scope, kGmailMetadataOAuth2Scope,
-                      kGmailOtpReadonlyOAuth2Scope});
     case OAuthConsumerId::kMultistepFilter:
       return OAuthConsumer(
           /*name=*/kMultistepFilterName,
@@ -791,18 +683,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
       return OAuthConsumer(
           /*name=*/kNotebooksServiceName,
           /*scopes=*/{GaiaConstants::kGoogleUserInfoEmail});
-    case OAuthConsumerId::kRemoteActorLoginCredentialsService:
-      return OAuthConsumer(
-          /*name=*/kRemoteActorLoginCredentialsServiceName,
-          /*scopes=*/{kPassboxCredentialOAuth2Scope});
-    case OAuthConsumerId::kBrowserActuator:
-      return GetOAuthConsumerForBrowserActuator();
-    case OAuthConsumerId::kTabContextContainersService:
-      return OAuthConsumer(
-          /*name=*/oauth_consumer_name::kTabContextContainersServiceName,
-          /*scopes=*/{GaiaConstants::kChromeSyncOAuth2Scope});
-    case OAuthConsumerId::kSiteTokenProvider:
-      return GetOAuthConsumerForSiteTokenProvider();
     case OAuthConsumerId::kDeviceAuthorizationRequest:
       return OAuthConsumer(
           /*name=*/kDeviceAuthorizationRequestName,

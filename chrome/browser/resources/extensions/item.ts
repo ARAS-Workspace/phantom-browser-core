@@ -45,7 +45,6 @@ export interface ItemDelegate {
       void;
   openUrl(url: string): void;
   reloadItem(id: string): Promise<void>;
-  repairItem(id: string): void;
   showItemOptionsPage(extension: chrome.developerPrivate.ExtensionInfo): void;
   showInFolder(id: string): void;
   getExtensionSize(id: string): Promise<string>;
@@ -95,7 +94,6 @@ export class DummyItemDelegate {
   reloadItem(_id: string) {
     return Promise.resolve();
   }
-  repairItem(_id: string) {}
   showItemOptionsPage(_extension: chrome.developerPrivate.ExtensionInfo) {}
   showInFolder(_id: string) {}
   getExtensionSize(_id: string) {
@@ -287,11 +285,6 @@ export class ExtensionsItemElement extends ExtensionsItemElementBase {
         UPLOAD_EXTENSION_TO_ACCOUNT_ITEMS_LIST_PAGE_HISTOGRAM_NAME, uploaded);
   }
 
-  protected onRepairClick_() {
-    assert(this.delegate);
-    this.delegate.repairItem(this.data.id);
-  }
-
   protected isEnabled_(): boolean {
     return isEnabled(this.data.state);
   }
@@ -304,12 +297,6 @@ export class ExtensionsItemElement extends ExtensionsItemElementBase {
   protected showReloadButton_(): boolean {
     return getEnableControl(this.data) === EnableControl.RELOAD;
   }
-
-  /** @return Whether the repair button should be shown. */
-  protected showRepairButton_(): boolean {
-    return getEnableControl(this.data) === EnableControl.REPAIR;
-  }
-
 
   /** @return Whether the enable toggle should be shown. */
   protected showEnableToggle_(): boolean {
@@ -418,18 +405,9 @@ export class ExtensionsItemElement extends ExtensionsItemElementBase {
     return this.data.disableReasons.unsupportedManifestVersion;
   }
 
-  /**
-   * @return Whether the extension has an allowlist warning. Doesn't determine
-   *     the warning's visibility.
-   */
-  private hasAllowlistWarning_(): boolean {
-    return this.data.showSafeBrowsingAllowlistWarning;
-  }
-
   protected showDescription_(): boolean {
     // Description is only visible iff no warnings are visible.
-    return !this.hasSevereWarnings_() && !this.hasMv2DeprecationWarning_() &&
-        !this.hasAllowlistWarning_();
+    return !this.hasSevereWarnings_() && !this.hasMv2DeprecationWarning_();
   }
 
   protected showSevereWarnings(): boolean {
@@ -443,16 +421,6 @@ export class ExtensionsItemElement extends ExtensionsItemElementBase {
     // Note: The item card has a fixed height and the content might get cropped
     // if too many warnings are displayed.
     return this.hasMv2DeprecationWarning_() && !this.hasSevereWarnings_();
-  }
-
-  protected showAllowlistWarning_(): boolean {
-    // Allowlist warning is visible, if existent, if there are no severe
-    // warnings or mv2 deprecation warnings visible.
-    // Note: The item card has a fixed height and the content might get cropped
-    // if too many warnings are displayed. This should be a rare edge case and
-    // the allowlist warning will still be shown in the item detail view.
-    return this.hasAllowlistWarning_() && !this.hasSevereWarnings_() &&
-        !this.hasMv2DeprecationWarning_();
   }
 
   protected showErrorsAsWarningsButtonLabel_(): boolean {

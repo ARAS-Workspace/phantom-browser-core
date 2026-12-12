@@ -247,24 +247,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
 }
 
 IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
-                       LogMenuMetricsForShowGroupedHistory) {
-  Init();
-  FakeIconDelegate fake_delegate;
-  AppMenuIconController app_menu_icon_controller(browser()->GetProfile(),
-                                                 &fake_delegate);
-  TestLogMetricsAppMenuModel app_menu_model(nullptr, browser(),
-                                            &app_menu_icon_controller);
-  app_menu_model.Init();
-  RecentTabsSubMenuModel recent_tab_sub_menu_model(nullptr, browser());
-  recent_tab_sub_menu_model.RegisterLogMenuMetricsCallback(
-      base::BindRepeating(&TestLogMetricsAppMenuModel::CallLogMenuMetrics,
-                          base::Unretained(&app_menu_model)));
-  recent_tab_sub_menu_model.ExecuteCommand(IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL,
-                                           0);
-  EXPECT_EQ(1, app_menu_model.log_metrics_call_count());
-}
-
-IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
                        LogMenuMetricsForRecentTabsLoginForDeviceTabs) {
   Init();
   FakeIconDelegate fake_delegate;
@@ -318,7 +300,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, NoTabs) {
   std::vector<ModelData> kData;
   kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false},   // Recently closed
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
@@ -356,7 +337,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
   EXPECT_TRUE(browser()->GetFeatures().side_panel_ui());
   kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_COMMAND, true},    // <tab for http://foo/2>
@@ -395,7 +375,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
 
   kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_SUBMENU, true},    // <group 1>
@@ -415,7 +394,7 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
       {ui::MenuModel::TYPE_COMMAND, true},    // <tab for http://foo/3>
   };
 
-  VerifyModel(model.GetSubmenuModelAt(4), kGroup1Data);
+  VerifyModel(model.GetSubmenuModelAt(3), kGroup1Data);
 
   // Expected group 0 menu items:
   constexpr ModelData kGroup0Data[] = {
@@ -424,7 +403,7 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
       {ui::MenuModel::TYPE_COMMAND, true},    // <tab for http://foo/1>
   };
 
-  VerifyModel(model.GetSubmenuModelAt(5), kGroup0Data);
+  VerifyModel(model.GetSubmenuModelAt(4), kGroup0Data);
 }
 
 class RecentTabsSubMenuModelSplitTest : public RecentTabsSubMenuModelTest {
@@ -465,7 +444,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
 
   kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_SUBMENU, true},    // <split view submenu>
@@ -484,7 +462,7 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
       {ui::MenuModel::TYPE_COMMAND, true},    // <tab for http://foo/2>
   };
 
-  VerifyModel(model.GetSubmenuModelAt(4), kSplitData);
+  VerifyModel(model.GetSubmenuModelAt(3), kSplitData);
 }
 
 IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
@@ -509,7 +487,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
 
   std::vector<ModelData> kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_SUBMENU, true},    // <window>
@@ -525,7 +502,7 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_SUBMENU, true},    // <split view>
   };
-  const ui::MenuModel* const window_submenu = model.GetSubmenuModelAt(4);
+  const ui::MenuModel* const window_submenu = model.GetSubmenuModelAt(3);
   ASSERT_NO_FATAL_FAILURE(VerifyModel(window_submenu, kWindowSubmenuData));
 
   constexpr ModelData kSplitSubmenuData[] = {
@@ -579,7 +556,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
 
   std::vector<ModelData> kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_SUBMENU, true},    // <window>
@@ -598,7 +574,7 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
       {ui::MenuModel::TYPE_SUBMENU, true},    // Group 2
       {ui::MenuModel::TYPE_SUBMENU, true},    // Split 2
   };
-  const ui::MenuModel* const window_submenu = model.GetSubmenuModelAt(4);
+  const ui::MenuModel* const window_submenu = model.GetSubmenuModelAt(3);
   ASSERT_NO_FATAL_FAILURE(VerifyModel(window_submenu, kWindowSubmenuData));
 
   // Verify Group 1 contents (index 2)
@@ -663,7 +639,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
 
   std::vector<ModelData> kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_SUBMENU, true},    // <window>
@@ -681,7 +656,7 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
       {ui::MenuModel::TYPE_SUBMENU, true},    // Split 1
       {ui::MenuModel::TYPE_COMMAND, true},    // Tab 3
   };
-  const ui::MenuModel* const window_submenu = model.GetSubmenuModelAt(4);
+  const ui::MenuModel* const window_submenu = model.GetSubmenuModelAt(3);
   ASSERT_NO_FATAL_FAILURE(VerifyModel(window_submenu, kWindowSubmenuData));
 
   // Verify Split 1 contents (index 3)
@@ -723,7 +698,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
 
   std::vector<ModelData> kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_SUBMENU, true},    // <group>
@@ -740,7 +714,7 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelSplitTest,
       {ui::MenuModel::TYPE_SUBMENU, true},    // <split view>
       {ui::MenuModel::TYPE_COMMAND, true},    // <tab for http://foo/3>
   };
-  const ui::MenuModel* const group_submenu = model.GetSubmenuModelAt(4);
+  const ui::MenuModel* const group_submenu = model.GetSubmenuModelAt(3);
   ASSERT_NO_FATAL_FAILURE(VerifyModel(group_submenu, kGroupSubmenuData));
 
   constexpr ModelData kSplitSubmenuData[] = {
@@ -766,7 +740,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
   // Expected menu items before tabs/windows from last session are loaded:
   std::vector<ModelData> kDataBeforeLoad = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false},   // Recently closed
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
@@ -804,7 +777,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
   // Expected menu items after tabs/windows from last session are loaded:
   std::vector<ModelData> kDataAfterLoad = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_SUBMENU, true},    // <window>
@@ -823,7 +795,7 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
       {ui::MenuModel::TYPE_COMMAND, true},    // <tab for http://wnd1/tab0>
       {ui::MenuModel::TYPE_SUBMENU, true},    // <group>
   };
-  const ui::MenuModel* const window_submenu = model.GetSubmenuModelAt(4);
+  const ui::MenuModel* const window_submenu = model.GetSubmenuModelAt(3);
   ASSERT_NO_FATAL_FAILURE(VerifyModel(window_submenu, kWindowSubmenuData));
 
   constexpr ModelData kGroupSubmenuData[] = {
@@ -874,7 +846,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, OtherDevices) {
 
   kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false},   // Recently closed
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
@@ -906,7 +877,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, OtherDevicesDynamicUpdate) {
 
   kDataSyncEnabled = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false},   // Recently closed
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
@@ -929,7 +899,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, OtherDevicesDynamicUpdate) {
 
   kDataAfterUpdate = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false},   // Recently closed
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
@@ -957,7 +926,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, MaxSessionsAndRecency) {
 
   std::vector<ModelData> kData;
   kData = {{ui::MenuModel::TYPE_COMMAND, true},    // History
-           {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
            {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
            {ui::MenuModel::TYPE_COMMAND, false},   // Recently closed
            {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
@@ -972,10 +940,10 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, MaxSessionsAndRecency) {
   EXPECT_THAT(base::span<const std::u16string>(
                   recent_tabs_builder.GetTabTitlesSortedByRecency())
                   .first(4u),
-              ElementsAre(model.GetSubmenuModelAt(6)->GetLabelAt(0),
+              ElementsAre(model.GetSubmenuModelAt(5)->GetLabelAt(0),
+                          model.GetSubmenuModelAt(6)->GetLabelAt(0),
                           model.GetSubmenuModelAt(7)->GetLabelAt(0),
-                          model.GetSubmenuModelAt(8)->GetLabelAt(0),
-                          model.GetSubmenuModelAt(9)->GetLabelAt(0)));
+                          model.GetSubmenuModelAt(8)->GetLabelAt(0)));
 }
 
 IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
@@ -1001,7 +969,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
 
   kData = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false},   // Recently closed
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
@@ -1054,7 +1021,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
   // flakiness.
   std::vector<ModelData> kDataEnabled = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_TITLE, false},     // Recently closed
       {ui::MenuModel::TYPE_COMMAND, true},    // tab 2
@@ -1078,7 +1044,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
   // disabled command.
   std::vector<ModelData> kDataDisabled = {
       {ui::MenuModel::TYPE_COMMAND, true},  // History
-      {ui::MenuModel::TYPE_COMMAND, true},  // History Cluster
   };
   VerifyModel(model, kDataDisabled);
 
@@ -1093,7 +1058,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
   // flakiness.
   std::vector<ModelData> kDataEmpty = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false},   // Recently closed
   };
@@ -1105,7 +1069,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest,
   }
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, OtherDevicesAvailability) {
   if (!syncer::IsReplaceSyncPromosWithSignInPromosEnabled()) {
     GTEST_SKIP();
@@ -1113,7 +1076,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, OtherDevicesAvailability) {
 
   std::vector<ModelData> kDataWithOtherDevices = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false},   // Recent Tabs
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
@@ -1123,7 +1085,6 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, OtherDevicesAvailability) {
 
   std::vector<ModelData> kDataWithoutOtherDevices = {
       {ui::MenuModel::TYPE_COMMAND, true},    // History
-      {ui::MenuModel::TYPE_COMMAND, true},    // History Cluster
       {ui::MenuModel::TYPE_SEPARATOR, true},  // <separator>
       {ui::MenuModel::TYPE_COMMAND, false}    // Recent Tabs
   };
@@ -1156,4 +1117,3 @@ IN_PROC_BROWSER_TEST_F(RecentTabsSubMenuModelTest, OtherDevicesAvailability) {
   VerifyModel(RecentTabsSubMenuModel(nullptr, browser()),
               kDataWithoutOtherDevices);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)

@@ -84,10 +84,6 @@
 #include "ui/events/types/event_type.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_handle.h"
-#endif
-
 namespace base::test {
 class ScopedFeatureList;
 }
@@ -112,17 +108,6 @@ class AXPlatformNodeDelegate;
 class AXTreeID;
 }  // namespace ui
 
-#if BUILDFLAG(IS_WIN)
-namespace Microsoft {
-namespace WRL {
-template <typename>
-class ComPtr;
-}  // namespace WRL
-}  // namespace Microsoft
-
-typedef int PROPERTYID;
-#endif
-
 // A collections of functions designed for use with content_browsertests and
 // browser_tests.
 // TO BE CLEAR: any function here must work against both binaries. If it only
@@ -146,9 +131,7 @@ class BlobUrlRegistry;
 
 namespace content {
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 class MockCapturedSurfaceController;
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 #if defined(USE_AURA)
 class SelectionBoundsWaiter;
@@ -313,13 +296,13 @@ bool WaitForLoadStop(WebContents* web_contents);
 void PrepContentsForBeforeUnloadTest(WebContents* web_contents,
                                      bool trigger_user_activation = true);
 
-#if defined(USE_AURA) || BUILDFLAG(IS_ANDROID)
+#if defined(USE_AURA)
 // If WebContent's view is currently being resized, this will wait for the ack
 // from the renderer that the resize is complete and for the
 // WindowEventDispatcher to release the pointer moves. If there's no resize in
 // progress, the method will return right away.
 void WaitForResizeComplete(WebContents* web_contents);
-#endif  // defined(USE_AURA) || BUILDFLAG(IS_ANDROID)
+#endif  // defined(USE_AURA)
 
 void NotifyCopyableViewInWebContents(WebContents* web_contents,
                                      base::OnceClosure done_callback);
@@ -1115,14 +1098,6 @@ std::vector<RenderFrameHost*> CollectAllRenderFrameHosts(
 // BrowserContext.
 std::vector<WebContents*> GetAllWebContents();
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Executes the WebUI resource tests. Injects the test runner script prior to
-// executing the tests.
-//
-// Returns true if tests ran successfully, false otherwise.
-bool ExecuteWebUIResourceTest(WebContents* web_contents);
-#endif
-
 // Returns the serialized cookie string for the given url. Uses an inclusive
 // SameSiteCookieContext by default, which gets cookies regardless of their
 // SameSite attribute.
@@ -1241,22 +1216,6 @@ ui::AXPlatformNodeDelegate* FindAccessibilityNode(
 ui::AXPlatformNodeDelegate* FindAccessibilityNodeInSubtree(
     ui::AXPlatformNodeDelegate* node,
     const FindAccessibilityNodeCriteria& criteria);
-
-#if BUILDFLAG(IS_WIN)
-// Retrieve the specified interface from an accessibility node.
-template <typename T>
-Microsoft::WRL::ComPtr<T> QueryInterfaceFromNode(
-    ui::AXPlatformNodeDelegate* node);
-
-// Call GetPropertyValue with the given UIA property id with variant type
-// VT_ARRAY | VT_UNKNOWN  on the target browser accessibility node to retrieve
-// an array of automation elements, then validate the name property of the
-// automation elements with the expected names.
-void UiaGetPropertyValueVtArrayVtUnknownValidate(
-    PROPERTYID property_id,
-    ui::AXPlatformNodeDelegate* target_node,
-    const std::vector<std::string>& expected_names);
-#endif
 
 // Returns the RenderWidgetHost that holds the keyboard lock.
 RenderWidgetHost* GetKeyboardLockWidget(WebContents* web_contents);
@@ -2706,7 +2665,6 @@ bool EnableNativeWindowActivation();
 void HandleMissingKeyWindow();
 #endif  // BUILDFLAG(IS_MAC)
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 // Set the length of the window of opportunity for conditional focus.
 void SetConditionalFocusWindowForTesting(base::TimeDelta window);
 
@@ -2715,7 +2673,6 @@ void SetCapturedSurfaceControllerFactoryForTesting(
     base::RepeatingCallback<std::unique_ptr<MockCapturedSurfaceController>(
         GlobalRenderFrameHostId,
         WebContentsMediaCaptureId)> factory);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 void InitAndEnableRenderDocumentForAllFrames(
     base::test::ScopedFeatureList* feature_list);
@@ -2795,7 +2752,7 @@ class ShowPopupWidgetWaiter
   void Wait();
 
  private:
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC)
   // Helper that waits for a `ShowPopupMenu()` call and then invokes the
   // observer callback with the requested bounds.  The actual call to show the
   // popup menu is treated as if it were cancelled.
@@ -2839,7 +2796,7 @@ class ShowPopupWidgetWaiter
                  ShowPopupCallback callback) override;
 
   CreateNewPopupWidgetInterceptor create_new_popup_widget_interceptor_;
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC)
   ShowPopupMenuInterceptor show_popup_menu_interceptor_;
 #endif
   base::RunLoop run_loop_;

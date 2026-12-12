@@ -8,26 +8,25 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/dom_distiller/core/url_constants.h"
 #include "components/dom_distiller/core/url_utils.h"
 #include "components/omnibox/browser/location_bar_model_delegate.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
+#include "components/omnibox/browser/vector_icons.h"  // nogncheck
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/omnibox/common/omnibox_focus_state.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/strings/grit/components_strings.h"
+#include "components/vector_icons/vector_icons.h"  // nogncheck
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/favicon_size.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/paint_vector_icon.h"
 #include "url/gurl.h"
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-#include "components/omnibox/browser/vector_icons.h"  // nogncheck
-#include "components/vector_icons/vector_icons.h"     // nogncheck
-#endif
 
 using metrics::OmniboxEventProto;
 using testing::_;
@@ -47,12 +46,6 @@ class TestLocationBarModelDelegate : public LocationBarModelDelegate {
   }
   void SetVisibleSecurityStateConnectionInfoUninitialized() {
     connection_info_initialized_ = false;
-  }
-  void SetIsContextualTasksPage(bool is_contextual_tasks_page) {
-    is_contextual_tasks_page_ = is_contextual_tasks_page;
-  }
-  void SetContextualTasksInnerFrameURL(const GURL& url) {
-    contextual_tasks_inner_frame_url_ = url;
   }
 
   // LocationBarModelDelegate:
@@ -95,22 +88,12 @@ class TestLocationBarModelDelegate : public LocationBarModelDelegate {
     return omnibox_client_.GetTemplateURLService();
   }
 
-  bool IsContextualTasksPage() const override {
-    return is_contextual_tasks_page_;
-  }
-
-  GURL GetContextualTasksInnerFrameURL() const override {
-    return contextual_tasks_inner_frame_url_;
-  }
-
  private:
   GURL url_;
   security_state::SecurityLevel security_level_ = security_state::NONE;
   TestOmniboxClient omnibox_client_;
   bool should_prevent_elision_ = false;
   bool connection_info_initialized_ = true;
-  bool is_contextual_tasks_page_ = false;
-  GURL contextual_tasks_inner_frame_url_;
 };
 
 class MockLocationBarModelDelegate
@@ -149,11 +132,7 @@ TEST_F(LocationBarModelImplTest, FormatsReaderModeUrls) {
   std::u16string originalFormattedFullUrl = model()->GetFormattedFullURL();
   // We expect that they don't start with "http://." We want the reader mode
   // URL shown to the user to be the same as this original URL.
-#if BUILDFLAG(IS_IOS)
-  EXPECT_EQ(u"example.com/TestSuffix", originalDisplayUrl);
-#else   // #!BUILDFLAG(IS_IOS)
   EXPECT_EQ(u"example.com/article.html/TestSuffix", originalDisplayUrl);
-#endif  // #defined (OS_IOS)
   EXPECT_EQ(u"www.example.com/article.html/TestSuffix",
             originalFormattedFullUrl);
 
@@ -181,19 +160,15 @@ TEST_F(LocationBarModelImplTest, FormatsReaderModeUrls) {
   // Invalid dom-distiller:// URLs should be shown, because they do not
   // correspond to any article.
   delegate()->SetURL(GURL(("chrome-distiller://abc/?url=invalid")));
-#if BUILDFLAG(IS_IOS)
-  EXPECT_EQ(u"chrome-distiller://abc/TestSuffix", model()->GetURLForDisplay());
-#else
   EXPECT_EQ(u"chrome-distiller://abc/?url=invalid/TestSuffix",
             model()->GetURLForDisplay());
-#endif
   EXPECT_EQ(u"chrome-distiller://abc/?url=invalid/TestSuffix",
             model()->GetFormattedFullURL());
 }
 
 // TODO(crbug.com/40651107): Fix flakes on linux_chromium_asan_rel_ng and
 // re-enable this test.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_PreventElisionWorks DISABLED_PreventElisionWorks
 #else
 #define MAYBE_PreventElisionWorks PreventElisionWorks
@@ -211,7 +186,6 @@ TEST_F(LocationBarModelImplTest, MAYBE_PreventElisionWorks) {
             model()->GetURLForDisplay());
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 // Tests GetVectorIcon returns the correct security indicator icon.
 TEST_F(LocationBarModelImplTest, GetVectorIcon) {
   delegate()->SetSecurityLevel(security_state::SecurityLevel::WARNING);
@@ -227,18 +201,18 @@ TEST_F(LocationBarModelImplTest, GetVectorIcon) {
 
   EXPECT_EQ(icon.bitmap(), expected_icon.bitmap());
 }
-#endif  // !BUILDFLAG(IS_IOS)
 
-#if BUILDFLAG(IS_IOS)
+// Tests that the DANGEROUS security level, which comes from a major
+// certificate error or active mixed content, shows the "Not secure" text.
+TEST_F(LocationBarModelImplTest, DangerousLevelShowsNotSecureText) {
+  delegate()->SetSecurityLevel(security_state::SecurityLevel::DANGEROUS);
 
-// Test that blob:http://example.test/foobar is displayed as "example.test" on
-// iOS.
-TEST_F(LocationBarModelImplTest, BlobDisplayURLIOS) {
-  delegate()->SetURL(GURL("blob:http://example.test/foo"));
-  EXPECT_EQ(u"example.test/TestSuffix", model()->GetURLForDisplay());
+  const std::u16string not_secure_text =
+      l10n_util::GetStringUTF16(IDS_NOT_SECURE_VERBOSE_STATE);
+  ASSERT_FALSE(not_secure_text.empty());
+  EXPECT_EQ(not_secure_text, model()->GetSecureDisplayText());
+  EXPECT_EQ(not_secure_text, model()->GetSecureAccessibilityText());
 }
-
-#endif  // BUILDFLAG(IS_IOS)
 
 // Test that the expected page classification is returned.
 TEST_F(LocationBarModelImplTest, GetPageClassification) {
@@ -309,55 +283,6 @@ TEST_F(LocationBarModelImplTest, GetPageClassification) {
   EXPECT_EQ(OmniboxEventProto::OTHER, model.GetPageClassification());
   EXPECT_EQ(OmniboxEventProto::OTHER_ZPS_PREFETCH, model.GetPageClassification(
                                                        /*is_prefetch=*/true));
-}
-
-class LocationBarModelImplContextualTasksUrlTest
-    : public LocationBarModelImplTest {
- public:
-  void SetUp() override {
-    LocationBarModelImplTest::SetUp();
-    delegate()->SetIsContextualTasksPage(true);
-    delegate()->SetContextualTasksInnerFrameURL(
-        GURL("https://www.google.com/search?q=hello+world"));
-  }
-};
-
-TEST_F(LocationBarModelImplContextualTasksUrlTest, DefaultDisplayUrl) {
-  feature_list()->InitAndEnableFeature(contextual_tasks::kContextualTasks);
-  EXPECT_EQ(u"chrome://google.com/search?q=hello+world",
-            model()->GetURLForDisplay());
-}
-
-TEST_F(LocationBarModelImplContextualTasksUrlTest, CustomScheme) {
-  feature_list()->InitAndEnableFeatureWithParameters(
-      contextual_tasks::kContextualTasks,
-      {{"ContextualTasksDisplayUrlScheme", "test"}});
-  EXPECT_EQ(u"test://google.com/search?q=hello+world",
-            model()->GetURLForDisplay());
-}
-
-TEST_F(LocationBarModelImplContextualTasksUrlTest, CustomHost) {
-  feature_list()->InitAndEnableFeatureWithParameters(
-      contextual_tasks::kContextualTasks,
-      {{"ContextualTasksDisplayUrlHost", "test"}});
-  EXPECT_EQ(u"chrome://test/search?q=hello+world", model()->GetURLForDisplay());
-}
-
-TEST_F(LocationBarModelImplContextualTasksUrlTest, CustomPath) {
-  feature_list()->InitAndEnableFeatureWithParameters(
-      contextual_tasks::kContextualTasks,
-      {{"ContextualTasksDisplayUrlPath", "/test"}});
-  EXPECT_EQ(u"chrome://google.com/test?q=hello+world",
-            model()->GetURLForDisplay());
-}
-
-TEST_F(LocationBarModelImplContextualTasksUrlTest, CustomSchemeHostPath) {
-  feature_list()->InitAndEnableFeatureWithParameters(
-      contextual_tasks::kContextualTasks,
-      {{"ContextualTasksDisplayUrlScheme", "test"},
-       {"ContextualTasksDisplayUrlHost", "foo"},
-       {"ContextualTasksDisplayUrlPath", "/bar"}});
-  EXPECT_EQ(u"test://foo/bar?q=hello+world", model()->GetURLForDisplay());
 }
 
 }  // namespace

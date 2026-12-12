@@ -115,11 +115,7 @@ class DOMStorageBrowserTest : public base::test::WithFeatureOverride,
   // TODO(crbug.com/488731425): Re-enable the SQLite arm once the sandboxed
   // DomStorage SQLite backend runs on Fuchsia.
   bool IsSqliteBackendOnFuchsia() const {
-#if BUILDFLAG(IS_FUCHSIA)
-    return GetParam();
-#else
     return false;
-#endif
   }
 
   // Stores a >1 KB incompressible value in the current page's `storage_type`
@@ -180,23 +176,13 @@ IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, SanityCheck) {
   SimpleTest(GetTestUrl("dom_storage", "sanity_check.html"), kNotIncognito);
 }
 
-// TODO(crbug.com/488417166): Fix flakiness on android-x86-rel and re-enable.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_SanityCheckIncognito DISABLED_SanityCheckIncognito
-#else
 #define MAYBE_SanityCheckIncognito SanityCheckIncognito
-#endif
 IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, MAYBE_SanityCheckIncognito) {
   SimpleTest(GetTestUrl("dom_storage", "sanity_check.html"), kIncognito);
 }
 
-// http://crbug.com/654704 PRE_ tests aren't supported on Android.
 // TODO(crbug.com/40885339): Re-enable this test for fuchsia.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
-#define MAYBE_DataPersists DISABLED_DataPersists
-#else
 #define MAYBE_DataPersists DataPersists
-#endif
 IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, PRE_DataPersists) {
   SimpleTest(GetTestUrl("dom_storage", "store_data.html"), kNotIncognito);
 
@@ -240,10 +226,6 @@ IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, LocalStorageOnDiskSize) {
   ExpectNonZeroOnDiskSize("LocalStorage.DatabaseOnDiskSizeKB");
 }
 
-// SessionStorage on Android uses BackingMode::kClearDiskStateOnOpen, which
-// destroys any pre-existing on-disk data on open. That makes the on-disk size
-// unobservable across a restart, so we skip these tests on Android.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, PRE_SessionStorageOnDiskSize) {
   if (IsSqliteBackendOnFuchsia()) {
     GTEST_SKIP() << "SQLite DomStorage backend unsupported on Fuchsia";
@@ -273,14 +255,8 @@ IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, SessionStorageOnDiskSize) {
   ASSERT_TRUE(ExecJs(shell()->web_contents(), "sessionStorage.length;"));
   ExpectNonZeroOnDiskSize("Storage.SessionStorage.DatabaseOnDiskSizeKB");
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// TODO(crbug/361107780): Fix flakiness on android-bfcache-rel and re-enable.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_DeletePhysicalStorageKey DISABLED_DeletePhysicalStorageKey
-#else
 #define MAYBE_DeletePhysicalStorageKey DeletePhysicalStorageKey
-#endif
 IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, MAYBE_DeletePhysicalStorageKey) {
   EXPECT_EQ(0U, GetUsage().size());
   SimpleTest(GetTestUrl("dom_storage", "store_data.html"), kNotIncognito);
@@ -290,9 +266,6 @@ IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, MAYBE_DeletePhysicalStorageKey) {
   EXPECT_EQ(0U, GetUsage().size());
 }
 
-// On Windows file://localhost/C:/src/chromium/src/content/test/data/title1.html
-// doesn't work.
-#if !BUILDFLAG(IS_WIN)
 // Regression test for https://crbug.com/776160.  The test verifies that there
 // is no disagreement between 1) site URL used for browser-side isolation
 // enforcement and 2) the origin requested by Blink.  Before this bug was fixed,
@@ -317,7 +290,6 @@ IN_PROC_BROWSER_TEST_P(DOMStorageBrowserTest, FileUrlWithHost) {
   )";
   EXPECT_EQ("bar", EvalJs(shell(), script));
 }
-#endif
 
 INSTANTIATE_TEST_SUITE_P(
     /*no prefix*/,

@@ -36,11 +36,9 @@ namespace content {
 
 namespace {
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA) && \
-    !BUILDFLAG(IS_MAC)
+#if !BUILDFLAG(IS_MAC)
 constexpr int kBFCacheTestTimeoutMs = 3000;
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) &&
-        // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_MAC)
+#endif  // !BUILDFLAG(IS_MAC)
 constexpr char kAttemptToObserveSymlinkHistogram[] =
     "Storage.FileSystemAccess.AttemptToObserveSymlinkOrJunction";
 
@@ -49,7 +47,6 @@ enum class TestFileSystemType {
   kLocal,
 };
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
 enum class CreateSymbolicLinkResult {
   // The symbolic link creation failed because the platform does not support it.
   // On Windows, that may be due to the lack of the required privilege.
@@ -62,53 +59,16 @@ enum class CreateSymbolicLinkResult {
   kSucceeded,
 };
 
-#if BUILDFLAG(IS_WIN)
-CreateSymbolicLinkResult CreateWinSymbolicLink(const base::FilePath& target,
-                                               const base::FilePath& symlink,
-                                               bool is_directory = false) {
-  // Creating symbolic links on Windows requires Administrator privileges.
-  // However, recent versions of Windows introduced the
-  // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE flag, which allows the
-  // creation of symbolic links by processes with lower privileges, provided
-  // that Developer Mode is enabled.
-  //
-  // On older versions of Windows where the
-  // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE flag does not exist, the OS
-  // will return the error code ERROR_INVALID_PARAMETER when attempting to
-  // create a symbolic link without sufficient privileges.
-  if (base::win::GetVersion() < base::win::Version::WIN10_RS3) {
-    return CreateSymbolicLinkResult::kUnsupported;
-  }
-
-  DWORD flags = is_directory ? SYMBOLIC_LINK_FLAG_DIRECTORY : 0;
-
-  if (!::CreateSymbolicLink(
-          symlink.value().c_str(), target.value().c_str(),
-          flags | SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE)) {
-    // SYMBOLIC_LINK_FLAG_ALLOW_UNPRIVILEGED_CREATE works only if Developer
-    // Mode is enabled.
-    if (::GetLastError() == ERROR_PRIVILEGE_NOT_HELD) {
-      return CreateSymbolicLinkResult::kUnsupported;
-    }
-    return CreateSymbolicLinkResult::kFailed;
-  }
-
-  return CreateSymbolicLinkResult::kSucceeded;
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 CreateSymbolicLinkResult CreateSymbolicLinkForTesting(
     const base::FilePath& target,
     const base::FilePath& symlink) {
   // base::ScopedAllowBlockingForTesting allow_blocking;
-#if BUILDFLAG(IS_WIN)
-  return CreateWinSymbolicLink(target, symlink);
-#elif BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(IS_POSIX)
   if (!base::CreateSymbolicLink(target, symlink)) {
     return CreateSymbolicLinkResult::kFailed;
   }
   return CreateSymbolicLinkResult::kSucceeded;
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_POSIX)
 }
 
 std::optional<base::FilePath> CreateSymlinkToBePicked(
@@ -143,8 +103,6 @@ std::optional<base::FilePath> CreateSymlinkToBePicked(
 
   return symlink_path;
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) &&
-        // !BUILDFLAG(IS_FUCHSIA)
 
 }  // namespace
 
@@ -235,11 +193,7 @@ std::optional<base::FilePath> CreateSymlinkToBePicked(
 class FileSystemAccessObserverBrowserTestBase : public ContentBrowserTest {
  public:
   void SetUp() override {
-#if BUILDFLAG(IS_WIN)
-    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
-    // Convert path to long format to avoid mixing long and 8.3 formats in test.
-    ASSERT_TRUE(temp_dir_.Set(base::MakeLongFilePath(temp_dir_.Take())));
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
     // Temporary files in Mac are created under /var/, which is a symlink that
     // resolves to /private/var/. Set `temp_dir_` directly to the resolved file
     // path, given that the expected FSEvents event paths are reported as
@@ -475,9 +429,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessObserveWithFlagBrowserTest,
   EXPECT_THAT(records, testing::IsEmpty());
 }
 
-// Local file system access - including the open*Picker() methods used here
-// - is not supported on Android or iOS. Fuchsia does not support symlinks.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
+// Fuchsia does not support symlinks.
 IN_PROC_BROWSER_TEST_F(FileSystemAccessObserveWithFlagBrowserTest,
                        SymlinkCannotBeObserved) {
   base::HistogramTester histogram_tester;
@@ -503,8 +455,6 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessObserveWithFlagBrowserTest,
   histogram_tester.ExpectUniqueSample(kAttemptToObserveSymlinkHistogram,
                                       /*sample=*/true, 1);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) &&
-        // !BUILDFLAG(IS_FUCHSIA)
 
 class FileSystemAccessObserveWithUnobserveFlagBrowserTest
     : public FileSystemAccessObserveWithFlagBrowserTest {
@@ -560,26 +510,6 @@ class FileSystemAccessObserverBrowserTest
 // `base::FilePatchWatcher` is not implemented on Fuchsia. See
 // https://crbug.com/851641. Instead, just check that attempting to observe
 // a handle does not crash.
-#if BUILDFLAG(IS_FUCHSIA)
-IN_PROC_BROWSER_TEST_F(FileSystemAccessObserveWithFlagBrowserTest,
-                       ObservingLocalFileIsNotSupportedOnFuchsia) {
-  base::FilePath file_path = CreateFileToBePicked();
-
-  const std::string script =
-      // clang-format off
-      "(async () => {"
-         CREATE_PROMISE_AND_RESOLVERS
-         START_OBSERVING_FILE(TestFileSystemType::kLocal)
-         WRITE_TO_FILE
-         SET_CHANGE_TIMEOUT
-      "})()";
-  // clang-format on
-  auto result = EvalJs(shell(), script);
-  EXPECT_TRUE(result.ExtractError().find("did not support") !=
-              std::string::npos)
-      << result;
-}
-#endif  // BUILDFLAG(IS_FUCHSIA)
 
 IN_PROC_BROWSER_TEST_P(FileSystemAccessObserverBrowserTest, CreateObserver) {
   EXPECT_TRUE(NavigateToURL(shell(), test_url_));
@@ -862,18 +792,18 @@ IN_PROC_BROWSER_TEST_P(FileSystemAccessObserverBrowserTest,
   // clang-format on
   auto records = EvalJs(shell(), script).TakeValue().TakeList();
   ASSERT_THAT(records, testing::Not(testing::IsEmpty()));
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-  // On Linux or ChromeOS, the change type can be "modified" if the swap file is
-  // 'renamed' to observed file's name. On other occasions, this can be a 2 step
-  // process where we see a deleted event on the CrSwap file and then an
-  // "appeared" event on the observed file.
+#if BUILDFLAG(IS_LINUX)
+  // On Linux, the change type can be "modified" if the swap file is 'renamed'
+  // to observed file's name. On other occasions, this can be a 2 step process
+  // where we see a deleted event on the CrSwap file and then an "appeared"
+  // event on the observed file.
   EXPECT_THAT(
       *records.front().GetDict().FindString("type"),
       testing::AnyOf(testing::StrEq("modified"), testing::StrEq("appeared")));
 #else
   EXPECT_THAT(*records.front().GetDict().FindString("type"),
               testing::StrEq("modified"));
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 }
 #endif  // !BUILDFLAG(IS_MAC)
 
@@ -1227,17 +1157,17 @@ IN_PROC_BROWSER_TEST_P(FileSystemAccessObserverBrowserTest,
   auto records = EvalJs(shell(), script).TakeValue().TakeList();
   EXPECT_THAT(records, testing::SizeIs(1));
   auto& record_dict = records.front().GetDict();
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-  // On Linux or ChromeOS, the change type can be "modified" if the swap file is
-  // 'renamed' to the target file's name. On other occasions, this can be a 2
-  // step process where we see a deleted event on the CrSwap file and then an
-  // "appeared" event on the target file.
+#if BUILDFLAG(IS_LINUX)
+  // On Linux, the change type can be "modified" if the swap file is 'renamed'
+  // to the target file's name. On other occasions, this can be a 2 step process
+  // where we see a deleted event on the CrSwap file and then an "appeared"
+  // event on the target file.
   EXPECT_THAT(
       *record_dict.FindString("type"),
       testing::AnyOf(testing::StrEq("modified"), testing::StrEq("appeared")));
 #else
   EXPECT_THAT(*record_dict.FindString("type"), testing::StrEq("modified"));
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
   EXPECT_THAT(*record_dict.FindList("relativePathComponents"),
               testing::ElementsAre("file.txt"));
 }
@@ -1246,22 +1176,10 @@ IN_PROC_BROWSER_TEST_P(FileSystemAccessObserverBrowserTest,
 INSTANTIATE_TEST_SUITE_P(
     /* no prefix */,
     FileSystemAccessObserverBrowserTest,
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-    // Local file system access - including the open*Picker() methods used here
-    // - is not supported on Android or iOS. See https://crbug.com/1011535.
-    // Meanwhile, `base::FilePatchWatcher` is not implemented on Fuchsia. See
-    // https://crbug.com/851641.
-    testing::Values(TestFileSystemType::kBucket)
-#else
-    testing::Values(TestFileSystemType::kBucket, TestFileSystemType::kLocal)
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA)
-);
+    testing::Values(TestFileSystemType::kBucket, TestFileSystemType::kLocal));
 
-// Local file system access - including the open*Picker() methods used here
-// - is not supported on Android or iOS. See https://crbug.com/1011535.
-// Meanwhile, `FilePathWatcher` is not implemented on Fuchsia. See
+// `FilePathWatcher` is not implemented on Fuchsia. See
 // https://crbug.com/851641.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
 class FileSystemAccessObserverWithBFCacheBrowserTest
     : public FileSystemAccessObserverBrowserTestBase {
  public:
@@ -1471,8 +1389,6 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessObserverWithBFCacheBrowserTest,
   auto records = EvalJs(shell(), script).TakeValue().TakeList();
   ASSERT_THAT(records, testing::IsEmpty());
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) &&
-        // !BUILDFLAG(IS_FUCHSIA)
 
 using HandleType = FileSystemAccessPermissionContext::HandleType;
 

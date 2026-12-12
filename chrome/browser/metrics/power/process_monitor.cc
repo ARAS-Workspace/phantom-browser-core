@@ -41,10 +41,6 @@
 #include "extensions/common/manifest_handlers/background_info.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "sandbox/policy/mojom/sandbox.mojom-shared.h"
-#endif
-
 using content::BrowserThread;
 
 namespace {
@@ -67,8 +63,7 @@ class ProcessMetricsDelegateImpl : public ProcessMetricsDelegate {
     return process_metrics_->GetPlatformIndependentCPUUsage();
   }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_AIX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_AIX)
   int GetIdleWakeupsPerSecond() override {
     return process_metrics_->GetIdleWakeupsPerSecond();
   }
@@ -104,8 +99,7 @@ ProcessMonitor::Metrics SampleMetrics(ProcessMetricsDelegate& process_metrics) {
   metrics.cpu_usage = base::OptionalFromExpected(
       process_metrics.GetPlatformIndependentCPUUsage());
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_AIX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_AIX)
   metrics.idle_wakeups = process_metrics.GetIdleWakeupsPerSecond();
 #endif
 #if BUILDFLAG(IS_MAC)
@@ -122,8 +116,7 @@ void ScaleMetrics(ProcessMonitor::Metrics* metrics, double factor) {
     metrics->cpu_usage.value() *= factor;
   }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_AIX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_AIX)
   metrics->idle_wakeups *= factor;
 #endif
 
@@ -206,8 +199,7 @@ ProcessMonitor::Metrics& operator+=(ProcessMonitor::Metrics& lhs,
     lhs.cpu_usage = lhs.cpu_usage.value_or(0.0) + rhs.cpu_usage.value_or(0.0);
   }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_AIX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_AIX)
   lhs.idle_wakeups += rhs.idle_wakeups;
 #endif
 
@@ -235,12 +227,6 @@ ProcessInfo::ProcessInfo(
   // meaningful data.
   SampleMetrics(*this->process_metrics);
 
-#if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_ARM64)
-  // Record the value of HasConstantRateTSC to get a feel of the proportion of
-  // users that don't record the average CPU usage histogram.
-  base::UmaHistogramBoolean("PerformanceMonitor.HasPreciseCPUUsage",
-                            base::time_internal::HasConstantRateTSC());
-#endif
 }
 ProcessInfo::~ProcessInfo() = default;
 
@@ -415,14 +401,6 @@ void ProcessMonitor::RenderProcessHostDestroyed(
 void ProcessMonitor::BrowserChildProcessLaunchedAndConnected(
     const content::ChildProcessData& data) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-#if BUILDFLAG(IS_WIN)
-  // Cannot gather process metrics for elevated process as browser has no
-  // access to them.
-  if (data.sandbox_type.value() ==
-      sandbox::mojom::Sandbox::kNoSandboxAndElevatedPrivileges) {
-    return;
-  }
-#endif
 
   ProcessInfo::Key key =
       GetMonitoredProcessInfoKeyForNonRendererChildProcess(data);
@@ -467,14 +445,6 @@ void ProcessMonitor::OnBrowserChildProcessExited(
     const content::ChildProcessData& data,
     const content::ChildProcessTerminationInfo& info) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-#if BUILDFLAG(IS_WIN)
-  // Cannot gather process metrics for elevated process as browser has no
-  // access to them.
-  if (data.sandbox_type.value() ==
-      sandbox::mojom::Sandbox::kNoSandboxAndElevatedPrivileges) {
-    return;
-  }
-#endif
   auto it = browser_child_process_infos_.find(data.id);
   if (it == browser_child_process_infos_.end()) {
     // It is possible to receive this notification without a launch-and-connect

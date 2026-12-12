@@ -33,9 +33,7 @@
 #include "chrome/browser/download/download_stats.h"
 #include "chrome/browser/download/download_target_determiner.h"
 #include "chrome/browser/download/download_ui_model.h"
-#include "chrome/browser/download/download_ui_safe_browsing_util.h"
 #include "chrome/browser/download/offline_item_utils.h"
-#include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/grit/generated_resources.h"
@@ -43,10 +41,6 @@
 #include "components/download/public/common/download_interrupt_reasons.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_item_rename_handler.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/browser/web_ui/safe_browsing_ui.h"
-#include "components/safe_browsing/content/common/proto/download_file_types.pb.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -59,45 +53,16 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "ui/views/vector_icons.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/browser/extension_util.h"
 #endif
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager_factory.h"
-#endif
 
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-#include "chrome/browser/safe_browsing/download_protection/download_feedback_service.h"
-#include "chrome/browser/enterprise/connectors/connectors_manager.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/safe_browsing/download_protection/deep_scanning_request.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
-#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
-#include "components/safe_browsing/content/common/file_type_policies.h"
-#endif
-
-using DangerUiPattern = DownloadUIModel::DangerUiPattern;
 using download::DownloadItem;
 using InsecureDownloadStatus = download::DownloadItem::InsecureDownloadStatus;
-using safe_browsing::DownloadFileType;
-using TailoredVerdict = safe_browsing::ClientDownloadResponse::TailoredVerdict;
-using TailoredWarningType = DownloadUIModel::TailoredWarningType;
 
 namespace {
 
@@ -127,16 +92,8 @@ class DownloadItemModelData : public base::SupportsUserData::Data {
   // for the file type.
   std::optional<bool> should_prefer_opening_in_browser_;
 
-  // Danger level of the file determined based on the file type and whether
-  // there was a user action associated with the download.
-  DownloadFileType::DangerLevel danger_level_ = DownloadFileType::NOT_DANGEROUS;
-
   // Whether the download is currently being revived.
   bool is_being_revived_ = false;
-
-  // Whether the safe browsing download warning was shown (and recorded) earlier
-  // on the UI.
-  bool was_ui_warning_shown_ = false;
 
   // Tracks when an ephemeral warning was first displayed on the UI. Does not
   // persist on restart, though ephemeral warning downloads are canceled by
@@ -179,20 +136,7 @@ DownloadItemModelData* DownloadItemModelData::GetOrCreate(
 DownloadItemModelData::DownloadItemModelData() = default;
 
 // This is for sending download reports from the download bubble UI on
-// desktop, so it is not needed on Android.
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) && !BUILDFLAG(IS_ANDROID)
-void MaybeSendDownloadReport(bool did_proceed,
-                             download::DownloadItem* download) {
-  if (safe_browsing::SafeBrowsingService* sb_service =
-          g_browser_process->safe_browsing_service()) {
-    sb_service->SendDownloadReport(
-        download,
-        safe_browsing::ClientSafeBrowsingReportRequest::
-            DANGEROUS_DOWNLOAD_WARNING,
-        did_proceed, /*show_download_in_folder=*/std::nullopt);
-  }
-}
-#endif
+// desktop.
 
 }  // namespace
 
@@ -323,56 +267,6 @@ int DownloadItemModel::PercentComplete() const {
   return download_->PercentComplete();
 }
 
-bool DownloadItemModel::IsDangerous() const {
-  return download_->IsDangerous();
-}
-
-bool DownloadItemModel::MightBeMalicious() const {
-  return IsDangerous() && (download_->GetDangerType() !=
-                           download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE);
-}
-
-// If you change this definition of malicious, also update
-// DownloadManagerImpl::BlockingShutdownCount.
-bool DownloadItemModel::IsMalicious() const {
-  if (!MightBeMalicious())
-    return false;
-  switch (download_->GetDangerType()) {
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST:
-    case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_OPENED_DANGEROUS:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE:
-      return true;
-
-    case download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS:
-    case download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_USER_VALIDATED:
-    case download::DOWNLOAD_DANGER_TYPE_ALLOWLISTED_BY_POLICY:
-    case download::DOWNLOAD_DANGER_TYPE_MAX:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
-      // We shouldn't get any of these due to the MightBeMalicious() test above.
-      NOTREACHED();
-    case download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_ASYNC_LOCAL_PASSWORD_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_PASSWORD_PROTECTED:
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_TOO_LARGE:
-    case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING:
-    case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_BLOCK:
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_SAFE:
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_FAILED:
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_SCAN_FAILED:
-    case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_GDRIVE:
-    case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_ONEDRIVE:
-      return false;
-  }
-  NOTREACHED();
-}
-
 bool DownloadItemModel::IsInsecure() const {
   return download_->IsInsecure();
 }
@@ -425,16 +319,6 @@ void DownloadItemModel::SetActionedOn(bool actioned_on) {
   data->actioned_on_ = actioned_on;
 }
 
-bool DownloadItemModel::WasUIWarningShown() const {
-  const DownloadItemModelData* data = DownloadItemModelData::Get(download_);
-  return data && data->was_ui_warning_shown_;
-}
-
-void DownloadItemModel::SetWasUIWarningShown(bool was_ui_warning_shown) {
-  DownloadItemModelData* data = DownloadItemModelData::GetOrCreate(download_);
-  data->was_ui_warning_shown_ = was_ui_warning_shown;
-}
-
 std::optional<base::Time> DownloadItemModel::GetEphemeralWarningUiShownTime()
     const {
   const DownloadItemModelData* data = DownloadItemModelData::Get(download_);
@@ -451,7 +335,6 @@ void DownloadItemModel::SetEphemeralWarningUiShownTime(
 bool DownloadItemModel::ShouldPreferOpeningInBrowser() {
   const DownloadItemModelData* data =
       DownloadItemModelData::GetOrCreate(download_);
-#if !BUILDFLAG(IS_ANDROID)
   if (!data->should_prefer_opening_in_browser_) {
     base::FilePath path = GetTargetFilePath();
     std::string mime_type = GetMimeType();
@@ -459,24 +342,12 @@ bool DownloadItemModel::ShouldPreferOpeningInBrowser() {
         path, DownloadTargetDeterminer::DetermineIfHandledSafelyHelper(
                   download_, path, mime_type));
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
   return data->should_prefer_opening_in_browser_.value_or(false);
 }
 
 void DownloadItemModel::SetShouldPreferOpeningInBrowser(bool preference) {
   DownloadItemModelData* data = DownloadItemModelData::GetOrCreate(download_);
   data->should_prefer_opening_in_browser_ = preference;
-}
-
-DownloadFileType::DangerLevel DownloadItemModel::GetDangerLevel() const {
-  const DownloadItemModelData* data = DownloadItemModelData::Get(download_);
-  return data ? data->danger_level_ : DownloadFileType::NOT_DANGEROUS;
-}
-
-void DownloadItemModel::SetDangerLevel(
-    DownloadFileType::DangerLevel danger_level) {
-  DownloadItemModelData* data = DownloadItemModelData::GetOrCreate(download_);
-  data->danger_level_ = danger_level;
 }
 
 download::DownloadItem::InsecureDownloadStatus
@@ -633,33 +504,6 @@ void DownloadItemModel::OpenUsingPlatformHandler() {
                      download_->GetMimeType());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-std::optional<DownloadCommands::Command>
-DownloadItemModel::MaybeGetMediaAppAction() const {
-  std::string mime_type = GetMimeType();
-
-  if (mime_type == "application/pdf") {
-    return DownloadCommands::EDIT_WITH_MEDIA_APP;
-  }
-
-  if (base::StartsWith(mime_type, "audio/", base::CompareCase::SENSITIVE) ||
-      base::StartsWith(mime_type, "video/", base::CompareCase::SENSITIVE)) {
-    return DownloadCommands::OPEN_WITH_MEDIA_APP;
-  }
-
-  return std::nullopt;
-}
-
-void DownloadItemModel::OpenUsingMediaApp() {
-  ash::SystemAppLaunchParams params;
-  params.launch_paths.push_back(GetFullPath());
-  ash::LaunchSystemWebAppAsync(profile(), ash::SystemWebAppType::MEDIA, params);
-
-  RecordDownloadOpen(DOWNLOAD_OPEN_METHOD_MEDIA_APP, GetMimeType());
-}
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 bool DownloadItemModel::IsCommandEnabled(
     const DownloadCommands* download_commands,
     DownloadCommands::Command command) const {
@@ -675,26 +519,15 @@ bool DownloadItemModel::IsCommandEnabled(
       // filename. Don't base an "Always open" decision based on it. Also
       // exclude extensions.
       return download_->CanOpenDownload() &&
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-             safe_browsing::FileTypePolicies::GetInstance()
-                 ->IsAllowedToOpenAutomatically(
-                     download_->GetTargetFilePath()) &&
-#endif
+             DownloadPrefs::IsAllowedToOpenAutomatically(
+                 download_->GetTargetFilePath()) &&
              !IsExtensionDownload();
     case DownloadCommands::PAUSE:
       return !download_->IsSavePackageDownload() &&
              DownloadUIModel::IsCommandEnabled(download_commands, command);
     case DownloadCommands::OPEN_WITH_MEDIA_APP:
     case DownloadCommands::EDIT_WITH_MEDIA_APP: {
-#if BUILDFLAG(IS_CHROMEOS)
-      std::optional<DownloadCommands::Command> media_app_command =
-          MaybeGetMediaAppAction();
-
-      return media_app_command == command && download_->CanOpenDownload() &&
-             !IsExtensionDownload();
-#else
       return false;
-#endif
     }
     case DownloadCommands::CANCEL:
     case DownloadCommands::RESUME:
@@ -724,8 +557,7 @@ bool DownloadItemModel::IsCommandChecked(
     case DownloadCommands::OPEN_WHEN_COMPLETE:
       return download_->GetOpenWhenComplete() || IsExtensionDownload();
     case DownloadCommands::ALWAYS_OPEN_TYPE:
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
       if (download_commands->CanOpenPdfInSystemViewer()) {
         DownloadPrefs* prefs = DownloadPrefs::FromBrowserContext(profile());
         return prefs->ShouldOpenPdfInSystemReader();
@@ -772,8 +604,7 @@ void DownloadItemModel::ExecuteCommand(DownloadCommands* download_commands,
       bool is_checked = IsCommandChecked(download_commands,
                                          DownloadCommands::ALWAYS_OPEN_TYPE);
       DownloadPrefs* prefs = DownloadPrefs::FromBrowserContext(profile());
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
       if (download_commands->CanOpenPdfInSystemViewer()) {
         prefs->SetShouldOpenPdfInSystemReader(!is_checked);
         SetShouldPreferOpeningInBrowser(is_checked);
@@ -788,66 +619,21 @@ void DownloadItemModel::ExecuteCommand(DownloadCommands* download_commands,
       break;
     }
     case DownloadCommands::BYPASS_DEEP_SCANNING_AND_OPEN:
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-      SetOpenWhenComplete(true);
-#endif
       [[fallthrough]];
     case DownloadCommands::BYPASS_DEEP_SCANNING:
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-      CompleteSafeBrowsingScan();
-      if (download_->GetDangerType() ==
-              download::DOWNLOAD_DANGER_TYPE_ASYNC_LOCAL_PASSWORD_SCANNING ||
-          download_->GetDangerType() ==
-              download::
-                  DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING) {
-        safe_browsing::LogLocalDecryptionEvent(
-            safe_browsing::DeepScanEvent::kPromptBypassed);
-      } else {
-        LogDeepScanEvent(download_,
-                         safe_browsing::DeepScanEvent::kPromptBypassed);
-      }
-#endif
       [[fallthrough]];
     case DownloadCommands::KEEP:
       if (IsInsecure()) {
         download_->ValidateInsecureDownload();
         break;
       }
-      if (GetDangerType() == download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING) {
-        break;
-      }
-      DCHECK(IsDangerous());
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-      MaybeSendDownloadReport(/*did_proceed=*/true, download_);
-#endif
-      download_->ValidateDangerousDownload();
       break;
     case DownloadCommands::DISCARD:
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-      MaybeSendDownloadReport(/*did_proceed=*/false, download_);
-      if (GetDangerType() == download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING) {
-        LogDeepScanEvent(download_, safe_browsing::DeepScanEvent::kScanDeleted);
-      }
-#endif
       DownloadUIModel::ExecuteCommand(download_commands, command);
       break;
-    case DownloadCommands::LEARN_MORE_SCANNING: {
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-      using safe_browsing::DownloadProtectionService;
-
-      safe_browsing::SafeBrowsingService* sb_service =
-          g_browser_process->safe_browsing_service();
-      DownloadProtectionService* protection_service =
-          (sb_service ? sb_service->download_protection_service() : nullptr);
-      if (protection_service)
-        protection_service->ShowDetailsForDownload(
-            download_, download_commands->GetBrowser());
-      break;
-#else
+    case DownloadCommands::LEARN_MORE_SCANNING:
       // Should only be getting invoked if we are using safe browsing.
       NOTREACHED();
-#endif
-    }
     case DownloadCommands::PLATFORM_OPEN:
     case DownloadCommands::CANCEL:
     case DownloadCommands::LEARN_MORE_INTERRUPTED:
@@ -864,126 +650,12 @@ void DownloadItemModel::ExecuteCommand(DownloadCommands* download_commands,
       DownloadUIModel::ExecuteCommand(download_commands, command);
       break;
     case DownloadCommands::DEEP_SCAN: {
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION) && !BUILDFLAG(IS_ANDROID)
-      // Deep scanning is not supported on Android.
-      safe_browsing::DownloadProtectionService::UploadForConsumerDeepScanning(
-          download_,
-          DownloadItemWarningData::DeepScanTrigger::TRIGGER_CONSUMER_PROMPT,
-          /*password=*/std::nullopt);
-#endif
       break;
     }
     case DownloadCommands::CANCEL_DEEP_SCAN: {
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-      DownloadCoreService* download_core_service =
-          DownloadCoreServiceFactory::GetForBrowserContext(
-              content::DownloadItemUtils::GetBrowserContext(download_));
-      DCHECK(download_core_service);
-      ChromeDownloadManagerDelegate* delegate =
-          download_core_service->GetDownloadManagerDelegate();
-      DCHECK(delegate);
-      LogDeepScanEvent(download_, safe_browsing::DeepScanEvent::kScanCanceled);
-      delegate->CheckClientDownloadDone(
-          download_->GetId(),
-          safe_browsing::DownloadCheckResult::PROMPT_FOR_SCANNING);
-#endif
       break;
     }
   }
-}
-
-TailoredWarningType DownloadItemModel::GetTailoredWarningType() const {
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  download::DownloadDangerType danger_type = GetDangerType();
-  TailoredVerdict tailored_verdict = safe_browsing::DownloadProtectionService::
-      GetDownloadProtectionTailoredVerdict(download_);
-  if (danger_type == download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT &&
-      tailored_verdict.tailored_verdict_type() ==
-          TailoredVerdict::SUSPICIOUS_ARCHIVE) {
-    return TailoredWarningType::kSuspiciousArchive;
-  }
-
-  if (danger_type ==
-          download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE &&
-      tailored_verdict.tailored_verdict_type() ==
-          TailoredVerdict::COOKIE_THEFT) {
-    return TailoredWarningType::kCookieTheft;
-  }
-#endif
-
-  return TailoredWarningType::kNoTailoredWarning;
-}
-
-DangerUiPattern DownloadItemModel::GetDangerUiPattern() const {
-  // Keep logic here in sync with DownloadBubbleRowViewInfo and
-  // IconAndColor code in download_bubble_info_utils.cc, and
-  // chrome://downloads WebUI frontend code.
-  DownloadItem::DownloadState state = GetState();
-
-  // Error conditions, including cancellations, have a "download off" icon or
-  // some combination of "info" icon and red or gray.
-  if (state == DownloadItem::CANCELLED || state == DownloadItem::INTERRUPTED) {
-    return DangerUiPattern::kOther;
-  } else if (state == DownloadItem::MAX_DOWNLOAD_STATE) {
-    NOTREACHED();
-  }
-
-  switch (GetInsecureDownloadStatus()) {
-    case DownloadItem::InsecureDownloadStatus::BLOCK:
-    case DownloadItem::InsecureDownloadStatus::WARN:
-      return DangerUiPattern::kSuspicious;
-    case DownloadItem::InsecureDownloadStatus::UNKNOWN:
-    case DownloadItem::InsecureDownloadStatus::SAFE:
-    case DownloadItem::InsecureDownloadStatus::VALIDATED:
-    case DownloadItem::InsecureDownloadStatus::SILENT_BLOCK:
-      break;
-  }
-
-  switch (GetTailoredWarningType()) {
-    case TailoredWarningType::kCookieTheft:
-      return DangerUiPattern::kDangerous;
-    case TailoredWarningType::kSuspiciousArchive:
-      return DangerUiPattern::kSuspicious;
-    case TailoredWarningType::kNoTailoredWarning:
-      break;
-  }
-
-  switch (GetDangerType()) {
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL:
-    case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
-      return DangerUiPattern::kDangerous;
-    case download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_ASYNC_LOCAL_PASSWORD_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_FAILED:
-      return DangerUiPattern::kSuspicious;
-    case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_GDRIVE:
-    case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_ONEDRIVE:
-    case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING:
-    case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_BLOCK:
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_PASSWORD_PROTECTED:
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_TOO_LARGE:
-      return DangerUiPattern::kOther;
-    // TODO(crbug.com/329254526): The following two may be wrong.
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_OPENED_DANGEROUS:
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_SCAN_FAILED:
-    case download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS:
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_SAFE:
-    case download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_USER_VALIDATED:
-    case download::DOWNLOAD_DANGER_TYPE_ALLOWLISTED_BY_POLICY:
-      break;
-    case download::DOWNLOAD_DANGER_TYPE_MAX:
-      NOTREACHED();
-  }
-
-  return DangerUiPattern::kNormal;
 }
 
 bool DownloadItemModel::ShouldShowInUi() const {
@@ -1034,13 +706,8 @@ bool DownloadItemModel::ShouldShowInBubble() const {
 
   return DownloadUIModel::ShouldShowInBubble();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool DownloadItemModel::IsEphemeralWarning() const {
-  // On Android, insecure downloads display a InsecureDownloadDialog prior to
-  // the download and do not display any warning in the UI, so there is no
-  // associated warning message to hide/cancel.
-#if !BUILDFLAG(IS_ANDROID)
   switch (GetInsecureDownloadStatus()) {
     case download::DownloadItem::InsecureDownloadStatus::BLOCK:
     case download::DownloadItem::InsecureDownloadStatus::WARN:
@@ -1051,18 +718,10 @@ bool DownloadItemModel::IsEphemeralWarning() const {
     case download::DownloadItem::InsecureDownloadStatus::SILENT_BLOCK:
       break;
   }
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-  // When MaliciousApkDownloadCheck is enabled, only downloads blocked by Safe
-  // Browsing for dangerous content should be subject to ephemeral warnings
-  // and scheduled cancellation.
-  if (ShouldShowSafeBrowsingAndroidDownloadWarnings()) {
-    return GetDangerType() == download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT;
-  }
-#endif
 
   switch (GetDangerType()) {
+    case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING:
+      return true;
     case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
     case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
     case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST:
@@ -1070,11 +729,9 @@ bool DownloadItemModel::IsEphemeralWarning() const {
     case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
     case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL:
     case download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING:
     case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_FAILED:
     case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING:
     case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING:
-      return true;
     case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_GDRIVE:
     case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_ONEDRIVE:
     case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_OPENED_DANGEROUS:
@@ -1112,54 +769,8 @@ bool DownloadItemModel::IsExtensionDownload() const {
 #endif
 }
 
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-void DownloadItemModel::CompleteSafeBrowsingScan() {
-  if (download_->IsSavePackageDownload()) {
-    download_->OnAsyncScanningCompleted(
-        download::DOWNLOAD_DANGER_TYPE_USER_VALIDATED);
-    enterprise_connectors::RunSavePackageScanningCallback(download_, true);
-  } else {
-    ChromeDownloadManagerDelegate::SafeBrowsingState* state =
-        static_cast<ChromeDownloadManagerDelegate::SafeBrowsingState*>(
-            download_->GetUserData(
-                &ChromeDownloadManagerDelegate::SafeBrowsingState::
-                    kSafeBrowsingUserDataKey));
-    state->CompleteDownload();
-  }
-}
-
-void DownloadItemModel::ReviewScanningVerdict(
-    content::WebContents* web_contents) {
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  auto command_callback =
-      [](std::unique_ptr<DownloadItemModel> model,
-         std::unique_ptr<DownloadCommands> download_commands,
-         DownloadCommands::Command command) {
-        model->ExecuteCommand(download_commands.get(), command);
-      };
-  enterprise_connectors::ShowDownloadReviewDialog(
-      GetFileNameToReportUser().LossyDisplayName(), profile(), download_,
-      web_contents,
-      base::BindOnce(
-          command_callback, std::make_unique<DownloadItemModel>(download_),
-          std::make_unique<DownloadCommands>(DownloadUIModel::GetWeakPtr()),
-          DownloadCommands::KEEP),
-      base::BindOnce(
-          command_callback, std::make_unique<DownloadItemModel>(download_),
-          std::make_unique<DownloadCommands>(DownloadUIModel::GetWeakPtr()),
-          DownloadCommands::DISCARD));
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-}
-#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-
 bool DownloadItemModel::ShouldShowDropdown() const {
-  // We don't show the dropdown for dangerous file types or for files
-  // blocked by enterprise policy.
-  if (IsDangerous() && GetState() != DownloadItem::CANCELLED &&
-      !MightBeMalicious()) {
-    return false;
-  }
-
+  // We don't show the dropdown for files blocked by enterprise policy.
   if (GetDangerType() ==
           download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_BLOCK ||
       GetDangerType() ==
@@ -1193,15 +804,11 @@ void DownloadItemModel::DetermineAndSetShouldPreferOpeningInBrowser(
     return;
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   if (download_->GetOriginalMimeType() == "application/x-x509-user-cert") {
     SetShouldPreferOpeningInBrowser(true);
     return;
   }
 #endif
   SetShouldPreferOpeningInBrowser(false);
-}
-
-bool DownloadItemModel::IsTopLevelEncryptedArchive() const {
-  return DownloadItemWarningData::IsTopLevelEncryptedArchive(download_);
 }

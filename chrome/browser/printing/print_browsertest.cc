@@ -102,12 +102,6 @@
 #include "chrome/services/printing/public/mojom/print_backend_service.mojom.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "printing/printing_utils.h"
-#include "sandbox/policy/features.h"
-#include "sandbox/policy/switches.h"
-#endif
-
 namespace printing {
 
 using testing::_;
@@ -535,15 +529,6 @@ void PrintBrowserTest::SetPrinterNameForSubsequentContexts(
       printer_name);
 }
 
-#if BUILDFLAG(IS_WIN)
-void PrintBrowserTest::SetPrinterLanguageTypeForSubsequentContexts(
-    mojom::PrinterLanguageType printer_language_type) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  test_printing_context_factory_.SetPrinterLanguageTypeForSubsequentContexts(
-      printer_language_type);
-}
-#endif
-
 void PrintBrowserTest::SetUserSettingsPageRangesForSubsequentContext(
     const PageRanges& page_ranges) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
@@ -601,9 +586,6 @@ PrintBrowserTest::PrintAndWaitUntilPreviewIsReadyAndMaybeLoaded(
   switch (params.invoke_method) {
     case InvokePrintMethod::kStartPrint:
       StartPrint(web_contents,
-#if BUILDFLAG(IS_CHROMEOS)
-                 /*print_renderer=*/mojo::NullAssociatedRemote(),
-#endif
                  /*print_preview_disabled=*/false, params.print_only_selection);
       break;
     case InvokePrintMethod::kWindowDotPrint:
@@ -1379,151 +1361,6 @@ IN_PROC_BROWSER_TEST_F(PrintBrowserTest, RegularPrinting) {
   EXPECT_EQ(content::AreAllSitesIsolatedForTesting(), IsOopifEnabled());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Test that if user allows printing after being shown a warning due to DLP
-// restrictions, the print preview is rendered.
-IN_PROC_BROWSER_TEST_F(PrintBrowserTest, DLPWarnAllowed) {
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(web_contents);
-  // Set up the print view manager and DLP restrictions.
-  TestPrintViewManagerForDLP* print_view_manager =
-      TestPrintViewManagerForDLP::CreateForWebContents(
-          web_contents,
-          TestPrintViewManagerForDLP::RestrictionLevel::kWarnAllow);
-
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kUnknown);
-  test::StartPrint(browser()->tab_strip_model()->GetActiveWebContents());
-  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kAllowed);
-}
-
-// Test that if user cancels printing after being shown a warning due to DLP
-// restrictions, the print preview is not rendered.
-IN_PROC_BROWSER_TEST_F(PrintBrowserTest, DLPWarnCanceled) {
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(web_contents);
-  // Set up the print view manager and DLP restrictions.
-  TestPrintViewManagerForDLP* print_view_manager =
-      TestPrintViewManagerForDLP::CreateForWebContents(
-          web_contents,
-          TestPrintViewManagerForDLP::RestrictionLevel::kWarnCancel);
-
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kUnknown);
-  test::StartPrint(browser()->tab_strip_model()->GetActiveWebContents());
-  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kDisallowed);
-}
-
-// Test that if printing is blocked due to DLP restrictions, the print preview
-// is not rendered.
-IN_PROC_BROWSER_TEST_F(PrintBrowserTest, DLPBlocked) {
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(web_contents);
-  // Set up the print view manager and DLP restrictions.
-  TestPrintViewManagerForDLP* print_view_manager =
-      TestPrintViewManagerForDLP::CreateForWebContents(
-          web_contents, TestPrintViewManagerForDLP::RestrictionLevel::kBlock);
-
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kUnknown);
-  test::StartPrint(browser()->tab_strip_model()->GetActiveWebContents());
-  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kDisallowed);
-}
-
-// Test that if user allows printing after being shown a warning due to DLP
-// restrictions, the print preview is rendered when initiated by window.print().
-IN_PROC_BROWSER_TEST_F(PrintBrowserTest, DLPWarnAllowedWithWindowDotPrint) {
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(web_contents);
-
-  // Set up the print view manager and DLP restrictions.
-  TestPrintViewManagerForDLP* print_view_manager =
-      TestPrintViewManagerForDLP::CreateForWebContents(
-          web_contents,
-          TestPrintViewManagerForDLP::RestrictionLevel::kWarnAllow);
-
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kUnknown);
-  content::ExecuteScriptAsync(web_contents->GetPrimaryMainFrame(),
-                              "window.print();");
-  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kAllowed);
-}
-
-// Test that if user cancels printing after being shown a warning due to DLP
-// restrictions, the print preview is not rendered when initiated by
-// window.print().
-IN_PROC_BROWSER_TEST_F(PrintBrowserTest, DLPWarnCanceledWithWindowDotPrint) {
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(web_contents);
-
-  // Set up the print view manager and DLP restrictions.
-  TestPrintViewManagerForDLP* print_view_manager =
-      TestPrintViewManagerForDLP::CreateForWebContents(
-          web_contents,
-          TestPrintViewManagerForDLP::RestrictionLevel::kWarnCancel);
-
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kUnknown);
-  content::ExecuteScriptAsync(web_contents->GetPrimaryMainFrame(),
-                              "window.print();");
-  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kDisallowed);
-}
-
-// Test that if printing is blocked due to DLP restrictions, the print preview
-// is not rendered when initiated by window.print().
-IN_PROC_BROWSER_TEST_F(PrintBrowserTest, DLPBlockedWithWindowDotPrint) {
-  ASSERT_NO_FATAL_FAILURE(
-      StartEmbeddedTestServerAndNavigate("/printing/test1.html"));
-
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(web_contents);
-
-  // Set up the print view manager and DLP restrictions.
-  TestPrintViewManagerForDLP* print_view_manager =
-      TestPrintViewManagerForDLP::CreateForWebContents(
-          web_contents, TestPrintViewManagerForDLP::RestrictionLevel::kBlock);
-
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kUnknown);
-  content::ExecuteScriptAsync(web_contents->GetPrimaryMainFrame(),
-                              "window.print();");
-  print_view_manager->WaitUntilPreviewIsShownOrCancelled();
-  ASSERT_EQ(print_view_manager->GetPrintAllowance(),
-            TestPrintViewManagerForDLP::PrintAllowance::kDisallowed);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // Printing preview a webpage with isolate-origins enabled.
 // Test that we will use oopif printing for this case.
 IN_PROC_BROWSER_TEST_F(IsolateOriginsPrintBrowserTest, OopifPrinting) {
@@ -2170,40 +2007,5 @@ IN_PROC_BROWSER_TEST_F(PrintFencedFrameBrowserTest, DocumentExecCommand) {
 IN_PROC_BROWSER_TEST_F(PrintFencedFrameBrowserTest, BrowserPrint) {
   RunPrintTest();
 }
-
-#if BUILDFLAG(IS_WIN)
-// Demonstrate that the Print Compositor still works using the legacy sandbox
-// method, should the `kPrintCompositorLPAC` flag be disabled.
-// TODO(crbug.com/40283514):  Remove once LPAC sandboxing has been proven to
-// work even for GDI.
-class PrintCompositorLegacySandboxBrowserTest : public PrintBrowserTest {
-  void SetUp() override {
-    std::vector<base::test::FeatureRef> disabled_features;
-
-    disabled_features.push_back(
-        sandbox::policy::features::kPrintCompositorLPAC);
-
-    scoped_feature_list_.InitWithFeatures(/*enabled_features=*/{},
-                                          disabled_features);
-    PrintBrowserTest::SetUp();
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(PrintCompositorLegacySandboxBrowserTest,
-                       WindowDotPrint) {
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-
-  TestPrintPreviewObserver print_preview_observer(/*wait_for_loaded=*/true);
-  content::ExecuteScriptAsync(web_contents->GetPrimaryMainFrame(),
-                              "window.print();");
-  print_preview_observer.WaitUntilPreviewIsReady();
-
-  EXPECT_TRUE(print_preview_observer.did_composite_pdf_document());
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace printing

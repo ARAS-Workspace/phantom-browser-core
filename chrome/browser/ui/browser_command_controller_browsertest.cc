@@ -18,11 +18,6 @@
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/glic/glic_pref_names.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
-#include "chrome/browser/glic/test_support/glic_test_environment.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_window.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -34,8 +29,6 @@
 #include "chrome/browser/signin/dice_tab_helper.h"
 #endif
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
-#include "chrome/browser/translate/translate_test_utils.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -66,7 +59,6 @@
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
-#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/core/tab_restore_service.h"
@@ -75,8 +67,6 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/features.h"
-#include "components/translate/core/browser/language_state.h"
-#include "components/translate/core/browser/translate_manager.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
@@ -85,25 +75,6 @@
 #include "net/base/network_change_notifier.h"
 #include "ui/actions/actions.h"
 #include "ui/base/ui_base_features.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-
-#include "ash/constants/ash_switches.h"
-#include "ash/wm/window_pin_util.h"
-#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
-#include "chrome/browser/ash/login/test/guest_session_mixin.h"
-#include "chrome/test/base/mixin_based_in_process_browser_test.h"
-#include "ui/aura/window.h"
-#endif
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
-#include "extensions/buildflags/buildflags.h"
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-#include "chrome/browser/extensions/chrome_test_extension_loader.h"
-#include "extensions/common/extension.h"
-#include "extensions/test/test_extension_dir.h"
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
 
 namespace chrome {
 
@@ -119,10 +90,6 @@ class BrowserCommandControllerBrowserTest : public InProcessBrowserTest {
   ~BrowserCommandControllerBrowserTest() override = default;
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
-#if BUILDFLAG(IS_CHROMEOS)
-    command_line->AppendSwitch(
-        ash::switches::kIgnoreUserProfileMappingForTests);
-#endif
   }
 };
 
@@ -137,31 +104,6 @@ class BrowserCommandControllerBrowserTestRefreshOnly
       const BrowserCommandControllerBrowserTestRefreshOnly&) = delete;
 
   ~BrowserCommandControllerBrowserTestRefreshOnly() override = default;
-
- protected:
-  void LoadAndWaitForLanguage(std::string_view relative_url) {
-    ASSERT_TRUE(embedded_test_server()->Start());
-
-    GURL url = embedded_test_server()->GetURL(relative_url);
-    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-    ChromeTranslateClient* chrome_translate_client =
-        ChromeTranslateClient::FromWebContents(
-            browser()->tab_strip_model()->GetActiveWebContents());
-
-    std::unique_ptr<translate::TranslateWaiter> translate_waiter =
-        translate::CreateTranslateWaiter(
-            browser()->tab_strip_model()->GetActiveWebContents(),
-            translate::TranslateWaiter::WaitEvent::kLanguageDetermined);
-
-    while (
-        chrome_translate_client->GetLanguageState().source_language().empty()) {
-      translate_waiter->Wait();
-    }
-    translate::TranslateManager::SetIgnoreMissingKeyForTesting(true);
-    net::NetworkChangeNotifier::CreateMockIfNeeded();
-    chrome::BrowserCommandController::From(browser())->TabStateChanged();
-  }
 };
 // Test case for actions behind Toolbar Pinning.
 using BrowserCommandControllerBrowserTestToolbarPinningOnly =
@@ -228,7 +170,6 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
   EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_MOVE_TAB_TO_NEW_WINDOW));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
                        NewAvatarMenuEnabledInGuestMode) {
   EXPECT_EQ(1U, GlobalBrowserCollection::GetInstance()->GetSize());
@@ -240,143 +181,6 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
       chrome::BrowserCommandController::From(browser);
   EXPECT_TRUE(command_updater->IsCommandEnabled(IDC_SHOW_AVATAR_MENU));
 }
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-class BrowserCommandControllerBrowserTestLockedFullscreen
-    : public BrowserCommandControllerBrowserTest {
- protected:
-  void SetUpOnMainThread() override {
-    BrowserCommandControllerBrowserTest::SetUpOnMainThread();
-
-    // Set up browser for testing / validating page navigation and tab
-    // management command states. This mostly involves opening a new tab and
-    // ensuring that we are able to navigate back and forward for the test.
-    OpenUrlWithDisposition(GURL("chrome://new-tab-page/"),
-                           WindowOpenDisposition::NEW_FOREGROUND_TAB);
-    OpenUrlWithDisposition(GURL("chrome://version/"),
-                           WindowOpenDisposition::CURRENT_TAB);
-    OpenUrlWithDisposition(GURL("about:blank"),
-                           WindowOpenDisposition::CURRENT_TAB);
-
-    // Go back by one page to ensure the forward command is also available for
-    // testing purposes.
-    content::TestNavigationObserver navigation_observer(
-        browser()->tab_strip_model()->GetActiveWebContents());
-    chrome::GoBack(browser(), WindowOpenDisposition::CURRENT_TAB);
-    navigation_observer.Wait();
-    ASSERT_TRUE(chrome::CanGoBack(browser()));
-    ASSERT_TRUE(chrome::CanGoForward(browser()));
-  }
-
-  void EnterLockedFullscreen() {
-    ash::PinWindow(browser()->GetWindow()->GetNativeWindow(), /*trusted=*/true);
-
-    // Update the corresponding command controller state as well as other
-    // states so we can verify what commands are enabled.
-    chrome::BrowserCommandController::From(browser())
-        ->LockedFullscreenStateChanged();
-    chrome::BrowserCommandController::From(browser())->TabStateChanged();
-    chrome::BrowserCommandController::From(browser())->FullscreenStateChanged();
-    chrome::BrowserCommandController::From(browser())->PrintingStateChanged();
-    chrome::BrowserCommandController::From(browser())->ExtensionStateChanged();
-    chrome::BrowserCommandController::From(browser())
-        ->FindBarVisibilityChanged();
-    chrome::BrowserCommandController::From(browser())->UpdateReloadStopState(
-        /*is_loading=*/true,
-        /*force=*/false);
-  }
-
-  void ExitLockedFullscreen() {
-    ash::UnpinWindow(browser()->GetWindow()->GetNativeWindow());
-    chrome::BrowserCommandController::From(browser())
-        ->LockedFullscreenStateChanged();
-  }
-
-  CommandUpdater* GetCommandUpdater() {
-    return chrome::BrowserCommandController::From(browser())
-        ->command_updater_.get();
-  }
-
- private:
-  void OpenUrlWithDisposition(GURL url, WindowOpenDisposition disposition) {
-    ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-        browser(), url, disposition,
-        ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestLockedFullscreen,
-                       WhenNotLockedForOnTask) {
-  ash::boca::OnTaskLockedController::From(browser())->set_locked_for_on_task(
-      false);
-  CommandUpdater* const command_updater = GetCommandUpdater();
-
-  // IDC_EXIT is always enabled in regular mode so it's a perfect candidate for
-  // testing.
-  EXPECT_TRUE(command_updater->IsCommandEnabled(IDC_EXIT));
-  EnterLockedFullscreen();
-
-  // IDC_EXIT is not enabled in locked fullscreen.
-  EXPECT_FALSE(command_updater->IsCommandEnabled(IDC_EXIT));
-  constexpr int kAllowlistedIds[] = {IDC_CUT, IDC_COPY, IDC_PASTE};
-
-  // Go through all the command ids and ensure only allowlisted commands are
-  // enabled.
-  for (int id : command_updater->GetAllIds()) {
-    bool is_command_allowlisted = std::ranges::contains(kAllowlistedIds, id);
-    EXPECT_EQ(command_updater->IsCommandEnabled(id), is_command_allowlisted)
-        << "Command " << id << " failed to meet enabled state expectation";
-  }
-
-  // Exit locked fullscreen and verify IDC_EXIT is enabled again.
-  ExitLockedFullscreen();
-  EXPECT_TRUE(command_updater->IsCommandEnabled(IDC_EXIT));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestLockedFullscreen,
-                       WhenLockedForOnTask) {
-  ash::boca::OnTaskLockedController::From(browser())->set_locked_for_on_task(
-      true);
-  CommandUpdater* const command_updater = GetCommandUpdater();
-
-  // IDC_EXIT is always enabled in regular mode so it's a perfect candidate for
-  // testing.
-  EXPECT_TRUE(command_updater->IsCommandEnabled(IDC_EXIT));
-  EnterLockedFullscreen();
-
-  // IDC_EXIT is not enabled in locked fullscreen.
-  EXPECT_FALSE(command_updater->IsCommandEnabled(IDC_EXIT));
-
-  // NOTE: If new commands are being added, please disable them by default and
-  // notify the ChromeOS team by filing a bug under this component --
-  // b/?q=componentid:1389107.
-  constexpr int kAllowlistedIds[] = {
-      IDC_CUT, IDC_COPY, IDC_PASTE,
-      // Page navigation commands.
-      IDC_BACK, IDC_FORWARD, IDC_RELOAD, IDC_RELOAD_BYPASSING_CACHE,
-      IDC_RELOAD_CLEARING_CACHE, IDC_STOP,
-      // Tab navigation commands.
-      IDC_SELECT_NEXT_TAB, IDC_SELECT_PREVIOUS_TAB, IDC_CYCLE_TO_NEXT_TAB,
-      IDC_CYCLE_TO_PREV_TAB, IDC_SELECT_TAB_0, IDC_SELECT_TAB_1,
-      IDC_SELECT_TAB_2, IDC_SELECT_TAB_3, IDC_SELECT_TAB_4, IDC_SELECT_TAB_5,
-      IDC_SELECT_TAB_6, IDC_SELECT_TAB_7, IDC_SELECT_LAST_TAB,
-      // Find content commands.
-      IDC_FIND, IDC_FIND_NEXT, IDC_FIND_PREVIOUS, IDC_CLOSE_FIND_OR_STOP};
-
-  // Go through all the command ids and ensure only allowlisted commands are
-  // enabled.
-  for (int id : command_updater->GetAllIds()) {
-    bool is_command_allowlisted = std::ranges::contains(kAllowlistedIds, id);
-    EXPECT_EQ(command_updater->IsCommandEnabled(id), is_command_allowlisted)
-        << "Command " << id << " failed to meet enabled state expectation";
-  }
-
-  // Exit locked fullscreen and verify IDC_EXIT is enabled again.
-  ExitLockedFullscreen();
-  EXPECT_TRUE(command_updater->IsCommandEnabled(IDC_EXIT));
-}
-#endif
 
 IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
                        TestTabRestoreServiceInitialized) {
@@ -431,37 +235,9 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
-                       OpenDisabledForAppBrowser) {
-  auto params = BrowserWindowCreateParams::CreateForApp(
-      "abcdefghaghpphfffooibmlghaeopach", /*trusted_source=*/true,
-      gfx::Rect(), /* window_bounds */
-      browser()->GetProfile(), /*user_gesture=*/true);
-  Browser* browser =
-      CreateBrowserWindow(std::move(params))->GetBrowserForMigrationOnly();
-
-  chrome::BrowserCommandController* commandController =
-      chrome::BrowserCommandController::From(browser);
-  ASSERT_EQ(false, commandController->IsCommandEnabled(IDC_OPEN_FILE));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
-                       NewTabEnabledForAppBrowser) {
-  auto params = BrowserWindowCreateParams::CreateForApp(
-      "abcdefghaghpphfffooibmlghaeopach", /*trusted_source=*/true,
-      gfx::Rect(), /* window_bounds */
-      browser()->GetProfile(), /*user_gesture=*/true);
-  Browser* app_browser =
-      CreateBrowserWindow(std::move(params))->GetBrowserForMigrationOnly();
-
-  chrome::BrowserCommandController* commandController =
-      app_browser->GetFeatures().browser_command_controller();
-  EXPECT_TRUE(commandController->IsCommandEnabled(IDC_NEW_TAB));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
                        OpenDisabledForAppPopupBrowser) {
   auto params = BrowserWindowCreateParams::CreateForAppPopup(
-      "abcdefghaghpphfffooibmlghaeopach", /*trusted_source=*/true,
+      "abcdefghaghpphfffooibmlghaeopach", /*trusted_source=*/false,
       gfx::Rect(), /* window_bounds */
       browser()->GetProfile(), /*user_gesture=*/true);
   Browser* browser =
@@ -484,7 +260,6 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
   ASSERT_EQ(false, commandController->IsCommandEnabled(IDC_OPEN_FILE));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestRefreshOnly,
                        ExecuteProfileMenuCustomizeChrome) {
   EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_CUSTOMIZE_CHROME));
@@ -648,200 +423,6 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestRefreshOnly,
   EXPECT_TRUE(ProfilePicker::IsOpen());
 }
 
-#endif
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestRefreshOnly,
-                       ShowTranslateStatusChromePage) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url = GURL("chrome://new-tab-page/");
-  translate::TranslateManager::SetIgnoreMissingKeyForTesting(true);
-  net::NetworkChangeNotifier::CreateMockIfNeeded();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  chrome::BrowserCommandController::From(browser())->TabStateChanged();
-
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsCommandEnabled(
-          IDC_SHOW_TRANSLATE));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestRefreshOnly,
-                       ShowTranslateStatusEnglishPage) {
-  LoadAndWaitForLanguage("/english_page.html");
-  EXPECT_TRUE(
-      chrome::BrowserCommandController::From(browser())->IsCommandEnabled(
-          IDC_SHOW_TRANSLATE));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestRefreshOnly,
-                       ShowTranslateStatusFrenchPage) {
-  LoadAndWaitForLanguage("/french_page.html");
-  EXPECT_TRUE(
-      chrome::BrowserCommandController::From(browser())->IsCommandEnabled(
-          IDC_SHOW_TRANSLATE));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestRefreshOnly,
-                       ExecuteShowTranslateBubble) {
-  LoadAndWaitForLanguage("/french_page.html");
-  EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_SHOW_TRANSLATE));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestToolbarPinningOnly,
-                       ShowTranslateStatusChromePage) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url = GURL("chrome://new-tab-page/");
-  translate::TranslateManager::SetIgnoreMissingKeyForTesting(true);
-  net::NetworkChangeNotifier::CreateMockIfNeeded();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  chrome::BrowserCommandController::From(browser())->TabStateChanged();
-
-  EXPECT_FALSE(actions::ActionManager::GetForTesting()
-                   .FindAction(kActionShowTranslate)
-                   ->GetEnabled());
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestToolbarPinningOnly,
-                       ShowTranslateStatusEnglishPage) {
-  LoadAndWaitForLanguage("/english_page.html");
-  EXPECT_TRUE(actions::ActionManager::GetForTesting()
-                  .FindAction(kActionShowTranslate)
-                  ->GetEnabled());
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestToolbarPinningOnly,
-                       ShowTranslateStatusFrenchPage) {
-  LoadAndWaitForLanguage("/french_page.html");
-  EXPECT_TRUE(actions::ActionManager::GetForTesting()
-                  .FindAction(kActionShowTranslate)
-                  ->GetEnabled());
-}
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
-using CreateShortcutBrowserCommandControllerNavTest =
-    BrowserCommandControllerBrowserTest;
-
-IN_PROC_BROWSER_TEST_F(CreateShortcutBrowserCommandControllerNavTest,
-                       BrowserNoSiteNotEnabled) {
-  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_CREATE_SHORTCUT));
-}
-
-IN_PROC_BROWSER_TEST_F(CreateShortcutBrowserCommandControllerNavTest,
-                       DisabledForOTRProfile) {
-  Browser* incognito_browser = CreateIncognitoBrowser();
-  ASSERT_TRUE(incognito_browser);
-  EXPECT_FALSE(
-      chrome::IsCommandEnabled(incognito_browser, IDC_CREATE_SHORTCUT));
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL valid_url(embedded_test_server()->GetURL("/title1.html"));
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(incognito_browser, valid_url));
-  EXPECT_FALSE(
-      chrome::IsCommandEnabled(incognito_browser, IDC_CREATE_SHORTCUT));
-}
-
-IN_PROC_BROWSER_TEST_F(CreateShortcutBrowserCommandControllerNavTest,
-                       DisabledForGuestProfile) {
-  Browser* guest_browser = CreateGuestBrowser();
-  ASSERT_TRUE(guest_browser);
-  EXPECT_FALSE(chrome::IsCommandEnabled(guest_browser, IDC_CREATE_SHORTCUT));
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL valid_url(embedded_test_server()->GetURL("/title1.html"));
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(guest_browser, valid_url));
-  EXPECT_FALSE(chrome::IsCommandEnabled(guest_browser, IDC_CREATE_SHORTCUT));
-}
-
-IN_PROC_BROWSER_TEST_F(CreateShortcutBrowserCommandControllerNavTest,
-                       DisabledForSystemProfile) {
-  // System profiles do not have a browser window, so desktop shortcuts cannot
-  // be created.
-  EXPECT_FALSE(browser()->GetProfile()->IsSystemProfile());
-  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_CREATE_SHORTCUT));
-}
-
-IN_PROC_BROWSER_TEST_F(CreateShortcutBrowserCommandControllerNavTest,
-                       EnabledValidUrl) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL valid_url(embedded_test_server()->GetURL("/title1.html"));
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), valid_url));
-  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_CREATE_SHORTCUT));
-}
-
-IN_PROC_BROWSER_TEST_F(CreateShortcutBrowserCommandControllerNavTest,
-                       InvalidSchemeDisabled) {
-  EXPECT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL("chrome://version")));
-  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_CREATE_SHORTCUT));
-}
-
-IN_PROC_BROWSER_TEST_F(CreateShortcutBrowserCommandControllerNavTest,
-                       ErrorUrlDisabled) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  // This returns a 404 server error, and cannot be unit-tested, since a valid
-  // request is not obtained for the navigation entry being committed in
-  // unit-tests.
-  GURL error_url(embedded_test_server()->GetURL("example.com", "/abcdef/"));
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), error_url));
-  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_CREATE_SHORTCUT));
-}
-
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-IN_PROC_BROWSER_TEST_F(CreateShortcutBrowserCommandControllerNavTest,
-                       ChromeExtensionSchemeEnabled) {
-  extensions::TestExtensionDir test_dir;
-  test_dir.WriteManifest(R"(
-    {
-      "name": "Test Extension",
-      "version": "0.1",
-      "manifest_version": 3
-    }
-  )");
-  test_dir.WriteFile(FILE_PATH_LITERAL("resource.html"),
-                     "<html><body>Test</body></html>");
-  extensions::ChromeTestExtensionLoader loader(browser()->GetProfile());
-  scoped_refptr<const extensions::Extension> extension =
-      loader.LoadExtension(test_dir.UnpackedPath());
-  ASSERT_TRUE(extension);
-
-  EXPECT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), extension->GetResourceURL("resource.html")));
-  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_CREATE_SHORTCUT));
-}
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
-
-// Tests for Your saved info submenu.
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
-                       ExecuteShowContactInfo) {
-  EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_SHOW_CONTACT_INFO));
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  content::WaitForLoadStop(web_contents);
-  EXPECT_EQ(web_contents->GetURL().possibly_invalid_spec(),
-            "chrome://settings/contactInfo");
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
-                       ExecuteShowIdentityDocs) {
-  EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_SHOW_IDENTITY_DOCS));
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  content::WaitForLoadStop(web_contents);
-  EXPECT_EQ(web_contents->GetURL().possibly_invalid_spec(),
-            "chrome://settings/identityDocs");
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest, ExecuteShowTravel) {
-  EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_SHOW_TRAVEL));
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  content::WaitForLoadStop(web_contents);
-  EXPECT_EQ(web_contents->GetURL().possibly_invalid_spec(),
-            "chrome://settings/travel");
-}
-
 // Adding and removing background tabs should update the bookmark all tab
 // command.
 IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
@@ -973,117 +554,5 @@ IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTest,
   tab_strip_model->SetTabPinned(2, true);
   EXPECT_FALSE(command_controller->IsCommandEnabled(IDC_GROUP_UNGROUPED_TABS));
 }
-
-class BrowserCommandControllerBrowserTestGlic
-    : public BrowserCommandControllerBrowserTest {
- public:
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    // Bypass glic eligibility check.
-    base::CommandLine::ForCurrentProcess()->AppendSwitch(::switches::kGlicDev);
-  }
-
- private:
-  glic::GlicTestEnvironment glic_test_environment_;
-};
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestGlic,
-                       ExecuteGlicTogglePin) {
-  PrefService* profile_prefs = browser()->GetProfile()->GetPrefs();
-  profile_prefs->SetBoolean(glic::prefs::kGlicPinnedToTabstrip, false);
-
-  EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_GLIC_TOGGLE_PIN));
-  EXPECT_TRUE(profile_prefs->GetBoolean(glic::prefs::kGlicPinnedToTabstrip));
-
-  EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_GLIC_TOGGLE_PIN));
-  EXPECT_FALSE(profile_prefs->GetBoolean(glic::prefs::kGlicPinnedToTabstrip));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestGlic,
-                       EnabledInRegularProfile) {
-  ASSERT_TRUE(browser()->GetProfile()->IsRegularProfile());
-  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_GLIC_TOGGLE_PIN));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestGlic,
-                       DisabledInIncognitoProfile) {
-  Browser* incognito_browser = CreateIncognitoBrowser();
-  EXPECT_TRUE(incognito_browser->GetProfile()->IsIncognitoProfile());
-  EXPECT_FALSE(
-      chrome::IsCommandEnabled(incognito_browser, IDC_GLIC_TOGGLE_PIN));
-}
-
-#if !BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestGlic,
-                       DisabledInGuestProfile) {
-  Browser* guest_browser = CreateGuestBrowser();
-  EXPECT_TRUE(guest_browser->GetProfile()->IsGuestSession());
-  EXPECT_FALSE(chrome::IsCommandEnabled(guest_browser, IDC_GLIC_TOGGLE_PIN));
-}
-#endif  // !BUILDFLAG(IS_CHROME)
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestGlic,
-                       ThreeDotMenuItemEnabledInRegularProfile) {
-  ASSERT_TRUE(browser()->GetProfile()->IsRegularProfile());
-  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_OPEN_GLIC));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestGlic,
-                       ExecuteGlicThreeDotMenuItem) {
-  // Bypass glic eligibility check.
-  PrefService* profile_prefs = browser()->GetProfile()->GetPrefs();
-  profile_prefs->SetInteger(
-      optimization_guide::prefs::kGeminiSettings,
-      std::to_underlying(
-          optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
-  // Bypass fre.
-  glic::GlicKeyedService::Get(browser()->GetProfile())
-      ->enabling()
-      .SetCompletedFre(glic::prefs::FreStatus::kCompleted);
-
-  EXPECT_TRUE(chrome::ExecuteCommand(browser(), IDC_OPEN_GLIC));
-  ASSERT_TRUE(glic::GlicKeyedServiceFactory::GetGlicKeyedService(
-                  browser()->GetProfile())
-                  ->instance_coordinator()
-                  .IsAnyPanelShowing());
-  // Open command is disabled because Glic is now open.
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return !chrome::IsCommandEnabled(browser(), IDC_OPEN_GLIC); }));
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-class BrowserCommandControllerBrowserTestGlicChromeOSGuest
-    : public MixinBasedInProcessBrowserTest {
- public:
-  BrowserCommandControllerBrowserTestGlicChromeOSGuest() {
-    scoped_feature_list_.InitWithFeatures({features::kGlic}, {});
-  }
-
-  BrowserCommandControllerBrowserTestGlicChromeOSGuest(
-      const BrowserCommandControllerBrowserTestGlicChromeOSGuest&) = delete;
-  BrowserCommandControllerBrowserTestGlicChromeOSGuest& operator=(
-      const BrowserCommandControllerBrowserTestGlicChromeOSGuest&) = delete;
-
-  ~BrowserCommandControllerBrowserTestGlicChromeOSGuest() override = default;
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    MixinBasedInProcessBrowserTest::SetUpCommandLine(command_line);
-    // Bypass glic eligibility check.
-    command_line->AppendSwitch(::switches::kGlicDev);
-  }
-
- protected:
-  // Use a ChromeOS guest session mixin instead of a guest browser.
-  ash::GuestSessionMixin guest_session_mixin_{&mixin_host_};
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(BrowserCommandControllerBrowserTestGlicChromeOSGuest,
-                       DisabledInGuestProfile) {
-  EXPECT_TRUE(browser()->GetProfile()->IsGuestSession());
-  EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_GLIC_TOGGLE_PIN));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace chrome

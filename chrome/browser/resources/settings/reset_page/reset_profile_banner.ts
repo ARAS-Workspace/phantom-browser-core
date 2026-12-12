@@ -62,7 +62,6 @@ export class SettingsResetProfileBannerElement extends
         this.tamperedPrefs = prefs;
         this.showTamperedPrefsList = true;
         this.$.dialog.showModal();
-        this.browserProxy_.onShowResetProfileDialog();
       }
     });
   }
@@ -74,10 +73,6 @@ export class SettingsResetProfileBannerElement extends
   protected onConfirmClick_() {
     this.$.dialog.close();
     this.browserProxy_.onHideResetProfileBanner();
-  }
-
-  protected onLearnMoreClick_() {
-    window.open(this.i18n('resetProfileBannerLearnMoreUrl'));
   }
 }
 

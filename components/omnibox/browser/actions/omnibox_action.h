@@ -12,7 +12,6 @@
 #include "base/memory/ref_counted.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "components/lens/lens_overlay_invocation_source.h"
 #include "components/omnibox/browser/actions/omnibox_action_concepts.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/omnibox/browser/buildflags.h"
@@ -23,16 +22,10 @@
 #include "ui/gfx/image/image.h"
 #include "url/gurl.h"
 
-#if (!BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_VR)) && !BUILDFLAG(IS_IOS)
 #define SUPPORT_PEDALS_VECTOR_ICONS
 namespace gfx {
 struct VectorIcon;
 }
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
-#endif
 
 class AutocompleteInput;
 class AutocompleteProviderClient;
@@ -98,41 +91,6 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
 
     // Closes incognito browser windows.
     virtual void CloseIncognitoWindows() = 0;
-
-    // Presents translation prompt for current tab web contents.
-    virtual void PromptPageTranslation() = 0;
-
-    // Opens Journeys in an embedder-specific way. If this returns true, that
-    // means that the embedder successfully opened Journeys, and the caller can
-    // early exit. If this returns false, the caller should open the WebUI.
-    virtual bool OpenJourneys(const std::string& query);
-
-    // Opens the lens overlay. If `show` is true, the overlay UI is presented
-    // and if it's false then lens is used to contextualize without showing UI.
-    virtual void OpenLensOverlay(
-        bool show,
-        lens::LensOverlayInvocationSource invocation_source) = 0;
-
-    // Returns true if the client should open the Cobrowse panel (bypassing
-    // Lens).
-    virtual bool ShouldOpenCoBrowsePanel() const = 0;
-
-    // Opens the CoBrowse side panel.
-    virtual void OpenCoBrowsePanel() = 0;
-
-    // Returns true if the client should open the Composebox for AskG.
-    virtual bool ShouldOpenComposeboxForAskG() const = 0;
-
-    // Opens the Composebox for AskG.
-    virtual void OpenComposeboxForAskG() = 0;
-
-    // Passes the contextual search request to Lens to handle fulfillment. Lens
-    // uses the destination URL to grab the query and keep any additional
-    // params that are attached to the URL.
-    virtual void IssueContextualSearchRequest(
-        const GURL& destination_url,
-        AutocompleteMatchType::Type match_type,
-        bool is_zero_prefix_suggestion) = 0;
   };
 
   // ExecutionContext provides the necessary structure for Action
@@ -161,7 +119,6 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
                                 bool destination_url_entered_without_scheme,
                                 bool destination_url_entered_with_http_scheme,
                                 const std::u16string&,
-                                const AutocompleteMatch&,
                                 const AutocompleteMatch&)>;
 
     ExecutionContext(Client& client,
@@ -215,11 +172,6 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
   // Returns an ID used to identify the action.
   virtual OmniboxActionId ActionId() const;
 
-#if BUILDFLAG(IS_ANDROID)
-  virtual base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
-      JNIEnv* env) const;
-#endif
-
  protected:
   friend class base::RefCountedThreadSafe<OmniboxAction>;
   virtual ~OmniboxAction();
@@ -234,10 +186,6 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
 
   // How the action should be presented in the UI.
   ActionPresentationMode presentation_mode_;
-
-#if BUILDFLAG(IS_ANDROID)
-  mutable base::android::ScopedJavaGlobalRef<jobject> j_omnibox_action_;
-#endif
 };
 
 #endif  // COMPONENTS_OMNIBOX_BROWSER_ACTIONS_OMNIBOX_ACTION_H_

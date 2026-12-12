@@ -11,24 +11,15 @@ source_set("renderer_host") {
   ]
   public_deps = [
     "//chrome/common",
-    "//components/actor/core:task_id",
     "//components/offline_pages/buildflags",
     "//components/offline_pages/core/request_header",
     "//content/public/browser",
     "//extensions/buildflags",
   ]
-  deps = [
-    "//chrome/browser/actor",
-    "//chrome/browser/preloading/prefetch/no_state_prefetch",
-  ]
+  deps = [ "//chrome/browser/preloading/prefetch/no_state_prefetch" ]
 
   if (enable_extensions) {
     public_deps += [ "//extensions/browser" ]
-  }
-
-  if (is_android) {
-    sources += [ "android/chrome_navigation_ui_data_android.cc" ]
-    deps += [ "//chrome/android:chrome_jni_headers" ]
   }
 }
 
@@ -79,31 +70,26 @@ if (is_mac) {
       ":history_swiper",
       ":history_swiping_control",
       "//base",
-      "//chrome/browser/actor/ui:actor_overlay",
       "//chrome/browser/devtools",
-      "//chrome/browser/glic",
       "//chrome/browser/ui",
-      "//components/spellcheck/browser",
     ]
   }
 }
 
-if (!is_android) {
-  source_set("browser_tests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-    sources = [ "render_process_host_chrome_browsertest.cc" ]
-    deps = [
-      "//chrome/browser/devtools",
-      "//chrome/browser/extensions",
-      "//chrome/browser/preloading:test_support",
-      "//chrome/browser/search",
-      "//chrome/browser/ui",
-      "//chrome/common:constants",
-      "//chrome/test:test_support",
-      "//chrome/test:test_support_ui",
-      "//components/performance_manager",
-      "//content/test:test_support",
-    ]
-  }
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "render_process_host_chrome_browsertest.cc" ]
+  deps = [
+    "//chrome/browser/devtools",
+    "//chrome/browser/extensions",
+    "//chrome/browser/preloading:test_support",
+    "//chrome/browser/search",
+    "//chrome/browser/ui",
+    "//chrome/common:constants",
+    "//chrome/test:test_support",
+    "//chrome/test:test_support_ui",
+    "//components/performance_manager",
+    "//content/test:test_support",
+  ]
 }

@@ -18,8 +18,6 @@
 #include "build/branding_buildflags.h"
 #include "build/buildflag.h"
 #include "chrome/app/vector_icons/vector_icons.h"
-#include "chrome/browser/glic/browser_ui/glic_vector_icon_manager.h"
-#include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
 #include "chrome/browser/ui/webui/util/image_util.h"
 #include "chrome/browser/ui/webui/webui_toolbar/adapters/icon_table_fetcher.h"
 #include "components/omnibox/browser/vector_icons.h"
@@ -52,9 +50,6 @@ struct IconInfo {
 const base::flat_map<const gfx::VectorIcon*, IconInfo>& KnownIcons() {
   static base::NoDestructor<base::flat_map<const gfx::VectorIcon*, IconInfo>>
       table({
-          {{&glic::GlicVectorIconManager::GetVectorIcon(
-               IDR_GLIC_BUTTON_VECTOR_ICON)},
-           {"webui-toolbar:glic_button_old", IconType::kIconSet}},
           {{&kAccountBoxIcon},
            {"webui-toolbar:account_box", IconType::kIconSet}},
           {{&kAccountBoxOldIcon},
@@ -115,8 +110,6 @@ const base::flat_map<const gfx::VectorIcon*, IconInfo>& KnownIcons() {
           {{&kQrCodeChromeRefreshOldIcon},
            {"webui-toolbar:qr_code", IconType::kIconSet}},
           {{&kQrCodeIcon}, {"webui-toolbar:qr_code", IconType::kIconSet}},
-          {{&kReadingListOldIcon},
-           {"webui-toolbar:list_alt", IconType::kIconSet}},
           {{&vector_icons::kShoppingmodeIcon},
            {"webui-toolbar:shoppingmode", IconType::kIconSet}},
           {{&kLocalOfferFlippedRefreshOldIcon},
@@ -274,8 +267,6 @@ const base::flat_map<const gfx::VectorIcon*, IconInfo>& KnownIcons() {
            {"webui-toolbar:search", IconType::kIconSet}},
           {{&vector_icons::kSearchOldIcon},
            {"webui-toolbar:search_old", IconType::kIconSet}},
-          {{&vector_icons::kShieldIcon},
-           {"webui-toolbar:shield", IconType::kIconSet}},
           {{&vector_icons::kShoppingBagIcon},
            {"webui-toolbar:shopping_bag", IconType::kIconSet}},
           {{&vector_icons::kShoppingBagOldIcon},
@@ -286,10 +277,6 @@ const base::flat_map<const gfx::VectorIcon*, IconInfo>& KnownIcons() {
            {"webui-toolbar:shoppingmode", IconType::kIconSet}},
           {{&vector_icons::kShoppingmodeOldIcon},
            {"webui-toolbar:shoppingmode", IconType::kIconSet}},
-          {{&vector_icons::kStorefrontIcon},
-           {"webui-toolbar:storefront", IconType::kIconSet}},
-          {{&vector_icons::kStorefrontOldIcon},
-           {"webui-toolbar:storefront", IconType::kIconSet}},
           {{&vector_icons::kWarningIcon},
            {"webui-toolbar:warning", IconType::kIconSet}},
           {{&views::kInfoChromeRefreshOldIcon},
@@ -305,8 +292,6 @@ const base::flat_map<const gfx::VectorIcon*, IconInfo>& KnownIcons() {
            {"internal-icons:fast_forward_circle_spark", IconType::kIconSet}},
           {{&vector_icons::kGoogleLensMonochromeLogoIcon},
            {"internal-icons:google_lens_monochrome_logo", IconType::kIconSet}},
-          {{&vector_icons::kPageInsightsIcon},
-           {"internal-icons:page_insights", IconType::kIconSet}},
           {{&vector_icons::kGoogleGLogoMonochromeIcon},
            {"internal-icons:google_g_logo_monochrome", IconType::kIconSet}},
 #endif

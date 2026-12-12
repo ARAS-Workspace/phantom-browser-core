@@ -247,7 +247,6 @@ group("blink_platform_public_deps") {
     "//third_party/blink/public/common:buildflags",
     "//third_party/blink/public/common:font_enumeration_table_proto",
     "//third_party/blink/public/mojom:mojom_platform_blink",
-    "//third_party/blink/public/mojom:web_bluetooth_mojo_bindings_blink",
     "//third_party/blink/renderer/platform/network:make_generated",
     "//third_party/blink/renderer/platform/wtf",
     "//third_party/boringssl",
@@ -1302,8 +1301,6 @@ component("platform") {
     "keyboard_codes.h",
     "language.cc",
     "language.h",
-    "language_detection/language_detection_model.cc",
-    "language_detection/language_detection_model.h",
     "link_hash.cc",
     "link_hash.h",
     "media/media_player_client.h",
@@ -1360,8 +1357,6 @@ component("platform") {
     "mhtml/shared_buffer_chunk_reader.cc",
     "mhtml/shared_buffer_chunk_reader.h",
     "mojo/big_string_mojom_traits.h",
-    "mojo/bluetooth_mojom_traits.cc",
-    "mojo/bluetooth_mojom_traits.h",
     "mojo/browser_interface_broker_proxy_impl.cc",
     "mojo/browser_interface_broker_proxy_impl.h",
     "mojo/drag_mojom_traits.cc",
@@ -1426,9 +1421,6 @@ component("platform") {
     "peerconnection/rtc_encoded_audio_stream_transformer.h",
     "peerconnection/rtc_encoded_video_stream_transformer.cc",
     "peerconnection/rtc_encoded_video_stream_transformer.h",
-    "peerconnection/rtc_event_log_output_sink.h",
-    "peerconnection/rtc_event_log_output_sink_proxy.cc",
-    "peerconnection/rtc_event_log_output_sink_proxy.h",
     "peerconnection/rtc_ice_candidate_platform.cc",
     "peerconnection/rtc_ice_candidate_platform.h",
     "peerconnection/rtc_offer_options_platform.h",
@@ -1747,7 +1739,7 @@ component("platform") {
   if (is_ios) {
     sources += [ "fonts/ios/font_cache_ios.mm" ]
   }
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [
       "fonts/linux/font_cache_linux.cc",
       "fonts/linux/font_unique_name_lookup_linux.cc",
@@ -1825,17 +1817,11 @@ component("platform") {
     "fonts:font_format_bindings",
     "//base:base_static",
     "//base/allocator:buildflags",
-    "//build:chromecast_buildflags",
     "//cc",
     "//cc/mojo_embedder",
     "//components/input",
-    "//components/language_detection/content/common",
-    "//components/language_detection/content/common:common_blink",
-    "//components/language_detection/content/renderer",
-    "//components/language_detection/core",
     "//components/paint_preview/common",
     "//components/search_engines:search_engine_utils",
-    "//components/translate/core/language_detection",
     "//components/viz/client",
     "//components/viz/common",
     "//components/webrtc:net_address_utils",
@@ -2674,25 +2660,25 @@ group("blink_platform_unittests_data") {
 
     # Required by some image decoder tests.
     "image-decoders/testing/",
-    "//third_party/blink/web_tests/images/resources/",
-    "//third_party/blink/web_tests/images/bmp-suite/",
-    "//third_party/blink/web_tests/images/jpeg-suite/",
+    "//chrome/test/data/web_tests/images/resources/",
+    "//chrome/test/data/web_tests/images/bmp-suite/",
+    "//chrome/test/data/web_tests/images/jpeg-suite/",
 
     # Required by dark mode image classifier tests.
-    "//third_party/blink/web_tests/dark-mode/images/resources/",
+    "//chrome/test/data/web_tests/dark-mode/images/resources/",
 
     # Required by some font tests.
-    "//third_party/blink/web_tests/external/wpt/fonts/",
-    "//third_party/blink/web_tests/external/wpt/css/css-fonts/resources",
-    "//third_party/blink/web_tests/third_party/",
+    "//chrome/test/data/web_tests/external/wpt/fonts/",
+    "//chrome/test/data/web_tests/external/wpt/css/css-fonts/resources",
+    "//chrome/test/data/web_tests/third_party/",
 
     # Required by FontFormatCheckTest.EbdtEblc.
-    "//third_party/blink/web_tests/resources/EbdtMono/",
+    "//chrome/test/data/web_tests/resources/EbdtMono/",
   ]
 
   if (enable_jxl_decoder) {
     # Required by JXL image decoder tests.
-    data += [ "//third_party/blink/web_tests/external/wpt/jpegxl/" ]
+    data += [ "//chrome/test/data/web_tests/external/wpt/jpegxl/" ]
   }
 
   data_deps = [
@@ -2730,7 +2716,7 @@ test("blink_fuzzer_unittests") {
 
   sources = [ "testing/run_all_tests.cc" ]
 
-  if (is_linux || is_chromeos || is_fuchsia) {
+  if (is_linux || is_fuchsia) {
     deps += [
       "//third_party/blink/renderer/platform/scheduler:scheduler_fuzzer_tests",
     ]

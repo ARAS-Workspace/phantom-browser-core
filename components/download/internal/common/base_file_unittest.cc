@@ -27,10 +27,6 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_com_initializer.h"
-#endif
-
 namespace download {
 namespace {
 
@@ -63,9 +59,6 @@ class BaseFileTest : public testing::Test {
         expected_error_(DOWNLOAD_INTERRUPT_REASON_NONE) {}
 
   void SetUp() override {
-#if BUILDFLAG(IS_WIN)
-    ASSERT_TRUE(com_initializer_.Succeeded());
-#endif
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
     base_file_ = std::make_unique<BaseFile>(DownloadItem::kInvalidId);
   }
@@ -149,13 +142,9 @@ class BaseFileTest : public testing::Test {
     DownloadInterruptReason reason = duplicate_file.Initialize(
         file_name, temp_dir_.GetPath(), base::File(), 0, std::string(),
         std::unique_ptr<crypto::SecureHash>(), false, &kTestDataBytesWasted);
-#if BUILDFLAG(IS_WIN)
-    EXPECT_EQ(reason, DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
-#else
     EXPECT_EQ(reason, DOWNLOAD_INTERRUPT_REASON_NONE);
     // Write something into it.
     duplicate_file.AppendDataToFile(base::as_byte_span(kTestData4));
-#endif  // BUILDFLAG(IS_WIN)
 
     // Detach the file so it isn't deleted on destruction of |duplicate_file|.
     duplicate_file.Detach();
@@ -190,11 +179,6 @@ class BaseFileTest : public testing::Test {
   }
 
  private:
-#if BUILDFLAG(IS_WIN)
-  // This must occur early in the member list to ensure COM is initialized first
-  // and uninitialized last.
-  base::win::ScopedCOMInitializer com_initializer_;
-#endif
 
  protected:
   // BaseClass instance we are testing.
@@ -353,12 +337,7 @@ TEST_F(BaseFileTest, RenameWhileInProgress) {
   ExpectHashValue(kHashOfTestData1To3, base_file_->Finish());
 }
 
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/40221266): Re-enable when RenameWithError works on Fuchsia.
-#define MAYBE_RenameWithError DISABLED_RenameWithError
-#else
 #define MAYBE_RenameWithError RenameWithError
-#endif
 // Test that a failed rename reports the correct error.
 TEST_F(BaseFileTest, MAYBE_RenameWithError) {
   ASSERT_TRUE(InitializeFile());
@@ -380,13 +359,7 @@ TEST_F(BaseFileTest, MAYBE_RenameWithError) {
   base_file_->Finish();
 }
 
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/40221266): Re-enable when RenameWithErrorInProgress works on
-// Fuchsia.
-#define MAYBE_RenameWithErrorInProgress DISABLED_RenameWithErrorInProgress
-#else
 #define MAYBE_RenameWithErrorInProgress RenameWithErrorInProgress
-#endif
 // Test that if a rename fails for an in-progress BaseFile, it remains writeable
 // and renameable.
 TEST_F(BaseFileTest, MAYBE_RenameWithErrorInProgress) {
@@ -428,12 +401,7 @@ TEST_F(BaseFileTest, MAYBE_RenameWithErrorInProgress) {
   ExpectHashValue(kHashOfTestData1To3, base_file_->Finish());
 }
 
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/40221270): Re-enable when WriteWithError works on Fuchsia.
-#define MAYBE_WriteWithError DISABLED_WriteWithError
-#else
 #define MAYBE_WriteWithError WriteWithError
-#endif
 // Test that a failed write reports an error.
 TEST_F(BaseFileTest, MAYBE_WriteWithError) {
   base::FilePath path;
@@ -448,9 +416,7 @@ TEST_F(BaseFileTest, MAYBE_WriteWithError) {
                                    std::string(),
                                    std::unique_ptr<crypto::SecureHash>(), false,
                                    &kTestDataBytesWasted));
-#if BUILDFLAG(IS_WIN)
-  set_expected_error(DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED);
-#elif BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(IS_POSIX)
   set_expected_error(DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
 #endif
   ASSERT_FALSE(AppendDataToFile(kTestData1));
@@ -503,12 +469,7 @@ TEST_F(BaseFileTest, AppendToBaseFile) {
   expect_file_survives_ = true;
 }
 
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/40221265): Re-enable when ReadonlyBaseFile works on Fuchsia.
-#define MAYBE_ReadonlyBaseFile DISABLED_ReadonlyBaseFile
-#else
 #define MAYBE_ReadonlyBaseFile ReadonlyBaseFile
-#endif
 // Create a read-only file and attempt to write to it.
 TEST_F(BaseFileTest, MAYBE_ReadonlyBaseFile) {
   // Create a new file.
@@ -767,14 +728,8 @@ TEST_F(BaseFileTest, CreatedInSystemTempDirectory) {
 
 // Test that a temporary file is created in the system temporary directory
 // when the default directory is unwritable (fallback mechanism).
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/40221266): Re-enable when MakeFileUnwritable works on Fuchsia.
-#define MAYBE_CreatedInSystemTempDirectoryFallback \
-  DISABLED_CreatedInSystemTempDirectoryFallback
-#else
 #define MAYBE_CreatedInSystemTempDirectoryFallback \
   CreatedInSystemTempDirectoryFallback
-#endif
 TEST_F(BaseFileTest, MAYBE_CreatedInSystemTempDirectoryFallback) {
   base::FilePath unwritable_dir(
       temp_dir_.GetPath().AppendASCII("UnwritableDir"));

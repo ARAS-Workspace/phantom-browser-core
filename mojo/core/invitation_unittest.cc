@@ -50,10 +50,6 @@
 #include "base/apple/mach_port_rendezvous.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-#endif
-
 namespace mojo {
 namespace core {
 namespace {
@@ -62,9 +58,6 @@ const char kSecondaryChannelHandleSwitch[] = "test-secondary-channel-handle";
 
 // TODO(crbug.com/40900578): Flaky on Tsan.
 #if defined(THREAD_SANITIZER)
-#define MAYBE_InvitationTest DISABLED_InvitationTest
-#elif BUILDFLAG(IS_CHROMEOS)
-// TODO(https://crbug.com/498954838): Flaky on CrOS.
 #define MAYBE_InvitationTest DISABLED_InvitationTest
 #else
 #define MAYBE_InvitationTest InvitationTest
@@ -330,9 +323,6 @@ base::Process MAYBE_InvitationTest::LaunchChildTestClient(
   base::LaunchOptions default_launch_options;
   base::LaunchOptions& launch_options =
       custom_launch_options ? *custom_launch_options : default_launch_options;
-#if BUILDFLAG(IS_WIN)
-  launch_options.start_hidden = true;
-#endif
 
   PlatformChannel channel;
   PlatformHandle local_endpoint_handle;
@@ -385,12 +375,7 @@ void MAYBE_InvitationTest::SendInvitationToClient(
 
   MojoPlatformProcessHandle process_handle;
   process_handle.struct_size = sizeof(process_handle);
-#if BUILDFLAG(IS_WIN)
-  process_handle.value =
-      static_cast<uint64_t>(reinterpret_cast<uintptr_t>(process));
-#else
   process_handle.value = static_cast<uint64_t>(process);
-#endif
 
   MojoInvitationTransportEndpoint transport_endpoint;
   transport_endpoint.struct_size = sizeof(transport_endpoint);
@@ -791,16 +776,7 @@ TEST_F(MAYBE_InvitationTest, SendIsolatedInvitationWithDuplicateName) {
   EXPECT_EQ(MOJO_RESULT_OK, MojoClose(pipe1));
 }
 
-// TODO(crbug.com/504855187): Flaky due to a race condition in isolated
-// self-connections where MergePortEvent bypasses the channel and arrives before
-// OnAcceptPeer updates the expected peer name. Disabled on ChromeOS devices due
-// to high retry cost on cros_test_platform. Preserves coverage on
-// linux-chromeos-chrome, linux-chromeos-rel, and etc.
-#if BUILDFLAG(IS_CHROMEOS_DEVICE)
-#define MAYBE_SendIsolatedInvitationToSelf DISABLED_SendIsolatedInvitationToSelf
-#else
 #define MAYBE_SendIsolatedInvitationToSelf SendIsolatedInvitationToSelf
-#endif
 TEST_F(MAYBE_InvitationTest, MAYBE_SendIsolatedInvitationToSelf) {
   if (IsMojoIpczEnabled()) {
     GTEST_SKIP() << "MojoIpcz does not support nodes sending isolated "
@@ -853,12 +829,7 @@ DEFINE_TEST_CLIENT(BrokenTransportClient) {
   // No-op. Exit immediately without accepting any invitation.
 }
 
-// TODO(crbug.com/407060377): Flaky in Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_NonBrokerToNonBroker DISABLED_NonBrokerToNonBroker
-#else
 #define MAYBE_NonBrokerToNonBroker NonBrokerToNonBroker
-#endif
 
 TEST_F(MAYBE_InvitationTest, MAYBE_NonBrokerToNonBroker) {
   // Tests a non-broker inviting another non-broker to join the network.
@@ -1034,7 +1005,7 @@ DEFINE_TEST_CLIENT(MultiBrokerNetworkClient) {
   MojoClose(secondary_broker);
 }
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_POSIX)
 TEST_F(MAYBE_InvitationTest, NoLeakOnFailedSend) {
   if (!mojo::core::IsMojoIpczEnabled()) {
     GTEST_SKIP() << "This test is specific to the MojoIpcz driver.";
@@ -1042,14 +1013,8 @@ TEST_F(MAYBE_InvitationTest, NoLeakOnFailedSend) {
 
   // Helper lambda to retrieve the number of open handles.
   auto get_open_handle_count = []() {
-#if BUILDFLAG(IS_WIN)
-    DWORD handle_count = 0;
-    ::GetProcessHandleCount(::GetCurrentProcess(), &handle_count);
-    return static_cast<int>(handle_count);
-#else  // BUILDFLAG(IS_POSIX)
     return base::ProcessMetrics::CreateCurrentProcessMetrics()
         ->GetOpenFdCount();
-#endif
   };
 
   const int initial_count = get_open_handle_count();
@@ -1083,7 +1048,7 @@ TEST_F(MAYBE_InvitationTest, NoLeakOnFailedSend) {
   const int final_count = get_open_handle_count();
   EXPECT_LT(final_count, initial_count + iterations / 2);
 }
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace
 }  // namespace core

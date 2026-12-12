@@ -36,14 +36,11 @@ enum WrappablePointerTag : uint16_t {
   kDomAutomationController,          // content::DomAutomationController
   kEventEmitter,                     // extensions::EventEmitter
   kEventSenderBindings,              // content::EventSenderBindings
-  kGamepadControllerBindings,        // content::GameControllerBindings
   kGCController,                     // content::GCController
   kGinJavaBridgeObject,              // content::GinJavaBridgeObject
   kGinPerContextData,                // gin::PerContextData
   kGinPort,                          // extensions::GinPort
   kGpuBenchmarking,                  // content::GpuBenchmarking
-  kIndigoContext,                    // indigo::IndigoContext
-  kIndigoOnboarding,                 // indigo::OnboardingContext
   kJsBinding,                        // js_injection::JsBinding
   kJSHookInterface,                  // extensions::JSHookInterface
   kJsMessageEvent,                   // android_webview::JsMessageEvent
@@ -62,7 +59,6 @@ enum WrappablePointerTag : uint16_t {
   kPluginPlaceholder,                // plugins::PluginPlaceholder
   kPostMessageReceiver,              // chrome_pdf::PostMessageReceiver
   kPostMessageScriptableObject,  // extensions::(anonymous)::ScriptableObject
-  kReadAnythingAppController,    // ReadAnythingAppController
   kRemoteObject,                 // blink::RemoteObject
   kScriptState,                  // blink::ScriptState
   kSearchBoxBindings,            // SearchBoxBindings

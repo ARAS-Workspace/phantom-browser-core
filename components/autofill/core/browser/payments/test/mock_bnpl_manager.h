@@ -43,11 +43,6 @@ class MockBnplManager : public payments::BnplManager {
               (override));
 
   MOCK_METHOD(void,
-              OnAmountExtractionReturnedFromAi,
-              (const payments::AiAmountExtractionResult::ResultType result),
-              (override));
-
-  MOCK_METHOD(void,
               OnUserDecisionToUseBnpl,
               (std::optional<int64_t> final_checkout_amount,
                OnBnplVcnFetchedCallback on_bnpl_vcn_fetched_callback),

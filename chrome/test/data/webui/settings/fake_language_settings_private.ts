@@ -55,7 +55,6 @@ export class FakeLanguageSettingsPrivate extends TestBrowserProxy {
         code: 'en',
         displayName: 'English',
         nativeDisplayName: 'English',
-        supportsTranslate: true,
       },
       {
         code: 'en-CA',
@@ -70,7 +69,6 @@ export class FakeLanguageSettingsPrivate extends TestBrowserProxy {
         nativeDisplayName: 'English (United States)',
         supportsSpellcheck: true,
         supportsUI: true,
-        supportsTranslate: true,
       },
       {
         // A standalone language.
@@ -78,7 +76,6 @@ export class FakeLanguageSettingsPrivate extends TestBrowserProxy {
         displayName: 'Swahili',
         nativeDisplayName: 'Kiswahili',
         supportsSpellcheck: true,
-        supportsTranslate: true,
         supportsUI: true,
       },
       {
@@ -93,7 +90,6 @@ export class FakeLanguageSettingsPrivate extends TestBrowserProxy {
         code: 'no',
         displayName: 'Norwegian',
         nativeDisplayName: 'norsk',
-        supportsTranslate: true,
       },
       {
         // Norwegian language codes don't start with "no-" but should still
@@ -103,7 +99,6 @@ export class FakeLanguageSettingsPrivate extends TestBrowserProxy {
         displayName: 'Norwegian Bokmål',
         nativeDisplayName: 'norsk bokmål',
         supportsSpellcheck: true,
-        supportsTranslate: true,
         supportsUI: true,
       },
       {
@@ -201,48 +196,6 @@ export class FakeLanguageSettingsPrivate extends TestBrowserProxy {
   }
 
   /**
-   * Gets languages that should always be automatically translated.
-   */
-  getAlwaysTranslateLanguages() {
-    const alwaysTranslateMap =
-        PrefService.getInstance()
-            .getPref<Record<string, string>>('translate_allowlists')
-            .value;
-    return Promise.resolve(Object.keys(alwaysTranslateMap));
-  }
-
-  /**
-   * Sets whether a given language should always be automatically translated.
-   */
-  setLanguageAlwaysTranslateState(
-      languageCode: string, alwaysTranslate: boolean) {
-    // Need to create a copy of the translate_allowlist object so that
-    // preference observers are notified during tests.
-    const alwaysTranslateMap = Object.assign(
-        {},
-        PrefService.getInstance()
-            .getPref<Record<string, string>>('translate_allowlists')
-            .value);
-    if (alwaysTranslate) {
-      // The target language is not used in tests so set to 'en'.
-      alwaysTranslateMap[languageCode] = 'en';
-    } else {
-      delete alwaysTranslateMap[languageCode];
-    }
-    PrefService.getInstance().setPrefValue(
-        'translate_allowlists', alwaysTranslateMap);
-  }
-
-  /**
-   * Gets languages that should never be offered to translate.
-   */
-  getNeverTranslateLanguages() {
-    return Promise.resolve(PrefService.getInstance()
-                               .getPref<string[]>('translate_blocked_languages')
-                               .value);
-  }
-
-  /**
    * Enables a language, adding it to the Accept-Language list (used to decide
    * which languages to translate, generate the Accept-Language header, etc.).
    */
@@ -274,32 +227,6 @@ export class FakeLanguageSettingsPrivate extends TestBrowserProxy {
     languages.splice(index, 1);
     PrefService.getInstance().setPrefValue(
         'intl.accept_languages', languages.join(','));
-  }
-
-  /**
-   * Enables/Disables translation for the given language.
-   * This respectively removes/adds the language to the blocked set in the
-   * preferences.
-   */
-  setEnableTranslationForLanguage(languageCode: string, enable: boolean) {
-    const pref = PrefService.getInstance().getPref<string[]>(
-        'translate_blocked_languages');
-    const index = pref.value.indexOf(languageCode);
-    if (enable) {
-      if (index === -1) {
-        return;
-      }
-      const updated = [...pref.value];
-      updated.splice(index, 1);
-      PrefService.getInstance().setPrefValue(
-          'translate_blocked_languages', updated);
-    } else {
-      if (index !== -1) {
-        return;
-      }
-      PrefService.getInstance().appendPrefListItem(
-          'translate_blocked_languages', languageCode);
-    }
   }
 
   /**
@@ -341,21 +268,6 @@ export class FakeLanguageSettingsPrivate extends TestBrowserProxy {
 
     PrefService.getInstance().setPrefValue(
         'intl.accept_languages', languages.join(','));
-  }
-
-  /**
-   * Gets the translate target language (in most cases, the display locale).
-   */
-  getTranslateTargetLanguage() {
-    return Promise.resolve('en');
-  }
-
-  /**
-   * Sets the translate target language.
-   */
-  setTranslateTargetLanguage(languageCode: string) {
-    PrefService.getInstance().setPrefValue(
-        'translate_recent_target', languageCode);
   }
 
   /**

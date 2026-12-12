@@ -10,7 +10,6 @@
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/dawn_context_provider.h"
@@ -310,21 +309,6 @@ bool OzoneImageBackingFactory::IsSupported(
     }
   }
 
-#if BUILDFLAG(IS_FUCHSIA)
-  if (gr_context_type != GrContextType::kVulkan) {
-    return false;
-  }
-
-  // For now just use OzoneImageBacking for primary plane buffers.
-  // TODO(crbug.com/40219694): When Vulkan/GL interop is supported on Fuchsia
-  // OzoneImageBacking should be used for all scanout buffers.
-  constexpr auto kPrimaryPlaneUsageFlags = SHARED_IMAGE_USAGE_DISPLAY_READ |
-                                           SHARED_IMAGE_USAGE_DISPLAY_WRITE |
-                                           SHARED_IMAGE_USAGE_SCANOUT;
-  if (usage != kPrimaryPlaneUsageFlags || gmb_type != gfx::EMPTY_BUFFER) {
-    return false;
-  }
-#endif
 
   return true;
 }
@@ -346,13 +330,8 @@ bool OzoneImageBackingFactory::CanImportNativePixmapToVulkan() {
 
 bool OzoneImageBackingFactory::CanVulkanSynchronizeGpuFence() {
 #if BUILDFLAG(ENABLE_VULKAN)
-#if BUILDFLAG(IS_FUCHSIA)
-  constexpr auto kGpuFenceExternalSemaphoreHandleType =
-      VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_ZIRCON_EVENT_BIT_FUCHSIA;
-#else
   constexpr auto kGpuFenceExternalSemaphoreHandleType =
       VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
-#endif
   if (!shared_context_state_->vk_context_provider()) {
     return false;
   }
@@ -369,35 +348,19 @@ bool OzoneImageBackingFactory::CanVulkanSynchronizeGpuFence() {
 }
 
 bool OzoneImageBackingFactory::CanImportNativePixmapToWebGPU() {
-#if BUILDFLAG(IS_CHROMEOS)
-  // Safe to always return true here, as it's not possible to create a WebGPU
-  // adapter that doesn't support importing native pixmaps:
-  // https://source.chromium.org/chromium/chromium/src/+/main:gpu/command_buffer/service/webgpu_decoder_impl.cc;drc=daed597d580d450d36578c0cc53b4f72d3b507da;l=1291
-  // TODO(crbug.com/40855765): To check it without vk_context_provider.
-  return true;
-#else
-  // Disable all WebGPU ozone usage for non-Chromeos Ozone (Fuchsia, Linux).
-  // WebGPU on non-ChromeOS will now go through the ExternalVkImageBacking. Long
-  // term we will return to using the ozone backing on devices that have sync
-  // fences.
-  // TODO(crbug.com/330385376): Support dynamic switching of fence types in
-  // dawn and runtime extension testing.
-  // This testing in runtime can be done where graphite is enabled by checking
-  // against features in the 'dawn_context_provider' in the
+  // Disable all WebGPU ozone usage Ozone (Fuchsia, Linux). WebGPU will now go
+  // through the ExternalVkImageBacking. Long term we will return to using the
+  // ozone backing on devices that have sync fences. TODO(crbug.com/330385376):
+  // Support dynamic switching of fence types in dawn and runtime extension
+  // testing. This testing in runtime can be done where graphite is enabled by
+  // checking against features in the 'dawn_context_provider' in the
   // 'shared_context_state_'.
   return false;
-#endif
 }
 
 bool OzoneImageBackingFactory::CanWebGPUSynchronizeGpuFence() {
-#if BUILDFLAG(IS_CHROMEOS)
-  // Dawn always use sync files on ChromeOS so it's safe to unconditionally
-  // return true here.
-  return true;
-#else
   // TODO: somehow check if Dawn is using sync files.
   return false;
-#endif
 }
 
 bool OzoneImageBackingFactory::IsSupportedForAccessStream(

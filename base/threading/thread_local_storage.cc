@@ -16,7 +16,6 @@
 #include "base/sampling_heap_profiler/poisson_allocation_sampler.h"
 #include "base/synchronization/lock.h"
 #include "build/build_config.h"
-#include "partition_alloc/buildflags.h"
 
 #if BUILDFLAG(IS_MAC) && defined(ARCH_CPU_X86_64)
 #include <pthread.h>
@@ -417,27 +416,7 @@ namespace base {
 
 namespace internal {
 
-#if BUILDFLAG(IS_WIN)
-void PlatformThreadLocalStorage::OnThreadExit() {
-  PlatformThreadLocalStorage::TLSKey key =
-      g_native_tls_key.load(std::memory_order_relaxed);
-  if (key == PlatformThreadLocalStorage::TLS_KEY_OUT_OF_INDEXES) {
-    return;
-  }
-  TlsVectorEntry* tls_vector = nullptr;
-  const TlsVectorState state = GetTlsVectorStateAndValue(key, &tls_vector);
-
-  // On Windows, thread destruction callbacks are only invoked once per module,
-  // so there should be no way that this could be invoked twice.
-  DCHECK_NE(state, TlsVectorState::kDestroyed);
-
-  // Maybe we have never initialized TLS for this thread.
-  if (state == TlsVectorState::kUninitialized) {
-    return;
-  }
-  OnThreadExitInternal(tls_vector);
-}
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 void PlatformThreadLocalStorage::OnThreadExit(void* value) {
   // On posix this function may be called twice. The first pass calls dtors and
   // sets state to kDestroyed. The second pass sets kDestroyed to
@@ -453,7 +432,7 @@ void PlatformThreadLocalStorage::OnThreadExit(void* value) {
 
   OnThreadExitInternal(tls_vector);
 }
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace internal
 
@@ -472,11 +451,7 @@ bool ThreadLocalStorage::HasBeenDestroyed() {
 void ThreadLocalStorage::Slot::Initialize(TLSDestructorFunc destructor) {
   // The heap sampler uses TLS internally. Disable allocation sampling before
   // allocating TLS-internal structures, to safeguard against reentrancy.
-#if BUILDFLAG(IS_IOS) && !PA_BUILDFLAG(USE_ALLOCATOR_SHIM)
-  // Heap sampler is only built on IOS when the allocator shim is enabled.
-#else
   base::PoissonAllocationSampler::ScopedMuteThreadSamples mute_heap_sampler;
-#endif
 
   PlatformThreadLocalStorage::TLSKey key =
       g_native_tls_key.load(std::memory_order_relaxed);

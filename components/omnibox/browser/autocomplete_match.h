@@ -47,11 +47,6 @@
 #include "ui/gfx/range/range.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_weak_ref.h"
-#include "base/android/scoped_java_ref.h"
-#endif
-
 class AutocompleteProvider;
 class OmniboxAction;
 class TemplateURL;
@@ -337,45 +332,6 @@ struct AutocompleteMatch {
   AutocompleteMatch& operator=(const AutocompleteMatch& match);
   AutocompleteMatch& operator=(AutocompleteMatch&& match) noexcept;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Returns a corresponding Java object, creating it if necessary.
-  // NOTE: Android specific methods are defined in autocomplete_match_android.cc
-  base::android::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
-      JNIEnv* env,
-      const TemplateURLService* template_url_service) const;
-
-  // Update the bond with- or drop the Java AutocompleteMatch instance.
-  // This should be called whenever the native AutocompleteMatch object is
-  // updated for an existing Java object.
-  void UpdateJavaObjectNativeRef();
-
-  // Notify the Java object that its native counterpart is about to be
-  // destroyed.
-  void DestroyJavaObject();
-
-  // Returns a corresponding Java Class object.
-  static jclass GetClazz(JNIEnv* env);
-
-  // Update the clipboard match with the current clipboard data.
-  void UpdateWithClipboardContent(
-      JNIEnv* env,
-      const base::android::JavaRef<jobject>& j_callback);
-
-  // Called when the match is updated with the clipboard content.
-  void OnClipboardSuggestionContentUpdated(
-      const base::android::JavaRef<jobject>& j_callback);
-
-  // Update the Java object with clipboard content.
-  void UpdateClipboardContent(JNIEnv* env);
-  // Update the Java object with new destination URL.
-  void UpdateJavaNavigationDetails();
-  // Update the Java object with new Answer-in-Suggest.
-  void UpdateJavaAnswer();
-  // Update the Java object description.
-  void UpdateJavaDescription();
-#endif
-
-#if (!BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_VR)) && !BUILDFLAG(IS_IOS)
   // Converts omnibox::AnswerType to an answer vector icon.
   static const gfx::VectorIcon& AnswerTypeToAnswerIcon(
       omnibox::AnswerType type);
@@ -392,7 +348,6 @@ struct AutocompleteMatch {
   // starter pack suggestion (e.g. @tabs, @history, @bookmarks, etc.).
   const gfx::VectorIcon& GetVectorIcon(bool is_bookmark,
                                        const TemplateURL* turl = nullptr) const;
-#endif
 
   // Comparison function for determining whether the first match is better than
   // the second.
@@ -632,10 +587,7 @@ struct AutocompleteMatch {
   // `keyword_state` will be set to `KeywordState::kNone`.
   // `keyword_placeholder_out` will be set to any placeholder text the keyword
   // wants to display. Set for both hint and non-hint keyword modes.
-  // `is_history_embeddings_enabled` will affect the placeholder text for the
-  // @history keyword.
   void GetKeywordUiState(const TemplateURLService* template_url_service,
-                         bool is_history_embeddings_enabled,
                          KeywordState* keyword_state,
                          std::u16string* keyword_out,
                          std::u16string* keyword_placeholder_out) const;
@@ -650,9 +602,7 @@ struct AutocompleteMatch {
   // TemplateURL, returned for both hint and non-hint keyword modes.
   // The `template_url` may be nullptr and this method often defaults to
   // returning the empty string.
-  static std::u16string GetKeywordPlaceholder(
-      const TemplateURL* template_url,
-      bool is_history_embeddings_enabled);
+  static std::u16string GetKeywordPlaceholder(const TemplateURL* template_url);
 
   // Returns the `TemplateURL` associated with this match. This may be nullptr
   // if the match has no keyword OR if the keyword no longer corresponds to a
@@ -734,9 +684,6 @@ struct AutocompleteMatch {
 
   // Returns true if the match is eligible for ML scoring signal logging.
   bool IsMlSignalLoggingEligible() const;
-
-  // Returns true if the match is eligible to be re-scored by ML scoring.
-  bool IsMlScoringEligible() const;
 
   // Filter `OmniboxActions` based on the supplied qualifiers. The order of the
   // supplied qualifiers determines the preference.
@@ -1032,11 +979,6 @@ struct AutocompleteMatch {
   // Unset if it has not been computed yet.
   std::optional<bool> has_tab_match;
 
-#if BUILDFLAG(IS_ANDROID)
-  // The Android tab ID of the matching tab, if `has_tab_match` is true.
-  int android_tab_id = 0;
-#endif
-
   // Set to a `TemplateURL`'s keyword; e.g. 'youtube.com' or '@bookmarks'. Set
   // by the `AutocompleteController`, not individual providers. This determines
   // which keyword to activate if the user focuses this instant-keyword (e.g.
@@ -1112,16 +1054,6 @@ struct AutocompleteMatch {
   // Signals for ML scoring.
   std::optional<ScoringSignals> scoring_signals;
 
-  // A flag to mark whether this would've been excluded from the "original" list
-  // of matches. Traditionally, providers limit the number of suggestions they
-  // provide to the top N most relevant matches. When ML scoring is enabled,
-  // however, providers pass ALL suggestion candidates to the controller. When
-  // this flag is true, this match is an "extra" suggestion that would've
-  // originally been culled by the provider.
-  // TODO(yoangela|manukh): Currently unused except in tests. Remove if not
-  //   needed. Might be needed when increasing the max provider limit?
-  bool culled_by_provider = false;
-
   // True for shortcut suggestions that were boosted. Used for grouping logic.
   // TODO(manukh): Remove this field and use `suggestion_group_id` once grouping
   //   launches. In the meantime, shortcut grouping won't work for users in the
@@ -1136,12 +1068,6 @@ struct AutocompleteMatch {
   // their contents/description text.
   std::u16string iph_link_text;
   GURL iph_link_url;
-
-  // The text to show above the match contents & description for
-  // `HISTORY_EMBEDDINGS_ANSWER` matches.
-  std::u16string history_embeddings_answer_header_text;
-  // Whether the answer is still loading and should therefore show a throbber.
-  bool history_embeddings_answer_header_loading = false;
 
   // The user feedback on the match.
   FeedbackType feedback_type = FeedbackType::kNone;
@@ -1169,19 +1095,6 @@ struct AutocompleteMatch {
   }
 
  private:
-#if BUILDFLAG(IS_ANDROID)
-  // Corresponding Java object.
-  // This element should not be copied with the rest of the AutocompleteMatch
-  // object to ensure consistent 1:1 relationship between the objects.
-  // This object should never be accessed directly. To acquire a reference to
-  // java object, call the GetOrCreateJavaObject().
-  // Note that this object is lazily constructed to avoid creating Java matches
-  // for throw away AutocompleteMatch objects, eg. during Classify() or
-  // QualifyPartialUrlQuery() calls.
-  // See AutocompleteControllerAndroid for more details.
-  mutable std::unique_ptr<base::android::ScopedJavaGlobalRef<jobject>>
-      java_match_;
-#endif
   base::WeakPtrFactory<AutocompleteMatch> weak_ptr_factory_{this};
 };
 

@@ -53,20 +53,12 @@ class HEADLESS_EXPORT HeadlessContentMainDelegate
       const std::string& process_type,
       content::MainFunctionParams main_function_params) override;
   std::optional<int> PreBrowserMain() override;
-#if BUILDFLAG(IS_WIN)
-  bool ShouldHandleConsoleControlEvents() override;
-#endif
   content::ContentClient* CreateContentClient() override;
   content::ContentBrowserClient* CreateContentBrowserClient() override;
   content::ContentUtilityClient* CreateContentUtilityClient() override;
   content::ContentRendererClient* CreateContentRendererClient() override;
 
   std::optional<int> PostEarlyInitialization(InvokedIn invoked_in) override;
-
-#if defined(HEADLESS_SUPPORT_FIELD_TRIALS)
-  bool ShouldCreateFeatureList(InvokedIn invoked_in) override;
-  bool ShouldInitializeMojo(InvokedIn invoked_in) override;
-#endif
 
 #if BUILDFLAG(IS_MAC)
   void PlatformPreBrowserMain();
@@ -77,7 +69,7 @@ class HEADLESS_EXPORT HeadlessContentMainDelegate
   // Note this is nullptr in processes other than the browser.
   HeadlessBrowserImpl* browser() const { return browser_.get(); }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   void ZygoteForked() override;
 #endif
 

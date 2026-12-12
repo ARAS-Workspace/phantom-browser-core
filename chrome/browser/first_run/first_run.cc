@@ -145,11 +145,7 @@ void ImportFromFile(Profile* profile,
   source_profile.importer_type = user_data_importer::TYPE_BOOKMARKS_FILE;
 
   const base::FilePath::StringType& import_bookmarks_path_str =
-#if BUILDFLAG(IS_WIN)
-      base::UTF8ToWide(import_bookmarks_path);
-#else
       import_bookmarks_path;
-#endif
   source_profile.source_path = base::FilePath(import_bookmarks_path_str);
 
   ImportFromSourceProfile(source_profile, profile,
@@ -317,7 +313,7 @@ void SetupInitialPrefsFromInstallPrefs(
 
 // -- Platform-specific functions --
 
-#if !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_BSD)
+#if !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_BSD)
 bool IsOrganicFirstRun() {
   std::string brand;
   google_brand::GetBrand(&brand);
@@ -345,7 +341,6 @@ void RegisterProfilePrefs(
   registry->RegisterBooleanPref(prefs::kImportBookmarks, false);
   registry->RegisterBooleanPref(prefs::kImportHistory, false);
   registry->RegisterBooleanPref(prefs::kImportHomepage, false);
-  registry->RegisterBooleanPref(prefs::kImportSavedPasswords, false);
   registry->RegisterBooleanPref(prefs::kImportSearchEngine, false);
 }
 
@@ -486,7 +481,6 @@ void AutoImport(
       {prefs::kImportBookmarks, user_data_importer::FAVORITES},
       {prefs::kImportHistory, user_data_importer::HISTORY},
       {prefs::kImportHomepage, user_data_importer::HOME_PAGE},
-      {prefs::kImportSavedPasswords, user_data_importer::PASSWORDS},
       {prefs::kImportSearchEngine, user_data_importer::SEARCH_ENGINES},
   };
 

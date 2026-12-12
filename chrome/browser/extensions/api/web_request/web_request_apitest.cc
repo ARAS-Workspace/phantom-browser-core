@@ -37,7 +37,6 @@
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/devtools/protocol/devtools_protocol_test_support.h"
-#include "chrome/browser/devtools/url_constants.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/extensions/error_console/error_console_test_observer.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
@@ -151,37 +150,19 @@
 #include "ui/webui/untrusted_web_ui_browsertest_util.h"  // nogncheck
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/android/tab_android.h"
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#include "chrome/test/base/android/android_ui_test_utils.h"
-#endif
-
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/extensions/test_extension_action_dispatcher_observer.h"
-#include "chrome/browser/search/search.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/login/login_handler.h"                 // nogncheck
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"  // nogncheck
-#include "chrome/browser/ui/search/ntp_test_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/network_session_configurator/common/network_switches.h"
 #include "net/cert/x509_certificate.h"
 #include "ui/base/ui_base_features.h"
-#if BUILDFLAG(ENABLE_WEBUI_NTP)
-#include "chrome/browser/new_tab_page/one_google_bar/one_google_bar_loader.h"
-#include "chrome/browser/new_tab_page/one_google_bar/one_google_bar_service.h"
-#include "chrome/browser/new_tab_page/one_google_bar/one_google_bar_service_factory.h"
-#endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -332,20 +313,6 @@ base::Value ExecuteScriptAndReturnValue(const ExtensionId& extension_id,
       context, extension_id, script,
       BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
 }
-
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-std::optional<bool> ExecuteScriptAndReturnBool(const ExtensionId& extension_id,
-                                               content::BrowserContext* context,
-                                               const std::string& script) {
-  std::optional<bool> result;
-  base::Value script_result =
-      ExecuteScriptAndReturnValue(extension_id, context, script);
-  if (script_result.is_bool()) {
-    result = script_result.GetBool();
-  }
-  return result;
-}
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 std::optional<std::string> ExecuteScriptAndReturnString(
     const ExtensionId& extension_id,
@@ -648,8 +615,6 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiDispatchModeTest,
 }
 
 // Regression test for https://crbug.com/395985663.
-// TODO(crbug.com/399261153): Flaky on Android.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
                        ExtensionRequestRedirectToServer) {
   ASSERT_TRUE(StartEmbeddedTestServer());
@@ -707,7 +672,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
   ASSERT_TRUE(LoadExtension(test_dir.UnpackedPath()));
   ASSERT_TRUE(result_catcher.GetNextResult()) << result_catcher.message();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 using ContextType = extensions::browser_test_util::ContextType;
 
@@ -1210,8 +1174,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest, DISABLED_WebRequestTypes) {
 
 // Test that a request to an OpenSearch description document (OSDD) generates
 // an event with the expected details.
-// Flaky on Windows and Mac: https://crbug.com/40771884
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+// Flaky on Mac: https://crbug.com/40771884
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_WebRequestTestOSDD DISABLED_WebRequestTestOSDD
 #else
 #define MAYBE_WebRequestTestOSDD WebRequestTestOSDD
@@ -1672,8 +1636,8 @@ INSTANTIATE_TEST_SUITE_P(
             BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
     ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
 
-// TODO: crbug.com/40915577 - Re-enable tests on Mac and CrOS.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
+// TODO: crbug.com/40915577 - Re-enable tests on Mac.
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_WebRequestCORSWithExtraHeaders \
   DISABLED_WebRequestCORSWithExtraHeaders
 #else
@@ -1740,8 +1704,7 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
 // TODO(crbug.com/40259518): test is flaky on Mac10.14.
 // TODO(crbug.com/40282182): test is flaky on linux tests.
 // TODO(crbug.com/393555373): test is flaky on Windows.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #define MAYBE_WebRequestRedirectsWorkers DISABLED_WebRequestRedirectsWorkers
 #else
 #define MAYBE_WebRequestRedirectsWorkers WebRequestRedirectsWorkers
@@ -2002,35 +1965,24 @@ IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiTestWithContextType,
                                               ReplyBehavior::kWillReply);
   ExtensionTestMessageListener listener_main2("web_request_status2",
                                               ReplyBehavior::kWillReply);
-// Android does not support platform apps, so tests for requests from apps are
-// omitted. See https://crbug.com/440452765 for more details.
-#if !BUILDFLAG(IS_ANDROID)
   ExtensionTestMessageListener listener_app("app_done");
-#endif  // !BUILDFLAG(IS_ANDROID)
   ExtensionTestMessageListener listener_extension("extension_done");
 
   // Set up webRequest listener
   ASSERT_TRUE(
       LoadExtension(test_data_dir_.AppendASCII("webrequest_extensions/main")));
-#if !BUILDFLAG(IS_ANDROID)
   EXPECT_TRUE(listener_main1.WaitUntilSatisfied());
-#endif  // !BUILDFLAG(IS_ANDROID)
   EXPECT_TRUE(listener_main2.WaitUntilSatisfied());
 
-#if !BUILDFLAG(IS_ANDROID)
   // Perform some network activity in an app.
   ASSERT_TRUE(
       LoadExtension(test_data_dir_.AppendASCII("webrequest_extensions/app"),
                     {.context_type = ContextType::kFromManifest}));
-#endif  // !BUILDFLAG(IS_ANDROID)
-  // Perform some network activity in another extension.
   ASSERT_TRUE(LoadExtension(
       test_data_dir_.AppendASCII("webrequest_extensions/extension"),
       {.context_type = ContextType::kFromManifest}));
 
-#if !BUILDFLAG(IS_ANDROID)
   EXPECT_TRUE(listener_app.WaitUntilSatisfied());
-#endif  // !BUILDFLAG(IS_ANDROID)
   EXPECT_TRUE(listener_extension.WaitUntilSatisfied());
 
   // Load a page, a content script from "webrequest_extensions/extension" will
@@ -2629,15 +2581,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest, WebSocketRequestOnWorker) {
 }
 
 // Tests that a clean close from the server is not reported as an error when
-// there is a race between OnDropChannel and SendFrame.
-// Regression test for https://crbug.com/40616409.
-//
-// TODO(b:332825952): Flaky on linux-chromeos-dbg
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_WebSocketCleanClose DISABLED_WebSocketCleanClose
-#else
+// there is a race between OnDropChannel and SendFrame. Regression test for
+// https://crbug.com/40616409.
 #define MAYBE_WebSocketCleanClose WebSocketCleanClose
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest, MAYBE_WebSocketCleanClose) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   ASSERT_TRUE(StartWebSocketServer());
@@ -2943,9 +2889,6 @@ IN_PROC_BROWSER_TEST_F(
 
   // Create a profile that will be destroyed later.
   base::ScopedAllowBlockingForTesting allow_blocking;
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::ProfileHelper::SetAlwaysReturnPrimaryUserForTesting(true);
-#endif  // BUILDFLAG(IS_CHROMEOS)
   ProfileManager* profile_manager = g_browser_process->profile_manager();
   std::unique_ptr<Profile> temp_profile = Profile::CreateProfile(
       profile_manager->user_data_dir().AppendASCII("profile"), nullptr,
@@ -3285,247 +3228,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionWebRequestApiTest,
   EXPECT_FALSE(HasSeenWebRequestInBackgroundScript(extension, profile(),
                                                    web_url.GetHost()));
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-// Test fixture which sets a custom NTP Page.
-// Not ported to desktop Android because the Android NTP is native UI.
-class NTPInterceptionWebRequestAPITest
-    : public ExtensionApiTest,
-      public testing::WithParamInterface<ContextType> {
- public:
-  NTPInterceptionWebRequestAPITest()
-      : ExtensionApiTest(GetParam()),
-        https_test_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
-
-  NTPInterceptionWebRequestAPITest(const NTPInterceptionWebRequestAPITest&) =
-      delete;
-  NTPInterceptionWebRequestAPITest& operator=(
-      const NTPInterceptionWebRequestAPITest&) = delete;
-  ~NTPInterceptionWebRequestAPITest() override = default;
-
-  // ExtensionApiTest override:
-  void SetUpOnMainThread() override {
-    ExtensionApiTest::SetUpOnMainThread();
-    test_data_dir_ = test_data_dir_.AppendASCII("webrequest")
-                         .AppendASCII("ntp_request_interception");
-    https_test_server_.ServeFilesFromDirectory(test_data_dir_);
-    ASSERT_TRUE(https_test_server_.Start());
-
-    GURL ntp_url = https_test_server_.GetURL("/fake_ntp.html");
-    ntp_test_utils::SetUserSelectedDefaultSearchProvider(
-        profile(), https_test_server_.base_url().spec(), ntp_url.spec());
-  }
-
-  const net::EmbeddedTestServer* https_test_server() const {
-    return &https_test_server_;
-  }
-
- private:
-  net::EmbeddedTestServer https_test_server_;
-};
-
-INSTANTIATE_TEST_SUITE_P(PersistentBackground,
-                         NTPInterceptionWebRequestAPITest,
-                         ::testing::Values(ContextType::kPersistentBackground));
-
-INSTANTIATE_TEST_SUITE_P(ServiceWorker,
-                         NTPInterceptionWebRequestAPITest,
-                         ::testing::Values(ContextType::kServiceWorker));
-
-// Ensures that requests made by the NTP Instant renderer are hidden from the
-// Web Request API. Regression test for crbug.com/40089982.
-IN_PROC_BROWSER_TEST_P(NTPInterceptionWebRequestAPITest,
-                       NTPRendererRequestsHidden) {
-  // Loads an extension which tries to intercept requests to
-  // "fake_ntp_script.js", which will be loaded as part of the NTP renderer.
-  ExtensionTestMessageListener listener("ready", ReplyBehavior::kWillReply);
-  const Extension* extension =
-      LoadExtension(test_data_dir_.AppendASCII("extension"));
-  ASSERT_TRUE(extension);
-  EXPECT_TRUE(listener.WaitUntilSatisfied());
-  // Wait for webRequest listeners to be set up.
-  profile()->GetDefaultStoragePartition()->FlushNetworkInterfaceForTesting();
-
-  // Have the extension listen for requests to |fake_ntp_script.js|.
-  listener.Reply(https_test_server()->GetURL("/fake_ntp_script.js").spec());
-
-  // Returns true if the given extension was able to intercept the request to
-  // "fake_ntp_script.js".
-  auto was_script_request_intercepted =
-      [this](const ExtensionId& extension_id) {
-        const std::optional<bool> result = ExecuteScriptAndReturnBool(
-            extension_id, profile(), "getAndResetRequestIntercepted();");
-        DCHECK(result);
-        return *result;
-      };
-
-  // Returns true if the given |web_contents| has window.scriptExecuted set to
-  // true;
-  auto was_ntp_script_loaded = [](content::WebContents* web_contents) {
-    return content::EvalJs(web_contents, "!!window.scriptExecuted;")
-        .ExtractBool();
-  };
-
-  WebContents* web_contents = GetActiveWebContents();
-
-  // Navigate to the NTP. The request for "fake_ntp_script.js" should not have
-  // reached the extension, since it was made by the instant NTP renderer, which
-  // is semi-privileged.
-  ASSERT_TRUE(NavigateToURL(web_contents, chrome::ChromeUINewTabURLAsGURL()));
-  EXPECT_TRUE(was_ntp_script_loaded(web_contents));
-  ASSERT_TRUE(search::IsInstantNTP(web_contents));
-  EXPECT_FALSE(was_script_request_intercepted(extension->id()));
-
-  // However, when a normal webpage requests the same script, the request should
-  // be seen by the extension.
-  ASSERT_TRUE(NavigateToURL(
-      web_contents, https_test_server()->GetURL("/page_with_ntp_script.html")));
-  EXPECT_TRUE(was_ntp_script_loaded(web_contents));
-  ASSERT_FALSE(search::IsInstantNTP(web_contents));
-  EXPECT_TRUE(was_script_request_intercepted(extension->id()));
-}
-
-#if BUILDFLAG(ENABLE_WEBUI_NTP)
-// Test fixture testing that requests made for the OneGoogleBar on behalf of
-// the WebUI NTP can't be intercepted by extensions.
-class WebUiNtpInterceptionWebRequestAPITest
-    : public ExtensionApiTest,
-      public OneGoogleBarServiceObserver,
-      public testing::WithParamInterface<ContextType> {
- public:
-  WebUiNtpInterceptionWebRequestAPITest()
-      : ExtensionApiTest(GetParam()),
-        https_test_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
-  WebUiNtpInterceptionWebRequestAPITest(
-      const WebUiNtpInterceptionWebRequestAPITest&) = delete;
-  WebUiNtpInterceptionWebRequestAPITest& operator=(
-      const WebUiNtpInterceptionWebRequestAPITest&) = delete;
-  ~WebUiNtpInterceptionWebRequestAPITest() override = default;
-
-  // ExtensionApiTest override:
-  void SetUp() override {
-    https_test_server_.RegisterRequestMonitor(base::BindRepeating(
-        &WebUiNtpInterceptionWebRequestAPITest::MonitorRequest,
-        base::Unretained(this)));
-    ASSERT_TRUE(https_test_server_.InitializeAndListen());
-    ExtensionApiTest::SetUp();
-  }
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    ExtensionApiTest::SetUpCommandLine(command_line);
-    command_line->AppendSwitchASCII(switches::kGoogleBaseURL,
-                                    https_test_server_.base_url().spec());
-  }
-  void SetUpOnMainThread() override {
-    ExtensionApiTest::SetUpOnMainThread();
-
-    https_test_server_.StartAcceptingConnections();
-
-    one_google_bar_url_ =
-        one_google_bar_service()->loader_for_testing()->GetLoadURLForTesting();
-
-    // Can't declare |runloop_| as a data member on the stack since it needs to
-    // be be constructed from a single-threaded context.
-    runloop_ = std::make_unique<base::RunLoop>();
-    one_google_bar_service()->AddObserver(this);
-  }
-
-  // OneGoogleBarServiceObserver overrides:
-  void OnOneGoogleBarDataUpdated() override { runloop_->Quit(); }
-  void OnOneGoogleBarServiceShuttingDown() override {
-    one_google_bar_service()->RemoveObserver(this);
-  }
-
-  GURL one_google_bar_url() const { return one_google_bar_url_; }
-
-  // Waits for OneGoogleBar data to be updated. Should only be used once.
-  void WaitForOneGoogleBarDataUpdate() { runloop_->Run(); }
-
-  bool GetAndResetOneGoogleBarRequestSeen() {
-    base::AutoLock lock(lock_);
-    bool result = one_google_bar_request_seen_;
-    one_google_bar_request_seen_ = false;
-    return result;
-  }
-
- private:
-  OneGoogleBarService* one_google_bar_service() {
-    return OneGoogleBarServiceFactory::GetForProfile(profile());
-  }
-
-  void MonitorRequest(const net::test_server::HttpRequest& request) {
-    if (request.GetURL() == one_google_bar_url_) {
-      base::AutoLock lock(lock_);
-      one_google_bar_request_seen_ = true;
-    }
-  }
-
-  net::EmbeddedTestServer https_test_server_;
-  std::unique_ptr<base::RunLoop> runloop_;
-
-  // Initialized on the UI thread in SetUpOnMainThread. Read on UI and Embedded
-  // Test Server IO thread thereafter.
-  GURL one_google_bar_url_;
-
-  // Accessed on multiple threads- UI and Embedded Test Server IO thread. Access
-  // requires acquiring |lock_|.
-  bool one_google_bar_request_seen_ = false;
-
-  base::Lock lock_;
-};
-
-INSTANTIATE_TEST_SUITE_P(PersistentBackground,
-                         WebUiNtpInterceptionWebRequestAPITest,
-                         ::testing::Values(ContextType::kPersistentBackground));
-
-INSTANTIATE_TEST_SUITE_P(ServiceWorker,
-                         WebUiNtpInterceptionWebRequestAPITest,
-                         ::testing::Values(ContextType::kServiceWorker));
-
-// TODO(https://crbug.com/407399340): Failing on various bots;
-// msan, asan, dbg, code coverage, chromeos-rel.
-IN_PROC_BROWSER_TEST_P(WebUiNtpInterceptionWebRequestAPITest,
-                       DISABLED_OneGoogleBarRequestsHidden) {
-  // Loads an extension which tries to intercept requests to the OneGoogleBar.
-  ExtensionTestMessageListener listener("ready", ReplyBehavior::kWillReply);
-  const Extension* extension =
-      LoadExtension(test_data_dir_.AppendASCII("webrequest")
-                        .AppendASCII("ntp_request_interception")
-                        .AppendASCII("extension"));
-  ASSERT_TRUE(extension);
-  EXPECT_TRUE(listener.WaitUntilSatisfied());
-
-  // Have the extension listen for requests to |one_google_bar_url()|.
-  listener.Reply(one_google_bar_url().spec());
-
-  // Returns true if the given extension was able to intercept the request to
-  // |one_google_bar_url()|.
-  auto was_script_request_intercepted =
-      [this](const ExtensionId& extension_id) {
-        std::optional<bool> result = ExecuteScriptAndReturnBool(
-            extension_id, profile(), "getAndResetRequestIntercepted();");
-        DCHECK(result);
-        return *result;
-      };
-
-  ASSERT_FALSE(GetAndResetOneGoogleBarRequestSeen());
-  auto* web_contents = GetActiveWebContents();
-  ASSERT_TRUE(NavigateToURL(web_contents, chrome::ChromeUINewTabURLAsGURL()));
-  ASSERT_EQ(ntp_test_utils::GetFinalNtpUrl(profile()),
-            GetActiveWebContents()->GetLastCommittedURL());
-  WaitForOneGoogleBarDataUpdate();
-  ASSERT_TRUE(GetAndResetOneGoogleBarRequestSeen());
-
-  // Ensure that the extension wasn't able to intercept the request.
-  EXPECT_FALSE(was_script_request_intercepted(extension->id()));
-
-  // A normal request to |one_google_bar_url()| (i.e. not made by
-  // OneGoogleBarFetcher) should be intercepted by extensions.
-  ASSERT_TRUE(NavigateToURL(web_contents, one_google_bar_url()));
-  EXPECT_TRUE(was_script_request_intercepted(extension->id()));
-  ASSERT_TRUE(GetAndResetOneGoogleBarRequestSeen());
-}
-#endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class WebRequestApiTestWithManagementPolicy
     : public ExtensionApiTestWithManagementPolicy,
@@ -5942,7 +5644,6 @@ INSTANTIATE_TEST_SUITE_P(
 
 // Test that a main frame request redirected by an extension has the correct
 // site_for_cookies and network_isolation_key parameters.
-#if !BUILDFLAG(IS_ANDROID)
 // flaky on android.
 IN_PROC_BROWSER_TEST_P(RedirectInfoWebRequestApiTest,
                        VerifyRedirectInfoMainFrame) {
@@ -5974,7 +5675,6 @@ IN_PROC_BROWSER_TEST_P(RedirectInfoWebRequestApiTest,
               redirected_origin,
               net::SiteForCookies::FromOrigin(redirected_origin))));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Test that a sub frame request redirected by an extension has the correct
 // site_for_cookies and network_isolation_key parameters.
@@ -6646,7 +6346,6 @@ IN_PROC_BROWSER_TEST_P(WebRequestPersistentListenersTest,
   EXPECT_EQ(2, request_count.GetInt());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // Android only supports manifest V3 / service worker.
 INSTANTIATE_TEST_SUITE_P(
     PersistentBackground,
@@ -6659,7 +6358,6 @@ INSTANTIATE_TEST_SUITE_P(
             ContextType::kPersistentBackground,
             BackgroundResourceFetchTestCase::kBackgroundResourceFetchDisabled)),
     ExtensionWebRequestApiTestWithContextType::PrintToStringParamName());
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 INSTANTIATE_TEST_SUITE_P(
     ServiceWorker,
@@ -8492,7 +8190,6 @@ IN_PROC_BROWSER_TEST_F(OnAuthRequiredApiTest,
   EXPECT_THAT(fetch_response, testing::HasSubstr("<title>"));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 class ServiceWorkerAuthTest : public OnAuthRequiredApiTest {
  public:
   void RegisterAdditionalHandlers() override {
@@ -8562,7 +8259,6 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerAuthTest,
   EXPECT_EQ("Auth success",
             EvalJs(GetActiveWebContents(), "document.body.textContent"));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests the behavior of an extension that registers an event listener
 // asynchronously.
@@ -9005,7 +8701,6 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest, RecordUkmOnNavigation) {
                       "chrome.test.sendMessage('ready');");
   ASSERT_TRUE(LoadPolicyExtension(test_dir1));
 
-#if !BUILDFLAG(IS_ANDROID)
   // declarativeWebRequest is only supported by manifest version 2 or lower.
   // Android doesn't support manifest version 2.
   TestExtensionDir test_dir2;
@@ -9031,15 +8726,8 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest, RecordUkmOnNavigation) {
   ExtensionTestMessageListener listener("ready");
   ASSERT_TRUE(LoadExtension(test_dir2.UnpackedPath()));
   EXPECT_TRUE(listener.WaitUntilSatisfied());
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// We don't support manifest version 2 on android, so only the first extension
-// will be loaded on android.
-#if BUILDFLAG(IS_ANDROID)
-  const size_t expected_entries = 1;
-#else
   const size_t expected_entries = 2;
-#endif
 
   base::RunLoop ukm_loop;
   ukm::TestAutoSetUkmRecorder ukm_recorder;
@@ -9059,9 +8747,7 @@ IN_PROC_BROWSER_TEST_F(ManifestV3WebRequestApiTest, RecordUkmOnNavigation) {
   EXPECT_TRUE(NavigateToURL(web_contents, kUrlA));
 
   const GURL kUrlB = embedded_test_server()->GetURL("b.com", "/simple.html");
-#if !BUILDFLAG(IS_ANDROID)
   EXPECT_TRUE(NavigateToURL(web_contents, kUrlB));
-#endif
 
   // Waits until UKM data is recorded.
   ukm_loop.Run();
@@ -9511,13 +9197,7 @@ INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          testing::Combine(testing::Bool(), testing::Bool()),
                          ExtensionWebRequestApiCoverageTest::DescribeParams);
 
-// TODO(crbug.com/502806827): Multiple worker threads creation fails silently on
-// Windows ASAN builds, causing this test to hang.
-#if BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)
-#define MAYBE_RequestInterceptionCoverage DISABLED_RequestInterceptionCoverage
-#else
 #define MAYBE_RequestInterceptionCoverage RequestInterceptionCoverage
-#endif
 IN_PROC_BROWSER_TEST_P(ExtensionWebRequestApiCoverageTest,
                        MAYBE_RequestInterceptionCoverage) {
   ASSERT_TRUE(StartWebSocketServer());

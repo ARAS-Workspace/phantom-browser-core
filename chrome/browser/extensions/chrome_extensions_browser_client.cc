@@ -5,14 +5,12 @@
 #include "chrome/browser/extensions/chrome_extensions_browser_client.h"
 
 #include <memory>
-#include <optional>
 #include <utility>
 
 #include "base/command_line.h"
 #include "base/logging.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/path_service.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
@@ -24,7 +22,6 @@
 #include "chrome/browser/app_mode/app_mode_utils.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
-#include "chrome/browser/download/download_crx_util.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/extensions/activity_log/activity_action_constants.h"
 #include "chrome/browser/extensions/activity_log/activity_actions.h"
@@ -50,50 +47,35 @@
 #include "chrome/browser/extensions/chrome_url_request_util.h"
 #include "chrome/browser/extensions/event_router_forwarder.h"
 #include "chrome/browser/extensions/extension_action_runner.h"
-#include "chrome/browser/extensions/extension_install_prompt.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/extensions/favicon/favicon_util.h"
 #include "chrome/browser/extensions/forced_extensions/install_stage_tracker_factory.h"
 #include "chrome/browser/extensions/install_tracker_factory.h"
-#include "chrome/browser/extensions/install_verifier_factory.h"
 #include "chrome/browser/extensions/pref_mapping.h"
 #include "chrome/browser/extensions/profile_util.h"
 #include "chrome/browser/extensions/shared_module_service_factory.h"
 #include "chrome/browser/extensions/tab_helper.h"
-#include "chrome/browser/extensions/updater/chrome_update_client_config.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
 #include "chrome/browser/extensions/user_script_listener.h"
 #include "chrome/browser/external_protocol/external_protocol_handler.h"
-#include "chrome/browser/image_fetcher/image_decoder_impl.h"
 #include "chrome/browser/media/webrtc/media_device_salt_service_factory.h"
 #include "chrome/browser/net/system_network_context_manager.h"
-#include "chrome/browser/policy/cloud/extension_install_policy_service.h"
-#include "chrome/browser/policy/cloud/extension_install_policy_service_factory.h"
 #include "chrome/browser/prefetch/pref_names.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_selections.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/task_manager/web_contents_tags.h"
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#else
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/simple_message_box.h"
 #include "chrome/browser/ui/webui/chrome_web_ui_controller_factory.h"
-#include "chrome/browser/usb/usb_chooser_context.h"
-#include "chrome/browser/usb/usb_chooser_context_factory.h"
 #include "chrome/common/channel_info.h"
-#include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
@@ -106,8 +88,6 @@
 #include "components/proxy_config/proxy_config_pref_names.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sessions/content/session_tab_helper.h"
-#include "components/update_client/configurator.h"
-#include "components/update_client/update_client.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -120,24 +100,20 @@
 #include "extensions/browser/api/extensions_api_client.h"
 #include "extensions/browser/api/proxy/proxy_pref_transformer.h"
 #include "extensions/browser/component_extension_resource_manager.h"
-#include "extensions/browser/crx_installer.h"
 #include "extensions/browser/extension_management_client.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/extensions_browser_interface_binders.h"
-#include "extensions/browser/install_prompt_data.h"
 #include "extensions/browser/permissions/active_tab_permission_granter.h"
 #include "extensions/browser/permissions/site_permissions_helper.h"
 #include "extensions/browser/pref_names.h"
 #include "extensions/browser/process_manager_delegate.h"
-#include "extensions/browser/safe_browsing_delegate.h"
 #include "extensions/browser/scoped_extension_keep_alive.h"
 #include "extensions/browser/screenshot_access.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/browser/url_request_util.h"
 #include "extensions/common/extension_id.h"
-#include "extensions/common/extension_urls.h"
 #include "extensions/common/features/feature_channel.h"
 #include "extensions/common/features/feature_developer_mode_only.h"
 #include "extensions/common/manifest_handlers/chrome_url_overrides_handler.h"
@@ -146,30 +122,15 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chrome/browser/ash/login/demo_mode/demo_session.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_content_manager.h"
-#include "chrome/browser/extensions/extension_assets_manager_chromeos.h"
-#include "chrome/browser/extensions/updater/chromeos_extension_cache_delegate.h"
-#include "chrome/browser/extensions/updater/extension_cache_impl.h"
-#include "chromeos/ash/components/demo_mode/utils/demo_session_utils.h"
-#include "chromeos/components/mgs/managed_guest_session_utils.h"
-#include "components/user_manager/user_manager.h"
-#else
 #include "extensions/browser/updater/null_extension_cache.h"
-#endif
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "chrome/common/extensions/manifest_handlers/settings_overrides_handler.h"
 #endif
 
 namespace extensions {
 
 namespace {
-
-constexpr std::string_view kCrxUrlPath = "/service/update2/crx";
-constexpr std::string_view kJsonUrlPath = "/service/update2/json";
 
 // If true, the extensions client will behave as though there is always a
 // new chrome update.
@@ -205,9 +166,7 @@ std::unique_ptr<ScopedBrowserContextKeepAlive> CreateExtensionKeepAlive(
 }
 
 bool ShouldLogExtensionAction(content::BrowserContext* browser_context,
-                              const ExtensionId& extension_id,
-                              Action::ActionType action_type,
-                              const std::string& api_name) {
+                              const ExtensionId& extension_id) {
   // We only send these IPCs if activity logging is enabled, but due to race
   // conditions (e.g. logging gets disabled but the renderer sends the message
   // before it gets updated), we still need this check here.
@@ -216,8 +175,7 @@ bool ShouldLogExtensionAction(content::BrowserContext* browser_context,
          g_browser_process->profile_manager()->IsValidProfile(
              browser_context) &&
          ActivityLog::GetInstance(browser_context) &&
-         ActivityLog::GetInstance(browser_context)
-             ->ShouldLog(extension_id, action_type, api_name);
+         ActivityLog::GetInstance(browser_context)->ShouldLog(extension_id);
 }
 
 // Logs an action to the extension activity log for the specified profile.
@@ -388,17 +346,6 @@ bool ChromeExtensionsBrowserClient::AreExtensionsDisabledForContext(
       AreExtensionsDisabledForProfile(Profile::FromBrowserContext(context));
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-bool ChromeExtensionsBrowserClient::IsActiveContext(
-    content::BrowserContext* browser_context) const {
-  // Since we are creating one instance per profile / user, we should be fine
-  // comparing against the active user. That said - if we ever change that,
-  // this code will need to be changed.
-  return static_cast<Profile*>(browser_context)
-      ->IsSameOrParent(ProfileManager::GetActiveUserProfile());
-}
-#endif
-
 bool ChromeExtensionsBrowserClient::IsGuestSession(
     content::BrowserContext* context) const {
   return static_cast<Profile*>(context)->IsGuestSession();
@@ -526,20 +473,12 @@ void ChromeExtensionsBrowserClient::PermitExternalProtocolHandler() {
 }
 
 bool ChromeExtensionsBrowserClient::IsInDemoMode() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return ash::demo_mode::IsDeviceInDemoMode();
-#else
   return false;
-#endif
 }
 
 bool ChromeExtensionsBrowserClient::IsScreensaverInDemoMode(
     const std::string& app_id) {
-#if BUILDFLAG(IS_CHROMEOS)
-  return app_id == ash::DemoSession::GetScreensaverAppId() && IsInDemoMode();
-#else
   return false;
-#endif
 }
 
 bool ChromeExtensionsBrowserClient::IsRunningInForcedAppMode() {
@@ -552,11 +491,7 @@ bool ChromeExtensionsBrowserClient::IsAppModeForcedForApp(
 }
 
 bool ChromeExtensionsBrowserClient::IsLoggedInAsPublicAccount() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return chromeos::IsManagedGuestSession();
-#else
   return false;
-#endif
 }
 
 ExtensionSystemProvider*
@@ -596,12 +531,7 @@ void ChromeExtensionsBrowserClient::BroadcastEventToRenderers(
 
 ExtensionCache* ChromeExtensionsBrowserClient::GetExtensionCache() {
   if (!extension_cache_.get()) {
-#if BUILDFLAG(IS_CHROMEOS)
-    extension_cache_ = std::make_unique<ExtensionCacheImpl>(
-        std::make_unique<ChromeOSExtensionCacheDelegate>());
-#else
     extension_cache_ = std::make_unique<NullExtensionCache>();
-#endif
   }
   return extension_cache_.get();
 }
@@ -672,27 +602,6 @@ void ChromeExtensionsBrowserClient::AttachExtensionTaskManagerTag(
   }
 }
 
-scoped_refptr<update_client::UpdateClient>
-ChromeExtensionsBrowserClient::CreateUpdateClient(
-    scoped_refptr<update_client::Configurator> configurator) {
-  return update_client::UpdateClientFactory(configurator);
-}
-
-scoped_refptr<update_client::Configurator>
-ChromeExtensionsBrowserClient::CreateUpdateClientConfigurator(
-    content::BrowserContext* context) {
-  std::optional<GURL> override_url;
-  GURL update_url = extension_urls::GetWebstoreUpdateUrl();
-  if (update_url != extension_urls::GetDefaultWebstoreUpdateUrl()) {
-    if (update_url.GetPath() == kCrxUrlPath) {
-      override_url = update_url.GetWithEmptyPath().Resolve(kJsonUrlPath);
-    } else {
-      override_url = update_url;
-    }
-  }
-  return ChromeUpdateClientConfig::Create(context, override_url);
-}
-
 std::unique_ptr<ScopedBrowserContextKeepAlive>
 ChromeExtensionsBrowserClient::CreateUpdaterKeepAlive(
     content::BrowserContext* context) {
@@ -711,12 +620,6 @@ bool ChromeExtensionsBrowserClient::IsActivityLoggingEnabled(
     content::BrowserContext* context) {
   ActivityLog* activity_log = ActivityLog::GetInstance(context);
   return activity_log && activity_log->is_active();
-}
-
-bool ChromeExtensionsBrowserClient::IsTelemetryLoggingEnabled(
-    content::BrowserContext* context) {
-  ActivityLog* activity_log = ActivityLog::GetInstance(context);
-  return activity_log && activity_log->IsTelemetryLoggingActive();
 }
 
 void ChromeExtensionsBrowserClient::GetTabAndWindowIdForWebContents(
@@ -739,10 +642,6 @@ KioskDelegate* ChromeExtensionsBrowserClient::GetKioskDelegate() {
     kiosk_delegate_ = std::make_unique<ChromeKioskDelegate>();
   }
   return kiosk_delegate_.get();
-}
-
-SafeBrowsingDelegate* ChromeExtensionsBrowserClient::GetSafeBrowsingDelegate() {
-  return safe_browsing_delegate_.get();
 }
 
 std::string ChromeExtensionsBrowserClient::GetApplicationLocale() {
@@ -774,15 +673,6 @@ UserScriptListener* ChromeExtensionsBrowserClient::GetUserScriptListener() {
 void ChromeExtensionsBrowserClient::SignalContentScriptsLoaded(
     content::BrowserContext* context) {
   user_script_listener_->OnScriptsLoaded(context);
-}
-
-bool ChromeExtensionsBrowserClient::ShouldSchemeBypassNavigationChecks(
-    const std::string& scheme) const {
-  if (scheme == chrome::kChromeSearchScheme) {
-    return true;
-  }
-
-  return ExtensionsBrowserClient::ShouldSchemeBypassNavigationChecks(scheme);
 }
 
 bool ChromeExtensionsBrowserClient::IsDefaultSearchEngineRedirect(
@@ -829,12 +719,6 @@ ChromeExtensionsBrowserClient::IsScreenshotRestricted(
     return base::unexpected(
         extensions::ScreenshotAccessError::kDisabledByPreferences);
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  if (policy::DlpContentManager::Get()->IsScreenshotApiRestricted(
-          web_contents)) {
-    return base::unexpected(extensions::ScreenshotAccessError::kDisabledByDlp);
-  }
-#endif
   return base::ok();
 }
 
@@ -851,23 +735,6 @@ ScriptExecutor* ChromeExtensionsBrowserClient::GetScriptExecutorForTab(
     content::WebContents& web_contents) {
   TabHelper* tab_helper = TabHelper::FromWebContents(&web_contents);
   return tab_helper ? tab_helper->script_executor() : nullptr;
-}
-
-bool ChromeExtensionsBrowserClient::IsUsbDeviceAllowedByPolicy(
-    content::BrowserContext* context,
-    const ExtensionId& extension_id,
-    int vendor_id,
-    int product_id) const {
-  url::Origin origin = Extension::CreateOriginFromExtensionId(extension_id);
-
-  UsbChooserContext* usb_chooser_context =
-      UsbChooserContextFactory::GetForProfile(static_cast<Profile*>(context));
-  // This will never be null as even incognito mode has its own instance.
-  DCHECK(usb_chooser_context);
-
-  // Check against WebUsbAllowDevicesForUrls.
-  return usb_chooser_context->usb_policy_allowed_devices().IsDeviceAllowed(
-      origin, {vendor_id, product_id});
 }
 
 void ChromeExtensionsBrowserClient::GetFavicon(
@@ -951,8 +818,7 @@ void ChromeExtensionsBrowserClient::AddDOMActionToActivityLog(
     const GURL& url,
     const std::u16string& url_title,
     int call_type) {
-  if (!ShouldLogExtensionAction(browser_context, extension_id,
-                                Action::ACTION_DOM_ACCESS, call_name)) {
+  if (!ShouldLogExtensionAction(browser_context, extension_id)) {
     return;
   }
 
@@ -973,8 +839,7 @@ void ChromeExtensionsBrowserClient::AddAPIActionOrEventToActivityLog(
     const std::string& call_name,
     base::ListValue args,
     const std::string& extra) {
-  if (!ShouldLogExtensionAction(browser_context, extension_id, action_type,
-                                call_name)) {
+  if (!ShouldLogExtensionAction(browser_context, extension_id)) {
     return;
   }
 
@@ -1004,34 +869,6 @@ bool ChromeExtensionsBrowserClient::HasControlledFrameCapability(
              ->GetContentSetting(url, /*secondary_url=*/GURL(),
                                  content_settings::mojom::ContentSettingsType::
                                      CONTROLLED_FRAME) == CONTENT_SETTING_ALLOW;
-}
-
-void ChromeExtensionsBrowserClient::CheckManagementPolicy(
-    content::BrowserContext* context) {
-  ExtensionSystem::Get(context)->extension_service()->CheckManagementPolicy();
-}
-
-scoped_refptr<safe_browsing::SafeBrowsingDatabaseManager>
-ChromeExtensionsBrowserClient::GetSafeBrowsingDatabaseManager() const {
-#if BUILDFLAG(SAFE_BROWSING_DB_LOCAL)
-  return g_browser_process && g_browser_process->safe_browsing_service()
-             ? g_browser_process->safe_browsing_service()->database_manager()
-             : nullptr;
-#else
-  return nullptr;
-#endif
-}
-
-std::optional<safe_browsing::V4ProtocolConfig>
-ChromeExtensionsBrowserClient::GetV4ProtocolConfig() const {
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  return g_browser_process && g_browser_process->safe_browsing_service()
-             ? std::optional(g_browser_process->safe_browsing_service()
-                                 ->GetV4ProtocolConfig())
-             : std::nullopt;
-#else
-  return std::nullopt;
-#endif
 }
 
 void ChromeExtensionsBrowserClient::OnActiveTabPermissionGranted(
@@ -1108,7 +945,6 @@ void ChromeExtensionsBrowserClient::ShowReloadBubbleForAllExtensions(
     }
   };
 
-#if !BUILDFLAG(IS_ANDROID)
   if (auto* collection = ProfileBrowserCollection::GetForProfile(profile)) {
     collection->ForEach([&](BrowserWindowInterface* bwi) {
       if (auto* model = bwi->GetTabStripModel()) {
@@ -1119,16 +955,6 @@ void ChromeExtensionsBrowserClient::ShowReloadBubbleForAllExtensions(
       return true;
     });
   }
-#else
-  for (const TabModel* model : TabModelList::models()) {
-    if (model->GetProfile() != profile) {
-      continue;
-    }
-    for (int i = 0; i < model->GetTabCount(); ++i) {
-      process_tab(model->GetWebContentsAt(i));
-    }
-  }
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 bool ChromeExtensionsBrowserClient::HasBeenBlocked(
@@ -1185,8 +1011,8 @@ void ChromeExtensionsBrowserClient::
   bool new_tab_page_set =
       URLOverrides::GetChromeURLOverrides(extension).count("newtab");
   bool default_search_engine_set = false;
-  // SettingsOverrides are only available on Windows and macOS.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+  // SettingsOverrides are only available on macOS.
+#if BUILDFLAG(IS_MAC)
   const SettingsOverrides* settings = SettingsOverrides::Get(extension);
   default_search_engine_set = settings && settings->search_engine &&
                               settings->search_engine->is_default;
@@ -1215,15 +1041,7 @@ void ChromeExtensionsBrowserClient::set_did_chrome_update_for_testing(
 }
 
 ExtensionAssetsManager* ChromeExtensionsBrowserClient::GetAssetsManager() {
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!assets_manager_) {
-    assets_manager_ = std::make_unique<ExtensionAssetsManagerChromeOS>();
-  }
-  return assets_manager_.get();
-#else
-  // If not Chrome OS, use trivial implementation that doesn't share anything.
   return ExtensionsBrowserClient::GetAssetsManager();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 Blocklist* ChromeExtensionsBrowserClient::GetBlocklist(
@@ -1241,11 +1059,6 @@ InstallTracker* ChromeExtensionsBrowserClient::GetInstallTracker(
   return InstallTrackerFactory::GetForBrowserContext(context);
 }
 
-InstallVerifier* ChromeExtensionsBrowserClient::GetInstallVerifier(
-    content::BrowserContext* context) {
-  return InstallVerifierFactory::GetForBrowserContext(context);
-}
-
 SharedModuleService* ChromeExtensionsBrowserClient::GetSharedModuleService(
     content::BrowserContext* context) {
   return SharedModuleServiceFactory::GetForBrowserContext(context);
@@ -1259,53 +1072,10 @@ void ChromeExtensionsBrowserClient::UpdateCheckIfEnabled(
   }
 }
 
-base::FilePath ChromeExtensionsBrowserClient::GetUserDataDir() {
-  base::FilePath user_data_dir;
-  base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir);
-  return user_data_dir;
-}
-
-scoped_refptr<CrxInstaller>
-ChromeExtensionsBrowserClient::CreateCrxInstallerFromDownloadItem(
-    content::BrowserContext* context,
-    const download::DownloadItem& download) {
-  return download_crx_util::CreateCrxInstaller(
-      Profile::FromBrowserContext(context), download);
-}
-
-std::unique_ptr<image_fetcher::ImageDecoder>
-ChromeExtensionsBrowserClient::CreateImageDecoder() {
-  return std::make_unique<ImageDecoderImpl>();
-}
-
 bool ChromeExtensionsBrowserClient::CanUseNonComponentExtensions(
     content::BrowserContext* context) {
   return profile_util::ProfileCanUseNonComponentExtensions(
       Profile::FromBrowserContext(context));
-}
-
-void ChromeExtensionsBrowserClient::CanInstallExtensionByPolicy(
-    content::BrowserContext* context,
-    const ExtensionId& extension_id,
-    const base::Version& extension_version,
-    base::OnceCallback<void(bool, std::u16string)> callback) {
-  policy::ExtensionInstallPolicyService* extension_install_policy_service =
-      policy::ExtensionInstallPolicyServiceFactory::GetForBrowserContext(
-          Profile::FromBrowserContext(context));
-  if (extension_install_policy_service) {
-    extension_install_policy_service->CanInstallExtension(
-        {extension_id, extension_version.GetString()}, std::move(callback));
-  } else {
-    std::move(callback).Run(/*can_install=*/true, std::u16string());
-  }
-}
-
-std::unique_ptr<ExtensionInstallPromptClient>
-ChromeExtensionsBrowserClient::CreateInstallPrompt(
-    content::WebContents* web_contents,
-    std::unique_ptr<InstallPromptData> prompt) {
-  return std::make_unique<ExtensionInstallPrompt>(web_contents,
-                                                  std::move(prompt));
 }
 
 void ChromeExtensionsBrowserClient::SetAPIClientForTest(

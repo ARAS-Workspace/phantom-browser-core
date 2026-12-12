@@ -51,7 +51,6 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom-blink.h"
 #include "third_party/blink/public/mojom/notifications/notification.mojom-blink.h"
-#include "third_party/blink/public/mojom/push_messaging/push_messaging.mojom-blink.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_fetch_response_callback.mojom-blink.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_stream_handle.mojom-blink.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom-blink.h"
@@ -67,7 +66,6 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_background_fetch_event_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_content_index_event_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_notification_event_init.h"
-#include "third_party/blink/renderer/bindings/modules/v8/v8_payment_request_event_init.h"
 #include "third_party/blink/renderer/core/core_initializer.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
@@ -102,19 +100,8 @@
 #include "third_party/blink/renderer/modules/cookie_store/cookie_change_event.h"
 #include "third_party/blink/renderer/modules/cookie_store/extendable_cookie_change_event.h"
 #include "third_party/blink/renderer/modules/event_target_modules.h"
-#include "third_party/blink/renderer/modules/hid/hid.h"
 #include "third_party/blink/renderer/modules/notifications/notification.h"
 #include "third_party/blink/renderer/modules/notifications/notification_event.h"
-#include "third_party/blink/renderer/modules/payments/abort_payment_event.h"
-#include "third_party/blink/renderer/modules/payments/abort_payment_respond_with_observer.h"
-#include "third_party/blink/renderer/modules/payments/can_make_payment_event.h"
-#include "third_party/blink/renderer/modules/payments/can_make_payment_respond_with_observer.h"
-#include "third_party/blink/renderer/modules/payments/payment_event_data_conversion.h"
-#include "third_party/blink/renderer/modules/payments/payment_request_event.h"
-#include "third_party/blink/renderer/modules/payments/payment_request_respond_with_observer.h"
-#include "third_party/blink/renderer/modules/push_messaging/push_event.h"
-#include "third_party/blink/renderer/modules/push_messaging/push_message_data.h"
-#include "third_party/blink/renderer/modules/push_messaging/push_subscription_change_event.h"
 #include "third_party/blink/renderer/modules/service_worker/cross_origin_resource_policy_checker.h"
 #include "third_party/blink/renderer/modules/service_worker/extendable_event.h"
 #include "third_party/blink/renderer/modules/service_worker/extendable_message_event.h"
@@ -133,7 +120,6 @@
 #include "third_party/blink/renderer/modules/service_worker/service_worker_window_client.h"
 #include "third_party/blink/renderer/modules/service_worker/wait_until_observer.h"
 #include "third_party/blink/renderer/modules/service_worker/web_service_worker_fetch_context_impl.h"
-#include "third_party/blink/renderer/modules/webusb/usb.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
@@ -801,9 +787,6 @@ void ServiceWorkerGlobalScope::Trace(Visitor* visitor) const {
   visitor->Trace(service_worker_objects_);
   visitor->Trace(service_worker_host_);
   visitor->Trace(receiver_);
-  visitor->Trace(abort_payment_result_callbacks_);
-  visitor->Trace(can_make_payment_result_callbacks_);
-  visitor->Trace(payment_response_callbacks_);
   visitor->Trace(fetch_response_callbacks_);
   visitor->Trace(pending_preload_fetch_events_);
   visitor->Trace(pending_streaming_upload_fetch_events_);
@@ -1190,38 +1173,6 @@ void ServiceWorkerGlobalScope::DidHandleNotificationCloseEvent(
                    event_id, status);
 }
 
-void ServiceWorkerGlobalScope::DidHandlePushEvent(
-    int event_id,
-    mojom::ServiceWorkerEventStatus status) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker", "ServiceWorkerGlobalScope::DidHandlePushEvent",
-              perfetto::TerminatingFlow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope),
-              "status", MojoEnumToString(status));
-  if (should_record_network_requests_ ==
-      RecordNetworkRequestsDuringPushEvent::kRecord) {
-    RunEventCallback(&push_event_recording_network_requests_callback_,
-                     event_queue_.get(), event_id, status,
-                     std::make_optional(push_event_network_request_urls_));
-  } else {
-    RunEventCallback(&push_event_callbacks_, event_queue_.get(), event_id,
-                     status);
-  }
-}
-
-void ServiceWorkerGlobalScope::DidHandlePushSubscriptionChangeEvent(
-    int event_id,
-    mojom::ServiceWorkerEventStatus status) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::DidHandlePushSubscriptionChangeEvent",
-              perfetto::TerminatingFlow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope),
-              "status", MojoEnumToString(status));
-  RunEventCallback(&push_subscription_change_event_callbacks_,
-                   event_queue_.get(), event_id, status);
-}
-
 void ServiceWorkerGlobalScope::DidHandleSyncEvent(
     int event_id,
     mojom::ServiceWorkerEventStatus status) {
@@ -1245,93 +1196,6 @@ void ServiceWorkerGlobalScope::DidHandlePeriodicSyncEvent(
               "status", MojoEnumToString(status));
   RunEventCallback(&periodic_sync_event_callbacks_, event_queue_.get(),
                    event_id, status);
-}
-
-void ServiceWorkerGlobalScope::RespondToAbortPaymentEvent(
-    int event_id,
-    bool payment_aborted) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::RespondToAbortPaymentEvent",
-              perfetto::Flow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope));
-  DCHECK(abort_payment_result_callbacks_.Contains(event_id));
-  payments::mojom::blink::PaymentHandlerResponseCallback* result_callback =
-      abort_payment_result_callbacks_.Take(event_id)->Value().get();
-  result_callback->OnResponseForAbortPayment(payment_aborted);
-}
-
-void ServiceWorkerGlobalScope::DidHandleAbortPaymentEvent(
-    int event_id,
-    mojom::ServiceWorkerEventStatus status) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::DidHandleAbortPaymentEvent",
-              perfetto::TerminatingFlow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope),
-              "status", MojoEnumToString(status));
-  if (RunEventCallback(&abort_payment_event_callbacks_, event_queue_.get(),
-                       event_id, status)) {
-    abort_payment_result_callbacks_.erase(event_id);
-  }
-}
-
-void ServiceWorkerGlobalScope::RespondToCanMakePaymentEvent(
-    int event_id,
-    payments::mojom::blink::CanMakePaymentResponsePtr response) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::RespondToCanMakePaymentEvent",
-              perfetto::Flow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope));
-  DCHECK(can_make_payment_result_callbacks_.Contains(event_id));
-  payments::mojom::blink::PaymentHandlerResponseCallback* result_callback =
-      can_make_payment_result_callbacks_.Take(event_id)->Value().get();
-  result_callback->OnResponseForCanMakePayment(std::move(response));
-}
-
-void ServiceWorkerGlobalScope::DidHandleCanMakePaymentEvent(
-    int event_id,
-    mojom::ServiceWorkerEventStatus status) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::DidHandleCanMakePaymentEvent",
-              perfetto::TerminatingFlow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope),
-              "status", MojoEnumToString(status));
-  if (RunEventCallback(&can_make_payment_event_callbacks_, event_queue_.get(),
-                       event_id, status)) {
-    can_make_payment_result_callbacks_.erase(event_id);
-  }
-}
-
-void ServiceWorkerGlobalScope::RespondToPaymentRequestEvent(
-    int payment_event_id,
-    payments::mojom::blink::PaymentHandlerResponsePtr response) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::RespondToPaymentRequestEvent",
-              perfetto::Flow::ProcessScoped(
-                  payment_event_id, kServiceWorkerGlobalScopeTraceScope));
-  DCHECK(payment_response_callbacks_.Contains(payment_event_id));
-  payments::mojom::blink::PaymentHandlerResponseCallback* response_callback =
-      payment_response_callbacks_.Take(payment_event_id)->Value().get();
-  response_callback->OnResponseForPaymentRequest(std::move(response));
-}
-
-void ServiceWorkerGlobalScope::DidHandlePaymentRequestEvent(
-    int payment_event_id,
-    mojom::ServiceWorkerEventStatus status) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::DidHandlePaymentRequestEvent",
-              perfetto::TerminatingFlow::ProcessScoped(
-                  payment_event_id, kServiceWorkerGlobalScopeTraceScope),
-              "status", MojoEnumToString(status));
-  if (RunEventCallback(&payment_request_event_callbacks_, event_queue_.get(),
-                       payment_event_id, status)) {
-    payment_response_callbacks_.erase(payment_event_id);
-  }
 }
 
 void ServiceWorkerGlobalScope::DidHandleCookieChangeEvent(
@@ -2168,100 +2032,6 @@ void ServiceWorkerGlobalScope::StartNotificationCloseEvent(
   DispatchExtendableEvent(event, observer);
 }
 
-void ServiceWorkerGlobalScope::DispatchPushEvent(
-    const String& payload,
-    DispatchPushEventCallback callback) {
-  DCHECK(IsContextThread());
-  const int event_id = event_queue_->NextEventId();
-  push_event_callbacks_.Set(event_id, std::move(callback));
-  event_queue_->EnqueueNormal(
-      event_id,
-      BindOnce(&ServiceWorkerGlobalScope::StartPushEvent,
-               WrapWeakPersistent(this), std::move(payload)),
-      CreateAbortCallback(&push_event_callbacks_),
-      base::Seconds(mojom::blink::kPushEventTimeoutSeconds));
-}
-
-void ServiceWorkerGlobalScope::DispatchPushEventRecordingNetworkRequests(
-    const String& payload,
-    DispatchPushEventRecordingNetworkRequestsCallback callback) {
-  DCHECK(IsContextThread());
-  should_record_network_requests_ =
-      RecordNetworkRequestsDuringPushEvent::kRecord;
-  const int event_id = event_queue_->NextEventId();
-  push_event_recording_network_requests_callback_.Set(event_id,
-                                                      std::move(callback));
-  event_queue_->EnqueueNormal(
-      event_id,
-      BindOnce(&ServiceWorkerGlobalScope::StartPushEvent,
-               WrapWeakPersistent(this), std::move(payload)),
-      CreateAbortCallback(&push_event_recording_network_requests_callback_,
-                          std::nullopt),
-      base::Seconds(mojom::blink::kPushEventTimeoutSeconds));
-}
-
-void ServiceWorkerGlobalScope::MaybeRecordNetworkRequestUrlForPushEvents(
-    const KURL& url) {
-  if (should_record_network_requests_ ==
-      RecordNetworkRequestsDuringPushEvent::kRecord) {
-    push_event_network_request_urls_.push_back(url);
-  }
-}
-
-void ServiceWorkerGlobalScope::StartPushEvent(String payload, int event_id) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker", "ServiceWorkerGlobalScope::DispatchPushEvent",
-              perfetto::Flow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope));
-
-  auto* observer = MakeGarbageCollected<WaitUntilObserver>(
-      this, WaitUntilObserver::kPush, event_id);
-  Event* event = PushEvent::Create(event_type_names::kPush,
-                                   PushMessageData::Create(payload), observer);
-  DispatchExtendableEvent(event, observer);
-}
-
-void ServiceWorkerGlobalScope::DispatchPushSubscriptionChangeEvent(
-    mojom::blink::PushSubscriptionPtr old_subscription,
-    mojom::blink::PushSubscriptionPtr new_subscription,
-    DispatchPushSubscriptionChangeEventCallback callback) {
-  DCHECK(IsContextThread());
-  const int event_id = event_queue_->NextEventId();
-  push_subscription_change_event_callbacks_.Set(event_id, std::move(callback));
-
-  event_queue_->EnqueueNormal(
-      event_id,
-      BindOnce(&ServiceWorkerGlobalScope::StartPushSubscriptionChangeEvent,
-               WrapWeakPersistent(this), std::move(old_subscription),
-               std::move(new_subscription)),
-      CreateAbortCallback(&push_subscription_change_event_callbacks_),
-      base::Seconds(mojom::blink::kPushEventTimeoutSeconds));
-}
-
-void ServiceWorkerGlobalScope::StartPushSubscriptionChangeEvent(
-    mojom::blink::PushSubscriptionPtr old_subscription,
-    mojom::blink::PushSubscriptionPtr new_subscription,
-    int event_id) {
-  DCHECK(IsContextThread());
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::DispatchPushSubscriptionChangeEvent",
-              perfetto::Flow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope));
-
-  auto* observer = MakeGarbageCollected<WaitUntilObserver>(
-      this, WaitUntilObserver::kPushSubscriptionChange, event_id);
-  Event* event = PushSubscriptionChangeEvent::Create(
-      event_type_names::kPushsubscriptionchange,
-      (new_subscription)
-          ? PushSubscription::Create(std::move(new_subscription), registration_)
-          : nullptr /* new_subscription*/,
-      (old_subscription)
-          ? PushSubscription::Create(std::move(old_subscription), registration_)
-          : nullptr /* old_subscription*/,
-      observer);
-  DispatchExtendableEvent(event, observer);
-}
-
 void ServiceWorkerGlobalScope::DispatchSyncEvent(
     const String& tag,
     bool last_chance,
@@ -2321,190 +2091,6 @@ void ServiceWorkerGlobalScope::StartPeriodicSyncEvent(String tag,
   Event* event =
       PeriodicSyncEvent::Create(event_type_names::kPeriodicsync, tag, observer);
   DispatchExtendableEvent(event, observer);
-}
-
-void ServiceWorkerGlobalScope::DispatchAbortPaymentEvent(
-    mojo::PendingRemote<payments::mojom::blink::PaymentHandlerResponseCallback>
-        response_callback,
-    DispatchAbortPaymentEventCallback callback) {
-  DCHECK(IsContextThread());
-  const int event_id = event_queue_->NextEventId();
-  abort_payment_event_callbacks_.Set(event_id, std::move(callback));
-
-  event_queue_->EnqueueNormal(
-      event_id,
-      BindOnce(&ServiceWorkerGlobalScope::StartAbortPaymentEvent,
-               WrapWeakPersistent(this), std::move(response_callback)),
-      CreateAbortCallback(&abort_payment_event_callbacks_), std::nullopt);
-}
-
-void ServiceWorkerGlobalScope::StartAbortPaymentEvent(
-    mojo::PendingRemote<payments::mojom::blink::PaymentHandlerResponseCallback>
-        response_callback,
-    int event_id) {
-  DCHECK(IsContextThread());
-  HeapMojoRemote<payments::mojom::blink::PaymentHandlerResponseCallback> remote(
-      this);
-  // Payment task need to be processed on the user interaction task
-  // runner (TaskType::kUserInteraction).
-  // See:
-  // https://www.w3.org/TR/payment-request/#user-aborts-the-payment-request-algorithm
-  remote.Bind(std::move(response_callback),
-              GetThread()->GetTaskRunner(TaskType::kUserInteraction));
-  abort_payment_result_callbacks_.Set(event_id,
-                                      WrapDisallowNew(std::move(remote)));
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::DispatchAbortPaymentEvent",
-              perfetto::Flow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope));
-
-  auto* wait_until_observer = MakeGarbageCollected<WaitUntilObserver>(
-      this, WaitUntilObserver::kAbortPayment, event_id);
-  AbortPaymentRespondWithObserver* respond_with_observer =
-      MakeGarbageCollected<AbortPaymentRespondWithObserver>(
-          this, event_id, wait_until_observer);
-
-  Event* event = AbortPaymentEvent::Create(
-      event_type_names::kAbortpayment, ExtendableEventInit::Create(),
-      respond_with_observer, wait_until_observer);
-
-  DispatchExtendableEventWithRespondWith(event, wait_until_observer,
-                                         respond_with_observer);
-}
-
-void ServiceWorkerGlobalScope::DispatchCanMakePaymentEvent(
-    payments::mojom::blink::CanMakePaymentEventDataPtr event_data,
-    mojo::PendingRemote<payments::mojom::blink::PaymentHandlerResponseCallback>
-        response_callback,
-    DispatchCanMakePaymentEventCallback callback) {
-  DCHECK(IsContextThread());
-  const int event_id = event_queue_->NextEventId();
-  can_make_payment_event_callbacks_.Set(event_id, std::move(callback));
-
-  event_queue_->EnqueueNormal(
-      event_id,
-      BindOnce(&ServiceWorkerGlobalScope::StartCanMakePaymentEvent,
-               WrapWeakPersistent(this), std::move(event_data),
-               std::move(response_callback)),
-      CreateAbortCallback(&can_make_payment_event_callbacks_), std::nullopt);
-}
-
-void ServiceWorkerGlobalScope::StartCanMakePaymentEvent(
-    payments::mojom::blink::CanMakePaymentEventDataPtr event_data,
-    mojo::PendingRemote<payments::mojom::blink::PaymentHandlerResponseCallback>
-        response_callback,
-    int event_id) {
-  DCHECK(IsContextThread());
-  HeapMojoRemote<payments::mojom::blink::PaymentHandlerResponseCallback> remote(
-      this);
-  // Payment task need to be processed on the user interaction task
-  // runner (TaskType::kUserInteraction).
-  // See:
-  // https://www.w3.org/TR/payment-request/#canmakepayment-method
-  remote.Bind(std::move(response_callback),
-              GetThread()->GetTaskRunner(TaskType::kUserInteraction));
-  can_make_payment_result_callbacks_.Set(event_id,
-                                         WrapDisallowNew(std::move(remote)));
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::DispatchCanMakePaymentEvent",
-              perfetto::Flow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope));
-
-  auto* wait_until_observer = MakeGarbageCollected<WaitUntilObserver>(
-      this, WaitUntilObserver::kCanMakePayment, event_id);
-  CanMakePaymentRespondWithObserver* respond_with_observer =
-      MakeGarbageCollected<CanMakePaymentRespondWithObserver>(
-          this, event_id, wait_until_observer);
-
-  Event* event = CanMakePaymentEvent::Create(
-      event_type_names::kCanmakepayment,
-      PaymentEventDataConversion::ToCanMakePaymentEventInit(
-          ScriptController()->GetScriptState(), std::move(event_data)),
-      respond_with_observer, wait_until_observer);
-
-  DispatchExtendableEventWithRespondWith(event, wait_until_observer,
-                                         respond_with_observer);
-}
-
-void ServiceWorkerGlobalScope::DispatchPaymentRequestEvent(
-    payments::mojom::blink::PaymentRequestEventDataPtr event_data,
-    mojo::PendingRemote<payments::mojom::blink::PaymentHandlerResponseCallback>
-        response_callback,
-    DispatchPaymentRequestEventCallback callback) {
-  DCHECK(IsContextThread());
-  const int event_id = event_queue_->NextEventId();
-  payment_request_event_callbacks_.Set(event_id, std::move(callback));
-
-  event_queue_->EnqueueNormal(
-      event_id,
-      BindOnce(&ServiceWorkerGlobalScope::StartPaymentRequestEvent,
-               WrapWeakPersistent(this), std::move(event_data),
-               std::move(response_callback)),
-      CreateAbortCallback(&payment_request_event_callbacks_), std::nullopt);
-}
-
-void ServiceWorkerGlobalScope::StartPaymentRequestEvent(
-    payments::mojom::blink::PaymentRequestEventDataPtr event_data,
-    mojo::PendingRemote<payments::mojom::blink::PaymentHandlerResponseCallback>
-        response_callback,
-    int event_id) {
-  DCHECK(IsContextThread());
-  HeapMojoRemote<payments::mojom::blink::PaymentHandlerResponseCallback> remote(
-      this);
-  // Payment task need to be processed on the user interaction task
-  // runner (TaskType::kUserInteraction).
-  // See:
-  // https://www.w3.org/TR/payment-request/#user-accepts-the-payment-request-algorithm
-  remote.Bind(std::move(response_callback),
-              GetThread()->GetTaskRunner(TaskType::kUserInteraction));
-  payment_response_callbacks_.Set(event_id, WrapDisallowNew(std::move(remote)));
-  TRACE_EVENT("ServiceWorker",
-              "ServiceWorkerGlobalScope::DispatchPaymentRequestEvent",
-              perfetto::Flow::ProcessScoped(
-                  event_id, kServiceWorkerGlobalScopeTraceScope));
-
-  auto* wait_until_observer = MakeGarbageCollected<WaitUntilObserver>(
-      this, WaitUntilObserver::kPaymentRequest, event_id);
-  PaymentRequestRespondWithObserver* respond_with_observer =
-      PaymentRequestRespondWithObserver::Create(this, event_id,
-                                                wait_until_observer);
-
-  // Update respond_with_observer to check for required information specified in
-  // the event_data during response validation.
-  if (event_data->payment_options) {
-    respond_with_observer->set_should_have_payer_name(
-        event_data->payment_options->request_payer_name);
-    respond_with_observer->set_should_have_payer_email(
-        event_data->payment_options->request_payer_email);
-    respond_with_observer->set_should_have_payer_phone(
-        event_data->payment_options->request_payer_phone);
-    respond_with_observer->set_should_have_shipping_info(
-        event_data->payment_options->request_shipping);
-  }
-
-  // Count standardized payment method identifiers, such as "basic-card" or
-  // "tokenized-card". Omit counting the URL-based payment method identifiers,
-  // such as "https://bobpay.xyz".
-  if (std::ranges::any_of(
-          event_data->method_data,
-          [](const payments::mojom::blink::PaymentMethodDataPtr& datum) {
-            return datum && !datum->supported_method.starts_with("http");
-          })) {
-    UseCounter::Count(
-        this, WebFeature::kPaymentHandlerStandardizedPaymentMethodIdentifier);
-  }
-
-  mojo::PendingRemote<payments::mojom::blink::PaymentHandlerHost>
-      payment_handler_host = std::move(event_data->payment_handler_host);
-  Event* event = PaymentRequestEvent::Create(
-      event_type_names::kPaymentrequest,
-      PaymentEventDataConversion::ToPaymentRequestEventInit(
-          ScriptController()->GetScriptState(), std::move(event_data)),
-      std::move(payment_handler_host), respond_with_observer,
-      wait_until_observer, this);
-
-  DispatchExtendableEventWithRespondWith(event, wait_until_observer,
-                                         respond_with_observer);
 }
 
 void ServiceWorkerGlobalScope::DispatchCookieChangeEvent(
@@ -2782,16 +2368,6 @@ ServiceWorkerGlobalScope::FetchHandlerType() {
       "No-op fetch handler may bring overhead during navigation. "
       "Consider removing the handler if possible."));
   return mojom::blink::ServiceWorkerFetchHandlerType::kEmptyFetchHandler;
-}
-
-bool ServiceWorkerGlobalScope::HasHidEventHandlers() {
-  HID* hid = Supplement<NavigatorBase>::From<HID>(*navigator());
-  return hid ? hid->HasEventListeners() : false;
-}
-
-bool ServiceWorkerGlobalScope::HasUsbEventHandlers() {
-  USB* usb = Supplement<NavigatorBase>::From<USB>(*navigator());
-  return usb ? usb->HasEventListeners() : false;
 }
 
 void ServiceWorkerGlobalScope::GetRemoteAssociatedInterface(

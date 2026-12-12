@@ -18,21 +18,14 @@
 #include "chrome/browser/permissions/system/system_permission_settings.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_service_factory.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
-#include "chrome/browser/ui/hats/mock_trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/views/controls/hover_button.h"
 #include "chrome/browser/ui/views/controls/rich_controls_container_view.h"
 #include "chrome/browser/ui/views/controls/rich_hover_button.h"
-#include "chrome/browser/ui/views/page_info/chosen_object_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_specification.h"
 #include "chrome/browser/ui/views/page_info/page_info_main_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_permission_content_view.h"
-#include "chrome/browser/ui/views/page_info/page_info_security_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "chrome/browser/ui/views/page_info/permission_toggle_row_view.h"
-#include "chrome/browser/usb/usb_chooser_context.h"
-#include "chrome/browser/usb/usb_chooser_context_factory.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
@@ -44,7 +37,6 @@
 #include "components/content_settings/core/common/cookie_controls_state.h"
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/history/core/browser/history_service.h"
-#include "components/page_info/core/features.h"
 #include "components/page_info/page_info_ui_delegate.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_recovery_success_rate_tracker.h"
@@ -68,7 +60,6 @@
 #include "net/ssl/ssl_info.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
-#include "services/device/public/cpp/test/fake_usb_device_manager.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/ax_enums.mojom.h"
@@ -85,12 +76,6 @@
 #if BUILDFLAG(ENABLE_PLUGINS)
 #include "chrome/browser/plugins/chrome_plugin_service_filter.h"
 #endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "components/account_id/account_id.h"
-#include "components/user_manager/scoped_user_manager.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 const char* kUrl = "http://www.example.com/index.html";
 const char* kSecureUrl = "https://www.example.com/index.html";
@@ -324,15 +309,6 @@ class PageInfoBubbleViewTestApi {
     return certificate_button()->GetSubtitleText();
   }
 
-  const views::View::Views& GetChosenObjectChildren() {
-    const views::View* parent = permissions_view();
-    const int object_view_index = 0;
-    ChosenObjectView* object_view =
-        static_cast<ChosenObjectView*>(parent->children()[object_view_index]);
-    views::View* row_view = object_view->children()[0];
-    return row_view->children();
-  }
-
   void WaitForBubbleClose() { run_loop_.Run(); }
 
  private:
@@ -365,7 +341,6 @@ class PageInfoBubbleViewTestApi {
 
 namespace {
 
-using ::base::test::ParseJson;
 using ::testing::_;
 using ::testing::Return;
 
@@ -378,19 +353,6 @@ class ScopedWebContentsTestHelper {
  public:
   explicit ScopedWebContentsTestHelper(bool off_the_record)
       : testing_profile_manager_(TestingBrowserProcess::GetGlobal()) {
-#if BUILDFLAG(IS_CHROMEOS)
-    auto fake_user_manager = std::make_unique<ash::FakeChromeUserManager>();
-    auto* fake_user_manager_ptr = fake_user_manager.get();
-    scoped_user_manager_ = std::make_unique<user_manager::ScopedUserManager>(
-        std::move(fake_user_manager));
-
-    const GaiaId kTestUserGaiaId("1111111111");
-    auto account_id =
-        AccountId::FromUserEmailGaiaId(kTestUserEmail, kTestUserGaiaId);
-    fake_user_manager_ptr->AddUserWithAffiliation(account_id,
-                                                  /*is_affiliated=*/true);
-    fake_user_manager_ptr->LoginUser(account_id);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
     EXPECT_TRUE(testing_profile_manager_.SetUp());
     profile_ = testing_profile_manager_.CreateTestingProfile(
@@ -417,10 +379,6 @@ class ScopedWebContentsTestHelper {
 
  private:
   content::BrowserTaskEnvironment task_environment_;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<user_manager::ScopedUserManager> scoped_user_manager_;
-#endif
 
   TestingProfileManager testing_profile_manager_;
   raw_ptr<Profile> profile_ = nullptr;
@@ -451,12 +409,6 @@ class PageInfoBubbleViewTest : public testing::Test {
     parent_window_ = new views::Widget();
     parent_window_->Init(std::move(parent_params));
 
-    mock_sentiment_service_ = static_cast<MockTrustSafetySentimentService*>(
-        TrustSafetySentimentServiceFactory::GetInstance()
-            ->SetTestingFactoryAndUse(
-                web_contents_helper_->profile(),
-                base::BindRepeating(&BuildMockTrustSafetySentimentService)));
-
     content::WebContents* web_contents = web_contents_helper_->web_contents();
     content_settings::PageSpecificContentSettings::CreateForWebContents(
         web_contents,
@@ -475,27 +427,11 @@ class PageInfoBubbleViewTest : public testing::Test {
 
   std::unique_ptr<ScopedWebContentsTestHelper> web_contents_helper_;
   std::unique_ptr<views::ScopedViewsTestHelper> views_helper_;
-  raw_ptr<MockTrustSafetySentimentService> mock_sentiment_service_;
 
   raw_ptr<views::Widget, DanglingUntriaged> parent_window_ =
       nullptr;  // Weak. Owned by the NativeWidget.
   std::unique_ptr<test::PageInfoBubbleViewTestApi> api_;
 };
-
-views::Label* GetChosenObjectTitle(const views::View::Views& children) {
-  views::View* labels_container = children[1];
-  return static_cast<views::Label*>(labels_container->children()[0]);
-}
-
-views::Button* GetChosenObjectButton(const views::View::Views& children) {
-  return static_cast<views::Button*>(children[2]);
-}
-
-views::Label* GetChosenObjectDescriptionLabel(
-    const views::View::Views& children) {
-  views::View* labels_container = children[1];
-  return static_cast<views::Label*>(labels_container->children()[1]);
-}
 
 }  // namespace
 
@@ -644,11 +580,9 @@ TEST_F(PageInfoBubbleViewTest, CheckToggleSettingForCapturedSurfaceControl) {
   auto* page_view = static_cast<PageInfoPermissionContentView*>(
       api_->current_view()->children()[1]);
   ASSERT_TRUE(page_view);
-#if !BUILDFLAG(IS_CHROMEOS)
   EXPECT_EQ(l10n_util::GetStringUTF16(
                 IDS_SITE_SETTINGS_TYPE_CAPTURED_SURFACE_CONTROL_SUB_MENU),
             page_view->GetTitleForTesting()->GetText());
-#endif
   // Verifies that there is a toggle in the permission page view.
   EXPECT_NE(page_view->GetToggleButtonForTesting(), nullptr);
 }
@@ -660,9 +594,6 @@ class PageInfoBubbleViewOffTheRecordTest : public PageInfoBubbleViewTest {
 
 // Test resetting blocked in Incognito permission.
 TEST_F(PageInfoBubbleViewOffTheRecordTest, ResetBlockedInIncognitoPermission) {
-  // No sentiment service in incognito.
-  EXPECT_FALSE(mock_sentiment_service_);
-
   PermissionInfoList list(1);
   list.back().type = ContentSettingsType::NOTIFICATIONS;
   list.back().setting = CONTENT_SETTING_BLOCK;
@@ -729,306 +660,10 @@ TEST_F(PageInfoBubbleViewOffTheRecordTest, ResetBlockedInIncognitoPermission) {
   EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(1));
 }
 
-// Test UI construction and reconstruction with USB devices.
-TEST_F(PageInfoBubbleViewTest, SetPermissionInfoWithUsbDevice) {
-  EXPECT_CALL(*mock_sentiment_service_, InteractedWithPageInfo);
-  constexpr size_t kExpectedChildren = 0;
-  EXPECT_EQ(kExpectedChildren, api_->GetPermissionsCount());
-
-  const auto origin = url::Origin::Create(GURL(kUrl));
-
-  // Connect the UsbChooserContext with FakeUsbDeviceManager.
-  device::FakeUsbDeviceManager usb_device_manager;
-  mojo::PendingRemote<device::mojom::UsbDeviceManager> usb_manager;
-  usb_device_manager.AddReceiver(usb_manager.InitWithNewPipeAndPassReceiver());
-  UsbChooserContext* store =
-      UsbChooserContextFactory::GetForProfile(web_contents_helper_->profile());
-  store->SetDeviceManagerForTesting(std::move(usb_manager));
-
-  auto device_info = usb_device_manager.CreateAndAddDevice(
-      0, 0, "Google", "Gizmo", "1234567890");
-  store->GrantDevicePermission(origin, *device_info);
-
-  PermissionInfoList list;
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
-
-  const auto& chosen_object_children = api_->GetChosenObjectChildren();
-  EXPECT_EQ(3u, chosen_object_children.size());
-
-  views::Label* label = GetChosenObjectTitle(chosen_object_children);
-  EXPECT_EQ(u"Gizmo", label->GetText());
-
-  views::Button* button = GetChosenObjectButton(chosen_object_children);
-  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
-                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
-  views::test::ButtonTestApi(button).NotifyClick(event);
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren, api_->GetPermissionsCount());
-  EXPECT_FALSE(store->HasDevicePermission(origin, *device_info));
-}
-
-// Test resetting USB devices permission.
-TEST_F(PageInfoBubbleViewTest, ResetPermissionInfoWithUsbDevice) {
-  EXPECT_CALL(*mock_sentiment_service_, InteractedWithPageInfo).Times(2);
-
-  constexpr size_t kExpectedChildren = 0;
-  EXPECT_EQ(kExpectedChildren, api_->GetPermissionsCount());
-  EXPECT_FALSE(api_->reset_permissions_button());
-
-  const auto origin = url::Origin::Create(GURL(kUrl));
-
-  // Connect the UsbChooserContext with FakeUsbDeviceManager.
-  device::FakeUsbDeviceManager usb_device_manager;
-  mojo::PendingRemote<device::mojom::UsbDeviceManager> usb_manager;
-  usb_device_manager.AddReceiver(usb_manager.InitWithNewPipeAndPassReceiver());
-  UsbChooserContext* store =
-      UsbChooserContextFactory::GetForProfile(web_contents_helper_->profile());
-  store->SetDeviceManagerForTesting(std::move(usb_manager));
-
-  auto device_info = usb_device_manager.CreateAndAddDevice(
-      0, 0, "Google", "Gizmo", "1234567890");
-  store->GrantDevicePermission(origin, *device_info);
-
-  PermissionInfoList list;
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
-  EXPECT_TRUE(api_->reset_permissions_button()->GetVisible());
-  EXPECT_TRUE(api_->reset_permissions_button()->GetEnabled());
-  EXPECT_EQ(u"Reset permission", api_->reset_permissions_button()->GetText());
-
-  const auto& chosen_object_children = api_->GetChosenObjectChildren();
-  EXPECT_EQ(3u, chosen_object_children.size());
-
-  views::Label* label = GetChosenObjectTitle(chosen_object_children);
-  EXPECT_EQ(u"Gizmo", label->GetText());
-
-  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
-                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
-  views::test::ButtonTestApi(api_->reset_permissions_button())
-      .NotifyClick(event);
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren, api_->GetPermissionsCount());
-  EXPECT_FALSE(api_->reset_permissions_button());
-  EXPECT_FALSE(store->HasDevicePermission(origin, *device_info));
-}
-
-namespace {
-
-constexpr char kWebUsbPolicySetting[] = R"(
-    [
-      {
-        "devices": [{ "vendor_id": 6353, "product_id": 5678 }],
-        "urls": ["http://www.example.com"]
-      }
-    ])";
-
-}  // namespace
-
-// Test UI construction and reconstruction with policy USB devices.
-TEST_F(PageInfoBubbleViewTest, SetPermissionInfoWithPolicyUsbDevices) {
-  constexpr size_t kExpectedChildren = 0;
-  EXPECT_EQ(kExpectedChildren, api_->GetPermissionsCount());
-
-  const auto origin = url::Origin::Create(GURL(kUrl));
-
-  // Add the policy setting to prefs.
-  Profile* profile = web_contents_helper_->profile();
-  profile->GetPrefs()->Set(prefs::kManagedWebUsbAllowDevicesForUrls,
-                           ParseJson(kWebUsbPolicySetting));
-  UsbChooserContext* store = UsbChooserContextFactory::GetForProfile(profile);
-
-  auto objects = store->GetGrantedObjects(origin);
-  EXPECT_EQ(objects.size(), 1u);
-
-  PermissionInfoList list;
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
-
-  const auto& chosen_object_children = api_->GetChosenObjectChildren();
-  EXPECT_EQ(3u, chosen_object_children.size());
-
-  views::Label* label = GetChosenObjectTitle(chosen_object_children);
-  EXPECT_EQ(u"Unknown product 0x162E from Google Inc.", label->GetText());
-
-  views::Button* button = GetChosenObjectButton(chosen_object_children);
-  EXPECT_EQ(button->GetState(), views::Button::STATE_DISABLED);
-
-  views::Label* desc_label =
-      GetChosenObjectDescriptionLabel(chosen_object_children);
-  EXPECT_EQ(u"USB device allowed by your administrator", desc_label->GetText());
-
-  // Policy granted USB permissions should not be able to be deleted.
-  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
-                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
-  views::test::ButtonTestApi(button).NotifyClick(event);
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
-}
-
-// Test UI construction and reconstruction with both user and policy USB
-// devices.
-TEST_F(PageInfoBubbleViewTest, SetPermissionInfoWithUserAndPolicyUsbDevices) {
-  EXPECT_CALL(*mock_sentiment_service_, InteractedWithPageInfo);
-  constexpr size_t kExpectedChildren = 0;
-  EXPECT_EQ(kExpectedChildren, api_->GetPermissionsCount());
-
-  const auto origin = url::Origin::Create(GURL(kUrl));
-
-  // Add the policy setting to prefs.
-  Profile* profile = web_contents_helper_->profile();
-  profile->GetPrefs()->Set(prefs::kManagedWebUsbAllowDevicesForUrls,
-                           ParseJson(kWebUsbPolicySetting));
-
-  // Connect the UsbChooserContext with FakeUsbDeviceManager.
-  device::FakeUsbDeviceManager usb_device_manager;
-  mojo::PendingRemote<device::mojom::UsbDeviceManager> device_manager;
-  usb_device_manager.AddReceiver(
-      device_manager.InitWithNewPipeAndPassReceiver());
-  UsbChooserContext* store = UsbChooserContextFactory::GetForProfile(profile);
-  store->SetDeviceManagerForTesting(std::move(device_manager));
-
-  auto device_info = usb_device_manager.CreateAndAddDevice(
-      0, 0, "Google", "Gizmo", "1234567890");
-  store->GrantDevicePermission(origin, *device_info);
-
-  auto objects = store->GetGrantedObjects(origin);
-  EXPECT_EQ(objects.size(), 2u);
-
-  PermissionInfoList list;
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren + 2, api_->GetPermissionsCount());
-
-  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
-                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
-
-  // The first object is the user granted permission for the "Gizmo" device.
-  {
-    const auto& chosen_object_children = api_->GetChosenObjectChildren();
-    EXPECT_EQ(3u, chosen_object_children.size());
-
-    views::Label* label = GetChosenObjectTitle(chosen_object_children);
-    EXPECT_EQ(u"Gizmo", label->GetText());
-
-    views::Button* button = GetChosenObjectButton(chosen_object_children);
-    EXPECT_NE(button->GetState(), views::Button::STATE_DISABLED);
-
-    views::Label* desc_label =
-        GetChosenObjectDescriptionLabel(chosen_object_children);
-    EXPECT_EQ(u"USB device", desc_label->GetText());
-
-    views::test::ButtonTestApi(button).NotifyClick(event);
-    api_->SetPermissionInfo(list);
-    EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
-    EXPECT_FALSE(store->HasDevicePermission(origin, *device_info));
-  }
-
-  // The policy granted permission should now be the first child, since the user
-  // permission was deleted.
-  {
-    const auto& chosen_object_children = api_->GetChosenObjectChildren();
-    EXPECT_EQ(3u, chosen_object_children.size());
-
-    views::Label* label = GetChosenObjectTitle(chosen_object_children);
-    EXPECT_EQ(u"Unknown product 0x162E from Google Inc.", label->GetText());
-
-    views::Button* button = GetChosenObjectButton(chosen_object_children);
-    EXPECT_EQ(button->GetState(), views::Button::STATE_DISABLED);
-
-    views::Label* desc_label =
-        GetChosenObjectDescriptionLabel(chosen_object_children);
-    EXPECT_EQ(u"USB device allowed by your administrator",
-              desc_label->GetText());
-
-    views::test::ButtonTestApi(button).NotifyClick(event);
-    api_->SetPermissionInfo(list);
-    EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
-  }
-}
-
-TEST_F(PageInfoBubbleViewTest, SetPermissionInfoForUsbGuard) {
-  PermissionInfoList list(1);
-  list.back().type = ContentSettingsType::USB_GUARD;
-  list.back().setting = CONTENT_SETTING_ASK;
-
-  // Initially, no permissions are shown because they are all set to default.
-  size_t num_expected_children = 0;
-  EXPECT_EQ(num_expected_children, api_->GetPermissionsCount());
-
-  // Verify calling SetPermissionInfo() directly updates the UI.
-  num_expected_children += list.size();
-  list.back().setting = CONTENT_SETTING_BLOCK;
-  api_->SetPermissionInfo(list);
-  EXPECT_FALSE(api_->GetPermissionToggleIsOnAt(0));
-
-  // Simulate a user selection via the UI. Note this will also cover logic in
-  // PageInfo to update the pref.
-  api_->SimulateTogglingPermissionAt(0);
-  EXPECT_EQ(num_expected_children, api_->GetPermissionsCount());
-  EXPECT_TRUE(api_->GetPermissionToggleIsOnAt(0));
-
-  // However, since the setting is now default, recreating the dialog with
-  // those settings should omit the permission from the UI.
-  //
-  // TODO(crbug.com/40570388): Reconcile the comment above with the fact
-  // that |num_expected_children| is not, at this point, 0 and therefore the
-  // permission is not being omitted from the UI.
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(num_expected_children, api_->GetPermissionsCount());
-}
-
-// Test UI construction and reconstruction with policy USB devices.
-TEST_F(PageInfoBubbleViewTest, SetPermissionInfoWithPolicySerialPorts) {
-  constexpr size_t kExpectedChildren = 0;
-  EXPECT_EQ(kExpectedChildren, api_->GetPermissionsCount());
-
-  // Add the policy setting to prefs.
-  web_contents_helper_->local_state()->Set(
-      prefs::kManagedSerialAllowUsbDevicesForUrls, ParseJson(R"([
-               {
-                 "devices": [{ "vendor_id": 6353, "product_id": 5678 }],
-                 "urls": [ "http://www.example.com" ]
-               }
-             ])"));
-
-  PermissionInfoList list;
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
-
-  const auto& chosen_object_children = api_->GetChosenObjectChildren();
-  EXPECT_EQ(3u, chosen_object_children.size());
-
-  views::Label* label = GetChosenObjectTitle(chosen_object_children);
-  EXPECT_EQ(u"USB device from Google Inc. (product 162E)", label->GetText());
-
-  views::Button* button = GetChosenObjectButton(chosen_object_children);
-  EXPECT_EQ(button->GetState(), views::Button::STATE_DISABLED);
-
-  views::Label* desc_label =
-      GetChosenObjectDescriptionLabel(chosen_object_children);
-  EXPECT_EQ(u"Serial port allowed by your administrator",
-            desc_label->GetText());
-
-  // Policy granted serial port permissions should not be able to be deleted.
-  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
-                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
-  views::test::ButtonTestApi(button).NotifyClick(event);
-  api_->SetPermissionInfo(list);
-  EXPECT_EQ(kExpectedChildren + 1, api_->GetPermissionsCount());
-}
-
 // Test that updating the number of cookies used by the current page doesn't add
 // any extra views to Page Info.
 TEST_F(PageInfoBubbleViewTest, UpdatingSiteDataRetainsLayout) {
-#if BUILDFLAG(IS_WIN) && BUILDFLAG(ENABLE_VR)
-  size_t kExpectedChildren = 6;
-#else
   size_t kExpectedChildren = 5;
-#endif
-  if (page_info::IsAboutThisSiteFeatureEnabled(
-          g_browser_process->GetApplicationLocale())) {
-    ++kExpectedChildren;
-  }
 
   EXPECT_EQ(kExpectedChildren, api_->current_view()->children().size());
 
@@ -1091,20 +726,6 @@ TEST_F(PageInfoBubbleViewTest, EnsureCloseCallback) {
   EXPECT_EQ(false, api_->reload_prompt());
   EXPECT_EQ(views::Widget::ClosedReason::kCloseButtonClicked,
             api_->closed_reason());
-}
-
-TEST_F(PageInfoBubbleViewTest, CheckHeaderInteractions) {
-  // Confirm that interactions with the header tips are reported to the
-  // sentiment service correctly.
-  const ui::MouseEvent event(ui::EventType::kMousePressed, gfx::Point(),
-                             gfx::Point(), ui::EventTimeForNow(), 0, 0);
-  // Navigating to the security page constitutes an interaction.
-  EXPECT_CALL(*mock_sentiment_service_, InteractedWithPageInfo).Times(3);
-  api_->navigation_handler()->OpenSecurityPage();
-  auto* page_view = static_cast<PageInfoSecurityContentView*>(
-      api_->current_view()->children()[1]);
-  page_view->SecurityDetailsClicked(event);
-  page_view->ResetDecisionsClicked();
 }
 
 TEST_F(PageInfoBubbleViewTest, CertificateButtonShowsEvCertDetails) {
@@ -1273,11 +894,9 @@ namespace {
 
 class MockPageInfoUiDelegate : public PageInfoUiDelegate {
  public:
-#if !BUILDFLAG(IS_ANDROID)
   MOCK_METHOD(bool, IsBlockAutoPlayEnabled, (), (override));
   MOCK_METHOD(bool, IsMultipleTabsOpen, (), (override));
   MOCK_METHOD(void, OpenSiteSettingsFileSystem, (), (override));
-#endif
   MOCK_METHOD(content::PermissionResult,
               GetPermissionResult,
               (blink::PermissionType permission),
@@ -1285,10 +904,6 @@ class MockPageInfoUiDelegate : public PageInfoUiDelegate {
   MOCK_METHOD(std::optional<content::PermissionResult>,
               GetEmbargoResult,
               (ContentSettingsType type),
-              (override));
-  MOCK_METHOD(void,
-              GetMerchantTrustInfo,
-              (page_info::MerchantDataCallback callback),
               (override));
 };
 

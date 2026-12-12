@@ -104,7 +104,7 @@ void HeadlessProtocolBrowserTest::LoadTestMetaInfo() {
 
 void HeadlessProtocolBrowserTest::StartEmbeddedTestServer() {
   embedded_test_server()->ServeFilesFromSourceDirectory(
-      "third_party/blink/web_tests/http/tests/inspector-protocol");
+      "chrome/test/data/web_tests/http/tests/inspector-protocol");
 
   if (IsSharedTestScript()) {
     embedded_test_server()->ServeFilesFromSourceDirectory(GetTestDataDir());
@@ -208,9 +208,8 @@ HEADLESS_PROTOCOL_TEST(VirtualTimeBasics, "emulation/virtual-time-basics.js")
 HEADLESS_PROTOCOL_TEST(VirtualTimeInterrupt,
                        "emulation/virtual-time-interrupt.js")
 
-// Flaky on Linux, Mac & Win. TODO(crbug.com/41440558): Re-enable.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN) || BUILDFLAG(IS_FUCHSIA)
+// Flaky on Linux & Mac. TODO(crbug.com/41440558): Re-enable.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_VirtualTimeCrossProcessNavigation \
   DISABLED_VirtualTimeCrossProcessNavigation
 #else
@@ -284,13 +283,8 @@ HEADLESS_PROTOCOL_TEST(
 HEADLESS_PROTOCOL_TEST(PageBeforeUnload, "page/page-before-unload.js")
 
 // http://crbug.com/633321
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_VirtualTimeTimerOrder DISABLED_VirtualTimeTimerOrder
-#define MAYBE_VirtualTimeTimerSuspend DISABLED_VirtualTimeTimerSuspend
-#else
 #define MAYBE_VirtualTimeTimerOrder VirtualTimeTimerOrder
 #define MAYBE_VirtualTimeTimerSuspend VirtualTimeTimerSuspend
-#endif
 HEADLESS_PROTOCOL_TEST(MAYBE_VirtualTimeTimerOrder,
                        "emulation/virtual-time-timer-order.js")
 HEADLESS_PROTOCOL_TEST(MAYBE_VirtualTimeTimerSuspend,
@@ -383,9 +377,8 @@ class HeadlessProtocolBrowserTestWithAllowedCrashes
 // Some platforms take very long time to handle crashes, and the test depends
 // on a large number of simulated crashes. See https://crbug.com/517040374 for
 // additional context.
-#define PLATFORM_SUPPORTS_CRASH_TEST()                                       \
-  !(BUILDFLAG(IS_WIN) && !defined(NDEBUG)) && !defined(ADDRESS_SANITIZER) && \
-      !defined(THREAD_SANITIZER)
+#define PLATFORM_SUPPORTS_CRASH_TEST() \
+  !defined(ADDRESS_SANITIZER) && !defined(THREAD_SANITIZER)
 
 #if PLATFORM_SUPPORTS_CRASH_TEST()
 #define MAYBE_HiddenTargetSyncClose HiddenTargetSyncClose
@@ -421,11 +414,6 @@ HEADLESS_PROTOCOL_TEST(GrantPermissions, "sanity/grant_permissions.js")
 
 #if !defined(HEADLESS_USE_EMBEDDED_RESOURCES)
 HEADLESS_PROTOCOL_TEST(AutoHyphenation, "sanity/auto-hyphenation.js")
-#endif
-
-// Web Bluetooth is still experimental on Linux.
-#if !BUILDFLAG(IS_LINUX)
-HEADLESS_PROTOCOL_TEST(Bluetooth, "emulation/bluetooth.js")
 #endif
 
 class HeadlessProtocolBrowserTestWithKnownPermission

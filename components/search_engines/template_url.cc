@@ -50,7 +50,6 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/sync/base/features.h"
 #include "components/url_formatter/url_formatter.h"
-#include "google_apis/google_api_keys.h"
 #include "net/base/mime_util.h"
 #include "net/base/url_util.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
@@ -60,7 +59,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(ENABLE_BUILTIN_SEARCH_PROVIDER_ASSETS) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_BUILTIN_SEARCH_PROVIDER_ASSETS)
 #include "third_party/search_engines_data/search_engine_descriptions_strings_map.h"
 #endif
 
@@ -851,8 +850,6 @@ bool TemplateURLRef::ParseParameter(size_t start,
   } else if (parameter == "google:sourceId") {
     replacements->push_back(Replacement(GOOGLE_SEARCH_SOURCE_ID, start));
   } else if (parameter == "google:suggestAPIKeyParameter") {
-    url->insert(start,
-                base::EscapeQueryParamValue(google_apis::GetAPIKey(), false));
   } else if (parameter == "google:suggestPath") {
     replacements->push_back(Replacement(GOOGLE_SUGGEST_PATH, start));
   } else if (parameter == "google:suggestClient") {
@@ -1444,11 +1441,7 @@ std::string TemplateURLRef::HandleReplacements(
           case RequestSource::CROS_APP_LIST:
           case RequestSource::COMPOSEBOX:
           case RequestSource::NTP_ACTION_CHIPS:
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-            HandleReplacement("sourceid", "chrome-mobile", replacement, &url);
-#else
             HandleReplacement("sourceid", "chrome", replacement, &url);
-#endif
             break;
           case RequestSource::LENS_OVERLAY:
             // Lens Overlay searchboxes don't rely on TemplateURL replacement
@@ -1508,20 +1501,6 @@ std::string TemplateURLRef::HandleReplacements(
         switch (search_terms_args.request_source) {
           case RequestSource::SEARCHBOX:
           case RequestSource::CROS_APP_LIST:
-#if BUILDFLAG(IS_ANDROID)
-            if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_PHONE) {
-              HandleReplacement(std::string(), "chrome-mobile-ext-ansg",
-                                replacement, &url);
-              break;
-            }
-#endif
-            if (search_terms_args.page_classification ==
-                    metrics::OmniboxEventProto::NTP_REALBOX &&
-                search_terms_args.lens_overlay_suggest_inputs.has_value()) {
-              // No replacement. `gs_ri` is not recommended for contextual
-              // queries.
-              break;
-            }
             HandleReplacement(std::string(), "chrome-ext-ansg", replacement,
                               &url);
             break;
@@ -1625,13 +1604,6 @@ std::string TemplateURLRef::HandleReplacements(
         break;
 
       case GOOGLE_LANGUAGE:
-#if BUILDFLAG(IS_IOS)
-        if (base::FeatureList::IsEnabled(
-                omnibox::kReportApplicationLanguageInSearchRequest)) {
-          HandleReplacement("hl", search_terms_data.GetApplicationLocale(),
-                            replacement, &url);
-        }
-#endif
         break;
 
       case YANDEX_REFERRAL_ID: {
@@ -1831,25 +1803,10 @@ std::string TemplateURL::GetSuggestionClient(
     const TemplateURLRef::SearchTermsArgs& search_terms_args) {
   switch (search_terms_args.request_source) {
     case SearchTermsData::RequestSource::NTP_MODULE:
-#if BUILDFLAG(IS_ANDROID)
-      return "chrome-android-search-resumption-module";
-#elif BUILDFLAG(IS_IOS)
-      return "chrome-ios-ntp";
-#else
       NOTREACHED();
-#endif
     case SearchTermsData::RequestSource::SEARCHBOX:
     case SearchTermsData::RequestSource::CROS_APP_LIST:
-#if BUILDFLAG(IS_ANDROID)
-      if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_PHONE) {
-        return "chrome";
-      }
       return "chrome-omni";
-#elif BUILDFLAG(IS_IOS)
-      return "chrome";
-#else
-      return "chrome-omni";
-#endif
     case SearchTermsData::RequestSource::COMPOSEBOX: {
       // Co-browsing composebox uses a different client since its zps
       // behave differently.
@@ -1861,20 +1818,7 @@ std::string TemplateURL::GetSuggestionClient(
       // "chrome-omni" for delayed context uploads.
       // TODO(crbug.com/460858102): Figure out how to support delayed uploads
       // using "chrome-compose."
-      if (base::FeatureList::IsEnabled(
-              omnibox::kComposeboxUsesChromeComposeClient)) {
-        // `kComposeboxUsesChromeComposeClient` is ENABLED
-        if (search_terms_args.page_classification ==
-                metrics::OmniboxEventProto::NTP_COMPOSEBOX &&
-            !search_terms_args.current_page_url.empty()) {
-          return "chrome-omni";
-        } else {
-          return omnibox::kComposeboxClientOverride.Get();
-        }
-      } else {
-        // `kComposeboxUsesChromeComposeClient` is DISABLED
-        return "chrome-omni";
-      }
+      return "chrome-omni";
     }
     case SearchTermsData::RequestSource::NTP_ACTION_CHIPS: {
       return "chrome-ntp-action";
@@ -2035,7 +1979,7 @@ std::string TemplateURL::GetBuiltinDescriptionResourceId() const {
 }
 
 std::optional<std::u16string> TemplateURL::GetBuiltinMarketingSnippet() const {
-#if BUILDFLAG(ENABLE_BUILTIN_SEARCH_PROVIDER_ASSETS) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_BUILTIN_SEARCH_PROVIDER_ASSETS)
   auto resource_id = GetBuiltinDescriptionResourceId();
   if (!resource_id.empty()) {
     auto iter = std::ranges::find_if(
@@ -2050,12 +1994,10 @@ std::optional<std::u16string> TemplateURL::GetBuiltinMarketingSnippet() const {
   return std::nullopt;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 std::u16string TemplateURL::GetMarketingSnippet() const {
   return GetBuiltinMarketingSnippet().value_or(l10n_util::GetStringFUTF16(
       IDS_SEARCH_ENGINE_FALLBACK_MARKETING_SNIPPET, short_name()));
 }
-#endif
 
 SearchEngineType TemplateURL::GetEngineType(
     const SearchTermsData& search_terms_data) const {

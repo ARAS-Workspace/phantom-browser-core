@@ -10,7 +10,6 @@ assert(enable_extensions_core)
 source_set("extensions") {
   # The files that can be included from other modules.
   public = [
-    "activity_log_policy_util.h",
     "api/notifications/notification_style.h",
     "api/omnibox/omnibox_handler.h",
     "api/storage/storage_schema_manifest_handler.h",
@@ -29,7 +28,6 @@ source_set("extensions") {
 
   # Files that can only be included from here.
   sources = [
-    "activity_log_policy_util.cc",
     "api/notifications/notification_style.cc",
     "api/omnibox/omnibox_handler.cc",
     "api/storage/storage_schema_manifest_handler.cc",
@@ -74,7 +72,6 @@ source_set("extensions") {
     "//chrome/common/extensions/api",
     "//chrome/common/extensions/api:extensions_features",
     "//components/app_constants",
-    "//components/device_signals/core/common:features",
     "//components/policy/core/common",
     "//components/url_formatter",
     "//components/version_info",
@@ -108,14 +105,6 @@ source_set("extensions") {
     public += [ "api/url_handlers/url_handlers_parser.h" ]
     sources += [ "api/url_handlers/url_handlers_parser.cc" ]
   }
-
-  if (is_chromeos) {
-    public += [ "api/file_system_provider_capabilities/file_system_provider_capabilities_handler.h" ]
-
-    sources += [ "api/file_system_provider_capabilities/file_system_provider_capabilities_handler.cc" ]
-
-    public_deps += [ "//ash/constants" ]
-  }
 }
 
 source_set("test_support") {
@@ -141,7 +130,6 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
-    "activity_log_policy_util_unittest.cc",
     "api/common_extension_api_unittest.cc",
     "api/storage/storage_schema_manifest_handler_unittest.cc",
     "chrome_extensions_client_unittest.cc",
@@ -187,22 +175,12 @@ source_set("unit_tests") {
     "sync_type_unittest.cc",
   ]
 
-  if (!is_android) {
-    sources += [
-      "api/extension_action/browser_action_manifest_unittest.cc",
+  sources += [
+    "api/extension_action/browser_action_manifest_unittest.cc",
 
-      # Side panel is not yet supported on desktop Android.
-      "manifest_tests/extension_manifests_side_panel_unittest.cc",
-    ]
-  }
-
-  if (is_chromeos) {
-    sources += [
-      "api/file_browser_handlers/file_browser_handler_manifest_unittest.cc",
-      "api/file_system_provider/file_system_provider_handler_unittest.cc",
-      "manifest_tests/extension_manifests_webview_accessible_resources_unittest.cc",
-    ]
-  }
+    # Side panel is not yet supported on desktop Android.
+    "manifest_tests/extension_manifests_side_panel_unittest.cc",
+  ]
 
   if (enable_platform_apps) {
     sources += [

@@ -24,15 +24,10 @@ class ContentsWebView;
 class MultiContentsViewMiniToolbar;
 class ScrimView;
 class ActorOverlayWebView;
-class ReadAnythingImmersiveOverlayView;
 
 namespace gfx {
 class Rect;
 }  // namespace gfx
-
-namespace glic {
-class ContextSharingBorderView;
-}  // namespace glic
 
 namespace new_tab_footer {
 class NewTabFooterWebView;
@@ -41,10 +36,6 @@ class NewTabFooterWebView;
 namespace views {
 class WebView;
 }  // namespace views
-
-namespace enterprise_data_protection {
-class DataProtectionOverlayView;
-}  // namespace enterprise_data_protection
 
 // ContentsContainerView holds the ContentsWebView and the outlines and
 // minitoolbar when in split view.
@@ -80,24 +71,12 @@ class ContentsContainerView : public views::View,
   DevToolsDockedPlacement devtools_docked_placement() {
     return current_devtools_docked_placement_;
   }
-  ActorOverlayWebView* actor_overlay_web_view() {
-    return actor_overlay_web_view_;
-  }
-  ReadAnythingImmersiveOverlayView* read_anything_immersive_overlay_view() {
-    return read_anything_immersive_overlay_view_;
-  }
-  glic::ContextSharingBorderView* glic_border_view() { return glic_border_; }
   new_tab_footer::NewTabFooterWebView* new_tab_footer_view() {
     return new_tab_footer_view_;
   }
   ContentsCaptureBorderView* capture_contents_border_view() {
     return capture_contents_border_view_;
   }
-  enterprise_data_protection::DataProtectionOverlayView*
-  data_protection_overlay_view() {
-    return data_protection_overlay_view_;
-  }
-  views::WebView* ai_overlay_dialog_view() { return ai_overlay_dialog_view_; }
   const ContentsContainerOutline* contents_outline_view() const {
     return container_outline_;
   }
@@ -113,11 +92,6 @@ class ContentsContainerView : public views::View,
   DevToolsContentsResizingStrategy& contents_resizing_strategy() {
     return strategy_;
   }
-
-  void ApplyWatermarkSettings(const std::string& watermark_text,
-                              SkColor fill_color,
-                              SkColor outline_color,
-                              int font_size);
 
   void UpdateBorderAndOverlay(bool is_in_split,
                               bool is_active,
@@ -186,38 +160,17 @@ class ContentsContainerView : public views::View,
   DevToolsDockedPlacement current_devtools_docked_placement_ =
       DevToolsDockedPlacement::kNone;
 
-  // The view that contains the Immersive Reading Mode. This view is an overlay
-  // on top of the ContentsWebView.
-  raw_ptr<ReadAnythingImmersiveOverlayView>
-      read_anything_immersive_overlay_view_ = nullptr;
-
   // The view that shows a footer at the bottom of the contents
   // container on new tab pages.
   raw_ptr<new_tab_footer::NewTabFooterWebView> new_tab_footer_view_ = nullptr;
   // Separator between the web contents and the Footer.
   raw_ptr<views::View> new_tab_footer_view_separator_ = nullptr;
 
-  // The view that overlays the contents container.
-  raw_ptr<enterprise_data_protection::DataProtectionOverlayView>
-      data_protection_overlay_view_ = nullptr;
-
   // The overlay dialog view that is displayed on top of the web contents.
-  raw_ptr<views::WebView> ai_overlay_dialog_view_ = nullptr;
 
   // The scrim view that covers the content area when a tab-modal dialog is
   // open.
   raw_ptr<ScrimView> contents_scrim_view_ = nullptr;
-
-  // The view that contains the Glic Actor Overlay. The Actor Overlay is a UI
-  // overlay that is shown on top of the web contents.
-  raw_ptr<ActorOverlayWebView> actor_overlay_web_view_ = nullptr;
-
-  // Contains glic selection overlay. The overlay renders a static screenshot
-  // of the WebContents and is drawn on top of the WebContents.
-  raw_ptr<views::View> glic_selection_overlay_view_ = nullptr;
-
-  // The glic browser view that renders around the web contents area.
-  raw_ptr<glic::ContextSharingBorderView> glic_border_ = nullptr;
 
   raw_ptr<MultiContentsViewMiniToolbar> mini_toolbar_ = nullptr;
 

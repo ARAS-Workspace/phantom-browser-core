@@ -9,6 +9,7 @@
 #include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
+#include "base/time/time.h"
 #include "components/sync/service/sync_service_utils.h"
 #include "third_party/metrics_proto/ukm/report.pb.h"
 
@@ -60,7 +61,6 @@ DemographicMetricsProvider::ProvideSyncedUserNoisedBirthYearAndGender() {
   if (!base::FeatureList::IsEnabled(kDemographicMetricsReporting))
     return std::nullopt;
 
-#if !BUILDFLAG(IS_CHROMEOS)
   // Skip if not exactly one Profile on disk. Having more than one Profile that
   // is using the browser can make demographics less relevant. This approach
   // cannot determine if there is more than 1 distinct user using the Profile.
@@ -73,7 +73,6 @@ DemographicMetricsProvider::ProvideSyncedUserNoisedBirthYearAndGender() {
         UserDemographicsStatus::kMoreThanOneProfile);
     return std::nullopt;
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   syncer::SyncService* sync_service = profile_client_->GetSyncService();
   // Skip if no sync service.
@@ -91,7 +90,7 @@ DemographicMetricsProvider::ProvideSyncedUserNoisedBirthYearAndGender() {
 
   UserDemographicsResult demographics_result =
       GetUserNoisedBirthYearAndGenderFromPrefs(
-          profile_client_->GetNetworkTime(), profile_client_->GetLocalState(),
+          base::Time::Now(), profile_client_->GetLocalState(),
           profile_client_->GetProfilePrefs());
   LogUserDemographicsStatusInHistogram(demographics_result.status());
 

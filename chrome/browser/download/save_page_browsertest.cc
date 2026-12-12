@@ -68,11 +68,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/shell_dialogs/fake_select_file_dialog.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "base/test/test_future.h"
-#include "chromeos/dbus/dlp/dlp_client.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 using content::BrowserContext;
 using content::BrowserThread;
 using content::DownloadManager;
@@ -440,10 +435,6 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, SaveFileURL) {
   EXPECT_TRUE(base::PathExists(full_file_name));
   EXPECT_FALSE(base::PathExists(dir));
   EXPECT_TRUE(base::ContentsEqual(GetTestDirFile("text.txt"), full_file_name));
-#if BUILDFLAG(IS_WIN)
-  // Local file URL will not be quarantined.
-  EXPECT_FALSE(quarantine::IsFileQuarantined(full_file_name, GURL(), GURL()));
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(SavePageBrowserTest,
@@ -736,33 +727,6 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, RemoveFromList) {
 // This tests that a webpage with the title "test.exe" is saved as
 // "test.exe.htm".
 // We probably don't care to handle this on Linux or Mac.
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, CleanFilenameFromPageTitle) {
-  base::FilePath download_dir =
-      DownloadPrefs::FromDownloadManager(GetDownloadManager())->
-          DownloadPath();
-  base::FilePath full_file_name =
-      download_dir.AppendASCII(std::string("test.exe") + kAppendedExtension);
-  base::FilePath dir = download_dir.AppendASCII("test.exe_files");
-
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  EXPECT_FALSE(base::PathExists(full_file_name));
-  GURL url = embedded_test_server()->GetURL("/save_page/c.htm");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  SavePackageFilePicker::SetShouldPromptUser(false);
-  base::RunLoop run_loop;
-  content::SavePackageFinishedObserver observer(
-      browser()->GetProfile()->GetDownloadManager(), run_loop.QuitClosure());
-  chrome::SavePage(browser());
-  run_loop.Run();
-
-  EXPECT_TRUE(base::PathExists(full_file_name));
-
-  EXPECT_TRUE(base::DieFileDie(full_file_name, false));
-  EXPECT_TRUE(base::DieFileDie(dir, true));
-}
-#endif
 
 // Tests that the SecurityLevel histograms are logged for save page downloads.
 IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, SecurityLevelHistogram) {
@@ -776,12 +740,7 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, SecurityLevelHistogram) {
 }
 
 // Tests that a page can be saved as MHTML.
-// Flaky on Windows, crbug.com/40671774
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_SavePageAsMHTML DISABLED_SavePageAsMHTML
-#else
 #define MAYBE_SavePageAsMHTML SavePageAsMHTML
-#endif
 IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, MAYBE_SavePageAsMHTML) {
   static const int64_t kFileSizeMin = 2758;
   GURL url = NavigateToMockURL("b");
@@ -806,14 +765,8 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, MAYBE_SavePageAsMHTML) {
     run_loop.Run();
   }
 
-// On ChromeOS, the default should be MHTML.
-#if BUILDFLAG(IS_CHROMEOS)
-  ASSERT_EQ("mhtml",
-            select_file_dialog_factory->GetLastDialog()->default_extension());
-#else
   ASSERT_EQ("html",
             select_file_dialog_factory->GetLastDialog()->default_extension());
-#endif
 
   // Save the file as MHTML. Run until save completes.
   base::RunLoop run_loop;
@@ -871,12 +824,7 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest,
   EXPECT_EQ(received_params.save_type, content::SAVE_PAGE_TYPE_AS_MHTML);
 }
 
-// Flaky on Windows: https://crbug.com/40789916.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_SavePageBrowserTest_NonMHTML DISABLED_SavePageBrowserTest_NonMHTML
-#else
 #define MAYBE_SavePageBrowserTest_NonMHTML SavePageBrowserTest_NonMHTML
-#endif
 IN_PROC_BROWSER_TEST_F(SavePageBrowserTest,
                        MAYBE_SavePageBrowserTest_NonMHTML) {
   SavePackageFilePicker::SetShouldPromptUser(false);
@@ -895,24 +843,6 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest,
   std::string contents;
   EXPECT_TRUE(base::ReadFileToString(filename, &contents));
   EXPECT_EQ("foo", contents);
-}
-
-// If a save-page-complete operation results in creating subresources that would
-// otherwise be considered dangerous, such files should get a .download
-// extension appended so that they won't be accidentally executed by the user.
-IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, DangerousSubresources) {
-  GURL url =
-      embedded_test_server()->GetURL("/save_page/dubious-subresources.html");
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  base::FilePath full_file_name, dir;
-  SaveCurrentTab(url, content::SAVE_PAGE_TYPE_AS_COMPLETE_HTML,
-                 "dubious-subresources", 2, &dir, &full_file_name);
-  ASSERT_FALSE(HasFailure());
-
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  EXPECT_TRUE(base::PathExists(full_file_name));
-  EXPECT_TRUE(base::PathExists(dir.AppendASCII("not-a-crx.crx.download")));
 }
 
 // Test that we don't crash when the page contains an iframe that
@@ -988,27 +918,6 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, SaveUnauthorizedResource) {
   // canary for detecting whether a website can access restricted resources).
   EXPECT_FALSE(base::PathExists(dir.AppendASCII("should-not-save.jpg")));
 }
-
-#if BUILDFLAG(IS_WIN)
-// Save a file and confirm that the file is correctly quarantined.
-// TODO(https://crbug.com/502209268): Test has started failing on win11-arm64,
-// likely after an OS update, because the file does not report as quarantined.
-IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, DISABLED_SaveURLQuarantine) {
-  GURL url = embedded_test_server()->GetURL("/save_page/text.txt");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  base::FilePath full_file_name, dir;
-  SaveCurrentTab(url, content::SAVE_PAGE_TYPE_AS_ONLY_HTML, "test", 1, &dir,
-                 &full_file_name);
-  ASSERT_FALSE(HasFailure());
-
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  EXPECT_TRUE(base::PathExists(full_file_name));
-  EXPECT_FALSE(base::PathExists(dir));
-  EXPECT_TRUE(base::ContentsEqual(GetTestDirFile("text.txt"), full_file_name));
-  EXPECT_TRUE(quarantine::IsFileQuarantined(full_file_name, url, GURL()));
-}
-#endif
 
 // Test suite that allows testing --site-per-process against cross-site frames.
 // See http://dev.chromium.org/developers/design-documents/site-isolation.
@@ -1568,8 +1477,7 @@ IN_PROC_BROWSER_TEST_P(SavePageOriginalVsSavedComparisonTest, BrokenImage) {
 }
 
 // Test for saving a page with a cross-site <object> element.
-// Disabled on Windows due to flakiness. crbug.com/40684650.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_CrossSiteObject DISABLED_CrossSiteObject
 #else
 #define MAYBE_CrossSiteObject CrossSiteObject
@@ -1706,80 +1614,5 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, SaveCompleteHTMLBlocked) {
       dir.AppendASCII("1.css"),
   });
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-
-IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, SaveHTMLWithDlp) {
-  base::FilePath full_file_name, dir;
-  GURL url;
-
-  chromeos::DlpClient::Shutdown();
-  chromeos::DlpClient::InitializeFake();
-
-  // Use page "b" which has subresources (1.png, 1.css). Total 3 files.
-  url = NavigateToMockURL("b");
-
-  SaveCurrentTab(url, content::SAVE_PAGE_TYPE_AS_COMPLETE_HTML, "b", 3, &dir,
-                 &full_file_name);
-
-  ASSERT_FALSE(HasFailure());
-
-  // Asynchronously get the recorded requests from the fake client.
-  base::test::TestFuture<const dlp::GetDatabaseEntriesResponse> future;
-  chromeos::DlpClient::Get()->GetDatabaseEntries(future.GetCallback());
-  const auto& response = future.Get();
-  const auto& requests = response.files_entries();
-
-  // There is a total of 6 requests, 3 for temporary files and 3 for final
-  // destination.
-  ASSERT_EQ(6, requests.size());
-
-  // The order of subresource saving is not guaranteed, so we use a set
-  // to verify the presence of each expected file path.
-  std::set<std::string> expected_paths;
-  expected_paths.insert(full_file_name.value());
-  expected_paths.insert(dir.AppendASCII("1.png").value());
-  expected_paths.insert(dir.AppendASCII("1.css").value());
-
-  std::set<std::string> actual_paths;
-  for (const auto& request : requests) {
-    actual_paths.insert(request.path());
-  }
-
-  for (const auto& expected_path : expected_paths) {
-    EXPECT_TRUE(actual_paths.contains(expected_path));
-  }
-}
-
-IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, SaveMHTMLWithDlp) {
-  base::FilePath full_file_name, dir;
-  GURL url;
-
-  chromeos::DlpClient::Shutdown();
-  chromeos::DlpClient::InitializeFake();
-  base::test::RepeatingTestFuture<
-      dlp::AddFilesRequest, base::OnceCallback<void(dlp::AddFilesResponse)>>
-      add_file_cb;
-  chromeos::DlpClient::Get()->GetTestInterface()->SetAddFilesMock(
-      add_file_cb.GetCallback());
-
-  url = NavigateToMockURL("a");
-
-  SaveCurrentTab(url, content::SAVE_PAGE_TYPE_AS_MHTML, "a", -1, &dir,
-                 &full_file_name);
-
-  ASSERT_FALSE(HasFailure());
-
-  auto request = std::get<0>(add_file_cb.Take());
-  ASSERT_EQ(1, request.add_file_requests().size());
-  EXPECT_EQ(full_file_name.value(), request.add_file_requests(0).file_path());
-  EXPECT_EQ(request.add_file_requests(0).source_url(), url.spec());
-
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  EXPECT_TRUE(base::PathExists(full_file_name));
-  EXPECT_FALSE(base::PathExists(dir));
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace

@@ -60,19 +60,12 @@
 #include "services/network/public/mojom/network_change_manager.mojom.h"
 #include "services/network/public/mojom/network_quality_estimator_manager.mojom.h"
 #include "services/network/public/mojom/network_service.mojom.h"
-#if BUILDFLAG(IS_ANDROID)
-#include "services/network/public/mojom/network_context.mojom.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 #include "services/network/public/mojom/system_dns_resolution.mojom.h"
 #include "services/network/public/mojom/trust_tokens.mojom.h"
 #include "services/network/public/mojom/url_loader_network_service_observer.mojom.h"
 #include "services/network/restricted_cookie_manager.h"
 #include "services/network/trust_tokens/trust_token_key_commitments.h"
 #include "services/service_manager/public/cpp/binder_registry.h"
-
-#if BUILDFLAG(IS_CT_SUPPORTED)
-#include "services/network/public/mojom/ct_log_info.mojom.h"
-#endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
 namespace net {
 class FileNetLogObserver;
@@ -93,7 +86,6 @@ class HttpAuthCacheProxyCopier;
 class NetLogProxySink;
 class NetworkContext;
 class NetworkService;
-class SCTAuditingCache;
 
 class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
     : public mojom::NetworkService,
@@ -207,9 +199,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   void OnTrustStoreChanged() override;
   void OnClientCertStoreChanged() override;
   void OnPeerToPeerConnectionsCountChange(uint32_t count) override;
-#if BUILDFLAG(IS_ANDROID)
-  void OnApplicationStateChange(base::android::ApplicationState state) override;
-#endif  // BUILDFLAG(IS_ANDROID)
   void SetTrustTokenKeyCommitments(const std::string& raw_commitments,
                                    base::OnceClosure done) override;
   void ParseHeaders(const GURL& url,
@@ -218,14 +207,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   void EnableDataUseUpdates(bool enable) override;
   void SetIPv6ReachabilityOverride(bool reachability_override) override;
 #if BUILDFLAG(IS_CT_SUPPORTED)
-  void ClearSCTAuditingCache() override;
-  void ConfigureSCTAuditing(
-      mojom::SCTAuditingConfigurationPtr configuration) override;
-  void UpdateCtLogList(std::vector<mojom::CTLogInfoPtr> log_list,
-                       UpdateCtLogListCallback callback) override;
-  void UpdateCtKnownPopularSCTs(
-      const std::vector<std::vector<uint8_t>>& sct_hashes,
-      UpdateCtKnownPopularSCTsCallback callback) override;
   void SetCtEnforcementEnabled(
       bool enabled,
       SetCtEnforcementEnabledCallback callback) override;
@@ -234,9 +215,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   void UpdateKeyPinsList(mojom::PinListPtr pin_list,
                          base::Time update_time) override;
 
-#if BUILDFLAG(IS_ANDROID)
-  void DumpWithoutCrashing(base::Time dump_request_time) override;
-#endif  // BUILDFLAG(IS_ANDROID)
   void BindTestInterfaceForTesting(
       mojo::PendingReceiver<mojom::NetworkServiceTest> receiver) override;
   void SetFirstPartySets(net::GlobalFirstPartySets sets) override;
@@ -276,13 +254,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   // DevTools Root Session.
   void AddDurableMessageCollector(
       mojo::PendingReceiver<mojom::DurableMessageCollector> receiver) override;
-
-#if BUILDFLAG(IS_MAC)
-  void CreateURLSessionURLLoaderAndStart(
-      const ResourceRequest& request,
-      mojo::PendingReceiver<mojom::URLLoader> loader_receiver,
-      mojo::PendingRemote<mojom::URLLoaderClient> client_remote) override;
-#endif
 
 #if BUILDFLAG(ENABLE_VRP_FLAGS)
   void GetVrpFlags(GetVrpFlagsCallback callback) override;
@@ -357,10 +328,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   }
 
 #if BUILDFLAG(IS_CT_SUPPORTED)
-  SCTAuditingCache* sct_auditing_cache() { return sct_auditing_cache_.get(); }
-
-  const std::vector<mojom::CTLogInfoPtr>& log_list() const { return log_list_; }
-
   bool is_ct_enforcement_enabled_for_testing() const {
     return ct_enforcement_enabled_;
   }
@@ -412,14 +379,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   GetDurableMessageCollectorManagerForTesting() {
     return durable_message_collector_manager_.get();
   }
-
-#if BUILDFLAG(IS_MAC)
-  inline void SetUseMockURLSessionURLLoaderForTesting(
-      bool use_mock_url_session_url_loader) {
-    use_mock_url_session_url_loader_for_testing_ =
-        use_mock_url_session_url_loader;
-  }
-#endif
 
  private:
   class DelayedDohProbeActivator;
@@ -530,31 +489,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   std::set<std::unique_ptr<NetworkContext>, base::UniquePtrComparator>
       owned_network_contexts_;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Holds state for a NetworkContext whose creation is deferred until
-  // CookieStoreReadyCallback::OnCookieStoreReady() is received.
-  struct PendingNetworkContext : public mojom::CookieStoreReadyCallback {
-    PendingNetworkContext(NetworkService* service,
-                          mojo::PendingReceiver<mojom::NetworkContext> receiver,
-                          mojom::NetworkContextParamsPtr params);
-    ~PendingNetworkContext() override;
-
-    // mojom::CookieStoreReadyCallback:
-    void OnCookieStoreReady() override;
-
-    raw_ptr<NetworkService> service;
-    mojo::PendingReceiver<mojom::NetworkContext> context_receiver;
-    mojom::NetworkContextParamsPtr params;
-    mojo::Receiver<mojom::CookieStoreReadyCallback> ready_receiver{this};
-  };
-
-  void OnPendingNetworkContextReady(PendingNetworkContext* pending);
-  void OnPendingNetworkContextDisconnected(PendingNetworkContext* pending);
-
-  std::set<std::unique_ptr<PendingNetworkContext>, base::UniquePtrComparator>
-      pending_network_contexts_;
-#endif  // BUILDFLAG(IS_ANDROID)
-
   // List of all NetworkContexts that are associated with the NetworkService,
   // including ones it does not own.
   // TODO(mmenke): Once the NetworkService always owns NetworkContexts, merge
@@ -576,10 +510,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
   std::unique_ptr<DelayedDohProbeActivator> doh_probe_activator_;
 
 #if BUILDFLAG(IS_CT_SUPPORTED)
-  std::unique_ptr<SCTAuditingCache> sct_auditing_cache_;
-
-  std::vector<mojom::CTLogInfoPtr> log_list_;
-
   bool ct_enforcement_enabled_ = true;
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
@@ -609,10 +539,6 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkService
 
   std::unique_ptr<DevtoolsDurableMessageCollectorManager>
       durable_message_collector_manager_;
-
-#if BUILDFLAG(IS_MAC)
-  bool use_mock_url_session_url_loader_for_testing_{false};
-#endif
 
   base::WeakPtrFactory<NetworkService> weak_factory_{this};
 };

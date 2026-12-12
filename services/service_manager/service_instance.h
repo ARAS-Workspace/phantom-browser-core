@@ -16,7 +16,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/process/process_handle.h"
-#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -71,11 +70,9 @@ class ServiceInstance : public mojom::Connector,
   // Starts this instance using an already-established Service pipe.
   void StartWithRemote(mojo::PendingRemote<mojom::Service> remote);
 
-#if !BUILDFLAG(IS_IOS)
   // Starts this instance from a path to a service executable on disk.
   bool StartWithProcessHost(std::unique_ptr<ServiceProcessHost> host,
                             sandbox::mojom::Sandbox sandbox_type);
-#endif  // !BUILDFLAG(IS_IOS)
 
   // Binds an endpoint for this instance to receive metadata about its
   // corresponding service process, if any.
@@ -177,9 +174,7 @@ class ServiceInstance : public mojom::Connector,
   // instances in the system.
   const bool can_contact_all_services_;
 
-#if !BUILDFLAG(IS_IOS)
   std::unique_ptr<ServiceProcessHost> process_host_;
-#endif
 
   // The Service remote used to control the instance.
   mojo::Remote<mojom::Service> service_remote_;

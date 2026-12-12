@@ -846,10 +846,6 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
   }
 }
 
-// TODO(ekaramad): Some of the following tests should be active on Android as
-// well. Enable them when the corresponding feature is implemented for Android
-// (https://crbug.com/40464731).
-#if !BUILDFLAG(IS_ANDROID)
 // This test creates a page with multiple child frames and adds an <input> to
 // each frame. Then, sequentially, each <input> is focused by sending a tab key.
 // Then, after |TextInputState.type| for a view is changed to text, another key
@@ -889,14 +885,8 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
 
 // This test makes sure browser correctly tracks focused editable element inside
 // each RenderFrameHost.
-// Test is flaky on chromeOS; https://crbug.com/41309421.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_TrackingFocusedElementForAllFrames \
-  DISABLED_TrackingFocusedElementForAllFrames
-#else
 #define MAYBE_TrackingFocusedElementForAllFrames \
   TrackingFocusedElementForAllFrames
-#endif
 IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
                        MAYBE_TrackingFocusedElementForAllFrames) {
   CreateIframePage("a(a, b(a))");
@@ -933,17 +923,11 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
 }
 
 // This test tracks page level focused editable element tracking using
-// WebContents. In a page with multiple frames, a frame is selected and
-// focused. Then the <input> inside frame is both focused and blurred and  and
-// in both cases the test verifies that WebContents is aware whether or not a
-// focused editable element exists on the page.
-// Test is flaky on ChromeOS. crbug.com/41309482
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_TrackPageFocusEditableElement \
-  DISABLED_TrackPageFocusEditableElement
-#else
+// WebContents. In a page with multiple frames, a frame is selected and focused.
+// Then the <input> inside frame is both focused and blurred and  and in both
+// cases the test verifies that WebContents is aware whether or not a focused
+// editable element exists on the page.
 #define MAYBE_TrackPageFocusEditableElement TrackPageFocusEditableElement
-#endif
 IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
                        MAYBE_TrackPageFocusEditableElement) {
   CreateIframePage("a(a, b(a))");
@@ -975,17 +959,12 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
   }
 }
 
-// TODO(ekaramad): Could this become a unit test instead?
-// This test focuses <input> elements on the page and verifies that
-// WebContents knows about the focused editable element. Then it asks the
-// WebContents to clear focused element and verifies that there is no longer
-// a focused editable element on the page.
-// Test is flaky on ChromeOS; https://crbug.com/41309421.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ClearFocusedElementOnPage DISABLED_ClearFocusedElementOnPage
-#else
+// TODO(ekaramad): Could this become a unit test instead? This test focuses
+// <input> elements on the page and verifies that WebContents knows about the
+// focused editable element. Then it asks the WebContents to clear focused
+// element and verifies that there is no longer a focused editable element on
+// the page.
 #define MAYBE_ClearFocusedElementOnPage ClearFocusedElementOnPage
-#endif
 IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
                        MAYBE_ClearFocusedElementOnPage) {
   CreateIframePage("a(a, b(a))");
@@ -1092,13 +1071,6 @@ class InputMethodObserverForShowIme : public InputMethodObserverBase {
 // the TextInputState has not changed (according to the platform), e.g., in
 // aura when receiving two consecutive updates with same |TextInputState.type|.
 
-// This test is disabled on Windows because we have removed TryShow/TryHide API
-// calls and replaced it with TSF input pane policy which is a policy applied by
-// text service framework on Windows based on whether TSF edit control has focus
-// or not. On Windows we have implemented TSF1 on Chromium that takes care of
-// IME compositions, handwriting panels, SIP visibility etc. Please see
-// (https://crbug.com/40649743) for more details.
-#if !BUILDFLAG(IS_WIN)
 IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
                        CorrectlyShowVirtualKeyboardIfEnabled) {
   // We only need the <iframe> page to create RWHV.
@@ -1145,7 +1117,6 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessTextInputManagerTest,
   sender.SetType(ui::TEXT_INPUT_TYPE_NONE);
   EXPECT_FALSE(send_and_check_show_ime());
 }
-#endif  // !BUILDFLAG(IS_WIN)
 
 #endif  // USE_AURA
 
@@ -1425,5 +1396,3 @@ IN_PROC_BROWSER_TEST_F(
   test_complete_waiter.Run();
 }
 #endif  //  defined(MAC_OSX)
-
-#endif  // !BUILDFLAG(IS_ANDROID)

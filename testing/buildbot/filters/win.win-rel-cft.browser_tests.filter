@@ -11,7 +11,6 @@ DevToolsProtocolTest.*
 ExtensionProtocolTest.*
 PrintToPdfProtocolTest.*
 AutofillFormDevtoolsProtocolTest.*
-WebUIJSErrorReportingTest.*
 
 # FileSystem access
 ChromeFileSystemAccessPermissionContextPrerenderingBrowserTest.*
@@ -97,15 +96,10 @@ BrowserRootViewBrowserTest.*
 -MultipleTabSharingUIViewsBrowserTest.CloseTabs
 -MultipleTabSharingUIViewsBrowserTest.StopSharing
 -MultipleTabSharingUIViewsBrowserTest.VerifyUi
--NewTabPageTest.LandingPagePixelTest
 -SaveCardBubbleViewsFullFormBrowserTest.AlertAccessibleEvent
 -SessionRestoreTest.RestoredTabsHaveCorrectInitialSize
 -TabSharingUIViewsPreferCurrentTabBrowserTest.VerifyUiWhenCapturingAnotherTab
 -TabSharingUIViewsPreferCurrentTabBrowserTest.VerifyUiWhenSelfCapturing
--WebAppFrameToolbarBrowserTest_WindowControlsOverlay.*
--WebAppGlassBrowserFrameViewWindowControlsOverlayTest.*
--WebAppBrowserFrameViewWinWindowControlsOverlayTest.*
--WebAppIntegration.*
 -WebContentsInteractionTestUtilInteractiveUiTest.*
 -WebRtcDesktopCaptureBrowserTest.CloseAndReopenNonSharedTab
 -WebRtcDesktopCaptureBrowserTest.SwitchSharedTabBackAndForth
@@ -118,7 +112,6 @@ BrowserRootViewBrowserTest.*
 -LocalSyncTest.*
 -MigrationSingleClientTest.*
 -MigrationTwoClientTest.*
--PasswordManagerSyncTest.*
 -SelectTypeAndMigrateLocalDataItemsWhenActiveTest.*
 -SelectTypeAndMigrateLocalDataItemsWhenActiveTestWithPolicy.*
 -SelectTypeAndMigrateLocalDataItemsWhenActiveWithManagedAccountTest.*
@@ -136,15 +129,11 @@ BrowserRootViewBrowserTest.*
 -SingleClientFeatureListEarlyAccessTest.*
 -SingleClientHistoryNonGmailSyncTest.*
 -SingleClientHistorySyncTest.*
--SingleClientIncomingPasswordSharingInvitationTest.*
 -SingleClientNigoriCrossUserSharingPublicPrivateKeyPairSyncTest.*
 -SingleClientNigoriCrossUserSharingPublicPrivateKeyPairSyncTestNoIpProt.*
 -SingleClientNigoriSyncTest.*
 -SingleClientNigoriWithWebApiTest.*
 -SingleClientOfferSyncTest.*
--SingleClientPasswordsSyncTest.*
--SingleClientPasswordsSyncTestWithVerifier.*
--SingleClientPasswordsWithAccountStorageSyncTest.*
 -SingleClientPlusAddressManagedAccountTest.*
 -SingleClientPlusAddressSettingSyncTest.*
 -SingleClientPlusAddressSyncTest.*
@@ -152,12 +141,10 @@ BrowserRootViewBrowserTest.*
 -SingleClientPollingSyncTestNoIpProt.*
 -SingleClientPreferencesWithAccountStorageMergeSyncTest.*
 -SingleClientPreferencesWithAccountStorageSyncTest.*
--SingleClientReadingListSyncTest.*
 -SingleClientSavedTabGroupsSyncTest.*
 -SingleClientSearchEnginesSyncTest.*
 -SingleClientSearchEnginesSyncTestWithSeparateLocalAndAccountSearchEnginesEnabled.*
 -SingleClientSecondaryAccountSyncTest.*
--SingleClientSendTabToSelfSyncTest.*
 -SingleClientSessionsSyncTest.*
 -SingleClientSessionsSyncTestWithFaviconTestServer.*
 -SingleClientSharedTabGroupDataSyncTest.*
@@ -177,7 +164,6 @@ BrowserRootViewBrowserTest.*
 -SingleClientWalletCredentialSyncTest.*
 -SingleClientWalletSecondaryAccountSyncTest.*
 -SingleClientWalletSyncTest.*
--SingleClientWebAppsSyncTest.*
 -SingleClientWebAuthnCredentialsSyncTest.*
 -SingleClientWebAuthnCredentialsSyncTestExplicitParamTest.*
 -SyncAuthTest.*
@@ -194,13 +180,9 @@ BrowserRootViewBrowserTest.*
 -TwoClientExtensionSettingsSyncTest.*
 -TwoClientExtensionsSyncTest.*
 -TwoClientGeneratedIconFixSyncTest.*
--TwoClientPasswordsSyncTest.*
--TwoClientPasswordsSyncTestWithVerifier.*
 -TwoClientPreferencesSyncTest.*
 -TwoClientSearchEnginesSyncTest.*
--TwoClientSendTabToSelfSyncTest.*
 -TwoClientSessionsSyncTest.*
 -TwoClientSharedTabGroupDataSyncTest.*
 -TwoClientThemesSyncTest.*
 -TwoClientWalletSyncTest.*
--WebAppIntegration.*

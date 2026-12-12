@@ -9,7 +9,6 @@
 
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/thread_checker.h"
-#include "components/safe_browsing/content/common/safe_browsing.mojom.h"
 #include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -41,13 +40,6 @@ class WebSocketHandshakeThrottleProviderImpl final
   // general use.
   WebSocketHandshakeThrottleProviderImpl(
       const WebSocketHandshakeThrottleProviderImpl& other);
-
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-  mojo::PendingRemote<safe_browsing::mojom::ExtensionWebRequestReporter>
-      pending_extension_web_request_reporter_;
-  mojo::Remote<safe_browsing::mojom::ExtensionWebRequestReporter>
-      extension_web_request_reporter_;
-#endif
 
   THREAD_CHECKER(thread_checker_);
 };

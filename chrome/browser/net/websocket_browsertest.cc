@@ -31,7 +31,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/login/login_handler.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
@@ -468,9 +467,6 @@ class LocalNetworkAccessWebSocketsPolicyBrowserTest
  protected:
   void UpdateProviderPolicy(const policy::PolicyMap& policy) {
     policy::PolicyMap policy_with_defaults = policy.Clone();
-#if BUILDFLAG(IS_CHROMEOS)
-    policy::SetEnterpriseUsersDefaults(&policy_with_defaults);
-#endif
     provider_.UpdateChromePolicy(policy_with_defaults);
   }
 
@@ -1000,7 +996,7 @@ IN_PROC_BROWSER_TEST_F(WebSocketBrowserHTTPSConnectToTest,
   SetBlockThirdPartyCookies(false);
 
   ASSERT_TRUE(content::SetCookie(browser()->GetProfile(),
-                                 server().GetURL(kHostA, "/"),
+                                 wss_server_.GetURL(kHostA, "/"),
                                  "cookie=1; SameSite=None; Secure"));
 
   content::DOMMessageQueue message_queue(
@@ -1022,7 +1018,7 @@ IN_PROC_BROWSER_TEST_F(WebSocketBrowserHTTPSConnectToTest,
   SetBlockThirdPartyCookies(true);
 
   ASSERT_TRUE(content::SetCookie(browser()->GetProfile(),
-                                 server().GetURL(kHostA, "/"),
+                                 wss_server_.GetURL(kHostA, "/"),
                                  "cookie=1; SameSite=None; Secure"));
 
   content::DOMMessageQueue message_queue(
@@ -1076,7 +1072,7 @@ IN_PROC_BROWSER_TEST_F(WebSocketBrowserHTTPSConnectToTest,
   }
 
   ASSERT_TRUE(content::SetCookie(browser()->GetProfile(),
-                                 server().GetURL(kHostA, "/"),
+                                 wss_server_.GetURL(kHostA, "/"),
                                  "cookie=1; SameSite=None; Secure"));
 
   content::DOMMessageQueue message_queue(
@@ -1102,7 +1098,7 @@ IN_PROC_BROWSER_TEST_F(WebSocketBrowserHTTPSConnectToTest,
       net::CookiePartitionKey::FromURLForTesting(GURL("https://b.test"));
 
   ASSERT_TRUE(content::SetCookie(
-      browser()->GetProfile(), server().GetURL(kHostA, "/"),
+      browser()->GetProfile(), wss_server_.GetURL(kHostA, "/"),
       "cookie=1; SameSite=None; Secure; Partitioned",
       net::CookieOptions::SameSiteCookieContext::MakeInclusive(),
       cookie_partition_key));
@@ -1130,7 +1126,7 @@ IN_PROC_BROWSER_TEST_F(WebSocketBrowserHTTPSConnectToTest,
       net::CookiePartitionKey::AncestorChainBit::kSameSite);
 
   ASSERT_TRUE(content::SetCookie(
-      browser()->GetProfile(), server().GetURL(kHostA, "/"),
+      browser()->GetProfile(), wss_server_.GetURL(kHostA, "/"),
       "cookie=1; SameSite=None; Secure; Partitioned",
       net::CookieOptions::SameSiteCookieContext::MakeInclusive(),
       cookie_partition_key));
@@ -1158,7 +1154,7 @@ IN_PROC_BROWSER_TEST_F(WebSocketBrowserHTTPSConnectToTest,
       net::CookiePartitionKey::FromURLForTesting(GURL("https://b.test"));
 
   ASSERT_TRUE(content::SetCookie(
-      browser()->GetProfile(), server().GetURL(kHostA, "/"),
+      browser()->GetProfile(), wss_server_.GetURL(kHostA, "/"),
       "cookie=1; SameSite=None; Secure; Partitioned",
       net::CookieOptions::SameSiteCookieContext::MakeInclusive(),
       cookie_partition_key));

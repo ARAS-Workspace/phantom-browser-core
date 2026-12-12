@@ -4,12 +4,6 @@
 
 import("//device/vr/buildflags/buildflags.gni")
 
-if (is_android) {
-  import("//build/config/android/config.gni")
-  import("//build/config/android/rules.gni")
-  import("//third_party/jni_zero/jni_zero.gni")
-}
-
 config("vr_gl_mode") {
   if (use_command_buffer) {
     defines = [
@@ -258,58 +252,6 @@ if (enable_vr) {
 
       deps += [ "//third_party/blink/public:blink_headers" ]
 
-      if (is_win) {
-        libs = [
-          "d3d11.lib",
-          "dxgi.lib",
-        ]
-
-        sources += [
-          "openxr/windows/openxr_graphics_binding_d3d11.cc",
-          "openxr/windows/openxr_graphics_binding_d3d11.h",
-          "openxr/windows/openxr_instance_wrapper.cc",
-          "openxr/windows/openxr_instance_wrapper.h",
-          "openxr/windows/openxr_platform_helper_windows.cc",
-          "openxr/windows/openxr_platform_helper_windows.h",
-          "windows/d3d11_texture_helper.cc",
-          "windows/d3d11_texture_helper.h",
-          "windows/flip_pixel_shader.h",
-          "windows/geometry_shader.h",
-          "windows/vertex_shader.h",
-        ]
-
-        deps += [ ":directx_helpers" ]
-      }
-
-      if (is_android) {
-        sources += [
-          "openxr/android/openxr_anchor_manager_android.cc",
-          "openxr/android/openxr_anchor_manager_android.h",
-          "openxr/android/openxr_depth_sensor_android.cc",
-          "openxr/android/openxr_depth_sensor_android.h",
-          "openxr/android/openxr_graphics_binding_open_gles.cc",
-          "openxr/android/openxr_graphics_binding_open_gles.h",
-          "openxr/android/openxr_hit_test_manager_android.cc",
-          "openxr/android/openxr_hit_test_manager_android.h",
-          "openxr/android/openxr_light_estimator_android.cc",
-          "openxr/android/openxr_light_estimator_android.h",
-          "openxr/android/openxr_mesh_manager_android.cc",
-          "openxr/android/openxr_mesh_manager_android.h",
-          "openxr/android/openxr_plane_manager_android.cc",
-          "openxr/android/openxr_plane_manager_android.h",
-          "openxr/android/openxr_platform_helper_android_statics.cc",
-          "openxr/android/openxr_scene_understanding_manager_android.cc",
-          "openxr/android/openxr_scene_understanding_manager_android.h",
-          "openxr/android/openxr_unbounded_space_provider_android.cc",
-          "openxr/android/openxr_unbounded_space_provider_android.h",
-        ]
-
-        deps += [
-          "//device/vr/android:vr_android",
-          "//third_party/angle:includes",
-        ]
-      }
-
       deps += [
         ":openxr_data",
         "//components/version_info",
@@ -371,22 +313,6 @@ if (enable_vr) {
       "//testing/gmock",
     ]
   }
-
-  if (is_win) {
-    static_library("directx_helpers") {
-      sources = [
-        "windows/d3d11_device_helpers.cc",
-        "windows/d3d11_device_helpers.h",
-      ]
-
-      libs = [
-        "d3d11.lib",
-        "dxgi.lib",
-      ]
-
-      deps = [ "//base" ]
-    }
-  }
 } else {
   source_set("vr") {
     # We need to include an empty .cc file so that mac and windows don't fall
@@ -405,109 +331,7 @@ if (enable_openxr) {
   # folder points to our mock OpenXR runtime.
   copy("json_mock") {
     sources = []
-    if (is_win) {
-      sources += [ "openxr/test/openxr_win.json" ]
-    } else if (is_android) {
-      sources += [ "openxr/test/openxr_android.json" ]
-    }
 
     outputs = [ "$root_out_dir/mock_vr_clients/bin/openxr/openxr.json" ]
-  }
-
-  if (is_win || is_android) {
-    source_set("openxr_test_helper") {
-      testonly = true
-
-      defines = [ "XR_EXTENSION_PROTOTYPES" ]
-
-      include_dirs = [ "//third_party/openxr/src/include" ]
-
-      sources = [
-        "openxr/test/fake_openxr_impl_api.cc",
-        "openxr/test/fake_openxr_impl_api.h",
-        "openxr/test/openxr_mock_helper.cc",
-        "openxr/test/openxr_mock_helper.h",
-        "openxr/test/openxr_test_helper.cc",
-        "openxr/test/openxr_test_helper.h",
-      ]
-
-      deps = [
-        ":openxr_data",
-        ":vr",
-        ":vr_base",
-        ":vr_test_utils",
-        "//base",
-        "//components/version_info",
-        "//device/gamepad/public/cpp:shared_with_blink",
-        "//device/vr/public/mojom:vr_service",
-        "//device/vr/public/mojom/test:test_mojom",
-        "//third_party/openxr:openxr_headers",
-        "//ui/gl",
-      ]
-
-      if (is_win) {
-        libs = [
-          "d3d11.lib",
-          "dxgi.lib",
-        ]
-      }
-    }
-
-    shared_library("openxr_mock") {
-      testonly = true
-
-      # Not everything seems to respect `output_dir`, so we can't actually use
-      # it on both platforms. Furthermore, on Android if there are directories
-      # in the output_name path, then symbolization on the bots is broken.
-      if (is_win) {
-        output_name = "mock_vr_clients/bin/openxr/openxrruntime"
-      } else if (is_android) {
-        output_name = "libmockopenxrruntime"
-      }
-
-      defines = [
-        "XR_EXTENSION_PROTOTYPES",
-        "DEVICE_VR_IMPLEMENTATION",
-      ]
-
-      include_dirs = [ "//third_party/openxr/src/include" ]
-
-      sources = [ "openxr/test/openxr_trampoline.cc" ]
-
-      deps = [ "//third_party/openxr:openxr_headers" ]
-
-      if (is_win) {
-        sources += [ "openxr/test/openxr.def" ]
-      } else if (is_android) {
-        configs -= [ "//build/config/gcc:symbol_visibility_hidden" ]
-        configs += [ "//build/config/gcc:symbol_visibility_default" ]
-        ldflags = [ "-Wl,--version-script=" +
-                    rebase_path("//device/vr/openxr/test/openxr.lst",
-                                root_build_dir) ]
-        inputs = [ "//device/vr/openxr/test/openxr.lst" ]
-      }
-
-      public_deps = [ ":openxr_data" ]
-
-      data_deps = [ "//device/vr:json_mock" ]
-
-      # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-      # enable the diagnostic by removing this line.
-      configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-    }
-
-    if (is_android) {
-      android_apk("openxr_test_support_apk") {
-        # Used as an additional_apk in test scripts.
-        never_incremental = true
-        testonly = true
-
-        shared_libraries = [ ":openxr_mock" ]
-        library_always_compress = [ "libmockopenxrruntime.so" ]
-
-        apk_name = "OpenXrTestSupport"
-        android_manifest = "openxr/test/AndroidManifest.xml"
-      }
-    }
   }
 }

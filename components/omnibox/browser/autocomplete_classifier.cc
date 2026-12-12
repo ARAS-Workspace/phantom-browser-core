@@ -12,25 +12,15 @@
 #include "base/trace_event/trace_event.h"
 #include "build/android_buildflags.h"
 #include "build/build_config.h"
-#include "components/history_embeddings/core/history_embeddings_features.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
-#include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "extensions/buildflags/buildflags.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/device_info.h"
-#endif
-
-#if !BUILDFLAG(IS_IOS)
-#include "components/history_clusters/core/config.h"  // nogncheck
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/common/extension_features.h"  // nogncheck
@@ -55,7 +45,6 @@ void AutocompleteClassifier::Shutdown() {
 // static
 int AutocompleteClassifier::DefaultOmniboxProviders(bool is_low_memory_device) {
   return
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
       // Custom search engines cannot be used on mobile.
       AutocompleteProvider::TYPE_KEYWORD | AutocompleteProvider::TYPE_OPEN_TAB |
       AutocompleteProvider::TYPE_FEATURED_SEARCH |
@@ -63,46 +52,8 @@ int AutocompleteClassifier::DefaultOmniboxProviders(bool is_low_memory_device) {
       (omnibox_feature_configs::OmniboxUrlSuggestionsOnFocus::Get().enabled
            ? AutocompleteProvider::TYPE_MOST_VISITED_SITES
            : 0) |
-      (omnibox_feature_configs::OmniboxUrlSuggestionsOnFocus::Get()
-               .show_recently_closed_tabs
-           ? AutocompleteProvider::TYPE_RECENTLY_CLOSED_TABS
-           : 0) |
-      AutocompleteProvider::TYPE_CONTEXTUAL_SEARCH |
-#elif !BUILDFLAG(IS_DESKTOP_ANDROID)
-      AutocompleteProvider::TYPE_CLIPBOARD |
-      AutocompleteProvider::TYPE_MOST_VISITED_SITES |
-#endif
-#if BUILDFLAG(IS_ANDROID)
-      AutocompleteProvider::TYPE_VOICE_SUGGEST |
-      // For Desktop Android's Lens Overlay integration.
-      AutocompleteProvider::TYPE_CONTEXTUAL_SEARCH |
-      // Only enabled for hub search.
-      AutocompleteProvider::TYPE_OPEN_TAB |
-      // Only enabled for hub search.
-      AutocompleteProvider::TYPE_TAB_GROUP |
-      // Keyword search for Android.
-      (base::FeatureList::IsEnabled(omnibox::kOmniboxSiteSearch)
-           ? AutocompleteProvider::TYPE_KEYWORD |
-                 AutocompleteProvider::TYPE_FEATURED_SEARCH
-           : 0) |
-#endif
-#if !BUILDFLAG(IS_IOS)
-      (history_clusters::GetConfig().is_journeys_enabled_no_locale_check &&
-               history_clusters::GetConfig().omnibox_history_cluster_provider
-           ? AutocompleteProvider::TYPE_HISTORY_CLUSTER_PROVIDER
-           : 0) |
-#endif
       AutocompleteProvider::TYPE_ZERO_SUGGEST |
       AutocompleteProvider::TYPE_ZERO_SUGGEST_LOCAL_HISTORY |
-      (base::FeatureList::IsEnabled(omnibox::kDocumentProvider)
-#if BUILDFLAG(IS_ANDROID)
-               && base::android::device_info::is_desktop()
-#endif
-           ? AutocompleteProvider::TYPE_DOCUMENT
-           : 0) |
-      (OmniboxFieldTrial::IsOnDeviceHeadSuggestEnabledForAnyMode()
-           ? AutocompleteProvider::TYPE_ON_DEVICE_HEAD
-           : 0) |
       (base::FeatureList::IsEnabled(omnibox::kOmniboxCrossDeviceTabZeroSuggest)
            ? AutocompleteProvider::TYPE_CROSS_DEVICE_TAB
            : 0) |
@@ -114,23 +65,8 @@ int AutocompleteClassifier::DefaultOmniboxProviders(bool is_low_memory_device) {
       AutocompleteProvider::TYPE_CALCULATOR |
       AutocompleteProvider::TYPE_ENTERPRISE_SEARCH_AGGREGATOR |
       AutocompleteProvider::TYPE_VERBATIM_MATCH |
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-      (history_embeddings::GetFeatureParameters().omnibox_scoped ||
-               history_embeddings::GetFeatureParameters().omnibox_unscoped
-           ? AutocompleteProvider::TYPE_HISTORY_EMBEDDINGS
-           : 0) |
-#endif
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-      // The `chrome.omnibox` extension API uses `TYPE_KEYWORD`, including on
-      // desktop Android.
-#if BUILDFLAG(IS_ANDROID)
-      (base::FeatureList::IsEnabled(omnibox::kOmniboxSiteSearch)
-           ? AutocompleteProvider::TYPE_KEYWORD
-           : 0) |
-#else
       AutocompleteProvider::TYPE_KEYWORD |
-#endif
       // `UnscopedExtensionProvider` should only be included when extensions are
       // enabled and the `ExperimentalOmniboxLabs` feature is enabled.
       (base::FeatureList::IsEnabled(
@@ -148,8 +84,7 @@ void AutocompleteClassifier::Classify(
     bool in_keyword_mode,
     bool allow_exact_keyword_match,
     metrics::OmniboxEventProto::PageClassification page_classification,
-    AutocompleteMatch* match,
-    GURL* alternate_nav_url) {
+    AutocompleteMatch* match) {
   TRACE_EVENT1("omnibox", "AutocompleteClassifier::Classify", "text",
                base::UTF16ToUTF8(text));
   DCHECK(!inside_classify_);
@@ -164,14 +99,8 @@ void AutocompleteClassifier::Classify(
 
   auto* default_match = controller_->result().default_match();
   if (!default_match) {
-    if (alternate_nav_url)
-      *alternate_nav_url = GURL();
     return;
   }
 
   *match = *default_match;
-  if (alternate_nav_url) {
-    *alternate_nav_url = AutocompleteResult::ComputeAlternateNavUrl(
-        input, *match, controller_->autocomplete_provider_client());
-  }
 }

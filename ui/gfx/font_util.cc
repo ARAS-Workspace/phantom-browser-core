@@ -7,13 +7,9 @@
 #include "build/build_config.h"
 #include "skia/ext/font_utils.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include <fontconfig/fontconfig.h>
 #include "ui/gfx/linux/fontconfig_util.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/gfx/win/direct_write.h"
 #endif
 
 namespace gfx {
@@ -25,14 +21,11 @@ void InitializeFonts() {
   // background (resources have not yet been granted to cast) since it prevents
   // the long delay the user would have seen on first rendering.
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Early initialize FontConfig.
   InitializeGlobalFontConfigAsync();
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_WIN)
-  gfx::win::InitializeDirectWrite();
-#endif  // BUILDFLAG(IS_WIN)
   skia::InitializeFontRendering();
 }
 

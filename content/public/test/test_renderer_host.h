@@ -22,8 +22,6 @@
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/mojom/fenced_frame/fenced_frame.mojom.h"
-#include "third_party/blink/public/mojom/hid/hid.mojom-forward.h"
-#include "third_party/blink/public/mojom/usb/web_usb_service.mojom-forward.h"
 #include "ui/base/page_transition_types.h"
 
 #if defined(USE_AURA)
@@ -46,9 +44,6 @@ struct WebPreferences;
 }  // namespace blink::web_pref
 
 namespace display {
-#if BUILDFLAG(IS_ANDROID)
-class Screen;
-#endif
 class ScopedNativeScreen;
 }  // namespace display
 
@@ -156,14 +151,6 @@ class RenderFrameHostTester {
   // Creates and appends a fenced frame.
   virtual RenderFrameHost* AppendFencedFrame() = 0;
 
-  // Creates the HidService and binds `receiver`.
-  virtual void CreateHidServiceForTesting(
-      mojo::PendingReceiver<blink::mojom::HidService> receiever) = 0;
-
-  // Creates the WebUsbService and binds `receiver`.
-  virtual void CreateWebUsbServiceForTesting(
-      mojo::PendingReceiver<blink::mojom::WebUsbService> receiver) = 0;
-
   // Detaches the LocalFrame mojo connection to the renderer. This is useful
   // when tests override the creation logic for the LocalFrame and need the
   // connection to be re-initialized.
@@ -226,9 +213,6 @@ class RenderViewHostTestEnabler {
 
   friend class RenderViewHostTestHarness;
 
-#if BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<display::Screen> screen_;
-#endif
   std::unique_ptr<base::test::SingleThreadTaskEnvironment> task_environment_;
   std::unique_ptr<MockRenderProcessHostFactory> rph_factory_;
   std::unique_ptr<MockAgentSchedulingGroupHostFactory> asgh_factory_;
@@ -354,9 +338,6 @@ class RenderViewHostTestHarness : public ::testing::Test {
   std::unique_ptr<RenderViewHostTestEnabler> rvh_test_enabler_;
 
   std::unique_ptr<WebContents> contents_;
-#if BUILDFLAG(IS_WIN)
-  std::unique_ptr<ui::ScopedOleInitializer> ole_initializer_;
-#endif
 #if BUILDFLAG(IS_APPLE)
   std::unique_ptr<display::ScopedNativeScreen> screen_;
 #endif

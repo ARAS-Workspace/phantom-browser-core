@@ -10,10 +10,8 @@
 #include <set>
 #include <utility>
 
-#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
-#include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -27,9 +25,6 @@
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/hats/mock_hats_service.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/critical_actions/core/browser/critical_action_service.h"
@@ -91,7 +86,6 @@ class MockHistoryPage : public history::mojom::Page {
   }
 
   MOCK_METHOD(void, OnHistoryDeleted, (), (override));
-  MOCK_METHOD(void, OnHasOtherFormsChanged, (bool), (override));
   MOCK_METHOD(void,
               SendAccountInfo,
               (history::mojom::AccountInfoPtr),
@@ -180,8 +174,8 @@ class BrowsingHistoryHandlerTest : public ChromeRenderViewHostTestHarness {
             BrowsingHistoryService::HistoryEntry entry(
                 BrowsingHistoryService::HistoryEntry::LOCAL_ENTRY,
                 GURL(("http://test.com")), u"Test",
-                base::Time::Now() - base::Minutes(5), std::string(), false,
-                std::u16string(), false, GURL(), 0, 0,
+                base::Time::Now() - base::Minutes(5), false, std::u16string(),
+                false, 0, 0,
                 /*is_actor_visit=*/false, history::kNoAppIdFilter,
                 /*visit_id=*/history::kInvalidVisitID);
             results.push_back(entry);
@@ -190,7 +184,6 @@ class BrowsingHistoryHandlerTest : public ChromeRenderViewHostTestHarness {
           BrowsingHistoryService::QueryResultsInfo info;
           info.search_text = search_text;
           info.reached_beginning = true;
-          info.sync_timed_out = false;
           handler_->OnQueryComplete(
               mock_results.empty() ? results : mock_results, info,
               base::OnceClosure());
@@ -296,7 +289,6 @@ TEST_F(BrowsingHistoryHandlerTest, BeginTimestamp) {
   }
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(BrowsingHistoryHandlerTest, MdTruncatesTitles) {
   std::vector<BrowsingHistoryService::HistoryEntry> results;
   history::BrowsingHistoryService::HistoryEntry long_url_entry;
@@ -317,9 +309,7 @@ TEST_F(BrowsingHistoryHandlerTest, MdTruncatesTitles) {
   ASSERT_EQ(0u, results_mojom->value[0]->title.find("http://loooo"));
   EXPECT_EQ(300u, results_mojom->value[0]->title.size());
 }
-#endif
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(BrowsingHistoryHandlerTest, RequestAccountInfo) {
   // Check that the account info is sent to the page.
   signin::IdentityManager* identity_manager =
@@ -396,7 +386,6 @@ TEST_F(BrowsingHistoryHandlerTest, IncludeActorVisits) {
   RunQueryHistory("test");
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(BrowsingHistoryHandlerTest, QueryHistoryMojoOptionMapping) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
@@ -413,7 +402,6 @@ TEST_F(BrowsingHistoryHandlerTest, QueryHistoryMojoOptionMapping) {
                           /*include_user_visits=*/false,
                           /*include_actor_visits=*/true, base::DoNothing());
 }
-#endif
 
 TEST_F(BrowsingHistoryHandlerTest, QueryHistoryWithActorOnly) {
   base::test::ScopedFeatureList feature_list;
@@ -475,103 +463,6 @@ TEST_F(BrowsingHistoryHandlerTest, QueryHistoryWithBothVisits) {
                           /*include_actor_visits=*/true, base::DoNothing());
 }
 
-class BrowsingHistoryHandlerHistorySyncPromoTest
-    : public BrowsingHistoryHandlerTest,
-      public testing::WithParamInterface<bool> {
- public:
-  void SetUp() override {
-    BrowsingHistoryHandlerTest::SetUp();
-    SetUpIdentityState();
-  }
-
- private:
-  // Sets up the identity state based on the test parameter.
-  // If the parameter is `true`, a primary account is set up. Otherwise, the
-  // profile is left signed out.
-  void SetUpIdentityState() {
-    if (GetParam()) {
-      signin::IdentityManager* identity_manager =
-          IdentityManagerFactory::GetForProfile(profile());
-      signin::MakePrimaryAccountAvailable(identity_manager, "test@example.com",
-                                          signin::ConsentLevel::kSignin);
-    }
-  }
-};
-
-TEST_P(BrowsingHistoryHandlerHistorySyncPromoTest,
-       ShouldShowHistoryPageHistorySyncPromoShownLessThanThreshold) {
-  for (int i = 0; i < 4; ++i) {
-    handler()->IncrementHistoryPageHistorySyncPromoShownCount();
-  }
-  base::MockCallback<
-      BrowsingHistoryHandler::ShouldShowHistoryPageHistorySyncPromoCallback>
-      callback;
-  EXPECT_CALL(callback, Run(true));
-  handler()->ShouldShowHistoryPageHistorySyncPromo(callback.Get());
-}
-
-TEST_P(BrowsingHistoryHandlerHistorySyncPromoTest,
-       ShouldShowHistoryPageHistorySyncPromoShownEqualToThreshold) {
-  for (int i = 0; i < 5; ++i) {
-    handler()->IncrementHistoryPageHistorySyncPromoShownCount();
-  }
-  base::MockCallback<
-      BrowsingHistoryHandler::ShouldShowHistoryPageHistorySyncPromoCallback>
-      callback;
-  EXPECT_CALL(callback, Run(false));
-  handler()->ShouldShowHistoryPageHistorySyncPromo(callback.Get());
-}
-
-TEST_P(BrowsingHistoryHandlerHistorySyncPromoTest,
-       ShouldShowHistoryPageHistorySyncPromoDismissedOnceCooldownPassed) {
-  handler()->RecordHistoryPageHistorySyncPromoDismissed();
-  handler()->test_clock()->Advance(base::Days(8));
-  base::MockCallback<
-      BrowsingHistoryHandler::ShouldShowHistoryPageHistorySyncPromoCallback>
-      callback;
-  EXPECT_CALL(callback, Run(true));
-  handler()->ShouldShowHistoryPageHistorySyncPromo(callback.Get());
-}
-
-TEST_P(BrowsingHistoryHandlerHistorySyncPromoTest,
-       ShouldShowHistoryPageHistorySyncPromoDismissedOnceCooldownNotPassed) {
-  handler()->RecordHistoryPageHistorySyncPromoDismissed();
-  handler()->test_clock()->Advance(base::Days(6));
-  base::MockCallback<
-      BrowsingHistoryHandler::ShouldShowHistoryPageHistorySyncPromoCallback>
-      callback;
-  EXPECT_CALL(callback, Run(false));
-  handler()->ShouldShowHistoryPageHistorySyncPromo(callback.Get());
-}
-
-TEST_P(BrowsingHistoryHandlerHistorySyncPromoTest,
-       ShouldShowHistoryPageHistorySyncPromoShownAfterDismissal) {
-  handler()->RecordHistoryPageHistorySyncPromoDismissed();
-  handler()->test_clock()->Advance(base::Days(8));
-  base::MockCallback<
-      BrowsingHistoryHandler::ShouldShowHistoryPageHistorySyncPromoCallback>
-      callback_before_shown_after_dismissal;
-  EXPECT_CALL(callback_before_shown_after_dismissal, Run(true));
-  handler()->ShouldShowHistoryPageHistorySyncPromo(
-      callback_before_shown_after_dismissal.Get());
-
-  handler()->IncrementHistoryPageHistorySyncPromoShownCount();
-
-  base::MockCallback<
-      BrowsingHistoryHandler::ShouldShowHistoryPageHistorySyncPromoCallback>
-      callback_shown_after_dismissal;
-  EXPECT_CALL(callback_shown_after_dismissal, Run(false));
-  handler()->ShouldShowHistoryPageHistorySyncPromo(
-      callback_shown_after_dismissal.Get());
-}
-
-INSTANTIATE_TEST_SUITE_P(,
-                         BrowsingHistoryHandlerHistorySyncPromoTest,
-                         testing::Bool(),
-                         [](const testing::TestParamInfo<bool>& info) {
-                           return info.param ? "SignedIn" : "SignedOut";
-                         });
-
 TEST_F(BrowsingHistoryHandlerTest, CriticalActionsPopulatedForActorVisits) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeature(
@@ -596,8 +487,8 @@ TEST_F(BrowsingHistoryHandlerTest, CriticalActionsPopulatedForActorVisits) {
   // Create an actor history entry with matching visit_id.
   BrowsingHistoryService::HistoryEntry actor_entry(
       BrowsingHistoryService::HistoryEntry::LOCAL_ENTRY,
-      GURL("http://actor-example.com"), u"Actor Visit", visit_time,
-      std::string(), false, std::u16string(), false, GURL(), 1, 0,
+      GURL("http://actor-example.com"), u"Actor Visit", visit_time, false,
+      std::u16string(), false, 1, 0,
       /*is_actor_visit=*/true, history::kNoAppIdFilter, /*visit_id=*/42);
 
   QueryOptions options;
@@ -616,7 +507,7 @@ TEST_F(BrowsingHistoryHandlerTest, CriticalActionsPopulatedForActorVisits) {
       results->value[0]->critical_actions[0]->tooltip,
       l10n_util::GetStringUTF8(IDS_HISTORY_CRITICAL_ACTION_PASSWORD_TOOLTIP));
   EXPECT_EQ(results->value[0]->critical_actions[0]->linkout_url,
-            "chrome://password-manager/passwords/actor-example.com");
+            "chrome://settings/");
 }
 
 TEST_F(BrowsingHistoryHandlerTest,
@@ -653,15 +544,15 @@ TEST_F(BrowsingHistoryHandlerTest,
 
   BrowsingHistoryService::HistoryEntry entry2(
       BrowsingHistoryService::HistoryEntry::LOCAL_ENTRY,
-      GURL("http://actor-example.com"), u"Visit 2", visit_time2, std::string(),
-      false, std::u16string(), false, GURL(), 1, 0,
+      GURL("http://actor-example.com"), u"Visit 2", visit_time2, false,
+      std::u16string(), false, 1, 0,
       /*is_actor_visit=*/true, history::kNoAppIdFilter,
       /*visit_id=*/1002);
 
   BrowsingHistoryService::HistoryEntry entry1(
       BrowsingHistoryService::HistoryEntry::LOCAL_ENTRY,
-      GURL("http://actor-example.com"), u"Visit 1", visit_time1, std::string(),
-      false, std::u16string(), false, GURL(), 1, 0,
+      GURL("http://actor-example.com"), u"Visit 1", visit_time1, false,
+      std::u16string(), false, 1, 0,
       /*is_actor_visit=*/true, history::kNoAppIdFilter,
       /*visit_id=*/1001);
 
@@ -723,8 +614,8 @@ TEST_F(BrowsingHistoryHandlerTest,
   // Single aggregated entry representing both visits on the same day.
   BrowsingHistoryService::HistoryEntry entry(
       BrowsingHistoryService::HistoryEntry::LOCAL_ENTRY,
-      GURL("http://actor-example.com"), u"Visit", visit_time2, std::string(),
-      false, std::u16string(), false, GURL(), 2, 0,
+      GURL("http://actor-example.com"), u"Visit", visit_time2, false,
+      std::u16string(), false, 2, 0,
       /*is_actor_visit=*/true, history::kNoAppIdFilter,
       /*visit_id=*/1002);
   entry.all_visit_ids.push_back(1001);
@@ -740,134 +631,4 @@ TEST_F(BrowsingHistoryHandlerTest,
   EXPECT_EQ(results->value[0]->critical_actions[1]->id, "action-visit-1");
 }
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-class BrowsingHistoryHandlerHatsSurveyTest
-    : public BrowsingHistoryHandlerTest,
-      public testing::WithParamInterface<
-          std::tuple<bool, bool, bool, const char*, const base::Feature*>> {
- public:
-  BrowsingHistoryHandlerHatsSurveyTest() {
-    std::tie(history_page_improvements_enabled_, hats_feature_enabled_,
-             should_launch_, hats_trigger_, hats_feature_) = GetParam();
-
-    std::vector<base::test::FeatureRef> enabled_features;
-    std::vector<base::test::FeatureRef> disabled_features;
-
-    if (history_page_improvements_enabled_) {
-      enabled_features.push_back(history::kBrowsingHistoryActorIntegrationM3);
-      enabled_features.push_back(
-          history::kBrowsingHistorySimilarVisitsGrouping);
-    } else {
-      disabled_features.push_back(history::kBrowsingHistoryActorIntegrationM3);
-      disabled_features.push_back(
-          history::kBrowsingHistorySimilarVisitsGrouping);
-    }
-
-    if (hats_feature_enabled_ && hats_feature_) {
-      enabled_features.push_back(*hats_feature_);
-    } else if (hats_feature_) {
-      disabled_features.push_back(*hats_feature_);
-    }
-
-    feature_list_.InitWithFeatures(enabled_features, disabled_features);
-  }
-
-  void SetUp() override {
-    BrowsingHistoryHandlerTest::SetUp();
-    HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
-        profile(), base::BindRepeating(&BuildMockHatsService));
-  }
-
- protected:
-  bool history_page_improvements_enabled_;
-  bool hats_feature_enabled_;
-  bool should_launch_;
-  const char* hats_trigger_;
-  raw_ptr<const base::Feature> hats_feature_ = nullptr;
-  base::test::ScopedFeatureList feature_list_;
-
- private:
-  static std::unique_ptr<KeyedService> BuildMockHatsService(
-      content::BrowserContext* context) {
-    return std::make_unique<testing::StrictMock<MockHatsService>>(
-        Profile::FromBrowserContext(context));
-  }
-};
-
-TEST_P(BrowsingHistoryHandlerHatsSurveyTest, TriggersHatsSurvey) {
-  auto* mock_hats_service = static_cast<MockHatsService*>(
-      HatsServiceFactory::GetInstance()->GetForProfile(
-          profile(),
-          /*create_if_necessary=*/true));
-  if (should_launch_) {
-    EXPECT_CALL(
-        *mock_hats_service,
-        LaunchDelayedSurveyForWebContents(
-            hats_trigger_, web_contents(), testing::_, testing::_, testing::_,
-            testing::_, testing::_, testing::_, testing::_, testing::_));
-  } else {
-    EXPECT_CALL(*mock_hats_service,
-                LaunchDelayedSurveyForWebContents(_, _, _, _, _, _, _, _, _, _))
-        .Times(0);
-  }
-
-  // Re-create handler to pick up feature flags.
-  auto handler = std::make_unique<BrowsingHistoryHandlerWithWebUIForTesting>(
-      mojo::PendingReceiver<history::mojom::PageHandler>(), profile(),
-      web_contents());
-  auto mock_page = std::make_unique<MockHistoryPage>();
-  handler->SetPage(mock_page->BindAndGetRemote());
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    BrowsingHistoryHandlerHatsSurveyTest,
-    testing::Values(
-        std::make_tuple(
-            /*history_page_improvements_enabled_=*/true,
-            /*hats_feature_enabled_=*/true,
-            /*should_launch_=*/true,
-            /*hats_trigger_=*/kHatsSurveyTriggerHistoryPageExperiment,
-            /*hats_feature_=*/
-            &features::
-                kHappinessTrackingSurveysForDesktopHistoryPageExperiment),
-        std::make_tuple(
-            /*history_page_improvements_enabled_=*/true,
-            /*hats_feature_enabled_=*/false,
-            /*should_launch_=*/false,
-            /*hats_trigger_=*/kHatsSurveyTriggerHistoryPageExperiment,
-            /*hats_feature_=*/
-            &features::
-                kHappinessTrackingSurveysForDesktopHistoryPageExperiment),
-        std::make_tuple(
-            /*history_page_improvements_enabled_=*/false,
-            /*hats_feature_enabled_=*/true,
-            /*should_launch_=*/true,
-            /*hats_trigger_=*/kHatsSurveyTriggerHistoryPageControl,
-            /*hats_feature_=*/
-            &features::kHappinessTrackingSurveysForDesktopHistoryPageControl),
-        std::make_tuple(
-            /*history_page_improvements_enabled_=*/false,
-            /*hats_feature_enabled_=*/false,
-            /*should_launch_=*/false,
-            /*hats_trigger_=*/kHatsSurveyTriggerHistoryPageControl,
-            /*hats_feature_=*/
-            &features::kHappinessTrackingSurveysForDesktopHistoryPageControl),
-        // No trigger should be launched if the history actor state is swapped.
-        std::make_tuple(
-            /*history_page_improvements_enabled_=*/false,
-            /*hats_feature_enabled_=*/true,
-            /*should_launch_=*/false,
-            /*hats_trigger_=*/kHatsSurveyTriggerHistoryPageExperiment,
-            /*hats_feature_=*/
-            &features::
-                kHappinessTrackingSurveysForDesktopHistoryPageExperiment),
-        std::make_tuple(
-            /*history_page_improvements_enabled_=*/true,
-            /*hats_feature_enabled_=*/true,
-            /*should_launch_=*/false,
-            /*hats_trigger_=*/kHatsSurveyTriggerHistoryPageControl,
-            /*hats_feature_=*/
-            &features::kHappinessTrackingSurveysForDesktopHistoryPageControl)));
 }  // namespace history

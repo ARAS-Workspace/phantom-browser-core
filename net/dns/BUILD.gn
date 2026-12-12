@@ -17,7 +17,6 @@ source_set("dns") {
 
   # Internals only intended for use inside network stack (and tests).
   friend = [
-    "//chrome/browser/local_discovery:unit_tests",
     "//components/certificate_transparency:unit_tests",
     "//components/cronet/*",
 
@@ -125,14 +124,6 @@ source_set("dns") {
     "test_dns_config_service.h",
   ]
 
-  if (is_win) {
-    sources += [
-      "address_sorter_win.cc",
-      "dns_config_service_win.cc",
-      "dns_config_service_win.h",
-    ]
-  }
-
   if (is_mac) {
     sources += [
       "dns_config_watcher_mac.cc",
@@ -142,36 +133,15 @@ source_set("dns") {
     ]
   }
 
-  if (is_fuchsia) {
-    sources += [
-      "dns_config_service_fuchsia.cc",
-      "dns_config_service_fuchsia.h",
-    ]
-  }
+  sources += [
+    # These are specific here, instead of the main sources, to make sure they
+    # cannot be references while compiling for Android. Doing so is always a
+    # mistake.
+    "dns_platform_attempt_factory_not_implemented.cc",
+    "dns_platform_attempt_factory_not_implemented.h",
+  ]
 
-  if (is_android) {
-    sources += [
-      "dns_platform_android_attempt.cc",
-      "dns_platform_android_attempt.h",
-      "dns_platform_attempt_factory_android.cc",
-      "dns_platform_attempt_factory_android.h",
-    ]
-  } else {
-    sources += [
-      # These are specific here, instead of the main sources, to make sure they
-      # cannot be references while compiling for Android. Doing so is always a
-      # mistake.
-      "dns_platform_attempt_factory_not_implemented.cc",
-      "dns_platform_attempt_factory_not_implemented.h",
-    ]
-  }
-
-  if (is_android) {
-    sources += [
-      "dns_config_service_android.cc",
-      "dns_config_service_android.h",
-    ]
-  } else if (is_linux) {
+  if (is_linux) {
     sources += [
       "dns_config_service_linux.cc",
       "dns_config_service_linux.h",
@@ -186,7 +156,7 @@ source_set("dns") {
   if (enable_built_in_dns) {
     sources += [ "dns_client.cc" ]
 
-    if (is_posix || is_fuchsia) {
+    if (is_posix) {
       sources += [
         "address_sorter_posix.cc",
         "address_sorter_posix.h",
@@ -250,12 +220,8 @@ source_set("host_resolver") {
   friend = [
     # chromecast/browser/url_request_context_factory.cc
     # URLRequestContext creation for chromecast.
-    "//chromecast/browser",
 
     # URLRequestContext and HttpNetworkSession::Context creation for iOS.
-    "//ios/components/io_thread",
-    "//ios/web/shell",
-    "//ios/web_view:*",
 
     # Tests and test support.
     "//chrome/test/*",
@@ -263,7 +229,6 @@ source_set("host_resolver") {
     "//content/test:*",
 
     # Stand-alone tools.
-    "//google_apis/gcm:mcs_probe",
 
     # Network stack/service.
     "//components/certificate_transparency/*",
@@ -310,7 +275,6 @@ source_set("host_resolver_manager") {
   friend = [
     # chromecast/browser/url_request_context_factory.cc
     # URLRequestContext creation for chromecast.
-    "//chromecast/browser",
 
     # Tests and test support.
     "//components/cronet:cronet_common_unittests",
@@ -347,16 +311,6 @@ source_set("dns_client") {
   # Restricted access so we can keep track of all usage external to the
   # network stack.
   friend = [
-    # chrome/browser/local_discovery/service_discovery_client_impl.cc
-    # Result parsing utilities for parsing results read through MdnsClient.
-    # TODO(crbug.com/41408297): Remove once migrated to network service.
-    "//chrome/browser/local_discovery:impl",
-
-    # chrome/browser/ash/smb_client/discovery/mdns_host_locator.cc
-    # Result parsing for results read through MdnsClient.
-    # TODO(crbug.com/41424787): Remove once migrated to network service.
-    "//chrome/browser/ash/smb_client/discovery",
-
     # Network stack/service
     "//components/certificate_transparency/*",
     "//net/*",
@@ -397,24 +351,6 @@ source_set("mdns_client") {
   # Restricted access so we can keep track of all usage external to the
   # network stack.
   friend = [
-    # chrome/browser/local_discovery/service_discovery_client_mdns.h
-    # chrome/browser/local_discovery/service_discovery_client_impl.h
-    # Makes MDNS queries using MDnsClient.
-    # TODO(crbug.com/41408297): Remove once migrated to network service.
-    "//chrome/browser/local_discovery",
-    "//chrome/browser/local_discovery:impl",
-
-    # chrome/tools/service_discovery_sniffer/service_discovery_sniffer.cc
-    # Creates MDnsClient instance and passes to ServiceDiscoveryClientImpl.
-    # TODO(crbug.com/41408297): Remove once discovery client migrated.
-    "//chrome/tools/service_discovery_sniffer",
-
-    # chrome/browser/ash/smb_client/discovery/mdns_host_locator.h
-    # chrome/browser/ash/smb_client/discovery/mdns_host_locator.cc
-    # Makes MDNS queries using MDnsClient.
-    # TODO(crbug.com/41424787): Remove once migrated to network service.
-    "//chrome/browser/ash/smb_client/discovery",
-
     # Network stack/service
     "//net/*",
     "//services/network/*",
@@ -475,18 +411,7 @@ source_set("tests") {
     "system_dns_config_change_notifier_unittest.cc",
   ]
 
-  if (is_win) {
-    sources += [ "dns_config_service_win_unittest.cc" ]
-  }
-
-  if (is_android) {
-    sources += [
-      "dns_config_service_android_unittest.cc",
-      "dns_platform_android_attempt_unittest.cc",
-      "mock_dns_platform_android_attempt_delegate.cc",
-      "mock_dns_platform_android_attempt_delegate.h",
-    ]
-  } else if (is_linux) {
+  if (is_linux) {
     sources += [ "dns_config_service_linux_unittest.cc" ]
   } else if (is_posix) {
     sources += [ "dns_config_service_posix_unittest.cc" ]
@@ -498,7 +423,7 @@ source_set("tests") {
       "dns_client_unittest.cc",
       "host_resolver_dns_task_unittest.cc",
     ]
-    if (is_posix || is_fuchsia) {
+    if (is_posix) {
       sources += [ "address_sorter_posix_unittest.cc" ]
     }
   }
@@ -653,17 +578,4 @@ fuzzer_test("net_host_resolver_manager_fuzzer") {
   ]
   dict = "//net/data/fuzzer_dictionaries/net_host_resolver_manager_fuzzer.dict"
   libfuzzer_options = [ "max_len=4096" ]
-}
-
-if (is_win) {
-  fuzzer_test("net_dns_parse_domain_ascii_win_fuzzer") {
-    sources = [ "dns_parse_domain_ascii_win_fuzzer.cc" ]
-    deps = [
-      "//base",
-      "//net",
-      "//net:net_fuzzer_test_support",
-    ]
-    dict = "//net/data/fuzzer_dictionaries/net_dns_hosts_parse_fuzzer.dict"
-    seed_corpus = "//net/data/fuzzer_data/dns_parse_domain_ascii_win_fuzzer"
-  }
 }

@@ -14,7 +14,6 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "gpu/vulkan/buildflags.h"
 #include "content/public/browser/gpu_data_manager_observer.h"
 #include "content/public/common/content_switches.h"
@@ -453,7 +452,6 @@ INSTANTIATE_TEST_SUITE_P(GpuDataManagerImplPrivateTest,
                          ::testing::Values(gpu::DomainGuilt::kKnown,
                                            gpu::DomainGuilt::kUnknown));
 
-#if !BUILDFLAG(IS_FUCHSIA)
 TEST_F(GpuDataManagerImplPrivateTest, GpuStartsWithGraphiteFeatureFlag) {
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
       switches::kEnableSkiaGraphite);
@@ -493,11 +491,9 @@ TEST_F(GpuDataManagerImplPrivateTest, FallbackFromGraphite) {
     EXPECT_EQ(gpu::GpuMode::SOFTWARE_GL, manager->GetGpuMode());
   }
 }
-#endif  // !BUILDFLAG(IS_FUCHSIA)
 
 // Tests for UpdateGpuPreferences and UpdateGpuFeatureInfo.
 // These run everywhere except Fuchsia, which has different fallback semantics.
-#if !BUILDFLAG(IS_FUCHSIA)
 // Graphite mode: gr_context_type is kGraphiteDawn and fallback list contains
 // kGL for the hardware fallback.
 TEST_F(GpuDataManagerImplPrivateTest,
@@ -521,14 +517,9 @@ TEST_F(GpuDataManagerImplPrivateTest,
   manager->UpdateGpuPreferences(&prefs, GPU_PROCESS_KIND_SANDBOXED);
 
   EXPECT_EQ(gpu::GrContextType::kGraphiteDawn, prefs.gr_context_type);
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-  ASSERT_EQ(prefs.fallback_gr_context_types.size(), 1u);
-  EXPECT_EQ(prefs.fallback_gr_context_types[0], gpu::GrContextType::kGL);
-#else
   ASSERT_EQ(prefs.fallback_gr_context_types.size(), 2u);
   EXPECT_EQ(prefs.fallback_gr_context_types[0], gpu::GrContextType::kGL);
   EXPECT_EQ(prefs.fallback_gr_context_types[1], gpu::GrContextType::kNone);
-#endif
 }
 
 // GL mode: gr_context_type is kGL and there are no hardware fallbacks left.
@@ -554,12 +545,8 @@ TEST_F(GpuDataManagerImplPrivateTest,
   manager->UpdateGpuPreferences(&prefs, GPU_PROCESS_KIND_SANDBOXED);
 
   EXPECT_EQ(gpu::GrContextType::kGL, prefs.gr_context_type);
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(prefs.fallback_gr_context_types.empty());
-#else
   ASSERT_EQ(prefs.fallback_gr_context_types.size(), 1u);
   EXPECT_EQ(prefs.fallback_gr_context_types[0], gpu::GrContextType::kNone);
-#endif
 }
 
 // After falling back from Graphite to GL, fallback_gr_context_types has no
@@ -588,12 +575,8 @@ TEST_F(GpuDataManagerImplPrivateTest,
   manager->UpdateGpuPreferences(&prefs, GPU_PROCESS_KIND_SANDBOXED);
 
   EXPECT_EQ(gpu::GrContextType::kGL, prefs.gr_context_type);
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(prefs.fallback_gr_context_types.empty());
-#else
   ASSERT_EQ(prefs.fallback_gr_context_types.size(), 1u);
   EXPECT_EQ(prefs.fallback_gr_context_types[0], gpu::GrContextType::kNone);
-#endif
 }
 
 // Graphite mode with Vulkan also enabled: fallback list contains both kVulkan
@@ -622,16 +605,10 @@ TEST_F(GpuDataManagerImplPrivateTest,
 
   EXPECT_EQ(gpu::GrContextType::kGraphiteDawn, prefs.gr_context_type);
   // kVulkan is at front (tried first); kGL is at back.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-  ASSERT_EQ(prefs.fallback_gr_context_types.size(), 2u);
-  EXPECT_EQ(prefs.fallback_gr_context_types[0], gpu::GrContextType::kVulkan);
-  EXPECT_EQ(prefs.fallback_gr_context_types[1], gpu::GrContextType::kGL);
-#else
   ASSERT_EQ(prefs.fallback_gr_context_types.size(), 3u);
   EXPECT_EQ(prefs.fallback_gr_context_types[0], gpu::GrContextType::kVulkan);
   EXPECT_EQ(prefs.fallback_gr_context_types[1], gpu::GrContextType::kGL);
   EXPECT_EQ(prefs.fallback_gr_context_types[2], gpu::GrContextType::kNone);
-#endif
 }
 
 // All GPU features are enabled: gpu_mode_ stays HARDWARE_GRAPHITE.
@@ -686,7 +663,6 @@ TEST_F(GpuDataManagerImplPrivateTest,
 // No hardware mode is available: the UpdateGpuFeatureInfo loop walks past
 // every hardware mode in fallback_modes_ and lands on a non-hardware mode
 // (SOFTWARE_GL or DISPLAY_COMPOSITOR depending on which one is present).
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS)
 TEST_F(GpuDataManagerImplPrivateTest,
        UpdateGpuFeatureInfo_NoHardwareModeAvailable) {
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
@@ -717,16 +693,10 @@ TEST_F(GpuDataManagerImplPrivateTest,
               mode == gpu::GpuMode::DISPLAY_COMPOSITOR)
       << "gpu_mode_ = " << static_cast<int>(mode);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) &&
-        // !BUILDFLAG(IS_IOS)
-#endif  // !BUILDFLAG(IS_FUCHSIA)
 
-// Android and Chrome OS do not support software compositing, while Fuchsia does
-// not support falling back to software from Vulkan.
+// Fuchsia does not support falling back to software from Vulkan.
 // Explicitly disable SkiaGraphite for tests that run with Ganesh as some
 // platforms have started shipping Graphite.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS)
-#if !BUILDFLAG(IS_FUCHSIA)
 TEST_F(GpuDataManagerImplPrivateTest, NoDefaultFallbackToSwiftShaderForGanesh) {
   base::test::ScopedCommandLine command_line;
   command_line.GetProcessCommandLine()->AppendSwitch(
@@ -739,9 +709,6 @@ TEST_F(GpuDataManagerImplPrivateTest, NoDefaultFallbackToSwiftShaderForGanesh) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures({}, {
                                         features::kAllowSwiftShaderFallback,
-#if BUILDFLAG(IS_WIN)
-                                        features::kAllowD3D11WarpFallback,
-#endif  // BUILDFLAG(IS_WIN)
                                     });
 
   ScopedGpuDataManagerImplPrivate manager;
@@ -833,9 +800,8 @@ TEST_F(GpuDataManagerImplPrivateTest,
   gpu::GpuMode expected_mode = gpu::GpuMode::DISPLAY_COMPOSITOR;
   EXPECT_EQ(expected_mode, manager->GetGpuMode());
 }
-#endif  // !BUILDFLAG(IS_FUCHSIA)
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
 TEST_F(GpuDataManagerImplPrivateTest,
        ExplicitFallbackToSwiftShaderForGraphite) {
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
@@ -904,16 +870,12 @@ TEST_F(GpuDataManagerImplPrivateTest,
   gpu::GpuMode expected_mode = gpu::GpuMode::DISPLAY_COMPOSITOR;
   EXPECT_EQ(expected_mode, manager->GetGpuMode());
 }
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)
 
-#if !BUILDFLAG(IS_FUCHSIA)
 TEST_F(GpuDataManagerImplPrivateTest, GpuStartsWithGpuDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures({}, {
                                         features::kAllowSwiftShaderFallback,
-#if BUILDFLAG(IS_WIN)
-                                        features::kAllowD3D11WarpFallback,
-#endif  // BUILDFLAG(IS_WIN)
                                     });
 
   // Ensure --enable-unsafe-swiftshader is not in the command line. It is used
@@ -926,9 +888,6 @@ TEST_F(GpuDataManagerImplPrivateTest, GpuStartsWithGpuDisabled) {
   ScopedGpuDataManagerImplPrivate manager;
   EXPECT_EQ(gpu::GpuMode::DISPLAY_COMPOSITOR, manager->GetGpuMode());
 }
-#endif  // !BUILDFLAG(IS_FUCHSIA)
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) &&
-        // !BUILDFLAG(IS_IOS)
 
 #if BUILDFLAG(ENABLE_VULKAN)
 TEST_F(GpuDataManagerImplPrivateTest, GpuStartsWithVulkanFeatureFlag) {
@@ -943,7 +902,6 @@ TEST_F(GpuDataManagerImplPrivateTest, GpuStartsWithVulkanFeatureFlag) {
 
 // Don't run these tests on Fuchsia, which doesn't support falling back from
 // Vulkan.
-#if !BUILDFLAG(IS_FUCHSIA)
 TEST_F(GpuDataManagerImplPrivateTest, FallbackFromVulkanToGL) {
   base::test::ScopedCommandLine command_line;
   command_line.GetProcessCommandLine()->AppendSwitch(
@@ -972,9 +930,6 @@ TEST_F(GpuDataManagerImplPrivateTest, VulkanInitializationFails) {
 #if BUILDFLAG(ENABLE_SWIFTSHADER)
                                     features::kAllowSwiftShaderFallback,
 #endif  // BUILDFLAG(ENABLE_SWIFTSHADER)
-#if BUILDFLAG(IS_WIN)
-                                    features::kAllowD3D11WarpFallback,
-#endif  // BUILDFLAG(IS_WIN)
                                 });
 
   ScopedGpuDataManagerImplPrivate manager;
@@ -990,14 +945,10 @@ TEST_F(GpuDataManagerImplPrivateTest, VulkanInitializationFails) {
 
   // The first fallback should go to the display compositor on platforms where
   // fallback to software is allowed.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS)
   manager->FallBackToNextGpuMode();
   EXPECT_EQ(gpu::GpuMode::DISPLAY_COMPOSITOR, manager->GetGpuMode());
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) &&
-        // !BUILDFLAG(IS_IOS)
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_IOS)
 TEST_F(GpuDataManagerImplPrivateTest, FallbackFromVulkanWithGLDisabled) {
   // Ensure --enable-unsafe-swiftshader is not in the command line. It is used
   // by some other tests in this suite.
@@ -1011,9 +962,6 @@ TEST_F(GpuDataManagerImplPrivateTest, FallbackFromVulkanWithGLDisabled) {
   feature_list.InitWithFeatures({features::kVulkan},
                                 {
                                     features::kAllowSwiftShaderFallback,
-#if BUILDFLAG(IS_WIN)
-                                    features::kAllowD3D11WarpFallback,
-#endif  // BUILDFLAG(IS_WIN)
                                 });
   ScopedGpuDataManagerImplPrivate manager;
   EXPECT_EQ(gpu::GpuMode::HARDWARE_VULKAN, manager->GetGpuMode());
@@ -1026,9 +974,6 @@ TEST_F(GpuDataManagerImplPrivateTest, FallbackFromVulkanWithGLDisabled) {
   manager->FallBackToNextGpuMode();
   EXPECT_EQ(gpu::GpuMode::DISPLAY_COMPOSITOR, manager->GetGpuMode());
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS) &&
-        // !BUILDFLAG(IS_IOS)
-#endif  // !BUILDFLAG(IS_FUCHSIA)
 #endif  // BUILDFLAG(ENABLE_VULKAN)
 
 }  // namespace content

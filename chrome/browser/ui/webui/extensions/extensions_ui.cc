@@ -15,12 +15,9 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/extensions/permissions_url_constants.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
-#include "chrome/browser/ui/webui/managed_ui_handler.h"
 #include "chrome/browser/ui/webui/metrics_handler.h"
 #include "chrome/browser/ui/webui/page_not_available_for_guest/page_not_available_for_guest_ui.h"
 #include "chrome/browser/ui/webui/plural_string_handler.h"
@@ -34,7 +31,6 @@
 #include "chrome/grit/extensions_resources_map.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/favicon_base/favicon_url_parser.h"
-#include "components/google/core/common/google_util.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
@@ -44,7 +40,6 @@
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/manifest_v2_handler.h"
 #include "extensions/common/extension_features.h"
-#include "extensions/common/extension_urls.h"
 #include "extensions/grit/extensions_browser_resources.h"
 #include "extensions/strings/grit/extensions_strings.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
@@ -52,10 +47,6 @@
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/webui_util.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/webui/current_channel_logo.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace extensions {
 
@@ -71,13 +62,7 @@ std::string GetLoadTimeClasses(bool in_dev_mode) {
 }
 
 bool IsGlobalShortcutEnabled() {
-// Disable the global scoped shortcuts on Android and ChromeOS since they're
-// no-ops.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-  return false;
-#else
   return true;
-#endif
 }
 
 content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
@@ -109,7 +94,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
 
       // Multi-use strings defined in extensions_strings.grdp.
       {"remove", IDS_EXTENSIONS_REMOVE},
-      {"moreOptions", IDS_EXTENSIONS_MORE_OPTIONS},
 
       // Add extension-specific strings.
       {"title", IDS_MANAGE_EXTENSIONS_SETTING_WINDOWS_TITLE},
@@ -119,9 +103,7 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
       {"clearSearch", IDS_CLEAR_SEARCH},
       {"sidebarExtensions", IDS_EXTENSIONS_SIDEBAR_EXTENSIONS},
       {"appsTitle", IDS_EXTENSIONS_APPS_TITLE},
-      {"noExtensionsOrApps", IDS_EXTENSIONS_NO_INSTALLED_ITEMS},
       {"noDescription", IDS_EXTENSIONS_NO_DESCRIPTION},
-      {"viewInStore", IDS_EXTENSIONS_ITEM_CHROME_WEB_STORE},
       {"extensionWebsite", IDS_EXTENSIONS_ITEM_EXTENSION_WEBSITE},
       {"dropToInstall", IDS_EXTENSIONS_INSTALL_DROP_TARGET},
       {"editSitePermissionsAllowAllExtensions",
@@ -144,15 +126,11 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
        IDS_EXTENSIONS_SAFETY_CHECK_PRIMARY_LABEL},
       {"safetyCheckExtensionsKeep", IDS_CONFIRM_DOWNLOAD},
       {"stackTrace", IDS_EXTENSIONS_ERROR_STACK_TRACE},
-      {"sidebarDiscoverMore", IDS_EXTENSIONS_SIDEBAR_DISCOVER_MORE},
-      {"sidebarDocsPromo", IDS_EXTENSIONS_MODERN_WEB_GUIDANCE_PROMO},
       {"keyboardShortcuts", IDS_EXTENSIONS_SIDEBAR_KEYBOARD_SHORTCUTS},
       {"incognitoInfoWarning", IDS_EXTENSIONS_INCOGNITO_WARNING},
       {"userScriptInfoWarning", IDS_EXTENSIONS_ALLOW_USER_SCRIPTS_WARNING},
       {"hostPermissionsDescription",
        IDS_EXTENSIONS_HOST_PERMISSIONS_DESCRIPTION},
-      {"permissionsLearnMoreLabel",
-       IDS_EXTENSIONS_PERMISSIONS_LEARN_MORE_A11Y_LABEL},
       {"hostPermissionsEdit", IDS_EXTENSIONS_HOST_PERMISSIONS_EDIT},
       {"hostPermissionsHeading", IDS_EXTENSIONS_ITEM_HOST_PERMISSIONS_HEADING},
       {"newHostPermissionsHeading",
@@ -236,8 +214,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
       {"itemRemoveExtension", IDS_EXTENSIONS_ITEM_REMOVE_EXTENSION},
       {"itemShowAccessRequestsInToolbar",
        IDS_EXTENSIONS_ITEM_SHOW_ACCESS_REQUESTS_IN_TOOLBAR},
-      {"itemShowAccessRequestsLearnMore",
-       IDS_EXTENSIONS_ACCESS_REQUESTS_LEARN_MORE},
       {"itemSiteAccess", IDS_EXTENSIONS_ITEM_SITE_ACCESS},
       {"itemSiteAccessAddHost", IDS_EXTENSIONS_ITEM_SITE_ACCESS_ADD_HOST},
       {"itemSiteAccessEmpty", IDS_EXTENSIONS_ITEM_SITE_ACCESS_EMPTY},
@@ -258,11 +234,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
       {"itemAllowOnFollowingSites", IDS_EXTENSIONS_ALLOW_ON_FOLLOWING_SITES},
       {"itemCollectErrors", IDS_EXTENSIONS_ENABLE_ERROR_COLLECTION},
       {"itemCorruptInstall", IDS_EXTENSIONS_CORRUPTED_EXTENSION},
-      {"itemAllowlistWarning",
-       IDS_EXTENSIONS_SAFE_BROWSING_CRX_ALLOWLIST_WARNING},
-      {"itemAllowlistWarningLearnMoreLabel",
-       IDS_EXTENSIONS_SAFE_BROWSING_CRX_ALLOWLIST_WARNING_LEARN_MORE},
-      {"itemRepair", IDS_EXTENSIONS_REPAIR_CORRUPTED},
       {"itemReload", IDS_EXTENSIONS_RELOAD_TERMINATED},
       {"itemUpload", IDS_EXTENSIONS_MOVE_TO_ACCOUNT_ICON_TOOLTIP},
       {"itemUnsupportedDeveloperMode",
@@ -348,18 +319,10 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
       {"mv2DeprecationPanelTitle", IDS_EXTENSIONS_MV2_DEPRECATION_PANEL_TITLE},
       {"mv2DeprecationPanelDismissButton",
        IDS_EXTENSIONS_MV2_DEPRECATION_PANEL_DISMISS_BUTTON},
-      {"mv2DeprecationPanelExtensionActionMenuLabel",
-       IDS_EXTENSIONS_MV2_DEPRECATION_PANEL_ACTION_MENU_BUTTON_LABEL},
-      {"mv2DeprecationPanelFindAlternativeButton",
-       IDS_EXTENSIONS_MV2_DEPRECATION_PANEL_FIND_ALTERNATIVE_BUTTON},
-      {"mv2DeprecationPanelFindAlternativeButtonAccLabel",
-       IDS_EXTENSIONS_MV2_DEPRECATION_PANEL_FIND_ALTERNATIVE_BUTTON_ACC_LABEL},
       {"mv2DeprecationPanelRemoveButtonAccLabel",
        IDS_EXTENSIONS_MV2_DEPRECATION_PANEL_REMOVE_BUTTON_ACC_LABEL},
       {"mv2DeprecationMessageDisabledHeader",
        IDS_EXTENSIONS_MV2_DEPRECATION_MESSAGE_DISABLED_HEADER},
-      {"mv2DeprecationMessageDisabledSubtitle",
-       IDS_EXTENSIONS_MV2_DEPRECATION_MESSAGE_DISABLED_SUBTITLE},
       {"mv2DeprecationMessageRemoveButton",
        IDS_EXTENSIONS_MV2_DEPRECATION_MESSAGE_REMOVE_BUTTON},
       {"mv2DeprecationMessageWarningHeader",
@@ -383,8 +346,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
       {"shortcutTooManyModifiers", IDS_SHORTCUT_TOO_MANY_MODIFIERS},
       {"shortcutNeedCharacter", IDS_SHORTCUT_NEED_CHARACTER},
       {"subpageArrowRoleDescription", IDS_EXTENSIONS_SUBPAGE_BUTTON},
-      {"itemSuspiciousInstallLearnMore",
-       IDS_EXTENSIONS_ADDED_WITHOUT_KNOWLEDGE_LEARN_MORE},
       {"toolbarDevMode", IDS_EXTENSIONS_DEVELOPER_MODE},
       {"toolbarLoadUnpacked", IDS_EXTENSIONS_TOOLBAR_LOAD_UNPACKED},
       {"toolbarLoadUnpackedDone", IDS_EXTENSIONS_TOOLBAR_LOAD_UNPACKED_DONE},
@@ -411,19 +372,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
        IDS_EXTENSIONS_SC_REMOVE_BUTTON_A11Y_LABEL},
       {"safetyCheckOptionMenuA11yLabel",
        IDS_EXTENSIONS_SC_OPTION_MENU_A11Y_LABEL},
-#if BUILDFLAG(IS_CHROMEOS)
-      {"manageKioskApp", IDS_EXTENSIONS_MANAGE_KIOSK_APP},
-      {"kioskAddApp", IDS_EXTENSIONS_KIOSK_ADD_APP},
-      {"kioskAddAppHint", IDS_EXTENSIONS_KIOSK_ADD_APP_HINT},
-      {"kioskEnableAutoLaunch", IDS_EXTENSIONS_KIOSK_ENABLE_AUTO_LAUNCH},
-      {"kioskDisableAutoLaunch", IDS_EXTENSIONS_KIOSK_DISABLE_AUTO_LAUNCH},
-      {"kioskAutoLaunch", IDS_EXTENSIONS_KIOSK_AUTO_LAUNCH},
-      {"kioskInvalidApp", IDS_EXTENSIONS_KIOSK_INVALID_APP},
-      {"kioskDisableBailout",
-       IDS_EXTENSIONS_KIOSK_DISABLE_BAILOUT_SHORTCUT_LABEL},
-      {"kioskDisableBailoutWarningTitle",
-       IDS_EXTENSIONS_KIOSK_DISABLE_BAILOUT_SHORTCUT_WARNING_TITLE},
-#endif  // BUILDFLAG(IS_CHROMEOS)
       {"pendingChangeWarning", IDS_PENDING_CHANGE_WARNING},
   };
   source->AddLocalizedStrings(kLocalizedStrings);
@@ -442,34 +390,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
       l10n_util::GetStringFUTF16(
           IDS_EXTENSIONS_ADDED_WITHOUT_KNOWLEDGE,
           l10n_util::GetStringUTF16(IDS_EXTENSION_WEB_STORE_TITLE)));
-  source->AddString(
-      "suspiciousInstallHelpUrl",
-      base::ASCIIToUTF16(google_util::AppendGoogleLocaleParam(
-                             GURL(chrome::kRemoveNonCWSExtensionURL),
-                             g_browser_process->GetApplicationLocale())
-                             .spec()));
-  source->AddString("enhancedSafeBrowsingWarningHelpUrl",
-                    chrome::kCwsEnhancedSafeBrowsingLearnMoreURL);
-  source->AddString(
-      "getMoreExtensionsUrl",
-      base::ASCIIToUTF16(
-          google_util::AppendGoogleLocaleParam(
-              extension_urls::AppendUtmSource(
-                  extension_urls::GetWebstoreExtensionsCategoryURL(),
-                  extension_urls::kExtensionsSidebarUtmSource),
-              g_browser_process->GetApplicationLocale())
-              .spec()));
-  source->AddString(
-      "modernWebGuidanceURL",
-      base::ASCIIToUTF16(google_util::AppendGoogleLocaleParam(
-                             extension_urls::AppendUtmSource(
-                                 extension_urls::GetModernWebGuidanceURL(),
-                                 extension_urls::kExtensionsSidebarUtmSource),
-                             g_browser_process->GetApplicationLocale())
-                             .spec()));
-  source->AddString(
-      "hostPermissionsLearnMoreLink",
-      extension_permissions_constants::kRuntimeHostPermissionsHelpURL);
   source->AddBoolean(kInDevModeKey, in_dev_mode);
   source->AddBoolean(
       "enableExtensionsPinnedByDefault",
@@ -483,9 +403,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
   source->AddBoolean(kEnableEnhancedSiteControls,
                      base::FeatureList::IsEnabled(
                          extensions_features::kExtensionsMenuAccessControl));
-  source->AddString(
-      "showAccessRequestsInToolbarLearnMoreLink",
-      extension_permissions_constants::kShowAccessRequestsInToolbarHelpURL);
   source->AddBoolean(
       "enableUserPermittedSites",
       base::FeatureList::IsEnabled(
@@ -499,19 +416,6 @@ content::WebUIDataSource* CreateAndAddExtensionsSource(Profile* profile,
   auto* mv2_handler = ManifestV2Handler::Get(profile);
   source->AddBoolean("MV2DeprecationNoticeDismissed",
                      mv2_handler->DidUserAcknowledgeNoticeGlobally());
-
-#if BUILDFLAG(IS_ANDROID)
-  source->AddResourcePath("images/product_logo.png",
-                          webui::CurrentChannelLogoResourceId());
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-  source->AddString(
-      "kioskDisableBailoutWarningBody",
-      l10n_util::GetStringFUTF16(
-          IDS_EXTENSIONS_KIOSK_DISABLE_BAILOUT_SHORTCUT_WARNING_BODY,
-          l10n_util::GetStringUTF16(IDS_SHORT_PRODUCT_OS_NAME)));
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   source->AddString("webuiRefresh2026", features::IsWebuiRefresh2026Enabled()
                                             ? "webui-refresh-2026"
@@ -548,7 +452,6 @@ ExtensionsUI::ExtensionsUI(content::WebUI* web_ui)
                                         base::Unretained(this)));
 
   source = CreateAndAddExtensionsSource(profile, *in_dev_mode_);
-  ManagedUIHandler::Initialize(web_ui, source);
 
   // Need to allow <object> elements so that the <extensionoptions> browser
   // plugin can be loaded within chrome://extensions.
@@ -578,9 +481,6 @@ ExtensionsUI::ExtensionsUI(content::WebUI* web_ui)
   plural_string_handler->AddLocalizedString(
       "mv2DeprecationPanelDisabledHeader",
       IDS_EXTENSIONS_MV2_DEPRECATION_PANEL_DISABLED_HEADER);
-  plural_string_handler->AddLocalizedString(
-      "mv2DeprecationPanelDisabledSubtitle",
-      IDS_EXTENSIONS_MV2_DEPRECATION_PANEL_DISABLED_SUBTITLE);
   web_ui->AddMessageHandler(std::move(plural_string_handler));
 }
 

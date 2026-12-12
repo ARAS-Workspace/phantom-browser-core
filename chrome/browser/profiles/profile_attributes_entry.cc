@@ -39,9 +39,7 @@
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/native_theme/native_theme.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/themes/theme_properties.h"  // nogncheck crbug.com/40147906
-#endif
 
 namespace {
 
@@ -54,14 +52,6 @@ const char kForceSigninProfileLockedKey[] = "force_signin_profile_locked";
 const char kHostedDomain[] = "hosted_domain";
 const char kIsManaged[] = "is_managed";
 const char kOIDCIdentityNameKey[] = "oidc_identity_name";
-const char kProfileManagementEnrollmentToken[] =
-    "profile_management_enrollment_token";
-const char kDasherlessManagement[] = "dasherless_management";
-const char kProfileManagementOidcAuthToken[] =
-    "profile_management_oidc_auth_token";
-const char kProfileManagementOidcIdToken[] = "profile_management_oidc_id_token";
-const char kProfileManagementId[] = "profile_management_id";
-const char kProfileManagementOidcState[] = "profile_management_oidc_state";
 const char kUserAcceptedAccountManagement[] =
     "user_accepted_account_management";
 
@@ -119,7 +109,6 @@ const char ProfileAttributesEntry::kIsUsingDefaultAvatarKey[] =
     "is_using_default_avatar";
 const char ProfileAttributesEntry::kUseGAIAPictureKey[] = "use_gaia_picture";
 const char ProfileAttributesEntry::kAccountIdKey[] = "account_id_key";
-const char ProfileAttributesEntry::kIsGlicEligible[] = "is_glic_eligible";
 const char ProfileAttributesEntry::kAiSubscriptionKey[] =
     "ai_subscription_tier";
 
@@ -132,38 +121,6 @@ void ProfileAttributesEntry::RegisterLocalStatePrefs(
 }
 
 ProfileAttributesEntry::ProfileAttributesEntry() = default;
-
-ProfileManagementOidcTokens::ProfileManagementOidcTokens() = default;
-
-ProfileManagementOidcTokens::ProfileManagementOidcTokens(
-    const std::string& auth_token,
-    const std::string& id_token,
-    const std::u16string& identity_name)
-    : auth_token(auth_token),
-      id_token(id_token),
-      identity_name(identity_name) {}
-
-ProfileManagementOidcTokens::ProfileManagementOidcTokens(
-    const std::string& auth_token,
-    const std::string& id_token,
-    const std::string& state)
-    : auth_token(auth_token), id_token(id_token), state(state) {}
-
-ProfileManagementOidcTokens::ProfileManagementOidcTokens(
-    const std::string& encrypted_user_info)
-    : auth_token(""), id_token(encrypted_user_info), is_token_encrypted(true) {}
-
-ProfileManagementOidcTokens::ProfileManagementOidcTokens(
-    ProfileManagementOidcTokens&& other) = default;
-ProfileManagementOidcTokens& ProfileManagementOidcTokens::operator=(
-    ProfileManagementOidcTokens&& other) = default;
-
-ProfileManagementOidcTokens::ProfileManagementOidcTokens(
-    const ProfileManagementOidcTokens& other) = default;
-ProfileManagementOidcTokens& ProfileManagementOidcTokens::operator=(
-    const ProfileManagementOidcTokens& other) = default;
-
-ProfileManagementOidcTokens::~ProfileManagementOidcTokens() = default;
 
 void ProfileAttributesEntry::Initialize(ProfileAttributesStorage* storage,
                                         const base::FilePath& path,
@@ -358,17 +315,13 @@ std::u16string ProfileAttributesEntry::GetUserName() const {
 
 gfx::Image ProfileAttributesEntry::GetAvatarIcon(
     int size_for_placeholder_avatar,
-    bool use_high_res_file,
     const PlaceholderAvatarIconParams& icon_params) const {
-  return GetAvatarIconWithType(size_for_placeholder_avatar, use_high_res_file,
-                               icon_params)
-      .first;
+  return GetAvatarIconWithType(size_for_placeholder_avatar, icon_params).first;
 }
 
 std::pair<gfx::Image, AvatarIconType>
 ProfileAttributesEntry::GetAvatarIconWithType(
     int size_for_placeholder_avatar,
-    bool use_high_res_file,
     const PlaceholderAvatarIconParams& icon_params) const {
   if (IsUsingGAIAPicture()) {
     // The picture may be null if it has not finished downloading yet; in that
@@ -378,38 +331,14 @@ ProfileAttributesEntry::GetAvatarIconWithType(
     }
   }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   // TODO(crbug.com/40138086): After launch, remove the treatment of placeholder
-  // avatars from GetHighResAvatar() and from any other places.
+  // avatars.
   if (GetAvatarIconIndex() == profiles::GetPlaceholderAvatarIndex()) {
     return {GetPlaceholderAvatarIcon(size_for_placeholder_avatar, icon_params),
             AvatarIconType::kPlaceholder};
   }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID)
-  // Use the high resolution version of the avatar if it exists. Mobile doesn't
-  // need the high resolution version so no need to fetch it.
-  if (use_high_res_file) {
-    if (const gfx::Image* image = GetHighResAvatar()) {
-      return {*image, AvatarIconType::kNonPlaceholder};
-    }
-  }
-#endif
 
   const int icon_index = GetAvatarIconIndex();
-#if BUILDFLAG(IS_WIN)
-  if (!profiles::IsModernAvatarIconIndex(icon_index)) {
-    // Return the 2x version of the old avatar, defined specifically for
-    // Windows. No special treatment is needed for modern avatars as they
-    // already have high enough resolution.
-    const int win_resource_id =
-        profiles::GetOldDefaultAvatar2xIconResourceIDAtIndex(icon_index);
-    return {ui::ResourceBundle::GetSharedInstance().GetNativeImageNamed(
-                win_resource_id),
-            AvatarIconType::kNonPlaceholder};
-  }
-#endif
   int resource_id = profiles::GetDefaultAvatarIconResourceIDAtIndex(icon_index);
   return {
       ui::ResourceBundle::GetSharedInstance().GetNativeImageNamed(resource_id),
@@ -521,10 +450,6 @@ bool ProfileAttributesEntry::IsSignedInWithCredentialProvider() const {
   return GetBool(prefs::kSignedInWithCredentialProvider);
 }
 
-bool ProfileAttributesEntry::IsDasherlessManagement() const {
-  return GetBool(kDasherlessManagement);
-}
-
 size_t ProfileAttributesEntry::GetAvatarIconIndex() const {
   std::string icon_url = GetString(kAvatarIconKey);
   size_t icon_index = 0;
@@ -565,16 +490,11 @@ ProfileAttributesEntry::GetProfileThemeColorsIfSet() const {
 }
 
 ProfileThemeColors ProfileAttributesEntry::GetProfileThemeColors() const {
-#if BUILDFLAG(IS_ANDROID)
-  // Profile theme colors shouldn't be queried on Android.
-  NOTREACHED();
-#else
   std::optional<ProfileThemeColors> theme_colors = GetProfileThemeColorsIfSet();
   if (theme_colors)
     return *theme_colors;
 
   return GetDefaultProfileThemeColors();
-#endif
 }
 
 size_t ProfileAttributesEntry::GetMetricsBucketIndex() {
@@ -621,40 +541,12 @@ signin::Tribool ProfileAttributesEntry::GetIsManaged() const {
   return static_cast<signin::Tribool>(value);
 }
 
-std::string ProfileAttributesEntry::GetProfileManagementEnrollmentToken()
-    const {
-  return GetString(kProfileManagementEnrollmentToken);
-}
-
-ProfileManagementOidcTokens
-ProfileAttributesEntry::GetProfileManagementOidcTokens() const {
-  std::string auth_token = GetString(kProfileManagementOidcAuthToken);
-  std::string id_token = GetString(kProfileManagementOidcIdToken);
-  return (auth_token.empty() && !id_token.empty())
-             ? ProfileManagementOidcTokens(id_token)
-             : ProfileManagementOidcTokens(
-                   auth_token, id_token,
-                   GetString(kProfileManagementOidcState));
-}
-
-std::string ProfileAttributesEntry::GetProfileManagementId() const {
-  return GetString(kProfileManagementId);
-}
-
 std::string ProfileAttributesEntry::GetAccountIdKey() const {
   return GetString(kAccountIdKey);
 }
 
-bool ProfileAttributesEntry::IsGlicEligible() const {
-  return GetBool(kIsGlicEligible);
-}
-
 int ProfileAttributesEntry::GetAiSubscriptionTier() const {
   return GetInteger(kAiSubscriptionKey);
-}
-
-void ProfileAttributesEntry::SetIsGlicEligible(bool value) {
-  SetBool(kIsGlicEligible, value);
 }
 
 void ProfileAttributesEntry::SetAiSubscriptionTier(int tier) {
@@ -758,10 +650,6 @@ void ProfileAttributesEntry::SetSignedInWithCredentialProvider(bool value) {
   SetBool(prefs::kSignedInWithCredentialProvider, value);
 }
 
-void ProfileAttributesEntry::SetDasherlessManagement(bool value) {
-  SetBool(kDasherlessManagement, value);
-}
-
 void ProfileAttributesEntry::LockForceSigninProfile(bool is_lock) {
   DCHECK(signin_util::IsForceSigninEnabled());
   if (SetBool(kForceSigninProfileLockedKey, is_lock)) {
@@ -802,11 +690,6 @@ void ProfileAttributesEntry::SetAvatarIconIndex(size_t icon_index) {
     // it is important to avoid firing |OnProfileAvatarChanged| in this case.
     // See http://crbug.com/41423540
     base::FilePath profile_path = GetPath();
-    if (!profile_attributes_storage_->GetDisableAvatarDownloadForTesting()) {
-      profile_attributes_storage_->DownloadHighResAvatarIfNeeded(icon_index,
-                                                                 profile_path);
-    }
-
     profile_attributes_storage_->NotifyOnProfileAvatarChanged(profile_path);
   }
 }
@@ -859,30 +742,6 @@ void ProfileAttributesEntry::SetIsManaged(signin::Tribool value) {
   }
 }
 
-void ProfileAttributesEntry::SetProfileManagementEnrollmentToken(
-    const std::string& enrollment_token) {
-  if (SetString(kProfileManagementEnrollmentToken, enrollment_token)) {
-    profile_attributes_storage_->NotifyProfileManagementEnrollmentTokenChanged(
-        GetPath());
-  }
-}
-
-void ProfileAttributesEntry::SetProfileManagementOidcTokens(
-    const ProfileManagementOidcTokens& oidc_tokens) {
-  SetString(kProfileManagementOidcAuthToken, oidc_tokens.auth_token);
-  SetString(kProfileManagementOidcIdToken, oidc_tokens.id_token);
-  SetString(kProfileManagementOidcState, oidc_tokens.state);
-  if (SetString16(kOIDCIdentityNameKey, oidc_tokens.identity_name)) {
-    profile_attributes_storage_->NotifyIfProfileNamesHaveChanged();
-  }
-}
-
-void ProfileAttributesEntry::SetProfileManagementId(const std::string& id) {
-  if (SetString(kProfileManagementId, id)) {
-    profile_attributes_storage_->NotifyProfileManagementIdChanged(GetPath());
-  }
-}
-
 void ProfileAttributesEntry::SetAuthInfo(const GaiaId& gaia_id,
                                          const std::u16string& user_name,
                                          bool is_consented_primary_account) {
@@ -905,24 +764,6 @@ void ProfileAttributesEntry::SetAuthInfo(const GaiaId& gaia_id,
   }
 
   profile_attributes_storage_->NotifyProfileAuthInfoChanged(profile_path_);
-}
-
-const gfx::Image* ProfileAttributesEntry::GetHighResAvatar() const {
-  const size_t avatar_index = GetAvatarIconIndex();
-
-  // If this is the placeholder avatar, it is already included in the
-  // resources, so it doesn't need to be downloaded.
-  if (avatar_index == profiles::GetPlaceholderAvatarIndex()) {
-    return &ui::ResourceBundle::GetSharedInstance().GetImageNamed(
-        profiles::GetPlaceholderAvatarIconResourceID());
-  }
-
-  const std::string key =
-      profiles::GetDefaultAvatarIconFileNameAtIndex(avatar_index);
-  const base::FilePath image_path =
-      profiles::GetPathOfHighResAvatarAtIndex(avatar_index);
-  return profile_attributes_storage_->LoadAvatarPictureFromPath(GetPath(), key,
-                                                                image_path);
 }
 
 gfx::Image ProfileAttributesEntry::GetPlaceholderAvatarIcon(

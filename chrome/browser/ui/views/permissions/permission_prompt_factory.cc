@@ -9,7 +9,6 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/permission_bubble/permission_prompt.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -53,28 +52,6 @@ BrowserWindowInterface* GetBrowser(content::WebContents* web_contents) {
   return browser_window_interface;
 }
 
-bool IsFullScreenMode(content::WebContents* web_contents) {
-  BrowserWindowInterface* browser = GetBrowser(web_contents);
-  if (!browser) {
-    return false;
-  }
-
-  // PWA uses the title bar as a substitute for LocationBarView.
-  if (web_app::AppBrowserController::IsWebApp(browser)) {
-    return false;
-  }
-
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
-  if (!browser_view) {
-    return false;
-  }
-
-  LocationBar* location_bar = browser_view->GetLocationBar();
-
-  return !location_bar || !location_bar->IsDrawn() ||
-         location_bar->IsFullscreen();
-}
-
 LocationBar* GetLocationBar(content::WebContents* web_contents) {
   BrowserWindowInterface* browser = GetBrowser(web_contents);
   if (!browser) {
@@ -85,9 +62,8 @@ LocationBar* GetLocationBar(content::WebContents* web_contents) {
 }
 
 // A permission request should be auto-ignored if:
-//    - a user interacts with the LocationBar. The only exception is the NTP
-//      page where the user needs to press on a microphone icon to get a
-//      permission request.
+//    - a user interacts with the LocationBar. The only exception is the WebUI
+//      pages listed below.
 //    - The Lens Overlay is open covering the context. We suppress permission
 //      prompts until the Lens Overlay is closed.
 bool ShouldIgnorePermissionRequest(
@@ -106,11 +82,7 @@ bool ShouldIgnorePermissionRequest(
       web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
   if (committed_origin.IsSameOriginWith(chrome::ChromeUINewTabURLAsGURL()) ||
       committed_origin.IsSameOriginWith(
-          chrome::ChromeUINewTabPageURLAsGURL()) ||
-      committed_origin.IsSameOriginWith(
           GURL(chrome::kChromeUIOmniboxPopupURL)) ||
-      committed_origin.IsSameOriginWith(
-          GURL(chrome::kChromeUIContextualTasksURL)) ||
       committed_origin.IsSameOriginWith(
           GURL(chrome::kChromeUIOmniboxEverywhereURL))) {
     return false;
@@ -119,21 +91,6 @@ bool ShouldIgnorePermissionRequest(
   // Suppress permission prompts if the omnibox is being edited or is empty.
   LocationBar* location_bar = GetLocationBar(web_contents);
   bool can_display_prompt = !(location_bar && location_bar->IsEditingOrEmpty());
-
-  BrowserWindowInterface* browser = GetBrowser(web_contents);
-  if (browser) {
-    LensOverlayController* lens_overlay_controller =
-        browser->GetTabStripModel()
-            ->GetActiveTab()
-            ->GetTabFeatures()
-            ->lens_overlay_controller();
-    // Don't show prompt if Lens Overlay is showing
-    // TODO(b/331940245): Refactor to be decoupled from LensOverlayController
-    if (lens_overlay_controller &&
-        lens_overlay_controller->IsOverlayShowing()) {
-      can_display_prompt = false;
-    }
-  }
 
   permissions::PermissionUmaUtil::RecordPermissionPromptAttempt(
       delegate->Requests(), can_display_prompt);
@@ -266,8 +223,7 @@ std::unique_ptr<permissions::PermissionPrompt> CreateQuietPrompt(
       return std::make_unique<PermissionPromptChip>(web_contents, delegate);
     } else {
       // If LocationBar is not displayed (Fullscreen mode), display a default
-      // bubble only for non-abusive origins.
-      DCHECK(!delegate->ShouldDropCurrentRequestIfCannotShowQuietly());
+      // bubble.
       return std::make_unique<PermissionPromptBubble>(web_contents, delegate);
     }
   } else {
@@ -280,11 +236,6 @@ std::unique_ptr<permissions::PermissionPrompt> CreateQuietPrompt(
 std::unique_ptr<permissions::PermissionPrompt> CreatePermissionPrompt(
     content::WebContents* web_contents,
     permissions::PermissionPrompt::Delegate* delegate) {
-  if (delegate->ShouldDropCurrentRequestIfCannotShowQuietly() &&
-      IsFullScreenMode(web_contents)) {
-    return nullptr;
-  }
-
   if (ShouldIgnorePermissionRequest(web_contents, delegate)) {
     return nullptr;
   }

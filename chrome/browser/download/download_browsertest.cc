@@ -41,6 +41,8 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
+#include "chrome/browser/download/bubble/download_display_controller.h"
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
 #include "chrome/browser/download/download_browsertest_utils.h"
 #include "chrome/browser/download/download_commands.h"
@@ -49,7 +51,6 @@
 #include "chrome/browser/download/download_crx_util.h"
 #include "chrome/browser/download/download_history.h"
 #include "chrome/browser/download/download_item_model.h"
-#include "chrome/browser/download/download_item_web_app_data.h"
 #include "chrome/browser/download/download_manager_utils.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/download/download_request_limiter.h"
@@ -62,16 +63,14 @@
 #include "chrome/browser/profiles/profile_key.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_browsertest_util.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
-#include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/chrome_pages.h"
+#include "chrome/browser/ui/download/download_display.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
@@ -86,6 +85,7 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_item_impl.h"
 #include "components/download/public/common/in_progress_download_manager.h"
+#include "components/download/public/common/simple_download_manager_coordinator.h"
 #include "components/history/content/browser/download_conversions.h"
 #include "components/history/core/browser/download_constants.h"
 #include "components/history/core/browser/download_row.h"
@@ -97,12 +97,6 @@
 #include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/browser/safe_browsing_service_interface.h"
-#include "components/safe_browsing/content/common/file_type_policies_test_util.h"
-#include "components/safe_browsing/content/common/proto/download_file_types.pb.h"
-#include "components/safe_browsing/core/common/proto/csd.pb.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/security_state/core/security_state.h"
 #include "components/services/quarantine/test_support.h"
 #include "content/public/browser/browser_task_traits.h"
@@ -160,18 +154,6 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/geometry/point_conversions.h"
-
-#if !BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
-#include "chrome/browser/download/bubble/download_display_controller.h"
-#include "chrome/browser/ui/download/download_display.h"
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-#include "chrome/browser/safe_browsing/download_protection/download_feedback_service.h"
-#include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
-#include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
-#endif
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "base/test/with_feature_override.h"
@@ -409,13 +391,11 @@ bool IsDownloadExternallyRemoved(DownloadItem* item) {
   return item->GetFileExternallyRemoved();
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // Called when a download starts. Marks the download as hidden.
 void SetHiddenDownloadCallback(DownloadItem* item,
                                download::DownloadInterruptReason reason) {
   DownloadItemModel(item).SetShouldShowInUi(false);
 }
-#endif
 
 class SimpleDownloadManagerCoordinatorWaiter
     : public download::SimpleDownloadManagerCoordinator::Observer {
@@ -502,16 +482,6 @@ void CreateCompletedDownload(content::DownloadManager* download_manager,
       std::vector<download::DownloadItem::ReceivedSlice>());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
-// Whether download UI is visible at all (download toolbar button for download
-// bubble).
-bool IsDownloadUiVisible(BrowserWindow* window) {
-  return window->GetDownloadBubbleUIController()
-      ->GetDownloadDisplayController()
-      ->download_display_for_testing()
-      ->IsShowing();
-}
-
 // Whether download details are visible in the UI (partial view for download
 // bubble).
 bool IsDownloadDetailedUiVisible(BrowserWindow* window) {
@@ -520,7 +490,6 @@ bool IsDownloadDetailedUiVisible(BrowserWindow* window) {
       ->download_display_for_testing()
       ->IsShowingDetails();
 }
-#endif
 
 }  // namespace
 
@@ -644,98 +613,6 @@ class PrerenderDownloadTest : public MPArchDownloadTest {
 
 namespace {
 
-class FakeDownloadProtectionService
-    : public safe_browsing::DownloadProtectionService {
- public:
-  FakeDownloadProtectionService()
-      : safe_browsing::DownloadProtectionService(nullptr) {}
-
-  void CheckClientDownload(
-      DownloadItem* download_item,
-      safe_browsing::CheckDownloadRepeatingCallback callback,
-      base::optional_ref<const std::string> password) override {
-    safe_browsing::ClientDownloadResponse::Verdict verdict =
-        fake_verdict_.value_or(safe_browsing::ClientDownloadResponse::UNCOMMON);
-    DownloadProtectionService::SetDownloadProtectionData(
-        download_item, "token", verdict,
-        safe_browsing::ClientDownloadResponse::TailoredVerdict());
-
-    safe_browsing::DownloadCheckResult result =
-        fake_result_.value_or(safe_browsing::DownloadCheckResult::UNCOMMON);
-    std::move(callback).Run(result);
-  }
-
-  void SetFakeResponse(safe_browsing::DownloadCheckResult result,
-                       safe_browsing::ClientDownloadResponse::Verdict verdict) {
-    fake_result_ = result;
-    fake_verdict_ = verdict;
-  }
-
- private:
-  std::optional<safe_browsing::DownloadCheckResult> fake_result_;
-  std::optional<safe_browsing::ClientDownloadResponse::Verdict> fake_verdict_;
-};
-
-class FakeSafeBrowsingService : public safe_browsing::TestSafeBrowsingService {
- public:
-  FakeSafeBrowsingService() : TestSafeBrowsingService() {}
-
-  FakeSafeBrowsingService(const FakeSafeBrowsingService&) = delete;
-  FakeSafeBrowsingService& operator=(const FakeSafeBrowsingService&) = delete;
-
- protected:
-  ~FakeSafeBrowsingService() override = default;
-
-  // ServicesDelegate::ServicesCreator:
-  bool CanCreateDownloadProtectionService() override { return true; }
-  safe_browsing::DownloadProtectionService* CreateDownloadProtectionService()
-      override {
-    return new FakeDownloadProtectionService();
-  }
-};
-
-// Factory that creates FakeSafeBrowsingService instances.
-class TestSafeBrowsingServiceFactory
-    : public safe_browsing::SafeBrowsingServiceFactory {
- public:
-  TestSafeBrowsingServiceFactory() = default;
-  ~TestSafeBrowsingServiceFactory() override = default;
-
-  safe_browsing::SafeBrowsingServiceInterface* CreateSafeBrowsingService()
-      override {
-    DCHECK(!fake_safe_browsing_service_);
-    fake_safe_browsing_service_ = new FakeSafeBrowsingService();
-    return fake_safe_browsing_service_.get();
-  }
-
-  scoped_refptr<FakeSafeBrowsingService> fake_safe_browsing_service() {
-    return fake_safe_browsing_service_;
-  }
-
- private:
-  scoped_refptr<FakeSafeBrowsingService> fake_safe_browsing_service_;
-};
-
-class DownloadTestWithFakeSafeBrowsing : public DownloadTestBase {
- public:
-  DownloadTestWithFakeSafeBrowsing()
-      : test_safe_browsing_factory_(new TestSafeBrowsingServiceFactory()) {}
-
-  void SetUp() override {
-    safe_browsing::SafeBrowsingServiceInterface::RegisterFactory(
-        test_safe_browsing_factory_.get());
-    DownloadTestBase::SetUp();
-  }
-
-  void TearDown() override {
-    safe_browsing::SafeBrowsingServiceInterface::RegisterFactory(nullptr);
-    DownloadTestBase::TearDown();
-  }
-
- protected:
-  std::unique_ptr<TestSafeBrowsingServiceFactory> test_safe_browsing_factory_;
-};
-
 class DownloadWakeLockTest : public DownloadTestBase {
  public:
   DownloadWakeLockTest() = default;
@@ -793,68 +670,6 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadMimeType) {
   base::FilePath file(FILE_PATH_LITERAL("download-test1.lib"));
   CheckDownload(browser(), file, file);
 }
-
-#if BUILDFLAG(IS_WIN)
-// Download a file and confirm that the file is correctly quarantined.
-//
-// TODO(asanka): We should enable the test on Mac as well, but currently
-// |browser_tests| aren't run from a process that has LSFileQuarantineEnabled
-// bit set.
-// TODO(crbug.com/500937645): Re-enable the test
-IN_PROC_BROWSER_TEST_F(DownloadTest, DISABLED_Quarantine_DependsOnLocalConfig) {
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url =
-      embedded_test_server()->GetURL("/" + std::string(kDownloadTest1Path));
-
-  // Download the file and wait.  We do not expect the Select File dialog.
-  DownloadAndWait(browser(), url);
-
-  // Check state.  Special file state must be checked before CheckDownload,
-  // as CheckDownload will delete the output file.
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-  base::FilePath file(FILE_PATH_LITERAL("download-test1.lib"));
-  base::FilePath downloaded_file(DestinationFile(browser(), file));
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  EXPECT_TRUE(quarantine::IsFileQuarantined(downloaded_file, url, GURL()));
-  CheckDownload(browser(), file, file);
-}
-
-// A couple of Windows specific tests to make sure we respect OS specific
-// restrictions on Mark-Of-The-Web can be applied. While Chrome doesn't directly
-// apply these policies, Chrome still needs to make sure the correct APIs are
-// invoked during the download process that result in the expected MOTW
-// behavior.
-
-// Downloading a file from the local host shouldn't cause the application of a
-// zone identifier.
-IN_PROC_BROWSER_TEST_F(DownloadTest, CheckLocalhostZone_DependsOnLocalConfig) {
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // Assumes that localhost maps to 127.0.0.1. Otherwise the test will fail
-  // since EmbeddedTestServer is listening on that address.
-  GURL url =
-      embedded_test_server()->GetURL("localhost", "/downloads/a_zip_file.zip");
-  DownloadAndWait(browser(), url);
-  base::FilePath file(FILE_PATH_LITERAL("a_zip_file.zip"));
-  base::FilePath downloaded_file(DestinationFile(browser(), file));
-  EXPECT_FALSE(quarantine::IsFileQuarantined(downloaded_file, GURL(), GURL()));
-}
-
-// Same as the test above, but uses a file:// URL to a local file.
-IN_PROC_BROWSER_TEST_F(DownloadTest, CheckLocalFileZone_DependsOnLocalConfig) {
-  base::FilePath source_file = GetTestDataDirectory()
-                                   .AppendASCII("downloads")
-                                   .AppendASCII("a_zip_file.zip");
-
-  GURL url = net::FilePathToFileURL(source_file);
-  DownloadAndWait(browser(), url);
-  base::FilePath file(FILE_PATH_LITERAL("a_zip_file.zip"));
-  base::FilePath downloaded_file(DestinationFile(browser(), file));
-  EXPECT_FALSE(quarantine::IsFileQuarantined(downloaded_file, GURL(), GURL()));
-}
-#endif
 
 // Put up a Select File dialog when the file is downloaded, due to
 // downloads preferences settings.
@@ -1641,12 +1456,7 @@ ServerRedirectRequestHandler(const net::test_server::HttpRequest& request) {
   return std::move(response);
 }
 
-#if BUILDFLAG(IS_WIN)
-// https://crbug.com/40551416
-#define MAYBE_DownloadHistoryCheck DISABLED_DownloadHistoryCheck
-#else
 #define MAYBE_DownloadHistoryCheck DownloadHistoryCheck
-#endif
 IN_PROC_BROWSER_TEST_F(DownloadTest, MAYBE_DownloadHistoryCheck) {
   // Rediret to the actual download URL.
   embedded_test_server()->RegisterRequestHandler(
@@ -1717,8 +1527,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, MAYBE_DownloadHistoryCheck) {
   ASSERT_EQ(2u, row1.url_chain.size());
   EXPECT_EQ(redirect_url.spec(), row1.url_chain[0].spec());
   EXPECT_EQ(download_url.spec(), row1.url_chain[1].spec());
-  EXPECT_EQ(history::DownloadDangerType::MAYBE_DANGEROUS_CONTENT,
-            row1.danger_type);
+  EXPECT_EQ(history::DownloadDangerType::NOT_DANGEROUS, row1.danger_type);
   EXPECT_LE(start, row1.start_time);
   EXPECT_GE(end, row1.end_time);
   EXPECT_EQ(0, row1.received_bytes);  // There's no ETag. So the intermediate
@@ -1731,60 +1540,6 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, MAYBE_DownloadHistoryCheck) {
                 download::DOWNLOAD_INTERRUPT_REASON_SERVER_BAD_CONTENT),
             row1.interrupt_reason);
   EXPECT_FALSE(row1.opened);
-}
-
-// Make sure a dangerous file shows up properly in the history.
-IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadHistoryDangerCheck) {
-  // Disable SafeBrowsing so that danger will be determined by downloads system.
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                  false);
-
-  // .swf file so that it's dangerous on all platforms (including CrOS).
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL download_url =
-      embedded_test_server()->GetURL("/downloads/dangerous/dangerous.swf");
-
-  // Download the url and wait until the object has been stored.
-  auto completion_observer =
-      std::make_unique<content::DownloadTestObserverTerminal>(
-          DownloadManagerForBrowser(browser()), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_IGNORE);
-  auto dangerous_observer =
-      std::make_unique<content::DownloadTestObserverTerminal>(
-          DownloadManagerForBrowser(browser()), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_QUIT);
-  base::Time start(base::Time::Now());
-  HistoryObserver observer(browser()->GetProfile());
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), download_url));
-
-  // Validate the download and wait for it to finish.
-  std::vector<raw_ptr<DownloadItem, VectorExperimental>> downloads;
-  dangerous_observer->WaitForFinished();
-  DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
-  ASSERT_EQ(1u, downloads.size());
-  downloads[0]->ValidateDangerousDownload();
-  completion_observer->WaitForFinished();
-  EXPECT_EQ(1u, completion_observer->NumDangerousDownloadsSeen());
-
-  // Get history details and confirm it's what you expect.
-  observer.WaitForStored();
-  std::vector<history::DownloadRow> downloads_in_database =
-      DownloadsHistoryDataCollector(browser()->GetProfile())
-          .WaitForDownloadInfo();
-  ASSERT_EQ(1u, downloads_in_database.size());
-  history::DownloadRow& row1(downloads_in_database[0]);
-  base::FilePath file(FILE_PATH_LITERAL("downloads/dangerous/dangerous.swf"));
-  EXPECT_EQ(DestinationFile(browser(), file), row1.target_path);
-  EXPECT_EQ(DestinationFile(browser(), file), row1.current_path);
-  EXPECT_EQ(history::DownloadDangerType::USER_VALIDATED, row1.danger_type);
-  EXPECT_LE(start, row1.start_time);
-  EXPECT_EQ(history::DownloadState::COMPLETE, row1.state);
-  EXPECT_FALSE(row1.opened);
-  // Not checking file size--not relevant to the point of the test, and
-  // the file size is actually different on Windows and other platforms,
-  // because for source control simplicity it's actually a text file, and
-  // there are CRLF transformations for those files.
 }
 
 // Test for crbug.com/40915332. This tests that chrome:// urls are still
@@ -1861,8 +1616,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, AnchorDownloadTag) {
 
 // Test that navigating to a user script URL will result in a download.
 // TODO(crbug.com/380333248): Re-enable this test
-#if BUILDFLAG(IS_LINUX) || \
-    (BUILDFLAG(IS_CHROMEOS) && defined(ADDRESS_SANITIZER))
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_UserScriptDownload DISABLED_UserScriptDownload
 #else
 #define MAYBE_UserScriptDownload UserScriptDownload
@@ -1918,38 +1672,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DISABLED_AutoOpenByUser) {
   CheckDownload(browser(), file, file);
 }
 
-// Download an extension. Expect a dangerous download warning.
-// Deny the download.
-IN_PROC_BROWSER_TEST_F(DownloadTest, CrxDenyInstall) {
-  std::unique_ptr<base::AutoReset<bool>> allow_offstore_install =
-      download_crx_util::OverrideOffstoreInstallAllowedForTesting(true);
-
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL extension_url =
-      embedded_test_server()->GetURL("/" + std::string(kGoodCrxPath));
-
-  std::unique_ptr<content::DownloadTestObserver> observer(
-      DangerousDownloadWaiter(
-          browser(), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_DENY));
-
-  NavigateParams params(browser(), extension_url, ui::PAGE_TRANSITION_TYPED);
-  params.user_gesture = false;
-  ui_test_utils::NavigateToURL(&params);
-
-  observer->WaitForFinished();
-  EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::CANCELLED));
-  EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
-  EXPECT_TRUE(VerifyNoDownloads());
-
-  // Check that the CRX is not installed.
-  extensions::ExtensionRegistry* extension_registry =
-      extensions::ExtensionRegistry::Get(browser()->GetProfile());
-  ASSERT_FALSE(extension_registry->enabled_extensions().Contains(kGoodCrxId));
-}
-
-// Download an extension.  Expect a dangerous download warning.
+// Download an extension.
 // Allow the download, deny the install.
 IN_PROC_BROWSER_TEST_F(DownloadTest, CrxInstallDenysPermissions) {
   std::unique_ptr<base::AutoReset<bool>> allow_offstore_install =
@@ -1973,7 +1696,6 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, CrxInstallDenysPermissions) {
   observer->WaitForFinished();
   EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::COMPLETE));
   CheckDownloadStates(1, DownloadItem::COMPLETE);
-  EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
 
   content::DownloadManager::DownloadVector downloads;
   DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
@@ -1988,7 +1710,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, CrxInstallDenysPermissions) {
   ASSERT_FALSE(extension_registry->enabled_extensions().Contains(kGoodCrxId));
 }
 
-// Download an extension.  Expect a dangerous download warning.
+// Download an extension.
 // Allow the download, and the install.
 IN_PROC_BROWSER_TEST_F(DownloadTest, CrxInstallAcceptPermissions) {
   // TODO(https://crbug.com/40804030): Remove this when updated to use MV3.
@@ -2017,7 +1739,6 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, CrxInstallAcceptPermissions) {
   observer->WaitForFinished();
   EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::COMPLETE));
   CheckDownloadStates(1, DownloadItem::COMPLETE);
-  EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
 
   // Download shelf should close from auto-open.
   content::DownloadManager::DownloadVector downloads;
@@ -2085,7 +1806,6 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, CrxLargeTheme) {
   observer->WaitForFinished();
   EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::COMPLETE));
   CheckDownloadStates(1, DownloadItem::COMPLETE);
-  EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
 
   // Download shelf should close from auto-open.
   content::DownloadManager::DownloadVector downloads;
@@ -2806,8 +2526,7 @@ IN_PROC_BROWSER_TEST_P(PdfDownloadTestSplitCacheEnabled,
 // recent browser window for that profile. This test is in the PDF download test
 // suite because this behavior requires that the file type is both downloadable
 // and openable by the browser, and PDFs fit the bill.
-#if (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)) && \
-    BUILDFLAG(ENABLE_PDF)
+#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)) && BUILDFLAG(ENABLE_PDF)
 IN_PROC_BROWSER_TEST_P(PdfDownloadTestSplitCacheEnabled,
                        OpenDownloadInMostRecentBrowser) {
   https_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
@@ -2962,12 +2681,8 @@ IN_PROC_BROWSER_TEST_F(DownloadTestWithHistogramTester,
   ResetURLLoaderInterceptor();
 }
 
-// Times out often on debug ChromeOS because test is slow.
-#if BUILDFLAG(IS_CHROMEOS) && (!defined(NDEBUG) || defined(MEMORY_SANITIZER))
-#define MAYBE_SaveLargeImage DISABLED_SaveLargeImage
-#elif BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
-// Flaking on Windows, macOS, Linux, ChromeOS. https://crbug.com/40727061
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// Flaking on Windows, macOS, Linux. https://crbug.com/40727061
 #define MAYBE_SaveLargeImage DISABLED_SaveLargeImage
 #else
 #define MAYBE_SaveLargeImage SaveLargeImage
@@ -3366,35 +3081,6 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadErrorReadonlyFolder) {
        download::DOWNLOAD_INTERRUPT_REASON_NONE, true, true}};
 
   DownloadFilesToReadonlyFolder(download_info);
-}
-
-// Test that we show a dangerous downloads warning for a dangerous file
-// downloaded through a blob: URL.
-IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadDangerousBlobData) {
-  safe_browsing::FileTypePoliciesTestOverlay scoped_dangerous =
-      safe_browsing::ScopedMarkAllFilesDangerousForTesting();
-
-  // If SafeBrowsing is enabled, certain file types (.exe, .cab,
-  // .msi) will be handled by the DownloadProtectionService. However, if the URL
-  // is non-standard (e.g. blob:) then those files won't be handled by the
-  // DPS. We should be showing the dangerous download warning for any file
-  // considered dangerous and isn't handled by the DPS.
-  std::string path("downloads/download-dangerous-blob.html?filename=foo.evil");
-
-  // Need to use http urls because the blob js doesn't work on file urls for
-  // security reasons.
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url = embedded_test_server()->GetURL("/" + path);
-
-  content::DownloadTestObserver* observer(DangerousDownloadWaiter(
-      browser(), 1,
-      content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_ACCEPT));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  observer->WaitForFinished();
-
-  EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::COMPLETE));
-  EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
 }
 
 IN_PROC_BROWSER_TEST_F(DownloadTest, OverrideLocalFileUrlAsNotDangerous) {
@@ -4042,12 +3728,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadTest_Renaming) {
 }
 
 // Test that the entire download pipeline handles unicode correctly.
-// Disabled on Windows due to flaky timeouts: crbug.com/41150886
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_DownloadTest_CrazyFilenames DISABLED_DownloadTest_CrazyFilenames
-#else
 #define MAYBE_DownloadTest_CrazyFilenames DownloadTest_CrazyFilenames
-#endif
 IN_PROC_BROWSER_TEST_F(DownloadTest, MAYBE_DownloadTest_CrazyFilenames) {
   constexpr static const auto kCrazyFilenames = std::to_array<const wchar_t*>({
       L"a_file_name.zip",
@@ -4085,9 +3766,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, MAYBE_DownloadTest_CrazyFilenames) {
     const wchar_t* const crazy_w = kCrazyFilenames[index];
     ASSERT_TRUE(base::WideToUTF8(crazy_w, wcslen(crazy_w), &crazy8));
     base::FilePath file_path(origin_directory.Append(
-#if BUILDFLAG(IS_WIN)
-        crazy_w
-#elif BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(IS_POSIX)
         crazy8
 #endif
         ));
@@ -4839,274 +4518,6 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, ContextMenuSaveImageWithAcceptHeader) {
   CheckDownloadStates(1, DownloadItem::COMPLETE);
 }
 
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-
-namespace {
-
-// This is a custom DownloadTestObserver for
-// DangerousFileWithSBDisabledBeforeCompletion test that disables the
-// SafeBrowsing service when a single download is IN_PROGRESS and has a target
-// path assigned.  DownloadItemImpl is expected to call MaybeCompleteDownload
-// soon afterwards and we want to disable the service before then.
-class DisableSafeBrowsingOnInProgressDownload
-    : public content::DownloadTestObserver {
- public:
-  explicit DisableSafeBrowsingOnInProgressDownload(
-      BrowserWindowInterface* browser)
-      : DownloadTestObserver(DownloadManagerForBrowser(browser),
-                             1,
-                             ON_DANGEROUS_DOWNLOAD_QUIT),
-        browser_(browser),
-        final_state_seen_(false) {
-    Init();
-  }
-  ~DisableSafeBrowsingOnInProgressDownload() override = default;
-
-  bool IsDownloadInFinalState(DownloadItem* download) override {
-    if (download->GetState() != DownloadItem::IN_PROGRESS ||
-        download->GetTargetFilePath().empty())
-      return false;
-
-    if (final_state_seen_)
-      return true;
-
-    final_state_seen_ = true;
-    browser_->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                   false);
-    EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT,
-              download->GetDangerType());
-    EXPECT_FALSE(download->IsDangerous());
-    EXPECT_NE(safe_browsing::DownloadFileType::NOT_DANGEROUS,
-              DownloadItemModel(download).GetDangerLevel());
-    return true;
-  }
-
- private:
-  raw_ptr<BrowserWindowInterface> browser_;
-  bool final_state_seen_;
-};
-
-}  // namespace
-
-IN_PROC_BROWSER_TEST_F(DownloadTest,
-                       DangerousFileWithSBDisabledBeforeCompletion) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                  true);
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL download_url =
-      embedded_test_server()->GetURL(DownloadTestBase::kDangerousMockFilePath);
-
-  std::unique_ptr<content::DownloadTestObserver> dangerous_observer(
-      DangerousDownloadWaiter(
-          browser(), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_QUIT));
-  std::unique_ptr<content::DownloadTestObserver> in_progress_observer(
-      new DisableSafeBrowsingOnInProgressDownload(browser()));
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), download_url, WindowOpenDisposition::NEW_BACKGROUND_TAB,
-      ui_test_utils::BROWSER_TEST_NO_WAIT);
-  in_progress_observer->WaitForFinished();
-
-  // SafeBrowsing should have been disabled by our observer.
-  ASSERT_FALSE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kSafeBrowsingEnabled));
-
-  std::vector<raw_ptr<DownloadItem, VectorExperimental>> downloads;
-  DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
-  ASSERT_EQ(1u, downloads.size());
-  DownloadItem* download = downloads[0];
-
-  dangerous_observer->WaitForFinished();
-
-  EXPECT_TRUE(download->IsDangerous());
-  EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
-            download->GetDangerType());
-  download->Cancel(true);
-}
-
-IN_PROC_BROWSER_TEST_F(DownloadTest, DangerousFileWithSBDisabledBeforeStart) {
-  // Disable SafeBrowsing
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                  false);
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL download_url =
-      embedded_test_server()->GetURL(DownloadTestBase::kDangerousMockFilePath);
-
-  std::unique_ptr<content::DownloadTestObserver> dangerous_observer(
-      DangerousDownloadWaiter(
-          browser(), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_QUIT));
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), download_url, WindowOpenDisposition::NEW_BACKGROUND_TAB,
-      ui_test_utils::BROWSER_TEST_NO_WAIT);
-  dangerous_observer->WaitForFinished();
-
-  std::vector<raw_ptr<DownloadItem, VectorExperimental>> downloads;
-  DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
-  ASSERT_EQ(1u, downloads.size());
-
-  DownloadItem* download = downloads[0];
-  EXPECT_TRUE(download->IsDangerous());
-  EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
-            download->GetDangerType());
-
-  download->Cancel(true);
-}
-
-IN_PROC_BROWSER_TEST_F(DownloadTest, SafeSupportedFile) {
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL download_url =
-      embedded_test_server()->GetURL("/downloads/a_zip_file.zip");
-
-  DownloadAndWait(browser(), download_url);
-
-  std::vector<raw_ptr<DownloadItem, VectorExperimental>> downloads;
-  DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
-  ASSERT_EQ(1u, downloads.size());
-
-  DownloadItem* download = downloads[0];
-  EXPECT_FALSE(download->IsDangerous());
-  EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
-            download->GetDangerType());
-
-  download->Cancel(true);
-}
-
-IN_PROC_BROWSER_TEST_F(DownloadTestWithFakeSafeBrowsing,
-                       SendUncommonDownloadReportIfUserProceed) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                  true);
-  // Make a dangerous file.
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL download_url =
-      embedded_test_server()->GetURL(DownloadTestBase::kDangerousMockFilePath);
-
-  std::unique_ptr<content::DownloadTestObserver> dangerous_observer(
-      DangerousDownloadWaiter(
-          browser(), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_QUIT));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), download_url));
-  dangerous_observer->WaitForFinished();
-
-  std::vector<raw_ptr<DownloadItem, VectorExperimental>> downloads;
-  DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
-  ASSERT_EQ(1u, downloads.size());
-  DownloadItem* download = downloads[0];
-  DownloadItemModel model(download);
-  DownloadCommands(model.GetWeakPtr()).ExecuteCommand(DownloadCommands::KEEP);
-
-  safe_browsing::ClientSafeBrowsingReportRequest actual_report;
-  actual_report.ParseFromString(
-      test_safe_browsing_factory_->fake_safe_browsing_service()
-          ->serialized_download_report());
-  EXPECT_EQ(safe_browsing::ClientSafeBrowsingReportRequest::
-                DANGEROUS_DOWNLOAD_WARNING,
-            actual_report.type());
-  EXPECT_EQ(safe_browsing::ClientDownloadResponse::UNCOMMON,
-            actual_report.download_verdict());
-  EXPECT_EQ(download_url.spec(), actual_report.url());
-  EXPECT_TRUE(actual_report.did_proceed());
-
-  download->Cancel(true);
-}
-
-IN_PROC_BROWSER_TEST_F(DownloadTestWithFakeSafeBrowsing,
-                       SendDownloadReportIfUserProceedsDeepScanning) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                  true);
-  // Make a dangerous file.
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL download_url =
-      embedded_test_server()->GetURL(DownloadTestBase::kDangerousMockFilePath);
-  auto* download_protection_service =
-      static_cast<FakeDownloadProtectionService*>(
-          g_browser_process->safe_browsing_service()
-              ->download_protection_service());
-  download_protection_service->SetFakeResponse(
-      safe_browsing::DownloadCheckResult::PROMPT_FOR_SCANNING,
-      safe_browsing::ClientDownloadResponse::UNCOMMON);
-  std::unique_ptr<content::DownloadTestObserver> dangerous_observer(
-      DangerousDownloadWaiter(
-          browser(), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_QUIT));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), download_url));
-  dangerous_observer->WaitForFinished();
-
-  std::vector<raw_ptr<DownloadItem, VectorExperimental>> downloads;
-  DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
-  ASSERT_EQ(1u, downloads.size());
-  DownloadItem* download = downloads[0];
-  DownloadItemModel model(download);
-  DownloadCommands(model.GetWeakPtr())
-      .ExecuteCommand(DownloadCommands::BYPASS_DEEP_SCANNING);
-
-  safe_browsing::ClientSafeBrowsingReportRequest actual_report;
-  actual_report.ParseFromString(
-      test_safe_browsing_factory_->fake_safe_browsing_service()
-          ->serialized_download_report());
-  EXPECT_EQ(safe_browsing::ClientSafeBrowsingReportRequest::
-                DANGEROUS_DOWNLOAD_WARNING,
-            actual_report.type());
-  EXPECT_EQ(safe_browsing::ClientDownloadResponse::UNCOMMON,
-            actual_report.download_verdict());
-  EXPECT_EQ(download_url.spec(), actual_report.url());
-  EXPECT_TRUE(actual_report.did_proceed());
-
-  // Trying to quit when the download hasn't completed will show a "Continue
-  // downloading?" prompt, and the test will timeout trying to quit. Instead
-  // wait for the download to complete before quitting.
-  std::unique_ptr<content::DownloadTestObserver> completed_observer(
-      CreateWaiter(browser(), 1));
-  completed_observer->WaitForFinished();
-}
-
-IN_PROC_BROWSER_TEST_F(DownloadTestWithFakeSafeBrowsing,
-                       SendUncommonDownloadReportIfUserDiscard) {
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
-                                                  true);
-  // Make a dangerous file.
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL download_url =
-      embedded_test_server()->GetURL(DownloadTestBase::kDangerousMockFilePath);
-  std::unique_ptr<content::DownloadTestObserver> dangerous_observer(
-      DangerousDownloadWaiter(
-          browser(), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_QUIT));
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), download_url));
-  dangerous_observer->WaitForFinished();
-
-  std::vector<raw_ptr<DownloadItem, VectorExperimental>> downloads;
-  DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
-  ASSERT_EQ(1u, downloads.size());
-  DownloadItem* download = downloads[0];
-  DownloadItemModel model(download);
-  DownloadCommands(model.GetWeakPtr())
-      .ExecuteCommand(DownloadCommands::DISCARD);
-
-  safe_browsing::ClientSafeBrowsingReportRequest actual_report;
-  actual_report.ParseFromString(
-      test_safe_browsing_factory_->fake_safe_browsing_service()
-          ->serialized_download_report());
-  EXPECT_EQ(safe_browsing::ClientSafeBrowsingReportRequest::
-                DANGEROUS_DOWNLOAD_WARNING,
-            actual_report.type());
-  EXPECT_EQ(safe_browsing::ClientDownloadResponse::UNCOMMON,
-            actual_report.download_verdict());
-  EXPECT_EQ(download_url.spec(), actual_report.url());
-  EXPECT_FALSE(actual_report.did_proceed());
-}
-
-#endif  // SAFE_BROWSING_DOWNLOAD_PROTECTION
-
-// The rest of these tests rely on the download surface, which ChromeOS doesn't
-// use (crbug.com/40224714 is tracking Download Bubble on ChromeOS).
-#if !BUILDFLAG(IS_CHROMEOS)
 // Test that the download surface is shown by starting a download.
 //
 // TODO(crbug.com/40266279): This test is flaky. Perhaps because it depends on
@@ -5309,91 +4720,4 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DISABLED_AutoOpenClosesSurface) {
   // Download surface should close.
   EXPECT_FALSE(
       IsDownloadDetailedUiVisible(BrowserWindow::FromBrowser(browser())));
-}
-
-IN_PROC_BROWSER_TEST_F(DownloadTest, CrxDenyInstallClosesSurface) {
-  std::unique_ptr<base::AutoReset<bool>> allow_offstore_install =
-      download_crx_util::OverrideOffstoreInstallAllowedForTesting(true);
-
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL extension_url =
-      embedded_test_server()->GetURL("/" + std::string(kGoodCrxPath));
-
-  std::unique_ptr<content::DownloadTestObserver> observer(
-      DangerousDownloadWaiter(
-          browser(), 1,
-          content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_DENY));
-  NavigateParams params(browser(), extension_url, ui::PAGE_TRANSITION_TYPED);
-  params.user_gesture = false;
-  ui_test_utils::NavigateToURL(&params);
-
-  observer->WaitForFinished();
-
-  // Download surface should close.
-  EXPECT_FALSE(
-      IsDownloadDetailedUiVisible(BrowserWindow::FromBrowser(browser())));
-}
-
-// Test that the download UI surface only shows on the appropriate window for a
-// web app.
-IN_PROC_BROWSER_TEST_F(DownloadTest, WebAppDownloadOnlyShowsUiInWebAppWindow) {
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url = embedded_test_server()->GetURL("/downloads/a_zip_file.zip");
-
-  // Load an app.
-  webapps::AppId app_id = web_app::test::InstallDummyWebApp(
-      browser()->GetProfile(), "testapp", embedded_test_server()->GetURL("/"));
-  BrowserWindowInterface* app_browser =
-      web_app::LaunchWebAppBrowserAndWait(browser()->GetProfile(), app_id);
-
-  DownloadAndWait(app_browser, url);
-
-  EXPECT_FALSE(IsDownloadUiVisible(BrowserWindow::FromBrowser(browser())));
-  EXPECT_TRUE(IsDownloadUiVisible(BrowserWindow::FromBrowser(app_browser)));
-}
-
-// Test that the download UI surface only does not show in a web app window
-// for a regular Chrome window's downloads, even if it is the same domain.
-IN_PROC_BROWSER_TEST_F(DownloadTest,
-                       RegularBrowserDownloadDoesNotShowInWebAppWindow) {
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url = embedded_test_server()->GetURL("/downloads/a_zip_file.zip");
-
-  // Load an app.
-  webapps::AppId app_id = web_app::test::InstallDummyWebApp(
-      browser()->GetProfile(), "testapp", embedded_test_server()->GetURL("/"));
-  BrowserWindowInterface* app_browser =
-      web_app::LaunchWebAppBrowserAndWait(browser()->GetProfile(), app_id);
-
-  DownloadAndWait(browser(), url);
-
-  EXPECT_TRUE(IsDownloadUiVisible(BrowserWindow::FromBrowser(browser())));
-  EXPECT_FALSE(IsDownloadUiVisible(BrowserWindow::FromBrowser(app_browser)));
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-// Test that web app info is properly attached to the download.
-IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadFromWebApp) {
-  embedded_test_server()->ServeFilesFromDirectory(GetTestDataDirectory());
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url = embedded_test_server()->GetURL("/downloads/a_zip_file.zip");
-
-  // Load an app.
-  webapps::AppId app_id = web_app::test::InstallDummyWebApp(
-      browser()->GetProfile(), "testapp", embedded_test_server()->GetURL("/"));
-  BrowserWindowInterface* app_browser =
-      web_app::LaunchWebAppBrowserAndWait(browser()->GetProfile(), app_id);
-
-  DownloadAndWait(app_browser, url);
-
-  DownloadManager* manager = DownloadManagerForBrowser(app_browser);
-  std::vector<raw_ptr<DownloadItem, VectorExperimental>> all_downloads;
-  manager->GetAllDownloads(&all_downloads);
-  ASSERT_EQ(all_downloads.size(), 1u);
-  auto* web_app_data = DownloadItemWebAppData::Get(all_downloads[0]);
-  EXPECT_NE(web_app_data, nullptr);
-  EXPECT_EQ(web_app_data->id(), app_id);
 }

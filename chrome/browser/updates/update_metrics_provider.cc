@@ -32,7 +32,6 @@ PendingUpdateState GetPendingUpdateState() {
           KeepAliveOrigin::NOTIFICATION,
           KeepAliveOrigin::PENDING_NOTIFICATION_CLICK_EVENT,
           KeepAliveOrigin::PENDING_NOTIFICATION_CLOSE_EVENT,
-          KeepAliveOrigin::IN_FLIGHT_PUSH_MESSAGE,
       })) {
     return PendingUpdateState::kBackgrounded;
   }
@@ -81,9 +80,6 @@ PageBlockingUpdate GetPageBlockingUpdate() {
   }
   if (url.IsAboutBlank()) {
     return PageBlockingUpdate::kAboutBlank;
-  }
-  if (url == GURL(chrome::kChromeUIWhatsNewURL)) {
-    return PageBlockingUpdate::kWhatsNew;
   }
   if (url.SchemeIs(content::kChromeUIScheme)) {
     return PageBlockingUpdate::kChromeScheme;

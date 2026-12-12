@@ -45,8 +45,6 @@ gclient_gn_args = [
   'checkout_clang_coverage_tools',
   'checkout_copybara',
   'checkout_fuchsia',
-  'checkout_glic_e2e_tests',
-  'checkout_ios_webkit',
   'checkout_mutter',
   'checkout_openxr',
   'checkout_src_internal',
@@ -107,12 +105,6 @@ vars = {
   # restricted to Googlers only.
   'checkout_chromium_autofill_test_dependencies': False,
 
-  # By default, do not check out Chromium password manager captured sites test
-  # dependencies. These dependencies include very large numbers of very
-  # large web capture files. Captured sites test dependencies are also
-  # restricted to Googlers only.
-  'checkout_chromium_password_manager_test_dependencies': False,
-
   # Checkout fuzz archive. Should not need in builders.
   'checkout_clusterfuzz_data': False,
 
@@ -140,10 +132,6 @@ vars = {
   # Checkout legacy src_internal. This variable is ignored if
   # checkout_src_internal is set as false.
   'checkout_legacy_src_internal': True,
-
-
-  # Checkout test code and archives for glic E2E tests.
-  'checkout_glic_e2e_tests': False,
 
   # For super-internal deps. Set by the official builders.
   'checkout_google_internal': False,
@@ -197,11 +185,6 @@ vars = {
   # By default bot checkouts the WPR archive files only when this
   # flag is set True.
   'checkout_wpr_archives': False,
-
-  # By default, do not check out WebKit for iOS, as it is not needed unless
-  # running against ToT WebKit rather than system WebKit. This can be overridden
-  # e.g. with custom_vars.
-  'checkout_ios_webkit': False,
 
   # Fetches only the SDK boot images that match at least one of the
   # entries in a comma-separated list.
@@ -305,13 +288,6 @@ vars = {
   'reclient_package': 'infra/rbe/client/',
   # reclient CIPD package version
   'reclient_version': 're_client_version:0.185.0.db415f21-gomaip',
-
-  # screen-ai CIPD packages
-  'screen_ai_linux': 'version:153.01',
-  'screen_ai_macos_amd64': 'version:153.01',
-  'screen_ai_macos_arm64': 'version:153.01',
-  'screen_ai_windows_amd64': 'version:153.01',
-  'screen_ai_windows_386': 'version:153.01',
 
   # download libaom test data
   'download_libaom_testdata': False,
@@ -450,10 +426,6 @@ vars = {
   # the commit queue can handle CLs rolling ink
   # and whatever else without interference from each other.
   'ink_revision': 'a4349e28c716c7baf0aba80d7602476ff9e65662',
-  # Three lines of non-changing comments so that
-  # the commit queue can handle CLs rolling ios_webkit
-  # and whatever else without interference from each other.
-  'ios_webkit_revision': 'f8c0fe750d94b7db23d193c0b1f31858c2537620',
   # Three lines of non-changing comments so that
   # the commit queue can handle CLs rolling libexpat
   # and whatever else without interference from each other.
@@ -1269,63 +1241,6 @@ deps = {
       'dep_type': 'cipd',
   },
 
-  'src/android_webview/tools/cts_archive/cipd': {
-      'packages': [
-          {
-              'package': 'chromium/android_webview/tools/cts_archive',
-              'version': 'oW6-jyOPGwPJeLlaldYwrxZoYqzXpjO1OZUdyF3Qq7sC',
-          },
-      ],
-      # TODO: crbug.com/487671154 - add back non_git_source condtion once we can
-      # find a way to make individual files in the package smaller.
-      'condition': 'checkout_android',
-      'dep_type': 'cipd',
-  },
-
-  'src/chrome/android/orderfiles/arm': {
-      'packages': [
-          {
-              'package': 'chromium/chrome/android/orderfiles/arm',
-              'version_file': 'chrome/build/android-arm.orderfile.txt',
-          },
-      ],
-      'condition': 'checkout_android and non_git_source',
-      'dep_type': 'cipd',
-  },
-
-  'src/chrome/android/orderfiles/arm64': {
-      'packages': [
-          {
-              'package': 'chromium/chrome/android/orderfiles/arm64',
-              'version_file': 'chrome/build/android-arm64.orderfile.txt',
-          },
-      ],
-      'condition': 'checkout_android and non_git_source',
-      'dep_type': 'cipd',
-  },
-
-  'src/android_webview/tools/orderfiles/arm': {
-      'packages': [
-          {
-              'package': 'chromium/android_webview/tools/orderfiles/arm',
-              'version_file': 'android_webview/tools/android-webview-arm.orderfile.txt',
-          },
-      ],
-      'condition': 'checkout_android and non_git_source',
-      'dep_type': 'cipd',
-  },
-
-  'src/android_webview/tools/orderfiles/arm64': {
-      'packages': [
-          {
-              'package': 'chromium/android_webview/tools/orderfiles/arm64',
-              'version_file': 'android_webview/tools/android-webview-arm64.orderfile.txt',
-          },
-      ],
-      'condition': 'checkout_android and non_git_source',
-      'dep_type': 'cipd',
-  },
-
   'src/chrome/browser/resources/preinstalled_web_apps/internal': {
     'url': Var('chrome_git') + '/chrome/components/default_apps.git' + '@' + 'fbc0f36186884f936537d5f74758550dd772b980',
     'condition': 'checkout_src_internal',
@@ -1640,69 +1555,9 @@ deps = {
       ],
   },
 
-  'src/third_party/enterprise_companion/chromium_linux64/cipd': {
-      'dep_type': 'cipd',
-      'condition': 'checkout_linux and non_git_source',
-      'packages': [
-        {
-          'package': 'chromium/third_party/enterprise_companion/chromium_linux64',
-          'version': 'iBA985X_CB5TYlFdZuA4b0lcgjBMpCa3yezk1HgdGzsC',
-        },
-      ],
-  },
-
-  'src/third_party/enterprise_companion/chromium_mac_amd64/cipd': {
-      'dep_type': 'cipd',
-      'condition': 'checkout_mac',
-      'packages': [
-        {
-          'package': 'chromium/third_party/enterprise_companion/chromium_mac_amd64',
-          'version': 'mRJvFMqqvnJNOn5x_vFt8Q_dK1uomIbCXpN5ZaEICP8C',
-        },
-      ],
-  },
-
-  'src/third_party/enterprise_companion/chromium_mac_arm64/cipd': {
-      'dep_type': 'cipd',
-      'condition': 'checkout_mac',
-      'packages': [
-        {
-          'package': 'chromium/third_party/enterprise_companion/chromium_mac_arm64',
-          'version': 'y4ibj8ZUZ5aeP3z4TdXDGFXXu6dMKUEn8juMfAa4GU4C',
-        },
-      ],
-  },
-
-  'src/third_party/enterprise_companion/chromium_win_x86/cipd': {
-      'dep_type': 'cipd',
-      'condition': 'checkout_win',
-      'packages': [
-        {
-          'package': 'chromium/third_party/enterprise_companion/chromium_win_x86',
-          'version': 'jYfrK-P_BYVJ7KJJ5eq1DgxO3UfmMHzM6GurxDEShDgC',
-        },
-      ],
-  },
-
-  'src/third_party/enterprise_companion/chromium_win_x86_64/cipd': {
-      'dep_type': 'cipd',
-      'condition': 'checkout_win',
-      'packages': [
-        {
-          'package': 'chromium/third_party/enterprise_companion/chromium_win_x86_64',
-          'version': 'mnRHkZxdTFxVbv476c09JVUSFZeH5Ud1FPQR7InltZ8C',
-        },
-      ],
-  },
-
   'src/chrome/test/data/autofill/captured_sites/artifacts': {
     'url': Var('chrome_git') + '/chrome/test/captured_sites/autofill.git' + '@' + '27a2afc9520a5a1ee6298ee116ae6ed51364cf1c',
     'condition': 'checkout_chromium_autofill_test_dependencies',
-  },
-
-  'src/chrome/test/data/password/captured_sites/artifacts': {
-    'url': Var('chrome_git') + '/chrome/test/captured_sites/password.git' + '@' + 'a252d7722f577b62c6244648b4031baffa876f17',
-    'condition': 'checkout_chromium_password_manager_test_dependencies',
   },
 
   'src/chrome/test/data/perf/canvas_bench':
@@ -1710,17 +1565,6 @@ deps = {
 
   'src/chrome/test/data/perf/frame_rate/content':
     Var('chromium_git') + '/chromium/frame_rate/content.git' + '@' + 'c10272c88463efeef6bb19c9ec07c42bc8fe22b9',
-
-  'src/chrome/test/data/safe_browsing/dmg': {
-    'packages': [
-      {
-        'package': 'chromium/chrome/test/data/safe_browsing/dmg',
-        'version': '03TLfNQgc59nHmyWtYWJfFaUrEW8QDJJzXwm-672m-QC',
-      },
-    ],
-    'condition': 'checkout_mac',
-    'dep_type': 'cipd',
-  },
 
   'src/components/variations/test_data/cipd': {
     'packages': [
@@ -1740,36 +1584,6 @@ deps = {
     'url': Var('chrome_git') + '/clank/internal/apps.git' + '@' +
     '2e8e3054ca1a7392021631746ed6d87ac10b6a5b',
     'condition': 'checkout_android and checkout_src_internal',
-  },
-
-  'src/docs/website': {
-    'url': Var('chromium_git') + '/website.git' + '@' + 'ebebad7d52ad3d28f5a21a75561e9bc2b496e472',
-  },
-
-  'src/ios/third_party/earl_grey2/src': {
-      'url': Var('chromium_git') + '/external/github.com/google/EarlGrey.git' + '@' + 'f62e250172a3296e9ebe7efa4d0447ce447f94e5',
-      'condition': 'checkout_ios',
-  },
-
-  'src/ios/third_party/edo/src': {
-      'url': Var('chromium_git') + '/external/github.com/google/eDistantObject.git' + '@' + '2bbd17fe3acacc199efd2c758b1b8044acd9ee05',
-      'condition': 'checkout_ios',
-  },
-
-  'src/ios/third_party/gtx/src': {
-      'url': Var('chromium_git') + '/external/github.com/google/GTXiLib.git' + '@' + '0e6d6628c5b4d733dfc8f605ab576dcbb72aeeb9',
-      'condition': 'checkout_ios',
-  },
-
-  'src/ios/third_party/lottie/src': {
-      'url': Var('chromium_git') + '/external/github.com/airbnb/lottie-ios.git' + '@' + '4a4367659c0b8576d4a106669ff2ba129026085f',
-      'condition': 'checkout_ios',
-  },
-
-  'src/ios/third_party/webkit/src': {
-      'url': Var('chromium_git') + '/external/github.com/WebKit/webkit.git' +
-             '@' + Var('ios_webkit_revision'),
-      'condition': 'checkout_ios and checkout_ios_webkit'
   },
 
   'src/media/cdm/api':
@@ -2598,18 +2412,10 @@ deps = {
     Var('chromium_git') + '/external/github.com/libexpat/libexpat.git' + '@' + Var('libexpat_revision'),
 
   # The library for IPP protocol (Chrome OS).
-  'src/third_party/libipp/libipp': {
-      'url': Var('chromium_git') + '/chromiumos/platform2/libipp.git' + '@' + '4be5f77f672a3a9f1bbf3c935fb0ea8b3f86ce61',
-      'condition': 'checkout_linux',
-  },
 
   'src/third_party/libjpeg_turbo':
     Var('chromium_git') + '/chromium/deps/libjpeg_turbo.git' + '@' + '640f254ad0fa03f6b1f29f89b7dd9366f2f6e533',
 
-  'src/third_party/liblouis/src': {
-      'url': Var('chromium_git') + '/external/liblouis-github.git' + '@' + '9700847afb92cb35969bdfcbbfbbb74b9c7b3376',
-      'condition': 'checkout_linux',
-  },
 
   'src/third_party/libphonenumber/src':
     Var('chromium_git') + '/external/libphonenumber.git' + '@' + '17c9061a3af14f2e10907d73df92601b27785713',
@@ -2760,9 +2566,6 @@ deps = {
 
   'src/third_party/openh264/src':
     Var('chromium_git') + '/external/github.com/cisco/openh264' + '@' + 'fca40fc19f5fb854609d297ae4bde71df72787c9',
-
-  'src/third_party/openscreen/src':
-    Var('chromium_git') + '/openscreen' + '@' + '11e4e00008df90ce2914335869fbfbd572d24c77',
 
   'src/third_party/openxr/src': {
     'url': Var('chromium_git') + '/external/github.com/KhronosGroup/OpenXR-SDK' + '@' + '75c53b6e853dc12c7b3c771edc9c9c841b15faaa',
@@ -3334,104 +3137,14 @@ deps = {
       'dep_type': 'cipd',
   },
 
-  'src/ash/ambient/resources': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/assistant/ambient',
-        'version': 'version:feel_the_breeze_with_frame_rate_markers',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
-  'src/ash/webui/eche_app_ui/resources/prod': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/apps/eche_app/app',
-        'version': 'l3lxv3u6Ygb9O_8_rfz7yuJwBZ64trjGFMzyXIuNl6sC',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
-  'src/ash/webui/boca_receiver_app_ui/resources/prod': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/apps/boca_receiver_app/app',
-        'version': 'LSlJH8lE1InbOjHG-bfZ910T2NqSe19muqdCAOhugQ8C',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
-  'src/ash/webui/boca_ui/resources/prod': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/apps/boca_app/app',
-        'version': 'gmMAJKHISU_vZNdi3A7PEYza4kgn1kgzdXyJ6xcIDzgC',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
-  'src/ash/webui/help_app_ui/resources/prod': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/apps/help_app/app',
-        'version': '1Gds_6BMdRWWurC2EZMnzfbAahONd_JrNdhzrVAXlmkC',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
-  'src/ash/webui/media_app_ui/resources/prod': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/apps/media_app/app',
-        'version': 'K-zW5zv9P8oOPoZD5Z4x2hoYtvJZ1rNkyUOVcvQc-QIC',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
-  'src/ash/webui/personalization_app/resources': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/assistant/time_of_day',
-        'version': 'VLbxe5avqbXTSa8HRjm9NNtD9H2wYovk8GPPxO0kpvQC',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
-  'src/ash/webui/shimless_rma/resources': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/ash/peripherals-and-serviceability/shimless-rma-project-simon-strings',
-        'version': '-uRXiZeA4Yl-Nv-6jP69DyDs5cGroZgGsa1NHnVySQwC',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
-  'src/ash/webui/projector_app/resources/prod': {
-    'packages': [
-      {
-        'package': 'chromeos_internal/apps/projector_app/app',
-        'version': 'q8FQpmtBz21UkOSTcay_5hdXkw62AzdSxqDZxxEQsxcC',
-      },
-    ],
-    'condition': 'checkout_chromeos and checkout_src_internal',
-    'dep_type': 'cipd',
-  },
 
   'src/third_party/android_prebuilts/build_tools': {
       'url': Var('android_git') + '/platform/prebuilts/build-tools.git' + '@' + '3fbcdf38727f967badc13f9537bda0b4392c1f74',
@@ -3689,17 +3402,7 @@ deps = {
   },
 
   # Dependencies from src_internal
-  'src/chromeos/ash/resources/internal': {
-      'url': Var('chrome_git') + '/chrome/chromeos/ash/resources/internal.git' + '@' +
-        'd4509cba32a0981c86a9fd63db3186f32c1042e2',
-      'condition': 'checkout_src_internal and checkout_chromeos',
-  },
 
-  'src/chromeos/assistant/internal': {
-      'url': Var('chrome_git') + '/chrome/assistant.git' + '@' +
-        '1929b1906442b7b8d3fd5fffafe2ffbb9e395f13',
-      'condition': 'checkout_src_internal and checkout_chromeos',
-    },
 
   'src/ui/gl/resources/angle-metal': {
     'packages': [{
@@ -3741,45 +3444,15 @@ deps = {
       'condition': 'checkout_src_internal',
   },
 
-  'src/chrome/browser/actor/resources/internal': {
-      'url': Var('chrome_git') + '/chrome/browser/actor/resources/internal.git' + '@' +
-        'a93269b6f5eaf301ee21a44c7d286cf9d029237c',
-      'condition': 'checkout_src_internal',
-  },
-
   'src/chrome/browser/cpu_performance_internal': {
       'url': Var('chrome_git') + '/chrome/browser/cpu_performance_internal.git' + '@' +
         'dfe1ccf3c2a93128082bb1d955517b4a6489ba62',
       'condition': 'checkout_src_internal',
   },
 
-  'src/chrome/browser/enterprise/connectors/internal': {
-      'url': Var('chrome_git') + '/chrome/browser/enterprise/connectors/internal.git' + '@' +
-        '7fd7c8dd496740724d0024408ae7a96298e34aa2',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/chrome/browser/glic/resources/internal': {
-      'url': Var('chrome_git') + '/chrome/browser/glic/resources/internal.git' + '@' +
-         '95f6df7236aeabbcc0409bf3f7e4c284ca3f2e72',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/chrome/browser/glic/e2e_test/internal': {
-      'url': Var('chrome_git') + '/chrome/browser/glic/test/internal.git' + '@' +
-        '9a2bfdf14b4def0d12e28bca05f6d491c4287b20',
-      'condition': 'checkout_glic_e2e_tests',
-  },
-
   'src/chrome/browser/indigo/resources/internal': {
       'url': Var('chrome_git') + '/chrome/browser/indigo/resources/internal.git' + '@' +
         'e5bb8afda21891a056d1233d457d453c5f2367e0',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/chrome/browser/google/linkdoctor_internal': {
-      'url': Var('chrome_git') + '/chrome/linkdoctor.git' + '@' +
-        'fe28a8f90c5471f20f8fee9ff7f6c6f8b8d02bed', # from svn revision 32577
       'condition': 'checkout_src_internal',
   },
 
@@ -3795,17 +3468,6 @@ deps = {
       'condition': 'checkout_src_internal',
   },
 
-  'src/chrome/browser/nearby_sharing/internal': {
-      'url': Var('chrome_git') + '/chrome/browser/nearby_sharing/internal.git' + '@' +
-        'b54453882b41959777ea55518a7e41ab64560776',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/chrome/browser/payments/internal': {
-      'url': Var('chrome_git') + '/chrome/payments.git' + '@' +
-        '2ee0bfd5990740fccfe223fd6c9fe21bc4846b9a',
-      'condition': 'checkout_src_internal',
-  },
 
   'src/chrome/browser/platform_experience/win': {
       'url': Var('chrome_git') + '/chrome/browser/platform_experience/win.git' + '@' +
@@ -3922,39 +3584,10 @@ deps = {
       'condition': 'checkout_src_internal',
   },
 
-  'src/chrome/test/media_router/internal': {
-      'url': Var('chrome_git') + '/chrome/test/media_router/internal.git' + '@' +
-        '99937b3180700d9fb63eace8c762c7a5977a301f',
-      'condition': 'checkout_src_internal',
-  },
-
   'src/chrome/tools/memory': {
       'url': Var('chrome_git') + '/chrome/tools/memory.git' + '@' +
         '3c9359382236f6d57c91505234a2bc7fd635ba6c',
       'condition': 'checkout_win and checkout_src_internal',
-  },
-
-  'src/chrome/services/speech/internal': {
-      'url': Var('chrome_git') + '/chromeos/speech.git' + '@' + 'de8180ddc1a70f8c7ebb56bf9a1a9c1a9ba89b7d',
-      'condition': 'checkout_chromeos and checkout_src_internal',
-   },
-
-  'src/chrome/updater/internal': {
-    'url': Var('chrome_git') + '/chrome/updater/internal.git' + '@' +
-        '5f1216c3c95eb081c1a24a9e7bf65d0096f1e645',
-    'condition': 'checkout_src_internal',
-  },
-
-  'src/components/accessibility/internal': {
-      'url': Var('chrome_git') + '/chrome-accessibility.git' + '@' +
-        'a16011cd66bd0a7c80a0034cfa6da5fce54327f7',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/components/activity_reporter/internal': {
-    'url': Var('chrome_git') + '/activity_reporter_internal.git' + '@' +
-        '0540703a9db51619739c3de547961dd2227d2f26',
-    'condition': 'checkout_src_internal',
   },
 
   'src/components/autofill/core/browser/geo/chrome_alternative_state_name_maps': {
@@ -3969,32 +3602,9 @@ deps = {
       'condition': 'checkout_src_internal',
   },
 
-  'src/components/crash/core/app/internal': {
-    'url': Var('chrome_git') + '/chrome/components/crash.git' + '@' + '977755983e64eb91813875407050afcc7c1b6683',
-    'condition': 'checkout_src_internal',
-  },
-
   'src/components/internal': {
       'url': Var('chrome_git') + '/chrome/components.git' + '@' +
         '4e8c4db51652c4650b58b0bbfee03741df8f37d2',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/components/metrics/internal': {
-      'url': Var('chrome_git') + '/chrome/components/metrics/internal.git' + '@' +
-        '6c5b0a009ec24624e40e58045cc107d1c47672c6',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/components/ntp_tiles/resources/internal': {
-      'url': Var('chrome_git') + '/chrome/components/ntp_tiles/resources.git' + '@' +
-        '48c257ae331a9c642af38b8f62cb2c789e2a7da6',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/components/optimization_guide/internal': {
-      'url': Var('chrome_git') + '/chrome/components/optimization_guide.git' + '@' +
-        '7c38b77a11e87c58f1cac9f609129766228b0259',
       'condition': 'checkout_src_internal',
   },
 
@@ -4122,61 +3732,6 @@ deps = {
       'url': Var('chrome_git') + '/chrome/tools/clusterfuzz-data.git' + '@' +
         Var('clusterfuzz_data_revision'),
       'condition': 'checkout_clusterfuzz_data and checkout_src_internal',
-  },
-
-  'src/third_party/screen-ai/linux': {
-      'packages': [
-          {
-              'package': 'chromium/third_party/screen-ai/linux',
-              'version': Var('screen_ai_linux'),
-          },
-      ],
-      'condition': 'checkout_linux and non_git_source',
-      'dep_type': 'cipd',
-  },
-
-  'src/third_party/screen-ai/macos_amd64': {
-      'packages': [
-          {
-              'package': 'chromium/third_party/screen-ai/mac-amd64',
-              'version': Var('screen_ai_macos_amd64'),
-          },
-      ],
-      'condition': 'checkout_mac',
-      'dep_type': 'cipd',
-  },
-
-  'src/third_party/screen-ai/macos_arm64': {
-      'packages': [
-          {
-              'package': 'chromium/third_party/screen-ai/mac-arm64',
-              'version': Var('screen_ai_macos_arm64'),
-          },
-      ],
-      'condition': 'checkout_mac',
-      'dep_type': 'cipd',
-  },
-
-  'src/third_party/screen-ai/windows_amd64': {
-      'packages': [
-          {
-              'package': 'chromium/third_party/screen-ai/windows-amd64',
-              'version': Var('screen_ai_windows_amd64'),
-          },
-      ],
-      'condition': 'checkout_win',
-      'dep_type': 'cipd',
-  },
-
-  'src/third_party/screen-ai/windows_386': {
-      'packages': [
-          {
-              'package': 'chromium/third_party/screen-ai/windows-386',
-              'version': Var('screen_ai_windows_386'),
-          },
-      ],
-      'condition': 'checkout_win',
-      'dep_type': 'cipd',
   },
 
   'src/third_party/soda': {
@@ -4457,7 +4012,6 @@ hooks = [
     'action': [
         'python3',
         'src/tools/remove_stale_pyc_files.py',
-        'src/android_webview/tools',
         'src/build/android',
         'src/gpu/gles2_conform_support',
         'src/infra',
@@ -4534,6 +4088,7 @@ hooks = [
     'name': 'lastchange',
     'pattern': '.',
     'action': ['python3', 'src/build/util/lastchange.py',
+               '--filter', '.',
                '-o', 'src/build/util/LASTCHANGE'],
   },
   {
@@ -4551,6 +4106,7 @@ hooks = [
     'name': 'gpu_lists_version',
     'pattern': '.',
     'action': ['python3', 'src/build/util/lastchange.py',
+               '--filter', '.',
                '-m', 'GPU_LISTS_VERSION',
                '--revision-id-only',
                '--header', 'src/gpu/config/gpu_lists_version.h'],
@@ -4600,40 +4156,6 @@ hooks = [
     ],
   },
 
-  # Pull rc binaries using checked-in hashes.
-  {
-    'name': 'rc_win',
-    'pattern': '.',
-    'condition': 'checkout_win and host_os == "win"',
-    'action': [ 'python3',
-                'src/third_party/depot_tools/download_from_google_storage.py',
-                '--no_resume',
-                '--bucket', 'chromium-browser-clang/rc',
-                '-s', 'src/build/toolchain/win/rc/win/rc.exe.sha1',
-    ],
-  },
-  {
-    'name': 'rc_mac',
-    'pattern': '.',
-    'condition': 'checkout_win and host_os == "mac"',
-    'action': [ 'python3',
-                'src/third_party/depot_tools/download_from_google_storage.py',
-                '--no_resume',
-                '--bucket', 'chromium-browser-clang/rc',
-                '-s', 'src/build/toolchain/win/rc/mac/rc.sha1',
-    ],
-  },
-  {
-    'name': 'rc_linux',
-    'pattern': '.',
-    'condition': 'checkout_win and host_os == "linux"',
-    'action': [ 'python3',
-                'src/third_party/depot_tools/download_from_google_storage.py',
-                '--no_resume',
-                '--bucket', 'chromium-browser-clang/rc',
-                '-s', 'src/build/toolchain/win/rc/linux64/rc.sha1',
-    ]
-  },
   {
     'name': 'apache_win32',
     'pattern': '\\.sha1',
@@ -4710,30 +4232,6 @@ hooks = [
     'action': [ 'python3',
                 'src/chrome/test/data/android/manage_wpr_archives.py',
                 'download',
-    ],
-  },
-  {
-    'name': 'Fetch Android AFDO profile',
-    'pattern': '.',
-    'condition': 'checkout_android and checkout_pgo_profiles',
-    'action': [ 'vpython3',
-                'src/tools/download_optimization_profile.py',
-                '--newest_state=src/chrome/android/profiles/newest.txt',
-                '--local_state=src/chrome/android/profiles/local.txt',
-                '--output_name=src/chrome/android/profiles/afdo.prof',
-                '--gs_url_base=chromeos-prebuilt/afdo-job/llvm',
-    ],
-  },
-  {
-    'name': 'Fetch Android Arm AFDO profile',
-    'pattern': '.',
-    'condition': 'checkout_android and checkout_pgo_profiles',
-    'action': [ 'vpython3',
-                'src/tools/download_optimization_profile.py',
-                '--newest_state=src/chrome/android/profiles/arm.newest.txt',
-                '--local_state=src/chrome/android/profiles/arm.local.txt',
-                '--output_name=src/chrome/android/profiles/arm.afdo.prof',
-                '--gs_url_base=chromeos-prebuilt/afdo-job/llvm',
     ],
   },
   # DOWNLOAD AR test APKs only if the environment variable is set
@@ -5118,29 +4616,6 @@ hooks = [
                'gs://downloads.webmproject.org/test_data/libvpx',
                'src/third_party/libvpx/testdata'],
   },
-  {
-    # Update chromeos/tast_control.gni
-    'name': 'tast_control',
-    'pattern': '.',
-    'action': ['python3', 'src/build/util/tast_control.py',
-               '-o', 'src/chromeos/tast_control.gni',
-               '-t', 'src/chromeos/tast_control.gni.template',
-               '-i', 'src/chromeos/tast_control_disabled_tests.txt',
-               '--input-public',
-               'src/chromeos/tast_control_disabled_tests_public_builders.txt',
-               '-f', 'src/chromeos/tast_control_flaky_tests.txt'],
-  },
-  {
-    # Update chromeos/tast_control_cq_tests.txt
-    'name': 'tast_control_cq_tests',
-    'pattern': '.',
-    'condition': 'checkout_simplechrome',
-    'action': ['python3', 'src/build/util/generate_tast_control_cq_tests.py',
-               '-o', 'src/chromeos/tast_control_cq_tests.txt',
-               '-a', 'src/chromeos/tast_control_additional_cq_tests.txt',
-               '-m', 'src/build/cros_cache/chrome-sdk/misc/test_metadata.jsonpb',
-               '-b', '{cros_boards}'],
-  },
 
 ]
 
@@ -5154,12 +4629,10 @@ recursedeps = [
   # it has build files.
   'src/third_party/dawn',
   'src/third_party/instrumented_libs',
-  'src/third_party/openscreen/src',
   'src/third_party/devtools-frontend/src',
   # clank has its own DEPS file, does not need to be in trybot_analyze_config
   # since the roller does not run tests.
   'src/clank',
-  'src/components/optimization_guide/internal',
   'src/ios_internal',
 
   # WebPageReplay ships with a go toolchain in its DEPS that's necessary for

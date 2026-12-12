@@ -29,7 +29,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "chrome/common/buildflags.h"
-#include "components/safe_browsing/buildflags.h"
 #include "media/media_buildflags.h"
 
 class BackgroundModeManager;
@@ -45,17 +44,9 @@ class NotificationPlatformBridge;
 class NotificationUIManager;
 class PrefService;
 class ProfileManager;
-class SerialPolicyAllowedPorts;
 class StartupData;
 class StatusTray;
 class SystemNetworkContextManager;
-class WebRtcLogUploader;
-
-#if !BUILDFLAG(IS_ANDROID)
-class HidSystemTrayIcon;
-class UsbSystemTrayIcon;
-class IntranetRedirectDetector;
-#endif
 
 namespace embedder_support {
 class OriginTrialsSettingsStorage;
@@ -66,12 +57,6 @@ class NetworkQualityTracker;
 class SharedURLLoaderFactory;
 }  // namespace network
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-namespace safe_browsing {
-class SafeBrowsingService;
-}
-#endif
-
 namespace signin {
 class ActivePrimaryAccountsMetricsRecorder;
 }
@@ -79,10 +64,6 @@ class ActivePrimaryAccountsMetricsRecorder;
 namespace subresource_filter {
 class RulesetService;
 }
-
-namespace supervised_user {
-class DeviceParentalControls;
-}  // namespace supervised_user
 
 namespace variations {
 class VariationsService;
@@ -96,20 +77,12 @@ namespace component_updater {
 class ComponentUpdateService;
 }
 
-namespace gcm {
-class GCMDriver;
-}
-
 namespace metrics {
 class MetricsService;
 }
 
 namespace metrics_services_manager {
 class MetricsServicesManager;
-}
-
-namespace network_time {
-class NetworkTimeTracker;
 }
 
 namespace os_crypt_async {
@@ -220,18 +193,6 @@ class BrowserProcess {
   virtual printing::BackgroundPrintingManager*
   background_printing_manager() = 0;
 
-  // Returns a handle to the manager of device parental controls, which
-  // are independent from the profile. This handler is member of browser process
-  // directly and cannot be moved to GlobalFeatures, because it is also required
-  // early to initialize the pref service on Android.
-  // Platforms not implementing device parental control return a no-op stub.
-  virtual supervised_user::DeviceParentalControls&
-  device_parental_controls() = 0;
-
-#if !BUILDFLAG(IS_ANDROID)
-  virtual IntranetRedirectDetector* intranet_redirect_detector() = 0;
-#endif
-
   // Sets or gets the locale used by the application. It is the IETF language
   // tag, defined in BCP 47. The region subtag is not included when it adds no
   // distinguishing information to the language tag (e.g. both "en-US" and "fr"
@@ -262,11 +223,6 @@ class BrowserProcess {
   // on this platform (or this is a unit test).
   virtual StatusTray* status_tray() = 0;
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  // Returns the SafeBrowsing service.
-  virtual safe_browsing::SafeBrowsingService* safe_browsing_service() = 0;
-#endif
-
   // Returns the service providing versioned storage for rules used by the Safe
   // Browsing subresource filter.
   virtual subresource_filter::RulesetService*
@@ -276,7 +232,7 @@ class BrowserProcess {
   // before the full browser starts.
   virtual StartupData* startup_data() = 0;
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
   // This will start a timer that, if Chrome is in persistent mode, will check
   // whether an update is available, and if that's the case, restart the
   // browser. Note that restart code will strip some of the command line keys
@@ -291,19 +247,6 @@ class BrowserProcess {
 
   virtual component_updater::ComponentUpdateService* component_updater() = 0;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  virtual MediaFileSystemRegistry* media_file_system_registry() = 0;
-#endif
-
-  virtual WebRtcLogUploader* webrtc_log_uploader() = 0;
-
-  virtual network_time::NetworkTimeTracker* network_time_tracker() = 0;
-
-#if !BUILDFLAG(IS_ANDROID)
-  // Avoid using this. Prefer using GCMProfileServiceFactory.
-  virtual gcm::GCMDriver* gcm_driver() = 0;
-#endif
-
   // Returns the tab manager. On non-supported platforms, this returns null.
   // TODO(sebmarchand): Update callers to
   // resource_coordinator_parts()->tab_manager() and remove this.
@@ -311,24 +254,6 @@ class BrowserProcess {
 
   virtual resource_coordinator::ResourceCoordinatorParts*
   resource_coordinator_parts() = 0;
-
-  // Returns the object which keeps track of serial port permissions configured
-  // through the policy engine.
-  virtual SerialPolicyAllowedPorts* serial_policy_allowed_ports() = 0;
-
-#if !BUILDFLAG(IS_ANDROID)
-  // Returns the object which maintains Human Interface Device (HID) system tray
-  // icon.
-  virtual HidSystemTrayIcon* hid_system_tray_icon() = 0;
-  virtual void set_hid_system_tray_icon_for_test(
-      std::unique_ptr<HidSystemTrayIcon> icon) = 0;
-
-  // Returns the object which maintains Universal Serial Bus (USB) system tray
-  // icon.
-  virtual UsbSystemTrayIcon* usb_system_tray_icon() = 0;
-  virtual void set_usb_system_tray_icon_for_test(
-      std::unique_ptr<UsbSystemTrayIcon> icon) = 0;
-#endif
 
   // Obtain the browser instance of OSCryptAsync, which should be used for data
   // encryption.

@@ -5,8 +5,6 @@
 #ifndef BASE_TEST_TEST_SWITCHES_H_
 #define BASE_TEST_TEST_SWITCHES_H_
 
-#include "build/build_config.h"
-
 namespace switches {
 
 // All switches in alphabetical order. The switches should be documented
@@ -45,15 +43,6 @@ extern const char kWithDeathTestStackTraces[];
 extern const char kFuzz[];
 extern const char kFuzzFor[];
 extern const char kListFuzzTests[];
-
-#if BUILDFLAG(IS_IOS)
-extern const char kEnableRunIOSUnittestsWithXCTest[];
-extern const char kWriteCompiledTestsJsonToWritablePath[];
-#endif
-
-#if BUILDFLAG(IS_WIN)
-extern const char kDisableStrictHandleCheckingForTesting[];
-#endif
 
 }  // namespace switches
 

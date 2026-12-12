@@ -18,7 +18,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/field_types.h"
@@ -126,32 +125,6 @@ void AccountNameEmailStore::MaybeUpdateOrCreateAccountNameEmail() {
 
   UpdateOrCreateAccountNameEmail(extended_info.value());
 }
-
-#if BUILDFLAG(IS_IOS)
-void AccountNameEmailStore::MaybeUpdateOrCreateAccountNameEmail(
-    const std::string& account_name,
-    const std::string& email) {
-  if (!ReconcileProfileWithBlockReason() ||
-      !identity_manager_observer_.GetSource()) {
-    return;
-  }
-
-  if (identity_manager_observer_.GetSource()
-          ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
-          .IsEmpty()) {
-    return;
-  }
-
-  if (account_name.empty()) {
-    return;
-  }
-
-  AccountInfo info = AccountInfo::Builder(GaiaId("dummy"), email)
-                         .SetFullName(account_name)
-                         .Build();
-  UpdateOrCreateAccountNameEmail(info);
-}
-#endif
 
 bool AccountNameEmailStore::ReconcileProfileWithBlockReason() {
   std::optional<ProfileUpdateBlockReason> reason =

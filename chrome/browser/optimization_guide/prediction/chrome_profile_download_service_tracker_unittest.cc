@@ -56,13 +56,8 @@ TEST_F(ChromeProfileDownloadServiceTrackerTest, OneProfile) {
             GetBackgroundDownloadServiceForProfile(foo_profile));
 }
 
-// ChromeOS does not support deletion of profiles. So, skip the tests involving
-// it.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_TwoProfiles DISABLED_TwoProfiles
-#else
+// So, skip the tests involving it.
 #define MAYBE_TwoProfiles TwoProfiles
-#endif
 
 TEST_F(ChromeProfileDownloadServiceTrackerTest, MAYBE_TwoProfiles) {
   auto service_tracker =

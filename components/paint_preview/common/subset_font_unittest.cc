@@ -49,8 +49,8 @@ TEST(PaintPreviewSubsetFontTest, TestBasicSubset) {
 }
 
 // TODO(crbug.com/40198064): Investigate removing the early exits for
-// unsupported variation fonts on at least Linux/Android.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)
+// unsupported variation fonts on at least Linux.
+#if BUILDFLAG(IS_LINUX)
 
 namespace {
 

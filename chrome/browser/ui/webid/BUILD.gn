@@ -17,9 +17,7 @@ source_set("webid") {
   public_deps = [
     "//base",
     "//build:buildflag_header_h",
-    "//chrome/browser/optimization_guide",
-    "//chrome/browser/webid:fedcm_clickthrough_rate_metadata_proto",
-    "//components/segmentation_platform/public",
+    "//components/tabs:public",
     "//content/public/browser",
     "//ui/base/unowned_user_data",
     "//ui/gfx",
@@ -29,9 +27,6 @@ source_set("webid") {
     "//base:i18n",
     "//chrome/app/resources:platform_locale_settings",
     "//chrome/app/resources:platform_locale_settings_grit",
-    "//chrome/browser/actor",
-    "//chrome/browser/profiles:profile",
-    "//chrome/browser/segmentation_platform",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/webid",
     "//components/favicon/content",
@@ -42,33 +37,28 @@ source_set("webid") {
   ]
 }
 
-if (!is_android) {
-  source_set("unit_tests") {
-    testonly = true
-    sources = [
-      "identity_dialog_controller_unittest.cc",
-      "identity_ui_utils_unittest.cc",
-    ]
-    deps = [
-      ":webid",
-      "//base",
-      "//base/test:test_support",
-      "//chrome/browser/webid",
-      "//chrome/test:test_support",
-      "//components/optimization_guide/core:hints_test_support",
-      "//components/permissions",
-      "//components/permissions:test_support",
-      "//components/segmentation_platform/public",
-      "//components/segmentation_platform/public:test_support",
-      "//content/public/browser",
-      "//testing/gmock",
-      "//testing/gtest",
-      "//third_party/blink/public/common",
-      "//url",
-    ]
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "identity_dialog_controller_unittest.cc",
+    "identity_ui_utils_unittest.cc",
+  ]
+  deps = [
+    ":webid",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/webid",
+    "//chrome/test:test_support",
+    "//components/permissions",
+    "//components/permissions:test_support",
+    "//content/public/browser",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/blink/public/common",
+    "//url",
+  ]
 
-    # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-    # enable the diagnostic by removing this line.
-    configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-  }
+  # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
+  # enable the diagnostic by removing this line.
+  configs += [ "//build/config/compiler:no_exit_time_destructors" ]
 }

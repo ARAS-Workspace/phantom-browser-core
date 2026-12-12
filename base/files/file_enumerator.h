@@ -18,9 +18,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_types.h"
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -50,18 +48,6 @@ class BASE_EXPORT FileEnumerator {
   class BASE_EXPORT FileInfo {
    public:
     FileInfo();
-#if BUILDFLAG(IS_ANDROID)
-    // Android has both posix paths, and Content-URIs. It will use the linux /
-    // posix code for posix paths where a FileInfo() object is constructed and
-    // then `stat_` is populated via fstat() and used for IsDirectory(),
-    // GetSize(), GetLastModifiedTime(). Content-URIs provide all values in this
-    // constructor and writes `is_directory`, `size` and `time` to `stat_`.
-    FileInfo(base::FilePath content_uri,
-             base::FilePath filename,
-             bool is_directory,
-             off_t size,
-             Time time);
-#endif
     FileInfo(const FileInfo& that);
     FileInfo& operator=(const FileInfo& that);
     FileInfo(FileInfo&& that);
@@ -75,37 +61,19 @@ class BASE_EXPORT FileEnumerator {
     // includes the |root_path| passed into the FileEnumerator constructor.
     FilePath GetName() const;
 
-#if BUILDFLAG(IS_ANDROID)
-    // Display names of subdirs.
-    const std::vector<std::string>& subdirs() const { return subdirs_; }
-#endif
-
     int64_t GetSize() const;
 
     // On POSIX systems, this is rounded down to the second.
     Time GetLastModifiedTime() const;
 
-#if BUILDFLAG(IS_WIN)
-    // Note that the cAlternateFileName (used to hold the "short" 8.3 name)
-    // of the WIN32_FIND_DATA will be empty. Since we don't use short file
-    // names, we tell Windows to omit it which speeds up the query slightly.
-    const WIN32_FIND_DATA& find_data() const {
-      return *ChromeToWindowsType(&find_data_);
-    }
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
     const stat_wrapper_t& stat() const { return stat_; }
 #endif
 
    private:
     friend class FileEnumerator;
 
-#if BUILDFLAG(IS_ANDROID)
-    FilePath content_uri_;
-    std::vector<std::string> subdirs_;
-#endif
-#if BUILDFLAG(IS_WIN)
-    CHROME_WIN32_FIND_DATA find_data_ = {};
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
     stat_wrapper_t stat_;
     FilePath filename_;
 #endif
@@ -125,7 +93,7 @@ class BASE_EXPORT FileEnumerator {
     // called.
     NAMES_ONLY = 1 << 3,
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
     // Report symlinks in the enumeration. If not set, instead report their
     // targets. Recursive enumerations traverse symlinks to directories only if
     // SHOW_SYM_LINKS is not set.
@@ -238,17 +206,7 @@ class BASE_EXPORT FileEnumerator {
 
   bool IsPatternMatched(const FilePath& src) const;
 
-#if BUILDFLAG(IS_WIN)
-  const WIN32_FIND_DATA& find_data() const {
-    return *ChromeToWindowsType(&find_data_);
-  }
-
-  // True when find_data_ is valid.
-  bool has_find_data_ = false;
-  CHROME_WIN32_FIND_DATA find_data_ = {};
-  HANDLE find_handle_ = INVALID_HANDLE_VALUE;
-
-#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   // Marks the given inode as visited. Returns true if it is the first time that
   // it got marked as visited.
   bool MarkVisited(const stat_wrapper_t& st) {
@@ -257,13 +215,6 @@ class BASE_EXPORT FileEnumerator {
 
   // The files in the current directory
   std::vector<FileInfo> directory_entries_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // The Android NDK (r23) does not declare `st_dev` as a `dev_t`, nor `st_ino`
-  // as an `ino_t`, hence the need for these decltypes.
-  using dev_t = decltype(stat_wrapper_t::st_dev);
-  using ino_t = decltype(stat_wrapper_t::st_ino);
-#endif
 
   // Set of visited directories. Used to prevent infinite looping along circular
   // symlinks and bind-mounts.
@@ -283,12 +234,6 @@ class BASE_EXPORT FileEnumerator {
   // A stack that keeps track of which subdirectories we still need to
   // enumerate in the breadth-first search.
   base::stack<FilePath> pending_paths_;
-#if BUILDFLAG(IS_ANDROID)
-  // Matches pending_paths_, but with display names.
-  base::stack<std::vector<std::string>> pending_subdirs_;
-  // Display names of subdirs of the current entry.
-  std::vector<std::string> subdirs_;
-#endif
 };
 
 }  // namespace base

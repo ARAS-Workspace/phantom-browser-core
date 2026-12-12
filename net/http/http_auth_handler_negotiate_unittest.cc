@@ -37,11 +37,7 @@
 #error "use_kerberos should be true to use Negotiate authentication scheme."
 #endif
 
-#if BUILDFLAG(IS_ANDROID)
-#include "net/android/dummy_spnego_authenticator.h"
-#elif BUILDFLAG(IS_WIN)
-#include "net/http/mock_sspi_library_win.h"
-#elif BUILDFLAG(USE_EXTERNAL_GSSAPI)
+#if BUILDFLAG(USE_EXTERNAL_GSSAPI)
 #include "net/http/mock_gssapi_library_posix.h"
 #else
 #error "use_kerberos is true, but no Kerberos implementation available."
@@ -61,12 +57,7 @@ class HttpAuthHandlerNegotiateTest : public PlatformTest,
     scoped_feature_list_.InitAndEnableFeature(
         features::kPartitionConnectionsByNetworkIsolationKey);
     network_anoymization_key_ = NetworkAnonymizationKey::CreateTransient();
-#if BUILDFLAG(IS_WIN)
-    auto auth_library =
-        std::make_unique<MockAuthLibrary>(const_cast<wchar_t*>(NEGOSSP_NAME));
-#else
     auto auth_library = std::make_unique<MockAuthLibrary>();
-#endif
     auth_library_ = auth_library.get();
     resolver_ = std::make_unique<MockCachingHostResolver>(
         /*cache_invalidation_num=*/0,
@@ -79,28 +70,10 @@ class HttpAuthHandlerNegotiateTest : public PlatformTest,
     factory_ = std::make_unique<HttpAuthHandlerNegotiate::Factory>(
         HttpAuthMechanismFactory());
     factory_->set_http_auth_preferences(http_auth_preferences_.get());
-#if BUILDFLAG(IS_ANDROID)
-    auth_library_for_android_ = std::move(auth_library);
-    http_auth_preferences_->set_auth_android_negotiate_account_type(
-        "org.chromium.test.DummySpnegoAuthenticator");
-    MockAuthLibrary::EnsureTestAccountExists();
-#else
     factory_->set_library(std::move(auth_library));
-#endif  // BUILDFLAG(IS_ANDROID)
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  void TearDown() override { MockAuthLibrary::RemoveTestAccounts(); }
-#endif
-
   void SetupMocks(MockAuthLibrary* mock_library) {
-#if BUILDFLAG(IS_WIN)
-    security_package_ = std::make_unique<SecPkgInfoW>();
-    UNSAFE_TODO(memset(security_package_.get(), 0x0, sizeof(SecPkgInfoW)));
-    security_package_->cbMaxToken = 1337;
-    mock_library->ExpectQuerySecurityPackageInfo(SEC_E_OK,
-                                                 security_package_.get());
-#else
     // Copied from an actual transaction!
     static const char kAuthResponse[] =
         "\x60\x82\x02\xCA\x06\x09\x2A\x86\x48\x86\xF7\x12\x01\x02\x02\x01"
@@ -187,7 +160,6 @@ class HttpAuthHandlerNegotiateTest : public PlatformTest,
           query.minor_response_code, query.context_info,
           query.expected_input_token, query.output_token);
     }
-#endif  // BUILDFLAG(IS_WIN)
   }
 
 #if BUILDFLAG(IS_POSIX)
@@ -265,11 +237,6 @@ class HttpAuthHandlerNegotiateTest : public PlatformTest,
 
   NetworkAnonymizationKey network_anoymization_key_;
 
-#if BUILDFLAG(IS_WIN)
-  std::unique_ptr<SecPkgInfoW> security_package_;
-#elif BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<MockAuthLibrary> auth_library_for_android_;
-#endif
   std::unique_ptr<MockCachingHostResolver> resolver_;
   std::unique_ptr<MockAllowHttpAuthPreferences> http_auth_preferences_;
   std::unique_ptr<HttpAuthHandlerNegotiate::Factory> factory_;
@@ -292,11 +259,7 @@ TEST_F(HttpAuthHandlerNegotiateTest, DisableCname) {
   std::string token;
   EXPECT_EQ(OK, callback.GetResult(auth_handler->GenerateAuthToken(
                     nullptr, &request_info, callback.callback(), &token)));
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ("HTTP/alias", auth_handler->spn_for_testing());
-#else
   EXPECT_EQ("HTTP@alias", auth_handler->spn_for_testing());
-#endif
 }
 
 TEST_F(HttpAuthHandlerNegotiateTest, DisableCnameStandardPort) {
@@ -310,11 +273,7 @@ TEST_F(HttpAuthHandlerNegotiateTest, DisableCnameStandardPort) {
   std::string token;
   EXPECT_EQ(OK, callback.GetResult(auth_handler->GenerateAuthToken(
                     nullptr, &request_info, callback.callback(), &token)));
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ("HTTP/alias", auth_handler->spn_for_testing());
-#else
   EXPECT_EQ("HTTP@alias", auth_handler->spn_for_testing());
-#endif
 }
 
 TEST_F(HttpAuthHandlerNegotiateTest, DisableCnameNonstandardPort) {
@@ -328,11 +287,7 @@ TEST_F(HttpAuthHandlerNegotiateTest, DisableCnameNonstandardPort) {
   std::string token;
   EXPECT_EQ(OK, callback.GetResult(auth_handler->GenerateAuthToken(
                     nullptr, &request_info, callback.callback(), &token)));
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ("HTTP/alias:500", auth_handler->spn_for_testing());
-#else
   EXPECT_EQ("HTTP@alias:500", auth_handler->spn_for_testing());
-#endif
 }
 
 TEST_F(HttpAuthHandlerNegotiateTest, CnameSync) {
@@ -346,11 +301,7 @@ TEST_F(HttpAuthHandlerNegotiateTest, CnameSync) {
   std::string token;
   EXPECT_EQ(OK, callback.GetResult(auth_handler->GenerateAuthToken(
                     nullptr, &request_info, callback.callback(), &token)));
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ("HTTP/canonical.example.com", auth_handler->spn_for_testing());
-#else
   EXPECT_EQ("HTTP@canonical.example.com", auth_handler->spn_for_testing());
-#endif
 
   // Make sure a cache-only lookup with the wrong NetworkAnonymizationKey (an
   // empty one) fails, to make sure the right NetworkAnonymizationKey was used.
@@ -390,11 +341,7 @@ TEST_F(HttpAuthHandlerNegotiateTest, CnameAsync) {
             auth_handler->GenerateAuthToken(nullptr, &request_info,
                                             callback.callback(), &token));
   EXPECT_THAT(callback.WaitForResult(), IsOk());
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ("HTTP/canonical.example.com", auth_handler->spn_for_testing());
-#else
   EXPECT_EQ("HTTP@canonical.example.com", auth_handler->spn_for_testing());
-#endif
 
   // Make sure a cache-only lookup with the wrong NetworkAnonymizationKey (an
   // empty one) fails, to make sure the right NetworkAnonymizationKey was used.
@@ -476,8 +423,8 @@ TEST_F(HttpAuthHandlerNegotiateTest, MissingGSSAPI) {
 }
 #endif  // BUILDFLAG(USE_EXTERNAL_GSSAPI)
 
-// AllowGssapiLibraryLoad() is only supported on ChromeOS and Linux.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+// AllowGssapiLibraryLoad() is only supported on Linux.
+#if BUILDFLAG(IS_LINUX)
 TEST_F(HttpAuthHandlerNegotiateTest, AllowGssapiLibraryLoad) {
   // Disabling allow_gssapi_library_load should prevent handler creation.
   SetupMocks(AuthLibrary());
@@ -493,7 +440,7 @@ TEST_F(HttpAuthHandlerNegotiateTest, AllowGssapiLibraryLoad) {
   EXPECT_EQ(OK, rv);
   EXPECT_TRUE(auth_handler);
 }
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_LINUX)
 
 #endif  // BUILDFLAG(IS_POSIX)
 
@@ -532,12 +479,7 @@ TEST_F(HttpAuthHandlerNegotiateTest, OverrideAuthSystem) {
             return std::make_unique<TestAuthSystem>();
           }));
   negotiate_factory->set_http_auth_preferences(http_auth_preferences());
-#if BUILDFLAG(IS_WIN)
-  negotiate_factory->set_library(
-      std::make_unique<MockAuthLibrary>(NEGOSSP_NAME));
-#elif !BUILDFLAG(IS_ANDROID)
   negotiate_factory->set_library(std::make_unique<MockAuthLibrary>());
-#endif
 
   url::SchemeHostPort scheme_host_port{GURL("http://www.example.com")};
   std::unique_ptr<HttpAuthHandler> handler;

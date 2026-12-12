@@ -45,11 +45,9 @@
 #include "ui/base/cocoa/bubble_closer.h"
 #endif
 
-class AccountChooserDialogView;
 class AppDialogView;
 class AnnouncementView;
 class BruschettaUninstallerView;
-class ChromeLabsBubbleView;
 class ColorPickerViewTest;
 class ContentSettingBubbleContents;
 class CriticalNotificationBubbleView;
@@ -67,9 +65,7 @@ class FlyingIndicator;
 class GlobalErrorBubbleView;
 class HomePageUndoBubble;
 class MediaDialogView;
-class HatsNextWebDialog;
 class IncognitoClearBrowsingDataDialog;
-class IOSPromoBubbleView;
 class LocationBarBubbleDelegateView;
 class NetworkProfileBubbleView;
 class PageInfoBubbleViewBase;
@@ -86,10 +82,6 @@ class WebBubbleView;
 class WebUIBubbleDialogView;
 FORWARD_DECLARE_TEST(InProcessBrowserTest,
                      RunsScheduledLayoutOnAnchoredBubbles);
-
-namespace ambient_signin {
-class AmbientSigninBubbleView;
-}
 
 namespace arc {
 class ArcSplashScreenDialogView;
@@ -157,15 +149,6 @@ namespace lens {
 class LensPreselectionBubble;
 class LensRegionSearchInstructionsView;
 }  // namespace lens
-
-namespace media_router {
-class CastDialogView;
-class MediaRemotingDialogView;
-}  // namespace media_router
-
-namespace send_tab_to_self {
-class SendTabToSelfToolbarBubbleView;
-}
 
 namespace toasts {
 class ToastView;
@@ -835,11 +818,9 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   // DO NOT ADD TO THIS LIST!
   // These existing cases are "grandfathered in", but there shouldn't be more.
   // See comments atop class.
-  friend class ::AccountChooserDialogView;
   friend class ::AnnouncementView;
   friend class ::AppDialogView;
   friend class ::BruschettaUninstallerView;
-  friend class ::ChromeLabsBubbleView;
   friend class ::ColorPickerViewTest;
   friend class ::ContentSettingBubbleContents;
   friend class ::CriticalNotificationBubbleView;
@@ -856,9 +837,7 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   friend class ::FlyingIndicator;
   friend class ::GlobalErrorBubbleView;
   friend class ::HomePageUndoBubble;
-  friend class ::IOSPromoBubbleView;
   friend class ::MediaDialogView;
-  friend class ::HatsNextWebDialog;
   friend class ::IncognitoClearBrowsingDataDialog;
   friend class ::LocationBarBubbleDelegateView;
   friend class ::NetworkProfileBubbleView;
@@ -876,7 +855,6 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   friend class ::WebUIBubbleDialogView;
   FRIEND_TEST_ALL_PREFIXES(::InProcessBrowserTest,
                            RunsScheduledLayoutOnAnchoredBubbles);
-  friend class ::ambient_signin::AmbientSigninBubbleView;
   friend class ::arc::ArcSplashScreenDialogView;
   friend class ::arc::BaseDialogDelegateView;
   friend class ::arc::ResizeConfirmationDialogView;
@@ -917,11 +895,6 @@ class VIEWS_EXPORT BubbleDialogDelegateView : public View,
   friend class ::autofill::LocalCardMigrationErrorDialogView;
   friend class ::captions::CaptionBubble;
   friend class ::chromeos::MultitaskMenu;
-  friend class ::lens::LensPreselectionBubble;
-  friend class ::lens::LensRegionSearchInstructionsView;
-  friend class ::media_router::CastDialogView;
-  friend class ::media_router::MediaRemotingDialogView;
-  friend class ::send_tab_to_self::SendTabToSelfToolbarBubbleView;
   friend class ::toasts::ToastView;
   friend class ::ui::ime::AnnouncementView;
   friend class ::ui::ime::CandidateWindowView;

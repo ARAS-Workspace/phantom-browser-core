@@ -29,7 +29,6 @@
 #include "chrome/browser/ui/simple_message_box.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/common/chrome_switches.h"
-#include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/browser_thread.h"
@@ -45,7 +44,6 @@
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/switches.h"
-#include "media/base/media_switches.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
@@ -54,17 +52,9 @@
 #include "ui/gfx/native_ui_types.h"
 #include "url/origin.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/shell.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_content_manager.h"
-#include "ui/base/ui_base_features.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/media/webrtc/system_media_capture_permissions_mac.h"
@@ -99,13 +89,6 @@ bool ShouldDisplayNotification(const extensions::Extension* extension) {
             extension->location() == ManifestLocation::kExternalComponent));
 }
 
-// Returns true if an on-screen notification should not be displayed after
-// desktop capture is taken for the |url|.
-bool HasNotificationExemption(const GURL& url) {
-  return url.spec() == chrome::kChromeUIFeedbackURL;
-}
-
-#if !BUILDFLAG(IS_ANDROID)
 // Find browser or app window from a given |web_contents|.
 gfx::NativeWindow FindParentWindowForWebContents(
     content::WebContents* web_contents) {
@@ -125,7 +108,6 @@ gfx::NativeWindow FindParentWindowForWebContents(
 
   return gfx::NativeWindow();
 }
-#endif
 
 bool IsMediaTypeAllowed(AllowedScreenCaptureLevel allowed_capture_level,
                         content::DesktopMediaID::Type media_type) {
@@ -193,18 +175,8 @@ MediaStreamRequestResult CheckIfRequestApproved(
     return MediaStreamRequestResult::OK;
   }
 
-  // chrome://feedback/ is allowed by default.
-  // The user can still decide whether the screenshot taken is shared or not.
-  if (request.security_origin.spec() == chrome::kChromeUIFeedbackURL) {
-    return MediaStreamRequestResult::OK;
-  }
-
-#if !BUILDFLAG(IS_ANDROID)
   gfx::NativeWindow parent_window =
       FindParentWindowForWebContents(web_contents);
-#else
-  gfx::NativeWindow parent_window = gfx::NativeWindow();
-#endif
   const std::u16string application_name = base::UTF8ToUTF16(
       extension ? extension->name() : request.security_origin.spec());
   const std::u16string confirmation_text = l10n_util::GetStringFUTF16(
@@ -259,8 +231,7 @@ void DesktopCaptureAccessHandler::ProcessScreenCaptureAccessRequest(
   const bool screen_capture_enabled =
       base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kEnableUserMediaScreenCapturing) ||
-      pending_request->is_allowlisted_extension ||
-      IsBuiltInFeedbackUI(pending_request->request.security_origin);
+      pending_request->is_allowlisted_extension;
 
   if (!screen_capture_enabled) {
     std::move(pending_request->callback)
@@ -312,29 +283,10 @@ void DesktopCaptureAccessHandler::ProcessScreenCaptureAccessRequest(
   const bool capture_audio =
       ShouldCaptureSystemAudioForGumRequest(pending_request->request);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  const content::DesktopMediaID screen_id =
-      content::DesktopMediaID::RegisterNativeWindow(
-          content::DesktopMediaID::TYPE_SCREEN,
-          primary_root_window_for_testing_
-              ? primary_root_window_for_testing_.get()
-              : ash::Shell::Get()->GetPrimaryRootWindow());
-
-  // base::Unretained(this) is safe because DesktopCaptureAccessHandler is owned
-  // by MediaCaptureDevicesDispatcher, which is a lazy singleton which is
-  // destroyed when the browser process terminates.
-  policy::DlpContentManager::Get()->CheckScreenShareRestriction(
-      screen_id, GetApplicationTitle(web_contents, extension),
-      base::BindOnce(&DesktopCaptureAccessHandler::OnDlpRestrictionChecked,
-                     base::Unretained(this), web_contents->GetWeakPtr(),
-                     std::move(pending_request), screen_id, capture_audio));
-  return;
-#else   // BUILDFLAG(IS_CHROMEOS)
   const content::DesktopMediaID screen_id = content::DesktopMediaID(
       content::DesktopMediaID::TYPE_SCREEN, webrtc::kFullDesktopScreenId);
   AcceptRequest(web_contents, std::move(pending_request), screen_id,
                 capture_audio);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
 bool DesktopCaptureAccessHandler::SupportsStreamType(
@@ -363,8 +315,7 @@ void DesktopCaptureAccessHandler::HandleRequest(
   const bool is_allowlisted_extension =
       IsExtensionAllowedForScreenCapture(extension);
   const bool should_display_notification =
-      display_notification_ && ShouldDisplayNotification(extension) &&
-      !HasNotificationExemption(request.security_origin);
+      display_notification_ && ShouldDisplayNotification(extension);
   std::unique_ptr<PendingAccessRequest> pending_request =
       std::make_unique<PendingAccessRequest>(
           /*picker=*/nullptr, request, std::move(callback),
@@ -416,10 +367,6 @@ void DesktopCaptureAccessHandler::HandleRequest(
           .Run(blink::mojom::StreamDevicesSet(),
                MediaStreamRequestResult::PERMISSION_DENIED_BY_SYSTEM,
                /*ui=*/nullptr);
-      return;
-    }
-    if (IsFeedbackRequestWithSckPicker(request.security_origin)) {
-      ProcessChangeSourceRequest(web_contents, std::move(pending_request));
       return;
     }
 #endif
@@ -498,22 +445,9 @@ void DesktopCaptureAccessHandler::HandleRequest(
     return;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  const std::u16string application_title = pending_request->application_title;
-  // base::Unretained(this) is safe because DesktopCaptureAccessHandler is owned
-  // by MediaCaptureDevicesDispatcher, which is a lazy singleton which is
-  // destroyed when the browser process terminates.
-  policy::DlpContentManager::Get()->CheckScreenShareRestriction(
-      media_id, application_title,
-      base::BindOnce(&DesktopCaptureAccessHandler::OnDlpRestrictionChecked,
-                     base::Unretained(this), web_contents->GetWeakPtr(),
-                     std::move(pending_request), media_id,
-                     ShouldCaptureAudio(media_id, request)));
-#else  // BUILDFLAG(IS_CHROMEOS)
   AcceptRequest(web_contents, std::move(pending_request), media_id,
                 ShouldCaptureAudio(media_id, request));
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 }
 
 void DesktopCaptureAccessHandler::ProcessChangeSourceRequest(
@@ -628,14 +562,8 @@ void DesktopCaptureAccessHandler::ProcessQueuedAccessRequest(
       capture_policy::GetIncludableWebContentsFilter(request_origin,
                                                      capture_level);
 
-  std::vector<DesktopMediaList::Type> media_types;
-  if (IsFeedbackRequestWithSckPicker(request_origin)) {
-    media_types = {DesktopMediaList::Type::kWebContents,
-                   DesktopMediaList::Type::kWindow,
-                   DesktopMediaList::Type::kScreen};
-  } else {
-    media_types = {DesktopMediaList::Type::kWebContents};
-  }
+  std::vector<DesktopMediaList::Type> media_types = {
+      DesktopMediaList::Type::kWebContents};
 
   auto source_lists = picker_factory_->CreateMediaList(
       media_types, web_contents, includable_web_contents_filter);
@@ -649,10 +577,6 @@ void DesktopCaptureAccessHandler::ProcessQueuedAccessRequest(
                      pending_request.application_title);
   DesktopMediaPicker::Params picker_params(
       DesktopMediaPicker::Params::RequestSource::kExtension);
-  if (IsFeedbackRequestWithSckPicker(request_origin)) {
-    picker_params.preferred_display_surface =
-        blink::mojom::PreferredDisplaySurface::MONITOR;
-  }
   picker_params.web_contents = web_contents;
   gfx::NativeWindow parent_window = web_contents->GetTopLevelNativeWindow();
   picker_params.context = parent_window;
@@ -667,17 +591,6 @@ void DesktopCaptureAccessHandler::ProcessQueuedAccessRequest(
       pending_request.request.window_audio_preference;
   picker_params.restricted_by_policy =
       (capture_level != AllowedScreenCaptureLevel::kUnrestricted);
-#if BUILDFLAG(IS_ANDROID)
-  picker_params.capture_this_tab =
-      pending_request.request.video_type ==
-      blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE_THIS_TAB;
-  picker_params.exclude_self_browser_surface =
-      pending_request.request.exclude_self_browser_surface;
-  picker_params.exclude_monitor_type_surfaces =
-      pending_request.request.exclude_monitor_type_surfaces;
-  picker_params.allowed_capture_level = capture_level;
-  picker_params.includable_web_contents_filter = includable_web_contents_filter;
-#endif
 
   pending_request.picker->Show(picker_params, std::move(source_lists),
                                std::move(done_callback));
@@ -749,20 +662,8 @@ void DesktopCaptureAccessHandler::OnPickerDialogResults(
   } else {
     const content::DesktopMediaID media_id = result.value();
     CHECK(!media_id.is_null());
-#if BUILDFLAG(IS_CHROMEOS)
-    // base::Unretained(this) is safe because DesktopCaptureAccessHandler is
-    // owned by MediaCaptureDevicesDispatcher, which is a lazy singleton which
-    // is destroyed when the browser process terminates.
-    policy::DlpContentManager::Get()->CheckScreenShareRestriction(
-        media_id, application_title,
-        base::BindOnce(&DesktopCaptureAccessHandler::OnDlpRestrictionChecked,
-                       base::Unretained(this), web_contents,
-                       std::move(pending_request), media_id,
-                       media_id.audio_share));
-#else   // BUILDFLAG(IS_CHROMEOS)
     AcceptRequest(web_contents.get(), std::move(pending_request), media_id,
                   media_id.audio_share);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
   }
 
   if (!queue.empty()) {
@@ -853,46 +754,6 @@ void DesktopCaptureAccessHandler::OnDesktopCaptureDevicesObtained(
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void DesktopCaptureAccessHandler::OnDlpRestrictionChecked(
-    base::WeakPtr<content::WebContents> web_contents,
-    std::unique_ptr<PendingAccessRequest> pending_request,
-    const content::DesktopMediaID& media_id,
-    bool capture_audio,
-    bool is_dlp_allowed) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-
-  if (!web_contents) {
-    // No need to do anything since WebContents is already destroyed by the time
-    // this is invoked.
-    return;
-  }
-
-  if (!is_dlp_allowed) {
-    if (pending_request->callback) {
-      std::move(pending_request->callback)
-          .Run(blink::mojom::StreamDevicesSet(),
-               MediaStreamRequestResult::DLP_PERMISSION_DENIED,
-               /*ui=*/nullptr);
-    }
-    return;
-  }
-
-  AcceptRequest(web_contents.get(), std::move(pending_request), media_id,
-                capture_audio);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 void DesktopCaptureAccessHandler::SetRequestApprovedForTest(bool approved) {
   request_approved_for_test_ = approved;
-}
-
-bool DesktopCaptureAccessHandler::IsFeedbackRequestWithSckPicker(
-    const GURL& origin) const {
-#if BUILDFLAG(IS_MAC)
-  return IsBuiltInFeedbackUI(origin) &&
-         base::FeatureList::IsEnabled(media::kUseSCContentSharingPicker);
-#else
-  return false;
-#endif
 }

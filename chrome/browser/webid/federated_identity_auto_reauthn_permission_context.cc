@@ -5,41 +5,41 @@
 #include "chrome/browser/webid/federated_identity_auto_reauthn_permission_context.h"
 
 #include "base/time/time.h"
-#include "chrome/browser/actor/actor_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/password_manager/core/browser/password_manager_setting.h"
-#include "components/password_manager/core/browser/password_manager_settings_service.h"
+#include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
+#include "components/pref_registry/pref_registry_syncable.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/web_contents.h"
 #include "url/origin.h"
 
 FederatedIdentityAutoReauthnPermissionContext::
     FederatedIdentityAutoReauthnPermissionContext(
         HostContentSettingsMap* host_content_settings_map,
-        permissions::PermissionDecisionAutoBlocker* permission_autoblocker)
+        permissions::PermissionDecisionAutoBlocker* permission_autoblocker,
+        PrefService* pref_service)
     : host_content_settings_map_(host_content_settings_map),
-      permission_autoblocker_(permission_autoblocker) {}
+      permission_autoblocker_(permission_autoblocker),
+      pref_service_(pref_service) {}
 
 FederatedIdentityAutoReauthnPermissionContext::
     ~FederatedIdentityAutoReauthnPermissionContext() = default;
 
-void FederatedIdentityAutoReauthnPermissionContext::
-    OnPasswordManagerSettingsServiceInitialized(
-        password_manager::PasswordManagerSettingsService* settings_service) {
-  password_manager_settings_service_ = settings_service;
-}
-
-void FederatedIdentityAutoReauthnPermissionContext::Shutdown() {
-  password_manager_settings_service_ = nullptr;
+// static
+void FederatedIdentityAutoReauthnPermissionContext::RegisterProfilePrefs(
+    user_prefs::PrefRegistrySyncable* registry) {
+  registry->RegisterBooleanPref(
+      password_manager::prefs::kCredentialsEnableAutosignin, true,
+      user_prefs::PrefRegistrySyncable::SYNCABLE_PRIORITY_PREF);
 }
 
 bool FederatedIdentityAutoReauthnPermissionContext::
     IsAutoReauthnSettingEnabled() {
-  return password_manager_settings_service_ &&
-         password_manager_settings_service_->IsSettingEnabled(
-             password_manager::PasswordManagerSetting::kAutoSignIn) &&
+  return pref_service_ &&
+         pref_service_->GetBoolean(
+             password_manager::prefs::kCredentialsEnableAutosignin) &&
          host_content_settings_map_->GetDefaultContentSetting(
              ContentSettingsType::FEDERATED_IDENTITY_AUTO_REAUTHN_PERMISSION,
              /*provider_id=*/nullptr) != ContentSetting::CONTENT_SETTING_BLOCK;
@@ -54,16 +54,7 @@ bool FederatedIdentityAutoReauthnPermissionContext::IsAutoReauthnEmbargoed(
 
 bool FederatedIdentityAutoReauthnPermissionContext::
     IsAutoReauthnDisabledByEmbedder(content::WebContents* web_contents) {
-  if (!web_contents) {
-    return false;
-  }
-  Profile* profile =
-      Profile::FromBrowserContext(web_contents->GetBrowserContext());
-  const auto* tab_interface =
-      tabs::TabInterface::MaybeGetFromContents(web_contents);
-  auto* actor_service = actor::ActorKeyedService::Get(profile);
-  return tab_interface && actor_service &&
-         actor_service->IsActiveOnTab(*tab_interface);
+  return false;
 }
 
 void FederatedIdentityAutoReauthnPermissionContext::RecordEmbargoForAutoReauthn(

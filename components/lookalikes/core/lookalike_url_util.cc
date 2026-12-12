@@ -20,7 +20,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/trace_event/trace_event.h"
 #include "base/values.h"
-#include "build/build_config.h"
 #include "components/lookalikes/core/safety_tips_config.h"
 #include "components/security_interstitials/core/pref_names.h"
 #include "components/url_formatter/spoof_checks/common_words/common_words_util.h"
@@ -1471,14 +1470,7 @@ LookalikeActionType GetActionForMatchType(
       return LookalikeActionType::kShowSafetyTip;
 
     case LookalikeUrlMatchType::kTargetEmbedding:
-#if BUILDFLAG(IS_IOS)
-      // TODO(crbug.com/40705070): Only enable target embedding on iOS once we
-      // can
-      //    check engaged sites. Otherwise, false positives are too high.
-      return LookalikeActionType::kRecordMetrics;
-#else
       return LookalikeActionType::kShowInterstitial;
-#endif
 
     case LookalikeUrlMatchType::kTargetEmbeddingForSafetyTips:
       return LookalikeActionType::kShowSafetyTip;

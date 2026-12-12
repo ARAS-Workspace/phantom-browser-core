@@ -85,9 +85,7 @@ constexpr const char* kDisallowedFeatures[] = {
     extensions::manifest_keys::kSockets,
     extensions::manifest_keys::kTheme,
     extensions::manifest_keys::kTrialTokens,
-    extensions::manifest_keys::kTtsEngine,
     extensions::manifest_keys::kUrlHandlers,
-    extensions::manifest_keys::kUsbPrinters,
     extensions::manifest_keys::kWebview,
 
     // Compiled manifest keys.
@@ -114,12 +112,6 @@ constexpr const char* kDisallowedFeatures[] = {
     // need to ensure they are included in this list.
     "action_handlers",
     "file_system_provider_capabilities",
-
-// Unlike the keys above, chromeos_system_extension *is* only defined on
-// ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-    extensions::manifest_keys::kChromeOSSystemExtension,
-#endif
 
     // The following features have no declared constant, but are present in
     // the manifest_features file (they may be used only in a single other file,

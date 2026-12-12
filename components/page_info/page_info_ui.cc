@@ -16,7 +16,6 @@
 #include "components/content_settings/core/browser/permission_settings_registry.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/page_info/core/features.h"
 #include "components/page_info/page_info.h"
 #include "components/page_info/page_info_ui.h"
 #include "components/page_info/page_info_ui_delegate.h"
@@ -24,8 +23,6 @@
 #include "components/permissions/permission_manager.h"
 #include "components/permissions/permission_util.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/security_interstitials/core/common_string_util.h"
 #include "components/strings/grit/components_branded_strings.h"
 #include "components/strings/grit/components_strings.h"
@@ -39,17 +36,10 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "components/resources/android/theme_resources.h"
-#else
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/native_theme/native_theme.h"  // nogncheck
-#endif
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-#include "components/safe_browsing/content/browser/password_protection/password_protection_service.h"
-#endif
 
 namespace {
 
@@ -86,13 +76,6 @@ base::span<const PageInfoUI::PermissionUIInfo> GetContentSettingsUIInfo() {
       {ContentSettingsType::BACKGROUND_SYNC,
        IDS_SITE_SETTINGS_TYPE_BACKGROUND_SYNC,
        IDS_SITE_SETTINGS_TYPE_BACKGROUND_SYNC_MID_SENTENCE},
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_SITE_SETTINGS_TYPE_PROTECTED_MEDIA_ID,
-       IDS_SITE_SETTINGS_TYPE_PROTECTED_MEDIA_ID_MID_SENTENCE},
-#endif
-      {ContentSettingsType::ADS, IDS_SITE_SETTINGS_TYPE_ADS,
-       IDS_SITE_SETTINGS_TYPE_ADS_MID_SENTENCE},
       {ContentSettingsType::SOUND, IDS_SITE_SETTINGS_TYPE_SOUND,
        IDS_SITE_SETTINGS_TYPE_SOUND_MID_SENTENCE},
       {ContentSettingsType::CLIPBOARD_READ_WRITE,
@@ -107,10 +90,6 @@ base::span<const PageInfoUI::PermissionUIInfo> GetContentSettingsUIInfo() {
               ? IDS_SITE_SETTINGS_TYPE_MOTION_AND_LIGHT_SENSORS_MID_SENTENCE
               : IDS_SITE_SETTINGS_TYPE_MOTION_SENSORS_MID_SENTENCE,
       },
-      {ContentSettingsType::USB_GUARD, IDS_SITE_SETTINGS_TYPE_USB_DEVICES,
-       IDS_SITE_SETTINGS_TYPE_USB_DEVICES_MID_SENTENCE},
-      {ContentSettingsType::SERIAL_GUARD, IDS_SITE_SETTINGS_TYPE_SERIAL_PORTS,
-       IDS_SITE_SETTINGS_TYPE_SERIAL_PORTS_MID_SENTENCE},
       {ContentSettingsType::BLUETOOTH_GUARD,
        IDS_SITE_SETTINGS_TYPE_BLUETOOTH_DEVICES,
        IDS_SITE_SETTINGS_TYPE_BLUETOOTH_DEVICES_MID_SENTENCE},
@@ -154,7 +133,6 @@ base::span<const PageInfoUI::PermissionUIInfo> GetContentSettingsUIInfo() {
       {ContentSettingsType::AUTO_PICTURE_IN_PICTURE,
        IDS_SITE_SETTINGS_TYPE_AUTO_PICTURE_IN_PICTURE,
        IDS_SITE_SETTINGS_TYPE_AUTO_PICTURE_IN_PICTURE_MID_SENTENCE},
-#if !BUILDFLAG(IS_ANDROID)
       // Page Info Permissions that are not defined in Android.
       {ContentSettingsType::CAPTURED_SURFACE_CONTROL,
        IDS_SITE_SETTINGS_TYPE_CAPTURED_SURFACE_CONTROL_SHARED_TABS,
@@ -163,8 +141,6 @@ base::span<const PageInfoUI::PermissionUIInfo> GetContentSettingsUIInfo() {
        IDS_SITE_SETTINGS_TYPE_KEYBOARD_LOCK_MID_SENTENCE},
       {ContentSettingsType::LOCAL_FONTS, IDS_SITE_SETTINGS_TYPE_FONT_ACCESS,
        IDS_SITE_SETTINGS_TYPE_FONT_ACCESS_MID_SENTENCE},
-      {ContentSettingsType::HID_GUARD, IDS_SITE_SETTINGS_TYPE_HID_DEVICES,
-       IDS_SITE_SETTINGS_TYPE_HID_DEVICES_MID_SENTENCE},
       {ContentSettingsType::IMAGES, IDS_SITE_SETTINGS_TYPE_IMAGES,
        IDS_SITE_SETTINGS_TYPE_IMAGES_MID_SENTENCE},
       {ContentSettingsType::POINTER_LOCK, IDS_SITE_SETTINGS_TYPE_POINTER_LOCK,
@@ -172,11 +148,6 @@ base::span<const PageInfoUI::PermissionUIInfo> GetContentSettingsUIInfo() {
       {ContentSettingsType::WEB_APP_INSTALLATION,
        IDS_SITE_SETTINGS_TYPE_WEB_APP_INSTALLATION,
        IDS_SITE_SETTINGS_TYPE_WEB_APP_INSTALLATION_MID_SENTENCE},
-#endif
-#if BUILDFLAG(IS_CHROMEOS)
-      {ContentSettingsType::WEB_PRINTING, IDS_SITE_SETTINGS_TYPE_WEB_PRINTING,
-       IDS_SITE_SETTINGS_TYPE_WEB_PRINTING_MID_SENTENCE},
-#endif
   };
   return kPermissionUIInfo;
 }
@@ -314,15 +285,6 @@ std::u16string GetPermissionAskStateString(ContentSettingsType type) {
       message_id = IDS_PAGE_INFO_STATE_TEXT_LOOPBACK_NETWORK_ASK;
       break;
     // Guard content settings:
-    case ContentSettingsType::USB_GUARD:
-      message_id = IDS_PAGE_INFO_STATE_TEXT_USB_ASK;
-      break;
-    case ContentSettingsType::HID_GUARD:
-      message_id = IDS_PAGE_INFO_STATE_TEXT_HID_DEVICES_ASK;
-      break;
-    case ContentSettingsType::SERIAL_GUARD:
-      message_id = IDS_PAGE_INFO_STATE_TEXT_SERIAL_ASK;
-      break;
     case ContentSettingsType::BLUETOOTH_GUARD:
       message_id = IDS_PAGE_INFO_STATE_TEXT_BLUETOOTH_DEVICES_ASK;
       break;
@@ -347,11 +309,6 @@ std::u16string GetPermissionAskStateString(ContentSettingsType type) {
     case ContentSettingsType::WEB_APP_INSTALLATION:
       message_id = IDS_PAGE_INFO_STATE_TEXT_WEB_APP_INSTALLATION_ASK;
       break;
-#if BUILDFLAG(IS_CHROMEOS)
-    case ContentSettingsType::WEB_PRINTING:
-      message_id = IDS_PAGE_INFO_STATE_TEXT_WEB_PRINTING_ASK;
-      break;
-#endif
     default:
       NOTREACHED();
   }
@@ -372,21 +329,11 @@ PageInfoUI::CookiesRwsInfo::CookiesRwsInfo(const std::u16string& owner_name)
 
 PageInfoUI::CookiesRwsInfo::~CookiesRwsInfo() = default;
 
-PageInfoUI::ChosenObjectInfo::ChosenObjectInfo(
-    const PageInfo::ChooserUIInfo& ui_info,
-    std::unique_ptr<permissions::ObjectPermissionContextBase::Object>
-        chooser_object)
-    : ui_info(ui_info), chooser_object(std::move(chooser_object)) {}
-
-PageInfoUI::ChosenObjectInfo::~ChosenObjectInfo() = default;
-
 PageInfoUI::IdentityInfo::IdentityInfo()
     : identity_status(PageInfo::SITE_IDENTITY_STATUS_UNKNOWN),
-      safe_browsing_status(PageInfo::SAFE_BROWSING_STATUS_NONE),
       safety_tip_info({security_state::SafetyTipStatus::kUnknown, GURL()}),
       connection_status(PageInfo::SITE_CONNECTION_STATUS_UNKNOWN),
-      show_ssl_decision_revoke_button(false),
-      show_change_password_buttons(false) {}
+      show_ssl_decision_revoke_button(false) {}
 
 PageInfoUI::IdentityInfo::~IdentityInfo() = default;
 
@@ -395,71 +342,6 @@ PageInfoUI::PageFeatureInfo::PageFeatureInfo()
 
 std::unique_ptr<PageInfoUI::SecurityDescription>
 PageInfoUI::GetSecurityDescription(const IdentityInfo& identity_info) const {
-  switch (identity_info.safe_browsing_status) {
-    case PageInfo::SAFE_BROWSING_STATUS_NONE:
-      break;
-    case PageInfo::SAFE_BROWSING_STATUS_MALWARE:
-      return CreateSecurityDescription(SecuritySummaryColor::RED,
-                                       IDS_PAGE_INFO_SAFE_BROWSING_SUMMARY,
-                                       IDS_PAGE_INFO_MALWARE_DETAILS,
-                                       SecurityDescriptionType::SAFE_BROWSING);
-    case PageInfo::SAFE_BROWSING_STATUS_SOCIAL_ENGINEERING:
-      return CreateSecurityDescription(SecuritySummaryColor::RED,
-                                       IDS_PAGE_INFO_SAFE_BROWSING_SUMMARY,
-                                       IDS_PAGE_INFO_SOCIAL_ENGINEERING_DETAILS,
-                                       SecurityDescriptionType::SAFE_BROWSING);
-    case PageInfo::SAFE_BROWSING_STATUS_UNWANTED_SOFTWARE:
-      return CreateSecurityDescription(SecuritySummaryColor::RED,
-                                       IDS_PAGE_INFO_SAFE_BROWSING_SUMMARY,
-                                       IDS_PAGE_INFO_UNWANTED_SOFTWARE_DETAILS,
-                                       SecurityDescriptionType::SAFE_BROWSING);
-    case PageInfo::SAFE_BROWSING_STATUS_SAVED_PASSWORD_REUSE: {
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      auto security_description = CreateSecurityDescription(
-          SecuritySummaryColor::RED,
-          IDS_PAGE_INFO_CHANGE_PASSWORD_SAVED_PASSWORD_SUMMARY, 0,
-          SecurityDescriptionType::SAFE_BROWSING);
-      security_description->details = identity_info.safe_browsing_details;
-      return security_description;
-#else
-      NOTREACHED();
-#endif
-    }
-    case PageInfo::SAFE_BROWSING_STATUS_SIGNED_IN_SYNC_PASSWORD_REUSE:
-    case PageInfo::SAFE_BROWSING_STATUS_SIGNED_IN_NON_SYNC_PASSWORD_REUSE:
-    case PageInfo::SAFE_BROWSING_STATUS_ENTERPRISE_PASSWORD_REUSE: {
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      auto security_description = CreateSecurityDescription(
-          SecuritySummaryColor::RED, IDS_PAGE_INFO_CHANGE_PASSWORD_SUMMARY, 0,
-          SecurityDescriptionType::SAFE_BROWSING);
-      security_description->details = identity_info.safe_browsing_details;
-      return security_description;
-#else
-      NOTREACHED();
-#endif
-    }
-    case PageInfo::SAFE_BROWSING_STATUS_BILLING:
-      return CreateSecurityDescription(SecuritySummaryColor::RED,
-                                       IDS_PAGE_INFO_BILLING_SUMMARY,
-                                       IDS_PAGE_INFO_BILLING_DETAILS,
-                                       SecurityDescriptionType::SAFE_BROWSING);
-    case PageInfo::SAFE_BROWSING_STATUS_MANAGED_POLICY_WARN:
-      return CreateSecurityDescription(SecuritySummaryColor::ENTERPRISE,
-                                       IDS_PAGE_INFO_ENTERPRISE_WARN_SUMMARY,
-                                       IDS_PAGE_INFO_ENTERPRISE_WARN_DETAILS,
-                                       SecurityDescriptionType::SAFE_BROWSING);
-    case PageInfo::SAFE_BROWSING_STATUS_MANAGED_POLICY_BLOCK:
-      return CreateSecurityDescription(SecuritySummaryColor::ENTERPRISE,
-                                       IDS_PAGE_INFO_ENTERPRISE_BLOCK_SUMMARY,
-                                       IDS_PAGE_INFO_ENTERPRISE_BLOCK_DETAILS,
-                                       SecurityDescriptionType::SAFE_BROWSING);
-    case PageInfo::SAFE_BROWSING_STATUS_WARNABLE_SUSPICIOUS_SITE:
-      return CreateSecurityDescription(SecuritySummaryColor::RED,
-                                       IDS_PAGE_INFO_SUSPICIOUS_SITE_SUMMARY,
-                                       IDS_PAGE_INFO_SUSPICIOUS_SITE_DETAILS,
-                                       SecurityDescriptionType::SAFE_BROWSING);
-  }
-
   std::unique_ptr<SecurityDescription> safety_tip_security_desc =
       CreateSafetyTipSecurityDescription(identity_info.safety_tip_info);
   if (safety_tip_security_desc) {
@@ -467,53 +349,6 @@ PageInfoUI::GetSecurityDescription(const IdentityInfo& identity_info) const {
   }
 
   switch (identity_info.identity_status) {
-#if BUILDFLAG(IS_ANDROID)
-    case PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE:
-      return CreateSecurityDescription(SecuritySummaryColor::GREEN, 0,
-                                       IDS_PAGE_INFO_INTERNAL_PAGE,
-                                       SecurityDescriptionType::INTERNAL);
-    case PageInfo::SITE_IDENTITY_STATUS_EV_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_1QWAC_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_CERT:
-      switch (identity_info.connection_status) {
-        case PageInfo::SITE_CONNECTION_STATUS_INSECURE_ACTIVE_SUBRESOURCE:
-          return CreateSecurityDescription(
-              SecuritySummaryColor::RED, IDS_PAGE_INFO_NOT_SECURE_SUMMARY_SHORT,
-              IDS_PAGE_INFO_NOT_SECURE_DETAILS,
-              SecurityDescriptionType::CONNECTION);
-        case PageInfo::SITE_CONNECTION_STATUS_INSECURE_FORM_ACTION:
-          return CreateSecurityDescription(
-              SecuritySummaryColor::RED,
-              IDS_PAGE_INFO_MIXED_CONTENT_SUMMARY_SHORT,
-              IDS_PAGE_INFO_NOT_SECURE_DETAILS,
-              SecurityDescriptionType::CONNECTION);
-        case PageInfo::SITE_CONNECTION_STATUS_INSECURE_PASSIVE_SUBRESOURCE:
-          return CreateSecurityDescription(
-              SecuritySummaryColor::RED,
-              IDS_PAGE_INFO_MIXED_CONTENT_SUMMARY_SHORT,
-              IDS_PAGE_INFO_MIXED_CONTENT_DETAILS,
-              SecurityDescriptionType::CONNECTION);
-        default:
-          // Do not show details for secure connections.
-          int details = 0;
-          if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
-            // When the QWAC feature is enabled, a UI that more closely matches
-            // desktop is used.
-            details = IDS_PAGE_INFO_SECURE_DETAILS;
-          }
-          return CreateSecurityDescription(
-              SecuritySummaryColor::GREEN, IDS_PAGE_INFO_SECURE_SUMMARY,
-              details, SecurityDescriptionType::CONNECTION);
-      }
-    case PageInfo::SITE_IDENTITY_STATUS_DEPRECATED_SIGNATURE_ALGORITHM:
-    case PageInfo::SITE_IDENTITY_STATUS_UNKNOWN:
-    case PageInfo::SITE_IDENTITY_STATUS_NO_CERT:
-    default:
-      return CreateSecurityDescription(SecuritySummaryColor::RED,
-                                       IDS_PAGE_INFO_NOT_SECURE_SUMMARY_SHORT,
-                                       IDS_PAGE_INFO_NOT_SECURE_DETAILS,
-                                       SecurityDescriptionType::CONNECTION);
-#else
     case PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE:
       // Internal pages on desktop have their own UI implementations which
       // should never call this function.
@@ -552,7 +387,6 @@ PageInfoUI::GetSecurityDescription(const IdentityInfo& identity_info) const {
                                        IDS_PAGE_INFO_NOT_SECURE_SUMMARY,
                                        IDS_PAGE_INFO_NOT_SECURE_DETAILS,
                                        SecurityDescriptionType::CONNECTION);
-#endif
   }
 }
 
@@ -622,22 +456,18 @@ std::u16string PageInfoUI::PermissionStateToUIString(
   const PermissionSetting effective_setting = GetEffectiveSetting(
       permission.type, permission.setting, permission.default_setting);
   if (info->delegate().IsAnyPermissionAllowed(effective_setting)) {
-#if !BUILDFLAG(IS_ANDROID)
     if (permission.type == ContentSettingsType::SOUND &&
         delegate->IsBlockAutoPlayEnabled() && !permission.setting) {
       return l10n_util::GetStringUTF16(
           IDS_PAGE_INFO_BUTTON_TEXT_AUTOMATIC_BY_DEFAULT);
     }
-#endif
     if (!permission.setting) {
       message_id = IDS_PAGE_INFO_STATE_TEXT_ALLOWED_BY_DEFAULT;
-#if !BUILDFLAG(IS_ANDROID)
       } else if (permission.is_one_time) {
         DCHECK_EQ(permission.source, SettingSource::kUser);
         DCHECK(permissions::PermissionUtil::DoesSupportTemporaryGrants(
             permission.type));
         message_id = IDS_PAGE_INFO_STATE_TEXT_ALLOWED_ONCE;
-#endif
       } else {
         message_id = IDS_PAGE_INFO_STATE_TEXT_ALLOWED;
       }
@@ -645,19 +475,15 @@ std::u16string PageInfoUI::PermissionStateToUIString(
     return GetPermissionAskStateString(permission.type);
   } else {
     if (!permission.setting) {
-#if !BUILDFLAG(IS_ANDROID)
         if (permission.type == ContentSettingsType::SOUND) {
           return l10n_util::GetStringUTF16(
               IDS_PAGE_INFO_BUTTON_TEXT_MUTED_BY_DEFAULT);
         }
-#endif
         message_id = IDS_PAGE_INFO_STATE_TEXT_NOT_ALLOWED_BY_DEFAULT;
     } else {
-#if !BUILDFLAG(IS_ANDROID)
         if (permission.type == ContentSettingsType::SOUND) {
           return l10n_util::GetStringUTF16(IDS_PAGE_INFO_STATE_TEXT_MUTED);
         }
-#endif
         message_id = IDS_PAGE_INFO_STATE_TEXT_NOT_ALLOWED;
     }
   }
@@ -888,74 +714,6 @@ bool PageInfoUI::IsToggleOn(const PageInfo::PermissionInfo& permission) {
 SkColor PageInfoUI::GetSecondaryTextColor() {
   return SK_ColorGRAY;
 }
-
-#if BUILDFLAG(IS_ANDROID)
-// static
-int PageInfoUI::GetIdentityIconID(PageInfo::SiteIdentityStatus status) {
-  switch (status) {
-    case PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE:
-      if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
-        return IDR_PAGEINFO_INTERNAL;
-      } else {
-        return IDR_PAGEINFO_GOOD;
-      }
-    case PageInfo::SITE_IDENTITY_STATUS_UNKNOWN:
-    case PageInfo::SITE_IDENTITY_STATUS_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_EV_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_1QWAC_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_ISOLATED_WEB_APP:
-      if (base::FeatureList::IsEnabled(net::features::kVerifyQWACs)) {
-        return IDR_PAGEINFO_GOOD_NEW;
-      } else {
-        return IDR_PAGEINFO_GOOD;
-      }
-    case PageInfo::SITE_IDENTITY_STATUS_NO_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_ERROR:
-    case PageInfo::SITE_IDENTITY_STATUS_DEPRECATED_SIGNATURE_ALGORITHM:
-      return IDR_PAGEINFO_BAD;
-  }
-
-  return 0;
-}
-
-int PageInfoUI::GetIdentityIconColorID(PageInfo::SiteIdentityStatus status) {
-  switch (status) {
-    case PageInfo::SITE_IDENTITY_STATUS_UNKNOWN:
-    case PageInfo::SITE_IDENTITY_STATUS_INTERNAL_PAGE:
-    case PageInfo::SITE_IDENTITY_STATUS_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_EV_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_1QWAC_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_ISOLATED_WEB_APP:
-      return IDR_PAGEINFO_GOOD_COLOR;
-    case PageInfo::SITE_IDENTITY_STATUS_NO_CERT:
-    case PageInfo::SITE_IDENTITY_STATUS_DEPRECATED_SIGNATURE_ALGORITHM:
-      return IDR_PAGEINFO_WARNING_COLOR;
-    case PageInfo::SITE_IDENTITY_STATUS_ERROR:
-      return IDR_PAGEINFO_BAD_COLOR;
-  }
-  return 0;
-}
-
-int PageInfoUI::GetConnectionIconColorID(
-    PageInfo::SiteConnectionStatus status) {
-  switch (status) {
-    case PageInfo::SITE_CONNECTION_STATUS_UNKNOWN:
-    case PageInfo::SITE_CONNECTION_STATUS_INTERNAL_PAGE:
-    case PageInfo::SITE_CONNECTION_STATUS_ENCRYPTED:
-    case PageInfo::SITE_CONNECTION_STATUS_ISOLATED_WEB_APP:
-      return IDR_PAGEINFO_GOOD_COLOR;
-    case PageInfo::SITE_CONNECTION_STATUS_INSECURE_PASSIVE_SUBRESOURCE:
-    case PageInfo::SITE_CONNECTION_STATUS_INSECURE_FORM_ACTION:
-    case PageInfo::SITE_CONNECTION_STATUS_UNENCRYPTED:
-      return IDR_PAGEINFO_WARNING_COLOR;
-    case PageInfo::SITE_CONNECTION_STATUS_INSECURE_ACTIVE_SUBRESOURCE:
-    case PageInfo::SITE_CONNECTION_STATUS_ENCRYPTED_ERROR:
-      return IDR_PAGEINFO_BAD_COLOR;
-  }
-  return 0;
-}
-
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // static
 bool PageInfoUI::ContentSettingsTypeInPageInfo(ContentSettingsType type) {

@@ -167,12 +167,10 @@ class NET_EXPORT CertVerifyProc
     //  Additional SPKIs to consider as distrusted during path validation.
     std::vector<std::vector<uint8_t>> additional_distrusted_spkis;
 
-#if !BUILDFLAG(IS_CHROMEOS)
     // If true, use the user-added certs in the system trust store for path
     // validation.
     // This only has an impact if the Chrome Root Store is being used.
     bool include_system_trust_store = true;
-#endif
 
     // Delegate that determines whether CT is required for each verification.
     // May be nullptr if CT is not enabled.
@@ -189,7 +187,7 @@ class NET_EXPORT CertVerifyProc
     kMaxValue = kChainLengthOne
   };
 
-#if !(BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(CHROME_ROOT_STORE_ONLY))
+#if !BUILDFLAG(CHROME_ROOT_STORE_ONLY)
   // Creates and returns a CertVerifyProc that uses the system verifier.
   // |cert_net_fetcher| may not be used, depending on the implementation.
   static scoped_refptr<CertVerifyProc> CreateSystemVerifyProc(
@@ -197,16 +195,6 @@ class NET_EXPORT CertVerifyProc
       scoped_refptr<CRLSet> crl_set);
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-  // Creates and returns a CertVerifyProcBuiltin using the SSL SystemTrustStore.
-  static scoped_refptr<CertVerifyProc> CreateBuiltinVerifyProc(
-      scoped_refptr<CertNetFetcher> cert_net_fetcher,
-      scoped_refptr<CRLSet> crl_set,
-      std::unique_ptr<CTVerifier> ct_verifier,
-      scoped_refptr<CTPolicyEnforcer> ct_policy_enforcer,
-      const InstanceParams instance_params,
-      std::optional<network_time::TimeTracker> time_tracker);
-#endif
 
 #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
   // Creates and returns a CertVerifyProcBuiltin using the Chrome Root Store

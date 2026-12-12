@@ -31,10 +31,6 @@
 #include "third_party/blink/public/common/chrome_debug_urls.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/debug/invalid_access_win.h"
-#endif
-
 namespace content {
 
 class ScopedAllowWaitForDebugURL {
@@ -43,12 +39,6 @@ class ScopedAllowWaitForDebugURL {
 };
 
 namespace {
-
-#if BUILDFLAG(IS_WIN)
-const char kAsanCrashDomain[] = "crash";
-const char kAsanCorruptHeapBlock[] = "/browser-corrupt-heap-block";
-const char kAsanCorruptHeap[] = "/browser-corrupt-heap";
-#endif
 
 std::optional<viz::mojom::MemoryInvalidAccessType> MapCrashTypeToMojom(
     const std::string& crash_type) {
@@ -97,16 +87,6 @@ bool IsAsanDebugURL(const GURL& url) {
     return false;
   }
 
-#if BUILDFLAG(IS_WIN)
-  if (!(url.is_valid() && url.SchemeIs(kChromeUIScheme) &&
-        url.DomainIs(kAsanCrashDomain) && url.has_path())) {
-    return false;
-  }
-  if (url.path() == kAsanCorruptHeapBlock || url.path() == kAsanCorruptHeap) {
-    return true;
-  }
-#endif
-
   return false;
 }
 
@@ -139,19 +119,6 @@ void HandleAsanDebugURL(const GURL& url) {
     }
   }
 
-#if defined(ADDRESS_SANITIZER) || BUILDFLAG(IS_HWASAN)
-#if BUILDFLAG(IS_WIN)
-  if (url.path() == kAsanCorruptHeapBlock) {
-    base::debug::AsanCorruptHeapBlock();
-    return;
-  }
-  if (url.path() == kAsanCorruptHeap) {
-    base::debug::AsanCorruptHeap();
-    return;
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
-#endif
 }
 
 NOINLINE void HangCurrentThread() {
@@ -183,17 +150,10 @@ bool IsDebugURL(const GURL& url) {
 
   if (url == blink::kChromeUIBrowserCrashURL ||
       url == blink::kChromeUIBrowserDcheckURL ||
-#if BUILDFLAG(IS_WIN)
-      url == blink::kChromeUIBrowserHeapCorruptionURL ||
-#endif
       url == blink::kChromeUIBrowserUIHang ||
       url == blink::kChromeUIDelayedBrowserUIHang ||
       url == blink::kChromeUIGpuCleanURL ||
-      url == blink::kChromeUIGpuCrashURL ||
-#if BUILDFLAG(IS_ANDROID)
-      url == blink::kChromeUIGpuJavaCrashURL ||
-#endif
-      url == blink::kChromeUIGpuHangURL ||
+      url == blink::kChromeUIGpuCrashURL || url == blink::kChromeUIGpuHangURL ||
       url == blink::kChromeUIMemoryPressureCriticalURL ||
       url == blink::kChromeUIMemoryPressureModerateURL) {
     return true;
@@ -234,12 +194,6 @@ void HandleDebugURL(const GURL& url,
     DCHECK(false);
     return;
   }
-#if BUILDFLAG(IS_WIN)
-  if (url == blink::kChromeUIBrowserHeapCorruptionURL) {
-    // Induce an intentional heap corruption in the browser process.
-    base::debug::win::TerminateWithHeapCorruption();
-  }
-#endif
   if (url == blink::kChromeUIBrowserUIHang) {
     HangCurrentThread();
     return;
@@ -265,15 +219,6 @@ void HandleDebugURL(const GURL& url,
     }
     return;
   }
-#if BUILDFLAG(IS_ANDROID)
-  if (url == blink::kChromeUIGpuJavaCrashURL) {
-    auto* host = GpuProcessHost::Get();
-    if (host) {
-      host->gpu_service()->ThrowJavaException();
-    }
-    return;
-  }
-#endif
   if (url == blink::kChromeUIGpuHangURL) {
     auto* host = GpuProcessHost::Get();
     if (host) {

@@ -27,35 +27,11 @@
 #include "services/test/echo/public/mojom/echo.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/base_paths.h"
-#include "base/files/file_path.h"
-#include "base/path_service.h"
-#include "content/public/browser/service_process_host_passkeys.h"
-#endif
-
-#if (BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)))
+#if BUILDFLAG(IS_MAC)
 #include "content/public/browser/browser_child_process_host.h"
 #endif
 
 namespace content {
-
-#if BUILDFLAG(IS_WIN)
-using LoadStatus = echo::mojom::EchoService::LoadStatus;
-namespace {
-// This is used as the module name to load, and to make the DLL filename.
-constexpr const wchar_t* kEchoPreloadLibrary = L"echo_preload_library";
-
-// DLL path relative to current executable.
-base::FilePath GetDllPath(std::wstring mod_name) {
-  mod_name.append(L".dll");
-  auto exe_dir = base::PathService::CheckedGet(base::BasePathKey::DIR_EXE);
-  return exe_dir.Append(mod_name);
-}
-}  // namespace
-#endif  // BUILDFLAG(IS_WIN)
 
 constexpr char kTestUrl[] = "https://foo.bar";
 
@@ -324,22 +300,6 @@ IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest,
   EXPECT_EQ(1, observer2.terminate_count);
 }
 
-// Pre-IPC crash detection is only available on Windows.
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, ObservePreIpcCrash) {
-  EchoServiceProcessObserver observer;
-  auto echo_service = ServiceProcessHost::Launch<echo::mojom::EchoService>(
-      ServiceProcessHost::Options()
-          .WithSite(GURL(kTestUrl))
-          .WithExtraCommandLineSwitches(
-              {switches::kUtilityImmediateCrashForTesting})
-          .Pass());
-  observer.WaitForLaunch();
-  bool crashed_pre_ipc = observer.WaitForCrash();
-  EXPECT_TRUE(crashed_pre_ipc);
-}
-#endif  // #if BUILDFLAG(IS_WIN)
-
 IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, IdleTimeout) {
   EchoServiceProcessObserver observer;
   auto echo_service = ServiceProcessHost::Launch<echo::mojom::EchoService>();
@@ -371,115 +331,6 @@ IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, IdleTimeout) {
   observer.WaitForDeath();
 }
 
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryNotSet) {
-  EchoServiceProcessObserver observer;
-  auto echo_service = ServiceProcessHost::Launch<echo::mojom::EchoService>(
-      ServiceProcessHost::Options().Pass());
-  observer.WaitForLaunch();
-
-  base::RunLoop loop;
-  echo_service->LoadNativeLibrary(
-      GetDllPath(kEchoPreloadLibrary), /*call_winmm_delayload=*/false,
-      base::BindLambdaForTesting([&](LoadStatus status, uint32_t result) {
-        EXPECT_EQ(LoadStatus::kFailedLoadLibrary, status);
-        EXPECT_EQ(DWORD{ERROR_ACCESS_DENIED}, result);
-        loop.Quit();
-      }));
-  loop.Run();
-}
-
-IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryPreloaded) {
-  std::vector<base::FilePath> preloads;
-  preloads.push_back(GetDllPath(kEchoPreloadLibrary));
-
-  EchoServiceProcessObserver observer;
-  auto echo_service = ServiceProcessHost::Launch<echo::mojom::EchoService>(
-      ServiceProcessHost::Options()
-          .WithPreloadedLibraries(
-              preloads, ServiceProcessHostPreloadLibraries::GetPassKey())
-          .Pass());
-  observer.WaitForLaunch();
-
-  base::RunLoop loop;
-  echo_service->LoadNativeLibrary(
-      GetDllPath(kEchoPreloadLibrary),
-      /*call_winmm_delayload=*/true,
-      base::BindLambdaForTesting([&](LoadStatus status, uint32_t result) {
-        EXPECT_EQ(LoadStatus::kSuccess, status);
-        EXPECT_EQ(0u, result);
-        loop.Quit();
-      }));
-  loop.Run();
-}
-
-IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryMultiple) {
-  std::vector<base::FilePath> preloads;
-  // dbghelp is a placeholder - it will likely be loaded already - this test is
-  // validating that multiple libraries can be sent into the child.
-  preloads.push_back(GetDllPath(L"dbghelp"));
-  preloads.push_back(GetDllPath(kEchoPreloadLibrary));
-
-  EchoServiceProcessObserver observer;
-  auto echo_service = ServiceProcessHost::Launch<echo::mojom::EchoService>(
-      ServiceProcessHost::Options()
-          .WithPreloadedLibraries(
-              preloads, ServiceProcessHostPreloadLibraries::GetPassKey())
-          .Pass());
-  observer.WaitForLaunch();
-
-  base::RunLoop loop;
-  echo_service->LoadNativeLibrary(
-      GetDllPath(kEchoPreloadLibrary), /*call_winmm_delayload=*/false,
-      base::BindLambdaForTesting([&](LoadStatus status, uint32_t result) {
-        EXPECT_EQ(LoadStatus::kSuccess, status);
-        EXPECT_EQ(0u, result);
-        loop.Quit();
-      }));
-  loop.Run();
-}
-
-IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryModName) {
-  std::vector<base::FilePath> preloads;
-  preloads.push_back(GetDllPath(kEchoPreloadLibrary));
-
-  EchoServiceProcessObserver observer;
-  auto echo_service = ServiceProcessHost::Launch<echo::mojom::EchoService>(
-      ServiceProcessHost::Options()
-          .WithPreloadedLibraries(
-              preloads, ServiceProcessHostPreloadLibraries::GetPassKey())
-          .Pass());
-  observer.WaitForLaunch();
-
-  base::RunLoop loop;
-  // Once preloaded can people simply provide the module name?
-  echo_service->LoadNativeLibrary(
-      base::FilePath(kEchoPreloadLibrary), /*call_winmm_delayload=*/false,
-      base::BindLambdaForTesting([&](LoadStatus status, uint32_t result) {
-        EXPECT_EQ(LoadStatus::kSuccess, status);
-        EXPECT_EQ(0u, result);
-        loop.Quit();
-      }));
-  loop.Run();
-}
-
-// This test causes a CHECK in the child at startup.
-IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, PreloadLibraryBadPath) {
-  std::vector<base::FilePath> preloads;
-  preloads.push_back(GetDllPath(L"this-is-not-a-library"));
-
-  EchoServiceProcessObserver observer;
-  auto echo_service = ServiceProcessHost::Launch<echo::mojom::EchoService>(
-      ServiceProcessHost::Options()
-          .WithSite(GURL(kTestUrl))  // For WaitForCrash().
-          .WithPreloadedLibraries(
-              preloads, ServiceProcessHostPreloadLibraries::GetPassKey())
-          .Pass());
-  observer.WaitForLaunch();
-  observer.WaitForCrash();
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, UtilityCheckIsTest) {
   mojo::Remote<echo::mojom::EchoService> echo_service;
   content::ServiceProcessHost::Launch(
@@ -490,10 +341,6 @@ IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, UtilityCheckIsTest) {
 }
 
 IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, Priority) {
-#if BUILDFLAG(IS_ANDROID)
-  // Process priority elevation is not supported on Android utility processes.
-  GTEST_SKIP();
-#else
   if (!base::Process::CanSetPriority()) {
     GTEST_SKIP()
         << "Setting process priority is not supported on this platform.";
@@ -506,12 +353,11 @@ IN_PROC_BROWSER_TEST_F(ServiceProcessHostBrowserTest, Priority) {
           .Pass());
   observer.WaitForLaunch();
   base::Process::Priority priority = observer.process().GetPriority(
-#if (BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS)))
+#if BUILDFLAG(IS_MAC)
       content::BrowserChildProcessHost::GetPortProvider()
 #endif
   );
   EXPECT_EQ(base::Process::Priority::kUserBlocking, priority);
-#endif
 }
 
 }  // namespace content

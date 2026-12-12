@@ -34,20 +34,17 @@ void MediaBrowserTest::SetUpCommandLine(base::CommandLine* command_line) {
       switches::autoplay::kNoUserGestureRequiredPolicy);
 
   std::vector<base::test::FeatureRef> enabled_features = {
-#if BUILDFLAG(IS_ANDROID)
-    features::kLogJsConsoleMessages,
-#endif
   };
 
   std::vector<base::test::FeatureRef> disabled_features = {
-    // Disable fallback after decode error to avoid unexpected test pass on
-    // the fallback path.
-    media::kFallbackAfterDecodeError,
+      // Disable fallback after decode error to avoid unexpected test pass on
+      // the fallback path.
+      media::kFallbackAfterDecodeError,
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-    // Disable out of process audio on Linux due to process spawn
-    // failures. http://crbug.com/40636948
-    features::kAudioServiceOutOfProcess,
+#if BUILDFLAG(IS_LINUX)
+      // Disable out of process audio on Linux due to process spawn
+      // failures. http://crbug.com/40636948
+      features::kAudioServiceOutOfProcess,
 #endif
   };
 

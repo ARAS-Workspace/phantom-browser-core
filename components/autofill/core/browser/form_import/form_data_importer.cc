@@ -13,7 +13,6 @@
 #include "base/check_deref.h"
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
-#include "build/build_config.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
@@ -175,12 +174,10 @@ FormDataImporter::ExtractedFormData FormDataImporter::ExtractFormData(
         GetPaymentsFormDataImporter().ExtractCreditCard(submitted_form);
   }
 
-#if !BUILDFLAG(IS_IOS)
   if (payment_methods_autofill_enabled) {
     extracted_form_data.extracted_iban =
         GetPaymentsFormDataImporter().ExtractIban(submitted_form);
   }
-#endif  // !BUILDFLAG(IS_IOS)
 
   if (profile_autofill_enabled &&
       !base::FeatureList::IsEnabled(features::kAutofillDisableAddressImport)) {

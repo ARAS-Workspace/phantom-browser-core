@@ -43,42 +43,12 @@ void StubGpuService::StartPeakMemoryMonitor(uint32_t sequence_num) {}
 void StubGpuService::GetPeakMemoryUsage(uint32_t sequence_num,
                                         GetPeakMemoryUsageCallback callback) {}
 
-#if BUILDFLAG(IS_CHROMEOS)
-void StubGpuService::CreateJpegDecodeAccelerator(
-    mojo::PendingReceiver<chromeos_camera::mojom::MjpegDecodeAccelerator>
-        jda_receiver) {}
-void StubGpuService::CreateJpegEncodeAccelerator(
-    mojo::PendingReceiver<chromeos_camera::mojom::JpegEncodeAccelerator>
-        jea_receiver) {}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN)
-void StubGpuService::RegisterDCOMPSurfaceHandle(
-    mojo::PlatformHandle surface_handle,
-    RegisterDCOMPSurfaceHandleCallback callback) {}
-void StubGpuService::UnregisterDCOMPSurfaceHandle(
-    const base::UnguessableToken& token) {}
-#endif
-
 void StubGpuService::CreateVideoEncodeAcceleratorProvider(
     mojo::PendingReceiver<media::mojom::VideoEncodeAcceleratorProvider>
         receiver) {}
 
-void StubGpuService::BindWebNNContextProvider(
-    mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> receiver,
-    int32_t client_id,
-    uint64_t client_tracing_id,
-    bool is_incognito) {}
-
-void StubGpuService::BindWebNNServiceIntrospection(
-    mojo::PendingReceiver<webnn::mojom::WebNNServiceIntrospection> receiver) {}
-
 void StubGpuService::GetVideoMemoryUsageStats(
     GetVideoMemoryUsageStatsCallback callback) {}
-
-#if BUILDFLAG(IS_WIN)
-void StubGpuService::RequestDXGIInfo(RequestDXGIInfoCallback callback) {}
-#endif
 
 void StubGpuService::LoadedBlob(const gpu::GpuDiskCacheHandle& handle,
                                 const std::string& key,

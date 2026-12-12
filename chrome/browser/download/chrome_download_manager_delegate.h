@@ -26,27 +26,11 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_path_reservation_tracker.h"
 #include "components/download/public/common/download_target_info.h"
-#include "components/enterprise/buildflags/buildflags.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/common/proto/download_file_types.pb.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/download_manager_delegate.h"
 #include "extensions/buildflags/buildflags.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/shell_dialogs/selected_file_info.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/download/android/download_dialog_bridge.h"  // nogncheck crbug.com/40147906
-#include "chrome/browser/download/android/download_message_bridge.h"  // nogncheck crbug.com/40147906
-#endif
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-#include "base/types/expected.h"
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-#include "chrome/browser/download/download_completion_blocker.h"
-#endif
 
 class DownloadPrefs;
 class Profile;
@@ -59,19 +43,6 @@ class DownloadManager;
 namespace extensions {
 class CrxInstaller;
 class CrxInstallError;
-}
-#endif
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-namespace enterprise_obfuscation {
-enum class Error;
-}
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-namespace safe_browsing {
-class DownloadProtectionService;
-enum class DownloadCheckResult;
 }
 #endif
 
@@ -98,17 +69,6 @@ class ChromeDownloadManagerDelegate
   static bool IsDangerTypeBlocked(download::DownloadDangerType danger_type);
 
   void SetDownloadManager(content::DownloadManager* dm);
-
-#if BUILDFLAG(IS_ANDROID)
-  void ShowDownloadDialog(gfx::NativeWindow native_window,
-                          int64_t total_bytes,
-                          DownloadLocationDialogType dialog_type,
-                          const base::FilePath& suggested_path,
-                          DownloadDialogBridge::DialogCallback callback);
-
-  void SetDownloadDialogBridgeForTesting(DownloadDialogBridge* bridge);
-  void SetDownloadMessageBridgeForTesting(DownloadMessageBridge* bridge);
-#endif
 
   // Callbacks passed to GetNextId() will not be called until the returned
   // callback is called.
@@ -149,8 +109,6 @@ class ChromeDownloadManagerDelegate
                       const base::FilePath::StringType& default_extension,
                       bool can_save_as_complete,
                       content::SavePackagePathPickedCallback callback) override;
-  void SanitizeSavePackageResourceName(base::FilePath* filename,
-                                       const GURL& source_url) override;
   void SanitizeDownloadParameters(
       download::DownloadUrlParameters* params) override;
   void OpenDownload(download::DownloadItem* download) override;
@@ -174,13 +132,7 @@ class ChromeDownloadManagerDelegate
       download::DownloadItem* download_item,
       base::flat_map<base::FilePath, base::FilePath> save_package_files,
       content::SavePackageAllowedCallback callback) override;
-#if BUILDFLAG(IS_ANDROID)
-  bool IsFromExternalApp(download::DownloadItem* item) override;
-  bool ShouldOpenPdfInline() override;
-  bool IsDownloadRestrictedByPolicy() override;
-#else
   void AttachExtraInfo(download::DownloadItem* item) override;
-#endif  // BUILDFLAG(IS_ANDROID)
   bool SupportsHistoryLoading() override;
 
   // Opens a download using the platform handler. DownloadItem::OpenDownload,
@@ -189,31 +141,6 @@ class ChromeDownloadManagerDelegate
   void OpenDownloadUsingPlatformHandler(download::DownloadItem* download);
 
   DownloadPrefs* download_prefs() { return download_prefs_.get(); }
-
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-  // The state of a safebrowsing check.
-  class SafeBrowsingState : public DownloadCompletionBlocker {
-   public:
-    SafeBrowsingState() = default;
-
-    SafeBrowsingState(const SafeBrowsingState&) = delete;
-    SafeBrowsingState& operator=(const SafeBrowsingState&) = delete;
-
-    ~SafeBrowsingState() override;
-
-    // String pointer used for identifying safebrowsing data associated with
-    // a download item.
-    static const char kSafeBrowsingUserDataKey[];
-  };
-
-  // Callback function after the DownloadProtectionService completes.
-  void CheckClientDownloadDone(uint32_t download_id,
-                               safe_browsing::DownloadCheckResult result);
-
-  // Callback function after scanning completes for a save package.
-  void CheckSavePackageScanningDone(uint32_t download_id,
-                                    safe_browsing::DownloadCheckResult result);
-#endif  // SAFE_BROWSING_DOWNLOAD_PROTECTION
 
   base::WeakPtr<ChromeDownloadManagerDelegate> GetWeakPtr();
 
@@ -239,10 +166,6 @@ class ChromeDownloadManagerDelegate
   virtual bool IsOpenInBrowserPreferredForFile(const base::FilePath& path);
 
  protected:
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-  virtual safe_browsing::DownloadProtectionService*
-      GetDownloadProtectionService();
-#endif
 
   // Show file picker for |download|.
   virtual void ShowFilePickerForDownload(
@@ -266,11 +189,6 @@ class ChromeDownloadManagerDelegate
           conflict_action,
       const base::FilePath& containment_directory,
       ReservedPathCallback callback) override;
-#if BUILDFLAG(IS_ANDROID)
-  void RequestIncognitoWarningConfirmation(
-      content::WebContents* web_contents,
-      IncognitoWarningConfirmationCallback) override;
-#endif
   void RequestConfirmation(download::DownloadItem* download,
                            const base::FilePath& suggested_virtual_path,
                            DownloadConfirmationReason reason,
@@ -283,11 +201,6 @@ class ChromeDownloadManagerDelegate
                         CheckDownloadUrlCallback callback) override;
   void GetFileMimeType(const base::FilePath& path,
                        GetFileMimeTypeCallback callback) override;
-
-#if BUILDFLAG(IS_ANDROID)
-  virtual void OnDownloadCanceled(download::DownloadItem* download,
-                                  bool has_no_external_storage);
-#endif
 
   // Called when the file picker returns the confirmation result.
   void OnConfirmationCallbackComplete(
@@ -328,14 +241,6 @@ class ChromeDownloadManagerDelegate
   void ShouldCompleteDownloadInternal(uint32_t download_id,
                                       base::OnceClosure user_complete_callback);
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-  // Called when obfuscated download files are deobfuscated.
-  void OnDeobfuscationComplete(
-      uint32_t download_id,
-      base::OnceClosure callback,
-      base::expected<void, enterprise_obfuscation::Error> deobfuscation_result);
-#endif
-
   // Sets the next download id based on download database records, and runs all
   // cached id callbacks.
   void SetNextId(uint32_t id);
@@ -346,8 +251,7 @@ class ChromeDownloadManagerDelegate
   void OnDownloadTargetDetermined(
       uint32_t download_id,
       download::DownloadTargetCallback callback,
-      download::DownloadTargetInfo target_info,
-      safe_browsing::DownloadFileType::DangerLevel danger_level);
+      download::DownloadTargetInfo target_info);
 
   // Sends a download report when the dangerous download is opened. This action
   // can be performed multiple times after the warning is bypassed, so this
@@ -382,42 +286,7 @@ class ChromeDownloadManagerDelegate
   // content::DownloadManager::Observer
   void OnManagerInitialized() override;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Called after a unique file name is generated in the case that there is a
-  // TARGET_CONFLICT and the new file name should be displayed to the user.
-  void GenerateUniqueFileNameDone(
-      const std::string& download_guid,
-      DownloadTargetDeterminerDelegate::ConfirmationCallback callback,
-      download::PathValidationResult result,
-      const base::FilePath& target_path);
-  // Return true if the mime type is pdf and Chrome supports open this pdf.
-  bool IsPdfAndSupported(const std::string& mime_type,
-                         content::WebContents* web_contents);
-
-  // Called after user interacted on the incognito download confirmation message
-  // before proceeding to save a package.
-  void RequestIncognitoSavePackageConfirmationDone(
-      const GURL& url,
-      const base::FilePath& suggested_path,
-      content::SavePackagePathPickedCallback callback,
-      bool accept);
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Called after attempting to obtain a temporary directory for deobfuscating
-  // virtual files.
-  void OnCreateDeobfuscationTempFile(uint32_t download_id,
-                                     const base::FilePath& virtual_path,
-                                     download::LocalPathCallback callback,
-                                     base::FilePath temp_file_path);
-#endif
-
   raw_ptr<Profile, DanglingUntriaged> profile_;
-
-#if BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<DownloadDialogBridge> download_dialog_bridge_;
-  std::unique_ptr<DownloadMessageBridge> download_message_bridge_;
-#endif
 
   // If history database fails to initialize, this will always be kInvalidId.
   // Otherwise, the first available download id is assigned from history

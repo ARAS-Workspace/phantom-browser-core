@@ -10,7 +10,6 @@
 #include "base/files/file_path.h"
 #include "base/no_destructor.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "ui/base/cursor/cursor_factory.h"
 #include "ui/base/ime/input_method_minimal.h"
 #include "ui/display/types/native_display_delegate.h"
@@ -30,9 +29,6 @@
 #include "ui/ozone/public/system_input_injector.h"
 #include "ui/platform_window/platform_window_init_properties.h"
 
-#if BUILDFLAG(IS_FUCHSIA)
-#include "ui/base/ime/fuchsia/input_method_fuchsia.h"
-#endif
 
 namespace ui {
 
@@ -107,8 +103,8 @@ class OzonePlatformHeadlessImpl : public OzonePlatformHeadless {
     return std::make_unique<InputMethodMinimal>(ime_key_event_dispatcher);
   }
 
-// Desktop Linux, not CastOS.
-#if BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CASTOS)
+// Desktop Linux.
+#if BUILDFLAG(IS_LINUX)
   const PlatformProperties& GetPlatformProperties() override {
     static base::NoDestructor<OzonePlatform::PlatformProperties> properties;
     static bool initialized = false;

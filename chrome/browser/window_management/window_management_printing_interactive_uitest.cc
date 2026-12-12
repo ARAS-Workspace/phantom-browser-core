@@ -15,19 +15,12 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "ui/display/screen_base.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/shell.h"
-#include "ui/display/test/display_manager_test_api.h"  // nogncheck
-#endif                                                 // BUILDFLAG(IS_CHROMEOS)
-
 class WindowManagementTest : public InProcessBrowserTest {
  public:
   void SetUp() override {
-#if !BUILDFLAG(IS_CHROMEOS)
     display::Screen::SetScreenInstance(&screen_);
     screen_.display_list().AddDisplay({1, gfx::Rect(0, 0, 803, 600)},
                                       display::DisplayList::Type::PRIMARY);
-#endif
     InProcessBrowserTest::SetUp();
   }
 
@@ -41,21 +34,16 @@ class WindowManagementTest : public InProcessBrowserTest {
 
   void TearDown() override {
     InProcessBrowserTest::TearDown();
-#if !BUILDFLAG(IS_CHROMEOS)
     display::Screen::SetScreenInstance(nullptr);
-#endif
   }
 
  protected:
   std::unique_ptr<net::EmbeddedTestServer> https_test_server_;
-#if !BUILDFLAG(IS_CHROMEOS)
   display::ScreenBase screen_;
-#endif
 };
 
-// TODO(crbug.com/40115071): Windows crashes static casting to ScreenWin.
 // TODO(crbug.com/433855037): Disabling on Mac due to flakiness.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_NoCrashOnEventsDuringHandlerPrint \
   DISABLED_NoCrashOnEventsDuringHandlerPrint
 #else
@@ -68,10 +56,6 @@ class WindowManagementTest : public InProcessBrowserTest {
 IN_PROC_BROWSER_TEST_F(WindowManagementTest,
                        MAYBE_NoCrashOnEventsDuringHandlerPrint) {
   // Update the display configuration to mock display changes.
-#if BUILDFLAG(IS_CHROMEOS)
-  display::test::DisplayManagerTestApi(ash::Shell::Get()->display_manager())
-      .UpdateDisplay("0+0-803x600");
-#endif  // BUILDFLAG(IS_CHROMEOS)
   ASSERT_EQ(1, display::Screen::Get()->GetNumDisplays());
 
   // Navigate in a new tab to observe the test screen instance as needed.
@@ -105,14 +89,9 @@ IN_PROC_BROWSER_TEST_F(WindowManagementTest,
   ASSERT_TRUE(EvalJs(tab, script).is_ok());
 
   // Alter the display to trigger the currentscreenchange event and print().
-#if BUILDFLAG(IS_CHROMEOS)
-  display::test::DisplayManagerTestApi(ash::Shell::Get()->display_manager())
-      .UpdateDisplay("0+0-807x600");
-#else
   screen_.display_list().UpdateDisplay({1, gfx::Rect(0, 0, 807, 600)},
                                        display::DisplayList::Type::PRIMARY);
   EXPECT_EQ(screen_.display_list().displays().size(), 1u);
-#endif  // BUILDFLAG(IS_CHROMEOS)
   ASSERT_EQ(1, display::Screen::Get()->GetNumDisplays());
 
   content::WebContents* print_preview =
@@ -122,14 +101,9 @@ IN_PROC_BROWSER_TEST_F(WindowManagementTest,
   content::AwaitDocumentOnLoadCompleted(print_preview);
 
   // Add a second display while the print preview dialog is showing.
-#if BUILDFLAG(IS_CHROMEOS)
-  display::test::DisplayManagerTestApi(ash::Shell::Get()->display_manager())
-      .UpdateDisplay("0+0-807x600,1000+0-804x600");
-#else
   screen_.display_list().AddDisplay({2, gfx::Rect(1000, 0, 804, 600)},
                                     display::DisplayList::Type::NOT_PRIMARY);
   EXPECT_EQ(screen_.display_list().displays().size(), 2u);
-#endif  // BUILDFLAG(IS_CHROMEOS)
   ASSERT_EQ(2, display::Screen::Get()->GetNumDisplays());
 
   // Cancel print to unfreeze the tab's JS and check that no crash occurred.

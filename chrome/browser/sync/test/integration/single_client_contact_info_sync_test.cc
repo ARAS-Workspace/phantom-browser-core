@@ -37,9 +37,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "third_party/protobuf/src/google/protobuf/io/zero_copy_stream_impl_lite.h"
-#endif
 
 namespace {
 
@@ -53,7 +51,6 @@ using testing::ElementsAre;
 using testing::IsEmpty;
 using testing::UnorderedElementsAre;
 
-#if !BUILDFLAG(IS_ANDROID)
 std::string CreateSerializedProtoField(int field_number,
                                        const std::string& value) {
   std::string result;
@@ -74,9 +71,7 @@ MATCHER_P2(HasContactInfoWithGuidAndUnknownFields, guid, unknown_fields, "") {
   return arg.specifics().contact_info().guid() == guid &&
          arg.specifics().contact_info().unknown_fields() == unknown_fields;
 }
-#endif
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // Matches a sync::entity_data has a contact info field with `address`.
 MATCHER_P(HasContactInfoWithAddress, address, "") {
   return base::UTF8ToUTF16(
@@ -89,7 +84,6 @@ MATCHER_P(HasContactInfoWithAddress, address, "") {
 MATCHER_P(HasContactInfoWithFirstName, first_name, "") {
   return arg->GetRawInfo(autofill::FieldType::NAME_FIRST) == first_name;
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Checker to wait until the CONTACT_INFO datatype becomes (in)active, depending
 // on `expect_active`.
@@ -276,8 +270,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest, FinalizeAfterImport) {
           .Wait());
 }
 
-// ChromeOS does not support signing out of a primary account.
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest, ClearOnSignout) {
   const AutofillProfile kProfile = BuildTestAccountProfile();
   AddSpecificsToServer(AsContactInfoSpecifics(kProfile), GetFakeServer());
@@ -291,7 +283,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest, ClearOnSignout) {
                   &GetPersonalDataManager()->address_data_manager(), IsEmpty())
                   .Wait());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Specialized fixture to test the behavior for custom passphrase users with and
 // without kSyncEnableContactInfoDataTypeForCustomPassphraseUsers enabled.
@@ -330,12 +321,7 @@ INSTANTIATE_TEST_SUITE_P(
                                       : "_DisabledForCustomPassphrase");
     });
 
-// TODO(crbug.com/336993637): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_Passphrase DISABLED_Passphrase
-#else
 #define MAYBE_Passphrase Passphrase
-#endif
 IN_PROC_BROWSER_TEST_P(SingleClientContactInfoPassphraseSyncTest,
                        MAYBE_Passphrase) {
   ASSERT_TRUE(SetupSyncAndHideAccountNameEmailProfile());
@@ -352,7 +338,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoPassphraseSyncTest,
 }
 
 // Transport Mode is only supported on these platforms.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // CONTACT_INFO should be able to run in transport mode and the availability of
 // account profiles should depend on the signed-in state.
 IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest, TransportMode) {
@@ -460,9 +446,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest, AuthErrorState) {
                   ->address_data_manager()
                   .IsEligibleForAddressAccountStorage());
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
                        PreservesUnsupportedFieldsDataOnCommits) {
   // Create an unsupported field with an unused tag.
@@ -510,7 +495,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
                   HasContactInfoWithGuidAndUnknownFields(profile2.guid(), "")));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
                        ShouldReturnLocalDataDescriptions) {
   ASSERT_TRUE(SetupClients());
@@ -656,7 +640,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
       ElementsAre(HasContactInfoWithFirstName(
           profile1.GetRawInfo(autofill::FieldType::NAME_FIRST))));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
                        DisabledForManagedAccounts) {
@@ -666,6 +649,5 @@ IN_PROC_BROWSER_TEST_P(SingleClientContactInfoSyncTest,
   EXPECT_FALSE(
       GetSyncService(0)->GetActiveDataTypes().Has(syncer::CONTACT_INFO));
 }
-#endif
 
 }  // namespace

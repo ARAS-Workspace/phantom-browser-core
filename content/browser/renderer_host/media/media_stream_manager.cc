@@ -87,22 +87,7 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_com_initializer.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "content/browser/gpu/chromeos/video_capture_dependencies.h"
-#include "media/capture/video/chromeos/camera_hal_dispatcher_impl.h"
-#include "media/capture/video/chromeos/jpeg_accelerator_provider.h"
-#include "media/capture/video/chromeos/public/cros_features.h"
-#include "media/capture/video/chromeos/system_event_monitor_impl.h"
-#include "media/capture/video/chromeos/video_capture_device_factory_chromeos.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "content/browser/media/captured_surface_controller.h"
-#endif
 
 using ::blink::mojom::MediaDeviceType;
 
@@ -448,7 +433,6 @@ bool ChangeSourceSupported(const MediaStreamDevices& devices) {
   return true;  // getDisplayMedia() now supported by default.
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 MediaStreamManager::CapturedSurfaceControllerFactoryCallback
 MakeDefaultCapturedSurfaceControllerFactory() {
   return base::BindRepeating(
@@ -459,7 +443,6 @@ MakeDefaultCapturedSurfaceControllerFactory() {
             capturer_rfh_id, captured_wc_id, on_zoom_level_change_callback);
       });
 }
-#endif
 
 const blink::MediaStreamDevice* GetStreamDevice(
     const blink::mojom::StreamDevices& stream_devices,
@@ -674,10 +657,6 @@ class MediaStreamManager::DeviceRequest {
       state_[static_cast<int>(stream_type)] = new_state;
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    NotifyMultiCaptureStateChanged(requesting_render_frame_host_id, new_state);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
     MediaObserver* media_observer =
         GetContentClient()->browser()->GetMediaObserver();
     if (!media_observer) {
@@ -839,7 +818,6 @@ class MediaStreamManager::DeviceRequest {
       blink::mojom::MediaStreamType type,
       media::mojom::CaptureHandlePtr capture_handle) {}
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // If capturing a tab, returns the tab's |WebContentsMediaCaptureId|.
   // Otherwise, returns an empty |WebContentsMediaCaptureId|.
   WebContentsMediaCaptureId GetCapturedTabId() const {
@@ -877,7 +855,6 @@ class MediaStreamManager::DeviceRequest {
 
   // If capturing a tab, zoom-level updates are received through this callback.
   virtual void OnZoomLevelChange(const std::string& label, int zoom_level) {}
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
   // Marks that CSC was used at least once during this capture-session.
   void SetCapturedSurfaceControlActive() {
@@ -930,66 +907,6 @@ class MediaStreamManager::DeviceRequest {
   virtual base::WeakPtr<DeviceRequest> GetWeakPtr() = 0;
 
  private:
-#if BUILDFLAG(IS_CHROMEOS)
-  void NotifyMultiCaptureStateChanged(GlobalRenderFrameHostId frame_host_id,
-                                      MediaRequestState new_state) {
-    if (!IsGetAllScreensMedia()) {
-      return;
-    }
-    switch (new_state) {
-      case MediaRequestState::MEDIA_REQUEST_STATE_OPENING: {
-        base::OnceClosure stop_callback = base::BindPostTask(
-            GetIOThreadTaskRunner({}),
-            base::BindOnce(&MediaStreamManager::StopMediaStreamFromBrowser,
-                           base::Unretained(MediaStreamManager::GetInstance()),
-                           label_));
-        GetUIThreadTaskRunner({})->PostTask(
-            FROM_HERE,
-            base::BindOnce(
-                [](GlobalRenderFrameHostId renderer_id, std::string label,
-                   base::OnceClosure stop_callback) {
-                  GetContentClient()->browser()->NotifyMultiCaptureStateChanged(
-                      renderer_id, label,
-                      ContentBrowserClient::MultiCaptureChanged::kStarted,
-                      std::move(stop_callback));
-                },
-                frame_host_id, label_, std::move(stop_callback)));
-        break;
-      }
-      case MediaRequestState::MEDIA_REQUEST_STATE_ERROR:
-        GetUIThreadTaskRunner({})->PostTask(
-            FROM_HERE,
-            base::BindOnce(
-                [](GlobalRenderFrameHostId renderer_id, std::string label) {
-                  GetContentClient()->browser()->NotifyMultiCaptureStateChanged(
-                      renderer_id, label,
-                      ContentBrowserClient::MultiCaptureChanged::kStopped,
-                      base::NullCallback());
-                },
-                frame_host_id, label_));
-        break;
-      case MediaRequestState::MEDIA_REQUEST_STATE_CLOSING:
-        GetUIThreadTaskRunner({})->PostTask(
-            FROM_HERE,
-            base::BindOnce(
-                [](GlobalRenderFrameHostId renderer_id, std::string label) {
-                  GetContentClient()->browser()->NotifyMultiCaptureStateChanged(
-                      renderer_id, label,
-                      ContentBrowserClient::MultiCaptureChanged::kStopped,
-                      base::NullCallback());
-                },
-                frame_host_id, label_));
-        break;
-      case MediaRequestState::MEDIA_REQUEST_STATE_NOT_REQUESTED:
-      case MediaRequestState::MEDIA_REQUEST_STATE_REQUESTED:
-      case MediaRequestState::MEDIA_REQUEST_STATE_PENDING_APPROVAL:
-      case MediaRequestState::MEDIA_REQUEST_STATE_DONE:
-        // Nothing to do as usage indicators only need to shown while the
-        // capture is active.
-        break;
-    }
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Mark true if the MediaStreamDevice of |MediaStreamType| type should be
   // stopped but can't at the moment because of ongoing transfers.
@@ -1010,9 +927,7 @@ class MediaStreamManager::DeviceRequest {
   std::optional<std::string> video_raw_id_;
   GlobalRenderFrameHostId target_render_frame_host_id_;
   std::string label_;
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   std::unique_ptr<CapturedSurfaceController> captured_surface_controller_;
-#endif
   bool captured_surface_control_active_ = false;
 };
 
@@ -1231,7 +1146,6 @@ class MediaStreamManager::CreateDeviceRequest
     }
   }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   void OnZoomLevelChange(const std::string& label, int zoom_level) override {
     DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
@@ -1263,7 +1177,6 @@ class MediaStreamManager::CreateDeviceRequest
 
     zoom_level_change_callback_.Run(label, *device, zoom_level);
   }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
  private:
   DeviceChangedCallback device_changed_callback_;
@@ -1563,11 +1476,8 @@ MediaStreamManager::MediaStreamManager(media::AudioSystem* audio_system)
 MediaStreamManager::MediaStreamManager(
     media::AudioSystem* audio_system,
     std::unique_ptr<VideoCaptureProvider> video_capture_provider)
-    :
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-      captured_surface_controller_factory_(
+    : captured_surface_controller_factory_(
           MakeDefaultCapturedSurfaceControllerFactory()),
-#endif
       audio_system_(audio_system) {
   bool use_fake_ui_factory = false;
 
@@ -1611,31 +1521,10 @@ MediaStreamManager::MediaStreamManager(
     // For all platforms other than MacOS start a new thread.
     video_capture_thread_.emplace("VideoCaptureThread");
     base::Thread::Options thread_options;
-#if BUILDFLAG(IS_WIN)
-    // Use an STA Video Capture Thread to try to avoid crashes on enumeration
-    // of buggy third party Direct Show modules, http://crbug.com/428958.
-    video_capture_thread_->init_com_with_mta(false);
-    thread_options.message_pump_type = base::MessagePumpType::UI;
-#elif BUILDFLAG(IS_FUCHSIA)
-    // On Fuchsia IO thread is required for FIDL connections.
-    thread_options.message_pump_type = base::MessagePumpType::IO;
-#endif
     CHECK(video_capture_thread_->StartWithOptions(std::move(thread_options)));
     device_task_runner = video_capture_thread_->task_runner();
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-    if (media::ShouldUseCrosCameraService()) {
-      jpeg_accelerator_provider_ =
-          std::make_unique<media::JpegAcceleratorProviderImpl>(
-              base::BindRepeating(
-                  &VideoCaptureDependencies::CreateJpegDecodeAccelerator),
-              base::BindRepeating(
-                  &VideoCaptureDependencies::CreateJpegEncodeAccelerator));
-      system_event_monitor_ = std::make_unique<media::SystemEventMonitorImpl>();
-      media::CameraHalDispatcherImpl::GetInstance()->Start();
-    }
-#endif
     video_capture_provider = std::make_unique<VideoCaptureProviderSwitcher>(
         std::make_unique<ServiceVideoCaptureProvider>(
             base::BindRepeating(&SendVideoCaptureLogMessage)),
@@ -1644,7 +1533,7 @@ MediaStreamManager::MediaStreamManager(
   }
   InitializeMaybeAsync(std::move(video_capture_provider));
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
   if (base::FeatureList::IsEnabled(kReleaseVideoSourceProviderIfNotInUse)) {
     video_capture_hosts_.set_disconnect_handler(base::BindRepeating(
         &MediaStreamManager::OnVideoCaptureHostConnectionError,
@@ -2420,8 +2309,6 @@ bool MediaStreamManager::ValidateVideoSession(
   return ValidateSession(session_id, render_frame_host_id, SessionType::kVideo);
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-
 CapturedSurfaceController* MediaStreamManager::GetCapturedSurfaceController(
     GlobalRenderFrameHostId capturer_rfh_id,
     const base::UnguessableToken& session_id,
@@ -2449,7 +2336,6 @@ CapturedSurfaceController* MediaStreamManager::GetCapturedSurfaceController(
   result = blink::mojom::CapturedSurfaceControlResult::kSuccess;
   return controller;
 }
-#endif
 
 std::optional<MediaStreamDevice> MediaStreamManager::CloneExistingOpenDevice(
     const base::UnguessableToken& existing_device_session_id,
@@ -2585,21 +2471,6 @@ void MediaStreamManager::DeleteRequest(
 
   SendLogMessage(base::StringPrintf("DeleteRequest([label=%s])",
                                     request_it->first.c_str()));
-#if BUILDFLAG(IS_CHROMEOS)
-  if (request_it->second->IsGetAllScreensMedia()) {
-    GetUIThreadTaskRunner({})->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            [](GlobalRenderFrameHostId renderer_id, std::string label) {
-              GetContentClient()->browser()->NotifyMultiCaptureStateChanged(
-                  renderer_id, label,
-                  ContentBrowserClient::MultiCaptureChanged::kStopped,
-                  base::NullCallback());
-            },
-            request_it->second->requesting_render_frame_host_id,
-            request_it->first));
-  }
-#endif
 
   // Clean up permission controller subscription.
   GetUIThreadTaskRunner({})->PostTask(
@@ -3133,7 +3004,6 @@ void MediaStreamManager::FinalizeGenerateStreams(const std::string& label,
     return;
   }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   CHECK(!request->captured_surface_controller());
   const WebContentsMediaCaptureId captured_tab_id = request->GetCapturedTabId();
   if (!captured_tab_id.is_null()) {
@@ -3143,7 +3013,6 @@ void MediaStreamManager::FinalizeGenerateStreams(const std::string& label,
             base::BindRepeating(&DeviceRequest::OnZoomLevelChange,
                                 request->GetWeakPtr(), label)));
   }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
   // TODO(crbug.com/40216442): Generalize to multiple streams.
   DCHECK_EQ(1u, request->stream_devices_set.stream_devices.size());
@@ -3222,7 +3091,6 @@ void MediaStreamManager::PanTiltZoomPermissionChecked(
     return;
   }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // 1. Only the first call to SetCapturedDisplaySurfaceFocus() has an
   //    effect, so a direct call to SetCapturedDisplaySurfaceFocus()
   //    before the scheduled task is executed would render the scheduled
@@ -3240,7 +3108,6 @@ void MediaStreamManager::PanTiltZoomPermissionChecked(
                      /*is_from_microtask=*/false,
                      /*is_from_timer=*/true),
       conditional_focus_window_);
-#endif
 
   // We only start tracking once stream generation is truly complete.
   // If the CaptureHandle observable by this capturer has changed asynchronously
@@ -3843,7 +3710,6 @@ void MediaStreamManager::HandleChangeSourceRequestResponse(
                             ? request->stream_controls().audio.stream_type
                             : MediaStreamType::NO_SERVICE);
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   if (CapturedSurfaceController* const captured_surface_controller =
           request->captured_surface_controller()) {
     // Either inform the controller that it's now controlling a new tab,
@@ -3851,7 +3717,6 @@ void MediaStreamManager::HandleChangeSourceRequestResponse(
     captured_surface_controller->UpdateCaptureTarget(
         request->GetCapturedTabId());
   }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 }
 
 void MediaStreamManager::StopMediaStreamFromBrowser(const std::string& label) {
@@ -3960,19 +3825,6 @@ void MediaStreamManager::WillDestroyCurrentMessageLoop() {
   if (audio_input_device_manager_) {
     audio_input_device_manager_->UnregisterListener(this);
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // SystemEventMonitorImpl and JpegAcceleratorProviderImpl are created on the
-  // UI thread and must be destroyed there before the UI message loop stops.
-  if (system_event_monitor_) {
-    GetUIThreadTaskRunner({})->DeleteSoon(FROM_HERE,
-                                          std::move(system_event_monitor_));
-  }
-  if (jpeg_accelerator_provider_) {
-    GetUIThreadTaskRunner({})->DeleteSoon(
-        FROM_HERE, std::move(jpeg_accelerator_provider_));
-  }
-#endif
 
   audio_input_device_manager_ = nullptr;
   video_capture_manager_ = nullptr;
@@ -4174,7 +4026,6 @@ void MediaStreamManager::SetStateForTesting(
   requests_iterator->second->SetState(stream_type, new_state);
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 void MediaStreamManager::SetConditionalFocusWindowForTesting(
     base::TimeDelta window) {
   conditional_focus_window_ = window;
@@ -4185,7 +4036,6 @@ void MediaStreamManager::SetCapturedSurfaceControllerFactoryForTesting(
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
   captured_surface_controller_factory_ = std::move(factory);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 void MediaStreamManager::SetGenerateStreamsCallbackForTesting(
     GenerateStreamTestCallback test_callback) {
@@ -4434,7 +4284,6 @@ void MediaStreamManager::SetCapturedDisplaySurfaceFocus(
 }
 #endif  // BUILDFLAG(ENABLE_SCREEN_CAPTURE)
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 void MediaStreamManager::SendWheel(
     GlobalRenderFrameHostId capturer_rfh_id,
     const base::UnguessableToken& session_id,
@@ -4504,8 +4353,6 @@ void MediaStreamManager::RequestCapturedSurfaceControlPermission(
   controller->RequestPermission(std::move(callback));
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-
 void MediaStreamManager::RegisterDispatcherHost(
     std::unique_ptr<blink::mojom::MediaStreamDispatcherHost> host,
     mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver) {
@@ -4518,7 +4365,7 @@ void MediaStreamManager::RegisterVideoCaptureHost(
     mojo::PendingReceiver<media::mojom::VideoCaptureHost> receiver) {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
   video_capture_hosts_.Add(std::move(host), std::move(receiver));
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
   if (base::FeatureList::IsEnabled(kReleaseVideoSourceProviderIfNotInUse)) {
     media_devices_manager_->UpdateVideoCaptureHostsEmptyState(
         video_capture_hosts_.empty());
@@ -4841,7 +4688,7 @@ std::unique_ptr<MediaStreamUIProxy> MediaStreamManager::MakeFakeUIProxy(
   return fake_ui;
 }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
 void MediaStreamManager::OnVideoCaptureHostConnectionError() {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
   media_devices_manager_->UpdateVideoCaptureHostsEmptyState(

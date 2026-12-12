@@ -25,17 +25,12 @@ class TestPermissionsClient : public PermissionsClient {
       content::BrowserContext* browser_context) override;
   scoped_refptr<content_settings::CookieSettings> GetCookieSettings(
       content::BrowserContext* browser_context) override;
-  bool IsSubresourceFilterActivated(content::BrowserContext* browser_context,
-                                    const GURL& url) override;
   OriginKeyedPermissionActionService* GetOriginKeyedPermissionActionService(
       content::BrowserContext* browser_context) override;
   PermissionActionsHistory* GetPermissionActionsHistory(
       content::BrowserContext* browser_context) override;
   PermissionDecisionAutoBlocker* GetPermissionDecisionAutoBlocker(
       content::BrowserContext* browser_context) override;
-  ObjectPermissionContextBase* GetChooserContext(
-      content::BrowserContext* browser_context,
-      ContentSettingsType type) override;
   void GetUkmSourceId(ContentSettingsType permission_type,
                       content::BrowserContext* browser_context,
                       content::RenderFrameHost* render_frame_host,
@@ -52,11 +47,6 @@ class TestPermissionsClient : public PermissionsClient {
                                  const GURL& requester,
                                  bool already_overrode_requester) override;
   void SetIsPrivilegedInternalWebUI(bool is_privileged_internal_web_ui);
-
-#if BUILDFLAG(IS_ANDROID)
-  // Gets the name of the embedder.
-  const std::u16string GetClientApplicationName() const override;
-#endif
 
  private:
   TestPermissionsClient(const TestPermissionsClient&) = delete;

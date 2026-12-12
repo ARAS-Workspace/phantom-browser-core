@@ -21,11 +21,8 @@
 #include "chrome/browser/ui/extensions/extension_post_install_dialog.h"
 #include "chrome/browser/ui/extensions/extension_post_install_dialog_model.h"
 #include "chrome/browser/ui/extensions/installation_error_infobar_delegate.h"
-#include "chrome/browser/ui/navigator/browser_navigator.h"
-#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
 #include "chrome/browser/ui/simple_message_box.h"
-#include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
@@ -42,16 +39,6 @@
 #include "extensions/browser/install/crx_install_error.h"
 #include "extensions/common/extension.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/notifier_catalogs.h"
-#include "ash/public/cpp/system/toast_data.h"
-#include "ash/public/cpp/system/toast_manager.h"
-#include "chrome/grit/generated_resources.h"
-#include "ui/base/l10n/l10n_util.h"
-#else
-#include "chrome/common/url_constants.h"
-#endif
-
 using content::BrowserThread;
 using content::WebContents;
 using extensions::Extension;
@@ -65,36 +52,6 @@ BrowserWindowInterface* FindOrCreateVisibleBrowser(Profile* profile) {
     chrome::AddTabAt(browser, GURL(), -1, true);
   }
   return browser;
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Toast id and duration for extension install success.
-constexpr char kExtensionInstallSuccessToastId[] = "extension_install_success";
-
-void ShowToast(const std::string& id,
-               ash::ToastCatalogName catalog_name,
-               const std::u16string& text) {
-  ash::ToastManager::Get()->Show(ash::ToastData(id, catalog_name, text));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-void ShowAppInstalledNotification(
-    scoped_refptr<const extensions::Extension> extension,
-    Profile* profile) {
-#if BUILDFLAG(IS_CHROMEOS)
-  ShowToast(kExtensionInstallSuccessToastId,
-            ash::ToastCatalogName::kExtensionInstallSuccess,
-            l10n_util::GetStringFUTF16(IDS_EXTENSION_NOTIFICATION_INSTALLED,
-                                       base::UTF8ToUTF16(extension->name())));
-#else
-  Profile* current_profile = profile->GetOriginalProfile();
-  BrowserWindowInterface* browser_window =
-      FindOrCreateVisibleBrowser(current_profile);
-  CHECK(browser_window);
-  NavigateParams params(GetSingletonTabNavigateParams(
-      browser_window, GURL(chrome::kChromeUIAppsURL)));
-  Navigate(&params);
-#endif
 }
 
 }  // namespace
@@ -161,11 +118,6 @@ void ExtensionInstallUIDesktop::OnInstallSuccess(
               }
             },
             extension->id()));
-    return;
-  }
-
-  if (!use_app_installed_bubble()) {
-    ShowAppInstalledNotification(extension, profile());
     return;
   }
 }

@@ -87,9 +87,6 @@ TEST(PrintJobTest, SimplePrint) {
   bool check = false;
   scoped_refptr<PrintJob> job(base::MakeRefCounted<TestPrintJob>(&check));
   job->Initialize(std::make_unique<TestQuery>(), std::u16string(), 1);
-#if BUILDFLAG(IS_CHROMEOS)
-  job->SetSource(PrintJob::Source::kPrintPreview, /*source_id=*/"");
-#endif  // BUILDFLAG(IS_CHROMEOS)
   job->Stop();
   while (job->document()) {
     base::RunLoop().RunUntilIdle();
@@ -109,42 +106,5 @@ TEST(PrintJobTest, SimplePrintLateInit) {
   job.reset();
   EXPECT_TRUE(check);
 }
-
-#if BUILDFLAG(IS_WIN)
-TEST(PrintJobTest, PageRangeMapping) {
-  content::BrowserTaskEnvironment task_environment;
-
-  int page_count = 4;
-  std::vector<uint32_t> input_full = {0, 1, 2, 3};
-  std::vector<uint32_t> expected_output_full = {0, 1, 2, 3};
-  EXPECT_EQ(expected_output_full,
-            PrintJob::GetFullPageMapping(input_full, page_count));
-
-  std::vector<uint32_t> input_12 = {1, 2};
-  std::vector<uint32_t> expected_output_12 = {kInvalidPageIndex, 1, 2,
-                                              kInvalidPageIndex};
-  EXPECT_EQ(expected_output_12,
-            PrintJob::GetFullPageMapping(input_12, page_count));
-
-  std::vector<uint32_t> input_03 = {0, 3};
-  std::vector<uint32_t> expected_output_03 = {0, kInvalidPageIndex,
-                                              kInvalidPageIndex, 3};
-  EXPECT_EQ(expected_output_03,
-            PrintJob::GetFullPageMapping(input_03, page_count));
-
-  std::vector<uint32_t> input_0 = {0};
-  std::vector<uint32_t> expected_output_0 = {
-      0, kInvalidPageIndex, kInvalidPageIndex, kInvalidPageIndex};
-  EXPECT_EQ(expected_output_0,
-            PrintJob::GetFullPageMapping(input_0, page_count));
-
-  std::vector<uint32_t> input_invalid = {4, 100};
-  std::vector<uint32_t> expected_output_invalid = {
-      kInvalidPageIndex, kInvalidPageIndex, kInvalidPageIndex,
-      kInvalidPageIndex};
-  EXPECT_EQ(expected_output_invalid,
-            PrintJob::GetFullPageMapping(input_invalid, page_count));
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace printing

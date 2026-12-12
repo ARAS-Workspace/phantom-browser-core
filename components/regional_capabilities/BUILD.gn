@@ -2,16 +2,9 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-if (is_android) {
-  import("//build/config/android/config.gni")
-  import("//build/config/android/rules.gni")
-}
-
 static_library("regional_capabilities") {
   sources = [
     "enums.h",
-    "regional_capabilities_internals_data_holder.cc",
-    "regional_capabilities_internals_data_holder.h",
     "regional_capabilities_metrics.cc",
     "regional_capabilities_metrics.h",
     "regional_capabilities_prefs.cc",
@@ -40,26 +33,18 @@ static_library("regional_capabilities") {
     "//components/prefs",
     "//components/search_engines:search_engine_pref_names",
     "//components/strings",
-    "//components/webui/regional_capabilities_internals:constants",
     "//third_party/abseil-cpp:absl",
     "//third_party/search_engines_data:prepopulated_engines",
     "//third_party/search_engines_data:regional_settings",
   ]
-
-  if (is_android) {
-    deps += [ "//components/regional_capabilities/android:jni_headers" ]
-  }
 }
 
 source_set("country_access_reason") {
   visibility = [
     ":*",
-    "//chrome/browser/search_engine_choice:impl",
     "//chrome/browser/ui/webui/profile_internals",
-    "//chrome/browser/ui/webui/regional_capabilities_internals",
     "//components/metrics/private_metrics",
     "//components/search_engines",
-    "//ios/chrome/browser/webui/ui_bundled/regional_capabilities_internals",
   ]
 
   sources = [ "access/country_access_reason.h" ]
@@ -83,9 +68,6 @@ source_set("switches") {
   visibility = [
     ":*",
     "//components/search_engines:search_engine_utils",
-    "//ios/chrome/browser/metrics/model",
-    "//ios/chrome/browser/metrics/model:eg2_tests",
-    "//ios/chrome/browser/metrics/model:unit_tests",
   ]
 
   sources = [
@@ -99,11 +81,8 @@ source_set("switches") {
 source_set("data") {
   visibility = [
     ":*",
-    "//chrome/browser/regional_capabilities:metrics_provider_impl",
     "//components/search_engines",
     "//components/search_engines:unit_tests",
-    "//ios/chrome/browser/regional_capabilities/model",
-    "//ios/chrome/browser/regional_capabilities/model:unit_tests",
   ]
 
   sources = [

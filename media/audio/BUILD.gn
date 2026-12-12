@@ -137,7 +137,6 @@ source_set("audio") {
   ]
   deps = [
     "//base",
-    "//build:chromecast_buildflags",
     "//media/base",
     "//third_party/flac",
     "//third_party/opus",
@@ -200,97 +199,7 @@ source_set("audio") {
     ]
   }
 
-  if (is_ios) {
-    sources += [
-      "ios/audio_manager_ios.cc",
-      "ios/audio_manager_ios.h",
-      "ios/audio_private_api.h",
-      "ios/audio_session_manager_ios.h",
-      "ios/audio_session_manager_ios.mm",
-    ]
-
-    frameworks += [ "AVFoundation.framework" ]
-  }
-
-  if (is_win) {
-    sources += [
-      "win/audio_device_listener_win.cc",
-      "win/audio_device_listener_win.h",
-      "win/audio_ducker_win.cc",
-      "win/audio_ducker_win.h",
-      "win/audio_low_latency_input_win.cc",
-      "win/audio_low_latency_input_win.h",
-      "win/audio_low_latency_output_win.cc",
-      "win/audio_low_latency_output_win.h",
-      "win/audio_manager_win.cc",
-      "win/audio_manager_win.h",
-      "win/audio_session_creation_observer_win.cc",
-      "win/audio_session_creation_observer_win.h",
-      "win/audio_session_event_listener_win.cc",
-      "win/audio_session_event_listener_win.h",
-      "win/avrt_wrapper_win.cc",
-      "win/avrt_wrapper_win.h",
-      "win/core_audio_util_win.cc",
-      "win/core_audio_util_win.h",
-      "win/device_enumeration_win.cc",
-      "win/device_enumeration_win.h",
-      "win/waveout_output_win.cc",
-      "win/waveout_output_win.h",
-    ]
-
-    deps += [ "//media/base/win:media_foundation_util" ]
-
-    libs += [
-      "dxguid.lib",
-      "setupapi.lib",
-      "winmm.lib",
-      "mmdevapi.lib",
-    ]
-  }
-
-  if (is_android) {
-    sources += [
-      "android/aaudio_bluetooth_output.cc",
-      "android/aaudio_bluetooth_output.h",
-      "android/aaudio_input.cc",
-      "android/aaudio_input.h",
-      "android/aaudio_output.cc",
-      "android/aaudio_output.h",
-      "android/aaudio_stream_wrapper.cc",
-      "android/aaudio_stream_wrapper.h",
-      "android/audio_device.cc",
-      "android/audio_device.h",
-      "android/audio_device_id.cc",
-      "android/audio_device_id.h",
-      "android/audio_device_type.cc",
-      "android/audio_device_type.h",
-      "android/audio_manager_android.cc",
-      "android/audio_manager_android.h",
-      "android/muteable_audio_output_stream.h",
-    ]
-    if (media_use_opensles) {
-      sources += [
-        "android/opensles_input.cc",
-        "android/opensles_input.h",
-        "android/opensles_output.cc",
-        "android/opensles_output.h",
-        "android/opensles_util.cc",
-        "android/opensles_util.h",
-        "android/opensles_wrapper.cc",
-      ]
-    }
-    if (enable_passthrough_audio_codecs) {
-      sources += [
-        "android/audio_track_output_stream.cc",
-        "android/audio_track_output_stream.h",
-      ]
-    }
-    libs += [ "aaudio" ]
-
-    deps += [ "//media/base/android:media_jni_headers" ]
-  }
-
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     sources += [ "linux/audio_manager_linux.cc" ]
   }
 
@@ -308,22 +217,6 @@ source_set("audio") {
       "alsa/audio_manager_alsa.cc",
       "alsa/audio_manager_alsa.h",
     ]
-  }
-
-  if (use_cras) {
-    sources += [
-      "cras/audio_manager_cras.cc",
-      "cras/audio_manager_cras.h",
-      "cras/audio_manager_cras_base.cc",
-      "cras/audio_manager_cras_base.h",
-      "cras/cras_input.cc",
-      "cras/cras_input.h",
-      "cras/cras_unified.cc",
-      "cras/cras_unified.h",
-      "cras/cras_util.cc",
-      "cras/cras_util.h",
-    ]
-    configs += [ ":libcras" ]
   }
 
   if (use_pulseaudio) {
@@ -349,31 +242,6 @@ source_set("audio") {
     } else {
       deps += [ ":libpulse_stubs" ]
     }
-  }
-
-  if (is_fuchsia) {
-    sources += [
-      "fuchsia/audio_input_stream_fuchsia.cc",
-      "fuchsia/audio_input_stream_fuchsia.h",
-      "fuchsia/audio_manager_fuchsia.cc",
-      "fuchsia/audio_manager_fuchsia.h",
-      "fuchsia/audio_output_stream_fuchsia.cc",
-      "fuchsia/audio_output_stream_fuchsia.h",
-    ]
-    public_deps = [
-      "//third_party/fuchsia-sdk/sdk/fidl/fuchsia.media:fuchsia.media_hlcpp",
-      "//third_party/fuchsia-sdk/sdk/fidl/fuchsia.settings:fuchsia.settings_hlcpp",
-    ]
-    deps += [
-      "//media/fuchsia/common",
-      "//third_party/fuchsia-sdk/sdk/pkg/sys_cpp",
-    ]
-  }
-}
-
-if (use_cras) {
-  pkg_config("libcras") {
-    packages = [ "libcras" ]
   }
 }
 
@@ -445,7 +313,6 @@ source_set("unit_tests") {
     "audio_debug_recording_manager_unittest.cc",
     "audio_device_description_unittest.cc",
     "audio_device_stats_reporter_unittest.cc",
-    "audio_device_thread_unittest.cc",
     "audio_encoders_unittest.cc",
     "audio_input_device_unittest.cc",
     "audio_input_stream_data_interceptor_unittest.cc",
@@ -480,20 +347,6 @@ source_set("unit_tests") {
     "//media:media_config",
   ]
 
-  if (is_android) {
-    sources += [
-      "android/aaudio_stream_wrapper_unittest.cc",
-      "android/audio_android_unittest.cc",
-      "android/audio_device_id_unittest.cc",
-      "android/audio_device_type_unittest.cc",
-      "android/audio_device_unittest.cc",
-    ]
-    deps += [
-      "//media/gpu",
-      "//ui/gl",
-    ]
-  }
-
   if (is_apple) {
     sources += [
       "apple/audio_auhal_unittest.cc",
@@ -513,47 +366,6 @@ source_set("unit_tests") {
     frameworks = [
       "CoreMedia.framework",
       "ScreenCaptureKit.framework",
-    ]
-  }
-
-  if (use_cras) {
-    sources += [
-      "cras/audio_manager_cras_base_unittest.cc",
-      "cras/audio_manager_cras_unittest.cc",
-      "cras/cras_input_unittest.cc",
-      "cras/cras_unified_unittest.cc",
-    ]
-  }
-
-  if (is_win) {
-    sources += [
-      "win/audio_device_listener_win_unittest.cc",
-      "win/audio_low_latency_input_win_unittest.cc",
-      "win/audio_low_latency_output_win_unittest.cc",
-      "win/audio_output_win_unittest.cc",
-      "win/audio_session_creation_observer_win_unittest.cc",
-      "win/audio_session_event_listener_win_unittest.cc",
-      "win/core_audio_util_win_unittest.cc",
-      "win/device_enumeration_win_unittest.cc",
-      "win/test_support/fake_iactivate_audio_interface_async_operation.cc",
-      "win/test_support/fake_iactivate_audio_interface_async_operation.h",
-      "win/test_support/fake_iaudio_capture_client.cc",
-      "win/test_support/fake_iaudio_capture_client.h",
-      "win/test_support/fake_iaudio_client.cc",
-      "win/test_support/fake_iaudio_client.h",
-      "win/test_support/fake_win_wasapi_environment.cc",
-      "win/test_support/fake_win_wasapi_environment.h",
-      "win/test_support/wasapi_test_error_code.h",
-    ]
-
-    deps += [ "//media/gpu" ]
-  }
-
-  if (is_fuchsia) {
-    sources += [ "fuchsia/audio_input_stream_fuchsia_test.cc" ]
-    deps += [
-      "//media/fuchsia/audio:test_support",
-      "//third_party/fuchsia-sdk/sdk/fidl/fuchsia.settings:fuchsia.settings_hlcpp",
     ]
   }
 

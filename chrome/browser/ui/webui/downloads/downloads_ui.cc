@@ -12,19 +12,14 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/threading/thread.h"
 #include "base/values.h"
-#include "build/branding_buildflags.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/download/download_core_service.h"
 #include "chrome/browser/download/download_core_service_factory.h"
-#include "chrome/browser/enterprise/connectors/connectors_service.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager_factory.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/downloads/downloads.mojom.h"
 #include "chrome/browser/ui/webui/downloads/downloads_dom_handler.h"
-#include "chrome/browser/ui/webui/managed_ui_handler.h"
 #include "chrome/browser/ui/webui/metrics_handler.h"
 #include "chrome/browser/ui/webui/theme_source.h"
 #include "chrome/common/buildflags.h"
@@ -34,9 +29,6 @@
 #include "chrome/grit/downloads_resources.h"
 #include "chrome/grit/downloads_resources_map.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/feature_engagement/public/feature_constants.h"
-#include "components/feature_engagement/public/feature_list.h"
-#include "components/google/core/common/google_util.h"
 #include "components/history/core/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/profile_metrics/browser_profile_type.h"
@@ -67,11 +59,7 @@ content::WebUIDataSource* CreateAndAddDownloadsUIHTMLSource(Profile* profile) {
   webui::SetupWebUIDataSource(source, kDownloadsResources,
                               IDR_DOWNLOADS_DOWNLOADS_HTML);
 
-  bool requests_ap_verdicts =
-      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-          profile)
-          ->IsUnderAdvancedProtection();
-  source->AddBoolean("requestsApVerdicts", requests_ap_verdicts);
+  source->AddBoolean("requestsApVerdicts", false);
 
   static constexpr webui::LocalizedString kStrings[] = {
       {"title", IDS_DOWNLOAD_HISTORY_TITLE},
@@ -93,30 +81,13 @@ content::WebUIDataSource* CreateAndAddDownloadsUIHTMLSource(Profile* profile) {
       {"statusCancelled", IDS_DOWNLOAD_TAB_CANCELLED},
       {"statusRemoved", IDS_DOWNLOAD_FILE_REMOVED},
 
-      // Dangerous file.
-      {"dangerDiscard", IDS_DISCARD_DOWNLOAD},
-      {"dangerReview", IDS_REVIEW_DOWNLOAD},
-
       // Deep scanning strings.
-      {"deepScannedFailedDesc", IDS_DEEP_SCANNED_FAILED_DESCRIPTION},
-      {"deepScannedOpenedDangerousDesc",
-       IDS_DEEP_SCANNED_OPENED_DANGEROUS_DESCRIPTION},
-      {"sensitiveContentWarningDesc",
-       IDS_BLOCK_REASON_SENSITIVE_CONTENT_WARNING},
       {"sensitiveContentBlockedDesc",
        IDS_SENSITIVE_CONTENT_BLOCKED_DESCRIPTION},
       {"forcedSaveToCloudDesc", IDS_FORCED_SAVE_TO_CLOUD_DESCRIPTION},
       {"blockedTooLargeDesc", IDS_BLOCKED_TOO_LARGE_DESCRIPTION},
       {"blockedPasswordProtectedDesc",
        IDS_BLOCKED_PASSWORD_PROTECTED_DESCRIPTION},
-      {"asyncScanningDownloadDesc", IDS_BLOCK_REASON_DEEP_SCANNING_UPDATED},
-      {"asyncScanningDownloadDescSecond",
-       IDS_BLOCK_REASON_DEEP_SCANNING_SECOND_UPDATED},
-      {"promptForScanningDesc", IDS_BLOCK_REASON_PROMPT_FOR_SCANNING_UPDATED},
-      {"promptForLocalPasswordScanningDesc",
-       IDS_BLOCK_REASON_PROMPT_FOR_LOCAL_PASSWORD_SCANNING},
-      {"controlDeepScan", IDS_DOWNLOAD_DEEP_SCAN_UPDATED},
-      {"controlLocalPasswordScan", IDS_DOWNLOAD_LOCAL_PASSWORD_SCAN},
 
       // Controls.
       {"controlPause", IDS_DOWNLOAD_LINK_PAUSE},
@@ -124,8 +95,6 @@ content::WebUIDataSource* CreateAndAddDownloadsUIHTMLSource(Profile* profile) {
       {"controlResume", IDS_DOWNLOAD_LINK_RESUME},
       {"controlRetry", IDS_DOWNLOAD_LINK_RETRY},
       {"controlledByUrl", IDS_DOWNLOAD_BY_EXTENSION_URL},
-      {"controlOpenNow", IDS_OPEN_DOWNLOAD_NOW},
-      {"controlOpenAnyway", IDS_OPEN_DOWNLOAD_ANYWAY},
       {"toastClearedAll", IDS_DOWNLOAD_TOAST_CLEARED_ALL},
       {"toastDeletedFromHistoryStillOnDevice",
        IDS_DOWNLOADS_TOAST_DELETED_FROM_HISTORY_STILL_ON_DEVICE},
@@ -135,61 +104,25 @@ content::WebUIDataSource* CreateAndAddDownloadsUIHTMLSource(Profile* profile) {
       {"toastCopyDownloadLinkFailed",
        IDS_DOWNLOADS_TOAST_COPY_DOWNLOAD_LINK_FAILED},
       {"undo", IDS_DOWNLOAD_UNDO},
-      {"controlKeepDangerous", IDS_DOWNLOAD_KEEP_DANGEROUS_FILE},
       {"controlKeepSuspicious", IDS_DOWNLOAD_KEEP_SUSPICIOUS_FILE},
-      {"controlKeepUnverified", IDS_DOWNLOAD_KEEP_UNVERIFIED_FILE},
       {"controlKeepInsecure", IDS_DOWNLOAD_KEEP_INSECURE_FILE},
       {"controlDeleteFromHistory", IDS_DOWNLOAD_DELETE_FROM_HISTORY},
       {"controlCopyDownloadLink", IDS_DOWNLOAD_COPY_DOWNLOAD_LINK},
 
       // Accessible labels for file icons.
-      {"accessibleLabelDangerous",
-       IDS_DOWNLOAD_DANGEROUS_ICON_ACCESSIBLE_LABEL},
       {"accessibleLabelSuspicious",
        IDS_DOWNLOAD_SUSPICIOUS_ICON_ACCESSIBLE_LABEL},
       {"accessibleLabelInsecure", IDS_DOWNLOAD_INSECURE_ICON_ACCESSIBLE_LABEL},
-      {"accessibleLabelUnverified",
-       IDS_DOWNLOAD_UNVERIFIED_ICON_ACCESSIBLE_LABEL},
 
       // Screenreader announcements.
-      {"screenreaderSavedDangerous", IDS_DOWNLOAD_SCREENREADER_SAVED_DANGEROUS},
       {"screenreaderSavedSuspicious",
        IDS_DOWNLOAD_SCREENREADER_SAVED_SUSPICIOUS},
       {"screenreaderSavedInsecure", IDS_DOWNLOAD_SCREENREADER_SAVED_INSECURE},
-      {"screenreaderSavedUnverified",
-       IDS_DOWNLOAD_SCREENREADER_SAVED_UNVERIFIED},
       {"screenreaderPaused", IDS_DOWNLOAD_SCREENREADER_PAUSED},
       {"screenreaderResumed", IDS_DOWNLOAD_SCREENREADER_RESUMED},
       {"screenreaderCanceled", IDS_DOWNLOAD_SCREENREADER_CANCELED},
 
-      // Warning bypass prompt dialog.
-      {"warningBypassPromptLearnMoreLink",
-       IDS_DOWNLOAD_WARNING_BYPASS_PROMPT_LEARN_MORE_LINK},
-      {"warningBypassPromptDescription",
-       IDS_DOWNLOAD_WARNING_BYPASS_PROMPT_DESCRIPTION},
-
-      // Warning bypass prompt accessibility text.
-      {"warningBypassPromptLearnMoreLinkAccessible",
-       IDS_DOWNLOAD_WARNING_BYPASS_PROMPT_LEARN_MORE_LINK_ACCESSIBLE},
-
-      // Warning bypass dialog.
-      {"warningBypassDialogTitle", IDS_DOWNLOAD_WARNING_BYPASS_DIALOG_TITLE},
-      {"warningBypassDialogCancel", IDS_CANCEL},
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-      // ESB Download Row Promo
-      {"esbDownloadRowPromoString", IDS_DOWNLOAD_ROW_ESB_PROMOTION},
-      {"esbDownloadRowPromoA11y", IDS_DOWNLOAD_ROW_ESB_PROMO_A11Y},
-#endif
-
       // Strings describing reasons for blocked downloads.
-      {"noSafeBrowsingDesc",
-       IDS_BLOCK_DOWNLOAD_REASON_UNVERIFIED_NO_SAFE_BROWSING},
-      {"dangerFileDesc", IDS_BLOCK_DOWNLOAD_REASON_DANGEROUS_FILETYPE},
-      {"dangerDownloadDesc", IDS_BLOCK_DOWNLOAD_REASON_DANGEROUS},
-      {"dangerDownloadCookieTheft",
-       IDS_BLOCK_DOWNLOAD_REASON_DANGEROUS_COOKIE_THEFT},
-      {"dangerSettingsDesc", IDS_BLOCK_DOWNLOAD_REASON_POTENTIALLY_UNWANTED},
       {"insecureDownloadDesc", IDS_BLOCK_DOWNLOAD_REASON_INSECURE},
 
       // Format string for showing the "source" of the downloaded file as the
@@ -197,24 +130,6 @@ content::WebUIDataSource* CreateAndAddDownloadsUIHTMLSource(Profile* profile) {
       {"initiatorLine", IDS_DOWNLOADS_PAGE_INITIATOR_LINE},
   };
   source->AddLocalizedStrings(kStrings);
-
-  source->AddLocalizedString(
-      "dangerUncommonDesc",
-      requests_ap_verdicts
-          ? IDS_BLOCK_REASON_UNCOMMON_DOWNLOAD_IN_ADVANCED_PROTECTION
-          : IDS_BLOCK_DOWNLOAD_REASON_UNCOMMON);
-  source->AddLocalizedString(
-      "dangerUncommonSuspiciousArchiveDesc",
-      requests_ap_verdicts
-          ? IDS_BLOCK_REASON_UNCOMMON_DOWNLOAD_IN_ADVANCED_PROTECTION
-          : IDS_BLOCK_DOWNLOAD_REASON_UNCOMMON_SUSPICIOUS_ARCHIVE);
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  // Download Row ESB Promo:
-  source->AddBoolean("esbDownloadRowPromo",
-                     base::FeatureList::IsEnabled(
-                         feature_engagement::kEsbDownloadRowPromoFeature));
-#endif
 
   // Build an Accelerator to describe undo shortcut
   // NOTE: the undo shortcut is also defined in downloads/downloads.html
@@ -229,14 +144,6 @@ content::WebUIDataSource* CreateAndAddDownloadsUIHTMLSource(Profile* profile) {
   source->AddBoolean("allowDeletingHistory",
                      prefs->GetBoolean(prefs::kAllowDeletingBrowserHistory) &&
                          !profile->IsChild());
-
-  // The URL to open when the user clicks on "Learn more" for a blocked
-  // dangerous file.
-  source->AddString("blockedLearnMoreUrl",
-                    google_util::AppendGoogleLocaleParam(
-                        GURL(chrome::kDownloadBlockedLearnMoreURL),
-                        g_browser_process->GetApplicationLocale())
-                        .spec());
 
   source->AddString("webuiRefresh2026", features::IsWebuiRefresh2026Enabled()
                                             ? "webui-refresh-2026"
@@ -274,8 +181,7 @@ DownloadsUI::DownloadsUI(content::WebUI* web_ui)
   web_ui->AddMessageHandler(std::make_unique<MetricsHandler>());
 
   // Set up the chrome://downloads/ source.
-  content::WebUIDataSource* source = CreateAndAddDownloadsUIHTMLSource(profile);
-  ManagedUIHandler::Initialize(web_ui, source);
+  CreateAndAddDownloadsUIHTMLSource(profile);
   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
 
   base::UmaHistogramEnumeration(

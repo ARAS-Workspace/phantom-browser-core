@@ -12,10 +12,6 @@
 #include "components/page_info/page_info_ui_delegate.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "components/page_info/core/proto/about_this_site_metadata.pb.h"
-#endif
-
 class Profile;
 
 namespace content {
@@ -41,13 +37,6 @@ class ChromePageInfoUiDelegate : public PageInfoUiDelegate {
 
   // If "allow" option is not available, return the reason why.
   std::u16string GetAutomaticallyBlockedReason(ContentSettingsType type);
-
-#if !BUILDFLAG(IS_ANDROID)
-  // Returns "About this site" info for the active page.
-  std::optional<page_info::proto::SiteInfo> GetAboutThisSiteInfo();
-
-  // Handles opening the "More about this page" URL in a new tab.
-  void OpenMoreAboutThisPageUrl(const GURL& url, const ui::Event& event);
 
   // If PageInfo should show a link to the site or app's settings page, this
   // will return true and set the params to the appropriate resource IDs
@@ -81,16 +70,10 @@ class ChromePageInfoUiDelegate : public PageInfoUiDelegate {
   bool IsMultipleTabsOpen() override;
   void OpenSiteSettingsFileSystem() override;
 
-  void OpenMerchantTrustSidePanel(const GURL& url);
-#endif  // !BUILDFLAG(IS_ANDROID)
   content::PermissionResult GetPermissionResult(
       blink::PermissionType permission) override;
   std::optional<content::PermissionResult> GetEmbargoResult(
       ContentSettingsType type) override;
-
-  void GetMerchantTrustInfo(page_info::MerchantDataCallback callback) override;
-  void RecordMerchantTrustButtonShown();
-  void RecordMerchantTrustSidePanelOpened();
 
   content::WebContents* GetWebContents() const { return web_contents_; }
 

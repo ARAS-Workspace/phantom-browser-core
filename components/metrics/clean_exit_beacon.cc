@@ -22,21 +22,11 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/to_string.h"
 #include "base/threading/thread_restrictions.h"
-#include "build/build_config.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/variations/pref_names.h"
 #include "components/variations/variations_switches.h"
-
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/strings/string_util_win.h"
-#include "base/strings/utf_string_conversions.h"
-#include "base/time/time.h"
-#include "base/win/registry.h"
-#endif
 
 namespace metrics {
 namespace {
@@ -47,40 +37,6 @@ using ::variations::prefs::kVariationsCrashStreak;
 // Chrome is exiting cleanly and then CHECKing that is has shutdown cleanly.
 // This may be modified by SkipCleanShutdownStepsForTesting().
 bool g_skip_clean_shutdown_steps = false;
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_IOS)
-// Records the the combined state of two distinct beacons' values in a
-// histogram.
-void RecordBeaconConsistency(
-    std::optional<bool> beacon_file_beacon_value,
-    std::optional<bool> platform_specific_beacon_value) {
-  CleanExitBeaconConsistency consistency =
-      CleanExitBeaconConsistency::kDirtyDirty;
-
-  if (!beacon_file_beacon_value) {
-    if (!platform_specific_beacon_value) {
-      consistency = CleanExitBeaconConsistency::kMissingMissing;
-    } else {
-      consistency = platform_specific_beacon_value.value()
-                        ? CleanExitBeaconConsistency::kMissingClean
-                        : CleanExitBeaconConsistency::kMissingDirty;
-    }
-  } else if (!platform_specific_beacon_value) {
-    consistency = beacon_file_beacon_value.value()
-                      ? CleanExitBeaconConsistency::kCleanMissing
-                      : CleanExitBeaconConsistency::kDirtyMissing;
-  } else if (beacon_file_beacon_value.value()) {
-    consistency = platform_specific_beacon_value.value()
-                      ? CleanExitBeaconConsistency::kCleanClean
-                      : CleanExitBeaconConsistency::kCleanDirty;
-  } else {
-    consistency = platform_specific_beacon_value.value()
-                      ? CleanExitBeaconConsistency::kDirtyClean
-                      : CleanExitBeaconConsistency::kDirtyDirty;
-  }
-  base::UmaHistogramEnumeration("UMA.CleanExitBeaconConsistency3", consistency);
-}
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_IOS)
 
 // Increments kVariationsCrashStreak if |did_previous_session_exit_cleanly| is
 // false. Also, emits the crash streak to a histogram.
@@ -256,18 +212,6 @@ bool CleanExitBeacon::DidPreviousSessionExitCleanly(
                                  prefs::kStabilityExitedCleanly)
                            : std::nullopt;
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_IOS)
-  std::optional<bool> backup_beacon_value = ExitedCleanly();
-  RecordBeaconConsistency(beacon_file_beacon_value, backup_beacon_value);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_IOS)
-
-#if BUILDFLAG(IS_IOS)
-  // TODO(crbug.com/40190558): For the time being, this is a no-op; i.e.,
-  // ShouldUseUserDefaultsBeacon() always returns false.
-  if (ShouldUseUserDefaultsBeacon())
-    return backup_beacon_value.value_or(true);
-#endif  // BUILDFLAG(IS_IOS)
-
   return beacon_file_beacon_value.value_or(true);
 }
 
@@ -318,41 +262,8 @@ void CleanExitBeacon::WriteBeaconValue(bool exited_cleanly,
     }
   }
 
-#if BUILDFLAG(IS_WIN)
-  base::win::RegKey regkey;
-  if (regkey.Create(HKEY_CURRENT_USER, backup_registry_key_.c_str(),
-                    KEY_ALL_ACCESS) == ERROR_SUCCESS) {
-    regkey.WriteValue(base::ASCIIToWide(prefs::kStabilityExitedCleanly).c_str(),
-                      exited_cleanly ? 1u : 0u);
-  }
-#elif BUILDFLAG(IS_IOS)
-  SetUserDefaultsBeacon(exited_cleanly);
-#endif  // BUILDFLAG(IS_WIN)
-
   has_exited_cleanly_ = std::make_optional(exited_cleanly);
 }
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_IOS)
-std::optional<bool> CleanExitBeacon::ExitedCleanly() {
-#if BUILDFLAG(IS_WIN)
-  base::win::RegKey regkey;
-  DWORD value = 0u;
-  if (regkey.Open(HKEY_CURRENT_USER, backup_registry_key_.c_str(),
-                  KEY_ALL_ACCESS) == ERROR_SUCCESS &&
-      regkey.ReadValueDW(
-          base::ASCIIToWide(prefs::kStabilityExitedCleanly).c_str(), &value) ==
-          ERROR_SUCCESS) {
-    return value ? true : false;
-  }
-  return std::nullopt;
-#endif  // BUILDFLAG(IS_WIN)
-#if BUILDFLAG(IS_IOS)
-  if (HasUserDefaultsBeacon())
-    return GetUserDefaultsBeacon();
-  return std::nullopt;
-#endif  // BUILDFLAG(IS_IOS)
-}
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_IOS)
 
 void CleanExitBeacon::UpdateLastLiveTimestamp() {
   local_state_->SetTime(prefs::kStabilityBrowserLastLiveTimeStamp,
@@ -393,9 +304,6 @@ void CleanExitBeacon::SetStabilityExitedCleanlyForTesting(
     PrefService* local_state,
     bool exited_cleanly) {
   local_state->SetBoolean(prefs::kStabilityExitedCleanly, exited_cleanly);
-#if BUILDFLAG(IS_IOS)
-  SetUserDefaultsBeacon(exited_cleanly);
-#endif  // BUILDFLAG(IS_IOS)
 }
 
 // static
@@ -415,9 +323,6 @@ std::string CleanExitBeacon::CreateBeaconFileContentsForTesting(
 void CleanExitBeacon::ResetStabilityExitedCleanlyForTesting(
     PrefService* local_state) {
   local_state->ClearPref(prefs::kStabilityExitedCleanly);
-#if BUILDFLAG(IS_IOS)
-  ResetUserDefaultsBeacon();
-#endif  // BUILDFLAG(IS_IOS)
 }
 
 // static

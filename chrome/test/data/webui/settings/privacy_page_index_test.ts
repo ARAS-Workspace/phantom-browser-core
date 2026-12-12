@@ -27,7 +27,6 @@ suite('PrivacyPageIndex', function() {
 
     loadTimeData.overrideValues(Object.assign(
         {
-          enableBundledSecuritySettings: false,
           enableCapturedSurfaceControl: false,
           enableExperimentalWebPlatformFeatures: false,
           enableFederatedIdentityApiContentSetting: false,
@@ -36,14 +35,10 @@ suite('PrivacyPageIndex', function() {
           enableLocalNetworkAccessSetting: false,
           enablePaymentHandlerContentSetting: false,
           enablePersistentPermissions: false,
-          enableSafeBrowsingSubresourceFilter: false,
-          enableSecurityKeysSubpage: false,
           // <if expr="is_chromeos">
           enableSmartCardReadersContentSetting: false,
           enableWebPrintingContentSetting: false,
           // </if>
-          enableWebAppInstallation: false,
-          enableWebBluetoothNewPermissionsBackend: false,
           isGuest: false,
           isAdPrivacyAvailable: true,
         },
@@ -94,8 +89,7 @@ suite('PrivacyPageIndex', function() {
 
   suite('Main', function() {
     test('Routing', async function() {
-      const defaultViews =
-          ['privacy', 'privacyGuidePromo', 'safetyHubEntryPoint'];
+      const defaultViews = ['privacy'];
 
       await testViewsForRoute(routes.PRIVACY, defaultViews);
       await testViewsForRoute(routes.BASIC, defaultViews);
@@ -104,11 +98,6 @@ suite('PrivacyPageIndex', function() {
       const routesToVisit: RouteInfo[] = [
         {route: routes.CLEAR_BROWSER_DATA, viewId: 'privacy'},
         {route: routes.COOKIES, viewId: 'cookies', parentViewId: 'privacy'},
-        {
-          route: routes.SAFETY_HUB,
-          viewId: 'safetyHub',
-          parentViewId: 'safetyHubEntryPoint',
-        },
         {
           route: routes.SECURITY,
           viewId: 'security',
@@ -130,31 +119,10 @@ suite('PrivacyPageIndex', function() {
       await testViewsForRoute(routes.PRIVACY, ['privacy']);
     });
 
-    // TODO(crbug.com/417690232): Delete once kBundledSecuritySettings is
-    // launched.
-    test('RoutingSecurityV2', async function() {
-      assertFalse(loadTimeData.getBoolean('enableBundledSecuritySettings'));
-
-      // Case where old UI should exist.
-      await createPrivacyPageIndex();
+    test('RoutingSecurity', async function() {
       await testViewsForRoute(routes.SECURITY, ['security'], 'privacy');
-      assertTrue(!!index.shadowRoot!.querySelector('settings-security-page'));
-      assertFalse(
-          !!index.shadowRoot!.querySelector('settings-security-page-v2'));
-
-      // Case where new UI should exist.
-      await createPrivacyPageIndex({enableBundledSecuritySettings: true});
-      await testViewsForRoute(routes.SECURITY, ['security'], 'privacy');
-      assertFalse(!!index.shadowRoot!.querySelector('settings-security-page'));
       assertTrue(
           !!index.shadowRoot!.querySelector('settings-security-page-v2'));
-    });
-
-    test('RoutingSecurityKeys', async function() {
-      assertFalse(loadTimeData.getBoolean('enableSecurityKeysSubpage'));
-      await createPrivacyPageIndex({enableSecurityKeysSubpage: true});
-      return testViewsForRoute(
-          routes.SECURITY_KEYS, ['securityKeys'], 'privacy');
     });
 
     // <if expr="is_chromeos">
@@ -174,13 +142,7 @@ suite('PrivacyPageIndex', function() {
       await flushTasks();
 
       // Case1: Results within the "Privacy and security" card.
-      let result = await index.searchContents('Privacy and security');
-      assertFalse(result.canceled);
-      assertTrue(result.matchCount > 0);
-      assertFalse(result.wasClearSearch);
-
-      // Case2: Results within the "Safety check" card.
-      result = await index.searchContents('Safety check');
+      const result = await index.searchContents('Privacy and security');
       assertFalse(result.canceled);
       assertTrue(result.matchCount > 0);
       assertFalse(result.wasClearSearch);
@@ -264,11 +226,6 @@ suite('PrivacyPageIndex', function() {
           parentViewId: 'privacy',
         },
         {
-          route: routes.SITE_SETTINGS_HID_DEVICES,
-          viewId: 'siteSettingsHidDevices',
-          parentViewId: 'privacy',
-        },
-        {
           route: routes.SITE_SETTINGS_JAVASCRIPT,
           viewId: 'siteSettingsJavascript',
           parentViewId: 'privacy',
@@ -324,11 +281,6 @@ suite('PrivacyPageIndex', function() {
           parentViewId: 'privacy',
         },
         {
-          route: routes.SITE_SETTINGS_SERIAL_PORTS,
-          viewId: 'siteSettingsSerialPorts',
-          parentViewId: 'privacy',
-        },
-        {
           route: routes.SITE_SETTINGS_SITE_DATA,
           viewId: 'siteSettingsSiteData',
           parentViewId: 'privacy',
@@ -346,11 +298,6 @@ suite('PrivacyPageIndex', function() {
         {
           route: routes.SITE_SETTINGS_STORAGE_ACCESS,
           viewId: 'siteSettingsStorageAccess',
-          parentViewId: 'privacy',
-        },
-        {
-          route: routes.SITE_SETTINGS_USB_DEVICES,
-          viewId: 'siteSettingsUsbDevices',
           parentViewId: 'privacy',
         },
         {
@@ -376,25 +323,6 @@ suite('PrivacyPageIndex', function() {
       }
     });
 
-    test('RoutingAds', async function() {
-      assertFalse(
-          loadTimeData.getBoolean('enableSafeBrowsingSubresourceFilter'));
-      await createPrivacyPageIndex({enableSafeBrowsingSubresourceFilter: true});
-
-      return testViewsForRoute(
-          routes.SITE_SETTINGS_ADS, ['siteSettingsAds'], 'privacy');
-    });
-
-    test('RoutingBluetoothDevices', async function() {
-      assertFalse(
-          loadTimeData.getBoolean('enableWebBluetoothNewPermissionsBackend'));
-      await createPrivacyPageIndex(
-          {enableWebBluetoothNewPermissionsBackend: true});
-
-      return testViewsForRoute(
-          routes.SITE_SETTINGS_BLUETOOTH_DEVICES,
-          ['siteSettingsBluetoothDevices'], 'privacy');
-    });
     // TODO(https://crbug.com/530054694): Flaky on Linux.
     // <if expr="not is_linux">
     test('RoutingBluetoothScanning', async function() {
@@ -505,14 +433,5 @@ suite('PrivacyPageIndex', function() {
           'privacy');
     });
     // </if>
-
-    test('RoutingWebAppInstallation', async function() {
-      assertFalse(loadTimeData.getBoolean('enableWebAppInstallation'));
-      await createPrivacyPageIndex({enableWebAppInstallation: true});
-
-      return testViewsForRoute(
-          routes.SITE_SETTINGS_WEB_APP_INSTALLATION,
-          ['siteSettingsWebAppInstallation'], 'privacy');
-    });
   });
 });

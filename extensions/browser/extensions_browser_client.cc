@@ -7,15 +7,11 @@
 #include <memory>
 #include <optional>
 
-#include "base/base_paths.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/path_service.h"
-#include "components/update_client/configurator.h"
-#include "components/update_client/update_client.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
@@ -23,7 +19,6 @@
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/browser/extension_assets_manager.h"
 #include "extensions/browser/extension_error.h"
-#include "extensions/browser/install_prompt_data.h"
 #include "extensions/browser/scoped_extension_keep_alive.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_id.h"
@@ -63,18 +58,6 @@ void ExtensionsBrowserClient::AddAPIProvider(
 
 void ExtensionsBrowserClient::StartTearDown() {}
 
-scoped_refptr<update_client::UpdateClient>
-ExtensionsBrowserClient::CreateUpdateClient(
-    scoped_refptr<update_client::Configurator> configurator) {
-  return scoped_refptr<update_client::UpdateClient>(nullptr);
-}
-
-scoped_refptr<update_client::Configurator>
-ExtensionsBrowserClient::CreateUpdateClientConfigurator(
-    content::BrowserContext* context) {
-  return scoped_refptr<update_client::Configurator>(nullptr);
-}
-
 std::unique_ptr<ScopedBrowserContextKeepAlive>
 ExtensionsBrowserClient::CreateUpdaterKeepAlive(
     content::BrowserContext* context) {
@@ -94,11 +77,6 @@ void ExtensionsBrowserClient::ReportError(
 }
 
 bool ExtensionsBrowserClient::IsActivityLoggingEnabled(
-    content::BrowserContext* context) {
-  return false;
-}
-
-bool ExtensionsBrowserClient::IsTelemetryLoggingEnabled(
     content::BrowserContext* context) {
   return false;
 }
@@ -178,14 +156,6 @@ bool ExtensionsBrowserClient::IsValidTabId(
 ScriptExecutor* ExtensionsBrowserClient::GetScriptExecutorForTab(
     content::WebContents& web_contents) {
   return nullptr;
-}
-
-bool ExtensionsBrowserClient::IsUsbDeviceAllowedByPolicy(
-    content::BrowserContext* context,
-    const ExtensionId& extension_id,
-    int vendor_id,
-    int product_id) const {
-  return false;
 }
 
 void ExtensionsBrowserClient::GetFavicon(
@@ -282,19 +252,6 @@ ExtensionsBrowserClient::GetProtocolHandlerRegistry(
   return nullptr;
 }
 
-void ExtensionsBrowserClient::CheckManagementPolicy(
-    content::BrowserContext* context) {}
-
-scoped_refptr<safe_browsing::SafeBrowsingDatabaseManager>
-ExtensionsBrowserClient::GetSafeBrowsingDatabaseManager() const {
-  return nullptr;
-}
-
-std::optional<safe_browsing::V4ProtocolConfig>
-ExtensionsBrowserClient::GetV4ProtocolConfig() const {
-  return std::nullopt;
-}
-
 void ExtensionsBrowserClient::OnActiveTabPermissionGranted(
     const Extension* extension,
     content::WebContents* web_contents) const {}
@@ -351,55 +308,17 @@ InstallTracker* ExtensionsBrowserClient::GetInstallTracker(
   return nullptr;
 }
 
-InstallVerifier* ExtensionsBrowserClient::GetInstallVerifier(
-    content::BrowserContext* context) {
-  return nullptr;
-}
-
 SharedModuleService* ExtensionsBrowserClient::GetSharedModuleService(
     content::BrowserContext* context) {
-  return nullptr;
-}
-
-scoped_refptr<CrxInstaller>
-ExtensionsBrowserClient::CreateCrxInstallerFromDownloadItem(
-    content::BrowserContext* context,
-    const download::DownloadItem& download) {
   return nullptr;
 }
 
 void ExtensionsBrowserClient::UpdateCheckIfEnabled(
     content::BrowserContext* context) {}
 
-base::FilePath ExtensionsBrowserClient::GetUserDataDir() {
-  base::FilePath temp_dir;
-  base::PathService::Get(base::DIR_TEMP, &temp_dir);
-  return temp_dir;
-}
-
-std::unique_ptr<image_fetcher::ImageDecoder>
-ExtensionsBrowserClient::CreateImageDecoder() {
-  return nullptr;
-}
-
 bool ExtensionsBrowserClient::CanUseNonComponentExtensions(
     content::BrowserContext* context) {
   return true;
-}
-
-void ExtensionsBrowserClient::CanInstallExtensionByPolicy(
-    content::BrowserContext* context,
-    const ExtensionId& extension_id,
-    const base::Version& extension_version,
-    base::OnceCallback<void(bool, std::u16string)> callback) {
-  std::move(callback).Run(/*can_install=*/true, std::u16string());
-}
-
-std::unique_ptr<ExtensionInstallPromptClient>
-ExtensionsBrowserClient::CreateInstallPrompt(
-    content::WebContents* web_contents,
-    std::unique_ptr<InstallPromptData> prompt) {
-  return nullptr;
 }
 
 }  // namespace extensions

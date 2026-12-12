@@ -194,12 +194,6 @@ const char kDiagnosticsFormat[] = "diagnostics-format";
 // Tells the diagnostics mode to do the requested recovery step(s).
 const char kDiagnosticsRecovery[] = "diagnostics-recovery";
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Disables the auto maximize feature on ChromeOS so that a browser window
-// always starts in normal state. This is used by tests that do not want this
-// auto maximizing behavior.
-const char kDisableAutoMaximizeForTests[] = "disable-auto-maximize-for-tests";
-#endif
 
 // Disable auto-reload of pages on top-level error.
 const char kDisableAutoReload[] = "disable-auto-reload";
@@ -223,9 +217,6 @@ const char kDisableCrashpadForTesting[] = "disable-crashpad-for-testing";
 // Disables installation of default apps on first run. This is used during
 // automated testing.
 const char kDisableDefaultApps[] = "disable-default-apps";
-
-// Disables Domain Reliability Monitoring.
-const char kDisableDomainReliability[] = "disable-domain-reliability";
 
 // Disables lazy loading of images and frames.
 const char kDisableLazyLoading[] = "disable-lazy-loading";
@@ -274,24 +265,11 @@ const char kDoNotDeElevateOnLaunch[] = "do-not-de-elevate";
 // given file. The file is overwritten if it exists.
 const char kDumpBrowserHistograms[] = "dump-browser-histograms";
 
-// If the WebRTC logging private API is active, enables audio debug recordings.
-const char kEnableAudioDebugRecordingsFromExtension[] =
-    "enable-audio-debug-recordings-from-extension";
-
 // Enable auto-reload of pages on top-level error.
 const char kEnableAutoReload[] = "enable-auto-reload";
 
 // Enables the multi-level undo system for bookmarks.
 const char kEnableBookmarkUndo[] = "enable-bookmark-undo";
-
-#if BUILDFLAG(IS_CHROMEOS)
-// If enabled, DevTools will allow creating pwa_handler, to enable executing
-// CDP methods (i.e. PWA.install) on browsers connected remotely
-const char kEnableDevToolsPwaHandler[] = "enable-devtools-pwa-handler";
-#endif
-
-// Enables Domain Reliability Monitoring.
-const char kEnableDomainReliability[] = "enable-domain-reliability";
 
 // Enables logging for extension activity.
 const char kEnableExtensionActivityLogging[] =
@@ -299,10 +277,6 @@ const char kEnableExtensionActivityLogging[] =
 
 const char kEnableExtensionActivityLogTesting[] =
     "enable-extension-activity-log-testing";
-
-// Force enabling HangoutServicesExtension.
-const char kEnableHangoutServicesExtensionForTesting[] =
-    "enable-hangout-services-extension-for-testing";
 
 // Enables the network-related benchmarking extensions.
 const char kEnableNetBenchmarking[] = "enable-net-benchmarking";
@@ -322,9 +296,6 @@ const char kExperimentalAiStableChannel[] = "experimental-ai-stable-channel";
 // Allows overriding the list of restricted ports by passing a comma-separated
 // list of port numbers.
 const char kExplicitlyAllowedPorts[] = "explicitly-allowed-ports";
-
-// Name of the command line flag to allow the ai data collection extension API.
-const char kExtensionAiDataCollection[] = "enable-extension-ai-data-collection";
 
 // Name of the command line flag to force content verification to be on in one
 // of various modes.
@@ -348,20 +319,10 @@ const char kExtensionExperimentalActor[] = "enable-extension-actor-api";
 // the app to be installed if it hasn't been already.
 const char kForceAppMode[] = "force-app-mode";
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Forces developer tools availability, no matter what values the enterprise
-// policies DeveloperToolsDisabled and DeveloperToolsAvailability are set to.
-const char kForceDevToolsAvailable[] = "force-devtools-available";
-#endif
 
 // Displays the First Run experience when the browser is started, regardless of
 // whether or not it's actually the First Run (this overrides kNoFirstRun).
 const char kForceFirstRun[] = "force-first-run";
-
-// Displays the What's New experience when the browser is started if it has not
-// yet been shown for the current milestone (this overrides kNoFirstRun, without
-// showing the First Run experience).
-const char kForceWhatsNew[] = "force-whats-new";
 
 // Does not show the crash restore bubble when the browser is started during the
 // system startup phase in ChromeOS, if the ChromeOS full restore feature is
@@ -374,16 +335,11 @@ const char kHideCrashRestoreBubble[] = "hide-crash-restore-bubble";
 // http://google.com.
 const char kHomePage[] = "homepage";
 
-#if !BUILDFLAG(IS_ANDROID)
 // Causes the browser to simulate a screen lock event shortly after startup.
 // Optional value specifies the delay in seconds (defaults to 5).
 // Used for manual testing of Smart Restart.
 const char kSimulateLockScreenSmartRestart[] =
     "simulate-lock-screen-smart-restart";
-
-// Triggers the import of passwords on startup.
-const char kImportPasswords[] = "import-passwords";
-#endif
 
 // Causes the initial browser opened to be in incognito mode. Further browsers
 // may or may not be in incognito mode; see `IncognitoModePrefs`.
@@ -405,9 +361,6 @@ const char kInstallAutogeneratedTheme[] = "install-autogenerated-theme";
 // already running.
 const char kRefreshPlatformPolicy[] = "refresh-platform-policy";
 
-// Causes Chrome to initiate an installation flow for the given app.
-const char kInstallChromeApp[] = "install-chrome-app";
-
 // Causes Chrome to install the unsigned Web Bundle at the given path as a
 // developer mode Isolated Web App.
 const char kInstallIsolatedWebAppFromFile[] =
@@ -417,9 +370,6 @@ const char kInstallIsolatedWebAppFromFile[] =
 // are hosted at the given HTTP(S) URL.
 const char kInstallIsolatedWebAppFromUrl[] =
     "install-isolated-web-app-from-url";
-
-// Marks a renderer as an Instant process.
-const char kInstantProcess[] = "instant-process";
 
 // Used for testing - keeps browser alive after last browser window closes.
 const char kKeepAliveForTest[] = "keep-alive-for-test";
@@ -464,14 +414,10 @@ const char kNoExperiments[] = "no-experiments";
 // switch is used by automation (including performance benchmarks) where it's
 // important only a browser window is shown.
 //
-// This may not actually be the first run or the What's New page. Its effect can
-// be partially ignored by adding kForceFirstRun (for FRE), kForceWhatsNew (for
-// What's New) and/or kIgnoreNoFirstRunForSearchEngineChoiceScreen (for the DSE
-// choice screen). This does not drop the First Run sentinel and thus doesn't
-// prevent first run from occurring the next time chrome is launched without
-// this flag. It also does not update the last What's New milestone, so does not
-// prevent What's New from occurring the next time chrome is launched without
-// this flag.
+// This may not actually be the first run. Its effect can be partially ignored
+// by adding kForceFirstRun (for FRE). This does not drop the First Run sentinel
+// and thus doesn't prevent first run from occurring the next time chrome is
+// launched without this flag.
 const char kNoFirstRun[] = "no-first-run";
 
 // Don't send hyperlink auditing pings
@@ -484,9 +430,6 @@ const char kNoProxyServer[] = "no-proxy-server";
 // Does not automatically open a browser window on startup (used when
 // launching Chrome for the purpose of hosting background apps).
 const char kNoStartupWindow[] = "no-startup-window";
-
-// Overrides the default URL for the Notebook Home WebUI.
-const char kNotebookHomeURL[] = "notebook-home-url";
 
 // Calculate the hash of an MHTML file as it is being saved.
 // The browser process will write the serialized MHTML contents to a file and
@@ -706,30 +649,9 @@ const char kValidateCrx[] = "validate-crx";
 // Prints version information and quits.
 const char kVersion[] = "version";
 
-// Sets the delay (in seconds) between proactive prunings of remote-bound
-// WebRTC event logs which are pending upload.
-// All positive values are legal.
-// All negative values are illegal, and ignored.
-// If set to 0, the meaning is "no proactive pruning".
-const char kWebRtcRemoteEventLogProactivePruningDelta[] =
-    "webrtc-event-log-proactive-pruning-delta";
-
-// WebRTC event logs will only be uploaded if the conditions hold for this
-// many milliseconds.
-const char kWebRtcRemoteEventLogUploadDelayMs[] =
-    "webrtc-event-log-upload-delay-ms";
-
-// Normally, remote-bound WebRTC event logs are uploaded only when no
-// peer connections are active. With this flag, the upload is never suppressed.
-const char kWebRtcRemoteEventLogUploadNoSuppression[] =
-    "webrtc-event-log-upload-no-suppression";
-
 // Override WebRTC IP handling policy to mimic the behavior when WebRTC IP
 // handling policy is specified in Preferences.
 const char kWebRtcIPHandlingPolicy[] = "webrtc-ip-handling-policy";
-
-// Force What's New on Desktop to request from the staging environment.
-const char kWhatsNewUseStaging[] = "whats-new-use-staging";
 
 // Specify the initial window user title: --window-name="My custom title"
 const char kWindowName[] = "window-name";
@@ -751,68 +673,12 @@ const char kWinHttpProxyResolver[] = "winhttp-proxy-resolver";
 // resulted in a browser startup.
 const char kWinJumplistAction[] = "win-jumplist-action";
 
-#if BUILDFLAG(IS_ANDROID)
-// If enabled Entra SSO will accept authentication headers from a specific list
-// of non-production Microsoft Authentication broker apps.
-const char kAndroidEntraSsoAllowDebugBrokers[] =
-    "android-entra-sso-allow-debug-brokers";
-
-// Android authentication account type for SPNEGO authentication
-const char kAuthAndroidNegotiateAccountType[] = "auth-spnego-account-type";
-
-// Disable the default browser promo.
-const char kDisableDefaultBrowserPromo[] = "disable-default-browser-promo";
-
-// Forces the night mode to be enabled.
-const char kForceEnableNightMode[] = "force-enable-night-mode";
-
-// Forces the update menu badge to show.
-const char kForceShowUpdateMenuBadge[] = "force-show-update-menu-badge";
-
-// Forces the update menu type to a specific type.
-const char kForceUpdateMenuType[] = "force-update-menu-type";
-
-// Forces a custom summary to be displayed below the update menu item.
-const char kForceShowUpdateMenuItemCustomSummary[] = "custom_summary";
-
-// Sets the market URL for Chrome for use in testing.
-const char kMarketUrlForTesting[] = "market-url-for-testing";
-
-// Force enable user agent overrides to request desktop sites in Clank.
-const char kRequestDesktopSites[] = "request-desktop-sites";
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
-// If enabled, overrides the target playout delay for a casting mirroring
-// session. The value will be parsed as milliseconds. Lowering this value will
-// result in a lower end to end latency, but could come at the cost of other
-// quality standards such as dropped frames or FPS.
-const char kCastMirroringTargetPlayoutDelay[] =
-    "cast-mirroring-target-playout-delay";
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Custom crosh command.
-const char kCroshCommand[] = "crosh-command";
-
-// Disables logging redirect for testing.
-const char kDisableLoggingRedirect[] = "disable-logging-redirect";
-
-// Disables apps on the login screen. By default, they are allowed and can be
-// installed through policy.
-const char kDisableLoginScreenApps[] = "disable-login-screen-apps";
-
-// Use a short (1 second) timeout for merge session loader throttle testing.
-const char kShortMergeSessionTimeoutForTest[] =
-    "short-merge-session-timeout-for-test";
-#else
 // Enables saving webpages as MHTML (Webpage, Single) by default, instead of
 // saving as HTML with a directory of sub-resources. (Webpage, Complete).
 // See http://crbug.com/40179885 for how to remove this switch.
 const char kSavePageAsMHTML[] = "save-page-as-mhtml";
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
 // These flags show the man page on Linux. They are equivalent to each
 // other.
 const char kHelp[] = "help";
@@ -863,166 +729,28 @@ const char kUniqueTempDirSuffix[] = "unique-temp-dir-suffix";
 const char kNoOpForTestingProcess[] = "no-op-for-testing";
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_WIN)
-// Force-enables the profile shortcut manager. This is needed for tests since
-// they use a custom-user-data-dir which disables this.
-const char kEnableProfileShortcutManager[] = "enable-profile-shortcut-manager";
-
-// Indicates that this launch of the browser originated from the installer
-// (i.e., following a successful new install or over-install). This triggers
-// browser behaviors for this specific launch, such as a welcome announcement
-// for accessibility software (see https://crbug.com/40685905).
-extern const char kFromInstaller[] = "from-installer";
-
-// Indicates that this launch of the browser originated from the Legacy Browser
-// Support for Edge extension's native host. This is recorded in UMA.
-extern const char kFromBrowserSwitcher[] = "from-browser-switcher";
-
-// Makes Windows happy by allowing it to show "Enable access to this program"
-// checkbox in Add/Remove Programs->Set Program Access and Defaults. This only
-// shows an error box because the only way to hide Chrome is by uninstalling
-// it.
-const char kHideIcons[] = "hide-icons";
-
-// Whether or not the browser should warn if the profile is on a network share.
-// This flag is only relevant for Windows currently.
-const char kNoNetworkProfileWarning[] = "no-network-profile-warning";
-
-// Whether this process should PrefetchVirtualMemory on the contents of
-// Chrome.dll. This warms up the pages in memory to speed up startup but might
-// not be required in later renderers and/or GPU. For experiment info see
-// crbug.com/40234091.
-const char kNoPreReadMainDll[] = "no-pre-read-main-dll";
-
-// Used in combination with kNotificationLaunchId to specify the inline reply
-// entered in the toast in the Windows Action Center.
-const char kNotificationInlineReply[] = "notification-inline-reply";
-
-// Used for launching Chrome when a toast displayed in the Windows Action Center
-// has been activated. Should contain the launch ID encoded by Chrome.
-const char kNotificationLaunchId[] = "notification-launch-id";
-
-// See kHideIcons.
-const char kShowIcons[] = "show-icons";
-
-// When rendezvousing with an existing process, used to indicate that the
-// StartupInfoW of the new Chrome process had dwFlags == STARTF_TITLEISAPPID.
-// This is used to record launch metrics.
-const char kSourceAppId[] = "source-app-id";
-
-// When rendezvousing with an existing process, used to pass the path of the
-// shortcut that launched the new Chrome process. This is used to record launch
-// metrics.
-const char kSourceShortcut[] = "source-shortcut";
-
-// Identifies Chrome instances that start in foreground mode at startup to
-// record related metrics.
-const char kStartupForegroundLaunch[] = "startup-foreground-launch";
-
-// Runs un-installation steps that were done by chrome first-run.
-const char kUninstall[] = "uninstall";
-
-// Specifies that the WebApp with the specified id should be uninstalled.
-const char kUninstallAppId[] = "uninstall-app-id";
-
-// Specifies that the browser is running isolated and should not attempt to
-// start a second isolated browser.
-const char kIsolated[] = "isolated";
-
-// Specifies the version of the Progressive-Web-App launcher that launched
-// Chrome, used to determine whether to update all launchers.
-// NOTE: changing this switch requires adding legacy handling for the previous
-// method, as older PWA launchers still using this switch will rely on Chrome to
-// update them to use the new method.
-const char kPwaLauncherVersion[] = "pwa-launcher-version";
-
-// Passes the Win32 HANDLE value (as an integer) of the parent process
-// to wait for during relaunch.
-const char kWaitForParentHandle[] = "wait-for-parent-handle";
-
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW) && !defined(OFFICIAL_BUILD)
 // Enables support to debug printing subsystem.
 const char kDebugPrint[] = "debug-print";
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 // Causes the browser to launch directly in guest mode.
 const char kGuest[] = "guest";
 
 #endif
 
-// Overrides the glic guest URL.
-const char kGlicGuestURL[] = "glic-guest-url";
-const char kSkillsV2Origin[] = "skills-v2-origin";
-// Overrides the Gemini Enterprise settings JSON dictionary for local development.
-const char kGlicGeminiEnterpriseSettingsOverride[] =
-    "glic-gemini-enterprise-settings-override";
-const char kGlicAlwaysOpenFre[] = "glic-always-open-fre";
-const char kGlicAlwaysSkipFre[] = "glic-always-skip-fre";
-const char kGlicExperimentalFreURL[] = "glic-experimental-fre-url";
-const char kGlicShortcutsLearnMoreURL[] = "glic-shortcuts-learn-more-url";
-// Use --glic-open-on-startup=attached or --glic-open-on-startup=detached.
-const char kGlicOpenOnStartup[] = "glic-open-on-startup";
-// List of allowed origins in the glic webview, as a space-separated list.
-const char kGlicAllowedOrigins[] = "glic-webui-allowed-origins";
-// Automation is intended to be passed in addition to glic-dev. It further
-// disables functionality to make basic testing easier.
-const char kGlicAutomation[] = "glic-automation";
-// Dev mode for glic only exposed via command line flag.
-const char kGlicDev[] = "glic-dev";
-// If this flag is set, then the page navigating will not trigger a reload.
-const char kGlicSkipReloadAfterNavigation[] =
-    "glic-skip-reload-after-navigation";
-// Whether additional logging is enabled in the glic api host.
-const char kGlicHostLogging[] = "glic-host-logging";
-// Whether to show web actuation toggle in the Chrome AI settings page.
-const char kGlicAlwaysShowWebActuationToggle[] =
-    "glic-always-show-web-actuation-toggle";
-
-// List of URL patterns in the glic webview to redirect to an admin blocked
-// panel, as a space-separated list.
-const char kGlicAdminRedirectPatterns[] = "glic-admin-redirect-patterns";
-
-
-// Configure preset guest URLs for manual testing. These are saved to local
-// state prefs and can be selected to override the default glic guest URL
-// through corresponding entries in chrome://flags.
-const char kGlicGuestUrlPresetAutopush[] = "glic-guest-url-preset-autopush";
-const char kGlicGuestUrlPresetStaging[] = "glic-guest-url-preset-staging";
-const char kGlicGuestUrlPresetPreprod[] = "glic-guest-url-preset-preprod";
-const char kGlicGuestUrlPresetProd[] = "glic-guest-url-preset-prod";
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-// Writes open and installed web apps for each profile to the specified file
-// without launching a new browser window or tab. Pass a absolute file path
-// to specify where to output the information. Can be used together with
-// optional
-// --profile-base-name switch to only write information for a given profile.
-const char kListApps[] = "list-apps";
-
-// Pass the basename of the profile directory to specify which profile to get
-// information. Only relevant when used with --list-apps switch.
-const char kProfileBaseName[] = "profile-base-name";
-
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 // Domains and associated SAML attributes for which third-party profile
 // management should be enabled. Input should be in JSON format.
 const char kProfileManagementAttributes[] = "profile-management-attributes";
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-// Custom WebAPK server URL for the sake of testing.
-const char kWebApkServerUrl[] = "webapk-server-url";
-#endif
-
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 // Uses the system default printer as the initially selected destination in
 // print preview, instead of the most recently used destination.
 const char kUseSystemDefaultPrinter[] = "use-system-default-printer";
-#endif
 
 #if BUILDFLAG(ENABLE_DOWNGRADE_PROCESSING)
 // Indicates that this process is the product of a relaunch following migration

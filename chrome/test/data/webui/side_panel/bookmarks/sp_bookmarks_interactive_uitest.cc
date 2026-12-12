@@ -17,18 +17,6 @@ class SidePanelBookmarksTest : public WebUIMochaFocusTest {
   }
 };
 
-// TODO(crbug.com/40882667): Flaky on Mac, Linux dbg, and Windows. Re-enable
-// this test.
-#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_LINUX) && !defined(NDEBUG)) || \
-    BUILDFLAG(IS_WIN)
-#define MAYBE_ShoppingList DISABLED_ShoppingList
-#else
-#define MAYBE_ShoppingList ShoppingList
-#endif
-IN_PROC_BROWSER_TEST_F(SidePanelBookmarksTest, MAYBE_ShoppingList) {
-  RunTest("side_panel/bookmarks/commerce/shopping_list_test.js", "mocha.run()");
-}
-
 using SidePanelPowerBookmarksTest = SidePanelBookmarksTest;
 IN_PROC_BROWSER_TEST_F(SidePanelPowerBookmarksTest, EditDialog) {
   RunTest("side_panel/bookmarks/power_bookmarks_edit_dialog_test.js",
@@ -46,8 +34,8 @@ IN_PROC_BROWSER_TEST_F(SidePanelPowerBookmarksTest,
           "mocha.run()");
 }
 
-// TODO(crbug.com/521419448): Flaky on Mac and Windows.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+// TODO(crbug.com/521419448): Flaky on Mac.
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_DragManager DISABLED_DragManager
 #else
 #define MAYBE_DragManager DragManager
@@ -55,10 +43,6 @@ IN_PROC_BROWSER_TEST_F(SidePanelPowerBookmarksTest,
 IN_PROC_BROWSER_TEST_F(SidePanelPowerBookmarksTest, MAYBE_DragManager) {
   RunTest("side_panel/bookmarks/power_bookmarks_drag_manager_test.js",
           "mocha.run()");
-}
-
-IN_PROC_BROWSER_TEST_F(SidePanelPowerBookmarksTest, Labels) {
-  RunTest("side_panel/bookmarks/power_bookmarks_labels_test.js", "mocha.run()");
 }
 
 using SidePanelBookmarksAppTest = SidePanelBookmarksTest;
@@ -82,7 +66,7 @@ IN_PROC_BROWSER_TEST_F(SidePanelBookmarksAppTest, BookmarksMigrateUiChanges) {
 }
 
 // TODO(crbug.com/493823435) Investigate why this is failing.
-#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_WIN) && defined(ARCH_CPU_ARM64))
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_TreeView DISABLED_TreeView
 #else
 #define MAYBE_TreeView TreeView

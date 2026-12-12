@@ -59,18 +59,6 @@ component("network_service") {
     "disk_cache/mojo_backend_file_operations_factory.h",
     "dns_config_change_manager.cc",
     "dns_config_change_manager.h",
-    "enterprise/encryption/chunked_encryptor.cc",
-    "enterprise/encryption/chunked_encryptor.h",
-    "enterprise/encryption/encrypted_backend_file_operations.cc",
-    "enterprise/encryption/encrypted_backend_file_operations.h",
-    "enterprise/encryption/encrypted_backend_file_operations_factory.cc",
-    "enterprise/encryption/encrypted_backend_file_operations_factory.h",
-    "enterprise/encryption/encrypted_cache_entry_hasher.cc",
-    "enterprise/encryption/encrypted_cache_entry_hasher.h",
-    "enterprise/encryption/encrypted_cache_file.cc",
-    "enterprise/encryption/encrypted_cache_file.h",
-    "enterprise/encryption/os_crypt_cache_encryption_delegate.cc",
-    "enterprise/encryption/os_crypt_cache_encryption_delegate.h",
     "file_opener_for_upload.cc",
     "file_opener_for_upload.h",
     "host_resolver.cc",
@@ -315,28 +303,6 @@ component("network_service") {
     ]
   }
 
-  if (is_chromeos) {
-    sources += [
-      "dhcp_pac_file_fetcher_mojo.cc",
-      "dhcp_pac_file_fetcher_mojo.h",
-    ]
-  }
-
-  if (is_win) {
-    sources += [
-      "broker_helper_win.cc",
-      "broker_helper_win.h",
-      "brokered_client_socket_factory.cc",
-      "brokered_client_socket_factory.h",
-      "brokered_tcp_client_socket.cc",
-      "brokered_tcp_client_socket.h",
-      "brokered_udp_client_socket.cc",
-      "brokered_udp_client_socket.h",
-      "windows_system_proxy_resolver_mojo.cc",
-      "windows_system_proxy_resolver_mojo.h",
-    ]
-  }
-
   if (is_mac) {
     sources += [
       "mac_system_proxy_resolver_mojo.cc",
@@ -351,20 +317,15 @@ component("network_service") {
     ]
   }
 
-  if (!is_fuchsia) {
-    sources += [ "pervasive_resources/shared_resource_checker_patterns.h" ]
-  }
+  sources += [ "pervasive_resources/shared_resource_checker_patterns.h" ]
 
   configs += [ "//build/config/compiler:wexit_time_destructors" ]
 
   deps = [
     "//base",
     "//base:build_time",
-    "//build:chromecast_buildflags",
     "//components/content_settings/core/common",
     "//components/cookie_config",
-    "//components/domain_reliability",
-    "//components/enterprise/buildflags",
     "//components/network_session_configurator/browser",
     "//components/network_session_configurator/common",
     "//components/os_crypt/async/common",
@@ -389,7 +350,6 @@ component("network_service") {
     "//services/network/public/cpp:crash_keys",
     "//services/network/public/cpp/cert_verifier:mojo_cert_verifier",
     "//services/network/public/mojom",
-    "//services/network/public/proto",
     "//services/network/trust_tokens",
     "//services/service_manager/public/cpp",
     "//services/service_manager/public/mojom",
@@ -399,7 +359,7 @@ component("network_service") {
     "//url",
   ]
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     deps += [
       ":network_sandbox_hook",
       "//sandbox/linux:sandbox_services",  # TODO(crbug.com/40220505): remove.
@@ -409,18 +369,7 @@ component("network_service") {
   public_deps = [ "//services/network/public/cpp:buildflags" ]
 
   if (is_ct_supported) {
-    sources += [
-      "sct_auditing/sct_auditing_cache.cc",
-      "sct_auditing/sct_auditing_cache.h",
-      "sct_auditing/sct_auditing_handler.cc",
-      "sct_auditing/sct_auditing_handler.h",
-      "sct_auditing/sct_auditing_reporter.cc",
-      "sct_auditing/sct_auditing_reporter.h",
-    ]
-    deps += [
-      "//components/certificate_transparency",
-      "//components/version_info",
-    ]
+    deps += [ "//components/certificate_transparency" ]
   }
 
   if (is_p2p_enabled) {
@@ -430,18 +379,6 @@ component("network_service") {
     ]
   }
 
-  if (is_android) {
-    deps += [ "//third_party/boringssl" ]
-  }
-
-  if (is_win) {
-    deps += [ "//sandbox/win:sandbox" ]
-  }
-
-  if (is_mac) {
-    deps += [ "//components/enterprise/platform_auth:enterprise_platform_auth" ]
-  }
-
   if (enable_vrp_flags) {
     deps += [ "//components/vrp_flags" ]
   }
@@ -449,7 +386,7 @@ component("network_service") {
   defines = [ "IS_NETWORK_SERVICE_IMPL" ]
 }
 
-if (is_linux || is_chromeos) {
+if (is_linux) {
   source_set("network_sandbox_hook") {
     sources = [
       "network_sandbox_hook_linux.cc",
@@ -490,9 +427,6 @@ source_set("tests") {
     "devtools_durable_msg_collector_manager_unittest.cc",
     "devtools_durable_msg_collector_unittest.cc",
     "dns_config_change_manager_unittest.cc",
-    "enterprise/encryption/chunked_encryptor_unittest.cc",
-    "enterprise/encryption/encrypted_cache_file_unittest.cc",
-    "enterprise/encryption/os_crypt_cache_encryption_delegate_unittest.cc",
     "host_resolver_unittest.cc",
     "http_cache_data_counter_unittest.cc",
     "http_cache_data_remover_unittest.cc",
@@ -584,19 +518,6 @@ source_set("tests") {
     ]
   }
 
-  if (is_chromeos) {
-    sources += [ "dhcp_pac_file_fetcher_mojo_unittest.cc" ]
-  }
-
-  if (is_win) {
-    sources += [
-      "broker_helper_win_unittest.cc",
-      "brokered_tcp_client_socket_unittest.cc",
-      "brokered_udp_client_socket_unittest.cc",
-      "windows_system_proxy_resolver_mojo_unittest.cc",
-    ]
-  }
-
   if (is_mac) {
     sources += [ "mac_system_proxy_resolver_mojo_unittest.cc" ]
   }
@@ -608,16 +529,13 @@ source_set("tests") {
     ]
   }
 
-  if (!is_fuchsia) {
-    sources += [ "pervasive_resources/shared_resource_checker_unittest.cc" ]
-  }
+  sources += [ "pervasive_resources/shared_resource_checker_unittest.cc" ]
 
   deps = [
     ":network_service",
     ":test_support",
     "//base",
     "//base/test:test_support",
-    "//components/enterprise/buildflags",
     "//components/network_session_configurator/browser",
     "//components/os_crypt/async/browser:test_support",
     "//components/prefs:test_support",
@@ -642,7 +560,6 @@ source_set("tests") {
     "//services/network/public/cpp",
     "//services/network/public/cpp:buildflags",
     "//services/network/public/mojom",
-    "//services/network/public/proto",
     "//services/network/trust_tokens",
     "//services/network/trust_tokens:tests",
     "//services/service_manager/public/cpp",
@@ -653,11 +570,6 @@ source_set("tests") {
   ]
 
   if (is_ct_supported) {
-    sources += [
-      "sct_auditing/sct_auditing_cache_unittest.cc",
-      "sct_auditing/sct_auditing_handler_unittest.cc",
-      "sct_auditing/sct_auditing_reporter_unittest.cc",
-    ]
     deps += [ "//components/certificate_transparency" ]
   }
 
@@ -740,13 +652,6 @@ source_set("test_support") {
     "test/url_loader_context_for_tests.cc",
     "test/url_loader_context_for_tests.h",
   ]
-
-  if (is_chromeos) {
-    sources += [
-      "mock_mojo_dhcp_wpad_url_client.cc",
-      "mock_mojo_dhcp_wpad_url_client.h",
-    ]
-  }
 
   public_deps = [
     "//components/vrp_flags:buildflags",

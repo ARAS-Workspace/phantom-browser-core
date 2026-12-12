@@ -38,8 +38,6 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_base.h"
-#include "device/bluetooth/bluetooth_adapter_factory.h"
-#include "device/bluetooth/test/mock_bluetooth_adapter.h"
 #include "google_apis/gaia/gaia_switches.h"
 #include "net/test/embedded_test_server/request_handler_util.h"
 #include "ui/base/interaction/state_observer.h"
@@ -51,33 +49,7 @@ namespace {
 
 using DeepQuery = ::WebContentsInteractionTestUtil::DeepQuery;
 
-const char kTestEmail[] = "kTestEmail@email.com";
-
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSignoutDialogWebContentsId);
-
-const DeepQuery& GetHistoryOptinAcceptButtonQuery() {
-  if (base::FeatureList::IsEnabled(switches::kFirstRunDesktopRefresh)) {
-    static const base::NoDestructor<DeepQuery> kQuery(
-        {"history-sync-optin-app-refresh", "#acceptButton"});
-    return *kQuery;
-  } else {
-    static const base::NoDestructor<DeepQuery> kQuery(
-        {"history-sync-optin-app", "#acceptButton"});
-    return *kQuery;
-  }
-}
-
-const DeepQuery& GetHistoryOptinRejectButtonQuery() {
-  if (base::FeatureList::IsEnabled(switches::kFirstRunDesktopRefresh)) {
-    static const base::NoDestructor<DeepQuery> kQuery(
-        {"history-sync-optin-app-refresh", "#rejectButton"});
-    return *kQuery;
-  } else {
-    static const base::NoDestructor<DeepQuery> kQuery(
-        {"history-sync-optin-app", "#rejectButton"});
-    return *kQuery;
-  }
-}
 
 std::unique_ptr<net::test_server::HttpResponse> HandleSigninPageResponse(
     const net::test_server::HttpRequest& request) {
@@ -94,11 +66,7 @@ class SyncSettingsInteractiveTest
           WebUiInteractiveTestMixin<InteractiveBrowserTest>> {
  public:
   SyncSettingsInteractiveTest()
-      : gaia_signin_page_test_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
-    mock_adapter_ =
-        base::MakeRefCounted<testing::NiceMock<device::MockBluetoothAdapter>>();
-    device::BluetoothAdapterFactory::SetAdapterForTesting(mock_adapter_);
-  }
+      : gaia_signin_page_test_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
     SigninBrowserTestBaseT<WebUiInteractiveTestMixin<InteractiveBrowserTest>>::
@@ -148,7 +116,6 @@ class SyncSettingsInteractiveTest
   base::test::ScopedFeatureList feature_list_{
       syncer::kReplaceSyncPromosWithSignInPromos};
   net::EmbeddedTestServer gaia_signin_page_test_server_;
-  scoped_refptr<testing::NiceMock<device::MockBluetoothAdapter>> mock_adapter_;
 };
 
 IN_PROC_BROWSER_TEST_F(SyncSettingsInteractiveTest,
@@ -200,126 +167,6 @@ IN_PROC_BROWSER_TEST_F(SyncSettingsInteractiveTest,
   EXPECT_TRUE(primary_account_changed_future.Wait());
   EXPECT_FALSE(identity_manager()->HasPrimaryAccountWithRefreshToken(
       signin::ConsentLevel::kSignin));
-}
-
-// Tests that a signed in user sees the History Sync Optin dialog after
-// signing-in from the settings menu.
-// TODO(crbug.com/512594622): Re-enable test on Mac.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_ShowHistorySyncOptinDialogFromSettingsSignin \
-  DISABLED_ShowHistorySyncOptinDialogFromSettingsSignin
-#else
-#define MAYBE_ShowHistorySyncOptinDialogFromSettingsSignin \
-  ShowHistorySyncOptinDialogFromSettingsSignin
-#endif
-IN_PROC_BROWSER_TEST_F(SyncSettingsInteractiveTest,
-                       MAYBE_ShowHistorySyncOptinDialogFromSettingsSignin) {
-  base::HistogramTester histogram_tester;
-  // Handle the Gaia signin page.
-  embedded_test_server()->StartAcceptingConnections();
-
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTabId);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kDiceSignInTabId);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kHistorySyncOptinDialogContentsId);
-  DEFINE_LOCAL_STATE_IDENTIFIER_VALUE(ui::test::PollingStateObserver<bool>,
-                                      kTabCountState);
-  const DeepQuery kSignInButton = {"settings-ui",
-                                   "settings-main",
-                                   "settings-people-page-index",
-                                   "settings-people-page",
-                                   "settings-sync-account-control",
-                                   "cr-button#signIn"};
-  const GURL kAccountSettingsUrl = GURL(chrome::kChromeUIAccountSettingsURL);
-
-  RunTestSequence(
-      InstrumentTab(kTabId, 0, browser()),
-      NavigateWebContents(kTabId, kAccountSettingsUrl),
-      WaitForStateChange(kTabId, PageWithMatchingTitle("Settings")),
-      WaitForStateChange(kTabId, UiElementHasAppeared(kSignInButton)),
-      PollState(kTabCountState,
-                [&]() { return browser()->tab_strip_model()->count() == 2; }),
-      ClickElement(kTabId, kSignInButton), WaitForState(kTabCountState, true),
-      StopObservingState(kTabCountState),
-      InstrumentTab(kDiceSignInTabId, 1, browser()), Do([&]() {
-        // Simulate adding the account from the web.
-        CoreAccountInfo account_info =
-            identity_test_env()->MakeAccountAvailable(kTestEmail);
-        content::WebContents* signin_tab =
-            signin_ui_util::GetSignInTabWithAccessPoint(
-                browser(), signin_metrics::AccessPoint::kSettings);
-        EXPECT_EQ(signin_tab,
-                  browser()->tab_strip_model()->GetWebContentsAt(1));
-        // Mock processing the ENABLE_SYNC signal from Gaia.
-        std::unique_ptr<ProcessDiceHeaderDelegateImpl>
-            process_dice_header_delegate_impl =
-                ProcessDiceHeaderDelegateImpl::Create(signin_tab);
-        process_dice_header_delegate_impl->CompleteChromeSignInAfterGaiaSignin(
-            account_info);
-      }),
-      WaitForShow(SigninViewController::kHistorySyncOptinViewId),
-      InstrumentNonTabWebView(kHistorySyncOptinDialogContentsId,
-                              SigninViewController::kHistorySyncOptinViewId),
-      WaitForStateChange(
-          kHistorySyncOptinDialogContentsId,
-          UiElementHasAppeared(GetHistoryOptinAcceptButtonQuery())),
-      WaitForStateChange(
-          kHistorySyncOptinDialogContentsId,
-          UiElementHasAppeared(GetHistoryOptinRejectButtonQuery())));
-
-  histogram_tester.ExpectUniqueSample("Signin.HistorySyncOptIn.Started",
-                                      signin_metrics::AccessPoint::kSettings,
-                                      1);
-  histogram_tester.ExpectTotalCount("Signin.HistorySyncOptIn.Completed", 0);
-}
-
-// Tests that a signed in user on the web can trigger and see the History
-// Sync Optin dialog.
-
-// TODO(crbug.com/510237034): Re-enable test on Mac
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_ShowHistorySyncOptinDialogFromSettingsInAccountAwareMode \
-  DISABLED_ShowHistorySyncOptinDialogFromSettingsInAccountAwareMode
-#else
-#define MAYBE_ShowHistorySyncOptinDialogFromSettingsInAccountAwareMode \
-  ShowHistorySyncOptinDialogFromSettingsInAccountAwareMode
-#endif
-IN_PROC_BROWSER_TEST_F(
-    SyncSettingsInteractiveTest,
-    MAYBE_ShowHistorySyncOptinDialogFromSettingsInAccountAwareMode) {
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTabId);
-  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kHistorySyncOptinDialogContentsId);
-  const DeepQuery kContinueAsButton = {"settings-ui",
-                                       "settings-main",
-                                       "settings-people-page-index",
-                                       "settings-people-page",
-                                       "settings-sync-account-control",
-                                       "cr-button#account-aware"};
-  const GURL kAccountSettingsUrl = GURL(chrome::kChromeUIAccountSettingsURL);
-
-  // Sign the user on the web only.
-  AccountInfo info = signin::MakeAccountAvailable(
-      identity_test_env()->identity_manager(),
-      signin::AccountAvailabilityOptionsBuilder(test_url_loader_factory())
-          .WithCookie()
-          .Build(kTestEmail));
-  signin::UpdateAccountInfoForAccount(identity_test_env()->identity_manager(),
-                                      info);
-
-  RunTestSequence(
-      InstrumentTab(kTabId, 0, browser()),
-      NavigateWebContents(kTabId, kAccountSettingsUrl),
-      WaitForStateChange(kTabId, PageWithMatchingTitle("Settings")),
-      WaitForStateChange(kTabId, UiElementHasAppeared(kContinueAsButton)),
-      ClickElement(kTabId, kContinueAsButton),
-      WaitForShow(SigninViewController::kHistorySyncOptinViewId),
-      InstrumentNonTabWebView(kHistorySyncOptinDialogContentsId,
-                              SigninViewController::kHistorySyncOptinViewId),
-      WaitForStateChange(
-          kHistorySyncOptinDialogContentsId,
-          UiElementHasAppeared(GetHistoryOptinAcceptButtonQuery())),
-      WaitForStateChange(
-          kHistorySyncOptinDialogContentsId,
-          UiElementHasAppeared(GetHistoryOptinRejectButtonQuery())));
 }
 
 IN_PROC_BROWSER_TEST_F(SyncSettingsInteractiveTest,

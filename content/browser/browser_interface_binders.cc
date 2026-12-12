@@ -18,13 +18,11 @@
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "cc/base/switches.h"
-#include "components/language_detection/content/common/language_detection.mojom.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom.h"
 #include "components/viz/host/gpu_client.h"
 #include "components/vrp_flags/buildflags.h"
 #include "content/browser/background_fetch/background_fetch_service_impl.h"
 #include "content/browser/bad_message.h"
-#include "content/browser/bluetooth/web_bluetooth_service_impl.h"
 #include "content/browser/browser_context_impl.h"
 #include "content/browser/browser_main_loop.h"
 #include "content/browser/contacts/contacts_manager_impl.h"
@@ -55,14 +53,12 @@
 #include "content/browser/renderer_host/media/media_devices_dispatcher_host.h"
 #include "content/browser/renderer_host/media/media_stream_dispatcher_host.h"
 #include "content/browser/renderer_host/media/media_stream_manager.h"
-#include "content/browser/renderer_host/media/rtc_logging_dispatcher.h"
 #include "content/browser/renderer_host/media/video_capture_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_host.h"
-#include "content/browser/speech/speech_recognition_dispatcher_host.h"
 #include "content/browser/storage_access/storage_access_handle.h"
 #include "content/browser/tracing/traces_internals/traces_internals.mojom.h"
 #include "content/browser/tracing/traces_internals/traces_internals_ui.h"
@@ -93,9 +89,6 @@
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
-#include "device/gamepad/gamepad_haptics_manager.h"
-#include "device/gamepad/gamepad_monitor.h"
-#include "device/gamepad/public/mojom/gamepad.mojom.h"
 #include "device/vr/buildflags/buildflags.h"
 #include "device/vr/public/mojom/vr_service.mojom.h"
 #include "media/capture/mojom/image_capture.mojom.h"
@@ -105,7 +98,6 @@
 #include "media/mojo/mojom/key_system_support.mojom.h"
 #include "media/mojo/mojom/media_metrics_provider.mojom.h"
 #include "media/mojo/mojom/media_player.mojom.h"
-#include "media/mojo/mojom/speech_recognizer.mojom.h"
 #include "media/mojo/mojom/video_decode_perf_history.mojom.h"
 #include "media/mojo/mojom/video_encoder_metrics_provider.mojom.h"
 #include "media/mojo/mojom/webrtc_video_perf.mojom.h"
@@ -129,21 +121,16 @@
 #include "services/shape_detection/public/mojom/facedetection_provider.mojom.h"
 #include "services/shape_detection/public/mojom/shape_detection_service.mojom.h"
 #include "services/shape_detection/public/mojom/textdetection.mojom.h"
-#include "services/webnn/host/weights_file_creator_impl.h"
-#include "services/webnn/public/mojom/features.mojom-features.h"
-#include "services/webnn/public/mojom/webnn_context_provider.mojom.h"
 #include "storage/browser/quota/quota_internals.mojom.h"
 #include "storage/browser/quota/quota_manager.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
-#include "third_party/blink/public/mojom/ai/ai_manager.mojom.h"
 #include "third_party/blink/public/mojom/background_fetch/background_fetch.mojom.h"
 #include "third_party/blink/public/mojom/background_sync/background_sync.mojom.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
 #include "third_party/blink/public/mojom/blob/file_backed_blob_factory.mojom.h"
-#include "third_party/blink/public/mojom/bluetooth/web_bluetooth.mojom.h"
 #include "third_party/blink/public/mojom/buckets/bucket_manager_host.mojom.h"
 #include "third_party/blink/public/mojom/cache_storage/cache_storage.mojom.h"
 #include "third_party/blink/public/mojom/choosers/color_chooser.mojom.h"
@@ -151,7 +138,6 @@
 #include "third_party/blink/public/mojom/content_extraction/script_tools.mojom.h"
 #include "third_party/blink/public/mojom/content_index/content_index.mojom.h"
 #include "third_party/blink/public/mojom/cookie_store/cookie_store.mojom.h"
-#include "third_party/blink/public/mojom/credentialmanagement/credential_manager.mojom.h"
 #include "third_party/blink/public/mojom/device/device.mojom.h"
 #include "third_party/blink/public/mojom/feature_observer/feature_observer.mojom.h"
 #include "third_party/blink/public/mojom/file/file_utilities.mojom.h"
@@ -175,34 +161,24 @@
 #include "third_party/blink/public/mojom/mediastream/media_devices.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/notifications/notification_service.mojom.h"
-#include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom.h"
 #include "third_party/blink/public/mojom/origin_trials/origin_trial_state_host.mojom.h"
-#include "third_party/blink/public/mojom/payments/payment_app.mojom.h"
-#include "third_party/blink/public/mojom/payments/payment_request.mojom.h"
-#include "third_party/blink/public/mojom/payments/secure_payment_confirmation_service.mojom.h"
 #include "third_party/blink/public/mojom/peerconnection/peer_connection_tracker.mojom.h"
 #include "third_party/blink/public/mojom/permissions/permission.mojom.h"
 #include "third_party/blink/public/mojom/picture_in_picture/picture_in_picture.mojom.h"
 #include "third_party/blink/public/mojom/preloading/anchor_element_interaction_host.mojom.h"
 #include "third_party/blink/public/mojom/prerender/prerender.mojom.h"
 #include "third_party/blink/public/mojom/presentation/presentation.mojom.h"
-#include "third_party/blink/public/mojom/push_messaging/push_messaging.mojom.h"
 #include "third_party/blink/public/mojom/quota/quota_manager_host.mojom.h"
 #include "third_party/blink/public/mojom/sensor/web_sensor_provider.mojom.h"
-#include "third_party/blink/public/mojom/serial/serial.mojom.h"
 #include "third_party/blink/public/mojom/sms/webotp_service.mojom.h"
 #include "third_party/blink/public/mojom/speculation_rules/speculation_rules.mojom.h"
-#include "third_party/blink/public/mojom/speech/speech_synthesis.mojom.h"
 #include "third_party/blink/public/mojom/storage_access/storage_access_handle.mojom.h"
 #include "third_party/blink/public/mojom/timing/declarative_performance_observer.mojom.h"
-#include "third_party/blink/public/mojom/usb/web_usb_service.mojom.h"
 #include "third_party/blink/public/mojom/wake_lock/wake_lock.mojom.h"
 #include "third_party/blink/public/mojom/web_install/web_install.mojom.h"
 #include "third_party/blink/public/mojom/webaudio/audio_context_manager.mojom.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
-#include "third_party/blink/public/mojom/webid/digital_identity_request.mojom.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom.h"
-#include "third_party/blink/public/mojom/webrtc/rtc_logging.mojom.h"
 #include "third_party/blink/public/mojom/websockets/websocket_connector.mojom.h"
 #include "third_party/blink/public/mojom/webtransport/web_transport_connector.mojom.h"
 #include "third_party/blink/public/mojom/worker/dedicated_worker_host_factory.mojom.h"
@@ -210,20 +186,8 @@
 #include "third_party/blink/public/public_buildflags.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "content/browser/android/text_suggestion_host_android.h"
-#include "content/browser/renderer_host/render_widget_host_view_android.h"
-#include "content/common/gin_java_bridge.mojom.h"
-#include "services/device/public/mojom/nfc.mojom.h"
-#include "third_party/blink/public/mojom/hid/hid.mojom.h"
-#include "third_party/blink/public/mojom/unhandled_tap_notifier/unhandled_tap_notifier.mojom.h"
-#else  // BUILDFLAG(IS_ANDROID)
 #include "content/browser/direct_sockets/direct_sockets_service_impl.h"
 #include "media/mojo/mojom/renderer_extensions.mojom.h"
-#include "media/mojo/mojom/speech_recognition.mojom.h"  // nogncheck
-#include "third_party/blink/public/mojom/hid/hid.mojom.h"
-#include "third_party/blink/public/mojom/installedapp/installed_app_provider.mojom.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_P2P_ENABLED)
 #include "services/network/public/mojom/p2p.mojom.h"
@@ -234,14 +198,6 @@
 #include "third_party/blink/public/mojom/compute_pressure/web_pressure_manager.mojom.h"
 #endif  // BUILDFLAG(ENABLE_COMPUTE_PRESSURE)
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-#include "content/browser/date_time_chooser/date_time_chooser.h"
-#endif
-
-#if BUILDFLAG(ENABLE_MEDIA_REMOTING)
-#include "media/mojo/mojom/remoting.mojom.h"
-#endif  // BUILDFLAG(ENABLE_MEDIA_REMOTING)
-
 #if BUILDFLAG(ENABLE_VR)
 #include "content/browser/xr/webxr_internals/mojom/webxr_internals.mojom.h"
 #include "content/browser/xr/webxr_internals/webxr_internals_ui.h"
@@ -249,20 +205,10 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "content/browser/renderer_host/text_input_host_impl.h"
-#include "services/webnn/public/cpp/coreml_initializer.h"
 #include "third_party/blink/public/mojom/input/text_input_host.mojom.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "content/browser/lock_screen/lock_screen_service_impl.h"
-#include "third_party/blink/public/mojom/lock_screen/lock_screen.mojom.h"
-#include "third_party/blink/public/mojom/smart_card/smart_card.mojom.h"
-#endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-#include "content/browser/renderer_host/media/fuchsia_media_cdm_provider_impl.h"
-#include "media/mojo/mojom/fuchsia_media.mojom.h"
-#endif
 
 #if BUILDFLAG(ENABLE_VRP_FLAGS)
 #include "components/vrp_flags/vrp_flags.h"                    // nogncheck
@@ -294,127 +240,6 @@ void BindFaceDetectionProvider(
 void BindTextDetection(
     mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
   GetShapeDetectionService()->BindTextDetection(std::move(receiver));
-}
-
-void BindWebNNContextProviderForRenderFrame(
-    RenderFrameHost* host,
-    mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> receiver) {
-  if (!host->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kWebNN)) {
-    bad_message::ReceivedBadMessage(
-        host->GetProcess(),
-        bad_message::BadMessageReason::
-            BIBI_BIND_WEBNN_CONTEXT_PROVIDER_BLOCKED_BY_PERMISSIONS_POLICY);
-    return;
-  }
-
-  auto* process_host = static_cast<RenderProcessHostImpl*>(host->GetProcess());
-  const bool is_incognito = host->GetBrowserContext()->IsOffTheRecord();
-#if BUILDFLAG(IS_MAC)
-  webnn::InitializeCacheDirAndRun(
-      base::BindOnce(&viz::GpuClient::BindWebNNContextProvider,
-                     process_host->GetGpuClient()->GetWeakPtr(),
-                     std::move(receiver), is_incognito));
-#else
-  process_host->GetGpuClient()->BindWebNNContextProvider(std::move(receiver),
-                                                         is_incognito);
-#endif
-}
-
-template <typename WorkerHost>
-bool IsWebNNPermissionsPolicyBlocked(WorkerHost* host) {
-  if constexpr (std::is_same_v<WorkerHost, DedicatedWorkerHost>) {
-    auto* ancestor_render_frame_host = host->GetAncestorRenderFrameHost();
-    return !ancestor_render_frame_host ||
-           !ancestor_render_frame_host->IsFeatureEnabled(
-               network::mojom::PermissionsPolicyFeature::kWebNN);
-  } else {
-    // Shared workers and service workers don't have a single parent document
-    // to inherit permissions policy from. Disable WebNN until the
-    // permissions policy specification defines behavior for these contexts.
-    // See https://github.com/w3c/webappsec-permissions-policy/issues/207.
-    return true;
-  }
-}
-
-template <typename WorkerHost>
-void BindWebNNContextProviderForWorker(
-    WorkerHost* host,
-    mojo::PendingReceiver<webnn::mojom::WebNNContextProvider> receiver) {
-  if (IsWebNNPermissionsPolicyBlocked(host)) {
-    bad_message::ReceivedBadMessage(
-        host->GetProcessHost(),
-        bad_message::BadMessageReason::
-            BIBI_BIND_WEBNN_CONTEXT_PROVIDER_BLOCKED_BY_PERMISSIONS_POLICY);
-    return;
-  }
-
-  auto* process_host =
-      static_cast<RenderProcessHostImpl*>(host->GetProcessHost());
-  const bool is_incognito = process_host->GetBrowserContext()->IsOffTheRecord();
-#if BUILDFLAG(IS_MAC)
-  webnn::InitializeCacheDirAndRun(
-      base::BindOnce(&viz::GpuClient::BindWebNNContextProvider,
-                     process_host->GetGpuClient()->GetWeakPtr(),
-                     std::move(receiver), is_incognito));
-#else
-  process_host->GetGpuClient()->BindWebNNContextProvider(std::move(receiver),
-                                                         is_incognito);
-#endif
-}
-
-void BindWebNNWeightsFileCreatorForRenderFrame(
-    RenderFrameHost* host,
-    mojo::PendingReceiver<webnn::mojom::WebNNWeightsFileCreator> receiver) {
-  if (!host->IsFeatureEnabled(
-          network::mojom::PermissionsPolicyFeature::kWebNN)) {
-    bad_message::ReceivedBadMessage(
-        host->GetProcess(),
-        bad_message::BadMessageReason::
-            BIBI_BIND_WEBNN_WEIGHTS_FILE_CREATOR_BLOCKED_BY_PERMISSIONS_POLICY);
-    return;
-  }
-
-  const bool is_incognito = host->GetBrowserContext()->IsOffTheRecord();
-  webnn::WeightsFileCreatorImpl::Create(
-      std::move(receiver), host->GetLastCommittedOrigin(), is_incognito);
-}
-
-template <typename WorkerHost>
-url::Origin GetWebNNWorkerOrigin(WorkerHost* host);
-
-template <>
-url::Origin GetWebNNWorkerOrigin<DedicatedWorkerHost>(
-    DedicatedWorkerHost* host) {
-  return host->GetWorkerStorageKey().origin();
-}
-
-template <>
-url::Origin GetWebNNWorkerOrigin<SharedWorkerHost>(SharedWorkerHost* host) {
-  return host->GetWorkerStorageKey().origin();
-}
-
-template <>
-url::Origin GetWebNNWorkerOrigin<ServiceWorkerHost>(ServiceWorkerHost* host) {
-  return host->GetBucketStorageKey().origin();
-}
-
-template <typename WorkerHost>
-void BindWebNNWeightsFileCreatorForWorker(
-    WorkerHost* host,
-    mojo::PendingReceiver<webnn::mojom::WebNNWeightsFileCreator> receiver) {
-  if (IsWebNNPermissionsPolicyBlocked(host)) {
-    bad_message::ReceivedBadMessage(
-        host->GetProcessHost(),
-        bad_message::BadMessageReason::
-            BIBI_BIND_WEBNN_WEIGHTS_FILE_CREATOR_BLOCKED_BY_PERMISSIONS_POLICY);
-    return;
-  }
-
-  const bool is_incognito =
-      host->GetProcessHost()->GetBrowserContext()->IsOffTheRecord();
-  webnn::WeightsFileCreatorImpl::Create(
-      std::move(receiver), GetWebNNWorkerOrigin(host), is_incognito);
 }
 
 #if BUILDFLAG(IS_MAC)
@@ -454,25 +279,6 @@ void BindSharedWorkerConnector(
     mojo::PendingReceiver<blink::mojom::SharedWorkerConnector> receiver) {
   SharedWorkerConnectorImpl::Create(host->GetGlobalId(), std::move(receiver));
 }
-
-#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS))
-void BindDateTimeChooserForFrame(
-    RenderFrameHost* host,
-    mojo::PendingReceiver<blink::mojom::DateTimeChooser> receiver) {
-  auto* date_time_chooser = DateTimeChooser::GetDateTimeChooser(
-      WebContents::FromRenderFrameHost(host));
-  date_time_chooser->OnDateTimeChooserReceiver(std::move(receiver));
-}
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-void BindTextSuggestionHostForFrame(
-    RenderFrameHost* host,
-    mojo::PendingReceiver<blink::mojom::TextSuggestionHost> receiver) {
-  TextSuggestionHostAndroid::GetOrCreateForCurrentDocument(host)
-      ->BindTextSuggestionHost(std::move(receiver));
-}
-#endif
 
 // Get the service worker's worker process ID and post a task to bind the
 // receiver on a USER_VISIBLE task runner.
@@ -886,12 +692,8 @@ void PopulateBinderMapWithContext(
   // production embedder (such as in tests).
   map->Add<blink::mojom::NoStatePrefetchProcessor>(
       &EmptyBinderForFrame<blink::mojom::NoStatePrefetchProcessor>);
-  map->Add<payments::mojom::PaymentRequest>(
-      &EmptyBinderForFrame<payments::mojom::PaymentRequest>);
   map->Add<blink::mojom::AnchorElementMetricsHost>(
       &EmptyBinderForFrame<blink::mojom::AnchorElementMetricsHost>);
-  map->Add<blink::mojom::CredentialManager>(
-      &EmptyBinderForFrame<blink::mojom::CredentialManager>);
   map->Add<blink::mojom::LCPCriticalPathPredictorHost>(
       &EmptyBinderForFrame<blink::mojom::LCPCriticalPathPredictorHost>);
   map->Add<blink::mojom::ScriptToolHost>(
@@ -912,19 +714,12 @@ void PopulateBinderMapWithContext(
 
   map->Add<blink::mojom::DeclarativePerformanceObserverHost>(
       base::BindRepeating(&DeclarativePerformanceObserver::Bind));
-#if !BUILDFLAG(IS_ANDROID)
   map->Add<blink::mojom::DirectSocketsService>(
       &DirectSocketsServiceImpl::CreateForFrame);
-  map->Add<media::mojom::SpeechRecognitionContext>(
-      &EmptyBinderForFrame<media::mojom::SpeechRecognitionContext>);
-  map->Add<media::mojom::SpeechRecognitionClientBrowserInterface>(
-      &EmptyBinderForFrame<
-          media::mojom::SpeechRecognitionClientBrowserInterface>);
   map->Add<media::mojom::MediaFoundationRendererNotifier>(
       &EmptyBinderForFrame<media::mojom::MediaFoundationRendererNotifier>);
   map->Add<media::mojom::MediaPlayerObserverClient>(
       &EmptyBinderForFrame<media::mojom::MediaPlayerObserverClient>);
-#endif
 #if BUILDFLAG(ENABLE_UNHANDLED_TAP)
   map->Add<blink::mojom::UnhandledTapNotifier>(
       &EmptyBinderForFrame<blink::mojom::UnhandledTapNotifier>);
@@ -979,23 +774,6 @@ void PopulateBinderMapWithContext(
     map->Add<blink::mojom::FontAccessManager>(
         &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetFontAccessManager>);
   }
-
-  map->Add<device::mojom::GamepadHapticsManager>(base::BindRepeating(
-      [](RenderFrameHost* host,
-         mojo::PendingReceiver<device::mojom::GamepadHapticsManager> receiver) {
-        if (!host->IsFeatureEnabled(
-                network::mojom::PermissionsPolicyFeature::kGamepad)) {
-          if (base::FeatureList::IsEnabled(
-                  features::kEnforceGamepadPermissionsPolicy)) {
-            bad_message::ReceivedBadMessage(
-                host->GetProcess(),
-                bad_message::BadMessageReason::
-                    BIBI_BIND_GAMEPAD_HAPTICS_MANAGER_BLOCKED_BY_PERMISSIONS_POLICY);
-            return;
-          }
-        }
-        device::GamepadHapticsManager::Create(host, std::move(receiver));
-      }));
 
   map->Add<blink::mojom::GeolocationService>(
       &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetGeolocationService>);
@@ -1070,24 +848,11 @@ void PopulateBinderMapWithContext(
 
   map->Add<blink::mojom::SharedWorkerConnector>(&BindSharedWorkerConnector);
 
-  map->Add<media::mojom::SpeechRecognizer>(
-      base::BindRepeating(&SpeechRecognitionDispatcherHost::Create,
-                          host->GetGlobalId()),
-      GetIOThreadTaskRunner({}));
-
-  map->Add<blink::mojom::SpeechSynthesis>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetSpeechSynthesis>);
-
-#if !BUILDFLAG(IS_ANDROID)
   map->Add<blink::mojom::DeviceAPIService>(
       &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetDeviceInfoService>);
   map->Add<blink::mojom::ManagedConfigurationService>(
       &BindRenderFrameHostImpl<
           &RenderFrameHostImpl::GetManagedConfigurationService>);
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-  map->Add<blink::mojom::WebUsbService>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::CreateWebUsbService>);
 
   map->Add<blink::mojom::WebSocketConnector>(
       &BindRenderFrameHostImpl<&RenderFrameHostImpl::CreateWebSocketConnector>);
@@ -1109,45 +874,11 @@ void PopulateBinderMapWithContext(
       base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE}));
 
-  map->Add<device::mojom::GamepadMonitor>(base::BindRepeating(
-      [](RenderFrameHost* host,
-         mojo::PendingReceiver<device::mojom::GamepadMonitor> receiver) {
-        if (!host->IsFeatureEnabled(
-                network::mojom::PermissionsPolicyFeature::kGamepad)) {
-          if (base::FeatureList::IsEnabled(
-                  features::kEnforceGamepadPermissionsPolicy)) {
-            bad_message::ReceivedBadMessage(
-                host->GetProcess(),
-                bad_message::BadMessageReason::
-                    BIBI_BIND_GAMEPAD_MONITOR_BLOCKED_BY_PERMISSIONS_POLICY);
-            return;
-          }
-        }
-        device::GamepadMonitor::Create(host, std::move(receiver));
-      }));
-
   map->Add<blink::mojom::WebSensorProvider>(
       &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetSensorProvider>);
 
-  map->Add<payments::mojom::PaymentManager>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::CreatePaymentManager>);
-
   map->Add<handwriting::mojom::HandwritingRecognitionService>(
       &CreateHandwritingRecognitionService);
-
-  if (base::FeatureList::IsEnabled(
-          webnn::mojom::features::kWebMachineLearningNeuralNetwork)) {
-    map->Add<webnn::mojom::WebNNContextProvider>(
-        &BindWebNNContextProviderForRenderFrame);
-    map->Add<webnn::mojom::WebNNWeightsFileCreator>(
-        &BindWebNNWeightsFileCreatorForRenderFrame);
-  }
-
-  map->Add<blink::mojom::WebBluetoothService>(
-      &WebBluetoothServiceImpl::BindIfAllowed);
-
-  map->Add<blink::mojom::PushMessaging>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetPushMessaging>);
 
   map->Add<blink::mojom::WebTransportConnector>(
       &BindRenderFrameHostImpl<
@@ -1183,9 +914,6 @@ void PopulateBinderMapWithContext(
         GetIOThreadTaskRunner({}));
   }
 
-  map->Add<blink::mojom::RTCLoggingDispatcher>(
-      base::BindRepeating(&RTCLoggingDispatcherImpl::Create));
-
   map->Add<blink::mojom::RendererAudioInputStreamFactory>(
       &BindRenderFrameHostImpl<
           &RenderFrameHostImpl::CreateAudioInputStreamFactory>);
@@ -1200,7 +928,7 @@ void PopulateBinderMapWithContext(
       &BindRenderFrameHostImpl<
           &RenderFrameHostImpl::BindMediaInterfaceFactoryReceiver>);
 
-#if BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
   map->Add<media::mojom::KeySystemSupport>(
       &BindRenderFrameHostImpl<
           &RenderFrameHostImpl::BindKeySystemSupportReceiver>);
@@ -1233,12 +961,6 @@ void PopulateBinderMapWithContext(
             ->GetWebrtcVideoPerfHistory()
             ->BindReceiver(std::move(receiver));
       }));
-
-#if BUILDFLAG(ENABLE_MEDIA_REMOTING)
-  map->Add<media::mojom::RemoterFactory>(
-      &BindRenderFrameHostImpl<
-          &RenderFrameHostImpl::BindMediaRemoterFactoryReceiver>);
-#endif
 
   map->Add<blink::mojom::OneShotBackgroundSyncService>(base::BindRepeating(
       [](RenderFrameHost* host,
@@ -1295,31 +1017,9 @@ void PopulateBinderMapWithContext(
             &RenderFrameHostImpl::BindInputInjectorReceiver>);
   }
 
-#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS))
-  map->Add<device::mojom::NFC>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::BindNFCReceiver>);
-#else
-  map->Add<blink::mojom::InstalledAppProvider>(
-      &BindRenderFrameHostImpl<
-          &RenderFrameHostImpl::CreateInstalledAppProvider>);
-#endif  // BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) &&
-        // !BUILDFLAG(IS_IOS_TVOS))
-
-#if !BUILDFLAG(IS_IOS)
-  map->Add<blink::mojom::HidService>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetHidService>);
-#endif  // !BUILDFLAG(IS_IOS)
-
-  map->Add<blink::mojom::SerialService>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::BindSerialService>);
-
   map->Add<blink::mojom::ModelContextHost>(
       &BindRenderFrameHostImpl<&RenderFrameHostImpl::BindModelContextHost>);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  map->Add<blink::mojom::SmartCardService>(
-      &BindRenderFrameHostImpl<&RenderFrameHostImpl::GetSmartCardService>);
-#endif
 
 #if BUILDFLAG(IS_MAC)
   map->Add<blink::mojom::TextInputHost>(base::BindRepeating(
@@ -1336,46 +1036,6 @@ void PopulateBinderMapWithContext(
   map->Add<blink::mojom::NonAssociatedLocalFrameHost>(
       &BindRenderFrameHostImpl<
           &RenderFrameHostImpl::BindNonAssociatedLocalFrameHost>);
-
-  map->Add<blink::mojom::AIManager>(base::BindRepeating(
-      [](ContentBrowserClient* browser_client, RenderFrameHost* host,
-         mojo::PendingReceiver<blink::mojom::AIManager> receiver) {
-        browser_client->BindAIManager(
-            host->GetBrowserContext(),
-            &RenderFrameHostImpl::From(host)->document_associated_data(), host,
-            std::move(receiver));
-      },
-      base::Unretained(GetContentClient()->browser())));
-
-#if BUILDFLAG(IS_FUCHSIA)
-  map->Add<media::mojom::FuchsiaMediaCodecProvider>(base::BindRepeating(
-      [](RenderFrameHost* host,
-         mojo::PendingReceiver<media::mojom::FuchsiaMediaCodecProvider>
-             receiver) {
-        host->GetProcess()->BindMediaCodecProvider(std::move(receiver));
-      }));
-#endif
-
-  map->Add<blink::mojom::TranslationManager>(base::BindRepeating(
-      [](RenderFrameHost* host,
-         mojo::PendingReceiver<blink::mojom::TranslationManager> receiver) {
-        GetContentClient()->browser()->BindTranslationManager(
-            host->GetProcess(), host->GetBrowserContext(),
-            &RenderFrameHostImpl::From(host)->document_associated_data(),
-            host->GetLastCommittedOrigin(), std::move(receiver));
-      }));
-
-  map->Add<language_detection::mojom::ContentLanguageDetectionDriver>(
-      base::BindRepeating(
-          [](RenderFrameHost* host,
-             mojo::PendingReceiver<
-                 language_detection::mojom::ContentLanguageDetectionDriver>
-                 receiver) {
-            GetContentClient()->browser()->BindLanguageDetectionDriver(
-                host->GetBrowserContext(),
-                &RenderFrameHostImpl::From(host)->document_associated_data(),
-                std::move(receiver));
-          }));
 
   map->Add<blink::mojom::BackgroundFetchService>(
       &BackgroundFetchServiceImpl::CreateForFrame);
@@ -1404,24 +1064,15 @@ void PopulateBinderMapWithContext(
                                          ProcessInternalsUI>(map);
   RegisterWebUIControllerInterfaceBinder<storage::mojom::QuotaInternalsHandler,
                                          QuotaInternalsUI>(map);
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA)
   RegisterWebUIControllerInterfaceBinder<
       traces_internals::mojom::TracesInternalsHandlerFactory,
       TracesInternalsUI>(map);
-#endif
 #if BUILDFLAG(ENABLE_VR)
   RegisterWebUIControllerInterfaceBinder<webxr::mojom::WebXrInternalsHandler,
                                          WebXrInternalsUI>(map);
 #endif
-#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS))
-  map->Add<blink::mojom::DateTimeChooser>(&BindDateTimeChooserForFrame);
-#endif
-#if BUILDFLAG(IS_ANDROID)
-  map->Add<blink::mojom::TextSuggestionHost>(&BindTextSuggestionHostForFrame);
-#else
   map->Add<blink::mojom::TextSuggestionHost>(
       &EmptyBinderForFrame<blink::mojom::TextSuggestionHost>);
-#endif  // BUILDFLAG(IS_ANDROID)
 
   map->Add<blink::mojom::Authenticator>(
       &BindRenderFrameHostImpl<
@@ -1431,15 +1082,9 @@ void PopulateBinderMapWithContext(
         &BindRenderFrameHostImpl<
             &RenderFrameHostImpl::BindWebOTPServiceReceiver>);
   }
-  map->Add<blink::mojom::DigitalIdentityRequest>(
-      &BindRenderFrameHostImpl<
-          &RenderFrameHostImpl::BindDigitalIdentityRequestReceiver>);
   map->Add<blink::mojom::FederatedRequestService>(
       &BindRenderFrameHostImpl<
           &RenderFrameHostImpl::BindFederatedRequestServiceReceiver>);
-  map->Add<payments::mojom::SecurePaymentConfirmationService>(
-      &BindRenderFrameHostImpl<
-          &RenderFrameHostImpl::CreateSecurePaymentConfirmationService>);
 
   map->Add<blink::mojom::ClipboardHost>(&ClipboardHostImpl::Create);
   map->Add<blink::mojom::SpeculationHost>(&SpeculationHostImpl::Bind);
@@ -1448,16 +1093,7 @@ void PopulateBinderMapWithContext(
 
   map->Add<device::mojom::VibrationManager>(&BindVibrationManager);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::FeatureList::IsEnabled(features::kWebLockScreenApi)) {
-    map->Add<blink::mojom::LockScreenService>(&LockScreenServiceImpl::Create);
-  }
-#endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-  map->Add<media::mojom::FuchsiaMediaCdmProvider>(
-      &FuchsiaMediaCdmProviderImpl::Bind);
-#endif
 
 #if BUILDFLAG(ENABLE_VRP_FLAGS)
   if (vrp_flags::IsEnabled()) {
@@ -1527,25 +1163,9 @@ void PopulateDedicatedWorkerBinders(DedicatedWorkerHost* host,
       base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::TaskPriority::USER_VISIBLE}));
 
-  if (base::FeatureList::IsEnabled(
-          webnn::mojom::features::kWebMachineLearningNeuralNetwork)) {
-    // base::Unretained(host->GetProcessHost()) is safe because the map is owned
-    // by |DedicatedWorkerHost::broker_|.
-    map->Add<webnn::mojom::WebNNContextProvider>(base::BindRepeating(
-        &BindWebNNContextProviderForWorker<DedicatedWorkerHost>,
-        base::Unretained(host)));
-    map->Add<webnn::mojom::WebNNWeightsFileCreator>(base::BindRepeating(
-        &BindWebNNWeightsFileCreatorForWorker<DedicatedWorkerHost>,
-        base::Unretained(host)));
-  }
-
-#if !BUILDFLAG(IS_ANDROID)
   map->Add<blink::mojom::DirectSocketsService>(
       base::BindRepeating(&DedicatedWorkerHost::CreateDirectSocketsService,
                           base::Unretained(host)));
-#endif
-  map->Add<blink::mojom::WebUsbService>(base::BindRepeating(
-      &DedicatedWorkerHost::CreateWebUsbService, base::Unretained(host)));
   map->Add<blink::mojom::WebSocketConnector>(base::BindRepeating(
       &DedicatedWorkerHost::CreateWebSocketConnector, base::Unretained(host)));
   map->Add<blink::mojom::WebTransportConnector>(
@@ -1568,12 +1188,6 @@ void PopulateDedicatedWorkerBinders(DedicatedWorkerHost* host,
                           base::Unretained(host)));
   map->Add<blink::mojom::ReportingServiceProxy>(base::BindRepeating(
       &CreateReportingServiceProxyForDedicatedWorker, base::Unretained(host)));
-  map->Add<blink::mojom::SerialService>(base::BindRepeating(
-      &DedicatedWorkerHost::BindSerialService, base::Unretained(host)));
-#if !BUILDFLAG(IS_ANDROID)
-  map->Add<blink::mojom::HidService>(base::BindRepeating(
-      &DedicatedWorkerHost::BindHidService, base::Unretained(host)));
-#endif  // !BUILDFLAG(IS_ANDROID)
   map->Add<blink::mojom::BucketManagerHost>(base::BindRepeating(
       &DedicatedWorkerHost::CreateBucketManagerHost, base::Unretained(host)));
   map->Add<blink::mojom::FileSystemAccessManager>(
@@ -1591,10 +1205,6 @@ void PopulateDedicatedWorkerBinders(DedicatedWorkerHost* host,
       &RenderProcessHostImpl::BindVideoDecodePerfHistory, host));
   map->Add<media::mojom::WebrtcVideoPerfHistory>(BindWorkerReceiver(
       &RenderProcessHostImpl::BindWebrtcVideoPerfHistory, host));
-#if BUILDFLAG(IS_FUCHSIA)
-  map->Add<media::mojom::FuchsiaMediaCodecProvider>(
-      BindWorkerReceiver(&RenderProcessHostImpl::BindMediaCodecProvider, host));
-#endif
 
   // RenderProcessHost binders taking a StorageKey
   map->Add<blink::mojom::FileSystemManager>(BindWorkerReceiverForStorageKey(
@@ -1608,39 +1218,12 @@ void PopulateDedicatedWorkerBinders(DedicatedWorkerHost* host,
       host->GetAncestorRenderFrameHostId(),
       RenderProcessHost::NotificationServiceCreatorType::kDedicatedWorker,
       host));
-  map->Add<blink::mojom::AIManager>(
-      base::BindRepeating(&ContentBrowserClient::BindAIManager,
-                          base::Unretained(GetContentClient()->browser()),
-                          host->GetProcessHost()->GetBrowserContext(),
-                          base::Unretained(host), /*rfh=*/nullptr));
-  map->Add<blink::mojom::TranslationManager>(base::BindRepeating(
-      [](DedicatedWorkerHost* host,
-         mojo::PendingReceiver<blink::mojom::TranslationManager> receiver) {
-        auto* process_host = host->GetProcessHost();
-        GetContentClient()->browser()->BindTranslationManager(
-            process_host, process_host->GetBrowserContext(), host,
-            host->GetWorkerStorageKey().origin(), std::move(receiver));
-      },
-      base::Unretained(host)));
-  map->Add<language_detection::mojom::ContentLanguageDetectionDriver>(
-      base::BindRepeating(
-          [](DedicatedWorkerHost* host,
-             mojo::PendingReceiver<
-                 language_detection::mojom::ContentLanguageDetectionDriver>
-                 receiver) {
-            GetContentClient()->browser()->BindLanguageDetectionDriver(
-                host->GetProcessHost()->GetBrowserContext(), host,
-                std::move(receiver));
-          },
-          base::Unretained(host)));
 }
 
 void PopulateBinderMapWithContext(
     DedicatedWorkerHost* host,
     mojo::BinderMapWithContext<const url::Origin&>* map) {
   // RenderProcessHost binders taking an origin
-  map->Add<payments::mojom::PaymentManager>(BindWorkerReceiverForOrigin(
-      &RenderProcessHostImpl::CreatePaymentManagerForOrigin, host));
   map->Add<blink::mojom::PermissionService>(BindWorkerReceiverForOrigin(
       &RenderProcessHostImpl::CreatePermissionService, host));
   map->Add<blink::mojom::FileBackedBlobFactory>(BindWorkerReceiverForOrigin(
@@ -1713,11 +1296,6 @@ void PopulateSharedWorkerBinders(SharedWorkerHost* host, mojo::BinderMap* map) {
       &CreateReportingServiceProxyForSharedWorker, base::Unretained(host)));
   map->Add<blink::mojom::BucketManagerHost>(base::BindRepeating(
       &SharedWorkerHost::CreateBucketManagerHost, base::Unretained(host)));
-  map->Add<blink::mojom::AIManager>(
-      base::BindRepeating(&ContentBrowserClient::BindAIManager,
-                          base::Unretained(GetContentClient()->browser()),
-                          host->GetProcessHost()->GetBrowserContext(),
-                          base::Unretained(host), /*rfh=*/nullptr));
   map->Add<blink::mojom::LockManager>(base::BindRepeating(
       &SharedWorkerHost::CreateLockManager, base::Unretained(host)));
 
@@ -1727,37 +1305,7 @@ void PopulateSharedWorkerBinders(SharedWorkerHost* host, mojo::BinderMap* map) {
         &SharedWorkerHost::BindPressureService, base::Unretained(host)));
   }
 #endif  // BUILDFLAG(ENABLE_COMPUTE_PRESSURE)
-  if (base::FeatureList::IsEnabled(
-          webnn::mojom::features::kWebMachineLearningNeuralNetwork)) {
-    map->Add<webnn::mojom::WebNNContextProvider>(base::BindRepeating(
-        &BindWebNNContextProviderForWorker<SharedWorkerHost>,
-        base::Unretained(host)));
-    map->Add<webnn::mojom::WebNNWeightsFileCreator>(base::BindRepeating(
-        &BindWebNNWeightsFileCreatorForWorker<SharedWorkerHost>,
-        base::Unretained(host)));
-  }
-  map->Add<blink::mojom::TranslationManager>(base::BindRepeating(
-      [](SharedWorkerHost* host,
-         mojo::PendingReceiver<blink::mojom::TranslationManager> receiver) {
-        auto* process_host = host->GetProcessHost();
-        GetContentClient()->browser()->BindTranslationManager(
-            process_host, process_host->GetBrowserContext(), host,
-            host->GetWorkerStorageKey().origin(), std::move(receiver));
-      },
-      base::Unretained(host)));
-  map->Add<language_detection::mojom::ContentLanguageDetectionDriver>(
-      base::BindRepeating(
-          [](SharedWorkerHost* host,
-             mojo::PendingReceiver<
-                 language_detection::mojom::ContentLanguageDetectionDriver>
-                 receiver) {
-            GetContentClient()->browser()->BindLanguageDetectionDriver(
-                host->GetProcessHost()->GetBrowserContext(), host,
-                std::move(receiver));
-          },
-          base::Unretained(host)));
 
-#if !BUILDFLAG(IS_ANDROID)
   map->Add<blink::mojom::DirectSocketsService>(base::BindRepeating(
       [](SharedWorkerHost* host,
          mojo::PendingReceiver<blink::mojom::DirectSocketsService> receiver) {
@@ -1765,7 +1313,6 @@ void PopulateSharedWorkerBinders(SharedWorkerHost* host, mojo::BinderMap* map) {
                                                         std::move(receiver));
       },
       base::Unretained(host)));
-#endif
 
   // RenderProcessHost binders
   map->Add<media::mojom::VideoDecodePerfHistory>(BindWorkerReceiver(
@@ -1793,8 +1340,6 @@ void PopulateBinderMapWithContext(
     SharedWorkerHost* host,
     mojo::BinderMapWithContext<const url::Origin&>* map) {
   // RenderProcessHost binders taking an origin
-  map->Add<payments::mojom::PaymentManager>(BindWorkerReceiverForOrigin(
-      &RenderProcessHostImpl::CreatePaymentManagerForOrigin, host));
   map->Add<blink::mojom::PermissionService>(BindWorkerReceiverForOrigin(
       &RenderProcessHostImpl::CreatePermissionService, host));
   map->Add<blink::mojom::FileBackedBlobFactory>(BindWorkerReceiverForOrigin(
@@ -1852,7 +1397,6 @@ void PopulateServiceWorkerBinders(ServiceWorkerHost* host,
       &ServiceWorkerHost::CreateBlobUrlStoreProvider, base::Unretained(host)));
   map->Add<blink::mojom::ReportingServiceProxy>(base::BindRepeating(
       &CreateReportingServiceProxyForServiceWorker, base::Unretained(host)));
-#if !BUILDFLAG(IS_ANDROID)
   map->Add<blink::mojom::DirectSocketsService>(base::BindRepeating(
       [](ServiceWorkerHost* host,
          mojo::PendingReceiver<blink::mojom::DirectSocketsService> receiver) {
@@ -1860,57 +1404,14 @@ void PopulateServiceWorkerBinders(ServiceWorkerHost* host,
                                                          std::move(receiver));
       },
       base::Unretained(host)));
-  map->Add<blink::mojom::HidService>(base::BindRepeating(
-      &ServiceWorkerHost::BindHidService, base::Unretained(host)));
-#endif
   map->Add<blink::mojom::BucketManagerHost>(base::BindRepeating(
       &ServiceWorkerHost::CreateBucketManagerHost, base::Unretained(host)));
-  map->Add<blink::mojom::WebUsbService>(base::BindRepeating(
-      &ServiceWorkerHost::BindUsbService, base::Unretained(host)));
-  map->Add<blink::mojom::AIManager>(base::BindRepeating(
-      &ServiceWorkerHost::BindAIManager, base::Unretained(host)));
-
-  if (base::FeatureList::IsEnabled(
-          webnn::mojom::features::kWebMachineLearningNeuralNetwork)) {
-    map->Add<webnn::mojom::WebNNContextProvider>(base::BindRepeating(
-        &BindWebNNContextProviderForWorker<ServiceWorkerHost>,
-        base::Unretained(host)));
-    map->Add<webnn::mojom::WebNNWeightsFileCreator>(base::BindRepeating(
-        &BindWebNNWeightsFileCreatorForWorker<ServiceWorkerHost>,
-        base::Unretained(host)));
-  }
-  map->Add<blink::mojom::TranslationManager>(base::BindRepeating(
-      [](ServiceWorkerHost* host,
-         mojo::PendingReceiver<blink::mojom::TranslationManager> receiver) {
-        if (auto* process_host = static_cast<RenderProcessHostImpl*>(
-                RenderProcessHost::FromID(host->worker_process_id()))) {
-          GetContentClient()->browser()->BindTranslationManager(
-              process_host, process_host->GetBrowserContext(), host,
-              host->GetBucketStorageKey().origin(), std::move(receiver));
-        }
-      },
-      base::Unretained(host)));
-  map->Add<language_detection::mojom::ContentLanguageDetectionDriver>(
-      base::BindRepeating(
-          [](ServiceWorkerHost* host,
-             mojo::PendingReceiver<
-                 language_detection::mojom::ContentLanguageDetectionDriver>
-                 receiver) {
-            if (auto* process_host = static_cast<RenderProcessHostImpl*>(
-                    RenderProcessHost::FromID(host->worker_process_id()))) {
-              GetContentClient()->browser()->BindLanguageDetectionDriver(
-                  process_host->GetBrowserContext(), host, std::move(receiver));
-            }
-          },
-          base::Unretained(host)));
 
   // RenderProcessHost binders
   map->Add<media::mojom::VideoDecodePerfHistory>(BindServiceWorkerReceiver(
       &RenderProcessHostImpl::BindVideoDecodePerfHistory, host));
   map->Add<media::mojom::WebrtcVideoPerfHistory>(BindServiceWorkerReceiver(
       &RenderProcessHostImpl::BindWebrtcVideoPerfHistory, host));
-  map->Add<blink::mojom::PushMessaging>(BindServiceWorkerReceiver(
-      &RenderProcessHostImpl::BindPushMessaging, host));
 }
 
 void PopulateBinderMapWithContext(
@@ -1930,8 +1431,6 @@ void PopulateBinderMapWithContext(
       &CookieStoreManager::BindReceiverForWorker);
 
   // RenderProcessHost binders taking an origin
-  map->Add<payments::mojom::PaymentManager>(BindServiceWorkerReceiverForOrigin(
-      &RenderProcessHostImpl::CreatePaymentManagerForOrigin, host));
   map->Add<blink::mojom::PermissionService>(BindServiceWorkerReceiverForOrigin(
       &RenderProcessHostImpl::CreatePermissionService, host));
   map->Add<network::mojom::RestrictedCookieManager>(

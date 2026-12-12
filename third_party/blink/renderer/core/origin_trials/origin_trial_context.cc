@@ -507,22 +507,6 @@ bool OriginTrialContext::CanEnableTrialFromName(const StringView& trial_name) {
     return base::FeatureList::IsEnabled(blink::features::kUserMediaElement);
   }
 
-  if (trial_name == "AIRewriterAPI") {
-    return base::FeatureList::IsEnabled(features::kAIRewriterAPI);
-  }
-
-  if (trial_name == "AIWriterAPI") {
-    return base::FeatureList::IsEnabled(features::kAIWriterAPI);
-  }
-
-  if (trial_name == "AIPromptAPIMultimodalInput") {
-    return base::FeatureList::IsEnabled(features::kAIPromptAPIMultimodalInput);
-  }
-
-  if (trial_name == "AIProofreaderAPI") {
-    return base::FeatureList::IsEnabled(features::kAIProofreadingAPI);
-  }
-
   if (trial_name == "WebAppInstallation") {
     return base::FeatureList::IsEnabled(blink::features::kWebAppInstallation);
   }

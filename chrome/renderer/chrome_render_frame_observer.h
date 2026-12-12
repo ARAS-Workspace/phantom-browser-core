@@ -11,13 +11,8 @@
 
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
-#include "chrome/common/actor.mojom.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_render_frame.mojom.h"
-#include "chrome/renderer/actor/tool_executor.h"
-#include "components/actor/core/task_id.h"  // nogncheck
-#include "components/page_content_annotations/content/mojom/page_stability.mojom.h"
-#include "components/safe_browsing/buildflags.h"
 #include "content/public/renderer/render_frame_observer.h"
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
@@ -27,10 +22,6 @@
 
 class SkBitmap;
 
-namespace actor {
-class Journal;
-}  // namespace actor
-
 namespace gfx {
 class Size;
 }
@@ -39,17 +30,8 @@ namespace optimization_guide {
 class PageTextAgent;
 }
 
-namespace page_content_annotations {
-class PageStabilityMonitor;
-}
-
-namespace safe_browsing {
-class ContentPhishingClassifierDelegate;
-class ContentPhishingImageEmbedderDelegate;
-}  // namespace safe_browsing
-
-namespace translate {
-class TranslateAgent;
+namespace language_detection {
+class LanguageDetectionAgent;
 }
 
 namespace web_cache {
@@ -75,17 +57,7 @@ class ChromeRenderFrameObserver : public content::RenderFrameObserver,
     return &associated_interfaces_;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // This is called on the main thread for subresources or worker threads for
-  // dedicated workers.
-  static std::string GetCCTClientHeader(
-      const blink::LocalFrameToken& frame_token);
-#endif
-
  private:
-  friend class ChromeRenderFrameObserverTest;
-  FRIEND_TEST_ALL_PREFIXES(ChromeRenderFrameObserverTest,
-                           DynamicTranslateAgentCreation);
 
   // RenderFrameObserver implementation.
   void OnInterfaceRequestForFrame(
@@ -112,12 +84,6 @@ class ChromeRenderFrameObserver : public content::RenderFrameObserver,
   void SetWindowFeatures(
       blink::mojom::WindowFeaturesPtr window_features) override;
   void ExecuteWebUIJavaScript(const std::u16string& javascript) override;
-  void RequestImageForContextNode(
-      int32_t thumbnail_min_area_pixels,
-      const gfx::Size& thumbnail_max_size_pixels,
-      chrome::mojom::ImageFormat image_format,
-      int32_t quality,
-      RequestImageForContextNodeCallback callback) override;
   void RequestBitmapForContextNode(
       RequestBitmapForContextNodeCallback callback) override;
   void RequestBitmapForContextNodeWithBoundsHint(
@@ -127,47 +93,15 @@ class ChromeRenderFrameObserver : public content::RenderFrameObserver,
   void FindImageElements(blink::WebElement element,
                          std::vector<blink::WebElement>& images);
   void RequestReloadImageForContextNode() override;
-#if BUILDFLAG(IS_ANDROID)
-  void SetCCTClientHeader(const std::string& header) override;
-#endif
   void GetMediaFeedURL(GetMediaFeedURLCallback callback) override;
   void LoadBlockedPlugins(const std::string& identifier) override;
   void SetShouldDeferMediaLoad(bool should_defer) override;
 
-  // TODO(crbug.com/471252374): Move actor mojom methods to its own interface.
-  void InitializeTool(actor::mojom::ToolInvocationPtr request,
-                      InitializeToolCallback callback) override;
-  void ExecuteTool(const actor::TaskId& task_id,
-                   ExecuteToolCallback callback) override;
-  void InvokeTool(actor::mojom::ToolInvocationPtr request,
-                  InvokeToolCallback callback) override;
-  void CancelTool(const actor::TaskId& task_id) override;
-  void StartActorJournal(
-      mojo::PendingAssociatedRemote<actor::mojom::JournalClient> client)
-      override;
-  void GetCrossDocumentScriptToolResult(
-      const base::UnguessableToken& execution_id,
-      GetCrossDocumentScriptToolResultCallback callback) override;
-  // Multiple calls will clobber a PageStabilityMonitor previously created and
-  // it's the caller's responsibility to ensure the monitor is unneeded before
-  // creating a new one.
-  //
-  // `task_id` identifies the ID of the active actor tool.
-  // `supports_paint_stability` indicates whether to include paint stability in
-  // page stability heuristics.
-  void CreatePageStabilityMonitor(
-      mojo::PendingReceiver<
-          page_content_annotations::mojom::PageStabilityMonitor> monitor,
-      const actor::TaskId& task_id,
-      bool supports_paint_stability) override;
 #if BUILDFLAG(ENABLE_PDF)
   void PdfPageCaptured(const std::u16string& contents,
                        const std::string& pdf_lang,
                        const GURL& page_url) override;
 #endif
-
-  // Initialize a |phishing_classifier_delegate_|.
-  void SetClientSidePhishingDetection();
 
   void OnRenderFrameObserverRequest(
       mojo::PendingAssociatedReceiver<chrome::mojom::ChromeRenderFrame>
@@ -183,50 +117,16 @@ class ChromeRenderFrameObserver : public content::RenderFrameObserver,
   bool ShouldCapturePageTextForTranslateOrPhishing(
       blink::WebMeaningfulLayout layout_type) const;
 
-  // Check if the image need to downscale.
-  static bool NeedsDownscale(const gfx::Size& original_image_size,
-                             int32_t requested_image_min_area_pixels,
-                             const gfx::Size& requested_image_max_size);
-
-  // If the source image is null or occupies less area than
-  // |requested_image_min_area_pixels|, we return the image unmodified.
-  // Otherwise, we scale down the image so that the width and height do not
-  // exceed |requested_image_max_size|, preserving the original aspect ratio.
-  static SkBitmap Downscale(const SkBitmap& image,
-                            int requested_image_min_area_pixels,
-                            const gfx::Size& requested_image_max_size);
-
-  // Check if the image need to encode to fit requested image format.
-  static bool NeedsEncodeImage(const std::string& mime_type,
-                               chrome::mojom::ImageFormat image_format);
-
-  // Check if the image is an animated Webp image by looking for animation
-  // feature flag
-  static bool IsAnimatedWebp(const std::vector<uint8_t>& image_data);
-
-  // Have the same lifetime as us.
-  raw_ptr<translate::TranslateAgent> translate_agent_;
+  // Has the same lifetime as us.
+  // A self owned RenderFrameObserver of the same frame.
+  raw_ptr<language_detection::LanguageDetectionAgent> language_detection_agent_;
   raw_ptr<optimization_guide::PageTextAgent> page_text_agent_;
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  raw_ptr<safe_browsing::ContentPhishingClassifierDelegate>
-      phishing_classifier_ = nullptr;
-  raw_ptr<safe_browsing::ContentPhishingImageEmbedderDelegate>
-      phishing_image_embedder_ = nullptr;
-#endif
-
-  std::unique_ptr<actor::Journal> actor_journal_;
 
   // Owned by ChromeContentRendererClient and outlive us.
   raw_ptr<web_cache::WebCacheImpl> web_cache_impl_;
 
-#if !BUILDFLAG(IS_ANDROID)
   // Save the JavaScript to preload if ExecuteWebUIJavaScript is invoked.
   std::vector<std::u16string> webui_javascript_;
-#endif
-
-  std::unique_ptr<actor::ToolExecutor> tool_executor_;
-  std::unique_ptr<page_content_annotations::PageStabilityMonitor>
-      page_stability_monitor_;
 
   mojo::AssociatedReceiverSet<chrome::mojom::ChromeRenderFrame> receivers_;
 

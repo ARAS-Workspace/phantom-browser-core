@@ -34,8 +34,7 @@ inline void TerminateBecauseOutOfMemory(size_t) {
 }
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_AIX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_AIX)
 // The maximum allowed value for the OOM score.
 const int kMaxOomScore = 1000;
 
@@ -54,14 +53,6 @@ namespace internal {
 // of the process address-space for special allocations (e.g. WASM).
 bool ReleaseAddressSpaceReservation();
 }  // namespace internal
-
-#if BUILDFLAG(IS_WIN)
-namespace win {
-
-using partition_alloc::win::kOomExceptionCode;
-
-}  // namespace win
-#endif
 
 // Special allocator functions for callers that want to check for OOM.
 // These will not abort if the allocation fails even if
@@ -99,14 +90,6 @@ BASE_EXPORT void UncheckedFree(void* ptr);
 struct UncheckedFreeDeleter {
   inline void operator()(void* ptr) const { UncheckedFree(ptr); }
 };
-
-#if BUILDFLAG(IS_WIN)
-// As above, but allocates/frees an aligned region of memory.
-[[nodiscard]] BASE_EXPORT bool UncheckedAlignedAlloc(size_t size,
-                                                     size_t alignment,
-                                                     void** result);
-BASE_EXPORT void UncheckedAlignedFree(void* ptr);
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace base
 

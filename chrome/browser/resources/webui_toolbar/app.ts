@@ -423,7 +423,6 @@ export class ToolbarAppElement extends AppElementBase {
       locationBarFlags: {
         userInputInProgress: false,
         popupOpen: false,
-        forceAimButtonFocusRing: false,
       },
       selectedKeyword: null,
       contentSettingImageStates: [],
@@ -438,7 +437,6 @@ export class ToolbarAppElement extends AppElementBase {
             description: '',
           },
           isClickable: false,
-          isTextDangerous: false,
           isVisible: true,
         },
         activityIndicators: [],

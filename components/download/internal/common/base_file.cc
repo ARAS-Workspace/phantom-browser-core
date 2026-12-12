@@ -30,11 +30,6 @@
 #include "crypto/hash.h"
 #include "crypto/secure_hash.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/content_uri_utils.h"
-#include "components/download/internal/common/android/download_collection_bridge.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 #define CONDITIONAL_TRACE(trace)                  \
   do {                                            \
     if (download_id_ != DownloadItem::kInvalidId) \
@@ -76,13 +71,6 @@ class FileErrorData : public base::trace_event::ConvertableToTraceFormat {
 };
 
 void InitializeFile(base::File* file, const base::FilePath& file_path) {
-#if BUILDFLAG(IS_ANDROID)
-  if (file_path.IsContentUri()) {
-    *file = DownloadCollectionBridge::OpenIntermediateUri(file_path);
-    return;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-
   // Use exclusive write to prevent another process from writing the file.
   file->Initialize(
       file_path,
@@ -96,12 +84,6 @@ void InitializeFile(base::File* file, const base::FilePath& file_path) {
 }
 
 void DeleteFileWrapper(const base::FilePath& file_path) {
-#if BUILDFLAG(IS_ANDROID)
-  if (file_path.IsContentUri()) {
-    DownloadCollectionBridge::DeleteIntermediateUri(file_path);
-    return;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
   base::DeleteFile(file_path);
 }
 
@@ -131,23 +113,12 @@ DownloadInterruptReason BaseFile::Initialize(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(!detached_);
 
-#if BUILDFLAG(IS_WIN)
-  constexpr uint32_t kTempFileFlags =
-      base::File::FLAG_READ | base::File::FLAG_WRITE |
-      base::File::FLAG_WIN_EXCLUSIVE_WRITE | base::File::FLAG_WIN_SHARE_DELETE;
-#endif
-
   if (full_path.empty()) {
     base::FilePath temp_file;
     base::File temp_base_file;
     if (!default_directory.empty()) {
-#if BUILDFLAG(IS_WIN)
-      temp_base_file = base::CreateAndOpenTemporaryFileInDirWithFlags(
-          default_directory, &temp_file, kTempFileFlags);
-#else
       temp_base_file =
           base::CreateAndOpenTemporaryFileInDir(default_directory, &temp_file);
-#endif
     }
 
     if (!temp_base_file.IsValid()) {
@@ -156,13 +127,8 @@ DownloadInterruptReason BaseFile::Initialize(
         return LogInterruptReason("Unable to find temp directory", 0,
                                   DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
       }
-#if BUILDFLAG(IS_WIN)
-      temp_base_file = base::CreateAndOpenTemporaryFileInDirWithFlags(
-          system_temp_dir, &temp_file, kTempFileFlags);
-#else
       temp_base_file =
           base::CreateAndOpenTemporaryFileInDir(system_temp_dir, &temp_file);
-#endif
       if (!temp_base_file.IsValid()) {
         return LogInterruptReason("Unable to create temporary file", 0,
                                   DOWNLOAD_INTERRUPT_REASON_FILE_FAILED);
@@ -291,13 +257,6 @@ DownloadInterruptReason BaseFile::Rename(const base::FilePath& new_path) {
                            full_path_.AsUTF8Unsafe(), "new_filename",
                            new_path.AsUTF8Unsafe()));
   bool need_to_move_file = true;
-#if BUILDFLAG(IS_ANDROID)
-  if (new_path.IsContentUri()) {
-    rename_result = DownloadCollectionBridge::MoveFileToIntermediateUri(
-        full_path_, new_path);
-    need_to_move_file = false;
-  }
-#endif
   if (need_to_move_file) {
     base::CreateDirectory(new_path.DirName());
 
@@ -572,19 +531,6 @@ DownloadInterruptReason BaseFile::LogInterruptReason(
   return reason;
 }
 
-#if BUILDFLAG(IS_ANDROID)
-DownloadInterruptReason BaseFile::PublishDownload() {
-  Close();
-  base::FilePath new_path =
-      DownloadCollectionBridge::PublishDownload(full_path_);
-  if (!new_path.empty()) {
-    full_path_ = new_path;
-    return DOWNLOAD_INTERRUPT_REASON_NONE;
-  }
-  return DOWNLOAD_INTERRUPT_REASON_FILE_FAILED;
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 namespace {
 
 DownloadInterruptReason QuarantineFileResultToReason(
@@ -679,12 +625,7 @@ void BaseFile::OnFileQuarantined(
 
 void BaseFile::OnQuarantineServiceError(const GURL& source_url,
                                         const GURL& referrer_url) {
-#if BUILDFLAG(IS_WIN)
-  OnFileQuarantined(quarantine::SetInternetZoneIdentifierDirectly(
-      full_path_, source_url, referrer_url));
-#else   // !BUILDFLAG(IS_WIN)
   NOTREACHED() << "In-process quarantine service should not have failed.";
-#endif  // !BUILDFLAG(IS_WIN)
 }
 
 void BaseFile::AnnotateWithSourceInformation(
@@ -697,14 +638,8 @@ void BaseFile::AnnotateWithSourceInformation(
   GURL authority_url =
       GetEffectiveAuthorityURL(source_url, referrer_url, request_initiator);
   if (!remote_quarantine) {
-#if BUILDFLAG(IS_WIN)
-    quarantine::mojom::QuarantineFileResult result =
-        quarantine::SetInternetZoneIdentifierDirectly(full_path_, authority_url,
-                                                      referrer_url);
-#else
     quarantine::mojom::QuarantineFileResult result =
         quarantine::mojom::QuarantineFileResult::ANNOTATION_FAILED;
-#endif
     std::move(on_annotation_done_callback)
         .Run(QuarantineFileResultToReason(result));
   } else {

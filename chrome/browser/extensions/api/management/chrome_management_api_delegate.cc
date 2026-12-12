@@ -17,9 +17,7 @@
 #include "extensions/browser/api/management/management_api.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/launch_util.h"
-#include "extensions/browser/supervised_user_extensions_delegate.h"
 #include "extensions/buildflags/buildflags.h"
-#include "extensions/common/extension_urls.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -90,10 +88,7 @@ class ManagementUninstallFunctionUninstallDialogDelegate
         Profile::FromBrowserContext(function->browser_context()),
         details.GetNativeWindowForUI(), this);
     bool uninstall_from_webstore =
-        (function->extension() &&
-         function->extension()->id() == kWebStoreAppId) ||
-        function->source_url().DomainIs(
-            extension_urls::GetNewWebstoreLaunchURL().GetHost());
+        function->extension() && function->extension()->id() == kWebStoreAppId;
     UninstallSource source;
     UninstallReason reason;
     if (uninstall_from_webstore) {
@@ -134,17 +129,6 @@ class ManagementUninstallFunctionUninstallDialogDelegate
   raw_ptr<ManagementUninstallFunctionBase> function_;
   std::unique_ptr<ExtensionUninstallDialog> extension_uninstall_dialog_;
 };
-
-SupervisedUserExtensionsDelegate*
-GetSupervisedUserExtensionsDelegateFromContext(
-    content::BrowserContext* context) {
-  SupervisedUserExtensionsDelegate* supervised_user_extensions_delegate =
-      ManagementAPI::GetFactoryInstance()
-          ->Get(context)
-          ->GetSupervisedUserExtensionsDelegate();
-  CHECK(supervised_user_extensions_delegate);
-  return supervised_user_extensions_delegate;
-}
 
 }  // namespace
 
@@ -192,11 +176,6 @@ void ChromeManagementAPIDelegate::EnableExtension(
   // from the extensions management page (see `ManagementSetEnabledFunction`).
   CHECK(extension);
 
-  SupervisedUserExtensionsDelegate* extensions_delegate =
-      GetSupervisedUserExtensionsDelegateFromContext(context);
-  extensions_delegate->MaybeRecordPermissionsIncreaseMetrics(*extension);
-  extensions_delegate->RecordExtensionEnablementUmaMetrics(/*enabled=*/true);
-
   // If the extension was disabled for a permissions increase, the Management
   // API will have displayed a re-enable prompt to the user, so we know it's
   // safe to grant permissions here.
@@ -209,9 +188,6 @@ void ChromeManagementAPIDelegate::DisableExtension(
     const Extension* source_extension,
     const ExtensionId& extension_id,
     disable_reason::DisableReason disable_reason) const {
-  SupervisedUserExtensionsDelegate* extensions_delegate =
-      GetSupervisedUserExtensionsDelegateFromContext(context);
-  extensions_delegate->RecordExtensionEnablementUmaMetrics(/*enabled=*/false);
   ExtensionRegistrar::Get(context)->DisableExtensionWithSource(
       source_extension, extension_id, disable_reason);
 }

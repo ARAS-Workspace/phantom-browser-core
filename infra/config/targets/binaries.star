@@ -1053,13 +1053,6 @@ targets.binaries.console_test_launcher(
     module_scheme = "gtest",
 )
 
-targets.binaries.console_test_launcher(
-    name = "device_realtarget_browsertests",
-    label = "//chrome/test/device_realtarget:device_realtarget_browsertests",
-    skip_usage_check = True,
-    module_scheme = "gtest",
-)
-
 targets.binaries.generated_script(
     name = "disk_usage_tast_test",
     label = "//chromeos:disk_usage_tast_test",
@@ -1096,30 +1089,6 @@ targets.binaries.windowed_test_launcher(
     label = "//chrome/elevation_service:elevation_service_unittests",
     # All references have been moved to starlark
     skip_usage_check = True,
-    module_scheme = "gtest",
-)
-
-targets.binaries.script(
-    name = "enterprise_companion_integration_tests",
-    label = "//chrome/enterprise_companion:enterprise_companion_integration_tests",
-    script = "//testing/scripts/run_telemetry_as_googletest.py",
-    # All references have been moved to starlark
-    skip_usage_check = True,
-    args = [
-        "test_service/enterprise_companion_integration_tests_launcher.py",
-        "--test-output-dir=${ISOLATED_OUTDIR}",
-        "--test-launcher-bot-mode",
-        "--gtest_shuffle",
-    ],
-    module_scheme = "gtest",
-)
-
-targets.binaries.console_test_launcher(
-    name = "enterprise_companion_tests",
-    label = "//chrome/enterprise_companion:enterprise_companion_tests",
-    # All references have been moved to starlark
-    skip_usage_check = True,
-    args = ["--gtest_shuffle"],
     module_scheme = "gtest",
 )
 
@@ -1234,14 +1203,6 @@ targets.binaries.console_test_launcher(
 targets.binaries.console_test_launcher(
     name = "gcm_unit_tests",
     label = "//google_apis/gcm:gcm_unit_tests",
-    module_scheme = "gtest",
-)
-
-targets.binaries.console_test_launcher(
-    name = "gcp_unittests",
-    label = "//chrome/credential_provider/test:gcp_unittests",
-    # All references have been moved to starlark
-    skip_usage_check = True,
     module_scheme = "gtest",
 )
 
@@ -1624,16 +1585,6 @@ targets.binaries.script(
         "--single-process-tests",
         "--test-launcher-retry-limit=0",
         "--isolated-script-test-filter=*::-*_unoptimized::*_unaligned::*unoptimized_aligned",
-    ],
-)
-
-targets.binaries.script(
-    name = "media_router_e2e_tests",
-    label = "//chrome/test/media_router:media_router_e2e_tests",
-    script = "//chrome/test/media_router/internal/media_router_tests.py",
-    args = [
-        "--test_binary",
-        "./interactive_ui_tests",
     ],
 )
 

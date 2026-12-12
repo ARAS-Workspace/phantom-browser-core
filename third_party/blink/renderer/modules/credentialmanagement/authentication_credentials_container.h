@@ -53,15 +53,14 @@ class MODULES_EXPORT AuthenticationCredentialsContainer final
   void Trace(Visitor*) const override;
 
  private:
-  // get() implementation for FedCM and WebIdentityDigitalCredential.
+  // get() implementation for FedCM.
   void GetForIdentity(ScriptState*,
                       ScriptPromiseResolver<IDLNullable<Credential>>*,
                       const CredentialRequestOptions&,
                       const IdentityCredentialRequestOptions&);
 
   // Forwards a get() request to the authenticator interface.
-  // Currently used for publicKey requests and password requests with immediate
-  // mediation.
+  // Currently used for publicKey requests.
   void ForwardRequestToAuthenticator(
       ScriptState*,
       ScriptPromiseResolver<IDLNullable<Credential>>*,

@@ -5,23 +5,7 @@
 import("//build/config/ui.gni")
 import("//components/signin/features.gni")
 
-if (is_chromeos) {
-  source_set("profile_indicator_icon") {
-    public = [ "profile_indicator_icon.h" ]
-    sources = [ "profile_indicator_icon.cc" ]
-    public_deps = [
-      "//ui/base",
-      "//ui/gfx",
-      "//ui/views",
-    ]
-    deps = [
-      "//chrome/browser/profiles:profile_util",
-      "//ui/compositor",
-    ]
-  }
-}
-
-if (is_win || is_mac || is_linux || is_chromeos) {
+if (is_mac || is_linux) {
   source_set("avatar_badge_view") {
     public = [ "avatar_badge_view.h" ]
     sources = [ "avatar_badge_view.cc" ]
@@ -116,7 +100,6 @@ if (toolkit_views) {
       "//chrome/browser/webauthn",
       "//chrome/common",
       "//components/feature_engagement/public:feature_constants",
-      "//components/password_manager/content/common",
       "//components/policy/core/common",
       "//components/prefs",
       "//components/sync/base:features",
@@ -152,7 +135,6 @@ if (toolkit_views) {
       "//chrome/browser/profiles:profile_manager",
       "//chrome/browser/profiles:profile_test_util",
       "//chrome/browser/profiles:profile_util",
-      "//chrome/browser/profiles/batch_upload:test_support",
       "//chrome/browser/profiles/keep_alive",
       "//chrome/browser/signin",
       "//chrome/browser/signin:identity_test_support",
@@ -198,14 +180,10 @@ if (toolkit_views) {
       "//ui/base",
       "//ui/gfx",
     ]
-
-    if (is_chromeos) {
-      deps += [ "//ash/constants" ]
-    }
   }
 }
 
-if (is_win || is_mac || is_linux) {
+if (is_mac || is_linux) {
   source_set("badged_profile_photo") {
     public = [ "badged_profile_photo.h" ]
     sources = [ "badged_profile_photo.cc" ]

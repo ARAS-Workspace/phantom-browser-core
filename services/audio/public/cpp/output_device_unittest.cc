@@ -91,12 +91,6 @@ struct DataFlowTestEnvironment {
     CHECK(reader->IsValid());
     time_stamp = base::TimeTicks::Now();
 
-#if BUILDFLAG(IS_FUCHSIA)
-    // TODO(crbug.com/40574274): Fuchsia bots use nested virtualization,
-    // which can result in unusually long scheduling delays, so allow a longer
-    // timeout.
-    reader->set_max_wait_timeout_for_test(base::Milliseconds(250));
-#endif
   }
 
   base::CancelableSyncSocket client_socket;
@@ -152,12 +146,7 @@ TEST_F(AudioServiceOutputDeviceTest, CreatePlayPause) {
 }
 
 // Flaky on Linux Chromium OS ASan LSan (https://crbug.com/889845)
-// Disabled on Android (crbug.com/395710100).
-#if BUILDFLAG(IS_CHROMEOS) && defined(ADDRESS_SANITIZER) || BUILDFLAG(IS_ANDROID)
-#define MAYBE_VerifyDataFlow DISABLED_VerifyDataFlow
-#else
 #define MAYBE_VerifyDataFlow VerifyDataFlow
-#endif
 TEST_F(AudioServiceOutputDeviceTest, MAYBE_VerifyDataFlow) {
   auto params(media::AudioParameters::UnavailableDeviceParams());
   params.set_frames_per_buffer(kFrames);

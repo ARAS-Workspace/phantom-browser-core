@@ -23,7 +23,6 @@
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/views/web_apps/progress_delay.h"
 #include "chrome/browser/ui/views/web_apps/web_app_install_flow_dialog_delegate.h"
-#include "chrome/browser/ui/web_applications/pwa_install_page_action.h"
 #include "chrome/browser/ui/web_applications/web_app_dialogs.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/web_app_command_manager.h"
@@ -58,23 +57,12 @@
 #include "chrome/browser/web_applications/os_integration/mac/icon_utils.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-// TODO(crbug.com/40147906): Enable gn check once it handles conditional
-// includes
-#include "components/metrics/structured/structured_events.h"  // nogncheck
-#include "components/metrics/structured/structured_metrics_client.h"  // nogncheck
-#endif
-
 namespace web_app {
 
 namespace {
 
 constexpr base::TimeDelta kProgressDelay = base::Seconds(2);
 constexpr int kProgressDelaySteps = 100;
-
-#if BUILDFLAG(IS_CHROMEOS)
-namespace cros_events = metrics::structured::events::v2::cr_os_events;
-#endif
 
 // Helper function to show the web app installation dialog. This is called
 // once the folder icon has been resolved (asynchronously on Mac, or
@@ -116,28 +104,13 @@ void OnWebAppInstallShowInstallDialog(
     WebAppInstallationAcceptanceCallback web_app_acceptance_callback) {
   DCHECK(web_app_info);
   InstallOsType os_type = InstallOsType::kOther;
-#if BUILDFLAG(IS_CHROMEOS)
-  os_type = InstallOsType::kCros;
-#endif
 #if BUILDFLAG(IS_MAC)
   os_type = InstallOsType::kMac;
-#endif
-#if BUILDFLAG(IS_WIN)
-  os_type = InstallOsType::kWin;
 #endif
 
   switch (flow) {
     case WebAppInstallFlow::kInstallSite: {
       web_app_info->user_display_mode = mojom::UserDisplayMode::kStandalone;
-#if BUILDFLAG(IS_CHROMEOS)
-      if (install_source == webapps::WebappInstallSource::MENU_BROWSER_TAB) {
-        webapps::AppId app_id =
-            web_app::GenerateAppIdFromManifestId(web_app_info->manifest_id());
-        metrics::structured::StructuredMetricsClient::Record(
-            cros_events::AppDiscovery_Browser_ClickInstallAppFromMenu()
-                .SetAppId(app_id));
-      }
-#endif
       if (base::FeatureList::IsEnabled(features::kWebAppInstallDialog)) {
         InstallDialogType install_type = kSimple;
         if (screenshot_fetcher) {
@@ -205,22 +178,6 @@ void OnWebAppInstallShowInstallDialog(
         return;
       }
     }
-#if BUILDFLAG(IS_CHROMEOS)
-    case WebAppInstallFlow::kCreateShortcut: {
-      webapps::AppId app_id =
-          web_app::GenerateAppIdFromManifestId(web_app_info->manifest_id());
-      metrics::structured::StructuredMetricsClient::Record(
-          cros_events::AppDiscovery_Browser_CreateShortcut().SetAppId(app_id));
-
-      auto launch_app_on_install_success =
-          AdaptToLaunchOnInstallSuccess(std::move(web_app_acceptance_callback));
-
-      ShowCreateShortcutDialog(initiator_web_contents, std::move(web_app_info),
-                               std::move(install_tracker),
-                               std::move(launch_app_on_install_success));
-      return;
-    }
-#endif
     case WebAppInstallFlow::kUnknown:
       NOTREACHED();
   }
@@ -304,11 +261,6 @@ void CreateWebAppFromCurrentWebContents(BrowserWindowInterface* browser,
   webapps::WebappInstallSource install_source =
       webapps::InstallableMetrics::GetInstallSource(
           web_contents,
-#if BUILDFLAG(IS_CHROMEOS)
-          flow == WebAppInstallFlow::kCreateShortcut
-              ? webapps::InstallTrigger::CREATE_SHORTCUT
-              :
-#endif
               webapps::InstallTrigger::MENU);
 
   std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker =
@@ -319,11 +271,6 @@ void CreateWebAppFromCurrentWebContents(BrowserWindowInterface* browser,
   // Appropriately set the fallback behavior to distinguish installation of DIY
   // apps with the create shortcut flow.
   FallbackBehavior fallback_behavior =
-#if BUILDFLAG(IS_CHROMEOS)
-      flow == WebAppInstallFlow::kCreateShortcut
-          ? FallbackBehavior::kAllowFallbackDataAlways
-          :
-#endif
           FallbackBehavior::kUseFallbackInfoWhenNotInstallable;
 
   provider->scheduler().FetchManifestAndInstall(
@@ -438,44 +385,6 @@ void CreateWebAppForManifestInstall(
                      PwaInProductHelpState::kNotShown, std::move(tracker),
                      /*show_initiating_origin=*/true),
       std::move(installed_callback));
-}
-
-void ShowPwaInstallDialog(BrowserWindowInterface* bwi) {
-  CHECK(bwi);
-
-  base::RecordAction(base::UserMetricsAction("PWAInstallIcon"));
-
-  content::WebContents* const web_contents =
-      bwi->GetTabStripModel()->GetActiveWebContents();
-  CHECK(web_contents);
-
-  PwaInstallPageActionController* const pwa_install_controller =
-      bwi->GetActiveTabInterface()
-          ->GetTabFeatures()
-          ->pwa_install_page_action_controller();
-  pwa_install_controller->SetIsExecuting(true);
-
-  // Close PWA install IPH if it is showing.
-  PwaInProductHelpState iph_state = PwaInProductHelpState::kNotShown;
-  const bool install_icon_clicked_after_iph_shown =
-      BrowserUserEducationInterface::From(bwi)->NotifyFeaturePromoFeatureUsed(
-          feature_engagement::kIPHDesktopPwaInstallFeature,
-          FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
-  if (install_icon_clicked_after_iph_shown) {
-    iph_state = PwaInProductHelpState::kShown;
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  metrics::structured::StructuredMetricsClient::Record(
-      metrics::structured::events::v2::cr_os_events::
-          AppDiscovery_Browser_OmniboxInstallIconClicked()
-              .SetIPHShown(install_icon_clicked_after_iph_shown));
-#endif
-
-  CreateWebAppFromManifest(web_contents,
-                           webapps::WebappInstallSource::OMNIBOX_INSTALL_ICON,
-                           base::DoNothing(), iph_state);
-  pwa_install_controller->SetIsExecuting(false);
 }
 
 void SetInstalledCallbackForTesting(WebAppInstalledCallback callback) {

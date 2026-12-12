@@ -29,14 +29,6 @@ namespace features {
 // alongside the definition of their values in the .cc file.
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kAggressiveShaderCacheLimits);
 
-#if BUILDFLAG(IS_ANDROID)
-GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kAndroidSurfaceControl);
-GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWebViewSurfaceControl);
-GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWebViewSurfaceControlForTV);
-GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kLimitAImageReaderMaxSizeToOne);
-GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWebViewThreadSafeMediaDefault);
-#endif  // BUILDFLAG(IS_ANDROID)
-
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kDefaultEnableGpuRasterization);
 
 // Enables dynamic allocation of shared image backings at runtime.
@@ -47,11 +39,7 @@ GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kUseAutomaticSyncTokenManagement);
 
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kEnableMSAAOnNewIntelGPUs);
 
-#if BUILDFLAG(IS_WIN)
-GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kNoUndamagedOverlayPromotion);
-#endif
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_IOS)
+#if BUILDFLAG(IS_MAC)
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kAdjustGpuProcessPriority);
 #endif
 
@@ -91,28 +79,11 @@ struct GPU_CONFIG_EXPORT SkiaGraphiteFeatureParams {
   // Whether to enable deferred submissions optimization (if possible). If it's
   // false, every SI's access will require a Graphite's Context::submit() call
   // before EndAccess().
-  bool enable_deferred_submit = BUILDFLAG(IS_WIN);
+  bool enable_deferred_submit = false;
 
   // Enables MSAA on newer Intel GPUs (Gen 11+).
   bool enable_msaa_on_newer_intel = true;
 
-#if BUILDFLAG(IS_WIN)
-  // Whether we should DumpWithoutCrashing when D3D related errors are detected.
-  bool dawn_dumpwc_d3d_errors = false;
-
-  // Whether to disable D3D shader optimizations.
-  bool dawn_disable_d3d_shader_optimizations = false;
-
-  // Whether the Dawn D3D11 flush should be delayed until the end of the frame.
-  bool dawn_d3d11_delay_flush = true;
-
-  // If this param is enabled, FlushTileRasterGraphiteCommandsCHROMIUM will
-  // also flush the D3D11 commands to the driver (if delay flush is enabled).
-  bool flush_d3d11_tile_raster_commands_to_driver = false;
-
-  // Whether to use triple buffering for DirectComposition root surface.
-  bool triple_buffered_dcomp_root_surface = false;
-#endif
 };
 
 static_assert(std::is_trivially_destructible_v<SkiaGraphiteFeatureParams>);
@@ -152,25 +123,6 @@ inline bool SkiaGraphiteEnableMSAAOnNewerIntel() {
   return GetSkiaGraphiteFeatureParams().enable_msaa_on_newer_intel;
 }
 
-#if BUILDFLAG(IS_WIN)
-inline bool SkiaGraphiteDawnDumpWCOnD3DError() {
-  return GetSkiaGraphiteFeatureParams().dawn_dumpwc_d3d_errors;
-}
-inline bool SkiaGraphiteDawnDisableD3DShaderOptimizations() {
-  return GetSkiaGraphiteFeatureParams().dawn_disable_d3d_shader_optimizations;
-}
-inline bool SkiaGraphiteDawnD3D11DelayFlush() {
-  return GetSkiaGraphiteFeatureParams().dawn_d3d11_delay_flush;
-}
-inline bool SkiaGraphiteFlushD3D11TileRasterCommandsToDriver() {
-  return GetSkiaGraphiteFeatureParams()
-      .flush_d3d11_tile_raster_commands_to_driver;
-}
-inline bool SkiaGraphiteTripleBufferedDCompRootSurface() {
-  return GetSkiaGraphiteFeatureParams().triple_buffered_dcomp_root_surface;
-}
-#endif
-
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kSkiaGraphiteSmallPathAtlas);
 GPU_CONFIG_EXPORT extern const base::FeatureParam<int>
     kSkiaGraphiteMinPathSizeForMsaa;
@@ -192,7 +144,7 @@ GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kPruneOldTransferCacheEntries);
 
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kRemoveGPULegacyIPC);
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kSharedImageStubHighPriority);
 #endif
 
@@ -205,9 +157,6 @@ GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWebGPUUseSpirv14);
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWebGPUDecomposeUniformBuffers);
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWebGPUUseHLSL2021);
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWebGPUUseSpirvReconvergenceMode);
-#if BUILDFLAG(IS_WIN)
-GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kWebGPUQualcommWindows);
-#endif
 GPU_CONFIG_EXPORT extern const base::FeatureParam<std::string>
     kWebGPUDisabledToggles;
 GPU_CONFIG_EXPORT extern const base::FeatureParam<std::string>
@@ -242,13 +191,6 @@ GPU_CONFIG_EXPORT bool IsSkiaGraphitePrecompilationEnabled(
     const base::CommandLine* command_line);
 GPU_CONFIG_EXPORT bool EnablePruneOldTransferCacheEntries();
 GPU_CONFIG_EXPORT bool IsLegacyIpcDisabled();
-
-#if BUILDFLAG(IS_ANDROID)
-GPU_CONFIG_EXPORT bool IsAndroidSurfaceControlEnabled();
-GPU_CONFIG_EXPORT bool LimitAImageReaderMaxSizeToOne();
-GPU_CONFIG_EXPORT bool IncreaseBufferCountForHighFrameRate();
-GPU_CONFIG_EXPORT bool IncreaseBufferCountForWebViewOverlays();
-#endif
 
 GPU_CONFIG_EXPORT BASE_DECLARE_FEATURE(kSyncPointGraphValidation);
 

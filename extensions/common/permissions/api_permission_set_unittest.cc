@@ -16,9 +16,9 @@ TEST(APIPermissionSetTest, General) {
   APIPermissionSet apis;
   apis.insert(APIPermissionID::kAudioCapture);
   apis.insert(APIPermissionID::kDns);
-  apis.insert(APIPermissionID::kHid);
+  apis.insert(APIPermissionID::kAlarms);
   apis.insert(APIPermissionID::kPower);
-  apis.insert(APIPermissionID::kSerial);
+  apis.insert(APIPermissionID::kStorage);
 
   EXPECT_EQ(apis.find(APIPermissionID::kPower)->id(), APIPermissionID::kPower);
   EXPECT_TRUE(apis.find(APIPermissionID::kSocket) == apis.end());
@@ -73,9 +73,9 @@ TEST(APIPermissionSetTest, CreateUnion) {
 
   // Now use a real second set.
   apis2.insert(APIPermissionID::kAudioCapture);
-  apis2.insert(APIPermissionID::kHid);
+  apis2.insert(APIPermissionID::kAlarms);
   apis2.insert(APIPermissionID::kPower);
-  apis2.insert(APIPermissionID::kSerial);
+  apis2.insert(APIPermissionID::kStorage);
 
   permission = permission_info->CreateAPIPermission();
   {
@@ -88,9 +88,9 @@ TEST(APIPermissionSetTest, CreateUnion) {
   apis2.insert(std::move(permission));
 
   expected_apis.insert(APIPermissionID::kAudioCapture);
-  expected_apis.insert(APIPermissionID::kHid);
+  expected_apis.insert(APIPermissionID::kAlarms);
   expected_apis.insert(APIPermissionID::kPower);
-  expected_apis.insert(APIPermissionID::kSerial);
+  expected_apis.insert(APIPermissionID::kStorage);
 
   permission = permission_info->CreateAPIPermission();
   {
@@ -156,9 +156,9 @@ TEST(APIPermissionSetTest, CreateIntersection) {
 
   // Now use a real second set.
   apis2.insert(APIPermissionID::kAudioCapture);
-  apis2.insert(APIPermissionID::kHid);
+  apis2.insert(APIPermissionID::kAlarms);
   apis2.insert(APIPermissionID::kPower);
-  apis2.insert(APIPermissionID::kSerial);
+  apis2.insert(APIPermissionID::kStorage);
   permission = permission_info->CreateAPIPermission();
   {
     base::ListValue list;
@@ -224,9 +224,9 @@ TEST(APIPermissionSetTest, CreateDifference) {
 
   // Now use a real second set.
   apis2.insert(APIPermissionID::kAudioCapture);
-  apis2.insert(APIPermissionID::kHid);
+  apis2.insert(APIPermissionID::kAlarms);
   apis2.insert(APIPermissionID::kPower);
-  apis2.insert(APIPermissionID::kSerial);
+  apis2.insert(APIPermissionID::kStorage);
   permission = permission_info->CreateAPIPermission();
   {
     base::ListValue list;

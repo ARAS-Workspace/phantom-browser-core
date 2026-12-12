@@ -13,7 +13,6 @@
 #include "base/test/test_timeouts.h"
 #include "base/test/test_waitable_event.h"
 #include "base/threading/platform_thread.h"
-#include "build/build_config.h"
 
 namespace base {
 namespace internal {
@@ -160,12 +159,7 @@ void TestCanRunPolicyLoad(Target* target,
     const auto task_runner = create_task_runner(test_case.priority);
 
     // Post less tasks on iOS to avoid timeouts.
-    const size_t kLargeNumber =
-#if BUILDFLAG(IS_IOS)
-        16;
-#else
-        256;
-#endif
+    const size_t kLargeNumber = 256;
     for (size_t i = 0; i < kLargeNumber; ++i) {
       task_runner->PostTask(FROM_HERE, DoNothing());
     }

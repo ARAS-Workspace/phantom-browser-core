@@ -55,15 +55,6 @@ mojom("mojom_platform") {
   generate_java = true
   sources = [
     "ad_tagging/ad_evidence.mojom",
-    "ai/ai_common.mojom",
-    "ai/ai_language_model.mojom",
-    "ai/ai_manager.mojom",
-    "ai/ai_proofreader.mojom",
-    "ai/ai_rewriter.mojom",
-    "ai/ai_semantic_embedder.mojom",
-    "ai/ai_summarizer.mojom",
-    "ai/ai_writer.mojom",
-    "ai/model_streaming_responder.mojom",
     "annotation/annotation.mojom",
     "app_banner/app_banner.mojom",
     "associated_interfaces/associated_interfaces.mojom",
@@ -94,7 +85,6 @@ mojom("mojom_platform") {
     "context_menu/context_menu.mojom",
     "cookie_store/cookie_store.mojom",
     "cpu_performance.mojom",
-    "crash/crash_memory_metrics_reporter.mojom",
     "css/preferred_color_scheme.mojom",
     "css/preferred_contrast.mojom",
     "data_transfer/data_transfer.mojom",
@@ -134,11 +124,9 @@ mojom("mojom_platform") {
     "forms/form_control_type.mojom",
     "frame/policy_container.mojom",
     "geolocation/geolocation_service.mojom",
-    "hid/hid.mojom",
     "hyphenation/hyphenation.mojom",
     "idle/idle_manager.mojom",
     "image_downloader/image_downloader.mojom",
-    "image_replacement/image_replacement.mojom",
     "input/focus_type.mojom",
     "input/gesture_event.mojom",
     "input/handwriting_gesture_result.mojom",
@@ -199,13 +187,10 @@ mojom("mojom_platform") {
     "navigation/was_activated_option.mojom",
     "notifications/notification.mojom",
     "notifications/notification_service.mojom",
-    "on_device_translation/translation_manager.mojom",
-    "on_device_translation/translator.mojom",
     "oom_intervention/oom_intervention.mojom",
     "opengraph/metadata.mojom",
     "origin_trials/origin_trials_settings.mojom",
     "parakeet/ad_request.mojom",
-    "payments/payment_app.mojom",
     "peerconnection/peer_connection_tracker.mojom",
     "peerconnection/webrtc_ip_handling_policy.mojom",
     "peerconnection/webrtc_ip_handling_url_entry.mojom",
@@ -222,8 +207,6 @@ mojom("mojom_platform") {
     "preloading/anchor_element_interaction_host.mojom",
     "prerender/prerender.mojom",
     "presentation/presentation.mojom",
-    "push_messaging/push_messaging.mojom",
-    "push_messaging/push_messaging_status.mojom",
     "render_accessibility.mojom",
     "renderer_preference_watcher.mojom",
     "renderer_preferences.mojom",
@@ -237,7 +220,6 @@ mojom("mojom_platform") {
     "security_context/insecure_request_policy.mojom",
     "selection_menu/selection_menu_behavior.mojom",
     "sensor/web_sensor_provider.mojom",
-    "serial/serial.mojom",
     "service_worker/controller_service_worker_mode.mojom",
     "service_worker/dispatch_fetch_event_params.mojom",
     "service_worker/service_worker_ancestor_frame_type.mojom",
@@ -257,10 +239,8 @@ mojom("mojom_platform") {
     "service_worker/service_worker_worker_client.mojom",
     "service_worker/service_worker_worker_client_registry.mojom",
     "site_engagement/site_engagement.mojom",
-    "smart_card/smart_card.mojom",
     "sms/webotp_service.mojom",
     "speculation_rules/speculation_rules.mojom",
-    "speech/speech_synthesis.mojom",
     "subapps/sub_apps_service.mojom",
     "timing/declarative_performance_observer.mojom",
     "timing/performance_mark_or_measure.mojom",
@@ -273,11 +253,9 @@ mojom("mojom_platform") {
     "web_install/web_install.mojom",
     "web_launch/web_launch.mojom",
     "webaudio/audio_context_manager.mojom",
-    "webid/digital_identity_request.mojom",
     "webid/email_verification_request.mojom",
     "webid/federated_request.mojom",
     "webpreferences/web_preferences.mojom",
-    "webrtc/rtc_logging.mojom",
     "websockets/websocket_connector.mojom",
     "webtransport/web_transport_connector.mojom",
     "widget/device_emulation_params.mojom",
@@ -310,10 +288,6 @@ mojom("mojom_platform") {
     sources += [ "input/text_input_host.mojom" ]
   }
 
-  if (is_chromeos) {
-    sources += [ "set_shape/set_shape.mojom" ]
-  }
-
   if (use_blink_extensions_webview) {
     sources += [ "webview/webview_media_integrity.mojom" ]
   }
@@ -330,11 +304,9 @@ mojom("mojom_platform") {
     "//cc/mojom",
     "//components/content_settings/core/common:content_settings_types",
     "//components/content_settings/core/common:mojo_bindings",
-    "//components/payments/mojom",
     "//components/persistent_cache/mojom",
     "//components/schema_org/common:mojom",
     "//components/services/filesystem/public/mojom",
-    "//device/bluetooth/public/mojom",
     "//mojo/public/mojom/base",
     "//services/device/public/mojom",
     "//services/device/public/mojom:generic_sensor",
@@ -359,7 +331,6 @@ mojom("mojom_platform") {
     "//third_party/blink/public/mojom/service_worker:storage",
     "//third_party/blink/public/mojom/storage_key",
     "//third_party/blink/public/mojom/tokens",
-    "//third_party/blink/public/mojom/usb",
     "//ui/accessibility/mojom",
     "//ui/base/cursor/mojom",
     "//ui/base/dragdrop/mojom",
@@ -902,53 +873,7 @@ mojom("mojom_platform") {
       traits_sources =
           [ "//third_party/blink/common/user_agent/user_agent_mojom_traits.cc" ]
     },
-    {
-      types = [
-        {
-          mojom = "blink.mojom.RTCMetadata"
-          cpp = "::base::flat_map<::std::string, ::std::string>"
-        },
-      ]
-      traits_headers = [
-        "//third_party/blink/public/common/webrtc/rtc_logging_mojom_traits.h",
-      ]
-    },
   ]
-  if (is_chromeos && use_cups) {
-    cpp_typemaps += [
-      {
-        types = [
-          {
-            mojom = "blink.mojom.WebPrintJobTemplateAttributes"
-            cpp = "::std::unique_ptr<::printing::PrintSettings>"
-            move_only = true
-            nullable_is_same_type = true
-          },
-          {
-            mojom = "blink.mojom.WebPrintingSides"
-            cpp = "::printing::mojom::DuplexMode"
-          },
-          {
-            mojom = "blink.mojom.WebPrinterState"
-            cpp = "ipp_pstate_t"
-          },
-          {
-            mojom = "blink.mojom.WebPrinterStateReason"
-            cpp = "::printing::PrinterStatus::PrinterReason::Reason"
-          },
-        ]
-        traits_headers =
-            [ "//chrome/browser/printing/web_api/web_printing_mojom_traits.h" ]
-        traits_sources =
-            [ "//chrome/browser/printing/web_api/web_printing_mojom_traits.cc" ]
-        traits_public_deps = [ "//printing:settings" ]
-        traits_deps = [
-          "//printing/backend",
-          "//printing/mojom",
-        ]
-      },
-    ]
-  }
   blink_cpp_typemaps = [
     {
       types = [
@@ -1009,15 +934,6 @@ mojom("mojom_platform") {
       ]
       traits_public_deps = [ "//third_party/icu" ]
     },
-    {
-      types = [
-        {
-          mojom = "blink.mojom.RTCMetadata"
-          cpp = "::blink::HashMap<::blink::String, ::blink::String>"
-        },
-      ]
-      traits_headers = [ "//third_party/blink/renderer/platform/webrtc/rtc_logging_mojom_traits.h" ]
-    },
   ]
   cpp_typemaps += shared_cpp_typemaps
   blink_cpp_typemaps += shared_cpp_typemaps
@@ -1040,7 +956,6 @@ mojom("mojom_platform") {
 mojom("android_mojo_bindings") {
   generate_java = true
   sources = [
-    "android_font_lookup/android_font_lookup.mojom",
     "blob/blob.mojom",
     "blob/blob_registry.mojom",
     "blob/blob_url_store.mojom",
@@ -1048,21 +963,14 @@ mojom("android_mojo_bindings") {
     "blob/file_backed_blob_factory.mojom",
     "blob/serialized_blob.mojom",
     "contacts/contacts_manager.mojom",
-    "digital_goods/digital_goods.mojom",
     "document_metadata/document_metadata.mojom",
-    "facilitated_payments/payment_link_handler.mojom",
     "font_unique_name_lookup/font_unique_name_lookup.mojom",
     "handwriting/handwriting.mojom",
     "input/input_host.mojom",
     "input/input_messages.mojom",
     "installation/installation.mojom",
-    "installedapp/installed_app_provider.mojom",
     "installedapp/related_application.mojom",
     "mediasession/media_session.mojom",
-    "payments/payment_app_events.mojom",
-    "payments/payment_handler_host.mojom",
-    "payments/payment_request.mojom",
-    "payments/secure_payment_confirmation_service.mojom",
     "webshare/share_error.mojom",
     "webshare/webshare.mojom",
   ]
@@ -1070,8 +978,6 @@ mojom("android_mojo_bindings") {
   public_deps = [
     ":authenticator_mojo_bindings",
     ":credentialmanagement_mojo_bindings",
-    "//components/digital_goods/mojom",
-    "//components/payments/mojom",
     "//components/schema_org/common:mojom",
     "//mojo/public/mojom/base",
     "//services/media_session/public/mojom",
@@ -1231,7 +1137,6 @@ mojom("mojom_core") {
     ":script_type_mojo_bindings",
     ":web_feature_mojo_bindings",
     "//cc/mojom",
-    "//components/payments/mojom",
     "//gpu/ipc/common:interfaces",
     "//mojo/public/mojom/base",
     "//services/network/public/mojom",
@@ -1622,57 +1527,6 @@ mojom("mojom_modules") {
   ]
 }
 
-mojom("web_bluetooth_mojo_bindings") {
-  visibility = [
-    "//third_party/blink/common",
-    "//third_party/blink/public/common",
-    "//third_party/blink/public/common:headers",
-  ]
-
-  visibility_blink = [
-    "//third_party/blink/common",
-    "//third_party/blink/public/common:common",
-    "//third_party/blink/public/common:headers",
-    "//third_party/blink/renderer/platform:blink_platform_public_deps",
-  ]
-
-  sources = [ "bluetooth/web_bluetooth.mojom" ]
-
-  public_deps = [
-    "//device/bluetooth/public/mojom",
-    "//mojo/public/mojom/base",
-  ]
-
-  shared_cpp_typemaps = [
-    {
-      types = [
-        {
-          mojom = "blink.mojom.WebBluetoothDeviceId"
-          cpp = "::blink::WebBluetoothDeviceId"
-        },
-      ]
-      traits_headers = [ "//third_party/blink/public/common/bluetooth/web_bluetooth_device_id_mojom_traits.h" ]
-    },
-  ]
-
-  blink_cpp_typemaps = shared_cpp_typemaps
-
-  cpp_typemaps = shared_cpp_typemaps
-
-  # The chromium variant must be linked with content and use the same export
-  # settings in component build because of the WebBluetoothDeviceId typemap
-  # inside content.
-  export_class_attribute = "BLINK_COMMON_EXPORT"
-  export_define = "BLINK_COMMON_IMPLEMENTATION=1"
-  export_header = "third_party/blink/public/common/common_export.h"
-
-  # Similarly, the blink variant must be linked with the platform component
-  # since it uses types from it in its typemaps.
-  export_class_attribute_blink = "BLINK_PLATFORM_EXPORT"
-  export_define_blink = "BLINK_PLATFORM_IMPLEMENTATION=1"
-  export_header_blink = "third_party/blink/public/platform/web_common.h"
-}
-
 mojom("mojom_mhtml_load_result") {
   generate_java = true
   sources = [ "loader/mhtml_load_result.mojom" ]
@@ -1824,7 +1678,6 @@ mojom_component("authenticator_mojo_bindings") {
 
   public_deps = [
     ":credentialmanagement_mojo_bindings",
-    "//components/payments/mojom",
     "//mojo/public/mojom/base",
     "//url/mojom:url_mojom_gurl",
     "//url/mojom:url_mojom_origin",

@@ -42,17 +42,12 @@ class MockPermissionPromptDelegate : public PermissionPrompt::Delegate {
               (),
               (const, override));
   MOCK_METHOD(void, FinalizeCurrentRequests, (), (override));
-  MOCK_METHOD(void, OpenHelpCenterLink, (const ui::Event&), (override));
   MOCK_METHOD(void, PreIgnoreQuietPrompt, (), (override));
   MOCK_METHOD(std::optional<PermissionUiSelector::QuietUiReason>,
               ReasonForUsingQuietUi,
               (),
               (const, override));
   MOCK_METHOD(bool, ShouldCurrentRequestUseQuietUI, (), (const, override));
-  MOCK_METHOD(bool,
-              ShouldDropCurrentRequestIfCannotShowQuietly,
-              (),
-              (const, override));
   MOCK_METHOD(std::optional<GeolocationPromptType>,
               GetGeolocationPromptType,
               (),
@@ -62,11 +57,6 @@ class MockPermissionPromptDelegate : public PermissionPrompt::Delegate {
   MOCK_METHOD(void, SetPromptShown, (), (override));
   MOCK_METHOD(void, SetDecisionTime, (), (override));
   MOCK_METHOD(void, SetManageClicked, (), (override));
-  MOCK_METHOD(void, SetLearnMoreClicked, (), (override));
-  MOCK_METHOD(void,
-              SetHatsShownCallback,
-              (base::OnceCallback<void()>),
-              (override));
   MOCK_METHOD(content::WebContents*, GetAssociatedWebContents, (), (override));
   MOCK_METHOD(base::WeakPtr<Delegate>, GetWeakPtr, (), (override));
   MOCK_METHOD(bool, RecreateView, (), (override));

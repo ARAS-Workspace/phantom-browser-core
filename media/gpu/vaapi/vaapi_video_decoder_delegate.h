@@ -23,12 +23,6 @@
 #include "media/base/subsample_entry.h"
 #include "third_party/libva_protected_content/va_protected_content.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-namespace chromeos {
-class ChromeOsCdmContext;
-}  // namespace chromeos
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 namespace media {
 
 class CdmContext;
@@ -84,24 +78,6 @@ class VaapiVideoDecoderDelegate {
     kFailed
   };
 
-  // Ensures we have a protected session setup and attached to the active
-  // |vaapi_wrapper_| we are using. We are in the corresponding state returned
-  // when this call returns. |full_sample| indicates if we are using full sample
-  // encryption or not and must remain consistent for a session. If everything
-  // is setup for a protected session, it will fill in the |crypto_params|.
-  // |segments| must retain its memory until the frame is submitted.
-  // |subsamples| is for the current slice. |size| is the size of the slice
-  // data. This should be called if IsEncrypted() is true even if the current
-  // data is not encrypted (i.e. |subsamples| is empty).
-#if BUILDFLAG(IS_CHROMEOS)
-  ProtectedSessionState SetupDecryptDecode(
-      bool full_sample,
-      size_t size,
-      VAEncryptionParameters* crypto_params,
-      std::vector<VAEncryptionSegmentInfo>* segments,
-      const std::vector<SubsampleEntry>& subsamples);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   // Returns true if we are handling encrypted content, in which case
   // SetupDecryptDecode() should be called for every slice. This is specifically
   // for Intel platforms.
@@ -147,11 +123,6 @@ class VaapiVideoDecoderDelegate {
   // All members below pertain to protected content playback.
   ProtectedSessionUpdateCB on_protected_session_update_cb_;
   EncryptionScheme encryption_scheme_;
-#if BUILDFLAG(IS_CHROMEOS)
-  // Not owned.
-  raw_ptr<chromeos::ChromeOsCdmContext> chromeos_cdm_context_ = nullptr;
-  EncryptionScheme last_used_encryption_scheme_{EncryptionScheme::kUnencrypted};
-#endif  // BUILDFLAG(IS_CHROMEOS)
   ProtectedSessionState protected_session_state_;
   std::unique_ptr<DecryptConfig> decrypt_config_;
   std::vector<uint8_t> hw_identifier_;

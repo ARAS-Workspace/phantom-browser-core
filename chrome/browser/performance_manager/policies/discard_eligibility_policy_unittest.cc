@@ -200,7 +200,6 @@ TEST_F(DiscardEligibilityPolicyTest,
                                        CannotDiscardReason::kDiscardAttempted);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(DiscardEligibilityPolicyTest, TestCannotDiscardRecentlyAudiblePage) {
   page_node()->SetIsAudible(true);
   page_node()->SetIsAudible(false);
@@ -213,7 +212,6 @@ TEST_F(DiscardEligibilityPolicyTest, TestCannotDiscardRecentlyAudiblePage) {
       page_node(),
       {DiscardReason::EXTERNAL, DiscardReason::FROZEN_WITH_GROWING_MEMORY});
 }
-#endif
 
 TEST_F(DiscardEligibilityPolicyTest, TestCanDiscardNeverAudiblePage) {
   // Ensure that if a page node is created without ever becoming audible, it
@@ -245,7 +243,6 @@ TEST_F(DiscardEligibilityPolicyTest, TestCanDiscardNeverAudiblePage) {
                                      /*ignore_recent_visibility=*/true);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 TEST_F(DiscardEligibilityPolicyTest,
        TestCannotDiscardRecentlyVisiblePageUnlessExplicitlyRequested) {
   page_node()->SetIsVisible(true);
@@ -265,7 +262,6 @@ TEST_F(DiscardEligibilityPolicyTest,
 
   ExpectCanDiscardEligibleAllReasons(page_node());
 }
-#endif
 
 TEST_F(DiscardEligibilityPolicyTest, TestCannotDiscardPdf) {
   SetPageAndFrameUrlWithMimeType(GURL("https://foo.com/doc.pdf"),
@@ -393,33 +389,6 @@ TEST_F(DiscardEligibilityPolicyTest, TestCannotDiscardPageCapturingDisplay) {
                             {DiscardReason::URGENT, DiscardReason::PROACTIVE,
                              DiscardReason::SUGGESTED},
                             CannotDiscardReason::kCapturingDisplay);
-  ExpectCanDiscardEligible(
-      page_node(),
-      {DiscardReason::EXTERNAL, DiscardReason::FROZEN_WITH_GROWING_MEMORY});
-}
-
-TEST_F(DiscardEligibilityPolicyTest,
-       TestCannotDiscardPageConnectedToBluetoothDevice) {
-  PageLiveStateDecorator::Data::GetOrCreateForPageNode(page_node())
-      ->SetIsConnectedToBluetoothDeviceForTesting(true);
-
-  ExpectCanDiscardProtected(page_node(),
-                            {DiscardReason::URGENT, DiscardReason::PROACTIVE,
-                             DiscardReason::SUGGESTED},
-                            CannotDiscardReason::kConnectedToBluetooth);
-  ExpectCanDiscardEligible(
-      page_node(),
-      {DiscardReason::EXTERNAL, DiscardReason::FROZEN_WITH_GROWING_MEMORY});
-}
-
-TEST_F(DiscardEligibilityPolicyTest, TestCannotDiscardIsConnectedToUSBDevice) {
-  PageLiveStateDecorator::Data::GetOrCreateForPageNode(page_node())
-      ->SetIsConnectedToUSBDeviceForTesting(true);
-
-  ExpectCanDiscardProtected(page_node(),
-                            {DiscardReason::URGENT, DiscardReason::PROACTIVE,
-                             DiscardReason::SUGGESTED},
-                            CannotDiscardReason::kConnectedToUSB);
   ExpectCanDiscardEligible(
       page_node(),
       {DiscardReason::EXTERNAL, DiscardReason::FROZEN_WITH_GROWING_MEMORY});

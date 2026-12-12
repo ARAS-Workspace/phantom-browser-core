@@ -15,11 +15,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ui_base_switches.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/test/scoped_os_info_override_win.h"
-#include "base/win/windows_version.h"
-#endif
-
 namespace captions {
 class CaptionUtilTest : public testing::Test {
  public:
@@ -68,30 +63,5 @@ TEST_F(CaptionUtilTest, CommandLineOverride) {
       ::switches::kForceCaptionStyle);
 }
 
-TEST_F(CaptionUtilTest, IsHeadlessCaptionFeatureSupportedReturnsFalse) {
-  base::test::ScopedFeatureList features;
-  features.InitAndDisableFeature(media::kHeadlessLiveCaption);
-  EXPECT_FALSE(IsHeadlessCaptionFeatureSupported());
-}
 
-TEST_F(CaptionUtilTest, IsHeadlessCaptionFeatureSupportedReturnsTrue) {
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(media::kHeadlessLiveCaption);
-  EXPECT_TRUE(IsHeadlessCaptionFeatureSupported());
-}
-TEST_F(CaptionUtilTest, ReturnsCorrectCaptionSettingsUrl) {
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_EQ(GetCaptionSettingsUrl(), "chrome://os-settings/audioAndCaptions");
-#elif BUILDFLAG(IS_LINUX)
-  EXPECT_EQ(GetCaptionSettingsUrl(), "chrome://settings/captions");
-#elif BUILDFLAG(IS_WIN)
-  {
-    base::test::ScopedOSInfoOverride os_override(
-        base::test::ScopedOSInfoOverride::Type::kWin10Pro);
-    EXPECT_EQ(GetCaptionSettingsUrl(), "chrome://settings/accessibility");
-  }
-#elif BUILDFLAG(IS_MAC)
-  EXPECT_EQ(GetCaptionSettingsUrl(), "chrome://settings/accessibility");
-#endif  // BUILDFLAG(IS_LINUX)
-}
 }  // namespace captions

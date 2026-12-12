@@ -20,19 +20,13 @@
 #include "chrome/browser/file_system_access/file_system_access_permission_context_factory.h"
 #include "chrome/browser/file_system_access/file_system_access_permission_request_manager.h"
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
-#include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
-#include "chrome/browser/page_info/page_info_features.h"
 #include "chrome/browser/privacy_sandbox/mock_privacy_sandbox_service.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_service.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_service_factory.h"
-#include "chrome/browser/safe_browsing/chrome_password_protection_service.h"
-#include "chrome/browser/ssl/chrome_security_state_util.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ssl/https_upgrades_interceptor.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/file_system_access/file_system_access_ui_helpers.h"
-#include "chrome/browser/ui/hats/mock_trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #include "chrome/browser/ui/page_info/chrome_page_info_delegate.h"
 #include "chrome/browser/ui/page_info/page_info_dialog.h"
@@ -56,34 +50,21 @@
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "chromeos/constants/pref_names.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/content_settings/core/common/pref_names.h"
-#include "components/optimization_guide/core/optimization_guide_permissions_util.h"
-#include "components/optimization_guide/core/optimization_guide_proto_util.h"
-#include "components/page_info/core/about_this_site_service.h"
-#include "components/page_info/core/about_this_site_validation.h"
-#include "components/page_info/core/features.h"
-#include "components/page_info/core/proto/about_this_site_metadata.pb.h"
 #include "components/page_info/page_info.h"
-#include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permissions_client.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
-#include "components/safe_browsing/content/browser/password_protection/password_protection_test_util.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "components/security_interstitials/core/features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/strings/grit/privacy_sandbox_strings.h"
-#include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/file_system_access_permission_context.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/isolated_world_ids.h"
 #include "content/public/common/referrer.h"
 #include "content/public/test/browser_test.h"
@@ -97,7 +78,6 @@
 #include "net/test/embedded_test_server/http_response.h"
 #include "net/test/test_certificate_data.h"
 #include "net/test/test_data_directory.h"
-#include "services/metrics/public/cpp/ukm_builders.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
@@ -109,11 +89,6 @@
 #include "ui/views/controls/button/toggle_button.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/test/widget_test.h"
-
-using AboutThisSiteStatus =
-    page_info::about_this_site_validation::AboutThisSiteStatus;
-using AboutThisSiteInteraction =
-    page_info::AboutThisSiteService::AboutThisSiteInteraction;
 
 namespace {
 using ::testing::IsFalse;
@@ -183,42 +158,6 @@ const GURL OpenSiteSettingsForUrl(Browser* browser, const GURL& url) {
       ->GetLastCommittedURL();
 }
 
-void AddHintForTesting(Browser* browser,
-                       const GURL& url,
-                       page_info::proto::SiteInfo site_info) {
-  optimization_guide::OptimizationMetadata optimization_metadata;
-  page_info::proto::AboutThisSiteMetadata metadata;
-  *metadata.mutable_site_info() = site_info;
-  optimization_metadata.set_any_metadata(
-      optimization_guide::AnyWrapProto(metadata));
-
-  auto* optimization_guide_decider =
-      OptimizationGuideKeyedServiceFactory::GetForProfile(
-          browser->GetProfile());
-  optimization_guide_decider->AddHintForTesting(
-      url, optimization_guide::proto::ABOUT_THIS_SITE, optimization_metadata);
-}
-
-// A WebContentsObserver to allow waiting on a change in visible security state.
-class SecurityStyleTestObserver : public content::WebContentsObserver {
- public:
-  explicit SecurityStyleTestObserver(content::WebContents* web_contents)
-      : content::WebContentsObserver(web_contents) {}
-
-  SecurityStyleTestObserver(const SecurityStyleTestObserver&) = delete;
-  SecurityStyleTestObserver& operator=(const SecurityStyleTestObserver&) =
-      delete;
-
-  ~SecurityStyleTestObserver() override = default;
-
-  void DidChangeVisibleSecurityState() override { run_loop_.Quit(); }
-
-  void WaitForDidChangeVisibleSecurityState() { run_loop_.Run(); }
-
- private:
-  base::RunLoop run_loop_;
-};
-
 }  // namespace
 
 // TODO(crbug.com/40231917): Clean up when PageSpecificSiteDataDialog is
@@ -240,12 +179,6 @@ class PageInfoBubbleViewBrowserTest : public InProcessBrowserTest {
   }
 
   void SetUpOnMainThread() override {
-    mock_sentiment_service_ = static_cast<MockTrustSafetySentimentService*>(
-        TrustSafetySentimentServiceFactory::GetInstance()
-            ->SetTestingFactoryAndUse(
-                browser()->GetProfile(),
-                base::BindRepeating(&BuildMockTrustSafetySentimentService)));
-
     host_resolver()->AddRule("*", "127.0.0.1");
 
     bad_https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_EXPIRED);
@@ -255,11 +188,6 @@ class PageInfoBubbleViewBrowserTest : public InProcessBrowserTest {
     HttpsUpgradesInterceptor::SetHttpPortForTesting(
         embedded_test_server()->port());
     HttpsUpgradesInterceptor::SetHttpsPortForTesting(bad_https_server_.port());
-  }
-
-  void TearDownOnMainThread() override {
-    mock_sentiment_service_ = nullptr;
-    InProcessBrowserTest::TearDownOnMainThread();
   }
 
   content::WebContents* web_contents() {
@@ -350,16 +278,6 @@ class PageInfoBubbleViewBrowserTest : public InProcessBrowserTest {
     return static_cast<RichHoverButton*>(button)->GetTitleText();
   }
 
-  void SetupSentimentServiceExpectations(bool interacted) {
-    testing::InSequence sequence;
-    EXPECT_CALL(*mock_sentiment_service_, PageInfoOpened);
-    EXPECT_CALL(*mock_sentiment_service_, InteractedWithPageInfo)
-        .Times(interacted ? testing::Exactly(1) : testing::Exactly(0));
-    EXPECT_CALL(*mock_sentiment_service_, PageInfoClosed);
-  }
-
-  raw_ptr<MockTrustSafetySentimentService> mock_sentiment_service_;
-
  private:
   std::vector<PageInfoViewFactory::PageInfoViewID> expected_identifiers_;
 
@@ -370,7 +288,6 @@ class PageInfoBubbleViewBrowserTest : public InProcessBrowserTest {
 };
 
 IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, ShowBubble) {
-  SetupSentimentServiceExpectations(/*interacted=*/false);
   OpenPageInfoBubble(browser());
   EXPECT_EQ(PageInfoBubbleView::BUBBLE_PAGE_INFO,
             PageInfoBubbleView::GetShownBubbleType());
@@ -428,7 +345,6 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, ViewSourceURL) {
 // Test opening "Site Details" via Page Info from an ASCII origin does the
 // correct URL canonicalization.
 IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, SiteSettingsLink) {
-  SetupSentimentServiceExpectations(/*interacted=*/true);
   GURL url = GURL("https://www.google.com/");
   std::string expected_url =
       base::StrCat({chrome::kChromeUISettingsURL, chrome::kSiteDetailsSubpage});
@@ -467,160 +383,6 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
                        SiteSettingsLinkWithAboutBlankURL) {
   EXPECT_EQ(chrome::GetSettingsUrl(chrome::kContentSettingsSubPage),
             OpenSiteSettingsForUrl(browser(), GURL(url::kAboutBlankURL)));
-}
-
-// Test opening page info bubble that matches
-// SB_THREAT_TYPE_ENTERPRISE_PASSWORD_REUSE threat type.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
-                       VerifyEnterprisePasswordReusePageInfoBubble) {
-  base::HistogramTester histograms;
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("/")));
-
-  // Update security state of the current page to match
-  // SB_THREAT_TYPE_ENTERPRISE_PASSWORD_REUSE.
-  safe_browsing::ChromePasswordProtectionService* service =
-      safe_browsing::ChromePasswordProtectionService::
-          GetPasswordProtectionService(browser()->GetProfile());
-  safe_browsing::ReusedPasswordAccountType reused_password_account_type;
-  reused_password_account_type.set_account_type(
-      safe_browsing::ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
-  service->set_reused_password_account_type_for_last_shown_warning(
-      reused_password_account_type);
-
-  scoped_refptr<safe_browsing::PasswordProtectionRequest> request =
-      safe_browsing::CreateDummyRequest(web_contents());
-  service->ShowModalWarning(
-      request.get(),
-      safe_browsing::LoginReputationClientResponse::VERDICT_TYPE_UNSPECIFIED,
-      "unused_token", reused_password_account_type);
-
-  OpenPageInfoBubble(browser());
-  views::View* change_password_button =
-      GetView(PageInfoViewFactory::VIEW_ID_PAGE_INFO_BUTTON_CHANGE_PASSWORD);
-  views::View* allowlist_password_reuse_button = GetView(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_BUTTON_ALLOWLIST_PASSWORD_REUSE);
-
-  std::unique_ptr<security_state::VisibleSecurityState> visible_security_state =
-      chrome_security_state::GetVisibleSecurityState(web_contents());
-  ASSERT_EQ(security_state::MALICIOUS_CONTENT_STATUS_ENTERPRISE_PASSWORD_REUSE,
-            visible_security_state->malicious_content_status);
-  ASSERT_EQ(l10n_util::GetStringUTF16(
-                IDS_PAGE_INFO_CHANGE_PASSWORD_DETAILS_ENTERPRISE) +
-                u" " + l10n_util::GetStringUTF16(IDS_LEARN_MORE),
-            GetPageInfoBubbleViewDetailText());
-
-  // Verify these two buttons are showing.
-  EXPECT_TRUE(change_password_button->GetVisible());
-  EXPECT_TRUE(allowlist_password_reuse_button->GetVisible());
-
-  // Verify clicking on button will increment corresponding bucket
-  // PasswordProtection.PageInfoAction.NonGaiaEnterprisePasswordEntry histogram.
-  PerformMouseClickOnView(change_password_button);
-  EXPECT_THAT(
-      histograms.GetAllSamples(
-          safe_browsing::kEnterprisePasswordPageInfoHistogram),
-      testing::ElementsAre(
-          base::Bucket(static_cast<int>(safe_browsing::WarningAction::SHOWN),
-                       1),
-          base::Bucket(
-              static_cast<int>(safe_browsing::WarningAction::CHANGE_PASSWORD),
-              1)));
-
-  PerformMouseClickOnView(allowlist_password_reuse_button);
-  EXPECT_THAT(
-      histograms.GetAllSamples(
-          safe_browsing::kEnterprisePasswordPageInfoHistogram),
-      testing::ElementsAre(
-          base::Bucket(static_cast<int>(safe_browsing::WarningAction::SHOWN),
-                       1),
-          base::Bucket(
-              static_cast<int>(safe_browsing::WarningAction::CHANGE_PASSWORD),
-              1),
-          base::Bucket(static_cast<int>(
-                           safe_browsing::WarningAction::MARK_AS_LEGITIMATE),
-                       1)));
-  // Security state will change after allowlisting.
-  visible_security_state =
-      chrome_security_state::GetVisibleSecurityState(web_contents());
-  EXPECT_EQ(security_state::MALICIOUS_CONTENT_STATUS_NONE,
-            visible_security_state->malicious_content_status);
-}
-
-// Test opening page info bubble that matches
-// SB_THREAT_TYPE_SAVED_PASSWORD_REUSE threat type.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
-                       VerifySavedPasswordReusePageInfoBubble) {
-  base::HistogramTester histograms;
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), embedded_test_server()->GetURL("/")));
-
-  // Update security state of the current page to match
-  // SB_THREAT_TYPE_SAVED_PASSWORD_REUSE.
-  safe_browsing::ChromePasswordProtectionService* service =
-      safe_browsing::ChromePasswordProtectionService::
-          GetPasswordProtectionService(browser()->GetProfile());
-  safe_browsing::ReusedPasswordAccountType reused_password_account_type;
-  reused_password_account_type.set_account_type(
-      safe_browsing::ReusedPasswordAccountType::SAVED_PASSWORD);
-  service->set_reused_password_account_type_for_last_shown_warning(
-      reused_password_account_type);
-
-  scoped_refptr<safe_browsing::PasswordProtectionRequest> request =
-      safe_browsing::CreateDummyRequest(web_contents());
-  service->ShowModalWarning(
-      request.get(),
-      safe_browsing::LoginReputationClientResponse::VERDICT_TYPE_UNSPECIFIED,
-      "unused_token", reused_password_account_type);
-
-  OpenPageInfoBubble(browser());
-  views::View* change_password_button =
-      GetView(PageInfoViewFactory::VIEW_ID_PAGE_INFO_BUTTON_CHANGE_PASSWORD);
-  views::View* allowlist_password_reuse_button = GetView(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_BUTTON_ALLOWLIST_PASSWORD_REUSE);
-
-  std::unique_ptr<security_state::VisibleSecurityState> visible_security_state =
-      chrome_security_state::GetVisibleSecurityState(web_contents());
-  ASSERT_EQ(security_state::MALICIOUS_CONTENT_STATUS_SAVED_PASSWORD_REUSE,
-            visible_security_state->malicious_content_status);
-
-  // Verify these two buttons are showing.
-  EXPECT_TRUE(change_password_button->GetVisible());
-  EXPECT_TRUE(allowlist_password_reuse_button->GetVisible());
-
-  // Verify clicking on each button will both inform the sentiment service,
-  // and increment the corresponding bucket of
-  // PasswordProtection.PageInfoAction.NonGaiaEnterprisePasswordEntry
-  // histogram.
-  EXPECT_CALL(*mock_sentiment_service_, InteractedWithPageInfo).Times(2);
-
-  PerformMouseClickOnView(change_password_button);
-  EXPECT_THAT(
-      histograms.GetAllSamples(safe_browsing::kSavedPasswordPageInfoHistogram),
-      testing::ElementsAre(
-          base::Bucket(static_cast<int>(safe_browsing::WarningAction::SHOWN),
-                       1),
-          base::Bucket(
-              static_cast<int>(safe_browsing::WarningAction::CHANGE_PASSWORD),
-              1)));
-
-  PerformMouseClickOnView(allowlist_password_reuse_button);
-  EXPECT_THAT(
-      histograms.GetAllSamples(safe_browsing::kSavedPasswordPageInfoHistogram),
-      testing::ElementsAre(
-          base::Bucket(static_cast<int>(safe_browsing::WarningAction::SHOWN),
-                       1),
-          base::Bucket(
-              static_cast<int>(safe_browsing::WarningAction::CHANGE_PASSWORD),
-              1),
-          base::Bucket(static_cast<int>(
-                           safe_browsing::WarningAction::MARK_AS_LEGITIMATE),
-                       1)));
-  // Security state will change after allowlisting.
-  visible_security_state =
-      chrome_security_state::GetVisibleSecurityState(web_contents());
-  EXPECT_EQ(security_state::MALICIOUS_CONTENT_STATUS_NONE,
-            visible_security_state->malicious_content_status);
 }
 
 IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
@@ -662,20 +424,6 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
   // happened.
   EXPECT_EQ(PageInfoBubbleView::BUBBLE_INTERNAL_PAGE,
             PageInfoBubbleView::GetShownBubbleType());
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
-                       InteractedWithCookiesButton) {
-  SetupSentimentServiceExpectations(/*interacted=*/true);
-
-  base::RunLoop run_loop;
-  GetPageInfoDialogCreatedCallbackForTesting() = run_loop.QuitClosure();
-  OpenPageInfoBubble(browser());
-  run_loop.Run();
-
-  views::View* cookies_button = GetView(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_LINK_OR_BUTTON_COOKIES_SUBPAGE);
-  PerformMouseClickOnView(cookies_button);
 }
 
 IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
@@ -815,11 +563,9 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTestWithAutoupgradesDisabled,
             l10n_util::GetStringUTF16(IDS_PAGE_INFO_MIXED_CONTENT_SUMMARY));
 }
 
-// Ensure a page can both have an invalid certificate *and* be blocked by Safe
-// Browsing.  Regression test for bug 869925.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, BlockedAndInvalidCert) {
-  SetupSentimentServiceExpectations(/*interacted=*/true);
-
+// Ensure a page with an invalid certificate shows the not secure summary and a
+// "Certificate Details" button.
+IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, InvalidCert) {
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.AddDefaultHandlers(
       base::FilePath(FILE_PATH_LITERAL("chrome/test/data")));
@@ -828,35 +574,28 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, BlockedAndInvalidCert) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(
       browser(), https_server.GetURL("/simple.html")));
 
-  // Setup the bogus identity with an expired cert and SB flagging.
+  // Setup the bogus identity with an expired cert.
   PageInfoUI::IdentityInfo identity;
   identity.identity_status = PageInfo::SITE_IDENTITY_STATUS_ERROR;
   identity.certificate = net::ImportCertFromFile(net::GetTestCertsDirectory(),
                                                  kExpiredCertificateFile);
-  identity.safe_browsing_status = PageInfo::SAFE_BROWSING_STATUS_MALWARE;
   OpenPageInfoBubble(browser());
 
   SetPageInfoBubbleIdentityInfo(identity);
 
-  // Verify bubble complains of malware...
+  // Verify bubble shows the not secure summary...
   EXPECT_EQ(GetPageInfoBubbleViewSummaryText(),
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_SAFE_BROWSING_SUMMARY));
+            l10n_util::GetStringUTF16(IDS_PAGE_INFO_NOT_SECURE_SUMMARY));
 
   // ...and has a "Certificate Details" button.
   std::u16string invalid_text;
   invalid_text = l10n_util::GetStringUTF16(IDS_PAGE_INFO_CERTIFICATE_DETAILS);
   EXPECT_EQ(GetCertificateButtonTitle(), invalid_text);
-
-  // Check that clicking the certificate viewer button is reported to the
-  // sentiment service.
-  views::View* certificates_button = GetView(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_LINK_OR_BUTTON_CERTIFICATE_VIEWER);
-  PerformMouseClickOnView(certificates_button);
 }
 
-// Ensure a page that has an EV certificate *and* is blocked by Safe Browsing
-// shows the correct PageInfo UI. Regression test for crbug.com/40653067.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, MalwareAndEvCert) {
+// Ensure a page that has an EV certificate *and* triggers a lookalike Safety
+// Tip shows the correct PageInfo UI. Regression test for crbug.com/40653067.
+IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, SafetyTipAndEvCert) {
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   https_server.AddDefaultHandlers(
       base::FilePath(FILE_PATH_LITERAL("chrome/test/data")));
@@ -876,18 +615,19 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, MalwareAndEvCert) {
   ASSERT_TRUE(ev_cert);
   identity.certificate = ev_cert;
 
-  // Have the page also trigger an SB malware warning.
-  identity.safe_browsing_status = PageInfo::SAFE_BROWSING_STATUS_MALWARE;
+  // Have the page also trigger a lookalike Safety Tip.
+  identity.safety_tip_info = {security_state::SafetyTipStatus::kLookalike,
+                              GURL("https://google.com")};
 
   OpenPageInfoBubble(browser());
   SetPageInfoBubbleIdentityInfo(identity);
 
-  // Verify bubble complains of malware...
+  // Verify bubble shows the Safety Tip...
   EXPECT_EQ(GetPageInfoBubbleViewSummaryText(),
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_SAFE_BROWSING_SUMMARY));
+            l10n_util::GetStringFUTF16(IDS_PAGE_INFO_SAFETY_TIP_LOOKALIKE_TITLE,
+                                       u"google.com"));
   EXPECT_EQ(GetPageInfoBubbleViewDetailText(),
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_MALWARE_DETAILS) + u" " +
-                l10n_util::GetStringUTF16(IDS_LEARN_MORE));
+            l10n_util::GetStringUTF16(IDS_PAGE_INFO_SAFETY_TIP_DESCRIPTION));
 
   // ...and has the correct organization details in the Certificate button.
   EXPECT_EQ(GetCertificateButtonSubtitle(),
@@ -896,79 +636,7 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, MalwareAndEvCert) {
                 u"Thawte Inc", u"US"));
 }
 
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
-                       SocialEngineeringStrings) {
-  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
-  https_server.AddDefaultHandlers(
-      base::FilePath(FILE_PATH_LITERAL("chrome/test/data")));
-  ASSERT_TRUE(https_server.Start());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server.GetURL("/simple.html")));
-
-  // Setup the bogus identity with an expired cert and SB flagging.
-  PageInfoUI::IdentityInfo identity;
-  identity.safe_browsing_status =
-      PageInfo::SAFE_BROWSING_STATUS_SOCIAL_ENGINEERING;
-  OpenPageInfoBubble(browser());
-
-  SetPageInfoBubbleIdentityInfo(identity);
-
-  // Verify bubble uses new malware summary and details strings.
-  EXPECT_EQ(GetPageInfoBubbleViewSummaryText(),
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_SAFE_BROWSING_SUMMARY));
-  EXPECT_EQ(
-      GetPageInfoBubbleViewDetailText(),
-      l10n_util::GetStringUTF16(IDS_PAGE_INFO_SOCIAL_ENGINEERING_DETAILS) +
-          u" " + l10n_util::GetStringUTF16(IDS_LEARN_MORE));
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest, UnwantedSoftwareStrings) {
-  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
-  https_server.AddDefaultHandlers(
-      base::FilePath(FILE_PATH_LITERAL("chrome/test/data")));
-  ASSERT_TRUE(https_server.Start());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server.GetURL("/simple.html")));
-
-  // Setup the bogus identity with an expired cert and SB flagging.
-  PageInfoUI::IdentityInfo identity;
-  identity.safe_browsing_status =
-      PageInfo::SAFE_BROWSING_STATUS_UNWANTED_SOFTWARE;
-  OpenPageInfoBubble(browser());
-
-  SetPageInfoBubbleIdentityInfo(identity);
-
-  // Verify bubble uses new malware summary and details strings.
-  EXPECT_EQ(GetPageInfoBubbleViewSummaryText(),
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_SAFE_BROWSING_SUMMARY));
-  EXPECT_EQ(GetPageInfoBubbleViewDetailText(),
-            l10n_util::GetStringUTF16(IDS_PAGE_INFO_UNWANTED_SOFTWARE_DETAILS) +
-                u" " + l10n_util::GetStringUTF16(IDS_LEARN_MORE));
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
-                       SuspiciousSiteBannerAndSecurityStatus) {
-  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
-  https_server.AddDefaultHandlers(
-      base::FilePath(FILE_PATH_LITERAL("chrome/test/data")));
-  ASSERT_TRUE(https_server.Start());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), https_server.GetURL("/simple.html")));
-
-  PageInfoUI::IdentityInfo identity;
-  identity.safe_browsing_status =
-      PageInfo::SAFE_BROWSING_STATUS_WARNABLE_SUSPICIOUS_SITE;
-  OpenPageInfoBubble(browser());
-
-  SetPageInfoBubbleIdentityInfo(identity);
-
-  EXPECT_TRUE(PageInfoBubbleView::GetPageInfoBubbleForTesting());
-}
-
-// Navigate to a page with an SSL warning (but no malware status) and click
+// Navigate to a page with an SSL warning and click
 // through the SSL warning. The "reset decisions" button should be shown.
 IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
                        ResetWarningDecisionsButtonCertWarningOnly) {
@@ -987,45 +655,6 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
   views::View* reset_decisions_label =
       GetView(PageInfoViewFactory::VIEW_ID_PAGE_INFO_RESET_DECISIONS_LABEL);
   EXPECT_TRUE(reset_decisions_label->GetVisible());
-}
-
-// Navigate to a malware page with an SSL warning and click through the warning.
-// The "reset decisions" button should not be displayed (otherwise it's
-// confusing which warning the user is re-enabling).
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
-                       ResetWarningDecisionsButtonCertAndMalwareWarnings) {
-  GURL bad_https_url = bad_https_server()->GetURL("baz.com", "/simple.html");
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), bad_https_url));
-  ASSERT_TRUE(
-      chrome_browser_interstitials::IsShowingSSLInterstitial(web_contents()));
-
-  // Proceed through the SSL interstitial.
-  content::TestNavigationObserver nav_observer(web_contents(), 1);
-  std::string javascript = "window.certificateErrorPageController.proceed();";
-  ASSERT_TRUE(content::ExecJs(web_contents(), javascript));
-  nav_observer.Wait();
-
-  // Configure an IdentityInfo for the invalid certificate.
-  PageInfoUI::IdentityInfo identity;
-  identity.identity_status = PageInfo::SITE_IDENTITY_STATUS_ERROR;
-  identity.connection_status = PageInfo::SITE_CONNECTION_STATUS_ENCRYPTED_ERROR;
-  identity.certificate = bad_https_server()->GetCertificate();
-
-  // Have the page also trigger an SB malware warning.
-  identity.safe_browsing_status = PageInfo::SAFE_BROWSING_STATUS_MALWARE;
-
-  OpenPageInfoBubble(browser());
-  SetPageInfoBubbleIdentityInfo(identity);
-
-  // Check that the reset button should not be shown. Can't use GetView()
-  // here because it will fail if the View doesn't exist, so this is a bit
-  // verbose.
-  views::Widget* page_info_bubble =
-      PageInfoBubbleView::GetPageInfoBubbleForTesting()->GetWidget();
-  EXPECT_TRUE(page_info_bubble);
-  views::View* view = page_info_bubble->GetRootView()->GetViewByID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_RESET_DECISIONS_LABEL);
-  EXPECT_FALSE(view);
 }
 
 // Navigate to an HTTP page with HTTPS-First Mode enabled and click through the
@@ -1114,296 +743,6 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewPrerenderBrowserTest,
             PageInfoBubbleView::GetShownBubbleType());
 }
 
-class PageInfoBubbleViewAboutThisSiteBrowserTest : public InProcessBrowserTest {
- public:
-  PageInfoBubbleViewAboutThisSiteBrowserTest() { InitFeatureList(); }
-
-  void SetUp() override {
-    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
-    https_server_.ServeFilesFromSourceDirectory(GetChromeTestDataDir());
-    ASSERT_TRUE(https_server_.Start());
-
-    InProcessBrowserTest::SetUp();
-  }
-
-  virtual void InitFeatureList() {
-    feature_list_.InitWithFeatures(
-        {
-            page_info::kPageInfoAboutThisSiteMoreLangs,
-        },
-        {});
-  }
-
-  void SetUpOnMainThread() override {
-    host_resolver()->AddRule("*", "127.0.0.1");
-  }
-
-  void SetUpCommandLine(base::CommandLine* cmd) override {
-    cmd->AppendSwitch(
-        optimization_guide::
-            kDisableCheckingUserPermissionsForTestingSwitch);
-  }
-
-  page_info::proto::SiteInfo CreateValidSiteInfo() {
-    page_info::proto::SiteInfo site_info;
-    auto* description = site_info.mutable_description();
-    description->set_description(
-        "A domain used in illustrative examples in documents");
-    description->set_lang("en_US");
-    description->set_name("Example");
-    description->mutable_source()->set_url("https://example.com");
-    description->mutable_source()->set_label("Example source");
-    site_info.mutable_more_about()->set_url(
-        https_server_.GetURL("a.test", "/title2.html").spec());
-    EXPECT_EQ(
-        page_info::about_this_site_validation::ValidateSiteInfo(site_info),
-        AboutThisSiteStatus::kValid);
-    return site_info;
-  }
-
-  content::WebContents* web_contents() {
-    return browser()->tab_strip_model()->GetActiveWebContents();
-  }
-
-  void TriggerSafeBrowsingWarning() {
-    safe_browsing::ChromePasswordProtectionService* service =
-        safe_browsing::ChromePasswordProtectionService::
-            GetPasswordProtectionService(browser()->GetProfile());
-    safe_browsing::ReusedPasswordAccountType reused_password_account_type;
-    reused_password_account_type.set_account_type(
-        safe_browsing::ReusedPasswordAccountType::NON_GAIA_ENTERPRISE);
-    service->set_reused_password_account_type_for_last_shown_warning(
-        reused_password_account_type);
-
-    scoped_refptr<safe_browsing::PasswordProtectionRequest> request =
-        safe_browsing::CreateDummyRequest(web_contents());
-    service->ShowModalWarning(
-        request.get(),
-        safe_browsing::LoginReputationClientResponse::VERDICT_TYPE_UNSPECIFIED,
-        "unused_token", reused_password_account_type);
-  }
-
- protected:
-  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewAboutThisSiteBrowserTest,
-                       AboutThisSite) {
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
-  base::HistogramTester histograms;
-
-  auto url = https_server_.GetURL("a.test", "/title1.html");
-  AddHintForTesting(browser(), url, CreateValidSiteInfo());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  OpenPageInfoBubble(browser());
-
-  auto* page_info = PageInfoBubbleView::GetPageInfoBubbleForTesting();
-  EXPECT_TRUE(page_info->GetViewByID(
-      PageInfoViewFactory::
-          VIEW_ID_PAGE_INFO_LINK_OR_BUTTON_SECURITY_INFORMATION));
-  EXPECT_TRUE(page_info->GetViewByID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_ABOUT_THIS_SITE_BUTTON));
-
-  auto entries = ukm_recorder.GetEntriesByName(
-      ukm::builders::AboutThisSiteStatus::kEntryName);
-  EXPECT_EQ(1u, entries.size());
-  ukm_recorder.ExpectEntrySourceHasUrl(entries[0], url);
-  ukm_recorder.ExpectEntryMetric(
-      entries[0], ukm::builders::AboutThisSiteStatus::kStatusName,
-      static_cast<int>(AboutThisSiteStatus::kValid));
-
-  page_info->GetWidget()->CloseWithReason(
-      views::Widget::ClosedReason::kEscKeyPressed);
-  base::RunLoop().RunUntilIdle();
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewAboutThisSiteBrowserTest,
-                       AboutThisSiteInteraction) {
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
-  base::HistogramTester histograms;
-
-  auto url = https_server_.GetURL("a.test", "/title1.html");
-  AddHintForTesting(browser(), url, CreateValidSiteInfo());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  OpenPageInfoBubble(browser());
-
-  auto* page_info = PageInfoBubbleView::GetPageInfoBubbleForTesting();
-  views::View* button = page_info->GetViewByID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_ABOUT_THIS_SITE_BUTTON);
-  ASSERT_TRUE(button);
-
-  histograms.ExpectUniqueSample("Security.PageInfo.AboutThisSiteInteraction",
-                                AboutThisSiteInteraction::kShownWithDescription,
-                                1);
-
-  PerformMouseClickOnView(button);
-  histograms.ExpectTotalCount("Security.PageInfo.AboutThisSiteInteraction", 2);
-  histograms.ExpectBucketCount(
-      "Security.PageInfo.AboutThisSiteInteraction",
-      AboutThisSiteInteraction::kClickedWithDescription, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewAboutThisSiteBrowserTest,
-                       AboutThisSiteInteractionWithoutDescription) {
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
-  base::HistogramTester histograms;
-
-  auto url = https_server_.GetURL("a.test", "/title1.html");
-  auto site_info = CreateValidSiteInfo();
-  site_info.clear_description();
-  EXPECT_EQ(page_info::about_this_site_validation::ValidateSiteInfo(site_info),
-            AboutThisSiteStatus::kValid);
-  AddHintForTesting(browser(), url, site_info);
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  OpenPageInfoBubble(browser());
-
-  auto* page_info = PageInfoBubbleView::GetPageInfoBubbleForTesting();
-  views::View* button = page_info->GetViewByID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_ABOUT_THIS_SITE_BUTTON);
-  ASSERT_TRUE(button);
-
-  histograms.ExpectUniqueSample(
-      "Security.PageInfo.AboutThisSiteInteraction",
-      AboutThisSiteInteraction::kShownWithoutDescription, 1);
-
-  PerformMouseClickOnView(button);
-  histograms.ExpectTotalCount("Security.PageInfo.AboutThisSiteInteraction", 2);
-  histograms.ExpectBucketCount(
-      "Security.PageInfo.AboutThisSiteInteraction",
-      AboutThisSiteInteraction::kClickedWithoutDescription, 1);
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewAboutThisSiteBrowserTest,
-                       AboutThisSiteNotValid) {
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
-  base::HistogramTester histograms;
-
-  auto url = https_server_.GetURL("a.test", "/title1.html");
-  page_info::proto::SiteInfo site_info;
-  // Incomplete description, missing source, name and lang.
-  auto* description = site_info.mutable_description();
-  description->set_description(
-      "A domain used in illustrative examples in documents");
-  AddHintForTesting(browser(), url, site_info);
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  OpenPageInfoBubble(browser());
-
-  auto* page_info = PageInfoBubbleView::GetPageInfoBubbleForTesting();
-  EXPECT_TRUE(page_info->GetViewByID(
-      PageInfoViewFactory::
-          VIEW_ID_PAGE_INFO_LINK_OR_BUTTON_SECURITY_INFORMATION));
-  EXPECT_FALSE(page_info->GetViewByID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_ABOUT_THIS_SITE_BUTTON));
-
-  auto entries = ukm_recorder.GetEntriesByName(
-      ukm::builders::AboutThisSiteStatus::kEntryName);
-  EXPECT_EQ(1u, entries.size());
-  ukm_recorder.ExpectEntrySourceHasUrl(entries[0], url);
-  ukm_recorder.ExpectEntryMetric(
-      entries[0], ukm::builders::AboutThisSiteStatus::kStatusName,
-      static_cast<int>(AboutThisSiteStatus::kMissingDescriptionName));
-
-  page_info->GetWidget()->CloseWithReason(
-      views::Widget::ClosedReason::kEscKeyPressed);
-  base::RunLoop().RunUntilIdle();
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewAboutThisSiteBrowserTest,
-                       AboutThisSiteNotSecure) {
-  ukm::TestAutoSetUkmRecorder ukm_recorder;
-  base::HistogramTester histograms;
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  auto url = embedded_test_server()->GetURL("a.test", "/title1.html");
-  AddHintForTesting(browser(), url, CreateValidSiteInfo());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  OpenPageInfoBubble(browser());
-  auto* page_info = PageInfoBubbleView::GetPageInfoBubbleForTesting();
-  EXPECT_FALSE(page_info->GetViewByID(
-      PageInfoViewFactory::
-          VIEW_ID_PAGE_INFO_LINK_OR_BUTTON_SECURITY_INFORMATION));
-  // The button isn't shown because connection isn't secure...
-  EXPECT_FALSE(page_info->GetViewByID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_ABOUT_THIS_SITE_BUTTON));
-
-  // ...and no UKM is recoreded.
-  auto entries = ukm_recorder.GetEntriesByName(
-      ukm::builders::AboutThisSiteStatus::kEntryName);
-  EXPECT_EQ(0u, entries.size());
-
-  page_info->GetWidget()->CloseWithReason(
-      views::Widget::ClosedReason::kEscKeyPressed);
-  base::RunLoop().RunUntilIdle();
-}
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewAboutThisSiteBrowserTest,
-                       AboutThisSiteNotSecureAsync) {
-  auto url = https_server_.GetURL("a.test", "/title1.html");
-  AddHintForTesting(browser(), url, CreateValidSiteInfo());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  OpenPageInfoBubble(browser());
-  auto* page_info = PageInfoBubbleView::GetPageInfoBubbleForTesting();
-  // The button is shown because connection is secure.
-  EXPECT_TRUE(
-      page_info
-          ->GetViewByID(
-              PageInfoViewFactory::VIEW_ID_PAGE_INFO_EXTENDED_SITE_INFO_SECTION)
-          ->GetVisible());
-
-  // Connection state changed to insecure.
-  SecurityStyleTestObserver observer(web_contents());
-  TriggerSafeBrowsingWarning();
-  observer.WaitForDidChangeVisibleSecurityState();
-
-  // The button isn't shown because connection now isn't secure.
-  EXPECT_FALSE(
-      page_info
-          ->GetViewByID(
-              PageInfoViewFactory::VIEW_ID_PAGE_INFO_EXTENDED_SITE_INFO_SECTION)
-          ->GetVisible());
-
-  page_info->GetWidget()->CloseWithReason(
-      views::Widget::ClosedReason::kEscKeyPressed);
-  base::RunLoop().RunUntilIdle();
-}
-
-// Test that no info is shown and "kNotShownOptimizationGuideNotAllowed" is
-// logged when hints fetching is disabled.
-class PageInfoBubbleViewAboutThisSiteDisabledBrowserTest
-    : public PageInfoBubbleViewAboutThisSiteBrowserTest {
-  void SetUpCommandLine(base::CommandLine* cmd) override {
-    // Don't set the flag to enable hints fetching.
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewAboutThisSiteDisabledBrowserTest,
-                       AboutThisSiteWithoutOptin) {
-  base::HistogramTester histograms;
-  auto url = https_server_.GetURL("a.test", "/title1.html");
-  AddHintForTesting(browser(), url, CreateValidSiteInfo());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-  OpenPageInfoBubble(browser());
-
-  auto* page_info = PageInfoBubbleView::GetPageInfoBubbleForTesting();
-  EXPECT_TRUE(page_info->GetViewByID(
-      PageInfoViewFactory::
-          VIEW_ID_PAGE_INFO_LINK_OR_BUTTON_SECURITY_INFORMATION));
-  EXPECT_FALSE(page_info->GetViewByID(
-      PageInfoViewFactory::VIEW_ID_PAGE_INFO_ABOUT_THIS_SITE_BUTTON));
-
-  histograms.ExpectBucketCount(
-      "Security.PageInfo.AboutThisSiteInteraction",
-      AboutThisSiteInteraction::kNotShownOptimizationGuideNotAllowed, 1);
-}
-
 class PageInfoBubbleViewBrowserTestCookiesSubpage
     : public PageInfoBubbleViewBrowserTest {
  public:
@@ -1433,18 +772,6 @@ class PageInfoBubbleViewBrowserTestCookiesSubpage
     browser()->GetProfile()->GetPrefs()->SetInteger(prefs::kCookieControlsMode,
                                                     static_cast<int>(mode));
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void EnableCookieSync() {
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        chromeos::prefs::kFloatingSsoEnabled, true);
-  }
-
-  void SetBlockedDomainsForCookieSync(base::ListValue domains) {
-    browser()->GetProfile()->GetPrefs()->SetList(
-        chromeos::prefs::kFloatingSsoDomainBlocklist, std::move(domains));
-  }
-#endif
 
   void OpenPageInfoAndGoToCookiesSubpage(
       std::optional<std::u16string> rws_owner) {
@@ -1636,56 +963,6 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTestCookiesSubpage,
 
   EXPECT_EQ(new_tab_observer.GetWebContents()->GetVisibleURL(), url);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Checks that cookie sync disclaimer is displayed when cookies are synced, and
-// verifies that Chrome Sync settings link works.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTestCookiesSubpage,
-                       LinkInCookieSyncDisclaimer) {
-  EnableCookieSync();
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(kUrl)));
-
-  OpenPageInfoAndGoToCookiesSubpage(/*rws_owner =*/{});
-
-  auto* cookie_sync_disclaimer = static_cast<views::StyledLabel*>(
-      GetView(PageInfoViewFactory::VIEW_ID_PAGE_INFO_COOKIES_SYNC));
-  EXPECT_TRUE(cookie_sync_disclaimer);
-  base::UserActionTester user_actions_stats;
-  content::WebContentsAddedObserver new_tab_observer;
-  GURL url = chrome::GetSettingsUrl(chrome::kSyncSetupSubPage);
-
-  cookie_sync_disclaimer->ClickFirstLinkForTesting();
-
-  EXPECT_EQ(user_actions_stats.GetActionCount(
-                "PageInfo.CookiesSubpage.SyncSettingsLinkClicked"),
-            1);
-
-  EXPECT_EQ(new_tab_observer.GetWebContents()->GetVisibleURL(), url);
-}
-
-// Checks that cookie sync disclaimer is hidden when cookies are not synced for
-// the specific domain, even if in general cookie sync is enabled.
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTestCookiesSubpage,
-                       CookieSyncDisclaimerRespectsDomainBlocklist) {
-  // Enable cookie sync, but configure domain blocklist to exclude the site we
-  // are visiting in this test from sync.
-  EnableCookieSync();
-  base::ListValue domain_blocklist;
-  domain_blocklist.Append("example");
-  SetBlockedDomainsForCookieSync(std::move(domain_blocklist));
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL(kUrl)));
-
-  OpenPageInfoAndGoToCookiesSubpage(/*rws_owner =*/{});
-  views::Widget* page_info_bubble =
-      PageInfoBubbleView::GetPageInfoBubbleForTesting()->GetWidget();
-  ASSERT_TRUE(page_info_bubble);
-  views::View* cookie_sync_disclaimer =
-      page_info_bubble->GetRootView()->GetViewByID(
-          PageInfoViewFactory::VIEW_ID_PAGE_INFO_COOKIES_SYNC);
-  EXPECT_FALSE(cookie_sync_disclaimer);
-}
-#endif
 
 class PageInfoBubbleViewBrowserTestAutoPip
     : public PageInfoBubbleViewBrowserTest {

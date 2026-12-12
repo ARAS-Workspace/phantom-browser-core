@@ -24,7 +24,6 @@
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/foundations/scoped_autofill_managers_observation.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/form_events/credit_card_form_event_logger.h"
 #include "components/autofill/core/browser/metrics/form_events/form_event_logger_base.h"
@@ -70,12 +69,6 @@ bool IsValidOmniboxAutofillSuggestion(SuggestionType type) {
     case SuggestionType::kBackupPasswordEntry:
     case SuggestionType::kBnplEntry:
     case SuggestionType::kBnplFootnote:
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
     case SuggestionType::kDatalistEntry:
     case SuggestionType::kDevtoolsTestAddressByCountry:
     case SuggestionType::kDevtoolsTestAddressEntry:
@@ -224,22 +217,12 @@ void OmniboxAutofillDelegate::OnFieldTypesDetermined(
     return;
   }
 
-  // All fields of the form must be either in the main frame or an allowlisted
-  // iframe.
-  if (!iframe_origins.empty() &&
-      !manager.client().GetAutofillOptimizationGuideDecider()) {
+  // All fields of the form must be in the main frame: the iframe allowlist came
+  // from the optimization guide.
+  if (!iframe_origins.empty()) {
     LogOmniboxAutofillShowChipDecisionPart1(
-        OmniboxAutofillShowChipDecisionPart1::kMissingOptimizationGuideDecider);
+        OmniboxAutofillShowChipDecisionPart1::kNonAllowlistedIframe);
     return;
-  }
-  for (const url::Origin& origin : iframe_origins) {
-    if (!manager.client()
-             .GetAutofillOptimizationGuideDecider()
-             ->IsUrlEligibleForOmniboxAutofill(origin.GetURL())) {
-      LogOmniboxAutofillShowChipDecisionPart1(
-          OmniboxAutofillShowChipDecisionPart1::kNonAllowlistedIframe);
-      return;
-    }
   }
 
   // All checks passed! Log the triggering form and field, start the
@@ -336,12 +319,11 @@ bool OmniboxAutofillDelegate::IsSearching() const {
   return false;
 }
 
-std::variant<AutofillDriver*, password_manager::PasswordManagerDriver*>
-OmniboxAutofillDelegate::GetDriver_DoNotUse() {
+AutofillDriver* OmniboxAutofillDelegate::GetDriver_DoNotUse() {
   if (trigger_autofill_manager_) {
     return &trigger_autofill_manager_->driver();
   }
-  return static_cast<AutofillDriver*>(nullptr);
+  return nullptr;
 }
 
 void OmniboxAutofillDelegate::OnSuggestionsShown(

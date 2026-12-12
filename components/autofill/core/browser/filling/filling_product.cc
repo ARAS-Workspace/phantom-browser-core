@@ -12,11 +12,6 @@
 #include "components/autofill/core/browser/suggestions/suggestion_generator.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
-#include "components/autofill/android/main_autofill_jni_headers/FillingProductBridge_jni.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 namespace autofill {
 
 // LINT.IfChange(FillingProductToString)
@@ -38,8 +33,6 @@ std::string_view FillingProductToString(FillingProduct filling_product) {
       return "Passkey";
     case FillingProduct::kPassword:
       return "Password";
-    case FillingProduct::kCompose:
-      return "Compose";
     case FillingProduct::kAutofillAi:
       return "AutofillAi";
     case FillingProduct::kLoyaltyCard:
@@ -94,13 +87,6 @@ FillingProduct GetFillingProductFromSuggestionType(SuggestionType type) {
     case SuggestionType::kTroubleSigningInEntry:
     case SuggestionType::kViewPasswordDetails:
       return FillingProduct::kPassword;
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
-      return FillingProduct::kCompose;
     case SuggestionType::kDatalistEntry:
       return FillingProduct::kDataList;
     case SuggestionType::kAtMemoryAiDisclosure:
@@ -176,8 +162,6 @@ FillingProduct GetFillingProductFromSuggestionDataSource(
       return FillingProduct::kIdentityCredential;
     case SuggestionGenerator::SuggestionDataSource::kPasskey:
       return FillingProduct::kPasskey;
-    case SuggestionGenerator::SuggestionDataSource::kCompose:
-      return FillingProduct::kCompose;
     case SuggestionGenerator::SuggestionDataSource::kOneTimePassword:
       return FillingProduct::kOneTimePassword;
     case SuggestionGenerator::SuggestionDataSource::kAtMemoryInactivityNudge:
@@ -185,16 +169,6 @@ FillingProduct GetFillingProductFromSuggestionDataSource(
   }
   NOTREACHED();
 }
-
-#if BUILDFLAG(IS_ANDROID)
-static int32_t JNI_FillingProductBridge_GetFillingProductFromSuggestionType(
-    JNIEnv* env,
-    int32_t type) {
-  SuggestionType suggestion_type = static_cast<SuggestionType>(type);
-  return static_cast<int32_t>(
-      GetFillingProductFromSuggestionType(suggestion_type));
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 FillingProduct GetFillingProductFromFieldTypeGroup(
     FieldTypeGroup field_type_group) {
@@ -229,7 +203,3 @@ FillingProduct GetFillingProductFromFieldTypeGroup(
 }
 
 }  // namespace autofill
-
-#if BUILDFLAG(IS_ANDROID)
-DEFINE_JNI(FillingProductBridge)
-#endif

@@ -10,7 +10,6 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/task_environment.h"
-#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/icu/source/common/unicode/uchar.h"
 #include "third_party/icu/source/common/unicode/uscript.h"
@@ -203,14 +202,6 @@ TEST_P(GetFallbackFontTest, GetFallbackFont) {
       return;
     }
   }
-
-#if BUILDFLAG(IS_IOS)
-  // TODO(crbug.com/40279916): font fallback does not appear to be working
-  // consistently.
-  if (fallback_font.GetFontName() == ".LastResort") {
-    GTEST_SKIP() << ".LastResort is not currently behaving correctly.";
-  }
-#endif
 
   // Ensure that glyphs exists in the fallback font.
   if (!DoesFontSupportCodePoints(fallback_font, test_case_.text)) {

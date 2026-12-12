@@ -7,7 +7,6 @@
 
 #include "base/functional/callback_forward.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/page_info/core/page_info_types.h"
 
 // An interface that provides methods to navigate between pages of the page
 // info. Note that `OpenMainPage` must update the set of ignored empty storage
@@ -19,7 +18,6 @@ class PageInfoNavigationHandler {
   virtual void OpenSecurityPage() = 0;
   virtual void OpenPermissionPage(ContentSettingsType type) = 0;
   virtual void OpenCookiesPage() = 0;
-  virtual void OpenMerchantTrustPage() = 0;
   virtual void CloseBubble() = 0;
 };
 

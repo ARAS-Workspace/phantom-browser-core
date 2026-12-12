@@ -20,19 +20,9 @@ namespace policy {
 
 namespace {
 
-#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA) && (!BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_DESKTOP_ANDROID))
 constexpr const char* kDictionaryPoliciesToMerge[] = {
-#if BUILDFLAG(IS_CHROMEOS)
-    key::kExtensionSettings,       key::kDeviceLoginScreenPowerManagement,
-    key::kKeyPermissions,          key::kPowerManagementIdleSettings,
-    key::kScreenBrightnessPercent, key::kScreenLockDelays,
-#else
     key::kExtensionSettings,
-#endif  //  BUILDFLAG(IS_CHROMEOS)
 };
-#endif  // !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_FUCHSIA) &&
-        // (!BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID))
 
 }  // namespace
 
@@ -189,16 +179,10 @@ void PolicyListMerger::DoMerge(PolicyMap::Entry* policy) const {
 
 PolicyDictionaryMerger::PolicyDictionaryMerger(
     base::flat_set<std::string> policies_to_merge)
-#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_FUCHSIA) || \
-    (BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_DESKTOP_ANDROID))
-    : policies_to_merge_(std::move(policies_to_merge)){}
-#else
     : policies_to_merge_(std::move(policies_to_merge)),
       allowed_policies_(std::begin(kDictionaryPoliciesToMerge),
-                        std::end(kDictionaryPoliciesToMerge)) {
-}
-#endif
-      PolicyDictionaryMerger::~PolicyDictionaryMerger() = default;
+                        std::end(kDictionaryPoliciesToMerge)) {}
+PolicyDictionaryMerger::~PolicyDictionaryMerger() = default;
 
 void PolicyDictionaryMerger::Merge(PolicyMap* policies) const {
   DCHECK(policies);

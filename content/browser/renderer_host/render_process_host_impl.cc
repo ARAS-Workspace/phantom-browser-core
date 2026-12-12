@@ -114,11 +114,9 @@
 #include "content/browser/metrics/histogram_shared_memory_config.h"
 #include "content/browser/network_service_instance_impl.h"
 #include "content/browser/notifications/platform_notification_context_impl.h"
-#include "content/browser/payments/payment_app_context_impl.h"
 #include "content/browser/permissions/permission_service_context.h"
 #include "content/browser/process_lock.h"
 #include "content/browser/process_reuse_policy.h"
-#include "content/browser/push_messaging/push_messaging_manager.h"
 #include "content/browser/quota/quota_context.h"
 #include "content/browser/renderer_host/embedded_frame_sink_provider_impl.h"
 #include "content/browser/renderer_host/indexed_db_client_state_checker_factory.h"
@@ -163,7 +161,6 @@
 #include "content/public/browser/site_isolation_policy.h"
 #include "content/public/browser/tracing_support.h"
 #include "content/public/browser/weak_document_ptr.h"
-#include "content/public/browser/webrtc_log.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -199,7 +196,6 @@
 #include "services/resource_coordinator/public/mojom/memory_instrumentation/memory_instrumentation.mojom.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "services/tracing/public/cpp/trace_startup.h"
-#include "services/webnn/webnn_switches.h"
 #include "skia/ext/switches.h"
 #include "storage/browser/quota/quota_manager.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_registry.h"
@@ -222,14 +218,7 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/child_process_binding_types.h"
-#include "content/browser/font_unique_name_lookup/font_unique_name_lookup_service.h"
-#include "media/audio/android/audio_manager_android.h"
-#include "third_party/blink/public/mojom/android_font_lookup/android_font_lookup.mojom.h"
-#endif
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include <sys/resource.h>
 
 #include "components/services/font/public/mojom/font_service.mojom.h"  // nogncheck
@@ -248,29 +237,17 @@
 #include "content/browser/child_process_task_port_provider_mac.h"
 #endif
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
 #include "services/tracing/public/cpp/system_tracing_service.h"
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "services/resource_coordinator/public/cpp/memory_instrumentation/os_metrics.h"
-#endif
 
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
 #include "content/browser/v8_snapshot_files.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_com_initializer.h"
-#include "base/win/windows_version.h"
-#include "components/app_launch_prefetch/app_launch_prefetch.h"
-#include "content/browser/renderer_host/dwrite_font_proxy_impl_win.h"
-#include "content/public/common/font_cache_dispatcher_win.h"
-#include "content/public/common/font_cache_win.mojom.h"
-#include "ui/display/win/dpi.h"
-#endif
-
-#if BUILDFLAG(ENABLE_LIBRARY_CDMS) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_LIBRARY_CDMS)
 #include "content/browser/media/key_system_support_impl.h"
 #endif
 
@@ -295,11 +272,7 @@
 #endif
 
 // VLOG additional statements in Fuchsia release builds.
-#if BUILDFLAG(IS_FUCHSIA)
-#define MAYBEVLOG VLOG
-#else
 #define MAYBEVLOG DVLOG
-#endif
 
 
 namespace content {
@@ -335,12 +308,6 @@ RenderProcessHost::AnalyzeHungRendererFunction g_analyze_hung_renderer =
 // https://crbug.com/4348963. Can be overridden in tests.
 uint64_t g_subframe_process_reuse_memory_threshold = 512 * 1024 * 1024u;
 
-#if BUILDFLAG(IS_WIN)
-// This is from extensions/common/switches.cc
-// Marks a renderer as extension process.
-// TODO(joel@microsoft.com): Replace this with a layer-respecting alternative.
-const char kExtensionProcess[] = "extension-process";
-#endif
 
 // the global list of all renderer processes
 base::IDMap<RenderProcessHost*, ChildProcessId>& GetAllHosts() {
@@ -1177,14 +1144,13 @@ RenderProcessHostImpl::DomStorageBinder& GetDomStorageBinder() {
   return *binder;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 static constexpr size_t kUnknownPlatformProcessLimit = 0;
 
 // Returns the process limit from the system. Use |kUnknownPlatformProcessLimit|
 // to indicate failure and std::numeric_limits<size_t>::max() to indicate
 // unlimited.
 size_t GetPlatformProcessLimit() {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   struct rlimit limit;
   if (getrlimit(RLIMIT_NPROC, &limit) != 0)
     return kUnknownPlatformProcessLimit;
@@ -1195,9 +1161,8 @@ size_t GetPlatformProcessLimit() {
 #else
   // TODO(crbug.com/40671068): Implement on other platforms.
   return kUnknownPlatformProcessLimit;
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 RenderProcessHostImpl::BadMojoMessageCallbackForTesting&
 GetBadMojoMessageCallbackForTesting() {
@@ -1264,11 +1229,9 @@ void InvokeVideoDecoderEventCB(RenderProcessHostImpl::VideoDecoderEvent event) {
 }
 #endif  // BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
 
-#if !BUILDFLAG(IS_ANDROID)
 // Enables kUserVisible process priority. Otherwise when feature is disabled,
 // Priority::kUserVisible has same behavior as Priority::kUserBlocking.
 BASE_FEATURE(kUserVisibleProcessPriority, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
 
 // Please keep in sync with "RenderProcessHostBlockedURLReason" in
 // tools/metrics/histograms/metadata/browser/enums.xml. These values are
@@ -1444,9 +1407,9 @@ RenderProcessHostImpl::IOThreadHostImpl::~IOThreadHostImpl() = default;
 
 void RenderProcessHostImpl::IOThreadHostImpl::SetPid(
     base::ProcessId child_pid) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   child_thread_type_switcher_.SetPid(child_pid);
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 }
 
 void RenderProcessHostImpl::IOThreadHostImpl::GetInterfacesForTesting(
@@ -1464,7 +1427,6 @@ RenderProcessHostImpl::GetInProcessRendererThreadTaskRunnerForTesting() {
   return g_in_process_thread->task_runner();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // static
 size_t RenderProcessHostImpl::GetPlatformMaxRendererProcessCount() {
   // Set the limit to half of the system limit to leave room for other programs.
@@ -1482,7 +1444,6 @@ size_t RenderProcessHostImpl::GetPlatformMaxRendererProcessCount() {
 bool RenderProcessHostImpl::IsPlatformProcessLimitUnknownForTesting() {
   return GetPlatformProcessLimit() == kUnknownPlatformProcessLimit;
 }
-#endif
 
 // static
 size_t RenderProcessHost::GetMaxRendererProcessCount() {
@@ -1493,19 +1454,6 @@ size_t RenderProcessHost::GetMaxRendererProcessCount() {
       GetContentClient()->browser()->GetMaxRendererProcessCountOverride();
   if (client_override)
     return client_override;
-
-#if BUILDFLAG(IS_ANDROID)
-  // On Android we don't maintain a limit of renderer process hosts - we are
-  // happy with keeping a lot of these, as long as the number of live renderer
-  // processes remains reasonable, and on Android the OS takes care of that.
-  // This has shown to have adversarial effects, so we fall back to desktop
-  // behavior for desktop-like form factors.
-  if (base::FeatureList::IsEnabled(features::kRendererProcessLimitOnAndroid)) {
-    return features::kRendererProcessLimitOnAndroidCount.Get();
-  } else {
-    return std::numeric_limits<size_t>::max();
-  }
-#else
 
   // On other platforms, calculate the maximum number of renderer process hosts
   // according to the amount of installed memory as reported by the OS, along
@@ -1550,7 +1498,6 @@ size_t RenderProcessHost::GetMaxRendererProcessCount() {
     MAYBEVLOG(1) << __func__ << ": Calculated max " << max_count;
   }
   return max_count;
-#endif
 }
 
 // static
@@ -1631,7 +1578,6 @@ RenderProcessHost* RenderProcessHostImpl::CreateRenderProcessHost(
     flags |= RenderProcessFlags::kDisallowV8FeatureFlagOverrides;
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   if (site_instance) {
     const GURL& site_url =
         site_instance->GetSecurityPrincipal().GetDeprecatedSiteURL();
@@ -1639,7 +1585,6 @@ RenderProcessHost* RenderProcessHostImpl::CreateRenderProcessHost(
       flags |= RenderProcessFlags::kForTopChromeWebUI;
     }
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   return new RenderProcessHostImpl(browser_context, storage_partition_impl,
                                    flags, is_spare_renderer,
@@ -1683,29 +1628,15 @@ RenderProcessHostImpl::RenderProcessHostImpl(
                 true /* boost_for_pending_views */,
                 false /*boost_for_loading*/,
                 false /* boost_for_discard */,
-#if BUILDFLAG(IS_ANDROID)
-                is_spare_renderer,
-                ChildProcessImportance::NORMAL
-#else
-                std::nullopt
-#endif
-                ),
+                std::nullopt),
       id_(ChildProcessHostImpl::GenerateChildProcessUniqueId()),
       browser_context_(browser_context),
       storage_partition_impl_(storage_partition_impl),
       flags_(flags),
-#if BUILDFLAG(IS_ANDROID)
-      spare_renderer_priority_status_(
-          is_spare_renderer ? SpareRendererPriorityStatus::kSpare
-                            : SpareRendererPriorityStatus::kNormal),
-      next_launch_for_initial_outermost_main_frame_(
-          is_for_outermost_main_frame),
-#endif
       tracing_track_(
           perfetto::NamedTrack::FromPointer("RenderProcessHostImpl",
                                             this,
                                             GetChildProcessTracingTrack(id_))) {
-
   CHECK(!browser_context->ShutdownStarted());
   TRACE_EVENT("shutdown", "RenderProcessHostImpl",
               ChromeTrackEvent::kRenderProcessHost, *this);
@@ -1727,15 +1658,6 @@ RenderProcessHostImpl::RenderProcessHostImpl(
   GetAllHosts().set_check_on_null_data(true);
   // Initialize |child_process_activity_time_| to a reasonable value.
   mark_child_process_activity_time();
-
-  // This instance of PushMessagingManager is only used from clients
-  // bound to service workers (i.e. PushProvider), since frame-bound
-  // clients will rely on BrowserInterfaceBroker instead. Therefore,
-  // pass an invalid frame ID here.
-  push_messaging_manager_ = std::make_unique<PushMessagingManager>(
-      *this,
-      /* render_frame_id= */ ChildProcessHost::kInvalidUniqueID,
-      base::WrapRefCounted(storage_partition_impl_->GetServiceWorkerContext()));
 
   InitializeChannelProxy();
 
@@ -1855,7 +1777,6 @@ bool RenderProcessHostImpl::Init() {
   if (IsInitializedAndNotDead())
     return true;
 
-#if !BUILDFLAG(IS_ANDROID)
   bool is_initial_web_ui = false;
   // If `use_separate_process` is true, the initial WebUI has its own process
   // lock URL (e.g. chrome://webui-toolbar.top-chrome/), which can be uniquely
@@ -1888,7 +1809,6 @@ bool RenderProcessHostImpl::Init() {
         "InitialWebUI.Toolbar.ProcessAlreadyExistsForTheSameProfileOnCreation",
         existing_found);
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   base::CommandLine::StringType renderer_prefix;
   // A command prefix is something prepended to the command line of the spawned
@@ -1898,16 +1818,7 @@ bool RenderProcessHostImpl::Init() {
   renderer_prefix =
       browser_command_line.GetSwitchValueNative(switches::kRendererCmdPrefix);
 
-#if BUILDFLAG(IS_ANDROID)
-  // If the spare renderer gets killed when graduating the priority to normal,
-  // we will set the priority to normal during re-initialization.
-  if (spare_renderer_priority_status_ ==
-      SpareRendererPriorityStatus::kGraduating) {
-    spare_renderer_priority_status_ = SpareRendererPriorityStatus::kNormal;
-  }
-#endif
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   int flags = renderer_prefix.empty() ? ChildProcessHost::CHILD_ALLOW_SELF
                                       : ChildProcessHost::CHILD_NORMAL;
 #elif BUILDFLAG(IS_MAC)
@@ -1977,13 +1888,6 @@ bool RenderProcessHostImpl::Init() {
 
   FieldTrialSynchronizer::UpdateRendererVariationsHeader(this);
 
-#if BUILDFLAG(IS_ANDROID)
-  // Initialize the java audio manager so that media session tests will pass.
-  // See internal b/29872494.
-  static_cast<media::AudioManagerAndroid*>(media::AudioManager::Get())
-      ->InitializeIfNeeded();
-#endif  // BUILDFLAG(IS_ANDROID)
-
   CreateMessageFilters();
   RegisterMojoInterfaces();
   CreateMetricsAllocator();
@@ -2025,14 +1929,9 @@ bool RenderProcessHostImpl::Init() {
         base::checked_cast<int32_t>(id_.GetUnsafeValue())));
 
     base::Thread::Options options;
-#if BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_MAC)
-    // In-process plugins require this to be a UI message loop.
-    options.message_pump_type = base::MessagePumpType::UI;
-#else
     // We can't have multiple UI loops on Linux and Android, so we don't support
     // in-process plugins.
     options.message_pump_type = base::MessagePumpType::DEFAULT;
-#endif
     // As for execution sequence, this callback should have no any dependency
     // on starting in-process-render-thread.
     // So put it here to trigger Channel initialization earlier to enable
@@ -2067,14 +1966,8 @@ bool RenderProcessHostImpl::Init() {
               gpu_channel_request_start_time.since_origin().InMicroseconds()));
     }
 
-#if BUILDFLAG(IS_WIN)
-    std::unique_ptr<SandboxedProcessLauncherDelegate> sandbox_delegate =
-        std::make_unique<RendererSandboxedProcessLauncherDelegateWin>(
-            *cmd_line, IsPdf(), IsJitDisabled());
-#else
     std::unique_ptr<SandboxedProcessLauncherDelegate> sandbox_delegate =
         std::make_unique<RendererSandboxedProcessLauncherDelegate>();
-#endif
 
     tracing_config_memory_region_ =
         MakeRefCounted<base::RefCountedData<base::ReadOnlySharedMemoryRegion>>(
@@ -2478,13 +2371,6 @@ void RenderProcessHostImpl::CreatePermissionService(
                                                       std::move(receiver));
 }
 
-void RenderProcessHostImpl::CreatePaymentManagerForOrigin(
-    const url::Origin& origin,
-    mojo::PendingReceiver<payments::mojom::PaymentManager> receiver) {
-  storage_partition_impl_->GetPaymentAppContext()
-      ->CreatePaymentManagerForOrigin(origin, std::move(receiver));
-}
-
 void RenderProcessHostImpl::CreateNotificationService(
     GlobalRenderFrameHostId rfh_id,
     const RenderProcessHost::NotificationServiceCreatorType creator_type,
@@ -2514,17 +2400,6 @@ void RenderProcessHostImpl::CreateNotificationService(
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void RenderProcessHostImpl::ReinitializeLogging(
-    uint32_t logging_dest,
-    base::ScopedFD log_file_descriptor) {
-  auto logging_settings = mojom::LoggingSettings::New();
-  logging_settings->logging_dest = logging_dest;
-  logging_settings->log_file_descriptor =
-      mojo::PlatformHandle(std::move(log_file_descriptor));
-  child_process_->ReinitializeLogging(std::move(logging_settings));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 void RenderProcessHostImpl::SetBatterySaverMode(
     bool battery_saver_mode_enabled) {
@@ -2825,12 +2700,6 @@ void RenderProcessHostImpl::CreatePeriodicSyncService(
       ->CreatePeriodicSyncService(origin, this, std::move(receiver));
 }
 
-void RenderProcessHostImpl::BindPushMessaging(
-    mojo::PendingReceiver<blink::mojom::PushMessaging> receiver) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
-  push_messaging_manager_->AddPushMessagingReceiver(std::move(receiver));
-}
-
 #if BUILDFLAG(IS_P2P_ENABLED)
 void RenderProcessHostImpl::BindP2PSocketManager(
     net::NetworkAnonymizationKey anonymization_key,
@@ -2854,15 +2723,6 @@ void RenderProcessHostImpl::BindPluginRegistry(
 }
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-void RenderProcessHostImpl::BindMediaCodecProvider(
-    mojo::PendingReceiver<media::mojom::FuchsiaMediaCodecProvider> receiver) {
-  if (!media_codec_provider_) {
-    media_codec_provider_ = std::make_unique<FuchsiaMediaCodecProviderImpl>();
-  }
-  media_codec_provider_->AddReceiver(std::move(receiver));
-}
-#endif
 
 void RenderProcessHostImpl::BindDomStorage(
     mojo::PendingReceiver<blink::mojom::DomStorage> receiver,
@@ -2921,9 +2781,6 @@ void RenderProcessHostImpl::OnMemoryPressure(
   // Match the existing behavior of only sending the memory pressure level on
   // select platforms.
   // TODO(pmonette): Enable for all platforms.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CASTOS)
-  child_process_->OnMemoryPressure(memory_pressure_level);
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void RenderProcessHostImpl::CreateRendererHost(
@@ -3307,40 +3164,6 @@ bool RenderProcessHostImpl::GetIntersectsViewport() {
   return intersects_viewport_;
 }
 
-#if BUILDFLAG(IS_ANDROID)
-void RenderProcessHostImpl::GraduateSpareToNormalRendererPriority() {
-  if (spare_renderer_priority_status_ == SpareRendererPriorityStatus::kSpare) {
-    spare_renderer_priority_status_ = SpareRendererPriorityStatus::kGraduating;
-    UpdateProcessPriority();
-  }
-}
-
-bool RenderProcessHostImpl::
-    ShouldThrottleNavigationForSpareRendererGraduation() {
-  return !is_dead_ && spare_renderer_priority_status_ !=
-                          SpareRendererPriorityStatus::kNormal;
-}
-
-ChildProcessImportance RenderProcessHostImpl::GetEffectiveImportance() {
-  return effective_importance_;
-}
-
-base::android::ChildBindingState
-RenderProcessHostImpl::GetEffectiveChildBindingState() {
-  if (child_process_launcher_) {
-    return child_process_launcher_->GetEffectiveChildBindingState();
-  }
-
-  // If there is no ChildProcessLauncher this is the best default.
-  return base::android::ChildBindingState::UNBOUND;
-}
-
-void RenderProcessHostImpl::DumpProcessStack() {
-  if (child_process_launcher_)
-    child_process_launcher_->DumpProcessStack();
-}
-#endif
-
 void RenderProcessHostImpl::OnMediaStreamAdded() {
   CHECK_NE(media_stream_count_, std::numeric_limits<int>::max());
   ++media_stream_count_;
@@ -3684,13 +3507,8 @@ bool RenderProcessHostImpl::ShouldPauseChannelUntilProcessLaunched() {
   if (base::FeatureList::IsEnabled(
           features::kSkipIPCChannelPausingForNonGuests)) {
     if (features::kSkipIPCChannelPausingForNonGuestsInternalWebUiOnly.Get()) {
-#if !BUILDFLAG(IS_ANDROID)
       // Skip pausing if we're on initial WebUI, so return false in that case.
       return !IsForTopChromeWebUI();
-#else
-      // We're definitely not on initial WebUI, so return true to pause.
-      return true;
-#endif
     }
     // Skip pausing in all cases.
     return false;
@@ -3752,15 +3570,6 @@ void RenderProcessHostImpl::AppendRendererCommandLine(
   if (IsPdf())
     command_line->AppendSwitch(switches::kPdfRenderer);
 
-#if BUILDFLAG(IS_WIN)
-  if (command_line->HasSwitch(kExtensionProcess)) {
-    command_line->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
-        app_launch_prefetch::SubprocessType::kExtension));
-  } else {
-    command_line->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
-        app_launch_prefetch::SubprocessType::kRenderer));
-  }
-#endif  // BUILDFLAG(IS_WIN)
 
   // Now send any options from our own command line we want to propagate.
   const base::CommandLine& browser_command_line =
@@ -3798,11 +3607,6 @@ void RenderProcessHostImpl::AppendRendererCommandLine(
         blink::switches::kTouchTextSelectionStrategy_Direction);
   }
 
-#if BUILDFLAG(IS_WIN)
-  command_line->AppendSwitchASCII(
-      switches::kDeviceScaleFactor,
-      base::NumberToString(display::win::GetDPIScale()));
-#endif
 
   AppendCompositorCommandLineFlags(command_line);
 
@@ -3830,7 +3634,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
       sandbox::policy::switches::kDisableLandlockSandbox,
       sandbox::policy::switches::kDisableSeccompFilterSandbox,
       sandbox::policy::switches::kNoSandbox,
-#if BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
       switches::kDisableDevShmUsage,
 #endif
 #if BUILDFLAG(ENABLE_VRP_FLAGS)
@@ -3865,7 +3669,6 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
       switches::kDisableScrollToTextFragment,
       switches::kDisableSharedWorkers,
       switches::kDisableSkiaRuntimeOpts,
-      switches::kDisableSpeechAPI,
       switches::kDisableThreadedCompositing,
       switches::kDisableV8IdleTasks,
       switches::kDisableVideoCaptureUseGpuMemoryBuffer,
@@ -3949,9 +3752,6 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
       blink::switches::kEnablePreferCompositingToLCDText,
       blink::switches::kEnableRGBA4444Textures,
       blink::switches::kEnableRasterSideDarkModeForImages,
-#if BUILDFLAG(IS_CHROMEOS)
-      blink::switches::kEnableOverlaysAndLowLatencyUsageForWebGL,
-#endif
       blink::switches::kForceGpuMemAvailableMb,
       blink::switches::
           kGpuMemoryBufferReadbackFromTextureForceDisabledForDebugging,
@@ -3993,17 +3793,6 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
       switches::kEnableLowEndDeviceMode,
       switches::kDisableLowEndDeviceMode,
       switches::kDisallowNonExactResourceReuse,
-#if BUILDFLAG(IS_ANDROID)
-      switches::kDisableMediaSessionAPI,
-      switches::kRendererWaitForJavaDebugger,
-#endif
-#if BUILDFLAG(IS_WIN)
-      switches::kDisableHighResTimer,
-      switches::kTextContrast,
-      switches::kTextGamma,
-      switches::kTrySupportedChannelLayouts,
-      switches::kRaiseTimerFrequency,
-#endif
 #if BUILDFLAG(IS_OZONE)
       switches::kOzonePlatform,
 #endif
@@ -4011,15 +3800,8 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
       switches::kIpcDumpDirectory,
       switches::kIpcFuzzerTestcase,
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-      switches::kSchedulerBoostUrgent,
-#endif
   };
   renderer_cmd->CopySwitchesFrom(browser_cmd, kSwitchNames);
-
-  // Propagate WebNN switches needed by backends that run in the renderer.
-  renderer_cmd->CopySwitchesFrom(
-      browser_cmd, switches::GetWebNNSwitchesForRendererProcess());
 
   // |switches::kGaiaConfig| can be set via browser command-line arguments,
   // usually by developers working on signin code. The switch, however, cannot
@@ -4032,18 +3814,12 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
         renderer_cmd);
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  if (browser_cmd.HasSwitch(switches::kDisableGpuCompositing)) {
-    renderer_cmd->AppendSwitch(switches::kDisableGpuCompositing);
-  }
-#elif !BUILDFLAG(IS_CHROMEOS)
   // If gpu compositing is not being used, tell the renderer at startup. This
   // is inherently racey, as it may change while the renderer is being
   // launched, but the renderer will hear about the correct state eventually.
   // This optimizes the common case to avoid wasted work.
   if (GpuDataManagerImpl::GetInstance()->IsGpuCompositingDisabled())
     renderer_cmd->AppendSwitch(switches::kDisableGpuCompositing);
-#endif  // BUILDFLAG(IS_ANDROID)
 
   // Add kWaitForDebugger to let renderer process wait for a debugger.
   if (browser_cmd.HasSwitch(switches::kWaitForDebuggerChildren)) {
@@ -4055,24 +3831,10 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
     }
   }
 
-#if BUILDFLAG(IS_WIN) && !defined(OFFICIAL_BUILD)
-  // Needed because we can't show the dialog from the sandbox. Don't pass
-  // --no-sandbox in official builds because that would bypass the bad_flgs
-  // prompt.
-  if (renderer_cmd->HasSwitch(switches::kRendererStartupDialog) &&
-      !renderer_cmd->HasSwitch(sandbox::policy::switches::kNoSandbox)) {
-    renderer_cmd->AppendSwitch(sandbox::policy::switches::kNoSandbox);
-  }
-#endif
 
   CopyFeatureSwitch(browser_cmd, renderer_cmd, switches::kEnableBlinkFeatures);
   CopyFeatureSwitch(browser_cmd, renderer_cmd, switches::kDisableBlinkFeatures);
 
-#if BUILDFLAG(IS_WIN)
-  if (media::IsMediaFoundationD3D11VideoCaptureEnabled()) {
-    renderer_cmd->AppendSwitch(switches::kVideoCaptureUseGpuMemoryBuffer);
-  }
-#endif
 }
 
 const base::Process& RenderProcessHostImpl::GetProcess() {
@@ -4304,7 +4066,7 @@ void RenderProcessHostImpl::OnChannelConnected(int32_t peer_pid) {
     for (auto& observer : observers_)
       observer.RenderProcessReady(this);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     // Provide /proc/{renderer pid}/status and statm files for
     // MemoryUsageMonitor in blink.
     ProvideStatusFileForRenderer();
@@ -4585,12 +4347,6 @@ void RenderProcessHostImpl::Cleanup() {
   // *will* post a `DeleteSoon` task a bit further down.
   deleting_soon_ = true;
 
-  if (is_initialized_) {
-    GetIOThreadTaskRunner({})->PostTask(
-        FROM_HERE,
-        base::BindOnce(&WebRtcLog::ClearLogMessageCallback, GetDeprecatedID()));
-  }
-
   // TODO(crbug.com/540651680): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK_EQ(0, pending_views_);
@@ -4637,19 +4393,6 @@ void RenderProcessHostImpl::Cleanup() {
   storage_partition_impl_ = nullptr;
 }
 
-#if BUILDFLAG(IS_ANDROID)
-void RenderProcessHostImpl::PopulateTerminationInfoRendererFields(
-    ChildProcessTerminationInfo* info) {
-  info->renderer_has_visible_clients = VisibleClientCount() > 0;
-  info->renderer_was_subframe = GetFrameDepth() > 0;
-  info->has_spare_renderer =
-      SpareRenderProcessHostManagerImpl::Get().HasSpareRenderer();
-  info->last_spare_renderer_creation_info =
-      SpareRenderProcessHostManagerImpl::Get()
-          .GetLastSpareRendererCreationInfo();
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 void RenderProcessHostImpl::AddPendingView() {
   const bool had_pending_views = pending_views_++;
   if (!had_pending_views)
@@ -4680,13 +4423,7 @@ void RenderProcessHostImpl::RemovePriorityClient(
 void RenderProcessHostImpl::SetPriorityOverride(
     base::Process::Priority priority) {
   priority_override_ = priority;
-#if !BUILDFLAG(IS_ANDROID)
   UpdateProcessPriority();
-#else
-  // On Android, the priority override might boost the effective importance,
-  // which is calculated based on the client inputs.
-  UpdateProcessPriorityInputs();
-#endif
 }
 
 bool RenderProcessHostImpl::HasPriorityOverride() {
@@ -4695,13 +4432,7 @@ bool RenderProcessHostImpl::HasPriorityOverride() {
 
 void RenderProcessHostImpl::ClearPriorityOverride() {
   priority_override_.reset();
-#if !BUILDFLAG(IS_ANDROID)
   UpdateProcessPriority();
-#else
-  // On Android, the priority override might boost the effective importance,
-  // which is calculated based on the client inputs.
-  UpdateProcessPriorityInputs();
-#endif
 }
 
 void RenderProcessHostImpl::SetSuddenTerminationAllowed(bool allowed) {
@@ -4733,21 +4464,6 @@ void RenderProcessHostImpl::DisableAudioDebugRecordings() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
 
   aec_dump_manager_.Stop();
-}
-
-RenderProcessHostImpl::WebRtcStopRtpDumpCallback
-RenderProcessHostImpl::StartRtpDump(bool incoming,
-                                    bool outgoing,
-                                    WebRtcRtpPacketCallback packet_callback) {
-#if BUILDFLAG(IS_P2P_ENABLED)
-  p2p_socket_dispatcher_host_->StartRtpDump(incoming, outgoing,
-                                            std::move(packet_callback));
-
-  return base::BindOnce(&P2PSocketDispatcherHost::StopRtpDump,
-                        p2p_socket_dispatcher_host_->GetWeakPtr());
-#else
-  return base::DoNothing();
-#endif  // BUILDFLAG(IS_P2P_ENABLED)
 }
 
 IPC::ChannelProxy* RenderProcessHostImpl::GetChannel() {
@@ -5147,7 +4863,7 @@ bool RenderProcessHostImpl::HasWarmLockedProcess(
 
 // static
 bool RenderProcessHostImpl::ShouldDelayProcessShutdown() {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
   return true;
 #else
   return false;
@@ -5254,7 +4970,6 @@ bool RenderProcessHost::IsProcessLimitReached() {
     // This ensures that the experiment only measures the impact on affected
     // users, as the experiment is configured with "starts_active" set to false
     // (meaning it only collects data from users who reach this code).
-#if !BUILDFLAG(IS_ANDROID)
     if (base::FeatureList::IsEnabled(features::kRemoveRendererProcessLimit)) {
       // This is used for tests. To avoid changing test behaviors, don't
       // change the behavior when it is set.
@@ -5267,7 +4982,6 @@ bool RenderProcessHost::IsProcessLimitReached() {
       }
       return process_count >= sys_limit;
     }
-#endif
     return true;
   }
 
@@ -5625,15 +5339,7 @@ ChildProcessTerminationInfo RenderProcessHostImpl::GetChildTerminationInfo(
     info.status = base::TERMINATION_STATUS_PROCESS_CRASHED;
 
     // TODO(siggi): Remove this once https://crbug.com/806661 is resolved.
-#if BUILDFLAG(IS_WIN)
-    if (info.exit_code == WAIT_TIMEOUT && g_analyze_hung_renderer)
-      g_analyze_hung_renderer(child_process_launcher_->GetProcess());
-#endif
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  PopulateTerminationInfoRendererFields(&info);
-#endif  // BUILDFLAG(IS_ANDROID)
 
   return info;
 }
@@ -5804,26 +5510,14 @@ void RenderProcessHostImpl::RecordUserMetricsAction(const std::string& action) {
   base::RecordComputedAction(action);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-void RenderProcessHostImpl::SetPrivateMemoryFootprint(
-    uint64_t private_memory_footprint_bytes) {
-  private_memory_footprint_bytes_ = private_memory_footprint_bytes;
-}
-#endif
-
 void RenderProcessHostImpl::SetPrivateMemoryFootprintForTesting(
     uint64_t private_memory_footprint_bytes) {
   private_memory_footprint_bytes_ = private_memory_footprint_bytes;
-#if !BUILDFLAG(IS_ANDROID)
   private_memory_footprint_valid_until_ =
       base::TimeTicks::Now() + base::Hours(1);
-#endif
 }
 
 uint64_t RenderProcessHostImpl::GetPrivateMemoryFootprint() {
-#if BUILDFLAG(IS_ANDROID)
-  return private_memory_footprint_bytes_;
-#else
   // If we don't have a process yet or have died, our memory footprint is 0.
   if (!GetProcess().IsValid()) {
     return 0;
@@ -5863,14 +5557,11 @@ uint64_t RenderProcessHostImpl::GetPrivateMemoryFootprint() {
   // - Mac OS: https://crbug.com/707021 .
   // - Win: https://crbug.com/707022 .
   uint64_t total_size = 0;
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_LINUX)
   total_size = dump->platform_private_footprint->rss_anon_bytes +
                dump->platform_private_footprint->vm_swap_bytes;
 #elif BUILDFLAG(IS_APPLE)
   total_size = dump->platform_private_footprint->phys_footprint_bytes;
-#elif BUILDFLAG(IS_WIN)
-  total_size = dump->platform_private_footprint->private_bytes;
 #endif
 
   constexpr base::TimeDelta kPrivateMemoryFootprintCacheValidTime =
@@ -5880,7 +5571,6 @@ uint64_t RenderProcessHostImpl::GetPrivateMemoryFootprint() {
   private_memory_footprint_valid_until_ =
       now + kPrivateMemoryFootprintCacheValidTime;
   return total_size;
-#endif
 }
 
 // static
@@ -5898,11 +5588,6 @@ void RenderProcessHostImpl::UpdateProcessPriorityInputs() {
   unsigned int new_frame_depth = kMaxFrameDepthForPriority;
   bool new_intersects_viewport = false;
   bool new_is_discarding = false;
-#if BUILDFLAG(IS_ANDROID)
-  ChildProcessImportance new_effective_importance =
-      priority_override_ ? PriorityToChildProcessImportance(*priority_override_)
-                         : ChildProcessImportance::NORMAL;
-#endif
   for (RenderProcessHostPriorityClient* client : priority_clients_) {
     RenderProcessHostPriorityClient::Priority priority = client->GetPriority();
 
@@ -5926,11 +5611,6 @@ void RenderProcessHostImpl::UpdateProcessPriorityInputs() {
       new_visible_widgets_count++;
     }
     new_is_discarding = new_is_discarding || priority.is_discarding;
-
-#if BUILDFLAG(IS_ANDROID)
-    new_effective_importance =
-        std::max(new_effective_importance, priority.importance);
-#endif
   }
 
   bool inputs_changed = new_visible_widgets_count != visible_clients_ ||
@@ -5941,11 +5621,6 @@ void RenderProcessHostImpl::UpdateProcessPriorityInputs() {
   frame_depth_ = new_frame_depth;
   intersects_viewport_ = new_intersects_viewport;
   is_discarding_ = new_is_discarding;
-#if BUILDFLAG(IS_ANDROID)
-  inputs_changed =
-      inputs_changed || new_effective_importance != effective_importance_;
-  effective_importance_ = new_effective_importance;
-#endif
   if (inputs_changed)
     UpdateProcessPriority();
 }
@@ -5966,14 +5641,7 @@ void RenderProcessHostImpl::UpdateProcessPriority() {
       media_stream_count_ > 0, has_immersive_xr_session_,
       foreground_service_worker_count_ > 0, frame_depth_, intersects_viewport_,
       pending_views_ > 0, /* boost_for_pending_views */
-      boost_for_loading_count_ > 0, is_discarding_,
-#if BUILDFLAG(IS_ANDROID)
-      spare_renderer_priority_status_ == SpareRendererPriorityStatus::kSpare,
-      GetEffectiveImportance()
-#else
-      priority_override_
-#endif
-  );
+      boost_for_loading_count_ > 0, is_discarding_, priority_override_);
 
   if (priority_ == priority) {
     return;
@@ -5996,11 +5664,6 @@ void RenderProcessHostImpl::UpdateProcessPriority() {
       GetContentClient()->browser()->IsRendererProcessPriorityEnabled()) {
     CHECK(child_process_launcher_.get(), base::NotFatalUntil::M152);
     CHECK(!child_process_launcher_->IsStarting(), base::NotFatalUntil::M152);
-#if BUILDFLAG(IS_ANDROID)
-    // TODO(339097516): Remove the following CHECK when the issue is fixed.
-    CHECK(child_process_launcher_->GetProcess().IsValid());
-    child_process_launcher_->SetRenderProcessPriority(priority_);
-#else  // !BUILDFLAG(IS_ANDROID)
     auto process_priority = priority_.GetProcessPriority();
     if (!base::FeatureList::IsEnabled(kUserVisibleProcessPriority) &&
         process_priority == base::Process::Priority::kUserVisible) {
@@ -6014,7 +5677,6 @@ void RenderProcessHostImpl::UpdateProcessPriority() {
 #else   // !BUILDFLAG(IS_MAC)
     child_process_launcher_->SetProcessPriority(process_priority);
 #endif  // BUILDFLAG(IS_MAC)
-#endif  // BUILDFLAG(IS_ANDROID)
   }
 
   // Notify the child process of the change in state.
@@ -6075,10 +5737,6 @@ void RenderProcessHostImpl::OnProcessLaunched() {
 
   process_launched_time_ = base::TimeTicks::Now();
 
-#if BUILDFLAG(IS_ANDROID)
-  next_launch_for_initial_outermost_main_frame_ = false;
-#endif
-
   if (child_process_launcher_) {
     CHECK(child_process_launcher_->GetProcess().IsValid(),
           base::NotFatalUntil::M152);
@@ -6122,13 +5780,6 @@ void RenderProcessHostImpl::OnProcessLaunched() {
     priority_.visible = child_process_launcher_->GetProcess().GetPriority(
                             ChildProcessTaskPortProvider::GetInstance()) ==
                         base::Process::Priority::kUserBlocking;
-#elif BUILDFLAG(IS_ANDROID)
-    // Android child process priority works differently and cannot be queried
-    // directly from base::Process.
-    // TODO(crbug.com/40590142): Fix initial priority on Android to
-    // reflect |priority_.GetProcessPriority()|.
-    CHECK_EQ(blink::kLaunchingProcessIsBackgrounded, !priority_.visible,
-             base::NotFatalUntil::M152);
 #else
     priority_.visible = child_process_launcher_->GetProcess().GetPriority() !=
                         base::Process::Priority::kBestEffort;
@@ -6188,7 +5839,7 @@ void RenderProcessHostImpl::OnProcessLaunched() {
     for (auto& observer : observers_)
       observer.RenderProcessReady(this);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     // Provide /proc/{renderer pid}/status and statm files for
     // MemoryUsageMonitor in blink.
     ProvideStatusFileForRenderer();
@@ -6203,7 +5854,7 @@ void RenderProcessHostImpl::OnProcessLaunched() {
       base::BindRepeating(&RenderProcessHostImpl::BindTracedProcess,
                           instance_weak_factory_.GetWeakPtr()));
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
   system_tracing_service_ = std::make_unique<tracing::SystemTracingService>();
   child_process_->EnableSystemTracingService(
       system_tracing_service_->BindAndPassPendingRemote());
@@ -6217,36 +5868,11 @@ void RenderProcessHostImpl::OnProcessLaunchFailed(int error_code) {
   if (deleting_soon_)
     return;
 
-#if BUILDFLAG(IS_ANDROID)
-  next_launch_for_initial_outermost_main_frame_ = false;
-#endif
-
   ChildProcessTerminationInfo info;
   info.status = base::TERMINATION_STATUS_LAUNCH_FAILED;
   info.exit_code = error_code;
-#if BUILDFLAG(IS_ANDROID)
-  PopulateTerminationInfoRendererFields(&info);
-#endif  // BUILDFLAG(IS_ANDROID)
   ProcessDied(info);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-bool RenderProcessHostImpl::HasSpareRendererPriority() {
-  return spare_renderer_priority_status_ !=
-         SpareRendererPriorityStatus::kNormal;
-}
-
-void RenderProcessHostImpl::OnSpareRendererPriorityGraduated(bool is_alive) {
-  spare_renderer_priority_status_ = SpareRendererPriorityStatus::kNormal;
-  for (auto& observer : observers_) {
-    observer.SpareRendererPriorityGraduated(this, is_alive);
-  }
-}
-
-bool RenderProcessHostImpl::IsForOutermostMainFrame() {
-  return next_launch_for_initial_outermost_main_frame_;
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 void RenderProcessHostImpl::BindChildHistogramFetcherFactory(
     mojo::PendingReceiver<metrics::mojom::ChildHistogramFetcherFactory>
@@ -6412,7 +6038,7 @@ void RenderProcessHostImpl::BindTracedProcess(
   BindReceiver(std::move(receiver));
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 void RenderProcessHostImpl::ProvideStatusFileForRenderer() {
   // We use ScopedAllowBlocking, because opening /proc/{pid}/status and
   // /proc/{pid}/statm is not blocking call.

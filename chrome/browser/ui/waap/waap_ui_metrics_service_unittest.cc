@@ -29,6 +29,9 @@ class WaapUIMetricsServiceTest : public testing::Test {
   void SetUp() override {
     // WaapUIMetricsService is only available when the feature is enabled.
     feature_list_.InitAndEnableFeature(features::kInitialWebUIMetrics);
+    // The startup paint metrics record once per process, and another test
+    // in the same process may have recorded them already.
+    WaapUIMetricsService::ResetForTesting();
   }
 
  protected:
@@ -56,7 +59,6 @@ TEST(WaapUIMetricsServiceFeatureDisabledTest, ServiceNotCreated) {
   EXPECT_FALSE(service);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // Tests that the OnFirstPaint method records a histogram on the first call,
 // and does not record it again on subsequent calls.
 TEST_F(WaapUIMetricsServiceTest, OnFirstPaint) {
@@ -96,7 +98,6 @@ TEST_F(WaapUIMetricsServiceTest, OnFirstContentfulPaint) {
   histogram_tester()->ExpectTotalCount(
       "InitialWebUI.Startup.ReloadButton.FirstContentfulPaint", 1);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Tests that the OnReloadButtonInput method records a histogram.
 TEST_F(WaapUIMetricsServiceTest, OnReloadButtonInput) {

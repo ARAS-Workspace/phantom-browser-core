@@ -9,8 +9,6 @@ import {BatterySaverModeState} from './performance_metrics_proxy.js';
 export function getHtml(this: SettingsBatteryPageElement) {
   return html`<!--_html_template_start_-->
 <settings-section
-    ?show-send-feedback-button="${this.showSendFeedbackButton_()}"
-    @send-feedback="${this.onSendFeedback_}"
     page-title="$i18n{batteryPageTitle}">
   <if expr="is_chromeos">
   ${this.isBatterySaverModeManagedByOs_ ? html`
@@ -26,8 +24,7 @@ export function getHtml(this: SettingsBatteryPageElement) {
     <settings-toggle-button id="toggleButton" @change="${this.onChange_}"
         pref-key="performance_tuning.battery_saver_mode.state"
         label="$i18n{batterySaverModeLabel}"
-        sub-label-with-link="$i18n{batterySaverModeDescription}"
-        @sub-label-link-clicked="${this.onBatterySaverSubLabelLinkClicked_}"
+        sub-label="$i18n{batterySaverModeDescription}"
         .numericUncheckedValues="${this.numericUncheckedValues_}"
         .numericCheckedValue="${BatterySaverModeState.ENABLED_BELOW_THRESHOLD}">
     </settings-toggle-button>

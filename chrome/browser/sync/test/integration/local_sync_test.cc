@@ -10,7 +10,6 @@
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/sync/test/integration/encryption_helper.h"
 #include "chrome/browser/sync/test/integration/single_client_status_change_checker.h"
@@ -18,15 +17,14 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/browser_sync/browser_sync_switches.h"
-#include "components/commerce/core/commerce_feature_list.h"
 #include "components/sync/base/command_line_switches.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
 #include "components/sync/service/sync_service_impl.h"
 #include "content/public/test/browser_test.h"
 
-// The local sync backend is currently only supported on Windows, Mac, Linux.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+// The local sync backend is currently only supported on Mac, Linux.
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 namespace {
 
@@ -96,9 +94,7 @@ IN_PROC_BROWSER_TEST_F(LocalSyncTest, ShouldStart) {
   // Windows.
   syncer::DataTypeSet expected_active_data_types = {
       syncer::BOOKMARKS,
-      syncer::READING_LIST,
       syncer::PREFERENCES,
-      syncer::PASSWORDS,
       syncer::AUTOFILL_PROFILE,
       syncer::AUTOFILL,
       syncer::THEMES,
@@ -111,16 +107,10 @@ IN_PROC_BROWSER_TEST_F(LocalSyncTest, ShouldStart) {
       syncer::EXTENSION_SETTINGS,
       syncer::DEVICE_INFO,
       syncer::PRIORITY_PREFERENCES,
-      syncer::WEBAUTHN_CREDENTIAL,
-      syncer::WEB_APPS,
       syncer::NIGORI};
 
   expected_active_data_types.Put(syncer::AUTOFILL_WALLET_CREDENTIAL);
 
-  // The dictionary is currently only synced on Windows and Linux.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
-  expected_active_data_types.Put(syncer::DICTIONARY);
-#endif
   EXPECT_EQ(service->GetActiveDataTypes(), expected_active_data_types);
 
   // Verify certain features are disabled.
@@ -144,14 +134,14 @@ IN_PROC_BROWSER_TEST_F(LocalSyncTest, ShouldHonorSelectedTypes) {
   ASSERT_TRUE(service->IsLocalSyncEnabled());
   ASSERT_FALSE(service->IsSyncFeatureEnabled());
   ASSERT_TRUE(service->GetActiveDataTypes().Has(syncer::BOOKMARKS));
-  ASSERT_TRUE(service->GetActiveDataTypes().Has(syncer::PASSWORDS));
+  ASSERT_TRUE(service->GetActiveDataTypes().Has(syncer::PREFERENCES));
 
   service->GetUserSettings()->SetSelectedTypes(
-      /*sync_everything=*/false, {syncer::UserSelectableType::kPasswords});
+      /*sync_everything=*/false, {syncer::UserSelectableType::kPreferences});
 
   ASSERT_TRUE(SyncTransportActiveChecker(service).Wait());
 
-  EXPECT_TRUE(service->GetActiveDataTypes().Has(syncer::PASSWORDS));
+  EXPECT_TRUE(service->GetActiveDataTypes().Has(syncer::PREFERENCES));
   EXPECT_FALSE(service->GetActiveDataTypes().Has(syncer::BOOKMARKS));
 }
 
@@ -199,4 +189,4 @@ IN_PROC_BROWSER_TEST_F(LocalSyncTest, ShouldReportNoLocalOnlyData) {
 
 }  // namespace
 
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)

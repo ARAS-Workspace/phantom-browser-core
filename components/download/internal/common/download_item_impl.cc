@@ -70,10 +70,6 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "components/download/internal/common/android/download_collection_bridge.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
 #include "base/time/time.h"
@@ -493,12 +489,7 @@ DownloadItemImpl::DownloadItemImpl(DownloadItemImplDelegate* delegate,
       is_updating_observers_(false),
       fetch_error_body_(info.fetch_error_body),
       request_headers_(info.request_headers),
-      download_source_(info.download_source)
-#if BUILDFLAG(IS_ANDROID)
-      ,
-      allow_auto_open_after_completion_(info.allow_auto_open_after_completion)
-#endif  // BUILDFLAG(IS_ANDROID)
-{
+      download_source_(info.download_source) {
   request_info_.fetched_via_service_worker = info.fetched_via_service_worker;
   delegate_->Attach();
   Init(true /* actively downloading */, TYPE_ACTIVE_DOWNLOAD);
@@ -785,15 +776,6 @@ void DownloadItemImpl::OpenDownload() {
   for (auto& observer : observers_)
     observer.OnDownloadOpened(this);
 
-#if BUILDFLAG(IS_WIN)
-  // On Windows, don't actually open the file if it has no extension, to prevent
-  // Windows from interpreting it as the command for an executable of the same
-  // name.
-  if (destination_info_.current_path.Extension().empty()) {
-    delegate_->ShowDownloadInShell(this);
-    return;
-  }
-#endif
   delegate_->OpenDownload(this);
 }
 
@@ -814,9 +796,6 @@ void DownloadItemImpl::RenameDownloadedFileDone(
     DownloadRenameResult result) {
   if (result == DownloadRenameResult::SUCCESS) {
     bool is_content_uri = false;
-#if BUILDFLAG(IS_ANDROID)
-    is_content_uri = GetFullPath().IsContentUri();
-#endif  // BUILDFLAG(IS_ANDROID)
     if (is_content_uri) {
       SetDisplayName(display_name);
     } else {
@@ -1102,16 +1081,6 @@ DownloadItemRenameHandler* DownloadItemImpl::GetRenameHandler() {
   return rename_handler_.get();
 }
 
-#if BUILDFLAG(IS_ANDROID)
-bool DownloadItemImpl::IsFromExternalApp() {
-  return is_from_external_app_;
-}
-
-bool DownloadItemImpl::AllowAutoOpenAfterCompletion() {
-  return allow_auto_open_after_completion_;
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 bool DownloadItemImpl::IsUserConfirmed() const {
   return is_user_confirmed_;
 }
@@ -1286,39 +1255,6 @@ DownloadItem::DownloadCreationType DownloadItemImpl::GetDownloadCreationType()
 const std::optional<net::IsolationInfo>& DownloadItemImpl::GetIsolationInfo()
     const {
   return request_info_.isolation_info;
-}
-
-void DownloadItemImpl::OnContentCheckCompleted(DownloadDangerType danger_type,
-                                               DownloadInterruptReason reason) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  DCHECK(AllDataSaved() || IsSavePackageDownload());
-
-  // Danger type is only allowed to be set on an active download after all data
-  // has been saved. This excludes all other states. In particular,
-  // OnContentCheckCompleted() isn't allowed on an INTERRUPTED download since
-  // such an interruption would need to happen between OnAllDataSaved() and
-  // OnContentCheckCompleted() during which no disk or network activity
-  // should've taken place.
-  DCHECK_EQ(state_, IN_PROGRESS_INTERNAL);
-  DVLOG(20) << __func__ << "() danger_type=" << danger_type
-            << " download=" << DebugString(true);
-  SetDangerType(danger_type);
-  if (reason != DOWNLOAD_INTERRUPT_REASON_NONE) {
-    InterruptAndDiscardPartialState(reason);
-    DCHECK_EQ(ResumeMode::INVALID, GetResumeMode());
-  }
-  UpdateObservers();
-}
-
-void DownloadItemImpl::OnAsyncScanningCompleted(
-    DownloadDangerType danger_type) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  DCHECK(AllDataSaved() || IsSavePackageDownload());
-
-  DVLOG(20) << __func__ << "() danger_type=" << danger_type
-            << " download=" << DebugString(true);
-  SetDangerType(danger_type);
-  UpdateObservers();
 }
 
 void DownloadItemImpl::SetOpenWhenComplete(bool open) {
@@ -1533,15 +1469,6 @@ void DownloadItemImpl::MarkAsComplete() {
 
   DCHECK(AllDataSaved());
   destination_info_.end_time = base::Time::Now();
-#if BUILDFLAG(IS_ANDROID)
-  if (GetTargetFilePath().IsContentUri()) {
-    GetDownloadTaskRunner()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            base::IgnoreResult(&DownloadCollectionBridge::PublishDownload),
-            GetTargetFilePath()));
-  }
-#endif
   TransitionTo(COMPLETE_INTERNAL);
   UpdateObservers();
 }
@@ -2017,18 +1944,6 @@ void DownloadItemImpl::OnDownloadCompleting() {
   DownloadFile::RenameCompletionCallback rename_callback =
       base::BindOnce(&DownloadItemImpl::OnRenameAndAnnotateDone,
                      weak_ptr_factory_.GetWeakPtr());
-
-#if BUILDFLAG(IS_ANDROID)
-  if (GetTargetFilePath().IsContentUri()) {
-    GetDownloadTaskRunner()->PostTask(
-        FROM_HERE,
-        base::BindOnce(&DownloadFile::PublishDownload,
-                       // Safe because we control download file lifetime.
-                       base::Unretained(download_file_.get()),
-                       std::move(rename_callback)));
-    return;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   mojo::PendingRemote<quarantine::mojom::Quarantine> quarantine;
   auto quarantine_callback = delegate_->GetQuarantineConnectionCallback();

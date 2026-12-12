@@ -17,17 +17,13 @@
 #include "components/permissions/features.h"
 #include "components/permissions/origin_keyed_permission_action_service.h"
 #include "components/permissions/permission_prompt.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/permission_uma_constants.h"
 #include "components/permissions/permission_util.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/origin.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/messages/android/message_wrapper.h"
-#endif
 
 class GURL;
 class HostContentSettingsMap;
@@ -43,7 +39,6 @@ class CookieSettings;
 }
 
 namespace permissions {
-class ObjectPermissionContextBase;
 class PermissionActionsHistory;
 class PermissionDecisionAutoBlocker;
 class PermissionPromptAndroid;
@@ -52,13 +47,6 @@ class PermissionPromptAndroid;
 // specific logic.
 class PermissionsClient {
  public:
-#if BUILDFLAG(IS_ANDROID)
-  class PermissionMessageDelegate {
-   public:
-    virtual ~PermissionMessageDelegate() = default;
-  };
-#endif
-
   PermissionsClient(const PermissionsClient&) = delete;
   PermissionsClient& operator=(const PermissionsClient&) = delete;
 
@@ -82,11 +70,6 @@ class PermissionsClient {
   virtual scoped_refptr<content_settings::CookieSettings> GetCookieSettings(
       content::BrowserContext* browser_context) = 0;
 
-  // Retrieves the subresource filter activation from browser website settings.
-  virtual bool IsSubresourceFilterActivated(
-      content::BrowserContext* browser_context,
-      const GURL& url) = 0;
-
   // Holds and mediates access to an in-memory origin-keyed map, that holds the
   // last PermissionAction and its  timestamp for each Content Setting. Used for
   // metrics collection.
@@ -99,13 +82,6 @@ class PermissionsClient {
   // pointer has the same lifetime as |browser_context|.
   virtual PermissionDecisionAutoBlocker* GetPermissionDecisionAutoBlocker(
       content::BrowserContext* browser_context) = 0;
-
-  // Gets the ObjectPermissionContextBase for the given type and context, which
-  // must be a
-  // *_CHOOSER_DATA value. May return null if the context does not exist.
-  virtual ObjectPermissionContextBase* GetChooserContext(
-      content::BrowserContext* browser_context,
-      ContentSettingsType type) = 0;
 
   // Gets the embedder defined engagement score for this |origin|.
   virtual double GetSiteEngagementScore(
@@ -155,23 +131,6 @@ class PermissionsClient {
   CreatePermissionUiSelectors(content::BrowserContext* browser_context);
 
   using QuietUiReason = PermissionUiSelector::QuietUiReason;
-
-  virtual void TriggerPromptHatsSurveyIfEnabled(
-      content::WebContents* web_contents,
-      permissions::RequestType request_type,
-      std::optional<permissions::PermissionAction> action,
-      permissions::PermissionPromptDisposition prompt_disposition,
-      permissions::PermissionPromptDispositionReason prompt_disposition_reason,
-      permissions::PermissionRequestGestureType gesture_type,
-      std::optional<base::TimeDelta> prompt_display_duration,
-      bool is_post_prompt,
-      const GURL& gurl,
-      std::optional<
-          permissions::feature_params::PermissionElementPromptPosition>
-          pepc_prompt_position,
-      ContentSetting initial_permission_status,
-      base::OnceCallback<void()> hats_shown_callback_,
-      PromptOptions prompt_options);
 
   // Called for each request type when a permission prompt is resolved.
   virtual void OnPromptResolved(
@@ -279,50 +238,12 @@ class PermissionsClient {
   virtual permissions::PermissionIgnoredReason DetermineIgnoreReason(
       content::WebContents* web_contents);
 
-#if BUILDFLAG(IS_ANDROID)
-  // Returns whether the given origin matches the default search
-  // engine (DSE) origin.
-  virtual bool IsDseOrigin(content::BrowserContext* browser_context,
-                           const url::Origin& origin);
-
-  // Allows the embedder to create a message UI to use as the
-  // permission prompt. Returns the pointer to the message UI if the
-  // message UI is successfully created, nullptr otherwise, e.g. if
-  // the messages-prompt is not supported for `request`.
-  virtual std::unique_ptr<PermissionMessageDelegate> MaybeCreateMessageUI(
-      content::WebContents* web_contents,
-      const PermissionRequest& request,
-      base::WeakPtr<PermissionPromptAndroid> prompt);
-
-  using PermissionsUpdatedCallback = base::OnceCallback<void(bool)>;
-
-  // Prompts the user to accept system permissions for
-  // |content_settings_types|, after they've already been denied. In
-  // Chrome, this shows an infobar. |callback| will be run with
-  // |true| for success and |false| otherwise.
-  virtual void RepromptForAndroidPermissions(
-      content::WebContents* web_contents,
-      const std::vector<ContentSettingsType>& content_settings_types,
-      const std::vector<ContentSettingsType>& filtered_content_settings_types,
-      const std::vector<std::string>& required_permissions,
-      const std::vector<std::string>& optional_permissions,
-      PermissionsUpdatedCallback callback);
-
-  // Converts the given chromium |resource_id| (e.g.
-  // IDR_INFOBAR_TRANSLATE) to an Android drawable resource ID.
-  // Returns 0 if a mapping wasn't found.
-  virtual int MapToJavaDrawableId(int resource_id);
-
-  // Gets the name of the embedder.
-  virtual const std::u16string GetClientApplicationName() const = 0;
-#else
   // Creates a permission prompt.
   // TODO(crbug.com/40107932): Move the desktop permission prompt
   // implementation into //components/permissions and remove this.
   virtual std::unique_ptr<PermissionPrompt> CreatePrompt(
       content::WebContents* web_contents,
       PermissionPrompt::Delegate* delegate);
-#endif
 
   virtual std::unique_ptr<EmbeddedPermissionPromptFlowModel::PromptContentScrim>
   CreatePromptContentScrim(content::WebContents* web_contents,
@@ -362,10 +283,6 @@ class PermissionsClient {
   // Returns `true` if Chrome can request system-level permission. Returns
   // `false` otherwise.
   virtual bool CanPromptSystemPermission(ContentSettingsType type) const;
-
-  // Returns true if an actor is currently operating on a tab.
-  virtual bool IsActorOperatingOnWebContents(
-      content::WebContents* web_contents) const;
 
   virtual favicon::FaviconService* GetFaviconService(
       content::BrowserContext* browser_context);

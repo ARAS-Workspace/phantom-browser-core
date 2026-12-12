@@ -14,7 +14,6 @@
 #include "base/notreached.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_split.h"
-#include "components/google/core/common/google_util.h"
 #include "components/signin/core/browser/chrome_connected_header_helper.h"
 #include "components/signin/core/browser/dice_response_params.h"
 #include "google_apis/gaia/gaia_auth_util.h"
@@ -160,13 +159,7 @@ void AppendOrRemoveMirrorRequestHeader(
   ChromeConnectedHeaderHelper chrome_connected_helper(account_consistency);
   std::string chrome_connected_header_value;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  bool is_secondary_account_addition_disallowed =
-      (profile_mode_mask & PROFILE_MODE_ADD_ACCOUNT_DISABLED) != 0 &&
-      account_consistency == AccountConsistencyMethod::kMirror;
-#else
   bool is_secondary_account_addition_disallowed = false;
-#endif
 
   // If Gaia cookies are not allowed, the signin will fail anyway. Do not attach
   // the header, so that the signin goes through the web and the page can show a

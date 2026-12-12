@@ -16,8 +16,7 @@
 #include "build/build_config.h"
 #include "components/history/core/browser/history_service_observer.h"
 #include "components/history/core/browser/history_types.h"
-#include "components/sessions/core/serialized_navigation_entry.h"
-#include "components/translate/core/browser/translate_driver.h"
+#include "components/language_detection/core/language_detection_driver.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 
@@ -28,7 +27,7 @@ class HistoryService;
 
 class HistoryTabHelper
     : public content::WebContentsObserver,
-      public translate::TranslateDriver::LanguageDetectionObserver,
+      public language_detection::LanguageDetectionDriver::Observer,
       public history::HistoryServiceObserver,
       public content::WebContentsUserData<HistoryTabHelper> {
  public:
@@ -54,22 +53,10 @@ class HistoryTabHelper
       int nav_entry_id,
       content::NavigationHandle* navigation_handle);
 
-  // Called by password manager code when the PasswordState in this tab was
-  // updated.
-  void OnPasswordStateUpdated(
-      sessions::SerializedNavigationEntry::PasswordState password_state);
-
   // Fakes that the WebContents is a tab for testing purposes.
   void SetForceEligibleTabForTesting(bool force) {
     force_eligible_tab_for_testing_ = force;
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  // Sets App ID that that goes into visit database.
-  void SetAppId(std::optional<std::string> app_id) { app_id_ = app_id; }
-  void SetClearAppIdAfterFirstCommit();
-  std::optional<std::string> GetAppId() { return app_id_; }
-#endif
 
  private:
   explicit HistoryTabHelper(content::WebContents* web_contents);
@@ -108,9 +95,9 @@ class HistoryTabHelper
   void OnURLVisited(history::HistoryService* history_service,
                     const history::VisitedURLInfo& visited_url_info) override;
 
-  // TranslateDriver::LanguageDetectionObserver implementation.
+  // language_detection::LanguageDetectionDriver::Observer implementation.
   void OnLanguageDetermined(
-      const translate::LanguageDetectionDetails& details) override;
+      const language_detection::LanguageDetectionDetails& details) override;
 
   // Helper function to return the history service.  May return null.
   history::HistoryService* GetHistoryService();
@@ -120,8 +107,8 @@ class HistoryTabHelper
 
   // Observes LanguageDetectionObserver, which notifies us when the language of
   // the contents of the current page has been determined.
-  base::ScopedObservation<translate::TranslateDriver,
-                          translate::TranslateDriver::LanguageDetectionObserver>
+  base::ScopedObservation<language_detection::LanguageDetectionDriver,
+                          language_detection::LanguageDetectionDriver::Observer>
       translate_observation_{this};
 
   // True after navigation to a page is complete and the page is currently

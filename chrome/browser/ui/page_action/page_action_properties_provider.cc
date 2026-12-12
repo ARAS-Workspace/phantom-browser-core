@@ -27,42 +27,12 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
                 page_actions::PageActionPriorityCategory::kCoreSiteUtility,
         },
     },
-    {
-        kActionIndigo,
-        {
-            .histogram_name = "Indigo",
-            .type = PageActionIconType::kIndigo,
-            .element_identifier = kIndigoPageActionIconElementId,
-            .priority =
-                page_actions::PageActionPriorityCategory::kContextualCue,
-        },
-    },
-    {
-        kActionMultistepFilter,
-        {
-            .histogram_name = "MultistepFilter",
-            .type = PageActionIconType::kMultistepFilter,
-            .element_identifier = kMultistepFilterPageActionIconElementId,
-            .priority =
-                page_actions::PageActionPriorityCategory::kContextualCue,
-        },
-    },
 
     {
         kActionSidePanelShowLensOverlayResults,
         {
             .histogram_name = "LensOverlay",
             .type = PageActionIconType::kLensOverlay,
-            .priority =
-                page_actions::PageActionPriorityCategory::kDiscoveryNudge,
-        },
-    },
-    {
-        kActionLensOverlayHomework,
-        {
-            .histogram_name = "LensOverlayHomework",
-            .type = PageActionIconType::kLensOverlayHomework,
-            .element_identifier = kLensOverlayHomeworkPageActionIconElementId,
             .priority =
                 page_actions::PageActionPriorityCategory::kDiscoveryNudge,
         },
@@ -83,14 +53,6 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
             .element_identifier = kMemorySaverChipElementId,
             .priority =
                 page_actions::PageActionPriorityCategory::kPrivacySecurity,
-        },
-    },
-    {
-        kActionShowJsOptimizationsIcon,
-        {
-            .histogram_name = "JsOptimizations",
-            .type = PageActionIconType::kJsOptimizations,
-            .element_identifier = kJsOptimizationsIconElementId,
         },
     },
     {
@@ -120,16 +82,6 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
         },
     },
     {
-        kActionSidePanelShowReadAnything,
-        {
-            .histogram_name = "ReadingMode",
-            .type = PageActionIconType::kReadingMode,
-            .element_identifier = kReadAnythingPageActionElementId,
-            .priority =
-                page_actions::PageActionPriorityCategory::kCoreSiteUtility,
-        },
-    },
-    {
         kActionOffersAndRewardsForPage,
         {
             .histogram_name = "PaymentsOfferNotification",
@@ -143,43 +95,6 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
             .histogram_name = "ShowFileSystemAccess",
             .type = PageActionIconType::kFileSystemAccess,
             .element_identifier = kFileSystemPageActionElementId,
-        },
-    },
-    {
-        kActionInstallPwa,
-        {
-            .histogram_name = "PwaInstall",
-            .type = PageActionIconType::kPwaInstall,
-            .element_identifier = kInstallPwaElementId,
-            .priority =
-                page_actions::PageActionPriorityCategory::kCoreSiteUtility,
-        },
-    },
-    {
-        kActionCommercePriceInsights,
-        {
-            .histogram_name = "PriceInsights",
-            .type = PageActionIconType::kPriceInsights,
-            .element_identifier = kPriceInsightsChipElementId,
-            .priority = page_actions::PageActionPriorityCategory::kUnknown,
-        },
-    },
-    {
-        kActionCommerceDiscounts,
-        {
-            .histogram_name = "Discounts",
-            .type = PageActionIconType::kDiscounts,
-            .element_identifier = kDiscountsChipElementId,
-            .priority =
-                page_actions::PageActionPriorityCategory::kDiscoveryNudge,
-        },
-    },
-    {
-        kActionShowPasswordsBubbleOrPage,
-        {
-            .histogram_name = "ManagePasswords",
-            .type = PageActionIconType::kManagePasswords,
-            .element_identifier = kPasswordsOmniboxKeyIconElementId,
         },
     },
     {
@@ -291,28 +206,6 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
         },
     },
     {
-        kActionGlicContextualCueing,
-        {
-            .histogram_name = "Glic",
-            .type = PageActionIconType::kGlic,
-        },
-    },
-    {
-        kActionAnchoredContextualCue,
-        {
-            .histogram_name = "ContextualCueing",
-            .type = PageActionIconType::kAnchoredContextualCue,
-        },
-    },
-    {
-        kActionWebAuthnAmbientSignin,
-        {
-            .histogram_name = "WebAuthnAmbientSignin",
-            .type = PageActionIconType::kWebAuthnAmbientSignin,
-            .element_identifier = kWebAuthnAmbientSigninIconElementId,
-        },
-    },
-    {
         kActionAutofillPayment,
         {
             .histogram_name = "AutofillPayment",
@@ -350,21 +243,8 @@ constexpr auto kPageActionProperties = base::MakeFixedFlatMap<
 });
 // LINT.ThenChange(//components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom:PageActionId,//chrome/browser/ui/page_action/action_ids.h:kActionIds)
 
-constexpr bool CheckIgnoreFlagUsage() {
-  for (const auto& [action_id, properties] : kPageActionProperties) {
-    if (properties.exempt_from_omnibox_suppression &&
-        action_id != kActionAiMode) {
-      return false;
-    }
-  }
-  return true;
-}
-
 // AI Mode page action is designed to be displayed by itself. Other page actions
 // should avoid using this property unless there is a strong reason.
-static_assert(
-    CheckIgnoreFlagUsage(),
-    "ignore_should_hide_page_actions should only be used by kActionAiMode");
 
 }  // namespace
 

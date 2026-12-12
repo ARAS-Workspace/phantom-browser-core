@@ -96,21 +96,19 @@ class DomDistillerJsTest : public content::ContentBrowserTest {
   }
 };
 
-// Disabled on MSan, TSAN as well as Android and Linux CFI bots.
+// Disabled on MSan, TSAN as well as Linux CFI bots.
 // https://crbug.com/845180
 // https://crbug.com/1434395
 // https://crbug.com/387892105
-// Then disabled more generally on Android: https://crbug.com/979685
 // TODO(jaebaek):  HTMLImageElement::LayoutBoxWidth() returns a value that has
 // a small error from the real one (i.e., the real is 38, but it returns 37)
 // and it results in the failure of
 // EmbedExtractorTest.testImageExtractorWithAttributesCSSHeightCM (See
 // crrev.com/c/916021). We must solve this precision issue.
-#if defined(MEMORY_SANITIZER) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_FUCHSIA) || defined(THREAD_SANITIZER) ||                      \
-    ((BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) &&                        \
-     (BUILDFLAG(CFI_CAST_CHECK) || BUILDFLAG(CFI_ICALL_CHECK) ||               \
-      BUILDFLAG(CFI_ENFORCEMENT_DIAGNOSTIC) ||                                 \
+#if defined(MEMORY_SANITIZER) || defined(THREAD_SANITIZER) ||    \
+    (BUILDFLAG(IS_LINUX) &&                                      \
+     (BUILDFLAG(CFI_CAST_CHECK) || BUILDFLAG(CFI_ICALL_CHECK) || \
+      BUILDFLAG(CFI_ENFORCEMENT_DIAGNOSTIC) ||                   \
       BUILDFLAG(CFI_ENFORCEMENT_TRAP)))
 #define MAYBE_RunJsTests DISABLED_RunJsTests
 #else

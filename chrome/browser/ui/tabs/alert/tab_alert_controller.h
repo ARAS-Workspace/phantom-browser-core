@@ -18,13 +18,8 @@
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
 namespace content {
-enum class WebContentsCapabilityType;
 class WebContents;
 }  // namespace content
-
-namespace actor::ui {
-enum class TabIndicatorStatus;
-}  // namespace actor::ui
 
 namespace tabs {
 class TabInterface;
@@ -83,9 +78,6 @@ class TabAlertController : public tabs::ContentsObservingTabFeature,
   void OnDiscardContents(TabInterface* tab_interface,
                          content::WebContents* old_contents,
                          content::WebContents* new_contents) override;
-  void OnCapabilityTypesChanged(
-      content::WebContentsCapabilityType capability_type,
-      bool used) override;
   void MediaPictureInPictureChanged(bool is_picture_in_picture) override;
   void DidUpdateAudioMutingState(bool muted) override;
 
@@ -107,11 +99,6 @@ class TabAlertController : public tabs::ContentsObservingTabFeature,
  private:
   class ScopedAlertNotifier;
 
-  void OnGlicSharingStateChange(bool is_sharing);
-  void OnGlicAccessingStateChange(bool is_accessing);
-
-  void OnActorTabIndicatorStateChanged(
-      actor::ui::TabIndicatorStatus tab_indicator_state);
   void OnRecentlyAudibleStateChanged(bool was_audible);
 
   // Adds `alert` to the set of already active alerts for this tab if it isn't
@@ -144,7 +131,6 @@ class TabAlertController : public tabs::ContentsObservingTabFeature,
   // Subscriptions to be notified when an alert status has changed.
   base::CallbackListSubscription recently_audible_subscription_;
   std::vector<base::CallbackListSubscription> callback_subscriptions_;
-  base::ScopedClosureRunner actor_tab_indicator_callback_runner_;
 
   ui::ScopedUnownedUserData<TabAlertController> scoped_unowned_user_data_;
 };

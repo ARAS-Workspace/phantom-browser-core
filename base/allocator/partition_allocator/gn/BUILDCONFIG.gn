@@ -54,13 +54,12 @@ is_ios = current_os == "ios"
 is_linux = current_os == "linux"
 is_mac = current_os == "mac"
 is_win = current_os == "win" || current_os == "winuwp"
-is_cast_android = false
 is_cronet_build = false
 enable_expensive_dchecks = false
 dcheck_is_configurable = false
 can_unwind_with_frame_pointers = false
-is_posix = !is_win && !is_fuchsia
-is_apple = is_mac || is_ios
+is_posix = true
+is_apple = is_mac
 
 # TODO(crbug.com/41481467): Consider expanding the standalone configuration for
 # additional OSes.

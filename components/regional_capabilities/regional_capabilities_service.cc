@@ -23,7 +23,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/regional_capabilities/program_settings.h"
 #include "components/regional_capabilities/regional_capabilities_country_id.h"
-#include "components/regional_capabilities/regional_capabilities_internals_data_holder.h"
 #include "components/regional_capabilities/regional_capabilities_metrics.h"
 #include "components/regional_capabilities/regional_capabilities_prefs.h"
 #include "components/regional_capabilities/regional_capabilities_switches.h"
@@ -32,13 +31,6 @@
 #include "regional_capabilities_metrics.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
-
-// Must come after all headers that specialize FromJniType() / ToJniType().
-#include "components/regional_capabilities/android/jni_headers/RegionalCapabilitiesService_jni.h"
-#endif
 
 using ::country_codes::CountryId;
 using ::TemplateURLPrepopulateData::PrepopulatedEngine;
@@ -220,10 +212,6 @@ std::pair<CountryId, LoadedCountrySource> SelectCountryId(
 // the program checks.
 Program CountryIdToProgram(const CountryId& country_id) {
   static constexpr Program kCountryDerivedPrograms[] = {
-#if BUILDFLAG(IS_IOS)
-      // Only iOS can derive Taiyaki scope directly from the country.
-      Program::kTaiyaki,
-#endif
 
       Program::kWaffle,
   };
@@ -365,11 +353,7 @@ RegionalCapabilitiesService::RegionalCapabilitiesService(
   CHECK(client_);
 }
 
-RegionalCapabilitiesService::~RegionalCapabilitiesService() {
-#if BUILDFLAG(IS_ANDROID)
-  DestroyJavaObject();
-#endif
-}
+RegionalCapabilitiesService::~RegionalCapabilitiesService() {}
 
 std::vector<raw_ptr<const PrepopulatedEngine>>
 RegionalCapabilitiesService::GetRegionalPrepopulatedEngines() {
@@ -420,7 +404,7 @@ bool RegionalCapabilitiesService::IsInAnySearchEngineChoiceScreenRegion(
       .choice_screen_eligibility_config.has_value();
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // static
 bool RegionalCapabilitiesService::IsInAnySearchEngineChoiceScreenRegion(
     Client& client) {
@@ -429,7 +413,7 @@ bool RegionalCapabilitiesService::IsInAnySearchEngineChoiceScreenRegion(
   return GetSettingsForProgram(CountryIdToProgram(country_id_result.country_id))
       .choice_screen_eligibility_config.has_value();
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 RegionalCapabilitiesService::LocationCompatibility
 RegionalCapabilitiesService::IsChoiceScreenCompatibleWithCurrentLocation() {
@@ -502,33 +486,13 @@ bool RegionalCapabilitiesService::
       .selection_from_settings_counts_as_choice_screen_choice;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 std::optional<RegionalCapabilitiesService::ChoiceScreenDesign>
 RegionalCapabilitiesService::GetChoiceScreenDesign() {
   switch (GetActiveProgramSettings().program) {
     case Program::kDefault:
       return std::nullopt;
     case Program::kTaiyaki:
-#if BUILDFLAG(IS_IOS)
-      return RegionalCapabilitiesService::ChoiceScreenDesign{
-          .title_string_id = IDS_SEARCH_ENGINE_CHOICE_PAGE_TITLE,
-          .subtitle_1_string_id =
-              IDS_SEARCH_ENGINE_CHOICE_PAGE_SUBTITLE_WITH_DEFINITION1,
-          .subtitle_1_learn_more_suffix_string_id =
-              IDS_SEARCH_ENGINE_CHOICE_PAGE_SUBTITLE_INFO_LINK,
-          .subtitle_1_learn_more_a11y_string_id =
-              IDS_SEARCH_ENGINE_CHOICE_PAGE_SUBTITLE_INFO_LINK_A11Y_LABEL,
-          .subtitle_2_string_id =
-              IDS_SEARCH_ENGINE_CHOICE_PAGE_SUBTITLE_WITH_DEFINITION2,
-          .learn_more_third_paragraph_string_id =
-              base::FeatureList::IsEnabled(
-                  switches::kSearchEngineChoiceScreenSnackbar)
-                  ? IDS_SEARCH_ENGINE_CHOICE_INFO_DIALOG_BODY_THIRD_PARAGRAPH_INSTRUCTIVE
-                  : IDS_SEARCH_ENGINE_CHOICE_INFO_DIALOG_BODY_THIRD_PARAGRAPH,
-      };
-#else
       NOTREACHED();
-#endif
     case Program::kWaffle:
       return RegionalCapabilitiesService::ChoiceScreenDesign{
           .title_string_id = IDS_SEARCH_ENGINE_CHOICE_PAGE_TITLE,
@@ -543,18 +507,6 @@ RegionalCapabilitiesService::GetChoiceScreenDesign() {
   }
   NOTREACHED();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_IOS)
-bool RegionalCapabilitiesService::ShouldShowChoiceConfirmationSnackbar() {
-  if (!switches::IsSearchEngineChoiceScreenSnackbarEnabled()) {
-    return false;
-  }
-  const auto& eligibility_config = GetChoiceScreenEligibilityConfig();
-  return eligibility_config.has_value() &&
-         eligibility_config->highlight_current_default;
-}
-#endif  // BUILDFLAG(IS_IOS)
 
 const std::optional<ChoiceScreenEligibilityConfig>&
 RegionalCapabilitiesService::GetChoiceScreenEligibilityConfig() {
@@ -579,10 +531,6 @@ RegionalCapabilitiesService::GetClientForTesting() {
 
 CountryIdHolder RegionalCapabilitiesService::GetCountryId() {
   return CountryIdHolder(GetCountryIdInternal());
-}
-
-InternalsDataHolder RegionalCapabilitiesService::GetInternalsData() {
-  return InternalsDataHolder(*this);
 }
 
 const ProgramSettings& RegionalCapabilitiesService::GetActiveProgramSettings() {
@@ -650,21 +598,7 @@ void RegionalCapabilitiesService::EnsureRegionalScopeCacheInitialized() {
 
   Program program;
 
-#if BUILDFLAG(IS_ANDROID)
-  program = client_->GetDeviceProgram();
-
-  if (IsInProgramRegion(program, country_id_cache_.value())) {
-    RecordAndroidProgramResolution(AndroidProgramResolution::kSuccess);
-  } else {
-    // Interim program inconsistencies originate from asynchronous nature of
-    // their resolution. For the time being, use a reasonable default.
-    program = Program::kDefault;
-    RecordAndroidProgramResolution(
-        AndroidProgramResolution::kDefaultForOutOfProgramCountry);
-  }
-#else
   program = CountryIdToProgram(country_id_cache_.value());
-#endif  // BUILDFLAG(IS_ANDROID)
 
   program_settings_cache_ = GetSettingsForProgram(program);
 
@@ -723,10 +657,6 @@ RegionalCapabilitiesService::GetActiveProgramSettingsForTesting() {
   return GetActiveProgramSettings();
 }
 
-CountryId RegionalCapabilitiesService::GetPersistedCountryId() const {
-  return GetPersistedCountryIdAndSource(profile_prefs_.get()).first;
-}
-
 void RegionalCapabilitiesService::TrySetPersistedCountryId(
     CountryId country_id) {
   if (!country_id.IsValid()) {
@@ -747,36 +677,9 @@ void RegionalCapabilitiesService::TrySetPersistedCountryId(
   }
 }
 
-#if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
-RegionalCapabilitiesService::GetJavaObject() {
-  if (!java_ref_) {
-    java_ref_.Reset(Java_RegionalCapabilitiesService_Constructor(
-        jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
-  }
-  return base::android::ScopedJavaLocalRef<jobject>(java_ref_);
-}
-
-void RegionalCapabilitiesService::DestroyJavaObject() {
-  if (java_ref_) {
-    Java_RegionalCapabilitiesService_destroy(jni_zero::AttachCurrentThread(),
-                                             java_ref_);
-    java_ref_.Reset();
-  }
-}
-
-bool RegionalCapabilitiesService::IsInEeaCountry(JNIEnv* env) {
-  return IsInEeaCountry();
-}
-#endif
-
 Program CountryIdToProgramForTesting(
     const country_codes::CountryId& country_id) {
   return CountryIdToProgram(country_id);
 }
 
 }  // namespace regional_capabilities
-
-#if BUILDFLAG(IS_ANDROID)
-DEFINE_JNI(RegionalCapabilitiesService)
-#endif

@@ -29,7 +29,6 @@
 #include "chrome/browser/background/extensions/background_application_list_model.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/extensions/extension_service.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/lifetime/termination_notification.h"
@@ -73,11 +72,6 @@
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/gfx/image/image_family.h"
 #include "ui/gfx/image/image_skia.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/startup/startup_launch_manager.h"
-#include "chrome/browser/win/app_icon.h"
-#endif
 
 using base::UserMetricsAction;
 using extensions::Extension;
@@ -396,9 +390,6 @@ bool BackgroundModeManager::UnregisterProfile(Profile* profile) {
   background_mode_data_.erase(it);
   // If there are no background mode profiles any longer, then turn off
   // background mode.
-#if BUILDFLAG(IS_WIN)
-  startup_launch_client_.SetLaunchOnStartup(ShouldLaunchOnStartup());
-#endif
   if (!ShouldBeInBackgroundMode()) {
     EndBackgroundMode();
   }
@@ -411,19 +402,12 @@ bool BackgroundModeManager::UnregisterProfile(Profile* profile) {
 void BackgroundModeManager::LaunchBackgroundApplication(
     Profile* profile,
     const Extension* extension) {
-#if !BUILDFLAG(IS_CHROMEOS)
   web_app::LaunchExtensionOrWebApp(
       profile,
       CreateAppLaunchParamsUserContainer(
           profile, extension, WindowOpenDisposition::NEW_FOREGROUND_TAB,
           apps::LaunchSource::kFromBackgroundMode),
       base::DoNothing());
-#else
-  // background mode is not used in Chrome OS platform.
-  // TODO(crbug.com/40212901): Remove the background mode manager from Chrome OS
-  // build.
-  NOTIMPLEMENTED();
-#endif
 }
 
 // static
@@ -477,9 +461,6 @@ void BackgroundModeManager::OnExtensionsReady(Profile* profile) {
 }
 
 void BackgroundModeManager::OnBackgroundModeEnabledPrefChanged() {
-#if BUILDFLAG(IS_WIN)
-  startup_launch_client_.SetLaunchOnStartup(ShouldLaunchOnStartup());
-#endif
   if (IsBackgroundModePrefEnabled()) {
     EnableBackgroundMode();
   } else {
@@ -708,9 +689,6 @@ void BackgroundModeManager::EnableBackgroundMode() {
   if (!in_background_mode_ && ShouldBeInBackgroundMode()) {
     StartBackgroundMode();
 
-#if BUILDFLAG(IS_WIN)
-    startup_launch_client_.SetLaunchOnStartup(ShouldLaunchOnStartup());
-#endif
   }
 }
 
@@ -769,9 +747,6 @@ void BackgroundModeManager::OnClientsChanged(
         HasPersistentBackgroundClientForProfile(profile));
   }
 
-#if BUILDFLAG(IS_WIN)
-  startup_launch_client_.SetLaunchOnStartup(ShouldLaunchOnStartup());
-#endif
   if (!ShouldBeInBackgroundMode()) {
     // We've uninstalled our last background client, make sure we exit
     // background mode and no longer launch on startup.
@@ -853,25 +828,7 @@ namespace {
 // Gets the image for the status tray icon, at the correct size for the current
 // platform and display settings.
 gfx::ImageSkia GetStatusTrayIcon() {
-#if BUILDFLAG(IS_WIN)
-  // On Windows, use GetSmallAppIconSize to get the correct image size. The
-  // user's "text size" setting in Windows determines how large the system tray
-  // icon should be.
-  gfx::Size size = GetSmallAppIconSize();
-
-  // This loads all of the icon images, which is a bit wasteful because we're
-  // going to pick one and throw the rest away, but that is the price of using
-  // the ImageFamily abstraction. Note: We could just use the LoadImage function
-  // from the Windows API, but that does a *terrible* job scaling images.
-  // Therefore, we fetch the images and do our own high-quality scaling.
-  std::unique_ptr<gfx::ImageFamily> family = GetAppIconImageFamily();
-  DCHECK(family);
-  if (!family) {
-    return gfx::ImageSkia();
-  }
-
-  return family->CreateExact(size).AsImageSkia();
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   return *ui::ResourceBundle::GetSharedInstance().GetImageSkiaNamed(
       IDR_PRODUCT_LOGO_128);
 #elif BUILDFLAG(IS_MAC)
@@ -890,7 +847,7 @@ void BackgroundModeManager::CreateStatusTrayIcon() {
 
   // Since there are multiple profiles which share the status tray, we now
   // use the browser process to keep track of it.
-#if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_MAC)
   if (!status_tray_) {
     status_tray_ = g_browser_process->status_tray();
   }
@@ -976,18 +933,11 @@ void BackgroundModeManager::UpdateStatusTrayIconContextMenu() {
   }
 
   menu->AddSeparator(ui::NORMAL_SEPARATOR);
-  bool use_background_setting = glic::GlicEnabling::IsEnabledByGlobalCriteria();
-  if (use_background_setting) {
-    menu->AddCheckItemWithStringId(
-        IDC_STATUS_TRAY_KEEP_CHROME_RUNNING_IN_BACKGROUND_SETTING,
-        IDS_STATUS_TRAY_KEEP_CHROME_RUNNING_IN_BACKGROUND_SETTING);
-  } else {
-    menu->AddCheckItemWithStringId(
-        IDC_STATUS_TRAY_KEEP_CHROME_RUNNING_IN_BACKGROUND,
-        IDS_STATUS_TRAY_KEEP_CHROME_RUNNING_IN_BACKGROUND);
-    menu->SetCommandIdChecked(IDC_STATUS_TRAY_KEEP_CHROME_RUNNING_IN_BACKGROUND,
-                              true);
-  }
+  menu->AddCheckItemWithStringId(
+      IDC_STATUS_TRAY_KEEP_CHROME_RUNNING_IN_BACKGROUND,
+      IDS_STATUS_TRAY_KEEP_CHROME_RUNNING_IN_BACKGROUND);
+  menu->SetCommandIdChecked(IDC_STATUS_TRAY_KEEP_CHROME_RUNNING_IN_BACKGROUND,
+                            true);
 
   PrefService* service = g_browser_process->local_state();
   DCHECK(service);

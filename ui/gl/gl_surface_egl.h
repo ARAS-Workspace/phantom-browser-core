@@ -8,10 +8,6 @@
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-#endif
-
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 
@@ -29,10 +25,6 @@
 #include "ui/gl/gl_export.h"
 #include "ui/gl/gl_surface.h"
 #include "ui/gl/gl_surface_overlay.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "ui/gl/android/scoped_a_native_window.h"
-#endif
 
 namespace gl {
 
@@ -67,16 +59,9 @@ class GL_EXPORT GLSurfaceEGL : public GLSurface {
 class GL_EXPORT NativeViewGLSurfaceEGL : public GLSurfaceEGL,
                                          public EGLTimestampClient {
  public:
-#if BUILDFLAG(IS_ANDROID)
-  NativeViewGLSurfaceEGL(GLDisplayEGL* display,
-                         ScopedANativeWindow scoped_window,
-                         std::unique_ptr<gfx::VSyncProvider> vsync_provider,
-                         bool video_encoder_input = false);
-#else
   NativeViewGLSurfaceEGL(GLDisplayEGL* display,
                          EGLNativeWindowType window,
                          std::unique_ptr<gfx::VSyncProvider> vsync_provider);
-#endif
 
   NativeViewGLSurfaceEGL(const NativeViewGLSurfaceEGL&) = delete;
   NativeViewGLSurfaceEGL& operator=(const NativeViewGLSurfaceEGL&) = delete;
@@ -118,21 +103,12 @@ class GL_EXPORT NativeViewGLSurfaceEGL : public GLSurfaceEGL,
                                         uint32_t* presentation_flags,
                                         int frame_id) override;
 
-#if BUILDFLAG(IS_ANDROID)
-  EGLConfig GetConfig() override;
-  void SetPresentationTimestamp(base::TimeTicks presentation_time);
-#endif
-
   // Takes care of the platform dependant bits, of any, for creating the window.
   virtual bool InitializeNativeWindow();
 
  protected:
   ~NativeViewGLSurfaceEGL() override;
 
-#if BUILDFLAG(IS_ANDROID)
-  ScopedANativeWindow scoped_window_;
-  bool video_encoder_input_ = false;
-#endif
   EGLNativeWindowType window_ = 0;
   gfx::Size size_ = gfx::Size(1, 1);
   bool enable_fixed_size_angle_ = true;

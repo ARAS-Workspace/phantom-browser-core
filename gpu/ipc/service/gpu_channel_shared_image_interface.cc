@@ -17,12 +17,6 @@
 #include "gpu/ipc/service/gpu_channel.h"
 #include "gpu/ipc/service/gpu_channel_manager.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "gpu/command_buffer/service/ref_counted_lock.h"
-#include "gpu/command_buffer/service/shared_image/android_video_image_backing.h"
-#include "gpu/command_buffer/service/stream_texture_shared_image_interface.h"
-#endif
-
 namespace gpu {
 
 namespace {
@@ -54,96 +48,6 @@ GpuChannelSharedImageInterface::~GpuChannelSharedImageInterface() {
 }
 
 // Public functions specific to GpuChannelSharedImageInterface:
-#if BUILDFLAG(IS_ANDROID)
-scoped_refptr<ClientSharedImage>
-GpuChannelSharedImageInterface::CreateSharedImageForAndroidVideo(
-    const gfx::Size& size,
-    const gfx::ColorSpace& color_space,
-    scoped_refptr<StreamTextureSharedImageInterface> image,
-    scoped_refptr<RefCountedLock> drdc_lock) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(gpu_sequence_checker_);
-
-  if (!shared_image_stub_) {
-    return nullptr;
-  }
-
-  auto mailbox = Mailbox::Generate();
-
-  scoped_refptr<SharedContextState> shared_context =
-      shared_image_stub_->shared_context_state();
-
-  if (shared_context->context_lost()) {
-    return nullptr;
-  }
-
-  auto shared_image_backing = AndroidVideoImageBacking::Create(
-      mailbox, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-      /*debug_label=*/"SIForAndroidVideo", std::move(image),
-      std::move(shared_context), std::move(drdc_lock));
-  SharedImageMetadata metadata{shared_image_backing->format(),
-                               shared_image_backing->size(),
-                               shared_image_backing->color_space(),
-                               shared_image_backing->surface_origin(),
-                               shared_image_backing->alpha_type(),
-                               shared_image_backing->usage()};
-
-  // Register it with shared image mailbox. This keeps |shared_image_backing|
-  // around until its destruction cb is called.
-  DCHECK(shared_image_stub_->channel()
-             ->gpu_channel_manager()
-             ->shared_image_manager());
-  shared_image_stub_->factory()->RegisterBacking(
-      std::move(shared_image_backing));
-
-  SharedImageInfo info(metadata, /*debug_label=*/"SIForAndroidVideo");
-  return base::WrapRefCounted<ClientSharedImage>(new ClientSharedImage(
-      mailbox, info, GenVerifiedSyncToken(), holder_, GL_TEXTURE_EXTERNAL_OES));
-}
-#endif
-
-#if BUILDFLAG(IS_WIN)
-scoped_refptr<ClientSharedImage>
-GpuChannelSharedImageInterface::CreateSharedImageForD3D11Video(
-    const SharedImageInfo& si_info,
-    Microsoft::WRL::ComPtr<ID3D11Texture2D> texture,
-    scoped_refptr<gpu::DXGISharedHandleState> dxgi_shared_handle_state,
-    size_t array_slice,
-    const bool is_thread_safe) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(gpu_sequence_checker_);
-
-  if (!shared_image_stub_) {
-    return nullptr;
-  }
-
-  auto mailbox = Mailbox::Generate();
-  auto caps = shared_image_stub_->shared_context_state()->GetGLFormatCaps();
-  // The target must be GL_TEXTURE_EXTERNAL_OES as the texture is not created
-  // with D3D11_BIND_RENDER_TARGET bind flag and so it cannot be bound to the
-  // framebuffer. To prevent Skia trying to bind it for read pixels, we need
-  // it to be GL_TEXTURE_EXTERNAL_OES.
-  std::unique_ptr<gpu::SharedImageBacking> backing =
-      gpu::D3DImageBacking::Create(
-          mailbox, si_info, texture, std::move(dxgi_shared_handle_state), caps,
-          GL_TEXTURE_EXTERNAL_OES, array_slice,
-          /*use_update_subresource1=*/false,
-          /*want_dcomp_texture=*/false, is_thread_safe);
-  if (!backing) {
-    return nullptr;
-  }
-
-  // Need to clear the backing since the D3D11 Video Decoder will initialize
-  // the textures.
-  backing->SetCleared();
-  DCHECK(shared_image_stub_->channel()
-             ->gpu_channel_manager()
-             ->shared_image_manager());
-  shared_image_stub_->factory()->RegisterBacking(std::move(backing));
-
-  return base::WrapRefCounted<ClientSharedImage>(
-      new ClientSharedImage(mailbox, si_info, GenVerifiedSyncToken(), holder_,
-                            GL_TEXTURE_EXTERNAL_OES));
-}
-#endif
 
 SharedImageFactory*
 GpuChannelSharedImageInterface::GetSharedImageFactoryOnGpuThread() {

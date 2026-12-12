@@ -30,7 +30,6 @@
 #include "chrome/browser/net/profile_network_context_service_factory.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
@@ -137,7 +136,6 @@ enum class NetworkServiceState {
 
 enum class NetworkContextType {
   kSystem,
-  kSafeBrowsing,
   kProfile,
   kIncognitoProfile,
   kOnDiskApp,
@@ -148,7 +146,6 @@ enum class NetworkContextType {
 // This list should be kept in sync with the NetworkContextType enum.
 const NetworkContextType kNetworkContextTypes[] = {
     NetworkContextType::kSystem,
-    NetworkContextType::kSafeBrowsing,
     NetworkContextType::kProfile,
     NetworkContextType::kIncognitoProfile,
     NetworkContextType::kOnDiskApp,
@@ -279,14 +276,6 @@ class NetworkContextConfigurationBrowserTest
       incognito_ = CreateIncognitoBrowser();
     SimulateNetworkServiceCrashIfNecessary();
 
-#if BUILDFLAG(IS_CHROMEOS)
-    // On ChromeOS the connection type comes from a fake Shill service, which
-    // is configured with a fake ethernet connection asynchronously. Wait for
-    // the connection type to be available to avoid getting notified of the
-    // connection change halfway through the test.
-    ConnectionTypeWaiter().Wait(
-        net::NetworkChangeNotifier::ConnectionType::CONNECTION_ETHERNET);
-#endif
   }
 
   // Returns true if the NetworkContext being tested is associated with an
@@ -333,7 +322,6 @@ class NetworkContextConfigurationBrowserTest
 
     switch (network_context_type) {
       case NetworkContextType::kSystem:
-      case NetworkContextType::kSafeBrowsing:
         NOTREACHED() << "Network context has no storage partition";
       case NetworkContextType::kProfile:
         return browser()->GetProfile()->GetDefaultStoragePartition();
@@ -370,10 +358,6 @@ class NetworkContextConfigurationBrowserTest
       case NetworkContextType::kSystem:
         return g_browser_process->system_network_context_manager()
             ->GetURLLoaderFactory();
-      case NetworkContextType::kSafeBrowsing:
-        return g_browser_process->safe_browsing_service()
-            ->GetURLLoaderFactory(browser()->GetProfile())
-            .get();
       case NetworkContextType::kProfile:
       case NetworkContextType::kIncognitoProfile:
       case NetworkContextType::kOnDiskApp:
@@ -396,9 +380,6 @@ class NetworkContextConfigurationBrowserTest
       case NetworkContextType::kSystem:
         return g_browser_process->system_network_context_manager()
             ->GetContext();
-      case NetworkContextType::kSafeBrowsing:
-        return g_browser_process->safe_browsing_service()->GetNetworkContext(
-            browser()->GetProfile());
       case NetworkContextType::kProfile:
       case NetworkContextType::kIncognitoProfile:
       case NetworkContextType::kOnDiskApp:
@@ -413,7 +394,6 @@ class NetworkContextConfigurationBrowserTest
   StorageType GetHttpCacheType() const {
     switch (GetParam().network_context_type) {
       case NetworkContextType::kSystem:
-      case NetworkContextType::kSafeBrowsing:
         return StorageType::kNone;
       case NetworkContextType::kProfile:
       case NetworkContextType::kOnDiskApp:
@@ -433,7 +413,6 @@ class NetworkContextConfigurationBrowserTest
       case NetworkContextType::kInMemoryApp:
       case NetworkContextType::kOnDiskAppWithIncognitoProfile:
         return StorageType::kMemory;
-      case NetworkContextType::kSafeBrowsing:
       case NetworkContextType::kProfile:
       case NetworkContextType::kOnDiskApp:
         return StorageType::kDisk;
@@ -447,7 +426,6 @@ class NetworkContextConfigurationBrowserTest
     switch (GetParam().network_context_type) {
       case NetworkContextType::kSystem:
         return g_browser_process->local_state();
-      case NetworkContextType::kSafeBrowsing:
       case NetworkContextType::kProfile:
       case NetworkContextType::kInMemoryApp:
       case NetworkContextType::kOnDiskApp:
@@ -475,7 +453,6 @@ class NetworkContextConfigurationBrowserTest
     // requests are sent on a separate pipe from ProxyConfigs.
     switch (GetParam().network_context_type) {
       case NetworkContextType::kSystem:
-      case NetworkContextType::kSafeBrowsing:
         g_browser_process->system_network_context_manager()
             ->FlushProxyConfigMonitorForTesting();
         break;
@@ -617,10 +594,6 @@ class NetworkContextConfigurationBrowserTest
         g_browser_process->system_network_context_manager()
             ->FlushNetworkInterfaceForTesting();
         break;
-      case NetworkContextType::kSafeBrowsing:
-        g_browser_process->safe_browsing_service()
-            ->FlushNetworkInterfaceForTesting(GetProfile());
-        break;
       case NetworkContextType::kProfile:
       case NetworkContextType::kIncognitoProfile:
       case NetworkContextType::kInMemoryApp:
@@ -634,7 +607,6 @@ class NetworkContextConfigurationBrowserTest
   Profile* GetProfile() {
     switch (GetParam().network_context_type) {
       case NetworkContextType::kSystem:
-      case NetworkContextType::kSafeBrowsing:
       case NetworkContextType::kProfile:
       case NetworkContextType::kInMemoryApp:
       case NetworkContextType::kOnDiskApp:
@@ -748,19 +720,17 @@ class NetworkContextConfigurationBrowserTest
 };
 
 IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
-                       SecureCookiesAllowedForChromeScheme) {
+                       SecureCookiesBlockedForChromeScheme) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
-  // The system and SafeBrowsing network contexts don't support cookie options,
+  // The system network context does not support cookie options,
   // including the special scheme-based rules.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
+  bool system = GetParam().network_context_type == NetworkContextType::kSystem;
   if (system)
     return;
 
-  // Cookies are only allowed for chrome:// schemes requesting a secure origin,
-  // so create an HTTPS server.
+  // chrome:// pages have no cookie exception for secure origins, so a cookie
+  // of an HTTPS server is not sent.
   net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
   net::test_server::RegisterDefaultHandlers(&https_server);
   ASSERT_TRUE(https_server.Start());
@@ -771,7 +741,7 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
             content_settings::CookieControlsMode::kBlockThirdParty));
   }
   SetCookie(CookieType::kFirstParty, CookiePersistenceType::kPersistent,
-            embedded_test_server());
+            &https_server);
 
   std::unique_ptr<network::ResourceRequest> request =
       std::make_unique<network::ResourceRequest>();
@@ -792,12 +762,15 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
 
   EXPECT_EQ(200, simple_loader->ResponseInfo()->headers->response_code());
   ASSERT_TRUE(simple_loader_helper.response_body());
-  EXPECT_EQ("cookie", *simple_loader_helper.response_body());
+  EXPECT_EQ("None", *simple_loader_helper.response_body());
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 std::unique_ptr<net::test_server::HttpResponse> EchoCookieHeader(
     const net::test_server::HttpRequest& request) {
+  if (request.relative_url != "/echocookieheader") {
+    return nullptr;
+  }
   auto response = std::make_unique<net::test_server::BasicHttpResponse>();
   auto it = request.headers.find("Cookie");
   if (it != request.headers.end())
@@ -830,7 +803,7 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
       prefs::kCookieControlsMode,
       static_cast<int>(content_settings::CookieControlsMode::kBlockThirdParty));
   SetCookie(CookieType::kFirstParty, CookiePersistenceType::kPersistent,
-            embedded_test_server());
+            &test_server);
 
   extensions::TestExtensionDir extension_dir;
   extension_dir.WriteManifest(R"({
@@ -1317,7 +1290,7 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
 }
 
 // Disabled due to flakiness. See crbug.com/40755205.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_UserAgentAndLanguagePrefs DISABLED_UserAgentAndLanguagePrefs
 #else
 #define MAYBE_UserAgentAndLanguagePrefs UserAgentAndLanguagePrefs
@@ -1326,12 +1299,11 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
                        MAYBE_UserAgentAndLanguagePrefs) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
-  // The system and SafeBrowsing network contexts aren't associated with any
-  // profile, so changing the language settings for the profile's main network
-  // context won't affect what they send.
+  // The system network context is not associated with any profile, so
+  // changing the language settings for the profile's main network context
+  // will not affect what it sends.
   bool system =
-      (GetParam().network_context_type == NetworkContextType::kSystem ||
-       GetParam().network_context_type == NetworkContextType::kSafeBrowsing);
+      (GetParam().network_context_type == NetworkContextType::kSystem);
   // echoheader returns "None" when the header isn't there in the first place.
   const char kNoAcceptLanguage[] = "None";
 
@@ -1403,12 +1375,7 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
   request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   ASSERT_TRUE(FetchHeaderEcho("referer", &referrer, std::move(request)));
 
-  // SafeBrowsing never sends the referrer since it doesn't need to.
-  if (GetParam().network_context_type == NetworkContextType::kSafeBrowsing) {
-    EXPECT_EQ("None", referrer);
-  } else {
-    EXPECT_EQ(kReferrer.spec(), referrer);
-  }
+  EXPECT_EQ(kReferrer.spec(), referrer);
 
   // Disable referrers, and flush the NetworkContext mojo interface it's set on,
   // to avoid any races with the URLLoaderFactory pipe.
@@ -1473,15 +1440,8 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
   simple_loader->DownloadToStringOfUnboundedSizeUntilCrashAndDie(
       loader_factory(), simple_loader_helper.GetCallback());
   simple_loader_helper.WaitForCallback();
-  if (GetParam().network_context_type == NetworkContextType::kSafeBrowsing) {
-    // Safebrowsing ignores referrers so the requests succeed.
-    EXPECT_EQ(net::OK, simple_loader->NetError());
-    ASSERT_TRUE(simple_loader_helper.response_body());
-    EXPECT_EQ("None", *simple_loader_helper.response_body());
-  } else {
-    // In all other cases, the invalid referrer causes the request to fail.
-    EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, simple_loader->NetError());
-  }
+  // The invalid referrer causes the request to fail.
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, simple_loader->NetError());
 }
 
 // Makes sure cookies are enabled by default, and saved to disk / not saved to
@@ -1525,7 +1485,7 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
 }
 
 // Disabled due to flakiness. See https://crbug.com/40718681.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_PRE_ThirdPartyCookiesBlocked DISABLED_PRE_ThirdPartyCookiesBlocked
 #define MAYBE_ThirdPartyCookiesBlocked DISABLED_ThirdPartyCookiesBlocked
 #else
@@ -1536,11 +1496,9 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
                        MAYBE_PRE_ThirdPartyCookiesBlocked) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
-  // The system and SafeBrowsing network contexts don't support the third party
-  // cookie blocking options, since they have no notion of third parties.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
+  // The system network context does not support the third party cookie
+  // blocking options, since it has no notion of third parties.
+  bool system = GetParam().network_context_type == NetworkContextType::kSystem;
   if (system)
     return;
 
@@ -1558,11 +1516,9 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
                        MAYBE_ThirdPartyCookiesBlocked) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
-  // The system and SafeBrowsing network contexts don't support the third party
-  // cookie blocking options, since they have no notion of third parties.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
+  // The system network context does not support the third party cookie
+  // blocking options, since it has no notion of third parties.
+  bool system = GetParam().network_context_type == NetworkContextType::kSystem;
   if (system)
     return;
 
@@ -1589,11 +1545,9 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
                        PRE_CookieSettings) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
-  // The system and SafeBrowsing network contexts don't respect cookie blocking
-  // options, which are per-profile.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
+  // The system network context does not respect cookie blocking options,
+  // which are per-profile.
+  bool system = GetParam().network_context_type == NetworkContextType::kSystem;
   if (system)
     return;
 
@@ -1609,11 +1563,9 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
 IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest, CookieSettings) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
-  // The system and SafeBrowsing network contexts don't respect cookie blocking
-  // options, which are per-profile.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
+  // The system network context does not respect cookie blocking options,
+  // which are per-profile.
+  bool system = GetParam().network_context_type == NetworkContextType::kSystem;
   if (system)
     return;
 
@@ -1779,8 +1731,6 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationHttpPacBrowserTest, HttpPac) {
   TestProxyConfigured(/*expect_success=*/true);
 }
 
-// TODO(crbug.com/494643383): Fails on some desktop Android bots.
-#if !BUILDFLAG(IS_ANDROID)
 // Make sure the system URLRequestContext can handle fetching PAC scripts from
 // file URLs.
 class NetworkContextConfigurationFilePacBrowserTest
@@ -1818,7 +1768,6 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationFilePacBrowserTest, FilePac) {
     return;
   TestProxyConfigured(false);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Make sure the system URLRequestContext can handle fetching PAC scripts from
 // data URLs.
@@ -2216,7 +2165,6 @@ class NetworkContextConfigurationReportingAndNelBrowserTest
   bool AreReportingAndNelEnabled() const {
     switch (GetParam().network_context_type) {
       case NetworkContextType::kSystem:
-      case NetworkContextType::kSafeBrowsing:
         return false;
       case NetworkContextType::kProfile:
       case NetworkContextType::kIncognitoProfile:
@@ -2230,7 +2178,6 @@ class NetworkContextConfigurationReportingAndNelBrowserTest
   bool ExpectPersistenceEnabled() const {
     switch (GetParam().network_context_type) {
       case NetworkContextType::kSystem:
-      case NetworkContextType::kSafeBrowsing:
       case NetworkContextType::kIncognitoProfile:
       case NetworkContextType::kInMemoryApp:
       case NetworkContextType::kOnDiskAppWithIncognitoProfile:
@@ -2364,10 +2311,6 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationReportingAndNelBrowserTest,
       ::testing::Values(TEST_CASES(NetworkContextType::kSystem)));       \
                                                                          \
   INSTANTIATE_TEST_SUITE_P(                                              \
-      SafeBrowsingNetworkContext, TestFixture,                           \
-      ::testing::Values(TEST_CASES(NetworkContextType::kSafeBrowsing))); \
-                                                                         \
-  INSTANTIATE_TEST_SUITE_P(                                              \
       ProfileMainNetworkContext, TestFixture,                            \
       ::testing::Values(TEST_CASES(NetworkContextType::kProfile)));      \
                                                                          \
@@ -2382,10 +2325,8 @@ INSTANTIATE_TEST_CASES_FOR_TEST_FIXTURE(
     NetworkContextConfigurationProxyOnStartBrowserTest);
 INSTANTIATE_TEST_CASES_FOR_TEST_FIXTURE(
     NetworkContextConfigurationHttpPacBrowserTest);
-#if !BUILDFLAG(IS_ANDROID)
 INSTANTIATE_TEST_CASES_FOR_TEST_FIXTURE(
     NetworkContextConfigurationFilePacBrowserTest);
-#endif
 INSTANTIATE_TEST_CASES_FOR_TEST_FIXTURE(
     NetworkContextConfigurationDataPacBrowserTest);
 INSTANTIATE_TEST_CASES_FOR_TEST_FIXTURE(

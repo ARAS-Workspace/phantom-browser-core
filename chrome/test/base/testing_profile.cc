@@ -48,12 +48,10 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_observer.h"
 #include "chrome/browser/profiles/storage_partition_descriptor.h"
-#include "chrome/browser/reading_list/reading_list_model_factory.h"
 #include "chrome/browser/search_engines/template_url_fetcher_factory.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ssl/stateful_ssl_host_state_delegate_factory.h"
-#include "chrome/browser/supervised_user/family_link_settings_service_factory.h"
 #include "chrome/browser/transition_manager/full_browser_transition_manager.h"
 #include "chrome/browser/ui/zoom/chrome_zoom_level_prefs.h"
 #include "chrome/common/buildflags.h"
@@ -75,10 +73,6 @@
 #include "components/leveldb_proto/public/proto_database_provider.h"
 #include "components/omnibox/browser/autocomplete_classifier.h"
 #include "components/omnibox/browser/in_memory_url_index.h"
-#include "components/policy/core/common/cloud/cloud_external_data_manager.h"
-#include "components/policy/core/common/cloud/mock_user_cloud_policy_store.h"
-#include "components/policy/core/common/cloud/profile_cloud_policy_manager.h"
-#include "components/policy/core/common/cloud/user_cloud_policy_manager.h"
 #include "components/policy/core/common/configuration_policy_provider.h"
 #include "components/policy/core/common/policy_service.h"
 #include "components/policy/core/common/policy_service_impl.h"
@@ -89,10 +83,6 @@
 #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
-#include "components/supervised_user/core/browser/family_link_settings_service.h"
-#include "components/supervised_user/core/browser/supervised_user_test_environment.h"
-#include "components/supervised_user/core/common/pref_names.h"
-#include "components/supervised_user/core/common/supervised_user_constants.h"
 #include "components/sync/base/features.h"
 #include "components/sync/test/fake_sync_change_processor.h"
 #include "components/sync_preferences/pref_service_syncable.h"
@@ -136,19 +126,6 @@
 #include "components/guest_view/browser/guest_view_manager.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/arc/session/arc_service_launcher.h"
-#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "chrome/browser/ash/net/delay_network_call.h"
-#include "chrome/browser/ash/policy/core/user_cloud_policy_manager_ash.h"
-#include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
-#include "chrome/browser/ash/system_web_apps/system_web_app_manager_factory.h"
-#include "chrome/browser/ash/system_web_apps/test_support/test_system_web_app_manager.h"
-#include "chromeos/ash/components/account_manager/account_manager_factory.h"
-#include "chromeos/ash/components/settings/cros_settings.h"
-#include "components/account_manager_core/chromeos/account_manager.h"
-#endif
-
 namespace {
 using base::Time;
 using content::BrowserThread;
@@ -190,13 +167,7 @@ TestingProfile::TestingFactories::~TestingFactories() = default;
 const char TestingProfile::kDefaultProfileUserName[] = "testing_profile@test";
 
 // static
-#if BUILDFLAG(IS_CHROMEOS)
-// Must be kept in sync with
-// `ChromeBrowserMainPartsAsh::PreEarlyInitialization`.
-const char TestingProfile::kTestUserProfileDir[] = "test-user";
-#else
 const char TestingProfile::kTestUserProfileDir[] = "Default";
-#endif
 
 TestingProfile::TestingProfile() : TestingProfile(base::FilePath()) {}
 
@@ -219,8 +190,6 @@ TestingProfile::TestingProfile(const base::FilePath& path,
                      /*guest_session=*/false,
                      /*allows_browser_windows=*/true,
                      /*is_new_profile=*/false,
-                     /*is_supervised_profile=*/false,
-                     /*policy_manager=*/{},
                      /*policy_service=*/nullptr,
                      /*testing_factories=*/{},
                      /*profile_name=*/kDefaultProfileUserName,
@@ -241,24 +210,12 @@ TestingProfile::TestingProfile(
     bool guest_session,
     bool allows_browser_windows,
     bool is_new_profile,
-    bool is_supervised_profile,
-#if BUILDFLAG(IS_CHROMEOS)
-    std::unique_ptr<policy::UserCloudPolicyManagerAsh> policy_manager,
-#else
-    std::variant<std::unique_ptr<policy::UserCloudPolicyManager>,
-                 std::unique_ptr<policy::ProfileCloudPolicyManager>>
-        policy_manager,
-#endif  // BUILDFLAG(IS_CHROMEOS)
     std::unique_ptr<policy::PolicyService> policy_service,
     TestingFactories testing_factories,
     const std::string& profile_name,
     std::optional<bool> override_policy_connector_is_managed,
     const OTRProfileID* otr_profile_id,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory
-#if BUILDFLAG(IS_WIN)
-    ,
-    bool profile_load_tracker_enabled
-#endif
     )
     : Profile(otr_profile_id),
       prefs_(std::move(prefs)),
@@ -275,32 +232,8 @@ TestingProfile::TestingProfile(
           override_policy_connector_is_managed),
       policy_service_(std::move(policy_service)),
       url_loader_factory_(url_loader_factory)
-#if BUILDFLAG(IS_WIN)
-      ,
-      profile_load_tracker_enabled_(profile_load_tracker_enabled)
-#endif
 {
   set_allows_browser_windows_for_testing(allows_browser_windows);
-#if BUILDFLAG(IS_CHROMEOS)
-  user_cloud_policy_manager_ = std::move(policy_manager);
-#else
-  if (std::holds_alternative<std::unique_ptr<policy::UserCloudPolicyManager>>(
-          policy_manager)) {
-    user_cloud_policy_manager_ =
-        std::move(std::get<std::unique_ptr<policy::UserCloudPolicyManager>>(
-            policy_manager));
-  } else {
-    profile_cloud_policy_manager_ =
-        std::move(std::get<std::unique_ptr<policy::ProfileCloudPolicyManager>>(
-            policy_manager));
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!user_manager::UserManager::IsInitialized()) {
-    scoped_user_manager_ = std::make_unique<user_manager::ScopedUserManager>(
-        std::make_unique<ash::FakeChromeUserManager>());
-  }
-#endif
 
   if (parent)
     parent->SetOffTheRecordProfile(std::unique_ptr<Profile>(this));
@@ -323,7 +256,7 @@ TestingProfile::TestingProfile(
         f.service_factory_and_testing_factory);
   }
 
-  Init(is_supervised_profile, create_mode);
+  Init(create_mode);
 
   switch (create_mode) {
     case CreateMode::kSynchronous:
@@ -338,7 +271,7 @@ TestingProfile::TestingProfile(
   }
 }
 
-void TestingProfile::Init(bool is_supervised_profile, CreateMode create_mode) {
+void TestingProfile::Init(CreateMode create_mode) {
   if (!g_browser_process) {
     // This is intentionally not a CHECK because that would exonerate any
     // EXPECT_CHECK_DEATH()s for the wrong reason by printing "Check failed" to
@@ -356,13 +289,6 @@ void TestingProfile::Init(bool is_supervised_profile, CreateMode create_mode) {
 
   InitializeProfileType();
 
-#if BUILDFLAG(IS_WIN)
-  if (profile_load_tracker_enabled_ &&
-      base::FeatureList::IsEnabled(features::kProfileLoadTracker)) {
-    profile_load_tracker_ = std::make_unique<ProfileLoadTracker>(*this);
-  }
-#endif
-
   if (delegate_) {
     delegate_->OnProfileCreationStarted(this, create_mode);
   }
@@ -374,20 +300,10 @@ void TestingProfile::Init(bool is_supervised_profile, CreateMode create_mode) {
     key_ = std::make_unique<TestingProfileKey>(this, profile_path_);
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  signin::SetUpFakeAccountManagerFacade();
-#endif
-
   // Normally this would happen during browser startup, but for tests
   // we need to trigger creation of Profile-related services.
   ChromeBrowserMainExtraPartsProfiles::
       EnsureBrowserContextKeyedServiceFactoriesBuilt();
-
-  if (!IsOffTheRecord()) {
-    supervised_user::InitializeSettingsServiceForTesting(
-        supervised_user::FamilyLinkSettingsServiceFactory::GetForKey(
-            key_.get()));
-  }
 
   if (prefs_.get()) {
     user_prefs::UserPrefs::Set(this, prefs_.get());
@@ -397,38 +313,13 @@ void TestingProfile::Init(bool is_supervised_profile, CreateMode create_mode) {
     CreateTestingPrefService();
   }
 
-  if (is_supervised_profile)
-    SetIsSupervisedProfile();
-
   key_->SetPrefs(prefs_.get());
   SimpleKeyMap::GetInstance()->Associate(this, key_.get());
 
   if (!base::PathExists(profile_path_))
     base::CreateDirectory(profile_path_);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Initialize |account_manager::AccountManager|.
-  auto* account_manager = ash::AccountManagerFactory::Get()->GetAccountManager(
-      profile_path_.value());
-  account_manager::AccountManager::DelayNetworkCallRunner
-      immediate_callback_runner = base::BindRepeating(
-          [](base::OnceClosure closure) -> void { std::move(closure).Run(); });
-  account_manager->Initialize(profile_path_, GetURLLoaderFactory(),
-                              immediate_callback_runner);
-  account_manager->SetPrefService(GetPrefs());
-  if (!ash::CrosSettings::IsInitialized()) {
-    scoped_cros_settings_test_helper_ =
-        std::make_unique<ash::ScopedCrosSettingsTestHelper>();
-  }
-  arc::ArcServiceLauncher* launcher = arc::ArcServiceLauncher::Get();
-  if (launcher)
-    launcher->MaybeSetProfile(this);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   if (!AreKeyedServicesDisabledForProfileByDefault(this)) {
-    ReadingListModelFactory::GetInstance()->SetTestingFactory(
-        this, ReadingListModelFactory::GetDefaultFactoryForTesting());
-
     // TODO(joaodasilva): remove this once this PKS isn't created in ProfileImpl
     // anymore, after converting the PrefService to a PKS. Until then it must
     // be associated with a TestingProfile too.
@@ -463,13 +354,7 @@ void TestingProfile::Init(bool is_supervised_profile, CreateMode create_mode) {
         this, base::BindRepeating(&web_app::FakeWebAppProvider::BuildDefault));
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-#if BUILDFLAG(IS_CHROMEOS)
-    ash::SystemWebAppManagerFactory::GetInstance()->SetTestingFactory(
-        this, base::BindRepeating(&ash::TestSystemWebAppManager::BuildDefault));
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
     ChromeDeviceAuthenticatorFactory::GetInstance()->SetTestingFactory(
         this, base::BindRepeating([](content::BrowserContext* browser)
                                       -> std::unique_ptr<KeyedService> {
@@ -505,7 +390,6 @@ void TestingProfile::InitializeProfileType() {
     return;
   }
 
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
   bool is_system = false;
   if (IsOffTheRecord()) {
     is_system = original_profile_->IsSystemProfile();
@@ -520,7 +404,6 @@ void TestingProfile::InitializeProfileType() {
         this, profile_metrics::BrowserProfileType::kSystem);
     return;
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
   if (IsOffTheRecord()) {
     profile_metrics::SetBrowserProfileType(
@@ -580,15 +463,6 @@ TestingProfile::~TestingProfile() {
 
   if (profile_policy_connector_)
     profile_policy_connector_->Shutdown();
-
-  if (user_cloud_policy_manager_)
-    user_cloud_policy_manager_->Shutdown();
-
-#if !BUILDFLAG(IS_CHROMEOS)
-  if (profile_cloud_policy_manager_) {
-    profile_cloud_policy_manager_->Shutdown();
-  }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   if (host_content_settings_map_.get())
     host_content_settings_map_->ShutdownOnUIThread();
@@ -670,12 +544,6 @@ Profile* TestingProfile::GetOffTheRecordProfile(
     if (!create_if_needed)
       return nullptr;
 
-#if BUILDFLAG(IS_CHROMEOS)
-    if (IsGuestSession()) {
-      CHECK_EQ(otr_profile_id, OTRProfileID::PrimaryID());
-    }
-#endif
-
     TestingProfile::Builder builder;
     if (IsGuestSession() && otr_profile_id == OTRProfileID::PrimaryID())
       builder.SetGuestSession();
@@ -725,16 +593,8 @@ const Profile* TestingProfile::GetOriginalProfile() const {
   return this;
 }
 
-void TestingProfile::SetIsSupervisedProfile(bool is_supervised_profile) {
-  if (is_supervised_profile) {
-    supervised_user::EnableParentalControls(*GetPrefs());
-  } else {
-    supervised_user::DisableParentalControls(*GetPrefs());
-  }
-}
-
 bool TestingProfile::IsChild() const {
-  return supervised_user::IsSubjectToParentalControls(*GetPrefs());
+  return false;
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -762,14 +622,10 @@ TestingProfile::GetExtensionSpecialStoragePolicy() {
 void TestingProfile::CreateTestingPrefService() {
   DCHECK(!prefs_.get());
 
-  // Construct testing_prefs_ by hand to add the supervised user pref store.
+  // Construct testing_prefs_ by hand.
   testing_prefs_ = new sync_preferences::TestingPrefServiceSyncable(
       /*managed_prefs=*/base::MakeRefCounted<TestingPrefStore>(),
-      /*supervised_user_prefs=*/
-      supervised_user::CreateTestingPrefStore(
-          supervised_user::FamilyLinkSettingsServiceFactory::GetForKey(
-              key_.get()),
-          g_browser_process->device_parental_controls()),
+      /*supervised_user_prefs=*/base::MakeRefCounted<TestingPrefStore>(),
       /*extension_prefs=*/base::MakeRefCounted<TestingPrefStore>(),
       /*user_prefs=*/base::MakeRefCounted<TestingPrefStore>(),
       /*recommended_prefs=*/base::MakeRefCounted<TestingPrefStore>(),
@@ -849,10 +705,6 @@ TestingProfile::GetPlatformNotificationService() {
   return nullptr;
 }
 
-content::PushMessagingService* TestingProfile::GetPushMessagingService() {
-  return nullptr;
-}
-
 content::StorageNotificationService*
 TestingProfile::GetStorageNotificationService() {
   return nullptr;
@@ -876,42 +728,6 @@ ProfileKey* TestingProfile::GetProfileKey() const {
 policy::SchemaRegistryService*
 TestingProfile::GetPolicySchemaRegistryService() {
   return schema_registry_service_.get();
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-void TestingProfile::SetUserCloudPolicyManagerAsh(
-    std::unique_ptr<policy::UserCloudPolicyManagerAsh>
-        user_cloud_policy_manager) {
-  user_cloud_policy_manager_ = std::move(user_cloud_policy_manager);
-}
-
-policy::UserCloudPolicyManagerAsh*
-TestingProfile::GetUserCloudPolicyManagerAsh() {
-  return user_cloud_policy_manager_.get();
-}
-#else
-policy::UserCloudPolicyManager* TestingProfile::GetUserCloudPolicyManager() {
-  return user_cloud_policy_manager_.get();
-}
-
-policy::ProfileCloudPolicyManager*
-TestingProfile::GetProfileCloudPolicyManager() {
-  return profile_cloud_policy_manager_.get();
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-policy::CloudPolicyManager* TestingProfile::GetCloudPolicyManager() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return GetUserCloudPolicyManagerAsh();
-#else
-  if (user_cloud_policy_manager_) {
-    return GetUserCloudPolicyManager();
-  }
-  if (profile_cloud_policy_manager_) {
-    return GetProfileCloudPolicyManager();
-  }
-  return nullptr;
-#endif
 }
 
 policy::ProfilePolicyConnector* TestingProfile::GetProfilePolicyConnector() {
@@ -941,18 +757,6 @@ void TestingProfile::set_last_selected_directory(const base::FilePath& path) {
   last_selected_directory_ = path;
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void TestingProfile::ChangeAppLocale(const std::string& locale,
-                                     AppLocaleChangedVia via) {
-  requested_locale_ = locale;
-}
-
-ash::ScopedCrosSettingsTestHelper*
-TestingProfile::ScopedCrosSettingsTestHelper() {
-  return scoped_cros_settings_test_helper_.get();
-}
-#endif
-
 void TestingProfile::BlockUntilHistoryProcessesPendingRequests() {
   history::HistoryService* history_service =
       HistoryServiceFactory::GetForProfile(this,
@@ -968,14 +772,6 @@ GURL TestingProfile::GetHomePage() {
 void TestingProfile::SetCreationTimeForTesting(base::Time creation_time) {
   start_time_ = creation_time;
 }
-
-#if BUILDFLAG(IS_WIN)
-void TestingProfile::AckCrashForTracking() {
-  if (profile_load_tracker_) {
-    profile_load_tracker_->AckCrashForTracking();
-  }
-}
-#endif
 
 bool TestingProfile::IsSignedIn() {
   signin::IdentityManager* identity_manager =
@@ -1070,13 +866,6 @@ TestingProfile::Builder& TestingProfile::Builder::SetPath(
   return *this;
 }
 
-#if BUILDFLAG(IS_WIN)
-TestingProfile::Builder& TestingProfile::Builder::EnableProfileLoadTracker() {
-  profile_load_tracker_enabled_ = true;
-  return *this;
-}
-#endif
-
 TestingProfile::Builder& TestingProfile::Builder::SetDelegate(
     Delegate* delegate) {
   delegate_ = delegate;
@@ -1119,35 +908,6 @@ TestingProfile::Builder& TestingProfile::Builder::SetIsNewProfile(
   is_new_profile_ = is_new_profile;
   return *this;
 }
-
-TestingProfile::Builder& TestingProfile::Builder::SetIsSupervisedProfile() {
-  is_supervised_profile_ = true;
-  return *this;
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-TestingProfile::Builder& TestingProfile::Builder::SetUserCloudPolicyManagerAsh(
-    std::unique_ptr<policy::UserCloudPolicyManagerAsh>
-        user_cloud_policy_manager) {
-  user_cloud_policy_manager_ = std::move(user_cloud_policy_manager);
-  return *this;
-}
-#else
-TestingProfile::Builder& TestingProfile::Builder::SetUserCloudPolicyManager(
-    std::unique_ptr<policy::UserCloudPolicyManager> user_cloud_policy_manager) {
-  DCHECK_EQ(profile_cloud_policy_manager_, nullptr);
-  user_cloud_policy_manager_ = std::move(user_cloud_policy_manager);
-  return *this;
-}
-
-TestingProfile::Builder& TestingProfile::Builder::SetProfileCloudPolicyManager(
-    std::unique_ptr<policy::ProfileCloudPolicyManager>
-        profile_cloud_policy_manager) {
-  DCHECK_EQ(user_cloud_policy_manager_, nullptr);
-  profile_cloud_policy_manager_ = std::move(profile_cloud_policy_manager);
-  return *this;
-}
-#endif
 
 TestingProfile::Builder& TestingProfile::Builder::SetPolicyService(
     std::unique_ptr<policy::PolicyService> policy_service) {
@@ -1201,35 +961,15 @@ std::unique_ptr<TestingProfile> TestingProfile::Builder::Build() {
   DCHECK(!build_called_);
   build_called_ = true;
 
-#if !BUILDFLAG(IS_CHROMEOS)
-  std::variant<std::unique_ptr<policy::UserCloudPolicyManager>,
-               std::unique_ptr<policy::ProfileCloudPolicyManager>>
-      policy_manager;
-  if (user_cloud_policy_manager_) {
-    DCHECK(!profile_cloud_policy_manager_);
-    policy_manager = std::move(user_cloud_policy_manager_);
-  } else {
-    policy_manager = std::move(profile_cloud_policy_manager_);
-  }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
   return std::make_unique<TestingProfile>(
       path_, delegate_, create_mode_,
 #if BUILDFLAG(ENABLE_EXTENSIONS)
       extension_policy_,
 #endif
       std::move(pref_service_), nullptr, guest_session_,
-      allows_browser_windows_, is_new_profile_, is_supervised_profile_,
-#if BUILDFLAG(IS_CHROMEOS)
-      std::move(user_cloud_policy_manager_),
-#else
-      std::move(policy_manager),
-#endif  // BUILDFLAG(IS_CHROMEOS)
+      allows_browser_windows_, is_new_profile_,
       std::move(policy_service_), std::move(testing_factories_), profile_name_,
       override_policy_connector_is_managed_, nullptr, url_loader_factory_
-#if BUILDFLAG(IS_WIN)
-      ,
-      profile_load_tracker_enabled_
-#endif
   );
 }
 
@@ -1254,15 +994,10 @@ TestingProfile* TestingProfile::Builder::BuildOffTheRecord(
       extension_policy_,
 #endif
       std::move(pref_service_), original_profile, guest_session_,
-      allows_browser_windows_, is_new_profile_, is_supervised_profile_,
-      std::move(user_cloud_policy_manager_), std::move(policy_service_),
-      std::move(testing_factories_), profile_name_,
+      allows_browser_windows_, is_new_profile_,
+      std::move(policy_service_), std::move(testing_factories_), profile_name_,
       override_policy_connector_is_managed_, &otr_profile_id,
       url_loader_factory_
-#if BUILDFLAG(IS_WIN)
-      ,
-      profile_load_tracker_enabled_
-#endif
   );
 }
 

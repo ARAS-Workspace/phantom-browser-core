@@ -4,9 +4,6 @@
 
 import("//build/config/chrome_build.gni")
 
-# Focus functionality is only for desktop platforms
-assert(!is_android)
-
 # Focus flag implementation for startup
 source_set("focus") {
   sources = [
@@ -65,9 +62,7 @@ source_set("browser_tests") {
   deps = [
     ":focus",
     "//chrome/browser",
-    "//chrome/browser/ui/web_applications",
     "//chrome/test:test_support",
-    "//components/webapps/common",
     "//content/test:test_support",
     "//testing/gtest",
   ]

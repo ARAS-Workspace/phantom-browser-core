@@ -21,27 +21,26 @@ inline constexpr char kSelectedLanguages[] = "intl.selected_languages";
 // List which contains the policy-forced languages.
 inline constexpr char kForcedLanguages[] = "intl.forced_languages";
 
-#if BUILDFLAG(IS_CHROMEOS)
-// A string pref (comma-separated list) set to the preferred language IDs
-// (ex. "en-US,fr,ko").
-inline constexpr char kPreferredLanguages[] =
-    "settings.language.preferred_languages";
-inline constexpr char kPreferredLanguagesSyncable[] =
-    "settings.language.preferred_languages_syncable";
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // The application locale as selected by the user, such as "en-AU". This may not
 // necessarily be a string locale (a locale that we have strings for on this
 // platform). Use |l10n_util::CheckAndResolveLocale| to convert it to a string
 // locale if needed, such as "en-GB".
 inline constexpr char kApplicationLocale[] = "intl.app_locale";
 
-#if BUILDFLAG(IS_ANDROID)
-inline constexpr char kAppLanguagePromptShown[] =
-    "language.app_language_prompt_shown";
-
-inline constexpr char kULPLanguages[] = "language.ulp_languages";
-#endif
+// Boolean that is true when offering translate (i.e. the automatic Full Page
+// Translate bubble) is enabled. Even when this is false, the user can force
+// translate from the right-click context menu unless translate is disabled by
+// policy.
+inline constexpr char kOfferTranslateEnabled[] = "translate.enabled";
+inline constexpr char kPrefAlwaysTranslateList[] = "translate_allowlists";
+inline constexpr char kPrefTranslateRecentTarget[] = "translate_recent_target";
+inline constexpr char kPrefTranslateRecentTargets[] =
+    "translate_recent_targets";
+// Languages that the user marked as "do not translate".
+inline constexpr char kBlockedLanguages[] = "translate_blocked_languages";
+// Sites that never prompt to translate.
+inline constexpr char kPrefNeverPromptSitesWithTime[] =
+    "translate_site_blocklist_with_time";
 
 }  // namespace language::prefs
 

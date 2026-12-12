@@ -15,7 +15,6 @@
 #include <utility>
 #include <vector>
 
-#include "ash/constants/ash_features.h"
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_file.h"
@@ -34,7 +33,6 @@
 #include "ui/display/test/test_screen.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
-#include "ui/events/keycodes/keyboard_codes_posix.h"
 #include "ui/events/ozone/device/device_manager.h"
 #include "ui/events/ozone/evdev/event_converter_test_util.h"
 #include "ui/events/ozone/evdev/event_device_test_util.h"
@@ -804,31 +802,6 @@ TEST_F(PenTabletEventConverterEvdevTest, StylusButtonPress) {
   EXPECT_EQ(ui::EventType::kMouseReleased, event->type());
   EXPECT_EQ(true, event->IsRightMouseButton());
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(PenTabletEventConverterEvdevTest, TabletButtonPress) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures({ash::features::kPeripheralCustomization}, {});
-
-  std::unique_ptr<ui::MockPenTabletEventConverterEvdev> dev =
-      CreateDevice(kWacomIntuos5SPen);
-
-  struct input_event mock_kernel_queue[] = {
-      {{0, 0}, EV_KEY, BTN_0, 1},
-      {{0, 0}, EV_KEY, BTN_0, 0},
-  };
-
-  dev->ProcessEvents(mock_kernel_queue);
-  EXPECT_EQ(2u, size());
-
-  ui::KeyEvent* event = dispatched_key_event(0);
-  EXPECT_EQ(ui::EventType::kKeyPressed, event->type());
-  EXPECT_EQ(ui::VKEY_BUTTON_0, event->key_code());
-  event = dispatched_key_event(1);
-  EXPECT_EQ(ui::EventType::kKeyReleased, event->type());
-  EXPECT_EQ(ui::VKEY_BUTTON_0, event->key_code());
-}
-#endif
 
 // Should only get an event if BTN_TOOL received
 TEST_F(PenTabletEventConverterEvdevTest, CheckStylusFiltering) {

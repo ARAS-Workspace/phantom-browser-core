@@ -63,15 +63,10 @@
 #include "content/common/sandbox_support.mojom.h"
 #endif
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
 #include "services/tracing/public/cpp/system_tracing_service.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "content/browser/renderer_host/dwrite_font_proxy_impl_win.h"
-#include "content/public/common/font_cache_dispatcher_win.h"
-#include "content/public/common/font_cache_win.mojom.h"
-#endif
 
 #if BUILDFLAG(CLANG_PROFILING_INSIDE_SANDBOX)
 #include "content/public/common/profiling_utils.h"
@@ -306,10 +301,6 @@ void BrowserChildProcessHostImpl::LaunchWithoutExtraCommandLineSwitches(
   // connection status notifications until we observe OnChannelConnected().
 #if BUILDFLAG(CLANG_PROFILING_INSIDE_SANDBOX)
   bool is_elevated = false;
-#if BUILDFLAG(IS_WIN)
-  is_elevated = (delegate->GetSandboxType() ==
-                 sandbox::mojom::Sandbox::kNoSandboxAndElevatedPrivileges);
-#endif
   if (!is_elevated)
     child_process_host_->SetProfilingFile(OpenProfilingFile());
 #endif
@@ -342,27 +333,12 @@ void BrowserChildProcessHostImpl::LaunchWithoutExtraCommandLineSwitches(
     OnProcessConnected();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void BrowserChildProcessHostImpl::SetProcessPriority(
     base::Process::Priority priority) {
   DCHECK(child_process_launcher_);
   DCHECK(!child_process_launcher_->IsStarting());
   child_process_launcher_->SetProcessPriority(priority);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_ANDROID)
-void BrowserChildProcessHostImpl::EnableWarmUpConnection() {
-  can_use_warm_up_connection_ = true;
-}
-
-void BrowserChildProcessHostImpl::DumpProcessStack() {
-  if (!child_process_launcher_) {
-    return;
-  }
-  child_process_launcher_->DumpProcessStack();
-}
-#endif
 
 ChildProcessTerminationInfo BrowserChildProcessHostImpl::GetTerminationInfo(
     bool known_dead) {
@@ -370,11 +346,8 @@ ChildProcessTerminationInfo BrowserChildProcessHostImpl::GetTerminationInfo(
   if (!child_process_launcher_) {
     // If the delegate doesn't use Launch() helper.
     ChildProcessTerminationInfo info;
-    // TODO(crbug.com/40255458): iOS is single process mode for now.
-#if !BUILDFLAG(IS_IOS)
     info.status = base::GetTerminationStatus(data_.GetProcess().Handle(),
                                              &info.exit_code);
-#endif
     return info;
   }
   return child_process_launcher_->GetChildTerminationInfo(known_dead);
@@ -390,11 +363,6 @@ void BrowserChildProcessHostImpl::OnChannelConnected(int32_t peer_pid) {
 
 void BrowserChildProcessHostImpl::OnProcessConnected() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-#if BUILDFLAG(IS_WIN)
-  // From this point onward, the exit of the child process is detected by an
-  // error on the IPC channel or ChildProcessHost pipe.
-  early_exit_watcher_.StopWatching();
-#endif
 
   if (IsProcessLaunched()) {
     launched_and_connected_ = true;
@@ -441,29 +409,10 @@ void BrowserChildProcessHostImpl::OnChildDisconnected() {
 
   tracing_registration_.reset();
 
-#if BUILDFLAG(IS_WIN)
-  // OnChildDisconnected may be called without OnChannelConnected, so stop the
-  // early exit watcher so GetTerminationStatus can close the process handle.
-  early_exit_watcher_.StopWatching();
-#endif
 
   if (child_process_launcher_.get() || IsProcessLaunched()) {
     ChildProcessTerminationInfo info =
         GetTerminationInfo(true /* known_dead */);
-#if BUILDFLAG(IS_ANDROID)
-    info.has_spare_renderer =
-        SpareRenderProcessHostManagerImpl::Get().HasSpareRenderer();
-    info.last_spare_renderer_creation_info =
-        SpareRenderProcessHostManagerImpl::Get()
-            .GetLastSpareRendererCreationInfo();
-    exited_abnormally_ = true;
-    // Do not treat clean_exit, ie when child process exited due to quitting
-    // its main loop, as a crash.
-    if (!info.clean_exit) {
-      delegate_->OnProcessCrashed(info.exit_code);
-    }
-    NotifyProcessKilled(data_, info);
-#else  // BUILDFLAG(IS_ANDROID)
     switch (info.status) {
       case base::TERMINATION_STATUS_PROCESS_CRASHED:
       case base::TERMINATION_STATUS_ABNORMAL_TERMINATION: {
@@ -476,9 +425,6 @@ void BrowserChildProcessHostImpl::OnChildDisconnected() {
                                   PROCESS_TYPE_MAX);
         break;
       }
-#if BUILDFLAG(IS_CHROMEOS)
-      case base::TERMINATION_STATUS_PROCESS_WAS_KILLED_BY_OOM:
-#endif
       case base::TERMINATION_STATUS_PROCESS_WAS_KILLED: {
         exited_abnormally_ = true;
         delegate_->OnProcessCrashed(info.exit_code);
@@ -507,12 +453,6 @@ void BrowserChildProcessHostImpl::OnChildDisconnected() {
         // TODO(wfh): Decide to what to do with OOMs here.
         break;
       }
-#if BUILDFLAG(IS_WIN)
-      case base::TERMINATION_STATUS_INTEGRITY_FAILURE: {
-        // TODO(wfh): Decide to what to do with CIG failures here.
-        break;
-      }
-#endif  // BUILDFLAG(IS_WIN)
       case base::TERMINATION_STATUS_EVICTED_FOR_MEMORY: {
         // TODO(crbug.com/394092280): Decide to what to do with preemptive
         // process kill failures here.
@@ -522,7 +462,6 @@ void BrowserChildProcessHostImpl::OnChildDisconnected() {
         NOTREACHED();
       }
     }
-#endif  // BUILDFLAG(IS_ANDROID)
   }
   delete delegate_;  // Will delete us
 }
@@ -621,25 +560,12 @@ void BrowserChildProcessHostImpl::OnProcessLaunchFailed(int error_code) {
   delegate_->OnProcessLaunchFailed(error_code);
   ChildProcessTerminationInfo info =
       child_process_launcher_->GetChildTerminationInfo(/*known_dead=*/true);
-#if BUILDFLAG(IS_ANDROID)
-  info.has_spare_renderer =
-      SpareRenderProcessHostManagerImpl::Get().HasSpareRenderer();
-  info.last_spare_renderer_creation_info =
-      SpareRenderProcessHostManagerImpl::Get()
-          .GetLastSpareRendererCreationInfo();
-#endif
   DCHECK_EQ(info.status, base::TERMINATION_STATUS_LAUNCH_FAILED);
 
   for (auto& observer : g_browser_child_process_observers.Get())
     observer.BrowserChildProcessLaunchFailed(data_, info);
   delete delegate_;  // Will delete us
 }
-
-#if BUILDFLAG(IS_ANDROID)
-bool BrowserChildProcessHostImpl::CanUseWarmUpConnection() {
-  return can_use_warm_up_connection_;
-}
-#endif
 
 void BrowserChildProcessHostImpl::OnProcessLaunched() {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -654,18 +580,9 @@ void BrowserChildProcessHostImpl::OnProcessLaunched() {
           ->child_process());
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   child_thread_type_switcher_.SetPid(process.Pid());
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN)
-  // Start a WaitableEventWatcher that will invoke OnProcessExitedEarly if the
-  // child process exits. This watcher is stopped once the IPC channel is
-  // connected and the exit of the child process is detected by an error on the
-  // IPC channel thereafter.
-  DCHECK(!early_exit_watcher_.GetWatchedObject());
-  early_exit_watcher_.StartWatchingOnce(process.Handle(), this);
-#endif
+#endif  // BUILDFLAG(IS_LINUX)
 
   DCHECK(!process.is_current());
   data_.SetProcess(process.Duplicate());
@@ -683,7 +600,7 @@ void BrowserChildProcessHostImpl::OnProcessLaunched() {
       GetData().id,
       static_cast<ChildProcessHostImpl*>(GetHost())->child_process());
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
   system_tracing_service_ = std::make_unique<tracing::SystemTracingService>();
   child_process()->EnableSystemTracingService(
       system_tracing_service_->BindAndPassPendingRemote());
@@ -734,14 +651,10 @@ void BrowserChildProcessHostImpl::OnMemoryPressure(
   // Match the existing behavior of only sending the memory pressure level to
   // select process types.
   // TODO(pmonette): Enable for all child processes.
-#if BUILDFLAG(IS_ANDROID)
-  child_process()->OnMemoryPressure(memory_pressure_level);
-#else
   if (data_.process_type == PROCESS_TYPE_GPU ||
       delegate_->GetServiceName() == network::mojom::NetworkService::Name_) {
     child_process()->OnMemoryPressure(memory_pressure_level);
   }
-#endif
 }
 
 bool BrowserChildProcessHostImpl::IsProcessLaunched() const {
@@ -789,12 +702,5 @@ void BrowserChildProcessHostImpl::TerminateProcessForBadMessage(
   process->child_process_launcher_->Terminate(RESULT_CODE_KILLED_BAD_MESSAGE);
 }
 
-#if BUILDFLAG(IS_WIN)
-
-void BrowserChildProcessHostImpl::OnObjectSignaled(HANDLE object) {
-  OnChildDisconnected();
-}
-
-#endif
 
 }  // namespace content

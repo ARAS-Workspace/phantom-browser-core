@@ -49,10 +49,6 @@
 #include "ui/gfx/geometry/size.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "content/browser/media/session/media_session_android.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 namespace content {
 
 using blink::mojom::MediaSessionPlaybackState;
@@ -256,16 +252,6 @@ MediaSessionImpl::~MediaSessionImpl() {
   DCHECK(audio_focus_state_ == State::INACTIVE);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-void MediaSessionImpl::ClearMediaSessionAndroid() {
-  session_android_.reset();
-}
-
-MediaSessionAndroid* MediaSessionImpl::GetMediaSessionAndroid() {
-  return session_android_.get();
-}
-#endif
-
 void MediaSessionImpl::WebContentsDestroyed() {
   delegate_->ReleaseRequestId();
 
@@ -322,7 +308,7 @@ void MediaSessionImpl::DidFinishNavigation(
 void MediaSessionImpl::OnWebContentsFocused(RenderWidgetHost*) {
   focused_ = true;
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC)
+#if !BUILDFLAG(IS_MAC)
   // If we have just gained focus and we have audio focus we should re-request
   // system audio focus. This will ensure this media session is towards the top
   // of the stack if we have multiple sessions active at the same time.
@@ -810,12 +796,10 @@ bool MediaSessionImpl::IsControllable() const {
     return false;
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   if (routed_service_ && routed_service_->playback_state() !=
                              blink::mojom::MediaSessionPlaybackState::NONE) {
     return true;
   }
-#endif
 
   return desired_audio_focus_type_ == AudioFocusType::kGain;
 }
@@ -1020,10 +1004,6 @@ MediaSessionImpl::MediaSessionImpl(WebContents* web_contents)
       is_ducking_(false),
       ducking_volume_multiplier_(media::kDefaultDuckingVolumeMultiplier),
       routed_service_(nullptr) {
-#if BUILDFLAG(IS_ANDROID)
-  session_android_ = std::make_unique<MediaSessionAndroid>(this);
-  should_throttle_duration_update_ = true;
-#endif  // BUILDFLAG(IS_ANDROID)
   if (web_contents && web_contents->GetPrimaryMainFrame() &&
       web_contents->GetPrimaryMainFrame()->GetView()) {
     focused_ = web_contents->GetPrimaryMainFrame()->GetView()->HasFocus();
@@ -1114,7 +1094,7 @@ MediaSessionImpl::GetMediaSessionInfoSync() {
   if (is_ducking_)
     info->state = MediaSessionInfo::SessionState::kDucking;
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   // If this is a web app, mark this session so the browser won't
   // consider it when deciding which media session is "active". Needed because
   // the browser uses an ActiveMediaSessionController which automatically
@@ -1125,7 +1105,7 @@ MediaSessionImpl::GetMediaSessionInfoSync() {
       web_contents_delegate->ShouldUseInstancedSystemMediaControls();
 #else
   info->ignore_for_active_session = false;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
   if (always_ignore_for_active_session_for_testing_) {
     info->ignore_for_active_session = true;
@@ -1423,15 +1403,6 @@ void MediaSessionImpl::GetMediaImageBitmap(
     int minimum_size_px,
     int desired_size_px,
     GetMediaImageBitmapCallback callback) {
-// We want to hide the media image from ChromeOS' media controls.
-#if BUILDFLAG(IS_CHROMEOS)
-  if (session_info_ && session_info_->hide_metadata) {
-    MediaSessionClient* media_session_client = MediaSessionClient::Get();
-    CHECK(media_session_client);
-    std::move(callback).Run(media_session_client->GetThumbnailPlaceholder());
-    return;
-  }
-#endif
 
   // We should make sure `image` is in `images_`.
   bool found = false;
@@ -1576,14 +1547,6 @@ void MediaSessionImpl::RebuildAndNotifyMediaSessionInfoChanged() {
 
   session_info_ = std::move(current_info);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // If we need to hide the metadata, then we need to notify the metadata
-  // observers with the hidden metadata. They might have received the metadata
-  // before the info has been updated.
-  if (session_info_->hide_metadata) {
-    RebuildAndNotifyMetadataChanged();
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 bool MediaSessionImpl::AddOneShotPlayer(MediaSessionPlayerObserver* observer,
@@ -1609,10 +1572,6 @@ bool MediaSessionImpl::AddOneShotPlayer(MediaSessionPlayerObserver* observer,
 
 bool MediaSessionImpl::AddAmbientPlayer(MediaSessionPlayerObserver* observer,
                                         int player_id) {
-#if BUILDFLAG(IS_ANDROID)
-  // Ambient players are completely ignored for Android audio focus.
-  return true;
-#else
   // If we're currently ducking, ensure the new player is also ducked.
   observer->OnSetVolumeMultiplier(player_id, GetVolumeMultiplier());
 
@@ -1630,7 +1589,6 @@ bool MediaSessionImpl::AddAmbientPlayer(MediaSessionPlayerObserver* observer,
   // ambient players.
   ambient_players_.insert(PlayerIdentifier(observer, player_id));
   return true;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 // MediaSessionService-related methods
@@ -1992,42 +1950,10 @@ void MediaSessionImpl::RebuildAndNotifyMetadataChanged() {
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void MediaSessionImpl::BuildPlaceholderMetadata(
-    media_session::MediaMetadata& metadata,
-    std::vector<media_session::MediaImage>& artwork) {
-  if ((routed_service_ && routed_service_->metadata()) ||
-      !metadata_.IsEmpty()) {
-    MediaSessionClient* media_session_client = MediaSessionClient::Get();
-    CHECK(media_session_client);
-
-    metadata.title = media_session_client->GetTitlePlaceholder();
-    metadata.artist = media_session_client->GetArtistPlaceholder();
-    metadata.album = media_session_client->GetAlbumPlaceholder();
-    metadata.source_title = media_session_client->GetSourceTitlePlaceholder();
-
-    // Always make sure the metadata replacement is accompanied by the thumbnail
-    // replacement.
-    // An empty `MediaImage` so `GetMediaImageBitmap` is eventually triggered.
-    // That is where we replace the artwork with the placeholder `Bitmap`.
-    artwork.push_back(media_session::MediaImage());
-  }
-}
-#endif
 
 void MediaSessionImpl::BuildMetadata(
     media_session::MediaMetadata& metadata,
     std::vector<media_session::MediaImage>& artwork) {
-  // We need to hide the metadata for ChromeOS here because the
-  // `MediaNotificationItem` lives in //components which cannot depend on
-  // //content. For other platforms, metadata is hidden in the
-  // `SystemMediaControlsNotifier`.
-#if BUILDFLAG(IS_CHROMEOS)
-  if (session_info_ && session_info_->hide_metadata) {
-    BuildPlaceholderMetadata(metadata, artwork);
-    return;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (routed_service_ && routed_service_->metadata()) {
     metadata.title = routed_service_->metadata()->title;

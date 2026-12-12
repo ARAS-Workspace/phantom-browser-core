@@ -27,7 +27,6 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test_utils.h"
-#include "extensions/browser/install_verifier.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_builder.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -253,10 +252,6 @@ class LocalNetworkAccessNullIPBrowserTest
 // public URL.
 IN_PROC_BROWSER_TEST_F(LocalNetworkAccessNullIPBrowserTest,
                        NullIPBlockedOnNonsecure) {
-  if constexpr (BUILDFLAG(IS_WIN)) {
-    GTEST_SKIP() << "0.0.0.0 behavior varies across platforms and is "
-                    "unreachable on Windows.";
-  }
 
   ASSERT_TRUE(content::NavigateToURL(
       web_contents(), public_server().GetURL("a.com", kNoFaviconPath)));
@@ -299,29 +294,11 @@ IN_PROC_BROWSER_TEST_F(LocalNetworkAccessBrowserTest, SpecialSchemeDevtools) {
   EXPECT_TRUE(nav_manager.was_successful());
 }
 
-// This test verifies that the chrome-search:// scheme is considered loopback
-// for the purpose of Local Network Access.
-IN_PROC_BROWSER_TEST_F(LocalNetworkAccessBrowserTest,
-                       SpecialSchemeChromeSearch) {
-  EXPECT_TRUE(content::NavigateToURL(
-      web_contents(), GURL("chrome-search://most-visited/title.html")));
-  ASSERT_TRUE(
-      web_contents()->GetPrimaryMainFrame()->GetLastCommittedURL().SchemeIs(
-          chrome::kChromeSearchScheme));
-
-  GURL fetch_url = https_server().GetURL("/cors-ok.txt");
-
-  EXPECT_EQ(true, content::EvalJs(web_contents(), FetchScript(fetch_url),
-                                  content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
-                                  content::ISOLATED_WORLD_ID_CONTENT_END));
-}
-
 // This test verifies that the chrome-extension:// scheme is considered local
 // for the purpose of Local Network Access.
 IN_PROC_BROWSER_TEST_F(LocalNetworkAccessBrowserTest,
                        SpecialSchemeChromeExtension) {
   base::ScopedAllowBlockingForTesting allow_blocking;
-  extensions::ScopedInstallVerifierBypassForTest install_verifier_bypass;
 
   base::ScopedTempDir temp_dir;
   ASSERT_TRUE(temp_dir.CreateUniqueTempDir());

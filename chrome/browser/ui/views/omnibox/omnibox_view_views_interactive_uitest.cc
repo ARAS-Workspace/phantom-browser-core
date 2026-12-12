@@ -10,7 +10,6 @@
 
 #include "base/compiler_specific.h"
 #include "base/feature_list.h"
-#include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -18,7 +17,6 @@
 #include "base/time/time_override.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "chrome/browser/external_protocol/external_protocol_handler.h"
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
@@ -29,10 +27,6 @@
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
-#include "chrome/browser/ui/hats/hats_service.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/hats/mock_hats_service.h"
-#include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
@@ -45,26 +39,19 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_placeholder_util.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_views.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/lens/lens_features.h"
-#include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/omnibox/browser/autocomplete_match.h"
 #include "components/omnibox/browser/location_bar_model.h"
-#include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/omnibox_triggered_feature_service.h"
 #include "components/omnibox/browser/test_scheme_classifier.h"
-#include "components/omnibox/common/omnibox_feature_configs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/security_interstitials/core/omnibox_https_upgrade_metrics.h"
-#include "components/unified_consent/pref_names.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/web_contents.h"
@@ -107,19 +94,6 @@
 #include "ui/aura/window_tree_host.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_bstr.h"
-#include "base/win/scoped_safearray.h"
-#include "chrome/browser/ui/views/accessibility/uia_accessibility_event_waiter.h"
-#include "content/public/browser/browser_accessibility_state.h"
-#include "content/public/browser/scoped_accessibility_mode.h"
-#include "ui/display/win/screen_win.h"
-#include "ui/views/win/hwnd_util.h"
-#endif
-
-using ::testing::_;
-using ::testing::Return;
-
 namespace {
 
 void SetClipboardText(ui::ClipboardBuffer buffer, const std::u16string& text) {
@@ -140,8 +114,7 @@ class OmniboxViewViewsTest : public InProcessBrowserTest {
         /*disabled_features=*/
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove these two Features.
-        {omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+        {omnibox::internal::kWebUIOmniboxPopup});
   }
   ~OmniboxViewViewsTest() override = default;
 
@@ -942,284 +915,6 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewViewsTest, AlwaysShowFullURLs) {
   EXPECT_EQ(url_text, u"http://" + omnibox_view_views->GetText());
 }
 
-// The following set of tests require UIA accessibility support, which only
-// exists on Windows.
-#if BUILDFLAG(IS_WIN)
-using Microsoft::WRL::ComPtr;
-
-class OmniboxViewViewsUIATest : public OmniboxViewViewsTest {
- public:
-  OmniboxViewViewsUIATest() = default;
-
-  void ExpectUIADoubleSafearrayEQ(
-      SAFEARRAY* safearray,
-      const std::vector<double>& expected_property_values) {
-    EXPECT_EQ(sizeof(V_R8(LPVARIANT(NULL))), ::SafeArrayGetElemsize(safearray));
-    ASSERT_EQ(1u, SafeArrayGetDim(safearray));
-    LONG array_lower_bound;
-    ASSERT_HRESULT_SUCCEEDED(
-        SafeArrayGetLBound(safearray, 1, &array_lower_bound));
-    LONG array_upper_bound;
-    ASSERT_HRESULT_SUCCEEDED(
-        SafeArrayGetUBound(safearray, 1, &array_upper_bound));
-    double* array_data;
-    ASSERT_HRESULT_SUCCEEDED(::SafeArrayAccessData(
-        safearray, reinterpret_cast<void**>(&array_data)));
-    size_t count = array_upper_bound - array_lower_bound + 1;
-    ASSERT_EQ(expected_property_values.size(), count);
-    for (size_t i = 0; i < count; ++i) {
-      EXPECT_EQ(UNSAFE_TODO(array_data[i]), expected_property_values[i]);
-    }
-    ASSERT_HRESULT_SUCCEEDED(::SafeArrayUnaccessData(safearray));
-  }
-
-  // Enables accessibility for the test, while this is not necessary to set or
-  // retrieve most accessible attributes (most are cached no matter what), it is
-  // necessary to enable the behavior that is enabled by
-  // view::OnAccessibilityInitializing(). See more info for that in the View
-  // header file.
-  void EnableDeferredLoadingAccessibility() {
-    scoped_accessibility_mode_ =
-        content::BrowserAccessibilityState::GetInstance()
-            ->CreateScopedModeForProcess(ui::AXMode::kNativeAPIs);
-  }
-
- private:
-  std::unique_ptr<content::ScopedAccessibilityMode> scoped_accessibility_mode_;
-};
-
-// Omnibox fires the right events when the popup opens/closes with UIA turned
-// on.
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsUIATest, AccessibleOmnibox) {
-  OmniboxView* omnibox_view = nullptr;
-  ASSERT_NO_FATAL_FAILURE(GetOmniboxViewForBrowser(browser(), &omnibox_view));
-  chrome::FocusLocationBar(browser());
-
-  std::u16string match_url = u"https://example.com";
-  AutocompleteMatch match(nullptr, 500, false,
-                          AutocompleteMatchType::HISTORY_TITLE);
-  match.contents = match_url;
-  match.contents_class.push_back(
-      ACMatchClassification(0, ACMatchClassification::URL));
-  match.destination_url = GURL(match_url);
-  match.description = u"Example";
-  match.allowed_to_be_default_match = true;
-
-  EXPECT_FALSE(BrowserWindow::FromBrowser(browser())
-                   ->GetLocationBar()
-                   ->GetOmniboxController()
-                   ->IsPopupOpen());
-
-  HWND window_handle = browser()
-                           ->GetWindow()
-                           ->GetNativeWindow()
-                           ->GetHost()
-                           ->GetAcceleratedWidget();
-  UiaAccessibilityWaiterInfo info = {window_handle, L"textbox",
-                                     L"Address and search bar",
-                                     ax::mojom::Event::kControlsChanged};
-  UiaAccessibilityEventWaiter open_waiter(info);
-
-  // Populate suggestions for the omnibox popup.
-  AutocompleteController* autocomplete_controller =
-      BrowserWindow::FromBrowser(browser())
-          ->GetLocationBar()
-          ->GetOmniboxController()
-          ->autocomplete_controller();
-  AutocompleteResult& results = autocomplete_controller->internal_result_;
-  ACMatches matches;
-  matches.push_back(match);
-  AutocompleteInput input(u"e", metrics::OmniboxEventProto::OTHER,
-                          TestSchemeClassifier());
-  results.AppendMatches(matches);
-  results.SortAndCull(
-      input, TemplateURLServiceFactory::GetForProfile(browser()->GetProfile()),
-      triggered_feature_service(), /*is_lens_active=*/false,
-      /*can_show_contextual_suggestions=*/false, /*mia_enabled=*/false,
-      /*is_incognito=*/false);
-
-  // The omnibox popup should open with suggestions displayed.
-  autocomplete_controller->NotifyChanged();
-
-  // Wait for ControllerFor property changed event.
-  open_waiter.Wait();
-
-  EXPECT_TRUE(BrowserWindow::FromBrowser(browser())
-                  ->GetLocationBar()
-                  ->GetOmniboxController()
-                  ->IsPopupOpen());
-
-  UiaAccessibilityEventWaiter close_waiter(info);
-  // Close the popup. Another property change event is expected.
-  ClickBrowserWindowCenter();
-  close_waiter.Wait();
-  EXPECT_FALSE(BrowserWindow::FromBrowser(browser())
-                   ->GetLocationBar()
-                   ->GetOmniboxController()
-                   ->IsPopupOpen());
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsUIATest, GetSelectionAndBounds) {
-  EnableDeferredLoadingAccessibility();
-  OmniboxView* omnibox_view = nullptr;
-  ASSERT_NO_FATAL_FAILURE(GetOmniboxViewForBrowser(browser(), &omnibox_view));
-  OmniboxViewViews* omnibox_view_views =
-      static_cast<OmniboxViewViews*>(omnibox_view);
-
-  views::AtomicViewAXTreeManager* ax_tree_manager =
-      omnibox_view_views->GetViewAccessibility()
-          .GetAtomicViewAXTreeManagerForTesting();
-
-  // Set the text and select a substring.
-  gfx::Range selection_range(4, 8);
-
-  omnibox_view_views->SetUserText(u"helloworld");
-  omnibox_view_views->SetSelectedRange(selection_range);
-
-  // Get the UIA providers we need to perform the tests.
-  ui::AXPlatformNode* ax_platform_node =
-      ui::AXPlatformNode::FromNativeViewAccessible(
-          ax_tree_manager->RootDelegate()->GetNativeViewAccessible());
-
-  ComPtr<IRawElementProviderSimple> root_node_raw;
-  ax_platform_node->GetNativeViewAccessible()->QueryInterface(
-      __uuidof(IRawElementProviderSimple), &root_node_raw);
-  ComPtr<ITextProvider> document_provider;
-  ASSERT_HRESULT_SUCCEEDED(
-      root_node_raw->GetPatternProvider(UIA_TextPatternId, &document_provider));
-
-  ComPtr<ITextRangeProvider> selected_text_range_provider;
-  base::win::ScopedSafearray selection;
-  LONG index = 0;
-
-  // The actual testing starts:
-  // 1. Call ITextProvider::GetSelection to get the selected text range.
-  document_provider->GetSelection(selection.Receive());
-  ASSERT_NE(nullptr, selection.Get());
-  ASSERT_HRESULT_SUCCEEDED(
-      SafeArrayGetElement(selection.Get(), &index,
-                          static_cast<void**>(&selected_text_range_provider)));
-
-  // 2. Call ITextRangeProvider::GetText to get the selected text.
-  base::win::ScopedBstr text_content;
-  ASSERT_HRESULT_SUCCEEDED(
-      selected_text_range_provider->GetText(-1, text_content.Receive()));
-  EXPECT_STREQ(L"owor", text_content.Get());
-
-  // 3. Call ITextRangeProvider::GetBoundingRectangles to get the bounding rect.
-  base::win::ScopedSafearray safearray;
-  ASSERT_HRESULT_SUCCEEDED(
-      selected_text_range_provider->GetBoundingRectangles(safearray.Receive()));
-
-  ComPtr<IRawElementProviderFragment> textfield_fragment;
-  ax_platform_node->GetNativeViewAccessible()->QueryInterface(
-      __uuidof(IRawElementProviderFragment), &textfield_fragment);
-  UiaRect textfield_rect;
-
-  ASSERT_HRESULT_SUCCEEDED(
-      textfield_fragment->get_BoundingRectangle(&textfield_rect));
-
-  // Create the expected bounds for the text range from the bounds of the text
-  // field and the selected range offsets.
-  gfx::Rect bounds_in_screen = omnibox_view_views->GetContentsBounds();
-  omnibox_view_views->ConvertRectToScreen(omnibox_view_views,
-                                          &bounds_in_screen);
-
-  std::vector<int32_t> offsets =
-      ax_tree_manager->GetRoot()->GetIntListAttribute(
-          ax::mojom::IntListAttribute::kCharacterOffsets);
-  int range_start_offset = offsets[selection_range.start()];
-  int range_end_offset = offsets[selection_range.end()];
-
-  int left_bound =
-      display::win::GetScreenWin()
-          ->DIPToScreenRect(
-              HWNDForView(omnibox_view_views),
-              gfx::Rect(range_start_offset + bounds_in_screen.x(), 0, 0, 0))
-          .x();
-
-  // Adust `textfield_rect` to account for the border.
-  textfield_rect.top += omnibox_view_views->GetInsets().top();
-  textfield_rect.height -= omnibox_view_views->GetInsets().height();
-
-  std::vector<double> expected_values = std::vector<double>{
-      static_cast<double>(left_bound), textfield_rect.top,
-      static_cast<double>(range_end_offset - range_start_offset),
-      textfield_rect.height};
-
-  ASSERT_NO_FATAL_FAILURE(
-      ExpectUIADoubleSafearrayEQ(safearray.Get(), expected_values));
-}
-
-namespace {
-
-class OmniboxMockInputMethod : public ui::MockInputMethod {
- public:
-  OmniboxMockInputMethod() : ui::MockInputMethod(nullptr) {}
-  // ui::MockInputMethod:
-  bool IsInputLocaleCJK() const override { return input_locale_cjk_; }
-  void SetInputLocaleCJK(bool is_cjk) { input_locale_cjk_ = is_cjk; }
-
- private:
-  bool input_locale_cjk_ = false;
-};
-
-}  // namespace
-
-class OmniboxViewViewsIMETest : public OmniboxViewViewsTest {
- public:
-  OmniboxViewViewsIMETest() = default;
-
-  // OmniboxViewViewsTest:
-  void SetUp() override {
-    input_method_ = new OmniboxMockInputMethod();
-    // Transfers ownership.
-    ui::SetUpInputMethodForTesting(input_method_);
-    InProcessBrowserTest::SetUp();
-  }
-
- protected:
-  OmniboxMockInputMethod* GetInputMethod() const { return input_method_; }
-
- private:
-  raw_ptr<OmniboxMockInputMethod, AcrossTasksDanglingUntriaged> input_method_ =
-      nullptr;
-};
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsIMETest, TextInputTypeChangedTest) {
-  chrome::FocusLocationBar(browser());
-  OmniboxView* view = nullptr;
-  ASSERT_NO_FATAL_FAILURE(GetOmniboxViewForBrowser(browser(), &view));
-  OmniboxViewViews* omnibox_view_views = static_cast<OmniboxViewViews*>(view);
-  ui::InputMethod* input_method =
-      omnibox_view_views->GetWidget()->GetInputMethod();
-  EXPECT_EQ(input_method, GetInputMethod());
-  EXPECT_EQ(ui::TEXT_INPUT_TYPE_URL, omnibox_view_views->GetTextInputType());
-  GetInputMethod()->SetInputLocaleCJK(/*is_cjk=*/true);
-  omnibox_view_views->OnInputMethodChanged();
-  EXPECT_EQ(ui::TEXT_INPUT_TYPE_SEARCH, omnibox_view_views->GetTextInputType());
-
-  GetInputMethod()->SetInputLocaleCJK(/*is_cjk=*/false);
-  omnibox_view_views->OnInputMethodChanged();
-  EXPECT_EQ(ui::TEXT_INPUT_TYPE_URL, omnibox_view_views->GetTextInputType());
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsIMETest, TextInputTypeInitRespectsIME) {
-  OmniboxMockInputMethod* input_method = new OmniboxMockInputMethod();
-  ui::SetUpInputMethodForTesting(input_method);
-  input_method->SetInputLocaleCJK(/*is_cjk=*/true);
-  Browser* browser_2 = CreateBrowser(browser()->GetProfile());
-  OmniboxView* view = nullptr;
-  ASSERT_NO_FATAL_FAILURE(GetOmniboxViewForBrowser(browser_2, &view));
-  OmniboxViewViews* omnibox_view_views = static_cast<OmniboxViewViews*>(view);
-  EXPECT_EQ(omnibox_view_views->GetWidget()->GetInputMethod(), input_method);
-  EXPECT_EQ(ui::TEXT_INPUT_TYPE_SEARCH, omnibox_view_views->GetTextInputType());
-  input_method->SetInputLocaleCJK(/*is_cjk=*/false);
-  omnibox_view_views->OnInputMethodChanged();
-  EXPECT_EQ(ui::TEXT_INPUT_TYPE_URL, omnibox_view_views->GetTextInputType());
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 // ClickOnView(VIEW_ID_OMNIBOX) does not set focus to omnibox on Mac.
 // Looks like the same problem as in the SelectAllOnClick().
 // Tracked in: https://crbug.com/41432033
@@ -1380,397 +1075,6 @@ IN_PROC_BROWSER_TEST_F(
       security_interstitials::omnibox_https_upgrades::kEventHistogram, 0);
 }
 
-class OmniboxViewViewsOnFocusZpsTest : public OmniboxViewViewsTest {
- public:
-  OmniboxViewViewsOnFocusZpsTest() = default;
-
-  // OmniboxViewViewsTest:
-  void SetUp() override {
-    omnibox_feature_configs::ScopedConfigForTesting<
-        omnibox_feature_configs::HappinessTrackingSurveyForOmniboxOnFocusZps>
-        survey_config;
-    survey_config.Get().enabled = true;
-    survey_config.Get().survey_delay = 0;
-
-    omnibox_feature_configs::ScopedConfigForTesting<
-        omnibox_feature_configs::OmniboxUrlSuggestionsOnFocus>
-        suggest_config;
-    suggest_config.Get().enabled = true;
-
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndEnableFeature(
-        omnibox::kFocusTriggersWebAndSRPZeroSuggest);
-
-    InProcessBrowserTest::SetUp();
-  }
-
-  void SetUpOnMainThread() override {
-    OmniboxViewViewsTest::SetUpOnMainThread();
-    mock_hats_service_ = static_cast<MockHatsService*>(
-        HatsServiceFactory::GetInstance()->SetTestingFactoryAndUse(
-            browser()->GetProfile(),
-            base::BindRepeating(&BuildMockHatsService)));
-    ON_CALL(*mock_hats_service_, CanShowAnySurvey(_))
-        .WillByDefault(Return(true));
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, true);
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        prefs::kSearchSuggestEnabled, true);
-  }
-
-  void TearDownOnMainThread() override { mock_hats_service_ = nullptr; }
-
- protected:
-  MockHatsService* mock_hats_service() { return mock_hats_service_.get(); }
-
- private:
-  raw_ptr<MockHatsService> mock_hats_service_;
-};
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsOnFocusZpsTest, ShowHatsSurvey) {
-  EXPECT_CALL(*mock_hats_service(), LaunchSurvey(_, _, _, _, _, _, _))
-      .Times(1)
-      .WillOnce([](const std::string& trigger,
-                   base::OnceClosure success_callback,
-                   base::OnceClosure failure_callback,
-                   const SurveyBitsData& product_specific_bits_data,
-                   const SurveyStringData& product_specific_string_data,
-                   const std::optional<std::string>& supplied_trigger_id,
-                   const HatsService::SurveyOptions& survey_options)
-                    -> HatsService::LaunchError {
-        EXPECT_TRUE(trigger ==
-                        kHatsSurveyTriggerOnFocusZpsSuggestionsHappiness ||
-                    trigger == kHatsSurveyTriggerOnFocusZpsSuggestionsUtility);
-        return HatsService::LaunchError::kNone;
-      });
-
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL("https://test.com/")));
-
-  auto* location_bar = BrowserView::GetBrowserViewForBrowser(browser())
-                           ->toolbar()
-                           ->location_bar_view();
-
-  // After 5 focuses of the omnibox, the HaTS survey should show if the omnibox
-  // isn't still focused after the survey delay.
-  for (int i = 0; i < 5; i++) {
-    location_bar->omnibox_view()->RequestFocus();
-    location_bar->GetFocusManager()->ClearFocus();
-  }
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsOnFocusZpsTest,
-                       DontShowHatsSurveyIfOmniboxFocused) {
-  EXPECT_CALL(*mock_hats_service(), LaunchSurvey(_, _, _, _, _, _, _)).Times(0);
-
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(browser(), GURL("https://test.com/")));
-
-  auto* location_bar = BrowserView::GetBrowserViewForBrowser(browser())
-                           ->toolbar()
-                           ->location_bar_view();
-
-  for (int i = 0; i < 4; i++) {
-    location_bar->omnibox_view()->RequestFocus();
-    location_bar->GetFocusManager()->ClearFocus();
-  }
-  // On the fifth focus of the omnibox, the HaTS survey should not show since
-  // the omnibox is still focused.
-  location_bar->omnibox_view()->RequestFocus();
-}
-
-class OmniboxViewViewsAIMBrowserTest : public OmniboxViewViewsTest {
- public:
-  void SetUpOnMainThread() override {
-    ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
-  }
-
-  void SetUpBrowserContextKeyedServices(
-      content::BrowserContext* context) override {
-    OmniboxViewViewsTest::SetUpBrowserContextKeyedServices(context);
-    SetUpAimEligibilityService(context,
-                               /*is_locally_eligible=*/true,
-                               /*is_server_eligible=*/true,
-                               /*server_eligibility_enabled=*/true);
-  }
-
- protected:
-  void SetUpAimEligibilityService(content::BrowserContext* context,
-                                  bool is_locally_eligible,
-                                  bool is_server_eligible,
-                                  bool server_eligibility_enabled) {
-    AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
-        Profile::FromBrowserContext(context),
-        base::BindLambdaForTesting([=](content::BrowserContext* context) {
-          Profile* profile = Profile::FromBrowserContext(context);
-          auto mock_service =
-              std::make_unique<testing::NiceMock<MockAimEligibilityService>>(
-                  *profile->GetPrefs(),
-                  TemplateURLServiceFactory::GetForProfile(profile),
-                  /*url_loader_factory=*/nullptr,
-                  /*identity_manager=*/nullptr,
-                  AimEligibilityService::Configuration{});
-          ON_CALL(*mock_service, IsAimLocallyEligible())
-              .WillByDefault(Return(is_locally_eligible));
-          ON_CALL(*mock_service, IsServerEligibilityEnabled())
-              .WillByDefault(Return(server_eligibility_enabled));
-          ON_CALL(*mock_service, IsAimEligible())
-              .WillByDefault(
-                  Return(is_locally_eligible &&
-                         (!server_eligibility_enabled || is_server_eligible)));
-          return static_cast<std::unique_ptr<KeyedService>>(
-              std::move(mock_service));
-        }));
-  }
-
-  PrefService* prefs() { return browser()->GetProfile()->GetPrefs(); }
-
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-class OmniboxViewViewsHintTextLimitingBrowserTest
-    : public OmniboxViewViewsAIMBrowserTest {
- public:
-  OmniboxViewViewsHintTextLimitingBrowserTest() {
-    scoped_feature_list_.InitAndDisableFeature(lens::features::kLensOverlay);
-  }
-
- protected:
-  void FocusAndPaint() {
-    omnibox()->SetUserText(u"");
-    OmniboxViewViews* view = static_cast<OmniboxViewViews*>(omnibox());
-    view->RequestFocus();
-    ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
-    gfx::Canvas canvas(gfx::Size(200, 200), 1.0f, true);
-    view->OnPaint(&canvas);
-  }
-
-  static base::Time GetMockTime() { return fake_time_; }
-  static void SetMockTime(base::Time time) { fake_time_ = time; }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-  inline static base::Time fake_time_;
-};
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsHintTextLimitingBrowserTest,
-                       HintTextPrefsStartAtZero) {
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 0);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 0);
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsHintTextLimitingBrowserTest,
-                       HintTextPrefsIncrementOnFirstImpression) {
-  SetMockTime(base::Time::Now());
-  base::subtle::ScopedTimeClockOverrides time_override(
-      &GetMockTime, /* time_ticks_override */ nullptr,
-      /* thread_ticks_override */ nullptr);
-
-  FocusAndPaint();
-
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 1);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 1);
-  const int today = (GetMockTime() - base::Time::UnixEpoch()).InDays();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintLastImpressionDay), today);
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsHintTextLimitingBrowserTest,
-                       HintTextPrefsIncrementOnSecondImpressionSameDay) {
-  SetMockTime(base::Time::Now());
-  base::subtle::ScopedTimeClockOverrides time_override(
-      &GetMockTime, /* time_ticks_override */ nullptr,
-      /* thread_ticks_override */ nullptr);
-
-  // First impression.
-  FocusAndPaint();
-
-  // Blur and refocus for a second impression on the same day.
-  ClickBrowserWindowCenter();
-  FocusAndPaint();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 2);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 2);
-  const int today = (GetMockTime() - base::Time::UnixEpoch()).InDays();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintLastImpressionDay), today);
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsHintTextLimitingBrowserTest,
-                       HintTextPrefsResetDailyCountOnNewDay) {
-  // Set the initial time and install the override.
-  SetMockTime(base::Time::Now());
-  base::subtle::ScopedTimeClockOverrides time_override(
-      &GetMockTime, /* time_ticks_override */ nullptr,
-      /* thread_ticks_override */ nullptr);
-
-  // First impression on the initial day.
-  FocusAndPaint();
-  const int initial_day = (GetMockTime() - base::Time::UnixEpoch()).InDays();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 1);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 1);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintLastImpressionDay),
-            initial_day);
-
-  // Advance time by one day to simulate a new day.
-  SetMockTime(GetMockTime() + base::Days(1));
-
-  // Blur and refocus for a second impression on the new day.
-  ClickBrowserWindowCenter();
-  FocusAndPaint();
-
-  // The daily count should reset to 1, and the total should be 2.
-  const int new_day = (GetMockTime() - base::Time::UnixEpoch()).InDays();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 2);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 1);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintLastImpressionDay), new_day);
-  EXPECT_NE(initial_day, new_day);
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsHintTextLimitingBrowserTest,
-                       HintTextPrefsRespectDailyLimit) {
-  SetMockTime(base::Time::Now());
-  base::subtle::ScopedTimeClockOverrides time_override(
-      &GetMockTime, /* time_ticks_override */ nullptr,
-      /* thread_ticks_override */ nullptr);
-
-  // Three impressions to hit the daily limit of 3.
-  FocusAndPaint();
-  ClickBrowserWindowCenter();
-  FocusAndPaint();
-  ClickBrowserWindowCenter();
-  FocusAndPaint();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 3);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 3);
-
-  // Try to record another impression. Prefs should not change.
-  ClickBrowserWindowCenter();
-  FocusAndPaint();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 3);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 3);
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsHintTextLimitingBrowserTest,
-                       HintTextPrefsRespectTotalLimit) {
-  SetMockTime(base::Time::Now());
-  base::subtle::ScopedTimeClockOverrides time_override(
-      &GetMockTime, /* time_ticks_override */ nullptr,
-      /* thread_ticks_override */ nullptr);
-
-  // Hit the total limit.
-  prefs()->SetInteger(omnibox::kAimHintTotalImpressions, 15);
-
-  // Try to record another impression. Prefs should not change.
-  FocusAndPaint();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 15);
-  // Daily count should not have been reset or incremented.
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 0);
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsHintTextLimitingBrowserTest,
-                       HintTextPrefsIncrementOncePerFocusSession) {
-  // Second paint in the same focus session should NOT increment prefs.
-  FocusAndPaint();
-  FocusAndPaint();
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 1);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 1);
-
-  // Blur and re-focus should now increment prefs.
-  ClickBrowserWindowCenter();
-  FocusAndPaint();
-
-  // Prefs should still not have changed.
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintTotalImpressions), 2);
-  EXPECT_EQ(prefs()->GetInteger(omnibox::kAimHintDailyImpressionsCount), 2);
-}
-
-class OmniboxViewViewsAIMButtonPreferenceTest
-    : public OmniboxViewViewsAIMBrowserTest {
- public:
-  OmniboxViewViewsAIMButtonPreferenceTest() {
-    scoped_feature_list_.InitAndDisableFeature(lens::features::kLensOverlay);
-  }
-
- protected:
-  void FocusOmnibox() {
-    omnibox()->SetUserText(u"");
-    OmniboxViewViews* view = static_cast<OmniboxViewViews*>(omnibox());
-    view->RequestFocus();
-    ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
-  }
-
-  OmniboxViewViews* omnibox_views() {
-    return static_cast<OmniboxViewViews*>(omnibox());
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsAIMButtonPreferenceTest,
-                       ButtonVisibilityTogglesWithPref_OmniboxFocused) {
-  FocusOmnibox();
-  IconLabelBubbleView* ai_mode_icon =
-      omnibox_views()->GetAiModePageActionIconView();
-  ASSERT_TRUE(ai_mode_icon);
-  EXPECT_TRUE(ai_mode_icon->GetVisible());
-
-  chrome::ToggleShowAiModeOmniboxButton(browser());
-  EXPECT_FALSE(ai_mode_icon->GetVisible());
-
-  chrome::ToggleShowAiModeOmniboxButton(browser());
-  EXPECT_TRUE(ai_mode_icon->GetVisible());
-}
-
-class OmniboxViewViewsAIMButtonDynamicTest
-    : public OmniboxViewViewsAIMBrowserTest {
- public:
-  OmniboxViewViewsAIMButtonDynamicTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {{omnibox::kWebUIOmniboxDynamicAiModeButton,
-          {{"Omnibox_DynamicAnimation", "true"}}}},
-        {lens::features::kLensOverlay});
-  }
-
- protected:
-  void FocusOmnibox() {
-    omnibox()->SetUserText(u"");
-    OmniboxViewViews* view = static_cast<OmniboxViewViews*>(omnibox());
-    view->RequestFocus();
-    ui_test_utils::WaitForViewFocus(browser(), VIEW_ID_OMNIBOX, true);
-  }
-
-  OmniboxViewViews* omnibox_views() {
-    return static_cast<OmniboxViewViews*>(omnibox());
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsAIMButtonDynamicTest,
-                       QueryShowsArrowIcon) {
-  FocusOmnibox();
-
-  IconLabelBubbleView* ai_mode_icon =
-      omnibox_views()->GetAiModePageActionIconView();
-  ASSERT_TRUE(ai_mode_icon);
-  EXPECT_TRUE(ai_mode_icon->GetVisible());
-
-  // Animation progress starts at 0.0 (Spark icon active)
-  ai_mode_icon->slide_animation_for_testing().SetSlideDuration(
-      base::Seconds(0));
-  EXPECT_EQ(ai_mode_icon->slide_animation_for_testing().GetCurrentValue(), 0.0);
-
-  // Simulate typing in progress
-  auto* edit_model = BrowserWindow::FromBrowser(browser())
-                         ->GetLocationBar()
-                         ->GetOmniboxController()
-                         ->edit_model();
-  edit_model->SetInputInProgress(true);
-  omnibox()->SetUserText(u"a", true);
-
-  // Animation should finish and progress should end at 1.0 (Arrow active)
-  EXPECT_EQ(ai_mode_icon->slide_animation_for_testing().GetCurrentValue(), 1.0);
-}
-
 // OmniboxViewViewsPlaceholderTest
 // -----------------------------------------------------------------------------
 
@@ -1778,38 +1082,11 @@ class OmniboxViewViewsPlaceholderTest : public InProcessBrowserTest {
  public:
   OmniboxViewViewsPlaceholderTest() {
     scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/
-        {contextual_tasks::kContextualTasks,
-         contextual_tasks::kContextualTasksForceEntryPointEligibility},
+        /*enabled_features=*/{},
         /*disabled_features=*/
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove these two Features.
-        {omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
-  }
-
-  void SetUpInProcessBrowserTestFixture() override {
-    create_services_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(
-                base::BindRepeating(&OmniboxViewViewsPlaceholderTest::
-                                        OnWillCreateBrowserContextServices,
-                                    base::Unretained(this)));
-  }
-
-  virtual void OnWillCreateBrowserContextServices(
-      content::BrowserContext* context) {
-    AimEligibilityServiceFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating([](content::BrowserContext* context)
-                                         -> std::unique_ptr<KeyedService> {
-          auto service =
-              std::make_unique<testing::NiceMock<MockAimEligibilityService>>(
-                  *Profile::FromBrowserContext(context)->GetPrefs(), nullptr,
-                  nullptr, nullptr);
-          ON_CALL(*service, IsAimEligible())
-              .WillByDefault(testing::Return(true));
-          return service;
-        }));
+        {omnibox::internal::kWebUIOmniboxPopup});
   }
 
  protected:
@@ -1829,27 +1106,7 @@ class OmniboxViewViewsPlaceholderTest : public InProcessBrowserTest {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-  base::CallbackListSubscription create_services_subscription_;
 };
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
-                       ContextualTasksPlaceholderForContextualTasksPage) {
-  // Navigate to the Contextual Tasks page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Verify the Contextual Tasks placeholder text should be applied.
-  EXPECT_TRUE(
-      omnibox::ShouldInstallContextualTasksPlaceholderText(location_bar()));
-
-  // Verify the placeholder text is set to the page title.
-  std::u16string page_title = web_contents()->GetTitle();
-  EXPECT_FALSE(page_title.empty());
-  EXPECT_EQ(page_title, omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-}
-
 IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
                        DefaultSearchEnginePlaceholderForNewTabPage) {
   // Navigate to the New Tab Page.
@@ -1859,10 +1116,6 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
   ASSERT_NO_FATAL_FAILURE(
       ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER));
 
-  // Verify the Contextual Tasks placeholder text should NOT be applied.
-  EXPECT_FALSE(
-      omnibox::ShouldInstallContextualTasksPlaceholderText(location_bar()));
-
   // Verify the placeholder text is set to the default search engine.
   EXPECT_EQ(u"Search Google or type a URL",
             omnibox_view()->GetPlaceholderText());
@@ -1870,105 +1123,6 @@ IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
   EXPECT_EQ(u"", omnibox_view()->GetText());
 }
 
-// TODO(crbug.com/470861729): Crashes on linux blink web tests. Re-enable after
-// fixing.
-#if BUILDFLAG(IS_LINUX)
-#define MAYBE_NavigationToAndFromContextualTasks \
-  DISABLED_NavigationToAndFromContextualTasks
-#else
-#define MAYBE_NavigationToAndFromContextualTasks \
-  NavigationToAndFromContextualTasks
-#endif
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
-                       MAYBE_NavigationToAndFromContextualTasks) {
-  // Navigate to about:blank.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
-  EXPECT_FALSE(
-      omnibox::ShouldInstallContextualTasksPlaceholderText(location_bar()));
-
-  // Verify the placeholder text is the default search engine.
-  EXPECT_EQ(u"Search Google or type a URL",
-            omnibox_view()->GetPlaceholderText());
-  // Verify the display text is set to the page URL.
-  EXPECT_EQ(u"about:blank", omnibox_view()->GetText());
-
-  // Navigate to the Contextual Tasks page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-  EXPECT_TRUE(
-      omnibox::ShouldInstallContextualTasksPlaceholderText(location_bar()));
-
-  // Verify the placeholder is set to the page title.
-  EXPECT_EQ(web_contents()->GetTitle(), omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-
-  // Navigate to the New Tab Page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           chrome::ChromeUINewTabURLAsGURL()));
-  ASSERT_NO_FATAL_FAILURE(
-      ui_test_utils::ClickOnView(browser(), VIEW_ID_TAB_CONTAINER));
-  EXPECT_FALSE(
-      omnibox::ShouldInstallContextualTasksPlaceholderText(location_bar()));
-
-  // Verify the placeholder text is set to the default search engine.
-  EXPECT_EQ(u"Search Google or type a URL",
-            omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-
-  // Navigate back to the Contextual Tasks page.
-  web_contents()->GetController().GoBack();
-  EXPECT_TRUE(content::WaitForLoadStop(web_contents()));
-  EXPECT_TRUE(
-      omnibox::ShouldInstallContextualTasksPlaceholderText(location_bar()));
-
-  // Verify the placeholder is set to the page title.
-  EXPECT_EQ(web_contents()->GetTitle(), omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-
-  // Navigate forward to the New Tab Page.
-  web_contents()->GetController().GoForward();
-  EXPECT_TRUE(content::WaitForLoadStop(web_contents()));
-  EXPECT_FALSE(
-      omnibox::ShouldInstallContextualTasksPlaceholderText(location_bar()));
-
-  // Verify the placeholder text is set to the default search engine.
-  EXPECT_EQ(u"Search Google or type a URL",
-            omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-}
-
-IN_PROC_BROWSER_TEST_F(OmniboxViewViewsPlaceholderTest,
-                       TitleChangeUpdatesPlaceholder) {
-  // Navigate to the Contextual Tasks page.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(
-      browser(), GURL(chrome::kChromeUIContextualTasksURL)));
-
-  // Verify the placeholder text is set to the initial page title.
-  EXPECT_EQ(web_contents()->GetTitle(), omnibox_view()->GetPlaceholderText());
-  // Verify the display text is empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-
-  // Update the title through the navigation entry which notifies the observers
-  // immediately.
-  content::NavigationEntry* entry =
-      web_contents()->GetController().GetLastCommittedEntry();
-  const std::u16string kNewTitle = u"New Contextual Task Title";
-  web_contents()->UpdateTitleForEntry(entry, kNewTitle);
-
-  // Verify the placeholder text is updated to the new page title.
-  EXPECT_TRUE(
-      omnibox::ShouldInstallContextualTasksPlaceholderText(location_bar()));
-  EXPECT_EQ(kNewTitle, web_contents()->GetTitle());
-  EXPECT_EQ(kNewTitle, omnibox_view()->GetPlaceholderText());
-  // Verify the display text remains empty.
-  EXPECT_EQ(u"", omnibox_view()->GetText());
-}
-
-#if !BUILDFLAG(IS_CHROMEOS)
 // Tests for dump accessibility events related to the omnibox.
 class OmniboxViewViewsDumpAccessibilityEventsTest
     : public views::DumpAccessibilityEventsViewsTestBase {
@@ -2045,5 +1199,3 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::ValuesIn(
         views::DumpAccessibilityEventsViewsTestBase::EventTestPasses()),
     views::EventTestPassToString());
-
-#endif

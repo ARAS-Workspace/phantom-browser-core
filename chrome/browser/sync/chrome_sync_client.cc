@@ -16,16 +16,12 @@
 #include "base/syslog_logging.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/sync/glue/extensions_activity_monitor.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_paths.h"
 #include "components/browser_sync/sync_engine_factory_impl.h"
-#include "components/network_time/network_time_tracker.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/prefs/pref_service.h"
-#include "components/supervised_user/core/browser/family_link_settings_service.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/model/data_type_store_service.h"
 #include "components/sync/service/trusted_vault_synthetic_field_trial.h"
@@ -38,11 +34,6 @@ namespace browser_sync {
 namespace {
 
 using content::BrowserThread;
-
-#if BUILDFLAG(IS_WIN)
-constexpr base::FilePath::CharType kLoopbackServerBackendFilename[] =
-    FILE_PATH_LITERAL("profile.pb");
-#endif  // BUILDFLAG(IS_WIN)
 
 // A global variable is needed to detect multi-profile scenarios where more than
 // one profile try to register a synthetic field trial. Rather than using a
@@ -69,17 +60,13 @@ ChromeSyncClient::ChromeSyncClient(
     PrefService* pref_service,
     signin::IdentityManager* identity_manager,
     trusted_vault::TrustedVaultService* trusted_vault_service,
-    syncer::SyncInvalidationsService* sync_invalidations_service,
     syncer::DeviceInfoSyncService* device_info_sync_service,
     syncer::DataTypeStoreService* data_type_store_service,
-    supervised_user::FamilyLinkSettingsService* family_link_settings_service,
     std::unique_ptr<ExtensionsActivityMonitor> extensions_activity_monitor)
     : profile_base_name_(profile_base_name),
       pref_service_(pref_service),
       identity_manager_(identity_manager),
       trusted_vault_service_(trusted_vault_service),
-      sync_invalidations_service_(sync_invalidations_service),
-      family_link_settings_service_(family_link_settings_service),
       extensions_activity_monitor_(std::move(extensions_activity_monitor)),
       engine_factory_(this,
                       device_info_sync_service->GetDeviceInfoTracker(),
@@ -99,36 +86,9 @@ signin::IdentityManager* ChromeSyncClient::GetIdentityManager() {
   return identity_manager_;
 }
 
-network_time::NetworkTimeTracker* ChromeSyncClient::GetNetworkTimeTracker() {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  return g_browser_process->network_time_tracker();
-}
-
 base::FilePath ChromeSyncClient::GetLocalSyncBackendFolder() {
   base::FilePath local_sync_backend_folder =
       GetPrefService()->GetFilePath(syncer::prefs::kLocalSyncBackendDir);
-
-#if BUILDFLAG(IS_WIN)
-  if (local_sync_backend_folder.empty()) {
-    if (!base::PathService::Get(chrome::DIR_ROAMING_USER_DATA,
-                                &local_sync_backend_folder)) {
-      SYSLOG(WARNING) << "Local sync can not get the roaming profile folder.";
-      return base::FilePath();
-    }
-  }
-
-  // This code as it is now will assume the same profile order is present on
-  // all machines, which is not a given. It is to be defined if only the
-  // Default profile should get this treatment or all profile as is the case
-  // now.
-  // TODO(pastarmovj): http://crbug.com/41291598 Decide if only the Default one
-  // should be considered roamed. For now the code assumes all profiles are
-  // created in the same order on all machines.
-  local_sync_backend_folder =
-      local_sync_backend_folder.Append(profile_base_name_);
-  local_sync_backend_folder =
-      local_sync_backend_folder.Append(kLoopbackServerBackendFilename);
-#endif  // BUILDFLAG(IS_WIN)
 
   return local_sync_backend_folder;
 }
@@ -136,11 +96,6 @@ base::FilePath ChromeSyncClient::GetLocalSyncBackendFolder() {
 trusted_vault::TrustedVaultClient* ChromeSyncClient::GetTrustedVaultClient() {
   return trusted_vault_service_->GetTrustedVaultClient(
       trusted_vault::SecurityDomainId::kChromeSync);
-}
-
-syncer::SyncInvalidationsService*
-ChromeSyncClient::GetSyncInvalidationsService() {
-  return sync_invalidations_service_;
 }
 
 scoped_refptr<syncer::ExtensionsActivity>
@@ -153,9 +108,6 @@ syncer::SyncEngineFactory* ChromeSyncClient::GetSyncEngineFactory() {
 }
 
 bool ChromeSyncClient::IsCustomPassphraseAllowed() {
-  if (family_link_settings_service_) {
-    return family_link_settings_service_->IsCustomPassphraseAllowed();
-  }
   return true;
 }
 
@@ -194,10 +146,6 @@ void ChromeSyncClient::RegisterTrustedVaultAutoUpgradeSyntheticFieldTrial(
   ChromeMetricsServiceAccessor::RegisterSyntheticFieldTrial(
       syncer::kTrustedVaultAutoUpgradeSyntheticFieldTrialName, group_name,
       variations::SyntheticTrialAnnotationMode::kCurrentLog);
-}
-
-bool ChromeSyncClient::IsMetricsAndCrashReportingEnabled() {
-  return ChromeMetricsServiceAccessor::IsMetricsAndCrashReportingEnabled();
 }
 
 }  // namespace browser_sync

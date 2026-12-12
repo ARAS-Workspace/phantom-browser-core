@@ -27,11 +27,6 @@ source_set("features") {
     "//build/config/compiler:wexit_time_destructors",
     "//build/config/compiler:wglobal_constructors",
   ]
-
-  if (is_android) {
-    sources += [ "feature_map.cc" ]
-    deps += [ "android:gwp_asan_jni" ]
-  }
 }
 
 component("client") {
@@ -50,10 +45,6 @@ component("client") {
     "thread_local_random_bit_generator.h",
     "thread_local_state.h",
   ]
-
-  if (is_win) {
-    sources += [ "guarded_page_allocator_win.cc" ]
-  }
 
   if (is_posix) {
     sources += [ "guarded_page_allocator_posix.cc" ]
@@ -99,10 +90,6 @@ component("client") {
   ]
 
   configs += [ ":gwp_asan_implementation" ]
-
-  if (is_android || is_ios) {
-    deps += [ "//components/crash/core/app" ]
-  }
 }
 
 source_set("unit_tests") {
@@ -114,7 +101,7 @@ source_set("unit_tests") {
     "sampling_helpers_unittest.cc",
   ]
 
-  if (use_allocator_shim && !is_ios) {
+  if (use_allocator_shim) {
     sources += [
       "extreme_lightweight_detector_malloc_shims_unittest.cc",
       "extreme_lightweight_detector_quarantine_unittest.cc",
@@ -124,7 +111,7 @@ source_set("unit_tests") {
     ]
   }
 
-  if (use_partition_alloc && !is_ios) {
+  if (use_partition_alloc) {
     sources += [
       "lightweight_detector/partitionalloc_shims_unittest.cc",
       "sampling_partitionalloc_shims_unittest.cc",

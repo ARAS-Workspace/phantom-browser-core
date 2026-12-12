@@ -85,19 +85,6 @@ gfx::Rect DummyTextInputClient::GetSelectionBoundingBox() const {
   return gfx::Rect();
 }
 
-#if BUILDFLAG(IS_WIN)
-std::optional<gfx::Rect> DummyTextInputClient::GetProximateCharacterBounds(
-    const gfx::Range& range) const {
-  return std::nullopt;
-}
-
-std::optional<size_t> DummyTextInputClient::GetProximateCharacterIndexFromPoint(
-    const gfx::Point& screen_point_in_dips,
-    IndexFromPointFlags flags) const {
-  return std::nullopt;
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 bool DummyTextInputClient::GetCompositionCharacterBounds(
     size_t index,
     gfx::Rect* rect) const {
@@ -175,7 +162,7 @@ bool DummyTextInputClient::ShouldDoLearning() {
   return false;
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 bool DummyTextInputClient::SetCompositionFromExistingText(
     const gfx::Range& range,
     const std::vector<ui::ImeTextSpan>& ui_ime_text_spans) {
@@ -183,54 +170,8 @@ bool DummyTextInputClient::SetCompositionFromExistingText(
 }
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-gfx::Range DummyTextInputClient::GetAutocorrectRange() const {
-  return autocorrect_range_;
-}
-gfx::Rect DummyTextInputClient::GetAutocorrectCharacterBounds() const {
-  return gfx::Rect();
-}
-
-bool DummyTextInputClient::SetAutocorrectRange(
-    const gfx::Range& range) {
-  if (autocorrect_enabled_) {
-    autocorrect_range_ = range;
-  }
-  return autocorrect_enabled_;
-}
-
-std::optional<GrammarFragment>
-DummyTextInputClient::GetGrammarFragmentAtCursor() const {
-  for (const auto& fragment : grammar_fragments_) {
-    if (fragment.range.Contains(cursor_range_)) {
-      return fragment;
-    }
-  }
-  return std::nullopt;
-}
-
-bool DummyTextInputClient::ClearGrammarFragments(const gfx::Range& range) {
-  grammar_fragments_.clear();
-  return true;
-}
-
-bool DummyTextInputClient::AddGrammarFragments(
-    const std::vector<GrammarFragment>& fragments) {
-  grammar_fragments_.insert(grammar_fragments_.end(), fragments.begin(),
-                            fragments.end());
-  return true;
-}
-#endif
-
 void DummyTextInputClient::GetActiveTextInputControlLayoutBounds(
     std::optional<gfx::Rect>* control_bounds,
     std::optional<gfx::Rect>* selection_bounds) {}
-
-#if BUILDFLAG(IS_WIN)
-void DummyTextInputClient::SetActiveCompositionForAccessibility(
-    const gfx::Range& range,
-    const std::u16string& active_composition_text,
-    bool is_composition_committed) {}
-#endif
 
 }  // namespace ui

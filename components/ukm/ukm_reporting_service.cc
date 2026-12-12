@@ -13,7 +13,6 @@
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
-#include "build/build_config.h"
 #include "components/background_task_scheduler/task_ids.h"
 #include "components/metrics/metrics_logs_event_manager.h"
 #include "components/metrics/metrics_service_client.h"
@@ -25,10 +24,6 @@
 #include "components/ukm/ukm_service.h"
 #include "components/ukm/unsent_log_store_metrics_impl.h"
 #include "third_party/zlib/google/compression_utils.h"
-
-#if BUILDFLAG(IS_IOS)
-#include "components/ukm/ios/ukm_reporting_ios_util.h"
-#endif
 
 namespace ukm {
 
@@ -131,9 +126,6 @@ void UkmReportingService::LogResponseOrErrorCode(int response_code,
 }
 
 void UkmReportingService::LogSuccessLogSize(size_t log_size) {
-#if BUILDFLAG(IS_IOS)
-  IncrementUkmLogSizeOnSuccessCounter();
-#endif
   UMA_HISTOGRAM_COUNTS_10000("UKM.LogSize.OnSuccess", log_size / 1024);
 }
 

@@ -13,8 +13,6 @@
 #include "components/permissions/permission_context_base.h"
 #include "components/permissions/permission_request_data.h"
 #include "content/public/browser/browser_context.h"
-#include "mojo/public/cpp/bindings/remote.h"
-#include "services/device/public/mojom/geolocation_control.mojom.h"
 
 class PrefService;
 
@@ -56,18 +54,6 @@ class GeolocationPermissionContext : public PermissionContextBase {
     virtual bool DecidePermission(const PermissionRequestData& request_data,
                                   BrowserPermissionCallback* callback,
                                   GeolocationPermissionContext* context) = 0;
-
-#if BUILDFLAG(IS_ANDROID)
-    // Returns whether or not this |web_contents| is interactable.
-    virtual bool IsInteractable(content::WebContents* web_contents) = 0;
-
-    // Gets the pref service associated with |browser_context|.
-    virtual PrefService* GetPrefs(content::BrowserContext* browser_context) = 0;
-
-    // Returns whether |requesting_origin| is the default search engine.
-    virtual bool IsRequestingOriginDSE(content::BrowserContext* browser_context,
-                                       const GURL& requesting_origin) = 0;
-#endif
   };
 
   GeolocationPermissionContext(content::BrowserContext* browser_context,
@@ -100,10 +86,6 @@ class GeolocationPermissionContext : public PermissionContextBase {
 
   void UpdateTabContext(const PermissionRequestData& request_data,
                         bool allowed) override;
-
-  device::mojom::GeolocationControl* GetGeolocationControl();
-
-  mojo::Remote<device::mojom::GeolocationControl> geolocation_control_;
 
   base::WeakPtrFactory<GeolocationPermissionContext> weak_factory_{this};
 };

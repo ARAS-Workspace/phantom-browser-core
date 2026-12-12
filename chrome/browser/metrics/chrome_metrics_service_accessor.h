@@ -20,7 +20,6 @@ class BrowserProcessImpl;
 class BrowserWindowInterface;
 class CampaignsManagerClientImpl;
 class ChromeMetricsServiceClient;
-class ChromePasswordManagerClient;
 class GlobalFeatures;
 class HttpsFirstModeService;
 class NavigationMetricsRecorder;
@@ -30,10 +29,6 @@ namespace {
 class CrashesDOMHandler;
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-class ChromeCameraAppUIDelegate;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 namespace browser_sync {
 class ChromeSyncClient;
 }
@@ -41,15 +36,6 @@ class ChromeSyncClient;
 namespace subscription_eligibility {
 class SubscriptionEligibilityMetricsProvider;
 }  // namespace subscription_eligibility
-
-namespace supervised_user {
-class MetricsServiceAccessorDelegateImpl;
-}
-
-class ChromeDomainReliabilityDelegate;
-namespace domain_reliability {
-class TestDomainReliabilityServiceDelegate;
-}
 
 namespace extensions {
 class ChromeGuestViewManagerDelegate;
@@ -78,9 +64,6 @@ class ChromeOnDeviceModelServiceController;
 
 namespace safe_browsing {
 class ChromeSafeBrowsingUIManagerDelegate;
-class DownloadUrlSBClient;
-class ExtensionTelemetryService;
-class IncidentReportingService;
 class ServicesDelegateDesktop;
 
 namespace internal {
@@ -91,14 +74,6 @@ class ReporterRunner;
 namespace settings {
 class MetricsReportingHandler;
 }
-
-namespace segmentation_platform {
-class FieldTrialRegisterImpl;
-}
-
-namespace feed {
-class FeedServiceDelegateImpl;
-}  // namespace feed
 
 namespace browser_sync {
 class DeviceInfoSyncClientImpl;
@@ -117,10 +92,6 @@ namespace settings {
 class PerSessionSettingsUserActionTracker;
 }  // namespace settings
 }  // namespace ash
-
-namespace readaloud {
-class SyntheticTrial;
-}
 
 namespace tab_groups {
 class TabGroupTrial;
@@ -153,8 +124,6 @@ class ChromeMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class ChromeContentBrowserClient;
   friend class ChromeMetricsServicesManagerClient;
   friend class browser_sync::ChromeSyncClient;
-  friend class ChromeDomainReliabilityDelegate;
-  friend class domain_reliability::TestDomainReliabilityServiceDelegate;
   friend class extensions::ChromeGuestViewManagerDelegate;
   friend class extensions::ChromeMetricsPrivateDelegate;
   friend class extensions::GlicPrivateInvokeFunction;
@@ -167,27 +136,18 @@ class ChromeMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class settings::MetricsReportingHandler;
   friend class UmaSessionStats;
   friend class safe_browsing::ChromeSafeBrowsingUIManagerDelegate;
-  friend class safe_browsing::DownloadUrlSBClient;
-  friend class safe_browsing::ExtensionTelemetryService;
-  friend class safe_browsing::IncidentReportingService;
   friend class safe_browsing::ServicesDelegateDesktop;
   friend class safe_browsing::internal::ReporterRunner;
-  friend class segmentation_platform::FieldTrialRegisterImpl;
   friend class ChromeMetricsServiceClient;
-  friend class ChromePasswordManagerClient;
   friend class NavigationMetricsRecorder;
   friend class ChromeBrowserMainExtraPartsGpu;
   friend class BrowserWindowInterface;
   friend class BrowserProcessImpl;
   friend class GlobalFeatures;
   friend class subscription_eligibility::SubscriptionEligibilityMetricsProvider;
-  friend class supervised_user::MetricsServiceAccessorDelegateImpl;
-  friend class glic::GlicMetricsProvider;
-  friend class glic::GlicSyntheticTrialManager;
   friend class OptimizationGuideKeyedService;
   friend class optimization_guide::ChromeOnDeviceModelServiceController;
   friend class WebUITabStripFieldTrial;
-  friend class feed::FeedServiceDelegateImpl;
   friend class FirstRunService;
   friend class browser_sync::DeviceInfoSyncClientImpl;
   friend class HttpsFirstModeService;
@@ -195,15 +155,8 @@ class ChromeMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class DataSharingUI;
   // Used to register synthetic trials for ongoing growth experiments.
   friend class CampaignsManagerClientImpl;
-  friend class readaloud::SyntheticTrial;
   friend class tab_groups::TabGroupTrial;
-#if !BUILDFLAG(IS_ANDROID)
   friend class DefaultBrowserPromptTrial;
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  friend class ChromeCameraAppUIDelegate;
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Testing related friends.
   friend class first_run::FirstRunMasterPrefsVariationsSeedTest;
@@ -213,7 +166,6 @@ class ChromeMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class ClonedInstallClientIdResetBrowserTest;
   friend class metrics::ChromeOSPerUserMetricsBrowserTestBase;
   friend class SampledOutClientIdSavedBrowserTest;
-  friend class MetricsInternalsUIBrowserTestWithLog;
   friend class metrics::CrOSPreChoiceMetricsManagerTest;
   FRIEND_TEST_ALL_PREFIXES(ChromeMetricsServiceAccessorTest,
                            MetricsReportingEnabled);

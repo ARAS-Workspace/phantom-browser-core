@@ -3,10 +3,8 @@
 // found in the LICENSE file.
 
 // clang-format off
-import type {SettingsRoutes} from 'chrome://settings/settings.js';
 import {resetRouterForTesting, buildRouter, loadTimeData, Route, Router, routes, resetPageVisibilityForTesting} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 
 // clang-format on
 
@@ -281,7 +279,6 @@ suite('Basic', function() {
   test('pageVisibility affects route availability', function() {
     resetPageVisibilityForTesting({
       appearance: false,
-      yourSavedInfo: false,
       defaultBrowser: false,
       onStartup: false,
       reset: false,
@@ -345,18 +342,6 @@ suite('Basic', function() {
     resetRouterForTesting();
     assertTrue(!!routes.ACCOUNT);
   });
-
-  test('google services route existence', function() {
-    resetPageVisibilityForTesting({people: true});
-
-    loadTimeData.overrideValues({replaceSyncPromosWithSignInPromos: false});
-    resetRouterForTesting();
-    assertFalse(!!routes.GOOGLE_SERVICES);
-
-    loadTimeData.overrideValues({replaceSyncPromosWithSignInPromos: true});
-    resetRouterForTesting();
-    assertTrue(!!routes.GOOGLE_SERVICES);
-  });
   // </if>
 
   test('search engines route existence', function() {
@@ -417,36 +402,5 @@ suite('NonExistentRoute', function() {
   test('redirect to basic', function() {
     assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
     assertEquals('/', location.pathname);
-  });
-});
-
-suite('SafetyHub', function() {
-  let routes: SettingsRoutes;
-
-  function setupRoutes() {
-    resetPageVisibilityForTesting();
-    resetRouterForTesting();
-    routes = Router.getInstance().getRoutes();
-  }
-
-  test('SafetyHubRouteReachable', async function() {
-    setupRoutes();
-    let path = Router.getInstance().getCurrentRoute().path;
-    assertEquals('/', path);
-
-    Router.getInstance().navigateTo(routes.SAFETY_HUB);
-    await flushTasks();
-
-    // Assert that the route is changed to safety hub.
-    path = Router.getInstance().getCurrentRoute().path;
-    assertEquals('/safetyCheck', path);
-  });
-
-  test('SafetyHubRouteNotReachableInGuestMode', function() {
-    loadTimeData.overrideValues({isGuest: true});
-    setupRoutes();
-
-    // Safety Hub should not be reachable in Guest mode.
-    assertEquals(undefined, routes.SAFETY_HUB);
   });
 });

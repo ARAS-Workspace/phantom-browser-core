@@ -13,13 +13,7 @@ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 //  these values for better type check when `loadTimeData` is no longer needed.
 export const Page = {
   HISTORY: 'history',
-  HISTORY_CLUSTERS: 'grouped',
-  SYNCED_TABS: 'syncedTabs',
-  PRODUCT_SPECIFICATIONS_LISTS: 'comparisonTables',
 };
-
-// The ids of pages with corresponding tabs in the order of their tab indices.
-export const TABBED_PAGES = [Page.HISTORY, Page.HISTORY_CLUSTERS];
 
 export class HistoryRouterElement extends CrLitElement {
   static get is() {
@@ -32,9 +26,6 @@ export class HistoryRouterElement extends CrLitElement {
 
   static override get properties() {
     return {
-      lastSelectedTab: {
-        type: Number,
-      },
       selectedPage: {
         type: String,
         notify: true,
@@ -46,7 +37,6 @@ export class HistoryRouterElement extends CrLitElement {
     };
   }
 
-  accessor lastSelectedTab: number = -1;
   accessor selectedPage: string = '';
   accessor queryState: QueryState = {
     incremental: false,
@@ -56,7 +46,6 @@ export class HistoryRouterElement extends CrLitElement {
     includeUserVisits: true,
     includeActorVisits: true,
   };
-  timeRangeStart?: Date;
 
   private eventTracker_: EventTracker = new EventTracker();
 
@@ -116,36 +105,20 @@ export class HistoryRouterElement extends CrLitElement {
     if (this.queryState.searchTerm) {
       queryParams.set('q', this.queryState.searchTerm);
     }
-    if (this.queryState.after) {
-      queryParams.set('after', this.queryState.after);
-    }
     router.setQueryParams(queryParams);
   }
 
   private onPathChanged_(newPath: string) {
     const sections = newPath.substr(1).split('/');
-    const page = sections[0] ||
-        (window.location.search ? 'history' :
-                                  TABBED_PAGES[this.lastSelectedTab]);
+    const page = sections[0] || Page.HISTORY;
     // TODO(b/338245900): This is kind of nasty. Without cr-tabs to constrain
     //   `selectedPage`, this can be set to an arbitrary value from the URL.
     //   To fix this, we should constrain the selected pages to an actual enum.
-    this.selectedPage = page!;
+    this.selectedPage = page;
   }
 
   private onQueryParamsChanged_(newParams: URLSearchParams) {
-    const changes: {search: string, after?: string} = {search: ''};
-    changes.search = newParams.get('q') || '';
-    let after = '';
-    const afterFromParams = newParams.get('after');
-    if (!!afterFromParams && afterFromParams.match(/^\d{4}-\d{2}-\d{2}$/)) {
-      const afterAsDate = new Date(afterFromParams);
-      if (!isNaN(afterAsDate.getTime())) {
-        after = afterFromParams;
-      }
-    }
-    changes.after = after;
-    this.fire('change-query', changes);
+    this.fire('change-query', {search: newParams.get('q') || ''});
   }
 }
 

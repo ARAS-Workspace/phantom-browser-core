@@ -15,7 +15,6 @@
 #include "base/functional/bind.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
-#include "base/strings/stringprintf.h"
 #include "base/test/scoped_path_override.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
@@ -23,9 +22,7 @@
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_service_test_base.h"
 #include "chrome/browser/extensions/external_provider_manager.h"
-#include "chrome/browser/extensions/external_testing_loader.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
-#include "chrome/browser/web_applications/preinstalled_app_install_features.h"
 #include "chrome/common/chrome_constants.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
@@ -47,20 +44,7 @@
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/customization/customization_document.h"
-#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "chromeos/ash/components/system/fake_statistics_provider.h"
-#include "chromeos/ash/components/system/statistics_provider.h"
-#include "components/user_manager/scoped_user_manager.h"
-#else
 #include "chrome/browser/extensions/preinstalled_extensions.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/test/test_reg_util_win.h"
-#include "base/win/registry.h"
-#endif
 
 namespace extensions {
 
@@ -91,13 +75,6 @@ constexpr const TestServerExtension kTestServerExtensions[] = {
 const char kExternalExtensionId[] = "ghpipljflpbfljcfjlhfbfcpoklobpji";
 #endif
 
-#if BUILDFLAG(IS_WIN)
-const char kExternalExtensionCrxPath[] =
-    "external\\ghpipljflpbfljcfjlhfbfcpoklobpji.crx";
-const wchar_t kExternalExtensionRegistryKey[] =
-    L"Software\\Google\\Chrome\\Extensions\\ghpipljflpbfljcfjlhfbfcpoklobpji";
-#endif
-
 class ExternalProviderImplTest : public ExtensionServiceTestBase {
  public:
   ExternalProviderImplTest() = default;
@@ -116,10 +93,6 @@ class ExternalProviderImplTest : public ExtensionServiceTestBase {
   }
 
   void InitService(bool autoupdate_enabled) {
-#if BUILDFLAG(IS_CHROMEOS)
-    user_manager::ScopedUserManager scoped_user_manager(
-        std::make_unique<ash::FakeChromeUserManager>());
-#endif
     InitializeExtensionServiceWithUpdaterAndPrefs(autoupdate_enabled);
 
     extension_updater()->SetExtensionCacheForTesting(
@@ -159,29 +132,10 @@ class ExternalProviderImplTest : public ExtensionServiceTestBase {
   }
 
   void OverrideExternalExtensionsPath() {
-    // Windows doesn't use the provider that installs the |kExternalAppId|
-    // extension implicitly, so to test that the blocking policy works on
-    // Windows it is installed through a Windows-specific registry provider.
-#if BUILDFLAG(IS_WIN)
-    EXPECT_NO_FATAL_FAILURE(
-        registry_override_manager_.OverrideRegistry(HKEY_CURRENT_USER));
-    EXPECT_EQ(
-        ERROR_SUCCESS,
-        external_extension_key_.Create(
-            HKEY_CURRENT_USER, kExternalExtensionRegistryKey, KEY_ALL_ACCESS));
-    EXPECT_EQ(
-        ERROR_SUCCESS,
-        external_extension_key_.WriteValue(
-            L"path",
-            data_dir().AppendASCII(kExternalExtensionCrxPath).value().c_str()));
-    EXPECT_EQ(ERROR_SUCCESS,
-              external_extension_key_.WriteValue(L"version", L"1"));
-#else
     external_externsions_overrides_ =
         std::make_unique<base::ScopedPathOverride>(
             chrome::DIR_EXTERNAL_EXTENSIONS,
             data_dir().AppendASCII("external_extension"));
-#endif
   }
 
   void SetExternalExtensionsBlockedByPolicy(const bool block_external) {
@@ -276,23 +230,11 @@ class ExternalProviderImplTest : public ExtensionServiceTestBase {
   std::unique_ptr<base::ScopedPathOverride> external_externsions_overrides_;
   std::unique_ptr<ExtensionCacheFake> test_extension_cache_;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // chromeos::ServicesCustomizationExternalLoader is hooked up as an
-  // ExternalLoader and depends on a functioning StatisticsProvider.
-  ash::system::ScopedFakeStatisticsProvider fake_statistics_provider_;
-#endif
-
-#if BUILDFLAG(IS_WIN)
-  // Registry key pointing to the external extension for Windows.
-  base::win::RegKey external_extension_key_;
-  registry_util::RegistryOverrideManager registry_override_manager_;
-#endif
 };
 
 }  // namespace
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-#if !BUILDFLAG(IS_ANDROID)
 // The in-app payments app is not bundled on Android, see crbug.com/409396604.
 TEST_F(ExternalProviderImplTest, InAppPayments) {
   InitServiceWithExternalProviders();
@@ -302,9 +244,7 @@ TEST_F(ExternalProviderImplTest, InAppPayments) {
   EXPECT_TRUE(registry()->GetInstalledExtension(kInAppPaymentsApp.app_id));
   EXPECT_TRUE(registrar()->IsExtensionEnabled(kInAppPaymentsApp.app_id));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(ExternalProviderImplTest, DocsOfflineExtensionIsDefaultInstalled) {
   // No need to test the actual auto update, that's tested above and below.
   // Also, we don't have a dummy test CRX for Docs Offline like we do for
@@ -337,7 +277,6 @@ TEST_F(ExternalProviderImplTest, DocsOfflineExtensionIsNotReinstalled) {
   auto* manager = PendingExtensionManager::Get(profile());
   EXPECT_FALSE(manager->IsIdPending(extension_misc::kDocsOfflineExtensionId));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(ExternalProviderImplTest, BlockedExternalUserProviders) {
   OverrideExternalExtensionsPath();
@@ -359,53 +298,5 @@ TEST_F(ExternalProviderImplTest, NotBlockedExternalUserProviders) {
   EXPECT_TRUE(registry()->GetInstalledExtension(kExternalExtensionId));
 }
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-
-// Desktop Android does not support web apps.
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-TEST_F(ExternalProviderImplTest, WebAppMigrationFlag) {
-  InitService(/*autoupdate_enabled=*/true);
-
-  const std::string json = base::StringPrintf(
-      R"(
-        {
-          "%s": {
-            "external_update_url": "%s",
-            "web_app_migration_flag": "TestFeature"
-          }
-        }
-      )",
-      kGoodApp.app_id,
-      test_server_->GetURL(kGoodApp.update_path).spec().c_str());
-  external_provider_manager()->AddProviderForTesting(
-      std::make_unique<ExternalProviderImpl>(
-          external_provider_manager(),
-          base::MakeRefCounted<ExternalTestingLoader>(
-              json, base::FilePath(FILE_PATH_LITERAL("//absolute/path"))),
-          profile(), mojom::ManifestLocation::kExternalPref,
-          mojom::ManifestLocation::kExternalPrefDownload, Extension::NO_FLAGS));
-
-  // App is not installed, we should not install if the flag is enabled.
-  {
-    base::AutoReset<bool> testing_scope =
-        web_app::SetPreinstalledAppInstallFeatureAlwaysEnabledForTesting();
-    AwaitCheckForExternalUpdates();
-    EXPECT_FALSE(registry()->GetInstalledExtension(kGoodApp.app_id));
-  }
-
-  // Disable the flag to install the app.
-  {
-    AwaitCheckForExternalUpdates();
-    EXPECT_TRUE(registry()->GetInstalledExtension(kGoodApp.app_id));
-  }
-
-  // App is now installed, we should not uninstall if the flag is enabled.
-  {
-    base::AutoReset<bool> testing_scope =
-        web_app::SetPreinstalledAppInstallFeatureAlwaysEnabledForTesting();
-    AwaitCheckForExternalUpdates();
-    EXPECT_TRUE(registry()->GetInstalledExtension(kGoodApp.app_id));
-  }
-}
-#endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
 
 }  // namespace extensions

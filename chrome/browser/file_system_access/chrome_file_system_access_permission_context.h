@@ -23,19 +23,12 @@
 #include "chrome/browser/file_system_access/file_system_access_permission_request_manager.h"
 #include "chrome/browser/permissions/one_time_permissions_tracker.h"
 #include "chrome/browser/permissions/one_time_permissions_tracker_observer.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/permissions/features.h"
 #include "components/permissions/object_permission_context_base.h"
 #include "content/public/browser/file_system_access_permission_context.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_manager.mojom-forward.h"
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/web_applications/web_app_install_manager.h"
 #include "chrome/browser/web_applications/web_app_install_manager_observer.h"
-#endif
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-#include "components/enterprise/common/files_scan_data.h"
-#endif
 
 class HostContentSettingsMap;
 class OneTimePermissionsTracker;
@@ -67,12 +60,8 @@ class RenderFrameHost;
 class ChromeFileSystemAccessPermissionContext
     : public content::FileSystemAccessPermissionContext,
       public permissions::ObjectPermissionContextBase,
-      public OneTimePermissionsTrackerObserver
-#if !BUILDFLAG(IS_ANDROID)
-    ,
-      public web_app::WebAppInstallManagerObserver
-#endif
-{
+      public OneTimePermissionsTrackerObserver,
+      public web_app::WebAppInstallManagerObserver {
  public:
   using FileCreatedFromShowSaveFilePickerCallbackList =
       base::RepeatingCallbackList<void(const GURL&,
@@ -268,7 +257,6 @@ class ChromeFileSystemAccessPermissionContext
   void OnLastPageFromOriginClosed(const url::Origin& origin) override;
   void OnShutdown() override;
 
-#if !BUILDFLAG(IS_ANDROID)
   // WebAppInstallManagerObserver:
   void OnWebAppInstalled(const webapps::AppId& app_id) override;
   // TODO(crbug.com/340952100): Remove after the InstallState is saved in the
@@ -276,7 +264,6 @@ class ChromeFileSystemAccessPermissionContext
   void OnWebAppInstalledWithOsHooks(const webapps::AppId& app_id) override;
   void OnWebAppInstallManagerDestroyed() override;
   void OnWebAppWillBeUninstalled(const webapps::AppId& app_id) override;
-#endif
 
   // content::FileSystemAccessPermissionContext:
   scoped_refptr<content::FileSystemAccessPermissionGrant>
@@ -494,14 +481,6 @@ class ChromeFileSystemAccessPermissionContext
   void MaybeRestoreReadPermission(const url::Origin& origin,
                                   const base::FilePath& path);
 
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS)
-  void OnContentAnalysisComplete(
-      std::vector<content::PathInfo> entries,
-      EntriesAllowedByEnterprisePolicyCallback callback,
-      std::vector<base::FilePath> paths,
-      std::vector<bool> allowed);
-#endif
-
   void CheckShouldBlockAccessToPathAndReply(
       base::FilePath path,
       HandleType handle_type,
@@ -677,14 +656,12 @@ class ChromeFileSystemAccessPermissionContext
   base::ScopedObservation<OneTimePermissionsTracker,
                           OneTimePermissionsTrackerObserver>
       one_time_permissions_tracker_{this};
-#if !BUILDFLAG(IS_ANDROID)
   base::ScopedObservation<web_app::WebAppInstallManager,
                           web_app::WebAppInstallManagerObserver>
       install_manager_observation_{this};
 
   // Updates the File System Access page action icon for the given tab.
   void UpdatePageAction(FileSystemAccessPageActionController* controller);
-#endif
 
   // Number of custom IDs an origin can specify.
   size_t max_ids_per_origin_ = 32u;

@@ -59,26 +59,10 @@ class MockDeviceInfoSyncClient : public DeviceInfoSyncClient {
               GetPhoneAsASecurityKeyInfo,
               (),
               (const override));
-  MOCK_METHOD(std::optional<std::string>,
-              GetFCMRegistrationToken,
-              (),
-              (const override));
-  MOCK_METHOD(std::optional<DataTypeSet>,
-              GetInterestedDataTypes,
-              (),
-              (const override));
   MOCK_METHOD(bool, IsUmaEnabledOnCrOSDevice, (), (const override));
   MOCK_METHOD(bool, GetDesktopToIOSPromoReceivingEnabled, (), (const override));
   MOCK_METHOD(MobilePromoOnDesktopPromoTypeSet,
               GetDesktopToIOSPromoReceivingTypes,
-              (),
-              (const override));
-  MOCK_METHOD(DeviceInfo::GlicExperimentalTriggeringState,
-              GetGlicExperimentalTriggeringState,
-              (),
-              (const override));
-  MOCK_METHOD(std::optional<int>,
-              GetGlicExperimentalTriggeringVersion,
               (),
               (const override));
 };
@@ -122,27 +106,6 @@ class LocalDeviceInfoProviderImplTest : public testing::Test {
   std::unique_ptr<LocalDeviceInfoProviderImpl> provider_;
 };
 
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(LocalDeviceInfoProviderImplTest, UmaToggleFullHardwareClass) {
-  InitializeProvider(kLocalDeviceGuid);
-
-  // Tests that |full_hardware_class| maintains correct values on toggling UMA
-  // from ON -> OFF, OFF -> ON
-  ON_CALL(device_info_sync_client_, IsUmaEnabledOnCrOSDevice)
-      .WillByDefault(Return(true));
-  EXPECT_EQ(provider_->GetLocalDeviceInfo()->full_hardware_class(),
-            kLocalFullHardwareClass);
-
-  ON_CALL(device_info_sync_client_, IsUmaEnabledOnCrOSDevice)
-      .WillByDefault(Return(false));
-  EXPECT_EQ(provider_->GetLocalDeviceInfo()->full_hardware_class(), "");
-
-  ON_CALL(device_info_sync_client_, IsUmaEnabledOnCrOSDevice)
-      .WillByDefault(Return(true));
-  EXPECT_EQ(provider_->GetLocalDeviceInfo()->full_hardware_class(),
-            kLocalFullHardwareClass);
-}
-#else   // NOT BUILDFLAG(IS_CHROMEOS)
 TEST_F(LocalDeviceInfoProviderImplTest,
        UmaEnabledNonChromeOSHardwareClassEmpty) {
   // Tests that the |full_hardware_class| doesn't get updated when on
@@ -157,7 +120,6 @@ TEST_F(LocalDeviceInfoProviderImplTest,
   // |kLocalFullHardwareClass| is reset after retrieving |local_device_info|
   EXPECT_EQ(local_device_info->full_hardware_class(), "");
 }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(LocalDeviceInfoProviderImplTest, GetLocalDeviceInfo) {
   ASSERT_EQ(nullptr, provider_->GetLocalDeviceInfo());
@@ -259,56 +221,6 @@ TEST_F(LocalDeviceInfoProviderImplTest, DesktopToIOSPromoReceivingEnabled) {
                   .empty());
 }
 
-TEST_F(LocalDeviceInfoProviderImplTest, ExperimentalTriggeringState) {
-  ON_CALL(device_info_sync_client_, GetGlicExperimentalTriggeringState())
-      .WillByDefault(
-          Return(DeviceInfo::GlicExperimentalTriggeringState::kReady));
-
-  InitializeProvider();
-
-  ASSERT_THAT(provider_->GetLocalDeviceInfo(), NotNull());
-  EXPECT_EQ(
-      provider_->GetLocalDeviceInfo()->glic_experimental_triggering_state(),
-      DeviceInfo::GlicExperimentalTriggeringState::kReady);
-
-  ON_CALL(device_info_sync_client_, GetGlicExperimentalTriggeringState())
-      .WillByDefault(
-          Return(DeviceInfo::GlicExperimentalTriggeringState::kNeedsOptIn));
-
-  ASSERT_THAT(provider_->GetLocalDeviceInfo(), NotNull());
-  EXPECT_EQ(
-      provider_->GetLocalDeviceInfo()->glic_experimental_triggering_state(),
-      DeviceInfo::GlicExperimentalTriggeringState::kNeedsOptIn);
-
-  ON_CALL(device_info_sync_client_, GetGlicExperimentalTriggeringState())
-      .WillByDefault(
-          Return(DeviceInfo::GlicExperimentalTriggeringState::kUnavailable));
-
-  ASSERT_THAT(provider_->GetLocalDeviceInfo(), NotNull());
-  EXPECT_EQ(
-      provider_->GetLocalDeviceInfo()->glic_experimental_triggering_state(),
-      DeviceInfo::GlicExperimentalTriggeringState::kUnavailable);
-}
-TEST_F(LocalDeviceInfoProviderImplTest, ExperimentalTriggeringVersion) {
-  ON_CALL(device_info_sync_client_, GetGlicExperimentalTriggeringVersion())
-      .WillByDefault(Return(std::nullopt));
-
-  InitializeProvider();
-
-  ASSERT_THAT(provider_->GetLocalDeviceInfo(), NotNull());
-  EXPECT_EQ(
-      provider_->GetLocalDeviceInfo()->glic_experimental_triggering_version(),
-      std::nullopt);
-
-  ON_CALL(device_info_sync_client_, GetGlicExperimentalTriggeringVersion())
-      .WillByDefault(Return(std::optional<int>(42)));
-
-  ASSERT_THAT(provider_->GetLocalDeviceInfo(), NotNull());
-  EXPECT_EQ(
-      provider_->GetLocalDeviceInfo()->glic_experimental_triggering_version(),
-      std::optional<int>(42));
-}
-
 TEST_F(LocalDeviceInfoProviderImplTest, SharingInfo) {
   ON_CALL(device_info_sync_client_, GetLocalSharingInfo())
       .WillByDefault(Return(std::nullopt));
@@ -344,32 +256,6 @@ TEST_F(LocalDeviceInfoProviderImplTest, SharingInfo) {
   EXPECT_EQ(enabled_features, local_sharing_info->enabled_features);
 }
 
-TEST_F(LocalDeviceInfoProviderImplTest, ShouldPopulateFCMRegistrationToken) {
-  InitializeProvider();
-  ASSERT_THAT(provider_->GetLocalDeviceInfo(), NotNull());
-  EXPECT_TRUE(
-      provider_->GetLocalDeviceInfo()->fcm_registration_token().empty());
-
-  const std::string kFCMRegistrationToken = "token";
-  EXPECT_CALL(device_info_sync_client_, GetFCMRegistrationToken())
-      .WillRepeatedly(Return(kFCMRegistrationToken));
-
-  EXPECT_EQ(provider_->GetLocalDeviceInfo()->fcm_registration_token(),
-            kFCMRegistrationToken);
-}
-
-TEST_F(LocalDeviceInfoProviderImplTest, ShouldPopulateInterestedDataTypes) {
-  InitializeProvider();
-  ASSERT_THAT(provider_->GetLocalDeviceInfo(), NotNull());
-  EXPECT_TRUE(provider_->GetLocalDeviceInfo()->interested_data_types().empty());
-
-  const DataTypeSet kTypes = {BOOKMARKS};
-  EXPECT_CALL(device_info_sync_client_, GetInterestedDataTypes())
-      .WillRepeatedly(Return(kTypes));
-
-  EXPECT_EQ(provider_->GetLocalDeviceInfo()->interested_data_types(), kTypes);
-}
-
 TEST_F(LocalDeviceInfoProviderImplTest, ShouldKeepStoredInvalidationFields) {
   const std::string kFCMRegistrationToken = "fcm_token";
   const DataTypeSet kInterestedDataTypes = {BOOKMARKS};
@@ -392,25 +278,17 @@ TEST_F(LocalDeviceInfoProviderImplTest, ShouldKeepStoredInvalidationFields) {
       /*desktop_to_ios_promo_receiving_enabled=*/false,
       /*desktop_to_ios_promo_receiving_types=*/
       MobilePromoOnDesktopPromoTypeSet{},
-      /*glic_experimental_triggering_state=*/
-      DeviceInfo::GlicExperimentalTriggeringState::kUnavailable,
-      /*glic_experimental_triggering_version=*/
-      std::nullopt,
       /*android_os_build_fingerprint_prefix=*/std::nullopt);
 
-  // |kFCMRegistrationToken|, |kInterestedDataTypes|,
-  // and |paask_info| should be taken from |device_info_restored_from_store|
-  // when |device_info_sync_client_| returns nullopt.
+  // |kFCMRegistrationToken| and |kInterestedDataTypes| should be taken from
+  // |device_info_restored_from_store|, and so should |paask_info| while
+  // |device_info_sync_client_| reports it as NotReady.
   provider_->Initialize(kLocalDeviceGuid, kLocalDeviceClientName,
                         kLocalDeviceManufacturerName, kLocalDeviceModelName,
                         kLocalFullHardwareClass,
                         /*android_os_build_fingerprint_prefix=*/std::nullopt,
                         &device_info_restored_from_store);
 
-  EXPECT_CALL(device_info_sync_client_, GetFCMRegistrationToken())
-      .WillRepeatedly(Return(std::nullopt));
-  EXPECT_CALL(device_info_sync_client_, GetInterestedDataTypes())
-      .WillRepeatedly(Return(std::nullopt));
   EXPECT_CALL(device_info_sync_client_, GetPhoneAsASecurityKeyInfo())
       .WillOnce(Return(DeviceInfo::PhoneAsASecurityKeyInfo::NotReady()));
 

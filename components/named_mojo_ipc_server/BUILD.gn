@@ -35,8 +35,6 @@ static_library("named_mojo_ipc_server") {
   libs = []
   if (is_linux) {
     sources += [ "named_mojo_server_endpoint_connector_linux.cc" ]
-  } else if (is_win) {
-    sources += [ "named_mojo_server_endpoint_connector_win.cc" ]
   } else if (is_mac) {
     sources += [ "named_mojo_server_endpoint_connector_mac.cc" ]
     libs += [ "bsm" ]
@@ -68,7 +66,7 @@ source_set("unit_tests") {
   sources = []
 
   # Disable MojoIpcServerTest on unsupported platforms.
-  if (is_linux || is_win || is_mac) {
+  if (is_linux || is_mac) {
     sources += [ "named_mojo_ipc_server_unittest.cc" ]
   }
   deps = [
@@ -81,7 +79,6 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//mojo/public/cpp/platform",
     "//mojo/public/cpp/system",
-    "//remoting/host/mojom",
     "//testing/gmock",
     "//testing/gtest",
   ]

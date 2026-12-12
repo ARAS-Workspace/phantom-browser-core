@@ -9,7 +9,6 @@ build_dotfile_settings = {
   exec_script_allowlist = [
     "//build/config/android/rules.gni",
     "//build/config/apple/mobile_config.gni",
-    "//build/config/chromeos/rules.gni",
     "//build/config/compiler/compiler.gni",
     "//build/config/compiler/pgo/BUILD.gn",
     "//build/config/gcc/gcc_version.gni",
@@ -24,7 +23,6 @@ build_dotfile_settings = {
     "//build/config/mac/mac_sdk.gni",
     "//build/config/mac/rules.gni",
     "//build/config/posix/BUILD.gn",
-    "//build/config/win/BUILD.gn",
     "//build/config/win/visual_studio_version.gni",
     "//build/rust/analyze.gni",
     "//build/timestamp.gni",
@@ -33,7 +31,6 @@ build_dotfile_settings = {
     "//build/toolchain/concurrent_links.gni",
     "//build/toolchain/rbe.gni",
     "//build/toolchain/toolchain.gni",
-    "//build/toolchain/win/BUILD.gn",
     "//build/toolchain/win/win_toolchain_data.gni",
     "//build/toolchain/zos/BUILD.gn",
     "//build/util/branding.gni",

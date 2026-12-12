@@ -66,46 +66,6 @@ BASE_DECLARE_FEATURE(kApiOdfsConfigPrivate);
 // Controls the availability of the contextualTasksPrivate API.
 BASE_DECLARE_FEATURE(kApiContextualTasksPrivate);
 
-// Controls the availability of the glicPrivate API.
-BASE_DECLARE_FEATURE(kApiGlicPrivate);
-
-// Controls the availability of the
-// `enterprise.reportingPrivate.onDataMaskingRulesTriggered` API.
-BASE_DECLARE_FEATURE(kApiEnterpriseReportingPrivateOnDataMaskingRulesTriggered);
-
-// Controls the availability of the
-// `enterprise.reportingPrivate.reportForceSaveToCloudEventHandled` API.
-BASE_DECLARE_FEATURE(
-    kApiEnterpriseReportingPrivateReportForceSaveToCloudEventHandled);
-
-// Controls the availability of Glic access from Google webpages.
-BASE_DECLARE_FEATURE(kApiGlicAccessFromGoogleWebpage);
-
-// Controls the availability of Glic access from Chrome promotion pages.
-BASE_DECLARE_FEATURE(kApiGlicAccessFromPromotionPage);
-
-// Controls the availability of Glic access from Web Continuity.
-BASE_DECLARE_FEATURE(kApiGlicAccessFromWebContinuity);
-
-extern const base::FeatureParam<std::string> kProdPromptEndpointUrlParam;
-extern const base::FeatureParam<std::string> kGlicInvokeApiOAuth2ScopeParam;
-extern const base::FeatureParam<bool> kGlicRequireConsentForInvokeParam;
-
-enum class GlicOpenNewTabDisposition {
-  kForeground,                // Always open in foreground.
-  kBackground,                // Always open in background.
-  kForegroundIfNotConsented,  // Open in foreground if user has not consented,
-                              // else in background.
-};
-extern const base::FeatureParam<GlicOpenNewTabDisposition>
-    kGlicOpenNewTabDispositionParam;
-
-// String constants for GlicOpenNewTabDisposition.
-inline constexpr char kGlicOpenNewTabDispositionForeground[] = "foreground";
-inline constexpr char kGlicOpenNewTabDispositionBackground[] = "background";
-inline constexpr char kGlicOpenNewTabDispositionForegroundIfNotConsented[] =
-    "foreground_if_not_consented";
-
 // Controls the availability of the enterprise.webrtc API. Acts as a remote
 // kill switch: with this disabled the API is not present in the extension
 // context at all.
@@ -147,14 +107,6 @@ BASE_DECLARE_FEATURE(kCheckingNoExtensionIdInExtensionIpcs);
 // Controls whether component extensions are allowed to use chrome://resources/
 // URLs in worker scripts and subresources.
 BASE_DECLARE_FEATURE(kComponentExtensionAllowWorkerChromeResources);
-
-// Gates native UI affordances for leaving reviews on installed Chrome Web Store
-// extensions.
-BASE_DECLARE_FEATURE(kCWSReviewPromptingNativeUI);
-
-// If enabled, <webview>s will be allowed to request permission from an
-// embedding Chrome App to request access to Human Interface Devices.
-BASE_DECLARE_FEATURE(kEnableWebHidInWebView);
 
 // If enabled, JS content scripts injected at document start will be compiled
 // in a background thread.
@@ -220,14 +172,6 @@ BASE_DECLARE_FEATURE(kLaunchWindowsNativeHostsDirectly);
 BASE_DECLARE_FEATURE(kExperimentalOmniboxLabs);
 
 // Reports Extensions.WebRequest.KeepaliveRequestFinished when enabled.
-// Automatically disable extensions not included in the Safe Browsing CRX
-// allowlist if the user has turned on Enhanced Safe Browsing (ESB). The
-// extensions can be disabled at ESB opt-in time or when an extension is moved
-// out of the allowlist.
-BASE_DECLARE_FEATURE(kSafeBrowsingCrxAllowlistAutoDisable);
-
-// Controls whether the component webstore hosted app is loaded.
-BASE_DECLARE_FEATURE(kWebstoreHostedApp);
 
 ///////////////////////////////////////////////////////////////////////////////
 // STOP!
@@ -245,14 +189,6 @@ BASE_DECLARE_FEATURE(kDeclarativeNetRequestResponseHeaderMatching);
 // limit.
 BASE_DECLARE_FEATURE(kDeclarativeNetRequestSafeRuleLimits);
 
-// If enabled, include JS call stack data in the extension API request
-// sent to the browser process. This data is used for telemetry purpose
-// only.
-BASE_DECLARE_FEATURE(kIncludeJSCallStackInExtensionApiRequest);
-
-// If enabled, use the new CWS itemSnippets API to fetch extension info.
-BASE_DECLARE_FEATURE(kUseItemSnippetsAPI);
-
 // If enabled, use the new simpler, more efficient service worker task queue.
 BASE_DECLARE_FEATURE(kUseNewServiceWorkerTaskQueue);
 
@@ -268,10 +204,6 @@ BASE_DECLARE_FEATURE(kDisableDisableExtensionsExceptCommandLineSwitch);
 // `chrome://` URLs. Extension can still run on extension URLs using the new
 // flag `--extensions-on-extension-urls` flag.
 BASE_DECLARE_FEATURE(kDisableExtensionsOnChromeUrlsSwitch);
-
-// If enabled, high-risk extension DOM activity is collected and reported
-// for enterprise auditing.
-BASE_DECLARE_FEATURE(kEnterpriseExtensionDOMActivityTelemetry);
 
 // Forces the debugger API/feature to always be restricted by developer mode.
 // This ensures we're always testing the developer mode API/feature restriction
@@ -296,10 +228,6 @@ BASE_DECLARE_FEATURE(kAvoidCloneArgsOnExtensionFunctionDispatch);
 // loaded extension's root directory are allowed to start. This helps avoid
 // memory leaks from stale cache entries and false-positive corruption reports.
 BASE_DECLARE_FEATURE(kExtensionContentVerificationUsesExtensionRoot);
-
-// Enables the shouldShowPromotion API to determine which promotion to show for
-// Chrome Enterprise on CWS.
-BASE_DECLARE_FEATURE(kEnableShouldShowPromotion);
 
 // When enabled, web searches with a newly-installed search engine-changing
 // extension will be blocked behind a new explicit-choice dialog. The dialog

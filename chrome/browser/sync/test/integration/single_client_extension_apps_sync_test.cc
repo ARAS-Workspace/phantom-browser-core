@@ -9,7 +9,6 @@
 #include "chrome/browser/sync/test/integration/fake_server_match_status_checker.h"
 #include "chrome/browser/sync/test/integration/sync_test.h"
 #include "chrome/browser/sync/test/integration/updated_progress_marker_checker.h"
-#include "chrome/browser/web_applications/test/web_app_test_utils.h"
 #include "components/app_constants/constants.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
@@ -19,15 +18,8 @@
 #include "components/sync/test/fake_server.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
-#include "extensions/common/constants.h"
-#include "extensions/common/extension_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "base/base_paths_win.h"
-#include "base/test/scoped_path_override.h"
-#endif  // BUILDFLAG(IS_WIN)
 
 namespace {
 
@@ -49,15 +41,7 @@ std::ostream& operator<<(std::ostream& os,
 class FakeServerAppChecker : public fake_server::FakeServerMatchStatusChecker {
  public:
   // Waits for the APPS entities in the server to be those with ids `app_ids`.
-  // Depending on the platform some apps are auto-installed and synced, so they
-  // are implicitly added to the expected set of ids.
   explicit FakeServerAppChecker(std::vector<std::string> expected_app_ids) {
-    if (base::FeatureList::IsEnabled(extensions_features::kWebstoreHostedApp)) {
-      expected_app_ids.push_back(extensions::kWebStoreAppId);
-    }
-#if BUILDFLAG(IS_CHROMEOS)
-    expected_app_ids.push_back(app_constants::kChromeAppId);
-#endif
     expected_app_ids_ = base::MakeFlatSet<std::string>(expected_app_ids);
   }
 
@@ -103,12 +87,6 @@ class SingleClientExtensionAppsSyncTest : public SyncTest {
   }
 
  private:
-#if BUILDFLAG(IS_WIN)
-  // This stops extension installation from creating a shortcut in the real
-  // desktop startup dir. This prevents Chrome launching with the extension
-  // on startup on trybots and developer machines.
-  base::ScopedPathOverride override_start_menu_dir_{base::DIR_START_MENU};
-#endif  // BUILDFLAG(IS_WIN)
 };
 
 IN_PROC_BROWSER_TEST_F(SingleClientExtensionAppsSyncTest, StartWithNoApps) {

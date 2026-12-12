@@ -80,14 +80,12 @@
 #include "chrome/common/extensions/manifest_handlers/app_launch_info.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
-#include "chrome/grit/browser_resources.h"
 #include "chrome/test/base/scoped_browser_locale.h"
 #include "components/crx_file/id_util.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/scoped_user_pref_update.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/services/storage/privileged/mojom/indexed_db_control.mojom.h"
 #include "components/services/storage/privileged/mojom/indexed_db_control_test.mojom.h"
 #include "components/services/storage/public/mojom/local_storage_control.mojom.h"
@@ -118,7 +116,6 @@
 #include "extensions/browser/extension_util.h"
 #include "extensions/browser/external_install_info.h"
 #include "extensions/browser/external_provider_interface.h"
-#include "extensions/browser/fake_safe_browsing_database_manager.h"
 #include "extensions/browser/install_flag.h"
 #include "extensions/browser/load_error_reporter.h"
 #include "extensions/browser/managed_installation_mode.h"
@@ -129,8 +126,6 @@
 #include "extensions/browser/permissions/permissions_test_util.h"
 #include "extensions/browser/permissions/permissions_updater.h"
 #include "extensions/browser/pref_names.h"
-#include "extensions/browser/scoped_database_manager_for_test.h"
-#include "extensions/browser/test_blocklist.h"
 #include "extensions/browser/test_extension_registry_observer.h"
 #include "extensions/browser/test_management_policy.h"
 #include "extensions/browser/uninstall_reason.h"
@@ -144,7 +139,6 @@
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_l10n_util.h"
 #include "extensions/common/extension_resource.h"
-#include "extensions/common/extension_urls.h"
 #include "extensions/common/file_util.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/common/manifest_handlers/background_info.h"
@@ -187,7 +181,6 @@
 #include "chrome/browser/ui/global_error/global_error_service.h"
 #include "chrome/browser/ui/global_error/global_error_service_factory.h"
 #include "chrome/browser/ui/global_error/global_error_waiter.h"
-#include "chrome/browser/web_applications/preinstalled_app_install_features.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PLUGINS)
@@ -195,11 +188,6 @@
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
-
-// The blocklist tests rely on the safe-browsing database.
-#if BUILDFLAG(SAFE_BROWSING_DB_LOCAL)
-#define ENABLE_BLOCKLIST_TESTS
-#endif
 
 using base::ScopedObservation;
 using content::BrowserContext;
@@ -235,14 +223,6 @@ const char kUpdatesFromWebstore[] = "akjooamlhcgeopfifcmlggaebeocgokj";
 const char kUpdatesFromWebstore2[] = "oolblhbomdbcpmafphaodhjfcgbihcdg";
 const char kUpdatesFromWebstore3[] = "bmfoocgfinpmkmlbjhcbofejhkhlbchk";
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
-#if defined(ENABLE_BLOCKLIST_TESTS)
-const char kPrefBlocklistState[] = "blacklist_state";
-
-// A helper value to cast the malware blocklist state to an integer.
-static constexpr int kBlocklistedMalwareInteger =
-    static_cast<int>(BitMapBlocklistState::BLOCKLISTED_MALWARE);
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
 
 struct BubbleErrorsTestData {
   BubbleErrorsTestData(const std::string& id,
@@ -2109,7 +2089,6 @@ TEST_F(ExtensionServiceTest, UpdateIncognitoMode) {
   EXPECT_FALSE(util::IsIncognitoEnabled(id, profile()));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // This tests that the granted permissions preferences are correctly set for
 // pre-installed apps.
 TEST_F(ExtensionServiceTest, PreinstalledAppsGrantedPermissions) {
@@ -2146,7 +2125,6 @@ TEST_F(ExtensionServiceTest, PreinstalledAppsGrantedPermissions) {
   EXPECT_FALSE(known_perms->IsEmpty());
   EXPECT_EQ(expected_api_perms, known_perms->apis());
 }
-#endif
 
 // Tests that the extension is disabled when permissions are missing from
 // the extension's granted permissions preferences. (This simulates updating
@@ -2472,7 +2450,7 @@ TEST_F(ExtensionServiceTest, TestInstallThemeWithExtensionsDisabled) {
                       static_cast<int>(ManifestLocation::kInternal));
 }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
 // Flaky on these platforms. http://crbug.com/40157248
 #define MAYBE_InstallTheme DISABLED_InstallTheme
 #else
@@ -3004,19 +2982,6 @@ TEST_F(ExtensionServiceTest, UpdateAppsRetainOrdinals) {
   ASSERT_TRUE(new_page_ordinal.Equals(sorting->GetPageOrdinal(id)));
   ASSERT_TRUE(new_launch_ordinal.Equals(sorting->GetAppLaunchOrdinal(id)));
 }
-
-// Ensures that the CWS has properly initialized ordinals.
-// Skipped on desktop Android as there's no app sorting.
-TEST_F(ExtensionServiceTest, EnsureCWSOrdinalsInitialized) {
-  InitializeEmptyExtensionService();
-  ComponentLoader::Get(profile())->Add(
-      IDR_WEBSTORE_MANIFEST, base::FilePath(FILE_PATH_LITERAL("web_store")));
-  service()->Init();
-
-  AppSorting* sorting = ExtensionSystem::Get(profile())->app_sorting();
-  EXPECT_TRUE(sorting->GetPageOrdinal(kWebStoreAppId).IsValid());
-  EXPECT_TRUE(sorting->GetAppLaunchOrdinal(kWebStoreAppId).IsValid());
-}
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 TEST_F(ExtensionServiceTest, InstallAppsWithUnlimitedStorage) {
@@ -3394,19 +3359,6 @@ bool IsExtension(const Extension* extension, content::BrowserContext* context) {
   return extension->GetType() == Manifest::Type::kExtension;
 }
 
-#if defined(ENABLE_BLOCKLIST_TESTS)
-std::set<std::string> StringSet(const std::string& s) {
-  std::set<std::string> set;
-  set.insert(s);
-  return set;
-}
-std::set<std::string> StringSet(const std::string& s1, const std::string& s2) {
-  std::set<std::string> set = StringSet(s1);
-  set.insert(s2);
-  return set;
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
-
 }  // namespace
 
 // Test adding a pending extension.
@@ -3685,307 +3637,6 @@ TEST_F(ExtensionServiceTest, UpdatePendingExtensionAlreadyInstalled) {
   EXPECT_FALSE(pending_extension_manager()->IsIdPending(kGoodId));
 }
 
-#if defined(ENABLE_BLOCKLIST_TESTS)
-// Tests blocklisting then unblocklisting extensions after the service has been
-// initialized.
-TEST_F(ExtensionServiceTest, SetUnsetBlocklistInPrefs) {
-  TestBlocklist test_blocklist;
-  // A profile with 3 extensions installed: good0, good1, and good2.
-  InitializeGoodInstalledExtensionService();
-  test_blocklist.Attach(service()->blocklist_);
-  service()->Init();
-
-  const ExtensionSet& enabled_extensions = registry()->enabled_extensions();
-  const ExtensionSet& blocklisted_extensions =
-      registry()->blocklisted_extensions();
-
-  EXPECT_TRUE(enabled_extensions.Contains(kGood0) &&
-              !blocklisted_extensions.Contains(kGood0));
-  EXPECT_TRUE(enabled_extensions.Contains(kGood1) &&
-              !blocklisted_extensions.Contains(kGood1));
-  EXPECT_TRUE(enabled_extensions.Contains(kGood2) &&
-              !blocklisted_extensions.Contains(kGood2));
-
-  EXPECT_FALSE(DoesIntegerPrefExist(kGood0, kPrefBlocklistState));
-  EXPECT_FALSE(DoesIntegerPrefExist(kGood1, kPrefBlocklistState));
-  EXPECT_FALSE(DoesIntegerPrefExist(kGood2, kPrefBlocklistState));
-  EXPECT_FALSE(DoesIntegerPrefExist("invalid_id", kPrefBlocklistState));
-
-  // Blocklist good0 and good1 (and an invalid extension ID).
-  test_blocklist.SetBlocklistState(kGood0, BLOCKLISTED_MALWARE, true);
-  test_blocklist.SetBlocklistState(kGood1, BLOCKLISTED_MALWARE, true);
-  test_blocklist.SetBlocklistState("invalid_id", BLOCKLISTED_MALWARE, true);
-  task_environment()->RunUntilIdle();
-
-  EXPECT_TRUE(!enabled_extensions.Contains(kGood0) &&
-              blocklisted_extensions.Contains(kGood0));
-  EXPECT_TRUE(!enabled_extensions.Contains(kGood1) &&
-              blocklisted_extensions.Contains(kGood1));
-  EXPECT_TRUE(enabled_extensions.Contains(kGood2) &&
-              !blocklisted_extensions.Contains(kGood2));
-
-  ValidateIntegerPref(kGood0, kPrefBlocklistState, kBlocklistedMalwareInteger);
-  ValidateIntegerPref(kGood1, kPrefBlocklistState, kBlocklistedMalwareInteger);
-  EXPECT_FALSE(DoesIntegerPrefExist(kGood2, kPrefBlocklistState));
-  EXPECT_FALSE(DoesIntegerPrefExist("invalid_id", kPrefBlocklistState));
-
-  // Un-blocklist good1 and blocklist good2.
-  test_blocklist.Clear(false);
-  test_blocklist.SetBlocklistState(kGood0, BLOCKLISTED_MALWARE, true);
-  test_blocklist.SetBlocklistState(kGood2, BLOCKLISTED_MALWARE, true);
-  test_blocklist.SetBlocklistState("invalid_id", BLOCKLISTED_MALWARE, true);
-  task_environment()->RunUntilIdle();
-
-  EXPECT_TRUE(!enabled_extensions.Contains(kGood0) &&
-              blocklisted_extensions.Contains(kGood0));
-  EXPECT_TRUE(enabled_extensions.Contains(kGood1) &&
-              !blocklisted_extensions.Contains(kGood1));
-  EXPECT_TRUE(!enabled_extensions.Contains(kGood2) &&
-              blocklisted_extensions.Contains(kGood2));
-
-  ValidateIntegerPref(kGood0, kPrefBlocklistState, kBlocklistedMalwareInteger);
-  EXPECT_FALSE(DoesIntegerPrefExist(kGood1, kPrefBlocklistState));
-  ValidateIntegerPref(kGood2, kPrefBlocklistState, kBlocklistedMalwareInteger);
-  EXPECT_FALSE(DoesIntegerPrefExist("invalid_id", kPrefBlocklistState));
-}
-
-// Tests that an extension that was disabled through Omaha won't be
-// re-enabled if it's not present in the Safe Browsing blocklist.
-// Regression test for https://crbug.com/40140699.
-TEST_F(ExtensionServiceTest, NoUnsetBlocklistInPrefs) {
-  TestBlocklist test_blocklist;
-  // A profile with 3 extensions installed: good0, good1, and good2.
-  // We really only care about good0 for this test since the other
-  // functionality is already tested in the above test.
-  InitializeGoodInstalledExtensionService();
-  test_blocklist.Attach(service()->blocklist_);
-  service()->Init();
-
-  EXPECT_TRUE(registry()->enabled_extensions().Contains(kGood0));
-  EXPECT_FALSE(registry()->blocklisted_extensions().Contains(kGood0));
-
-  auto attributes = base::DictValue().Set("_malware", true);
-
-  service()->PerformActionBasedOnOmahaAttributes(kGood0, attributes);
-  EXPECT_TRUE(blocklist_prefs::HasOmahaBlocklistState(
-      kGood0, BitMapBlocklistState::BLOCKLISTED_MALWARE, prefs()));
-  EXPECT_FALSE(registry()->enabled_extensions().Contains(kGood0));
-  EXPECT_TRUE(registry()->blocklisted_extensions().Contains(kGood0));
-
-  // Un-blocklist all extensions from the Safe Browsing blocklist.
-  test_blocklist.Clear(false);
-  task_environment()->RunUntilIdle();
-
-  // If the extension has a BLOCKLISTED_MALWARE state in the Omaha blocklist
-  // pref, the extension should still not be enabled even if it's not on the SB
-  // blocklist. This state needs to be removed prior to
-  // unblocklisting/re-enabling.
-  EXPECT_FALSE(registry()->enabled_extensions().Contains(kGood0));
-  EXPECT_TRUE(registry()->blocklisted_extensions().Contains(kGood0));
-  EXPECT_TRUE(blocklist_prefs::HasOmahaBlocklistState(
-      kGood0, BitMapBlocklistState::BLOCKLISTED_MALWARE, prefs()));
-  EXPECT_FALSE(DoesIntegerPrefExist(kGood1, kPrefBlocklistState));
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
-
-#if defined(ENABLE_BLOCKLIST_TESTS)
-// Tests trying to install a blocklisted extension.
-TEST_F(ExtensionServiceTest, BlocklistedExtensionWillNotInstall) {
-  scoped_refptr<FakeSafeBrowsingDatabaseManager> blocklist_db(
-      new FakeSafeBrowsingDatabaseManager(true));
-  ScopedDatabaseManagerForTest scoped_blocklist_db(blocklist_db);
-
-  InitializeEmptyExtensionService();
-  service()->Init();
-
-  // After blocklisting good_crx, we cannot install it.
-  blocklist_db->SetUnsafe(kGoodCrx).NotifyUpdate();
-  task_environment()->RunUntilIdle();
-
-  base::FilePath path = data_dir().AppendASCII("good.crx");
-  // HACK: specify WAS_INSTALLED_BY_DEFAULT so that test machinery doesn't
-  // decide to install this silently. Somebody should fix these tests, all
-  // 6,000 lines of them. Hah!
-  InstallCRX(path, INSTALL_FAILED, Extension::WAS_INSTALLED_BY_DEFAULT);
-  EXPECT_EQ(0u, registry()->enabled_extensions().size());
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
-
-#if defined(ENABLE_BLOCKLIST_TESTS)
-// Tests that previously blocklisted extension will be enabled if it is removed
-// from the blocklist. Also checks that all blocklisted preferences will be
-// cleared in that case.
-TEST_F(ExtensionServiceTest, RemoveExtensionFromBlocklist) {
-  TestBlocklist test_blocklist;
-  // A profile with 3 extensions installed: good0, good1, and good2.
-  InitializeGoodInstalledExtensionService();
-  test_blocklist.Attach(service()->blocklist_);
-  service()->Init();
-
-  ASSERT_TRUE(registry()->enabled_extensions().Contains(kGood0));
-  TestExtensionRegistryObserver observer(ExtensionRegistry::Get(profile()),
-                                         kGood0);
-
-  // Add the extension to the blocklist.
-  test_blocklist.SetBlocklistState(kGood0, BLOCKLISTED_MALWARE, true);
-  observer.WaitForExtensionUnloaded();
-
-  // The extension should be disabled, "blocklist_state" prefs should be set.
-  EXPECT_FALSE(registry()->enabled_extensions().Contains(kGood0));
-  EXPECT_TRUE(blocklist_prefs::IsExtensionBlocklisted(kGood0, prefs()));
-  EXPECT_EQ(
-      BitMapBlocklistState::BLOCKLISTED_MALWARE,
-      blocklist_prefs::GetSafeBrowsingExtensionBlocklistState(kGood0, prefs()));
-
-  // Remove the extension from the blocklist.
-  test_blocklist.SetBlocklistState(kGood0, NOT_BLOCKLISTED, true);
-  observer.WaitForExtensionLoaded()->id();
-
-  // The extension should be enabled, "blocklist_state" should be cleared.
-  EXPECT_TRUE(registry()->enabled_extensions().Contains(kGood0));
-  EXPECT_FALSE(blocklist_prefs::IsExtensionBlocklisted(kGood0, prefs()));
-  EXPECT_EQ(
-      BitMapBlocklistState::NOT_BLOCKLISTED,
-      blocklist_prefs::GetSafeBrowsingExtensionBlocklistState(kGood0, prefs()));
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
-
-#if defined(ENABLE_BLOCKLIST_TESTS)
-// Unload blocklisted extension on policy change.
-TEST_F(ExtensionServiceTest, UnloadBlocklistedExtensionPolicy) {
-  TestBlocklist test_blocklist;
-
-  // A profile with no extensions installed.
-  InitializeEmptyExtensionServiceWithTestingPrefs();
-  test_blocklist.Attach(service()->blocklist_);
-
-  base::FilePath path = data_dir().AppendASCII("good.crx");
-
-  const Extension* good = InstallCRX(path, INSTALL_NEW);
-  EXPECT_EQ(kGoodCrx, good->id());
-  UpdateExtension(kGoodCrx, path, FAILED_SILENTLY);
-  EXPECT_EQ(1u, registry()->enabled_extensions().size());
-
-  {
-    ManagementPrefUpdater pref(testing_profile()->GetTestingPrefService());
-    pref.SetIndividualExtensionInstallationAllowed(kGoodCrx, true);
-  }
-
-  test_blocklist.SetBlocklistState(kGoodCrx, BLOCKLISTED_MALWARE, true);
-  task_environment()->RunUntilIdle();
-
-  // The good_crx is blocklisted and the allowlist doesn't negate it.
-  ValidateIntegerPref(kGoodCrx, kPrefBlocklistState,
-                      kBlocklistedMalwareInteger);
-  EXPECT_EQ(0u, registry()->enabled_extensions().size());
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
-
-#if defined(ENABLE_BLOCKLIST_TESTS)
-// Tests that a blocklisted extension is eventually unloaded on startup, if it
-// wasn't already.
-TEST_F(ExtensionServiceTest, WillNotLoadBlocklistedExtensionsFromDirectory) {
-  TestBlocklist test_blocklist;
-
-  // A profile with 3 extensions installed: good0, good1, and good2.
-  InitializeGoodInstalledExtensionService();
-  test_blocklist.Attach(service()->blocklist_);
-
-  // Blocklist good1 before the service initializes.
-  test_blocklist.SetBlocklistState(kGood1, BLOCKLISTED_MALWARE, false);
-
-  // Load extensions and verify they haven't been blocklisted yet.
-  service()->Init();
-  ASSERT_EQ(3u, loaded_extensions().size());
-
-  // Notify service about new extension is blocklisted.
-  test_blocklist.NotifyUpdate();
-  task_environment()->RunUntilIdle();
-
-  ASSERT_EQ(1u, registry()->blocklisted_extensions().size());
-  ASSERT_EQ(2u, registry()->enabled_extensions().size());
-
-  ASSERT_TRUE(registry()->enabled_extensions().Contains(kGood0));
-  ASSERT_TRUE(registry()->blocklisted_extensions().Contains(kGood1));
-  ASSERT_TRUE(registry()->enabled_extensions().Contains(kGood2));
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
-
-#if defined(ENABLE_BLOCKLIST_TESTS)
-// Tests extensions blocklisted in prefs on startup; one still blocklisted by
-// safe browsing, the other not. The not-blocklisted one should recover.
-TEST_F(ExtensionServiceTest, BlocklistedInPrefsFromStartup) {
-  TestBlocklist test_blocklist;
-
-  InitializeGoodInstalledExtensionService();
-  test_blocklist.Attach(service()->blocklist_);
-  blocklist_prefs::SetSafeBrowsingExtensionBlocklistState(
-      kGood0, BitMapBlocklistState::BLOCKLISTED_MALWARE, prefs());
-  blocklist_prefs::SetSafeBrowsingExtensionBlocklistState(
-      kGood1, BitMapBlocklistState::BLOCKLISTED_MALWARE, prefs());
-
-  // Extension service hasn't loaded yet, but IsExtensionEnabled reads out of
-  // prefs. Ensure it takes into account the blocklist state
-  // (crbug.com/41107702).
-  EXPECT_FALSE(registrar()->IsExtensionEnabled(kGood0));
-  EXPECT_FALSE(registrar()->IsExtensionEnabled(kGood1));
-  EXPECT_TRUE(registrar()->IsExtensionEnabled(kGood2));
-
-  service()->Init();
-
-  // Give time for state to update
-  // Ensure that extension is loaded.
-  task_environment()->RunUntilIdle();
-
-  EXPECT_EQ(2u, registry()->blocklisted_extensions().size());
-  EXPECT_EQ(1u, registry()->enabled_extensions().size());
-
-  EXPECT_TRUE(registry()->blocklisted_extensions().Contains(kGood0));
-  EXPECT_TRUE(registry()->blocklisted_extensions().Contains(kGood1));
-  EXPECT_TRUE(registry()->enabled_extensions().Contains(kGood2));
-
-  test_blocklist.SetBlocklistState(kGood1, BLOCKLISTED_MALWARE, true);
-
-  // Give time for the blocklist to update.
-  task_environment()->RunUntilIdle();
-
-  EXPECT_EQ(1u, registry()->blocklisted_extensions().size());
-  EXPECT_EQ(2u, registry()->enabled_extensions().size());
-
-  EXPECT_TRUE(registry()->enabled_extensions().Contains(kGood0));
-  EXPECT_TRUE(registry()->blocklisted_extensions().Contains(kGood1));
-  EXPECT_TRUE(registry()->enabled_extensions().Contains(kGood2));
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
-
-#if defined(ENABLE_BLOCKLIST_TESTS)
-// Tests that blocklisted extensions cannot be reloaded, both those loaded
-// before and after extension service startup.
-TEST_F(ExtensionServiceTest, ReloadBlocklistedExtension) {
-  TestBlocklist test_blocklist;
-
-  InitializeGoodInstalledExtensionService();
-  test_blocklist.Attach(service()->blocklist_);
-
-  test_blocklist.SetBlocklistState(kGood1, BLOCKLISTED_MALWARE, false);
-  service()->Init();
-  test_blocklist.SetBlocklistState(kGood2, BLOCKLISTED_MALWARE, true);
-  task_environment()->RunUntilIdle();
-
-  EXPECT_EQ(StringSet(kGood0), registry()->enabled_extensions().GetIDs());
-  EXPECT_EQ(StringSet(kGood1, kGood2),
-            registry()->blocklisted_extensions().GetIDs());
-
-  registrar()->ReloadExtension(kGood1);
-  registrar()->ReloadExtension(kGood2);
-  task_environment()->RunUntilIdle();
-
-  EXPECT_EQ(StringSet(kGood0), registry()->enabled_extensions().GetIDs());
-  EXPECT_EQ(StringSet(kGood1, kGood2),
-            registry()->blocklisted_extensions().GetIDs());
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
-
 // Tests blocking then unblocking enabled extensions after the service has been
 // initialized.
 TEST_F(ExtensionServiceTest, BlockAndUnblockEnabledExtension) {
@@ -4057,42 +3708,6 @@ TEST_F(ExtensionServiceTest, BlockAndUnblockPolicyExtension) {
 
   AssertExtensionBlocksAndUnblocks(false, kGoodCrx);
 }
-
-#if defined(ENABLE_BLOCKLIST_TESTS)
-// Tests blocking then unblocking extensions that are blocklisted both before
-// and after Init().
-TEST_F(ExtensionServiceTest, BlockAndUnblockBlocklistedExtension) {
-  TestBlocklist test_blocklist;
-
-  InitializeGoodInstalledExtensionService();
-  test_blocklist.Attach(service()->blocklist_);
-
-  test_blocklist.SetBlocklistState(kGood0, BLOCKLISTED_MALWARE, true);
-  task_environment()->RunUntilIdle();
-
-  service()->Init();
-
-  test_blocklist.SetBlocklistState(kGood1, BLOCKLISTED_MALWARE, true);
-  task_environment()->RunUntilIdle();
-
-  // Blocklisted extensions stay blocklisted.
-  AssertExtensionBlocksAndUnblocks(false, kGood0);
-  AssertExtensionBlocksAndUnblocks(false, kGood1);
-
-  registrar()->BlockAllExtensions();
-
-  // Remove an extension from the blocklist while the service is blocked.
-  test_blocklist.SetBlocklistState(kGood0, NOT_BLOCKLISTED, true);
-  // Add an extension to the blocklist while the service is blocked.
-  test_blocklist.SetBlocklistState(kGood2, BLOCKLISTED_MALWARE, true);
-  task_environment()->RunUntilIdle();
-
-  // Go directly to blocked, do not pass go, do not collect $200.
-  ASSERT_TRUE(IsBlocked(kGood0));
-  // Get on the blocklist - even if you were blocked!
-  ASSERT_FALSE(IsBlocked(kGood2));
-}
-#endif  // defined(ENABLE_BLOCKLIST_TESTS)
 
 // Tests blocking then unblocking enabled component extensions after the service
 // has been initialized.
@@ -4317,11 +3932,11 @@ TEST_F(ExtensionServiceTest, PolicyInstalledExtensionsAllowlisted) {
   EXPECT_TRUE(registry()->enabled_extensions().GetByID(kGoodCrx));
 }
 
-// These tests are restricted to Windows and Mac platforms because the disable
-// logic for off-store force-installed extensions in low-trust environments
-// (non-domain-joined) is only implemented on these platforms as per the changes
+// These tests are restricted to the Mac platform because the disable logic for
+// off-store force-installed extensions in low-trust environments
+// (non-domain-joined) is only implemented on this platform as per the changes
 // in `standard_management_policy_provider.cc`.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 // Tests that non-CWS extensions are disabled when force-installed in a non
 // domain-join environment.
 TEST_F(ExtensionServiceTest, NonCWSForceInstalledDisabledOnNonDomainJoin) {
@@ -4763,11 +4378,7 @@ TEST_F(ExtensionServiceTest, PolicyBlockedPermissionPolicyUpdate) {
 }
 
 // Flaky on windows; http://crbug.com/41067305
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ExternalExtensionAutoAcknowledgement DISABLED_ExternalExtensionAutoAcknowledgement
-#else
 #define MAYBE_ExternalExtensionAutoAcknowledgement ExternalExtensionAutoAcknowledgement
-#endif
 TEST_F(ExtensionServiceTest, MAYBE_ExternalExtensionAutoAcknowledgement) {
   InitializeEmptyExtensionService();
 
@@ -4989,7 +4600,6 @@ TEST_F(ExtensionServiceTest, ExternalExtensionBecomesEnabledIfForceInstalled) {
   EXPECT_TRUE(prefs()->GetDisableReasons(kGoodCrx).empty());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 // This tests if pre-installed extensions are installed correctly.
 TEST_F(ExtensionServiceTest, PreinstalledExtensionsInstall) {
   InitializeEmptyExtensionService();
@@ -5029,7 +4639,6 @@ TEST_F(ExtensionServiceTest, PreinstalledExtensionsInstall) {
   EXPECT_TRUE(extension->from_webstore());
   EXPECT_TRUE(extension->was_installed_by_default());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // Tests disabling extensions
 TEST_F(ExtensionServiceTest, DisableExtension) {
@@ -5053,122 +4662,6 @@ TEST_F(ExtensionServiceTest, DisableExtension) {
   EXPECT_EQ(1u, registry()->disabled_extensions().size());
   EXPECT_EQ(0u, registry()->terminated_extensions().size());
   EXPECT_EQ(0u, registry()->blocklisted_extensions().size());
-}
-
-// Tests the malware Omaha attributes to remotely disable an extension for
-// malware.
-TEST_F(ExtensionServiceTest, DisableRemotelyForMalware) {
-  InitializeEmptyExtensionService();
-
-  InstallCRX(data_dir().AppendASCII("good.crx"), INSTALL_NEW);
-  EXPECT_TRUE(registry()->enabled_extensions().GetByID(kGoodCrx));
-
-  auto attributes = base::DictValue().Set("_malware", true);
-  EXPECT_EQ(1u, registry()->enabled_extensions().size());
-
-  service()->PerformActionBasedOnOmahaAttributes(kGoodCrx, attributes);
-  EXPECT_TRUE(blocklist_prefs::HasOmahaBlocklistState(
-      kGoodCrx, BitMapBlocklistState::BLOCKLISTED_MALWARE, prefs()));
-  EXPECT_TRUE(blocklist_prefs::IsExtensionBlocklisted(kGoodCrx, prefs()));
-
-  attributes.Set("_malware", false);
-  service()->PerformActionBasedOnOmahaAttributes(kGoodCrx, attributes);
-  EXPECT_EQ(1u, registry()->enabled_extensions().size());
-  EXPECT_TRUE(prefs()->GetDisableReasons(kGoodCrx).empty());
-  EXPECT_FALSE(blocklist_prefs::IsExtensionBlocklisted(kGoodCrx, prefs()));
-}
-
-// Tests not re-enabling previously remotely disabled extension if it's not the
-// only reason but the disable reasons should be gone.
-TEST_F(ExtensionServiceTest, NoEnableRemotelyDisabledExtension) {
-  InitializeEmptyExtensionService();
-
-  InstallCRX(data_dir().AppendASCII("good.crx"), INSTALL_NEW);
-  EXPECT_TRUE(registry()->enabled_extensions().GetByID(kGoodCrx));
-
-  auto attributes = base::DictValue().Set("_malware", true);
-  registrar()->DisableExtension(kGoodCrx,
-                                {disable_reason::DISABLE_USER_ACTION});
-  EXPECT_TRUE(registry()->disabled_extensions().GetByID(kGoodCrx));
-  service()->PerformActionBasedOnOmahaAttributes(kGoodCrx, attributes);
-  EXPECT_TRUE(blocklist_prefs::IsExtensionBlocklisted(kGoodCrx, prefs()));
-
-  attributes.Set("_malware", false);
-  service()->PerformActionBasedOnOmahaAttributes(kGoodCrx, attributes);
-  EXPECT_TRUE(registry()->disabled_extensions().GetByID(kGoodCrx));
-  EXPECT_FALSE(blocklist_prefs::HasOmahaBlocklistState(
-      kGoodCrx, BitMapBlocklistState::BLOCKLISTED_MALWARE, prefs()));
-  EXPECT_FALSE(blocklist_prefs::IsExtensionBlocklisted(kGoodCrx, prefs()));
-}
-
-TEST_F(ExtensionServiceTest, CanAddDisableReasonToBlocklistedExtension) {
-  InitializeGoodInstalledExtensionService();
-  TestBlocklist blocklist;
-
-  blocklist.Attach(service()->blocklist_);
-  service()->Init();
-
-  blocklist.SetBlocklistState(kGood0, BLOCKLISTED_MALWARE, true);
-  blocklist.SetBlocklistState(kGood1, BLOCKLISTED_MALWARE, true);
-  task_environment()->RunUntilIdle();
-  EXPECT_TRUE(blocklist_prefs::IsExtensionBlocklisted(kGood0, prefs()));
-  EXPECT_TRUE(blocklist_prefs::IsExtensionBlocklisted(kGood1, prefs()));
-
-  // Test that a blocklisted extension can be disabled.
-  registrar()->DisableExtension(kGood1, {disable_reason::DISABLE_USER_ACTION});
-  EXPECT_TRUE(
-      prefs()->HasDisableReason(kGood1, disable_reason::DISABLE_USER_ACTION));
-  EXPECT_TRUE(blocklist_prefs::IsExtensionBlocklisted(kGood1, prefs()));
-  // Even though the extension was disabled with a new disable reason, it should
-  // remain in the blocklisted set (which can't be re-enabled by the user).
-  EXPECT_TRUE(registry()->blocklisted_extensions().Contains(kGood1));
-  // Since the extension is blocklisted, it should not be in the disabled set.
-  EXPECT_FALSE(registry()->disabled_extensions().Contains(kGood1));
-
-  // Extensions should remain in the appropriate sets after being reloaded (as
-  // in a profile restart).
-  service()->ReloadExtensionsForTest();
-  EXPECT_TRUE(
-      prefs()->HasDisableReason(kGood1, disable_reason::DISABLE_USER_ACTION));
-  EXPECT_TRUE(blocklist_prefs::IsExtensionBlocklisted(kGood1, prefs()));
-  EXPECT_TRUE(registry()->blocklisted_extensions().Contains(kGood1));
-  EXPECT_FALSE(registry()->disabled_extensions().Contains(kGood1));
-
-  // Test that the extension is disabled when unblocklisted.
-  blocklist.SetBlocklistState(kGood1, NOT_BLOCKLISTED, true);
-  task_environment()->RunUntilIdle();
-  EXPECT_FALSE(blocklist_prefs::IsExtensionBlocklisted(kGood1, prefs()));
-  EXPECT_TRUE(prefs()->IsExtensionDisabled(kGood1));
-  EXPECT_FALSE(registry()->blocklisted_extensions().Contains(kGood1));
-  EXPECT_TRUE(registry()->disabled_extensions().Contains(kGood1));
-  EXPECT_TRUE(
-      prefs()->HasDisableReason(kGood1, disable_reason::DISABLE_USER_ACTION));
-}
-
-// Tests the Extension Telemetry service verdict to remotely disable an
-// extension for malware.
-TEST_F(ExtensionServiceTest,
-       DisableRemotelyForMalwareFromExtensionTelemetryServiceVerdict) {
-  InitializeEmptyExtensionService();
-
-  InstallCRX(data_dir().AppendASCII("good.crx"), INSTALL_NEW);
-  EXPECT_TRUE(registry()->enabled_extensions().GetByID(kGoodCrx));
-  EXPECT_EQ(1u, registry()->enabled_extensions().size());
-
-  Blocklist::BlocklistStateMap state_map;
-  state_map[kGoodCrx] = BlocklistState::BLOCKLISTED_MALWARE;
-  service()->PerformActionBasedOnExtensionTelemetryServiceVerdicts(state_map);
-
-  EXPECT_EQ(blocklist_prefs::GetExtensionTelemetryServiceBlocklistState(
-                kGoodCrx, prefs()),
-            BitMapBlocklistState::BLOCKLISTED_MALWARE);
-  EXPECT_TRUE(blocklist_prefs::IsExtensionBlocklisted(kGoodCrx, prefs()));
-
-  state_map[kGoodCrx] = BlocklistState::NOT_BLOCKLISTED;
-  service()->PerformActionBasedOnExtensionTelemetryServiceVerdicts(state_map);
-  EXPECT_EQ(1u, registry()->enabled_extensions().size());
-  EXPECT_TRUE(prefs()->GetDisableReasons(kGoodCrx).empty());
-  EXPECT_FALSE(blocklist_prefs::IsExtensionBlocklisted(kGoodCrx, prefs()));
 }
 
 TEST_F(ExtensionServiceTest,
@@ -5966,30 +5459,9 @@ TEST_F(ExtensionServiceTest, LoadExtension) {
   EXPECT_TRUE(registry()->GenerateInstalledExtensionsSet().empty());
 }
 
-// Tests that --load-extension is ignored for users opted in to Enhanced Safe
-// Browsing (ESB).
-TEST_F(ExtensionServiceTest, WillNotLoadFromCommandLineForESBUsers) {
-  base::HistogramTester histograms;
-  InitializeEmptyExtensionServiceWithTestingPrefs();
-  // Enable ESB.
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, true);
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, true);
-  // Try to load an extension from command line.
-  base::FilePath path =
-      base::MakeAbsoluteFilePath(data_dir().AppendASCII("good_unpacked"));
-  base::CommandLine::ForCurrentProcess()->AppendSwitchPath(
-      switches::kLoadExtension, path);
-  service()->Init();
-  task_environment()->RunUntilIdle();
-  ASSERT_EQ(0u, loaded_extensions().size());
-  ValidatePrefKeyCount(0);
-
-  histograms.ExpectTotalCount("Extensions.LoadingFromCommandLine", 0);
-}
-
 // Tests --load-extension works for non-ESB users.
 // --load-extension was disabled in https://crbug.com/401529219
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 #define MAYBE_LoadsFromCommandLineForNonESBUsers DISABLED_LoadsFromCommandLineForNonESBUsers
 #else
 #define MAYBE_LoadsFromCommandLineForNonESBUsers LoadsFromCommandLineForNonESBUsers
@@ -5997,9 +5469,6 @@ TEST_F(ExtensionServiceTest, WillNotLoadFromCommandLineForESBUsers) {
 TEST_F(ExtensionServiceTest, MAYBE_LoadsFromCommandLineForNonESBUsers) {
   base::HistogramTester histograms;
   InitializeEmptyExtensionServiceWithTestingPrefs();
-  // Disable ESB.
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
-  profile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, false);
   // Try to load an extension from command line.
   base::FilePath path =
       base::MakeAbsoluteFilePath(data_dir().AppendASCII("good_unpacked"));
@@ -6043,7 +5512,7 @@ TEST_F(ExtensionServiceTest,
 // policy ExtensionInstallTypeBlocklist not containing "command_line" (default
 // value)
 // --load-extension was disabled in https://crbug.com/401529219
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 #define MAYBE_LoadsFromCommandLineForUsersWithoutPolicy DISABLED_LoadsFromCommandLineForUsersWithoutPolicy
 #else
 #define MAYBE_LoadsFromCommandLineForUsersWithoutPolicy LoadsFromCommandLineForUsersWithoutPolicy
@@ -6271,17 +5740,6 @@ void ExtensionServiceTest::TestExternalProvider(MockExternalProvider* provider,
 }
 
 // Tests the external installation feature
-#if BUILDFLAG(IS_WIN)
-TEST_F(ExtensionServiceTest, ExternalInstallRegistry) {
-  // This should all work, even when normal extension installation is disabled.
-  InitializeExtensionServiceWithExtensionsDisabled();
-
-  // Now add providers. Extension system takes ownership of the objects.
-  MockExternalProvider* reg_provider =
-      AddMockExternalProvider(ManifestLocation::kExternalRegistry);
-  TestExternalProvider(reg_provider, ManifestLocation::kExternalRegistry);
-}
-#endif
 
 TEST_F(ExtensionServiceTest, ExternalInstallPref) {
   InitializeEmptyExtensionService();
@@ -6567,32 +6025,6 @@ TEST_F(ExtensionServiceTest, ExternalPrefProvider) {
     ScopedBrowserLocale guard("en-US");
     EXPECT_EQ(2, visitor.Visit(json_data));
   }
-
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-  // Test web_app_migration_flag.
-  {
-    json_data = R"(
-      {
-        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
-          "external_crx": "RandomExtension.crx",
-          "external_version": "1.0",
-          "web_app_migration_flag": "TestFeature"
-        }
-      })";
-
-    {
-      base::AutoReset<bool> testing_scope =
-          web_app::SetPreinstalledAppInstallFeatureAlwaysEnabledForTesting();
-      EXPECT_EQ(0, visitor.Visit(json_data));
-      visitor.provider()->HasExtension("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-    }
-
-    {
-      EXPECT_EQ(1, visitor.Visit(json_data));
-      visitor.provider()->HasExtension("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-    }
-  }
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
   // Test keep_if_present.
   json_data =
@@ -7644,7 +7076,7 @@ TEST_F(ExtensionServiceTest, DisablingComponentExtensions) {
 // TSan: https://crbug.com/41193625
 // TODO(crbug.com/405391110): Enable when the install error UI exists on desktop
 // Android.
-#if BUILDFLAG(IS_WIN) || defined(THREAD_SANITIZER)
+#if defined(THREAD_SANITIZER)
 #define MAYBE_ExternalInstallMultiple DISABLED_ExternalInstallMultiple
 #else
 #define MAYBE_ExternalInstallMultiple ExternalInstallMultiple
@@ -8699,7 +8131,7 @@ TEST_F(ExtensionServiceTest,
   AddMockExternalProvider(ManifestLocation::kExternalPrefDownload);
   const ExtensionId kExternalExtensionId =
       crx_file::id_util::GenerateId("external");
-  GURL update_url(extension_urls::kChromeWebstoreUpdateURL);
+  GURL update_url("https://localhost/test/updates.xml");
   external_provider_manager()->OnExternalExtensionUpdateUrlFound(
       ExternalInstallInfoUpdateUrl(
           kExternalExtensionId, /*install_parameter=*/"", update_url,
@@ -8764,7 +8196,7 @@ TEST_P(ExternalExtensionPriorityTest, PolicyForegroundFetch) {
   updater->SetExtensionCacheForTesting(&extension_cache);
   updater->Start();
 
-  GURL update_url(extension_urls::kChromeWebstoreUpdateURL);
+  GURL update_url("https://localhost/test/updates.xml");
   external_provider_manager()->OnExternalExtensionUpdateUrlFound(
       ExternalInstallInfoUpdateUrl(kAllZero /* extension_id */,
                                    "" /* install_parameter */, update_url,
@@ -8785,9 +8217,8 @@ TEST_P(ExternalExtensionPriorityTest, PolicyForegroundFetch) {
   bool is_high_priority =
       GetParam() == ManifestLocation::kExternalPolicyDownload ||
       GetParam() == ManifestLocation::kExternalComponent;
-  std::string expected_header = is_high_priority ? "fg" : "bg";
-  EXPECT_EQ(expected_header, pending_request->request.headers.GetHeader(
-                                 "X-Goog-Update-Interactivity"));
+  EXPECT_EQ(is_high_priority ? net::MEDIUM : net::IDLE,
+            pending_request->request.priority);
 
   // Destroy updater's downloader as it uses |helper|.
   updater->SetExtensionDownloaderForTesting(nullptr);

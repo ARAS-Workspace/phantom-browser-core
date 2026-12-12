@@ -160,24 +160,8 @@
 #include "ui/gfx/geometry/rect.h"
 #include "ui/latency/latency_info.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "content/browser/media/captured_surface_controller.h"
 #include "content/public/test/mock_captured_surface_controller.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/webui/grit/ash_webui_common_resources.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include <combaseapi.h>
-#include <wrl/client.h>
-
-#include "base/win/scoped_safearray.h"
-#include "base/win/scoped_variant.h"
-
-#include <uiautomation.h>
-#endif
 
 #if defined(USE_AURA)
 #include "content/browser/renderer_host/delegated_frame_host.h"
@@ -451,31 +435,6 @@ class TestNavigationManagerThrottle : public NavigationThrottle {
   base::OnceClosure on_will_process_response_closure_;
   base::OnceClosure on_will_fail_request_closure_;
 };
-
-#if BUILDFLAG(IS_CHROMEOS)
-void AppendGzippedResource(const base::RefCountedMemory& encoded,
-                           std::string* to_append) {
-  auto source_stream = std::make_unique<net::MockSourceStream>();
-  source_stream->AddReadResult(base::span(encoded), net::OK,
-                               net::MockSourceStream::SYNC);
-  // Add an EOF.
-  source_stream->AddReadResult(base::span<uint8_t>(), net::OK,
-                               net::MockSourceStream::SYNC);
-  std::unique_ptr<net::GzipSourceStream> filter = net::GzipSourceStream::Create(
-      std::move(source_stream), net::SourceStreamType::kGzip);
-  scoped_refptr<net::IOBufferWithSize> dest_buffer =
-      base::MakeRefCounted<net::IOBufferWithSize>(4096);
-  while (true) {
-    int rv = filter->Read(dest_buffer.get(), dest_buffer->size(),
-                          net::CompletionOnceCallback());
-    ASSERT_LE(0, rv);
-    if (rv <= 0) {
-      break;
-    }
-    to_append->append(dest_buffer->data(), rv);
-  }
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Queries for video input devices on the current system using the getSources
 // API.
@@ -996,20 +955,6 @@ void WaitForResizeComplete(WebContents* web_contents) {
     resize_observer.Wait();
   }
 }
-#elif BUILDFLAG(IS_ANDROID)
-bool IsResizeComplete(RenderWidgetHostImpl* widget_host) {
-  return !widget_host->visual_properties_ack_pending_for_testing();
-}
-
-void WaitForResizeComplete(WebContents* web_contents) {
-  RenderWidgetHostImpl* widget_host = RenderWidgetHostImpl::From(
-      web_contents->GetRenderViewHost()->GetWidget());
-  if (!IsResizeComplete(widget_host)) {
-    ResizeObserver resize_observer(
-        widget_host, base::BindRepeating(IsResizeComplete, widget_host));
-    resize_observer.Wait();
-  }
-}
 #endif
 
 void NotifyCopyableViewInWebContents(WebContents* web_contents,
@@ -1141,13 +1086,8 @@ void SimulateMouseClickOrTapElementWithId(WebContents* web_contents,
   gfx::Point point = gfx::ToFlooredPoint(
       GetCenterCoordinatesOfElementWithId(web_contents, id));
 
-#if BUILDFLAG(IS_ANDROID)
-  SimulateTapDownAt(web_contents, point);
-  SimulateTapAt(web_contents, point);
-#else
   SimulateMouseClickAt(web_contents, 0, blink::WebMouseEvent::Button::kLeft,
                        point);
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 void SimulateMouseEvent(WebContents* web_contents,
@@ -2218,51 +2158,6 @@ std::vector<WebContents*> GetAllWebContents() {
   return all_wc;
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-bool ExecuteWebUIResourceTest(WebContents* web_contents) {
-  // Inject WebUI test runner script.
-  std::string script;
-  scoped_refptr<base::RefCountedMemory> bytes =
-      ui::ResourceBundle::GetSharedInstance().LoadDataResourceBytes(
-          IDR_ASH_WEBUI_COMMON_WEBUI_RESOURCE_TEST_JS);
-
-  if (net::GZipHeader::HasGZipHeader(base::span(*bytes))) {
-    AppendGzippedResource(*bytes, &script);
-  } else {
-    auto chars = base::as_chars(base::span(*bytes));
-    script.append(chars.data(), chars.size());
-  }
-
-  script.append("\n");
-  ExecuteScriptAsync(web_contents, script);
-
-  DOMMessageQueue message_queue(web_contents);
-
-  bool should_wait_flag = base::CommandLine::ForCurrentProcess()->HasSwitch(
-      switches::kWaitForDebuggerWebUI);
-
-  if (should_wait_flag) {
-    ExecuteScriptAsync(
-        web_contents,
-        "window.waitUser = true; "
-        "window.go = function() { window.waitUser = false }; "
-        "console.log('Waiting for debugger...'); "
-        "console.log('Run: go() in the JS console when you are ready.');");
-  }
-
-  ExecuteScriptAsync(web_contents, "runTests()");
-
-  std::string message;
-  do {
-    if (!message_queue.WaitForMessage(&message)) {
-      return false;
-    }
-  } while (message.compare("\"PENDING\"") == 0);
-
-  return message.compare("\"SUCCESS\"") == 0;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 std::string GetCookies(BrowserContext* browser_context,
                        const GURL& url,
                        net::CookieOptions::SameSiteCookieContext context,
@@ -2551,63 +2446,6 @@ ui::AXPlatformNodeDelegate* FindAccessibilityNodeInSubtree(
   return nullptr;
 }
 
-#if BUILDFLAG(IS_WIN)
-template <typename T>
-Microsoft::WRL::ComPtr<T> QueryInterfaceFromNode(
-    ui::AXPlatformNodeDelegate* node) {
-  Microsoft::WRL::ComPtr<T> result;
-  EXPECT_HRESULT_SUCCEEDED(
-      node->GetNativeViewAccessible()->QueryInterface(__uuidof(T), &result));
-  return result;
-}
-
-void UiaGetPropertyValueVtArrayVtUnknownValidate(
-    PROPERTYID property_id,
-    ui::AXPlatformNodeDelegate* target_node,
-    const std::vector<std::string>& expected_names) {
-  ASSERT_TRUE(target_node);
-
-  base::win::ScopedVariant result_variant;
-  Microsoft::WRL::ComPtr<IRawElementProviderSimple> node_provider =
-      QueryInterfaceFromNode<IRawElementProviderSimple>(target_node);
-
-  node_provider->GetPropertyValue(property_id, result_variant.Receive());
-  ASSERT_EQ(VT_ARRAY | VT_UNKNOWN, result_variant.type());
-  ASSERT_EQ(1u, SafeArrayGetDim(V_ARRAY(result_variant.ptr())));
-
-  LONG lower_bound, upper_bound, size;
-  ASSERT_HRESULT_SUCCEEDED(
-      SafeArrayGetLBound(V_ARRAY(result_variant.ptr()), 1, &lower_bound));
-  ASSERT_HRESULT_SUCCEEDED(
-      SafeArrayGetUBound(V_ARRAY(result_variant.ptr()), 1, &upper_bound));
-  size = upper_bound - lower_bound + 1;
-  ASSERT_EQ(static_cast<LONG>(expected_names.size()), size);
-
-  std::vector<std::string> names;
-  for (LONG i = 0; i < size; ++i) {
-    Microsoft::WRL::ComPtr<IUnknown> unknown_element;
-    ASSERT_HRESULT_SUCCEEDED(
-        SafeArrayGetElement(V_ARRAY(result_variant.ptr()), &i,
-                            static_cast<void**>(&unknown_element)));
-    ASSERT_NE(nullptr, unknown_element);
-
-    Microsoft::WRL::ComPtr<IRawElementProviderSimple>
-        raw_element_provider_simple;
-    ASSERT_HRESULT_SUCCEEDED(unknown_element.As(&raw_element_provider_simple));
-    ASSERT_NE(nullptr, raw_element_provider_simple);
-
-    base::win::ScopedVariant name;
-    ASSERT_HRESULT_SUCCEEDED(raw_element_provider_simple->GetPropertyValue(
-        UIA_NamePropertyId, name.Receive()));
-    ASSERT_EQ(VT_BSTR, name.type());
-    names.push_back(base::WideToUTF8(
-        std::wstring(V_BSTR(name.ptr()), SysStringLen(V_BSTR(name.ptr())))));
-  }
-
-  ASSERT_THAT(names, ::testing::UnorderedElementsAreArray(expected_names));
-}
-#endif
-
 RenderWidgetHost* GetKeyboardLockWidget(WebContents* web_contents) {
   return static_cast<WebContentsImpl*>(web_contents)->GetKeyboardLockWidget();
 }
@@ -2794,7 +2632,6 @@ std::optional<int> RenderProcessHostKillWaiter::Wait() {
 
   // Wait for the renderer kill.
   exit_watcher_.Wait();
-#if !BUILDFLAG(IS_ANDROID)
   // Getting termination status on android is not reliable. To avoid flakiness,
   // we can skip this check and just check bad message. On other platforms we
   // want to verify that the renderer got killed, rather than exiting normally.
@@ -2802,7 +2639,6 @@ std::optional<int> RenderProcessHostKillWaiter::Wait() {
     LOG(ERROR) << "Renderer unexpectedly exited normally.";
     return result;
   }
-#endif
 
   // Find the logged UMA data (if present).
   std::vector<base::Bucket> uma_samples =
@@ -4978,7 +4814,6 @@ base::CallbackListSubscription RegisterWebContentsCreationCallback(
   return WebContentsImpl::FriendWrapper::AddCreatedCallbackForTesting(callback);
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 void SetConditionalFocusWindowForTesting(base::TimeDelta window) {
   MediaStreamManager::GetInstance()->SetConditionalFocusWindowForTesting(
       window);
@@ -5012,7 +4847,6 @@ void SetCapturedSurfaceControllerFactoryForTesting(
   MediaStreamManager::GetInstance()
       ->SetCapturedSurfaceControllerFactoryForTesting(wrapped_factory);
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 std::optional<int> GetDOMNodeId(RenderFrameHost& rfh,
                                 std::string_view query_selector) {
@@ -5238,7 +5072,7 @@ CreateNewPopupWidgetInterceptor::GetForwardingInterface() {
   return swapped_impl_.old_impl();
 }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC)
 ShowPopupWidgetWaiter::ShowPopupMenuInterceptor::ShowPopupMenuInterceptor(
     RenderFrameHost* rfh,
     base::OnceCallback<void(const gfx::Rect&)> did_show_popup_menu_callback)
@@ -5282,7 +5116,7 @@ ShowPopupWidgetWaiter::ShowPopupWidgetWaiter(WebContents* web_contents,
           static_cast<RenderFrameHostImpl*>(frame_host),
           base::BindOnce(&ShowPopupWidgetWaiter::DidCreatePopupWidget,
                          base::Unretained(this))),
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC)
       show_popup_menu_interceptor_(
           frame_host,
           base::BindOnce(&ShowPopupWidgetWaiter::DidShowPopupMenu,
@@ -5327,7 +5161,7 @@ void ShowPopupWidgetWaiter::DidCreatePopupWidget(
                     .SwapImplForTesting(this);
 }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC)
 void ShowPopupWidgetWaiter::DidShowPopupMenu(const gfx::Rect& bounds) {
   initial_rect_ = bounds;
   run_loop_.Quit();

@@ -18,7 +18,6 @@
 #include "chrome/browser/download/bubble/download_bubble_prefs.h"
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 #include "chrome/browser/download/download_item_warning_data.h"
-#include "chrome/browser/download/download_stats.h"
 #include "chrome/browser/download/download_ui_model.h"
 #include "chrome/browser/download/drag_download_item.h"
 #include "chrome/browser/icon_manager.h"
@@ -147,7 +146,6 @@ END_METADATA
 }  // namespace
 
 void DownloadBubbleRowView::UpdateRow(bool initial_setup) {
-  RecordMetricsOnUpdate();
   SetIcon();
   UpdateButtons();
   RecordDownloadDisplayed();
@@ -427,10 +425,6 @@ DownloadBubbleRowView::DownloadBubbleRowView(
                     l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_DELETE));
   AddMainPageButton(DownloadCommands::KEEP,
                     l10n_util::GetStringUTF16(IDS_CONFIRM_DOWNLOAD));
-  AddMainPageButton(DownloadCommands::DEEP_SCAN,
-                    l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_SCAN));
-  AddMainPageButton(DownloadCommands::BYPASS_DEEP_SCANNING_AND_OPEN,
-                    l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_OPEN_NOW));
   AddMainPageButton(DownloadCommands::RESUME,
                     l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_RESUME));
   AddMainPageButton(DownloadCommands::REVIEW,
@@ -654,8 +648,7 @@ void DownloadBubbleRowView::Layout(PassKey) {
 }
 
 void DownloadBubbleRowView::OnMainButtonPressed(const ui::Event& event) {
-  if (!bubble_controller_ || !navigation_handler_ ||
-      !info_->main_button_enabled() || !info_->model()) {
+  if (!bubble_controller_ || !navigation_handler_ || !info_->model()) {
     return;
   }
   if (input_protector_->IsPossiblyUnintendedInteraction(
@@ -739,9 +732,7 @@ void DownloadBubbleRowView::UpdateProgressBar() {
       progress_bar_->SetVisible(true);
     }
     progress_bar_->SetValue(
-        info_->is_progress_bar_looping()
-            ? -1
-            : static_cast<double>(info_->model()->PercentComplete()) / 100);
+        static_cast<double>(info_->model()->PercentComplete()) / 100);
     progress_bar_->SetPaused(info_->model()->IsPaused());
   } else if (progress_bar_->GetVisible()) {
     // Hide the progress bar.
@@ -768,24 +759,7 @@ void DownloadBubbleRowView::UpdateLabels() {
   secondary_label_->SetEnabledColor(info_->secondary_text_color());
 }
 
-void DownloadBubbleRowView::RecordMetricsOnUpdate() {
-  // This should only be logged once per download.
-  if (info_->model()->IsDangerous()) {
-    MaybeRecordDangerousDownloadWarningShown(*info_->model());
-  }
-  if (!has_download_completion_been_logged_ &&
-      info_->model()->GetState() == download::DownloadItem::COMPLETE) {
-    has_download_completion_been_logged_ = true;
-  }
-}
-
 void DownloadBubbleRowView::RecordDownloadDisplayed() {
-  if (info_->model()->IsDangerous()) {
-    DownloadItemWarningData::AddWarningActionEvent(
-        info_->model()->GetDownloadItem(),
-        DownloadItemWarningData::WarningSurface::BUBBLE_MAINPAGE,
-        DownloadItemWarningData::WarningAction::SHOWN);
-  }
   if (!info_->model()->GetEphemeralWarningUiShownTime().has_value() &&
       info_->model()->IsEphemeralWarning()) {
     info_->model()->SetEphemeralWarningUiShownTime(base::Time::Now());
@@ -810,8 +784,7 @@ void DownloadBubbleRowView::AddMainPageButton(
   button->SetVisible(false);
   button->SetStyle(ui::ButtonStyle::kText);
 
-  if (command == DownloadCommands::OPEN_WHEN_COMPLETE ||
-      command == DownloadCommands::BYPASS_DEEP_SCANNING_AND_OPEN) {
+  if (command == DownloadCommands::OPEN_WHEN_COMPLETE) {
     button->SetProperty(views::kElementIdentifierKey,
                         kDownloadBubbleOpenButtonId);
   }
@@ -834,8 +807,7 @@ void DownloadBubbleRowView::AddQuickAction(DownloadCommands::Command command) {
       ->SetBaseColor(views::TypographyProvider::Get().GetColorId(
           views::style::CONTEXT_BUTTON, views::style::STYLE_SECONDARY));
 
-  if (command == DownloadCommands::OPEN_WHEN_COMPLETE ||
-      command == DownloadCommands::BYPASS_DEEP_SCANNING_AND_OPEN) {
+  if (command == DownloadCommands::OPEN_WHEN_COMPLETE) {
     quick_action->SetProperty(views::kElementIdentifierKey,
                               kDownloadBubbleOpenButtonId);
   }
@@ -889,14 +861,6 @@ std::u16string DownloadBubbleRowView::GetAccessibleNameForMainPageButton(
     case DownloadCommands::KEEP:
       return l10n_util::GetStringFUTF16(
           IDS_DOWNLOAD_BUBBLE_KEEP_MAIN_BUTTON_ACCESSIBILITY,
-          info_->model()->GetFileNameToReportUser().LossyDisplayName());
-    case DownloadCommands::DEEP_SCAN:
-      return l10n_util::GetStringFUTF16(
-          IDS_DOWNLOAD_BUBBLE_SCAN_MAIN_BUTTON_ACCESSIBILITY,
-          info_->model()->GetFileNameToReportUser().LossyDisplayName());
-    case DownloadCommands::BYPASS_DEEP_SCANNING_AND_OPEN:
-      return l10n_util::GetStringFUTF16(
-          IDS_DOWNLOAD_BUBBLE_OPEN_NOW_MAIN_BUTTON_ACCESSIBILITY,
           info_->model()->GetFileNameToReportUser().LossyDisplayName());
     case DownloadCommands::REVIEW:
       return l10n_util::GetStringFUTF16(

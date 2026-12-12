@@ -86,8 +86,6 @@
   E_CPONLY(kColorBookmarkBarSeparator) \
   E_CPONLY(kColorBookmarkBarSeparatorChromeRefresh) \
   E_CPONLY(kColorBookmarkButtonIcon) \
-  E_CPONLY(kColorBookmarkDialogTrackPriceIcon) \
-  E_CPONLY(kColorBookmarkDialogProductImageBorder) \
   E_CPONLY(kColorBookmarkDragImageBackground) \
   E_CPONLY(kColorBookmarkDragImageCountBackground) \
   E_CPONLY(kColorBookmarkDragImageCountForeground) \
@@ -99,8 +97,6 @@
   E_CPONLY(kColorCaptionButtonBackground) \
   /* Captured tab colors. */ \
   E_CPONLY(kColorCapturedTabContentsBorder) \
-  /* Cast dialog colors. */ \
-  E_CPONLY(kColorCastDialogHelpIcon) \
   /* Signin bubble colors. */ \
   E_CPONLY(kColorChromeSigninBubbleBackground) \
   E_CPONLY(kColorChromeSigninBubbleInfoBackground) \
@@ -145,8 +141,6 @@
   /* Desktop media tab list colors. */ \
   E_CPONLY(kColorDesktopMediaTabListBorder) \
   E_CPONLY(kColorDesktopMediaTabListPreviewBackground) \
-  /* Desktop to iOS promo bubble. */ \
-  E_CPONLY(kColorDesktopToIOSPromoFooterSubtitleLabel) \
   /* Download bubble and toolbar button colors. */ \
   E_CPONLY(kColorDownloadItemIconDangerous) \
   E_CPONLY(kColorDownloadItemTextDangerous) \
@@ -192,12 +186,6 @@
   E_CPONLY(kColorFeaturePromoBubbleDefaultButtonBackground) \
   E_CPONLY(kColorFeaturePromoBubbleDefaultButtonForeground) \
   E_CPONLY(kColorFeaturePromoBubbleForeground) \
-  /* Feature Showcase colors. */ \
-  E_CPONLY(kColorFeatureShowcaseStepperCheck) \
-  E_CPONLY(kColorFeatureShowcaseStepperDot) \
-  E_CPONLY(kColorFeatureShowcaseThemePickerWrapperBackground) \
-  E_CPONLY(kColorFeatureShowcaseThemePickerBackground) \
-  E_CPONLY(kColorFeatureShowcaseThemeColorBorder) \
   E_CPONLY(kColorFeatureLensPromoBubbleBackground) \
   E_CPONLY(kColorFeatureLensPromoBubbleForeground) \
   /* Find bar colors. */ \
@@ -219,14 +207,6 @@
   E_CPONLY(kColorHistoryPageBookmarkStar) \
   E_CPONLY(kColorHistoryPageSeparator) \
   E_CPONLY(kColorHistoryPageText) \
-  /* History embedding colors. */ \
-  E_CPONLY(kColorHistoryEmbeddingsBackground) \
-  E_CPONLY(kColorHistoryEmbeddingsDivider) \
-  E_CPONLY(kColorHistoryEmbeddingsForeground) \
-  E_CPONLY(kColorHistoryEmbeddingsForegroundSubtle) \
-  E_CPONLY(kColorHistoryEmbeddingsImageBackground) \
-  E_CPONLY(kColorHistoryEmbeddingsImageBackgroundGradientEnd) \
-  E_CPONLY(kColorHistoryEmbeddingsImageBackgroundGradientStart) \
   /* InfoBar colors. */ \
   E_CPONLY(kColorInfoBarBackground) \
   E_CPONLY(kColorInfoBarButtonIcon) \
@@ -264,9 +244,6 @@
   E_CPONLY(kColorLocationBarBorderOpaque) \
   E_CPONLY(kColorLocationBarClearAllButtonIcon) \
   E_CPONLY(kColorLocationBarClearAllButtonIconDisabled) \
-  /* Media router colors. */ \
-  E_CPONLY(kColorMediaRouterIconActive) \
-  E_CPONLY(kColorMediaRouterIconWarning) \
   /* Multi contents view colors. */ \
   E_CPONLY(kColorMultiContentsViewActiveContentOutline) \
   E_CPONLY(kColorMultiContentsViewInactiveContentOutline) \
@@ -295,29 +272,12 @@
   E_CPONLY(kColorNewTabButtonCRBackgroundFrameActive) \
   E_CPONLY(kColorNewTabButtonCRBackgroundFrameInactive) \
   /* New Tab Page colors. */ \
-  E_CPONLY(kColorNewTabPageActionButtonBackground) \
-  E_CPONLY(kColorNewTabPageActionButtonBorder) \
-  E_CPONLY(kColorNewTabPageActionButtonBorderHovered) \
-  E_CPONLY(kColorNewTabPageActionButtonForeground) \
   E_CPONLY(kColorNewTabPageActiveBackground) \
-  E_CPONLY(kColorNewTabPageAddShortcutBackground) \
-  E_CPONLY(kColorNewTabPageAddShortcutForeground) \
-  E_CPONLY(kColorNewTabPageAttributionForeground) \
   E_CPONLY(kColorNewTabPageBackground) \
   E_CPONLY(kColorNewTabPageBackgroundOverride) \
-  E_CPONLY(kColorNewTabPageBorder) \
   E_CPONLY(kColorNewTabPageButtonBackground) \
   E_CPONLY(kColorNewTabPageButtonBackgroundHovered) \
   E_CPONLY(kColorNewTabPageButtonForeground) \
-  E_CPONLY(kColorNewTabPageCartModuleDiscountChipBackground) \
-  E_CPONLY(kColorNewTabPageCartModuleDiscountChipForeground) \
-  E_CPONLY(kColorNewTabPageActionChipTextBody) \
-  E_CPONLY(kColorNewTabPageActionChipTextTitle) \
-  E_CPONLY(kColorNewTabPageActionChipDeepSearchIcon) \
-  E_CPONLY(kColorNewTabPageThreadsRailBackground) \
-  E_CPONLY(kColorNewTabPageThreadsRailIconButton) \
-  E_CPONLY(kColorNewTabPageChipBackground) \
-  E_CPONLY(kColorNewTabPageChipForeground) \
   E_CPONLY(kColorNewTabPageComposeboxSubmitButtonBackground) \
   E_CPONLY(kColorComposeboxBackground) \
   E_CPONLY(kColorComposeboxFileChipSpinner) \
@@ -360,81 +320,11 @@
   E_CPONLY(kColorComposeboxLink) \
   E_CPONLY(kColorComposeboxToolChipBackground) \
   E_CPONLY(kColorComposeboxVoiceButtonHoverBackground) \
-  E_CPONLY(kColorNewTabPageCommonInputPlaceholder) \
   E_CPONLY(kColorNewTabPageControlBackgroundHovered) \
-  E_CPONLY(kColorNewTabPageControlBackgroundSelected) \
-  E_CPONLY(kColorNewTabPageFirstRunBackground) \
-  E_CPONLY(kColorNewTabPageFocusRing) \
-  E_CPONLY(kColorNewTabPageHeader) \
-  E_CPONLY(kColorNewTabPageHistoryClustersModuleItemBackground) \
-  E_CPONLY(kColorNewTabPagePromoBackground) \
-  E_CPONLY(kColorNewTabPagePromoImageBackground) \
-  E_CPONLY(kColorNewTabPageIconButtonBackground) \
-  E_CPONLY(kColorNewTabPageIconButtonBackgroundActive) \
-  E_CPONLY(kColorNewTabPageLink) \
-  E_CPONLY(kColorNewTabPageLogo) \
-  E_CPONLY(kColorNewTabPageLogoUnthemedDark) \
-  E_CPONLY(kColorNewTabPageLogoUnthemedLight) \
-  E_CPONLY(kColorNewTabPageMenuInnerShadow) \
-  E_CPONLY(kColorNewTabPageMenuOuterShadow) \
-  E_CPONLY(kColorNewTabPageMicBorderColor) \
-  E_CPONLY(kColorNewTabPageMicIconColor) \
-  E_CPONLY(kColorNewTabPageModuleControlBorder) \
-  E_CPONLY(kColorNewTabPageModuleContextMenuDivider) \
-  E_CPONLY(kColorNewTabPageModuleBackground) \
-  E_CPONLY(kColorNewTabPageModuleCalendarEventTimeStatusBackground) \
-  E_CPONLY(kColorNewTabPageModuleCalendarAttachmentScrollbarThumb) \
-  E_CPONLY(kColorNewTabPageModuleCalendarDividerColor) \
-  E_CPONLY(kColorNewTabPageModuleIconBackground) \
-  E_CPONLY(kColorNewTabPageModuleElementDivider) \
-  E_CPONLY(kColorNewTabPageModuleIconContainerBackground) \
-  E_CPONLY(kColorNewTabPageModuleItemBackground) \
-  E_CPONLY(kColorNewTabPageModuleItemBackgroundHovered) \
-  E_CPONLY(kColorNewTabPageModuleScrollButtonBackground) \
-  E_CPONLY(kColorNewTabPageModuleScrollButtonBackgroundHovered) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsGrey) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsBlue) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsRed) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsYellow) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsGreen) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsPink) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsPurple) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsCyan) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsOrange) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotGrey) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotBlue) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotRed) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotYellow) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotGreen) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotPink) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotPurple) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotCyan) \
-  E_CPONLY(kColorNewTabPageModuleTabGroupsDotOrange) \
-  E_CPONLY(kColorNewTabPageMostVisitedForeground) \
   E_CPONLY(kColorNewTabPageMostVisitedTileBackground) \
-  E_CPONLY(kColorNewTabPageMostVisitedTileBackgroundThemed) \
   E_CPONLY(kColorNewTabPageMostVisitedTileBackgroundUnthemed) \
-  E_CPONLY(kColorNewTabPageOnThemeForeground) \
-  E_CPONLY(kColorNewTabPageOverlayBackground) \
-  E_CPONLY(kColorNewTabPageOverlayForeground) \
-  E_CPONLY(kColorNewTabPageOverlaySecondaryForeground) \
-  E_CPONLY(kColorNewTabPagePrimaryForeground) \
   E_CPONLY(kColorNewTabPageRealboxNextIconHover) \
-  E_CPONLY(kColorNewTabPageSearchBoxBackground) \
-  E_CPONLY(kColorNewTabPageSearchBoxBackgroundHovered) \
-  E_CPONLY(kColorNewTabPageSearchBoxResultsTextDimmedSelected) \
-  E_CPONLY(kColorNewTabPageSecondaryForeground) \
-  E_CPONLY(kColorNewTabPageSectionBorder) \
-  E_CPONLY(kColorNewTabPageTagBackground) \
   E_CPONLY(kColorNewTabPageText) \
-  E_CPONLY(kColorNewTabPageTextUnthemed) \
-  E_CPONLY(kColorNewTabPageTextLight) \
-  E_CPONLY(kColorNewTabPageWallpaperSearchButtonBackground) \
-  E_CPONLY(kColorNewTabPageWallpaperSearchButtonBackgroundHovered) \
-  E_CPONLY(kColorNewTabPageWallpaperSearchButtonForeground) \
-  /* New Tab Page Colors for Doodle Share Button. */ \
-  E_CPONLY(kColorNewTabPageDoodleShareButtonBackground) \
-  E_CPONLY(kColorNewTabPageDoodleShareButtonIcon) \
   /* New Tab Footer colors. */ \
   E_CPONLY(kColorNewTabFooterBackground) \
   E_CPONLY(kColorNewTabFooterText) \
@@ -493,14 +383,12 @@
   E_CPONLY(kColorOmniboxResultsButtonInkDropSelected) \
   E_CPONLY(kColorOmniboxResultsButtonInkDropSelectedRowHovered) \
   E_CPONLY(kColorOmniboxResultsButtonInkDropSelectedRowSelected) \
-  E_CPONLY(kColorOmniboxResultsChipBackground) \
   E_CPONLY(kColorOmniboxResultsFocusIndicator) \
   E_CPONLY(kColorOmniboxResultsIcon) \
   E_CPONLY(kColorOmniboxResultsIconGM3Background) \
   E_CPONLY(kColorOmniboxResultsIconSelected) \
   E_CPONLY(kColorOmniboxResultsIconHovered) \
   E_CPONLY(kColorOmniboxResultsStarterPackIcon) \
-  E_CPONLY(kColorOmniboxResultsTextAnswer) \
   E_CPONLY(kColorOmniboxResultsTextDimmed) \
   E_CPONLY(kColorOmniboxResultsTextDimmedSelected) \
   E_CPONLY(kColorOmniboxResultsTextNegative) \
@@ -513,19 +401,13 @@
   E_CPONLY(kColorOmniboxResultsUrl) \
   E_CPONLY(kColorOmniboxResultsUrlSelected) \
   E_CPONLY(kColorOmniboxSecurityChipDangerous) \
-  E_CPONLY(kColorOmniboxSecurityChipDangerousBackground) \
   E_CPONLY(kColorOmniboxSecurityChipDefault) \
-  E_CPONLY(kColorOmniboxSecurityChipInkDropHover) \
-  E_CPONLY(kColorOmniboxSecurityChipInkDropRipple) \
   E_CPONLY(kColorOmniboxSecurityChipSecure) \
-  E_CPONLY(kColorOmniboxSecurityChipText) \
   E_CPONLY(kColorOmniboxSelectionBackground) \
   E_CPONLY(kColorOmniboxSelectionForeground) \
   E_CPONLY(kColorOmniboxText) \
   E_CPONLY(kColorOmniboxTextDimmed) \
   /* Page Info colors */ \
-  E_CPONLY(kColorPageInfoChosenObjectDeleteButtonIcon) \
-  E_CPONLY(kColorPageInfoChosenObjectDeleteButtonIconDisabled) \
   E_CPONLY(kColorPageInfoForeground) \
   E_CPONLY(kColorPageInfoSubtitleForeground) \
   E_CPONLY(kColorPageInfoPermissionBlockedOnSystemLevelDisabled) \
@@ -543,9 +425,6 @@
   E_CPONLY(kColorPaymentsPromoCodeForegroundHovered) \
   E_CPONLY(kColorPaymentsPromoCodeForegroundPressed) \
   E_CPONLY(kColorPaymentsPromoCodeInkDrop) \
-  E_CPONLY(kColorPaymentsRequestBackArrowButtonIcon) \
-  E_CPONLY(kColorPaymentsRequestBackArrowButtonIconDisabled) \
-  E_CPONLY(kColorPaymentsRequestRowBackgroundHighlighted) \
   /* Permission Prompt colors. */ \
   E_CPONLY(kColorPermissionPromptRequestText) \
    /* Performance Intervention colors. */ \
@@ -564,31 +443,6 @@
   E_CPONLY(kColorPipWindowScrimBottomGradientEnd) \
   E_CPONLY(kColorPipWindowSkipAdButtonBackground) \
   E_CPONLY(kColorPipWindowSkipAdButtonBorder) \
-  /* Product Specifications colors */ \
-  E_CPONLY(kColorProductSpecificationsButtonBackground) \
-  E_CPONLY(kColorProductSpecificationsCitationBackground) \
-  E_CPONLY(kColorProductSpecificationsCitationPopupBackground) \
-  E_CPONLY(kColorProductSpecificationsCitationPopupText) \
-  E_CPONLY(kColorProductSpecificationsCitationPopupTitle) \
-  E_CPONLY(kColorProductSpecificationsComparisonTableListBackground) \
-  E_CPONLY(kColorProductSpecificationsDetailChipBackground) \
-  E_CPONLY(kColorProductSpecificationsDisclosureBackground) \
-  E_CPONLY(kColorProductSpecificationsDisclosureForeground) \
-  E_CPONLY(kColorProductSpecificationsDisclosureGradientEnd) \
-  E_CPONLY(kColorProductSpecificationsDisclosureGradientStart) \
-  E_CPONLY(kColorProductSpecificationsDisclosureSummaryBackground) \
-  E_CPONLY(kColorProductSpecificationsDivider) \
-  E_CPONLY(kColorProductSpecificationsGradientIcon) \
-  E_CPONLY(kColorProductSpecificationsHorizontalCarouselScrollbarThumb) \
-  E_CPONLY(kColorProductSpecificationsIcon) \
-  E_CPONLY(kColorProductSpecificationsIconButtonBackground) \
-  E_CPONLY(kColorProductSpecificationsIconButtonHoveredBackground) \
-  E_CPONLY(kColorProductSpecificationsLink) \
-  E_CPONLY(kColorProductSpecificationsPageBackground) \
-  E_CPONLY(kColorProductSpecificationsSummaryBackground) \
-  E_CPONLY(kColorProductSpecificationsSummaryBackgroundDragging) \
-  E_CPONLY(kColorProductSpecificationsTonalButtonBackground) \
-  E_CPONLY(kColorProductSpecificationsTonalButtonIcon) \
   /* Profile Menu colors. */ \
   E_CPONLY(kColorProfileMenuBackground) \
   E_CPONLY(kColorProfileMenuIdentityInfoBackground) \
@@ -615,173 +469,6 @@
   /* Quick Answers colors. */ \
   E_CPONLY(kColorQuickAnswersReportQueryButtonBackground) \
   E_CPONLY(kColorQuickAnswersReportQueryButtonForeground) \
-    /* Read Anything colors. */ \
-  E_CPONLY(kColorReadAnythingBackground) \
-  E_CPONLY(kColorReadAnythingBackgroundBlue) \
-  E_CPONLY(kColorReadAnythingBackgroundDark) \
-  E_CPONLY(kColorReadAnythingBackgroundLight) \
-  E_CPONLY(kColorReadAnythingBackgroundYellow) \
-  E_CPONLY(kColorReadAnythingBackgroundHighContrast) \
-  E_CPONLY(kColorReadAnythingBackgroundLowContrastLight) \
-  E_CPONLY(kColorReadAnythingBackgroundLowContrastDark) \
-  E_CPONLY(kColorReadAnythingCurrentReadAloudHighlight) \
-  E_CPONLY(kColorReadAnythingCurrentReadAloudHighlightBlue) \
-  E_CPONLY(kColorReadAnythingCurrentReadAloudHighlightDark) \
-  E_CPONLY(kColorReadAnythingCurrentReadAloudHighlightLight) \
-  E_CPONLY(kColorReadAnythingCurrentReadAloudHighlightYellow) \
-  E_CPONLY(kColorReadAnythingCurrentReadAloudHighlightHighContrast) \
-  E_CPONLY(kColorReadAnythingCurrentReadAloudHighlightLowContrastLight) \
-  E_CPONLY(kColorReadAnythingCurrentReadAloudHighlightLowContrastDark) \
-  E_CPONLY(kColorReadAnythingFocusRingBackground) \
-  E_CPONLY(kColorReadAnythingFocusRingBackgroundBlue) \
-  E_CPONLY(kColorReadAnythingFocusRingBackgroundDark) \
-  E_CPONLY(kColorReadAnythingFocusRingBackgroundLight) \
-  E_CPONLY(kColorReadAnythingFocusRingBackgroundYellow) \
-  E_CPONLY(kColorReadAnythingFocusRingBackgroundHighContrast) \
-  E_CPONLY(kColorReadAnythingFocusRingBackgroundLowContrastLight) \
-  E_CPONLY(kColorReadAnythingFocusRingBackgroundLowContrastDark) \
-  E_CPONLY(kColorReadAnythingForeground) \
-  E_CPONLY(kColorReadAnythingForegroundBlue) \
-  E_CPONLY(kColorReadAnythingForegroundDark) \
-  E_CPONLY(kColorReadAnythingForegroundLight) \
-  E_CPONLY(kColorReadAnythingForegroundYellow) \
-  E_CPONLY(kColorReadAnythingForegroundHighContrast) \
-  E_CPONLY(kColorReadAnythingForegroundLowContrastLight) \
-  E_CPONLY(kColorReadAnythingForegroundLowContrastDark) \
-  E_CPONLY(kColorReadAnythingLineFocus) \
-  E_CPONLY(kColorReadAnythingLineFocusBlue) \
-  E_CPONLY(kColorReadAnythingLineFocusDark) \
-  E_CPONLY(kColorReadAnythingLineFocusLight) \
-  E_CPONLY(kColorReadAnythingLineFocusYellow) \
-  E_CPONLY(kColorReadAnythingLineFocusHighContrast) \
-  E_CPONLY(kColorReadAnythingLineFocusScrim) \
-  E_CPONLY(kColorReadAnythingLineFocusLowContrastLight) \
-  E_CPONLY(kColorReadAnythingLineFocusLowContrastDark) \
-  E_CPONLY(kColorReadAnythingSeparator) \
-  E_CPONLY(kColorReadAnythingSeparatorBlue) \
-  E_CPONLY(kColorReadAnythingSeparatorDark) \
-  E_CPONLY(kColorReadAnythingSeparatorLight) \
-  E_CPONLY(kColorReadAnythingSeparatorYellow) \
-  E_CPONLY(kColorReadAnythingSeparatorHighContrast) \
-  E_CPONLY(kColorReadAnythingSeparatorLowContrastLight) \
-  E_CPONLY(kColorReadAnythingSeparatorLowContrastDark) \
-  E_CPONLY(kColorReadAnythingDropdownBackground) \
-  E_CPONLY(kColorReadAnythingDropdownBackgroundBlue) \
-  E_CPONLY(kColorReadAnythingDropdownBackgroundDark) \
-  E_CPONLY(kColorReadAnythingDropdownBackgroundLight) \
-  E_CPONLY(kColorReadAnythingDropdownBackgroundYellow) \
-  E_CPONLY(kColorReadAnythingDropdownBackgroundHighContrast) \
-  E_CPONLY(kColorReadAnythingDropdownBackgroundLowContrastLight) \
-  E_CPONLY(kColorReadAnythingDropdownBackgroundLowContrastDark) \
-  E_CPONLY(kColorReadAnythingDropdownSelected) \
-  E_CPONLY(kColorReadAnythingDropdownSelectedBlue) \
-  E_CPONLY(kColorReadAnythingDropdownSelectedDark) \
-  E_CPONLY(kColorReadAnythingDropdownSelectedLight) \
-  E_CPONLY(kColorReadAnythingDropdownSelectedYellow) \
-  E_CPONLY(kColorReadAnythingDropdownSelectedHighContrast) \
-  E_CPONLY(kColorReadAnythingDropdownSelectedLowContrastLight) \
-  E_CPONLY(kColorReadAnythingDropdownSelectedLowContrastDark) \
-  E_CPONLY(kColorReadAnythingTextSelection) \
-  E_CPONLY(kColorReadAnythingTextSelectionBlue) \
-  E_CPONLY(kColorReadAnythingTextSelectionDark) \
-  E_CPONLY(kColorReadAnythingTextSelectionLight) \
-  E_CPONLY(kColorReadAnythingTextSelectionYellow) \
-  E_CPONLY(kColorReadAnythingTextSelectionHighContrast) \
-  E_CPONLY(kColorReadAnythingTextSelectionLowContrastLight) \
-  E_CPONLY(kColorReadAnythingTextSelectionLowContrastDark) \
-  E_CPONLY(kColorReadAnythingLinkDefault) \
-  E_CPONLY(kColorReadAnythingLinkDefaultBlue) \
-  E_CPONLY(kColorReadAnythingLinkDefaultDark) \
-  E_CPONLY(kColorReadAnythingLinkDefaultLight) \
-  E_CPONLY(kColorReadAnythingLinkDefaultYellow) \
-  E_CPONLY(kColorReadAnythingLinkDefaultHighContrast) \
-  E_CPONLY(kColorReadAnythingLinkDefaultLowContrastLight) \
-  E_CPONLY(kColorReadAnythingLinkDefaultLowContrastDark) \
-  E_CPONLY(kColorReadAnythingLinkVisited) \
-  E_CPONLY(kColorReadAnythingLinkVisitedBlue) \
-  E_CPONLY(kColorReadAnythingLinkVisitedDark) \
-  E_CPONLY(kColorReadAnythingLinkVisitedLight) \
-  E_CPONLY(kColorReadAnythingLinkVisitedYellow) \
-  E_CPONLY(kColorReadAnythingLinkVisitedHighContrast) \
-  E_CPONLY(kColorReadAnythingLinkVisitedLowContrastLight) \
-  E_CPONLY(kColorReadAnythingLinkVisitedLowContrastDark) \
-  E_CPONLY(kColorReadAnythingPreviousReadAloudHighlight) \
-  E_CPONLY(kColorReadAnythingPreviousReadAloudHighlightBlue) \
-  E_CPONLY(kColorReadAnythingPreviousReadAloudHighlightDark) \
-  E_CPONLY(kColorReadAnythingPreviousReadAloudHighlightLight) \
-  E_CPONLY(kColorReadAnythingPreviousReadAloudHighlightYellow) \
-  E_CPONLY(kColorReadAnythingPreviousReadAloudHighlightHighContrast) \
-  E_CPONLY(kColorReadAnythingPreviousReadAloudHighlightLowContrastLight) \
-  E_CPONLY(kColorReadAnythingPreviousReadAloudHighlightLowContrastDark) \
-  E_CPONLY(kColorReadAnythingAiPlaybackBackground) \
-  E_CPONLY(kColorReadAnythingAiPlaybackHoverBackground) \
-  E_CPONLY(kColorReadAnythingAiPlaybackIcon) \
-  E_CPONLY(kColorReadAnythingAiPlaybackActiveBackground) \
-  E_CPONLY(kColorReadAnythingAiPlaybackActiveIcon) \
-  E_CPONLY(kColorReadAnythingAudioPlayerBackground) \
-  E_CPONLY(kColorReadAnythingAudioPlayerBackgroundBlue) \
-  E_CPONLY(kColorReadAnythingAudioPlayerBackgroundDark) \
-  E_CPONLY(kColorReadAnythingAudioPlayerBackgroundLight) \
-  E_CPONLY(kColorReadAnythingAudioPlayerBackgroundYellow) \
-  E_CPONLY(kColorReadAnythingAudioPlayerBackgroundHighContrast) \
-  E_CPONLY(kColorReadAnythingAudioPlayerBackgroundLowContrastLight) \
-  E_CPONLY(kColorReadAnythingAudioPlayerBackgroundLowContrastDark) \
-  E_CPONLY(kColorReadAnythingAudioPlayerIcon) \
-  E_CPONLY(kColorReadAnythingAudioPlayerIconBlue) \
-  E_CPONLY(kColorReadAnythingAudioPlayerIconDark) \
-  E_CPONLY(kColorReadAnythingAudioPlayerIconLight) \
-  E_CPONLY(kColorReadAnythingAudioPlayerIconYellow) \
-  E_CPONLY(kColorReadAnythingAudioPlayerIconHighContrast) \
-  E_CPONLY(kColorReadAnythingAudioPlayerIconLowContrastLight) \
-  E_CPONLY(kColorReadAnythingAudioPlayerIconLowContrastDark) \
-  E_CPONLY(kColorReadAnythingToolbarIcon) \
-  E_CPONLY(kColorReadAnythingToolbarIconBlue) \
-  E_CPONLY(kColorReadAnythingToolbarIconDark) \
-  E_CPONLY(kColorReadAnythingToolbarIconLight) \
-  E_CPONLY(kColorReadAnythingToolbarIconYellow) \
-  E_CPONLY(kColorReadAnythingToolbarIconHighContrast) \
-  E_CPONLY(kColorReadAnythingToolbarIconLowContrast) \
-  E_CPONLY(kColorReadAnythingToolbarIconLowContrastLight) \
-  E_CPONLY(kColorReadAnythingToolbarIconLowContrastDark) \
-  E_CPONLY(kColorReadAnythingToolbarIconHoverBackground) \
-  E_CPONLY(kColorReadAnythingToolbarIconHoverBackgroundBlue) \
-  E_CPONLY(kColorReadAnythingToolbarIconHoverBackgroundDark) \
-  E_CPONLY(kColorReadAnythingToolbarIconHoverBackgroundLight) \
-  E_CPONLY(kColorReadAnythingToolbarIconHoverBackgroundYellow) \
-  E_CPONLY(kColorReadAnythingToolbarIconHoverBackgroundHighContrast) \
-  E_CPONLY(kColorReadAnythingToolbarIconHoverBackgroundLowContrastLight) \
-  E_CPONLY(kColorReadAnythingToolbarIconHoverBackgroundLowContrastDark) \
-  E_CPONLY(kColorReadAnythingToolbarFocusOutline) \
-  E_CPONLY(kColorReadAnythingToolbarFocusOutlineBlue) \
-  E_CPONLY(kColorReadAnythingToolbarFocusOutlineDark) \
-  E_CPONLY(kColorReadAnythingToolbarFocusOutlineLight) \
-  E_CPONLY(kColorReadAnythingToolbarFocusOutlineYellow) \
-  E_CPONLY(kColorReadAnythingToolbarFocusOutlineHighContrast) \
-  E_CPONLY(kColorReadAnythingToolbarFocusOutlineLowContrastLight) \
-  E_CPONLY(kColorReadAnythingToolbarFocusOutlineLowContrastDark) \
-  E_CPONLY(kColorReadAnythingOnAudioPlayerFocusOutline) \
-  E_CPONLY(kColorReadAnythingOnAudioPlayerFocusOutlineBlue) \
-  E_CPONLY(kColorReadAnythingOnAudioPlayerFocusOutlineDark) \
-  E_CPONLY(kColorReadAnythingOnAudioPlayerFocusOutlineLight) \
-  E_CPONLY(kColorReadAnythingOnAudioPlayerFocusOutlineYellow) \
-  E_CPONLY(kColorReadAnythingOnAudioPlayerFocusOutlineHighContrast) \
-  E_CPONLY(kColorReadAnythingOnAudioPlayerFocusOutlineLowContrastLight) \
-  E_CPONLY(kColorReadAnythingOnAudioPlayerFocusOutlineLowContrastDark) \
-  E_CPONLY(kColorReadAnythingAudioControlsIcon) \
-  E_CPONLY(kColorReadAnythingAudioControlsIconBlue) \
-  E_CPONLY(kColorReadAnythingAudioControlsIconDark) \
-  E_CPONLY(kColorReadAnythingAudioControlsIconLight) \
-  E_CPONLY(kColorReadAnythingAudioControlsIconYellow) \
-  E_CPONLY(kColorReadAnythingAudioControlsIconHighContrast) \
-  E_CPONLY(kColorReadAnythingAudioControlsIconLowContrastLight) \
-  E_CPONLY(kColorReadAnythingAudioControlsIconLowContrastDark) \
-  E_CPONLY(kColorReadAnythingFullPageScrollbarBlue) \
-  E_CPONLY(kColorReadAnythingFullPageScrollbarDark) \
-  E_CPONLY(kColorReadAnythingFullPageScrollbarLight) \
-  E_CPONLY(kColorReadAnythingFullPageScrollbarYellow) \
-  E_CPONLY(kColorReadAnythingFullPageScrollbarHighContrast) \
-  E_CPONLY(kColorReadAnythingFullPageScrollbarLowContrastLight) \
-  E_CPONLY(kColorReadAnythingFullPageScrollbarLowContrastDark) \
   /* Realbox colors. */ \
   E_CPONLY(kColorSearchboxAnswerIconBackground) \
   E_CPONLY(kColorSearchboxAnswerIconForeground) \
@@ -810,9 +497,6 @@
   E_CPONLY(kColorSearchboxSelectionBackground) \
   E_CPONLY(kColorSearchboxSelectionForeground) \
   E_CPONLY(kColorSearchboxShadow) \
-  /* Action chips colors. */ \
-  E_CPONLY(kColorNewTabPageActionChipBackground) \
-  E_CPONLY(kColorNewTabPageActionChipBackgroundHover) \
   /* The colors used for saved tab group chips on the bookmark bar. */ \
   E_CPONLY(kColorSavedTabGroupForegroundGrey) \
   E_CPONLY(kColorSavedTabGroupForegroundBlue) \
@@ -860,29 +544,8 @@
   E_CPONLY(kColorSidePanelCardBackground) \
   E_CPONLY(kColorSidePanelCardPrimaryForeground) \
   E_CPONLY(kColorSidePanelCardSecondaryForeground) \
-  E_CPONLY(kColorSidePanelCommerceGraphAxis) \
-  E_CPONLY(kColorSidePanelCommerceGraphBubbleBackground) \
-  E_CPONLY(kColorSidePanelCommerceGraphLine) \
   E_CPONLY(kColorSidePanelContentAreaSeparator) \
   E_CPONLY(kColorSidePanelContentBackground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeClassicChromeTileBorder) \
-  E_CPONLY(kColorSidePanelCustomizeChromeCornerNtpBorder) \
-  E_CPONLY(kColorSidePanelCustomizeChromeCustomOptionBackground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeCustomOptionForeground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpActiveTab) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpArrowsAndRefreshButton) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpBackground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpBorder) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpCaron) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpCaronContainer) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpChromeLogo) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpOmnibox) \
-  E_CPONLY(kColorSidePanelCustomizeChromeMiniNtpTabStripBackground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeThemeBackground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeThemeCheckmarkBackground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeThemeCheckmarkForeground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeThemeSnapshotBackground) \
-  E_CPONLY(kColorSidePanelCustomizeChromeWebStoreBorder) \
   E_CPONLY(kColorSidePanelDialogBackground) \
   E_CPONLY(kColorSidePanelDialogDivider) \
   E_CPONLY(kColorSidePanelDialogPrimaryForeground) \
@@ -907,10 +570,6 @@
   E_CPONLY(kColorSidePanelResizeAreaHandle) \
   E_CPONLY(kColorSidePanelScrollbarThumb) \
   E_CPONLY(kColorSidePanelTextfieldBorder) \
-  E_CPONLY(kColorSidePanelWallpaperSearchTileBackground) \
-  E_CPONLY(kColorSidePanelWallpaperSearchErrorButtonBackground) \
-  E_CPONLY(kColorSidePanelWallpaperSearchErrorButtonText) \
-  E_CPONLY(kColorSidePanelWallpaperSearchInspirationDescriptors) \
   /* Slider colors. */ \
   E_CPONLY(kColorSliderActive) \
   E_CPONLY(kColorSliderActiveContainer) \
@@ -920,9 +579,6 @@
   E_CPONLY(kColorSliderDisabledContainer) \
   /* Split view colors. */ \
   E_CPONLY(kColorSplitViewBackground) \
-  /* Star rating view colors. */ \
-  E_CPONLY(kColorStarRatingFullIcon) \
-  E_CPONLY(kColorStarRatingEmptyIcon) \
   /* Status bubble colors. */ \
   E_CPONLY(kColorStatusBubbleBackgroundFrameActive) \
   E_CPONLY(kColorStatusBubbleBackgroundFrameInactive) \
@@ -1048,7 +704,6 @@
   E_CPONLY(kColorTabSearchImageWindowFrame) \
   E_CPONLY(kColorTabSearchMediaIcon) \
   E_CPONLY(kColorTabSearchMediaRecordingIcon) \
-  E_CPONLY(kColorTabSearchMediaGlicActiveIcon) \
   E_CPONLY(kColorTabSearchPrimaryForeground) \
   E_CPONLY(kColorTabSearchSecondaryForeground) \
   E_CPONLY(kColorTabSearchSelected) \
@@ -1144,35 +799,7 @@
   E_CPONLY(kColorWindowControlButtonBackgroundActive) \
   E_CPONLY(kColorWindowControlButtonBackgroundInactive) \
 
-#if BUILDFLAG(IS_CHROMEOS)
-#define CHROME_PLATFORM_SPECIFIC_COLOR_IDS \
-    /* Borealis colors. */ \
-    E_CPONLY(kColorBorealisSplashScreenBackground) \
-    E_CPONLY(kColorBorealisSplashScreenForeground) \
-    /* Caption colors. */ \
-    E_CPONLY(kColorCaptionForeground) \
-    E_CPONLY(kColorVerticalTabsCaptionButtonForegroundActive) \
-    E_CPONLY(kColorVerticalTabsCaptionButtonForegroundInactive) \
-    /* Sharesheet colors. */ \
-    E_CPONLY(kColorSharesheetTargetButtonIconShadow)
-#elif BUILDFLAG(IS_WIN)
-#define CHROME_PLATFORM_SPECIFIC_COLOR_IDS \
-    /* The colors of the 1px border around the window on Windows 10. */ \
-    E_CPONLY(kColorAccentBorderActive) \
-    E_CPONLY(kColorAccentBorderInactive) \
-    /* Caption colors. */ \
-    E_CPONLY(kColorCaptionButtonForegroundActive) \
-    E_CPONLY(kColorCaptionButtonForegroundInactive) \
-    E_CPONLY(kColorCaptionButtonOnToolbar) \
-    E_CPONLY(kColorCaptionCloseButtonBackgroundHovered) \
-    E_CPONLY(kColorCaptionCloseButtonForegroundHovered) \
-    E_CPONLY(kColorCaptionForegroundActive) \
-    E_CPONLY(kColorCaptionForegroundInactive) \
-    /* Tab search caption button colors. */ \
-    E_CPONLY(kColorTabSearchCaptionButtonFocusRing)
-#else
 #define CHROME_PLATFORM_SPECIFIC_COLOR_IDS
-#endif  // BUILDFLAG(IS_WIN)
 
 #define CHROME_COLOR_IDS \
     COMMON_CHROME_COLOR_IDS CHROME_PLATFORM_SPECIFIC_COLOR_IDS

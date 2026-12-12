@@ -1150,14 +1150,6 @@ _CONFIG = [
         ],
     },
     {
-        'paths': [
-            'third_party/blink/renderer/controller/crash_memory_metrics_reporter_impl.cc'
-        ],
-        'allowed': [
-            'base::subtle::RelaxedAtomicWriteMemcpy',
-        ],
-    },
-    {
         'paths':
         ['third_party/blink/renderer/controller/oom_intervention_impl.cc'],
         'allowed': [
@@ -1833,7 +1825,6 @@ _CONFIG = [
             'third_party/blink/renderer/controller/dev_tools_frontend_impl.h',
             'third_party/blink/renderer/controller/dev_tools_frontend_impl.cc',
             'third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.cc',
-            'third_party/blink/renderer/modules/credentialmanagement/digital_identity_credential.cc',
             'third_party/blink/renderer/modules/credentialmanagement/identity_provider.cc',
             'third_party/blink/renderer/modules/filesystem/dev_tools_host_file_system.cc'
         ],
@@ -1903,7 +1894,6 @@ _CONFIG = [
     {
         'paths': [
             'third_party/blink/renderer/modules/device_orientation/',
-            'third_party/blink/renderer/modules/gamepad/',
             'third_party/blink/renderer/modules/sensor/',
             'third_party/blink/renderer/modules/xr/',
         ],
@@ -2095,15 +2085,6 @@ _CONFIG = [
     },
     {
         'paths': [
-            'third_party/blink/renderer/modules/nfc/nfc_parser_ios.mm',
-        ],
-        'allowed': [
-            'base::apple::NSDataToSpan',
-            'device::MapCoreNFCFormat',
-        ]
-    },
-    {
-        'paths': [
             'third_party/blink/renderer/modules/imagecapture/',
         ],
         'allowed': [
@@ -2227,14 +2208,6 @@ _CONFIG = [
         'allowed': [
             'gin::.+',
         ],
-    },
-    {
-        'paths': [
-            'third_party/blink/renderer/modules/speech/',
-        ],
-        'allowed': [
-            'media::AudioParameters',
-        ]
     },
     {
         'paths': [
@@ -2392,12 +2365,6 @@ _CONFIG = [
             'learning::mojom::LearningTaskControllerInterfaceBase',
             'media::mojom::MediaMetricsProviderInterfaceBase',
         ],
-    },
-    {
-        'paths': [
-            'third_party/blink/renderer/platform/webrtc/rtc_logging_mojom_traits.h'
-        ],
-        'allowed': ['blink::mojom::RTCMetadataDataView'],
     },
     {
         'paths': [
@@ -2946,7 +2913,6 @@ _CONFIG = [
     {
         'paths': [
             'third_party/blink/renderer/core/annotation/annotation_agent_impl_test.cc'
-            'third_party/blink/renderer/core/editing/markers/glic_marker.cc',
             'third_party/blink/renderer/core/highlight/highlight_style_utils.cc',
         ],
         'allowed': [
@@ -2981,46 +2947,6 @@ _CONFIG = [
         ],
         'allowed': [
             'media::.+',
-        ]
-    },
-    {
-        'paths': [
-            'third_party/blink/renderer/modules/ml/webnn/',
-            'third_party/blink/renderer/modules/ml/ml.cc',
-            'third_party/blink/renderer/modules/ml/ml_context.cc',
-            'third_party/blink/renderer/modules/ml/ml_context.h',
-            'third_party/blink/renderer/modules/ml/ml_model_loader_test_util.cc',
-        ],
-        'allowed': [
-            'blink_mojom::.+',
-            'webnn::.+',
-            'gpu::SharedImageInterface',
-            'gpu::SHARED_IMAGE_USAGE_WEBGPU_READ',
-            'gpu::SHARED_IMAGE_USAGE_WEBGPU_SHARED_BUFFER',
-            'gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE',
-            'viz::SinglePlaneFormat',
-        ]
-    },
-    {
-        'paths': [
-            "third_party/blink/renderer/modules/ml/webnn/webnn_introspection_impl.cc",
-        ],
-        'allowed': [
-            'base::BindOnce',
-            'base::Unretained',
-        ]
-    },
-    {
-        'paths': [
-            "third_party/blink/renderer/modules/ml/webnn/ml_graph_transform/utils/ml_graph_dump.h",
-            "third_party/blink/renderer/modules/ml/webnn/ml_graph_transform/utils/ml_graph_dump.cc",
-        ],
-        'allowed': [
-            'base::DictValue',
-            'base::JSONWriter',
-            'base::ListValue',
-            'base::NumberToString',
-            'base::Value',
         ]
     },
     {

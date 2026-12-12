@@ -18,10 +18,6 @@
 #include "media/mojo/mojom/cdm_document_service.mojom.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/attestation/platform_verification_flow.h"
-#endif
-
 // Implements media::mojom::CdmDocumentService. Can only be used on the
 // UI thread because PlatformVerificationFlow and the pref service lives on the
 // UI thread.
@@ -42,29 +38,6 @@ class CdmDocumentServiceImpl final
                          const std::string& challenge,
                          ChallengePlatformCallback callback) final;
   void GetStorageId(uint32_t version, GetStorageIdCallback callback) final;
-#if BUILDFLAG(IS_CHROMEOS)
-  void IsVerifiedAccessEnabled(IsVerifiedAccessEnabledCallback callback) final;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_WIN)
-  void GetMediaFoundationCdmData(
-      GetMediaFoundationCdmDataCallback callback) final;
-  void SetCdmClientToken(const std::vector<uint8_t>& client_token) final;
-  void OnCdmEvent(media::CdmEvent event, uint32_t hresult) final;
-
-  static void ClearCdmData(
-      Profile* profile,
-      base::Time start,
-      base::Time end,
-      const base::RepeatingCallback<bool(const GURL&)>& filter,
-      base::OnceClosure complete_cb);
-
-  // Gets the processed paths cache for use in the implementation.
-  static base::flat_set<base::FilePath>& GetCdmStoreProcessedPaths();
-
-  // Clears the processed paths cache for testing so that ACL migration logic
-  // can be re-triggered.
-  static void ClearCdmStoreProcessedPathsForTesting();
-#endif  // BUILDFLAG(IS_WIN)
 
  private:
   CdmDocumentServiceImpl(
@@ -74,29 +47,8 @@ class CdmDocumentServiceImpl final
   // |this| can only be destructed as a DocumentService.
   ~CdmDocumentServiceImpl() final;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  using PlatformVerificationResult =
-      ash::attestation::PlatformVerificationFlow::Result;
-
-  void OnPlatformChallenged(ChallengePlatformCallback callback,
-                            PlatformVerificationResult result,
-                            const std::string& signed_data,
-                            const std::string& signature,
-                            const std::string& platform_key_certificate);
-#endif
-
   void OnStorageIdResponse(GetStorageIdCallback callback,
                            const std::vector<uint8_t>& storage_id);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  scoped_refptr<ash::attestation::PlatformVerificationFlow>
-      platform_verification_flow_;
-#endif
-
-#if BUILDFLAG(IS_WIN)
-  // See comments in OnCdmEvent() implementation.
-  std::set<media::CdmEvent> reported_cdm_event_;
-#endif
 
   base::WeakPtrFactory<CdmDocumentServiceImpl> weak_factory_{this};
 };

@@ -77,12 +77,6 @@ using testing::Contains;
 using testing::Eq;
 using testing::Field;
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/win/scoped_handle.h"
-#endif
-
 // TODO(crbug.com/41451310): Fix memory leaks in tests and re-enable on LSAN.
 #ifdef LEAK_SANITIZER
 #define MAYBE_NonEmptyCorruptSimpleCacheDoesNotRecover \
@@ -98,23 +92,11 @@ namespace {
 
 using BackendToTest = DiskCacheTestWithCache::BackendToTest;
 
-#if BUILDFLAG(IS_FUCHSIA)
-// Load tests with large numbers of file descriptors perform poorly on
-// virtualized test execution environments.
-// TODO(crbug.com/40560856): Remove this workaround when virtualized test
-// performance improves.
-const int kLargeNumEntries = 100;
-#else
 const int kLargeNumEntries = 512;
-#endif
 
 // The size of the HTTP cache is multiplied by 4 by default on non-Windows.
 constexpr bool kHTTPCacheSizeIsIncreased =
-#if BUILDFLAG(IS_WIN)
-    false;
-#else
     true;
-#endif
 
 }  // namespace
 
@@ -521,13 +503,6 @@ TEST_P(DiskCacheGenericBackendTest, Basics) {
 }
 
 TEST_P(DiskCacheGenericBackendTest, CreateBackendDoubleHttpCache) {
-#if BUILDFLAG(IS_ANDROID)
-  // Android does not support creating blockfile caches via CacheCreator.
-  if (backend_to_test_ == BackendToTest::kBlockfile) {
-    return;
-  }
-#endif
-
   ASSERT_TRUE(CleanupCacheDir());
 
   base::test::ScopedFeatureList feature_list;
@@ -1018,13 +993,11 @@ void DiskCacheBackendTest::BackendShutdownWithPendingFileIO(bool fast) {
 
   base::RunLoop().RunUntilIdle();
 
-#if !BUILDFLAG(IS_IOS)
   // Wait for the actual operation to complete, or we'll keep a file handle that
   // may cause issues later. Note that on iOS systems even though this test
   // uses a single thread, the actual IO is posted to a worker thread and the
   // cache destructor breaks the link to reach cb when the operation completes.
   rv = cb.GetResult(rv);
-#endif
 }
 
 TEST_F(DiskCacheBackendTest, ShutdownWithPendingFileIO) {
@@ -1044,7 +1017,6 @@ TEST_F(DiskCacheBackendTest, ShutdownWithPendingFileIO_Fast) {
 #endif
 
 // See crbug.com/330074
-#if !BUILDFLAG(IS_IOS)
 // Tests that one cache instance is not affected by another one going away.
 TEST_F(DiskCacheBackendTest, MultipleInstancesWithPendingFileIO) {
   base::ScopedTempDir store;
@@ -1081,7 +1053,6 @@ TEST_F(DiskCacheBackendTest, MultipleInstancesWithPendingFileIO) {
   // may cause issues later.
   rv = cb.GetResult(rv);
 }
-#endif
 
 // Tests that we deal with background-thread pending operations.
 void DiskCacheBackendTest::BackendShutdownWithPendingIO(bool fast) {
@@ -1224,9 +1195,6 @@ TEST_P(DiskCacheGenericBackendTest, ShutdownWithPendingDoom) {
   BackendShutdownWithPendingDoom();
 }
 
-// Disabled on android since this test requires cache creator to create
-// blockfile caches.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(DiskCacheTest, TruncatedIndex) {
   ASSERT_TRUE(CleanupCacheDir());
   base::FilePath index = cache_path_.AppendASCII("index");
@@ -1243,7 +1211,6 @@ TEST_F(DiskCacheTest, TruncatedIndex) {
   ASSERT_NE(net::OK, rv.net_error);
   ASSERT_FALSE(rv.backend);
 }
-#endif
 
 void DiskCacheBackendTest::BackendSetSize() {
   if (backend_to_test() == BackendToTest::kSimple
@@ -2551,22 +2518,12 @@ void DiskCacheBackendTest::BackendRecoverRemove() {
   ASSERT_TRUE(success_) << "remove_head4";
 }
 
-#if BUILDFLAG(IS_WIN)
-// http://crbug.com/396392
-#define MAYBE_RecoverRemove DISABLED_RecoverRemove
-#else
 #define MAYBE_RecoverRemove RecoverRemove
-#endif
 TEST_F(DiskCacheBackendTest, MAYBE_RecoverRemove) {
   BackendRecoverRemove();
 }
 
-#if BUILDFLAG(IS_WIN)
-// http://crbug.com/396392
-#define MAYBE_NewEvictionRecoverRemove DISABLED_NewEvictionRecoverRemove
-#else
 #define MAYBE_NewEvictionRecoverRemove NewEvictionRecoverRemove
-#endif
 TEST_F(DiskCacheBackendTest, MAYBE_NewEvictionRecoverRemove) {
   SetNewEviction();
   BackendRecoverRemove();
@@ -2607,9 +2564,6 @@ TEST_F(DiskCacheTest, WrongVersion) {
 }
 
 // Tests that the cache is properly restarted on recovery error.
-// Disabled on android since this test requires cache creator to create
-// blockfile caches.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(DiskCacheBackendTest, DeleteOld) {
   ASSERT_TRUE(CopyTestCache("wrong_version"));
   SetNewEviction();
@@ -2630,7 +2584,6 @@ TEST_F(DiskCacheBackendTest, DeleteOld) {
   EXPECT_TRUE(CheckCacheIntegrity(cache_path_, new_eviction_, /*max_size = */ 0,
                                   mask_));
 }
-#endif
 
 // We want to be able to deal with messed up entries on disk.
 void DiskCacheBackendTest::BackendInvalidEntry2() {
@@ -3941,20 +3894,6 @@ TEST_F(DiskCacheBackendTest, FileSharing) {
     auto file = base::MakeRefCounted<disk_cache::File>(false);
     file->Init(name);
 
-#if BUILDFLAG(IS_WIN)
-    DWORD sharing = FILE_SHARE_READ | FILE_SHARE_WRITE;
-    DWORD access = GENERIC_READ | GENERIC_WRITE;
-    base::win::ScopedHandle file2(CreateFile(name.value().c_str(), access,
-                                             sharing, nullptr, OPEN_EXISTING, 0,
-                                             nullptr));
-    EXPECT_FALSE(file2.is_valid());
-
-    sharing |= FILE_SHARE_DELETE;
-    file2.Set(CreateFile(name.value().c_str(), access, sharing, nullptr,
-                         OPEN_EXISTING, 0, nullptr));
-    EXPECT_TRUE(file2.is_valid());
-#endif
-
     EXPECT_TRUE(base::DeleteFile(name));
 
     // We should be able to use the file.
@@ -4398,7 +4337,7 @@ TEST_F(DiskCacheBackendTest, SimpleCacheLateDoom) {
 }
 
 // TODO(crbug.com/475586889): Test has flaked regularly.
-#if BUILDFLAG(IS_ANDROID) || !TARGET_IPHONE_SIMULATOR
+#if !TARGET_IPHONE_SIMULATOR
 #define MAYBE_SimpleCacheNegMaxSize DISABLED_SimpleCacheNegMaxSize
 #else
 #define MAYBE_SimpleCacheNegMaxSize SimpleCacheNegMaxSize
@@ -4676,15 +4615,11 @@ void DiskCacheBackendTest::Test2GiBLimit(net::CacheType type,
   }
 }
 
-// Disabled on android since this test requires cache creator to create
-// blockfile caches.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(DiskCacheBackendTest, BlockFileMaxSizeLimit) {
   // Note: blockfile actually has trouble before 2GiB as well.
   Test2GiBLimit(net::DISK_CACHE, net::CACHE_BACKEND_BLOCKFILE,
                 /*expect_limit=*/true);
 }
-#endif
 
 TEST_F(DiskCacheBackendTest, InMemoryMaxSizeLimit) {
   Test2GiBLimit(net::MEMORY_CACHE, net::CACHE_BACKEND_DEFAULT,
@@ -5407,9 +5342,6 @@ TEST_F(DiskCacheBackendTest, BlockfileMigrateNewEviction21) {
   BackendValidateMigrated();
 }
 
-// Disabled on android since this test requires cache creator to create
-// blockfile caches, and we don't use them on Android anyway.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(DiskCacheBackendTest, BlockfileEmptyIndex) {
   // Regression case for https://crbug.com/1441330 --- blockfile DCHECKing
   // on mmap error for files it uses.
@@ -5455,7 +5387,6 @@ TEST_F(DiskCacheBackendTest, BlockfileEmptyIndex) {
   ASSERT_THAT(rv.net_error, IsOk());
   ASSERT_TRUE(rv.backend);
 }
-#endif
 
 // See https://crbug.com/1486958
 // Disabled on Mac due to flakiness: crbug.com/438569911.
@@ -6202,7 +6133,6 @@ INSTANTIATE_TEST_SUITE_P(
       return DiskCacheTestWithCache::BackendToTestName(info.param);
     });
 
-#if !BUILDFLAG(IS_FUCHSIA)
 TEST_F(DiskCacheTest, TimeToInitDiskCache) {
   base::HistogramTester histogram_tester;
   TestBackendResultCompletionCallback cb;
@@ -6214,4 +6144,3 @@ TEST_F(DiskCacheTest, TimeToInitDiskCache) {
   ASSERT_THAT(rv.net_error, IsOk());
   histogram_tester.ExpectTotalCount("HttpCache.TimeToInitDiskCache", 1);
 }
-#endif  // !BUILDFLAG(IS_FUCHSIA)

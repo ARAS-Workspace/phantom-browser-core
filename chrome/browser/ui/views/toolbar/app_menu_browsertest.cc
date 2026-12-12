@@ -40,12 +40,7 @@
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
-#include "chrome/browser/ui/hats/mock_trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_hats_service.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_hats_service_factory.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_test_util.h"
 #include "chrome/browser/ui/test/test_browser_ui.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -57,7 +52,6 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/password_manager/core/common/password_manager_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -86,14 +80,7 @@ using testing::Property;
 
 class AppMenuBrowserTest : public UiBrowserTest {
  public:
-  AppMenuBrowserTest() {
-    // Disable the comparison tables submenu.
-    // TODO(crbug.com/429347589): Clean up and update test to work by triggering
-    // disruptive notification revocation (or other SH feature).
-    scoped_feature_list_.InitWithFeatures(
-        {}, /*disabled_features=*/{
-            features::kSafetyHubDisruptiveNotificationRevocation});
-  }
+  AppMenuBrowserTest() = default;
 
   // UiBrowserTest:
   void ShowUi(const std::string& name) override;
@@ -123,7 +110,6 @@ class AppMenuBrowserTest : public UiBrowserTest {
  private:
   raw_ptr<Browser> browser_ = nullptr;
   std::optional<int> command_id_;
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 void AppMenuBrowserTest::ShowUi(const std::string& name) {
@@ -138,18 +124,12 @@ void AppMenuBrowserTest::ShowUi(const std::string& name) {
       // Submenus present in all versions.
       {"history", AppMenuModel::kRecentTabsMenuPlaceholder},
       {"bookmarks", AppMenuModel::kBookmarksMenuPlaceholder},
-      {"bookmarks_comparison_tables", AppMenuModel::kBookmarksMenuPlaceholder},
       {"more_tools", AppMenuModel::kMoreToolsMenuPlaceholder},
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
       {"help", AppMenuModel::kHelpMenuPlaceholder},
 #endif
 
       // Submenus only present after Chrome Refresh.
-      {"passwords_and_autofill",
-       AppMenuModel::kPasswordsAndAutofillMenuPlaceholder},
-      {"reading_list",
-       AppMenuModel::kReadingListMenuPlaceholder},  // Inside the bookmarks
-                                                    // menu.
       {"extensions", AppMenuModel::kExtensionsSubmenuPlaceholder},
       {"find_and_edit", AppMenuModel::kFindAndEditMenuPlaceholder},
       {"save_and_share", AppMenuModel::kSaveAndShareMenuPlaceholder},
@@ -278,20 +258,10 @@ IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, InvokeUi_main_upgrade_available) {
   ShowAndVerifyUi();
 }
 
-// TODO(crbug.com/484789570): Flaky on Windows 10 x64 builds.
-#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_X86_64)
-#define MAYBE_InvokeUi_main_guest DISABLED_InvokeUi_main_guest
-#else
 #define MAYBE_InvokeUi_main_guest InvokeUi_main_guest
-#endif
 IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, MAYBE_InvokeUi_main_guest) {
-// TODO(crbug.com/40899974): ChromeOS specific profile logic still needs to be
-// updated, setup this test for a Guest user session with appropriate command
-// line switches afterwards.
-#if !BUILDFLAG(IS_CHROMEOS)
   auto browser_resetter = SetBrowser(CreateGuestBrowser());
   ShowAndVerifyUi();
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, DISABLED_InvokeUi_main_incognito) {
@@ -395,17 +365,6 @@ IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, InvokeUi_help) {
 #endif
 
 // TODO(crbug.com/375132024): Re-enable test.
-IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest,
-                       DISABLED_InvokeUi_passwords_and_autofill) {
-  ShowAndVerifyUi();
-}
-
-// TODO(crbug.com/375132024): Re-enable test.
-IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, DISABLED_InvokeUi_reading_list) {
-  ShowAndVerifyUi();
-}
-
-// TODO(crbug.com/375132024): Re-enable test.
 IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, DISABLED_InvokeUi_extensions) {
   ShowAndVerifyUi();
 }
@@ -418,8 +377,6 @@ IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, DISABLED_InvokeUi_find_and_edit) {
 IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, InvokeUi_save_and_share) {
   ShowAndVerifyUi();
 }
-
-#if !BUILDFLAG(IS_CHROMEOS)
 
 // TODO(crbug.com/520132855): Re-enable test after features::kMenuSimplification
 // is fully enabled
@@ -546,41 +503,7 @@ IN_PROC_BROWSER_TEST_F(
   ShowAndVerifyUi();
 }
 
-#endif
 
-// Test case for Safety Hub notification.
-IN_PROC_BROWSER_TEST_F(AppMenuBrowserTest, Safety_Hub_shown_notification) {
-  auto* mock_sentiment_service = static_cast<MockTrustSafetySentimentService*>(
-      TrustSafetySentimentServiceFactory::GetInstance()
-          ->SetTestingFactoryAndUse(
-              browser()->GetProfile(),
-              base::BindRepeating(&BuildMockTrustSafetySentimentService)));
-  safety_hub_test_util::RunUntilPasswordCheckCompleted(browser()->GetProfile());
-  safety_hub_test_util::GenerateSafetyHubMenuNotification(
-      browser()->GetProfile());
-  menu_button()->ShowMenu(views::MenuRunner::SHOULD_SHOW_MNEMONICS);
-  // Set the elapsed timer of the menu to start 10 seconds ago.
-  {
-    base::subtle::ScopedTimeClockOverrides override(
-        /*time_override=*/
-        nullptr,
-        /*time_ticks_override=*/
-        []() {
-          return base::subtle::TimeTicksNowIgnoringOverride() -
-                 base::Seconds(10);
-        },
-        /*thread_ticks_override=*/nullptr);
-    menu_button()->SetMenuTimerForTesting(base::ElapsedTimer());
-  }
-  EXPECT_CALL(
-      *mock_sentiment_service,
-      TriggerSafetyHubSurvey(
-          TrustSafetySentimentService::FeatureArea::kSafetyHubNotification,
-          testing::_));
-  menu_button()->CloseMenu();
-}
-
-#if !BUILDFLAG(IS_CHROMEOS)
 class AppMenuProfileGradientRingBrowserTest : public AppMenuBrowserTest {
  public:
   AppMenuProfileGradientRingBrowserTest() {
@@ -664,6 +587,5 @@ IN_PROC_BROWSER_TEST_F(AppMenuProfileGradientRingBrowserTest,
   EXPECT_EQ(final_size, initial_size);
   CloseMenuAndWait();
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace

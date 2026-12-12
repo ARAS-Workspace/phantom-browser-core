@@ -48,10 +48,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chromeos/ash/components/system/fake_statistics_provider.h"
-#endif
-
 namespace syncer {
 namespace {
 
@@ -166,17 +162,6 @@ MATCHER_P(ModelEqualsSpecifics, expected_specifics, "") {
              arg.desktop_to_ios_promo_receiving_types() &&
          expected_specifics.invalidation_fields().instance_id_token() ==
              arg.fcm_registration_token() &&
-         expected_specifics.feature_fields()
-                 .glic_experimental_triggering_state() ==
-             ToGlicExperimentalTriggeringStateProto(
-                 arg.glic_experimental_triggering_state()) &&
-         expected_specifics.feature_fields()
-                 .has_glic_experimental_triggering_version() ==
-             arg.glic_experimental_triggering_version().has_value() &&
-         (!arg.glic_experimental_triggering_version().has_value() ||
-          expected_specifics.feature_fields()
-                  .glic_experimental_triggering_version() ==
-              *arg.glic_experimental_triggering_version()) &&
          expected_specifics.has_android_os_build_fingerprint_prefix() ==
              arg.android_os_build_fingerprint_prefix().has_value() &&
          (!arg.android_os_build_fingerprint_prefix().has_value() ||
@@ -334,8 +319,6 @@ DeviceInfoSpecifics CreateSpecifics(
   specifics.mutable_feature_fields()->set_send_tab_to_self_receiving_type(
       sync_pb::
           SyncEnums_SendTabReceivingType_SEND_TAB_RECEIVING_TYPE_CHROME_OR_UNSPECIFIED);
-  specifics.mutable_feature_fields()->set_glic_experimental_triggering_state(
-      sync_pb::SyncEnums::READY);
   specifics.mutable_sharing_fields()->set_sender_id_fcm_token_v2(
       SharingSenderIdFcmTokenForSuffix(suffix));
   specifics.mutable_sharing_fields()->set_chime_representative_target_id(
@@ -434,21 +417,12 @@ class TestLocalDeviceInfoProvider : public MutableLocalDeviceInfoProvider {
       const DeviceInfo* device_info_restored_from_store) override {
     std::string last_fcm_registration_token;
     DataTypeSet last_interested_data_types;
-    DeviceInfo::GlicExperimentalTriggeringState
-        glic_experimental_triggering_state =
-            DeviceInfo::GlicExperimentalTriggeringState::kUnavailable;
-    std::optional<int> glic_experimental_triggering_version = std::nullopt;
     std::optional<std::string> server_determined_model_name;
     if (device_info_restored_from_store) {
       last_fcm_registration_token =
           device_info_restored_from_store->fcm_registration_token();
       last_interested_data_types =
           device_info_restored_from_store->interested_data_types();
-      glic_experimental_triggering_state =
-          device_info_restored_from_store->glic_experimental_triggering_state();
-      glic_experimental_triggering_version =
-          device_info_restored_from_store
-              ->glic_experimental_triggering_version();
       server_determined_model_name =
           device_info_restored_from_store->server_determined_model_name();
     }
@@ -478,10 +452,6 @@ class TestLocalDeviceInfoProvider : public MutableLocalDeviceInfoProvider {
         /*desktop_to_ios_promo_receiving_enabled=*/false,
         /*desktop_to_ios_promo_receiving_types=*/
         MobilePromoOnDesktopPromoTypeSet{},
-        /*glic_experimental_triggering_state=*/
-        glic_experimental_triggering_state,
-        /*glic_experimental_triggering_version=*/
-        glic_experimental_triggering_version,
         android_os_build_fingerprint_prefix);
   }
 
@@ -562,11 +532,6 @@ class DeviceInfoSyncBridgeTest : public testing::Test,
   DeviceInfoSyncBridgeTest()
       : store_(DataTypeStoreTestUtil::CreateInMemoryStoreForTest()) {
     DeviceInfoPrefs::RegisterProfilePrefs(pref_service_.registry());
-
-#if BUILDFLAG(IS_CHROMEOS)
-    statistics_provider_ =
-        std::make_unique<ash::system::ScopedFakeStatisticsProvider>();
-#endif
 
     local_device_name_info_ = GetLocalDeviceNameInfoBlocking();
     // By default, mimic a real processor's behavior for IsTrackingMetadata().
@@ -665,13 +630,6 @@ class DeviceInfoSyncBridgeTest : public testing::Test,
   TestLocalDeviceInfoProvider* local_device() {
     return local_device_info_provider_;
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::system::ScopedFakeStatisticsProvider* statistics_provider() {
-    EXPECT_TRUE(statistics_provider_);
-    return statistics_provider_.get();
-  }
-#endif
 
   // Allows access to the bridge after InitializeBridge() is called.
   DeviceInfoSyncBridge* bridge() {
@@ -777,10 +735,6 @@ class DeviceInfoSyncBridgeTest : public testing::Test,
 
   raw_ptr<TestLocalDeviceInfoProvider> local_device_info_provider_ = nullptr;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<ash::system::ScopedFakeStatisticsProvider>
-      statistics_provider_;
-#endif
 };
 
 TEST_F(DeviceInfoSyncBridgeTest, BeforeSyncEnabled) {
@@ -1539,47 +1493,6 @@ TEST_F(DeviceInfoSyncBridgeTest, ShouldSendInvalidationFields) {
   EnableSyncAndMergeInitialData(SyncMode::kFull);
 }
 
-TEST_F(DeviceInfoSyncBridgeTest,
-       ShouldNotifyWhenAdditionalInterestedDataTypesSynced) {
-  InitializeAndPump();
-  local_device()->UpdateInterestedDataTypes({syncer::BOOKMARKS});
-  EnableSyncAndMergeInitialData(SyncMode::kFull);
-
-  base::MockRepeatingCallback<void(const DataTypeSet&)> callback;
-  bridge()->SetCommittedAdditionalInterestedDataTypesCallback(callback.Get());
-  local_device()->UpdateInterestedDataTypes(
-      {syncer::BOOKMARKS, syncer::SESSIONS});
-
-  bridge()->RefreshLocalDeviceInfoIfNeeded();
-
-  const std::string guid = local_device()->GetLocalDeviceInfo()->guid();
-  EXPECT_CALL(*processor(), IsEntityUnsynced(guid)).WillOnce(Return(false));
-
-  EXPECT_CALL(callback, Run(DataTypeSet({syncer::SESSIONS})));
-  bridge()->ApplyIncrementalSyncChanges(bridge()->CreateMetadataChangeList(),
-                                        EntityChangeList());
-}
-
-TEST_F(DeviceInfoSyncBridgeTest,
-       ShouldNotNotifyWithoutAdditionalInterestedDataTypes) {
-  InitializeAndPump();
-  local_device()->UpdateInterestedDataTypes(
-      {syncer::BOOKMARKS, syncer::SESSIONS});
-  EnableSyncAndMergeInitialData(SyncMode::kFull);
-
-  base::MockRepeatingCallback<void(const DataTypeSet&)> callback;
-  bridge()->SetCommittedAdditionalInterestedDataTypesCallback(callback.Get());
-  local_device()->UpdateInterestedDataTypes({syncer::BOOKMARKS});
-
-  bridge()->RefreshLocalDeviceInfoIfNeeded();
-
-  std::string guid = local_device()->GetLocalDeviceInfo()->guid();
-  EXPECT_CALL(*processor(), IsEntityUnsynced(guid)).WillOnce(Return(false));
-  EXPECT_CALL(callback, Run).Times(0);
-  bridge()->ApplyIncrementalSyncChanges(bridge()->CreateMetadataChangeList(),
-                                        EntityChangeList());
-}
-
 // This test mimics the case when OnSyncStarting is called before the metadata
 // is loaded from the storage.
 TEST_F(DeviceInfoSyncBridgeTest,
@@ -1864,16 +1777,8 @@ TEST_F(DeviceInfoSyncBridgeTest, ShouldDeriveAndroidBuildFingerprintPrefix) {
   const DeviceInfo* local_device_info =
       bridge()->GetLocalDeviceInfoProvider()->GetLocalDeviceInfo();
   ASSERT_TRUE(local_device_info);
-#if BUILDFLAG(IS_ANDROID)
-  std::string real_fingerprint = base::SysInfo::GetAndroidBuildFingerprint();
-  std::string expected_prefix =
-      DeriveAndroidBuildFingerprintPrefixForTesting(real_fingerprint);
-  EXPECT_EQ(local_device_info->android_os_build_fingerprint_prefix(),
-            expected_prefix);
-#else
   EXPECT_EQ(local_device_info->android_os_build_fingerprint_prefix(),
             std::nullopt);
-#endif
 }
 
 TEST(DeriveAndroidBuildFingerprintPrefixTest,

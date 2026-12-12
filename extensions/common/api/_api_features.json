@@ -136,20 +136,6 @@
     "contexts": ["privileged_extension"],
     "platforms": ["chromeos"]
   },
-  "cecPrivate": {
-    "dependencies": ["permission:cecPrivate"],
-    "contexts": ["privileged_extension"]
-  },
-  "clipboard": {
-    "dependencies": ["permission:clipboard"],
-    "contexts": ["privileged_extension"]
-  },
-  "clipboard.onClipboardDataChanged": {
-    "dependencies": ["permission:clipboardRead"]
-  },
-  "clipboard.setImageData": {
-    "dependencies": ["permission:clipboardWrite"]
-  },
   "declarativeNetRequest": [{
     "dependencies": ["permission:declarativeNetRequest"],
     "contexts": ["privileged_extension"],
@@ -204,48 +190,6 @@
     "contexts": "all",
     "matches": ["<all_urls>"]
   },
-  "feedbackPrivate": [
-    {
-      "dependencies": ["permission:feedbackPrivate"],
-      "contexts": ["privileged_extension"],
-      "default_parent": true
-    },
-    {
-      "channel": "stable",
-      "contexts": ["webui"],
-      "matches": [
-        "chrome://feedback/*",
-        "chrome://cast-feedback/*",
-        "chrome://os-feedback/*"
-      ],
-      // "desktop_android" is not supported.
-      "platforms": ["chromeos", "linux", "mac", "win"]
-    }
-  ],
-  "feedbackPrivate.openFeedback": {
-    "dependencies": [],
-    "channel": "stable",
-    "contexts": ["privileged_extension"],
-    "extension_types": ["extension"],
-    "allowlist": [
-      "2FC374607C2DF285634B67C64A2E356C607091C3",  // http://crbug.com/1352358
-      "3727DD3E564B6055387425027AD74C58784ACC15",  // http://crbug.com/1352358
-      "12E618C3C6E97495AAECF2AC12DEB082353241C6"   // http://crbug.com/1352358
-    ]
-  },
-  "feedbackPrivate.readLogSource": [
-    {
-      "platforms": ["chromeos"],
-      "session_types": ["kiosk"]
-    },
-    {
-      "channel": "stable",
-      "contexts": ["webui"],
-      "matches": [
-        "chrome://feedback/*"
-      ]
-    }
-  ],
   "fileSystem": {
     "dependencies": ["permission:fileSystem"],
     "contexts": ["privileged_extension"],
@@ -266,9 +210,6 @@
         "chrome://add-supervision/*",
         "chrome://contextual-tasks/*",
         "chrome://extensions/*",
-        "chrome://glic/*",
-        "chrome://glic-fre/*",
-        "chrome://glic-experimental-opt-in/*",
         "chrome://graduation/*",
         "chrome://home/*",
         "chrome://chrome-signin/*",
@@ -277,8 +218,7 @@
         "chrome://os-settings/*",
         "chrome://parent-access/*",
         "chrome://password-change/*",
-        "chrome://lock-reauth/*",
-        "chrome://skills/*"
+        "chrome://lock-reauth/*"
       ]
     }, {
       "internal": true,
@@ -307,10 +247,6 @@
       "platforms": ["chromeos", "linux", "mac", "win"]
     }
   ],
-  "hid": {
-    "dependencies": ["permission:hid"],
-    "contexts": ["privileged_extension"]
-  },
   "i18n": {
     "channel": "stable",
     "extension_types": ["extension", "legacy_packaged_app", "platform_app",
@@ -339,17 +275,6 @@
       "chrome://extensions/*",
       "chrome://settings/*"
     ]
-  }, {
-    "channel": "stable",
-    "contexts": ["web_page"],
-    "matches": ["https://chromewebstore.google.com/*"]
-  }, {
-    // Used for webstore testing. See comment in
-    // chrome/common/extensions/webstore_override.cc
-    "channel": "stable",
-    "contexts": ["web_page"],
-    "requires_delegated_availability_check": true,
-    "matches": ["<all_urls>"]
   }],
   "management.getPermissionWarningsByManifest": {
     "dependencies": [],
@@ -385,20 +310,14 @@
     "channel": "stable",
     "contexts": ["webui"],
     "matches": [
-      "chrome://apps/*",
       "chrome://bookmarks/*",
       "chrome://bookmarks-side-panel.top-chrome/*",
       "chrome://certificate-manager/*",
-      "chrome://compare/*",
       "chrome://contextual-tasks/*",
       "chrome://customize-chrome-side-panel.top-chrome/*",
-      "chrome://shopping-insights-side-panel.top-chrome/*",
       "chrome://eche-app/*",
       "chrome://extensions/*",
-      "chrome://extensions-zero-state/*",
       "chrome://file-manager/*",
-      "chrome://glic/*",
-      "chrome://glic-fre/*",
       "chrome://help-app/*",
       "chrome://history/*",
       "chrome://new-tab-page/*",
@@ -409,14 +328,11 @@
       "chrome://password-manager/*",
       "chrome://personalization/*",
       "chrome://profile-picker/*",
-      "chrome://read-later.top-chrome/*",
       "chrome://settings/*",
       "chrome://sync-confirmation/*",
       "chrome://tab-search.top-chrome/*",
       "chrome://tab-strip.top-chrome/*",
-      "chrome://vc-background/*",
-      "chrome://app-settings/*",
-      "chrome://search-engine-choice/*"
+      "chrome://vc-background/*"
     ]
   }, {
     "channel": "stable",
@@ -429,7 +345,6 @@
       "chrome-untrusted://media-app/*",
       "chrome-untrusted://mako/*",
       "chrome-untrusted://projector/*",
-      "chrome-untrusted://read-anything-side-panel.top-chrome/*",
       "chrome-untrusted://data-sharing/*",
       "chrome-untrusted://class-tools-remote-display/*"
     ]
@@ -486,7 +401,6 @@
     "channel": "stable",
     "contexts": ["webui_untrusted"],
     "matches": [
-      "chrome://apps/*",
       "chrome-untrusted://demo-mode-app/*"
     ]
   },
@@ -757,10 +671,6 @@
     "dependencies": ["permission:scripting"],
     "contexts": ["content_script"]
   },
-  "serial": {
-    "dependencies": ["permission:serial"],
-    "contexts": ["privileged_extension"]
-  },
   "socket": {
     "dependencies": ["permission:socket"],
     "contexts": ["privileged_extension"]
@@ -892,11 +802,6 @@
     "extension_types": ["extension", "legacy_packaged_app", "platform_app"],
     "contexts": ["privileged_extension"]
   },
-  "usb": {
-    "dependencies": ["permission:usb"],
-    "contexts": ["privileged_extension"],
-    "platforms": ["chromeos"]
-  },
   "userScripts": {
     "dependencies": [ "permission:userScripts" ],
     "contexts": [ "privileged_extension" ],
@@ -927,9 +832,6 @@
       "chrome://add-supervision/*",
       "chrome://chrome-signin/*",
       "chrome://contextual-tasks/*",
-      "chrome://glic/*",
-      "chrome://glic-fre/*",
-      "chrome://glic-experimental-opt-in/*",
       "chrome://graduation/*",
       "chrome://home/*",
       "chrome://mobilesetup/*",
@@ -937,8 +839,7 @@
       "chrome://os-settings/*",
       "chrome://parent-access/*",
       "chrome://password-change/*",
-      "chrome://lock-reauth/*",
-      "chrome://skills/*"
+      "chrome://lock-reauth/*"
     ]
   }, {
     "internal": true,
@@ -962,18 +863,6 @@
     // true.
     "requires_delegated_availability_check": true
   }],
-  "webstorePrivate": [{
-    "channel": "stable",
-    "contexts": ["web_page"],
-    "matches": ["https://chromewebstore.google.com/*"]
-  }, {
-    // Used for webstore testing. See comment in
-    // chrome/common/extensions/webstore_override.cc
-    "channel": "stable",
-    "contexts": ["web_page"],
-    "requires_delegated_availability_check": true,
-    "matches": ["<all_urls>"]
-  }],
   "webViewInternal": [{
     "internal": true,
     "dependencies": ["permission:webview"],
@@ -986,9 +875,6 @@
       "chrome://add-supervision/*",
       "chrome://chrome-signin/*",
       "chrome://contextual-tasks/*",
-      "chrome://glic/*",
-      "chrome://glic-fre/*",
-      "chrome://glic-experimental-opt-in/*",
       "chrome://graduation/*",
       "chrome://home/*",
       "chrome://mobilesetup/*",
@@ -996,8 +882,7 @@
       "chrome://os-settings/*",
       "chrome://parent-access/*",
       "chrome://password-change/*",
-      "chrome://lock-reauth/*",
-      "chrome://skills/*"
+      "chrome://lock-reauth/*"
     ]
   }, {
     "internal": true,
@@ -1031,14 +916,12 @@
       "chrome://add-supervision/*",
       "chrome://chrome-signin/*",
       "chrome://contextual-tasks/*",
-      "chrome://glic/*",
       "chrome://graduation/*",
       "chrome://home/*",
       "chrome://mobilesetup/*",
       "chrome://oobe/*",
       "chrome://os-settings/*",
-      "chrome://parent-access/*",
-      "chrome://skills/*"
+      "chrome://parent-access/*"
     ]
   }, {
     "channel": "stable",

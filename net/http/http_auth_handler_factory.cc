@@ -59,7 +59,7 @@ base::DictValue NetLogParamsForCreateAuth(
 // search because it can cheaply discard strings when the length doesn't match.
 constexpr auto kDefaultAuthSchemes =
     std::to_array<std::string_view>({kBasicAuthScheme, kDigestAuthScheme,
-#if BUILDFLAG(USE_KERBEROS) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(USE_KERBEROS)
                                      kNegotiateAuthScheme,
 #endif
                                      kNtlmAuthScheme});
@@ -173,20 +173,13 @@ HttpAuthHandlerRegistryFactory::Create(
       kDigestAuthScheme, std::make_unique<HttpAuthHandlerDigest::Factory>());
 
   auto ntlm_factory = std::make_unique<HttpAuthHandlerNTLM::Factory>();
-#if BUILDFLAG(IS_WIN)
-  ntlm_factory->set_sspi_library(
-      std::make_unique<SSPILibraryDefault>(NTLMSP_NAME));
-#endif  // BUILDFLAG(IS_WIN)
   registry_factory->RegisterSchemeFactory(kNtlmAuthScheme,
                                           std::move(ntlm_factory));
 
 #if BUILDFLAG(USE_KERBEROS)
   auto negotiate_factory = std::make_unique<HttpAuthHandlerNegotiate::Factory>(
       negotiate_auth_system_factory);
-#if BUILDFLAG(IS_WIN)
-  negotiate_factory->set_library(
-      std::make_unique<SSPILibraryDefault>(NEGOSSP_NAME));
-#elif BUILDFLAG(USE_EXTERNAL_GSSAPI)
+#if BUILDFLAG(USE_EXTERNAL_GSSAPI)
   negotiate_factory->set_library(
       std::make_unique<GSSAPISharedLibrary>(gssapi_library_name));
 #endif
@@ -265,7 +258,7 @@ bool HttpAuthHandlerRegistryFactory::IsSchemeAllowed(
   return std::ranges::contains(kDefaultAuthSchemes, scheme);
 }
 
-#if BUILDFLAG(USE_KERBEROS) && !BUILDFLAG(IS_ANDROID) && BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(USE_KERBEROS) && BUILDFLAG(IS_POSIX)
 std::optional<std::string>
 HttpAuthHandlerRegistryFactory::GetNegotiateLibraryNameForTesting() const {
   if (!IsSchemeAllowed(kNegotiateAuthScheme))

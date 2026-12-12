@@ -9,7 +9,6 @@
 #include "chrome/browser/ui/color/chrome_color_provider_utils.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/grit/theme_resources.h"
-#include "components/compose/buildflags.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_mixer.h"
 #include "ui/color/color_provider.h"
@@ -89,10 +88,6 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
 
   // Desktop Media picker colors.
   mixer[kColorDesktopMediaPickerDescriptionLabel] = {
-      ui::kColorSysOnSurfaceSubtle};
-
-  // Desktop to iOS promo bubble colors.
-  mixer[kColorDesktopToIOSPromoFooterSubtitleLabel] = {
       ui::kColorSysOnSurfaceSubtle};
 
   // Download bubble colors.
@@ -215,7 +210,6 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorTabSearchImageWindowFrame] = {ui::kColorSysInversePrimary};
   mixer[kColorTabSearchMediaIcon] = {ui::kColorSysOnSurfaceSubtle};
   mixer[kColorTabSearchMediaRecordingIcon] = {ui::kColorSysError};
-  mixer[kColorTabSearchMediaGlicActiveIcon] = {ui::kColorSysPrimary};
   mixer[kColorTabSearchPrimaryForeground] = {ui::kColorSysOnSurface};
   mixer[kColorTabSearchSecondaryForeground] = {ui::kColorSysOnSurfaceSubtle};
   mixer[kColorTabSearchSelected] = {ui::kColorSysPrimary};
@@ -243,18 +237,8 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorContextualTasksBannerPromoIconBackground] = {
       ui::kColorSysTonalContainer};
 
-  // Read Anything (in the side panel) colors.
-  mixer[kColorReadAnythingCurrentReadAloudHighlight] = {
-      ui::kColorSysStateHoverOnSubtle};
-  mixer[kColorReadAnythingForeground] = {ui::kColorSysOnSurface};
-  mixer[kColorReadAnythingPreviousReadAloudHighlight] = {
-      ui::kColorSysOnSurfaceSecondary};
-
   // Tab Group Dialog colors.
   mixer[kColorTabGroupDialogIconEnabled] = {ui::kColorSysOnSurfaceSubtle};
-
-  // Cast Dialog colors.
-  mixer[kColorCastDialogHelpIcon] = {ui::kColorSysPrimary};
 
   // Help bubble colors.
   mixer[kColorFeaturePromoBubbleBackground] = {ui::kColorSysPrimary};
@@ -268,14 +252,6 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorFeaturePromoBubbleDefaultButtonForeground] = {
       kColorFeaturePromoBubbleBackground};
   mixer[kColorFeaturePromoBubbleForeground] = {ui::kColorSysOnPrimary};
-
-  // Feature Showcase colors.
-  mixer[kColorFeatureShowcaseStepperCheck] = {ui::kColorSysPrimary};
-  mixer[kColorFeatureShowcaseStepperDot] = {ui::kColorSysPrimary};
-  mixer[kColorFeatureShowcaseThemePickerWrapperBackground] = {
-      ui::kColorSysSurface5};
-  mixer[kColorFeatureShowcaseThemePickerBackground] = {ui::kColorSysSurface};
-  mixer[kColorFeatureShowcaseThemeColorBorder] = {ui::kColorSysPrimary};
 
   // WebAuthn modal dialog colors.
   mixer[kColorWebAuthnBackArrowButtonIcon] = {ui::kColorSysPrimary};
@@ -293,54 +269,10 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
       kColorWebAuthnProgressRingForeground, gfx::kGoogleGreyAlpha400);
   mixer[kColorWebAuthnProgressRingForeground] = {ui::kColorSysPrimary};
 
-#if BUILDFLAG(ENABLE_COMPOSE)
-  // Compose colors.
-  mixer[kColorComposeDialogBackground] = {ui::kColorSysSurface};
-  mixer[kColorComposeDialogDivider] = {ui::kColorSysDivider};
-  mixer[kColorComposeDialogError] = {ui::kColorSysError};
-  mixer[kColorComposeDialogForegroundSubtle] = {ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorComposeDialogLink] = {ui::kColorSysPrimary};
-  mixer[kColorComposeDialogLogo] = {ui::kColorSysOnTonalContainer};
-  mixer[kColorComposeDialogScrollbarThumb] = {ui::kColorSysPrimary};
-  mixer[kColorComposeDialogResultBackground] = {ui::kColorSysSurface5};
-  mixer[kColorComposeDialogResultForeground] = {ui::kColorSysOnSurface};
-  mixer[kColorComposeDialogResultForegroundWhileLoading] = {
-      ui::kColorSysPrimary};
-  mixer[kColorComposeDialogResultIcon] = {ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorComposeDialogResultContainerScrollbarThumb] = {
-      ui::kColorSysTonalOutline};
-  mixer[kColorComposeDialogTitle] = {ui::kColorSysOnSurface};
-  mixer[kColorComposeDialogTextarea] = {ui::kColorSysOnSurface};
-  mixer[kColorComposeDialogTextareaOutline] = {ui::kColorSysNeutralOutline};
-  mixer[kColorComposeDialogTextareaPlaceholder] = {
-      ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorComposeDialogTextareaReadonlyBackground] = {
-      ui::kColorSysNeutralContainer};
-  mixer[kColorComposeDialogTextareaReadonlyForeground] = {
-      ui::kColorSysOnSurface};
-  mixer[kColorComposeDialogTextareaIcon] = {ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorComposeDialogSelectOptionDisabled] = {
-      ui::kColorLabelForegroundDisabled};
-#endif  // BUILDFLAG(ENABLE_COMPOSE)
-
   // History colors.
   mixer[kColorHistoryPageBookmarkStar] = {ui::kColorSysPrimary};
   mixer[kColorHistoryPageSeparator] = {ui::kColorSysSurfaceVariant};
   mixer[kColorHistoryPageText] = {ui::kColorSysOnSurfaceSubtle};
-
-  // History Embeddings colors.
-  mixer[kColorHistoryEmbeddingsBackground] = {
-      ui::kColorSysBaseContainerElevated};
-  mixer[kColorHistoryEmbeddingsDivider] = {ui::kColorSysDivider};
-  mixer[kColorHistoryEmbeddingsForeground] = {ui::kColorSysOnSurface};
-  mixer[kColorHistoryEmbeddingsForegroundSubtle] = {
-      ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorHistoryEmbeddingsImageBackground] = {
-      ui::kColorSysNeutralContainer};
-  mixer[kColorHistoryEmbeddingsImageBackgroundGradientEnd] = {
-      ui::kColorSysGradientTertiary};
-  mixer[kColorHistoryEmbeddingsImageBackgroundGradientStart] = {
-      ui::kColorSysGradientPrimary};
 
   if (!ShouldApplyChromeMaterialOverrides(key)) {
     return;
@@ -390,8 +322,6 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
       {ui::kColorSysStateDisabled}, {kColorToolbar})};
   mixer[kColorBookmarkBarSeparatorChromeRefresh] = {ui::kColorSysDivider};
   mixer[kColorBookmarkButtonIcon] = {kColorBookmarkBarForeground};
-  mixer[kColorBookmarkDialogProductImageBorder] = {ui::kColorSysNeutralOutline};
-  mixer[kColorBookmarkDialogTrackPriceIcon] = {ui::kColorSysOnSurfaceSubtle};
   mixer[kColorBookmarkDragImageBackground] = {ui::kColorSysPrimary};
   mixer[kColorBookmarkFolderIcon] = {kColorBookmarkBarForeground};
   mixer[kColorCapturedTabContentsBorder] = {ui::kColorSysPrimary};
@@ -413,9 +343,6 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
   mixer[kColorInfoBarButtonIconDisabled] = {ui::kColorSysStateDisabled};
   mixer[kColorInfoBarForeground] = {ui::kColorSysOnSurface};
   mixer[ui::kColorInfoBarIcon] = {ui::kColorSysOnSurfaceSubtle};
-  mixer[kColorMediaRouterIconActive] =
-      ui::PickGoogleColor(ui::kColorSysPrimary, kColorToolbar,
-                          color_utils::kMinimumVisibleContrastRatio);
 
   mixer[kColorMultiContentsViewMiniToolbarForeground] = {
       ui::kColorSysOnSurfaceSubtle};

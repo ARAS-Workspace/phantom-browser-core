@@ -2,7 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-assert(is_win || is_mac)
+assert(is_mac)
 
 source_set("pin_infobar") {
   sources = [
@@ -48,14 +48,6 @@ source_set("impl") {
     "//components/tabs:public",
     "//ui/base",
   ]
-
-  if (is_win) {
-    deps += [
-      "//chrome/browser/win",
-      "//chrome/install_static:install_static_util",
-      "//chrome/installer/util:with_no_strings",
-    ]
-  }
 
   if (is_mac) {
     sources += [ "pin_infobar_mac_util.mm" ]

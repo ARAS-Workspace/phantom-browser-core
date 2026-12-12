@@ -42,7 +42,6 @@
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "build/config/linux/dbus/buildflags.h"
-#include "chrome/browser/accessibility/soda_installer_impl.h"
 #include "chrome/browser/battery/battery_metrics.h"
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chrome/browser/buildflags.h"
@@ -61,11 +60,7 @@
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/lifetime/switch_utils.h"
-#include "chrome/browser/media/audio_process_ml_model_forwarder.h"
 #include "chrome/browser/media/chrome_media_session_client.h"
-#include "chrome/browser/media/router/providers/cast/dual_media_sink_service.h"
-#include "chrome/browser/media/webrtc/webrtc_event_log_manager.h"
-#include "chrome/browser/media/webrtc/webrtc_log_uploader.h"
 #include "chrome/browser/metrics/chrome_feature_list_creator.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/metrics/chrome_metrics_services_manager_client.h"
@@ -73,7 +68,6 @@
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/notifications/notification_platform_bridge.h"
 #include "chrome/browser/notifications/system_notification_helper.h"
-#include "chrome/browser/optimization_guide/model_execution/optimization_guide_global_state.h"
 #include "chrome/browser/permissions/chrome_permissions_client.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/prefs/browser_prefs.h"
@@ -82,7 +76,6 @@
 #include "chrome/browser/printing/print_job_manager.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/resource_coordinator/resource_coordinator_parts.h"
-#include "chrome/browser/serial/serial_policy_allowed_ports.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/site_isolation/prefs_observer.h"
 #include "chrome/browser/ssl/secure_origin_prefs_observer.h"
@@ -111,7 +104,6 @@
 #include "components/component_updater/timer_update_scheduler.h"
 #include "components/crash/core/common/crash_key.h"
 #include "components/embedder_support/origin_trials/origin_trials_settings_storage.h"
-#include "components/gcm_driver/gcm_driver.h"
 #include "components/javascript_dialogs/app_modal_dialog_queue.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/language/core/browser/pref_names.h"
@@ -119,23 +111,18 @@
 #include "components/metrics/metrics_service.h"
 #include "components/metrics_services_manager/metrics_services_manager.h"
 #include "components/metrics_services_manager/metrics_services_manager_client.h"
-#include "components/network_time/network_time_tracker.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
 #include "components/permissions/permissions_client.h"
 #include "components/policy/core/common/policy_service.h"
 #include "components/prefs/json_pref_store.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/content/browser/safe_browsing_service_interface.h"
 #include "components/sessions/core/session_id_generator.h"
 #include "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
 #include "components/subresource_filter/content/browser/safe_browsing_ruleset_publisher.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/subresource_filter/core/common/constants.h"
-#include "components/supervised_user/core/browser/device_parental_controls.h"
-#include "components/supervised_user/core/browser/device_parental_controls_noop_impl.h"
-#include "components/translate/core/browser/translate_download_manager.h"
 #include "components/ukm/ukm_service.h"
 #include "components/update_client/net/network_chromium.h"
 #include "components/update_client/update_query_params.h"
@@ -164,57 +151,18 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#include "chrome/browser/browser_features.h"
-#include "chrome/browser/os_crypt/app_bound_encryption_provider_win.h"
-#include "chrome/installer/util/install_util.h"
-#include "components/app_launch_prefetch/app_launch_prefetch.h"
-#include "components/os_crypt/async/browser/dpapi_key_provider.h"
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "chrome/browser/chrome_browser_main_mac.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/win/isolated_browser_support.h"
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_pref_names.h"
-#include "chrome/browser/media_galleries/media_file_system_registry.h"
-#include "components/password_manager/core/common/password_manager_pref_names.h"
-#include "components/soda/soda_installer_impl_chromeos.h"
-#else
 #include "ui/message_center/message_center.h"
-#endif
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/accessibility/accessibility_prefs/android/accessibility_prefs_controller.h"
-#include "chrome/browser/flags/android/chrome_feature_list.h"
-#include "chrome/browser/ssl/chrome_security_state_client.h"
-#include "chrome/browser/webapps/webapps_client_android.h"
-#include "chrome/browser/webauthn/android/chrome_webauthn_client_android.h"
-#include "components/supervised_user/core/browser/android/android_parental_controls.h"
-#include "components/webauthn/android/webauthn_client_android.h"
-
-namespace chrome_browser_prefs {
-void OnLocalStatePrefsLoaded();
-}  // namespace chrome_browser_prefs
-#else
 #include "chrome/browser/devtools/devtools_auto_opener.h"
-#include "chrome/browser/error_reporting/chrome_js_error_report_processor.h"
-#include "chrome/browser/gcm/gcm_product_util.h"
-#include "chrome/browser/hid/hid_system_tray_icon.h"
-#include "chrome/browser/intranet_redirect_detector.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/resource_coordinator/tab_manager.h"
-#include "chrome/browser/usb/usb_system_tray_icon.h"
 #include "chrome/browser/web_applications/isolated_web_apps/runtime_init.h"
 #include "chrome/browser/webapps/webapps_client_desktop.h"
-#include "components/gcm_driver/gcm_client_factory.h"
-#include "components/gcm_driver/gcm_desktop_utils.h"
 #include "components/keep_alive_registry/keep_alive_registry.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
 #include "chrome/browser/background/extensions/background_mode_manager.h"
@@ -226,7 +174,6 @@ void OnLocalStatePrefsLoaded();
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-#include "chrome/browser/apps/platform_apps/chrome_apps_browser_api_provider.h"
 #include "chrome/browser/ui/apps/chrome_app_window_client.h"
 #include "chrome/common/extensions/chrome_extensions_client.h"
 #include "components/storage_monitor/storage_monitor.h"  // nogncheck crbug.com/40147906
@@ -247,26 +194,11 @@ void OnLocalStatePrefsLoaded();
 #include "chrome/browser/sessions/exit_type_service.h"
 #endif
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/first_run/upgrade_util.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
-#endif
 
 #if BUILDFLAG(ENABLE_CHROME_NOTIFICATIONS)
 #include "chrome/browser/notifications/notification_ui_manager.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/chromeos/extensions/telemetry/chromeos_telemetry_extensions_browser_api_provider.h"
-#include "chrome/browser/hid/hid_pinned_notification.h"
-#include "chrome/browser/screen_ai/screen_ai_downloader_chromeos.h"
-#include "chrome/browser/usb/usb_pinned_notification.h"
-#include "components/crash/core/app/crashpad.h"
-#elif !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/hid/hid_status_icon.h"
-#include "chrome/browser/screen_ai/screen_ai_downloader_non_chromeos.h"
-#include "chrome/browser/usb/usb_status_icon.h"
-#include "components/enterprise/browser/controller/chrome_browser_cloud_management_controller.h"
 #endif
 
 #if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
@@ -284,23 +216,16 @@ void OnLocalStatePrefsLoaded();
 #include "components/os_crypt/async/browser/keychain_key_provider.h"
 #endif
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "base/memory/scoped_refptr.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
-#include "components/os_crypt/async/common/encryptor.h"
-#endif
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 // How often to check if the persistent instance of Chrome needs to restart
 // to install an update.
 static const int kUpdateCheckIntervalHours = 6;
 #endif
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_OZONE)
-// How long to wait for the File thread to complete during EndSession, on Linux
-// and Windows. We have a timeout here because we're unable to run the UI
-// messageloop and there's some deadlock risk. Our only option is to exit
-// anyway.
+#if BUILDFLAG(IS_OZONE)
+// How long to wait for the File thread to complete during EndSession, on Linux.
+// We have a timeout here because we're unable to run the UI messageloop and
+// there's some deadlock risk. Our only option is to exit anyway.
 static constexpr base::TimeDelta kEndSessionTimeout = base::Seconds(10);
 #endif
 
@@ -316,16 +241,7 @@ BrowserProcessImpl::BrowserProcessImpl(StartupData* startup_data)
       active_primary_accounts_metrics_recorder_(
           std::make_unique<signin::ActivePrimaryAccountsMetricsRecorder>(
               *local_state_)),
-#if BUILDFLAG(IS_ANDROID)
-      device_parental_controls_(
-          std::make_unique<supervised_user::AndroidParentalControls>()),
-#else
-      device_parental_controls_(
-          std::make_unique<supervised_user::DeviceParentalControlsNoOpImpl>()),
-#endif
       platform_part_(std::make_unique<BrowserProcessPlatformPart>()),
-      network_time_tracker_(startup_data->chrome_feature_list_creator()
-                                ->TakeNetworkTimeTracker()),
       features_(GlobalFeatures::CreateGlobalFeatures()) {
   CHECK(!g_browser_process);
   g_browser_process = this;
@@ -335,10 +251,6 @@ BrowserProcessImpl::BrowserProcessImpl(StartupData* startup_data)
   DCHECK(browser_policy_connector_);
   DCHECK(local_state_);
   DCHECK(startup_data);
-
-  // The network time tracker is created (so that other early objects can
-  // subscribe to it) but it is not yet initialized.
-  CHECK(network_time_tracker_);
 
   // Most work should be done in Init().
 }
@@ -353,33 +265,10 @@ const ui::UnownedUserDataHost& BrowserProcessImpl::GetUnownedUserDataHost()
 }
 
 void BrowserProcessImpl::Init() {
-#if BUILDFLAG(IS_ANDROID)
-  device_parental_controls_->Init();
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Forces creation of |metrics_services_manager_client_| if necessary
-  // (typically this call is a no-op as MetricsServicesManager has already been
-  // created).
-  GetMetricsServicesManager();
-  DCHECK(metrics_services_manager_client_);
-  metrics_services_manager_client_->OnCrosSettingsCreated();
-#endif
-
   download_status_updater_ = std::make_unique<DownloadStatusUpdater>();
 
 #if BUILDFLAG(ENABLE_PRINTING)
   print_job_manager_ = std::make_unique<printing::PrintJobManager>();
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
-  if (!base::FeatureList::IsEnabled(features::kInstantUsesSpareRenderer)) {
-    ChildProcessSecurityPolicy::GetInstance()->RegisterWebSafeScheme(
-        chrome::kChromeSearchScheme);
-  } else {
-    ChildProcessSecurityPolicy::GetInstance()->RegisterWebSafeIsolatedScheme(
-        chrome::kChromeSearchScheme);
-  }
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -390,18 +279,15 @@ void BrowserProcessImpl::Init() {
   EnsureExtensionsClientInitialized();
 
   // Initialize the ExtensionsBrowserClient. This isn't in extension-specific
-  // code because a number of external concepts that extensions shouldn't know
+  // code because a number of external concepts that extensions should not know
   // about leverage the extensions system, such as platform apps and controlled
-  // frame. On Android the ExtensionsBrowserClient is created elsewhere,
-  // as BrowserContextKeyedServices are initialized earlier on Android. However,
-  // ownership is transferred here, as this object lives long into shutdown, and
-  // ExtensionsBrowserClient must also live during most of shutdown.
+  // frame. Ownership is transferred here, as this object lives long into
+  // shutdown, and ExtensionsBrowserClient must also live during most of
+  // shutdown.
   // TODO(devlin): Move this block out of BrowserProcessImpl to somewhere like
   // //chrome/browser/initialize_extensions_browser_client, analogous to
   // `EnsureExtensionsClientInitialized()` above?
-#if BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
-  extensions_browser_client_ = startup_data()->TakeExtensionsBrowserClient();
-#elif BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
   extensions_browser_client_ =
       std::make_unique<extensions::ChromeExtensionsBrowserClient>();
 #else
@@ -414,15 +300,8 @@ void BrowserProcessImpl::Init() {
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   extensions_browser_client_->AddAPIProvider(
-      std::make_unique<chrome_apps::ChromeAppsBrowserAPIProvider>());
-  extensions_browser_client_->AddAPIProvider(
       std::make_unique<
           controlled_frame::ControlledFrameExtensionsBrowserAPIProvider>());
-#if BUILDFLAG(IS_CHROMEOS)
-  extensions_browser_client_->AddAPIProvider(
-      std::make_unique<
-          chromeos::ChromeOSTelemetryExtensionsBrowserAPIProvider>());
-#endif  // BUILDFLAG(IS_CHROMEOS)
   extensions::AppWindowClient::Set(ChromeAppWindowClient::GetInstance());
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
@@ -451,27 +330,15 @@ void BrowserProcessImpl::Init() {
   ChromeMediaSessionClient::GetInstance();
 
   // Make sure webapps client has been set.
-#if BUILDFLAG(IS_ANDROID)
-  webapps::WebappsClientAndroid::CreateSingleton();
-#else
   webapps::WebappsClientDesktop::CreateSingleton();
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
   web_app::InitializeIsolatedWebAppRuntime(base::PassKey<BrowserProcessImpl>());
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
   KeepAliveRegistry::GetInstance()->SetIsShuttingDown(false);
   KeepAliveRegistry::GetInstance()->AddObserver(this);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   MigrateObsoleteLocalStatePrefs(local_state());
   pref_change_registrar_.Init(local_state());
-
-#if BUILDFLAG(IS_ANDROID)
-  chrome_browser_prefs::OnLocalStatePrefsLoaded();
-#endif
 
   // Initialize the notification for the default browser setting policy.
   pref_change_registrar_.Add(
@@ -484,53 +351,6 @@ void BrowserProcessImpl::Init() {
   pref_change_registrar_.Add(
       metrics::prefs::kMetricsReportingEnabled,
       base::BindRepeating(&metrics::ApplyMetricsReportingPolicy));
-
-#if BUILDFLAG(IS_WIN)
-  // If the user pref on disk differs from the actual trusted state, it means
-  // either the registry was modified out-of-band, or the untrusted JSON was
-  // tampered with. In either case, the user pref is untrusted. Clear it to
-  // prevent an attacker from bypassing the trusted state when there is no
-  // policy.
-  const base::Value* user_value =
-      local_state()->GetUserPrefValue(prefs::kProcessIsolationEnabled);
-  if (user_value &&
-      user_value->GetIfBool().value_or(false) != chrome::IsIsolationEnabled()) {
-    local_state()->ClearPref(prefs::kProcessIsolationEnabled);
-  }
-
-  // After potentially clearing the untrusted user value, if the effective value
-  // of the pref (which now comes from policies, or a trusted user value, or
-  // default) differs from the actual state, queue a state update.
-  if (local_state()->GetBoolean(prefs::kProcessIsolationEnabled) !=
-      chrome::IsIsolationEnabled()) {
-    UpdateProcessIsolationState();
-  }
-  pref_change_registrar_.Add(
-      prefs::kProcessIsolationEnabled,
-      base::BindRepeating(&BrowserProcessImpl::UpdateProcessIsolationState,
-                          base::Unretained(this)));
-#endif  // BUILDFLAG(IS_WIN)
-
-  DCHECK(!webrtc_event_log_manager_);
-  webrtc_event_log_manager_ = WebRtcEventLogManager::CreateSingletonInstance();
-
-#if BUILDFLAG(IS_ANDROID)
-  webauthn::WebAuthnClientAndroid::SetClient(
-      std::make_unique<ChromeWebAuthnClientAndroid>());
-  accessibility_prefs_controller_ =
-      std::make_unique<accessibility::AccessibilityPrefsController>(
-          local_state());
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_CHROMEOS)
-  hid_system_tray_icon_ = std::make_unique<HidPinnedNotification>();
-  usb_system_tray_icon_ = std::make_unique<UsbPinnedNotification>();
-#else
-  hid_system_tray_icon_ = std::make_unique<HidStatusIcon>();
-  usb_system_tray_icon_ = std::make_unique<UsbStatusIcon>();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   features_->PostBrowserProcessInit();
 
@@ -547,14 +367,12 @@ void BrowserProcessImpl::Init() {
   features_->application_locale_storage()->Set(locale);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void BrowserProcessImpl::SetQuitClosure(base::OnceClosure quit_closure) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(quit_closure);
   DCHECK(!quit_closure_);
   quit_closure_ = std::move(quit_closure);
 }
-#endif
 
 #if BUILDFLAG(IS_MAC)
 void BrowserProcessImpl::ClearQuitClosure() {
@@ -569,14 +387,11 @@ BrowserProcessImpl::~BrowserProcessImpl() {
   extensions::AppWindowClient::Set(nullptr);
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
   KeepAliveRegistry::GetInstance()->RemoveObserver(this);
-#endif
 
   g_browser_process = nullptr;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void BrowserProcessImpl::StartTearDown() {
   TRACE_EVENT0("shutdown", "BrowserProcessImpl::StartTearDown");
   // TODO(crbug.com/41222012): Fix the tests that make the check of
@@ -587,30 +402,6 @@ void BrowserProcessImpl::StartTearDown() {
   features_->PostMainMessageLoopRun();
   metrics_services_manager_client_ = nullptr;
   metrics_services_manager_.reset();
-  intranet_redirect_detector_.reset();
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  if (safe_browsing_service_.get()) {
-    safe_browsing_service()->ShutDown();
-  }
-#endif
-  network_time_tracker_.reset();
-
-#if !BUILDFLAG(IS_CHROMEOS)
-  // Initial cleanup for ChromeBrowserCloudManagement, shutdown components that
-  // depend on profile and notification system. For example, ProfileManager
-  // observer and KeyServices observer need to be removed before profiles.
-  auto* cloud_management_controller =
-      browser_policy_connector_->chrome_browser_cloud_management_controller();
-  if (cloud_management_controller) {
-    cloud_management_controller->ShutDown();
-  }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-  // |hid_system_tray_icon_| and |usb_system_tray_icon_| must be destroyed
-  // before |system_notification_helper_| for ChromeOS and |status_tray_| for
-  // non-ChromeOS.
-  hid_system_tray_icon_.reset();
-  usb_system_tray_icon_.reset();
 
   system_notification_helper_.reset();
 
@@ -637,28 +428,11 @@ void BrowserProcessImpl::StartTearDown() {
   {
     TRACE_EVENT0("shutdown",
                  "BrowserProcessImpl::StartTearDown:ProfileManager");
-#if !BUILDFLAG(IS_CHROMEOS)
     // The desktop profile picker needs to be closed before the guest profile
     // can be destroyed.
     ProfilePicker::Hide();
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-    // `profile_manager_` must be destroyed before `background_mode_manager_`,
-    // because the background mode manager does not stop observing profile
-    // changes at destruction (notifying the observers would cause a use-after-
-    // free).
     profile_manager_.reset();
   }
-
-  if (media_router::DualMediaSinkService::HasInstance()) {
-    media_router::DualMediaSinkService::GetInstance()
-        ->StopObservingPrefChanges();
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // The `media_file_system_registry_` cannot be reset until the
-  // `profile_manager_` has been.
-  media_file_system_registry_.reset();
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   // Remove the global instance of the Storage Monitor now. Otherwise the
@@ -675,22 +449,10 @@ void BrowserProcessImpl::StartTearDown() {
 #endif  // BUILDFLAG(ENABLE_CHROME_NOTIFICATIONS)
 
   // The policy providers managed by |browser_policy_connector_| need to shut
-  // down while the IO and FILE threads are still alive. The monitoring
-  // framework owned by |browser_policy_connector_| relies on |gcm_driver_|, so
-  // this must be shutdown before |gcm_driver_| below.
+  // down while the IO and FILE threads are still alive.
   browser_policy_connector_->Shutdown();
 
-  // The |gcm_driver_| must shut down while the IO thread is still alive.
-  if (gcm_driver_) {
-    gcm_driver_->Shutdown();
-  }
-
   platform_part()->StartTearDown();
-
-  // Cancel any uploads to release the system url request context references.
-  if (webrtc_log_uploader_) {
-    webrtc_log_uploader_->Shutdown();
-  }
 
   sessions::SessionIdGenerator::GetInstance()->Shutdown();
 
@@ -712,17 +474,12 @@ void BrowserProcessImpl::StartTearDown() {
   // down.
   application_breadcrumbs_logger_.reset();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID)
 void BrowserProcessImpl::PostDestroyThreads() {
   platform_part_->PostDestroyThreads();
 
   // With the file_thread_ flushed, we can release any icon resources.
   icon_manager_.reset();
-
-  // Must outlive the worker threads.
-  webrtc_log_uploader_.reset();
 
   // ResourceCoordinatorParts owns TabLifecycleUnitSource, which depends on a
   // Global Feature (GlobalBrowserCollection). Thus, we need to make sure
@@ -739,7 +496,6 @@ void BrowserProcessImpl::PostDestroyThreads() {
 
   features_->PostDestroyThreads();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 void BrowserProcessImpl::SetMetricsServices(
     std::unique_ptr<metrics_services_manager::MetricsServicesManager> manager,
@@ -816,24 +572,6 @@ void RundownTaskCounter::TimedWait(base::TimeDelta timeout) {
   waitable_event_.TimedWait(timeout);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-void RequestProxyResolvingSocketFactoryOnUIThread(
-    mojo::PendingReceiver<network::mojom::ProxyResolvingSocketFactory>
-        receiver) {
-  network::mojom::NetworkContext* network_context =
-      g_browser_process->system_network_context_manager()->GetContext();
-  network_context->CreateProxyResolvingSocketFactory(std::move(receiver));
-}
-
-void RequestProxyResolvingSocketFactory(
-    mojo::PendingReceiver<network::mojom::ProxyResolvingSocketFactory>
-        receiver) {
-  content::GetUIThreadTaskRunner({})->PostTask(
-      FROM_HERE, base::BindOnce(&RequestProxyResolvingSocketFactoryOnUIThread,
-                                std::move(receiver)));
-}
-#endif
-
 }  // namespace
 
 void BrowserProcessImpl::EndSession() {
@@ -859,16 +597,11 @@ void BrowserProcessImpl::EndSession() {
   metrics::MetricsService* metrics = g_browser_process->metrics_service();
   if (metrics) {
     metrics->LogCleanShutdown();
-#if !BUILDFLAG(IS_CHROMEOS)
-    // The MetricsService may update Local State prefs in memory without
-    // writing the updated prefs to disk, so schedule a Local State write now.
-    //
-    // Do not schedule a write on ChromeOS because writing to disk multiple
-    // times during shutdown was causing shutdown problems. See
-    // crbug.com/41062061.
+    // The MetricsService may update Local State prefs in memory without writing
+    // the updated prefs to disk, so schedule a Local State write now.
+    // See crbug.com/41062061.
     local_state_->CommitPendingWrite(base::OnceClosure(),
                                      rundown_counter->GetRundownClosure());
-#endif
   }
 
   // This wait is legitimate and necessary on Windows, since the process will
@@ -876,40 +609,14 @@ void BrowserProcessImpl::EndSession() {
   // http://crbug.com/40198606
   base::ScopedAllowBaseSyncPrimitivesOutsideBlockingScope allow_wait;
 
-#if BUILDFLAG(IS_CHROMEOS_DEVICE)
-  // The browser is already shutting down, so the DeleteFile inside
-  // DeleteCrashpadIsReadyFile cannot causing UI jank. Also, this code
-  // cannot use other MayBlock threads, as the process will be disappearing
-  // momentarily.
-  {
-    base::ScopedAllowBlocking allow_delete;
-    // Crashes after this point will generate a bunch of unnecessary work
-    // in crash reporter, so call this function as late as possible, after
-    // approximately everything that can crash is complete.
-    crash_reporter::DeleteCrashpadIsReadyFile();
-  }
-#endif
-
   // We must write that the profile and metrics service shutdown cleanly,
   // otherwise on startup we'll think we crashed. So we block until done and
   // then proceed with normal shutdown.
   //
   // If you change the condition here, be sure to also change
   // ProfileBrowserTests to match.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_OZONE)
-  // Do a best-effort wait on the successful countdown of rundown tasks. Note
-  // that if we don't complete "quickly enough", Windows will terminate our
-  // process.
-  //
-  // On Windows, we previously posted a message to FILE and then ran a nested
-  // message loop, waiting for that message to be processed until quitting.
-  // However, doing so means that other messages will also be processed. In
-  // particular, if the GPU process host notices that the GPU has been killed
-  // during shutdown, it races exiting the nested loop with the process host
-  // blocking the message loop attempting to re-establish a connection to the
-  // GPU process synchronously. Because the system may not be allowing
-  // processes to launch, this can result in a hang. See
-  // http://crbug.com/40341017.
+#if BUILDFLAG(IS_OZONE)
+  // Do a best-effort wait on the successful countdown of rundown tasks.
   rundown_counter->TimedWait(kEndSessionTimeout);
 #else
   NOTIMPLEMENTED();
@@ -1051,7 +758,6 @@ GpuModeManager* BrowserProcessImpl::gpu_mode_manager() {
 
 void BrowserProcessImpl::CreateDevToolsProtocolHandler() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-#if !BUILDFLAG(IS_ANDROID)
   auto maybe_remote_debugging_server =
       RemoteDebuggingServer::GetInstance(local_state_.get());
   if (maybe_remote_debugging_server.has_value()) {
@@ -1078,18 +784,15 @@ void BrowserProcessImpl::CreateDevToolsProtocolHandler() {
       fflush(stderr);
       break;
   }
-#endif
 }
 
 void BrowserProcessImpl::CreateDevToolsAutoOpener() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-#if !BUILDFLAG(IS_ANDROID)
   // StartupBrowserCreator::LaunchBrowser can be run multiple times when browser
   // is started with several profiles or existing browser process is reused.
   if (!devtools_auto_opener_) {
     devtools_auto_opener_ = std::make_unique<DevToolsAutoOpener>();
   }
-#endif
 }
 
 bool BrowserProcessImpl::IsShuttingDown() {
@@ -1138,28 +841,9 @@ BrowserProcessImpl::background_printing_manager() {
 #endif
 }
 
-supervised_user::DeviceParentalControls&
-BrowserProcessImpl::device_parental_controls() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return *device_parental_controls_;
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-IntranetRedirectDetector* BrowserProcessImpl::intranet_redirect_detector() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!intranet_redirect_detector_) {
-    intranet_redirect_detector_ = std::make_unique<IntranetRedirectDetector>();
-  }
-
-  return intranet_redirect_detector_.get();
-}
-#endif
-
 const std::string& BrowserProcessImpl::GetApplicationLocale() {
-#if !BUILDFLAG(IS_CHROMEOS)
   // TODO(crbug.com/40663419): Remove #if.
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-#endif
 
   // TODO(crbug.com/407681800): Replace this with CHECK(features_) once we've
   // confirmed no such code path exists.
@@ -1184,36 +868,6 @@ DownloadStatusUpdater* BrowserProcessImpl::download_status_updater() {
   return download_status_updater_.get();
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-MediaFileSystemRegistry* BrowserProcessImpl::media_file_system_registry() {
-  if (!media_file_system_registry_) {
-    media_file_system_registry_ = std::make_unique<MediaFileSystemRegistry>();
-  }
-  return media_file_system_registry_.get();
-}
-#endif
-
-WebRtcLogUploader* BrowserProcessImpl::webrtc_log_uploader() {
-  if (!webrtc_log_uploader_) {
-    webrtc_log_uploader_ = std::make_unique<WebRtcLogUploader>();
-  }
-  return webrtc_log_uploader_.get();
-}
-
-network_time::NetworkTimeTracker* BrowserProcessImpl::network_time_tracker() {
-  return network_time_tracker_.get();
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-gcm::GCMDriver* BrowserProcessImpl::gcm_driver() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!gcm_driver_) {
-    CreateGCMDriver();
-  }
-  return gcm_driver_.get();
-}
-#endif
-
 resource_coordinator::TabManager* BrowserProcessImpl::GetTabManager() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return resource_coordinator_parts()->tab_manager();
@@ -1228,39 +882,6 @@ BrowserProcessImpl::resource_coordinator_parts() {
   }
   return resource_coordinator_parts_.get();
 }
-
-SerialPolicyAllowedPorts* BrowserProcessImpl::serial_policy_allowed_ports() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!serial_policy_allowed_ports_) {
-    serial_policy_allowed_ports_ =
-        std::make_unique<SerialPolicyAllowedPorts>(local_state());
-  }
-  return serial_policy_allowed_ports_.get();
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-HidSystemTrayIcon* BrowserProcessImpl::hid_system_tray_icon() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return hid_system_tray_icon_.get();
-}
-
-void BrowserProcessImpl::set_hid_system_tray_icon_for_test(
-    std::unique_ptr<HidSystemTrayIcon> icon) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  hid_system_tray_icon_ = std::move(icon);
-}
-
-UsbSystemTrayIcon* BrowserProcessImpl::usb_system_tray_icon() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return usb_system_tray_icon_.get();
-}
-
-void BrowserProcessImpl::set_usb_system_tray_icon_for_test(
-    std::unique_ptr<UsbSystemTrayIcon> icon) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  usb_system_tray_icon_ = std::move(icon);
-}
-#endif
 
 os_crypt_async::OSCryptAsync* BrowserProcessImpl::os_crypt_async() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -1277,13 +898,8 @@ void BrowserProcessImpl::set_additional_os_crypt_async_provider_for_test(
 }
 
 BuildState* BrowserProcessImpl::GetBuildState() {
-#if !BUILDFLAG(IS_ANDROID)
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return &build_state_;
-#else
-  NOTIMPLEMENTED();
-  return nullptr;
-#endif
 }
 
 // static
@@ -1292,26 +908,8 @@ void BrowserProcessImpl::RegisterPrefs(PrefRegistrySimple* registry) {
 
   registry->RegisterBooleanPref(prefs::kAllowCrossOriginAuthPrompt, false);
 
-#if BUILDFLAG(IS_WIN)
-  // Isolation state is determined dynamically at startup based on the system
-  // configuration.
-  registry->RegisterBooleanPref(prefs::kProcessIsolationEnabled,
-                                chrome::IsIsolationEnabled());
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-  registry->RegisterBooleanPref(prefs::kEulaAccepted, false);
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-
   registry->RegisterStringPref(language::prefs::kApplicationLocale,
                                std::string());
-#if BUILDFLAG(IS_CHROMEOS)
-  registry->RegisterStringPref(ash::prefs::kOwnerLocale, std::string());
-  registry->RegisterStringPref(ash::prefs::kHardwareKeyboardLayout,
-                               std::string());
-  registry->RegisterBooleanPref(
-      password_manager::prefs::kPinAuthenticationAvailableOnChromeOS, false);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   registry->RegisterBooleanPref(metrics::prefs::kMetricsReportingEnabled,
                                 GoogleUpdateSettings::GetCollectStatsConsent());
@@ -1358,17 +956,6 @@ StatusTray* BrowserProcessImpl::status_tray() {
   return status_tray_.get();
 }
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-safe_browsing::SafeBrowsingService*
-BrowserProcessImpl::safe_browsing_service() {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!created_safe_browsing_service_) {
-    CreateSafeBrowsingService();
-  }
-  return safe_browsing_service_.get();
-}
-#endif
-
 subresource_filter::RulesetService*
 BrowserProcessImpl::subresource_filter_ruleset_service() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -1382,7 +969,7 @@ StartupData* BrowserProcessImpl::startup_data() {
   return startup_data_;
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 void BrowserProcessImpl::StartAutoupdateTimer() {
   autoupdate_timer_.Start(FROM_HERE, base::Hours(kUpdateCheckIntervalHours),
                           this, &BrowserProcessImpl::OnAutoupdateTimer);
@@ -1406,11 +993,7 @@ activity_reporter::ActivityReporter* BrowserProcessImpl::activity_reporter() {
           return brand;
         }),
         base::BindRepeating(&updater::SetActive),
-#if BUILDFLAG(IS_WIN)
-        InstallUtil::IsPerUserInstall()
-#else
         false
-#endif
     );
   }
   return activity_reporter_.get();
@@ -1476,17 +1059,6 @@ void BrowserProcessImpl::PreCreateThreads() {
 
   battery_metrics_ = std::make_unique<BatteryMetrics>();
 
-#if BUILDFLAG(IS_ANDROID)
-  app_state_listener_ = base::android::ApplicationStatusListener::New(
-      base::BindRepeating([](base::android::ApplicationState state) {
-        content::OnBrowserVisibilityChanged(
-            state == base::android::APPLICATION_STATE_HAS_RUNNING_ACTIVITIES ||
-            state == base::android::APPLICATION_STATE_HAS_PAUSED_ACTIVITIES);
-      }));
-  content::OnBrowserVisibilityChanged(
-      base::android::ApplicationStatusListener::HasVisibleActivities());
-#endif  // BUILDFLAG(IS_ANDROID)
-
   secure_origin_prefs_observer_ =
       std::make_unique<SecureOriginPrefsObserver>(local_state());
   site_isolation_prefs_observer_ =
@@ -1498,39 +1070,6 @@ void BrowserProcessImpl::PreCreateThreads() {
     SystemNetworkContextManager::CreateInstance(local_state());
   }
 }
-
-#if BUILDFLAG(IS_WIN)
-void BrowserProcessImpl::UpdateProcessIsolationState() {
-  chrome::SetIsolationState(
-      local_state()->GetBoolean(prefs::kProcessIsolationEnabled)
-          ? chrome::IsolationState::kProcessIsolation
-          : chrome::IsolationState::kIsolationDisabled,
-      local_state(),
-      base::BindOnce(&BrowserProcessImpl::OnProcessIsolationStateSet,
-                     base::Unretained(this)));
-}
-
-void BrowserProcessImpl::OnProcessIsolationStateSet(
-    base::expected<chrome::IsolationState, HRESULT> result) {
-  if (result.has_value()) {
-    return;
-  }
-
-  // Need to notify the UI that changing the switch hasn't worked, and switch
-  // it back again. However, to avoid reentrancy in the notification and
-  // `UpdateProcessIsolationState` being called again, unregister the
-  // notification before setting the pref.
-  pref_change_registrar_.Remove(prefs::kProcessIsolationEnabled);
-  // Pref is updated to the current isolation state to indicate to the UI when
-  // changing the process isolation state failed.
-  local_state()->SetBoolean(prefs::kProcessIsolationEnabled,
-                            chrome::IsIsolationEnabled());
-  pref_change_registrar_.Add(
-      prefs::kProcessIsolationEnabled,
-      base::BindRepeating(&BrowserProcessImpl::UpdateProcessIsolationState,
-                          base::Unretained(this)));
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 void BrowserProcessImpl::PreMainMessageLoopRun() {
   TRACE_EVENT0("startup", "BrowserProcessImpl::PreMainMessageLoopRun");
@@ -1552,24 +1091,6 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
         std::get<0>(*additional_provider_for_test_),
         std::move(std::get<1>(*additional_provider_for_test_)));
   }
-
-#if BUILDFLAG(IS_WIN)
-  // The DPAPI key provider requires os_crypt_async::Init to have already been
-  // called to initialize the key storage. This happens in
-  // ChromeBrowserMainPartsWin::PreCreateMainMessageLoop.
-  providers.emplace_back(std::make_pair(
-      /*precedence=*/10u,
-      std::make_unique<os_crypt_async::DPAPIKeyProvider>(local_state())));
-
-  providers.emplace_back(std::make_pair(
-      // Note: 15 is chosen to be higher than the 10 precedence above for
-      // DPAPI. This ensures that when the provider is enabled for
-      // encryption, the App-Bound encryption key is used and not the DPAPI
-      // one.
-      /*precedence=*/15u,
-      std::make_unique<os_crypt_async::AppBoundEncryptionProviderWin>(
-          local_state(), /*force_protection_level=*/std::nullopt)));
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
   base::CommandLine* cmd_line = base::CommandLine::ForCurrentProcess();
@@ -1640,36 +1161,12 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
       ChromePluginServiceFilter::GetInstance());
 #endif  // BUILDFLAG(ENABLE_PLUGINS)
 
-#if !BUILDFLAG(IS_ANDROID)
-  ChromeJsErrorReportProcessor::Create();
   storage_monitor::StorageMonitor::Create();
-#endif
 
   features_->PreMainMessageLoopRun();
   platform_part_->PreMainMessageLoopRun();
 
-  InitializeNetworkTimeTracker();
-
   CreateNetworkQualityObserver();
-
-#if BUILDFLAG(IS_ANDROID)
-  // This needs to be here so that SecurityStateClient is non-null when
-  // SecurityStateModel code is called.
-  security_state::SetSecurityStateClient(new ChromeSecurityStateClient());
-#endif
-
-// Create the global SodaInstaller instance.
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-  soda_installer_impl_ = std::make_unique<speech::SodaInstallerImpl>();
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-  soda_installer_impl_ = std::make_unique<speech::SodaInstallerImplChromeOS>();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID)
-  screen_ai_download_ = screen_ai::ScreenAIInstallState::Create();
-#endif
 
   base::FilePath user_data_dir;
   bool result = base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir);
@@ -1688,13 +1185,6 @@ void BrowserProcessImpl::PreMainMessageLoopRun() {
             }));
   } else {
     breadcrumbs::DeleteBreadcrumbFiles(user_data_dir);
-  }
-
-  if (features_->audio_process_ml_model_forwarder()) {
-    // TODO(crbug.com/454930933): Once the model provider is available from
-    // PreCreateThreads, move this init to GlobalFeatures initialization.
-    features_->audio_process_ml_model_forwarder()->Initialize(
-        features_->optimization_guide_global_feature()->GetModelProvider());
   }
 }
 
@@ -1752,29 +1242,6 @@ void BrowserProcessImpl::CreateBackgroundPrintingManager() {
 #endif
 }
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-void BrowserProcessImpl::CreateSafeBrowsingService() {
-  DCHECK(!safe_browsing_service_);
-  // Set this flag to true so that we don't retry indefinitely to
-  // create the service class if there was an error.
-  created_safe_browsing_service_ = true;
-
-  // The factory can be overridden in tests.
-  if (!safe_browsing::SafeBrowsingServiceInterface::HasFactory()) {
-    safe_browsing::SafeBrowsingServiceInterface::RegisterFactory(
-        safe_browsing::GetSafeBrowsingServiceFactory());
-  }
-
-  // TODO(crbug.com/41437292): Port consumers of the |safe_browsing_service_| to
-  // use the interface in components/safe_browsing, and remove this cast.
-  safe_browsing_service_ = static_cast<safe_browsing::SafeBrowsingService*>(
-      safe_browsing::SafeBrowsingServiceInterface::CreateSafeBrowsingService());
-  if (safe_browsing_service_) {
-    safe_browsing_service_->Initialize();
-  }
-}
-#endif
-
 void BrowserProcessImpl::CreateSubresourceFilterRulesetService() {
   DCHECK(!subresource_filter_ruleset_service_);
   created_subresource_filter_ruleset_service_ = true;
@@ -1792,39 +1259,6 @@ void BrowserProcessImpl::CreateSubresourceFilterRulesetService() {
           subresource_filter::kSafeBrowsingRulesetConfig, local_state(),
           user_data_dir,
           subresource_filter::SafeBrowsingRulesetPublisher::Factory());
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-// Android's GCMDriver currently makes the assumption that it's a singleton.
-// Until this gets fixed, instantiating multiple Java GCMDrivers will throw an
-// exception, but because they're only initialized on demand these crashes
-// would be very difficult to triage. See http://crbug.com/41145548.
-void BrowserProcessImpl::CreateGCMDriver() {
-  DCHECK(!gcm_driver_);
-
-  base::FilePath store_path;
-  CHECK(base::PathService::Get(chrome::DIR_GLOBAL_GCM_STORE, &store_path));
-  scoped_refptr<base::SequencedTaskRunner> blocking_task_runner(
-      base::ThreadPool::CreateSequencedTaskRunner(
-          {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
-           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN}));
-
-  gcm_driver_ = gcm::CreateGCMDriverDesktop(
-      base::WrapUnique(new gcm::GCMClientFactory), local_state(), store_path,
-      base::BindRepeating(&RequestProxyResolvingSocketFactory),
-      system_network_context_manager()->GetSharedURLLoaderFactory(),
-      content::GetNetworkConnectionTracker(), chrome::GetChannel(),
-      gcm::GetProductCategoryForSubtypes(local_state()),
-      content::GetUIThreadTaskRunner({}), content::GetIOThreadTaskRunner({}),
-      blocking_task_runner, os_crypt_async());
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-void BrowserProcessImpl::InitializeNetworkTimeTracker() {
-  CHECK(!network_time_tracker_->is_initialized());
-  network_time_tracker_->Initialize(
-      local_state(),
-      system_network_context_manager()->GetSharedURLLoaderFactory());
 }
 
 void BrowserProcessImpl::ApplyDefaultBrowserPolicy() {
@@ -1846,12 +1280,6 @@ void BrowserProcessImpl::OnLocaleChanged(const std::string& new_locale) {
   // TODO(crbug.com/406985310): The cache for IO thread should be integrated
   // into ApplicationLocaleStorage.
   ChromeContentBrowserClient::SetApplicationLocale(new_locale);
-
-  // TODO(crbug.com/406985310): Implement ApplicationLocaleStorage::Observer for
-  // TranslateDownloadManager, or refactor //components/translate so that it can
-  // directly depend on ApplicationLocaleStorage.
-  translate::TranslateDownloadManager::GetInstance()->set_application_locale(
-      new_locale);
 }
 
 void BrowserProcessImpl::Pin() {
@@ -1862,7 +1290,6 @@ void BrowserProcessImpl::Pin() {
 void BrowserProcessImpl::Unpin() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-#if !BUILDFLAG(IS_ANDROID)
   // The quit closure is set by ChromeBrowserMainParts to transfer ownership of
   // the browser's lifetime to the BrowserProcess. Any KeepAlives registered and
   // unregistered prior to setting the quit closure are ignored. Only once the
@@ -1870,16 +1297,13 @@ void BrowserProcessImpl::Unpin() {
   if (!quit_closure_) {
     return;
   }
-#endif
 
   DCHECK(!shutting_down_);
   shutting_down_ = true;
 
   javascript_dialogs::AppModalDialogQueue::GetInstance()->CancelAllDialogs();
 
-#if !BUILDFLAG(IS_ANDROID)
   KeepAliveRegistry::GetInstance()->SetIsShuttingDown();
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENABLE_PRINTING)
   // Wait for the pending print jobs to finish. Don't do this later, since
@@ -1904,15 +1328,13 @@ void BrowserProcessImpl::Unpin() {
       base::BindOnce(ChromeBrowserMainPartsMac::DidEndMainMessageLoop));
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
   std::move(quit_closure_).Run();
 
   chrome::ShutdownIfNeeded();
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 // Mac is currently not supported.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 
 bool BrowserProcessImpl::IsRunningInBackground() const {
   // Check if browser is in the background.
@@ -1951,11 +1373,6 @@ void BrowserProcessImpl::RestartBackgroundInstance() {
     }
   }
 
-#if BUILDFLAG(IS_WIN)
-  new_cl->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
-      app_launch_prefetch::SubprocessType::kBrowserBackground));
-#endif  // BUILDFLAG(IS_WIN)
-
   DLOG(WARNING) << "Shutting down current instance of the browser.";
   chrome::AttemptExit();
 
@@ -1985,4 +1402,4 @@ void BrowserProcessImpl::OnPendingRestartResult(
     RestartBackgroundInstance();
   }
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_LINUX)

@@ -32,8 +32,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
-#include "chrome/browser/ui/safety_hub/abusive_notification_permissions_manager.h"
-#include "chrome/browser/ui/safety_hub/disruptive_notification_permissions_manager.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
@@ -44,9 +42,6 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/browser/notification_content_detection/notification_content_detection_constants.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/platform_notification_context.h"
 #include "content/public/browser/storage_partition.h"
@@ -63,33 +58,20 @@
 #include "ui/strings/grit/ui_strings.h"
 #include "url/origin.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"  // nogncheck
-#include "chrome/browser/web_applications/web_app_icon_manager.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
-#else
-#include "chrome/browser/safe_browsing/android/notification_content_detection_manager_android.h"
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/browser/extension_registry.h"
 #include "extensions/common/constants.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "base/metrics/histogram_functions.h"
-#endif  // IS_CHROMEOS
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/notification_content_detection/notification_content_detection_service_factory.h"
-#include "components/safe_browsing/content/browser/notification_content_detection/notification_content_detection_service.h"
-#endif
 
 using content::BrowserContext;
 using content::BrowserThread;
@@ -98,35 +80,10 @@ using message_center::NotifierId;
 
 namespace {
 
-constexpr char
-    kNotificationContentDetectionDisplayPersistentNotificationEventHistogram[] =
-        "SafeBrowsing.NotificationContentDetection."
-        "DisplayPersistentNotificationEvent";
-
-#if BUILDFLAG(IS_CHROMEOS)
-
-constexpr char kNotificationResourceActionIconMemorySizeHistogram[] =
-    "Ash.NotificationResource.ActionIconSizeInKB";
-
-constexpr char kNotificationResourceBadgeMemorySizeHistogram[] =
-    "Ash.NotificationResource.BadgeMemorySizeInKB";
-
-constexpr char kNotificationReourceIconMemorySizeHistogram[] =
-    "Ash.NotificationResource.IconMemorySizeInKB";
-
-constexpr char kNotificationResourceImageMemorySizeHistogram[] =
-    "Ash.NotificationResource.ImageMemorySizeInKB";
-
-#endif  // IS_CHROMEOS
-
 // Whether a web notification should be displayed when chrome is in full
 // screen mode.
 static bool ShouldDisplayWebNotificationOnFullScreen(Profile* profile,
                                                      const GURL& origin) {
-#if BUILDFLAG(IS_ANDROID)
-  NOTIMPLEMENTED();
-  return false;
-#else
   // Check to see if this notification comes from a webpage that is displaying
   // fullscreen content.
   bool found = false;
@@ -164,7 +121,6 @@ static bool ShouldDisplayWebNotificationOnFullScreen(Profile* profile,
         return !found;
       });
   return found;
-#endif
 }
 
 // Records the total number of deleted notifications after all storage
@@ -191,18 +147,6 @@ class RevokeDeleteCountRecorder
   }
 
   size_t total_deleted_count_;
-};
-
-// The type of event when displaying a persistent notification. These values
-// are persisted to logs. Entries should not be renumbered and numeric values
-// should never be reused.
-enum class DisplayPersistentNotificationEvents {
-  // The event logged when requesting to display a persistent notification.
-  kRequested = 0,
-  // The event logged when model checking and displaying the persistent
-  // notification have completed.
-  kFinished = 1,
-  kMaxValue = kFinished,
 };
 
 }  // namespace
@@ -301,15 +245,6 @@ void PlatformNotificationServiceImpl::DisplayNotification(
   if (service) {
     service->RecordNotificationDisplayed(notification.origin_url());
   }
-
-  // Logs metrics for proposed disruptive notification revocation when
-  // displaying a non persistent notification. Disruptive are notifications
-  // with high notification volume and low site engagement score.
-  ukm::SourceId source_id = ukm::UkmRecorder::GetSourceIdForNotificationEvent(
-      base::PassKey<PlatformNotificationServiceImpl>(),
-      notification.origin_url());
-  DisruptiveNotificationPermissionsManager::LogMetrics(
-      profile_, notification.origin_url(), source_id);
 }
 
 void PlatformNotificationServiceImpl::DisplayPersistentNotification(
@@ -336,56 +271,12 @@ void PlatformNotificationServiceImpl::DisplayPersistentNotification(
   auto metadata = std::make_unique<PersistentNotificationMetadata>();
   metadata->service_worker_scope = service_worker_scope;
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  if (safe_browsing::IsSafeBrowsingEnabled(*profile_->GetPrefs()) &&
-      !safe_browsing::IsURLAllowlistedByPolicy(origin, *profile_->GetPrefs())) {
-    auto* notification_content_service = safe_browsing::
-        NotificationContentDetectionServiceFactory::GetForProfile(profile_);
-    if (notification_content_service) {
-      bool is_show_warnings_for_suspicious_notifications_enabled =
-          base::FeatureList::IsEnabled(
-              safe_browsing::kShowWarningsForSuspiciousNotifications);
-      notification_content_service->MaybeCheckNotificationContentDetectionModel(
-          notification_data, origin,
-          AreSuspiciousNotificationsAllowlistedByUser(origin),
-          is_show_warnings_for_suspicious_notifications_enabled
-              ? base::BindOnce(&PlatformNotificationServiceImpl::
-                                   HandleOnDeviceModelResponseThenMaybeDisplay,
-                               weak_ptr_factory_.GetWeakPtr(), notification,
-                               std::move(metadata))
-              : base::DoNothing());
-      // When this feature is enabled, the
-      // `MaybeCheckNotificationContentDetectionModel` method will also include
-      // displaying the notification. In this case, the metrics should be logged
-      // and the method should return without calling `Display`. Otherwise, the
-      // notification should be displayed below.
-      if (is_show_warnings_for_suspicious_notifications_enabled) {
-        base::UmaHistogramEnumeration(
-            kNotificationContentDetectionDisplayPersistentNotificationEventHistogram,
-            DisplayPersistentNotificationEvents::kRequested);
-        LogPersistentNotificationShownMetrics(notification_data, origin,
-                                              notification.origin_url());
-        return;
-      }
-    }
-  }
-#endif
-
   NotificationDisplayServiceFactory::GetForProfile(profile_)->Display(
       NotificationHandler::Type::WEB_PERSISTENT, notification,
       std::move(metadata));
 
   LogPersistentNotificationShownMetrics(notification_data, origin,
                                         notification.origin_url());
-
-  // Logs metrics for proposed disruptive notification revocation when
-  // displaying a persistent notification. Disruptive are notifications with
-  // high notification volume and low site engagement score.
-  ukm::SourceId source_id = ukm::UkmRecorder::GetSourceIdForNotificationEvent(
-      base::PassKey<PlatformNotificationServiceImpl>(),
-      notification.origin_url());
-  DisruptiveNotificationPermissionsManager::LogMetrics(
-      profile_, notification.origin_url(), source_id);
 }
 
 void PlatformNotificationServiceImpl::CloseNotification(
@@ -576,26 +467,7 @@ PlatformNotificationServiceImpl::CreateNotificationFromData(
   // might be a better "hint" than the service worker scope).
   std::optional<webapps::AppId> web_app_id = FindWebAppId(web_app_hint_url);
 
-  std::optional<WebAppIconAndTitle> web_app_icon_and_title;
-#if BUILDFLAG(IS_CHROMEOS)
-  web_app_icon_and_title = FindWebAppIconAndTitle(web_app_hint_url);
-  if (web_app_icon_and_title && notification_resources.badge.isNull()) {
-    // ChromeOS: Enables web app theme color only if monochrome web app icon
-    // has been specified. `badge` Notifications API icons must be masked with
-    // the accent color.
-    optional_fields.ignore_accent_color_for_small_image = true;
-  }
-
-  base::UmaHistogramMemoryKB(
-      kNotificationReourceIconMemorySizeHistogram,
-      notification_resources.notification_icon.computeByteSize() / 1024);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  message_center::NotifierId notifier_id(
-      origin,
-      web_app_icon_and_title ? std::make_optional(web_app_icon_and_title->title)
-                             : std::nullopt,
-      web_app_id);
+  message_center::NotifierId notifier_id(origin, std::nullopt, web_app_id);
 
   // TODO(peter): Handle different screen densities instead of always using the
   // 1x bitmap - crbug.com/41238973.
@@ -621,23 +493,12 @@ PlatformNotificationServiceImpl::CreateNotificationFromData(
       !image.drawsNothing()) {
     notification.set_type(message_center::NOTIFICATION_TYPE_IMAGE);
     notification.SetImage(gfx::Image::CreateFrom1xBitmap(image));
-#if BUILDFLAG(IS_CHROMEOS)
-    base::UmaHistogramMemoryKB(kNotificationResourceImageMemorySizeHistogram,
-                               image.computeByteSize() / 1024);
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
-
-  if (web_app_icon_and_title && !web_app_icon_and_title->icon.isNull())
-    notification.SetSmallImage(gfx::Image(web_app_icon_and_title->icon));
 
   // TODO(peter): Handle different screen densities instead of always using the
   // 1x bitmap - crbug.com/41238973.
   if (const SkBitmap& badge = notification_resources.badge; !badge.isNull()) {
     notification.SetSmallImage(gfx::Image::CreateFrom1xBitmap(badge));
-#if BUILDFLAG(IS_CHROMEOS)
-    base::UmaHistogramMemoryKB(kNotificationResourceBadgeMemorySizeHistogram,
-                               badge.computeByteSize() / 1024);
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
   // Developer supplied action buttons.
@@ -649,11 +510,6 @@ PlatformNotificationServiceImpl::CreateNotificationFromData(
     // the 1x bitmap - crbug.com/41238973.
     const SkBitmap& action_icon = notification_resources.action_icons[i];
     button.icon = gfx::Image::CreateFrom1xBitmap(action_icon);
-#if BUILDFLAG(IS_CHROMEOS)
-    base::UmaHistogramMemoryKB(
-        kNotificationResourceActionIconMemorySizeHistogram,
-        action_icon.computeByteSize() / 1024);
-#endif  // BUILDFLAG(IS_CHROMEOS)
     if (action->type == blink::mojom::NotificationActionType::TEXT) {
       button.placeholder = action->placeholder.value_or(
           l10n_util::GetStringUTF16(IDS_NOTIFICATION_REPLY_PLACEHOLDER));
@@ -719,61 +575,18 @@ std::u16string PlatformNotificationServiceImpl::DisplayNameForContextMessage(
 
 std::optional<webapps::AppId> PlatformNotificationServiceImpl::FindWebAppId(
     const GURL& web_app_hint_url) const {
-#if !BUILDFLAG(IS_ANDROID)
   web_app::WebAppProvider* web_app_provider =
       web_app::WebAppProvider::GetForLocalAppsUnchecked(profile_);
   if (web_app_provider) {
     return web_app_provider->registrar_unsafe().FindBestAppWithUrlInScope(
         web_app_hint_url, web_app::WebAppFilter::InstalledInChrome());
   }
-#endif
-
-  return std::nullopt;
-}
-
-std::optional<PlatformNotificationServiceImpl::WebAppIconAndTitle>
-PlatformNotificationServiceImpl::FindWebAppIconAndTitle(
-    const GURL& web_app_hint_url) const {
-#if !BUILDFLAG(IS_ANDROID)
-  web_app::WebAppProvider* web_app_provider =
-      web_app::WebAppProvider::GetForLocalAppsUnchecked(profile_);
-  if (web_app_provider) {
-#if BUILDFLAG(IS_CHROMEOS)
-    // The PlatformNotificationServiceTest FindWebAppIconAndTitle seems to be
-    // verifying the availability of an icon and a title for notification
-    // purposes, even though the app is not installed with OS integration, which
-    // is surprising.
-    web_app::WebAppFilter filter = web_app::WebAppFilter::InstalledInChrome();
-#else
-    web_app::WebAppFilter filter =
-        web_app::WebAppFilter::SupportsOsNotifications();
-#endif
-    const std::optional<webapps::AppId> app_id =
-        web_app_provider->registrar_unsafe().FindBestAppWithUrlInScope(
-            web_app_hint_url, filter);
-    if (app_id) {
-      std::optional<WebAppIconAndTitle> icon_and_title;
-      icon_and_title.emplace();
-
-      icon_and_title->title = base::UTF8ToUTF16(
-          web_app_provider->registrar_unsafe().GetAppShortName(*app_id));
-      icon_and_title->icon =
-          web_app_provider->icon_manager().GetMonochromeFavicon(*app_id);
-      return icon_and_title;
-    }
-  }
-#endif
 
   return std::nullopt;
 }
 
 bool PlatformNotificationServiceImpl::IsActivelyInstalledWebAppScope(
     const GURL& web_app_url) const {
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(peter): Investigate whether it makes sense to consider installed
-  // WebAPKs and TWAs on Android here, when depending features are considered.
-  return false;
-#else
   web_app::WebAppProvider* web_app_provider =
       web_app::WebAppProvider::GetForLocalAppsUnchecked(profile_);
   if (!web_app_provider) {
@@ -783,77 +596,6 @@ bool PlatformNotificationServiceImpl::IsActivelyInstalledWebAppScope(
       web_app_provider->registrar_unsafe().FindBestAppWithUrlInScope(
           web_app_url, web_app::WebAppFilter::SupportsOsNotifications());
   return app_id.has_value();
-#endif
-}
-
-void PlatformNotificationServiceImpl::
-    HandleOnDeviceModelResponseThenMaybeDisplay(
-        const message_center::Notification& notification,
-        std::unique_ptr<PersistentNotificationMetadata> persistent_metadata,
-        bool should_show_warning,
-        std::optional<std::string> serialized_content_detection_metadata) {
-  bool suspicious_notification_revoked = false;
-  if (base::FeatureList::IsEnabled(
-          safe_browsing::kAutoRevokeSuspiciousNotification) &&
-      should_show_warning) {
-#if BUILDFLAG(IS_ANDROID)
-    suspicious_notification_revoked = AbusiveNotificationPermissionsManager::
-        MaybeRevokeSuspiciousNotificationPermission(profile_,
-                                                    notification.origin_url());
-#endif
-
-    auto* service =
-        NotificationsEngagementServiceFactory::GetForProfile(profile_);
-    // This service might be missing for incognito profiles and in tests.
-    if (!suspicious_notification_revoked && service) {
-      // Increment suspicious count if the notification permission has not been
-      // revoked.
-      service->RecordNotificationSuspicious(notification.origin_url());
-    }
-  }
-  if (base::FeatureList::IsEnabled(
-          safe_browsing::kReportNotificationContentDetectionData)) {
-    // If the notification permission has been revoked, we do still want to
-    // record the notification in the database for re-grant scenario; however;
-    // there is no need to trigger `DidUpdatePersistentMetadata` callback.
-    content::PlatformNotificationContext::WriteResourcesResultCallback
-        callback = suspicious_notification_revoked
-                       ? base::DoNothing()
-                       : base::BindOnce(&PlatformNotificationServiceImpl::
-                                            DidUpdatePersistentMetadata,
-                                        weak_ptr_factory_.GetWeakPtr(),
-                                        std::move(persistent_metadata),
-                                        notification, should_show_warning);
-#if BUILDFLAG(IS_ANDROID)
-    if (should_show_warning && !suspicious_notification_revoked) {
-      // Keep track of suspicious notification ids.
-      safe_browsing::UpdateSuspiciousNotificationIds(
-          HostContentSettingsMapFactory::GetForProfile(profile_),
-          notification.origin_url(), notification.id());
-    }
-#endif
-    if (serialized_content_detection_metadata.has_value()) {
-      scoped_refptr<content::PlatformNotificationContext> notification_context =
-          profile_->GetStoragePartitionForUrl(notification.origin_url())
-              ->GetPlatformNotificationContext();
-      if (notification_context) {
-        notification_context->WriteNotificationMetadata(
-            notification.id(), notification.origin_url(),
-            safe_browsing::kNotificationContentDetectionMetadataDictionaryKey,
-            serialized_content_detection_metadata.value(), std::move(callback));
-        return;
-      }
-    }
-    std::move(callback).Run(/*success=*/false);
-  } else {
-    // Notification permission has been revoked due to suspicious content; do
-    // not show notification.
-    if (suspicious_notification_revoked) {
-      return;
-    }
-    DoUpdatePersistentMetadataThenDisplay(std::move(persistent_metadata),
-                                          notification, should_show_warning);
-  }
 }
 
 void PlatformNotificationServiceImpl::LogPersistentNotificationShownMetrics(
@@ -873,49 +615,4 @@ void PlatformNotificationServiceImpl::LogPersistentNotificationShownMetrics(
   permissions::PermissionUmaUtil::RecordPermissionUsage(
       ContentSettingsType::NOTIFICATIONS, profile_, nullptr,
       notification_origin);
-}
-
-bool PlatformNotificationServiceImpl::
-    AreSuspiciousNotificationsAllowlistedByUser(const GURL& origin) {
-  auto* hcsm = HostContentSettingsMapFactory::GetForProfile(profile_);
-  if (!hcsm || !origin.is_valid()) {
-    return false;
-  }
-  content_settings::SettingInfo info;
-  base::Value stored_value(hcsm->GetWebsiteSetting(
-      origin, origin,
-      ContentSettingsType::ARE_SUSPICIOUS_NOTIFICATIONS_ALLOWLISTED_BY_USER,
-      &info));
-  if (stored_value.is_none()) {
-    return false;
-  }
-  if (!stored_value.is_dict() || !stored_value.GetDict().contains(
-                                     safe_browsing::kIsAllowlistedByUserKey)) {
-    return false;
-  }
-  return stored_value.GetDict()
-      .FindBool(safe_browsing::kIsAllowlistedByUserKey)
-      .value_or(false);
-}
-
-void PlatformNotificationServiceImpl::DidUpdatePersistentMetadata(
-    std::unique_ptr<PersistentNotificationMetadata> persistent_metadata,
-    message_center::Notification notification,
-    bool should_show_warning,
-    bool success) {
-  DoUpdatePersistentMetadataThenDisplay(std::move(persistent_metadata),
-                                        notification, should_show_warning);
-}
-
-void PlatformNotificationServiceImpl::DoUpdatePersistentMetadataThenDisplay(
-    std::unique_ptr<PersistentNotificationMetadata> persistent_metadata,
-    message_center::Notification notification,
-    bool should_show_warning) {
-  base::UmaHistogramEnumeration(
-      kNotificationContentDetectionDisplayPersistentNotificationEventHistogram,
-      DisplayPersistentNotificationEvents::kFinished);
-  persistent_metadata->is_suspicious = should_show_warning;
-  NotificationDisplayServiceFactory::GetForProfile(profile_)->Display(
-      NotificationHandler::Type::WEB_PERSISTENT, notification,
-      std::move(persistent_metadata));
 }

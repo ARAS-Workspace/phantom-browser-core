@@ -12,40 +12,18 @@
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/no_destructor.h"
-#include "chrome/browser/actor/ui/actor_border_view_controller.h"
-#include "chrome/browser/actor/ui/actor_ui_window_controller.h"
-#include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/bookmarks/managed_bookmark_service_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/collaboration/collaboration_service_factory.h"
-#include "chrome/browser/commerce/shopping_service_factory.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
-#include "chrome/browser/contextual_tasks/active_task_context_provider_impl.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_side_panel_coordinator.h"
-#include "chrome/browser/contextual_tasks/entry_point_eligibility_manager.h"
 #include "chrome/browser/devtools/devtools_ui_controller.h"
-#include "chrome/browser/enterprise/data_protection/data_protection_ui_controller.h"
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
-#include "chrome/browser/geic/geic_enabling.h"
-#include "chrome/browser/geic/geic_side_panel_coordinator.h"
-#include "chrome/browser/glic/browser_ui/glic_iph_controller.h"
-#include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
-#include "chrome/browser/glic/browser_ui/glic_split_button_controller.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
-#include "chrome/browser/glic/public/glic_keyed_service.h"
-#include "chrome/browser/glic/public/glic_keyed_service_factory.h"
-#include "chrome/browser/lens/region_search/lens_region_search_controller.h"
-#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/search_engines/ai_mode_button_service_factory.h"
 #include "chrome/browser/sessions/session_service_factory.h"
-#include "chrome/browser/skills/skills_ui_window_controller.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
-#include "chrome/browser/ui/ai_overlay_dialog/ai_overlay_dialog_controller.h"
 #include "chrome/browser/ui/animation/browser_animation_controller.h"
 #include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
 #include "chrome/browser/ui/bookmarks/bookmarks_service_feature.h"
@@ -57,7 +35,6 @@
 #include "chrome/browser/ui/browser_content_setting_bubble_model_delegate.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_init_state.h"
-#include "chrome/browser/ui/browser_instant_controller.h"
 #include "chrome/browser/ui/browser_live_tab_context.h"
 #include "chrome/browser/ui/browser_location_bar_model_delegate.h"
 #include "chrome/browser/ui/browser_select_file_dialog_controller.h"
@@ -70,9 +47,6 @@
 #include "chrome/browser/ui/browser_window/public/embedder_browser_window_features.h"
 #include "chrome/browser/ui/browser_window_theme_observer.h"
 #include "chrome/browser/ui/call_to_action/call_to_action_lock.h"
-#include "chrome/browser/ui/context_highlight/context_highlight_window_feature.h"
-#include "chrome/browser/ui/contextual_search/searchbox_context_data.h"
-#include "chrome/browser/ui/desktop_to_mobile_promos/ios_promo_controller.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/extensions/extension_installed_watcher.h"
 #include "chrome/browser/ui/find_bar/find_bar.h"
@@ -82,8 +56,6 @@
 #include "chrome/browser/ui/focus/browser_focus_controller_webui.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
-#include "chrome/browser/ui/omnibox/ai_mode_page_action_controller.h"
 #include "chrome/browser/ui/performance_controls/memory_saver_bubble_controller.h"
 #include "chrome/browser/ui/performance_controls/memory_saver_opt_in_iph_controller.h"
 #include "chrome/browser/ui/sessions/session_service_browser_helper.h"
@@ -97,7 +69,6 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/most_recent_shared_tab_update_store.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/session_service_tab_group_sync_observer.h"
-#include "chrome/browser/ui/tabs/saved_tab_groups/shared_tab_group_feedback_controller.h"
 #include "chrome/browser/ui/tabs/split_tab_highlight_controller.h"
 #include "chrome/browser/ui/tabs/split_view_iph_controller.h"
 #include "chrome/browser/ui/tabs/tab_drag_api/desktop_tab_drag_impl/tab_drag_window_adapter_impl.h"
@@ -114,13 +85,11 @@
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toasts/toast_features.h"
 #include "chrome/browser/ui/toasts/toast_service.h"
-#include "chrome/browser/ui/toolbar/chrome_labs/chrome_labs_utils.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/views/animations/side_panel_animations.h"
 #include "chrome/browser/ui/views/animations/tab_strip_animations.h"
 #include "chrome/browser/ui/views/color_provider_browser_helper.h"
-#include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_browser_controller.h"
 #include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
 #include "chrome/browser/ui/views/extensions/extension_keybinding_registry_views.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -137,30 +106,20 @@
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/location_bar/zoom_bubble_coordinator.h"
 #include "chrome/browser/ui/views/location_bar/zoom_bubble_manager_views.h"
-#include "chrome/browser/ui/views/media_router/cast_browser_controller.h"
 #include "chrome/browser/ui/views/new_tab_footer/footer_controller.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/profiles/profile_customization_bubble_sync_controller.h"
 #include "chrome/browser/ui/views/profiles/profile_menu_coordinator.h"
 #include "chrome/browser/ui/views/qrcode_generator/qrcode_window_controller.h"
-#include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_toolbar_bubble_controller.h"
-#include "chrome/browser/ui/views/sharing/sharing_window_controller.h"
 #include "chrome/browser/ui/views/side_panel/bookmarks/bookmarks_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/comments/comments_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/extensions/extension_side_panel_manager.h"
-#include "chrome/browser/ui/views/side_panel/history/history_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/side_panel/history_clusters/history_clusters_side_panel_coordinator.h"
-#include "chrome/browser/ui/views/side_panel/reading_list/reading_list_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 #include "chrome/browser/ui/views/side_panel/tabs_from_other_devices/tabs_from_other_devices_side_panel_coordinator.h"
 #include "chrome/browser/ui/views/tabs/groups/recent_activity_bubble_dialog_view.h"
 #include "chrome/browser/ui/views/tabs/organizer/organizer_panel_utils.h"
-#include "chrome/browser/ui/views/tabs/tab_strip_action_container.h"
-#include "chrome/browser/ui/views/toolbar/chrome_labs/chrome_labs_coordinator.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/browser/ui/views/translate/translate_bubble_controller.h"
-#include "chrome/browser/ui/views/upgrade_notification_controller.h"
 #include "chrome/browser/ui/views/user_education/impl/browser_user_education_interface_impl.h"
 #include "chrome/browser/ui/waap/initial_web_ui_manager.h"
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
@@ -181,15 +140,9 @@
 #include "chrome/common/pref_names.h"
 #include "components/breadcrumbs/core/breadcrumbs_status.h"
 #include "components/collaboration/public/collaboration_service.h"
-#include "components/commerce/core/commerce_feature_list.h"
-#include "components/commerce/core/feature_utils.h"
-#include "components/commerce/core/shopping_service.h"
 #include "components/content_settings/browser/ui/cookie_controls_controller.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
-#include "components/contextual_tasks/public/features.h"
-#include "components/desktop_to_mobile_promos/features.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "components/lens/lens_features.h"
 #include "components/omnibox/browser/location_bar_model.h"
 #include "components/omnibox/browser/location_bar_model_impl.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
@@ -198,7 +151,6 @@
 #include "components/profile_metrics/browser_profile_type.h"
 #include "components/saved_tab_groups/public/features.h"
 #include "components/search/ntp_features.h"
-#include "components/search/search.h"
 #include "content/public/common/content_constants.h"
 #include "extensions/common/extension_features.h"
 #include "ui/views/interaction/element_highlighter_views.h"
@@ -206,36 +158,25 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/extensions/extension_browser_window_helper.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/extensions/settings_overridden_params_providers.h"
 #include "chrome/browser/ui/search_engines/default_search_extension_controlled_controller.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/pdf/infobar/pdf_infobar_controller.h"
 #include "chrome/browser/ui/startup/default_browser_prompt/pin_infobar/pin_infobar_controller.h"
 #endif
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/views/session_restore_infobar/session_restore_infobar_controller.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/ui/views/frame/windows_taskbar_icon_updater.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
-#include "chrome/browser/ui/chromeos/locked_state/locked_state_controller.h"
-#endif
-
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/download/bubble/download_bubble_ui_controller.h"
 #include "chrome/browser/download/bubble/download_display_controller.h"
 #include "chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h"
-#endif
 
 #if defined(USE_AURA)
 #include "chrome/browser/ui/overscroll_pref_manager.h"
@@ -267,12 +208,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   // UnloadController must be created first / destroyed last to ensure
   // features are able to register / de-register close callbacks.
   unload_controller_ = std::make_unique<UnloadController>(browser);
-
-  if (base::FeatureList::IsEnabled(features::kGlicActorUi) &&
-      features::kGlicActorUiBorderGlow.Get()) {
-    actor_border_view_controller_ =
-        std::make_unique<ActorBorderViewController>(browser);
-  }
 
   app_browser_controller_ =
       GetUserDataFactory().CreateInstanceWithFactoryMethod(
@@ -378,9 +313,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   content_setting_bubble_model_delegate_ =
       std::make_unique<BrowserContentSettingBubbleModelDelegate>(browser);
 
-  context_highlight_window_feature_ =
-      std::make_unique<ContextHighlightWindowFeature>(*browser);
-
   cookie_controls_bubble_coordinator_ =
       GetUserDataFactory().CreateInstance<CookieControlsBubbleCoordinator>(
           *browser, browser, browser_actions_->root_action_item());
@@ -407,21 +339,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   extension_installed_watcher_ =
       std::make_unique<ExtensionInstalledWatcher>(profile);
 
-  if (geic::IsGeicEnabled(profile)) {
-    geic_side_panel_coordinator_ =
-        GetUserDataFactory().CreateInstance<geic::GeicSidePanelCoordinator>(
-            *browser, *browser);
-  }
-
-  history_clusters_side_panel_coordinator_ =
-      std::make_unique<HistoryClustersSidePanelCoordinator>(
-          browser, browser->GetProfile());
-
-  if (HistorySidePanelCoordinator::IsSupported()) {
-    GetUserDataFactory().CreateInstance<HistorySidePanelCoordinator>(*browser,
-                                                                     browser);
-  }
-
   // Must be after window_feature_controller_.
   immersive_mode_controller_ =
       GetUserDataFactory()
@@ -441,17 +358,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
         std::make_unique<InitialWebUIWindowMetricsManager>(browser);
   }
 
-  // The LensOverlayEntryPointController is constructed for all browser types
-  // but is only initialized for normal browser windows. This simplifies the
-  // logic for code shared by both normal and non-normal windows.
-  lens_overlay_entry_point_controller_ =
-      GetUserDataFactory()
-          .CreateInstance<lens::LensOverlayEntryPointController>(*browser,
-                                                                 browser);
-
-  lens_region_search_controller_ =
-      std::make_unique<lens::LensRegionSearchController>();
-
   // Must be before location_bar_model_.
   location_bar_model_delegate_ =
       std::make_unique<BrowserLocationBarModelDelegate>(tab_strip_model_);
@@ -461,22 +367,13 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   memory_saver_bubble_controller_ =
       std::make_unique<memory_saver::MemorySaverBubbleController>(browser);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  locked_state_controller_ =
-      GetUserDataFactory().CreateInstance<chromeos::LockedStateController>(
-          *browser, browser);
-  on_task_locked_controller_ =
-      GetUserDataFactory().CreateInstance<ash::boca::OnTaskLockedController>(
-          *browser, browser);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 #if defined(USE_AURA)
   overscroll_pref_manager_ = std::make_unique<OverscrollPrefManager>(
       tab_strip_model_,
       browser->GetType() == BrowserWindowInterface::Type::TYPE_DEVTOOLS);
 #endif  // defined(USE_AURA)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   if (base::FeatureList::IsEnabled(features::kPdfInfoBar)) {
     pdf_infobar_controller_ =
         GetUserDataFactory().CreateInstance<pdf::infobar::PdfInfoBarController>(
@@ -486,9 +383,9 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
       GetUserDataFactory()
           .CreateInstance<default_browser::PinInfoBarController>(*browser,
                                                                  browser);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   profile_customization_bubble_sync_controller_ =
       std::make_unique<ProfileCustomizationBubbleSyncController>(browser,
                                                                  profile);
@@ -497,13 +394,7 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
           .CreateInstance<
               session_restore_infobar::SessionRestoreInfobarController>(
               *browser, browser);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
-  reading_list_side_panel_coordinator_ =
-      GetUserDataFactory().CreateInstance<ReadingListSidePanelCoordinator>(
-          *browser, browser, profile, browser->GetTabStripModel());
-
-  searchbox_context_data_ = std::make_unique<SearchboxContextData>();
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   session_service_browser_helper_ =
       std::make_unique<SessionServiceBrowserHelper>(
@@ -549,10 +440,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
                                                                    profile);
   }
 
-  translate_bubble_controller_ =
-      GetUserDataFactory().CreateInstance<TranslateBubbleController>(
-          *browser, browser, browser_actions_->root_action_item());
-
   user_education_ =
       GetUserDataFactory().CreateInstance<BrowserUserEducationInterfaceImpl>(
           *browser, browser);
@@ -566,29 +453,7 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   // instantiated in this block (please keep this list ordered without taking
   // into consideration buildflags, repeating buildflags is ok):
   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
-    if (base::FeatureList::IsEnabled(features::kAiOverlayDialog)) {
-      ai_overlay_dialog_controller_ =
-          GetUserDataFactory().CreateInstance<ttc::AiOverlayDialogController>(
-              *browser, browser);
-    }
-
-    if (glic::GlicEnabling::IsProfileEligible(profile)) {
-      if (glic::GlicKeyedService* glic_service =
-              glic::GlicKeyedService::Get(profile)) {
-        glic_iph_controller_ =
-            std::make_unique<glic::GlicIphController>(browser, *glic_service);
-        glic_split_button_controller_ =
-            std::make_unique<glic::GlicSplitButtonController>(browser,
-                                                              glic_service);
-      }
-    }
-
     initial_web_ui_manager_ = std::make_unique<InitialWebUIManager>(browser);
-
-    if (search::IsInstantExtendedAPIEnabled()) {
-      instant_controller_ = std::make_unique<BrowserInstantController>(
-          profile, browser->GetTabStripModel());
-    }
 
     if (profile->IsRegularProfile() &&
         browser->GetTabStripModel()->SupportsTabGroups() &&
@@ -643,12 +508,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
   //   CloseButtonController depends on VerticalTabStripStateController.
   //   CloseButtonController depends on ImmersiveModeController.
   // TODO(crbug.com/481268779): Pass these dependencies explicitly.
-  if (contextual_tasks::IsContextualTasksUIEnabled()) {
-    contextual_tasks_browser_controller_ =
-        GetUserDataFactory()
-            .CreateInstance<contextual_tasks::ContextualTasksBrowserController>(
-                *browser_, browser_);
-  }
 
   // Initialize embedder features last.
   embedder_browser_window_features_ =
@@ -730,19 +589,7 @@ void BrowserWindowFeatures::InitPostWindowConstruction(Browser* browser) {
         std::make_unique<ContentsBorderController>(browser_view);
   }
 
-  if (browser_view) {
-    if (browser_->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL ||
-        browser_->GetType() == BrowserWindowInterface::Type::TYPE_POPUP ||
-        browser_view->GetIsWebAppType()) {
-      data_protection_ui_controller_ =
-          GetUserDataFactory()
-              .CreateInstance<
-                  enterprise_data_protection::DataProtectionUIController>(
-                  *browser_view->browser(), browser_view);
-    }
-  }
-
-#if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
+#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(IS_MAC)
   if (browser_view) {
     if (!browser_->GetProfile()->IsOffTheRecord()) {
       base::UmaHistogramBoolean(
@@ -796,7 +643,6 @@ void BrowserWindowFeatures::InitPostWindowConstruction(Browser* browser) {
       *desktop_browser_window_capabilities_, *browser_ui_controller_);
 
   // Must be after exclusive_access_manager_.
-#if !BUILDFLAG(IS_CHROMEOS)
   if (browser_view) {
     download_toolbar_ui_controller_ =
         GetUserDataFactory().CreateInstance<DownloadToolbarUIController>(
@@ -804,7 +650,6 @@ void BrowserWindowFeatures::InitPostWindowConstruction(Browser* browser) {
     download_toolbar_ui_controller_->display_controller()
         ->ListenToFullScreenChanges();
   }
-#endif
 
   // Focus manager can be null in tests.
   if (focus_manager) {
@@ -882,11 +727,6 @@ void BrowserWindowFeatures::InitPostWindowConstruction(Browser* browser) {
         std::make_unique<WebUIBrowserSidePanelUI>(browser);
   }
 
-  if (browser_view) {
-    skills_ui_window_controller_ =
-        std::make_unique<skills::SkillsUiWindowController>(browser_);
-  }
-
   synced_window_delegate_ = std::make_unique<BrowserSyncedWindowDelegate>(
       browser, browser->GetTabStripModel(), browser->GetSessionID(),
       browser->GetType());
@@ -896,19 +736,9 @@ void BrowserWindowFeatures::InitPostWindowConstruction(Browser* browser) {
     toast_service_ = std::make_unique<ToastService>(browser);
   }
 
-  upgrade_notification_controller_ =
-      std::make_unique<UpgradeNotificationController>(browser);
-
   if (browser_view) {
     user_education_->Init(browser_view);
   }
-
-#if BUILDFLAG(IS_WIN)
-  if (browser_view) {
-    windows_taskbar_icon_updater_ =
-        std::make_unique<WindowsTaskbarIconUpdater>(*browser_view);
-  }
-#endif
 
   if (browser_view) {
     zoom_bubble_manager_ =
@@ -931,70 +761,11 @@ void BrowserWindowFeatures::InitPostWindowConstruction(Browser* browser) {
   // instantiated in this block (please keep this list ordered without taking
   // into consideration buildflags, repeating buildflags is ok):
   if (browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL) {
-    if (browser_view) {
-      if (base::FeatureList::IsEnabled(features::kGlicActorUi)) {
-        std::vector<std::pair<views::WebView*, ActorOverlayWebView*>>
-            container_overlay_view_pairs;
-        for (auto& contents_container :
-             browser_view->GetContentsContainerViews()) {
-          container_overlay_view_pairs.emplace_back(
-              contents_container->contents_view(),
-              contents_container->actor_overlay_web_view());
-        }
-        actor_ui_window_controller_ =
-            GetUserDataFactory().CreateInstance<ActorUiWindowController>(
-                *browser_, browser_, std::move(container_overlay_view_pairs));
-      }
-    }
-
-    if (browser_view && AiModeButtonServiceFactory::GetForProfile(profile)) {
-      LocationBar* location_bar = browser_view->GetLocationBar();
-      if (location_bar) {
-        ai_mode_page_action_controller_ =
-            GetUserDataFactory()
-                .CreateInstance<omnibox::AiModePageActionController>(
-                    *browser, *browser, *profile, *location_bar);
-      }
-    }
-
-    if (browser_view) {
-      if (media_router::MediaRouterEnabled(
-              browser_view->browser()->GetProfile())) {
-        cast_browser_controller_ =
-            std::make_unique<media_router::CastBrowserController>(
-                browser_view->browser());
-      }
-    }
-
-    if (IsChromeLabsEnabled()) {
-      chrome_labs_coordinator_ =
-          GetUserDataFactory().CreateInstance<ChromeLabsCoordinator>(*browser,
-                                                                     browser);
-    }
-
-    if (MobilePromoOnDesktopEnabled()) {
-      ios_promo_controller_ =
-          GetUserDataFactory().CreateInstance<IOSPromoController>(*browser,
-                                                                  browser);
-    }
-
     // TODO(crbug.com/350508658): Ideally, we don't pass in a reference to
     // browser as per the guidance in the comment above. However, currently,
     // we need browser to properly determine if the lens overlay is enabled.
     // Cannot be in Init since needs to listen to the fullscreen controller
     // and location bar view which are initialized after Init.
-    if (lens::features::IsLensOverlayEnabled()) {
-      LocationBar* location_bar = nullptr;
-      // TODO(crbug.com/360163254): We should really be using
-      // Browser::GetBrowserView, which always returns a non-null BrowserView
-      // in production, but this crashes during unittests using
-      // BrowserWithTestWindowTest; these should eventually be refactored.
-      if (browser_view) {
-        location_bar = browser_view->GetLocationBar();
-      }
-      lens_overlay_entry_point_controller_->Initialize(
-          browser, browser_command_controller_.get(), location_bar);
-    }
 
     if (browser_view) {
       // Memory Saver mode is default off but is available to turn on.
@@ -1017,21 +788,9 @@ void BrowserWindowFeatures::InitPostWindowConstruction(Browser* browser) {
             .CreateInstance<qrcode_generator::QRCodeWindowController>(*browser,
                                                                       browser);
 
-    send_tab_to_self_toolbar_bubble_controller_ =
-        GetUserDataFactory()
-            .CreateInstance<
-                send_tab_to_self::SendTabToSelfToolbarBubbleController>(
-                *browser, browser);
-
     if (browser->GetTabStripModel()->SupportsTabGroups() &&
         tab_groups::SavedTabGroupUtils::SupportsSharedTabGroups() &&
         tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile)) {
-      if (browser_view) {
-        shared_tab_group_feedback_controller_ =
-            std::make_unique<tab_groups::SharedTabGroupFeedbackController>(
-                browser_view->browser());
-        shared_tab_group_feedback_controller_->Init();
-      }
       recent_activity_bubble_coordinator_ =
           GetUserDataFactory().CreateInstance<RecentActivityBubbleCoordinator>(
               *browser, browser);
@@ -1040,10 +799,6 @@ void BrowserWindowFeatures::InitPostWindowConstruction(Browser* browser) {
     sharing_hub_window_controller_ =
         GetUserDataFactory()
             .CreateInstance<sharing_hub::SharingHubWindowController>(*browser,
-                                                                     browser);
-
-    sharing_window_controller_ =
-        GetUserDataFactory().CreateInstance<SharingWindowController>(*browser,
                                                                      browser);
 
     if (browser_view) {
@@ -1100,39 +855,19 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   vertical_tab_iph_controller_.reset();
   split_view_iph_controller_.reset();
   split_tab_highlight_controller_.reset();
-  sharing_window_controller_.reset();
   sharing_hub_window_controller_.reset();
   recent_activity_bubble_coordinator_.reset();
-  if (shared_tab_group_feedback_controller_) {
-    shared_tab_group_feedback_controller_->TearDown();
-  }
-  send_tab_to_self_toolbar_bubble_controller_.reset();
   qrcode_window_controller_.reset();
   pinned_toolbar_actions_ = nullptr;
   memory_saver_opt_in_iph_controller_.reset();
-  ios_promo_controller_.reset();
-  if (chrome_labs_coordinator_) {
-    chrome_labs_coordinator_->TearDown();
-  }
-  cast_browser_controller_.reset();
-  ai_mode_page_action_controller_.reset();
-  if (actor_ui_window_controller_) {
-    actor_ui_window_controller_->TearDown();
-  }
-
   // Owned-by-all members.
   zoom_bubble_coordinator_.reset();
   zoom_bubble_manager_.reset();
-#if BUILDFLAG(IS_WIN)
-  windows_taskbar_icon_updater_.reset();
-#endif
   if (user_education_) {
     user_education_->TearDown();
   }
-  upgrade_notification_controller_.reset();
   toast_service_.reset();
   synced_window_delegate_.reset();
-  skills_ui_window_controller_.reset();
   // TODO(crbug.com/346148093): This logic should not be gated behind a
   // conditional.
   if (side_panel_coordinator_) {
@@ -1154,11 +889,9 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   extension_side_panel_manager_.reset();
   extension_keybinding_registry_.reset();
   // Must be before exclusive_access_manager_.
-#if !BUILDFLAG(IS_CHROMEOS)
   if (download_toolbar_ui_controller_) {
     download_toolbar_ui_controller_->TearDownPreBrowserWindowDestruction();
   }
-#endif
   browser_web_contents_delegate_.reset();
   exclusive_access_manager_.reset();
   // Must be after exclusive_access_manager_ (which holds a reference to this
@@ -1168,10 +901,9 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
     devtools_ui_controller_->TearDown();
   }
   desktop_browser_window_capabilities_.reset();
-#if BUILDFLAG(ENABLE_EXTENSIONS) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC))
+#if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(IS_MAC)
   default_search_extension_controlled_controller_.reset();
 #endif
-  data_protection_ui_controller_.reset();
   contents_border_controller_.reset();
   color_provider_browser_helper_.reset();
   browser_ui_controller_.reset();
@@ -1184,41 +916,21 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   // Init (reverse).
 
   // TYPE_NORMAL members.
-  glic_iph_controller_.reset();
-  glic_split_button_controller_.reset();
   initial_web_ui_manager_.reset();
-  ai_overlay_dialog_controller_.reset();
 
   // Owned-by-all members.
-  // contextual_tasks_* are reset first because the group is constructed last
-  // in Init (it observes other features such as immersive_mode_controller_
-  // via ScopedObservation), and ContextualTasksCloseButtonController must
-  // outlive nothing observable.
-  if (contextual_tasks_browser_controller_) {
-    contextual_tasks_browser_controller_->Shutdown();
-  }
   signin_view_controller_->TearDownPreBrowserWindowDestruction();
-  lens_overlay_entry_point_controller_.reset();
   // Must be before window_feature_controller_ (raw pointer).
   immersive_mode_controller_.reset();
-  history_clusters_side_panel_coordinator_.reset();
   // TODO(crbug.com/423956131): Update reset order once FindBarController is
   // deterministically constructed.
   find_bar_controller_.reset();
   extension_installed_watcher_.reset();
-  context_highlight_window_feature_.reset();
   comments_side_panel_coordinator_.reset();
   if (auto* const provider = browser_elements_->AsA<BrowserElementsViews>()) {
     provider->TearDown();
   }
   browser_animation_controller_.reset();
-  actor_border_view_controller_.reset();
-}
-
-glic::GlicNudgeController* BrowserWindowFeatures::glic_nudge_controller() {
-  return glic_split_button_controller_
-             ? glic_split_button_controller_->nudge_controller()
-             : nullptr;
 }
 
 SidePanelUI* BrowserWindowFeatures::side_panel_ui() {

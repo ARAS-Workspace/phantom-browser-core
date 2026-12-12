@@ -11,7 +11,6 @@
 #include "extensions/common/api/declarative_net_request/constants.h"
 #include "extensions/common/permissions/api_permission.h"
 #include "extensions/common/permissions/socket_permission.h"
-#include "extensions/common/permissions/usb_device_permission.h"
 
 using extensions::mojom::APIPermissionID;
 
@@ -45,15 +44,11 @@ constexpr APIPermissionInfo::InitInfo permissions_to_register[] = {
      APIPermissionInfo::kFlagRequiresManagementUIWarning},
     {APIPermissionID::kBluetoothPrivate, "bluetoothPrivate",
      APIPermissionInfo::kFlagCannotBeOptional},
-    {APIPermissionID::kCecPrivate, "cecPrivate",
-     APIPermissionInfo::kFlagCannotBeOptional},
-    {APIPermissionID::kClipboard, "clipboard"},
     {APIPermissionID::kClipboardRead, "clipboardRead",
      APIPermissionInfo::kFlagSupportsContentCapabilities},
     {APIPermissionID::kClipboardWrite, "clipboardWrite",
      APIPermissionInfo::kFlagSupportsContentCapabilities |
          APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
-    {APIPermissionID::kCrashReportPrivate, "crashReportPrivate"},
     {APIPermissionID::kDeclarativeNetRequest,
      declarative_net_request::kDeclarativeNetRequestPermission,
      APIPermissionInfo::kFlagCannotBeOptional},
@@ -73,8 +68,6 @@ constexpr APIPermissionInfo::InitInfo permissions_to_register[] = {
     {APIPermissionID::kDeprecated_ExternallyConnectableAllUrls,
      "externally_connectable.all_urls",
      APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
-    {APIPermissionID::kFeedbackPrivate, "feedbackPrivate",
-     APIPermissionInfo::kFlagCannotBeOptional},
     {APIPermissionID::kFullscreen, "app.window.fullscreen",
      APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
 
@@ -93,7 +86,6 @@ constexpr APIPermissionInfo::InitInfo permissions_to_register[] = {
      APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
     {APIPermissionID::kFileSystemWrite, "fileSystem.write",
      APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
-    {APIPermissionID::kHid, "hid"},
     {APIPermissionID::kImeWindowEnabled, "app.window.ime"},
     {APIPermissionID::kOverrideEscFullscreen,
      "app.window.fullscreen.overrideEsc",
@@ -136,8 +128,6 @@ constexpr APIPermissionInfo::InitInfo permissions_to_register[] = {
          APIPermissionInfo::kFlagCannotBeOptional},
     {APIPermissionID::kPublicSuffix, "publicSuffix",
      APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
-    {APIPermissionID::kSerial, "serial",
-     APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
     {APIPermissionID::kSocket, "socket",
      APIPermissionInfo::kFlagCannotBeOptional |
          APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning,
@@ -164,10 +154,6 @@ constexpr APIPermissionInfo::InitInfo permissions_to_register[] = {
          APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
     {APIPermissionID::kUserScripts, "userScripts",
      APIPermissionInfo::kFlagDoesNotRequireManagedSessionFullLoginWarning},
-    {APIPermissionID::kUsb, "usb", APIPermissionInfo::kFlagNone},
-    {APIPermissionID::kUsbDevice, "usbDevices",
-     extensions::APIPermissionInfo::kFlagNone,
-     &CreateAPIPermission<UsbDevicePermission>},
     {APIPermissionID::kVideoCapture, "videoCapture",
      APIPermissionInfo::kFlagRequiresManagementUIWarning},
     {APIPermissionID::kVirtualKeyboard, "virtualKeyboard"},

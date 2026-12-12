@@ -28,7 +28,6 @@
 #include "base/time/time.h"
 #include "base/trace_event/trace_log.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/browser/back_forward_cache/back_forward_cache_can_store_document_result.h"
 #include "content/browser/back_forward_cache/back_forward_cache_disable.h"
@@ -201,10 +200,6 @@ void BackForwardCacheBrowserTest::SetUpCommandLine(
 
   // Do not trigger DumpWithoutCrashing() for JavaScript execution.
   DisableFeature(blink::features::kBackForwardCacheDWCOnJavaScriptExecution);
-#if BUILDFLAG(IS_ANDROID)
-  EnableFeatureAndSetParams(features::kBackForwardCache,
-                            "process_binding_strength", "NORMAL");
-#endif
     // Allow BackForwardCache for all devices regardless of their memory.
     DisableFeature(features::kBackForwardCacheMemoryControls);
     // Many browser tests assume a cache size of 1.
@@ -1032,10 +1027,8 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest, CacheHTTPDocumentOnly) {
 // The test below tests that the brief period of time where two main frames are
 // alive in the same BrowsingInstance does not cause anything to blow up.
 
-// TODO(crbug.com/1127979, crbug.com/1446206): Flaky on Linux, Windows and
-// ChromeOS, iOS, and Mac.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_MAC) || BUILDFLAG(IS_IOS)
+// TODO(crbug.com/1127979, crbug.com/1446206): Flaky on Linux and Mac.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_NavigateToTwoPagesOnSameSite DISABLED_NavigateToTwoPagesOnSameSite
 #else
 #define MAYBE_NavigateToTwoPagesOnSameSite NavigateToTwoPagesOnSameSite
@@ -1173,13 +1166,8 @@ IN_PROC_BROWSER_TEST_F(
 
 // Make sure we fire DidFirstVisuallyNonEmptyPaint when restoring from bf-cache.
 // TODO(crbug.com/327195951): Re-enable this test
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_FiresDidFirstVisuallyNonEmptyPaintWhenRestoredFromCache \
-  DISABLED_FiresDidFirstVisuallyNonEmptyPaintWhenRestoredFromCache
-#else
 #define MAYBE_FiresDidFirstVisuallyNonEmptyPaintWhenRestoredFromCache \
   FiresDidFirstVisuallyNonEmptyPaintWhenRestoredFromCache
-#endif
 IN_PROC_BROWSER_TEST_F(
     BackForwardCacheBrowserTest,
     MAYBE_FiresDidFirstVisuallyNonEmptyPaintWhenRestoredFromCache) {
@@ -1207,13 +1195,8 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(web_contents()->CompletedFirstVisuallyNonEmptyPaint());
   EXPECT_TRUE(observer.did_fire());
 }
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_SetsThemeColorWhenRestoredFromCache \
-  DISABLED_SetsThemeColorWhenRestoredFromCache
-#else
 #define MAYBE_SetsThemeColorWhenRestoredFromCache \
   SetsThemeColorWhenRestoredFromCache
-#endif
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
                        MAYBE_SetsThemeColorWhenRestoredFromCache) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1731,8 +1714,8 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
 
 // Tests that pagehide handlers of the old RFH are run for bfcached pages even
 // if the page is already hidden (and visibilitychange won't run).
-// Disabled on Linux and Win because of flakiness, see crbug.com/40165901.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+// Disabled on Linux because of flakiness, see crbug.com/40165901.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_PagehideRunsWhenPageIsHidden DISABLED_PagehideRunsWhenPageIsHidden
 #else
 #define MAYBE_PagehideRunsWhenPageIsHidden PagehideRunsWhenPageIsHidden
@@ -1806,8 +1789,7 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
 
 // Tests that we're getting the correct TextInputState and focus updates when a
 // page enters the back-forward cache and when it gets restored.
-// TODO(b/324570785): Re-enable the test for Android.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_TextInputStateUpdated DISABLED_TextInputStateUpdated
 #else
 #define MAYBE_TextInputStateUpdated TextInputStateUpdated
@@ -1887,7 +1869,7 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
   }
 }
 
-#if (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_ANDROID))
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SubframeTextInputStateUpdated DISABLED_SubframeTextInputStateUpdated
 #else
 #define MAYBE_SubframeTextInputStateUpdated SubframeTextInputStateUpdated
@@ -2667,11 +2649,7 @@ const base::HistogramTester& BackForwardCacheBrowserTest::histogram_tester() {
 // Ensure that psges with unload are only allowed to enter back/forward cache by
 // default on Android.
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest, UnloadAllowedFlag) {
-#if BUILDFLAG(IS_ANDROID)
-  ASSERT_TRUE(BackForwardCacheImpl::IsUnloadAllowed());
-#else
   ASSERT_FALSE(BackForwardCacheImpl::IsUnloadAllowed());
-#endif
 }
 
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,

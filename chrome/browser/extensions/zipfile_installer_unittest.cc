@@ -40,10 +40,6 @@
 #include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
-#endif
-
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
@@ -314,16 +310,8 @@ TEST_F(ZipFileInstallerLocationTest, CannotCreateContainingDirectoryZip) {
   // just an error since other things can cause an error.
   RunInstaller(
       /*zip_name=*/"good.zip", /*expect_error=*/true, /*unzip_dir_root=*/
-#if !BUILDFLAG(IS_WIN)
       base::FilePath(
           FILE_PATH_LITERAL("/NonExistentDirectory/UnpackedExtensions"))
-#else
-      // Windows will create unexpected paths so we use explicitly disallowed
-      // characters in the Windows filesystem to ensure creating this directory
-      // fails.
-      base::FilePath(
-          FILE_PATH_LITERAL("|<IllegalWinDirName>|/UnpackedExtensions"))
-#endif  // !BUILDFLAG(IS_WIN)
   );
 }
 

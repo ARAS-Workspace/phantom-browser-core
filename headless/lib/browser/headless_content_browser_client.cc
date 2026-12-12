@@ -26,7 +26,6 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/client_certificate_delegate.h"
 #include "content/public/browser/content_browser_client.h"
-#include "content/public/browser/digital_identity_provider.h"
 #include "content/public/browser/immersive_playback_options.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/overlay_window.h"
@@ -35,7 +34,6 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
-#include "headless/lib/browser/headless_bluetooth_delegate.h"
 #include "headless/lib/browser/headless_browser_context_impl.h"
 #include "headless/lib/browser/headless_browser_impl.h"
 #include "headless/lib/browser/headless_browser_main_parts.h"
@@ -55,18 +53,14 @@
 #include "ui/base/ui_base_switches.h"
 #include "ui/gfx/switches.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "components/crash/core/app/crash_switches.h"  // nogncheck
 #include "components/crash/core/app/crashpad.h"        // nogncheck
 #include "content/public/common/content_descriptors.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
-#if (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)) && defined(HEADLESS_USE_PREFS)
+#if BUILDFLAG(IS_LINUX) && defined(HEADLESS_USE_PREFS)
 #include "content/public/browser/network_service_util.h"
-#endif
-
-#if BUILDFLAG(IS_MAC)
-#include "services/device/public/cpp/geolocation/geolocation_system_permission_manager.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PRINTING)
@@ -77,14 +71,14 @@ namespace headless {
 
 namespace {
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 int GetCrashSignalFD(const base::CommandLine& command_line,
                      const HeadlessBrowser::Options& options) {
   int fd;
   pid_t pid;
   return crash_reporter::GetHandlerSocket(&fd, &pid) ? fd : -1;
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
 class HeadlessVideoOverlayWindow : public content::VideoOverlayWindow {
  public:
@@ -123,40 +117,6 @@ class HeadlessVideoOverlayWindow : public content::VideoOverlayWindow {
 
  private:
   gfx::Size size_;
-};
-
-// A dummy DigitalIdentityProvider that hangs (never invokes the callback) to
-// simulate the browser waiting for user interaction on the selection UI.
-// This is the default expectation for Digital Credential APIs in WPTs when
-// no user interaction is simulated.
-class HeadlessDigitalIdentityProvider
-    : public content::DigitalIdentityProvider {
- public:
-  HeadlessDigitalIdentityProvider() = default;
-  ~HeadlessDigitalIdentityProvider() override = default;
-
-  bool IsLastCommittedOriginLowRisk(
-      content::RenderFrameHost& render_frame_host) const override {
-    return false;
-  }
-
-  DigitalIdentityInterstitialAbortCallback ShowDigitalIdentityInterstitial(
-      content::WebContents& web_contents,
-      const url::Origin& origin,
-      content::DigitalIdentityInterstitialType interstitial_type,
-      DigitalIdentityInterstitialCallback callback) override {
-    return base::OnceClosure();
-  }
-
-  void Get(content::WebContents* web_contents,
-           const url::Origin& origin,
-           base::ValueView request,
-           DigitalIdentityCallback callback) override {}
-
-  void Create(content::WebContents* web_contents,
-              const url::Origin& origin,
-              base::ValueView request,
-              DigitalIdentityCallback callback) override {}
 };
 
 }  // namespace
@@ -281,7 +241,7 @@ HeadlessContentBrowserClient::GetGeneratedCodeCacheSettings(
   return content::GeneratedCodeCacheSettings(true, 0, context->GetPath());
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 void HeadlessContentBrowserClient::GetAdditionalMappedFilesForChildProcess(
     const base::CommandLine& command_line,
     int child_process_id,
@@ -290,7 +250,7 @@ void HeadlessContentBrowserClient::GetAdditionalMappedFilesForChildProcess(
   if (crash_signal_fd >= 0)
     mappings->Share(kCrashDumpSignal, crash_signal_fd);
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
 void HeadlessContentBrowserClient::AppendExtraCommandLineSwitches(
     base::CommandLine* command_line,
@@ -302,7 +262,7 @@ void HeadlessContentBrowserClient::AppendExtraCommandLineSwitches(
     command_line->AppendSwitchASCII(::switches::kHeadless, "old");
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   int fd;
   pid_t pid;
   if (crash_reporter::GetHandlerSocket(&fd, &pid)) {
@@ -310,7 +270,7 @@ void HeadlessContentBrowserClient::AppendExtraCommandLineSwitches(
         crash_reporter::switches::kCrashpadHandlerPid,
         base::NumberToString(pid));
   }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
   // If we're spawning a renderer, then override the language switch.
   std::string process_type =
@@ -471,23 +431,6 @@ bool HeadlessContentBrowserClient::CanAcceptUntrustedExchangesIfNeeded() {
       switches::kUserDataDir);
 }
 
-device::GeolocationSystemPermissionManager*
-HeadlessContentBrowserClient::GetGeolocationSystemPermissionManager() {
-#if BUILDFLAG(IS_MAC)
-  return device::GeolocationSystemPermissionManager::GetInstance();
-#else
-  return nullptr;
-#endif
-}
-
-#if BUILDFLAG(IS_WIN)
-void HeadlessContentBrowserClient::SessionEnding(
-    std::optional<DWORD> control_type) {
-  DCHECK_LT(control_type.value_or(0), 0x7fu);
-  browser_->ShutdownWithExitCode(control_type.value_or(0) + 0x80u);
-}
-#endif
-
 void HeadlessContentBrowserClient::OnNetworkServiceCreated(
     ::network::mojom::NetworkService* network_service) {
   HandleExplicitlyAllowedPorts(network_service);
@@ -537,23 +480,10 @@ void HeadlessContentBrowserClient::HandleExplicitlyAllowedPorts(
   network_service->SetExplicitlyAllowedPorts(explicitly_allowed_ports);
 }
 
-content::BluetoothDelegate*
-HeadlessContentBrowserClient::GetBluetoothDelegate() {
-  if (!bluetooth_delegate_) {
-    bluetooth_delegate_ = std::make_unique<HeadlessBluetoothDelegate>();
-  }
-  return bluetooth_delegate_.get();
-}
-
 bool HeadlessContentBrowserClient::IsRendererProcessPriorityEnabled() {
   // Since there is no visible window in headless, the renderer process priority
   // policy, which is mostly based on visibility, is not needed.
   return false;
-}
-
-std::unique_ptr<content::DigitalIdentityProvider>
-HeadlessContentBrowserClient::CreateDigitalIdentityProvider() {
-  return std::make_unique<HeadlessDigitalIdentityProvider>();
 }
 
 }  // namespace headless

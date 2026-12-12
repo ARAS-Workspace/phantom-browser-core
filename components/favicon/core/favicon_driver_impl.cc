@@ -16,11 +16,7 @@
 namespace favicon {
 namespace {
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-const bool kEnableTouchIcon = true;
-#else
 const bool kEnableTouchIcon = false;
-#endif
 
 }  // namespace
 

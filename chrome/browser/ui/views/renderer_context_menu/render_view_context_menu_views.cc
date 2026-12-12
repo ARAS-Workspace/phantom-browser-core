@@ -14,13 +14,9 @@
 #include "base/task/current_thread.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 #include "chrome/common/chrome_switches.h"
-#include "chrome/common/pref_names.h"
-#include "components/lens/buildflags.h"
-#include "components/prefs/pref_service.h"
 #include "components/renderer_context_menu/views/toolkit_delegate_views.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -30,7 +26,6 @@
 #include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/window.h"
 #include "ui/base/accelerators/accelerator.h"
-#include "ui/base/accelerators/command.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/menu_source_type.mojom-forward.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -234,11 +229,6 @@ bool RenderViewContextMenuViews::GetAcceleratorForCommandId(
         return true;
       }
 
-#if BUILDFLAG(IS_CHROMEOS)
-      // Chromebooks typically do not have an F11 key, so do not show an
-      // accelerator here.
-      return false;
-#else
       // User-triggered fullscreen. Show the shortcut for toggling fullscreen
       // (i.e., F11).
       ui::AcceleratorProvider* accelerator_provider =
@@ -249,47 +239,16 @@ bool RenderViewContextMenuViews::GetAcceleratorForCommandId(
 
       return accelerator_provider->GetAcceleratorForCommandId(IDC_FULLSCREEN,
                                                               accel);
-#endif
     }
 
     case IDC_VIEW_SOURCE:
       *accel = ui::Accelerator(ui::VKEY_U, ui::EF_CONTROL_DOWN);
       return true;
 
-    case IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE: {
-      ui::AcceleratorProvider* accelerator_provider =
-          GetBrowserAcceleratorProvider();
-      if (!accelerator_provider) {
-        return false;
-      }
-      // Reading mode uses different command IDs for different ways of opening
-      // it, so adjust to use the command ID for the keyboard shortcut to grab
-      // the proper accelerator.
-      return accelerator_provider->GetAcceleratorForCommandId(
-          IDC_SHOW_READING_MODE_KEYBOARD, accel);
-    }
-
-    case IDC_CONTENT_CONTEXT_DICTATION: {
-      const std::string& pref_shortcut =
-          GetProfile()->GetPrefs()->GetString(prefs::kVoiceTypingHotkey);
-      if (pref_shortcut.empty()) {
-        return false;
-      }
-      *accel = ui::Command::StringToAccelerator(pref_shortcut);
-      return !accel->IsEmpty();
-    }
-
     case IDC_CONTENT_CONTEXT_EMOJI:
-#if BUILDFLAG(IS_WIN)
-      *accel = ui::Accelerator(ui::VKEY_OEM_PERIOD, ui::EF_COMMAND_DOWN);
-      return true;
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
       *accel = ui::Accelerator(ui::VKEY_SPACE,
                                ui::EF_COMMAND_DOWN | ui::EF_CONTROL_DOWN);
-      return true;
-#elif BUILDFLAG(IS_CHROMEOS)
-      *accel = ui::Accelerator(ui::VKEY_SPACE,
-                               ui::EF_SHIFT_DOWN | ui::EF_COMMAND_DOWN);
       return true;
 #else
       return false;

@@ -161,10 +161,6 @@ component("views_examples_lib") {
     "//ui/base/mojom:ui_base_types",
   ]
 
-  if (is_win) {
-    deps += [ "//third_party/wtl" ]
-  }
-
   if (use_aura) {
     deps += [ "//ui/aura" ]
   }
@@ -198,7 +194,7 @@ source_set("views_examples_proc") {
     "//ui/views:test_support",
   ]
 
-  if (is_win || is_mac || is_linux) {
+  if (is_mac || is_linux) {
     sources += [
       "examples_skia_gold_pixel_diff.cc",
       "examples_skia_gold_pixel_diff.h",
@@ -208,10 +204,6 @@ source_set("views_examples_proc") {
       "//ui/native_theme",
       "//ui/snapshot",
     ]
-  }
-
-  if (is_win) {
-    deps += [ "//build/win:default_exe_manifest" ]
   }
 
   if (is_mac) {
@@ -226,13 +218,6 @@ source_set("views_examples_proc") {
       "//ui/aura",
       "//ui/wm",
     ]
-  }
-  if (is_chromeos) {
-    sources += [
-      "examples_views_delegate_chromeos.cc",
-      "examples_views_delegate_chromeos.h",
-    ]
-    deps += [ "//ui/wm:test_support" ]
   }
 }
 
@@ -463,11 +448,6 @@ executable("views_examples_with_content") {
     "//ui/views_content_client",
   ]
 
-  if (is_win) {
-    configs += [ "//build/config/win:windowed" ]
-    configs -= [ "//build/config/win:console" ]
-  }
-
   if (is_mac) {
     deps += [ "//sandbox/mac:seatbelt" ]
   }
@@ -530,13 +510,6 @@ test("views_examples_unittests") {
     deps += [
       "//ui/aura",
       "//ui/wm",
-    ]
-  }
-
-  if (is_fuchsia) {
-    additional_manifest_fragments = [
-      "//build/config/fuchsia/test/fonts.shard.test-cml",
-      "//third_party/fuchsia-sdk/sdk/pkg/vulkan/client.shard.cml",
     ]
   }
 

@@ -29,8 +29,6 @@
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/page_action/page_action_icon_type.h"
 #include "chrome/common/url_constants.h"
@@ -270,21 +268,6 @@ void SaveCardBubbleControllerImpl::ShowConfirmationBubbleView(
   }
 }
 
-base::OnceClosure SaveCardBubbleControllerImpl::
-    GetShowConfirmationForCardSuccessfullySavedCallback() {
-  return base::BindOnce(
-      &SaveCardBubbleControllerImpl::ShowConfirmationBubbleView,
-      weak_ptr_factory_.GetWeakPtr(), /*card_saved=*/true,
-      /*is_for_save_and_fill=*/true,
-      /*on_confirmation_closed_callback=*/std::nullopt);
-}
-
-base::OnceClosure
-SaveCardBubbleControllerImpl::GetEndSaveCardPromptFlowCallback() {
-  return base::BindOnce(&SaveCardBubbleControllerImpl::EndSaveCardPromptFlow,
-                        weak_ptr_factory_.GetWeakPtr());
-}
-
 std::u16string SaveCardBubbleControllerImpl::GetWindowTitle() const {
   switch (current_bubble_type_) {
     case PaymentsBubbleType::kLocalSave:
@@ -452,10 +435,6 @@ void SaveCardBubbleControllerImpl::OnSaveButton(
   switch (current_bubble_type_) {
     case PaymentsBubbleType::kUploadSave: {
       CHECK(!upload_save_card_prompt_callback_.is_null());
-      if (auto* sentiment_service =
-              TrustSafetySentimentServiceFactory::GetForProfile(GetProfile())) {
-        sentiment_service->SavedCard();
-      }
       std::u16string name_provided_by_user;
       if (!user_provided_card_details.cardholder_name.empty()) {
         // Log whether the name was changed by the user or simply accepted
@@ -498,10 +477,6 @@ void SaveCardBubbleControllerImpl::OnSaveButton(
     }
     case PaymentsBubbleType::kUploadCvcSave: {
       CHECK(!upload_save_card_prompt_callback_.is_null());
-      if (auto* sentiment_service =
-              TrustSafetySentimentServiceFactory::GetForProfile(GetProfile())) {
-        sentiment_service->SavedCard();
-      }
       std::move(upload_save_card_prompt_callback_)
           .Run(payments::PaymentsAutofillClient::SaveCardOfferUserDecision::
                    kAccepted,
@@ -511,10 +486,6 @@ void SaveCardBubbleControllerImpl::OnSaveButton(
     case PaymentsBubbleType::kLocalSave:
     case PaymentsBubbleType::kLocalCvcSave:
       CHECK(!local_save_card_prompt_callback_.is_null());
-      if (auto* sentiment_service =
-              TrustSafetySentimentServiceFactory::GetForProfile(GetProfile())) {
-        sentiment_service->SavedCard();
-      }
       // Show an animated card saved confirmation message next time
       // UpdatePageActionIcon() is called.
       should_show_card_saved_label_animation_ = true;
@@ -807,7 +778,6 @@ SaveCardBubbleControllerImpl::GetPageActionIconType() {
   return PageActionIconType::kSaveCard;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 std::optional<actions::ActionId>
 SaveCardBubbleControllerImpl::GetActionIdForPageAction() {
   return kActionShowPaymentsBubbleOrPage;
@@ -817,7 +787,6 @@ std::optional<std::u16string>
 SaveCardBubbleControllerImpl::GetPageActionTooltipText() {
   return GetSavePaymentIconTooltipText();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 AutofillBubbleHandler*
 SaveCardBubbleControllerImpl::GetAutofillBubbleHandler() {
@@ -988,13 +957,6 @@ bool SaveCardBubbleControllerImpl::IsWebContentsActive() {
   // of screen bounds.
   return web_contents() &&
          web_contents()->GetVisibility() == content::Visibility::VISIBLE;
-}
-
-void SaveCardBubbleControllerImpl::EndSaveCardPromptFlow() {
-  HideBubble(/*initiated_by_bubble_manager=*/false);
-  current_bubble_type_ = PaymentsBubbleType::kInactive;
-  confirmation_ui_params_.reset();
-  UpdatePageActionIcon();
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(SaveCardBubbleControllerImpl);

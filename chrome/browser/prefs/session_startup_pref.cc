@@ -18,9 +18,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/url_formatter/url_fixer.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/startup/startup_tab.h"
-#endif
 
 namespace {
 
@@ -63,16 +61,12 @@ void SessionStartupPref::RegisterProfilePrefs(
 
 // static
 SessionStartupPref::Type SessionStartupPref::GetDefaultStartupType() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return SessionStartupPref::LAST;
-#else
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   if (features::kSetDefaultToContinueSession.Get()) {
     return SessionStartupPref::LAST;
   }
 #endif
   return SessionStartupPref::DEFAULT;
-#endif
 }
 
 // static
@@ -194,7 +188,6 @@ bool SessionStartupPref::ShouldOpenUrls() const {
   return type == URLS || type == LAST_AND_URLS;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 StartupTabs SessionStartupPref::ToStartupTabs() const {
   StartupTabs startup_tabs;
   for (const GURL& url : urls) {
@@ -205,4 +198,3 @@ StartupTabs SessionStartupPref::ToStartupTabs() const {
   }
   return startup_tabs;
 }
-#endif

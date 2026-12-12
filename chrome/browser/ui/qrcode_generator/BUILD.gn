@@ -4,7 +4,7 @@
 
 import("//build/config/ui.gni")
 
-assert(is_win || is_mac || is_linux || is_chromeos)
+assert(is_mac || is_linux)
 assert(toolkit_views)
 
 source_set("qrcode_generator") {
@@ -57,6 +57,5 @@ source_set("unit_tests") {
   deps = [
     ":qrcode_generator",
     "//base/test:test_support",
-    "//components/sharing_message",
   ]
 }

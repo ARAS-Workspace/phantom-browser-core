@@ -19,6 +19,7 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "google_apis/gaia/gaia_access_token_fetcher.h"
 #include "google_apis/gaia/gaia_constants.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "components/signin/public/base/session_binding_utils.h"
@@ -44,28 +45,10 @@ FakeProfileOAuth2TokenServiceDelegate::CreateAccessTokenFetcher(
           consumer, url_loader_factory, it->second);
 }
 
-#if BUILDFLAG(IS_IOS)
-void FakeProfileOAuth2TokenServiceDelegate::GetRefreshTokenFromDevice(
-    const CoreAccountId& account_id,
-    const OAuth2AccessTokenManager::ScopeSet& scopes,
-    signin::AccessTokenFetcher::TokenCallback callback) {
-  std::move(callback).Run(GoogleServiceAuthError::AuthErrorNone(),
-                          signin::AccessTokenInfo(GetRefreshToken(account_id),
-                                                  base::Time(), std::string()));
-}
-#endif
-
 bool FakeProfileOAuth2TokenServiceDelegate::RefreshTokenIsAvailable(
     const CoreAccountId& account_id) const {
   return !GetRefreshToken(account_id).empty();
 }
-
-#if BUILDFLAG(IS_IOS)
-bool FakeProfileOAuth2TokenServiceDelegate::RefreshTokenIsAvailableOnDevice(
-    const CoreAccountId& account_id) const {
-  return RefreshTokenIsAvailable(account_id);
-}
-#endif  //  BUILDFLAG(IS_IOS)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 bool FakeProfileOAuth2TokenServiceDelegate::GenerateBindingKeyRegistrationToken(
@@ -168,21 +151,6 @@ std::vector<CoreAccountId> FakeProfileOAuth2TokenServiceDelegate::GetAccounts()
   return account_ids;
 }
 
-#if BUILDFLAG(IS_IOS)
-std::vector<AccountInfo>
-FakeProfileOAuth2TokenServiceDelegate::GetAccountsOnDevice() const {
-  // TODO(crbug.com/368409110): Add the capability to set accounts-on-device
-  // separate from accounts-for-profile.
-  std::vector<AccountInfo> accounts;
-  for (const auto& account_id : account_ids_) {
-    accounts.emplace_back();
-    accounts.back().account_id = account_id;
-    accounts.back().gaia = GaiaId(account_id.ToString());
-  }
-  return accounts;
-}
-#endif  // BUILDFLAG(IS_IOS)
-
 void FakeProfileOAuth2TokenServiceDelegate::RevokeAllCredentialsInternal(
     signin_metrics::SourceForRefreshTokenOperation source) {
   std::vector<CoreAccountId> account_ids = GetAccounts();
@@ -251,9 +219,6 @@ void FakeProfileOAuth2TokenServiceDelegate::IssueRefreshTokenForUser(
 
     FireRefreshTokenAvailable(account_id);
   }
-#if BUILDFLAG(IS_IOS)
-  FireAccountsOnDeviceChanged();
-#endif  // BUILDFLAG(IS_IOS)
 }
 
 void FakeProfileOAuth2TokenServiceDelegate::RevokeCredentialsInternal(
@@ -284,10 +249,3 @@ FakeProfileOAuth2TokenServiceDelegate* FakeProfileOAuth2TokenServiceDelegate::
 bool FakeProfileOAuth2TokenServiceDelegate::FixAccountErrorIfPossible() {
   return fix_account_if_possible_ ? fix_account_if_possible_.Run() : false;
 }
-
-#if BUILDFLAG(IS_ANDROID)
-base::android::ScopedJavaLocalRef<jobject>
-FakeProfileOAuth2TokenServiceDelegate::GetJavaObject() {
-  return base::android::ScopedJavaLocalRef<jobject>();
-}
-#endif

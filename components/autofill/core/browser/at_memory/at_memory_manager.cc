@@ -425,9 +425,8 @@ void AtMemoryManager::OnPopupShown(
         .trigger_source = trigger_source,
         .update_callback = std::move(update_callback),
         .metrics_recorder = std::make_unique<AtMemoryMetricsRecorder>(
-            client_->GetMqlsUploadService(), client_->GetUkmRecorder(),
-            ukm_source_id, client_->GetLastCommittedPrimaryMainFrameURL(),
-            client_->GetPageTitle(), field_id, form_signature, field_signature),
+            client_->GetUkmRecorder(), ukm_source_id, field_id, form_signature,
+            field_signature),
     });
   }
 

@@ -14,15 +14,11 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/simple_test_clock.h"
 #include "build/build_config.h"
-#include "chrome/browser/captive_portal/captive_portal_service_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/extensions/api/settings_private/generated_prefs.h"
 #include "chrome/browser/interstitials/security_interstitial_page_test_utils.h"
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager_factory.h"
-#include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
 #include "chrome/browser/ssl/ask_before_http_dialog_controller.h"
 #include "chrome/browser/ssl/chrome_security_blocking_page_factory.h"
 #include "chrome/browser/ssl/chrome_security_state_util.h"
@@ -40,13 +36,9 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/captive_portal/content/captive_portal_service.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
-#include "components/embedder_support/pref_names.h"
 #include "components/omnibox/browser/omnibox_client.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/core/browser/db/fake_database_manager.h"
-#include "components/safe_browsing/core/common/threat_enums.h"
 #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/security_interstitials/core/features.h"
 #include "components/security_interstitials/core/https_only_mode_metrics.h"
@@ -196,9 +188,6 @@ enum class HttpsUpgradesTestType {
   // Enables HFM in balanced mode.
   kHttpsFirstBalancedMode,
 
-  // Enables HFM for Advanced Protection users.
-  kHttpsFirstModeAdvancedProtection,
-
   // Enables HFM pref, HFM with Site Engagement heuristic, HFM for typically
   // secure users, HFM in incognito, and balanced HFM feature flags.
   kAll,
@@ -229,11 +218,7 @@ struct ExpectedInterstitialReasons {
   size_t typically_secure_user = 0;
   // The number of times the interstitial was shown because of being in balanced
   // mode.
-  size_t balanced = 0;
-  // The number of times the interstitial was shown because of Advanced
-  // Protection.
-  size_t advanced_protection = 0;
-};
+  size_t balanced = 0;};
 
 // A very low site engagement score.
 constexpr int kLowSiteEngagementScore = 1;
@@ -334,17 +319,6 @@ class HttpsUpgradesBrowserTest
                 features::kHttpsFirstModeV2ForEngagedSites});
         break;
 
-      case HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection:
-        feature_list_.InitWithFeatures(
-            /*enabled_features=*/
-            {features::kHttpsFirstModeForAdvancedProtectionUsers,
-             features::kHttpsFirstBalancedModeAutoEnable,
-             security_interstitials::features::kHttpsFirstDialogUi},
-            /*disabled_features=*/{
-                features::kHttpsFirstModeV2ForTypicallySecureUsers,
-                features::kHttpsFirstModeV2ForEngagedSites});
-        break;
-
       // Enable HFM, HFM with Site Engagement heuristic, HFM for typically
       // secure users, and HFM in Incognito.
       case HttpsUpgradesTestType::kAll:
@@ -354,7 +328,6 @@ class HttpsUpgradesBrowserTest
             {
                 features::kHttpsFirstModeV2ForEngagedSites,
                 features::kHttpsFirstModeV2ForTypicallySecureUsers,
-                features::kHttpsFirstModeForAdvancedProtectionUsers,
                 features::kHttpsFirstModeIncognito,
                 features::kHttpsFirstBalancedMode,
                 features::kHttpsFirstBalancedModeAutoEnable,
@@ -385,7 +358,6 @@ class HttpsUpgradesBrowserTest
                 features::kHttpsFirstModeV2ForTypicallySecureUsers,
                 features::kHttpsFirstBalancedMode,
                 features::kHttpsFirstBalancedModeAutoEnable,
-                features::kHttpsFirstModeForAdvancedProtectionUsers,
                 security_interstitials::features::kHttpsFirstDialogUi});
         break;
     }
@@ -437,13 +409,6 @@ class HttpsUpgradesBrowserTest
         HttpsUpgradesTestType::kHttpsFirstModeIncognito) {
       UseIncognitoBrowser();
       SetPref(false);
-    }
-
-    if (https_upgrades_test_type() ==
-        HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-          browser()->GetProfile())
-          ->SetAdvancedProtectionStatusForTesting(true);
     }
 
     // Only enable the HTTPS-First Mode pref when the test config calls for it.
@@ -553,20 +518,14 @@ class HttpsUpgradesBrowserTest
 
   // Whether HFM strict mode is enabled.
   bool IsStrictInterstitialEnabledForTest() const {
-    return IsHttpsFirstModePrefEnabled() ||
-           safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-               browser()->GetProfile())
-               ->IsUnderAdvancedProtection();
+    return IsHttpsFirstModePrefEnabled();
   }
 
   // Whether HFM is enabled for many sites, and thus the tests should run steps
   // that assume the HTTP interstitial will trigger (i.e., for fallback HTTP
   // navigations when HTTPS-First Mode is enabled).
   bool IsHttpsFirstModeInterstitialEnabledAcrossSites() const {
-    return IsHttpsFirstModePrefEnabled() || InBalancedMode() || IsIncognito() ||
-           safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-               browser()->GetProfile())
-               ->IsUnderAdvancedProtection();
+    return IsHttpsFirstModePrefEnabled() || InBalancedMode() || IsIncognito();
   }
 
   // Whether HTTPS-First Mode with Site Engagement Heuristic is enabled. When
@@ -609,7 +568,7 @@ class HttpsUpgradesBrowserTest
     histograms()->ExpectTotalCount(
         kInterstitialReasonHistogram,
         expected_reasons.pref + expected_reasons.typically_secure_user +
-            expected_reasons.balanced + expected_reasons.advanced_protection);
+            expected_reasons.balanced);
     histograms()->ExpectBucketCount(kInterstitialReasonHistogram,
                                     static_cast<int>(InterstitialReason::kPref),
                                     expected_reasons.pref);
@@ -621,10 +580,6 @@ class HttpsUpgradesBrowserTest
         kInterstitialReasonHistogram,
         static_cast<int>(InterstitialReason::kTypicallySecureUserHeuristic),
         expected_reasons.typically_secure_user);
-    histograms()->ExpectBucketCount(
-        kInterstitialReasonHistogram,
-        static_cast<int>(InterstitialReason::kAdvancedProtection),
-        expected_reasons.advanced_protection);
   }
 
   // Verifies that an HFM interstitial is shown.
@@ -742,8 +697,6 @@ class HttpsUpgradesBrowserTest
     EXPECT_EQ(0u, entries.size());
   }
 
-  void EnableCaptivePortalDetection(Browser* browser);
-
  private:
   // TODO(https://crbug.com/423465927): Explore a better approach to make the
   // existing tests run with the prewarm feature enabled.
@@ -776,7 +729,6 @@ INSTANTIATE_TEST_SUITE_P(
         HttpsUpgradesTestType::kAllAutoHFM,
         HttpsUpgradesTestType::kHttpsFirstModeIncognito,
         HttpsUpgradesTestType::kHttpsFirstBalancedMode,
-        HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection,
         HttpsUpgradesTestType::kAll,
         HttpsUpgradesTestType::kHttpsFirstBalancedModeWithOldUi,
         HttpsUpgradesTestType::kNone),
@@ -796,8 +748,6 @@ INSTANTIATE_TEST_SUITE_P(
           return "HttpsFirstModeIncognito";
         case HttpsUpgradesTestType::kHttpsFirstBalancedMode:
           return "HttpsFirstBalancedMode";
-        case HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection:
-          return "HttpsFirstModeAdvancedProtection";
         case HttpsUpgradesTestType::kAll:
           return "AllFeatures";
         case HttpsUpgradesTestType::kHttpsFirstBalancedModeWithOldUi:
@@ -1423,13 +1373,6 @@ IN_PROC_BROWSER_TEST_P(
   if (IsIncognito()) {
     return;
   }
-  // Advanced Protection users have HFM enabled unconditionally, which does not
-  // exempt non-default ports. This test assumes the heuristic decides whether
-  // to upgrade, which is not the case when AP is active.
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
   // Disable the testing port configuration, as this test doesn't use the
   // EmbeddedTestServer.
   HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
@@ -1536,10 +1479,6 @@ IN_PROC_BROWSER_TEST_P(
   if (IsIncognito()) {
     return;
   }
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
 
   content::WebContents* contents =
       GetBrowser()->tab_strip_model()->GetActiveWebContents();
@@ -1584,11 +1523,6 @@ IN_PROC_BROWSER_TEST_P(
   } else if (InBalancedMode()) {
     ExpectInterstitial(contents);
     expected_reasons.balanced++;
-  } else if (safe_browsing::AdvancedProtectionStatusManagerFactory::
-                 GetForProfile(browser()->GetProfile())
-                     ->IsUnderAdvancedProtection()) {
-    ExpectInterstitial(contents);
-    expected_reasons.advanced_protection++;
   } else {
     EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(contents));
   }
@@ -1607,11 +1541,6 @@ IN_PROC_BROWSER_TEST_P(
   } else if (InBalancedMode()) {
     ExpectInterstitial(contents);
     expected_reasons.balanced++;
-  } else if (safe_browsing::AdvancedProtectionStatusManagerFactory::
-                 GetForProfile(browser()->GetProfile())
-                     ->IsUnderAdvancedProtection()) {
-    ExpectInterstitial(contents);
-    expected_reasons.advanced_protection++;
   } else {
     EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(contents));
   }
@@ -1638,10 +1567,6 @@ IN_PROC_BROWSER_TEST_P(
     MAYBE_UrlWithHttpScheme_BrokenSSL_ShouldInterstitial_TypicallySecureUser) {
   // HFM-for-Typically-Secure-Users is not enabled in Incognito.
   if (IsIncognito()) {
-    return;
-  }
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
     return;
   }
 
@@ -1698,10 +1623,6 @@ IN_PROC_BROWSER_TEST_P(
       expected_reasons.pref++;
     } else if (InBalancedMode()) {
       expected_reasons.balanced++;
-    } else if (safe_browsing::AdvancedProtectionStatusManagerFactory::
-                   GetForProfile(browser()->GetProfile())
-                       ->IsUnderAdvancedProtection()) {
-      expected_reasons.advanced_protection++;
     } else {
       NOTREACHED();
     }
@@ -1730,10 +1651,6 @@ IN_PROC_BROWSER_TEST_P(
       expected_reasons.pref++;
     } else if (InBalancedMode()) {
       expected_reasons.balanced++;
-    } else if (safe_browsing::AdvancedProtectionStatusManagerFactory::
-                   GetForProfile(browser()->GetProfile())
-                       ->IsUnderAdvancedProtection()) {
-      expected_reasons.advanced_protection++;
     } else {
       NOTREACHED();
     }
@@ -1776,10 +1693,6 @@ IN_PROC_BROWSER_TEST_P(
     TypicallySecure_NonUniqueHostname_ShouldNotShowInterstitial) {
   // HFM-for-Typically-Secure-Users is not enabled in Incognito.
   if (IsIncognito()) {
-    return;
-  }
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
     return;
   }
   // Disable the testing port configuration, as this test doesn't use the
@@ -1832,10 +1745,6 @@ IN_PROC_BROWSER_TEST_P(
   HttpsUpgradesInterceptor::SetHttpPortForTesting(0);
   auto url_loader_interceptor = MakeInterceptorForSiteEngagementHeuristic();
 
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
   SatisfyTypicallySecureHeuristicRequirements();
 
   // Before running the heuristic checks, also navigate to a non-unique
@@ -2706,55 +2615,6 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   }
 }
 
-// Tests that clicking the "Learn More" link in the HTTPS-First Mode
-// interstitial opens a new tab for the help center article.
-IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest, InterstitialLearnMoreLink) {
-  // This test is only relevant to HTTPS-First Mode.
-  if (!IsHttpsFirstModeInterstitialEnabledAcrossSites()) {
-    return;
-  }
-
-  GURL http_url = http_server()->GetURL("foo.com", "/close-socket");
-  GURL https_url = https_server()->GetURL("foo.com", "/close-socket");
-
-  auto* contents = GetBrowser()->tab_strip_model()->GetActiveWebContents();
-  NavigateAndWaitForFallback(contents, http_url);
-  EXPECT_EQ(http_url, contents->GetLastCommittedURL());
-
-  EXPECT_TRUE(IsShowingHttpsFirstModeInterstitial(contents));
-
-  // Simulate clicking the learn more link.
-  auto* tab_interface = tabs::TabInterface::MaybeGetFromContents(contents);
-  auto* controller = tab_interface
-                         ? AskBeforeHttpDialogController::From(tab_interface)
-                         : nullptr;
-  if (controller && controller->HasOpenDialog()) {
-    controller->ClickLearnMoreForTesting();
-  } else {
-    ASSERT_TRUE(content::ExecJs(
-        contents, "window.certificateErrorPageController.openHelpCenter();"));
-  }
-
-  // New tab should include the p-link "first_mode".
-  EXPECT_EQ(GetBrowser()
-                ->tab_strip_model()
-                ->GetActiveWebContents()
-                ->GetVisibleURL()
-                .GetQuery(),
-            "p=first_mode");
-
-  // Verify that the interstitial metrics were correctly recorded.
-  histograms()->ExpectBucketCount(
-      "interstitial.https_first_mode.decision",
-      security_interstitials::MetricsHelper::Decision::SHOW, 1);
-  histograms()->ExpectBucketCount(
-      "interstitial.https_first_mode.interaction",
-      security_interstitials::MetricsHelper::Interaction::TOTAL_VISITS, 1);
-  histograms()->ExpectBucketCount(
-      "interstitial.https_first_mode.interaction",
-      security_interstitials::MetricsHelper::Interaction::SHOW_LEARN_MORE, 1);
-}
-
 // Tests that if the user bypasses the HTTPS-First Mode interstitial, and then
 // later the server fixes their HTTPS support and the user successfully connects
 // over HTTPS, the allowlist entry is cleared (so HFM will kick in again for
@@ -3300,14 +3160,8 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 
 // Test that HTTPS Upgrades are skipped if the "Insecure content" site setting
 // is set to "allow".
-// MIXED_SCRIPT isn't enabled as a content setting on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_InsecureContentSettingDisablesUpgrades \
-  DISABLED_InsecureContentSettingDisablesUpgrades
-#else
 #define MAYBE_InsecureContentSettingDisablesUpgrades \
   InsecureContentSettingDisablesUpgrades
-#endif
 IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
                        MAYBE_InsecureContentSettingDisablesUpgrades) {
   content::WebContents* contents =
@@ -3367,17 +3221,11 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
 
 // Test that HTTPS Upgrades are skipped if the "Insecure content" site setting
 // is set to "allow".
-// MIXED_SCRIPT isn't enabled as a content setting on Android.
 // This test is identical to InsecureContentSettingDisablesUpgrades except it
 // sets a high site engagement score for the https URL and checks an additional
 // histogram.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_InsecureContentSettingDisablesHFMForEngagedSites \
-  DISABLED_InsecureContentSettingDisablesHFMForEngagedSites
-#else
 #define MAYBE_InsecureContentSettingDisablesHFMForEngagedSites \
   InsecureContentSettingDisablesHFMForEngagedSites
-#endif
 IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
                        MAYBE_InsecureContentSettingDisablesHFMForEngagedSites) {
   content::WebContents* contents =
@@ -3497,12 +3345,6 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
     return;
   }
 
-  // Advanced Protection users have HFM enabled regardless of the pref.
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeAdvancedProtection) {
-    return;
-  }
-
   auto http_url = http_server()->GetURL("bad-https.com", "/simple.html");
   auto* contents = GetBrowser()->tab_strip_model()->GetActiveWebContents();
 
@@ -3582,8 +3424,7 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   omnibox_client->OnAutocompleteAccept(
       http_url, nullptr, WindowOpenDisposition::CURRENT_TAB,
       ui::PAGE_TRANSITION_TYPED, AutocompleteMatchType::URL_WHAT_YOU_TYPED,
-      base::TimeTicks(), false, true, std::u16string(), AutocompleteMatch(),
-      AutocompleteMatch());
+      base::TimeTicks(), false, true, std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   if (IsStrictInterstitialEnabledForTest()) {
@@ -3615,8 +3456,7 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   omnibox_client->OnAutocompleteAccept(
       http_url, nullptr, WindowOpenDisposition::CURRENT_TAB,
       ui::PAGE_TRANSITION_TYPED, AutocompleteMatchType::NAVSUGGEST,
-      base::TimeTicks(), false, false, std::u16string(), AutocompleteMatch(),
-      AutocompleteMatch());
+      base::TimeTicks(), false, false, std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   EXPECT_EQ(https_url, contents->GetLastCommittedURL());
@@ -3650,8 +3490,7 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   omnibox_client->OnAutocompleteAccept(
       http_url, nullptr, WindowOpenDisposition::CURRENT_TAB,
       ui::PAGE_TRANSITION_TYPED, AutocompleteMatchType::URL_WHAT_YOU_TYPED,
-      base::TimeTicks(), false, true, std::u16string(), AutocompleteMatch(),
-      AutocompleteMatch());
+      base::TimeTicks(), false, true, std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // URL should not have been upgraded, and site should now be in the allowlist.
@@ -3697,8 +3536,7 @@ IN_PROC_BROWSER_TEST_P(HttpsUpgradesBrowserTest,
   omnibox_client->OnAutocompleteAccept(
       initial_url, nullptr, WindowOpenDisposition::CURRENT_TAB,
       ui::PAGE_TRANSITION_TYPED, AutocompleteMatchType::URL_WHAT_YOU_TYPED,
-      base::TimeTicks(), false, true, std::u16string(), AutocompleteMatch(),
-      AutocompleteMatch());
+      base::TimeTicks(), false, true, std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // None of the hops should have been upgraded.
@@ -3840,7 +3678,7 @@ IN_PROC_BROWSER_TEST_F(
       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
                                 ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
       AutocompleteMatchType::URL_WHAT_YOU_TYPED, base::TimeTicks(), true, false,
-      std::u16string(), AutocompleteMatch(), AutocompleteMatch());
+      std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // The navigation should have been upgraded to HTTPS, and failed there.
@@ -3890,7 +3728,7 @@ IN_PROC_BROWSER_TEST_F(
       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
                                 ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
       AutocompleteMatchType::URL_WHAT_YOU_TYPED, base::TimeTicks(), true, false,
-      std::u16string(), AutocompleteMatch(), AutocompleteMatch());
+      std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // The navigation should have been upgraded to HTTPS, failed (cert error), and
@@ -3942,7 +3780,7 @@ IN_PROC_BROWSER_TEST_F(
       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
                                 ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
       AutocompleteMatchType::URL_WHAT_YOU_TYPED, base::TimeTicks(), true, false,
-      std::u16string(), AutocompleteMatch(), AutocompleteMatch());
+      std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // The navigation should have been upgraded to HTTPS, and succeeded.
@@ -4003,7 +3841,7 @@ IN_PROC_BROWSER_TEST_F(
       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
                                 ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
       AutocompleteMatchType::URL_WHAT_YOU_TYPED, base::TimeTicks(), true, false,
-      std::u16string(), AutocompleteMatch(), AutocompleteMatch());
+      std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // The navigation should have been upgraded to HTTPS, failed, and fell back to
@@ -4056,7 +3894,7 @@ IN_PROC_BROWSER_TEST_F(
       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
                                 ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
       AutocompleteMatchType::URL_WHAT_YOU_TYPED, base::TimeTicks(), true, false,
-      std::u16string(), AutocompleteMatch(), AutocompleteMatch());
+      std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // The navigation should have been upgraded to HTTPS, failed (timeout), and
@@ -4137,7 +3975,7 @@ IN_PROC_BROWSER_TEST_F(
       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
                                 ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
       AutocompleteMatchType::URL_WHAT_YOU_TYPED, base::TimeTicks(), true, false,
-      std::u16string(), AutocompleteMatch(), AutocompleteMatch());
+      std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // The navigation should have been upgraded to HTTPS, and failed there.
@@ -4182,7 +4020,7 @@ IN_PROC_BROWSER_TEST_F(
       ui::PageTransitionFromInt(ui::PAGE_TRANSITION_TYPED |
                                 ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
       AutocompleteMatchType::URL_WHAT_YOU_TYPED, base::TimeTicks(), true, false,
-      std::u16string(), AutocompleteMatch(), AutocompleteMatch());
+      std::u16string(), AutocompleteMatch());
   nav_observer.Wait();
 
   // The navigation should have been upgraded to HTTPS, failed (cert error), and
@@ -4213,197 +4051,6 @@ IN_PROC_BROWSER_TEST_F(
                                   Event::kTypedSchemelessUpgradeSucceeded, 0);
   histograms()->ExpectBucketCount(kEventHistogram,
                                   Event::kTypedSchemelessUpgradeTimedOut, 0);
-}
-
-// Url used to detect the presence of a captive portal.
-constexpr char kCaptivePortalPingUrl[] = "http://captive-portal-ping-url.com/";
-// HTTPS version of the same URL.
-constexpr char kCaptivePortalPingUrlHttps[] =
-    "https://captive-portal-ping-url.com/";
-
-// Returns a URL loader interceptor that responds to HTTPS URLs with a cert
-// error and to HTTP URLs with a good response.
-std::unique_ptr<content::URLLoaderInterceptor> MakeCaptivePortalInterceptor(
-    bool login_page_has_valid_https) {
-  return std::make_unique<content::URLLoaderInterceptor>(
-      base::BindLambdaForTesting(
-          [login_page_has_valid_https](
-              content::URLLoaderInterceptor::RequestParams* params) {
-            if (params->url_request.url == GURL(kCaptivePortalPingUrl) ||
-                (login_page_has_valid_https &&
-                 params->url_request.url == GURL(kCaptivePortalPingUrlHttps))) {
-              // Return a non-204 response for the captive portal ping URL
-              // so that the portal is detected.
-              content::URLLoaderInterceptor::WriteResponse(
-                  "HTTP/1.1 200 OK\nContent-type: text/html\n\n",
-                  "<html>Non-204 response to trigger captive portal "
-                  "detection</html>",
-                  params->client.get());
-              return true;
-            }
-
-            if (params->url_request.url.SchemeIs("https")) {
-              // Fail with an SSL error so that a fallback is triggered.
-              network::URLLoaderCompletionStatus status;
-              status.error_code = net::ERR_CERT_COMMON_NAME_INVALID;
-              status.ssl_info = net::SSLInfo();
-              status.ssl_info->cert_status =
-                  net::CERT_STATUS_COMMON_NAME_INVALID;
-              // The cert doesn't matter.
-              status.ssl_info->cert = net::ImportCertFromFile(
-                  net::GetTestCertsDirectory(), "ok_cert.pem");
-              status.ssl_info->unverified_cert = status.ssl_info->cert;
-              params->client->OnComplete(status);
-              return true;
-            }
-            content::URLLoaderInterceptor::WriteResponse(
-                "HTTP/1.1 200 OK\nContent-type: text/html\n\n",
-                "<html>Done</html>", params->client.get());
-            return true;
-          }));
-}
-
-void HttpsUpgradesBrowserTest::EnableCaptivePortalDetection(Browser* browser) {
-  captive_portal::CaptivePortalService* captive_portal_service =
-      CaptivePortalServiceFactory::GetForProfile(browser->GetProfile());
-  captive_portal_service->set_test_url(GURL(kCaptivePortalPingUrl));
-
-  captive_portal::CaptivePortalService::set_state_for_testing(
-      captive_portal::CaptivePortalService::NOT_TESTING);
-  browser->GetProfile()->GetPrefs()->SetBoolean(
-      embedder_support::kAlternateErrorPagesEnabled, true);
-}
-
-// Checks that an automatically opened captive portal login page is not upgraded
-// to HTTPS unless the interstitial is enabled. The captive portal's login
-// page supports https.
-IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
-    CaptivePortal_LoginPageWithValidSSL_ShouldNotUpgradeUnlessInterstitialEnabled) {
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeIncognito) {
-    return;
-  }
-  auto interceptor =
-      MakeCaptivePortalInterceptor(/*login_page_has_valid_https=*/true);
-
-  // Disable the testing port configuration, as this test doesn't use the
-  // EmbeddedTestServer.
-  HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
-  HttpsUpgradesInterceptor::SetHttpPortForTesting(0);
-  EnableCaptivePortalDetection(browser());
-
-  auto* tab_strip = GetBrowser()->tab_strip_model();
-  auto* contents = tab_strip->GetActiveWebContents();
-  size_t tab_count = tab_strip->count();
-
-  // Go to an HTTPS URL. The navigation will fail and trigger a captive portal
-  // detection.
-  ui_test_utils::TabAddedWaiter waiter(browser());
-  NavigateAndWaitForFallback(contents,
-                             GURL("https://ssl-error-for-captive-portal.com/"));
-  waiter.Wait();
-
-  // Captive portal login page should not be upgraded.
-  content::WebContents* login_page = tab_strip->GetWebContentsAt(tab_count);
-  content::WaitForLoadStop(login_page);
-  EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(login_page));
-
-  if (IsStrictInterstitialEnabledForTest()) {
-    // If the interstitial is enabled, captive portal login page should also be
-    // upgraded to HTTPS.
-    EXPECT_EQ(GURL(kCaptivePortalPingUrlHttps),
-              login_page->GetLastCommittedURL());
-
-    // Should only attempt an upgrade for the original page.
-    histograms()->ExpectTotalCount(kNavigationRequestSecurityLevelHistogram, 3);
-    // The original page serves bad HTTPS, but any HTTPS URL is counted as
-    // secure in this histogram. Captive portal login page is valid HTTPS, so
-    // it's also counted here.
-    histograms()->ExpectBucketCount(kNavigationRequestSecurityLevelHistogram,
-                                    NavigationRequestSecurityLevel::kSecure, 2);
-    histograms()->ExpectBucketCount(kNavigationRequestSecurityLevelHistogram,
-                                    NavigationRequestSecurityLevel::kUpgraded,
-                                    1);
-  } else {
-    // Captive portal login page should not be upgraded to HTTPS.
-    EXPECT_EQ(GURL(kCaptivePortalPingUrl), login_page->GetLastCommittedURL());
-
-    // Should only attempt an upgrade for the original page.
-    histograms()->ExpectTotalCount(kNavigationRequestSecurityLevelHistogram, 2);
-    // The original page serves bad HTTPS, but any HTTPS URL is counted as
-    // secure in this histogram:
-    histograms()->ExpectBucketCount(kNavigationRequestSecurityLevelHistogram,
-                                    NavigationRequestSecurityLevel::kSecure, 1);
-    histograms()->ExpectBucketCount(
-        kNavigationRequestSecurityLevelHistogram,
-        NavigationRequestSecurityLevel::kCaptivePortalLogin, 1);
-  }
-}
-
-// Same as
-// CaptivePortal_LoginPageWithValidSSL_ShouldNotUpgradeUnlessInterstitialEnabled
-// but the captive portal's login page serves bad SSL.
-IN_PROC_BROWSER_TEST_P(
-    HttpsUpgradesBrowserTest,
-    CaptivePortal_LoginPageWithoutValidSSL_ShouldNotUpgradeUnlessInterstitialEnabled) {
-  if (https_upgrades_test_type() ==
-      HttpsUpgradesTestType::kHttpsFirstModeIncognito) {
-    return;
-  }
-  auto interceptor =
-      MakeCaptivePortalInterceptor(/*login_page_has_valid_https=*/true);
-
-  // Disable the testing port configuration, as this test doesn't use the
-  // EmbeddedTestServer.
-  HttpsUpgradesInterceptor::SetHttpsPortForTesting(0);
-  HttpsUpgradesInterceptor::SetHttpPortForTesting(0);
-  EnableCaptivePortalDetection(browser());
-
-  auto* tab_strip = GetBrowser()->tab_strip_model();
-  auto* contents = tab_strip->GetActiveWebContents();
-  size_t tab_count = tab_strip->count();
-
-  // Go to an HTTPS URL. The navigation will fail and trigger a captive portal
-  // detection.
-  ui_test_utils::TabAddedWaiter waiter(browser());
-  NavigateAndWaitForFallback(contents,
-                             GURL("https://ssl-error-for-captive-portal.com/"));
-  waiter.Wait();
-
-  content::WebContents* login_page = tab_strip->GetWebContentsAt(tab_count);
-  content::WaitForLoadStop(login_page);
-
-  EXPECT_FALSE(IsShowingHttpsFirstModeInterstitial(login_page));
-
-  if (IsStrictInterstitialEnabledForTest()) {
-    // If the interstitial is enabled, captive portal login page should also be
-    // upgraded to HTTPS.
-    EXPECT_EQ(GURL(kCaptivePortalPingUrlHttps),
-              login_page->GetLastCommittedURL());
-
-    // Should only attempt an upgrade for the original page.
-    histograms()->ExpectTotalCount(kNavigationRequestSecurityLevelHistogram, 3);
-    // The original page serves bad HTTPS, but any HTTPS URL is counted as
-    // secure in this histogram. Captive portal login page is valid HTTPS, so
-    // it's also counted here.
-    histograms()->ExpectBucketCount(kNavigationRequestSecurityLevelHistogram,
-                                    NavigationRequestSecurityLevel::kSecure, 2);
-    histograms()->ExpectBucketCount(kNavigationRequestSecurityLevelHistogram,
-                                    NavigationRequestSecurityLevel::kUpgraded,
-                                    1);
-  } else {
-    // Captive portal login page should not be upgraded to HTTPS.
-    EXPECT_EQ(GURL(kCaptivePortalPingUrl), login_page->GetLastCommittedURL());
-
-    // The original page serves bad HTTPS, but any HTTPS URL is counted as
-    // secure in this histogram:
-    histograms()->ExpectBucketCount(kNavigationRequestSecurityLevelHistogram,
-                                    NavigationRequestSecurityLevel::kSecure, 1);
-    histograms()->ExpectBucketCount(
-        kNavigationRequestSecurityLevelHistogram,
-        NavigationRequestSecurityLevel::kCaptivePortalLogin, 1);
-  }
 }
 
 // Tests that UKM fallback reasons are correctly recorded as kCertError when
@@ -4844,57 +4491,6 @@ IN_PROC_BROWSER_TEST_F(HttpsUpgradesSecureOriginAllowlistBrowserTest,
   EXPECT_TRUE(IsShowingHttpsFirstModeInterstitial(contents));
 }
 
-// A separate test fixture for Advanced Protection to ensure that HFM triggers
-// properly, even if balanced mode is enabled by default.
-class HttpsUpgradesAdvancedProtectionBrowserTest : public InProcessBrowserTest {
- public:
-  HttpsUpgradesAdvancedProtectionBrowserTest() {
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::
-                                  kHttpsFirstModeForAdvancedProtectionUsers,
-                              features::kHttpsFirstBalancedModeAutoEnable},
-        /*disabled_features=*/{
-            security_interstitials::features::kHttpsFirstDialogUi});
-  }
-  ~HttpsUpgradesAdvancedProtectionBrowserTest() override = default;
-
-  void SetUp() override {
-    ChromeSecurityBlockingPageFactory::SetEnterpriseManagedForTesting(false);
-    InProcessBrowserTest::SetUp();
-  }
-
-  void SetUpOnMainThread() override {
-    // Enable Advanced Protection for the profile via the testing API
-    safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-        browser()->GetProfile())
-        ->SetAdvancedProtectionStatusForTesting(true);
-
-    host_resolver()->AddRule("*", "127.0.0.1");
-    http_server_.AddDefaultHandlers(GetChromeTestDataDir());
-    ASSERT_TRUE(http_server_.Start());
-  }
-
-  net::EmbeddedTestServer* http_server() { return &http_server_; }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-  net::EmbeddedTestServer http_server_{net::EmbeddedTestServer::TYPE_HTTP};
-};
-
-// Verifies that Advanced Protection users get HFM warnings for non-default
-// ports and it does not get incorrectly bypassed by the Balanced Mode
-// exclusion. Regression test for crbug.com/501741117.
-IN_PROC_BROWSER_TEST_F(HttpsUpgradesAdvancedProtectionBrowserTest,
-                       UrlWithNonDefaultPort_ShouldUpgradeAndShowInterstitial) {
-  GURL http_url = http_server()->GetURL("foo.com", "/simple.html");
-  EXPECT_NE(http_url.IntPort(), 80);  // Ensure it's not the default port
-
-  auto* contents = browser()->tab_strip_model()->GetActiveWebContents();
-
-  EXPECT_FALSE(NavigateToURLWithLinkTransition(contents, http_url));
-  EXPECT_TRUE(IsShowingHttpsFirstModeInterstitial(contents));
-}
-
 // Test fixture for testing Ask-Before-HTTP fallback delay via FeatureParams.
 // Initializes ScopedFeatureList in the constructor before browser startup.
 class HttpsUpgradesAskBeforeHttpDelayTest : public InProcessBrowserTest {
@@ -5069,105 +4665,3 @@ IN_PROC_BROWSER_TEST_F(HttpsUpgradesSilentFallbackDelayTest,
 }
 
 // Fixture for testing interactions between HTTPS-Upgrades and Safe Browsing.
-class HttpsUpgradesSafeBrowsingTest : public InProcessBrowserTest {
- public:
-  HttpsUpgradesSafeBrowsingTest() {
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/{features::kHttpsUpgrades,
-                              security_interstitials::features::
-                                  kHttpsFirstDialogUi},
-        /*disabled_features=*/{});
-  }
-
-  void CreatedBrowserMainParts(
-      content::BrowserMainParts* browser_main_parts) override {
-    InProcessBrowserTest::CreatedBrowserMainParts(browser_main_parts);
-    sb_factory_ =
-        std::make_unique<safe_browsing::TestSafeBrowsingServiceFactory>();
-    fake_db_manager_ =
-        base::MakeRefCounted<safe_browsing::FakeSafeBrowsingDatabaseManager>(
-            content::GetUIThreadTaskRunner({}));
-    sb_factory_->SetTestDatabaseManager(fake_db_manager_.get());
-    sb_factory_->SetTestUIManager(
-        new safe_browsing::TestSafeBrowsingUIManager());
-    safe_browsing::SafeBrowsingService::RegisterFactory(sb_factory_.get());
-  }
-
-  void TearDown() override {
-    InProcessBrowserTest::TearDown();
-    safe_browsing::SafeBrowsingService::RegisterFactory(nullptr);
-  }
-
-  void SetUpOnMainThread() override {
-    mock_cert_verifier_.mock_cert_verifier()->set_default_result(net::OK);
-    host_resolver()->AddRule("*", "127.0.0.1");
-
-    http_server_.AddDefaultHandlers(GetChromeTestDataDir());
-    https_server_.AddDefaultHandlers(GetChromeTestDataDir());
-    ASSERT_TRUE(http_server_.Start());
-    ASSERT_TRUE(https_server_.Start());
-
-    HttpsUpgradesInterceptor::SetHttpsPortForTesting(https_server_.port());
-    HttpsUpgradesInterceptor::SetHttpPortForTesting(http_server_.port());
-
-    // Enable the HFM pref.
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        prefs::kHttpsOnlyModeEnabled, true);
-  }
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    mock_cert_verifier_.SetUpCommandLine(command_line);
-  }
-
-  void SetUpInProcessBrowserTestFixture() override {
-    mock_cert_verifier_.SetUpInProcessBrowserTestFixture();
-  }
-
-  void TearDownInProcessBrowserTestFixture() override {
-    mock_cert_verifier_.TearDownInProcessBrowserTestFixture();
-  }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-  std::unique_ptr<safe_browsing::TestSafeBrowsingServiceFactory> sb_factory_;
-  scoped_refptr<safe_browsing::FakeSafeBrowsingDatabaseManager>
-      fake_db_manager_;
-  net::EmbeddedTestServer http_server_{net::EmbeddedTestServer::TYPE_HTTP};
-  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-  content::ContentMockCertVerifier mock_cert_verifier_;
-};
-
-// Tests that if a navigation gets upgraded and the resulting URL is blocked by
-// Safe Browsing, we don't trigger fallback to HTTP and instead show the Safe
-// Browsing interstitial. Regression test for crbug.com/443741921.
-IN_PROC_BROWSER_TEST_F(HttpsUpgradesSafeBrowsingTest,
-                       SafeBrowsingBlock_ShouldNotTriggerHFM) {
-  GURL http_url = http_server_.GetURL("malicious.com", "/simple.html");
-  GURL https_url = https_server_.GetURL("malicious.com", "/simple.html");
-
-  // Mark the HTTPS URL as dangerous (malware).
-  fake_db_manager_->AddDangerousUrl(
-      https_url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
-
-  auto* contents = browser()->tab_strip_model()->GetActiveWebContents();
-  content::TestNavigationObserver nav_observer(contents, 1);
-
-  // Navigate to the HTTP URL.
-  EXPECT_FALSE(content::NavigateToURL(contents, http_url));
-  nav_observer.Wait();
-
-  // The navigation should have failed because of the SB block.
-  EXPECT_FALSE(nav_observer.last_navigation_succeeded());
-
-  // We should be showing an interstitial (the Safe Browsing one).
-  EXPECT_TRUE(chrome_browser_interstitials::IsShowingInterstitial(contents));
-
-  // Verify that we are NOT showing the HTTPS-First Mode interstitial.
-  EXPECT_FALSE(
-      chrome_browser_interstitials::IsShowingHttpsFirstModeInterstitial(
-          contents));
-
-  // Verify that the browser stayed on the HTTPS URL and did not fallback to
-  // HTTP.
-  EXPECT_EQ(https_url, contents->GetVisibleURL());
-}

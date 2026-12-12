@@ -112,8 +112,6 @@ bool operator==(const OriginData& lhs, const OriginData& rhs);
 bool operator==(const OriginStat& lhs, const OriginStat& rhs);
 bool operator==(const PreconnectPrediction& lhs,
                 const PreconnectPrediction& rhs);
-bool operator==(const OptimizationGuidePrediction& lhs,
-                const OptimizationGuidePrediction& rhs);
 
 }  // namespace predictors
 

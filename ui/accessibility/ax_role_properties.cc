@@ -12,11 +12,7 @@ namespace ui {
 
 namespace {
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-constexpr bool kExposeLayoutTableAsDataTable = true;
-#else
 constexpr bool kExposeLayoutTableAsDataTable = false;
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace
 

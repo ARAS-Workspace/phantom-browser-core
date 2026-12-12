@@ -8,9 +8,7 @@
 #include <optional>
 
 #include "mojo/public/cpp/bindings/type_converter.h"
-#include "third_party/blink/public/mojom/credentialmanagement/credential_manager.mojom-blink.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom-blink-forward.h"
-#include "third_party/blink/public/mojom/webid/digital_identity_request.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_all_accepted_credentials_options.h"
@@ -27,9 +25,7 @@ class AuthenticationExtensionsClientOutputs;
 class AuthenticationExtensionsCmtgKeyOutputs;
 class AuthenticationExtensionsPRFInputs;
 class AuthenticationExtensionsPRFValues;
-class AuthenticationExtensionsPaymentOutputs;
 class AuthenticatorSelectionCriteria;
-class Credential;
 class CurrentUserDetailsOptions;
 class IdentityCredentialDisconnectOptions;
 class IdentityProviderAccount;
@@ -53,21 +49,6 @@ class V8UnionArrayBufferOrArrayBufferView;
 
 namespace mojo {
 
-// blink::mojom::blink::CredentialManager --------------------------
-
-template <>
-struct TypeConverter<blink::mojom::blink::CredentialInfoPtr,
-                     blink::Credential*> {
-  static blink::mojom::blink::CredentialInfoPtr Convert(blink::Credential*);
-};
-
-template <>
-struct TypeConverter<blink::Credential*,
-                     blink::mojom::blink::CredentialInfoPtr> {
-  static blink::Credential* Convert(
-      const blink::mojom::blink::CredentialInfoPtr&);
-};
-
 // "Reverse" converters. These convert from from Mojo structures to
 // IDL-generated structures.
 
@@ -77,14 +58,6 @@ struct MODULES_EXPORT TypeConverter<
     blink::mojom::blink::AuthenticationExtensionsClientOutputsPtr> {
   static blink::AuthenticationExtensionsClientOutputs* Convert(
       const blink::mojom::blink::AuthenticationExtensionsClientOutputsPtr&);
-};
-
-template <>
-struct TypeConverter<
-    blink::AuthenticationExtensionsPaymentOutputs*,
-    blink::mojom::blink::AuthenticationExtensionsPaymentResponsePtr> {
-  static blink::AuthenticationExtensionsPaymentOutputs* Convert(
-      const blink::mojom::blink::AuthenticationExtensionsPaymentResponsePtr&);
 };
 
 template <>

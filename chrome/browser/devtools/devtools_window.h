@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/callback_list.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -24,10 +25,8 @@
 #include "content/public/browser/web_contents_delegate.h"
 #include "content/public/browser/web_contents_observer.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_collection_observer.h"  // nogncheck crbug.com/40147906
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"  // nogncheck crbug.com/40147906
-#endif
 
 class BrowserWindowInterface;
 class BrowserWindow;
@@ -95,9 +94,7 @@ enum class DevToolsClosedByAction {
 class DevToolsWindow : public DevToolsUIBindings::Delegate,
                        public content::WebContentsDelegate,
                        public content::WebContentsObserver,
-#if !BUILDFLAG(IS_ANDROID)
                        public BrowserCollectionObserver,
-#endif
                        public infobars::InfoBarManager::Observer,
                        public policy::PolicyService::Observer {
  public:
@@ -167,11 +164,6 @@ class DevToolsWindow : public DevToolsUIBindings::Delegate,
       const content::DevToolsManagerDelegate::DevToolsOptions&
           devtools_options =
               content::DevToolsManagerDelegate::DevToolsOptions());
-  // Similar to previous one, but forces the bundled frontend to be used.
-  static void OpenDevToolsWindowWithBundledFrontend(
-      scoped_refptr<content::DevToolsAgentHost> host,
-      Profile* profile,
-      DevToolsOpenedByAction opened_by);
 
   // Perform specified action for current WebContents inside a |browser|.
   // This may close currently open DevTools window.
@@ -325,7 +317,6 @@ class DevToolsWindow : public DevToolsUIBindings::Delegate,
  private:
   friend class DevToolsWindowTesting;
   friend class DevToolsWindowCreationObserver;
-  friend class HatsNextWebDialogBrowserTest;
 
   using CreationCallback = base::RepeatingCallback<void(DevToolsWindow*)>;
   static void AddCreationCallbackForTest(const CreationCallback& callback);
@@ -383,19 +374,8 @@ class DevToolsWindow : public DevToolsUIBindings::Delegate,
   // External frontend is always undocked.
   static void OpenExternalFrontend(
       Profile* profile,
-      const std::string& frontend_uri,
       const scoped_refptr<content::DevToolsAgentHost>& agent_host,
-      bool use_bundled_frontend,
       DevToolsOpenedByAction opened_by);
-
-  static void OpenDevToolsWindow(
-      scoped_refptr<content::DevToolsAgentHost> host,
-      Profile* profile,
-      bool use_bundled_frontend,
-      DevToolsOpenedByAction opened_by,
-      const content::DevToolsManagerDelegate::DevToolsOptions&
-          devtools_options =
-              content::DevToolsManagerDelegate::DevToolsOptions());
 
   static DevToolsWindow* Create(Profile* profile,
                                 content::WebContents* inspected_web_contents,
@@ -495,10 +475,8 @@ class DevToolsWindow : public DevToolsUIBindings::Delegate,
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
 
-#if !BUILDFLAG(IS_ANDROID)
   // BrowserCollectionObserver:
   void OnBrowserClosed(BrowserWindowInterface* browser) override;
-#endif
 
   // infobars::InfoBarManager::Observer
   void OnInfoBarRemoved(infobars::InfoBar* infobar, bool animate) override;
@@ -535,9 +513,7 @@ class DevToolsWindow : public DevToolsUIBindings::Delegate,
 
   void MaybeShowSharedProcessInfobar();
 
-#if !BUILDFLAG(IS_ANDROID)
   void ActivateInspectedTab();
-#endif
 
   FrontendType frontend_type_;
   raw_ptr<Profile> profile_;
@@ -604,12 +580,8 @@ class DevToolsWindow : public DevToolsUIBindings::Delegate,
   raw_ptr<infobars::InfoBar> sharing_infobar_ = nullptr;
   int checked_sharing_process_id_ = content::ChildProcessHost::kInvalidUniqueID;
 
-#if BUILDFLAG(IS_ANDROID)
-  bool launched_activity_ = false;
-#else
   base::ScopedObservation<GlobalBrowserCollection, BrowserCollectionObserver>
       browser_collection_observation_{this};
-#endif
 
 #if BUILDFLAG(IS_MAC)
   // Session ID of the browser that was inspected when the DevTools window was

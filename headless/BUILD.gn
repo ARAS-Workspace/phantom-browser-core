@@ -17,24 +17,18 @@ import("//tools/grit/grit_rule.gni")
 import("//tools/grit/repack.gni")
 import("//tools/v8_context_snapshot/v8_context_snapshot.gni")
 
-assert(!is_ios && !is_android)
-
 if (headless_enable_commands) {
   assert(
       !headless_use_embedded_resources,
       "'headless_enable_commands' is not compatible with 'headless_use_embedded_resources'.")
 }
 
-bundle_hyphen_data = (is_linux || is_win) && !headless_use_embedded_resources
+bundle_hyphen_data = is_linux && !headless_use_embedded_resources
 should_strip_binary = is_chrome_for_testing && is_linux
 
 if (should_strip_binary) {
   import("//build/linux/strip_binary.gni")
 }
-
-# If supported, field trials need to be enabled by --enable-field-trial-config
-# switch.
-headless_support_field_trials = headless_use_prefs
 
 # Headless defines config applied to every target below.
 config("headless_defines_config") {
@@ -46,10 +40,6 @@ config("headless_defines_config") {
 
   if (headless_use_prefs) {
     defines += [ "HEADLESS_USE_PREFS" ]
-  }
-
-  if (headless_support_field_trials) {
-    defines += [ "HEADLESS_SUPPORT_FIELD_TRIALS" ]
   }
 }
 
@@ -101,11 +91,8 @@ repack("resource_pack_strings") {
     "//ui/strings",
   ]
 
-  if (!is_fuchsia) {
-    sources +=
-        [ "$root_gen_dir/content/browser/devtools/devtools_resources.pak" ]
-    deps += [ "//content/browser/devtools:devtools_resources" ]
-  }
+  sources += [ "$root_gen_dir/content/browser/devtools/devtools_resources.pak" ]
+  deps += [ "//content/browser/devtools:devtools_resources" ]
 
   output = "$root_out_dir/headless_lib_strings.pak"
 }
@@ -305,8 +292,6 @@ source_set("headless_browser") {
     "lib/browser/command_line_handler.h",
     "lib/browser/directory_enumerator.cc",
     "lib/browser/directory_enumerator.h",
-    "lib/browser/headless_bluetooth_delegate.cc",
-    "lib/browser/headless_bluetooth_delegate.h",
     "lib/browser/headless_browser_context_impl.cc",
     "lib/browser/headless_browser_context_impl.h",
     "lib/browser/headless_browser_context_options.cc",
@@ -436,18 +421,6 @@ source_set("headless_browser") {
     ]
   }
 
-  if (headless_support_field_trials) {
-    sources += [
-      "lib/browser/headless_field_trials.cc",
-      "lib/browser/headless_field_trials.h",
-    ]
-    deps += [
-      "//components/metrics",
-      "//components/variations",
-      "//components/variations/service",
-    ]
-  }
-
   configs += [
     "//build/config/compiler:wexit_time_destructors",
     ":inside_headless_component",
@@ -484,22 +457,13 @@ source_set("headless_browser") {
     ]
   }
 
-  if (!is_fuchsia) {
-    sources += [
-      "lib/headless_crash_reporter_client.cc",
-      "lib/headless_crash_reporter_client.h",
-    ]
-    deps += [
-      "//components/crash/content/browser",
-      "//components/crash/core/app",
-    ]
-  }
+  sources += [
+    "lib/headless_crash_reporter_client.cc",
+    "lib/headless_crash_reporter_client.h",
+  ]
+  deps += [ "//components/crash/core/app" ]
 
-  if (is_win) {
-    deps += [ "//components/os_crypt/async/browser:dpapi_key_provider" ]
-  }
-
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     data_deps += [ "//components/crash/core/app:chrome_crashpad_handler" ]
   }
 
@@ -507,7 +471,6 @@ source_set("headless_browser") {
     deps += [
       "//components/dbus",
       "//dbus",
-      "//device/bluetooth",
     ]
   }
   if (is_linux && use_dbus) {
@@ -558,7 +521,6 @@ group("headless_tests") {
 
 test("headless_unittests") {
   sources = [
-    "lib/browser/headless_bluetooth_delegate_unittest.cc",
     "lib/browser/headless_browser_impl_unittest.cc",
     "lib/browser/headless_client_hints_controller_delegate_unittest.cc",
     "lib/renderer/allowlist_unittest.cc",
@@ -576,15 +538,10 @@ test("headless_unittests") {
     "//content/public/app",
     "//content/public/child",
     "//content/public/common",
-    "//device/bluetooth/public/cpp",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/gfx:test_support",
   ]
-
-  if (is_win) {
-    deps += [ "//components/crash/core/app:crash_export_thunks" ]
-  }
 
   if (enable_printing) {
     deps += [
@@ -646,13 +603,11 @@ test("headless_browsertests") {
   }
 
   # TODO(crbug.com/40222911): Enable on Fuchsia when no longer flakily timeout.
-  if (!is_fuchsia) {
-    sources += [
-      "test/headless_compositor_browsertest.cc",
-      "test/headless_protocol_browsertest.cc",
-      "test/headless_protocol_browsertest.h",
-    ]
-  }
+  sources += [
+    "test/headless_compositor_browsertest.cc",
+    "test/headless_protocol_browsertest.cc",
+    "test/headless_protocol_browsertest.h",
+  ]
 
   data = [
     "test/data/",
@@ -662,7 +617,7 @@ test("headless_browsertests") {
     "$root_out_dir/headless_lib_strings.pak",
     "//components/headless/test/data",
     "//net/tools/testserver/",
-    "//third_party/blink/web_tests/http/tests/inspector-protocol/",
+    "//chrome/test/data/web_tests/http/tests/inspector-protocol/",
     "//third_party/pywebsocket3/",
   ]
 
@@ -675,18 +630,6 @@ test("headless_browsertests") {
   if (headless_enable_commands) {
     data += [ "$root_out_dir/headless_command_resources.pak" ]
     data_deps += [ "//components/headless/command_handler" ]
-  }
-
-  if (is_fuchsia) {
-    additional_manifest_fragments = [
-      "//build/config/fuchsia/test/fonts.shard.test-cml",
-
-      # TODO(crbug.com/40055105): Investigate removing the requirement
-      # for VmexResource.
-      "//build/config/fuchsia/test/mark_vmo_executable.shard.test-cml",
-      "//build/config/fuchsia/test/network.shard.test-cml",
-      "//third_party/fuchsia-sdk/sdk/pkg/vulkan/client.shard.cml",
-    ]
   }
 
   if (is_mac) {
@@ -733,18 +676,12 @@ test("headless_browsertests") {
     "//ui/shell_dialogs",
   ]
 
-  if (is_mac) {
-    deps += [ "//services/device/public/cpp:test_support" ]
-  }
-
-  if (!is_fuchsia) {
-    deps += [
-      "//third_party/crashpad/crashpad/client",
-      "//third_party/crashpad/crashpad/handler:common",
-      "//third_party/crashpad/crashpad/snapshot",
-      "//third_party/crashpad/crashpad/util",
-    ]
-  }
+  deps += [
+    "//third_party/crashpad/crashpad/client",
+    "//third_party/crashpad/crashpad/handler:common",
+    "//third_party/crashpad/crashpad/snapshot",
+    "//third_party/crashpad/crashpad/util",
+  ]
 
   if (enable_printing) {
     deps += [
@@ -809,9 +746,7 @@ component("headless_shell_lib") {
     "//v8",
   ]
 
-  if (!is_fuchsia) {
-    deps += [ "//components/crash/core/app" ]
-  }
+  deps += [ "//components/crash/core/app" ]
 
   public_deps = [
     ":headless_browser",
@@ -911,16 +846,6 @@ executable("headless_shell") {
     ]
   }
 
-  if (is_win) {
-    deps += [
-      "//build/win:default_exe_manifest",
-      "//components/crash/core/app:run_as_crashpad_handler",
-      "//content:sandbox_helper_win",
-      "//sandbox/win:common",
-    ]
-    configs += [ "//build/config/win:delayloads" ]
-  }
-
   if (is_mac) {
     deps += [ "//sandbox/mac:seatbelt" ]
   }
@@ -936,9 +861,7 @@ executable("headless_shell") {
     ]
   }
 
-  if (!is_fuchsia) {
-    deps += [ "//components/crash/core/app" ]
-  }
+  deps += [ "//components/crash/core/app" ]
 
   configs += [
     ":headless_defines_config",

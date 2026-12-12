@@ -315,18 +315,6 @@ void SecurityInterstitialTabHelper::ReportPhishingError() {
                     CMD_REPORT_PHISHING_ERROR);
 }
 
-void SecurityInterstitialTabHelper::OpenEnhancedProtectionSettings() {
-  HandleCommand(security_interstitials::SecurityInterstitialCommand::
-                    CMD_OPEN_ENHANCED_PROTECTION_SETTINGS);
-}
-
-#if BUILDFLAG(IS_ANDROID)
-void SecurityInterstitialTabHelper::OpenAndroidAdvancedProtectionSettings() {
-  HandleCommand(security_interstitials::SecurityInterstitialCommand::
-                    CMD_OPEN_ANDROID_ADVANCED_PROTECTION_SETTINGS);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 void SecurityInterstitialTabHelper::OpenHelpCenterInNewTab() {
   HandleCommand(security_interstitials::SecurityInterstitialCommand::
                     CMD_OPEN_HELP_CENTER_IN_NEW_TAB);
@@ -352,12 +340,10 @@ void SecurityInterstitialTabHelper::ReportPhishingErrorInNewTab() {
                     CMD_REPORT_PHISHING_ERROR_IN_NEW_TAB);
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 void SecurityInterstitialTabHelper::ShowCertificateViewer() {
   HandleCommand(security_interstitials::SecurityInterstitialCommand::
                     CMD_SHOW_CERTIFICATE_VIEWER);
 }
-#endif
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(SecurityInterstitialTabHelper);
 

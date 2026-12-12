@@ -30,19 +30,16 @@
 #include "chrome/browser/extensions/chrome_zipfile_installer.h"
 #include "chrome/browser/extensions/devtools_util.h"
 #include "chrome/browser/extensions/extension_commands_global_registry.h"
+#include "chrome/browser/extensions/extension_install_prompt.h"
 #include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/extensions/extension_util.h"
-#include "chrome/browser/extensions/install_verifier_factory.h"
 #include "chrome/browser/extensions/sync/account_extension_tracker.h"
 #include "chrome/browser/extensions/sync/extension_sync_util.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
-#include "chrome/browser/extensions/webstore_reinstaller.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/supervised_user/supervised_user_browser_utils.h"
 #include "chrome/browser/ui/extensions/extensions_dialogs.h"
-#include "chrome/browser/ui/safety_hub/menu_notification_service_factory.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
 #include "chrome/common/pref_names.h"
@@ -51,15 +48,13 @@
 #include "components/sync/base/features.h"
 #include "content/public/common/drop_data.h"
 #include "extensions/browser/crx_installer.h"
-#include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_file_task_runner.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/file_highlighter.h"
-#include "extensions/browser/install_verifier.h"
-#include "extensions/browser/management_policy.h"
+#include "extensions/browser/install_prompt_data.h"
 #include "extensions/browser/manifest_v2_handler.h"
 #include "extensions/browser/path_util.h"
 #include "extensions/browser/permissions/permissions_updater.h"
@@ -79,11 +74,6 @@
 #include "ui/base/clipboard/file_info.h"
 #include "ui/base/l10n/l10n_util.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/android/extensions/extension_developer_private_bridge.h"
-#include "chrome/common/extensions/api/developer_private.h"
-#include "extensions/browser/extension_function.h"
-#else  // BUILDFLAG(IS_ANDROID)
 #include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -100,7 +90,6 @@
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/extensions/application_launch.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_constants.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/extensions/manifest_handlers/app_launch_info.h"
 #include "chrome/common/url_constants.h"
@@ -140,7 +129,6 @@
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "url/gurl.h"
 #include "url/origin.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -149,12 +137,7 @@ namespace extensions {
 namespace developer = api::developer_private;
 
 namespace {
-#if !BUILDFLAG(IS_ANDROID)
 constexpr char kUnpackedAppsFolder[] = "apps_target";
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-const char kCannotUpdateChildAccountProfileSettingsError[] =
-    "Cannot change settings for a child account profile.";
 
 ui::FileInfo* g_drop_file_for_testing = nullptr;
 
@@ -190,30 +173,6 @@ std::optional<URLPattern> ParseRuntimePermissionsPattern(
 GURL ConvertHostToUrl(const std::string& host) {
   return GURL(base::StrCat(
       {url::kHttpScheme, url::kStandardSchemeSeparator, host, "/"}));
-}
-
-// Runs the install verifier for all extensions that are enabled, disabled, or
-// terminated.
-void PerformVerificationCheck(content::BrowserContext* context) {
-  const ExtensionSet extensions =
-      ExtensionRegistry::Get(context)->GenerateInstalledExtensionsSet(
-          ExtensionRegistry::ENABLED | ExtensionRegistry::DISABLED |
-          ExtensionRegistry::TERMINATED);
-  ExtensionPrefs* prefs = ExtensionPrefs::Get(context);
-  bool should_do_verification_check = false;
-  for (const scoped_refptr<const Extension>& extension : extensions) {
-    if (ui_util::ShouldDisplayInExtensionSettings(*extension) &&
-        prefs->HasDisableReason(extension->id(),
-                                disable_reason::DISABLE_NOT_VERIFIED)) {
-      should_do_verification_check = true;
-      break;
-    }
-  }
-
-  if (should_do_verification_check) {
-    InstallVerifierFactory::GetForBrowserContext(context)
-        ->VerifyAllExtensions();
-  }
 }
 
 std::string GetETldPlusOne(const GURL& site) {
@@ -363,11 +322,9 @@ bool MatchesExtension(ui::FileInfo& file_info,
 
 }  // namespace
 
-#if !BUILDFLAG(IS_ANDROID)
 namespace ChoosePath = api::developer_private::ChoosePath;
 namespace PackDirectory = api::developer_private::PackDirectory;
 namespace Reload = api::developer_private::Reload;
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace api {
 
@@ -565,14 +522,6 @@ DeveloperPrivateGetProfileConfigurationFunction::Run() {
   developer::ProfileInfo info =
       CreateProfileInfo(Profile::FromBrowserContext(browser_context()));
 
-  // If this is called from the chrome://extensions page, we use this as a
-  // heuristic that it's a good time to verify installs. We do this on startup,
-  // but there's a chance that it failed erroneously, so it's good to double-
-  // check.
-  if (source_context_type() == mojom::ContextType::kWebUi) {
-    PerformVerificationCheck(browser_context());
-  }
-
   return RespondNow(WithArguments(info.ToValue()));
 }
 
@@ -591,9 +540,6 @@ DeveloperPrivateUpdateProfileConfigurationFunction::Run() {
   CHECK(profile);
 
   if (update.in_developer_mode) {
-    if (supervised_user::AreExtensionsPermissionsEnabled(profile)) {
-      return RespondNow(Error(kCannotUpdateChildAccountProfileSettingsError));
-    }
     util::SetDeveloperModeForProfile(profile, *update.in_developer_mode);
   }
 
@@ -856,10 +802,6 @@ ExtensionFunction::ResponseAction DeveloperPrivateLoadUnpackedFunction::Run() {
   }
 
   Profile* profile = Profile::FromBrowserContext(browser_context());
-  if (profile && supervised_user::AreExtensionsPermissionsEnabled(profile)) {
-    return RespondNow(
-        Error("Child account users cannot load unpacked extensions."));
-  }
   PrefService* prefs = profile->GetPrefs();
   if (!prefs->GetBoolean(prefs::kExtensionsUIDeveloperMode)) {
     return RespondNow(
@@ -959,17 +901,6 @@ void DeveloperPrivateLoadUnpackedFunction::FileSelectionCanceled() {
 
 void DeveloperPrivateLoadUnpackedFunction::StartFileLoad(
     base::FilePath file_path) {
-#if BUILDFLAG(IS_ANDROID)
-  // SelectFileDialog returns a content URI so on Android we need to further
-  // resolve it to a virtual document path
-  std::optional<base::FilePath> vp =
-      base::ResolveToVirtualDocumentPath(file_path);
-  if (!vp) {
-    OnLoadComplete(nullptr, file_path, u"Failed to resolve (removed?)");
-    return;
-  }
-  file_path = *vp;
-#endif  // BUILDFLAG(IS_ANDROID)
   scoped_refptr<UnpackedInstaller> installer(
       UnpackedInstaller::Create(browser_context()));
   installer->set_be_noisy_on_failure(!fail_quietly_);
@@ -1030,14 +961,6 @@ DeveloperPrivateInstallDroppedFileFunction::Run() {
     return RespondNow(Error(kCouldNotFindWebContentsError));
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  base::expected<void, std::string> result =
-      SetDroppedPath(web_contents, browser_context());
-  if (!result.has_value()) {
-    return RespondNow(Error(result.error()));
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-
   DeveloperPrivateAPI* api = DeveloperPrivateAPI::Get(browser_context());
   ui::FileInfo file = api->GetDraggedFile(web_contents);
   if (file.path.empty()) {
@@ -1082,8 +1005,6 @@ DeveloperPrivateNotifyDragInstallInProgressFunction::
 
 ExtensionFunction::ResponseAction
 DeveloperPrivateNotifyDragInstallInProgressFunction::Run() {
-// Drop data is available only on drop on android.
-#if !BUILDFLAG(IS_ANDROID)
   content::WebContents* web_contents = GetSenderWebContents();
   if (!web_contents) {
     return RespondNow(Error(kCouldNotFindWebContentsError));
@@ -1094,7 +1015,6 @@ DeveloperPrivateNotifyDragInstallInProgressFunction::Run() {
   if (!result.has_value()) {
     return RespondNow(Error(result.error()));
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   return RespondNow(NoArguments());
 }
@@ -1758,27 +1678,6 @@ void DeveloperPrivateRemoveMultipleExtensionsFunction::OnDialogAccepted() {
   Respond(NoArguments());
 }
 
-DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction::
-    DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction() =
-        default;
-DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction::
-    ~DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction() =
-        default;
-
-ExtensionFunction::ResponseAction
-DeveloperPrivateDismissSafetyHubExtensionsMenuNotificationFunction::Run() {
-  content::WebContents* web_contents = GetSenderWebContents();
-  if (!web_contents) {
-    return RespondNow(Error(kCouldNotFindWebContentsError));
-  }
-
-  Profile* profile = Profile::FromBrowserContext(browser_context());
-  SafetyHubMenuNotificationServiceFactory::GetForProfile(profile)
-      ->DismissActiveNotificationOfModule(
-          safety_hub::SafetyHubModuleType::EXTENSIONS);
-  return RespondNow(NoArguments());
-}
-
 void DeveloperPrivatePackDirectoryFunction::OnPackSuccess(
     const base::FilePath& crx_file,
     const base::FilePath& pem_file) {
@@ -1827,19 +1726,6 @@ ExtensionFunction::ResponseAction DeveloperPrivatePackDirectoryFunction::Run() {
   base::FilePath key_file = base::FilePath::FromUTF8Unsafe(key_path_str_);
 
   developer::PackDirectoryResponse response;
-
-#if BUILDFLAG(IS_ANDROID)
-  // SelectFileDialog returns a content URI so on Android we need to further
-  // resolve it to a virtual document path
-  std::optional<base::FilePath> virtual_path =
-      base::ResolveToVirtualDocumentPath(root_directory);
-  if (!virtual_path) {
-    response.message = "Failed to resolve (removed?)";
-    response.status = developer::PackStatus::kError;
-    return RespondNow(WithArguments(response.ToValue()));
-  }
-  root_directory = *virtual_path;
-#endif  // BUILDFLAG(IS_ANDROID)
 
   if (root_directory.empty()) {
     if (item_path_str_.empty()) {
@@ -1941,12 +1827,6 @@ ExtensionFunction::ResponseAction DeveloperPrivateChoosePathFunction::Run() {
 
   select_file_dialog_ = ui::SelectFileDialog::Create(
       this, std::make_unique<ChromeSelectFilePolicy>(web_contents));
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, although we are not actually writing to the file, we still need
-  // to set this flag to trigger ACTION_OPEN_DOCUMENT intent to bypass the
-  // file chooser dialog.
-  select_file_dialog_->SetOpenWritable(true);
-#endif  // BUILDFLAG(IS_ANDROID)
   select_file_dialog_->SelectFile(file_type, select_title, last_directory,
                                   &file_type_info, file_type_index,
                                   base::FilePath::StringType(), owning_window);
@@ -2154,63 +2034,6 @@ ExtensionFunction::ResponseAction DeveloperPrivateOpenDevToolsFunction::Run() {
   return RespondNow(NoArguments());
 }
 
-DeveloperPrivateRepairExtensionFunction::
-    ~DeveloperPrivateRepairExtensionFunction() = default;
-
-ExtensionFunction::ResponseAction
-DeveloperPrivateRepairExtensionFunction::Run() {
-  std::optional<developer::RepairExtension::Params> params =
-      developer::RepairExtension::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-  const Extension* extension = GetExtensionById(params->extension_id);
-  if (!extension) {
-    return RespondNow(LogNoSuchExtensionFoundAndReturn());
-  }
-
-  if (!ExtensionPrefs::Get(browser_context())
-           ->HasDisableReason(extension->id(),
-                              disable_reason::DISABLE_CORRUPTED)) {
-    return RespondNow(Error(kCannotRepairHealthyExtension));
-  }
-
-  ManagementPolicy* management_policy =
-      ExtensionSystem::Get(browser_context())->management_policy();
-  // If content verifier would repair this extension independently, then don't
-  // allow repair from here. This applies to policy extensions.
-  // Also note that if we let |reinstaller| continue with the repair, this would
-  // have uninstalled the extension but then we would have failed to reinstall
-  // it for policy check (see PolicyCheck::Start()).
-  if (management_policy->ShouldRepairIfCorrupted(extension)) {
-    return RespondNow(Error(kCannotRepairPolicyExtension));
-  }
-
-  content::WebContents* web_contents = GetSenderWebContents();
-  if (!web_contents) {
-    return RespondNow(Error(kCouldNotFindWebContentsError));
-  }
-
-  ExtensionManagement* extension_management =
-      ExtensionManagementFactory::GetForBrowserContext(browser_context());
-  if (!extension_management->UpdatesFromWebstore(*extension)) {
-    return RespondNow(Error(kCannotRepairNonWebstoreExtension));
-  }
-
-  auto reinstaller = base::MakeRefCounted<WebstoreReinstaller>(
-      web_contents, params->extension_id,
-      base::BindOnce(
-          &DeveloperPrivateRepairExtensionFunction::OnReinstallComplete, this));
-  reinstaller->BeginReinstall();
-
-  return RespondLater();
-}
-
-void DeveloperPrivateRepairExtensionFunction::OnReinstallComplete(
-    bool success,
-    const std::string& error,
-    webstore_install::Result result) {
-  Respond(success ? NoArguments() : Error(error));
-}
-
 DeveloperPrivateUploadExtensionToAccountFunction::
     DeveloperPrivateUploadExtensionToAccountFunction() = default;
 DeveloperPrivateUploadExtensionToAccountFunction::
@@ -2237,10 +2060,6 @@ DeveloperPrivateUploadExtensionToAccountFunction::Run() {
   // - the extension is not syncable (for example, if it's unpacked).
   if (!AccountExtensionTracker::Get(profile_)->CanUploadAsAccountExtension(
           *extension)
-#if BUILDFLAG(IS_CHROMEOS)
-      ||
-      !base::FeatureList::IsEnabled(syncer::kReplaceSyncPromosWithSignInPromos)
-#endif
   ) {
     return RespondNow(Error(ErrorUtils::FormatErrorMessage(
         kCannotUploadExtensionToAccount, extension_id_)));
@@ -2320,20 +2139,6 @@ void DeveloperPrivateUploadExtensionToAccountFunction::OnDialogCancelled() {
   Respond(WithArguments(false));
 }
 
-#if BUILDFLAG(IS_ANDROID)
-DEFINE_UNIMPLEMENTED_EXTENSION_FUNCTION(DeveloperPrivateLoadDirectoryFunction,
-                                        "developerPrivate.loadDirectory")
-
-ExtensionFunction::ResponseAction
-DeveloperPrivateShowSiteSettingsFunction::Run() {
-  std::optional<developer_private::ShowSiteSettings::Params> params =
-      developer_private::ShowSiteSettings::Params::Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-  const std::string& extension_id = params->extension_id;
-  ExtensionDeveloperPrivateBridge::ShowSiteSettings(extension_id);
-  return RespondNow(NoArguments());
-}
-#else   // BUILDFLAG(IS_ANDROID)
 ExtensionFunction::ResponseAction DeveloperPrivateLoadDirectoryFunction::Run() {
   // In theory `extension()` can be null when an ExtensionFunction is invoked
   // from WebUI, but this should never be the case for this particular API.
@@ -2565,7 +2370,6 @@ DeveloperPrivateLoadDirectoryFunction::DeveloperPrivateLoadDirectoryFunction()
 
 DeveloperPrivateLoadDirectoryFunction::
     ~DeveloperPrivateLoadDirectoryFunction() {}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace api
 }  // namespace extensions

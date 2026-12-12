@@ -31,21 +31,15 @@
 #include "chrome/browser/profiles/profile_metrics.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/chrome_device_id_helper.h"
-#include "chrome/browser/signin/force_signin_verifier.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_hats_util.h"
 #include "chrome/browser/signin/signin_util.h"
-#include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/channel_info.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
-#include "components/browser_actuator/public/features.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/metrics/metrics_service.h"
 #include "components/omnibox/common/omnibox_features.h"
-#include "components/plus_addresses/core/common/features.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/core/browser/cookie_settings_util.h"
@@ -58,8 +52,6 @@
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
-#include "components/site_token_provider/features.h"
-#include "components/skills/features.h"
 #include "components/version_info/channel.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
@@ -69,29 +61,13 @@
 #include "ui/base/models/tree_node_iterator.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/signin/wait_for_network_callback_helper_ash.h"
-#include "chromeos/ash/components/network/network_handler.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser.h"
-#endif
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/profiles/profile_picker.h"
-#endif
 
-#if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/signin/wait_for_network_callback_helper_chrome.h"
-#endif
 
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
 #include "chrome/browser/signin/bound_session_credentials/bound_session_cookie_refresh_service.h"
@@ -158,70 +134,21 @@ signin_metrics::ProfileSignout kAlwaysAllowedSignoutSources[] = {
     signin_metrics::ProfileSignout::kUserDeclinedEnterpriseManagementDisclaimer,
 };
 
-// Returns the HaTS survey trigger corresponding to the given AccessPoint, or
-// the empty string if there is no such survey.
-std::string HatsSurveyTriggerForAccessPoint(
-    signin_metrics::AccessPoint access_point) {
-  switch (access_point) {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
-    case signin_metrics::AccessPoint::kAddressBubble:
-      return kHatsSurveyTriggerIdentityAddressBubbleSignin;
-    case signin_metrics::AccessPoint::kAvatarBubbleSignIn:
-    case signin_metrics::AccessPoint::kAvatarBubbleSignInWithSyncPromo:
-      return kHatsSurveyTriggerIdentityProfileMenuSignin;
-    case signin_metrics::AccessPoint::kForYouFre:
-      return kHatsSurveyTriggerIdentityFirstRunSignin;
-    case signin_metrics::AccessPoint::kPasswordBubble:
-      return kHatsSurveyTriggerIdentityPasswordBubbleSignin;
-    case signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience:
-      return kHatsSurveyTriggerIdentitySigninInterceptProfileSeparation;
-    case signin_metrics::AccessPoint::kUserManager:
-      return kHatsSurveyTriggerIdentityProfilePickerAddProfileSignin;
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
-    default:
-      // No HaTS survey is defined for the rest of the access point.
-      return std::string();
-  }
-}
-
 class ChromeOAuthConsumerRegistry : public signin::OAuthConsumerRegistry {
  protected:
-  signin::OAuthConsumer GetOAuthConsumerForEnterprisePlusAddress()
-      const override {
-    CHECK(base::FeatureList::IsEnabled(
-        plus_addresses::features::kPlusAddressesEnabled));
-    return signin::OAuthConsumer(
-        signin::oauth_consumer_name::kEnterprisePlusAddressName,
-        {plus_addresses::features::kEnterprisePlusAddressOAuthScope.Get()});
-  }
-
   signin::OAuthConsumer GetOAuthConsumerForGlicUserStatus() const override {
-    CHECK(base::FeatureList::IsEnabled(features::kGlicUserStatusCheck));
-    return signin::OAuthConsumer(
-        signin::oauth_consumer_name::kGlicUserStatusName,
-        {features::kGeminiOAuth2Scope.Get()});
+    NOTREACHED();
   }
 
   signin::OAuthConsumer GetOAuthConsumerForGlicInvokeApi() const override {
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-    return signin::OAuthConsumer(
-        signin::oauth_consumer_name::kGlicInvokeApiName,
-        {extensions_features::kGlicInvokeApiOAuth2ScopeParam.Get()});
-#else
     NOTREACHED();
-#endif
   }
 
   signin::OAuthConsumer GetOAuthConsumerForSkillsService() const override {
-    CHECK(base::FeatureList::IsEnabled(features::kSkillsEnabled));
-    CHECK(base::FeatureList::IsEnabled(features::kSkillsServiceApi));
-    return signin::OAuthConsumer(
-        signin::oauth_consumer_name::kSkillsServiceName,
-        {features::kSkillsServiceApiOAuth2Scope.Get()});
+    NOTREACHED();
   }
 
   signin::OAuthConsumer GetOAuthConsumerForContextualTasks() const override {
-    CHECK(contextual_tasks::IsContextualTasksUIEnabled());
     signin::ScopeSet scopes = {
         GaiaConstants::kSearchResultsOAuth2Scope,
         kCalendarEventsOAuth2Scope,
@@ -235,17 +162,6 @@ class ChromeOAuthConsumerRegistry : public signin::OAuthConsumerRegistry {
         kPeopleReadOnlyOAuth2Scope,
         kSpreadsheetsOAuth2Scope,
     };
-    if (base::FeatureList::IsEnabled(
-            contextual_tasks::kContextualTasksExtraOauthScopes)) {
-      std::string extra_scopes_str =
-          contextual_tasks::kContextualTasksOAuthScopes.Get();
-      std::vector<std::string> extra_scopes_vec =
-          base::SplitString(extra_scopes_str, ",", base::TRIM_WHITESPACE,
-                            base::SPLIT_WANT_NONEMPTY);
-      for (const std::string& extra_scope : extra_scopes_vec) {
-        scopes.insert(extra_scope);
-      }
-    }
     return signin::OAuthConsumer(
         signin::oauth_consumer_name::kContextualTasksName, std::move(scopes));
   }
@@ -260,42 +176,14 @@ class ChromeOAuthConsumerRegistry : public signin::OAuthConsumerRegistry {
         signin::oauth_consumer_name::kDrivePickerHostName,
         {"https://www.googleapis.com/auth/drive.readonly"});
   }
-
-  signin::OAuthConsumer GetOAuthConsumerForIndigo() const override {
-    CHECK(base::FeatureList::IsEnabled(features::kIndigo));
-    std::string scopes_str = features::kIndigoScopes.Get();
-    std::vector<std::string> scopes_vec = base::SplitString(
-        scopes_str, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-    signin::ScopeSet scopes(scopes_vec.begin(), scopes_vec.end());
-    return signin::OAuthConsumer(signin::oauth_consumer_name::kIndigoName,
-                                 std::move(scopes));
-  }
-
-  signin::OAuthConsumer GetOAuthConsumerForBrowserActuator() const override {
-    CHECK(base::FeatureList::IsEnabled(browser_actuator::kBrowserActuator));
-
-    return signin::OAuthConsumer(
-        signin::oauth_consumer_name::kBrowserActuatorName,
-        {browser_actuator::kBrowserActuatorOAuth2ScopeParam.Get()});
-  }
-
-  signin::OAuthConsumer GetOAuthConsumerForSiteTokenProvider() const override {
-    return signin::OAuthConsumer(
-        signin::oauth_consumer_name::kSiteTokenProviderName,
-        {site_token_provider::features::kSiteTokenOAuth2Scope.Get()});
-  }
 };
 
 }  // namespace
 
 ChromeSigninClient::ChromeSigninClient(Profile* profile)
     : wait_for_network_callback_helper_(
-#if BUILDFLAG(IS_CHROMEOS)
-          std::make_unique<WaitForNetworkCallbackHelperAsh>()
-#else
           std::make_unique<WaitForNetworkCallbackHelperChrome>(
               profile->AsTestingProfile())
-#endif
               ),
       profile_(profile),
       oauth_consumer_registry_(
@@ -304,9 +192,7 @@ ChromeSigninClient::ChromeSigninClient(Profile* profile)
 
 ChromeSigninClient::~ChromeSigninClient() = default;
 
-void ChromeSigninClient::DoFinalInit() {
-  VerifySyncToken();
-}
+void ChromeSigninClient::DoFinalInit() {}
 
 // static
 bool ChromeSigninClient::ProfileAllowsSigninCookies(Profile* profile) {
@@ -377,7 +263,6 @@ void ChromeSigninClient::PreSignOut(
   DCHECK(!on_signout_decision_reached_) << "SignOut already in-progress!";
   on_signout_decision_reached_ = std::move(on_signout_decision_reached);
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   // `signout_source_metric` is `signin_metrics::ProfileSignout::kAbortSignin`
   // if the user declines sync in the signin process. In case the user accepts
   // the managed account but declines sync, we should keep the window open.
@@ -417,9 +302,6 @@ void ChromeSigninClient::PreSignOut(
         base::BindRepeating(&ChromeSigninClient::OnCloseBrowsersAborted,
                             base::Unretained(this)));
   } else {
-#else
-  {
-#endif
     std::move(on_signout_decision_reached_)
         .Run(GetSignoutDecision(signout_source_metric));
   }
@@ -469,15 +351,7 @@ void ChromeSigninClient::OnPrimaryAccountChanged(
         signin_metrics::AccessPoint access_point =
             event_details.GetSetPrimaryAccountAccessPoint().value();
 
-        if (consent_level == signin::ConsentLevel::kSignin) {
-          std::string trigger = HatsSurveyTriggerForAccessPoint(access_point);
-          signin::LaunchHatsSurveyForProfile(trigger, profile_,
-                                             /*defer_if_no_browser=*/true);
-        }
-
-#if !BUILDFLAG(IS_CHROMEOS)
         RecordOpenTabCount(access_point, consent_level);
-#endif
 
         break;
     }
@@ -519,79 +393,19 @@ SigninClient::SignoutDecision ChromeSigninClient::GetSignoutDecision(
     return is_clear_primary_account_allowed_for_testing_.value();
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // On Android we do not allow supervised users to sign out.
-  // We also don't allow sign out on ChromeOS, though this is enforced outside
-  // the scope of this method.
-  // Other platforms do not restrict signout of supervised users.
-  if (profile_->IsChild()) {
-    return SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED;
-  }
-#endif
-
-// Android allows signing out of Managed accounts.
-#if !BUILDFLAG(IS_ANDROID)
   // Check if managed user.
   if (enterprise_util::UserAcceptedAccountManagement(profile_)) {
     // Disallow signout regardless of consent level of the primary account.
     return SigninClient::SignoutDecision::CLEAR_PRIMARY_ACCOUNT_DISALLOWED;
   }
-#endif
   return SigninClient::SignoutDecision::ALLOW;
 }
 
-void ChromeSigninClient::VerifySyncToken() {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-  // We only verify the token once when Profile is just created.
-  if (signin_util::IsForceSigninEnabled() && !force_signin_verifier_) {
-    force_signin_verifier_ = std::make_unique<ForceSigninVerifier>(
-        profile_, IdentityManagerFactory::GetForProfile(profile_),
-        base::BindOnce(&ChromeSigninClient::OnTokenFetchComplete,
-                       base::Unretained(this)));
-  }
-#endif
-}
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-void ChromeSigninClient::OnTokenFetchComplete(bool token_is_valid) {
-  // If the token is valid we do need to do anything special and let the user
-  // proceed.
-  if (token_is_valid) {
-    return;
-  }
-
-  // Token is not valid, we close all the browsers and open the Profile
-  // Picker.
-  should_display_user_manager_ = true;
-  chrome::CloseAllBrowsersWithProfile(
-      profile_,
-      /*skip_beforeunload=*/true,
-      base::BindRepeating(
-          &ChromeSigninClient::OnCloseBrowsersSuccess, base::Unretained(this),
-          signin_metrics::ProfileSignout::kAuthenticationFailedWithForceSignin,
-          // Do not sign the user out to allow them to reauthenticate from the
-          // profile picker.
-          /*should_sign_out=*/false));
-}
-#endif
-
-#if !BUILDFLAG(IS_CHROMEOS)
 void ChromeSigninClient::RecordOpenTabCount(
     signin_metrics::AccessPoint access_point,
     signin::ConsentLevel consent_level) {
   size_t tabs_count = 0;
 
-#if BUILDFLAG(IS_ANDROID)
-  for (const TabModel* model : TabModelList::models()) {
-    // Note: Even though on Android only a single regular profile is supported,
-    // there can also be an incognito profile which should be excluded here.
-    if (model->GetProfile() != profile_) {
-      continue;
-    }
-
-    tabs_count += model->GetTabCount();
-  }
-#else   // !BUILDFLAG(IS_ANDROID)
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [this, &tabs_count](BrowserWindowInterface* browser) {
         if (browser->GetProfile() != profile_) {
@@ -603,35 +417,19 @@ void ChromeSigninClient::RecordOpenTabCount(
         }
         return true;
       });
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   signin_metrics::RecordOpenTabCountOnSignin(consent_level, tabs_count);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 void ChromeSigninClient::SetURLLoaderFactoryForTest(
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory) {
   url_loader_factory_for_testing_ = url_loader_factory;
-#if BUILDFLAG(IS_CHROMEOS)
-  // Do not make network requests in unit tests. ash::NetworkHandler should
-  // not be used and is not expected to have been initialized in unit tests.
-  wait_for_network_callback_helper_
-      ->DisableNetworkCallsDelayedForTesting(  // IN-TEST
-          url_loader_factory_for_testing_ &&
-          !ash::NetworkHandler::IsInitialized());
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void ChromeSigninClient::OnCloseBrowsersSuccess(
     const signin_metrics::ProfileSignout signout_source_metric,
     bool should_sign_out,
     const base::FilePath& profile_path) {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
-  if (signin_util::IsForceSigninEnabled() && force_signin_verifier_.get()) {
-    force_signin_verifier_->Cancel();
-  }
-#endif
-
   if (should_sign_out) {
     std::move(on_signout_decision_reached_)
         .Run(GetSignoutDecision(signout_source_metric));
@@ -668,8 +466,6 @@ void ChromeSigninClient::LockForceSigninProfile(
 }
 
 void ChromeSigninClient::ShowUserManager(const base::FilePath& profile_path) {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   ProfilePicker::Show(ProfilePicker::Params::FromEntryPoint(
       ProfilePicker::EntryPoint::kProfileLocked));
-#endif
 }

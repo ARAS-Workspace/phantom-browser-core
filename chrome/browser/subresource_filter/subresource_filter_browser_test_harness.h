@@ -17,12 +17,9 @@
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/infobars/core/confirm_infobar_delegate.h"
 #include "components/infobars/core/infobar.h"
-#include "components/safe_browsing/core/browser/db/util.h"
 #include "components/subresource_filter/content/browser/subresource_filter_observer.h"
 #include "components/subresource_filter/content/browser/subresource_filter_observer_manager.h"
-#include "components/subresource_filter/content/browser/subresource_filter_profile_context.h"
 #include "components/subresource_filter/content/browser/test_ruleset_publisher.h"
-#include "components/subresource_filter/core/browser/subresource_filter_features_test_support.h"
 #include "components/subresource_filter/core/common/test_ruleset_creator.h"
 #include "components/url_pattern_index/proto/rules.pb.h"
 #include "content/public/test/fenced_frame_test_util.h"
@@ -32,7 +29,6 @@
 
 namespace proto = url_pattern_index::proto;
 
-using subresource_filter::testing::ScopedSubresourceFilterConfigurator;
 using subresource_filter::testing::TestRulesetPublisher;
 using subresource_filter::testing::TestRulesetCreator;
 using subresource_filter::testing::TestRulesetPair;
@@ -43,41 +39,10 @@ class RenderFrameHost;
 class WebContents;
 }  // namespace content
 
-class TestSafeBrowsingDatabaseHelper;
 
 namespace subresource_filter {
 
-class AdsInterventionManager;
-class SubresourceFilterContentSettingsManager;
 class RulesetService;
-
-// Small helper mock to allow tests to set expectations about observations on
-// the subresource filter. Automatically registers and unregisters itself as an
-// observer for its lifetime.
-class MockSubresourceFilterObserver : public SubresourceFilterObserver {
- public:
-  explicit MockSubresourceFilterObserver(content::WebContents* web_contents);
-  ~MockSubresourceFilterObserver() override;
-
-  MOCK_METHOD2(OnPageActivationComputed,
-               void(content::NavigationHandle*, const mojom::ActivationState&));
-
- private:
-  base::ScopedObservation<SubresourceFilterObserverManager,
-                          SubresourceFilterObserver>
-      scoped_observation_{this};
-};
-
-// Matchers for mojom::ActivationState arguments.
-MATCHER(HasActivationLevelDisabled, "") {
-  return arg.activation_level == mojom::ActivationLevel::kDisabled;
-}
-MATCHER(HasActivationLevelDryRun, "") {
-  return arg.activation_level == mojom::ActivationLevel::kDryRun;
-}
-MATCHER(HasActivationLevelEnabled, "") {
-  return arg.activation_level == mojom::ActivationLevel::kEnabled;
-}
 
 // Class for shared test harness functionality to be used for both safe browsing
 // and fingerprinting protection browser tests.
@@ -100,18 +65,7 @@ class SubresourceFilterSharedBrowserTest : public PlatformBrowserTest {
 
   content::WebContents* web_contents();
 
-  content::RenderFrameHost* FindFrameByName(const std::string& name);
-
   bool WasParsedScriptElementLoaded(content::RenderFrameHost* rfh);
-
-  void ExpectParsedScriptElementLoadedStatusInFrames(
-      const std::vector<const char*>& frame_names,
-      const std::vector<bool>& expect_loaded);
-
-  void ExpectFramesIncludedInLayout(const std::vector<const char*>& frame_names,
-                                    const std::vector<bool>& expect_displayed);
-
-  void NavigateFrame(const char* frame_name, const GURL& url);
 };
 
 class SubresourceFilterBrowserTest : public SubresourceFilterSharedBrowserTest {
@@ -145,58 +99,11 @@ class SubresourceFilterBrowserTest : public SubresourceFilterSharedBrowserTest {
   static constexpr const char kEvaluationCPUDuration[] =
       "SubresourceFilter.SubresourceLoad.Evaluation.CPUDuration";
 
-  static constexpr const char kActivationDecision[] =
-      "SubresourceFilter.PageLoad.ActivationDecision";
-
-  // Names of navigation chain patterns histogram.
-  static constexpr const char kActivationListHistogram[] =
-      "SubresourceFilter.PageLoad.ActivationList";
-
-  static constexpr const char kPageLoadActivationStateHistogram[] =
-      "SubresourceFilter.PageLoad.ActivationState";
-  static constexpr const char kPageLoadActivationStateDidInheritHistogram[] =
-      "SubresourceFilter.PageLoad.ActivationState.DidInherit";
-
-  // Other histograms.
-  static constexpr const char kSubresourceFilterActionsHistogram[] =
-      "SubresourceFilter.Actions2";
-
-  bool AdsBlockedInContentSettings(content::RenderFrameHost* frame_host);
-
  protected:
   // InProcessBrowserTest:
-  void SetUp() override;
-  void TearDown() override;
   void SetUpOnMainThread() override;
 
-  virtual std::unique_ptr<TestSafeBrowsingDatabaseHelper> CreateTestDatabase();
-
-  void ConfigureAsPhishingURL(const GURL& url);
-
-  void ConfigureAsSubresourceFilterOnlyURL(const GURL& url);
-
-  void ConfigureURLWithWarning(
-      const GURL& url,
-      std::vector<safe_browsing::SubresourceFilterType> filter_types);
-
-  SubresourceFilterContentSettingsManager* settings_manager() const {
-    return profile_context_->settings_manager();
-  }
-
-  AdsInterventionManager* ads_intervention_manager() {
-    return profile_context_->ads_intervention_manager();
-  }
-
-  bool IsDynamicScriptElementLoaded(content::RenderFrameHost* rfh);
-
-  void InsertDynamicFrameWithScript();
-
-  void NavigateFromRendererSide(const GURL& url);
-
   void SetRulesetToDisallowURLsWithPathSuffix(const std::string& suffix);
-
-  void SetRulesetToDisallowURLsWithSubstrings(
-      std::vector<std::string_view> substrings);
 
   void SetRulesetWithRules(const std::vector<proto::UrlRule>& rules);
 
@@ -205,59 +112,10 @@ class SubresourceFilterBrowserTest : public SubresourceFilterSharedBrowserTest {
   void OpenAndPublishRuleset(RulesetService* ruleset_service,
                              const base::FilePath& indexed_ruleset_path);
 
-  void ResetConfiguration(Configuration config);
-
-  void ResetConfigurationToEnableOnPhishingSites(
-      bool measure_performance = false);
-
-  TestSafeBrowsingDatabaseHelper* database_helper() {
-    return database_helper_.get();
-  }
-
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 
   TestRulesetCreator ruleset_creator_;
-  ScopedSubresourceFilterConfigurator scoped_configuration_;
-
-  std::unique_ptr<TestSafeBrowsingDatabaseHelper> database_helper_;
-
-  // Owned by the profile.
-  raw_ptr<SubresourceFilterProfileContext, AcrossTasksDanglingUntriaged>
-      profile_context_;
-};
-
-// This class automatically syncs the SubresourceFilter SafeBrowsing list
-// without needing a chrome branded build.
-class SubresourceFilterListInsertingBrowserTest
-    : public SubresourceFilterBrowserTest {
-  std::unique_ptr<TestSafeBrowsingDatabaseHelper> CreateTestDatabase() override;
-};
-
-class SubresourceFilterPrerenderingBrowserTest
-    : public SubresourceFilterListInsertingBrowserTest {
- public:
-  SubresourceFilterPrerenderingBrowserTest();
-  ~SubresourceFilterPrerenderingBrowserTest() override;
-
-  void SetUp() override;
-
- protected:
-  content::test::PrerenderTestHelper prerender_helper_;
-};
-
-class SubresourceFilterFencedFrameBrowserTest
-    : public SubresourceFilterListInsertingBrowserTest {
- public:
-  SubresourceFilterFencedFrameBrowserTest() = default;
-  ~SubresourceFilterFencedFrameBrowserTest() override = default;
-
-  content::test::FencedFrameTestHelper& fenced_frame_test_helper() {
-    return fenced_frame_test_helper_;
-  }
-
- private:
-  content::test::FencedFrameTestHelper fenced_frame_test_helper_;
 };
 
 }  // namespace subresource_filter

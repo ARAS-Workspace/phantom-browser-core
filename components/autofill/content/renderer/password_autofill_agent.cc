@@ -57,7 +57,6 @@
 #include "components/password_manager/core/common/password_manager_constants.h"
 #include "components/password_manager/core/common/password_manager_features.h"
 #include "components/password_manager/core/common/password_manager_util.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "content/public/renderer/render_frame.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
@@ -498,16 +497,6 @@ bool HasTextInputs(const FormData& form_data) {
                              &FormFieldData::IsTextInputElement);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-bool IsWebAuthnForm(base::optional_ref<const FormData> form_data) {
-  auto has_webauthn_attribute = [](const FormFieldData& field) {
-    return field.parsed_autocomplete() && field.parsed_autocomplete()->webauthn;
-  };
-  return form_data &&
-         std::ranges::any_of(form_data->fields(), has_webauthn_attribute);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 FieldPropertiesFlags GetFieldFlags(AutofillSuggestionTriggerSource source) {
   return source == AutofillSuggestionTriggerSource::kManualFallbackPasswords
              ? FieldPropertiesFlags::
@@ -586,11 +575,6 @@ class PasswordAutofillAgent::DeferringPasswordManagerDriver
              renderer_id, value, autocomplete_attribute_has_username,
              is_likely_otp);
   }
-  void CheckSafeBrowsingReputation(const GURL& form_action,
-                                   const GURL& frame_url) override {
-    DeferMsg(&mojom::PasswordManagerDriver::CheckSafeBrowsingReputation,
-             form_action, frame_url);
-  }
   void FocusedInputChanged(
       FieldRendererId focused_field_id,
       mojom::FocusedFieldType focused_field_type) override {
@@ -626,23 +610,6 @@ PasswordAutofillAgent::FocusStateNotifier::GetFocusedFieldInfo(
     return {GetFieldType(form_control_element),
             form_util::GetFieldRendererId(form_control_element)};
   }
-  // Contenteditable focus notifications are only needed on Android to show
-  // the Keyboard Accessory via `ManualFillingController` and
-  // `ChromePasswordManagerClient::FocusedInputChanged`.
-  // On Desktop, contenteditable focus and suggestions are driven entirely by
-  // `AutofillAgent`.
-#if BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillAtMemorySupportContenteditableOnAndroid) &&
-      element && element.IsContentEditable()) {
-    if (std::optional<FormData> form =
-            form_util::FindFormForContentEditable(element)) {
-      CHECK_EQ(form->fields().size(), 1u);
-      return {mojom::FocusedFieldType::kContenteditableField,
-              form->fields().front().renderer_id()};
-    }
-  }
-#endif
   return {mojom::FocusedFieldType::kUnknown, FieldRendererId()};
 }
 
@@ -1325,35 +1292,6 @@ bool PasswordAutofillAgent::HasElementsToFill(
                                       *password_info);
 }
 
-void PasswordAutofillAgent::MaybeCheckSafeBrowsingReputation(
-    const WebInputElement& element) {
-  // Enabled on desktop and Android
-#if BUILDFLAG(FULL_SAFE_BROWSING) || BUILDFLAG(SAFE_BROWSING_DB_REMOTE)
-  // Note: A site may use a Password field to collect a CVV or a Credit Card
-  // number, but showing a slightly misleading warning here is better than
-  // showing no warning at all.
-  if (element.FormControlTypeForAutofill() != kInputPassword) {
-    return;
-  }
-  if (checked_safe_browsing_reputation_)
-    return;
-
-  checked_safe_browsing_reputation_ = true;
-  if (!unsafe_render_frame()) {
-    return;
-  }
-  WebLocalFrame* frame = unsafe_render_frame()->GetWebFrame();
-  GURL frame_url = GURL(frame->GetDocument().Url());
-  WebFormElement form_element = element.GetOwningFormForAutofill();
-  GURL action_url = form_element
-                        ? form_util::GetCanonicalActionForForm(form_element)
-                        : GURL();
-  if (auto* driver = unsafe_driver()) {
-    driver->CheckSafeBrowsingReputation(action_url, frame_url);
-  }
-#endif
-}
-
 bool PasswordAutofillAgent::FrameCanAccessPasswordManager() {
   if (!unsafe_render_frame()) {
     return false;
@@ -1554,14 +1492,12 @@ void PasswordAutofillAgent::SendPasswordForms(
     }
   }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // Provide warnings about the accessibility of password forms on the page.
   if (!password_forms_data.empty() &&
       (doc.Url().ProtocolIs(url::kHttpScheme) ||
        doc.Url().ProtocolIs(url::kHttpsScheme))) {
     page_passwords_analyser_.AnalyseDocumentDOM(frame);
   }
-#endif
 }
 
 void PasswordAutofillAgent::DispatchedDOMContentLoadedEvent(
@@ -1579,7 +1515,6 @@ void PasswordAutofillAgent::DidFinishLoad() {
 
 void PasswordAutofillAgent::DidCommitProvisionalLoad(
     ui::PageTransition transition) {
-  checked_safe_browsing_reputation_ = false;
   recorded_first_filling_result_ = false;
 }
 
@@ -1736,23 +1671,6 @@ void PasswordAutofillAgent::CheckViewAreaVisible(
   std::move(callback).Run(!element.VisibleBoundsInWidget().IsEmpty());
 }
 
-#if BUILDFLAG(IS_ANDROID)
-void PasswordAutofillAgent::TriggerFormSubmission() {
-  // Find the last interacted element to simulate an enter keystroke at.
-  WebFormControlElement form_control =
-      GetFormControlByRendererId(field_renderer_id_to_submit_);
-  if (!form_control) {
-    // The target field doesn't exist anymore. Don't try to submit it.
-    return;
-  }
-
-  // `form_control` can only be `WebInputElement`, not `WebSelectElement`.
-  WebInputElement input = form_control.To<WebInputElement>();
-  input.DispatchSimulatedEnter();
-  field_renderer_id_to_submit_ = FieldRendererId();
-}
-#endif
-
 std::optional<FormData> PasswordAutofillAgent::GetFormDataFromWebForm(
     const WebFormElement& web_form,
     const SynchronousFormCache& form_cache) {
@@ -1844,7 +1762,6 @@ PasswordAutofillAgent::CreateRequestForDomain(
                              &password_element, &password_info);
 
   if (!password_info) {
-    MaybeCheckSafeBrowsingReputation(element);
     if (!CanShowPopupWithoutPasswords(password_element)) {
       return std::nullopt;
     }
@@ -1904,13 +1821,9 @@ PasswordAutofillAgent::CreateManualFallbackRequest(
   WebInputElement username_element;
   WebInputElement password_element;
   PasswordInfo* password_info = nullptr;
-  if (!FindPasswordInfoForElement(element, UseFallbackData(false),
-                                  &username_element, &password_element,
-                                  &password_info)) {
-    // Perform this action only if there's no passwords saved for the triggering
-    // field. Manual fallback suggestions can be shown on any field.
-    MaybeCheckSafeBrowsingReputation(element);
-  }
+  FindPasswordInfoForElement(element, UseFallbackData(false),
+                             &username_element, &password_element,
+                             &password_info);
 
   if (!FrameCanAccessPasswordManager()) {
     return std::nullopt;
@@ -1944,7 +1857,6 @@ void PasswordAutofillAgent::CleanupOnDocumentShutdown() {
   field_data_manager().ClearData();
   previewed_elements_.clear();
   sent_request_to_store_ = false;
-  checked_safe_browsing_reputation_ = false;
   username_detector_cache_.clear();
   forms_structure_cache_.clear();
   autofilled_elements_cache_.clear();
@@ -1952,9 +1864,7 @@ void PasswordAutofillAgent::CleanupOnDocumentShutdown() {
   field_renderer_id_to_submit_ = FieldRendererId();
   suggestion_banned_fields_.clear();
   times_received_fill_data_.clear();
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   page_passwords_analyser_.Reset();
-#endif
 }
 
 void PasswordAutofillAgent::InformBrowserAboutUserInput(
@@ -2423,11 +2333,6 @@ void PasswordAutofillAgent::MaybeTriggerSuggestionsOnFocusedElement(
   std::optional<FormData> form_data = GetFormDataFromWebForm(
       focused_element.GetOwningFormForAutofill(), /*form_cache=*/{});
   if (form_data && (times_received_fill_data_[form_data->renderer_id()] == 1) &&
-#if BUILDFLAG(IS_ANDROID)
-      // Limit showing suggestions on autofocus to WebAuthn forms only, since
-      // Android suggestion UI (TTF) can be much more intrusive.
-      IsWebAuthnForm(form_data) &&
-#endif  // BUILDFLAG(IS_ANDROID)
       base::FeatureList::IsEnabled(
           password_manager::features::kShowSuggestionsOnAutofocus)) {
     // Updating the focused field in the `FocusStateNotifier` to the currently

@@ -48,75 +48,36 @@ ACCOUNT_CAPABILITY(kCanFetchFamilyMemberInfoCapabilityName,
                    CAN_FETCH_FAMILY_MEMBER_INFO_CAPABILITY_NAME,
                    "accountcapabilities/ge2dinbnmnqxa")
 
-#if !BUILDFLAG(IS_IOS)
 ACCOUNT_CAPABILITY(kCanHaveEmailAddressDisplayedCapabilityName,
                    CAN_HAVE_EMAIL_ADDRESS_DISPLAYED_CAPABILITY_NAME,
                    "accountcapabilities/haytqlldmfya")
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
 ACCOUNT_CAPABILITY(kCanMakeChromeSearchEngineChoiceScreenChoice,
                    CAN_MAKE_CHROME_SEARCH_ENGINE_CHOICE_SCREEN_CHOICE,
                    "accountcapabilities/ge4tenznmnqxa")
-#endif
 
-#if !BUILDFLAG(IS_IOS)
 ACCOUNT_CAPABILITY(kCanRunChromePrivacySandboxTrialsCapabilityName,
                    CAN_RUN_CHROME_PRIVACY_SANDBOX_TRIALS_CAPABILITY_NAME,
                    "accountcapabilities/gu2dqlldmfya")
-#endif
 
 ACCOUNT_CAPABILITY(
     kCanShowHistorySyncOptInsWithoutMinorModeRestrictionsCapabilityName,
     CAN_SHOW_HISTORY_SYNC_OPT_INS_WITHOUT_MINOR_MODE_RESTRICTIONS_CAPABILITY_NAME,
     "accountcapabilities/gi2tklldmfya")
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_IOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 ACCOUNT_CAPABILITY(kCanSubmitFeedbackInChromeCapabilityName,
                    CAN_SUBMIT_FEEDBACK_IN_CHROME_CAPABILITY_NAME,
                    "accountcapabilities/gizdqmrnmnqxa")
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-ACCOUNT_CAPABILITY(kCanToggleAutoUpdatesName,
-                   CAN_TOGGLE_AUTO_UPDATES_NAME,
-                   "accountcapabilities/gu4dmlldmfya")
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-ACCOUNT_CAPABILITY(kCanUseChromeOSGenerativeAi,
-                   CAN_USE_CHROMEOS_GENERATIVE_AI,
-                   "accountcapabilities/ge3dgmjnmnqxa")
-#endif
-
-#if !BUILDFLAG(IS_IOS)
-ACCOUNT_CAPABILITY(kCanUseDevToolsGenerativeAiFeaturesCapabilityName,
-                   CAN_USE_DEVTOOLS_GENERATIVE_AI_FEATURES_CAPABILITY_NAME,
-                   "accountcapabilities/geztenjnmnqxa")
-#endif
-
-#if !BUILDFLAG(IS_IOS)
 ACCOUNT_CAPABILITY(kCanUseEduFeaturesCapabilityName,
                    CAN_USE_EDU_FEATURES_CAPABILITY_NAME,
                    "accountcapabilities/gezdsmbnmnqxa")
-#endif
 
 ACCOUNT_CAPABILITY(kCanUseGeminiInChromeCapabilityName,
                    CAN_USE_GEMINI_IN_CHROME_CAPABILITY_NAME,
                    "accountcapabilities/giytmnrnmnqxa")
-
-#if BUILDFLAG(IS_CHROMEOS)
-ACCOUNT_CAPABILITY(kCanUseGenerativeAiInRecorderApp,
-                   CAN_USE_GENERATIVE_AI_IN_RECORDER_APP,
-                   "accountcapabilities/ge2tkobnmnqxa")
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-ACCOUNT_CAPABILITY(kCanUseGenerativeAiPhotoEditing,
-                   CAN_USE_GENERATIVE_AI_PHOTO_EDITING,
-                   "accountcapabilities/ge3dgobnmnqxa")
-#endif
 
 ACCOUNT_CAPABILITY(kCanUseMantaServiceName,
                    CAN_USE_MANTA_SERVICE_NAME,
@@ -156,36 +117,7 @@ ACCOUNT_CAPABILITY(kIsSubjectToParentalControlsCapabilityName,
                    IS_SUBJECT_TO_PARENTAL_CONTROLS_CAPABILITY_NAME,
                    "accountcapabilities/guydolldmfya")
 
-#if BUILDFLAG(IS_IOS)
-ACCOUNT_CAPABILITY_F(
-    kCanContextuallyShowHistorySyncOptInsWithoutMinorModeRestrictionsCapabilityName,
-    CAN_CONTEXTUALLY_SHOW_HISTORY_SYNC_OPT_INS_WITHOUT_MINOR_MODE_RESTRICTIONS_CAPABILITY_NAME,
-    "accountcapabilities/giztknjnmnqxa",
-    switches::kReadContextualAccountCapabilities)
-#endif
-
-#if BUILDFLAG(IS_IOS)
-ACCOUNT_CAPABILITY_F(kCanContextuallyUseGeminiInChromeCapabilityName,
-                     CAN_CONTEXTUALLY_USE_GEMINI_IN_CHROME_NAME,
-                     "accountcapabilities/giztmobnmnqxa",
-                     switches::kReadContextualAccountCapabilities)
-#endif
-
-#if BUILDFLAG(IS_IOS)
-ACCOUNT_CAPABILITY_F(kCanContextuallyUseModelExecutionFeaturesName,
-                     CAN_CONTEXTUALLY_USE_MODEL_EXECUTION_FEATURES_NAME,
-                     "accountcapabilities/giztinznmnqxa",
-                     switches::kReadContextualAccountCapabilities)
-#endif
-
-#if BUILDFLAG(IS_IOS)
-ACCOUNT_CAPABILITY_F(kCanSignInToChromeCapabilityName,
-                     CAN_SIGN_IN_TO_CHROME_CAPABILITY_NAME,
-                     "accountcapabilities/giztambnmnqxa",
-                     switches::kEnforceCanSignInToChromeCapability)
-#endif
-
-#if !defined(NDEBUG) && !BUILDFLAG(IS_ANDROID)
+#if !defined(NDEBUG)
 // This is a fake account capability, used for unit tests only.
 // To avoid additional fetches in production code, only define this in debug
 // builds.
@@ -203,28 +135,10 @@ ACCOUNT_CAPABILITY_F(
     "accountcapabilities/gmydemrnmnqxa",
     switches::kReadIsSubjectToUniversalOptOutCapability)
 
-#if BUILDFLAG(IS_IOS)
-ACCOUNT_CAPABILITY_F(kMustFetchAppleAgeRangeInChromeCapabilityName,
-                     MUST_FETCH_APPLE_AGE_RANGE_IN_CHROME_CAPABILITY_NAME,
-                     "accountcapabilities/gi3dkmbnmnqxa",
-                     switches::kBuildExternalPrivacyContext)
-#endif
-
-#if BUILDFLAG(IS_IOS)
-ACCOUNT_CAPABILITY_F(kMustSkipAppleAgeRangeInChromeCapabilityName,
-                     MUST_SKIP_APPLE_AGE_RANGE_IN_CHROME_CAPABILITY_NAME,
-                     "accountcapabilities/gi2tqnbnmnqxa",
-                     switches::kBuildExternalPrivacyContext)
-#endif
-
 ACCOUNT_CAPABILITY_F(
     kSupportsWalletPrivatePassesInAutofillCapabilityName,
     SUPPORTS_WALLET_PRIVATE_PASSES_IN_AUTOFILL_NAME,
-#if BUILDFLAG(IS_IOS)
-    "accountcapabilities/gmzdsnrnmnqxa",
-#else
     "accountcapabilities/gi3dknrnmnqxa",
-#endif
     switches::kReadSupportsWalletPrivatePassesInAutofillCapability)
 
 // keep-sorted end

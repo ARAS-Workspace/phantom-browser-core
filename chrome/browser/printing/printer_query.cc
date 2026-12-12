@@ -27,23 +27,9 @@
 #include "printing/print_settings.h"
 #include "ui/gfx/native_ui_types.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/android/tab_android.h"
-#include "printing/printing_context_android.h"
-#endif
-
 #if BUILDFLAG(ENABLE_OOP_PRINTING)
 #include "chrome/browser/printing/oop_features.h"
 #include "chrome/browser/printing/printer_query_oop.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/strings/utf_string_conversions.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-// Must come after all headers that specialize FromJniType() / ToJniType().
-#include "chrome/android/chrome_jni_headers/TabPrinter_jni.h"  // nogncheck
 #endif
 
 namespace printing {
@@ -247,53 +233,6 @@ void PrinterQuery::SetSettings(base::DictValue new_settings,
                      /*maybe_is_modifiable=*/std::nullopt));
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void PrinterQuery::SetSettingsFromPOD(
-    std::unique_ptr<PrintSettings> new_settings,
-    base::OnceClosure callback) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  // `this` is owned by `callback`, so `base::Unretained()` is safe.
-  UpdatePrintSettingsFromPOD(
-      std::move(new_settings),
-      base::BindOnce(&PrinterQuery::PostSettingsDone, base::Unretained(this),
-                     std::move(callback),
-                     /*maybe_is_modifiable=*/std::nullopt));
-}
-#endif
-
-#if BUILDFLAG(IS_WIN)
-void PrinterQuery::UpdatePrintableArea(
-    PrintSettings* print_settings,
-    OnDidUpdatePrintableAreaCallback callback) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  scoped_refptr<PrintBackend> print_backend =
-      PrintBackend::CreateInstance(g_browser_process->GetApplicationLocale());
-
-  // Blocking is needed here because Windows printer drivers are oftentimes
-  // not thread-safe and have to be accessed on the UI thread.
-  base::ScopedAllowBlocking allow_blocking;
-  std::string printer_name = base::UTF16ToUTF8(print_settings->device_name());
-  crash_keys::ScopedPrinterInfo crash_key(
-      printer_name, print_backend->GetPrinterDriverInfo(printer_name));
-
-  PRINTER_LOG(EVENT) << "Updating paper printable area in-process for "
-                     << printer_name;
-
-  const PrintSettings::RequestedMedia& media =
-      print_settings->requested_media();
-  std::optional<gfx::Rect> printable_area_um =
-      print_backend->GetPaperPrintableArea(printer_name, media.vendor_id,
-                                           media.size_microns);
-  if (!printable_area_um.has_value()) {
-    std::move(callback).Run(/*success=*/false);
-    return;
-  }
-
-  print_settings->UpdatePrinterPrintableArea(printable_area_um.value());
-  std::move(callback).Run(/*success=*/true);
-}
-#endif
-
 // static
 void PrinterQuery::ApplyDefaultPrintableAreaToVirtualPrinterPrintSettings(
     PrintSettings& print_settings) {
@@ -335,11 +274,6 @@ void PrinterQuery::UpdatePrintSettings(base::DictValue new_settings,
   mojom::PrinterType type = static_cast<mojom::PrinterType>(
       new_settings.FindInt(kSettingPrinterType).value());
   if (type == mojom::PrinterType::kLocal) {
-#if BUILDFLAG(IS_WIN)
-    // Blocking is needed here because Windows printer drivers are oftentimes
-    // not thread-safe and have to be accessed on the UI thread.
-    base::ScopedAllowBlocking allow_blocking;
-#endif
     scoped_refptr<PrintBackend> print_backend =
         PrintBackend::CreateInstance(g_browser_process->GetApplicationLocale());
     std::string printer_name = *new_settings.FindString(kSettingDeviceName);
@@ -362,27 +296,11 @@ void PrinterQuery::UpdatePrintSettings(base::DictValue new_settings,
 
   mojom::ResultCode result;
   {
-#if BUILDFLAG(IS_WIN)
-    // Blocking is needed here because Windows printer drivers are oftentimes
-    // not thread-safe and have to be accessed on the UI thread.
-    base::ScopedAllowBlocking allow_blocking;
-#endif
     result = printing_context_->UpdatePrintSettings(std::move(new_settings));
   }
 
   InvokeSettingsCallback(std::move(callback), result);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-void PrinterQuery::UpdatePrintSettingsFromPOD(
-    std::unique_ptr<PrintSettings> new_settings,
-    SettingsCallback callback) {
-  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  mojom::ResultCode result =
-      printing_context_->UpdatePrintSettingsFromPOD(std::move(new_settings));
-  InvokeSettingsCallback(std::move(callback), result);
-}
-#endif
 
 std::unique_ptr<PrintJobWorker> PrinterQuery::CreatePrintJobWorker(
     PrintJob* print_job) {
@@ -404,28 +322,6 @@ void PrinterQuery::GetSettingsWithUI(uint32_t document_page_count,
 
   content::WebContents* web_contents = GetWebContents();
 
-#if BUILDFLAG(IS_ANDROID)
-  if (is_scripted) {
-    TabAndroid* tab =
-        web_contents ? TabAndroid::FromWebContents(web_contents) : nullptr;
-
-    // Regardless of whether the following call fails or not, the javascript
-    // call will return since startPendingPrint will make it return immediately
-    // in case of error.
-    if (tab) {
-      JNIEnv* env = base::android::AttachCurrentThread();
-      auto* printing_context_delegate = static_cast<PrintingContextDelegate*>(
-          printing_context_delegate_.get());
-      // TODO(crbug.com/379869738) Remove GetUnsafeValue.
-      PrintingContextAndroid::SetPendingPrint(
-          web_contents->GetTopLevelNativeWindow(),
-          Java_TabPrinter_getPrintable(env, tab->GetJavaObject()),
-          printing_context_delegate->rfh_id().child_id.GetUnsafeValue(),
-          printing_context_delegate->rfh_id().frame_routing_id);
-    }
-  }
-#endif
-
   // Running a dialog causes an exit to webpage-initiated fullscreen.
   // http://crbug.com/41322524
   if (web_contents && web_contents->IsFullscreen()) {
@@ -445,11 +341,6 @@ void PrinterQuery::UseDefaultSettings(SettingsCallback callback) {
   PRINTER_LOG(EVENT) << "Using printer default settings in-process";
   mojom::ResultCode result;
   {
-#if BUILDFLAG(IS_WIN)
-    // Blocking is needed here because Windows printer drivers are oftentimes
-    // not thread-safe and have to be accessed on the UI thread.
-    base::ScopedAllowBlocking allow_blocking;
-#endif
     result = printing_context_->UseDefaultSettings();
   }
   InvokeSettingsCallback(std::move(callback), result);

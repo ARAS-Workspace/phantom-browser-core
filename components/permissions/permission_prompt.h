@@ -13,8 +13,8 @@
 #include "base/memory/raw_ptr.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_request_data.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/permission_uma_constants.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
@@ -22,10 +22,6 @@
 namespace content {
 class WebContents;
 }
-
-namespace ui {
-class Event;
-}  // namespace ui
 
 namespace permissions {
 enum class PermissionPromptDisposition;
@@ -88,8 +84,6 @@ class PermissionPrompt {
     // Called to explicitly finalize the current requests.
     virtual void FinalizeCurrentRequests() = 0;
 
-    virtual void OpenHelpCenterLink(const ui::Event& event) = 0;
-
     // This method preemptively ignores a permission request but does not
     // finalize a permission prompt. That is needed in case a permission prompt
     // is a quiet chip. This should be called only if an origin is subscribed to
@@ -108,10 +102,6 @@ class PermissionPrompt {
     // that might trigger the current request to use the quiet UI.
     virtual bool ShouldCurrentRequestUseQuietUI() const = 0;
 
-    // If the LocationBar is not visible, there is no place to display a quiet
-    // permission prompt. Abusive prompts will be ignored.
-    virtual bool ShouldDropCurrentRequestIfCannotShowQuietly() const = 0;
-
     // Whether the current request has been shown to the user at least once.
     virtual bool WasCurrentRequestAlreadyDisplayed() = 0;
 
@@ -128,15 +118,6 @@ class PermissionPrompt {
 
     // Set when the user made any decision for manage settings.
     virtual void SetManageClicked() = 0;
-
-    // Set when the user made any decision for clicking on learn more link.
-    virtual void SetLearnMoreClicked() = 0;
-
-    // HaTS surveys may display at an inconvenient time, such as when a chip
-    // shown collapses after a certain timeout. To prevent affecting
-    // usability, this setter sets a callback that is be called when a HaTS
-    // survey is triggered to take appropriate actions.
-    virtual void SetHatsShownCallback(base::OnceCallback<void()> callback) = 0;
 
     virtual content::WebContents* GetAssociatedWebContents() = 0;
 

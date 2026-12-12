@@ -39,10 +39,6 @@
 #include "ui/views/controls/textfield/textfield_controller.h"
 #include "ui/views/view.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ui/base/ime/ash/input_method_manager.h"
-#endif
-
 class LocationBarView;
 class IconLabelBubbleView;
 
@@ -82,9 +78,6 @@ struct OmniboxState : public base::SupportsUserData::Data {
 class OmniboxViewViews
     : public OmniboxView,
       public OmniboxContextMenuMixin<views::Textfield>,
-#if BUILDFLAG(IS_CHROMEOS)
-      public ash::input_method::InputMethodManager::CandidateWindowObserver,
-#endif
       public views::TextfieldController,
       public ui::CompositorObserver,
       public TemplateURLServiceObserver,
@@ -173,8 +166,6 @@ class OmniboxViewViews
   void SelectAll(bool reversed) override;
   void RevertAll() override;
   void SetFocus(bool is_user_initiated) override;
-  void ApplyFocusRingToAimButton(bool focus_aim) override;
-  bool AimButtonVisible() const override;
   bool IsImeShowingPopup() const override;
 
   // views::Textfield:
@@ -336,14 +327,6 @@ class OmniboxViewViews
       const gfx::Point& point,
       ui::mojom::MenuSourceType source_type);
 
-  // ash::input_method::InputMethodManager::CandidateWindowObserver:
-#if BUILDFLAG(IS_CHROMEOS)
-  void CandidateWindowOpened(
-      ash::input_method::InputMethodManager* manager) override;
-  void CandidateWindowClosed(
-      ash::input_method::InputMethodManager* manager) override;
-#endif
-
   // views::TextfieldController:
   void ContentsChanged(views::Textfield* sender,
                        const std::u16string& new_contents) override;
@@ -399,7 +382,6 @@ class OmniboxViewViews
 
   // Returns the AI Mode page action icon view, if present, or nullptr if the
   // view doesn't exist.
-  IconLabelBubbleView* GetAiModePageActionIconView() const;
 
   // When true, the location bar view is read only and also is has a slightly
   // different presentation (smaller font size). This is used for popups.
@@ -418,13 +400,6 @@ class OmniboxViewViews
 
   // |location_bar_view_| can be NULL in tests.
   raw_ptr<LocationBarView> location_bar_view_;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // True if the IME candidate window is open. When this is true, we want to
-  // avoid showing the popup. So far, the candidate window is detected only
-  // on Chrome OS.
-  bool ime_candidate_window_open_ = false;
-#endif
 
   // True if any mouse button is currently depressed.
   bool is_mouse_pressed_ = false;
@@ -490,11 +465,9 @@ class OmniboxViewViews
   // Used to track whether focus indicators have been changed to show the AI
   // mode page action icon as focused. Only used when keyboard accessibility is
   // disabled (which currently only happens on Mac).
-  bool aim_page_action_icon_has_fake_focus_ = false;
 
   // Used to track whether the AIM hint has been shown during a single focus
   // session (omnibox focused -> omnibox blurred).
-  bool aim_hint_shown_ = false;
 
   base::ScopedObservation<ui::Compositor, ui::CompositorObserver>
       scoped_compositor_observation_{this};

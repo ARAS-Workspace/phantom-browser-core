@@ -69,10 +69,6 @@ class FileSystemChooserBrowserTest : public ContentBrowserTest {
 
   void SetUp() override {
     ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
-#if BUILDFLAG(IS_WIN)
-    // Convert path to long format to avoid mixing long and 8.3 formats in test.
-    ASSERT_TRUE(temp_dir_.Set(base::MakeLongFilePath(temp_dir_.Take())));
-#endif  // BUILDFLAG(IS_WIN)
 
     // Register an external mount point to test support for virtual paths.
     // This maps the virtual path a native local path to make these tests work
@@ -2227,15 +2223,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, DontShowWhileInactive) {
   EXPECT_EQ(recorder.state, SelectFileDialogRecorder::kNotCreated);
 }
 
-// TODO(crbug.com/457495639): We need a different way to detect when a
-// WebContents is no longer displayed to the user for android since the
-// intent to select a file always causes a HIDDEN event as the whole app
-// receives onStop().
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ShowThenHide DISABLED_ShowThenHide
-#else
 #define MAYBE_ShowThenHide ShowThenHide
-#endif
 // Show the dialog then hide the WebContents and ensure the dialog is dismissed.
 IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest, MAYBE_ShowThenHide) {
   GURL url = embedded_test_server()->GetURL("/title1.html");

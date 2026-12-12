@@ -20,21 +20,10 @@ function addPrivacyChildRoutes(r: Partial<SettingsRoutes>) {
 
   const visibility = pageVisibility || {};
 
-  if (visibility.safetyHub !== false) {
-    r.SAFETY_HUB = r.PRIVACY.createChild('/safetyCheck');
-  }
-
-  if (loadTimeData.getBoolean('showPrivacyGuide')) {
-    r.PRIVACY_GUIDE = r.PRIVACY.createChild('guide');
-  }
   r.SITE_SETTINGS = r.PRIVACY.createChild('/content');
   r.SECURITY = r.PRIVACY.createChild('/security');
 
   r.COOKIES = r.PRIVACY.createChild('/cookies');
-
-  if (loadTimeData.getBoolean('enableSecurityKeysSubpage')) {
-    r.SECURITY_KEYS = r.SECURITY.createChild('/securityKeys');
-  }
 
   r.SITE_SETTINGS_ALL = r.SITE_SETTINGS.createChild('all');
   r.SITE_SETTINGS_SITE_DETAILS =
@@ -44,7 +33,6 @@ function addPrivacyChildRoutes(r: Partial<SettingsRoutes>) {
 
   // TODO(tommycli): Find a way to refactor these repetitive category
   // routes.
-  r.SITE_SETTINGS_ADS = r.SITE_SETTINGS.createChild('ads');
   r.SITE_SETTINGS_AR = r.SITE_SETTINGS.createChild('ar');
   r.SITE_SETTINGS_AUTOMATIC_DOWNLOADS =
       r.SITE_SETTINGS.createChild('automaticDownloads');
@@ -86,13 +74,6 @@ function addPrivacyChildRoutes(r: Partial<SettingsRoutes>) {
   r.SITE_SETTINGS_NOTIFICATIONS = r.SITE_SETTINGS.createChild('notifications');
   r.SITE_SETTINGS_POPUPS = r.SITE_SETTINGS.createChild('popups');
   r.SITE_SETTINGS_MIDI_DEVICES = r.SITE_SETTINGS.createChild('midiDevices');
-  r.SITE_SETTINGS_USB_DEVICES = r.SITE_SETTINGS.createChild('usbDevices');
-  r.SITE_SETTINGS_HID_DEVICES = r.SITE_SETTINGS.createChild('hidDevices');
-  r.SITE_SETTINGS_SERIAL_PORTS = r.SITE_SETTINGS.createChild('serialPorts');
-  if (loadTimeData.getBoolean('enableWebBluetoothNewPermissionsBackend')) {
-    r.SITE_SETTINGS_BLUETOOTH_DEVICES =
-        r.SITE_SETTINGS.createChild('bluetoothDevices');
-  }
   r.SITE_SETTINGS_ZOOM_LEVELS = r.SITE_SETTINGS.createChild('zoomLevels');
   r.SITE_SETTINGS_PDF_DOCUMENTS = r.SITE_SETTINGS.createChild('pdfDocuments');
   r.SITE_SETTINGS_PROTECTED_CONTENT =
@@ -123,10 +104,6 @@ function addPrivacyChildRoutes(r: Partial<SettingsRoutes>) {
   r.SITE_SETTINGS_STORAGE_ACCESS = r.SITE_SETTINGS.createChild('storageAccess');
   r.SITE_SETTINGS_AUTOMATIC_FULLSCREEN =
       r.SITE_SETTINGS.createChild('automaticFullScreen');
-  if (loadTimeData.getBoolean('enableWebAppInstallation')) {
-    r.SITE_SETTINGS_WEB_APP_INSTALLATION =
-        r.SITE_SETTINGS.createChild('webApplications');
-  }
   if (loadTimeData.getBoolean('enableLocalNetworkAccessSetting')) {
     r.SITE_SETTINGS_LOCAL_NETWORK = r.SITE_SETTINGS.createChild('localNetwork');
     r.SITE_SETTINGS_LOOPBACK_NETWORK =
@@ -160,7 +137,6 @@ function createRoutes(): SettingsRoutes {
         '/people', 'people', loadTimeData.getString('peoplePageTitle'));
     if (loadTimeData.getBoolean('replaceSyncPromosWithSignInPromos')) {
       r.ACCOUNT = r.PEOPLE.createChild('/account');
-      r.GOOGLE_SERVICES = r.PEOPLE.createChild('/googleServices');
     }
     // <if expr="not is_chromeos">
     r.SIGN_OUT = r.PEOPLE.createChild('/signOut');
@@ -174,66 +150,12 @@ function createRoutes(): SettingsRoutes {
     r.SYNC_ADVANCED = r.SYNC.createChild('/syncSetup/advanced');
   }
 
-  if (visibility.ai !== false && loadTimeData.getBoolean('showAiPage')) {
-    r.AI = r.BASIC.createSection(
-        '/ai', 'ai', loadTimeData.getString('aiPageTitle'));
-    if (loadTimeData.getBoolean('enableAiModeSearchSetting')) {
-      r.AI_MODE_SEARCH = r.AI.createChild('/ai/aiModeSearch');
-    }
-    if (loadTimeData.getBoolean('showHistorySearchControl')) {
-      r.HISTORY_SEARCH = r.AI.createChild('/ai/historySearch');
-    }
-    if (loadTimeData.getBoolean('showComposeControl')) {
-      r.OFFER_WRITING_HELP = r.AI.createChild('/ai/helpMeWrite');
-    }
-    if (loadTimeData.getBoolean('showGlicSettings')) {
-      r.GEMINI = r.AI.createChild('/ai/gemini');
-      if (loadTimeData.getBoolean('actorLoginFederatedLoginSupportEnabled')) {
-        r.GEMINI_LOGIN = r.GEMINI.createChild('/ai/gemini/login');
-      }
-    }
-    if (loadTimeData.getBoolean('showAiSuggestionsControl')) {
-      r.AI_SUGGESTIONS = r.AI.createChild('/ai/suggestions');
-    }
-    if (loadTimeData.getBoolean('showInlineCueMenuControl')) {
-      r.INLINE_CUE_MENU = r.AI.createChild('/ai/inlineCueMenu');
-    }
-    if (loadTimeData.getBoolean('showSkillsSettingPage')) {
-      r.SKILLS = r.AI.createChild('/ai/skills');
-    }
-    if (loadTimeData.getBoolean('showDictationControl')) {
-      r.DICTATION = r.AI.createChild('/ai/dictation');
-    }
-  }
 
   if (visibility.appearance !== false) {
     r.APPEARANCE = r.BASIC.createSection(
         '/appearance', 'appearance',
         loadTimeData.getString('appearancePageTitle'));
     r.FONTS = r.APPEARANCE.createChild('/fonts');
-  }
-
-  if (visibility.yourSavedInfo !== false) {
-    r.AUTOFILL = r.BASIC.createSection(
-        '/autofill', 'yourSavedInfo',
-        loadTimeData.getString('autofillPageTitle'));
-
-    r.PAYMENTS = r.AUTOFILL.createChild('/payments');
-    r.CONTACT_INFO =
-        r.AUTOFILL.createChild('/contactInfo');
-    r.IDENTITY_DOCS =
-        r.AUTOFILL.createChild('/identityDocs');
-    r.TRAVEL = r.AUTOFILL.createChild('/travel');
-    if (loadTimeData.getBoolean('shoppingIntegrationEnabled')) {
-      r.SHOPPING = r.AUTOFILL.createChild('/shopping');
-    }
-    if (loadTimeData.getBoolean('showSuggestionsFromGeminiSettings')) {
-      r.SUGGESTIONS_FROM_GEMINI =
-          r.AUTOFILL.createChild('/enhancedAutofill');
-    }
-    // <if expr="is_win or is_macosx">
-    r.PASSKEYS = r.AUTOFILL.createChild('/passkeys');
-    // </if>
   }
 
   if (visibility.privacy !== false) {
@@ -262,25 +184,12 @@ function createRoutes(): SettingsRoutes {
     r.LANGUAGES = r.ADVANCED.createSection(
         '/languages', 'languages',
         loadTimeData.getString('languagesPageTitle'));
-    r.SPELL_CHECK = r.LANGUAGES.createSection('/spellCheck', 'languages');
-    // <if expr="not is_chromeos and not is_macosx">
-    r.EDIT_DICTIONARY = r.SPELL_CHECK.createChild('/editDictionary');
-    // </if>
   }
 
   if (visibility.downloads !== false) {
     r.DOWNLOADS = r.ADVANCED.createSection(
         '/downloads', 'downloads',
         loadTimeData.getString('downloadsPageTitle'));
-  }
-
-  if (visibility.a11y !== false) {
-    r.ACCESSIBILITY = r.ADVANCED.createSection(
-        '/accessibility', 'a11y', loadTimeData.getString('a11yPageTitle'));
-
-    // <if expr="is_linux">
-    r.CAPTIONS = r.ACCESSIBILITY.createChild('/captions');
-    // </if>
   }
 
   // <if expr="not is_chromeos">

@@ -28,7 +28,6 @@
 #include "base/observer_list.h"
 #include "base/supports_user_data.h"
 #include "base/task/sequenced_task_runner.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/payments/autofill_offer_data.h"
@@ -1159,19 +1158,6 @@ WebDatabase::State AutofillWebDataBackendImpl::ClearLocalCvcs(WebDatabase* db) {
   ReportResult(Result::kClearLocalCvcs_Failure);
   return WebDatabase::COMMIT_NOT_NEEDED;
 }
-
-#if BUILDFLAG(IS_IOS)
-WebDatabase::State AutofillWebDataBackendImpl::CleanupForCrbug445879524(
-    WebDatabase* db) {
-  DCHECK(owning_task_runner()->RunsTasksInCurrentSequence());
-  if (PaymentsAutofillTable::FromWebDatabase(db)->CleanupForCrbug445879524()) {
-    ReportResult(Result::kCleanupForCrbug445879524_Success);
-    return WebDatabase::COMMIT_NEEDED;
-  }
-  ReportResult(Result::kCleanupForCrbug445879524_Failure);
-  return WebDatabase::COMMIT_NOT_NEEDED;
-}
-#endif  // BUILDFLAG(IS_IOS)
 
 std::unique_ptr<WDTypedResult>
 AutofillWebDataBackendImpl::GetPaymentsCustomerData(WebDatabase* db) {

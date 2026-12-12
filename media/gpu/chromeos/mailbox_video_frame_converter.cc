@@ -232,9 +232,8 @@ MailboxVideoFrameConverter::GenerateSharedImage(
                            VideoPixelFormatToString(origin_frame->format()));
     return nullptr;
   }
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
-  // If format is true multiplanar format, we prefer external sampler on
-  // ChromeOS and Linux.
+#if BUILDFLAG(IS_LINUX)
+  // If format is true multiplanar format, we prefer external sampler on Linux.
   if (si_format->is_multi_plane()) {
     si_format->SetPrefersExternalSampler();
   }

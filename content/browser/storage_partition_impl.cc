@@ -54,7 +54,6 @@
 #include "content/browser/background_fetch/background_fetch_context.h"
 #include "content/browser/blob_storage/blob_registry_wrapper.h"
 #include "content/browser/blob_storage/chrome_blob_storage_context.h"
-#include "content/browser/bluetooth/bluetooth_allowed_devices_map.h"
 #include "content/browser/broadcast_channel/broadcast_channel_service.h"
 #include "content/browser/browsing_data/clear_site_data_handler.h"
 #include "content/browser/browsing_data/storage_partition_code_cache_data_remover.h"
@@ -84,9 +83,7 @@
 #include "content/browser/network_context_client_base_impl.h"
 #include "content/browser/network_service_instance_impl.h"
 #include "content/browser/notifications/platform_notification_context_impl.h"
-#include "content/browser/payments/payment_app_context_impl.h"
 #include "content/browser/preloading/prerender/prerender_final_status.h"
-#include "content/browser/push_messaging/push_messaging_context.h"
 #include "content/browser/quota/quota_context.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_request.h"
@@ -165,12 +162,6 @@
 #include "third_party/blink/public/mojom/use_counter/metrics/web_feature.mojom.h"
 #include "url/scheme_host_port.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "content/public/browser/android/java_interfaces.h"
-#include "net/android/http_auth_negotiate_android.h"
-#include "services/service_manager/public/cpp/interface_provider.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS)
 #include "content/browser/media/cdm_storage_common.h"
 #include "content/browser/media/cdm_storage_manager.h"
@@ -217,7 +208,6 @@ void RunInProcessStorageService(
                                                     /*io_task_runner=*/nullptr);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void BindStorageServiceFilesystemImpl(
     const base::FilePath& directory_path,
     mojo::PendingReceiver<storage::mojom::Directory> receiver) {
@@ -226,13 +216,11 @@ void BindStorageServiceFilesystemImpl(
           directory_path, storage::FilesystemImpl::ClientType::kUntrusted),
       std::move(receiver));
 }
-#endif
 
 mojo::Remote<storage::mojom::StorageService>& GetStorageServiceRemote() {
   mojo::Remote<storage::mojom::StorageService>& remote =
       GetStorageServiceRemoteStorage();
   if (!remote) {
-#if !BUILDFLAG(IS_ANDROID)
     const base::FilePath sandboxed_data_dir =
         GetContentClient()
             ->browser()
@@ -263,9 +251,7 @@ mojo::Remote<storage::mojom::StorageService>& GetStorageServiceRemote() {
                          &BindStorageServiceFilesystemImpl, sandboxed_data_dir,
                          directory.InitWithNewPipeAndPassReceiver()));
       remote->SetDataDirectory(sandboxed_data_dir, std::move(directory));
-    } else
-#endif  // !BUILDFLAG(IS_ANDROID)
-    {
+    } else {
       GetIOThreadTaskRunner({})->PostTask(
           FROM_HERE, base::BindOnce(&RunInProcessStorageService,
                                     remote.BindNewPipeAndPassReceiver()));
@@ -728,18 +714,6 @@ class SSLErrorDelegate : public SSLErrorHandler::Delegate {
       response_;
   base::WeakPtrFactory<SSLErrorDelegate> weak_factory_{this};
 };
-
-#if BUILDFLAG(IS_ANDROID)
-void FinishGenerateNegotiateAuthToken(
-    std::unique_ptr<net::android::HttpAuthNegotiateAndroid> auth_negotiate,
-    std::unique_ptr<std::string> auth_token,
-    std::unique_ptr<net::HttpAuthPreferences> prefs,
-    network::mojom::NetworkContextClient::
-        OnGenerateHttpNegotiateAuthTokenCallback callback,
-    int result) {
-  std::move(callback).Run(result, *auth_token);
-}
-#endif
 
 // If both `storage_key_matcher` and `storage_key_policy_matcher` are null, this
 // should return a null callback that indicates all StorageKeys should match.
@@ -1485,9 +1459,6 @@ void StoragePartitionImpl::Initialize(
   shared_worker_service_ =
       std::make_unique<SharedWorkerServiceImpl>(this, service_worker_context_);
 
-  push_messaging_context_ = std::make_unique<PushMessagingContext>(
-      browser_context_, service_worker_context_);
-
   host_zoom_level_context_.reset(new HostZoomLevelContext(
       browser_context_->CreateZoomLevelDelegate(partition_path_)));
 
@@ -1510,13 +1481,7 @@ void StoragePartitionImpl::Initialize(
   background_sync_context_->Init(service_worker_context_,
                                  *devtools_background_services_context_.get());
 
-  payment_app_context_ = new PaymentAppContextImpl();
-  payment_app_context_->Init(service_worker_context_);
-
   broadcast_channel_service_ = std::make_unique<BroadcastChannelService>();
-
-  bluetooth_allowed_devices_map_ =
-      std::make_unique<BluetoothAllowedDevicesMap>();
 
   shared_url_loader_factory_for_browser_process_ = std::make_unique<
       ReconnectableURLLoaderFactoryForIOThreadWrapper>(base::BindRepeating(
@@ -1818,20 +1783,9 @@ BackgroundFetchContext* StoragePartitionImpl::GetBackgroundFetchContext() {
   return background_fetch_context_.get();
 }
 
-PaymentAppContextImpl* StoragePartitionImpl::GetPaymentAppContext() {
-  DCHECK(initialized_);
-  return payment_app_context_.get();
-}
-
 BroadcastChannelService* StoragePartitionImpl::GetBroadcastChannelService() {
   DCHECK(initialized_);
   return broadcast_channel_service_.get();
-}
-
-BluetoothAllowedDevicesMap*
-StoragePartitionImpl::GetBluetoothAllowedDevicesMap() {
-  DCHECK(initialized_);
-  return bluetooth_allowed_devices_map_.get();
 }
 
 BlobRegistryWrapper* StoragePartitionImpl::GetBlobRegistry() {
@@ -2735,22 +2689,6 @@ void StoragePartitionImpl::OnCanSendReportingReports(
   std::move(callback).Run(origins_out);
 }
 
-void StoragePartitionImpl::OnCanSendDomainReliabilityUpload(
-    const url::Origin& origin,
-    OnCanSendDomainReliabilityUploadCallback callback) {
-  DCHECK(initialized_);
-  PermissionController& permission_controller =
-      CHECK_DEREF(browser_context_->GetPermissionController());
-  std::move(callback).Run(
-      permission_controller
-          .GetPermissionResultForOriginWithoutContext(
-              content::PermissionDescriptorUtil::
-                  CreatePermissionDescriptorForPermissionType(
-                      blink::PermissionType::BACKGROUND_SYNC),
-              origin)
-          .status == blink::mojom::PermissionStatus::GRANTED);
-}
-
 void StoragePartitionImpl::OnClearSiteData(
     const GURL& url,
     const std::string& header_value,
@@ -2781,48 +2719,6 @@ void StoragePartitionImpl::OnClearSiteData(
       header_value, load_flags, cookie_partition_key, storage_key,
       partitioned_state_allowed_only, std::move(callback));
 }
-
-#if BUILDFLAG(IS_ANDROID)
-void StoragePartitionImpl::OnGenerateHttpNegotiateAuthToken(
-    const std::string& server_auth_token,
-    bool can_delegate,
-    const std::string& auth_negotiate_android_account_type,
-    const std::string& spn,
-    OnGenerateHttpNegotiateAuthTokenCallback callback) {
-  // The callback takes ownership of these unique_ptrs and destroys them when
-  // run.
-  auto prefs = std::make_unique<net::HttpAuthPreferences>();
-  prefs->set_auth_android_negotiate_account_type(
-      auth_negotiate_android_account_type);
-
-  auto auth_negotiate =
-      std::make_unique<net::android::HttpAuthNegotiateAndroid>(prefs.get());
-  net::android::HttpAuthNegotiateAndroid* auth_negotiate_raw =
-      auth_negotiate.get();
-  auth_negotiate->set_server_auth_token(server_auth_token);
-  auth_negotiate->set_can_delegate(can_delegate);
-
-  auto auth_token = std::make_unique<std::string>();
-  auth_negotiate_raw->GenerateAuthTokenAndroid(
-      nullptr, spn, std::string(), auth_token.get(),
-      base::BindOnce(&FinishGenerateNegotiateAuthToken,
-                     std::move(auth_negotiate), std::move(auth_token),
-                     std::move(prefs), std::move(callback)));
-}
-#endif
-
-#if BUILDFLAG(IS_CT_SUPPORTED)
-void StoragePartitionImpl::OnCanSendSCTAuditingReport(
-    OnCanSendSCTAuditingReportCallback callback) {
-  bool allowed =
-      GetContentClient()->browser()->CanSendSCTAuditingReport(browser_context_);
-  std::move(callback).Run(allowed);
-}
-
-void StoragePartitionImpl::OnNewSCTAuditingReportSent() {
-  GetContentClient()->browser()->OnNewSCTAuditingReportSent(browser_context_);
-}
-#endif
 
 void StoragePartitionImpl::ClearDataImpl(
     uint32_t remove_mask,
@@ -3283,11 +3179,6 @@ void StoragePartitionImpl::ResetURLLoaderFactories() {
       ->Reset();
 }
 
-void StoragePartitionImpl::ClearBluetoothAllowedDevicesMapForTesting() {
-  DCHECK(initialized_);
-  bluetooth_allowed_devices_map_->Clear();
-}
-
 void StoragePartitionImpl::AddObserver(DataRemovalObserver* observer) {
   data_removal_observers_.AddObserver(observer);
 }
@@ -3543,7 +3434,7 @@ void StoragePartitionImpl::InitNetworkContext() {
     }
   }
 
-#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
   // TODO(https://crbug.com/353770817): Android does not support non-interactive
   // certificate selection. Do not enable this for Android.
   if (base::FeatureList::IsEnabled(

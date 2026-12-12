@@ -100,13 +100,6 @@ bool ContextMenuContentType::SupportsGroupInternal(int group) {
       // Image menu items imply search web for image item.
       return SupportsGroupInternal(ITEM_GROUP_MEDIA_IMAGE);
 
-    case ITEM_GROUP_GLICSHAREIMAGE:
-      // Image menu items imply glic share image item.
-      return SupportsGroupInternal(ITEM_GROUP_MEDIA_IMAGE);
-
-    case ITEM_GROUP_GLIC:
-      return has_selection || !SupportsGroupInternal(ITEM_GROUP_MEDIA_IMAGE);
-
     case ITEM_GROUP_MEDIA_VIDEO:
       return params_.media_type == ContextMenuDataMediaType::kVideo;
 
@@ -127,9 +120,6 @@ bool ContextMenuContentType::SupportsGroupInternal(int group) {
 
     case ITEM_GROUP_COPY:
       return !params_.is_editable && has_selection;
-
-    case ITEM_GROUP_PARTIAL_TRANSLATE:
-      return has_selection;
 
     case ITEM_GROUP_EXISTING_LINK_TO_TEXT:
       return params_.annotation_type.has_value();

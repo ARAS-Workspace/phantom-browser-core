@@ -35,8 +35,6 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
       content::BrowserContext* browser_context) override;
   scoped_refptr<content_settings::CookieSettings> GetCookieSettings(
       content::BrowserContext* browser_context) override;
-  bool IsSubresourceFilterActivated(content::BrowserContext* browser_context,
-                                    const GURL& url) override;
   permissions::OriginKeyedPermissionActionService*
   GetOriginKeyedPermissionActionService(
       content::BrowserContext* browser_context) override;
@@ -44,9 +42,6 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
       content::BrowserContext* browser_context) override;
   permissions::PermissionDecisionAutoBlocker* GetPermissionDecisionAutoBlocker(
       content::BrowserContext* browser_context) override;
-  permissions::ObjectPermissionContextBase* GetChooserContext(
-      content::BrowserContext* browser_context,
-      ContentSettingsType type) override;
   double GetSiteEngagementScore(content::BrowserContext* browser_context,
                                 const GURL& origin) override;
   void AreSitesImportant(
@@ -65,27 +60,8 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
   CreatePermissionUiSelectors(
       content::BrowserContext* browser_context) override;
 
-  void TriggerPromptHatsSurveyIfEnabled(
-      content::WebContents* web_contents,
-      permissions::RequestType request_type,
-      std::optional<permissions::PermissionAction> action,
-      permissions::PermissionPromptDisposition prompt_disposition,
-      permissions::PermissionPromptDispositionReason prompt_disposition_reason,
-      permissions::PermissionRequestGestureType gesture_type,
-      std::optional<base::TimeDelta> prompt_display_duration,
-      bool is_post_prompt,
-      const GURL& gurl,
-      std::optional<
-          permissions::feature_params::PermissionElementPromptPosition>
-          pepc_prompt_position,
-      ContentSetting initial_permission_status,
-      base::OnceCallback<void()> hats_shown_callback,
-      PromptOptions prompt_options) override;
-
-#if !BUILDFLAG(IS_ANDROID)
   permissions::PermissionIgnoredReason DetermineIgnoreReason(
       content::WebContents* web_contents) override;
-#endif
 
   void OnPromptResolved(
       const permissions::PermissionRequest* request,
@@ -120,10 +96,6 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
       const GURL& requesting_origin,
       content::RenderFrameHost* render_frame_host) override;
 
-  bool IsFromNewTabPage(content::WebContents* web_contents,
-                        const GURL& requester,
-                        bool already_overrode_requester) override;
-
   bool IsPrivilegedInternalWebUI(content::WebContents* web_contents,
                                  const GURL& requester,
                                  bool already_overrode_requester) override;
@@ -131,25 +103,6 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
   bool IsPrivilegedInternalWebUIForUIRouting(
       content::WebContents* web_contents) override;
 
-#if BUILDFLAG(IS_ANDROID)
-  bool IsDseOrigin(content::BrowserContext* browser_context,
-                   const url::Origin& origin) override;
-  std::unique_ptr<PermissionMessageDelegate> MaybeCreateMessageUI(
-      content::WebContents* web_contents,
-      const permissions::PermissionRequest& request,
-      base::WeakPtr<permissions::PermissionPromptAndroid> prompt) override;
-  void RepromptForAndroidPermissions(
-      content::WebContents* web_contents,
-      const std::vector<ContentSettingsType>& content_settings_types,
-      const std::vector<ContentSettingsType>& filtered_content_settings_types,
-      const std::vector<std::string>& required_permissions,
-      const std::vector<std::string>& optional_permissions,
-      PermissionsUpdatedCallback callback) override;
-  int MapToJavaDrawableId(int resource_id) override;
-  favicon::FaviconService* GetFaviconService(
-      content::BrowserContext* browser_context) override;
-  const std::u16string GetClientApplicationName() const override;
-#else
   std::unique_ptr<permissions::PermissionPrompt> CreatePrompt(
       content::WebContents* web_contents,
       permissions::PermissionPrompt::Delegate* delegate) override;
@@ -158,7 +111,6 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
   CreatePromptContentScrim(
       content::WebContents* web_contents,
       permissions::EmbeddedPermissionPromptFlowModel* flow_model) override;
-#endif
 
   bool HasDevicePermission(ContentSettingsType type) const override;
   bool CanRequestDevicePermission(ContentSettingsType type) const override;
@@ -174,8 +126,6 @@ class ChromePermissionsClient : public permissions::PermissionsClient {
       ContentSettingsType type) const override;
   bool IsSystemDenied(ContentSettingsType type) const override;
   bool CanPromptSystemPermission(ContentSettingsType type) const override;
-  bool IsActorOperatingOnWebContents(
-      content::WebContents* web_contents) const override;
 
  private:
   bool IsPrivilegedInternalWebUIForUIRouting(

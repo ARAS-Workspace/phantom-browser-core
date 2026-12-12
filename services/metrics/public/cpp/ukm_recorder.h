@@ -17,7 +17,6 @@
 #include "services/metrics/public/mojom/ukm_interface.mojom-forward.h"
 #include "url/gurl.h"
 
-class AbusiveNotificationPermissionsManager;
 class ChromePermissionsClient;
 class PermissionUmaUtil;
 class PlatformNotificationServiceImpl;
@@ -42,7 +41,6 @@ class BtmServiceImpl;
 namespace webid {
 class Metrics;
 }  // namespace webid
-class PaymentAppProviderUtil;
 class RenderFrameHostImpl;
 }  // namespace content
 
@@ -56,10 +54,6 @@ namespace declarative_net_request {
 class RulesetManager;
 }  // namespace declarative_net_request
 }  // namespace extensions
-
-namespace safe_browsing {
-class NotificationContentDetectionUkmUtil;
-}
 
 namespace ukm {
 
@@ -120,13 +114,6 @@ class METRICS_EXPORT UkmRecorder {
   // Get the new SourceId, which is unique for the duration of a browser
   // session.
   static SourceId GetNewSourceID();
-
-  // Gets new source Id for PAYMENT_APP_ID type and updates the source URL to
-  // the scope of the app. This method should only be called by
-  // PaymentAppProviderUtil class when the payment app window is opened.
-  static SourceId GetSourceIdForPaymentAppFromScope(
-      base::PassKey<content::PaymentAppProviderUtil>,
-      const GURL& payment_app_from_scope_url);
 
   // Gets a new SourceId for WEB_IDENTITY_ID type and updates the source URL
   // from the identity provider. This method should only be called in the
@@ -215,18 +202,6 @@ class METRICS_EXPORT UkmRecorder {
   // for recording nonpersistent notification UKM events.
   static SourceId GetSourceIdForNotificationEvent(
       base::PassKey<NonPersistentNotificationHandler>,
-      const GURL& url);
-
-  // Gets a new SourceId of NOTIFICATION_ID type. This should only be used
-  // for recording suspicious notification interaction UKM events.
-  static SourceId GetSourceIdForNotificationEvent(
-      base::PassKey<safe_browsing::NotificationContentDetectionUkmUtil>,
-      const GURL& url);
-
-  // Gets a new SourceId of NOTIFICATION_ID type. This should only be used
-  // for recording abusive notification Safety Hub interaction UKM events.
-  static SourceId GetSourceIdForNotificationEvent(
-      base::PassKey<AbusiveNotificationPermissionsManager>,
       const GURL& url);
 
   // This method should be called when the system is about to shutdown, but

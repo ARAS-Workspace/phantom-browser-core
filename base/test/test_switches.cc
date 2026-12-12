@@ -4,8 +4,6 @@
 
 #include "base/test/test_switches.h"
 
-#include "build/build_config.h"
-
 // Flag to show the help message.
 const char switches::kHelpFlag[] = "help";
 
@@ -145,19 +143,3 @@ const char switches::kWithDeathTestStackTraces[] =
 const char switches::kFuzz[] = "fuzz";
 const char switches::kFuzzFor[] = "fuzz_for";
 const char switches::kListFuzzTests[] = "list_fuzz_tests";
-
-#if BUILDFLAG(IS_IOS)
-// If enabled, runs unittests using the XCTest test runner.
-const char switches::kEnableRunIOSUnittestsWithXCTest[] =
-    "enable-run-ios-unittests-with-xctest";
-// Write a compiled test json file to a location where writable.
-const char switches::kWriteCompiledTestsJsonToWritablePath[] =
-    "write-compiled-tests-json-to-writable-path";
-#endif
-
-#if BUILDFLAG(IS_WIN)
-// Disable strict handle checking for the test process, for testing. This can be
-// used if it's expected that a test process will use an invalid handle.
-const char switches::kDisableStrictHandleCheckingForTesting[] =
-    "disable-strict-handle-checking-for-testing";
-#endif  // BUILDFLAG(IS_WIN)

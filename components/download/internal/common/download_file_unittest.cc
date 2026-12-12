@@ -36,10 +36,6 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/scoped_com_initializer.h"
-#endif
-
 using ::testing::_;
 using ::testing::AnyNumber;
 using ::testing::DoAll;
@@ -130,14 +126,12 @@ class TestDownloadFileImpl : public DownloadFileImpl {
     return base::Milliseconds(0);
   }
 
-#if !BUILDFLAG(IS_WIN)
   // On Posix, we don't encounter transient errors during renames, except
   // possibly EAGAIN, which is difficult to replicate reliably. So we resort to
   // simulating a transient error using ACCESS_DENIED instead.
   bool ShouldRetryFailedRename(DownloadInterruptReason reason) override {
     return reason == DOWNLOAD_INTERRUPT_REASON_FILE_ACCESS_DENIED;
   }
-#endif
 };
 
 class MockQuarantine : public quarantine::mojom::Quarantine {
@@ -195,9 +189,6 @@ class DownloadFileTest : public testing::Test {
   }
 
   void SetUp() override {
-#if BUILDFLAG(IS_WIN)
-    ASSERT_TRUE(com_initializer_.Succeeded());
-#endif
     EXPECT_CALL(*(observer_.get()), DestinationUpdate(_, _, _))
         .Times(AnyNumber())
         .WillRepeatedly(Invoke(this, &DownloadFileTest::SetUpdateDownloadInfo));
@@ -240,13 +231,6 @@ class DownloadFileTest : public testing::Test {
     return CreateDownloadFile(0, calculate_hash, DownloadItem::ReceivedSlices(),
                               -1);
   }
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  bool CreateDownloadFile(int length, bool needs_obfuscation) {
-    return CreateDownloadFile(length, true, DownloadItem::ReceivedSlices(), -1,
-                              needs_obfuscation);
-  }
-#endif
 
   bool CreateDownloadFile(int length,
                           bool calculate_hash,
@@ -536,11 +520,6 @@ class DownloadFileTest : public testing::Test {
   }
 
  private:
-#if BUILDFLAG(IS_WIN)
-  // This must occur early in the member list to ensure COM is initialized first
-  // and uninitialized last.
-  base::win::ScopedCOMInitializer com_initializer_;
-#endif
 
  protected:
   std::unique_ptr<StrictMock<MockDownloadDestinationObserver>> observer_;
@@ -809,12 +788,7 @@ TEST_F(DownloadFileTest, RenameRemovesHiddenFlag) {
 }
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/40221273): Re-enable when RenameError works on Fuchsia.
-#define MAYBE_RenameError DISABLED_RenameError
-#else
 #define MAYBE_RenameError RenameError
-#endif
 // Test to make sure we get the proper error on failure.
 TEST_P(DownloadFileTestWithRename, MAYBE_RenameError) {
   ASSERT_TRUE(CreateDownloadFile(true));
@@ -862,13 +836,7 @@ void TestRenameCompletionCallback(base::OnceClosure closure,
 
 }  // namespace
 
-#if BUILDFLAG(IS_FUCHSIA)
-// TODO(crbug.com/40221274): Re-enable when RenameWithErrorRetry works on
-// Fuchsia.
-#define MAYBE_RenameWithErrorRetry DISABLED_RenameWithErrorRetry
-#else
 #define MAYBE_RenameWithErrorRetry RenameWithErrorRetry
-#endif
 // Test that the retry logic works. This test assumes that DownloadFileImpl will
 // post tasks to the current message loop (acting as the download sequence)
 // asynchronously to retry the renames. We will stuff RunLoop::QuitClosures()
@@ -897,20 +865,11 @@ TEST_P(DownloadFileTestWithRename, MAYBE_RenameWithErrorRetry) {
   base::RunLoop succeeding_run;
   {
 // (Scope for the base::File or base::FilePermissionRestorer below.)
-#if BUILDFLAG(IS_WIN)
-    // On Windows we test with an actual transient error, a sharing violation.
-    // The rename will fail because we are holding the file open for READ. On
-    // Posix this doesn't cause a failure.
-    base::File locked_file(initial_path,
-                           base::File::FLAG_OPEN | base::File::FLAG_READ);
-    ASSERT_TRUE(locked_file.IsValid());
-#else
     // Simulate a transient failure by revoking write permission for target_dir.
     // The TestDownloadFileImpl class treats this error as transient even though
     // DownloadFileImpl itself doesn't.
     base::FilePermissionRestorer restore_permissions_for(target_dir);
     ASSERT_TRUE(base::MakeFileUnwritable(target_dir));
-#endif
 
     // The Rename() should fail here and enqueue a retry task without invoking
     // the completion callback.
@@ -1388,161 +1347,5 @@ TEST_F(DownloadFileTest, DataUrlSourcePassesInitiatorToQuarantine) {
   FinishStream(DOWNLOAD_INTERRUPT_REASON_NONE, true, kEmptyHash);
   DestroyDownloadFile(0);
 }
-
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-class DownloadFileTestWithObfuscation : public DownloadFileTest {
- protected:
-  // Constants for obfuscation overhead
-  static constexpr size_t kObfuscationHeaderSize = 40;     // bytes
-  static constexpr size_t kObfuscationChunkOverhead = 20;  // bytes per chunk
-
-  void SetUp() override {
-    DownloadFileTest::SetUp();
-    scoped_feature_list_.InitAndEnableFeature(
-        enterprise_obfuscation::kEnterpriseFileObfuscation);
-  }
-
-  size_t CalculateObfuscationOverhead(size_t num_chunks) const {
-    return kObfuscationChunkOverhead * num_chunks + kObfuscationHeaderSize;
-  }
-
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(DownloadFileTestWithObfuscation, ObfuscationEnabled) {
-  size_t length = strlen(kTestData1) + strlen(kTestData2) + strlen(kTestData3);
-  ASSERT_TRUE(CreateDownloadFile(length, true));
-  const char* chunks[] = {kTestData1, kTestData2, kTestData3};
-
-  EXPECT_CALL(*input_stream_, RegisterDataReadyCallback(_))
-      .Times(1)
-      .RetiresOnSaturation();
-
-  // Append dummy data for obfuscated size verification.
-  expected_data_ += std::string(CalculateObfuscationOverhead(3), '\0');
-  AppendDataToFile(chunks, 3);
-
-  // The download appends an empty chunk at the end of the file when completed,
-  // so we need to append its size.
-  expected_data_ += std::string(kObfuscationChunkOverhead, '\0');
-
-  // Original file hash should be returned, not the obfuscated hash.
-  FinishStream(DOWNLOAD_INTERRUPT_REASON_NONE, true, kDataHash);
-
-  // Verify that the file content is obfuscated.
-  std::string file_content;
-  ASSERT_TRUE(
-      base::ReadFileToString(download_file_->FullPath(), &file_content));
-  EXPECT_NE(file_content, std::string(kTestData1) + std::string(kTestData2) +
-                              std::string(kTestData3));
-  // Total size includes the 3 data chunks and the 1 empty termination chunk.
-  EXPECT_EQ(file_content.size(), length + CalculateObfuscationOverhead(4));
-
-  download_file_->Cancel();
-  DestroyDownloadFile(0, false);
-}
-
-TEST_F(DownloadFileTestWithObfuscation, ObfuscationWithUnknownFileSize) {
-  size_t length = strlen(kTestData1) + strlen(kTestData2) + strlen(kTestData3);
-  ASSERT_TRUE(CreateDownloadFile(0 /*Unknown file size*/, true));
-  const char* chunks[] = {kTestData1, kTestData2, kTestData3};
-
-  EXPECT_CALL(*input_stream_, RegisterDataReadyCallback(_))
-      .Times(1)
-      .RetiresOnSaturation();
-
-  // Append dummy data for obfuscated size verification.
-  expected_data_ += std::string(CalculateObfuscationOverhead(3), '\0');
-  AppendDataToFile(chunks, 3);
-
-  // For files of unknown sizes, an empty chunk is appended once download
-  // completes.
-  expected_data_ += std::string(kObfuscationChunkOverhead, '\0');
-
-  FinishStream(DOWNLOAD_INTERRUPT_REASON_NONE, true, kDataHash);
-
-  // Verify that the file content is obfuscated, and includes an extra chunk.
-  std::string file_content;
-  ASSERT_TRUE(
-      base::ReadFileToString(download_file_->FullPath(), &file_content));
-  EXPECT_NE(file_content, std::string(kTestData1) + std::string(kTestData2) +
-                              std::string(kTestData3));
-  EXPECT_GT(file_content.size(), length);
-  EXPECT_EQ(file_content.size(), length += CalculateObfuscationOverhead(4));
-
-  download_file_->Cancel();
-  DestroyDownloadFile(0, false);
-}
-
-TEST_F(DownloadFileTestWithObfuscation, ObfuscationDisabled) {
-  scoped_feature_list_.Reset();
-  scoped_feature_list_.InitAndDisableFeature(
-      enterprise_obfuscation::kEnterpriseFileObfuscation);
-
-  int length = strlen(kTestData1) + strlen(kTestData2) + strlen(kTestData3);
-  ASSERT_TRUE(CreateDownloadFile(length, false));
-  const char* chunks[] = {kTestData1, kTestData2, kTestData3};
-
-  EXPECT_CALL(*input_stream_, RegisterDataReadyCallback(_))
-      .Times(1)
-      .RetiresOnSaturation();
-
-  AppendDataToFile(chunks, 3);
-  FinishStream(DOWNLOAD_INTERRUPT_REASON_NONE, true, kDataHash);
-
-  // Verify that the file content is not obfuscated.
-  std::string file_content;
-  ASSERT_TRUE(
-      base::ReadFileToString(download_file_->FullPath(), &file_content));
-  EXPECT_EQ(file_content, std::string(kTestData1) + std::string(kTestData2) +
-                              std::string(kTestData3));
-
-  DestroyDownloadFile(0);
-}
-
-TEST_F(DownloadFileTestWithObfuscation, DeobfuscateAndRename) {
-  size_t length = strlen(kTestData1) + strlen(kTestData2) + strlen(kTestData3);
-  ASSERT_TRUE(CreateDownloadFile(length, true));
-  const char* chunks[] = {kTestData1, kTestData2, kTestData3};
-
-  EXPECT_CALL(*input_stream_, RegisterDataReadyCallback(_))
-      .Times(1)
-      .RetiresOnSaturation();
-
-  expected_data_ += std::string(CalculateObfuscationOverhead(3), '\0');
-  AppendDataToFile(chunks, 3);
-
-  expected_data_ += std::string(kObfuscationChunkOverhead, '\0');
-  FinishStream(DOWNLOAD_INTERRUPT_REASON_NONE, true, kDataHash);
-
-  // Deobfuscate the file in place.
-  base::expected<void, enterprise_obfuscation::Error> deobfuscate_result =
-      enterprise_obfuscation::DeobfuscateFileInPlace(
-          download_file_->FullPath());
-  EXPECT_TRUE(deobfuscate_result.has_value());
-
-  EXPECT_CALL(quarantine_, QuarantineFile(_, _, _, _, _, _))
-      .WillOnce(WithArg<5>(
-          [](quarantine::mojom::Quarantine::QuarantineFileCallback callback) {
-            std::move(callback).Run(
-                quarantine::mojom::QuarantineFileResult::OK);
-          }));
-
-  // Test renaming after deobfuscation.
-  base::FilePath initial_path(download_file_->FullPath());
-  base::FilePath new_path(initial_path.InsertBeforeExtensionASCII("_renamed"));
-  DownloadInterruptReason rename_reason = RenameAndAnnotate(new_path, nullptr);
-  EXPECT_EQ(DOWNLOAD_INTERRUPT_REASON_NONE, rename_reason);
-  EXPECT_TRUE(base::PathExists(new_path));
-  EXPECT_FALSE(base::PathExists(initial_path));
-
-  // Verify the final file size after renaming.
-  std::optional<int64_t> final_size = base::GetFileSize(new_path);
-  ASSERT_TRUE(final_size.has_value());
-  EXPECT_EQ(length, static_cast<size_t>(final_size.value()));
-
-  DestroyDownloadFile(0, false);
-}
-#endif
 
 }  // namespace download

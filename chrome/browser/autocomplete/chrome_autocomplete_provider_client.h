@@ -16,21 +16,12 @@
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
 #include "components/omnibox/browser/autocomplete_provider_client.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/android/autocomplete/tab_matcher_android.h"
-#else
 #include "chrome/browser/autocomplete/tab_matcher_desktop.h"
-#endif
 
-class AiModeButtonService;
-class AimEligibilityService;
-class AutocompleteScoringModelService;
-class OnDeviceTailModelService;
 class Profile;
 class TabMatcher;
 
 namespace content {
-class StoragePartition;
 class WebContents;
 }  // namespace content
 
@@ -64,10 +55,6 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
   const AutocompleteSchemeClassifier& GetSchemeClassifier() const override;
   AutocompleteClassifier* GetAutocompleteClassifier() override;
   history::HistoryService* GetHistoryService() override;
-  history_clusters::HistoryClustersService* GetHistoryClustersService()
-      override;
-  history_embeddings::HistoryEmbeddingsSearch* GetHistoryEmbeddingsSearch()
-      override;
   scoped_refptr<history::TopSites> GetTopSites() override;
   bookmarks::BookmarkModel* GetBookmarkModel() override;
   history::URLDatabase* GetInMemoryDatabase() override;
@@ -76,7 +63,6 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
   const TemplateURLService* GetTemplateURLService() const override;
   GeolocationHeaderService* GetGeolocationHeaderService() const override;
   void ResetGeolocationPermissionToAsk(const GURL& url) const override;
-  DocumentSuggestionsService* GetDocumentSuggestionsService() const override;
   RemoteSuggestionsService* GetRemoteSuggestionsService(
       bool create_if_necessary) const override;
   ZeroSuggestCacheService* GetZeroSuggestCacheService() override;
@@ -98,14 +84,9 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
   OmniboxTriggeredFeatureService* GetOmniboxTriggeredFeatureService()
       const override;
   signin::IdentityManager* GetIdentityManager() const override;
-  AutocompleteScoringModelService* GetAutocompleteScoringModelService()
-      const override;
-  OnDeviceTailModelService* GetOnDeviceTailModelService() const override;
   ProviderStateService* GetProviderStateService() const override;
   tab_groups::TabGroupSyncService* GetTabGroupSyncService() const override;
   sync_sessions::SessionSyncService* GetSessionSyncService() const override;
-  AimEligibilityService* GetAimEligibilityService() const override;
-  AiModeButtonService* GetAiModeButtonService() const override;
 
   bool IsOffTheRecord() const override;
   bool IsIncognitoProfile() const override;
@@ -121,28 +102,16 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
       bool in_keyword_mode,
       bool allow_exact_keyword_match,
       metrics::OmniboxEventProto::PageClassification page_classification,
-      AutocompleteMatch* match,
-      GURL* alternate_nav_url) override;
+      AutocompleteMatch* match) override;
   void DeleteMatchingURLsForKeywordFromHistory(
       history::KeywordID keyword_id,
       const std::u16string& term) override;
   void PrefetchImage(const GURL& url) override;
-  void StartServiceWorker(const GURL& destination_url) override;
   const TabMatcher& GetTabMatcher() const override;
   bool IsIncognitoModeAvailable() const override;
   bool IsSharingHubAvailable() const override;
-  bool IsHistoryEmbeddingsEnabled() const override;
-  bool IsHistoryEmbeddingsSettingVisible() const override;
-  bool IsLensEnabled() const override;
-  bool AreLensEntrypointsVisible() const override;
   std::optional<bool> IsPagePaywalled() const override;
-  bool ShouldSendContextualUrlSuggestParam() const override;
-  bool ShouldSendPageTitleSuggestParam() const override;
-  bool IsOmniboxNextLensSearchChipEnabled() const override;
-  bool IsOmniboxNextAimPopupEnabled() const override;
   bool IsGeminiStarterPackEnabled() const override;
-  base::CallbackListSubscription GetLensSuggestInputsWhenReady(
-      LensOverlaySuggestInputsCallback callback) const override;
   base::WeakPtr<AutocompleteProviderClient> GetWeakPtr() override;
   bool IsWebUiNtpEnabledForDesktopAndroid() const override;
 
@@ -151,23 +120,6 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
   void NewIncognitoWindow() override;
   void OpenIncognitoClearBrowsingDataDialog() override;
   void CloseIncognitoWindows() override;
-  void PromptPageTranslation() override;
-  bool OpenJourneys(const std::string& query) override;
-  void OpenLensOverlay(
-      bool show,
-      lens::LensOverlayInvocationSource invocation_source) override;
-  bool ShouldOpenCoBrowsePanel() const override;
-  void OpenCoBrowsePanel() override;
-  bool ShouldOpenComposeboxForAskG() const override;
-  void OpenComposeboxForAskG() override;
-  void IssueContextualSearchRequest(const GURL& destination_url,
-                                    AutocompleteMatchType::Type match_type,
-                                    bool is_zero_prefix_suggestion) override;
-
-  // For testing.
-  void set_storage_partition(content::StoragePartition* storage_partition) {
-    storage_partition_ = storage_partition;
-  }
 
  private:
   raw_ptr<Profile> profile_;
@@ -181,14 +133,7 @@ class ChromeAutocompleteProviderClient : public AutocompleteProviderClient {
       url_consent_helper_;
   std::unique_ptr<unified_consent::UrlKeyedDataCollectionConsentHelper>
       personalized_url_consent_helper_;
-#if BUILDFLAG(IS_ANDROID)
-  TabMatcherAndroid tab_matcher_;
-#else
   TabMatcherDesktop tab_matcher_;
-#endif
-
-  // Injectable storage partitiion, used for testing.
-  raw_ptr<content::StoragePartition> storage_partition_;
 
   std::unique_ptr<OmniboxTriggeredFeatureService>
       omnibox_triggered_feature_service_;

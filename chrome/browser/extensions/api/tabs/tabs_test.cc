@@ -11,7 +11,6 @@
 #include <string>
 
 #include "base/feature_list.h"
-#include "base/files/scoped_temp_dir.h"
 #include "base/format_macros.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
@@ -39,7 +38,6 @@
 #include "chrome/browser/extensions/browser_extension_window_controller.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
-#include "chrome/browser/extensions/profile_util.h"
 #include "chrome/browser/extensions/window_controller.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
@@ -48,12 +46,10 @@
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/saved_tab_group_utils.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/zoom/chrome_zoom_level_prefs.h"
-#include "chrome/common/chrome_switches.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -101,7 +97,6 @@
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_source.h"
 #include "chrome/browser/resource_coordinator/tab_manager.h"
 #include "chrome/browser/resource_coordinator/time.h"
@@ -114,22 +109,10 @@
 #include "chrome/browser/ui/tabs/saved_tab_groups/tab_group_sync_service_initialized_observer.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
-#include "chrome/browser/web_applications/isolated_web_apps/commands/install_isolated_web_app_command.h"
-#include "chrome/browser/web_applications/isolated_web_apps/install/isolated_web_app_install_source.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_trust_checker.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/web_app_command_scheduler.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/browser/web_applications/web_app_provider_factory.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
-#include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
-#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
@@ -143,17 +126,6 @@
 #include "pdf/pdf_features.h"
 #endif
 
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-#include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
-#include "extensions/browser/app_window/app_window.h"
-#include "extensions/browser/app_window/app_window_registry.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/wm/window_pin_util.h"
-#include "chrome/browser/chromeos/policy/dlp/test/mock_dlp_content_manager.h"
-#include "chrome/common/pref_names.h"
-#endif
 
 namespace extensions {
 
@@ -295,12 +267,6 @@ class ExtensionTabsTest : public ExtensionApiTest {
   }
 };
 
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-
-using ExtensionTabsTestWithApps = PlatformAppBrowserTest;
-
-#endif
-
 class ExtensionWindowCreateTest : public ExtensionBrowserTest {
  public:
   // Runs chrome.windows.create(), expecting an error.
@@ -405,13 +371,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, GetWindow) {
             GetWindowType(DevToolsWindowTesting::Get(devtools)->browser(),
                           extension));
   DevToolsWindowTesting::CloseDevToolsWindowSync(devtools);
-  test_browser = CreateBrowserWindow(BrowserWindowCreateParams::CreateForApp(
-      "test-app", /*trusted_source=*/true, gfx::Rect(), profile(),
-      /*user_gesture=*/true));
-  EXPECT_EQ("app", GetWindowType(test_browser, extension));
   test_browser =
       CreateBrowserWindow(BrowserWindowCreateParams::CreateForAppPopup(
-          "test-app-popup", /*trusted_source=*/true, gfx::Rect(), profile(),
+          "test-app-popup", /*trusted_source=*/false, gfx::Rect(), profile(),
           /*user_gesture=*/true));
   EXPECT_EQ("popup", GetWindowType(test_browser, extension));
 
@@ -473,157 +435,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, GetCurrentWindow) {
   // The tab id should not be -1 as this is a browser window.
   EXPECT_GE(*tab0_id, 0);
 }
-
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-
-// TODO(crbug.com/40745605): Test is flaky on Linux debug builds.
-#if BUILDFLAG(IS_LINUX) && !defined(NDEBUG)
-#define MAYBE_GetAllWindows DISABLED_GetAllWindows
-#else
-#define MAYBE_GetAllWindows GetAllWindows
-#endif
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTestWithApps, MAYBE_GetAllWindows) {
-  const size_t NUM_WINDOWS = 5;
-  std::set<int> window_ids;
-  std::set<int> result_ids;
-  window_ids.insert(ExtensionTabUtil::GetWindowId(browser_window_interface()));
-
-  for (size_t i = 0; i < NUM_WINDOWS - 1; ++i) {
-    BrowserWindowInterface* new_browser = CreateBrowser(profile());
-    window_ids.insert(ExtensionTabUtil::GetWindowId(new_browser));
-  }
-
-  // Application windows should not be accessible to extensions (app windows are
-  // only accessible to the owning item).
-  AppWindow* app_window = CreateTestAppWindow("{}");
-
-  // Undocked DevTools window should not be accessible, unless included in the
-  // type filter mask.
-  DevToolsWindow* devtools = DevToolsWindowTesting::OpenDevToolsWindowSync(
-      TabListInterface::From(browser_window_interface())
-          ->GetTab(0)
-          ->GetContents(),
-      false /* is_docked */);
-
-  auto function = base::MakeRefCounted<WindowsGetAllFunction>();
-  scoped_refptr<const Extension> extension(ExtensionBuilder("Test").Build());
-  function->set_extension(extension.get());
-  base::ListValue windows = utils::ToList(
-      utils::RunFunctionAndReturnSingleResult(function.get(), "[]", profile()));
-
-  EXPECT_EQ(window_ids.size(), windows.size());
-  for (const base::Value& result_window : windows) {
-    base::DictValue result_window_dict = utils::ToDict(result_window);
-    result_ids.insert(GetWindowId(result_window_dict));
-
-    // "populate" was not passed in so tabs are not populated.
-    const base::ListValue* tabs =
-        result_window_dict.FindList(ExtensionTabUtil::kTabsKey);
-    EXPECT_FALSE(tabs);
-  }
-  // The returned ids should contain all the current browser instance ids.
-  EXPECT_EQ(window_ids, result_ids);
-
-  result_ids.clear();
-  function = base::MakeRefCounted<WindowsGetAllFunction>();
-  function->set_extension(extension.get());
-  windows = utils::ToList(utils::RunFunctionAndReturnSingleResult(
-      function.get(), "[{\"populate\": true}]", profile()));
-
-  EXPECT_EQ(window_ids.size(), windows.size());
-  for (const base::Value& result_window : windows) {
-    base::DictValue result_window_dict = utils::ToDict(result_window);
-    result_ids.insert(GetWindowId(result_window_dict));
-
-    // "populate" was enabled so tabs should be populated.
-    const base::ListValue* tabs =
-        result_window_dict.FindList(ExtensionTabUtil::kTabsKey);
-    EXPECT_TRUE(tabs);
-  }
-  // The returned ids should contain all the current app, browser and
-  // devtools instance ids.
-  EXPECT_EQ(window_ids, result_ids);
-
-  DevToolsWindowTesting::CloseDevToolsWindowSync(devtools);
-
-  CloseAppWindow(app_window);
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTestWithApps, GetAllWindowsAllTypes) {
-  const size_t NUM_WINDOWS = 5;
-  std::set<int> window_ids;
-  std::set<int> result_ids;
-  window_ids.insert(ExtensionTabUtil::GetWindowId(browser_window_interface()));
-
-  for (size_t i = 0; i < NUM_WINDOWS - 1; ++i) {
-    BrowserWindowInterface* new_browser = CreateBrowser(profile());
-    window_ids.insert(ExtensionTabUtil::GetWindowId(new_browser));
-  }
-
-  // Application windows should not be accessible to extensions (app windows are
-  // only accessible to the owning item).
-  AppWindow* app_window = CreateTestAppWindow("{}");
-
-  // Undocked DevTools window should be accessible too, since they have been
-  // explicitly requested as part of the type filter mask.
-  DevToolsWindow* devtools = DevToolsWindowTesting::OpenDevToolsWindowSync(
-      TabListInterface::From(browser_window_interface())
-          ->GetTab(0)
-          ->GetContents(),
-      false /* is_docked */);
-  window_ids.insert(ExtensionTabUtil::GetWindowId(
-      DevToolsWindowTesting::Get(devtools)->browser()));
-
-  auto function = base::MakeRefCounted<WindowsGetAllFunction>();
-  scoped_refptr<const Extension> extension(ExtensionBuilder("Test").Build());
-  function->set_extension(extension.get());
-  base::ListValue windows(utils::ToList(utils::RunFunctionAndReturnSingleResult(
-      function.get(),
-      "[{\"windowTypes\": [\"app\", \"devtools\", \"normal\", \"panel\", "
-      "\"popup\"]}]",
-      profile())));
-
-  EXPECT_EQ(window_ids.size(), windows.size());
-  for (const base::Value& result_window : windows) {
-    base::DictValue result_window_dict = utils::ToDict(result_window);
-    result_ids.insert(GetWindowId(result_window_dict));
-
-    // "populate" was not passed in so tabs are not populated.
-    const base::ListValue* tabs =
-        result_window_dict.FindList(ExtensionTabUtil::kTabsKey);
-    EXPECT_FALSE(tabs);
-  }
-  // The returned ids should contain all the browser and devtools instance ids.
-  EXPECT_EQ(window_ids, result_ids);
-
-  result_ids.clear();
-  function = base::MakeRefCounted<WindowsGetAllFunction>();
-  function->set_extension(extension.get());
-  windows = utils::ToList(utils::RunFunctionAndReturnSingleResult(
-      function.get(),
-      "[{\"populate\": true, \"windowTypes\": [\"app\", \"devtools\", "
-      "\"normal\", \"panel\", \"popup\"]}]",
-      profile()));
-
-  EXPECT_EQ(window_ids.size(), windows.size());
-  for (const base::Value& result_window : windows) {
-    base::DictValue result_window_dict = utils::ToDict(result_window);
-    result_ids.insert(GetWindowId(result_window_dict));
-
-    // "populate" was enabled so tabs should be populated.
-    const base::ListValue* tabs =
-        result_window_dict.FindList(ExtensionTabUtil::kTabsKey);
-    EXPECT_TRUE(tabs);
-  }
-  // The returned ids should contain all the browser and devtools instance ids.
-  EXPECT_EQ(window_ids, result_ids);
-
-  DevToolsWindowTesting::CloseDevToolsWindowSync(devtools);
-
-  CloseAppWindow(app_window);
-}
-
-#endif  // BUIDFLAG(ENABLE_PLATFORM_APPS)
 
 IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, UpdateNoPermissions) {
   // The test empty extension has no permissions, therefore it should not get
@@ -1054,9 +865,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, InvalidUpdateWindowBounds) {
   }
 }
 
-// On Android this fails when Run() calls BaseWindow::CanResize() returns false
-// due to default Android Browser Tests not having free-form windows.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
                        UpdatingWindowBoundsSucceedsForValidBounds) {
   scoped_refptr<const Extension> extension(ExtensionBuilder("Test").Build());
@@ -1088,73 +896,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
                            profile(), api_test_utils::FunctionMode::kNone));
   }
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
-                       UpdateWindowStateFailsWhenNotResizable) {
-  scoped_refptr<const Extension> extension(ExtensionBuilder("Test").Build());
-  std::vector<BrowserWindowInterface*> windows =
-      GetAllBrowserWindowInterfaces();
-  ASSERT_FALSE(windows.empty());
-  int window_id = ExtensionTabUtil::GetWindowId(windows[0]);
-
-  auto function = base::MakeRefCounted<WindowsUpdateFunction>();
-  function->set_extension(extension.get());
-
-  // Attempting to maximize on Android triggers the CanResize() check. Since
-  // the standard test environment is not in desktop windowing mode (and may
-  // run on older SDKs), this is expected to fail. We verify that an error is
-  // returned without checking the exact string.
-  std::string error = utils::RunFunctionAndReturnError(
-      function.get(),
-      base::StringPrintf("[%u, {\"state\": \"maximized\"}]", window_id),
-      profile());
-  EXPECT_FALSE(error.empty());
-}
-
-// TODO(crbug.com/491868694) Remove once overlapping tests are enabled on
-// Android.
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
-                       UpdateWindowStateSucceedsWhenNoResizeNeeded) {
-  scoped_refptr<const Extension> extension(ExtensionBuilder("Test").Build());
-  std::vector<BrowserWindowInterface*> windows =
-      GetAllBrowserWindowInterfaces();
-  ASSERT_FALSE(windows.empty());
-  int window_id = ExtensionTabUtil::GetWindowId(windows[0]);
-
-  auto function = base::MakeRefCounted<WindowsUpdateFunction>();
-  function->set_extension(extension.get());
-
-  // A simple update that does not require resizing bypasses the CanResize()
-  // check, succeeding without an error code.
-  EXPECT_TRUE(utils::RunFunction(
-      function.get(),
-      base::StringPrintf("[%u, {\"drawAttention\": true}]", window_id),
-      profile(), api_test_utils::FunctionMode::kNone));
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
-                       UpdateWindowStateFullscreenFailsOnAndroid) {
-  scoped_refptr<const Extension> extension(ExtensionBuilder("Test").Build());
-  std::vector<BrowserWindowInterface*> windows =
-      GetAllBrowserWindowInterfaces();
-  ASSERT_FALSE(windows.empty());
-  int window_id = ExtensionTabUtil::GetWindowId(windows[0]);
-
-  auto function = base::MakeRefCounted<WindowsUpdateFunction>();
-  function->set_extension(extension.get());
-
-  // Attempting to enter fullscreen on Android should explicitly fail with
-  // the kUnableToEnterFullScreenAndroid error message.
-  std::string error = utils::RunFunctionAndReturnError(
-      function.get(),
-      base::StringPrintf("[%u, {\"state\": \"fullscreen\"}]", window_id),
-      profile());
-
-  EXPECT_EQ(tabs_constants::kUnableToEnterFullScreenAndroid, error);
-}
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 
@@ -1404,222 +1145,25 @@ IN_PROC_BROWSER_TEST_F(ExtensionWindowCreateTest, CreatePopupWindowFromWebUI) {
   EXPECT_TRUE(error.empty());
 }
 
-struct ExtensionWindowCreateIwaParam {
-  std::string test_name;
-  bool want_success;
-  std::string args;
-};
+using ExtensionApiTabsIwaNavigateTest = ExtensionTabsTest;
 
-class ExtensionIwaTestBase : public InProcessBrowserTest {
- public:
-  ExtensionIwaTestBase() {
-    scoped_feature_list_.InitAndEnableFeature(features::kIsolatedWebApps);
-    set_open_about_blank_on_browser_launch(false);
-  }
+constexpr char kIwaDeepUrl[] =
+    "isolated-app://4tkrnsmftl4ggvvdkfth3piainqragus2qbhf7rlz2a3wo3rh4wqaaic/"
+    "deep/page.html";
 
-  void SetUpOnMainThread() override {
-    InProcessBrowserTest::SetUpOnMainThread();
-
-    web_app::test::WaitUntilReady(
-        web_app::WebAppProvider::GetForTest(profile()));
-    ASSERT_TRUE(scoped_temp_dir_.CreateUniqueTempDir());
-  }
-
-  void SetUpDefaultCommandLine(base::CommandLine* command_line) override {
-    InProcessBrowserTest::SetUpDefaultCommandLine(command_line);
-    // Suppress "Welcome to Google Chrome" window
-    command_line->AppendSwitch(switches::kNoFirstRun);
-    command_line->AppendSwitch(switches::kNoStartupWindow);
-    command_line->AppendSwitch(switches::kKeepAliveForTest);
-  }
-
-  void TearDownOnMainThread() override {
-    if (GlobalBrowserCollection::GetInstance()->IsEmpty()) {
-      // Tests crash during teardown if no browser has opened combined with the
-      // command line switches above. Open a browser to avoid the crash.
-      CreateBrowser(profile());
-    }
-    InProcessBrowserTest::TearDownOnMainThread();
-  }
-
-  Profile* profile() {
-    // We cannot use `profile()` here, because `browser()` is
-    // `nullptr` due to the command line switches above.
-    return profile_util::GetLastUsedProfile();
-  }
-
- protected:
-  web_app::IsolatedWebAppUrlInfo InstallAndTrustBundle() {
-    auto bundle = web_app::IsolatedWebAppBuilder(web_app::ManifestBuilder())
-                      .AddHtml("/", "Hello extensions!")
-                      .BuildBundle(web_app::test::GetDefaultEd25519KeyPair());
-    return bundle->InstallChecked(profile());
-  }
-
-  BrowserWindowInterface* OpenIwa(
-      const web_app::IsolatedWebAppUrlInfo& url_info) {
-    scoped_refptr<const Extension> extension =
-        ExtensionBuilder("IwaOpenerExtension").Build();
-    auto function = base::MakeRefCounted<WindowsCreateFunction>();
-    function->set_extension(extension);
-
-    std::string args = base::StringPrintf(
-        R"([{"url": "%s"}])", url_info.origin().GetURL().spec().c_str());
-
-    bool result = api_test_utils::RunFunction(
-        function.get(), args, profile(), api_test_utils::FunctionMode::kNone);
-    EXPECT_TRUE(result) << function->GetError();
-
-    BrowserWindowInterface* iwa_browser =
-        GetLastActiveBrowserWindowInterfaceWithAnyProfile();
-    EXPECT_TRUE(iwa_browser);
-    return iwa_browser;
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-  web_app::OsIntegrationManager::ScopedSuppressForTesting os_hooks_suppress_;
-  base::ScopedTempDir scoped_temp_dir_;
-};
-
-// Test that `windows.create` functions correctly for Isolated Web Apps.
-class ExtensionWindowCreateIwaTest
-    : public ExtensionIwaTestBase,
-      public testing::WithParamInterface<ExtensionWindowCreateIwaParam> {
- public:
-  ExtensionWindowCreateIwaTest() = default;
-};
-
-IN_PROC_BROWSER_TEST_P(ExtensionWindowCreateIwaTest, CreateWindowForIwa) {
-  auto url_info = InstallAndTrustBundle();
-
-  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 0ul);
-
-  scoped_refptr<const Extension> extension =
-      ExtensionBuilder("ExtensionWindowCreateIwaTest").Build();
-  auto function = base::MakeRefCounted<WindowsCreateFunction>();
-  function->set_extension(extension);
-  bool result =
-      api_test_utils::RunFunction(function.get(), GetParam().args, profile(),
-                                  api_test_utils::FunctionMode::kNone);
-  if (GetParam().want_success) {
-    EXPECT_TRUE(result) << function->GetError();
-
-    // A single browser for the IWA should now be open.
-    ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 1ul);
-    BrowserWindowInterface* iwa_browser =
-        GetLastActiveBrowserWindowInterfaceWithAnyProfile();
-    ASSERT_TRUE(iwa_browser);
-    TabListInterface* tab_list = TabListInterface::From(iwa_browser);
-    ASSERT_EQ(tab_list->GetTabCount(), 1);
-
-    auto* web_contents = tab_list->GetActiveTab()->GetContents();
-    content::WaitForLoadStop(web_contents);
-    EXPECT_EQ(web_contents->GetURL(), url_info.origin().GetURL());
-
-    static constexpr std::string_view kLaunchQueueScript = R"(
-      new Promise(async (resolve) => {
-        window.launchQueue.setConsumer(launchParams => {
-          resolve(launchParams.targetURL);
-        });
-      });
-    )";
-
-    EXPECT_EQ(content::EvalJs(web_contents, kLaunchQueueScript),
-              url_info.origin().GetURL().Resolve("/index.html"));
-  } else {
-    EXPECT_FALSE(result);
-    // No browser should have opened.
-    EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 0ul);
-  }
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    /* no prefix */,
-    ExtensionWindowCreateIwaTest,
-    testing::Values(
-        ExtensionWindowCreateIwaParam{.test_name = "iwa_and_https",
-                                      .want_success = false,
-                                      .args = R"([{
-            "url": [
-              "isolated-app://4tkrnsmftl4ggvvdkfth3piainqragus2qbhf7rlz2a3wo3rh4wqaaic/index.html",
-              "https://example.com"
-            ]
-          }])"},
-        ExtensionWindowCreateIwaParam{.test_name = "https_and_iwa_and_https",
-                                      .want_success = false,
-                                      .args = R"([{
-            "url": [
-              "https://example.com",
-              "isolated-app://4tkrnsmftl4ggvvdkfth3piainqragus2qbhf7rlz2a3wo3rh4wqaaic/index.html",
-              "https://example.com"
-            ]
-          }])"},
-        // If we ever support tabbed IWAs, then this test must be updated to
-        // `.want_success true`.
-        ExtensionWindowCreateIwaParam{.test_name = "iwa_and_iwa",
-                                      .want_success = false,
-                                      .args = R"([{
-            "url": [
-              "isolated-app://4tkrnsmftl4ggvvdkfth3piainqragus2qbhf7rlz2a3wo3rh4wqaaic/index.html",
-              "isolated-app://4tkrnsmftl4ggvvdkfth3piainqragus2qbhf7rlz2a3wo3rh4wqaaic/index.html"
-            ]
-          }])"},
-        ExtensionWindowCreateIwaParam{.test_name = "iwa_and_different_iwa",
-                                      .want_success = false,
-                                      .args = R"([{
-            "url": [
-              "isolated-app://4tkrnsmftl4ggvvdkfth3piainqragus2qbhf7rlz2a3wo3rh4wqaaic/index.html",
-              "isolated-app://5dp4lo5h6tpc4vuokowxmlqs5gpbainu2nqvuddccx5mqsnje7fqaaic/index.html"
-            ]
-          }])"},
-        ExtensionWindowCreateIwaParam{.test_name = "invalid_iwa_url",
-                                      .want_success = false,
-                                      .args = R"([{
-            "url": [
-              "isolated-app://invalid-iwa-url"
-            ]
-          }])"},
-        // If we ever support tabbed IWAs, this test must be updated: If `tabId`
-        // refers to the tab of the same IWA origin that is specified in `url`,
-        // it should be allowed.
-        ExtensionWindowCreateIwaParam{.test_name = "iwa_and_tab_id",
-                                      .want_success = false,
-                                      .args = R"([{
-            "url":
-            "isolated-app://4tkrnsmftl4ggvvdkfth3piainqragus2qbhf7rlz2a3wo3rh4wqaaic/index.html",
-            "tabId": 1
-          }])"},
-        ExtensionWindowCreateIwaParam{.test_name = "iwa",
-                                      .want_success = true,
-                                      .args = R"([{
-            "url": "isolated-app://4tkrnsmftl4ggvvdkfth3piainqragus2qbhf7rlz2a3wo3rh4wqaaic/index.html",
-          }])"}),
-    [](const testing::TestParamInfo<ExtensionWindowCreateIwaTest::ParamType>&
-           info) { return info.param.test_name; });
-
-using ExtensionApiTabsIwaMoveTest = ExtensionIwaTestBase;
-
-using ExtensionApiTabsIwaNavigateTest = ExtensionIwaTestBase;
-using ExtensionApiTabsIwaDuplicateTest = ExtensionIwaTestBase;
-
-// `tabs.create` does not support `isolated-app:` URLs, even when targeting an
-// existing IWA window. `windows.create` is the supported entry point and
-// always opens IWAs at their `start_url`.
+// `tabs.create` does not support `isolated-app:` URLs. The scheme is rejected
+// before the target window is resolved, so no Isolated Web App needs to be
+// installed or open. `windows.create` is the supported entry point.
 IN_PROC_BROWSER_TEST_F(ExtensionApiTabsIwaNavigateTest,
                        TabsCreateRejectsIwaUrl) {
-  auto url_info = InstallAndTrustBundle();
-  BrowserWindowInterface* iwa_browser = OpenIwa(url_info);
-  int iwa_window_id = ExtensionTabUtil::GetWindowId(iwa_browser);
+  TabListInterface* tab_list = GetTabListInterface();
+  const int tab_count = tab_list->GetTabCount();
+  const size_t browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+  int window_id = ExtensionTabUtil::GetWindowId(browser_window_interface());
 
-  TabListInterface* iwa_tab_list = TabListInterface::From(iwa_browser);
-  ASSERT_EQ(iwa_tab_list->GetTabCount(), 1);
-  auto* iwa_web_contents = iwa_tab_list->GetActiveTab()->GetContents();
-  content::WaitForLoadStop(iwa_web_contents);
-
-  GURL deep_url = url_info.origin().GetURL().Resolve("/deep/page.html");
   std::string args = base::StringPrintf(R"([{"url": "%s", "windowId": %d}])",
-                                        deep_url.spec().c_str(), iwa_window_id);
+                                        kIwaDeepUrl, window_id);
 
   scoped_refptr<const Extension> extension =
       ExtensionBuilder("ExtensionApiTabsIwaNavigateTest").Build();
@@ -1632,30 +1176,24 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabsIwaNavigateTest,
             "URLs with the 'isolated-app:' scheme cannot be opened with "
             "tabs.create. Use windows.create instead.");
 
-  // Only the original IWA window remains, still showing the start URL.
-  ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), 1ul);
-  ASSERT_EQ(iwa_tab_list->GetTabCount(), 1);
-  EXPECT_EQ(iwa_web_contents->GetLastCommittedURL(),
-            url_info.origin().GetURL());
+  // No window or tab was opened.
+  EXPECT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(), browser_count);
+  EXPECT_EQ(tab_list->GetTabCount(), tab_count);
 }
 
-// `tabs.update` cannot be used to navigate any tab (IWA or otherwise) to an
-// `isolated-app:` URL; IWA navigations are only supported via the launch entry
-// point used by `windows.create`.
+// `tabs.update` cannot be used to navigate any tab to an `isolated-app:` URL;
+// IWA navigations are only supported via the launch entry point used by
+// `windows.create`.
 IN_PROC_BROWSER_TEST_F(ExtensionApiTabsIwaNavigateTest,
                        TabsUpdateRejectsIwaUrl) {
-  auto url_info = InstallAndTrustBundle();
-  BrowserWindowInterface* iwa_browser = OpenIwa(url_info);
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(web_contents);
+  content::WaitForLoadStop(web_contents);
+  const GURL original_url = web_contents->GetLastCommittedURL();
+  int tab_id = ExtensionTabUtil::GetTabId(web_contents);
 
-  TabListInterface* iwa_tab_list = TabListInterface::From(iwa_browser);
-  ASSERT_EQ(iwa_tab_list->GetTabCount(), 1);
-  auto* iwa_web_contents = iwa_tab_list->GetActiveTab()->GetContents();
-  content::WaitForLoadStop(iwa_web_contents);
-  int iwa_tab_id = ExtensionTabUtil::GetTabId(iwa_web_contents);
-
-  GURL deep_url = url_info.origin().GetURL().Resolve("/deep/page.html");
-  std::string args = base::StringPrintf(R"([%d, {"url": "%s"}])", iwa_tab_id,
-                                        deep_url.spec().c_str());
+  std::string args =
+      base::StringPrintf(R"([%d, {"url": "%s"}])", tab_id, kIwaDeepUrl);
 
   scoped_refptr<const Extension> extension =
       ExtensionBuilder("ExtensionApiTabsIwaNavigateTest").Build();
@@ -1668,86 +1206,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTabsIwaNavigateTest,
             "Cannot navigate to a URL with the 'isolated-app:' scheme via "
             "tabs.update. Use windows.create instead.");
 
-  // The IWA tab is still at its start URL.
-  EXPECT_EQ(iwa_web_contents->GetLastCommittedURL(),
-            url_info.origin().GetURL());
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionApiTabsIwaMoveTest, CannotMoveIwaTab) {
-  auto url_info = InstallAndTrustBundle();
-  BrowserWindowInterface* iwa_browser = OpenIwa(url_info);
-
-  TabListInterface* iwa_tab_list = TabListInterface::From(iwa_browser);
-  ASSERT_EQ(iwa_tab_list->GetTabCount(), 1);
-  int iwa_tab_id =
-      ExtensionTabUtil::GetTabId(iwa_tab_list->GetTab(0)->GetContents());
-
-  BrowserWindowInterface* normal_browser = CreateBrowser(profile());
-  int target_window_id = ExtensionTabUtil::GetWindowId(normal_browser);
-
-  auto function = base::MakeRefCounted<TabsMoveFunction>();
-
-  std::string args = base::StringPrintf(
-      R"([%d, {"windowId": %d, "index": -1}])", iwa_tab_id, target_window_id);
-
-  std::string error = api_test_utils::RunFunctionAndReturnError(
-      function.get(), args, profile());
-
-  EXPECT_EQ(error, "The tab of an Isolated Web App cannot be moved.");
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionApiTabsIwaMoveTest,
-                       CannotGroupIwaTabToOtherWindow) {
-  auto url_info = InstallAndTrustBundle();
-  BrowserWindowInterface* iwa_browser = OpenIwa(url_info);
-
-  TabListInterface* iwa_tab_list = TabListInterface::From(iwa_browser);
-  ASSERT_EQ(iwa_tab_list->GetTabCount(), 1);
-  int iwa_tab_id =
-      ExtensionTabUtil::GetTabId(iwa_tab_list->GetTab(0)->GetContents());
-
-  BrowserWindowInterface* normal_browser = CreateBrowser(profile());
-  int target_window_id = ExtensionTabUtil::GetWindowId(normal_browser);
-
-  auto function = base::MakeRefCounted<TabsGroupFunction>();
-
-  std::string args = base::StringPrintf(
-      R"([{"tabIds": [%d], "createProperties": {"windowId": %d}}])", iwa_tab_id,
-      target_window_id);
-
-  std::string error = api_test_utils::RunFunctionAndReturnError(
-      function.get(), args, profile());
-
-  EXPECT_EQ(error, "The tab of an Isolated Web App cannot be moved.");
-}
-
-// Tests that duplicating an IWA tab via the chrome.tabs.duplicate Extension API
-// is disallowed.
-IN_PROC_BROWSER_TEST_F(ExtensionApiTabsIwaDuplicateTest,
-                       DuplicateTabDisallowed) {
-  web_app::IsolatedWebAppUrlInfo url_info = InstallAndTrustBundle();
-  BrowserWindowInterface* iwa_browser = OpenIwa(url_info);
-  ASSERT_TRUE(iwa_browser);
-
-  TabListInterface* iwa_tab_list = TabListInterface::From(iwa_browser);
-  ASSERT_EQ(iwa_tab_list->GetTabCount(), 1);
-  auto* iwa_web_contents = iwa_tab_list->GetActiveTab()->GetContents();
-  content::WaitForLoadStop(iwa_web_contents);
-  int iwa_tab_id = ExtensionTabUtil::GetTabId(iwa_web_contents);
-
-  scoped_refptr<const Extension> extension =
-      ExtensionBuilder("ExtensionApiTabsIwaDuplicateTest")
-          .AddAPIPermission("tabs")
-          .Build();
-
-  auto function = base::MakeRefCounted<TabsDuplicateFunction>();
-  function->set_extension(extension);
-
-  std::string args = base::StringPrintf("[%d]", iwa_tab_id);
-  std::string error = api_test_utils::RunFunctionAndReturnError(
-      function.get(), args, profile());
-
-  EXPECT_EQ(error, "The tab of an Isolated Web App cannot be duplicated.");
+  // The tab is still at its original URL.
+  EXPECT_EQ(web_contents->GetLastCommittedURL(), original_url);
 }
 
 IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, DuplicateTab) {
@@ -1839,77 +1299,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, NoTabsEventOnDevTools) {
 
   DevToolsWindowTesting::CloseDevToolsWindowSync(devtools);
 }
-
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTestWithApps, NoTabsAppWindow) {
-  extensions::ResultCatcher catcher;
-  ExtensionTestMessageListener listener("ready", ReplyBehavior::kWillReply);
-  ASSERT_TRUE(
-      LoadExtension(test_data_dir_.AppendASCII("api_test/tabs/no_events")));
-  ASSERT_TRUE(listener.WaitUntilSatisfied());
-
-  AppWindow* app_window = CreateTestAppWindow(
-      "{\"outerBounds\": "
-      "{\"width\": 300, \"height\": 300,"
-      " \"minWidth\": 200, \"minHeight\": 200,"
-      " \"maxWidth\": 400, \"maxHeight\": 400}}");
-
-  listener.Reply("stop");
-
-  ASSERT_TRUE(catcher.GetNextResult());
-
-  CloseAppWindow(app_window);
-}
-
-// Crashes on Mac/Win only.  http://crbug.com/40514319
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_FilteredEvents DISABLED_FilteredEvents
-#else
-#define MAYBE_FilteredEvents FilteredEvents
-#endif
-
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTestWithApps, MAYBE_FilteredEvents) {
-  extensions::ResultCatcher catcher;
-  ExtensionTestMessageListener listener("ready", ReplyBehavior::kWillReply);
-  ASSERT_TRUE(
-      LoadExtension(test_data_dir_.AppendASCII("api_test/windows/events")));
-  ASSERT_TRUE(listener.WaitUntilSatisfied());
-
-  AppWindow* app_window = CreateTestAppWindow(
-      "{\"outerBounds\": "
-      "{\"width\": 300, \"height\": 300,"
-      " \"minWidth\": 200, \"minHeight\": 200,"
-      " \"maxWidth\": 400, \"maxHeight\": 400}}");
-
-  BrowserWindowInterface* browser_window = CreateBrowserWindow(
-      BrowserWindowCreateParams(profile(), /*from_user_gesture=*/true));
-  AddBlankTabAndShow(browser_window);
-
-  DevToolsWindow* devtools_window =
-      DevToolsWindowTesting::OpenDevToolsWindowSync(
-          TabListInterface::From(browser_window_interface())
-              ->GetTab(0)
-              ->GetContents(),
-          false /* is_docked */);
-
-  chrome::CloseWindow(browser_window);
-  DevToolsWindowTesting::CloseDevToolsWindowSync(devtools_window);
-  CloseAppWindow(app_window);
-
-  // TODO(llandwerlin): It seems creating an app window on MacOSX
-  // won't create an activation event whereas it does on all other
-  // platform. Disable focus event tests for now.
-#if BUILDFLAG(IS_MAC)
-  listener.Reply("");
-#else
-  listener.Reply("focus");
-#endif
-
-  ASSERT_TRUE(catcher.GetNextResult());
-}
-
-#endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
 
 IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, OnBoundsChanged) {
   extensions::ResultCatcher catcher;
@@ -2498,11 +1887,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, DiscardSavedTabGroupTabAllowed) {
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(saved_service);
 
-#if !BUILDFLAG(IS_ANDROID)
   tab_groups::TabGroupSyncServiceInitializedObserver sync_observer(
       saved_service);
   sync_observer.Wait();
-#endif
 
   // Activate the first tab since the second one will be discarded and active
   // tabs cannot be discarded on Android.
@@ -3586,11 +2973,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsUpdate_SavedTabGroupTab) {
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(saved_service);
   // Wait for the TabGroupSyncService to properly initialize before making any
-  // changes to tab groups. This is not used on Android.
-#if !BUILDFLAG(IS_ANDROID)
+  // changes to tab groups.
   tab_groups::TabGroupSyncServiceInitializedObserver observer(saved_service);
   observer.Wait();
-#endif
 
   // Group the tab and save it.
   tab_groups::TabGroupId group =
@@ -3603,15 +2988,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsUpdate_SavedTabGroupTab) {
       tab_list->GetTab(1)->GetGroup();
   ASSERT_TRUE(tab1_group_id.has_value());
 
-// TabGroupSyncService takes in different types for its methods depending on
-// platform.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_TRUE(saved_service->GetGroup(tab1_group_id->token()).has_value());
-  auto group_id = group.token();
-#else
+  // TabGroupSyncService takes in different types for its methods depending on
+  // platform.
   EXPECT_TRUE(saved_service->GetGroup(*tab1_group_id).has_value());
   tab_groups::TabGroupId group_id = group;
-#endif
 
   {  // Test the active state change for a saved tab.
     tab_list->ActivateTab(tab_list->GetTab(2)->GetHandle());
@@ -3686,9 +3066,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsUpdate_SavedTabGroupTab) {
 
   ASSERT_TRUE(saved_service->GetGroup(group_id));
 
-// TODO(https://crbug.com/447211263): Re-enable this subtest once there is
-// support on desktop android.
-#if !BUILDFLAG(IS_ANDROID)
   {  // Test setting the discard state.
     auto function = base::MakeRefCounted<TabsUpdateFunction>();
     function->set_extension(extension.get());
@@ -3705,7 +3082,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsUpdate_SavedTabGroupTab) {
   }
 
   ASSERT_TRUE(saved_service->GetGroup(group_id));
-#endif
 
   {  // Test setting URL should pass.
     EXPECT_EQ(example_url, tab1_contents->GetLastCommittedURL());
@@ -3851,11 +3227,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsUpdate_WebToAboutNewTab) {
   // definitely undesirable for http-initiated navigations (see r818969), but
   // it is less clear what should happen in extension-initiated navigations.
   GURL about_newtab_url = GURL("about:newtab");
-#if BUILDFLAG(IS_ANDROID)
-  GURL chrome_newtab_url = GURL("chrome-native://newtab/");
-#else
-  GURL chrome_newtab_url = GURL("chrome://new-tab-page/");
-#endif
+  GURL chrome_newtab_url = GURL("chrome://new-tab-page-third-party/");
   // Navigate a tab to an extension page.
   content::WebContents* extension_contents = GetActiveWebContents();
   ASSERT_TRUE(NavigateToURL(extension_contents, extension_url));
@@ -3890,13 +3262,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsUpdate_WebToAboutNewTab) {
   content::RenderFrameHost* test_frame = test_contents->GetPrimaryMainFrame();
   EXPECT_EQ(chrome_newtab_url, test_frame->GetLastCommittedURL());
 
-#if BUILDFLAG(IS_ANDROID)
-  // "chrome-native://newtab/" has an opaque origin.
-  EXPECT_TRUE(test_frame->GetLastCommittedOrigin().opaque());
-#else
   EXPECT_EQ(url::Origin::Create(chrome_newtab_url),
             test_frame->GetLastCommittedOrigin());
-#endif
   EXPECT_NE(extension_contents->GetPrimaryMainFrame()->GetProcess(),
             test_contents->GetPrimaryMainFrame()->GetProcess());
 }
@@ -4435,11 +3802,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsMoveSavedTabGroupTabAllowed) {
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(saved_service);
   // Wait for the TabGroupSyncService to properly initialize before making any
-  // changes to tab groups. This is not used on Android.
-#if !BUILDFLAG(IS_ANDROID)
+  // changes to tab groups.
   tab_groups::TabGroupSyncServiceInitializedObserver observer(saved_service);
   observer.Wait();
-#endif
 
   // Group the tab and save it.
   std::optional<tab_groups::TabGroupId> group = tab_list->CreateTabGroup(
@@ -4628,10 +3993,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsGroupForSavedTabGroupTab) {
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(saved_service);
 
-#if !BUILDFLAG(IS_ANDROID)
   tab_groups::TabGroupSyncServiceInitializedObserver observer(saved_service);
   observer.Wait();
-#endif
 
   // Group the first tab.
   std::optional<tab_groups::TabGroupId> old_group =
@@ -4706,10 +4069,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(saved_service);
 
-#if !BUILDFLAG(IS_ANDROID)
   tab_groups::TabGroupSyncServiceInitializedObserver observer(saved_service);
   observer.Wait();
-#endif
 
   // Group the tab and save it.
   std::optional<tab_groups::TabGroupId> group =
@@ -4875,11 +4236,9 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
       tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile());
   ASSERT_TRUE(saved_service);
 
-#if !BUILDFLAG(IS_ANDROID)
   tab_groups::TabGroupSyncServiceInitializedObserver sync_observer(
       saved_service);
   sync_observer.Wait();
-#endif
 
   // Save the tab and expect that it cannot be navigated forwards or backwards.
   std::optional<tab_groups::TabGroupId> group =
@@ -4982,89 +4341,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, TabsGoForwardAndBackWithoutTabId) {
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Ensure tabs.captureVisibleTab respects any Data Leak Prevention restrictions.
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, ScreenshotsRestricted) {
-  // Setup the function and extension.
-  scoped_refptr<const Extension> extension =
-      ExtensionBuilder("Screenshot")
-          .AddAPIPermission("tabs")
-          .AddHostPermission("<all_urls>")
-          .Build();
-  auto function = base::MakeRefCounted<TabsCaptureVisibleTabFunction>();
-  function->set_extension(extension.get());
 
-  // Add a visible tab.
-  TabListInterface* tab_list = GetTabListInterface();
-  const GURL kGoogle("http://www.google.com");
-  tabs::TabInterface* tab = tab_list->OpenTab(kGoogle, -1);
-  content::WebContents* web_contents = tab->GetContents();
-  content::WaitForLoadStop(web_contents);
-
-  // Setup Data Leak Prevention restriction.
-  policy::MockDlpContentManager mock_dlp_content_manager;
-  policy::ScopedDlpContentObserverForTesting scoped_dlp_content_observer_(
-      &mock_dlp_content_manager);
-  EXPECT_CALL(mock_dlp_content_manager, IsScreenshotApiRestricted(testing::_))
-      .Times(1)
-      .WillOnce(testing::Return(true));
-
-  // Run the function and check result.
-  std::string error = utils::RunFunctionAndReturnError(
-      function.get(), "[{}]", profile(), utils::FunctionMode::kNone);
-  EXPECT_EQ(keys::kScreenshotsDisabledByDlp, error);
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
-                       DontCreateTabsInLockedFullscreenMode) {
-  scoped_refptr<const Extension> extension_with_tabs_permission =
-      ExtensionBuilder("Test").AddAPIPermission("tabs").Build();
-
-  // In locked fullscreen mode we should not be able to create any tabs.
-  ash::PinWindow(browser_window_interface()->GetWindow()->GetNativeWindow(),
-                 /*trusted=*/true);
-
-  auto function = base::MakeRefCounted<TabsCreateFunction>();
-  function->set_extension(extension_with_tabs_permission.get());
-
-  EXPECT_EQ(ExtensionTabUtil::kLockedFullscreenModeNewTabError,
-            utils::RunFunctionAndReturnError(function.get(), "[{}]", profile(),
-                                             utils::FunctionMode::kNone));
-
-  // Unpin for cleanup.
-  ash::UnpinWindow(browser_window_interface()->GetWindow()->GetNativeWindow());
-}
-
-// Screenshot should return an error when disabled in user profile preferences.
-IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
-                       ScreenshotDisabledInProfilePreferences) {
-  // Setup the function and extension.
-  scoped_refptr<const Extension> extension =
-      ExtensionBuilder("Screenshot")
-          .AddAPIPermission("tabs")
-          .AddHostPermission("<all_urls>")
-          .Build();
-  auto function = base::MakeRefCounted<TabsCaptureVisibleTabFunction>();
-  function->set_extension(extension.get());
-
-  // Add a visible tab.
-  TabListInterface* tab_list = GetTabListInterface();
-  const GURL kGoogle("http://www.google.com");
-  tabs::TabInterface* tab = tab_list->OpenTab(kGoogle, -1);
-  content::WebContents* web_contents = tab->GetContents();
-  content::WaitForLoadStop(web_contents);
-
-  // Disable screenshot.
-  profile()->GetPrefs()->SetBoolean(prefs::kDisableScreenshots, true);
-
-  // Run the function and check result.
-  std::string error = utils::RunFunctionAndReturnError(
-      function.get(), "[{}]", profile(), utils::FunctionMode::kNone);
-  EXPECT_EQ(keys::kScreenshotsDisabled, error);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID)
 // Picture in picture is not supported for Android.
 IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
                        CannotDuplicatePictureInPictureWindows) {
@@ -5095,60 +4372,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest,
             error);
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Tests that calling chrome.tabs.discard on a saved tab does discard for
-// extensions with locked fullscreen permission. Locked fullscreen permission
-// is ChromeOS only.
-IN_PROC_BROWSER_TEST_F(
-    ExtensionTabsTest,
-    TabsDiscardSavedTabGroupTabAllowedForLockedFullscreenPermission) {
-  scoped_refptr<const Extension> extension =
-      ExtensionBuilder("DiscardTest")
-          .SetID("pmgljoohajacndjcjlajcopidgnhphcl")
-          .AddAPIPermission("lockWindowFullscreenPrivate")
-          .Build();
-  const GURL kExampleCom("http://example.com");
-
-  TabListInterface* tab_list = GetTabListInterface();
-  tabs::TabInterface* tab = tab_list->OpenTab(kExampleCom, -1);
-  content::WebContents* web_contents = tab->GetContents();
-  content::WaitForLoadStop(web_contents);
-
-  int index = tab_list->GetIndexOfTab(tab->GetHandle());
-  int tab_id = ExtensionTabUtil::GetTabId(web_contents);
-
-  tab_groups::TabGroupSyncService* saved_service =
-      tab_groups::TabGroupSyncServiceFactory::GetForProfile(profile());
-  ASSERT_TRUE(saved_service);
-
-#if !BUILDFLAG(IS_ANDROID)
-  tab_groups::TabGroupSyncServiceInitializedObserver sync_observer(
-      saved_service);
-  sync_observer.Wait();
-#endif
-
-  // Group the tab and save it.
-  std::optional<tab_groups::TabGroupId> group =
-      tab_list->CreateTabGroup({tab->GetHandle()});
-  ASSERT_TRUE(group.has_value());
-  tab_groups::TabGroupVisualData visual_data(
-      u"Initial title", tab_groups::TabGroupColorId::kBlue);
-  tab_list->SetTabGroupVisualData(*group, visual_data);
-
-  // The tab discard function should not fail.
-  auto function = base::MakeRefCounted<TabsDiscardFunction>();
-  function->set_extension(extension);
-  ASSERT_TRUE(utils::RunFunction(function.get(),
-                                 base::StringPrintf("[%d]", tab_id), profile(),
-                                 utils::FunctionMode::kNone));
-  // Check that the tab was discarded.
-  EXPECT_TRUE(tab_list->GetTab(index)->GetContents()->WasDiscarded());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID)
 // Split view is not enabled on Android.
 IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, SplitViewAddedAndRemoved) {
   // Create the `TabsEventRouter`, which is required to get a tab update event.
@@ -5529,9 +4752,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionTabsTest, GroupSingleTabInSplitView) {
   EXPECT_TRUE(browser()->tab_strip_model()->GetSplitForTab(1).has_value());
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_ANDROID)
 class ExtensionTabsDiscardTest : public ExtensionTabsTest,
                                  public ::testing::WithParamInterface<bool> {
  public:
@@ -5600,7 +4820,5 @@ IN_PROC_BROWSER_TEST_P(ExtensionTabsDiscardTest, DiscardEvent) {
   // Wait for the JS to discard the tab, catch the event and send "success".
   ASSERT_TRUE(success_listener.WaitUntilSatisfied());
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace extensions

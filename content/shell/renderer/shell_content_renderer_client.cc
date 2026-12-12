@@ -57,8 +57,7 @@
 #include "media/base/media_switches.h"
 #endif
 
-#if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)) && \
-    (defined(ARCH_CPU_X86_64) || defined(ARCH_CPU_ARM64))
+#if BUILDFLAG(IS_LINUX) && (defined(ARCH_CPU_X86_64) || defined(ARCH_CPU_ARM64))
 #define ENABLE_WEB_ASSEMBLY_TRAP_HANDLER_LINUX
 #include "base/debug/stack_trace.h"
 #include "v8/include/v8-wasm-trap-handler-posix.h"
@@ -262,9 +261,9 @@ ShellContentRendererClient::~ShellContentRendererClient() {
 }
 
 void ShellContentRendererClient::SetUpWebAssemblyTrapHandler() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-  // Mac and Windows use the default implementation (where the default v8 trap
-  // handler gets set up).
+#if BUILDFLAG(IS_MAC)
+  // Mac uses the default implementation (where the default v8 trap handler gets
+  // set up).
   ContentRendererClient::SetUpWebAssemblyTrapHandler();
   return;
 #else
@@ -312,7 +311,7 @@ void ShellContentRendererClient::SetUpWebAssemblyTrapHandler() {
   // As the registration of the callback failed, we don't enable trap
   // handlers.
 #endif  // defined(ENABLE_WEB_ASSEMBLY_TRAP_HANDLER_LINUX)
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 }
 
 void ShellContentRendererClient::RenderThreadStarted() {

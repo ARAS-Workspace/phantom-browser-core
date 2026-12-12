@@ -34,7 +34,6 @@ export interface ServiceInterface extends ActivityLogDelegate,
   getProfileConfiguration(): Promise<chrome.developerPrivate.ProfileInfo>;
   getExtensionsInfo(): Promise<chrome.developerPrivate.ExtensionInfo[]>;
   getExtensionSize(id: string): Promise<string>;
-  dismissSafetyHubExtensionsMenuNotification(): void;
   dismissMv2DeprecationNotice(): void;
   shouldIgnoreUpdate(
       extensionId: string,
@@ -346,15 +345,6 @@ export class Service implements ServiceInterface {
         });
   }
 
-  repairItem(id: string): void {
-    chrome.developerPrivate.repairExtension(id).catch(
-        _ => {
-            // This can legitimately fail (e.g. if a reinstall is already
-            // in progress). Ignore the error to avoid crashing the browser,
-            // since WebUI errors are treated as crashes.
-        });
-  }
-
   showItemOptionsPage(extension: chrome.developerPrivate.ExtensionInfo): void {
     assert(extension && extension.optionsPage);
     // We can't handle embedded options on android because guest_view is not
@@ -600,10 +590,6 @@ export class Service implements ServiceInterface {
       updates: chrome.developerPrivate.ExtensionSiteAccessUpdate[]):
       Promise<void> {
     return chrome.developerPrivate.updateSiteAccess(site, updates);
-  }
-
-  dismissSafetyHubExtensionsMenuNotification() {
-    chrome.developerPrivate.dismissSafetyHubExtensionsMenuNotification();
   }
 
   dismissMv2DeprecationNotice(): void {

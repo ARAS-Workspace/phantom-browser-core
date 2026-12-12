@@ -16,7 +16,6 @@
 #include "components/autofill/core/browser/data_model/payments/autofill_wallet_usage_data.h"
 #include "components/autofill/core/browser/data_model/payments/credit_card.h"
 #include "components/autofill/core/browser/data_model/payments/iban.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/mock_autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/payments/payments_customer_data.h"
 #include "components/autofill/core/browser/ui/test_autofill_image_fetcher.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -65,11 +64,9 @@ class TestPaymentsDataManager : public PaymentsDataManager {
   bool IsPaymentCvcStorageEnabled() const override;
   bool IsSyncFeatureEnabledForPaymentsServerMetrics() const override;
   bool IsAutofillBnplPrefEnabled() const override;
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   bool IsAutofillHasSeenBnplPrefEnabled() const override;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   CoreAccountInfo GetAccountInfoForPaymentsServer() const override;
 
   // Clears |local_credit_cards_| and |server_credit_cards_|.
@@ -156,8 +153,6 @@ class TestPaymentsDataManager : public PaymentsDataManager {
   std::optional<bool> payment_methods_mandatory_reauth_enabled_;
   std::optional<bool> payments_cvc_storage_enabled_;
   std::optional<bool> autofill_bnpl_enabled_;
-  std::unique_ptr<::testing::NiceMock<MockAutofillOptimizationGuideDecider>>
-      autofill_optimization_guide_decider_;
   CoreAccountInfo account_info_;
   std::unique_ptr<TestAutofillImageFetcher> owned_image_fetcher_;
 };

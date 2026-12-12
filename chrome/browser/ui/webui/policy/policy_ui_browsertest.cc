@@ -20,7 +20,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/strings/stringprintf.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -33,8 +32,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
-#include "chrome/browser/enterprise/reporting/cloud_profile_reporting_service.h"
-#include "chrome/browser/enterprise/reporting/cloud_profile_reporting_service_factory.h"
 #include "chrome/browser/policy/profile_policy_connector_builder.h"
 #include "chrome/browser/policy/schema_registry_service.h"
 #include "chrome/browser/profiles/profile.h"
@@ -44,8 +41,6 @@
 #include "chrome/test/base/platform_browser_test.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/browser/webui/policy_status_provider.h"
-#include "components/policy/core/common/cloud/cloud_policy_refresh_scheduler.h"
-#include "components/policy/core/common/cloud/enterprise_metrics.h"
 #include "components/policy/core/common/external_data_fetcher.h"
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
@@ -66,32 +61,16 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-#include "chrome/browser/google/google_update_policy_fetcher.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/login/test/device_state_mixin.h"
-#include "chrome/browser/ash/login/test/logged_in_user_mixin.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/test/base/mixin_based_in_process_browser_test.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/account_id/account_id.h"
 #include "extensions/browser/extension_registrar.h"
-#include "extensions/browser/install_verifier.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/features/simple_feature.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/enterprise/reporting/browser_launch/scoped_initial_command_line.h"
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 using testing::_;
 using testing::Return;
@@ -230,8 +209,6 @@ class PolicyUITestBase : public PlatformBrowserTest {
 
   void VerifyPolicies(std::vector<std::vector<std::string>> expected_policies);
 
-  void VerifyReportButton(bool visible);
-
   content::WebContents* web_contents() {
     return chrome_test_utils::GetActiveWebContents(this);
   }
@@ -243,16 +220,6 @@ void PolicyUITestBase::VerifyPolicies(
     std::vector<std::vector<std::string>> expected_policies) {
   ASSERT_TRUE(
       content::NavigateToURL(web_contents(), GURL(chrome::kChromeUIPolicyURL)));
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-  // Google Update policies are fetched asynchronously and always displayed
-  // eventually.
-  for (const auto& key_value : GetGoogleUpdatePolicySchemas()) {
-    expected_policies.push_back(
-        PopulateExpectedPolicy(key_value.first, std::string(), std::string(),
-                               nullptr, false, "updater"));
-  }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
 
   // Retrieve the text contents of the policy table cells for all policies.
   // Policy rendering is async under Mojo. Poll to avoid race conditions with
@@ -309,42 +276,6 @@ void PolicyUITestBase::VerifyPolicies(
   }
 }
 
-void PolicyUITestBase::VerifyReportButton(bool visible) {
-  bool expect_visible = visible;
-#if BUILDFLAG(IS_CHROMEOS)
-  // The report button is never visible on ChromeOS. We force `expect_visible`
-  // to false here to prevent the JS promise from polling indefinitely and
-  // timing out.
-  expect_visible = false;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  // Poll until the report button's visibility matches our expectation.
-  // This cleanly handles asynchronous WebUI updates (on Windows and macOS)
-  // while resolving immediately on other platforms.
-  const std::string kJavaScript = base::StringPrintf(
-      "new Promise(resolve => {"
-      "  const check = () => {"
-      "    var display = getReportButtonVisibility();"
-      "    if ((display === 'none') === %s) {"
-      "      resolve(display);"
-      "    } else {"
-      "      setTimeout(check, 50);"
-      "    }"
-      "  };"
-      "  check();"
-      "});",
-      expect_visible ? "false" : "true");
-
-  std::string ret =
-      content::EvalJs(web_contents(), kJavaScript).ExtractString();
-
-#if !BUILDFLAG(IS_CHROMEOS)
-  EXPECT_EQ(visible, ret != "none");
-#else
-  EXPECT_FALSE(ret != "none");
-#endif
-}
-
 class PolicyUITest : public base::test::WithFeatureOverride,
                      public PolicyUITestBase {
  public:
@@ -354,223 +285,6 @@ class PolicyUITest : public base::test::WithFeatureOverride,
 };
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(PolicyUITest);
-
-#if BUILDFLAG(IS_CHROMEOS)
-class PolicyUIStatusTest : public MixinBasedInProcessBrowserTest {
- public:
-  void SetUpOnMainThread() override {
-    MixinBasedInProcessBrowserTest::SetUpOnMainThread();
-    logged_in_user_mixin_.LogInUser();
-    // By default DeviceStateMixin sets public key version to 17 whereas policy
-    // test server inside LoggedInUserMixin has only one version. By setting
-    // public_key_version to 1, we make device policy requests succeed and thus
-    // device policy timestamp set.
-    device_state_.RequestDevicePolicyUpdate()
-        ->policy_data()
-        ->set_public_key_version(1);
-  }
-
-  bool ReadStatusFor(const std::string& policy_legend,
-                     base::flat_map<std::string, std::string>* policy_status);
-  bool ReloadPolicies();
-  bool ReloadPolicies(content::WebContents* contents);
-
- protected:
-  ash::DeviceStateMixin device_state_{
-      &mixin_host_,
-      ash::DeviceStateMixin::State::OOBE_COMPLETED_CLOUD_ENROLLED};
-  ash::LoggedInUserMixin logged_in_user_mixin_{
-      &mixin_host_, /*test_base=*/this, embedded_test_server(),
-      ash::LoggedInUserMixin::LogInType::kManaged};
-};
-
-bool PolicyUIStatusTest::ReadStatusFor(
-    const std::string& policy_legend,
-    base::flat_map<std::string, std::string>* policy_status) {
-  // Retrieve the text contents of the status table with specified heading.
-  const std::string javascript = R"JS(
-    (function() {
-      function readStatus() {
-        // Wait for the status box to appear in case page just loaded.
-        const app = document.querySelector('policy-app');
-        const statusSection = app && app.shadowRoot ?
-            app.shadowRoot.querySelector('#status-section') : null;
-        if (!statusSection || statusSection.hidden) {
-          return new Promise(resolve => {
-            window.requestIdleCallback(resolve);
-          }).then(readStatus);
-        }
-
-        const policies = getPolicyFieldsets();
-        const statuses = {};
-        for (let i = 0; i < policies.length; ++i) {
-          const statusHeading = policies[i]
-            .querySelector('.status-box-heading').textContent;
-          const entries = {};
-          const rows = policies[i]
-            .querySelectorAll('.status-entry div:nth-child(2)');
-          for (let j = 0; j < rows.length; ++j) {
-            entries[rows[j].className.split(' ')[0]] = rows[j].textContent
-              .trim();
-          }
-          statuses[statusHeading.trim()] = entries;
-        }
-        return JSON.stringify(statuses);
-      };
-      return new Promise(resolve => {
-        window.requestIdleCallback(resolve);
-      }).then(readStatus);
-    })();
-  )JS";
-  content::WebContents* contents =
-      chrome_test_utils::GetActiveWebContents(this);
-  std::string json = content::EvalJs(contents, javascript).ExtractString();
-  std::optional<base::Value> statuses =
-      base::JSONReader::Read(json, base::JSON_PARSE_CHROMIUM_EXTENSIONS);
-  if (!statuses.has_value() || !statuses->is_dict()) {
-    return false;
-  }
-  const base::DictValue& status_dict = statuses->GetDict();
-  const base::DictValue* actual_entries = status_dict.FindDict(policy_legend);
-  if (!actual_entries) {
-    return false;
-  }
-  for (const auto entry : *actual_entries) {
-    policy_status->insert_or_assign(entry.first, entry.second.GetString());
-  }
-  return true;
-}
-
-bool PolicyUIStatusTest::ReloadPolicies() {
-  content::WebContents* contents =
-      chrome_test_utils::GetActiveWebContents(this);
-  return ReloadPolicies(contents);
-}
-
-bool PolicyUIStatusTest::ReloadPolicies(content::WebContents* contents) {
-  return content::ExecJs(contents, "reloadPolicies()");
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_F(PolicyUIStatusTest, CheckPolicyUiInGuestProfile) {
-  // Verifies that the page opens in guest session.
-  const Browser* policy_browser = OpenURLOffTheRecord(
-      browser()->GetProfile(), GURL(chrome::kChromeUIPolicyURL));
-  ASSERT_TRUE(policy_browser);
-  content::WebContents* contents =
-      policy_browser->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(ReloadPolicies(contents));
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-IN_PROC_BROWSER_TEST_F(PolicyUIStatusTest,
-                       ShowsZeroSecondsSinceRefreshAfterReloadingPolicies) {
-  // Verifies that the time since refresh of a policy set is set to 0 seconds
-  // after "Reload policies" button is pressed and policies are reloaded.
-
-  // Mock time in policy server and classes used by refresh logic.
-  base::Time now = base::Time::Now();
-  logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()
-      ->UpdatePolicyTimestamp(now);
-  base::SimpleTestClock status_provider_clock_mock;
-  status_provider_clock_mock.SetNow(now);
-  auto status_provider_clock_mock_closure =
-      policy::PolicyStatusProvider::OverrideClockForTesting(
-          &status_provider_clock_mock);
-  base::SimpleTestClock policy_refresher_clock_mock;
-  policy_refresher_clock_mock.SetNow(now);
-  auto policy_refresher_clock_mock_closure =
-      policy::CloudPolicyRefreshScheduler::OverrideClockForTesting(
-          &policy_refresher_clock_mock);
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           GURL(chrome::kChromeUIPolicyURL)));
-  ASSERT_TRUE(ReloadPolicies());
-
-  base::flat_map<std::string, std::string> status;
-  ASSERT_TRUE(ReadStatusFor("User policies", &status));
-  EXPECT_EQ(status["time-since-last-refresh"], "0 secs ago");
-  EXPECT_EQ(status["time-since-last-fetch-attempt"], "0 secs ago");
-  ASSERT_TRUE(ReadStatusFor("Device policies", &status));
-  EXPECT_EQ(status["time-since-last-refresh"], "0 secs ago");
-  EXPECT_EQ(status["time-since-last-fetch-attempt"], "0 secs ago");
-}
-
-IN_PROC_BROWSER_TEST_F(PolicyUIStatusTest, ShowsCorrectTimesSinceRefresh) {
-  // Verifies that the time since refresh of a policy set is correctly computed.
-
-  // Mock time in policy server and classes used by refresh logic.
-  base::Time now = base::Time::Now();
-  logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()
-      ->UpdatePolicyTimestamp(now);
-  base::SimpleTestClock status_provider_clock_mock;
-  status_provider_clock_mock.SetNow(now);
-  auto status_provider_clock_mock_closure =
-      policy::PolicyStatusProvider::OverrideClockForTesting(
-          &status_provider_clock_mock);
-  base::SimpleTestClock policy_refresher_clock_mock;
-  policy_refresher_clock_mock.SetNow(now);
-  auto policy_refresher_clock_mock_closure =
-      policy::CloudPolicyRefreshScheduler::OverrideClockForTesting(
-          &policy_refresher_clock_mock);
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           GURL(chrome::kChromeUIPolicyURL)));
-  ASSERT_TRUE(ReloadPolicies());
-  status_provider_clock_mock.Advance(base::Hours(1));
-  policy_refresher_clock_mock.Advance(base::Hours(1));
-  // Refresh the page without reloading policies.
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           GURL(chrome::kChromeUIPolicyURL)));
-  base::RunLoop().RunUntilIdle();  // Ensure status request has been processed.
-
-  base::flat_map<std::string, std::string> status;
-  ASSERT_TRUE(ReadStatusFor("User policies", &status));
-  EXPECT_EQ(status["time-since-last-refresh"], "1 hour ago");
-  EXPECT_EQ(status["time-since-last-fetch-attempt"], "1 hour ago");
-  ASSERT_TRUE(ReadStatusFor("Device policies", &status));
-  EXPECT_EQ(status["time-since-last-refresh"], "1 hour ago");
-  EXPECT_EQ(status["time-since-last-fetch-attempt"], "1 hour ago");
-}
-
-IN_PROC_BROWSER_TEST_F(PolicyUIStatusTest,
-                       ShowsCorrectRefreshTimesAfterFailedReload) {
-  // Verifies that the time since refresh of a policy set is correctly updated
-  // after a failed attempt to update policies.
-
-  // Mock time in policy server and classes used by refresh logic.
-  base::Time now = base::Time::Now();
-  logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()
-      ->UpdatePolicyTimestamp(now);
-  base::SimpleTestClock status_provider_clock_mock;
-  status_provider_clock_mock.SetNow(now);
-  auto status_provider_clock_mock_closure =
-      policy::PolicyStatusProvider::OverrideClockForTesting(
-          &status_provider_clock_mock);
-  base::SimpleTestClock policy_refresher_clock_mock;
-  policy_refresher_clock_mock.SetNow(now);
-  auto policy_refresher_clock_mock_closure =
-      policy::CloudPolicyRefreshScheduler::OverrideClockForTesting(
-          &policy_refresher_clock_mock);
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(),
-                                           GURL(chrome::kChromeUIPolicyURL)));
-  ASSERT_TRUE(ReloadPolicies());
-  logged_in_user_mixin_.GetEmbeddedPolicyTestServerMixin()->SetPolicyFetchError(
-      500);
-  status_provider_clock_mock.Advance(base::Hours(1));
-  policy_refresher_clock_mock.Advance(base::Hours(1));
-  ASSERT_TRUE(ReloadPolicies());
-
-  base::flat_map<std::string, std::string> status;
-  ASSERT_TRUE(ReadStatusFor("User policies", &status));
-  EXPECT_EQ(status["time-since-last-refresh"], "1 hour ago");
-  EXPECT_EQ(status["time-since-last-fetch-attempt"], "0 secs ago");
-  ASSERT_TRUE(ReadStatusFor("Device policies", &status));
-  EXPECT_EQ(status["time-since-last-refresh"], "1 hour ago");
-  EXPECT_EQ(status["time-since-last-fetch-attempt"], "0 secs ago");
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_P(PolicyUITest, LogsPageRedirectsOnChromeOS) {
   // Verifies that navigating to chrome://policy/logs redirects to
@@ -585,15 +299,7 @@ IN_PROC_BROWSER_TEST_P(PolicyUITest, LogsPageRedirectsOnChromeOS) {
                                     ui::PAGE_TRANSITION_TYPED, std::string());
   EXPECT_TRUE(content::WaitForLoadStop(contents));
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (policy::PolicyLogger::GetInstance()->IsPolicyLoggingEnabled()) {
-    EXPECT_EQ(contents->GetLastCommittedURL(), logs_url);
-  } else {
-    EXPECT_EQ(contents->GetLastCommittedURL(), policy_url);
-  }
-#else
   EXPECT_EQ(contents->GetLastCommittedURL(), logs_url);
-#endif
 }
 
 IN_PROC_BROWSER_TEST_P(PolicyUITest, SendPolicyNames) {
@@ -613,13 +319,11 @@ IN_PROC_BROWSER_TEST_P(PolicyUITest, SendPolicyNames) {
         it.key(), std::string(), std::string(), nullptr, false));
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
   // Add policies found in the Policy Precedence table.
   for (auto* policy : policy::metapolicy::kPrecedence) {
     expected_policies.push_back(PopulateExpectedPolicy(
         policy, std::string(), std::string(), nullptr, false, "precedence"));
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   // Retrieve the contents of the policy table from the UI and verify that it
   // matches the expectation.
@@ -703,102 +407,18 @@ IN_PROC_BROWSER_TEST_P(PolicyUITest, SendPolicyValues) {
           kUnknownPolicyWithDots, expected_values[kUnknownPolicyWithDots],
           "Platform", values.Get(kUnknownPolicyWithDots), true));
 
-#if !BUILDFLAG(IS_CHROMEOS)
   // Add policies found in the Policy Precedence table.
   for (auto* policy : policy::metapolicy::kPrecedence) {
     expected_policies.push_back(
         PopulateExpectedPolicy(policy, std::string(), std::string(),
                                values.Get(policy), false, "precedence"));
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   // Retrieve the contents of the policy table from the UI and verify that it
   // matches the expectation.
   VerifyPolicies(expected_policies);
 }
 
-IN_PROC_BROWSER_TEST_P(PolicyUITest, ReportButton) {
-  ASSERT_TRUE(
-      content::NavigateToURL(web_contents(), GURL(chrome::kChromeUIPolicyURL)));
-
-  // Hide by default.
-  VerifyReportButton(/*visible=*/false);
-
-  // Turn on with the policy
-  policy::PolicyMap policy_map;
-  policy_map.Set(policy::key::kCloudReportingEnabled,
-                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(true), nullptr);
-  provider_.UpdateChromePolicy(policy_map);
-  VerifyReportButton(/*visible=*/true);
-
-  // Hide while policy is off.
-  policy_map.Set(policy::key::kCloudReportingEnabled,
-                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(false), nullptr);
-  provider_.UpdateChromePolicy(policy_map);
-  VerifyReportButton(/*visible=*/false);
-}
-
-IN_PROC_BROWSER_TEST_P(PolicyUITest, ReportButtonWithProfileReporting) {
-  ASSERT_TRUE(
-      content::NavigateToURL(web_contents(), GURL(chrome::kChromeUIPolicyURL)));
-
-  // Hide by default.
-  VerifyReportButton(/*visible=*/false);
-
-  // Turn on with the policy
-  policy::PolicyMap policy_map;
-  policy_map.Set(policy::key::kCloudProfileReportingEnabled,
-                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(true), nullptr);
-  provider_.UpdateChromePolicy(policy_map);
-  VerifyReportButton(/*visible=*/true);
-
-  // Hide while policy is off.
-  policy_map.Set(policy::key::kCloudProfileReportingEnabled,
-                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(false), nullptr);
-  provider_.UpdateChromePolicy(policy_map);
-  VerifyReportButton(/*visible=*/false);
-}
-
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
-IN_PROC_BROWSER_TEST_P(PolicyUITest, ReportButtonOTRProfile) {
-  Browser* otr_browser = OpenURLOffTheRecord(browser()->GetProfile(),
-                                             GURL(chrome::kChromeUIPolicyURL));
-  ASSERT_TRUE(otr_browser);
-  content::WebContents* otr_contents =
-      otr_browser->tab_strip_model()->GetActiveWebContents();
-
-  // Concretely assert that CloudProfileReportingServiceFactory returns nullptr
-  // for OTR profile, so no reporting service / scheduler is available.
-  EXPECT_EQ(
-      nullptr,
-      enterprise_reporting::CloudProfileReportingServiceFactory::GetForProfile(
-          otr_browser->GetProfile()));
-
-  // Turn on the reporting policy.
-  policy::PolicyMap policy_map;
-  policy_map.Set(policy::key::kCloudProfileReportingEnabled,
-                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(true), nullptr);
-  provider_.UpdateChromePolicy(policy_map);
-
-  // Verify the button is NOT visible in the OTR profile, even when enabled by
-  // policy.
-  const std::string kJavaScript = "getReportButtonVisibility();";
-  std::string visibility =
-      content::EvalJs(otr_contents, kJavaScript).ExtractString();
-  EXPECT_EQ("none", visibility);
-
-  // Verify that calling uploadReport does not crash and completes safely.
-  EXPECT_TRUE(content::ExecJs(otr_contents,
-                              "chrome.send('uploadReport', ['test_id']);"));
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_CHROMEOS)
 class PolicyPrecedenceUITest
     : public PolicyUITestBase,
       public ::testing::WithParamInterface<std::tuple<
@@ -900,9 +520,7 @@ INSTANTIATE_TEST_SUITE_P(PolicyPrecedenceUITestInstance,
                                           testing::Bool(),
                                           testing::Bool(),
                                           testing::Bool()));
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-#if !BUILDFLAG(IS_ANDROID)
 // TODO(https://crbug.com/1027135) Add tests to verify extension policies are
 // exported correctly.
 class ExtensionPolicyUITest
@@ -917,11 +535,6 @@ class ExtensionPolicyUITest
   bool UseSigninProfile() const { return std::get<0>(GetParam()); }
 
   Profile* extension_profile() {
-#if BUILDFLAG(IS_CHROMEOS)
-    if (UseSigninProfile()) {
-      return ash::ProfileHelper::GetSigninProfile();
-    }
-#endif  // BUILDFLAG(IS_CHROMEOS)
     return chrome_test_utils::GetProfile(this);
   }
 
@@ -1013,8 +626,6 @@ IN_PROC_BROWSER_TEST_P(ExtensionPolicyUITest,
   // Bypass "signin_screen" feature only enabled for allowlisted extensions.
   extensions::SimpleFeature::ScopedThreadUnsafeAllowlistForTest allowlist(
       extension->id());
-  // Disable extension install verification.
-  extensions::ScopedInstallVerifierBypassForTest ignore_install_verification_;
 
   extensions::ExtensionRegistrar::Get(extension_profile())
       ->OnExtensionInstalled(extension.get(), syncer::StringOrdinal(), 0);
@@ -1039,13 +650,11 @@ IN_PROC_BROWSER_TEST_P(ExtensionPolicyUITest,
         it.key(), std::string(), std::string(), nullptr, false));
   }
 
-#if !BUILDFLAG(IS_CHROMEOS)
   // Add policies found in the precedence policy table.
   for (auto* policy : policy::metapolicy::kPrecedence) {
     expected_chrome_policies.push_back(PopulateExpectedPolicy(
         policy, std::string(), std::string(), nullptr, false, "precedence"));
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   // Add extension policy to expected policy list.
   std::vector<std::vector<std::string>> expected_policies =
@@ -1135,14 +744,9 @@ IN_PROC_BROWSER_TEST_P(ExtensionPolicyUITest,
 INSTANTIATE_TEST_SUITE_P(All,
                          ExtensionPolicyUITest,
                          testing::Combine(
-#if BUILDFLAG(IS_CHROMEOS)
-                             testing::Values(false, true),
-#else
                              testing::Values(false),
-#endif
                              testing::Bool()));
 
-#if !BUILDFLAG(IS_CHROMEOS)
 constexpr char kCheckBannerJs[] =
     "(() => {"
     "  const app = document.querySelector('policy-app');"
@@ -1223,6 +827,3 @@ IN_PROC_BROWSER_TEST_F(PolicyUITestBase,
       content::EvalJs(web_contents(), kGetCommandLineArgsJs).ExtractString(),
       testing::HasSubstr("test-custom-argument"));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-#endif  // !BUILDFLAG(IS_ANDROID)

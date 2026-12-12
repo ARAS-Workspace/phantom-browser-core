@@ -16,20 +16,9 @@ TestViewsDelegate::TestViewsDelegate() = default;
 
 TestViewsDelegate::~TestViewsDelegate() = default;
 
-#if BUILDFLAG(IS_WIN)
-HICON TestViewsDelegate::GetSmallWindowIcon() const {
-  return nullptr;
-}
-#endif
-
 void TestViewsDelegate::OnBeforeWidgetInit(
     Widget::InitParams* params,
     internal::NativeWidgetDelegate* delegate) {
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!params->parent && !params->context) {
-    params->context = context_;
-  }
-#endif
   if (params->opacity == Widget::InitParams::WindowOpacity::kInferred) {
     params->opacity = use_transparent_windows_
                           ? Widget::InitParams::WindowOpacity::kTranslucent

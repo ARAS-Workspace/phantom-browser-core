@@ -19,7 +19,6 @@
 #include "chrome/browser/ui/session_crashed_bubble.h"
 #include "chrome/browser/ui/startup/automation_infobar_delegate.h"
 #include "chrome/browser/ui/startup/bad_flags_prompt.h"
-#include "chrome/browser/ui/startup/google_api_keys_infobar_delegate.h"
 #include "chrome/browser/ui/startup/obsolete_system_infobar_delegate.h"
 #include "chrome/browser/ui/startup/oscryptasync_availability_infobar_delegate.h"
 #include "chrome/browser/ui/startup/startup_browser_creator.h"
@@ -31,43 +30,23 @@
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/common/content_switches.h"
-#include "google_apis/google_api_keys.h"
 
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt.h"
-#endif
 
-#if BUILDFLAG(CHROME_FOR_TESTING)
-#include "chrome/browser/infobars/browser_infobar_manager.h"
-#include "chrome/browser/infobars/infobar_features.h"
-#include "chrome/browser/ui/startup/chrome_for_testing_infobar_delegate.h"
-#endif
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
 #include "base/feature_list.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/pdf/infobar/pdf_infobar_controller.h"
 #include "chrome/browser/ui/startup/default_browser_prompt/pin_infobar/pin_infobar_controller.h"
 #endif
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/ui/views/session_restore_infobar/session_restore_infobar_controller.h"
 #include "chrome/browser/ui/views/session_restore_infobar/session_restore_infobar_model.h"
 #endif
 
-#if BUILDFLAG(IS_WIN) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
-#include "chrome/browser/global_features.h"
-#include "chrome/browser/win/installer_downloader/installer_downloader_controller.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/startup/startup_launch_manager.h"  // nogncheck
-#include "chrome/browser/ui/startup/startup_launch_infobar_manager_impl.h"  // nogncheck
-#endif
-
 namespace {
 bool ShouldShowBadFlagsSecurityWarnings() {
-#if !BUILDFLAG(IS_CHROMEOS)
   PrefService* local_state = g_browser_process->local_state();
   if (!local_state) {
     return true;
@@ -81,7 +60,6 @@ bool ShouldShowBadFlagsSecurityWarnings() {
   if (pref->IsManaged()) {
     return pref->GetValue()->GetBool();
   }
-#endif
   return true;
 }
 
@@ -99,20 +77,12 @@ bool IsKioskModeEnabled() {
       switches::kKioskMode);
 }
 
-#if BUILDFLAG(CHROME_FOR_TESTING)
-bool IsGpuTest() {
-  return base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-             switches::kTestType) == "gpu";
-}
-#endif
-
 }  // namespace
 
 void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
                             Profile* profile,
                             const base::CommandLine& startup_command_line,
                             chrome::startup::IsFirstRun is_first_run,
-                            bool is_web_app,
                             bool is_post_crash_launch,
                             bool was_restarted) {
   if (!browser || !profile) {
@@ -127,22 +97,6 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
   bool show_bad_flags_security_warnings = ShouldShowBadFlagsSecurityWarnings();
 
   if (show_bad_flags_security_warnings) {
-#if BUILDFLAG(CHROME_FOR_TESTING)
-    if (!IsGpuTest()) {
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::CHROME_FOR_TESTING_INFOBAR_DELEGATE)) {
-        auto* browser_infobar_manager =
-            infobars::BrowserInfoBarManager::From(g_browser_process);
-        if (browser_infobar_manager) {
-          browser_infobar_manager->ShowGlobally(
-              infobars::InfoBarDelegate::CHROME_FOR_TESTING_INFOBAR_DELEGATE);
-        }
-      } else {
-        ChromeForTestingInfoBarDelegate::Create();
-      }
-    }
-#endif
-
     if (IsAutomationEnabled()) {
       AutomationInfoBarDelegate::Create();
     }
@@ -154,9 +108,8 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
     return;
   }
 
-  // Web apps should not display the session restore bubble (crbug.com/40800614)
   const bool should_display_bubble =
-      !is_web_app && HasPendingUncleanExit(browser->GetProfile());
+      HasPendingUncleanExit(browser->GetProfile());
   base::UmaHistogramBoolean("Startup.CrashBubbleShown", should_display_bubble);
   if (should_display_bubble) {
     SessionCrashedBubble::ShowIfNotOffTheRecordProfile(
@@ -194,20 +147,6 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
   infobars::ContentInfoBarManager* infobar_manager =
       infobars::ContentInfoBarManager::FromWebContents(web_contents);
 
-  if (!google_apis::HasAPIKeyConfigured()) {
-    if (infobars::IsInfoBarMigrated(
-            infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE)) {
-      if (auto* manager =
-              infobars::BrowserInfoBarManager::From(g_browser_process)) {
-        manager->Show(
-            tabs::TabInterface::GetFromContents(web_contents),
-            infobars::InfoBarDelegate::GOOGLE_API_KEYS_INFOBAR_DELEGATE);
-      }
-    } else {
-      GoogleApiKeysInfoBarDelegate::Create(infobar_manager);
-    }
-  }
-
   if (ObsoleteSystem::IsObsoleteNowOrSoon()) {
     PrefService* local_state = g_browser_process->local_state();
     if (!local_state ||
@@ -228,41 +167,23 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
 
   OSCryptAsyncAvailabilityInfoBarDelegate::MaybeCreate(browser);
 
-#if BUILDFLAG(IS_WIN)
-  if (auto* startup_launch_manager =
-          StartupLaunchManager::From(g_browser_process)) {
-    startup_launch_manager->SetInfoBarManager(
-        std::make_unique<StartupLaunchInfoBarManagerImpl>());
-    startup_launch_manager->MaybeShowInfoBars();
-  }
-#endif
-
-#if BUILDFLAG(IS_WIN) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  if (auto* controller =
-          g_browser_process->GetFeatures()->installer_downloader_controller()) {
-    controller->MaybeShowInfoBar();
-  }
-#endif
-
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
-  if (is_web_app ||
-      startup_command_line.HasSwitch(switches::kNoDefaultBrowserCheck) ||
+  if (startup_command_line.HasSwitch(switches::kNoDefaultBrowserCheck) ||
       startup_command_line.HasSwitch(switches::kNoFirstRun)) {
     return;
   }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   if (base::FeatureList::IsEnabled(features::kSessionRestoreInfobar)) {
     auto* session_restore_infobar_controller =
         session_restore_infobar::SessionRestoreInfobarController::From(browser);
     session_restore_infobar_controller->MaybeShowInfoBar(*profile,
                                                          is_post_crash_launch);
   }
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   // The default browser prompt should only be shown after the first run.
   if (is_first_run == chrome::startup::IsFirstRun::kNo) {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
     if (base::FeatureList::IsEnabled(features::kSeparateDefaultAndPinPrompt)) {
       const int seed = features::kSeparateDefaultAndPinPromptRandSeed.Get();
       const int choice = (seed > 0) ? (seed % 2) : base::RandIntInclusive(0, 1);
@@ -300,7 +221,6 @@ void AddInfoBarsIfNecessary(BrowserWindowInterface* browser,
 #else
     // Purely default browser path since it's non mac/windows.
     ShowDefaultBrowserPrompt(profile, base::DoNothing());
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 }

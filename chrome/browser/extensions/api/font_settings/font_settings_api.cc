@@ -39,10 +39,6 @@
 #include "extensions/common/error_utils.h"
 #include "extensions/common/mojom/api_permission_id.mojom.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "ui/gfx/win/direct_write.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace extensions {
 
 namespace fonts = api::font_settings;
@@ -86,19 +82,6 @@ std::string GetFontNamePrefPath(fonts::GenericFamily generic_family_enum,
 }
 
 void MaybeUnlocalizeFontName(std::string* font_name) {
-#if BUILDFLAG(IS_WIN)
-  // Try to get the 'us-en' font name. If it is failing, use the first name
-  // available.
-  std::optional<std::string> localized_font_name =
-      gfx::win::RetrieveLocalizedFontName(*font_name, "us-en");
-  if (!localized_font_name) {
-    localized_font_name = gfx::win::RetrieveLocalizedFontName(*font_name, "");
-  }
-
-  if (localized_font_name) {
-    *font_name = std::move(localized_font_name.value());
-  }
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 }  // namespace
@@ -341,36 +324,10 @@ ExtensionFunction::ResponseAction FontSettingsSetFontFunction::Run() {
 }
 
 ExtensionFunction::ResponseAction FontSettingsGetFontListFunction::Run() {
-#if BUILDFLAG(IS_ANDROID)
-  return RespondNow(WithArguments(GetAndroidFontFamilyList()));
-#else
   content::GetFontListAsync(
       BindOnce(&FontSettingsGetFontListFunction::FontListHasLoaded, this));
   return RespondLater();
-#endif
 }
-
-#if BUILDFLAG(IS_ANDROID)
-// static
-base::ListValue FontSettingsGetFontListFunction::GetAndroidFontFamilyList() {
-  // Android does not support a mechanism to get "all installed fonts" like
-  // Windows/Mac/Linux. However, for extension compatibility we must return some
-  // kind of font family list. Android documentation recommends using generic
-  // font families (e.g. "serif"), which the system will map internally to a
-  // specific family (e.g. "Noto Serif"). This approach is also compatible with
-  // the CSS/WebUI used by extensions.
-  base::ListValue result;
-  static constexpr std::string_view kFamilyNames[] = {"sans-serif", "serif",
-                                                      "monospace", "cursive"};
-  for (const auto& name : kFamilyNames) {
-    base::DictValue font_entry;
-    font_entry.Set(kFontIdKey, name);
-    font_entry.Set(kDisplayNameKey, name);
-    result.Append(std::move(font_entry));
-  }
-  return result;
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 void FontSettingsGetFontListFunction::FontListHasLoaded(base::ListValue list) {
   ExtensionFunction::ResponseValue response = CopyFontsToResult(list);

@@ -39,7 +39,6 @@
 #include "components/metrics/metrics_provider.h"
 #include "components/metrics/metrics_service_client.h"
 #include "components/metrics/version_utils.h"
-#include "components/network_time/network_time_tracker.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/variations/hashing.h"
@@ -50,16 +49,6 @@
 #include "third_party/metrics_proto/system_profile.pb.h"
 #include "third_party/metrics_proto/user_action_event.pb.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#include "base/android/apk_info.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/win/current_module.h"
-#endif
 
 #if BUILDFLAG(IS_LINUX)
 #include "base/environment.h"
@@ -92,12 +81,6 @@ void LogMetadata::AddSampleCount(base::HistogramBase::Count32 sample_count) {
 
 namespace {
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-// The foreground/background ID. When a MetricsLog instance is created, its
-// `fg_bg_id` system profile field will be set to this value.
-static int g_fg_bg_id_counter = 1;
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-
 // Convenience function to return the given time at a resolution in seconds.
 static int64_t ToMonotonicSeconds(base::TimeTicks time_ticks) {
   return (time_ticks - base::TimeTicks()).InSeconds();
@@ -116,23 +99,12 @@ int IncrementAndUpdate(PrefService* local_state, const std::string& key) {
 // |record_time_zone| is true, the time zone.
 void RecordCurrentTime(
     const base::Clock* clock,
-    const network_time::NetworkTimeTracker* network_time_tracker,
     bool record_time_zone,
     metrics::ChromeUserMetricsExtension::RealLocalTime* time) {
   // Record the current time and the clock used to determine the time.
-  base::Time now;
-  if (network_time_tracker != nullptr &&
-      network_time_tracker->GetNetworkTime(&now, nullptr) ==
-          network_time::NetworkTimeTracker::NETWORK_TIME_AVAILABLE) {
-    // |network_time_tracker| can be null in certain settings such as WebView
-    // (which doesn't run a NetworkTimeTracker) and tests.
-    time->set_time_source(
-        metrics::ChromeUserMetricsExtension::RealLocalTime::NETWORK_TIME_CLOCK);
-  } else {
-    now = clock->Now();
-    time->set_time_source(
-        metrics::ChromeUserMetricsExtension::RealLocalTime::CLIENT_CLOCK);
-  }
+  base::Time now = clock->Now();
+  time->set_time_source(
+      metrics::ChromeUserMetricsExtension::RealLocalTime::CLIENT_CLOCK);
   time->set_time_sec(now.ToTimeT());
 
   if (record_time_zone) {
@@ -246,22 +218,19 @@ MetricsLog::MetricsLog(const std::string& client_id,
                  session_id,
                  log_type,
                  base::DefaultClock::GetInstance(),
-                 client->GetNetworkTimeTracker(),
                  client) {}
 
 MetricsLog::MetricsLog(const std::string& client_id,
                        int session_id,
                        LogType log_type,
                        base::Clock* clock,
-                       const network_time::NetworkTimeTracker* network_clock,
                        MetricsServiceClient* client)
     : closed_(false),
       log_type_(log_type),
       client_(client),
       creation_time_(base::TimeTicks::Now()),
       has_environment_(false),
-      clock_(clock),
-      network_clock_(network_clock) {
+      clock_(clock) {
   uma_proto_.set_client_id(Hash(client_id));
   uma_proto_.set_session_id(session_id);
 
@@ -269,7 +238,7 @@ MetricsLog::MetricsLog(const std::string& client_id,
     // Don't record the time when creating a log because creating a log happens
     // on startups and setting the timezone requires ICU initialization that is
     // too expensive to run during this critical time.
-    RecordCurrentTime(clock_, network_clock_,
+    RecordCurrentTime(clock_,
                       /*record_time_zone=*/false,
                       uma_proto_.mutable_time_log_created());
   }
@@ -325,17 +294,6 @@ int64_t MetricsLog::GetBuildTime() {
 int64_t MetricsLog::GetCurrentTime() {
   return ToMonotonicSeconds(base::TimeTicks::Now());
 }
-
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-// static
-void MetricsLog::IncrementFgBgId() {
-  g_fg_bg_id_counter++;
-}
-
-void MetricsLog::ClearFgBgId() {
-  uma_proto_.mutable_system_profile()->clear_fg_bg_id();
-}
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
 void MetricsLog::AssignFinalizedRecordId(PrefService* local_state) {
   DCHECK(!uma_proto_.has_finalized_record_id());
@@ -420,10 +378,6 @@ void MetricsLog::RecordCoreSystemProfile(
 
   system_profile->set_session_hash(GetSessionHash());
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  system_profile->set_fg_bg_id(g_fg_bg_id_counter);
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-
   metrics::SystemProfileProto::Hardware* hardware =
       system_profile->mutable_hardware();
   hardware->set_cpu_architecture(base::SysInfo::OperatingSystemArchitecture());
@@ -434,35 +388,15 @@ void MetricsLog::RecordCoreSystemProfile(
   hardware->set_system_ram_mb(
       base::SysInfo::AmountOfTotalPhysicalMemory().InMiB());
   hardware->set_hardware_class(base::SysInfo::HardwareModelName());
-#if BUILDFLAG(IS_WIN)
-  hardware->set_dll_base(reinterpret_cast<uint64_t>(CURRENT_MODULE()));
-#endif
 
   metrics::SystemProfileProto::OS* os = system_profile->mutable_os();
   os->set_name(GetOperatingSystemName());
   os->set_version(base::SysInfo::OperatingSystemVersion());
 
-// On ChromeOS, KernelVersion refers to the Linux kernel version and
-// OperatingSystemVersion refers to the ChromeOS release version.
-#if BUILDFLAG(IS_CHROMEOS)
-  os->set_kernel_version(base::SysInfo::KernelVersion());
-#elif BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
   // Linux operating system version is copied over into kernel version to be
   // consistent.
   os->set_kernel_version(base::SysInfo::OperatingSystemVersion());
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-  os->set_build_fingerprint(base::android::android_info::android_build_fp());
-  system_profile->mutable_hardware()->set_manufacturer(
-      base::SysInfo::HardwareManufacturer());
-  if (!package_name.empty() && package_name != "com.android.chrome") {
-    system_profile->set_app_package_name(package_name);
-  }
-  system_profile->set_installer_package(internal::ToInstallerPackage(
-      base::android::apk_info::installer_package_name()));
-#elif BUILDFLAG(IS_IOS)
-  os->set_build_number(base::SysInfo::GetIOSBuildNumber());
 #endif
 
 #if BUILDFLAG(IS_LINUX)
@@ -589,7 +523,7 @@ metrics::ChromeUserMetricsExtension::RealLocalTime
 MetricsLog::GetCurrentClockTime(bool record_time_zone) {
   CHECK_EQ(log_type_, MetricsLog::ONGOING_LOG);
   metrics::ChromeUserMetricsExtension::RealLocalTime time;
-  RecordCurrentTime(clock_, network_clock_, record_time_zone, &time);
+  RecordCurrentTime(clock_, record_time_zone, &time);
   return time;
 }
 
@@ -662,12 +596,5 @@ void MetricsLog::TruncateEvents() {
   }
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void MetricsLog::SetUserId(const std::string& user_id) {
-  uint64_t hashed_user_id = Hash(user_id);
-  uma_proto_.set_user_id(hashed_user_id);
-  log_metadata_.user_id = hashed_user_id;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace metrics

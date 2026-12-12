@@ -831,11 +831,7 @@ IN_PROC_BROWSER_TEST_F(PermissionsSecurityModelInteractiveUITest,
 }
 
 // Flaky - https://crbug.com/40817826
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_UniversalAccessFromFileUrls UniversalAccessFromFileUrls
-#else
 #define MAYBE_UniversalAccessFromFileUrls DISABLED_UniversalAccessFromFileUrls
-#endif
 IN_PROC_BROWSER_TEST_F(PermissionsSecurityModelInteractiveUITest,
                        MAYBE_UniversalAccessFromFileUrls) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -879,11 +875,7 @@ IN_PROC_BROWSER_TEST_F(PermissionsSecurityModelInteractiveUITest,
   EXPECT_TRUE(main_rfh->GetLastCommittedOrigin().GetURL().SchemeIsFile());
 
   // `https://chromium.org` is used for permissions verification.
-#if BUILDFLAG(IS_ANDROID)
-  VerifyPermissionsForFile(main_rfh, /*expect_granted=*/false);
-#else
   VerifyPermissionsForFile(main_rfh, /*expect_granted=*/true);
-#endif
 }
 
 // Verifies that permissions are not supported for file:/// with changed URL to
@@ -923,145 +915,7 @@ IN_PROC_BROWSER_TEST_F(PermissionsSecurityModelInteractiveUITest,
   EXPECT_EQ("about:blank", main_rfh->GetLastCommittedURL().spec());
   EXPECT_TRUE(main_rfh->GetLastCommittedURL().IsAboutBlank());
 
-#if BUILDFLAG(IS_ANDROID)
-  VerifyPermissionsForFile(main_rfh, /*expect_granted=*/false);
-#else
   VerifyPermissionsForFile(main_rfh, /*expect_granted=*/true);
-#endif
-}
-
-IN_PROC_BROWSER_TEST_F(PermissionsSecurityModelInteractiveUITest,
-                       PermissionRequestOnNtpUseDseOrigin) {
-  content::WebContents* embedder_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(embedder_contents);
-
-  content::RenderFrameHost* main_rfh =
-      ui_test_utils::NavigateToURLBlockUntilNavigationsComplete(
-          browser(), chrome::ChromeUINewTabURLAsGURL(), 1);
-  content::WebContents::FromRenderFrameHost(main_rfh)->Focus();
-
-  ASSERT_TRUE(main_rfh);
-  EXPECT_EQ(chrome::ChromeUINewTabURLAsGURL(),
-            embedder_contents->GetLastCommittedURL());
-  EXPECT_EQ(chrome::ChromeUINewTabPageURLAsGURL(),
-            main_rfh->GetLastCommittedOrigin().GetURL());
-
-  EXPECT_EQ(false, content::EvalJs(main_rfh, kCheckMicrophone,
-                                   content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
-
-  permissions::PermissionRequestManager* manager =
-      permissions::PermissionRequestManager::FromWebContents(embedder_contents);
-  std::unique_ptr<permissions::MockPermissionPromptFactory> bubble_factory =
-      std::make_unique<permissions::MockPermissionPromptFactory>(manager);
-
-  bubble_factory->set_response_type(
-      permissions::PermissionRequestManager::AutoResponseType::ACCEPT_ALL);
-
-  EXPECT_EQ("granted",
-            content::EvalJs(main_rfh, kRequestMicrophone,
-                            content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
-
-  bubble_factory->set_response_type(
-      permissions::PermissionRequestManager::AutoResponseType::NONE);
-
-  EXPECT_EQ(true, content::EvalJs(main_rfh, kCheckMicrophone,
-                                  content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
-}
-
-IN_PROC_BROWSER_TEST_F(PermissionsSecurityModelInteractiveUITest,
-                       MicActivityIndicatorOnNtpUseDseOrigin) {
-  content::WebContents* embedder_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(embedder_contents);
-
-  content::RenderFrameHost* main_rfh =
-      ui_test_utils::NavigateToURLBlockUntilNavigationsComplete(
-          browser(), chrome::ChromeUINewTabURLAsGURL(), 1);
-  content::WebContents::FromRenderFrameHost(main_rfh)->Focus();
-
-  ASSERT_TRUE(main_rfh);
-  EXPECT_EQ(chrome::ChromeUINewTabURLAsGURL(),
-            embedder_contents->GetLastCommittedURL());
-  EXPECT_EQ(chrome::ChromeUINewTabPageURLAsGURL(),
-            main_rfh->GetLastCommittedOrigin().GetURL());
-
-  EXPECT_EQ(false, content::EvalJs(main_rfh, kCheckMicrophone,
-                                   content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
-
-  permissions::PermissionRequestManager* permission_request_manager =
-      permissions::PermissionRequestManager::FromWebContents(embedder_contents);
-
-  std::unique_ptr<permissions::MockPermissionPromptFactory> bubble_factory =
-      std::make_unique<permissions::MockPermissionPromptFactory>(
-          permission_request_manager);
-
-  bubble_factory->set_response_type(
-      permissions::PermissionRequestManager::AutoResponseType::ACCEPT_ALL);
-
-  EXPECT_EQ("granted",
-            content::EvalJs(main_rfh, kRequestMicrophone,
-                            content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
-
-  // Mic request from an NTP will be changed to DSE origin.
-  EXPECT_TRUE(
-      bubble_factory->RequestOriginSeen(GURL("https://www.google.com")));
-  bubble_factory->set_response_type(
-      permissions::PermissionRequestManager::AutoResponseType::NONE);
-
-  EXPECT_EQ(true, content::EvalJs(main_rfh, kCheckMicrophone,
-                                  content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
-
-  content_settings::PageSpecificContentSettings* page_content_settings =
-      content_settings::PageSpecificContentSettings::GetForFrame(main_rfh);
-
-  // Media stream origin on NTP should equal to DSE.
-  EXPECT_EQ(page_content_settings->media_stream_access_origin(),
-            GURL("https://www.google.com"));
-}
-
-// Test that a permission prompt bubble will be shown on NTP despite the empty
-// address bar.
-IN_PROC_BROWSER_TEST_F(PermissionsSecurityModelInteractiveUITest,
-                       PermissionRequestOnNtpIsNotAutoIgnored) {
-  content::WebContents* embedder_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  ASSERT_TRUE(embedder_contents);
-
-  content::RenderFrameHost* main_rfh =
-      ui_test_utils::NavigateToURLBlockUntilNavigationsComplete(
-          browser(), chrome::ChromeUINewTabURLAsGURL(), 1);
-  content::WebContents::FromRenderFrameHost(main_rfh)->Focus();
-
-  ASSERT_TRUE(main_rfh);
-  EXPECT_EQ(chrome::ChromeUINewTabURLAsGURL(),
-            embedder_contents->GetLastCommittedURL());
-  EXPECT_EQ(chrome::ChromeUINewTabPageURLAsGURL(),
-            main_rfh->GetLastCommittedOrigin().GetURL());
-
-  EXPECT_EQ(false, content::EvalJs(main_rfh, kCheckMicrophone,
-                                   content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
-
-  auto* manager =
-      permissions::PermissionRequestManager::FromWebContents(embedder_contents);
-  permissions::PermissionRequestObserver observer(embedder_contents);
-
-  EXPECT_FALSE(manager->IsRequestInProgress());
-
-  EXPECT_TRUE(content::ExecJs(
-      main_rfh, kRequestMicrophone,
-      content::EvalJsOptions::EXECUTE_SCRIPT_NO_RESOLVE_PROMISES));
-
-  // Wait until a permission request is shown.
-  observer.Wait();
-
-  EXPECT_TRUE(manager->IsRequestInProgress());
-  EXPECT_TRUE(observer.request_shown());
-
-  manager->Accept(/*prompt_options=*/std::monostate());
-
-  EXPECT_EQ(true, content::EvalJs(main_rfh, kCheckMicrophone,
-                                  content::EXECUTE_SCRIPT_DEFAULT_OPTIONS, 1));
 }
 
 class PermissionsSecurityModelHTTPS

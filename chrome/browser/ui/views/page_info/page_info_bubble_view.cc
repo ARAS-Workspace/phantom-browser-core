@@ -6,7 +6,6 @@
 
 #include <memory>
 
-#include "chrome/browser/page_info/page_info_features.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -19,13 +18,10 @@
 #include "chrome/browser/ui/views/controls/page_switcher_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_bubble_specification.h"
 #include "chrome/browser/ui/views/page_info/page_info_main_view.h"
-#include "chrome/browser/ui/views/page_info/page_info_merchant_trust_content_view.h"
-#include "chrome/browser/ui/views/page_info/page_info_merchant_trust_coordinator.h"
 #include "chrome/browser/ui/views/page_info/page_info_security_content_view.h"
 #include "chrome/browser/ui/views/page_info/page_info_view_factory.h"
 #include "components/dom_distiller/core/url_constants.h"
 #include "components/dom_distiller/core/url_utils.h"
-#include "components/page_info/core/features.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/strings/grit/components_branded_strings.h"
 #include "components/strings/grit/components_strings.h"
@@ -186,7 +182,6 @@ PageInfoBubbleView::PageInfoBubbleView(
     const GURL& url,
     base::OnceClosure initialized_callback,
     PageInfoClosingCallback closing_callback,
-    bool allow_extended_site_info,
     ChromePageInfoDelegate::GetBrowserCallback get_browser_callback)
     : PageInfoBubbleViewBase(anchor,
                              anchor_rect,
@@ -210,7 +205,7 @@ PageInfoBubbleView::PageInfoBubbleView(
                                                std::move(get_browser_callback)),
       web_contents(), url);
   view_factory_ = std::make_unique<PageInfoViewFactory>(
-      presenter_.get(), ui_delegate_.get(), this, allow_extended_site_info);
+      presenter_.get(), ui_delegate_.get(), this);
 
   SetShowTitle(false);
   SetShowCloseButton(false);
@@ -225,11 +220,6 @@ PageInfoBubbleView::PageInfoBubbleView(
   main_page_view->SetID(PageInfoViewFactory::VIEW_ID_PAGE_INFO_CURRENT_VIEW);
   page_container_ = AddChildView(
       std::make_unique<PageSwitcherView>(std::move(main_page_view)));
-
-  if (page_info::IsMerchantTrustFeatureEnabled()) {
-    merchant_trust_coordinator_ =
-        std::make_unique<PageInfoMerchantTrustCoordinator>(web_contents());
-  }
 
   views::BubbleDialogDelegateView::CreateBubble(this);
 }
@@ -259,7 +249,6 @@ views::BubbleDialogDelegateView* PageInfoBubbleView::CreatePageInfoBubble(
       new PageInfoBubbleView(anchor, anchor_rect, parent_view, web_contents,
                              url, specification->initialized_callback(),
                              specification->page_info_closing_callback(),
-                             specification->show_extended_site_info(),
                              specification->get_browser_callback());
   if (specification->permission_page_type().has_value()) {
     bubble->OpenPermissionPage(specification->permission_page_type().value());
@@ -309,22 +298,6 @@ void PageInfoBubbleView::OpenCookiesPage() {
   cookies_page_view->SetID(PageInfoViewFactory::VIEW_ID_PAGE_INFO_CURRENT_VIEW);
   page_container_->SwitchToPage(std::move(cookies_page_view));
   AnnouncePageOpened(l10n_util::GetStringUTF16(IDS_PAGE_INFO_COOKIES));
-}
-
-void PageInfoBubbleView::OpenMerchantTrustPage() {
-  CHECK(merchant_trust_coordinator_);
-  auto title = l10n_util::GetStringUTF16(IDS_PAGE_INFO_MERCHANT_TRUST_HEADER);
-  auto page_content = merchant_trust_coordinator_->CreatePageContent();
-  // TODO(crbug.com/390370438): Remove this call after the presenter is
-  // refactored since merchant trust page doesn't implement any of the
-  // PageInfoUI methods.
-  presenter_->InitializeUiState(page_content.get(), base::DoNothing());
-  auto page_view =
-      view_factory_->CreatePageView(title, std::move(page_content));
-  page_view->SetID(PageInfoViewFactory::VIEW_ID_PAGE_INFO_CURRENT_VIEW);
-  page_container_->SwitchToPage(std::move(page_view));
-  AnnouncePageOpened(title);
-  merchant_trust_coordinator_->OnBubbleOpened();
 }
 
 void PageInfoBubbleView::CloseBubble() {

@@ -71,7 +71,6 @@ _DEFAULT_COVERAGE_EXCLUSION_LIST = [
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/debug/stack_trace_posix.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/debug/stack_trace_win.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/files/file_path.cc",
-    "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/files/file_path_pa_unittest.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/files/file_util_posix.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/fuchsia/fuchsia_logging.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/fuchsia/fuchsia_logging_pa_unittest.cc",
@@ -82,7 +81,6 @@ _DEFAULT_COVERAGE_EXCLUSION_LIST = [
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/memory/page_size_win.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/memory/ref_counted.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/native_library.cc",
-    "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/native_library_pa_unittest.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/native_library_posix.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/no_destructor_pa_unittest.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/partition_alloc_base/posix/safe_strerror.cc",
@@ -156,11 +154,9 @@ _DEFAULT_COVERAGE_EXCLUSION_LIST = [
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_apple_zoned_malloc.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_glibc.cc",
-    "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_linker_wrapped_symbols.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc_unittest.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc_with_advanced_checks.cc",
-    "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_winheap.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_dispatch_to_noop_on_free.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_functions_win_component.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_unittest.cc",
@@ -168,7 +164,6 @@ _DEFAULT_COVERAGE_EXCLUSION_LIST = [
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_win_static.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/empty.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/malloc_zone_functions_apple.cc",
-    "../../base/allocator/partition_allocator/src/partition_alloc/shim/malloc_zone_functions_apple_unittest.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/winheap_stubs_win.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/shim/winheap_stubs_win_unittest.cc",
     "../../base/allocator/partition_allocator/src/partition_alloc/slot_start.cc",
@@ -210,10 +205,6 @@ _COVERAGE_EXCLUSION_LIST_MAP = {
         # These files caused a static initializer to be generated, which
         # shouldn't.
         # TODO(crbug.com/41474559): Remove when the bug is fixed.
-        "../../chrome/browser/media/router/providers/cast/cast_internal_message_util.cc",  #pylint: disable=line-too-long
-        "../../components/media_router/common/providers/cast/channel/cast_channel_enum.cc",  #pylint: disable=line-too-long
-        "../../components/media_router/common/providers/cast/channel/cast_message_util.cc",  #pylint: disable=line-too-long
-        "../../components/media_router/common/providers/cast/cast_media_source.cc",  #pylint: disable=line-too-long
         "../../ui/events/keycodes/dom/keycode_converter.cc",
     ] + _DEFAULT_COVERAGE_EXCLUSION_LIST,
     "chromeos": [

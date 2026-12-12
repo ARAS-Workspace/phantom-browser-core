@@ -24,22 +24,13 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "chrome/browser/bluetooth/bluetooth_chooser_context_factory.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/file_system_access/chrome_file_system_access_permission_context.h"
 #include "chrome/browser/file_system_access/file_system_access_features.h"
 #include "chrome/browser/file_system_access/file_system_access_permission_context_factory.h"
-#include "chrome/browser/glic/public/features.h"
-#include "chrome/browser/hid/hid_chooser_context.h"
-#include "chrome/browser/hid/hid_chooser_context_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/serial/serial_chooser_context.h"
-#include "chrome/browser/serial/serial_chooser_context_factory.h"
-#include "chrome/browser/subresource_filter/subresource_filter_profile_context_factory.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/url_identity.h"
-#include "chrome/browser/usb/usb_chooser_context.h"
-#include "chrome/browser/usb/usb_chooser_context_factory.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
@@ -53,7 +44,6 @@
 #include "components/content_settings/core/common/content_settings_pattern.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
-#include "components/permissions/contexts/bluetooth_chooser_context.h"
 #include "components/permissions/object_permission_context_base.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_util.h"
@@ -62,9 +52,6 @@
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/strings/grit/privacy_sandbox_strings.h"
-#include "components/subresource_filter/content/browser/subresource_filter_content_settings_manager.h"
-#include "components/subresource_filter/content/browser/subresource_filter_profile_context.h"
-#include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/url_formatter/url_formatter.h"
 #include "components/webapps/isolated_web_apps/scheme.h"
@@ -83,11 +70,6 @@
 #include "third_party/blink/public/common/permissions/permission_utils.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/origin.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/smart_card/smart_card_permission_context.h"
-#include "chrome/browser/smart_card/smart_card_permission_context_factory.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_VR)
 #include "device/vr/public/cpp/features.h"
@@ -169,7 +151,6 @@ constexpr auto kContentSettingsTypeGroupNames = std::to_array<
     {ContentSettingsType::AUTOMATIC_FULLSCREEN, "automatic-fullscreen"},
     {ContentSettingsType::KEYBOARD_LOCK, "keyboard-lock"},
     {ContentSettingsType::TOP_LEVEL_STORAGE_ACCESS, "top-level-storage-access"},
-    {ContentSettingsType::WEB_APP_INSTALLATION, "web-app-installation"},
     {ContentSettingsType::SMART_CARD_GUARD, "smart-card-readers"},
     {ContentSettingsType::SMART_CARD_DATA, kSmartCardChooserDataGroupType},
     {ContentSettingsType::LOCAL_NETWORK, "local-network"},
@@ -262,6 +243,7 @@ constexpr auto kContentSettingsTypeGroupNames = std::to_array<
     {ContentSettingsType::LOCAL_NETWORK_ACCESS, nullptr},
     {ContentSettingsType::SUB_APPS_WITHOUT_PROMPTS, nullptr},
     {ContentSettingsType::SUSPICIOUS_SITE_WARNING_DATA, nullptr},
+    {ContentSettingsType::WEB_APP_INSTALLATION, nullptr},
 });
 
 static_assert(
@@ -334,19 +316,6 @@ SiteSettingSource CalculateSiteSettingSource(
 
   if (info.source == SettingSource::kExtension) {
     return SiteSettingSource::kExtension;  // Source #5.
-  }
-
-  if (content_type == ContentSettingsType::ADS &&
-      base::FeatureList::IsEnabled(
-          subresource_filter::kSafeBrowsingSubresourceFilter)) {
-    subresource_filter::SubresourceFilterContentSettingsManager*
-        settings_manager =
-            SubresourceFilterProfileContextFactory::GetForProfile(profile)
-                ->settings_manager();
-
-    if (settings_manager->GetSiteActivationFromMetadata(origin)) {
-      return SiteSettingSource::kAdsFilterBlocklist;  // Source #6.
-    }
   }
 
   DCHECK_NE(SettingSource::kNone, info.source);
@@ -435,79 +404,6 @@ void GetPolicyAllowedUrls(ContentSettingsType type,
   }
 }
 
-// Retrieves the source of a chooser exception as a string. This method uses the
-// CalculateSiteSettingSource method above to calculate the correct string to
-// use.
-SiteSettingSource GetSourceForChooserException(Profile* profile,
-                                               ContentSettingsType content_type,
-                                               SettingSource source) {
-  // Prepare the parameters needed by CalculateSiteSettingSource
-  content_settings::SettingInfo info;
-  info.source = source;
-
-  // Chooser exceptions do not use a ContentSettingPermissionContextBase for
-  // their permissions.
-  content::PermissionResult permission_result(
-      PermissionStatus::ASK, content::PermissionStatusSource::UNSPECIFIED);
-
-  // The |origin| parameter is only used for |ContentSettingsType::ADS| with
-  // the |kSafeBrowsingSubresourceFilter| feature flag enabled, so an empty GURL
-  // is used.
-  SiteSettingSource calculated_source = CalculateSiteSettingSource(
-      profile, content_type, /*origin=*/GURL(), info, permission_result);
-  DCHECK(calculated_source == SiteSettingSource::kPolicy ||
-         calculated_source == SiteSettingSource::kPreference);
-  return calculated_source;
-}
-
-permissions::ObjectPermissionContextBase* GetUsbChooserContext(
-    Profile* profile) {
-  return UsbChooserContextFactory::GetForProfile(profile);
-}
-
-permissions::ObjectPermissionContextBase* GetSerialChooserContext(
-    Profile* profile) {
-  return SerialChooserContextFactory::GetForProfile(profile);
-}
-
-permissions::ObjectPermissionContextBase* GetHidChooserContext(
-    Profile* profile) {
-  return HidChooserContextFactory::GetForProfile(profile);
-}
-
-// The BluetoothChooserContext is only available when the
-// WebBluetoothNewPermissionsBackend flag is enabled.
-// TODO(crbug.com/40458188): Remove the feature check when it is enabled
-// by default.
-permissions::ObjectPermissionContextBase* GetBluetoothChooserContext(
-    Profile* profile) {
-  if (base::FeatureList::IsEnabled(
-          features::kWebBluetoothNewPermissionsBackend)) {
-    return BluetoothChooserContextFactory::GetForProfile(profile);
-  }
-  return nullptr;
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-permissions::ObjectPermissionContextBase* GetSmartCardChooserContext(
-    Profile* profile) {
-  if (base::FeatureList::IsEnabled(blink::features::kSmartCard)) {
-    return &SmartCardPermissionContextFactory::GetForProfile(*profile);
-  }
-  return nullptr;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-const ChooserTypeNameEntry kChooserTypeGroupNames[] = {
-    {&GetUsbChooserContext, kUsbChooserDataGroupType},
-    {&GetSerialChooserContext, kSerialChooserDataGroupType},
-    {&GetHidChooserContext, kHidChooserDataGroupType},
-    {&GetBluetoothChooserContext, kBluetoothChooserDataGroupType},
-#if BUILDFLAG(IS_CHROMEOS)
-    {&GetSmartCardChooserContext, kSmartCardChooserDataGroupType}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-};
-
 // These variables represent different formatting options for default (i.e. not
 // extension or IWA) URLs as well as fallbacks for when the IWA/extension is not
 // found in the registry.
@@ -516,8 +412,6 @@ constexpr UrlIdentity::FormatOptions kUrlIdentityOptionsOmitHttps = {
         UrlIdentity::DefaultFormatOptions::kOmitCryptographicScheme}};
 constexpr UrlIdentity::FormatOptions kUrlIdentityOptionsHostOnly = {
     .default_options = {UrlIdentity::DefaultFormatOptions::kHostname}};
-constexpr UrlIdentity::FormatOptions kUrlIdentityOptionsRawSpec = {
-    .default_options = {UrlIdentity::DefaultFormatOptions::kRawSpec}};
 
 constexpr UrlIdentity::TypeSet kUrlIdentityAllowedTypes = {
     UrlIdentity::Type::kDefault, UrlIdentity::Type::kFile,
@@ -583,7 +477,6 @@ std::vector<ContentSettingsType> GetVisiblePermissionCategories(
       ContentSettingsType::CLIPBOARD_READ_WRITE,
       ContentSettingsType::FILE_SYSTEM_WRITE_GUARD,
       ContentSettingsType::GEOLOCATION,
-      ContentSettingsType::HID_GUARD,
       ContentSettingsType::IDLE_DETECTION,
       ContentSettingsType::IMAGES,
       ContentSettingsType::JAVASCRIPT,
@@ -596,18 +489,10 @@ std::vector<ContentSettingsType> GetVisiblePermissionCategories(
       ContentSettingsType::JAVASCRIPT_JIT,
       ContentSettingsType::NOTIFICATIONS,
       ContentSettingsType::POPUPS,
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
-      ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-#endif
       ContentSettingsType::SENSORS,
-      ContentSettingsType::SERIAL_GUARD,
-#if BUILDFLAG(IS_CHROMEOS)
-      ContentSettingsType::SMART_CARD_GUARD,
-#endif
       ContentSettingsType::SOUND,
       ContentSettingsType::STORAGE_ACCESS,
       ContentSettingsType::TOP_LEVEL_STORAGE_ACCESS,
-      ContentSettingsType::USB_GUARD,
       ContentSettingsType::VR,
       ContentSettingsType::WINDOW_MANAGEMENT,
   }};
@@ -615,27 +500,12 @@ std::vector<ContentSettingsType> GetVisiblePermissionCategories(
   if (!initialized) {
     // The permission categories in this block are only shown when running with
     // certain flags/switches.
-    if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-            ::switches::kEnableExperimentalWebPlatformFeatures)) {
-      base_types->push_back(ContentSettingsType::BLUETOOTH_SCANNING);
-    }
-
     if (base::FeatureList::IsEnabled(::features::kServiceWorkerPaymentApps)) {
       base_types->push_back(ContentSettingsType::PAYMENT_HANDLER);
     }
 
     if (base::FeatureList::IsEnabled(features::kFedCm)) {
       base_types->push_back(ContentSettingsType::FEDERATED_IDENTITY_API);
-    }
-
-    if (base::FeatureList::IsEnabled(
-            features::kWebBluetoothNewPermissionsBackend)) {
-      base_types->push_back(ContentSettingsType::BLUETOOTH_GUARD);
-    }
-
-    if (base::FeatureList::IsEnabled(
-            subresource_filter::kSafeBrowsingSubresourceFilter)) {
-      base_types->push_back(ContentSettingsType::ADS);
     }
 
     if (base::FeatureList::IsEnabled(blink::features::kSpeakerSelection)) {
@@ -658,10 +528,6 @@ std::vector<ContentSettingsType> GetVisiblePermissionCategories(
     }
 #endif
 
-    if (base::FeatureList::IsEnabled(blink::features::kWebAppInstallation)) {
-      base_types->push_back(ContentSettingsType::WEB_APP_INSTALLATION);
-    }
-
     if (base::FeatureList::IsEnabled(
             network::features::kLocalNetworkAccessChecks)) {
       base_types->push_back(ContentSettingsType::LOCAL_NETWORK);
@@ -678,14 +544,6 @@ std::vector<ContentSettingsType> GetVisiblePermissionCategories(
     types_for_origin.push_back(ContentSettingsType::AUTOMATIC_FULLSCREEN);
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::FeatureList::IsEnabled(blink::features::kWebPrinting) &&
-      ShouldShowIwaContentSettingForOrigin(profile, origin,
-                                           ContentSettingsType::WEB_PRINTING)) {
-    types_for_origin.push_back(ContentSettingsType::WEB_PRINTING);
-  }
-#endif
-
   return types_for_origin;
 }
 
@@ -693,8 +551,6 @@ std::string SiteSettingSourceToString(const SiteSettingSource source) {
   switch (source) {
     case SiteSettingSource::kAllowlist:
       return "allowlist";
-    case SiteSettingSource::kAdsFilterBlocklist:
-      return "ads-filter-blacklist";
     case SiteSettingSource::kDefault:
       return "default";
     case SiteSettingSource::kEmbargo:
@@ -1321,135 +1177,6 @@ void GetFileSystemGrantedEntries(std::vector<base::DictValue>* exceptions,
       *exceptions, [](const base::DictValue& lhs, const base::DictValue& rhs) {
         return lhs.Find(kOrigin)->GetString() < rhs.Find(kOrigin)->GetString();
       });
-}
-
-const ChooserTypeNameEntry* ChooserTypeFromGroupName(std::string_view name) {
-  for (const auto& chooser_type : kChooserTypeGroupNames) {
-    if (chooser_type.name == name) {
-      return &chooser_type;
-    }
-  }
-  return nullptr;
-}
-
-// Create a base::DictValue that will act as a data source for a single row
-// in a chooser permission exceptions table. The chooser permission will contain
-// a list of site exceptions that correspond to the exception.
-base::DictValue CreateChooserExceptionObject(
-    const std::u16string& display_name,
-    const base::Value& object,
-    const std::string& chooser_type,
-    const ChooserExceptionDetails& chooser_exception_details,
-    Profile* profile) {
-  base::DictValue exception;
-
-  std::string setting_string =
-      content_settings::ContentSettingToString(CONTENT_SETTING_DEFAULT);
-  DCHECK(!setting_string.empty());
-
-  exception.Set(kDisplayName, display_name);
-  exception.Set(kObject, object.Clone());
-  exception.Set(kChooserType, chooser_type);
-
-  // Order the sites by the provider precedence order.
-  std::map<SiteSettingSource, std::vector<base::DictValue>> all_provider_sites;
-  for (const auto& details : chooser_exception_details) {
-    const GURL& origin = std::get<0>(details);
-    const SiteSettingSource source = std::get<1>(details);
-    const bool incognito = std::get<2>(details);
-
-    std::string site_display_name = base::UTF16ToUTF8(
-        UrlIdentity::CreateFromUrl(profile, origin, kUrlIdentityAllowedTypes,
-                                   kUrlIdentityOptionsRawSpec)
-            .name);
-
-    auto& this_provider_sites = all_provider_sites[source];
-    base::DictValue site;
-    site.Set(kOrigin, origin.spec());
-    site.Set(kDisplayName, site_display_name);
-    site.Set(kSetting, setting_string);
-    site.Set(kSource, SiteSettingSourceToString(source));
-    site.Set(kIncognito, incognito);
-    this_provider_sites.push_back(std::move(site));
-  }
-
-  base::ListValue sites;
-  for (auto& one_provider_sites : all_provider_sites) {
-    for (auto& site : one_provider_sites.second) {
-      sites.Append(std::move(site));
-    }
-  }
-
-  exception.Set(kSites, std::move(sites));
-  return exception;
-}
-
-base::ListValue GetChooserExceptionListFromProfile(
-    Profile* profile,
-    const ChooserTypeNameEntry& chooser_type) {
-  base::ListValue exceptions;
-  ContentSettingsType content_type =
-      ContentSettingsTypeFromGroupName(chooser_type.name);
-  DCHECK(content_type != ContentSettingsType::DEFAULT);
-
-  // The BluetoothChooserContext is only available when the
-  // WebBluetoothNewPermissionsBackend flag is enabled.
-  // TODO(crbug.com/40458188): Remove the nullptr check when it is enabled
-  // by default.
-  permissions::ObjectPermissionContextBase* chooser_context =
-      chooser_type.get_context(profile);
-  if (!chooser_context) {
-    return exceptions;
-  }
-
-  std::vector<std::unique_ptr<permissions::ObjectPermissionContextBase::Object>>
-      objects = chooser_context->GetAllGrantedObjects();
-
-  if (profile->HasPrimaryOTRProfile()) {
-    Profile* incognito_profile =
-        profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
-    permissions::ObjectPermissionContextBase* incognito_chooser_context =
-        chooser_type.get_context(incognito_profile);
-    std::vector<
-        std::unique_ptr<permissions::ObjectPermissionContextBase::Object>>
-        incognito_objects = incognito_chooser_context->GetAllGrantedObjects();
-    objects.insert(objects.end(),
-                   std::make_move_iterator(incognito_objects.begin()),
-                   std::make_move_iterator(incognito_objects.end()));
-  }
-
-  // Maps from a chooser exception name/object pair to a
-  // ChooserExceptionDetails. This will group and sort the exceptions by the UI
-  // string and object for display.
-  std::map<std::pair<std::u16string, base::Value>, ChooserExceptionDetails>
-      all_chooser_objects;
-  for (const auto& object : objects) {
-    // Don't include WebUI settings.
-    if (content::HasWebUIScheme(object->origin)) {
-      continue;
-    }
-
-    std::u16string name = chooser_context->GetObjectDisplayName(object->value);
-    auto& chooser_exception_details = all_chooser_objects[std::make_pair(
-        name, base::Value(object->value.Clone()))];
-
-    SiteSettingSource source =
-        GetSourceForChooserException(profile, content_type, object->source);
-
-    chooser_exception_details.insert(
-        {object->origin, source, object->incognito});
-  }
-
-  for (const auto& all_chooser_objects_entry : all_chooser_objects) {
-    const std::u16string& name = all_chooser_objects_entry.first.first;
-    const base::Value& object = all_chooser_objects_entry.first.second;
-    const ChooserExceptionDetails& chooser_exception_details =
-        all_chooser_objects_entry.second;
-    exceptions.Append(CreateChooserExceptionObject(
-        name, object, chooser_type.name, chooser_exception_details, profile));
-  }
-
-  return exceptions;
 }
 
 std::vector<web_app::IsolatedWebAppUrlInfo> GetInstalledIsolatedWebApps(

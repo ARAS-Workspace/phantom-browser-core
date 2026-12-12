@@ -9,7 +9,6 @@
 
 #include "base/byte_size.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -50,6 +49,7 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/browser_with_test_window_test.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/strings/grit/components_strings.h"
 #include "components/vector_icons/vector_icons.h"
 #include "components/version_info/channel.h"
 #include "content/public/test/navigation_simulator.h"
@@ -67,10 +67,6 @@
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/interaction/element_tracker_views.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
-#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/recently_audible_helper.h"
@@ -169,26 +165,6 @@ TEST_F(BrowserViewTest, BrowserView) {
                 ui::kColorIcon));
   EXPECT_EQ(customize_chrome_action->GetEnabled(), true);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(BrowserViewTest, OnTaskLockedBrowserView) {
-  Browser* const browser = browser_view()->browser();
-  ASSERT_TRUE(browser);
-  ash::boca::OnTaskLockedController::From(browser)->set_locked_for_on_task(
-      true);
-  EXPECT_FALSE(browser_view()->CanMinimize());
-  EXPECT_FALSE(browser_view()->ShouldShowCloseButton());
-}
-
-TEST_F(BrowserViewTest, OnTaskUnlockedBrowserView) {
-  Browser* const browser = browser_view()->browser();
-  ASSERT_TRUE(browser);
-  ash::boca::OnTaskLockedController::From(browser)->set_locked_for_on_task(
-      false);
-  EXPECT_TRUE(browser_view()->CanMinimize());
-  EXPECT_TRUE(browser_view()->ShouldShowCloseButton());
-}
-#endif
 
 namespace {
 // A thin wrapper around `Browser` to ensure that it's destructed in the right
@@ -340,7 +316,7 @@ TEST_F(BrowserViewTest, DISABLED_BrowserViewLayout) {
 }
 
 // TODO(crbug.com/40656637): Flaky on Linux.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_FindBarBoundingBoxLocationBar \
   DISABLED_FindBarBoundingBoxLocationBar
 #else
@@ -523,6 +499,16 @@ TEST_F(BrowserViewTest, WindowTitleOmitsLowMemoryUsage) {
   // Expect that high memory usage is in the window title.
   EXPECT_TRUE(browser_view()->GetAccessibleWindowTitle().find(
                   u"High memory usage") != std::string::npos);
+}
+
+// Tests that the product name strings and a listed component string carry
+// the Phantom Browser name.
+TEST_F(BrowserViewTest, ProductNameIsPhantomBrowser) {
+  EXPECT_EQ(u"Phantom Browser", l10n_util::GetStringUTF16(IDS_PRODUCT_NAME));
+  EXPECT_EQ(u"Phantom Browser",
+            l10n_util::GetStringUTF16(IDS_SHORT_PRODUCT_NAME));
+  EXPECT_EQ(u"Restart Phantom Browser",
+            l10n_util::GetStringUTF16(IDS_SAD_TAB_RELOAD_RESTART_BROWSER));
 }
 
 #if BUILDFLAG(IS_MAC)
@@ -727,63 +713,6 @@ TEST_F(BrowserViewPipTest, CanFullscreenPolicyDoesNotEnableFullscreen) {
 }
 
 #endif  // !BUILDFLAG(IS_MAC)
-
-class BrowserViewHostedAppTest : public TestWithBrowserView {
- public:
-  BrowserViewHostedAppTest()
-      : TestWithBrowserView(Browser::TYPE_POPUP,
-                            BrowserWithTestWindowTest::HostedApp()) {}
-
-  BrowserViewHostedAppTest(const BrowserViewHostedAppTest&) = delete;
-  BrowserViewHostedAppTest& operator=(const BrowserViewHostedAppTest&) = delete;
-
-  ~BrowserViewHostedAppTest() override = default;
-};
-
-// Test basic layout for hosted apps.
-TEST_F(BrowserViewHostedAppTest, Layout) {
-  // Add a tab because the browser starts out without any tabs at all.
-  AddTab(browser(), GURL("about:blank"));
-
-  const int contents_container_y = browser_view()->contents_container()->y();
-
-  // The tabstrip, toolbar and bookmark bar should not be visible for hosted
-  // apps.
-  EXPECT_FALSE(
-      browser_view()->horizontal_tab_strip_for_testing()->GetVisible());
-  EXPECT_FALSE(browser_view()->toolbar()->GetVisible());
-  EXPECT_FALSE(browser_view()->IsBookmarkBarVisible());
-
-  const auto* const frame_view =
-      browser_view()->browser_widget()->GetFrameView();
-
-  gfx::Point header_offset;
-  views::View::ConvertPointToTarget(browser_view(), frame_view, &header_offset);
-
-  const auto params = frame_view->GetBrowserLayoutParams();
-
-#if BUILDFLAG(IS_MAC)
-  // The system paints the caption area, so the contents start at the top of
-  // the layout.
-  const int bottom_of_header = 0;
-#else
-  // The position of the bottom of the header (the bar with the window
-  // controls) in the coordinates of the browser view.
-  const int bottom_of_header = base::ClampCeil(
-      std::max(params.leading_exclusion.ContentWithPadding().height(),
-               params.trailing_exclusion.ContentWithPadding().height()));
-#endif
-
-  // The top of the browser view in the coordinates of the frame.
-  const int top_inset = bottom_of_header + params.visual_client_area.y();
-
-  // The web contents should be flush with the bottom of the header.
-  EXPECT_EQ(bottom_of_header, contents_container_y);
-
-  // The find bar should be aligned with the bottom of the header in the
-  // coordinates of the frame.
-  EXPECT_EQ(top_inset, browser_view()->GetFindBarBoundingBox().y());
-}
 
 using BrowserViewWindowTypeTest = BrowserWithTestWindowTest;
 

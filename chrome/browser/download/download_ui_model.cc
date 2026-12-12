@@ -17,23 +17,12 @@
 #include "chrome/browser/download/download_commands.h"
 #include "chrome/browser/download/download_item_warning_data.h"
 #include "chrome/browser/download/download_ui_enterprise_util.h"
-#include "chrome/browser/download/download_ui_safe_browsing_util.h"
 #include "chrome/browser/download/offline_item_utils.h"
 #include "chrome/browser/download/status_text_builder_utils.h"
-#include "chrome/browser/enterprise/connectors/common.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager_factory.h"
-#include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
-#include "chrome/common/url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/download/public/common/download_danger_type.h"
-#include "components/enterprise/common/proto/connectors.pb.h"
-#include "components/google/core/common/google_util.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#include "components/safe_browsing/core/common/safebrowsing_referral_methods.h"
 #include "components/strings/grit/components_strings.h"
 #include "net/base/mime_util.h"
 #include "third_party/blink/public/common/mime_util/mime_util.h"
@@ -43,16 +32,13 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/color/color_id.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/url_formatter/elide_url.h"
 #include "ui/gfx/text_elider.h"
 #include "ui/views/vector_icons.h"
-#endif
 
 using download::DownloadItem;
 using offline_items_collection::FailState;
-using safe_browsing::DownloadFileType;
 
 namespace {
 
@@ -232,7 +218,6 @@ std::u16string DownloadUIModel::GetStatusText() const {
   return status_text_builder_->GetStatusText(GetState());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 std::u16string DownloadUIModel::GetStatusTextForLabel(
     const gfx::FontList& font_list,
     float available_pixel_width) const {
@@ -249,7 +234,6 @@ std::u16string DownloadUIModel::GetStatusTextForLabel(
   }
   return GetStatusText();
 }
-#endif
 
 std::u16string DownloadUIModel::StatusTextBuilderBase::GetStatusText(
     download::DownloadItem::DownloadState state) const {
@@ -281,102 +265,6 @@ std::u16string DownloadUIModel::GetTooltipText() const {
         u"\n" + status_text_builder_->GetFailStateMessage(GetLastFailState());
   }
   return tooltip;
-}
-
-std::u16string DownloadUIModel::GetWarningText(const std::u16string& filename,
-                                               size_t* offset) const {
-  *offset = std::string::npos;
-  switch (GetDangerType()) {
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL:
-      return l10n_util::GetStringUTF16(IDS_PROMPT_MALICIOUS_DOWNLOAD_URL);
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
-      return IsExtensionDownload()
-                 ? l10n_util::GetStringUTF16(
-                       IDS_PROMPT_DANGEROUS_DOWNLOAD_EXTENSION)
-                 : l10n_util::GetStringFUTF16(IDS_PROMPT_DANGEROUS_DOWNLOAD,
-                                              filename, offset);
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE:
-      return l10n_util::GetStringFUTF16(IDS_PROMPT_MALICIOUS_DOWNLOAD_CONTENT,
-                                        filename, offset);
-    case download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT: {
-      bool request_ap_verdicts = false;
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      request_ap_verdicts =
-          safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-              profile())
-              ->IsUnderAdvancedProtection();
-#endif
-      return l10n_util::GetStringFUTF16(
-          request_ap_verdicts
-              ? IDS_PROMPT_UNCOMMON_DOWNLOAD_CONTENT_IN_ADVANCED_PROTECTION
-              : IDS_PROMPT_UNCOMMON_DOWNLOAD_CONTENT,
-          filename, offset);
-    }
-    case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
-      return l10n_util::GetStringFUTF16(IDS_PROMPT_DOWNLOAD_CHANGES_SETTINGS,
-                                        filename, offset);
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_TOO_LARGE:
-      return l10n_util::GetStringFUTF16(IDS_PROMPT_DOWNLOAD_BLOCKED_TOO_LARGE,
-                                        filename, offset);
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_PASSWORD_PROTECTED:
-      return l10n_util::GetStringFUTF16(
-          IDS_PROMPT_DOWNLOAD_BLOCKED_PASSWORD_PROTECTED, filename, offset);
-    case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING:
-      return l10n_util::GetStringUTF16(
-          IDS_PROMPT_DOWNLOAD_SENSITIVE_CONTENT_WARNING);
-    case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_GDRIVE:
-    case download::DOWNLOAD_DANGER_TYPE_FORCE_SAVE_TO_ONEDRIVE:
-      return l10n_util::GetStringUTF16(
-          IDS_PROMPT_DOWNLOAD_FORCED_SAVE_TO_CLOUD);
-    case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_BLOCK:
-      return l10n_util::GetStringUTF16(
-          IDS_PROMPT_DOWNLOAD_SENSITIVE_CONTENT_BLOCKED);
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING:
-      return l10n_util::GetStringFUTF16(IDS_PROMPT_DEEP_SCANNING, filename,
-                                        offset);
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING:
-      return l10n_util::GetStringFUTF16(
-          IDS_DOWNLOAD_LOCAL_DECRYPTION_PROMPT_ALERT, filename, offset);
-    case download::DOWNLOAD_DANGER_TYPE_BLOCKED_SCAN_FAILED:
-      return l10n_util::GetStringUTF16(IDS_PROMPT_DOWNLOAD_BLOCKED_SCAN_FAILED);
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_SAFE:
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_FAILED:
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_OPENED_DANGEROUS:
-    case download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_ASYNC_LOCAL_PASSWORD_SCANNING:
-    case download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS:
-    case download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_USER_VALIDATED:
-    case download::DOWNLOAD_DANGER_TYPE_ALLOWLISTED_BY_POLICY:
-    case download::DOWNLOAD_DANGER_TYPE_MAX:
-      break;
-  }
-
-  switch (GetInsecureDownloadStatus()) {
-    case download::DownloadItem::InsecureDownloadStatus::BLOCK:
-      return l10n_util::GetStringFUTF16(IDS_PROMPT_DOWNLOAD_INSECURE_BLOCKED,
-                                        filename, offset);
-    case download::DownloadItem::InsecureDownloadStatus::WARN:
-      return l10n_util::GetStringFUTF16(IDS_PROMPT_DOWNLOAD_INSECURE_WARNING,
-                                        filename, offset);
-    case download::DownloadItem::InsecureDownloadStatus::UNKNOWN:
-    case download::DownloadItem::InsecureDownloadStatus::SAFE:
-    case download::DownloadItem::InsecureDownloadStatus::VALIDATED:
-    case download::DownloadItem::InsecureDownloadStatus::SILENT_BLOCK:
-      break;
-  }
-
-  return std::u16string();
-}
-
-std::u16string DownloadUIModel::GetWarningConfirmButtonText() const {
-  const auto kDangerousFile = download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE;
-  return l10n_util::GetStringUTF16(
-      (GetDangerType() == kDangerousFile && IsExtensionDownload())
-          ? IDS_CONTINUE_EXTENSION_DOWNLOAD
-          : IDS_CONFIRM_DOWNLOAD);
 }
 
 std::u16string DownloadUIModel::GetShowInFolderText() const {
@@ -411,18 +299,6 @@ int DownloadUIModel::PercentComplete() const {
   return -1;
 }
 
-bool DownloadUIModel::IsDangerous() const {
-  return false;
-}
-
-bool DownloadUIModel::MightBeMalicious() const {
-  return false;
-}
-
-bool DownloadUIModel::IsMalicious() const {
-  return false;
-}
-
 bool DownloadUIModel::IsInsecure() const {
   return false;
 }
@@ -447,12 +323,6 @@ bool DownloadUIModel::WasActionedOn() const {
 
 void DownloadUIModel::SetActionedOn(bool actioned_on) {}
 
-bool DownloadUIModel::WasUIWarningShown() const {
-  return false;
-}
-
-void DownloadUIModel::SetWasUIWarningShown(bool was_ui_warning_shown) {}
-
 std::optional<base::Time> DownloadUIModel::GetEphemeralWarningUiShownTime()
     const {
   return std::optional<base::Time>();
@@ -467,28 +337,12 @@ bool DownloadUIModel::ShouldPreferOpeningInBrowser() {
 
 void DownloadUIModel::SetShouldPreferOpeningInBrowser(bool preference) {}
 
-DownloadFileType::DangerLevel DownloadUIModel::GetDangerLevel() const {
-  return DownloadFileType::NOT_DANGEROUS;
-}
-
-void DownloadUIModel::SetDangerLevel(
-    DownloadFileType::DangerLevel danger_level) {}
-
 download::DownloadItem::InsecureDownloadStatus
 DownloadUIModel::GetInsecureDownloadStatus() const {
   return download::DownloadItem::InsecureDownloadStatus::UNKNOWN;
 }
 
 void DownloadUIModel::OpenUsingPlatformHandler() {}
-
-#if BUILDFLAG(IS_CHROMEOS)
-std::optional<DownloadCommands::Command>
-DownloadUIModel::MaybeGetMediaAppAction() const {
-  return std::nullopt;
-}
-
-void DownloadUIModel::OpenUsingMediaApp() {}
-#endif
 
 bool DownloadUIModel::IsBeingRevived() const {
   return true;
@@ -604,7 +458,6 @@ bool DownloadUIModel::ShouldPromoteOrigin() const {
   return false;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 bool DownloadUIModel::IsCommandEnabled(
     const DownloadCommands* download_commands,
     DownloadCommands::Command command) const {
@@ -638,14 +491,9 @@ bool DownloadUIModel::IsCommandEnabled(
     case DownloadCommands::RETRY:
     case DownloadCommands::CANCEL_DEEP_SCAN:
       return true;
-    case DownloadCommands::REVIEW:
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-      return true;
-#else
-      return false;
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
     case DownloadCommands::OPEN_SAFE_BROWSING_SETTING:
-      return CanUserTurnOnSafeBrowsing(profile());
+    case DownloadCommands::REVIEW:
+      return false;
   }
   NOTREACHED();
 }
@@ -704,37 +552,10 @@ void DownloadUIModel::ExecuteCommand(DownloadCommands* download_commands,
     case DownloadCommands::LEARN_MORE_SCANNING:
       NOTREACHED();
     case DownloadCommands::LEARN_MORE_INTERRUPTED:
-      download_commands->GetBrowser()->OpenURL(
-          content::OpenURLParams(
-              download_commands->GetLearnMoreURLForInterruptedDownload(),
-              content::Referrer(), WindowOpenDisposition::NEW_FOREGROUND_TAB,
-              ui::PAGE_TRANSITION_LINK, false),
-          /*navigation_handle_callback=*/{});
-      break;
     case DownloadCommands::LEARN_MORE_INSECURE_DOWNLOAD:
-      download_commands->GetBrowser()->OpenURL(
-          content::OpenURLParams(
-              GURL(chrome::kInsecureDownloadBlockingLearnMoreUrl),
-              content::Referrer(), WindowOpenDisposition::NEW_FOREGROUND_TAB,
-              ui::PAGE_TRANSITION_LINK, false),
-          /*navigation_handle_callback=*/{});
-      break;
     case DownloadCommands::LEARN_MORE_DOWNLOAD_BLOCKED:
-      download_commands->GetBrowser()->OpenURL(
-          content::OpenURLParams(google_util::AppendGoogleLocaleParam(
-                                     GURL(chrome::kDownloadBlockedLearnMoreURL),
-                                     g_browser_process->GetApplicationLocale()),
-                                 content::Referrer(),
-                                 WindowOpenDisposition::NEW_FOREGROUND_TAB,
-                                 ui::PAGE_TRANSITION_LINK, false),
-          /*navigation_handle_callback=*/{});
-      break;
     case DownloadCommands::OPEN_SAFE_BROWSING_SETTING:
-      chrome::ShowSafeBrowsingEnhancedProtectionWithIph(
-          download_commands->GetBrowser(),
-          safe_browsing::SafeBrowsingSettingReferralMethod::
-              kDownloadBubbleSubpage);
-      break;
+      NOTREACHED();
     case DownloadCommands::PAUSE:
       Pause();
       break;
@@ -754,22 +575,8 @@ void DownloadUIModel::ExecuteCommand(DownloadCommands* download_commands,
       break;
     case DownloadCommands::OPEN_WITH_MEDIA_APP:
     case DownloadCommands::EDIT_WITH_MEDIA_APP:
-#if BUILDFLAG(IS_CHROMEOS)
-      OpenUsingMediaApp();
-      break;
-#else
       NOTREACHED();
-#endif
   }
-}
-
-DownloadUIModel::TailoredWarningType DownloadUIModel::GetTailoredWarningType()
-    const {
-  return TailoredWarningType::kNoTailoredWarning;
-}
-
-DownloadUIModel::DangerUiPattern DownloadUIModel::GetDangerUiPattern() const {
-  return DangerUiPattern::kNormal;
 }
 
 bool DownloadUIModel::ShouldShowInUi() const {
@@ -781,7 +588,6 @@ void DownloadUIModel::SetShouldShowInUi(bool should_show) {}
 bool DownloadUIModel::ShouldShowInBubble() const {
   return ShouldShowInUi();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool DownloadUIModel::IsEphemeralWarning() const {
   return false;
@@ -879,49 +685,12 @@ DownloadUIModel::BubbleStatusTextBuilder::GetBubbleWarningStatusText() const {
   }
 
   switch (model_->GetDangerType()) {
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
-      if (model_->IsExtensionDownload()) {
-        // "Blocked • Unknown source"
-        return get_blocked_warning(IDS_DOWNLOAD_BUBBLE_STATUS_UNKNOWN_SOURCE);
-      }
-      if (WasSafeBrowsingVerdictObtained(model_->GetDownloadItem())) {
-        // "Suspicious download blocked"
-        return l10n_util::GetStringUTF16(
-            IDS_DOWNLOAD_BUBBLE_STATUS_WARNING_SUSPICIOUS);
-      }
-      // "Unverified download blocked"
-      return l10n_util::GetStringUTF16(
-          IDS_DOWNLOAD_BUBBLE_STATUS_WARNING_UNVERIFIED);
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE:
-    case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
-    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL:
-      // "Dangerous download blocked"
-      return l10n_util::GetStringUTF16(
-          IDS_DOWNLOAD_BUBBLE_STATUS_WARNING_DANGEROUS);
     case download::DOWNLOAD_DANGER_TYPE_BLOCKED_PASSWORD_PROTECTED:
       // "Blocked • Encrypted"
       return get_blocked_warning(IDS_DOWNLOAD_BUBBLE_STATUS_ENCRYPTED);
     case download::DOWNLOAD_DANGER_TYPE_BLOCKED_TOO_LARGE:
       // "Blocked • Too big"
       return get_blocked_warning(IDS_DOWNLOAD_BUBBLE_STATUS_TOO_BIG);
-    case download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT: {
-      bool request_ap_verdicts = false;
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-      request_ap_verdicts =
-          safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-              model_->profile())
-              ->IsUnderAdvancedProtection();
-#endif
-      // "Blocked by Advanced Protection" or "Suspicious download blocked"
-      return request_ap_verdicts
-                 ? l10n_util::GetStringUTF16(
-                       IDS_DOWNLOAD_BUBBLE_STATUS_ADVANCED_PROTECTION)
-                 : l10n_util::GetStringUTF16(
-                       IDS_DOWNLOAD_BUBBLE_STATUS_WARNING_SUSPICIOUS);
-    }
-
     case download::DOWNLOAD_DANGER_TYPE_SENSITIVE_CONTENT_WARNING:
       // "Sensitive content"
       return l10n_util::GetStringUTF16(
@@ -933,52 +702,21 @@ DownloadUIModel::BubbleStatusTextBuilder::GetBubbleWarningStatusText() const {
       // "Blocked by your organization"
       return l10n_util::GetStringUTF16(
           IDS_POLICY_ACTION_BLOCKED_BY_ORGANIZATION);
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING:
-        // "Scan for malware • Suspicious"
-        return l10n_util::GetStringFUTF16(
-            IDS_DOWNLOAD_BUBBLE_DOWNLOAD_STATUS_MESSAGE_WITH_SEPARATOR,
-            l10n_util::GetStringUTF16(
-                IDS_DOWNLOAD_BUBBLE_STATUS_DEEP_SCANNING_PROMPT_UPDATED),
-            l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_STATUS_SUSPICIOUS));
-    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING:
-      // "Suspicious file blocked • Password needed"
-      return l10n_util::GetStringFUTF16(
-          IDS_DOWNLOAD_BUBBLE_DOWNLOAD_STATUS_MESSAGE_WITH_SEPARATOR,
-          l10n_util::GetStringUTF16(
-              IDS_DOWNLOAD_BUBBLE_STATUS_LOCAL_DECRYPTION_STATUS),
-          l10n_util::GetStringUTF16(
-              IDS_DOWNLOAD_BUBBLE_STATUS_PASSWORD_NEEDED));
-    case download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING:
-#if BUILDFLAG(IS_ANDROID)
-      // "Scanning..."
-      return l10n_util::GetStringUTF16(
-          IDS_DOWNLOAD_BUBBLE_STATUS_ASYNC_SCANNING);
-#else
-      // Either "Checking with your organization's security policies..." or
-      // "Scanning..."
-      if (download::DoesDownloadConnectorBlock(
-              model_->profile(), model_->GetDownloadItem()->GetURL())) {
-        return l10n_util::GetStringUTF16(
-            IDS_DOWNLOAD_BUBBLE_STATUS_ASYNC_SCANNING_ENTERPRISE);
-      } else {
-        return l10n_util::GetStringUTF16(
-            IDS_DOWNLOAD_BUBBLE_STATUS_ASYNC_SCANNING);
-      }
-#endif
-    case download::DOWNLOAD_DANGER_TYPE_ASYNC_LOCAL_PASSWORD_SCANNING:
-      // "Checking for malware..."
-      return l10n_util::GetStringUTF16(
-          IDS_DOWNLOAD_BUBBLE_STATUS_LOCAL_DECRYPTING);
-    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_FAILED:
-        // "Scan failed • Suspicious"
-        return l10n_util::GetStringFUTF16(
-            IDS_DOWNLOAD_BUBBLE_DOWNLOAD_STATUS_MESSAGE_WITH_SEPARATOR,
-            l10n_util::GetStringUTF16(
-                IDS_DOWNLOAD_BUBBLE_STATUS_DEEP_SCANNED_FAILED_UPDATED),
-            l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_STATUS_SUSPICIOUS));
     case download::DOWNLOAD_DANGER_TYPE_BLOCKED_SCAN_FAILED:
       // "Blocked • Scan failed"
       return get_blocked_warning(IDS_DOWNLOAD_BUBBLE_STATUS_SCAN_FAILED);
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE:
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_CONTENT:
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_HOST:
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE:
+    case download::DOWNLOAD_DANGER_TYPE_POTENTIALLY_UNWANTED:
+    case download::DOWNLOAD_DANGER_TYPE_DANGEROUS_URL:
+    case download::DOWNLOAD_DANGER_TYPE_UNCOMMON_CONTENT:
+    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING:
+    case download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING:
+    case download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING:
+    case download::DOWNLOAD_DANGER_TYPE_ASYNC_LOCAL_PASSWORD_SCANNING:
+    case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_FAILED:
     case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_SAFE:
     case download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_OPENED_DANGEROUS:
     case download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS:
@@ -1123,24 +861,16 @@ DownloadUIModel::BubbleStatusTextBuilder::GetCompletedStatusText() const {
     // Offline items have these null.
     return l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_STATUS_DONE);
   }
-  std::u16string delta_str;
-  if (model_->GetDangerType() ==
-      download::DOWNLOAD_DANGER_TYPE_DEEP_SCANNED_SAFE) {
-    // "2 B • Scan is done"
-    delta_str = l10n_util::GetStringUTF16(
-        IDS_DOWNLOAD_BUBBLE_STATUS_DEEP_SCANNING_DONE_UPDATED);
-  } else {
-    base::TimeDelta time_elapsed = base::Time::Now() - model_->GetEndTime();
-    // If less than 1 minute has passed since download completed: "2 B • Done"
-    // Otherwise: e.g. "2 B • 3 minutes ago"
-    // If the elapsed time is negative (could happen if the system time has
-    // been adjusted backwards), also just display "2 B • Done".
-    delta_str =
-        time_elapsed.InMinutes() <= 0
-            ? l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_STATUS_DONE)
-            : ui::TimeFormat::Simple(ui::TimeFormat::FORMAT_ELAPSED,
-                                     ui::TimeFormat::LENGTH_LONG, time_elapsed);
-  }
+  base::TimeDelta time_elapsed = base::Time::Now() - model_->GetEndTime();
+  // If less than 1 minute has passed since download completed: "2 B • Done"
+  // Otherwise: e.g. "2 B • 3 minutes ago"
+  // If the elapsed time is negative (could happen if the system time has
+  // been adjusted backwards), also just display "2 B • Done".
+  std::u16string delta_str =
+      time_elapsed.InMinutes() <= 0
+          ? l10n_util::GetStringUTF16(IDS_DOWNLOAD_BUBBLE_STATUS_DONE)
+          : ui::TimeFormat::Simple(ui::TimeFormat::FORMAT_ELAPSED,
+                                   ui::TimeFormat::LENGTH_LONG, time_elapsed);
   return StatusTextBuilderUtils::GetBubbleStatusMessageWithBytes(
       ui::FormatBytes(base::ByteSize(
           base::checked_cast<uint64_t>(model_->GetTotalBytes()))),
@@ -1278,12 +1008,6 @@ DownloadUIModel::BubbleStatusTextBuilder::GetInterruptedStatusText(
   return l10n_util::GetStringUTF16(string_id);
 }
 
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-void DownloadUIModel::CompleteSafeBrowsingScan() {}
-void DownloadUIModel::ReviewScanningVerdict(
-    content::WebContents* web_contents) {}
-#endif
-
 bool DownloadUIModel::ShouldShowDropdown() const {
   return true;
 }
@@ -1323,8 +1047,4 @@ std::u16string DownloadUIModel::GetInProgressAccessibleAlertText() const {
       ui::FormatBytes(
           base::ByteSize(base::checked_cast<uint64_t>(GetTotalBytes()))),
       GetFileNameToReportUser().LossyDisplayName());
-}
-
-bool DownloadUIModel::IsTopLevelEncryptedArchive() const {
-  return false;
 }

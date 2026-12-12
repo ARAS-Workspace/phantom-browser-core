@@ -176,10 +176,6 @@ class UkmPageLoadMetricsObserver
       base::TimeTicks page_end_time,
       ukm::builders::PageLoad* builder);
 
-  void RecordMemoriesMetrics(
-      ukm::builders::PageLoad& builder,
-      const page_load_metrics::PageEndReason page_end_reason);
-
   void RecordResponsivenessMetrics();
 
   void RecordPageLoadTimestampMetrics(ukm::builders::PageLoad& builder);

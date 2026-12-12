@@ -107,17 +107,7 @@ GURL GetExtensionsPageUrl(const ExtensionId& extension_id);
 bool IsMojoJsEnabledForExtension(const Extension* extension,
                                  content::BrowserContext* context);
 
-// Returns true if `extension` is allowed to report JS errors.
-bool IsJsErrorReportingEnabledForExtension(const Extension* extension,
-                                           content::BrowserContext* context);
-
-// Returns true if JS errors in `extension` should crash the browser in
-// non-official development builds.
-bool ShouldCrashOnExtensionJsErrorInDevelopmentBuild(
-    const Extension* extension,
-    content::BrowserContext* context);
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 // Represents the type of settings override configured by the extension.
 // DSE = Default Search Engine.
 // NTP = New Tab Page.
@@ -130,18 +120,6 @@ enum class DseNtpOverrideType {
 
 DseNtpOverrideType GetDseNtpOverrideType(const Extension& extension);
 #endif
-
-// Sources from which the CWS write review dialog can be launched.
-enum class CWSReviewSource {
-  kExtensionsMenu,
-  kExtensionsPage,
-  kContextMenu,
-};
-
-// Returns the URL to the Chrome Web Store's write review dialog for a specific
-// `extension_id` and `source`.
-GURL GetCWSWritingReviewUrl(const ExtensionId& extension_id,
-                            CWSReviewSource source);
 
 }  // namespace util
 }  // namespace extensions

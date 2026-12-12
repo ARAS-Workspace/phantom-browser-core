@@ -17,10 +17,8 @@
 #include "build/build_config.h"
 #include "chrome/browser/devtools/devtools_ui_controller.h"
 #include "chrome/browser/devtools/devtools_window_testing.h"
-#include "chrome/browser/policy/dm_token_utils.h"
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/safe_browsing/chrome_enterprise_url_lookup_service_factory.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_commands_mac.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -42,7 +40,6 @@
 #include "chrome/browser/ui/views/bookmarks/bookmark_bar_view_observer.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
-#include "chrome/browser/ui/views/frame/immersive_mode_tester.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view.h"
 #include "chrome/browser/ui/views/frame/multi_contents_view_drop_target_controller.h"
 #include "chrome/browser/ui/views/frame/scrim_view.h"
@@ -61,13 +58,9 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
-#include "components/enterprise/connectors/core/common.h"
-#include "components/enterprise/connectors/core/connectors_prefs.h"
-#include "components/enterprise/data_controls/core/browser/test_utils.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/core/browser/realtime/fake_url_lookup_service.h"
 #include "components/search/ntp_features.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tabs/public/split_tab_collection.h"
@@ -105,136 +98,6 @@
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
-#include "chrome/browser/ui/ash/test_util.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-
-class BrowserViewPipTest : public InProcessBrowserTest {
- public:
-  BrowserViewPipTest() {
-    feature_list_.InitAndEnableFeature(features::kExcludePipFromScreenCapture);
-  }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(BrowserViewPipTest, DynamicStatePropagation) {
-  content::ScopedPipExclusionOverride exclusion_override(false);
-
-  // Create a PIP browser.
-  BrowserWindowCreateParams params(
-      BrowserWindowInterface::TYPE_PICTURE_IN_PICTURE, browser()->GetProfile(),
-      /*from_user_gesture=*/true);
-  BrowserWindowInterface* pip_browser = CreateBrowserWindow(std::move(params));
-  pip_browser->GetWindow()->Show();
-  BrowserView* pip_browser_view =
-      BrowserView::GetBrowserViewForBrowser(pip_browser);
-
-  // Use the override to flip the global state.
-  exclusion_override.SetExcluded(true);
-  EXPECT_TRUE(pip_browser_view->GetWidget()->GetNativeView()->GetProperty(
-      wm::kExcludeFromScreenCaptureKey));
-
-  exclusion_override.SetExcluded(false);
-  EXPECT_FALSE(pip_browser_view->GetWidget()->GetNativeView()->GetProperty(
-      wm::kExcludeFromScreenCaptureKey));
-
-  CloseBrowserSynchronously(pip_browser);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserViewPipTest, InitialStateVerification) {
-  // Mock coordinator to return true for exclusion.
-  content::ScopedPipExclusionOverride exclusion_override(true);
-
-  // Create a PIP browser.
-  BrowserWindowCreateParams params(
-      BrowserWindowInterface::TYPE_PICTURE_IN_PICTURE, browser()->GetProfile(),
-      /*from_user_gesture=*/true);
-  BrowserWindowInterface* pip_browser = CreateBrowserWindow(std::move(params));
-  pip_browser->GetWindow()->Show();
-  BrowserView* pip_browser_view =
-      BrowserView::GetBrowserViewForBrowser(pip_browser);
-
-  // Verify it's excluded immediately.
-  EXPECT_TRUE(pip_browser_view->GetWidget()->GetNativeView()->GetProperty(
-      wm::kExcludeFromScreenCaptureKey));
-
-  CloseBrowserSynchronously(pip_browser);
-}
-
-class BrowserViewPipDisabledTest : public InProcessBrowserTest {
- public:
-  BrowserViewPipDisabledTest() {
-    feature_list_.InitAndDisableFeature(features::kExcludePipFromScreenCapture);
-  }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(BrowserViewPipDisabledTest, FeatureFlagEnforcement) {
-  content::ScopedPipExclusionOverride exclusion_override(false);
-
-  // Create a PIP browser.
-  BrowserWindowCreateParams params(
-      BrowserWindowInterface::TYPE_PICTURE_IN_PICTURE, browser()->GetProfile(),
-      /*from_user_gesture=*/true);
-  BrowserWindowInterface* pip_browser = CreateBrowserWindow(std::move(params));
-  pip_browser->GetWindow()->Show();
-  BrowserView* pip_browser_view =
-      BrowserView::GetBrowserViewForBrowser(pip_browser);
-
-  // Flip the global state.
-  exclusion_override.SetExcluded(true);
-
-  // Property should still be false because of the gate.
-  EXPECT_FALSE(pip_browser_view->GetWidget()->GetNativeView()->GetProperty(
-      wm::kExcludeFromScreenCaptureKey));
-
-  CloseBrowserSynchronously(pip_browser);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserViewPipTest, WindowTypeIsolation) {
-  content::ScopedPipExclusionOverride exclusion_override(false);
-
-  // Normal browser (already exists as browser()).
-  BrowserView* normal_view = BrowserView::GetBrowserViewForBrowser(browser());
-
-  // Flip the global state.
-  exclusion_override.SetExcluded(true);
-
-  // Property should remain false.
-  EXPECT_FALSE(normal_view->GetWidget()->GetNativeView()->GetProperty(
-      wm::kExcludeFromScreenCaptureKey));
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserViewPipTest, NewWindowInitializationIsolation) {
-  // Mock coordinator to return true for exclusion.
-  content::ScopedPipExclusionOverride exclusion_override(true);
-
-  // Create a normal browser.
-  BrowserWindowCreateParams params(BrowserWindowInterface::TYPE_NORMAL,
-                                   browser()->GetProfile(),
-                                   /*from_user_gesture=*/true);
-  BrowserWindowInterface* new_normal_browser =
-      CreateBrowserWindow(std::move(params));
-  new_normal_browser->GetWindow()->Show();
-
-  BrowserView* new_normal_view =
-      BrowserView::GetBrowserViewForBrowser(new_normal_browser);
-
-  // Property should remain false because normal windows are not excluded.
-  EXPECT_FALSE(new_normal_view->GetWidget()->GetNativeView()->GetProperty(
-      wm::kExcludeFromScreenCaptureKey));
-
-  CloseBrowserSynchronously(new_normal_browser);
-}
-
-#endif  // BUILDFLAG(IS_WIN)
 
 class BrowserViewTest : public InProcessBrowserTest {
  public:
@@ -306,12 +169,6 @@ class BrowserViewTest : public InProcessBrowserTest {
   raw_ptr<DevToolsWindow> devtools_;
 };
 
-
-
-
-#if BUILDFLAG(IS_CHROMEOS)
-using BrowserViewChromeOSTest = ChromeOSBrowserUITest;
-#endif
 
 namespace {
 // Used to simulate scenario in a crash. When WebContentsDestroyed() is
@@ -426,21 +283,6 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, CloseWithTabsStartWithActive) {
   BrowserView::GetBrowserViewForBrowser(browser2)->GetWidget()->CloseNow();
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(BrowserViewTest, OnTaskLockedBrowserView) {
-  ash::boca::OnTaskLockedController::From(browser())->set_locked_for_on_task(
-      true);
-  EXPECT_FALSE(browser_view()->CanMinimize());
-  EXPECT_FALSE(browser_view()->ShouldShowCloseButton());
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserViewTest, OnTaskUnlockedBrowserView) {
-  ash::boca::OnTaskLockedController::From(browser())->set_locked_for_on_task(
-      false);
-  EXPECT_TRUE(browser_view()->CanMinimize());
-  EXPECT_TRUE(browser_view()->ShouldShowCloseButton());
-}
-#endif
 
 // Verifies that page and devtools WebViews are being correctly laid out
 // when DevTools is opened/closed/updated while docked.
@@ -841,15 +683,9 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, GetAccessibleTabModalDialogTree) {
       ui::kAXModeComplete);
   ui::AXPlatformNode* ax_node = ui::AXPlatformNode::FromNativeViewAccessible(
       browser_view()->GetWidget()->GetRootView()->GetNativeViewAccessible());
-// We expect this conversion to be safe on Windows, but can't guarantee that it
-// is safe on other platforms.
-#if BUILDFLAG(IS_WIN)
-  ASSERT_TRUE(ax_node);
-#else
   if (!ax_node) {
     return;
   }
-#endif
 
   // There is no dialog, but the browser UI should be visible. So we expect the
   // browser's app menu button and no "OK" button from a dialog.
@@ -1363,175 +1199,9 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, SplitViewTabRevealFullscreen) {
 
 namespace {
 
-class FakeRealTimeUrlLookupService
-    : public safe_browsing::testing::FakeRealTimeUrlLookupService {
- public:
-  FakeRealTimeUrlLookupService() = default;
-
-  // RealTimeUrlLookupServiceBase:
-  void StartMaybeCachedLookup(
-      const GURL& url,
-      safe_browsing::RTLookupResponseCallback response_callback,
-      scoped_refptr<base::SequencedTaskRunner> callback_task_runner,
-      SessionID session_id,
-      std::optional<safe_browsing::internal::ReferringAppInfo>
-          referring_app_info,
-      bool use_cache) override {
-    auto response = std::make_unique<safe_browsing::RTLookupResponse>();
-
-    callback_task_runner->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(response_callback),
-                       /*is_rt_lookup_successful=*/true,
-                       /*is_cached_response=*/true, std::move(response)));
-  }
-};
-
-class BrowserViewDataProtectionTest : public InProcessBrowserTest {
- public:
-  BrowserViewDataProtectionTest()
-      : scoped_prewarm_feature_list_(test::ScopedPrewarmFeatureList::
-                                         PrewarmState::kEnabledWithNoTrigger) {}
-  BrowserViewDataProtectionTest(const BrowserViewDataProtectionTest&) = delete;
-  BrowserViewDataProtectionTest& operator=(
-      const BrowserViewDataProtectionTest&) = delete;
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    // Set a DM token since the enterprise real-time URL service expects one.
-    policy::SetDMTokenForTesting(policy::DMToken::CreateValidToken("dm_token"));
-
-    auto create_service_callback =
-        base::BindRepeating([](content::BrowserContext* context) {
-          Profile* profile = Profile::FromBrowserContext(context);
-
-          // Enable real-time URL checks.
-          profile->GetPrefs()->SetInteger(
-              enterprise_connectors::kEnterpriseRealTimeUrlCheckMode,
-              enterprise_connectors::REAL_TIME_CHECK_FOR_MAINFRAME_ENABLED);
-          profile->GetPrefs()->SetInteger(
-              enterprise_connectors::kEnterpriseRealTimeUrlCheckScope,
-              policy::POLICY_SCOPE_MACHINE);
-
-          auto testing_factory =
-              base::BindRepeating([](content::BrowserContext* context)
-                                      -> std::unique_ptr<KeyedService> {
-                return std::make_unique<FakeRealTimeUrlLookupService>();
-              });
-          safe_browsing::ChromeEnterpriseRealTimeUrlLookupServiceFactory::
-              GetInstance()
-                  ->SetTestingFactory(context, testing_factory);
-        });
-
-    create_services_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(create_service_callback);
-  }
-
-  content::WebContents* NavigateAsync(const GURL& url) {
-    NavigateParams params(browser(), url, ui::PAGE_TRANSITION_LINK);
-    Navigate(&params);
-    return params.navigated_or_inserted_contents;
-  }
-
-  void NavigateToAndWait(const GURL& url) {
-    content::WaitForLoadStop(NavigateAsync(url));
-  }
-
- private:
-  base::CallbackListSubscription create_services_subscription_;
-  // TODO(https://crbug.com/458274323): browser()->GetWidget() seems returning
-  // a wrong Widget, one for the prewarm page, unexpectedly, might be due to
-  // missing MPArch support?
-  // Investigate details, and fix it to remove this workaround so that
-  // DC_Screenshot test can pass stably.
-  test::ScopedPrewarmFeatureList scoped_prewarm_feature_list_;
-};
 
 }  // namespace
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-
-IN_PROC_BROWSER_TEST_F(BrowserViewDataProtectionTest, DC_Screenshot) {
-  data_controls::SetDataControls(browser()->GetProfile()->GetPrefs(), {R"(
-        {
-          "name":"block",
-          "rule_id":"1234",
-          "sources":{"urls":["noscreenshot.com"]},
-          "restrictions":[{"class": "SCREENSHOT", "level": "BLOCK"} ]
-        }
-      )"});
-
-  auto* widget = BrowserView::GetBrowserViewForBrowser(browser())->GetWidget();
-  ASSERT_TRUE(widget);
-
-  NavigateToAndWait(GURL("https://noscreenshot.com"));
-  EXPECT_FALSE(widget->AreScreenshotsAllowed());
-
-  NavigateToAndWait(GURL("https://screenshot.com"));
-  EXPECT_TRUE(widget->AreScreenshotsAllowed());
-}
-
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(BrowserViewChromeOSTest, EnsureViewTreeOrder) {
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
-  auto* const immersive_mode_controller =
-      ImmersiveModeController::From(browser());
-
-  std::vector<views::View*> children_before;
-  for (const auto& child : browser_view->children()) {
-    children_before.push_back(child);
-  }
-
-  EnterTabletMode();
-
-  std::vector<views::View*> children_in_tablet;
-  for (const auto& child : browser_view->children()) {
-    children_in_tablet.push_back(child);
-  }
-
-  // Enter immersive fullscreen.
-  ui_test_utils::ToggleFullscreenModeAndWait(browser());
-  EXPECT_TRUE(immersive_mode_controller->IsEnabled());
-
-  // Exit immersive fullscreen.
-  ui_test_utils::ToggleFullscreenModeAndWait(browser());
-  EXPECT_FALSE(immersive_mode_controller->IsEnabled());
-
-  std::vector<views::View*> children_in_tablet_after_immersive;
-  for (const auto& child : browser_view->children()) {
-    children_in_tablet_after_immersive.push_back(child);
-  }
-
-  // View tree order before and after immersive mode should be the same in
-  // tablet mode.
-  EXPECT_EQ(children_in_tablet, children_in_tablet_after_immersive);
-
-  ExitTabletMode();
-
-  std::vector<views::View*> children_after;
-  for (const auto& child : browser_view->children()) {
-    children_after.push_back(child);
-  }
-
-  // View tree order should be unchanged before and after tablet mode.
-  EXPECT_EQ(children_before, children_after);
-}
-
-IN_PROC_BROWSER_TEST_F(BrowserViewChromeOSTest,
-                       TabStripParentedToTopContainer) {
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
-  EXPECT_EQ(browser_view->tab_strip_view()->parent(), browser_view);
-
-  EnterTabletMode();
-  EXPECT_EQ(browser_view->tab_strip_view()->parent(),
-            static_cast<views::View*>(browser_view->top_container()));
-
-  ExitTabletMode();
-  EXPECT_EQ(browser_view->tab_strip_view()->parent(), browser_view);
-}
-#endif  // BUILDFLAG(CHROME_OS)
 
 namespace {
 

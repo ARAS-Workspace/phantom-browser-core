@@ -128,13 +128,6 @@
 #include "ui/gfx/range/range.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "third_party/blink/public/common/input/web_coalesced_input_event.h"
-#include "third_party/blink/public/common/input/web_gesture_device.h"
-#include "third_party/blink/public/common/input/web_gesture_event.h"
-#include "third_party/blink/public/common/input/web_input_event.h"
-#endif
-
 #if BUILDFLAG(IS_OZONE)
 #include "ui/events/keycodes/keyboard_code_conversion.h"
 #endif
@@ -442,42 +435,7 @@ class RenderViewImplTest : public RenderViewTest {
                    int key_code,
                    MockKeyboard::Modifiers modifiers,
                    std::u16string* output) {
-#if BUILDFLAG(IS_WIN)
-    // Retrieve the Unicode character for the given tuple (keyboard-layout,
-    // key-code, and modifiers).
-    // Exit when a keyboard-layout driver cannot assign a Unicode character to
-    // the tuple to prevent sending an invalid key code to the RenderView
-    // object.
-    CHECK(mock_keyboard_.get());
-    CHECK(output);
-    int length =
-        mock_keyboard_->GetCharacters(layout, key_code, modifiers, output);
-    if (length != 1)
-      return -1;
-
-    // Create IPC messages from Windows messages and send them to our
-    // back-end.
-    // A keyboard event of Windows consists of three Windows messages:
-    // WM_KEYDOWN, WM_CHAR, and WM_KEYUP.
-    // WM_KEYDOWN and WM_KEYUP sends virtual-key codes. On the other hand,
-    // WM_CHAR sends a composed Unicode character.
-    CHROME_MSG msg1 = {NULL, WM_KEYDOWN, static_cast<WPARAM>(key_code), 0};
-    ui::KeyEvent evt1(msg1);
-    input::NativeWebKeyboardEvent keydown_event(evt1);
-    SendNativeKeyEvent(keydown_event);
-
-    CHROME_MSG msg2 = {NULL, WM_CHAR, (*output)[0], 0};
-    ui::KeyEvent evt2(msg2);
-    input::NativeWebKeyboardEvent char_event(evt2);
-    SendNativeKeyEvent(char_event);
-
-    CHROME_MSG msg3 = {NULL, WM_KEYUP, static_cast<WPARAM>(key_code), 0};
-    ui::KeyEvent evt3(msg3);
-    input::NativeWebKeyboardEvent keyup_event(evt3);
-    SendNativeKeyEvent(keyup_event);
-
-    return length;
-#elif BUILDFLAG(IS_OZONE)
+#if BUILDFLAG(IS_OZONE)
     return SendKeyEventOzone(layout, key_code, modifiers, output);
 #else
     NOTIMPLEMENTED();
@@ -730,54 +688,6 @@ TEST_F(RenderViewImplTest, OnNavigationHttpPost) {
       });
   EXPECT_EQ(raw_data_span, flat_data.as_span());
 }
-
-#if BUILDFLAG(IS_ANDROID)
-namespace {
-class UpdateTitleLocalFrameHost : public LocalFrameHostInterceptor {
- public:
-  explicit UpdateTitleLocalFrameHost(
-      blink::AssociatedInterfaceProvider* provider)
-      : LocalFrameHostInterceptor(provider) {}
-
-  MOCK_METHOD(void, UpdateTitle, (const std::optional<std::u16string>&));
-};
-}  // namespace
-
-class RenderViewImplUpdateTitleTest : public RenderViewImplTest {
- public:
-  using MockedTestRenderFrame =
-      MockedLocalFrameHostInterceptorTestRenderFrame<UpdateTitleLocalFrameHost>;
-
-  RenderViewImplUpdateTitleTest()
-      : RenderViewImplTest(&MockedTestRenderFrame::CreateTestRenderFrame) {}
-
-  UpdateTitleLocalFrameHost* title_mock_frame_host() {
-    return static_cast<MockedTestRenderFrame*>(frame())
-        ->mock_local_frame_host();
-  }
-};
-
-TEST_F(RenderViewImplUpdateTitleTest, OnNavigationLoadDataWithBaseURL) {
-  auto common_params = blink::CreateCommonNavigationParams();
-  common_params->url = GURL("data:text/html,");
-  common_params->navigation_type =
-      blink::mojom::NavigationType::DIFFERENT_DOCUMENT;
-  common_params->transition = ui::PAGE_TRANSITION_TYPED;
-  common_params->base_url_for_data_url = GURL("about:blank");
-  auto commit_params = DummyCommitNavigationParams();
-  commit_params->data_url_as_string =
-      "data:text/html,<html><head><title>Data page</title></head></html>";
-
-  auto title = std::make_optional(std::u16string(u"Data page"));
-  EXPECT_CALL(*title_mock_frame_host(), UpdateTitle(title));
-  FrameLoadWaiter waiter(frame());
-  frame()->Navigate(std::move(common_params), std::move(commit_params));
-  waiter.Wait();
-
-  base::RunLoop().RunUntilIdle();
-  testing::Mock::VerifyAndClearExpectations(title_mock_frame_host());
-}
-#endif
 
 TEST_F(RenderViewImplTest, BeginNavigation) {
   WebUITestWebUIControllerFactory factory;
@@ -2122,7 +2032,6 @@ class RenderViewImplContextMenuTest : public RenderViewImplTest {
   }
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(RenderViewImplContextMenuTest, ContextMenu) {
   LoadHTML("<div>Page A</div>");
 
@@ -2145,47 +2054,6 @@ TEST_F(RenderViewImplContextMenuTest, ContextMenu) {
               ShowContextMenu(testing::_, testing::_))
       .Times(1);
 }
-
-#else
-TEST_F(RenderViewImplContextMenuTest, AndroidContextMenuSelectionOrdering) {
-  LoadHTML("<div>Page A</div><div id=result>Not selected</div>");
-
-  ExecuteJavaScriptForTests(
-      "document.onselectionchange = function() { "
-      "document.getElementById('result').innerHTML = 'Selected'}");
-
-  // Create a long press in the center of the iframe. (I'm hoping this will
-  // make this a bit more robust in case of some other formatting or other bug.)
-  WebGestureEvent gesture_event(WebInputEvent::Type::kGestureLongPress,
-                                WebInputEvent::kNoModifiers,
-                                ui::EventTimeForNow());
-  gesture_event.SetPositionInWidget(gfx::PointF(250, 250));
-
-  EXPECT_CALL(*context_menu_frame_host(),
-              ShowContextMenu(testing::_, testing::_))
-      .Times(0);
-
-  SendWebGestureEvent(gesture_event);
-
-  EXPECT_CALL(*context_menu_frame_host(),
-              ShowContextMenu(testing::_, testing::_))
-      .Times(1);
-
-  scoped_refptr<content::MessageLoopRunner> message_loop_runner =
-      new content::MessageLoopRunner;
-  blink::scheduler::GetSingleThreadTaskRunnerForTesting()->PostTask(
-      FROM_HERE, message_loop_runner->QuitClosure());
-
-  message_loop_runner->Run();
-
-  int did_select = -1;
-  std::u16string check_did_select =
-      u"Number(document.getElementById('result').innerHTML == 'Selected')";
-  EXPECT_TRUE(
-      ExecuteJavaScriptAndReturnIntValue(check_did_select, &did_select));
-  EXPECT_EQ(1, did_select);
-}
-#endif
 
 TEST_F(RenderViewImplTest, TestBackForward) {
   LoadHTML("<div id=pagename>Page A</div>");
@@ -2490,14 +2358,8 @@ TEST_F(RenderViewImplTest,
   EXPECT_EQ(0, info.selection_end);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-// Failing on Android M: http://crbug.com/873580
-#define MAYBE_OnDeleteSurroundingTextInCodePoints \
-  DISABLED_OnDeleteSurroundingTextInCodePoints
-#else
 #define MAYBE_OnDeleteSurroundingTextInCodePoints \
   OnDeleteSurroundingTextInCodePoints
-#endif
 TEST_F(RenderViewImplTest, MAYBE_OnDeleteSurroundingTextInCodePoints) {
   // Load an HTML page consisting of an input field.
   LoadHTML(
@@ -2606,13 +2468,7 @@ class RenderViewImplTextInputMessageOrder : public RenderViewImplTest {
   }
 };
 
-// Failing on Windows; see https://crbug.com/1134571.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_MessageOrderInDidChangeSelection \
-  DISABLED_MessageOrderInDidChangeSelection
-#else
 #define MAYBE_MessageOrderInDidChangeSelection MessageOrderInDidChangeSelection
-#endif
 TEST_F(RenderViewImplTextInputMessageOrder,
        MAYBE_MessageOrderInDidChangeSelection) {
   LoadHTML("<textarea id=\"test\"></textarea>");
@@ -3253,7 +3109,6 @@ TEST_F(RenderViewImplScaleFactorTest,
 }
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 // No extensions/autoresize on Android.
 namespace {
 
@@ -3287,8 +3142,6 @@ TEST_F(RenderViewImplTest, ZoomLevelUpdate) {
   // Use EXPECT_FLOAT_EQ here because view()->GetZoomLevel returns a float.
   EXPECT_FLOAT_EQ(zoom_level, web_view_->MainFrameWidget()->GetZoomLevel());
 }
-
-#endif
 
 TEST_F(RenderViewImplTest, OriginTrialDisabled) {
   // HTML Document with no origin trial.
@@ -3432,52 +3285,5 @@ TEST_F(RenderViewImplTest, CollapseSelectionNotChangeFocus) {
                                                  &is_body_again));
   EXPECT_EQ(1, is_body_again);
 }
-
-#if BUILDFLAG(IS_WIN)
-class RenderViewImplContrastGammaSettingsTest : public RenderViewImplTest {
- protected:
-  void SetUp() override {
-    RenderViewImplTest::SetUp();
-    feature_list_.InitAndEnableFeature(
-        features::kUseGammaContrastRegistrySettings);
-  }
-  base::test::ScopedFeatureList feature_list_;
-};
-
-TEST_F(RenderViewImplContrastGammaSettingsTest,
-       ContrastGammaSetRendererPreferences) {
-  LoadHTML(R"HTML(
-      <input id='test' type='text'></input>
-    )HTML");
-
-  // Use non-default values for contrast and gamma.
-  constexpr float test_contrast = 0.95;
-  static_assert(test_contrast != SK_GAMMA_CONTRAST);
-  static_assert(test_contrast >= SkSurfaceProps::kMinContrastInclusive);
-  static_assert(test_contrast <= SkSurfaceProps::kMaxContrastInclusive);
-
-  constexpr float test_gamma = 3.99;
-  static_assert(test_gamma != SK_GAMMA_EXPONENT);
-  static_assert(test_gamma >= SkSurfaceProps::kMinGammaInclusive);
-  static_assert(test_gamma < SkSurfaceProps::kMaxGammaExclusive);
-
-  blink::RendererPreferences renderer_preferences =
-      web_view_->GetRendererPreferences();
-  EXPECT_NE(renderer_preferences.text_contrast, test_contrast);
-  EXPECT_NE(renderer_preferences.text_gamma, test_gamma);
-
-  // Set the non-default values on `RendererPreferences`.
-  renderer_preferences.text_contrast = test_contrast;
-  renderer_preferences.text_gamma = test_gamma;
-  web_view_->SetRendererPreferences(renderer_preferences);
-
-  // `GetSkSurfaceProps` should have the updated contrast and
-  // gamma properties from above.
-  SkSurfaceProps surface_props =
-      skia::LegacyDisplayGlobals::GetSkSurfaceProps();
-  EXPECT_EQ(surface_props.textContrast(), test_contrast);
-  EXPECT_EQ(surface_props.textGamma(), test_gamma);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace content

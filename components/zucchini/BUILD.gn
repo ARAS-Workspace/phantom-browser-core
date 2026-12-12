@@ -9,8 +9,7 @@ import("//testing/test.gni")
 buildflag_header("buildflags") {
   header = "buildflags.h"
 
-  # Disable DEX on Windows Official Builds.
-  _enable_dex = !(is_win && is_official_build)
+  _enable_dex = true
   _enable_elf = true
   _enable_win = true
 
@@ -124,100 +123,22 @@ static_library("zucchini_io") {
     ":zucchini_lib",
     "//base",
   ]
-
-  if (is_win) {
-    sources += [
-      "exception_filter_helper_win.cc",
-      "exception_filter_helper_win.h",
-    ]
-  }
 }
 
-if (is_win && current_toolchain == default_toolchain) {
-  # Redirect the default 'zucchini' target to the one built with the system
-  # allocator.
-  _toolchain =
-      "//build/toolchain/win:win_clang_$target_cpu" + "_with_system_allocator"
-  _label = ":zucchini($_toolchain)"
-  _out_dir = get_label_info(_label, "root_out_dir")
+executable("zucchini") {
+  sources = [
+    "main_utils.cc",
+    "main_utils.h",
+    "zucchini_commands.cc",
+    "zucchini_commands.h",
+    "zucchini_main.cc",
+  ]
 
-  copy("copy_zucchini_exe") {
-    sources = [ "$_out_dir/zucchini.exe" ]
-    outputs = [ "$root_out_dir/zucchini.exe" ]
-    deps = [ _label ]
-  }
-
-  copy("copy_zucchini_root_pdb") {
-    sources = [ "$_out_dir/zucchini.exe.pdb" ]
-    outputs = [ "$root_out_dir/zucchini.exe.pdb" ]
-    deps = [ _label ]
-  }
-
-  group("zucchini") {
-    public_deps = [
-      ":copy_zucchini_exe",
-      ":copy_zucchini_root_pdb",
-    ]
-  }
-}
-
-if (!is_win || current_toolchain != default_toolchain) {
-  executable("zucchini") {
-    sources = [
-      "main_utils.cc",
-      "main_utils.h",
-      "zucchini_commands.cc",
-      "zucchini_commands.h",
-      "zucchini_main.cc",
-    ]
-
-    deps = [
-      ":zucchini_io",
-      ":zucchini_lib",
-      "//base",
-    ]
-
-    if (is_win) {
-      deps += [
-        ":zucchini_exe_version",
-        "//build/win:default_exe_manifest",
-      ]
-    }
-  }
-}
-
-if (is_win) {
-  process_version_rc_template("zucchini_exe_version") {
-    template_file = "zucchini_exe_version.rc.version"
-    output = "$target_gen_dir/zucchini_exe_version.rc"
-  }
-
-  if (current_cpu != "x64") {
-    # For 32-bit, zucchini64 is built using the 64-bit toolchain, then copied
-    # from the 64-bit toolchain outdir to the main outdir.
-    zucchini64_toolchain =
-        "//build/toolchain/win:win_clang_x64_with_system_allocator"
-    zucchini64_label = ":zucchini($zucchini64_toolchain)"
-  } else {
-    zucchini64_label =
-        ":zucchini(//build/toolchain/win:win_clang_x64_with_system_allocator)"
-  }
-
-  zucchini64_out_dir = get_label_info(zucchini64_label, "root_out_dir")
-
-  copy("copy_zucchini_pdb") {
-    visibility = [ ":zucchini64" ]
-    sources = [ "$zucchini64_out_dir/zucchini.exe.pdb" ]
-    outputs = [ "$root_out_dir/zucchini64.exe.pdb" ]
-    deps = [ zucchini64_label ]
-  }
-
-  copy("zucchini64") {
-    sources = [ "$zucchini64_out_dir/zucchini.exe" ]
-    outputs = [ "$root_out_dir/zucchini64.exe" ]
-    deps = [ zucchini64_label ]
-    deps += [ ":copy_zucchini_pdb" ]
-  }
+  deps = [
+    ":zucchini_io",
+    ":zucchini_lib",
+    "//base",
+  ]
 }
 
 test("zucchini_unittests") {
@@ -271,10 +192,6 @@ test("zucchini_unittests") {
     "//base/test:test_support",
     "//testing/gtest",
   ]
-
-  if (is_win) {
-    sources += [ "exception_filter_helper_win_unittest.cc" ]
-  }
 }
 
 test("zucchini_integration_test") {
@@ -301,8 +218,7 @@ group("zucchini_fuzzers") {
   ]
 
   # Ensure protoc is available.
-  # Disabled on Windows due to crbug/844826.
-  if (current_toolchain == host_toolchain && !is_win) {
+  if (current_toolchain == host_toolchain) {
     deps += [
       "//components/zucchini/fuzzers:zucchini_apply_fuzzer",
       "//components/zucchini/fuzzers:zucchini_imposed_ensemble_matcher_fuzzer",

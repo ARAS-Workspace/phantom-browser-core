@@ -55,11 +55,8 @@ class MockAudioInputDeviceManagerListener : public MediaStreamProviderListener {
                     const base::UnguessableToken&));
 };
 
-// TODO(henrika): there are special restrictions for Android since
-// AudioInputDeviceManager::Open() must be called on the audio thread.
-// This test suite must be modified to run on Android.
 // Flaky on Linux. See http://crbug.com/867397.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_AudioInputDeviceManagerTest DISABLED_AudioInputDeviceManagerTest
 #else
 #define MAYBE_AudioInputDeviceManagerTest AudioInputDeviceManagerTest

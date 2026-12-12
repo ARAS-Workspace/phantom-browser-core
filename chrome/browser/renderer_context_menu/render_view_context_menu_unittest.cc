@@ -28,28 +28,18 @@
 #include "chrome/browser/extensions/menu_manager.h"
 #include "chrome/browser/extensions/menu_manager_factory.h"
 #include "chrome/browser/extensions/test_extension_environment.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service.h"
 #include "chrome/browser/navigation_predictor/navigation_predictor_keyed_service_factory.h"
-#include "chrome/browser/password_manager/chrome_password_manager_client.h"
-#include "chrome/browser/password_manager/chrome_webauthn_credentials_delegate.h"
-#include "chrome/browser/password_manager/chrome_webauthn_credentials_delegate_factory.h"
-#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
 #include "chrome/browser/predictors/loading_predictor.h"
 #include "chrome/browser/predictors/loading_predictor_factory.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
-#include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
-#include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
-#include "chrome/browser/ui/passwords/ui_utils.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
-#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
@@ -61,38 +51,20 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/autofill/content/browser/test_autofill_client_injector.h"
-#include "components/autofill/content/browser/test_autofill_driver_injector.h"
-#include "components/autofill/content/browser/test_autofill_manager_injector.h"
 #include "components/autofill/content/browser/test_content_autofill_client.h"
-#include "components/autofill/content/browser/test_content_autofill_driver.h"
-#include "components/autofill/core/browser/foundations/autofill_manager_test_api.h"
-#include "components/autofill/core/browser/foundations/test_autofill_driver.h"
-#include "components/autofill/core/browser/foundations/test_browser_autofill_manager.h"
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
-#include "components/autofill/core/browser/test_utils/autofill_test_utils.h"
 #include "components/autofill/core/common/autofill_features.h"
-#include "components/contextual_tasks/public/features.h"
 #include "components/custom_handlers/protocol_handler_registry.h"
-#include "components/lens/buildflags.h"
-#include "components/lens/lens_features.h"
-#include "components/password_manager/core/browser/features/password_features.h"
-#include "components/password_manager/core/browser/password_manager_test_utils.h"
-#include "components/password_manager/core/browser/password_store/mock_password_store_interface.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/proxy_config/proxy_config_pref_names.h"
 #include "components/search_engines/search_engines_pref_names.h"
 #include "components/search_engines/template_url_service.h"
-#include "components/send_tab_to_self/features.h"
-#include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
-#include "components/send_tab_to_self/target_device_info.h"
 #include "components/sync/test/test_sync_service.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/translate/core/browser/language_state.h"
-#include "components/translate/core/browser/translate_manager.h"
 #include "components/user_education/common/user_education_features.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/preconnect_manager.h"
@@ -116,25 +88,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/context_menu_data/context_menu_data.h"
 #include "third_party/blink/public/common/context_menu_data/edit_flags.h"
-#include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_policy_constants.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_rules_manager.h"
-#include "chrome/browser/chromeos/policy/dlp/dlp_rules_manager_impl.h"
-#include "chrome/browser/chromeos/policy/dlp/test/dlp_rules_manager_test_utils.h"
-#include "chrome/test/base/testing_browser_process.h"
-#include "chrome/test/base/testing_profile_manager.h"
-#include "components/account_id/account_id.h"
-#include "components/user_manager/fake_user_manager.h"
-#include "components/user_manager/scoped_user_manager.h"
-#endif
 
 using extensions::Extension;
 using extensions::MenuItem;
@@ -222,14 +180,6 @@ class TestNavigationDelegate : public content::WebContentsDelegate {
  private:
   std::optional<content::OpenURLParams> last_navigation_params_;
 };
-
-#if BUILDFLAG(IS_CHROMEOS)
-class MockDlpRulesManager : public policy::DlpRulesManagerImpl {
- public:
-  explicit MockDlpRulesManager(PrefService* local_state, Profile* profile)
-      : DlpRulesManagerImpl(local_state, profile) {}
-};
-#endif
 
 }  // namespace
 
@@ -370,11 +320,6 @@ class RenderViewContextMenuPrefsTest
     DownloadCoreServiceFactory::GetForBrowserContext(profile())
         ->SetDownloadManagerDelegateForTesting(
             std::make_unique<ChromeDownloadManagerDelegate>(profile()));
-    ProfilePasswordStoreFactory::GetInstance()->SetTestingFactory(
-        GetBrowserContext(),
-        base::BindRepeating(&password_manager::BuildPasswordStoreInterface<
-                            content::BrowserContext,
-                            password_manager::MockPasswordStoreInterface>));
     SyncServiceFactory::GetInstance()->SetTestingFactory(
         GetBrowserContext(),
         base::BindRepeating([](content::BrowserContext* context)
@@ -407,7 +352,6 @@ class RenderViewContextMenuPrefsTest
   }
 
   void TearDown() override {
-    lens_controller_.reset();
     browser_.reset();
     template_url_service_ = nullptr;
     registry_.reset();
@@ -470,31 +414,6 @@ class RenderViewContextMenuPrefsTest
           .WillByDefault(testing::ReturnRef(features_));
       ON_CALL(testing::Const(*mock_browser), GetFeatures())
           .WillByDefault(testing::ReturnRef(features_));
-
-      lens_controller_.emplace(mock_browser.get());
-      browser_ = std::move(mock_browser);
-    }
-    return browser_.get();
-  }
-
-  BrowserWindowInterface* GetPwaBrowser() {
-    if (!browser_) {
-      auto mock_browser =
-          std::make_unique<testing::NiceMock<MockBrowserWindowInterface>>();
-      ON_CALL(*mock_browser, GetProfile())
-          .WillByDefault(testing::Return(profile()));
-      ON_CALL(testing::Const(*mock_browser), GetProfile())
-          .WillByDefault(testing::Return(profile()));
-      ON_CALL(testing::Const(*mock_browser), GetUnownedUserDataHost())
-          .WillByDefault(testing::ReturnRef(unowned_user_data_host_));
-      ON_CALL(testing::Const(*mock_browser), GetType())
-          .WillByDefault(testing::Return(BrowserWindowInterface::TYPE_APP));
-      ON_CALL(*mock_browser, GetFeatures())
-          .WillByDefault(testing::ReturnRef(features_));
-      ON_CALL(testing::Const(*mock_browser), GetFeatures())
-          .WillByDefault(testing::ReturnRef(features_));
-
-      lens_controller_.emplace(mock_browser.get());
       browser_ = std::move(mock_browser);
     }
     return browser_.get();
@@ -519,7 +438,6 @@ class RenderViewContextMenuPrefsTest
   std::unique_ptr<BrowserWindowInterface> browser_;
   ui::UnownedUserDataHost unowned_user_data_host_;
   BrowserWindowFeatures features_;
-  std::optional<lens::LensOverlayEntryPointController> lens_controller_;
   MockSidePanelUI side_panel_ui_{unowned_user_data_host_};
   GURL last_preresolved_url_;
   base::OnceClosure preresolved_finished_closure_;
@@ -583,242 +501,13 @@ TEST_F(RenderViewContextMenuPrefsTest,
 }
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 
-#if BUILDFLAG(IS_CHROMEOS)
-class RenderViewContextMenuDlpPrefsTest
-    : public RenderViewContextMenuPrefsTest {
- public:
-  RenderViewContextMenuDlpPrefsTest() = default;
-
-  RenderViewContextMenuDlpPrefsTest(const RenderViewContextMenuDlpPrefsTest&) =
-      delete;
-  RenderViewContextMenuDlpPrefsTest& operator=(
-      const RenderViewContextMenuDlpPrefsTest&) = delete;
-
-  void SetDlpClipboardRestriction() {
-    policy::dlp_test_util::DlpRule rule("Rule #1", "Block", "testid1");
-    rule.AddSrcUrl(PAGE_URL)
-        .AddDstUrl(RESTRICTED_URL)
-        .AddRestriction(data_controls::kRestrictionClipboard,
-                        data_controls::kLevelBlock);
-
-    base::ListValue rules;
-    rules.Append(rule.Create());
-    TestingBrowserProcess::GetGlobal()->local_state()->SetList(
-        policy::policy_prefs::kDlpRulesList, std::move(rules));
-  }
-
-  static constexpr char PAGE_URL[] = "http://www.foo.com/";
-  static constexpr char RESTRICTED_URL[] = "http://www.bar.com/";
-  static constexpr char NOT_RESTRICTED_URL[] = "http://www.site.com/";
-};
-
-// Verifies that OpenLinkInNewTab field is enabled/disabled based on DLP rules.
-TEST_F(RenderViewContextMenuDlpPrefsTest,
-       DisableOpenLinkInNewTabWhenClipboardIsBlocked) {
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.page_url = GURL(PAGE_URL);
-  params.link_url = GURL(RESTRICTED_URL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(nullptr);
-
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKNEWTAB));
-
-  TestingProfile profile;
-  MockDlpRulesManager mock_dlp_rules_manager(
-      TestingBrowserProcess::GetGlobal()->local_state(), &profile);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKNEWTAB));
-
-  SetDlpClipboardRestriction();
-  EXPECT_FALSE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKNEWTAB));
-
-  params.link_url = GURL(NOT_RESTRICTED_URL);
-  menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKNEWTAB));
-}
-
-// Verifies that OpenLinkInNewWindow field is enabled/disabled based on DLP
-// rules.
-TEST_F(RenderViewContextMenuDlpPrefsTest,
-       DisableOpenLinkInNewWindowWhenClipboardIsBlocked) {
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.page_url = GURL(PAGE_URL);
-  params.link_url = GURL(RESTRICTED_URL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(nullptr);
-
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW));
-
-  TestingProfile profile;
-  MockDlpRulesManager mock_dlp_rules_manager(
-      TestingBrowserProcess::GetGlobal()->local_state(), &profile);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW));
-
-  SetDlpClipboardRestriction();
-  EXPECT_FALSE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW));
-
-  params.link_url = GURL(NOT_RESTRICTED_URL);
-  menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW));
-}
-
-// Verifies that OpenLinkInProfileTab field is enabled/disabled based on DLP
-// rules.
-TEST_F(RenderViewContextMenuDlpPrefsTest,
-       DisableOpenLinkInProfileTabWhenClipboardIsBlocked) {
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.page_url = GURL(PAGE_URL);
-  params.link_url = GURL(RESTRICTED_URL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(nullptr);
-
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKINPROFILE));
-
-  TestingProfile profile;
-  MockDlpRulesManager mock_dlp_rules_manager(
-      TestingBrowserProcess::GetGlobal()->local_state(), &profile);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKINPROFILE));
-
-  SetDlpClipboardRestriction();
-  EXPECT_FALSE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKINPROFILE));
-
-  params.link_url = GURL(NOT_RESTRICTED_URL);
-  menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKINPROFILE));
-}
-
-// Verifies that OpenLinkInWebApp field is enabled/disabled based on DLP rules.
-TEST_F(RenderViewContextMenuDlpPrefsTest,
-       DisableOpenLinkInWebAppWhenClipboardIsBlocked) {
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.page_url = GURL(PAGE_URL);
-  params.link_url = GURL(RESTRICTED_URL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(nullptr);
-
-  EXPECT_TRUE(
-      menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP));
-
-  TestingProfile profile;
-  MockDlpRulesManager mock_dlp_rules_manager(
-      TestingBrowserProcess::GetGlobal()->local_state(), &profile);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(
-      menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP));
-
-  SetDlpClipboardRestriction();
-  EXPECT_FALSE(
-      menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP));
-
-  params.link_url = GURL(NOT_RESTRICTED_URL);
-  menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(
-      menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP));
-}
-
-// Verifies that GoToURL field is enabled/disabled based on DLP rules.
-TEST_F(RenderViewContextMenuDlpPrefsTest,
-       DisableGoToURLWhenClipboardIsBlocked) {
-  content::ContextMenuParams params = CreateParams(MenuItem::SELECTION);
-  params.page_url = GURL(PAGE_URL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(nullptr);
-  menu->set_selection_navigation_url(GURL(RESTRICTED_URL));
-
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_GOTOURL));
-
-  TestingProfile profile;
-  MockDlpRulesManager mock_dlp_rules_manager(
-      TestingBrowserProcess::GetGlobal()->local_state(), &profile);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_GOTOURL));
-
-  SetDlpClipboardRestriction();
-  EXPECT_FALSE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_GOTOURL));
-
-  menu->set_selection_navigation_url(GURL(NOT_RESTRICTED_URL));
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_GOTOURL));
-}
-
-// Verifies that SearchWebFor field is enabled/disabled based on DLP rules.
-TEST_F(RenderViewContextMenuDlpPrefsTest,
-       DisableSearchWebForWhenClipboardIsBlocked) {
-  content::ContextMenuParams params = CreateParams(MenuItem::SELECTION);
-  params.page_url = GURL(PAGE_URL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(nullptr);
-  menu->set_selection_navigation_url(GURL(RESTRICTED_URL));
-
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
-
-  TestingProfile profile;
-  MockDlpRulesManager mock_dlp_rules_manager(
-      TestingBrowserProcess::GetGlobal()->local_state(), &profile);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
-
-  SetDlpClipboardRestriction();
-  EXPECT_FALSE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
-
-  menu->set_selection_navigation_url(GURL(NOT_RESTRICTED_URL));
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
-}
-
-// Verifies that SearchWebForNewTab field is enabled/disabled based on DLP
-// rules.
-TEST_F(RenderViewContextMenuDlpPrefsTest,
-       DisableSearchWebForNewTabWhenClipboardIsBlocked) {
-  content::ContextMenuParams params = CreateParams(MenuItem::SELECTION);
-  params.page_url = GURL(PAGE_URL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_dlp_rules_manager(nullptr);
-  menu->set_selection_navigation_url(GURL(RESTRICTED_URL));
-
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB));
-
-  TestingProfile profile;
-  MockDlpRulesManager mock_dlp_rules_manager(
-      TestingBrowserProcess::GetGlobal()->local_state(), &profile);
-  menu->set_dlp_rules_manager(&mock_dlp_rules_manager);
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB));
-
-  SetDlpClipboardRestriction();
-  EXPECT_FALSE(
-      menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB));
-
-  menu->set_selection_navigation_url(GURL(NOT_RESTRICTED_URL));
-  EXPECT_TRUE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB));
-}
-#endif
-
 // Verifies Incognito Mode is not enabled for links disallowed in Incognito.
 TEST_F(RenderViewContextMenuPrefsTest,
        DisableOpenInIncognitoWindowForDisallowedUrls) {
   std::unique_ptr<TestRenderViewContextMenu> menu(
       CreateContextMenuOnChromeLink());
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // We hide the item for links to WebUI.
-#else
   ASSERT_TRUE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD));
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   EXPECT_FALSE(
       menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD));
@@ -882,22 +571,17 @@ TEST_F(RenderViewContextMenuPrefsTest,
       menu->GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_PICTUREINPICTURE);
   ASSERT_TRUE(pip_item.has_value());
 
-  auto route_media_item = menu->GetMenuModelAndItemIndex(IDC_ROUTE_MEDIA);
   auto loop_item = menu->GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_LOOP);
   ASSERT_TRUE(loop_item.has_value());
 
   // PiP should be somewhere BEFORE Loop and Controls when enabled.
   EXPECT_LT(pip_item->second, loop_item->second);
 
-  ASSERT_TRUE(route_media_item.has_value());
-  EXPECT_EQ(pip_item->second + 1, route_media_item->second);
-  // Ensure they have icons.
+  // Ensure it has an icon.
   EXPECT_FALSE(pip_item->first->GetIconAt(pip_item->second).IsEmpty());
-  EXPECT_FALSE(
-      route_media_item->first->GetIconAt(route_media_item->second).IsEmpty());
-  // Ensure there is a separator after them.
+  // Ensure there is a separator after it.
   EXPECT_EQ(ui::MenuModel::TYPE_SEPARATOR,
-            pip_item->first->GetTypeAt(route_media_item->second + 1));
+            pip_item->first->GetTypeAt(pip_item->second + 1));
 
   // Check that the Video Frame submenu exists.
   auto video_frame_menu =
@@ -1061,139 +745,6 @@ TEST_F(RenderViewContextMenuPrefsTest,
   EXPECT_FALSE(menu->IsCommandIdEnabled(IDC_CONTENT_CONTEXT_SAVELINKAS));
 }
 
-// Verify that item "Search web for" on password Manager - passwords is not
-// present
-TEST_F(RenderViewContextMenuPrefsTest,
-       SearchWebForOptionOnPasswordsManagerSubPageIsDisabled) {
-  content::ContextMenuParams params =
-      CreateParams(MenuItem::SELECTION | MenuItem::EDITABLE);
-  params.page_url = GURL(GetGooglePasswordManagerSubPageURLStr());
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_selection_navigation_url(GURL("https://www.foo.com/"));
-  menu->Init();
-
-  EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
-  EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB));
-}
-
-// Verify that item "Search web for" on password check is not present
-TEST_F(RenderViewContextMenuPrefsTest,
-       SearchWebForOptionOnPasswordManagerCheckIsDisabled) {
-  content::ContextMenuParams params =
-      CreateParams(MenuItem::SELECTION | MenuItem::EDITABLE);
-  params.page_url = GURL(chrome::kChromeUIPasswordManagerCheckupURL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_selection_navigation_url(GURL("https://www.foo.com/"));
-  menu->Init();
-
-  EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
-  EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB));
-}
-
-// Verify that item "Search web for" on password settings is not present
-TEST_F(RenderViewContextMenuPrefsTest,
-       SearchWebForOptionOnPasswordManagerSettingsIsDisabled) {
-  content::ContextMenuParams params =
-      CreateParams(MenuItem::SELECTION | MenuItem::EDITABLE);
-  params.page_url = GURL(chrome::kChromeUIPasswordManagerSettingsURL);
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->set_selection_navigation_url(GURL("https://www.foo.com/"));
-  menu->Init();
-
-  EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
-  EXPECT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORNEWTAB));
-}
-
-class RenderViewContextMenuUsePasskeyFromAnotherDeviceTest
-    : public RenderViewContextMenuPrefsTest {
- public:
-  void SetUp() override { RenderViewContextMenuPrefsTest::SetUp(); }
-
-  const GURL get_url() { return GURL("https://foo.com"); }
-
-  RenderViewContextMenuUsePasskeyFromAnotherDeviceTest() = default;
-
-  autofill::FormData CreateFormWithSingleField(bool is_webauthn = false) {
-    autofill::FormFieldData field = autofill::test::CreateTestFormField(
-        /*label=*/"label", /*name=*/"name",
-        /*value=*/"", autofill::FormControlType::kInputText,
-        /*autocomplete=*/is_webauthn ? "webauthn" : "");
-    field.set_host_frame(autofill_driver()->GetFrameToken());
-
-    autofill::FormData form;
-    form.set_renderer_id(autofill::test::MakeFormRendererId());
-    form.set_url(get_url());
-    form.set_fields({field});
-    return form;
-  }
-
-  std::unique_ptr<TestRenderViewContextMenu> CreateFormAndDisplayMenu(
-      bool is_webauthn_form) {
-    auto form = CreateFormWithSingleField(is_webauthn_form);
-    NotifyFormManagerAndWait(form);
-
-    content::ContextMenuParams params = CreateParams(MenuItem::EDITABLE);
-    params.form_renderer_id = blink::DOMNodeIdType(form.renderer_id().value());
-    params.field_renderer_id =
-        blink::DOMNodeIdType(form.fields()[0].renderer_id().value());
-
-    auto menu = std::make_unique<TestRenderViewContextMenu>(
-        *web_contents()->GetPrimaryMainFrame(), params);
-    menu->Init();
-    return menu;
-  }
-
-  void NotifyFormManagerAndWait(autofill::FormData form) {
-    autofill::TestAutofillManagerWaiter waiter(
-        autofill_manager(), {autofill::AutofillManagerEvent::kFormsSeen});
-    autofill_manager().OnFormsSeen(
-        {form}, {}, autofill::AutofillManagerTestApi::pass_key());
-    ASSERT_TRUE(waiter.Wait());
-  }
-
- protected:
-  autofill::TestContentAutofillDriver* autofill_driver() {
-    return af_driver_injector_[main_rfh()];
-  }
-
-  autofill::AutofillManager& autofill_manager() {
-    return autofill_driver()->GetAutofillManager();
-  }
-
-  ChromeWebAuthnCredentialsDelegate* webauthn_delegate() {
-    return ChromeWebAuthnCredentialsDelegateFactory::GetFactory(
-               content::WebContents::FromRenderFrameHost(main_rfh()))
-        ->GetDelegateForFrame(main_rfh());
-  }
-
- private:
-  autofill::test::AutofillUnitTestEnvironment test_environment_;
-  autofill::TestAutofillClientInjector<autofill::TestContentAutofillClient>
-      af_client_injector;
-  autofill::TestAutofillDriverInjector<autofill::TestContentAutofillDriver>
-      af_driver_injector_;
-  autofill::TestAutofillManagerInjector<autofill::TestBrowserAutofillManager>
-      af_manager_injector_;
-};
-
-// Verify that "Use passkey from another device" is not displayed on
-// non-WebAuthn fields.
-TEST_F(RenderViewContextMenuUsePasskeyFromAnotherDeviceTest,
-       UsePasskeyFromAnotherDeviceNotInContextMenuWhenNonWebauthnField) {
-  NavigateAndCommit(get_url());
-  webauthn_delegate()->OnCredentialsReceived(
-      {}, ChromeWebAuthnCredentialsDelegate::SecurityKeyOrHybridFlowAvailable(
-              true));
-
-  auto menu = CreateFormAndDisplayMenu(/*is_webauthn_form=*/false);
-
-  EXPECT_FALSE(
-      menu->IsItemPresent(IDC_CONTENT_CONTEXT_USE_PASSKEY_FROM_ANOTHER_DEVICE));
-}
-
 class RenderViewContextMenuHideSuggestionsTest
     : public RenderViewContextMenuPrefsTest {
  public:
@@ -1228,825 +779,6 @@ TEST_F(RenderViewContextMenuHideSuggestionsTest, HideSuggestions) {
             autofill::SuggestionHidingReason::kContextMenuOpened);
 }
 
-// Verify that the Lens Image Search menu item is disabled on non-image content
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchNonImage) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE));
-}
-
-// Verify that the Lens Image Search menu item is disabled when there is the
-// Browser is NULL (b/266624865).
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchNoBrowser) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(nullptr);
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE));
-}
-
-// Verify that the Lens Image Search menu item is enabled on image content
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchEnabled) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE));
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE));
-}
-
-// Verify that the Lens Image Search menu item has an icon in fallback case
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchFallbackHasIcon) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone,
-                             lens::features::kShowContextualTasksMenuIcon},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE));
-  std::optional<size_t> index = menu.menu_model().GetIndexOfCommandId(
-      IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
-  ASSERT_TRUE(index.has_value());
-  EXPECT_FALSE(menu.menu_model().GetIconAt(index.value()).IsEmpty());
-}
-
-// Verify that the Lens Video Search menu item has an icon in fallback case
-TEST_F(RenderViewContextMenuPrefsTest, LensVideoSearchFallbackHasIcon) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {lens::features::kLensStandalone, media::kContextMenuSearchForVideoFrame,
-       lens::features::kShowContextualTasksMenuIcon},
-      {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::VIDEO);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORVIDEOFRAME));
-  std::optional<size_t> index = menu.menu_model().GetIndexOfCommandId(
-      IDC_CONTENT_CONTEXT_SEARCHLENSFORVIDEOFRAME);
-  ASSERT_TRUE(index.has_value());
-  EXPECT_FALSE(menu.menu_model().GetIconAt(index.value()).IsEmpty());
-}
-
-#if BUILDFLAG(IS_MAC)
-// Verify that the Lens Image Search menu item has NO icon when flag is disabled
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensImageSearchFallbackNoIconWhenFlagDisabled) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay,
-                             lens::features::kShowContextualTasksMenuIcon});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE));
-  std::optional<size_t> index = menu.menu_model().GetIndexOfCommandId(
-      IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
-  ASSERT_TRUE(index.has_value());
-  EXPECT_TRUE(menu.menu_model().GetIconAt(index.value()).IsEmpty());
-}
-#endif  // BUILDFLAG(IS_MAC)
-
-// Verify that the Lens Image Search menu item has an icon in overlay case
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchOverlayHasIcon) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {lens::features::kLensStandalone, lens::features::kLensOverlay,
-       lens::features::kShowContextualTasksMenuIcon},
-      {});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  // Item ID might be different for overlay, let's check both
-  bool present = menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE) ||
-                 menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_OVERLAY);
-  EXPECT_TRUE(present);
-
-  std::optional<size_t> index = menu.menu_model().GetIndexOfCommandId(
-      IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
-  if (!index.has_value()) {
-    index =
-        menu.menu_model().GetIndexOfCommandId(IDC_CONTENT_CONTEXT_LENS_OVERLAY);
-  }
-  ASSERT_TRUE(index.has_value());
-  EXPECT_FALSE(menu.menu_model().GetIconAt(index.value()).IsEmpty());
-}
-
-#if BUILDFLAG(IS_MAC)
-// Verify that the Lens Image Search menu item has NO icon in overlay case when
-// flag is disabled
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensImageSearchOverlayNoIconWhenFlagDisabled) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures(
-      {lens::features::kLensStandalone, lens::features::kLensOverlay},
-      {lens::features::kShowContextualTasksMenuIcon});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  bool present = menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE) ||
-                 menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_OVERLAY);
-  EXPECT_TRUE(present);
-
-  std::optional<size_t> index = menu.menu_model().GetIndexOfCommandId(
-      IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
-  if (!index.has_value()) {
-    index =
-        menu.menu_model().GetIndexOfCommandId(IDC_CONTENT_CONTEXT_LENS_OVERLAY);
-  }
-  ASSERT_TRUE(index.has_value());
-  EXPECT_TRUE(menu.menu_model().GetIconAt(index.value()).IsEmpty());
-}
-#endif  // BUILDFLAG(IS_MAC)
-
-// Verify that the Lens Image Search menu item is enabled for Progressive Web
-// Apps
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchForProgressiveWebApp) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetPwaBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE));
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE));
-}
-
-TEST_F(RenderViewContextMenuPrefsTest,
-       GlicShareImageHiddenForProgressiveWebApp) {
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(features::kGlicShareImage);
-
-  glic::GlicEnabling::SetBypassEnablementChecksForTesting(true);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetPwaBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_GLICSHAREIMAGE));
-
-  glic::GlicEnabling::SetBypassEnablementChecksForTesting(false);
-}
-
-class MockPageContextEligibilityHelper
-    : public tabs::PageContextEligibilityHelper {
- public:
-  explicit MockPageContextEligibilityHelper(tabs::TabInterface& tab)
-      : PageContextEligibilityHelper(tab) {}
-  ~MockPageContextEligibilityHelper() override = default;
-
-  MOCK_METHOD(optimization_guide::PageContextEligibilityStatus,
-              IsPageContextEligible,
-              (),
-              (const, override));
-};
-
-TEST_F(RenderViewContextMenuPrefsTest, GlicShareImageEligibility) {
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(features::kGlicShareImage);
-  glic::GlicEnabling::SetBypassEnablementChecksForTesting(true);
-
-  // Create a MockTabInterface and link it to our web contents
-  tabs::MockTabInterface mock_tab;
-  ui::UnownedUserDataHost unowned_user_data_host;
-  ON_CALL(mock_tab, GetUnownedUserDataHost())
-      .WillByDefault(testing::ReturnRef(unowned_user_data_host));
-  ON_CALL(mock_tab, GetContents())
-      .WillByDefault(testing::Return(web_contents()));
-  ON_CALL(mock_tab, GetProfile()).WillByDefault(testing::Return(profile()));
-  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
-                                                       &mock_tab);
-
-  auto mock_helper =
-      std::make_unique<testing::NiceMock<MockPageContextEligibilityHelper>>(
-          mock_tab);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-
-  {
-    // Case 1: Helper returns unknown (e.g. inactive or initialization failure)
-    // -> hidden.
-    EXPECT_CALL(*mock_helper, IsPageContextEligible())
-        .WillRepeatedly(testing::Return(
-            optimization_guide::PageContextEligibilityStatus::kUnknown));
-    TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                   params);
-    menu.SetBrowser(GetBrowser());
-    menu.Init();
-    EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_GLICSHAREIMAGE));
-  }
-
-  {
-    // Case 2: Helper returns ineligible -> hidden.
-    EXPECT_CALL(*mock_helper, IsPageContextEligible())
-        .WillRepeatedly(testing::Return(
-            optimization_guide::PageContextEligibilityStatus::kNotEligible));
-    TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                   params);
-    menu.SetBrowser(GetBrowser());
-    menu.Init();
-    EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_GLICSHAREIMAGE));
-  }
-
-  {
-    // Case 3: Helper returns eligible -> visible.
-    EXPECT_CALL(*mock_helper, IsPageContextEligible())
-        .WillRepeatedly(testing::Return(
-            optimization_guide::PageContextEligibilityStatus::kEligible));
-    TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                   params);
-    menu.SetBrowser(GetBrowser());
-    menu.Init();
-    EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_GLICSHAREIMAGE));
-  }
-
-  glic::GlicEnabling::SetBypassEnablementChecksForTesting(false);
-}
-
-// Verify that the Lens Image Search menu item is enabled for third-party
-// default search engines that support image search.
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchEnabledFor3pDse) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.bing.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE));
-}
-
-// Verify that the Lens Image Search menu item is disabled for third-part
-// default search engines that do not support image search.
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchDisabledFor3pDse) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.yahoo.com",
-                                       /*supports_image_search=*/false);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE));
-}
-
-#if BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
-// Verify that the Lens Region Search menu item is displayed when the feature
-// is enabled.
-TEST_F(RenderViewContextMenuPrefsTest, LensRegionSearch) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-}
-
-TEST_F(RenderViewContextMenuPrefsTest, LensRegionSearchPdfEnabled) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::RenderFrameHost* render_frame_host =
-      web_contents()->GetPrimaryMainFrame();
-  OverrideLastCommittedOrigin(
-      render_frame_host,
-      url::Origin::Create(
-          GURL("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai")));
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*render_frame_host, params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-}
-
-// Verify that the Lens Region Search menu item is disabled when the user's
-// enterprise policy for Lens Region Search is disabled.
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensRegionSearchEnterprisePoicyDisabled) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  // Set enterprise policy to false.
-  profile()->GetPrefs()->SetBoolean(prefs::kLensRegionSearchEnabled, false);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-}
-
-// Verify that the Lens Region Search menu item is disabled when the user
-// clicks on an image.
-TEST_F(RenderViewContextMenuPrefsTest, LensRegionSearchDisabledOnImage) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  AppendImageItems(&menu);
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_WEB_REGION_SEARCH));
-}
-
-// Verify that the Lens Region Search menu item is disabled when there is no
-// browser.
-TEST_F(RenderViewContextMenuPrefsTest, LensRegionSearchPdfDisabledNoBrowser) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::RenderFrameHost* render_frame_host =
-      web_contents()->GetPrimaryMainFrame();
-  OverrideLastCommittedOrigin(
-      render_frame_host,
-      url::Origin::Create(
-          GURL("chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai")));
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*render_frame_host, params);
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_WEB_REGION_SEARCH));
-}
-
-// Verify that the web region search menu item is enabled for a non-Google
-// search engine that supports visual search.
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensRegionSearchNonGoogleDefaultSearchEngineSupportsImageSearch) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.search.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_WEB_REGION_SEARCH));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-}
-
-// Verify that region search menu items are disabled for a search engine that
-// does not support visual search.
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensRegionSearchDefaultSearchEngineDoesNotSupportImageSearch) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.search.com",
-                                       /*supports_image_search=*/false);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_WEB_REGION_SEARCH));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-}
-
-// Verify that the Lens Region Search menu item is disabled for any page with a
-// Chrome UI Scheme.
-TEST_F(RenderViewContextMenuPrefsTest, LensRegionSearchChromeUIScheme) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  params.page_url = GURL(chrome::kChromeUISettingsURL);
-  params.frame_url = params.page_url;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-}
-
-// Test that the context menu item for translate is shown, and has an icon on
-// relevant platforms.
-TEST_F(RenderViewContextMenuPrefsTest, TranslateContextMenuHasIcon) {
-  NavigateAndCommit(GURL("https://www.example.com"));
-
-  ChromeTranslateClient::CreateForWebContents(web_contents());
-  ChromeTranslateClient* chrome_translate_client =
-      ChromeTranslateClient::FromWebContents(web_contents());
-  ASSERT_TRUE(chrome_translate_client);
-  translate::TranslateManager* translate_manager =
-      chrome_translate_client->GetTranslateManager();
-  translate_manager->GetLanguageState()->LanguageDetermined("fr", true);
-
-  content::ContextMenuParams params = CreateParams(0);
-  params.edit_flags = blink::ContextMenuDataEditFlags::kCanTranslate;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_TRANSLATE));
-  std::optional<std::pair<ui::MenuModel*, size_t>> model_and_index =
-      menu.GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_TRANSLATE);
-  ASSERT_TRUE(model_and_index);
-  ui::MenuModel* model = model_and_index->first;
-  size_t index = model_and_index->second;
-// Context menu items typically do not have icons on Mac.
-#if BUILDFLAG(IS_MAC)
-  EXPECT_TRUE(model->GetIconAt(index).IsEmpty());
-#else
-  EXPECT_FALSE(model->GetIconAt(index).IsEmpty());
-#endif
-}
-
-// Verify that the adding the Lens image search option to the menu
-// issues a preconnection request to lens.google.com.
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensImageSearchIssuesGoogleLensPreconnect) {
-  BeginPreresolveListening();
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  std::optional<std::pair<ui::MenuModel*, size_t>> model_and_index =
-      menu.GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
-  ASSERT_TRUE(model_and_index);
-
-  base::RunLoop run_loop;
-  preresolved_finished_closure() = run_loop.QuitClosure();
-  run_loop.Run();
-  ASSERT_EQ(last_preresolved_url().spec(), "https://lens.google.com/");
-}
-
-// Verify that the adding the Lens region search option to the menu
-// issues a preconnection request to lens.google.com.
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensRegionSearchIssuesGoogleLensPreconnect) {
-  BeginPreresolveListening();
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  std::optional<std::pair<ui::MenuModel*, size_t>> model_and_index =
-      menu.GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH);
-  ASSERT_TRUE(model_and_index);
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-
-  base::RunLoop run_loop;
-  preresolved_finished_closure() = run_loop.QuitClosure();
-  run_loop.Run();
-  ASSERT_EQ(last_preresolved_url().spec(), "https://lens.google.com/");
-}
-
-TEST_F(RenderViewContextMenuPrefsTest, LensImageSearchIssuesProcessPrewarming) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-
-  unsigned int initial_num_processes =
-      mock_rph_factory().GetProcesses()->size();
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  std::optional<std::pair<ui::MenuModel*, size_t>> model_and_index =
-      menu.GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
-  ASSERT_TRUE(model_and_index);
-
-  ASSERT_EQ(initial_num_processes + 1,
-            mock_rph_factory().GetProcesses()->size());
-}
-
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensRegionSearchIssuesProcessPrewarming) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-
-  unsigned int initial_num_processes =
-      mock_rph_factory().GetProcesses()->size();
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  std::optional<std::pair<ui::MenuModel*, size_t>> model_and_index =
-      menu.GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH);
-  ASSERT_TRUE(model_and_index);
-
-  ASSERT_EQ(initial_num_processes + 1,
-            mock_rph_factory().GetProcesses()->size());
-}
-
-TEST_F(RenderViewContextMenuPrefsTest,
-       WithoutLensOrCompanionDoesNotIssueProcessPrewarming) {
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-
-  unsigned int initial_num_processes =
-      mock_rph_factory().GetProcesses()->size();
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  ASSERT_EQ(initial_num_processes, mock_rph_factory().GetProcesses()->size());
-}
-
-TEST_F(RenderViewContextMenuPrefsTest,
-       LensPrewarmingFlagDisablesProcessPrewarming) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeaturesAndParameters(
-      {{lens::features::kLensStandalone,
-        {{"lens-issue-process-prewarming", "false"}}}},
-      {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::IMAGE);
-  params.has_image_contents = true;
-
-  unsigned int initial_num_processes =
-      mock_rph_factory().GetProcesses()->size();
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  std::optional<std::pair<ui::MenuModel*, size_t>> model_and_index =
-      menu.GetMenuModelAndItemIndex(IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE);
-  ASSERT_TRUE(model_and_index);
-
-  ASSERT_EQ(initial_num_processes, mock_rph_factory().GetProcesses()->size());
-}
-
-BASE_FEATURE(kTestUnregisteredFeature,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-TEST_F(RenderViewContextMenuPrefsTest, GetIsNewFeatureAtValue) {
-  // Set the profile creation time to be 100 days ago, to ensure that the
-  // feature is considered new.
-  UserEducationServiceFactory::GetForBrowserContext(profile())
-      ->user_education_storage_service()
-      .set_profile_creation_time_for_testing(base::Time::Now() -
-                                             base::Days(100));
-
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({user_education::features::kNewBadgeTestFeature,
-                             kTestUnregisteredFeature},
-                            {});
-
-  auto* new_badge_registry =
-      UserEducationServiceFactory::GetForBrowserContext(profile())
-          ->new_badge_registry();
-  if (!new_badge_registry->IsFeatureRegistered(
-          user_education::features::kNewBadgeTestFeature)) {
-    new_badge_registry->RegisterFeature(
-        {user_education::features::kNewBadgeTestFeature,
-         user_education::Metadata()});
-  }
-
-  // Initialize the New Badge controller, so that the new badge data for this
-  // profile is set.
-  auto* const controller =
-      UserEducationServiceFactory::GetForBrowserContext(profile())
-          ->new_badge_controller();
-  controller->InitData();
-
-  // Create a context menu with a registered feature.
-  content::ContextMenuParams params;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-
-  // A registered feature should be considered new.
-  ASSERT_TRUE(menu.GetIsNewFeatureAtValue(
-      user_education::features::kNewBadgeTestFeature.name));
-
-  // An unregistered feature should not be considered new.
-  ASSERT_FALSE(menu.GetIsNewFeatureAtValue(kTestUnregisteredFeature.name));
-
-  const char* const kUnregisteredFeatureName = "UnregisteredFeature";
-  // An unknown feature name should not be considered new.
-  ASSERT_FALSE(menu.GetIsNewFeatureAtValue(kUnregisteredFeatureName));
-}
-
-TEST_F(RenderViewContextMenuPrefsTest, GetIsNewFeatureAtValue_GuestProfile) {
-  profile_metrics::SetBrowserProfileType(
-      profile(), profile_metrics::BrowserProfileType::kGuest);
-
-  // The profile should be a guest profile.
-  ASSERT_TRUE(profile()->IsGuestSession());
-
-  content::ContextMenuParams params;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-
-  // If it is not a regular profile, we don't have user education tracking and
-  // the feature should not be considered new.
-  ASSERT_FALSE(menu.GetIsNewFeatureAtValue(
-      user_education::features::kNewBadgeTestFeature.name));
-}
-
-TEST_F(RenderViewContextMenuPrefsTest,
-       GetIsNewFeatureAtValue_IncognitoProfile) {
-  profile_metrics::SetBrowserProfileType(
-      profile(), profile_metrics::BrowserProfileType::kIncognito);
-
-  // The profile should be an incognito profile.
-  ASSERT_TRUE(profile()->IsIncognitoProfile());
-
-  content::ContextMenuParams params;
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-
-  // If it is not a regular profile, we don't have user education tracking and
-  // the feature should not be considered new.
-  ASSERT_FALSE(menu.GetIsNewFeatureAtValue(
-      user_education::features::kNewBadgeTestFeature.name));
-}
-
-// Verify that the Lens Region Search menu item is enabled for Progressive Web
-// Apps. Region Search on PWAs is currently broken and therefore disabled on
-// Mac. b/250074889
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_LensRegionSearchProgressiveWebApp \
-  DISABLED_LensRegionSearchProgressiveWebApp
-#else
-#define MAYBE_LensRegionSearchProgressiveWebApp \
-  LensRegionSearchProgressiveWebApp
-#endif
-TEST_F(RenderViewContextMenuPrefsTest,
-       MAYBE_LensRegionSearchProgressiveWebApp) {
-  base::test::ScopedFeatureList features;
-  features.InitWithFeatures({lens::features::kLensStandalone},
-                            {lens::features::kLensOverlay});
-  SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                       /*supports_image_search=*/true);
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetPwaBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH));
-}
-
-#endif  // BUILDFLAG(ENABLE_LENS_DESKTOP_GOOGLE_BRANDED_FEATURES)
-
-#if !BUILDFLAG(IS_CHROMEOS)
-TEST_F(RenderViewContextMenuPrefsTest,
-       TextSelectionShowsPartialTranslateWhenMenuSimplificationDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kMenuSimplification);
-  translate::TranslateManager::SetIgnoreMissingKeyForTesting(true);
-  base::ScopedClosureRunner reset_ignore_missing_key(base::BindOnce(
-      &translate::TranslateManager::SetIgnoreMissingKeyForTesting, false));
-
-  NavigateAndCommit(GURL("https://www.example.com"));
-  SetUserSelectedDefaultSearchProvider("https://www.google.com", true);
-  ChromeTranslateClient::CreateForWebContents(web_contents());
-  ChromeTranslateClient* chrome_translate_client =
-      ChromeTranslateClient::FromWebContents(web_contents());
-  ASSERT_TRUE(chrome_translate_client);
-  chrome_translate_client->GetTranslateManager()
-      ->GetLanguageState()
-      ->LanguageDetermined("fr", true);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::SELECTION);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_PARTIAL_TRANSLATE));
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 #if BUILDFLAG(ENABLE_PRINTING)
 TEST_F(RenderViewContextMenuPrefsTest, PrintSelectionLabel) {
   base::test::ScopedFeatureList feature_list;
@@ -2058,9 +790,6 @@ TEST_F(RenderViewContextMenuPrefsTest, PrintSelectionLabel) {
 
   content::ContextMenuParams params = CreateParams(MenuItem::SELECTION);
   params.selection_text = u"hello world";
-
-  // Setup TranslateClient to avoid crash in AppendTranslateItem.
-  ChromeTranslateClient::CreateForWebContents(web_contents());
 
   // Ensure printing is enabled.
   profile()->GetPrefs()->SetBoolean(prefs::kPrintingEnabled, true);
@@ -2096,8 +825,6 @@ TEST_F(RenderViewContextMenuPrefsTest, CopySelectionLabel) {
       profile(),
       base::BindRepeating(&AutocompleteClassifierFactory::BuildInstanceFor));
 
-  ChromeTranslateClient::CreateForWebContents(web_contents());
-
   TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
                                  params);
   menu.SetBrowser(GetBrowser());
@@ -2118,43 +845,6 @@ TEST_F(RenderViewContextMenuPrefsTest, CopySelectionLabel) {
       u"012345678901234567890123" + std::u16string(1, 0x2026);
 
   EXPECT_NE(label.find(expected_selection), std::u16string::npos);
-}
-TEST_F(RenderViewContextMenuPrefsTest,
-       ReadingModeSidePanelContextMenuAllowlist) {
-  // Simulate a context menu request with page level options.
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  params.page_url = GURL(chrome::kChromeUIUntrustedReadAnythingSidePanelURL);
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.Init();
-
-  // Verify that unwanted page-level actions are suppressed.
-  EXPECT_FALSE(menu.IsItemPresent(IDC_BACK));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_RELOAD));
-  EXPECT_FALSE(menu.IsItemPresent(IDC_SAVE_PAGE));
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_INSPECTELEMENT));
-}
-
-TEST_F(RenderViewContextMenuPrefsTest,
-       ReadingModeSidePanelKeepsApprovedLinkItems) {
-  // Simulate context-clicking an interactive link cleanly.
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.page_url = GURL(chrome::kChromeUIUntrustedReadAnythingSidePanelURL);
-  params.unfiltered_link_url = params.link_url;
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  custom_handlers::ProtocolHandlerRegistry registry(profile()->GetPrefs(),
-                                                    nullptr);
-  menu.set_protocol_handler_registry(&registry);
-  menu.Init();
-
-  // Verify standard link context actions and inspection logic remain.
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_OPENLINKNEWTAB));
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW));
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_COPYLINKLOCATION));
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_INSPECTELEMENT));
 }
 
 // Test FormatUrlForClipboard behavior
@@ -2216,162 +906,6 @@ TEST_P(FormatUrlForClipboardTest, FormatUrlForClipboard) {
   DCHECK_EQ(base::UTF8ToUTF16(param.output), result);
 }
 
-class RenderViewContextMenuReadAnythingTest
-    : public RenderViewContextMenuPrefsTest,
-      public ::testing::WithParamInterface<std::tuple<std::string>> {
- public:
-  RenderViewContextMenuReadAnythingTest() {
-    const auto& params = GetParam();
-    const std::string& group = std::get<0>(params);
-
-    std::vector<base::test::FeatureRefAndParams> enabled_features;
-
-    enabled_features.push_back(
-        {features::kReadAnythingMenuShuffleExperiment,
-         {{"read_anything_menu_shuffle_group_name", group}}});
-
-    feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// TODO(crbug.com/516289866): Disabled on ChromeOS due to flakiness.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_AppendPageItems DISABLED_AppendPageItems
-#else
-#define MAYBE_AppendPageItems AppendPageItems
-#endif
-TEST_P(RenderViewContextMenuReadAnythingTest, MAYBE_AppendPageItems) {
-  const auto& params = GetParam();
-  const std::string& group = std::get<0>(params);
-
-  content::ContextMenuParams menu_params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 menu_params);
-
-  ASSERT_TRUE(GetBrowser());
-  const bool enable_region_search =
-      lens::LensOverlayEntryPointController::From(GetBrowser())->IsEnabled();
-  if (enable_region_search) {
-    SetUserSelectedDefaultSearchProvider("https://www.google.com",
-                                         /*supports_image_search=*/true);
-  } else {
-    SetUserSelectedDefaultSearchProvider("https://www.example.com",
-                                         /*supports_image_search=*/false);
-  }
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  const ui::MenuModel& model = menu.menu_model();
-
-  std::optional<size_t> read_anything_index;
-  std::optional<size_t> region_search_index;
-
-  for (size_t i = 0; i < model.GetItemCount(); ++i) {
-    int command_id = model.GetCommandIdAt(i);
-
-    if (command_id == IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE) {
-      read_anything_index = i;
-    } else if (command_id == IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH) {
-      region_search_index = i;
-    }
-  }
-
-  ASSERT_TRUE(read_anything_index.has_value());
-  if (enable_region_search) {
-    ASSERT_TRUE(region_search_index.has_value());
-  } else {
-    ASSERT_FALSE(region_search_index.has_value());
-  }
-
-  if (group == "MenuShuffleDefault") {
-    if (enable_region_search) {
-      // Read anything is after region search, without a separator in between.
-      EXPECT_LT(region_search_index.value(), read_anything_index.value());
-      EXPECT_EQ(model.GetCommandIdAt(read_anything_index.value() - 1),
-                IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH);
-    } else {
-      // No separator before read anything if region search is not present.
-      EXPECT_NE(model.GetTypeAt(read_anything_index.value() - 1),
-                ui::MenuModel::TYPE_SEPARATOR);
-      EXPECT_NE(model.GetItemCount() - 1, read_anything_index.value());
-    }
-  } else if (group == "MenuShuffleSeparation") {
-    // Separator is right before read anything.
-    EXPECT_EQ(model.GetTypeAt(read_anything_index.value() - 1),
-              ui::MenuModel::TYPE_SEPARATOR);
-    if (enable_region_search) {
-      // And region search is right before that separator.
-      EXPECT_EQ(model.GetCommandIdAt(read_anything_index.value() - 2),
-                IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH);
-    }
-    EXPECT_NE(model.GetItemCount() - 1, read_anything_index.value());
-  } else if (group == "MenuShufflePlaceAtBottom") {
-    // Read anything is after translate.
-    EXPECT_EQ(model.GetItemCount() - 1, read_anything_index.value());
-  }
-}
-
-TEST_P(RenderViewContextMenuReadAnythingTest, GlicNotPresentInReadingMode) {
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(features::kGlicContextMenu);
-
-  glic::GlicEnabling::SetBypassEnablementChecksForTesting(true);
-
-  // Simulate a context menu request with page level options.
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  params.page_url = GURL(chrome::kChromeUIUntrustedReadAnythingSidePanelURL);
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_GLIC));
-
-  glic::GlicEnabling::SetBypassEnablementChecksForTesting(false);
-}
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         RenderViewContextMenuReadAnythingTest,
-                         testing::Values("MenuShuffleDefault",
-                                         "MenuShuffleSeparation",
-                                         "MenuShufflePlaceAtBottom"));
-
-class RenderViewContextMenuListenToThisPageTest
-    : public RenderViewContextMenuPrefsTest {
- public:
-  RenderViewContextMenuListenToThisPageTest() = default;
-};
-
-TEST_F(RenderViewContextMenuListenToThisPageTest, MenuItemPresentWhenEnabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kReadAnythingImprovedUi);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LISTEN_TO_THIS_PAGE));
-}
-
-TEST_F(RenderViewContextMenuListenToThisPageTest, MenuItemAbsentWhenDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(features::kReadAnythingImprovedUi);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_LISTEN_TO_THIS_PAGE));
-}
-
 class ReentrantTestRenderViewContextMenu : public TestRenderViewContextMenu {
  public:
   using TestRenderViewContextMenu::TestRenderViewContextMenu;
@@ -2422,21 +956,6 @@ class RenderViewContextMenuMenuSimplificationTest
     feature_list_.InitAndEnableFeature(features::kMenuSimplification);
   }
 
-  base::ScopedClosureRunner SetUpTranslateClient() {
-    translate::TranslateManager::SetIgnoreMissingKeyForTesting(true);
-    NavigateAndCommit(GURL("https://www.example.com"));
-    SetUserSelectedDefaultSearchProvider("https://www.google.com", true);
-    ChromeTranslateClient::CreateForWebContents(web_contents());
-    ChromeTranslateClient* chrome_translate_client =
-        ChromeTranslateClient::FromWebContents(web_contents());
-    DCHECK(chrome_translate_client);
-    chrome_translate_client->GetTranslateManager()
-        ->GetLanguageState()
-        ->LanguageDetermined("fr", true);
-    return base::ScopedClosureRunner(base::BindOnce(
-        &translate::TranslateManager::SetIgnoreMissingKeyForTesting, false));
-  }
-
   int CountOccurrences(const TestRenderViewContextMenu& menu, int command_id) {
     int count = 0;
     const ui::SimpleMenuModel& model = menu.menu_model();
@@ -2457,7 +976,6 @@ TEST_F(RenderViewContextMenuMenuSimplificationTest, CopySelectionTruncated) {
   params.selection_text = u"Long text exceeding twenty five characters";
   TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
                                  params);
-  ChromeTranslateClient::CreateForWebContents(web_contents());
   menu.Init();
 
   size_t index =
@@ -2471,7 +989,6 @@ TEST_F(RenderViewContextMenuMenuSimplificationTest, PasswordFieldRestricted) {
   params.form_control_type = blink::mojom::FormControlType::kInputPassword;
   TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
                                  params);
-  ChromeTranslateClient::CreateForWebContents(web_contents());
   menu.Init();
 
   EXPECT_FALSE(menu.IsItemPresent(IDC_PRINT));
@@ -2492,35 +1009,11 @@ TEST_F(RenderViewContextMenuMenuSimplificationTest,
   TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
                                  params);
   menu.SetBrowser(GetBrowser());
-  ChromeTranslateClient::CreateForWebContents(web_contents());
   menu.Init();
 
   EXPECT_FALSE(menu.IsItemPresent(IDC_PRINT));
 }
 #endif  // BUILDFLAG(ENABLE_PRINTING)
-
-TEST_F(RenderViewContextMenuMenuSimplificationTest,
-       PasswordFieldWithSelectionGlicRestricted) {
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(features::kGlicContextMenu);
-
-  glic::GlicEnabling::SetBypassEnablementChecksForTesting(true);
-
-  content::ContextMenuParams params =
-      CreateParams(MenuItem::SELECTION | MenuItem::EDITABLE);
-  params.form_control_type = blink::mojom::FormControlType::kInputPassword;
-  params.selection_text = u"secretpassword";
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  ChromeTranslateClient::CreateForWebContents(web_contents());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_GLIC));
-
-  glic::GlicEnabling::SetBypassEnablementChecksForTesting(false);
-}
 
 TEST_F(RenderViewContextMenuMenuSimplificationTest, EmailFieldSearchHidden) {
   content::ContextMenuParams params;
@@ -2528,7 +1021,6 @@ TEST_F(RenderViewContextMenuMenuSimplificationTest, EmailFieldSearchHidden) {
   params.selection_text = u"user@test.com";
   TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
                                  params);
-  ChromeTranslateClient::CreateForWebContents(web_contents());
   menu.Init();
 
   EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
@@ -2542,57 +1034,11 @@ TEST_F(RenderViewContextMenuMenuSimplificationTest, PureSelectionLayout) {
   TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
                                  params);
   menu.SetBrowser(GetBrowser());
-  ChromeTranslateClient::CreateForWebContents(web_contents());
   menu.Init();
 
   EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_COPY));
   EXPECT_TRUE(menu.IsItemPresent(IDC_PRINT));
   EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
-  EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE));
-}
-
-TEST_F(RenderViewContextMenuMenuSimplificationTest, PageMenuSeparators) {
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  ChromeTranslateClient::CreateForWebContents(web_contents());
-  menu.Init();
-
-  const ui::MenuModel& model = menu.menu_model();
-
-  std::optional<size_t> print_index;
-  for (size_t i = 0; i < model.GetItemCount(); ++i) {
-    if (model.GetCommandIdAt(i) == IDC_PRINT) {
-      print_index = i;
-      break;
-    }
-  }
-
-  ASSERT_TRUE(print_index.has_value());
-
-  std::optional<size_t> next_item_index;
-  for (size_t i = print_index.value() + 1; i < model.GetItemCount(); ++i) {
-    int command_id = model.GetCommandIdAt(i);
-    if (command_id == IDC_CONTENT_CONTEXT_LENS_REGION_SEARCH ||
-        command_id == IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE) {
-      next_item_index = i;
-      break;
-    }
-  }
-
-  ASSERT_TRUE(next_item_index.has_value());
-
-  bool found_separator = false;
-  for (size_t i = print_index.value() + 1; i < next_item_index.value(); ++i) {
-    if (model.GetTypeAt(i) == ui::MenuModel::TYPE_SEPARATOR) {
-      found_separator = true;
-      break;
-    }
-  }
-
-  EXPECT_TRUE(found_separator);
 }
 
 TEST_F(RenderViewContextMenuMenuSimplificationTest, LinkAndSelectionLayout) {
@@ -2604,282 +1050,9 @@ TEST_F(RenderViewContextMenuMenuSimplificationTest, LinkAndSelectionLayout) {
   TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
                                  params);
   menu.SetBrowser(GetBrowser());
-  ChromeTranslateClient::CreateForWebContents(web_contents());
   menu.Init();
 
   EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_COPY));
   EXPECT_TRUE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_SEARCHWEBFOR));
   EXPECT_FALSE(menu.IsItemPresent(IDC_CONTENT_CONTEXT_OPEN_IN_READING_MODE));
-}
-
-TEST_F(RenderViewContextMenuMenuSimplificationTest,
-       TranslateSelectionOnlyOnce_NonEditable) {
-  auto reset_ignore_missing_key = SetUpTranslateClient();
-
-  content::ContextMenuParams params;
-  params.selection_text = u"hello world";
-  params.is_editable = false;
-
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->SetBrowser(GetBrowser());
-  menu->Init();
-
-  // Verify that the partial translate item is present.
-  EXPECT_TRUE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_PARTIAL_TRANSLATE));
-
-  // Verify that it is present exactly once.
-  EXPECT_EQ(1, CountOccurrences(*menu, IDC_CONTENT_CONTEXT_PARTIAL_TRANSLATE));
-}
-
-TEST_F(RenderViewContextMenuMenuSimplificationTest,
-       TranslateSelectionOnlyOnce_Editable) {
-  auto reset_ignore_missing_key = SetUpTranslateClient();
-
-  content::ContextMenuParams params;
-  params.selection_text = u"hello world";
-  params.is_editable = true;
-
-  auto menu = std::make_unique<TestRenderViewContextMenu>(
-      *web_contents()->GetPrimaryMainFrame(), params);
-  menu->SetBrowser(GetBrowser());
-  menu->Init();
-
-  // Verify that the partial translate item is present.
-  EXPECT_TRUE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_PARTIAL_TRANSLATE));
-
-  // Verify that it is present exactly once.
-  EXPECT_EQ(1, CountOccurrences(*menu, IDC_CONTENT_CONTEXT_PARTIAL_TRANSLATE));
-}
-
-using send_tab_to_self::EntryPointDisplayReason;
-using send_tab_to_self::StubSendTabToSelfSyncService;
-
-struct SendTabToSelfPageMenuTestParam {
-  bool feature_enabled;
-  std::optional<EntryPointDisplayReason> display_reason;
-  bool expected_present;
-  std::optional<ui::MenuModel::ItemType> expected_type = std::nullopt;
-};
-
-class RenderViewContextMenuSendTabToSelfPageTest
-    : public RenderViewContextMenuMenuSimplificationTest,
-      public testing::WithParamInterface<SendTabToSelfPageMenuTestParam> {
- public:
-  void SetUp() override {
-    RenderViewContextMenuMenuSimplificationTest::SetUp();
-    SendTabToSelfSyncServiceFactory::GetInstance()->SetTestingFactoryAndUse(
-        profile(),
-        base::BindRepeating(
-            &RenderViewContextMenuSendTabToSelfPageTest::BuildStubSyncService));
-    NavigateAndCommit(GURL("https://www.example.com"));
-  }
-
-  static std::unique_ptr<KeyedService> BuildStubSyncService(
-      content::BrowserContext* context) {
-    return std::make_unique<StubSendTabToSelfSyncService>();
-  }
-};
-
-// Tests Send Tab to Self page menu item presence and type across varied feature
-// flag states and target device availability reasons.
-TEST_P(RenderViewContextMenuSendTabToSelfPageTest, CheckPageMenuState) {
-  const SendTabToSelfPageMenuTestParam& param = GetParam();
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatureState(
-      send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2,
-      param.feature_enabled);
-
-  auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
-      SendTabToSelfSyncServiceFactory::GetForProfile(profile()));
-  sync_service->SetEntryPointDisplayReason(param.display_reason);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::PAGE);
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.Init();
-
-  EXPECT_EQ(param.expected_present, menu.IsItemPresent(IDC_SEND_TAB_TO_SELF));
-  if (param.expected_present) {
-    ASSERT_TRUE(param.expected_type.has_value());
-    std::optional<size_t> index =
-        menu.menu_model().GetIndexOfCommandId(IDC_SEND_TAB_TO_SELF);
-    ASSERT_TRUE(index.has_value());
-    EXPECT_EQ(param.expected_type.value(),
-              menu.menu_model().GetTypeAt(index.value()));
-  }
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    RenderViewContextMenuSendTabToSelfPageTest,
-    testing::Values(
-        SendTabToSelfPageMenuTestParam{/*feature_enabled=*/true,
-                                       /*display_reason=*/std::nullopt,
-                                       /*expected_present=*/false},
-        SendTabToSelfPageMenuTestParam{
-            /*feature_enabled=*/true,
-            /*display_reason=*/EntryPointDisplayReason::kInformNoTargetDevice,
-            /*expected_present=*/true,
-            /*expected_type=*/ui::MenuModel::TYPE_COMMAND},
-        SendTabToSelfPageMenuTestParam{
-            /*feature_enabled=*/true,
-            /*display_reason=*/EntryPointDisplayReason::kOfferFeature,
-            /*expected_present=*/true,
-            /*expected_type=*/ui::MenuModel::TYPE_SUBMENU},
-        SendTabToSelfPageMenuTestParam{
-            /*feature_enabled=*/false,
-            /*display_reason=*/EntryPointDisplayReason::kOfferFeature,
-            /*expected_present=*/true,
-            /*expected_type=*/ui::MenuModel::TYPE_COMMAND}));
-
-class RenderViewContextMenuSendTabToSelfLinkTest
-    : public RenderViewContextMenuMenuSimplificationTest {
- public:
-  void SetUp() override {
-    RenderViewContextMenuMenuSimplificationTest::SetUp();
-    SendTabToSelfSyncServiceFactory::GetInstance()->SetTestingFactoryAndUse(
-        profile(),
-        base::BindRepeating(
-            &RenderViewContextMenuSendTabToSelfLinkTest::BuildStubSyncService));
-    NavigateAndCommit(GURL("https://www.example.com"));
-  }
-
-  static std::unique_ptr<KeyedService> BuildStubSyncService(
-      content::BrowserContext* context) {
-    return std::make_unique<StubSendTabToSelfSyncService>();
-  }
-};
-
-// Tests that right-clicking a hyperlink offers the Send Tab to Self item as a
-// submenu when enhanced desktop UI v2 is enabled.
-TEST_F(RenderViewContextMenuSendTabToSelfLinkTest, SubmenuPresentForLink) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2);
-
-  auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
-      SendTabToSelfSyncServiceFactory::GetForProfile(profile()));
-  sync_service->SetEntryPointDisplayReason(
-      EntryPointDisplayReason::kOfferFeature);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.unfiltered_link_url = params.link_url =
-      GURL("https://example.com/link");
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.set_protocol_handler_registry(protocol_handler_registry());
-  menu.Init();
-
-  ASSERT_TRUE(menu.IsItemPresent(IDC_SEND_TAB_TO_SELF));
-  std::optional<size_t> index =
-      menu.menu_model().GetIndexOfCommandId(IDC_SEND_TAB_TO_SELF);
-  ASSERT_TRUE(index.has_value());
-  EXPECT_EQ(ui::MenuModel::TYPE_SUBMENU,
-            menu.menu_model().GetTypeAt(index.value()));
-}
-
-// Tests that when right-clicking a hyperlink, the Send Tab to Self item is
-// embedded in the same menu group as Save Link As and Copy Link Address (no
-// separators between them).
-TEST_F(RenderViewContextMenuSendTabToSelfLinkTest,
-       InGroupWithSaveLinkAsAndCopyLinkAddress) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2);
-
-  auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
-      SendTabToSelfSyncServiceFactory::GetForProfile(profile()));
-  sync_service->SetEntryPointDisplayReason(
-      EntryPointDisplayReason::kOfferFeature);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.unfiltered_link_url = params.link_url =
-      GURL("https://example.com/link");
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.set_protocol_handler_registry(protocol_handler_registry());
-  menu.Init();
-
-  std::optional<size_t> save_index =
-      menu.menu_model().GetIndexOfCommandId(IDC_CONTENT_CONTEXT_SAVELINKAS);
-  std::optional<size_t> copy_index = menu.menu_model().GetIndexOfCommandId(
-      IDC_CONTENT_CONTEXT_COPYLINKLOCATION);
-  std::optional<size_t> stts_index =
-      menu.menu_model().GetIndexOfCommandId(IDC_SEND_TAB_TO_SELF);
-
-  ASSERT_TRUE(save_index.has_value());
-  ASSERT_TRUE(copy_index.has_value());
-  ASSERT_TRUE(stts_index.has_value());
-  EXPECT_LT(stts_index.value(), save_index.value());
-  EXPECT_LT(save_index.value(), copy_index.value());
-  for (size_t i = stts_index.value(); i <= copy_index.value(); ++i) {
-    EXPECT_NE(ui::MenuModel::TYPE_SEPARATOR, menu.menu_model().GetTypeAt(i));
-  }
-}
-
-// Tests that when right-clicking a hyperlink with no target devices available
-// (`kInformNoTargetDevice`), the Send Tab to Self item is appended as a regular
-// command item rather than as a submenu.
-TEST_F(RenderViewContextMenuSendTabToSelfLinkTest,
-       NoSubmenuWhenNoDevicesForLink) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(
-      send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2);
-
-  auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
-      SendTabToSelfSyncServiceFactory::GetForProfile(profile()));
-  sync_service->SetEntryPointDisplayReason(
-      EntryPointDisplayReason::kInformNoTargetDevice);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.unfiltered_link_url = params.link_url =
-      GURL("https://example.com/link");
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.set_protocol_handler_registry(protocol_handler_registry());
-  menu.Init();
-
-  ASSERT_TRUE(menu.IsItemPresent(IDC_SEND_TAB_TO_SELF));
-  std::optional<size_t> index =
-      menu.menu_model().GetIndexOfCommandId(IDC_SEND_TAB_TO_SELF);
-  ASSERT_TRUE(index.has_value());
-  EXPECT_EQ(ui::MenuModel::TYPE_COMMAND,
-            menu.menu_model().GetTypeAt(index.value()));
-}
-
-// Tests that right-clicking a hyperlink does NOT append the Send Tab to Self
-// item at all when enhanced desktop UI v2 is disabled (even if v1 is enabled).
-TEST_F(RenderViewContextMenuSendTabToSelfLinkTest,
-       ItemNotPresentForLinkWhenV2Disabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{send_tab_to_self::kSendTabToSelfEnhancedDesktopUI},
-      /*disabled_features=*/{
-          send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2});
-
-  auto* sync_service = static_cast<StubSendTabToSelfSyncService*>(
-      SendTabToSelfSyncServiceFactory::GetForProfile(profile()));
-  sync_service->SetEntryPointDisplayReason(
-      EntryPointDisplayReason::kOfferFeature);
-
-  content::ContextMenuParams params = CreateParams(MenuItem::LINK);
-  params.unfiltered_link_url = params.link_url =
-      GURL("https://example.com/link");
-
-  TestRenderViewContextMenu menu(*web_contents()->GetPrimaryMainFrame(),
-                                 params);
-  menu.SetBrowser(GetBrowser());
-  menu.set_protocol_handler_registry(protocol_handler_registry());
-  menu.Init();
-
-  EXPECT_FALSE(menu.IsItemPresent(IDC_SEND_TAB_TO_SELF));
 }

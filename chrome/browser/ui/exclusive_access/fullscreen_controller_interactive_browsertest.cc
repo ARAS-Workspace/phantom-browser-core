@@ -28,11 +28,7 @@
 #include "chrome/browser/ui/exclusive_access/exclusive_access_test.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
 #include "chrome/browser/ui/web_modal/browser_window_modal_dialog_delegate.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/interactive_test_utils.h"
@@ -40,7 +36,6 @@
 #include "components/blocked_content/popup_blocker_tab_helper.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/metrics/content/subprocess_metrics_provider.h"
-#include "components/permissions/fake_usb_chooser_controller.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/permissions/test/permission_request_observer.h"
@@ -85,6 +80,28 @@ using content::WebContents;
 namespace {
 
 const base::FilePath::CharType* kSimpleFile = FILE_PATH_LITERAL("simple.html");
+
+// Appends an iframe with the given id, src and allow attribute to
+// `parent_frame` and waits for it to load.
+void CreateIframe(content::RenderFrameHost* parent_frame,
+                  const std::string& iframe_id,
+                  const GURL& url,
+                  const std::string& permissions_policy) {
+  EXPECT_EQ(true, content::EvalJs(
+                      parent_frame,
+                      content::JsReplace(R"(
+            new Promise(resolve => {
+              let f = document.createElement('iframe');
+              f.id = $1;
+              f.src = $2;
+              f.allow = $3;
+              f.addEventListener('load', () => resolve(true));
+              document.body.appendChild(f);
+            });
+        )",
+                                         iframe_id, url, permissions_policy),
+                      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+}
 
 }  // namespace
 
@@ -501,7 +518,7 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerInteractiveTest,
 
 // Tests pointer lock then fullscreen.
 // TODO(crbug.com/40835508): Re-enable this test
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_PointerLockThenFullscreen DISABLED_PointerLockThenFullscreen
 #else
 #define MAYBE_PointerLockThenFullscreen PointerLockThenFullscreen
@@ -603,12 +620,7 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerInteractiveTest,
   ASSERT_FALSE(IsExclusiveAccessBubbleDisplayed());
 }
 
-// TODO: crbug.com/371511161 - Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_SecondPointerLockShowsBubble DISABLED_SecondPointerLockShowsBubble
-#else
 #define MAYBE_SecondPointerLockShowsBubble SecondPointerLockShowsBubble
-#endif
 IN_PROC_BROWSER_TEST_F(FullscreenControllerInteractiveTest,
                        MAYBE_SecondPointerLockShowsBubble) {
   SetWebContentsGrantedSilentPointerLockPermission();
@@ -693,8 +705,7 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerInteractiveTest,
   ASSERT_FALSE(IsPointerLocked());
 }
 
-#if BUILDFLAG(IS_LINUX) && defined(USE_AURA) || \
-    BUILDFLAG(IS_WIN) && defined(NDEBUG)
+#if BUILDFLAG(IS_LINUX) && defined(USE_AURA)
 // TODO(erg): linux_aura bringup: http://crbug.com/40295645
 // Test is flaky on Windows: https://crbug.com/40717280
 #define MAYBE_TestTabDoesntExitPointerLockOnSubFrameNavigation \
@@ -860,45 +871,6 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerInteractiveTest,
   ASSERT_TRUE(fullscreen_controller->IsTabFullscreen());
 }
 
-// Tests that showing a chooser bubble exits tab fullscreen.
-// TODO(http://crbug.com/493319451): Re-enable when the flakiness is fixed.
-IN_PROC_BROWSER_TEST_F(FullscreenControllerInteractiveTest,
-                       DISABLED_ChooserBubbleExitsTabFullscreen) {
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GURL("about:blank")));
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  FullscreenController* fullscreen_controller = browser()
-                                                    ->GetFeatures()
-                                                    .exclusive_access_manager()
-                                                    ->fullscreen_controller();
-
-  // Enter tab fullscreen.
-  ToggleTabFullscreen(true);
-  ui_test_utils::FullscreenWaiter(browser(), {.tab_fullscreen = true}).Wait();
-  EXPECT_TRUE(fullscreen_controller->IsTabFullscreen());
-
-  // Trigger a chooser bubble, which should exit fullscreen.
-  base::OnceClosure close_chooser = chrome::ShowDeviceChooserDialog(
-      web_contents->GetPrimaryMainFrame(),
-      std::make_unique<FakeUsbChooserController>(/*device_count=*/1));
-
-  ui_test_utils::FullscreenWaiter(browser(), {.tab_fullscreen = false}).Wait();
-  EXPECT_FALSE(fullscreen_controller->IsTabFullscreen());
-
-  // While bubble is showing, tab fullscreen cannot be entered.
-  EXPECT_FALSE(content::ExecJs(web_contents,
-                               "document.documentElement.requestFullscreen()"));
-  EXPECT_FALSE(fullscreen_controller->IsTabFullscreen());
-
-  // Close the chooser bubble.
-  std::move(close_chooser).Run();
-
-  // Now we should be able to enter tab fullscreen again.
-  EXPECT_TRUE(content::ExecJs(web_contents,
-                              "document.documentElement.requestFullscreen()"));
-  EXPECT_TRUE(fullscreen_controller->IsTabFullscreen());
-}
-
 // Tests ToggleFullscreenModeForTab always causes window to change.
 IN_PROC_BROWSER_TEST_F(FullscreenControllerInteractiveTest,
                        ToggleFullscreenModeForTab) {
@@ -1038,15 +1010,10 @@ IN_PROC_BROWSER_TEST_F(FullscreenControllerInteractiveTest,
             content::FullscreenMode::kPseudoContent);
 }
 
-// Tests the automatic fullscreen content setting in IWA and non-IWA contexts.
+// Tests the automatic fullscreen content setting.
 class AutomaticFullscreenTest : public FullscreenControllerInteractiveTest,
                                 public testing::WithParamInterface<bool> {
  public:
-  AutomaticFullscreenTest() {
-    feature_list_.InitWithFeatures(
-        {features::kIsolatedWebApps, features::kIsolatedWebAppDevMode}, {});
-  }
-
   void SetUpOnMainThread() override {
     FullscreenControllerInteractiveTest::SetUpOnMainThread();
     auto allow_automatic_fullscreen = [&](const GURL& url) {
@@ -1060,25 +1027,10 @@ class AutomaticFullscreenTest : public FullscreenControllerInteractiveTest,
     host_resolver()->AddRule("*", "127.0.0.1");
     ASSERT_TRUE(embedded_https_test_server().Start());
 
-    if (GetParam()) {
-      std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> app =
-          web_app::IsolatedWebAppBuilder(
-              web_app::ManifestBuilder().AddPermissionsPolicyWildcard(
-                  network::mojom::PermissionsPolicyFeature::kFullscreen))
-              .BuildBundle();
-      app->TrustSigningKey();
-      web_app::IsolatedWebAppUrlInfo url_info =
-          app->InstallChecked(browser()->GetProfile());
-      allow_automatic_fullscreen(url_info.origin().GetURL());
-      auto* frame = web_app::OpenIsolatedWebApp(browser()->GetProfile(),
-                                                url_info.app_id());
-      web_contents_ = content::WebContents::FromRenderFrameHost(frame);
-    } else {
-      GURL url = embedded_https_test_server().GetURL("a.com", "/simple.html");
-      allow_automatic_fullscreen(url);
-      ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-      web_contents_ = browser()->tab_strip_model()->GetActiveWebContents();
-    }
+    GURL url = embedded_https_test_server().GetURL("a.com", "/simple.html");
+    allow_automatic_fullscreen(url);
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+    web_contents_ = browser()->tab_strip_model()->GetActiveWebContents();
     ASSERT_TRUE(WaitForRenderFrameReady(web_contents_->GetPrimaryMainFrame()));
   }
 
@@ -1185,17 +1137,9 @@ class AutomaticFullscreenTest : public FullscreenControllerInteractiveTest,
   // existing tests run with the prewarm feature enabled.
   test::ScopedPrewarmFeatureList scoped_prewarm_feature_list_{
       test::ScopedPrewarmFeatureList::PrewarmState::kDisabled};
-  base::test::ScopedFeatureList feature_list_;
-  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
 };
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, RequestFullscreenNoGesture) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   base::HistogramTester histograms;
   EXPECT_TRUE(RequestFullscreen());
 
@@ -1204,11 +1148,9 @@ IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, RequestFullscreenNoGesture) {
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents_);
   EXPECT_TRUE(ui_test_utils::NavigateToURL(browser, GURL(url::kAboutBlankURL)));
   metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
-  if (!GetParam()) {  // TODO(crbug.com/41497058): Test use counter in IWA too.
-    histograms.ExpectBucketCount(
-        "Blink.UseCounter.Features",
-        blink::mojom::WebFeature::kFullscreenAllowedByContentSetting, 1);
-  }
+  histograms.ExpectBucketCount(
+      "Blink.UseCounter.Features",
+      blink::mojom::WebFeature::kFullscreenAllowedByContentSetting, 1);
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, ImmediatelyAfterExit) {
@@ -1220,24 +1162,12 @@ IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, ImmediatelyAfterExit) {
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, WithGestureAfterExit) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   EXPECT_TRUE(RequestFullscreen());
   EXPECT_TRUE(ExitFullscreen());
   EXPECT_TRUE(RequestFullscreen(/*gesture=*/true));
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, EventuallyAfterExit) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   EXPECT_TRUE(RequestFullscreen());
   EXPECT_TRUE(ExitFullscreen());
   base::RunLoop run_loop;
@@ -1261,12 +1191,6 @@ IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, PopupImmediatelyAfterExit) {
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, PopupEventuallyAfterExit) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   EXPECT_TRUE(RequestFullscreen());
   EXPECT_TRUE(ExitFullscreen());
   base::RunLoop run_loop;
@@ -1278,12 +1202,6 @@ IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, PopupEventuallyAfterExit) {
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, ImmediatelyAfterPopupExit) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   auto [success, popup] = OpenPopupAndRequestFullscreenOnLoad();
   EXPECT_TRUE(success);
   ASSERT_TRUE(popup);
@@ -1300,12 +1218,6 @@ IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, ImmediatelyAfterPopupExit) {
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, EventuallyAfterPopupExit) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   auto [success, popup] = OpenPopupAndRequestFullscreenOnLoad();
   EXPECT_TRUE(success);
   ASSERT_TRUE(popup);
@@ -1319,12 +1231,6 @@ IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, EventuallyAfterPopupExit) {
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, BlockingContentsDoesNotExit) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   EXPECT_TRUE(RequestFullscreen());
   EXPECT_TRUE(web_contents_->IsFullscreen());
   // Blocking the tab for a modal dialog does not exit fullscreen if the origin
@@ -1354,39 +1260,27 @@ IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, QueryPermissionWithoutGesture) {
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, CrossOriginIFrameDenied) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   // Append a cross-origin iframe without the permission policy.
   const GURL src = embedded_https_test_server().GetURL("b.com", "/simple.html");
   content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
-  web_app::CreateIframe(rfh, "", src, /*permissions_policy=*/"");
+  CreateIframe(rfh, "", src, /*permissions_policy=*/"");
   content::RenderFrameHost* child = ChildFrameAt(rfh, 0);
   EXPECT_EQ("denied", QueryPermission(child));
   EXPECT_FALSE(RequestFullscreen(/*gesture=*/false, child));
 }
 
 IN_PROC_BROWSER_TEST_P(AutomaticFullscreenTest, CrossOriginIFrameGranted) {
-#if BUILDFLAG(IS_MAC)
-  if (GetParam()) {
-    GTEST_SKIP() << "Flaky. See https://crbug.com/404887514";
-  }
-#endif
-
   // Append a cross-origin iframe with the permission policy.
   const GURL src = embedded_https_test_server().GetURL("b.com", "/simple.html");
   content::RenderFrameHost* rfh = web_contents_->GetPrimaryMainFrame();
-  web_app::CreateIframe(rfh, "", src, /*permissions_policy=*/"fullscreen *");
+  CreateIframe(rfh, "", src, /*permissions_policy=*/"fullscreen *");
   content::RenderFrameHost* child = ChildFrameAt(rfh, 0);
   EXPECT_EQ("granted", QueryPermission(child));
   EXPECT_TRUE(RequestFullscreen(child));
   EXPECT_TRUE(ExitFullscreen());
 }
 
-INSTANTIATE_TEST_SUITE_P(, AutomaticFullscreenTest, ::testing::Bool());
+INSTANTIATE_TEST_SUITE_P(, AutomaticFullscreenTest, ::testing::Values(false));
 
 // Tests fullscreen with multi-screen features from the Window Management API.
 // Sites with the Window Management permission can request fullscreen on a
@@ -1394,13 +1288,13 @@ INSTANTIATE_TEST_SUITE_P(, AutomaticFullscreenTest, ::testing::Bool());
 // Tests must run in series to manage virtual displays on supported platforms.
 // Use 2+ physical displays to run locally with --gtest_also_run_disabled_tests.
 // See: //docs/ui/display/multiscreen_testing.md
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_MultiScreenFullscreenControllerInteractiveTest \
   MultiScreenFullscreenControllerInteractiveTest
 #else
 #define MAYBE_MultiScreenFullscreenControllerInteractiveTest \
   DISABLED_MultiScreenFullscreenControllerInteractiveTest
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)
 class MAYBE_MultiScreenFullscreenControllerInteractiveTest
     : public FullscreenControllerInteractiveTest {
  public:
@@ -1568,7 +1462,7 @@ class MAYBE_MultiScreenFullscreenControllerInteractiveTest
 // window server's async handling of the fullscreen window state may transition
 // the window into fullscreen on the actual (non-mocked) display bounds before
 // or after the window bounds checks, yielding flaky results.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SeparateDisplay SeparateDisplay
 #else
 #define MAYBE_SeparateDisplay DISABLED_SeparateDisplay
@@ -1600,7 +1494,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
 // window server's async handling of the fullscreen window state may transition
 // the window into fullscreen on the actual (non-mocked) display bounds before
 // or after the window bounds checks, yielding flaky results.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SeparateDisplayMaximized SeparateDisplayMaximized
 #else
 #define MAYBE_SeparateDisplayMaximized DISABLED_SeparateDisplayMaximized
@@ -1653,7 +1547,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
 // window server's async handling of the fullscreen window state may transition
 // the window into fullscreen on the actual (non-mocked) display bounds before
 // or after the window bounds checks, yielding flaky results.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SameDisplayAndSwap SameDisplayAndSwap
 #else
 #define MAYBE_SameDisplayAndSwap DISABLED_SameDisplayAndSwap
@@ -1689,7 +1583,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
 // window server's async handling of the fullscreen window state may transition
 // the window into fullscreen on the actual (non-mocked) display bounds before
 // or after the window bounds checks, yielding flaky results.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SameDisplayAndSwapMaximized SameDisplayAndSwapMaximized
 #else
 #define MAYBE_SameDisplayAndSwapMaximized DISABLED_SameDisplayAndSwapMaximized
@@ -1747,13 +1641,8 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
 // window server's async handling of the fullscreen window state may transition
 // the window into fullscreen on the actual (non-mocked) display bounds before
 // or after the window bounds checks, yielding flaky results.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_BrowserFullscreenContentFullscreenSwapDisplay \
-  BrowserFullscreenContentFullscreenSwapDisplay
-#else
 #define MAYBE_BrowserFullscreenContentFullscreenSwapDisplay \
   DISABLED_BrowserFullscreenContentFullscreenSwapDisplay
-#endif
 // Test requesting browser fullscreen on current display, launching
 // tab-fullscreen on a different display, and then closing tab-fullscreen to
 // restore browser-fullscreen on the original display.
@@ -1814,7 +1703,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
 // window server's async handling of the fullscreen window state may transition
 // the window into fullscreen on the actual (non-mocked) display bounds before
 // or after the window bounds checks, yielding flaky results.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SeparateDisplayAndSwap SeparateDisplayAndSwap
 #else
 #define MAYBE_SeparateDisplayAndSwap DISABLED_SeparateDisplayAndSwap
@@ -1850,7 +1739,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
 // window server's async handling of the fullscreen window state may transition
 // the window into fullscreen on the actual (non-mocked) display bounds before
 // or after the window bounds checks, yielding flaky results.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_SwapShowsBubble SwapShowsBubble
 #else
 #define MAYBE_SwapShowsBubble DISABLED_SwapShowsBubble
@@ -1878,13 +1767,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
   EXPECT_TRUE(IsExclusiveAccessBubbleDisplayed());
 }
 
-// TODO(crbug.com/40723237): Disabled on Windows, where RenderWidgetHostViewAura
-// blindly casts display::Screen::Get() to display::win::ScreenWin*.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_FullscreenOnPermissionGrant DISABLED_FullscreenOnPermissionGrant
-#else
 #define MAYBE_FullscreenOnPermissionGrant FullscreenOnPermissionGrant
-#endif
 // Test requesting fullscreen using the permission grant's transient activation.
 IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
                        MAYBE_FullscreenOnPermissionGrant) {
@@ -1919,11 +1802,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
 // where the window server's async handling of the fullscreen window state may
 // transition the window into fullscreen on the actual (non-mocked) display
 // bounds before or after the window bounds checks, yielding flaky results.
-#if !BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_OpenPopupWhileFullscreen DISABLED_OpenPopupWhileFullscreen
-#else
-#define MAYBE_OpenPopupWhileFullscreen OpenPopupWhileFullscreen
-#endif
 // Test opening a popup on a separate display while fullscreen.
 IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
                        MAYBE_OpenPopupWhileFullscreen) {
@@ -1978,11 +1857,7 @@ IN_PROC_BROWSER_TEST_F(MAYBE_MultiScreenFullscreenControllerInteractiveTest,
 // where the window server's async handling of the fullscreen window state may
 // transition the window into fullscreen on the actual (non-mocked) display
 // bounds before or after the window bounds checks, yielding flaky results.
-#if !BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_FullscreenCompanionWindow DISABLED_FullscreenCompanionWindow
-#else
-#define MAYBE_FullscreenCompanionWindow FullscreenCompanionWindow
-#endif
 // Test requesting fullscreen on a specific screen and opening a cross-screen
 // popup window from one gesture. Check the expected window activation pattern.
 // https://w3c.github.io/window-management/#usage-overview-initiate-multi-screen-experiences
@@ -2106,22 +1981,3 @@ class StartFullscreenInteractiveTest : public InProcessBrowserTest {
 
 // TODO(crbug.com/532711215): The Wayland, X11, and Mac test environments have
 // issues with bounds propagating when entering fullscreen.
-#if BUILDFLAG(IS_WIN)
-IN_PROC_BROWSER_TEST_F(StartFullscreenInteractiveTest,
-                       ViewportSizeMatchesDisplay) {
-  // Create a new browser directly in fullscreen but don't show it yet. This
-  // explicitly mimics session restore recovering a fullscreen window better
-  // than toggling an unshown browser.
-  BrowserWindowCreateParams params(browser()->GetProfile(),
-                                   /*from_user_gesture=*/true);
-  params.initial_show_state = ui::mojom::WindowShowState::kFullscreen;
-  BrowserWindowInterface* new_browser = CreateBrowserWindow(std::move(params));
-
-  // Show the browser and wait for it to become fully initialized.
-  AddBlankTabAndShow(new_browser->GetBrowserForMigrationOnly());
-
-  // Verify the WebContents bounds eventually match the display bounds, proving
-  // no space was reserved for the top UI.
-  WaitForViewportSizeToMatchDisplay(new_browser);
-}
-#endif  // BUILDFLAG(IS_WIN)

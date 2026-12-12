@@ -11,21 +11,16 @@
 #include "build/build_config.h"
 #include "content/browser/back_forward_cache/back_forward_cache_disable.h"
 #include "content/browser/back_forward_cache_browsertest.h"
-#include "content/browser/bluetooth/bluetooth_adapter_factory_wrapper.h"
-#include "content/browser/bluetooth/test/mock_bluetooth_delegate.h"
 #include "content/browser/browser_interface_binders.h"
 #include "content/browser/generic_sensor/frame_sensor_provider_proxy.h"
 #include "content/browser/generic_sensor/web_contents_sensor_provider_proxy.h"
-#include "content/browser/hid/hid_test_utils.h"
 #include "content/browser/presentation/presentation_test_utils.h"
 #include "content/browser/renderer_host/media/media_devices_dispatcher_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/browser/worker_host/dedicated_worker_hosts_for_document.h"
 #include "content/public/browser/disallow_activation_reason.h"
-#include "content/public/browser/hid_delegate.h"
 #include "content/public/browser/media_session.h"
-#include "content/public/browser/payment_app_provider.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -37,12 +32,10 @@
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_transport_simple_test_server.h"
 #include "content/shell/browser/shell.h"
-#include "device/bluetooth/test/mock_bluetooth_adapter.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/install_default_websocket_handlers.h"
 #include "net/test/test_data_directory.h"
-#include "services/device/public/cpp/test/fake_hid_manager.h"
 #include "services/device/public/cpp/test/fake_sensor_and_provider.h"
 #include "services/device/public/cpp/test/scoped_geolocation_overrider.h"
 #include "services/device/public/mojom/vibration_manager.mojom.h"
@@ -1227,9 +1220,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
 
 // Checks that the page is not restored from BFCache when it calls
 // mediaDevice.getDisplayMedia() and still has live MediaStreamTrack.
-// Since mediaDevice.getDisplayMedia() is not supported in Android, the tests
-// can't run on the OS.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
                        DoesNotCacheIfDisplayMediaAccessGranted) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1297,7 +1287,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
   ASSERT_TRUE(HistoryGoBack(web_contents()));
   ExpectRestored(FROM_HERE);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest, CacheIfWebGL) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1318,140 +1307,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest, CacheIfWebGL) {
   ASSERT_TRUE(HistoryGoBack(web_contents()));
   ExpectRestored(FROM_HERE);
 }
-
-// Since blink::mojom::HidService binder is not added in
-// content/browser/browser_interface_binders.cc for Android, this test is not
-// applicable for this OS.
-#if !BUILDFLAG(IS_ANDROID)
-class HidBrowserTestContentBrowserClient
-    : public ContentBrowserTestContentBrowserClient {
- public:
-  MockHidDelegate& delegate() { return delegate_; }
-
-  // ContentBrowserClient:
-  HidDelegate* GetHidDelegate() override { return &delegate_; }
-
- private:
-  testing::NiceMock<MockHidDelegate> delegate_;
-};
-
-class BackForwardCacheWebHidTest : public BackForwardCacheBrowserTest {
- public:
-  void SetUpOnMainThread() override {
-    BackForwardCacheBrowserTest::SetUpOnMainThread();
-    test_client_ = std::make_unique<HidBrowserTestContentBrowserClient>();
-    ON_CALL(delegate(), GetHidManager).WillByDefault(Return(&hid_manager_));
-  }
-
-  void TearDownOnMainThread() override {
-    BackForwardCacheBrowserTest::TearDownOnMainThread();
-    test_client_.reset();
-  }
-
-  MockHidDelegate& delegate() { return test_client_->delegate(); }
-  device::FakeHidManager* hid_manager() { return &hid_manager_; }
-
- private:
-  std::unique_ptr<HidBrowserTestContentBrowserClient> test_client_;
-  device::FakeHidManager hid_manager_;
-};
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheWebHidTest,
-                       DoesNotCacheIfGetDevicesWasCalled) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // Navigate to an empty page.
-  ASSERT_TRUE(
-      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
-  RenderFrameHostWrapper rfh_wrapper(current_frame_host());
-
-  // Call getDevices to get a list of devices the page is allowed to access.
-  EXPECT_EQ("success", EvalJs(current_frame_host(), R"(
-    new Promise(resolve => {
-      navigator.hid.getDevices()
-        .then(m => { resolve("success"); })
-        .catch(() => { resolve("error"); });
-    });
-  )"));
-  EXPECT_TRUE(current_frame_host()->GetBackForwardCacheDisablingFeatures().Has(
-      blink::scheduler::WebSchedulerTrackedFeature::kWebHID));
-
-  // Navigate away.
-  ASSERT_TRUE(NavigateToURL(
-      shell(), embedded_test_server()->GetURL("b.com", "/title1.html")));
-
-  // The page called a WebHID method so it should be deleted.
-  EXPECT_TRUE(rfh_wrapper.WaitUntilRenderFrameDeleted());
-
-  // Go back.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
-                    {blink::scheduler::WebSchedulerTrackedFeature::kWebHID}, {},
-                    {}, {}, FROM_HERE);
-}
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheWebHidTest,
-                       DoesNotCacheIfRequestDeviceWasCalled) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // Navigate to an empty page.
-  ASSERT_TRUE(
-      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
-  RenderFrameHostWrapper rfh_wrapper(current_frame_host());
-
-  // Call requestDevice to open a permission request dialog. Simulate closing
-  // the dialog without selecting a device.
-  EXPECT_CALL(delegate(), CanRequestDevicePermission).WillOnce(Return(true));
-  EXPECT_CALL(delegate(), RunChooserInternal).WillOnce([]() {
-    return std::vector<device::mojom::HidDeviceInfoPtr>();
-  });
-  EXPECT_TRUE(ExecJs(current_frame_host(),
-                     "navigator.hid.requestDevice({filters: []})"));
-  EXPECT_TRUE(current_frame_host()->GetBackForwardCacheDisablingFeatures().Has(
-      blink::scheduler::WebSchedulerTrackedFeature::kWebHID));
-
-  // Navigate away.
-  ASSERT_TRUE(NavigateToURL(
-      shell(), embedded_test_server()->GetURL("b.com", "/title1.html")));
-
-  // The page called a WebHID method so it should be deleted.
-  EXPECT_TRUE(rfh_wrapper.WaitUntilRenderFrameDeleted());
-
-  // Go back.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  ExpectNotRestored({NotRestoredReason::kBlocklistedFeatures},
-                    {blink::scheduler::WebSchedulerTrackedFeature::kWebHID}, {},
-                    {}, {}, FROM_HERE);
-}
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheWebHidTest,
-                       DoesCacheIfHidAttributeWasAccessed) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // Navigate to an empty page.
-  ASSERT_TRUE(
-      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
-  RenderFrameHostWrapper rfh_a(current_frame_host());
-
-  // Access navigator.hid without invoking any WebHID API methods.
-  EXPECT_TRUE(ExecJs(current_frame_host(), "navigator.hid"));
-  EXPECT_FALSE(current_frame_host()->GetBackForwardCacheDisablingFeatures().Has(
-      blink::scheduler::WebSchedulerTrackedFeature::kWebHID));
-
-  // Navigate away.
-  ASSERT_TRUE(NavigateToURL(
-      shell(), embedded_test_server()->GetURL("b.com", "/title1.html")));
-  EXPECT_TRUE(WaitForLoadStop(shell()->web_contents()));
-  ASSERT_TRUE(!rfh_a.IsDestroyed());
-  EXPECT_TRUE(
-      static_cast<RenderFrameHostImpl*>(rfh_a.get())->IsInBackForwardCache());
-
-  // Go back.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  EXPECT_EQ(current_frame_host(), rfh_a.get());
-  ExpectRestored(FROM_HERE);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
                        WakeLockReleasedUponEnteringBfcache) {
@@ -1619,92 +1474,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest, DoesNotCacheSMSService) {
   // reason.
   ExpectBlocklistedFeature(
       blink::scheduler::WebSchedulerTrackedFeature::kWebOTPService, FROM_HERE);
-}
-
-namespace {
-
-void OnInstallPaymentApp(base::OnceClosure done_callback,
-                         bool* out_success,
-                         bool success) {
-  *out_success = success;
-  std::move(done_callback).Run();
-}
-
-}  // namespace
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
-                       DoesNotCachePaymentManager) {
-  ASSERT_TRUE(CreateHttpsServer()->Start());
-
-  base::RunLoop run_loop;
-  GURL service_worker_javascript_file_url =
-      https_server()->GetURL("a.test", "/payments/payment_app.js");
-  bool success = false;
-  PaymentAppProvider::GetOrCreateForWebContents(shell()->web_contents())
-      ->InstallPaymentAppForTesting(
-          /*app_icon=*/SkBitmap(), service_worker_javascript_file_url,
-          /*service_worker_scope=*/
-          service_worker_javascript_file_url.GetWithoutFilename(),
-          /*payment_method_identifier=*/
-          url::Origin::Create(service_worker_javascript_file_url).Serialize(),
-          shell()->web_contents()->GetPrimaryMainFrame()->GetGlobalId(),
-          base::BindOnce(&OnInstallPaymentApp, run_loop.QuitClosure(),
-                         &success));
-  run_loop.Run();
-  ASSERT_TRUE(success);
-
-  // 1) Navigate to a page which includes PaymentManager functionality. Note
-  // that service workers are used, and therefore we use https server instead of
-  // embedded_server()
-  EXPECT_TRUE(NavigateToURL(
-      shell(), https_server()->GetURL(
-                   "a.test", "/payments/payment_app_invocation.html")));
-  RenderFrameHostImpl* rfh_a = current_frame_host();
-  RenderFrameDeletedObserver rfh_a_deleted(rfh_a);
-
-  // Execute functionality that calls PaymentManager.
-  EXPECT_EQ(42, EvalJs(rfh_a, R"(
-    new Promise(async resolve => {
-      const registration = await navigator.serviceWorker.getRegistration(
-          '/payments/payment_app.js');
-      await registration.paymentManager.enableDelegations(['shippingAddress']);
-      resolve(42);
-    });
-  )"));
-
-  // 2) Navigate away.
-  EXPECT_TRUE(
-      NavigateToURL(shell(), https_server()->GetURL("b.test", "/title1.html")));
-
-  // The page uses PaymentManager so it should be deleted.
-  rfh_a_deleted.WaitUntilDeleted();
-
-  // 3) Go back.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  ExpectNotRestored(
-      {NotRestoredReason::kBlocklistedFeatures},
-      {blink::scheduler::WebSchedulerTrackedFeature::kPaymentManager}, {}, {},
-      {}, FROM_HERE);
-
-  // Note that on Mac10.10, there is occasionally blocklisting for network
-  // requests (kOutstandingNetworkRequestOthers). This causes flakiness if we
-  // check against all blocklisted features. As a result, we only check for the
-  // blocklist we care about.
-  base::HistogramBase::Sample32 sample = base::HistogramBase::Sample32(
-      blink::scheduler::WebSchedulerTrackedFeature::kPaymentManager);
-  std::vector<base::Bucket> blocklist_values = histogram_tester().GetAllSamples(
-      "BackForwardCache.HistoryNavigationOutcome."
-      "BlocklistedFeature");
-  EXPECT_TRUE(
-      std::ranges::contains(blocklist_values, sample, &base::Bucket::min));
-
-  std::vector<base::Bucket> all_sites_blocklist_values =
-      histogram_tester().GetAllSamples(
-          "BackForwardCache.AllSites.HistoryNavigationOutcome."
-          "BlocklistedFeature");
-
-  EXPECT_TRUE(std::ranges::contains(all_sites_blocklist_values, sample,
-                                    &base::Bucket::min));
 }
 
 // Pages with acquired keyboard lock should not enter BackForwardCache.
@@ -3081,14 +2850,7 @@ IN_PROC_BROWSER_TEST_P(BackForwardCacheWithBroadcastChannelTest,
                     {}, FROM_HERE);
 }
 
-// Disabled on Android, since we have problems starting up the websocket test
-// server in the host
-// TODO(crbug.com/40241677): Re-enable the test after solving the WS server.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_WebSocketCachedIfClosed DISABLED_WebSocketCachedIfClosed
-#else
 #define MAYBE_WebSocketCachedIfClosed WebSocketCachedIfClosed
-#endif
 // Pages with WebSocket should be cached if the connection is closed.
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
                        MAYBE_WebSocketCachedIfClosed) {
@@ -3738,339 +3500,6 @@ IN_PROC_BROWSER_TEST_F(GeolocationBackForwardCacheBrowserTest,
       << "watchPosition API should have reported no errors";
 }
 
-class BluetoothBrowserTestContentBrowserClient
-    : public ContentBrowserTestContentBrowserClient {
- public:
-  // ContentBrowserClient:
-  BluetoothDelegate* GetBluetoothDelegate() override { return &delegate_; }
-
-  MockBluetoothDelegate& delegate() { return delegate_; }
-
- private:
-  testing::NiceMock<MockBluetoothDelegate> delegate_;
-};
-
-class BackForwardCacheWebBluetoothTest : public BackForwardCacheBrowserTest {
- protected:
-  BackForwardCacheWebBluetoothTest() = default;
-
-  ~BackForwardCacheWebBluetoothTest() override = default;
-
-  void SetUpOnMainThread() override {
-    BackForwardCacheBrowserTest::SetUpOnMainThread();
-    test_client_ = std::make_unique<BluetoothBrowserTestContentBrowserClient>();
-    ON_CALL(delegate(), MayUseBluetooth).WillByDefault(Return(true));
-  }
-
-  void SetUp() override {
-    // The test requires a mock Bluetooth adapter to perform WebBluetooth API
-    // calls. To avoid conflicts with the default Bluetooth adapter, e.g.
-    // Windows adapter, which is configured during Bluetooth initialization, the
-    // mock adapter is configured in SetUp().
-    adapter_ =
-        base::MakeRefCounted<testing::NiceMock<device::MockBluetoothAdapter>>();
-    BluetoothAdapterFactoryWrapper::Get().SetBluetoothAdapterOverride(adapter_);
-    ON_CALL(*adapter_, IsPresent).WillByDefault(Return(true));
-
-    // Configure the mock adapter to return a scanning error to avoid leaking
-    // the adapter after teardown due to an ongoing scanning session.
-    ON_CALL(*adapter_, StartScanWithFilter_)
-        .WillByDefault(
-            [](const device::BluetoothDiscoveryFilter* filter,
-               base::OnceCallback<void(
-                   bool, device::UMABluetoothDiscoverySessionOutcome)>&
-                   callback) {
-              std::move(callback).Run(
-                  /*is_error=*/true,
-                  device::UMABluetoothDiscoverySessionOutcome::UNKNOWN);
-            });
-
-    BackForwardCacheBrowserTest::SetUp();
-  }
-
-  void TearDown() override {
-    testing::Mock::VerifyAndClearExpectations(adapter_.get());
-    BluetoothAdapterFactoryWrapper::Get().SetBluetoothAdapterOverride(nullptr);
-    adapter_.reset();
-    BackForwardCacheBrowserTest::TearDown();
-  }
-
-  MockBluetoothDelegate& delegate() { return test_client_->delegate(); }
-
-  scoped_refptr<device::MockBluetoothAdapter> adapter_;
-  std::unique_ptr<BluetoothBrowserTestContentBrowserClient> test_client_;
-};
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheWebBluetoothTest,
-                       DoesNotCacheIfRequestDeviceWasCalled) {
-  // WebBluetooth requires HTTPS.
-  ASSERT_TRUE(CreateHttpsServer()->Start());
-
-  // Navigate to an empty page.
-  ASSERT_TRUE(NavigateToURL(
-      web_contents(),
-      https_server()->GetURL("a.test", "/back_forward_cache/empty.html")));
-  RenderFrameHostWrapper rfh_wrapper(current_frame_host());
-
-  // Call requestDevice to open a permission request dialog. Cancel the dialog
-  // once it is opened.
-  EXPECT_CALL(delegate(), RunBluetoothChooser)
-      .WillOnce([](RenderFrameHost* frame,
-                   const BluetoothChooser::EventHandler& event_handler) {
-        event_handler.Run(BluetoothChooserEvent::CANCELLED, std::string());
-        return std::make_unique<BluetoothChooser>();
-      });
-  EXPECT_EQ("device not found", EvalJs(current_frame_host(), R"(
-    new Promise(resolve => {
-      navigator.bluetooth.requestDevice({
-        filters: [
-          { services: [0x1802, 0x1803] },
-        ]
-      })
-      .then(() => resolve("device found"))
-      .catch(() => resolve("device not found"))
-    });
-  )"));
-
-  // Navigate away.
-  ASSERT_TRUE(NavigateToURL(web_contents(),
-                            https_server()->GetURL("b.test", "/title1.html")));
-
-  // The page called requestDevice so it should be deleted.
-  EXPECT_TRUE(rfh_wrapper.WaitUntilRenderFrameDeleted());
-
-  // Go back.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  ExpectNotRestored(
-      {NotRestoredReason::kBlocklistedFeatures},
-      {blink::scheduler::WebSchedulerTrackedFeature::kWebBluetooth}, {}, {}, {},
-      FROM_HERE);
-}
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheWebBluetoothTest,
-                       DoesNotCacheIfGetDevicesWasCalled) {
-  // WebBluetooth requires HTTPS.
-  ASSERT_TRUE(CreateHttpsServer()->Start());
-
-  // Navigate to an empty page.
-  ASSERT_TRUE(NavigateToURL(
-      web_contents(),
-      https_server()->GetURL("a.test", "/back_forward_cache/empty.html")));
-  RenderFrameHostWrapper rfh_a(current_frame_host());
-
-  // Call getDevices to get a list of devices the page is allowed to access.
-  EXPECT_TRUE(ExecJs(current_frame_host(), "navigator.bluetooth.getDevices()"));
-
-  // Navigate away.
-  ASSERT_TRUE(NavigateToURL(web_contents(),
-                            https_server()->GetURL("b.test", "/title1.html")));
-
-  // The page called getDevices so it should be deleted.
-  EXPECT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
-
-  // Go back.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  ExpectNotRestored(
-      {NotRestoredReason::kBlocklistedFeatures},
-      {blink::scheduler::WebSchedulerTrackedFeature::kWebBluetooth}, {}, {}, {},
-      FROM_HERE);
-}
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheWebBluetoothTest,
-                       DoesNotCacheIfScanningWasStarted) {
-  // WebBluetooth requires HTTPS.
-  ASSERT_TRUE(CreateHttpsServer()->Start());
-
-  // Navigate to an empty page.
-  ASSERT_TRUE(NavigateToURL(
-      web_contents(),
-      https_server()->GetURL("a.test", "/back_forward_cache/empty.html")));
-  RenderFrameHostWrapper rfh_a(current_frame_host());
-
-  // Call requestLEScan to start scanning for nearby devices.
-  EXPECT_EQ("scan error", EvalJs(current_frame_host(),
-                                 R"(
-    new Promise(resolve => {
-      navigator.bluetooth.requestLEScan({acceptAllAdvertisements: true})
-      .then(() => resolve("scan started"))
-      .catch(() => resolve("scan error"))
-    });
-  )"));
-
-  // Navigate away.
-  ASSERT_TRUE(NavigateToURL(web_contents(),
-                            https_server()->GetURL("b.test", "/title1.html")));
-
-  // The page started scanning so it should be deleted.
-  EXPECT_TRUE(rfh_a.WaitUntilRenderFrameDeleted());
-
-  // Go back.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  ExpectNotRestored(
-      {NotRestoredReason::kBlocklistedFeatures},
-      {blink::scheduler::WebSchedulerTrackedFeature::kWebBluetooth}, {}, {}, {},
-      FROM_HERE);
-}
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheWebBluetoothTest,
-                       DoesCacheIfGetAvailabilityWasCalled) {
-  // WebBluetooth requires HTTPS.
-  ASSERT_TRUE(CreateHttpsServer()->Start());
-
-  // Navigate to an empty page.
-  GURL url(https_server()->GetURL("a.test", "/back_forward_cache/empty.html"));
-  ASSERT_TRUE(NavigateToURL(web_contents(), url));
-  RenderFrameHostWrapper rfh_a(current_frame_host());
-
-  // Call getAvailability to check for a Bluetooth adapter.
-  EXPECT_TRUE(
-      ExecJs(current_frame_host(), "navigator.bluetooth.getAvailability()"));
-
-  // Navigate away.
-  ASSERT_TRUE(NavigateToURL(web_contents(),
-                            https_server()->GetURL("b.test", "/title1.html")));
-  ASSERT_FALSE(rfh_a.IsDestroyed());
-  EXPECT_TRUE(
-      static_cast<RenderFrameHostImpl*>(rfh_a.get())->IsInBackForwardCache());
-
-  // Go back.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  EXPECT_EQ(current_frame_host(), rfh_a.get());
-  ExpectRestored(FROM_HERE);
-}
-
-enum class SerialContext {
-  kDocument,
-  kWorker,
-  kNestedWorker,
-};
-
-enum class SerialType {
-  kSerial,
-  kWebUsb,
-};
-
-class BackForwardCacheBrowserWebUsbTest
-    : public BackForwardCacheBrowserTest,
-      public ::testing::WithParamInterface<
-          std::tuple<SerialContext, SerialType>> {
- public:
-  std::string GetJsToUseSerial(SerialContext context, SerialType serial_type) {
-    switch (serial_type) {
-      case SerialType::kSerial:
-        switch (context) {
-          case SerialContext::kDocument:
-            return R"(
-              new Promise(async resolve => {
-                let ports = await navigator.serial.getPorts();
-                resolve("Found " + ports.length + " ports");
-              });
-            )";
-          case SerialContext::kWorker:
-            return R"(
-              new Promise(async resolve => {
-                const worker = new Worker(
-                    "/back_forward_cache/serial/worker.js");
-                worker.onmessage = message => resolve(message.data);
-                worker.postMessage("Run");
-              });
-            )";
-          case SerialContext::kNestedWorker:
-            return R"(
-              new Promise(async resolve => {
-                const worker = new Worker(
-                  "/back_forward_cache/serial/nested-worker.js");
-                worker.onmessage = message => resolve(message.data);
-                worker.postMessage("Run");
-              });
-            )";
-        }
-      case SerialType::kWebUsb:
-        switch (context) {
-          case SerialContext::kDocument:
-            return R"(
-              new Promise(async resolve => {
-                let devices = await navigator.usb.getDevices();
-                resolve("Found " + devices.length + " devices");
-              });
-            )";
-          case SerialContext::kWorker:
-            return R"(
-              new Promise(async resolve => {
-                const worker = new Worker(
-                    "/back_forward_cache/webusb/worker.js");
-                worker.onmessage = message => resolve(message.data);
-                worker.postMessage("Run");
-              });
-            )";
-          case SerialContext::kNestedWorker:
-            return R"(
-              new Promise(async resolve => {
-                const worker = new Worker(
-                  "/back_forward_cache/webusb/nested-worker.js");
-                worker.onmessage = message => resolve(message.data);
-                worker.postMessage("Run");
-              });
-            )";
-        }
-    }
-  }
-};
-
-// Check the BackForwardCache is disabled when the WebUSB feature is used.
-// TODO(crbug.com/40849874): Consider testing in a subframe. This will
-// require adjustments to Permissions Policy.
-IN_PROC_BROWSER_TEST_P(BackForwardCacheBrowserWebUsbTest, Serials) {
-  // WebUSB requires HTTPS.
-  ASSERT_TRUE(CreateHttpsServer()->Start());
-
-  SerialContext context;
-  SerialType serial_type;
-  std::tie(context, serial_type) = GetParam();
-
-  content::BackForwardCacheDisabledTester tester;
-  GURL url(https_server()->GetURL(
-      "a.test", "/cross_site_iframe_factory.html?a.test(a.test)"));
-
-  ASSERT_TRUE(NavigateToURL(shell(), url));
-
-  // Check that the frames we care about are cacheable.
-  RenderFrameHostImplWrapper main_rfh(current_frame_host());
-  RenderFrameHostImplWrapper sub_rfh(
-      current_frame_host()->child_at(0)->current_frame_host());
-  ASSERT_FALSE(main_rfh->IsBackForwardCacheDisabled());
-  ASSERT_FALSE(sub_rfh->IsBackForwardCacheDisabled());
-
-  // Execute script to use WebUSB.
-  ASSERT_EQ(
-      serial_type == SerialType::kSerial ? "Found 0 ports" : "Found 0 devices",
-      content::EvalJs(main_rfh.get(), GetJsToUseSerial(context, serial_type)));
-
-  // Verify that the correct frames are now uncacheable.
-  EXPECT_TRUE(main_rfh->IsBackForwardCacheDisabled());
-  EXPECT_FALSE(sub_rfh->IsBackForwardCacheDisabled());
-  auto expected_reason =
-      serial_type == SerialType::kSerial
-          ? BackForwardCacheDisable::DisabledReasonId::kSerial
-          : BackForwardCacheDisable::DisabledReasonId::kWebUSB;
-  EXPECT_TRUE(tester.IsDisabledForFrameWithReason(
-      main_rfh->GetProcess()->GetDeprecatedID(), main_rfh->GetRoutingID(),
-      BackForwardCacheDisable::DisabledReason(expected_reason)));
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    BackForwardCacheBrowserWebUsbTest,
-    testing::Combine(testing::Values(SerialContext::kDocument,
-                                     SerialContext::kWorker,
-                                     SerialContext::kNestedWorker),
-                     testing::Values(SerialType::kWebUsb
-#if !BUILDFLAG(IS_ANDROID)
-                                     ,
-                                     SerialType::kSerial
-#endif  // !BUILDFLAG(IS_ANDROID)
-                                     )));
-
 // Check that an audio suspends when the page goes to the cache and can resume
 // after restored.
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest, AudioSuspendAndResume) {
@@ -4290,15 +3719,7 @@ class SensorBackForwardCacheBrowserTest : public BackForwardCacheBrowserTest {
 // Tests that Accelerometer sensor is suspended while in bfcache. Note that
 // we are only testing FakeSensor::Suspend() and FakeSensor::Resume() are
 // called, and they have no implementation.
-//
-// TODO(crbug.com/364143617): Focus not retrieved on Android bots and thus
-// sensors are not automatically resumed.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_AccelerometerPausedWhileCached \
-  DISABLED_AccelerometerPausedWhileCached
-#else
 #define MAYBE_AccelerometerPausedWhileCached AccelerometerPausedWhileCached
-#endif
 IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
                        MAYBE_AccelerometerPausedWhileCached) {
   ASSERT_TRUE(CreateHttpsServer()->Start());
@@ -4351,15 +3772,7 @@ IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
 // Tests that Ambient Light sensor is suspended while in bfcache. Note that
 // we are only testing FakeSensor::Suspend() and FakeSensor::Resume() are
 // called, and they have no implementation.
-//
-// TODO(crbug.com/364143617): Focus not retrieved on Android bots and thus
-// sensors are not automatically resumed.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_AmbientLightPausedWhileCached \
-  DISABLED_AmbientLightPausedWhileCached
-#else
 #define MAYBE_AmbientLightPausedWhileCached AmbientLightPausedWhileCached
-#endif
 IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
                        MAYBE_AmbientLightPausedWhileCached) {
   ASSERT_TRUE(CreateHttpsServer()->Start());
@@ -4410,16 +3823,8 @@ IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
 // Tests that Linear Acceleration sensor is suspended while in bfcache.
 // Note that we are only testing FakeSensor::Suspend() and
 // FakeSensor::Resume() are called, and they have no implementation.
-//
-// TODO(crbug.com/364143617): Focus not retrieved on Android bots and thus
-// sensors are not automatically resumed.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_LinearAccelerationPausedWhileCached \
-  DISABLED_LinearAccelerationPausedWhileCached
-#else
 #define MAYBE_LinearAccelerationPausedWhileCached \
   LinearAccelerationPausedWhileCached
-#endif
 IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
                        MAYBE_LinearAccelerationPausedWhileCached) {
   ASSERT_TRUE(CreateHttpsServer()->Start());
@@ -4470,14 +3875,7 @@ IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
 }
 
 // Tests that Gravity sensor is suspended while in bfcache.
-//
-// TODO(crbug.com/364143617): Focus not retrieved on Android bots and thus
-// sensors are not automatically resumed.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_GravityPausedWhileCached DISABLED_GravityPausedWhileCached
-#else
 #define MAYBE_GravityPausedWhileCached GravityPausedWhileCached
-#endif
 IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
                        MAYBE_GravityPausedWhileCached) {
   ASSERT_TRUE(CreateHttpsServer()->Start());
@@ -4528,14 +3926,7 @@ IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
 // Tests that Gyroscope sensor is suspended while in bfcache. Note that
 // we are only testing FakeSensor::Suspend() and FakeSensor::Resume() are
 // called, and they have no implementation.
-//
-// TODO(crbug.com/364143617): Focus not retrieved on Android bots and thus
-// sensors are not automatically resumed.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_GyroscopePausedWhileCached DISABLED_GyroscopePausedWhileCached
-#else
 #define MAYBE_GyroscopePausedWhileCached GyroscopePausedWhileCached
-#endif
 IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
                        MAYBE_GyroscopePausedWhileCached) {
   ASSERT_TRUE(CreateHttpsServer()->Start());
@@ -4710,9 +4101,6 @@ IN_PROC_BROWSER_TEST_F(SensorBackForwardCacheBrowserTest,
 
 // This tests that even if a page initializes WebRTC, tha page can be cached as
 // long as it doesn't make a connection.
-// On the Android test environments, the test might fail due to IP restrictions.
-// See the discussion at http://crrev.com/c/2564926.
-#if !BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/40183520): The test is consistently failing on some Mac
 // bots.
@@ -4788,13 +4176,9 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
     });
   )"));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // This tests that a page using WebRTC and creating actual connections cannot be
 // cached.
-// On the Android test environments, the test might fail due to IP restrictions.
-// See the discussion at http://crrev.com/c/2564926.
-#if !BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/40183520): The test is consistently failing on some Mac
 // bots.
@@ -4880,7 +4264,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
        blink::scheduler::WebSchedulerTrackedFeature::kLiveMediaStreamTrack},
       {}, {}, {}, FROM_HERE);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 enum TestAuthenticatorBehavior {
   kErrorOut,
@@ -5188,109 +4571,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
   // Reset |presentation_service|'s controller delegate so that it won't try to
   // call Reset() on it on destruction time.
   presentation_service.OnDelegateDestroyed();
-}
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
-                       DoesNotCacheIfSpeechRecognitionIsStarted) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
-  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
-
-  // 1) Navigate to url_a.
-  EXPECT_TRUE(NavigateToURL(shell(), url_a));
-  RenderFrameHostImpl* rfh_a = current_frame_host();
-  RenderFrameDeletedObserver delete_observer_rfh_a(rfh_a);
-
-  // 2) Start SpeechRecognition.
-  EXPECT_EQ(42, EvalJs(rfh_a, R"(
-    new Promise(async resolve => {
-      var r = new webkitSpeechRecognition();
-      r.start();
-      resolve(42);
-    });
-  )"));
-
-  // 3) Navigate away.
-  EXPECT_TRUE(NavigateToURL(shell(), url_b));
-
-  // 4) The page uses SpeechRecognition so it should be deleted.
-  delete_observer_rfh_a.WaitUntilDeleted();
-
-  // 5) Go back to the page with SpeechRecognition.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  ExpectNotRestored(
-      {NotRestoredReason::kBlocklistedFeatures},
-      {blink::scheduler::WebSchedulerTrackedFeature::kSpeechRecognizer}, {}, {},
-      {}, FROM_HERE);
-}
-
-IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
-                       CanCacheIfSpeechRecognitionIsNotStarted) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
-  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
-
-  // 1) Navigate to url_a.
-  EXPECT_TRUE(NavigateToURL(shell(), url_a));
-  RenderFrameHostImpl* rfh_a = current_frame_host();
-  RenderFrameDeletedObserver delete_observer_rfh_a(rfh_a);
-
-  // 2) Initialise SpeechRecognition but don't start it yet.
-  EXPECT_EQ(42, EvalJs(rfh_a, R"(
-    new Promise(async resolve => {
-      var r = new webkitSpeechRecognition();
-      resolve(42);
-    });
-  )"));
-
-  // 3) Navigate away.
-  EXPECT_TRUE(NavigateToURL(shell(), url_b));
-
-  // 4) The page didn't start using SpeechRecognition so it shouldn't be deleted
-  // and enter BackForwardCache.
-  EXPECT_FALSE(delete_observer_rfh_a.deleted());
-  EXPECT_TRUE(rfh_a->IsInBackForwardCache());
-
-  // 5) Go back to the page with SpeechRecognition.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  EXPECT_EQ(rfh_a, current_frame_host());
-
-  ExpectRestored(FROM_HERE);
-}
-
-// This test is not important for Chrome OS if TTS is called in content. For
-// more details refer (content/browser/speech/tts_platform_impl.cc).
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_CacheIfUsingSpeechSynthesis DISABLED_CacheIfUsingSpeechSynthesis
-#else
-#define MAYBE_CacheIfUsingSpeechSynthesis CacheIfUsingSpeechSynthesis
-#endif  // BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,
-                       MAYBE_CacheIfUsingSpeechSynthesis) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
-  GURL url_b(embedded_test_server()->GetURL("b.com", "/title1.html"));
-
-  // 1) Navigate to a page and start using SpeechSynthesis.
-  EXPECT_TRUE(NavigateToURL(shell(), url_a));
-  RenderFrameHostImplWrapper rfh_a(current_frame_host());
-
-  EXPECT_EQ(42, EvalJs(rfh_a.get(), R"(
-    new Promise(async resolve => {
-      var u = new SpeechSynthesisUtterance(" ");
-      speechSynthesis.speak(u);
-      resolve(42);
-    });
-  )"));
-
-  // 2) Navigate away.
-  EXPECT_TRUE(NavigateToURL(shell(), url_b));
-
-  // 3) Go back to the page with SpeechSynthesis and ensure the page is
-  // restored if the flag is on.
-  ASSERT_TRUE(HistoryGoBack(web_contents()));
-  ExpectRestored(FROM_HERE);
-  // TODO(crbug.com/40254716): Test that onend callback is fired upon restore.
 }
 
 IN_PROC_BROWSER_TEST_F(BackForwardCacheBrowserTest,

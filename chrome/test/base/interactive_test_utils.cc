@@ -15,7 +15,6 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/native_ui_types.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/memory/scoped_refptr.h"
 #include "base/task/current_thread.h"
 #include "chrome/browser/ui/browser.h"
@@ -25,7 +24,6 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/views/widget/widget.h"
-#endif
 
 namespace ui_test_utils {
 
@@ -43,8 +41,6 @@ bool GetNativeWindow(const BrowserWindowInterface* browser,
 }
 
 }  // namespace
-
-#if !BUILDFLAG(IS_ANDROID)
 
 BrowserActivationWaiter::BrowserActivationWaiter(
     const BrowserWindowInterface* browser) {
@@ -107,8 +103,6 @@ bool BringBrowserWindowToFront(const BrowserWindowInterface* browser) {
   return true;
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 bool SendKeyPressSync(const BrowserWindowInterface* browser,
                       ui::KeyboardCode key,
                       bool control,
@@ -133,24 +127,11 @@ bool SendKeyPressToWindowSync(const gfx::NativeWindow window,
                               ui_controls::KeyEventType wait_for) {
   CHECK(wait_for == ui_controls::KeyEventType::kKeyPress ||
         wait_for == ui_controls::KeyEventType::kKeyRelease);
-#if BUILDFLAG(IS_WIN)
-  DCHECK(key != ui::VKEY_ESCAPE || !control)
-      << "'ctrl + esc' opens start menu on Windows. Start menu on windows "
-         "2012 is a full-screen always on top window. It breaks all "
-         "interactive tests.";
-#endif
 
   base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
   bool result = ui_controls::SendKeyPressNotifyWhenDone(
       window, key, control, shift, alt, command, run_loop.QuitClosure(),
       wait_for);
-#if BUILDFLAG(IS_WIN)
-  if (!result && ui_test_utils::ShowAndFocusNativeWindow(window)) {
-    result = ui_controls::SendKeyPressNotifyWhenDone(
-        window, key, control, shift, alt, command, run_loop.QuitClosure(),
-        wait_for);
-  }
-#endif
   if (!result) {
     LOG(ERROR) << "ui_controls::SendKeyPressNotifyWhenDone failed";
     return false;
@@ -163,8 +144,6 @@ bool SendKeyPressToWindowSync(const gfx::NativeWindow window,
 
   return !testing::Test::HasFatalFailure();
 }
-
-#if !BUILDFLAG(IS_ANDROID)
 
 bool SendMouseMoveSync(const gfx::Point& location,
                        gfx::NativeWindow window_hint) {
@@ -222,7 +201,5 @@ std::pair<display::Display, display::Display> GetDisplays(
   return std::make_pair(screen->GetPrimaryDisplay(),
                         GetSecondaryDisplay(screen));
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace ui_test_utils

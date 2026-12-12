@@ -22,28 +22,14 @@ source_set("global_accelerator_listener") {
     "//ui/gfx",
   ]
 
-  if (is_android || is_mac || is_win) {
+  if (is_mac) {
     deps += [ "//content/public/browser" ]
-  }
-
-  if (is_android) {
-    sources += [
-      "global_accelerator_listener_android.cc",
-      "global_accelerator_listener_android.h",
-    ]
   }
 
   if (is_mac) {
     sources += [
       "global_accelerator_listener_mac.h",
       "global_accelerator_listener_mac.mm",
-    ]
-  }
-
-  if (is_win) {
-    sources += [
-      "global_accelerator_listener_win.cc",
-      "global_accelerator_listener_win.h",
     ]
   }
 
@@ -67,12 +53,5 @@ source_set("global_accelerator_listener") {
       ]
       deps += [ "//components/dbus" ]
     }
-  }
-
-  if (is_chromeos) {
-    sources += [
-      "global_accelerator_listener_chromeos.cc",
-      "global_accelerator_listener_chromeos.h",
-    ]
   }
 }

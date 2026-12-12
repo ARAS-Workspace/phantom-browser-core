@@ -31,17 +31,6 @@
 
 namespace media {
 
-#if BUILDFLAG(IS_WIN)
-namespace {
-
-// Use NV12 as the default video frame output format. Note that NV12 is the
-// preferred 4:2:0 pixel format on Windows according to:
-// https://learn.microsoft.com/en-us/windows-hardware/drivers/display/4-2-0-video-pixel-formats
-// https://learn.microsoft.com/en-us/windows/win32/medfound/recommended-8-bit-yuv-formats-for-video-rendering#nv12
-BASE_FEATURE(kUseNV12OutputFormat, base::FEATURE_ENABLED_BY_DEFAULT);
-
-}  // namespace
-#endif
 
 // static
 std::unique_ptr<MojoGpuVideoAcceleratorFactories>
@@ -268,16 +257,6 @@ MojoGpuVideoAcceleratorFactories::VideoFrameOutputFormat(
   if (CheckContextLost()) {
     return media::GpuVideoAcceleratorFactories::OutputFormat::UNDEFINED;
   }
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(IS_OZONE)
-  // TODO(sugoi): This configuration is currently used only for testing ChromeOS
-  // on Linux and doesn't support hardware acceleration. OSMesa did not support
-  // any hardware acceleration here, so this was never an issue, but SwiftShader
-  // revealed this issue. See https://crbug.com/859946
-  if (gpu_channel_host_->gpu_info().gl_renderer.find("SwiftShader") !=
-      std::string::npos) {
-    return OutputFormat::UNDEFINED;
-  }
-#endif
   const auto& capabilities = context_provider_->ContextCapabilities();
   const auto& shared_image_capabilities =
       context_provider_->SharedImageInterface()->GetCapabilities();
@@ -299,8 +278,6 @@ MojoGpuVideoAcceleratorFactories::VideoFrameOutputFormat(
     }
 #endif  // !BUILDFLAG(IS_MAC)
 
-#if !BUILDFLAG(IS_WIN)
-    // TODO(mcasas): enable Win https://crbug.com/803451.
     // TODO(mcasas): remove the |bit_depth| check when libyuv supports more than
     // just x010ToAR30 conversions, https://crbug.com/libyuv/751.
     if (bit_depth == 10) {
@@ -310,41 +287,23 @@ MojoGpuVideoAcceleratorFactories::VideoFrameOutputFormat(
         return OutputFormat::XB30;
       }
     }
-#endif  // !BUILDFLAG(IS_WIN)
     if (capabilities.texture_rg) {
-#if BUILDFLAG(IS_WIN)
-      // Use NV12 for Windows platform which has the overlay support.
-      if (base::FeatureList::IsEnabled(kUseNV12OutputFormat)) {
-        return OutputFormat::NV12;
-      }
-#endif
       return OutputFormat::YV12;
     }
     return OutputFormat::UNDEFINED;
   }
 
-#if BUILDFLAG(IS_FUCHSIA)
-  // Hardware support for NV12 GMBs is expected to be present on all supported
-  // Fuchsia devices.
-  CHECK(shared_image_capabilities.supports_ycbcr_nv12_sampling);
-  return OutputFormat::NV12;
-#else
 
   if (shared_image_capabilities.supports_ycbcr_nv12_sampling) {
     return OutputFormat::NV12;
   }
 
-  // For ChromeOS, if above hardware support for NV12 is not present then
-  // fallback to pixel upload.
-#if !BUILDFLAG(IS_CHROMEOS)
   if (capabilities.texture_rg) {
     // Use NV12 for Mac, Windows, Linux and CastOS platforms.
     return OutputFormat::NV12;
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   return OutputFormat::UNDEFINED;
-#endif  // BUILDFLAG(IS_FUCHSIA)
 }
 
 gpu::SharedImageInterface*

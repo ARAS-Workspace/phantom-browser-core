@@ -22,7 +22,6 @@
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/strings/strcat.h"
-#include "build/build_config.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #include "components/autofill/core/browser/data_model/valuables/loyalty_card.h"
@@ -76,11 +75,7 @@ bool AreAnyItemsDifferent(const std::vector<Item>& old_data,
 }
 
 constexpr bool IsLoyaltyCardSyncEnabled() {
-#if BUILDFLAG(IS_IOS)
-  return false;
-#else
   return true;
-#endif
 }
 
 // Tests if the valuable `specifics` are valid and can be converted into an

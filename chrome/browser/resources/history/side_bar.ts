@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://resources/cr_components/managed_footnote/managed_footnote.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
 import 'chrome://resources/cr_elements/cr_ripple/cr_ripple.js';
@@ -13,25 +12,17 @@ import '/strings.m.js';
 
 import type {CrMenuSelectorElement} from 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {BrowserProxyImpl} from './browser_proxy.js';
-import {Page, TABBED_PAGES} from './router.js';
+import {Page} from './router.js';
 import {getCss} from './side_bar.css.js';
 import {getHtml} from './side_bar.html.js';
-
-export interface FooterInfo {
-  managed: boolean;
-  otherFormsOfHistory: boolean;
-  geminiAppsActivity: boolean;
-}
 
 export interface HistorySideBarElement {
   $: {
     history: HTMLAnchorElement,
     menu: CrMenuSelectorElement,
-    syncedTabs: HTMLElement,
   };
 }
 
@@ -50,142 +41,22 @@ export class HistorySideBarElement extends CrLitElement {
 
   static override get properties() {
     return {
-      footerInfo: {type: Object},
-
-      historyClustersEnabled: {type: Boolean},
-
-      historyClustersVisible: {
-        type: Boolean,
-        notify: true,
-      },
-
       /* The id of the currently selected page. */
       selectedPage: {
         type: String,
         notify: true,
       },
 
-      /* The index of the currently selected tab. */
-      selectedTab: {
-        type: Number,
-        notify: true,
-      },
-
       guestSession_: {type: Boolean},
-
-      /**
-       * Used to display notices for profile sign-in status and managed status.
-       */
-      showFooter_: {type: Boolean},
-      /**
-       * Used to display Google Account section in the footer. This section
-       * contains links to Google My Activity and/or Gemini Apps Activity.
-       *
-       * When this property is true, `showFooter_` property should also be true.
-       */
-      showGoogleAccountFooter_: {type: Boolean},
-      /**
-       * Mutually exclusive flags that determine which message to show in the
-       * Google Account footer:
-       *   - message with Google My Activity (GMA) link
-       *   - message with Gemini Apps Activity (GAA) link
-       *   - message with both Google My Activity (GMA) and
-       *     Gemini Apps Activity (GAA) links.
-       *
-       * At most one of these can be true.
-       */
-      showGMAOnly_: {type: Boolean},
-      showGAAOnly_: {type: Boolean},
-      showGMAAndGAA_: {type: Boolean},
-
-      showHistoryClusters_: {type: Boolean},
     };
   }
 
-  accessor footerInfo: FooterInfo = {
-    managed: false,
-    otherFormsOfHistory: false,
-    geminiAppsActivity: false,
-  };
-  accessor historyClustersEnabled: boolean = false;
-  accessor historyClustersVisible: boolean = false;
   accessor selectedPage: string = '';
-  accessor selectedTab: number = -1;
   protected accessor guestSession_ = loadTimeData.getBoolean('isGuestSession');
-  protected accessor showFooter_: boolean = false;
-  protected accessor showGoogleAccountFooter_: boolean = false;
-  protected accessor showGMAOnly_: boolean = false;
-  protected accessor showGAAOnly_: boolean = false;
-  protected accessor showGMAAndGAA_: boolean = false;
-  private accessor showHistoryClusters_: boolean = false;
 
   override connectedCallback() {
     super.connectedCallback();
     this.addEventListener('keydown', e => this.onKeydown_(e));
-  }
-
-  override willUpdate(changedProperties: PropertyValues<this>) {
-    super.willUpdate(changedProperties);
-
-    if (changedProperties.has('footerInfo')) {
-      this.updateFooterVisibility();
-    }
-    if (changedProperties.has('historyClustersEnabled') ||
-        changedProperties.has('historyClustersVisible')) {
-      this.showHistoryClusters_ =
-          this.historyClustersEnabled && this.historyClustersVisible;
-    }
-  }
-
-  private updateFooterVisibility() {
-    // At most one of these values can be true.
-    this.showGMAOnly_ = false;
-    this.showGAAOnly_ = false;
-    this.showGMAAndGAA_ = false;
-
-    if (this.footerInfo.otherFormsOfHistory &&
-        this.footerInfo.geminiAppsActivity) {
-      this.showGMAAndGAA_ = true;
-    } else if (this.footerInfo.otherFormsOfHistory) {
-      this.showGMAOnly_ = true;
-    } else if (this.footerInfo.geminiAppsActivity) {
-      this.showGAAOnly_ = true;
-    }
-
-    this.showGoogleAccountFooter_ =
-        this.showGMAAndGAA_ || this.showGMAOnly_ || this.showGAAOnly_;
-    this.showFooter_ = this.footerInfo.managed || this.showGoogleAccountFooter_;
-  }
-
-  protected onGoogleAccountFooterClick_(e: Event) {
-    if ((e.target as HTMLElement).tagName !== 'A') {
-      // Do nothing if a link is not clicked.
-      return;
-    }
-
-    e.preventDefault();
-
-    // Proxy URL navigation to fix CI failures in
-    // `js_code_coverage_browser_tests`. The tests fail because Chrome attempts
-    // to open real URLs.
-
-    const browserProxy = BrowserProxyImpl.getInstance();
-    switch ((e.target as HTMLElement).id) {
-      case 'footerGoogleMyActivityLink':
-        browserProxy.recordAction('SideBarFooterGoogleMyActivityClick');
-        browserProxy.navigateToUrl(
-            loadTimeData.getString('sidebarFooterGMALink'), '_blank',
-            e as MouseEvent);
-        break;
-      case 'footerGeminiAppsActivityLink':
-        browserProxy.recordAction('SideBarFooterGeminiAppsActivityClick');
-        browserProxy.navigateToUrl(
-            loadTimeData.getString('sidebarFooterGAALink'), '_blank',
-            e as MouseEvent);
-        break;
-      default:
-        break;
-    }
   }
 
   private onKeydown_(e: KeyboardEvent) {
@@ -221,25 +92,17 @@ export class HistorySideBarElement extends CrLitElement {
   }
 
   /**
-   * @returns The url to navigate to when the history menu item is clicked. It
-   *     reflects the currently selected tab.
+   * @returns The url to navigate to when the history menu item is clicked.
    */
   protected getHistoryItemHref_(): string {
-    return this.showHistoryClusters_ &&
-            TABBED_PAGES[this.selectedTab] === Page.HISTORY_CLUSTERS ?
-        '/' + Page.HISTORY_CLUSTERS :
-        '/';
+    return '/';
   }
 
   /**
-   * @returns The path that determines if the history menu item is selected. It
-   *     reflects the currently selected tab.
+   * @returns The path that determines if the history menu item is selected.
    */
   protected getHistoryItemPath_(): string {
-    return this.showHistoryClusters_ &&
-            TABBED_PAGES[this.selectedTab] === Page.HISTORY_CLUSTERS ?
-        Page.HISTORY_CLUSTERS :
-        Page.HISTORY;
+    return Page.HISTORY;
   }
 }
 

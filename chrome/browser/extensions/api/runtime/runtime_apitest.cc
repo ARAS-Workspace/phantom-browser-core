@@ -56,19 +56,12 @@
 #include "partition_alloc/buildflags.h"
 #include "url/url_constants.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/test/base/ui_test_utils.h"
-#endif
-
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-#include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
-#endif
 
 // Includes used only by the dangling-pointer regression test below.
-#if !BUILDFLAG(IS_ANDROID) && PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS) && \
-    !BUILDFLAG(IS_CHROMEOS)
+#if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
 #include "base/allocator/partition_alloc_features.h"
 #include "base/functional/callback_helpers.h"
 #include "base/scoped_observation.h"
@@ -231,23 +224,13 @@ IN_PROC_BROWSER_TEST_P(RuntimeGetPlatformInfoTest,
           new RuntimeGetPlatformInfoFunction(), "[]", profile()));
   EXPECT_TRUE(dict.contains("os"));
   EXPECT_TRUE(dict.contains("arch"));
-#if defined(ARCH_CPU_RISCV64) || BUILDFLAG(IS_ANDROID)
+#if defined(ARCH_CPU_RISCV64)
   // Native Client had never supported RISC-V ISA or Android OS.
   EXPECT_FALSE(dict.contains("nacl_arch"));
 #else
   EXPECT_EQ(dict.contains("nacl_arch"), GetParam());
 #endif
 }
-
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-// Tests chrome.runtime.getPackageDirectory with an app.
-IN_PROC_BROWSER_TEST_F(PlatformAppBrowserTest,
-                       ChromeRuntimeGetPackageDirectoryEntryApp) {
-  ASSERT_TRUE(RunExtensionTest("api_test/runtime/get_package_directory/app",
-                               {.launch_as_platform_app = true}))
-      << message_;
-}
-#endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
 
 // Tests chrome.runtime.getPackageDirectory with an extension. Note: we use
 // an html page in this test as getPackageDirectory isn't exposed on service
@@ -363,35 +346,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionApiTest, ChromeRuntimeReload) {
   ready_listener_done.Reply("done");
   EXPECT_TRUE(reload_catcher.GetNextResult());
 }
-
-#if BUILDFLAG(ENABLE_PLATFORM_APPS)
-IN_PROC_BROWSER_TEST_F(RuntimeApiTest, ChromeRuntimeReloadApp) {
-  scoped_refptr<const Extension> extension;
-
-  // Load and launch the app and wait for it to create a window.
-  extension = base::WrapRefCounted(
-      LoadAndLaunchApp(test_data_dir_.AppendASCII("runtime/platform_app")));
-
-  const ExtensionId extension_id = extension->id();
-  ExtensionRegistry* registry = ExtensionRegistry::Get(profile());
-
-  // Reload the extension and wait for a pair of
-  // ExtensionRegistry::OnExtensionUnloaded()/Loaded() calls.
-  TestExtensionRegistryObserver registry_observer(registry, extension_id);
-  ASSERT_TRUE(ExecuteScriptInBackgroundPageNoWait(extension_id,
-                                                  "chrome.runtime.reload();"));
-  ASSERT_EQ(extension, registry_observer.WaitForExtensionUnloaded());
-  EXPECT_TRUE(registry->disabled_extensions().Contains(extension_id));
-  ASSERT_TRUE(extension = registry_observer.WaitForExtensionLoaded());
-  ASSERT_EQ(extension->id(), extension_id);
-  EXPECT_TRUE(registry->enabled_extensions().Contains(extension_id));
-
-  // Reloading the app should launch it again automatically.
-  // Wait for the app to create a new window.
-  ResultCatcher catcher;
-  ASSERT_TRUE(catcher.GetNextResult());
-}
-#endif  // BUILDFLAG(ENABLE_PLATFORM_APPS)
 
 // Tests sending messages from a webpage in the extension using
 // chrome.runtime.sendMessage and responding to those from the extension's
@@ -602,10 +556,7 @@ IN_PROC_BROWSER_TEST_F(RuntimeAPIUpdateTest,
 
 // The bug this test reproduces can only be detected when dangling-pointer
 // checks are compiled in, so the test is built only in that case.
-// Also exclude from ChromeOS because multiple profiles aren't supported there,
-// so the test can't be set up properly.
-#if !BUILDFLAG(IS_ANDROID) && PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS) && \
-    !BUILDFLAG(IS_CHROMEOS)
+#if PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
 namespace {
 
 // Test helper. When the observed profile is about to be destroyed, it fires the
@@ -693,9 +644,7 @@ IN_PROC_BROWSER_TEST_F(RuntimeOnInstalledShutdownTest,
   // Run the queued task; it must not crash.
   base::RunLoop().RunUntilIdle();
 }
-#endif  // !BUILDFLAG(IS_ANDROID) &&
-        // PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS) &&
-        // !BUILDFLAG(IS_CHROMEOS)
+#endif  // PA_BUILDFLAG(ENABLE_DANGLING_RAW_PTR_CHECKS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 // TODO(crbug.com/423725749): Port to desktop Android when a cross-platform
@@ -792,7 +741,7 @@ IN_PROC_BROWSER_TEST_F(RuntimeApiTest,
   ASSERT_TRUE(extension_registrar()->IsExtensionEnabled(extension->id()));
 
   // Blocklist extension.
-  blocklist_prefs::SetSafeBrowsingExtensionBlocklistState(
+  blocklist_prefs::AddOmahaBlocklistState(
       extension->id(), BitMapBlocklistState::BLOCKLISTED_MALWARE,
       ExtensionPrefs::Get(profile()));
 
@@ -868,7 +817,6 @@ IN_PROC_BROWSER_TEST_F(ChromeRuntimeUninstallURLHistogramTest, UninstallURL) {
 
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-#if !BUILDFLAG(IS_ANDROID)
 // Regression test for https://crbug.com/40822787 - whether a tab opened
 // from the background page (via `window.open(...)`) will be correctly
 // marked as `mojom::ViewType::kTabContents`.
@@ -926,7 +874,6 @@ IN_PROC_BROWSER_TEST_F(RuntimeApiTest,
     ASSERT_EQ(new_tab_url.spec(), url->GetString());
   }
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 class RuntimeGetContextsApiTest : public ExtensionApiTest {
  public:
@@ -1294,7 +1241,6 @@ IN_PROC_BROWSER_TEST_F(RuntimeGetContextsApiTest, GetOffscreenDocumentContext) {
   EXPECT_THAT(background_contexts, base::test::IsJson(expected));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // TODO(crbug.com/405218955): Support side panel on desktop Android.
 class RuntimeGetContextsSidePanelTest : public RuntimeGetContextsApiTest {
  public:
@@ -1457,8 +1403,6 @@ IN_PROC_BROWSER_TEST_F(RuntimeGetContextsSidePanelTest,
   // GetNextResult() returns false and prints the JS error message.
   EXPECT_TRUE(catcher.GetNextResult()) << catcher.message();
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Tests the behavior of `runtime.getContexts()` with a split-mode incognito
 // extension. In split mode, the extension should only be able to access data
@@ -1646,7 +1590,6 @@ IN_PROC_BROWSER_TEST_F(RuntimeGetContextsApiTest,
   }
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // This is a manifest V2 test meant to ensure test coverage for
 // chrome.extension.getURL, which is deprecated and unavailable
 // in MV3.
@@ -1693,8 +1636,8 @@ class GetContextsWithDeveloperToolsOpened
       const GetContextsWithDeveloperToolsOpened&) = delete;
 };
 
-// TODO(crbug.com/357845909): flaky on ChromeOS and Linux MSAN.
-#if defined(MEMORY_SANITIZER) && (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))
+// TODO(crbug.com/357845909): flaky on Linux MSAN.
+#if defined(MEMORY_SANITIZER) && BUILDFLAG(IS_LINUX)
 #define MAYBE_ReturnsDevToolsContext DISABLED_ReturnsDevToolsContext
 #else
 #define MAYBE_ReturnsDevToolsContext ReturnsDevToolsContext
@@ -1772,6 +1715,5 @@ INSTANTIATE_TEST_SUITE_P(UndockedDevTools,
 INSTANTIATE_TEST_SUITE_P(DockedDevTools,
                          GetContextsWithDeveloperToolsOpened,
                          ::testing::Values(true) /* open_docked */);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace extensions

@@ -6,12 +6,10 @@ include_rules = [
   "+components/custom_handlers",
   "+components/download",
   "+components/guest_view",
-  "+components/image_fetcher",
   "+components/input",
   "+components/javascript_dialogs",
   "+components/keyed_service",
   "+components/pref_registry",
-  "+components/safe_browsing",
   "+components/services/unzip/content",
   "+components/services/unzip/public",
   "+components/sessions",
@@ -19,7 +17,6 @@ include_rules = [
   "+components/storage_monitor",
   "+components/strings/grit",
   "+components/sync",
-  "+components/supervised_user",
   "+components/sync_preferences",
   "+components/update_client",
   "+components/user_manager",
@@ -33,10 +30,7 @@ include_rules = [
   "+components/web_modal",
   "+components/zoom",
   "+content/public/browser",
-  "+device/bluetooth",
-  "+google_apis/common",
   "+google_apis/gaia",
-  "+google_apis/google_api_keys.h",
   "+gpu/config",
   "+grit/extensions_strings.h",
   "+net",
@@ -97,9 +91,5 @@ specific_include_rules = {
   "extension_prefs.cc": [
     # For CONTENT_SETTING_ALLOW / BLOCK.
     "+components/content_settings/core/common",
-  ],
-  "install_signer.cc": [
-    "+rlz/buildflags/buildflags.h",
-    "+rlz/lib/machine_id.h",
   ],
 }

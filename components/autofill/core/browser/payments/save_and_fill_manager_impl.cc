@@ -19,7 +19,6 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
 #include "base/values.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
@@ -276,10 +275,6 @@ void SaveAndFillManagerImpl::PopulateCreditCardInfo(
   card.SetInfo(CREDIT_CARD_EXP_2_DIGIT_YEAR,
                user_provided_card_save_and_fill_details.expiration_date_year,
                app_locale);
-#if BUILDFLAG(IS_IOS)
-  card.SetNickname(
-      user_provided_card_save_and_fill_details.nickname.value_or(u""));
-#endif
 }
 
 bool SaveAndFillManagerImpl::IsCreditCardUploadEnabled() const {

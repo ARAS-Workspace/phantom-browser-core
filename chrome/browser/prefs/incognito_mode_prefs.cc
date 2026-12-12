@@ -14,18 +14,9 @@
 #include "chrome/common/channel_info.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
-#include "components/enterprise/isolated_mode/settings.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/win/parental_controls.h"
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/android/partner_browser_customizations.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 using policy::IncognitoModeAvailability;
 
@@ -66,10 +57,6 @@ void IncognitoModePrefs::RegisterProfilePrefs(
   registry->RegisterIntegerPref(
       policy::policy_prefs::kIncognitoModeAvailability,
       static_cast<int>(kDefaultAvailability));
-#if BUILDFLAG(IS_ANDROID)
-  registry->RegisterBooleanPref(prefs::kIncognitoReauthenticationForAndroid,
-                                false);
-#endif
 }
 
 // static
@@ -107,23 +94,12 @@ bool IncognitoModePrefs::CanOpenBrowser(Profile* profile) {
 bool IncognitoModePrefs::IsIncognitoAllowed(Profile* profile) {
   return !profile->IsGuestSession() &&
          IncognitoModePrefs::GetAvailability(profile->GetPrefs()) !=
-             IncognitoModeAvailability::kDisabled &&
-         // For enterprise profiles, Isolated Mode replaces standard Incognito
-         // Mode. Therefore, Incognito is not allowed when Isolated Mode is
-         // enabled.
-         !enterprise_isolated_mode::IsolatedModeReplacesIncognito(
-             *profile->GetPrefs(), chrome::GetChannel());
+             IncognitoModeAvailability::kDisabled;
 }
 
 // static
 bool IncognitoModePrefs::ArePlatformParentalControlsEnabled() {
-#if BUILDFLAG(IS_WIN)
-  return GetWinParentalControls().logging_required;
-#elif BUILDFLAG(IS_ANDROID)
-  return android::PartnerBrowserCustomizations::IsIncognitoDisabled();
-#else
   return false;
-#endif
 }
 
 // static

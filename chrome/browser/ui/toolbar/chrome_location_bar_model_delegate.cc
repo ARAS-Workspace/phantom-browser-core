@@ -9,8 +9,6 @@
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_ui_interface.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
@@ -19,16 +17,12 @@
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/contextual_tasks/public/features.h"
-#include "components/google/core/common/google_util.h"
 #include "components/offline_pages/buildflags/buildflags.h"
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/search/ntp_features.h"
 #include "components/security_interstitials/content/security_interstitial_tab_helper.h"
 #include "components/security_state/core/security_state.h"
 #include "content/public/browser/navigation_controller.h"
@@ -40,11 +34,9 @@
 #include "ui/base/ui_base_features.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/extensions/extension_ui_util.h"
 #include "components/omnibox/browser/vector_icons.h"  // nogncheck
 #include "components/vector_icons/vector_icons.h"     // nogncheck
-#endif
 
 #if BUILDFLAG(ENABLE_OFFLINE_PAGES)
 #include "chrome/browser/offline_pages/offline_page_utils.h"
@@ -132,14 +124,8 @@ bool ChromeLocationBarModelDelegate::ShouldDisplayURL() const {
     return false;
   }
 
-#if !BUILDFLAG(IS_ANDROID)
-  if (IsContextualTasksPage()) {
-    return false;
-  }
-#endif
-
   Profile* profile = GetProfile();
-  return !profile || !search::IsInstantNTPURL(url, profile);
+  return !profile || !search::IsNTPOrRelatedURL(url, profile);
 }
 
 security_state::SecurityLevel ChromeLocationBarModelDelegate::GetSecurityLevel()
@@ -186,13 +172,8 @@ ChromeLocationBarModelDelegate::GetCertificate() const {
 
 const gfx::VectorIcon* ChromeLocationBarModelDelegate::GetVectorIconOverride()
     const {
-#if !BUILDFLAG(IS_ANDROID)
   GURL url;
   GetURL(&url);
-
-  if (IsContextualTasksPage()) {
-    return &vector_icons::kGoogleColorIcon;
-  }
 
   if (url.SchemeIs(content::kChromeUIScheme)) {
     return &(features::IsRoundedIconsEnabled()
@@ -210,7 +191,6 @@ const gfx::VectorIcon* ChromeLocationBarModelDelegate::GetVectorIconOverride()
                  ? vector_icons::kChromeExtensionIcon
                  : vector_icons::kExtensionChromeRefreshOldIcon);
   }
-#endif
 
   return nullptr;
 }
@@ -226,26 +206,6 @@ bool ChromeLocationBarModelDelegate::IsOfflinePage() const {
 #endif
 }
 
-bool ChromeLocationBarModelDelegate::IsNewTabPage() const {
-  content::NavigationEntry* const entry = GetNavigationEntry();
-  if (!entry || entry->IsInitialEntry()) {
-    return false;
-  }
-
-  Profile* const profile = GetProfile();
-  if (!profile) {
-    return false;
-  }
-
-  if (!search::DefaultSearchProviderIsGoogle(profile)) {
-    return false;
-  }
-
-  const GURL& ntp_url = chrome::ChromeUINewTabPageURLAsGURL();
-  return ntp_url.scheme() == entry->GetURL().scheme() &&
-         ntp_url.host() == entry->GetURL().host();
-}
-
 bool ChromeLocationBarModelDelegate::IsNewTabPageURL(const GURL& url) const {
   const GURL& ntp_url = chrome::ChromeUINewTabURLAsGURL();
   return ntp_url.scheme() == url.scheme() && ntp_url.host() == url.host();
@@ -258,31 +218,6 @@ bool ChromeLocationBarModelDelegate::IsHomePage(const GURL& url) const {
   }
 
   return url.spec() == profile->GetPrefs()->GetString(prefs::kHomePage);
-}
-
-bool ChromeLocationBarModelDelegate::IsContextualTasksPage() const {
-  content::NavigationEntry* entry = GetNavigationEntry();
-  if (!entry || entry->IsInitialEntry()) {
-    return false;
-  }
-
-  const auto is_contextual_tasks = [](const GURL& url) {
-    return url.SchemeIs(content::kChromeUIScheme) &&
-           url.GetHost() == chrome::kChromeUIContextualTasksHost &&
-           base::FeatureList::IsEnabled(contextual_tasks::kContextualTasks);
-  };
-  return is_contextual_tasks(entry->GetVirtualURL()) ||
-         is_contextual_tasks(entry->GetURL());
-}
-
-GURL ChromeLocationBarModelDelegate::GetContextualTasksInnerFrameURL() const {
-  if (!IsContextualTasksPage()) {
-    return GURL();
-  }
-
-  auto* contextual_tasks_ui =
-      contextual_tasks::GetWebUiInterface(GetActiveWebContents());
-  return contextual_tasks_ui ? contextual_tasks_ui->GetInnerFrameUrl() : GURL();
 }
 
 content::NavigationController*

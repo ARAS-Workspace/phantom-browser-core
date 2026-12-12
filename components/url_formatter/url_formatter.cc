@@ -627,6 +627,18 @@ std::u16string FormatUrlWithAdjustments(
   url_string.insert(url_string.end(), spec.begin(), spec.begin() + scheme_size);
   new_parsed->scheme = parsed.scheme;
 
+  // chrome: URLs are shown under the phantom: alias. The URL keeps the chrome:
+  // scheme; url_fixer turns typed phantom: text back into chrome:.
+  static constexpr std::string_view kChromeUIScheme = "chrome";
+  static constexpr std::u16string_view kPhantomUIScheme = u"phantom";
+  if (url.SchemeIs(kChromeUIScheme)) {
+    url_string.replace(0, kChromeUIScheme.size(), kPhantomUIScheme);
+    adjustments->emplace_back(0, kChromeUIScheme.size(),
+                              kPhantomUIScheme.size());
+    scheme_size += kPhantomUIScheme.size() - kChromeUIScheme.size();
+    new_parsed->scheme.len = static_cast<int>(kPhantomUIScheme.size());
+  }
+
   // Username & password.
   if (((format_types & kFormatUrlOmitUsernamePassword) != 0) ||
       ((format_types & kFormatUrlTrimAfterHost) != 0)) {
@@ -760,18 +772,6 @@ std::u16string FormatUrlWithAdjustments(
         url.SchemeIs(url::kMailToScheme)
             ? new_parsed->scheme.len + 1   // +1 for :.
             : new_parsed->scheme.len + 3;  // +3 for ://.
-#if BUILDFLAG(IS_WIN)
-    // Because there's an additional leading slash after the scheme for local
-    // files on Windows, we should remove it for URL display when eliding
-    // the scheme by offsetting by an additional character.
-    if (url.SchemeIs(url::kFileScheme) &&
-        base::StartsWith(url_string, u"file:///",
-                         base::CompareCase::INSENSITIVE_ASCII)) {
-      ++new_parsed->path.begin;
-      ++scheme_size;
-      ++scheme_and_separator_len;
-    }
-#endif
 
     url_string.erase(0, scheme_size);
     // Because offsets in the |adjustments| are already calculated with respect

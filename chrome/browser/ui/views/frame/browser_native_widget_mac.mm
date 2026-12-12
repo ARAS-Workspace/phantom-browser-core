@@ -17,7 +17,6 @@
 #include "chrome/browser/apps/app_shim/app_shim_manager_mac.h"
 #include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
 #include "chrome/browser/global_keyboard_shortcuts_mac.h"
-#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/actions/chrome_action_properties.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -30,7 +29,6 @@
 #import "chrome/browser/ui/cocoa/touchbar/browser_window_touch_bar_controller.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #include "chrome/browser/ui/layout_constants.h"
-#include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_metrics.h"
@@ -49,8 +47,8 @@
 #include "components/dom_distiller/content/browser/distillable_page_utils.h"
 #include "components/dom_distiller/core/url_utils.h"
 #include "components/input/native_web_keyboard_event.h"
-#include "components/lens/lens_features.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
+#include "components/prefs/pref_service.h"
 #import "components/omnibox/common/omnibox_feature_configs.h"
 #import "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
 #import "components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h"
@@ -413,12 +411,6 @@ void BrowserNativeWidgetMac::ValidateUserInterfaceItem(
           browser->GetType() == BrowserWindowInterface::Type::TYPE_DEVTOOLS;
       break;
     }
-    case IDC_ROUTE_MEDIA: {
-      // Hide this menu option if Media Router is disabled.
-      result->new_hidden_state =
-          !media_router::MediaRouterEnabled(browser->GetProfile());
-      break;
-    }
     case IDC_BACK:
     case IDC_BOOKMARK_ALL_TABS:
     case IDC_BOOKMARK_THIS_TAB:
@@ -500,25 +492,6 @@ void BrowserNativeWidgetMac::ValidateUserInterfaceItem(
       result->enable =
           !prefs->FindPreference(omnibox::kPreventUrlElisionsInOmnibox)
                ->IsManaged();
-      break;
-    }
-    case IDC_SHOW_GOOGLE_LENS_SHORTCUT: {
-      PrefService* prefs = browser->GetProfile()->GetPrefs();
-      result->new_toggle_state =
-          prefs->GetBoolean(omnibox::kShowGoogleLensShortcut);
-      // Disable this menu option if the LensOverlay feature is not enabled.
-      result->enable =
-          lens::features::IsOmniboxEntryPointEnabled() &&
-          lens::LensOverlayEntryPointController::From(browser)->IsEnabled();
-      break;
-    }
-    case IDC_SHOW_AI_MODE_OMNIBOX_BUTTON: {
-      PrefService* prefs = browser->GetProfile()->GetPrefs();
-      result->new_toggle_state =
-          prefs->GetBoolean(omnibox::kShowAiModeOmniboxButton);
-      // Disable this menu option if the AI Mode feature is not enabled.
-      result->enable =
-          omnibox::ShouldShowAimContextMenuOption(browser->GetProfile());
       break;
     }
     case IDC_SHOW_SEARCH_TOOLS: {

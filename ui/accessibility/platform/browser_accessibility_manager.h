@@ -60,14 +60,10 @@ namespace ui {
 // Required by the several platform specific
 // `BrowserAccessibilityManager::ToBrowserAccessibilityManager...()` methods
 // declared below.
-#if BUILDFLAG(IS_WIN)
-class BrowserAccessibilityManagerWin;
-#elif BUILDFLAG(USE_ATK)
+#if BUILDFLAG(USE_ATK)
 class BrowserAccessibilityManagerAuraLinux;
 #elif BUILDFLAG(IS_MAC)
 class BrowserAccessibilityManagerMac;
-#elif BUILDFLAG(IS_IOS)
-class BrowserAccessibilityManagerIOS;
 #endif
 
 // To be called when a BrowserAccessibilityManager fires a generated event.
@@ -319,10 +315,6 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityManager
   // highlighted matches are deactivated.
   virtual void OnFindInPageTermination() {}
 
-#if BUILDFLAG(IS_WIN)
-  BrowserAccessibilityManagerWin* ToBrowserAccessibilityManagerWin();
-#endif
-
 #if BUILDFLAG(USE_ATK)
   BrowserAccessibilityManagerAuraLinux*
   ToBrowserAccessibilityManagerAuraLinux();
@@ -330,10 +322,6 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityManager
 
 #if BUILDFLAG(IS_MAC)
   BrowserAccessibilityManagerMac* ToBrowserAccessibilityManagerMac();
-#endif
-
-#if BUILDFLAG(IS_IOS)
-  BrowserAccessibilityManagerIOS* ToBrowserAccessibilityManagerIOS();
 #endif
 
   // Returns the object that has focus, starting at the top of the frame tree,
@@ -637,7 +625,7 @@ class COMPONENT_EXPORT(AX_PLATFORM) BrowserAccessibilityManager
   static bool never_suppress_or_delay_events_for_testing_;
 
   // For debug only: True when handling OnAccessibilityEvents.
-#if BUILDFLAG(IS_WIN) || DCHECK_IS_ON()
+#if DCHECK_IS_ON()
   bool in_on_accessibility_events_ = false;
 #endif  // DCHECK_IS_ON()
 

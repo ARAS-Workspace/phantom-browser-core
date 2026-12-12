@@ -10,10 +10,6 @@
 #include "google_apis/gaia/gaia_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if !BUILDFLAG(IS_FUCHSIA)
-#include "pdf/buildflags.h"  // nogncheck
-#endif                       // !BUILDFLAG(IS_FUCHSIA)
-
 namespace {
 struct AccessTokenRestrictionTestParam {
   std::string scope;
@@ -35,17 +31,8 @@ const AccessTokenRestrictionTestParam kTestParams[] = {
  {GaiaConstants::kSecureConnectOAuth2Scope, OAuth2ScopeRestriction::kNoRestriction},
  // keep-sorted end
  {GaiaConstants::kDeviceManagementServiceOAuth,
-#if BUILDFLAG(IS_ANDROID)
-  OAuth2ScopeRestriction::kNoRestriction
-#else
   OAuth2ScopeRestriction::kSignedIn
-#endif
  },
-#if !BUILDFLAG(IS_FUCHSIA)
-#if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
- {GaiaConstants::kDriveOAuth2Scope, OAuth2ScopeRestriction::kNoRestriction},
-#endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-#endif  // !BUILDFLAG(IS_FUCHSIA)
 };
 // clang-format on
 
@@ -62,30 +49,10 @@ INSTANTIATE_TEST_SUITE_P(,
 TEST(AccessTokenRestrictionTest, PrivilegedOAuth2Consumer) {
   EXPECT_TRUE(signin::IsPrivilegedOAuth2Consumer(
       signin::OAuthConsumerId::kExtensionsIdentityAPI));
-  EXPECT_FALSE(signin::IsPrivilegedOAuth2Consumer(
-      signin::OAuthConsumerId::kSyncDeviceStatisticsMetrics));
+  EXPECT_FALSE(
+      signin::IsPrivilegedOAuth2Consumer(signin::OAuthConsumerId::kSync));
   EXPECT_FALSE(signin::IsPrivilegedOAuth2Consumer(
       signin::OAuthConsumerId::kOptimizationGuideGetHints));
-}
-
-TEST(AccessTokenRestrictionTest, ConsumerAllowlistedForScope) {
-  EXPECT_TRUE(signin::IsConsumerAllowlistedForScope(
-      signin::OAuthConsumerId::kTabContextContainersService,
-      GaiaConstants::kChromeSyncOAuth2Scope));
-
-  EXPECT_TRUE(signin::IsConsumerAllowlistedForScope(
-      signin::OAuthConsumerId::kSyncDeviceStatisticsMetrics,
-      GaiaConstants::kChromeSyncOAuth2Scope));
-
-  // Same consumer, different scope.
-  EXPECT_FALSE(signin::IsConsumerAllowlistedForScope(
-      signin::OAuthConsumerId::kSyncDeviceStatisticsMetrics,
-      GaiaConstants::kGoogleUserInfoEmail));
-
-  // Different consumer, same scope.
-  EXPECT_FALSE(signin::IsConsumerAllowlistedForScope(
-      signin::OAuthConsumerId::kOptimizationGuideGetHints,
-      GaiaConstants::kChromeSyncOAuth2Scope));
 }
 
 // Move this test `AccessTokenRestrictionParamTest.VerifyScope` when

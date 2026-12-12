@@ -12,17 +12,12 @@
 #include "base/memory/raw_ptr.h"
 #include "base/process/process.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "net/base/net_export.h"
 #include "net/disk_cache/blockfile/backend_impl.h"
 #include "net/disk_cache/blockfile/disk_format.h"
 #include "net/disk_cache/blockfile/entry_impl.h"
 #include "net/disk_cache/blockfile/errors.h"
 #include "net/disk_cache/blockfile/stress_support.h"
-
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-#endif
 
 using base::Time;
 using base::TimeTicks;
@@ -88,7 +83,7 @@ enum CrashLocation {
 // builds, according to the value of g_rankings_crash. This used by
 // crash_cache.exe to generate unit-test files.
 void GenerateCrash(CrashLocation location) {
-#if !defined(NDEBUG) && !BUILDFLAG(IS_IOS)
+#if !defined(NDEBUG)
   if (disk_cache::NO_CRASH == disk_cache::g_rankings_crash)
     return;
   switch (location) {

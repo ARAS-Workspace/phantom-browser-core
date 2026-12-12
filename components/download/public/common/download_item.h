@@ -461,17 +461,6 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItem : public base::SupportsUserData {
   // if no special rename handling is required.
   virtual DownloadItemRenameHandler* GetRenameHandler() = 0;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Gets whether the download is triggered from external app.
-  virtual bool IsFromExternalApp() = 0;
-
-  // Whether the original URL can be auto opened after download. Certain
-  // download shouldn't be auto-opened after completion, e.g. triggered by
-  // context menu or from the download service, or has "content-disposition:
-  // attachment" in header.
-  virtual bool AllowAutoOpenAfterCompletion() = 0;
-#endif  // BUILDFLAG(IS_ANDROID)
-
   //    Progress State accessors -----------------------------------------------
 
   // Simple calculation of the amount of time remaining to completion. Fills
@@ -564,19 +553,6 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadItem : public base::SupportsUserData {
 
   // TODO(rdsmith): These should all be removed; the download item should
   // control its own state transitions.
-
-  // Called if a check of the download contents was performed and the results of
-  // the test are available. This should only be called after AllDataSaved() is
-  // true. If |reason| is not DOWNLOAD_INTERRUPT_REASON_NONE, then the download
-  // file should be blocked.
-  // TODO(crbug.com/40525770): Move DownloadInterruptReason out of here and add
-  // a new  Interrupt method instead. Same for other methods supporting
-  // interruptions.
-  virtual void OnContentCheckCompleted(DownloadDangerType danger_type,
-                                       DownloadInterruptReason reason) = 0;
-
-  // Called when async scanning completes with the given |danger_type|.
-  virtual void OnAsyncScanningCompleted(DownloadDangerType danger_type) = 0;
 
   // Mark the download to be auto-opened when completed.
   virtual void SetOpenWhenComplete(bool open) = 0;

@@ -16,19 +16,13 @@
 #include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
-#include "components/update_client/update_client.h"
 #include "extensions/browser/extension_management_client.h"
 #include "extensions/browser/extensions_browser_client.h"
-#include "extensions/browser/safe_browsing_delegate.h"
 #include "extensions/browser/updater/extension_cache.h"
 #include "extensions/common/extension_id.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
-
-namespace update_client {
-class Configurator;
-}
 
 namespace extensions {
 class KioskDelegate;
@@ -64,10 +58,6 @@ class TestExtensionsBrowserClient : public ExtensionsBrowserClient {
     extension_management_client_ = std::move(client);
   }
 
-  // Sets a factory to respond to calls of the CreateUpdateClient method.
-  void SetUpdateClientFactory(
-      base::RepeatingCallback<update_client::UpdateClient*(void)> factory);
-
   // Sets the main browser context. Only call if a BrowserContext was not
   // already provided. `main_context` must not be an incognito context.
   void SetMainContext(content::BrowserContext* main_context);
@@ -98,9 +88,6 @@ class TestExtensionsBrowserClient : public ExtensionsBrowserClient {
       content::BrowserContext* context) override;
   bool AreExtensionsDisabledForContext(
       content::BrowserContext* context) override;
-#if BUILDFLAG(IS_CHROMEOS)
-  bool IsActiveContext(content::BrowserContext* browser_context) const override;
-#endif
   bool IsGuestSession(content::BrowserContext* context) const override;
   bool IsExtensionIncognitoEnabled(
       const ExtensionId& extension_id,
@@ -172,18 +159,10 @@ class TestExtensionsBrowserClient : public ExtensionsBrowserClient {
   ExtensionWebContentsObserver* GetExtensionWebContentsObserver(
       content::WebContents* web_contents) override;
   KioskDelegate* GetKioskDelegate() override;
-  SafeBrowsingDelegate* GetSafeBrowsingDelegate() override;
   UserScriptListener* GetUserScriptListener() override;
-  scoped_refptr<update_client::UpdateClient> CreateUpdateClient(
-      scoped_refptr<update_client::Configurator> configurator) override;
-  scoped_refptr<update_client::Configurator> CreateUpdateClientConfigurator(
-      content::BrowserContext* context) override;
   std::string GetApplicationLocale() override;
   ExtensionManagementClient* GetExtensionManagementClient(
       content::BrowserContext* context) override;
-
-  bool IsTelemetryLoggingEnabled(content::BrowserContext* context) override;
-  void SetTelemetryLoggingEnabled(bool enabled);
 
   ExtensionSystemProvider* extension_system_factory() {
     return extension_system_factory_;
@@ -198,12 +177,6 @@ class TestExtensionsBrowserClient : public ExtensionsBrowserClient {
 
   std::unique_ptr<ExtensionCache> extension_cache_;
 
-  bool telemetry_logging_enabled_ = false;
-
-  base::RepeatingCallback<update_client::UpdateClient*(void)>
-      update_client_factory_;
-
-  std::unique_ptr<SafeBrowsingDelegate> safe_browsing_delegate_;
   std::unique_ptr<ExtensionManagementClient> extension_management_client_;
   std::unique_ptr<KioskDelegate> kiosk_delegate_;
 };

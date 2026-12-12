@@ -12,14 +12,12 @@
 #include "base/run_loop.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/extensions/chrome_app_icon_delegate.h"
-#include "chrome/browser/extensions/chrome_app_icon_loader.h"
 #include "chrome/browser/extensions/chrome_app_icon_service.h"
 #include "chrome/browser/extensions/extension_service.h"
 #include "chrome/browser/extensions/extension_service_test_base.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_constants.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/app_icon_loader/app_icon_loader_delegate.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_registrar.h"
 #include "extensions/common/constants.h"
@@ -27,15 +25,6 @@
 #include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/image/image_skia_rep.h"
 #include "ui/gfx/image/image_unittest_util.h"
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/public/cpp/app_list/app_list_config.h"
-#include "chrome/browser/ash/app_list/arc/arc_app_test.h"
-#include "chrome/browser/ash/arc/arc_util.h"
-#include "chrome/browser/ash/extensions/gfx_utils.h"
-#include "chromeos/ash/experiences/arc/test/fake_app_instance.h"
-#include "ui/chromeos/resources/grit/ui_chromeos_resources.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace extensions {
 
@@ -105,32 +94,6 @@ class TestAppIcon : public ChromeAppIconDelegate {
   base::OnceClosure icon_updated_callback_;
 };
 
-// Receives icon image updates from ChromeAppIconLoader.
-class TestAppIconLoader : public AppIconLoaderDelegate {
- public:
-  TestAppIconLoader() = default;
-
-  TestAppIconLoader(const TestAppIconLoader&) = delete;
-  TestAppIconLoader& operator=(const TestAppIconLoader&) = delete;
-
-  ~TestAppIconLoader() override = default;
-
-  // AppIconLoaderDelegate:
-  void OnAppImageUpdated(
-      const std::string& app_id,
-      const gfx::ImageSkia& image,
-      bool is_placeholder_icon,
-      const std::optional<gfx::ImageSkia>& badge_image) override {
-    image_skia_ = image;
-  }
-
-  gfx::ImageSkia& icon() { return image_skia_; }
-  const gfx::ImageSkia& icon() const { return image_skia_; }
-
- private:
-  gfx::ImageSkia image_skia_;
-};
-
 // Returns true if provided |image| consists from only empty pixels.
 bool IsBlankImage(const gfx::ImageSkia& image) {
   if (!image.width() || !image.height())
@@ -170,27 +133,6 @@ bool IsGrayscaleImage(const gfx::ImageSkia& image) {
 bool AreEqual(const gfx::ImageSkia& image1, const gfx::ImageSkia& image2) {
   return gfx::test::AreImagesEqual(gfx::Image(image1), gfx::Image(image2));
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Returns true if |res| image is the |src| image with badge identified by
-// |badge_type| resource. If |grayscale| is true applies HSL shift for the
-// comparison.
-bool IsBadgeApplied(const gfx::ImageSkia& src,
-                    const gfx::ImageSkia& res,
-                    ChromeAppIcon::Badge badge_type,
-                    bool grayscale) {
-  src.EnsureRepsForSupportedScales();
-  gfx::ImageSkia reference_src = src.DeepCopy();
-  if (grayscale) {
-    constexpr color_utils::HSL shift = {-1, 0, 0.6};
-    reference_src =
-        gfx::ImageSkiaOperations::CreateHSLShiftedImage(reference_src, shift);
-  }
-  util::ApplyBadge(&reference_src, badge_type);
-
-  return AreEqual(reference_src, res);
-}
-#endif
 
 }  // namespace
 
@@ -246,13 +188,7 @@ TEST_F(ChromeAppIconTest, IconLifeCycle) {
   const size_t update_count_after_disable = reference_icon.icon_update_count();
   EXPECT_NE(2U, update_count_after_disable);
   EXPECT_FALSE(IsBlankImage(reference_icon.image_skia()));
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(IsBadgeApplied(image_before_disable, reference_icon.image_skia(),
-                             ChromeAppIcon::Badge::kBlocked,
-                             true /* grayscale */));
-#else
   EXPECT_TRUE(IsGrayscaleImage(reference_icon.image_skia()));
-#endif
 
   // Reenable extension. It should match previous enabled image
   registrar()->EnableExtension(kTestAppId);
@@ -277,54 +213,5 @@ TEST_F(ChromeAppIconTest, IconRelease) {
 
   test_icon2.Reset();
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-
-TEST_F(ChromeAppIconTest, ChromeBadging) {
-  ArcAppTest arc_app_test;
-  // TODO(crbug.com/454468678): This should be called before profile is created.
-  arc_app_test.PreProfileSetUp();
-  arc_app_test.PostProfileSetUp(profile());
-
-  TestAppIcon reference_icon(profile(), kTestAppId,
-                             extension_misc::EXTENSION_ICON_MEDIUM);
-  // Wait until reference data is loaded.
-  EXPECT_FALSE(reference_icon.image_skia().GetRepresentation(1.0f).is_null());
-  reference_icon.WaitForIconUpdates();
-  EXPECT_FALSE(IsBlankImage(reference_icon.image_skia()));
-
-  reference_icon.GetIconUpdateCountAndReset();
-  const gfx::ImageSkia image_before_badging = reference_icon.image_skia();
-
-  // Badging should be applied once package is installed.
-  std::vector<arc::mojom::AppInfoPtr> fake_apps =
-      ArcAppTest::CloneApps(arc_app_test.fake_apps());
-  fake_apps[0]->package_name = arc_app_test.fake_packages()[0]->package_name;
-  arc_app_test.app_instance()->SendRefreshAppList(fake_apps);
-  arc_app_test.app_instance()->SendRefreshPackageList(
-      ArcAppTest::ClonePackages(arc_app_test.fake_packages()));
-
-  // Expect the package list refresh to generate two icon updates - one called
-  // by ArcAppListPrefs, and one called by LaunchExtensionAppUpdate.
-  EXPECT_EQ(2U, reference_icon.icon_update_count());
-  EXPECT_FALSE(AreEqual(reference_icon.image_skia(), image_before_badging));
-  EXPECT_TRUE(IsBadgeApplied(image_before_badging, reference_icon.image_skia(),
-                             ChromeAppIcon::Badge::kChrome,
-                             false /* grayscale */));
-
-  // Opts out the Play Store. Badge should be gone and icon image is the same
-  // as it was before badging.
-  arc::SetArcPlayStoreEnabledForProfile(profile(), false);
-  // Wait for the asynchronous ArcAppListPrefs::RemoveAllAppsAndPackages to be
-  // called.
-  arc_app_test.WaitForRemoveAllApps();
-  EXPECT_TRUE(AreEqual(reference_icon.image_skia(), image_before_badging));
-
-  arc_app_test.PreProfileTearDown();
-  // TODO(crbug.com/454468678): This should be called after profile is deleted.
-  arc_app_test.PostProfileTearDown();
-}
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace extensions

@@ -35,13 +35,9 @@ DECLARE_FEATURE_PROMO_PRECONDITION_IDENTIFIER_VALUE(
     kToolbarNotCollapsedPrecondition);
 DECLARE_FEATURE_PROMO_PRECONDITION_IDENTIFIER_VALUE(
     kBrowserNotClosingPrecondition);
-DECLARE_FEATURE_PROMO_PRECONDITION_IDENTIFIER_VALUE(
-    kNoCriticalNoticeShowingPrecondition);
 DECLARE_FEATURE_PROMO_PRECONDITION_IDENTIFIER_VALUE(kUserNotActivePrecondition);
 DECLARE_FEATURE_PROMO_PRECONDITION_IDENTIFIER_VALUE(
     kEnterprisePolicyNotBlockingPrecondition);
-DECLARE_FEATURE_PROMO_PRECONDITION_IDENTIFIER_VALUE(
-    kActorNotActuatingActiveTabPrecondition);
 
 // Requires that the window a promo will be shown in is active.
 class WindowActivePrecondition
@@ -121,23 +117,6 @@ class BrowserNotClosingPrecondition
   const raw_ref<BrowserView> browser_view_;
 };
 
-// Certain critical notices do not (yet) use the Product Messaging Service.
-// TODO(https://crbug.com/324785292): When the migration is done, remove this
-// precondition.
-class NoCriticalNoticeShowingPrecondition
-    : public user_education::FeaturePromoPreconditionBase {
- public:
-  explicit NoCriticalNoticeShowingPrecondition(BrowserView& browser_view);
-  ~NoCriticalNoticeShowingPrecondition() override;
-
-  // FeaturePromoPreconditionBase:
-  user_education::FeaturePromoResult CheckPrecondition(
-      user_education::UnownedTypedDataCollection& data) const override;
-
- private:
-  const raw_ref<BrowserView> browser_view_;
-};
-
 // Don't show heavyweight notices while the user is typing.
 class UserNotActivePrecondition
     : public user_education::FeaturePromoPreconditionBase,
@@ -181,22 +160,6 @@ class EnterprisePolicyNotBlockingPrecondition
   // FeaturePromoPreconditionBase:
   user_education::FeaturePromoResult CheckPrecondition(
       user_education::UnownedTypedDataCollection& data) const override;
-};
-
-// Requires that the active tab is not being actuated by an actor.
-class ActorNotActuatingActiveTabPrecondition
-    : public user_education::FeaturePromoPreconditionBase {
- public:
-  explicit ActorNotActuatingActiveTabPrecondition(
-      BrowserWindowInterface& browser_window_interface);
-  ~ActorNotActuatingActiveTabPrecondition() override;
-
-  // FeaturePromoPreconditionBase:
-  user_education::FeaturePromoResult CheckPrecondition(
-      user_education::UnownedTypedDataCollection& data) const override;
-
- private:
-  const raw_ref<BrowserWindowInterface> browser_window_interface_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_USER_EDUCATION_IMPL_BROWSER_FEATURE_PROMO_PRECONDITIONS_H_

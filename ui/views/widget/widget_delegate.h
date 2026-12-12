@@ -25,7 +25,6 @@
 
 class AutoPipSettingView;
 class DesktopMediaPickerDialogView;
-class DigitalIdentityMultiStepDialogDelegate;
 class ExtensionsMenuCoordinator;
 class ExternalProtocolNoHandlersTelSchemeDialog;
 class ForceInstalledDeprecatedAppsDialogView;
@@ -46,7 +45,6 @@ class ProfilePickerView;
 class SSLClientCertificateSelector;
 class ScheduledRebootDialog;
 class ScreenCaptureNotificationUIViews;
-class SearchEngineChoiceDialog;
 class ShareThisTabDialogView;
 class SigninViewControllerDelegateViews;
 class SimpleWebViewDialog;
@@ -59,11 +57,9 @@ FORWARD_DECLARE_TEST(AcceleratorCommandsFullscreenBrowserTest,
                      ToggleFullscreen);
 FORWARD_DECLARE_TEST(TabStripScrollContainerTest, AnchoredWidgetHidesOnScroll);
 
-#if !BUILDFLAG(IS_CHROMEOS)
 class DownloadBubbleContentsViewTest;
 class DownloadBubbleSecurityViewTest;
 class DownloadToolbarUIController;
-#endif
 
 namespace arc {
 class ArcTaskWindowBuilder;
@@ -362,12 +358,9 @@ class VIEWS_EXPORT WidgetDelegate {
     // These existing cases are "grandfathered in", but there shouldn't be more.
     // See comments atop `SetOwnedByWidget()`.
     friend class ::AutoPipSettingView;
-    friend class ::DigitalIdentityMultiStepDialogDelegate;
-#if !BUILDFLAG(IS_CHROMEOS)
     friend class ::DownloadBubbleContentsViewTest;
     friend class ::DownloadBubbleSecurityViewTest;
     friend class ::DownloadToolbarUIController;
-#endif
     friend class ::ExtensionsMenuCoordinator;
     friend class ::ExternalProtocolNoHandlersTelSchemeDialog;
     friend class ::ForceInstalledDeprecatedAppsDialogView;
@@ -382,7 +375,6 @@ class VIEWS_EXPORT WidgetDelegate {
     friend class ::ProcessSharingInfobarDelegate;
     friend class ::ProfilePickerView;
     friend class ::ScheduledRebootDialog;
-    friend class ::SearchEngineChoiceDialog;
     friend class ::TabModalConfirmDialogViews;
     friend class ::TestBaseWidgetDelegate;
     friend class ::UpdateRecommendedMessageBox;

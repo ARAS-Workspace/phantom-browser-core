@@ -65,7 +65,7 @@ class SandboxedNetworkListBrowserTest : public ContentBrowserTest {
 
     disabled_features.push_back(features::kNetworkServiceInProcess);
 
-#if !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_FUCHSIA)
+#if !BUILDFLAG(IS_MAC)
     if (sandbox_enabled) {
       enabled_features.push_back(
           sandbox::policy::features::kNetworkServiceSandbox);
@@ -73,29 +73,12 @@ class SandboxedNetworkListBrowserTest : public ContentBrowserTest {
       disabled_features.push_back(
           sandbox::policy::features::kNetworkServiceSandbox);
     }
-#endif  // !BUILDFLAG(IS_MAC) && !BUILDFLAG(IS_FUCHSIA)
-
-#if BUILDFLAG(IS_WIN)
-    if (lpac_enabled) {
-      enabled_features.push_back(
-          sandbox::policy::features::kWinSboxNetworkServiceSandboxIsLPAC);
-    } else {
-      disabled_features.push_back(
-          sandbox::policy::features::kWinSboxNetworkServiceSandboxIsLPAC);
-    }
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // !BUILDFLAG(IS_MAC)
 
     scoped_features_.InitWithFeatures(enabled_features, disabled_features);
   }
 
  protected:
-#if BUILDFLAG(IS_ANDROID)
-  void SetUp() override {
-    GTEST_SKIP() << "GetNetworkList not yet supported in Android network "
-                    "sandbox. See https://crbug.com/1381381.";
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-
   void WriteInterfacesToFile(const base::FilePath& path) {
     base::ListValue interfaces_list;
     base::RunLoop run_loop;

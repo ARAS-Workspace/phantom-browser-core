@@ -15,7 +15,6 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/payments/card_unmask_challenge_option.h"
 #include "components/autofill/core/browser/ui/payments/card_unmask_authentication_selection_dialog.h"
@@ -35,9 +34,6 @@ CardUnmaskAuthenticationSelectionDialogControllerImpl::
           std::move(confirm_unmasking_method_callback)),
       cancel_unmasking_closure_(std::move(cancel_unmasking_closure)) {
   CHECK(!challenge_options_.empty());
-#if BUILDFLAG(IS_IOS)
-  selected_challenge_option_id_ = challenge_options_[0].id;
-#endif  // BUILDFLAG(IS_IOS)
 }
 
 CardUnmaskAuthenticationSelectionDialogControllerImpl::

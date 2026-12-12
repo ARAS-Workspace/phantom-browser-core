@@ -38,10 +38,6 @@ namespace url {
 class Origin;
 }  // namespace url
 
-namespace update_client {
-class Configurator;
-}
-
 namespace extensions {
 class ChromeProcessManagerDelegate;
 class ComponentExtensionResourceManager;
@@ -49,7 +45,6 @@ class EventRouterForwarder;
 class ExtensionCache;
 class ExtensionsAPIClient;
 class ProcessManagerDelegate;
-class SafeBrowsingDelegate;
 class ScopedBrowserContextKeepAlive;
 class UserScriptListener;
 
@@ -112,9 +107,6 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
       content::BrowserContext* context) override;
   bool AreExtensionsDisabledForContext(
       content::BrowserContext* context) override;
-#if BUILDFLAG(IS_CHROMEOS)
-  bool IsActiveContext(content::BrowserContext* browser_context) const override;
-#endif
   bool IsGuestSession(content::BrowserContext* context) const override;
   bool IsExtensionIncognitoEnabled(
       const ExtensionId& extension_id,
@@ -190,21 +182,15 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
   void ClearBackForwardCache() override;
   void AttachExtensionTaskManagerTag(content::WebContents* web_contents,
                                      mojom::ViewType view_type) override;
-  scoped_refptr<update_client::UpdateClient> CreateUpdateClient(
-      scoped_refptr<update_client::Configurator>) override;
-  scoped_refptr<update_client::Configurator> CreateUpdateClientConfigurator(
-      content::BrowserContext* context) override;
   std::unique_ptr<ScopedBrowserContextKeepAlive> CreateUpdaterKeepAlive(
       content::BrowserContext* context) override;
   std::unique_ptr<ScopedBrowserContextKeepAlive> CreateCrxInstallerKeepAlive(
       content::BrowserContext* context) override;
   bool IsActivityLoggingEnabled(content::BrowserContext* context) override;
-  bool IsTelemetryLoggingEnabled(content::BrowserContext* context) override;
   void GetTabAndWindowIdForWebContents(content::WebContents* web_contents,
                                        int* tab_id,
                                        int* window_id) override;
   KioskDelegate* GetKioskDelegate() override;
-  SafeBrowsingDelegate* GetSafeBrowsingDelegate() override;
   std::string GetApplicationLocale() override;
   bool IsExtensionEnabled(const ExtensionId& extension_id,
                           content::BrowserContext* context) const override;
@@ -212,8 +198,6 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
   network::mojom::NetworkContext* GetSystemNetworkContext() override;
   UserScriptListener* GetUserScriptListener() override;
   void SignalContentScriptsLoaded(content::BrowserContext* context) override;
-  bool ShouldSchemeBypassNavigationChecks(
-      const std::string& scheme) const override;
   bool IsDefaultSearchEngineRedirect(content::BrowserContext* context,
                                      const GURL& request_url,
                                      const GURL& redirect_url) const override;
@@ -230,10 +214,6 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
                     content::WebContents** web_contents) const override;
   ScriptExecutor* GetScriptExecutorForTab(
       content::WebContents& web_contents) override;
-  bool IsUsbDeviceAllowedByPolicy(content::BrowserContext* context,
-                                  const ExtensionId& extension_id,
-                                  int vendor_id,
-                                  int product_id) const override;
   void GetFavicon(content::BrowserContext* browser_context,
                   const Extension* extension,
                   const GURL& url,
@@ -287,11 +267,6 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
       content::BrowserContext* context) override;
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
-  void CheckManagementPolicy(content::BrowserContext* context) override;
-  scoped_refptr<safe_browsing::SafeBrowsingDatabaseManager>
-  GetSafeBrowsingDatabaseManager() const override;
-  std::optional<safe_browsing::V4ProtocolConfig> GetV4ProtocolConfig()
-      const override;
   void OnActiveTabPermissionGranted(
       const Extension* extension,
       content::WebContents* web_contents) const override;
@@ -316,25 +291,10 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
   InstallStageTracker* GetInstallStageTracker(
       content::BrowserContext* context) override;
   InstallTracker* GetInstallTracker(content::BrowserContext* context) override;
-  InstallVerifier* GetInstallVerifier(
-      content::BrowserContext* context) override;
   SharedModuleService* GetSharedModuleService(
       content::BrowserContext* context) override;
   void UpdateCheckIfEnabled(content::BrowserContext* context) override;
-  base::FilePath GetUserDataDir() override;
-  scoped_refptr<CrxInstaller> CreateCrxInstallerFromDownloadItem(
-      content::BrowserContext* context,
-      const download::DownloadItem& download) override;
-  std::unique_ptr<image_fetcher::ImageDecoder> CreateImageDecoder() override;
   bool CanUseNonComponentExtensions(content::BrowserContext* context) override;
-  void CanInstallExtensionByPolicy(
-      content::BrowserContext* context,
-      const ExtensionId& extension_id,
-      const base::Version& extension_version,
-      base::OnceCallback<void(bool, std::u16string)> callback) override;
-  std::unique_ptr<ExtensionInstallPromptClient> CreateInstallPrompt(
-      content::WebContents* web_contents,
-      std::unique_ptr<InstallPromptData> prompt) override;
 
   void SetAPIClientForTest(std::unique_ptr<ExtensionsAPIClient> client);
 
@@ -367,8 +327,6 @@ class ChromeExtensionsBrowserClient : public ExtensionsBrowserClient {
   std::unique_ptr<ExtensionCache> extension_cache_;
 
   std::unique_ptr<KioskDelegate> kiosk_delegate_;
-
-  std::unique_ptr<SafeBrowsingDelegate> safe_browsing_delegate_;
 
   std::unique_ptr<UserScriptListener> user_script_listener_;
 

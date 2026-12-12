@@ -11,7 +11,6 @@
 #include "base/feature_list.h"
 #include "base/gtest_prod_util.h"
 #include "base/metrics/field_trial_params.h"
-#include "base/time/time.h"
 #include "base/values.h"
 
 class EnterpriseSearchManager;
@@ -50,11 +49,9 @@ regressions. 3 steps:
     my_param = base::FeatureParam<int>(&kMyFeature, "my_param", 0).Get();
   }
 
-
 (2) Use the config:
 
   int x = omnibox_feature_configs::MyFeature::Get().my_param;
-
 
 (3) Override the config in tests:
 
@@ -120,51 +117,6 @@ struct CalcProvider : Config<CalcProvider> {
   // Number of inputs that aren't a clear calculator-y input to continue showing
   // calc suggestions for.
   size_t num_non_calc_inputs;
-};
-
-// AIM related omnibox features.
-struct AiMode : Config<AiMode> {
-  DECLARE_FEATURE(kAllowAiModeMatches);
-  DECLARE_FEATURE(kAiModeEligibility);
-
-  AiMode();
-
-  // Chromium-side guard for AI matches from the search server. Enabling this
-  // won't guarantee AI mode matches are shown; that mostly depends on server
-  // side. But disabling this will hide the server echo matches.
-  bool allow_ai_mode_matches;
-
-  // Deduping doesn't consider extra query params like `udm=50`.
-  // `google.com/?q=query&udm=50` and `google.com/?q=query` would usually be
-  // deduped. This param makes `udm=50` in the match's suggest template a
-  // differentiating signal in deduping. Does not apply to `udm=50` in normal
-  // URLs. Does not apply to e.g. `udm=49` in the suggest template.
-  bool do_not_dedupe_aim_suggestions = true;
-
-  // Navigations that match a site search update the `keyword_search_terms`
-  // table in the history DB. E.g. youtube.com/id/x, google.com/?q=x, or
-  // google.com/?q=x&udm=50. Determining which site search was used and should
-  // be attributed does not consider query params. Navigating to either
-  // google.com/?q=x or google.com/?q=x&udm=50 will each attribute both the
-  // Google and AI mode site searches. When
-  // `do_not_show_historic_aim_suggestions` is enabled, 2 things change:
-  // 1. AI mode navigations don't increment any site search. This ensures the
-  //    user won't see a traditional history search suggestion for an AI mode
-  //    search they've done.
-  // 2. No navigation increments the AI mode site search. This ensures the user
-  //    won't see AI mode history search suggestions for a traditional search
-  //    they've done.
-  // These changes apply to both omnibox and other (e.g. bookmark, web)
-  // navigations.
-  bool do_not_show_historic_aim_suggestions = true;
-
-  // Whether to check for AI mode eligibility on the client side
-  // `AimEligibilityService` based on the user's locale.
-  bool check_ai_locale_client_side = true;
-
-  // If true, use the gws side eligibility values. Otherwise, ignore the gws
-  // side response and use client side eligibility values.
-  bool check_ai_eligibility_gws_side = false;
 };
 
 // A config struct for features related to contextual search in omnibox.
@@ -381,36 +333,6 @@ struct AdjustOmniboxIndent : Config<AdjustOmniboxIndent> {
   int match_text_indent_offset;
 };
 
-// If enabled, allow document provider requests when all other conditions are
-// met.
-struct DocumentProvider : Config<DocumentProvider> {
-  DocumentProvider();
-  DocumentProvider(const DocumentProvider&);
-  DocumentProvider(DocumentProvider&&);
-  DocumentProvider& operator=(const DocumentProvider&);
-  DocumentProvider& operator=(DocumentProvider&&);
-  ~DocumentProvider();
-  bool enabled;
-  // The minimum input length required before requesting document suggestions.
-  size_t min_query_length;
-  // The delay in milliseconds to debounce requests by.
-  int debounce_delay_ms;
-  // Whether to scope backoff state to the profile instead of the current
-  // window.
-  bool scope_backoff_to_profile;
-  // How long to continue backing off from making new document suggestion
-  // requests after receiving a backoff signal, when the backoff state is scoped
-  // to the profile. If this is set to 0 (the default value) or a negative
-  // value, the backoff state never resets. If this is set to a positive value,
-  // the backoff state is reset after the specified amount of time. The value
-  // can be supplied using --enable-features or in an experiment config using
-  // the string representation expected by `base::TimeDeltaFromString()` (e.g.
-  // "10m" or "12h"). Has no effect when `scope_backoff_to_profile` is false.
-  base::TimeDelta backoff_duration;
-  // Whether to trigger backoff when the response code is HTTP 429.
-  bool backoff_on_429;
-};
-
 // If enabled, pretends all matches are allowed to be default. This is very
 // blunt, and needs refining before being launch ready. E.g. how does this
 // affect transferred matches? This might cause crashes. This can result in
@@ -546,7 +468,6 @@ struct OmniboxUrlSuggestionsOnFocus : Config<OmniboxUrlSuggestionsOnFocus> {
   OmniboxUrlSuggestionsOnFocus& operator=(const OmniboxUrlSuggestionsOnFocus&);
   ~OmniboxUrlSuggestionsOnFocus();
   bool enabled;
-  bool show_recently_closed_tabs;
   // Number of days to consider for most visited sites (0-indexed).
   size_t most_visited_recency_window;
   // Recency factor heuristic used to calculate most visited sites.  Must be
@@ -565,32 +486,6 @@ struct OmniboxUrlSuggestionsOnFocus : Config<OmniboxUrlSuggestionsOnFocus> {
   size_t max_requested_urls_from_history;
 
   bool MostVisitedPrefetchingEnabled() const;
-};
-
-// Enables the HaTS for On-Focus ZPS so that it may show up for a user.
-struct HappinessTrackingSurveyForOmniboxOnFocusZps
-    : Config<HappinessTrackingSurveyForOmniboxOnFocusZps> {
-  DECLARE_FEATURE(kHappinessTrackingSurveyForOmniboxOnFocusZps);
-  HappinessTrackingSurveyForOmniboxOnFocusZps();
-  HappinessTrackingSurveyForOmniboxOnFocusZps(
-      const HappinessTrackingSurveyForOmniboxOnFocusZps&);
-  HappinessTrackingSurveyForOmniboxOnFocusZps(
-      HappinessTrackingSurveyForOmniboxOnFocusZps&&);
-  HappinessTrackingSurveyForOmniboxOnFocusZps& operator=(
-      const HappinessTrackingSurveyForOmniboxOnFocusZps&);
-  HappinessTrackingSurveyForOmniboxOnFocusZps& operator=(
-      HappinessTrackingSurveyForOmniboxOnFocusZps&&);
-  ~HappinessTrackingSurveyForOmniboxOnFocusZps();
-  bool enabled;
-  // Number of times the omnibox must be focused on SRP/Web before the survey
-  // may be shown
-  size_t focus_threshold;
-  // Number of ms before the survey may be shown.
-  size_t survey_delay;
-  // Trigger ID of Intent and Satisfaction survey.
-  std::string happiness_trigger_id;
-  // Trigger ID of Usefulness and Distraction survey.
-  std::string utility_trigger_id;
 };
 
 struct ComposeboxSuggestionLimit : Config<ComposeboxSuggestionLimit> {

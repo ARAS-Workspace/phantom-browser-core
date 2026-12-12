@@ -20,9 +20,7 @@
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "ui/views/widget/widget.h"
-#endif
 
 namespace content {
 class WebContents;
@@ -30,7 +28,6 @@ class WebContents;
 
 namespace ui {
 class DialogModel;
-class Event;
 }  // namespace ui
 
 inline constexpr char kAskBeforeHttpDialogName[] = "AskBeforeHttpDialog";
@@ -72,19 +69,15 @@ class AskBeforeHttpDialogController : public content::WebContentsObserver {
   void CancelForTesting();
   security_interstitials::https_only_mode::InterstitialReason
   GetInterstitialReasonForTesting() const;
-  void ClickLearnMoreForTesting();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Closes the dialog widget, if one is open.
   void CloseDialogWidget(views::Widget::ClosedReason reason);
-#endif
 
   // content::WebContentsObserver:
   void OnVisibilityChanged(content::Visibility visibility) override;
 
  private:
   std::unique_ptr<ui::DialogModel> CreateDialogModel(const GURL& request_url);
-  void OnHelpCenterLinkClicked(const ui::Event& event);
   void OnGoBackButtonClicked();
   void OnContinueButtonClicked(const GURL& request_url);
   void OnDialogDestroying();
@@ -99,13 +92,8 @@ class AskBeforeHttpDialogController : public content::WebContentsObserver {
   security_interstitials::https_only_mode::InterstitialReason warning_reason_ =
       security_interstitials::https_only_mode::InterstitialReason::kUnknown;
 
-#if !BUILDFLAG(IS_ANDROID)
   // Pointer to the widget that contains the current open dialog, if any.
   std::unique_ptr<views::Widget> dialog_widget_;
-#else
-  // Pointer to the dialog model, if any.
-  raw_ptr<ui::DialogModel> current_dialog_model_ = nullptr;
-#endif
 
   ui::ScopedUnownedUserData<AskBeforeHttpDialogController>
       scoped_unowned_user_data_;

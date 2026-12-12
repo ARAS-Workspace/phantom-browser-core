@@ -11,7 +11,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/command_updater_impl.h"
-#include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_properties.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
@@ -22,8 +21,6 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
 #include "components/omnibox/browser/location_bar_model_impl.h"
-#include "components/password_manager/core/browser/password_manager.h"
-#include "components/safe_browsing/buildflags.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/navigation_controller.h"
@@ -47,10 +44,6 @@
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_delegate.h"
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/chrome_password_reuse_detection_manager_client.h"
-#endif
 
 namespace {
 
@@ -113,7 +106,6 @@ class StubBubbleModelDelegate : public ContentSettingBubbleModelDelegate {
   }
   void ShowContentSettingsPage(ContentSettingsType type) override {}
   void ShowMediaSettingsPage() override {}
-  void ShowLearnMorePage(ContentSettingsType type) override {}
 };
 
 // SimpleWebViewDialog class ---------------------------------------------------
@@ -283,14 +275,8 @@ void SimpleWebViewDialog::StartLoad(const GURL& url) {
   WebContents* web_contents = GetWebViewWebContents();
   DCHECK(web_contents);
 
-  // Create the password manager and autofill client that are needed.
+  // Create the autofill client that is needed.
   autofill::ChromeAutofillClient::CreateForWebContents(web_contents);
-  ChromePasswordManagerClient::CreateForWebContents(web_contents);
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  // Create the password reuse detection manager for simple web view dialog.
-  ChromePasswordReuseDetectionManagerClient::CreateForWebContents(web_contents);
-#endif
 
   web_view_->LoadInitialURL(url,
                             views::WebView::HttpsUpgradePolicy::kNoUpgrade);

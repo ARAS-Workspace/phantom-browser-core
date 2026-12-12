@@ -13,7 +13,7 @@
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 #include "sandbox/policy/switches.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "media/gpu/buildflags.h"  // nogncheck
 #include "media/media_buildflags.h"  // nogncheck
 #endif
@@ -32,36 +32,16 @@ constexpr char kPrintCompositorSandbox[] = "print_compositor";
 constexpr char kAudioSandbox[] = "audio";
 constexpr char kServiceSandbox[] = "service";
 constexpr char kServiceSandboxWithJit[] = "service_with_jit";
-constexpr char kSpeechRecognitionSandbox[] = "speech_recognition";
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 constexpr char kPrintBackendSandbox[] = "print_backend";
-constexpr char kScreenAISandbox[] = "screen_ai";
 #endif
-
-#if BUILDFLAG(IS_WIN)
-constexpr char kNoneSandboxAndElevatedPrivileges[] = "none_and_elevated";
-constexpr char kPdfConversionSandbox[] = "pdf_conversion";
-constexpr char kXrCompositingSandbox[] = "xr_compositing";
-constexpr char kIconReaderSandbox[] = "icon_reader";
-constexpr char kMediaFoundationCdmSandbox[] = "mf_cdm";
-#endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_MAC)
-constexpr char kMirroringSandbox[] = "mirroring";
+constexpr char kProxyResolverSandbox[] = "proxy_resolver";
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-constexpr char kProxyResolverSandbox[] = "proxy_resolver";
-constexpr char kWebNNModelCompilationSandbox[] = "webnn_model_compilation";
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_FUCHSIA)
-constexpr char kVideoCaptureSandbox[] = "video_capture";
-#endif
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 constexpr char kShapeDetectionSandbox[] = "shape_detection";
 // USE_LINUX_VIDEO_ACCELERATION implies IS_LINUX || IS_CHROMEOS, so this double
 // #if is redundant, however, we cannot include "media/gpu/buildflags.h" on all
@@ -73,15 +53,6 @@ constexpr char kHardwareVideoEncodingSandbox[] = "hardware_video_encoding";
 #endif
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-constexpr char kImeSandbox[] = "ime";
-constexpr char kTtsSandbox[] = "tts";
-constexpr char kNearbySandbox[] = "nearby";
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
-constexpr char kOnDeviceTranslationSandbox[] = "on_device_translation";
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace
 
@@ -91,11 +62,6 @@ bool IsUnsandboxedSandboxType(Sandbox sandbox_type) {
   if (sandbox_type == Sandbox::kNoSandbox) {
     return true;
   }
-#if BUILDFLAG(IS_WIN)
-  if (sandbox_type == Sandbox::kNoSandboxAndElevatedPrivileges) {
-    return true;
-  }
-#endif
   return false;
 }
 
@@ -129,43 +95,18 @@ void SetCommandLineFlagsForSandboxType(base::CommandLine* command_line,
     case Sandbox::kCdm:
     case Sandbox::kPrintCompositor:
     case Sandbox::kAudio:
-#if BUILDFLAG(IS_FUCHSIA)
-    case Sandbox::kVideoCapture:
-#endif
-#if BUILDFLAG(IS_WIN)
-    case Sandbox::kNoSandboxAndElevatedPrivileges:
-    case Sandbox::kXrCompositing:
-    case Sandbox::kPdfConversion:
-    case Sandbox::kIconReader:
-    case Sandbox::kMediaFoundationCdm:
-#endif  // BUILDFLAG(IS_WIN)
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     case Sandbox::kShapeDetection:
 #if BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
     case Sandbox::kHardwareVideoDecoding:
     case Sandbox::kHardwareVideoEncoding:
 #endif
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-    case Sandbox::kIme:
-    case Sandbox::kTts:
-    case Sandbox::kNearby:
-#endif  // BUILDFLAG(IS_CHROMEOS)
 #if BUILDFLAG(IS_MAC)
-    case Sandbox::kMirroring:
-#endif  // BUILDFLAG(IS_MAC)
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
     case Sandbox::kProxyResolver:
-    case Sandbox::kWebNNModelCompilation:
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
     case Sandbox::kPrintBackend:
-    case Sandbox::kScreenAI:
-#endif
-    case Sandbox::kSpeechRecognition:
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
-    case Sandbox::kOnDeviceTranslation:
 #endif
       DCHECK(command_line->GetSwitchValueASCII(switches::kProcessType) ==
              switches::kUtilityProcess);
@@ -174,7 +115,7 @@ void SetCommandLineFlagsForSandboxType(base::CommandLine* command_line,
           switches::kServiceSandboxType,
           StringFromUtilitySandboxType(sandbox_type));
       return;
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     case Sandbox::kZygoteIntermediateSandbox:
       return;
 #endif
@@ -205,7 +146,7 @@ sandbox::mojom::Sandbox SandboxTypeFromCommandLine(
     return Sandbox::kGpu;
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // Intermediate process gains a sandbox later.
   if (process_type == switches::kZygoteProcessType)
     return Sandbox::kZygoteIntermediateSandbox;
@@ -231,10 +172,6 @@ std::string StringFromUtilitySandboxType(Sandbox sandbox_type) {
   switch (sandbox_type) {
     case Sandbox::kNoSandbox:
       return kNoneSandbox;
-#if BUILDFLAG(IS_WIN)
-    case Sandbox::kNoSandboxAndElevatedPrivileges:
-      return kNoneSandboxAndElevatedPrivileges;
-#endif  // BUILDFLAG(IS_WIN)
     case Sandbox::kNetwork:
       return kNetworkSandbox;
     case Sandbox::kOnDeviceModelExecution:
@@ -247,48 +184,19 @@ std::string StringFromUtilitySandboxType(Sandbox sandbox_type) {
       return kUtilitySandbox;
     case Sandbox::kAudio:
       return kAudioSandbox;
-#if BUILDFLAG(IS_FUCHSIA)
-    case Sandbox::kVideoCapture:
-      return kVideoCaptureSandbox;
-#endif
     case Sandbox::kService:
       return kServiceSandbox;
     case Sandbox::kServiceWithJit:
       return kServiceSandboxWithJit;
-    case Sandbox::kSpeechRecognition:
-      return kSpeechRecognitionSandbox;
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
     case Sandbox::kPrintBackend:
       return kPrintBackendSandbox;
-    case Sandbox::kScreenAI:
-      return kScreenAISandbox;
 #endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
-    case Sandbox::kOnDeviceTranslation:
-      return kOnDeviceTranslationSandbox;
-#endif
-#if BUILDFLAG(IS_WIN)
-    case Sandbox::kXrCompositing:
-      return kXrCompositingSandbox;
-    case Sandbox::kPdfConversion:
-      return kPdfConversionSandbox;
-    case Sandbox::kIconReader:
-      return kIconReaderSandbox;
-    case Sandbox::kMediaFoundationCdm:
-      return kMediaFoundationCdmSandbox;
-#endif  // BUILDFLAG(IS_WIN)
 #if BUILDFLAG(IS_MAC)
-    case Sandbox::kMirroring:
-      return kMirroringSandbox;
-#endif  // BUILDFLAG(IS_MAC)
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
     case Sandbox::kProxyResolver:
       return kProxyResolverSandbox;
-    case Sandbox::kWebNNModelCompilation:
-      return kWebNNModelCompilationSandbox;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_LINUX)
     case Sandbox::kShapeDetection:
       return kShapeDetectionSandbox;
 #if BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
@@ -299,19 +207,10 @@ std::string StringFromUtilitySandboxType(Sandbox sandbox_type) {
     case Sandbox::kHardwareVideoEncoding:
       return kHardwareVideoEncodingSandbox;
 #endif  // BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_CHROMEOS)
-    case Sandbox::kIme:
-      return kImeSandbox;
-    case Sandbox::kTts:
-      return kTtsSandbox;
-    case Sandbox::kNearby:
-      return kNearbySandbox;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-      // The following are not utility processes so should not occur.
+#endif  // BUILDFLAG(IS_LINUX)
     case Sandbox::kRenderer:
     case Sandbox::kGpu:
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     case Sandbox::kZygoteIntermediateSandbox:
 #endif
       NOTREACHED();
@@ -338,11 +237,6 @@ sandbox::mojom::Sandbox UtilitySandboxTypeFromString(
   if (sandbox_string == kNoneSandbox) {
     return Sandbox::kNoSandbox;
   }
-#if BUILDFLAG(IS_WIN)
-  if (sandbox_string == kNoneSandboxAndElevatedPrivileges) {
-    return Sandbox::kNoSandboxAndElevatedPrivileges;
-  }
-#endif
 
   if (sandbox_string == kNetworkSandbox) {
     return Sandbox::kNetwork;
@@ -356,59 +250,20 @@ sandbox::mojom::Sandbox UtilitySandboxTypeFromString(
   if (sandbox_string == kPrintCompositorSandbox) {
     return Sandbox::kPrintCompositor;
   }
-#if BUILDFLAG(IS_WIN)
-  if (sandbox_string == kXrCompositingSandbox) {
-    return Sandbox::kXrCompositing;
-  }
-  if (sandbox_string == kPdfConversionSandbox) {
-    return Sandbox::kPdfConversion;
-  }
-  if (sandbox_string == kIconReaderSandbox) {
-    return Sandbox::kIconReader;
-  }
-  if (sandbox_string == kMediaFoundationCdmSandbox) {
-    return Sandbox::kMediaFoundationCdm;
-  }
-#endif
 #if BUILDFLAG(IS_MAC)
-  if (sandbox_string == kMirroringSandbox) {
-    return Sandbox::kMirroring;
-  }
-#endif
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
   if (sandbox_string == kProxyResolverSandbox) {
     return Sandbox::kProxyResolver;
-  }
-  if (sandbox_string == kWebNNModelCompilationSandbox) {
-    return Sandbox::kWebNNModelCompilation;
   }
 #endif
   if (sandbox_string == kAudioSandbox) {
     return Sandbox::kAudio;
   }
-  if (sandbox_string == kSpeechRecognitionSandbox) {
-    return Sandbox::kSpeechRecognition;
-  }
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
   if (sandbox_string == kPrintBackendSandbox) {
     return Sandbox::kPrintBackend;
   }
-  if (sandbox_string == kScreenAISandbox) {
-    return Sandbox::kScreenAI;
-  }
 #endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
-  if (sandbox_string == kOnDeviceTranslationSandbox) {
-    return Sandbox::kOnDeviceTranslation;
-  }
-#endif
-#if BUILDFLAG(IS_FUCHSIA)
-  if (sandbox_string == kVideoCaptureSandbox) {
-    return Sandbox::kVideoCapture;
-  }
-#endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   if (sandbox_string == kShapeDetectionSandbox) {
     return Sandbox::kShapeDetection;
   }
@@ -421,17 +276,6 @@ sandbox::mojom::Sandbox UtilitySandboxTypeFromString(
   }
 #endif
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-  if (sandbox_string == kImeSandbox) {
-    return Sandbox::kIme;
-  }
-  if (sandbox_string == kTtsSandbox) {
-    return Sandbox::kTts;
-  }
-  if (sandbox_string == kNearbySandbox) {
-    return Sandbox::kNearby;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
   NOTREACHED()
       << "Command line does not provide a valid sandbox configuration: "
       << sandbox_string;

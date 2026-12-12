@@ -8,18 +8,11 @@
 #include "base/memory/ref_counted.h"
 #include "base/observer_list.h"
 #include "base/task/sequenced_task_runner_helpers.h"
-#include "build/build_config.h"
 #include "net/base/net_export.h"
 
 namespace base {
 class SingleThreadTaskRunner;
 }  // namespace base
-
-#if BUILDFLAG(IS_IOS)
-namespace web {
-class NetworkContextOwner;
-}
-#endif  // BUILDFLAG(IS_IOS)
 
 namespace net {
 class URLRequestContext;
@@ -70,10 +63,6 @@ class NET_EXPORT URLRequestContextGetter
   // AddObserver and RemoveObserver are deprecated. Friend URLFetcherCore and
   // web::NetworkContextOwner to restrict visibility.
   friend class URLFetcherCore;
-
-#if BUILDFLAG(IS_IOS)
-  friend class web::NetworkContextOwner;
-#endif  // BUILDFLAG(IS_IOS)
 
   // Adds / removes an observer to watch for shutdown of |this|'s context. Must
   // only be called on network thread. May not be called once

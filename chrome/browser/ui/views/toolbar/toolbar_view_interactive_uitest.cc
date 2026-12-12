@@ -134,8 +134,7 @@ class ToolbarViewTest : public ToolbarAccessibilityTest {
         /*disabled_features=*/
         // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
         // is enabled and then remove these two Features.
-        {omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
+        {omnibox::internal::kWebUIOmniboxPopup});
   }
   ToolbarViewTest(const ToolbarViewTest&) = delete;
   ToolbarViewTest& operator=(const ToolbarViewTest&) = delete;
@@ -505,13 +504,7 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewTest,
   EXPECT_NE(nullptr, extensions_container);
 }
 
-// TODO(crbug.com/41474891): Setup test profiles properly for CrOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ExtensionsToolbarDesktopForGuest \
-  DISABLED_ExtensionsToolbarDesktopForGuest
-#else
 #define MAYBE_ExtensionsToolbarDesktopForGuest ExtensionsToolbarDesktopForGuest
-#endif
 IN_PROC_BROWSER_TEST_P(ToolbarViewTest,
                        MAYBE_ExtensionsToolbarDesktopForGuest) {
   // Verify guest browser does not have an extensions toolbar container.
@@ -533,13 +526,7 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewTest,
 // assigned so that the menu can be located by tests when it is shown.
 //
 // The back button is just one example for which the menu identifier is defined.
-//
-// TODO: crbug.com/494279213 - Re-enable this test on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_BackButtonMenu DISABLED_BackButtonMenu
-#else
 #define MAYBE_BackButtonMenu BackButtonMenu
-#endif
 IN_PROC_BROWSER_TEST_P(ToolbarViewTest, MAYBE_BackButtonMenu) {
   // TODO(crbug.com/470038385): Support WebUI back button in this test.
   if (features::IsWebUIBackForwardButtonEnabled()) {
@@ -565,12 +552,8 @@ IN_PROC_BROWSER_TEST_P(ToolbarViewTest, MAYBE_BackButtonMenu) {
       WaitForHide(kToolbarBackButtonMenuElementId), Log("Menu dismissed."));
 }
 
-// TODO(crbug.com/402492418): Find workaround for Mac and ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_SplitTabsToolbarButton DISABLED_SplitTabsToolbarButton
-#else
+// TODO(crbug.com/402492418): Find workaround for Mac.
 #define MAYBE_SplitTabsToolbarButton SplitTabsToolbarButton
-#endif
 IN_PROC_BROWSER_TEST_P(ToolbarViewTest, MAYBE_SplitTabsToolbarButton) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kWebContents1Id);
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kWebContents2Id);

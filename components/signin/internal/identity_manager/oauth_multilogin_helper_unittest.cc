@@ -36,6 +36,7 @@
 #include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_urls.h"
+#include "google_apis/gaia/google_service_auth_error.h"
 #include "google_apis/gaia/oauth_multilogin_result.h"
 #include "net/http/http_status_code.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -1026,7 +1027,6 @@ TEST_F(OAuthMultiloginHelperTest,
 
 TEST_F(OAuthMultiloginHelperTest, ResponseStatusHistogramWithSuffix) {
   base::HistogramTester histogram_tester;
-  partition_suffix_ = PartitionSuffix::kGlic;
   token_service()->UpdateCredentials(kAccountId, "refresh_token");
   CreateHelper({{kAccountId, kGaiaId}});
 
@@ -1053,7 +1053,7 @@ TEST_F(OAuthMultiloginHelperTest, ResponseStatusHistogramWithSuffix) {
                                       /*expected_bucket_count=*/1);
   // Suffix specific histogram should be recorded.
   histogram_tester.ExpectUniqueSample(
-      "Signin.OAuthMultiloginResponseStatus.Glic",
+      "Signin.OAuthMultiloginResponseStatus.Test",
       OAuthMultiloginResponseStatus::kOk,
       /*expected_bucket_count=*/1);
 
@@ -1061,7 +1061,7 @@ TEST_F(OAuthMultiloginHelperTest, ResponseStatusHistogramWithSuffix) {
                                       OAuthMultiloginResponseStatus::kOk,
                                       /*expected_bucket_count=*/1);
   histogram_tester.ExpectUniqueSample(
-      "Signin.OAuthMultiloginResponseStatus2.Glic",
+      "Signin.OAuthMultiloginResponseStatus2.Test",
       OAuthMultiloginResponseStatus::kOk,
       /*expected_bucket_count=*/1);
 }

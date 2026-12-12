@@ -73,10 +73,6 @@
 #include "third_party/blink/renderer/platform/wtf/wtf.h"
 #include "ui/gfx/font_list.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "third_party/skia/include/ports/SkTypeface_win.h"
-#endif
-
 namespace blink {
 
 const char kColorEmojiLocale[] = "und-Zsye";
@@ -86,16 +82,11 @@ const char kMonoEmojiLocale[] = "und-Zsym";
 extern const char kNotoColorEmojiCompat[] = "Noto Color Emoji Compat";
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 float FontCache::device_scale_factor_ = 1.0;
 #endif
 
-#if BUILDFLAG(IS_WIN)
-bool FontCache::antialiased_text_enabled_ = false;
-bool FontCache::lcd_text_enabled_ = false;
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_ANDROID)
 WebFontPrewarmer* FontCache::prewarmer_ = nullptr;
 
 // static
@@ -140,8 +131,7 @@ void FontCache::Trace(Visitor* visitor) const {
 const FontPlatformData* FontCache::SystemFontPlatformData(
     const FontDescription& font_description) {
   const AtomicString& family = FontCache::SystemFontFamily();
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA) || \
-    BUILDFLAG(IS_IOS)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_IOS)
   if (family.empty() || family == font_family_names::kSystemUi)
     return nullptr;
 #else
@@ -334,15 +324,6 @@ FontCache::Bcp47Vector FontCache::GetBcp47LocaleForRequest(
   return result;
 }
 
-// TODO(crbug/342967843): In WebTest, Fuchsia initializes fonts by calling
-// `skia::InitializeSkFontMgrForTest();` expecting that other code doesn't
-// initialize SkFontMgr beforehand. But `FontCache::MaybePreloadSystemFonts()`
-// breaks this expectation. So we don't provide
-// `FontCache::MaybePreloadSystemFonts()` feature for Fuchsia for now.
-#if BUILDFLAG(IS_FUCHSIA)
-// static
-void FontCache::MaybePreloadSystemFonts() {}
-#else
 // static
 void FontCache::MaybePreloadSystemFonts() {
   static bool initialized = false;
@@ -414,7 +395,6 @@ void FontCache::MaybePreloadSystemFonts() {
     }
   }
 }
-#endif  // BUILDFLAG(IS_FUCHSIA)
 
 FontFallbackMap& FontCache::GetFontFallbackMap() {
   if (!font_fallback_map_) {

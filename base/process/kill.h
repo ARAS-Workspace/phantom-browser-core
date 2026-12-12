@@ -19,31 +19,6 @@ namespace base {
 
 class ProcessFilter;
 
-#if BUILDFLAG(IS_WIN)
-namespace win {
-
-// See definition in sandbox/win/src/sandbox_types.h
-const DWORD kSandboxFatalMemoryExceeded = 7012;
-
-// Exit codes with special meanings on Windows.
-const DWORD kNormalTerminationExitCode = 0;
-const DWORD kDebuggerInactiveExitCode = 0xC0000354;
-const DWORD kKeyboardInterruptExitCode = 0xC000013A;
-const DWORD kDebuggerTerminatedExitCode = 0x40010004;
-const DWORD kStatusInvalidImageHashExitCode = 0xC0000428;
-
-// This exit code is used by the Windows task manager when it kills a
-// process.  It's value is obviously not that unique, and it's
-// surprising to me that the task manager uses this value, but it
-// seems to be common practice on Windows to test for it as an
-// indication that the task manager has killed something if the
-// process goes away.
-const DWORD kProcessKilledExitCode = 1;
-
-}  // namespace win
-
-#endif  // BUILDFLAG(IS_WIN)
-
 // Return status values from GetTerminationStatus. Don't use these as exit code
 // arguments to KillProcess*(), use platform/application specific values
 // instead.
@@ -63,25 +38,10 @@ enum TerminationStatus : int {
   TERMINATION_STATUS_PROCESS_CRASHED = 3,
   // Child hasn't exited yet.
   TERMINATION_STATUS_STILL_RUNNING = 4,
-#if BUILDFLAG(IS_CHROMEOS)
-  // OOM-killer killed the process on ChromeOS.
-  TERMINATION_STATUS_PROCESS_WAS_KILLED_BY_OOM = 5,
-#endif
-#if BUILDFLAG(IS_ANDROID)
-  // On Android processes are spawned from the system Zygote and we do not get
-  // the termination status. We can't know if the termination was a crash or an
-  // oom kill for sure, but we can use status of the strong process bindings as
-  // a hint.
-  TERMINATION_STATUS_OOM_PROTECTED = 6,
-#endif
   // Child process never launched.
   TERMINATION_STATUS_LAUNCH_FAILED = 7,
   // Out of memory.
   TERMINATION_STATUS_OOM = 8,
-#if BUILDFLAG(IS_WIN)
-  // On Windows, the OS terminated process due to code integrity failure.
-  TERMINATION_STATUS_INTEGRITY_FAILURE = 9,
-#endif
   // The process was proactively terminated by the browser to reclaim memory.
   TERMINATION_STATUS_EVICTED_FOR_MEMORY = 10,
   TERMINATION_STATUS_MAX_ENUM = 11,
@@ -125,11 +85,11 @@ BASE_EXPORT TerminationStatus GetTerminationStatus(ProcessHandle handle,
 BASE_EXPORT TerminationStatus
 GetKnownDeadTerminationStatus(ProcessHandle handle, int* exit_code);
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 // Spawns a thread to wait asynchronously for the child |process| to exit
 // and then reaps it.
 BASE_EXPORT void EnsureProcessGetsReaped(Process process);
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 #endif  // BUILDFLAG(IS_POSIX)
 
 // Registers |process| to be asynchronously monitored for termination, forcibly
@@ -140,9 +100,6 @@ BASE_EXPORT void EnsureProcessGetsReaped(Process process);
 // calling thread for up to two seconds.
 BASE_EXPORT void EnsureProcessTerminated(Process process);
 
-// These are only sparingly used, and not needed on Fuchsia or iOS. They could
-// be implemented if necessary.
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 // Wait for all the processes based on the named executable to exit.  If filter
 // is non-null, then only processes selected by the filter are waited on.
 // Returns after all processes have exited or wait_milliseconds have expired.
@@ -162,13 +119,12 @@ BASE_EXPORT bool CleanupProcesses(const FilePath::StringType& executable_name,
                                   base::TimeDelta wait,
                                   int exit_code,
                                   const ProcessFilter* filter);
-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 
-#if BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_IOS) && TARGET_OS_SIMULATOR)
+#if BUILDFLAG(IS_MAC)
 // This is common code used by kill_ios.cc when building with iOS simulator it
 // does not need to be exported.
 void WaitForChildToDie(pid_t child, int timeout_seconds);
-#endif  // BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_IOS) && TARGET_OS_SIMULATOR)
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace base
 

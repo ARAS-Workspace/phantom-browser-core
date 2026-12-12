@@ -34,7 +34,6 @@
 #include "base/values.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-#include "chrome/browser/bluetooth/bluetooth_chooser_context_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_model_delegate.h"
 #include "chrome/browser/content_settings/chrome_content_settings_utils.h"
@@ -42,8 +41,6 @@
 #include "chrome/browser/file_system_access/chrome_file_system_access_permission_context.h"
 #include "chrome/browser/file_system_access/file_system_access_features.h"
 #include "chrome/browser/file_system_access/file_system_access_permission_context_factory.h"
-#include "chrome/browser/hid/hid_chooser_context.h"
-#include "chrome/browser/hid/hid_chooser_context_factory.h"
 #include "chrome/browser/infobars/browser_infobar_manager.h"
 #include "chrome/browser/infobars/infobar_features.h"
 #include "chrome/browser/media/unified_autoplay_config.h"
@@ -52,18 +49,13 @@
 #include "chrome/browser/permissions/system/system_permission_settings.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_service.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_service_factory.h"
-#include "chrome/browser/serial/serial_chooser_context.h"
-#include "chrome/browser/serial/serial_chooser_context_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/page_info/page_info_infobar_delegate.h"
-#include "chrome/browser/ui/safety_hub/notification_permission_review_service_factory.h"
 #include "chrome/browser/ui/tab_contents/tab_contents_iterator.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/url_identity.h"
 #include "chrome/browser/ui/webui/settings/recent_site_settings_helper.h"
 #include "chrome/browser/ui/webui/settings/site_settings_helper.h"
-#include "chrome/browser/usb/usb_chooser_context.h"
-#include "chrome/browser/usb/usb_chooser_context_factory.h"
 #include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
 #include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_filter.h"
@@ -85,7 +77,6 @@
 #include "components/content_settings/core/common/pref_names.h"
 #include "components/crx_file/id_util.h"
 #include "components/infobars/content/content_infobar_manager.h"
-#include "components/permissions/contexts/bluetooth_chooser_context.h"
 #include "components/permissions/features.h"
 #include "components/permissions/object_permission_context_base.h"
 #include "components/permissions/permission_actions_history.h"
@@ -95,7 +86,6 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
-#include "components/safe_browsing/core/browser/safe_browsing_metrics_collector.h"
 #include "components/services/app_service/public/cpp/app_registry_cache.h"
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "components/services/app_service/public/cpp/app_update.h"
@@ -125,21 +115,9 @@
 #include "url/origin.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "components/webapps/isolated_web_apps/scheme.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/smart_card/smart_card_permission_context.h"
-#include "chrome/browser/smart_card/smart_card_permission_context_factory.h"
-#include "components/user_manager/user_manager.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/media/cdm_document_service_impl.h"
-#endif
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "extensions/common/constants.h"
@@ -172,14 +150,6 @@ constexpr char kRwsEnterpriseManaged[] = "rwsEnterpriseManaged";
 constexpr char kZoom[] = "zoom";
 
 constexpr uint16_t kHttpsDefaultPort = 443;
-
-// Content types for chooser data.
-constexpr ContentSettingsType kChooserDataContentSettingsTypes[] = {
-    ContentSettingsType::BLUETOOTH_CHOOSER_DATA,
-    ContentSettingsType::HID_CHOOSER_DATA,
-    ContentSettingsType::SERIAL_CHOOSER_DATA,
-    ContentSettingsType::USB_CHOOSER_DATA,
-};
 
 // Content types related to the double-patterned storage access settings.
 // Entries in this array will be included in the results from HandleGetAllSites
@@ -602,24 +572,6 @@ base::DictValue CreateZoomLevelException(const std::string& host_or_spec,
   return exception;
 }
 
-void MaybeLogSafeBrowsingNotificationRevocationSource(
-    ContentSettingsType permission_type,
-    ContentSetting previous_setting_value,
-    ContentSetting new_setting_value) {
-  // If notification permission changes from allowed to not allowed, log the
-  // histogram.
-  if (permission_type == ContentSettingsType::NOTIFICATIONS &&
-      previous_setting_value == CONTENT_SETTING_ALLOW &&
-      (new_setting_value == CONTENT_SETTING_BLOCK ||
-       new_setting_value == CONTENT_SETTING_DEFAULT ||
-       new_setting_value == CONTENT_SETTING_ASK)) {
-    safe_browsing::SafeBrowsingMetricsCollector::
-        LogSafeBrowsingNotificationRevocationSourceHistogram(
-            safe_browsing::NotificationRevocationSource::
-                kUserManuallyChangedSiteSetting);
-  }
-}
-
 void ResetHeuristicData(Profile* profile,
                         const GURL& url,
                         ContentSettingsType permission) {
@@ -775,10 +727,6 @@ void SiteSettingsHandler::RegisterMessages() {
       base::BindRepeating(&SiteSettingsHandler::HandleRevokeFileSystemGrants,
                           base::Unretained(this)));
   web_ui()->RegisterMessageCallback(
-      "getChooserExceptionList",
-      base::BindRepeating(&SiteSettingsHandler::HandleGetChooserExceptionList,
-                          base::Unretained(this)));
-  web_ui()->RegisterMessageCallback(
       "getOriginPermissions",
       base::BindRepeating(&SiteSettingsHandler::HandleGetOriginPermissions,
                           base::Unretained(this)));
@@ -795,11 +743,6 @@ void SiteSettingsHandler::RegisterMessages() {
       "setCategoryPermissionForPattern",
       base::BindRepeating(
           &SiteSettingsHandler::HandleSetCategoryPermissionForPattern,
-          base::Unretained(this)));
-  web_ui()->RegisterMessageCallback(
-      "resetChooserExceptionForSite",
-      base::BindRepeating(
-          &SiteSettingsHandler::HandleResetChooserExceptionForSite,
           base::Unretained(this)));
   web_ui()->RegisterMessageCallback(
       "isOriginValid",
@@ -1148,13 +1091,6 @@ void SiteSettingsHandler::HandleSetDefaultValueForContentType(
       site_settings::ContentSettingsTypeFromGroupName(content_type);
 
   Profile* profile = profile_;
-#if BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS special case: in Guest mode, settings are opened in Incognito
-  // mode so we need the original profile to actually modify settings.
-  if (user_manager::UserManager::Get()->IsLoggedInAsGuest()) {
-    profile = profile->GetOriginalProfile();
-  }
-#endif
   HostContentSettingsMap* map =
       HostContentSettingsMapFactory::GetForProfile(profile);
   ContentSetting previous_setting =
@@ -1261,32 +1197,6 @@ void SiteSettingsHandler::HandleGetAllSites(const base::ListValue& args) {
       if (e.primary_pattern != ContentSettingsPattern::Wildcard()) {
         auto origin =
             url::Origin::Create(e.primary_pattern.ToRepresentativeUrl());
-        InsertOriginIntoGroup(&all_sites_map_, origin);
-        origin_permission_set_.insert(origin);
-      }
-    }
-  }
-
-  // Get device chooser permission exceptions.
-  for (auto content_type : kChooserDataContentSettingsTypes) {
-    std::string_view group_name =
-        site_settings::ContentSettingsTypeToGroupName(content_type);
-    DCHECK(!group_name.empty());
-    const site_settings::ChooserTypeNameEntry* chooser_type =
-        site_settings::ChooserTypeFromGroupName(group_name);
-    DCHECK(chooser_type);
-    base::ListValue exceptions =
-        site_settings::GetChooserExceptionListFromProfile(profile_,
-                                                          *chooser_type);
-    for (const base::Value& exception : exceptions) {
-      const base::ListValue* sites =
-          exception.GetDict().FindList(site_settings::kSites);
-      DCHECK(sites);
-      for (const base::Value& site : *sites) {
-        const std::string* origin_string =
-            site.GetDict().FindString(site_settings::kOrigin);
-        DCHECK(origin_string);
-        auto origin = url::Origin::Create(GURL(*origin_string));
         InsertOriginIntoGroup(&all_sites_map_, origin);
         origin_permission_set_.insert(origin);
       }
@@ -1505,23 +1415,6 @@ void SiteSettingsHandler::HandleGetStorageAccessExceptionList(
   ResolveJavascriptCallback(callback_id, exceptions);
 }
 
-void SiteSettingsHandler::HandleGetChooserExceptionList(
-    const base::ListValue& args) {
-  AllowJavascript();
-
-  CHECK_EQ(2U, args.size());
-  const base::Value& callback_id = args[0];
-  const std::string& type = args[1].GetString();
-  const site_settings::ChooserTypeNameEntry* chooser_type =
-      site_settings::ChooserTypeFromGroupName(type);
-  CHECK(chooser_type);
-
-  base::ListValue exceptions =
-      site_settings::GetChooserExceptionListFromProfile(profile_,
-                                                        *chooser_type);
-  ResolveJavascriptCallback(callback_id, exceptions);
-}
-
 void SiteSettingsHandler::HandleGetOriginPermissions(
     const base::ListValue& args) {
   AllowJavascript();
@@ -1656,36 +1549,6 @@ void SiteSettingsHandler::HandleSetOriginPermissions(
         << *type_string << " is not expected to have a UI representation.";
     types.push_back(content_type);
   } else {
-    // Clear device chooser data permission exceptions.
-    if (setting == CONTENT_SETTING_DEFAULT) {
-      for (auto content_type : kChooserDataContentSettingsTypes) {
-        std::string_view group_name =
-            site_settings::ContentSettingsTypeToGroupName(content_type);
-        DCHECK(!group_name.empty());
-        const site_settings::ChooserTypeNameEntry* chooser_type =
-            site_settings::ChooserTypeFromGroupName(group_name);
-        DCHECK(chooser_type);
-
-        // The BluetoothChooserContext is only available when the
-        // WebBluetoothNewPermissionsBackend flag is enabled.
-        // TODO(crbug.com/40458188): Remove the nullptr check when it is enabled
-        // by default.
-        permissions::ObjectPermissionContextBase* chooser_context =
-            chooser_type->get_context(profile_);
-        if (!chooser_context) {
-          continue;
-        }
-
-        auto objects = chooser_context->GetAllGrantedObjects();
-        for (const auto& object : objects) {
-          if (origin == object->origin) {
-            chooser_context->RevokeObjectPermission(url::Origin::Create(origin),
-                                                    object->value);
-          }
-        }
-      }
-    }
-
     types = site_settings::GetVisiblePermissionCategories();
   }
 
@@ -1720,12 +1583,6 @@ void SiteSettingsHandler::HandleSetOriginPermissions(
                                                              setting)) {
       constraints.set_track_last_visit_for_autoexpiration(true);
     }
-
-    MaybeLogSafeBrowsingNotificationRevocationSource(
-        content_type, /*previous_setting_value=*/
-        map->GetContentSetting(origin, origin,
-                               ContentSettingsType::NOTIFICATIONS),
-        /*new_setting_value=*/setting);
 
     map->SetContentSettingDefaultScope(origin, origin, content_type, setting,
                                        constraints);
@@ -1851,15 +1708,6 @@ void SiteSettingsHandler::HandleResetCategoryPermissionForPattern(
   HostContentSettingsMap* map =
       HostContentSettingsMapFactory::GetForProfile(profile);
 
-  GURL origin(primary_pattern_string);
-  if (origin.is_valid()) {
-    MaybeLogSafeBrowsingNotificationRevocationSource(
-        content_type, /*previous_setting_value=*/
-        map->GetContentSetting(origin, origin,
-                               ContentSettingsType::NOTIFICATIONS),
-        CONTENT_SETTING_DEFAULT);
-  }
-
   ContentSettingsPattern primary_pattern =
       ContentSettingsPattern::FromString(primary_pattern_string);
   ContentSettingsPattern secondary_pattern =
@@ -1892,10 +1740,6 @@ void SiteSettingsHandler::HandleResetCategoryPermissionForPattern(
     PermissionDecisionAutoBlockerFactory::GetForProfile(profile)
         ->RemoveEmbargoAndResetCounts(url, content_type);
     ResetHeuristicData(profile_, url, content_type);
-  }
-
-  if (content_type == ContentSettingsType::NOTIFICATIONS) {
-    SendNotificationPermissionReviewList();
   }
 
   if (content_type == ContentSettingsType::COOKIES &&
@@ -1941,16 +1785,6 @@ void SiteSettingsHandler::HandleSetCategoryPermissionForPattern(
       secondary_pattern_string.empty()
           ? ContentSettingsPattern::Wildcard()
           : ContentSettingsPattern::FromString(secondary_pattern_string);
-
-  GURL primary_url(primary_pattern.ToString());
-  if (primary_url.is_valid()) {
-    MaybeLogSafeBrowsingNotificationRevocationSource(
-        content_type,
-        /*previous_setting_value=*/
-        map->GetContentSetting(primary_url, primary_url,
-                               ContentSettingsType::NOTIFICATIONS),
-        /*new_setting_value=*/setting);
-  }
 
   // Clear any existing embargo status if the new setting isn't block.
   if (setting != CONTENT_SETTING_BLOCK) {
@@ -2021,34 +1855,12 @@ void SiteSettingsHandler::HandleSetCategoryPermissionForPattern(
     }
   }
 
-  if (content_type == ContentSettingsType::NOTIFICATIONS) {
-    SendNotificationPermissionReviewList();
-  }
-
   if (content_type == ContentSettingsType::COOKIES &&
       primary_pattern.MatchesAllHosts() &&
       !secondary_pattern.MatchesAllHosts()) {
     base::RecordAction(base::UserMetricsAction(
         "ThirdPartyCookies.SettingsSiteException.Added"));
   }
-}
-
-void SiteSettingsHandler::HandleResetChooserExceptionForSite(
-    const base::ListValue& args) {
-  CHECK_EQ(3U, args.size());
-
-  const std::string& chooser_type_str = args[0].GetString();
-  const site_settings::ChooserTypeNameEntry* chooser_type =
-      site_settings::ChooserTypeFromGroupName(chooser_type_str);
-  CHECK(chooser_type);
-
-  auto origin_url = GURL(args[1].GetString());
-  CHECK(origin_url.is_valid());
-  auto origin = url::Origin::Create(origin_url);
-
-  permissions::ObjectPermissionContextBase* chooser_context =
-      chooser_type->get_context(profile_);
-  chooser_context->RevokeObjectPermission(origin, args[2].GetDict());
 }
 
 void SiteSettingsHandler::HandleIsOriginValid(const base::ListValue& args) {
@@ -2103,8 +1915,7 @@ void SiteSettingsHandler::SendZoomLevels() {
 
   base::ListValue zoom_levels_exceptions;
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Show any non-default Isolated Web App zoom levels at the top of the page.
   auto* web_app_provider = web_app::WebAppProvider::GetForWebApps(profile_);
   if (web_app_provider) {
@@ -2137,8 +1948,7 @@ void SiteSettingsHandler::SendZoomLevels() {
                     *b.GetDict().FindString(site_settings::kDisplayName);
                 return name_a < name_b;
               });
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   }
 
   content::HostZoomMap* host_zoom_map =
@@ -2205,8 +2015,7 @@ void SiteSettingsHandler::HandleRemoveZoomLevel(const base::ListValue& args) {
 
   GURL url(host_or_spec);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   if (url.is_valid() && url.GetScheme() == webapps::kIsolatedAppScheme) {
     base::expected<web_app::IsolatedWebAppUrlInfo, std::string> iwa_url_info =
         web_app::IsolatedWebAppUrlInfo::Create(url);
@@ -2222,8 +2031,7 @@ void SiteSettingsHandler::HandleRemoveZoomLevel(const base::ListValue& args) {
     host_zoom_map->SetZoomLevelForHost(url.GetHost(), default_level);
     return;
   }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   content::HostZoomMap* host_zoom_map =
       content::HostZoomMap::GetDefaultForBrowserContext(profile_);
@@ -2318,30 +2126,6 @@ void SiteSettingsHandler::ObserveSourcesForProfile(Profile* profile) {
     observations_.AddObservation(map);
   }
 
-  auto* usb_context = UsbChooserContextFactory::GetForProfile(profile);
-  if (!chooser_observations_.IsObservingSource(usb_context)) {
-    chooser_observations_.AddObservation(usb_context);
-  }
-
-  auto* serial_context = SerialChooserContextFactory::GetForProfile(profile);
-  if (!chooser_observations_.IsObservingSource(serial_context)) {
-    chooser_observations_.AddObservation(serial_context);
-  }
-
-  auto* hid_context = HidChooserContextFactory::GetForProfile(profile);
-  if (!chooser_observations_.IsObservingSource(hid_context)) {
-    chooser_observations_.AddObservation(hid_context);
-  }
-
-  if (base::FeatureList::IsEnabled(
-          features::kWebBluetoothNewPermissionsBackend)) {
-    auto* bluetooth_context =
-        BluetoothChooserContextFactory::GetForProfile(profile);
-    if (!chooser_observations_.IsObservingSource(bluetooth_context)) {
-      chooser_observations_.AddObservation(bluetooth_context);
-    }
-  }
-
   if (base::FeatureList::IsEnabled(
           features::kFileSystemAccessPersistentPermissions)) {
     auto* file_system_access_permission_context =
@@ -2353,15 +2137,6 @@ void SiteSettingsHandler::ObserveSourcesForProfile(Profile* profile) {
     }
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::FeatureList::IsEnabled(blink::features::kSmartCard)) {
-    auto& smart_card_context =
-        SmartCardPermissionContextFactory::GetForProfile(*profile);
-    if (!chooser_observations_.IsObservingSource(&smart_card_context)) {
-      chooser_observations_.AddObservation(&smart_card_context);
-    }
-  }
-#endif
   observed_profiles_.AddObservation(profile);
 }
 
@@ -2369,30 +2144,6 @@ void SiteSettingsHandler::StopObservingSourcesForProfile(Profile* profile) {
   auto* map = HostContentSettingsMapFactory::GetForProfile(profile);
   if (observations_.IsObservingSource(map)) {
     observations_.RemoveObservation(map);
-  }
-
-  auto* usb_context = UsbChooserContextFactory::GetForProfile(profile);
-  if (chooser_observations_.IsObservingSource(usb_context)) {
-    chooser_observations_.RemoveObservation(usb_context);
-  }
-
-  auto* serial_context = SerialChooserContextFactory::GetForProfile(profile);
-  if (chooser_observations_.IsObservingSource(serial_context)) {
-    chooser_observations_.RemoveObservation(serial_context);
-  }
-
-  auto* hid_context = HidChooserContextFactory::GetForProfile(profile);
-  if (chooser_observations_.IsObservingSource(hid_context)) {
-    chooser_observations_.RemoveObservation(hid_context);
-  }
-
-  if (base::FeatureList::IsEnabled(
-          features::kWebBluetoothNewPermissionsBackend)) {
-    auto* bluetooth_context =
-        BluetoothChooserContextFactory::GetForProfile(profile);
-    if (chooser_observations_.IsObservingSource(bluetooth_context)) {
-      chooser_observations_.RemoveObservation(bluetooth_context);
-    }
   }
 
   if (base::FeatureList::IsEnabled(
@@ -2405,16 +2156,6 @@ void SiteSettingsHandler::StopObservingSourcesForProfile(Profile* profile) {
           file_system_access_permission_context);
     }
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  if (base::FeatureList::IsEnabled(blink::features::kSmartCard)) {
-    auto& smart_card_context =
-        SmartCardPermissionContextFactory::GetForProfile(*profile);
-    if (chooser_observations_.IsObservingSource(&smart_card_context)) {
-      chooser_observations_.RemoveObservation(&smart_card_context);
-    }
-  }
-#endif
 
   observed_profiles_.RemoveObservation(profile);
 }
@@ -2672,29 +2413,6 @@ void SiteSettingsHandler::RemoveNonModelData(
                                         base::Value());
   }
 
-#if BUILDFLAG(IS_WIN)
-  // Removes any Media License Data associated with the origin that is not
-  // stored in quota nodes. This should only be on Windows as ChromeOS does
-  // not support removing Media License Data per origin, and
-  // site_settings_handler.cc does not handle Android site specific code.
-  // The code for Android site specific code is located in
-  // components/browser_ui/site_settings/android/website_preference_bridge.cc
-  // TODO(b/248311157) - When CrOS supports the ability to delete platform
-  // keys by domain, implement the CrOS specific logic regarding clearing site
-  // specific media license data.
-  // TODO(b/248311157) - When the migration to BrowsingDataModel is finished,
-  // remove this and integrate the media license data removal steps there.
-  auto filter_builder = content::BrowsingDataFilterBuilder::Create(
-      content::BrowsingDataFilterBuilder::Mode::kDelete);
-
-  for (const auto& origin : origins) {
-    filter_builder->AddOrigin(origin);
-  }
-
-  CdmDocumentServiceImpl::ClearCdmData(
-      profile_, base::Time::Min(), base::Time::Max(),
-      filter_builder->BuildUrlFilter(), base::DoNothing());
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 void SiteSettingsHandler::SetModelForTesting(
@@ -2831,43 +2549,8 @@ base::ListValue SiteSettingsHandler::PopulateFileSystemGrantData() {
   return grants;
 }
 
-void SiteSettingsHandler::SendNotificationPermissionReviewList() {
-  NotificationPermissionsReviewService* service =
-      NotificationPermissionsReviewServiceFactory::GetForProfile(profile_);
-  CHECK(service);
-  // Notify observers that the permission review list could have changed. Note
-  // that the list is not guaranteed to have changed. In places where
-  // determining whether the list has changed is cause for performance concerns,
-  // an unchanged list may be sent. This is the case for
-  // HandleResetCategoryPermissionForPattern and
-  // HandleSetCategoryPermissionForPattern.
-  FireWebUIListener(
-      site_settings::kNotificationPermissionsReviewListMaybeChangedEvent,
-      service->PopulateNotificationPermissionReviewData());
-}
-
 base::Value SiteSettingsHandler::GetSystemDeniedPermissions() {
   base::ListValue blocked_permissions;
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // This is used to display warning messages in the UI in case that
-  // geolocation, microphone or camera are disabled at the system level. At the
-  // moment this functionality is only targeting CrOS.
-  if (system_permission_settings::IsDenied(
-          ContentSettingsType::MEDIASTREAM_CAMERA)) {
-    blocked_permissions.Append(site_settings::ContentSettingsTypeToGroupName(
-        ContentSettingsType::MEDIASTREAM_CAMERA));
-  }
-  if (system_permission_settings::IsDenied(
-          ContentSettingsType::MEDIASTREAM_MIC)) {
-    blocked_permissions.Append(site_settings::ContentSettingsTypeToGroupName(
-        ContentSettingsType::MEDIASTREAM_MIC));
-  }
-  if (system_permission_settings::IsDenied(ContentSettingsType::GEOLOCATION)) {
-    blocked_permissions.Append(site_settings::ContentSettingsTypeToGroupName(
-        ContentSettingsType::GEOLOCATION));
-  }
-#endif
 
   return base::Value(std::move(blocked_permissions));
 }

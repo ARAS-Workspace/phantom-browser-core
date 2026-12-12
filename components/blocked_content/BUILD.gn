@@ -17,8 +17,6 @@ source_set("blocked_content") {
     "popup_tracker.h",
     "pref_names.cc",
     "pref_names.h",
-    "safe_browsing_triggered_popup_blocker.cc",
-    "safe_browsing_triggered_popup_blocker.h",
     "url_list_manager.cc",
     "url_list_manager.h",
   ]
@@ -30,7 +28,6 @@ source_set("blocked_content") {
     "//components/embedder_support",
     "//components/pref_registry",
     "//components/prefs",
-    "//components/safe_browsing/core/browser/db:util",
     "//components/subresource_filter/content/browser",
     "//components/ukm/content",
     "//components/user_prefs",
@@ -38,22 +35,6 @@ source_set("blocked_content") {
     "//services/metrics/public/cpp:ukm_builders",
     "//third_party/blink/public/common",
   ]
-  if (is_android) {
-    sources += [
-      "android/popup_blocked_helper.cc",
-      "android/popup_blocked_helper.h",
-      "android/popup_blocked_message_delegate.cc",
-      "android/popup_blocked_message_delegate.h",
-    ]
-    deps += [
-      "//components/infobars/content",
-      "//components/infobars/core",
-      "//components/messages/android",
-      "//components/messages/android:feature_flags",
-      "//components/resources:android_resources",
-      "//components/strings:components_strings_grit",
-    ]
-  }
 }
 
 source_set("test_support") {
@@ -71,11 +52,7 @@ source_set("test_support") {
 
 source_set("unit_tests") {
   testonly = true
-  sources = [
-    "popup_blocker_tab_helper_unittest.cc",
-    "safe_browsing_triggered_popup_blocker_unittest.cc",
-    "subresource_filter_abusive_unittest.cc",
-  ]
+  sources = [ "popup_blocker_tab_helper_unittest.cc" ]
   deps = [
     ":blocked_content",
     ":test_support",
@@ -95,12 +72,4 @@ source_set("unit_tests") {
     "//net:test_support",
     "//testing/gtest",
   ]
-  if (is_android) {
-    sources += [ "android/popup_blocked_message_delegate_unittest.cc" ]
-    deps += [
-      "//components/infobars/content",
-      "//components/messages/android:test_support",
-      "//components/strings:components_strings_grit",
-    ]
-  }
 }

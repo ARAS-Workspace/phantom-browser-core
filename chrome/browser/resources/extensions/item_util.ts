@@ -29,7 +29,6 @@ export enum SourceType {
 
 export enum EnableControl {
   RELOAD = 'RELOAD',
-  REPAIR = 'REPAIR',
   ENABLE_TOGGLE = 'ENABLE_TOGGLE',
 }
 
@@ -262,9 +261,6 @@ export function getEnableControl(data: chrome.developerPrivate.ExtensionInfo):
   if (isTerminated(data.state)) {
     return EnableControl.RELOAD;
   }
-  if (data.disableReasons.corruptInstall && data.userMayModify) {
-    return EnableControl.REPAIR;
-  }
   return EnableControl.ENABLE_TOGGLE;
 }
 
@@ -312,8 +308,6 @@ export function createDummyExtensionInfo():
     userMayModify: false,
     version: '2.0',
     views: [],
-    webStoreUrl: '',
-    showSafeBrowsingAllowlistWarning: false,
     showAccessRequestsInToolbar: false,
     safetyCheckWarningReason:
         chrome.developerPrivate.SafetyCheckWarningReason.UNPUBLISHED,

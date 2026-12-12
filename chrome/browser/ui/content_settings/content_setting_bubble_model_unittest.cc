@@ -51,7 +51,6 @@
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "components/permissions/permission_recovery_success_rate_tracker.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
@@ -59,19 +58,9 @@
 #include "content/public/test/web_contents_tester.h"
 #include "net/base/schemeful_site.h"
 #include "services/device/public/cpp/device_features.h"
-#include "services/device/public/cpp/geolocation/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "base/test/gmock_expected_support.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 using content::WebContentsTester;
 using content_settings::PageSpecificContentSettings;
@@ -641,51 +630,6 @@ TEST_F(ContentSettingBubbleModelTest, Geolocation) {
                                          CONTENT_SETTING_ALLOW);
   content_settings->OnContentAllowed(ContentSettingsType::GEOLOCATION);
 
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-  // System-level geolocation permission is blocked.
-  {
-    auto content_setting_bubble_model =
-        std::make_unique<ContentSettingGeolocationBubbleModel>(nullptr, page());
-    std::unique_ptr<FakeOwner> owner =
-        FakeOwner::Create(*content_setting_bubble_model, 0);
-    const auto& bubble_content = content_setting_bubble_model->bubble_content();
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-    EXPECT_EQ(bubble_content.title,
-              u"Location is turned off in system settings");
-#endif
-    EXPECT_TRUE(bubble_content.message.empty());
-    EXPECT_EQ(bubble_content.radio_group.radio_items.size(), 0U);
-
-    // This should be a no-op.
-    content_setting_bubble_model->CommitChanges();
-  }
-
-  // System-level geolocation permission is blocked, but allowed while the
-  // bubble is visible. The displayed message should not change.
-  {
-    auto content_setting_bubble_model =
-        std::make_unique<ContentSettingGeolocationBubbleModel>(nullptr, page());
-    std::unique_ptr<FakeOwner> owner =
-        FakeOwner::Create(*content_setting_bubble_model, 0);
-    const auto& bubble_content = content_setting_bubble_model->bubble_content();
-
-    EXPECT_CALL(mock_platform_handle,
-                IsAllowed(ContentSettingsType::GEOLOCATION))
-        .WillRepeatedly(Return(true));
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-    EXPECT_EQ(bubble_content.title,
-              u"Location is turned off in system settings");
-#endif
-    EXPECT_TRUE(bubble_content.message.empty());
-    EXPECT_EQ(bubble_content.radio_group.radio_items.size(), 0U);
-
-    // This should be a no-op.
-    content_setting_bubble_model->CommitChanges();
-  }
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-
   // Go from allow by default to block by default to allow by default.
   {
     std::unique_ptr<ContentSettingBubbleModel> content_setting_bubble_model(
@@ -909,46 +853,6 @@ TEST_F(ContentSettingBubbleModelTest, FileURL) {
   ASSERT_NE(std::u16string::npos, title.find(base::UTF8ToUTF16(file_url)));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-class ContentSettingBubbleModelIsolatedWebAppTest
-    : public ContentSettingBubbleModelTest {
- public:
-  void SetUp() override {
-    ContentSettingBubbleModelTest::SetUp();
-    web_app::test::AwaitStartWebAppProviderAndSubsystems(profile());
-  }
-
- private:
-  data_decoder::test::InProcessDataDecoder in_process_data_decoder_;
-};
-
-TEST_F(ContentSettingBubbleModelIsolatedWebAppTest, IsolatedWebAppUrl) {
-  base::test::ScopedFeatureList scoped_feature_list{features::kIsolatedWebApps};
-  const std::string app_name("Test IWA Name");
-  std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> iwa =
-      web_app::IsolatedWebAppBuilder(
-          web_app::ManifestBuilder().SetName(app_name))
-          .BuildBundle();
-  iwa->TrustSigningKey();
-  iwa->FakeInstallPageState(profile());
-  ASSERT_OK_AND_ASSIGN(web_app::IsolatedWebAppUrlInfo url_info,
-                       iwa->Install(profile()));
-  web_app::SimulateIsolatedWebAppNavigation(web_contents(),
-                                            url_info.origin().GetURL());
-
-  PageSpecificContentSettings::GetForFrame(
-      web_contents()->GetPrimaryMainFrame())
-      ->OnContentBlocked(ContentSettingsType::IMAGES);
-
-  std::unique_ptr<ContentSettingBubbleModel> content_setting_bubble_model(
-      ContentSettingBubbleModel::CreateContentSettingBubbleModel(
-          nullptr, page(), ContentSettingsType::IMAGES));
-  std::u16string title =
-      content_setting_bubble_model->bubble_content().radio_group.radio_items[0];
-  ASSERT_NE(std::u16string::npos, title.find(base::UTF8ToUTF16(app_name)));
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 TEST_F(ContentSettingBubbleModelTest, RegisterProtocolHandler) {
   const GURL page_url("https://toplevel.example/");
   NavigateAndCommit(page_url);
@@ -1068,61 +972,6 @@ TEST_F(ContentSettingBubbleModelTest, RPHDefaultDone) {
   }
 
   registry.Shutdown();
-}
-
-TEST_F(ContentSettingBubbleModelTest, SubresourceFilter) {
-  std::unique_ptr<ContentSettingBubbleModel> content_setting_bubble_model(
-      new ContentSettingSubresourceFilterBubbleModel(nullptr, page()));
-  const ContentSettingBubbleModel::BubbleContent& bubble_content =
-      content_setting_bubble_model->bubble_content();
-  EXPECT_EQ(bubble_content.title,
-            l10n_util::GetStringUTF16(IDS_BLOCKED_ADS_PROMPT_TITLE));
-  EXPECT_EQ(bubble_content.message,
-            l10n_util::GetStringUTF16(IDS_BLOCKED_ADS_PROMPT_EXPLANATION));
-  EXPECT_EQ(0U, bubble_content.radio_group.radio_items.size());
-  EXPECT_EQ(0, bubble_content.radio_group.default_item);
-  EXPECT_TRUE(bubble_content.show_learn_more);
-  EXPECT_TRUE(bubble_content.custom_link.empty());
-  EXPECT_FALSE(bubble_content.custom_link_enabled);
-  EXPECT_EQ(bubble_content.manage_text,
-            l10n_util::GetStringUTF16(IDS_ALWAYS_ALLOW_ADS));
-}
-
-TEST_F(ContentSettingBubbleModelTest, SubresourceFilterNavigated) {
-  base::HistogramTester histogram_tester;
-  GURL page_url("https://www.example.com");
-  HostContentSettingsMap* settings_map =
-      HostContentSettingsMapFactory::GetForProfile(profile());
-  EXPECT_EQ(CONTENT_SETTING_BLOCK,
-            settings_map->GetContentSetting(page_url, GURL(),
-                                            ContentSettingsType::ADS));
-  WebContentsTester::For(web_contents())->NavigateAndCommit(page_url);
-
-  std::unique_ptr<ContentSettingBubbleModel> content_setting_bubble_model(
-      new ContentSettingSubresourceFilterBubbleModel(nullptr, page()));
-
-  content_setting_bubble_model->OnManageCheckboxChecked(true);
-
-  // Simulate navigation.
-  GURL new_page_url("https://new.example.com");
-  WebContentsTester::For(web_contents())->NavigateAndCommit(new_page_url);
-
-  // This should not crash or apply settings to the new page.
-  content_setting_bubble_model->CommitChanges();
-
-  EXPECT_EQ(CONTENT_SETTING_ALLOW,
-            settings_map->GetContentSetting(page_url, GURL(),
-                                            ContentSettingsType::ADS));
-  EXPECT_EQ(CONTENT_SETTING_BLOCK,
-            settings_map->GetContentSetting(new_page_url, GURL(),
-                                            ContentSettingsType::ADS));
-
-  histogram_tester.ExpectBucketCount(
-      "SubresourceFilter.Actions2",
-      subresource_filter::SubresourceFilterAction::kDetailsShown, 1);
-  histogram_tester.ExpectBucketCount(
-      "SubresourceFilter.Actions2",
-      subresource_filter::SubresourceFilterAction::kAllowlistedSite, 1);
 }
 
 class GenericSensorContentSettingBubbleModelTest
@@ -1561,114 +1410,6 @@ TEST_F(ContentSettingBubbleModelTest,
             map->GetContentSetting(site.GetURL(), page_url,
                                    ContentSettingsType::STORAGE_ACCESS));
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(ContentSettingBubbleModelTest, SmartCard) {
-  const GURL page_url("https://toplevel.example/");
-  NavigateAndCommit(page_url);
-  auto* content_settings = PageSpecificContentSettings::GetForFrame(
-      web_contents()->GetPrimaryMainFrame());
-  content_settings->OnDeviceUsed(ContentSettingsType::SMART_CARD_GUARD);
-
-  ContentSettingSimpleBubbleModel content_setting_bubble_model(
-      nullptr, page(), ContentSettingsType::SMART_CARD_GUARD);
-
-  const ContentSettingBubbleModel::BubbleContent& bubble_content =
-      content_setting_bubble_model.bubble_content();
-  EXPECT_EQ(bubble_content.title,
-            l10n_util::GetStringUTF16(IDS_ACCESSED_SMART_CARD_READER_TITLE));
-  EXPECT_TRUE(bubble_content.radio_group.radio_items.empty());
-  EXPECT_TRUE(bubble_content.list_items.empty());
-  EXPECT_TRUE(bubble_content.site_list.empty());
-  EXPECT_TRUE(bubble_content.custom_link.empty());
-  EXPECT_FALSE(bubble_content.custom_link_enabled);
-  EXPECT_EQ(bubble_content.manage_text, l10n_util::GetStringUTF16(IDS_MANAGE));
-  EXPECT_EQ(bubble_content.message,
-            l10n_util::GetStringUTF16(IDS_ACCESSED_SMART_CARD_READER_BODY));
-}
-#endif
-
-#if BUILDFLAG(IS_WIN)
-TEST_F(ContentSettingBubbleModelTest, ProtectedMediaIdentifier_Allowed) {
-  // Arrange
-  WebContentsTester::For(web_contents())
-      ->NavigateAndCommit(GURL("https://www.example.com"));
-  PageSpecificContentSettings* content_settings =
-      PageSpecificContentSettings::GetForFrame(
-          web_contents()->GetPrimaryMainFrame());
-  HostContentSettingsMap* settings_map =
-      HostContentSettingsMapFactory::GetForProfile(profile());
-  settings_map->SetDefaultContentSetting(
-      ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER, CONTENT_SETTING_ALLOW);
-
-  // Act
-  content_settings->OnContentAllowed(
-      ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER);
-
-  std::unique_ptr<ContentSettingBubbleModel> content_setting_bubble_model(
-      ContentSettingBubbleModel::CreateContentSettingBubbleModel(
-          nullptr, page(), ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER));
-  const auto& bubble_content = content_setting_bubble_model->bubble_content();
-
-  // Assert
-  EXPECT_EQ(bubble_content.title,
-            l10n_util::GetStringUTF16(
-                IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_TITLE));
-  EXPECT_EQ(bubble_content.message,
-            l10n_util::GetStringUTF16(
-                IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_MESSAGE));
-  ASSERT_EQ(bubble_content.radio_group.radio_items.size(), 2U);
-  EXPECT_EQ(bubble_content.radio_group.radio_items[0],
-            l10n_util::GetStringUTF16(
-                IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_NO_ACTION));
-  EXPECT_EQ(bubble_content.radio_group.radio_items[1],
-            l10n_util::GetStringFUTF16(
-                IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_BLOCK,
-                url_formatter::FormatUrlForSecurityDisplay(
-                    web_contents()->GetLastCommittedURL())));
-  EXPECT_EQ(bubble_content.radio_group.default_item, 0);
-}
-
-TEST_F(ContentSettingBubbleModelTest, ProtectedMediaIdentifier_Blocked) {
-  // Arrange
-  WebContentsTester::For(web_contents())
-      ->NavigateAndCommit(GURL("https://www.example.com"));
-  PageSpecificContentSettings* content_settings =
-      PageSpecificContentSettings::GetForFrame(
-          web_contents()->GetPrimaryMainFrame());
-  HostContentSettingsMap* settings_map =
-      HostContentSettingsMapFactory::GetForProfile(profile());
-  settings_map->SetDefaultContentSetting(
-      ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER, CONTENT_SETTING_ALLOW);
-
-  // Act
-  content_settings->OnContentBlocked(
-      ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER);
-
-  std::unique_ptr<ContentSettingBubbleModel> content_setting_bubble_model(
-      ContentSettingBubbleModel::CreateContentSettingBubbleModel(
-          nullptr, page(), ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER));
-  const auto& bubble_content = content_setting_bubble_model->bubble_content();
-
-  // Assert
-  EXPECT_EQ(bubble_content.title,
-            l10n_util::GetStringUTF16(
-                IDS_BLOCKED_PROTECTED_CONTENT_IDENTIFIERS_TITLE));
-  EXPECT_EQ(bubble_content.message,
-            l10n_util::GetStringUTF16(
-                IDS_BLOCKED_PROTECTED_CONTENT_IDENTIFIERS_MESSAGE));
-  ASSERT_EQ(bubble_content.radio_group.radio_items.size(), 2U);
-  EXPECT_EQ(bubble_content.radio_group.radio_items[0],
-            l10n_util::GetStringFUTF16(
-                IDS_BLOCKED_PROTECTED_CONTENT_IDENTIFIERS_UNBLOCK,
-                url_formatter::FormatUrlForSecurityDisplay(
-                    web_contents()->GetLastCommittedURL())));
-  EXPECT_EQ(bubble_content.radio_group.radio_items[1],
-            l10n_util::GetStringUTF16(
-                IDS_BLOCKED_PROTECTED_CONTENT_IDENTIFIERS_NO_ACTION));
-  EXPECT_EQ(bubble_content.radio_group.default_item, 0);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 // Test suite for verifying that permissions granted through Omnibox
 // bubbles are correctly marked as eligible for Safety Hub auto-revocation

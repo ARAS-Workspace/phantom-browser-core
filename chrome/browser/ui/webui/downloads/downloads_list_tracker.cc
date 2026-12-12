@@ -4,7 +4,6 @@
 
 #include "chrome/browser/ui/webui/downloads/downloads_list_tracker.h"
 
-#include <algorithm>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -23,18 +22,13 @@
 #include "base/time/time.h"
 #include "chrome/browser/download/download_crx_util.h"
 #include "chrome/browser/download/download_item_model.h"
-#include "chrome/browser/download/download_item_warning_data.h"
 #include "chrome/browser/download/download_query.h"
-#include "chrome/browser/download/download_stats.h"
-#include "chrome/browser/download/download_ui_safe_browsing_util.h"
-#include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/extensions/api/downloads/downloads_api.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/downloads/downloads.mojom.h"
 #include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_item_rename_handler.h"
-#include "components/safe_browsing/core/common/features.h"
 #include "components/url_formatter/elide_url.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/download_item_utils.h"
@@ -47,14 +41,9 @@
 #include "ui/base/l10n/time_format.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#endif
-
 using content::BrowserContext;
 using content::DownloadManager;
 using download::DownloadItem;
-using TailoredWarningType = DownloadUIModel::TailoredWarningType;
 
 using DownloadVector = DownloadManager::DownloadVector;
 
@@ -122,38 +111,6 @@ downloads::mojom::DangerType GetDangerType(
   }
 }
 
-// Returns an enum value to be used as the |tailored_warning_type| value in
-// CreateDownloadData().
-downloads::mojom::TailoredWarningType GetTailoredWarningType(
-    TailoredWarningType tailored_warning_type) {
-  switch (tailored_warning_type) {
-    case TailoredWarningType::kSuspiciousArchive:
-      return downloads::mojom::TailoredWarningType::kSuspiciousArchive;
-    case TailoredWarningType::kCookieTheft:
-      return downloads::mojom::TailoredWarningType::kCookieTheft;
-    case TailoredWarningType::kNoTailoredWarning:
-      return downloads::mojom::TailoredWarningType::
-          kNoApplicableTailoredWarningType;
-  }
-}
-
-downloads::mojom::SafeBrowsingState GetSafeBrowsingState(Profile* profile) {
-#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
-  safe_browsing::SafeBrowsingState state =
-      safe_browsing::GetSafeBrowsingState(*profile->GetPrefs());
-  switch (state) {
-    case safe_browsing::SafeBrowsingState::NO_SAFE_BROWSING:
-      return downloads::mojom::SafeBrowsingState::kNoSafeBrowsing;
-    case safe_browsing::SafeBrowsingState::STANDARD_PROTECTION:
-      return downloads::mojom::SafeBrowsingState::kStandardProtection;
-    case safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION:
-      return downloads::mojom::SafeBrowsingState::kStandardProtection;
-  }
-#else
-  return downloads::mojom::SafeBrowsingState::kNoSafeBrowsing;
-#endif
-}
-
 // TODO(dbeam): if useful elsewhere, move to base/i18n/time_formatting.h?
 std::string TimeFormatLongDate(const base::Time& time) {
   std::unique_ptr<icu::DateFormat> formatter(
@@ -162,8 +119,6 @@ std::string TimeFormatLongDate(const base::Time& time) {
   formatter->format(time.InMillisecondsFSinceUnixEpoch(), date_string);
   return base::UTF16ToUTF8(base::i18n::UnicodeStringToString16(date_string));
 }
-
-
 
 // Returns a formatted string representing the initiator origin of the download
 // request. May return empty string if there is no suitable origin to display.
@@ -250,31 +205,6 @@ void DownloadsListTracker::StartAndSendChunk() {
 
 void DownloadsListTracker::Stop() {
   sending_updates_ = false;
-}
-
-int DownloadsListTracker::NumDangerousItemsSent() const {
-  auto sent_items_end_it = sorted_items_.begin();
-  std::advance(sent_items_end_it, sent_to_page_);
-
-  return std::ranges::count_if(
-      sorted_items_.begin(), sent_items_end_it,
-      [](download::DownloadItem* item) { return item->IsDangerous(); });
-}
-
-download::DownloadItem* DownloadsListTracker::GetFirstActiveWarningItem() {
-  auto sent_items_end_it = sorted_items_.begin();
-  std::advance(sent_items_end_it, sent_to_page_);
-
-  auto iter = std::ranges::find_if(
-      sorted_items_.begin(), sent_items_end_it,
-      [](download::DownloadItem* item) {
-        return item->GetState() != download::DownloadItem::CANCELLED &&
-               item->IsDangerous();
-      });
-  if (iter != sent_items_end_it) {
-    return *iter;
-  }
-  return nullptr;
 }
 
 DownloadManager* DownloadsListTracker::GetMainNotifierManager() const {
@@ -405,19 +335,7 @@ downloads::mojom::DataPtr DownloadsListTracker::CreateDownloadData(
 
   switch (download_item->GetState()) {
     case download::DownloadItem::IN_PROGRESS: {
-      if (download_item->GetDangerType() ==
-          download::DOWNLOAD_DANGER_TYPE_PROMPT_FOR_SCANNING) {
-        state = downloads::mojom::State::kPromptForScanning;
-      } else if (download_item->GetDangerType() ==
-                 download::
-                     DOWNLOAD_DANGER_TYPE_PROMPT_FOR_LOCAL_PASSWORD_SCANNING) {
-        state = downloads::mojom::State::kPromptForLocalPasswordScanning;
-      } else if (download_item->GetDangerType() ==
-                 download::DOWNLOAD_DANGER_TYPE_ASYNC_SCANNING) {
-        state = downloads::mojom::State::kAsyncScanning;
-      } else if (download_item->IsDangerous()) {
-        state = downloads::mojom::State::kDangerous;
-      } else if (download_item->IsInsecure()) {
+      if (download_item->IsInsecure()) {
         state = downloads::mojom::State::kInsecure;
       } else if (download_item->IsPaused()) {
         state = downloads::mojom::State::kPaused;
@@ -455,7 +373,6 @@ downloads::mojom::DataPtr DownloadsListTracker::CreateDownloadData(
       break;
 
     case download::DownloadItem::COMPLETE:
-      DCHECK(!download_item->IsDangerous());
       state = downloads::mojom::State::kComplete;
       break;
 
@@ -467,21 +384,9 @@ downloads::mojom::DataPtr DownloadsListTracker::CreateDownloadData(
 
   downloads::mojom::DangerType danger_type =
       GetDangerType(download_item->GetDangerType());
-  downloads::mojom::TailoredWarningType tailored_warning_type =
-      GetTailoredWarningType(download_model.GetTailoredWarningType());
   file_value->danger_type = danger_type;
-  file_value->tailored_warning_type = tailored_warning_type;
-  file_value->is_dangerous = download_item->IsDangerous();
   file_value->is_insecure = download_item->IsInsecure();
-  file_value->is_reviewable =
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-      enterprise_connectors::ShouldPromptReviewForDownload(
-          Profile::FromBrowserContext(
-              content::DownloadItemUtils::GetBrowserContext(download_item)),
-          download_item);
-#else
-      false;
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
+  file_value->is_reviewable = false;
 
   file_value->last_reason_text = base::UTF16ToUTF8(last_reason_text);
   file_value->percent = percent;
@@ -490,30 +395,6 @@ downloads::mojom::DataPtr DownloadsListTracker::CreateDownloadData(
       base::UTF16ToUTF8(download_model.GetShowInFolderText());
   file_value->retry = retry;
   file_value->state = *state;
-
-  // Note that the safe_browsing_state is the state of the download's profile
-  // *now* whereas the presence of a verdict was determined when the download
-  // happened, so they are not necessarily related.
-  file_value->safe_browsing_state =
-      GetSafeBrowsingState(download_model.profile());
-  file_value->has_safe_browsing_verdict =
-      WasSafeBrowsingVerdictObtained(download_item);
-
-  if (download_model.IsDangerous()) {
-    MaybeRecordDangerousDownloadWarningShown(download_model);
-  }
-
-  if (download_item->IsDangerous()) {
-    // It's likely that SHOWN has already been logged from the download bubble,
-    // but in a small number of cases the warning may not have been shown in
-    // the bubble but is shown for the first time on the downloads page instead.
-    // That case is captured here. The majority of the time, the logic in
-    // DownloadItemWarningData that prevents double-logging will make this a
-    // no-op (aside from logging a histogram).
-    DownloadItemWarningData::AddWarningActionEvent(
-        download_item, DownloadItemWarningData::WarningSurface::DOWNLOADS_PAGE,
-        DownloadItemWarningData::WarningAction::SHOWN);
-  }
 
   return file_value;
 }

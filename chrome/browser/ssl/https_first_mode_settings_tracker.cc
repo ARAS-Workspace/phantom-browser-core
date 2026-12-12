@@ -19,17 +19,12 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager.h"
-#include "chrome/browser/safe_browsing/advanced_protection_status_manager_factory.h"
 #include "chrome/browser/ssl/chrome_security_blocking_page_factory.h"
 #include "chrome/browser/ssl/https_upgrades_interceptor.h"
 #include "chrome/browser/ssl/https_upgrades_util.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#include "components/security_interstitials/content/https_only_mode_blocking_page.h"
 #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
 #include "components/site_engagement/content/site_engagement_service.h"
 #include "components/variations/synthetic_trials.h"
@@ -38,13 +33,6 @@
 #include "net/base/url_util.h"
 #include "third_party/blink/public/mojom/site_engagement/site_engagement.mojom.h"
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/safe_browsing/security_settings_bundle_toast_helper.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Minimum score of an HTTPS origin to enable HFM on its hostname.
 const base::FeatureParam<int> kHttpsAddThreshold{
@@ -155,14 +143,9 @@ GURL GetHttpUrlFromHttps(const GURL& https_url) {
   const std::string port_str = base::NumberToString(http_port_for_testing);
   if (http_port_for_testing) {
     // Only reached in testing, where the original URL will always have a
-    // non-default port. One of the tests navigates to Google support pages, so
-    // exclude that.
-    // TODO(crbug.com/40904694): Remove this exception.
-    if (https_url != GURL(security_interstitials::HttpsOnlyModeBlockingPage::
-                              kLearnMoreLink)) {
-      DCHECK(!https_url.GetPort().empty());
-      upgrade_url.SetPortStr(port_str);
-    }
+    // non-default port.
+    DCHECK(!https_url.GetPort().empty());
+    upgrade_url.SetPortStr(port_str);
   }
 
   return https_url.ReplaceComponents(upgrade_url);
@@ -170,14 +153,6 @@ GURL GetHttpUrlFromHttps(const GURL& https_url) {
 
 std::unique_ptr<KeyedService> BuildService(content::BrowserContext* context) {
   Profile* profile = Profile::FromBrowserContext(context);
-#if BUILDFLAG(IS_CHROMEOS)
-  // Explicitly check for ChromeOS sign-in profiles (which would cause
-  // double-counting of at-startup metrics for ChromeOS restarts) which are not
-  // covered by the `IsRegularProfile()` check.
-  if (ash::ProfileHelper::IsSigninProfile(profile)) {
-    return nullptr;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
   return std::make_unique<HttpsFirstModeService>(profile, GetClock());
 }
 
@@ -208,16 +183,6 @@ std::string GetSyntheticFieldTrialGroupName(HttpsFirstModeSetting setting) {
 HttpsFirstModeStartupState GetStartupDetailedState(Profile* profile) {
   PrefService* prefs = profile->GetPrefs();
 
-  if (base::FeatureList::IsEnabled(
-          features::kHttpsFirstModeForAdvancedProtectionUsers)) {
-    auto* ap_manager =
-        safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-            profile);
-    if (ap_manager && ap_manager->IsUnderAdvancedProtection()) {
-      return HttpsFirstModeStartupState::kEnabledFull;
-    }
-  }
-
   if (prefs->GetBoolean(prefs::kHttpsOnlyModeEnabled)) {
     return HttpsFirstModeStartupState::kEnabledFull;
   }
@@ -227,11 +192,6 @@ HttpsFirstModeStartupState GetStartupDetailedState(Profile* profile) {
         prefs->HasPrefPath(prefs::kHttpsOnlyModeEnabled) ||
         prefs->HasPrefPath(prefs::kHttpsFirstBalancedMode);
     if (!user_has_modified_settings) {
-      if (base::FeatureList::IsEnabled(
-              features::kHttpsFirstModeDefaultSettingPairsWithEsb) &&
-          safe_browsing::IsEnhancedProtectionEnabled(*prefs)) {
-        return HttpsFirstModeStartupState::kEnabledBalancedEsbPairing;
-      }
       if (base::FeatureList::IsEnabled(
               features::kHttpsFirstBalancedModeAutoEnable)) {
         return HttpsFirstModeStartupState::kEnabledBalancedAutoEnable;
@@ -263,19 +223,6 @@ HttpsFirstModeService::HttpsFirstModeService(Profile* profile,
       prefs::kHttpsFirstBalancedMode,
       base::BindRepeating(&HttpsFirstModeService::OnHttpsFirstModePrefChanged,
                           base::Unretained(this)));
-  pref_change_registrar_.Add(
-      prefs::kSafeBrowsingEnhanced,
-      base::BindRepeating(
-          &HttpsFirstModeService::OnSafeBrowsingEnhancedPrefChanged,
-          base::Unretained(this)));
-
-  // Observe the settings bundle to trigger migration/toast dynamically
-  // if the bundle changes during the session.
-  pref_change_registrar_.Add(
-      prefs::kSecuritySettingsBundle,
-      base::BindRepeating(
-          &HttpsFirstModeService::OnSecuritySettingsBundleChanged,
-          base::Unretained(this)));
 
   // Make sure the pref state is logged and the synthetic field trial state is
   // created at startup (as the pref may never change over the session).
@@ -304,74 +251,8 @@ HttpsFirstModeService::HttpsFirstModeService(Profile* profile,
 }
 
 void HttpsFirstModeService::AfterStartup() {
-  MigrateEnhancedBundleUsersAndMaybeShowToast();
   CheckUserIsTypicallySecureAndMaybeEnableHttpsFirstBalancedMode();
   MaybeEnableHttpsFirstModeForEngagedSites(base::OnceClosure());
-}
-
-void HttpsFirstModeService::MigrateEnhancedBundleUsersAndMaybeShowToast() {
-  PrefService* prefs = profile_->GetPrefs();
-
-  // If the Toast has already been shown or HFM features are not enabled, abort.
-  if (prefs->GetBoolean(prefs::kHttpsFirstModeBundleToastQueued) ||
-      !IsBalancedModeAvailable() ||
-      !base::FeatureList::IsEnabled(
-          safe_browsing::kBundledSecuritySettingsAskBeforeHttp)) {
-    return;
-  }
-
-  // Check if this is an Enhanced Protection bundle user.
-  auto bundle_setting = safe_browsing::GetSecurityBundleSetting(*prefs);
-  if (bundle_setting !=
-      safe_browsing::SecuritySettingsBundleSetting::ENHANCED) {
-    return;
-  }
-
-  // Advanced Protection Program users are opted into the Enhanced bundle by
-  // default but shouldn't have their secure connections settings modified or
-  // show the toast since HFM is managed by AP.
-  auto* advanced_protection_manager =
-      safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-          profile_);
-  if (advanced_protection_manager &&
-      advanced_protection_manager->IsUnderAdvancedProtection()) {
-    return;
-  }
-
-  // If the user has explicitly modified secure connections settings in the
-  // past, do not override their choice. Simply mark the Toast as shown and
-  // abort.
-  if (prefs->HasPrefPath(prefs::kHttpsOnlyModeEnabled) ||
-      prefs->HasPrefPath(prefs::kHttpsFirstBalancedMode)) {
-    prefs->SetBoolean(prefs::kHttpsFirstModeBundleToastQueued, true);
-    return;
-  }
-
-  // Upgrade them to HFM Balanced Mode.
-  keep_http_allowlist_on_next_pref_change_ = true;
-  prefs->SetBoolean(prefs::kHttpsFirstBalancedMode, true);
-
-  // Note: kHttpsFirstModeBundleToastQueued acts as the one-time UI migration
-  // queue. It is marked true immediately on upgrade to prevent duplicate
-  // migration evaluation on subsequent browser runs. The actual on-screen toast
-  // is managed on startup by verifying
-  // kSecuritySettingsBundleMigrationToastState is kPending.
-  prefs->SetBoolean(prefs::kHttpsFirstModeBundleToastQueued, true);
-  if (prefs->GetInteger(prefs::kSecuritySettingsBundleMigrationToastState) !=
-      static_cast<int>(
-          safe_browsing::SecuritySettingsBundleToastState::kShown)) {
-    prefs->SetInteger(
-        prefs::kSecuritySettingsBundleMigrationToastState,
-        static_cast<int>(
-            safe_browsing::SecuritySettingsBundleToastState::kPending));
-  }
-
-#if !BUILDFLAG(IS_ANDROID)
-  // Dynamically trigger the toast on the active window immediately for the
-  // current session.
-  safe_browsing::SecuritySettingsBundleToastHelper::GetForProfile(profile_)
-      ->TriggerIfNeeded();
-#endif
 }
 
 void HttpsFirstModeService::
@@ -425,49 +306,6 @@ void HttpsFirstModeService::OnHttpsFirstModePrefChanged() {
   // Since the user modified the UI pref, explicitly disable any automatic
   // HTTPS-First Mode heuristic.
   profile_->GetPrefs()->SetBoolean(prefs::kHttpsOnlyModeAutoEnabled, false);
-}
-
-void HttpsFirstModeService::OnSafeBrowsingEnhancedPrefChanged() {
-  HttpsFirstModeSetting setting = GetCurrentSetting();
-  // Update synthetic field trial group registration.
-  ChromeMetricsServiceAccessor::RegisterSyntheticFieldTrial(
-      kHttpsFirstModeSyntheticFieldTrialName,
-      GetSyntheticFieldTrialGroupName(setting));
-
-  // Log implicit HFM state changes due to ESB pairing.
-  if (base::FeatureList::IsEnabled(
-          features::kHttpsFirstModeDefaultSettingPairsWithEsb)) {
-    PrefService* prefs = profile_->GetPrefs();
-    bool user_has_modified_settings =
-        prefs->HasPrefPath(prefs::kHttpsOnlyModeEnabled) ||
-        prefs->HasPrefPath(prefs::kHttpsFirstBalancedMode);
-    if (!user_has_modified_settings) {
-      bool esb_enabled = safe_browsing::IsEnhancedProtectionEnabled(*prefs);
-      base::UmaHistogramEnumeration(
-          "Security.HttpsFirstMode.SettingImplicitlyChanged",
-          esb_enabled
-              ? HttpsFirstModeImplicitStateChange::kBalancedEnabledByEsb
-              : HttpsFirstModeImplicitStateChange::kBalancedDisabledByEsb);
-    }
-  }
-
-  // Reset the HTTP allowlist and HTTPS enforcelist when the pref changes.
-  if (!keep_http_allowlist_on_next_pref_change_) {
-    StatefulSSLHostStateDelegate* state =
-        static_cast<StatefulSSLHostStateDelegate*>(
-            profile_->GetSSLHostStateDelegate());
-    if (state) {
-      state->ClearHttpsOnlyModeAllowlist();
-      state->ClearHttpsEnforcelist();
-    }
-  }
-  keep_http_allowlist_on_next_pref_change_ = false;
-}
-
-void HttpsFirstModeService::OnSecuritySettingsBundleChanged() {
-  // Trigger bundle migration dynamically if the bundle transitioned
-  // into Enhanced during the session (e.g., via sync).
-  MigrateEnhancedBundleUsersAndMaybeShowToast();
 }
 
 bool HttpsFirstModeService::
@@ -693,17 +531,6 @@ void HttpsFirstModeService::ProcessEngagedSitesList(
 }
 
 HttpsFirstModeSetting HttpsFirstModeService::GetCurrentSetting() const {
-  if (base::FeatureList::IsEnabled(
-          features::kHttpsFirstModeForAdvancedProtectionUsers)) {
-    auto* advanced_protection_manager =
-        safe_browsing::AdvancedProtectionStatusManagerFactory::GetForProfile(
-            profile_);
-    if (advanced_protection_manager &&
-        advanced_protection_manager->IsUnderAdvancedProtection()) {
-      return HttpsFirstModeSetting::kEnabledFull;
-    }
-  }
-
   if (profile_->GetPrefs()->GetBoolean(prefs::kHttpsOnlyModeEnabled)) {
     return HttpsFirstModeSetting::kEnabledFull;
   }
@@ -824,8 +651,6 @@ HttpsFirstModeServiceFactory::HttpsFirstModeServiceFactory()
               .WithAshInternals(ProfileSelection::kOriginalOnly)
               .WithGuest(ProfileSelection::kOffTheRecordOnly)
               .Build()) {
-  DependsOn(
-      safe_browsing::AdvancedProtectionStatusManagerFactory::GetInstance());
 }
 
 HttpsFirstModeServiceFactory::~HttpsFirstModeServiceFactory() = default;

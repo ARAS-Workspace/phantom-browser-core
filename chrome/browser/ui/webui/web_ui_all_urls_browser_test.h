@@ -9,7 +9,6 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "chrome/test/base/in_process_browser_test.h"
-#include "components/enterprise/browser/controller/fake_browser_dm_token_storage.h"
 
 // Class which performs necessary setup to load all chrome urls. If a URL
 // requires a feature flag or other special setup to load correctly, add
@@ -26,17 +25,10 @@ class WebUIAllUrlsBrowserTest
       const testing::TestParamInfo<std::string_view>& info);
 
  protected:
-  void SetUpCommandLine(base::CommandLine* command_line) override;
-#if BUILDFLAG(IS_CHROMEOS)
-  void SetUpOnMainThread() override;
-#endif
   void WaitBeforeNavigation();
 
  private:
   base::test::ScopedFeatureList feature_list_;
-#if !BUILDFLAG(IS_CHROMEOS)
-  policy::FakeBrowserDMTokenStorage fake_dm_token_storage_;
-#endif
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_WEB_UI_ALL_URLS_BROWSER_TEST_H_

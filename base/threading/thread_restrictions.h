@@ -136,10 +136,6 @@ class PartnerBookmarksReader;
 class Profile;
 class ProfileImpl;
 class ScopedAllowBlockingForProfile;
-#if BUILDFLAG(IS_WIN)
-class ProfileLoadTracker;
-class ScopedAllowBlockingForMediaFoundation;
-#endif
 class StartupTabProviderImpl;
 class WebEngineBrowserMainParts;
 struct StartupProfilePathInfo;
@@ -158,10 +154,6 @@ StartupProfilePathInfo GetStartupProfilePath(
     const base::FilePath& cur_dir,
     const base::CommandLine& command_line,
     bool ignore_profile_picker);
-
-#if BUILDFLAG(IS_IOS)
-class ProfileIOSDirectoryBuilder;
-#endif
 
 Profile* GetLastProfileMac();
 bool HasWaylandDisplay(base::Environment* env);
@@ -234,9 +226,6 @@ class BrowserGpuChannelHostFactory;
 class BrowserMainLoop;
 class BrowserProcessIOThread;
 class BrowserTestBase;
-#if BUILDFLAG(IS_IOS)
-class ContentMainRunnerImpl;
-#endif  // BUILDFLAG(IS_IOS)
 class DesktopCaptureDevice;
 class DWriteFontCollectionProxy;
 class DWriteFontProxyImpl;
@@ -274,9 +263,6 @@ class Bus;
 namespace dbus_xdg {
 class FileTransferPortal;
 }
-namespace drive {
-class FakeDriveService;
-}
 namespace device {
 class UsbContext;
 }
@@ -288,9 +274,6 @@ class BackendImpl;
 class InFlightIO;
 bool CleanupDirectorySync(const base::FilePath&);
 }  // namespace disk_cache
-namespace enterprise_connectors {
-class LinuxKeyRotationCommand;
-}  // namespace enterprise_connectors
 namespace extensions {
 class InstalledLoader;
 class UnpackedInstaller;
@@ -460,9 +443,6 @@ class SharedImageInterfaceProvider;
 namespace vr {
 class VrShell;
 }
-namespace webnn {
-class WebNNTensorImpl;
-}
 namespace web {
 class WebMainLoop;
 }  // namespace web
@@ -520,14 +500,9 @@ class TestCustomDisallow;
 class Thread;
 
 // NaCL doesn't support stack capture.
-// Android can hang in stack capture (crbug.com/959139).
-#if BUILDFLAG(IS_ANDROID)
-#define CAPTURE_THREAD_RESTRICTIONS_STACK_TRACES() false
-#else
 // Stack capture is slow. Only enable it in developer builds, to avoid user
 // visible jank when thread restrictions are set.
 #define CAPTURE_THREAD_RESTRICTIONS_STACK_TRACES() EXPENSIVE_DCHECKS_ARE_ON()
-#endif
 
 // A boolean and the stack from which it was set. Note: The stack is not
 // captured in all builds, see `CAPTURE_THREAD_RESTRICTIONS_STACK_TRACES()`.
@@ -594,10 +569,6 @@ class BASE_EXPORT ScopedAllowBlocking {
   friend class ::GaiaConfig;
   friend class ::ProfileImpl;
   friend class ::ScopedAllowBlockingForProfile;
-#if BUILDFLAG(IS_WIN)
-  friend class ::ProfileLoadTracker;
-  friend class ::ScopedAllowBlockingForMediaFoundation;
-#endif
   friend class ::StartupTabProviderImpl;
   friend class ::WebEngineBrowserMainParts;
   friend class android_webview::AwBrowserContext;
@@ -622,7 +593,6 @@ class BASE_EXPORT ScopedAllowBlocking {
   friend class base::subtle::PlatformSharedMemoryRegion;
   friend class base::win::ScopedAllowBlockingForUserAccountControl;
   friend class blink::DiskDataAllocator;
-  friend class chromecast::CrashUtil;
   friend class content::BrowserProcessIOThread;
   friend class content::DWriteFontProxyImpl;
   friend class content::NetworkServiceInstancePrivate;
@@ -637,7 +607,6 @@ class BASE_EXPORT ScopedAllowBlocking {
   friend class cronet::CronetContext;
   friend class cronet::CronetPrefsManager;
   friend class crypto::ScopedAllowBlockingForNSS;  // http://crbug.com/59847
-  friend class drive::FakeDriveService;
   friend class extensions::InstalledLoader;
   friend class extensions::UnpackedInstaller;
   friend class font_service::internal::MappedFontFile;
@@ -667,15 +636,6 @@ class BASE_EXPORT ScopedAllowBlocking {
   friend class ui::SelectFileDialogLinux;
 #if BUILDFLAG(IS_MAC)
   friend class printing::PrintBackendServiceImpl;
-#endif
-#if BUILDFLAG(IS_WIN)
-  friend class base::win::OSInfo;
-  friend class content::SlowWebPreferenceCache;  // http://crbug.com/1262162
-  friend class media::GpuMojoMediaClientWin;     // https://crbug.com/360642944
-  friend class gfx::WUCBackdrop;
-#endif
-#if BUILDFLAG(IS_IOS)
-  friend class ::ProfileIOSDirectoryBuilder;
 #endif
 
   // Sorted by function name (with namespace), ignoring the return type.
@@ -782,7 +742,6 @@ class BASE_EXPORT ScopedAllowBaseSyncPrimitives {
   friend class content::RendererBlinkPlatformImpl;
   friend class content::ServiceWorkerContextClient;
   friend class device::UsbContext;
-  friend class enterprise_connectors::LinuxKeyRotationCommand;
   friend class gpu::GpuPersistentCache;
   friend class history_report::HistoryReportJniBridge;
   friend class internal::TaskTracker;
@@ -813,7 +772,6 @@ class BASE_EXPORT ScopedAllowBaseSyncPrimitives {
   friend class syncer::HttpBridge;
   friend class syncer::GetLocalChangesRequest;
   friend class updater::SystemctlLauncherScopedAllowBaseSyncPrimitives;
-  friend class webnn::WebNNTensorImpl;
 
   // Usage that should be fixed:
   // Sorted by class name (with namespace).
@@ -1033,9 +991,6 @@ class BASE_EXPORT PermanentThreadAllowance {
   friend class base::TestCustomDisallow;
   friend class content::BrowserMainLoop;
   friend class content::BrowserTestBase;
-#if BUILDFLAG(IS_IOS)
-  friend class content::ContentMainRunnerImpl;
-#endif  // BUILDFLAG(IS_IOS)
   friend class web::WebMainLoop;
 
   static void AllowBlocking();

@@ -65,41 +65,6 @@ namespace extensions {
 
 namespace {
 
-#if BUILDFLAG(IS_CHROMEOS)
-std::string GetFeatureSessionTypeAsString() {
-  switch (GetCurrentFeatureSessionType()) {
-    case mojom::FeatureSessionType::kInitial:
-      return "Initial";
-    case mojom::FeatureSessionType::kUnknown:
-      return "Unknown";
-    case mojom::FeatureSessionType::kRegular:
-      return "Regular";
-    case mojom::FeatureSessionType::kKiosk:
-      return "Kiosk";
-    case mojom::FeatureSessionType::kAutolaunchedKiosk:
-      return "Auto-launched kiosk";
-  }
-}
-
-void ReportActivationTokenError(content::BrowserContext* browser_context,
-                                const Extension& extension,
-                                const char* error_message) {
-  std::ostringstream error_stream;
-  error_stream << error_message << " "
-               << "Extension ID: " << extension.id()
-               << ". Session type: " << GetFeatureSessionTypeAsString()
-               << ". Is guest session: "
-               << ExtensionsBrowserClient::Get()->IsGuestSession(
-                      browser_context);
-  LOG(ERROR) << error_stream.str();
-  static auto* const crash_key = base::debug::AllocateCrashKeyString(
-      "GetActivationTokenForWorkerBasedExtension",
-      base::debug::CrashKeySize::Size1024);
-  base::debug::SetCrashKeyString(crash_key, error_stream.str());
-  base::debug::DumpWithoutCrashing();
-}
-#endif
-
 // Gets the current activation token for `extension`.
 std::optional<base::UnguessableToken> GetActivationTokenForWorkerBasedExtension(
     content::BrowserContext* browser_context,
@@ -118,35 +83,13 @@ std::optional<base::UnguessableToken> GetActivationTokenForWorkerBasedExtension(
   // For the off the record profile...
   if (browser_context->IsOffTheRecord()) {
     if (IncognitoInfo::IsSplitMode(&extension)) {
-#if BUILDFLAG(IS_CHROMEOS)
-      if (!activation_token.has_value()) {
-        // TODO(crbug.com/442902361): Remove crash logging once activation
-        // token issue has been fixed.
-        ReportActivationTokenError(
-            browser_context, extension,
-            "Off-the-record extension running in split mode is "
-            "missing an activation token.");
-      }
-#else
       // Split mode extensions will have a separate activation token.
       CHECK(activation_token.has_value());
       // TODO(crbug.com/357889496): Add a test that confirms that split mode
       // tokens are different across the OnTR and OffTR extension processes.
-#endif
     } else if (IncognitoInfo::IsSpanningMode(&extension)) {
-#if BUILDFLAG(IS_CHROMEOS)
-      if (activation_token.has_value()) {
-        // TODO(crbug.com/442902361): Remove crash logging once activation
-        // token issue has been fixed.
-        ReportActivationTokenError(
-            browser_context, extension,
-            "Off-the-record extension running in spanning mode "
-            "incorrectly has an activation token.");
-      }
-#else
       // Spanning mode extensions will not have a separate activation token.
       CHECK(!activation_token.has_value());
-#endif
     }
   }
 
@@ -230,7 +173,6 @@ RendererStartupHelper::~RendererStartupHelper() {
 
 void RendererStartupHelper::OnRenderProcessHostCreated(
     content::RenderProcessHost* host) {
-#if !BUILDFLAG(IS_ANDROID)
   if (host->IsForTopChromeWebUI() &&
       base::FeatureList::IsEnabled(
           blink::features::kInitialWebUIWithoutExtensions)) {
@@ -238,7 +180,6 @@ void RendererStartupHelper::OnRenderProcessHostCreated(
     // ReadyToCommitNavigation.
     return;
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   if (host->IsForGuestsOnly()) {
     // GuestView initialization is done in OnRenderProcessLaunched()
@@ -251,7 +192,6 @@ void RendererStartupHelper::OnRenderProcessHostCreated(
 
 void RendererStartupHelper::OnRenderProcessLaunched(
     content::RenderProcessHost* host) {
-#if !BUILDFLAG(IS_ANDROID)
   if (host->IsForTopChromeWebUI() &&
       base::FeatureList::IsEnabled(
           blink::features::kInitialWebUIWithoutExtensions)) {
@@ -259,31 +199,14 @@ void RendererStartupHelper::OnRenderProcessLaunched(
     // ReadyToCommitNavigation.
     return;
   }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   if (!host->IsForGuestsOnly()) {
     // Any process that *isn't* for guests or an initial WebUI with disabled
     // extensions should have already been initialized in
     // OnRenderProcessHostCreated(), if it corresponds to the same context.
     ExtensionsBrowserClient* client = ExtensionsBrowserClient::Get();
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
-    // On Android and ChromeOS, handle race condition during process restart:
-    // 1. OnRenderProcessHostCreated() initializes extensions and populates
-    // process_mojo_map_.
-    // 2. Process startup fails in some cases.
-    // 3. RenderProcessExited() clears process_mojo_map_ via UntrackProcess().
-    // 4. The process is reused and OnRenderProcessLaunched() is still called.
-    //
-    // Re-register the process to restore Mojo communication without
-    // re-initializing extensions to avoid duplicate loading.
-    if (GetRenderer(host) == nullptr &&
-        client->IsSameContext(browser_context_, host->GetBrowserContext())) {
-      RegisterProcess(host);
-    }
-#else
     CHECK(GetRenderer(host) != nullptr ||
           !client->IsSameContext(browser_context_, host->GetBrowserContext()));
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS)
     return;
   }
   // Otherwise, we should *not* have initialized the host yet.
@@ -330,12 +253,6 @@ void RendererStartupHelper::InitializeProcess(
   // the default (not enabled) is correct.
   if (activity_logging_enabled) {
     renderer->SetActivityLoggingEnabled(activity_logging_enabled);
-  }
-
-  bool telemetry_logging_enabled =
-      client->IsTelemetryLoggingEnabled(process->GetBrowserContext());
-  if (telemetry_logging_enabled) {
-    renderer->SetPolicyActivityLoggingEnabled(telemetry_logging_enabled);
   }
 
   // extensions need to know the developer mode value for api restrictions.

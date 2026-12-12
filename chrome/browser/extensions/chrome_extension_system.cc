@@ -26,25 +26,20 @@
 #include "chrome/browser/extensions/extension_garbage_collector.h"
 #include "chrome/browser/extensions/extension_management.h"
 #include "chrome/browser/extensions/extension_service.h"
-#include "chrome/browser/extensions/install_verifier_factory.h"
 #include "chrome/browser/extensions/shared_module_service_factory.h"
 #include "chrome/browser/extensions/sync/extension_sync_service.h"
 #include "chrome/browser/notifications/notifier_state_tracker.h"
 #include "chrome/browser/notifications/notifier_state_tracker_factory.h"
-#include "chrome/browser/policy/cloud/extension_install_policy_service.h"
-#include "chrome/browser/policy/cloud/extension_install_policy_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/webui/extensions/extension_icon_source.h"
 #include "chrome/browser/ui/webui/extensions/extensions_internals_source.h"
 #include "chrome/common/chrome_switches.h"
-#include "components/policy/core/common/features.h"
 #include "components/value_store/value_store_factory_impl.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/url_data_source.h"
 #include "extensions/browser/app_sorting.h"
 #include "extensions/browser/content_verifier/content_verifier.h"
-#include "extensions/browser/crx_installer.h"
 #include "extensions/browser/delayed_install_manager.h"
 #include "extensions/browser/extension_pref_store.h"
 #include "extensions/browser/extension_pref_value_map.h"
@@ -52,7 +47,6 @@
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_util.h"
-#include "extensions/browser/install_verifier.h"
 #include "extensions/browser/load_error_reporter.h"
 #include "extensions/browser/quota_service.h"
 #include "extensions/browser/service_worker_manager.h"
@@ -60,7 +54,6 @@
 #include "extensions/browser/state_store.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/browser/update_install_gate.h"
-#include "extensions/browser/updater/uninstall_ping_sender.h"
 #include "extensions/browser/user_script_manager.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/constants.h"
@@ -75,42 +68,9 @@
 #include "extensions/browser/null_app_sorting.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chrome/browser/app_mode/app_mode_utils.h"
-#include "chrome/browser/ash/app_mode/kiosk_app_update_install_gate.h"
-#include "chrome/browser/ash/extensions/device_local_account_management_policy_provider.h"
-#include "chrome/browser/ash/extensions/extensions_permissions_tracker.h"
-#include "chrome/browser/ash/extensions/signin_screen_policy_provider.h"
-#include "chrome/browser/ash/policy/core/device_local_account.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
-#include "chromeos/ash/components/login/login_state/login_state.h"
-#include "chromeos/components/mgs/managed_guest_session_utils.h"
-#include "components/user_manager/user_manager.h"
-#endif
-
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
-
-namespace {
-
-// Helper to serve as an UninstallPingSender::Filter callback.
-UninstallPingSender::FilterResult ShouldSendUninstallPing(
-    Profile* profile,
-    const Extension* extension,
-    UninstallReason reason) {
-  ExtensionManagement* extension_management =
-      ExtensionManagementFactory::GetForBrowserContext(profile);
-  if (extension && (extension->from_webstore() ||
-                    extension_management->UpdatesFromWebstore(*extension))) {
-    return UninstallPingSender::SEND_PING;
-  }
-  return UninstallPingSender::DO_NOT_SEND_PING;
-}
-
-}  // namespace
 
 //
 // ChromeExtensionSystem::Shared
@@ -136,61 +96,12 @@ void ChromeExtensionSystem::Shared::InitPrefs() {
   dynamic_user_scripts_store_ = std::make_unique<StateStore>(
       profile_, store_factory_, StateStore::BackendType::SCRIPTS, false);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // We can not perform check for Signin Profile here, as it would result in
-  // recursive call upon creation of Signin Profile, so we will create
-  // SigninScreenPolicyProvider lazily in RegisterManagementPolicyProviders.
-
-  const user_manager::User* user =
-      user_manager::UserManager::Get()->GetActiveUser();
-  if (user) {
-    auto device_local_account_type =
-        policy::GetDeviceLocalAccountType(user->GetAccountId().GetUserEmail());
-    if (device_local_account_type.has_value()) {
-      device_local_account_management_policy_provider_ = std::make_unique<
-          chromeos::DeviceLocalAccountManagementPolicyProvider>(
-          device_local_account_type.value());
-    }
-  }
-#endif
 }
 
 void ChromeExtensionSystem::Shared::RegisterManagementPolicyProviders() {
   management_policy_->RegisterProviders(
       ExtensionManagementFactory::GetForBrowserContext(profile_)
           ->GetProviders());
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Lazy creation of SigninScreenPolicyProvider. Both the sign-in profile and
-  // lock screen profile use this provider to enforce allowed login-screen
-  // extension restrictions.
-  if (!signin_screen_policy_provider_) {
-    if (ash::IsSigninBrowserContext(profile_) ||
-        ash::IsLockScreenBrowserContext(profile_)) {
-      signin_screen_policy_provider_ =
-          std::make_unique<chromeos::SigninScreenPolicyProvider>();
-    }
-  }
-
-  if (device_local_account_management_policy_provider_) {
-    management_policy_->RegisterProvider(
-        device_local_account_management_policy_provider_.get());
-  }
-  if (signin_screen_policy_provider_) {
-    management_policy_->RegisterProvider(signin_screen_policy_provider_.get());
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  management_policy_->RegisterProvider(
-      InstallVerifierFactory::GetForBrowserContext(profile_));
-
-  if (auto* extension_install_policy_service =
-          policy::ExtensionInstallPolicyServiceFactory::GetForBrowserContext(
-              profile_)) {
-    CHECK(base::FeatureList::IsEnabled(
-        policy::features::kEnableExtensionInstallPolicyFetching));
-    management_policy_->RegisterProvider(extension_install_policy_service);
-  }
 }
 
 void ChromeExtensionSystem::Shared::InitInstallGates() {
@@ -201,15 +112,6 @@ void ChromeExtensionSystem::Shared::InitInstallGates() {
   delayed_install_manager->RegisterInstallGate(
       ExtensionPrefs::DelayReason::kWaitForImports,
       SharedModuleServiceFactory::GetForBrowserContext(profile_));
-#if BUILDFLAG(IS_CHROMEOS)
-  if (IsRunningInForcedAppMode()) {
-    kiosk_app_update_install_gate_ =
-        std::make_unique<ash::KioskAppUpdateInstallGate>(profile_);
-    delayed_install_manager->RegisterInstallGate(
-        ExtensionPrefs::DelayReason::kWaitForOsUpdate,
-        kiosk_app_update_install_gate_.get());
-  }
-#endif
 }
 
 void ChromeExtensionSystem::Shared::Init(bool extensions_enabled) {
@@ -230,11 +132,6 @@ void ChromeExtensionSystem::Shared::Init(bool extensions_enabled) {
 
   bool autoupdate_enabled =
       !profile_->IsGuestSession() && !profile_->IsSystemProfile();
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!extensions_enabled) {
-    autoupdate_enabled = false;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
   extension_service_ = std::make_unique<ExtensionService>(
       profile_, base::CommandLine::ForCurrentProcess(),
       profile_->GetPath().AppendASCII(kInstallDirectoryName),
@@ -244,37 +141,14 @@ void ChromeExtensionSystem::Shared::Init(bool extensions_enabled) {
       ExtensionErrorController::Get(profile_), autoupdate_enabled,
       extensions_enabled, &ready_);
 
-  uninstall_ping_sender_ = std::make_unique<UninstallPingSender>(
-      ExtensionRegistry::Get(profile_),
-      base::BindRepeating(&ShouldSendUninstallPing, profile_));
-
   // These services must be registered before the ExtensionService tries to
   // load any extensions.
   {
-    InstallVerifierFactory::GetForBrowserContext(profile_)->Init();
     ChromeContentVerifierDelegate::VerifyInfo::Mode mode =
         ChromeContentVerifierDelegate::GetDefaultMode();
-#if BUILDFLAG(IS_CHROMEOS)
-    mode = std::max(mode,
-                    ChromeContentVerifierDelegate::VerifyInfo::Mode::BOOTSTRAP);
-#endif  // BUILDFLAG(IS_CHROMEOS)
     if (mode >= ChromeContentVerifierDelegate::VerifyInfo::Mode::BOOTSTRAP) {
       content_verifier_->Start();
     }
-#if BUILDFLAG(IS_CHROMEOS)
-    // This class is used to check the permissions of the force-installed
-    // extensions inside the managed guest session. It updates the local state
-    // perf with the result, a boolean value deciding whether the full warning
-    // or the normal one should be displayed. The next time on the login screen
-    // of the managed guest sessions the warning will be decided according to
-    // the value saved from the last session.
-    if (chromeos::IsManagedGuestSession()) {
-      extensions_permissions_tracker_ =
-          std::make_unique<ExtensionsPermissionsTracker>(
-              g_browser_process->local_state(),
-              ExtensionRegistry::Get(profile_), profile_);
-    }
-#endif
     management_policy_ = std::make_unique<ManagementPolicy>();
     RegisterManagementPolicyProviders();
   }
@@ -285,21 +159,7 @@ void ChromeExtensionSystem::Shared::Init(bool extensions_enabled) {
 
   bool skip_session_extensions = false;
   auto* component_loader = ComponentLoader::Get(profile_);
-#if BUILDFLAG(IS_CHROMEOS)
-  // Skip loading session extensions if we are not in a user session or if the
-  // profile is the sign-in or lock screen app profile, which don't correspond
-  // to a user session.
-  skip_session_extensions = !ash::LoginState::Get()->IsUserLoggedIn() ||
-                            !ash::ProfileHelper::IsUserProfile(profile_);
-  if (IsRunningInForcedAppMode()) {
-    component_loader->AddDefaultComponentExtensionsForKioskMode(
-        skip_session_extensions);
-  } else {
-    component_loader->AddDefaultComponentExtensions(skip_session_extensions);
-  }
-#else
   component_loader->AddDefaultComponentExtensions(skip_session_extensions);
-#endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   app_sorting_ = std::make_unique<ChromeAppSorting>(profile_);
@@ -456,30 +316,6 @@ AppSorting* ChromeExtensionSystem::app_sorting() {
 
 ContentVerifier* ChromeExtensionSystem::content_verifier() {
   return shared_->content_verifier();
-}
-
-void ChromeExtensionSystem::InstallUpdate(
-    const std::string& extension_id,
-    const std::string& public_key,
-    const base::FilePath& unpacked_dir,
-    bool install_immediately,
-    InstallUpdateCallback install_update_callback) {
-  DCHECK(!install_update_callback.is_null());
-
-  scoped_refptr<CrxInstaller> installer =
-      CrxInstaller::CreateSilent(profile_->GetOriginalProfile());
-  installer->set_delete_source(true);
-  installer->AddInstallerCallback(std::move(install_update_callback));
-  installer->set_install_immediately(install_immediately);
-  installer->UpdateExtensionFromUnpackedCrx(extension_id, public_key,
-                                            unpacked_dir);
-}
-
-void ChromeExtensionSystem::PerformActionBasedOnOmahaAttributes(
-    const std::string& extension_id,
-    const base::DictValue& attributes) {
-  extension_service()->PerformActionBasedOnOmahaAttributes(extension_id,
-                                                           attributes);
 }
 
 }  // namespace extensions

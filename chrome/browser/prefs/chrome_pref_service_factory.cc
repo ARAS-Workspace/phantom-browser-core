@@ -26,7 +26,6 @@
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/signin/enterprise_signin_prefs.h"
 #include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/prefs/chrome_command_line_pref_store.h"
 #include "chrome/browser/prefs/chrome_pref_model_associator_client.h"
@@ -54,13 +53,10 @@
 #include "components/prefs/pref_store.h"
 #include "components/prefs/pref_value_store.h"
 #include "components/prefs/wrap_with_prefix_pref_store.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/search_engines/default_search_manager.h"
 #include "components/search_engines/search_engines_pref_names.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/supervised_user/core/browser/device_parental_controls.h"
-#include "components/supervised_user/core/browser/supervised_user_pref_store.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
@@ -78,18 +74,9 @@
 #include "sql/error_delegate_util.h"
 #include "ui/base/resource/resource_bundle.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "base/files/file_util.h"
-#endif
-
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "extensions/browser/pref_names.h"
 #endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/enterprise_util.h"
-#include "services/preferences/tracked/features.h"
-#endif  // BUILDFLAG(IS_WIN)
 
 using content::BrowserContext;
 using content::BrowserThread;
@@ -101,13 +88,6 @@ using PrefTrackingStrategy =
 using ValueType = prefs::mojom::TrackedPreferenceMetadata::ValueType;
 
 namespace {
-
-#if BUILDFLAG(IS_WIN)
-// Whether we are in testing mode; can be enabled via
-// DisableDomainCheckForTesting(). Forces startup checks to ignore the presence
-// of a domain when determining the active SettingsEnforcement group.
-bool g_disable_domain_check_for_testing = false;
-#endif  // BUILDFLAG(IS_WIN)
 
 // These preferences must be kept in sync with the TrackedPreference enum in
 // tools/metrics/histograms/metadata/settings/enums.xml. To add a new
@@ -135,10 +115,8 @@ const auto kTrackedPrefs = std::to_array<prefs::TrackedPreferenceMetadata>({
      ValueType::PERSONAL},
     {7, prefs::kSearchProviderOverrides, EnforcementLevel::ENFORCE_ON_LOAD,
      PrefTrackingStrategy::ATOMIC, ValueType::IMPERSONAL},
-#if !BUILDFLAG(IS_ANDROID)
     {11, prefs::kPinnedTabs, EnforcementLevel::ENFORCE_ON_LOAD,
      PrefTrackingStrategy::ATOMIC, ValueType::IMPERSONAL},
-#endif
     {14, DefaultSearchManager::kDefaultSearchProviderDataPrefName,
      EnforcementLevel::NO_ENFORCEMENT, PrefTrackingStrategy::ATOMIC,
      ValueType::IMPERSONAL},
@@ -156,22 +134,13 @@ const auto kTrackedPrefs = std::to_array<prefs::TrackedPreferenceMetadata>({
      PrefTrackingStrategy::ATOMIC, ValueType::IMPERSONAL},
     // kSyncRemainingRollbackTries is deprecated and will be removed a few
     // releases after M50.
-    {18, prefs::kSafeBrowsingIncidentsSent, EnforcementLevel::ENFORCE_ON_LOAD,
-     PrefTrackingStrategy::ATOMIC, ValueType::IMPERSONAL},
     {23, prefs::kGoogleServicesAccountId, EnforcementLevel::ENFORCE_ON_LOAD,
      PrefTrackingStrategy::ATOMIC, ValueType::PERSONAL},
     {29, prefs::kMediaStorageIdSalt, EnforcementLevel::ENFORCE_ON_LOAD,
      PrefTrackingStrategy::ATOMIC, ValueType::IMPERSONAL},
-#if BUILDFLAG(IS_WIN)
-    {32, prefs::kMediaCdmOriginData, EnforcementLevel::ENFORCE_ON_LOAD,
-     PrefTrackingStrategy::ATOMIC, ValueType::IMPERSONAL},
-#endif  // BUILDFLAG(IS_WIN)
     {33, prefs::kGoogleServicesLastSignedInUsername,
      EnforcementLevel::ENFORCE_ON_LOAD, PrefTrackingStrategy::ATOMIC,
      ValueType::PERSONAL},
-    {34, enterprise_signin::prefs::kPolicyRecoveryToken,
-     EnforcementLevel::ENFORCE_ON_LOAD, PrefTrackingStrategy::ATOMIC,
-     ValueType::IMPERSONAL},
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     {35, prefs::kExtensionsUIDeveloperMode, EnforcementLevel::ENFORCE_ON_LOAD,
      PrefTrackingStrategy::ATOMIC, ValueType::IMPERSONAL},
@@ -211,21 +180,11 @@ enum SettingsEnforcementGroup {
 };
 
 SettingsEnforcementGroup GetSettingsEnforcementGroup() {
-#if BUILDFLAG(IS_WIN)
-  if (!g_disable_domain_check_for_testing) {
-    static const bool is_domain_joined = base::IsEnterpriseDevice();
-    if (is_domain_joined &&
-        !base::FeatureList::IsEnabled(
-            tracked::kEnableEncryptedTrackedPrefOnEnterprise)) {
-      return GROUP_NO_ENFORCEMENT;
-    }
-  }
-#endif
 
-  // Use the strongest enforcement setting on Windows and MacOS. Remember to
-  // update the OFFICIAL_BUILD section of extension_startup_browsertest.cc and
+  // Use the strongest enforcement setting on MacOS. Remember to update the
+  // OFFICIAL_BUILD section of extension_startup_browsertest.cc and
   // pref_hash_browsertest.cc when updating the default value below.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   return GROUP_ENFORCE_DEFAULT;
 #else
   return GROUP_NO_ENFORCEMENT;
@@ -290,26 +249,6 @@ std::unique_ptr<ProfilePrefStoreManager> CreateProfilePrefStoreManager(
   return std::make_unique<ProfilePrefStoreManager>(profile_path, seed);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-// The standalone browser prefs store does not exist anymore but there may still
-// be files left on disk. Delete them.
-// TODO(crbug.com/380780352): Remove this code after the stepping stone.
-void CleanupObsoleteStandaloneBrowserPrefsFile(
-    const base::FilePath& profile_path) {
-  base::FilePath file(FILE_PATH_LITERAL("standalone_browser_preferences.json"));
-  base::FilePath user_data_dir;
-  CHECK(base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir));
-  base::FilePath obsolete_paths[] = {user_data_dir.Append(file),
-                                     profile_path.Append(file)};
-  for (const auto& path : obsolete_paths) {
-    if (base::PathExists(path)) {
-      bool success = base::DeleteFile(path);
-      LOG(WARNING) << "Removing obsolete " << path << " file: " << success;
-    }
-  }
-}
-#endif
-
 void PrepareFactory(sync_preferences::PrefServiceSyncableFactory* factory,
                     const base::FilePath& pref_filename,
                     policy::PolicyService* policy_service,
@@ -329,27 +268,6 @@ void PrepareFactory(sync_preferences::PrefServiceSyncableFactory* factory,
   factory->set_user_prefs(std::move(user_pref_store));
   factory->SetPrefModelAssociatorClient(
       base::MakeRefCounted<ChromePrefModelAssociatorClient>());
-}
-
-void PrepareFactory(
-    sync_preferences::PrefServiceSyncableFactory* factory,
-    const base::FilePath& pref_filename,
-    policy::PolicyService* policy_service,
-    supervised_user::FamilyLinkSettingsService* family_link_settings_service,
-    supervised_user::DeviceParentalControls& device_parental_controls,
-    scoped_refptr<PersistentPrefStore> user_pref_store,
-    scoped_refptr<PrefStore> extension_prefs,
-    bool async,
-    policy::BrowserPolicyConnector* policy_connector) {
-  PrepareFactory(factory, pref_filename, policy_service,
-                 std::move(user_pref_store), std::move(extension_prefs), async,
-                 policy_connector);
-
-  scoped_refptr<PrefStore> supervised_user_prefs =
-      base::MakeRefCounted<SupervisedUserPrefStore>(
-          family_link_settings_service, device_parental_controls);
-  DCHECK(async || supervised_user_prefs->IsInitializationComplete());
-  factory->set_supervised_user_prefs(supervised_user_prefs);
 }
 
 class ResetOnLoadObserverImpl : public prefs::mojom::ResetOnLoadObserver {
@@ -399,8 +317,6 @@ std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefs(
     mojo::PendingRemote<prefs::mojom::TrackedPreferenceValidationDelegate>
         validation_delegate,
     policy::PolicyService* policy_service,
-    supervised_user::FamilyLinkSettingsService* family_link_settings_service,
-    supervised_user::DeviceParentalControls& device_parental_controls,
     scoped_refptr<PrefStore> extension_prefs,
     scoped_refptr<user_prefs::PrefRegistrySyncable> pref_registry,
     policy::BrowserPolicyConnector* connector,
@@ -422,23 +338,9 @@ std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefs(
               io_task_runner, std::move(reset_on_load_observer),
               std::move(validation_delegate), os_crypt_async);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  io_task_runner->PostTask(
-      FROM_HERE,
-      base::BindOnce(&CleanupObsoleteStandaloneBrowserPrefsFile, profile_path));
-#endif
+  PrepareFactory(&factory, profile_path, policy_service, user_pref_store,
+                 std::move(extension_prefs), async, connector);
 
-  if (family_link_settings_service) {
-    PrepareFactory(&factory, profile_path, policy_service,
-                   family_link_settings_service, device_parental_controls,
-                   user_pref_store, std::move(extension_prefs), async,
-                   connector);
-  } else {
-    PrepareFactory(&factory, profile_path, policy_service, user_pref_store,
-                   std::move(extension_prefs), async, connector);
-  }
-
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
   // Get raw pointers to the filters before moving user_pref_store.
   PrefFilter* default_filter = nullptr;
   PrefFilter* selected_filter = nullptr;
@@ -455,19 +357,9 @@ std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefs(
       default_filter = user_pref_store->GetFilter();
     }
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
   if (base::FeatureList::IsEnabled(
           switches::kEnablePreferencesAccountStorage)) {
-#if BUILDFLAG(IS_ANDROID)
-    // Delete account preference file on Mobile platforms.
-    // TODO(crbug.com/346508597): Remove this after a year, consistent with
-    // the pref migration process.
-    io_task_runner->PostTask(
-        FROM_HERE, base::BindOnce(IgnoreResult(&base::DeleteFile),
-                                  profile_path.Append(
-                                      chrome::kAccountPreferencesFilename)));
-#endif  // BUILDFLAG(IS_ANDROID)
     /**
      * Account values will live under `kAccountPreferencesPrefix` as a
      * dictionary in the main preference file and will be operated upon by a
@@ -523,23 +415,18 @@ std::unique_ptr<sync_preferences::PrefServiceSyncable> CreateProfilePrefs(
   std::unique_ptr<sync_preferences::PrefServiceSyncable> pref_service =
       factory.CreateSyncable(std::move(pref_registry));
 
-// The PrefService is created, set the weakptr for the filters.
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+  // The PrefService is created, set the weakptr for the filters.
   if (default_filter) {
     default_filter->SetPrefService(pref_service.get());
   }
   if (selected_filter) {
     selected_filter->SetPrefService(pref_service.get());
   }
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
   return pref_service;
 }
 
 void DisableDomainCheckForTesting() {
-#if BUILDFLAG(IS_WIN)
-  g_disable_domain_check_for_testing = true;
-#endif  // BUILDFLAG(IS_WIN)
 }
 
 bool InitializePrefsFromMasterPrefs(
@@ -582,7 +469,6 @@ void HandlePersistentPrefStoreReadError(
          !BrowserThread::IsThreadInitialized(BrowserThread::UI));
 
   if (error != PersistentPrefStore::PREF_READ_ERROR_NONE) {
-#if !BUILDFLAG(IS_CHROMEOS)
     // Failing to load prefs on startup is a bad thing(TM). See bug 38352 for
     // an example problem that this can cause.
     // Do some diagnosis and try to avoid losing data.
@@ -604,17 +490,6 @@ void HandlePersistentPrefStoreReadError(
                          message_id,
                          sql::GetCorruptFileDiagnosticsInfo(pref_filename)));
     }
-#else
-    // On ChromeOS error screen with message about broken local state
-    // will be displayed.
-
-    // A supplementary error message about broken local state - is included
-    // in logs and user feedbacks.
-    if (error != PersistentPrefStore::PREF_READ_ERROR_NONE &&
-        error != PersistentPrefStore::PREF_READ_ERROR_NO_FILE) {
-      LOG(ERROR) << "An error happened during prefs loading: " << error;
-    }
-#endif
   }
 }
 

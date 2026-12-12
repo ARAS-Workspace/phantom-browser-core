@@ -61,7 +61,7 @@ struct BLINK_COMMON_EXPORT WebPreferences {
   int minimum_font_size = 0;
   int minimum_logical_font_size = 6;
   std::string default_encoding = "ISO-8859-1";
-  bool context_menu_on_mouse_up = BUILDFLAG(IS_WIN);
+  bool context_menu_on_mouse_up = false;
   bool javascript_enabled = true;
   bool web_security_enabled = true;
   bool loads_images_automatically = true;
@@ -147,12 +147,8 @@ struct BLINK_COMMON_EXPORT WebPreferences {
   blink::mojom::EditingBehavior editing_behavior =
 #if BUILDFLAG(IS_APPLE)
       mojom::EditingBehavior::kEditingMacBehavior;
-#elif BUILDFLAG(IS_WIN)
-      mojom::EditingBehavior::kEditingWindowsBehavior;
 #elif BUILDFLAG(IS_ANDROID)
       mojom::EditingBehavior::kEditingAndroidBehavior;
-#elif BUILDFLAG(IS_CHROMEOS)
-      mojom::EditingBehavior::kEditingChromeOSBehavior;
 #elif BUILDFLAG(IS_POSIX)
       mojom::EditingBehavior::kEditingUnixBehavior;
 #else
@@ -305,12 +301,10 @@ struct BLINK_COMMON_EXPORT WebPreferences {
 #endif  // BUILDFLAG(IS_ANDROID)
 
 // TODO(crbug.com/1284805): Remove IS_ANDROID once WebView supports WebAuthn.
-// TODO(crbug.com/1382970): Remove IS_FUCHSIA and merge with the block above
-// once all Content embedders on Fuchsia support WebAuthn.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_ANDROID)
   // Disable the Web Authentication API.
   bool disable_webauthn = false;
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_ANDROID)
 
   // Enable forcibly modifying content rendering to result in a light on dark
   // color scheme.
@@ -461,10 +455,6 @@ struct BLINK_COMMON_EXPORT WebPreferences {
   // Whether PaymentRequest is enabled. Controlled by WebView settings on
   // WebView and by `kWebPayments` feature flag everywhere.
   bool payment_request_enabled = false;
-
-  // Enables the origin trial Built-in AI APIs, for use within DevTools and
-  // devtools extension panels.
-  bool ai_ot_apis_enabled = false;
 
 #if BUILDFLAG(IS_MAC)
   bool should_disable_external_popups = false;

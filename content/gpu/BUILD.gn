@@ -2,7 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//build/config/cast.gni")
 import("//build/config/ui.gni")
 import("//gpu/vulkan/features.gni")
 import("//media/media_options.gni")
@@ -68,12 +67,10 @@ target(link_target_type, "gpu_sources") {
     "//components/viz/service/main",
     "//media/gpu/ipc/service",
     "//media/mojo/clients",
-    "//sandbox/policy:chromecast_sandbox_allowlist_buildflags",
     "//services/service_manager/public/cpp",
     "//services/service_manager/public/mojom",
     "//services/tracing/public/cpp",
     "//services/viz/privileged/mojom",
-    "//services/webnn/public/cpp",
     "//skia",
     "//third_party/angle:angle_gpu_info_util",
     "//ui/gfx/ipc",
@@ -81,33 +78,16 @@ target(link_target_type, "gpu_sources") {
     "//ui/gl/init",
   ]
 
-  if (!is_chromeos || !is_chrome_branded) {
-    deps += [
-      "//services/shape_detection:lib",
-      "//services/shape_detection/public/mojom",
-    ]
-  }
-
-  if (is_chromeos) {
-    deps += [
-      "//components/services/font/public/cpp",
-      "//components/services/font/public/mojom",
-    ]
-  }
-
-  if (is_android) {
-    deps += [
-      "//components/tracing:graphics_provider",
-      "//media",
-      "//sandbox/linux:sandbox_services",
-    ]
-  }
+  deps += [
+    "//services/shape_detection:lib",
+    "//services/shape_detection/public/mojom",
+  ]
 
   if (mojo_media_host == "gpu") {
     deps += [ "//media/mojo/services" ]
   }
 
-  if (is_linux || is_chromeos || is_mac || is_win) {
+  if (is_linux || is_mac) {
     deps += [ "//sandbox" ]
   }
 
@@ -124,8 +104,7 @@ target(link_target_type, "gpu_sources") {
   }
 
   # Use DRI on desktop Linux builds.
-  if (current_cpu != "s390x" && current_cpu != "ppc64" && is_linux &&
-      !is_castos) {
+  if (current_cpu != "s390x" && current_cpu != "ppc64" && is_linux) {
     configs += [ "//build/config/linux/dri" ]
   }
 }

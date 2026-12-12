@@ -37,8 +37,7 @@ PersonalDataManager::PersonalDataManager(
     strike_database::StrikeDatabaseBase* strike_database,
     AutofillImageFetcherBase* image_fetcher,
     std::string app_locale,
-    std::string variations_country_code,
-    AutofillOptimizationGuideDecider* autofill_optimization_guide_decider)
+    std::string variations_country_code)
     : pref_service_(pref_service) {
   address_data_manager_ = std::make_unique<AddressDataManager>(
       profile_database, pref_service, local_state, sync_service,
@@ -48,7 +47,7 @@ PersonalDataManager::PersonalDataManager(
       profile_database, account_database, image_fetcher, pref_service,
       sync_service, identity_manager,
       GeoIpCountryCode(std::move(variations_country_code)),
-      std::move(app_locale), autofill_optimization_guide_decider);
+      std::move(app_locale));
   address_data_manager_observation_.Observe(address_data_manager_.get());
   payments_data_manager_observation_.Observe(payments_data_manager_.get());
 

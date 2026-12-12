@@ -20,7 +20,6 @@
 #include "base/observer_list_types.h"
 #include "base/time/time.h"
 #include "chrome/browser/ui/omnibox/omnibox_view.h"
-#include "components/contextual_tasks/public/query_contextualizer.h"
 #include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/autocomplete_enums.h"
 #include "components/omnibox/browser/autocomplete_input.h"
@@ -40,9 +39,6 @@ class OmniboxController;
 class OmniboxPopupView;
 class TemplateURL;
 class Profile;
-namespace contextual_search {
-class ContextualSearchSessionHandle;
-}
 namespace gfx {
 class Image;
 }
@@ -104,9 +100,6 @@ class OmniboxEditModel {
     ~Observer() override = default;
   };
 
-  void SetQueryContextualizerForTesting(
-      std::unique_ptr<contextual_tasks::QueryContextualizer> contextualizer);
-
   explicit OmniboxEditModel(OmniboxController* controller);
   OmniboxEditModel(const OmniboxEditModel&) = delete;
   OmniboxEditModel& operator=(const OmniboxEditModel&) = delete;
@@ -130,17 +123,8 @@ class OmniboxEditModel {
   void RestoreState(const State* state);
 
   // Returns the match for the current text. If the user has not edited the text
-  // this is the match corresponding to the permanent text. Returns the
-  // alternate nav URL, if |alternate_nav_url| is non-NULL and there is such a
-  // URL. Virtual for testing.
-  virtual AutocompleteMatch CurrentMatchAndAlternateNavUrl(
-      GURL* alternate_nav_url) const;
-
-  // Provided for convenience, since most CurrentMatchAndAlternateNavUrl()
-  // callers do not need the alternate navigation URL.
-  AutocompleteMatch CurrentMatch() const {
-    return CurrentMatchAndAlternateNavUrl(nullptr);
-  }
+  // this is the match corresponding to the permanent text. Virtual for testing.
+  virtual AutocompleteMatch CurrentMatch() const;
 
   // Called when the user wants to export the entire current text as a URL.
   // Sets the url, and if known, the title and favicon.
@@ -196,9 +180,6 @@ class OmniboxEditModel {
   // ImageModel. If `dark_mode` is enabled, return the monochrome version of the
   // icon.
   ui::ImageModel GetSuperGIcon(int image_size, bool dark_mode) const;
-
-  // Returns the "mega plus" icon associated with the "Add Context" button.
-  ui::ImageModel GetAddContextIcon(int image_size) const;
 
   // Returns the Agentspace icon for chrome builds. Otherwise return an empty
   // Image. If `dark_mode` is enabled, return the monochrome version of the
@@ -256,35 +237,9 @@ class OmniboxEditModel {
       const std::u16string& text,
       base::TimeTicks match_selection_timestamp = base::TimeTicks());
 
-  // Sets |match| and |alternate_nav_url| based on classifying |text|.
-  // |alternate_nav_url| may be nullptr.
+  // Sets |match| based on classifying |text|.
   void ClassifyString(const std::u16string& text,
-                      AutocompleteMatch* match,
-                      GURL* alternate_nav_url) const;
-
-  // How the user activated (or didn't activate) the AIM button.
-  enum class AimActivation {
-    // `kNotActivated` is used by `RecordAiModeMetrics()` to record metrics
-    // when the user did not activate AIM.
-    kNotActivated,
-    kKeyboard,
-    kClickOrGesture,
-    kContextMenu,
-  };
-  // Navigates to AI Mode, with the contents of the currently selected match, if
-  // any. `activation` affects whether AIM popup will open or an AI navigation
-  // will occur. It also affects metrics.
-  // Virtual for testing.
-  virtual void OpenAiMode(AimActivation activation);
-
-  // Opens the composebox for the AskG flow by setting the popup state.
-  virtual void OpenComposeboxForAskG();
-
-  // Returns true if the popup is open and is in in AI-Mode.
-  bool PopupInAiMode() const;
-
-  // Opens the Lens search UI using a synthetic autocomplete match.
-  void OpenLensSearch();
+                      AutocompleteMatch* match) const;
 
   // Opens given selection. Most kinds of selection invoke an action or
   // otherwise call `OpenMatch`, but some may `AcceptInput` which is not
@@ -545,8 +500,6 @@ class OmniboxEditModel {
       bool include_positional_info,
       int* label_prefix_length = nullptr);
 
-  std::u16string GetPopupAccessibilityLabelForAimButton();
-
   // The IPH message that sometimes appears at the bottom of the Omnibox is
   // informational only and cannot be selected/focused. Its a11y label therefore
   // has to be read at the end of the last suggestion.  Returns the label for
@@ -632,10 +585,6 @@ class OmniboxEditModel {
 
   AutocompleteController* autocomplete_controller() const;
 
-  // Populates the SearchboxContextData with the currently active tab context.
-  // Only implemented on desktop.
-  void PopulateActiveTabContext();
-
   // If no query is in progress, starts working on an autocomplete query.
   // Returns true if started; false otherwise.
   bool MaybeStartQueryForPopup();
@@ -676,7 +625,6 @@ class OmniboxEditModel {
   void OpenMatch(OmniboxPopupSelection selection,
                  AutocompleteMatch match,
                  WindowOpenDisposition disposition,
-                 const GURL& alternate_nav_url,
                  const std::u16string& pasted_text,
                  base::TimeTicks match_selection_timestamp = base::TimeTicks());
 
@@ -684,7 +632,6 @@ class OmniboxEditModel {
       OmniboxPopupSelection selection,
       AutocompleteMatch match,
       WindowOpenDisposition disposition,
-      const GURL& alternate_nav_url,
       const std::u16string& pasted_text,
       base::TimeTicks match_selection_timestamp,
       OmniboxClient::ExtensionControlledDialogResult proceed);
@@ -704,11 +651,9 @@ class OmniboxEditModel {
   std::u16string MaybeStripKeyword(const std::u16string& text) const;
   std::u16string MaybePrependKeyword(const std::u16string& text) const;
 
-  // Copies a match corresponding to the current text into |match|, and
-  // populates |alternate_nav_url| as well if it's not nullptr. If the popup
+  // Copies a match corresponding to the current text into |match|. If the popup
   // is closed, the match is generated from the autocomplete classifier.
-  void GetInfoForCurrentText(AutocompleteMatch* match,
-                             GURL* alternate_nav_url) const;
+  void GetInfoForCurrentText(AutocompleteMatch* match) const;
 
   // Checks whether keyword mode space-triggering has been disabled either by
   // a pref or relevant feature flags. If the setting isn't available on the
@@ -748,7 +693,7 @@ class OmniboxEditModel {
   void NotifyObserversInputInProgress(bool in_progress);
 
   // If focus_state_ does not match |state|, we update it and notify the
-  // InstantController about the change (passing along the |reason| for the
+  // omnibox client about the change (passing along the |reason| for the
   // change). If the caret visibility changes, we call ApplyCaretVisibility() on
   // the view.
   void SetFocusState(OmniboxFocusState state, OmniboxFocusChangeReason reason);
@@ -760,54 +705,6 @@ class OmniboxEditModel {
   // Returns view text if there is a view. Until the model is made the
   // primary data source, this should not be called when there's no view.
   std::u16string GetText() const;
-
-  // Record AIM metrics. `query` is the user text when activated. `activation`
-  // is how it was activated, or whether it was not activated.
-  void RecordAiModeMetrics(const std::u16string& query,
-                           AimActivation activation);
-
-  // Helper for `OpenAiMode()` to determine whether the AIM popup should open or
-  // a navigation should occur.
-  bool ShouldOpenAimPopup(AimActivation activation,
-                          AutocompleteMatchType::Type current_match_type);
-
-  // Helper for `OpenAiMode()` to initialize `query_contextualizer_`. No-op if
-  // called before. `query_contextualizer_` may be null after this is called.
-  void InitializeQueryContextualizerIfNeeded();
-
-  // TODO(hujasonx): Add comment.
-  // Helper for `InitializeQueryContextualizerIfNeeded()`...
-  contextual_search::ContextualSearchSessionHandle*
-  GetOrCreateContextualSearchSessionHandle(Profile* profile);
-
-  // TODO(hujasonx): Add comment.
-  // Helper for `OpenAiMode()`...
-  void NavigateToAiModeWithContextualizer(const std::u16string& query_text);
-
-  // TODO(hujasonx): Add comment and possibly rename.
-  // Helper for `OpenAiMode()`...
-  void NavigateToAiModeWithContextualizerOnContextualizationComplete(
-      const std::u16string& query_text,
-      WindowOpenDisposition disposition,
-      base::WeakPtr<contextual_search::ContextualSearchSessionHandle>
-          session_handle);
-
-  // TODO(hujasonx): Add comment and possibly rename.
-  // Helper for `OpenAiMode()`...
-  void NavigateToAiModeWithContextualizerNavigateToUrlWithSession(
-      base::WeakPtr<contextual_search::ContextualSearchSessionHandle>
-          session_handle,
-      const std::u16string& query_text,
-      WindowOpenDisposition disposition,
-      GURL url);
-
-  // Helper for `OpenAiMode()` to navigate to Google's AI mode page without
-  // including context.
-  void NavigateToAiModeWithoutContextualizer(const std::u16string& query_text);
-
-  // Helper for `OpenAiMode()` to navigate to 3rd party DSE's AI mode page
-  // without including context.
-  void NavigateToThirdPartyAiMode(const std::u16string& query_text);
 
   // Owns this.
   const raw_ptr<OmniboxController> controller_;
@@ -962,24 +859,7 @@ class OmniboxEditModel {
   // See comment on `Observer`.
   mutable base::ObserverList<Observer> observers_;
 
-  // True if the query contextualizer has been initialized for the current
-  // session.
-  bool query_contextualizer_initialized_ = false;
-
-  // Session handle for the query contextualizer. Initiated on-demand when the
-  // user triggers the AI Mode button if there is context to upload. Its
-  // lifecycle is tied to the duration of context submission and URL creation,
-  // and is reset if the contextualizer triggers a cleanup.
-  std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
-      session_handle_;
-
-  // Delegate for the query contextualizer, used to interact with the omnibox
-  // client.
-  std::unique_ptr<contextual_tasks::QueryContextualizer::Delegate>
-      query_contextualizer_delegate_;
-
   // The query contextualizer used to fetch context for the search query.
-  std::unique_ptr<contextual_tasks::QueryContextualizer> query_contextualizer_;
 
   base::WeakPtrFactory<OmniboxEditModel> weak_factory_{this};
 };

@@ -24,17 +24,15 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/blocked_content/popup_blocker_tab_helper.h"
 #include "components/content_settings/browser/page_specific_content_settings.h"
+#include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/browser/website_settings_registry.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/features.h"
+#include "components/content_settings/core/common/pref_names.h"
 #include "components/content_settings/core/test/content_settings_mock_provider.h"
 #include "components/content_settings/core/test/content_settings_test_utils.h"
-#include "components/permissions/permission_request_manager.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
-#include "components/permissions/request_type.h"
-#include "components/permissions/test/mock_permission_request.h"
-#include "components/permissions/test/mock_permission_ui_selector.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -43,9 +41,6 @@
 #include "url/gurl.h"
 
 namespace {
-
-using QuietUiReason = permissions::PermissionUiSelector::QuietUiReason;
-using Decision = permissions::PermissionUiSelector::Decision;
 
 // An override that returns a fake URL for every blocked popup, so the UI
 // displays consistent strings for pixel tests.
@@ -91,8 +86,6 @@ class ContentSettingBubbleDialogTest
 
   void ApplyMediastreamSettings(bool mic_accessed, bool camera_accessed);
   void ApplyContentSettingsForType(ContentSettingsType content_type);
-  void TriggerQuietNotificationPermissionRequest(
-      QuietUiReason simulated_reason_for_quiet_ui);
   void OverrideContentSettingsProvider(
       const std::vector<ContentSettingsType>& types);
   void NavigateToContentTab();
@@ -185,24 +178,6 @@ void ContentSettingBubbleDialogTest::ApplyContentSettingsForType(
   BrowserWindow::FromBrowser(browser())->UpdateToolbar(web_contents);
 }
 
-void ContentSettingBubbleDialogTest::TriggerQuietNotificationPermissionRequest(
-    QuietUiReason simulated_reason_for_quiet_ui) {
-  content::WebContents* web_contents =
-      browser()->tab_strip_model()->GetActiveWebContents();
-  auto* permission_request_manager =
-      permissions::PermissionRequestManager::FromWebContents(web_contents);
-  permission_request_manager->set_permission_ui_selector_for_testing(
-      std::make_unique<MockPermissionUiSelector>(
-          Decision::UseQuietUi(simulated_reason_for_quiet_ui, std::nullopt)));
-
-  permission_request_manager->AddRequest(
-      web_contents->GetPrimaryMainFrame(),
-      std::make_unique<permissions::MockPermissionRequest>(
-          GURL("https://example.com"),
-          permissions::RequestType::kNotifications));
-  base::RunLoop().RunUntilIdle();
-}
-
 void ContentSettingBubbleDialogTest::OverrideContentSettingsProvider(
     const std::vector<ContentSettingsType>& types) {
   auto provider = std::make_unique<content_settings::MockProvider>();
@@ -255,6 +230,13 @@ void ContentSettingBubbleDialogTest::ShowDialogBubble(
 }
 
 void ContentSettingBubbleDialogTest::ShowUi(const std::string& name) {
+  if (name == "cookies") {
+    // The cookies page action only shows while third-party cookies are
+    // allowed; Phantom blocks them by default.
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kCookieControlsMode,
+        static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
+  }
   // Open a tab for which we will invoke the dialog bubble.
   NavigateToContentTab();
   auto scoped_display_url =
@@ -276,28 +258,6 @@ void ContentSettingBubbleDialogTest::ShowUi(const std::string& name) {
     return;
   }
 
-  if (base::StartsWith(name, "notifications_quiet",
-                       base::CompareCase::SENSITIVE)) {
-    QuietUiReason reason = QuietUiReason::kEnabledInPrefs;
-    if (base::StartsWith(name, "notifications_quiet_crowd_deny",
-                         base::CompareCase::SENSITIVE)) {
-      reason = QuietUiReason::kTriggeredByCrowdDeny;
-    } else if (base::StartsWith(name, "notifications_quiet_abusive",
-                                base::CompareCase::SENSITIVE)) {
-      reason = QuietUiReason::kTriggeredDueToAbusiveRequests;
-    } else if (base::StartsWith(name, "notifications_quiet_abusive_content",
-                                base::CompareCase::SENSITIVE)) {
-      reason = QuietUiReason::kTriggeredDueToAbusiveContent;
-    } else if (base::StartsWith(name,
-                                "notifications_quiet_predicted_very_unlikely",
-                                base::CompareCase::SENSITIVE)) {
-      reason = QuietUiReason::kServicePredictedVeryUnlikelyGrant;
-    }
-    TriggerQuietNotificationPermissionRequest(reason);
-    ShowDialogBubble(ImageType::kNotifications);
-    return;
-  }
-
   constexpr struct {
     const char* name;
     ContentSettingsType content_type;
@@ -316,7 +276,6 @@ void ContentSettingBubbleDialogTest::ShowUi(const std::string& name) {
       {"automatic_downloads", ContentSettingsType::AUTOMATIC_DOWNLOADS,
        ImageType::kAutomaticDownloads},
       {"midi_sysex", ContentSettingsType::MIDI_SYSEX, ImageType::kMidiSysex},
-      {"ads", ContentSettingsType::ADS, ImageType::kAds},
       {"storage_access", ContentSettingsType::STORAGE_ACCESS,
        ImageType::kStorageAccess},
   };
@@ -381,10 +340,6 @@ IN_PROC_BROWSER_TEST_P(ContentSettingBubbleDialogTest,
 }
 
 IN_PROC_BROWSER_TEST_P(ContentSettingBubbleDialogTest, InvokeUi_midi_sysex) {
-  ShowAndVerifyUi();
-}
-
-IN_PROC_BROWSER_TEST_P(ContentSettingBubbleDialogTest, InvokeUi_ads) {
   ShowAndVerifyUi();
 }
 

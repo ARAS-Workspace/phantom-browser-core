@@ -6,12 +6,7 @@ import("//build/config/features.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 import("//services/device/public/cpp/compute_pressure/buildflags.gni")
 
-if (is_ios) {
-  import("//build/config/apple/mobile_config.gni")
-}
-
 mojom("mojom") {
-  generate_java = true
   sources = [
     "battery_monitor.mojom",
     "battery_status.mojom",
@@ -19,7 +14,6 @@ mojom("mojom") {
     "geolocation.mojom",
     "geolocation_client_id.mojom",
     "geolocation_context.mojom",
-    "geolocation_control.mojom",
     "hid.mojom",
     "input_service.mojom",
     "nfc.mojom",
@@ -27,11 +21,8 @@ mojom("mojom") {
     "power_monitor.mojom",
     "pressure_manager.mojom",
     "pressure_update.mojom",
-    "public_ip_address_geolocation_provider.mojom",
     "screen_orientation.mojom",
     "screen_orientation_lock_types.mojom",
-    "serial.mojom",
-    "smart_card.mojom",
     "time_zone_monitor.mojom",
     "vibration_manager.mojom",
     "wake_lock.mojom",
@@ -41,7 +32,6 @@ mojom("mojom") {
 
   public_deps = [
     ":geoposition",
-    "//device/bluetooth/public/mojom",
     "//mojo/public/mojom/base",
     "//services/network/public/mojom",
     "//services/network/public/mojom:mojom_proxy_config",
@@ -50,18 +40,6 @@ mojom("mojom") {
     "//url/mojom:url_mojom_gurl",
     "//url/mojom:url_mojom_origin",
   ]
-
-  if (is_chromeos) {
-    sources += [
-      "mtp_file_entry.mojom",
-      "mtp_manager.mojom",
-      "mtp_storage_info.mojom",
-    ]
-  }
-
-  if (is_ios && target_platform == "iphoneos") {
-    enabled_features = [ "is_ios_iphoneos" ]
-  }
 
   if (use_blink) {
     # The blink variant of the Device Service mojom are depended on by the
@@ -95,7 +73,7 @@ mojom("device_service") {
   enable_js_fuzzing = false
 
   enabled_features = []
-  if ((is_linux || is_chromeos) && use_udev) {
+  if (is_linux && use_udev) {
     enabled_features += [ "enable_input_device_manager" ]
   }
 
@@ -105,15 +83,11 @@ mojom("device_service") {
 
   public_deps = [
     ":generic_sensor",
-    ":geolocation_internals",
     ":mojom",
-    ":usb",
-    ":usb_test",
   ]
 }
 
 mojom("generic_sensor") {
-  generate_java = true
   sources = [
     "sensor.mojom",
     "sensor_provider.mojom",
@@ -165,59 +139,7 @@ mojom("generic_sensor") {
   public_deps = [ "//mojo/public/mojom/base" ]
 }
 
-mojom("usb") {
-  generate_java = true
-  sources = [
-    "usb_device.mojom",
-    "usb_enumeration_options.mojom",
-    "usb_manager.mojom",
-    "usb_manager_client.mojom",
-  ]
-
-  public_deps = [
-    "//mojo/public/mojom/base",
-    "//url/mojom:url_mojom_gurl",
-  ]
-
-  # USB Mojom interfaces are exposed publicly to layout tests which use
-  # prepackaged redistributable JS bindings. It is therefore not desirable to
-  # scramble these messages.
-  scramble_message_ids = false
-
-  if (use_blink) {
-    # The blink variant of the usb mojom is depended on by the blink platform
-    # target. All blink variant mojoms use WTF types, which are part of the
-    # blink platform component. In order to avoid a dependency cycle, these
-    # targets must be part of that component.
-    export_class_attribute_blink = "BLINK_PLATFORM_EXPORT"
-    export_define_blink = "BLINK_PLATFORM_IMPLEMENTATION=1"
-    export_header_blink = "third_party/blink/public/platform/web_common.h"
-
-    visibility_blink = [
-      ":*",
-      "//chromeos/ash/experiences/arc/mojom:mojom_blink",
-      "//third_party/blink/public/mojom/usb:usb_blink",
-      "//third_party/blink/renderer/modules/webusb",
-      "//chrome/browser/ui/webui/usb_internals:mojo_bindings_blink",
-    ]
-  }
-
-  webui_module_path = "/"
-
-  # Generate legacy JS bindings in addition to WebUI TS bindings for Blink Web
-  # Tests.
-  generate_legacy_js_bindings = true
-}
-
-mojom("usb_test") {
-  generate_java = true
-  sources = [ "usb_manager_test.mojom" ]
-  public_deps = [ "//url/mojom:url_mojom_gurl" ]
-  webui_module_path = "/"
-}
-
 mojom("geoposition") {
-  generate_java = true
   sources = [ "geoposition.mojom" ]
   public_deps = [ "//mojo/public/mojom/base" ]
 
@@ -233,13 +155,4 @@ mojom("geoposition") {
 
   webui_module_path = "/"
   generate_legacy_js_bindings = true
-}
-
-mojom("geolocation_internals") {
-  sources = [ "geolocation_internals.mojom" ]
-  webui_module_path = "/"
-  public_deps = [
-    ":geoposition",
-    "//mojo/public/mojom/base",
-  ]
 }

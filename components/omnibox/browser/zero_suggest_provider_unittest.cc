@@ -22,9 +22,7 @@
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "components/history/core/browser/top_sites.h"
-#include "components/lens/proto/server/lens_overlay_response.pb.h"
 #include "components/omnibox/browser/autocomplete_provider_listener.h"
-#include "components/omnibox/browser/mock_aim_eligibility_service.h"
 #include "components/omnibox/browser/mock_autocomplete_provider_client.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
@@ -37,6 +35,7 @@
 #include "components/prefs/testing_pref_service.h"
 #include "components/search_engines/search_engines_test_environment.h"
 #include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data_util.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/variations/entropy_provider.h"
 #include "components/variations/scoped_variations_ids_provider.h"
@@ -47,11 +46,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "url/gurl.h"
 
 using testing::_;
 using CacheEntry = ZeroSuggestCacheService::CacheEntry;
-constexpr bool is_ios = !!BUILDFLAG(IS_IOS);
 
 namespace {
 
@@ -59,8 +58,6 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
  public:
   FakeAutocompleteProviderClient() {
     ZeroSuggestProvider::RegisterProfilePrefs(
-        search_engines_test_environment_.pref_service().registry());
-    AimEligibilityService::RegisterProfilePrefs(
         search_engines_test_environment_.pref_service().registry());
     zero_suggest_cache_service_ = std::make_unique<ZeroSuggestCacheService>(
         std::make_unique<TestSchemeClassifier>(),
@@ -106,8 +103,7 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
       bool in_keyword_mode,
       bool allow_exact_keyword_match,
       metrics::OmniboxEventProto::PageClassification page_classification,
-      AutocompleteMatch* match,
-      GURL* alternate_nav_url) override {
+      AutocompleteMatch* match) override {
     // Populate enough of |match| to keep the ZeroSuggestProvider happy.
     match->type = AutocompleteMatchType::URL_WHAT_YOU_TYPED;
     match->destination_url = GURL(text);
@@ -117,20 +113,11 @@ class FakeAutocompleteProviderClient : public MockAutocompleteProviderClient {
     return scheme_classifier_;
   }
 
-  AimEligibilityService* GetAimEligibilityService() const override {
-    return aim_eligibility_service_;
-  }
-
-  void set_aim_eligibility_service(AimEligibilityService* service) {
-    aim_eligibility_service_ = service;
-  }
-
  private:
   search_engines::SearchEnginesTestEnvironment search_engines_test_environment_;
   bool is_url_data_collection_active_;
   std::unique_ptr<ZeroSuggestCacheService> zero_suggest_cache_service_;
   TestSchemeClassifier scheme_classifier_;
-  raw_ptr<AimEligibilityService> aim_eligibility_service_ = nullptr;
 };
 
 }  // namespace
@@ -216,8 +203,7 @@ class ZeroSuggestProviderTest : public testing::Test,
       const bool user_input_in_progress = false,
       const std::string& input_url = "https://example.com/",
       const std::u16string& input_title = u"Example / Page") {
-    // On IOS WEB/SRP, input text is not empty.
-    AutocompleteInput input(is_ios ? base::ASCIIToUTF16(input_url) : u"",
+    AutocompleteInput input(u"",
                             is_prefetch
                                 ? metrics::OmniboxEventProto::OTHER_ZPS_PREFETCH
                                 : metrics::OmniboxEventProto::OTHER,
@@ -247,8 +233,7 @@ class ZeroSuggestProviderTest : public testing::Test,
       const std::string& input_url = "https://www.google.com/search?q=foo",
       const std::u16string& input_title = u"foo - Google Search") {
     AutocompleteInput input(
-        // On IOS WEB/SRP, input text is not empty.
-        is_ios ? base::ASCIIToUTF16(input_url) : u"",
+        u"",
         is_prefetch ? metrics::OmniboxEventProto::SRP_ZPS_PREFETCH
                     : metrics::OmniboxEventProto::
                           SEARCH_RESULT_PAGE_NO_SEARCH_TERM_REPLACEMENT,
@@ -283,25 +268,6 @@ class ZeroSuggestProviderTest : public testing::Test,
     return input;
   }
 
-  AutocompleteInput ZeroPrefixInputForComposebox(
-      const std::string& input_url = "https://example.com/") {
-    AutocompleteInput input(u"", metrics::OmniboxEventProto::NTP_COMPOSEBOX,
-                            TestSchemeClassifier());
-    input.set_current_url(GURL(input_url));
-    input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-    return input;
-  }
-
-  AutocompleteInput ZeroPrefixInputForOmniboxComposebox(
-      const std::string& input_url = "https://example.com/") {
-    AutocompleteInput input(u"",
-                            metrics::OmniboxEventProto::NTP_OMNIBOX_COMPOSEBOX,
-                            TestSchemeClassifier());
-    input.set_current_url(GURL(input_url));
-    input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-    return input;
-  }
-
   base::test::SingleThreadTaskEnvironment task_environment_;
   std::unique_ptr<base::test::ScopedFeatureList> scoped_feature_list_;
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
@@ -319,6 +285,14 @@ void ZeroSuggestProviderTest::SetUp() {
 
   TemplateURLService* template_url_service = client_->GetTemplateURLService();
   template_url_service->Load();
+
+  // The fallback default search provider is DuckDuckGo; add Google and make
+  // it the user selected default search provider.
+  TemplateURL* google_provider = template_url_service->Add(
+      std::make_unique<TemplateURL>(*TemplateURLDataFromPrepopulatedEngine(
+          TemplateURLPrepopulateData::google)));
+  ASSERT_TRUE(google_provider);
+  template_url_service->SetUserSelectedDefaultSearchProvider(google_provider);
 
   // Verify that Google is the default search provider.
   ASSERT_EQ(SEARCH_ENGINE_GOOGLE,
@@ -681,92 +655,10 @@ TEST_F(ZeroSuggestProviderTest, SendRequestWithoutLensInteractionResponse) {
   EXPECT_TRUE(provider_->done());
 }
 
-TEST_F(ZeroSuggestProviderTest, SendRequestWithAimToolMode) {
-  AutocompleteInput input = ZeroPrefixInputForComposebox();
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-  omnibox::InputState input_state;
-  input_state.active_tool = omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH;
-  input.set_input_state(input_state);
-  provider_->Start(input, false);
-
-  // Make sure the default provider's suggest endpoint was queried with the
-  // expected client and Lens Suggest signals.
-  EXPECT_FALSE(provider_->done());
-  EXPECT_EQ(1, test_loader_factory()->NumPending());
-  EXPECT_TRUE(base::EndsWith(
-      test_loader_factory()->GetPendingRequest(0)->request.url.spec(), "azm=1",
-      base::CompareCase::SENSITIVE));
-
-  test_loader_factory()->AddResponse(
-      test_loader_factory()->GetPendingRequest(0)->request.url.spec(),
-      R"(["",[],[],[],{}])");
-  EXPECT_TRUE(base::test::RunUntil([&] { return provider_->done(); }));
-}
-
-TEST_F(ZeroSuggestProviderTest,
-       SendRequestForThreadsSuggestionOmniboxComposebox) {
-  EXPECT_CALL(*client_, IsAuthenticated())
-      .WillRepeatedly(testing::Return(true));
-  AutocompleteInput input = ZeroPrefixInputForOmniboxComposebox();
-  provider_->Start(input, false);
-
-  // Make sure the default provider's suggest endpoint was queried with the
-  // expected client
-  EXPECT_FALSE(provider_->done());
-  EXPECT_EQ(1, test_loader_factory()->NumPending());
-
-  std::string json_response(
-      R"(["",["", "search2", "search3"],)"
-      R"([],[],{"google:suggestrelevance":[602, 601, 600],)"
-      R"("google:verbatimrelevance":1300,)"
-      R"("google:suggestdetail": [)"
-      R"({"google:suggesttemplate": "CAIQCRobChlWaWV3IHlvdXIgQUkgTW9kZSBoaXN0b3J5MgoKA2FlcBIDMTMxMgkKBGF0dm0SATM="},)"
-      R"({}, {}]}])");
-
-  test_loader_factory()->AddResponse(
-      test_loader_factory()->GetPendingRequest(0)->request.url.spec(),
-      json_response);
-
-  EXPECT_TRUE(base::test::RunUntil([&] { return provider_->done(); }));
-
-  // Expect no matches were dropped even though the query/suggestion is empty.
-  EXPECT_EQ(3U, provider_->matches().size());
-}
-
-TEST_F(ZeroSuggestProviderTest, SendRequestForThreadsSuggestionNtpComposebox) {
-  EXPECT_CALL(*client_, IsAuthenticated())
-      .WillRepeatedly(testing::Return(true));
-  AutocompleteInput input = ZeroPrefixInputForComposebox();
-  provider_->Start(input, false);
-
-  // Make sure the default provider's suggest endpoint was queried with the
-  // expected client
-  EXPECT_FALSE(provider_->done());
-  EXPECT_EQ(1, test_loader_factory()->NumPending());
-
-  std::string json_response(
-      R"(["",["", "search2", "search3"],)"
-      R"([],[],{"google:suggestrelevance":[602, 601, 600],)"
-      R"("google:verbatimrelevance":1300,)"
-      R"("google:suggestdetail": [)"
-      R"({"google:suggesttemplate": "CAIQCRobChlWaWV3IHlvdXIgQUkgTW9kZSBoaXN0b3J5MgoKA2FlcBIDMTMxMgkKBGF0dm0SATM="},)"
-      R"({}, {}]}])");
-
-  test_loader_factory()->AddResponse(
-      test_loader_factory()->GetPendingRequest(0)->request.url.spec(),
-      json_response);
-
-  EXPECT_TRUE(base::test::RunUntil([&] { return provider_->done(); }));
-
-  // Expect no matches were dropped even though the query/suggestion is empty.
-  EXPECT_EQ(3U, provider_->matches().size());
-}
-
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ZeroSuggestProviderTest, FallbackMatchesOnEmptyResponse) {
   EXPECT_CALL(*client_, IsAuthenticated())
       .WillRepeatedly(testing::Return(true));
-  AutocompleteInput input = ZeroPrefixInputForComposebox();
+  AutocompleteInput input = ZeroPrefixInputForNTP(/*is_prefetch=*/false);
   input.set_suggest_inventory(
       omnibox::SuggestInventory::SUGGEST_INVENTORY_BRAINSTORM);
   provider_->Start(input, false);
@@ -795,7 +687,7 @@ TEST_F(ZeroSuggestProviderTest, FallbackMatchesOnEmptyResponse) {
 TEST_F(ZeroSuggestProviderTest, FallbackMatchesOnNetworkError) {
   EXPECT_CALL(*client_, IsAuthenticated())
       .WillRepeatedly(testing::Return(true));
-  AutocompleteInput input = ZeroPrefixInputForComposebox();
+  AutocompleteInput input = ZeroPrefixInputForNTP(/*is_prefetch=*/false);
   input.set_suggest_inventory(
       omnibox::SuggestInventory::SUGGEST_INVENTORY_BRAINSTORM);
   provider_->Start(input, false);
@@ -823,7 +715,7 @@ TEST_F(ZeroSuggestProviderTest, FallbackMatchesOnNetworkError) {
 TEST_F(ZeroSuggestProviderTest, FallbackMatchesOnParseFailure) {
   EXPECT_CALL(*client_, IsAuthenticated())
       .WillRepeatedly(testing::Return(true));
-  AutocompleteInput input = ZeroPrefixInputForComposebox();
+  AutocompleteInput input = ZeroPrefixInputForNTP(/*is_prefetch=*/false);
   input.set_suggest_inventory(
       omnibox::SuggestInventory::SUGGEST_INVENTORY_BRAINSTORM);
   provider_->Start(input, false);
@@ -847,29 +739,6 @@ TEST_F(ZeroSuggestProviderTest, FallbackMatchesOnParseFailure) {
     EXPECT_EQ(omnibox::GROUP_AI_MODE_ZERO_SUGGEST_CANNED,
               match.suggestion_group_id);
   }
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-TEST_F(ZeroSuggestProviderTest, SendRequestWithLensInteractionResponse) {
-  AutocompleteInput input = ZeroPrefixInputForLens();
-  lens::proto::LensOverlaySuggestInputs lens_overlay_suggest_inputs;
-  lens_overlay_suggest_inputs.set_encoded_image_signals("xyz");
-  input.set_lens_overlay_suggest_inputs(lens_overlay_suggest_inputs);
-  provider_->Start(input, false);
-
-  // Make sure the default provider's suggest endpoint was queried with the
-  // expected client and Lens Suggest signals.
-  EXPECT_FALSE(provider_->done());
-  EXPECT_EQ(1, test_loader_factory()->NumPending());
-  EXPECT_TRUE(base::EndsWith(
-      test_loader_factory()->GetPendingRequest(0)->request.url.spec(),
-      "iil=xyz", base::CompareCase::SENSITIVE));
-
-  test_loader_factory()->AddResponse(
-      test_loader_factory()->GetPendingRequest(0)->request.url.spec(),
-      R"(["",[],[],[],{}])");
-  base::RunLoop().RunUntilIdle();
-  EXPECT_TRUE(provider_->done());
 }
 
 TEST_F(ZeroSuggestProviderTest, StartStopNTP) {
@@ -1335,12 +1204,7 @@ TEST_F(ZeroSuggestProviderTest,
   EXPECT_FALSE(provider_did_notify_);
 }
 
-// Disabled on iOS due to crbug.com/441269008.
-#if BUILDFLAG(IS_IOS)
-#define MAYBE_SyncMatchesOnly DISABLED_SyncMatchesOnly
-#else
 #define MAYBE_SyncMatchesOnly SyncMatchesOnly
-#endif
 TEST_F(ZeroSuggestProviderTest, MAYBE_SyncMatchesOnly) {
   EXPECT_CALL(*client_, IsAuthenticated())
       .WillRepeatedly(testing::Return(true));
@@ -2428,159 +2292,6 @@ TEST_F(ZeroSuggestProviderTest, TestPsuggestZeroSuggestPrefetchThenNTPOnFocus) {
   }
 }
 
-TEST_F(ZeroSuggestProviderTest,
-       TestPsuggestZeroSuggestPrefetchThenNTPOnFocusWithComposebox) {
-  EXPECT_CALL(*client_, IsAuthenticated())
-      .WillRepeatedly(testing::Return(true));
-
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(omnibox::kZeroSuggestPrefetchingForComposebox);
-
-  PrefService* prefs = client_->GetPrefs();
-
-  base::HistogramTester histogram_tester;
-
-  MockAimEligibilityService aim_service(
-      *client_->GetPrefs(), client_->GetTemplateURLService(), nullptr, nullptr);
-  EXPECT_CALL(aim_service, IsFuseboxEligible())
-      .WillRepeatedly(testing::Return(true));
-  client_->set_aim_eligibility_service(&aim_service);
-
-  // Start a prefetch request.
-  AutocompleteInput input = ZeroPrefixInputForNTP(/*is_prefetch = */ true);
-  provider_->StartPrefetch(input);
-  EXPECT_TRUE(provider_->done());
-
-  // Verify both loaders are populated!
-  GURL ntp_suggest_url =
-      GetSuggestURL(metrics::OmniboxEventProto::NTP_ZPS_PREFETCH,
-                    metrics::OmniboxFocusType::INTERACTION_FOCUS, "");
-  GURL composebox_suggest_url =
-      GetSuggestURL(metrics::OmniboxEventProto::NTP_COMPOSEBOX_PREFETCH,
-                    metrics::OmniboxFocusType::INTERACTION_FOCUS, "",
-                    TemplateURLRef::RequestSource::COMPOSEBOX);
-
-  EXPECT_TRUE(test_loader_factory()->IsPending(ntp_suggest_url.spec()));
-  EXPECT_TRUE(test_loader_factory()->IsPending(composebox_suggest_url.spec()));
-
-  std::string json_response(
-      R"(["",["search1", "search2", "search3"],)"
-      R"([],[],{"google:suggestrelevance":[602, 601, 600],)"
-      R"("google:verbatimrelevance":1300}])");
-
-  test_loader_factory()->AddResponse(ntp_suggest_url.spec(), json_response);
-  test_loader_factory()->AddResponse(composebox_suggest_url.spec(),
-                                     json_response);
-
-  EXPECT_TRUE(base::test::RunUntil([&] { return provider_->done(); }));
-
-  // Verify metrics for two separate prefetch requests
-  histogram_tester.ExpectTotalCount(
-      "Omnibox.ZeroSuggestProvider.NoURL.Prefetch", 6);
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.ZeroSuggestProvider.NoURL.Prefetch", /*kRequestSent*/ 1, 2);
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.ZeroSuggestProvider.NoURL.Prefetch", /*kResponseReceived*/ 3, 2);
-  histogram_tester.ExpectBucketCount(
-      "Omnibox.ZeroSuggestProvider.NoURL.Prefetch", /*kRemoteResponseCached*/ 4,
-      2);
-
-  // Verify storage isolated correctly!
-  EXPECT_EQ(json_response,
-            prefs->GetString(omnibox::kZeroSuggestCachedResults));
-  EXPECT_EQ(json_response,
-            prefs->GetString(omnibox::kZeroSuggestCachedResultsComposebox));
-}
-
-TEST_F(ZeroSuggestProviderTest, TestComposeboxPrefetchWithSuggestInventory) {
-  EXPECT_CALL(*client_, IsAuthenticated())
-      .WillRepeatedly(testing::Return(true));
-
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(omnibox::kZeroSuggestPrefetchingForComposebox);
-
-  PrefService* prefs = client_->GetPrefs();
-
-  MockAimEligibilityService aim_service(
-      *client_->GetPrefs(), client_->GetTemplateURLService(), nullptr, nullptr);
-  EXPECT_CALL(aim_service, IsFuseboxEligible())
-      .WillRepeatedly(testing::Return(true));
-  client_->set_aim_eligibility_service(&aim_service);
-
-  // Start a prefetch request with non-default suggest inventory.
-  AutocompleteInput input = ZeroPrefixInputForNTP(/*is_prefetch = */ true);
-  input.set_suggest_inventory(
-      omnibox::SuggestInventory::SUGGEST_INVENTORY_TRAVEL);
-  provider_->StartPrefetch(input);
-  EXPECT_TRUE(provider_->done());
-
-  GURL ntp_suggest_url =
-      GetSuggestURL(metrics::OmniboxEventProto::NTP_ZPS_PREFETCH,
-                    metrics::OmniboxFocusType::INTERACTION_FOCUS, "");
-  GURL composebox_suggest_url =
-      GetSuggestURL(metrics::OmniboxEventProto::NTP_COMPOSEBOX_PREFETCH,
-                    metrics::OmniboxFocusType::INTERACTION_FOCUS, "",
-                    TemplateURLRef::RequestSource::COMPOSEBOX,
-                    omnibox::SuggestInventory::SUGGEST_INVENTORY_TRAVEL);
-
-  EXPECT_TRUE(test_loader_factory()->IsPending(ntp_suggest_url.spec()));
-  EXPECT_TRUE(test_loader_factory()->IsPending(composebox_suggest_url.spec()));
-
-  std::string json_response(
-      R"(["",["search1", "search2", "search3"],)"
-      R"([],[],{"google:suggestrelevance":[602, 601, 600],)"
-      R"("google:verbatimrelevance":1300}])");
-
-  test_loader_factory()->AddResponse(ntp_suggest_url.spec(), json_response);
-  test_loader_factory()->AddResponse(composebox_suggest_url.spec(),
-                                     json_response);
-
-  EXPECT_TRUE(base::test::RunUntil([&] { return provider_->done(); }));
-
-  // Both NTP cache and Composebox cache should be populated. The composebox
-  // input for prefetching always uses default suggest inventory.
-  EXPECT_EQ(json_response,
-            prefs->GetString(omnibox::kZeroSuggestCachedResults));
-  EXPECT_EQ(json_response,
-            prefs->GetString(omnibox::kZeroSuggestCachedResultsComposebox));
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-TEST_F(ZeroSuggestProviderTest,
-       FallbackSuggestionsForSuggestInventoryOnFailure) {
-  EXPECT_CALL(*client_, IsAuthenticated())
-      .WillRepeatedly(testing::Return(true));
-
-  MockAimEligibilityService aim_service(
-      *client_->GetPrefs(), client_->GetTemplateURLService(), nullptr, nullptr);
-  EXPECT_CALL(aim_service, IsFuseboxEligible())
-      .WillRepeatedly(testing::Return(true));
-  client_->set_aim_eligibility_service(&aim_service);
-
-  AutocompleteInput input(u"", metrics::OmniboxEventProto::NTP_COMPOSEBOX,
-                          TestSchemeClassifier());
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-  input.set_suggest_inventory(
-      omnibox::SuggestInventory::SUGGEST_INVENTORY_BRAINSTORM);
-
-  GURL suggest_url = GetProviderRequestURL(input);
-  EXPECT_FALSE(suggest_url.is_empty());
-
-  test_loader_factory()->AddResponse(suggest_url.spec(), "",
-                                     net::HTTP_NOT_FOUND);
-
-  EXPECT_TRUE(base::test::RunUntil([&] { return provider_->done(); }));
-
-  // Should contain fallback matches.
-  EXPECT_EQ(provider_->matches().size(),
-            omnibox::kDefaultFallbackNumSuggestions);
-  for (const auto& match : provider_->matches()) {
-    EXPECT_EQ(match.type, AutocompleteMatchType::SEARCH_SUGGEST);
-    EXPECT_FALSE(match.contents.empty());
-  }
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 TEST_F(ZeroSuggestProviderTest, TestCacheStateWithSRPPrefetchDisabled) {
   EXPECT_CALL(*client_, IsAuthenticated())
       .WillRepeatedly(testing::Return(true));
@@ -3485,158 +3196,4 @@ TEST_F(ZeroSuggestProviderTest, TestDeleteMatchTriggersDeletionRequest) {
 
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "Omnibox.ZeroSuggestDelete.Failure"));
-}
-
-TEST_F(ZeroSuggestProviderTest, SuggestUrlIncludesCtxus) {
-  // Ensure it's not included by default.
-  {
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForWeb(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("ctxus="), std::string::npos);
-  }
-
-  // Ensure it is conditionally included when enabled.
-  omnibox_feature_configs::ScopedConfigForTesting<
-      omnibox_feature_configs::ContextualSearch>
-      config;
-  config.Get().contextual_url_suggest_param = "1";
-
-  EXPECT_CALL(*client_, ShouldSendContextualUrlSuggestParam())
-      .WillRepeatedly(testing::Return(true));
-
-  // Web gets the param when Lens is enabled.
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(true));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForWeb(/*is_prefetch=*/false));
-    EXPECT_NE(url.spec().find("ctxus=1"), std::string::npos);
-  }
-  // Web does not get the param when Lens is disabled.
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(false));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForWeb(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("ctxus=1"), std::string::npos);
-  }
-  // NTP does not, even when enabled.
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(true));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForNTP(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("ctxus=1"), std::string::npos);
-  }
-  // SRP does not, even when enabled.
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(true));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForSRP(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("ctxus=1"), std::string::npos);
-  }
-}
-
-TEST_F(ZeroSuggestProviderTest, SuggestUrlIncludesPageTitle) {
-  // Ensure it's not included by default.
-  {
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForWeb(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("pageTitle="), std::string::npos);
-  }
-
-  // Ensure it is conditionally included when enabled.
-  omnibox_feature_configs::ScopedConfigForTesting<
-      omnibox_feature_configs::ContextualSearch>
-      config;
-  config.Get().send_page_title_suggest_param = true;
-
-  EXPECT_CALL(*client_, ShouldSendPageTitleSuggestParam())
-      .WillRepeatedly(testing::Return(true));
-
-  // Web gets the param (URL-encoded page title).
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(true));
-    EXPECT_CALL(*client_, IsPersonalizedUrlDataCollectionActive())
-        .WillRepeatedly(testing::Return(true));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForWeb(/*is_prefetch=*/false));
-    EXPECT_NE(url.spec().find("pageTitle=Example%20%2F%20Page"),
-              std::string::npos);
-  }
-  // Web does not get the param when Lens is disabled.
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(false));
-    EXPECT_CALL(*client_, IsPersonalizedUrlDataCollectionActive())
-        .WillRepeatedly(testing::Return(true));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForWeb(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("pageTitle="), std::string::npos);
-  }
-  // Web does not get the param when personalized URL data collection is
-  // disabled.
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(true));
-    EXPECT_CALL(*client_, IsPersonalizedUrlDataCollectionActive())
-        .WillRepeatedly(testing::Return(false));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForWeb(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("pageTitle="), std::string::npos);
-  }
-  // NTP does not, even when enabled.
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(true));
-    EXPECT_CALL(*client_, IsPersonalizedUrlDataCollectionActive())
-        .WillRepeatedly(testing::Return(true));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForNTP(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("pageTitle="), std::string::npos);
-  }
-  // SRP does not, even when enabled.
-  {
-    EXPECT_CALL(*client_, IsLensEnabled())
-        .WillRepeatedly(testing::Return(true));
-    EXPECT_CALL(*client_, IsPersonalizedUrlDataCollectionActive())
-        .WillRepeatedly(testing::Return(true));
-    GURL url =
-        GetProviderRequestURL(ZeroPrefixInputForSRP(/*is_prefetch=*/false));
-    EXPECT_EQ(url.spec().find("pageTitle="), std::string::npos);
-  }
-}
-
-TEST_F(ZeroSuggestProviderTest,
-       TestZeroSuggestDoesNotCacheForComposeboxWhenFlagDisabled) {
-  base::test::ScopedFeatureList features;
-  features.InitAndDisableFeature(omnibox::kZeroSuggestPrefetchingForComposebox);
-
-  EXPECT_CALL(*client_, IsAuthenticated())
-      .WillRepeatedly(testing::Return(true));
-
-  AutocompleteInput input = ZeroPrefixInputForComposebox();
-  provider_->Start(input, false);
-
-  EXPECT_FALSE(provider_->done());
-  EXPECT_EQ(1, test_loader_factory()->NumPending());
-
-  std::string json_response(
-      R"(["",["search1", "search2", "search3"],)"
-      R"([],[],{"google:suggestrelevance":[602, 601, 600],)"
-      R"("google:verbatimrelevance":1300}])");
-
-  test_loader_factory()->AddResponse(
-      test_loader_factory()->GetPendingRequest(0)->request.url.spec(),
-      json_response);
-
-  EXPECT_TRUE(base::test::RunUntil([&] { return provider_->done(); }));
-
-  // Ensure nothing is stored in the cache for composebox when the flag is
-  // disabled.
-  PrefService* prefs = client_->GetPrefs();
-  EXPECT_EQ(std::string(),
-            prefs->GetString(omnibox::kZeroSuggestCachedResultsComposebox));
 }

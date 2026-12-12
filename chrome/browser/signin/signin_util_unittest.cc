@@ -7,7 +7,6 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/with_feature_override.h"
 #include "build/buildflag.h"
 #include "chrome/browser/browser_process.h"
@@ -23,7 +22,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/signin/public/base/signin_pref_names.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/user_selectable_type.h"
@@ -133,7 +131,7 @@ TEST_F(SigninUtilTest, GetForceSigninPolicy) {
   g_browser_process->local_state()->SetBoolean(prefs::kForceBrowserSignin,
                                                true);
   signin_util::ResetForceSigninForTesting();
-  EXPECT_TRUE(signin_util::IsForceSigninEnabled());
+  EXPECT_FALSE(signin_util::IsForceSigninEnabled());
   g_browser_process->local_state()->SetBoolean(prefs::kForceBrowserSignin,
                                                false);
   signin_util::ResetForceSigninForTesting();
@@ -421,27 +419,6 @@ class SigninUtilHistorySyncOptinTest : public SigninUtilTest {
     test_sync_service()->GetUserSettings()->SetSelectedTypes(
         /*sync_everything=*/false, syncer::UserSelectableTypeSet());
   }
-
-  void SetupForAvatarSyncPromo(bool managed_account = false) {
-    SignInAndSetUpSyncService(managed_account);
-    DisableAllSyncedDataTypes();
-
-    // Simulate setting enough time passing for the cookie change.
-    profile()->GetPrefs()->SetDouble(
-        prefs::kGaiaCookieChangedTime,
-        (base::Time::Now() -
-         (switches::GetAvatarSyncPromoFeatureMinimumCookeAgeParam() +
-          base::Minutes(1)))
-            .InSecondsFSinceUnixEpoch());
-
-    // The rest of the setup should be aligned with the default profile
-    // initialization/signin.
-  }
-
- private:
-  // Use this flag to simplify test writing and not restrict to Windows only.
-  base::test::ScopedFeatureList scoped_feature_list_{
-      switches::kAvatarButtonSyncPromoForTesting};
 };
 
 TEST_F(SigninUtilHistorySyncOptinTest, HistorySyncOptinDisallowedByPolicy) {
@@ -481,7 +458,7 @@ TEST_F(SigninUtilHistorySyncOptinTest,
       test_sync_service(), {syncer::UserSelectableType::kTabs}));
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 TEST_F(SigninUtilHistorySyncOptinTest, HasExplicitlyDisabledHistorySync) {
   SignInAndSetUpSyncService();
   EXPECT_FALSE(signin_util::HasExplicitlyDisabledHistorySync(
@@ -491,120 +468,6 @@ TEST_F(SigninUtilHistorySyncOptinTest, HasExplicitlyDisabledHistorySync) {
       syncer::UserSelectableType::kHistory);
   EXPECT_TRUE(signin_util::HasExplicitlyDisabledHistorySync(
       test_sync_service(), IdentityManagerFactory::GetForProfile(profile())));
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShouldNotShowHistorySyncOptinScreenIfNoPrimaryAccount) {
-  ASSERT_TRUE(profile());
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile());
-  ASSERT_TRUE(identity_manager);
-  ASSERT_FALSE(
-      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-
-  EXPECT_EQ(
-      signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-      signin_util::ShouldShowHistorySyncOptinResult::kSkipUserNotSignedIn);
-  EXPECT_FALSE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShouldNotShowHistorySyncOptinScreenIfNoSyncService) {
-  Signin();
-  ASSERT_FALSE(test_sync_service());
-  EXPECT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kSkipSyncForbidden);
-  EXPECT_FALSE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShouldNotShowHistorySyncOptinScreenIfSyncDisabled) {
-  SignInAndSetUpSyncService();
-
-  DisableAllSyncedDataTypes();
-
-  ASSERT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kShow);
-
-  test_sync_service()->SetAllowedByEnterprisePolicy(false);
-  EXPECT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kSkipSyncForbidden);
-  EXPECT_FALSE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShouldNotShowHistorySyncOptinScreenIfUserIsAlreadyOptedIn) {
-  SignInAndSetUpSyncService();
-
-  DisableAllSyncedDataTypes();
-
-  ASSERT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kShow);
-
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kHistory, true);
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kTabs, true);
-
-  EXPECT_EQ(
-      signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-      signin_util::ShouldShowHistorySyncOptinResult::kSkipUserAlreadyOptedIn);
-  EXPECT_FALSE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShowHistorySyncOptinScreenIfUserNotOptedInHistory) {
-  SignInAndSetUpSyncService();
-
-  ASSERT_EQ(
-      signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-      signin_util::ShouldShowHistorySyncOptinResult::kSkipUserAlreadyOptedIn);
-
-  // History off.
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kHistory, false);
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kTabs, true);
-  EXPECT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kShow);
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShowHistorySyncOptinScreenIfUserNotOptedInTabs) {
-  SignInAndSetUpSyncService();
-
-  ASSERT_EQ(
-      signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-      signin_util::ShouldShowHistorySyncOptinResult::kSkipUserAlreadyOptedIn);
-
-  // Tabs off.
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kHistory, true);
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kTabs, false);
-  EXPECT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kShow);
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShouldNotShowHistorySyncOptinScreenIfUserNotOptedInTabGroups) {
-  SignInAndSetUpSyncService();
-
-  ASSERT_EQ(
-      signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-      signin_util::ShouldShowHistorySyncOptinResult::kSkipUserAlreadyOptedIn);
-
-  // Tab groups off.
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kHistory, true);
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kTabs, true);
-  test_sync_service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kSavedTabGroups, false);
-
-  EXPECT_EQ(
-      signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-      signin_util::ShouldShowHistorySyncOptinResult::kSkipUserAlreadyOptedIn);
 }
 
 TEST_F(SigninUtilHistorySyncOptinTest, EnableHistorySync) {
@@ -621,103 +484,7 @@ TEST_F(SigninUtilHistorySyncOptinTest, EnableHistorySync) {
       syncer::UserSelectableType::kSavedTabGroups));
 }
 
-TEST_F(SigninUtilHistorySyncOptinTest, ShouldShowAvatarSyncPromo) {
-  SetupForAvatarSyncPromo();
-  EXPECT_TRUE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShouldNotShowAvatarSyncPromoManagedAccounts) {
-  SetupForAvatarSyncPromo(/*managed_account*/ true);
-  EXPECT_FALSE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShouldShowAvatarSyncPromoBasedOnProfleAlreadySyncing) {
-  SetupForAvatarSyncPromo();
-  ASSERT_TRUE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-
-  // Promo should not show if the previously syncing gaia id is different than
-  // the current signed in one.
-  const GaiaId previously_syncing_gaia_id("syncing_gaia_id");
-  ASSERT_NE(previously_syncing_gaia_id, kSignedInGaiaId);
-  profile()->GetPrefs()->SetString(prefs::kGoogleServicesLastSyncingGaiaId,
-                                   previously_syncing_gaia_id.ToString());
-  EXPECT_FALSE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-
-  // Promo can show if the gaia id match.
-  profile()->GetPrefs()->SetString(prefs::kGoogleServicesLastSyncingGaiaId,
-                                   kSignedInGaiaId.ToString());
-  EXPECT_TRUE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-}
-
-TEST_F(SigninUtilHistorySyncOptinTest,
-       ShouldShowAvatarSyncPromoBasedOnGaiaCookieAge) {
-  SetupForAvatarSyncPromo();
-  ASSERT_TRUE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-
-  // Promo should not show if the gaia cookie age is too short.
-  profile()->GetPrefs()->SetDouble(
-      prefs::kGaiaCookieChangedTime,
-      (base::Time::Now() -
-       (switches::GetAvatarSyncPromoFeatureMinimumCookeAgeParam() -
-        base::Minutes(1)))
-          .InSecondsFSinceUnixEpoch());
-  EXPECT_FALSE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-
-  // Promo can show if the gaia cookie age is long enough.
-  profile()->GetPrefs()->SetDouble(
-      prefs::kGaiaCookieChangedTime,
-      (base::Time::Now() -
-       (switches::GetAvatarSyncPromoFeatureMinimumCookeAgeParam() +
-        base::Minutes(1)))
-          .InSecondsFSinceUnixEpoch());
-  EXPECT_TRUE(signin_util::ShouldShowAvatarSyncPromo(profile()));
-}
-
-class SigninUtilHistorySyncOptinForManagedSettingsTest
-    : public SigninUtilHistorySyncOptinTest,
-      public testing::WithParamInterface<syncer::UserSelectableType> {};
-
-TEST_P(SigninUtilHistorySyncOptinForManagedSettingsTest,
-       ShouldNotShowHistorySyncOptinScreenForManagedType) {
-  SignInAndSetUpSyncService();
-
-  DisableAllSyncedDataTypes();
-  ASSERT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kShow);
-
-  test_sync_service()->GetUserSettings()->SetTypeIsManagedByPolicy(
-      GetParam(), /*managed=*/true);
-
-  EXPECT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kSkipSyncForbidden);
-}
-
-TEST_P(SigninUtilHistorySyncOptinForManagedSettingsTest,
-       ShouldNotShowHistorySyncOptinScreenForSupervisedType) {
-  SignInAndSetUpSyncService();
-
-  DisableAllSyncedDataTypes();
-
-  ASSERT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kShow);
-
-  test_sync_service()->GetUserSettings()->SetTypeIsManagedByCustodian(
-      GetParam(), /*managed=*/true);
-
-  EXPECT_EQ(signin_util::ShouldShowHistorySyncOptinScreen(*profile()),
-            signin_util::ShouldShowHistorySyncOptinResult::kSkipSyncForbidden);
-}
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         SigninUtilHistorySyncOptinForManagedSettingsTest,
-                         testing::Values(syncer::UserSelectableType::kHistory,
-                                         syncer::UserSelectableType::kTabs),
-                         [](const auto& info) {
-                           return GetUserSelectableTypeName(info.param);
-                         });
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 class SignedInStatesTest : public base::test::WithFeatureOverride,

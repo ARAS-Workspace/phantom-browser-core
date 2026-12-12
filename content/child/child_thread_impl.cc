@@ -83,10 +83,8 @@
 #if BUILDFLAG(IS_POSIX)
 #include "base/posix/global_descriptors.h"
 #include "content/public/common/content_descriptors.h"
-#if !BUILDFLAG(IS_ANDROID)
 #include "services/tracing/public/cpp/system_tracing_service.h"
 #include "services/tracing/public/cpp/traced_process.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 #endif  // BUILDFLAG(IS_POSIX)
 
 #if BUILDFLAG(IS_APPLE)
@@ -99,11 +97,6 @@
 #include "build/config/compiler/compiler_buildflags.h"
 #if BUILDFLAG(IS_POSIX)
 #include "base/files/scoped_file.h"
-#endif
-#if BUILDFLAG(IS_WIN)
-#include <io.h>
-
-#include "base/time/time.h"
 #endif
 // Function provided by libclang_rt.profile-*.a, declared and documented at:
 // https://github.com/llvm/llvm-project/blob/master/compiler-rt/lib/profile/InstrProfiling.h
@@ -196,15 +189,6 @@ void TerminateSelfOnDisconnect(
 #endif
 #else
 
-#if BUILDFLAG(IS_ANDROID) && BUILDFLAG(CLANG_PROFILING)
-  // TerminateSelfOnDisconnect() is called upon an IPC `OnChannelError`. Then,
-  // clang will dump the profile to a file in
-  // TerminateCurrentProcessImmediately. However, if the Android ActivityManager
-  // detects the render thread as an 'isolated not needed' process, it sends
-  // SIGKILL to this process, which corrupts the PGO profile. Here we call
-  // `_exit()` without dumping the `clang` profile.
-  _exit(0);
-#else
   if (base::FeatureList::IsEnabled(features::kKeepChildProcessAfterIPCReset)) {
     // On Android, the browser process unbinds all service bindings to the child
     // process to terminate the child process and AMS (ActivityManagerService)
@@ -227,7 +211,6 @@ void TerminateSelfOnDisconnect(
   }
 
   base::Process::TerminateCurrentProcessImmediately(0);
-#endif  // IS_ANDROID && CLANG_PROFILING
 #endif
 }
 
@@ -238,22 +221,7 @@ mojo::IncomingInvitation InitializeMojoIPCChannel() {
   mojo::PlatformChannelEndpoint endpoint;
   MojoAcceptInvitationFlags flags =
       MOJO_ACCEPT_INVITATION_FLAG_LEAK_TRANSPORT_ENDPOINT;
-#if BUILDFLAG(IS_WIN)
-  if (base::CommandLine::ForCurrentProcess()->HasSwitch(
-          mojo::PlatformChannel::kHandleSwitch)) {
-    endpoint = mojo::PlatformChannel::RecoverPassedEndpointFromCommandLine(
-        *base::CommandLine::ForCurrentProcess());
-  } else {
-    // If this process is elevated, it will have a pipe path passed on the
-    // command line.
-    endpoint = mojo::NamedPlatformChannel::ConnectToServer(
-        *base::CommandLine::ForCurrentProcess());
-    flags |= MOJO_ACCEPT_INVITATION_FLAG_ELEVATED;
-  }
-#elif BUILDFLAG(IS_FUCHSIA)
-  endpoint = mojo::PlatformChannel::RecoverPassedEndpointFromCommandLine(
-      *base::CommandLine::ForCurrentProcess());
-#elif BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
 #if BUILDFLAG(IS_IOS_TVOS)
   endpoint = mojo::PlatformChannel::RecoverPassedEndpointFromCommandLine(
       *base::CommandLine::ForCurrentProcess());
@@ -272,12 +240,6 @@ mojo::IncomingInvitation InitializeMojoIPCChannel() {
       mojo::PlatformChannelEndpoint(mojo::PlatformHandle(std::move(receive)));
 #endif
 #elif BUILDFLAG(IS_POSIX)
-#if BUILDFLAG(IS_ANDROID)
-  // If the endpoint is backed by a BinderRef it will be recovered here.
-  // Otherwise we'll assume a socket FD below.
-  endpoint = mojo::PlatformChannel::RecoverPassedEndpointFromCommandLine(
-      *base::CommandLine::ForCurrentProcess());
-#endif
   if (!endpoint.is_valid()) {
     endpoint =
         mojo::PlatformChannelEndpoint(mojo::PlatformHandle(base::ScopedFD(
@@ -364,7 +326,7 @@ class ChildThreadImpl::IOThreadState
                        weak_main_thread_, std::move(receiver)));
   }
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
   void EnableSystemTracingService(
       mojo::PendingRemote<tracing::mojom::SystemTracingService> remote)
       override {
@@ -424,11 +386,6 @@ class ChildThreadImpl::IOThreadState
 #else
     // Let |fd| close file descriptor.
 #endif
-#elif BUILDFLAG(IS_WIN)
-    HANDLE handle = file.TakePlatformFile();
-    int fd = _open_osfhandle((intptr_t)handle, 0);
-    FILE* f = _fdopen(fd, "r+b");
-    __llvm_profile_set_file_object(f, 1);
 #else
 #error Unsupported architecture for profiling.
 #endif
@@ -438,21 +395,6 @@ class ChildThreadImpl::IOThreadState
       WriteClangProfilingProfileCallback callback) override {
     base::WriteClangProfilingProfile();
     std::move(callback).Run();
-  }
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void ReinitializeLogging(mojom::LoggingSettingsPtr settings) override {
-    logging::LoggingSettings logging_settings;
-    logging_settings.logging_dest = settings->logging_dest;
-    base::ScopedFD log_file_descriptor = settings->log_file_descriptor.TakeFD();
-    logging_settings.log_file = fdopen(log_file_descriptor.release(), "a");
-    if (!logging_settings.log_file) {
-      LOG(ERROR) << "Failed to open new log file handle";
-      return;
-    }
-    if (!logging::InitLogging(logging_settings))
-      LOG(ERROR) << "Unable to reinitialize logging";
   }
 #endif
 
@@ -819,22 +761,6 @@ void ChildThreadImpl::OnChannelError() {
   if (!IsInBrowserProcess())
     quit_closure_.Run();
 }
-
-#if BUILDFLAG(IS_WIN)
-void ChildThreadImpl::PreCacheFont(const LOGFONT& log_font) {
-  GetFontCacheWin()->PreCacheFont(log_font);
-}
-
-void ChildThreadImpl::ReleaseCachedFonts() {
-  GetFontCacheWin()->ReleaseCachedFonts();
-}
-
-const mojo::Remote<mojom::FontCacheWin>& ChildThreadImpl::GetFontCacheWin() {
-  if (!font_cache_win_)
-    BindHostReceiver(font_cache_win_.BindNewPipeAndPassReceiver());
-  return font_cache_win_;
-}
-#endif
 
 void ChildThreadImpl::RecordAction(const base::UserMetricsAction& action) {
   NOTREACHED();

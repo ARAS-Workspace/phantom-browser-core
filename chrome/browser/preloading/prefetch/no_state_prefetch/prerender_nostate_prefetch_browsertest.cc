@@ -56,8 +56,6 @@
 #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
 #include "components/prefs/pref_service.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -329,6 +327,12 @@ class NoStatePrefetchBrowserTest
 
   void SetUpOnMainThread() override {
     test_utils::PrerenderInProcessBrowserTest::SetUpOnMainThread();
+    // Phantom starts the cookie controls mode at kBlockThirdParty, and the
+    // prefetch manager skips the prefetch while third-party cookies are
+    // blocked. The fixture switches the profile to the mode that allows them.
+    current_browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kCookieControlsMode,
+        static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
     test_ukm_recorder_ = std::make_unique<ukm::TestAutoSetUkmRecorder>();
     link_rel_attempt_entry_builder_ =
         std::make_unique<content::test::PreloadingAttemptUkmEntryBuilder>(
@@ -1505,12 +1509,7 @@ IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest, Loop) {
   WaitForRequestCount(src_server()->GetURL(kPrefetchScript), 1);
 }
 
-// Crashes on Win.  http://crbug.com/41489875
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_RendererCrash DISABLED_RendererCrash
-#else
 #define MAYBE_RendererCrash RendererCrash
-#endif
 IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest, MAYBE_RendererCrash) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(current_browser(),
                                            GURL(url::kAboutBlankURL)));
@@ -1542,35 +1541,6 @@ IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest, Png) {
 IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest, Jpeg) {
   PrefetchFromFile(kPrefetchJpeg, FINAL_STATUS_NOSTATE_PREFETCH_FINISHED);
   WaitForRequestCount(src_server()->GetURL(kPrefetchJpeg), 1);
-}
-
-// If the main resource is unsafe, the whole prefetch is cancelled.
-IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest,
-                       PrerenderSafeBrowsingTopLevel) {
-  GURL url = src_server()->GetURL(kPrefetchPage);
-  GetFakeSafeBrowsingDatabaseManager()->AddDangerousUrl(
-      url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_MALWARE);
-
-  std::unique_ptr<TestPrerender> prerender =
-      PrefetchFromFile(kPrefetchPage, FINAL_STATUS_SAFE_BROWSING);
-
-  // The frame request may have been started, but SafeBrowsing must have already
-  // blocked it. Verify that the page load did not happen.
-  prerender->WaitForLoads(0);
-
-  // The frame resource has been blocked by SafeBrowsing, the subresource on
-  // the page shouldn't be requested at all.
-  WaitForRequestCount(src_server()->GetURL(kPrefetchScript), 0);
-}
-
-// Ensures that server redirects to a malware page will cancel prerenders.
-IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest, ServerRedirect) {
-  GURL url = src_server()->GetURL("/prerender/prerender_page.html");
-  GetFakeSafeBrowsingDatabaseManager()->AddDangerousUrl(
-      url, safe_browsing::SBThreatType::SB_THREAT_TYPE_URL_PHISHING);
-  PrefetchFromURL(src_server()->GetURL(
-                      CreateServerRedirect("/prerender/prerender_page.html")),
-                  FINAL_STATUS_SAFE_BROWSING, 0);
 }
 
 // Checks that prefetching a page does not add it to browsing history.
@@ -1615,13 +1585,7 @@ IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest, IssuesIdlePriorityRequests) {
   WaitForRequestCount(script_url, 1);
   monitor.WaitForUrls();
 
-#if BUILDFLAG(IS_ANDROID)
-  // On Android requests from prerenders do not get downgraded
-  // priority. See: https://crbug.com/41278923.
-  constexpr net::RequestPriority kExpectedPriority = net::HIGHEST;
-#else
   constexpr net::RequestPriority kExpectedPriority = net::IDLE;
-#endif
   std::optional<network::ResourceRequest> request =
       monitor.GetRequestInfo(script_url);
   EXPECT_EQ(kExpectedPriority, request->priority);
@@ -1668,20 +1632,6 @@ void NoStatePrefetchBrowserTest::RunServiceWorkerInterceptTest(
     iter.GetCurrentValue()->Shutdown(content::RESULT_CODE_KILLED);
     process_exit_observer.Wait();
   }
-  // We expect two render_process_hosts for the service worker when
-  // kMigrateToBlockV8OptimizerOnUnfamiliarSites is enabled. This happens
-  // due to a BrowsingInstance swap triggered by mismatched V8 settings:
-  //
-  // 1. Initial State: On test startup, a navigation to about:blank occurs.
-  //    The BlockV8OptimizersOnUnfamiliarSites policy considers about:blank
-  //    a "familiar" site, so V8 optimizers remain enabled.
-  // 2. Navigation: The test navigates to the kServiceWorkerLoader URL.
-  //    The policy marks this URL as "unfamiliar," requiring V8 optimizers
-  //    to be disabled.
-  // 3. Result: This transition from a familiar site (V8 ON) to an unfamiliar
-  //    site (V8 OFF) forces a BrowsingInstance swap. Consequently, 2 hosts
-  //    are created instead of the previously expected 1.
-  // TODO(crbug.com/493200120): Find a better way to handle this situation.
   if (expect_two_hosts) {
     EXPECT_EQ(2, host_count);
   } else {
@@ -1702,47 +1652,10 @@ void NoStatePrefetchBrowserTest::RunServiceWorkerInterceptTest(
 }
 
 // TODO(crbug.com/500524504): Enable the test.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ServiceWorkerIntercept DISABLED_ServiceWorkerIntercept
-#else
 #define MAYBE_ServiceWorkerIntercept ServiceWorkerIntercept
-#endif
 IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTest,
                        MAYBE_ServiceWorkerIntercept) {
-  bool expect_two_hosts = base::FeatureList::IsEnabled(
-      safe_browsing::kMigrateToBlockV8OptimizerOnUnfamiliarSites);
-  RunServiceWorkerInterceptTest(expect_two_hosts);
-}
-
-class NoStatePrefetchBrowserTestWithEsbBlockV8
-    : public NoStatePrefetchBrowserTest {
- public:
-  NoStatePrefetchBrowserTestWithEsbBlockV8() {
-    feature_list_.InitAndEnableFeature(
-        safe_browsing::kEnableBlockV8OptimizerOnUnfamiliarSitesForEsbClients);
-  }
-
-  void SetUpOnMainThread() override {
-    NoStatePrefetchBrowserTest::SetUpOnMainThread();
-    safe_browsing::SetSafeBrowsingState(
-        current_browser()->GetProfile()->GetPrefs(),
-        safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-// TODO(crbug.com/500524504): Enable the test.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ServiceWorkerInterceptWithEsb \
-  DISABLED_ServiceWorkerInterceptWithEsb
-#else
-#define MAYBE_ServiceWorkerInterceptWithEsb ServiceWorkerInterceptWithEsb
-#endif
-IN_PROC_BROWSER_TEST_F(NoStatePrefetchBrowserTestWithEsbBlockV8,
-                       MAYBE_ServiceWorkerInterceptWithEsb) {
-  RunServiceWorkerInterceptTest(true);
+  RunServiceWorkerInterceptTest(/*expect_two_hosts=*/false);
 }
 
 // Checks that when the history is cleared, NoStatePrefetch history is cleared.

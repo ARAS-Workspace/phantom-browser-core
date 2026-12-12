@@ -50,10 +50,6 @@
 #include "ui/gfx/geometry/size_f.h"
 #include "ui/touch_selection/touch_selection_controller.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "content/browser/renderer_host/input/stylus_handwriting_controller_win.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace content {
 
 // static
@@ -118,12 +114,6 @@ void RenderWidgetHostViewChildFrame::
     auto* manager = root_view->GetTouchSelectionControllerClientManager();
     if (manager) {
       manager->RemoveObserver(this);
-#if BUILDFLAG(IS_ANDROID)
-      auto* observer = root_view->GetTouchSelectionControllerInputObserver();
-      if (observer) {
-        host()->RemoveInputEventObserver(observer);
-      }
-#endif
     }
   } else {
     // We should never get here, but maybe we are? Test this out with a
@@ -187,13 +177,6 @@ void RenderWidgetHostViewChildFrame::SetFrameConnector(
                                                                      manager);
       manager->AddObserver(this);
       view_for_touch_selection_client_manager_ = root_view->GetWeakPtr();
-
-#if BUILDFLAG(IS_ANDROID)
-      auto* observer = root_view->GetTouchSelectionControllerInputObserver();
-      if (observer) {
-        host()->AddInputEventObserver(observer);
-      }
-#endif
     }
   }
 
@@ -464,98 +447,10 @@ gfx::Size RenderWidgetHostViewChildFrame::GetCompositorViewportPixelSize() {
   return gfx::Size();
 }
 
-#if BUILDFLAG(IS_ANDROID)
-bool RenderWidgetHostViewChildFrame::IsTouchSequencePotentiallyActiveOnViz() {
-  RenderWidgetHostViewBase* root_view = GetRootView();
-  if (!root_view) {
-    return false;
-  }
-  return root_view->IsTouchSequencePotentiallyActiveOnViz();
-}
-
-void RenderWidgetHostViewChildFrame::RequestInputBackForDragAndDrop(
-    WeakDocumentPtr source_document,
-    blink::mojom::DragDataPtr drag_data,
-    blink::DragOperationsMask drag_operations_mask,
-    SkBitmap bitmap,
-    gfx::Vector2d cursor_offset_in_dip,
-    gfx::Rect drag_obj_rect_in_dip,
-    blink::mojom::DragEventSourceInfoPtr event_info) {
-  RenderWidgetHostViewBase* root_view = GetRootView();
-  CHECK(root_view);
-  root_view->RequestInputBackForDragAndDrop(
-      std::move(source_document), std::move(drag_data), drag_operations_mask,
-      std::move(bitmap), std::move(cursor_offset_in_dip),
-      std::move(drag_obj_rect_in_dip), std::move(event_info));
-}
-
-void RenderWidgetHostViewChildFrame::ReportScrollJankStats(
-    uint32_t total_frames,
-    uint32_t janky_frames) {
-  if (auto* root_view = GetRootView()) {
-    root_view->ReportScrollJankStats(total_frames, janky_frames);
-  }
-}
-#endif
-
 RenderWidgetHostViewBase* RenderWidgetHostViewChildFrame::GetRootView() {
   return frame_connector_ ? frame_connector_->GetRootRenderWidgetHostView()
                           : nullptr;
 }
-
-#if BUILDFLAG(IS_WIN)
-bool RenderWidgetHostViewChildFrame::ShouldInitiateStylusWriting() {
-  auto* root = GetRootView();
-  return root ? root->ShouldInitiateStylusWriting()
-              : RenderWidgetHostViewBase::ShouldInitiateStylusWriting();
-}
-
-void RenderWidgetHostViewChildFrame::OnStartStylusWriting() {
-  auto* root = GetRootView();
-  if (!root) {
-    return;
-  }
-  root->StartStylusWritingFromChildHostView(
-      this, base::BindRepeating(
-                &RenderWidgetHostViewChildFrame::OnFocusHandwritingTarget,
-                weak_factory_.GetWeakPtr()));
-}
-
-void RenderWidgetHostViewChildFrame::OnEditElementFocusedForStylusWriting(
-    blink::mojom::StylusWritingFocusResultPtr focus_result) {
-  auto* root = GetRootView();
-  if (!root) {
-    if (StylusHandwritingControllerWin::GetInstance()) {
-      StylusHandwritingControllerWin::GetInstance()->OnFocusFailed();
-    }
-    return;
-  }
-  // Transform proximate character bounds from child frame widget space to root
-  // view widget space before forwarding.
-  if (focus_result && focus_result->proximate_bounds) {
-    for (auto& rect : focus_result->proximate_bounds->widget_bounds_in_dips) {
-      RenderWidgetHostViewBase::TransformPointAndRectToRootView(this, root,
-                                                                nullptr, &rect);
-    }
-  }
-  root->OnEditElementFocusedForStylusWriting(std::move(focus_result));
-}
-
-void RenderWidgetHostViewChildFrame::OnFocusHandwritingTarget(
-    const gfx::Rect& focus_screen_rect_in_dips,
-    const gfx::Size& tolerance_screen_distance_in_dips) {
-  // TODO(crbug.com/355578906): Consider `tolerance_screen_distance_in_dips`.
-  if (!host()) {
-    return;
-  }
-
-  // Convert the screen rect to child frame local coordinates by subtracting
-  // screen origin.
-  gfx::Rect local_rect = focus_screen_rect_in_dips;
-  local_rect.Offset(-GetViewBounds().OffsetFromOrigin());
-  host()->UpdateElementFocusForStylusWriting(local_rect);
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 void RenderWidgetHostViewChildFrame::InitAsPopup(
     RenderWidgetHostView* parent_host_view,
@@ -745,9 +640,7 @@ void RenderWidgetHostViewChildFrame::GestureEventAck(
   TRACE_EVENT1("input", "RenderWidgetHostViewChildFrame::GestureEventAck",
                "type", blink::WebInputEvent::GetName(event.GetType()));
 
-#if !BUILDFLAG(IS_ANDROID)
   HandleSwipeToMoveCursorGestureAck(event);
-#endif
   input_helper_->GestureEventAckHelper(event, ack_source, ack_result);
 }
 
@@ -907,11 +800,6 @@ void RenderWidgetHostViewChildFrame::PreProcessTouchEvent(
   }
 
   FrameConnector::RootViewFocusState state = frame_connector_->HasFocus();
-#if BUILDFLAG(IS_ANDROID)
-  UMA_HISTOGRAM_ENUMERATION(
-      "Android.FocusChanged.RenderWidgetHostViewChildFrame.RootViewFocusState",
-      state);
-#endif
 
   if (state == FrameConnector::RootViewFocusState::kNotFocused) {
     Focus();
@@ -983,8 +871,6 @@ void RenderWidgetHostViewChildFrame::ShowDefinitionForSelection() {
         ->ShowDefinitionForSelection();
   }
 }
-
-void RenderWidgetHostViewChildFrame::SpeakSelection() {}
 
 void RenderWidgetHostViewChildFrame::SetWindowFrameInScreen(
     const gfx::Rect& rect) {}
@@ -1062,14 +948,6 @@ void RenderWidgetHostViewChildFrame::CopyFromSurface(
       GetCurrentSurfaceId(), std::move(request),
       /*capture_exact_surface_id=*/false, timeout);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-void RenderWidgetHostViewChildFrame::OnReportScrollJankStats(
-    uint32_t total_frames,
-    uint32_t janky_frames) {
-  ReportScrollJankStats(total_frames, janky_frames);
-}
-#endif
 
 void RenderWidgetHostViewChildFrame::OnFirstSurfaceActivation(
     const viz::SurfaceInfo& surface_info) {}
@@ -1211,7 +1089,6 @@ ui::Compositor* RenderWidgetHostViewChildFrame::GetCompositor() {
   return GetRootView()->GetCompositor();
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void RenderWidgetHostViewChildFrame::HandleSwipeToMoveCursorGestureAck(
     const blink::WebGestureEvent& event) {
   if (!selection_controller_client_) {
@@ -1239,6 +1116,5 @@ void RenderWidgetHostViewChildFrame::HandleSwipeToMoveCursorGestureAck(
       break;
   }
 }
-#endif
 
 }  // namespace content

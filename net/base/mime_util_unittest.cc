@@ -10,7 +10,6 @@
 #include "base/files/file_path.h"
 #include "base/strings/string_split.h"
 #include "base/strings/utf_string_conversions.h"
-#include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -84,23 +83,6 @@ TEST(MimeUtilTest, ExtensionTest) {
       {FILE_PATH_LITERAL("webm"), {"video/webm"}},
       {FILE_PATH_LITERAL("weba"), {"audio/webm"}},
       {FILE_PATH_LITERAL("avif"), {"image/avif"}},
-#if BUILDFLAG(IS_CHROMEOS)
-      // These are test cases for testing platform mime types on ChromeOS.
-      {FILE_PATH_LITERAL("epub"), {"application/epub+zip"}},
-      {FILE_PATH_LITERAL("apk"), {"application/vnd.android.package-archive"}},
-      {FILE_PATH_LITERAL("cer"),
-       {
-           "application/x-x509-ca-cert",
-           "application/pkix-cert",  // System override for ChromeOS.
-       }},
-      {FILE_PATH_LITERAL("crt"),
-       {
-           "application/x-x509-ca-cert",
-           "application/pkix-cert",  // System override for ChromeOS.
-       }},
-      {FILE_PATH_LITERAL("zip"), {"application/zip"}},
-      {FILE_PATH_LITERAL("ics"), {"text/calendar"}},
-#endif
       {FILE_PATH_LITERAL("m3u8"),
        {
            "application/x-mpegurl",  // Chrome's secondary mapping.
@@ -114,9 +96,6 @@ TEST(MimeUtilTest, ExtensionTest) {
       {FILE_PATH_LITERAL("md"),
        {
            "text/markdown",
-#if BUILDFLAG(IS_IOS)
-           "text/x-markdown",  // System override for iOS.
-#endif
        }},
       {FILE_PATH_LITERAL("not an extension / for sure"), {}},
       {containsNullByte, {}}};
@@ -400,11 +379,7 @@ TEST(MimeUtilTest, TestParseMimeType) {
 TEST(MimeUtilTest, TestParseMimeTypeWithoutParameter) {
   std::string nonAscii("application/nonutf8");
   EXPECT_TRUE(ParseMimeTypeWithoutParameter(nonAscii, nullptr, nullptr));
-#if BUILDFLAG(IS_WIN)
-  nonAscii.append(base::WideToUTF8(L"\u2603"));
-#else
   nonAscii.append("\u2603");  // unicode snowman
-#endif
   EXPECT_FALSE(ParseMimeTypeWithoutParameter(nonAscii, nullptr, nullptr));
 
   std::string top_level_type;

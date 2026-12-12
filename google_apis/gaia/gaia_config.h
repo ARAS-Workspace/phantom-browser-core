@@ -12,7 +12,6 @@
 #include "base/component_export.h"
 #include "base/functional/callback_helpers.h"
 #include "base/values.h"
-#include "google_apis/google_api_keys.h"
 
 class GURL;
 
@@ -21,7 +20,7 @@ class CommandLine;
 class FilePath;
 }  // namespace base
 
-// Class representing a configuration for Gaia URLs and Google API keys.
+// Class representing a configuration for Gaia URLs.
 // Parses a JSON config file specified by |switches::kGaiaConfigPath| or
 // |switches::kGaiaConfigContents| and provides convenient getters for reading
 // this config.
@@ -32,10 +31,6 @@ class FilePath;
 //     "gaia_url": {
 //       "url": "https://accounts.example.com"
 //     },
-//     ...
-//   },
-//   "api_keys": {
-//     "GOOGLE_CLIENT_ID_MAIN": "example_key",
 //     ...
 //   },
 //   "flags": {
@@ -62,12 +57,6 @@ class COMPONENT_EXPORT(GOOGLE_APIS) GaiaConfig {
   // set to that URL.
   // Otherwise, returns false. |out_url| will be unmodified.
   bool GetURLIfExists(std::string_view key, GURL* out_url);
-
-  // Searches for an API key, OAuth2 client ID or secret by |key|.
-  // Returns true if |key| exists and contains a valid string.
-  // |out_api_key| will be set to that string.
-  // Otherwise, returns false. |out_api_key| will be unmodified.
-  bool GetAPIKeyIfExists(std::string_view key, std::string* out_api_key);
 
   // Searches for a boolean flag by `key`.
   // Returns the value of the flag if it exists and contains a boolean value.

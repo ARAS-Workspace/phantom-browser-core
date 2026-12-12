@@ -29,15 +29,13 @@ bool DidDisplayBenefitForCard(const CreditCard& card,
   return pay_dm.IsCardEligibleForBenefits(card) &&
          pay_dm
              .GetApplicableBenefitForCardAndOrigin(
-                 card, autofill_client.GetLastCommittedPrimaryMainFrameOrigin(),
-                 autofill_client.GetAutofillOptimizationGuideDecider())
+                 card, autofill_client.GetLastCommittedPrimaryMainFrameOrigin())
              .has_value();
 }
 
 bool IsVcn3dsEnabled() {
   return base::FeatureList::IsEnabled(
-             features::kAutofillEnableVcn3dsAuthentication) &&
-         !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS);
+      features::kAutofillEnableVcn3dsAuthentication);
 }
 
 }  // namespace autofill

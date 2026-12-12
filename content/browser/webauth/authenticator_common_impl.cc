@@ -69,8 +69,6 @@
 #include "content/public/browser/webauth_request_security_checker.h"
 #include "content/public/common/content_client.h"
 #include "crypto/hash.h"
-#include "device/bluetooth/bluetooth_adapter.h"
-#include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "device/fido/attestation_object.h"
 #include "device/fido/attestation_statement.h"
 #include "device/fido/authenticator_data.h"
@@ -108,16 +106,7 @@
 #include "device/fido/mac/credential_metadata.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "device/fido/cros/authenticator.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "device/fido/win/authenticator.h"
-#include "device/fido/win/webauthn_api.h"
-#endif
-
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
 #include "content/browser/webauth/is_uvpaa.h"
 #endif
 
@@ -338,20 +327,6 @@ std::unique_ptr<device::FidoDiscoveryFactory> MakeDiscoveryFactory(
           render_frame_host->GetBrowserContext()));
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Ignore the ChromeOS u2fd virtual U2F HID device so that it doesn't collide
-  // with the ChromeOS platform authenticator, also implemented in u2fd.
-  // There are two possible PIDs the virtual U2F HID device could use, with or
-  // without corp protocol functionality.
-  constexpr device::VidPid kChromeOsU2fdVidPid{0x18d1, 0x502c};
-  constexpr device::VidPid kChromeOsU2fdCorpVidPid{0x18d1, 0x5212};
-  discovery_factory->set_hid_ignore_list(
-      {kChromeOsU2fdVidPid, kChromeOsU2fdCorpVidPid});
-  discovery_factory->set_generate_request_id_callback(
-      GetWebAuthenticationDelegate()->GetGenerateRequestIdCallback(
-          render_frame_host));
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   return discovery_factory;
 }
 
@@ -400,24 +375,6 @@ std::optional<device::CredProtectRequest> ProtectionPolicyToCredProtect(
               device::UserVerificationRequirement::kPreferred) {
         return device::CredProtectRequest::kUVRequired;
       }
-#if BUILDFLAG(IS_WIN)
-      // On Windows, if webauthn.dll is version two or below, rk=preferred
-      // cannot be expressed and will be mapped to rk=false. Some security keys
-      // have a bug where they'll return credProtect=1 when credProtect=2 is
-      // requested for non-discoverable credentials. Thus, for these versions
-      // of webauthn.dll, treat rk=preferred as rk=discouraged for the purposes
-      // of credProtect, because that's what will ultimately be sent to the
-      // security key.
-      //
-      // If a site explicitly requests a credProtect level, we'll still respect
-      // that because they are presumably going to check the response.
-      if (make_credential_options.resident_key ==
-              device::ResidentKeyRequirement::kPreferred &&
-          device::WinWebAuthnApi::GetDefault() &&
-          device::WinWebAuthnApi::GetDefault()->Version() < 3) {
-        return std::nullopt;
-      }
-#endif
       if (make_credential_options.resident_key !=
           device::ResidentKeyRequirement::kDiscouraged) {
         // Otherwise, kUVOrCredIDRequired is made the default unless
@@ -938,14 +895,8 @@ void AuthenticatorCommonImpl::StartMakeCredentialRequest(
           &device::FidoRequestHandlerBase::StartAuthenticatorRequest,
           req_state_->request_handler->GetWeakPtr()) /* request_callback */,
       base::DoNothing() /* cancel_ui_timeout_callback */,
-      base::BindRepeating(
-          &device::FidoRequestHandlerBase::PowerOnBluetoothAdapter,
-          req_state_->request_handler
-              ->GetWeakPtr()) /* bluetooth_adapter_power_on_callback */,
-      base::BindRepeating(
-          &device::FidoRequestHandlerBase::RequestBluetoothPermission,
-          req_state_->request_handler
-              ->GetWeakPtr()) /* request_ble_permission_callback */);
+      base::DoNothing() /* bluetooth_adapter_power_on_callback */,
+      base::DoNothing() /* request_ble_permission_callback */);
   // `StartObserving` can destroy `this`. It is not safe to refer to local
   // state after this call.
   req_state_->request_delegate->StartObserving(
@@ -980,10 +931,6 @@ void AuthenticatorCommonImpl::StartGetAssertionRequest(
       ctap_get_assertion_request->user_verification,
       ctap_get_assertion_request->cmtg_key,
       /*user_name=*/std::nullopt, discover_enclave, discovery_factory());
-#if BUILDFLAG(IS_CHROMEOS)
-  discovery_factory()->set_get_assertion_request_for_legacy_credential_check(
-      *ctap_get_assertion_request);
-#endif
   SetHints(req_state_->request_delegate.get(), req_state_->hints);
 
   auto platform_discoveries =
@@ -1021,13 +968,8 @@ void AuthenticatorCommonImpl::StartGetAssertionRequest(
           &device::GetAssertionRequestHandler::StartAuthenticatorRequest,
           request_handler->GetWeakPtr()) /* request_callback */,
       std::move(cancel_ui_timeout_callback),
-      base::BindRepeating(
-          &device::FidoRequestHandlerBase::PowerOnBluetoothAdapter,
-          request_handler
-              ->GetWeakPtr()) /* bluetooth_adapter_power_on_callback */,
-      base::BindRepeating(
-          &device::FidoRequestHandlerBase::RequestBluetoothPermission,
-          request_handler->GetWeakPtr()) /* request_ble_permission_callback */);
+      base::DoNothing() /* bluetooth_adapter_power_on_callback */,
+      base::DoNothing() /* request_ble_permission_callback */);
 
   req_state_->request_handler = std::move(request_handler);
   // `StartObserving` can destroy `this`. It is not safe to refer to local
@@ -1046,7 +988,6 @@ bool AuthenticatorCommonImpl::IsFocused() const {
 void AuthenticatorCommonImpl::MakeCredential(
     url::Origin caller_origin,
     blink::mojom::PublicKeyCredentialCreationOptionsPtr options,
-    blink::mojom::PaymentOptionsPtr payment_options,
     MakeCredentialCallback callback) {
   base::RecordAction(base::UserMetricsAction("WebAuthn.MakeCredential.Start"));
   callback = base::BindOnce(
@@ -1064,9 +1005,7 @@ void AuthenticatorCommonImpl::MakeCredential(
   req_state_->response_callback = std::move(callback);
   req_state_->hints = options->hints;
 
-  if (options->is_payment_credential_creation) {
-    req_state_->mode = AuthenticationRequestMode::kPayment;
-  } else if (options->is_conditional) {
+  if (options->is_conditional) {
     req_state_->mode = AuthenticationRequestMode::kPasskeyUpgrade;
   } else {
     req_state_->mode = AuthenticationRequestMode::kModalWebAuthn;
@@ -1075,9 +1014,7 @@ void AuthenticatorCommonImpl::MakeCredential(
   BeginRequestTimeout(options->timeout);
 
   WebAuthRequestSecurityChecker::RequestType request_type =
-      options->is_payment_credential_creation
-          ? WebAuthRequestSecurityChecker::RequestType::kMakePaymentCredential
-          : WebAuthRequestSecurityChecker::RequestType::kMakeCredential;
+      WebAuthRequestSecurityChecker::RequestType::kMakeCredential;
   bool is_cross_origin_iframe = false;
   blink::mojom::AuthenticatorStatus status =
       security_checker_->ValidateAncestorOrigins(caller_origin, request_type,
@@ -1125,8 +1062,7 @@ void AuthenticatorCommonImpl::MakeCredential(
           base::BindOnce(
               &AuthenticatorCommonImpl::ContinueMakeCredentialAfterRpIdCheck,
               weak_factory_.GetWeakPtr(), GetRequestKey(), caller_origin,
-              std::move(options), std::move(payment_options),
-              is_cross_origin_iframe));
+              std::move(options), is_cross_origin_iframe));
 
   // If `remote_validation` is nullptr then the request may already have
   // completed.
@@ -1139,7 +1075,6 @@ void AuthenticatorCommonImpl::ContinueMakeCredentialAfterRpIdCheck(
     RequestKey request_key,
     url::Origin caller_origin,
     blink::mojom::PublicKeyCredentialCreationOptionsPtr options,
-    blink::mojom::PaymentOptionsPtr payment_options,
     bool is_cross_origin_iframe,
     blink::mojom::AuthenticatorStatus rp_id_validation_result) {
   if (!CheckRequestKey(request_key)) {
@@ -1333,9 +1268,8 @@ void AuthenticatorCommonImpl::ContinueMakeCredentialAfterRpIdCheck(
     client_data_json_params.is_cross_origin_iframe =
         !options->remote_desktop_client_override->same_origin_with_ancestors;
   }
-  req_state_->client_data_json = BuildClientDataJsonWithPayment(
-      std::move(client_data_json_params), std::move(payment_options),
-      /*payment_rp=*/"");
+  req_state_->client_data_json =
+      BuildClientDataJson(std::move(client_data_json_params));
 
   req_state_->ctap_request = device::CtapMakeCredentialRequest(
       req_state_->client_data_json, options->relying_party, options->user,
@@ -1440,7 +1374,6 @@ void AuthenticatorCommonImpl::ContinueMakeCredentialAfterIsUvpaaOverrideCheck(
 void AuthenticatorCommonImpl::GetCredential(
     url::Origin caller_origin,
     blink::mojom::GetCredentialOptionsPtr options,
-    blink::mojom::PaymentOptionsPtr payment_options,
     GetCredentialCallback callback) {
   if (options->mediation == Mediation::CONDITIONAL) {
     base::RecordAction(
@@ -1482,7 +1415,7 @@ void AuthenticatorCommonImpl::GetCredential(
     }
 
     GetPasswordOnlyCredential(caller_origin, std::move(options),
-                              std::move(payment_options), std::move(callback));
+                              std::move(callback));
     return;
   }
 
@@ -1491,9 +1424,7 @@ void AuthenticatorCommonImpl::GetCredential(
 
   req_state_->response_callback = std::move(callback);
   // TODO(crbug.com/358119268): Add Ambient request mode for logging.
-  if (!payment_options.is_null()) {
-    req_state_->mode = AuthenticationRequestMode::kPayment;
-  } else if (options->mediation == Mediation::CONDITIONAL) {
+  if (options->mediation == Mediation::CONDITIONAL) {
     req_state_->mode = AuthenticationRequestMode::kConditional;
   } else if (options->mediation == Mediation::IMMEDIATE) {
     req_state_->mode = AuthenticationRequestMode::kImmediate;
@@ -1532,19 +1463,7 @@ void AuthenticatorCommonImpl::GetCredential(
   req_state_->mediation_ = options->mediation;
 
   WebAuthRequestSecurityChecker::RequestType request_type =
-      payment_options.is_null()
-          ? WebAuthRequestSecurityChecker::RequestType::kGetAssertion
-          : WebAuthRequestSecurityChecker::RequestType::
-                kGetPaymentCredentialAssertion;
-  if (!payment_options.is_null() &&
-      public_key_options->allow_credentials.empty()) {
-    mojo::ReportBadMessage(
-        "PaymentOptions with empty allow_credentials is invalid");
-    req_state_->request_outcome = GetAssertionOutcome::kOtherFailure;
-    CompleteGetAssertionRequest(
-        blink::mojom::AuthenticatorStatus::NOT_ALLOWED_ERROR);
-    return;
-  }
+      WebAuthRequestSecurityChecker::RequestType::kGetAssertion;
   bool is_cross_origin_iframe = false;
   blink::mojom::AuthenticatorStatus status =
       security_checker_->ValidateAncestorOrigins(caller_origin, request_type,
@@ -1593,8 +1512,7 @@ void AuthenticatorCommonImpl::GetCredential(
           base::BindOnce(
               &AuthenticatorCommonImpl::ContinueGetAssertionAfterRpIdCheck,
               weak_factory_.GetWeakPtr(), GetRequestKey(), caller_origin,
-              std::move(options), std::move(payment_options),
-              is_cross_origin_iframe));
+              std::move(options), is_cross_origin_iframe));
 
   // If `remote_validation` is nullptr then the request may already have
   // completed.
@@ -1606,7 +1524,6 @@ void AuthenticatorCommonImpl::GetCredential(
 void AuthenticatorCommonImpl::GetPasswordOnlyCredential(
     url::Origin caller_origin,
     blink::mojom::GetCredentialOptionsPtr options,
-    blink::mojom::PaymentOptionsPtr payment_options,
     GetCredentialCallback callback) {
   req_state_ = std::make_unique<RequestState>();
   req_state_->request_key = RequestKey(next_request_key_);
@@ -1705,7 +1622,6 @@ void AuthenticatorCommonImpl::ContinueGetAssertionAfterRpIdCheck(
     RequestKey request_key,
     url::Origin caller_origin,
     blink::mojom::GetCredentialOptionsPtr options,
-    blink::mojom::PaymentOptionsPtr payment_options,
     bool is_cross_origin_iframe,
     blink::mojom::AuthenticatorStatus rp_id_validation_result) {
   if (!CheckRequestKey(request_key)) {
@@ -1841,9 +1757,7 @@ void AuthenticatorCommonImpl::ContinueGetAssertionAfterRpIdCheck(
       webauthn::ClientDataRequestType::kWebAuthnGet, caller_origin,
       GetRenderFrameHost()->GetOutermostMainFrame()->GetLastCommittedOrigin(),
       public_key_options->challenge, is_cross_origin_iframe);
-  if (payment_options) {
-    client_data_json_params.type = webauthn::ClientDataRequestType::kPaymentGet;
-  } else if (public_key_options->extensions->remote_desktop_client_override) {
+  if (public_key_options->extensions->remote_desktop_client_override) {
     client_data_json_params.origin =
         public_key_options->extensions->remote_desktop_client_override->origin;
     client_data_json_params.is_cross_origin_iframe =
@@ -1851,9 +1765,8 @@ void AuthenticatorCommonImpl::ContinueGetAssertionAfterRpIdCheck(
              ->same_origin_with_ancestors;
   }
 
-  req_state_->client_data_json = BuildClientDataJsonWithPayment(
-      std::move(client_data_json_params), std::move(payment_options),
-      req_state_->relying_party_id);
+  req_state_->client_data_json =
+      BuildClientDataJson(std::move(client_data_json_params));
 
   if (options->mediation == Mediation::CONDITIONAL ||
       options->mediation == Mediation::AMBIENT ||
@@ -2017,9 +1930,8 @@ void AuthenticatorCommonImpl::GetClientCapabilities(
   barrier_callback.Run(
       MakeCapability(client_capabilities::kConditionalCreate, true));
 
-  IsHybridTransportSupported(
-      base::BindOnce(&MakeCapability, client_capabilities::kHybridTransport)
-          .Then(barrier_callback));
+  barrier_callback.Run(
+      MakeCapability(client_capabilities::kHybridTransport, false));
 
   IsUvpaaAvailableInternal(
       caller_origin,
@@ -2044,19 +1956,6 @@ void AuthenticatorCommonImpl::GetClientCapabilities(
       MakeCapability(client_capabilities::kSignalCurrentUserDetails, true));
   barrier_callback.Run(
       MakeCapability(client_capabilities::kSignalUnknownCredential, true));
-}
-
-void AuthenticatorCommonImpl::IsHybridTransportSupported(
-    base::OnceCallback<void(bool)> callback) {
-  if (!device::BluetoothAdapterFactory::Get()->IsLowEnergySupported()) {
-    std::move(callback).Run(false);
-    return;
-  }
-
-  device::BluetoothAdapterFactory::Get()->GetAdapter(
-      base::BindOnce([](scoped_refptr<device::BluetoothAdapter> adapter) {
-        return adapter && adapter->IsPresent();
-      }).Then(std::move(callback)));
 }
 
 void AuthenticatorCommonImpl::IsUvpaaAvailableInternal(
@@ -2118,8 +2017,6 @@ void AuthenticatorCommonImpl::ContinueIsUvpaaAfterOverrideCheck(
 #if BUILDFLAG(IS_MAC)
   IsUVPlatformAuthenticatorAvailable(GetBrowserContext(),
                                      std::move(uma_decorated_callback));
-#elif BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-  IsUVPlatformAuthenticatorAvailable(std::move(uma_decorated_callback));
 #else
   std::move(uma_decorated_callback).Run(false);
 #endif
@@ -2156,8 +2053,7 @@ void AuthenticatorCommonImpl::
     std::move(callback).Run(false);
     return;
   }
-  // Desktop Chrome can always show GPM passkeys through conditional mediation.
-  std::move(callback).Run(true);
+  std::move(callback).Run(false);
 }
 
 void AuthenticatorCommonImpl::Report(
@@ -2240,12 +2136,6 @@ void AuthenticatorCommonImpl::ContinueReportAfterRpIdCheck(
         req_state_->caller_origin, req_state_->relying_party_id,
         options->all_accepted_credentials->user_id,
         options->all_accepted_credentials->all_accepted_credentials_ids);
-#if BUILDFLAG(IS_WIN)
-    device::WinWebAuthnApiAuthenticator::SignalAllAcceptedCredentials(
-        device::WinWebAuthnApi::GetDefault(), req_state_->relying_party_id,
-        options->all_accepted_credentials->user_id,
-        options->all_accepted_credentials->all_accepted_credentials_ids);
-#endif  // BUILDFLAG(IS_WIN)
   } else if (options->current_user_details) {
     UpdateVirtualAuthenticatorUserCreds(
         render_frame_host, req_state_->relying_party_id,
@@ -2259,11 +2149,6 @@ void AuthenticatorCommonImpl::ContinueReportAfterRpIdCheck(
         options->current_user_details->name,
         options->current_user_details->display_name);
   } else if (options->unknown_credential_id) {
-#if BUILDFLAG(IS_WIN)
-    device::WinWebAuthnApiAuthenticator::SignalUnknownCredential(
-        device::WinWebAuthnApi::GetDefault(), *options->unknown_credential_id,
-        req_state_->relying_party_id);
-#endif  // BUILDFLAG(IS_WIN)
     DeleteVirtualAuthenticatorCreds(render_frame_host,
                                     *options->unknown_credential_id,
                                     req_state_->relying_party_id);
@@ -3293,10 +3178,6 @@ AuthenticatorRequestClientDelegate::RequestSource
 AuthenticatorCommonImpl::RequestSource() const {
   if (serving_requests_for_ == ServingRequestsFor::kInternalUses) {
     return AuthenticatorRequestClientDelegate::RequestSource::kInternal;
-  }
-  if (req_state_->mode == AuthenticationRequestMode::kPayment) {
-    return AuthenticatorRequestClientDelegate::RequestSource::
-        kSecurePaymentConfirmation;
   }
   return AuthenticatorRequestClientDelegate::RequestSource::kWebAuthentication;
 }

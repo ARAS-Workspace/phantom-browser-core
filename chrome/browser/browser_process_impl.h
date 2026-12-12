@@ -30,21 +30,13 @@
 #include "components/metrics_services_manager/metrics_services_manager.h"
 #include "components/prefs/persistent_pref_store.h"
 #include "components/prefs/pref_change_registrar.h"
-#include "components/safe_browsing/buildflags.h"
 #include "extensions/buildflags/buildflags.h"
 #include "media/media_buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "services/network/public/cpp/network_quality_tracker.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/upgrade_detector/build_state.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/application_status_listener.h"
-#include "chrome/browser/accessibility/accessibility_prefs/android/accessibility_prefs_controller.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 class BatteryMetrics;
 class ChromeMetricsServicesManagerClient;
@@ -65,16 +57,8 @@ namespace embedder_support {
 class OriginTrialsSettingsStorage;
 }  // namespace embedder_support
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/browser/win/isolated_browser_support.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace extensions {
 class ExtensionsBrowserClient;
-}
-
-namespace gcm {
-class GCMDriver;
 }
 
 namespace os_crypt_async {
@@ -86,22 +70,6 @@ namespace policy {
 class ChromeBrowserPolicyConnector;
 class PolicyService;
 }  // namespace policy
-
-namespace webrtc_event_logging {
-class WebRtcEventLogManager;
-}  // namespace webrtc_event_logging
-
-namespace speech {
-class SodaInstaller;
-}  // namespace speech
-
-namespace screen_ai {
-class ScreenAIInstallState;
-}  // namespace screen_ai
-
-namespace supervised_user {
-class DeviceParentalControls;
-}  // namespace supervised_user
 
 // Real implementation of BrowserProcess that creates and returns the services.
 class BrowserProcessImpl : public BrowserProcess,
@@ -123,14 +91,12 @@ class BrowserProcessImpl : public BrowserProcess,
   // Called to complete initialization.
   void Init();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Sets a closure to be run to break out of a run loop on browser shutdown
   // (when the KeepAlive count reaches zero).
   // TODO(crbug.com/41390731): This is also used on macOS for the Cocoa
   // first run dialog so that shutdown can be initiated via a signal while the
   // first run dialog is showing.
   void SetQuitClosure(base::OnceClosure quit_closure);
-#endif
 
 #if BUILDFLAG(IS_MAC)
   // Clears the quit closure. Shutdown will not be initiated should the
@@ -152,10 +118,8 @@ class BrowserProcessImpl : public BrowserProcess,
   // ChromeBrowserMain based on notifications from the content
   // framework, rather than in the destructor, so that we can
   // interleave cleanup with threads being stopped.
-#if !BUILDFLAG(IS_ANDROID)
   void StartTearDown();
   void PostDestroyThreads();
-#endif
 
   // Sets |metrics_services_manager_| and |metrics_services_manager_client_|
   // which is owned by it.
@@ -195,10 +159,6 @@ class BrowserProcessImpl : public BrowserProcess,
   printing::PrintPreviewDialogController* print_preview_dialog_controller()
       override;
   printing::BackgroundPrintingManager* background_printing_manager() override;
-  supervised_user::DeviceParentalControls& device_parental_controls() override;
-#if !BUILDFLAG(IS_ANDROID)
-  IntranetRedirectDetector* intranet_redirect_detector() override;
-#endif
   const std::string& GetApplicationLocale() override;
   void SetApplicationLocale(const std::string& actual_locale) override;
   DownloadStatusUpdater* download_status_updater() override;
@@ -209,41 +169,20 @@ class BrowserProcessImpl : public BrowserProcess,
       std::unique_ptr<BackgroundModeManager> manager) override;
 #endif
   StatusTray* status_tray() override;
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  safe_browsing::SafeBrowsingService* safe_browsing_service() override;
-#endif
   subresource_filter::RulesetService* subresource_filter_ruleset_service()
       override;
 
   StartupData* startup_data() override;
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
   void StartAutoupdateTimer() override;
 #endif
 
   activity_reporter::ActivityReporter* activity_reporter() override;
   component_updater::ComponentUpdateService* component_updater() override;
-#if BUILDFLAG(IS_CHROMEOS)
-  MediaFileSystemRegistry* media_file_system_registry() override;
-#endif
-  WebRtcLogUploader* webrtc_log_uploader() override;
-  network_time::NetworkTimeTracker* network_time_tracker() override;
-#if !BUILDFLAG(IS_ANDROID)
-  gcm::GCMDriver* gcm_driver() override;
-#endif
   resource_coordinator::TabManager* GetTabManager() override;
   resource_coordinator::ResourceCoordinatorParts* resource_coordinator_parts()
       override;
-
-  SerialPolicyAllowedPorts* serial_policy_allowed_ports() override;
-#if !BUILDFLAG(IS_ANDROID)
-  HidSystemTrayIcon* hid_system_tray_icon() override;
-  void set_hid_system_tray_icon_for_test(
-      std::unique_ptr<HidSystemTrayIcon> icon) override;
-  UsbSystemTrayIcon* usb_system_tray_icon() override;
-  void set_usb_system_tray_icon_for_test(
-      std::unique_ptr<UsbSystemTrayIcon> icon) override;
-#endif
 
   os_crypt_async::OSCryptAsync* os_crypt_async() override;
 
@@ -257,8 +196,6 @@ class BrowserProcessImpl : public BrowserProcess,
   GlobalFeatures* GetFeatures() override;
 
  private:
-  using WebRtcEventLogManager = webrtc_event_logging::WebRtcEventLogManager;
-
   // KeepAliveStateObserver implementation
   void OnKeepAliveStateChanged(bool is_keeping_alive) override;
   void OnKeepAliveRestartStateChanged(bool can_restart) override;
@@ -273,27 +210,16 @@ class BrowserProcessImpl : public BrowserProcess,
   void CreateNotificationUIManager();
   void CreatePrintPreviewDialogController();
   void CreateBackgroundPrintingManager();
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  void CreateSafeBrowsingService();
-#endif
   void CreateSubresourceFilterRulesetService();
   void CreateFingerprintingProtectionRulesetService();
   void CreateOptimizationGuideService();
   void CreateStatusTray();
   void CreateBackgroundModeManager();
-  void CreateGCMDriver();
-  void InitializeNetworkTimeTracker();
 
   void ApplyDefaultBrowserPolicy();
 
   // ApplicationLocaleStorage callback
   void OnLocaleChanged(const std::string& new_locale);
-
-#if BUILDFLAG(IS_WIN)
-  void UpdateProcessIsolationState();
-  void OnProcessIsolationStateSet(
-      base::expected<chrome::IsolationState, HRESULT> result);
-#endif  // BUILDFLAG(IS_WIN)
 
   // Methods called to control our lifetime. The browser process can be "pinned"
   // to make sure it keeps running.
@@ -302,12 +228,8 @@ class BrowserProcessImpl : public BrowserProcess,
 
   const raw_ptr<StartupData> startup_data_;
 
-  // Must be destroyed after |browser_policy_connector_|.
-  std::unique_ptr<gcm::GCMDriver> gcm_driver_;
-
   // Must be destroyed after |local_state_|.
   // Must be destroyed after |profile_manager_|.
-  // Must be destroyed before |gcm_driver_|.
   std::unique_ptr<policy::ChromeBrowserPolicyConnector> const
       browser_policy_connector_;
 
@@ -330,12 +252,6 @@ class BrowserProcessImpl : public BrowserProcess,
   raw_ptr<ChromeMetricsServicesManagerClient> metrics_services_manager_client_ =
       nullptr;
 
-#if BUILDFLAG(IS_ANDROID)
-  // Must be destroyed before |local_state_|.
-  std::unique_ptr<accessibility::AccessibilityPrefsController>
-      accessibility_prefs_controller_;
-#endif
-
   std::unique_ptr<network::NetworkQualityTracker> network_quality_tracker_;
 
   // Listens to NetworkQualityTracker and sends network quality updates to the
@@ -357,14 +273,8 @@ class BrowserProcessImpl : public BrowserProcess,
       extensions_browser_client_;
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<MediaFileSystemRegistry> media_file_system_registry_;
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<RemoteDebuggingServer> remote_debugging_server_;
   std::unique_ptr<DevToolsAutoOpener> devtools_auto_opener_;
-#endif
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
   std::unique_ptr<printing::PrintPreviewDialogController>
@@ -374,17 +284,10 @@ class BrowserProcessImpl : public BrowserProcess,
       background_printing_manager_;
 #endif
 
-  std::unique_ptr<supervised_user::DeviceParentalControls>
-      device_parental_controls_;
-
 #if BUILDFLAG(ENABLE_CHROME_NOTIFICATIONS)
   // Manager for desktop notification UI.
   bool created_notification_ui_manager_ = false;
   std::unique_ptr<NotificationUIManager> notification_ui_manager_;
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<IntranetRedirectDetector> intranet_redirect_detector_;
 #endif
 
   std::unique_ptr<StatusTray> status_tray_;
@@ -400,11 +303,6 @@ class BrowserProcessImpl : public BrowserProcess,
   // Must be destroyed after the profile manager, because it doesn't remove
   // itself as a profile attributes storage observer on destruction.
   std::unique_ptr<BackgroundModeManager> background_mode_manager_;
-#endif
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  bool created_safe_browsing_service_ = false;
-  scoped_refptr<safe_browsing::SafeBrowsingService> safe_browsing_service_;
 #endif
 
   bool created_subresource_filter_ruleset_service_ = false;
@@ -435,7 +333,7 @@ class BrowserProcessImpl : public BrowserProcess,
 
   std::unique_ptr<BatteryMetrics> battery_metrics_;
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
   base::RepeatingTimer autoupdate_timer_;
 
   // Gets called by autoupdate timer to see if browser needs restart and can be
@@ -444,7 +342,7 @@ class BrowserProcessImpl : public BrowserProcess,
   bool IsRunningInBackground() const;
   void OnPendingRestartResult(bool is_update_pending_restart);
   void RestartBackgroundInstance();
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_LINUX)
 
   std::unique_ptr<activity_reporter::ActivityReporter> activity_reporter_;
 
@@ -453,30 +351,7 @@ class BrowserProcessImpl : public BrowserProcess,
   // but some users of component updater only install per-user.
   std::unique_ptr<component_updater::ComponentUpdateService> component_updater_;
 
-#if !BUILDFLAG(IS_ANDROID)
-  // Used to create a singleton instance of SodaInstallerImpl, which can be
-  // retrieved using speech::SodaInstaller::GetInstance().
-  // SodaInstallerImpl depends on ComponentUpdateService, so define it here
-  // to ensure that SodaInstallerImpl gets destructed first.
-  std::unique_ptr<speech::SodaInstaller> soda_installer_impl_;
-
-  // Used to download Screen AI on demand and keep track of the library
-  // availability.
-  std::unique_ptr<screen_ai::ScreenAIInstallState> screen_ai_download_;
-#endif
-
   std::unique_ptr<BrowserProcessPlatformPart> platform_part_;
-
-  // Lazily initialized.
-  std::unique_ptr<WebRtcLogUploader> webrtc_log_uploader_;
-
-  // WebRtcEventLogManager is a singleton which is instaniated before anything
-  // that needs it, and lives until ~BrowserProcessImpl(). This allows it to
-  // safely post base::Unretained(this) references to an internally owned task
-  // queue, since after ~BrowserProcessImpl(), those tasks would no longer run.
-  std::unique_ptr<WebRtcEventLogManager> webrtc_event_log_manager_;
-
-  std::unique_ptr<network_time::NetworkTimeTracker> network_time_tracker_;
 
   std::unique_ptr<resource_coordinator::ResourceCoordinatorParts>
       resource_coordinator_parts_;
@@ -484,20 +359,10 @@ class BrowserProcessImpl : public BrowserProcess,
   std::unique_ptr<SecureOriginPrefsObserver> secure_origin_prefs_observer_;
   std::unique_ptr<SiteIsolationPrefsObserver> site_isolation_prefs_observer_;
 
-  std::unique_ptr<SerialPolicyAllowedPorts> serial_policy_allowed_ports_;
-#if !BUILDFLAG(IS_ANDROID)
   // Called to signal the process' main message loop to exit.
   base::OnceClosure quit_closure_;
 
-  std::unique_ptr<HidSystemTrayIcon> hid_system_tray_icon_;
-  std::unique_ptr<UsbSystemTrayIcon> usb_system_tray_icon_;
-
   BuildState build_state_;
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-  std::unique_ptr<base::android::ApplicationStatusListener> app_state_listener_;
-#endif
 
   ui::UnownedUserDataHost unowned_user_data_host_;
 

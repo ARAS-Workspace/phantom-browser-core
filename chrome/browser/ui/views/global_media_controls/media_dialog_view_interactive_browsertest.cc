@@ -11,8 +11,6 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
-#include "chrome/browser/media/router/chrome_media_router_factory.h"
-#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/global_media_controls/media_toolbar_button_observer.h"
@@ -32,19 +30,9 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/global_media_controls/public/views/media_item_ui_list_view.h"
 #include "components/global_media_controls/public/views/media_item_ui_updated_view.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
-#include "components/live_caption/caption_util.h"
-#include "components/live_caption/pref_names.h"
-#include "components/media_router/browser/media_router_factory.h"
-#include "components/media_router/browser/media_routes_observer.h"
-#include "components/media_router/browser/presentation/web_contents_presentation_manager.h"
-#include "components/media_router/browser/test/mock_media_router.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/sessions/content/session_tab_helper.h"
-#include "components/soda/constants.h"
 #include "content/public/browser/media_session.h"
-#include "content/public/browser/presentation_observer.h"
-#include "content/public/browser/presentation_request.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/isolated_world_ids.h"
@@ -63,80 +51,9 @@
 
 using media_session::mojom::MediaSessionAction;
 
-namespace {
-
-class TestWebContentsPresentationManager
-    : public media_router::WebContentsPresentationManager {
- public:
-  void NotifyPresentationsChanged(bool has_presentation) {
-    observers_.Notify(&content::PresentationObserver::OnPresentationsChanged,
-                      has_presentation);
-  }
-
-  void AddObserver(content::PresentationObserver* observer) override {
-    observers_.AddObserver(observer);
-  }
-
-  void RemoveObserver(content::PresentationObserver* observer) override {
-    observers_.RemoveObserver(observer);
-  }
-
-  MOCK_METHOD(bool, HasDefaultPresentationRequest, (), (const, override));
-  MOCK_METHOD(const content::PresentationRequest&,
-              GetDefaultPresentationRequest,
-              (),
-              (const, override));
-  MOCK_METHOD(std::vector<media_router::MediaRoute>,
-              GetMediaRoutes,
-              (),
-              (override));
-
-  void OnPresentationResponse(
-      const content::PresentationRequest& presentation_request,
-      media_router::mojom::RoutePresentationConnectionPtr connection,
-      const media_router::RouteRequestResult& result) override {}
-
-  base::WeakPtr<WebContentsPresentationManager> GetWeakPtr() override {
-    return weak_factory_.GetWeakPtr();
-  }
-
- private:
-  base::ObserverList<content::PresentationObserver> observers_;
-  base::WeakPtrFactory<TestWebContentsPresentationManager> weak_factory_{this};
-};
-
-class TestMediaRouter : public media_router::MockMediaRouter {
- public:
-  static std::unique_ptr<KeyedService> Create(
-      content::BrowserContext* context) {
-    return std::make_unique<TestMediaRouter>();
-  }
-
-  media_router::LoggerImpl* GetLogger() override {
-    if (!logger_) {
-      logger_ = std::make_unique<media_router::LoggerImpl>();
-    }
-    return logger_.get();
-  }
-
-  void NotifyMediaRoutesChanged(
-      const std::vector<media_router::MediaRoute>& routes) {
-    routes_observers_.Notify(
-        &media_router::MediaRoutesObserver::OnRoutesUpdated, routes);
-  }
-
- private:
-  std::unique_ptr<media_router::LoggerImpl> logger_;
-};
-
-}  // anonymous namespace
-
 class MediaDialogViewBrowserTest : public InProcessBrowserTest {
  public:
-  MediaDialogViewBrowserTest() {
-    feature_list_.InitWithFeatures({media::kFeatureManagementLiveTranslateCrOS},
-                                   {});
-  }
+  MediaDialogViewBrowserTest() = default;
 
   MediaDialogViewBrowserTest(const MediaDialogViewBrowserTest&) = delete;
   MediaDialogViewBrowserTest& operator=(const MediaDialogViewBrowserTest&) =
@@ -148,37 +65,6 @@ class MediaDialogViewBrowserTest : public InProcessBrowserTest {
     command_line->AppendSwitchASCII(
         switches::kAutoplayPolicy,
         switches::autoplay::kNoUserGestureRequiredPolicy);
-  }
-
-  void SetUp() override {
-    presentation_manager_ =
-        std::make_unique<TestWebContentsPresentationManager>();
-    media_router::WebContentsPresentationManager::SetTestInstance(
-        presentation_manager_.get());
-
-    InProcessBrowserTest::SetUp();
-  }
-
-  void TearDown() override {
-    InProcessBrowserTest::TearDown();
-    media_router::WebContentsPresentationManager::SetTestInstance(nullptr);
-  }
-
-  void SetUpInProcessBrowserTestFixture() override {
-    subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-                &MediaDialogViewBrowserTest::OnWillCreateBrowserContextServices,
-                base::Unretained(this)));
-  }
-
-  void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
-    auto* media_router = static_cast<TestMediaRouter*>(
-        media_router::ChromeMediaRouterFactory::GetInstance()
-            ->SetTestingFactoryAndUse(
-                context, base::BindRepeating(&TestMediaRouter::Create)));
-    ON_CALL(*media_router, RegisterMediaSinksObserver)
-        .WillByDefault(testing::Return(true));
   }
 
   void OpenTestURL() {
@@ -279,34 +165,6 @@ class MediaDialogViewBrowserTest : public InProcessBrowserTest {
         GetButtonForAction(MediaSessionAction::kExitPictureInPicture));
   }
 
-  void ClickEnableLiveCaptionOnDialog() {
-    base::RunLoop().RunUntilIdle();
-    base::RunLoop run_loop;
-    PrefChangeRegistrar change_observer;
-    change_observer.Init(browser()->GetProfile()->GetPrefs());
-    change_observer.Add(prefs::kLiveCaptionEnabled, run_loop.QuitClosure());
-
-    ASSERT_TRUE(MediaDialogView::IsShowing());
-    views::Button* live_caption_button = static_cast<views::Button*>(
-        MediaDialogView::GetDialogViewForTesting()->live_caption_button_);
-    ui_test_utils::ClickOnView(live_caption_button);
-    run_loop.Run();
-  }
-
-  void ClickEnableLiveTranslateOnDialog() {
-    base::RunLoop().RunUntilIdle();
-    base::RunLoop run_loop;
-    PrefChangeRegistrar change_observer;
-    change_observer.Init(browser()->GetProfile()->GetPrefs());
-    change_observer.Add(prefs::kLiveTranslateEnabled, run_loop.QuitClosure());
-
-    ASSERT_TRUE(MediaDialogView::IsShowing());
-    views::Button* live_translate_button = static_cast<views::Button*>(
-        MediaDialogView::GetDialogViewForTesting()->live_translate_button_);
-    ui_test_utils::ClickOnView(live_translate_button);
-    run_loop.Run();
-  }
-
   void ClickMediaViewByTitle(const std::u16string& title) {
     ASSERT_TRUE(MediaDialogView::IsShowing());
     global_media_controls::MediaItemUIUpdatedView* view = GetViewByTitle(title);
@@ -362,47 +220,7 @@ class MediaDialogViewBrowserTest : public InProcessBrowserTest {
     return false;
   }
 
-  views::Label* GetLiveCaptionTitleLabel() {
-    return MediaDialogView::GetDialogViewForTesting()->live_caption_title_;
-  }
-
-  views::Label* GetLiveTranslateTitleLabel() {
-    return MediaDialogView::GetDialogViewForTesting()->live_translate_title_;
-  }
-
-  views::View* GetLiveTranslateDropdown() {
-    return MediaDialogView::GetDialogViewForTesting()
-        ->target_language_container_;
-  }
-
-  void OnSodaProgress(int progress) {
-    speech::SodaInstaller::GetInstance()->NotifySodaProgressForTesting(
-        progress);
-  }
-
-  void OnSodaInstalled() {
-    speech::SodaInstaller::GetInstance()->NotifySodaInstalledForTesting();
-  }
-
-  void OnSodaInstallError(speech::LanguageCode language_code,
-                          speech::SodaInstaller::ErrorCode error_code) {
-    speech::SodaInstaller::GetInstance()->NotifySodaErrorForTesting(
-        language_code, error_code);
-  }
-
-  void OnSodaLanguagePackInstalled() {
-    speech::SodaInstaller::GetInstance()->NotifySodaInstalledForTesting(
-        speech::LanguageCode::kEnUs);
-  }
-
-  TestMediaRouter* GetMediaRouter() {
-    return static_cast<TestMediaRouter*>(
-        media_router::MediaRouterFactory::GetApiForBrowserContext(
-            browser()->GetProfile()));
-  }
-
  protected:
-  std::unique_ptr<TestWebContentsPresentationManager> presentation_manager_;
   MediaDialogUiForTest ui_{base::BindLambdaForTesting(
       [this]() -> BrowserWindowInterface* { return browser(); })};
 
@@ -418,9 +236,6 @@ class MediaDialogViewBrowserTest : public InProcessBrowserTest {
     }
     return nullptr;
   }
-
-  base::test::ScopedFeatureList feature_list_;
-  base::CallbackListSubscription subscription_;
 };
 
 #if BUILDFLAG(IS_MAC)
@@ -630,27 +445,6 @@ IN_PROC_BROWSER_TEST_F(MediaDialogViewBrowserTest,
   EXPECT_EQ(first_web_contents, GetActiveWebContents());
 }
 
-IN_PROC_BROWSER_TEST_F(MediaDialogViewBrowserTest, ShowsCastSession) {
-  OpenTestURL();
-  StartPlayback();
-  WaitForStart();
-
-  const std::string route_description = "Casting: Big Buck Bunny";
-  media_router::MediaRoute route("id", media_router::MediaSource("cast:123456"),
-                                 "sink_id", route_description, true);
-  route.set_media_sink_name("My Sink");
-  route.set_controller_type(media_router::RouteControllerType::kGeneric);
-  GetMediaRouter()->NotifyMediaRoutesChanged({route});
-  base::RunLoop().RunUntilIdle();
-  presentation_manager_->NotifyPresentationsChanged(true);
-
-  EXPECT_TRUE(ui_.WaitForToolbarIconShown());
-  ui_.ClickToolbarIcon();
-  EXPECT_TRUE(ui_.WaitForDialogOpened());
-  ui_.WaitForDialogToContainText(base::UTF8ToUTF16(route_description));
-  ui_.WaitForItemCount(1);
-}
-
 #if BUILDFLAG(IS_MAC)
 // https://crbug.com/40187901
 #define MAYBE_PictureInPicture DISABLED_PictureInPicture
@@ -731,319 +525,12 @@ IN_PROC_BROWSER_TEST_F(MediaDialogViewBrowserTest,
   EXPECT_TRUE(IsPlayingSessionDisplayedFirst());
 }
 
-// TODO(crbug.com/40898509): Live captioning not supported on Arm64 Windows or
-// Linux.
-#if (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)) && defined(ARCH_CPU_ARM64) || \
-    BUILDFLAG(IS_MAC)
-#define MAYBE_LiveCaption DISABLED_LiveCaption
-#else
-#define MAYBE_LiveCaption LiveCaption
-#endif
-IN_PROC_BROWSER_TEST_F(MediaDialogViewBrowserTest, MAYBE_LiveCaption) {
-  // Open a tab and play media.
-  OpenTestURL();
-  StartPlayback();
-  WaitForStart();
-  speech::SodaInstaller::GetInstance()->NeverDownloadSodaForTesting();
-
-  // Open the media dialog.
-  EXPECT_TRUE(ui_.WaitForToolbarIconShown());
-  ui_.ClickToolbarIcon();
-  EXPECT_TRUE(ui_.WaitForDialogOpened());
-  EXPECT_TRUE(ui_.IsDialogVisible());
-
-  // The Live Caption title should appear.
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // Click the Live Caption toggle to toggle it on.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption - English",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // Click the Live Caption toggle again to toggle it off.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_FALSE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // Close dialog and enable live caption preference. Reopen dialog.
-  ui_.ClickToolbarIcon();
-  EXPECT_FALSE(ui_.IsDialogVisible());
-  browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kLiveCaptionEnabled,
-                                                  true);
-  ui_.ClickToolbarIcon();
-  EXPECT_TRUE(ui_.WaitForDialogOpened());
-  EXPECT_TRUE(ui_.IsDialogVisible());
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption - English",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // Click the Live Caption toggle to toggle it off.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_FALSE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  OnSodaInstallError(speech::LanguageCode::kNone,
-                     speech::SodaInstaller::ErrorCode::kNeedsReboot);
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ(
-      l10n_util::GetStringUTF16(
-          IDS_GLOBAL_MEDIA_CONTROLS_LIVE_CAPTION_DOWNLOAD_ERROR_REBOOT_REQUIRED),
-      GetLiveCaptionTitleLabel()->GetText());
-
-  OnSodaInstallError(speech::LanguageCode::kNone,
-                     speech::SodaInstaller::ErrorCode::kUnspecifiedError);
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ(l10n_util::GetStringUTF16(
-                IDS_GLOBAL_MEDIA_CONTROLS_LIVE_CAPTION_DOWNLOAD_ERROR),
-            GetLiveCaptionTitleLabel()->GetText());
-}
-
-#if (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)) && defined(ARCH_CPU_ARM64) || \
-    BUILDFLAG(IS_MAC)
-// https://crbug.com/40187385
-// Flaky on all Mac bots: https://crbug.com/40807988
-// TODO(crbug.com/40898509): Renable on WinArm64 or Linux Arm64 when live
-// captioning is enabled.
-#define MAYBE_LiveCaptionProgressUpdate DISABLED_LiveCaptionProgressUpdate
-#else
-#define MAYBE_LiveCaptionProgressUpdate LiveCaptionProgressUpdate
-#endif
-IN_PROC_BROWSER_TEST_F(MediaDialogViewBrowserTest,
-                       MAYBE_LiveCaptionProgressUpdate) {
-  speech::SodaInstaller::GetInstance()->NeverDownloadSodaForTesting();
-  // Open a tab and play media.
-  OpenTestURL();
-  StartPlayback();
-  WaitForStart();
-
-  // Open the media dialog.
-  EXPECT_TRUE(ui_.WaitForToolbarIconShown());
-  ui_.ClickToolbarIcon();
-  EXPECT_TRUE(ui_.WaitForDialogOpened());
-  EXPECT_TRUE(ui_.IsDialogVisible());
-
-  EXPECT_EQ("Live Caption",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  ClickEnableLiveCaptionOnDialog();
-  OnSodaProgress(0);
-  EXPECT_EQ("Downloading… 0%",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  OnSodaProgress(12);
-  EXPECT_EQ("Downloading… 12%",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // Click the Live Caption toggle again to toggle it off.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_FALSE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Downloading… 12%",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // Download progress should continue to update when the Live Caption toggle is
-  // off.
-  OnSodaProgress(42);
-  EXPECT_EQ("Downloading… 42%",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // Click the Live Caption toggle again to toggle it on.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Downloading… 42%",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  OnSodaProgress(100);
-  EXPECT_EQ("Downloading… 100%",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  OnSodaLanguagePackInstalled();
-  EXPECT_EQ("Downloading… 100%",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  OnSodaInstalled();
-  EXPECT_EQ("Live Caption - English",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-}
-
-// TODO(crbug.com/40775869, crbug.com/40187385): Flaky.
-// TODO(crbug.com/40898509): Renable on WinArm64 or Linux Arm64 when live
-// captioning is enabled.
-#if (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)) && defined(ARCH_CPU_ARM64) || \
-    BUILDFLAG(IS_MAC)
-#define MAYBE_LiveCaptionShowLanguage DISABLED_LiveCaptionShowLanguage
-#else
-#define MAYBE_LiveCaptionShowLanguage LiveCaptionShowLanguage
-#endif
-IN_PROC_BROWSER_TEST_F(MediaDialogViewBrowserTest,
-                       MAYBE_LiveCaptionShowLanguage) {
-  // Open a tab and play media.
-  OpenTestURL();
-  StartPlayback();
-  WaitForStart();
-  speech::SodaInstaller::GetInstance()->NeverDownloadSodaForTesting();
-
-  // Open the media dialog.
-  EXPECT_TRUE(ui_.WaitForToolbarIconShown());
-  ui_.ClickToolbarIcon();
-  EXPECT_TRUE(ui_.WaitForDialogOpened());
-  EXPECT_TRUE(ui_.IsDialogVisible());
-
-  // Live Caption is disabled, so the title should not show the language.
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // When Live Caption is enabled, the title should show the language.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption - English",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // Close dialog and change live caption language. Reopen dialog.
-  ui_.ClickToolbarIcon();
-  EXPECT_FALSE(ui_.IsDialogVisible());
-  browser()->GetProfile()->GetPrefs()->SetString(
-      prefs::kLiveCaptionLanguageCode, "de-DE");
-  ui_.ClickToolbarIcon();
-  EXPECT_TRUE(ui_.WaitForDialogOpened());
-  EXPECT_TRUE(ui_.IsDialogVisible());
-
-  // Live Caption is enabled so the title should show the new language.
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption - German",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-
-  // When Live Caption is disabled, the title should not show the language.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_TRUE(GetLiveCaptionTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Caption",
-            base::UTF16ToUTF8(GetLiveCaptionTitleLabel()->GetText()));
-}
-
-#if BUILDFLAG(IS_MAC)
-// https://crbug.com/385697200
-#define MAYBE_LiveTranslate DISABLED_LiveTranslate
-#else
-#define MAYBE_LiveTranslate LiveTranslate
-#endif
-IN_PROC_BROWSER_TEST_F(MediaDialogViewBrowserTest, MAYBE_LiveTranslate) {
-  // Live captioning is not currently supported on Win Arm64.
-  if (!captions::IsLiveCaptionFeatureSupported()) {
-    GTEST_SKIP() << "Live caption feature not supported";
-  }
-  // Open a tab and play media.
-  OpenTestURL();
-  StartPlayback();
-  WaitForStart();
-  speech::SodaInstaller::GetInstance()->NeverDownloadSodaForTesting();
-
-  // Open the media dialog.
-  EXPECT_TRUE(ui_.WaitForToolbarIconShown());
-  ui_.ClickToolbarIcon();
-  EXPECT_TRUE(ui_.WaitForDialogOpened());
-  EXPECT_TRUE(ui_.IsDialogVisible());
-
-  // Click the Live Caption toggle to toggle it on.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-
-  // The Live Translate title should appear.
-  EXPECT_TRUE(GetLiveTranslateTitleLabel()->GetVisible());
-  EXPECT_EQ("Live Translate",
-            base::UTF16ToUTF8(GetLiveTranslateTitleLabel()->GetText()));
-
-  // Click the Live Translate toggle to toggle it on.
-  ClickEnableLiveTranslateOnDialog();
-  EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveTranslateEnabled));
-
-  // Click the Live Caption toggle to toggle it off, which does not toggle off
-  // Translate.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_FALSE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveTranslateEnabled));
-}
-
-#if BUILDFLAG(IS_MAC)
-// TODO(crbug.com/394510267): Flaky on mac
-#define MAYBE_TargetLanguageDropdown DISABLED_TargetLanguageDropdown
-#else
-#define MAYBE_TargetLanguageDropdown TargetLanguageDropdown
-#endif
-IN_PROC_BROWSER_TEST_F(MediaDialogViewBrowserTest,
-                       MAYBE_TargetLanguageDropdown) {
-  // Live Caption is currently not supported on Win Arm64.
-  if (!captions::IsLiveCaptionFeatureSupported()) {
-    GTEST_SKIP() << "Live caption feature not supported";
-  }
-  // Open a tab and play media.
-  OpenTestURL();
-  StartPlayback();
-  WaitForStart();
-  speech::SodaInstaller::GetInstance()->NeverDownloadSodaForTesting();
-
-  // Open the media dialog.
-  EXPECT_TRUE(ui_.WaitForToolbarIconShown());
-  ui_.ClickToolbarIcon();
-  EXPECT_TRUE(ui_.WaitForDialogOpened());
-  EXPECT_TRUE(ui_.IsDialogVisible());
-  EXPECT_FALSE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_FALSE(GetLiveTranslateDropdown()->GetVisible());
-
-  // Click the Live Caption toggle to toggle it on. The dropdown should be
-  // hidden.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_FALSE(GetLiveTranslateDropdown()->GetVisible());
-
-  // Click the Live Translate toggle to toggle it on. The dropdown should be
-  // visible.
-  ClickEnableLiveTranslateOnDialog();
-  EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveTranslateEnabled));
-  EXPECT_TRUE(GetLiveTranslateDropdown()->GetVisible());
-
-  // Click the Live Caption toggle to toggle it off. Live Translate should still
-  // be enabled but the dropdown should be hidden.
-  ClickEnableLiveCaptionOnDialog();
-  EXPECT_FALSE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveCaptionEnabled));
-  EXPECT_TRUE(browser()->GetProfile()->GetPrefs()->GetBoolean(
-      prefs::kLiveTranslateEnabled));
-  EXPECT_FALSE(GetLiveTranslateDropdown()->GetVisible());
-}
-
 class MediaDialogViewWithBackForwardCacheBrowserTest
     : public MediaDialogViewBrowserTest {
  protected:
   MediaDialogViewWithBackForwardCacheBrowserTest() {
     feature_list_.InitWithFeaturesAndParameters(
-        content::GetBasicBackForwardCacheFeatureForTesting({
-#if BUILDFLAG(IS_ANDROID)
-            {features::kBackForwardCache,
-             { {"process_binding_strength", "NORMAL"} }},
-#endif
-        }),
+        content::GetBasicBackForwardCacheFeatureForTesting({}),
         content::GetDefaultDisabledBackForwardCacheFeaturesForTesting());
   }
 

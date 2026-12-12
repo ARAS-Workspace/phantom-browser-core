@@ -485,9 +485,8 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest, ActiveContentsViewHasFocus) {
 
 // Split view active tab change while browser window doesn't have focus. This
 // is used to simulate tab switching scenarios using Tab Search
-// TODO(https://crbug.com/422941990): Flaky (times out) on Linux and Windows
-// debug bots.
-#if !defined(NDEBUG) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))
+// TODO(https://crbug.com/422941990): Flaky (times out) on Linux debug bots.
+#if !defined(NDEBUG) && BUILDFLAG(IS_LINUX)
 #define MAYBE_TabChangeInSplitViewWithInactiveBrowserWindow \
   DISABLED_TabChangeInSplitViewWithInactiveBrowserWindow
 #else
@@ -518,10 +517,8 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest,
 // Switch to the not last used tab inside a split view from a not split tab
 // while the browser is inactive. This is used to simulate tab switching
 // scenarios using Tab Search
-// TODO(https://crbug.com/422941990): Flaky (times out) on Linux and Windows
-// debug bots.
-#if (!defined(NDEBUG) && (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX))) || \
-    defined(THREAD_SANITIZER)
+// TODO(https://crbug.com/422941990): Flaky (times out) on Linux debug bots.
+#if (!defined(NDEBUG) && BUILDFLAG(IS_LINUX)) || defined(THREAD_SANITIZER)
 #define MAYBE_SwitchToSplitViewWithInactiveBrowserWindow \
   DISABLED_SwitchToSplitViewWithInactiveBrowserWindow
 #else
@@ -850,7 +847,6 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest,
       WaitForHide(kContentsSeparatorTopCornerElementId));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest, RoundedCornersForSplitView) {
   RunTestSequence(
       CreateTabsAndEnterSplitView(), WaitForActiveTabChange(0),
@@ -875,7 +871,6 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest, RoundedCornersForSplitView) {
                       .IsEmpty();
                 }));
 }
-#endif
 
 IN_PROC_BROWSER_TEST_P(MultiContentsViewUiTest, BackgroundVisibility) {
   RunTestSequence(
@@ -1124,7 +1119,7 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewOutlineHighlightUiTest,
 
 // TODO(crbug.com/414590951): There's limited support for testing drag and drop
 // on various platforms. These should be re-enabled as support is added.
-#if !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_LINUX)
 
 gfx::Point PointForDropTargetFromView(views::View* view) {
   return view->GetBoundsInScreen().right_center() - gfx::Vector2d(10, 0);
@@ -1357,4 +1352,4 @@ IN_PROC_BROWSER_TEST_P(MultiContentsViewBookmarkDragEntrypointsUiTest,
       DragMouseToWithoutWait(kMultiContentsViewElementId, PointForDropTarget()),
       WaitForDropTargetVisible());
 }
-#endif  // !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_CHROMEOS)
+#endif  // !BUILDFLAG(IS_LINUX)

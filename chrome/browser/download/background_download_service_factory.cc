@@ -19,7 +19,6 @@
 #include "chrome/browser/download/deferred_client_wrapper.h"
 #include "chrome/browser/download/download_manager_utils.h"
 #include "chrome/browser/download/simple_download_manager_coordinator_factory.h"
-#include "chrome/browser/optimization_guide/prediction/prediction_model_download_client.h"
 #include "chrome/browser/profiles/incognito_helpers.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"
@@ -37,7 +36,6 @@
 #include "components/download/public/common/simple_download_manager_coordinator.h"
 #include "components/keyed_service/core/simple_dependency_manager.h"
 #include "components/leveldb_proto/public/proto_database_provider.h"
-#include "components/optimization_guide/core/optimization_guide_features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -45,21 +43,11 @@
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/storage_partition.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/download/android/service/download_task_scheduler.h"
-#endif
-
 namespace {
 
 std::unique_ptr<download::Client> CreateBackgroundFetchDownloadClient(
     Profile* profile) {
   return std::make_unique<background_fetch::DownloadClient>(profile);
-}
-
-std::unique_ptr<download::Client>
-CreateOptimizationGuidePredictionModelDownloadClient(Profile* profile) {
-  return std::make_unique<optimization_guide::PredictionModelDownloadClient>(
-      profile);
 }
 
 // Called on profile created to retrieve the BlobStorageContextGetter.
@@ -159,15 +147,6 @@ BackgroundDownloadServiceFactory::BuildServiceInstanceFor(
       std::make_unique<download::DeferredClientWrapper>(
           base::BindOnce(&CreateBackgroundFetchDownloadClient), key)));
 
-  if (!key->IsOffTheRecord()) {
-    clients->insert(std::make_pair(
-        download::DownloadClient::OPTIMIZATION_GUIDE_PREDICTION_MODELS,
-        std::make_unique<download::DeferredClientWrapper>(
-            base::BindOnce(
-                &CreateOptimizationGuidePredictionModelDownloadClient),
-            key)));
-  }
-
   // Build in memory download service for incognito profile.
   if (key->IsOffTheRecord()) {
     auto blob_context_getter_factory =
@@ -191,17 +170,12 @@ BackgroundDownloadServiceFactory::BuildServiceInstanceFor(
             {base::MayBlock(), base::TaskPriority::BEST_EFFORT});
 
     std::unique_ptr<download::TaskScheduler> task_scheduler;
-#if BUILDFLAG(IS_ANDROID)
-    task_scheduler =
-        std::make_unique<download::android::DownloadTaskScheduler>();
-#else
     task_scheduler =
         std::make_unique<download::BasicTaskScheduler>(base::BindRepeating(
             [](SimpleFactoryKey* key) {
               return BackgroundDownloadServiceFactory::GetForKey(key);
             },
             key));
-#endif
     // Some tests doesn't initialize DownloadManager when profile is created,
     // and cause the download service to fail. Call
     // InitializeSimpleDownloadManager() to initialize the DownloadManager

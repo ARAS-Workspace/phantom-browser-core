@@ -46,7 +46,6 @@
 #include "components/signin/public/identity_manager/accounts_in_cookie_jar_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/tribool.h"
-#include "components/supervised_user/core/common/features.h"
 #include "components/sync/base/data_type_histogram.h"
 #include "components/sync/base/features.h"
 #include "content/public/browser/navigation_entry.h"
@@ -60,7 +59,6 @@
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/search/search.h"
 #include "chrome/browser/search_engines/ui_thread_search_terms_data.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/dice_tab_helper.h"
@@ -71,14 +69,11 @@
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/signin/chrome_signout_confirmation_prompt.h"
-#include "chrome/browser/ui/signin/signin_qrcode_infobar.h"  // nogncheck
-#include "chrome/browser/ui/signin/signin_qrcode_infobar_delegate.h"  // nogncheck
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/infobars/content/content_infobar_manager.h"  // nogncheck
 #include "components/signin/public/base/account_consistency_method.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
@@ -136,73 +131,6 @@ class NewTabWebContentsObserver : public content::WebContentsObserver {
   base::OnceCallback<void(content::WebContents*)> callback_;
 };
 
-class SigninQRCodeInfoBarLoader
-    : public content::WebContentsObserver,
-      public content::WebContentsUserData<SigninQRCodeInfoBarLoader> {
- public:
-  ~SigninQRCodeInfoBarLoader() override = default;
-
-  // content::WebContentsObserver:
-  void ReadyToCommitNavigation(
-      content::NavigationHandle* navigation_handle) override {
-    if (!navigation_handle->IsInPrimaryMainFrame()) {
-      return;
-    }
-    ready_to_commit_ = true;
-    MaybeShowInfoBar();
-  }
-
-  void OnHybridTransportSupported(bool can_show) {
-    hybrid_supported_check_done_ = true;
-    can_show_infobar_ = can_show;
-    MaybeShowInfoBar();
-  }
-
- private:
-  explicit SigninQRCodeInfoBarLoader(content::WebContents* web_contents)
-      : content::WebContentsObserver(web_contents),
-        content::WebContentsUserData<SigninQRCodeInfoBarLoader>(*web_contents) {
-  }
-
-  void MaybeShowInfoBar() {
-    if (hybrid_supported_check_done_ && !can_show_infobar_) {
-      // We already know hybrid transport is not supported; no need to wait for
-      // navigation to commit.
-      web_contents()->RemoveUserData(UserDataKey());
-      return;
-    }
-    if (!ready_to_commit_ || !hybrid_supported_check_done_) {
-      // Wait for both events to complete.
-      return;
-    }
-    // Verify we are still on the sign-in page (e.g. the navigation wasn't
-    // redirected or cancelled).
-    DiceTabHelper* tab_helper = DiceTabHelper::FromWebContents(web_contents());
-    if (tab_helper && tab_helper->IsChromeSigninPage()) {
-      infobars::InfoBarManager* infobar_manager =
-          infobars::ContentInfoBarManager::FromWebContents(web_contents());
-      if (infobar_manager) {
-        auto delegate =
-            std::make_unique<SigninQRCodeInfoBarDelegate>(web_contents());
-        auto* model =
-            SigninQRCodeModel::GetOrCreateForWebContents(web_contents());
-        infobar_manager->AddInfoBar(
-            std::make_unique<SigninQRCodeInfoBar>(std::move(delegate), model));
-      }
-    }
-    web_contents()->RemoveUserData(UserDataKey());
-  }
-
-  bool ready_to_commit_ = false;
-  bool hybrid_supported_check_done_ = false;
-  bool can_show_infobar_ = false;
-
-  friend class content::WebContentsUserData<SigninQRCodeInfoBarLoader>;
-  WEB_CONTENTS_USER_DATA_KEY_DECL();
-};
-
-WEB_CONTENTS_USER_DATA_KEY_IMPL(SigninQRCodeInfoBarLoader);
-
 // Opens a new tab on |url| or reuses the current tab if it is the NTP.
 void ShowTabOverwritingNTP(BrowserWindowInterface* browser,
                            TabStripModel* tab_strip_model,
@@ -218,7 +146,7 @@ void ShowTabOverwritingNTP(BrowserWindowInterface* browser,
   if (contents) {
     const GURL& contents_url = contents->GetVisibleURL();
     if (contents_url == chrome::ChromeUINewTabURLAsGURL() ||
-        search::IsInstantNTP(contents) || contents_url == url::kAboutBlankURL) {
+        contents_url == url::kAboutBlankURL) {
       params.disposition = WindowOpenDisposition::CURRENT_TAB;
     }
   }
@@ -372,9 +300,6 @@ ChromeSignoutConfirmationPromptVariant GetSignoutConfirmationPromptVariant(
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(SigninViewController,
                                       kSignoutConfirmationDialogViewElementId);
 
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(SigninViewController,
-                                      kHistorySyncOptinViewId);
-
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(SigninViewController, kSigninErrorViewId);
 
 SigninViewController::SigninViewController(BrowserWindowInterface* browser,
@@ -408,7 +333,7 @@ bool SigninViewController::IsNTPTab(content::WebContents* contents) {
   }
   const GURL& contents_url = contents->GetVisibleURL();
   return contents_url == chrome::ChromeUINewTabURLAsGURL() ||
-         search::IsInstantNTP(contents) || contents_url == url::kAboutBlankURL;
+         contents_url == url::kAboutBlankURL;
 }
 
 void SigninViewController::ShowSignin(signin_metrics::AccessPoint access_point,
@@ -535,7 +460,7 @@ void SigninViewController::ShowModalProfileCustomizationDialog(
   dialog_ = std::make_unique<SigninModalDialogImpl>(
       SigninViewControllerDelegate::CreateProfileCustomizationDelegate(
           &browser_.get(), is_local_profile_creation,
-          /*show_profile_switch_iph=*/true, /*show_supervised_user_iph=*/true),
+          /*show_profile_switch_iph=*/true),
       GetOnModalDialogClosedCallback());
 }
 
@@ -586,24 +511,10 @@ void SigninViewController::ShowModalSyncConfirmationDialog(
       GetOnModalDialogClosedCallback());
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-void SigninViewController::ShowModalHistorySyncOptInDialog(
-    bool should_close_modal_dialog,
-    HistorySyncOptinHelper::FlowCompletedCallback callback) {
-  CHECK(syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
-  CloseModalSignin();
-  dialog_ = std::make_unique<SigninModalDialogImpl>(
-      SigninViewControllerDelegate::CreateSyncHistoryOptInDelegate(
-          &browser_.get(), should_close_modal_dialog,
-          HistorySyncOptinLaunchContext::kModal, std::move(callback)),
-      GetOnModalDialogClosedCallback());
-}
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
 void SigninViewController::ShowModalManagedUserNoticeDialog(
     std::unique_ptr<signin::EnterpriseProfileCreationDialogParams>
         create_param) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   CloseModalSignin();
   dialog_ = std::make_unique<SigninModalDialogImpl>(
       SigninViewControllerDelegate::CreateManagedUserNoticeDelegate(
@@ -745,24 +656,8 @@ void SigninViewController::ShowDiceSigninTab(
       signin_url, access_point, signin_reason, promo_action, redirect_url,
       /*record_signin_started_metrics=*/true,
       DiceTabHelper::GetEnableSyncCallbackForBrowser(),
-      DiceTabHelper::GetHistorySyncOptinCallbackForBrowser(),
       DiceTabHelper::OnSigninHeaderReceived(),
       DiceTabHelper::GetShowSigninErrorCallbackForBrowser());
-
-  if (switches::IsMagiChromePasskeyBannerEnabled()) {
-    SigninQRCodeInfoBarLoader::CreateForWebContents(active_contents);
-    signin::IsHybridTransportSupportedForQrCodeSignin(base::BindOnce(
-        [](base::WeakPtr<content::WebContents> web_contents, bool can_start) {
-          if (!web_contents) {
-            return;
-          }
-          if (auto* loader = SigninQRCodeInfoBarLoader::FromWebContents(
-                  web_contents.get())) {
-            loader->OnHybridTransportSupported(can_start);
-          }
-        },
-        active_contents->GetWeakPtr()));
-  }
 }
 
 void SigninViewController::ShowDiceEnableSyncTab(
@@ -886,13 +781,6 @@ void SigninViewController::SignoutOrReauthWithPromptWithUnsyncedDataTypes(
           unsynced_data_count, is_bookmarks_limit_exceeded, needs_reauth);
   auto extended_account_info =
       identity_manager->FindExtendedAccountInfoByAccountId(primary_account_id);
-  if (base::FeatureList::IsEnabled(
-          supervised_user::kEnableSupervisedUserVersionSignOutDialog) &&
-      extended_account_info.GetAccountCapabilities()
-              .is_subject_to_parental_controls() == signin::Tribool::kTrue) {
-    prompt_variant =
-        ChromeSignoutConfirmationPromptVariant::kProfileWithParentalControls;
-  }
 
   switch (prompt_variant) {
     case ChromeSignoutConfirmationPromptVariant::kNoUnsyncedData:

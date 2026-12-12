@@ -116,18 +116,8 @@ Study::Platform ClientFilterableState::GetCurrentPlatform() {
     DVLOG(1) << "Invalid platform provided: " << forced_platform;
   }
 
-#if BUILDFLAG(IS_WIN)
-  return Study::PLATFORM_WINDOWS;
-#elif BUILDFLAG(IS_IOS)
-  return Study::PLATFORM_IOS;
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   return Study::PLATFORM_MAC;
-#elif BUILDFLAG(IS_CHROMEOS)
-  return Study::PLATFORM_CHROMEOS;
-#elif BUILDFLAG(IS_ANDROID)
-  return Study::PLATFORM_ANDROID;
-#elif BUILDFLAG(IS_FUCHSIA)
-  return Study::PLATFORM_FUCHSIA;
 #elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_BSD) || BUILDFLAG(IS_SOLARIS)
   // Default BSD and SOLARIS to Linux to not break those builds, although these
   // platforms are not officially supported by Chrome.
@@ -141,36 +131,22 @@ Study::Platform ClientFilterableState::GetCurrentPlatform() {
 base::Version ClientFilterableState::GetOSVersion() {
   base::Version ret;
 
-#if BUILDFLAG(IS_WIN)
-  std::string win_version = base::SysInfo::OperatingSystemVersion();
-  ret = base::Version(win_version);
-  DCHECK(ret.IsValid()) << win_version;
-#else
   // Every other OS is supported by OperatingSystemVersionNumbers
   int major, minor, build;
   base::SysInfo::OperatingSystemVersionNumbers(&major, &minor, &build);
   ret = base::Version(base::StringPrintf("%d.%d.%d", major, minor, build));
   DCHECK(ret.IsValid());
-#endif
 
   return ret;
 }
 
 std::string ClientFilterableState::GetHardwareClass() {
   // TODO(crbug.com/40708998): Expand to other platforms.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-  return base::SysInfo::HardwareModelName();
-#else
   return "";
-#endif
 }
 
 std::string ClientFilterableState::GetHardwareManufacturer() {
-#if BUILDFLAG(IS_ANDROID)
-  return base::SysInfo::HardwareManufacturer();
-#else
   return "";
-#endif
 }
 
 }  // namespace variations

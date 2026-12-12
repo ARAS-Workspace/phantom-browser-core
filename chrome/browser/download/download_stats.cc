@@ -8,42 +8,13 @@
 #include "base/metrics/user_metrics.h"
 #include "base/notreached.h"
 #include "build/build_config.h"
-#include "chrome/browser/download/download_ui_model.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/download/public/common/download_stats.h"
 #include "components/profile_metrics/browser_profile_type.h"
-#include "components/safe_browsing/buildflags.h"
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "components/safe_browsing/content/browser/download/download_stats.h"
-#endif
 
 void RecordDownloadSource(ChromeDownloadSource source) {
   base::UmaHistogramEnumeration("Download.SourcesChrome", source,
                                 CHROME_DOWNLOAD_SOURCE_LAST_ENTRY);
-}
-
-void MaybeRecordDangerousDownloadWarningShown(DownloadUIModel& model) {
-  if (model.GetState() == download::DownloadItem::DownloadState::CANCELLED) {
-    return;
-  }
-  if (model.WasUIWarningShown()) {
-    return;
-  }
-  base::UmaHistogramEnumeration("Download.ShowedDownloadWarning",
-                                model.GetDangerType(),
-                                download::DOWNLOAD_DANGER_TYPE_MAX);
-#if !BUILDFLAG(IS_ANDROID)
-  base::UmaHistogramEnumeration("SBClientDownload.TailoredWarningType",
-                                model.GetTailoredWarningType());
-#endif  // BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  safe_browsing::RecordDangerousDownloadWarningShown(
-      model.GetDangerType(), model.GetTargetFilePath(),
-      model.GetURL().SchemeIs(url::kHttpsScheme), model.HasUserGesture());
-#endif
-
-  model.SetWasUIWarningShown(true);
 }
 
 void RecordDownloadOpen(ChromeDownloadOpenMethod open_method,
@@ -95,14 +66,6 @@ void RecordDownloadStartPerProfileType(Profile* profile) {
       "Download.Start.PerProfileType",
       profile_metrics::GetBrowserProfileType(profile));
 }
-
-#if BUILDFLAG(IS_ANDROID)
-// Records whether the download dialog is shown to the user.
-void RecordDownloadPromptStatus(DownloadPromptStatus status) {
-  base::UmaHistogramEnumeration("MobileDownload.DownloadPromptStatus", status,
-                                DownloadPromptStatus::MAX_VALUE);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 DownloadUiContextMenuAction DownloadCommandToContextMenuAction(
     DownloadCommands::Command download_command,

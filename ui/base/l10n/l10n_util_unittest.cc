@@ -63,7 +63,7 @@ class StringWrapper {
   std::u16string string_;
 };
 
-#if !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID)
+#if !BUILDFLAG(IS_APPLE)
 // On Mac, we are disabling this test because GetApplicationLocale() as an
 // API isn't something that we'll easily be able to unit test in this manner.
 // The meaning of that API, on the Mac, is "the locale used by Cocoa's main
@@ -72,14 +72,10 @@ class StringWrapper {
 
 // On Android, we are disabling this test since GetApplicationLocale() just
 // returns the system's locale, which, similarly, is not easily unit tested.
-#if BUILDFLAG(IS_POSIX) && defined(USE_GLIB) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_POSIX) && defined(USE_GLIB)
 const bool kPlatformHasDefaultLocale = true;
 const bool kUseLocaleFromEnvironment = true;
 const bool kSupportsLocalePreference = false;
-#elif BUILDFLAG(IS_WIN)
-const bool kPlatformHasDefaultLocale = true;
-const bool kUseLocaleFromEnvironment = false;
-const bool kSupportsLocalePreference = true;
 #else
 const bool kPlatformHasDefaultLocale = false;
 const bool kUseLocaleFromEnvironment = false;
@@ -485,18 +481,6 @@ TEST_F(L10nUtilTest, GetAppLocale_NoSupportsLocalePreference_Nb) {
   }
 }
 
-#if BUILDFLAG(IS_WIN)
-TEST_F(L10nUtilTest, GetAppLocaleWin) {
-  SetUpLocales(kDefaultLocalesOnDisk);
-  base::i18n::SetICUDefaultLocale("am");
-  EXPECT_EQ("am", l10n_util::GetApplicationLocale(""));
-  EXPECT_STREQ("am", icu::Locale::getDefault().getLanguage());
-  base::i18n::SetICUDefaultLocale("en-GB");
-  EXPECT_EQ("am", l10n_util::GetApplicationLocale("am"));
-  EXPECT_STREQ("am", icu::Locale::getDefault().getLanguage());
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 #else
 using L10nUtilTest = PlatformTest;
 #endif  // !BUILDFLAG(IS_APPLE)
@@ -635,16 +619,7 @@ TEST_F(L10nUtilTest, GetDisplayNameForLocale) {
               lower_with_null[2] == 0 && lower_with_null[3] == 'b');
 }
 
-// TODO:(crbug.com/1456465) Re-enable test for iOS
-// In iOS17, NSLocale's internal implementation was modified resulting in
-// redefined behavior for existing functions. As a result,
-// `l10n_util::GetDisplayNameForCountry` no longer produces the same output in
-// iOS17 as previous versions.
-#if BUILDFLAG(IS_IOS)
-#define MAYBE_GetDisplayNameForCountry DISABLED_GetDisplayNameForCountry
-#else
 #define MAYBE_GetDisplayNameForCountry GetDisplayNameForCountry
-#endif
 TEST_F(L10nUtilTest, MAYBE_GetDisplayNameForCountry) {
   std::u16string result = l10n_util::GetDisplayNameForCountry("BR", "en");
   EXPECT_EQ(u"Brazil", result);
@@ -683,9 +658,7 @@ TEST_F(L10nUtilTest, GetUserFacingUILocaleList) {
   // Chinese and Chinese (Hong Kong), as we do not have specific strings for
   // them (except on Android).
   EXPECT_FALSE(locales.contains("zh"));
-#if !BUILDFLAG(IS_ANDROID)
   EXPECT_FALSE(locales.contains("zh-HK"));
-#endif
   // Norwegian (no), as it does not specify a written form.
   EXPECT_FALSE(locales.contains("no"));
   // English (Germany). A valid locale and in ICU's list of locales, but not in
@@ -761,7 +734,7 @@ TEST_F(L10nUtilTest, FormatStringComputeCorrectOffsetInRTL) {
   // On Linux, an extra base::i18n::kRightToLeftMark character is appended for
   // the text rendering engine to render the string correctly. This should be
   // considered when computing the offsets.
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_APPLE)
   EXPECT_EQ(offsets[0], 11u);
 #else
   EXPECT_EQ(offsets[0], 10u);

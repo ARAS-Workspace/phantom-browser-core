@@ -14,10 +14,6 @@
 #include "base/notreached.h"
 #include "build/build_config.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
-#endif
-
 namespace net::internal {
 
 template <size_t N>
@@ -79,13 +75,6 @@ struct NetworkTrafficAnnotationTag {
       internal::StringLiteralToHash group_id,
       const PartialNetworkTrafficAnnotationTag& partial_annotation,
       const char* proto);
-
-#if BUILDFLAG(IS_ANDROID)
-  // Allows C++ methods to receive a Java NetworkTrafficAnnotationTag via JNI,
-  // and convert it to the C++ version.
-  static NetworkTrafficAnnotationTag FromJavaAnnotation(
-      int32_t unique_id_hash_code);
-#endif
 
   friend struct MutableNetworkTrafficAnnotationTag;
 
@@ -370,18 +359,16 @@ struct MutablePartialNetworkTrafficAnnotationTag {
 }  // namespace net
 
 // Placeholder for unannotated usages.
-#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(IS_LINUX)
 #define TRAFFIC_ANNOTATION_WITHOUT_PROTO(ANNOTATION_ID) \
   net::DefineNetworkTrafficAnnotation(ANNOTATION_ID, "No proto yet.")
 #endif
 
-// These annotations are unavailable on desktop Linux + Windows. They are
-// available on other platforms, since we only audit network annotations on
-// Linux & Windows.
+// These annotations are unavailable on desktop Linux. They are available on
+// other platforms, since we only audit network annotations on Linux.
 //
-// On Linux and Windows, use MISSING_TRAFFIC_ANNOTATION or
-// TRAFFIC_ANNOTATION_FOR_TESTS.
-#if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_LINUX)
+// On Linux, use MISSING_TRAFFIC_ANNOTATION or TRAFFIC_ANNOTATION_FOR_TESTS.
+#if !BUILDFLAG(IS_LINUX)
 
 #define NO_TRAFFIC_ANNOTATION_YET \
   net::DefineNetworkTrafficAnnotation("undefined", "Nothing here yet.")

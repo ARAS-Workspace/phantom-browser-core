@@ -12,11 +12,6 @@ namespace prefs {
 inline constexpr char kProfileCreationInterceptionDeclined[] =
     "signin.ProfileCreationInterceptionDeclinedPref";
 
-// Integer pref to store the number of times the password bubble signin promo
-// has been shown per profile while the user is signed out.
-inline constexpr char kPasswordSignInPromoShownCountPerProfile[] =
-    "signin.PasswordSignInPromoShownCount";
-
 // Integer pref to store the number of times the address bubble signin promo
 // has been shown per profile while the user is signed out.
 inline constexpr char kAddressSignInPromoShownCountPerProfile[] =
@@ -55,33 +50,11 @@ inline constexpr char
     kAddressSignInPromoDismissCountPerProfileForLimitsExperiment[] =
         "signin.AddressSignInPromoDismissCountForLimitsExperiment";
 
-// Integer pref to store the number of times the password bubble signin promo
-// has been dismissed per profile while the user is signed out.
-inline constexpr char
-    kPasswordSignInPromoDismissCountPerProfileForLimitsExperiment[] =
-        "signin.PasswordSignInPromoDismissCountForLimitsExperiment";
-
 // Integer pref to store the number of times the bookmark bubble signin promo
 // has been dismissed per profile while the user is signed out.
 inline constexpr char
     kBookmarkSignInPromoDismissCountPerProfileForLimitsExperiment[] =
         "signin.BookmarkSignInPromoDismissCountForLimitsExperiment";
-
-// Integer pref to store the number of times the Search AI Mode bubble signin
-// promo has been shown per profile while the user is signed out.
-inline constexpr char kSearchAIModeSignInPromoShownCountPerProfile[] =
-    "signin.SearchAIModeSignInPromoShownCount";
-
-// Integer pref to store the number of times the Search AI Mode bubble signin
-// promo has been explicitly dismissed per profile while the user is signed out.
-inline constexpr char kSearchAIModeSignInPromoDismissCountPerProfile[] =
-    "signin.SearchAIModeSignInPromoDismissCount";
-
-// A timestamp of the last time the Search AI Mode bubble signin promo was
-// shown.
-inline constexpr char
-    kSearchAIModeSignInPromoLastImpressionTimestampPerProfile[] =
-        "signin.SearchAIModeSignInPromoLastImpressionTimestamp";
 
 }  // namespace prefs
 

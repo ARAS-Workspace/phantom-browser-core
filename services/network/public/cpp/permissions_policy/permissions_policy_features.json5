@@ -309,12 +309,10 @@
     {
       name: "DigitalCredentialsCreate",
       permissions_policy_name: "digital-credentials-create",
-      depends_on: ["WebIdentityDigitalCredentialsCreation"],
     },
     {
       name: "DigitalCredentialsGet",
       permissions_policy_name: "digital-credentials-get",
-      depends_on: ["WebIdentityDigitalCredentials"],
     },
     {
       name: "DirectSockets",
@@ -389,16 +387,6 @@
       permissions_policy_name: "keyboard-map",
     },
     {
-      name: "LanguageDetector",
-      permissions_policy_name: "language-detector",
-      depends_on: ["LanguageDetectionAPI"],
-    },
-    {
-      name: "LanguageModel",
-      permissions_policy_name: "language-model",
-      depends_on: ["AIPromptAPI"],
-    },
-    {
       name: "LocalFonts",
       permissions_policy_name: "local-fonts",
       depends_on: ["FontAccess"],
@@ -458,11 +446,6 @@
       visibility: "IsolatedContext",
     },
     {
-      name: "OnDeviceSpeechRecognition",
-      permissions_policy_name: "on-device-speech-recognition",
-      depends_on: ["OnDeviceWebSpeechAvailable"],
-    },
-    {
       name: "OTPCredentials",
       permissions_policy_name: "otp-credentials",
       depends_on: ["WebOTPAssertionFeaturePolicy"],
@@ -489,11 +472,6 @@
     {
       name: "PublicKeyCredentialsGet",
       permissions_policy_name: "publickey-credentials-get",
-    },
-    {
-      name: "Rewriter",
-      permissions_policy_name: "rewriter",
-      depends_on: ["AIRewriterAPI"],
     },
     {
       name: "ScreenWakeLock",
@@ -543,19 +521,9 @@
       visibility: "IsolatedContext",
     },
     {
-      name: "Summarizer",
-      permissions_policy_name: "summarizer",
-      depends_on: ["AISummarizationAPI"],
-    },
-    {
       name: "SyncXHR",
       feature_default: "EnableForAll",
       permissions_policy_name: "sync-xhr",
-    },
-    {
-      name: "Translator",
-      permissions_policy_name: "translator",
-      depends_on: ["TranslationAPI"],
     },
     {
       name: "TrustTokenRedemption",
@@ -600,11 +568,6 @@
       feature_default: "EnableForSelf",
     },
     {
-      name: "WebNN",
-      permissions_policy_name: "webnn",
-      depends_on: ["MachineLearningNeuralNetwork"],
-    },
-    {
       name: "WebPrinting",
       permissions_policy_name: "web-printing",
       depends_on: ["WebPrinting"],
@@ -623,11 +586,6 @@
     {
       name: "WindowManagement",
       permissions_policy_name: "window-management",
-    },
-    {
-      name: "Writer",
-      permissions_policy_name: "writer",
-      depends_on: ["AIWriterAPI"],
     },
   ],
   // LINT.ThenChange(//third_party/blink/public/devtools_protocol/domains/Page.pdl:PermissionsPolicyFeature)

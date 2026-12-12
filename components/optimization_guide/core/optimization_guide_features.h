@@ -157,11 +157,6 @@ COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
 extern const base::FeatureParam<base::TimeDelta>
     kGetAIPageContentGetImageBytesTimeoutParam;
 
-typedef base::EnumSet<proto::RequestContext,
-                      proto::RequestContext_MIN,
-                      proto::RequestContext_MAX>
-    RequestContextSet;
-
 typedef base::EnumSet<proto::OptimizationType,
                       proto::OptimizationType_MIN,
                       proto::OptimizationType_MAX>
@@ -186,7 +181,6 @@ size_t MaxResultsForSRPFetch();
 
 // The API key for the One Platform Optimization Guide Service.
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
-std::string GetOptimizationGuideServiceAPIKey();
 
 // The host for the One Platform Optimization Guide Service for Models and Host
 // Model Features.
@@ -221,10 +215,6 @@ size_t MaxHostKeyedHintCacheSize();
 // will just be stored in-memory and evicted if not recently used.
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
 bool ShouldPersistHintsToDisk();
-
-// Returns requests contexts for which personalized metadata should be enabled.
-COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
-RequestContextSet GetAllowedContextsForPersonalizedMetadata();
 
 // Returns optimization types for which proactive personalization should be
 // enabled.
@@ -430,7 +420,7 @@ std::optional<base::TimeDelta> GetMainFrameGetAIPageContentTimeout();
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
 std::optional<base::TimeDelta> GetAIPageContentGetImageBytesTimeout();
 
-// Overrides the Optimization Guide Service URL that the PredictionModelFetcher
+// Overrides the Optimization Guide Service URL for model metadata
 // will request remote models and host features from.
 inline constexpr char kOptimizationGuideServiceGetModelsURLSwitch[] =
     "optimization-guide-service-get-models-url";

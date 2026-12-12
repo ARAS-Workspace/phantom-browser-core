@@ -30,8 +30,6 @@
 #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_ui.h"
 #include "chrome/common/chrome_features.h"
 #include "components/collaboration/public/features.h"
-#include "components/contextual_tasks/public/features.h"
-#include "components/data_sharing/public/features.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test_utils.h"
 #include "ui/actions/actions.h"
@@ -45,85 +43,34 @@ WebUIPinnedToolbarActionsTestBase::WebUIPinnedToolbarActionsTestBase()
            features::kWebUIReloadButton,
            features::kSkipIPCChannelPausingForNonGuests,
            features::kWebUIInProcessResourceLoadingV2,
-           // `WebUIPinnedToolbarActionsBrowserTest.LensOverlayResultsIcon`
-           // depends on `kRoundedIcons`.
            features::kRoundedIcons,
            // Facilitate testing kActionSidePanelShowComments
-           collaboration::features::kCollaborationComments,
-           // Facilitate testing kActionsSidePanelShowContextualTasks
-           contextual_tasks::kContextualTasks,
-           contextual_tasks::kContextualTasksForceEntryPointEligibility,
-           // Facilitate testing kActionSendSharedTabGroupFeedback
-           data_sharing::features::kDataSharingFeature},
+           collaboration::features::kCollaborationComments},
           {}),
       kActionMappings{
           {kActionNewIncognitoWindow,
            toolbar_ui_api::mojom::PinnedToolbarAction::kNewIncognitoWindow},
-          {kActionShowPasswordsBubbleOrPage,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kShowPasswordsBubbleOrPage},
           {kActionShowPaymentsBubbleOrPage,
            toolbar_ui_api::mojom::PinnedToolbarAction::
                kShowPaymentsBubbleOrPage},
-          {kActionShowAddressesBubbleOrPage,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kShowAddressesBubbleOrPage},
           {kActionSidePanelShowBookmarks,
            toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowBookmarks},
-          {kActionSidePanelShowReadingList,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowReadingList},
-          {kActionSidePanelShowHistoryCluster,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowHistoryCluster},
-// ChromeOS doesn't support download button.
-#if !BUILDFLAG(IS_CHROMEOS)
           {kActionShowDownloads,
            toolbar_ui_api::mojom::PinnedToolbarAction::kShowDownloads},
-#endif  // !BUILDFLAG(IS_CHROMEOS)
           {kActionClearBrowsingData,
            toolbar_ui_api::mojom::PinnedToolbarAction::kClearBrowsingData},
           {kActionPrint, toolbar_ui_api::mojom::PinnedToolbarAction::kPrint},
-          {kActionSidePanelShowLensOverlayResults,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowLensOverlayResults},
-          {kActionShowTranslate,
-           toolbar_ui_api::mojom::PinnedToolbarAction::kShowTranslate},
           {kActionQrCodeGenerator,
            toolbar_ui_api::mojom::PinnedToolbarAction::kQrCodeGenerator},
-          {kActionRouteMedia,
-           toolbar_ui_api::mojom::PinnedToolbarAction::kRouteMedia},
-          {kActionSidePanelShowReadAnything,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowReadAnything},
           {kActionCopyUrl,
            toolbar_ui_api::mojom::PinnedToolbarAction::kCopyUrl},
-          {kActionSendTabToSelf,
-           toolbar_ui_api::mojom::PinnedToolbarAction::kSendTabToSelf},
           {kActionTaskManager,
            toolbar_ui_api::mojom::PinnedToolbarAction::kTaskManager},
           {kActionDevTools,
            toolbar_ui_api::mojom::PinnedToolbarAction::kDevTools},
-          {kActionSidePanelShowContextualTasks,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowContextualTasks},
-          {kActionSidePanelShowLens,
-           toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowLens},
-          {kActionSidePanelShowAboutThisSite,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowAboutThisSite},
           {kActionSidePanelShowCustomizeChrome,
            toolbar_ui_api::mojom::PinnedToolbarAction::
                kSidePanelShowCustomizeChrome},
-          {kActionSidePanelShowShoppingInsights,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowShoppingInsights},
-          {kActionSidePanelShowMerchantTrust,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSidePanelShowMerchantTrust},
-          {kActionSendSharedTabGroupFeedback,
-           toolbar_ui_api::mojom::PinnedToolbarAction::
-               kSendSharedTabGroupFeedback},
           {kActionSidePanelShowComments,
            toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowComments},
       } {
@@ -136,11 +83,11 @@ void WebUIPinnedToolbarActionsTestBase::SetUpOnMainThread() {
   WebUIToolbarWebViewTestBase::SetUpOnMainThread();
   // Make everything pinnable and visible by default to facilitate testing.
   for (const auto& mapping : kActionMappings) {
-    SetPinnableProperty(mapping.first, true);
     if (actions::ActionItem* action_item =
             actions::ActionManager::Get().FindAction(
                 mapping.first,
                 BrowserActions::From(browser())->root_action_item())) {
+      SetPinnableProperty(mapping.first, true);
       action_item->SetVisible(true);
     }
   }

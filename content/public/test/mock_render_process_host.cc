@@ -28,7 +28,6 @@
 #include "content/browser/renderer_host/spare_render_process_host_manager_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/common/renderer.mojom.h"
-#include "content/public/browser/android/child_process_importance.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/global_request_id.h"
 #include "content/public/browser/render_process_host_priority_client.h"
@@ -112,9 +111,6 @@ void MockRenderProcessHost::SimulateRenderProcessExit(
   ChildProcessTerminationInfo termination_info;
   termination_info.status = status;
   termination_info.exit_code = exit_code;
-#if BUILDFLAG(IS_ANDROID)
-  termination_info.renderer_has_visible_clients = VisibleClientCount() > 0;
-#endif
 
   within_process_died_observer_ = true;
   for (auto& observer : observers_)
@@ -364,9 +360,6 @@ void MockRenderProcessHost::Cleanup() {
       ChildProcessTerminationInfo termination_info;
       termination_info.status = base::TERMINATION_STATUS_NORMAL_TERMINATION;
       termination_info.exit_code = 0;
-#if BUILDFLAG(IS_ANDROID)
-      termination_info.renderer_has_visible_clients = VisibleClientCount() > 0;
-#endif
       for (auto& observer : observers_)
         observer.RenderProcessExited(this, termination_info);
     }
@@ -407,28 +400,6 @@ bool MockRenderProcessHost::HasPriorityOverride() {
 }
 
 void MockRenderProcessHost::ClearPriorityOverride() {}
-
-#if BUILDFLAG(IS_ANDROID)
-void MockRenderProcessHost::GraduateSpareToNormalRendererPriority() {}
-
-bool MockRenderProcessHost::
-    ShouldThrottleNavigationForSpareRendererGraduation() {
-  return false;
-}
-
-ChildProcessImportance MockRenderProcessHost::GetEffectiveImportance() {
-  NOTIMPLEMENTED();
-  return ChildProcessImportance::NORMAL;
-}
-
-base::android::ChildBindingState
-MockRenderProcessHost::GetEffectiveChildBindingState() {
-  NOTIMPLEMENTED();
-  return base::android::ChildBindingState::UNBOUND;
-}
-
-void MockRenderProcessHost::DumpProcessStack() {}
-#endif
 
 void MockRenderProcessHost::SetSuddenTerminationAllowed(bool allowed) {}
 
@@ -650,14 +621,6 @@ void MockRenderProcessHost::WriteIntoTrace(
   proto->set_id(GetID().value());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void MockRenderProcessHost::ReinitializeLogging(
-    uint32_t logging_dest,
-    base::ScopedFD log_file_descriptor) {
-  NOTIMPLEMENTED();
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 uint64_t MockRenderProcessHost::GetPrivateMemoryFootprint() {
   return 0;
 }
@@ -672,13 +635,6 @@ void MockRenderProcessHost::EnableAudioDebugRecordings(
     const base::FilePath& file) {}
 
 void MockRenderProcessHost::DisableAudioDebugRecordings() {}
-
-RenderProcessHost::WebRtcStopRtpDumpCallback
-MockRenderProcessHost::StartRtpDump(bool incoming,
-                                    bool outgoing,
-                                    WebRtcRtpPacketCallback packet_callback) {
-  return base::NullCallback();
-}
 
 void MockRenderProcessHost::OnChannelConnected(int32_t peer_pid) {}
 

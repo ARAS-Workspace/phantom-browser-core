@@ -34,17 +34,6 @@ extern const base::FilePath::CharType kFrameworkExecutableName[];
 extern const char kMacHelperSuffixAlerts[];
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_WIN)
-inline constexpr base::FilePath::CharType kBrowserResourcesDll[] =
-    FILE_PATH_LITERAL("chrome.dll");
-inline constexpr base::FilePath::CharType kElfDll[] =
-    FILE_PATH_LITERAL("chrome_elf.dll");
-inline constexpr base::FilePath::CharType kRendererDll[] =
-    FILE_PATH_LITERAL("chrome_renderer.dll");
-inline constexpr base::FilePath::CharType kStatusTrayWindowClass[] =
-    FILE_PATH_LITERAL("Chrome_StatusTrayWindow");
-#endif  // BUILDFLAG(IS_WIN)
-
 inline constexpr char kInitialProfile[] = "Default";
 inline constexpr char kMultiProfileDirPrefix[] = "Profile ";
 inline constexpr base::FilePath::CharType kGuestProfileDir[] =
@@ -76,8 +65,6 @@ inline constexpr base::FilePath::CharType
         FILE_PATH_LITERAL("Feature Engagement Tracker");
 inline constexpr base::FilePath::CharType kFirstRunSentinel[] =
     FILE_PATH_LITERAL("First Run");
-inline constexpr base::FilePath::CharType kGCMStoreDirname[] =
-    FILE_PATH_LITERAL("GCM Store");
 inline constexpr base::FilePath::CharType kLocalStateFilename[] =
     FILE_PATH_LITERAL("Local State");
 inline constexpr base::FilePath::CharType kMediaCacheDirname[] =
@@ -86,9 +73,6 @@ inline constexpr base::FilePath::CharType kNetworkPersistentStateFilename[] =
     FILE_PATH_LITERAL("Network Persistent State");
 inline constexpr base::FilePath::CharType kNetworkDataDirname[] =
     FILE_PATH_LITERAL("Network");
-inline constexpr base::FilePath::CharType
-    kNotificationSchedulerStorageDirname[] =
-        FILE_PATH_LITERAL("Notification Scheduler");
 inline constexpr base::FilePath::CharType kOfflinePageArchivesDirname[] =
     FILE_PATH_LITERAL("Offline Pages/archives");
 inline constexpr base::FilePath::CharType kOfflinePageMetadataDirname[] =
@@ -105,15 +89,10 @@ inline constexpr base::FilePath::CharType kQueryTileStorageDirname[] =
     FILE_PATH_LITERAL("Query Tiles");
 inline constexpr base::FilePath::CharType kReadmeFilename[] =
     FILE_PATH_LITERAL("README");
-inline constexpr base::FilePath::CharType kSCTAuditingPendingReportsFileName[] =
-    FILE_PATH_LITERAL("SCT Auditing Pending Reports");
 inline constexpr base::FilePath::CharType kSecurePreferencesFilename[] =
     FILE_PATH_LITERAL("Secure Preferences");
 inline constexpr base::FilePath::CharType kServiceStateFileName[] =
     FILE_PATH_LITERAL("Service State");
-inline constexpr base::FilePath::CharType
-    kSegmentationPlatformStorageDirName[] =
-        FILE_PATH_LITERAL("Segmentation Platform");
 inline constexpr base::FilePath::CharType kSingletonCookieFilename[] =
     FILE_PATH_LITERAL("SingletonCookie");
 inline constexpr base::FilePath::CharType kSingletonLockFilename[] =
@@ -135,18 +114,7 @@ inline constexpr base::FilePath::CharType kWebAppDirname[] =
 inline constexpr base::FilePath::CharType kReportingAndNelStoreFilename[] =
     FILE_PATH_LITERAL("Reporting and NEL");
 
-#if BUILDFLAG(IS_WIN)
-inline constexpr base::FilePath::CharType kJumpListIconDirname[] =
-    FILE_PATH_LITERAL("JumpListIcons");
-#endif
-
 // directory names
-#if BUILDFLAG(IS_WIN)
-inline constexpr wchar_t kUserDataDirname[] = L"User Data";
-#elif BUILDFLAG(IS_ANDROID)
-inline constexpr base::FilePath::CharType kOTRTempStateDirname[] =
-    FILE_PATH_LITERAL("OTRTempState");
-#endif
 
 // Fraction of the soft process limit that can be consumed by extensions, before
 // additional extension processes are ignored. By allowing this many extension

@@ -26,10 +26,6 @@
 #include "components/vector_icons/vector_icons.h"
 #include "ui/base/ui_base_features.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/device_info.h"
-#endif
-
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 #include "chrome/app/vector_icons/vector_icons.h"
 #endif
@@ -107,121 +103,15 @@ class OmniboxPedalClearBrowsingData : public OmniboxPedal {
 
 // =============================================================================
 
-class OmniboxPedalManagePasswords : public OmniboxPedal {
- public:
-  OmniboxPedalManagePasswords()
-      : OmniboxPedal(
-            OmniboxPedalId::MANAGE_PASSWORDS,
-            LabelStrings(IDS_OMNIBOX_PEDAL_MANAGE_PASSWORDS_HINT,
-                         IDS_OMNIBOX_PEDAL_MANAGE_PASSWORDS_SUGGESTION_CONTENTS,
-                         IDS_ACC_OMNIBOX_PEDAL_MANAGE_PASSWORDS_SUFFIX,
-                         IDS_ACC_OMNIBOX_PEDAL_MANAGE_PASSWORDS),
-            GURL(chrome::kChromeUIPasswordManagerURL)) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_PASSWORDS_ONE_OPTIONAL_GOOGLE_CHROME,
-          },
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_PASSWORDS_ONE_OPTIONAL_MANAGER,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_PASSWORDS_ONE_REQUIRED_PASSWORDS,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_PASSWORDS_ONE_REQUIRED_MANAGE_CHROME_PASSWORDS,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalManagePasswords() override = default;
-};
-
-// =============================================================================
-
-class OmniboxPedalUpdateCreditCard : public OmniboxPedal {
- public:
-  OmniboxPedalUpdateCreditCard()
-      : OmniboxPedal(
-            OmniboxPedalId::UPDATE_CREDIT_CARD,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_UPDATE_CREDIT_CARD_HINT,
-                IDS_OMNIBOX_PEDAL_UPDATE_CREDIT_CARD_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_UPDATE_CREDIT_CARD_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_UPDATE_CREDIT_CARD),
-            GURL("chrome://settings/payments")) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_UPDATE_CREDIT_CARD_ONE_OPTIONAL_GOOGLE_CHROME,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_UPDATE_CREDIT_CARD_ONE_REQUIRED_CHANGE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_UPDATE_CREDIT_CARD_ONE_REQUIRED_CREDIT_CARD_INFORMATION,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_UPDATE_CREDIT_CARD_ONE_REQUIRED_MANAGE_PAYMENT_METHODS,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalUpdateCreditCard() override = default;
-};
-
-// =============================================================================
-
 class OmniboxPedalLaunchIncognito : public OmniboxPedal {
  public:
   OmniboxPedalLaunchIncognito()
       : OmniboxPedal(
             OmniboxPedalId::LAUNCH_INCOGNITO,
-#if BUILDFLAG(IS_ANDROID)
-            LabelStrings(
-                IDS_ANDROID_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_HINT,
-                IDS_ANDROID_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUGGESTION_CONTENTS,
-                IDS_ANDROID_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUFFIX,
-                IDS_ANDROID_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO),
-#else
             LabelStrings(IDS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_HINT,
                          IDS_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUGGESTION_CONTENTS,
                          IDS_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO_SUFFIX,
                          IDS_ACC_OMNIBOX_PEDAL_LAUNCH_INCOGNITO),
-#endif  // BUILDFLAG(IS_ANDROID)
-        // Fake URL to distinguish matches.
             GURL("chrome://newtab?incognito=true")) {
   }
 
@@ -271,74 +161,6 @@ class OmniboxPedalLaunchIncognito : public OmniboxPedal {
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalTranslate : public OmniboxPedal {
- public:
-  OmniboxPedalTranslate()
-      : OmniboxPedal(
-            OmniboxPedalId::TRANSLATE,
-            LabelStrings(IDS_OMNIBOX_PEDAL_TRANSLATE_HINT,
-                         IDS_OMNIBOX_PEDAL_TRANSLATE_SUGGESTION_CONTENTS,
-                         IDS_ACC_OMNIBOX_PEDAL_TRANSLATE_SUFFIX,
-                         IDS_ACC_OMNIBOX_PEDAL_TRANSLATE),
-            // Fake URL to distinguish matches.
-            GURL("chrome://translate/pedals")) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_TRANSLATE_ONE_OPTIONAL_GOOGLE_CHROME,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_TRANSLATE_ONE_REQUIRED_CHANGE_LANGUAGE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_TRANSLATE_ONE_REQUIRED_THIS_PAGE,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_TRANSLATE_ONE_REQUIRED_TRANSLATE_THIS_PAGE,
-          },
-      };
-    }
-  }
-
-  void Execute(ExecutionContext& context) const override {
-    context.client_->PromptPageTranslation();
-  }
-
-  bool IsReadyToTrigger(
-      const AutocompleteInput& input,
-      const AutocompleteProviderClient& client) const override {
-    // Built-in chrome:// URLs do not generally support translation, and the
-    // translate UI does not yet inform users with a clear helpful error message
-    // when requesting translation for a page that doesn't support translation,
-    // so this is a quick early-out to prevent bad message crashes.
-    // See: https://crbug.com/40721236
-    return !input.current_url().SchemeIs(
-        client.GetEmbedderRepresentationOfAboutScheme());
-  }
-
- protected:
-  ~OmniboxPedalTranslate() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalUpdateChrome : public OmniboxPedal {
  public:
   OmniboxPedalUpdateChrome()
@@ -379,72 +201,9 @@ class OmniboxPedalUpdateChrome : public OmniboxPedal {
  protected:
   ~OmniboxPedalUpdateChrome() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
-class OmniboxPedalRunChromeSafetyCheck : public OmniboxPedal {
- public:
-  OmniboxPedalRunChromeSafetyCheck()
-      : OmniboxPedal(OmniboxPedalId::RUN_CHROME_SAFETY_CHECK,
-                     GetLabelStrings(),
-                     GetUrl()) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_RUN_CHROME_SAFETY_CHECK_ONE_OPTIONAL_ACTIVATE,
-          },
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_RUN_CHROME_SAFETY_CHECK_ONE_OPTIONAL_GOOGLE_CHROME,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_RUN_CHROME_SAFETY_CHECK_ONE_REQUIRED_CHECKUP,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_RUN_CHROME_SAFETY_CHECK_ONE_REQUIRED_PASSWORDS,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_RUN_CHROME_SAFETY_CHECK_ONE_REQUIRED_RUN_CHROME_SAFETY_CHECK,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalRunChromeSafetyCheck() override = default;
-
-  LabelStrings GetLabelStrings() {
-      return LabelStrings(
-          IDS_OMNIBOX_PEDAL_RUN_CHROME_SAFETY_CHECK_V2_HINT,
-          IDS_OMNIBOX_PEDAL_RUN_CHROME_SAFETY_CHECK_V2_SUGGESTION_CONTENTS,
-          IDS_ACC_OMNIBOX_PEDAL_RUN_CHROME_SAFETY_CHECK_V2_SUFFIX,
-          IDS_ACC_OMNIBOX_PEDAL_RUN_CHROME_SAFETY_CHECK_V2);
-  }
-
-  GURL GetUrl() {
-    return GURL("chrome://settings/safetyCheck");
-  }
-};
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalManageSecuritySettings : public OmniboxPedal {
  public:
   OmniboxPedalManageSecuritySettings()
@@ -491,11 +250,9 @@ class OmniboxPedalManageSecuritySettings : public OmniboxPedal {
  protected:
   ~OmniboxPedalManageSecuritySettings() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalManageCookies : public OmniboxPedal {
  public:
   OmniboxPedalManageCookies()
@@ -541,61 +298,9 @@ class OmniboxPedalManageCookies : public OmniboxPedal {
  protected:
   ~OmniboxPedalManageCookies() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalManageAddresses : public OmniboxPedal {
- public:
-  OmniboxPedalManageAddresses()
-      : OmniboxPedal(
-            OmniboxPedalId::MANAGE_ADDRESSES,
-            LabelStrings(IDS_OMNIBOX_PEDAL_MANAGE_ADDRESSES_HINT,
-                         IDS_OMNIBOX_PEDAL_MANAGE_ADDRESSES_SUGGESTION_CONTENTS,
-                         IDS_ACC_OMNIBOX_PEDAL_MANAGE_ADDRESSES_SUFFIX,
-                         IDS_ACC_OMNIBOX_PEDAL_MANAGE_ADDRESSES),
-            GURL("chrome://settings/addresses")) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_ADDRESSES_ONE_REQUIRED_CONTROL,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_ADDRESSES_ONE_REQUIRED_SHIPPING_ADDRESSES,
-          },
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_ADDRESSES_ONE_OPTIONAL_GOOGLE_CHROME,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_ADDRESSES_ONE_REQUIRED_ADD_ADDRESS,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalManageAddresses() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalManageSync : public OmniboxPedal {
  public:
   OmniboxPedalManageSync()
@@ -604,7 +309,6 @@ class OmniboxPedalManageSync : public OmniboxPedal {
                      GURL("chrome://settings/syncSetup/advanced")) {}
 
   static LabelStrings GetLabelStrings() {
-#if !BUILDFLAG(IS_CHROMEOS)
     if (base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
       return LabelStrings(
           IDS_OMNIBOX_PEDAL_MANAGE_SYNC_HINT_UPDATED,
@@ -612,7 +316,6 @@ class OmniboxPedalManageSync : public OmniboxPedal {
           IDS_ACC_OMNIBOX_PEDAL_MANAGE_SYNC_SUFFIX_UPDATED,
           IDS_ACC_OMNIBOX_PEDAL_MANAGE_SYNC_UPDATED);
     }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
     return LabelStrings(IDS_OMNIBOX_PEDAL_MANAGE_SYNC_HINT,
                         IDS_OMNIBOX_PEDAL_MANAGE_SYNC_SUGGESTION_CONTENTS,
                         IDS_ACC_OMNIBOX_PEDAL_MANAGE_SYNC_SUFFIX,
@@ -621,7 +324,6 @@ class OmniboxPedalManageSync : public OmniboxPedal {
 
   std::vector<SynonymGroupSpec> SpecifySynonymGroups(
       bool locale_is_english) const override {
-#if !BUILDFLAG(IS_CHROMEOS)
     if (base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)) {
       if (locale_is_english) {
         return {
@@ -646,7 +348,6 @@ class OmniboxPedalManageSync : public OmniboxPedal {
         };
       }
     }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
     if (locale_is_english) {
       return {
           {
@@ -674,7 +375,6 @@ class OmniboxPedalManageSync : public OmniboxPedal {
  protected:
   ~OmniboxPedalManageSync() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
@@ -722,589 +422,6 @@ class OmniboxPedalManageSiteSettings : public OmniboxPedal {
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalAuthRequired : public OmniboxPedal {
- public:
-  explicit OmniboxPedalAuthRequired(OmniboxPedalId id,
-                                    LabelStrings label_strings,
-                                    GURL url)
-      : OmniboxPedal(id, label_strings, url) {}
-  bool IsReadyToTrigger(
-      const AutocompleteInput& input,
-      const AutocompleteProviderClient& client) const override {
-    return client.IsAuthenticated();
-  }
-
- protected:
-  ~OmniboxPedalAuthRequired() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalCreateGoogleDoc : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalCreateGoogleDoc()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::CREATE_GOOGLE_DOC,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_DOC_HINT,
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_DOC_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_DOC_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_DOC),
-            GURL("https://docs.google.com/document/u/0/"
-                 "create?usp=chrome_actions")) {}
-
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return omnibox::kDriveDocsCustomIcon;
-  }
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_DOC_ONE_REQUIRED_GOOGLE_WORKSPACE,
-          },
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_DOC_ANY_REQUIRED_CREATE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_DOC_ONE_REQUIRED_DOCUMENT,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_DOC_ONE_REQUIRED_CREATE_GOOGLE_DOC,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalCreateGoogleDoc() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalCreateGoogleSheet : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalCreateGoogleSheet()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::CREATE_GOOGLE_SHEET,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_SHEET_HINT,
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_SHEET_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_SHEET_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_SHEET),
-            GURL("https://docs.google.com/spreadsheets/u/0/"
-                 "create?usp=chrome_actions")) {}
-
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return omnibox::kDriveSheetsCustomIcon;
-  }
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SHEET_ANY_REQUIRED_CREATE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SHEET_ONE_REQUIRED_GOOGLE_WORKSPACE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SHEET_ONE_REQUIRED_SPREADSHEET,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SHEET_ONE_REQUIRED_CREATE_GOOGLE_SHEET,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalCreateGoogleSheet() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalCreateGoogleSlide : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalCreateGoogleSlide()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::CREATE_GOOGLE_SLIDE,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_SLIDE_HINT,
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_SLIDE_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_SLIDE_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_SLIDE),
-            GURL("https://docs.google.com/presentation/u/0/"
-                 "create?usp=chrome_actions")) {}
-
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return omnibox::kDriveSlidesCustomIcon;
-  }
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SLIDE_ONE_REQUIRED_CREATE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SLIDE_ONE_REQUIRED_PRESENTATION,
-          },
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SLIDE_ANY_REQUIRED_WORKSPACE,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SLIDE_ONE_REQUIRED_CREATE_GOOGLE_SLIDE,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalCreateGoogleSlide() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalCreateGoogleCalendarEvent : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalCreateGoogleCalendarEvent()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::CREATE_GOOGLE_CALENDAR_EVENT,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_CALENDAR_EVENT_HINT,
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_CALENDAR_EVENT_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_CALENDAR_EVENT_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_CALENDAR_EVENT),
-            GURL("https://calendar.google.com/calendar/u/0/r/"
-                 "eventedit?usp=chrome_actions")) {}
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return vector_icons::kGoogleCalendarIcon;
-  }
-#endif
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_CALENDAR_EVENT_ANY_REQUIRED_SCHEDULE,
-          },
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_CALENDAR_EVENT_ANY_REQUIRED_WORKSPACE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_CALENDAR_EVENT_ONE_REQUIRED_MEETING,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_CALENDAR_EVENT_ONE_REQUIRED_CREATE_GOOGLE_CAL_INVITE,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalCreateGoogleCalendarEvent() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalCreateGoogleSite : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalCreateGoogleSite()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::CREATE_GOOGLE_SITE,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_SITE_HINT,
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_SITE_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_SITE_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_SITE),
-            GURL("https://sites.google.com/u/0/create?usp=chrome_actions")) {}
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return vector_icons::kGoogleSitesIcon;
-  }
-#endif
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SITE_ANY_REQUIRED_CREATE,
-          },
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SITE_ANY_REQUIRED_WORKSPACE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SITE_ONE_REQUIRED_WEBSITE,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_SITE_ONE_REQUIRED_CREATE_GOOGLE_SITE,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalCreateGoogleSite() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalCreateGoogleKeepNote : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalCreateGoogleKeepNote()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::CREATE_GOOGLE_KEEP_NOTE,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_KEEP_NOTE_HINT,
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_KEEP_NOTE_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_KEEP_NOTE_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_KEEP_NOTE),
-            GURL("https://keep.google.com/u/0/?usp=chrome_actions#NEWNOTE")) {}
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return vector_icons::kGoogleKeepNoteIcon;
-  }
-#endif
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_KEEP_NOTE_ANY_REQUIRED_CREATE,
-          },
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_KEEP_NOTE_ANY_REQUIRED_WORKSPACE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_KEEP_NOTE_ONE_REQUIRED_NOTES,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_KEEP_NOTE_ONE_REQUIRED_CREATE_GOOGLE_KEEP_NOTE,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalCreateGoogleKeepNote() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalCreateGoogleForm : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalCreateGoogleForm()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::CREATE_GOOGLE_FORM,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_FORM_HINT,
-                IDS_OMNIBOX_PEDAL_CREATE_GOOGLE_FORM_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_FORM_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_CREATE_GOOGLE_FORM),
-            GURL("https://docs.google.com/forms/u/0/"
-                 "create?usp=chrome_actions")) {}
-
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return omnibox::kDriveFormsCustomIcon;
-  }
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_FORM_ANY_REQUIRED_CREATE,
-          },
-          {
-              true,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_FORM_ANY_REQUIRED_WORKSPACE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_FORM_ONE_REQUIRED_SURVEY,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CREATE_GOOGLE_FORM_ONE_REQUIRED_CREATE_GOOGLE_FORM,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalCreateGoogleForm() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalSeeChromeTips : public OmniboxPedal {
- public:
-  OmniboxPedalSeeChromeTips()
-      : OmniboxPedal(
-            OmniboxPedalId::SEE_CHROME_TIPS,
-            LabelStrings(IDS_OMNIBOX_PEDAL_SEE_CHROME_TIPS_HINT,
-                         IDS_OMNIBOX_PEDAL_SEE_CHROME_TIPS_SUGGESTION_CONTENTS,
-                         IDS_ACC_OMNIBOX_PEDAL_SEE_CHROME_TIPS_SUFFIX,
-                         IDS_ACC_OMNIBOX_PEDAL_SEE_CHROME_TIPS),
-            GURL("https://www.google.com/chrome/tips/")) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_SEE_CHROME_TIPS_ONE_OPTIONAL_MAKE_THE_MOST_OF,
-          },
-          {
-              false,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_SEE_CHROME_TIPS_ANY_OPTIONAL_BROWSER,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_SEE_CHROME_TIPS_ONE_REQUIRED_NEW_CHROME_FEATURES,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_SEE_CHROME_TIPS_ONE_REQUIRED_CHROME_FEATURES,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalSeeChromeTips() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalManageGoogleAccount : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalManageGoogleAccount()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::MANAGE_GOOGLE_ACCOUNT,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_MANAGE_GOOGLE_ACCOUNT_HINT,
-                IDS_OMNIBOX_PEDAL_MANAGE_GOOGLE_ACCOUNT_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_MANAGE_GOOGLE_ACCOUNT_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_MANAGE_GOOGLE_ACCOUNT),
-            GURL("https://myaccount.google.com/"
-                 "?utm_source=ga-chrome-actions&utm_medium=manageGA")) {}
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return vector_icons::kGoogleGLogoMonochromeIcon;
-  }
-#endif
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_GOOGLE_ACCOUNT_ONE_REQUIRED_GOOGLE_ACCOUNT,
-          },
-          {
-              false,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_GOOGLE_ACCOUNT_ANY_OPTIONAL_BROWSER,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_GOOGLE_ACCOUNT_ONE_REQUIRED_CONTROL,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_GOOGLE_ACCOUNT_ONE_REQUIRED_CONTROL_MY_GOOGLE_ACCOUNT,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalManageGoogleAccount() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalChangeGooglePassword : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalChangeGooglePassword()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::CHANGE_GOOGLE_PASSWORD,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_CHANGE_GOOGLE_PASSWORD_HINT,
-                IDS_OMNIBOX_PEDAL_CHANGE_GOOGLE_PASSWORD_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_CHANGE_GOOGLE_PASSWORD_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_CHANGE_GOOGLE_PASSWORD),
-            GURL("https://myaccount.google.com/signinoptions/"
-                 "password?utm_source=ga-chrome-actions&utm_medium=changePW")) {
-  }
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return vector_icons::kGoogleGLogoMonochromeIcon;
-  }
-#endif
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CHANGE_GOOGLE_PASSWORD_ONE_REQUIRED_GOOGLE_ACCOUNT_PASSWORD,
-          },
-          {
-              false,
-              false,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CHANGE_GOOGLE_PASSWORD_ANY_OPTIONAL_BROWSER,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CHANGE_GOOGLE_PASSWORD_ONE_REQUIRED_CHANGE,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_CHANGE_GOOGLE_PASSWORD_ONE_REQUIRED_CHANGE_GMAIL_PASSWORD,
-          },
-      };
-    }
-  }
-
- protected:
-  ~OmniboxPedalChangeGooglePassword() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalCloseIncognitoWindows : public OmniboxPedal {
  public:
   OmniboxPedalCloseIncognitoWindows()
@@ -1355,7 +472,6 @@ class OmniboxPedalCloseIncognitoWindows : public OmniboxPedal {
  protected:
   ~OmniboxPedalCloseIncognitoWindows() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
@@ -1411,108 +527,6 @@ class OmniboxPedalPlayChromeDinoGame : public OmniboxPedal {
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalFindMyPhone : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalFindMyPhone()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::FIND_MY_PHONE,
-            LabelStrings(IDS_OMNIBOX_PEDAL_FIND_MY_PHONE_HINT,
-                         IDS_OMNIBOX_PEDAL_FIND_MY_PHONE_SUGGESTION_CONTENTS,
-                         IDS_ACC_OMNIBOX_PEDAL_FIND_MY_PHONE_SUFFIX,
-                         IDS_ACC_OMNIBOX_PEDAL_FIND_MY_PHONE),
-            GURL("https://myaccount.google.com/"
-                 "find-your-phone?utm_source=ga-chrome-actions&utm_medium="
-                 "findYourPhone")) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_FIND_MY_PHONE_ONE_REQUIRED_HELP_ME_LOCATE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_FIND_MY_PHONE_ONE_REQUIRED_LOST_DEVICE,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_FIND_MY_PHONE_ONE_REQUIRED_FIND_LOST_PHONE,
-          },
-      };
-    }
-  }
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return vector_icons::kGoogleGLogoMonochromeIcon;
-  }
-#endif
-
- protected:
-  ~OmniboxPedalFindMyPhone() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalManageGooglePrivacy : public OmniboxPedalAuthRequired {
- public:
-  OmniboxPedalManageGooglePrivacy()
-      : OmniboxPedalAuthRequired(
-            OmniboxPedalId::MANAGE_GOOGLE_PRIVACY,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_MANAGE_GOOGLE_PRIVACY_HINT,
-                IDS_OMNIBOX_PEDAL_MANAGE_GOOGLE_PRIVACY_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_MANAGE_GOOGLE_PRIVACY_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_MANAGE_GOOGLE_PRIVACY),
-            GURL("https://myaccount.google.com/"
-                 "data-and-privacy?utm_source=ga-chrome-actions&utm_medium="
-                 "managePrivacy")) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_GOOGLE_PRIVACY_ONE_REQUIRED_MANAGE_GOOGLE_PRIVACY_SETTINGS,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_GOOGLE_PRIVACY_ONE_REQUIRED_CHANGE_GOOGLE_PRIVACY_SETTINGS,
-          },
-      };
-    }
-  }
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  const gfx::VectorIcon& GetVectorIcon() const override {
-    return vector_icons::kGoogleGLogoMonochromeIcon;
-  }
-#endif
-
- protected:
-  ~OmniboxPedalManageGooglePrivacy() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
 class OmniboxPedalManageChromeSettings : public OmniboxPedal {
  public:
   OmniboxPedalManageChromeSettings()
@@ -1554,7 +568,6 @@ class OmniboxPedalManageChromeSettings : public OmniboxPedal {
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalManageChromeDownloads : public OmniboxPedal {
  public:
   OmniboxPedalManageChromeDownloads()
@@ -1596,7 +609,6 @@ class OmniboxPedalManageChromeDownloads : public OmniboxPedal {
  protected:
   ~OmniboxPedalManageChromeDownloads() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
@@ -1644,7 +656,6 @@ class OmniboxPedalViewChromeHistory : public OmniboxPedal {
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalShareThisPage : public OmniboxPedal {
  public:
   OmniboxPedalShareThisPage()
@@ -1694,7 +705,6 @@ class OmniboxPedalShareThisPage : public OmniboxPedal {
  protected:
   ~OmniboxPedalShareThisPage() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
@@ -1742,7 +752,6 @@ class OmniboxPedalManageChromeAccessibility : public OmniboxPedal {
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalManageChromeOSAccessibility : public OmniboxPedal {
  public:
   OmniboxPedalManageChromeOSAccessibility()
@@ -1788,11 +797,9 @@ class OmniboxPedalManageChromeOSAccessibility : public OmniboxPedal {
  protected:
   ~OmniboxPedalManageChromeOSAccessibility() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalCustomizeChromeFonts : public OmniboxPedal {
  public:
   OmniboxPedalCustomizeChromeFonts()
@@ -1839,66 +846,9 @@ class OmniboxPedalCustomizeChromeFonts : public OmniboxPedal {
  protected:
   ~OmniboxPedalCustomizeChromeFonts() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
-class OmniboxPedalManageChromeThemes : public OmniboxPedal {
- public:
-  OmniboxPedalManageChromeThemes()
-      : OmniboxPedal(
-            OmniboxPedalId::MANAGE_CHROME_THEMES,
-            LabelStrings(
-                IDS_OMNIBOX_PEDAL_MANAGE_CHROME_THEMES_HINT,
-                IDS_OMNIBOX_PEDAL_MANAGE_CHROME_THEMES_SUGGESTION_CONTENTS,
-                IDS_ACC_OMNIBOX_PEDAL_MANAGE_CHROME_THEMES_SUFFIX,
-                IDS_ACC_OMNIBOX_PEDAL_MANAGE_CHROME_THEMES),
-            GURL("chrome://new-tab-page/?customize=backgrounds")) {}
-
-  std::vector<SynonymGroupSpec> SpecifySynonymGroups(
-      bool locale_is_english) const override {
-    if (locale_is_english) {
-      return {
-          {
-              false,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_CHROME_THEMES_ONE_OPTIONAL_CUSTOMIZE,
-          },
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_CHROME_THEMES_ONE_REQUIRED_CHROME_BACKGROUNDS,
-          },
-      };
-    } else {
-      return {
-          {
-              true,
-              true,
-              IDS_OMNIBOX_PEDAL_SYNONYMS_MANAGE_CHROME_THEMES_ONE_REQUIRED_CUSTOMIZE_CHROME_APPEARANCE,
-          },
-      };
-    }
-  }
-
-  bool IsReadyToTrigger(
-      const AutocompleteInput& input,
-      const AutocompleteProviderClient& client) const override {
-    // The URL for this pedal is specific to Google/Chrome. Avoid confusion
-    // with user's default engine & new tab page when another is selected.
-    return search::DefaultSearchProviderIsGoogle(
-        client.GetTemplateURLService());
-  }
-
- protected:
-  ~OmniboxPedalManageChromeThemes() override = default;
-};
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// =============================================================================
-
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalCustomizeSearchEngines : public OmniboxPedal {
  public:
   OmniboxPedalCustomizeSearchEngines()
@@ -1945,11 +895,9 @@ class OmniboxPedalCustomizeSearchEngines : public OmniboxPedal {
  protected:
   ~OmniboxPedalCustomizeSearchEngines() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
-#if !BUILDFLAG(IS_ANDROID)
 class OmniboxPedalSetChromeAsDefaultBrowser : public OmniboxPedal {
  public:
   OmniboxPedalSetChromeAsDefaultBrowser()
@@ -1996,7 +944,6 @@ class OmniboxPedalSetChromeAsDefaultBrowser : public OmniboxPedal {
  protected:
   ~OmniboxPedalSetChromeAsDefaultBrowser() override = default;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // =============================================================================
 
@@ -2005,10 +952,6 @@ const gfx::VectorIcon& GetSharingHubVectorIcon() {
   return features::IsRoundedIconsEnabled()
              ? omnibox::kIosShareIcon
              : omnibox::kShareMacChromeRefreshOldIcon;
-#elif BUILDFLAG(IS_WIN)
-  return features::IsRoundedIconsEnabled()
-             ? omnibox::kShareWindowsIcon
-             : omnibox::kShareWinChromeRefreshOldIcon;
 #elif BUILDFLAG(IS_LINUX)
   return features::IsRoundedIconsEnabled()
              ? omnibox::kSendIcon
@@ -2020,11 +963,8 @@ const gfx::VectorIcon& GetSharingHubVectorIcon() {
 #endif
 }
 
-// NOTE: When `testing` is true, all platform-appropriate pedals should be
-// instantiated so that realbox icon checks can detect missing icons for
-// pedals that may or may not be instantiated according to flag states.
 std::unordered_map<OmniboxPedalId, scoped_refptr<OmniboxPedal>>
-GetPedalImplementations(bool incognito, bool guest, bool testing) {
+GetPedalImplementations(bool incognito, bool guest) {
   std::unordered_map<OmniboxPedalId, scoped_refptr<OmniboxPedal>> pedals;
   const auto add = [&](OmniboxPedal* pedal) {
     const bool inserted =
@@ -2035,75 +975,30 @@ GetPedalImplementations(bool incognito, bool guest, bool testing) {
     DCHECK(inserted);
   };
 
-#if BUILDFLAG(IS_ANDROID)
-  if (!incognito && !guest) {
-    add(new OmniboxPedalClearBrowsingData(/*incognito=*/false));
-  }
-  add(new OmniboxPedalManagePasswords());
-  add(new OmniboxPedalUpdateCreditCard());
-  add(new OmniboxPedalLaunchIncognito());
-  if (!base::android::device_info::is_automotive()) {
-    add(new OmniboxPedalRunChromeSafetyCheck());
-  }
-  add(new OmniboxPedalPlayChromeDinoGame());
-  add(new OmniboxPedalManageSiteSettings());
-  add(new OmniboxPedalManageChromeSettings());
-  add(new OmniboxPedalViewChromeHistory());
-  add(new OmniboxPedalManageChromeAccessibility());
-#else  // BUILDFLAG(IS_ANDROID)
   // Clear Browsing Data functionality is disabled in guest mode, so
   // the pedal for accessing it should not be included.
   if (!guest) {
     add(new OmniboxPedalClearBrowsingData(incognito));
   }
-  add(new OmniboxPedalManagePasswords());
-  add(new OmniboxPedalUpdateCreditCard());
   add(new OmniboxPedalLaunchIncognito());
-  add(new OmniboxPedalTranslate());
   add(new OmniboxPedalUpdateChrome());
-  add(new OmniboxPedalRunChromeSafetyCheck());
   add(new OmniboxPedalManageSecuritySettings());
   add(new OmniboxPedalManageCookies());
-  add(new OmniboxPedalManageAddresses());
   add(new OmniboxPedalManageSync());
   add(new OmniboxPedalManageSiteSettings());
-  add(new OmniboxPedalSeeChromeTips());
-
-  if (testing || BUILDFLAG(GOOGLE_CHROME_BRANDING)) {
-    add(new OmniboxPedalCreateGoogleDoc());
-    add(new OmniboxPedalCreateGoogleSheet());
-    add(new OmniboxPedalCreateGoogleSlide());
-    add(new OmniboxPedalCreateGoogleCalendarEvent());
-    add(new OmniboxPedalCreateGoogleSite());
-    add(new OmniboxPedalCreateGoogleKeepNote());
-    add(new OmniboxPedalCreateGoogleForm());
-    add(new OmniboxPedalManageGoogleAccount());
-    add(new OmniboxPedalChangeGooglePassword());
-  }
 
   if (incognito) {
     add(new OmniboxPedalCloseIncognitoWindows());
   }
   add(new OmniboxPedalPlayChromeDinoGame());
-  add(new OmniboxPedalFindMyPhone());
-  add(new OmniboxPedalManageGooglePrivacy());
   add(new OmniboxPedalManageChromeSettings());
   add(new OmniboxPedalManageChromeDownloads());
   add(new OmniboxPedalViewChromeHistory());
-#if !BUILDFLAG(IS_CHROMEOS)
-  // The sharing hub pedal is intentionally excluded
-  // on ChromeOS because the sharing hub experience on that
-  // platform is different from other desktop platforms.
   add(new OmniboxPedalShareThisPage());
   add(new OmniboxPedalManageChromeAccessibility());
   add(new OmniboxPedalSetChromeAsDefaultBrowser());
-#else   // !BUILDFLAG(IS_CHROMEOS)
-  add(new OmniboxPedalManageChromeOSAccessibility());
-#endif  // !BUILDFLAG(IS_CHROMEOS)
   add(new OmniboxPedalCustomizeChromeFonts());
-  add(new OmniboxPedalManageChromeThemes());
   add(new OmniboxPedalCustomizeSearchEngines());
-#endif  // BUILDFLAG(IS_ANDROID)
 
   return pedals;
 }

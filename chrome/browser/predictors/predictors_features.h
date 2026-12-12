@@ -25,8 +25,6 @@ BASE_DECLARE_FEATURE(kLoadingPreconnectToRedirectTarget);
 
 BASE_DECLARE_FEATURE(kLoadingPredictorDisregardAlwaysAccessesNetwork);
 
-BASE_DECLARE_FEATURE(kLoadingPredictorUseOptimizationGuide);
-
 BASE_DECLARE_FEATURE(kLoadingPredictorPrefetch);
 
 enum class PrefetchSubresourceType { kAll, kCss, kJsAndCss };
@@ -39,18 +37,6 @@ BASE_DECLARE_FEATURE(kLoadingPredictorPrefetchUseReadAndDiscardBody);
 // Returns whether local predictions should be used to make preconnect
 // predictions.
 bool ShouldUseLocalPredictions();
-
-// Returns whether optimization guide predictions should be used to make
-// loading predictions, such as preconnect or prefetch.
-//
-// In addition to checking whether the feature is enabled, this will
-// additionally check a feature parameter is specified to dictate if the
-// predictions should actually be used.
-bool ShouldUseOptimizationGuidePredictions();
-
-// Returns whether optimization guide predictions should always be retrieved,
-// even if local predictions are available for preconnect predictions.
-bool ShouldAlwaysRetrieveOptimizationGuidePredictions();
 
 BASE_DECLARE_FEATURE(kPrefetchManagerUseNetworkContextPrefetch);
 

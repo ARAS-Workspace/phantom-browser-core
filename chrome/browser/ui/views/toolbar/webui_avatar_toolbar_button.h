@@ -55,16 +55,11 @@ class WebUIAvatarToolbarButton : public AvatarToolbarButtonInterface {
       bool should_announce) override;
   bool HasExplicitButtonState() const override;
   void MaybeShowProfileSwitchIPH() override;
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-  void MaybeShowSupervisedUserSignInIPH() override;
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   void MaybeShowSignInBenefitsIPH() override;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   void ClearActiveStateForTesting() override;
-#if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  void ForceShowingPromoForTesting() override;
-  bool GetStateAndFireSignedOutTriggerDelayTimerForTesting() override;
-#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
   bool is_initialized() const { return is_initialized_; }
 

@@ -35,9 +35,7 @@
 #include "media/capture/video/video_capture_device_client.h"
 #include "media/capture/video/video_capture_metrics.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "content/browser/compositor/image_transport_factory.h"
-#endif
 
 using media::VideoCaptureFormat;
 using media::VideoFrame;
@@ -278,7 +276,7 @@ void VideoCaptureController::AddClient(
   // client.
   controller_clients_.push_back(std::move(client));
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
   if (stream_type_ == blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE) {
     const auto desktop_media_id = DesktopMediaID::Parse(device_id_);
     if (desktop_media_id.type == DesktopMediaID::TYPE_SCREEN) {
@@ -304,7 +302,7 @@ base::UnguessableToken VideoCaptureController::RemoveClient(
   if (!client)
     return base::UnguessableToken();
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_MAC)
   if (stream_type_ == blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE) {
     const auto desktop_media_id = DesktopMediaID::Parse(device_id_);
     if (desktop_media_id.type == DesktopMediaID::TYPE_SCREEN) {

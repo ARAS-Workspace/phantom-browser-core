@@ -9,18 +9,13 @@ sb_files = [
   "cdm.sb",
   "common.sb",
   "gpu.sb",
-  "mirroring.sb",
   "network.sb",
   "on_device_model_execution.sb",
   "print_backend.sb",
   "print_compositor.sb",
   "proxy_resolver.sb",
   "renderer.sb",
-  "screen_ai.sb",
-  "speech_recognition.sb",
-  "on_device_translation.sb",
   "utility.sb",
-  "webnn_model_compilation.sb",
 ]
 
 action_foreach("package_sb_files") {

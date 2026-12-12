@@ -9,20 +9,18 @@
 
 #include "base/metrics/histogram_macros.h"
 #include "build/build_config.h"
-#include "chrome/browser/actor/actor_keyed_service.h"
-#include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/complex_tasks/task_tab_helper.h"
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/preloading/prefetch/no_state_prefetch/no_state_prefetch_manager_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
-#include "components/actor/core/task_id.h"
 #include "components/history/content/browser/history_context_helper.h"
 #include "components/history/core/browser/features.h"
 #include "components/history/core/browser/history_constants.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
+#include "components/language_detection/content/browser/language_detection_host.h"
+#include "components/language_detection/core/language_detection_details.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
 #include "components/sessions/content/navigation_task_id.h"
 #include "components/sessions/content/session_tab_helper.h"
@@ -37,59 +35,17 @@
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "ui/base/page_transition_types.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_string.h"
-#include "chrome/browser/android/background_tab_manager.h"
-#include "chrome/browser/feed/feed_service_factory.h"
-#include "chrome/browser/flags/android/chrome_session_state.h"
-#include "chrome/browser/history/jni_headers/HistoryTabHelper_jni.h"
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#include "components/feed/core/v2/public/feed_api.h"  // nogncheck crbug.com/40147906
-#include "components/feed/core/v2/public/feed_service.h"  // nogncheck crbug.com/40147906
-#include "content/public/browser/web_contents.h"
-#else
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
-#endif
 
 namespace {
 
 using content::NavigationEntry;
 using content::WebContents;
-#if BUILDFLAG(IS_ANDROID)
-using base::android::ConvertUTF8ToJavaString;
-using chrome::android::BackgroundTabManager;
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-bool IsNavigationFromFeed(content::WebContents& web_contents, const GURL& url) {
-  feed::FeedService* feed_service =
-      feed::FeedServiceFactory::GetForBrowserContext(
-          web_contents.GetBrowserContext());
-  if (!feed_service) {
-    return false;
-  }
-
-  return feed_service->GetStream()->WasUrlRecentlyNavigatedFromFeed(url);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 bool ShouldConsiderForNtpMostVisited(
     content::WebContents& web_contents,
     content::NavigationHandle* navigation_handle) {
-#if BUILDFLAG(IS_ANDROID)
-  // Clicks on content suggestions on the NTP should not contribute to the
-  // Most Visited tiles in the NTP.
-  DCHECK(!navigation_handle->GetRedirectChain().empty());
-  if (ui::PageTransitionCoreTypeIs(navigation_handle->GetPageTransition(),
-                                   ui::PAGE_TRANSITION_AUTO_BOOKMARK) &&
-      IsNavigationFromFeed(web_contents,
-                           navigation_handle->GetRedirectChain()[0])) {
-    return false;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-
   return true;
 }
 
@@ -125,54 +81,8 @@ std::optional<history::Opener> GetHistoryOpenerFromWeakWebContents(
   return GetHistoryOpenerFromWebContents(weak_web_contents.get());
 }
 
-// Returns the TaskId associated with an active actor task on the given
-// `web_contents` or from `chrome_ui_data`.
-//
-// `chrome_ui_data` captures the actor task at navigation start time, but is
-// null for same-document navigations and in tests. In those cases, we fall back
-// to checking the active actor task on `web_contents`.
-//
-// TODO(crbug.com/545069770): Unify actor attribution across navigation types
-// so a fallback is not needed.
-actor::TaskId GetActorTaskId(content::WebContents* web_contents,
-                             const ChromeNavigationUIData* chrome_ui_data) {
-  if (chrome_ui_data) {
-    return chrome_ui_data->actor_task_id();
-  }
-  if (!web_contents) {
-    return actor::TaskId();
-  }
-  auto* actor_service =
-      actor::ActorKeyedService::Get(web_contents->GetBrowserContext());
-  const actor::ActorTask* task =
-      actor_service
-          ? actor_service->GetActingActorTaskForWebContents(web_contents)
-          : nullptr;
-  return task ? task->id() : actor::TaskId();
-}
-
 history::VisitContextAnnotations::BrowserType GetBrowserType(
     WebContents* web_contents) {
-#if BUILDFLAG(IS_ANDROID)
-  TabModel* tab_model = TabModelList::GetTabModelForWebContents(web_contents);
-  if (!tab_model) {
-    return history::VisitContextAnnotations::BrowserType::kUnknown;
-  }
-  switch (tab_model->activity_type()) {
-    case chrome::android::ActivityType::kTabbed:
-      return history::VisitContextAnnotations::BrowserType::kTabbed;
-    case chrome::android::ActivityType::kCustomTab:
-      return history::VisitContextAnnotations::BrowserType::kCustomTab;
-    case chrome::android::ActivityType::kAuthTab:
-      return history::VisitContextAnnotations::BrowserType::kAuthTab;
-    case chrome::android::ActivityType::kTrustedWebActivity:
-    case chrome::android::ActivityType::kWebapp:
-    case chrome::android::ActivityType::kWebApk:
-    case chrome::android::ActivityType::kPreFirstTab:
-    case chrome::android::ActivityType::kDevTools:
-      return history::VisitContextAnnotations::BrowserType::kUnknown;
-  }
-#else
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents);
   if (!browser) {
@@ -189,20 +99,6 @@ history::VisitContextAnnotations::BrowserType GetBrowserType(
     case BrowserWindowInterface::Type::TYPE_DEVTOOLS:
       return history::VisitContextAnnotations::BrowserType::kUnknown;
   }
-#endif  // BUILDFLAG(IS_ANDROID)
-}
-
-history::VisitContentAnnotations::PasswordState
-ConvertSessionsPasswordStateToHistory(
-    sessions::SerializedNavigationEntry::PasswordState password_state) {
-  switch (password_state) {
-    case sessions::SerializedNavigationEntry::PASSWORD_STATE_UNKNOWN:
-      return history::VisitContentAnnotations::PasswordState::kUnknown;
-    case sessions::SerializedNavigationEntry::NO_PASSWORD_FIELD:
-      return history::VisitContentAnnotations::PasswordState::kNoPasswordField;
-    case sessions::SerializedNavigationEntry::HAS_PASSWORD_FIELD:
-      return history::VisitContentAnnotations::PasswordState::kHasPasswordField;
-  }
 }
 
 }  // namespace
@@ -210,11 +106,9 @@ ConvertSessionsPasswordStateToHistory(
 HistoryTabHelper::HistoryTabHelper(WebContents* web_contents)
     : content::WebContentsObserver(web_contents),
       content::WebContentsUserData<HistoryTabHelper>(*web_contents) {
-  // A translate client is not always attached to web contents (e.g. tests).
-  if (ChromeTranslateClient* translate_client =
-          ChromeTranslateClient::FromWebContents(web_contents)) {
-    translate_observation_.Observe(translate_client->GetTranslateDriver());
-  }
+  language_detection::LanguageDetectionHost::CreateForWebContents(web_contents);
+  translate_observation_.Observe(
+      language_detection::LanguageDetectionHost::FromWebContents(web_contents));
 }
 
 HistoryTabHelper::~HistoryTabHelper() {
@@ -354,13 +248,8 @@ history::HistoryAddPageArgs HistoryTabHelper::CreateHistoryAddPageArgs(
       !(base::FeatureList::IsEnabled(history::kVisitedLinksOn404) &&
         http_response_code == 404);
 
-  const actor::TaskId actor_task_id =
-      GetActorTaskId(web_contents(), chrome_ui_data);
-
-  // If the visit was initiated by an actor, it should not contribute to the
-  // Most Visited tiles in the NTP.
   const bool should_consider_for_ntp_most_visited =
-      status_code_qualifies_for_ntp_most_visited && !actor_task_id &&
+      status_code_qualifies_for_ntp_most_visited &&
       ShouldConsiderForNtpMostVisited(*web_contents(), navigation_handle);
 
   // Reloads do not result in calling TitleWasSet() (which normally sets
@@ -444,21 +333,18 @@ history::HistoryAddPageArgs HistoryTabHelper::CreateHistoryAddPageArgs(
       http_response_code == 404 ? history::VisitResponseCodeCategory::k404
                                 : history::VisitResponseCodeCategory::kNot404;
 
-  // TODO(crbug.com/434976953): Move TaskId to be accessible by
-  // HistoryAddPageArgs, so we can pass actor_task_id() directly without getting
-  // int32 value.
   history::HistoryAddPageArgs add_page_args(
       navigation_handle->GetURL(), timestamp,
       history::ContextIDForWebContents(web_contents()), nav_entry_id,
       navigation_handle->GetNavigationId(), referrer_url,
       navigation_handle->GetRedirectChain(), page_transition, hidden,
-      actor_task_id ? history::SOURCE_ACTOR : history::SOURCE_BROWSED,
+      history::SOURCE_BROWSED,
       response_code_category, navigation_handle->DidReplaceEntry(),
       should_consider_for_ntp_most_visited, visit_context_ephemerality, title,
       top_level_url, frame_url, opener,
       chrome_ui_data == nullptr ? std::nullopt : chrome_ui_data->bookmark_id(),
       app_id_, std::move(context_annotations),
-      actor_task_id ? std::make_optional(actor_task_id.value()) : std::nullopt);
+      std::nullopt);
 
   if (ui::PageTransitionIsMainFrame(page_transition) &&
       virtual_url != navigation_handle->GetURL()) {
@@ -483,20 +369,6 @@ void HistoryTabHelper::OnURLVisited(
     app_id_ = std::nullopt;
   }
   history_service->RemoveObserver(this);
-}
-
-void HistoryTabHelper::OnPasswordStateUpdated(
-    sessions::SerializedNavigationEntry::PasswordState password_state) {
-  if (history::HistoryService* hs = GetHistoryService()) {
-    NavigationEntry* entry =
-        web_contents()->GetController().GetLastCommittedEntry();
-    if (entry) {
-      hs->SetPasswordStateForVisit(
-          history::ContextIDForWebContents(web_contents()),
-          entry->GetUniqueID(), web_contents()->GetLastCommittedURL(),
-          ConvertSessionsPasswordStateToHistory(password_state));
-    }
-  }
 }
 
 void HistoryTabHelper::DidFinishNavigation(
@@ -612,7 +484,7 @@ void HistoryTabHelper::DidOpenRequestedURL(
 }
 
 void HistoryTabHelper::OnLanguageDetermined(
-    const translate::LanguageDetectionDetails& details) {
+    const language_detection::LanguageDetectionDetails& details) {
   if (history::HistoryService* hs = GetHistoryService()) {
     NavigationEntry* entry =
         web_contents()->GetController().GetLastCommittedEntry();
@@ -689,65 +561,9 @@ bool HistoryTabHelper::IsEligibleTab(
     return true;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  if (web_contents()) {
-    auto* background_tab_manager =
-        BackgroundTabManager::FromWebContents(web_contents());
-    if (background_tab_manager) {
-      // No history insertion is done for now since this is a tab that
-      // speculates future navigations. Just caching and returning for now.
-      background_tab_manager->CacheHistory(add_page_args);
-      return false;
-    }
-  }
-  return true;
-#else
   // Don't update history if this web contents isn't associated with a tab.
   return GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
              web_contents()) != nullptr;
-#endif
 }
 
-#if BUILDFLAG(IS_ANDROID)
-void HistoryTabHelper::SetClearAppIdAfterFirstCommit() {
-  history::HistoryService* history_service = GetHistoryService();
-  if (!history_service) {
-    return;
-  }
-  clear_app_id_after_first_commit_ = true;
-  history_service->AddObserver(this);
-  history_service_ = history_service;
-}
-
-static void JNI_HistoryTabHelper_SetAppIdNative(
-    JNIEnv* env,
-    const std::optional<std::string>& app_id,
-    const base::android::JavaRef<jobject>& jweb_contents) {
-  auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
-  auto* history_tab_helper = HistoryTabHelper::FromWebContents(web_contents);
-  history_tab_helper->SetAppId(app_id);
-}
-static void JNI_HistoryTabHelper_SetAppIdForViewIntentNative(
-    JNIEnv* env,
-    const std::optional<std::string>& app_id,
-    const base::android::JavaRef<jobject>& jweb_contents) {
-  auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
-  auto* history_tab_helper = HistoryTabHelper::FromWebContents(web_contents);
-  history_tab_helper->SetClearAppIdAfterFirstCommit();
-  history_tab_helper->SetAppId(app_id);
-}
-static base::android::ScopedJavaLocalRef<jstring>
-JNI_HistoryTabHelper_GetAppIdForTestingNative(
-    JNIEnv* env,
-    const base::android::JavaRef<jobject>& jweb_contents) {
-  auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
-  auto* history_tab_helper = HistoryTabHelper::FromWebContents(web_contents);
-  auto appId = history_tab_helper->GetAppId();
-  return appId ? ConvertUTF8ToJavaString(env, *appId) : nullptr;
-}
-#endif
 WEB_CONTENTS_USER_DATA_KEY_IMPL(HistoryTabHelper);
-
-#if BUILDFLAG(IS_ANDROID)
-DEFINE_JNI(HistoryTabHelper)
-#endif

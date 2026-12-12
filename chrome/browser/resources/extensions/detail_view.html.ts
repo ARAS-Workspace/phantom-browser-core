@@ -79,28 +79,11 @@ this text can be found by Ctrl + F because it isn't hidden. -->
           <span class="section-title" aria-level="2">
             ${this.getMv2DeprecationMessageHeader_()}
           </span>
-          <div class="section-content"
-              .innerHTML="${this.getMv2DeprecationMessageSubtitle_()}">
-          </div>
         </div>
         <cr-button class="remove-button" @click="${this.onRemoveButtonClick_}"
             ?hidden="${!this.shouldShowMv2DeprecationRemoveButton_()}">
           $i18n{mv2DeprecationMessageRemoveButton}
         </cr-button>
-        <cr-icon-button class="icon-more-vert header-aligned-button"
-            id="actionMenuButton" @click="${this.onActionMenuButtonClick_}"
-            title="$i18n{moreOptions}"
-            aria-label="${this.getActionMenuButtonLabel_()}"
-            ?hidden="${!this.shouldShowMv2DeprecationActionMenu_()}">
-        </cr-icon-button>
-        <cr-action-menu id="actionMenu">
-          <button class="dropdown-item" id="findAlternativeAction"
-              ?hidden="${
-                  !this.shouldShowMv2DeprecationFindAlternativeAction_()}"
-              @click="${this.onFindAlternativeActionClick_}">
-            $i18n{mv2DeprecationPanelFindAlternativeButton}
-          </button>
-        </cr-action-menu>
       </div>
     ` : ''}
     <div class="cr-row first control-line" id="enable-section">
@@ -155,20 +138,12 @@ this text can be found by Ctrl + F because it isn't hidden. -->
           <cr-icon class="warning-icon" icon="cr:warning-filled"></cr-icon>
           <span>
             $i18n{itemSuspiciousInstall}
-            <a target="_blank" href="$i18n{suspiciousInstallHelpUrl}"
-                aria-label="$i18n{itemSuspiciousInstallLearnMore}">
-              $i18n{learnMore}
-            </a>
           </span>
         </div>
-        <div class="cr-row continuation warning control-line"
-            id="corrupted-warning" ?hidden="${!this.showRepairButton_()}">
+        <div class="cr-row continuation warning" id="corrupted-warning"
+            ?hidden="${!this.showCorruptedWarning_()}">
           <cr-icon class="warning-icon" icon="cr:warning-filled"></cr-icon>
           <span>$i18n{itemCorruptInstall}</span>
-          <cr-button id="repair-button" class="action-button"
-              @click="${this.onRepairClick_}">
-            $i18n{itemRepair}
-          </cr-button>
         </div>
         <div class="cr-row continuation warning" id="blocklisted-warning"
             ?hidden="${!this.shouldShowBlocklistText_()}">
@@ -192,22 +167,6 @@ this text can be found by Ctrl + F because it isn't hidden. -->
           <cr-icon class="warning-icon" icon="cr:warning-filled"></cr-icon>
           <span>$i18n{itemUnsupportedDeveloperModeDetails}</span>
         </div>
-      </div>
-    ` : ''}
-    ${this.showAllowlistWarning_() ? html`
-      <div id="allowlist-warning" class="cr-row continuation">
-        <cr-icon class="warning-icon"
-            icon="${this.webuiRoundedIconsEnabled_ ?
-                'extensions-icons:android-security-privacy-alert' :
-                'extensions-icons:safebrowsing_warning-old'}">
-        </cr-icon>
-        <span class="cr-secondary-text">
-          $i18n{itemAllowlistWarning}
-          <a href="$i18n{enhancedSafeBrowsingWarningHelpUrl}" target="_blank"
-              aria-label="$i18n{itemAllowlistWarningLearnMoreLabel}">
-            $i18n{learnMore}
-          </a>
-        </span>
       </div>
     ` : ''}
     <div class="section">
@@ -321,12 +280,6 @@ this text can be found by Ctrl + F because it isn't hidden. -->
                 @change="${this.onShowAccessRequestsChange_}">
               <div id="access-toggle-and-link">
                 <span>$i18n{itemShowAccessRequestsInToolbar}</span>
-                <a class="link-icon-button"
-                    aria-label="$i18n{itemShowAccessRequestsLearnMore}"
-                    href="$i18n{showAccessRequestsInToolbarLearnMoreLink}"
-                    target="_blank">
-                  <cr-icon icon="cr:help"></cr-icon>
-                </a>
               </div>
             </extensions-toggle-row>
           ` : ''}
@@ -418,10 +371,6 @@ this text can be found by Ctrl + F because it isn't hidden. -->
     <cr-link-row class="hr" ?hidden="${!this.data.manifestHomePageUrl.length}"
         id="extensionWebsite" label="$i18n{extensionWebsite}"
         @click="${this.onExtensionWebSiteClick_}" external>
-    </cr-link-row>
-    <cr-link-row class="hr" ?hidden="${!this.data.webStoreUrl.length}"
-        id="viewInStore" label="$i18n{viewInStore}"
-        @click="${this.onViewInStoreClick_}" external>
     </cr-link-row>
     <div class="section hr">
       <div class="section-title" role="heading" aria-level="2">

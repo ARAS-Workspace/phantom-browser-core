@@ -21,7 +21,6 @@
 #include "chrome/browser/prefs/browser_prefs.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
-#include "chrome/browser/profiles/profile_downloader.h"
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/chrome_signin_client_test_util.h"
@@ -33,7 +32,6 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
-#include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "components/profile_metrics/state.h"
 #include "components/signin/public/base/consent_level.h"
@@ -53,13 +51,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_unittest_util.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/glic/glic_pref_names.h"       // nogncheck
-#include "chrome/browser/glic/public/glic_enabling.h"  // nogncheck
-#include "chrome/browser/glic/test_support/glic_test_environment.h"  // nogncheck
-#include "chrome/browser/glic/test_support/glic_test_util.h"  // nogncheck
-#endif
 
 using ::testing::Return;
 
@@ -176,9 +167,6 @@ class GAIAInfoUpdateServiceTest : public testing::Test {
         .SetChromeSigninInterceptionUserChoice(gaia_id,
                                                ChromeSigninUserChoice::kSignin);
   }
-#if !BUILDFLAG(IS_ANDROID)
-  glic::GlicUnitTestEnvironment glic_test_env_;
-#endif
   content::BrowserTaskEnvironment task_environment_;
   raw_ptr<TestingProfileManager> testing_profile_manager_ = nullptr;
   raw_ptr<TestingProfile> profile_ = nullptr;
@@ -419,91 +407,3 @@ TEST_F(GAIAInfoUpdateServiceTest, SigninPrefsWithGaiaIdNotInChrome) {
   EXPECT_TRUE(HasAccountPrefs(gaia_id));
   EXPECT_FALSE(HasAccountPrefs(gaia_id_not_in_chrome));
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-class GAIAInfoUpdateServiceWithGlicEnablingTest
-    : public GAIAInfoUpdateServiceTest {
- public:
-  GAIAInfoUpdateServiceWithGlicEnablingTest() {
-    // Enable kGlic by default for testing.
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/
-        {features::kGlic, features::kGlicRollout},
-        /*disabled_features=*/{features::kGlicCountryFiltering,
-                               features::kGlicLocaleFiltering});
-
-    RegisterGeminiSettingsPrefs(pref_service_.registry());
-  }
-
-  // Expects that the primary account is set.
-  void MakeProfileGlicEligible() {
-    // Make the signed in account eligible.
-    AccountInfo primary_account_info =
-        identity_manager()->FindExtendedAccountInfo(
-            identity_manager()->GetPrimaryAccountInfo(
-                signin::ConsentLevel::kSignin));
-    CHECK(!primary_account_info.IsEmpty());
-
-    AccountCapabilitiesTestMutator mutator(&primary_account_info);
-    glic::SetGlicCapability(mutator, true);
-
-    signin::UpdateAccountInfoForAccount(identity_manager(),
-                                        primary_account_info);
-
-    // Enable enterprise policy for glic control
-    pref_service_.SetInteger(
-        optimization_guide::prefs::kGeminiSettings,
-        std::to_underlying(
-            optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(GAIAInfoUpdateServiceWithGlicEnablingTest, LogInLogOut) {
-  signin::WaitForRefreshTokensLoaded(identity_manager());
-
-  std::string email = "pat@example.com";
-  AccountInfo info = signin::MakePrimaryAccountAvailable(
-      identity_manager(), email, signin::ConsentLevel::kSignin);
-  EXPECT_TRUE(
-      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-
-  if (!syncer::IsReplaceSyncPromosWithSignInPromosEnabled()) {
-    EXPECT_FALSE(
-        identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSync));
-  }
-
-  info = GetValidAccountInfo(info.email, info.gaia, "Pat", "Pat Foo",
-                             std::string());
-  MakeProfileGlicEligible();
-  signin::UpdateAccountInfoForAccount(identity_manager(), info);
-  base::RunLoop().RunUntilIdle();
-
-  ASSERT_EQ(1u, storage()->GetNumberOfProfiles());
-  ProfileAttributesEntry* entry = storage()->GetAllProfilesAttributes().front();
-  EXPECT_EQ(entry->GetGAIAGivenName(), u"Pat");
-  EXPECT_EQ(entry->GetGAIAName(), u"Pat Foo");
-  EXPECT_EQ(entry->GetHostedDomain(), "");
-  EXPECT_EQ(entry->GetIsManaged(), signin::Tribool::kFalse);
-  EXPECT_TRUE(entry->IsGlicEligible());
-
-  gfx::Image gaia_picture = gfx::test::CreateImage(256, 256);
-  signin::SimulateAccountImageFetch(identity_manager(), info.account_id,
-                                    "GAIA_IMAGE_URL_WITH_SIZE", gaia_picture);
-  // Set a fake picture URL.
-  EXPECT_TRUE(gfx::test::AreImagesEqual(gaia_picture, entry->GetAvatarIcon()));
-  // Log out.
-  signin::ClearPrimaryAccount(identity_manager());
-  base::RunLoop().RunUntilIdle();
-
-  // Verify that the GAIA name and picture, and picture URL are unset.
-  EXPECT_TRUE(entry->GetGAIAGivenName().empty());
-  EXPECT_TRUE(entry->GetGAIAName().empty());
-  EXPECT_EQ(nullptr, entry->GetGAIAPicture());
-  EXPECT_FALSE(entry->GetHostedDomain().has_value());
-  EXPECT_EQ(entry->GetIsManaged(), signin::Tribool::kFalse);
-  EXPECT_FALSE(entry->IsGlicEligible());
-}
-#endif

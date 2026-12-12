@@ -24,35 +24,23 @@
 #include "chrome/browser/download/download_item_warning_data.h"
 #include "chrome/browser/download/download_item_web_app_data.h"
 #include "chrome/browser/download/download_ui_model.h"
-#include "chrome/browser/download/download_warning_desktop_hats_utils.h"
 #include "chrome/browser/download/offline_item_model_manager.h"
 #include "chrome/browser/download/offline_item_model_manager_factory.h"
 #include "chrome/browser/download/offline_item_utils.h"
-#include "chrome/browser/feature_engagement/tracker_factory.h"
 #include "chrome/browser/offline_items_collection/offline_content_aggregator_factory.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/download/bubble/download_toolbar_ui_controller.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "components/download/public/common/download_danger_type.h"
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_stats.h"
-#include "components/feature_engagement/public/tracker.h"
 #include "components/offline_items_collection/core/offline_content_aggregator.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/browser/download_manager.h"
-
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
-#endif
 
 namespace {
 
@@ -120,19 +108,7 @@ DownloadBubbleUIController::DownloadBubbleUIController(
       profile_(browser->GetProfile()),
       update_service_(update_service),
       offline_manager_(
-          OfflineItemModelManagerFactory::GetForBrowserContext(profile_)) {
-  if (MaybeGetDownloadWarningHatsTrigger(
-          DownloadWarningHatsType::kDownloadBubbleIgnore)) {
-    delayed_hats_launcher_ =
-        std::make_unique<DelayedDownloadWarningHatsLauncher>(
-            profile_, GetIgnoreDownloadBubbleWarningDelay(),
-            base::BindRepeating(&DownloadBubbleUIController::CompleteHatsPsd,
-                                weak_factory_.GetWeakPtr()));
-    browser_activity_watcher_ = std::make_unique<BrowserActivityWatcher>(
-        base::BindRepeating(&DownloadBubbleUIController::OnBrowserActivity,
-                            weak_factory_.GetWeakPtr()));
-  }
-}
+          OfflineItemModelManagerFactory::GetForBrowserContext(profile_)) {}
 
 DownloadBubbleUIController::~DownloadBubbleUIController() = default;
 
@@ -181,7 +157,7 @@ void DownloadBubbleUIController::OnOfflineItemUpdated(const OfflineItem& item) {
       model.ShouldShowInBubble() &&
       (browser_ == ProfileBrowserCollection::GetForProfile(profile_.get())
                        ->GetLastActiveBrowser());
-  // Consider dangerous in-progress downloads to be completed.
+  // Consider insecure in-progress downloads to be completed.
   bool is_done = model.IsDone() ||
                  (model.GetState() == download::DownloadItem::IN_PROGRESS &&
                   !IsModelInProgress(&model));
@@ -199,13 +175,10 @@ void DownloadBubbleUIController::OnDownloadItemUpdated(
       model.ShouldShowInBubble() &&
       (browser_ == ProfileBrowserCollection::GetForProfile(profile_.get())
                        ->GetLastActiveBrowser());
-  // Consider dangerous in-progress downloads to be completed.
+  // Consider insecure in-progress downloads to be completed.
   bool is_done = item->IsDone() ||
                  (item->GetState() == download::DownloadItem::IN_PROGRESS &&
                   !IsItemInProgress(item));
-  if (model.IsDangerous()) {
-    RecordDangerousDownloadShownToUser(item);
-  }
   display_controller_->OnUpdatedItem(is_done, may_show_details);
 }
 
@@ -233,7 +206,6 @@ std::vector<DownloadUIModelPtr> DownloadBubbleUIController::GetDownloadUIModels(
 
 std::vector<DownloadUIModelPtr> DownloadBubbleUIController::GetMainView() {
   last_partial_view_shown_time_ = std::nullopt;
-  last_primary_view_was_partial_ = false;
   return GetDownloadUIModels(/*is_main_view=*/true);
 }
 
@@ -254,7 +226,6 @@ std::vector<DownloadUIModelPtr> DownloadBubbleUIController::GetPartialView() {
   std::vector<DownloadUIModelPtr> list =
       GetDownloadUIModels(/*is_main_view=*/false);
   if (!list.empty()) {
-    last_primary_view_was_partial_ = true;
     last_partial_view_shown_time_ = std::make_optional(now);
   }
   return list;
@@ -280,36 +251,12 @@ void DownloadBubbleUIController::ProcessDownloadButtonPress(
   switch (command) {
     case DownloadCommands::KEEP:
     case DownloadCommands::DISCARD: {
-      if (safe_browsing::IsSafeBrowsingSurveysEnabled(*profile_->GetPrefs())) {
-        TrustSafetySentimentService* trust_safety_sentiment_service =
-            TrustSafetySentimentServiceFactory::GetForProfile(profile_);
-        if (trust_safety_sentiment_service) {
-          trust_safety_sentiment_service->InteractedWithDownloadWarningUI(
-              warning_surface, warning_action);
-        }
-      }
       DownloadItemWarningData::AddWarningActionEvent(item, warning_surface,
                                                      warning_action);
-      // Launch a HaTS survey. Note this needs to come before the command is
-      // executed, as that may change the state of the DownloadItem.
-      if (item && CanShowDownloadWarningHatsSurvey(item)) {
-        DownloadWarningHatsType survey_type =
-            command == DownloadCommands::KEEP
-                ? DownloadWarningHatsType::kDownloadBubbleBypass
-                : DownloadWarningHatsType::kDownloadBubbleHeed;
-        auto psd =
-            DownloadWarningHatsProductSpecificData::Create(survey_type, item);
-        CompleteHatsPsd(psd);
-        MaybeLaunchDownloadWarningHatsSurvey(profile_, psd);
-      }
       commands.ExecuteCommand(command);
       break;
     }
     case DownloadCommands::REVIEW:
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-      model->ReviewScanningVerdict(
-          browser_->GetTabStripModel()->GetActiveWebContents());
-#endif
       break;
     case DownloadCommands::RETRY:
       RetryDownload(model.get(), command);
@@ -318,36 +265,17 @@ void DownloadBubbleUIController::ProcessDownloadButtonPress(
       model->SetActionedOn(true);
       commands.ExecuteCommand(command);
       break;
-    case DownloadCommands::BYPASS_DEEP_SCANNING: {
-      DownloadItemWarningData::AddWarningActionEvent(
-          item, warning_surface,
-          DownloadItemWarningData::WarningAction::PROCEED_DEEP_SCAN);
-      // Launch a HaTS survey. Note this needs to come before the command is
-      // executed, as that may change the state of the DownloadItem.
-      if (item && CanShowDownloadWarningHatsSurvey(item)) {
-        auto psd = DownloadWarningHatsProductSpecificData::Create(
-            DownloadWarningHatsType::kDownloadBubbleBypass, item);
-        CompleteHatsPsd(psd);
-        MaybeLaunchDownloadWarningHatsSurvey(profile_, psd);
-      }
-      commands.ExecuteCommand(command);
-      break;
-    }
-    case DownloadCommands::LEARN_MORE_SCANNING:
     case DownloadCommands::LEARN_MORE_DOWNLOAD_BLOCKED:
       DownloadItemWarningData::AddWarningActionEvent(
           model->GetDownloadItem(), warning_surface,
           DownloadItemWarningData::WarningAction::OPEN_LEARN_MORE_LINK);
       commands.ExecuteCommand(command);
       break;
-    case DownloadCommands::DEEP_SCAN:
     case DownloadCommands::RESUME:
     case DownloadCommands::PAUSE:
     case DownloadCommands::OPEN_WHEN_COMPLETE:
     case DownloadCommands::SHOW_IN_FOLDER:
     case DownloadCommands::ALWAYS_OPEN_TYPE:
-    case DownloadCommands::CANCEL_DEEP_SCAN:
-    case DownloadCommands::OPEN_SAFE_BROWSING_SETTING:
       commands.ExecuteCommand(command);
       break;
     default:
@@ -416,32 +344,6 @@ void DownloadBubbleUIController::ScheduleCancelForEphemeralWarning(
       download_core_service->GetDownloadManagerDelegate();
   if (delegate) {
     delegate->ScheduleCancelForEphemeralWarning(guid);
-  }
-}
-
-void DownloadBubbleUIController::CompleteHatsPsd(
-    DownloadWarningHatsProductSpecificData& psd) {
-  psd.AddPartialViewInteraction(last_primary_view_was_partial());
-}
-
-void DownloadBubbleUIController::OnBrowserActivity() {
-  CHECK(browser_activity_watcher_);
-  CHECK(delayed_hats_launcher_);
-  delayed_hats_launcher_->RecordBrowserActivity();
-}
-
-void DownloadBubbleUIController::RecordDangerousDownloadShownToUser(
-    download::DownloadItem* download) {
-  feature_engagement::Tracker* tracker =
-      feature_engagement::TrackerFactory::GetForBrowserContext(
-          browser_->GetProfile());
-  tracker->NotifyEvent("download_bubble_dangerous_download_detected");
-
-  // Schedule a survey to be shown if the user ignores the survey for the whole
-  // delay period, but is otherwise actively using the browser.
-  if (CanShowDownloadWarningHatsSurvey(download) && delayed_hats_launcher_) {
-    delayed_hats_launcher_->TryScheduleTask(
-        DownloadWarningHatsType::kDownloadBubbleIgnore, download);
   }
 }
 

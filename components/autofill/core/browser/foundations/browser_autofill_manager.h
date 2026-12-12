@@ -38,7 +38,6 @@
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_manager.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/metrics/otp_form_event_logger.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_manager.h"
-#include "components/autofill/core/browser/integrators/password_manager/password_manager_delegate.h"
 #include "components/autofill/core/browser/integrators/touch_to_fill/touch_to_fill_autofill_delegate.h"
 #include "components/autofill/core/browser/integrators/touch_to_fill/touch_to_fill_payment_method_delegate.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
@@ -72,7 +71,6 @@ class FormFieldData;
 struct SuggestionsContext;
 
 namespace payments {
-class AiCardRecommendationManager;
 class AmountExtractionManager;
 class BnplManager;
 }  // namespace payments
@@ -196,16 +194,6 @@ class BrowserAutofillManager : public AutofillManager {
                             const FormGlobalId& form_id,
                             const FieldGlobalId& trigger_field_id);
 
-  // Defers the suggestion selection to the password manager.
-  void DelegateSelectToPasswordManager(const Suggestion& suggestion,
-                                       const FieldGlobalId& trigger_field_id);
-
-  // Defers the suggestion selection to the password manager.
-  void DelegateAcceptToPasswordManager(
-      const Suggestion& suggestion,
-      const AutofillSuggestionDelegate::SuggestionMetadata& metadata,
-      const FieldGlobalId& trigger_field_id);
-
   void DidShowSuggestions(
       base::span<const Suggestion> suggestions,
       base::optional_ref<const AutofillSuggestionDelegate::SuggestionMetadata>
@@ -244,11 +232,6 @@ class BrowserAutofillManager : public AutofillManager {
   // Gets the amount extraction manager owned by `this`. This will be used for
   // flows that require amount extraction from the page.
   virtual payments::AmountExtractionManager& GetAmountExtractionManager();
-
-  // Gets the AI card recommendation manager owned by `this`. This will be used
-  // to handle AI-based card recommendation flows.
-  virtual payments::AiCardRecommendationManager&
-  GetAiCardRecommendationManager();
 
   // Handles post-filling logic of `form`, like notifying observers and logging
   // form metrics.
@@ -442,8 +425,7 @@ class BrowserAutofillManager : public AutofillManager {
       const FormData& form,
       const FormStructure& form_structure,
       const FormFieldData& trigger_field,
-      const AutofillField& trigger_autofill_field,
-      AutofillSuggestionTriggerSource trigger_source);
+      const AutofillField& trigger_autofill_field);
 
   // Returns a list of suggestions from the stored loyalty cards for the given
   // last committed primary main frame URL obtained from `client()` and the
@@ -607,13 +589,6 @@ class BrowserAutofillManager : public AutofillManager {
       std::vector<Suggestion>& suggestions,
       std::vector<Suggestion> passkey_suggestions);
 
-  // Creates passkey suggestions that will be used in
-  // MergePasskeysAndExistingSuggestions.
-  // TODO(crbug.com/409962888): Remove after new suggestion generation logic is
-  // launched.
-  std::vector<Suggestion> CreatePasskeySuggestionsForMerge(
-      const FormFieldData& field);
-
   // Combines identity credential suggestions and existing suggestions into a
   // single list, prioritizing identity credential suggestions first.
   void MergeIdentityCredentialsAndAddressSuggestions(
@@ -647,15 +622,6 @@ class BrowserAutofillManager : public AutofillManager {
                                const AutofillProfile& filled_profile,
                                AutofillTriggerSource trigger_source,
                                bool is_refill);
-
-  // Updates Autofill Ai's model cache after server predictions were loaded.
-  void HandleLoadedServerPredictionsForAutofillAi(
-      base::span<const raw_ref<FormStructure>> forms);
-
-  // Retrieves the Autofill AI predictions for `form` in `cache` and adds them
-  // to `form`'s fields, then runs rationalization and sectioning.
-  void AddCachedAutofillAiPredictions(const AutofillAiModelCache& cache,
-                                      FormStructure& form);
 
   // Calls `OnDidIdentifyForms()` on all appropriate form event loggers,
   // depending on the form types of the `form_structure`.
@@ -702,12 +668,6 @@ class BrowserAutofillManager : public AutofillManager {
   // amount from merchant websites.
   // Lazily initialized: access only through GetAmountExtractionManager().
   std::unique_ptr<payments::AmountExtractionManager> amount_extraction_manager_;
-
-  // The AI card recommendation manager. This will be used to handle AI-based
-  // card recommendation flows.
-  // Lazily initialized: access only through GetAiCardRecommendationManager().
-  std::unique_ptr<payments::AiCardRecommendationManager>
-      ai_card_recommendation_manager_;
 
   // Helper class to autofill forms and fields. Do not use directly, use
   // form_filler() instead, because tests inject test objects.

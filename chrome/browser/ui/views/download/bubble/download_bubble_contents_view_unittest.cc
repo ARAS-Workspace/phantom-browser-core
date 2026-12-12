@@ -14,8 +14,6 @@
 #include "chrome/browser/download/mock_download_core_service.h"
 #include "chrome/browser/download/offline_item_utils.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
-#include "chrome/browser/ui/hats/mock_trust_safety_sentiment_service.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/views/download/bubble/download_bubble_navigation_handler.h"
 #include "chrome/browser/ui/views/download/bubble/download_bubble_primary_view.h"
 #include "chrome/browser/ui/views/download/bubble/download_bubble_row_view.h"
@@ -92,11 +90,10 @@ class DownloadBubbleContentsViewTest
           .WillRepeatedly(ReturnRefOfCopy(base::NumberToString(i)));
       EXPECT_CALL(*item, GetURL())
           .WillRepeatedly(ReturnRefOfCopy(GURL("https://chromium.org")));
-      // Make the download dangerous so that showing the security view is valid.
-      EXPECT_CALL(*item, GetDangerType())
-          .WillRepeatedly(Return(download::DownloadDangerType::
-                                     DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE));
-      EXPECT_CALL(*item, IsDangerous()).WillRepeatedly(Return(true));
+      // Make the download insecure so that showing the security view is valid.
+      EXPECT_CALL(*item, GetInsecureDownloadStatus())
+          .WillRepeatedly(
+              Return(download::DownloadItem::InsecureDownloadStatus::WARN));
       EXPECT_CALL(*item, GetReferrerUrl())
           .WillRepeatedly(ReturnRefOfCopy(GURL("https://chromium.org")));
       EXPECT_CALL(*item, GetTargetFilePath())
@@ -164,25 +161,9 @@ class DownloadBubbleContentsViewTest
     bubble_delegate_->GetWidget()->Show();
   }
 
-  void SetUpMockTrustSafetySentimentSurveys() {
-    mock_sentiment_service_ = static_cast<MockTrustSafetySentimentService*>(
-        TrustSafetySentimentServiceFactory::GetInstance()
-            ->SetTestingFactoryAndUse(
-                profile_,
-                base::BindRepeating(&BuildMockTrustSafetySentimentService)));
-  }
-
-  void ExpectInteractedWithDownloadUICalled() {
-    EXPECT_CALL(*mock_sentiment_service_,
-                InteractedWithDownloadWarningUI(
-                    DownloadItemWarningData::WarningSurface::BUBBLE_SUBPAGE,
-                    DownloadItemWarningData::WarningAction::DISCARD));
-  }
-
   void TearDown() override {
     profile_ = nullptr;
     bubble_delegate_ = nullptr;
-    mock_sentiment_service_ = nullptr;
     // All windows need to be closed before tear down.
     anchor_widget_.reset();
     ChromeViewsTestBase::TearDown();
@@ -207,7 +188,6 @@ class DownloadBubbleContentsViewTest
   std::unique_ptr<views::Widget> anchor_widget_;
 
   std::unique_ptr<DownloadBubbleContentsView> contents_view_;
-  raw_ptr<MockTrustSafetySentimentService> mock_sentiment_service_ = nullptr;
 };
 
 // The test parameter is whether the primary view is the partial view.
@@ -330,76 +310,24 @@ TEST_P(DownloadBubbleContentsViewTest, ProcessSecuritySubpageButtonPress) {
       DownloadCommands::Command::DISCARD);
 }
 
-TEST_P(DownloadBubbleContentsViewTest,
-       TrustSafetySentimentInteractedWithDownloadWarningUI) {
-  SetUpMockTrustSafetySentimentSurveys();
-  ExpectInteractedWithDownloadUICalled();
+// Keeping an insecure download from the security subpage validates it.
+TEST_P(DownloadBubbleContentsViewTest, ProcessSecuritySubpageButtonPressKeep) {
+  EXPECT_CALL(*download_items_[0], GetDangerType())
+      .WillRepeatedly(Return(
+          download::DownloadDangerType::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS));
+  EXPECT_CALL(*download_items_[0], IsDangerous()).WillRepeatedly(Return(false));
+  EXPECT_CALL(*download_items_[0], IsInsecure()).WillRepeatedly(Return(true));
+  EXPECT_CALL(*download_items_[0], GetInsecureDownloadStatus())
+      .WillRepeatedly(
+          Return(download::DownloadItem::InsecureDownloadStatus::BLOCK));
   contents_view_->ShowSecurityPage(
       OfflineItemUtils::GetContentIdForDownload(download_items_[0].get()));
+  EXPECT_TRUE(contents_view_->security_view_for_testing()->IsInitialized());
+
+  EXPECT_CALL(*download_items_[0], ValidateInsecureDownload());
   contents_view_->ProcessSecuritySubpageButtonPress(
       OfflineItemUtils::GetContentIdForDownload(download_items_[0].get()),
-      DownloadCommands::Command::DISCARD);
-}
-
-TEST_P(DownloadBubbleContentsViewTest, AddSecuritySubpageWarningActionEvent) {
-  contents_view_->ShowSecurityPage(
-      OfflineItemUtils::GetContentIdForDownload(download_items_[0].get()));
-  EXPECT_TRUE(contents_view_->security_view_for_testing()->IsInitialized());
-
-  // First action is required to be SHOWN.
-  DownloadItemWarningData::AddWarningActionEvent(
-      download_items_[0].get(),
-      DownloadItemWarningData::WarningSurface::BUBBLE_MAINPAGE,
-      DownloadItemWarningData::WarningAction::SHOWN);
-
-  contents_view_->AddSecuritySubpageWarningActionEvent(
-      OfflineItemUtils::GetContentIdForDownload(download_items_[0].get()),
-      DownloadItemWarningData::WarningAction::BACK);
-
-  std::vector<DownloadItemWarningData::WarningActionEvent> events =
-      DownloadItemWarningData::GetWarningActionEvents(download_items_[0].get());
-  ASSERT_EQ(events.size(), 1u);
-  EXPECT_EQ(events[0].action, DownloadItemWarningData::WarningAction::BACK);
-}
-
-TEST_P(DownloadBubbleContentsViewTest, LogDismissOnDestroyed) {
-  contents_view_->ShowSecurityPage(
-      OfflineItemUtils::GetContentIdForDownload(download_items_[0].get()));
-  EXPECT_TRUE(contents_view_->security_view_for_testing()->IsInitialized());
-
-  // First action is required to be SHOWN.
-  DownloadItemWarningData::AddWarningActionEvent(
-      download_items_[0].get(),
-      DownloadItemWarningData::WarningSurface::BUBBLE_MAINPAGE,
-      DownloadItemWarningData::WarningAction::SHOWN);
-
-  contents_view_.reset();
-
-  std::vector<DownloadItemWarningData::WarningActionEvent> events =
-      DownloadItemWarningData::GetWarningActionEvents(download_items_[0].get());
-  ASSERT_EQ(events.size(), 1u);
-  EXPECT_EQ(events[0].action, DownloadItemWarningData::WarningAction::DISMISS);
-}
-
-TEST_P(DownloadBubbleContentsViewTest,
-       DontLogDismissOnDestroyedIfSecurityViewNotShown) {
-  contents_view_->ShowSecurityPage(
-      OfflineItemUtils::GetContentIdForDownload(download_items_[0].get()));
-  EXPECT_TRUE(contents_view_->security_view_for_testing()->IsInitialized());
-
-  // First action is required to be SHOWN.
-  DownloadItemWarningData::AddWarningActionEvent(
-      download_items_[0].get(),
-      DownloadItemWarningData::WarningSurface::BUBBLE_MAINPAGE,
-      DownloadItemWarningData::WarningAction::SHOWN);
-
-  contents_view_->ShowPrimaryPage();
-
-  contents_view_.reset();
-
-  std::vector<DownloadItemWarningData::WarningActionEvent> events =
-      DownloadItemWarningData::GetWarningActionEvents(download_items_[0].get());
-  EXPECT_TRUE(events.empty());
+      DownloadCommands::Command::KEEP);
 }
 
 TEST_P(DownloadBubbleContentsViewTest,

@@ -23,19 +23,21 @@
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/open_from_clipboard/fake_clipboard_recent_content.h"
 #include "components/search_engines/search_engines_test_environment.h"
+#include "components/search_engines/template_url.h"
+#include "components/search_engines/template_url_data_util.h"
+#include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_service_client.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_focus_type.pb.h"
 #include "third_party/omnibox_proto/groups.pb.h"
+#include "third_party/search_engines_data/resources/definitions/prepopulated_engines.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_IOS)
 #include "ui/base/clipboard/test/test_clipboard.h"  // nogncheck
-#endif
 
 namespace {
 
@@ -125,6 +127,18 @@ class ClipboardProviderTest : public testing::Test,
     matches_image_match_ = match;
   }
 
+  // The fallback default search provider is DuckDuckGo; add Google and make
+  // it the user selected default search provider.
+  void SelectGoogleAsDefaultSearchProvider() {
+    TemplateURLService* service =
+        search_engines_test_environment_.template_url_service();
+    TemplateURL* google_provider = service->Add(
+        std::make_unique<TemplateURL>(*TemplateURLDataFromPrepopulatedEngine(
+            TemplateURLPrepopulateData::google)));
+    ASSERT_TRUE(google_provider);
+    service->SetUserSelectedDefaultSearchProvider(google_provider);
+  }
+
  protected:
   // AutocompleteProviderListener:
   void OnProviderUpdate(bool updated_matches,
@@ -162,7 +176,6 @@ TEST_F(ClipboardProviderTest, EmptyClipboard) {
   EXPECT_TRUE(provider_->matches().empty());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ClipboardProviderTest, MatchesImage) {
   client_->set_template_url_service(
       search_engines_test_environment_.template_url_service());
@@ -178,7 +191,6 @@ TEST_F(ClipboardProviderTest, MatchesImage) {
   ASSERT_TRUE(matches_image_match_);
   EXPECT_EQ(AutocompleteMatchType::CLIPBOARD_IMAGE, matches_image_match_->type);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ClipboardProviderTest, DeleteMatch) {
   client_->set_template_url_service(
@@ -229,6 +241,7 @@ TEST_F(ClipboardProviderTest, CreateBlankImageMatchOnStart) {
   client_->set_template_url_service(
       search_engines_test_environment_.template_url_service());
 
+  SelectGoogleAsDefaultSearchProvider();
   gfx::Image test_image = gfx::test::CreateImage(/*width=*/10, /*height=*/10);
   SetClipboardImage(test_image);
   provider_->Start(
@@ -375,6 +388,7 @@ TEST_F(ClipboardProviderTest, CreateTextMatchWithContent) {
 }
 
 TEST_F(ClipboardProviderTest, CreateImageMatchWithContent) {
+  SelectGoogleAsDefaultSearchProvider();
   {
     SCOPED_TRACE("Copy Image");
     gfx::Image test_image = gfx::test::CreateImage(/*width=*/10, /*height=*/10);
@@ -403,66 +417,3 @@ TEST_F(ClipboardProviderTest, CreateImageMatchWithContent) {
     waiter.WaitForMatchUpdated();
   }
 }
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(ClipboardProviderTest, Android_MergedWithPZPSGroupOnNTP) {
-  SetClipboardText(kClipboardText);
-  client_->set_template_url_service(
-      search_engines_test_environment_.template_url_service());
-
-  AutocompleteInput input(std::u16string(), metrics::OmniboxEventProto::NTP,
-                          classifier_);
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-
-  provider_->Start(input, false);
-
-  // Expect the clipboard entry, but not the content. Content is not directly
-  // available on mobile devices - the user needs to explicitly ask to reveal
-  // the content.
-  ASSERT_EQ(provider_->matches().size(), 1U);
-  const auto& match = provider_->matches().back();
-  EXPECT_EQ(AutocompleteMatchType::CLIPBOARD_TEXT, match.type);
-  EXPECT_EQ(omnibox::GROUP_PERSONALIZED_ZERO_SUGGEST,
-            match.suggestion_group_id);
-}
-
-TEST_F(ClipboardProviderTest, Android_StandaloneSuggestionOnSearchActivity) {
-  SetClipboardText(kClipboardText);
-  client_->set_template_url_service(
-      search_engines_test_environment_.template_url_service());
-
-  AutocompleteInput input(std::u16string(),
-                          metrics::OmniboxEventProto::ANDROID_SHORTCUTS_WIDGET,
-                          classifier_);
-  input.set_focus_type(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-
-  provider_->Start(input, false);
-
-  // Expect the clipboard entry, but not the content. Content is not directly
-  // available on mobile devices - the user needs to explicitly ask to reveal
-  // the content.
-  ASSERT_EQ(provider_->matches().size(), 1U);
-  const auto& match = provider_->matches().back();
-  EXPECT_EQ(AutocompleteMatchType::CLIPBOARD_TEXT, match.type);
-  EXPECT_EQ(omnibox::GROUP_MOBILE_CLIPBOARD, match.suggestion_group_id);
-}
-
-TEST_F(ClipboardProviderTest, Android_StandaloneSuggestionInNonNTPContext) {
-  SetClipboardText(kClipboardText);
-  client_->set_template_url_service(
-      search_engines_test_environment_.template_url_service());
-
-  AutocompleteInput input =
-      CreateAutocompleteInput(metrics::OmniboxFocusType::INTERACTION_FOCUS);
-
-  provider_->Start(input, false);
-
-  // Expect the clipboard entry, but not the content. Content is not directly
-  // available on mobile devices - the user needs to explicitly ask to reveal
-  // the content.
-  ASSERT_EQ(provider_->matches().size(), 1U);
-  const auto& match = provider_->matches().back();
-  EXPECT_EQ(AutocompleteMatchType::CLIPBOARD_TEXT, match.type);
-  EXPECT_EQ(omnibox::GROUP_MOBILE_CLIPBOARD, match.suggestion_group_id);
-}
-#endif

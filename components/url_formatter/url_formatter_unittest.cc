@@ -14,7 +14,6 @@
 #include "base/logging.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
-#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -103,6 +102,10 @@ TEST(UrlFormatterTest, FormatUrl) {
 
       {"Simple URL", "http://www.google.com/", default_format_type,
        base::UnescapeRule::NORMAL, L"http://www.google.com/", 7},
+
+      {"chrome: scheme is shown as phantom:", "chrome://settings/help",
+       default_format_type, base::UnescapeRule::NORMAL,
+       L"phantom://settings/help", 10},
 
       {"With a port number and a reference",
        "http://www.google.com:8080/#\xE3\x82\xB0", default_format_type,
@@ -206,15 +209,9 @@ TEST(UrlFormatterTest, FormatUrl) {
        7},
 
       // -------- omit file: --------
-#if BUILDFLAG(IS_WIN)
-      {"omit file on Windows", "file:///C:/Users/homedirname/folder/file.pdf/",
-       kFormatUrlOmitFileScheme, base::UnescapeRule::NORMAL,
-       L"C:/Users/homedirname/folder/file.pdf/", static_cast<size_t>(-1)},
-#else
       {"omit file", "file:///Users/homedirname/folder/file.pdf/",
        kFormatUrlOmitFileScheme, base::UnescapeRule::NORMAL,
        L"/Users/homedirname/folder/file.pdf/", 0},
-#endif
       // -------- omit mailto: --------
       { "omit mailto", "mailto:foo@bar.com",
       kFormatUrlOmitMailToScheme, base::UnescapeRule::NORMAL,
@@ -267,19 +264,11 @@ TEST(UrlFormatterTest, FormatUrl) {
            kFormatUrlOmitTrivialSubdomains | kFormatUrlTrimAfterHost,
        base::UnescapeRule::NORMAL, L"view-source:https://www.google.com/foo",
        20},
-#if BUILDFLAG(IS_WIN)
-      {"view-source should not omit file on Windows",
-       "view-source:file:///C:/Users/homedirname/folder/file.pdf/",
-       kFormatUrlOmitDefaults | kFormatUrlOmitFileScheme,
-       base::UnescapeRule::NORMAL,
-       L"view-source:file:///C:/Users/homedirname/folder/file.pdf/", 19},
-#else
       {"view-source should not omit file",
        "view-source:file:///Users/homedirname/folder/file.pdf/",
        kFormatUrlOmitDefaults | kFormatUrlOmitFileScheme,
        base::UnescapeRule::NORMAL,
        L"view-source:file:///Users/homedirname/folder/file.pdf/", 19},
-#endif
 
       // -------- omit https --------
       {"omit https", "https://www.google.com/", kFormatUrlOmitHTTPS,
@@ -355,47 +344,6 @@ TEST(UrlFormatterTest, FormatUrl) {
       {"omit trivial subdomains but leave alone if host itself is a registry",
        "http://co.uk/", kFormatUrlOmitTrivialSubdomains,
        base::UnescapeRule::NORMAL, L"http://co.uk/", 7},
-
-#if BUILDFLAG(IS_IOS)
-      // -------- omit mobile prefix --------
-      {"omit mobile prefix - trim leading m.",
-       "http://m.wikipedia.org/", kFormatUrlOmitMobilePrefix,
-       base::UnescapeRule::NORMAL, L"http://wikipedia.org/", 7},
-      {"omit mobile prefix - trim leading m., but don't trim www",
-       "http://m.www.google.com/", kFormatUrlOmitMobilePrefix,
-       base::UnescapeRule::NORMAL, L"http://www.google.com/", 7},
-      {"omit mobile prefix - trim first m. only",
-       "http://m.m.m.wikipedia.org/", kFormatUrlOmitMobilePrefix,
-       base::UnescapeRule::NORMAL, L"http://m.m.wikipedia.org/", 7},
-      {"omit mobile prefix - don't trim m. from middle",
-       "http://en.m.wikipedia.org/", kFormatUrlOmitMobilePrefix,
-       base::UnescapeRule::NORMAL, L"http://en.m.wikipedia.org/", 7},
-      {"omit mobile prefix - don't do blind substring matches for m.",
-       "http://foom.google.com/", kFormatUrlOmitMobilePrefix,
-       base::UnescapeRule::NORMAL, L"http://foom.google.com/", 7},
-      {"omit mobile prefix - don't crash on multiple delimiters",
-       "http://m....foobar...google.com/", kFormatUrlOmitMobilePrefix,
-       base::UnescapeRule::NORMAL, L"http://...foobar...google.com/", 7},
-      {"omit mobile prefix - sanity check for ordinary subdomains",
-       "http://mail.yahoo.com/", kFormatUrlOmitMobilePrefix,
-       base::UnescapeRule::NORMAL, L"http://mail.yahoo.com/", 7},
-      {"omit mobile prefix - sanity check for path",
-       "http://google.com/www.m.foobar", kFormatUrlOmitMobilePrefix,
-       base::UnescapeRule::NORMAL, L"http://google.com/www.m.foobar", 7},
-
-      // -------- omit mobile prefix and trivial subdomains --------
-      {"omit mobile prefix and trivial subdomains - trim leading m. and www.",
-      "http://m.www.wikipedia.org/", kFormatUrlOmitMobilePrefix | kFormatUrlOmitTrivialSubdomains,
-       base::UnescapeRule::NORMAL, L"http://wikipedia.org/", 7},
-      {"omit mobile prefix and trivial subdomains - trim leading m., "
-       "but don't trim www", "http://m.wwwwikipedia.org/",
-       kFormatUrlOmitMobilePrefix | kFormatUrlOmitTrivialSubdomains,
-       base::UnescapeRule::NORMAL, L"http://wwwwikipedia.org/", 7},
-      {"omit mobile prefix and trivial subdomains - trim leading www. and m.",
-      "http://www.m.wikipedia.org/", kFormatUrlOmitMobilePrefix |
-       kFormatUrlOmitTrivialSubdomains, base::UnescapeRule::NORMAL,
-       L"http://wikipedia.org/", 7},
-#endif
 
       // -------- trim after host --------
       {"omit the trailing slash when ommitting the path", "http://google.com/",

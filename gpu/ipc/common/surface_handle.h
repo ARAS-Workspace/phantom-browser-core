@@ -9,7 +9,7 @@
 
 #include "build/build_config.h"
 
-#if (BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_OZONE))
+#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_OZONE)
 #include "ui/gfx/native_ui_types.h"
 #define GPU_SURFACE_HANDLE_IS_ACCELERATED_WINDOW
 #endif
@@ -29,9 +29,6 @@ namespace gpu {
 #if defined(GPU_SURFACE_HANDLE_IS_ACCELERATED_WINDOW)
 using SurfaceHandle = gfx::AcceleratedWidget;
 constexpr SurfaceHandle kNullSurfaceHandle = gfx::kNullAcceleratedWidget;
-#elif BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
-using SurfaceHandle = int32_t;
-constexpr SurfaceHandle kNullSurfaceHandle = 0;
 #else
 #error Platform not supported.
 #endif

@@ -12,7 +12,6 @@
 #include <memory>
 #include <string>
 
-#include "ash/constants/web_app_id_constants.h"
 #include "base/byte_size.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
@@ -34,14 +33,8 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
-#include "base/test/test_future.h"
-#include "base/version_info/version_info.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/apps/app_service/app_registry_cache_waiter.h"
-#include "chrome/browser/apps/app_service/app_service_proxy.h"
-#include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
-#include "chrome/browser/apps/app_service/browser_app_launcher.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_content_browser_client.h"
@@ -65,7 +58,6 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/sessions/session_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/ui/bookmarks/bookmark_bar_controller.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_commands.h"
@@ -80,34 +72,23 @@
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
-#include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/fullscreen/browser_window_fullscreen_controller.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
-#include "chrome/browser/ui/search/search_tab_helper.h"
 #include "chrome/browser/ui/startup/launch_mode_recorder.h"
-#include "chrome/browser/ui/startup/startup_browser_creator.h"
 #include "chrome/browser/ui/startup/startup_browser_creator_impl.h"
 #include "chrome/browser/ui/startup/startup_types.h"
-#include "chrome/browser/ui/startup/web_app_startup_utils.h"
 #include "chrome/browser/ui/tabs/pinned_tab_codec.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/window_feature_controller/window_feature_controller.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
-#include "chrome/browser/web_applications/policy/web_app_policy_constants.h"
-#include "chrome/browser/web_applications/policy/web_app_policy_manager.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/common/buildflags.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
-#include "chrome/common/extensions/manifest_handlers/app_launch_info.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/grit/branded_strings.h"
@@ -118,7 +99,6 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
-#include "components/captive_portal/core/buildflags.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/embedder_support/switches.h"
 #include "components/javascript_dialogs/app_modal_dialog_controller.h"
@@ -127,18 +107,13 @@
 #include "components/javascript_dialogs/tab_modal_dialog_manager.h"
 #include "components/keep_alive_registry/keep_alive_types.h"
 #include "components/keep_alive_registry/scoped_keep_alive.h"
-#include "components/omnibox/common/omnibox_focus_state.h"
+#include "components/language_detection/core/language_detection_details.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
-#include "components/services/app_service/public/cpp/app_launch_params.h"
-#include "components/services/app_service/public/cpp/app_launch_util.h"
 #include "components/sessions/core/command_storage_manager_test_helper.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/translate/core/browser/language_state.h"
-#include "components/translate/core/common/language_detection_details.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
-#include "components/webapps/common/web_app_id.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/favicon_status.h"
@@ -188,18 +163,6 @@
 #include "chrome/browser/ui/cocoa/test/run_loop_testing.h"
 #include "ui/accelerated_widget_mac/ca_transaction_observer.h"
 #include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/i18n/rtl.h"
-#include "base/test/file_path_reparse_point_win.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chrome/test/base/testing_profile.h"
-#include "components/user_manager/user_names.h"
-
 #endif
 
 using base::ASCIIToUTF16;
@@ -421,18 +384,8 @@ class BrowserTest : public extensions::ExtensionBrowserTest {
   std::u16string LocaleWindowCaptionFromPageTitle(
       const std::u16string& expected_title) {
     std::u16string page_title = WindowCaptionFromPageTitle(expected_title);
-#if BUILDFLAG(IS_WIN)
-    std::string locale = g_browser_process->GetApplicationLocale();
-    if (base::i18n::GetTextDirectionForLocale(locale.c_str()) ==
-        base::i18n::RIGHT_TO_LEFT) {
-      base::i18n::WrapStringWithLTRFormatting(&page_title);
-    }
-
-    return page_title;
-#else
     // Do we need to use the above code on POSIX as well?
     return page_title;
-#endif
   }
 
   void OpenURLFromTab(WebContents* source, OpenURLParams params) {
@@ -453,9 +406,6 @@ class BrowserTest : public extensions::ExtensionBrowserTest {
     }
     NOTREACHED();
   }
-
- private:
-  web_app::OsIntegrationTestOverrideBlockingRegistration faked_os_integration_;
 };
 
 // Launch the app on a page with no title, check that the app title was set
@@ -534,38 +484,6 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, Title) {
   ASSERT_TRUE(ui_test_utils::GetCurrentTabTitle(browser(), &tab_title));
   EXPECT_EQ(test_title, tab_title);
 }
-
-#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-// Check that the title is different when a page is opened in a captive portal
-// window.
-IN_PROC_BROWSER_TEST_F(BrowserTest, CaptivePortalWindowTitle) {
-  const GURL url = chrome_test_utils::GetTestUrl(
-      base::FilePath(base::FilePath::kCurrentDirectory),
-      base::FilePath(kTitle2File));
-  NavigateParams captive_portal_params(browser(), url,
-                                       ui::PAGE_TRANSITION_TYPED);
-  captive_portal_params.disposition = WindowOpenDisposition::NEW_POPUP;
-  captive_portal_params.captive_portal_window_type =
-      captive_portal::CaptivePortalWindowType::kPopup;
-  ui_test_utils::NavigateToURL(&captive_portal_params);
-  std::u16string captive_portal_window_title =
-      WindowMetadataController::From(
-          GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-              captive_portal_params.navigated_or_inserted_contents))
-          ->GetWindowTitleForCurrentTab(true /* include_app_name */);
-
-  NavigateParams normal_params(browser(), url, ui::PAGE_TRANSITION_TYPED);
-  normal_params.disposition = WindowOpenDisposition::NEW_POPUP;
-  ui_test_utils::NavigateToURL(&normal_params);
-  std::u16string normal_window_title =
-      WindowMetadataController::From(
-          GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-              normal_params.navigated_or_inserted_contents))
-          ->GetWindowTitleForCurrentTab(true /* include_app_name */);
-
-  ASSERT_NE(captive_portal_window_title, normal_window_title);
-}
-#endif
 
 IN_PROC_BROWSER_TEST_F(BrowserTest, NoJavaScriptDialogsActivateTab) {
   // Set up two tabs, with the tab at index 0 active.
@@ -690,8 +608,8 @@ IN_PROC_BROWSER_TEST_F(
 // verifying that we don't crash when we pass this limit.
 // Warning: this test can take >30 seconds when running on a slow (low
 // memory?) Mac builder.
-// Test is flaky on Win, Linux, Mac: https://crbug.com/40702340.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+// Test is flaky on Linux, Mac: https://crbug.com/40702340.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #define MAYBE_ThirtyFourTabs DISABLED_ThirtyFourTabs
 #else
 #define MAYBE_ThirtyFourTabs ThirtyFourTabs
@@ -1272,97 +1190,6 @@ IN_PROC_BROWSER_TEST_F(BrowserTest,
   EXPECT_EQ(expected_favicon_url.spec(), entry->GetFavicon().url.spec());
 }
 
-// Makes sure TabClosing is sent when uninstalling an extension that is an app
-// tab.
-IN_PROC_BROWSER_TEST_F(BrowserTest, TabClosingWhenRemovingExtension) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url(embedded_test_server()->GetURL("/empty.html"));
-  TabStripModel* model = browser()->tab_strip_model();
-
-  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII("app/")));
-
-  const Extension* extension_app = GetExtension();
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  std::unique_ptr<WebContents> app_contents =
-      WebContents::Create(WebContents::CreateParams(browser()->GetProfile()));
-  extensions::AppTabHelper::CreateForWebContents(app_contents.get());
-  extensions::AppTabHelper* extensions_tab_helper =
-      extensions::AppTabHelper::FromWebContents(app_contents.get());
-  ASSERT_TRUE(extensions_tab_helper);
-  extensions_tab_helper->SetExtensionApp(extension_app);
-
-  model->AddWebContents(std::move(app_contents), 0,
-                        ui::PageTransitionFromInt(0), AddTabTypes::ADD_NONE);
-  model->SetTabPinned(0, true);
-  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-
-  TabClosingObserver observer;
-  model->AddObserver(&observer);
-
-  // Uninstall the extension and make sure TabClosing is sent.
-  extensions::ExtensionRegistrar::Get(browser()->GetProfile())
-      ->UninstallExtension(GetExtension()->id(),
-                           extensions::UNINSTALL_REASON_FOR_TESTING, nullptr);
-  EXPECT_EQ(1, observer.closing_count());
-
-  model->RemoveObserver(&observer);
-
-  // There should only be one tab now.
-  ASSERT_EQ(1, browser()->tab_strip_model()->count());
-}
-
-// Open with --app-id=<id>, and see that an application window opens by default.
-#if !BUILDFLAG(IS_CHROMEOS)
-// TODO(https://crbug.com/399807131): Re-enable on chrome win builders.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_AppIdSwitch DISABLED_AppIdSwitch
-#else
-#define MAYBE_AppIdSwitch AppIdSwitch
-#endif
-IN_PROC_BROWSER_TEST_F(BrowserTest, MAYBE_AppIdSwitch) {
-  base::HistogramTester tester;
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // There should be one browser and one tab to start with.
-  EXPECT_EQ(1u, ProfileBrowserCollection::GetForProfile(browser()->GetProfile())
-                    ->GetSize());
-  ASSERT_EQ(1, browser()->tab_strip_model()->count());
-
-  // Load an app.
-  webapps::AppId app_id = web_app::test::InstallDummyWebApp(
-      browser()->GetProfile(), "testapp", GURL("https://testapp.com"));
-  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
-  command_line.AppendSwitchASCII(switches::kAppId, app_id);
-
-  ui_test_utils::BrowserCreatedObserver browser_created_observer;
-  base::test::TestFuture<void> launch_done;
-  web_app::startup::SetStartupDoneCallbackForTesting(launch_done.GetCallback());
-  EXPECT_TRUE(StartupBrowserCreator().ProcessCmdLineImpl(
-      command_line, base::FilePath(), chrome::startup::IsProcessStartup::kNo,
-      {browser()->GetProfile(), StartupProfileMode::kBrowserWindow}, {}));
-
-  ASSERT_TRUE(launch_done.Wait());
-  Browser* app_browser = browser_created_observer.Wait();
-  EXPECT_EQ(app_browser->GetType(), BrowserWindowInterface::Type::TYPE_APP);
-
-#if BUILDFLAG(IS_WIN)
-  {  // From launch_mode_recorder.cc:
-    constexpr char kLaunchModesHistogram[] = "Launch.Mode2";
-    const base::HistogramBase::Sample32 kWebAppOther = 22;
-
-    tester.ExpectUniqueSample(kLaunchModesHistogram, kWebAppOther, 1);
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
-  // Check that the number of browsers and tabs is correct.
-  EXPECT_EQ(2u, ProfileBrowserCollection::GetForProfile(browser()->GetProfile())
-                    ->GetSize());
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
 // Overscroll is only enabled on Aura platforms currently, and even then only
 // when a specific feature (OverscrollHistoryNavigation) is enabled.
 #if defined(USE_AURA)
@@ -1395,51 +1222,22 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, OverscrollDisabledInDevToolsWindows) {
 }
 #endif
 
-// Open an app window and the dev tools window and ensure that the location
-// bar settings are correct.
+// Open a dev tools window and ensure that the location bar settings are
+// correct.
 IN_PROC_BROWSER_TEST_F(BrowserTest, ShouldShowLocationBar) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // Load an app.
-  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII("app/")));
-  const Extension* extension_app = GetExtension();
-
-  // Launch it in a window, as AppLauncherHandler::HandleLaunchApp() would.
-  auto browser_created_observer =
-      std::make_optional<ui_test_utils::BrowserCreatedObserver>();
-  WebContents* app_window =
-      apps::AppServiceProxyFactory::GetForProfile(browser()->GetProfile())
-          ->BrowserAppLauncher()
-          ->LaunchAppWithParamsForTesting(apps::AppLaunchParams(
-              extension_app->id(),
-              apps::LaunchContainer::kLaunchContainerWindow,
-              WindowOpenDisposition::NEW_WINDOW,
-              apps::LaunchSource::kFromTest));
-  ASSERT_TRUE(app_window);
-  Browser* const app_browser = browser_created_observer->Wait();
-
-  browser_created_observer.emplace();
+  ui_test_utils::BrowserCreatedObserver browser_created_observer;
   DevToolsWindow* devtools_window =
       DevToolsWindowTesting::OpenDevToolsWindowSync(browser(), false);
-  Browser* const dev_tools_browser = browser_created_observer->Wait();
+  Browser* const dev_tools_browser = browser_created_observer.Wait();
 
-  // The launch should have created a new app browser and a dev tools browser.
-  ASSERT_EQ(3u, ProfileBrowserCollection::GetForProfile(browser()->GetProfile())
+  // Opening the dev tools window should have created a new browser.
+  ASSERT_EQ(2u, ProfileBrowserCollection::GetForProfile(browser()->GetProfile())
                     ->GetSize());
 
   ASSERT_TRUE(dev_tools_browser);
-  ASSERT_TRUE(app_browser);
-  ASSERT_TRUE(app_browser != browser());
 
   EXPECT_FALSE(
       WindowFeatureController::From(dev_tools_browser)
-          ->SupportsWindowFeature(
-              WindowFeatureController::WindowFeature::kFeatureLocationBar));
-
-  // App windows can show location bars, for example when they navigate away
-  // from their starting origin.
-  EXPECT_TRUE(
-      WindowFeatureController::From(app_browser)
           ->SupportsWindowFeature(
               WindowFeatureController::WindowFeature::kFeatureLocationBar));
 
@@ -1490,21 +1288,11 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, ReattachDevToolsWindow) {
   ASSERT_EQ(1u, ProfileBrowserCollection::GetForProfile(browser()->GetProfile())
                     ->GetSize());
 
-  // Do something that will make SearchTabHelper access its OmniboxView. This
-  // should not crash, even though the Browser association and thus the
-  // OmniboxView* has changed, and the old OmniboxView has been deleted.
-  SearchTabHelper* search_tab_helper =
-      SearchTabHelper::FromWebContents(devtools_main_web_contents);
-  SearchIPCRouter::Delegate* search_ipc_router_delegate =
-      static_cast<SearchIPCRouter::Delegate*>(search_tab_helper);
-  search_ipc_router_delegate->FocusOmnibox(OMNIBOX_FOCUS_INVISIBLE);
-
   DevToolsWindowTesting::CloseDevToolsWindowSync(devtools_window);
 }
 
 // Chromeos defaults to restoring the last session, so this test isn't
 // applicable.
-#if !BUILDFLAG(IS_CHROMEOS)
 // Makes sure pinned tabs are restored correctly on start.
 IN_PROC_BROWSER_TEST_F(BrowserTest, RestorePinnedTabs) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1527,11 +1315,6 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, RestorePinnedTabs) {
 
   // Write out the pinned tabs.
   PinnedTabCodec::WritePinnedTabs(browser()->GetProfile());
-
-  // Set last What's New version to the current version so there is no What's
-  // New tab shown on launch (for the non-first-run case).
-  g_browser_process->local_state()->SetInteger(
-      prefs::kLastWhatsNewVersion, version_info::GetMajorVersionNumberAsInt());
 
   auto keep_alive = std::make_unique<ScopedKeepAlive>(
       KeepAliveOrigin::SESSION_RESTORE, KeepAliveRestartOption::DISABLED);
@@ -1565,7 +1348,6 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, RestorePinnedTabs) {
   EXPECT_TRUE(new_model->IsTabPinned(1));
   EXPECT_FALSE(new_model->IsTabPinned(2));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 // This test verifies we don't crash when closing the last window and the app
 // menu is showing.
@@ -1579,52 +1361,6 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, CloseWithAppMenuOpen) {
       FROM_HERE, base::BindOnce(&RunCloseWithAppMenuCallback, browser()));
 }
 
-#if !BUILDFLAG(IS_MAC)
-IN_PROC_BROWSER_TEST_F(BrowserTest, OpenAppWindowLikeNtp) {
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  // Load an app
-  ASSERT_TRUE(LoadExtension(test_data_dir_.AppendASCII("app/")));
-  const Extension* extension_app = GetExtension();
-  ASSERT_TRUE(extension_app);
-
-  // Launch it in a window, as AppLauncherHandler::HandleLaunchApp() would.
-  ui_test_utils::BrowserCreatedObserver browser_created_observer;
-  WebContents* app_window =
-      apps::AppServiceProxyFactory::GetForProfile(browser()->GetProfile())
-          ->BrowserAppLauncher()
-          ->LaunchAppWithParamsForTesting(apps::AppLaunchParams(
-              extension_app->id(),
-              apps::LaunchContainer::kLaunchContainerWindow,
-              WindowOpenDisposition::NEW_WINDOW,
-              apps::LaunchSource::kFromTest));
-  ASSERT_TRUE(app_window);
-  Browser* const new_browser = browser_created_observer.Wait();
-
-  // Apps launched in a window from the NTP have an extensions tab helper with
-  // extension_app set.
-  ASSERT_TRUE(extensions::AppTabHelper::FromWebContents(app_window));
-  EXPECT_TRUE(extensions::AppTabHelper::FromWebContents(app_window)->is_app());
-  EXPECT_EQ(extensions::AppLaunchInfo::GetFullLaunchURL(extension_app),
-            app_window->GetURL());
-
-  // The launch should have created a new browser.
-  ASSERT_EQ(2u, ProfileBrowserCollection::GetForProfile(browser()->GetProfile())
-                    ->GetSize());
-
-  ASSERT_TRUE(new_browser);
-  ASSERT_TRUE(new_browser != browser());
-
-  EXPECT_EQ(new_browser->GetType(), BrowserWindowInterface::Type::TYPE_APP);
-
-  // The browser's app name should include the extension's id.
-  std::string app_name =
-      BrowserInitState::From(new_browser)->create_params().app_name;
-  EXPECT_NE(app_name.find(extension_app->id()), std::string::npos)
-      << "Name " << app_name << " should contain id " << extension_app->id();
-}
-#endif  // !BUILDFLAG(IS_MAC)
-
 // Makes sure the browser doesn't crash when
 // set_show_state(ui::mojom::WindowShowState::kMaximized) has been invoked.
 IN_PROC_BROWSER_TEST_F(BrowserTest, StartMaximized) {
@@ -1635,14 +1371,11 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, StartMaximized) {
   params.push_back(BrowserWindowCreateParams(BrowserWindowInterface::TYPE_POPUP,
                                              browser()->GetProfile(),
                                              /*from_user_gesture=*/true));
-  params.push_back(BrowserWindowCreateParams::CreateForApp(
-      "app_name", /*trusted_source=*/true, gfx::Rect(), browser()->GetProfile(),
-      /*user_gesture=*/true));
   params.push_back(
       BrowserWindowCreateParams::CreateForDevTools(browser()->GetProfile()));
   params.push_back(BrowserWindowCreateParams::CreateForAppPopup(
-      "app_name", /*trusted_source=*/true, gfx::Rect(), browser()->GetProfile(),
-      /*user_gesture=*/true));
+      "app_name", /*trusted_source=*/false, gfx::Rect(),
+      browser()->GetProfile(), /*user_gesture=*/true));
   params.push_back(BrowserWindowCreateParams(
       BrowserWindowInterface::TYPE_PICTURE_IN_PICTURE, browser()->GetProfile(),
       /*from_user_gesture=*/true));
@@ -1663,14 +1396,11 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, StartMinimized) {
   params.push_back(BrowserWindowCreateParams(BrowserWindowInterface::TYPE_POPUP,
                                              browser()->GetProfile(),
                                              /*from_user_gesture=*/true));
-  params.push_back(BrowserWindowCreateParams::CreateForApp(
-      "app_name", /*trusted_source=*/true, gfx::Rect(), browser()->GetProfile(),
-      /*user_gesture=*/true));
   params.push_back(
       BrowserWindowCreateParams::CreateForDevTools(browser()->GetProfile()));
   params.push_back(BrowserWindowCreateParams::CreateForAppPopup(
-      "app_name", /*trusted_source=*/true, gfx::Rect(), browser()->GetProfile(),
-      /*user_gesture=*/true));
+      "app_name", /*trusted_source=*/false, gfx::Rect(),
+      browser()->GetProfile(), /*user_gesture=*/true));
   params.push_back(BrowserWindowCreateParams(
       BrowserWindowInterface::TYPE_PICTURE_IN_PICTURE, browser()->GetProfile(),
       /*from_user_gesture=*/true));
@@ -1954,100 +1684,6 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, PageZoom) {
   chrome::Zoom(browser(), content::PAGE_ZOOM_RESET);
 }
 
-// TODO(ben): this test was never enabled. It has bit-rotted since being added.
-// It originally lived in browser_unittest.cc, but has been moved here to make
-// room for real browser unit tests.
-#if 0
-class BrowserTest2 : public InProcessBrowserTest {
- public:
-  BrowserTest2() {
-    host_resolver_proc_ = new net::RuleBasedHostResolverProc(NULL);
-    // Avoid making external DNS lookups. In this test we don't need this
-    // to succeed.
-    host_resolver_proc_->AddSimulatedFailure("*.google.com");
-    scoped_host_resolver_proc_.Init(host_resolver_proc_.get());
-  }
-
- private:
-  scoped_refptr<net::RuleBasedHostResolverProc> host_resolver_proc_;
-  net::ScopedDefaultHostResolverProc scoped_host_resolver_proc_;
-};
-
-IN_PROC_BROWSER_TEST_F(BrowserTest2, NoTabsInPopups) {
-  chrome::RegisterAppPrefs(L"Test");
-
-  // We start with a normal browser with one tab.
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-
-  // Open a popup browser with a single blank foreground tab.
-  Browser* popup_browser =
-      CreateBrowserWindow(BrowserWindowCreateParams(
-                              BrowserWindowInterface::TYPE_POPUP,
-                              browser()->GetProfile()))
-          ->GetBrowserForMigrationOnly();
-  chrome::AddTabAt(popup_browser, GURL(), -1, true);
-  EXPECT_EQ(1, popup_browser->tab_strip_model()->count());
-
-  // Now try opening another tab in the popup browser.
-  AddTabWithURLParams params1(url, ui::PAGE_TRANSITION_TYPED);
-  popup_browser->AddTabWithURL(&params1);
-  EXPECT_EQ(popup_browser, params1.target);
-
-  // The popup should still only have one tab.
-  EXPECT_EQ(1, popup_browser->tab_strip_model()->count());
-
-  // The normal browser should now have two.
-  EXPECT_EQ(2, browser()->tab_strip_model()->count());
-
-  // Open an app frame browser with a single blank foreground tab.
-  Browser* app_browser =
-      CreateBrowserWindow(BrowserWindowCreateParams::CreateForApp(
-                              "Test", /*trusted_source=*/false, gfx::Rect(),
-                              browser()->GetProfile(), /*user_gesture=*/false))
-          ->GetBrowserForMigrationOnly();
-  chrome::AddTabAt(app_browser, GURL(), -1, true);
-  EXPECT_EQ(1, app_browser->tab_strip_model()->count());
-
-  // Now try opening another tab in the app browser.
-  AddTabWithURLParams params2(GURL(url::kAboutBlankURL),
-                              ui::PAGE_TRANSITION_TYPED);
-  app_browser->AddTabWithURL(&params2);
-  EXPECT_EQ(app_browser, params2.target);
-
-  // The popup should still only have one tab.
-  EXPECT_EQ(1, app_browser->tab_strip_model()->count());
-
-  // The normal browser should now have three.
-  EXPECT_EQ(3, browser()->tab_strip_model()->count());
-
-  // Open an app frame popup browser with a single blank foreground tab.
-  Browser* app_popup_browser =
-      CreateBrowserWindow(BrowserWindowCreateParams::CreateForApp(
-                              "Test", /*trusted_source=*/false, gfx::Rect(),
-                              browser()->GetProfile(), /*user_gesture=*/false))
-          ->GetBrowserForMigrationOnly();
-  chrome::AddTabAt(app_popup_browser, GURL(), -1, true);
-  EXPECT_EQ(1, app_popup_browser->tab_strip_model()->count());
-
-  // Now try opening another tab in the app popup browser.
-  AddTabWithURLParams params3(GURL(url::kAboutBlankURL),
-                              ui::PAGE_TRANSITION_TYPED);
-  app_popup_browser->AddTabWithURL(&params3);
-  EXPECT_EQ(app_popup_browser, params3.target);
-
-  // The popup should still only have one tab.
-  EXPECT_EQ(1, app_popup_browser->tab_strip_model()->count());
-
-  // The normal browser should now have four.
-  EXPECT_EQ(4, browser()->tab_strip_model()->count());
-
-  // Close the additional browsers.
-  popup_browser->tab_strip_model()->CloseAllTabs();
-  app_browser->tab_strip_model()->CloseAllTabs();
-  app_popup_browser->tab_strip_model()->CloseAllTabs();
-}
-#endif
-
 IN_PROC_BROWSER_TEST_F(BrowserTest, WindowOpenClose1) {
   base::CommandLine::ForCurrentProcess()->AppendSwitch(
       embedder_support::kDisablePopupBlocking);
@@ -2117,9 +1753,9 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, FullscreenBookmarkBar) {
             BookmarkBarController::From(browser())->bookmark_bar_state());
   chrome::ToggleFullscreenMode(browser());
   EXPECT_TRUE(browser()->GetWindow()->IsFullscreen());
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
-  // Mac and Chrome OS both have an "immersive style" fullscreen where the
-  // bookmark bar is visible when the top views slide down.
+#if BUILDFLAG(IS_MAC)
+  // Mac has an "immersive style" fullscreen where the bookmark bar is visible
+  // when the top views slide down.
   EXPECT_EQ(BookmarkBar::SHOW,
             BookmarkBarController::From(browser())->bookmark_bar_state());
 #else
@@ -2134,7 +1770,8 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, FullscreenBookmarkBar) {
 // See chrome/browser/ui/views/fullscreen_mac_browsertest.cc
 #if !BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_F(BrowserTest, BrowserFullscreenShowBookmarkBarSplitView) {
-  chrome::AddTabAt(browser(), GURL("chrome://new-tab-page"), -1, true);
+  chrome::AddTabAt(browser(), GURL("chrome://new-tab-page-third-party"), -1,
+                   true);
   chrome::AddTabAt(browser(), GURL(), -1, true);
 
   browser()->tab_strip_model()->ActivateTabAt(0);
@@ -2158,7 +1795,8 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, BrowserFullscreenShowBookmarkBarSplitView) {
 }
 
 IN_PROC_BROWSER_TEST_F(BrowserTest, TabFullscreenHiddenBookmarkBarSplitView) {
-  chrome::AddTabAt(browser(), GURL("chrome://new-tab-page"), -1, true);
+  chrome::AddTabAt(browser(), GURL("chrome://new-tab-page-third-party"), -1,
+                   true);
   chrome::AddTabAt(browser(), GURL(), -1, true);
 
   browser()->tab_strip_model()->ActivateTabAt(0);
@@ -2235,129 +1873,6 @@ IN_PROC_BROWSER_TEST_F(KioskModeTest, MAYBE_EnableKioskModeTest) {
   ASSERT_FALSE(fullscreen_bubble_element);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(KioskModeTest, DoNotExitFullscreen) {
-  BrowserWindow::FromBrowser(browser())
-      ->GetExclusiveAccessContext()
-      ->ExitFullscreen();
-  ASSERT_TRUE(browser()->GetWindow()->IsFullscreen());
-}
-
-IN_PROC_BROWSER_TEST_F(KioskModeTest, DoNotChangeBounds) {
-  gfx::Rect old_bounds = browser()->GetWindow()->GetBounds();
-
-  browser()->GetWindow()->SetBounds(gfx::Rect(10, 10, 10, 10));
-  gfx::Rect new_bounds = browser()->GetWindow()->GetBounds();
-
-  ASSERT_TRUE(browser()->GetWindow()->IsFullscreen());
-  ASSERT_EQ(old_bounds, new_bounds);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN)
-// This test verifies that Chrome can be launched with a user-data-dir path
-// which contains non ASCII characters.
-class LaunchBrowserWithNonAsciiUserDatadir : public BrowserTest {
- public:
-  LaunchBrowserWithNonAsciiUserDatadir() = default;
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
-    base::FilePath tmp_profile = temp_dir_.GetPath().AppendASCII("tmp_profile");
-    tmp_profile = tmp_profile.Append(L"Test Chrome G\u00E9raldine");
-
-    ASSERT_TRUE(base::CreateDirectory(tmp_profile));
-    command_line->AppendSwitchPath(switches::kUserDataDir, tmp_profile);
-  }
-
-  base::ScopedTempDir temp_dir_;
-};
-
-IN_PROC_BROWSER_TEST_F(LaunchBrowserWithNonAsciiUserDatadir,
-                       TestNonAsciiUserDataDir) {
-  // Verify that the window is present.
-  ASSERT_TRUE(browser());
-  ASSERT_TRUE(browser()->GetProfile());
-  // Verify that the profile has been added correctly to the
-  // ProfileAttributesStorage.
-  ASSERT_EQ(1u, g_browser_process->profile_manager()
-                    ->GetProfileAttributesStorage()
-                    .GetNumberOfProfiles());
-}
-
-// This test verifies that Chrome can be launched with a user-data-dir path
-// which contains a reparse point. This is important because sandbox
-// policy validates that paths passed to policy rules do not contain
-// reparse points. New code in Chrome that adjusts the sandbox can
-// accidentally pass paths with reparse points to the sandbox and cause
-// Chrome not to start anymore.
-class LaunchBrowserWithReparsePointUserDatadir : public BrowserTest {
- public:
-  LaunchBrowserWithReparsePointUserDatadir() = default;
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
-    base::FilePath tmp_profile = temp_dir_.GetPath().AppendASCII("profile");
-    ASSERT_TRUE(base::CreateDirectory(tmp_profile));
-    base::FilePath reparse_profile =
-        temp_dir_.GetPath().AppendASCII("profile_reparse");
-    ASSERT_TRUE(base::CreateDirectory(reparse_profile));
-    auto reparse_point =
-        base::test::FilePathReparsePoint::Create(reparse_profile, tmp_profile);
-    ASSERT_TRUE(reparse_point.has_value());
-    reparse_point_.emplace(std::move(reparse_point.value()));
-    command_line->AppendSwitchPath(switches::kUserDataDir, reparse_profile);
-  }
-
-  base::ScopedTempDir temp_dir_;
-  std::optional<base::test::FilePathReparsePoint> reparse_point_;
-};
-
-IN_PROC_BROWSER_TEST_F(LaunchBrowserWithReparsePointUserDatadir,
-                       TestReparsePointUserDataDir) {
-  // Verify that the window is present.
-  ASSERT_TRUE(browser());
-  ASSERT_TRUE(browser()->GetProfile());
-  // Verify that the profile has been added correctly to the
-  // ProfileAttributesStorage.
-  ASSERT_EQ(1u, g_browser_process->profile_manager()
-                    ->GetProfileAttributesStorage()
-                    .GetNumberOfProfiles());
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-#if BUILDFLAG(IS_WIN)
-// This test verifies that Chrome can be launched with a user-data-dir path
-// which trailing slashes.
-class LaunchBrowserWithTrailingSlashDatadir : public BrowserTest {
- public:
-  LaunchBrowserWithTrailingSlashDatadir() = default;
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
-    base::FilePath tmp_profile = temp_dir_.GetPath().AppendASCII("tmp_profile");
-    tmp_profile = tmp_profile.Append(L"Test Chrome\\");
-
-    ASSERT_TRUE(base::CreateDirectory(tmp_profile));
-    command_line->AppendSwitchPath(switches::kUserDataDir, tmp_profile);
-  }
-
-  base::ScopedTempDir temp_dir_;
-};
-
-IN_PROC_BROWSER_TEST_F(LaunchBrowserWithTrailingSlashDatadir,
-                       TestTrailingSlashUserDataDir) {
-  // Verify that the window is present.
-  ASSERT_TRUE(browser());
-  ASSERT_TRUE(browser()->GetProfile());
-  // Verify that the profile has been added correctly to the
-  // ProfileAttributesStorage.
-  ASSERT_EQ(1u, g_browser_process->profile_manager()
-                    ->GetProfileAttributesStorage()
-                    .GetNumberOfProfiles());
-}
-#endif  // BUILDFLAG(IS_WIN)
-
 #if BUILDFLAG(ENABLE_BACKGROUND_MODE)
 // Tests to ensure that the browser continues running in the background after
 // the last window closes.
@@ -2416,7 +1931,6 @@ IN_PROC_BROWSER_TEST_F(NoStartupWindowTest, NoStartupWindowBasicTest) {
 
 // Chromeos needs to track app windows because it considers them to be part of
 // session state.
-#if !BUILDFLAG(IS_CHROMEOS)
 IN_PROC_BROWSER_TEST_F(NoStartupWindowTest, DontInitSessionServiceForApps) {
   Profile* profile = ProfileManager::GetLastUsedProfileIfLoaded();
 
@@ -2426,30 +1940,13 @@ IN_PROC_BROWSER_TEST_F(NoStartupWindowTest, DontInitSessionServiceForApps) {
       session_service->GetCommandStorageManagerForTest();
   ASSERT_FALSE(ProcessedAnyCommands(command_storage_manager));
 
-  CreateBrowserForApp("blah", profile);
+  BrowserWindowInterface* app_popup_browser =
+      CreateBrowserWindow(BrowserWindowCreateParams::CreateForAppPopup(
+          "blah", /*trusted_source=*/false, gfx::Rect(), profile,
+          /*user_gesture=*/true));
+  AddBlankTabAndShow(app_popup_browser);
 
   ASSERT_FALSE(ProcessedAnyCommands(command_storage_manager));
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-// This test needs to be placed outside the anonymous namespace because we
-// need to access private type of Browser.
-class AppModeTest : public BrowserTest {
- public:
-  AppModeTest() = default;
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    GURL url = chrome_test_utils::GetTestUrl(
-        base::FilePath(), base::FilePath().AppendASCII("title1.html"));
-    command_line->AppendSwitchASCII(switches::kApp, url.spec());
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(AppModeTest, EnableAppModeTest) {
-  // Test that an application browser window loads correctly.
-
-  // Verify the browser is in application mode.
-  EXPECT_EQ(browser()->GetType(), BrowserWindowInterface::Type::TYPE_APP);
 }
 
 // Confirm chrome://version contains some expected content.
@@ -2811,57 +2308,7 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, CanDuplicateTab) {
   EXPECT_TRUE(chrome::CanDuplicateTabAt(browser(), 1));
 }
 
-namespace {
-
-void CheckDisplayModeMQ(const std::u16string& display_mode,
-                        content::WebContents* web_contents) {
-  std::u16string function =
-      u"(function() {return window.matchMedia('(display-mode: " + display_mode +
-      u")').matches;})();";
-  bool js_result = false;
-  base::RunLoop run_loop;
-  web_contents->GetPrimaryMainFrame()->ExecuteJavaScriptForTests(
-      function, base::BindLambdaForTesting([&](base::Value value) {
-        DCHECK(value.is_bool());
-        js_result = value.GetBool();
-        run_loop.Quit();
-      }),
-      content::ISOLATED_WORLD_ID_GLOBAL);
-  run_loop.Run();
-  EXPECT_TRUE(js_result);
-}
-
-}  // namespace
-
-// flaky new test: http://crbug.com/41165267
-IN_PROC_BROWSER_TEST_F(BrowserTest, DISABLED_ChangeDisplayMode) {
-  CheckDisplayModeMQ(u"browser",
-                     browser()->tab_strip_model()->GetActiveWebContents());
-
-  Profile* profile = browser()->GetProfile();
-  Browser* app_browser = CreateBrowserForApp("blah", profile);
-  auto* app_contents = app_browser->tab_strip_model()->GetActiveWebContents();
-  CheckDisplayModeMQ(u"standalone", app_contents);
-
-  app_browser->GetFeatures()
-      .exclusive_access_manager()
-      ->context()
-      ->EnterFullscreen(
-          url::Origin(),
-          EXCLUSIVE_ACCESS_BUBBLE_TYPE_BROWSER_FULLSCREEN_EXIT_INSTRUCTION,
-          FullscreenTabParams());
-
-  // Sync navigation just to make sure IPC has passed (updated
-  // display mode is delivered to RP).
-  content::TestNavigationObserver observer(app_contents, 1);
-  ASSERT_TRUE(
-      ui_test_utils::NavigateToURL(app_browser, GURL(url::kAboutBlankURL)));
-  observer.Wait();
-
-  CheckDisplayModeMQ(u"fullscreen", app_contents);
-}
-
-// Test to ensure the bounds of popup, devtool, and app windows are properly
+// Test to ensure the bounds of popup and devtool windows are properly
 // restored.
 IN_PROC_BROWSER_TEST_F(BrowserTest, TestPopupBounds) {
   // TODO(tdanderson|pkasting): Change this to verify that the contents bounds
@@ -2910,40 +2357,6 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, TestPopupBounds) {
 
     // EXPECT_GE as Mac will have a larger height with the additional title bar.
     EXPECT_GE(bounds.height(), 122);
-    browser->GetWindow()->Close();
-  }
-
-  {
-    // Creates an untrusted app window and asserts that the eventual height
-    // doesn't change.
-    BrowserWindowCreateParams params = BrowserWindowCreateParams::CreateForApp(
-        "app-name", /*trusted_source=*/false, gfx::Rect(0, 0, 100, 122),
-        browser()->GetProfile(), /*user_gesture=*/true);
-    Browser* browser =
-        CreateBrowserWindow(std::move(params))->GetBrowserForMigrationOnly();
-    gfx::Rect bounds = browser->GetWindow()->GetBounds();
-
-    // Should be EXPECT_EQ, but this width is inconsistent across platforms.
-    // See https://crbug.com/41227805.
-    EXPECT_GE(bounds.width(), 100);
-    EXPECT_EQ(122, bounds.height());
-    browser->GetWindow()->Close();
-  }
-
-  {
-    // Creates a trusted app window and asserts that the eventual height
-    // doesn't change.
-    BrowserWindowCreateParams params = BrowserWindowCreateParams::CreateForApp(
-        "app-name", /*trusted_source=*/true, gfx::Rect(0, 0, 100, 122),
-        browser()->GetProfile(), /*user_gesture=*/true);
-    Browser* browser =
-        CreateBrowserWindow(std::move(params))->GetBrowserForMigrationOnly();
-    gfx::Rect bounds = browser->GetWindow()->GetBounds();
-
-    // Should be EXPECT_EQ, but this width is inconsistent across platforms.
-    // See https://crbug.com/41227805.
-    EXPECT_GE(bounds.width(), 100);
-    EXPECT_EQ(122, bounds.height());
     browser->GetWindow()->Close();
   }
 
@@ -3338,63 +2751,6 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, CreatePictureInPicture) {
             BrowserWindowInterface::Type::TYPE_PICTURE_IN_PICTURE);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(BrowserTest, PreventCloseYieldsCancelledEvent) {
-  base::test::TestFuture<void> policy_refresh_sync_future;
-  web_app::WebAppProvider::GetForWebApps(profile())
-      ->policy_manager()
-      .SetRefreshPolicySettingsCompletedCallbackForTesting(
-          policy_refresh_sync_future.GetCallback());
-
-  const absl::Cleanup policy_cleanup = [this]() {
-    // Clear policy values, otherwise we won't be able to gracefully close the
-    // browser test.
-    profile()->GetPrefs()->SetList(prefs::kWebAppSettings, base::ListValue());
-  };
-
-  // Set up policy values.
-  static constexpr char kCalculatorAppUrl[] = "https://calculator.apps.chrome/";
-  profile()->GetPrefs()->SetList(
-      prefs::kWebAppSettings,
-      base::ListValue().Append(
-          base::DictValue()
-              .Set(web_app::kManifestId, kCalculatorAppUrl)
-              .Set(web_app::kRunOnOsLogin, web_app::kRunWindowed)
-              .Set(web_app::kPreventClose, true)));
-  profile()->GetPrefs()->SetList(
-      prefs::kWebAppInstallForceList,
-      base::ListValue().Append(
-          base::DictValue()
-              .Set(web_app::kUrlKey, kCalculatorAppUrl)
-              .Set(web_app::kDefaultLaunchContainerKey,
-                   web_app::kDefaultLaunchContainerWindowValue)));
-  ASSERT_TRUE(policy_refresh_sync_future.Wait());
-
-  apps::AppUpdateWaiter waiter(
-      profile(), ash::kCalculatorAppId,
-      base::BindRepeating([](const apps::AppUpdate& update) {
-        return update.AllowClose().has_value() && !update.AllowClose().value();
-      }));
-  waiter.Await();
-
-  Browser* const browser =
-      web_app::LaunchWebAppBrowser(profile(), ash::kCalculatorAppId);
-  ASSERT_TRUE(browser);
-
-  int times_called = 0;
-  base::CallbackListSubscription browser_close_canelled_subscription =
-      browser->RegisterBrowserCloseCancelled(base::BindLambdaForTesting(
-          [&](BrowserWindowInterface* bwi,
-              BrowserWindowInterface::ClosingStatus status) {
-            EXPECT_EQ(BrowserWindowInterface::ClosingStatus::kDeniedByPolicy,
-                      status);
-            times_called++;
-          }));
-  UnloadController::From(browser)->OnWindowClosing();
-  EXPECT_EQ(1, times_called);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // Asserts that browser close operations only propagate browser closed
 // notifications once.
 IN_PROC_BROWSER_TEST_F(BrowserTest, BrowserCloseEmitsClosedNotificationsOnce) {
@@ -3455,23 +2811,10 @@ IN_PROC_BROWSER_TEST_F(BrowserTest, ClosedBrowsersShouldNotShow) {
 
 class GuestSessionBrowserTest : public BrowserTest {
  public:
-#if BUILDFLAG(IS_CHROMEOS)
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitch(ash::switches::kGuestSession);
-    command_line->AppendSwitchASCII(ash::switches::kLoginUser,
-                                    user_manager::kGuestUserName);
-    command_line->AppendSwitchASCII(ash::switches::kLoginProfile,
-                                    TestingProfile::kTestUserProfileDir);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   void SetUpOnMainThread() override {
     BrowserTest::SetUpOnMainThread();
-#if BUILDFLAG(IS_CHROMEOS)
-    guest_browser_ = browser();
-#else
     guest_browser_ = CreateGuestBrowser();
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
   void TearDownOnMainThread() override {

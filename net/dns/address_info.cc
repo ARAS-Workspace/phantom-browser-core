@@ -16,10 +16,6 @@
 #include "net/base/net_errors.h"
 #include "net/base/sys_addrinfo.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "net/android/network_library.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 namespace net {
 
 namespace {
@@ -66,15 +62,7 @@ AddressInfo::AddressInfoAndResult AddressInfo::Get(
 
     // If the call to getaddrinfo() failed because of a system error, report
     // it separately from ERR_NAME_NOT_RESOLVED.
-#if BUILDFLAG(IS_WIN)
-    if (os_error != WSAHOST_NOT_FOUND && os_error != WSANO_DATA)
-      err = ERR_NAME_RESOLUTION_FAILED;
-#elif BUILDFLAG(IS_ANDROID)
-    // Workaround for Android's getaddrinfo leaving ai==nullptr without an
-    // error.
-    // http://crbug.com/134142
-    err = ERR_NAME_NOT_RESOLVED;
-#elif BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_FREEBSD)
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_FREEBSD)
     if (os_error != EAI_NONAME && os_error != EAI_NODATA)
       err = ERR_NAME_RESOLUTION_FAILED;
 #endif
@@ -185,26 +173,14 @@ std::unique_ptr<addrinfo, FreeAddrInfoFunc> AddrInfoGetter::getaddrinfo(
   std::unique_ptr<addrinfo, FreeAddrInfoFunc> rv = {nullptr, deleter};
 
   if (network != handles::kInvalidNetworkHandle) {
-    // Currently, only Android supports lookups for a specific network.
-#if BUILDFLAG(IS_ANDROID)
-    *out_os_error = android::GetAddrInfoForNetwork(network, host.c_str(),
-                                                   nullptr, hints, &ai);
-#elif BUILDFLAG(IS_WIN)
-    *out_os_error = WSAEOPNOTSUPP;
-    return rv;
-#else
     errno = ENOSYS;
     *out_os_error = EAI_SYSTEM;
     return rv;
-#endif  // BUILDFLAG(IS_ANDROID)
   } else {
     *out_os_error = ::getaddrinfo(host.c_str(), nullptr, hints, &ai);
   }
 
   if (*out_os_error) {
-#if BUILDFLAG(IS_WIN)
-    *out_os_error = WSAGetLastError();
-#endif
     return rv;
   }
 

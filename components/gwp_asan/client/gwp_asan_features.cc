@@ -8,9 +8,7 @@
 
 namespace gwp_asan::internal {
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS) ||                                          \
-    (BUILDFLAG(IS_ANDROID) && defined(ARCH_CPU_64_BITS))
+#if BUILDFLAG(IS_APPLE) || BUILDFLAG(IS_LINUX)
 constexpr base::FeatureState kDefaultEnabled = base::FEATURE_ENABLED_BY_DEFAULT;
 #else
 constexpr base::FeatureState kDefaultEnabled =
@@ -20,59 +18,7 @@ constexpr base::FeatureState kDefaultEnabled =
 BASE_FEATURE(kGwpAsanMalloc, kDefaultEnabled);
 BASE_FEATURE(kGwpAsanPartitionAlloc, kDefaultEnabled);
 
-#if BUILDFLAG(IS_ANDROID)
-
-// Browser reservation params.
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocBrowserMaxAllocations{&kGwpAsanMalloc,
-                                        "BrowserMaxAllocations", 210};
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocBrowserMaxMetadata{&kGwpAsanMalloc, "BrowserMaxMetadata",
-                                     765};
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocBrowserTotalPages{&kGwpAsanMalloc, "BrowserTotalPages", 1536};
-
-// Browser sampling params.
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocBrowserAllocationSamplingMultiplier{
-        &kGwpAsanMalloc, "BrowserAllocationSamplingMultiplier", 1500};
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocBrowserAllocationSamplingRange{
-        &kGwpAsanMalloc, "BrowserAllocationSamplingRange", 16};
-
-// Renderer sampling params.
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocRendererAllocationSamplingMultiplier{
-        &kGwpAsanMalloc, "RendererAllocationSamplingMultiplier", 1500};
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocRendererAllocationSamplingRange{
-        &kGwpAsanMalloc, "RendererAllocationSamplingRange", 12};
-
-// Renderer sampling params (for PartitionAlloc, not PA-E).
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanPartitionAllocRendererAllocationSamplingMultiplier{
-        &kGwpAsanPartitionAlloc, "RendererAllocationSamplingMultiplier", 1500};
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanPartitionAllocRendererAllocationSamplingRange{
-        &kGwpAsanPartitionAlloc, "RendererAllocationSamplingRange", 12};
-
-// GPU reservation params.
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocGpuMaxAllocations{&kGwpAsanMalloc, "GpuMaxAllocations", 140};
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocGpuMaxMetadata{&kGwpAsanMalloc, "GpuMaxMetadata", 510};
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocGpuTotalPages{&kGwpAsanMalloc, "GpuTotalPages", 1024};
-
-// GPU sampling params.
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocGpuAllocationSamplingMultiplier{
-        &kGwpAsanMalloc, "GpuAllocationSamplingMultiplier", 1500};
-GWP_ASAN_EXPORT extern const base::FeatureParam<int>
-    kGwpAsanMallocGpuAllocationSamplingRange{&kGwpAsanMalloc,
-                                             "GpuAllocationSamplingRange", 16};
-
-#elif BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_FUCHSIA) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 
 // Browser reservation params.
 GWP_ASAN_EXPORT extern const base::FeatureParam<int>
@@ -124,7 +70,7 @@ GWP_ASAN_EXPORT extern const base::FeatureParam<int>
     kGwpAsanMallocGpuAllocationSamplingRange{&kGwpAsanMalloc,
                                              "GpuAllocationSamplingRange", 10};
 
-#elif BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#elif BUILDFLAG(IS_MAC)
 
 // Browser reservation params.
 GWP_ASAN_EXPORT extern const base::FeatureParam<int>
@@ -177,9 +123,6 @@ GWP_ASAN_EXPORT extern const base::FeatureParam<int>
                                              "GpuAllocationSamplingRange", 10};
 
 #endif
-// BUILDFLAG(IS_IOS) does not need process-specific parameters as it only has
-// one chrome-controlled process (the browser process).
-
 BASE_FEATURE(kExtremeLightweightUAFDetector, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<int> kExtremeLightweightUAFDetectorSamplingFrequency{
     &kExtremeLightweightUAFDetector, "sampling_frequency",

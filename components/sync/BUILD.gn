@@ -52,8 +52,6 @@ static_library("test_support") {
     "test/fake_data_type_processor.h",
     "test/fake_data_type_sync_bridge.cc",
     "test/fake_data_type_sync_bridge.h",
-    "test/fake_device_statistics_request.cc",
-    "test/fake_device_statistics_request.h",
     "test/fake_server.cc",
     "test/fake_server.h",
     "test/fake_server_http_post_provider.cc",
@@ -94,16 +92,10 @@ static_library("test_support") {
     "test/mock_data_type_worker.h",
     "test/mock_debug_info_getter.cc",
     "test/mock_debug_info_getter.h",
-    "test/mock_invalidation.cc",
-    "test/mock_invalidation.h",
-    "test/mock_invalidation_tracker.cc",
-    "test/mock_invalidation_tracker.h",
     "test/mock_nudge_handler.cc",
     "test/mock_nudge_handler.h",
     "test/mock_sync_engine.cc",
     "test/mock_sync_engine.h",
-    "test/mock_sync_invalidations_service.cc",
-    "test/mock_sync_invalidations_service.h",
     "test/mock_sync_service.cc",
     "test/mock_sync_service.h",
     "test/mock_update_handler.cc",
@@ -135,8 +127,6 @@ static_library("test_support") {
     "test/test_sync_service.h",
     "test/test_sync_user_settings.cc",
     "test/test_sync_user_settings.h",
-    "test/trackable_mock_invalidation.cc",
-    "test/trackable_mock_invalidation.h",
     "test/unknown_field_util.cc",
     "test/unknown_field_util.h",
   ]
@@ -144,7 +134,6 @@ static_library("test_support") {
   public_deps = [
     ":sync",
     "//base",
-    "//components/sync/invalidations",
     "//components/sync_preferences:test_support",
     "//components/trusted_vault:test_support",
     "//services/network:test_support",
@@ -218,8 +207,6 @@ source_set("unit_tests") {
     "engine/sync_scheduler_impl_unittest.cc",
     "engine/syncer_proto_util_unittest.cc",
     "engine/syncer_unittest.cc",
-    "invalidations/fcm_handler_unittest.cc",
-    "invalidations/sync_invalidations_service_impl_unittest.cc",
     "model/client_tag_based_data_type_processor_unittest.cc",
     "model/client_tag_based_remote_update_handler_unittest.cc",
     "model/crypto/agile_symmetric_key_set_unittest.cc",
@@ -258,9 +245,6 @@ source_set("unit_tests") {
     "service/backend_migrator_unittest.cc",
     "service/data_type_controller_unittest.cc",
     "service/data_type_manager_impl_unittest.cc",
-    "service/device_statistics_request_impl_unittest.cc",
-    "service/device_statistics_scheduler_unittest.cc",
-    "service/device_statistics_tracker_unittest.cc",
     "service/glue/sync_engine_impl_unittest.cc",
     "service/glue/sync_transport_data_prefs_unittest.cc",
     "service/history_sync_session_durations_metrics_recorder_unittest.cc",
@@ -278,7 +262,6 @@ source_set("unit_tests") {
     "service/sync_service_impl_unittest.cc",
     "service/sync_service_utils_unittest.cc",
     "service/sync_session_durations_metrics_recorder_unittest.cc",
-    "service/sync_stopped_reporter_unittest.cc",
     "service/sync_user_settings_impl_unittest.cc",
     "service/syncable_service_based_data_type_controller_unittest.cc",
     "service/trusted_vault_synthetic_field_trial_unittest.cc",
@@ -298,9 +281,7 @@ source_set("unit_tests") {
     ":test_support_proto",
     "//base",
     "//base/test:test_support",
-    "//components/gcm_driver:test_support",
     "//components/metrics",
-    "//components/network_time",
     "//components/os_crypt/async/browser:test_support",
     "//components/prefs:test_support",
     "//components/saved_tab_groups/public:prefs",
@@ -314,7 +295,6 @@ source_set("unit_tests") {
     "//components/version_info:generate_version_info",
     "//components/version_info:version_string",
     "//google_apis:test_support",
-    "//google_apis/gcm",
     "//net",
     "//net:test_support",
     "//services/network:test_support",
@@ -331,30 +311,22 @@ source_set("unit_tests") {
     "//url",
   ]
 
-  if (is_ios) {
-    sources -= [ "engine/net/http_bridge_unittest.cc" ]
-  }
-
-  if (!is_ios) {
-    sources += [ "service/sync_policy_handler_unittest.cc" ]
-    deps += [
-      "//components/policy:generated",
-      "//components/policy/core/browser",
-    ]
-  }
+  sources += [ "service/sync_policy_handler_unittest.cc" ]
+  deps += [
+    "//components/policy:generated",
+    "//components/policy/core/browser",
+  ]
 }
 
-if (!is_android && !is_ios && !is_fuchsia) {
-  test("sync_full_proto_unittests") {
-    sources =
-        [ "protocol/shared_tab_group_data_specifics_full_proto_unittest.cc" ]
+test("sync_full_proto_unittests") {
+  sources =
+      [ "protocol/shared_tab_group_data_specifics_full_proto_unittest.cc" ]
 
-    deps = [
-      "//base",
-      "//components/sync/protocol:full_proto",
-      "//testing/gtest",
-      "//testing/gtest:gtest_main",
-      "//third_party/protobuf:protobuf_full",
-    ]
-  }
+  deps = [
+    "//base",
+    "//components/sync/protocol:full_proto",
+    "//testing/gtest",
+    "//testing/gtest:gtest_main",
+    "//third_party/protobuf:protobuf_full",
+  ]
 }

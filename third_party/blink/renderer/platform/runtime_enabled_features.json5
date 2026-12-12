@@ -297,7 +297,6 @@
     {
       // Interest Group JS API/runtimeflag.
       name: "AdInterestGroupAPI",
-      status: "stable",
       origin_trial_feature_name: "AdInterestGroupAPI",
       implied_by: ["Fledge", "Parakeet"],
       public: true,
@@ -314,24 +313,6 @@
       public: true,
       status: "test",
       base_feature: "none",
-    },
-    {
-      name: "AIClassifierAPI",
-      status: {
-        "Win": "experimental",
-        "Mac": "experimental",
-        "Linux": "experimental",
-        "ChromeOS": "experimental",
-        "default": "",
-      },
-    },
-    {
-      name: "AIEmbeddingsAPI",
-      status: "test",
-    },
-    {
-      name: "AIEmbeddingsAPIForWorkers",
-      status: "test",
     },
     // Strip actionability from content that is positioned offscreen
     // via position:fixed and cannot be reached by scrolling.
@@ -404,147 +385,6 @@
       name: "AIPageContentVisualViewportClamp",
       status: "stable",
       implied_by: ["AIPageContentBuildOnLoadForTesting"],
-    },
-    {
-      name: "AIPromptAPI",
-      public: true,
-      status: {
-        "Win": "stable",
-        "Mac": "stable",
-        "Linux": "stable",
-        "ChromeOS": "stable",
-        "default": "",
-      },
-    },
-    {
-      name: "AIPromptAPIForWorkers",
-      public: true,
-    },
-    {
-      // Gates access to legacy aliases of renamed "AIPromptAPI" identifiers.
-      // TODO(crbug.com/498228550): Remove after extension context usage drops.
-      name: "AIPromptAPILegacyIdentifiers",
-      public: true,
-    },
-    {
-      // Gates access to legacy sampling parameter surfaces for "AIPromptAPI".
-      // Enabled in extension contexts.
-      name: "AIPromptAPILegacyParams",
-      public: true,
-    },
-    {
-      name: "AIPromptAPIMultimodalInput",
-      status: {
-        "Win": "stable",
-        "Mac": "stable",
-        "Linux": "stable",
-        "ChromeOS": "stable",
-        "default": "",
-      },
-    },
-    {
-      // Gates access to inference parameter enhancements for "AIPromptAPI".
-      // This feature alone does not expose any "AIPromptAPI" feature access.
-      name: "AIPromptAPIParams",
-      status: {
-        "Win": "experimental",
-        "Mac": "experimental",
-        "Linux": "experimental",
-        "ChromeOS": "experimental",
-        "default": "",
-      },
-      origin_trial_feature_name: "AIPromptAPIParams",
-      origin_trial_os: ["win", "mac", "linux", "chromeos"],
-      origin_trial_allows_third_party: true,
-    },
-    {
-      // Gates access to the responseConstraint enhancement for "AIPromptAPI".
-      // This feature alone does not expose any "AIPromptAPI" feature access.
-      name: "AIPromptAPIStructuredOutput",
-      status: "stable",
-    },
-    {
-      // Gates access to the tool use (function calling) enhancement for
-      // "AIPromptAPI". This feature alone does not expose any "AIPromptAPI"
-      // feature access.
-      name: "AIPromptAPIToolUse",
-      status: {
-        "Win": "experimental",
-        "Mac": "experimental",
-        "Linux": "experimental",
-        "ChromeOS": "experimental",
-        "default": "",
-      },
-    },
-    {
-      name: "AIProofreadingAPI",
-      status: {
-        "Win": "experimental",
-        "Mac": "experimental",
-        "Linux": "experimental",
-        "ChromeOS": "experimental",
-        "default": "",
-      },
-      origin_trial_feature_name: "AIProofreaderAPI",
-      origin_trial_os: ["win", "mac", "linux", "chromeos"],
-      origin_trial_allows_third_party: true,
-      base_feature_status: "enabled",
-      copied_from_base_feature_if: "overridden",
-    },
-    {
-      name: "AIRewriterAPI",
-      status: {
-        "Win": "experimental",
-        "Mac": "experimental",
-        "Linux": "experimental",
-        "ChromeOS": "experimental",
-        "default": "",
-      },
-      origin_trial_feature_name: "AIRewriterAPI",
-      origin_trial_os: ["win", "mac", "linux", "chromeos"],
-      origin_trial_allows_third_party: true,
-      base_feature_status: "enabled",
-      copied_from_base_feature_if: "overridden",
-    },
-    {
-      name: "AIRewriterAPIForWorkers",
-      public: true,
-    },
-    {
-      name: "AISummarizationAPI",
-      status: {
-        "Win": "stable",
-        "Mac": "stable",
-        "Linux": "stable",
-        "ChromeOS": "stable",
-        "default": "",
-      },
-    },
-    {
-      name: "AISummarizationAPIForWorkers",
-      public: true,
-    },
-    {
-      name: "AISummarizationPerformancePreference",
-    },
-    {
-      name: "AIWriterAPI",
-      status: {
-        "Win": "experimental",
-        "Mac": "experimental",
-        "Linux": "experimental",
-        "ChromeOS": "experimental",
-        "default": "",
-      },
-      origin_trial_feature_name: "AIWriterAPI",
-      origin_trial_os: ["win", "mac", "linux", "chromeos"],
-      origin_trial_allows_third_party: true,
-      base_feature_status: "enabled",
-      copied_from_base_feature_if: "overridden",
-    },
-    {
-      name: "AIWriterAPIForWorkers",
-      public: true,
     },
     {
       name: "AlignZoomToCenter",
@@ -646,6 +486,10 @@
       public: true,
       status: "experimental",
       depends_on: ["AOMAriaRelationshipProperties"],
+    },
+    {
+      name: "AppBanner",
+      base_feature: "none",
     },
     {
       // appearance:base for in-page form controls.
@@ -860,14 +704,6 @@
     },
     {
       name: "BarcodeDetector",
-      status: {
-        // Built-in barcode detection APIs are only available from some
-        // platforms. See //services/shape_detection.
-        "Android": "stable",
-        "ChromeOS": "stable",
-        "Mac": "stable",
-        "default": "test",
-      },
     },
     {
       // Removes special layout code from customizable select which was
@@ -880,6 +716,10 @@
       // crbug.com/361617757
       name: "BasicShapeCornerRadius",
       status: "experimental",
+    },
+    {
+      name: "BatteryStatus",
+      base_feature: "none",
     },
     {
       name: "BidiCaretAffinity",
@@ -1056,12 +896,6 @@
       // Kill switch for https://crbug.com/330506337.
       name: "CanvasUsesArcPaintOp",
       status: "stable",
-    },
-    {
-      // Enables capability delegation for the Digital Credentials API (both
-      // create and get requests).
-      // https://crbug.com/512747131
-      name: "CapabilityDelegationDigitalCredentials",
     },
     {
       name: "CapabilityDelegationDisplayCaptureRequest",
@@ -2266,10 +2100,6 @@
       status: "experimental",
     },
     {
-      name: "DigitalCredentialsProtocolFilter",
-      status: "experimental",
-    },
-    {
       name: "DigitalGoods",
       origin_trial_feature_name: "DigitalGoodsV2",
       origin_trial_os: ["android", "chromeos"],
@@ -2726,11 +2556,6 @@
       status: "experimental",
     },
     {
-      name: "ExperimentalMachineLearningNeuralNetwork",
-      // Enabled by webnn::mojom::features::kExperimentalWebMachineLearningNeuralNetwork.
-      base_feature: "none",
-    },
-    {
       name: "ExperimentalPolicies",
       status: "experimental",
     },
@@ -3080,7 +2905,6 @@
     },
     {
       name: "Fledge",
-      status: "stable",
       public: true,
     },
     {
@@ -3191,7 +3015,6 @@
     },
     {
       name: "FontAccess",
-      status: {"Android": "", "default": "stable"},
     },
     {
       name: "FontDataServiceForCSSLocalFonts",
@@ -3282,6 +3105,11 @@
       status: "experimental",
     },
     {
+      name: "Gamepad",
+      public: true,
+      base_feature: "none",
+    },
+    {
       name: "GamepadButtonTypes",
       status: "experimental",
     },
@@ -3299,7 +3127,6 @@
     },
     {
       name: "GamepadWindowEventHandlers",
-      status: "stable",
     },
     {
       // When enabled, the drag image overlay for an element will be created
@@ -3393,18 +3220,8 @@
     },
     {
       name: "GlobalPrivacyControl",
-      implied_by: [
-        "GlobalPrivacyControlForce",
-        "GlobalPrivacyControlTest"
-      ],
+      status: "stable",
       base_feature: "none",
-    },
-    {
-      name: "GlobalPrivacyControlForce",
-    },
-    {
-      name: "GlobalPrivacyControlTest",
-      status: "experimental",
     },
     {
       name: "GraphemeClusterBoundsCheck",
@@ -3694,12 +3511,6 @@
       status: "stable",
     },
     {
-      name: "InstalledApp",
-      public: true,
-      status: "stable",
-      base_feature: "none",
-    },
-    {
       // https://chromestatus.com/feature/5152834368700416
       name: "InstallElement",
       status: {"Android": "", "default": "test"},
@@ -3708,10 +3519,6 @@
       public: true,
       base_feature_status: "enabled",
       copied_from_base_feature_if: "overridden",
-    },
-    {
-      name: "InstallOnDeviceSpeechRecognition",
-      status: "stable",
     },
     {
       name: "IntegrityPolicyScript",
@@ -3780,23 +3587,6 @@
     {
       name: "LangAttributeAwareFormControlUI",
       settable_from_internals: true,
-    },
-    {
-      name: "LanguageDetectionAPI",
-      status: {
-        "Win": "stable",
-        "Mac": "stable",
-        "Linux": "stable",
-        "ChromeOS": "stable",
-        "Android": "test",
-        "default": "",
-      },
-      base_feature_status: "enabled",
-      copied_from_base_feature_if: "overridden",
-    },
-    {
-      name: "LanguageDetectionAPIForWorkers",
-      public: true,
     },
     {
       name: "LayoutIgnoreMarginsForSticky",
@@ -3960,11 +3750,6 @@
       status: "stable",
     },
     {
-      name: "MachineLearningNeuralNetwork",
-      // Enabled by webnn::mojom::features::kWebMachineLearningNeuralNetwork.
-      base_feature: "none",
-    },
-    {
       name: "ManagedConfiguration",
       status: "stable",
     },
@@ -4111,15 +3896,6 @@
       name: "MediaStreamTrackTransfer",
       status: "test",
       base_feature: "none",
-    },
-    {
-      name: "MediaStreamTrackWebSpeech",
-      status: {
-        "Linux": "stable",
-        "Mac": "stable",
-        "Win": "stable",
-        "default": "experimental",
-      },
     },
     {
       // This feature helps to add memory consumer to NGShapeCache, so that
@@ -4401,14 +4177,6 @@
     {
       name: "OmitBlurEventOnElementRemoval",
       status: "test"
-    },
-    {
-      name: "OnDeviceWebSpeechAvailable",
-      status: "stable",
-    },
-    {
-      name: "OnDeviceWebSpeechQuality",
-      status: "stable",
     },
     {
       // The OpaqueRange interface provides a live AbstractRange subtype
@@ -4819,7 +4587,6 @@
     {
       name: "Presentation",
       public: true,
-      status: "stable",
       base_feature: "none",
     },
     {
@@ -4935,24 +4702,6 @@
       status: "experimental",
     },
     {
-      name: "PushMessageDataBytes",
-      depends_on: ["PushMessaging"],
-      status: "stable",
-      base_feature: "none",
-    },
-    {
-      name: "PushMessaging",
-      public: true,
-      status: "stable",
-      base_feature: "none",
-    },
-    {
-      name: "PushMessagingSubscriptionChange",
-      public: true,
-      status: "experimental",
-      base_feature: "none",
-    },
-    {
       // ChromeStatus: https://chromestatus.com/feature/6194847180128256
       name: "QuotaExceededErrorUpdate",
       status: "stable",
@@ -5054,7 +4803,6 @@
     {
       name: "RemotePlayback",
       public: true,
-      status: "stable",
       base_feature: "none",
     },
     {
@@ -5209,13 +4957,6 @@
       status: "experimental",
     },
     {
-      name: "RTCDiagnosticLogging",
-      origin_trial_feature_name: "RTCDiagnosticLogging",
-      status: "experimental",
-      base_feature_status: "enabled",
-      copied_from_base_feature_if: "overridden",
-    },
-    {
       name: "RTCEncodedAudioFrameConstructor",
       status: "experimental",
     },
@@ -5326,20 +5067,6 @@
       // crbug.com/406917902
       name: "ScriptBasedOnUnicodeBlock",
       status: "stable",
-    },
-    // WebSpeech API with both speech recognition and synthesis functionality
-    // is not fully enabled on all platforms.
-    {
-      name: "ScriptedSpeechRecognition",
-      public: true,
-      status: "stable",
-      base_feature: "none",
-    },
-    {
-      name: "ScriptedSpeechSynthesis",
-      public: true,
-      status: "stable",
-      base_feature: "none",
     },
     {
       name: "ScrollAnchorPriorityCandidateSubtree",
@@ -5616,7 +5343,6 @@
     },
     {
       name: "Serial",
-      status: "stable",
       base_feature: "WebSerialAPI",
     },
     {
@@ -5627,11 +5353,6 @@
     },
     {
       name: "SerializeViewTransitionStateInSPA",
-    },
-    {
-      name: "SerialPortConnected",
-      status: {"Android": "", "default": "experimental"},
-      base_feature: "none",
     },
     {
       // Support for Service Worker background sync APIs in Dedicated Workers.
@@ -6362,7 +6083,6 @@
       name: "TopicsAPI",
       base_feature: "none",
       public: true,
-      status: "stable",
     },
     // This feature allows touch dragging and a context menu to occur
     // simultaneously, with the assumption that the menu is non-modal.  Without
@@ -6432,22 +6152,6 @@
       name: "TranslateService",
     },
     {
-      name: "TranslationAPI",
-      status: {
-        "Win": "stable",
-        "Mac": "stable",
-        "Linux": "stable",
-        "ChromeOS": "stable",
-        "default": "",
-      },
-      base_feature_status: "enabled",
-      copied_from_base_feature_if: "overridden",
-    },
-    {
-      name: "TranslationAPIForWorkers",
-      public: true,
-    },
-    {
       // When enabled, treats the initial navigation to about:blank#fragment in
       // an MHTML document as a cross-document navigation.
       //
@@ -6493,10 +6197,6 @@
       status: "experimental",
     },
     {
-      name: "UAImageReplacementAPI",
-      origin_trial_feature_name: "UAImageReplacementAPI",
-    },
-    {
       // The Unbounded Element API. See crbug.com/508672616.
       // Note that this flag is enabled by default, to enable WebUI and other
       // privileged UI to depend on this feature. The flag is here as a kill
@@ -6517,11 +6217,6 @@
     },
     {
       name: "UnexposedTaskIds",
-    },
-    // This is a kill switch for the unprefixed Web Speech API.
-    {
-      name: "UnprefixedSpeechRecognition",
-      status: "stable",
     },
     {
       name: "UnrestrictedMeasureUserAgentSpecificMemory",
@@ -6891,38 +6586,7 @@
     {
       name: "WebBluetooth",
       public: true,
-      status: {
-        "Android": "stable",
-        "ChromeOS": "stable",
-        "iOS": "stable",
-        "Mac": "stable",
-        "Win": "stable",
-        "default": "experimental",
-      },
       base_feature: "none",
-    },
-    {
-      name: "WebBluetoothGetDevices",
-      public: true,
-      status: "experimental",
-      base_feature: "none",
-    },
-    {
-      name: "WebBluetoothScanning",
-      status: "experimental",
-    },
-    {
-      name: "WebBluetoothWatchAdvertisements",
-      public: true,
-      status: "experimental",
-      base_feature: "none",
-    },
-    {
-      // Restricts the sharing of BluetoothDevice instances across different V8
-      // worlds (e.g., main world and isolated worlds) to prevent cross-world
-      // leaks.
-      name: "WebBluetoothWorldIsolatedCache",
-      status: "stable",
     },
     {
       name: "WebCodecsVideoEncoderBuffers",
@@ -6999,35 +6663,6 @@
     },
     {
       name: "WebHID",
-      status: {"Android": "", "default": "stable"},
-    },
-    {
-      // It is only enabled in extension environment for now.
-      name: "WebHIDOnServiceWorkers",
-      depends_on: ["WebHID"],
-      base_feature: "none",
-      public: true,
-    },
-    {
-      // Restricts the sharing of HIDDevice instances across different V8
-      // worlds (e.g., main world and isolated worlds) to prevent cross-world
-      // leaks.
-      name: "WebHIDWorldIsolatedCache",
-      status: "stable",
-    },
-    {
-      name: "WebIdentityDigitalCredentials",
-      public: true,
-      status: "stable",
-      base_feature: "none",
-    },
-    {
-      name: "WebIdentityDigitalCredentialsCreation",
-      origin_trial_feature_name: "WebIdentityDigitalCredentialsCreation",
-      origin_trial_allows_third_party: true,
-      public: true,
-      status: "experimental",
-      base_feature: "none",
     },
     // Kill switch for making BigInt handling in WebIDL use ToBigInt.
     {
@@ -7064,9 +6699,7 @@
       status: "experimental",
     },
     {
-      name: "WebNFC",
-      public: true,
-      status: {"Android": "stable", "iOS": "stable", "default": "test"},
+      name: "WebMIDI",
       base_feature: "none",
     },
     {
@@ -7128,30 +6761,6 @@
       status: "experimental",
     },
     {
-      name: "WebSpeechRecognitionContext",
-      status: {
-        "Win": "stable",
-        "Mac": "stable",
-        "Linux": "stable",
-        "ChromeOS": "experimental",
-        "default": "",
-      },
-    },
-    {
-      name: "WebSpeechTimestamps",
-      status: "experimental",
-    },
-    {
-      name: "WebSpeechUnspokenPunctuation",
-      status: {
-        "Win": "stable",
-        "Mac": "stable",
-        "Linux": "stable",
-        "ChromeOS": "stable",
-        "default": "",
-      },
-    },
-    {
       name: "WebTransportAnticipatedConcurrentIncomingStreams",
       status: "experimental",
       base_feature: "none",
@@ -7207,20 +6816,7 @@
     {
       name: "WebUSB",
       public: true,
-      status: "stable",
       base_feature: "none",
-    },
-    {
-      name: "WebUSBOnDedicatedWorkers",
-      status: "stable",
-      depends_on: ["WebUSB"],
-    },
-    {
-      // It is only enabled in extension environment for now.
-      name: "WebUSBOnServiceWorkers",
-      depends_on: ["WebUSB"],
-      base_feature: "none",
-      public: true,
     },
     {
       name: "WebViewEnvReorderFix",

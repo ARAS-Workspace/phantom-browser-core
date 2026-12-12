@@ -37,11 +37,8 @@ group("api_implementations") {
     "//chrome/browser/extensions/api/debugger",
     "//chrome/browser/extensions/api/desktop_capture",
     "//chrome/browser/extensions/api/downloads_internal",
-    "//chrome/browser/extensions/api/enterprise_hardware_platform",
     "//chrome/browser/extensions/api/extension_action",
     "//chrome/browser/extensions/api/font_settings",
-    "//chrome/browser/extensions/api/gcm",
-    "//chrome/browser/extensions/api/glic_private",
     "//chrome/browser/extensions/api/history",
     "//chrome/browser/extensions/api/module",
     "//chrome/browser/extensions/api/notifications",
@@ -50,19 +47,13 @@ group("api_implementations") {
     "//chrome/browser/extensions/api/permissions",
     "//chrome/browser/extensions/api/preference",
     "//chrome/browser/extensions/api/processes",
-    "//chrome/browser/extensions/api/reading_list",
     "//chrome/browser/extensions/api/runtime",
     "//chrome/browser/extensions/api/search",
     "//chrome/browser/extensions/api/tab_capture",
     "//chrome/browser/extensions/api/tab_groups",
     "//chrome/browser/extensions/api/web_navigation",
     "//chrome/browser/extensions/api/web_view",
-    "//chrome/browser/extensions/api/webrtc_logging_private",
   ]
-
-  if (enable_service_discovery) {
-    public_deps += [ "//chrome/browser/extensions/api/mdns" ]
-  }
 
   if (enable_extensions) {
     # APIs supported on Win/Mac/Linux but NOT desktop Android go here.
@@ -70,13 +61,7 @@ group("api_implementations") {
       "//chrome/browser/extensions/api/autofill_private",
       "//chrome/browser/extensions/api/braille_display_private",
       "//chrome/browser/extensions/api/command_line_private",
-      "//chrome/browser/extensions/api/dictation_private",
-      "//chrome/browser/extensions/api/experimental_actor",
-      "//chrome/browser/extensions/api/experimental_ai_data",
-      "//chrome/browser/extensions/api/networking_private",
-      "//chrome/browser/extensions/api/passwords_private",
       "//chrome/browser/extensions/api/resources_private",
-      "//chrome/browser/extensions/api/safe_browsing_private",
       "//chrome/browser/extensions/api/settings_overrides",
       "//chrome/browser/extensions/api/side_panel",
       "//chrome/browser/extensions/api/webrtc_desktop_capture_private",
@@ -86,36 +71,13 @@ group("api_implementations") {
       public_deps += [ "//chrome/browser/extensions/api/pdf_viewer_private" ]
     }
 
-    if (is_win || is_mac || is_linux) {
+    if (is_mac || is_linux) {
       public_deps +=
           [ "//chrome/browser/extensions/api/web_authentication_proxy" ]
     }
-
-    if (is_chromeos) {
-      public_deps += [
-        "//chrome/browser/chromeos/extensions/smart_card_provider_private",
-        "//chrome/browser/extensions/api/crash_report_private",
-        "//chrome/browser/extensions/api/document_scan",
-        "//chrome/browser/extensions/api/enterprise_device_attributes",
-        "//chrome/browser/extensions/api/enterprise_kiosk_input",
-        "//chrome/browser/extensions/api/enterprise_login",
-        "//chrome/browser/extensions/api/enterprise_networking_attributes",
-        "//chrome/browser/extensions/api/enterprise_platform_keys",
-        "//chrome/browser/extensions/api/enterprise_platform_keys_private",
-        "//chrome/browser/extensions/api/input_ime",
-        "//chrome/browser/extensions/api/platform_keys",
-        "//chrome/browser/extensions/api/quick_unlock_private",
-        "//chrome/browser/extensions/api/terminal",
-      ]
-    }
   }  # if (enable_extensions)
 
-  if (!is_android) {
-    public_deps += [
-      "//chrome/browser/extensions/api/contextual_tasks_private",
-      "//chrome/browser/extensions/api/indigo_private",
-    ]
-  }
+  public_deps += []
 }
 
 # The step necessary to generate the code to register the corresponding
@@ -134,7 +96,6 @@ function_registration("api_registration") {
     "accessibility_private",
     "accessibility_service_private",
     "action",
-    "autotest_private",
     "browser_action",
     "certificate_provider_internal",
     "chrome_web_view_internal",
@@ -144,8 +105,6 @@ function_registration("api_registration") {
     "echo_private",
     "enterprise_login",
     "enterprise_platform_keys_internal",
-    "experimental_actor",
-    "experimental_ai_data",
     "extension",
     "file_manager_private",
     "file_manager_private_internal",
@@ -169,48 +128,18 @@ function_registration("api_registration") {
     "vpn_provider",
     "wallpaper",
     "wm_desks_private",
-    "glic_private",
     "page_action",
     "windows",
   ]
 
   inputs = [
     "//chrome/browser/accessibility/accessibility_extension_api_ash.h",
-    "//chrome/browser/chromeos/extensions/accessibility_service_private/accessibility_service_private.h",
-    "//chrome/browser/chromeos/extensions/echo_private/echo_private_api.h",
-    "//chrome/browser/chromeos/extensions/file_system_provider/file_system_provider_api.h",
-    "//chrome/browser/chromeos/extensions/info_private/info_private_api.h",
-    "//chrome/browser/chromeos/extensions/login_screen/login/login_api.h",
-    "//chrome/browser/chromeos/extensions/login_screen/login_screen_storage/login_screen_storage_api.h",
-    "//chrome/browser/chromeos/extensions/login_screen/login_state/login_state_api.h",
-    "//chrome/browser/chromeos/extensions/odfs_config_private/odfs_config_private_api.h",
-    "//chrome/browser/chromeos/extensions/printing_metrics/printing_metrics_api.h",
-    "//chrome/browser/chromeos/extensions/smart_card_provider_private/smart_card_provider_private_api.h",
-    "//chrome/browser/chromeos/extensions/system_log/system_log_api.h",
-    "//chrome/browser/chromeos/extensions/vpn_provider/vpn_provider_api.h",
-    "//chrome/browser/chromeos/extensions/wallpaper/wallpaper_api.h",
-    "//chrome/browser/chromeos/extensions/wm/wm_desks_private_api.h",
-    "//chrome/browser/ash/extensions/autotest_private/autotest_private_api.h",
-    "//chrome/browser/ash/extensions/file_manager/file_manager_private_api_functions.h",
-    "//chrome/browser/ash/extensions/file_manager/image_loader_private_api.h",
-    "//chrome/browser/ash/extensions/input_method_api.h",
-    "//chrome/browser/ash/extensions/login_screen_ui/login_screen_ui_api.h",
-    "//chrome/browser/ash/extensions/media_player_api.h",
-    "//chrome/browser/ash/extensions/speech/speech_recognition_private_api.h",
-    "//chrome/browser/ash/extensions/users_private/users_private_api.h",
-    "//chrome/browser/extensions/api/enterprise_login/enterprise_login_api.h",
     "certificate_provider/certificate_provider_api.h",
-    "enterprise_platform_keys/enterprise_platform_keys_api.h",
-    "platform_keys/platform_keys_api.h",
     "commands/commands.h",
     "developer_private/developer_private_functions.h",
-    "experimental_actor/experimental_actor_api.h",
-    "experimental_ai_data/experimental_ai_data_api.h",
     "extension_action/extension_action_api.h",
-    "glic_private/glic_private_api.h",
     "module/module.h",
     "tabs/tabs_api.h",
-    "terminal/terminal_private_api.h",
     "web_view/chrome_web_view_internal_api.h",
   ]
 
@@ -221,12 +150,10 @@ function_registration("api_registration") {
     "//components/policy/proto",
 
     # Different APIs include headers from these targets.
-    "//chrome/browser/ai",
     "//chrome/common",
     "//chrome/common:mojo_bindings",
     "//components/autofill/core/common/mojom:mojo_types",
     "//components/omnibox/browser",
-    "//components/translate/core/browser",
     "//components/zoom",
     "//content/public/browser",
     "//extensions/browser",
@@ -242,22 +169,6 @@ function_registration("api_registration") {
     "//third_party/metrics_proto",
     "//ui/accessibility:ax_enums_mojo",
   ]
-
-  if (is_chromeos) {
-    deps += [
-      "//chrome/browser/ash/extensions/autotest_private",
-      "//chrome/browser/ash/extensions/file_manager",
-
-      # TODO: We should pull these out into a separate build and function
-      # generation step so that //chrome/browser/extensions has fewer
-      # dependencies on //chrome/browser/chromeos.
-      "//chrome/browser/chromeos/extensions/accessibility_service_private",
-      "//chrome/browser/chromeos/extensions/info_private",
-      "//chrome/browser/chromeos/extensions/login_screen/login_screen_storage",
-      "//chrome/browser/chromeos/extensions/system_log",
-      "//chrome/browser/chromeos/extensions/wallpaper",
-    ]
-  }
 }
 
 # KeyedService factories initialization.
@@ -269,19 +180,10 @@ source_set("keyed_service_factories") {
 
   deps = [
     ":api_implementations",
-    "//chrome/browser/contextual_tasks",
     "//chrome/browser/extensions",
     "//chrome/common:buildflags",
-    "//components/safe_browsing:buildflags",
     "//extensions/buildflags",
     "//pdf:buildflags",
     "//printing/buildflags",
   ]
-
-  if (is_chromeos) {
-    deps += [
-      "//chrome/browser/chromeos/extensions/login_screen/login_state",
-      "//chrome/browser/chromeos/extensions/wm",
-    ]
-  }
 }

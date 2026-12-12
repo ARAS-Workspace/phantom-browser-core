@@ -47,10 +47,7 @@
 #include "base/trace_event/trace_event.h"
 #include "base/types/optional_util.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "components/cookie_config/cookie_store_util.h"
-#include "components/domain_reliability/monitor.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/network_session_configurator/browser/network_session_configurator.h"
 #include "components/network_session_configurator/common/network_switches.h"
 #include "components/os_crypt/async/common/encryptor.h"
@@ -120,8 +117,6 @@
 #include "services/network/data_remover_util.h"
 #include "services/network/device_bound_session_manager.h"
 #include "services/network/disk_cache/mojo_backend_file_operations_factory.h"
-#include "services/network/enterprise/encryption/encrypted_backend_file_operations_factory.h"
-#include "services/network/enterprise/encryption/os_crypt_cache_encryption_delegate.h"
 #include "services/network/host_resolver.h"
 #include "services/network/http_auth_cache_proxy_copier.h"
 #include "services/network/http_server_properties_pref_delegate.h"
@@ -192,8 +187,6 @@
 // complain about a missing dependency on the target exposing this header. Add a
 // nogncheck to stop it from yelling.
 #include "components/certificate_transparency/chrome_require_ct_delegate.h"  // nogncheck
-#include "services/network/sct_auditing/sct_auditing_cache.h"
-#include "services/network/sct_auditing/sct_auditing_handler.h"
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
 #if BUILDFLAG(ENABLE_WEBSOCKETS)
@@ -217,11 +210,6 @@
 #if BUILDFLAG(IS_P2P_ENABLED)
 #include "services/network/p2p/socket_manager.h"
 #endif  // BUILDFLAG(IS_P2P_ENABLED)
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/application_status_listener.h"
-#include "net/ssl/ech_mode_getter_android.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace network {
 
@@ -447,50 +435,6 @@ base::RepeatingCallback<bool(const GURL&)> BuildUrlFilter(
                 : base::NullCallback();
 }
 
-#if BUILDFLAG(IS_ANDROID)
-class NetworkContextApplicationStatusListener
-    : public base::android::ApplicationStatusListener {
- public:
-  // Sets `get_callback` to be a callback that returns nullptr if the created
-  // NetworkContextApplicationStatusListener has been destroyed, and the
-  // listener itself, otherwise. It's a constructor argument to avoid needing
-  // a cast, moving this into the header, or other complexities around
-  // `app_status_listeners_` being a vector of the parent class.
-  explicit NetworkContextApplicationStatusListener(
-      disk_cache::ApplicationStatusListenerGetter& get_callback) {
-    get_callback =
-        base::BindRepeating(&NetworkContextApplicationStatusListener::
-                                ReturnAppStatusListenerIfAlive,
-                            weak_ptr_factory_.GetWeakPtr());
-  }
-
-  // base::android::ApplicationStatusListener implementation:
-  void SetCallback(const ApplicationStateChangeCallback& callback) override {
-    DCHECK(!callback_);
-    DCHECK(callback);
-    callback_ = callback;
-  }
-
-  void Notify(base::android::ApplicationState state) override {
-    if (callback_) {
-      callback_.Run(state);
-    }
-  }
-
- private:
-  static base::android::ApplicationStatusListener*
-  ReturnAppStatusListenerIfAlive(
-      base::WeakPtr<base::android::ApplicationStatusListener> listener) {
-    return listener.get();
-  }
-
-  ApplicationStateChangeCallback callback_;
-  base::WeakPtrFactory<base::android::ApplicationStatusListener>
-      weak_ptr_factory_{this};
-};
-
-#endif  // BUILDFLAG(IS_ANDROID)
-
 struct TestVerifyCertState {
   net::CertVerifyResult result;
   std::unique_ptr<net::CertVerifier::Request> request;
@@ -513,46 +457,6 @@ std::string HashesToBase64String(
   }
   return base::JoinString(strings, ",");
 }
-
-#if BUILDFLAG(IS_CT_SUPPORTED)
-// SCTAuditingDelegate is an implementation of the delegate interface that is
-// aware of per-NetworkContext details (to allow the cache to notify the
-// associated NetworkContextClient of new reports, and to apply
-// per-NetworkContext enabled/disabled status for the auditing feature).
-class SCTAuditingDelegate : public net::SCTAuditingDelegate {
- public:
-  explicit SCTAuditingDelegate(const base::WeakPtr<NetworkContext>& context);
-  ~SCTAuditingDelegate() override;
-
-  // net::SCTAuditingDelegate:
-  void MaybeEnqueueReport(
-      const net::HostPortPair& host_port_pair,
-      const net::X509Certificate* validated_certificate_chain,
-      const net::SignedCertificateTimestampAndStatusList&
-          signed_certificate_timestamps) override;
-
- private:
-  base::WeakPtr<NetworkContext> context_;
-};
-
-SCTAuditingDelegate::SCTAuditingDelegate(
-    const base::WeakPtr<NetworkContext>& context)
-    : context_(context) {}
-
-SCTAuditingDelegate::~SCTAuditingDelegate() = default;
-
-void SCTAuditingDelegate::MaybeEnqueueReport(
-    const net::HostPortPair& host_port_pair,
-    const net::X509Certificate* validated_certificate_chain,
-    const net::SignedCertificateTimestampAndStatusList&
-        signed_certificate_timestamps) {
-  if (!context_) {
-    return;
-  }
-  context_->MaybeEnqueueSCTReport(host_port_pair, validated_certificate_chain,
-                                  signed_certificate_timestamps);
-}
-#endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
 // Obtains a full data file path from a NetworkContextFilePaths, a class member
 // pointer to the data file. If valid, then returns true and places the full
@@ -754,14 +658,6 @@ NetworkContext::NetworkContext(
         receiver_to_bind.Bind(std::move(receiver));
       },
       receiver_);
-#if BUILDFLAG(IS_WIN) && DCHECK_IS_ON()
-  if (params_->file_paths) {
-    DCHECK(params_->win_permissions_set)
-        << "Permissions not set on files. Network context should be created "
-           "using CreateNetworkContextInNetworkService rather than directly on "
-           "the network service.";
-  }
-#endif  // BUILDFLAG(IS_WIN) && DCHECK_IS_ON()
 
 #if BUILDFLAG(IS_DIRECTORY_TRANSFER_REQUIRED)
   if (params_->file_paths) {
@@ -779,14 +675,6 @@ NetworkContext::NetworkContext(
     if (params_->file_paths &&
         params_->file_paths->shared_dictionary_directory &&
         !params_->file_paths->shared_dictionary_directory->path().empty()) {
-#if BUILDFLAG(IS_ANDROID)
-      disk_cache::ApplicationStatusListenerGetter get_callback;
-      app_status_listeners_.push_back(
-          std::make_unique<NetworkContextApplicationStatusListener>(
-              get_callback));
-#endif  // BUILDFLAG(IS_ANDROID)
-      // TODO(crbug.com/40255884): Set `file_operations_factory` to support
-      // sandboxed network service on Android.
       shared_dictionary_manager_ = SharedDictionaryManager::CreateOnDisk(
           params_->file_paths->shared_dictionary_directory->path().Append(
               FILE_PATH_LITERAL("db")),
@@ -794,9 +682,6 @@ NetworkContext::NetworkContext(
               FILE_PATH_LITERAL("cache")),
           params_->shared_dictionary_cache_max_size,
           shared_dictionary::kDictionaryMaxCountPerNetworkContext,
-#if BUILDFLAG(IS_ANDROID)
-          std::move(get_callback),
-#endif  // BUILDFLAG(IS_ANDROID)
           /*file_operations_factory=*/nullptr);
     } else {
       shared_dictionary_manager_ = SharedDictionaryManager::CreateInMemory(
@@ -849,12 +734,6 @@ NetworkContext::NetworkContext(
 
   socket_factory_ = std::make_unique<SocketFactory>(
       url_request_context_->net_log(), url_request_context_);
-#if BUILDFLAG(IS_WIN)
-  if (params_->socket_brokers) {
-    socket_factory_->BindSocketBroker(
-        std::move(params_->socket_brokers->server));
-  }
-#endif
   resource_scheduler_ = std::make_unique<ResourceScheduler>();
 
   if (params_->http_auth_static_network_context_params) {
@@ -869,22 +748,7 @@ NetworkContext::NetworkContext(
   if (params_->ct_policy) {
     SetCTPolicy(std::move(params_->ct_policy));
   }
-
-  base::FilePath sct_auditing_path;
-  GetFullDataFilePath(params_->file_paths,
-                      &network::mojom::NetworkContextFilePaths::
-                          sct_auditing_pending_reports_file_name,
-                      sct_auditing_path);
-  sct_auditing_handler_ =
-      std::make_unique<SCTAuditingHandler>(this, sct_auditing_path);
-  sct_auditing_handler()->SetMode(params_->sct_auditing_mode);
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
-
-#if BUILDFLAG(IS_ANDROID)
-  if (params_->cookie_manager) {
-    GetCookieManager(std::move(params_->cookie_manager));
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   CreateURLLoaderFactoryForCertNetFetcher(
       std::move(url_loader_factory_for_cert_net_fetcher_receiver));
@@ -1011,18 +875,6 @@ NetworkContext::~NetworkContext() {
   if (network_service_) {
     network_service_->DeregisterNetworkContext(this);
   }
-
-  if (domain_reliability_monitor_) {
-    domain_reliability_monitor_->Shutdown();
-  }
-  // Because of the order of declaration in the class,
-  // domain_reliability_monitor_ will be destroyed before
-  // |url_loader_factories_| which could own URLLoader's whose destructor call
-  // back into this class and might use domain_reliability_monitor_. So we reset
-  // |domain_reliability_monitor_| here explicitly, instead of changing the
-  // order, because any work calling into |domain_reliability_monitor_| at
-  // shutdown would be unnecessary as the reports would be thrown out.
-  domain_reliability_monitor_.reset();
 
   if (url_request_context_ &&
       url_request_context_->transport_security_state()) {
@@ -1448,12 +1300,7 @@ void NetworkContext::ClearNetworkingHistoryBetween(
     base::Time start_time,
     base::Time end_time,
     base::OnceClosure completion_callback) {
-#if BUILDFLAG(IS_CT_SUPPORTED)
-  auto barrier = base::BarrierClosure(3, std::move(completion_callback));
-  sct_auditing_handler()->ClearPendingReports(barrier);
-#else
   auto barrier = base::BarrierClosure(2, std::move(completion_callback));
-#endif  // BUIDLFLAG(IS_CT_SUPPORTED)
 
   url_request_context_->transport_security_state()->DeleteAllDynamicDataBetween(
       start_time, end_time, barrier);
@@ -1885,25 +1732,6 @@ void NetworkContext::AddVariationsHeadersToReportingRequest(
 }
 #endif  // BUILDFLAG(ENABLE_REPORTING)
 
-void NetworkContext::ClearDomainReliability(
-    mojom::ClearDataFilterPtr filter,
-    DomainReliabilityClearMode mode,
-    ClearDomainReliabilityCallback callback) {
-  if (domain_reliability_monitor_) {
-    domain_reliability::DomainReliabilityClearMode dr_mode;
-    if (mode ==
-        mojom::NetworkContext::DomainReliabilityClearMode::CLEAR_CONTEXTS) {
-      dr_mode = domain_reliability::CLEAR_CONTEXTS;
-    } else {
-      dr_mode = domain_reliability::CLEAR_BEACONS;
-    }
-
-    domain_reliability_monitor_->ClearBrowsingData(
-        dr_mode, BuildOriginFilter(std::move(filter)));
-  }
-  std::move(callback).Run();
-}
-
 void NetworkContext::CloseAllConnections(CloseAllConnectionsCallback callback) {
   net::HttpNetworkSession* http_session =
       url_request_context_->http_transaction_factory()->GetSession();
@@ -1972,37 +1800,6 @@ void NetworkContext::SetCTPolicy(mojom::CTPolicyPtr ct_policy) {
 
   require_ct_delegate_->UpdateCTPolicies(ct_policy->excluded_hosts,
                                          ct_policy->excluded_spkis);
-}
-
-void NetworkContext::MaybeEnqueueSCTReport(
-    const net::HostPortPair& host_port_pair,
-    const net::X509Certificate* validated_certificate_chain,
-    const net::SignedCertificateTimestampAndStatusList&
-        signed_certificate_timestamps) {
-  sct_auditing_handler()->MaybeEnqueueReport(host_port_pair,
-                                             validated_certificate_chain,
-                                             signed_certificate_timestamps);
-}
-
-void NetworkContext::SetSCTAuditingMode(mojom::SCTAuditingMode mode) {
-  sct_auditing_handler()->SetMode(mode);
-}
-
-void NetworkContext::CanSendSCTAuditingReport(
-    base::OnceCallback<void(bool)> callback) {
-  // If the NetworkContextClient hasn't been set yet or has disconnected for
-  // some reason, just return `false`. (One case where this could occur is when
-  // restarting SCTAuditingReporter instances loaded form disk at startup -- see
-  // crbug.com/1347180 for more details on that case.)
-  if (!client_) {
-    std::move(callback).Run(false);
-    return;
-  }
-  client_->OnCanSendSCTAuditingReport(std::move(callback));
-}
-
-void NetworkContext::OnNewSCTAuditingReportSent() {
-  client_->OnNewSCTAuditingReportSent();
 }
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
@@ -2364,19 +2161,6 @@ void NetworkContext::NotifyExternalCacheHit(const GURL& url,
   cache->OnExternalCacheHit(url, http_method, key, include_credentials);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-void NetworkContext::SetHttpCacheMaxSize(base::ByteSize http_cache_max_size,
-                                         bool force_initialization) {
-  // Note: we do not update params_->http_cache_max_size.
-  net::HttpCache* cache =
-      url_request_context_->http_transaction_factory()->GetCache();
-  if (!cache) {
-    return;
-  }
-  cache->SetMaxBytes(http_cache_max_size, force_initialization);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 void NetworkContext::SetCorsOriginAccessListsForOrigin(
     const url::Origin& source_origin,
     std::vector<mojom::CorsOriginPatternPtr> allow_patterns,
@@ -2614,7 +2398,13 @@ void NetworkContext::PreconnectSockets(
   switch (credentials_mode) {
     case mojom::CredentialsMode::kOmit:
       request_info.load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
-      request_info.privacy_mode = net::PRIVACY_MODE_ENABLED;
+      // With kOmitCorsClientCert, requests in this mode do not send client
+      // certificates (ShouldSendClientCertificates()), so the preconnected
+      // socket uses the matching privacy mode.
+      request_info.privacy_mode =
+          base::FeatureList::IsEnabled(features::kOmitCorsClientCert)
+              ? net::PRIVACY_MODE_ENABLED_WITHOUT_CLIENT_CERTS
+              : net::PRIVACY_MODE_ENABLED;
       break;
 
     case mojom::CredentialsMode::kSameOrigin:
@@ -2674,26 +2464,6 @@ void NetworkContext::CreateMdnsResponder(
 #else
   NOTREACHED();
 #endif  // BUILDFLAG(ENABLE_MDNS)
-}
-
-void NetworkContext::AddDomainReliabilityContextForTesting(
-    const url::Origin& origin,
-    const GURL& upload_url,
-    AddDomainReliabilityContextForTestingCallback callback) {
-  auto config = std::make_unique<domain_reliability::DomainReliabilityConfig>();
-  config->origin = origin;
-  config->include_subdomains = false;
-  config->collectors.push_back(std::make_unique<GURL>(upload_url));
-  config->success_sample_rate = 1.0;
-  config->failure_sample_rate = 1.0;
-  domain_reliability_monitor_->AddContextForTesting(std::move(config));
-  std::move(callback).Run();
-}
-
-void NetworkContext::ForceDomainReliabilityUploadsForTesting(
-    ForceDomainReliabilityUploadsForTestingCallback callback) {
-  domain_reliability_monitor_->ForceUploadsForTesting();
-  std::move(callback).Run();
 }
 
 void NetworkContext::SetSplitAuthCacheByNetworkAnonymizationKey(
@@ -2757,46 +2527,6 @@ void NetworkContext::SetCorsNonWildcardRequestHeadersSupport(bool value) {
       cors::NonWildcardRequestHeadersSupport(value);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void NetworkContext::LookupProxyAuthCredentials(
-    const net::ProxyServer& proxy_server,
-    const std::string& auth_scheme,
-    const std::string& realm,
-    LookupProxyAuthCredentialsCallback callback) {
-  net::HttpAuth::Scheme net_scheme =
-      net::HttpAuth::StringToScheme(base::ToLowerASCII(auth_scheme));
-  if (net_scheme == net::HttpAuth::Scheme::AUTH_SCHEME_MAX) {
-    std::move(callback).Run(std::nullopt);
-    return;
-  }
-  net::HttpAuthCache* http_auth_cache =
-      url_request_context_->http_transaction_factory()
-          ->GetSession()
-          ->http_auth_cache();
-  // TODO(crbug.com/40704785): Mapping proxy addresses to URLs is a
-  // lossy conversion, shouldn't do this.
-  const char* scheme =
-      proxy_server.is_secure_http_like() ? "https://" : "http://";
-  url::SchemeHostPort scheme_host_port(
-      GURL(scheme + proxy_server.host_port_pair().ToString()));
-  if (!scheme_host_port.IsValid()) {
-    std::move(callback).Run(std::nullopt);
-    return;
-  }
-
-  //  Unlike server credentials, proxy credentials are not keyed on
-  //  NetworkAnonymizationKey.
-  net::HttpAuthCache::Entry* entry = http_auth_cache->Lookup(
-      scheme_host_port, net::HttpAuth::AUTH_PROXY, realm, net_scheme,
-      net::NetworkAnonymizationKey());
-  if (entry) {
-    std::move(callback).Run(entry->credentials());
-  } else {
-    std::move(callback).Run(std::nullopt);
-  }
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 const net::HttpAuthPreferences* NetworkContext::GetHttpAuthPreferences() const {
   return &http_auth_merged_preferences_;
 }
@@ -2833,20 +2563,15 @@ void NetworkContext::OnHttpAuthDynamicParamsChanged(
       http_auth_dynamic_network_service_params->enable_negotiate_port);
   http_auth_merged_preferences_.set_basic_over_http_enabled(
       http_auth_dynamic_network_service_params->basic_over_http_enabled);
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
   http_auth_merged_preferences_.set_ntlm_v2_enabled(
       http_auth_dynamic_network_service_params->ntlm_v2_enabled);
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_POSIX)
 
-#if BUILDFLAG(IS_ANDROID)
-  http_auth_merged_preferences_.set_auth_android_negotiate_account_type(
-      http_auth_dynamic_network_service_params->android_negotiate_account_type);
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
   http_auth_merged_preferences_.set_allow_gssapi_library_load(
       http_auth_dynamic_network_service_params->allow_gssapi_library_load);
-#endif  // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_LINUX)
   if (http_auth_dynamic_network_service_params->allowed_schemes.has_value()) {
     http_auth_merged_preferences_.SetAllowedSchemes(base::flat_set<std::string>(
         http_auth_dynamic_network_service_params->allowed_schemes->begin(),
@@ -2908,11 +2633,6 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
 
   builder.SetCertVerifier(IgnoreErrorsCertVerifier::MaybeWrapCertVerifier(
       *command_line, nullptr, std::move(cert_verifier)));
-
-#if BUILDFLAG(IS_CT_SUPPORTED)
-  builder.set_sct_auditing_delegate(
-      std::make_unique<SCTAuditingDelegate>(weak_factory_.GetWeakPtr()));
-#endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
   std::unique_ptr<NetworkServiceNetworkDelegate> network_delegate =
       std::make_unique<NetworkServiceNetworkDelegate>(
@@ -2984,18 +2704,12 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
         std::move(params_->proxy_resolver_factory));
   }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   if (params_->system_proxy_resolver) {
     builder.SetMojoSystemProxyResolver(
         std::move(params_->system_proxy_resolver));
   }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-
-#if BUILDFLAG(IS_CHROMEOS)
-  if (params_->dhcp_wpad_url_client) {
-    builder.SetDhcpWpadUrlClient(std::move(params_->dhcp_wpad_url_client));
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
 
   if (!params_->http_cache_enabled) {
     builder.DisableHttpCache();
@@ -3027,51 +2741,16 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
       }
 
       if (params_->enable_encrypted_http_cache) {
-#if BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
-        // For enterprise users, we always use simple backend when encryption is
-        // enabled.
-        cache_params.type =
-            net::URLRequestContextBuilder::HttpCacheParams::DISK_SIMPLE;
-
-        // For enterprise users, we wrap `BackendFileOperations` to intercept
-        // file I/O with encryption ops, and create and pass in a
-        // `CacheEncryptionDelegate` to encrypt/decrypt cache entries on disk.
-        if (params_->encryption_provider) {
-          std::unique_ptr<net::CacheEncryptionDelegate>
-              cache_encryption_delegate = std::make_unique<
-                  enterprise_encryption::OSCryptCacheEncryptionDelegate>(
-                  std::move(params_->encryption_provider));
-          if (!cache_params.file_operations_factory) {
-            // Since it's the fallback later anyways, explicitly created here to
-            // wrap. EncryptedBackendFileOperationsFactory will wrap this later
-            // when os_crypt_cache_encryption_delegate is created and
-            // initialized.
-            cache_params.file_operations_factory = base::MakeRefCounted<
-                disk_cache::TrivialFileOperationsFactory>();
-          }
-          builder.set_cache_encryption_delegate(
-              std::move(cache_encryption_delegate));
-        }
-#else
         NOTREACHED();
-#endif  // BUILDFLAG(ENTERPRISE_CACHE_ENCRYPTION)
       }
     }
     cache_params.reset_cache = params_->reset_http_cache_backend;
 
-#if BUILDFLAG(IS_ANDROID)
-    app_status_listeners_.push_back(
-        std::make_unique<NetworkContextApplicationStatusListener>(
-            cache_params.app_status_listener_getter));
-#endif  // BUILDFLAG(IS_ANDROID)
     builder.EnableHttpCache(cache_params);
   }
 
   std::unique_ptr<net::EchModeGetter> ech_mode_getter;
   if (params_->use_platform_ech_policy) {
-#if BUILDFLAG(IS_ANDROID)
-    ech_mode_getter = std::make_unique<net::EchModeGetterAndroid>();
-#endif
   }
   std::unique_ptr<SSLConfigServiceMojo> ssl_config_service =
       std::make_unique<SSLConfigServiceMojo>(
@@ -3262,14 +2941,6 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
         command_line->GetSwitchValueASCII(switches::kHostRules));
   }
 
-#if BUILDFLAG(IS_WIN)
-  if (params_->socket_brokers) {
-    builder.set_client_socket_factory(
-        std::make_unique<BrokeredClientSocketFactory>(
-            std::move(params_->socket_brokers->client)));
-  }
-#endif
-
   require_network_anonymization_key_ =
       params_->require_network_anonymization_key;
 
@@ -3285,10 +2956,6 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
       net::HttpCache::IsSplitCacheEnabled()) {
     builder.set_require_network_anonymization_key(true);
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  builder.set_check_cleartext_permitted(params_->check_clear_text_permitted);
-#endif  // BUILDFLAG(IS_ANDROID)
 
   if (params_->device_bound_sessions_enabled) {
     builder.set_has_device_bound_session_service(true);
@@ -3331,10 +2998,6 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
     }
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  builder.enable_stale_dns_resolver(params_->stale_dns_enabled);
-#endif  // BUILDFLAG(IS_ANDROID)
-
   if (on_url_request_context_builder_configured) {
     std::move(on_url_request_context_builder_configured).Run(&builder);
   }
@@ -3366,18 +3029,6 @@ URLRequestContextOwner NetworkContext::MakeURLRequestContext(
   }
 #endif  // BUILDFLAG(IS_CT_SUPPORTED)
 
-  if (params_->enable_domain_reliability) {
-    domain_reliability_monitor_ =
-        std::make_unique<domain_reliability::DomainReliabilityMonitor>(
-            result.url_request_context.get(),
-            params_->domain_reliability_upload_reporter,
-            base::BindRepeating(&NetworkContext::CanUploadDomainReliability,
-                                base::Unretained(this)));
-    domain_reliability_monitor_->AddBakedInConfigs();
-    domain_reliability_monitor_->SetDiscardUploads(
-        params_->discard_domain_reliablity_uploads);
-  }
-
   return result;
 }
 
@@ -3406,21 +3057,14 @@ NetworkContext::MakeSessionCleanupCookieStore() const {
       crypto_delegate = std::make_unique<CookieOSCryptAsyncDelegate>(
           std::move(params_->cookie_encryption_provider));
     } else {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
       // A cookie crypto delegate should not be created on Android or iOS
       // to match the behavior of cookie_config::GetCookieCryptoDelegate().
       // See https://crbug.com/449652881
       NOTREACHED();
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
     }
   }
 
-#if BUILDFLAG(IS_WIN)
-  const bool enable_exclusive_access =
-      network_service()->exclusive_cookie_database_locking();
-#else
   const bool enable_exclusive_access = false;
-#endif  // BUILDFLAG(IS_WIN)
 
   scoped_refptr<net::SQLitePersistentCookieStore> sqlite_store(
       new net::SQLitePersistentCookieStore(
@@ -3515,24 +3159,6 @@ void NetworkContext::DestroySocketManager(P2PSocketManager* socket_manager) {
 }
 #endif  // BUILDFLAG(IS_P2P_ENABLED)
 
-void NetworkContext::CanUploadDomainReliability(
-    const url::Origin& origin,
-    base::OnceCallback<void(bool)> callback) {
-  // If the NetworkContextClient hasn't been set yet or has disconnected for
-  // some reason, just return `false`. This could occur in the case of CCT for
-  // captive portal -- see crbug.com/446496025 for more details, do the similar
-  // check to CanSendSCTAuditingReport().
-  if (!client_) {
-    std::move(callback).Run(false);
-    return;
-  }
-  client_->OnCanSendDomainReliabilityUpload(
-      origin,
-      base::BindOnce([](base::OnceCallback<void(bool)> callback,
-                        bool allowed) { std::move(callback).Run(allowed); },
-                     std::move(callback)));
-}
-
 void NetworkContext::OnVerifyCertComplete(uint64_t cert_verify_id, int result) {
   auto iter = cert_verifier_requests_.find(cert_verify_id);
   CHECK(iter != cert_verifier_requests_.end());
@@ -3543,14 +3169,6 @@ void NetworkContext::OnVerifyCertComplete(uint64_t cert_verify_id, int result) {
   bool pkp_bypassed = false;
   if (result == net::OK ||
       result == net::ERR_CERTIFICATE_TRANSPARENCY_REQUIRED) {
-#if BUILDFLAG(IS_CT_SUPPORTED)
-    if (url_request_context_->sct_auditing_delegate()) {
-      url_request_context_->sct_auditing_delegate()->MaybeEnqueueReport(
-          pending_cert_verify->host_port,
-          pending_cert_verify->result->verified_cert.get(),
-          pending_cert_verify->result->scts);
-    }
-#endif  // BUILDFLAG(IS_CT_SUPPORTED)
     net::TransportSecurityState::PKPStatus pin_validity =
         url_request_context_->transport_security_state()->CheckPublicKeyPins(
             pending_cert_verify->host_port.host(),

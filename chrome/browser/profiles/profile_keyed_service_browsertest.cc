@@ -11,7 +11,6 @@
 #include "base/strings/string_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/navigation_predictor/search_engine_preconnector.h"
 #include "chrome/browser/preloading/scoped_prewarm_feature_list.h"
 #include "chrome/browser/profiles/profile_manager.h"
@@ -22,15 +21,10 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/profile_waiter.h"
-#include "components/commerce/core/commerce_feature_list.h"
-#include "components/contextual_tasks/public/features.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/dependency_graph.h"
 #include "components/keyed_service/core/keyed_service_base_factory.h"
-#include "components/omnibox/common/omnibox_features.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/supervised_user/core/common/features.h"
 #include "components/universal_optout/features.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
@@ -42,22 +36,9 @@
 #include "services/network/public/cpp/features.h"
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "third_party/blink/public/common/features.h"
-#include "ui/accessibility/accessibility_features.h"
 #include "ui/base/ui_base_features.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_switches.h"
-#include "chrome/common/chrome_switches.h"
-#include "components/user_manager/user_manager.h"
-#include "components/user_manager/user_names.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-#include "components/policy/core/common/features.h"
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-
 namespace {
-#if !BUILDFLAG(IS_CHROMEOS)
 // Creates a Profile and its underlying OTR Profile for testing.
 // Waits for all tasks to be done to get as many services created as possible.
 // Returns the Original Profile.
@@ -71,7 +52,6 @@ Profile* CreateProfileAndWaitForAllTasks(const base::FilePath& profile_path) {
   content::RunAllTasksUntilIdle();
   return profile;
 }
-#endif
 
 // Gets all the KeyedServices from the DependencyGraph.
 std::vector<KeyedServiceBaseFactory*> GetKeyedServiceBaseFactories() {
@@ -194,22 +174,12 @@ class ProfileKeyedServiceBrowserTest : public InProcessBrowserTest {
     // clang-format off
     feature_list_.InitWithFeatures(
         {
-#if !BUILDFLAG(IS_ANDROID)
           features::kInitialWebUI,
           features::kWebUIReloadButton,
-#endif  // !BUILDFLAG(IS_ANDROID)
-          features::kTrustSafetySentimentSurvey,
-#if BUILDFLAG(IS_WIN)
-          switches::kEnableBoundSessionCredentials,
-#endif  // BUILDFLAG(IS_WIN)
           network::features::kBrowsingTopics,
           extensions_features::kForceWebRequestProxyForTest,
           network::features::kReduceAcceptLanguage,
-          features::kMainNodeAnnotations,
-          omnibox::kOnDeviceTailModel,
-          omnibox::kOnDeviceHeadProviderNonIncognito,
           switches::kSyncEnableBookmarksInTransportMode,
-          contextual_tasks::kContextualTasks,
         },
         {});
     // clang-format on
@@ -223,8 +193,6 @@ class ProfileKeyedServiceBrowserTest : public InProcessBrowserTest {
   base::test::ScopedFeatureList feature_list_;
 };
 
-#if !BUILDFLAG(IS_CHROMEOS)
-// System Profile does not exist on ChromeOS.
 IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceBrowserTest,
                        SystemProfileOTR_NeededServices) {
   Profile* system_profile =
@@ -262,32 +230,14 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceBrowserTest,
     // default, however their creation is still possible.
     "AutocompleteControllerEmitter",
     "AutofillInternalsService",
-    "DataControlsRulesService",
-    "HasEnrolledInstrumentQuery",
-    "LocalPresentationManager",
     "OmniboxInputWatcher",
     "OmniboxSuggestionsWatcher",
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
-    "PasswordManagerBlocklist",
-#endif
-    "PasswordManagerInternalsService",
-    "PasswordRequirementsServiceFactory",
-    "PolicyClipboardRestriction",
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-    "ReportingEventRouter",
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-    "SafeSearch",
     "WebDataService",
 
     // in chrome: using `BrowserContextKeyedServiceShutdownNotifierFactory`:
     // which does not yet have an implementation using `ProfileSelections`.
     "BrowserManagerService",
     "ExtensionKeybindingRegistryShutdownNotifierFactory",
-#if BUILDFLAG(IS_CHROMEOS)
-    "GalleryWatchManager",
-    "MediaFileSystemRegistry",
-#endif
     "NotificationDisplayService",
     "PermissionsUpdaterShutdownFactory",
     "PluginInfoHostImpl",
@@ -322,28 +272,13 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceBrowserTest,
     // components/. These services are not created for the System Profile by
     // default, however their creation is still possible.
     "AutocompleteControllerEmitter",
-    "DataControlsRulesService",
-    "HasEnrolledInstrumentQuery",
     "OmniboxInputWatcher",
     "OmniboxSuggestionsWatcher",
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
-    "PasswordManagerBlocklist",
-#endif
-    "PolicyClipboardRestriction",
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-    "ReportingEventRouter",
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-    "SafeSearch",
 
     // in chrome: using `BrowserContextKeyedServiceShutdownNotifierFactory`:
     // which does not yet have an implementation using `ProfileSelections`.
     "BrowserManagerService",
     "ExtensionKeybindingRegistryShutdownNotifierFactory",
-#if BUILDFLAG(IS_CHROMEOS)
-    "GalleryWatchManager",
-    "MediaFileSystemRegistry",
-#endif
     "NotificationDisplayService",
     "PermissionsUpdaterShutdownFactory",
     "PluginInfoHostImpl",
@@ -367,9 +302,6 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceBrowserTest,
                                   /*force_create_services=*/true);
 }
 
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_CHROMEOS)
 class ProfileKeyedServiceGuestBrowserTest
     : public ProfileKeyedServiceBrowserTest {
  public:
@@ -378,140 +310,60 @@ class ProfileKeyedServiceGuestBrowserTest
     // enabled and then remove this.
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{},
-        /*disabled_features=*/
-        {omnibox::internal::kWebUIOmniboxPopup,
-         omnibox::internal::kWebUIOmniboxAimPopup});
-  }
-  ~ProfileKeyedServiceGuestBrowserTest() override = default;
-
-  // ProfileKeyedServiceBrowserTest:
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    command_line->AppendSwitch(ash::switches::kGuestSession);
-    command_line->AppendSwitch(::switches::kIncognito);
-    command_line->AppendSwitchASCII(ash::switches::kLoginProfile, "user");
-    command_line->AppendSwitchASCII(
-        ash::switches::kLoginUser,
-        user_manager::GuestAccountId().GetUserEmail());
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-#else
-class ProfileKeyedServiceGuestBrowserTest
-    : public ProfileKeyedServiceBrowserTest {
- public:
-  ProfileKeyedServiceGuestBrowserTest() {
-    // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox is
-    // enabled and then remove this.
-    scoped_feature_list_.InitWithFeatures(
-        /*enabled_features=*/{},
-        /*disabled_features=*/{omnibox::internal::kWebUIOmniboxPopup,
-                               omnibox::internal::kWebUIOmniboxAimPopup});
+        /*disabled_features=*/{omnibox::internal::kWebUIOmniboxPopup});
   }
   ~ProfileKeyedServiceGuestBrowserTest() override = default;
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
-#endif
 
 IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
                        GuestProfileOTR_NeededServices) {
   // clang-format off
   std::set<std::string> guest_otr_active_services {
     "AlarmManager",
-    "AXMainNodeAnnotatorController",
     "AutocompleteActionPredictor",
     "AutocompleteClassifier",
     "AutocompleteControllerEmitter",
     "BackgroundContentsService",
     "BackgroundSyncService",
-#if BUILDFLAG(IS_CHROMEOS)
-    "BluetoothApiAdvertisementManager",
-    "BluetoothApiSocketManager",
-    "BluetoothLowEnergyConnectionManager",
-    "BluetoothLowEnergyNotifySessionManager",
-    "BluetoothSocketEventDispatcher",
-#endif  // BUILDFLAG(IS_CHROMEOS)
     "BrowserManagerService",
     "BrowsingDataLifetimeManager",
 
-    "ContextualSearchService",
-    "ContextualTasksService",
-    "ContextualTasksUiService",
     "CookieSettings",
-#if BUILDFLAG(IS_WIN)
-    "BoundSessionCookieRefreshService",
-#endif  // BUILDFLAG(IS_WIN)
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-    "ExtensionInstallEventRouter",
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-    "ChromeEnterpriseRealTimeUrlLookupService",
-#if !BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_CHROMEOS)
-    "AshPolicyBlocklistService",
-#else
     "ChromePolicyBlocklistService",
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-#endif  // !BUILDFLAG(IS_ANDROID)
-#if BUILDFLAG(IS_CHROMEOS)
-    "ComponentExtensionContentSettingsAllowlist",
-#endif
     "DeveloperToolsPolicyChecker",
-    "EnterpriseReportingPrivateEventRouter",
     "ExtensionKeybindingRegistryShutdownNotifierFactory",
     "ExtensionNavigationRegistry",
     "ExtensionSystem",
     "ExtensionProtocolShutdownNotifierFactory",
     "FederatedIdentityPermissionContext",
     "FederatedIdentityAutoReauthnPermissionContext",
-    "FeedbackPrivateAPI",
     "FileSystemAccessPermissionContext",
     "GeneratedPrefs",
     "HeavyAdService",
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-    "HidConnectionResourceManager",
-#endif
-    "HidDeviceManager",
     "HostContentSettingsMap",
-    "LiveCaptionController",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
-    "LiveTranslateController",
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-    "MediaRouter",
-    "MediaRouterUIService",
     "NotificationDisplayService",
-    "OnDeviceTailModelService",
     "OneTimePermissionsTrackerKeyedService",
-    "OptimizationGuideGlobalStateHolderKeyedService",
     "OptimizationGuideKeyedService",
     "PermissionDecisionAutoBlocker",
     "PinnedToolbarActionsModel",
     "PlatformNotificationService",
-    "PredictionModelHandlerProvider",
     "PrefWatcher",
     "PrivacySandboxSettings",
     "ProcessManager",
     "ProfileNetworkContextService",
     "ProtocolHandlersManager",
     "ProtocolHandlerRegistry",
-    "ReadAnythingServiceFactory",
-    "RealtimeReportingClient",
     "ReduceAcceptLanguage",
     "RendererUpdater",
     "ResumableTCPServerSocketManager",
     "ResumableTCPSocketManager",
     "ResumableUDPSocketManager",
     "RulesRegistryService",
-    "SafeBrowsingPrivateEventRouter",
 
-#if BUILDFLAG(IS_CHROMEOS)
-    "SerialConnectionManager",
-    "SerialPortManager",
-#endif
     "SettingsPrivateEventRouter",
     "SiteDataCacheFacadeFactory",
     "SiteEngagementService",
@@ -523,85 +375,29 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "ToolbarActionsModel",
     "UDPSocketEventDispatcher",
     "UkmBackgroundRecorderService",
-#if BUILDFLAG(IS_WIN)
-    "UnexportableKeyService",
-#endif  // BUILDFLAG(IS_WIN)
-    "UsbDeviceManager",
-    "UsbDeviceResourceManager",
-#if !BUILDFLAG(IS_ANDROID)
     "WaapUIMetricsService",
-#endif  // !BUILDFLAG(IS_ANDROID)
-    "sct_reporting::Factory",
 
     "BtmBrowserSigninDetector",
     "ClientHints",
-    "ConnectorsService",
-    "DataControlsRulesService",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): This is most likely unnesssary on CrOS because
-    // it has its own UI, but factory is created, which should probably be
-    // removed.
     "DownloadBubbleUpdateService",
-#endif
-    "EnterpriseManagementService",
     "FindBarState",
-    "HistoryClustersService",
-    "InstantService",
-    "LanguageDetectionModelService",
     "MediaEngagementServiceFactory",
     "MediaNotificationService",
     "MerchantPromoCodeManager",
     "NoStatePrefetchManager",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
     "OfflineItemModelManager",
-#endif
     "OmniboxInputWatcher",
     "PermissionManagerFactory",
-    "SafeBrowsingNavigationObserverManager",
     "StatefulSSLHostStateDelegate",
     "StorageAccessAPIService",
-    "SubresourceFilterProfileContext",
-    "V5GetHashProtocolManager",
-    "V5SearchHashesCache",
-    "VerdictCacheManager",
+    "ThemeSourceService",
     "WebRequestProxyingURLLoaderFactory",
-    "captive_portal::CaptivePortalService",
 
-#if BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946):
-    // Verify these are necessary: then reorder or remove.
-
-    "AppListSyncableService",
-    "AppServiceProxy",
-    "CupsPrintersManagerFactory",
-    "DownloadCoreService",
-    "EventRouter",
-    "FileChangeService",
-    "FileSuggestKeyedService",
-    "HoldingSpaceService",
-    "LogSourceResource",
-    "PolicyCertService",
-    "PrimaryProfileServices",
-    "PrinterEventTracker",
-    "SharesheetService",
-    "SupervisedUserService",
-    "SupervisedUserUrlFilteringService",
-    "SystemWebAppManager",
-    "VirtualKeyboardAPI",
-    "VolumeManagerFactory",
-    "WebAppProvider",
-#endif  // BUILDFLAG(IS_CHROMEOS)
   };
   // clang-format on
   if (SearchEnginePreconnector::ShouldBeEnabledAsKeyedService() &&
       SearchEnginePreconnector::ShouldBeEnabledForOffTheRecord()) {
     guest_otr_active_services.insert("SearchEnginePreconnector");
-  }
-  if (base::FeatureList::IsEnabled(
-          omnibox::kAimEligibilityComponentExtension)) {
-    guest_otr_active_services.insert("AimEligibilityExtensionBridge");
-    guest_otr_active_services.insert("ExtensionMojoBinderRegistry");
   }
   if (base::FeatureList::IsEnabled(
           universal_optout::features::kUniversalOptOut)) {
@@ -618,15 +414,8 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     guest_otr_active_services.insert("ThemeColorsSourceManager");
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(user_manager::UserManager::Get()->IsLoggedInAsGuest());
-  // ChromeOS Guest mode starts with the guest otr profile.
-  Profile* guest_otr_profile = browser()->GetProfile();
-  // Some key services are created asynchronosly. Wait util they're ready.
-#else
   Browser* guest_browser = CreateGuestBrowser();
   Profile* guest_otr_profile = guest_browser->GetProfile();
-#endif  // BUILDFLAG(IS_CHROMEOS)
   content::RunAllTasksUntilIdle();
 
   ASSERT_FALSE(guest_otr_profile->IsRegularProfile());
@@ -643,31 +432,16 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "AccountExtensionTracker",
     "ActivityLog",
     "ActivityLogPrivateAPI",
-    "AdvancedProtectionStatusManager",
-    "AiModeButtonService",
-    "AimEligibilityService",
     "AlarmManager",
-    "AnnouncementNotificationService",
     "AppLifetimeMonitor",
     "AppLoadService",
     "AppRestoreService",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
     "AppServiceProxy",
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-    "AppSessionService",
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-    "AppShortcutManager",
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)|| BUILDFLAG(IS_WIN)
-    "ManualTestHeartbeatEvent",
-#endif // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)|| BUILDFLAG(IS_WIN)
     "AppTerminationObserver",
     "AppWindowRegistry",
     "AudioAPI",
     "AutocompleteActionPredictor",
     "AutocompleteHistoryManager",
-    "AutocompleteScoringModelService",
     "AutofillClientProvider",
     "AutofillImageFetcher",
     "AutofillPrivateEventRouter",
@@ -675,16 +449,6 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "BackgroundContentsService",
     "BackgroundSyncService",
     "Blocklist",
-#if BUILDFLAG(IS_CHROMEOS)
-    "BluetoothAPI",
-    "BluetoothApiSocketManager",
-    "BluetoothApiAdvertisementManager",
-    "BluetoothLowEnergyAPI",
-    "BluetoothLowEnergyConnectionManager",
-    "BluetoothLowEnergyNotifySessionManager",
-    "BluetoothPrivateAPI",
-    "BluetoothSocketEventDispatcher",
-#endif  // BUILDFLAG(IS_CHROMEOS)
     "BookmarkManagerPrivateAPI",
 #if defined(TOOLKIT_VIEWS)
     "BookmarkExpandedStateTracker",
@@ -694,53 +458,32 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "BookmarkUndoService",
     "BookmarksAPI",
     "BrailleDisplayPrivateAPI",
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-    "BrowserBoundKeyDeleterService",
-#endif
-    "ChildAccountService",
     "ChromeSigninClient",
     "CommandService",
-#if BUILDFLAG(IS_CHROMEOS)
-    "ComponentExtensionContentSettingsAllowlist",
-#endif
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     "ComponentLoader",
 #endif
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-    "ConnectorsService",
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
     "ContentIndexProvider",
     "ContentSettingsService",
-    "ContextualTasksService",
-    "ContextualTasksUiService",
     "CookieSettings",
     "CookiesAPI",
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     "CorruptedExtensionReinstaller",
 #endif
-    "CWSInfoService",
-    "DataTypeStoreService",
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     "DelayedInstallManager",
 #endif
     "DeveloperPrivateAPI",
-#if !BUILDFLAG(IS_CHROMEOS)
     "DownloadCoreService",
-#endif
     "EventRouter",
     "ExtensionActionDispatcher",
     "ExtensionActionManager",
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-    "ExtensionAllowlist",
 #endif
     "ExtensionCommandsGlobalRegistry",
     "ExtensionErrorController",
-    "ExtensionGCMAppHandler",
     "ExtensionGarbageCollector",
     "ExtensionHostRegistry",
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-    "ExtensionInstallEventRouter",
-#endif  // BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
     "ExtensionKeybindingRegistryShutdownNotifierFactory",
     "ExtensionManagement",
     "ExtensionNavigationRegistry",
@@ -761,23 +504,14 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "FaviconService",
     "FederatedIdentityPermissionContext",
     "FederatedIdentityAutoReauthnPermissionContext",
-    "FeedbackPrivateAPI",
     "FileSystemAccessPermissionContext",
     "FirstPartySetsPolicyService",
     "FontPrefChangeNotifier",
     "FontSettingsAPI",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
     "GAIAInfoUpdateService",
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-    "GCMProfileService",
     "GeneratedPrefs",
     "GlobalErrorService",
     "HeavyAdService",
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-    "HidConnectionResourceManager",
-#endif
-    "HidDeviceManager",
     "HistoryAPI",
     "HistoryService",
     "HostContentSettingsMap",
@@ -788,53 +522,29 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "InMemoryURLIndex",
     "InstallStageTracker",
     "InstallTracker",
-    "InstallVerifier",
-    "InstanceIDProfileService",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
-    "InvalidationService",
-#endif
-    "LanguageModelManager",
-    "LanguageSettingsPrivateDelegate",
     "LazyBackgroundTaskQueue",
-    "ListFamilyMembersService",
     "LocalOrSyncableBookmarkSyncServiceFactory",
     "LoginDetectionKeyedService",
     "LoginUIServiceFactory",
-    "MDnsAPI",
     "ManagedBookmarkService",
     "ManagedConfigurationAPI",
     "ManagementAPI",
 #if BUILDFLAG(ENABLE_EXTENSIONS)
     "ManifestV2Handler",
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-    "MediaGalleriesAPI",
-#endif
-    "MediaRouter",
-    "MediaRouterUIService",
     "MenuManager",
 
     "NavigationPredictorKeyedService",
+#if BUILDFLAG(IS_LINUX)
     "NetworkingPrivateEventRouter",
+#endif  // BUILDFLAG(IS_LINUX)
     "NotificationDisplayService",
-    "NtpBackgroundService",
     "NtpCustomBackgroundService",
-#if BUILDFLAG(IS_CHROMEOS)
-    "NssServiceFactory",
-#endif // BUILDFLAG(IS_CHROMEOS)
     "OmniboxAPI",
     "OmniboxSuggestionsWatcher",
-    "OnDeviceTailModelService",
     "OneTimePermissionsTrackerKeyedService",
     "OperationManager",
-    "OptimizationGuideGlobalStateHolderKeyedService",
     "OptimizationGuideKeyedService",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
-    "PageContentAnnotationsService",
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-    "PasswordsPrivateEventRouter",
     "PendingExtensionManager",
     "PermissionDecisionAutoBlocker",
     "PermissionHelper",
@@ -849,8 +559,6 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "PlatformNotificationService",
     "PluginManager",
     "PluginPrefs",
-    "PowerBookmarkService",
-    "PredictionModelHandlerProvider",
     "PredictorDatabase",
     "PrefWatcher",
     "PreferenceAPI",
@@ -866,7 +574,6 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "ProtocolHandlersManager",
 #endif // BUILDFLAG(ENABLE_EXTENSIONS)
     "ProtocolHandlerRegistry",
-    "RealtimeReportingClient",
     "RegionalCapabilitiesService",
     "RendererStartupHelper",
     "RendererUpdater",
@@ -876,39 +583,21 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "RulesMonitorService",
     "RulesRegistryService",
     "RuntimeAPI",
-    "SafeBrowsingMetricsCollector",
-    "SafeBrowsingNetworkContextService",
-
-    "SafeBrowsingPrivateEventRouter",
-    "SafeBrowsingTailoredSecurityService",
     "SearchEngineChoiceServiceFactory",
-#if BUILDFLAG(IS_CHROMEOS)
-    "SerialConnectionManager",
-    "SerialPortManager",
-#endif
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     "ServerCertificateDatabaseService",
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     "SessionDataService",
-    "SessionProtoDBFactory",
     "SessionsAPI",
-    "sessions::TabRestoreService",
     "SettingsOverridesAPI",
     "SettingsPrivateEventRouter",
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
     "SharedModuleService",
 #endif
-    "ShoppingService",
     "SidePanelService",
     "SiteDataCacheFacadeFactory",
     "SiteEngagementService",
     "SocketManager",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Desktop chrome create this via
-    // ShoppingService->SyncService->Spellchecker. Investigate if this is
-    // expected on desktop chrome.
-    "SpellcheckService",
-#endif
     "StorageFrontend",
     "StorageNotificationService",
     "SystemInfoAPI",
@@ -920,123 +609,30 @@ IN_PROC_BROWSER_TEST_F(ProfileKeyedServiceGuestBrowserTest,
     "TemplateURLServiceFactory",
     "ThemeService",
     "ToolbarActionsModel",
-    "TranslateRanker",
     "TriggeredProfileResetter",
-    "TtsAPI",
     "UDPSocketEventDispatcher",
     "UkmBackgroundRecorderService",
-    "UsbDeviceManager",
-    "UsbDeviceResourceManager",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
-    "UserCloudPolicyInvalidator",
-    "UserFmRegistrationTokenUploader",
-    "UserPolicySigninService",
-#endif  // !BUILDFLAG(IS_CHROMEOS)
     "UserScriptWorldConfigurationManager",
     "WarningBadgeService",
     "WarningService",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
-    "WebAppProvider",
-#endif  // !BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     "WebAuthenticationProxyAPI",
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-    "WebcamPrivateAPI",
-#endif  // BUILDFLAG(IS_CHROMEOS)
     "WebDataService",
     "WebNavigationAPI",
     "WebRequestAPI",
     "WebRequestEventRouter",
-    "WebRtcEventLogManagerKeyedService",
     "WriteQuotaChecker",
-    "feedback::FeedbackUploaderChrome",
-    "sct_reporting::Factory",
-#if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946): Investigate if this is necessary on CrOS.
-    "ZeroSuggestCacheServiceFactory",
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-#if BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/374351946):
-    // Verify these are necessary: then reorder or remove.
-
-    "AccountManagerPolicyController",
-    "ArcAppsPrivateAPI",
-    "AuthTokenValidatorFactory",
-    "AutotestPrivateAPI",
-    "CastMediaNotificationProducerKeyedService",
-    "ClientAppMetadataProviderService",
-    "ClipboardAPI",
-    "CrostiniMetricsService",
-    "CupsPrintJobManagerFactory",
-    "DebugLogsManagerFactory",
-    "DeviceSyncClient",
-    "DriveIntegrationService",
-    "EasyUnlockService",
-    "InputImeAPI",
-    "InputMethodAPI",
-    "KcerFactoryAsh",
-    "LogSourceResource",
-    "LorgnetteScannerManager",
-    "MediaNotificationService",
-    "MediaPerceptionAPIManager",
-    "MediaPlayerAPI",
-    "MultiDeviceSetupClient",
-    "MultiDeviceSetupService",
-    "NearbyConnector",
-    "NearbyProcessManager",
-    "OAuth2LoginManager",
-    "OobeCompletionTrackerFactory",
-    "OwnerSettingsService",
-    "Pkcs12Migrator",
-    "PlatformKeysService",
-    "PolicyCertService",
-    "PrintJobHistoryService",
-    "PrintJobReportingServiceFactory",
-    "PrintingManager",
-    "Service",
-    "SessionStateChangedEventDispatcher",
-    "SmbService",
-    "SyncedPrintersManager",
-    "TerminalPrivateAPI",
-    "TtsEngineExtensionObserverChromeOS",
-    "UserNetworkConfigurationUpdater",
-    "UserPrivateTokenKeyPermissionsManagerService",
-    "VirtualKeyboardAPI",
-    "VolumeManagerFactory",
-    "VpnService",
-#endif // BUILDFLAG(IS_CHROMEOS)
   };
   // clang-format on
 
   if (SearchEnginePreconnector::ShouldBeEnabledAsKeyedService()) {
     guest_active_services.insert("SearchEnginePreconnector");
   }
-  if (base::FeatureList::IsEnabled(
-          omnibox::kAimEligibilityComponentExtension)) {
-    guest_active_services.insert("AimEligibilityExtensionBridge");
-    guest_active_services.insert("ExtensionMojoBinderRegistry");
-  }
-#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  if (base::FeatureList::IsEnabled(
-          policy::features::kEnableExtensionInstallPolicyFetching)) {
-    guest_active_services.insert("ExtensionInstallPolicyService");
-  }
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_TRUE(user_manager::UserManager::Get()->IsLoggedInAsGuest());
-  // ChromeOS Guest mode starts with the guest otr profile.
-  Profile* guest_otr_profile = browser()->GetProfile();
-  Profile* guest_parent_profile = guest_otr_profile->GetOriginalProfile();
-  // Some key services are created asynchronosly. Wait util they're ready.
-#else
   Browser* guest_browser = CreateGuestBrowser();
   Profile* guest_parent_profile =
       guest_browser->GetProfile()->GetOriginalProfile();
-#endif  // BUILDFLAG(IS_CHROMEOS)
   content::RunAllTasksUntilIdle();
 
   ASSERT_FALSE(guest_parent_profile->IsRegularProfile());

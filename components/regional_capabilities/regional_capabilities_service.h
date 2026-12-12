@@ -15,10 +15,6 @@
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/regional_capabilities/program_settings.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_java_ref.h"
-#endif
-
 class PrefService;
 
 namespace TemplateURLPrepopulateData {
@@ -29,7 +25,6 @@ namespace regional_capabilities {
 
 enum class ActiveRegionalProgram;
 class CountryIdHolder;
-class InternalsDataHolder;
 enum class Program;
 
 // Service for managing the state related to Search Engine Choice (mostly
@@ -77,12 +72,6 @@ class RegionalCapabilitiesService : public KeyedService {
     // the service for the current run.
     virtual void FetchCountryId(
         CountryIdCallback country_id_fetched_callback) = 0;
-
-#if BUILDFLAG(IS_ANDROID)
-    // Synchronously reads the device's regional capabilities program
-    // configuration.
-    virtual Program GetDeviceProgram() = 0;
-#endif
   };
 
   // Contains the string IDs for the UI elements on the search engine choice
@@ -125,7 +114,7 @@ class RegionalCapabilitiesService : public KeyedService {
   static bool IsInAnySearchEngineChoiceScreenRegion(
       const country_codes::CountryId& tested_country_id);
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Returns whether the country obtained from the client is associated with
   // a region in which we can show a search engine choice screen.
   //
@@ -134,7 +123,7 @@ class RegionalCapabilitiesService : public KeyedService {
   // available). Most clients should use
   // `IsInCurrentSearchEngineChoiceScreenRegion()` instead.
   static bool IsInAnySearchEngineChoiceScreenRegion(Client& client);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
   enum class LocationCompatibility {
     kCompatible,
@@ -155,18 +144,10 @@ class RegionalCapabilitiesService : public KeyedService {
 
   bool ShouldRecordSearchEngineChoicesMadeFromSettings();
 
-#if !BUILDFLAG(IS_ANDROID)
   // Returns the appropriate choice screen design strings for the active
   // program, if one is required. Returns `std::nullopt` if the region does not
   // require a search engine choice screen.
   std::optional<ChoiceScreenDesign> GetChoiceScreenDesign();
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_IOS)
-  // Returns `true` if a snackbar should be shown after presenting the search
-  // engine choice screen for existing users.
-  bool ShouldShowChoiceConfirmationSnackbar();
-#endif  // BUILDFLAG(IS_IOS)
 
   const std::optional<ChoiceScreenEligibilityConfig>&
   GetChoiceScreenEligibilityConfig();
@@ -186,8 +167,6 @@ class RegionalCapabilitiesService : public KeyedService {
   // Note: Access to the raw value is restricted, see `CountryIdHolder` for
   // more details.
   CountryIdHolder GetCountryId();
-
-  InternalsDataHolder GetInternalsData();
 
   // Returns the metrics enum for the active regional program. This is used for
   // logging only.
@@ -229,22 +208,9 @@ class RegionalCapabilitiesService : public KeyedService {
   Client& GetClientForTesting();
 
   // -- JNI Interface ---------------------------------------------------------
-#if BUILDFLAG(IS_ANDROID)
-  // Returns a reference to the Java-side `RegionalCapabilitiesService`, lazily
-  // creating it if needed.
-  base::android::ScopedJavaLocalRef<jobject> GetJavaObject();
-
-  // If the Java-side service has been created, commands it to destroy itself.
-  void DestroyJavaObject();
-
-  // See `IsInEeaCountry()`.
-  bool IsInEeaCountry(JNIEnv* env);
-#endif
   // -- JNI Interface End ----------------------------------------------------
 
  private:
-  friend class InternalsDataHolder;
-
   // Returns how features should adjust themselves based on the active country
   // or program.
   const ProgramSettings& GetActiveProgramSettings();
@@ -252,7 +218,6 @@ class RegionalCapabilitiesService : public KeyedService {
   country_codes::CountryId GetCountryIdInternal();
 
   void EnsureRegionalScopeCacheInitialized();
-  country_codes::CountryId GetPersistedCountryId() const;
   void TrySetPersistedCountryId(country_codes::CountryId country_id);
 
   const raw_ref<PrefService> profile_prefs_;
@@ -265,11 +230,6 @@ class RegionalCapabilitiesService : public KeyedService {
   std::optional<country_codes::CountryId> country_id_cache_;
   std::optional<raw_ref<const ProgramSettings>> program_settings_cache_;
   // -- cache end --
-
-#if BUILDFLAG(IS_ANDROID)
-  // Corresponding Java object.
-  base::android::ScopedJavaGlobalRef<jobject> java_ref_;
-#endif
 
   base::WeakPtrFactory<RegionalCapabilitiesService> weak_ptr_factory_{this};
 };

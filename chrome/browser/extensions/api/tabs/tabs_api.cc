@@ -30,8 +30,6 @@
 #include "chrome/browser/resource_coordinator/lifecycle_unit_state.mojom-forward.h"
 #include "chrome/browser/resource_coordinator/utils.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
-#include "chrome/browser/translate/translate_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
@@ -42,17 +40,20 @@
 #include "chrome/browser/ui/tabs/tab_muted_utils.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
+#include "components/language_detection/content/browser/language_detection_host.h"
+#include "components/language_detection/core/language_detection_details.h"
+#include "components/language_detection/core/language_detection_driver.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_interface.h"
-#include "components/translate/core/browser/language_state.h"
-#include "components/translate/core/common/language_detection_details.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/common/url_constants.h"
 #include "extensions/browser/api/constants.h"
 #include "extensions/browser/extension_user_activation_service.h"
 #include "extensions/browser/extension_zoom_request_client.h"
@@ -77,7 +78,6 @@
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/strings/stringprintf.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/ui/browser.h"
@@ -85,26 +85,8 @@
 #include "chrome/browser/ui/browser_init_state.h"
 #include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
-#include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
 #include "chrome/browser/ui/window_sizer/window_sizer.h"
-#include "chrome/browser/web_applications/web_app_filter.h"
-#include "chrome/browser/web_applications/web_app_helpers.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/browser/web_applications/web_app_registrar.h"
 #include "components/webapps/isolated_web_apps/scheme.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "ash/wm/window_pin_util.h"
-#include "chrome/browser/ash/browser_delegate/browser_controller.h"
-#include "chrome/browser/ash/browser_delegate/browser_delegate.h"
-#include "chrome/browser/ui/browser.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-#include "chrome/browser/safe_browsing/extension_telemetry/extension_telemetry_service.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -131,15 +113,6 @@ constexpr char kCannotFindTabToDiscard[] = "Cannot find a tab to discard.";
 constexpr char kCannotUnhighlightAllTabsError[] =
     "Cannot unhighlight all tabs.";
 
-#if !BUILDFLAG(IS_ANDROID)
-constexpr char kWindowCreateSupportsOnlySingleIwaUrlError[] =
-    "When creating a window for a URL with the 'isolated-app:' scheme, only "
-    "one tab can be added to the window.";
-constexpr char kWindowCreateCannotParseIwaUrlError[] =
-    "Unable to parse 'isolated-app:' URL: %s";
-constexpr char kWindowCreateCannotUseTabIdWithIwaError[] =
-    "Creating a new window for an Isolated Web App does not support adding a "
-    "tab by its ID.";
 constexpr char kCannotMoveIwaTabError[] =
     "The tab of an Isolated Web App cannot be moved.";
 constexpr char kTabsCreateIwaUrlNotAllowedError[] =
@@ -150,29 +123,6 @@ constexpr char kTabsUpdateIwaUrlNotAllowedError[] =
     "Use windows.create instead.";
 constexpr char kCannotDuplicateIwaTabError[] =
     "The tab of an Isolated Web App cannot be duplicated.";
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-std::string WindowResizePrecheckResultToErrorMessage(
-    ui::WindowResizePrecheckResult result) {
-  switch (result) {
-    case ui::WindowResizePrecheckResult::kOk:
-      NOTREACHED();
-    case ui::WindowResizePrecheckResult::kAndroidBrowserRoleNotHeld:
-      return tabs_constants::kUnableToResizeErrorAndroidBrowserRoleNotHeld;
-    case ui::WindowResizePrecheckResult::kAndroidSdkTooLow:
-      return tabs_constants::kUnableToResizeErrorAndroidSdkTooLow;
-    case ui::WindowResizePrecheckResult::kAndroidNotAFreeformWindow:
-      return tabs_constants::kUnableToResizeErrorAndroidNotAFreeformWindow;
-    case ui::WindowResizePrecheckResult::kAndroidNullAppTask:
-      return tabs_constants::kUnableToResizeErrorAndroidNullAppTask;
-    case ui::WindowResizePrecheckResult::kAndroidNoActivity:
-      [[fallthrough]];
-    case ui::WindowResizePrecheckResult::kAndroidNullAconfigFlaggedApiDelegate:
-      return tabs_constants::kUnableToResizeErrorAndroidUnsupportedOperation;
-  }
-}
-#endif
 
 bool IsValidStateForWindowsCreateFunction(
     const windows::Create::Params::CreateData* create_data) {
@@ -228,73 +178,6 @@ bool SetOpenerOfTab(Profile& profile,
   return true;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-
-// Returns the IsolatedWebAppUrlInfo for the given call to windows.create() if
-// the call is to create a new IWA window.
-// Populates `error` with an error if the call is invalid.
-// Note that returning std::nullopt *can* be valid (if error is unpopulated);
-// this indicates the call is not for an IWA window.
-std::optional<web_app::IsolatedWebAppUrlInfo> GetIsolatedWebAppInfo(
-    const std::optional<windows::Create::Params::CreateData>& create_data,
-    const std::vector<GURL>& parsed_urls,
-    std::string* error) {
-  if (parsed_urls.size() > 1) {
-    if (std::ranges::any_of(parsed_urls, [](const GURL& url) {
-          return url.SchemeIs(webapps::kIsolatedAppScheme);
-        })) {
-      // Invalid. Can only open a single IWA URL.
-      *error = kWindowCreateSupportsOnlySingleIwaUrlError;
-      return std::nullopt;
-    }
-  }
-
-  if (parsed_urls.empty() ||
-      !parsed_urls[0].SchemeIs(webapps::kIsolatedAppScheme)) {
-    // Valid; not opening an IWA.
-    return std::nullopt;
-  }
-
-  base::expected<web_app::IsolatedWebAppUrlInfo, std::string> maybe_url_info =
-      web_app::IsolatedWebAppUrlInfo::Create(parsed_urls[0]);
-
-  if (!maybe_url_info.has_value()) {
-    // Invalid. Failed to create IWA info.
-    *error = base::StringPrintf(kWindowCreateCannotParseIwaUrlError,
-                                maybe_url_info.error().c_str());
-    return std::nullopt;
-  }
-
-  // Validate `create_data` params to make sure they're compatible with IWAs.
-  if (create_data) {
-    if (create_data->tab_id) {
-      // Invalid. Can't specify tab ID with IWAs.
-      *error = kWindowCreateCannotUseTabIdWithIwaError;
-      return std::nullopt;
-    }
-
-    switch (create_data->type) {
-      case windows::CreateType::kNone:
-      case windows::CreateType::kNormal:
-        break;  // Valid type.
-      case windows::CreateType::kPopup:
-      case windows::CreateType::kPanel:
-        // Invalid window type for IWAs.
-        *error = kInvalidWindowTypeError;
-        return std::nullopt;
-    }
-
-    if (create_data->set_self_as_opener && *create_data->set_self_as_opener) {
-      // Invalid. Can't have openers with IWAs.
-      *error = "Cannot specify setSelfAsOpener for isolated-app:// URLs.";
-      return std::nullopt;
-    }
-  }
-
-  // Valid IWA parameters.
-  return *maybe_url_info;
-}
-
 class ScopedPinBrowserAtFront {
  public:
   explicit ScopedPinBrowserAtFront(BrowserWindowInterface* bwi)
@@ -314,25 +197,12 @@ class ScopedPinBrowserAtFront {
   ui::ZOrderLevel old_z_order_level_;
 };
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 // Returns true if either |boolean| is disengaged, or if |boolean| and
 // |value| are equal. This function is used to check if a tab's parameters match
 // those of the browser.
 bool MatchesBool(const std::optional<bool>& boolean, bool value) {
   return !boolean || *boolean == value;
 }
-
-// Returns true if the given browser window is in locked fullscreen mode
-// (a special type of fullscreen where the user is locked into one browser
-// window).
-// TODO(https://crbug.com/432056907): Determine if we need locked-fullscreen
-// support on desktop android.
-#if BUILDFLAG(IS_CHROMEOS)
-bool IsLockedFullscreen(BrowserWindowInterface* browser) {
-  return platform_util::IsBrowserLockedFullscreen(browser);
-}
-#endif
 
 // Returns the tab group ID for the tab at `index`. Returns nullopt if the index
 // is out of range, the tab is not found, or the tab is not part of a group.
@@ -346,36 +216,6 @@ std::optional<tab_groups::TabGroupId> GetTabGroupForTab(
   CHECK(tab);
   return tab->GetGroup();
 }
-
-// Places the window in a special type of fullscreen where the user is locked
-// into one browser window based on `is_locked_fullscreen`.
-#if BUILDFLAG(IS_CHROMEOS)
-void MaybeSetLockedFullscreenState(const api::windows::Update::Params& params,
-                                   BrowserWindowInterface* browser,
-                                   bool is_locked_fullscreen) {
-  // State will be WINDOW_STATE_NONE if the state parameter wasn't passed from
-  // the JS side, and in that case we don't want to change the locked state.
-  if (browser) {
-    if (is_locked_fullscreen &&
-        params.update_info.state != windows::WindowState::kLockedFullscreen &&
-        params.update_info.state != windows::WindowState::kNone) {
-      auto* delegate =
-          ash::BrowserController::GetInstance()->GetDelegate(browser);
-      if (delegate && delegate->IsLockedFullscreen()) {
-        delegate->LeaveLockedFullscreen();
-      }
-    } else if (!is_locked_fullscreen &&
-               params.update_info.state ==
-                   windows::WindowState::kLockedFullscreen) {
-      auto* delegate =
-          ash::BrowserController::GetInstance()->GetDelegate(browser);
-      if (delegate && !delegate->IsLockedFullscreen()) {
-        delegate->EnterLockedFullscreen(/*focus_toolbar=*/false);
-      }
-    }
-  }
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Updates `window_bounds` from `params`. Returns true if bounds were set.
 bool UpdateWindowBoundsFromParams(const api::windows::Update::Params& params,
@@ -675,6 +515,18 @@ bool IsDSERemoval(const ExtensionId& extension_id,
   return !has_user_activation;
 }
 
+// A URL can have its language detected unless it is one of the following:
+// - empty (can happen for popups created with window.open(""))
+// - an internal URL:
+//   - chrome:// and chrome-native:// for all platforms
+// - the devtools (which is considered UI)
+// - about:blank
+bool IsLanguageDetectableURL(const GURL& url) {
+  return !url.is_empty() && !url.SchemeIs(content::kChromeUIScheme) &&
+         !url.SchemeIs(chrome::kChromeNativeScheme) &&
+         !url.SchemeIs(content::kChromeDevToolsScheme) && !url.IsAboutBlank();
+}
+
 }  // namespace
 
 namespace tabs_internal {
@@ -716,32 +568,6 @@ bool GetTabById(int tab_id,
 
   return false;
 }
-
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-void NotifyExtensionTelemetry(Profile* profile,
-                              const Extension* extension,
-                              safe_browsing::TabsApiInfo::ApiMethod api_method,
-                              const std::string& current_url,
-                              const std::string& new_url,
-                              const std::optional<StackTrace>& js_callstack) {
-  // Ignore API calls that are not invoked by extensions.
-  if (!extension) {
-    return;
-  }
-
-  auto* extension_telemetry_service =
-      safe_browsing::ExtensionTelemetryService::Get(profile);
-
-  if (!extension_telemetry_service || !extension_telemetry_service->enabled()) {
-    return;
-  }
-
-  auto tabs_api_signal = std::make_unique<safe_browsing::TabsApiSignal>(
-      extension->id(), api_method, current_url, new_url,
-      js_callstack.value_or(StackTrace()));
-  extension_telemetry_service->AddSignal(std::move(tabs_api_signal));
-}
-#endif
 
 content::WebContents* GetTabsAPIDefaultWebContents(ExtensionFunction* function,
                                                    int tab_id,
@@ -966,14 +792,6 @@ ExtensionFunction::ResponseAction WindowsCreateFunction::Run() {
 
   std::string error;
 
-#if !BUILDFLAG(IS_ANDROID)
-  isolated_web_app_url_info_ =
-      GetIsolatedWebAppInfo(create_data_, urls_, &error);
-  if (!error.empty()) {
-    return RespondNow(Error(std::move(error)));
-  }
-#endif
-
   // Decide whether we are opening a normal window or an incognito window.
   Profile* calling_profile = Profile::FromBrowserContext(browser_context());
   windows_util::IncognitoResult incognito_result =
@@ -1052,14 +870,12 @@ ExtensionFunction::ResponseAction WindowsCreateFunction::Run() {
         return RespondNow(Error(kInvalidWindowTypeError));
     }
 
-      // Initialize default window bounds according to window type.
-      // TODO(https://crbug.com/545671279): Properly initialize window bounds.
-#if !BUILDFLAG(IS_ANDROID)
+    // Initialize default window bounds according to window type.
+    // TODO(https://crbug.com/545671279): Properly initialize window bounds.
     ui::mojom::WindowShowState ignored_show_state =
         ui::mojom::WindowShowState::kDefault;
     WindowSizer::GetBrowserWindowBoundsAndShowState(
         gfx::Rect(), nullptr, &window_bounds, &ignored_show_state);
-#endif
 
     // Update the window bounds based on the create parameters.
     std::string bounds_error = SetWindowBounds(*create_data_, window_bounds);
@@ -1085,19 +901,6 @@ ExtensionFunction::ResponseAction WindowsCreateFunction::Run() {
                                           user_gesture());
 
   bool initialized_type = false;
-#if !BUILDFLAG(IS_ANDROID)
-  if (isolated_web_app_url_info_.has_value()) {
-    create_params.type = BrowserWindowInterface::TYPE_APP;
-    create_params.app_name = web_app::GenerateApplicationNameFromAppId(
-        isolated_web_app_url_info_->app_id());
-    // For Isolated Web Apps, the actual navigating-to URL will be the app's
-    // start_url to prevent deep-linking attacks, while the original URL will be
-    // accessible via window.launchQueue; for this reason the browser is marked
-    // trusted.
-    create_params.is_trusted_source = true;
-    initialized_type = true;
-  }
-#endif
 
   if (!initialized_type && !extension_id.empty()) {
     // extension_id is only set for CREATE_TYPE_POPUP.
@@ -1106,19 +909,10 @@ ExtensionFunction::ResponseAction WindowsCreateFunction::Run() {
     // unsupported, so we use TYPE_POPUP.
     // TODO(https://crbug.com/469000733): Investigate if we can just use
     // TYPE_POPUP everywhere.
-    create_params.type =
-#if BUILDFLAG(IS_ANDROID)
-        BrowserWindowInterface::TYPE_POPUP;
-#else
-        BrowserWindowInterface::TYPE_APP_POPUP;
-#endif
+    create_params.type = BrowserWindowInterface::TYPE_APP_POPUP;
 
-    // TODO(https://crbug.com/545671279): Initialize app name on android, or
-    // verify this is unnecessary.
-#if !BUILDFLAG(IS_ANDROID)
     create_params.app_name =
         web_app::GenerateApplicationNameFromAppId(extension_id);
-#endif
     create_params.is_trusted_source = false;
     initialized_type = true;
   }
@@ -1130,34 +924,12 @@ ExtensionFunction::ResponseAction WindowsCreateFunction::Run() {
         tabs_internal::ConvertToWindowShowState(create_data_->state);
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   BrowserWindowInterface* new_window =
       CreateBrowserWindow(std::move(create_params));
   ExtensionFunction::ResponseValue response =
       OnBrowserWindowCreated(new_window);
   return RespondNow(std::move(response));
-#else
-
-  CHECK(create_params.type == BrowserWindowInterface::TYPE_NORMAL ||
-        create_params.type == BrowserWindowInterface::TYPE_POPUP)
-      << "Unexpected window type: " << static_cast<int>(create_params.type);
-
-  CreateBrowserWindow(
-      std::move(create_params),
-      base::BindOnce(
-          &WindowsCreateFunction::OnBrowserWindowCreatedAsynchronously, this));
-  return RespondLater();
-#endif  // BUILDFLAG(IS_ANDROID)
 }
-
-#if BUILDFLAG(IS_ANDROID)
-void WindowsCreateFunction::OnBrowserWindowCreatedAsynchronously(
-    BrowserWindowInterface* new_window) {
-  ExtensionFunction::ResponseValue response =
-      OnBrowserWindowCreated(new_window);
-  Respond(std::move(response));
-}
-#endif
 
 ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
     BrowserWindowInterface* new_window) {
@@ -1173,14 +945,6 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
 
     navigate_params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
 
-#if BUILDFLAG(IS_ANDROID)
-    // On Android, new windows are created with a single empty tab. As such,
-    // when navigating, we need to navigate that first tab, instead of adding
-    // new ones. Otherwise, we'd end up with one extra tab in the new window.
-    if (is_first_nav) {
-      navigate_params.disposition = WindowOpenDisposition::CURRENT_TAB;
-    }
-#endif
     // Ensure that these navigations will not get 'captured' into PWA windows,
     // as this means that `new_window` could be ignored. It may be
     // useful/desired in the future to allow this behavior, but this may require
@@ -1213,56 +977,17 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
     return navigate_params;
   };
 
-  bool navigated = false;
-#if !BUILDFLAG(IS_ANDROID)
-  if (isolated_web_app_url_info_) {
-    CHECK_EQ(urls_.size(), 1U);
-    const GURL& original_url = urls_[0];
-
-    const webapps::AppId& iwa_id = isolated_web_app_url_info_->app_id();
-    web_app::WebAppRegistrar& registrar =
-        web_app::WebAppProvider::GetForWebApps(new_window->GetProfile())
-            ->registrar_unsafe();
-
-    // TODO(crbug.com/424128443): create an dummy tab in the browser so that the
-    // returned window's tab count is always equal to 1 -- this will limit the
-    // extension's ability to figure out which IWAs are installed without the
-    // `tabs` permission.
-    if (registrar.AppMatches(iwa_id, web_app::WebAppFilter::IsIsolatedApp())) {
-      NavigateParams navigate_params = create_nav_params(
-          registrar.GetAppStartUrl(iwa_id), /*is_first_nav=*/true);
-      webapps::LaunchParams launch_params;
-      CHECK(navigate_params.web_app_navigation_data);
-      launch_params.set_app_id(iwa_id);
-      launch_params.set_target_url(original_url);
-      navigate_params.web_app_navigation_data->SetLaunchParams(
-          std::move(launch_params));
-
-      // Navigate() takes care of enqueueing the launch params once the
-      // navigation commits.
-      base::WeakPtr<content::NavigationHandle> handle =
-          Navigate(&navigate_params);
-      CHECK(handle);
-    }
-    navigated = true;
-  }
-#endif
-
-  if (!navigated) {
-    bool is_first_nav = true;
-    for (const GURL& url : urls_) {
-      NavigateParams navigate_params = create_nav_params(url, is_first_nav);
-      is_first_nav = false;
-      Navigate(&navigate_params);
-    }
+  bool is_first_nav = true;
+  for (const GURL& url : urls_) {
+    NavigateParams navigate_params = create_nav_params(url, is_first_nav);
+    is_first_nav = false;
+    Navigate(&navigate_params);
   }
 
   TabListInterface* tab_list = TabListInterface::From(new_window);
   CHECK(tab_list);
 
-#if !BUILDFLAG(IS_ANDROID)
   bool moved_tab = false;
-#endif
   // Move the tab into the created window only if it's an empty popup or it's
   // a tabbed window.
   if (new_window->GetType() == BrowserWindowInterface::TYPE_NORMAL ||
@@ -1276,44 +1001,18 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
         return Error(std::move(error));
       }
 
-#if BUILDFLAG(IS_ANDROID)
-      // On Android, a new window is created with a single default tab. If urls_
-      // is empty, it means:
-      //
-      // (1) We haven't navigated, which would have navigated the default tab to
-      // a URL;
-      //
-      // (2) There should be only 2 tabs: the default tab and the tab with
-      // "create_data_->tab_id".
-      //
-      // As the tab with "create_data_->tab_id" is added to the end of the tab
-      // list, we close the first (default) tab to match the behavior on other
-      // platforms: the new window should only have the tab with
-      // "create_data_->tab_id".
-      //
-      // TODO(crbug.com/477611601): Remove this logic when a new Android window
-      // has no tabs, like Windows/Mac/Linux.
-      if (urls_.empty()) {
-        CHECK(tab_list->GetTabCount() == 2);
-        tab_list->CloseTab(tab_list->GetTab(0)->GetHandle());
-      }
-#else
       moved_tab = true;
-#endif
     }
   }
 
   // Create a new tab if the created window is still empty. Don't create a new
   // tab when it is intended to create an empty popup.
-  // TODO(https://crbug.com/545671279): Port to desktop android.
-#if !BUILDFLAG(IS_ANDROID)
   if (!moved_tab && urls_.empty() &&
       new_window->GetType() == Browser::TYPE_NORMAL) {
     // TODO(crbug.com/452431839) Make a new NewTabTypes value for
     // when new tabs are made because of an empty window.
     chrome::NewTab(new_window, NewTabTypes::kNewTabCommand);
   }
-#endif
 
   // Select the first tab in the window, if there's at least one tab. There may
   // be no tabs, since we allow the creation of an empty popup above.
@@ -1329,8 +1028,6 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
   if (focused) {
     new_window->GetWindow()->Show();
   } else {
-    // TODO(https://crbug.com/545671279): Port to desktop android.
-#if !BUILDFLAG(IS_ANDROID)
     // Show an unfocused new window.
     BrowserWindowInterface* const last_active_bwi =
         GetLastActiveBrowserWindowInterfaceWithAnyProfile();
@@ -1344,9 +1041,6 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
     } else {
       new_window->GetWindow()->ShowInactive();
     }
-#else
-    new_window->GetWindow()->ShowInactive();
-#endif  // BUILDFLAG(IS_ANDROID)
   }
 
 // Despite creating the window with initial_show_state() ==
@@ -1367,16 +1061,6 @@ ExtensionFunction::ResponseValue WindowsCreateFunction::OnBrowserWindowCreated(
   // TODO(crbug.com/438540029) - Remove once the migration is complete.
   if (create_data_ &&
       create_data_->state == windows::WindowState::kLockedFullscreen) {
-#if BUILDFLAG(IS_CHROMEOS)
-    Browser* const target_browser = new_window->GetBrowserForMigrationOnly();
-    if (target_browser) {
-      auto* delegate =
-          ash::BrowserController::GetInstance()->GetDelegate(target_browser);
-      if (delegate) {
-        delegate->EnterLockedFullscreen(/*focus_toolbar=*/false);
-      }
-    }
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
   if (new_window->GetProfile()->IsOffTheRecord() &&
@@ -1406,7 +1090,6 @@ base::expected<void, std::string> WindowsCreateFunction::ValidateTab(
     return base::unexpected(
         ExtensionTabUtil::kCanOnlyMoveTabsWithinNormalWindowsError);
   }
-#if !BUILDFLAG(IS_ANDROID)
   BrowserWindowInterface* source_browser = source_window->GetBrowser();
   CHECK(source_browser);
   if (web_app::AppBrowserController* controller =
@@ -1414,7 +1097,6 @@ base::expected<void, std::string> WindowsCreateFunction::ValidateTab(
       controller && controller->IsIsolatedWebApp()) {
     return base::unexpected(kCannotMoveIwaTabError);
   }
-#endif
 
   if (!ExtensionTabUtil::IsTabStripEditable(*source_window->profile())) {
     return base::unexpected(ExtensionTabUtil::kTabStripNotEditableError);
@@ -1472,21 +1154,6 @@ std::string WindowsCreateFunction::SetWindowBounds(
   return std::string();  // No error.
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-void WindowsCreateFunction::OnBocaWindowCreatedAsynchronously(
-    const SessionID& session_id) {
-  BrowserWindowInterface* const browser =
-      BrowserWindowInterface::FromSessionID(session_id);
-  if (!browser) {
-    RespondWithError(ExtensionTabUtil::kBrowserWindowNotAllowed);
-    return;
-  }
-  Respond(WithArguments(ExtensionTabUtil::CreateWindowValueForExtension(
-      *browser, extension(), WindowController::kPopulateTabs,
-      source_context_type())));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 ExtensionFunction::ResponseAction WindowsUpdateFunction::Run() {
   std::optional<windows::Update::Params> params =
       windows::Update::Params::Create(args());
@@ -1506,19 +1173,6 @@ ExtensionFunction::ResponseAction WindowsUpdateFunction::Run() {
     return RespondNow(Error(ExtensionTabUtil::kNoCrashBrowserError));
   }
   ui::BaseWindow* browser_window = browser->GetWindow();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Don't allow locked fullscreen operations on a window without the proper
-  // permission (also don't allow any operations on a locked window if the
-  // extension doesn't have the permission).
-  const bool is_locked_fullscreen = IsLockedFullscreen(browser);
-  if ((params->update_info.state == windows::WindowState::kLockedFullscreen ||
-       is_locked_fullscreen) &&
-      !tabs_internal::ExtensionHasLockedFullscreenPermission(extension())) {
-    return RespondNow(
-        Error(tabs_internal::kMissingLockWindowFullscreenPrivatePermission));
-  }
-#endif
 
   // Before changing any of a window's state, validate the update parameters.
   // This prevents Chrome from performing "half" an update.
@@ -1558,26 +1212,7 @@ ExtensionFunction::ResponseAction WindowsUpdateFunction::Run() {
     }
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  if (set_window_bounds ||
-      show_state == ui::mojom::WindowShowState::kMaximized ||
-      show_state == ui::mojom::WindowShowState::kNormal) {
-    ui::WindowResizePrecheckResult resize_precheck_result;
-    if (!browser_window->CanResize(resize_precheck_result)) {
-      return RespondNow(Error(
-          WindowResizePrecheckResultToErrorMessage(resize_precheck_result)));
-    }
-  }
-
-  if (show_state == ui::mojom::WindowShowState::kFullscreen) {
-    return RespondNow(Error(tabs_constants::kUnableToEnterFullScreenAndroid));
-  }
-#endif
-
   // Parameters are valid. Now to perform the actual updates.
-#if BUILDFLAG(IS_CHROMEOS)
-  MaybeSetLockedFullscreenState(*params, browser, is_locked_fullscreen);
-#endif
 
   UpdateWindowState(*params, browser, window_controller, show_state,
                     set_window_bounds, window_bounds);
@@ -1653,17 +1288,6 @@ ExtensionFunction::ResponseAction WindowsRemoveFunction::Run() {
           &window_controller, &error)) {
     return RespondNow(Error(std::move(error)));
   }
-
-  // TODO(https://crbug.com/432056907): Determine if we need locked-fullscreen
-  // support on desktop android.
-#if BUILDFLAG(IS_CHROMEOS)
-  if (window_controller->GetBrowserWindowInterface() &&
-      IsLockedFullscreen(window_controller->GetBrowserWindowInterface()) &&
-      !tabs_internal::ExtensionHasLockedFullscreenPermission(extension())) {
-    return RespondNow(
-        Error(tabs_internal::kMissingLockWindowFullscreenPrivatePermission));
-  }
-#endif
 
   TabListInterface* tab_list =
       TabListInterface::From(window_controller->GetBrowserWindowInterface());
@@ -2070,14 +1694,6 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
   original_url_ = std::move(create_properties.url);
   split_with_tab_id_ = create_properties.split_with_tab_id;
 
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(https://crbug.com/480192698): Remove this restriction once split tabs
-  // are supported on Desktop Android.
-  if (split_with_tab_id_) {
-    return RespondNow(Error(tabs_constants::kSplitViewCreationFailedError));
-  }
-#endif
-
   validated_url_ = chrome::ChromeUINewTabURLAsGURL();
   if (original_url_) {
     base::expected<GURL, std::string> maybe_url =
@@ -2089,13 +1705,11 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
     validated_url_ = std::move(maybe_url.value());
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   // Isolated Web Apps must be opened at their start URL with the requested
   // URL routed via launchQueue, which is handled by `windows.create`.
   if (validated_url_.SchemeIs(webapps::kIsolatedAppScheme)) {
     return RespondNow(Error(kTabsCreateIwaUrlNotAllowedError));
   }
-#endif
 
   opener_tab_id_ = create_properties.opener_tab_id;
 
@@ -2199,7 +1813,6 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
   // Check if the browser is valid. If it isn't, reset `browser` and possibly
   // find a replacement.
 
-#if !BUILDFLAG(IS_ANDROID)
   // TODO(https://crbug.com/468223125): Why do we check if it's not a normal
   // browser *and* it's attempting to close? Should that be *or*? This goes
   // back to the dawn of time, AKA the initial implementation in 2014:
@@ -2210,7 +1823,6 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
     browser = nullptr;
     fallback_to_tabbed_browser = true;
   }
-#endif
 
   if (browser && needs_original_profile &&
       browser->GetProfile()->IsOffTheRecord()) {
@@ -2218,22 +1830,6 @@ ExtensionFunction::ResponseAction TabsCreateFunction::Run() {
     fallback_to_tabbed_browser = true;
     create_if_needed = true;
   }
-
-  // TODO(crbug.com/491910697): This is a short-term solution for Android to
-  // ensure new tabs are routed to a tabbed browser when the current browser
-  // is non-NORMAL (e.g., a PWA). The long-term goal is to unify this with
-  // the cross-platform logic below by making the tab creation process
-  // (specifically OpenTabHelper::OpenTab) asynchronous, which is required
-  // on Android when a new window needs to be created.
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/496733610): Supporting CCT/PWA/TWA is currently not possible
-  // in C++ browser tests on Android. Add tests once that's supported.
-  if (browser && browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
-    browser = nullptr;
-    fallback_to_tabbed_browser = true;
-    create_if_needed = true;
-  }
-#endif
 
   // This check (for the opener) comes last. It will fail (by design) if
   // we're intending to create a new browser; that's good, because the new
@@ -2331,14 +1927,6 @@ void TabsCreateFunction::OpenTabInBrowser(BrowserWindowInterface& browser,
 
   content::WebContents* new_contents = result.value();
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  tabs_internal::NotifyExtensionTelemetry(
-      Profile::FromBrowserContext(browser_context()), extension(),
-      safe_browsing::TabsApiInfo::CREATE,
-      /*current_url=*/std::string(), original_url_.value_or(std::string()),
-      js_callstack());
-#endif
-
   if (opener_tab) {
     std::string error;
 
@@ -2403,28 +1991,16 @@ ExtensionFunction::ResponseAction TabsDuplicateFunction::Run() {
     return RespondNow(Error(ExtensionTabUtil::kTabStripNotEditableError));
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   if (web_contents->GetLastCommittedURL().SchemeIs(
           webapps::kIsolatedAppScheme)) {
     return RespondNow(Error(kCannotDuplicateIwaTabError));
   }
-#endif
 
   TabListInterface* tab_list = TabListInterface::From(browser);
   if (!tab_list) {
     return RespondNow(Error(tabs_constants::kCannotDuplicateTab,
                             base::NumberToString(tab_id)));
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/496733610): Supporting CCT/PWA/TWA is currently not possible
-  // in C++ browser tests on Android. Add tests once that's supported.
-  if (browser->GetType() == BrowserWindowInterface::TYPE_CUSTOM_TAB ||
-      browser->GetType() == BrowserWindowInterface::TYPE_APP) {
-    return RespondNow(Error(
-        tabs_constants::kAndroidCannotDuplicateTabInCctOrWebAppWindowError));
-  }
-#endif
 
   ::tabs::TabInterface* tab_interface =
       ::tabs::TabInterface::MaybeGetFromContents(web_contents);
@@ -2537,20 +2113,6 @@ ExtensionFunction::ResponseAction TabsHighlightFunction::Run() {
   CHECK(active_tab_index >= 0 && active_tab_index <= tab_list->GetTabCount());
   ::tabs::TabInterface* active_tab = tab_list->GetTab(active_tab_index);
 
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/496733610): Supporting CCT/PWA/TWA is currently not possible
-  // in C++ browser tests on Android. Add tests once that's supported.
-  BrowserWindowInterface* browser =
-      window_controller->GetBrowserWindowInterface();
-  auto browser_type = browser->GetType();
-  if ((browser_type == BrowserWindowInterface::TYPE_CUSTOM_TAB ||
-       browser_type == BrowserWindowInterface::TYPE_APP) &&
-      active_tab_index != tab_list->GetActiveIndex()) {
-    return RespondNow(Error(
-        tabs_constants::kAndroidCannotHighlightTabInCctOrWebAppWindowError));
-  }
-#endif
-
   tab_list->HighlightTabs(active_tab->GetHandle(), tabs);
 
   return RespondNow(
@@ -2646,15 +2208,12 @@ ExtensionFunction::ResponseAction TabsUpdateFunction::Run() {
     }
   }
 
-  // TODO(https://crbug.com/505306735): Support on desktop android.
-#if !BUILDFLAG(IS_ANDROID)
   if (params->update_properties.auto_discardable) {
     bool state = *params->update_properties.auto_discardable;
     resource_coordinator::TabLifecycleUnitExternal::FromWebContents(
         original_contents)
         ->SetAutoDiscardable(state);
   }
-#endif
 
   if (params->update_properties.pinned) {
     bool pinned = *params->update_properties.pinned;
@@ -2701,12 +2260,6 @@ ExtensionFunction::ResponseAction TabsUpdateFunction::Run() {
       return RespondNow(Error(std::move(error)));
     }
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-    tabs_internal::NotifyExtensionTelemetry(
-        Profile::FromBrowserContext(browser_context()), extension(),
-        safe_browsing::TabsApiInfo::UPDATE, current_url, updated_url,
-        js_callstack());
-#endif
   }
 
   return RespondNow(GetResult(original_contents));
@@ -2757,18 +2310,6 @@ bool TabsUpdateFunction::UpdateActiveTab(
     // Nothing to activate.
     return true;
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/496733610): Supporting CCT/PWA/TWA is currently not possible
-  // in C++ browser tests on Android. Add tests once that's supported.
-  auto browser_type = browser.GetType();
-  if ((browser_type == BrowserWindowInterface::TYPE_CUSTOM_TAB ||
-       browser_type == BrowserWindowInterface::TYPE_APP) &&
-      tab_index != tab_list.GetActiveIndex()) {
-    error = tabs_constants::kAndroidCannotActivateTabInCctOrWebAppWindowError;
-    return false;
-  }
-#endif
 
   // Bug fix for crbug.com/40055514. Don't let the extension update the tab
   // if the user is dragging tabs.
@@ -2869,14 +2410,12 @@ bool TabsUpdateFunction::UpdateURL(content::WebContents* web_contents,
     return false;
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   // Isolated Web Apps must be opened at their start URL with the requested
   // URL routed via launchQueue, which is handled by `windows.create`.
   if (url->SchemeIs(webapps::kIsolatedAppScheme)) {
     *error = kTabsUpdateIwaUrlNotAllowedError;
     return false;
   }
-#endif
 
   if (IsDSERedirect(extension()->id(), *browser_context(), render_frame_host(),
                     *web_contents, *url, user_gesture())) {
@@ -3010,43 +2549,13 @@ bool TabsMoveFunction::MoveTab(int tab_id,
     return false;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/496733610): Supporting CCT/PWA/TWA is currently not possible
-  // in C++ browser tests on Android. Add tests once that's supported
-  BrowserWindowInterface* source_browser =
-      source_window->GetBrowserWindowInterface();
-  bool is_source_window_cct_or_app_on_android =
-      source_browser &&
-      (source_browser->GetType() == BrowserWindowInterface::TYPE_CUSTOM_TAB ||
-       source_browser->GetType() == BrowserWindowInterface::TYPE_APP);
-#endif
-
   if (window_id && *window_id != ExtensionTabUtil::GetWindowIdOfTab(contents)) {
-#if BUILDFLAG(IS_ANDROID)
-    if (is_source_window_cct_or_app_on_android &&
-        contents != source_window->GetActiveTab()) {
-      *error = tabs_constants::
-          kAndroidOnlyActiveTabCanBeMovedFromCctOrWebAppWindowError;
-      return false;
-    }
-#endif
-
     WindowController* target_controller =
         ExtensionTabUtil::GetControllerFromWindowID(
             ChromeExtensionFunctionDetails(this), *window_id, error);
     if (!target_controller) {
       return false;
     }
-
-#if BUILDFLAG(IS_ANDROID)
-    if (is_source_window_cct_or_app_on_android &&
-        target_controller->GetBrowserWindowInterface()->GetType() !=
-            BrowserWindowInterface::TYPE_NORMAL) {
-      *error =
-          tabs_constants::kAndroidCanOnlyMoveCctOrWebAppTabsToNormalWindowError;
-      return false;
-    }
-#endif
 
     BrowserWindowInterface* target_browser =
         target_controller->GetBrowserWindowInterface();
@@ -3079,13 +2588,6 @@ bool TabsMoveFunction::MoveTab(int tab_id,
   // Clamp move location to the last position.
   // This is ">=" because the move must be to an existing location.
   // -1 means set the move location to the last position.
-
-#if BUILDFLAG(IS_ANDROID)
-  if (is_source_window_cct_or_app_on_android) {
-    *error = tabs_constants::kAndroidCannotMoveTabsWithinCctOrWebAppWindowError;
-    return false;
-  }
-#endif
 
   TabListInterface* source_tab_list =
       TabListInterface::From(source_window->GetBrowserWindowInterface());
@@ -3238,17 +2740,6 @@ bool TabsRemoveFunction::RemoveTab(int tab_id, std::string* error) {
     *error = ExtensionTabUtil::kTabStripNotEditableError;
     return false;
   }
-
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  // Get last committed or pending URL.
-  std::string current_url = contents->GetVisibleURL().is_valid()
-                                ? contents->GetVisibleURL().spec()
-                                : std::string();
-  tabs_internal::NotifyExtensionTelemetry(
-      Profile::FromBrowserContext(browser_context()), extension(),
-      safe_browsing::TabsApiInfo::REMOVE, current_url,
-      /*new_url=*/std::string(), js_callstack());
-#endif
 
   // The tab might not immediately close after calling Close() below, so we
   // should wait until WebContentsDestroyed is called before responding.
@@ -3535,7 +3026,7 @@ ExtensionFunction::ResponseAction TabsDetectLanguageFunction::Run() {
     return RespondNow(Error(kCannotDetermineLanguageOfUnloadedTab));
   }
 
-  if (!TranslateService::IsTranslatableURL(contents->GetLastCommittedURL())) {
+  if (!IsLanguageDetectableURL(contents->GetLastCommittedURL())) {
     return RespondNow(Error(kLanguageDetectionNotSupported));
   }
 
@@ -3548,16 +3039,15 @@ TabsDetectLanguageFunction::StartLanguageDetection(
     content::WebContents* contents) {
   AddRef();  // Balanced in RespondWithLanguage().
 
-  ChromeTranslateClient* chrome_translate_client =
-      ChromeTranslateClient::FromWebContents(contents);
-  if (!chrome_translate_client->GetLanguageState().source_language().empty()) {
+  std::string adopted_language =
+      language_detection::GetAdoptedLanguage(contents);
+  if (!adopted_language.empty()) {
     // Delay the callback invocation until after the current JS call has
     // returned.
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(
-            &TabsDetectLanguageFunction::RespondWithLanguage, this,
-            chrome_translate_client->GetLanguageState().source_language()));
+        base::BindOnce(&TabsDetectLanguageFunction::RespondWithLanguage, this,
+                       std::move(adopted_language)));
     return RespondLater();
   }
 
@@ -3567,8 +3057,9 @@ TabsDetectLanguageFunction::StartLanguageDetection(
   // Observe the WebContents' lifetime and navigations.
   Observe(contents);
   // Wait until the language is determined.
-  chrome_translate_client->GetTranslateDriver()->AddLanguageDetectionObserver(
-      this);
+  language_detection::LanguageDetectionHost::CreateForWebContents(contents);
+  language_detection::LanguageDetectionHost::FromWebContents(contents)
+      ->AddLanguageDetectionObserver(this);
   is_observing_ = true;
   return RespondLater();
 }
@@ -3586,8 +3077,8 @@ void TabsDetectLanguageFunction::WebContentsDestroyed() {
   RespondWithLanguage(std::string());
 }
 
-void TabsDetectLanguageFunction::OnTranslateDriverDestroyed(
-    translate::TranslateDriver* driver) {
+void TabsDetectLanguageFunction::OnLanguageDetectionDriverDestroyed(
+    language_detection::LanguageDetectionDriver* driver) {
   // Typically, we'd return an error in these cases, since we weren't able to
   // detect a valid language. However, this matches the behavior in other cases
   // (like the tab going away), so we aim for consistency.
@@ -3595,7 +3086,7 @@ void TabsDetectLanguageFunction::OnTranslateDriverDestroyed(
 }
 
 void TabsDetectLanguageFunction::OnLanguageDetermined(
-    const translate::LanguageDetectionDetails& details) {
+    const language_detection::LanguageDetectionDetails& details) {
   RespondWithLanguage(details.adopted_language);
 }
 
@@ -3603,8 +3094,7 @@ void TabsDetectLanguageFunction::RespondWithLanguage(
     const std::string& language) {
   // Stop observing.
   if (is_observing_) {
-    ChromeTranslateClient::FromWebContents(web_contents())
-        ->GetTranslateDriver()
+    language_detection::LanguageDetectionHost::FromWebContents(web_contents())
         ->RemoveLanguageDetectionObserver(this);
     Observe(nullptr);
     is_observing_ = false;
@@ -3687,17 +3177,6 @@ ExtensionFunction::ResponseAction TabsCaptureVisibleTabFunction::Run() {
   if (!contents) {
     return RespondNow(Error(std::move(error)));
   }
-
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  // Get last committed URL.
-  std::string current_url = contents->GetLastCommittedURL().is_valid()
-                                ? contents->GetLastCommittedURL().spec()
-                                : std::string();
-  tabs_internal::NotifyExtensionTelemetry(
-      Profile::FromBrowserContext(browser_context()), extension(),
-      safe_browsing::TabsApiInfo::CAPTURE_VISIBLE_TAB, current_url,
-      /*new_url=*/std::string(), js_callstack());
-#endif
 
   // NOTE: CaptureAsync() may invoke its callback from a background thread,
   // hence the BindPostTask().

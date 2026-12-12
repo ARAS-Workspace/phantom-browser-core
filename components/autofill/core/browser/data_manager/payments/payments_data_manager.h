@@ -22,7 +22,6 @@
 #include "base/observer_list_types.h"
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/data_model/payments/autofill_offer_data.h"
 #include "components/autofill/core/browser/data_model/payments/autofill_wallet_usage_data.h"
@@ -60,7 +59,6 @@ class PaymentInstrumentCreationOption;
 
 namespace autofill {
 
-class AutofillOptimizationGuideDecider;
 class BankAccount;
 class BnplIssuer;
 class Ewallet;
@@ -100,8 +98,7 @@ class PaymentsDataManager : public AutofillWebDataServiceObserverOnUISequence,
       syncer::SyncService* sync_service,
       signin::IdentityManager* identity_manager,
       GeoIpCountryCode variations_country_code,
-      std::string app_locale,
-      AutofillOptimizationGuideDecider* autofill_optimization_guide_decider);
+      std::string app_locale);
 
   PaymentsDataManager(const PaymentsDataManager&) = delete;
   PaymentsDataManager& operator=(const PaymentsDataManager&) = delete;
@@ -194,8 +191,7 @@ class PaymentsDataManager : public AutofillWebDataServiceObserverOnUISequence,
   // will still be returned but not displayed to users.
   std::optional<CreditCardBenefit> GetApplicableBenefitForCardAndOrigin(
       const CreditCard& credit_card,
-      const url::Origin& origin,
-      const AutofillOptimizationGuideDecider* optimization_guide) const;
+      const url::Origin& origin) const;
 
   // Returns just LOCAL_CARD cards.
   virtual std::vector<const CreditCard*> GetLocalCreditCards() const;
@@ -327,11 +323,6 @@ class PaymentsDataManager : public AutofillWebDataServiceObserverOnUISequence,
   // Method to clear all local CVCs from the local web database.
   virtual void ClearLocalCvcs();
 
-#if BUILDFLAG(IS_IOS)
-  // Method to clean up for crbug.com/445879524.
-  virtual void CleanupForCrbug445879524();
-#endif  // BUILDFLAG(IS_IOS)
-
   // Deletes all server cards (both masked and unmasked).
   void ClearAllServerDataForTesting();
 
@@ -387,12 +378,6 @@ class PaymentsDataManager : public AutofillWebDataServiceObserverOnUISequence,
 
   // Sets the value of the kAutofillHasSeenBnpl pref to true.
   void SetAutofillHasSeenBnpl();
-
-  // Returns the value of the kAutofillAmountExtractionAiTermsSeen pref.
-  virtual bool IsAutofillAmountExtractionAiTermsSeenPrefEnabled() const;
-
-  // Sets the value of the kAutofillAmountExtractionAiTermsSeen pref to true.
-  void SetAutofillAmountExtractionAiTermsSeen();
 
   // Returns if the user has seen a BNPL suggestion before and if the BNPL
   // feature is enabled. Does not check for user's locale.
@@ -680,12 +665,6 @@ class PaymentsDataManager : public AutofillWebDataServiceObserverOnUISequence,
 
   // The image fetcher to fetch customized images for Autofill data.
   raw_ptr<AutofillImageFetcherBase> image_fetcher_ = nullptr;
-
-  // Pointer to AutofillOptimizationGuideDecider, used for allowlists and
-  // blocklists checks. Note: AutofillOptimizationGuideDecider is a KeyedService
-  // associated with Profiles, so only one instance exists per profile.
-  raw_ptr<AutofillOptimizationGuideDecider>
-      autofill_optimization_guide_decider_ = nullptr;
 
  private:
   // Check if credit card benefits sync flag is enabled.

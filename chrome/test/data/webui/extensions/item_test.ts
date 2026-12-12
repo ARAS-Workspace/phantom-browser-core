@@ -225,10 +225,8 @@ suite('ExtensionItemTest', function() {
     data.disableReasons.corruptInstall = true;
     item.data = data;
     await microtasksFinished();
-    await mockDelegate.testClickingCalls(
-        item.shadowRoot.querySelector<HTMLElement>('#repair-button')!,
-        'repairItem', [item.data.id]);
-    testVisible(item, '#enableToggle', false);
+    testVisible(item, '#repair-button', false);
+    testVisible(item, '#enableToggle', true);
 
     data = createExtensionInfo(item.data);
     data.disableReasons.corruptInstall = false;
@@ -309,14 +307,6 @@ suite('ExtensionItemTest', function() {
     item.data = data;
     await microtasksFinished();
     assertFalse(isChildVisible(item, '#description'));
-
-    // Description is hidden if there is an allowlist warning.
-    data = createExtensionInfo(item.data);
-    data.disableReasons.unsupportedManifestVersion = false;
-    data.showSafeBrowsingAllowlistWarning = true;
-    item.data = data;
-    await microtasksFinished();
-    assertFalse(isChildVisible(item, '#description'));
   });
 
   test('Warnings', async () => {
@@ -325,8 +315,6 @@ suite('ExtensionItemTest', function() {
     const kSuspicious = 1 << 1;
     const kBlocklisted = 1 << 2;
     const kRuntime = 1 << 3;
-    // Allowlist warning.
-    const kSafeBrowsingAllowlist = 1 << 4;
     // MV2 deprecation warning.
     const kMv2Deprecation = 1 << 5;
 
@@ -340,9 +328,6 @@ suite('ExtensionItemTest', function() {
           isChildVisible(item, '#blocklisted-warning'));
       assertEquals(
           !!(mask & kRuntime), isChildVisible(item, '#runtime-warnings'));
-      assertEquals(
-          !!(mask & kSafeBrowsingAllowlist),
-          isChildVisible(item, '#allowlist-warning'));
       assertEquals(
           !!(mask & kMv2Deprecation),
           isChildVisible(item, '#mv2-deprecation-warning'));
@@ -412,19 +397,13 @@ suite('ExtensionItemTest', function() {
     await microtasksFinished();
     assertWarnings(0);
 
-    // Show allowlist warning.
-    data = createExtensionInfo(item.data);
-    data.showSafeBrowsingAllowlistWarning = true;
-    item.data = data;
-    await microtasksFinished();
-    assertWarnings(kSafeBrowsingAllowlist);
-    // Allowlist warning is not visible if there are any severe warnings.
+    // Show a severe warning.
     data = createExtensionInfo(item.data);
     data.disableReasons.suspiciousInstall = true;
     item.data = data;
     await microtasksFinished();
     assertWarnings(kSuspicious);
-    // Allowlist warning is not visible if there is a MV2 deprecation warning
+    // Show MV2 deprecation warning.
     data = createExtensionInfo(item.data);
     data.disableReasons.suspiciousInstall = false;
     data.disableReasons.unsupportedManifestVersion = true;
@@ -619,26 +598,10 @@ suite('ExtensionItemTest', function() {
         `Related to ${name}`, item.$.a11yAssociation.textContent.trim());
   });
 
-  test('RepairButton', async () => {
-    // For most extensions, the "repair" button should be displayed if the
-    // extension is detected as corrupted.
-    testVisible(item, '#repair-button', false);
-    let data = createExtensionInfo(item.data);
-    data.disableReasons.corruptInstall = true;
-    item.data = data;
-    await microtasksFinished();
-    testVisible(item, '#repair-button', true);
-
-    data = createExtensionInfo(item.data);
-    data.disableReasons.corruptInstall = false;
-    item.data = data;
-    await microtasksFinished();
-    testVisible(item, '#repair-button', false);
-
-    // However, the user isn't allowed to initiate a repair for extensions they
-    // aren't allowed to modify, so the button shouldn't be visible.
-    data = createExtensionInfo(item.data);
-    data.userMayModify = false;
+  test('CorruptedExtensionHasNoRepairButton', async () => {
+    // A corrupted extension is removed and installed again by the user, so
+    // there is no "repair" button.
+    const data = createExtensionInfo(item.data);
     data.disableReasons.corruptInstall = true;
     item.data = data;
     await microtasksFinished();

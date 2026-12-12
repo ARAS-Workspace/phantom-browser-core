@@ -165,7 +165,6 @@
 #include "third_party/blink/public/mojom/idle/idle_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/image_downloader/image_downloader.mojom.h"
 #include "third_party/blink/public/mojom/input/focus_type.mojom-forward.h"
-#include "third_party/blink/public/mojom/installedapp/installed_app_provider.mojom-forward.h"
 #include "third_party/blink/public/mojom/loader/content_security_notifier.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_later.mojom-forward.h"
 #include "third_party/blink/public/mojom/loader/local_resource_loader_config.mojom-forward.h"
@@ -175,19 +174,15 @@
 #include "third_party/blink/public/mojom/notifications/notification_service.mojom-forward.h"
 #include "third_party/blink/public/mojom/origin_trials/origin_trial_state_host.mojom.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom-forward.h"
-#include "third_party/blink/public/mojom/payments/secure_payment_confirmation_service.mojom.h"
 #include "third_party/blink/public/mojom/peerconnection/peer_connection_tracker.mojom-forward.h"
 #include "third_party/blink/public/mojom/permissions/permission.mojom-forward.h"
 #include "third_party/blink/public/mojom/presentation/presentation.mojom-forward.h"
 #include "third_party/blink/public/mojom/render_accessibility.mojom.h"
 #include "third_party/blink/public/mojom/security_context/insecure_request_policy.mojom-forward.h"
 #include "third_party/blink/public/mojom/sensor/web_sensor_provider.mojom-forward.h"
-#include "third_party/blink/public/mojom/serial/serial.mojom-forward.h"
 #include "third_party/blink/public/mojom/sms/webotp_service.mojom-forward.h"
-#include "third_party/blink/public/mojom/speech/speech_synthesis.mojom-forward.h"
 #include "third_party/blink/public/mojom/webaudio/audio_context_manager.mojom-forward.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom-forward.h"
-#include "third_party/blink/public/mojom/webid/digital_identity_request.mojom-forward.h"
 #include "third_party/blink/public/mojom/webid/federated_request.mojom-forward.h"
 #include "third_party/blink/public/mojom/websockets/websocket_connector.mojom-forward.h"
 #include "third_party/blink/public/mojom/webtransport/web_transport_connector.mojom-forward.h"
@@ -207,24 +202,6 @@
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/containers/id_map.h"
-#else
-#include "third_party/blink/public/mojom/hid/hid.mojom-forward.h"
-#endif
-
-#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS))
-#include "services/device/public/mojom/nfc.mojom.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "third_party/blink/public/mojom/smart_card/smart_card.mojom-forward.h"
-#endif
-
-#if BUILDFLAG(ENABLE_MEDIA_REMOTING)
-#include "media/mojo/mojom/remoting.mojom-forward.h"
-#endif
-
 namespace blink {
 class AssociatedInterfaceRegistry;
 class DocumentPolicy;
@@ -237,7 +214,6 @@ class CacheStorage;
 class DeviceAPIService;
 class GeolocationService;
 class ManagedConfigurationService;
-class WebUsbService;
 }  // namespace mojom
 }  // namespace blink
 
@@ -306,7 +282,6 @@ class PendingNavigation;
 class PrefetchedSignedExchangeCache;
 class PrerenderCancellationReason;
 class PresentationServiceImpl;
-class PushMessagingManager;
 class RenderAccessibilityHost;
 class RenderFrameHostDelegate;
 class RenderFrameHostImpl;
@@ -319,7 +294,6 @@ class RenderViewHostImpl;
 class RenderWidgetHostView;
 class ServiceWorkerClient;
 class SiteInfo;
-class SpeechSynthesisImpl;
 class WebAuthRequestSecurityChecker;
 class WebAuthRequestSecurityCheckerImpl;
 class WebUIImpl;
@@ -1483,20 +1457,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // renderer process to change the accessibility mode.
   void UpdateAccessibilityMode();
 
-#if BUILDFLAG(IS_ANDROID)
-  // Samsung Galaxy Note-specific "smart clip" stylus text getter.
-  using ExtractSmartClipDataCallback = base::OnceCallback<
-      void(const std::u16string&, const std::u16string&, const gfx::Rect&)>;
-
-  void RequestSmartClipExtract(ExtractSmartClipDataCallback callback,
-                               gfx::Rect rect);
-
-  void OnSmartClipDataExtracted(int32_t callback_id,
-                                const std::u16string& text,
-                                const std::u16string& html,
-                                const gfx::Rect& clip_rect);
-#endif  // BUILDFLAG(IS_ANDROID)
-
   // Request a one-time snapshot of the accessibility tree without changing
   // the accessibility mode.
   void RequestAXTreeSnapshot(AXTreeSnapshotCallback callback,
@@ -1773,11 +1733,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void BindDevToolsAgent(
       mojo::PendingAssociatedRemote<blink::mojom::DevToolsAgentHost> host,
       mojo::PendingAssociatedReceiver<blink::mojom::DevToolsAgent> receiver);
-
-#if BUILDFLAG(IS_ANDROID)
-  base::android::ScopedJavaLocalRef<jobject> GetJavaRenderFrameHost() override;
-  service_manager::InterfaceProvider* GetJavaInterfaces() override;
-#endif
 
   // Propagates the visibility state along the immediate local roots by calling
   // RenderWidgetHostViewChildFrame::Show()/Hide(). Calling this on a pending
@@ -2133,17 +2088,9 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void GetFileSystemAccessManager(
       mojo::PendingReceiver<blink::mojom::FileSystemAccessManager> receiver);
 
-  void GetHidService(mojo::PendingReceiver<blink::mojom::HidService> receiver);
-
-  void BindSerialService(
-      mojo::PendingReceiver<blink::mojom::SerialService> receiver);
   void BindModelContextHost(
       mojo::PendingReceiver<blink::mojom::ModelContextHost> receiver);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  void GetSmartCardService(
-      mojo::PendingReceiver<blink::mojom::SmartCardService> receiver);
-#endif
 
   IdleManagerImpl* GetIdleManager();
 
@@ -2154,9 +2101,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
       mojo::PendingReceiver<blink::mojom::PresentationService> receiver);
 
   PresentationServiceImpl& GetPresentationServiceForTesting();
-
-  void GetSpeechSynthesis(
-      mojo::PendingReceiver<blink::mojom::SpeechSynthesis> receiver);
 
   void CreateLockManager(
       mojo::PendingReceiver<blink::mojom::LockManager> receiver);
@@ -2173,18 +2117,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void CreatePermissionService(
       mojo::PendingReceiver<blink::mojom::PermissionService> receiver);
 
-  void CreatePaymentManager(
-      mojo::PendingReceiver<payments::mojom::PaymentManager> receiver);
-
-  void CreateSecurePaymentConfirmationService(
-      mojo::PendingReceiver<payments::mojom::SecurePaymentConfirmationService>
-          receiver);
-
   void GetWebAuthenticationService(
       mojo::PendingReceiver<blink::mojom::Authenticator> receiver);
-
-  void GetPushMessaging(
-      mojo::PendingReceiver<blink::mojom::PushMessaging> receiver);
 
   void CreateDedicatedWorkerHostFactory(
       mojo::PendingReceiver<blink::mojom::DedicatedWorkerHostFactory> receiver);
@@ -2195,19 +2129,12 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void CreateNotificationService(
       mojo::PendingReceiver<blink::mojom::NotificationService> receiver);
 
-  void CreateInstalledAppProvider(
-      mojo::PendingReceiver<blink::mojom::InstalledAppProvider> receiver);
-
   void CreateCodeCacheHost(
       mojo::PendingReceiver<blink::mojom::CodeCacheHost> receiver);
   void CreateCodeCacheHostWithKeys(
       mojo::PendingReceiver<blink::mojom::CodeCacheHost> receiver,
       const net::NetworkIsolationKey& nik,
       const blink::StorageKey& storage_key);
-
-#if BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_IOS_TVOS))
-  void BindNFCReceiver(mojo::PendingReceiver<device::mojom::NFC> receiver);
-#endif
 
   // Binds a `CacheStorage` object for the default bucket.
   void BindCacheStorage(
@@ -2224,9 +2151,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
 
   void BindWebOTPServiceReceiver(
       mojo::PendingReceiver<blink::mojom::WebOTPService> receiver);
-
-  void BindDigitalIdentityRequestReceiver(
-      mojo::PendingReceiver<blink::mojom::DigitalIdentityRequest> receiver);
 
   void BindFederatedRequestServiceReceiver(
       mojo::PendingReceiver<blink::mojom::FederatedRequestService> receiver);
@@ -2256,10 +2180,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void BindTrustTokenQueryAnswerer(
       mojo::PendingReceiver<network::mojom::TrustTokenQueryAnswerer> receiver);
 
-  // Creates connections to WebUSB interfaces bound to this frame.
-  void CreateWebUsbService(
-      mojo::PendingReceiver<blink::mojom::WebUsbService> receiver);
-
   void CreateWebSocketConnector(
       mojo::PendingReceiver<blink::mojom::WebSocketConnector> receiver);
 
@@ -2275,11 +2195,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void BindVideoEncoderMetricsProviderReceiver(
       mojo::PendingReceiver<media::mojom::VideoEncoderMetricsProvider>
           receiver);
-
-#if BUILDFLAG(ENABLE_MEDIA_REMOTING)
-  void BindMediaRemoterFactoryReceiver(
-      mojo::PendingReceiver<media::mojom::RemoterFactory> receiver);
-#endif
 
   void CreateAudioInputStreamFactory(
       mojo::PendingReceiver<blink::mojom::RendererAudioInputStreamFactory>
@@ -2732,12 +2647,10 @@ class CONTENT_EXPORT RenderFrameHostImpl
   void DidChangeThemeColor(std::optional<SkColor> theme_color) override;
   void DidChangeBackgroundColor(const SkColor4f& background_color,
                                 bool color_adjust) override;
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   void Minimize() override;
   void Maximize() override;
   void Restore() override;
   void SetResizable(bool resizable) override;
-#endif
   void DraggableRegionsChanged(
       std::vector<blink::mojom::DraggableRegionPtr> regions) override;
   void NotifyDocumentInteractive() override;
@@ -2953,10 +2866,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   PeerConnectionTrackerHost& GetPeerConnectionTrackerHost();
   void BindPeerConnectionTrackerHost(
       mojo::PendingReceiver<blink::mojom::PeerConnectionTrackerHost> receiver);
-  void EnableWebRtcEventLogOutput(int lid, int output_period_ms) override;
-  void DisableWebRtcEventLogOutput(int lid) override;
-  void EnableWebRtcDataChannelLogOutput(int lid) override;
-  void DisableWebRtcDataChannelLogOutput(int lid) override;
   bool IsDocumentOnLoadCompletedInMainFrame() override;
   const std::vector<blink::mojom::FaviconURLPtr>& FaviconURLs() override;
 
@@ -3078,44 +2987,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   RenderFrameProxyHost* GetProxyToOuterDelegate();
 
   float GetPageScaleFactor() const;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Perform security checks on Web Authentication requests. These can be
-  // called by the Android Java |Authenticator| mojo interface implementation
-  // so that they don't have to duplicate security policies.
-  // For requests originating from the render process, |effective_origin| will
-  // be the same as the last committed origin. However, for request originating
-  // from the browser process, this may be different.
-  // |is_payment_credential_creation| indicates whether MakeCredential is making
-  // a payment credential.
-  // |remote_desktop_client_override_origin| is the origin from the
-  // RemoteDesktopClientOverride client extension for this request, if present.
-  // |PerformGetAssertionWebAuthSecurityChecks| returns a security check result
-  // and a boolean representing whether the given origin is cross-origin with
-  // any frame in this frame's ancestor chain. This extra cross-origin bit is
-  // relevant in case callers need it for crypto signature.
-  void PerformGetAssertionWebAuthSecurityChecks(
-      const std::string& relying_party_id,
-      const url::Origin& effective_origin,
-      bool is_payment_credential_get_assertion,
-      const std::optional<url::Origin>& remote_desktop_client_override_origin,
-      const std::optional<std::string>& app_id,
-      base::OnceCallback<void(blink::mojom::AuthenticatorStatus, bool)>
-          callback);
-  void PerformMakeCredentialWebAuthSecurityChecks(
-      const std::string& relying_party_id,
-      const url::Origin& effective_origin,
-      bool is_payment_credential_creation,
-      const std::optional<url::Origin>& remote_desktop_client_override_origin,
-      const std::optional<std::string>& app_id,
-      base::OnceCallback<void(blink::mojom::AuthenticatorStatus, bool)>
-          callback);
-  void PerformReportWebAuthSecurityChecks(
-      const std::string& relying_party_id,
-      const url::Origin& effective_origin,
-      base::OnceCallback<void(blink::mojom::AuthenticatorStatus, bool)>
-          callback);
-#endif
 
   using JavaScriptResultAndTypeCallback =
       base::OnceCallback<void(blink::mojom::JavaScriptExecutionResultType,
@@ -3745,10 +3616,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
       const std::string& name,
       mojo::PendingAssociatedReceiver<blink::mojom::AssociatedInterface>
           receiver) override;
-
-#if BUILDFLAG(IS_ANDROID)
-  void UpdateUserGestureCarryoverInfo() override;
-#endif
 
   friend class RenderAccessibilityHost;
   void HandleAXEvents(
@@ -4478,12 +4345,10 @@ class CONTENT_EXPORT RenderFrameHostImpl
   std::vector<RenderFrameHostImpl*> GetAncestorChainForStorageKeyCalculation(
       const url::Origin& new_rfh_origin);
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // Returns whether the `RenderFrameHost` can use Additional Windowing Controls
   // APIs.
   // https://github.com/explainers-by-googlers/additional-windowing-controls/blob/main/README.md
   bool CanUseWindowingControls(std::string_view js_api_name);
-#endif
 
   // Notifies when the renderer side Widget instance has been created and mojo
   // interfaces to it can be bound.
@@ -4492,16 +4357,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // Returns an `UrgentMessageScope` if the feature to prioritize navigation
   // IPCs is enabled and this is a main frame on a visible page.
   std::optional<mojo::UrgentMessageScope> MakeUrgentMessageScopeIfNeeded();
-
-#if BUILDFLAG(IS_ANDROID)
-  // This function is called after a WebAuthn relying party check has
-  // completed. See `Perform*WebAuthSecurityChecks`.
-  void OnWebAuthSecurityChecksCompleted(
-      base::OnceCallback<void(blink::mojom::AuthenticatorStatus, bool)>
-          callback,
-      bool is_cross_origin,
-      blink::mojom::AuthenticatorStatus status);
-#endif
 
   // Notifies the RenderProcessHost instance that this frame no longer has any
   // media stream. Called when this render frame is deleted or when the process
@@ -4931,10 +4786,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   ui::AXTreeData ax_tree_data_;
 
   // Samsung Galaxy Note-specific "smart clip" stylus text getter.
-#if BUILDFLAG(IS_ANDROID)
-  base::IDMap<std::unique_ptr<ExtractSmartClipDataCallback>>
-      smart_clip_callbacks_;
-#endif  // BUILDFLAG(IS_ANDROID)
 
   // Callback when an event is received, for testing.
   AccessibilityCallbackForTesting accessibility_testing_callback_;
@@ -5095,12 +4946,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   std::unique_ptr<FileSystemManagerImpl, BrowserThread::DeleteOnIOThread>
       file_system_manager_;
 
-  // Hosts blink::mojom::PushMessaging for the RenderFrame.
-  std::unique_ptr<PushMessagingManager> push_messaging_manager_;
-
-  // Hosts blink::mojom::SpeechSynthesis for the RenderFrame.
-  std::unique_ptr<SpeechSynthesisImpl> speech_synthesis_impl_;
-
   std::unique_ptr<blink::AssociatedInterfaceProvider>
       remote_associated_interfaces_;
 
@@ -5118,13 +4963,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
 
   // Tracks the document policy which has been set on this frame.
   std::unique_ptr<blink::DocumentPolicy> document_policy_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // An InterfaceProvider for Java-implemented interfaces that are scoped to
-  // this RenderFrameHost. This provides access to interfaces implemented in
-  // Java in the browser process to C++ code in the browser process.
-  std::unique_ptr<service_manager::InterfaceProvider> java_interfaces_;
-#endif
 
   // Performs Mojo capability control on this RenderFrameHost when
   // `mojo_binder_policy_applier_` is not null. Mojo binder polices will be
@@ -5646,12 +5484,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // event of a race between navigation and subresource request(s).
   std::deque<base::OnceCallback<void(NavigationOrDocumentHandle*)>>
       deferred_shared_storage_header_callbacks_;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Holds a reference to a pending remote WebAuthn RP ID validation while one
-  // is ongoing. Destroying this object cancels the validation.
-  std::unique_ptr<webauthn::RemoteValidation> webauthn_remote_rp_id_validation_;
-#endif
 
 
   // The default group for crash reports is `default`. However, if

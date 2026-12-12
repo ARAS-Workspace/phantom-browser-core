@@ -60,10 +60,6 @@
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "content/browser/renderer_host/input/stylus_handwriting_controller_win.h"
-#endif
-
 namespace content {
 
 void RenderWidgetHostViewBase::OnUnconfirmedTapConvertedToTap() {}
@@ -78,19 +74,6 @@ RenderWidgetHostViewBase::RenderWidgetHostViewBase(RenderWidgetHost* host)
 RenderWidgetHostViewBase::~RenderWidgetHostViewBase() {
   CHECK(!keyboard_locked_);
   CHECK(!IsPointerLocked());
-#if BUILDFLAG(IS_WIN)
-  if (StylusHandwritingControllerWin::IsHandwritingAPIAvailable()) {
-    StylusHandwritingControllerWin::GetInstance()->OnHandwritingViewDestroyed(
-        this);
-  }
-#endif  // BUILDFLAG(IS_WIN)
-  // We call this here to guarantee that observers are notified before we go
-  // away. However, some subclasses may wish to call this earlier in their
-  // shutdown process, e.g. to force removal from
-  // RenderWidgetHostInputEventRouter's surface map before relinquishing a
-  // host pointer. There is no harm in calling NotifyObserversAboutShutdown()
-  // twice, as the observers are required to de-register on the first call, and
-  // so the second call does nothing.
   NotifyObserversAboutShutdown();
   // If we have a live reference to |text_input_manager_|, we should unregister
   // so that the |text_input_manager_| will free its state.
@@ -135,14 +118,10 @@ void RenderWidgetHostViewBase::SelectionBoundsChanged(
     base::i18n::TextDirection focus_dir,
     const gfx::Rect& bounding_box,
     bool is_anchor_first) {
-#if !BUILDFLAG(IS_ANDROID)
   if (GetTextInputManager())
     GetTextInputManager()->SelectionBoundsChanged(
         this, anchor_rect, anchor_dir, focus_rect, focus_dir, bounding_box,
         is_anchor_first);
-#else
-  NOTREACHED() << "Selection bounds should be routed through the compositor.";
-#endif
 }
 
 RenderWidgetHostViewBase* RenderWidgetHostViewBase::GetRootView() {
@@ -215,12 +194,6 @@ void RenderWidgetHostViewBase::CopyMainAndPopupFromSurface(
     return;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  NOTREACHED()
-      << "RenderWidgetHostViewAndroid::CopyFromSurface calls "
-         "DelegatedFrameHostAndroid::CopyFromCompositingSurface directly, "
-         "and popups are not supported.";
-#else
   RenderWidgetHostViewBase* main_view =
       main_host ? static_cast<RenderWidgetHostViewBase*>(main_host->GetView())
                 : nullptr;
@@ -336,7 +309,6 @@ void RenderWidgetHostViewBase::CopyMainAndPopupFromSurface(
   // Request the main image (happens first).
   main_frame_host->CopyFromCompositingSurface(
       src_subrect, dst_size, timeout, std::move(main_image_done_callback));
-#endif
 }
 
 void RenderWidgetHostViewBase::CopyFromSurface(

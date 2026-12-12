@@ -48,7 +48,7 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
                              public content::WebContentsObserver,
                              public ProfileAttributesStorage::Observer {
  public:
-  explicit ProfilePickerHandler(bool is_glic_version);
+  ProfilePickerHandler();
 
   ProfilePickerHandler(const ProfilePickerHandler&) = delete;
   ProfilePickerHandler& operator=(const ProfilePickerHandler&) = delete;
@@ -89,8 +89,6 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
   FRIEND_TEST_ALL_PREFIXES(ProfilePickerCreationFlowBrowserTest, DeleteProfile);
   FRIEND_TEST_ALL_PREFIXES(ProfilePickerCreationFlowBrowserTest,
                            DeleteProfileFromOwnTab);
-  FRIEND_TEST_ALL_PREFIXES(ProfilePickerWithGlicParamBrowserTest,
-                           GlicLearnMoreClicked);
   FRIEND_TEST_ALL_PREFIXES(
       ProfilePickerEnterpriseCreationFlowBrowserTest,
       CreateSignedInProfileSigninAlreadyExists_ConfirmSwitch);
@@ -108,9 +106,7 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
   void HandleCloseProfileStatistics(const base::ListValue& args);
   void HandleSetProfileName(const base::ListValue& args);
   void HandleUpdateProfileOrder(const base::ListValue& args);
-  void HandleOnLearnMoreClicked(const base::ListValue& args);
 
-  void HandleSelectNewAccount(const base::ListValue& args);
   void HandleGetNewProfileSuggestedThemeInfo(const base::ListValue& args);
   void HandleGetProfileThemeInfo(const base::ListValue& args);
   void HandleGetAvailableIcons(const base::ListValue& args);
@@ -127,7 +123,6 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
   // |args| is unused.
   void HandleRecordSignInPromoImpression(const base::ListValue& args);
 
-  void OnLoadSigninFinished(bool success);
   void OnResetPickerButtons(bool success);
   void GatherProfileStatistics(Profile* profile);
   void OnProfileStatisticsReceived(const base::FilePath& profile_path,
@@ -168,8 +163,6 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
   // Either shows an error dialog with the appropriate information, or attempts
   // to run the signin/reauth flows.
   void TryLaunchLockedProfile(ProfileAttributesEntry& entry);
-  // Callback with the loaded profile to start the reauth flow.
-  void OnProfileLoadedForSwitchToReauth(Profile* profile);
 
   // Updates if guest mode is available following a profile addition, removal,
   // or changed supervision status.
@@ -178,10 +171,8 @@ class ProfilePickerHandler : public content::WebUIMessageHandler,
   // Returns the list of profiles in the same order as when the picker
   // was first shown.
   // Filters out profiles that are not eligible to be shown: e.g. omitted
-  // profiles and glic ineligible profiles if applicable.
+  // profiles.
   std::vector<ProfileAttributesEntry*> GetProfilesAttributesForDisplay();
-
-  const bool is_glic_version_;
 
   // Observes changes to profile attributes, and notifies the WebUI.
   base::ScopedObservation<ProfileAttributesStorage,

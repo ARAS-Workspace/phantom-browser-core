@@ -88,16 +88,6 @@ VideoFrameResourceType ExternalResourceTypeForHardware(
     return VideoFrameResourceType::RGB;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // Hardware video decode on Android requires using external formats which are
-  // currently not expressible by SharedImageFormat, so images are created as
-  // RGBA+GL_TEXTURE_EXTERNAL_OES.
-  if (frame.shared_image()->GetTextureTarget() == GL_TEXTURE_EXTERNAL_OES &&
-      frame.shared_image()->format() == viz::SinglePlaneFormat::kRGBA_8888) {
-    return VideoFrameResourceType::RGB;
-  }
-#endif
-
   const VideoPixelFormat format = frame.format();
   switch (format) {
     case PIXEL_FORMAT_XRGB:
@@ -615,13 +605,6 @@ void VideoResourceUpdater::AppendQuad(
                            uv_bottom_right, SkColors::kTransparent,
                            nearest_neighbor, false, protected_video_type,
                            /*is_tex_coords_normalized=*/false);
-#if BUILDFLAG(IS_WIN)
-      // Windows uses DComp surfaces to e.g. hold MediaFoundation videos, which
-      // must be promoted to overlay to be composited correctly.
-      if (frame->metadata().dcomp_surface) {
-        texture_quad->overlay_priority_hint = viz::OverlayPriority::kRequired;
-      }
-#endif
       texture_quad->is_video_frame = true;
       resource_provider_->ValidateResource(texture_quad->resource_id);
       break;
@@ -843,17 +826,6 @@ VideoFrameExternalResource VideoResourceUpdater::CreateForHardwareFrame(
     transfer_resource.synchronization_type =
         viz::TransferableResource::SynchronizationType::kGpuCommandsCompleted;
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  transfer_resource.ycbcr_info = video_frame->metadata().ycbcr_info;
-  transfer_resource.is_backed_by_surface_view =
-      video_frame->metadata().in_surface_view;
-#endif
-
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)
-  transfer_resource.wants_promotion_hint =
-      video_frame->metadata().wants_promotion_hint;
-#endif
 
   external_resource.resource = std::move(transfer_resource);
   external_resource.release_callback = base::BindOnce(

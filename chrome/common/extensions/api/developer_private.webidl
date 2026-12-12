@@ -238,7 +238,6 @@ dictionary ExtensionInfo {
   DOMString path;
   required Permissions permissions;
   DOMString prettifiedPath;
-  DOMString recommendationsUrl;
   required sequence<RuntimeError> runtimeErrors;
   required sequence<DOMString> runtimeWarnings;
   required ExtensionState state;
@@ -247,8 +246,6 @@ dictionary ExtensionInfo {
   required boolean userMayModify;
   required DOMString version;
   required sequence<ExtensionView> views;
-  required DOMString webStoreUrl;
-  required boolean showSafeBrowsingAllowlistWarning;
   SafetyCheckWarningReason safetyCheckWarningReason;
   required boolean showAccessRequestsInToolbar;
   boolean pinnedToToolbar;
@@ -711,10 +708,6 @@ interface DeveloperPrivate {
   static Promise<undefined> deleteExtensionErrors(
       DeleteExtensionErrorsProperties properties);
 
-  // Repairs the extension specified.
-  // |extensionId|: The id of the extension to repair.
-  static Promise<undefined> repairExtension(DOMString extensionId);
-
   // Shows the options page for the extension specified.
   // |extensionId|: The id of the extension to show the options page for.
   static Promise<undefined> showOptions(DOMString extensionId);
@@ -785,10 +778,6 @@ interface DeveloperPrivate {
   // Removes multiple installed extensions.
   static Promise<undefined> removeMultipleExtensions(
       sequence<DOMString> extensionIds);
-
-  // Dismisses the menu notification for the extensions module in Safety Hub
-  // if one is active.
-  static undefined dismissSafetyHubExtensionsMenuNotification();
 
   // Uploads an extension to the signed in user's account and returns whether
   // the extension is actually uploaded in `callback`. If the extension is not

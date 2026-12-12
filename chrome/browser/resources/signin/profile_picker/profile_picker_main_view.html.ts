@@ -4,19 +4,14 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {isGlicVersion} from './profile_picker_flags.js';
 import type {ProfilePickerMainViewElement} from './profile_picker_main_view.js';
 
 export function getHtml(this: ProfilePickerMainViewElement) {
   // clang-format off
   return html`<!--_html_template_start_-->
-${isGlicVersion() ? html`
-  <link href="glic_profile_branding.css" rel="stylesheet" />
-` : ''}
 <div class="flex-container">
   <div class="title-container">
-    <img id="pickerLogo" @click="${this.onProductLogoClick_}"
-        src="picker_logo.svg" role="presentation">
+    <img id="pickerLogo" src="picker_logo.svg" role="presentation">
     <h1 class="title" .innerHTML="${this.getTitle_()}"></h1>
     <div class="subtitle" .innerHTML="${this.getSubtitle_()}"></div>
   </div>
@@ -41,10 +36,6 @@ ${isGlicVersion() ? html`
         <cr-icon icon="profiles:add-custom"></cr-icon>
       </cr-button>
     </div>
-  </div>
-  <div id="footer-text" class="subtitle"
-      ?hidden="${this.shouldHideFooterText_()}">
-    $i18nRaw{glicAddProfileHelper}
   </div>
 </div>
 <div class="footer">

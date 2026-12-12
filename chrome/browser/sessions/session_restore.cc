@@ -48,9 +48,6 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/search/search.h"
-#include "chrome/browser/sessions/app_session_service.h"
-#include "chrome/browser/sessions/app_session_service_factory.h"
 #include "chrome/browser/sessions/session_restore_delegate.h"
 #include "chrome/browser/sessions/session_service.h"
 #include "chrome/browser/sessions/session_service_factory.h"
@@ -82,9 +79,7 @@
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/waap/initial_webui_window_metrics_manager.h"
-#include "chrome/browser/ui/webui/whats_new/whats_new_util.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/extension_metrics.h"
 #include "chrome/common/pref_names.h"
@@ -114,24 +109,6 @@
 #include "extensions/common/extension_set.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "ash/metrics/login_unlock_throughput_recorder.h"
-#include "ash/shell.h"
-#include "chrome/browser/ash/boot_times_recorder/boot_times_recorder.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chrome/browser/web_applications/web_app_helpers.h"
-#include "chrome/browser/web_applications/web_app_registrar.h"
-#include "components/app_restore/window_properties.h"
-#include "ui/aura/window_occlusion_tracker.h"
-#include "ui/compositor/layer.h"
-#include "ui/wm/core/scoped_animation_disabler.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#include "chrome/browser/ui/webui/whats_new/whats_new_fetcher.h"
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-
 using content::NavigationController;
 using content::RenderWidgetHost;
 using content::WebContents;
@@ -146,8 +123,7 @@ bool HasSingleNewTabPage(BrowserWindowInterface* browser) {
   }
   content::WebContents* active_tab =
       browser->GetTabStripModel()->GetWebContentsAt(0);
-  return active_tab->GetURL() == chrome::ChromeUINewTabURLAsGURL() ||
-         search::IsInstantNTP(active_tab);
+  return active_tab->GetURL() == chrome::ChromeUINewTabURLAsGURL();
 }
 
 // Records the difference in the number of tabs and windows for a given type.
@@ -224,91 +200,6 @@ GetSessionRestoreStartupRef() {
   return *ref;
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Helper to pause occlusion tracking while it is alive and updates occlusion
-// states of restored tabs when it goes out of scope.
-class RestoredTabOcclusionPauserAndUpdater {
- public:
-  explicit RestoredTabOcclusionPauserAndUpdater(
-      std::vector<RestoredTab>& restored_tabs)
-      : restored_tabs_(&restored_tabs) {
-    pause_occlusion_tracking_.emplace();
-    window_animation_disablers_.emplace();
-  }
-
-  ~RestoredTabOcclusionPauserAndUpdater() {
-    // Triggers occlusion state calculation.
-    window_animation_disablers_.reset();
-    pause_occlusion_tracking_.reset();
-
-    // Occlusion state should be calculated synchronously on ash after dropping
-    // `pause_occlusion_tracking_`. Explicitly updating the contents visibility
-    // based on HIDDEN/OCCLUDED state so that relevant restored tabs are marked
-    // as backgrounded. This is needed because
-    // `WebContentsImpl::UpdateWebContentsVisibility` ignores HIDDEN/OCCLUDED
-    // state before contents are made visible for the first time.
-    for (const auto& tab : *restored_tabs_) {
-      content::WebContents* contents = tab.contents();
-      aura::Window* contents_view = contents->GetNativeView();
-      if (contents_view->GetOcclusionState() ==
-          aura::Window::OcclusionState::HIDDEN) {
-        contents->WasHidden();
-      } else if (contents_view->GetOcclusionState() ==
-                 aura::Window::OcclusionState::OCCLUDED) {
-        contents->WasOccluded();
-      }
-    }
-  }
-
-  void DisableWindowAnimation(aura::Window* window) {
-    (*window_animation_disablers_)[window].emplace(window);
-  }
-
- private:
-  // The restored tabs from session restore, updated externally.
-  const raw_ptr<std::vector<RestoredTab>> restored_tabs_;
-
-  // Pause occlusion tracking until all browser windows are created so that
-  // their final occlusion state is used to trigger tab loading.
-  // This is ash only because the final occlusion state is calculated
-  // synchronously on ash.
-  std::optional<aura::WindowOcclusionTracker::ScopedPause>
-      pause_occlusion_tracking_;
-
-  // Disables window animations for created browser windows. Otherwise,
-  // because occlusion states are not calculated for animating windows, all
-  // restored browser windows are considered visible and triggers tab load.
-  std::optional<
-      std::map<aura::Window*, std::optional<wm::ScopedAnimationDisabler>>>
-      window_animation_disablers_;
-};
-
-void ReportRestoredWindowCreated(aura::Window* window) {
-  // Ash is not always initialized in unit tests.
-  if (!ash::Shell::HasInstance()) {
-    return;
-  }
-
-  const int32_t restore_window_id =
-      window->GetProperty(app_restore::kRestoreWindowIdKey);
-
-  // Restored window IDs are always non-zero.
-  if (restore_window_id == 0) {
-    return;
-  }
-
-  ash::LoginUnlockThroughputRecorder* throughput_recorder =
-      ash::Shell::Get()->login_unlock_throughput_recorder();
-  throughput_recorder->OnRestoredWindowCreated(restore_window_id);
-  aura::Window* root_window = window->GetRootWindow();
-  if (root_window) {
-    ui::Compositor* compositor = root_window->layer()->GetCompositor();
-    throughput_recorder->OnBeforeRestoredWindowShown(restore_window_id,
-                                                     compositor);
-  }
-}
-#endif
-
 }  // namespace
 
 // SessionRestoreImpl ---------------------------------------------------------
@@ -323,7 +214,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
                      bool synchronous,
                      bool clobber_existing_tab,
                      bool always_create_tabbed_browser,
-                     bool restore_apps,
                      bool restore_browser,
                      bool log_event,
                      const StartupTabs& startup_tabs)
@@ -333,12 +223,11 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
         clobber_existing_tab_(clobber_existing_tab),
         always_create_tabbed_browser_(always_create_tabbed_browser),
         log_event_(log_event),
-        restore_apps_(restore_apps),
         restore_browser_(restore_browser),
         startup_tabs_(startup_tabs),
         active_window_id_(SessionID::InvalidValue()),
         restore_started_(base::TimeTicks::Now()) {
-    DCHECK(restore_browser_ || restore_apps_);
+    DCHECK(restore_browser_);
 
     auto& active_restorers = GetActiveSessionRestorers();
     // Only one SessionRestoreImpl should be operating on the profile at the
@@ -366,26 +255,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       service->GetLastSession(base::BindOnce(&SessionRestoreImpl::OnGotSession,
                                              weak_factory_.GetWeakPtr(),
                                              /* for_apps */ false));
-    }
-
-    if (restore_apps_) {
-      SessionServiceBase* app_service =
-          AppSessionServiceFactory::GetForProfileForSessionRestore(profile_);
-      CHECK(app_service);
-      app_service->GetLastSession(base::BindOnce(
-          &SessionRestoreImpl::OnGotSession, weak_factory_.GetWeakPtr(),
-          /* for_apps */ true));
-
-      // Ensure the registry is ready so that when we reopen apps they work
-      // properly. If we don't wait, it's possible that apps are restored in
-      // an incoherent state.
-      web_app::WebAppProvider* provider =
-          web_app::WebAppProvider::GetForLocalAppsUnchecked(profile_);
-      DCHECK(provider);
-
-      provider->on_registry_ready().Post(
-          FROM_HERE, base::BindOnce(&SessionRestoreImpl::WebAppRegistryReady,
-                                    weak_factory_.GetWeakPtr()));
     }
 
     if (synchronous_) {
@@ -546,12 +415,9 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
         manager->SetWindowCreationInfo(
             waap::NewWindowCreationSource::kBrowserInitiated, now);
       }
-      if (startup_tabs_.empty() ||
-          (startup_tabs_.size() == 1 && whats_new::IsEnabled() &&
-           startup_tabs_[0].url == whats_new::GetWebUIStartupURL())) {
+      if (startup_tabs_.empty()) {
         // No tab browsers were created and no URLs were supplied on the command
-        // line, or only the What's New page is specified at startup and may or
-        // may not add a tab. Open the new tab page.
+        // line. Open the new tab page.
         startup_tabs_.emplace_back(chrome::ChromeUINewTabURLAsGURL());
       }
       AppendURLsToBrowser(browser, startup_tabs_);
@@ -584,10 +450,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       browser_collection_observation_.Reset();
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    ash::BootTimesRecorder::Get()->AddLoginTimeMarker("SessionRestore-End",
-                                                      false);
-#endif
     return browser;
   }
 
@@ -605,18 +467,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       std::vector<std::unique_ptr<sessions::SessionWindow>> windows,
       SessionID active_window_id,
       bool read_error) {
-#if BUILDFLAG(IS_CHROMEOS)
-    ash::BootTimesRecorder::Get()->AddLoginTimeMarker(
-        "SessionRestore-GotSession", false);
-#endif
 
-    // This function could be called twice from both SessionService and
-    // AppSessionService. If one of them returns error, then |read_error_| is
-    // true. So check whether |read_error_| has been set as true to prevent the
-    // result is overwritten.
-    if (!read_error_) {
-      read_error_ = read_error;
-    }
+    read_error_ = read_error;
 
     // Copy windows into windows_ so that we can combine both app and browser
     // windows together before doing a one-pass restore.
@@ -631,28 +483,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     SessionRestore::OnGotSession(profile(), for_apps, windows_view);
     windows.clear();
 
-    // Since we could now be possibly waiting for two |GetSession|s, we need
-    // to track if we're completely finished or not. While we're at it,
-    // store the windows for later merging and restoring.
-    if (for_apps) {
-      got_app_windows_ = true;
-    } else {
-      got_browser_windows_ = true;
-    }
-
-    // Don't let app restores set the active_window_id, or else it will
-    // always bring the app to the forefront.
-    if (!for_apps) {
-      active_window_id_ = active_window_id;
-    }
-
-    ProcessSessionWindowsIfReady();
-  }
-
-  void WebAppRegistryReady() {
-    DCHECK_EQ(web_app_registry_ready_, false);
-    DCHECK(restore_apps_);
-    web_app_registry_ready_ = true;
+    got_browser_windows_ = true;
+    active_window_id_ = active_window_id;
 
     ProcessSessionWindowsIfReady();
   }
@@ -682,23 +514,8 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     ProcessSessionWindowsAndNotify(&windows_, active_window_id_);
   }
 
-  // This helper, based on the restore_apps_ state tells us if we're ready to
-  // begin restoring windows. There's two ways we are ready to process:
-  // 1. we aren't restoring apps, and have browser_windows.
-  // 2. we are restoring apps, we have both browser and app windows and
-  //   WebAppRegistryReady() has been called.
-  bool IsReadyToProcessSessionWindows() const {
-    if (!restore_apps_) {
-      return got_browser_windows_;
-    }
-
-    if (!restore_browser_) {
-      return got_app_windows_ && web_app_registry_ready_;
-    }
-
-    return (got_app_windows_ && got_browser_windows_ &&
-            web_app_registry_ready_);
-  }
+  // Returns true once the browser session windows have been read.
+  bool IsReadyToProcessSessionWindows() const { return got_browser_windows_; }
 
   BrowserWindowInterface* ProcessSessionWindowsAndNotify(
       std::vector<std::unique_ptr<sessions::SessionWindow>>* windows,
@@ -722,27 +539,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
 
   void PruneWindows(
       std::vector<std::unique_ptr<sessions::SessionWindow>>* windows) {
-#if BUILDFLAG(IS_CHROMEOS)
-    web_app::WebAppProvider* provider =
-        web_app::WebAppProvider::GetForWebApps(profile_);
-    if (!provider) {
-      return;
-    }
-
-    auto to_remove = std::ranges::remove_if(
-        *windows,
-        [provider](
-            const std::unique_ptr<sessions::SessionWindow>& window) -> bool {
-          // Windows that are auto-started and prevented from closing are
-          // exempted from session restore.
-          webapps::AppId app_id =
-              web_app::GetAppIdFromApplicationName(window->app_name);
-          // Checking for close prevention does not require an `AppLock`
-          // and therefore `registrar_unsafe()` is safe to use.
-          return provider->registrar_unsafe().IsPreventCloseEnabled(app_id);
-        });
-    windows->erase(to_remove.begin(), to_remove.end());
-#endif  // BUIDLFLAG(IS_CHROMEOS)
   }
 
   // Creates browsers for `windows` and returns the last tabbed browser or the
@@ -766,11 +562,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       profile_->GetDefaultStoragePartition()->DeleteStaleSessionData();
       return FinishedTabCreation(false, false, restored_tabs);
     }
-
-#if BUILDFLAG(IS_CHROMEOS)
-    ash::BootTimesRecorder::Get()->AddLoginTimeMarker(
-        "SessionRestore-CreatingTabs-Start", false);
-#endif
 
     // After the for loop this contains the last TYPE_NORMAL browser, or nullptr
     // if no TYPE_NORMAL browser exists.
@@ -797,15 +588,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       }
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    std::optional<RestoredTabOcclusionPauserAndUpdater> occlusion_helper;
-
-    if (base::FeatureList::IsEnabled(
-            ash::features::kAshSessionRestoreDeferOccludedActiveTabLoad)) {
-      occlusion_helper.emplace(restored_tabs);
-    }
-#endif  //  BUILDFLAG(IS_CHROMEOS)
-
     for (const std::unique_ptr<sessions::SessionWindow>& window : *windows) {
       ++(*window_count);
       // 1. Choose between restoring tabs in an existing browser or in a newly
@@ -828,10 +610,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
         // The first set of tabs is added to the existing browser.
         browser = browser_;
       } else {
-#if BUILDFLAG(IS_CHROMEOS)
-        ash::BootTimesRecorder::Get()->AddLoginTimeMarker(
-            "SessionRestore-CreateRestoredBrowser-Start", false);
-#endif
         // Change the initial show state of the created browser to
         // WindowShowState::kNormal if there are no visible browsers.
         ui::mojom::WindowShowState show_state = window->show_state;
@@ -845,16 +623,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
             window->app_name, window->user_title, window->extra_data,
             window->window_id.id());
 
-#if BUILDFLAG(IS_CHROMEOS)
-        aura::Window* browser_window = browser->GetWindow()->GetNativeWindow();
-        if (occlusion_helper) {
-          occlusion_helper->DisableWindowAnimation(browser_window);
-        }
-
-        ash::BootTimesRecorder::Get()->AddLoginTimeMarker(
-            "SessionRestore-CreateRestoredBrowser-End", false);
-        ReportRestoredWindowCreated(browser_window);
-#endif
       }
 
       // 2. Track TYPE_NORMAL browsers.
@@ -953,10 +721,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       browser_to_activate = OpenStartupUrls(last_normal_browser, startup_tabs_);
     }
 
-#if BUILDFLAG(IS_CHROMEOS)
-    ash::BootTimesRecorder::Get()->AddLoginTimeMarker(
-        "SessionRestore-CreatingTabs-End", false);
-#endif
     if (browser_to_activate) {
       browser_to_activate->GetWindow()->Activate();
     }
@@ -1363,12 +1127,6 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
     bool is_first_tab = true;
     for (const auto& startup_tab : startup_tabs) {
       const GURL& url = startup_tab.url;
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-      if (url == whats_new::GetWebUIStartupURL()) {
-        whats_new::StartWhatsNewFetch(browser);
-        continue;
-      }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
       int add_types = AddTabTypes::ADD_FORCE_INDEX;
       if (is_first_tab) {
         add_types |= AddTabTypes::ADD_ACTIVE;
@@ -1472,21 +1230,10 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
   // If true, LogSessionServiceRestoreEvent() is called after restore.
   const bool log_event_;
 
-  // If true, restores apps.
-  const bool restore_apps_;
-
   // If true, restores the normal browser.
   bool restore_browser_ = true;
 
-  // App restores depend on web_app::WebAppProvider on_registry_ready(). This
-  // bool will track that and hold up restores until that's ready too if apps
-  // are being restored.
-  bool web_app_registry_ready_ = false;
-
-  // During app restores, we make two GetLastSession calls to
-  // [App]SessionService, we need to wait till they both return before
-  // processing the windows together in one pass.
-  bool got_app_windows_ = false;
+  // True once the browser session windows have been read.
   bool got_browser_windows_ = false;
 
   // Set of URLs to open in addition to those restored from the session.
@@ -1539,10 +1286,6 @@ BrowserWindowInterface* SessionRestore::RestoreSession(
     DCHECK(!entry || !entry->IsSigninRequired());
   }
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-  ash::BootTimesRecorder::Get()->AddLoginTimeMarker("SessionRestore-Start",
-                                                    false);
-#endif
   DCHECK(profile);
   DCHECK(SessionServiceFactory::GetForProfile(profile));
   profile->set_restored_last_session(true);
@@ -1555,7 +1298,7 @@ BrowserWindowInterface* SessionRestore::RestoreSession(
       profile, browser, (behavior & SYNCHRONOUS) != 0,
       (behavior & CLOBBER_CURRENT_TAB) != 0,
       (behavior & ALWAYS_CREATE_TABBED_BROWSER) != 0,
-      (behavior & RESTORE_APPS) != 0, (behavior & RESTORE_BROWSER) != 0,
+      (behavior & RESTORE_BROWSER) != 0,
       /* log_event */ true, startup_tabs);
   return restorer->Restore();
 }
@@ -1564,29 +1307,11 @@ BrowserWindowInterface* SessionRestore::RestoreSession(
 void SessionRestore::RestoreSessionAfterCrash(BrowserWindowInterface* browser) {
   auto* profile = browser->GetProfile();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Desks restore a window to the right desk, so we should not reuse any
-  // browser window. Otherwise, the conflict of the parent desk arises because
-  // tabs created in this |browser| should remain in the current active desk,
-  // but the first restored window should be restored to its saved parent desk
-  // before a crash. This also avoids users' confusion of the current window
-  // disappearing from the current desk after pressing a restore button.
-  browser = nullptr;
-#endif
-
   SessionRestore::BehaviorBitmask behavior =
       SessionRestore::RESTORE_BROWSER |
       (browser && HasSingleNewTabPage(browser)
            ? SessionRestore::CLOBBER_CURRENT_TAB
            : 0);
-
-#if !BUILDFLAG(IS_CHROMEOS)
-  // Apps should always be restored on crash restore except on Chrome OS. In
-  // Chrome OS, apps are restored by full restore only. This function is called
-  // when the chrome browser is launched after crash, so only browser restored,
-  // apps are not restored in Chrome OS.
-  behavior |= SessionRestore::RESTORE_APPS;
-#endif
   SessionRestore::RestoreSession(profile, browser, behavior, StartupTabs());
 }
 
@@ -1613,7 +1338,6 @@ void SessionRestore::RestoreForeignSessionWindows(
     base::OnceCallback<void(std::vector<BrowserWindowInterface*>)> callback) {
   StartupTabs startup_tabs;
   SessionRestoreImpl restorer(profile, nullptr, true, false, true,
-                              /* restore_apps */ false,
                               /* restore_browser */ true,
                               /* log_event */ false, startup_tabs);
   std::vector<BrowserWindowInterface*> windows =
@@ -1633,7 +1357,6 @@ WebContents* SessionRestore::RestoreForeignSessionTab(
   Profile* profile = browser->GetProfile();
   StartupTabs startup_tabs;
   SessionRestoreImpl restorer(profile, browser, true, false, false,
-                              /* restore_apps */ false,
                               /* restore_browser */ true,
                               /* log_event */ false, startup_tabs);
   return restorer.RestoreForeignTab(tab, disposition);

@@ -11,21 +11,17 @@
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "ui/gfx/geometry/size.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include <drm_fourcc.h>
 #include <unistd.h>
 
 #include "base/posix/eintr_wrapper.h"
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-#include <lib/zx/vmo.h>
-#include "base/fuchsia/fuchsia_logging.h"
-#endif
 
 namespace gfx {
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 static_assert(NativePixmapHandle::kNoModifier == DRM_FORMAT_MOD_INVALID,
               "gfx::NativePixmapHandle::kNoModifier should be an alias for"
               "DRM_FORMAT_MOD_INVALID");
@@ -36,23 +32,17 @@ NativePixmapPlane::NativePixmapPlane() : stride(0), offset(0), size(0) {}
 NativePixmapPlane::NativePixmapPlane(uint32_t stride,
                                      uint64_t offset,
                                      uint64_t size
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
                                      ,
                                      base::ScopedFD fd
-#elif BUILDFLAG(IS_FUCHSIA)
-                                     ,
-                                     zx::vmo vmo
 #endif
                                      )
     : stride(stride),
       offset(offset),
       size(size)
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
       ,
       fd(std::move(fd))
-#elif BUILDFLAG(IS_FUCHSIA)
-      ,
-      vmo(std::move(vmo))
 #endif
 {
 }
@@ -75,7 +65,7 @@ NativePixmapHandle& NativePixmapHandle::operator=(NativePixmapHandle&& other) =
 NativePixmapHandle CloneHandleForIPC(const NativePixmapHandle& handle) {
   NativePixmapHandle clone;
   for (auto& plane : handle.planes) {
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     DCHECK(plane.fd.is_valid());
     // Combining the HANDLE_EINTR and ScopedFD's constructor causes the compiler
     // to emit some very strange assembly that tends to cause FD ownership
@@ -92,45 +82,17 @@ NativePixmapHandle CloneHandleForIPC(const NativePixmapHandle& handle) {
     cloned_plane.size = plane.size;
     cloned_plane.fd = std::move(fd_dup);
     clone.planes.push_back(std::move(cloned_plane));
-#elif BUILDFLAG(IS_FUCHSIA)
-    zx::vmo vmo_dup;
-    // VMO may be set to NULL for pixmaps that cannot be mapped.
-    if (plane.vmo) {
-      zx_status_t status = plane.vmo.duplicate(ZX_RIGHT_SAME_RIGHTS, &vmo_dup);
-      if (status != ZX_OK) {
-        ZX_DLOG(ERROR, status) << "zx_handle_duplicate";
-        return NativePixmapHandle();
-      }
-    }
-    NativePixmapPlane cloned_plane;
-    cloned_plane.stride = plane.stride;
-    cloned_plane.offset = plane.offset;
-    cloned_plane.size = plane.size;
-    cloned_plane.vmo = std::move(vmo_dup);
-    clone.planes.push_back(std::move(cloned_plane));
 #else
 #error Unsupported OS
 #endif
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   clone.modifier = handle.modifier;
   clone.supports_zero_copy_webgpu_import =
       handle.supports_zero_copy_webgpu_import;
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-  if (handle.buffer_collection_handle) {
-    zx_status_t status = handle.buffer_collection_handle.duplicate(
-        ZX_RIGHT_SAME_RIGHTS, &clone.buffer_collection_handle);
-    if (status != ZX_OK) {
-      ZX_DLOG(ERROR, status) << "zx_handle_duplicate";
-      return NativePixmapHandle();
-    }
-  }
-  clone.buffer_index = handle.buffer_index;
-  clone.ram_coherency = handle.ram_coherency;
-#endif
 
   return clone;
 }

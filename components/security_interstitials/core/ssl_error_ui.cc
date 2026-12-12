@@ -20,8 +20,8 @@
 namespace security_interstitials {
 namespace {
 
-// Path to the relevant help center page. Used if |support_url_| is invalid.
-const char kHelpPath[] = "answer/6098869";
+// Bundled connection help page. Used if |support_url_| is invalid.
+const char kConnectionHelpUrl[] = "chrome://connection-help";
 
 bool IsMasked(int options, SSLErrorOptionsMask mask) {
   return ((options & mask) != 0);
@@ -128,17 +128,6 @@ void SSLErrorUI::PopulateOverridableStrings(base::DictValue& load_time_data) {
       "primaryButtonText",
       l10n_util::GetStringUTF16(IDS_SSL_OVERRIDABLE_SAFETY_BUTTON));
 
-// On iOS, offer to close the page instead of navigating to NTP when unable to
-// go back. See crbug.com/1058476 for discussion.
-#if BUILDFLAG(IS_IOS)
-  if (!controller()->CanGoBack()) {
-    load_time_data.Set(
-        "primaryButtonText",
-        l10n_util::GetStringUTF16(IDS_SSL_OVERRIDABLE_CLOSE_PAGE_BUTTON));
-    load_time_data.Set("primary_button_close_page", true);
-  }
-#endif
-
   load_time_data.Set(
       "finalParagraph",
       l10n_util::GetStringFUTF16(IDS_SSL_OVERRIDABLE_PROCEED_PARAGRAPH, url));
@@ -220,18 +209,16 @@ void SSLErrorUI::HandleCommand(SecurityInterstitialCommand command) {
       controller_->metrics_helper()->RecordUserInteraction(
           security_interstitials::MetricsHelper::SHOW_LEARN_MORE);
 
-      // Add cert error code as a ref to support URL, this is used to expand the
-      // right section if the user is redirected to chrome://connection-help.
+      // Add cert error code as a ref, this is used to expand the right section
+      // of chrome://connection-help.
       GURL::Replacements replacements;
       // This has to be stored in a separate variable, otherwise asan throws a
       // use-after-scope error
       std::string cert_error_string = base::NumberToString(cert_error_);
       replacements.SetRefStr(cert_error_string);
-      // If |support_url_| is invalid, use the default help center url.
+      // If |support_url_| is invalid, use chrome://connection-help.
       controller_->OpenUrlInNewForegroundTab(
-          (support_url_.is_valid()
-               ? support_url_
-               : controller_->GetBaseHelpCenterUrl().Resolve(kHelpPath))
+          (support_url_.is_valid() ? support_url_ : GURL(kConnectionHelpUrl))
               .ReplaceComponents(replacements));
       break;
     }
@@ -241,32 +228,13 @@ void SSLErrorUI::HandleCommand(SecurityInterstitialCommand command) {
       controller_->Reload();
       break;
     }
-    case CMD_OPEN_REPORTING_PRIVACY:
-    case CMD_OPEN_REPORTING_PRIVACY_IN_NEW_TAB: {
-      controller_->OpenExtendedReportingPrivacyPolicy(true);
-      break;
-    }
-    case CMD_OPEN_WHITEPAPER:
-    case CMD_OPEN_WHITEPAPER_IN_NEW_TAB: {
-      controller_->OpenExtendedReportingWhitepaper(true);
-      break;
-    }
-    case CMD_OPEN_ENHANCED_PROTECTION_SETTINGS: {
-      controller_->metrics_helper()->RecordUserInteraction(
-          security_interstitials::MetricsHelper::OPEN_ENHANCED_PROTECTION);
-      controller_->OpenEnhancedProtectionSettings();
-      break;
-    }
     case CMD_SHOW_CERTIFICATE_VIEWER: {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
       controller_->metrics_helper()->RecordUserInteraction(
           security_interstitials::MetricsHelper::VIEW_CERTIFICATE);
       controller_->ShowCertificateViewer();
       break;
-#else
-      NOTREACHED();
-#endif
     }
+    case CMD_OPEN_ENHANCED_PROTECTION_SETTINGS:
     case CMD_OPEN_DATE_SETTINGS:
     case CMD_OPEN_DIAGNOSTIC:
     case CMD_OPEN_LOGIN:
@@ -275,6 +243,10 @@ void SSLErrorUI::HandleCommand(SecurityInterstitialCommand command) {
     case CMD_REQUEST_SITE_ACCESS_PERMISSION:
     case CMD_OPEN_ANDROID_ADVANCED_PROTECTION_SETTINGS:
     case CMD_REPORT_PHISHING_ERROR_IN_NEW_TAB:
+    case CMD_OPEN_REPORTING_PRIVACY:
+    case CMD_OPEN_REPORTING_PRIVACY_IN_NEW_TAB:
+    case CMD_OPEN_WHITEPAPER:
+    case CMD_OPEN_WHITEPAPER_IN_NEW_TAB:
     case CMD_OPEN_DIAGNOSTIC_IN_NEW_TAB: {
       // Not supported by the SSL error page.
       DUMP_WILL_BE_NOTREACHED() << "Unsupported command: " << command;

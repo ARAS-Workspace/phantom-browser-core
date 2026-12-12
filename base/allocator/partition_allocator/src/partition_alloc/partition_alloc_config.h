@@ -35,28 +35,14 @@ static_assert(sizeof(void*) == 8, "");
 static_assert(sizeof(void*) != 8, "");
 #endif  // PA_CONFIG(HAS_64_BITS_POINTERS)
 
-#if PA_BUILDFLAG(HAS_64_BIT_POINTERS) && PA_BUILDFLAG(IS_IOS)
-// Allow PA to select an alternate pool size at run-time before initialization,
-// rather than using a single constexpr value.
-//
-// This is needed on iOS because iOS test processes can't handle large pools
-// (see crbug.com/1250788).
-//
-// This setting is specific to 64-bit, as 32-bit has a different implementation.
-#define PA_CONFIG_DYNAMICALLY_SELECT_POOL_SIZE() 1
-#else
 #define PA_CONFIG_DYNAMICALLY_SELECT_POOL_SIZE() 0
-#endif  // PA_BUILDFLAG(HAS_64_BIT_POINTERS) && PA_BUILDFLAG(IS_IOS)
 
 // POSIX is not only UNIX, e.g. macOS and other OSes. We do use Linux-specific
 // features such as futex(2).
-#define PA_CONFIG_HAS_LINUX_KERNEL()                      \
-  (PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS) || \
-   PA_BUILDFLAG(IS_ANDROID))
+#define PA_CONFIG_HAS_LINUX_KERNEL() (PA_BUILDFLAG(IS_LINUX))
 
 // Need TLS support.
-#define PA_CONFIG_THREAD_CACHE_SUPPORTED() \
-  (PA_BUILDFLAG(IS_POSIX) || PA_BUILDFLAG(IS_WIN) || PA_BUILDFLAG(IS_FUCHSIA))
+#define PA_CONFIG_THREAD_CACHE_SUPPORTED() (PA_BUILDFLAG(IS_POSIX))
 
 // Too expensive for official builds, as it adds cache misses to all
 // allocations. On the other hand, we want wide metrics coverage to get
@@ -105,24 +91,17 @@ static_assert(sizeof(void*) == 8);
 // However the total count is collected on all platforms.
 #define PA_CONFIG_COUNT_SYSCALL_TIME() 0
 
-// On Windows, |thread_local| variables cannot be marked "dllexport", see
-// compiler error C2492 at
-// https://docs.microsoft.com/en-us/cpp/error-messages/compiler-errors-1/compiler-error-c2492?view=msvc-160.
-// Don't use it there.
-//
 // On macOS and iOS:
 // - With PartitionAlloc-Everywhere, thread_local allocates, reentering the
 //   allocator.
 // - Component builds triggered a clang bug: crbug.com/1243375
 //
-// On GNU/Linux and ChromeOS:
+// On GNU/Linux:
 // - `thread_local` allocates, reentering the allocator.
 //
 // Regardless, the "normal" TLS access is fast on x86_64 (see partition_tls.h),
 // so don't bother with thread_local anywhere.
-#if !(PA_BUILDFLAG(IS_WIN) && PA_BUILDFLAG(IS_COMPONENT_BUILD)) && \
-    !PA_BUILDFLAG(IS_APPLE) && !PA_BUILDFLAG(IS_LINUX) &&          \
-    !PA_BUILDFLAG(IS_CHROMEOS)
+#if !PA_BUILDFLAG(IS_APPLE) && !PA_BUILDFLAG(IS_LINUX)
 #define PA_CONFIG_THREAD_LOCAL_TLS() 1
 #else
 #define PA_CONFIG_THREAD_LOCAL_TLS() 0
@@ -134,39 +113,27 @@ static_assert(sizeof(void*) == 8);
 // Limitations:
 // - PA_BUILDFLAG(DCHECKS_ARE_ON) due to runtime cost
 // - thread_local TLS to simplify the implementation
-// - Not on Android due to bot failures
-#if PA_BUILDFLAG(DCHECKS_ARE_ON) &&                \
-    PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && \
-    PA_CONFIG(THREAD_LOCAL_TLS) && !PA_BUILDFLAG(IS_ANDROID)
+#if PA_BUILDFLAG(DCHECKS_ARE_ON) && \
+    PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC) && PA_CONFIG(THREAD_LOCAL_TLS)
 #define PA_CONFIG_HAS_ALLOCATION_GUARD() 1
 #else
 #define PA_CONFIG_HAS_ALLOCATION_GUARD() 0
 #endif
 
-// On Android, we have to go through emutls, since this is always a shared
-// library, so don't bother.
-#if PA_CONFIG(THREAD_LOCAL_TLS) && !PA_BUILDFLAG(IS_ANDROID)
+#if PA_CONFIG(THREAD_LOCAL_TLS)
 #define PA_CONFIG_THREAD_CACHE_FAST_TLS() 1
 #else
 #define PA_CONFIG_THREAD_CACHE_FAST_TLS() 0
 #endif
 
-// Lazy commit should only be enabled on Windows, because commit charge is
-// only meaningful and limited on Windows. It affects performance on other
-// platforms and is simply not needed there due to OS supporting overcommit.
-#if PA_BUILDFLAG(IS_WIN)
-constexpr bool kUseLazyCommit = true;
-#else
 constexpr bool kUseLazyCommit = false;
-#endif
 
 // See the comment in PartitionBucket::SlotSpanCommittedSize(). This should not
 // be enabled on Windows (because it increases committed memory, which is a
 // limited system-wide resource on this platform). It has been evaluated on
 // macOS, where it yielded no beenefit (nor any real downside).
 constexpr bool kUseFewerMemoryRegions =
-#if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_ANDROID) || \
-    PA_BUILDFLAG(IS_CHROMEOS)
+#if PA_BUILDFLAG(IS_LINUX)
     true;
 #else
     false;
@@ -174,9 +141,8 @@ constexpr bool kUseFewerMemoryRegions =
 
 // On these platforms, lock all the partitions before fork(), and unlock after.
 // This may be required on more platforms in the future.
-#define PA_CONFIG_HAS_ATFORK_HANDLER()                 \
-  (PA_BUILDFLAG(IS_APPLE) || PA_BUILDFLAG(IS_LINUX) || \
-   PA_BUILDFLAG(IS_CHROMEOS))
+#define PA_CONFIG_HAS_ATFORK_HANDLER() \
+  (PA_BUILDFLAG(IS_APPLE) || PA_BUILDFLAG(IS_LINUX))
 
 #if PA_BUILDFLAG(MOVE_METADATA_OUT_OF_GIGACAGE_FOR_64_BITS_POINTERS) && \
     PA_BUILDFLAG(HAS_64_BIT_POINTERS)

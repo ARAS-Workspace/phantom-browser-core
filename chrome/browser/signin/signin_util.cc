@@ -18,7 +18,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/supports_user_data.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/profile_management/profile_management_features.h"
 #include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profiles_state.h"
@@ -28,15 +27,12 @@
 #include "chrome/browser/ui/webui/signin/signin_utils_desktop.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
-#include "components/google/core/common/google_util.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/core/browser/account_reconcilor.h"
 #include "components/signin/public/base/signin_pref_names.h"
-#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_managed_status_finder.h"
 #include "components/signin/public/identity_manager/accounts_mutator.h"
-#include "components/signin/public/identity_manager/tribool.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
@@ -48,12 +44,12 @@
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "components/strings/grit/components_strings.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/models/dialog_model.h"
-#endif  // BUILDFLAG(IS_LINUX) ||  BUILDFLAG(IS_MAC) ||  BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 namespace signin_util {
 
@@ -83,7 +79,6 @@ ScopedForceSigninSetterForTesting::~ScopedForceSigninSetterForTesting() {
   ResetForceSigninForTesting();  // IN-TEST
 }
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 CookiesMover::CookiesMover(base::WeakPtr<Profile> source_profile,
                            base::WeakPtr<Profile> destination_profile,
                            base::OnceCallback<void()> callback)
@@ -98,12 +93,7 @@ CookiesMover::CookiesMover(base::WeakPtr<Profile> source_profile,
 CookiesMover::~CookiesMover() = default;
 
 void CookiesMover::StartMovingCookies() {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
-  bool allow_cookies_to_be_moved = base::FeatureList::IsEnabled(
-      profile_management::features::kThirdPartyProfileManagement);
-#else
   bool allow_cookies_to_be_moved = false;
-#endif
   if (!allow_cookies_to_be_moved || url_.is_empty() || !url_.is_valid()) {
     std::move(callback_).Run();
     return;
@@ -150,18 +140,9 @@ void CookiesMover::OnCookiesReceived(
 void CookiesMover::OnCookiesMoved() {
   std::move(callback_).Run();
 }
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 bool IsForceSigninEnabled() {
-  if (g_is_force_signin_enabled_cache == NOT_CACHED) {
-    PrefService* prefs = g_browser_process->local_state();
-    if (prefs) {
-      SetForceSigninPolicy(prefs->GetBoolean(prefs::kForceBrowserSignin));
-    } else {
-      return false;
-    }
-  }
-  return (g_is_force_signin_enabled_cache == ENABLE);
+  return g_is_force_signin_enabled_cache == ENABLE;
 }
 
 void SetForceSigninForTesting(bool enable) {
@@ -173,15 +154,9 @@ void ResetForceSigninForTesting() {
 }
 
 bool IsProfileDeletionAllowed(Profile* profile) {
-#if BUILDFLAG(IS_ANDROID)
-  return false;
-#else
   return true;
-#endif
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-#if !BUILDFLAG(IS_CHROMEOS)
 // Returns true if managed accounts signin are required to create a new profile
 // by policies set in `profile`.
 bool IsProfileSeparationEnforcedByProfile(
@@ -268,7 +243,6 @@ bool IsAccountExemptedFromEnterpriseProfileSeparation(
       prefs::kProfileSeparationDomainExceptionList);
   return allowed_domains.contains(domain);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 void RecordEnterpriseProfileCreationUserChoice(bool enforced_by_policy,
                                                bool created) {
@@ -278,8 +252,6 @@ void RecordEnterpriseProfileCreationUserChoice(bool enforced_by_policy,
           : "Signin.Enterprise.WorkProfile.ProfileCreatedwithPolicyUnset",
       created);
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 PrimaryAccountError SetPrimaryAccountWithInvalidToken(
     Profile* profile,
@@ -400,7 +372,7 @@ bool IsSyncingUserSelectableTypesAllowedByPolicy(
   return true;
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 bool HasExplicitlyDisabledHistorySync(
     const syncer::SyncService* sync_service,
     const signin::IdentityManager* identity_manager) {
@@ -433,37 +405,6 @@ bool HasExplicitlyDisabledHistorySync(
   return false;
 }
 
-ShouldShowHistorySyncOptinResult ShouldShowHistorySyncOptinScreen(
-    Profile& profile) {
-  if (GetSignedInState(IdentityManagerFactory::GetForProfile(&profile)) !=
-      signin_util::SignedInState::kSignedIn) {
-    return ShouldShowHistorySyncOptinResult::kSkipUserNotSignedIn;
-  }
-
-  syncer::UserSelectableTypeSet required_types(
-      {syncer::UserSelectableType::kHistory,
-       syncer::UserSelectableType::kTabs});
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(&profile);
-  if (!IsSyncingUserSelectableTypesAllowedByPolicy(sync_service,
-                                                   required_types)) {
-    return ShouldShowHistorySyncOptinResult::kSkipSyncForbidden;
-  }
-
-  // Sync service must exist, otherwise the method would have exited already.
-  CHECK(sync_service);
-  // Note: Post migration these preferences will be set by a single
-  // settings toggle and are expected to have the same value.
-  bool all_types_enabled =
-      sync_service->GetUserSettings()->GetSelectedTypes().HasAll(
-          required_types);
-  if (all_types_enabled) {
-    return ShouldShowHistorySyncOptinResult::kSkipUserAlreadyOptedIn;
-  }
-
-  return ShouldShowHistorySyncOptinResult::kShow;
-}
-
 void EnableHistorySync(syncer::SyncService* sync_service) {
   CHECK(sync_service);
 
@@ -473,158 +414,6 @@ void EnableHistorySync(syncer::SyncService* sync_service) {
       syncer::UserSelectableType::kTabs, /*is_type_on=*/true);
   sync_service->GetUserSettings()->SetSelectedType(
       syncer::UserSelectableType::kSavedTabGroups, /*is_type_on=*/true);
-}
-
-bool IsValidAccessPointForHistoryOptinScreen(
-    signin_metrics::AccessPoint access_point) {
-  switch (access_point) {
-    case signin_metrics::AccessPoint::kExtensionInstallBubble:
-    case signin_metrics::AccessPoint::kBookmarkBubble:
-    case signin_metrics::AccessPoint::kRecentTabs:
-    case signin_metrics::AccessPoint::kCollaborationJoinTabGroup:
-    case signin_metrics::AccessPoint::kCollaborationShareTabGroup:
-    case signin_metrics::AccessPoint::kPasswordBubble:
-    case signin_metrics::AccessPoint::kAddressBubble:
-    case signin_metrics::AccessPoint::kSearchAIModeBubble:
-    case signin_metrics::AccessPoint::kIosAppBar:
-    case signin_metrics::AccessPoint::kIosGeminiButtonToolbar:
-    case signin_metrics::AccessPoint::kIndigo:
-    case signin_metrics::AccessPoint::kLevelUp:
-    case signin_metrics::AccessPoint::kSignoutUndoSnackbar:
-    case signin_metrics::AccessPoint::kComposeboxDriveContextMenuOptionBubble:
-      return false;
-    case signin_metrics::AccessPoint::kStartPage:
-    case signin_metrics::AccessPoint::kMenu:
-    case signin_metrics::AccessPoint::kSettings:
-    case signin_metrics::AccessPoint::kSettingsYourSavedInfo:
-    case signin_metrics::AccessPoint::kSettingsAutofillAndPasswords:
-    case signin_metrics::AccessPoint::kExtensions:
-    case signin_metrics::AccessPoint::kBookmarkManager:
-    case signin_metrics::AccessPoint::kAvatarBubbleSignIn:
-    case signin_metrics::AccessPoint::kUserManager:
-    case signin_metrics::AccessPoint::kFullscreenSigninPromo:
-    case signin_metrics::AccessPoint::kAutofillDropdown:
-    case signin_metrics::AccessPoint::kResigninInfobar:
-    case signin_metrics::AccessPoint::kMachineLogon:
-    case signin_metrics::AccessPoint::kForcedSignin:
-    case signin_metrics::AccessPoint::kWebSignin:
-    case signin_metrics::AccessPoint::kSafetyCheck:
-    case signin_metrics::AccessPoint::kSigninInterceptFirstRunExperience:
-    case signin_metrics::AccessPoint::kSendTabToSelfPromo:
-    case signin_metrics::AccessPoint::kNtpFeedTopPromo:
-    case signin_metrics::AccessPoint::kSettingsSyncOffRow:
-    case signin_metrics::AccessPoint::kPostDeviceRestoreSigninPromo:
-    case signin_metrics::AccessPoint::kPostDeviceRestoreBackgroundSignin:
-    case signin_metrics::AccessPoint::kNtpSignedOutIcon:
-    case signin_metrics::AccessPoint::kNtpFeedCardMenuPromo:
-    case signin_metrics::AccessPoint::kNtpFeedBottomPromo:
-    case signin_metrics::AccessPoint::kDesktopSigninManager:
-    case signin_metrics::AccessPoint::kForYouFre:
-    case signin_metrics::AccessPoint::kCreatorFeedFollow:
-    case signin_metrics::AccessPoint::kReadingList:
-    case signin_metrics::AccessPoint::kReauthInfoBar:
-    case signin_metrics::AccessPoint::kAccountConsistencyService:
-    case signin_metrics::AccessPoint::kSetUpList:
-    case signin_metrics::AccessPoint::kSaveToPhotosIos:
-    case signin_metrics::AccessPoint::kChromeSigninInterceptBubble:
-    case signin_metrics::AccessPoint::kRestorePrimaryAccountOnProfileLoad:
-    case signin_metrics::AccessPoint::kSaveToDriveIos:
-    case signin_metrics::AccessPoint::kTipsNotification:
-    case signin_metrics::AccessPoint::kNotificationsOptInScreenContentToggle:
-    case signin_metrics::AccessPoint::kSigninChoiceRemembered:
-    case signin_metrics::AccessPoint::kProfileMenuSignoutConfirmationPrompt:
-    case signin_metrics::AccessPoint::kSettingsSignoutConfirmationPrompt:
-    case signin_metrics::AccessPoint::kOidcRedirectionInterception:
-    case signin_metrics::AccessPoint::kWebauthnModalDialog:
-    case signin_metrics::AccessPoint::kAvatarBubbleSignInWithSyncPromo:
-    case signin_metrics::AccessPoint::kAccountMenuSwitchAccount:
-    case signin_metrics::AccessPoint::kProductSpecifications:
-    case signin_metrics::AccessPoint::kAccountMenuSwitchAccountFailed:
-    case signin_metrics::AccessPoint::kCctAccountMismatchNotification:
-    case signin_metrics::AccessPoint::kDriveFilePickerIos:
-    case signin_metrics::AccessPoint::kGlicLaunchButton:
-    case signin_metrics::AccessPoint::kHistoryPage:
-    case signin_metrics::AccessPoint::kHistorySyncOptinExpansionPillOnStartup:
-    case signin_metrics::AccessPoint::kWidget:
-    case signin_metrics::AccessPoint::kCollaborationLeaveOrDeleteTabGroup:
-    case signin_metrics::AccessPoint::kHistorySyncEducationalTip:
-    case signin_metrics::AccessPoint::kManagedProfileAutoSigninIos:
-    case signin_metrics::AccessPoint::kNonModalSigninPasswordPromo:
-    case signin_metrics::AccessPoint::kNonModalSigninBookmarkPromo:
-    case signin_metrics::AccessPoint::kUserManagerWithPrefilledEmail:
-    case signin_metrics::AccessPoint::kEnterpriseManagementDisclaimerAtStartup:
-    case signin_metrics::AccessPoint::
-        kEnterpriseManagementDisclaimerAfterBrowserFocus:
-    case signin_metrics::AccessPoint::
-        kEnterpriseManagementDisclaimerAfterSignin:
-    case signin_metrics::AccessPoint::kNtpFeaturePromo:
-    case signin_metrics::AccessPoint::kEnterpriseDialogAfterSigninInterception:
-    case signin_metrics::AccessPoint::kCredentialExchangeImport:
-    case signin_metrics::AccessPoint::kSetSyncConsentFromSyncInternals:
-    case signin_metrics::AccessPoint::kIosChromeWebView:
-    case signin_metrics::AccessPoint::kAshChromeSessionManager:
-    case signin_metrics::AccessPoint::kAshUserSessionManager:
-    case signin_metrics::AccessPoint::kAvatarPillExpandPromo:
-    case signin_metrics::AccessPoint::kIosPageActionMenu:
-    case signin_metrics::AccessPoint::kDeepLinkDefault:
-    case signin_metrics::AccessPoint::kAgeMismatchSignout:
-    case signin_metrics::AccessPoint::kOverflowMenu:
-      return true;
-  }
-}
-
-bool ShouldShowAvatarSyncPromo(Profile* profile) {
-  CHECK(switches::IsAvatarSyncPromoFeatureEnabled());
-
-  // Do not show the promo for users that are not signed in. (E.g. Signed out,
-  // Signin Pending or already syncing).
-  if (GetSignedInState(IdentityManagerFactory::GetForProfile(profile)) !=
-      signin_util::SignedInState::kSignedIn) {
-    return false;
-  }
-
-  // SyncService should be usable.
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(profile);
-  if (!sync_service) {
-    return false;
-  }
-  if (sync_service->HasDisableReason(
-          syncer::SyncService::DISABLE_REASON_ENTERPRISE_POLICY)) {
-    return false;
-  }
-
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile);
-  CHECK(identity_manager->AreRefreshTokensLoaded());
-  AccountInfo account_info = identity_manager->FindExtendedAccountInfo(
-      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin));
-  // Do not show the promo for non signed in accounts, or managed accounts.
-  if (account_info.IsEmpty() ||
-      account_info.IsManaged() != signin::Tribool::kFalse) {
-    return false;
-  }
-
-  // Do not show the promo if there was a previously syncing account that does
-  // not match the currently signed in one.
-  PrefService* pref_service = profile->GetPrefs();
-  GaiaId previously_syncing_gaia_id =
-      GaiaId(pref_service->GetString(prefs::kGoogleServicesLastSyncingGaiaId));
-  if (IsCrossAccountError(profile, account_info.gaia)) {
-    return false;
-  }
-
-  // Do not show the promo for users that have been signed for a short period of
-  // time.
-  const base::Time last_changed = base::Time::FromSecondsSinceUnixEpoch(
-      pref_service->GetDouble(prefs::kGaiaCookieChangedTime));
-  if (last_changed.is_null() ||
-      (base::Time::Now() - last_changed <
-       switches::GetAvatarSyncPromoFeatureMinimumCookeAgeParam())) {
-    return false;
-  }
-
-  return true;
 }
 
 void ShowErrorDialogWithMessage(BrowserWindowInterface* browser,
@@ -646,7 +435,7 @@ void ShowErrorDialogWithMessage(BrowserWindowInterface* browser,
   chrome::ShowBrowserModal(browser, std::move(dialog_model));
 }
 
-#endif  // BUILDFLAG(IS_LINUX) ||  BUILDFLAG(IS_MAC) ||  BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 std::vector<net::SchemefulSite> GetDeviceBoundSessionRestrictedSites() {
   return {net::SchemefulSite(GURL("https://google.com")),

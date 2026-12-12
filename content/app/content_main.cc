@@ -48,23 +48,14 @@
 #include "ui/base/ui_base_paths.h"
 #include "ui/base/ui_base_switches.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include "base/win/process_startup_helper.h"
-#include "base/win/win_util.h"
-#include "base/win/windows_version.h"
-#include "ui/gfx/switches.h"
-#endif
-
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
 #include <locale.h>
 #include <signal.h>
 
 #include "content/common/shared_file_util.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 #include "base/files/scoped_file.h"
 #endif
 
@@ -83,7 +74,7 @@ namespace content {
 
 namespace {
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
 
 // Setup signal-handling state: resanitize most signals, ignore SIGPIPE.
 void SetupSignalHandlers() {
@@ -111,7 +102,7 @@ void SetupSignalHandlers() {
     CHECK_EQ(0, sigaction(signal_to_reset, &sigact, nullptr));
 }
 
-#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_POSIX)
 
 bool IsSubprocess() {
   auto type = base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
@@ -122,28 +113,7 @@ bool IsSubprocess() {
 }
 
 void CommonSubprocessInit() {
-#if BUILDFLAG(IS_WIN)
-  // Lower non-browser processes to 0x27F so `csrss` notifies/terminates the
-  // browser process (0x280) first during OS shutdown. The browser's teardown
-  // or job handle cleanup then takes care of child processes before it can
-  // observe them dying unexpectedly.
-  ::SetProcessShutdownParameters(0x280 - 1, SHUTDOWN_NORETRY);
 
-  // HACK: Let Windows know that we have started.  This is needed to suppress
-  // the IDC_APPSTARTING cursor from being displayed for a prolonged period
-  // while a subprocess is starting.
-  if (base::win::IsUser32AndGdi32Available()) {
-    PostThreadMessage(GetCurrentThreadId(), WM_NULL, 0, 0);
-    MSG msg;
-    PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE);
-  }
-#endif
-
-#if !defined(OFFICIAL_BUILD) && BUILDFLAG(IS_WIN)
-  base::RouteStdioToConsole(false);
-  LoadLibraryA("dbghelp.dll");
-  LoadLibraryA("msdia140.dll");
-#endif
 }
 
 // Apply metadata to samples collected by the StackSamplingProfiler when tracing
@@ -199,9 +169,7 @@ NO_STACK_PROTECTOR int RunContentProcess(
   // may re-run Main() without restarting the browser process. This flag
   // prevents initializing things more than once.
   static bool is_initialized = false;
-#if !BUILDFLAG(IS_ANDROID)
   DCHECK(!is_initialized);
-#endif
   if (is_initialized) {
     content_main_runner->ReInitializeParams(std::move(params));
   } else {
@@ -212,7 +180,7 @@ NO_STACK_PROTECTOR int RunContentProcess(
     base::EnableTerminationOnOutOfMemory();
     logging::RegisterAbslAbortHook();
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     // The various desktop environments set this environment variable that
     // allows the dbus client library to connect directly to the bus. When this
     // variable is not set (test environments like xvfb-run), the dbus client
@@ -226,20 +194,12 @@ NO_STACK_PROTECTOR int RunContentProcess(
     setenv("DBUS_SESSION_BUS_ADDRESS", "disabled:", kNoOverrideIfAlreadySet);
 #endif
 
-#if BUILDFLAG(IS_WIN)
-    base::win::RegisterInvalidParamHandler();
-#endif  // BUILDFLAG(IS_WIN)
-
-#if !BUILDFLAG(IS_ANDROID)
     // On Android, the command line is initialized when library is loaded.
     int argc = 0;
     const char** argv = nullptr;
 
-#if !BUILDFLAG(IS_WIN)
-    // argc/argv are ignored on Windows; see command_line.h for details.
     argc = params.argc;
     argv = params.argv;
-#endif
 
     base::CommandLine::Init(argc, argv);
 
@@ -250,11 +210,8 @@ NO_STACK_PROTECTOR int RunContentProcess(
     base::EnableTerminationOnHeapCorruption();
 
     base::SetProcessTitleFromCommandLine(argv);
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-// On Android setlocale() is not supported, and we don't override the signal
-// handlers so we can get a stack trace when crashing.
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_POSIX)
     // Set C library locale to make sure CommandLine can parse
     // argument values in the correct encoding and to make sure
     // generated file names (think downloads) are in the file system's
@@ -272,10 +229,6 @@ NO_STACK_PROTECTOR int RunContentProcess(
     SetupSignalHandlers();
 #endif
 
-#if BUILDFLAG(IS_WIN)
-    base::win::SetupCRT(*base::CommandLine::ForCurrentProcess());
-#endif
-
 #if BUILDFLAG(IS_MAC)
     // We need this pool for all the objects created before we get to the event
     // loop, but we don't want to leave them hanging around until the app quits.
@@ -288,22 +241,7 @@ NO_STACK_PROTECTOR int RunContentProcess(
     InitializeMac();
 #endif
 
-#if BUILDFLAG(IS_IOS)
-    base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-    command_line->AppendSwitch(switches::kEnableViewport);
-    command_line->AppendSwitch(embedder_support::kUseMobileUserAgent);
-
-#if BUILDFLAG(IS_IOS_TVOS)
-    // Set tvOS to single-process mode by default.
-    command_line->AppendSwitch(switches::kSingleProcess);
-
-    // Enable spatial navigation; we interpret remote control swipes as arrow
-    // keys.
-    command_line->AppendSwitch(switches::kEnableSpatialNavigation);
-#endif
-#endif
-
-#if (BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)) && !defined(COMPONENT_BUILD)
+#if BUILDFLAG(IS_LINUX) && !defined(COMPONENT_BUILD)
     base::subtle::EnableFDOwnershipEnforcement(true);
 #endif
 
@@ -314,21 +252,6 @@ NO_STACK_PROTECTOR int RunContentProcess(
       return exit_code;
     }
 
-#if BUILDFLAG(IS_WIN)
-    base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-    if (command_line->HasSwitch(switches::kHeadless)) {
-      // When running in headless mode we want stdio routed however if
-      // console does not exist we should not create one.
-      base::RouteStdioToConsole(/*create_console_if_not_found*/ false);
-    } else if (command_line->HasSwitch(switches::kEnableLogging)) {
-      // Route stdio to parent console (if any) or create one, do not create a
-      // console in children if handles are being passed.
-      bool create_console = command_line->GetSwitchValueASCII(
-                                switches::kEnableLogging) != "handle";
-      base::RouteStdioToConsole(create_console);
-    }
-#endif
-
     static base::NoDestructor<TracingEnabledStateObserver> tracing_observer;
   }
 
@@ -336,9 +259,7 @@ NO_STACK_PROTECTOR int RunContentProcess(
     CommonSubprocessInit();
   exit_code = content_main_runner->Run();
 
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   content_main_runner->Shutdown();
-#endif
 
   return exit_code;
 }

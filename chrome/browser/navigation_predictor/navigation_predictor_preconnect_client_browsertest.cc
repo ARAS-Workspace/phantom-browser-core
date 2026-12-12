@@ -313,7 +313,7 @@ class NavigationPredictorPreconnectClientBrowserTestWithSearch
 
 // TODO(crbug.com/40702352): Re-enable this test.
 // TODO(crbug.com/497095357): Re-enable on Linux.
-#if (BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_PreconnectSearchWithFeature DISABLED_PreconnectSearchWithFeature
 #else
 #define MAYBE_PreconnectSearchWithFeature PreconnectSearchWithFeature
@@ -529,7 +529,6 @@ IN_PROC_BROWSER_TEST_F(
       predictors::HintOrigin::NAVIGATION_PREDICTOR,
       primary_main_frame->GetNetworkRestrictionsID(),
       /*preconnectable=*/true,
-      /*preconnect_prediction=*/std::nullopt,
       primary_main_frame->GetGlobalId());
 
   // Wait for the third preresolve, which should succeed.
@@ -546,7 +545,6 @@ IN_PROC_BROWSER_TEST_F(
       predictors::HintOrigin::NAVIGATION_PREDICTOR,
       primary_main_frame->GetNetworkRestrictionsID(),
       /*preconnectable=*/true,
-      /*preconnect_prediction=*/std::nullopt,
       primary_main_frame->GetGlobalId());
 
   // Wait for the fourth preresolve, which should fail.

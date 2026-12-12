@@ -23,12 +23,10 @@
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/time/time.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/autofill_optimization_guide_decider.h"
 #include "components/autofill/core/common/autofill_clock.h"
 #include "components/autofill/core/common/autofill_debug_features.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
-#include "components/optimization_guide/proto/hints.pb.h"
 #include "components/prefs/pref_service.h"
 #include "crypto/hash.h"
 #include "third_party/icu/source/i18n/unicode/timezone.h"
@@ -37,18 +35,6 @@
 
 namespace autofill {
 
-using ::autofill::features::
-    kAutofillAblationStudyAblationWeightPerMilleList1Param;
-using ::autofill::features::
-    kAutofillAblationStudyAblationWeightPerMilleList2Param;
-using ::autofill::features::
-    kAutofillAblationStudyAblationWeightPerMilleList3Param;
-using ::autofill::features::
-    kAutofillAblationStudyAblationWeightPerMilleList4Param;
-using ::autofill::features::
-    kAutofillAblationStudyAblationWeightPerMilleList5Param;
-using ::autofill::features::
-    kAutofillAblationStudyAblationWeightPerMilleList6Param;
 using ::autofill::features::kAutofillAblationStudyAblationWeightPerMilleParam;
 using ::autofill::features::kAutofillAblationStudyEnabledForAddressesParam;
 using ::autofill::features::kAutofillAblationStudyEnabledForPaymentsParam;
@@ -157,8 +143,7 @@ const AutofillAblationStudy& AutofillAblationStudy::disabled_study() {
 
 AblationGroup AutofillAblationStudy::GetAblationGroup(
     const GURL& url,
-    FormTypeForAblationStudy form_type,
-    AutofillOptimizationGuideDecider* autofill_optimization_guide) const {
+    FormTypeForAblationStudy form_type) const {
   if (!base::FeatureList::IsEnabled(kAutofillEnableAblationStudy)) {
     return AblationGroup::kDefault;
   }
@@ -183,50 +168,16 @@ AblationGroup AutofillAblationStudy::GetAblationGroup(
       break;
   }
 
-  const auto ablation_list_params =
-      std::to_array<const base::FeatureParam<int>*>(
-          {&kAutofillAblationStudyAblationWeightPerMilleList1Param,
-           &kAutofillAblationStudyAblationWeightPerMilleList2Param,
-           &kAutofillAblationStudyAblationWeightPerMilleList3Param,
-           &kAutofillAblationStudyAblationWeightPerMilleList4Param,
-           &kAutofillAblationStudyAblationWeightPerMilleList5Param,
-           &kAutofillAblationStudyAblationWeightPerMilleList6Param});
-  using OptimizationType = optimization_guide::proto::OptimizationType;
-  static constexpr auto ablation_optimization_types =
-      std::to_array<OptimizationType>(
-          {OptimizationType::AUTOFILL_ABLATION_SITES_LIST1,
-           OptimizationType::AUTOFILL_ABLATION_SITES_LIST2,
-           OptimizationType::AUTOFILL_ABLATION_SITES_LIST3,
-           OptimizationType::AUTOFILL_ABLATION_SITES_LIST4,
-           OptimizationType::AUTOFILL_ABLATION_SITES_LIST5,
-           OptimizationType::AUTOFILL_ABLATION_SITES_LIST6});
-
-  base::Time now = AutofillClock::Now();
-  for (auto [param, optimization_type] :
-       std::views::zip(ablation_list_params, ablation_optimization_types)) {
-    // Do some basic checks for plausibility. Note that for testing purposes
-    // we allow that ablation_weight == 1000. In this case 100% of forms are
-    // in the ablation case. In practice ablation_weight * 2 <= total_weight
-    // should be true to get meaningful results (have an equally sized
-    // ablation and control group).
-    const int ablation_weight = param->Get();
-    if (ablation_weight <= 0 || ablation_weight > 1000) {
-      continue;
-    }
-    if (!autofill_optimization_guide ||
-        !autofill_optimization_guide->IsEligibleForAblation(
-            url, optimization_type)) {
-      continue;
-    }
-    return GetAblationGroupImpl(url, now, ablation_weight);
-  }
-
-  // Do some basic checks for plausibility. See above.
+  // Do some basic checks for plausibility. Note that for testing purposes we
+  // allow that ablation_weight == 1000. In this case 100% of forms are in the
+  // ablation case. In practice ablation_weight * 2 <= total_weight should be
+  // true to get meaningful results (have an equally sized ablation and control
+  // group).
   int ablation_weight = kAutofillAblationStudyAblationWeightPerMilleParam.Get();
   if (ablation_weight <= 0 || ablation_weight > 1000) {
     return AblationGroup::kDefault;
   }
-  return GetAblationGroupImpl(url, now, ablation_weight);
+  return GetAblationGroupImpl(url, AutofillClock::Now(), ablation_weight);
 }
 
 AblationGroup AutofillAblationStudy::GetAblationGroupImpl(

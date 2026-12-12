@@ -11,7 +11,7 @@
 :host {
   display: block;
   margin: 16px auto 8px;
-  max-width: var(--cluster-max-width);
+  max-width: var(--card-max-width);
   width: 100%;
   padding: 0 16px;
   box-sizing: border-box;

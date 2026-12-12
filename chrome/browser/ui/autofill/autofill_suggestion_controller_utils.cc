@@ -16,20 +16,15 @@
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/form_field_data.h"
-#include "components/compose/core/browser/compose_features.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/feature_engagement/public/tracker.h"
-#include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
-#include "third_party/abseil-cpp/absl/functional/overload.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 // UserEducationService is not implemented on Android.
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/user_education/user_education_service.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace autofill {
 
@@ -82,12 +77,6 @@ SuggestionSection GetSuggestionSection(SuggestionType type) {
     case SuggestionType::kAutofillAiPrivateInferenceNotice:
     case SuggestionType::kBackupPasswordEntry:
     case SuggestionType::kBnplEntry:
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
     case SuggestionType::kCreditCardEntry:
     case SuggestionType::kDatalistEntry:
     case SuggestionType::kDevtoolsTestAddressByCountry:
@@ -118,11 +107,7 @@ SuggestionSection GetSuggestionSection(SuggestionType type) {
       return SuggestionSection::kBody;
 
     case SuggestionType::kWebauthnSignInWithAnotherDevice:
-#if BUILDFLAG(IS_ANDROID)
-      return SuggestionSection::kBody;
-#else
       return SuggestionSection::kFooter;
-#endif
   }
 }
 
@@ -194,12 +179,6 @@ bool ShouldApplyDeactivatedStyle(const Suggestion& suggestion) {
     case SuggestionType::kBackupPasswordEntry:
     case SuggestionType::kBnplEntry:
     case SuggestionType::kBnplFootnote:
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
     case SuggestionType::kCreditCardEntry:
     case SuggestionType::kDatalistEntry:
     case SuggestionType::kDevtoolsTestAddressByCountry:
@@ -267,29 +246,16 @@ bool ShouldResetIdleBarrier(AutofillSuggestionTriggerSource trigger_source) {
     case AutofillSuggestionTriggerSource::kPasswordManager:
     case AutofillSuggestionTriggerSource::kiOS:
     case AutofillSuggestionTriggerSource::kManualFallbackPasswords:
-    case AutofillSuggestionTriggerSource::kComposeDialogLostFocus:
-    case AutofillSuggestionTriggerSource::kComposeDelayedProactiveNudge:
     case AutofillSuggestionTriggerSource::kPasswordManagerProcessedFocusedField:
     case AutofillSuggestionTriggerSource::kProactivePasswordRecovery:
-    case AutofillSuggestionTriggerSource::kGlic:
       return true;
   }
 }
 
 content::RenderFrameHost* GetRenderFrameHost_DoNotUse(
     AutofillSuggestionDelegate& delegate) {
-  return std::visit(
-      absl::Overload{
-          [](AutofillDriver* driver) {
-            return static_cast<ContentAutofillDriver*>(driver)
-                ->render_frame_host();
-          },
-          [](password_manager::PasswordManagerDriver* driver) {
-            return static_cast<password_manager::ContentPasswordManagerDriver*>(
-                       driver)
-                ->render_frame_host();
-          }},
-      delegate.GetDriver_DoNotUse());
+  return static_cast<ContentAutofillDriver*>(delegate.GetDriver_DoNotUse())
+      ->render_frame_host();
 }
 
 bool IsAncestorOf(content::RenderFrameHost* ancestor,
@@ -311,37 +277,6 @@ bool IsPointerLocked(content::WebContents* web_contents) {
 
 void NotifyUserEducationAboutAcceptedSuggestion(content::WebContents* contents,
                                                 const Suggestion& suggestion) {
-#if BUILDFLAG(IS_ANDROID)
-  if (suggestion.iph_metadata.feature) {
-    using IphEventPair = std::pair<const base::Feature*, const char*>;
-    static const auto kIphFeatures = std::to_array<IphEventPair>(
-        {IphEventPair{&feature_engagement::kIPHAutofillCreditCardBenefitFeature,
-                      "autofill_credit_card_benefit_iph_accepted"},
-         IphEventPair{&feature_engagement::
-                          kIPHAutofillExternalAccountProfileSuggestionFeature,
-                      "autofill_external_account_profile_suggestion_accepted"},
-         IphEventPair{
-             &feature_engagement::kIPHAutofillVirtualCardSuggestionFeature,
-             "autofill_virtual_card_suggestion_accepted"},
-         IphEventPair{&feature_engagement::
-                          kIPHAutofillCardInfoRetrievalSuggestionFeature,
-                      "autofill_card_info_retrieval_suggestion_accepted"},
-         IphEventPair{&feature_engagement::
-                          kIPHAutofillDisabledVirtualCardSuggestionFeature,
-                      "autofill_disabled_virtual_card_suggestion_accepted"},
-         IphEventPair{
-             &feature_engagement::kIPHAutofillVirtualCardCVCSuggestionFeature,
-             "autofill_virtual_card_cvc_suggestion_accepted"}});
-    if (auto it =
-            std::ranges::find(kIphFeatures, suggestion.iph_metadata.feature,
-                              &IphEventPair::first);
-        it != kIphFeatures.end()) {
-      feature_engagement::TrackerFactory::GetForBrowserContext(
-          contents->GetBrowserContext())
-          ->NotifyEvent(it->second);
-    }
-  }
-#else
   if (suggestion.iph_metadata.feature) {
     if (auto* interface =
             BrowserUserEducationInterface::MaybeGetForWebContentsInTab(
@@ -356,7 +291,6 @@ void NotifyUserEducationAboutAcceptedSuggestion(content::WebContents* contents,
     UserEducationService::MaybeNotifyNewBadgeFeatureUsed(
         contents->GetBrowserContext(), *suggestion.feature_for_new_badge);
   }
-#endif
 }
 
 std::vector<Suggestion> UpdateSuggestionsFromDataList(

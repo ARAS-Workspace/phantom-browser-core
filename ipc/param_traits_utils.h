@@ -40,18 +40,7 @@
 #include "mojo/public/cpp/system/message_pipe.h"
 #include "third_party/abseil-cpp/absl/container/inlined_vector.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/scoped_hardware_buffer_handle.h"
-#endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-#include <lib/zx/channel.h>
-#include <lib/zx/vmo.h>
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/strings/string_util_win.h"
-#endif
 
 namespace base {
 class FilePath;
@@ -165,17 +154,9 @@ struct ParamTraits<unsigned int> {
 // long isn't safe to send over IPC because it's 4 bytes on 32 bit builds but
 // 8 bytes on 64 bit builds. So if a 32 bit and 64 bit process have a channel
 // that would cause problem.
-// We need to keep this on for a few configs:
-//   1) Windows because DWORD is typedef'd to it, which is fine because we have
-//      very few IPCs that cross this boundary.
-//   2) We also need to keep it for Linux for two reasons: int64_t is typedef'd
-//      to long, and gfx::PluginWindow is long and is used in one GPU IPC.
-//   3) Android 64 bit and Fuchsia also have int64_t typedef'd to long.
-// Since we want to support Android 32<>64 bit IPC, as long as we don't have
-// these traits for 32 bit ARM then that'll catch any errors.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || \
-    BUILDFLAG(IS_FUCHSIA) ||                                              \
-    (BUILDFLAG(IS_ANDROID) && defined(ARCH_CPU_64_BITS))
+// We need to keep it for Linux for two reasons: int64_t is typedef'd to long,
+// and gfx::PluginWindow is long and is used in one GPU IPC.
+#if BUILDFLAG(IS_LINUX)
 template <>
 struct ParamTraits<long> {
   typedef long param_type;
@@ -310,18 +291,6 @@ inline void WriteParam(base::Pickle* m, std::u16string_view sv) {
   ParamTraits<std::u16string>::Write(m, sv);
 }
 
-#if BUILDFLAG(IS_WIN)
-template <>
-struct COMPONENT_EXPORT(IPC) ParamTraits<std::wstring> {
-  typedef std::wstring param_type;
-  static void Write(base::Pickle* m, const param_type& p) {
-    m->WriteString16(base::AsStringPiece16(p));
-  }
-  static bool Read(const base::Pickle* m,
-                   base::PickleIterator* iter,
-                   param_type* r);
-};
-#endif
 
 template <>
 struct COMPONENT_EXPORT(IPC) ParamTraits<std::vector<char>> {
@@ -496,7 +465,7 @@ struct COMPONENT_EXPORT(IPC) ParamTraits<base::DictValue> {
                    param_type* r);
 };
 
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_POSIX)
 // FileDescriptors may be serialised over IPC channels on POSIX. On the
 // receiving side, the FileDescriptor is a valid duplicate of the file
 // descriptor which was transmitted: *it is not just a copy of the integer like
@@ -530,50 +499,9 @@ struct COMPONENT_EXPORT(IPC) ParamTraits<base::ScopedFD> {
                    param_type* r);
 };
 
-#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+#endif  // BUILDFLAG(IS_POSIX)
 
-#if BUILDFLAG(IS_WIN)
-template <>
-struct COMPONENT_EXPORT(IPC) ParamTraits<base::win::ScopedHandle> {
-  using param_type = base::win::ScopedHandle;
-  static void Write(base::Pickle* m, const param_type& p);
-  static bool Read(const base::Pickle* m,
-                   base::PickleIterator* iter,
-                   param_type* r);
-};
-#endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-template <>
-struct COMPONENT_EXPORT(IPC) ParamTraits<zx::vmo> {
-  typedef zx::vmo param_type;
-  static void Write(base::Pickle* m, const param_type& p);
-  static bool Read(const base::Pickle* m,
-                   base::PickleIterator* iter,
-                   param_type* r);
-};
-
-template <>
-struct COMPONENT_EXPORT(IPC) ParamTraits<zx::channel> {
-  typedef zx::channel param_type;
-  static void Write(base::Pickle* m, const param_type& p);
-  static bool Read(const base::Pickle* m,
-                   base::PickleIterator* iter,
-                   param_type* r);
-};
-#endif  // BUILDFLAG(IS_FUCHSIA)
-
-#if BUILDFLAG(IS_ANDROID)
-template <>
-struct COMPONENT_EXPORT(IPC)
-    ParamTraits<base::android::ScopedHardwareBufferHandle> {
-  typedef base::android::ScopedHardwareBufferHandle param_type;
-  static void Write(base::Pickle* m, const param_type& p);
-  static bool Read(const base::Pickle* m,
-                   base::PickleIterator* iter,
-                   param_type* r);
-};
-#endif
 
 template <>
 struct COMPONENT_EXPORT(IPC) ParamTraits<base::ReadOnlySharedMemoryRegion> {
@@ -663,12 +591,6 @@ struct SimilarTypeTraits<base::File::Error> {
   typedef int Type;
 };
 
-#if BUILDFLAG(IS_WIN)
-template <>
-struct SimilarTypeTraits<HWND> {
-  typedef HANDLE Type;
-};
-#endif  // BUILDFLAG(IS_WIN)
 
 template <>
 struct COMPONENT_EXPORT(IPC) ParamTraits<base::Time> {
@@ -949,25 +871,6 @@ struct COMPONENT_EXPORT(IPC) ParamTraits<Message> {
 
 // Windows ParamTraits ---------------------------------------------------------
 
-#if BUILDFLAG(IS_WIN)
-template <>
-struct COMPONENT_EXPORT(IPC) ParamTraits<HANDLE> {
-  typedef HANDLE param_type;
-  static void Write(base::Pickle* m, const param_type& p);
-  static bool Read(const base::Pickle* m,
-                   base::PickleIterator* iter,
-                   param_type* r);
-};
-
-template <>
-struct COMPONENT_EXPORT(IPC) ParamTraits<MSG> {
-  typedef MSG param_type;
-  static void Write(base::Pickle* m, const param_type& p);
-  static bool Read(const base::Pickle* m,
-                   base::PickleIterator* iter,
-                   param_type* r);
-};
-#endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace IPC
 

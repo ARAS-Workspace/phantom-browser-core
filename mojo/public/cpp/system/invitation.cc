@@ -10,19 +10,12 @@
 
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_view_util.h"
-#include "build/build_config.h"
 #include "mojo/core/embedder/embedder.h"
 #include "mojo/public/c/system/invitation.h"
 #include "mojo/public/c/system/platform_handle.h"
 #include "mojo/public/cpp/system/platform_handle.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-#endif
-
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 #include "mojo/public/cpp/platform/platform_channel_server.h"
-#endif
 
 namespace mojo {
 
@@ -33,12 +26,7 @@ static constexpr std::string_view kIsolatedPipeName = {"\0\0\0\0", 4};
 void ProcessHandleToMojoProcessHandle(base::ProcessHandle target_process,
                                       MojoPlatformProcessHandle* handle) {
   handle->struct_size = sizeof(*handle);
-#if BUILDFLAG(IS_WIN)
-  handle->value =
-      static_cast<uint64_t>(reinterpret_cast<uintptr_t>(target_process));
-#else
   handle->value = static_cast<uint64_t>(target_process);
-#endif
 }
 
 void PlatformHandleToTransportEndpoint(
@@ -115,7 +103,6 @@ void SendInvitation(ScopedInvitationHandle invitation,
   }
 }
 
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 void WaitForServerConnection(
     PlatformChannelServerEndpoint server_endpoint,
     PlatformChannelServer::ConnectionCallback callback) {
@@ -130,24 +117,11 @@ base::Process CloneProcessFromHandle(base::ProcessHandle handle) {
     return base::Process{};
   }
 
-#if BUILDFLAG(IS_WIN)
-  // We can't use the hack below on Windows, because handle verification will
-  // explode when a new Process instance tries to own the already-owned
-  // `handle`.
-  HANDLE new_handle;
-  BOOL ok =
-      ::DuplicateHandle(::GetCurrentProcess(), handle, ::GetCurrentProcess(),
-                        &new_handle, 0, FALSE, DUPLICATE_SAME_ACCESS);
-  CHECK(ok);
-  return base::Process(new_handle);
-#else
   base::Process temporary_owner(handle);
   base::Process clone = temporary_owner.Duplicate();
   std::ignore = temporary_owner.Release();
   return clone;
-#endif
 }
-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 
 }  // namespace
 
@@ -216,7 +190,6 @@ void OutgoingInvitation::Send(OutgoingInvitation invitation,
                               base::ProcessHandle target_process,
                               PlatformChannelServerEndpoint server_endpoint,
                               const ProcessErrorCallback& error_callback) {
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
   WaitForServerConnection(
       std::move(server_endpoint),
       base::BindOnce(
@@ -231,7 +204,6 @@ void OutgoingInvitation::Send(OutgoingInvitation invitation,
           },
           std::move(invitation), CloneProcessFromHandle(target_process),
           error_callback));
-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 }
 
 // static
@@ -273,7 +245,6 @@ ScopedMessagePipeHandle OutgoingInvitation::SendIsolated(
   invitation.set_extra_flags(invitation_flags);
   ScopedMessagePipeHandle pipe =
       invitation.AttachMessagePipe(kIsolatedPipeName);
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
   WaitForServerConnection(
       std::move(server_endpoint),
       base::BindOnce(
@@ -289,7 +260,6 @@ ScopedMessagePipeHandle OutgoingInvitation::SendIsolated(
           },
           std::move(invitation), CloneProcessFromHandle(target_process),
           std::string(connection_name)));
-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
   return pipe;
 }
 

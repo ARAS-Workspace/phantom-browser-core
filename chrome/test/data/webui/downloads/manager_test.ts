@@ -3,11 +3,11 @@
 // found in the LICENSE file.
 
 import type {CrToastManagerElement, DownloadsManagerElement, PageRemote} from 'chrome://downloads/downloads.js';
-import {browserProxyFactory, DangerType, loadTimeData, State} from 'chrome://downloads/downloads.js';
+import {browserProxyFactory, loadTimeData, State} from 'chrome://downloads/downloads.js';
 import {isMac} from 'chrome://resources/js/platform.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {keyDownOn} from 'chrome://webui-test/keyboard_mock_interactions.js';
-import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createDownload, FakePageHandler} from './test_support.js';
 
@@ -69,18 +69,18 @@ suite('manager tests', function() {
   });
 
   test('update', async () => {
-    const dangerousDownload = createDownload({
-      dangerType: DangerType.kDangerousFile,
-      state: State.kDangerous,
+    const insecureDownload = createDownload({
+      isInsecure: true,
+      state: State.kInsecure,
     });
-    callbackRouterRemote.insertItems(0, [dangerousDownload]);
+    callbackRouterRemote.insertItems(0, [insecureDownload]);
     await callbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
     assertTrue(!!manager.shadowRoot.querySelector('downloads-item')!.shadowRoot
                      .querySelector('.dangerous'));
 
-    const safeDownload = Object.assign({}, dangerousDownload, {
-      dangerType: DangerType.kNoApplicableDangerType,
+    const safeDownload = Object.assign({}, insecureDownload, {
+      isInsecure: false,
       state: State.kComplete,
     });
     callbackRouterRemote.updateItem(0, safeDownload);
@@ -124,7 +124,6 @@ suite('manager tests', function() {
       await callbackRouterRemote.$.flushForTesting();
       assertTrue(manager.$.toolbar.hasClearableDownloads);
     };
-    await checkClearable(State.kDangerous);
     await checkClearable(State.kInProgress);
     await checkClearable(State.kPaused);
     await checkClearable(State.kComplete);
@@ -132,12 +131,6 @@ suite('manager tests', function() {
     callbackRouterRemote.removeItem(0);
     await callbackRouterRemote.$.flushForTesting();
     assertFalse(manager.$.toolbar.hasClearableDownloads);
-  });
-
-  test('loadTimeData contains isManaged and browserManagedByOrg', function() {
-    // Check that loadTimeData contains these values.
-    loadTimeData.getBoolean('isManaged');
-    loadTimeData.getString('browserManagedByOrg');
   });
 
   test('toast is shown when clear-all-command is fired', async () => {
@@ -191,7 +184,6 @@ suite('manager tests', function() {
 
   test('undo is not shown when removing only dangerous items', async () => {
     callbackRouterRemote.insertItems(0, [
-      createDownload({isDangerous: true}),
       createDownload({isInsecure: true}),
     ]);
     await callbackRouterRemote.$.flushForTesting();
@@ -204,7 +196,6 @@ suite('manager tests', function() {
   test('undo is shown when removing items', async () => {
     callbackRouterRemote.insertItems(0, [
       createDownload(),
-      createDownload({isDangerous: true}),
       createDownload({isInsecure: true}),
     ]);
     await callbackRouterRemote.$.flushForTesting();
@@ -213,213 +204,4 @@ suite('manager tests', function() {
     keyDownOn(document.documentElement, 0, 'alt', isMac ? 'ç' : 'c');
     assertFalse(toastManager.slottedHidden);
   });
-
-  test(
-      'bypass warning confirmation dialog shown on save-dangerous-click',
-      async () => {
-        document.body.innerHTML = window.trustedTypes!.emptyHTML;
-        manager = document.createElement('downloads-manager');
-        document.body.appendChild(manager);
-        callbackRouterRemote.insertItems(0, [
-          createDownload({
-            id: 'itemId',
-            fileName: 'item.pdf',
-            state: State.kDangerous,
-            isDangerous: true,
-            dangerType: DangerType.kDangerousUrl,
-          }),
-        ]);
-        await callbackRouterRemote.$.flushForTesting();
-        await microtasksFinished();
-        const item = manager.shadowRoot.querySelector('downloads-item');
-        assertTrue(!!item);
-        item.dispatchEvent(new CustomEvent('save-dangerous-click', {
-          bubbles: true,
-          composed: true,
-          detail: {id: item.data?.id || ''},
-        }));
-        await callbackRouterRemote.$.flushForTesting();
-        const recordOpenId =
-            await handler.whenCalled('recordOpenBypassWarningDialog');
-        assertEquals('itemId', recordOpenId);
-        const dialog = manager.shadowRoot.querySelector(
-            'downloads-bypass-warning-confirmation-dialog');
-        assertTrue(!!dialog);
-        assertTrue(dialog.$.dialog.open);
-        assertEquals('item.pdf', dialog.fileName);
-        // Confirm the dialog to download the dangerous file.
-        dialog.$.dialog.close();
-        await callbackRouterRemote.$.flushForTesting();
-        const saveDangerousId =
-            await handler.whenCalled('saveDangerousFromDialogRequiringGesture');
-        assertEquals('itemId', saveDangerousId);
-        assertFalse(dialog.$.dialog.open);
-      });
-
-  test('bypass warning confirmation dialog records cancellation', async () => {
-    callbackRouterRemote.insertItems(0, [
-      createDownload({
-        id: 'itemId',
-        fileName: 'item.pdf',
-        state: State.kDangerous,
-        isDangerous: true,
-        dangerType: DangerType.kDangerousUrl,
-      }),
-    ]);
-    await callbackRouterRemote.$.flushForTesting();
-    await microtasksFinished();
-    const item = manager.shadowRoot.querySelector('downloads-item');
-    assertTrue(!!item);
-    item.dispatchEvent(new CustomEvent('save-dangerous-click', {
-      bubbles: true,
-      composed: true,
-      detail: {id: item.data?.id || ''},
-    }));
-    await callbackRouterRemote.$.flushForTesting();
-    const recordOpenId =
-        await handler.whenCalled('recordOpenBypassWarningDialog');
-    assertEquals('itemId', recordOpenId);
-    const dialog = manager.shadowRoot.querySelector(
-        'downloads-bypass-warning-confirmation-dialog');
-    assertTrue(!!dialog);
-    assertTrue(dialog.$.dialog.open);
-    assertEquals('item.pdf', dialog.fileName);
-    // Cancel the dialog and check that it's recorded.
-    dialog.$.dialog.cancel();
-    await callbackRouterRemote.$.flushForTesting();
-    const recordCancelId =
-        await handler.whenCalled('recordCancelBypassWarningDialog');
-    assertEquals('itemId', recordCancelId);
-    assertFalse(dialog.$.dialog.open);
-  });
-
-  test(
-      'bypass warning confirmation dialog closed when file removed',
-      async () => {
-        callbackRouterRemote.insertItems(0, [
-          createDownload({
-            id: 'itemId',
-            state: State.kDangerous,
-            isDangerous: true,
-            dangerType: DangerType.kDangerousUrl,
-          }),
-        ]);
-        await callbackRouterRemote.$.flushForTesting();
-        await microtasksFinished();
-        const item = manager.shadowRoot.querySelector('downloads-item');
-        assertTrue(!!item);
-        item.dispatchEvent(new CustomEvent('save-dangerous-click', {
-          bubbles: true,
-          composed: true,
-          detail: {id: item.data?.id || ''},
-        }));
-        await microtasksFinished();
-
-        const dialog = manager.shadowRoot.querySelector(
-            'downloads-bypass-warning-confirmation-dialog');
-        assertTrue(!!dialog);
-        assertTrue(dialog.$.dialog.open);
-        // Remove the file and check that the dialog is hidden.
-        callbackRouterRemote.removeItem(0);
-        await callbackRouterRemote.$.flushForTesting();
-        assertFalse(isVisible(dialog));
-      });
-
-  // <if expr="_google_chrome">
-  test(
-      'shouldShowEsbPromotion returns true on first dangerous download',
-      async () => {
-        document.body.removeChild(manager);
-        loadTimeData.overrideValues({esbDownloadRowPromo: true});
-        handler.setEligbleForEsbPromo(true);
-        manager = document.createElement('downloads-manager');
-        document.body.appendChild(manager);
-        const dangerousDownload = createDownload({
-          dangerType: DangerType.kDangerousFile,
-          state: State.kDangerous,
-          isDangerous: true,
-        });
-        callbackRouterRemote.insertItems(0, [dangerousDownload]);
-        await callbackRouterRemote.$.flushForTesting();
-
-        const item = manager.shadowRoot.querySelector('downloads-item');
-        assertTrue(!!item);
-        assertTrue(item.showEsbPromotion);
-      });
-
-  test(
-      'shouldShowEsbPromotion returns true on most recent dangerous download',
-      async () => {
-        document.body.removeChild(manager);
-        loadTimeData.overrideValues({esbDownloadRowPromo: true});
-        handler.setEligbleForEsbPromo(true);
-        manager = document.createElement('downloads-manager');
-        document.body.appendChild(manager);
-        const dangerousDownload = createDownload({
-          dangerType: DangerType.kDangerousFile,
-          state: State.kDangerous,
-          isDangerous: true,
-          id: 'dangerousdownload1',
-        });
-        const dangerousDownloadTwo = createDownload({
-          dangerType: DangerType.kDangerousFile,
-          state: State.kDangerous,
-          isDangerous: true,
-          url: 'http://evil.com',
-          id: 'dangerousdownload2',
-        });
-        callbackRouterRemote.insertItems(
-            0, [dangerousDownload, dangerousDownloadTwo]);
-        await callbackRouterRemote.$.flushForTesting();
-        const itemList = manager.shadowRoot.querySelectorAll('downloads-item');
-        assertEquals(itemList.length, 2);
-        assertTrue(itemList[0]!.showEsbPromotion);
-        assertFalse(itemList[1]!.showEsbPromotion);
-      });
-
-  test(
-      'calls logsEsbPromotionRowViewed when promo row is in first 5 downloads',
-      async () => {
-        document.body.removeChild(manager);
-        loadTimeData.overrideValues({esbDownloadRowPromo: true});
-        handler.setEligbleForEsbPromo(true);
-        manager = document.createElement('downloads-manager');
-        document.body.appendChild(manager);
-        const dangerousDownload = createDownload({
-          dangerType: DangerType.kDangerousFile,
-          state: State.kDangerous,
-          isDangerous: true,
-          id: 'dangerousdownload',
-        });
-        const downloadTwo = createDownload({
-          dangerType: DangerType.kNoApplicableDangerType,
-          state: State.kComplete,
-          id: 'download2',
-        });
-        const downloadThree = createDownload({
-          dangerType: DangerType.kNoApplicableDangerType,
-          state: State.kComplete,
-          id: 'download3',
-        });
-        const downloadFour = createDownload({
-          dangerType: DangerType.kNoApplicableDangerType,
-          state: State.kComplete,
-          id: 'download4',
-        });
-        const downloadFive = createDownload({
-          dangerType: DangerType.kNoApplicableDangerType,
-          state: State.kComplete,
-          id: 'download5',
-        });
-        callbackRouterRemote.insertItems(0, [
-          downloadTwo,
-          downloadThree,
-          downloadFour,
-          downloadFive,
-          dangerousDownload,
-        ]);
-        await callbackRouterRemote.$.flushForTesting();
-        await handler.whenCalled('logEsbPromotionRowViewed');
-      });
-  // </if>
 });

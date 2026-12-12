@@ -13,7 +13,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/renderer_context_menu/render_view_context_menu_observer.h"
 #include "content/public/browser/browser_context.h"
-#include "services/screen_ai/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/color_palette.h"
@@ -206,34 +205,6 @@ void MockRenderViewContextMenu::RemoveSeparatorBeforeMenuItem(int command_id) {
   items_.erase(iter - 1);
 }
 
-void MockRenderViewContextMenu::AddSpellCheckServiceItem(bool is_checked) {
-  AddCheckItem(
-      IDC_CONTENT_CONTEXT_SPELLING_TOGGLE,
-      l10n_util::GetStringUTF16(IDS_CONTENT_CONTEXT_SPELLING_ASK_GOOGLE));
-}
-
-void MockRenderViewContextMenu::AddAccessibilityLabelsServiceItem(
-    bool is_checked) {
-  // TODO(katie): Is there a way not to repeat this logic from
-  // render_view_context_menu.cc?
-  if (is_checked) {
-    AddCheckItem(IDC_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_TOGGLE,
-                 l10n_util::GetStringUTF16(
-                     IDS_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_MENU_OPTION));
-  } else {
-    ui::SimpleMenuModel accessibility_labels_submenu_model_(this);
-    accessibility_labels_submenu_model_.AddItemWithStringId(
-        IDC_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_TOGGLE,
-        IDS_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_SEND);
-    accessibility_labels_submenu_model_.AddItemWithStringId(
-        IDC_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_TOGGLE_ONCE,
-        IDS_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_SEND_ONCE);
-    AddSubMenu(kAccessibilityLabelsMenuId,
-               l10n_util::GetStringUTF16(
-                   IDS_CONTENT_CONTEXT_ACCESSIBILITY_LABELS_MENU_OPTION),
-               &accessibility_labels_submenu_model_);
-  }
-}
 
 content::RenderFrameHost* MockRenderViewContextMenu::GetRenderFrameHost()
     const {

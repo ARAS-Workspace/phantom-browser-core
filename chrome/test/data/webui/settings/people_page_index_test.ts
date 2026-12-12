@@ -39,11 +39,6 @@ function getInitialPrefs(): chrome.settingsPrivate.PrefObject[] {
       value: true,
     },
     {
-      key: 'import_dialog_saved_passwords',
-      type: chrome.settingsPrivate.PrefType.BOOLEAN,
-      value: true,
-    },
-    {
       key: 'import_dialog_search_engine',
       type: chrome.settingsPrivate.PrefType.BOOLEAN,
       value: true,
@@ -178,10 +173,6 @@ suite('PeoplePageIndex', function() {
     Router.getInstance().navigateTo(routes.ACCOUNT);
     await microtasksFinished();
     assertActiveView('account');
-
-    Router.getInstance().navigateTo(routes.GOOGLE_SERVICES);
-    await microtasksFinished();
-    assertActiveView('googleServices');
   });
 
   // Test that the child views are properly annotated.
@@ -196,7 +187,6 @@ suite('PeoplePageIndex', function() {
 
         const childViewsId = [
           'account',
-          'googleServices',
         ];
         for (const id of childViewsId) {
           assertTrue(!!index.$.viewManager.querySelector(

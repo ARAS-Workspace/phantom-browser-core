@@ -3,7 +3,6 @@
 # found in the LICENSE file.
 
 import("//build/buildflag_header.gni")
-import("//build/config/cast.gni")
 import("//media/media_options.gni")
 import("//testing/test.gni")
 
@@ -24,9 +23,7 @@ buildflag_header("buildflags") {
     } else if (service == "cdm") {
       # Fuchsia communicates directly with the platform CDM via FIDL instead of
       # the mojo service.
-      if (!is_fuchsia) {
-        enable_mojo_cdm = true
-      }
+      enable_mojo_cdm = true
     } else if (service == "audio_decoder") {
       enable_mojo_audio_decoder = true
     } else if (service == "audio_encoder") {
@@ -47,7 +44,6 @@ buildflag_header("buildflags") {
   }
 
   flags = [
-    "ENABLE_CAST_RENDERER=$enable_cast_renderer",
     "ENABLE_MOJO_RENDERER=$enable_mojo_renderer",
     "ENABLE_MOJO_CDM=$enable_mojo_cdm",
     "ENABLE_MOJO_AUDIO_DECODER=$enable_mojo_audio_decoder",
@@ -81,7 +77,7 @@ source_set("unit_tests") {
     "//media/mojo/test:unit_tests",
   ]
 
-  if (is_linux || is_chromeos) {
+  if (is_linux) {
     deps += [ "//media/mojo/mojom/stable:unit_tests" ]
   }
 }

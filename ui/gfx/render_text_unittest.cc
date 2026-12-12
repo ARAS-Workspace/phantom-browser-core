@@ -67,9 +67,6 @@
 #include "ui/gfx/text_elider.h"
 #include "ui/gfx/text_utils.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-#endif
 
 #if BUILDFLAG(IS_APPLE)
 #include "base/mac/mac_util.h"
@@ -101,16 +98,7 @@ enum {
 using FontSpan = std::pair<Font, Range>;
 
 bool IsFontsSmoothingEnabled() {
-#if BUILDFLAG(IS_WIN)
-  BOOL antialiasing = TRUE;
-  BOOL result = SystemParametersInfo(SPI_GETFONTSMOOTHING, 0, &antialiasing, 0);
-  if (result == FALSE) {
-    ADD_FAILURE() << "Failed to retrieve font aliasing configuration.";
-  }
-  return antialiasing;
-#else
   return true;
-#endif
 }
 
 // Checks whether |range| contains |index|. This is not the same as calling
@@ -3041,13 +3029,8 @@ TEST_F(RenderTextTest, MoveCursor_Word) {
                                         SELECTION_NONE, &expected);
 
   // Move right twice.
-#if BUILDFLAG(IS_WIN)  // Move word right includes space/punctuation.
-  expected.push_back(Range(4));
-  expected.push_back(Range(8));
-#else  // Non-Windows: move word right does NOT include space/punctuation.
   expected.push_back(Range(3));
   expected.push_back(Range(7));
-#endif
   RunMoveCursorTestAndClearExpectations(render_text, WORD_BREAK, CURSOR_RIGHT,
                                         SELECTION_NONE, &expected);
 
@@ -3061,11 +3044,7 @@ TEST_F(RenderTextTest, MoveCursor_Word) {
 
   // Move right twice.
   expected.push_back(Range(6));
-#if BUILDFLAG(IS_WIN)  // Select word right includes space/punctuation.
-  expected.push_back(Range(6, 8));
-#else  // Non-Windows: select word right does NOT include space/punctuation.
   expected.push_back(Range(6, 7));
-#endif
   RunMoveCursorTestAndClearExpectations(render_text, WORD_BREAK, CURSOR_RIGHT,
                                         SELECTION_CARET, &expected);
 
@@ -3083,11 +3062,7 @@ TEST_F(RenderTextTest, MoveCursor_Word) {
                                         SELECTION_RETAIN, &expected);
 
   // Move right twice.
-#if BUILDFLAG(IS_WIN)  // Select word right includes space/punctuation.
-  expected.push_back(Range(6, 8));
-#else  // Non-Windows: select word right does NOT include space/punctuation.
   expected.push_back(Range(6, 7));
-#endif
   expected.push_back(Range(6, 11));
   RunMoveCursorTestAndClearExpectations(render_text, WORD_BREAK, CURSOR_RIGHT,
                                         SELECTION_RETAIN, &expected);
@@ -3106,11 +3081,7 @@ TEST_F(RenderTextTest, MoveCursor_Word) {
                                         SELECTION_EXTEND, &expected);
 
   // Move right twice.
-#if BUILDFLAG(IS_WIN)  // Select word right includes space/punctuation.
-  expected.push_back(Range(4, 8));
-#else  // Non-Windows: select word right does NOT include space/punctuation.
   expected.push_back(Range(4, 7));
-#endif
   expected.push_back(Range(4, 11));
   RunMoveCursorTestAndClearExpectations(render_text, WORD_BREAK, CURSOR_RIGHT,
                                         SELECTION_EXTEND, &expected);
@@ -3136,13 +3107,8 @@ TEST_F(RenderTextTest, MoveCursor_Word_RTL) {
                                         SELECTION_NONE, &expected);
 
   // Move left twice.
-#if BUILDFLAG(IS_WIN)  // Move word left includes space/punctuation.
-  expected.push_back(Range(4));
-  expected.push_back(Range(8));
-#else  // Non-Windows: move word left does NOT include space/punctuation.
   expected.push_back(Range(3));
   expected.push_back(Range(7));
-#endif
   RunMoveCursorTestAndClearExpectations(render_text, WORD_BREAK, CURSOR_LEFT,
                                         SELECTION_NONE, &expected);
 
@@ -3156,11 +3122,7 @@ TEST_F(RenderTextTest, MoveCursor_Word_RTL) {
 
   // Move left twice.
   expected.push_back(Range(6));
-#if BUILDFLAG(IS_WIN)  // Select word left includes space/punctuation.
-  expected.push_back(Range(6, 8));
-#else  // Non-Windows: select word left does NOT include space/punctuation.
   expected.push_back(Range(6, 7));
-#endif
   RunMoveCursorTestAndClearExpectations(render_text, WORD_BREAK, CURSOR_LEFT,
                                         SELECTION_CARET, &expected);
 
@@ -3178,11 +3140,7 @@ TEST_F(RenderTextTest, MoveCursor_Word_RTL) {
                                         SELECTION_RETAIN, &expected);
 
   // Move left twice.
-#if BUILDFLAG(IS_WIN)  // Select word left includes space/punctuation.
-  expected.push_back(Range(6, 8));
-#else  // Non-Windows: select word left does NOT include space/punctuation.
   expected.push_back(Range(6, 7));
-#endif
   expected.push_back(Range(6, 11));
   RunMoveCursorTestAndClearExpectations(render_text, WORD_BREAK, CURSOR_LEFT,
                                         SELECTION_RETAIN, &expected);
@@ -3201,11 +3159,7 @@ TEST_F(RenderTextTest, MoveCursor_Word_RTL) {
                                         SELECTION_EXTEND, &expected);
 
   // Move left twice.
-#if BUILDFLAG(IS_WIN)  // Select word left includes space/punctuation.
-  expected.push_back(Range(4, 8));
-#else  // Non-Windows: select word left does NOT include space/punctuation.
   expected.push_back(Range(4, 7));
-#endif
   expected.push_back(Range(4, 11));
   RunMoveCursorTestAndClearExpectations(render_text, WORD_BREAK, CURSOR_LEFT,
                                         SELECTION_EXTEND, &expected);
@@ -4590,20 +4544,11 @@ TEST_F(RenderTextTest, MoveCursorLeftRightWithSelection_Multiline) {
 
   // Move cursor right with WORD_BREAK.
   render_text->MoveCursor(WORD_BREAK, CURSOR_RIGHT, SELECTION_NONE);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(Range(4), render_text->selection());
-#else
   EXPECT_EQ(Range(3), render_text->selection());
-#endif
   EXPECT_EQ(0U, GetLineContainingCaret());
   render_text->MoveCursor(WORD_BREAK, CURSOR_RIGHT, SELECTION_NONE);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(Range(9), render_text->selection());
-  EXPECT_EQ(3U, GetLineContainingCaret());
-#else
   EXPECT_EQ(Range(7), render_text->selection());
   EXPECT_EQ(1U, GetLineContainingCaret());
-#endif
   render_text->MoveCursor(WORD_BREAK, CURSOR_RIGHT, SELECTION_NONE);
   EXPECT_EQ(Range(11), render_text->selection());
   EXPECT_EQ(3U, GetLineContainingCaret());
@@ -4682,14 +4627,7 @@ void MoveLeftRightByWordVerifier(RenderText* render_text, const char16_t* str) {
     const SelectionModel end = render_text->selection_model();
 
     // For testing simplicity, each word is a 3-character word.
-#if BUILDFLAG(IS_WIN)
-    // Windows moves from "|abc def" to "abc |def" instead of "abc| def", so
-    // traverse 4 characters on all but the last word instead of all but the
-    // first.
-    const int num_character_moves = (i == num_words - 1) ? 3 : 4;
-#else
     const int num_character_moves = (i == 0) ? 3 : 4;
-#endif
     render_text->SetSelection(start);
     for (int j = 0; j < num_character_moves; ++j)
       render_text->MoveCursor(CHARACTER_BREAK, CURSOR_RIGHT, SELECTION_NONE);
@@ -4729,14 +4667,7 @@ void MoveLeftRightByWordVerifier(RenderText* render_text, const char16_t* str) {
   }
 }
 
-#if BUILDFLAG(IS_WIN)
-// TODO(aleventhal): https://crbug.com/906308 Fix bugs, update verifier code
-// above, and enable for Windows.
-#define MAYBE_MoveLeftRightByWordInBidiText \
-  DISABLED_MoveLeftRightByWordInBidiText
-#else
 #define MAYBE_MoveLeftRightByWordInBidiText MoveLeftRightByWordInBidiText
-#endif
 TEST_F(RenderTextTest, MAYBE_MoveLeftRightByWordInBidiText) {
   RenderText* render_text = GetRenderText();
   // For testing simplicity, each word is a 3-character word.
@@ -4815,11 +4746,7 @@ TEST_F(RenderTextTest, MoveLeftRightByWordInTextWithMultiSpaces) {
   render_text->SetText(u"abc     def");
   render_text->SetCursorPosition(5);
   render_text->MoveCursor(WORD_BREAK, CURSOR_RIGHT, SELECTION_NONE);
-#if BUILDFLAG(IS_WIN)
-  EXPECT_EQ(8U, render_text->cursor_position());
-#else
   EXPECT_EQ(11U, render_text->cursor_position());
-#endif
 
   render_text->SetCursorPosition(5);
   render_text->MoveCursor(WORD_BREAK, CURSOR_LEFT, SELECTION_NONE);
@@ -4853,7 +4780,6 @@ TEST_F(RenderTextTest, MoveLeftRightByWordInThaiText) {
 
 // TODO(crbug.com/40585744): Chinese and Japanese tokenization doesn't work on
 // mobile.
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(RenderTextTest, MoveLeftRightByWordInChineseText) {
   RenderText* render_text = GetRenderText();
   // zh-Hans-CN: 我们去公园玩, broken to 我们|去|公园|玩.
@@ -4882,7 +4808,6 @@ TEST_F(RenderTextTest, MoveLeftRightByWordInChineseText) {
   render_text->MoveCursor(WORD_BREAK, CURSOR_LEFT, SELECTION_NONE);
   EXPECT_EQ(0U, render_text->cursor_position());
 }
-#endif
 
 // Test the correct behavior of undirected selections: selections where the
 // "end" of the selection that holds the cursor is only determined after the
@@ -5199,8 +5124,6 @@ TEST_F(RenderTextTest, DefaultLineHeights) {
 
 #if BUILDFLAG(IS_MAC)
   const FontList body2_font = FontList().DeriveWithSizeDelta(-1);
-#elif BUILDFLAG(IS_IOS)
-  const FontList body2_font = FontList().DeriveWithSizeDelta(-2);
 #else
   const FontList body2_font;
 #endif
@@ -5208,13 +5131,8 @@ TEST_F(RenderTextTest, DefaultLineHeights) {
   const FontList headline_font = body2_font.DeriveWithSizeDelta(8);
   const FontList title_font = body2_font.DeriveWithSizeDelta(3);
   const FontList body1_font = body2_font.DeriveWithSizeDelta(1);
-#if BUILDFLAG(IS_WIN)
-  const FontList button_font =
-      body2_font.DeriveWithWeight(gfx::Font::Weight::BOLD);
-#else
   const FontList button_font =
       body2_font.DeriveWithWeight(gfx::Font::Weight::MEDIUM);
-#endif
 
   EXPECT_EQ(12, body2_font.GetFontSize());
   EXPECT_EQ(20, headline_font.GetFontSize());
@@ -5394,10 +5312,6 @@ TEST_F(RenderTextTest, StringSizeBoldWidth) {
   // implemented because of test system font configuration).
   RenderText* render_text = GetRenderText();
 
-#if BUILDFLAG(IS_FUCHSIA)
-  // Increase font size to ensure that bold and regular styles differ in width.
-  render_text->SetFontList(FontList("Arial, 20px"));
-#endif  // BUILDFLAG(IS_FUCHSIA)
 
   render_text->SetText(u"Hello World");
 
@@ -5409,11 +5323,6 @@ TEST_F(RenderTextTest, StringSizeBoldWidth) {
   const int bold_width = render_text->GetStringSize().width();
   EXPECT_GT(bold_width, plain_width);
 
-#if BUILDFLAG(IS_WIN)
-  render_text->SetWeight(Font::Weight::SEMIBOLD);
-  const int semibold_width = render_text->GetStringSize().width();
-  EXPECT_GT(bold_width, semibold_width);
-#endif
 
   // Now, apply a plain style over the first word only.
   render_text->ApplyWeight(Font::Weight::NORMAL, Range(0, 5));
@@ -6703,11 +6612,7 @@ TEST_F(RenderTextTest, MicrosoftSpecificPrivateUseCharacterReplacement) {
   for (auto* codepoint : allowed_codepoints) {
     RenderText* render_text = GetRenderText();
     render_text->SetText(codepoint);
-#if BUILDFLAG(IS_WIN)
-    EXPECT_EQ(codepoint, render_text->GetDisplayText());
-#else
     EXPECT_EQ(u"\uFFFD", render_text->GetDisplayText());
-#endif
   }
 }
 
@@ -7027,8 +6932,6 @@ TEST_F(RenderTextTest, HarfBuzz_BreakRunsByEmojiVariationSelectors) {
   EXPECT_EQ(gfx::Range(1, 1), render_text->selection());
   EXPECT_EQ(1 * kGlyphWidth, render_text->GetUpdatedCursorBounds().x());
 
-  // TODO(crbug.com/40585824): make this work on Android.
-#if !BUILDFLAG(IS_ANDROID)
   // Jump over the telephone: two codepoints, but a single glyph.
   render_text->MoveCursor(CHARACTER_BREAK, CURSOR_RIGHT, SELECTION_NONE);
   EXPECT_EQ(gfx::Range(3, 3), render_text->selection());
@@ -7042,7 +6945,6 @@ TEST_F(RenderTextTest, HarfBuzz_BreakRunsByEmojiVariationSelectors) {
   render_text->MoveCursor(CHARACTER_BREAK, CURSOR_RIGHT, SELECTION_NONE);
   EXPECT_EQ(gfx::Range(4, 4), render_text->selection());
   EXPECT_EQ(3 * kGlyphWidth, render_text->GetUpdatedCursorBounds().x());
-#endif
 }
 
 // Verifies that text-default emoji (codepoints with the `Emoji` property but
@@ -7088,10 +6990,6 @@ bool TypefaceMayRenderColorEmojiForTest(SkTypeface* typeface) {
     return true;
   }
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_FUCHSIA)
-  // No platform color-emoji font to match by name on these platforms.
-  return false;
-#else
   // Some color-emoji typefaces (notably Segoe UI Emoji via DirectWrite) don't
   // expose a color table to Skia, so fall back to matching the known platform
   // family names. Checking all of them regardless of platform keeps this
@@ -7104,7 +7002,6 @@ bool TypefaceMayRenderColorEmojiForTest(SkTypeface* typeface) {
                                           "Apple Color Emoji") ||
          base::EqualsCaseInsensitiveASCII(family_name.c_str(),
                                           "Noto Color Emoji");
-#endif
 }
 
 // The emoji pre-pass in RenderTextHarfBuzz::ShapeRuns must route bare
@@ -7132,11 +7029,9 @@ TEST_F(RenderTextTest, HarfBuzz_DefaultEmojiCodepointProducesGlyphs) {
     size_t total_glyphs = 0;
     for (const auto& run : run_list->runs()) {
       total_glyphs += run->shape.glyph_count;
-#if !BUILDFLAG(IS_FUCHSIA)
       // Fuchsia does not bundle a suitable font to resolve all glyphs.
       EXPECT_EQ(0U, run->CountMissingGlyphs());
-#endif
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
       // The pre-pass must have routed the run through the platform color
       // emoji typeface. On Linux/CrOS we can't reliably assert this in tests
       // because the bot image may not have Noto Color Emoji installed.
@@ -7174,10 +7069,8 @@ TEST_F(RenderTextTest,
          "on emoji presentation, update this test and the mixed-run guard.";
   const auto& run = run_list->runs()[0];
   EXPECT_GT(run->shape.glyph_count, 0U);
-#if !BUILDFLAG(IS_FUCHSIA)
   // Fuchsia does not bundle a suitable font to resolve all glyphs.
   EXPECT_EQ(0U, run->CountMissingGlyphs());
-#endif
 }
 
 // Verifies that emoji-default codepoints followed by VS-15 (U+FE0E) route
@@ -7202,9 +7095,6 @@ TEST_F(RenderTextTest, HarfBuzz_EmojiDefaultVS15PrefersTextPresentation) {
     const internal::TextRunList* run_list = GetHarfBuzzRunList();
     ASSERT_GE(run_list->size(), 1U);
     for (const auto& run : run_list->runs()) {
-#if BUILDFLAG(IS_WIN)
-      EXPECT_EQ(0U, run->CountMissingGlyphs()) << "VS-15 run rendered as tofu";
-#endif
       EXPECT_FALSE(
           TypefaceMayRenderColorEmojiForTest(run->font_params.skia_face.get()))
           << "VS-15 run was shaped with a color-emoji typeface";
@@ -7269,15 +7159,8 @@ TEST_F(RenderTextTest, HarfBuzz_SplitRunsWithMissingGlyphCJK) {
   RenderTextHarfBuzz* render_text = GetRenderText();
   render_text->SetText(u"㐇𠁠㐇𠁠");
 
-#if BUILDFLAG(IS_WIN)
-  // "㐇" and "𠁠" are in separate fonts on Windows.
-  EXPECT_EQ(std::vector<std::u16string>({u"㐇", u"𠁠", u"㐇", u"𠁠"}),
-            GetRunListStrings());
-  EXPECT_EQ("[0][1->2][3][4->5]", GetRunListStructureString());
-#else
   EXPECT_EQ(std::vector<std::u16string>({u"㐇𠁠㐇𠁠"}), GetRunListStrings());
   EXPECT_EQ("[0->5]", GetRunListStructureString());
-#endif  // BUILDFLAG(IS_WIN)
   CheckBoundsForCursorPositions();
 }
 
@@ -7350,16 +7233,9 @@ TEST_F(RenderTextTest, HarfBuzz_SplitRunsInFontCJKAndLatin) {
   RenderTextHarfBuzz* render_text = GetRenderText();
   render_text->SetText(u"㐇𠁠abc㐇𠁠");
 
-#if BUILDFLAG(IS_WIN)
-  // "㐇" and "𠁠" are in separate fonts on Windows.
-  EXPECT_EQ(std::vector<std::u16string>({u"㐇", u"𠁠", u"abc", u"㐇", u"𠁠"}),
-            GetRunListStrings());
-  EXPECT_EQ("[0][1->2][3->5][6][7->8]", GetRunListStructureString());
-#else
   EXPECT_EQ(std::vector<std::u16string>({u"㐇𠁠", u"abc", u"㐇𠁠"}),
             GetRunListStrings());
   EXPECT_EQ("[0->2][3->5][6->8]", GetRunListStructureString());
-#endif  // BUILDFLAG(IS_WIN)
 
   CheckBoundsForCursorPositions();
 }
@@ -7368,23 +7244,13 @@ TEST_F(RenderTextTest, HarfBuzz_SplitRunsInFontCJKAndLatinWithEliding) {
   RenderTextHarfBuzz* render_text = GetRenderText();
   render_text->SetText(u"aaaaaaaaaaaaaaaaaaaa㐇𠁠ꟺ");
 
-#if BUILDFLAG(IS_WIN)
-  // "㐇", "𠁠", and "ꟺ" are in separate fonts on Windows.
-  EXPECT_EQ("[0->19][20][21->22][23]", GetRunListStructureString());
-#else
   EXPECT_EQ("[0->19][20->22][23]", GetRunListStructureString());
-#endif  // BUILDFLAG(IS_WIN)
   EXPECT_EQ(u"aaaaaaaaaaaaaaaaaaaa㐇𠁠ꟺ", test_api()->GetLayoutText());
 
   // This is equivalent to "a...aaaa㐇𠁠ꟺ".
   render_text->ApplyEliding(true, gfx::Range(1, 15));
 
-#if BUILDFLAG(IS_WIN)
-  // "㐇", "𠁠", and "ꟺ" are in separate fonts on Windows.
-  EXPECT_EQ("[0][1][2->6][7][8->9][10]", GetRunListStructureString());
-#else
   EXPECT_EQ("[0][1][2->6][7->9][10]", GetRunListStructureString());
-#endif  // BUILDFLAG(IS_WIN)
   EXPECT_EQ(u"a…aaaaa㐇𠁠ꟺ", test_api()->GetLayoutText());
 
   // Now clear the previous eliding and set a new eliding at the end.
@@ -7449,14 +7315,9 @@ TEST_F(RenderTextTest, EmojiFlagGlyphCount) {
 
   const internal::TextRunList* run_list = GetHarfBuzzRunList();
   ASSERT_EQ(1U, run_list->runs().size());
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_APPLE)
   // On Linux and macOS, the flags should be found, so two glyphs result.
   EXPECT_EQ(2u, run_list->runs()[0]->shape.glyph_count);
-#elif BUILDFLAG(IS_ANDROID)
-  // It seems that some versions of android support the flags. Older versions
-  // don't support it.
-  EXPECT_TRUE(2u == run_list->runs()[0]->shape.glyph_count ||
-              4u == run_list->runs()[0]->shape.glyph_count);
 #else
   // Elsewhere, the flags are not found, so each surrogate pair gets a
   // placeholder glyph. Eventually, all platforms should have 2 glyphs.
@@ -7481,15 +7342,6 @@ TEST_F(RenderTextTest, HarfBuzz_ShapeRunsWithMultipleFonts) {
   EXPECT_EQ(expected, GetRunListStrings());
   EXPECT_EQ("[0->2][3][4->6]", GetRunListStructureString());
 
-#if BUILDFLAG(IS_WIN)
-  const std::vector<std::string> expected_fonts = {"Segoe UI Emoji", "Segoe UI",
-                                                   "Segoe UI Symbol"};
-
-  std::vector<std::string> mapped_fonts;
-  for (const auto& font_span : GetFontSpans())
-    mapped_fonts.push_back(font_span.first.GetFontName());
-  EXPECT_EQ(expected_fonts, mapped_fonts);
-#endif
 }
 
 TEST_F(RenderTextTest, GlyphBounds) {
@@ -7592,8 +7444,6 @@ TEST_F(RenderTextTest, StringFitsOwnWidth) {
   EXPECT_EQ(kString, render_text->GetDisplayText());
 }
 
-// TODO(crbug.com/40585825): Figure out why this fails on Android.
-#if !BUILDFLAG(IS_ANDROID)
 // Ensure that RenderText examines all of the fonts in its FontList before
 // falling back to other fonts.
 TEST_F(RenderTextTest, HarfBuzz_FontListFallback) {
@@ -7615,13 +7465,12 @@ TEST_F(RenderTextTest, HarfBuzz_FontListFallback) {
   ASSERT_EQ(static_cast<size_t>(1), spans.size());
   EXPECT_EQ(kSymbolFontName, spans[0].first.GetFontName());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Ensure that the fallback fonts offered by GetFallbackFonts() are tried. Note
 // this test assumes the font "Arial" doesn't provide a unicode glyph for a
 // particular character, and that there is a system fallback font which does.
-// TODO(msw): Fallback doesn't find a glyph on Linux and Android.
-#if !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+// TODO(msw): Fallback doesn't find a glyph on Linux.
+#if !BUILDFLAG(IS_LINUX)
 TEST_F(RenderTextTest, HarfBuzz_UnicodeFallback) {
   RenderTextHarfBuzz* render_text = GetRenderText();
   render_text->SetFontList(FontList("Arial, 12px"));
@@ -7632,8 +7481,7 @@ TEST_F(RenderTextTest, HarfBuzz_UnicodeFallback) {
   ASSERT_EQ(1U, run_list->size());
   EXPECT_EQ(0U, run_list->MissingGlyphCount());
 }
-#endif  // !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS) &&
-        // !BUILDFLAG(IS_ANDROID)
+#endif  // !BUILDFLAG(IS_LINUX)
 
 // Ensure that the fallback fonts offered by GetFallbackFont() support glyphs
 // for different languages.
@@ -7734,56 +7582,6 @@ const FallbackFontCase kComplexTextCases[] = {
     {"mixed1", u"www.اختبار.com"},
     {"mixed2", u"(اختبار)"},
     {"mixed3", u"/ זה (מבחן) /"},
-#if BUILDFLAG(IS_WIN)
-    {"asc_arb", u"abcښڛڜdef"},
-    {"devanagari", u"ञटठडढणतथ"},
-    {"ethiopic", u"መጩጪᎅⶹⶼ"},
-    {"greek", u"ξοπρς"},
-    {"kannada", u"ಠಡಢಣತಥ"},
-    {"lao", u"ປຝພຟມ"},
-    {"oriya", u"ଔକଖଗଘଙ"},
-    {"telugu_lat", u"aaఉయ!"},
-    {"common_math", u"ℳ: ¬ƒ(x)=½×¾"},
-    {"picto_title", u"☞☛test☚☜"},
-    {"common_numbers", u"𝟭𝟐⒓¹²"},
-    {"common_puncts", u",.!"},
-    {"common_space_math1", u" 𝓐"},
-    {"common_space_math2", u" 𝓉"},
-    {"common_split_spaces", u"♬  𝓐"},
-    {"common_mixed", u"\U0001d4c9\u24d4\U0001d42c"},
-    {"arrows", u"↰↱↲↳↴↵⇚⇛⇜⇝⇞⇟"},
-    {"arrows_space", u"↰ ↱ ↲ ↳ ↴ ↵ ⇚ ⇛ ⇜ ⇝ ⇞ ⇟"},
-    {"emoji_title", u"▶Feel goods"},
-    {"enclosed_alpha", u"ⒶⒷⒸⒹⒺⒻⒼ"},
-    {"shapes", u" ▶▷▸▹►▻◀◁◂◃◄◅"},
-    {"symbols", u"☂☎☏☝☫☬☭☮☯"},
-    {"symbols_space", u"☂ ☎ ☏ ☝ ☫ ☬ ☭ ☮ ☯"},
-    {"dingbats", u"✂✃✄✆✇✈"},
-    {"cjk_compatibility_ideographs", u"賈滑串句龜"},
-    {"lat_dev_ZWNJ", u"a\u200Cक"},
-    {"paren_picto", u"(☾☹☽)"},
-    {"emoji1", u"This is 💩!"},
-    {"emoji2", u"Look [🔝]"},
-    {"strange1", u"💔♬  𝓐 𝓉ⓔ𝐬т ＦỖ𝕣 ｃ卄尺𝕆ᵐ€  ♘👹"},
-    {"strange2", u"˜”*°•.˜”*°• A test for chrome •°*”˜.•°*”˜"},
-    {"strange3", u"𝐭єⓢт ｆσ𝐑 𝔠ʰ𝕣ό𝐌𝔢"},
-    {"strange4", u"тẸⓈ𝔱 𝔽𝕠ᖇ 𝕔𝐡ŕ𝔬ⓜẸ"},
-    {"url1", u"http://www.google.com"},
-    {"url2", u"http://www.nowhere.com/Lörick.html"},
-    {"url3", u"http://www.nowhere.com/تسجيل الدخول"},
-    {"url4", u"https://xyz.com:8080/تس(1)جيل الدخول"},
-    {"url5", u"http://www.script.com/test.php?abc=42&cde=12&f=%20%20"},
-    {"punct1", u"This‐is‑a‒test–for—punctuations"},
-    {"punct2", u"⁅All ‷magic‴ comes with a ‶price″⁆"},
-    {"punct3", u"⍟ Complete my sentence… †"},
-    {"parens", u"❝This❞ 「test」 has ((a)) 【lot】 [{of}] 〚parentheses〛"},
-    {"games", u"Let play: ♗♘⚀⚁♠♣"},
-    {"braille", u"⠞⠑⠎⠞ ⠋⠕⠗ ⠉⠓⠗⠕⠍⠑"},
-    {"emoticon1", u"¯\\_(ツ)_/¯"},
-    {"emoticon2", u"٩(⁎❛ᴗ❛⁎)۶"},
-    {"emoticon3", u"(͡° ͜ʖ ͡°)"},
-    {"emoticon4", u"[̲̅$̲̅(̲̅5̲̅)̲̅$̲̅]"},
-#endif
 };
 
 INSTANTIATE_TEST_SUITE_P(FallbackFontComplexTextCases,
@@ -7795,74 +7593,7 @@ INSTANTIATE_TEST_SUITE_P(FallbackFontComplexTextCases,
 // block. These tests work on Windows and Mac default fonts installation.
 // On other platforms, the fonts are mock (see test_fonts).
 const FallbackFontCase kCommonScriptCases[] = {
-#if BUILDFLAG(IS_WIN)
-    // The following tests are made to work on win7 and win10.
-    {"common00", u"\u237b\u2ac1\u24f5\u259f\u2a87\u23ea\u25d4\u2220"},
-    {"common01", u"\u2303\u2074\u2988\u32b6\u26a2\u24e5\u2a53\u2219"},
-    {"common02", u"\u29b2\u25fc\u2366\u24ae\u2647\u258e\u2654\u25fe"},
-    {"common03", u"\u21ea\u22b4\u29b0\u2a84\u0008\u2657\u2731\u2697"},
-    {"common04", u"\u2b3c\u2932\u21c8\u23cf\u20a1\u2aa2\u2344\u0011"},
-    {"common05", u"\u22c3\u2a56\u2340\u21b7\u26ba\u2798\u220f\u2404"},
-    {"common06", u"\u21f9\u25fd\u008e\u21e6\u2686\u21e4\u259f\u29ee"},
-    {"common07", u"\u231e\ufe39\u0008\u2349\u2262\u2270\uff09\u2b3b"},
-    {"common08", u"\u24a3\u236e\u29b2\u2259\u26ea\u2705\u00ae\u2a23"},
-    {"common09", u"\u33bd\u235e\u2018\u32ba\u2973\u02c1\u20b9\u25b4"},
-    {"common10", u"\u2245\u2a4d\uff19\u2042\u2aa9\u2658\u276e\uff40"},
-    {"common11", u"\u0007\u21b4\u23c9\u2593\u21ba\u00a0\u258f\u23b3"},
-    {"common12", u"\u2938\u250c\u2240\u2676\u2297\u2b07\u237e\u2a04"},
-    {"common13", u"\u2520\u233a\u20a5\u2744\u2445\u268a\u2716\ufe62"},
-    {"common14", u"\ufe4d\u25d5\u2ae1\u2a35\u2323\u273c\u26be\u2a3b"},
-    {"common15", u"\u2aa2\u0000\ufe65\u2962\u2573\u21f8\u2651\u02d2"},
-    {"common16", u"\u225c\u2283\u2960\u4de7\uff12\uffe1\u0016\u2905"},
-    {"common17", u"\uff07\u25aa\u2076\u259e\u226c\u2568\u0026\u2691"},
-    {"common18", u"\u2388\u21c2\u208d\u2a7f\u22d0\u2583\u2ad5\u240f"},
-    {"common19", u"\u230a\u27ac\u001e\u261e\u259d\u25c3\u33a5\u0011"},
-    {"common20", u"\ufe54\u29c7\u2477\u21ed\u2069\u4dfc\u2ae2\u21e8"},
-    {"common21", u"\u2131\u2ab7\u23b9\u2660\u2083\u24c7\u228d\u2a01"},
-    {"common22", u"\u2587\u2572\u21df\uff3c\u02cd\ufffd\u2404\u22b3"},
-    {"common23", u"\u4dc3\u02fe\uff09\u25a3\ufe14\u255c\u2128\u2698"},
-    {"common24", u"\u2b36\u3382\u02f6\u2752\uff16\u22cf\u00b0\u21d6"},
-    {"common25", u"\u2561\u23db\u2958\u2782\u22af\u2621\u24a3\u29ae"},
-    {"common26", u"\u2693\u22e2\u2988\u2987\u33ba\u2a94\u298e\u2328"},
-    {"common27", u"\u266c\u2aa5\u2405\uffeb\uff5c\u2902\u291e\u02e6"},
-    {"common28", u"\u2634\u32b2\u3385\u2032\u33be\u2366\u2ac7\u23cf"},
-    {"common29", u"\u2981\ua721\u25a9\u2320\u21cf\u295a\u2273\u2ac2"},
-    {"common30", u"\u22d9\u2465\u2347\u2a94\u4dca\u2389\u23b0\u208d"},
-    {"common31", u"\u21cc\u2af8\u2912\u23a4\u2271\u2303\u241e\u33a1"},
-#elif BUILDFLAG(IS_ANDROID)
-    {"common00", u"\u2497\uff04\u277c\u21b6\u2076\u21e4\u2068\u21b3"},
-    {"common01", u"\u2663\u2466\u338e\u226b\u2734\u21be\u3389\u00ab"},
-    {"common02", u"\u2062\u2197\u3392\u2681\u33be\u206d\ufe10\ufe34"},
-    {"common03", u"\u02db\u00b0\u02d3\u2745\u33d1\u21e4\u24e4\u33d6"},
-    {"common04", u"\u21da\u261f\u26a1\u2586\u27af\u2560\u21cd\u25c6"},
-    {"common05", u"\ufe51\uff17\u0027\u21fd\u24de\uff5e\u2606\u251f"},
-    {"common06", u"\u2493\u2466\u21fc\u226f\u202d\u21a9\u0040\u265d"},
-    {"common07", u"\u2103\u255a\u2153\u26be\u27ac\u222e\u2490\u21a4"},
-    {"common08", u"\u270b\u2486\u246b\u263c\u27b6\u21d9\u219d\u25a9"},
-    {"common09", u"\u002d\u2494\u25fd\u2321\u2111\u2511\u00d7\u2535"},
-    {"common10", u"\u2523\u203e\u25b2\ufe18\u2499\u2229\ufd3e\ufe16"},
-    {"common11", u"\u2133\u2716\u273f\u2064\u2248\u005c\u265f\u21e6"},
-    {"common12", u"\u2060\u246a\u231b\u2726\u25bd\ufe40\u002e\u25ca"},
-    {"common13", u"\ufe39\u24a2\ufe18\u254b\u249c\u3396\ua71f\u2466"},
-    {"common14", u"\u21b8\u2236\u251a\uff11\u2077\u0035\u27bd\u2013"},
-    {"common15", u"\u2668\u2551\u221a\u02bc\u2741\u2649\u2192\u00a1"},
-    {"common16", u"\u2211\u21ca\u24dc\u2536\u201b\u21c8\u2530\u25fb"},
-    {"common17", u"\u231a\u33d8\u2934\u27bb\u2109\u23ec\u20a9\u3000"},
-    {"common18", u"\u2069\u205f\u33d3\u2466\u24a1\u24dd\u21ac\u21e3"},
-    {"common19", u"\u2737\u219a\u21f1\u2285\u226a\u00b0\u27b2\u2746"},
-    {"common20", u"\u264f\u2539\u2202\u264e\u2548\u2530\u2111\u2007"},
-    {"common21", u"\u2799\u0035\u25e4\u265b\u24e2\u2044\u222b\u0021"},
-    {"common22", u"\u2728\u00a2\u2533\ufe43\u33c9\u27a2\u02f9\u005d"},
-    {"common23", u"\ufe68\u256c\u25b6\u276c\u2771\u33c4\u2712\u24b3"},
-    {"common24", u"\ufe5d\ufe31\ufe3d\u205e\u2512\u33b8\u272b\ufe4f"},
-    {"common25", u"\u24e7\u25fc\u2582\u2743\u2010\u2474\u2262\u251a"},
-    {"common26", u"\u2020\u211c\u24b4\u33c7\u2007\uff0f\u267f\u00b4"},
-    {"common27", u"\u266c\u3399\u2570\u33a4\u276e\u00a8\u2506\u24dc"},
-    {"common28", u"\u2202\ufe43\u2511\u2191\u339a\u33b0\u02d7\u2473"},
-    {"common29", u"\u2517\u2297\u2762\u2460\u25bd\u24a9\u21a7\ufe64"},
-    {"common30", u"\u2105\u2722\u275d\u249c\u21a2\u2590\u2260\uff5d"},
-    {"common31", u"\u33ba\u21c6\u2706\u02cb\ufe64\u02e6\u0374\u2493"},
-#elif BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
     {"common00", u"\u2153\u24e0\u2109\u02f0\u2a8f\u25ed\u02c5\u2716"},
     {"common01", u"\u02f0\u208c\u2203\u2518\u2067\u2270\u21f1\ufe66"},
     {"common02", u"\u2686\u2585\u2b15\u246f\u23e3\u21b4\u2394\ufe31"},
@@ -7909,30 +7640,6 @@ INSTANTIATE_TEST_SUITE_P(FallbackFontCommonScript,
                          ::testing::ValuesIn(kCommonScriptCases),
                          RenderTextTestWithFallbackFontCase::ParamInfoToString);
 
-#if BUILDFLAG(IS_WIN)
-// Ensures that locale is used for fonts selection.
-TEST_F(RenderTextTest, CJKFontWithLocale) {
-  const char16_t kCJKTest[] = u"\u8AA4\u904E\u9AA8";
-  static const char* kLocaleTests[] = {"zh-CN", "ja-JP", "ko-KR"};
-
-  std::set<std::string> tested_font_names;
-  for (const auto* locale : kLocaleTests) {
-    base::i18n::SetICUDefaultLocale(locale);
-    ResetRenderTextInstance();
-
-    RenderTextHarfBuzz* render_text = GetRenderText();
-    render_text->SetText(kCJKTest);
-
-    const std::vector<FontSpan> font_spans = GetFontSpans();
-    ASSERT_EQ(font_spans.size(), 1U);
-
-    // Expect the font name to be different for each locale.
-    bool unique_font_name =
-        tested_font_names.insert(font_spans[0].first.GetFontName()).second;
-    EXPECT_TRUE(unique_font_name);
-  }
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 TEST_F(RenderTextTest, SameFontAccrossIgnorableCodepoints) {
   RenderText* render_text = GetRenderText();
@@ -8169,8 +7876,7 @@ TEST_F(RenderTextTest, SubpixelRenderingSuppressed) {
   render_text->SetText(u"x");
 
   DrawVisualText();
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_LINUX)
   // On Linux, whether subpixel AA is supported is determined by the platform
   // FontConfig. Force it into a particular style after computing runs. Other
   // platforms use a known default FontRenderParams from a static local.
@@ -8185,8 +7891,7 @@ TEST_F(RenderTextTest, SubpixelRenderingSuppressed) {
 
   render_text->set_subpixel_rendering_suppressed(true);
   DrawVisualText();
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_FUCHSIA)
+#if BUILDFLAG(IS_LINUX)
   // For Linux, runs shouldn't be re-calculated, and the suppression of the
   // SUBPIXEL_RENDERING_RGB set above should now take effect. But, after
   // checking, apply the override anyway to be explicit that it is suppressed.
@@ -9287,7 +8992,7 @@ TEST_F(RenderTextTest, GetLookupDataForRange_Obscured) {
   validate();
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 TEST_F(RenderTextTest, StringSizeUpdatedWhenDeviceScaleFactorChanges) {
   RenderText* render_text = GetRenderText();
   render_text->SetText(u"Test - 1");

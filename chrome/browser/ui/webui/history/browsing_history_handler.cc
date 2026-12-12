@@ -34,22 +34,15 @@
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
-#include "chrome/browser/supervised_user/supervised_user_url_filtering_service_factory.h"
-#include "chrome/browser/sync/device_info_sync_service_factory.h"
-#include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/chrome_pages.h"
-#include "chrome/browser/ui/hats/hats_service.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"
-#include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
 #include "chrome/browser/ui/url_identity.h"
 #include "chrome/browser/ui/webui/favicon_source.h"
 #include "chrome/browser/ui/webui/signin/signin_utils.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
 #include "chrome/common/buildflags.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
@@ -60,10 +53,6 @@
 #include "components/favicon/core/large_icon_service.h"
 #include "components/favicon_base/favicon_url_parser.h"
 #include "components/history/core/browser/features.h"
-#include "components/history_clusters/core/config.h"
-#include "components/history_clusters/core/features.h"
-#include "components/history_clusters/core/history_clusters_prefs.h"
-#include "components/history_embeddings/core/history_embeddings_features.h"
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/prefs/pref_service.h"
 #include "components/query_parser/snippet.h"
@@ -72,13 +61,6 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/supervised_user/core/browser/supervised_user_url_filtering_service.h"
-#include "components/supervised_user/core/browser/supervised_user_utils.h"
-#include "components/sync/protocol/sync_enums.pb.h"
-#include "components/sync/service/sync_service.h"
-#include "components/sync_device_info/device_info.h"
-#include "components/sync_device_info/device_info_sync_service.h"
-#include "components/sync_device_info/device_info_tracker.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_ui.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -89,13 +71,8 @@
 using bookmarks::BookmarkModel;
 using history::BrowsingHistoryService;
 using history::HistoryService;
-using history::WebHistoryService;
 
 namespace {
-
-#if !BUILDFLAG(IS_CHROMEOS)
-constexpr int kHistorySyncPromoShownThreshold = 5;
-constexpr base::TimeDelta kHistorySyncPromoCooldown = base::Days(7);
 
 history::mojom::AccountInfoPtr CreateAccountInfoDataMojo(
     const AccountInfo& info) {
@@ -105,52 +82,6 @@ history::mojom::AccountInfoPtr CreateAccountInfoDataMojo(
   account_info_mojo->account_image_src =
       GURL(signin::GetAccountPictureUrl(info));
   return account_info_mojo;
-}
-#endif
-
-// Identifiers for the type of device from which a history entry originated.
-static const char kDeviceTypeLaptop[] = "laptop";
-static const char kDeviceTypePhone[] = "phone";
-static const char kDeviceTypeTablet[] = "tablet";
-
-// Gets the name and type of a device for the given sync client ID.
-// |name| and |type| are out parameters.
-void GetDeviceNameAndType(const syncer::DeviceInfoTracker* tracker,
-                          const std::string& client_id,
-                          std::string* name,
-                          std::string* type) {
-  // DeviceInfoTracker must be syncing in order for remote history entries to
-  // be available.
-  DCHECK(tracker);
-  DCHECK(tracker->IsSyncing());
-
-  const syncer::DeviceInfo* device_info = tracker->GetDeviceInfo(client_id);
-  if (device_info) {
-    *name = device_info->client_name();
-    switch (device_info->form_factor()) {
-      case syncer::DeviceInfo::FormFactor::kPhone:
-        *type = kDeviceTypePhone;
-        break;
-      case syncer::DeviceInfo::FormFactor::kTablet:
-        *type = kDeviceTypeTablet;
-        break;
-      // return the laptop icon as default.
-      case syncer::DeviceInfo::FormFactor::kUnknown:
-        [[fallthrough]];
-      case syncer::DeviceInfo::FormFactor::kAutomotive:
-        [[fallthrough]];
-      case syncer::DeviceInfo::FormFactor::kWearable:
-        [[fallthrough]];
-      case syncer::DeviceInfo::FormFactor::kTv:
-        [[fallthrough]];
-      case syncer::DeviceInfo::FormFactor::kDesktop:
-        *type = kDeviceTypeLaptop;
-    }
-    return;
-  }
-
-  *name = l10n_util::GetStringUTF8(IDS_HISTORY_UNKNOWN_DEVICE);
-  *type = kDeviceTypeLaptop;
 }
 
 // Formats `entry`'s URL and title and adds them to `result`.
@@ -184,35 +115,6 @@ std::pair<std::string, std::string> SetHistoryEntryUrlAndTitle(
   return std::make_tuple(entry.url.spec(), base::UTF16ToUTF8(title_to_set));
 }
 
-// Helper function to check if entry is present in local database (local-side
-// history).
-bool IsUrlInLocalDatabase(const BrowsingHistoryService::HistoryEntry& entry) {
-  switch (entry.entry_type) {
-    case BrowsingHistoryService::HistoryEntry::EntryType::EMPTY_ENTRY:
-    case BrowsingHistoryService::HistoryEntry::EntryType::REMOTE_ENTRY:
-      return false;
-    case BrowsingHistoryService::HistoryEntry::EntryType::LOCAL_ENTRY:
-    case BrowsingHistoryService::HistoryEntry::EntryType::COMBINED_ENTRY:
-      return true;
-  }
-  NOTREACHED();
-}
-
-// Helper function to check if entry is present in user remote data (server-side
-// history).
-bool IsEntryInRemoteUserData(
-    const BrowsingHistoryService::HistoryEntry& entry) {
-  switch (entry.entry_type) {
-    case BrowsingHistoryService::HistoryEntry::EntryType::EMPTY_ENTRY:
-    case BrowsingHistoryService::HistoryEntry::EntryType::LOCAL_ENTRY:
-      return false;
-    case BrowsingHistoryService::HistoryEntry::EntryType::REMOTE_ENTRY:
-    case BrowsingHistoryService::HistoryEntry::EntryType::COMBINED_ENTRY:
-      return true;
-  }
-  NOTREACHED();
-}
-
 // Expected URL types for `UrlIdentity::CreateFromUrl()`.
 constexpr UrlIdentity::TypeSet allowed_types = {
     UrlIdentity::Type::kDefault, UrlIdentity::Type::kFile,
@@ -221,26 +123,11 @@ constexpr UrlIdentity::FormatOptions url_identity_options{
     .default_options = {UrlIdentity::DefaultFormatOptions::
                             kOmitSchemePathAndTrivialSubdomains}};
 
-history::mojom::FilteringBehavior FilteringBehaviorToMojom(
-    supervised_user::FilteringBehavior filtering_behavior) {
-  switch (filtering_behavior) {
-    case supervised_user::FilteringBehavior::kAllow:
-      return history::mojom::FilteringBehavior::kAllow;
-    case supervised_user::FilteringBehavior::kBlock:
-      return history::mojom::FilteringBehavior::kBlock;
-    case supervised_user::FilteringBehavior::kInvalid:
-      return history::mojom::FilteringBehavior::kInvalid;
-    default:
-      return history::mojom::FilteringBehavior::kUnknown;
-  }
-}
-
 // Converts `entry` to a history::mojom::QueryResult to be owned by the caller.
 history::mojom::HistoryEntryPtr HistoryEntryToMojom(
     const BrowsingHistoryService::HistoryEntry& entry,
     BookmarkModel* bookmark_model,
     Profile& profile,
-    const syncer::DeviceInfoTracker* tracker,
     base::Clock* clock) {
   auto result_mojom = history::mojom::HistoryEntry::New();
   base::DictValue dictionary;
@@ -313,47 +200,15 @@ history::mojom::HistoryEntryPtr HistoryEntryToMojom(
     date_time_of_day = base::TimeFormatTimeOfDay(entry.time);
   }
 
-  std::string device_name;
-  std::string device_type;
-  if (!entry.client_id.empty()) {
-    GetDeviceNameAndType(tracker, entry.client_id, &device_name, &device_type);
-  }
-
-  result_mojom->device_name = device_name;
-  result_mojom->device_type = device_type;
-
-  supervised_user::FilteringBehavior filtering_behavior;
-  if (profile.IsChild()) {
-    filtering_behavior =
-        supervised_user::SupervisedUserUrlFilteringServiceFactory::
-            GetForProfile(&profile)
-                ->GetFilteringBehavior(entry.url.GetWithEmptyPath())
-                .behavior;
-    is_blocked_visit = entry.blocked_visit;
-    result_mojom->host_filtering_behavior =
-        FilteringBehaviorToMojom(filtering_behavior);
-  } else {
-    result_mojom->host_filtering_behavior =
-        history::mojom::FilteringBehavior::kUnknown;
-  }
+  result_mojom->host_filtering_behavior =
+      history::mojom::FilteringBehavior::kUnknown;
 
   result_mojom->date_time_of_day = base::UTF16ToUTF8(date_time_of_day);
   result_mojom->date_relative_day = base::UTF16ToUTF8(date_relative_day);
   result_mojom->snippet = base::UTF16ToUTF8(snippet_string);
   result_mojom->starred = bookmark_model->IsBookmarked(entry.url);
   result_mojom->blocked_visit = is_blocked_visit;
-  result_mojom->is_url_in_remote_user_data = IsEntryInRemoteUserData(entry);
-  result_mojom->remote_icon_url_for_uma = entry.remote_icon_url_for_uma.spec();
   result_mojom->is_actor_visit = entry.is_actor_visit;
-
-  // Additional debugging fields shown only if the debug feature is enabled.
-  if (history_clusters::GetConfig().user_visible_debug) {
-    auto debug_mojom = history::mojom::DebugInfo::New();
-    debug_mojom->is_url_in_local_database = IsUrlInLocalDatabase(entry);
-    debug_mojom->visit_count = entry.visit_count;
-    debug_mojom->typed_count = entry.typed_count;
-    result_mojom->debug = std::move(debug_mojom);
-  }
 
   // Initialize critical_actions array.
   result_mojom->critical_actions =
@@ -402,45 +257,6 @@ void BrowsingHistoryHandler::SetPage(
     std::move(deferred_callback).Run();
   }
   deferred_callbacks_.clear();
-
-  HatsService* hats_service =
-      HatsServiceFactory::GetForProfile(profile_,
-                                        /* create_if_necessary = */ true);
-  if (!hats_service) {
-    return;
-  }
-
-  // Experiment group HaTS survey should trigger if the HaTS experiment group
-  // feature is enabled and any of the history improvement features is enabled.
-  // Check the HaTS feature last, so that clients are only counted as active if
-  // one of the other feature is enabled.
-  if ((history::IsBrowsingHistoryActorIntegrationM3Enabled() ||
-       base::FeatureList::IsEnabled(
-           history::kBrowsingHistorySimilarVisitsGrouping)) &&
-      base::FeatureList::IsEnabled(
-          features::kHappinessTrackingSurveysForDesktopHistoryPageExperiment)) {
-    hats_service->LaunchDelayedSurveyForWebContents(
-        kHatsSurveyTriggerHistoryPageExperiment, web_contents_,
-        features::kHappinessTrackingSurveysForDesktopHistoryPageExperimentTime
-            .Get()
-            .InMilliseconds());
-  }
-
-  // Control group HaTS survey should trigger if the HaTS control group feature
-  // is enabled and none of the history improvement features is enabled.
-  // Check the HaTS feature last, so that clients are only counted as active if
-  // all of the other features are disabled.
-  if (!history::IsBrowsingHistoryActorIntegrationM3Enabled() &&
-      !base::FeatureList::IsEnabled(
-          history::kBrowsingHistorySimilarVisitsGrouping) &&
-      base::FeatureList::IsEnabled(
-          features::kHappinessTrackingSurveysForDesktopHistoryPageControl)) {
-    hats_service->LaunchDelayedSurveyForWebContents(
-        kHatsSurveyTriggerHistoryPageControl, web_contents_,
-        features::kHappinessTrackingSurveysForDesktopHistoryPageControlTime
-            .Get()
-            .InMilliseconds());
-  }
 }
 
 void BrowsingHistoryHandler::ShowSidePanelUI() {
@@ -452,10 +268,8 @@ void BrowsingHistoryHandler::ShowSidePanelUI() {
 void BrowsingHistoryHandler::StartQueryHistory() {
   HistoryService* local_history = HistoryServiceFactory::GetForProfile(
       profile_, ServiceAccessType::EXPLICIT_ACCESS);
-  syncer::SyncService* sync_service =
-      SyncServiceFactory::GetForProfile(profile_);
-  browsing_history_service_ = std::make_unique<BrowsingHistoryService>(
-      this, local_history, sync_service);
+  browsing_history_service_ =
+      std::make_unique<BrowsingHistoryService>(this, local_history);
 
   // 150 = RESULTS_PER_PAGE from chrome/browser/resources/history/constants.js
   SendHistoryQuery(150, std::string(), std::nullopt, true, true);
@@ -569,168 +383,17 @@ void BrowsingHistoryHandler::OpenClearBrowsingDataDialog() {
 }
 
 void BrowsingHistoryHandler::TurnOnHistorySync() {
-#if !BUILDFLAG(IS_CHROMEOS)
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents_);
   if (browser) {
     signin_ui_util::SignInAndEnableHistorySync(
         browser, profile_, signin_metrics::AccessPoint::kRecentTabs);
   }
-#else
-  // This is not expected to be called on ChromeOS as the screen that uses this
-  // function is never shown for ChromeOS (using <if expr="not is_chromeos">).
-  NOTREACHED();
-#endif
 }
-
-#if !BUILDFLAG(IS_CHROMEOS)
-void BrowsingHistoryHandler::ShouldShowHistoryPageHistorySyncPromo(
-    ShouldShowHistoryPageHistorySyncPromoCallback callback) {
-  const int promo_shown_count = GetHistoryPageHistorySyncPromoShownCount();
-
-  // If the promo has been shown more than the threshold, the promo should not
-  // be shown.
-  if (promo_shown_count >= kHistorySyncPromoShownThreshold) {
-    std::move(callback).Run(false);
-    return;
-  }
-
-  const bool shown_after_dismissal =
-      IsHistoryPageHistorySyncPromoShownAfterDismissal();
-  // If the promo was dismissed and shown once after dismissal, the promo should
-  // not be shown anymore.
-  if (shown_after_dismissal) {
-    std::move(callback).Run(false);
-    return;
-  }
-  const base::Time last_dismissed_timestamp =
-      GetHistoryPageHistorySyncPromoLastDismissedTimestamp();
-  const bool was_dismissed = !last_dismissed_timestamp.is_null();
-  // If the promo was dismissed and the cooldown has not passed, the promo
-  // should not be shown.
-  if (was_dismissed &&
-      clock_->Now() < last_dismissed_timestamp + kHistorySyncPromoCooldown) {
-    std::move(callback).Run(false);
-    return;
-  }
-
-  std::move(callback).Run(true);
-}
-
-void BrowsingHistoryHandler::RecordHistoryPageHistorySyncPromoDismissed() {
-  SetHistoryPageHistorySyncPromoLastDismissedTimestamp(clock_->Now());
-}
-
-void BrowsingHistoryHandler::IncrementHistoryPageHistorySyncPromoShownCount() {
-  IncrementHistoryPageHistorySyncPromoShownCountPref();
-
-  const base::Time last_dismissed_timestamp =
-      GetHistoryPageHistorySyncPromoLastDismissedTimestamp();
-  const bool was_dismissed = !last_dismissed_timestamp.is_null();
-  if (was_dismissed) {
-    SetHistoryPageHistorySyncPromoShownAfterDismissal();
-  }
-}
-
-int BrowsingHistoryHandler::GetHistoryPageHistorySyncPromoShownCount() const {
-  const AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
-  if (account.GetGaiaId().empty()) {
-    return profile_->GetPrefs()->GetInteger(
-        prefs::kHistoryPageHistorySyncPromoShownCountPerProfile);
-  }
-
-  return SigninPrefs(*profile_->GetPrefs())
-      .GetHistoryPageHistorySyncPromoShownCount(account.GetGaiaId());
-}
-
-base::Time
-BrowsingHistoryHandler::GetHistoryPageHistorySyncPromoLastDismissedTimestamp()
-    const {
-  const AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
-  if (account.GetGaiaId().empty()) {
-    return profile_->GetPrefs()->GetTime(
-        prefs::kHistoryPageHistorySyncPromoLastDismissedTimestampPerProfile);
-  }
-
-  return SigninPrefs(*profile_->GetPrefs())
-      .GetHistoryPageHistorySyncPromoLastDismissedTimestamp(account.GetGaiaId())
-      .value_or(base::Time());
-}
-
-bool BrowsingHistoryHandler::IsHistoryPageHistorySyncPromoShownAfterDismissal()
-    const {
-  const AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
-  if (account.GetGaiaId().empty()) {
-    return profile_->GetPrefs()->GetBoolean(
-        prefs::kHistoryPageHistorySyncPromoShownAfterDismissalPerProfile);
-  }
-
-  return SigninPrefs(*profile_->GetPrefs())
-      .GetHistoryPageHistorySyncPromoShownAfterDismissal(account.GetGaiaId());
-}
-
-void BrowsingHistoryHandler::
-    SetHistoryPageHistorySyncPromoLastDismissedTimestamp(base::Time time) {
-  const AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
-  if (account.GetGaiaId().empty()) {
-    profile_->GetPrefs()->SetTime(
-        prefs::kHistoryPageHistorySyncPromoLastDismissedTimestampPerProfile,
-        time);
-  } else {
-    SigninPrefs(*profile_->GetPrefs())
-        .SetHistoryPageHistorySyncPromoLastDismissedTimestamp(
-            account.GetGaiaId(), time);
-  }
-}
-
-void BrowsingHistoryHandler::
-    IncrementHistoryPageHistorySyncPromoShownCountPref() {
-  const AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
-  if (account.GetGaiaId().empty()) {
-    const int promo_shown_count = profile_->GetPrefs()->GetInteger(
-        prefs::kHistoryPageHistorySyncPromoShownCountPerProfile);
-    profile_->GetPrefs()->SetInteger(
-        prefs::kHistoryPageHistorySyncPromoShownCountPerProfile,
-        promo_shown_count + 1);
-  } else {
-    SigninPrefs(*profile_->GetPrefs())
-        .IncrementHistoryPageHistorySyncPromoShownCount(account.GetGaiaId());
-  }
-}
-
-void BrowsingHistoryHandler::
-    SetHistoryPageHistorySyncPromoShownAfterDismissal() {
-  const AccountInfo account = signin_ui_util::GetSingleAccountForPromos(
-      &identity_manager_.get(),
-      AccountPreviewDataServiceFactory::GetForProfile(profile_));
-  if (account.GetGaiaId().empty()) {
-    profile_->GetPrefs()->SetBoolean(
-        prefs::kHistoryPageHistorySyncPromoShownAfterDismissalPerProfile, true);
-  } else {
-    SigninPrefs(*profile_->GetPrefs())
-        .SetHistoryPageHistorySyncPromoShownAfterDismissal(account.GetGaiaId());
-  }
-}
-#endif
 
 void BrowsingHistoryHandler::RemoveBookmark(const std::string& url) {
   BookmarkModel* model = BookmarkModelFactory::GetForBrowserContext(profile_);
   bookmarks::RemoveAllBookmarks(model, GURL(url), FROM_HERE);
-}
-//
-void BrowsingHistoryHandler::SetLastSelectedTab(const int last_tab) {
-  profile_->GetPrefs()->SetInteger(history_clusters::prefs::kLastSelectedTab,
-                                   last_tab);
 }
 
 void BrowsingHistoryHandler::OnQueryComplete(
@@ -776,12 +439,6 @@ void BrowsingHistoryHandler::HandleQueryResults(
   BookmarkModel* bookmark_model =
       BookmarkModelFactory::GetForBrowserContext(profile_);
 
-  const syncer::DeviceInfoTracker* tracker =
-      DeviceInfoSyncServiceFactory::GetForProfile(profile_)
-          ->GetDeviceInfoTracker();
-
-  DCHECK(tracker);
-
   absl::flat_hash_map<history::VisitID,
                       std::vector<history::mojom::CriticalActionPtr>>
       actions_by_visit_id;
@@ -795,7 +452,7 @@ void BrowsingHistoryHandler::HandleQueryResults(
   std::vector<history::mojom::HistoryEntryPtr> results_mojom;
   for (const BrowsingHistoryService::HistoryEntry& entry : results) {
     history::mojom::HistoryEntryPtr entry_mojom =
-        HistoryEntryToMojom(entry, bookmark_model, *profile_, tracker, clock_);
+        HistoryEntryToMojom(entry, bookmark_model, *profile_, clock_);
 
     if (entry.is_actor_visit) {
       for (history::VisitID visit_id : entry.all_visit_ids) {
@@ -847,25 +504,12 @@ void BrowsingHistoryHandler::HistoryDeleted() {
   }
 }
 
-void BrowsingHistoryHandler::HasOtherFormsOfBrowsingHistory(
-    bool has_other_forms,
-    bool has_synced_results) {
-  if (page_) {
-    page_->OnHasOtherFormsChanged(has_other_forms);
-  } else {
-    deferred_callbacks_.push_back(base::BindOnce(
-        &BrowsingHistoryHandler::HasOtherFormsOfBrowsingHistory,
-        weak_factory_.GetWeakPtr(), has_other_forms, has_synced_results));
-  }
-}
-
 Profile* BrowsingHistoryHandler::GetProfile() {
   return profile_;
 }
 
 void BrowsingHistoryHandler::RequestAccountInfo(
     RequestAccountInfoCallback callback) {
-#if !BUILDFLAG(IS_CHROMEOS)
   AccountInfo account_info = signin_ui_util::GetSingleAccountForPromos(
       &identity_manager_.get(),
       AccountPreviewDataServiceFactory::GetForProfile(profile_));
@@ -874,16 +518,10 @@ void BrowsingHistoryHandler::RequestAccountInfo(
   if (!identity_manager_observation_.IsObserving()) {
     identity_manager_observation_.Observe(&identity_manager_.get());
   }
-#else
-  // This is not expected to be called on ChromeOS as the screen that uses this
-  // function is never shown for ChromeOS (using <if expr="not is_chromeos">).
-  NOTREACHED();
-#endif
 }
 
 void BrowsingHistoryHandler::OnExtendedAccountInfoUpdated(
     const AccountInfo& info) {
-#if !BUILDFLAG(IS_CHROMEOS)
   AccountInfo account_to_display = signin_ui_util::GetSingleAccountForPromos(
       &identity_manager_.get(),
       AccountPreviewDataServiceFactory::GetForProfile(profile_));
@@ -893,9 +531,4 @@ void BrowsingHistoryHandler::OnExtendedAccountInfoUpdated(
     return;
   }
   page_->SendAccountInfo(CreateAccountInfoDataMojo(info));
-#else
-  // This is not expected to be called on ChromeOS as the screen that uses this
-  // function is never shown for ChromeOS (using <if expr="not is_chromeos">).
-  NOTREACHED();
-#endif
 }

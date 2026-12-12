@@ -20,7 +20,6 @@
 #include "base/test/test_simple_task_runner.h"
 #include "base/time/tick_clock.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace base {
@@ -34,9 +33,7 @@ constexpr TimeDelta kLongTestDelay = Minutes(10);
 const test::TaskEnvironment::MainThreadType testing_main_threads[] = {
     test::TaskEnvironment::MainThreadType::DEFAULT,
     test::TaskEnvironment::MainThreadType::IO,
-#if !BUILDFLAG(IS_IOS)  // iOS does not allow direct running of the UI loop.
     test::TaskEnvironment::MainThreadType::UI,
-#endif
 };
 
 class Receiver {

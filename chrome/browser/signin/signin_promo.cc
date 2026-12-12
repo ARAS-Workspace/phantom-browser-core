@@ -12,14 +12,12 @@
 #include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/google/google_brand.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/signin_promo_util.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/url_constants.h"
-#include "components/google/core/common/google_util.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/signin_metrics.h"
@@ -28,16 +26,10 @@
 #include "components/sync/base/features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition_config.h"
-#include "device/bluetooth/bluetooth_adapter.h"
-#include "device/bluetooth/bluetooth_adapter_factory.h"
 #include "extensions/browser/guest_view/web_view/web_view_guest.h"
 #include "google_apis/gaia/gaia_urls.h"
 #include "net/base/url_util.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
 
 namespace signin {
 
@@ -46,7 +38,6 @@ const char kSignInPromoQueryKeyAutoClose[] = "auto_close";
 const char kSignInPromoQueryKeyForceKeepData[] = "force_keep_data";
 const char kSignInPromoQueryKeyReason[] = "reason";
 
-#if !BUILDFLAG(IS_CHROMEOS)
 GURL GetEmbeddedPromoURL(signin_metrics::AccessPoint access_point,
                          signin_metrics::Reason reason,
                          bool auto_close) {
@@ -79,7 +70,6 @@ GURL GetEmbeddedReauthURLWithEmail(signin_metrics::AccessPoint access_point,
   url = net::AppendQueryParameter(url, "validateEmail", "1");
   return net::AppendQueryParameter(url, "readOnlyEmail", "1");
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 GURL GetChromeSyncURLForDice(ChromeSyncUrlArgs args) {
@@ -123,34 +113,8 @@ GURL GetChromeSyncURLForDice(ChromeSyncUrlArgs args) {
                                       exp_param);
     }
   }
-  static const char kMagiChromeHybridTransportSupportedHistogram[] =
-      "Signin.MagiChrome.HybridTransportSupported";
-  // Record hybrid transport signal histogram.
-  IsHybridTransportSupportedForQrCodeSignin(base::BindOnce([](bool can_start) {
-    base::UmaHistogramBoolean(kMagiChromeHybridTransportSupportedHistogram,
-                              can_start);
-  }));
 
   return url;
-}
-
-void IsHybridTransportSupportedForQrCodeSignin(
-    base::OnceCallback<void(bool)> callback) {
-  if (!device::BluetoothAdapterFactory::Get()->IsLowEnergySupported()) {
-    std::move(callback).Run(false);
-    return;
-  }
-  device::BluetoothAdapterFactory::Get()->GetAdapter(base::BindOnce(
-      [](base::OnceCallback<void(bool)> callback,
-         scoped_refptr<device::BluetoothAdapter> adapter) {
-        bool can_show =
-            adapter && adapter->IsPresent() &&
-            adapter->GetOsPermissionStatus() ==
-                device::BluetoothAdapter::PermissionStatus::kAllowed &&
-            adapter->IsPowered();
-        std::move(callback).Run(can_show);
-      },
-      std::move(callback)));
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -219,8 +183,6 @@ void RegisterProfilePrefs(
   registry->RegisterIntegerPref(prefs::kDiceSigninUserMenuPromoCount, 0);
   registry->RegisterIntegerPref(
       prefs::kAutofillSignInPromoDismissCountPerProfile, 0);
-  registry->RegisterIntegerPref(prefs::kPasswordSignInPromoShownCountPerProfile,
-                                0);
   registry->RegisterIntegerPref(prefs::kAddressSignInPromoShownCountPerProfile,
                                 0);
   registry->RegisterIntegerPref(prefs::kBookmarkSignInPromoShownCountPerProfile,
@@ -239,20 +201,9 @@ void RegisterProfilePrefs(
   registry->RegisterIntegerPref(
       prefs::kBookmarkSignInPromoShownCountPerProfileForLimitsExperiment, 0);
   registry->RegisterIntegerPref(
-      prefs::kPasswordSignInPromoShownCountPerProfileForLimitsExperiment, 0);
-  registry->RegisterIntegerPref(
       prefs::kAddressSignInPromoDismissCountPerProfileForLimitsExperiment, 0);
   registry->RegisterIntegerPref(
-      prefs::kPasswordSignInPromoDismissCountPerProfileForLimitsExperiment, 0);
-  registry->RegisterIntegerPref(
       prefs::kBookmarkSignInPromoDismissCountPerProfileForLimitsExperiment, 0);
-  registry->RegisterIntegerPref(
-      prefs::kSearchAIModeSignInPromoShownCountPerProfile, 0);
-  registry->RegisterIntegerPref(
-      prefs::kSearchAIModeSignInPromoDismissCountPerProfile, 0);
-  registry->RegisterTimePref(
-      prefs::kSearchAIModeSignInPromoLastImpressionTimestampPerProfile,
-      base::Time());
 }
 
 }  // namespace signin

@@ -34,15 +34,10 @@ const preferencesToTest = [
   {
     root: chrome.privacy.services,
     preferences: {
-      alternateErrorPagesEnabled: false,
       autofillEnabled: false,
       autofillAddressEnabled: false,
       autofillCreditCardEnabled: false,
-      passwordSavingEnabled: false,
-      safeBrowsingEnabled: false,
-      safeBrowsingExtendedReportingEnabled: false,
       searchSuggestEnabled: false,
-      spellingServiceEnabled: false,
       translationServiceEnabled: false,
     },
   },

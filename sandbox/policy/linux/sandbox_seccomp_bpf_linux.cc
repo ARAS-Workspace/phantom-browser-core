@@ -34,7 +34,6 @@
 #include "sandbox/linux/seccomp-bpf-helpers/syscall_sets.h"
 #include "sandbox/linux/seccomp-bpf/sandbox_bpf.h"
 #include "sandbox/linux/system_headers/linux_syscalls.h"
-#include "sandbox/policy/chromecast_sandbox_allowlist_buildflags.h"
 #include "sandbox/policy/linux/bpf_audio_policy_linux.h"
 #include "sandbox/policy/linux/bpf_base_policy_linux.h"
 #include "sandbox/policy/linux/bpf_cdm_policy_linux.h"
@@ -48,29 +47,17 @@
 #include "sandbox/policy/linux/bpf_print_backend_policy_linux.h"
 #include "sandbox/policy/linux/bpf_print_compositor_policy_linux.h"
 #include "sandbox/policy/linux/bpf_renderer_policy_linux.h"
-#include "sandbox/policy/linux/bpf_screen_ai_policy_linux.h"
 #include "sandbox/policy/linux/bpf_service_policy_linux.h"
-#include "sandbox/policy/linux/bpf_speech_recognition_policy_linux.h"
 #include "sandbox/policy/linux/bpf_utility_policy_linux.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "sandbox/policy/features.h"
-#include "sandbox/policy/linux/bpf_ime_policy_linux.h"
-#include "sandbox/policy/linux/bpf_nearby_policy_linux.h"
-#include "sandbox/policy/linux/bpf_tts_policy_linux.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "media/gpu/buildflags.h"    // nogncheck
 #include "media/media_buildflags.h"  // nogncheck
 #if BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
 #include "sandbox/policy/linux/bpf_hardware_video_decoding_policy_linux.h"
 #endif  // BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#include "sandbox/policy/linux/bpf_on_device_translation_policy_linux.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 
 using sandbox::bpf_dsl::Allow;
 using sandbox::bpf_dsl::ResultExpr;
@@ -95,19 +82,7 @@ namespace {
 // in its dependencies. Make sure to not link things that are not needed.
 #if !defined(IN_NACL_HELPER)
 inline bool IsChromeOS() {
-#if BUILDFLAG(IS_CHROMEOS)
-  return true;
-#else
   return false;
-#endif
-}
-
-inline bool UseChromecastSandboxAllowlist() {
-#if BUILDFLAG(ENABLE_CHROMECAST_GPU_SANDBOX_ALLOWLIST)
-  return true;
-#else
-  return false;
-#endif
 }
 
 inline bool IsArchitectureArm() {
@@ -121,7 +96,7 @@ inline bool IsArchitectureArm() {
 std::unique_ptr<BPFBasePolicy> GetGpuProcessSandbox(
     const SandboxSeccompBPF::Options& options,
     MremapPolicy mremap_policy) {
-  if (IsChromeOS() || UseChromecastSandboxAllowlist()) {
+  if (IsChromeOS()) {
     if (IsArchitectureArm()) {
       return std::make_unique<CrosArmGpuProcessPolicy>(
           mremap_policy, base::CommandLine::ForCurrentProcess()->HasSwitch(
@@ -204,13 +179,7 @@ std::unique_ptr<BPFBasePolicy> SandboxSeccompBPF::PolicyForSandboxType(
       return std::make_unique<ServiceProcessPolicy>();
     case sandbox::mojom::Sandbox::kServiceWithJit:
       return std::make_unique<ServiceProcessPolicy>();
-    case sandbox::mojom::Sandbox::kSpeechRecognition:
-      return std::make_unique<SpeechRecognitionProcessPolicy>();
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-    case sandbox::mojom::Sandbox::kOnDeviceTranslation:
-      return std::make_unique<OnDeviceTranslationProcessPolicy>();
-    case sandbox::mojom::Sandbox::kScreenAI:
-      return std::make_unique<ScreenAIProcessPolicy>();
+#if BUILDFLAG(IS_LINUX)
     case sandbox::mojom::Sandbox::kShapeDetection:
       return std::make_unique<UtilityProcessPolicy>();
 #if BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
@@ -226,15 +195,7 @@ std::unique_ptr<BPFBasePolicy> SandboxSeccompBPF::PolicyForSandboxType(
       // just for hardware video encoding.
       return GetGpuProcessSandbox(options, MremapPolicy::kBlock);
 #endif  // BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_CHROMEOS)
-    case sandbox::mojom::Sandbox::kIme:
-      return std::make_unique<ImeProcessPolicy>();
-    case sandbox::mojom::Sandbox::kTts:
-      return std::make_unique<TtsProcessPolicy>();
-    case sandbox::mojom::Sandbox::kNearby:
-      return std::make_unique<NearbyProcessPolicy>();
-#endif  // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
     case sandbox::mojom::Sandbox::kZygoteIntermediateSandbox:
     case sandbox::mojom::Sandbox::kNoSandbox:
       NOTREACHED();
@@ -285,20 +246,12 @@ void SandboxSeccompBPF::RunSandboxSanityChecks(
 #if BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
     case sandbox::mojom::Sandbox::kHardwareVideoEncoding:
 #endif  // BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
-#if BUILDFLAG(IS_CHROMEOS)
-    case sandbox::mojom::Sandbox::kIme:
-    case sandbox::mojom::Sandbox::kTts:
-    case sandbox::mojom::Sandbox::kNearby:
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
     case sandbox::mojom::Sandbox::kShapeDetection:
-    case sandbox::mojom::Sandbox::kScreenAI:
-    case sandbox::mojom::Sandbox::kOnDeviceTranslation:
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
     case sandbox::mojom::Sandbox::kAudio:
     case sandbox::mojom::Sandbox::kService:
     case sandbox::mojom::Sandbox::kServiceWithJit:
-    case sandbox::mojom::Sandbox::kSpeechRecognition:
     case sandbox::mojom::Sandbox::kNetwork:
     case sandbox::mojom::Sandbox::kPrintBackend:
     case sandbox::mojom::Sandbox::kOnDeviceModelExecution:
@@ -326,10 +279,6 @@ bool SandboxSeccompBPF::StartSandboxWithExternalPolicy(
     SandboxBPF sandbox(std::move(policy));
     sandbox.SetProcFd(std::move(proc_fd));
     bool enable_ibpb = true;
-#if BUILDFLAG(IS_CHROMEOS)
-    enable_ibpb =
-        base::FeatureList::IsEnabled(features::kSpectreVariant2Mitigation);
-#endif  // BUILDFLAG(IS_CHROMEOS)
     CHECK(sandbox.StartSandbox(seccomp_level, enable_ibpb));
     return true;
   }

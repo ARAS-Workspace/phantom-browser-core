@@ -23,7 +23,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
-#include "chrome/browser/sync/test/integration/invalidations/invalidations_status_checker.h"
 #include "chrome/browser/sync/test/integration/quiesce_status_change_checker.h"
 #include "chrome/browser/sync/test/integration/single_client_status_change_checker.h"
 #include "chrome/browser/sync/test/integration/sync_integration_test_util.h"
@@ -260,13 +259,10 @@ bool SyncServiceImplHarness::ResetSyncForPrimaryAccount() {
                       transport_data_prefs.GetBirthday());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 void SyncServiceImplHarness::SignOutPrimaryAccount() {
   signin_delegate_->SignOut();
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-#if !BUILDFLAG(IS_ANDROID)
 bool SyncServiceImplHarness::EnterSyncPausedStateForPrimaryAccount() {
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile_.get());
@@ -299,7 +295,6 @@ bool SyncServiceImplHarness::ExitSignInPendingStateForPrimaryAccount() {
       IdentityManagerFactory::GetForProfile(profile_.get()));
   return AwaitSyncTransportActive();
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 bool SyncServiceImplHarness::SetupSync(SyncTestAccount account) {
   bool result =
@@ -333,9 +328,7 @@ bool SyncServiceImplHarness::SetupSyncNoWaitForCompletion(
   // By default, mimic the user confirming the default settings.
   return SetupSyncWithCustomSettingsNoWaitForCompletion(
       base::BindLambdaForTesting([](syncer::SyncUserSettings* user_settings) {
-#if !BUILDFLAG(IS_CHROMEOS)
         user_settings->SetInitialSyncFeatureSetupComplete();
-#endif  // !BUILDFLAG(IS_CHROMEOS)
       }),
       account);
 }
@@ -393,9 +386,7 @@ bool SyncServiceImplHarness::SetupSyncWithCustomSettingsNoWaitForCompletion(
 }
 
 void SyncServiceImplHarness::FinishSyncSetup() {
-#if !BUILDFLAG(IS_CHROMEOS)
   service()->GetUserSettings()->SetInitialSyncFeatureSetupComplete();
-#endif  // !BUILDFLAG(IS_CHROMEOS)
   sync_blocker_.reset();
 }
 
@@ -474,10 +465,6 @@ bool SyncServiceImplHarness::AwaitSyncTransportPaused() {
   return true;
 }
 
-bool SyncServiceImplHarness::AwaitInvalidationsStatus(bool expected_status) {
-  return InvalidationsStatusChecker(service(), expected_status).Wait();
-}
-
 bool SyncServiceImplHarness::EnableHistorySyncNoWaitForCompletion() {
   DVLOG(1) << GetClientInfoString("EnableHistorySync");
   if (service() == nullptr) {
@@ -489,12 +476,12 @@ bool SyncServiceImplHarness::EnableHistorySyncNoWaitForCompletion() {
   // Tabs and history are bundled together in the same toggle.
   service()->GetUserSettings()->SetSelectedType(
       syncer::UserSelectableType::kTabs, true);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // On desktop platforms, kSavedTabGroups are not merged to kTabs yet, but
   // they're enabled together.
   service()->GetUserSettings()->SetSelectedType(
       syncer::UserSelectableType::kSavedTabGroups, true);
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   return true;
 }
 
@@ -560,37 +547,6 @@ bool SyncServiceImplHarness::DisableSelectableType(
   return false;
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-bool SyncServiceImplHarness::EnableSelectableOsType(
-    syncer::UserSelectableOsType type) {
-  if (service() == nullptr) {
-    LOG(ERROR) << "EnableSelectableOsType(): service() is null.";
-    return false;
-  }
-
-  syncer::UserSelectableOsTypeSet selected_os_types =
-      service()->GetUserSettings()->GetSelectedOsTypes();
-  if (selected_os_types.Has(type)) {
-    DVLOG(1) << "EnableSelectableOsType(): Sync already enabled for type "
-             << syncer::GetUserSelectableOsTypeName(type) << " on "
-             << profile_debug_name_ << ".";
-    return true;
-  }
-
-  selected_os_types.Put(type);
-  service()->GetUserSettings()->SetSelectedOsTypes(false, selected_os_types);
-  if (AwaitSyncTransportActive()) {
-    DVLOG(1) << "EnableSelectableOsType(): Enabled sync for type "
-             << syncer::GetUserSelectableOsTypeName(type) << " on "
-             << profile_debug_name_ << ".";
-    return true;
-  }
-
-  DVLOG(0) << GetClientInfoString("EnableSelectableOsType failed");
-  return false;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 bool SyncServiceImplHarness::EnableAllSelectableTypes() {
   if (service() == nullptr) {
     LOG(ERROR) << "EnableAllSelectableTypes(): service() is null.";
@@ -624,24 +580,6 @@ bool SyncServiceImplHarness::DisableAllSelectableTypes() {
            << profile_debug_name_ << ".";
   return true;
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-bool SyncServiceImplHarness::DisableAllSelectableOsTypes() {
-  DVLOG(1) << GetClientInfoString("DisableAllSelectableOsTypes");
-
-  if (service() == nullptr) {
-    LOG(ERROR) << "DisableAllSelectableOsTypes(): service() is null.";
-    return false;
-  }
-
-  service()->GetUserSettings()->SetSelectedOsTypes(
-      /*sync_everything=*/false, syncer::UserSelectableOsTypeSet());
-
-  DVLOG(1) << "DisableAllSelectableOsTypes(): Disabled all types on "
-           << profile_debug_name_ << ".";
-  return true;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 SyncCycleSnapshot SyncServiceImplHarness::GetLastCycleSnapshot() const {
   DCHECK(service() != nullptr) << "Sync service has not yet been set up.";
@@ -702,8 +640,6 @@ std::string SyncServiceImplHarness::GetClientInfoString(
   os << profile_debug_name_ << ": " << message << ": ";
   if (service()) {
     const SyncCycleSnapshot& snap = GetLastCycleSnapshot();
-    syncer::SyncStatus status;
-    service()->QueryDetailedSyncStatusForDebugging(&status);
     // Capture select info from the sync session snapshot and syncer status.
     os << ", has_unsynced_items: " << snap.has_remaining_local_changes()
        << ", did_commit: "
@@ -715,7 +651,6 @@ std::string SyncServiceImplHarness::GetClientInfoString(
        << snap.model_neutral_state().num_updates_downloaded_total
        << ", passphrase_required: "
        << service()->GetUserSettings()->IsPassphraseRequired()
-       << ", notifications_enabled: " << status.notifications_enabled
        << ", service_is_active: " << service()->IsSyncFeatureActive();
   } else {
     os << "Sync service not available";

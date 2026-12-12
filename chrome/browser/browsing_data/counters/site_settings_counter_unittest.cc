@@ -18,7 +18,6 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
 #include "chrome/browser/performance_manager/public/user_tuning/user_performance_tuning_manager.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/browsing_data/core/browsing_data_utils.h"
 #include "components/browsing_data/core/pref_names.h"
@@ -31,9 +30,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/security/protocol_handler_security_level.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "content/public/browser/host_zoom_map.h"
-#endif
 
 using custom_handlers::ProtocolHandler;
 
@@ -44,11 +41,7 @@ class SiteSettingsCounterTest : public testing::Test {
   void SetUp() override {
     profile_ = std::make_unique<TestingProfile>();
     map_ = HostContentSettingsMapFactory::GetForProfile(profile());
-#if !BUILDFLAG(IS_ANDROID)
     zoom_map_ = content::HostZoomMap::GetDefaultForBrowserContext(profile());
-#else
-    zoom_map_ = nullptr;
-#endif
     handler_registry_ =
         std::make_unique<custom_handlers::ProtocolHandlerRegistry>(
             profile()->GetPrefs(),
@@ -60,9 +53,6 @@ class SiteSettingsCounterTest : public testing::Test {
     counter_->Init(profile()->GetPrefs(),
                    base::BindRepeating(&SiteSettingsCounterTest::Callback,
                                        base::Unretained(this)));
-#if BUILDFLAG(IS_ANDROID)
-    ClearNotificationsChannels();
-#endif
   }
 
   Profile* profile() { return profile_.get(); }
@@ -101,23 +91,6 @@ class SiteSettingsCounterTest : public testing::Test {
                   result.get())
                   ->Value();
   }
-
-#if BUILDFLAG(IS_ANDROID)
-  void ClearNotificationsChannels() {
-    // Because notification channel settings aren't tied to the profile, they
-    // will persist across tests. We need to make sure they're reset here.
-    for (auto& setting :
-         map_->GetSettingsForOneType(ContentSettingsType::NOTIFICATIONS)) {
-      if (!setting.primary_pattern.MatchesAllHosts() ||
-          !setting.secondary_pattern.MatchesAllHosts()) {
-        map_->SetContentSettingCustomScope(
-            setting.primary_pattern, setting.secondary_pattern,
-            ContentSettingsType ::NOTIFICATIONS,
-            ContentSetting::CONTENT_SETTING_DEFAULT);
-      }
-    }
-  }
-#endif
 
  private:
   content::BrowserTaskEnvironment task_environment_;
@@ -192,17 +165,6 @@ TEST_F(SiteSettingsCounterTest, OnlyCountContentSettings) {
   EXPECT_EQ(1, GetResult());
 }
 
-// Tests that the counter counts WebUSB settings
-TEST_F(SiteSettingsCounterTest, CountWebUsbSettings) {
-  map()->SetWebsiteSettingDefaultScope(GURL("http://www.google.com"),
-                                       GURL("http://www.google.com"),
-                                       ContentSettingsType::USB_CHOOSER_DATA,
-                                       base::Value(base::Value::Type::DICT));
-
-  counter()->Restart();
-  EXPECT_EQ(1, GetResult());
-}
-
 // Tests that the counter counts approximate Geolocation settings
 TEST_F(SiteSettingsCounterTest, CountGeolocationSettings) {
   map()->SetPermissionSettingDefaultScope(
@@ -251,7 +213,6 @@ TEST_F(SiteSettingsCounterTest, PeriodChanged) {
   EXPECT_EQ(1, GetResult());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(SiteSettingsCounterTest, ZoomLevel) {
   zoom_map()->SetZoomLevelForHost("google.com", 1.5);
   zoom_map()->SetZoomLevelForHost("www.google.com", 1.5);
@@ -282,15 +243,9 @@ TEST_F(SiteSettingsCounterTest, AllSiteSettingsMixed) {
       ProtocolHandler("news", GURL("https://slides.google.com"), now,
                       blink::ProtocolHandlerSecurityLevel::kStrict));
 
-  auto translate_prefs =
-      ChromeTranslateClient::CreateTranslatePrefs(profile()->GetPrefs());
-  translate_prefs->AddSiteToNeverPromptList("www.google.com");
-  translate_prefs->AddSiteToNeverPromptList("docs.google.com");
-  translate_prefs->AddSiteToNeverPromptList("photos.google.com");
   counter()->Restart();
-  EXPECT_EQ(6, GetResult());
+  EXPECT_EQ(5, GetResult());
 }
-#endif
 
 TEST_F(SiteSettingsCounterTest, ProtocolHandlerCounting) {
   base::Time now = base::Time::Now();
@@ -308,16 +263,6 @@ TEST_F(SiteSettingsCounterTest, ProtocolHandlerCounting) {
   EXPECT_EQ(2, GetResult());
   SetDeletionPeriodPref(browsing_data::TimePeriod::LAST_HOUR);
   EXPECT_EQ(1, GetResult());
-}
-
-TEST_F(SiteSettingsCounterTest, TranslatedSitesCounting) {
-  auto translate_prefs =
-      ChromeTranslateClient::CreateTranslatePrefs(profile()->GetPrefs());
-  translate_prefs->AddSiteToNeverPromptList("www.google.com");
-  translate_prefs->AddSiteToNeverPromptList("maps.google.com");
-
-  SetDeletionPeriodPref(browsing_data::TimePeriod::ALL_TIME);
-  EXPECT_EQ(2, GetResult());
 }
 
 TEST_F(SiteSettingsCounterTest, DiscardingExceptionsCounting) {

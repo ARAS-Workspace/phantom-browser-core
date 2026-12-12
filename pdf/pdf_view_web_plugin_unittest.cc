@@ -54,7 +54,6 @@
 #include "pdf/test/test_pdfium_engine.h"
 #include "printing/metafile_skia.h"
 #include "printing/units.h"
-#include "services/screen_ai/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/input/web_coalesced_input_event.h"
@@ -115,7 +114,6 @@ namespace {
 using ::testing::_;
 using ::testing::AnyNumber;
 using ::testing::ElementsAre;
-using ::testing::ElementsAreArray;
 using ::testing::Eq;
 using ::testing::InSequence;
 using ::testing::IsEmpty;
@@ -130,10 +128,6 @@ using ::testing::Pointwise;
 using ::testing::Return;
 using ::testing::SaveArg;
 using ::testing::SizeIs;
-
-#if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-constexpr uint8_t kSaveDataBuffer[] = {'b', 'u', 'f', 'f', 'e', 'r'};
-#endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 
 #if BUILDFLAG(ENABLE_PDF_INK2)
 constexpr char kPdfLoadedWithInkTextAnnotationsMetric[] =
@@ -208,14 +202,6 @@ SkBitmap GenerateExpectedBitmapForPaint(const gfx::Rect& expected_clipped_rect,
   return expected_bitmap;
 }
 
-#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-base::DictValue GenerateShowSearchifyInProgressMessage(bool show) {
-  return base::DictValue()
-      .Set("type", "showSearchifyInProgress")
-      .Set("show", show);
-}
-#endif
-
 base::DictValue GenerateResetPrintPreviewModeMessage(const char* id,
                                                      int page_number,
                                                      bool grayscale,
@@ -254,9 +240,6 @@ class MockPdfAccessibilityDataHandler : public PdfAccessibilityDataHandler {
                std::vector<AccessibilityCharInfo>,
                AccessibilityPageObjects),
               (override));
-#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-  MOCK_METHOD(void, OnHasSearchifyText, (), (override));
-#endif
 };
 
 class FakePdfViewWebPluginClient : public PdfViewWebPlugin::Client {
@@ -376,24 +359,6 @@ class FakePdfViewWebPluginClient : public PdfViewWebPlugin::Client {
               CreateAccessibilityDataHandler,
               (PdfAccessibilityActionHandler*, blink::WebPluginContainer*),
               (override));
-#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-  MOCK_METHOD(void,
-              GetOcrMaxImageDimension,
-              (base::OnceCallback<void(uint32_t)> callback),
-              (override));
-
-  MOCK_METHOD(void,
-              PerformOcr,
-              (const SkBitmap& image,
-               base::OnceCallback<void(screen_ai::mojom::VisualAnnotationPtr)>
-                   callback),
-              (override));
-
-  MOCK_METHOD(void,
-              SetOcrDisconnectedCallback,
-              (base::RepeatingClosure callback),
-              (override));
-#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 };
 
 class FakePdfHost : public pdf::mojom::PdfHost {
@@ -410,9 +375,6 @@ class FakePdfHost : public pdf::mojom::PdfHost {
               (const gfx::PointF&, int32_t, const gfx::PointF&, int32_t),
               (override));
   MOCK_METHOD(void, SetPluginCanSave, (bool), (override));
-#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-  MOCK_METHOD(void, OnSearchifyStarted, (), (override));
-#endif
 };
 
 }  // namespace
@@ -1994,92 +1956,6 @@ TEST_F(PdfViewWebPluginTest, OnRendererPreferencesUpdated) {
   plugin_->OnRendererPreferencesUpdated(prefs);
 }
 
-#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-// Searchify in progress not shown when searchify just starts.
-TEST_F(PdfViewWebPluginTest, OnSearchifyStarted) {
-  base::DictValue message = GenerateShowSearchifyInProgressMessage(true);
-
-  EXPECT_CALL(*client_ptr_, PostMessage(Eq(std::ref(message)))).Times(0);
-  EXPECT_CALL(pdf_host_, OnSearchifyStarted);
-
-  plugin_->OnSearchifyStateChange(true);
-
-  pdf_receiver_.FlushForTesting();
-}
-
-// Searchify in progress not shown when searchify didn't starts.
-TEST_F(PdfViewWebPluginTest, OnSearchifyNotStartedAndMaybeShowInProgress) {
-  base::DictValue message = GenerateShowSearchifyInProgressMessage(true);
-
-  EXPECT_CALL(*client_ptr_, PostMessage(Eq(std::ref(message)))).Times(0);
-  EXPECT_CALL(pdf_host_, OnSearchifyStarted).Times(0);
-
-  plugin_->MaybeShowSearchifyInProgress();
-
-  pdf_receiver_.FlushForTesting();
-}
-
-// Searchify in progress shown when asked after start.
-TEST_F(PdfViewWebPluginTest, OnSearchifyStartedAndMaybeShowInProgress) {
-  base::DictValue message = GenerateShowSearchifyInProgressMessage(true);
-
-  EXPECT_CALL(*client_ptr_, PostMessage(Eq(std::ref(message))));
-  EXPECT_CALL(pdf_host_, OnSearchifyStarted);
-
-  plugin_->OnSearchifyStateChange(true);
-  plugin_->MaybeShowSearchifyInProgress();
-
-  pdf_receiver_.FlushForTesting();
-}
-
-// Searchify in progress not shown when asked after stop.
-TEST_F(PdfViewWebPluginTest,
-       OnSearchifyStartedAndStoppedAndMaybeShowInProgress) {
-  base::DictValue message_show = GenerateShowSearchifyInProgressMessage(true);
-
-  EXPECT_CALL(*client_ptr_, PostMessage(Eq(std::ref(message_show)))).Times(0);
-  EXPECT_CALL(pdf_host_, OnSearchifyStarted);
-
-  plugin_->OnSearchifyStateChange(true);
-  plugin_->OnSearchifyStateChange(false);
-  plugin_->MaybeShowSearchifyInProgress();
-
-  pdf_receiver_.FlushForTesting();
-}
-
-// Searchify in progress hides after stop.
-TEST_F(PdfViewWebPluginTest, OnSearchifyShowProgressHideAfterStopped) {
-  base::DictValue message_show = GenerateShowSearchifyInProgressMessage(true);
-  base::DictValue message_hide = GenerateShowSearchifyInProgressMessage(false);
-
-  EXPECT_CALL(*client_ptr_, PostMessage(Eq(std::ref(message_show))));
-  EXPECT_CALL(*client_ptr_, PostMessage(Eq(std::ref(message_hide))));
-
-  plugin_->OnSearchifyStateChange(true);
-  plugin_->MaybeShowSearchifyInProgress();
-  plugin_->OnSearchifyStateChange(false);
-
-  pdf_receiver_.FlushForTesting();
-}
-
-TEST_F(PdfViewWebPluginTest, OnSearchifyStartedMoreThanOnce) {
-  plugin_->OnSearchifyStateChange(true);
-  plugin_->OnSearchifyStateChange(false);
-  plugin_->OnSearchifyStateChange(true);
-
-  EXPECT_CALL(pdf_host_, OnSearchifyStarted);
-
-  pdf_receiver_.FlushForTesting();
-}
-
-TEST_F(PdfViewWebPluginTest, OnHasSearchifyText) {
-  auto message = base::DictValue().Set("type", "setHasSearchifyText");
-
-  EXPECT_CALL(*client_ptr_, PostMessage(Eq(std::ref(message))));
-  plugin_->OnHasSearchifyText();
-}
-#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-
 TEST_F(PdfViewWebPluginTest, FindAndHighlightTextFragments) {
   EXPECT_CALL(*engine_ptr_, FindAndHighlightTextFragments(
                                 ElementsAre("hello-,world", "world,-hello")))
@@ -2387,9 +2263,6 @@ class PdfViewWebPluginSaveInBlocksTest : public PdfViewWebPluginTest {
       case pdf::mojom::SaveRequestType::kEdited:
         request_type_string = "EDITED";
         break;
-      case pdf::mojom::SaveRequestType::kSearchified:
-        request_type_string = "SEARCHIFIED";
-        break;
     }
     return base::DictValue()
         .Set("type", "getSaveDataBlock")
@@ -2610,280 +2483,6 @@ TEST_F(PdfViewWebPluginInk2SaveInBlocksTest,
                                 1);
 }
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
-
-#if BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
-class PdfViewWebPluginSaveInBlocksToGoogleDriveTest
-    : public PdfViewWebPluginSaveInBlocksTest {
- protected:
-  void FreeHandler(mojo::Remote<pdf::mojom::SaveDataBufferHandler>& handler) {
-    handler.reset();
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, run_loop.QuitClosure());
-    run_loop.Run();
-  }
-
-  std::pair<mojo::Remote<pdf::mojom::SaveDataBufferHandler>, uint32_t>
-  GetSaveDataBufferHandler(pdf::mojom::SaveRequestType request_type) {
-    base::test::TestFuture<pdf::mojom::SaveDataBufferHandlerGetResultPtr>
-        future;
-    plugin_->GetSaveDataBufferHandlerForDrive(
-        request_type,
-        future.GetCallback<pdf::mojom::SaveDataBufferHandlerGetResultPtr>());
-    pdf::mojom::SaveDataBufferHandlerGetResultPtr result = future.Take();
-    mojo::Remote<pdf::mojom::SaveDataBufferHandler> handler(
-        std::move(result->handler));
-    return {std::move(handler), result->total_file_size};
-  }
-
-  void ReadSaveDataBufferAndExpectResult(
-      mojo::Remote<pdf::mojom::SaveDataBufferHandler>& handler,
-      base::span<const uint8_t> expected_file_data,
-      uint32_t offset,
-      uint32_t block_size) {
-    base::test::TestFuture<mojo_base::BigBuffer> read_future;
-    handler->Read(offset, block_size,
-                  read_future.GetCallback<mojo_base::BigBuffer>());
-    mojo_base::BigBuffer block = read_future.Take();
-    auto expected_block_data = expected_file_data.subspan(offset, block_size);
-    EXPECT_THAT(block, ElementsAreArray(expected_block_data));
-  }
-};
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest, OriginalInOneBlock) {
-  base::span<const uint8_t> data(TestPDFiumEngine::kLoadedData);
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kOriginal);
-  EXPECT_EQ(total_file_size, static_cast<uint32_t>(data.size()));
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, data.size());
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-}
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest, OriginalInMulipleBlocks) {
-  plugin_->SetMaxSaveBufferSizeForTesting(3);
-
-  base::span<const uint8_t> data(TestPDFiumEngine::kLoadedData);
-  ASSERT_GT(data.size(), 3u);
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kOriginal);
-  EXPECT_EQ(total_file_size, static_cast<uint32_t>(data.size()));
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, 3);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 1u);
-  ReadSaveDataBufferAndExpectResult(handler, data, 3, data.size() - 3);
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-}
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest,
-       GetNullptrForDataSizeGreaterThanIntMax) {
-  EXPECT_CALL(*engine_ptr_, GetLoadedByteSize)
-      .WillRepeatedly(Return(static_cast<uint32_t>(INT_MAX) + 1));
-  base::test::TestFuture<pdf::mojom::SaveDataBufferHandlerGetResultPtr> future;
-  plugin_->GetSaveDataBufferHandlerForDrive(
-      pdf::mojom::SaveRequestType::kOriginal,
-      future.GetCallback<pdf::mojom::SaveDataBufferHandlerGetResultPtr>());
-  pdf::mojom::SaveDataBufferHandlerGetResultPtr result = future.Take();
-  EXPECT_FALSE(result);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-}
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest, EditedInOneBlock) {
-  plugin_->EnteredEditMode();
-
-  base::span<const uint8_t> data(TestPDFiumEngine::kSaveData);
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kEdited);
-  EXPECT_EQ(total_file_size, static_cast<uint32_t>(data.size()));
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, data.size());
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-}
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest, EditedInMultipleBlocks) {
-  plugin_->EnteredEditMode();
-  plugin_->SetMaxSaveBufferSizeForTesting(2);
-
-  base::span<const uint8_t> data(TestPDFiumEngine::kSaveData);
-  ASSERT_GT(data.size(), 2u);
-
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kEdited);
-  EXPECT_EQ(total_file_size, static_cast<uint32_t>(data.size()));
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, 2);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 1u);
-
-  ReadSaveDataBufferAndExpectResult(handler, data, 2, data.size() - 2);
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-}
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest,
-       GetEditedInMultipleBlockForDriveAndSaveSimulatenously) {
-  plugin_->EnteredEditMode();
-  plugin_->SetMaxSaveBufferSizeForTesting(2);
-
-  base::span<const uint8_t> data(TestPDFiumEngine::kSaveData);
-  ASSERT_GT(data.size(), 2u);
-  ExpectResponse(data, 0, 2, "token-1");
-  ExpectResponse(data, 2, data.size() - 2, "token-2");
-
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kEdited);
-  EXPECT_EQ(total_file_size, static_cast<uint32_t>(data.size()));
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, 2);
-  plugin_->OnMessage(
-      CreateRequest(pdf::mojom::SaveRequestType::kEdited, 0, 0, "token-1"));
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 1u);
-  EXPECT_FALSE(plugin_->IsSaveDataBufferEmptyForTesting());
-
-  ReadSaveDataBufferAndExpectResult(handler, data, 2, data.size() - 2);
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-  EXPECT_FALSE(plugin_->IsSaveDataBufferEmptyForTesting());
-
-  plugin_->OnMessage(CreateRequest(pdf::mojom::SaveRequestType::kEdited, 2,
-                                   data.size() - 2, "token-2"));
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-  EXPECT_TRUE(plugin_->IsSaveDataBufferEmptyForTesting());
-  pdf_receiver_.FlushForTesting();
-}
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest,
-       MultipleHandlersEditedInMultipleBlocks) {
-  plugin_->EnteredEditMode();
-  plugin_->SetMaxSaveBufferSizeForTesting(3);
-
-  base::span<const uint8_t> data(TestPDFiumEngine::kSaveData);
-  ASSERT_GT(data.size(), 3u);
-  base::span<const uint8_t> data2(kSaveDataBuffer);
-  ASSERT_GT(data2.size(), 3u);
-
-  EXPECT_CALL(*engine_ptr_, GetSaveData)
-      .WillOnce(Return(std::vector<uint8_t>(data.begin(), data.end())))
-      .WillOnce(Return(std::vector<uint8_t>(data2.begin(), data2.end())));
-
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kEdited);
-  EXPECT_EQ(total_file_size, data.size());
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, 2);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 1u);
-
-  auto [handler2, total_file_size2] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kEdited);
-  EXPECT_EQ(total_file_size2, data2.size());
-  ReadSaveDataBufferAndExpectResult(handler2, data2, 0, 2);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 2u);
-
-  ReadSaveDataBufferAndExpectResult(handler, data, 2, data.size() - 2);
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 1u);
-
-  ReadSaveDataBufferAndExpectResult(handler2, data2, 2, data2.size() - 2);
-  FreeHandler(handler2);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-}
-
-#if BUILDFLAG(ENABLE_PDF_INK2)
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest,
-       AnnotationInEditModeMetrics) {
-  DocumentInkTextBoxesMap map;
-  EXPECT_CALL(*engine_ptr_, LoadTextAnnotationsFromPdf())
-      .WillOnce(Return(std::move(map)));
-
-  plugin_->OnMessage(ParseMessage(R"({
-    "type": "getAllTextAnnotations",
-    "messageId": "foo",
-  })"));
-
-  plugin_->EnteredEditMode();
-
-  base::HistogramTester histograms;
-  base::span<const uint8_t> data(TestPDFiumEngine::kSaveData);
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kAnnotation);
-  EXPECT_EQ(total_file_size, static_cast<uint32_t>(data.size()));
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, data.size());
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-
-  histograms.ExpectTotalCount("PDF.Ink2TextAnnotationAddedCountOnSave", 0);
-  histograms.ExpectTotalCount("PDF.Ink2TextAnnotationRemovedCountOnSave", 0);
-}
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest,
-       AnnotationInEditModeMetricsAdded) {
-  DocumentInkTextBoxesMap map;
-  EXPECT_CALL(*engine_ptr_, LoadTextAnnotationsFromPdf())
-      .WillOnce(Return(std::move(map)));
-
-  plugin_->OnMessage(ParseMessage(R"({
-    "type": "getAllTextAnnotations",
-    "messageId": "foo",
-  })"));
-
-  plugin_->EnteredEditMode();
-
-  EXPECT_CALL(*engine_ptr_, DrawText(_, _, _, _, _, _));
-  EXPECT_CALL(*engine_ptr_, RequestThumbnail(_, _, _));
-
-  plugin_->OnMessage(CreateFinishTextAnnotationMessage(
-      SampleFinishTextAnnotationData(/*frontend_id=*/10, FontId(123),
-                                     /*page_index=*/0, /*pdf_zoom=*/1.0)));
-
-  base::HistogramTester histograms;
-  base::span<const uint8_t> data(TestPDFiumEngine::kSaveData);
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kAnnotation);
-  EXPECT_EQ(total_file_size, static_cast<uint32_t>(data.size()));
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, data.size());
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-
-  histograms.ExpectUniqueSample("PDF.Ink2TextAnnotationAddedCountOnSave", 1, 1);
-  histograms.ExpectTotalCount("PDF.Ink2TextAnnotationRemovedCountOnSave", 0);
-}
-
-TEST_F(PdfViewWebPluginSaveInBlocksToGoogleDriveTest,
-       AnnotationInEditModeMetricsRemoved) {
-  DocumentInkTextBoxesMap map;
-  map[0].push_back(InkTextBox(/*id=*/1, SampleInkTextBoxAttributes()));
-  EXPECT_CALL(*engine_ptr_, LoadTextAnnotationsFromPdf())
-      .WillOnce(Return(std::move(map)));
-
-  plugin_->OnMessage(ParseMessage(R"({
-    "type": "getAllTextAnnotations",
-    "messageId": "foo",
-  })"));
-
-  plugin_->EnteredEditMode();
-
-  base::DictValue finish_data =
-      SampleFinishTextAnnotationData(/*frontend_id=*/0, FontId(123),
-                                     /*page_index=*/0, /*pdf_zoom=*/1.0);
-  finish_data.Set("text", "");
-
-  EXPECT_CALL(*engine_ptr_, UpdateTextActiveAndInvalidate(_, false));
-  EXPECT_CALL(*engine_ptr_, RequestThumbnail(_, _, _));
-
-  plugin_->OnMessage(CreateFinishTextAnnotationMessage(std::move(finish_data)));
-
-  base::HistogramTester histograms;
-  base::span<const uint8_t> data(TestPDFiumEngine::kSaveData);
-  auto [handler, total_file_size] =
-      GetSaveDataBufferHandler(pdf::mojom::SaveRequestType::kAnnotation);
-  EXPECT_EQ(total_file_size, static_cast<uint32_t>(data.size()));
-  ReadSaveDataBufferAndExpectResult(handler, data, 0, data.size());
-  FreeHandler(handler);
-  EXPECT_EQ(plugin_->GetSaveToDriveBufferHandlerReceiverSizeForTesting(), 0u);
-
-  histograms.ExpectTotalCount("PDF.Ink2TextAnnotationAddedCountOnSave", 0);
-  histograms.ExpectUniqueSample("PDF.Ink2TextAnnotationRemovedCountOnSave", 1,
-                                1);
-}
-#endif  // BUILDFLAG(ENABLE_PDF_INK2)
-
-#endif  // BUILDFLAG(ENABLE_PDF_SAVE_TO_DRIVE)
 
 class PdfViewWebPluginSubmitFormTest
     : public PdfViewWebPluginWithoutInitializeTest {
@@ -4375,118 +3974,5 @@ INSTANTIATE_TEST_SUITE_P(All,
                          PdfViewWebPluginInkTextHighlightTest,
                          testing::ValuesIn(GetAllInkTestVariations()));
 #endif  // BUILDFLAG(ENABLE_PDF_INK2)
-
-class PdfViewWebPluginAnnotationAgentContainerTest
-    : public PdfViewWebPluginTest {
- public:
-  ~PdfViewWebPluginAnnotationAgentContainerTest() override = default;
-
-  void CreateAgent(blink::mojom::SelectorPtr selector) {
-    fake_annotation_agent_host_.reset();
-    // IPC disconnection is asynchronous. FlushForTesting() does not work.
-    base::RunLoop().RunUntilIdle();
-
-    mojo::PendingReceiver<blink::mojom::AnnotationAgentHost>
-        annotation_agent_host_receiver;
-    mojo::PendingRemote<blink::mojom::AnnotationAgent> annotation_agent_remote;
-
-    plugin_->CreateAgent(
-        annotation_agent_host_receiver.InitWithNewPipeAndPassRemote(),
-        annotation_agent_remote.InitWithNewPipeAndPassReceiver(),
-        blink::mojom::AnnotationType::kGlic, std::move(selector), std::nullopt);
-    fake_annotation_agent_host_ = std::make_unique<FakeAnnotationAgentHost>(
-        std::move(annotation_agent_host_receiver),
-        std::move(annotation_agent_remote));
-  }
-
- protected:
-  std::unique_ptr<FakeAnnotationAgentHost> fake_annotation_agent_host_;
-};
-
-TEST_F(PdfViewWebPluginAnnotationAgentContainerTest, TextFragmentFound) {
-  EXPECT_CALL(*engine_ptr_,
-              FindAndHighlightTextFragments(ElementsAre("does_not_matter")))
-      .WillOnce(Return(true));
-  EXPECT_CALL(*engine_ptr_, ScrollToFirstTextFragment).Times(0);
-  CreateAgent(blink::mojom::Selector::NewSerializedSelector("does_not_matter"));
-  EXPECT_EQ(fake_annotation_agent_host_->WaitForAttachmentResult(),
-            blink::mojom::AttachmentResult::kSuccess);
-}
-
-TEST_F(PdfViewWebPluginAnnotationAgentContainerTest, TextFragmentNotFound) {
-  EXPECT_CALL(*engine_ptr_,
-              FindAndHighlightTextFragments(ElementsAre("does_not_matter")))
-      .WillOnce(Return(false));
-  EXPECT_CALL(*engine_ptr_, ScrollToFirstTextFragment).Times(0);
-  CreateAgent(blink::mojom::Selector::NewSerializedSelector("does_not_matter"));
-  EXPECT_EQ(fake_annotation_agent_host_->WaitForAttachmentResult(),
-            blink::mojom::AttachmentResult::kSelectorNotMatched);
-}
-
-TEST_F(PdfViewWebPluginAnnotationAgentContainerTest, EmptySelector) {
-  EXPECT_CALL(*engine_ptr_, FindAndHighlightTextFragments).Times(0);
-  EXPECT_CALL(*engine_ptr_, ScrollToFirstTextFragment).Times(0);
-  CreateAgent(blink::mojom::Selector::NewSerializedSelector(""));
-}
-
-TEST_F(PdfViewWebPluginAnnotationAgentContainerTest, NodeSelector) {
-  EXPECT_CALL(*engine_ptr_, FindAndHighlightTextFragments).Times(0);
-  EXPECT_CALL(*engine_ptr_, ScrollToFirstTextFragment).Times(0);
-  CreateAgent(blink::mojom::Selector::NewNodeId(1));
-}
-
-TEST_F(PdfViewWebPluginAnnotationAgentContainerTest,
-       ResetPreviousTextFragment) {
-  EXPECT_CALL(*engine_ptr_, FindAndHighlightTextFragments)
-      .Times(2)
-      .WillRepeatedly(Return(true));
-  EXPECT_CALL(*engine_ptr_, ScrollToFirstTextFragment).Times(0);
-  // Every agent will eventually disconnect and trigger `RemoveTextFragments()`.
-  EXPECT_CALL(*engine_ptr_, RemoveTextFragments).Times(2);
-  CreateAgent(blink::mojom::Selector::NewSerializedSelector("does_not_matter"));
-  CreateAgent(blink::mojom::Selector::NewSerializedSelector("does_not_matter"));
-}
-
-TEST_F(PdfViewWebPluginAnnotationAgentContainerTest, ScrollIntoView) {
-  EXPECT_CALL(*engine_ptr_, FindAndHighlightTextFragments)
-      .WillOnce(Return(true));
-  EXPECT_CALL(*engine_ptr_,
-              ScrollToFirstTextFragment(/*force_smooth_scroll=*/true));
-  CreateAgent(blink::mojom::Selector::NewSerializedSelector("does_not_matter"));
-  fake_annotation_agent_host_->ScrollIntoView();
-}
-
-TEST_F(PdfViewWebPluginAnnotationAgentContainerTest, ConsecutiveQueries) {
-  EXPECT_CALL(*engine_ptr_, FindAndHighlightTextFragments)
-      .Times(2)
-      .WillRepeatedly(Return(true));
-  EXPECT_CALL(*engine_ptr_, RemoveTextFragments).Times(2);
-  {
-    EXPECT_CALL(*engine_ptr_,
-                ScrollToFirstTextFragment(/*force_smooth_scroll=*/true));
-    CreateAgent(
-        blink::mojom::Selector::NewSerializedSelector("does_not_matter"));
-    fake_annotation_agent_host_->ScrollIntoView();
-  }
-  {
-    EXPECT_CALL(*engine_ptr_,
-                ScrollToFirstTextFragment(/*force_smooth_scroll=*/true));
-    CreateAgent(
-        blink::mojom::Selector::NewSerializedSelector("does_not_matter"));
-    fake_annotation_agent_host_->ScrollIntoView();
-  }
-}
-
-TEST_F(PdfViewWebPluginAnnotationAgentContainerTest,
-       CannotScrollAfterInvalidation) {
-  EXPECT_CALL(*engine_ptr_, FindAndHighlightTextFragments)
-      .WillOnce(Return(true));
-  EXPECT_CALL(*engine_ptr_, ScrollToFirstTextFragment).Times(0);
-  EXPECT_CALL(*engine_ptr_, RemoveTextFragments);
-
-  CreateAgent(blink::mojom::Selector::NewSerializedSelector("does_not_matter"));
-  plugin_->OnNewTextFragmentsSearchStarted();
-  fake_annotation_agent_host_->ScrollIntoView();
-}
 
 }  // namespace chrome_pdf

@@ -14,7 +14,6 @@
 #include "chrome/browser/printing/print_backend_service_manager.h"
 #include "chrome/browser/printing/print_job_worker.h"
 #include "chrome/services/printing/public/mojom/print_backend_service.mojom.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "printing/buildflags/buildflags.h"
 #include "printing/mojom/print.mojom.h"
 
@@ -53,9 +52,6 @@ class PrintJobWorkerOop : public PrintJobWorker {
   // `PrintJobWorker` overrides.
   void StartPrinting(PrintedDocument* new_document) override;
   void Cancel() override;
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  void CleanupAfterContentAnalysisDenial() override;
-#endif
 
  protected:
   // For testing.
@@ -71,19 +67,12 @@ class PrintJobWorkerOop : public PrintJobWorker {
   // Local callback wrappers for Print Backend Service mojom call.  Virtual to
   // support testing.
   virtual void OnDidStartPrinting(mojom::ResultCode result, int job_id);
-#if BUILDFLAG(IS_WIN)
-  virtual void OnDidRenderPrintedPage(uint32_t page_index,
-                                      mojom::ResultCode result);
-#endif
   virtual void OnDidRenderPrintedDocument(mojom::ResultCode result);
   virtual void OnDidDocumentDone(int job_id, mojom::ResultCode result);
   virtual void OnDidCancel(scoped_refptr<PrintJob> job,
                            mojom::ResultCode cancel_reason);
 
   // `PrintJobWorker` overrides.
-#if BUILDFLAG(IS_WIN)
-  bool SpoolPage(PrintedPage* page) override;
-#endif
   bool SpoolDocument() override;
   void OnDocumentDone() override;
   void FinishDocumentDone(int job_id) override;
@@ -105,12 +94,6 @@ class PrintJobWorkerOop : public PrintJobWorker {
   void SendEstablishPrintingContext();
   void SendStartPrinting(const std::string& device_name,
                          const std::u16string& document_name);
-#if BUILDFLAG(IS_WIN)
-  void SendRenderPrintedPage(
-      const PrintedPage* page,
-      mojom::MetafileDataType page_data_type,
-      base::ReadOnlySharedMemoryRegion serialized_page_data);
-#endif  // BUILDFLAG(IS_WIN)
   void SendRenderPrintedDocument(
       mojom::MetafileDataType data_type,
       base::ReadOnlySharedMemoryRegion serialized_data);
@@ -152,11 +135,6 @@ class PrintJobWorkerOop : public PrintJobWorker {
 
   // Indicates if the print job was initiated from the print system dialog.
   const bool print_from_system_dialog_;
-
-#if BUILDFLAG(IS_WIN)
-  // Number of pages that have completed printing.
-  uint32_t pages_printed_count_ = 0;
-#endif
 
   // Tracks if a restart for printing has already been attempted.
   bool print_retried_ = false;

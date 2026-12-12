@@ -16,10 +16,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
-#include "chrome/common/media/webrtc_logging.mojom.h"
-#include "chrome/services/speech/buildflags/buildflags.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/spellcheck/spellcheck_buildflags.h"
 #include "content/public/common/buildflags.h"
 #include "content/public/renderer/content_renderer_client.h"
 #include "content/public/renderer/render_thread.h"
@@ -33,22 +29,11 @@
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "v8/include/v8-forward.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "chrome/common/conflicts/remote_module_watcher_win.h"
-#endif
-
 #if BUILDFLAG(ENABLE_PLUGINS)
 #include "chrome/common/plugin.mojom.h"
 #endif
 
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-#include "components/safe_browsing/content/renderer/phishing_classifier/phishing_model_setter_impl.h"
-#endif
-
 class ChromeRenderThreadObserver;
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-class SpellCheck;
-#endif
 
 namespace sampling_profiler {
 class ThreadProfiler;
@@ -58,11 +43,7 @@ namespace blink {
 class WebServiceWorkerContextProxy;
 enum class ProtocolHandlerSecurityLevel;
 struct WebContentSecurityPolicyHeader;
-}
-
-namespace chrome {
-class WebRtcLoggingAgentImpl;
-}  // namespace chrome
+}  // namespace blink
 
 namespace subresource_filter {
 class UnverifiedRulesetDealer;
@@ -162,10 +143,6 @@ class ChromeContentRendererClient
   std::unique_ptr<blink::WebContentSettingsClient>
   CreateWorkerContentSettingsClient(
       content::RenderFrame* render_frame) override;
-#if BUILDFLAG(ENABLE_SPEECH_SERVICE)
-  std::unique_ptr<media::SpeechRecognitionClient> CreateSpeechRecognitionClient(
-      content::RenderFrame* render_frame) override;
-#endif  // BUILDFLAG(ENABLE_SPEECH_SERVICE)
   std::unique_ptr<media::KeySystemSupportRegistration> GetSupportedKeySystems(
       content::RenderFrame* render_frame,
       media::GetSupportedKeySystemsCB cb) override;
@@ -219,17 +196,9 @@ class ChromeContentRendererClient
       const chrome::mojom::PluginInfo& plugin_info);
 #endif
 
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-  void InitSpellCheck();
-#endif
 
   ChromeRenderThreadObserver* GetChromeObserver() const;
   web_cache::WebCacheImpl* GetWebCache();
-  chrome::WebRtcLoggingAgentImpl* GetWebRtcLoggingAgent();
-
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-  SpellCheck* GetSpellCheck();
-#endif
 
  private:
   FRIEND_TEST_ALL_PREFIXES(ChromeContentRendererClientTest, NaClRestriction);
@@ -240,32 +209,14 @@ class ChromeContentRendererClient
   void GetInterface(const std::string& name,
                     mojo::ScopedMessagePipeHandle request_handle) override;
 
-  void BindWebRTCLoggingAgent(
-      mojo::PendingReceiver<chrome::mojom::WebRtcLoggingAgent> receiver);
-
-#if BUILDFLAG(IS_WIN)
-  // Observes module load events and notifies the ModuleDatabase in the browser
-  // process. This instance is created on the main thread but then lives on the
-  // IO task runner.
-  RemoteModuleWatcher::UniquePtr remote_module_watcher_;
-#endif
-
   // Used to profile main thread.
   std::unique_ptr<sampling_profiler::ThreadProfiler> main_thread_profiler_;
 
   std::unique_ptr<ChromeRenderThreadObserver> chrome_observer_;
   std::unique_ptr<web_cache::WebCacheImpl> web_cache_impl_;
-  std::unique_ptr<chrome::WebRtcLoggingAgentImpl> webrtc_logging_agent_impl_;
 
-#if BUILDFLAG(ENABLE_SPELLCHECK)
-  std::unique_ptr<SpellCheck> spellcheck_;
-#endif
   std::unique_ptr<subresource_filter::UnverifiedRulesetDealer>
       subresource_filter_ruleset_dealer_;
-#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
-  std::unique_ptr<safe_browsing::PhishingModelSetterImpl>
-      phishing_model_setter_;
-#endif
 
   scoped_refptr<blink::ThreadSafeBrowserInterfaceBrokerProxy>
       browser_interface_broker_;

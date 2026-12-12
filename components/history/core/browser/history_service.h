@@ -33,7 +33,6 @@
 #include "base/task/cancelable_task_tracker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "components/favicon_base/favicon_callback.h"
 #include "components/favicon_base/favicon_types.h"
 #include "components/favicon_base/favicon_usage_data.h"
@@ -85,7 +84,6 @@ class HistoryServiceTest;
 class InMemoryHistoryBackend;
 class URLDatabase;
 class VisitDelegate;
-class WebHistoryService;
 
 // The history service records page titles, visit times, and favicons, as well
 // as information about downloads.
@@ -126,12 +124,6 @@ class HistoryService : public KeyedService,
 
   // Returns true if the backend has finished loading.
   bool backend_loaded() const { return backend_loaded_; }
-
-#if BUILDFLAG(IS_IOS)
-  // Causes the history backend to commit any in-progress transactions. Called
-  // when the application is being backgrounded.
-  void HandleBackgrounding();
-#endif
 
   // Context ids are used to scope page IDs (see AddPage). These contexts
   // must tell us when they are being invalidated so that we can clear
@@ -544,19 +536,17 @@ class HistoryService : public KeyedService,
                                    base::CancelableTaskTracker* tracker);
 
   // Removes all visits to the given URLs in the specified time range. Calls
-  // ExpireHistoryBetween() to delete local visits, and handles deletion of
-  // synced visits if appropriate. If app_id is present, restrict the visits
-  // to those matching the passed app_id only.
-  void DeleteLocalAndRemoteHistoryBetween(WebHistoryService* web_history,
-                                          base::Time begin_time,
+  // ExpireHistoryBetween() to delete local visits. If app_id is present,
+  // restrict the visits to those matching the passed app_id only.
+  void DeleteLocalAndRemoteHistoryBetween(base::Time begin_time,
                                           base::Time end_time,
                                           std::optional<std::string> app_id,
                                           base::OnceClosure callback,
                                           base::CancelableTaskTracker* tracker);
 
   // Removes all visits to the given url. Calls DeleteUrl() to delete local
-  // visits and handles deletion of synced visits if appropriate.
-  void DeleteLocalAndRemoteUrl(WebHistoryService* web_history, const GURL& url);
+  // visits.
+  void DeleteLocalAndRemoteUrl(const GURL& url);
 
   // Processes the given `delete_directive` and sends it to the
   // SyncChangeProcessor (if it exists).

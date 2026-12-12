@@ -6,7 +6,6 @@ include_rules = [
   "+cc/resources",
   "+cc/scheduler",
   "+components/viz/common",
-  "+components/viz/service/display/dc_layer_overlay.h",
   "+components/viz/service/display/display_compositor_memory_and_task_controller.h",
   "+components/viz/service/display/external_use_client.h",
   "+components/viz/service/display/output_surface_client.h",
@@ -53,7 +52,6 @@ include_rules = [
   "+components/viz/service/display/overlay_processor_interface.h",
   "+components/viz/service/display/overlay_strategy_fullscreen.h",
   "+components/viz/service/display/overlay_strategy_single_on_top.h",
-  "+components/viz/service/display/overlay_strategy_underlay_cast.h",
   "+components/viz/service/display/overlay_strategy_underlay.h",
 ]
 

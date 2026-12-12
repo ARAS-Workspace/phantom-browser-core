@@ -10,7 +10,6 @@
 #include "extensions/renderer/api/context_menus_custom_bindings.h"
 #include "extensions/renderer/api/declarative_content_hooks_delegate.h"
 #include "extensions/renderer/api/dom_hooks_delegate.h"
-#include "extensions/renderer/api/feedback_private_hooks_delegate.h"
 #include "extensions/renderer/api/file_system_natives.h"
 #include "extensions/renderer/api/i18n_hooks_delegate.h"
 #include "extensions/renderer/api/messaging/messaging_bindings.h"
@@ -160,8 +159,6 @@ void CoreExtensionsRendererAPIProvider::AddBindingsSystemHooks(
   bindings->RegisterHooksDelegate("runtime",
                                   std::make_unique<RuntimeHooksDelegate>(
                                       bindings_system->messaging_service()));
-  bindings->RegisterHooksDelegate(
-      "feedbackPrivate", std::make_unique<FeedbackPrivateHooksDelegate>());
 }
 
 void CoreExtensionsRendererAPIProvider::PopulateSourceMap(
@@ -170,14 +167,6 @@ void CoreExtensionsRendererAPIProvider::PopulateSourceMap(
     const char* name = nullptr;
     int id = 0;
   } js_resources[] = {
-#if BUILDFLAG(IS_CHROMEOS)
-      {"appView",
-       IDR_EXTENSIONS_RENDERER_GENERATED_GUEST_VIEW_APP_VIEW_APP_VIEW_JS},
-      {"appViewDeny",
-       IDR_EXTENSIONS_RENDERER_GENERATED_GUEST_VIEW_APP_VIEW_APP_VIEW_DENY_JS},
-      {"appViewElement",
-       IDR_EXTENSIONS_RENDERER_GENERATED_GUEST_VIEW_APP_VIEW_APP_VIEW_ELEMENT_JS},
-#endif
 
       {"entryIdManager", IDR_EXTENSIONS_RENDERER_GENERATED_ENTRY_ID_MANAGER_JS},
       {"extensionOptions",
@@ -190,8 +179,6 @@ void CoreExtensionsRendererAPIProvider::PopulateSourceMap(
        IDR_EXTENSIONS_RENDERER_GENERATED_GUEST_VIEW_EXTENSION_OPTIONS_EXTENSION_OPTIONS_CONSTANTS_JS},
       {"extensionOptionsEvents",
        IDR_EXTENSIONS_RENDERER_GENERATED_GUEST_VIEW_EXTENSION_OPTIONS_EXTENSION_OPTIONS_EVENTS_JS},
-      {"feedbackPrivate",
-       IDR_EXTENSIONS_RENDERER_GENERATED_FEEDBACK_PRIVATE_CUSTOM_BINDINGS_JS},
       {"fileEntryBindingUtil",
        IDR_EXTENSIONS_RENDERER_GENERATED_FILE_ENTRY_BINDING_UTIL_JS},
       {"fileSystem",
@@ -255,10 +242,6 @@ void CoreExtensionsRendererAPIProvider::PopulateSourceMap(
 // desktop-android builds. Currently, the full bindings aren't generated.
 #if BUILDFLAG(ENABLE_EXTENSIONS)
       {"mojo_bindings", IDR_MOJO_MOJO_BINDINGS_JS},
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-      {"mojo_bindings_lite", IDR_MOJO_MOJO_BINDINGS_LITE_JS},
 #endif
 
       {"extensions/common/mojom/keep_alive.mojom",

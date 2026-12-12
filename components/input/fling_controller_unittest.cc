@@ -11,7 +11,6 @@
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/ui_base_features.h"
@@ -93,13 +92,7 @@ class FlingControllerTest : public FlingControllerEventSenderClient,
   bool ProgressFlingOnFlingStart() override {
     return progress_fling_on_fling_start_;
   }
-  bool ShouldUseMobileFlingCurve() override {
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-    return true;
-#else
-    return false;
-#endif
-  }
+  bool ShouldUseMobileFlingCurve() override { return false; }
   gfx::Vector2dF GetPixelsPerInch(
       const gfx::PointF& position_in_screen) override {
     return gfx::Vector2dF(kDefaultPixelsPerInch, kDefaultPixelsPerInch);
@@ -829,12 +822,9 @@ TEST_P(FlingControllerWithPhysicsBasedFlingTest,
   // We use a velocity of 4500 in this test because it yields a scroll delta
   // that is greater than viewport * boost_multiplier * kDefaultBoundsMultiplier
 
-  // Android, Chromecast and iOS use Mobile fling curve so they are ignored
+  // Android and iOS use Mobile fling curve so they are ignored
   // for this test
   bool use_mobile_fling_curve = false;
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CASTOS) || BUILDFLAG(IS_IOS)
-  use_mobile_fling_curve = true;
-#endif
   if (use_mobile_fling_curve)
     return;
 
@@ -877,12 +867,9 @@ TEST_P(FlingControllerWithPhysicsBasedFlingTest,
 // Ensure that once a fling finishes, the next fling has a boost_multiplier of 1
 TEST_P(FlingControllerWithPhysicsBasedFlingTest,
        ControllerDoesntBoostFinishedFling) {
-  // Android, Chromecast and iOS use Mobile fling curve so they are ignored
+  // Android and iOS use Mobile fling curve so they are ignored
   // for this test
   bool use_mobile_fling_curve = false;
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CASTOS) || BUILDFLAG(IS_IOS)
-  use_mobile_fling_curve = true;
-#endif
   if (use_mobile_fling_curve)
     return;
   SimulateFlingStart(blink::WebGestureDevice::kTouchscreen,

@@ -46,7 +46,6 @@
 #include "components/autofill/core/browser/data_model/payments/iban.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
-#include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_wallet_utils.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/management_utils.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/metrics/autofill_ai_metrics.h"
 #include "components/autofill/core/browser/metrics/address_save_metrics.h"
@@ -71,8 +70,6 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/strings/grit/components_branded_strings.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/wallet/core/browser/walletable_permission_utils.h"
-#include "components/wallet/core/common/wallet_features.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/extension_function.h"
 #include "extensions/browser/extension_function_registry.h"
@@ -890,7 +887,7 @@ AutofillPrivateGetPayOverTimeIssuerListFunction::Run() {
 
 ExtensionFunction::ResponseAction
 AutofillPrivateAuthenticateUserAndFlipMandatoryAuthToggleFunction::Run() {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
   PaymentsDataManager* paydm = payments_data_manager();
   if (!paydm) {
     return RespondNow(Error(
@@ -930,14 +927,14 @@ AutofillPrivateAuthenticateUserAndFlipMandatoryAuthToggleFunction::Run() {
   return RespondNow(
       Error(base::StrCat({"Authenticate user and flip mandatory auth toggle - ",
                           kErrorDeviceAuthUnavailable})));
-#endif  // BUILDFLAG (IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
 }
 
 // Update the Mandatory auth toggle pref and log whether the auth was successful
 // or not.
 void AutofillPrivateAuthenticateUserAndFlipMandatoryAuthToggleFunction::
     UpdateMandatoryAuthTogglePref(bool reauth_succeeded) {
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
   PaymentsDataManager* paydm = payments_data_manager();
   if (!paydm) {
     return;
@@ -979,7 +976,7 @@ ExtensionFunction::ResponseAction AutofillPrivateGetLocalCardFunction::Run() {
     LogMandatoryReauthSettingsPageEditCardEvent(
         MandatoryReauthAuthenticationFlowEvent::kFlowStarted);
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
     // Based on the result of the auth, we will be asynchronously returning the
     // card if the user can edit the local card.
     autofill_client()
@@ -995,7 +992,7 @@ ExtensionFunction::ResponseAction AutofillPrivateGetLocalCardFunction::Run() {
     // IsPaymentMethodsMandatoryReauthEnabled() ensures that it's only enabled
     // for MacOS and Windows.
     NOTREACHED();
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)
   } else {
     ReturnCreditCard();
   }
@@ -1045,17 +1042,14 @@ void AutofillPrivateGetLocalCardFunction::ReturnCreditCard() {
 
 ExtensionFunction::ResponseAction
 AutofillPrivateCheckIfDeviceAuthAvailableFunction::Run() {
-  // TODO(crbug.com/467173735): Check with ChromeOS team on the implementation
-  // details. It is still in active discussion with the ChromeOS team on how to
-  // implement this.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
   autofill::ContentAutofillClient* client =
       autofill::ContentAutofillClient::FromWebContents(GetSenderWebContents());
   if (client) {
     return RespondNow(WithArguments(autofill::IsDeviceAuthAvailable(
         client->GetDeviceAuthenticator().get())));
   }
-#endif  // BUILDFLAG (IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
   return RespondNow(Error(base::StrCat(
       {"Check if device auth available - ", kErrorDeviceAuthUnavailable})));
 }
@@ -1179,20 +1173,7 @@ bool AutofillPrivateAddOrUpdateEntityInstanceFunction::
 
   if (autofill::WalletPassAccessManager* pass_manager =
           autofill_client()->GetWalletPassAccessManager()) {
-    // When WalletApiPrivatePassesConsent is disabled,
-    // `SaveWalletEntityInstance()` doesn't require a valid `session_id`.
     consent_auditor::ConsentAuditor::SessionId session_id;
-    if (base::FeatureList::IsEnabled(
-            wallet::features::kWalletApiPrivatePassesConsent)) {
-      // Sadly, the string IDs are hardcoded here, because the TypeScript code
-      // only has access to the strings themselves, not their IDs.
-      session_id = autofill::RecordWalletPrivatePassConsent(
-          /*accepted_consent_string_id=*/
-          IDS_AUTOFILL_AI_SAVE_ENTITY_TO_WALLET_DIALOG_SUBTITLE_NEW,
-          /*accept_button_string_id=*/IDS_SAVE,
-          *autofill_client()->GetConsentAuditor(),
-          *autofill_client()->GetIdentityManager());
-    }
     pass_manager->SaveWalletEntityInstance(
         entity_instance, session_id,
         base::BindOnce(&AutofillPrivateAddOrUpdateEntityInstanceFunction::
@@ -1362,9 +1343,9 @@ AutofillPrivateGetEntityInstanceByGuidFunction::Run() {
   }
 
   std::u16string message;
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
   message = l10n_util::GetStringUTF16(IDS_AUTOFILL_AI_VIEWING_REAUTH);
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
   authenticator_->AuthenticateWithMessage(
       message,
       base::BindOnce(
@@ -1497,33 +1478,6 @@ AutofillPrivateSetAutofillAiOptInStatusFunction::Run() {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// AutofillPrivateGetWalletablePassDetectionOptInStatusFunction
-
-ExtensionFunction::ResponseAction
-AutofillPrivateGetWalletablePassDetectionOptInStatusFunction::Run() {
-  return RespondNow(WithArguments(wallet::GetWalletablePassDetectionOptInStatus(
-      autofill_client()->GetPrefs(), autofill_client()->GetIdentityManager())));
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// AutofillPrivateSetWalletablePassDetectionOptInStatusFunction
-
-ExtensionFunction::ResponseAction
-AutofillPrivateSetWalletablePassDetectionOptInStatusFunction::Run() {
-  std::optional<autofill_private::SetWalletablePassDetectionOptInStatus::Params>
-      params = autofill_private::SetWalletablePassDetectionOptInStatus::Params::
-          Create(args());
-  EXTENSION_FUNCTION_VALIDATE(params);
-
-  const bool success = wallet::SetWalletablePassDetectionOptInStatus(
-      autofill_client()->GetPrefs(), autofill_client()->GetIdentityManager(),
-      wallet::GeoIpCountryCode(
-          autofill_client()->GetVariationConfigCountryCode().value()),
-      params->opted_in);
-  return RespondNow(WithArguments(success));
-}
-
-////////////////////////////////////////////////////////////////////////////////
 // AutofillPrivateAuthenticateUserBeforeViewingEntityDataFunction
 
 AutofillPrivateAuthenticateUserBeforeViewingEntityDataFunction::
@@ -1553,9 +1507,9 @@ AutofillPrivateAuthenticateUserBeforeViewingEntityDataFunction::Run() {
   }
 
   std::u16string message;
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
   message = l10n_util::GetStringUTF16(IDS_AUTOFILL_AI_VIEWING_REAUTH);
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
   authenticator_->AuthenticateWithMessage(
       message,
       base::BindOnce(
@@ -1602,10 +1556,10 @@ AutofillPrivateToggleAutofillAiReauthRequirementFunction::Run() {
   }
 
   std::u16string message;
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC)
   message =
       l10n_util::GetStringUTF16(IDS_AUTOFILL_AI_UPDATE_REAUTH_REQUIREMENT);
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC)
   authenticator_->AuthenticateWithMessage(
       message,
       base::BindOnce(&AutofillPrivateToggleAutofillAiReauthRequirementFunction::

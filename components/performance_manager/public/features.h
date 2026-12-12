@@ -8,8 +8,6 @@
 #ifndef COMPONENTS_PERFORMANCE_MANAGER_PUBLIC_FEATURES_H_
 #define COMPONENTS_PERFORMANCE_MANAGER_PUBLIC_FEATURES_H_
 
-#include <string>
-
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/time/time.h"
@@ -17,54 +15,16 @@
 
 namespace performance_manager::features {
 
-#if !BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(IS_LINUX)
 #define URGENT_DISCARDING_FROM_PERFORMANCE_MANAGER() false
 #else
 #define URGENT_DISCARDING_FROM_PERFORMANCE_MANAGER() true
 #endif
 
-// When enabled removes the rate limit on reporting tab processes to resourced.
-#if BUILDFLAG(IS_CHROMEOS)
-BASE_DECLARE_FEATURE(kUnthrottledTabProcessReporting);
-#endif
-
 // Make the Battery Saver Modes available to users. If this is enabled, it
 // doesn't mean the mode is enabled, just that the user has the option of
 // toggling it.
 BASE_DECLARE_FEATURE(kBatterySaverModeAvailable);
-
-// Flags to control HaTS surveys about Chrome performance.
-BASE_DECLARE_FEATURE(kPerformanceControlsPPMSurvey);
-
-// Defines the minimum and maximum delay before showing the PPM survey. It will
-// be shown the next time the user opens the New Tab Page after a random time in
-// this range.
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
-                           kPerformanceControlsPPMSurveyMinDelay);
-BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
-                           kPerformanceControlsPPMSurveyMaxDelay);
-
-// Controls whether survey responses will be tagged as "Selected For Uniform
-// Sample". The subset of responses with this tag approximate the general
-// population, no matter how many responses are received in individual segments.
-BASE_DECLARE_FEATURE_PARAM(bool,
-                           kPerformanceControlsPPMSurveyUniformSampleValue);
-
-// Defines the names and boundaries of up to 3 segments for the PPM survey.
-// There's no kPerformanceControlsPPMSurveySegmentMaxMemoryGB3 because there's
-// never a 4th segment, so segment 3 has no maximum.
-BASE_DECLARE_FEATURE_PARAM(std::string,
-                           kPerformanceControlsPPMSurveySegmentName1);
-BASE_DECLARE_FEATURE_PARAM(std::string,
-                           kPerformanceControlsPPMSurveySegmentName2);
-BASE_DECLARE_FEATURE_PARAM(std::string,
-                           kPerformanceControlsPPMSurveySegmentName3);
-BASE_DECLARE_FEATURE_PARAM(size_t,
-                           kPerformanceControlsPPMSurveySegmentMaxMemoryGB1);
-BASE_DECLARE_FEATURE_PARAM(size_t,
-                           kPerformanceControlsPPMSurveySegmentMaxMemoryGB2);
 
 // This enables performance intervention to run in demo mode. While in demo
 // mode, performance intervention will ignore rate throttling and CPU thresholds
@@ -97,8 +57,6 @@ BASE_DECLARE_FEATURE(kPerformanceInterventionNotificationStringImprovements);
 
 // The version string that is used on the performance detection dialog.
 BASE_DECLARE_FEATURE_PARAM(int, kNotificationStringVersion);
-
-#endif
 
 // When enabled, LevelDBSiteDataStore uses BEST_EFFORT priority for its task
 // runner instead of the default USER_BLOCKING, to reduce thread pool contention
@@ -247,10 +205,6 @@ BASE_DECLARE_FEATURE_PARAM(size_t, kTransientKeepAlivePolicyMaxCount);
 // USER_BLOCKING.
 BASE_DECLARE_FEATURE(kExtensionServiceWorkerVoter);
 
-#if BUILDFLAG(IS_WIN)
-BASE_DECLARE_FEATURE(kBrowserProcessAboveNormalPriority);
-#endif
-
 BASE_DECLARE_FEATURE(kDisableTabDiscarding);
 
 // When enabled, PageLiveStateDecorator uses the page loading state to avoid
@@ -259,8 +213,6 @@ BASE_DECLARE_FEATURE(kDisableTabDiscarding);
 //
 // When disabled, falls back to legacy behavior.
 BASE_DECLARE_FEATURE(kUseLoadingStateToDetectBackgroundTitleOrFaviconUpdate);
-
-BASE_DECLARE_FEATURE(kGlicActuationPriorityVoter);
 
 // When enabled, ignores kMediaQueryChange favicon updates (e.g.
 // prefers-color-scheme toggles) when determining whether a background tab

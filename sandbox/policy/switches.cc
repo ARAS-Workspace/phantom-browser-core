@@ -30,9 +30,6 @@ const char kDisableSeccompFilterSandbox[] = "disable-seccomp-filter-sandbox";
 // Disable the setuid sandbox (Linux only).
 const char kDisableSetuidSandbox[] = "disable-setuid-sandbox";
 
-// Disables the WebNN compiler process sandbox.
-const char kDisableWebNNCompilerSandbox[] = "disable-webnn-compiler-sandbox";
-
 // Allows shmat() system call in the GPU sandbox.
 const char kGpuSandboxAllowSysVShm[] = "gpu-sandbox-allow-sysv-shm";
 
@@ -43,21 +40,10 @@ const char kGpuSandboxFailuresFatal[] = "gpu-sandbox-failures-fatal";
 // Meant to be used as a browser-level switch for testing purposes only.
 const char kNoSandbox[] = "no-sandbox";
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 // Instructs the zygote to launch without a sandbox. Processes forked from this
 // type of zygote will apply their own custom sandboxes later.
 const char kNoZygoteSandbox[] = "no-zygote-sandbox";
-#endif
-
-#if BUILDFLAG(IS_WIN)
-// Allows third party modules to inject by disabling the BINARY_SIGNATURE
-// mitigation policy on Win10+. Also has other effects in ELF.
-const char kAllowThirdPartyModules[] = "allow-third-party-modules";
-
-// Add additional capabilities to the AppContainer sandbox used for XR
-// compositing.
-const char kAddXrAppContainerCaps[] = "add-xr-appcontainer-caps";
-
 #endif
 
 #if BUILDFLAG(IS_MAC)

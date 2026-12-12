@@ -33,6 +33,7 @@
 #include "components/signin/public/identity_manager/set_accounts_in_cookie_result.h"
 #include "google_apis/gaia/core_account_id.h"
 #include "google_apis/gaia/gaia_auth_test_util.h"
+#include "google_apis/gaia/gaia_auth_util.h"
 #include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_features.h"
 #include "google_apis/gaia/gaia_id.h"
@@ -150,10 +151,6 @@ class GaiaCookieManagerServiceTest : public testing::Test {
     AccountTrackerService::RegisterPrefs(pref_service_.registry());
     GaiaCookieManagerService::RegisterPrefs(pref_service_.registry());
     signin_client_ = std::make_unique<CustomTestSigninClient>(&pref_service_);
-
-#if BUILDFLAG(IS_ANDROID)
-    signin::SetUpFakeAccountManagerFacade();
-#endif
 
     account_tracker_service_ = std::make_unique<AccountTrackerService>(
         &pref_service_, base::FilePath());

@@ -138,12 +138,6 @@ bool DelegatedFrameHost::HasSavedFrame() const {
 
 void DelegatedFrameHost::WasHidden(HiddenCause cause) {
   tab_switch_time_recorder_.TabWasHidden();
-#if BUILDFLAG(IS_WIN)
-  // Ignore if the native window was occluded.
-  // Windows needs the frame host to display tab previews.
-  if (cause == HiddenCause::kOccluded)
-    return;
-#endif
   frame_evictor_->SetVisible(false);
 }
 
@@ -346,22 +340,21 @@ void DelegatedFrameHost::EmbedSurface(
 
   if (!primary_surface_id ||
       primary_surface_id->local_surface_id() != local_surface_id_) {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
-    // On Windows, Linux, and macOS, we would like to produce new content as
-    // soon as possible or the OS will create an additional black gutter.
-    // Until we can block resize on surface synchronization on these
-    // platforms, we will not block UI on the top-level renderer. The
-    // exception is if we're using an infinite deadline, in which case we
-    // should respect the specified deadline and block UI since that's what
-    // was requested. The actual deadline policy is determined by the
-    // client via GetResizeDeadlinePolicy().
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+    // On Linux and macOS, we would like to produce new content as soon as
+    // possible or the OS will create an additional black gutter. Until we can
+    // block resize on surface synchronization on these platforms, we will not
+    // block UI on the top-level renderer. The exception is if we're using an
+    // infinite deadline, in which case we should respect the specified deadline
+    // and block UI since that's what was requested. The actual deadline policy
+    // is determined by the client via GetResizeDeadlinePolicy().
     if (deadline_policy.policy_type() !=
             cc::DeadlinePolicy::kUseInfiniteDeadline &&
         !current_frame_size_in_dip_.IsEmpty() &&
         current_frame_size_in_dip_ != surface_dip_size_) {
       deadline_policy = client_->GetResizeDeadlinePolicy();
     }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
     if (force_specified_deadline_.has_value()) {
       deadline_policy =
           cc::DeadlinePolicy::UseSpecifiedDeadline(*force_specified_deadline_);
@@ -508,11 +501,7 @@ void DelegatedFrameHost::DidCopyStaleContent(
   CHECK_EQ(result->destination(),
            viz::CopyOutputResult::Destination::kSharedImage);
 
-// TODO(crbug.com/1227661): Revert https://crrev.com/c/3222541 to re-enable this
-// CHECK on CrOS.
-#if !BUILDFLAG(IS_CHROMEOS)
   CHECK_NE(frame_eviction_state_, FrameEvictionState::kNotStarted);
-#endif
   SetFrameEvictionStateAndNotifyObservers(FrameEvictionState::kNotStarted);
   ContinueDelegatedFrameEviction(
       frame_evictor_->CollectSurfaceIdsForEviction());
@@ -528,10 +517,7 @@ void DelegatedFrameHost::DidCopyStaleContent(
     client_->GetDelegatedFrameHostLayer()->Add(stale_content_layer_.get());
   }
 
-// TODO(crbug.com/40812011): This DCHECK occasionally gets hit on Chrome OS.
-#if !BUILDFLAG(IS_CHROMEOS)
   CHECK(!stale_content_layer_->HasExternalContent());
-#endif
   stale_content_layer_->SetVisible(true);
   stale_content_layer_->SetBounds(gfx::Rect(surface_dip_size_));
   stale_content_layer_->SetTransferableResource(

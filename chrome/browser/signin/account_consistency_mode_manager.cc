@@ -27,10 +27,6 @@
 #include "components/signin/public/base/signin_pref_names.h"
 #include "google_apis/google_api_keys.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/account_manager/account_manager_util.h"
-#endif
-
 #if BUILDFLAG(ENABLE_DICE_SUPPORT) && BUILDFLAG(ENABLE_MIRROR)
 #error "Dice and Mirror cannot be both enabled."
 #endif
@@ -85,12 +81,6 @@ bool CanEnableDiceForBuild() {
 signin::AccountConsistencyMethod ComputeAccountConsistencyMethod(
     Profile* profile) {
   DCHECK(AccountConsistencyModeManager::ShouldBuildServiceForProfile(profile));
-
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!ash::IsAccountManagerAvailable(profile)) {
-    return AccountConsistencyMethod::kDisabled;
-  }
-#endif
 
 #if BUILDFLAG(ENABLE_MIRROR)
   return AccountConsistencyMethod::kMirror;
@@ -169,15 +159,7 @@ bool AccountConsistencyModeManager::IsDiceEnabledForProfile(Profile* profile) {
 // static
 bool AccountConsistencyModeManager::IsDiceSignInAllowed(
     ProfileAttributesEntry* entry) {
-  // Sign in should only be allowed for OIDC profiles with 3P identities that
-  // are sync-ed to Google. Otherwise, we won't have a valid GAIA ID to sign in
-  // to.
-  bool is_oidc_sign_in_disallowed =
-      entry && !entry->GetProfileManagementOidcTokens().id_token.empty() &&
-      entry->IsDasherlessManagement();
-  return CanEnableDiceForBuild() && IsBrowserSigninAllowedByCommandLine() &&
-         !is_oidc_sign_in_disallowed &&
-         (!entry || entry->GetProfileManagementEnrollmentToken().empty());
+  return CanEnableDiceForBuild() && IsBrowserSigninAllowedByCommandLine();
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
@@ -200,16 +182,10 @@ bool AccountConsistencyModeManager::ShouldBuildServiceForProfile(
 
 AccountConsistencyMethod
 AccountConsistencyModeManager::GetAccountConsistencyMethod() {
-#if BUILDFLAG(IS_CHROMEOS)
-  // TODO(crbug.com/40583837): ChromeOS should use the cached value.
-  // Changing the value dynamically is not supported.
-  return ComputeAccountConsistencyMethod(profile_);
-#else
   // The account consistency method should not change during the lifetime of a
   // profile. We always return the cached value, but still check that it did not
   // change, in order to detect inconsistent states. See crbug.com/40583741
   CHECK(account_consistency_initialized_);
   CHECK_EQ(ComputeAccountConsistencyMethod(profile_), account_consistency_);
   return account_consistency_;
-#endif
 }

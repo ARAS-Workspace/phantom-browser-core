@@ -16,7 +16,6 @@
 #include "base/task/single_thread_task_runner.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/browser/signin/profile_separation_policies.h"
-#include "components/policy/core/common/cloud/cloud_policy_client_registration_helper.h"
 #include "components/policy/core/common/policy_logger.h"
 #include "components/policy/core/common/policy_switches.h"
 #include "components/policy/proto/secure_connect.pb.h"
@@ -98,15 +97,9 @@ void UserCloudSigninRestrictionPolicyFetcher::FetchAccessToken(
     base::OnceCallback<void(const std::string&)> callback) {
   CHECK(callback);
   CHECK(!account_id.empty());
-#if BUILDFLAG(IS_IOS)
-  CHECK(identity_manager->HasAccountWithRefreshTokenOnDevice(account_id));
-  signin::AccessTokenFetcher::Source source =
-      signin::AccessTokenFetcher::Source::kDevice;
-#else
   CHECK(identity_manager->HasAccountWithRefreshToken(account_id));
   signin::AccessTokenFetcher::Source source =
       signin::AccessTokenFetcher::Source::kProfile;
-#endif  // BUILDFLAG(IS_IOS)
   CHECK(!access_token_fetcher_);
 
   // base::Unretained is safe here because `access_token_fetcher_` is owned by

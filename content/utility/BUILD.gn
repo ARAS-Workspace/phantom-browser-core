@@ -2,14 +2,12 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//components/on_device_translation/buildflags/features.gni")
 import("//device/vr/buildflags/buildflags.gni")
 import("//media/gpu/args.gni")
 import("//media/media_options.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 import("//printing/buildflags/buildflags.gni")
 import("//services/accessibility/buildflags.gni")
-import("//services/screen_ai/buildflags/features.gni")
 
 source_set("utility") {
   # Only the public target should depend on this. All other targets (even
@@ -39,7 +37,6 @@ source_set("utility") {
   deps = [
     "//base",
     "//build:branding_buildflags",
-    "//components/on_device_translation/buildflags",
     "//components/optimization_guide/core:features",
     "//components/services/storage",
     "//components/services/storage/public/mojom",
@@ -51,7 +48,6 @@ source_set("utility") {
     "//content/public/common:content_descriptor_keys",
     "//content/services/devtools_media_encoding_service",
     "//content/utility/on_device_model:on_device_model_sandbox_init",
-    "//content/utility/webnn:webnn_sandbox_init",
     "//device/vr/buildflags",
     "//media:media_buildflags",
     "//mojo/public/cpp/bindings",
@@ -66,7 +62,6 @@ source_set("utility") {
     "//services/on_device_model:on_device_model_service",
     "//services/on_device_model/public/cpp",
     "//services/on_device_model/public/mojom",
-    "//services/screen_ai/buildflags",
     "//services/service_manager/public/cpp",
     "//services/service_manager/public/mojom",
     "//services/shape_detection:lib",
@@ -81,8 +76,8 @@ source_set("utility") {
   ]
 
   # When library CDMs are supported, we support running the CDM in the utility
-  # process using mojo MediaService. On Windows, we use MediaFoundationService.
-  if (enable_library_cdms || is_win) {
+  # process using mojo MediaService.
+  if (enable_library_cdms) {
     deps += [
       "//media",
       "//media/mojo:buildflags",
@@ -90,20 +85,8 @@ source_set("utility") {
     ]
   }
 
-  if (is_chromeos) {
+  if (is_linux) {
     deps += [
-      "//chromeos/ash/components/assistant:buildflags",
-      "//chromeos/ash/services/ime:sandbox_hook",
-      "//chromeos/services/tts:sandbox_hook",
-    ]
-    if (use_linux_video_acceleration) {
-      deps += [ "//chromeos/ash/experiences/arc/video_accelerator" ]
-    }
-  }
-
-  if (is_linux || is_chromeos) {
-    deps += [
-      "//content/utility/speech:speech_recognition_sandbox_hook",
       "//media/gpu/sandbox",
       "//media/mojo/services",
       "//services/network:network_sandbox_hook",
@@ -119,52 +102,24 @@ source_set("utility") {
     }
   }
 
-  if (is_win || ((is_chromeos || is_linux) && is_chrome_branded)) {
+  if (is_linux && is_chrome_branded) {
     deps += [
       "//services/shape_detection:lib",
       "//services/shape_detection/public/mojom",
     ]
   }
 
-  # PAC execution is done in process on Android.
-  if (!is_android) {
-    deps += [ "//services/proxy_resolver:lib" ]
-  }
-
-  if (enable_screen_ai_service && (is_linux || is_chromeos)) {
-    deps += [ "//services/screen_ai:screen_ai_sandbox_hook" ]
-  }
+  deps += [ "//services/proxy_resolver:lib" ]
 
   if (enable_accessibility_service) {
     deps += [ "//services/accessibility:lib" ]
   }
 
-  if (enable_on_device_translation) {
-    deps += [ "//components/on_device_translation/service:on_device_translation_service" ]
-  }
-
-  if (enable_vr && !is_android) {
+  if (enable_vr) {
     deps += [
       "//content/services/isolated_xr_device:lib",
       "//device/vr/public/mojom:isolated_xr_service",
     ]
-  }
-
-  if (is_win) {
-    deps += [
-      ":delegate_data",
-      "//services/webnn:webnn_service",
-      "//services/webnn/public/mojom",
-    ]
-  }
-}
-
-if (is_win) {
-  mojom("delegate_data") {
-    disable_variants = true
-
-    sources = [ "sandbox_delegate_data.mojom" ]
-    public_deps = [ "//mojo/public/mojom/base" ]
   }
 }
 

@@ -56,7 +56,6 @@
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_manager.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/metrics/autofill_ai_metrics.h"
-#include "components/autofill/core/browser/integrators/compose/autofill_compose_delegate.h"
 #include "components/autofill/core/browser/integrators/identity_credential/identity_credential_delegate.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_suggestion.h"
 #include "components/autofill/core/browser/metrics/autofill_in_devtools_metrics.h"
@@ -64,7 +63,6 @@
 #include "components/autofill/core/browser/metrics/autofill_metrics_utils.h"
 #include "components/autofill/core/browser/metrics/loyalty_cards_metrics.h"
 #include "components/autofill/core/browser/metrics/suggestions_list_metrics.h"
-#include "components/autofill/core/browser/payments/ai_card_recommendation_manager.h"
 #include "components/autofill/core/browser/payments/bnpl_manager.h"
 #include "components/autofill/core/browser/payments/bnpl_util.h"
 #include "components/autofill/core/browser/payments/credit_card_access_manager.h"
@@ -113,26 +111,6 @@ void OnCreditCardFetched(base::WeakPtr<BrowserAutofillManager> manager,
   }
 }
 
-#if BUILDFLAG(IS_ANDROID)
-bool ShouldShowLoadingDialog(EntityInstance::RecordType record_type,
-                             bool reauth_attempted,
-                             bool will_fetch_from_server) {
-  if (!reauth_attempted || !will_fetch_from_server) {
-    return false;
-  }
-  switch (record_type) {
-    case EntityInstance::RecordType::kLocal:
-      return false;
-    case EntityInstance::RecordType::kServerWallet:
-      return base::FeatureList::IsEnabled(
-          features::kAutofillAiShowServerWalletFillingYourInfoDialog);
-    case EntityInstance::RecordType::kPersonalContext:
-      return base::FeatureList::IsEnabled(
-          features::kAutofillAiShowPersonalContextFillingYourInfoDialog);
-  }
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 void OnAuthenticationComplete(base::WeakPtr<BrowserAutofillManager> manager,
                               EntityInstance::RecordType record_type,
                               bool reauth_attempted,
@@ -140,12 +118,6 @@ void OnAuthenticationComplete(base::WeakPtr<BrowserAutofillManager> manager,
   if (!manager) {
     return;
   }
-#if BUILDFLAG(IS_ANDROID)
-  if (ShouldShowLoadingDialog(record_type, reauth_attempted,
-                              will_fetch_from_server)) {
-    manager->client().ShowAutofillAiLoadingDialog();
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 // Fills the queried form with the provided `EntityInstance` in `result`,
@@ -166,14 +138,6 @@ void OnEntityInstanceFetched(
     return;
   }
   base::OnceClosure dismiss_closure = loading_dialog_dismiss_closure.Release();
-#if BUILDFLAG(IS_ANDROID)
-  if (ShouldShowLoadingDialog(record_type, reauth_attempted,
-                              did_fetch_from_server)) {
-    if (dismiss_closure) {
-      std::move(dismiss_closure).Run();
-    }
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
   if (reauth_attempted) {
     const bool auth_succeeded =
         result.has_value() ||
@@ -264,12 +228,6 @@ bool HasAutofillSuggestionsForA11y(SuggestionType type) {
     case SuggestionType::kBackupPasswordEntry:
     case SuggestionType::kBnplEntry:
     case SuggestionType::kBnplFootnote:
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
     case SuggestionType::kDatalistEntry:
     case SuggestionType::kDevtoolsTestAddressByCountry:
     case SuggestionType::kDevtoolsTestAddressEntry:
@@ -367,12 +325,6 @@ bool AutofillExternalDelegate::IsAutofillAndFirstLayerSuggestionId(
     case SuggestionType::kBackupPasswordEntry:
     case SuggestionType::kBnplEntry:
     case SuggestionType::kBnplFootnote:
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
     case SuggestionType::kDatalistEntry:
     case SuggestionType::kDevtoolsTestAddressByCountry:
     case SuggestionType::kDevtoolsTestAddressEntry:
@@ -456,11 +408,6 @@ void AutofillExternalDelegate::OnSuggestionsReturned(
   if (trigger_field.global_id() != last_query_.field_id) {
     return;
   }
-#if BUILDFLAG(IS_IOS)
-  if (!manager_->client().IsLastQueriedField(trigger_field.global_id())) {
-    return;
-  }
-#endif
   AttemptToDisplayAutofillSuggestions(
       input_suggestions, trigger_source_, trigger_field,
       AutofillSuggestionsIgnoreFocusLoss(false));
@@ -546,24 +493,13 @@ void AutofillExternalDelegate::AttemptToDisplayAutofillSuggestions(
   }
 
   CHECK(trigger_field);
-  AutofillComposeDelegate* delegate = manager_->client().GetComposeDelegate();
-  const bool show_proactive_nudge_at_caret =
-      shown_suggestion_types_.size() == 1 &&
-      shown_suggestion_types_[0] == SuggestionType::kComposeProactiveNudge &&
-      (delegate && delegate->ShouldAnchorNudgeOnCaret());
   const bool are_caret_bounds_valid =
       caret_bounds_ != gfx::Rect() &&
       trigger_field->bounds().Contains(gfx::RectF(caret_bounds_));
   const bool is_at_memory = IsAtMemoryTriggerSource(trigger_source_);
-  const bool should_use_caret_bounds =
-      (show_proactive_nudge_at_caret || is_at_memory) && are_caret_bounds_valid;
+  const bool should_use_caret_bounds = is_at_memory && are_caret_bounds_valid;
 
-  const PopupAnchorType default_anchor_type =
-#if BUILDFLAG(IS_ANDROID)
-      PopupAnchorType::kKeyboardAccessory;
-#else
-      PopupAnchorType::kField;
-#endif
+  const PopupAnchorType default_anchor_type = PopupAnchorType::kField;
 
   const bool show_tabbed_popup = ShouldShowPayNowPayLaterTabs();
   if (show_tabbed_popup) {
@@ -580,11 +516,6 @@ void AutofillExternalDelegate::AttemptToDisplayAutofillSuggestions(
 
   PopupAnchorType anchor_type =
       should_use_caret_bounds ? PopupAnchorType::kCaret : default_anchor_type;
-#if BUILDFLAG(IS_ANDROID)
-  if (is_at_memory) {
-    anchor_type = PopupAnchorType::kAtMemoryBottomSheet;
-  }
-#endif
 
   AutofillClient::PopupOpenArgs open_args(
       trigger_field->global_id().frame_token,
@@ -626,14 +557,8 @@ AutofillExternalDelegate::CreateUpdateSuggestionsCallback() {
 }
 
 bool AutofillExternalDelegate::HasActiveScreenReader() const {
-#if BUILDFLAG(IS_IOS)
-  // ui::AXPlatform is not supported on iOS. The rendering engine handles
-  // a11y internally.
-  return false;
-#else
   return ui::AXPlatform::GetInstance().GetMode().has_mode(
       ui::AXMode::kScreenReader);
-#endif
 }
 
 void AutofillExternalDelegate::OnAutofillAvailabilityEvent(
@@ -644,8 +569,7 @@ void AutofillExternalDelegate::OnAutofillAvailabilityEvent(
       last_query_.field_id, suggestion_availability);
 }
 
-std::variant<AutofillDriver*, password_manager::PasswordManagerDriver*>
-AutofillExternalDelegate::GetDriver_DoNotUse() {
+AutofillDriver* AutofillExternalDelegate::GetDriver_DoNotUse() {
   return &manager_->driver();
 }
 
@@ -818,11 +742,6 @@ void AutofillExternalDelegate::DidSelectSuggestion(
           mojom::ActionPersistence::kPreview, last_query_.form_id,
           last_query_.field_id, suggestion);
       break;
-    case SuggestionType::kWebauthnPasskeyQrCode:
-    case SuggestionType::kWebauthnSignInWithAnotherDevice:
-      manager_->DelegateSelectToPasswordManager(suggestion,
-                                                last_query_.field_id);
-      break;
     case SuggestionType::kAllLoyaltyCardsEntry:
     case SuggestionType::kAtMemoryAiDisclosure:
     case SuggestionType::kAtMemoryFetching:
@@ -836,12 +755,6 @@ void AutofillExternalDelegate::DidSelectSuggestion(
     case SuggestionType::kAutofillAiOtherShipments:
     case SuggestionType::kAutofillAiPrivateInferenceNotice:
     case SuggestionType::kBnplEntry:
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
     case SuggestionType::kDatalistEntry:
     case SuggestionType::kDevtoolsTestAddressByCountry:
     case SuggestionType::kDevtoolsTestAddresses:
@@ -885,6 +798,8 @@ void AutofillExternalDelegate::DidSelectSuggestion(
     case SuggestionType::kTroubleSigningInEntry:
     case SuggestionType::kViewPasswordDetails:
     case SuggestionType::kWebauthnCredential:
+    case SuggestionType::kWebauthnPasskeyQrCode:
+    case SuggestionType::kWebauthnSignInWithAnotherDevice:
       NOTREACHED();  // Should be handled elsewhere.
   }
 }
@@ -941,12 +856,6 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
     case SuggestionType::kManageLoyaltyCard:
     case SuggestionType::kManageEnhancedAutofill: {
       manager_->client().ShowAutofillSettings(suggestion.type);
-      // Keep the bottom sheet open on Android if triggered from AtMemory.
-      if constexpr (BUILDFLAG(IS_ANDROID)) {
-        if (IsAtMemoryTriggerSource(trigger_source_)) {
-          return;
-        }
-      }
       break;
     }
     case SuggestionType::kUndo:
@@ -971,35 +880,6 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
       manager_->OnSingleFieldSuggestionSelected(suggestion, last_query_.form_id,
                                                 last_query_.field_id);
       break;
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
-      if (AutofillComposeDelegate* delegate =
-              manager_->client().GetComposeDelegate()) {
-        delegate->OpenCompose(
-            manager_->driver(), last_query_.field_id,
-            AutofillComposeDelegate::UiEntryPoint::kAutofillPopup);
-      }
-      break;
-    case SuggestionType::kComposeDisable:
-      if (AutofillComposeDelegate* delegate =
-              manager_->client().GetComposeDelegate()) {
-        delegate->DisableCompose();
-      }
-      break;
-    case SuggestionType::kComposeGoToSettings:
-      if (AutofillComposeDelegate* delegate =
-              manager_->client().GetComposeDelegate()) {
-        delegate->GoToSettings();
-      }
-      break;
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-      if (AutofillComposeDelegate* delegate =
-              manager_->client().GetComposeDelegate()) {
-        delegate->NeverShowComposeForOrigin(
-            manager_->client().GetLastCommittedPrimaryMainFrameOrigin());
-      }
-      break;
     case SuggestionType::kFillAutofillAi: {
       autofill_metrics::LogSuggestionAcceptedIndex(
           metadata.row(), FillingProduct::kAutofillAi,
@@ -1021,11 +901,6 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
       // either the `OnAuthenticationCompleteCallback` callback is invoked or
       // the AutofillAiAccessManager is reset.
       base::OnceClosure dismiss_dialog_closure;
-#if BUILDFLAG(IS_ANDROID)
-      dismiss_dialog_closure =
-          base::BindOnce(&AutofillClient::DismissAutofillAiLoadingDialog,
-                         manager_->client().GetWeakPtr());
-#endif  // BUILDFLAG(IS_ANDROID)
       const bool is_async =
           manager_->GetAutofillAiAccessManager().FetchEntityInstance(
               *entity, will_fill_sensitive_info,
@@ -1170,11 +1045,6 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
 #else
       NOTREACHED();
 #endif
-    case SuggestionType::kWebauthnPasskeyQrCode:
-    case SuggestionType::kWebauthnSignInWithAnotherDevice:
-      manager_->DelegateAcceptToPasswordManager(suggestion, metadata,
-                                                last_query_.field_id);
-      break;
     case SuggestionType::kAtMemorySearchAffordance:
       if (AtMemoryManager* am = manager_->client().GetAtMemoryManager()) {
         am->OnSearchSubmitted(suggestion.main_text.value);
@@ -1216,6 +1086,8 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
     case SuggestionType::kTroubleSigningInEntry:
     case SuggestionType::kViewPasswordDetails:
     case SuggestionType::kWebauthnCredential:
+    case SuggestionType::kWebauthnPasskeyQrCode:
+    case SuggestionType::kWebauthnSignInWithAnotherDevice:
       NOTREACHED();  // Should be handled elsewhere.
   }
 
@@ -1321,12 +1193,6 @@ bool AutofillExternalDelegate::RemoveSuggestion(const Suggestion& suggestion) {
     case SuggestionType::kBackupPasswordEntry:
     case SuggestionType::kBnplEntry:
     case SuggestionType::kBnplFootnote:
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
     case SuggestionType::kDatalistEntry:
     case SuggestionType::kDevtoolsTestAddressByCountry:
     case SuggestionType::kDevtoolsTestAddressEntry:
@@ -1533,13 +1399,11 @@ void AutofillExternalDelegate::InsertDataListValues(
            datalist_values.contains(suggestion.main_text.value);
   });
 
-  if constexpr (!BUILDFLAG(IS_ANDROID)) {
-    // Insert the separator between the datalist and Autofill/Autocomplete
-    // values (if there are any).
-    if (!suggestions.empty()) {
-      suggestions.insert(suggestions.begin(),
-                         Suggestion(SuggestionType::kSeparator));
-    }
+  // Insert the separator between the datalist and Autofill/Autocomplete
+  // values (if there are any).
+  if (!suggestions.empty()) {
+    suggestions.insert(suggestions.begin(),
+                       Suggestion(SuggestionType::kSeparator));
   }
 
   // Insert the datalist elements at the beginning.
@@ -1607,7 +1471,6 @@ void AutofillExternalDelegate::DidAcceptAddressSuggestion(
     default:
       NOTREACHED();  // Should be handled elsewhere.
   }
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   // The user having accepted an address suggestion on this field, all strikes
   // previously recorded for this field are cleared so that address suggestions
   // can be automatically shown again if needed.
@@ -1617,7 +1480,6 @@ void AutofillExternalDelegate::DidAcceptAddressSuggestion(
       .ClearStrikesToBlockAddressSuggestions(
           form->form_signature(),
           CalculateFieldSignatureForField(*trigger_field), form->source_url());
-#endif
 }
 
 void AutofillExternalDelegate::DidAcceptPaymentsSuggestion(
@@ -1730,10 +1592,6 @@ void AutofillExternalDelegate::DidAcceptPaymentsSuggestion(
                            AutofillTriggerSource::kPopup, last_query_.form_id,
                            last_query_.field_id));
       }
-      break;
-    }
-    case SuggestionType::kMaximizeCreditCardBenefitsEntry: {
-      manager_->GetAiCardRecommendationManager().MaximizeCreditCardBenefits();
       break;
     }
     default:

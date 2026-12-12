@@ -21,16 +21,11 @@ SANDBOX_POLICY_EXPORT extern const char kDisableLandlockSandbox[];
 SANDBOX_POLICY_EXPORT extern const char kDisableNamespaceSandbox[];
 SANDBOX_POLICY_EXPORT extern const char kDisableSeccompFilterSandbox[];
 SANDBOX_POLICY_EXPORT extern const char kDisableSetuidSandbox[];
-SANDBOX_POLICY_EXPORT extern const char kDisableWebNNCompilerSandbox[];
 SANDBOX_POLICY_EXPORT extern const char kGpuSandboxAllowSysVShm[];
 SANDBOX_POLICY_EXPORT extern const char kGpuSandboxFailuresFatal[];
 SANDBOX_POLICY_EXPORT extern const char kNoSandbox[];
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 SANDBOX_POLICY_EXPORT extern const char kNoZygoteSandbox[];
-#endif
-#if BUILDFLAG(IS_WIN)
-SANDBOX_POLICY_EXPORT extern const char kAllowThirdPartyModules[];
-SANDBOX_POLICY_EXPORT extern const char kAddXrAppContainerCaps[];
 #endif
 #if BUILDFLAG(IS_MAC)
 SANDBOX_POLICY_EXPORT extern const char kEnableSandboxLogging[];

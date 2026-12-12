@@ -72,17 +72,14 @@ class LoadingPredictor : public KeyedService,
   ~LoadingPredictor() override;
 
   // Hints that a page load is expected for |url|, with the hint coming from a
-  // given |origin|. If |preconnect_prediction| is provided, this will use it
-  // over local predictions to trigger actions, such as prefetch and/or
-  // preconnect. Returns true if no more preconnect actions should be taken by
-  // the caller.
+  // given |origin|. Returns true if no more preconnect actions should be taken
+  // by the caller.
   bool PrepareForPageLoad(
       const std::optional<url::Origin>& initiator_origin,
       const GURL& url,
       HintOrigin origin,
       base::UnguessableToken network_restrictions_id,
       bool preconnectable = false,
-      std::optional<PreconnectPrediction> preconnect_prediction = std::nullopt,
       content::GlobalRenderFrameHostId initiator_frame_id =
           content::GlobalRenderFrameHostId());
 

@@ -54,10 +54,6 @@ class PageInfoBubbleSpecification {
     Builder& AddGetBrowserCallback(
         ChromePageInfoDelegate::GetBrowserCallback callback);
 
-    // Hides the extended site info section at the bottom of the page info
-    // bubble.
-    Builder& HideExtendedSiteInfo();
-
     // Opens a page in the page info bubble. Note: only one page can be shown at
     // a time.
     Builder& ShowPermissionPage(ContentSettingsType type);
@@ -83,7 +79,6 @@ class PageInfoBubbleSpecification {
   void AddPageInfoClosingCallback(PageInfoClosingCallback callback);
   void AddGetBrowserCallback(
       ChromePageInfoDelegate::GetBrowserCallback callback);
-  void HideExtendedSiteInfo();
   void ShowPermissionPage(ContentSettingsType type);
 
   views::BubbleAnchor anchor();
@@ -94,7 +89,6 @@ class PageInfoBubbleSpecification {
   base::OnceClosure initialized_callback();
   PageInfoClosingCallback page_info_closing_callback();
   ChromePageInfoDelegate::GetBrowserCallback get_browser_callback();
-  bool show_extended_site_info();
   std::optional<ContentSettingsType> permission_page_type();
 
  private:
@@ -107,7 +101,6 @@ class PageInfoBubbleSpecification {
   PageInfoClosingCallback page_info_closing_callback_;
   ChromePageInfoDelegate::GetBrowserCallback get_browser_callback_{
       ChromePageInfoDelegate::DefaultGetBrowserCallback()};
-  bool show_extended_site_info_ = true;
   std::optional<ContentSettingsType> permission_page_type_;
 };
 

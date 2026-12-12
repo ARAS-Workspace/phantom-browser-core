@@ -9,7 +9,6 @@
 #include "base/command_line.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
-#include "build/branding_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
@@ -44,87 +43,6 @@ class BrowserCommandControllerTest : public BrowserWithTestWindowTest {
 };
 
 TEST_F(BrowserCommandControllerTest, IsReservedCommandOrKey) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // F1-3 keys are reserved Chrome accelerators on Chrome OS.
-  EXPECT_TRUE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          IDC_BACK, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                        ui::EventType::kKeyPressed, ui::VKEY_BROWSER_BACK,
-                        ui::DomCode::BROWSER_BACK, 0))));
-  EXPECT_TRUE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          IDC_FORWARD, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                           ui::EventType::kKeyPressed, ui::VKEY_BROWSER_FORWARD,
-                           ui::DomCode::BROWSER_FORWARD, 0))));
-  EXPECT_TRUE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          IDC_RELOAD, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                          ui::EventType::kKeyPressed, ui::VKEY_BROWSER_REFRESH,
-                          ui::DomCode::BROWSER_REFRESH, 0))));
-
-  // When there are modifier keys pressed, don't reserve.
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          IDC_RELOAD_BYPASSING_CACHE,
-          input::NativeWebKeyboardEvent(
-              ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_F3,
-                           ui::DomCode::F3, ui::EF_SHIFT_DOWN))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          IDC_RELOAD_BYPASSING_CACHE,
-          input::NativeWebKeyboardEvent(
-              ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_F3,
-                           ui::DomCode::F3, ui::EF_CONTROL_DOWN))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          IDC_FULLSCREEN, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                              ui::EventType::kKeyPressed, ui::VKEY_F4,
-                              ui::DomCode::F4, ui::EF_SHIFT_DOWN))));
-
-  // F4-10 keys are not reserved since they are Ash accelerators.
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          -1,
-          input::NativeWebKeyboardEvent(ui::KeyEvent(
-              ui::EventType::kKeyPressed, ui::VKEY_F4, ui::DomCode::F4, 0))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          -1,
-          input::NativeWebKeyboardEvent(ui::KeyEvent(
-              ui::EventType::kKeyPressed, ui::VKEY_F5, ui::DomCode::F5, 0))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          -1,
-          input::NativeWebKeyboardEvent(ui::KeyEvent(
-              ui::EventType::kKeyPressed, ui::VKEY_F6, ui::DomCode::F6, 0))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          -1,
-          input::NativeWebKeyboardEvent(ui::KeyEvent(
-              ui::EventType::kKeyPressed, ui::VKEY_F7, ui::DomCode::F7, 0))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          -1,
-          input::NativeWebKeyboardEvent(ui::KeyEvent(
-              ui::EventType::kKeyPressed, ui::VKEY_F8, ui::DomCode::F8, 0))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          -1,
-          input::NativeWebKeyboardEvent(ui::KeyEvent(
-              ui::EventType::kKeyPressed, ui::VKEY_F9, ui::DomCode::F9, 0))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          -1,
-          input::NativeWebKeyboardEvent(ui::KeyEvent(
-              ui::EventType::kKeyPressed, ui::VKEY_F10, ui::DomCode::F10, 0))));
-
-  // Shift+Control+Alt+F3 is also an Ash accelerator. Don't reserve it.
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
-          -1, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                  ui::EventType::kKeyPressed, ui::VKEY_F3, ui::DomCode::F3,
-                  ui::EF_SHIFT_DOWN | ui::EF_CONTROL_DOWN | ui::EF_ALT_DOWN))));
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if defined(USE_AURA)
   // Ctrl+n, Ctrl+w are reserved while Ctrl+f is not.
@@ -145,66 +63,6 @@ TEST_F(BrowserCommandControllerTest, IsReservedCommandOrKey) {
       chrome::BrowserCommandController::From(browser())->IsReservedCommandOrKey(
           IDC_FIND, input::NativeWebKeyboardEvent(
                         ui::KeyEvent(ui::EventType::kKeyPressed, ui::VKEY_F,
-                                     ui::DomCode::US_F, ui::EF_CONTROL_DOWN))));
-#endif  // USE_AURA
-}
-
-TEST_F(BrowserCommandControllerTest, IsReservedCommandOrKeyIsApp) {
-  auto browser_window = std::make_unique<TestBrowserWindow>();
-  BrowserWindowCreateParams params = BrowserWindowCreateParams::CreateForApp(
-      "app",
-      /*trusted_source=*/true, browser_window->GetBounds(), profile(),
-      /*user_gesture=*/true);
-  params.window = browser_window.release();
-  auto browser =
-      DeprecatedCreateOwnedBrowserWindowForTesting(std::move(params));
-
-  ASSERT_EQ(browser->GetType(), BrowserWindowInterface::Type::TYPE_APP);
-
-  // When GetType() == BrowserWindowInterface::Type::TYPE_APP, no keys are
-  // reserved.
-#if BUILDFLAG(IS_CHROMEOS)
-  EXPECT_FALSE(chrome::BrowserCommandController::From(browser.get())
-                   ->IsReservedCommandOrKey(
-                       IDC_BACK, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                                     ui::EventType::kKeyPressed, ui::VKEY_F1,
-                                     ui::DomCode::F1, 0))));
-  EXPECT_FALSE(chrome::BrowserCommandController::From(browser.get())
-                   ->IsReservedCommandOrKey(
-                       IDC_FORWARD, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                                        ui::EventType::kKeyPressed, ui::VKEY_F2,
-                                        ui::DomCode::F2, 0))));
-  EXPECT_FALSE(chrome::BrowserCommandController::From(browser.get())
-                   ->IsReservedCommandOrKey(
-                       IDC_RELOAD, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                                       ui::EventType::kKeyPressed, ui::VKEY_F3,
-                                       ui::DomCode::F3, 0))));
-  EXPECT_FALSE(chrome::BrowserCommandController::From(browser.get())
-                   ->IsReservedCommandOrKey(
-                       -1, input::NativeWebKeyboardEvent(
-                               ui::KeyEvent(ui::EventType::kKeyPressed,
-                                            ui::VKEY_F4, ui::DomCode::F4, 0))));
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if defined(USE_AURA)
-  // The input::NativeWebKeyboardEvent constructor is available only when
-  // USE_AURA is #defined.
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser.get())
-          ->IsReservedCommandOrKey(
-              IDC_NEW_WINDOW, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                                  ui::EventType::kKeyPressed, ui::VKEY_N,
-                                  ui::DomCode::US_N, ui::EF_CONTROL_DOWN))));
-  EXPECT_FALSE(
-      chrome::BrowserCommandController::From(browser.get())
-          ->IsReservedCommandOrKey(
-              IDC_CLOSE_TAB, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                                 ui::EventType::kKeyPressed, ui::VKEY_W,
-                                 ui::DomCode::US_W, ui::EF_CONTROL_DOWN))));
-  EXPECT_FALSE(chrome::BrowserCommandController::From(browser.get())
-                   ->IsReservedCommandOrKey(
-                       IDC_FIND, input::NativeWebKeyboardEvent(ui::KeyEvent(
-                                     ui::EventType::kKeyPressed, ui::VKEY_F,
                                      ui::DomCode::US_F, ui::EF_CONTROL_DOWN))));
 #endif  // USE_AURA
 }
@@ -236,25 +94,6 @@ TEST_F(BrowserWithTestWindowTest, IncognitoCommands) {
   EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_PERFORMANCE));
 }
 
-TEST_F(BrowserCommandControllerTest, AppFullScreen) {
-  // Enable for tabbed browser.
-  EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_FULLSCREEN));
-
-  // Enabled for app windows.
-  auto browser_window = std::make_unique<TestBrowserWindow>();
-  BrowserWindowCreateParams params = BrowserWindowCreateParams::CreateForApp(
-      "app",
-      /*trusted_source=*/true, browser_window->GetBounds(), profile(),
-      /*user_gesture=*/true);
-  params.window = browser_window.release();
-  auto browser =
-      DeprecatedCreateOwnedBrowserWindowForTesting(std::move(params));
-  ASSERT_EQ(browser->GetType(), BrowserWindowInterface::Type::TYPE_APP);
-  chrome::BrowserCommandController::From(browser.get())
-      ->FullscreenStateChanged();
-  EXPECT_TRUE(chrome::IsCommandEnabled(browser.get(), IDC_FULLSCREEN));
-}
-
 TEST_F(BrowserCommandControllerTest, AvatarAcceleratorEnabledOnDesktop) {
   if (!profiles::IsMultipleProfilesEnabled()) {
     return;
@@ -265,8 +104,7 @@ TEST_F(BrowserCommandControllerTest, AvatarAcceleratorEnabledOnDesktop) {
   const CommandUpdater* command_updater =
       chrome::BrowserCommandController::From(browser());
 
-  // Chrome OS uses system tray menu to handle multi-profiles.
-  bool enabled = !BUILDFLAG(IS_CHROMEOS);
+  bool enabled = true;
 
   ASSERT_EQ(1u, profile_manager->GetNumberOfProfiles());
   EXPECT_EQ(enabled, command_updater->IsCommandEnabled(IDC_SHOW_AVATAR_MENU));
@@ -422,14 +260,9 @@ TEST_F(BrowserCommandControllerFullscreenTest,
     { IDC_FOCUS_PREVIOUS_PANE,     true,     false,     false,     false    },
     { IDC_FOCUS_BOOKMARKS,         true,     false,     false,     false    },
     { kDeveloperMenuId,            true,     false,     false,     false    },
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-    { IDC_FEEDBACK,                true,     false,     false,     false    },
-    { IDC_REPORT_UNSAFE_SITE,      true,     false,     false,     false    },
-#endif
     { IDC_OPTIONS,                 true,     false,     false,     false    },
     { IDC_IMPORT_SETTINGS,         true,     false,     false,     false    },
     { IDC_EDIT_SEARCH_ENGINES,     true,     false,     false,     false    },
-    { IDC_VIEW_PASSWORDS,          true,     false,     false,     false    },
     { IDC_ABOUT,                   true,     false,     false,     false    },
     { IDC_SHOW_APP_MENU,           true,     false,     false,     false    },
     { IDC_FULLSCREEN,              true,     false,     true,      true     },
@@ -519,6 +352,7 @@ TEST_F(BrowserCommandControllerFullscreenTest,
   chrome::BrowserCommandController::From(browser())->FullscreenStateChanged();
   EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_OPTIONS));
   EXPECT_FALSE(chrome::IsCommandEnabled(browser(), IDC_IMPORT_SETTINGS));
+  testprofile->SetGuestSession(false);
 }
 
 // Ensure that the logic for enabling IDC_OPTIONS is consistent, regardless of
@@ -548,6 +382,7 @@ TEST_F(BrowserWithTestWindowTest, OptionsConsistency) {
       browser()->GetProfile()->GetPrefs(),
       policy::IncognitoModeAvailability::kForced);
   EXPECT_TRUE(chrome::IsCommandEnabled(browser(), IDC_OPTIONS));
+  profile->SetGuestSession(false);
 }
 
 TEST_F(BrowserCommandControllerTest,

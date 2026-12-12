@@ -28,30 +28,14 @@
 #include "components/optimization_guide/core/optimization_guide_enums.h"
 #include "components/optimization_guide/proto/common_types.pb.h"
 #include "components/variations/hashing.h"
-#include "google_apis/gaia/gaia_constants.h"
-#include "google_apis/google_api_keys.h"
 #include "net/base/url_util.h"
 #include "ui/base/l10n/l10n_util.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/version_info/android/channel_getter.h"
-#endif
-
 namespace optimization_guide::features {
 
 namespace {
 
-// Overrides the Optimization Guide Service API Key for remote requests to be
-// made.
-constexpr char kOptimizationGuideServiceAPIKeySwitch[] =
-    "optimization-guide-service-api-key";
-
 constexpr auto enabled_by_default_mobile_only =
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-    base::FEATURE_ENABLED_BY_DEFAULT;
-#else
     base::FEATURE_DISABLED_BY_DEFAULT;
-#endif
 
 }  // namespace
 
@@ -100,8 +84,7 @@ BASE_FEATURE(kOptimizationGuideModelExecution,
 
 // Whether to use the on device model service in optimization guide.
 BASE_FEATURE(kOptimizationGuideOnDeviceModel,
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
              base::FEATURE_ENABLED_BY_DEFAULT);
 #else
              base::FEATURE_DISABLED_BY_DEFAULT);
@@ -223,21 +206,6 @@ size_t MaxResultsForSRPFetch() {
   return max_urls;
 }
 
-std::string GetOptimizationGuideServiceAPIKey() {
-  // Command line override takes priority.
-  base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
-  if (command_line->HasSwitch(kOptimizationGuideServiceAPIKeySwitch)) {
-    return command_line->GetSwitchValueASCII(
-        kOptimizationGuideServiceAPIKeySwitch);
-  }
-
-#if BUILDFLAG(IS_ANDROID)
-  return google_apis::GetAPIKey(version_info::android::GetChannel());
-#else
-  return google_apis::GetAPIKey();
-#endif
-}
-
 GURL GetOptimizationGuideServiceGetModelsURL() {
   // Command line override takes priority.
   base::CommandLine* command_line = base::CommandLine::ForCurrentProcess();
@@ -292,12 +260,6 @@ size_t MaxHostKeyedHintCacheSize() {
 bool ShouldPersistHintsToDisk() {
   return GetFieldTrialParamByFeatureAsBool(kOptimizationHints,
                                            "persist_hints_to_disk", true);
-}
-
-RequestContextSet GetAllowedContextsForPersonalizedMetadata() {
-  RequestContextSet allowed_contexts;
-  allowed_contexts.Put(proto::RequestContext::CONTEXT_PAGE_INSIGHTS_HUB);
-  return allowed_contexts;
 }
 
 OptimizationTypeSet GetAllowedOptimizationTypesForProactivePersonalization() {
@@ -383,13 +345,7 @@ bool ShouldMetadataValidationFetchHostKeyed() {
 
 bool ShouldDeferStartupActiveTabsHintsFetch() {
   return GetFieldTrialParamByFeatureAsBool(
-      kOptimizationHints, "defer_startup_active_tabs_hints_fetch",
-#if BUILDFLAG(IS_ANDROID)
-      true
-#else
-      false
-#endif
-  );
+      kOptimizationHints, "defer_startup_active_tabs_hints_fetch", false);
 }
 
 std::optional<int> OverrideNumThreadsForOptTarget(

@@ -24,7 +24,7 @@
 #include "components/permissions/permission_prompt.h"
 #include "components/permissions/permission_request_enums.h"
 #include "components/permissions/permission_request_manager.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "components/permissions/test/enums_to_string.h"
 #include "components/permissions/test/mock_permission_request.h"
@@ -181,10 +181,7 @@ class MockPermissionRequestManager
   MOCK_METHOD(void, PreIgnoreQuietPrompt, (), (override));
   MOCK_METHOD(void, FinalizeCurrentRequests, (), (override));
 
-  void OpenHelpCenterLink(const ui::Event& event) override {}
   void SetManageClicked() override { requests_.clear(); }
-  void SetLearnMoreClicked() override { requests_.clear(); }
-  void SetHatsShownCallback(base::OnceCallback<void()> callback) override {}
 
   bool RecreateView() override { return false; }
   const permissions::PermissionPrompt* GetCurrentPrompt() const override {
@@ -193,9 +190,6 @@ class MockPermissionRequestManager
 
   bool WasCurrentRequestAlreadyDisplayed() override {
     return was_current_request_already_displayed_;
-  }
-  bool ShouldDropCurrentRequestIfCannotShowQuietly() const override {
-    return false;
   }
   bool ShouldCurrentRequestUseQuietUI() const override {
     return quiet_ui_reason_.has_value();
@@ -489,10 +483,12 @@ IN_PROC_BROWSER_TEST_F(PermissionChipBrowserTest,
   EXPECT_FALSE(delegate.IsRequestInProgress());
 }
 
-IN_PROC_BROWSER_TEST_F(PermissionChipBrowserTest, DisplayQuietChipAbusiveTest) {
+IN_PROC_BROWSER_TEST_F(PermissionChipBrowserTest,
+                       DisplayQuietChipAlreadyDisplayedTest) {
   auto& delegate = *test::MockPermissionRequestManager::CreateForWebContents(
       GURL("https://test.origin"), {permissions::RequestType::kNotifications},
-      true, QuietUiReason::kTriggeredDueToAbusiveRequests, web_contents_);
+      true, QuietUiReason::kEnabledInPrefs, web_contents_);
+  delegate.SetAlreadyDisplayed();
   EXPECT_CALL(delegate, PreIgnoreQuietPrompt()).WillOnce([&delegate]() {
     return delegate.PermissionRequestManager::PreIgnoreQuietPrompt();
   });
@@ -502,8 +498,8 @@ IN_PROC_BROWSER_TEST_F(PermissionChipBrowserTest, DisplayQuietChipAbusiveTest) {
 
   EXPECT_FALSE(chip_controller->IsBubbleShowing());
 
-  // The quiet abusive chip does not have animation and will start the
-  // dismiss timer immediately after displaying.
+  // An already displayed quiet chip does not have animation and will start
+  // the dismiss timer immediately after displaying.
   EXPECT_FALSE(chip_controller->IsAnimating());
   EXPECT_FALSE(chip_controller->is_collapse_timer_running_for_testing());
   EXPECT_TRUE(chip_controller->is_dismiss_timer_running_for_testing());
@@ -518,10 +514,12 @@ IN_PROC_BROWSER_TEST_F(PermissionChipBrowserTest, DisplayQuietChipAbusiveTest) {
   EXPECT_FALSE(delegate.IsRequestInProgress());
 }
 
-IN_PROC_BROWSER_TEST_F(PermissionChipBrowserTest, ClickOnQuietChipAbusiveTest) {
+IN_PROC_BROWSER_TEST_F(PermissionChipBrowserTest,
+                       ClickOnQuietChipAlreadyDisplayedTest) {
   auto& delegate = *test::MockPermissionRequestManager::CreateForWebContents(
       GURL("https://test.origin"), {permissions::RequestType::kNotifications},
-      true, QuietUiReason::kTriggeredDueToAbusiveRequests, web_contents_);
+      true, QuietUiReason::kEnabledInPrefs, web_contents_);
+  delegate.SetAlreadyDisplayed();
   EXPECT_CALL(delegate, PreIgnoreQuietPrompt()).WillOnce([&delegate]() {
     return delegate.PermissionRequestManager::PreIgnoreQuietPrompt();
   });
@@ -593,12 +591,8 @@ INSTANTIATE_TEST_SUITE_P(
     Combine(Values(permissions::RequestType::kGeolocation,
                    permissions::RequestType::kNotifications),
             Values(QuietUiReason::kEnabledInPrefs,
-                   QuietUiReason::kTriggeredByCrowdDeny,
-                   QuietUiReason::kTriggeredDueToAbusiveRequests,
-                   QuietUiReason::kTriggeredDueToAbusiveContent,
                    QuietUiReason::kServicePredictedVeryUnlikelyGrant,
-                   QuietUiReason::kOnDevicePredictedVeryUnlikelyGrant,
-                   QuietUiReason::kTriggeredDueToDisruptiveBehavior)),
+                   QuietUiReason::kOnDevicePredictedVeryUnlikelyGrant)),
     /*name_generator=*/
     TestNameGenerator<QuietUiPreignoreTest::ParamType>);
 
@@ -615,48 +609,6 @@ IN_PROC_BROWSER_TEST_P(QuietUiPreignoreTest,
   });
   PermissionPromptChip chip_prompt(web_contents_, &delegate);
   delegate.ClearRequests();
-}
-
-class QuietUiAbusiveRequestsTest
-    : public PermissionPromiseLifetimeModulationTest,
-      public testing::WithParamInterface<QuietUiReasonsTestCase> {};
-
-INSTANTIATE_TEST_SUITE_P(
-    TestCases,
-    QuietUiAbusiveRequestsTest,
-    Combine(Values(permissions::RequestType::kNotifications),
-            Values(QuietUiReason::kTriggeredDueToAbusiveRequests,
-                   QuietUiReason::kTriggeredDueToAbusiveContent,
-                   QuietUiReason::kTriggeredDueToDisruptiveBehavior)),
-    /*name_generator=*/
-    TestNameGenerator<QuietUiAbusiveRequestsTest::ParamType>);
-
-IN_PROC_BROWSER_TEST_P(QuietUiAbusiveRequestsTest, GetsDenied) {
-  auto [request_type, quiet_ui_reason] = GetParam();
-  InfoBarObserver infobar_observer(web_contents_);
-
-  auto& delegate = *test::MockPermissionRequestManager::CreateForWebContents(
-      GURL("https://test.origin"), {request_type}, true, quiet_ui_reason,
-      web_contents_);
-
-  EXPECT_CALL(delegate, PreIgnoreQuietPrompt()).WillOnce([&delegate]() {
-    return delegate.PermissionRequestManager::PreIgnoreQuietPrompt();
-  });
-  PermissionPromptChip chip_prompt(web_contents_, &delegate);
-  ChipController* chip_controller =
-      chip_prompt.get_chip_controller_for_testing();
-
-  // Open a permission popup bubble.
-  ClickOnChip(chip_controller);
-  ASSERT_TRUE(chip_controller->IsBubbleShowing());
-
-  EXPECT_CALL(delegate, Deny(_)).WillOnce([&delegate]() {
-    delegate.ClearRequests();
-  });
-
-  EXPECT_TRUE(delegate.IsRequestInProgress());
-  ClickOnAcceptPermissionRequestQuietChip(chip_controller);
-  EXPECT_FALSE(delegate.IsRequestInProgress());
 }
 
 class QuietUiNonAbusiveRequestsTest
@@ -689,6 +641,17 @@ IN_PROC_BROWSER_TEST_P(QuietUiNonAbusiveRequestsTest, GetsAccepted) {
   // Open a permission popup bubble.
   ClickOnChip(chip_controller);
   ASSERT_TRUE(chip_controller->IsBubbleShowing());
+
+  // The quiet bubble offers a single "Allow" button.
+  ContentSettingBubbleContents* bubble =
+      chip_controller->GetContentSettingBubbleContentsForTesting();
+  ASSERT_NE(bubble, nullptr);
+  EXPECT_EQ(static_cast<int>(ui::mojom::DialogButton::kOk),
+            bubble->AsDialogDelegate()->buttons());
+  EXPECT_EQ(l10n_util::GetStringUTF16(
+                IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_ALLOW_BUTTON),
+            bubble->AsDialogDelegate()->GetDialogButtonLabel(
+                ui::mojom::DialogButton::kOk));
 
   EXPECT_CALL(delegate, Accept(_)).WillOnce([&delegate]() {
     delegate.ClearRequests();

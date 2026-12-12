@@ -90,17 +90,6 @@ class BaseSearchProvider : public AutocompleteProvider {
       const TemplateURL* template_url,
       const SearchTermsData& search_terms_data);
 
-  // A helper function to return an AutocompleteMatch for on device provider.
-  static AutocompleteMatch CreateOnDeviceSearchSuggestion(
-      AutocompleteProvider* autocomplete_provider,
-      const AutocompleteInput& input,
-      const std::u16string& suggestion,
-      int relevance,
-      const TemplateURL* template_url,
-      const SearchTermsData& search_terms_data,
-      int accepted_suggestion,
-      bool is_tail_suggestion);
-
   static scoped_refptr<OmniboxAction> CreateActionInSuggest(
       omnibox::SuggestTemplateInfo::TemplateAction template_action,
       const TemplateURLRef& search_url,
@@ -126,11 +115,7 @@ class BaseSearchProvider : public AutocompleteProvider {
   // It requires that all the following hold:
   // * Suggest URL is not empty or misconfigured.
   // * The user has suggest enabled in their settings.
-  //   * Unless the request is being made from the Lens searchboxes which have
-  //     their own privacy model.
   // * The user is not in incognito mode. Incognito disables suggest entirely.
-  //   * Unless the request is being made from the Lens searchboxes which have
-  //     their own privacy model.
   static bool CanSendSuggestRequest(
       metrics::OmniboxEventProto::PageClassification page_classification,
       const TemplateURL* template_url,
@@ -156,8 +141,6 @@ class BaseSearchProvider : public AutocompleteProvider {
   //     them associated with their Google account.
   //   * The current page URL is the Search Results Page. The suggest endpoint
   //     could have logged the page URL when the user accessed it.
-  //   * The request is being made from the Lens searchboxes which have their
-  //     own privacy model.
   static bool CanSendSuggestRequestWithPageURL(
       const GURL& current_page_url,
       metrics::OmniboxEventProto::PageClassification page_classification,

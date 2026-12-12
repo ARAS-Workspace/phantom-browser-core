@@ -73,8 +73,7 @@ void HeadlessModeProtocolBrowserTest::SetUp() {
       /*disabled_features=*/
       // TODO(crbug.com/452061489): Fix tests that fail when the WebUI Omnibox
       // is enabled and then remove these two Features.
-      {omnibox::internal::kWebUIOmniboxPopup,
-       omnibox::internal::kWebUIOmniboxAimPopup});
+      {omnibox::internal::kWebUIOmniboxPopup});
   LoadTestMetaInfo();
   HeadlessModeDevTooledBrowserTest::SetUp();
 }
@@ -106,7 +105,7 @@ void HeadlessModeProtocolBrowserTest::LoadTestMetaInfo() {
 
 void HeadlessModeProtocolBrowserTest::StartEmbeddedTestServer() {
   embedded_test_server()->ServeFilesFromSourceDirectory(
-      "third_party/blink/web_tests/http/tests/inspector-protocol");
+      "chrome/test/data/web_tests/http/tests/inspector-protocol");
 
   if (IsSharedTestScript()) {
     embedded_test_server()->ServeFilesFromSourceDirectory(GetTestDataDir());
@@ -262,11 +261,6 @@ class HeadlessModeScreencastTest : public HeadlessModeProtocolBrowserTest {
   void SetUpCommandLine(base::CommandLine* command_line) override {
     HeadlessModeProtocolBrowserTest::SetUpCommandLine(command_line);
 
-#if BUILDFLAG(IS_WIN)
-    // Screencast tests fail on Windows unless GPU compositing is disabled,
-    // see https://crbug.com/40255057 and https://crbug.com/40943029.
-    UseSoftwareCompositing();
-#endif
   }
 };
 
@@ -436,9 +430,6 @@ HEADLESS_MODE_PROTOCOL_TEST(WindowScreenScaleFactor,
 
 HEADLESS_MODE_PROTOCOL_TEST(WindowScreenSizeOrientation,
                             "shared/window-screen-size-orientation.js")
-
-HEADLESS_MODE_PROTOCOL_TEST(AutofillTriggerCreditCard,
-                            "autofill/autofill-trigger-credit-card.js")
 
 HEADLESS_MODE_PROTOCOL_TEST(DispatchMouseEventScreenCoordinates,
                             "shared/dispatch-mouse-event-screen-coordinates.js")

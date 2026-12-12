@@ -93,6 +93,11 @@ class CookiePolicyBrowserTest : public InProcessBrowserTest {
     https_server_.ServeFilesFromDirectory(path);
     https_server_.AddDefaultHandlers(GetChromeTestDataDir());
     ASSERT_TRUE(https_server_.Start());
+    // These tests expect the upstream cookie controls mode; Phantom blocks
+    // third-party cookies by default.
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kCookieControlsMode,
+        static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
   }
 
   GURL GetURL(const std::string& host) {
@@ -859,12 +864,7 @@ IN_PROC_BROWSER_TEST_P(
                                             StoragePartitioningEnabled());
 }
 
-// TODO(crbug.com/394386466): Test failing on Windows-asan
-#if BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)
-#define MAYBE_UserSetting DISABLED_UserSetting
-#else
 #define MAYBE_UserSetting UserSetting
-#endif
 IN_PROC_BROWSER_TEST_P(
     ThirdPartyPartitionedStorageAccessibilitySharedWorkerTest,
     MAYBE_UserSetting) {

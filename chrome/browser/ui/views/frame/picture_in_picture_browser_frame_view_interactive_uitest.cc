@@ -299,8 +299,7 @@ class PictureInPictureBrowserFrameViewTest : public WebRtcTestBase,
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{blink::features::kDocumentPictureInPictureAPI,
                               media::kPictureInPictureOcclusionTracking},
-        /*disabled_features=*/{omnibox::internal::kWebUIOmniboxPopup,
-                               omnibox::internal::kWebUIOmniboxAimPopup});
+        /*disabled_features=*/{omnibox::internal::kWebUIOmniboxPopup});
     InProcessBrowserTest::SetUp();
   }
 
@@ -469,16 +468,7 @@ class PictureInPictureBrowserFrameViewTest : public WebRtcTestBase,
   std::unique_ptr<ModalWidgetDelegate> delegate_;
 };
 
-#if BUILDFLAG(IS_WIN) && defined(NDEBUG)
-// TODO(jazzhsu): Fix test on MAC and Wayland. Test currently not working on
-// those platforms because if we send mouse move event outside of the pip window
-// in ui_test_utils::SendMouseMoveSync, the pip window will not receive the
-// event.
-// TODO(crbug.com/403599401): Fails on Win11 debug.
-#define MAYBE_TitleActivation TitleActivation
-#else
 #define MAYBE_TitleActivation DISABLED_TitleActivation
-#endif
 IN_PROC_BROWSER_TEST_F(PictureInPictureBrowserFrameViewTest,
                        MAYBE_TitleActivation) {
   ASSERT_NO_FATAL_FAILURE(SetUpDocumentPIP());
@@ -637,15 +627,10 @@ IN_PROC_BROWSER_TEST_F(PictureInPictureBrowserFrameViewTest,
 
   // Most Aura platforms clip non-desktop widgets to the parent bounds. To
   // ensure the child dialog is visible, the pip window needs to resize on those
-  // platforms. ChromeOS does not clip non-desktop widgets, so the pip window
-  // does not need to resize.
-#if !BUILDFLAG(IS_CHROMEOS)
+  // platforms.
   EXPECT_NE(initial_pip_bounds, new_pip_bounds);
   EXPECT_GE(new_pip_bounds.width(), child_dialog_size.width());
   EXPECT_GE(new_pip_bounds.height(), child_dialog_size.height());
-#else
-  EXPECT_EQ(initial_pip_bounds, new_pip_bounds);
-#endif
 
   // Close the dialog.
   child_dialog->CloseNow();
@@ -671,10 +656,7 @@ IN_PROC_BROWSER_TEST_F(PictureInPictureBrowserFrameViewTest,
   auto child_dialog =
       OpenChildDialog(child_dialog_size, ui::mojom::ModalType::kNone,
                       std::nullopt, views::Widget::InitParams::TYPE_MENU);
-#if !BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS always creates a non-desktop widget.
   EXPECT_TRUE(child_dialog->GetIsDesktopWidget());
-#endif
 
   // The pip window should not increase in size as the child dialog can draw
   // outside the bounds of the pip window.
@@ -1383,7 +1365,6 @@ IN_PROC_BROWSER_TEST_F(PictureInPictureBrowserFrameViewTest,
   EXPECT_NE(nullptr, pip_frame_view()->GetBackToTabButtonForTesting());
 }
 
-#if !BUILDFLAG(IS_WIN)
 IN_PROC_BROWSER_TEST_F(PictureInPictureBrowserFrameViewTest,
                        FadeInAnimationIsUsedOnWindowShow) {
   // Set up document PiP.
@@ -1395,7 +1376,6 @@ IN_PROC_BROWSER_TEST_F(PictureInPictureBrowserFrameViewTest,
   EXPECT_NE(nullptr, pip_fade_animator);
   EXPECT_EQ(1, pip_fade_animator->GetFadeInCallsCountForTesting());
 }
-#endif
 
 IN_PROC_BROWSER_TEST_P(PictureInPictureBrowserFrameViewTest,
                        TestAnimationTiming) {

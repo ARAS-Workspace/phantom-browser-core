@@ -110,7 +110,6 @@ SyncCycleSnapshot MakeDefaultSyncCycleSnapshot() {
       syncer::ModelNeutralState(), syncer::ProgressMarkerMap(),
       /*is_silenced=*/false,
       /*num_server_conflicts=*/0,
-      /*notifications_enabled=*/true,
       /*sync_start_time=*/base::Time::Now(),
       /*poll_finish_time=*/base::Time::Now(),
       sync_pb::SyncEnums::UNKNOWN_ORIGIN,
@@ -253,18 +252,7 @@ class SyncServiceImplTest : public ::testing::Test {
         /*keep_everything_synced=*/true,
         /*registered_types=*/UserSelectableTypeSet::All(),
         /*selected_types=*/UserSelectableTypeSet::All());
-#if BUILDFLAG(IS_CHROMEOS)
-    ASSERT_TRUE(sync_prefs.IsInitialSyncFeatureSetupComplete());
-#else   // BUILDFLAG(IS_CHROMEOS)
     sync_prefs.SetInitialSyncFeatureSetupComplete();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-  }
-
-  void SetInvalidationsEnabled() {
-    SyncStatus status = engine()->GetDetailedStatus();
-    status.notifications_enabled = true;
-    engine()->SetDetailedStatus(status);
-    service()->OnInvalidationStatusChanged();
   }
 
   void TriggerPassphraseRequired() {
@@ -305,10 +293,6 @@ class SyncServiceImplTest : public ::testing::Test {
   }
 
   FakeSyncEngine* engine() { return engine_factory()->last_created_engine(); }
-
-  MockSyncInvalidationsService* sync_invalidations_service() {
-    return sync_service_impl_bundle_.sync_invalidations_service();
-  }
 
   trusted_vault::FakeTrustedVaultClient* trusted_vault_client() {
     return sync_service_impl_bundle_.trusted_vault_client();
@@ -378,8 +362,6 @@ TEST_F(SyncServiceImplTest, SuccessfulLocalBackendInitialization) {
   EXPECT_FALSE(service()->IsSyncFeatureEnabled());
 }
 
-// ChromeOS Ash sets FirstSetupComplete automatically.
-#if !BUILDFLAG(IS_CHROMEOS)
 // Verify that an initialization where first setup is not complete does not
 // start up Sync-the-feature.
 TEST_F(SyncServiceImplTest, NeedsConfirmation) {
@@ -404,20 +386,11 @@ TEST_F(SyncServiceImplTest, NeedsConfirmation) {
   EXPECT_FALSE(service()->IsSyncFeatureActive());
   EXPECT_FALSE(service()->IsSyncFeatureEnabled());
 }
-#endif
 
 TEST_F(SyncServiceImplTest, DataTypesForTransportMode) {
   SignInWithoutSyncConsent();
   InitializeService();
   base::RunLoop().RunUntilIdle();
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Sync-the-feature is normally enabled in Ash. Triggering a dashboard reset
-  // is one way to achieve otherwise.
-  SyncProtocolError client_cmd;
-  client_cmd.action = DISABLE_SYNC_ON_CLIENT;
-  service()->OnActionableProtocolError(client_cmd);
-#endif
 
   ASSERT_FALSE(service()->IsSyncFeatureActive());
   ASSERT_FALSE(service()->IsSyncFeatureEnabled());
@@ -495,27 +468,10 @@ TEST_F(SyncServiceImplTest, DisabledByPolicyBeforeInitThenPolicyRemoved) {
   EXPECT_FALSE(service()->IsSyncFeatureActive());
   EXPECT_TRUE(service()->GetDisableReasons().empty());
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // On ChromeOS Ash, the first setup is marked as complete automatically.
-  ASSERT_TRUE(
-      service()->GetUserSettings()->IsInitialSyncFeatureSetupComplete());
-
-  // On ChromeOS Ash, sync-the-feature stays disabled even after the policy is
-  // removed, for historic reasons. It is unclear if this behavior is optional,
-  // because it is indistinguishable from the sync-reset-via-dashboard case.
-  // It can be resolved by invoking ClearSyncFeatureDisabledViaDashboard().
-  EXPECT_TRUE(
-      service()->GetUserSettings()->IsSyncFeatureDisabledViaDashboard());
-  service()->GetUserSettings()->ClearSyncFeatureDisabledViaDashboard();
-
-#else
-  // For any platform except ChromeOS Ash, the user needs to turn sync on
-  // manually.
   ASSERT_FALSE(
       service()->GetUserSettings()->IsInitialSyncFeatureSetupComplete());
   service()->GetUserSettings()->SetInitialSyncFeatureSetupComplete();
   base::RunLoop().RunUntilIdle();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Sync-the-feature is considered on.
   EXPECT_EQ(SyncService::TransportState::ACTIVE,
@@ -524,58 +480,6 @@ TEST_F(SyncServiceImplTest, DisabledByPolicyBeforeInitThenPolicyRemoved) {
   EXPECT_TRUE(service()->IsSyncFeatureEnabled());
   EXPECT_TRUE(service()->IsSyncFeatureActive());
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(
-    SyncServiceImplTest,
-    DisabledByPolicyBeforeInit_DisablesOsTypesWhenFlagEnabledAndNoSyncConsent) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(syncer::kReplaceSyncPromosWithSignInPromos);
-
-  prefs()->SetManagedPref(prefs::internal::kSyncManaged, base::Value(true));
-  SignInWithoutSyncConsent();
-
-  InitializeService();
-  base::RunLoop().RunUntilIdle();
-
-  // Sync was disabled due to the policy.
-  ASSERT_EQ(SyncService::DisableReasonSet(
-                {SyncService::DISABLE_REASON_ENTERPRISE_POLICY}),
-            service()->GetDisableReasons());
-
-  // It should NOT set SyncFeatureDisabledViaDashboard.
-  EXPECT_FALSE(
-      service()->GetUserSettings()->IsSyncFeatureDisabledViaDashboard());
-
-  // But it should disable OS types.
-  EXPECT_FALSE(service()->GetUserSettings()->IsSyncAllOsTypesEnabled());
-  EXPECT_TRUE(service()->GetUserSettings()->GetSelectedOsTypes().empty());
-}
-
-TEST_F(SyncServiceImplTest,
-       DisabledByPolicyBeforeInit_DoesNotDisableOsTypesWithSyncConsent) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(syncer::kReplaceSyncPromosWithSignInPromos);
-
-  prefs()->SetManagedPref(prefs::internal::kSyncManaged, base::Value(true));
-  SignInWithSyncConsent();
-
-  InitializeService();
-  base::RunLoop().RunUntilIdle();
-
-  // Sync was disabled due to the policy.
-  ASSERT_EQ(SyncService::DisableReasonSet(
-                {SyncService::DISABLE_REASON_ENTERPRISE_POLICY}),
-            service()->GetDisableReasons());
-
-  // It should set SyncFeatureDisabledViaDashboard.
-  EXPECT_TRUE(
-      service()->GetUserSettings()->IsSyncFeatureDisabledViaDashboard());
-
-  // But it should NOT disable OS types.
-  EXPECT_TRUE(service()->GetUserSettings()->IsSyncAllOsTypesEnabled());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Verify that disable by enterprise policy works even after the backend has
 // been initialized.
@@ -614,12 +518,6 @@ TEST_F(SyncServiceImplTest, AbortedByShutdown) {
   ShutdownAndReleaseService();
 }
 
-// Certain SyncServiceImpl tests don't apply to Chrome OS, for example
-// things that deal with concepts like "signing out" or "transport mode"
-// (transport mode technically does exits on ChromeOS if Sync is disabled via
-// dashboard, but the behavior is not the same as on other platforms, e.g. the
-// user cannot enable individual types).
-#if !BUILDFLAG(IS_CHROMEOS)
 // Test the user signing out before the backend's initialization completes.
 TEST_F(SyncServiceImplTest, EarlySignOut) {
   // Set up a fake sync engine that will not immediately finish initialization.
@@ -798,7 +696,6 @@ TEST_F(SyncServiceImplTest,
   EXPECT_FALSE(
       engine_factory()->HasTransportDataIncludingFirstSync(gaia_id_hash()));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(
     SyncServiceImplTest,
@@ -817,14 +714,6 @@ TEST_F(
   params.emplace_back(CONTACT_INFO, /*enable_transport_mode=*/true);
   InitializeService(std::move(params));
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Sync-the-feature is normally enabled in Ash. Triggering a dashboard reset
-  // is one way to achieve otherwise.
-  SyncProtocolError client_cmd;
-  client_cmd.action = DISABLE_SYNC_ON_CLIENT;
-  service()->OnActionableProtocolError(client_cmd);
-#endif
-
   base::RunLoop().RunUntilIdle();
 
   ASSERT_FALSE(service()->IsSyncFeatureActive());
@@ -834,16 +723,6 @@ TEST_F(
 
   // This call represents the initial passphrase type coming in from the server.
   service()->PassphraseTypeChanged(PassphraseType::kCustomPassphrase);
-
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  // UserSelectableType::kAutofill should have been disabled.
-  EXPECT_FALSE(service()->GetUserSettings()->GetSelectedTypes().Has(
-      UserSelectableType::kAutofill));
-
-  // The user enables addresses sync.
-  service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kAutofill, true);
-#endif
 
   // UserSelectableType::kAutofill should have been enabled.
   EXPECT_TRUE(service()->GetUserSettings()->GetSelectedTypes().Has(
@@ -858,7 +737,6 @@ TEST_F(
       UserSelectableType::kAutofill));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(
     SyncServiceImplTest,
     AddressesSyncValueShouldRemainUnchangedForCustomPassphraseUsersAfterTheirInitialSignin) {
@@ -885,16 +763,6 @@ TEST_F(
 
   // This call represents the initial passphrase type coming in from the server.
   service()->PassphraseTypeChanged(PassphraseType::kCustomPassphrase);
-
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  // UserSelectableType::kAutofill should have been disabled.
-  EXPECT_FALSE(service()->GetUserSettings()->GetSelectedTypes().Has(
-      UserSelectableType::kAutofill));
-
-  // The user enables addresses sync.
-  service()->GetUserSettings()->SetSelectedType(
-      syncer::UserSelectableType::kAutofill, true);
-#endif
 
   // UserSelectableType::kAutofill should have been enabled.
   EXPECT_TRUE(service()->GetUserSettings()->GetSelectedTypes().Has(
@@ -966,7 +834,6 @@ TEST_F(
   EXPECT_TRUE(service()->GetUserSettings()->GetSelectedTypes().Has(
       UserSelectableType::kAutofill));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 class SyncServiceImplBookmarksLimitExceededErrorTest
     : public SyncServiceImplTest {
@@ -1188,8 +1055,6 @@ TEST_F(SyncServiceImplTest, CredentialsRejectedByClient_StopSync) {
   service()->RemoveObserver(&observer);
 }
 
-// CrOS Ash does not support signout.
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(SyncServiceImplTest, SignOutRevokeAccessToken) {
   PopulatePrefsForInitialSyncFeatureSetupComplete();
   SignInWithSyncConsent();
@@ -1226,12 +1091,9 @@ TEST_F(SyncServiceImplTest, SignOutRevokeAccessToken) {
   account_mutator->ClearPrimaryAccount(signin_metrics::ProfileSignout::kTest);
   EXPECT_TRUE(service()->GetAccessTokenForTest().empty());
 }
-#endif
 
 // Verify that sync transport data is cleared when the service is initializing
 // and account is signed out.
-// This code path doesn't exist on ChromeOS-Ash, since signout is not possible.
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(SyncServiceImplTest, ClearTransportDataOnInitializeWhenSignedOut) {
   PopulatePrefsForInitialSyncFeatureSetupComplete();
 
@@ -1248,7 +1110,6 @@ TEST_F(SyncServiceImplTest, ClearTransportDataOnInitializeWhenSignedOut) {
   EXPECT_FALSE(
       engine_factory()->HasTransportDataIncludingFirstSync(gaia_id_hash()));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(SyncServiceImplTest, DashboardResetTwiceDoesNotCrash) {
   PopulatePrefsForInitialSyncFeatureSetupComplete();
@@ -1483,11 +1344,6 @@ TEST_F(SyncServiceImplTest, DisableSyncOnClient) {
       engine_factory()->HasTransportDataIncludingFirstSync(gaia_id_hash()));
   ASSERT_EQ(0, get_controller(BOOKMARKS)->model()->clear_metadata_count());
 
-#if BUILDFLAG(IS_CHROMEOS)
-  ASSERT_FALSE(
-      service()->GetUserSettings()->IsSyncFeatureDisabledViaDashboard());
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   // TODO(crbug.com/40066949): Update once kSync becomes unreachable or is
   // deleted from the codebase. See ConsentLevel::kSync documentation for
   // details.
@@ -1509,32 +1365,6 @@ TEST_F(SyncServiceImplTest, DisableSyncOnClient) {
 
   EXPECT_FALSE(
       engine_factory()->HasTransportDataIncludingFirstSync(gaia_id_hash()));
-#if BUILDFLAG(IS_CHROMEOS)
-  // Ash does not support signout.
-  // TODO(crbug.com/40066949): Remove once kSync becomes unreachable or is
-  // deleted from the codebase. See ConsentLevel::kSync documentation for
-  // details.
-  EXPECT_TRUE(
-      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSync));
-  EXPECT_TRUE(service()->GetDisableReasons().empty());
-  // Since ChromeOS doesn't support signout and so the account is still there
-  // and available, Sync will restart in standalone transport mode.
-  base::RunLoop().RunUntilIdle();
-  EXPECT_EQ(SyncService::TransportState::ACTIVE,
-            service()->GetTransportState());
-  EXPECT_TRUE(
-      service()->GetUserSettings()->IsSyncFeatureDisabledViaDashboard());
-#elif BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  // On iOS and Android, the primary account is cleared.
-  EXPECT_FALSE(
-      identity_manager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
-  EXPECT_EQ(SyncService::DisableReasonSet(
-                {SyncService::DISABLE_REASON_NOT_SIGNED_IN}),
-            service()->GetDisableReasons());
-  EXPECT_EQ(SyncService::TransportState::DISABLED,
-            service()->GetTransportState());
-  EXPECT_TRUE(service()->GetLastSyncedTimeForDebugging().is_null());
-#else
   // On Desktop and Lacros, the sync consent is revoked, but the primary account
   // is left at ConsentLevel::kSignin. Sync will restart in standalone transport
   // mode.
@@ -1549,7 +1379,6 @@ TEST_F(SyncServiceImplTest, DisableSyncOnClient) {
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(SyncService::TransportState::ACTIVE,
             service()->GetTransportState());
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // TrustedVault data should have been cleared.
   EXPECT_THAT(trusted_vault_client()->GetStoredKeys(primary_account_gaia_id),
@@ -1865,290 +1694,6 @@ TEST_F(SyncServiceImplTest, ShouldProvideDisableReasonsAfterShutdown) {
   EXPECT_FALSE(service->GetDisableReasons().empty());
 }
 
-TEST_F(SyncServiceImplTest, ShouldSendDataTypesToSyncInvalidationsService) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-  // Note: Even though NIGORI technically isn't registered, it should always be
-  // considered part of the interested data types.
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(NIGORI),
-                                           ContainsDataType(BOOKMARKS),
-                                           ContainsDataType(DEVICE_INFO))));
-  base::RunLoop().RunUntilIdle();
-  ASSERT_TRUE(service()->IsSyncFeatureActive());
-  EXPECT_TRUE(engine()->started_handling_invalidations());
-}
-
-#if !BUILDFLAG(IS_CHROMEOS)
-TEST_F(SyncServiceImplTest,
-       ShouldSendDataTypesToSyncInvalidationsServiceInTransportMode) {
-  SignInWithoutSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-
-  // In this test, BOOKMARKS doesn't support transport mode, so it should *not*
-  // be included.
-  // Note: Even though NIGORI technically isn't registered, it should always be
-  // considered part of the interested data types.
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(NIGORI),
-                                           Not(ContainsDataType(BOOKMARKS)),
-                                           ContainsDataType(DEVICE_INFO))));
-  base::RunLoop().RunUntilIdle();
-
-  ASSERT_FALSE(service()->IsSyncFeatureActive());
-  EXPECT_TRUE(engine()->started_handling_invalidations());
-}
-#else
-TEST_F(SyncServiceImplTest,
-       ShouldSendDataTypesToSyncInvalidationsServiceInTransportModeAsh) {
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-  base::RunLoop().RunUntilIdle();
-
-  // In this test, BOOKMARKS doesn't support transport mode, so it should *not*
-  // be included.
-  // Note: Even though NIGORI technically isn't registered, it should always be
-  // considered part of the interested data types.
-  // Note2: InitializeForFirstSync() issued a first SetInterestedDataTypes()
-  // with sync-the-feature enabled, which we don't care about. That's why this
-  // expectation is set afterwards.
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(NIGORI),
-                                           Not(ContainsDataType(BOOKMARKS)),
-                                           ContainsDataType(DEVICE_INFO))));
-
-  // Sync-the-feature is normally enabled in Ash. Triggering a dashboard reset
-  // is one way to achieve otherwise.
-  SyncProtocolError client_cmd;
-  client_cmd.action = DISABLE_SYNC_ON_CLIENT;
-  service()->OnActionableProtocolError(client_cmd);
-  base::RunLoop().RunUntilIdle();
-
-  ASSERT_FALSE(service()->IsSyncFeatureActive());
-  EXPECT_TRUE(engine()->started_handling_invalidations());
-}
-#endif
-
-TEST_F(SyncServiceImplTest, ShouldEnableAndDisableInvalidationsForSessions) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(SESSIONS, /*enable_transport_mode=*/false);
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  InitializeService(std::move(params));
-  base::RunLoop().RunUntilIdle();
-
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(ContainsDataType(SESSIONS)));
-  service()->SetInvalidationsForSessionsEnabled(true);
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(Not(ContainsDataType(SESSIONS))));
-  service()->SetInvalidationsForSessionsEnabled(false);
-}
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(SyncServiceImplTest,
-       ShouldAlwaysSubscribeToSessionsListingsIfFeatureEnabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(
-      kAlwaysRegisterSessionsInvalidationsAndroid);
-
-  AccountInfo account_info = identity_test_env()->MakePrimaryAccountAvailable(
-      kTestUser, signin::ConsentLevel::kSignin);
-  SyncPrefs(prefs()).SetSelectedTypeForAccount(UserSelectableType::kTabs, true,
-                                               account_info.gaia);
-
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  params.emplace_back(SESSIONS, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-
-  // SESSIONS should be included regardless of
-  // SetInvalidationsForSessionsEnabled.
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(ContainsDataType(SESSIONS)));
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return service()->GetTransportState() ==
-           SyncService::TransportState::ACTIVE;
-  }));
-
-  // Calling with false should not trigger an update or remove SESSIONS.
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(Not(ContainsDataType(SESSIONS))))
-      .Times(0);
-
-  service()->SetInvalidationsForSessionsEnabled(false);
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return service()->GetTransportState() ==
-           SyncService::TransportState::ACTIVE;
-  }));
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
-TEST_F(SyncServiceImplTest, ShouldNotSubscribeToProxyTypes) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-  get_controller(BOOKMARKS)
-      ->model()
-      ->EnableSkipEngineConnectionForActivationResponse();
-
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           Not(ContainsDataType(BOOKMARKS)))));
-  base::RunLoop().RunUntilIdle();
-}
-
-TEST_F(SyncServiceImplTest, ShouldNotSubscribeToFailedTypes) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-  get_controller(BOOKMARKS)->model()->SimulateModelError(
-      ModelError(FROM_HERE, syncer::ModelError::Type::kGenericTestError));
-
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           Not(ContainsDataType(BOOKMARKS)))));
-  base::RunLoop().RunUntilIdle();
-}
-
-TEST_F(SyncServiceImplTest, ShouldNotSubscribeToStopAndClearDataTypes) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-  get_controller(BOOKMARKS)->SetPreconditionState(
-      DataTypeController::PreconditionState::kMustStopAndClearData);
-
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           Not(ContainsDataType(BOOKMARKS)))));
-  base::RunLoop().RunUntilIdle();
-
-  // Verify that data type is subscribed again when preconditions are met.
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           ContainsDataType(BOOKMARKS))));
-  get_controller(BOOKMARKS)->SetPreconditionState(
-      DataTypeController::PreconditionState::kPreconditionsMet);
-  service()->DataTypePreconditionChanged(BOOKMARKS);
-  base::RunLoop().RunUntilIdle();
-}
-
-TEST_F(SyncServiceImplTest, ShouldSubscribeToStopAndKeepDataTypes) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-  get_controller(BOOKMARKS)->SetPreconditionState(
-      DataTypeController::PreconditionState::kMustStopAndKeepData);
-
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           ContainsDataType(BOOKMARKS))));
-  base::RunLoop().RunUntilIdle();
-}
-
-TEST_F(SyncServiceImplTest, ShouldUnsubscribeWhenStopAndClear) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           ContainsDataType(BOOKMARKS))));
-  base::RunLoop().RunUntilIdle();
-
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           Not(ContainsDataType(BOOKMARKS)))));
-  get_controller(BOOKMARKS)->SetPreconditionState(
-      DataTypeController::PreconditionState::kMustStopAndClearData);
-  service()->DataTypePreconditionChanged(BOOKMARKS);
-  base::RunLoop().RunUntilIdle();
-}
-
-TEST_F(SyncServiceImplTest, ShouldUnsubscribeOnTypeFailure) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  std::vector<FakeControllerInitParams> params;
-  params.emplace_back(BOOKMARKS, /*enable_transport_mode=*/false);
-  params.emplace_back(DEVICE_INFO, /*enable_transport_mode=*/true);
-  InitializeService(std::move(params));
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           ContainsDataType(BOOKMARKS))));
-  base::RunLoop().RunUntilIdle();
-
-  EXPECT_CALL(*sync_invalidations_service(),
-              SetInterestedDataTypes(AllOf(ContainsDataType(DEVICE_INFO),
-                                           Not(ContainsDataType(BOOKMARKS)))));
-  get_controller(BOOKMARKS)->model()->SimulateModelError(
-      ModelError(FROM_HERE, syncer::ModelError::Type::kGenericTestError));
-  service()->DataTypePreconditionChanged(BOOKMARKS);
-  base::RunLoop().RunUntilIdle();
-}
-
-TEST_F(SyncServiceImplTest,
-       ShouldActivateSyncInvalidationsServiceWhenSyncIsInitialized) {
-  SignInWithSyncConsent();
-  InitializeService();
-
-  // Invalidations may start listening twice. The first one during
-  // initialization, the second once everything is configured.
-  EXPECT_CALL(*sync_invalidations_service(), StartListening())
-      .Times(AtLeast(1));
-  base::RunLoop().RunUntilIdle();
-}
-
-TEST_F(SyncServiceImplTest,
-       ShouldNotStartListeningInvalidationsWhenLocalSyncEnabled) {
-  InitializeServiceWithLocalSyncBackend();
-  EXPECT_CALL(*sync_invalidations_service(), StartListening()).Times(0);
-  base::RunLoop().RunUntilIdle();
-}
-
-TEST_F(SyncServiceImplTest,
-       ShouldNotStopListeningPermanentlyOnShutdownBrowserAndKeepData) {
-  SignInWithSyncConsent();
-  InitializeService();
-  base::RunLoop().RunUntilIdle();
-  EXPECT_CALL(*sync_invalidations_service(), StopListeningPermanently())
-      .Times(0);
-  ShutdownAndReleaseService();
-}
-
-TEST_F(SyncServiceImplTest, ShouldStopListeningPermanentlyOnDashboardReset) {
-  SignInWithSyncConsent();
-  InitializeService();
-  base::RunLoop().RunUntilIdle();
-  EXPECT_CALL(*sync_invalidations_service(), StopListeningPermanently());
-  service()->OnActionableProtocolError(
-      {.error_type = NOT_MY_BIRTHDAY, .action = DISABLE_SYNC_ON_CLIENT});
-}
-
 TEST_F(SyncServiceImplTest, ShouldCallStopUponResetEngineIfAlreadyShutDown) {
   // The intention here is to stop sync without clearing metadata by getting to
   // a sync paused state by simulating a credential rejection error.
@@ -2208,9 +1753,9 @@ TEST_F(SyncServiceImplTest, ShouldReturnErrorDownloadStatusWhenSyncDisabled) {
   InitializeService();
   base::RunLoop().RunUntilIdle();
 
-  // OnInvalidationStatusChanged() is used to only notify observers. This will
+  // OnBackedOffTypesChanged() is used to only notify observers. This will
   // cause the histogram recorder to check data types status.
-  service()->OnInvalidationStatusChanged();
+  service()->OnBackedOffTypesChanged();
   EXPECT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
             SyncService::DataTypeDownloadStatus::kError);
 }
@@ -2245,7 +1790,6 @@ TEST_F(SyncServiceImplTest, ShouldReturnWaitingDownloadStatus) {
 
   service()->AddObserver(&mock_sync_service_observer);
   base::RunLoop().RunUntilIdle();
-  SetInvalidationsEnabled();
 
   EXPECT_TRUE(met_configuring_data_type_manager);
   EXPECT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
@@ -2272,41 +1816,6 @@ TEST_F(SyncServiceImplTest, ShouldReturnErrorWhenDataTypeDisabled) {
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
             SyncService::DataTypeDownloadStatus::kError);
-
-  SetInvalidationsEnabled();
-  EXPECT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
-            SyncService::DataTypeDownloadStatus::kError);
-}
-
-TEST_F(SyncServiceImplTest, ShouldWaitUntilNoInvalidations) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  InitializeService();
-  base::RunLoop().RunUntilIdle();
-  SetInvalidationsEnabled();
-
-  SyncStatus status = engine()->GetDetailedStatus();
-  status.invalidated_data_types.Put(BOOKMARKS);
-  engine()->SetDetailedStatus(status);
-
-  EXPECT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
-            SyncService::DataTypeDownloadStatus::kWaitingForUpdates);
-  EXPECT_EQ(service()->GetDownloadStatusFor(syncer::DEVICE_INFO),
-            SyncService::DataTypeDownloadStatus::kUpToDate);
-}
-
-TEST_F(SyncServiceImplTest, ShouldWaitForInitializedInvalidations) {
-  PopulatePrefsForInitialSyncFeatureSetupComplete();
-  SignInWithSyncConsent();
-  InitializeService();
-  base::RunLoop().RunUntilIdle();
-
-  ASSERT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
-            SyncService::DataTypeDownloadStatus::kWaitingForUpdates);
-
-  SetInvalidationsEnabled();
-  EXPECT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
-            SyncService::DataTypeDownloadStatus::kUpToDate);
 }
 
 TEST_F(SyncServiceImplTest, ShouldWaitForPollRequest) {
@@ -2315,21 +1824,19 @@ TEST_F(SyncServiceImplTest, ShouldWaitForPollRequest) {
   InitializeService();
   base::RunLoop().RunUntilIdle();
 
-  SetInvalidationsEnabled();
-
   ASSERT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
             SyncService::DataTypeDownloadStatus::kUpToDate);
 
-  // OnInvalidationStatusChanged() is used to only notify observers, this is
+  // OnBackedOffTypesChanged() is used to only notify observers, this is
   // required for metrics since they are calculated only when SyncService state
   // changes.
   engine()->SetPollIntervalElapsed(true);
-  service()->OnInvalidationStatusChanged();
+  service()->OnBackedOffTypesChanged();
   EXPECT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
             SyncService::DataTypeDownloadStatus::kWaitingForUpdates);
 
   engine()->SetPollIntervalElapsed(false);
-  service()->OnInvalidationStatusChanged();
+  service()->OnBackedOffTypesChanged();
   EXPECT_EQ(service()->GetDownloadStatusFor(syncer::BOOKMARKS),
             SyncService::DataTypeDownloadStatus::kUpToDate);
 
@@ -2358,7 +1865,6 @@ TEST_F(SyncServiceImplTest, ShouldReturnErrorOnSyncPaused) {
             SyncService::DataTypeDownloadStatus::kError);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(SyncServiceImplTest, ShouldRecordUserActionableErrorOnSyncPaused) {
   base::HistogramTester histogram_tester;
   PopulatePrefsForInitialSyncFeatureSetupComplete();
@@ -2384,11 +1890,7 @@ TEST_F(SyncServiceImplTest, ShouldRecordUserActionableErrorOnSyncPaused) {
       SyncService::UserActionableError::kSignInNeedsUpdate,
       /*expected_bucket_count=*/1);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-// These tests cover signing in after browser startup, which isn't supported on
-// ChromeOS-Ash (where there's always a signed-in user).
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(
     SyncServiceImplTest,
     GetTypesWithPendingDownloadForInitialSyncDuringFirstSyncInTransportMode) {
@@ -2445,7 +1947,6 @@ TEST_F(SyncServiceImplTest,
   EXPECT_EQ(DataTypeSet(),
             service()->GetTypesWithPendingDownloadForInitialSync());
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(SyncServiceImplTest,
        GetTypesWithPendingDownloadForInitialSyncDuringNthSync) {
@@ -2730,7 +2231,6 @@ TEST_F(SyncServiceImplTest,
   service()->TriggerLocalDataMigrationForItems(items);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(SyncServiceImplTest,
        ShouldForwardUponSelectTypeAndMigrateLocalDataItemsWhenActive) {
   SignInWithoutSyncConsent();
@@ -2780,7 +2280,6 @@ TEST_F(
   service()->SelectTypeAndMigrateLocalDataItemsWhenActive(PASSWORDS, items);
   EXPECT_TRUE(service()->GetActiveDataTypes().Has(PASSWORDS));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(
     SyncServiceImplTest,
@@ -2935,12 +2434,7 @@ TEST_F(SyncServiceImplTest, ShouldCacheTrustedVaultAutoUpgradeDebugInfo) {
   base::RunLoop().RunUntilIdle();
   SignInWithSyncConsent();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  ASSERT_TRUE(
-      service()->GetUserSettings()->IsInitialSyncFeatureSetupComplete());
-#else   // BUILDFLAG(IS_CHROMEOS)
   service()->GetUserSettings()->SetInitialSyncFeatureSetupComplete();
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   base::RunLoop().RunUntilIdle();
 
@@ -3013,7 +2507,6 @@ TEST_F(SyncServiceImplTest, ShouldCacheTrustedVaultAutoUpgradeDebugInfo) {
                 .cohort());
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 TEST_F(SyncServiceImplTest, ShouldRecordHistoryOptInStateOnSignin) {
   // Allow UserSelectableType::kHistory in transport mode.
   base::test::ScopedFeatureList features{kReplaceSyncPromosWithSignInPromos};
@@ -3144,7 +2637,6 @@ TEST_F(SyncServiceImplTest, ShouldRecordHistoryOptInStateOnSync) {
           "Signin.HistoryAlreadyOptedInAccessPoint."),
       Contains(Pair("Signin.HistoryAlreadyOptedInAccessPoint.OnSync", 1)));
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(SyncServiceImplTest, ShouldQueueTaskUntilEngineInitialized) {
   engine_factory()->AllowFakeEngineInitCompletion(false);

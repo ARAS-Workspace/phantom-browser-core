@@ -36,9 +36,7 @@
 #include "mojo/public/cpp/system/platform_handle.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if !BUILDFLAG(IS_FUCHSIA)
 #include "mojo/public/cpp/platform/named_platform_channel.h"
-#endif
 
 namespace mojo {
 namespace core {
@@ -46,9 +44,7 @@ namespace test {
 
 namespace {
 
-#if !BUILDFLAG(IS_FUCHSIA)
 const char kNamedPipeName[] = "named-pipe-name";
-#endif
 const char kRunAsBrokerClient[] = "run-as-broker-client";
 const char kAcceptInvitationAsync[] = "accept-invitation-async";
 const char kTestChildMessagePipeName[] = "test_pipe";
@@ -107,13 +103,6 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
   base::CommandLine command_line(
       base::GetMultiProcessTestChildBaseCommandLine().GetProgram());
 
-#if BUILDFLAG(IS_WIN)
-  // Some mojo unit tests launch child processes and send invalid handles to
-  // them which would usually cause a STATUS_INVALID_HANDLE (0xC0000008) to be
-  // raised, so this disables that for child test processes only.
-  command_line.AppendSwitch(::switches::kDisableStrictHandleCheckingForTesting);
-#endif  // BUILDFLAG(IS_WIN)
-
   std::set<std::string> uninherited_args;
   uninherited_args.insert("mojo-platform-channel-handle");
   uninherited_args.insert(switches::kTestChildProcess);
@@ -135,9 +124,7 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
     }
   }
 
-#if !BUILDFLAG(IS_FUCHSIA)
   NamedPlatformChannel::ServerName server_name;
-#endif
   PlatformChannel channel;
   base::LaunchOptions options;
   switch (launch_type) {
@@ -147,7 +134,6 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
     case LaunchType::ASYNC:
       channel.PrepareToPassRemoteEndpoint(&options, &command_line);
       break;
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     case LaunchType::NAMED_CHILD:
     case LaunchType::NAMED_PEER: {
 #if BUILDFLAG(IS_MAC)
@@ -159,15 +145,12 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
       server_name =
           temp_dir.AppendASCII(base::NumberToString(base::RandUint64()))
               .value();
-#elif BUILDFLAG(IS_WIN)
-      server_name = base::NumberToWString(base::RandUint64());
 #else
 #error "Platform not yet supported."
 #endif
       command_line.AppendSwitchNative(kNamedPipeName, server_name);
       break;
     }
-#endif  // !BUILDFLAG(IS_FUCHSIA)
   }
 
   if (!switch_string.empty()) {
@@ -178,10 +161,6 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
       command_line.AppendSwitch(switch_string);
     }
   }
-
-#if BUILDFLAG(IS_WIN)
-  options.start_hidden = true;
-#endif
 
   // NOTE: In the case of named pipes, it's important that the server handle be
   // created before the child process is launched; otherwise the server binding
@@ -195,7 +174,6 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
     case LaunchType::ASYNC:
       local_channel_endpoint = channel.TakeLocalEndpoint();
       break;
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     case LaunchType::NAMED_CHILD:
     case LaunchType::NAMED_PEER: {
       NamedPlatformChannel::Options channel_options;
@@ -204,7 +182,6 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
       server_endpoint = named_channel.TakeServerEndpoint();
       break;
     }
-#endif  // !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
   };
 
   OutgoingInvitation child_invitation;
@@ -218,21 +195,17 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
                                     : kDisableAllCapabilities);
       [[fallthrough]];
     case LaunchType::CHILD:
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     case LaunchType::NAMED_CHILD:
-#endif
       pipe = child_invitation.AttachMessagePipe(kTestChildMessagePipeName);
       command_line.AppendSwitch(kRunAsBrokerClient);
       break;
     case LaunchType::PEER:
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
     case LaunchType::NAMED_PEER:
-#endif
       isolated_connection_ = std::make_unique<IsolatedConnection>();
       if (local_channel_endpoint.is_valid()) {
         pipe = isolated_connection_->Connect(std::move(local_channel_endpoint));
       } else {
-#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_POSIX)
         DCHECK(server_endpoint.is_valid());
         pipe = isolated_connection_->Connect(std::move(server_endpoint));
 #else
@@ -263,14 +236,12 @@ ScopedMessagePipeHandle MultiprocessTestHelper::StartChildWithExtraSwitch(
         std::move(child_invitation), test_child_.Handle(),
         std::move(local_channel_endpoint), ProcessErrorCallback());
   }
-#if !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
   else if (launch_type == LaunchType::NAMED_CHILD) {
     DCHECK(server_endpoint.is_valid());
     OutgoingInvitation::Send(std::move(child_invitation), test_child_.Handle(),
                              std::move(server_endpoint),
                              ProcessErrorCallback());
   }
-#endif  //  !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_IOS)
 
   CHECK(test_child_.IsValid());
   return pipe;
@@ -300,13 +271,11 @@ void MultiprocessTestHelper::ChildSetup() {
   const bool async = command_line.HasSwitch(kAcceptInvitationAsync);
 
   PlatformChannelEndpoint endpoint;
-#if !BUILDFLAG(IS_FUCHSIA)
   NamedPlatformChannel::ServerName named_pipe(
       command_line.GetSwitchValueNative(kNamedPipeName));
   if (!named_pipe.empty()) {
     endpoint = NamedPlatformChannel::ConnectToServer(named_pipe);
   } else
-#endif  // !BUILDFLAG(IS_FUCHSIA)
   {
     endpoint =
         PlatformChannel::RecoverPassedEndpointFromCommandLine(command_line);

@@ -83,18 +83,6 @@ SigninUIError SigninUIError::FromGoogleServiceAuthError(
                        base::UTF8ToUTF16(error.ToString()));
 }
 
-#if BUILDFLAG(IS_WIN)
-// static
-SigninUIError SigninUIError::FromCredentialProviderUiExitCode(
-    const std::string& email,
-    credential_provider::UiExitCodes exit_code) {
-  SigninUIError error(Type::kFromCredentialProviderUiExitCode, email,
-                      base::NumberToString16(exit_code));
-  error.credential_provider_exit_code_ = exit_code;
-  return error;
-}
-#endif
-
 SigninUIError SigninUIError::NoProfile(const std::string& email) {
   return SigninUIError(Type::kNoProfile, email,
                        ErrorTypeToString(Type::kNoProfile));
@@ -139,14 +127,6 @@ const base::FilePath& SigninUIError::another_profile_path() const {
   return another_profile_path_;
 }
 
-#if BUILDFLAG(IS_WIN)
-credential_provider::UiExitCodes SigninUIError::credential_provider_exit_code()
-    const {
-  DCHECK(type() == Type::kFromCredentialProviderUiExitCode);
-  return credential_provider_exit_code_;
-}
-#endif
-
 SigninUIError::SigninUIError(Type type,
                              const std::string& email,
                              const std::u16string& error_message)
@@ -188,11 +168,6 @@ ForceSigninUIError ForceSigninUIError::SigninPatternNotMatching(
   return ForceSigninUIError(Type::kSigninPatternNotMatching, email);
 }
 
-// static
-ForceSigninUIError ForceSigninUIError::ReauthNotSupportedByGlicFlow() {
-  return ForceSigninUIError(Type::kReauthNotSupportedByGlicFlow, std::string());
-}
-
 ForceSigninUIError::UiTexts ForceSigninUIError::GetErrorTexts() const {
   CHECK_NE(type_, Type::kNone);
   switch (type_) {
@@ -222,12 +197,6 @@ ForceSigninUIError::UiTexts ForceSigninUIError::GetErrorTexts() const {
               syncer::IsReplaceSyncPromosWithSignInPromosEnabled()
                   ? l10n_util::GetStringUTF16(IDS_SIGN_IN_LOGIN_NAME_PROHIBITED)
                   : l10n_util::GetStringUTF16(IDS_SYNC_LOGIN_NAME_PROHIBITED)};
-    case Type::kReauthNotSupportedByGlicFlow:
-      return {
-          l10n_util::GetStringUTF16(
-              IDS_PROFILE_PICKER_FORCE_SIGN_IN_ERROR_DIALOG_NOT_SUPPORTED_BY_GLIC_FLOW_TITLE),
-          l10n_util::GetStringUTF16(
-              IDS_PROFILE_PICKER_FORCE_SIGN_IN_ERROR_DIALOG_NOT_SUPPORTED_BY_GLIC_FLOW_BODY)};
     case Type::kNone:
       NOTREACHED();
   }

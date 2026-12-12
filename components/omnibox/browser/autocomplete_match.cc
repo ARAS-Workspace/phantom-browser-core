@@ -11,6 +11,8 @@
 
 #include "base/check_op.h"
 #include "base/containers/fixed_flat_map.h"
+#include "base/containers/fixed_flat_set.h"
+#include "base/containers/lru_cache.h"
 #include "base/feature_list.h"
 #include "base/hash/hash.h"
 #include "base/i18n/case_conversion.h"
@@ -18,6 +20,7 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
+#include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_split.h"
@@ -30,14 +33,12 @@
 #include "build/android_buildflags.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
-#include "components/history_embeddings/core/history_embeddings_features.h"
 #include "components/omnibox/browser/actions/omnibox_action.h"
 #include "components/omnibox/browser/actions/omnibox_action_concepts.h"
 #include "components/omnibox/browser/actions/omnibox_action_in_suggest.h"
 #include "components/omnibox/browser/autocomplete_enums.h"
 #include "components/omnibox/browser/autocomplete_match_type.h"
 #include "components/omnibox/browser/autocomplete_provider.h"
-#include "components/omnibox/browser/document_provider.h"
 #include "components/omnibox/browser/inline_autocompletion_util.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/common/omnibox_feature_configs.h"
@@ -49,10 +50,12 @@
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_starter_pack_data.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/base/url_util.h"
 #include "third_party/omnibox_proto/answer_type.pb.h"
 #include "third_party/omnibox_proto/groups.pb.h"
 #include "third_party/omnibox_proto/suggest_template_info.pb.h"
 #include "third_party/omnibox_proto/types.pb.h"
+#include "third_party/re2/src/re2/re2.h"
 #include "ui/base/device_form_factor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
@@ -60,16 +63,9 @@
 #include "url/third_party/mozilla/url_parse.h"
 #include "url/url_util.h"
 
-#if (!BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_VR)) && !BUILDFLAG(IS_IOS)
 #include "components/omnibox/browser/suggestion_answer.h"
 #include "components/omnibox/browser/vector_icons.h"  // nogncheck
 #include "components/vector_icons/vector_icons.h"     // nogncheck
-#endif
-
-constexpr bool kIsAndroid = BUILDFLAG(IS_ANDROID);
-constexpr bool kIsDesktopAndroid = BUILDFLAG(IS_DESKTOP_ANDROID);
-constexpr bool kIsDesktop =
-    (!BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)) || kIsDesktopAndroid;
 
 namespace {
 
@@ -131,7 +127,7 @@ int GetDeduplicationProviderPreferenceScore(
           {AutocompleteProvider::TYPE_BOOKMARK, 1},
           // Don't let bookmarks override builtins, as that interferes with
           // starter pack matches when user has bookmarked their destination.
-          {AutocompleteProvider::TYPE_BUILTIN, kIsDesktop ? 1 : 0},
+          {AutocompleteProvider::TYPE_BUILTIN, 1},
           // Prefer non-shorcut matches over shortcuts, the latter of which may
           // have stale or missing URL titles (the latter from what-you-typed
           // matches).
@@ -162,6 +158,169 @@ int GetOrderForActionType(scoped_refptr<OmniboxAction> action) {
     default:
       return 0;
   }
+}
+
+// Derived from google3/apps/share/util/docs_url_extractor.cc.
+std::string ExtractDocIdFromUrl(const std::string& url) {
+  static const base::NoDestructor<RE2> docs_url_pattern(
+      "\\b("  // The first groups matches the whole URL.
+      // Domain.
+      "(?:https?://)?(?:"
+      // Keep the hosts consistent with `ValidHostPrefix()`.
+      "spreadsheets|docs|drive|script|sites|jamboard"
+      ")[0-9]?\\.google\\.com"
+      "(?::[0-9]+)?\\/"  // Port.
+      "(?:\\S*)"         // Non-whitespace chars.
+      "(?:"
+      // Doc url prefix to match /d/{id}. (?:e/)? deviates from google3.
+      "(?:/d/(?:e/)?(?P<path_docid>[0-9a-zA-Z\\-\\_]+))"
+      "|"
+      // Docs id expr to match a valid id parameter.
+      "(?:(?:\\?|&|&amp;)"
+      "(?:id|docid|key|docID|DocId)=(?P<query_docid>[0-9a-zA-Z\\-\\_]+))"
+      "|"
+      // Folder url prefix to match /folders/{folder_id}.
+      "(?:/folders/(?P<folder_docid>[0-9a-zA-Z\\-\\_]+))"
+      "|"
+      // Sites url prefix.
+      "(?:/?s/)(?P<sites_docid>[0-9a-zA-Z\\-\\_]+)"
+      "(?:/p/[0-9a-zA-Z\\-\\_]+)?/edit"
+      "|"
+      // Jam url.
+      "(?:d/)(?P<jam_docid>[0-9a-zA-Z\\-\\_]+)/(?:edit|viewer)"
+      ")"
+      // Other valid chars.
+      "(?:[0-9a-zA-Z$\\-\\_\\.\\+\\!\\*\'\\,;:@&=/\\?]*)"
+      // Summarization details.
+      "(?:summarizationDetails=[0-9a-zA-Z$\\-\\_\\.\\+\\!\\*\'\\,;:@&=/"
+      "\\?(?:%5B)(?:%5D)]*)?"
+      // Other valid chars.
+      "(?:[0-9a-zA-Z$\\-\\_\\.\\+\\!\\*\'\\,;:@&=/\\?]*)"
+      "(?:(#[0-9a-zA-Z$\\-\\_\\.\\+\\!\\*\'\\,;:@&=/\\?]+)?)"  // Fragment
+      ")");
+
+  std::vector<std::string_view> matched_doc_ids(
+      docs_url_pattern->NumberOfCapturingGroups() + 1);
+  // ANCHOR_START deviates from google3 which uses UNANCHORED. Using
+  // ANCHOR_START prevents incorrectly matching with non-drive URLs but which
+  // contain a drive URL; e.g.,
+  // url-parser.com/?url=https://docs.google.com/document/d/(id)/edit.
+  if (!docs_url_pattern->Match(url, 0, url.size(), RE2::ANCHOR_START,
+                               matched_doc_ids.data(),
+                               matched_doc_ids.size())) {
+    return std::string();
+  }
+  for (const auto& doc_id_group : docs_url_pattern->NamedCapturingGroups()) {
+    std::string_view identified_doc_id = matched_doc_ids[doc_id_group.second];
+    if (!identified_doc_id.empty()) {
+      return std::string(identified_doc_id);
+    }
+  }
+  return std::string();
+}
+
+// Verify if the host could possibly be for a valid doc URL. This is a more
+// lightweight check than `ExtractDocIdFromUrl()`. It can be done before
+// unescaping the URL as valid hosts don't contain escapable chars; unescaping
+// is relatively expensive. E.g., 'docs.google.com' isn't a valid doc URL, but
+// it's host looks like it could be, so return true. On the other hand,
+// 'google.com' is definitely not a doc URL so return false.
+bool ValidHostPrefix(const std::string& host) {
+  // There are 66 (5*11) valid, e.g. 'docs5.google.com', so rather than check
+  // all 66, we just check the 6 prefixes. Keep these prefixes consistent with
+  // those in `ExtractDocIdFromUrl()`.
+  constexpr auto kValidHostPrefixes = base::MakeFixedFlatSet<std::string_view>({
+      "spreadsheets",
+      "docs",
+      "drive",
+      "script",
+      "sites",
+      "jamboard",
+  });
+  for (const auto& valid_host_prefix : kValidHostPrefixes) {
+    if (base::StartsWith(host, valid_host_prefix,
+                         base::CompareCase::INSENSITIVE_ASCII)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Builds a GURL to use for deduping against other document/history
+// suggestions. Multiple URLs may refer to the same document.
+// Returns an empty GURL if not a recognized Docs URL.
+// The URL returned is not guaranteed to be navigable and should only be used
+// as a deduping token.
+GURL GetDocsURLForDeduping(const GURL& url) {
+  if (!url.is_valid()) {
+    return GURL();
+  }
+
+  // A memoization cache. Only updated if `ExtractDocIdFromUrl()` was attempted.
+  // That's the most expensive part of this algorithm, and memoizing the earlier
+  // trivial checks would worsen performance by pushing out more useful cache
+  // entries.
+  static base::NoDestructor<base::LRUCache<GURL, GURL>> cache(10);
+  const auto& cached = cache->Get(url);
+  if (cached != cache->end()) {
+    return cached->second;
+  }
+
+  // Early exit to avoid unnecessary and more involved checks. Don't update the
+  // cache for trivial cases to avoid pushing out a more useful entry.
+  if (!url.DomainIs("google.com")) {
+    return GURL();
+  }
+
+  // We aim to prevent duplicate Drive URLs to appear between the Drive document
+  // search provider and history/bookmark entries.
+  // All URLs are canonicalized to a GURL form only used for deduplication and
+  // not guaranteed to be usable for navigation.
+
+  // Drive redirects are already handled by the regex in |ExtractDocIdFromUrl|.
+  // The below logic handles google.com redirects; e.g., google.com/url/q=<url>
+  std::string url_str;
+  std::string url_str_host;
+  if (url.GetHost() == "www.google.com" && url.GetPath() == "/url") {
+    if ((!net::GetValueForKeyInQuery(url, "q", &url_str) || url_str.empty()) &&
+        (!net::GetValueForKeyInQuery(url, "url", &url_str) ||
+         url_str.empty())) {
+      return GURL();
+    }
+    url_str_host = GURL(url_str).GetHost();
+  } else {
+    url_str = url.spec();
+    url_str_host = url.GetHost();
+  }
+
+  // Recheck the domain, since a google URL could redirect to a non-google URL
+  if (!base::EndsWith(url_str_host, "google.com",
+                      base::CompareCase::INSENSITIVE_ASCII)) {
+    return GURL();
+  }
+
+  // Filter out non-doc hosts. Do this before unescaping the URL below, as
+  // unescaping can be expensive and valid hosts don't contain escapable chars.
+  // Do this after simplifying the google.com redirect above, as that changes
+  // the host.
+  if (!ValidHostPrefix(url_str_host)) {
+    return GURL();
+  }
+
+  // Unescape |url_str|
+  url_str = base::UnescapeURLComponent(
+      url_str,
+      base::UnescapeRule::PATH_SEPARATORS |
+          base::UnescapeRule::URL_SPECIAL_CHARS_EXCEPT_PATH_SEPARATORS);
+
+  const std::string id = ExtractDocIdFromUrl(url_str);
+
+  // Canonicalize to the /open form without any extra args.
+  // This is similar to what we expect from the server.
+  GURL deduping_url =
+      id.empty() ? GURL() : GURL("https://drive.google.com/open?id=" + id);
+  cache->Put(url, deduping_url);
+  return deduping_url;
 }
 
 }  // namespace
@@ -290,9 +449,6 @@ AutocompleteMatch::AutocompleteMatch(const AutocompleteMatch& match)
       suggest_type(match.suggest_type),
       subtypes(match.subtypes),
       has_tab_match(match.has_tab_match),
-#if BUILDFLAG(IS_ANDROID)
-      android_tab_id(match.android_tab_id),
-#endif
       associated_keyword(match.associated_keyword),
       keyword(match.keyword),
       from_keyword(match.from_keyword),
@@ -311,18 +467,12 @@ AutocompleteMatch::AutocompleteMatch(const AutocompleteMatch& match)
       duplicate_matches(match.duplicate_matches),
       suggest_tiles(match.suggest_tiles),
       scoring_signals(match.scoring_signals),
-      culled_by_provider(match.culled_by_provider),
       shortcut_boosted(match.shortcut_boosted),
       iph_type(match.iph_type),
       iph_link_text(match.iph_link_text),
       iph_link_url(match.iph_link_url),
-      history_embeddings_answer_header_text(
-          match.history_embeddings_answer_header_text),
-      history_embeddings_answer_header_loading(
-          match.history_embeddings_answer_header_loading),
       feedback_type(match.feedback_type),
-      matching_tab_group_uuid(match.matching_tab_group_uuid) {
-}
+      matching_tab_group_uuid(match.matching_tab_group_uuid) {}
 
 AutocompleteMatch::AutocompleteMatch(AutocompleteMatch&& match) noexcept {
   *this = std::move(match);
@@ -383,31 +533,16 @@ AutocompleteMatch& AutocompleteMatch::operator=(
   duplicate_matches = std::move(match.duplicate_matches);
   suggest_tiles = std::move(match.suggest_tiles);
   scoring_signals = std::move(match.scoring_signals);
-  culled_by_provider = std::move(match.culled_by_provider);
   shortcut_boosted = std::move(match.shortcut_boosted);
   iph_type = std::move(match.iph_type);
   iph_link_text = std::move(match.iph_link_text);
   iph_link_url = std::move(match.iph_link_url);
-  history_embeddings_answer_header_text =
-      std::move(match.history_embeddings_answer_header_text);
-  history_embeddings_answer_header_loading =
-      std::move(match.history_embeddings_answer_header_loading);
   feedback_type = std::move(match.feedback_type);
   matching_tab_group_uuid = std::move(match.matching_tab_group_uuid);
-#if BUILDFLAG(IS_ANDROID)
-  android_tab_id = std::move(match.android_tab_id);
-  DestroyJavaObject();
-  std::swap(java_match_, match.java_match_);
-  UpdateJavaObjectNativeRef();
-#endif
   return *this;
 }
 
-AutocompleteMatch::~AutocompleteMatch() {
-#if BUILDFLAG(IS_ANDROID)
-  DestroyJavaObject();
-#endif
-}
+AutocompleteMatch::~AutocompleteMatch() {}
 
 AutocompleteMatch& AutocompleteMatch::operator=(
     const AutocompleteMatch& match) {
@@ -468,34 +603,16 @@ AutocompleteMatch& AutocompleteMatch::operator=(
   duplicate_matches = match.duplicate_matches;
   suggest_tiles = match.suggest_tiles;
   scoring_signals = match.scoring_signals;
-  culled_by_provider = match.culled_by_provider;
   shortcut_boosted = match.shortcut_boosted;
   iph_type = match.iph_type;
   iph_link_text = match.iph_link_text;
   iph_link_url = match.iph_link_url;
-  history_embeddings_answer_header_text =
-      match.history_embeddings_answer_header_text;
-  history_embeddings_answer_header_loading =
-      match.history_embeddings_answer_header_loading;
   feedback_type = match.feedback_type;
   matching_tab_group_uuid = match.matching_tab_group_uuid;
 
-#if BUILDFLAG(IS_ANDROID)
-  android_tab_id = match.android_tab_id;
-  // In case the target element previously held a java object, release it.
-  // This happens, when in an expression "match1 = match2;" match1 already
-  // is initialized and linked to a Java object: we rewrite the contents of the
-  // match1 object and it would be desired to either update its corresponding
-  // Java element, or drop it and construct it lazily the next time it is
-  // needed.
-  // Note that because Java<>C++ AutocompleteMatch relation is 1:1, we do not
-  // want to copy the object here.
-  DestroyJavaObject();
-#endif
   return *this;
 }
 
-#if (!BUILDFLAG(IS_ANDROID) || BUILDFLAG(ENABLE_VR)) && !BUILDFLAG(IS_IOS)
 // static
 const gfx::VectorIcon& AutocompleteMatch::AnswerTypeToAnswerIcon(
     omnibox::AnswerType type) {
@@ -780,7 +897,6 @@ const gfx::VectorIcon& AutocompleteMatch::GetVectorIcon(
                  : omnibox::kPageChromeRefreshOldIcon;
   }
 }
-#endif
 
 // static
 bool AutocompleteMatch::MoreRelevant(const AutocompleteMatch& match1,
@@ -796,26 +912,24 @@ bool AutocompleteMatch::MoreRelevant(const AutocompleteMatch& match1,
 // static
 bool AutocompleteMatch::BetterDuplicate(const AutocompleteMatch& match1,
                                         const AutocompleteMatch& match2) {
-  if (kIsDesktop) {
-    // Prefer featured Enterprise site search matches.
-    if (match1.type == AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH &&
-        match2.type != AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH) {
-      return true;
-    }
-    if (match1.type != AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH &&
-        match2.type == AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH) {
-      return false;
-    }
+  // Prefer featured Enterprise site search matches.
+  if (match1.type == AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH &&
+      match2.type != AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH) {
+    return true;
+  }
+  if (match1.type != AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH &&
+      match2.type == AutocompleteMatchType::FEATURED_ENTERPRISE_SEARCH) {
+    return false;
+  }
 
-    // Prefer starter pack matches.
-    if (match1.type == AutocompleteMatchType::STARTER_PACK &&
-        match2.type != AutocompleteMatchType::STARTER_PACK) {
-      return true;
-    }
-    if (match1.type != AutocompleteMatchType::STARTER_PACK &&
-        match2.type == AutocompleteMatchType::STARTER_PACK) {
-      return false;
-    }
+  // Prefer starter pack matches.
+  if (match1.type == AutocompleteMatchType::STARTER_PACK &&
+      match2.type != AutocompleteMatchType::STARTER_PACK) {
+    return true;
+  }
+  if (match1.type != AutocompleteMatchType::STARTER_PACK &&
+      match2.type == AutocompleteMatchType::STARTER_PACK) {
+    return false;
   }
 
   // Prefer entity and answer matches over non-entity & non-answer matches, if
@@ -1107,7 +1221,7 @@ GURL AutocompleteMatch::GURLToStrippedGURL(
 
   // Special-case canonicalization Docs URLs. This logic is self-contained and
   // will not participate in the TemplateURL canonicalization.
-  GURL docs_url = DocumentProvider::GetURLForDeduping(url);
+  GURL docs_url = GetDocsURLForDeduping(url);
   if (docs_url.is_valid())
     return docs_url;
 
@@ -1344,7 +1458,7 @@ void AutocompleteMatch::ComputeStrippedDestinationURL(
 }
 
 bool AutocompleteMatch::IsDocumentSuggestion() {
-  const GURL docs_url = DocumentProvider::GetURLForDeduping(destination_url);
+  const GURL docs_url = GetDocsURLForDeduping(destination_url);
   // May as well set `stripped_destination_url` to avoid duplicate computation
   // later in `ComputeStrippedDestinationURL()`. Additionally tracking if the
   // suggestion is not a doc would add more clutter than benefit.
@@ -1384,12 +1498,11 @@ bool AutocompleteMatch::ShouldHideBasedOnStarterPack(
 
 void AutocompleteMatch::GetKeywordUiState(
     const TemplateURLService* template_url_service,
-    bool is_history_embeddings_enabled,
     KeywordState* keyword_state,
     std::u16string* keyword_out,
     std::u16string* keyword_placeholder_out) const {
-  *keyword_placeholder_out = GetKeywordPlaceholder(
-      GetTemplateURL(template_url_service), is_history_embeddings_enabled);
+  *keyword_placeholder_out =
+      GetKeywordPlaceholder(GetTemplateURL(template_url_service));
   if (associated_keyword.empty()) {
     keyword_out->assign(
         IsExplicitlyInvokedKeyword(template_url_service) ? keyword : u"");
@@ -1416,17 +1529,8 @@ bool AutocompleteMatch::IsExplicitlyInvokedKeyword(
 
 // static
 std::u16string AutocompleteMatch::GetKeywordPlaceholder(
-    const TemplateURL* template_url,
-    bool is_history_embeddings_enabled) {
-#if BUILDFLAG(IS_IOS)
-  // `kOmniboxScoped` isn't defined on iOS and all history embedding subfeatures
-  // are disabled on iOS.
-  return std::u16string();
-#else
+    const TemplateURL* template_url) {
   if (!template_url) {
-    return std::u16string();
-  }
-  if (!history_embeddings::GetFeatureParameters().omnibox_scoped) {
     return std::u16string();
   }
   if (template_url->CreatedByEnterpriseSearchAggregatorPolicy()) {
@@ -1438,9 +1542,7 @@ std::u16string AutocompleteMatch::GetKeywordPlaceholder(
       message_id = IDS_OMNIBOX_BOOKMARKS_SCOPE_PLACEHOLDER_TEXT;
       break;
     case template_url_starter_pack_data::StarterPackId::kHistory:
-      message_id = is_history_embeddings_enabled
-                       ? IDS_OMNIBOX_HISTORY_EMBEDDINGS_SCOPE_PLACEHOLDER_TEXT
-                       : IDS_OMNIBOX_HISTORY_SCOPE_PLACEHOLDER_TEXT;
+      message_id = IDS_OMNIBOX_HISTORY_SCOPE_PLACEHOLDER_TEXT;
       break;
     case template_url_starter_pack_data::StarterPackId::kTabs:
       message_id = IDS_OMNIBOX_TABS_SCOPE_PLACEHOLDER_TEXT;
@@ -1458,7 +1560,6 @@ std::u16string AutocompleteMatch::GetKeywordPlaceholder(
       return std::u16string();
   }
   return l10n_util::GetStringUTF16(message_id);
-#endif
 }
 
 TemplateURL* AutocompleteMatch::GetTemplateURL(
@@ -1703,18 +1804,10 @@ int AutocompleteMatch::GetSortingOrder() const {
     return 1;
   }
 
-  if constexpr (kIsAndroid && !kIsDesktopAndroid) {
-    if (IsClipboardType(type)) {
-      return 1;
-    }
-  }
-
-#if !BUILDFLAG(IS_IOS)
   // Group history cluster suggestions with searches.
   if (type == AutocompleteMatchType::HISTORY_CLUSTER) {
     return 3;
   }
-#endif  // !BUILDFLAG(IS_IOS)
 
   switch (enterprise_search_aggregator_type) {
     case EnterpriseSearchAggregatorType::NONE:
@@ -1789,60 +1882,6 @@ bool AutocompleteMatch::IsMlSignalLoggingEligible() const {
           relevance != 0) ||
          AutocompleteMatch::IsSearchType(type) ||
          AutocompleteMatch::IsVerbatimType();
-}
-
-bool AutocompleteMatch::IsMlScoringEligible() const {
-  if (!IsMlSignalLoggingEligible() || !scoring_signals.has_value()) {
-    return false;
-  }
-
-  // Do not apply ML scoring to calculator or answer suggestions as the ML model
-  // currently doesn't provide accurate scores for suggestions that have a low
-  // click-through rate.
-  if (type == AutocompleteMatchType::CALCULATOR ||
-      answer_type != omnibox::ANSWER_TYPE_UNSPECIFIED) {
-    return false;
-  }
-
-  // Do not apply ML scoring to stale suggestions sourced from the
-  // DocumentProvider cache.
-  if (type == AutocompleteMatchType::DOCUMENT_SUGGESTION && relevance == 0) {
-    return false;
-  }
-
-  const auto& ml_config = OmniboxFieldTrial::GetMLConfig();
-
-  // Search suggestions are conditionally eligible for ML scoring.
-  if (AutocompleteMatch::IsSearchType(type)) {
-    return ml_config.enable_ml_scoring_for_searches;
-  }
-
-  // Verbatim URL suggestions are conditionally eligible for ML scoring.
-  // A "verbatim URL" suggestion is any suggestion that is UWYT itself or has
-  // been deduped with a UWYT suggestion.
-  if (AutocompleteMatch::IsVerbatimUrlSuggestion()) {
-    return ml_config.enable_ml_scoring_for_verbatim_urls;
-  }
-
-  // Certain suggestion types are manually excluded from ML scoring (since
-  // applying ML scoring to these suggestions currently results in suboptimal
-  // behavior).
-  if (type == AutocompleteMatchType::NAVSUGGEST ||
-      type == AutocompleteMatchType::NAVSUGGEST_PERSONALIZED ||
-      type == AutocompleteMatchType::TILE_NAVSUGGEST) {
-    return false;
-  }
-
-  // If any of the duplicates under this match are ineligible for ML scoring,
-  // then the top-level match (this) is also considered ineligible for ML
-  // scoring.
-  if (std::ranges::any_of(duplicate_matches, [](const auto& match) {
-        return !match.IsMlScoringEligible();
-      })) {
-    return false;
-  }
-
-  return true;
 }
 
 bool AutocompleteMatch::IsTrendSuggestion() const {
@@ -2131,17 +2170,13 @@ void AutocompleteMatch::MergeScoringSignals(const AutocompleteMatch& other) {
   // Keep consistent:
   // - omnibox_event.proto `ScoringSignals`
   // - omnibox_scoring_signals.proto `OmniboxScoringSignals`
-  // - autocomplete_scoring_model_handler.cc
-  //   `AutocompleteScoringModelHandler::ExtractInputFromScoringSignals()`
   // - autocomplete_match.cc `AutocompleteMatch::MergeScoringSignals()`
-  // - autocomplete_controller.cc `RecordScoringSignalCoverageForProvider()`
   // - omnibox_metrics_provider.cc `GetScoringSignalsForLogging()`
   // - omnibox.mojom `struct Signals`
   // - omnibox_page_handler.cc
   //   `TypeConverter<AutocompleteMatch::ScoringSignals, mojom::SignalsPtr>`
   // - omnibox_page_handler.cc `TypeConverter<mojom::SignalsPtr,
   //   AutocompleteMatch::ScoringSignals>`
-  // - omnibox_util.ts `signalNames`
   // - omnibox/histograms.xml
   //   `Omnibox.URLScoringModelExecuted.ScoringSignalCoverage`
 

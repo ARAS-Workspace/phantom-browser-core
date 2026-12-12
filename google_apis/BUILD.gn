@@ -50,31 +50,26 @@ if (use_official_google_api_keys == "") {
 }
 
 # Official API keys should always be used for Chrome-branded builds except on
-# iOS (see https://crbug.com/1183709) and Fuchsia (see the description of
-# https://crbug.com/1171510 for background).
+# Fuchsia (see the description of https://crbug.com/1171510 for background).
 # Note, fuchsia builds with both current_os == "fuchsia" and
 # target_os == "fuchsia". current_os can be "linux" when building
 # //chrome/test/chromedriver
-assert(use_official_google_api_keys || !is_internal_chrome_branded || is_ios ||
-       is_fuchsia || target_os == "fuchsia")
+assert(use_official_google_api_keys || !is_internal_chrome_branded ||
+       target_os == "fuchsia")
 
 declare_args() {
   # Whether the SetAPIKey() method is defined.
-  # iOS and Fuchsia builds that do not use the built-in key use this.
-  support_external_google_api_key =
-      is_ios || (is_fuchsia && !use_official_google_api_keys)
+  # Fuchsia builds that do not use the built-in key use this.
+  support_external_google_api_key = false
 
   # Whether to support the CDM Server Certificate.
-  support_cdm_server_certificate = is_mac || is_linux || is_win
+  support_cdm_server_certificate = is_mac || is_linux
 }
 
 # internal:generate_metrics_key_header must be a deps when
 # USE_OFFICIAL_GOOGLE_API_KEYS` is defined. Use this variable for both.
-# On iOS, Chrome branding had been overriding use_official_google_api_keys.
-# TODO(crbug.com/40864074): Fix this logic on iOS. Can this variable be replaced
-# with just use_official_google_api_keys?
 _use_official_google_keys_and_generate_metrics_key_header =
-    use_official_google_api_keys || (is_ios && is_chrome_branded)
+    use_official_google_api_keys
 
 buildflag_header("buildflags") {
   header = "buildflags.h"
@@ -190,20 +185,7 @@ component("google_apis") {
   }
 
   if (is_apple) {
-    sources += [
-      "google_api_keys_mac.h",
-      "google_api_keys_mac.mm",
-    ]
-
-    if (is_ios) {
-      sources += [ "gaia/gaia_id_ios.mm" ]
-    }
-
     frameworks = [ "Foundation.framework" ]
-  }
-
-  if (is_android) {
-    deps += [ "gaia/android:jni_headers" ]
   }
 
   defines = [ "IS_GOOGLE_APIS_IMPL" ]
@@ -277,7 +259,6 @@ test("google_apis_unittests") {
     "gaia/oauth_multilogin_result_unittest.cc",
     "gaia/register_bound_session_payload_unittest.cc",
     "google_api_keys_unittest.cc",
-    "google_api_keys_unittest.h",
   ]
 
   configs += [ ":key_defines" ]
@@ -290,46 +271,13 @@ test("google_apis_unittests") {
     "//base",
     "//base/test:test_support",
     "//build:branding_buildflags",
-    "//google_apis/calendar:calendar_unittests",
     "//google_apis/common:common_unittests",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/protobuf:protobuf_lite",
   ]
 
-  if (is_ios) {
-    deps += [ ":google_apis_unittest_bundle_data" ]
-  } else {
-    data = [ "test/" ]
-  }
-
-  if (is_android) {
-    deps += [ "//net/android:net_java" ]
-  }
-
-  if (is_fuchsia) {
-    additional_manifest_fragments =
-        [ "//build/config/fuchsia/test/network.shard.test-cml" ]
-  }
-
-  if (enable_extensions) {
-    deps += [ "//google_apis/drive:drive_unittests" ]
-  }
-
-  if (is_apple) {
-    sources += [ "google_api_keys_mac_unittest.mm" ]
-
-    deps += [ "//third_party/ocmock" ]
-  }
-
-  if (is_chromeos) {
-    deps += [
-      "//google_apis/classroom:classroom_unittests",
-      "//google_apis/people:people_unittest_sources",
-      "//google_apis/tasks:tasks_unittests",
-      "//google_apis/youtube_music:youtube_music_unittests",
-    ]
-  }
+  data = [ "test/" ]
 
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
@@ -339,19 +287,9 @@ test("google_apis_unittests") {
 bundle_data("google_apis_unittest_bundle_data") {
   testonly = true
   sources = [
-    "test/data/calendar/calendar_list.json",
-    "test/data/calendar/event_self_response_statuses.json",
-    "test/data/calendar/event_statuses.json",
-    "test/data/calendar/event_with_attachments.json",
-    "test/data/calendar/event_with_invalid_attachments.json",
-    "test/data/calendar/event_with_invalid_conference_data_uri.json",
-    "test/data/calendar/event_with_missing_entry_point_type.json",
-    "test/data/calendar/events.json",
-    "test/data/calendar/invalid_events.json",
     "test/data/gaia/all_base_urls.json",
     "test/data/gaia/all_flags.json",
     "test/data/gaia/all_urls.json",
-    "test/data/gaia/api_keys.json",
     "test/data/gaia/bad_url.json",
     "test/data/gaia/bad_url_key.json",
     "test/data/gaia/bad_urls_key.json",

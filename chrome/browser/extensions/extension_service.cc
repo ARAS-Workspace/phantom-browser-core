@@ -41,25 +41,19 @@
 #include "chrome/browser/extensions/chrome_extension_registrar_delegate.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/corrupted_extension_reinstaller.h"
-#include "chrome/browser/extensions/cws_info_service_factory.h"
 #include "chrome/browser/extensions/extension_action_storage_manager.h"
-#include "chrome/browser/extensions/extension_allowlist_factory.h"
 #include "chrome/browser/extensions/extension_disabled_ui.h"
 #include "chrome/browser/extensions/extension_error_controller.h"
 #include "chrome/browser/extensions/extension_special_storage_policy.h"
 #include "chrome/browser/extensions/external_install_manager.h"
 #include "chrome/browser/extensions/external_provider_impl.h"
 #include "chrome/browser/extensions/external_provider_manager.h"
-#include "chrome/browser/extensions/install_verifier_factory.h"
 #include "chrome/browser/extensions/installed_loader.h"
-#include "chrome/browser/extensions/omaha_attributes_handler.h"
 #include "chrome/browser/extensions/profile_util.h"
 #include "chrome/browser/extensions/sync/extension_sync_service.h"
 #include "chrome/browser/extensions/updater/chrome_extension_downloader_factory.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
-#include "chrome/browser/google/google_brand.h"
 #include "chrome/browser/lifetime/termination_notification.h"
-#include "chrome/browser/policy/cloud/extension_install_policy_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/webui/extensions/extension_icon_source.h"
@@ -70,15 +64,12 @@
 #include "chrome/common/url_constants.h"
 #include "components/crx_file/id_util.h"
 #include "components/policy/core/common/policy_pref_names.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
-#include "components/supervised_user/core/browser/supervised_user_preferences.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/child_process_id.h"
 #include "extensions/browser/blocklist_extension_prefs.h"
 #include "extensions/browser/blocklist_state.h"
-#include "extensions/browser/cws_info_service.h"
 #include "extensions/browser/delayed_install_manager.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/event_router.h"
@@ -93,7 +84,6 @@
 #include "extensions/browser/external_install_info.h"
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
 #include "extensions/browser/install_flag.h"
-#include "extensions/browser/install_verifier.h"
 #include "extensions/browser/management_policy.h"
 #include "extensions/browser/manifest_v2_handler.h"
 #include "extensions/browser/pending_extension_manager.h"
@@ -119,20 +109,11 @@
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/switches.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "chrome/browser/extensions/policy_dse_ntp_override_metrics_reporter.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "base/system/sys_info.h"
-#include "chrome/browser/ash/extensions/install_limiter.h"
-#include "chrome/browser/ash/profiles/profile_helper.h"
-#include "chromeos/constants/chromeos_features.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/upgrade_detector/upgrade_detector.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -156,10 +137,7 @@ const char* const kObsoleteComponentExtensionIds[] = {
     "jcgeabjmjgoblfofpppfkcoakmfobdko",  // Video Player
 };
 
-// ExtensionUnpublishedAvailability policy default value.
-constexpr int kAllowUnpublishedExtensions = 0;
-
-#if !BUILDFLAG(GOOGLE_CHROME_BRANDING) || BUILDFLAG(IS_CHROMEOS)
+#if !BUILDFLAG(GOOGLE_CHROME_BRANDING)
 const char kBlockLoadCommandline[] = "command_line";
 
 bool ShouldBlockCommandLineExtension(Profile& profile) {
@@ -208,7 +186,6 @@ ExtensionService::ExtensionService(
       system_(ExtensionSystem::Get(profile)),
       extension_prefs_(extension_prefs),
       blocklist_(blocklist),
-      allowlist_(ExtensionAllowlistFactory::GetForBrowserContext(profile)),
       registry_(ExtensionRegistry::Get(profile)),
       pending_extension_manager_(PendingExtensionManager::Get(profile)),
       external_provider_manager_(ExternalProviderManager::Get(profile)),
@@ -220,15 +197,6 @@ ExtensionService::ExtensionService(
       extension_registrar_delegate_(
           std::make_unique<ChromeExtensionRegistrarDelegate>(profile_)),
       extension_registrar_(ExtensionRegistrar::Get(profile)),
-      safe_browsing_verdict_handler_(extension_prefs,
-                                     registry_,
-                                     extension_registrar_),
-      extension_telemetry_service_verdict_handler_(extension_prefs,
-                                                   registry_,
-                                                   extension_registrar_),
-      omaha_attributes_handler_(extension_prefs,
-                                registry_,
-                                extension_registrar_),
       force_installed_tracker_(registry_, profile_),
       force_installed_metrics_(registry_, profile_, &force_installed_tracker_),
       corrupted_extension_reinstaller_(
@@ -249,23 +217,11 @@ ExtensionService::ExtensionService(
     profile_manager_observation_.Observe(g_browser_process->profile_manager());
   }
 
-#if !BUILDFLAG(IS_ANDROID)
   // TODO(crbug.com/413455412): Find another way to report Chrome updates to
   // extensions on Android, which uses the Play Store for updates.
   UpgradeDetector::GetInstance()->AddObserver(this);
-#endif
-
-  cws_info_service_observation_.Observe(
-      CWSInfoServiceFactory::GetForProfile(profile_));
 
   ExtensionManagementFactory::GetForBrowserContext(profile_)->AddObserver(this);
-
-  if (auto* extension_install_policy_service =
-          policy::ExtensionInstallPolicyServiceFactory::GetForBrowserContext(
-              profile_)) {
-    extension_install_policy_observation_.Observe(
-        extension_install_policy_service);
-  }
 
   if (autoupdate_enabled) {
     // Initialize and enable the ExtensionUpdater.
@@ -306,15 +262,11 @@ base::WeakPtr<ExtensionServiceInterface> ExtensionService::AsWeakPtr() {
 }
 
 ExtensionService::~ExtensionService() {
-#if !BUILDFLAG(IS_ANDROID)
   UpgradeDetector::GetInstance()->RemoveObserver(this);
-#endif
 }
 
 void ExtensionService::Shutdown() {
   delayed_install_manager_ = nullptr;
-  cws_info_service_observation_.Reset();
-  extension_install_policy_observation_.Reset();
   ExtensionManagementFactory::GetForBrowserContext(profile())->RemoveObserver(
       this);
   external_install_manager_->Shutdown();
@@ -333,7 +285,6 @@ void ExtensionService::Shutdown() {
   pending_extension_manager_ = nullptr;
   external_provider_manager_ = nullptr;
   error_controller_ = nullptr;
-  allowlist_ = nullptr;
   external_install_manager_ = nullptr;
   updater_ = nullptr;
   component_loader_ = nullptr;
@@ -352,20 +303,6 @@ void ExtensionService::Init() {
   bool load_saved_extensions = true;
   bool load_command_line_extensions =
       extension_registrar_->extensions_enabled();
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!ash::ProfileHelper::IsUserProfile(profile_)) {
-    load_saved_extensions = false;
-    load_command_line_extensions = false;
-  }
-
-  const bool load_autotest_ext =
-      command_line_->HasSwitch(switches::kLoadSigninProfileTestExtension);
-  const bool is_signin_profile = ash::ProfileHelper::IsSigninProfile(profile_);
-  if (load_autotest_ext && is_signin_profile) {
-    LoadSigninProfileTestExtension(command_line_->GetSwitchValueASCII(
-        switches::kLoadSigninProfileTestExtension));
-  }
-#endif
   if (load_saved_extensions) {
     InstalledLoader(profile_).LoadAllExtensions();
   }
@@ -389,11 +326,6 @@ void ExtensionService::Init() {
   external_provider_manager_->CheckForExternalUpdates();
 
   LogExtensionsOnChromeUrlsSwitchWarningIfNeeded();
-
-  safe_browsing_verdict_handler_.Init();
-
-  // Must be called after extensions are loaded.
-  allowlist_->Init();
 
   // Check for updates especially for corrupted user installed extension from
   // the webstore. This will do nothing if an extension update check was
@@ -419,16 +351,11 @@ void ExtensionService::LoadExtensionsFromCommandLineFlag(
 
   // Check that --load-extension is allowed.
   if (switch_name == switches::kLoadExtension) {
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
     LOG(WARNING)
         << "--load-extension is not allowed in Google Chrome, ignoring.";
     return;
-#else   // BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
-    if (safe_browsing::IsEnhancedProtectionEnabled(*profile_->GetPrefs())) {
-      VLOG(1) << "--load-extension is not allowed for users opted into "
-              << "Enhanced Safe Browsing, ignoring.";
-      return;
-    }
+#else
     if (ShouldBlockCommandLineExtension(*profile_)) {
       // TODO(crbug.com/401529219): Deprecate this restriction once
       // --load-extension removal on Chrome builds is fully launched.
@@ -437,7 +364,7 @@ void ExtensionService::LoadExtensionsFromCommandLineFlag(
           << "ExtensionInstallTypeBlocklist::command_line, ignoring.";
       return;
     }
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING) && !BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
   } else if (base::FeatureList::IsEnabled(
                  extensions_features::
                      kDisableDisableExtensionsExceptCommandLineSwitch)) {
@@ -467,41 +394,6 @@ void ExtensionService::LoadExtensionsFromCommandLineFlag(
       switch_name == switches::kLoadExtension
           ? ExtensionService::LoadExtensionFlag::kLoadExtension
           : ExtensionService::LoadExtensionFlag::kDisableExtensionsExcept);
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-void ExtensionService::LoadSigninProfileTestExtension(const std::string& path) {
-  base::SysInfo::CrashIfChromeOSNonTestImage();
-  std::string extension_id;
-  const bool installing =
-      UnpackedInstaller::Create(profile_)->LoadFromCommandLine(
-          base::FilePath(path), &extension_id, false /*only-allow-apps*/);
-  CHECK(installing);
-  CHECK_EQ(extension_id, extension_misc::kSigninProfileTestExtensionId)
-      << extension_id
-      << " extension not allowed to load from the command line in the "
-         "signin profile";
-}
-#endif
-
-void ExtensionService::PerformActionBasedOnOmahaAttributes(
-    const std::string& extension_id,
-    const base::DictValue& attributes) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  omaha_attributes_handler_.PerformActionBasedOnOmahaAttributes(extension_id,
-                                                                attributes);
-  allowlist_->PerformActionBasedOnOmahaAttributes(extension_id, attributes);
-  // Show an error for the newly blocklisted extension.
-  error_controller_->ShowErrorIfNeeded();
-}
-
-void ExtensionService::PerformActionBasedOnExtensionTelemetryServiceVerdicts(
-    const Blocklist::BlocklistStateMap& blocklist_state_map) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-
-  extension_telemetry_service_verdict_handler_.PerformActionBasedOnVerdicts(
-      blocklist_state_map);
-  error_controller_->ShowErrorIfNeeded();
 }
 
 void ExtensionService::DisableUserExtensionsExcept(
@@ -583,15 +475,10 @@ void ExtensionService::CheckManagementPolicy() {
       to_remove.insert(disable_reason::DISABLE_UPDATE_REQUIRED_BY_POLICY);
     }
 
-    // Check published-in-store status against policy requirement and update
-    // the disable reasons accordingly.
-    if (management->IsAllowedByUnpublishedAvailabilityPolicy(extension.get())) {
-      to_remove.insert(
-          disable_reason::DISABLE_PUBLISHED_IN_STORE_REQUIRED_BY_POLICY);
-    } else {
-      to_add.insert(
-          disable_reason::DISABLE_PUBLISHED_IN_STORE_REQUIRED_BY_POLICY);
-    }
+    // The published-in-store requirement is gone; clear the reason a profile
+    // may still carry.
+    to_remove.insert(
+        disable_reason::DISABLE_PUBLISHED_IN_STORE_REQUIRED_BY_POLICY);
 
     if (management->IsAllowedByUnpackedDeveloperModePolicy(*extension)) {
       to_remove.insert(disable_reason::DISABLE_UNSUPPORTED_DEVELOPER_EXTENSION);
@@ -599,19 +486,12 @@ void ExtensionService::CheckManagementPolicy() {
       to_add.insert(disable_reason::DISABLE_UNSUPPORTED_DEVELOPER_EXTENSION);
     }
 
-    // Check if the `DISABLE_NOT_VERIFIED` reason is still applicable. This
-    // disable reason is used in multiple disabling flows (e.g., by
-    // InstallVerifier and StandardManagementPolicyProvider). Only clear the
-    // disable reason if none of these flows require the extension to be
-    // disabled.
+    // Check if the `DISABLE_NOT_VERIFIED` reason is still applicable. Only
+    // clear the disable reason if StandardManagementPolicyProvider does not
+    // require the extension to be disabled.
     // TODO(crbug.com/362756477): Refactor duplicated disable reason logic
     // between CheckManagementPolicy() and policy providers.
-    disable_reason::DisableReason install_verifier_disable_reason =
-        disable_reason::DISABLE_NONE;
-    InstallVerifierFactory::GetForBrowserContext(GetBrowserContext())
-        ->MustRemainDisabled(extension.get(), &install_verifier_disable_reason);
-    if (install_verifier_disable_reason == disable_reason::DISABLE_NONE &&
-        !management->ShouldBlockForceInstalledOffstoreExtension(*extension)) {
+    if (!management->ShouldBlockForceInstalledOffstoreExtension(*extension)) {
       to_remove.insert(disable_reason::DISABLE_NOT_VERIFIED);
     }
 
@@ -775,21 +655,6 @@ void ExtensionService::OnExtensionManagementSettingsChanged() {
   }
 
   CheckManagementPolicy();
-
-  // Request an out-of-cycle update of extension metadata information from CWS
-  // if the ExtensionUnpublishedAvailability policy setting is such that
-  // unpublished extensions should not be enabled. This update allows
-  // unpublished extensions to be disabled sooner rather than waiting till the
-  // next regularly scheduled fetch.
-  if (profile_->GetPrefs()->GetInteger(
-          pref_names::kExtensionUnpublishedAvailability) !=
-      kAllowUnpublishedExtensions) {
-    CWSInfoServiceFactory::GetForProfile(profile_)->CheckAndMaybeFetchInfo();
-  }
-}
-
-void ExtensionService::OnExtensionInstallPolicyUpdated() {
-  CheckManagementPolicy();
 }
 
 bool ExtensionService::FinishDelayedInstallationIfReady(
@@ -885,10 +750,6 @@ void ExtensionService::OnBlocklistUpdated() {
                      AsExtensionServiceWeakPtr()));
 }
 
-void ExtensionService::OnCWSInfoChanged() {
-  CheckManagementPolicy();
-}
-
 void ExtensionService::OnUpgradeRecommended() {
   // Notify observers that chrome update is available.
   ExtensionUpdater::Get(profile_)->NotifyChromeUpdateAvailable();
@@ -910,7 +771,6 @@ void ExtensionService::ManageBlocklist(
     const Blocklist::BlocklistStateMap& state_map) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
-  safe_browsing_verdict_handler_.ManageBlocklist(state_map);
   error_controller_->ShowErrorIfNeeded();
 }
 
@@ -956,24 +816,7 @@ void ExtensionService::OnInstalledExtensionsLoaded() {
     extension_registrar_->EnableExtension(extension->id());
   }
 
-  // Check installed extensions against the blocklist if and only if the
-  // database is ready; otherwise, the database is effectively empty and we'll
-  // re-enable all blocked extensions.
-
-  blocklist_->IsDatabaseReady(base::BindOnce(
-      [](base::WeakPtr<ExtensionService> service, bool is_ready) {
-        DCHECK(BrowserThread::CurrentlyOn(BrowserThread::UI));
-        if (!service || !is_ready) {
-          // Either the service was torn down or the database isn't
-          // ready yet (and is effectively empty). Either way, no need
-          // to update the blocklisted extensions.
-          return;
-        }
-        service->OnBlocklistUpdated();
-      },
-      AsExtensionServiceWeakPtr()));
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
   PolicyDseNtpOverrideMetricsReporter::ReportMetrics(profile_);
 #endif
 }

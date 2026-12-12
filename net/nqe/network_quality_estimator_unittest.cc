@@ -1226,13 +1226,7 @@ TEST_F(NetworkQualityEstimatorTest, TestGetMetricsSince) {
   }
 }
 
-#if BUILDFLAG(IS_IOS)
-// Flaky on iOS: crbug.com/672917.
-#define MAYBE_TestThroughputNoRequestOverlap \
-  DISABLED_TestThroughputNoRequestOverlap
-#else
 #define MAYBE_TestThroughputNoRequestOverlap TestThroughputNoRequestOverlap
-#endif
 // Tests if the throughput observation is taken correctly when local and network
 // requests do not overlap.
 TEST_F(NetworkQualityEstimatorTest, MAYBE_TestThroughputNoRequestOverlap) {
@@ -1290,14 +1284,8 @@ TEST_F(NetworkQualityEstimatorTest, MAYBE_TestThroughputNoRequestOverlap) {
   }
 }
 
-#if BUILDFLAG(IS_IOS)
-// Flaky on iOS: crbug.com/672917.
-#define MAYBE_TestEffectiveConnectionTypeObserver \
-  DISABLED_TestEffectiveConnectionTypeObserver
-#else
 #define MAYBE_TestEffectiveConnectionTypeObserver \
   TestEffectiveConnectionTypeObserver
-#endif
 
 // Tests that the effective connection type is computed at the specified
 // interval, and that the observers are notified of any change.
@@ -1947,9 +1935,7 @@ TEST_F(NetworkQualityEstimatorTest, TestGlobalSocketWatcherThrottle) {
 
 // TestTCPSocketRTT requires kernel support for tcp_info struct, and so it is
 // enabled only on certain platforms.
-// ChromeOS is disabled due to crbug.com/986904
-#if (defined(TCP_INFO) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_ANDROID)) && \
-    !BUILDFLAG(IS_CHROMEOS)
+#if defined(TCP_INFO) || BUILDFLAG(IS_LINUX)
 #define MAYBE_TestTCPSocketRTT TestTCPSocketRTT
 #else
 #define MAYBE_TestTCPSocketRTT DISABLED_TestTCPSocketRTT

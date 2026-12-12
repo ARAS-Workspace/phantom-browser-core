@@ -10,7 +10,7 @@ source_set("cdm_api") {
 }
 
 source_set("cdm_type_conversion") {
-  if (enable_library_cdms || is_win) {
+  if (enable_library_cdms) {
     # This target is a subcomponent.
     visibility = [
       ":*",
@@ -109,7 +109,7 @@ source_set("cdm") {
     }
   }
 
-  if (is_win || enable_library_cdms) {
+  if (enable_library_cdms) {
     sources += [
       "cdm_allocator.cc",
       "cdm_allocator.h",
@@ -126,55 +126,6 @@ source_set("cdm") {
       ":cdm_type_conversion",
     ]
     public_deps += [ "//components/crash/core/common:crash_key" ]
-  }
-
-  if (is_win) {
-    sources += [
-      "media_foundation_cdm_data.cc",
-      "media_foundation_cdm_data.h",
-      "win/media_foundation_cdm.cc",
-      "win/media_foundation_cdm.h",
-      "win/media_foundation_cdm_factory.cc",
-      "win/media_foundation_cdm_factory.h",
-      "win/media_foundation_cdm_module.cc",
-      "win/media_foundation_cdm_module.h",
-      "win/media_foundation_cdm_session.cc",
-      "win/media_foundation_cdm_session.h",
-      "win/media_foundation_cdm_util.cc",
-      "win/media_foundation_cdm_util.h",
-      "win/pmp_host_app_impl.cc",
-      "win/pmp_host_app_impl.h",
-      "win/virtual_core_window_impl.cc",
-      "win/virtual_core_window_impl.h",
-    ]
-
-    libs = [
-      "mfuuid.lib",
-      "propsys.lib",
-    ]
-
-    deps += [
-      ":cdm_paths",
-      "//media/base/win:media_foundation_util",
-    ]
-  }
-
-  if (is_fuchsia) {
-    sources += [
-      "fuchsia/fuchsia_cdm.cc",
-      "fuchsia/fuchsia_cdm.h",
-      "fuchsia/fuchsia_cdm_context.h",
-      "fuchsia/fuchsia_cdm_factory.cc",
-      "fuchsia/fuchsia_cdm_factory.h",
-      "fuchsia/fuchsia_cdm_provider.h",
-      "fuchsia/fuchsia_decryptor.cc",
-      "fuchsia/fuchsia_decryptor.h",
-      "fuchsia/fuchsia_stream_decryptor.cc",
-      "fuchsia/fuchsia_stream_decryptor.h",
-    ]
-
-    public_deps += [ "//third_party/fuchsia-sdk/sdk/fidl/fuchsia.media.drm:fuchsia.media.drm_hlcpp" ]
-    deps += [ "//media/fuchsia/common" ]
   }
 }
 
@@ -252,20 +203,6 @@ source_set("unit_tests") {
       "//media/cdm/library_cdm:cdm_host_proxy",
       "//media/cdm/library_cdm:test_support",
     ]
-  }
-
-  if (is_win) {
-    sources += [
-      "win/media_foundation_cdm_factory_unittest.cc",
-      "win/media_foundation_cdm_session_unittest.cc",
-      "win/media_foundation_cdm_unittest.cc",
-      "win/media_foundation_cdm_util_unittest.cc",
-      "win/virtual_core_window_impl_unittest.cc",
-    ]
-
-    # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
-    # enable the diagnostic by removing this line.
-    configs += [ "//build/config/compiler:no_exit_time_destructors" ]
   }
 }
 

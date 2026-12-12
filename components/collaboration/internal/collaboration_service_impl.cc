@@ -51,9 +51,6 @@ CollaborationServiceImpl::CollaborationServiceImpl(
       identity_manager_(identity_manager),
       profile_prefs_(profile_prefs),
       local_prefs_(local_prefs) {
-#if BUILDFLAG(IS_IOS)
-  CHECK(local_prefs_);
-#endif
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   // Initialize ServiceStatus.
   current_status_.sync_status = SyncStatus::kNotSyncing;
@@ -364,12 +361,8 @@ SyncStatus CollaborationServiceImpl::GetSyncStatus() {
   syncer::SyncUserSettings* user_settings = sync_service_->GetUserSettings();
   // The mapping between the selected type and what is actually sync'ed is done
   // in `GetUserSelectableTypeInfo()`.
-  constexpr syncer::UserSelectableTypeSet kRequiredTypes =
-#if BUILDFLAG(IS_IOS) || BUILDFLAG(IS_ANDROID)
-      {syncer::UserSelectableType::kTabs, syncer::UserSelectableType::kHistory};
-#else
-      {syncer::UserSelectableType::kSavedTabGroups};
-#endif
+  constexpr syncer::UserSelectableTypeSet kRequiredTypes = {
+      syncer::UserSelectableType::kSavedTabGroups};
 
   // Note: Policy checking is also handled in `CollaborationController`.
   // However, setting `kSyncDisabledByEnterprise` is necessary for properly
@@ -433,14 +426,6 @@ SigninStatus CollaborationServiceImpl::GetSigninStatus() {
     status = SigninStatus::kSigninDisabled;
   }
 
-#if BUILDFLAG(IS_IOS)
-  BrowserSigninMode policy_mode = static_cast<BrowserSigninMode>(
-      local_prefs_->GetInteger(::prefs::kBrowserSigninPolicy));
-  if (policy_mode == BrowserSigninMode::kDisabled) {
-    status = SigninStatus::kSigninDisabled;
-  }
-#endif
-
   return status;
 }
 
@@ -464,24 +449,11 @@ CollaborationStatus CollaborationServiceImpl::GetCollaborationStatus() {
   }
 
   // Check if device policy allow signin.
-#if BUILDFLAG(IS_IOS)
-  BrowserSigninMode policy_mode = static_cast<BrowserSigninMode>(
-      local_prefs_->GetInteger(::prefs::kBrowserSigninPolicy));
-  if (policy_mode == BrowserSigninMode::kDisabled) {
-    return CollaborationStatus::kDisabledForPolicy;
-  }
-#elif BUILDFLAG(IS_ANDROID)
-  if (!profile_prefs_->GetBoolean(::prefs::kSigninAllowed) &&
-      profile_prefs_->IsManagedPreference(::prefs::kSigninAllowed)) {
-    return CollaborationStatus::kDisabledForPolicy;
-  }
-#else
   if (!profile_prefs_->GetBoolean(::prefs::kSigninAllowedOnNextStartup) &&
       profile_prefs_->IsManagedPreference(
           ::prefs::kSigninAllowedOnNextStartup)) {
     return CollaborationStatus::kDisabledForPolicy;
   }
-#endif
 
   // Check if device policy allow sync.
   if (current_status_.sync_status == SyncStatus::kSyncDisabledByEnterprise) {

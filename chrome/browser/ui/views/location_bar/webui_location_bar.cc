@@ -11,7 +11,6 @@
 #include "base/notimplemented.h"
 #include "build/branding_buildflags.h"
 #include "build/buildflag.h"
-#include "chrome/browser/actor/ui/actor_ui_window_controller.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -19,16 +18,13 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/layout_constants.h"
-#include "chrome/browser/ui/omnibox/ai_mode_page_action_controller.h"
 #include "chrome/browser/ui/omnibox/chrome_omnibox_client.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/views/bubble_anchor_util_views.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_actions.h"
 #include "chrome/browser/ui/views/location_bar/location_icon_state_helper.h"
-#include "chrome/browser/ui/views/location_bar/omnibox_popup_file_selector.h"
 #include "chrome/browser/ui/views/location_bar/selected_keyword_view.h"
 #include "chrome/browser/ui/views/location_bar/webui_content_setting_image_control.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_popup_aim_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_closer.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_view_webui.h"
@@ -48,14 +44,12 @@
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/omnibox/browser/location_bar_model.h"
-#include "components/strings/grit/components_strings.h"
 #include "content/public/browser/navigation_entry.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
 #include "ui/base/dragdrop/mojom/drag_drop_types.mojom.h"
 #include "ui/base/dragdrop/os_exchange_data.h"
 #include "ui/base/interaction/element_events.h"
 #include "ui/base/interaction/element_tracker.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/display/screen.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/button_drag_utils.h"
@@ -133,14 +127,6 @@ void WebUILocationBar::Init(WebUIToolbarControlDelegate* delegate) {
   DCHECK(!is_web_app);
   DCHECK(!is_devtools);
 
-  if (omnibox::IsAimPopupFeatureEnabled()) {
-    omnibox_popup_aim_presenter_ = std::make_unique<OmniboxPopupAimPresenter>(
-        /*location_bar=*/this, omnibox_controller_.get(),
-        /*presenter_delegate=*/*this);
-    omnibox_popup_file_selector_ = std::make_unique<OmniboxPopupFileSelector>(
-        GetLocationBarWidget()->GetNativeWindow());
-  }
-
   content_setting_image_control_.Init(delegate);
   page_action_control_.Init(delegate);
 
@@ -174,11 +160,6 @@ void WebUILocationBar::PropagateOmniboxUpdate(
   if (toolbar_delegate_) {
     toolbar_delegate_->OnOmniboxViewStateChanged(std::move(omnibox_state));
   }
-}
-
-void WebUILocationBar::PropagateApplyFocusRingToAimButton(bool force_focus) {
-  force_aim_button_focus_ring_ = force_focus;
-  UpdateLocationBarFlagsState();
 }
 
 void WebUILocationBar::PropagateFocusRequest(
@@ -224,9 +205,6 @@ WebUILocationBar::OnOmniboxAction(
 
 void WebUILocationBar::SetFocusWithin(bool focused) {
   focus_within_ = focused;
-
-  // Focus state affects whether AI mode button is visible or not.
-  RefreshAiModePageAction();
 
   NotifyFocusChanged();
 }
@@ -386,7 +364,6 @@ void WebUILocationBar::OnChanged() {
   UpdateLhsChipsState();
   UpdateLocationBarFlagsState();
   UpdateSelectedKeywordState();
-  RefreshAiModePageAction();
 }
 
 void WebUILocationBar::UpdateWithoutTabRestore() {
@@ -499,14 +476,9 @@ void WebUILocationBar::UpdateLhsChipsState(bool icon_known) {
 
   auto mojo_security_level = GetMojoSecurityLevel(model->GetSecurityLevel());
 
-  bool is_text_dangerous =
-      security_chip_text ==
-      l10n_util::GetStringUTF16(IDS_DANGEROUS_VERBOSE_STATE);
-
   // `omnibox_view_` is null in some tests.
   if (!icon_known && omnibox_view_) {
-    ui::ImageModel maybe_new_icon =
-        UpdateLocationIcon(mojo_security_level, is_text_dangerous);
+    ui::ImageModel maybe_new_icon = UpdateLocationIcon(mojo_security_level);
     if (!maybe_new_icon.IsEmpty()) {
       bool icon_handled = false;
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
@@ -560,7 +532,7 @@ void WebUILocationBar::UpdateLhsChipsState(bool icon_known) {
           location_bar::GetSecurityChipTooltipText(is_editing_or_empty),
           toolbar_ui_api::mojom::SecurityChipAccessibilityState::New(
               accessibility_state.name, accessibility_state.description),
-          is_clickable, is_text_dangerous, !ShouldChipOverrideLocationIcon()),
+          is_clickable, !ShouldChipOverrideLocationIcon()),
       std::vector<toolbar_ui_api::mojom::ContentSettingImageStatePtr>(),
       permission_dashboard_->GetState());
 
@@ -572,24 +544,17 @@ void WebUILocationBar::UpdateLhsChipsState(bool icon_known) {
 }
 
 ui::ImageModel WebUILocationBar::UpdateLocationIcon(
-    toolbar_ui_api::mojom::SecurityLevel security_level,
-    bool is_text_dangerous) {
+    toolbar_ui_api::mojom::SecurityLevel security_level) {
   // TODO(crbug.com/505362587): This duplicates quite some color logic
   // with the JS side, and also quite a bit of LocationBarView's logic.
   auto* color_provider = toolbar_delegate_->GetView()->GetColorProvider();
 
-  const ui::ColorId background_id =
-      is_text_dangerous ? kColorOmniboxSecurityChipDangerousBackground
-                        : kColorOmniboxIconBackground;
-
-  bool dark_mode = color_utils::IsDark(color_provider->GetColor(background_id));
+  bool dark_mode = color_utils::IsDark(
+      color_provider->GetColor(kColorOmniboxIconBackground));
 
   ui::ColorId id = kColorOmniboxText;
   if (security_level == toolbar_ui_api::mojom::SecurityLevel::kDangerous) {
     id = kColorOmniboxSecurityChipDangerous;
-  }
-  if (is_text_dangerous) {
-    id = kColorOmniboxSecurityChipText;
   }
 
   const int dip_size =
@@ -807,16 +772,6 @@ views::Widget* WebUILocationBar::GetLocationBarWidget() {
                            : nullptr;
 }
 
-OmniboxPopupFileSelector* WebUILocationBar::GetOmniboxPopupFileSelector()
-    const {
-  return omnibox_popup_file_selector_.get();
-}
-
-OmniboxPopupAimPresenter* WebUILocationBar::GetOmniboxPopupAimPresenter()
-    const {
-  return omnibox_popup_aim_presenter_.get();
-}
-
 views::View* WebUILocationBar::GetLocationBarFocusRestoreView() {
   return toolbar_delegate_ ? toolbar_delegate_->GetInternalWebView() : nullptr;
 }
@@ -844,13 +799,6 @@ void WebUILocationBar::OnMovedOrShown(ui::TrackedElement* element) {
 
 void WebUILocationBar::OnPopupStateChanged(OmniboxPopupState old_state,
                                            OmniboxPopupState new_state) {
-  if (browser_ && base::FeatureList::IsEnabled(
-                      features::kGlicHandoffButtonHideWhenOmniboxPopupOpened)) {
-    if (auto* window_controller = ActorUiWindowController::From(browser_)) {
-      window_controller->OnOmniboxPopupStateChanged(new_state !=
-                                                    OmniboxPopupState::kNone);
-    }
-  }
 
   if (new_state != OmniboxPopupState::kNone) {
     // Close any overlapping user education bubbles when any popup opens.
@@ -876,11 +824,6 @@ void WebUILocationBar::OnPopupStateChanged(OmniboxPopupState old_state,
     case OmniboxPopupState::kFull:
       CHECK(false);  // Shouldn't see it here.
 
-    case OmniboxPopupState::kAim:
-      if (omnibox_popup_aim_presenter_) {
-        omnibox_popup_aim_presenter_->Hide();
-      }
-      break;
     case OmniboxPopupState::kNone:
       break;
   }
@@ -894,11 +837,6 @@ void WebUILocationBar::OnPopupStateChanged(OmniboxPopupState old_state,
     case OmniboxPopupState::kFull:
       CHECK(false);  // Shouldn't see it here.
 
-    case OmniboxPopupState::kAim:
-      if (omnibox_popup_aim_presenter_) {
-        omnibox_popup_aim_presenter_->Show();
-      }
-      break;
     case OmniboxPopupState::kNone:
       break;
   }
@@ -913,12 +851,8 @@ void WebUILocationBar::OnPopupStateChanged(OmniboxPopupState old_state,
 // events during the whole time that the embedded permission prompt is showing.
 void WebUILocationBar::SetPermissionPromptShowing(bool showing) {
   OmniboxPopupPresenterBase* presenter = nullptr;
-  // Get Omnibox popup presenter for AIM or normal omnibox, depending
-  // on which is showing.
-  if (omnibox_popup_aim_presenter_ && omnibox_popup_aim_presenter_->IsShown()) {
-    presenter = omnibox_popup_aim_presenter_.get();
-  } else if (GetOmniboxPopupView() && GetOmniboxPopupView()->presenter() &&
-             GetOmniboxPopupView()->presenter()->IsShown()) {
+  if (GetOmniboxPopupView() && GetOmniboxPopupView()->presenter() &&
+      GetOmniboxPopupView()->presenter()->IsShown()) {
     presenter = GetOmniboxPopupView()->presenter();
   }
   if (presenter) {
@@ -935,8 +869,6 @@ void WebUILocationBar::UpdateLocationBarFlagsState() {
   location_bar_flags->user_input_in_progress =
       omnibox_controller_->edit_model()->user_input_in_progress();
   location_bar_flags->popup_open = omnibox_controller_->IsPopupOpen();
-  location_bar_flags->force_aim_button_focus_ring =
-      force_aim_button_focus_ring_;
   toolbar_delegate_->OnLocationBarFlagsChanged(std::move(location_bar_flags));
 }
 
@@ -980,14 +912,4 @@ void WebUILocationBar::UpdateSelectedKeywordState() {
     keyword_state->icon = keyword_icon_;
   }
   toolbar_delegate_->OnSelectedKeywordChanged(std::move(keyword_state));
-}
-
-void WebUILocationBar::RefreshAiModePageAction() {
-  auto* aim_page_action_controller =
-      omnibox::AiModePageActionController::From(browser_);
-  if (aim_page_action_controller) {
-    aim_page_action_controller->UpdatePageAction();
-  }
-
-  // TODO(crbug.com/491707187): kShowRhsAimHint support, if relevant.
 }

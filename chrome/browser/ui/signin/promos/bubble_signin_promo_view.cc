@@ -19,12 +19,10 @@
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
-#include "chrome/browser/signin/signin_hats_util.h"
 #include "chrome/browser/signin/signin_promo.h"
 #include "chrome/browser/signin/signin_promo_util.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
-#include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/browser/ui/signin/promos/bubble_signin_promo_delegate.h"
 #include "chrome/browser/ui/signin/promos/bubble_signin_promo_signin_button_view.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
@@ -32,7 +30,6 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
-#include "components/send_tab_to_self/features.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_prefs.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -63,112 +60,55 @@ int GetSubtitleID(bool is_signin_promo,
                   signin::SignInPromoType promo_type,
                   SignedInState signed_in_state) {
   switch (promo_type) {
-    case signin::SignInPromoType::kPassword: {
+    case signin::SignInPromoType::kAddress: {
       switch (signed_in_state) {
         case SignedInState::kSignedOut:
         case SignedInState::kWebOnlySignedIn:
-          return IDS_AUTOFILL_SIGNIN_PROMO_SUBTITLE_PASSWORD;
+          return IDS_AUTOFILL_SIGNIN_PROMO_SUBTITLE_ADDRESS;
         case SignedInState::kSignInPending:
-          return IDS_AUTOFILL_VERIFY_PROMO_SUBTITLE_PASSWORD;
+          return IDS_AUTOFILL_VERIFY_PROMO_SUBTITLE_ADDRESS;
         case SignedInState::kSignedIn:
         case SignedInState::kSyncing:
         case SignedInState::kSyncPaused:
           break;
       }
-      break;
-      case signin::SignInPromoType::kAddress: {
-        switch (signed_in_state) {
-          case SignedInState::kSignedOut:
-          case SignedInState::kWebOnlySignedIn:
-            return IDS_AUTOFILL_SIGNIN_PROMO_SUBTITLE_ADDRESS;
-          case SignedInState::kSignInPending:
-            return IDS_AUTOFILL_VERIFY_PROMO_SUBTITLE_ADDRESS;
-          case SignedInState::kSignedIn:
-          case SignedInState::kSyncing:
-          case SignedInState::kSyncPaused:
-            break;
-        }
-      } break;
-      case signin::SignInPromoType::kSearchAIMode: {
-        switch (signed_in_state) {
-          case SignedInState::kSignedOut:
-          case SignedInState::kWebOnlySignedIn:
-            return IDS_AI_SIGNIN_PROMO_SUBTITLE;
-          case SignedInState::kSignInPending:
-            return IDS_AI_VERIFY_PROMO_SUBTITLE;
-          case SignedInState::kSignedIn:
-          case SignedInState::kSyncing:
-          case SignedInState::kSyncPaused:
-            break;
-        }
-      } break;
-      case signin::SignInPromoType::kBookmark: {
-        if (!is_signin_promo) {
-          return IDS_BOOKMARK_DICE_PROMO_SYNC_MESSAGE;
-        }
+    } break;
+    case signin::SignInPromoType::kBookmark: {
+      if (!is_signin_promo) {
+        return IDS_BOOKMARK_DICE_PROMO_SYNC_MESSAGE;
+      }
 
-        switch (signed_in_state) {
-          case SignedInState::kSignedOut:
-          case SignedInState::kWebOnlySignedIn:
-            return base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)
-                       ? IDS_BOOKMARK_INSTALLED_BUBBLE_PROMO_EXPLICIT_SIGNIN_MESSAGE
-                       : IDS_BOOKMARK_INSTALLED_PROMO_EXPLICIT_SIGNIN_MESSAGE;
-          case SignedInState::kSignInPending:
-            return IDS_BOOKMARK_VERIFY_PROMO_SUBTITLE;
-          case SignedInState::kSignedIn:
-          case SignedInState::kSyncing:
-          case SignedInState::kSyncPaused:
-            break;
-        }
-      } break;
-      case signin::SignInPromoType::kExtension: {
-        if (!is_signin_promo) {
-          return IDS_EXTENSION_INSTALLED_DICE_PROMO_SYNC_MESSAGE;
-        }
+      switch (signed_in_state) {
+        case SignedInState::kSignedOut:
+        case SignedInState::kWebOnlySignedIn:
+          return base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp)
+                     ? IDS_BOOKMARK_INSTALLED_BUBBLE_PROMO_EXPLICIT_SIGNIN_MESSAGE
+                     : IDS_BOOKMARK_INSTALLED_PROMO_EXPLICIT_SIGNIN_MESSAGE;
+        case SignedInState::kSignInPending:
+          return IDS_BOOKMARK_VERIFY_PROMO_SUBTITLE;
+        case SignedInState::kSignedIn:
+        case SignedInState::kSyncing:
+        case SignedInState::kSyncPaused:
+          break;
+      }
+    } break;
+    case signin::SignInPromoType::kExtension: {
+      if (!is_signin_promo) {
+        return IDS_EXTENSION_INSTALLED_DICE_PROMO_SYNC_MESSAGE;
+      }
 
-        switch (signed_in_state) {
-          case SignedInState::kSignedOut:
-          case SignedInState::kWebOnlySignedIn:
-            return IDS_EXTENSION_INSTALLED_PROMO_EXPLICIT_SIGNIN_MESSAGE;
-          case SignedInState::kSignInPending:
-            return IDS_EXTENSION_VERIFY_PROMO_SUBTITLE;
-          case SignedInState::kSignedIn:
-          case SignedInState::kSyncing:
-          case SignedInState::kSyncPaused:
-            break;
-        }
-      } break;
-      case signin::SignInPromoType::kSendTabToSelf: {
-        switch (signed_in_state) {
-          case SignedInState::kSignedOut:
-          case SignedInState::kWebOnlySignedIn:
-            return base::FeatureList::IsEnabled(
-                       send_tab_to_self::kSendTabToSelfEnhancedDesktopUI)
-                       ? IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BODY
-                       : IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_LABEL;
-          case SignedInState::kSignInPending:
-          case SignedInState::kSyncPaused:
-            return IDS_SEND_TAB_TO_SELF_VERIFY_ITS_YOU_PROMO_LABEL;
-          case SignedInState::kSignedIn:
-          case SignedInState::kSyncing:
-            break;
-        }
-      } break;
-      case signin::SignInPromoType::kComposeboxDriveContextMenuOption: {
-        switch (signed_in_state) {
-          case SignedInState::kSignedOut:
-          case SignedInState::kWebOnlySignedIn:
-          case SignedInState::kSignInPending:
-            // TODO(crbug.com/545561312): Verify whether the pending state needs
-            // a different string.
-            return IDS_COMPOSEBOX_DRIVE_CONTEXT_MENU_OPTION_SIGNIN_PROMO_SUBTITLE;
-          case SignedInState::kSignedIn:
-          case SignedInState::kSyncing:
-          case SignedInState::kSyncPaused:
-            break;
-        }
-      } break;
-    }
+      switch (signed_in_state) {
+        case SignedInState::kSignedOut:
+        case SignedInState::kWebOnlySignedIn:
+          return IDS_EXTENSION_INSTALLED_PROMO_EXPLICIT_SIGNIN_MESSAGE;
+        case SignedInState::kSignInPending:
+          return IDS_EXTENSION_VERIFY_PROMO_SUBTITLE;
+        case SignedInState::kSignedIn:
+        case SignedInState::kSyncing:
+        case SignedInState::kSyncPaused:
+          break;
+      }
+    } break;
   }
 
   NOTREACHED();
@@ -251,25 +191,12 @@ void IncrementContextualPromoDismissCountPerSignedOutProfile(
   }
 
   switch (promo_type) {
-    case signin::SignInPromoType::kPassword:
-      return profile->GetPrefs()->SetInteger(
-          prefs::kPasswordSignInPromoDismissCountPerProfileForLimitsExperiment,
-          profile->GetPrefs()->GetInteger(
-              prefs::
-                  kPasswordSignInPromoDismissCountPerProfileForLimitsExperiment) +
-              1);
     case signin::SignInPromoType::kAddress:
       return profile->GetPrefs()->SetInteger(
           prefs::kAddressSignInPromoDismissCountPerProfileForLimitsExperiment,
           profile->GetPrefs()->GetInteger(
               prefs::
                   kAddressSignInPromoDismissCountPerProfileForLimitsExperiment) +
-              1);
-    case signin::SignInPromoType::kSearchAIMode:
-      return profile->GetPrefs()->SetInteger(
-          prefs::kSearchAIModeSignInPromoDismissCountPerProfile,
-          profile->GetPrefs()->GetInteger(
-              prefs::kSearchAIModeSignInPromoDismissCountPerProfile) +
               1);
     case signin::SignInPromoType::kBookmark:
       CHECK(base::FeatureList::IsEnabled(syncer::kUnoPhase2FollowUp));
@@ -279,12 +206,7 @@ void IncrementContextualPromoDismissCountPerSignedOutProfile(
               prefs::
                   kBookmarkSignInPromoDismissCountPerProfileForLimitsExperiment) +
               1);
-    case signin::SignInPromoType::kComposeboxDriveContextMenuOption:
-      // Composebox Drive signin promo does not track dismiss counts as it is
-      // explicitly triggered by the user from the context menu.
-      return;
     case signin::SignInPromoType::kExtension:
-    case signin::SignInPromoType::kSendTabToSelf:
       NOTREACHED();
   }
 }
@@ -302,10 +224,6 @@ void IncrementContextualPromoDismissCountPerAccount(
   }
 
   switch (promo_type) {
-    case signin::SignInPromoType::kPassword:
-      SigninPrefs(*profile->GetPrefs())
-          .IncrementPasswordSigninPromoDismissCount(account.gaia);
-      break;
     case signin::SignInPromoType::kAddress:
       SigninPrefs(*profile->GetPrefs())
           .IncrementAddressSigninPromoDismissCount(account.gaia);
@@ -315,16 +233,7 @@ void IncrementContextualPromoDismissCountPerAccount(
       SigninPrefs(*profile->GetPrefs())
           .IncrementBookmarkSigninPromoDismissCount(account.gaia);
       break;
-    case signin::SignInPromoType::kSearchAIMode:
-      SigninPrefs(*profile->GetPrefs())
-          .IncrementSearchAIModeSigninPromoDismissCount(account.gaia);
-      break;
-    case signin::SignInPromoType::kComposeboxDriveContextMenuOption:
-      // Composebox Drive signin promo does not track dismiss counts as it is
-      // explicitly triggered by the user from the context menu.
-      break;
     case signin::SignInPromoType::kExtension:
-    case signin::SignInPromoType::kSendTabToSelf:
       NOTREACHED();
   }
 }
@@ -567,11 +476,6 @@ void BubbleSignInPromoView::OnWidgetDestroying(views::Widget* widget) {
     IncrementContextualPromoDismissCountPerAccount(profile, access_point_,
                                                    account);
   }
-
-  // Launch a HaTS survey if the user actively dismissed the promo.
-  signin::LaunchHatsSurveyForProfile(
-      kHatsSurveyTriggerIdentitySigninPromoBubbleDismissed, profile,
-      /*defer_if_no_browser=*/false, access_point_);
 
   base::UmaHistogramEnumeration(
       base::StrCat({"Signin.SignInPromo.Dismissed", dismiss_action}),

@@ -1,5 +1,6 @@
 [
   {
+    "reason_for_missing_test": "This policy has no pref in Phantom: the built-in AI browser backend was removed.",
     "os": [
       "win",
       "linux",

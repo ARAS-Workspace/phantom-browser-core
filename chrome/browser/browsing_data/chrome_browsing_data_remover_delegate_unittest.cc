@@ -29,10 +29,8 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
-#include "base/test/gtest_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
@@ -44,7 +42,6 @@
 #include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/zero_suggest_cache_service_factory.h"
-#include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_constants.h"
@@ -52,7 +49,6 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
-#include "chrome/browser/domain_reliability/service_factory.h"
 #include "chrome/browser/download/chrome_download_manager_delegate.h"
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/download/download_core_service_impl.h"
@@ -62,32 +58,15 @@
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/language/url_language_histogram_factory.h"
 #include "chrome/browser/media/webrtc/media_device_salt_service_factory.h"
-#include "chrome/browser/password_manager/factories/account_password_store_factory.h"
-#include "chrome/browser/password_manager/factories/profile_password_store_factory.h"
-#include "chrome/browser/payments/browser_binding/browser_bound_key_deleter_service_factory.h"
-#include "chrome/browser/payments/browser_binding/mock_browser_bound_key_deleter_service.h"
 #include "chrome/browser/permissions/permission_actions_history_factory.h"
 #include "chrome/browser/permissions/permission_decision_auto_blocker_factory.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_settings_factory.h"
-#include "chrome/browser/private_verification_tokens/private_verification_tokens_service.h"
-#include "chrome/browser/private_verification_tokens/private_verification_tokens_service_factory.h"
-#include "chrome/browser/reading_list/reading_list_model_factory.h"
-#include "chrome/browser/safe_browsing/safe_browsing_service.h"
-#include "chrome/browser/safe_browsing/verdict_cache_manager_factory.h"
-#include "chrome/browser/segmentation_platform/segmentation_platform_service_factory.h"
-#include "chrome/browser/segmentation_platform/ukm_data_manager_test_utils.h"
-#include "chrome/browser/segmentation_platform/ukm_database_client.h"
 #include "chrome/browser/signin/chrome_signin_client_factory.h"
 #include "chrome/browser/signin/test_signin_client_builder.h"
-#include "chrome/browser/spellchecker/spellcheck_custom_dictionary.h"
-#include "chrome/browser/spellchecker/spellcheck_factory.h"
-#include "chrome/browser/spellchecker/spellcheck_service.h"
+
 #include "chrome/browser/ssl/stateful_ssl_host_state_delegate_factory.h"
 #include "chrome/browser/storage/persistent_storage_permission_context.h"
-#include "chrome/browser/strike_database/strike_database_factory.h"
-#include "chrome/browser/subresource_filter/subresource_filter_profile_context_factory.h"
 #include "chrome/browser/sync/sync_service_factory.h"
-#include "chrome/browser/translate/chrome_translate_client.h"
 #include "chrome/browser/trusted_vault/trusted_vault_service_factory.h"
 #include "chrome/browser/ui/find_bar/find_bar_state.h"
 #include "chrome/browser/ui/find_bar/find_bar_state_factory.h"
@@ -101,16 +80,6 @@
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
-#include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
-#include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
-#include "components/autofill/core/browser/data_manager/personal_data_manager.h"
-#include "components/autofill/core/browser/data_manager/personal_data_manager_test_utils.h"
-#include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
-#include "components/autofill/core/browser/data_model/payments/credit_card.h"
-#include "components/autofill/core/browser/test_utils/autofill_test_utils.h"
-#include "components/autofill/core/browser/test_utils/test_autofill_clock.h"
-#include "components/autofill/core/common/autofill_constants.h"
-#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
@@ -135,8 +104,6 @@
 #include "components/custom_handlers/protocol_handler.h"
 #include "components/custom_handlers/protocol_handler_registry.h"
 #include "components/custom_handlers/test_protocol_handler_registry_delegate.h"
-#include "components/domain_reliability/clear_mode.h"
-#include "components/domain_reliability/monitor.h"
 #include "components/favicon/core/favicon_service.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/common/pref_names.h"
@@ -145,12 +112,6 @@
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/zero_suggest_cache_service.h"
 #include "components/omnibox/common/omnibox_features.h"
-#include "components/password_manager/core/browser/password_manager_test_utils.h"
-#include "components/password_manager/core/browser/password_store/mock_password_store_interface.h"
-#include "components/password_manager/core/browser/password_store/mock_smart_bubble_stats_store.h"
-#include "components/password_manager/core/browser/password_store/password_store_consumer.h"
-#include "components/password_manager/core/browser/password_store/password_store_interface.h"
-#include "components/payments/content/mock_web_payments_web_data_service.h"
 #include "components/performance_manager/public/user_tuning/prefs.h"
 #include "components/permissions/features.h"
 #include "components/permissions/permission_actions_history.h"
@@ -166,18 +127,10 @@
 #include "components/privacy_sandbox/privacy_sandbox_attestations/scoped_privacy_sandbox_attestations.h"
 #include "components/privacy_sandbox/privacy_sandbox_settings.h"
 #include "components/privacy_sandbox/privacy_sandbox_test_util.h"
-#include "components/private_verification_tokens/common/private_verification_tokens_database.h"
-#include "components/private_verification_tokens/common/private_verification_tokens_token.h"
-#include "components/reading_list/core/mock_reading_list_model_observer.h"
-#include "components/reading_list/core/reading_list_model.h"
-#include "components/safe_browsing/core/browser/verdict_cache_manager.h"
 #include "components/security_interstitials/content/stateful_ssl_host_state_delegate.h"
-#include "components/segmentation_platform/public/features.h"
 #include "components/site_engagement/content/site_engagement_service.h"
 #include "components/site_isolation/pref_names.h"
-#include "components/strike_database/strike_database.h"
 #include "components/sync/test/test_sync_service.h"
-#include "components/ukm/test_ukm_recorder.h"
 #include "content/public/browser/background_tracing.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
@@ -196,7 +149,6 @@
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/public/test/web_contents_tester.h"
 #include "mojo/public/cpp/bindings/remote.h"
-#include "net/base/features.h"
 #include "net/base/isolation_info.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/cookies/canonical_cookie.h"
@@ -211,7 +163,6 @@
 #include "net/url_request/url_request_context_builder.h"
 #include "net/url_request/url_request_test_util.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
-#include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
 #include "services/network/network_context.h"
 #include "services/network/network_service.h"
 #include "services/network/public/cpp/features.h"
@@ -226,61 +177,23 @@
 #include "url/origin.h"
 #include "url/scheme_host_port.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/device_info.h"
-#include "chrome/browser/android/customtabs/chrome_origin_verifier.h"
-#include "chrome/browser/android/search_permissions/search_permissions_service.h"
-#include "chrome/browser/android/webapps/webapp_registry.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_test_helper.h"
-#include "components/password_manager/core/browser/split_stores_and_local_upm.h"
-#include "testing/gmock/include/gmock/gmock.h"
-#else
 #include "base/task/current_thread.h"
-#include "chrome/browser/new_tab_page/microsoft_auth/microsoft_auth_service.h"
-#include "chrome/browser/new_tab_page/microsoft_auth/microsoft_auth_service_factory.h"
-#include "chrome/browser/ui/webui/ntp_microsoft_auth/ntp_microsoft_auth_untrusted_ui.mojom.h"
 #include "chrome/browser/user_education/browser_user_education_storage_service.h"
 #include "chrome/browser/user_education/user_education_service.h"
 #include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/pref_names.h"
-#include "chrome/common/webui_url_constants.h"
-#include "components/lens/lens_features.h"
-#include "components/search/ntp_features.h"
-#include "components/services/storage/public/mojom/local_storage_control.mojom.h"
-#include "components/services/storage/public/mojom/storage_usage_info.mojom.h"
-#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/host_zoom_map.h"
-#include "third_party/blink/public/mojom/dom_storage/storage_area.mojom.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/test/test_future.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
-#include "chrome/browser/web_applications/isolated_web_apps/commands/get_controlled_frame_partition_command.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/locks/app_lock.h"
 #include "chrome/browser/web_applications/test/fake_web_app_provider.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/test/web_app_test_utils.h"
-#include "chrome/browser/web_applications/web_app.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
-#include "chrome/browser/web_applications/web_app_sync_bridge.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
-#include "chromeos/ash/components/dbus/attestation/fake_attestation_client.h"
-#include "chromeos/dbus/tpm_manager/fake_tpm_manager_client.h"
-#include "components/account_id/account_id.h"
-#include "components/user_manager/scoped_user_manager.h"
-#include "components/user_manager/test_helper.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "components/crash/core/app/crashpad.h"
 #include "components/upload_list/crash_upload_list.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/mock_extension_special_storage_policy.h"
@@ -302,10 +215,7 @@
 #include "net/reporting/reporting_service.h"
 #endif  // BUILDFLAG(ENABLE_REPORTING)
 
-using base::test::TestFuture;
 using content::BrowsingDataFilterBuilder;
-using domain_reliability::DomainReliabilityClearMode;
-using domain_reliability::DomainReliabilityMonitor;
 using testing::_;
 using testing::ByRef;
 using testing::Eq;
@@ -318,8 +228,6 @@ using testing::MatchResultListener;
 using testing::Return;
 using testing::SizeIs;
 using testing::UnorderedElementsAre;
-using testing::WithArg;
-using testing::WithArgs;
 
 namespace constants = chrome_browsing_data_remover;
 
@@ -340,42 +248,7 @@ const uint64_t kProtected =
 const uint64_t kUnprotected =
     content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB;
 
-// Same as the MoveArg<> gmock action, but stores the result in a TestFuture
-// (which has no assignment operator).
-template <int index, typename T>
-auto MoveArgToFuture(TestFuture<T>* future) {
-  return WithArg<index>([future](T arg) { future->SetValue(std::move(arg)); });
-}
-
 // Testers --------------------------------------------------------------------
-
-#if BUILDFLAG(IS_ANDROID)
-class TestWebappRegistry : public WebappRegistry {
- public:
-  TestWebappRegistry() : WebappRegistry() {}
-
-  void UnregisterWebappsForUrls(
-      const base::RepeatingCallback<bool(const GURL&)>& url_filter) override {
-    // Mocks out a JNI call.
-  }
-
-  void ClearWebappHistoryForUrls(
-      const base::RepeatingCallback<bool(const GURL&)>& url_filter) override {
-    // Mocks out a JNI call.
-  }
-};
-
-class MockTabModel : public TestTabModel {
- public:
-  explicit MockTabModel(TestingProfile* profile) : TestTabModel(profile) {}
-
-  MOCK_METHOD(void,
-              CloseTabsNavigatedInTimeWindow,
-              (const base::Time& begin_time, const base::Time& end_time),
-              (override));
-};
-
-#endif
 
 class RemoveCookieTester {
  public:
@@ -430,49 +303,6 @@ class RemoveCookieTester {
   const GURL cookie_url_{"http://host1.com:1"};
 
   mojo::Remote<network::mojom::CookieManager> cookie_manager_;
-};
-
-class RemoveSafeBrowsingCookieTester : public RemoveCookieTester {
- public:
-  explicit RemoveSafeBrowsingCookieTester(Profile* profile)
-      : browser_process_(TestingBrowserProcess::GetGlobal()) {
-    // TODO(crbug.com/41437292): Port consumers of the |sb_service| to use the
-    // interface in components/safe_browsing, and remove this cast.
-    scoped_refptr<safe_browsing::SafeBrowsingService> sb_service =
-        static_cast<safe_browsing::SafeBrowsingService*>(
-            safe_browsing::SafeBrowsingService::CreateSafeBrowsingService());
-    browser_process_->SetSafeBrowsingService(sb_service.get());
-    sb_service->Initialize();
-    base::RunLoop().RunUntilIdle();
-
-    // Make sure the safe browsing cookie store has no cookies.
-    // TODO(mmenke): Is this really needed?
-    base::RunLoop run_loop;
-    mojo::Remote<network::mojom::CookieManager> cookie_manager;
-    sb_service->GetNetworkContext(profile)->GetCookieManager(
-        cookie_manager.BindNewPipeAndPassReceiver());
-    cookie_manager->DeleteCookies(
-        network::mojom::CookieDeletionFilter::New(),
-        base::BindLambdaForTesting(
-            [&](uint32_t num_deleted) { run_loop.Quit(); }));
-    run_loop.Run();
-
-    SetCookieManager(std::move(cookie_manager));
-  }
-
-  RemoveSafeBrowsingCookieTester(const RemoveSafeBrowsingCookieTester&) =
-      delete;
-  RemoveSafeBrowsingCookieTester& operator=(
-      const RemoveSafeBrowsingCookieTester&) = delete;
-
-  virtual ~RemoveSafeBrowsingCookieTester() {
-    browser_process_->safe_browsing_service()->ShutDown();
-    base::RunLoop().RunUntilIdle();
-    browser_process_->SetSafeBrowsingService(nullptr);
-  }
-
- private:
-  raw_ptr<TestingBrowserProcess> browser_process_;
 };
 
 class RemoveHistoryTester {
@@ -608,49 +438,6 @@ class RemoveFaviconTester {
   raw_ptr<favicon::FaviconService> favicon_service_ = nullptr;
 };
 
-class RemoveUkmDataTester {
- public:
-  static constexpr auto kSegmentId = segmentation_platform::proto::
-      OPTIMIZATION_TARGET_SEGMENTATION_CHROME_LOW_USER_ENGAGEMENT;
-
-  RemoveUkmDataTester() : test_utils_(&ukm_recorder_) {
-    test_utils_.PreProfileInit(
-        {{kSegmentId, test_utils_.GetSamplePageLoadMetadata("SELECT 1")}});
-  }
-
-  RemoveUkmDataTester(const RemoveUkmDataTester&) = delete;
-  RemoveUkmDataTester& operator=(const RemoveUkmDataTester&) = delete;
-
-  [[nodiscard]] bool Init(Profile* profile) {
-    test_utils_.SetupForProfile(profile);
-
-    // Run model overrides to start storing UKM metrics.
-    test_utils_.WaitForUkmObserverRegistration();
-
-    return true;
-  }
-
-  void TearDown(Profile* profile) { test_utils_.WillDestroyProfile(profile); }
-
-  [[nodiscard]] bool UkmDatabaseContainsURL(const GURL& url) {
-    return test_utils_.IsUrlInDatabase(url);
-  }
-
-  void AddURL(const GURL& url, base::Time time) {
-    test_utils_.RecordPageLoadUkm(url, time);
-
-    // Wait for URL to be written to database, UKM recorder needs to run all
-    // necessary tasks before sending observation.
-    while (!UkmDatabaseContainsURL(url)) {
-      base::RunLoop().RunUntilIdle();
-    }
-  }
-
- private:
-  ukm::TestUkmRecorder ukm_recorder_;
-  segmentation_platform::UkmDataManagerTestUtils test_utils_;
-};
-
 std::unique_ptr<KeyedService> BuildProtocolHandlerRegistry(
     content::BrowserContext* context) {
   Profile* profile = Profile::FromBrowserContext(context);
@@ -658,45 +445,6 @@ std::unique_ptr<KeyedService> BuildProtocolHandlerRegistry(
       profile->GetPrefs(),
       std::make_unique<custom_handlers::TestProtocolHandlerRegistryDelegate>());
 }
-
-class ClearDomainReliabilityTester {
- public:
-  explicit ClearDomainReliabilityTester(TestingProfile* profile) {
-    static_cast<ChromeBrowsingDataRemoverDelegate*>(
-        profile->GetBrowsingDataRemoverDelegate())
-        ->OverrideDomainReliabilityClearerForTesting(base::BindRepeating(
-            &ClearDomainReliabilityTester::Clear, base::Unretained(this)));
-  }
-
-  unsigned clear_count() const { return clear_count_; }
-
-  network::mojom::NetworkContext::DomainReliabilityClearMode last_clear_mode()
-      const {
-    return last_clear_mode_;
-  }
-
-  const base::RepeatingCallback<bool(const GURL&)>& last_filter() const {
-    return last_filter_;
-  }
-
- private:
-  void Clear(
-      content::BrowsingDataFilterBuilder* filter_builder,
-      network::mojom::NetworkContext_DomainReliabilityClearMode mode,
-      network::mojom::NetworkContext::ClearDomainReliabilityCallback callback) {
-    ++clear_count_;
-    last_clear_mode_ = mode;
-    std::move(callback).Run();
-
-    last_filter_ = filter_builder->MatchesAllOriginsAndDomains()
-                       ? base::RepeatingCallback<bool(const GURL&)>()
-                       : filter_builder->BuildUrlFilter();
-  }
-
-  unsigned clear_count_ = 0;
-  network::mojom::NetworkContext::DomainReliabilityClearMode last_clear_mode_;
-  base::RepeatingCallback<bool(const GURL&)> last_filter_;
-};
 
 class RemovePermissionPromptCountsTest {
  public:
@@ -857,39 +605,6 @@ base::RepeatingCallback<bool(const GURL&)> CreateUrlFilterFromOriginFilter(
     return origin_filter.Run(url::Origin::Create(url));
   });
 }
-
-class RemoveAutofillTester {
- public:
-  explicit RemoveAutofillTester(TestingProfile* profile)
-      : personal_data_manager_(
-            autofill::PersonalDataManagerFactory::GetForBrowserContext(
-                profile)) {}
-
-  RemoveAutofillTester(const RemoveAutofillTester&) = delete;
-  RemoveAutofillTester& operator=(const RemoveAutofillTester&) = delete;
-
-  // Returns true if there is at least one address and one card.
-  bool HasProfileAndCard() const {
-    return !personal_data_manager_->address_data_manager()
-                .GetProfiles()
-                .empty() &&
-           !personal_data_manager_->payments_data_manager()
-                .GetCreditCards()
-                .empty();
-  }
-
-  // Add one profile and one credit cards to the database.
-  void AddProfileAndCard() {
-    personal_data_manager_->address_data_manager().AddProfile(
-        autofill::test::GetFullProfile());
-    personal_data_manager_->payments_data_manager().AddCreditCard(
-        autofill::test::GetCreditCard());
-    autofill::PersonalDataChangedWaiter(*personal_data_manager_).Wait();
-  }
-
- private:
-  raw_ptr<autofill::PersonalDataManager> personal_data_manager_;
-};
 
 std::unique_ptr<KeyedService> BuildSyncService(
     content::BrowserContext* context) {
@@ -1054,29 +769,6 @@ class MockNetworkErrorLoggingService : public net::NetworkErrorLoggingService {
 
 #endif  // BUILDFLAG(ENABLE_REPORTING)
 
-// StrikeDatabaseTester is in the autofill namespace since
-// StrikeDatabase declares it as a friend in the autofill namespace.
-class StrikeDatabaseTester {
- public:
-  explicit StrikeDatabaseTester(Profile* profile)
-      : strike_database_(StrikeDatabaseFactory::GetForProfile(profile)) {}
-
-  bool IsEmpty() {
-    int num_keys;
-    base::RunLoop run_loop;
-    strike_database_->LoadKeys(base::BindLambdaForTesting(
-        [&](bool success, std::unique_ptr<std::vector<std::string>> keys) {
-          num_keys = keys.get()->size();
-          run_loop.Quit();
-        }));
-    run_loop.Run();
-    return (num_keys == 0);
-  }
-
- private:
-  const raw_ptr<strike_database::StrikeDatabase> strike_database_;
-};
-
 // Test Class -----------------------------------------------------------------
 
 class ChromeBrowsingDataRemoverDelegateTest : public testing::Test {
@@ -1106,10 +798,6 @@ class ChromeBrowsingDataRemoverDelegateTest : public testing::Test {
     profile_ = profile_manager_->CreateTestingProfile("test_profile",
                                                       GetTestingFactories());
 
-#if !BUILDFLAG(IS_ANDROID)
-    web_app::test::AwaitStartWebAppProviderAndSubsystems(profile_.get());
-#endif  // !BUILDFLAG(IS_ANDROID)
-
     remover_ = profile_->GetBrowsingDataRemover();
 
     auto network_context_params = network::mojom::NetworkContextParams::New();
@@ -1127,17 +815,6 @@ class ChromeBrowsingDataRemoverDelegateTest : public testing::Test {
             }));
     profile_->GetDefaultStoragePartition()->SetNetworkContextForTesting(
         std::move(network_context_remote));
-
-#if BUILDFLAG(IS_ANDROID)
-    static_cast<ChromeBrowsingDataRemoverDelegate*>(
-        profile_->GetBrowsingDataRemoverDelegate())
-        ->OverrideWebappRegistryForTesting(
-            std::make_unique<TestWebappRegistry>());
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-    chromeos::TpmManagerClient::InitializeFake();
-#endif  // BUILDFLAG(IS_CHROMEOS)
   }
 
   void TearDown() override {
@@ -1177,13 +854,6 @@ class ChromeBrowsingDataRemoverDelegateTest : public testing::Test {
         TestingProfile::TestingFactory{
             FaviconServiceFactory::GetInstance(),
             FaviconServiceFactory::GetDefaultFactory()},
-        TestingProfile::TestingFactory{
-            SpellcheckServiceFactory::GetInstance(),
-            base::BindRepeating([](content::BrowserContext* profile)
-                                    -> std::unique_ptr<KeyedService> {
-              return std::make_unique<SpellcheckService>(
-                  static_cast<Profile*>(profile));
-            })},
         TestingProfile::TestingFactory{
             TrustedVaultServiceFactory::GetInstance(),
             TrustedVaultServiceFactory::GetDefaultFactory()},
@@ -1227,18 +897,6 @@ class ChromeBrowsingDataRemoverDelegateTest : public testing::Test {
   // Prefer using BlockUntilBrowsingDataRemoved() for most cases.
   content::BrowsingDataRemover* remover() { return remover_; }
 
-  void ExpectRemoveLoginsCreatedBetween(
-      password_manager::MockPasswordStoreInterface* store,
-      bool success = true) {
-    EXPECT_CALL(*store, RemoveLoginsCreatedBetween)
-        .WillOnce(testing::WithArgs<3>(
-            [success](base::OnceCallback<void(bool)> complete_callback) {
-              if (complete_callback) {
-                std::move(complete_callback).Run(success);
-              }
-            }));
-  }
-
   uint64_t BlockUntilOriginDataRemoved(
       const base::Time& delete_begin,
       const base::Time& delete_end,
@@ -1253,19 +911,6 @@ class ChromeBrowsingDataRemoverDelegateTest : public testing::Test {
     base::ThreadPoolInstance::Get()->FlushForTesting();
     completion_observer.BlockUntilCompletion();
     return completion_observer.failed_data_types();
-  }
-
-  void WaitForReadingListModelLoaded(ReadingListModel* reading_list_model) {
-    testing::NiceMock<MockReadingListModelObserver> observer_;
-    base::RunLoop run_loop;
-    EXPECT_CALL(observer_, ReadingListModelLoaded).WillOnce([&run_loop] {
-      run_loop.Quit();
-    });
-    // If the ReadingListModel is already loaded, it'll call
-    // ReadingListModelLoaded() immediately.
-    reading_list_model->AddObserver(&observer_);
-    run_loop.Run();
-    reading_list_model->RemoveObserver(&observer_);
   }
 
   const base::Time& GetBeginTime() {
@@ -1283,12 +928,6 @@ class ChromeBrowsingDataRemoverDelegateTest : public testing::Test {
   network::NetworkContext* network_context() { return network_context_.get(); }
 
   TestingProfileManager* GetProfileManager() { return profile_manager_.get(); }
-
-  syncer::TestSyncService* sync_service() {
-    // Overridden in GetTestingFactories().
-    return static_cast<syncer::TestSyncService*>(
-        SyncServiceFactory::GetForProfile(profile_));
-  }
 
   TestingProfile* GetProfile() { return profile_.get(); }
 
@@ -1329,7 +968,6 @@ class ChromeBrowsingDataRemoverDelegateTest : public testing::Test {
   raw_ptr<TestingProfile> profile_;  // Owned by `profile_manager_`.
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeBrowsingDataRemoverDelegateTest,
        ClearUserEducationSessionHistory) {
   auto& storage_service = static_cast<BrowserUserEducationStorageService&>(
@@ -1353,43 +991,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest,
   ASSERT_EQ(0U, data.recent_session_start_times.size());
   ASSERT_FALSE(data.enabled_time.has_value());
 }
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveLensOverlayWebUIStorage) {
-  // Enable the translate languages feature.
-  base::test::ScopedFeatureList features;
-  features.InitAndEnableFeature(lens::features::kLensOverlayTranslateLanguages);
-
-  // Setup local storage data to the Lens Overlay WebUI origin.
-  const GURL lens_overlay_url = GURL(chrome::kChromeUILensOverlayUntrustedURL);
-  storage::mojom::LocalStorageControl* local_storage_control =
-      GetProfile()->GetDefaultStoragePartition()->GetLocalStorageControl();
-  blink::StorageKey storage_key =
-      blink::StorageKey::CreateFromStringForTesting(lens_overlay_url.spec());
-  mojo::Remote<blink::mojom::StorageArea> area;
-  local_storage_control->BindStorageArea(storage_key,
-                                         area.BindNewPipeAndPassReceiver());
-
-  // Add the fake data to the Lens Overlay WebUI origin.
-  base::test::TestFuture<bool> added_data_future;
-  area->Put({'k', 'e', 'y'}, {'v', 'a', 'l', 'u', 'e'}, std::nullopt,
-            /*source=*/nullptr, added_data_future.GetCallback());
-  ASSERT_TRUE(added_data_future.Get());
-
-  // Next, run the function that is supposed to remove this storage.
-  BlockUntilBrowsingDataRemoved(base::Time::Now(), base::Time::Max(),
-                                constants::DATA_TYPE_HISTORY, false);
-
-  // Check if the local storage was successfully removed. ClearData only
-  // guarantees that tasks to delete data are scheduled when its callback is
-  // invoked. It doesn't guarantee data has actually been cleared. Use
-  // TestFuture to verify that data is cleared.
-  base::test::TestFuture<std::vector<blink::mojom::KeyValuePtr>> get_all_future;
-  area->GetAll(/*new_observer=*/mojo::NullRemote(),
-               get_all_future.GetCallback());
-  EXPECT_TRUE(get_all_future.Wait());
-  EXPECT_EQ(0UL, get_all_future.Get().size());
-}
-#endif
 
 #if BUILDFLAG(ENABLE_REPORTING)
 class ChromeBrowsingDataRemoverDelegateWithReportingServiceTest
@@ -1427,369 +1028,6 @@ class ChromeBrowsingDataRemoverDelegateWithNELServiceTest
   }
 };
 #endif  // BUILDFLAG(ENABLE_REPORTING)
-
-// Tests password deletion functionality by setting up fake PasswordStore(s).
-// kEnablePasswordsAccountStorage is in its default enabled/disabled state.
-class ChromeBrowsingDataRemoverDelegateWithPasswordsTest
-    : public ChromeBrowsingDataRemoverDelegateTest {
- public:
-  void SetUp() override {
-    ChromeBrowsingDataRemoverDelegateTest::SetUp();
-  }
-
-  void TearDown() override {
-    ChromeBrowsingDataRemoverDelegateTest::TearDown();
-  }
-
-  TestingProfile::TestingFactories GetTestingFactories() override {
-    TestingProfile::TestingFactories factories =
-        ChromeBrowsingDataRemoverDelegateTest::GetTestingFactories();
-    factories.emplace_back(
-        ProfilePasswordStoreFactory::GetInstance(),
-        base::BindRepeating(
-            &password_manager::BuildPasswordStoreInterface<
-                content::BrowserContext,
-                testing::NiceMock<
-                    password_manager::MockPasswordStoreInterface>>));
-    // It's fine to override unconditionally, GetForProfile() will still return
-    // null if account storage is disabled.
-    factories.emplace_back(
-        AccountPasswordStoreFactory::GetInstance(),
-        base::BindRepeating(
-            &password_manager::BuildPasswordStoreInterface<
-                content::BrowserContext,
-                testing::NiceMock<
-                    password_manager::MockPasswordStoreInterface>>));
-    return factories;
-  }
-
-  password_manager::MockPasswordStoreInterface* profile_password_store() {
-    return static_cast<password_manager::MockPasswordStoreInterface*>(
-        ProfilePasswordStoreFactory::GetForProfile(
-            GetProfile(), ServiceAccessType::EXPLICIT_ACCESS)
-            .get());
-  }
-
-  password_manager::MockPasswordStoreInterface* account_password_store() {
-    return static_cast<password_manager::MockPasswordStoreInterface*>(
-        AccountPasswordStoreFactory::GetForProfile(
-            GetProfile(), ServiceAccessType::EXPLICIT_ACCESS)
-            .get());
-  }
-};
-
-// TODO(crbug.com/41370786): Disabled due to flakiness in cookie store
-//                         initialization.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DISABLED_RemoveSafeBrowsingCookieForever) {
-  RemoveSafeBrowsingCookieTester tester(GetProfile());
-
-  tester.AddCookie();
-  ASSERT_TRUE(tester.ContainsCookie());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                false);
-
-  EXPECT_EQ(content::BrowsingDataRemover::DATA_TYPE_COOKIES, GetRemovalMask());
-  EXPECT_EQ(content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-            GetOriginTypeMask());
-  EXPECT_FALSE(tester.ContainsCookie());
-}
-
-// TODO(crbug.com/41370786): Disabled due to flakiness in cookie store
-//                         initialization.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DISABLED_RemoveSafeBrowsingCookieLastHour) {
-  RemoveSafeBrowsingCookieTester tester(GetProfile());
-
-  tester.AddCookie();
-  ASSERT_TRUE(tester.ContainsCookie());
-
-  BlockUntilBrowsingDataRemoved(AnHourAgo(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                false);
-
-  EXPECT_EQ(content::BrowsingDataRemover::DATA_TYPE_COOKIES, GetRemovalMask());
-  EXPECT_EQ(content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-            GetOriginTypeMask());
-  // Removing with time period other than all time should not clear safe
-  // browsing cookies.
-  EXPECT_TRUE(tester.ContainsCookie());
-}
-
-// TODO(crbug.com/41370786): Disabled due to flakiness in cookie store
-//                         initialization.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DISABLED_RemoveSafeBrowsingCookieForeverWithPredicate) {
-  RemoveSafeBrowsingCookieTester tester(GetProfile());
-
-  tester.AddCookie();
-  ASSERT_TRUE(tester.ContainsCookie());
-  std::unique_ptr<BrowsingDataFilterBuilder> filter(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kPreserve));
-  filter->AddRegisterableDomain(kTestRegisterableDomain1);
-  BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
-                              content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                              std::move(filter));
-
-  EXPECT_EQ(content::BrowsingDataRemover::DATA_TYPE_COOKIES, GetRemovalMask());
-  EXPECT_EQ(content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-            GetOriginTypeMask());
-  EXPECT_TRUE(tester.ContainsCookie());
-
-  std::unique_ptr<BrowsingDataFilterBuilder> filter2(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  filter2->AddRegisterableDomain(kTestRegisterableDomain1);
-  BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
-                              content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                              std::move(filter2));
-  EXPECT_FALSE(tester.ContainsCookie());
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, ClearWebAppData) {
-  auto* provider = web_app::FakeWebAppProvider::Get(GetProfile());
-  ASSERT_TRUE(provider);
-
-  // Make sure WebAppProvider's subsystems are ready.
-  base::RunLoop run_loop;
-  provider->on_registry_ready().Post(FROM_HERE, run_loop.QuitClosure());
-  run_loop.Run();
-
-  // Set-up: add a web app to the registry. Currently, only last_launch_time
-  // and last_badging_time fields are being cleared by ClearBrowsingDataCommand.
-  // So, we will check if these fields are cleared as a heuristic to
-  // ClearBrowsingDataCommand being called.
-  auto web_app_id = web_app::test::InstallDummyWebApp(GetProfile(), "Web App",
-                                                      GURL("http://some.url"));
-  auto last_launch_time = base::Time() + base::Seconds(10);
-  provider->sync_bridge_unsafe().SetAppLastLaunchTime(web_app_id,
-                                                      last_launch_time);
-  EXPECT_EQ(
-      provider->registrar_unsafe().GetAppById(web_app_id)->last_launch_time(),
-      last_launch_time);
-  auto last_badging_time = base::Time() + base::Seconds(20);
-  provider->sync_bridge_unsafe().SetAppLastBadgingTime(web_app_id,
-                                                       last_badging_time);
-  EXPECT_EQ(
-      provider->registrar_unsafe().GetAppById(web_app_id)->last_badging_time(),
-      last_badging_time);
-
-  // Run RemoveEmbedderData, and wait for it to complete.
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_HISTORY, false);
-
-  // Verify that web app's last launch time is cleared.
-  EXPECT_FALSE(provider->registrar_unsafe()
-                   .GetAppLastLaunchTime(web_app_id)
-                   .has_value());
-  // Verify that web app's last badging time is cleared.
-  EXPECT_EQ(
-      provider->registrar_unsafe().GetAppById(web_app_id)->last_badging_time(),
-      base::Time());
-
-  EXPECT_EQ(constants::DATA_TYPE_HISTORY, GetRemovalMask());
-}
-
-class IsolatedWebAppChromeBrowsingDataRemoverDelegateTest
-    : public ChromeBrowsingDataRemoverDelegateTest {
- public:
-  struct RemovalInfo {
-    uint64_t remove_mask;
-    std::optional<content::StoragePartitionConfig> storage_partition_config =
-        std::nullopt;
-  };
-
-  IsolatedWebAppChromeBrowsingDataRemoverDelegateTest() {
-    feature_list_.InitWithFeatures(
-        {features::kIsolatedWebApps, features::kIsolatedWebAppDevMode}, {});
-  }
-
- protected:
-  content::BrowsingDataRemover::DataType DATA_TYPE_COOKIES =
-      content::BrowsingDataRemover::DATA_TYPE_COOKIES;
-  content::BrowsingDataRemover::DataType DATA_TYPE_INDEXED_DB =
-      content::BrowsingDataRemover::DATA_TYPE_INDEXED_DB;
-  content::BrowsingDataRemover::DataType DATA_TYPE_ON_STORAGE_PARTITION =
-      content::BrowsingDataRemover::DATA_TYPE_ON_STORAGE_PARTITION;
-  content::BrowsingDataRemover::DataType DATA_TYPE_SITE_DATA =
-      constants::DATA_TYPE_SITE_DATA;
-
-  web_app::IsolatedWebAppUrlInfo InstallIsolatedWebApp() {
-    const std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> bundle =
-        web_app::IsolatedWebAppBuilder(web_app::ManifestBuilder())
-            .BuildBundle();
-    bundle->FakeInstallPageState(GetProfile());
-    bundle->TrustSigningKey();
-    return bundle->InstallChecked(GetProfile());
-  }
-
-  content::StoragePartitionConfig CreateControlledFrameStoragePartition(
-      const web_app::IsolatedWebAppUrlInfo& iwa_url_info,
-      const std::string& partition_name) {
-    auto* provider = web_app::FakeWebAppProvider::Get(GetProfile());
-    CHECK(provider);
-    base::test::TestFuture<std::optional<content::StoragePartitionConfig>>
-        future;
-    provider->scheduler().ScheduleCallbackWithResult(
-        "GetControlledFramePartition",
-        web_app::AppLockDescription(iwa_url_info.app_id()),
-        base::BindOnce(&web_app::GetControlledFramePartitionWithLock,
-                       GetProfile(), iwa_url_info, partition_name,
-                       /*in_memory=*/false),
-        future.GetCallback(), /*arg_for_shutdown=*/
-        std::optional<content::StoragePartitionConfig>(std::nullopt));
-    return future.Get().value();
-  }
-
-  std::vector<RemovalInfo> ClearDataAndWait(
-      const base::Time& delete_begin,
-      const base::Time& delete_end,
-      uint64_t remove_mask,
-      std::unique_ptr<BrowsingDataFilterBuilder> filter_builder) {
-    std::vector<RemovalInfo> removal_tasks;
-    base::RunLoop run_loop;
-    auto* browsing_data_remover = GetProfile()->GetBrowsingDataRemover();
-    browsing_data_remover->SetWouldCompleteCallbackForTesting(
-        base::BindLambdaForTesting([&](base::OnceClosure callback) {
-          removal_tasks.push_back(
-              {browsing_data_remover->GetLastUsedRemovalMaskForTesting(),
-               browsing_data_remover
-                   ->GetLastUsedStoragePartitionConfigForTesting()});
-          if (browsing_data_remover->GetPendingTaskCountForTesting() == 1) {
-            run_loop.Quit();
-          }
-          std::move(callback).Run();
-        }));
-
-    BlockUntilOriginDataRemoved(delete_begin, delete_end, remove_mask,
-                                std::move(filter_builder));
-    run_loop.Run();
-
-    browsing_data_remover->SetWouldCompleteCallbackForTesting(
-        base::DoNothing());
-    return removal_tasks;
-  }
-
- private:
-  data_decoder::test::InProcessDataDecoder in_process_data_decoder_;
-};
-bool operator==(
-    const IsolatedWebAppChromeBrowsingDataRemoverDelegateTest::RemovalInfo& a,
-    const IsolatedWebAppChromeBrowsingDataRemoverDelegateTest::RemovalInfo& b) {
-  return a.remove_mask == b.remove_mask &&
-         a.storage_partition_config == b.storage_partition_config;
-}
-
-TEST_F(IsolatedWebAppChromeBrowsingDataRemoverDelegateTest, ClearData) {
-  web_app::IsolatedWebAppUrlInfo iwa_url_info1 = InstallIsolatedWebApp();
-  content::StoragePartitionConfig controlled_frame_partition1 =
-      CreateControlledFrameStoragePartition(iwa_url_info1, "controlled_frame");
-
-  web_app::IsolatedWebAppUrlInfo iwa_url_info2 = InstallIsolatedWebApp();
-
-  EXPECT_NE(iwa_url_info1.app_id(), iwa_url_info2.app_id());
-
-  std::vector<RemovalInfo> removal_tasks =
-      ClearDataAndWait(base::Time(), base::Time::Max(), DATA_TYPE_SITE_DATA,
-                       BrowsingDataFilterBuilder::Create(
-                           BrowsingDataFilterBuilder::Mode::kPreserve));
-
-  EXPECT_THAT(
-      removal_tasks,
-      UnorderedElementsAre(
-          RemovalInfo{DATA_TYPE_SITE_DATA},
-          RemovalInfo{DATA_TYPE_ON_STORAGE_PARTITION & DATA_TYPE_SITE_DATA,
-                      iwa_url_info1.storage_partition_config(GetProfile())},
-          RemovalInfo{DATA_TYPE_ON_STORAGE_PARTITION & DATA_TYPE_SITE_DATA,
-                      controlled_frame_partition1},
-          RemovalInfo{DATA_TYPE_ON_STORAGE_PARTITION & DATA_TYPE_SITE_DATA,
-                      iwa_url_info2.storage_partition_config(GetProfile())}));
-}
-
-TEST_F(IsolatedWebAppChromeBrowsingDataRemoverDelegateTest,
-       ForwardClearDataParameterToControlledFrame) {
-  web_app::IsolatedWebAppUrlInfo iwa_url_info = InstallIsolatedWebApp();
-  content::StoragePartitionConfig controlled_frame_partition =
-      CreateControlledFrameStoragePartition(iwa_url_info, "controlled_frame");
-
-  std::vector<RemovalInfo> removal_tasks =
-      ClearDataAndWait(base::Time(), base::Time::Max(), DATA_TYPE_INDEXED_DB,
-                       BrowsingDataFilterBuilder::Create(
-                           BrowsingDataFilterBuilder::Mode::kPreserve));
-
-  EXPECT_THAT(
-      removal_tasks,
-      UnorderedElementsAre(
-          RemovalInfo{DATA_TYPE_INDEXED_DB},
-          RemovalInfo{DATA_TYPE_INDEXED_DB,
-                      iwa_url_info.storage_partition_config(GetProfile())},
-          RemovalInfo{DATA_TYPE_INDEXED_DB, controlled_frame_partition}));
-}
-
-TEST_F(IsolatedWebAppChromeBrowsingDataRemoverDelegateTest,
-       FilterOriginRespected) {
-  web_app::IsolatedWebAppUrlInfo iwa_url_info1 = InstallIsolatedWebApp();
-  web_app::IsolatedWebAppUrlInfo iwa_url_info2 = InstallIsolatedWebApp();
-
-  EXPECT_NE(iwa_url_info1.app_id(), iwa_url_info2.app_id());
-
-  auto filter_builder = BrowsingDataFilterBuilder::Create(
-      BrowsingDataFilterBuilder::Mode::kDelete);
-  filter_builder->AddOrigin(iwa_url_info1.origin());
-  std::vector<RemovalInfo> removal_tasks = ClearDataAndWait(
-      base::Time(), base::Time::Max(), DATA_TYPE_SITE_DATA & ~DATA_TYPE_COOKIES,
-      std::move(filter_builder));
-
-  EXPECT_THAT(
-      removal_tasks,
-      UnorderedElementsAre(
-          RemovalInfo{DATA_TYPE_SITE_DATA & ~DATA_TYPE_COOKIES},
-          RemovalInfo{DATA_TYPE_SITE_DATA & DATA_TYPE_ON_STORAGE_PARTITION,
-                      iwa_url_info1.storage_partition_config(GetProfile())}));
-}
-
-TEST_F(IsolatedWebAppChromeBrowsingDataRemoverDelegateTest, AppCookiesDeleted) {
-  web_app::IsolatedWebAppUrlInfo iwa_url_info = InstallIsolatedWebApp();
-
-  auto filter_builder = BrowsingDataFilterBuilder::Create(
-      BrowsingDataFilterBuilder::Mode::kDelete);
-  filter_builder->AddOrigin(iwa_url_info.origin());
-  std::vector<RemovalInfo> removal_tasks = ClearDataAndWait(
-      base::Time(), base::Time::Max(),
-      constants::DATA_TYPE_ISOLATED_WEB_APP_COOKIES, std::move(filter_builder));
-
-  EXPECT_THAT(
-      removal_tasks,
-      UnorderedElementsAre(
-          RemovalInfo{constants::DATA_TYPE_ISOLATED_WEB_APP_COOKIES},
-          RemovalInfo{DATA_TYPE_COOKIES,
-                      iwa_url_info.storage_partition_config(GetProfile())}));
-}
-
-TEST_F(IsolatedWebAppChromeBrowsingDataRemoverDelegateTest,
-       TimeRangeSpecified) {
-  web_app::IsolatedWebAppUrlInfo iwa_url_info = InstallIsolatedWebApp();
-  content::StoragePartitionConfig controlled_frame_partition =
-      CreateControlledFrameStoragePartition(iwa_url_info, "controlled_frame");
-
-  std::vector<RemovalInfo> removal_tasks =
-      ClearDataAndWait(AnHourAgo(), base::Time::Max(), DATA_TYPE_INDEXED_DB,
-                       BrowsingDataFilterBuilder::Create(
-                           BrowsingDataFilterBuilder::Mode::kPreserve));
-
-  EXPECT_THAT(
-      removal_tasks,
-      UnorderedElementsAre(
-          RemovalInfo{DATA_TYPE_INDEXED_DB},
-          RemovalInfo{DATA_TYPE_INDEXED_DB,
-                      iwa_url_info.storage_partition_config(GetProfile())},
-          RemovalInfo{DATA_TYPE_INDEXED_DB, controlled_frame_partition}));
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveHistoryForever) {
   RemoveHistoryTester tester;
@@ -1961,35 +1199,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveHistoryProhibited) {
   // Nothing should have been deleted.
   EXPECT_TRUE(tester.HistoryContainsURL(kOrigin1));
   EXPECT_TRUE(tester.HistoryContainsURL(kOrigin2));
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       RemoveMultipleTypesHistoryProhibited) {
-  PrefService* prefs = GetProfile()->GetPrefs();
-  prefs->SetBoolean(prefs::kAllowDeletingBrowserHistory, false);
-
-  // Add some history.
-  const GURL kOrigin1("http://host1.com:1");
-  RemoveHistoryTester history_tester;
-  ASSERT_TRUE(history_tester.Init(GetProfile()));
-  history_tester.AddHistory(kOrigin1, base::Time::Now());
-  ASSERT_TRUE(history_tester.HistoryContainsURL(kOrigin1));
-
-  // Expect that passwords will be deleted, as they do not depend
-  // on |prefs::kAllowDeletingBrowserHistory|.
-  ExpectRemoveLoginsCreatedBetween(profile_password_store());
-
-  uint64_t removal_mask =
-      constants::DATA_TYPE_HISTORY | constants::DATA_TYPE_PASSWORDS;
-
-  BlockUntilBrowsingDataRemoved(AnHourAgo(), base::Time::Max(), removal_mask,
-                                false);
-  EXPECT_EQ(removal_mask, GetRemovalMask());
-  EXPECT_EQ(content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-            GetOriginTypeMask());
-
-  // Verify that history was not deleted.
-  EXPECT_TRUE(history_tester.HistoryContainsURL(kOrigin1));
 }
 #endif
 
@@ -2190,21 +1399,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, DeleteBookmarks) {
   EXPECT_EQ(0u, bookmark_model->bookmark_bar_node()->children().size());
 }
 
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, ClearReadingList) {
-  TestingProfile* profile = GetProfile();
-  auto* reading_list_model =
-      ReadingListModelFactory::GetForBrowserContext(profile);
-  WaitForReadingListModelLoaded(reading_list_model);
-  reading_list_model->AddOrReplaceEntry(GURL("http://url.com/"), "entry_title",
-                                        reading_list::ADDED_VIA_CURRENT_APP,
-                                        /*estimated_read_time=*/std::nullopt,
-                                        /*creation_time=*/std::nullopt);
-  EXPECT_EQ(1u, reading_list_model->size());
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_READING_LIST, false);
-  EXPECT_EQ(0u, reading_list_model->size());
-}
-
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, DeleteBookmarkHistory) {
   GURL bookmarked_page("http://a");
 
@@ -2274,209 +1468,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest,
             GetOriginTypeMask());
   EXPECT_FALSE(tester.HistoryContainsURL(kOrigin1));
   EXPECT_TRUE(tester.HistoryContainsURL(kOrigin2));
-}
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, DeleteTabs) {
-  ::testing::NiceMock<MockTabModel> tab_model(GetProfile());
-  TabModelList::AddTabModel(&tab_model);
-
-  ASSERT_EQ(1u, TabModelList::models().size());
-
-  base::Time two_hours_ago = base::Time::Now() - base::Hours(2);
-
-  EXPECT_CALL(tab_model,
-              CloseTabsNavigatedInTimeWindow(two_hours_ago, base::Time::Max()))
-      .Times(1);
-
-  BlockUntilBrowsingDataRemoved(two_hours_ago, base::Time::Max(),
-                                chrome_browsing_data_remover::DATA_TYPE_TABS,
-                                false);
-
-  EXPECT_EQ(chrome_browsing_data_remover::DATA_TYPE_TABS, GetRemovalMask());
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DeleteTabs_WithArchivedTabModelPresent) {
-  ::testing::NiceMock<MockTabModel> tab_model(GetProfile());
-  TabModelList::AddTabModel(&tab_model);
-  ::testing::NiceMock<MockTabModel> archived_tab_model(GetProfile());
-  TabModelList::SetArchivedTabModel(&archived_tab_model);
-
-  ASSERT_EQ(1u, TabModelList::models().size());
-
-  base::Time two_hours_ago = base::Time::Now() - base::Hours(2);
-
-  EXPECT_CALL(tab_model,
-              CloseTabsNavigatedInTimeWindow(two_hours_ago, base::Time::Max()))
-      .Times(1);
-  EXPECT_CALL(archived_tab_model,
-              CloseTabsNavigatedInTimeWindow(two_hours_ago, base::Time::Max()))
-      .Times(1);
-
-  BlockUntilBrowsingDataRemoved(two_hours_ago, base::Time::Max(),
-                                chrome_browsing_data_remover::DATA_TYPE_TABS,
-                                false);
-
-  EXPECT_EQ(chrome_browsing_data_remover::DATA_TYPE_TABS, GetRemovalMask());
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
-class ChromeBrowsingDataRemoverDelegateEnabledUkmDatabaseTest
-    : public ChromeBrowsingDataRemoverDelegateTest {
- public:
-  ChromeBrowsingDataRemoverDelegateEnabledUkmDatabaseTest() {
-    // Enable features that will trigger platform to store URLs in database.
-    feature_list_.InitWithFeatures(
-        {segmentation_platform::features::kSegmentationPlatformFeature,
-         segmentation_platform::features::
-             kSegmentationPlatformLowEngagementFeature,
-         segmentation_platform::features::kSegmentationPlatformUkmEngine},
-        {});
-  }
-
-  void SetUp() override {
-    tester_ = std::make_unique<RemoveUkmDataTester>();
-    ChromeBrowsingDataRemoverDelegateTest::SetUp();
-  }
-
-  void TearDown() override {
-    tester_->TearDown(GetProfile());
-    ChromeBrowsingDataRemoverDelegateTest::TearDown();
-    tester_.reset();
-  }
-
- protected:
-  std::unique_ptr<RemoveUkmDataTester> tester_;
-};
-
-TEST_F(ChromeBrowsingDataRemoverDelegateEnabledUkmDatabaseTest, RemoveUkmUrls) {
-  ASSERT_TRUE(tester_->Init(GetProfile()));
-
-  const base::Time timestamp1 = base::Time::Now();
-  const base::Time timestamp2 = timestamp1 + base::Hours(2);
-
-  const GURL kOrigin1("http://host1.com:1");
-  tester_->AddURL(kOrigin1, timestamp1);
-  const GURL kOrigin2("http://host2.com:1");
-  tester_->AddURL(kOrigin2, timestamp2);
-  ASSERT_TRUE(tester_->UkmDatabaseContainsURL(kOrigin2));
-
-  // Removing history URLs will remove URLs from the platform.
-  BlockUntilBrowsingDataRemoved(base::Time(), timestamp1 + base::Hours(1),
-                                constants::DATA_TYPE_HISTORY, false);
-
-  EXPECT_FALSE(tester_->UkmDatabaseContainsURL(kOrigin1));
-  EXPECT_TRUE(tester_->UkmDatabaseContainsURL(kOrigin2));
-
-  // Removing history URLs will remove URLs from the platform.
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_HISTORY, false);
-
-  EXPECT_FALSE(tester_->UkmDatabaseContainsURL(kOrigin1));
-  EXPECT_FALSE(tester_->UkmDatabaseContainsURL(kOrigin2));
-}
-
-// Verify that clearing autofill form data works.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, AutofillRemovalLastHour) {
-  RemoveAutofillTester tester(GetProfile());
-  // Initialize sync service so that PersonalDatabaseHelper::server_database_
-  // gets initialized:
-  SyncServiceFactory::GetForProfile(GetProfile());
-
-  ASSERT_FALSE(tester.HasProfileAndCard());
-  tester.AddProfileAndCard();
-  ASSERT_TRUE(tester.HasProfileAndCard());
-
-  BlockUntilBrowsingDataRemoved(AnHourAgo(), base::Time::Max(),
-                                constants::DATA_TYPE_FORM_DATA, false);
-
-  EXPECT_EQ(constants::DATA_TYPE_FORM_DATA, GetRemovalMask());
-  EXPECT_EQ(content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-            GetOriginTypeMask());
-  ASSERT_FALSE(tester.HasProfileAndCard());
-}
-
-// Verify the clearing of autofill profiles added / modified more than 30 days
-// ago.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, AutofillRemovalOlderThan30Days) {
-  RemoveAutofillTester tester(GetProfile());
-  // Initialize sync service so that PersonalDatabaseHelper::server_database_
-  // gets initialized:
-  SyncServiceFactory::GetForProfile(GetProfile());
-
-  const base::Time k32DaysOld = base::Time::Now();
-  task_environment()->AdvanceClock(base::Days(1));
-  const base::Time k31DaysOld = base::Time::Now();
-  task_environment()->AdvanceClock(base::Days(1));
-  const base::Time k30DaysOld = base::Time::Now();
-  task_environment()->AdvanceClock(base::Days(30));
-
-  // Add profiles and cards with modification date as 31 days old from now.
-  autofill::TestAutofillClock test_clock;
-  test_clock.SetNow(k31DaysOld);
-
-  ASSERT_FALSE(tester.HasProfileAndCard());
-  tester.AddProfileAndCard();
-  ASSERT_TRUE(tester.HasProfileAndCard());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), k32DaysOld,
-                                constants::DATA_TYPE_FORM_DATA, false);
-  ASSERT_TRUE(tester.HasProfileAndCard());
-
-  BlockUntilBrowsingDataRemoved(k30DaysOld, base::Time::Max(),
-                                constants::DATA_TYPE_FORM_DATA, false);
-  ASSERT_TRUE(tester.HasProfileAndCard());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), k30DaysOld,
-                                constants::DATA_TYPE_FORM_DATA, false);
-  EXPECT_EQ(constants::DATA_TYPE_FORM_DATA, GetRemovalMask());
-  EXPECT_EQ(content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-            GetOriginTypeMask());
-  ASSERT_FALSE(tester.HasProfileAndCard());
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, AutofillRemovalEverything) {
-  RemoveAutofillTester tester(GetProfile());
-  // Initialize sync service so that PersonalDatabaseHelper::server_database_
-  // gets initialized:
-  SyncServiceFactory::GetForProfile(GetProfile());
-
-  ASSERT_FALSE(tester.HasProfileAndCard());
-  tester.AddProfileAndCard();
-  ASSERT_TRUE(tester.HasProfileAndCard());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_FORM_DATA, false);
-
-  EXPECT_EQ(constants::DATA_TYPE_FORM_DATA, GetRemovalMask());
-  EXPECT_EQ(content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-            GetOriginTypeMask());
-  ASSERT_FALSE(tester.HasProfileAndCard());
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       StrikeDatabaseEmptyOnAutofillRemoveEverything) {
-  RemoveAutofillTester tester(GetProfile());
-  // Initialize sync service so that PersonalDatabaseHelper::server_database_
-  // gets initialized:
-  SyncServiceFactory::GetForProfile(GetProfile());
-
-  ASSERT_FALSE(tester.HasProfileAndCard());
-  tester.AddProfileAndCard();
-  ASSERT_TRUE(tester.HasProfileAndCard());
-
-  StrikeDatabaseTester strike_database_tester(GetProfile());
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_FORM_DATA, false);
-
-  // StrikeDatabase should be empty when DATA_TYPE_FORM_DATA browsing data
-  // gets deleted.
-  ASSERT_TRUE(strike_database_tester.IsEmpty());
-  EXPECT_EQ(constants::DATA_TYPE_FORM_DATA, GetRemovalMask());
-  EXPECT_EQ(content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-            GetOriginTypeMask());
-  ASSERT_FALSE(tester.HasProfileAndCard());
 }
 
 TEST_F(ChromeBrowsingDataRemoverDelegateTest,
@@ -2558,142 +1549,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, ZeroSuggestPrefsBasedCacheClear) {
             GetOriginTypeMask());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       ContentProtectionPlatformKeysRemoval) {
-  auto user_manager = std::make_unique<ash::FakeChromeUserManager>();
-  auto* user =
-      user_manager->AddUser(AccountId::FromUserEmail("test@example.com"));
-  user_manager->UserLoggedIn(
-      user->GetAccountId(),
-      user_manager::TestHelper::GetFakeUsernameHash(user->GetAccountId()));
-  user_manager::ScopedUserManager user_manager_enabler(std::move(user_manager));
-
-  ash::AttestationClient::InitializeFake();
-  BlockUntilBrowsingDataRemoved(
-      base::Time(), base::Time::Max(),
-      content::BrowsingDataRemover::DATA_TYPE_MEDIA_LICENSES, false);
-
-  const std::vector<::attestation::DeleteKeysRequest>& history =
-      ash::AttestationClient::Get()->GetTestInterface()->delete_keys_history();
-  EXPECT_EQ(history.size(), 1u);
-
-  ash::AttestationClient::Shutdown();
-}
-#endif
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, DomainReliability_Null) {
-  ClearDomainReliabilityTester tester(GetProfile());
-
-  EXPECT_EQ(0u, tester.clear_count());
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, DomainReliability_Beacons) {
-  ClearDomainReliabilityTester tester(GetProfile());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_HISTORY, false);
-  EXPECT_EQ(1u, tester.clear_count());
-  EXPECT_EQ(
-      network::mojom::NetworkContext::DomainReliabilityClearMode::CLEAR_BEACONS,
-      tester.last_clear_mode());
-  EXPECT_TRUE(tester.last_filter().is_null());
-}
-
-// TODO(crbug.com/40458377): Disabled, since history is not yet marked as
-// a filterable datatype.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DISABLED_DomainReliability_Beacons_WithFilter) {
-  ClearDomainReliabilityTester tester(GetProfile());
-
-  std::unique_ptr<BrowsingDataFilterBuilder> builder(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  builder->AddRegisterableDomain(kTestRegisterableDomain1);
-
-  BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
-                              constants::DATA_TYPE_HISTORY, builder->Copy());
-  EXPECT_EQ(1u, tester.clear_count());
-  EXPECT_EQ(
-      network::mojom::NetworkContext::DomainReliabilityClearMode::CLEAR_BEACONS,
-      tester.last_clear_mode());
-  EXPECT_TRUE(
-      ProbablySameFilters(builder->BuildUrlFilter(), tester.last_filter()));
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, DomainReliability_Contexts) {
-  ClearDomainReliabilityTester tester(GetProfile());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                false);
-  EXPECT_EQ(1u, tester.clear_count());
-  EXPECT_EQ(network::mojom::NetworkContext::DomainReliabilityClearMode::
-                CLEAR_CONTEXTS,
-            tester.last_clear_mode());
-  EXPECT_TRUE(tester.last_filter().is_null());
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DomainReliability_Contexts_WithFilter) {
-  ClearDomainReliabilityTester tester(GetProfile());
-
-  std::unique_ptr<BrowsingDataFilterBuilder> builder(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  builder->AddRegisterableDomain(kTestRegisterableDomain1);
-
-  BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
-                              content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                              builder->Copy());
-  EXPECT_EQ(1u, tester.clear_count());
-  EXPECT_EQ(network::mojom::NetworkContext::DomainReliabilityClearMode::
-                CLEAR_CONTEXTS,
-            tester.last_clear_mode());
-  EXPECT_TRUE(
-      ProbablySameFilters(builder->BuildUrlFilter(), tester.last_filter()));
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, DomainReliability_ContextsWin) {
-  ClearDomainReliabilityTester tester(GetProfile());
-
-  BlockUntilBrowsingDataRemoved(
-      base::Time(), base::Time::Max(),
-      constants::DATA_TYPE_HISTORY |
-          content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-      false);
-  EXPECT_EQ(1u, tester.clear_count());
-  EXPECT_EQ(network::mojom::NetworkContext::DomainReliabilityClearMode::
-                CLEAR_CONTEXTS,
-            tester.last_clear_mode());
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DomainReliability_ProtectedOrigins) {
-  ClearDomainReliabilityTester tester(GetProfile());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                true);
-  EXPECT_EQ(1u, tester.clear_count());
-  EXPECT_EQ(network::mojom::NetworkContext::DomainReliabilityClearMode::
-                CLEAR_CONTEXTS,
-            tester.last_clear_mode());
-}
-
-// TODO(juliatuttle): This isn't actually testing the no-monitor case, since
-// BrowsingDataRemoverTest now creates one unconditionally, since it's needed
-// for some unrelated test cases. This should be fixed so it tests the no-
-// monitor case again.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DISABLED_DomainReliability_NoMonitor) {
-  BlockUntilBrowsingDataRemoved(
-      base::Time(), base::Time::Max(),
-      constants::DATA_TYPE_HISTORY |
-          content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-      false);
-}
-
 // Tests that the deletion of downloads completes successfully and that
 // ChromeDownloadManagerDelegate is correctly created and shut down.
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveDownloads) {
@@ -2704,155 +1559,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveDownloads) {
   BlockUntilBrowsingDataRemoved(
       base::Time(), base::Time::Max(),
       content::BrowsingDataRemover::DATA_TYPE_DOWNLOADS, false);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       RemovePasswordStatistics) {
-  base::RepeatingCallback<bool(const GURL&)> empty_filter;
-
-  testing::NiceMock<password_manager::MockSmartBubbleStatsStore>
-      mock_smart_bubble_stats_store;
-  ON_CALL(*profile_password_store(), GetSmartBubbleStatsStore)
-      .WillByDefault(Return(&mock_smart_bubble_stats_store));
-  EXPECT_CALL(
-      mock_smart_bubble_stats_store,
-      RemoveStatisticsByOriginAndTime(ProbablySameFilter(empty_filter),
-                                      base::Time(), base::Time::Max(), _))
-      .WillOnce(testing::WithArg<3>([](base::OnceClosure completion) {
-        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, std::move(completion));
-      }));
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_HISTORY, false);
-}
-
-// TODO(crbug.com/40458377): Disabled, since history is not yet marked as
-// a filterable datatype.
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       DISABLED_RemovePasswordStatisticsByOrigin) {
-  std::unique_ptr<BrowsingDataFilterBuilder> builder(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  builder->AddRegisterableDomain(kTestRegisterableDomain1);
-  base::RepeatingCallback<bool(const GURL&)> filter = builder->BuildUrlFilter();
-
-  testing::NiceMock<password_manager::MockSmartBubbleStatsStore>
-      mock_smart_bubble_stats_store;
-  ON_CALL(*profile_password_store(), GetSmartBubbleStatsStore)
-      .WillByDefault(Return(&mock_smart_bubble_stats_store));
-  EXPECT_CALL(
-      mock_smart_bubble_stats_store,
-      RemoveStatisticsByOriginAndTime(ProbablySameFilter(filter), base::Time(),
-                                      base::Time::Max(), _))
-      .WillOnce(testing::WithArg<3>([](base::OnceClosure completion) {
-        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, std::move(completion));
-      }));
-
-  BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
-                              constants::DATA_TYPE_HISTORY, std::move(builder));
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       RemovePasswordsByTimeOnly) {
-  ExpectRemoveLoginsCreatedBetween(profile_password_store());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_PASSWORDS, false);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       RemovePasswordsFailed_CallbacksFailedDataTypes) {
-  ExpectRemoveLoginsCreatedBetween(profile_password_store(),
-                                   /* success= */ false);
-
-  uint64_t failed_data_types = BlockUntilBrowsingDataRemoved(
-      base::Time(), base::Time::Max(), constants::DATA_TYPE_PASSWORDS, false);
-  EXPECT_EQ(failed_data_types, constants::DATA_TYPE_PASSWORDS);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       CheckFailWhenRemovePasswordsByOrigin) {
-  std::unique_ptr<BrowsingDataFilterBuilder> builder(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  builder->AddRegisterableDomain(kTestRegisterableDomain1);
-
-  EXPECT_CHECK_DEATH_WITH(
-      BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
-                                  constants::DATA_TYPE_PASSWORDS,
-                                  std::move(builder)),
-      "");
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       RemovingProfileStorePasswordsTrackedInAPref) {
-  ExpectRemoveLoginsCreatedBetween(profile_password_store());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_PASSWORDS, false);
-
-  // Verify that password removal reason was tracked.
-  EXPECT_EQ(
-      GetProfile()->GetPrefs()->GetInteger(
-          password_manager::prefs::kPasswordRemovalReasonForProfile),
-      1 << static_cast<int>(
-          password_manager::metrics_util::
-              PasswordManagerCredentialRemovalReason::kClearBrowsingData));
-  EXPECT_EQ(GetProfile()->GetPrefs()->GetInteger(
-                password_manager::prefs::kPasswordRemovalReasonForAccount),
-            0);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest, DisableAutoSignIn) {
-  base::RepeatingCallback<bool(const GURL&)> empty_filter =
-      BrowsingDataFilterBuilder::BuildNoopFilter();
-
-  EXPECT_CALL(*profile_password_store(),
-              DisableAutoSignInForOrigins(ProbablySameFilter(empty_filter), _))
-      .WillOnce(testing::WithArg<1>([](base::OnceClosure completion) {
-        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, std::move(completion));
-      }));
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                false);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       DisableAutoSignInAfterRemovingPasswords) {
-  base::RepeatingCallback<bool(const GURL&)> empty_filter =
-      BrowsingDataFilterBuilder::BuildNoopFilter();
-
-  ExpectRemoveLoginsCreatedBetween(profile_password_store());
-  EXPECT_CALL(*profile_password_store(),
-              DisableAutoSignInForOrigins(ProbablySameFilter(empty_filter), _))
-      .WillOnce(testing::WithArg<1>([](base::OnceClosure completion) {
-        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-            FROM_HERE, std::move(completion));
-      }));
-  BlockUntilBrowsingDataRemoved(
-      base::Time(), base::Time::Max(),
-      content::BrowsingDataRemover::DATA_TYPE_COOKIES |
-          constants::DATA_TYPE_PASSWORDS,
-      false);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithPasswordsTest,
-       DisableAutoSignInCrossSiteClearSiteData) {
-  std::unique_ptr<BrowsingDataFilterBuilder> filter(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  filter->AddRegisterableDomain("cookie.com");
-  filter->SetCookiePartitionKeyCollection(net::CookiePartitionKeyCollection(
-      net::CookiePartitionKey::FromURLForTesting(
-          GURL("https://notcookie.com"))));
-  filter->SetPartitionedCookiesOnly(true);
-  EXPECT_CALL(*profile_password_store(), DisableAutoSignInForOrigins).Times(0);
-  BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
-                              content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                              std::move(filter));
 }
 
 TEST_F(ChromeBrowsingDataRemoverDelegateTest,
@@ -3102,7 +1808,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveAllClientHints) {
   ASSERT_EQ(0u, host_settings.size());
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveZoomLevel) {
   content::HostZoomMap* zoom_map =
       content::HostZoomMap::GetDefaultForBrowserContext(GetProfile());
@@ -3150,9 +1855,7 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveZoomLevel) {
 
   zoom_map->SetClockForTesting(base::DefaultClock::GetInstance());
 }
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveTabDiscardExceptionsList) {
   base::DictValue exclusion_map;
   exclusion_map.Set("a.com", base::TimeToValue(base::Time::Now()));
@@ -3186,29 +1889,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveTabDiscardExceptionsList) {
                     ->GetDict(performance_manager::user_tuning::prefs::
                                   kTabDiscardingExceptionsWithTime)
                     .size());
-}
-#endif
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemoveTranslateBlocklist) {
-  auto translate_prefs =
-      ChromeTranslateClient::CreateTranslatePrefs(GetProfile()->GetPrefs());
-  translate_prefs->AddSiteToNeverPromptList("google.com");
-  task_environment()->AdvanceClock(base::Days(1));
-  base::Time t = base::Time::Now();
-  translate_prefs->AddSiteToNeverPromptList("maps.google.com");
-
-  EXPECT_TRUE(translate_prefs->IsSiteOnNeverPromptList("google.com"));
-  EXPECT_TRUE(translate_prefs->IsSiteOnNeverPromptList("maps.google.com"));
-
-  BlockUntilBrowsingDataRemoved(t, base::Time::Max(),
-                                constants::DATA_TYPE_CONTENT_SETTINGS, false);
-  EXPECT_TRUE(translate_prefs->IsSiteOnNeverPromptList("google.com"));
-  EXPECT_FALSE(translate_prefs->IsSiteOnNeverPromptList("maps.google.com"));
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_CONTENT_SETTINGS, false);
-  EXPECT_FALSE(translate_prefs->IsSiteOnNeverPromptList("google.com"));
-  EXPECT_FALSE(translate_prefs->IsSiteOnNeverPromptList("maps.google.com"));
 }
 
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, RemovePersistentPermission) {
@@ -3788,17 +2468,9 @@ TEST_F(ChromeBrowsingDataRemoverDelegateWithNELServiceTest,
 // value for each of them and removing data.
 TEST_F(ChromeBrowsingDataRemoverDelegateTest, AllTypesAreGettingDeleted) {
   TestingProfile* profile = GetProfile();
-  ASSERT_TRUE(SubresourceFilterProfileContextFactory::GetForProfile(profile));
 
   auto* map = HostContentSettingsMapFactory::GetForProfile(profile);
   auto* registry = content_settings::WebsiteSettingsRegistry::GetInstance();
-
-  auto* history_service =
-      HistoryServiceFactory::GetForProfileWithoutCreating(profile);
-  // Create a safe_browsing::VerdictCacheManager that will handle deletion of
-  // ContentSettingsType::PASSWORD_PROTECTION entries.
-  safe_browsing::VerdictCacheManager sb_cache_manager(
-      history_service, map, profile->GetPrefs(), /*sync_observer=*/nullptr);
 
   GURL url("https://example.com");
 
@@ -3810,6 +2482,11 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, AllTypesAreGettingDeleted) {
       // TODO(crbug.com/41312665): Make sure that these get fixed:
       // Not deleted but should be deleted with history?
       ContentSettingsType::IMPORTANT_SITE_INFO,
+
+      // No remaining code writes or clears this type.
+      ContentSettingsType::ADS_DATA,
+      ContentSettingsType::PASSWORD_PROTECTION,
+      ContentSettingsType::SAFE_BROWSING_URL_CHECK_DATA,
   };
 
   // Set a value for every WebsiteSetting.
@@ -3859,77 +2536,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, AllTypesAreGettingDeleted) {
   }
 }
 
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, WipeOriginVerifierData) {
-  int before = customtabs::ChromeOriginVerifier::
-      GetClearBrowsingDataCallCountForTesting();
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_HISTORY, false);
-  EXPECT_EQ(before + 1, customtabs::ChromeOriginVerifier::
-                            GetClearBrowsingDataCallCountForTesting());
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, WipeCrashData) {
-  base::ScopedPathOverride override_crash_dumps(chrome::DIR_CRASH_DUMPS);
-  base::FilePath crash_dir_path;
-  base::PathService::Get(chrome::DIR_CRASH_DUMPS, &crash_dir_path);
-  base::FilePath upload_log_path =
-      crash_dir_path.AppendASCII(CrashUploadList::kReporterLogFilename);
-
-  constexpr char kCrashEntry1[] = "12345,abc\n";
-  constexpr char kCrashEntry2[] = "67890,def\n";
-  std::string initial_contents = kCrashEntry1;
-  initial_contents.append(kCrashEntry2);
-  ASSERT_TRUE(base::WriteFile(upload_log_path, initial_contents));
-
-  BlockUntilBrowsingDataRemoved(base::Time::FromTimeT(67890u),
-                                base::Time::Max(), constants::DATA_TYPE_HISTORY,
-                                false);
-
-  std::string contents;
-  base::ReadFileToString(upload_log_path, &contents);
-  EXPECT_EQ(kCrashEntry1, contents);
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_HISTORY, false);
-
-  EXPECT_FALSE(base::PathExists(upload_log_path));
-}
-#endif
-
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, WipeCustomDictionaryData) {
-  base::FilePath dict_path =
-      GetProfile()->GetPath().Append(chrome::kCustomDictionaryFileName);
-  base::FilePath backup_path = dict_path.AddExtensionASCII("backup");
-
-  auto* spellcheck = SpellcheckServiceFactory::GetForContext(GetProfile());
-  ASSERT_NE(nullptr, spellcheck);
-  auto* dict = spellcheck->GetCustomDictionary();
-  ASSERT_NE(nullptr, dict);
-
-  auto change1 = std::make_unique<SpellcheckCustomDictionary::Change>();
-  change1->AddWord("wug");
-  dict->UpdateDictionaryFile(std::move(change1), dict_path);
-
-  auto change2 = std::make_unique<SpellcheckCustomDictionary::Change>();
-  change2->AddWord("spowing");
-  dict->UpdateDictionaryFile(std::move(change2), dict_path);
-
-  EXPECT_TRUE(base::PathExists(dict_path));
-  EXPECT_TRUE(base::PathExists(backup_path));
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_LOCAL_CUSTOM_DICTIONARY,
-                                false);
-
-  std::string contents;
-  base::ReadFileToString(dict_path, &contents);
-  EXPECT_EQ(std::string::npos, contents.find("wug"));
-  EXPECT_EQ(std::string::npos, contents.find("spowing"));
-  EXPECT_FALSE(base::PathExists(backup_path));
-}
 
 TEST_F(ChromeBrowsingDataRemoverDelegateTest,
        WipeNotificationPermissionPromptOutcomesData) {
@@ -4022,244 +2628,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest, WipeSuspiciousNotificationIds) {
   ASSERT_EQ(0u, host_settings.size());
 }
 
-// Tests with non-null AccountPasswordStoreFactory::GetForProfile().
-class ChromeBrowsingDataRemoverDelegateWithAccountPasswordsTest
-    : public ChromeBrowsingDataRemoverDelegateWithPasswordsTest {
- public:
-  ChromeBrowsingDataRemoverDelegateWithAccountPasswordsTest() {
-#if BUILDFLAG(IS_ANDROID)
-    // Override the GMS version to be big enough for split stores UPM support,
-    // so these tests still pass in bots with an outdated version.
-    base::android::device_info::set_gms_version_code_for_test(
-        base::NumberToString(password_manager::GetSplitStoresUpmMinVersion()));
-#endif
-  }
-
-  void EnableAccountStorage() {
-    sync_service()->SetSignedIn(
-#if BUILDFLAG(IS_ANDROID)
-        signin::ConsentLevel::kSync
-#else
-        signin::ConsentLevel::kSignin
-#endif
-    );
-    ASSERT_TRUE(password_manager::features_util::IsAccountStorageActive(
-        sync_service()));
-  }
-};
-
-// Regression test for crbug.com/325323180. Wiping cookies updates password
-// entries (it sets the auto-signin bit). This test verifies that when wiping
-// both passwords and cookies, the updates happen *after* deletions are done, to
-// avoid resurrecting passwords.
-TEST_F(ChromeBrowsingDataRemoverDelegateWithAccountPasswordsTest,
-       DisableAutoSignInAfterRemovingPasswords) {
-  // Set up the necessary futures for account and profile PasswordStores, so the
-  // the test can wait for them later.
-  EnableAccountStorage();
-  TestFuture<base::OnceClosure> profile_auto_signin_cb, account_auto_signin_cb;
-  TestFuture<base::OnceCallback<void(bool)>> account_remove_cb;
-  TestFuture<base::OnceCallback<void(bool)>> profile_remove_cb;
-  ON_CALL(*profile_password_store(), DisableAutoSignInForOrigins)
-      .WillByDefault(MoveArgToFuture<1>(&profile_auto_signin_cb));
-  ON_CALL(*account_password_store(), DisableAutoSignInForOrigins)
-      .WillByDefault(MoveArgToFuture<1>(&account_auto_signin_cb));
-  ON_CALL(*profile_password_store(), RemoveLoginsCreatedBetween)
-      .WillByDefault(MoveArgToFuture<3>(&profile_remove_cb));
-  ON_CALL(*account_password_store(), RemoveLoginsCreatedBetween)
-      .WillByDefault(WithArgs<3>([&](auto remove_cb) {
-        account_remove_cb.SetValue(std::move(remove_cb));
-      }));
-
-  // Kick off.
-  content::BrowsingDataRemoverCompletionObserver completion_observer(remover());
-  remover()->RemoveAndReply(
-      base::Time(), base::Time::Max(),
-      content::BrowsingDataRemover::DATA_TYPE_COOKIES |
-          chrome_browsing_data_remover::DATA_TYPE_PASSWORDS |
-          chrome_browsing_data_remover::DATA_TYPE_ACCOUNT_PASSWORDS,
-      content::BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB,
-      &completion_observer);
-
-  // Password removal should be triggered, but not auto-signin disabling nor the
-  // completion signal.
-  ASSERT_TRUE(profile_remove_cb.Wait());
-  ASSERT_TRUE(account_remove_cb.Wait());
-  ASSERT_FALSE(profile_auto_signin_cb.IsReady());
-  ASSERT_FALSE(account_auto_signin_cb.IsReady());
-  ASSERT_FALSE(completion_observer.browsing_data_remover_done());
-
-  // Report password removal as finished, by invoking the callbacks.
-  profile_remove_cb.Take().Run(true);
-  account_remove_cb.Take().Run(true);
-
-  // Auto-signin disabling should be triggered, but not the completion signal.
-  ASSERT_TRUE(profile_auto_signin_cb.Wait());
-  ASSERT_TRUE(account_auto_signin_cb.Wait());
-  ASSERT_FALSE(completion_observer.browsing_data_remover_done());
-
-  // Report auto-signin disabling as finished, by invoking the callbacks.
-  profile_auto_signin_cb.Take().Run();
-  account_auto_signin_cb.Take().Run();
-
-  // The completion signal should be triggered.
-  completion_observer.BlockUntilCompletion();
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithAccountPasswordsTest,
-       RemovePasswordsByTimeOnly_WithAccountStore) {
-  ExpectRemoveLoginsCreatedBetween(profile_password_store());
-  // Only DATA_TYPE_PASSWORDS is cleared. Accounts passwords are not affected.
-  EXPECT_CALL(*account_password_store(), RemoveLoginsCreatedBetween).Times(0);
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_PASSWORDS, false);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithAccountPasswordsTest,
-       RemoveAccountPasswordsByTimeSyncFailed_CallbacksFailedDataTypes) {
-  ExpectRemoveLoginsCreatedBetween(account_password_store());
-  // Only DATA_TYPE_ACCOUNT_PASSWORDS is cleared. Profile passwords are not
-  // affected.
-  EXPECT_CALL(*profile_password_store(), RemoveLoginsCreatedBetween).Times(0);
-
-  uint64_t failed_data_types = BlockUntilBrowsingDataRemoved(
-      base::Time(), base::Time::Max(), constants::DATA_TYPE_ACCOUNT_PASSWORDS,
-      false);
-  EXPECT_EQ(failed_data_types, 0u);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithAccountPasswordsTest,
-       RemovingAccountStorePasswordsTrackedInAPref) {
-  ExpectRemoveLoginsCreatedBetween(account_password_store());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                constants::DATA_TYPE_ACCOUNT_PASSWORDS, false);
-
-  // Verify that password removal reason was tracked.
-  EXPECT_EQ(
-      GetProfile()->GetPrefs()->GetInteger(
-          password_manager::prefs::kPasswordRemovalReasonForAccount),
-      1 << static_cast<int>(
-          password_manager::metrics_util::
-              PasswordManagerCredentialRemovalReason::kClearBrowsingData));
-  EXPECT_EQ(GetProfile()->GetPrefs()->GetInteger(
-                password_manager::prefs::kPasswordRemovalReasonForProfile),
-            0);
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegateWithAccountPasswordsTest,
-       CheckFailWhenRemovePasswordsByOrigin) {
-  std::unique_ptr<BrowsingDataFilterBuilder> builder(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  builder->AddRegisterableDomain(kTestRegisterableDomain1);
-
-  EXPECT_CHECK_DEATH_WITH(
-      BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
-                                  constants::DATA_TYPE_ACCOUNT_PASSWORDS,
-                                  std::move(builder)),
-      "");
-}
-
-class
-    ChromeBrowsingDataRemoverDelegateTest_RemoveSecurePaymentConfirmationCredentials
-    : public ChromeBrowsingDataRemoverDelegateTest {
- public:
-  using MockWrapper = testing::NiceMock<payments::MockWebDataServiceWrapper>;
-  using MockService =
-      testing::NiceMock<payments::MockWebPaymentsWebDataService>;
-
-  TestingProfile::TestingFactories GetTestingFactories() override {
-    TestingProfile::TestingFactories factories =
-        ChromeBrowsingDataRemoverDelegateTest::GetTestingFactories();
-    factories.emplace_back(
-        webdata_services::WebDataServiceWrapperFactory::GetInstance(),
-        base::BindLambdaForTesting([&](content::BrowserContext* context)
-                                       -> std::unique_ptr<KeyedService> {
-          auto wrapper = std::make_unique<MockWrapper>();
-          ON_CALL(*wrapper, GetWebPaymentsWebData)
-              .WillByDefault(Return(service_));
-          return std::move(wrapper);
-        }));
-    return factories;
-  }
-
-  void ExpectCallClearSecurePaymentConfirmationCredentials(int times) {
-    EXPECT_CALL(*service_.get(), ClearSecurePaymentConfirmationCredentials)
-        .Times(times)
-        .WillRepeatedly(testing::WithArg<2>([](base::OnceClosure completion) {
-          base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
-              FROM_HERE, std::move(completion));
-        }));
-  }
-
-  void ExpectNoCallsToClearSecurePaymentConfirmationCredentials() {
-    EXPECT_CALL(*service_.get(), ClearSecurePaymentConfirmationCredentials)
-        .Times(0);
-  }
-
- private:
-  scoped_refptr<MockService> service_ = base::MakeRefCounted<MockService>();
-};
-
-// Verify that clearing secure payment confirmation credentials data works when
-// deleting passwords.
-TEST_F(
-    ChromeBrowsingDataRemoverDelegateTest_RemoveSecurePaymentConfirmationCredentials,
-    RemoveSecurePaymentConfirmationCredentials_DeletePasswords) {
-  ExpectCallClearSecurePaymentConfirmationCredentials(1);
-
-  BlockUntilBrowsingDataRemoved(AnHourAgo(), base::Time::Max(),
-                                constants::DATA_TYPE_PASSWORDS, false);
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-// Verify that clearing secure payment confirmation credentials data works when
-// deleting forms data.
-TEST_F(
-    ChromeBrowsingDataRemoverDelegateTest_RemoveSecurePaymentConfirmationCredentials,
-    RemoveSecurePaymentConfirmationCredentials_DeleteFormData) {
-  ExpectCallClearSecurePaymentConfirmationCredentials(1);
-
-  BlockUntilBrowsingDataRemoved(AnHourAgo(), base::Time::Max(),
-                                constants::DATA_TYPE_FORM_DATA, false);
-}
-
-#else   // !BUILDFLAG(IS_ANDROID)
-// Verify that secure payment confirmation credentials data are not deleted when
-// deleting forms data on Android.
-TEST_F(
-    ChromeBrowsingDataRemoverDelegateTest_RemoveSecurePaymentConfirmationCredentials,
-    SecurePaymentConfirmationCredentialsNotRemoved_DeleteFormData_Android) {
-  ExpectNoCallsToClearSecurePaymentConfirmationCredentials();
-
-  BlockUntilBrowsingDataRemoved(AnHourAgo(), base::Time::Max(),
-                                constants::DATA_TYPE_FORM_DATA, false);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// Verify that clearing cookies will also clear page load tokens.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       PageLoadTokenClearedOnCookieDeleted) {
-  GURL url("https://www.example.com/path");
-  safe_browsing::VerdictCacheManager* sb_cache_manager =
-      safe_browsing::VerdictCacheManagerFactory::GetForProfile(GetProfile());
-  sb_cache_manager->CreatePageLoadToken(url);
-  safe_browsing::ChromeUserPopulation::PageLoadToken token =
-      sb_cache_manager->GetPageLoadToken(url);
-  ASSERT_TRUE(token.has_token_value());
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                false);
-
-  token = sb_cache_manager->GetPageLoadToken(url);
-  // Token is not found because cookies are deleted.
-  ASSERT_FALSE(token.has_token_value());
-}
-
-#if !BUILDFLAG(IS_ANDROID)
 TEST_F(ChromeBrowsingDataRemoverDelegateTest,
        RevokeActiveFileSystemPermission) {
   ChromeFileSystemAccessPermissionContext* context =
@@ -4296,112 +2664,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest,
   EXPECT_EQ(origin2_file_read_grant->GetStatus(),
             content::FileSystemAccessPermissionGrant::PermissionStatus::ASK);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-
-#if !BUILDFLAG(IS_ANDROID)
-// Ensures New Tab page local storage is clear when Microsoft auth service
-// exists.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest, ClearNewTabPageLocalStorage) {
-  // Setup features that allows auth service to be created.
-  base::test::ScopedFeatureList features;
-  GetProfile()->GetTestingPrefService()->SetManagedPref(
-      prefs::kNtpSharepointModuleVisible, base::Value(true));
-  features.InitWithFeatures(
-      /*enabled_features=*/{ntp_features::kNtpMicrosoftAuthenticationModule,
-                            ntp_features::kNtpSharepointModule},
-      /*disabled_features=*/{});
-
-  // Set auth service access token.
-  new_tab_page::mojom::AccessTokenPtr access_token =
-      new_tab_page::mojom::AccessToken::New();
-  access_token->token = "1234";
-  access_token->expiration = base::Time::Now() + base::Minutes(20);
-  auto* auth_service = MicrosoftAuthServiceFactory::GetForProfile(GetProfile());
-  ASSERT_TRUE(auth_service);
-  auth_service->SetAccessToken(std::move(access_token));
-
-  // Create local storage with fake data.
-  auto* local_storage_control =
-      GetProfile()->GetDefaultStoragePartition()->GetLocalStorageControl();
-  mojo::Remote<blink::mojom::StorageArea> area;
-  blink::StorageKey key = blink::StorageKey::CreateFromStringForTesting(
-      chrome::kChromeUINewTabPageURL);
-  local_storage_control->BindStorageArea(key,
-                                         area.BindNewPipeAndPassReceiver());
-  base::test::TestFuture<bool> put_future;
-  area->Put({'k', 'e', 'y'}, {'v', 'a', 'l', 'u', 'e'}, std::nullopt,
-            /*source=*/nullptr, put_future.GetCallback());
-  ASSERT_TRUE(put_future.Get());
-
-  // Verify fake data has been persisted into local storage.
-  base::test::TestFuture<std::vector<storage::mojom::StorageUsageInfoPtr>>
-      usage_future;
-  local_storage_control->GetUsage(usage_future.GetCallback());
-  EXPECT_EQ(usage_future.Get().size(), 1u);
-
-  // Clear local storage.
-  BlockUntilBrowsingDataRemoved(base::Time::Now(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                false);
-
-  // Verify local storage and auth data has been cleared.
-  usage_future.Clear();
-  local_storage_control->GetUsage(usage_future.GetCallback());
-  EXPECT_EQ(usage_future.Get().size(), 0u);
-  EXPECT_TRUE(auth_service->GetAccessToken().empty());
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-// Verify that clearing cookies will also trigger removing invalid browser bound
-// keys.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       ClearInvalidBrowserBoundKeyForSecurePaymentConfirmation) {
-  auto* mock_browser_bound_key_deleter =
-      static_cast<payments::MockBrowserBoundKeyDeleterService*>(
-          payments::BrowserBoundKeyDeleterServiceFactory::GetInstance()
-              ->SetTestingFactoryAndUse(
-                  GetProfile(),
-                  base::BindOnce([](content::BrowserContext*)
-                                     -> std::unique_ptr<KeyedService> {
-                    return std::make_unique<
-                        payments::MockBrowserBoundKeyDeleterService>();
-                  })));
-
-  EXPECT_CALL(*mock_browser_bound_key_deleter, RemoveInvalidBBKs());
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                false);
-}
-
-// Verify that clearing cookies will not trigger removing browser bound keys
-// when most origins and domains do not match.
-TEST_F(ChromeBrowsingDataRemoverDelegateTest,
-       DoesNotClearBrowserBoundKey_WhenMatchesMostOriginsAndDomainsIsFalse) {
-  auto* mock_browser_bound_key_deleter =
-      static_cast<payments::MockBrowserBoundKeyDeleterService*>(
-          payments::BrowserBoundKeyDeleterServiceFactory::GetInstance()
-              ->SetTestingFactoryAndUse(
-                  GetProfile(),
-                  base::BindOnce([](content::BrowserContext*)
-                                     -> std::unique_ptr<KeyedService> {
-                    return std::make_unique<
-                        payments::MockBrowserBoundKeyDeleterService>();
-                  })));
-
-  // Create a filter builder that results in MatchesMostOriginsAndDomains()
-  // returning false.
-  std::unique_ptr<BrowsingDataFilterBuilder> filter_builder =
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kPreserve);
-  filter_builder->SetPartitionedCookiesOnly(true);
-  ASSERT_FALSE(filter_builder->MatchesMostOriginsAndDomains());
-
-  EXPECT_CALL(*mock_browser_bound_key_deleter, RemoveInvalidBBKs()).Times(0);
-  BlockUntilOriginDataRemoved(base::Time::Min(), base::Time::Max(),
-                              content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                              std::move(filter_builder));
-}
 
 class ChromeBrowsingDataRemoverDelegateOriginTrialsTest
     : public ChromeBrowsingDataRemoverDelegateTest {
@@ -4430,7 +2692,6 @@ TEST_F(ChromeBrowsingDataRemoverDelegateOriginTrialsTest,
   url::Origin origin = url::Origin::Create(GURL("https://example.com"));
 
   TestingProfile* profile = GetProfile();
-  ASSERT_TRUE(SubresourceFilterProfileContextFactory::GetForProfile(profile));
 
   std::vector<std::string> tokens{kPersistentOriginTrialToken};
   content::OriginTrialsControllerDelegate* delegate =
@@ -4814,233 +3075,4 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest,
       settings_map->GetContentSetting(kRequestedSubdomain, kTopLevel,
                                       ContentSettingsType::STORAGE_ACCESS),
       CONTENT_SETTING_ASK);
-}
-
-class ChromeBrowsingDataRemoverDelegatePrivateVerificationTokensTest
-    : public ChromeBrowsingDataRemoverDelegateTest {
- public:
-  ChromeBrowsingDataRemoverDelegatePrivateVerificationTokensTest() {
-    scoped_feature_list_.InitAndEnableFeature(
-        net::features::kEnablePrivateVerificationTokens);
-  }
-
-  void SetUp() override { ChromeBrowsingDataRemoverDelegateTest::SetUp(); }
-
-  void TearDown() override {
-    pvt_service_ = nullptr;
-    ChromeBrowsingDataRemoverDelegateTest::TearDown();
-  }
-
- protected:
-  void PrepopulateDatabase(
-      const std::vector<
-          private_verification_tokens::PrivateVerificationTokensToken>&
-          tokens) {
-    base::FilePath db_path = GetProfile()->GetPath().Append(
-        FILE_PATH_LITERAL("PrivateVerificationTokens"));
-    base::ScopedAllowBlockingForTesting allow_blocking;
-    std::unique_ptr<
-        private_verification_tokens::PrivateVerificationTokensDatabase>
-        database = private_verification_tokens::
-            PrivateVerificationTokensDatabase::Create(db_path);
-    ASSERT_TRUE(database);
-    database->StoreTokens(tokens);
-  }
-
-  void InitializeService() {
-    pvt_service_ =
-        PrivateVerificationTokensServiceFactory::GetForProfile(GetProfile());
-    ASSERT_TRUE(pvt_service_);
-  }
-
-  void WaitForInitialization() {
-    ASSERT_TRUE(pvt_service_);
-    if (pvt_service_->is_initialized()) {
-      return;
-    }
-    base::test::TestFuture<void> init_future;
-    class Waiter : public PrivateVerificationTokensService::Observer {
-     public:
-      explicit Waiter(base::OnceClosure callback)
-          : callback_(std::move(callback)) {}
-      void OnInitializationComplete() override { std::move(callback_).Run(); }
-
-     private:
-      base::OnceClosure callback_;
-    };
-    Waiter waiter(init_future.GetCallback());
-    base::ScopedObservation<PrivateVerificationTokensService,
-                            PrivateVerificationTokensService::Observer>
-        observation(&waiter);
-    observation.Observe(pvt_service_);
-    EXPECT_TRUE(init_future.Wait());
-  }
-
-  std::vector<url::Origin> GetTokenIssuers() {
-    base::test::TestFuture<std::vector<url::Origin>> future;
-    pvt_service_->GetTokenIssuers(future.GetCallback());
-    return future.Get();
-  }
-
- private:
-  raw_ptr<PrivateVerificationTokensService> pvt_service_ = nullptr;
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-TEST_F(ChromeBrowsingDataRemoverDelegatePrivateVerificationTokensTest,
-       RemoveAllTokens) {
-  const auto expiration = base::Time::Now() + base::Hours(2);
-  PrepopulateDatabase({
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example1.com")), {1, 2, 3}, 1,
-          expiration, 1),
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example2.com")), {4, 5, 6}, 2,
-          expiration, 1),
-  });
-  InitializeService();
-  WaitForInitialization();
-
-  EXPECT_THAT(GetTokenIssuers(),
-              testing::UnorderedElementsAre(
-                  url::Origin::Create(GURL("https://example1.com")),
-                  url::Origin::Create(GURL("https://example2.com"))));
-
-  BlockUntilBrowsingDataRemoved(
-      base::Time(), base::Time::Max(),
-      chrome_browsing_data_remover::DATA_TYPE_PRIVATE_VERIFICATION_TOKENS,
-      false);
-  EXPECT_TRUE(GetTokenIssuers().empty());
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegatePrivateVerificationTokensTest,
-       RemoveOneToken) {
-  const auto expiration = base::Time::Now() + base::Hours(2);
-  PrepopulateDatabase({
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example1.com")), {1, 2, 3}, 1,
-          expiration, 1),
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example2.com")), {4, 5, 6}, 2,
-          expiration, 1),
-  });
-  InitializeService();
-  WaitForInitialization();
-
-  EXPECT_THAT(GetTokenIssuers(),
-              testing::UnorderedElementsAre(
-                  url::Origin::Create(GURL("https://example1.com")),
-                  url::Origin::Create(GURL("https://example2.com"))));
-
-  std::unique_ptr<BrowsingDataFilterBuilder> filter(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  filter->AddRegisterableDomain("example1.com");
-
-  BlockUntilOriginDataRemoved(
-      base::Time(), base::Time::Max(),
-      chrome_browsing_data_remover::DATA_TYPE_PRIVATE_VERIFICATION_TOKENS,
-      std::move(filter));
-  EXPECT_THAT(
-      GetTokenIssuers(),
-      testing::ElementsAre(url::Origin::Create(GURL("https://example2.com"))));
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegatePrivateVerificationTokensTest,
-       RemoveSiteToken) {
-  const auto expiration = base::Time::Now() + base::Hours(2);
-  PrepopulateDatabase({
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example1.com")), {1, 2, 3}, 1,
-          expiration, 1),
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://www.example1.com")), {4, 5, 6}, 2,
-          expiration, 1),
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example2.com")), {7, 8, 9}, 3,
-          expiration, 1),
-  });
-  InitializeService();
-  WaitForInitialization();
-
-  EXPECT_THAT(GetTokenIssuers(),
-              testing::UnorderedElementsAre(
-                  url::Origin::Create(GURL("https://example1.com")),
-                  url::Origin::Create(GURL("https://www.example1.com")),
-                  url::Origin::Create(GURL("https://example2.com"))));
-
-  std::unique_ptr<BrowsingDataFilterBuilder> filter(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kDelete));
-  filter->AddRegisterableDomain("example1.com");
-
-  BlockUntilOriginDataRemoved(
-      base::Time(), base::Time::Max(),
-      chrome_browsing_data_remover::DATA_TYPE_PRIVATE_VERIFICATION_TOKENS,
-      std::move(filter));
-  EXPECT_THAT(
-      GetTokenIssuers(),
-      testing::ElementsAre(url::Origin::Create(GURL("https://example2.com"))));
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegatePrivateVerificationTokensTest,
-       PreserveOneToken) {
-  const auto expiration = base::Time::Now() + base::Hours(2);
-  PrepopulateDatabase({
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example1.com")), {1, 2, 3}, 1,
-          expiration, 1),
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example2.com")), {4, 5, 6}, 2,
-          expiration, 1),
-  });
-  InitializeService();
-  WaitForInitialization();
-
-  EXPECT_THAT(GetTokenIssuers(),
-              testing::UnorderedElementsAre(
-                  url::Origin::Create(GURL("https://example1.com")),
-                  url::Origin::Create(GURL("https://example2.com"))));
-
-  std::unique_ptr<BrowsingDataFilterBuilder> filter(
-      BrowsingDataFilterBuilder::Create(
-          BrowsingDataFilterBuilder::Mode::kPreserve));
-  filter->AddRegisterableDomain("example1.com");
-
-  BlockUntilOriginDataRemoved(
-      base::Time(), base::Time::Max(),
-      chrome_browsing_data_remover::DATA_TYPE_PRIVATE_VERIFICATION_TOKENS,
-      std::move(filter));
-  EXPECT_THAT(
-      GetTokenIssuers(),
-      testing::ElementsAre(url::Origin::Create(GURL("https://example1.com"))));
-}
-
-TEST_F(ChromeBrowsingDataRemoverDelegatePrivateVerificationTokensTest,
-       RemoveCookiesDoesNotRemoveTokens) {
-  const auto expiration = base::Time::Now() + base::Hours(2);
-  PrepopulateDatabase({
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example1.com")), {1, 2, 3}, 1,
-          expiration, 1),
-      private_verification_tokens::PrivateVerificationTokensToken(
-          url::Origin::Create(GURL("https://example2.com")), {4, 5, 6}, 2,
-          expiration, 1),
-  });
-  InitializeService();
-  WaitForInitialization();
-
-  EXPECT_THAT(GetTokenIssuers(),
-              testing::UnorderedElementsAre(
-                  url::Origin::Create(GURL("https://example1.com")),
-                  url::Origin::Create(GURL("https://example2.com"))));
-
-  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
-                                content::BrowsingDataRemover::DATA_TYPE_COOKIES,
-                                false);
-
-  EXPECT_THAT(GetTokenIssuers(),
-              testing::UnorderedElementsAre(
-                  url::Origin::Create(GURL("https://example1.com")),
-                  url::Origin::Create(GURL("https://example2.com"))));
 }

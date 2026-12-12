@@ -12,10 +12,6 @@
 #include "components/version_info/version_info.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif
-
 namespace update_client {
 
 namespace {
@@ -27,16 +23,8 @@ constexpr char kUnknown[] = "unknown";
 constexpr std::string_view kOs =
 #if BUILDFLAG(IS_APPLE)
     "mac";
-#elif BUILDFLAG(IS_WIN)
-    "win";
-#elif BUILDFLAG(IS_ANDROID)
-    "android";
-#elif BUILDFLAG(IS_CHROMEOS)
-    "cros";
 #elif BUILDFLAG(IS_LINUX)
     "linux";
-#elif BUILDFLAG(IS_FUCHSIA)
-    "fuchsia";
 #elif BUILDFLAG(IS_OPENBSD)
     "openbsd";
 #else
@@ -51,7 +39,7 @@ constexpr std::string_view kArch =
 #elif defined(ARCH_CPU_ARMEL)
     "arm";
 #elif defined(ARCH_CPU_ARM64)
-    "arm64";
+        "arm64";
 #elif defined(ARCH_CPU_MIPS64EL)
     "mips64el";
 #elif defined(ARCH_CPU_MIPSEL)

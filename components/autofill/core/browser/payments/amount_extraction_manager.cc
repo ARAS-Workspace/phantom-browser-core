@@ -24,13 +24,11 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
-#include "base/types/expected.h"
 #include "build/buildflag.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
-#include "components/autofill/core/browser/metrics/payments/ai_amount_extraction_metrics.h"
 #include "components/autofill/core/browser/metrics/payments/amount_extraction_metrics.h"
 #include "components/autofill/core/browser/payments/amount_extraction_heuristic_regexes.h"
 #include "components/autofill/core/browser/payments/bnpl_util.h"
@@ -39,11 +37,6 @@
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/dense_set.h"
-#include "components/optimization_guide/core/model_execution/feature_keys.h"
-#include "components/optimization_guide/core/model_execution/remote_model_executor.h"
-#include "components/optimization_guide/core/optimization_guide_util.h"
-#include "components/optimization_guide/proto/features/amount_extraction.pb.h"
-#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "third_party/re2/src/re2/re2.h"
 
 namespace autofill::payments {
@@ -87,47 +80,6 @@ AmountExtractionManager::MaybeParseAmountToMonetaryMicroUnits(
   return micro_amount;
 }
 
-AiAmountExtractionResult::ResultType
-AmountExtractionManager::ValidateAmountExtractionResponse(
-    const optimization_guide::proto::AmountExtractionResponse& response) {
-  // If the inference response explicitly indicates that the amount extraction
-  // was unsuccessful, return `kAmountMissing` immediately. This prevents
-  // checking other fields like `currency`, which might be populated with empty
-  // or fallback values and cause incorrect error dialogs (e.g. unsupported
-  // currency errors).
-  if (response.has_is_successful() && !response.is_successful()) {
-    return base::unexpected(AiAmountExtractionResult::Error::kAmountMissing);
-  }
-
-  std::optional<AiAmountExtractionResult::Error> error;
-
-  // Lower priority check: currency. If checkout amount is missing or invalid,
-  // this error will be overwritten later.
-  if (!response.has_currency()) {
-    error = AiAmountExtractionResult::Error::kMissingCurrency;
-  } else if (response.currency() != "USD") {
-    amount_extraction_status_.seen_unsupported_currency_for_page_load = true;
-    error = AiAmountExtractionResult::Error::kUnsupportedCurrency;
-  }
-
-  // Higher priority check: checkout amount. If it is missing or invalid, the
-  // error code will be overwritten.
-  if (!response.has_final_checkout_amount()) {
-    error = AiAmountExtractionResult::Error::kAmountMissing;
-  } else if (response.final_checkout_amount() < 0) {
-    error = AiAmountExtractionResult::Error::kNegativeAmount;
-  }
-
-  if (error.has_value()) {
-    return base::unexpected(*error);
-  }
-
-  int64_t amount_in_micros =
-      static_cast<int64_t>(response.final_checkout_amount() * kMicrosPerDollar);
-
-  return std::make_pair(amount_in_micros, response.currency());
-}
-
 DenseSet<AmountExtractionManager::EligibleFeature>
 AmountExtractionManager::GetEligibleFeatures(
     bool is_autofill_payments_enabled,
@@ -145,15 +97,6 @@ AmountExtractionManager::GetEligibleFeatures(
     if (std::ranges::none_of(suggestions, [](const Suggestion& suggestion) {
           return (suggestion.type == SuggestionType::kBnplEntry ||
                   suggestion.type == SuggestionType::kLoadingThrobber);
-        })) {
-      return {};
-    }
-  } else if (base::FeatureList::IsEnabled(
-                 features::kAutofillEnableAiBasedAmountExtraction)) {
-    // In AI-based amount extraction case, if there is a BNPL suggestion
-    // present, then the amount extraction flow should be initiated.
-    if (std::ranges::none_of(suggestions, [](const Suggestion& suggestion) {
-          return suggestion.type == SuggestionType::kBnplEntry;
         })) {
       return {};
     }
@@ -199,67 +142,6 @@ AmountExtractionManager::GetEligibleFeatures(
   }
 
   return {};
-}
-
-void AmountExtractionManager::FetchAiPageContent(
-    AiAmountExtractionCallback result_callback) {
-  CHECK(base::FeatureList::IsEnabled(
-      features::kAutofillEnableAiBasedAmountExtraction));
-  ai_amount_extraction_start_time_ = base::TimeTicks::Now();
-
-  autofill_manager_->client().GetAiPageContent(base::BindOnce(
-      &AmountExtractionManager::OnAiPageContentReceived,
-      weak_ptr_factory_.GetWeakPtr(), std::move(result_callback)));
-}
-
-void AmountExtractionManager::OnAiPageContentReceived(
-    AiAmountExtractionCallback result_callback,
-    std::optional<optimization_guide::proto::AnnotatedPageContent> result) {
-  if (!has_logged_apc_fetch_result_) {
-    autofill_metrics::LogAiAmountExtractionApcFetchResult(
-        /*success=*/result.has_value(),
-        GetMainFrameDriver()->GetPageUkmSourceId());
-    has_logged_apc_fetch_result_ = true;
-  }
-
-  if (!result) {
-    std::move(result_callback)
-        .Run(base::unexpected(
-            AiAmountExtractionResult::Error::kFailureToGenerateApc));
-    // Stop the timer because amount extraction is finished with a failure.
-    Reset();
-    return;
-  }
-
-  optimization_guide::proto::AmountExtractionRequest request;
-  *request.mutable_annotated_page_content() = std::move(*result);
-
-  autofill_manager_->client().GetRemoteModelExecutor()->ExecuteModel(
-      optimization_guide::ModelBasedCapabilityKey::kAmountExtraction,
-      std::move(request),
-      {.execution_timeout = kAiBasedAmountExtractionWaitTime},
-      base::BindOnce(&AmountExtractionManager::OnCheckoutAmountReceivedFromAi,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     std::move(result_callback)));
-}
-
-void AmountExtractionManager::TriggerCheckoutAmountExtractionWithAi(
-    AiAmountExtractionCallback callback) {
-  // When new AI amount extraction is triggered, invalidate existing callbacks
-  // to other features.
-  weak_ptr_factory_.InvalidateWeakPtrs();
-
-  auto [result_callback, on_timeout_reached_with_ai_callback] =
-      base::SplitOnceCallback(std::move(callback));
-
-  // In case of timeout, cancel the request and show the error dialog.
-  timeout_timer_.Start(
-      FROM_HERE, kAiBasedAmountExtractionWaitTime,
-      base::BindOnce(&AmountExtractionManager::OnTimeoutReachedWithAi,
-                     weak_ptr_factory_.GetWeakPtr(),
-                     std::move(on_timeout_reached_with_ai_callback)));
-
-  FetchAiPageContent(std::move(result_callback));
 }
 
 void AmountExtractionManager::TriggerCheckoutAmountExtraction(
@@ -318,8 +200,7 @@ void AmountExtractionManager::OnCheckoutAmountReceived(
   std::move(result_callback)
       .Run(parsed_extracted_amount,
            /*timeout_reached=*/false);
-  if constexpr (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-                BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)) {
+  if constexpr (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)) {
     if (base::FeatureList::IsEnabled(
             features::kAutofillEnableAmountExtractionTesting)) {
       VLOG(3) << "The result of amount extraction on domain "
@@ -330,39 +211,6 @@ void AmountExtractionManager::OnCheckoutAmountReceived(
     }
   }
 
-  Reset();
-}
-
-void AmountExtractionManager::OnCheckoutAmountReceivedFromAi(
-    AiAmountExtractionCallback result_callback,
-    optimization_guide::OptimizationGuideModelExecutionResult result,
-    std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry) {
-  // If no timeout, it means the server response came back in time, stop the
-  // timer.
-  timeout_timer_.Stop();
-
-  CHECK(ai_amount_extraction_start_time_.has_value());
-  base::TimeDelta latency =
-      base::TimeTicks::Now() - ai_amount_extraction_start_time_.value();
-  ai_amount_extraction_start_time_.reset();
-
-  const std::optional<optimization_guide::proto::AmountExtractionResponse>
-      response = result.response.has_value()
-                     ? optimization_guide::ParsedAnyMetadata<
-                           optimization_guide::proto::AmountExtractionResponse>(
-                           *result.response)
-                     : std::nullopt;
-
-  AiAmountExtractionResult::ResultType extraction_result;
-  if (!response.has_value()) {
-    extraction_result = base::unexpected(
-        AiAmountExtractionResult::Error::kMissingServerResponse);
-  } else {
-    extraction_result = ValidateAmountExtractionResponse(response.value());
-  }
-
-  LogAiAmountExtractionResultIfApplicable(extraction_result, latency);
-  std::move(result_callback).Run(std::move(extraction_result));
   Reset();
 }
 
@@ -388,33 +236,7 @@ void AmountExtractionManager::OnTimeoutReached(
     has_logged_amount_extraction_result_ = true;
   }
 
-  if constexpr (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-                BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)) {
-    if (base::FeatureList::IsEnabled(
-            features::kAutofillEnableAmountExtractionTesting)) {
-      VLOG(3) << "The amount extraction on domain "
-              << autofill_manager_->client()
-                     .GetLastCommittedPrimaryMainFrameOrigin()
-              << " reached a timeout.";
-    }
-  }
-
-  Reset();
-}
-
-void AmountExtractionManager::OnTimeoutReachedWithAi(
-    AiAmountExtractionCallback callback) {
-  amount_extraction_status_.has_timed_out_for_page_load = true;
-  // Once timeout is reached, cancel all the pending function calls.
-  weak_ptr_factory_.InvalidateWeakPtrs();
-
-  AiAmountExtractionResult::ResultType result =
-      base::unexpected(AiAmountExtractionResult::Error::kTimeout);
-  LogAiAmountExtractionResultIfApplicable(result, /*latency=*/std::nullopt);
-  std::move(callback).Run(std::move(result));
-
-  if constexpr (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-                BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)) {
+  if constexpr (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)) {
     if (base::FeatureList::IsEnabled(
             features::kAutofillEnableAmountExtractionTesting)) {
       VLOG(3) << "The amount extraction on domain "
@@ -433,8 +255,7 @@ AmountExtractionManager::CheckEligibilityForFeaturesRequiringAmountExtraction()
   DenseSet<EligibleFeature> eligible_features;
 
   // Check eligibility of BNPL feature.
-  if constexpr (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-                BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)) {
+  if constexpr (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)) {
     if (IsEligibleForBnpl(autofill_manager_->client())) {
       eligible_features.insert(EligibleFeature::kBnpl);
     }
@@ -453,18 +274,7 @@ AutofillDriver* AmountExtractionManager::GetMainFrameDriver() {
 
 void AmountExtractionManager::Reset() {
   weak_ptr_factory_.InvalidateWeakPtrs();
-  timeout_timer_.Stop();
   search_request_pending_ = false;
-}
-
-void AmountExtractionManager::LogAiAmountExtractionResultIfApplicable(
-    AiAmountExtractionResult::ResultType result,
-    std::optional<base::TimeDelta> latency) {
-  if (!has_logged_amount_extraction_result_) {
-    autofill_metrics::LogAiAmountExtractionResult(
-        result, latency, GetMainFrameDriver()->GetPageUkmSourceId());
-    has_logged_amount_extraction_result_ = true;
-  }
 }
 
 }  // namespace autofill::payments

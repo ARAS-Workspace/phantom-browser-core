@@ -21,12 +21,6 @@
 #include "components/sync/engine/sync_credentials.h"
 #include "components/sync/engine/sync_engine.h"
 #include "components/sync/engine/sync_status.h"
-#include "components/sync/invalidations/fcm_registration_token_observer.h"
-#include "components/sync/invalidations/invalidations_listener.h"
-
-namespace network_time {
-class NetworkTimeTracker;
-}  // namespace network_time
 
 namespace syncer {
 
@@ -34,7 +28,6 @@ class ActiveDevicesProvider;
 class DataTypeConnector;
 class ProtocolEvent;
 class SyncEngineBackend;
-class SyncInvalidationsService;
 struct SyncProtocolError;
 class SyncTransportDataPrefs;
 
@@ -42,14 +35,9 @@ class SyncTransportDataPrefs;
 // definition for documentation of public methods.
 // Lives on the UI thread, and handles task-posting to SyncEngineBackend on
 // the sync sequence as necessary.
-class SyncEngineImpl : public SyncEngine,
-                       public InvalidationsListener,
-                       public FCMRegistrationTokenObserver {
+class SyncEngineImpl : public SyncEngine {
  public:
-  // `sync_invalidations_service` must not be null.
   SyncEngineImpl(const std::string& name,
-                 SyncInvalidationsService* sync_invalidations_service,
-                 network_time::NetworkTimeTracker* network_time_tracker,
                  std::unique_ptr<ActiveDevicesProvider> active_devices_provider,
                  std::unique_ptr<SyncTransportDataPrefs> prefs,
                  const base::FilePath& sync_data_folder,
@@ -71,7 +59,6 @@ class SyncEngineImpl : public SyncEngine,
   base::Time GetLastSyncedTimeForDebugging() const override;
   void StartConfiguration() override;
   void StartSyncingWithServer() override;
-  void StartHandlingInvalidations() override;
   void SetEncryptionPassphrase(const std::string& passphrase) override;
   void SetDecryptionPassphrase(const std::string& passphrase) override;
   void SetDecryptionBootstrapToken(
@@ -98,14 +85,6 @@ class SyncEngineImpl : public SyncEngine,
   void ClearNigoriDataForMigration() override;
   void GetNigoriNodeForDebugging(AllNodesCallback callback) override;
   void RecordNigoriMemoryUsageAndCountsHistograms() override;
-
-  // InvalidationsListener implementation.
-  void OnInvalidationReceived(const std::string& payload) override;
-
-  // FCMRegistrationTokenObserver implementation.
-  void OnFCMRegistrationTokenChanged() override;
-
-  void OnNetworkTimeTrackerDestroyed();
 
   static std::string GenerateCacheGUIDForTest();
 
@@ -164,14 +143,6 @@ class SyncEngineImpl : public SyncEngine,
   // Sets the last synced time to the current time.
   void UpdateLastSyncedTime();
 
-  // Updates the current state of standalone invalidations. Note that the
-  // invalidations can be handled even if the invalidation service is not fully
-  // initialized yet (e.g. while processing the incoming queue of messages
-  // received during browser startup).
-  void UpdateStandaloneInvalidationsState();
-
-  // Updates invalidator's state.
-  void OnInvalidatorStateChange(bool enabled);
 
   // The task runner where all the sync engine operations happen.
   scoped_refptr<base::SequencedTaskRunner> sync_task_runner_;
@@ -186,8 +157,6 @@ class SyncEngineImpl : public SyncEngine,
   // device), the prefs can get cleared before the SyncEngine is destroyed.
   std::string cached_cache_guid_;
   std::string cached_birthday_;
-
-  raw_ptr<SyncInvalidationsService> sync_invalidations_service_ = nullptr;
 
   // Our backend, which communicates directly to the syncapi. Use refptr instead
   // of WeakHandle because `backend_` is created on the UI thread but released
@@ -209,24 +178,6 @@ class SyncEngineImpl : public SyncEngine,
   SyncStatus cached_status_;
 
   std::unique_ptr<ActiveDevicesProvider> active_devices_provider_;
-
-  // Observer helper to track NetworkTimeTracker lifetime.
-  class NetworkTimeObserverImpl;
-  std::unique_ptr<NetworkTimeObserverImpl> network_time_observer_;
-
-  // A pointer to the NetworkTimeTracker, which we observe via
-  // `network_time_observer_` to safely null out if it is destroyed before
-  // this class.
-  raw_ptr<network_time::NetworkTimeTracker> network_time_tracker_ = nullptr;
-
-  // Time when current object has been created. Used for metrics only.
-  const base::TimeTicks engine_created_time_for_metrics_;
-
-  // Whether the histogram for enabled invalidations has been already recorded.
-  // This is used to record only the first "invalidatons enabled" event,
-  // otherwise the metrics would be skewed by invalidations disabling and
-  // re-enabling.
-  bool invalidations_enabled_reported_ = false;
 
   // Checks that we're on the same sequence this was constructed on (UI
   // sequence).

@@ -5,10 +5,6 @@
 import("//build/buildflag_header.gni")
 import("//build/config/ui.gni")
 
-if (is_android) {
-  import("//build/config/android/rules.gni")
-}
-
 source_set("common") {
   sources = [
     "anchor_element_provider.cc",
@@ -64,12 +60,6 @@ source_set("common") {
     "new_badge/new_badge_policy.h",
     "new_badge/new_badge_specification.cc",
     "new_badge/new_badge_specification.h",
-    "ntp_promo/ntp_promo_controller.cc",
-    "ntp_promo/ntp_promo_controller.h",
-    "ntp_promo/ntp_promo_registry.cc",
-    "ntp_promo/ntp_promo_registry.h",
-    "ntp_promo/ntp_promo_specification.cc",
-    "ntp_promo/ntp_promo_specification.h",
     "tutorial/tutorial.cc",
     "tutorial/tutorial.h",
     "tutorial/tutorial_description.cc",
@@ -88,7 +78,6 @@ source_set("common") {
 
   public_deps = [
     ":features",
-    ":ntp_promo_identifier",
     ":session",
     ":storage",
     "//ui/base/interaction",
@@ -118,10 +107,6 @@ source_set("features") {
   deps = [ "//base" ]
 }
 
-source_set("ntp_promo_identifier") {
-  sources = [ "ntp_promo/ntp_promo_identifier.h" ]
-}
-
 source_set("session") {
   sources = [
     "session/user_education_idle_observer.cc",
@@ -146,8 +131,6 @@ source_set("storage") {
     "user_education_storage_service.cc",
     "user_education_storage_service.h",
   ]
-
-  public_deps = [ ":ntp_promo_identifier" ]
 
   deps = [ "//base" ]
 }
@@ -186,8 +169,6 @@ source_set("unit_tests") {
     "feature_promo/impl/typed_data_collection_unittest.cc",
     "help_bubble/help_bubble_factory_registry_unittest.cc",
     "new_badge/new_badge_controller_unittest.cc",
-    "ntp_promo/ntp_promo_controller_unittest.cc",
-    "ntp_promo/ntp_promo_registry_unittest.cc",
     "session/user_education_session_manager_unittest.cc",
     "tutorial/tutorial_unittest.cc",
     "user_education_storage_service_unittest.cc",
@@ -217,15 +198,4 @@ source_set("unit_tests") {
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-}
-
-if (is_android) {
-  java_cpp_enum("user_education_closed_reason_javagen") {
-    sources = [ "user_education_data.h" ]
-  }
-
-  android_library("user_education_common_java") {
-    srcjar_deps = [ ":user_education_closed_reason_javagen" ]
-    deps = [ "//third_party/androidx:androidx_annotation_annotation_java" ]
-  }
 }

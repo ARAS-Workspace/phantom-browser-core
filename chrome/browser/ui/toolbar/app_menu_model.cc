@@ -24,16 +24,7 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
-#include "chrome/browser/browser_process.h"
 #include "chrome/browser/defaults.h"
-#include "chrome/browser/enterprise/util/managed_browser_utils.h"
-#include "chrome/browser/extensions/extension_ui_util.h"
-#include "chrome/browser/feedback/report_unsafe_site_dialog.h"
-#include "chrome/browser/feedback/show_feedback_page.h"
-#include "chrome/browser/glic/browser_ui/glic_vector_icon_manager.h"
-#include "chrome/browser/glic/public/glic_enabling.h"
-#include "chrome/browser/glic/resources/grit/glic_browser_resources.h"
-#include "chrome/browser/media/router/media_router_feature.h"
 #include "chrome/browser/prefs/incognito_mode_prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -44,7 +35,6 @@
 #include "chrome/browser/profiles/profiles_state.h"
 #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
 #include "chrome/browser/search/search.h"
-#include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/sharing_hub/sharing_hub_features.h"
 #include "chrome/browser/signin/account_preview_data_service_factory.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -61,20 +51,10 @@
 #include "chrome/browser/ui/global_error/global_error.h"
 #include "chrome/browser/ui/global_error/global_error_service.h"
 #include "chrome/browser/ui/global_error/global_error_service_factory.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #include "chrome/browser/ui/layout_constants.h"
-#include "chrome/browser/ui/lens/lens_overlay_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_entry_point_controller.h"
-#include "chrome/browser/ui/lens/lens_string_utils.h"
-#include "chrome/browser/ui/managed_ui.h"
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
-#include "chrome/browser/ui/safety_hub/menu_notification_service_factory.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_constants.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_hats_service.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_hats_service_factory.h"
-#include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_context_menu_delegate.h"
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/startup/default_browser_prompt/default_browser_prompt_manager.h"
@@ -85,19 +65,14 @@
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/toolbar/app_menu_icon_controller.h"
 #include "chrome/browser/ui/toolbar/bookmark_sub_menu_model.h"
-#include "chrome/browser/ui/toolbar/chrome_labs/chrome_labs_prefs.h"
-#include "chrome/browser/ui/toolbar/chrome_labs/chrome_labs_utils.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/browser/ui/web_applications/web_app_dialog_utils.h"
 #include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/customize_chrome_page_handler.h"
 #include "chrome/browser/ui/webui/signin/signin_utils_desktop.h"
-#include "chrome/browser/ui/webui/whats_new/whats_new_util.h"
 #include "chrome/browser/upgrade_detector/upgrade_detector.h"
-#include "chrome/browser/user_education/tutorial_identifiers.h"
 #include "chrome/browser/user_education/user_education_service.h"
-#include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/browser/web_applications/mojom/user_display_mode.mojom.h"
 #include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
@@ -107,7 +82,6 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/theme_resources.h"
@@ -118,19 +92,12 @@
 #include "components/dom_distiller/content/browser/uma_helper.h"
 #include "components/dom_distiller/core/dom_distiller_features.h"
 #include "components/dom_distiller/core/url_utils.h"
-#include "components/enterprise/isolated_mode/settings.h"
 #include "components/feature_engagement/public/event_constants.h"
 #include "components/feature_engagement/public/feature_constants.h"
-#include "components/lens/lens_features.h"
 #include "components/omnibox/browser/vector_icons.h"
-#include "components/password_manager/content/common/web_ui_constants.h"
-#include "components/password_manager/core/common/password_manager_features.h"
-#include "components/password_manager/core/common/password_manager_pref_names.h"
-#include "components/prefs/pref_member.h"
 #include "components/prefs/pref_service.h"
 #include "components/profile_metrics/browser_profile_type.h"
 #include "components/saved_tab_groups/public/features.h"
-#include "components/send_tab_to_self/features.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
@@ -168,25 +135,13 @@
 #include "ui/gfx/text_elider.h"
 #include "ui/menus/simple_menu_model.h"
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
 #include "base/feature_list.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/policy/system_features_disable_list_policy_handler.h"
-#include "components/policy/core/common/policy_pref_names.h"
-#include "ui/display/screen.h"
-#else
 #include "chrome/browser/ui/webui/signin/signin_ui_error.h"
 #include "chrome/browser/ui/webui/signin/signin_utils_desktop.h"
-#endif
 
-#if BUILDFLAG(IS_WIN)
-#include "base/time/time.h"
-#include "base/win/shortcut.h"
-#include "base/win/windows_version.h"
-#include "content/public/browser/gpu_data_manager.h"
-#endif
 
 using base::UserMetricsAction;
 using content::WebContents;
@@ -201,28 +156,15 @@ DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kExtensionsMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kClearBrowsingDataMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kMoreToolsMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kIncognitoMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel,
-                                      kPasswordAndAutofillMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kPasswordManagerMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kContactInfoMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kIdentityDocsMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kTravelMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kShowLensOverlay);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kSaveAndShareMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kCastTitleItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kInstallAppItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kCreateShortcutItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel,
                                       kSetBrowserAsDefaultMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(AppMenuModel, kHelpMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(ToolsMenuModel, kPerformanceMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(ToolsMenuModel, kChromeLabsMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(ToolsMenuModel, kReadingModeMenuItem);
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(ExtensionsMenuModel,
                                       kManageExtensionsMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(ExtensionsMenuModel,
-                                      kVisitChromeWebStoreMenuItem);
-DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(HelpMenuModel, kReportUnsafeSiteMenuItem);
 
 namespace {
 
@@ -251,11 +193,6 @@ void AddSubMenuWithStringIdAndVectorIcon(ui::SimpleMenuModel* model,
                                      ui::SimpleMenuModel::kDefaultIconSize));
 }
 
-const gfx::VectorIcon& GetSendTabToSelfIcon() {
-  return features::IsRoundedIconsEnabled() ? kDevicesIcon
-                                           : kDevicesChromeRefreshOldIcon;
-}
-
 // Conditionally return the update app menu item title based on upgrade detector
 // state.
 std::u16string GetUpgradeDialogTitleText() {
@@ -264,7 +201,7 @@ std::u16string GetUpgradeDialogTitleText() {
     return l10n_util::GetStringUTF16(IDS_UPGRADE_BUBBLE_MENU_ITEM);
   }
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
-    (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
+    (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
   return l10n_util::GetStringUTF16(IDS_RELAUNCH_TO_UPDATE_ALT);
 #else
   return l10n_util::GetStringUTF16(IDS_RELAUNCH_TO_UPDATE);
@@ -433,7 +370,6 @@ std::u16string GetOpenPWALabel(BrowserWindowInterface* browser) {
           gfx::CHARACTER_BREAK)));
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
 std::u16string GetSyncSectionTitle(Profile* profile,
                                    signin::IdentityManager* identity_manager) {
   const AccountInfo account = GetAccountInfoFromProfile(profile);
@@ -536,7 +472,7 @@ ProfileSubMenuModel::ProfileSubMenuModel(
       auto [avatar_image, icon_type] =
           account_info.IsEmpty()
               ? profile_attributes->GetAvatarIconWithType(
-                    avatar_icon_size, /*use_high_res_file=*/true,
+                    avatar_icon_size,
                     GetPlaceholderAvatarIconParamsDependingOnTheme(
                         ThemeServiceFactory::GetForProfile(profile),
                         /*background_color_id=*/ui::kColorMenuBackground,
@@ -593,8 +529,7 @@ ProfileSubMenuModel::ProfileSubMenuModel(
 
       ui::ImageModel avatar_model =
           ui::ImageModel::FromImage(profiles::GetSizedAvatarIcon(
-              profile_entry->GetAvatarIcon(
-                  avatar_icon_size, /*use_high_res_file=*/true, icon_params),
+              profile_entry->GetAvatarIcon(avatar_icon_size, icon_params),
               avatar_icon_size, avatar_icon_size, profiles::SHAPE_CIRCLE));
 
       bool has_ai_ring = false;
@@ -684,14 +619,12 @@ int ProfileSubMenuModel::GetAndIncrementNextMenuID() {
 }
 
 bool ProfileSubMenuModel::BuildSyncSection() {
-#if !BUILDFLAG(IS_CHROMEOS)
   // TODO(crbug.com/440342282): Support personalized signin button.
   if (!CanOfferSignin(profile_, GaiaId(), /*email=*/std::string(),
                       /*allow_account_from_other_profile=*/true)
            .IsOk()) {
     return false;
   }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   if (!SyncServiceFactory::IsSyncAllowed(profile_)) {
     return false;
@@ -857,57 +790,8 @@ void ProfileSubMenuModel::BuildManageGoogleAccountRow(Profile* profile) {
                                      manage_account_icon);
   }
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
-class PasswordsAndAutofillSubMenuModel : public ui::SimpleMenuModel {
- public:
-  explicit PasswordsAndAutofillSubMenuModel(
-      ui::SimpleMenuModel::Delegate* delegate);
-  PasswordsAndAutofillSubMenuModel(const PasswordsAndAutofillSubMenuModel&) =
-      delete;
-  PasswordsAndAutofillSubMenuModel& operator=(
-      const PasswordsAndAutofillSubMenuModel&) = delete;
-  ~PasswordsAndAutofillSubMenuModel() override = default;
-};
 
-PasswordsAndAutofillSubMenuModel::PasswordsAndAutofillSubMenuModel(
-    ui::SimpleMenuModel::Delegate* delegate)
-    : SimpleMenuModel(delegate) {
-  AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_PASSWORD_MANAGER,
-                                   IDS_VIEW_PASSWORDS,
-                                   features::IsRoundedIconsEnabled()
-                                       ? vector_icons::kPasswordManagerIcon
-                                       : vector_icons::kPasswordManagerOldIcon);
-  SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_PASSWORD_MANAGER).value(),
-                         AppMenuModel::kPasswordManagerMenuItem);
-
-  AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_PAYMENT_METHODS,
-                                   IDS_YOUR_SAVED_INFO_PAYMENTS_SUBMENU_OPTION,
-                                   features::IsRoundedIconsEnabled()
-                                       ? kCreditCardIcon
-                                       : kCreditCardChromeRefreshOldIcon);
-
-  AddItemWithStringIdAndVectorIcon(
-      this, IDC_SHOW_CONTACT_INFO,
-      IDS_YOUR_SAVED_INFO_CONTACT_INFO_SUBMENU_OPTION,
-      features::IsRoundedIconsEnabled()
-          ? vector_icons::kLocationOnIcon
-          : vector_icons::kLocationOnChromeRefreshOldIcon);
-  SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_CONTACT_INFO).value(),
-                         AppMenuModel::kContactInfoMenuItem);
-  AddItemWithStringIdAndVectorIcon(
-      this, IDC_SHOW_IDENTITY_DOCS, IDS_IDENTITY_DOCS_SUBMENU_OPTION,
-      features::IsRoundedIconsEnabled() ? vector_icons::kIdCardIcon
-                                        : vector_icons::kIdCardOldIcon);
-  SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_IDENTITY_DOCS).value(),
-                         AppMenuModel::kIdentityDocsMenuItem);
-  AddItemWithStringIdAndVectorIcon(
-      this, IDC_SHOW_TRAVEL, IDS_TRAVEL_SUBMENU_OPTION,
-      features::IsRoundedIconsEnabled() ? vector_icons::kTripIcon
-                                        : vector_icons::kTripOldIcon);
-  SetElementIdentifierAt(GetIndexOfCommandId(IDC_SHOW_TRAVEL).value(),
-                         AppMenuModel::kTravelMenuItem);
-}
 
 class FindAndEditSubMenuModel : public ui::SimpleMenuModel {
  public:
@@ -944,64 +828,12 @@ class SaveAndShareSubMenuModel : public ui::SimpleMenuModel {
   SaveAndShareSubMenuModel(const SaveAndShareSubMenuModel&) = delete;
   SaveAndShareSubMenuModel& operator=(const SaveAndShareSubMenuModel&) = delete;
   ~SaveAndShareSubMenuModel() override = default;
-
- private:
-  // Builds Send Tab to Self target device submenu when enhanced desktop UI is
-  // enabled.
-  void BuildSendTabToSelfSubmenu(BrowserWindowInterface* browser,
-                                 content::WebContents* web_contents);
-
-  // Fallback helper to add simple Send Tab to Self menu item.
-  void BuildSendTabToSelfSimpleItem();
-
-  std::unique_ptr<send_tab_to_self::SendTabToSelfContextMenuDelegate>
-      send_tab_to_self_submenu_delegate_;
-  std::unique_ptr<ui::SimpleMenuModel> send_tab_to_self_submenu_;
 };
-
-void SaveAndShareSubMenuModel::BuildSendTabToSelfSubmenu(
-    BrowserWindowInterface* browser,
-    content::WebContents* web_contents) {
-  CHECK(web_contents);
-
-  send_tab_to_self_submenu_delegate_ =
-      std::make_unique<send_tab_to_self::SendTabToSelfContextMenuDelegate>(
-          web_contents, send_tab_to_self::ShareEntryPoint::kShareMenu);
-  send_tab_to_self_submenu_ = std::make_unique<ui::SimpleMenuModel>(
-      send_tab_to_self_submenu_delegate_.get());
-  send_tab_to_self_submenu_delegate_->PopulateSubmenu(
-      send_tab_to_self_submenu_.get());
-
-  AddSubMenuWithStringIdAndIcon(
-      IDC_SEND_TAB_TO_SELF, IDS_MENU_SEND_TAB_TO_SELF,
-      send_tab_to_self_submenu_.get(),
-      ui::ImageModel::FromVectorIcon(GetSendTabToSelfIcon()));
-
-  SetIsNewFeatureAt(GetItemCount() - 1,
-                    UserEducationService::MaybeShowNewBadge(
-                        browser->GetProfile(),
-                        send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2));
-}
-
-void SaveAndShareSubMenuModel::BuildSendTabToSelfSimpleItem() {
-  AddItemWithStringIdAndVectorIcon(this, IDC_SEND_TAB_TO_SELF,
-                                   IDS_MENU_SEND_TAB_TO_SELF,
-                                   GetSendTabToSelfIcon());
-}
 
 SaveAndShareSubMenuModel::SaveAndShareSubMenuModel(
     ui::SimpleMenuModel::Delegate* delegate,
     BrowserWindowInterface* browser)
     : SimpleMenuModel(delegate) {
-  if (media_router::MediaRouterEnabled(browser->GetProfile())) {
-    AddTitle(l10n_util::GetStringUTF16(IDS_SAVE_AND_SHARE_MENU_CAST));
-    SetElementIdentifierAt(GetItemCount() - 1, AppMenuModel::kCastTitleItem);
-    AddItemWithStringIdAndVectorIcon(
-        this, IDC_ROUTE_MEDIA, IDS_MEDIA_ROUTER_MENU_ITEM_TITLE,
-        features::IsRoundedIconsEnabled() ? kCastIcon
-                                          : kCastChromeRefreshOldIcon);
-    AddSeparator(ui::NORMAL_SEPARATOR);
-  }
   AddTitle(l10n_util::GetStringUTF16(IDS_SAVE_AND_SHARE_MENU_SAVE));
   AddItemWithStringIdAndVectorIcon(this, IDC_SAVE_PAGE, IDS_SAVE_PAGE,
                                    features::IsRoundedIconsEnabled()
@@ -1021,11 +853,6 @@ SaveAndShareSubMenuModel::SaveAndShareSubMenuModel(
                             : kDesktopWindowsChromeRefreshOldIcon,
                         ui::kColorMenuIcon, kDefaultIconSize));
   }
-  AddItemWithStringIdAndVectorIcon(
-      this, IDC_CREATE_SHORTCUT, IDS_ADD_TO_OS_LAUNCH_SURFACE,
-      features::IsRoundedIconsEnabled() ? kDriveShortcutIcon
-                                        : kDriveShortcutChromeRefreshOldIcon);
-  SetElementIdentifierAt(GetItemCount() - 1, AppMenuModel::kCreateShortcutItem);
   if (!sharing_hub::SharingIsDisabledByPolicy(browser->GetProfile()) ||
       sharing_hub::DesktopScreenshotsFeatureEnabled(browser->GetProfile())) {
     AddSeparator(ui::NORMAL_SEPARATOR);
@@ -1035,27 +862,6 @@ SaveAndShareSubMenuModel::SaveAndShareSubMenuModel(
           this, IDC_COPY_URL, IDS_APP_MENU_COPY_LINK,
           features::IsRoundedIconsEnabled() ? vector_icons::kLinkIcon
                                             : kLinkChromeRefreshOldIcon);
-
-      // WebContents is required to query target devices and display state for
-      // Send Tab to Self.
-      content::WebContents* web_contents =
-          browser->tab_strip_model()->GetActiveWebContents();
-      std::optional<send_tab_to_self::EntryPointDisplayReason> reason =
-          web_contents
-              ? send_tab_to_self::GetEntryPointDisplayReason(web_contents)
-              : std::nullopt;
-
-      // When enhanced desktop UI v2 feature flag is enabled and feature is
-      // offered, build submenu with available devices. Otherwise, build simple
-      // command item.
-      if (web_contents &&
-          base::FeatureList::IsEnabled(
-              send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2) &&
-          reason == send_tab_to_self::EntryPointDisplayReason::kOfferFeature) {
-        BuildSendTabToSelfSubmenu(browser, web_contents);
-      } else {
-        BuildSendTabToSelfSimpleItem();
-      }
 
       AddItemWithStringIdAndVectorIcon(
           this, IDC_QRCODE_GENERATOR, IDS_APP_MENU_CREATE_QR_CODE,
@@ -1069,11 +875,6 @@ SaveAndShareSubMenuModel::SaveAndShareSubMenuModel(
                                             : kSharingHubScreenshotOldIcon);
     }
   }
-}
-
-bool ArePromotionsEnabled() {
-  PrefService* local_state = g_browser_process->local_state();
-  return local_state && local_state->GetBoolean(prefs::kPromotionsEnabled);
 }
 
 }  // namespace
@@ -1099,66 +900,6 @@ void LogWrenchMenuAction(AppMenuAction action_id) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// HelpMenuModel
-// Only used in branded builds.
-
-HelpMenuModel::HelpMenuModel(ui::SimpleMenuModel::Delegate* delegate,
-                             BrowserWindowInterface* browser)
-    : SimpleMenuModel(delegate) {
-  Build(browser);
-}
-
-HelpMenuModel::~HelpMenuModel() = default;
-
-void HelpMenuModel::Build(BrowserWindowInterface* browser) {
-#if BUILDFLAG(IS_CHROMEOS) && defined(OFFICIAL_BUILD)
-  int help_string_id = IDS_GET_HELP;
-#else
-  int help_string_id = IDS_HELP_PAGE;
-#endif
-  AddItemWithStringIdAndVectorIcon(this, IDC_ABOUT, IDS_ABOUT,
-                                   features::IsRoundedIconsEnabled()
-                                       ? vector_icons::kInfoIcon
-                                       : vector_icons::kInfoRefreshOldIcon);
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  if (whats_new::IsEnabled()) {
-    AddItemWithStringIdAndVectorIcon(
-        this, IDC_CHROME_WHATS_NEW, IDS_CHROME_WHATS_NEW,
-        features::IsRoundedIconsEnabled() ? kReleaseAlertIcon
-                                          : kReleaseAlertOldIcon);
-  }
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  AddItemWithStringId(IDC_HELP_PAGE_VIA_MENU, help_string_id);
-  if (browser_defaults::kShowHelpMenuItemIcon) {
-    ui::ResourceBundle& rb = ui::ResourceBundle::GetSharedInstance();
-    SetIconForCommandId(
-        IDC_HELP_PAGE_VIA_MENU,
-        ui::ImageModel::FromImage(rb.GetNativeImageNamed(IDR_HELP_MENU)));
-  } else {
-    SetCommandIcon(
-        this, IDC_HELP_PAGE_VIA_MENU,
-        features::IsRoundedIconsEnabled() ? kHelpCustomIcon : kHelpMenuOldIcon);
-  }
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  if (chrome::CanShowFeedback(browser->GetProfile())) {
-    AddItemWithStringIdAndVectorIcon(
-        this, IDC_FEEDBACK, IDS_FEEDBACK,
-        features::IsRoundedIconsEnabled() ? kFeedbackIcon : kReportOldIcon);
-
-    if (feedback::ReportUnsafeSiteDialog::IsEnabled(*browser->GetProfile())) {
-      AddItemWithStringIdAndVectorIcon(
-          this, IDC_REPORT_UNSAFE_SITE, IDS_REPORT_UNSAFE_SITE,
-          features::IsRoundedIconsEnabled() ? vector_icons::kWarningFilledIcon
-                                            : vector_icons::kWarningOldIcon);
-      SetElementIdentifierAt(
-          GetIndexOfCommandId(IDC_REPORT_UNSAFE_SITE).value(),
-          HelpMenuModel::kReportUnsafeSiteMenuItem);
-    }
-  }
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-}
-
-////////////////////////////////////////////////////////////////////////////////
 // ToolsMenuModel
 
 ToolsMenuModel::ToolsMenuModel(ui::SimpleMenuModel::Delegate* delegate,
@@ -1179,9 +920,6 @@ void ToolsMenuModel::Build(BrowserWindowInterface* browser) {
   // Tablet mode does not have a Tab Search button. We should not show tablet
   // mode users these menu items.
   bool is_tablet_mode = false;
-#if BUILDFLAG(IS_CHROMEOS)
-  is_tablet_mode = display::Screen::Get()->InTabletMode();
-#endif  // BUILDFLAG(IS_CHROMEOS)
   if (!is_tablet_mode) {
     AddItemWithStringIdAndVectorIcon(this, IDC_TAB_SEARCH, IDS_TAB_SEARCH_MENU,
                                      features::IsRoundedIconsEnabled()
@@ -1235,16 +973,6 @@ void ToolsMenuModel::Build(BrowserWindowInterface* browser) {
   AddSeparator(ui::NORMAL_SEPARATOR);
 
   AddItemWithStringIdAndVectorIcon(
-      this, IDC_SHOW_READING_MODE_SIDE_PANEL, IDS_SHOW_READING_MODE_SIDE_PANEL,
-      features::IsRoundedIconsEnabled() ? kMenuBookIcon
-                                        : kMenuBookChromeRefreshOldIcon);
-  SetElementIdentifierAt(
-      GetIndexOfCommandId(IDC_SHOW_READING_MODE_SIDE_PANEL).value(),
-      kReadingModeMenuItem);
-
-  AddSeparator(ui::NORMAL_SEPARATOR);
-
-  AddItemWithStringIdAndVectorIcon(
       this, IDC_PERFORMANCE, IDS_SHOW_PERFORMANCE,
       features::IsRoundedIconsEnabled() ? kSpeedIcon : kPerformanceOldIcon);
   SetElementIdentifierAt(GetIndexOfCommandId(IDC_PERFORMANCE).value(),
@@ -1256,9 +984,6 @@ void ToolsMenuModel::Build(BrowserWindowInterface* browser) {
         features::IsRoundedIconsEnabled() ? kTableChartIcon
                                           : kTaskManagerOldIcon);
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  AddItemWithStringId(IDC_TAKE_SCREENSHOT, IDS_TAKE_SCREENSHOT);
-#endif
   AddSeparator(ui::NORMAL_SEPARATOR);
   AddItemWithStringIdAndVectorIcon(
       this, IDC_DEV_TOOLS, IDS_DEV_TOOLS,
@@ -1267,26 +992,6 @@ void ToolsMenuModel::Build(BrowserWindowInterface* browser) {
   if (base::debug::IsProfilingSupported()) {
     AddSeparator(ui::NORMAL_SEPARATOR);
     AddCheckItemWithStringId(IDC_PROFILING_ENABLED, IDS_PROFILING_ENABLED);
-  }
-  if (IsChromeLabsEnabled()) {
-    auto* profile = browser->GetProfile();
-    UpdateChromeLabsNewBadgePrefs(profile);
-    if (ShouldShowChromeLabsUI(profile)) {
-      BooleanPrefMember show_chrome_labs_item;
-      show_chrome_labs_item.Init(
-          chrome_labs_prefs::kBrowserLabsEnabledEnterprisePolicy,
-          profile->GetPrefs());
-      if (show_chrome_labs_item.GetValue()) {
-        AddSeparator(ui::NORMAL_SEPARATOR);
-        AddItemWithStringIdAndVectorIcon(
-            this, IDC_SHOW_CHROME_LABS, IDS_CHROMELABS,
-            features::IsRoundedIconsEnabled() ? vector_icons::kScienceIcon
-                                              : vector_icons::kScienceOldIcon);
-        SetElementIdentifierAt(
-            GetIndexOfCommandId(IDC_SHOW_CHROME_LABS).value(),
-            kChromeLabsMenuItem);
-      }
-    }
   }
 }
 
@@ -1303,9 +1008,8 @@ ExtensionsMenuModel::ExtensionsMenuModel(
 ExtensionsMenuModel::~ExtensionsMenuModel() = default;
 
 // Extensions (sub)menu is constructed as follows:
-// - An overflow with two items:
+// - An overflow with one item:
 //   - An item to manage extensions at chrome://extensions
-//   - An item to visit the Chrome Web Store
 void ExtensionsMenuModel::Build(BrowserWindowInterface* browser) {
   AddItemWithStringIdAndVectorIcon(
       this, IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS,
@@ -1316,45 +1020,19 @@ void ExtensionsMenuModel::Build(BrowserWindowInterface* browser) {
   SetElementIdentifierAt(
       GetIndexOfCommandId(IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS).value(),
       kManageExtensionsMenuItem);
-  AddItemWithStringId(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE,
-                      IDS_EXTENSIONS_SUBMENU_CHROME_WEBSTORE_ITEM);
-  SetElementIdentifierAt(
-      GetIndexOfCommandId(IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE)
-          .value(),
-      kVisitChromeWebStoreMenuItem);
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  SetCommandIcon(this, IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE,
-                 vector_icons::kGoogleChromeWebstoreIcon);
-#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // AppMenuModel
 
-// static
-AlertMenuItem AppMenuModel::GetAlertItemForRunningTutorial(
-    BrowserWindowInterface* browser) {
-  if (!browser || !browser->GetWindow()) {
-    return AlertMenuItem::kNone;
-  }
-  auto* const service =
-      UserEducationServiceFactory::GetForBrowserContext(browser->GetProfile());
-  return service && service->tutorial_service().IsRunningTutorial(
-                        kPasswordManagerTutorialId)
-             ? AlertMenuItem::kPasswordManager
-             : AlertMenuItem::kNone;
-}
-
 AppMenuModel::AppMenuModel(ui::AcceleratorProvider* provider,
                            BrowserWindowInterface* browser,
-                           AppMenuIconController* app_menu_icon_controller,
-                           AlertMenuItem alert_item)
+                           AppMenuIconController* app_menu_icon_controller)
     : ui::SimpleMenuModel(this),
       uma_action_recorded_(false),
       provider_(provider),
       browser_(browser),
-      app_menu_icon_controller_(app_menu_icon_controller),
-      alert_item_(alert_item) {
+      app_menu_icon_controller_(app_menu_icon_controller) {
   DCHECK(browser_);
 }
 
@@ -1363,17 +1041,6 @@ AppMenuModel::~AppMenuModel() = default;
 void AppMenuModel::Init() {
   Build();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  PrefService* const local_state = g_browser_process->local_state();
-  if (local_state) {
-    local_state_pref_change_registrar_.Init(local_state);
-    local_state_pref_change_registrar_.Add(
-        policy::policy_prefs::kSystemFeaturesDisableList,
-        base::BindRepeating(&AppMenuModel::UpdateSettingsItemState,
-                            base::Unretained(this)));
-    UpdateSettingsItemState();
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 bool AppMenuModel::DoesCommandIdDismissMenu(int command_id) const {
@@ -1389,18 +1056,10 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
     return;
   }
 
-  if (command_id == IDC_VIEW_PASSWORDS) {
-    browser()->GetProfile()->GetPrefs()->SetBoolean(
-        password_manager::prefs::kPasswordsPrefWithNewLabelUsed, true);
-  }
-
   LogMenuMetrics(command_id);
 
   switch (command_id) {
     case IDC_SHOW_BOOKMARK_SIDE_PANEL:
-    case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
-    case IDC_SHOW_READING_MODE_SIDE_PANEL:
-    case IDC_READING_LIST_MENU_SHOW_UI:
     case IDC_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL: {
       actions::ActionInvocationContext context =
           actions::ActionInvocationContext::Builder()
@@ -1417,23 +1076,6 @@ void AppMenuModel::ExecuteCommand(int command_id, int event_flags) {
     default:
       chrome::ExecuteCommand(browser_, command_id);
       break;
-  }
-}
-
-void AppMenuModel::LogSafetyHubInteractionMetrics(
-    safety_hub::SafetyHubModuleType sh_module,
-    int event_flags) {
-  base::UmaHistogramEnumeration("Settings.SafetyHub.Interaction",
-                                safety_hub::SafetyHubSurfaces::kThreeDotMenu);
-  base::UmaHistogramEnumeration(
-      "Settings.SafetyHub.EntryPointInteraction",
-      safety_hub::SafetyHubEntryPoint::kMenuNotifications);
-  base::UmaHistogramEnumeration("Settings.SafetyHub.MenuNotificationClicked",
-                                sh_module);
-
-  if (SafetyHubHatsService* hats_service =
-          SafetyHubHatsServiceFactory::GetForProfile(browser_->GetProfile())) {
-    hats_service->SafetyHubNotificationClicked(sh_module);
   }
 }
 
@@ -1516,14 +1158,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_BOOKMARK_ALL_TABS);
       break;
-    // Lens overlay.
-    case IDC_CONTENT_CONTEXT_LENS_OVERLAY:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.ShowLensOverlay",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_LENS_OVERLAY);
-      break;
     // Extensions menu.
     case IDC_EXTENSIONS_SUBMENU_MANAGE_EXTENSIONS:
       // Logging the original histograms for experiment comparison purposes.
@@ -1532,20 +1166,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
             "WrenchMenu.TimeToAction.ManageExtensions", delta);
       }
       LogMenuAction(MENU_ACTION_MANAGE_EXTENSIONS);
-      break;
-    case IDC_EXTENSIONS_SUBMENU_VISIT_CHROME_WEB_STORE:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.VisitChromeWebStore", delta);
-      }
-      LogMenuAction(MENU_ACTION_VISIT_CHROME_WEB_STORE);
-      break;
-    case IDC_FIND_EXTENSIONS:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.FindExtensions",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_FIND_EXTENSIONS);
       break;
     // Recent tabs menu.
     case IDC_RESTORE_TAB:
@@ -1588,14 +1208,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_PRINT);
       break;
-    case IDC_OPEN_GLIC:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.OpenGlic",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_OPEN_GLIC);
-      break;
-
     case IDC_SHOW_TRANSLATE:
       if (!uma_action_recorded_) {
         base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.ShowTranslate",
@@ -1659,13 +1271,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_COPY_URL);
       break;
-    case IDC_SEND_TAB_TO_SELF:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.SendToDevices",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_SEND_TO_DEVICES);
-      break;
     case IDC_QRCODE_GENERATOR:
       if (!uma_action_recorded_) {
         base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.CreateQrCode",
@@ -1673,13 +1278,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_CREATE_QR_CODE);
       break;
-    case IDC_ROUTE_MEDIA:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.Cast", delta);
-      }
-      LogMenuAction(MENU_ACTION_CAST);
-      break;
-
     // Tools menu.
     case IDC_MANAGE_EXTENSIONS:
       if (!uma_action_recorded_) {
@@ -1736,32 +1334,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
             "WrenchMenu.TimeToAction.ProfilingEnabled", delta);
       }
       LogMenuAction(MENU_ACTION_PROFILING_ENABLED);
-      break;
-    case IDC_SHOW_CHROME_LABS:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.ShowChromeLabs",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_CHROME_LABS);
-      break;
-    case IDC_SHOW_HISTORY_CLUSTERS_SIDE_PANEL:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.ShowHistoryClustersSidePanel", delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_HISTORY_CLUSTER_SIDE_PANEL);
-      break;
-    case IDC_SHOW_READING_MODE_SIDE_PANEL:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.ShowReadingModeSidePanel", delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_READING_MODE_SIDE_PANEL);
-      // Close IPH for side panel menu, if shown.
-      BrowserUserEducationInterface::From(browser())
-          ->NotifyFeaturePromoFeatureUsed(
-              feature_engagement::kIPHReadingModeSidePanelFeature,
-              FeaturePromoFeatureUsedAction::kIgnorePromoIfPresent);
       break;
     case IDC_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL:
       if (!uma_action_recorded_) {
@@ -1827,46 +1399,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_ABOUT);
       break;
-    // Help menu.
-    case IDC_HELP_PAGE_VIA_MENU:
-      base::RecordAction(UserMetricsAction("ShowHelpTabViaWrenchMenu"));
-
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.HelpPage",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_HELP_PAGE_VIA_MENU);
-      break;
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-    case IDC_SHOW_BETA_FORUM:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.BetaForum",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_BETA_FORUM);
-      break;
-    case IDC_FEEDBACK:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.Feedback",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_FEEDBACK);
-      break;
-    case IDC_CHROME_TIPS:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.ChromeTips",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_CHROME_TIPS);
-      break;
-    case IDC_CHROME_WHATS_NEW:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.ChromeWhatsNew",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_CHROME_WHATS_NEW);
-      break;
-#endif
 
     case IDC_TOGGLE_REQUEST_TABLET_SITE:
       if (!uma_action_recorded_) {
@@ -1896,16 +1428,8 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_APP_INFO);
       break;
-    case IDC_VIEW_PASSWORDS:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.PasswordManager",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_PASSWORD_MANAGER);
-      break;
 
       // Profile submenu.
-#if !BUILDFLAG(IS_CHROMEOS)
     case IDC_CUSTOMIZE_CHROME:
       if (!uma_action_recorded_) {
         base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.CustomizeChrome",
@@ -1976,32 +1500,7 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_MANAGE_CHROME_PROFILES);
       break;
-#endif
 
-    // Reading list submenu.
-    case IDC_READING_LIST_MENU_ADD_TAB:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.ReadingListAddTab", delta);
-      }
-      LogMenuAction(MENU_ACTION_READING_LIST_ADD_TAB);
-      break;
-    case IDC_READING_LIST_MENU_SHOW_UI:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.ReadingListShowUi", delta);
-      }
-      LogMenuAction(MENU_ACTION_READING_LIST_SHOW_UI);
-      break;
-
-    // Password autofill submenu.
-    case IDC_SHOW_PASSWORD_MANAGER:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.ShowPasswordManager", delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_PASSWORD_MANAGER);
-      break;
     case IDC_SHOW_PAYMENT_METHODS:
       if (!uma_action_recorded_) {
         base::UmaHistogramMediumTimes(
@@ -2016,27 +1515,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_SHOW_ADDRESSES);
       break;
-    case IDC_SHOW_CONTACT_INFO:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.ShowContactInfo",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_CONTACT_INFO);
-      break;
-    case IDC_SHOW_IDENTITY_DOCS:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.ShowIdentityDocs", delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_IDENTITY_DOCS);
-      break;
-    case IDC_SHOW_TRAVEL:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.ShowTravel",
-                                      delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_TRAVEL);
-      break;
     case IDC_PERFORMANCE:
       if (!uma_action_recorded_) {
         base::UmaHistogramMediumTimes(
@@ -2050,30 +1528,6 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
             "WrenchMenu.TimeToAction.SetBrowserAsDefault", delta);
       }
       LogMenuAction(MENU_ACTION_SET_BROWSER_AS_DEFAULT);
-      break;
-    case IDC_SAFETY_HUB_SHOW_PASSWORD_CHECKUP:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.SafetyHubNotificationPasswordCheck",
-            delta);
-      }
-      LogMenuAction(MENU_ACTION_SAFETY_HUB_SHOW_PASSWORD_CHECKUP);
-      break;
-    case IDC_OPEN_SAFETY_HUB:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.SafetyHubNotificationOpenSafetyHub",
-            delta);
-      }
-      LogMenuAction(MENU_ACTION_SHOW_SAFETY_HUB);
-      break;
-    case IDC_SAFETY_HUB_MANAGE_EXTENSIONS:
-      if (!uma_action_recorded_) {
-        base::UmaHistogramMediumTimes(
-            "WrenchMenu.TimeToAction.SafetyHubNotificationManageExtensions",
-            delta);
-      }
-      LogMenuAction(MENU_ACTION_SAFETY_HUB_MANAGE_EXTENSIONS);
       break;
     case IDC_TOGGLE_VERTICAL_TABS:
       if (auto* controller =
@@ -2145,28 +1599,11 @@ bool AppMenuModel::IsCommandIdEnabled(int command_id) const {
   }
 }
 
-bool AppMenuModel::IsCommandIdAlerted(int command_id) const {
-  if (command_id == IDC_VIEW_PASSWORDS ||
-      command_id == IDC_SHOW_PASSWORD_MANAGER) {
-    return alert_item_ == AlertMenuItem::kPasswordManager;
-  }
-
-  return false;
-}
-
 bool AppMenuModel::GetAcceleratorForCommandId(
     int command_id,
     ui::Accelerator* accelerator) const {
   if (command_id == IDC_NEW_ISOLATED_WINDOW) {
     return provider_->GetAcceleratorForCommandId(IDC_NEW_INCOGNITO_WINDOW,
-                                                 accelerator);
-  }
-
-  // Reading mode uses different command IDs for different ways of opening
-  // it, so adjust to use the command ID for the keyboard shortcut to grab
-  // the proper accelerator.
-  if (command_id == IDC_SHOW_READING_MODE_SIDE_PANEL) {
-    return provider_->GetAcceleratorForCommandId(IDC_SHOW_READING_MODE_KEYBOARD,
                                                  accelerator);
   }
 
@@ -2212,8 +1649,7 @@ void AppMenuModel::Build() {
     }
   }
 
-  if (AddSafetyHubMenuItem() || AddGlobalErrorMenuItems() ||
-      AddDefaultBrowserMenuItems()) {
+  if (AddGlobalErrorMenuItems() || AddDefaultBrowserMenuItems()) {
     AddSeparator(ui::NORMAL_SEPARATOR);
   }
 
@@ -2240,9 +1676,7 @@ void AppMenuModel::Build() {
         GetIndexOfCommandId(IDC_NEW_INCOGNITO_WINDOW).value(),
         kIncognitoMenuItem);
 
-    bool isolated_mode_enabled =
-        enterprise_isolated_mode::IsolatedModeReplacesIncognito(
-            *browser_->GetProfile()->GetPrefs(), chrome::GetChannel());
+    bool isolated_mode_enabled = false;
 
     if (isolated_mode_enabled) {
       AddItemWithStringIdAndVectorIcon(
@@ -2255,7 +1689,6 @@ void AppMenuModel::Build() {
 
   AddSeparator(ui::NORMAL_SEPARATOR);
 
-#if !BUILDFLAG(IS_CHROMEOS)
   sub_menus_.push_back(std::make_unique<ProfileSubMenuModel>(
       this, browser()->GetProfile(),
       BrowserWindow::FromBrowser(browser())->GetColorProvider()));
@@ -2270,21 +1703,7 @@ void AppMenuModel::Build() {
   SetAccessibleNameAt(GetIndexOfCommandId(kProfileMenuPlaceholder).value(),
                       profile_submenu_model->accessible_name());
   AddSeparator(ui::SPACING_SEPARATOR);
-#endif
 
-  if (!browser_->GetProfile()->IsGuestSession()) {
-    sub_menus_.push_back(
-        std::make_unique<PasswordsAndAutofillSubMenuModel>(this));
-    AddSubMenuWithStringIdAndVectorIcon(
-        this, kPasswordsAndAutofillMenuPlaceholder,
-        IDS_PASSWORDS_AND_AUTOFILL_MENU, sub_menus_.back().get(),
-        features::IsRoundedIconsEnabled()
-            ? vector_icons::kPasswordManagerIcon
-            : vector_icons::kPasswordManagerOldIcon);
-    SetElementIdentifierAt(
-        GetIndexOfCommandId(kPasswordsAndAutofillMenuPlaceholder).value(),
-        kPasswordAndAutofillMenuItem);
-  }
 
   if (!browser_->GetProfile()->IsOffTheRecord()) {
     auto recent_tabs_sub_menu =
@@ -2333,28 +1752,16 @@ void AppMenuModel::Build() {
   }
 
   // Extensions sub menu.
-  if (ArePromotionsEnabled() &&
-      base::FeatureList::IsEnabled(features::kExtensionsCollapseMainMenu) &&
-      !extensions::ui_util::HasManageableExtensions(browser_->GetProfile())) {
-    AddItemWithStringIdAndVectorIcon(
-        this, IDC_FIND_EXTENSIONS, IDS_FIND_EXTENSIONS,
-        features::IsRoundedIconsEnabled()
-            ? vector_icons::kChromeExtensionIcon
-            : vector_icons::kExtensionChromeRefreshOldIcon);
-    SetElementIdentifierAt(GetIndexOfCommandId(IDC_FIND_EXTENSIONS).value(),
-                           ExtensionsMenuModel::kVisitChromeWebStoreMenuItem);
-  } else {
-    sub_menus_.push_back(std::make_unique<ExtensionsMenuModel>(this, browser_));
-    AddSubMenuWithStringIdAndVectorIcon(
-        this, kExtensionsSubmenuPlaceholder, IDS_EXTENSIONS_SUBMENU,
-        sub_menus_.back().get(),
-        features::IsRoundedIconsEnabled()
-            ? vector_icons::kChromeExtensionIcon
-            : vector_icons::kExtensionChromeRefreshOldIcon);
-    SetElementIdentifierAt(
-        GetIndexOfCommandId(kExtensionsSubmenuPlaceholder).value(),
-        kExtensionsMenuItem);
-  }
+  sub_menus_.push_back(std::make_unique<ExtensionsMenuModel>(this, browser_));
+  AddSubMenuWithStringIdAndVectorIcon(
+      this, kExtensionsSubmenuPlaceholder, IDS_EXTENSIONS_SUBMENU,
+      sub_menus_.back().get(),
+      features::IsRoundedIconsEnabled()
+          ? vector_icons::kChromeExtensionIcon
+          : vector_icons::kExtensionChromeRefreshOldIcon);
+  SetElementIdentifierAt(
+      GetIndexOfCommandId(kExtensionsSubmenuPlaceholder).value(),
+      kExtensionsMenuItem);
 
   AddItemWithStringIdAndVectorIcon(
       this, IDC_CLEAR_BROWSING_DATA, IDS_CLEAR_BROWSING_DATA,
@@ -2371,71 +1778,19 @@ void AppMenuModel::Build() {
       this, IDC_PRINT, IDS_PRINT,
       features::IsRoundedIconsEnabled() ? kPrintIcon : kPrintMenuOldIcon);
 
-  if (glic::GlicEnabling::IsEnabledForProfile(browser_->GetProfile())) {
-    AddItemWithStringIdAndVectorIcon(this, IDC_OPEN_GLIC,
-                                     IDS_GLIC_THREE_DOT_MENU_ITEM,
-                                     glic::GlicVectorIconManager::GetVectorIcon(
-                                         IDR_GLIC_BUTTON_VECTOR_ICON));
-    SetIsNewFeatureAt(
-        GetIndexOfCommandId(IDC_OPEN_GLIC).value(),
-        BrowserUserEducationInterface::From(browser())->MaybeShowNewBadgeFor(
-            features::kGlicAppMenuNewBadge));
-  }
-
-  if (auto* controller = lens::LensOverlayEntryPointController::From(browser());
-      controller && controller->IsEnabled()) {
-    const gfx::VectorIcon& icon =
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-        vector_icons::kGoogleLensMonochromeLogoIcon;
-#else
-        features::IsRoundedIconsEnabled()
-            ? vector_icons::kSearchIcon
-            : vector_icons::kSearchChromeRefreshOldIcon;
-#endif
-    AddItemWithStringIdAndVectorIcon(
-        this, IDC_CONTENT_CONTEXT_LENS_OVERLAY,
-        lens::GetLensOverlayEntrypointLabelAltIds(), icon);
-    const int lens_command_index =
-        GetIndexOfCommandId(IDC_CONTENT_CONTEXT_LENS_OVERLAY).value();
-    SetElementIdentifierAt(lens_command_index, kShowLensOverlay);
-    SetIsNewFeatureAt(
-        lens_command_index,
-        BrowserUserEducationInterface::From(browser())->MaybeShowNewBadgeFor(
-            lens::features::kLensOverlay));
-  }
-
-  AddItemWithStringIdAndVectorIcon(this, IDC_SHOW_TRANSLATE, IDS_SHOW_TRANSLATE,
-                                   vector_icons::kGTranslateIcon);
-
   CreateFindAndEditSubMenu();
 
   sub_menus_.push_back(
       std::make_unique<SaveAndShareSubMenuModel>(this, browser_));
-  int string_id = media_router::MediaRouterEnabled(browser()->GetProfile())
-                      ? IDS_CAST_SAVE_AND_SHARE_MENU
-                      : IDS_SAVE_AND_SHARE_MENU;
   AddSubMenuWithStringIdAndVectorIcon(
-      this, kSaveAndShareMenuPlaceholder, string_id, sub_menus_.back().get(),
+      this, kSaveAndShareMenuPlaceholder, IDS_SAVE_AND_SHARE_MENU,
+      sub_menus_.back().get(),
       features::IsRoundedIconsEnabled() ? kFileSaveIcon
                                         : kFileSaveChromeRefreshOldIcon);
   SetElementIdentifierAt(
       GetIndexOfCommandId(kSaveAndShareMenuPlaceholder).value(),
       kSaveAndShareMenuItem);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Always show this option if we're in tablet mode on Chrome OS.
-  if (display::Screen::Get()->InTabletMode()) {
-    AddItemWithStringIdAndVectorIcon(
-        this, IDC_TOGGLE_REQUEST_TABLET_SITE, IDS_TOGGLE_REQUEST_TABLET_SITE,
-        chrome::IsRequestingTabletSite(browser_)
-            ? features::IsRoundedIconsEnabled()
-                  ? kMobileCheckIcon
-                  : kRequestMobileSiteCheckedOldIcon
-        : features::IsRoundedIconsEnabled()
-            ? kMobileIcon
-            : kRequestMobileSiteUncheckedOldIcon);
-  }
-#endif
 
   sub_menus_.push_back(std::make_unique<ToolsMenuModel>(this, browser_));
   AddSubMenuWithStringIdAndVectorIcon(
@@ -2447,26 +1802,10 @@ void AppMenuModel::Build() {
                          kMoreToolsMenuItem);
 
   AddSeparator(ui::NORMAL_SEPARATOR);
-// The help submenu is only displayed on official Chrome builds. As the
-// 'About' item has been moved to this submenu, it's reinstated here for
-// Chromium builds.
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  sub_menus_.push_back(std::make_unique<HelpMenuModel>(this, browser_));
-  AddSubMenuWithStringIdAndVectorIcon(
-      this, kHelpMenuPlaceholder, IDS_HELP_MENU, sub_menus_.back().get(),
-      features::IsRoundedIconsEnabled() ? kHelpCustomIcon : kHelpMenuOldIcon);
-  SetElementIdentifierAt(GetIndexOfCommandId(kHelpMenuPlaceholder).value(),
-                         kHelpMenuItem);
-#else
-#if BUILDFLAG(IS_CHROMEOS)
-  AddItem(IDC_ABOUT, l10n_util::GetStringUTF16(IDS_ABOUT));
-#else
   AddItemWithStringIdAndVectorIcon(this, IDC_ABOUT, IDS_ABOUT,
                                    features::IsRoundedIconsEnabled()
                                        ? vector_icons::kInfoIcon
                                        : vector_icons::kInfoRefreshOldIcon);
-#endif
-#endif
 
   AddItemWithStringIdAndVectorIcon(
       this, IDC_OPTIONS, IDS_SETTINGS,
@@ -2477,30 +1816,6 @@ void AppMenuModel::Build() {
         this, IDC_EXIT, IDS_EXIT,
         features::IsRoundedIconsEnabled() ? kExitToAppIcon : kExitMenuOldIcon);
   }
-
-  // On Chrome OS, similar UI is displayed in the system tray menu, instead of
-  // this menu.
-#if !BUILDFLAG(IS_CHROMEOS)
-  if (ShouldDisplayManagedUi(browser_->GetProfile())) {
-    AddSeparator(ui::NORMAL_SEPARATOR);
-    AddItemWithIcon(
-        IDC_SHOW_MANAGEMENT_PAGE,
-        GetManagedUiMenuItemLabel(browser_->GetProfile()),
-        ui::ImageModel::FromVectorIcon(GetManagedUiIcon(browser_->GetProfile()),
-                                       ui::kColorMenuIcon, kDefaultIconSize));
-
-    SetAccessibleNameAt(GetIndexOfCommandId(IDC_SHOW_MANAGEMENT_PAGE).value(),
-                        GetManagedUiMenuItemTooltip(browser_->GetProfile()));
-#if BUILDFLAG(IS_LINUX)
-    if (enterprise_util::IsBrowserManaged(browser_->GetProfile()) &&
-        base::FeatureList::IsEnabled(features::kEnterpriseReleaseNotes)) {
-      AddItemWithStringIdAndVectorIcon(
-          this, IDC_CHROME_ENTERPRISE_RELEASE_NOTES,
-          IDS_CHROME_ENTERPRISE_RELEASE_NOTES, omnibox::kChromeProductIcon);
-    }
-#endif  // BUILDFLAG(IS_LINUX)
-  }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
   uma_action_recorded_ = false;
 }
@@ -2557,7 +1872,6 @@ bool AppMenuModel::AddGlobalErrorMenuItems() {
 }
 
 bool AppMenuModel::AddDefaultBrowserMenuItems() {
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
   if (browser_->GetProfile()->IsIncognitoProfile() ||
       browser_->GetProfile()->IsGuestSession()) {
     return false;
@@ -2576,68 +1890,5 @@ bool AppMenuModel::AddDefaultBrowserMenuItems() {
                            AppMenuModel::kSetBrowserAsDefaultMenuItem);
     return true;
   }
-#endif
   return false;
 }
-
-bool AppMenuModel::AddSafetyHubMenuItem() {
-  auto* safety_hub_menu_notification_service =
-      SafetyHubMenuNotificationServiceFactory::GetForProfile(
-          browser_->GetProfile());
-  if (!safety_hub_menu_notification_service) {
-    return false;
-  }
-
-  std::optional<MenuNotificationEntry> notification =
-      safety_hub_menu_notification_service->GetNotificationToShow();
-  if (!notification.has_value()) {
-    return false;
-  }
-  base::UmaHistogramEnumeration("Settings.SafetyHub.Impression",
-                                safety_hub::SafetyHubSurfaces::kThreeDotMenu);
-  base::UmaHistogramEnumeration(
-      "Settings.SafetyHub.EntryPointImpression",
-      safety_hub::SafetyHubEntryPoint::kMenuNotifications);
-  base::UmaHistogramEnumeration("Settings.SafetyHub.MenuNotificationImpression",
-                                notification->module);
-  const auto safety_hub_icon = ui::ImageModel::FromVectorIcon(
-      features::IsRoundedIconsEnabled() ? kSecurityIcon : kSecurityOldIcon,
-      ui::kColorMenuIcon, kDefaultIconSize);
-  AddItemWithIcon(notification->command, notification->label, safety_hub_icon);
-  SetExecuteCallbackAt(
-      GetIndexOfCommandId(notification->command).value(),
-      base::BindRepeating(&AppMenuModel::LogSafetyHubInteractionMetrics,
-                          base::Unretained(this), notification->module));
-  return true;
-}
-
-#if BUILDFLAG(IS_CHROMEOS)
-void AppMenuModel::UpdateSettingsItemState() {
-  bool is_disabled =
-      policy::SystemFeaturesDisableListPolicyHandler::IsSystemFeatureDisabled(
-          policy::SystemFeature::kBrowserSettings,
-          g_browser_process->local_state());
-
-  std::optional<size_t> index = GetIndexOfCommandId(IDC_OPTIONS);
-  if (index.has_value()) {
-    SetEnabledAt(index.value(), !is_disabled);
-  }
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  index = GetIndexOfCommandId(kHelpMenuPlaceholder);
-  if (index.has_value()) {
-    ui::SimpleMenuModel* help_menu =
-        static_cast<ui::SimpleMenuModel*>(GetSubmenuModelAt(index.value()));
-    index = help_menu->GetIndexOfCommandId(IDC_ABOUT);
-    if (index.has_value()) {
-      help_menu->SetEnabledAt(index.value(), !is_disabled);
-    }
-  }
-#else   // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  index = GetIndexOfCommandId(IDC_ABOUT);
-  if (index.has_value()) {
-    SetEnabledAt(index.value(), !is_disabled);
-  }
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)

@@ -8,7 +8,6 @@
 #include <string>
 #include <string_view>
 
-#include "base/auto_reset.h"
 #include "build/branding_buildflags.h"
 #include "extensions/common/extension_id.h"
 #include "url/gurl.h"
@@ -35,33 +34,6 @@ namespace extension_urls {
 extern const char kChromeWebstoreBaseURL[];
 extern const char kChromeWebstoreUpdateURL[];
 extern const char kNewChromeWebstoreBaseURL[];
-extern const char kModernWebGuidanceURL[];
-
-// Various utm attribution sources for web store URLs.
-// From the sub-menu item in the extension menu inside the 3-dot menu.
-extern const char kAppMenuUtmSource[];
-// From the button in the puzzle-piece extensions menu in the toolbar.
-extern const char kExtensionsMenuUtmSource[];
-// From the link in the sidebar in the chrome://extensions page.
-extern const char kExtensionsSidebarUtmSource[];
-// From the Extensions Zero State Promo custom action IPH.
-extern const char kCustomActionIphUtmSource[];
-// From the Extensions Zero State Promo, custom UI IPH, chips variant,
-// version 1.
-extern const char kCustomUiChipIphV1UtmSource[];
-// From the Extensions Zero State Promo, custom UI IPH, chips variant,
-// version 2.
-extern const char kCustomUiChipIphV2UtmSource[];
-// From the Extensions Zero State Promo, custom UI IPH, text link variant.
-extern const char kCustomUiChipIphV3UtmSource[];
-// From the Extensions Zero State Promo, custom UI IPH, text link variant.
-extern const char kCustomUiPlainLinkIphUtmSource[];
-// From the New Tab Page browser feature promo, single-promo variant.
-extern const char kNtpPromo1pUtmSource[];
-// From the New Tab Page browser feature promo, two-promo variant.
-extern const char kNtpPromo2pUtmSource[];
-// From the New Tab Page browser feature promo, setup-list variant.
-extern const char kNtpPromoSlUtmSource[];
 
 // Returns the URL prefix for the extension/apps gallery. Can be set via the
 // --apps-gallery-url switch. The URL returned will not contain a trailing
@@ -69,32 +41,10 @@ extern const char kNtpPromoSlUtmSource[];
 GURL GetWebstoreLaunchURL();
 GURL GetNewWebstoreLaunchURL();
 
-// Returns the URL to the Chrome Web Store's "Modern Web Guidance" page for
-// extensions.
-GURL GetModernWebGuidanceURL();
-
-// Returns a url with a utm_source query param value of `utm_source_value`
-// appended.
-GURL AppendUtmSource(const GURL& url, std::string_view utm_source_value);
-
-// Returns the URL to the extensions category on the Web Store.
-GURL GetWebstoreExtensionsCategoryURL();
-
 // Returns the URL prefix for an item in the extension/app gallery. This URL
 // will contain a trailing slash and should be concatenated with an item ID
 // to get the item detail URL.
 std::string GetWebstoreItemDetailURLPrefix();
-
-// Returns the URL used to get webstore data (ratings, manifest, icon URL,
-// etc.) about an extension from the webstore using the new itemSnippets API.
-GURL GetWebstoreItemSnippetURL(const extensions::ExtensionId& extension_id);
-
-// Returns the URL used to get the block status of queried extensions from the
-// webstore.
-GURL GetWebstoreBlockStatusURL();
-
-// Sets the itemSnippets API URL to `test_url`.
-base::AutoReset<const GURL*> SetItemSnippetURLForTesting(const GURL* test_url);
 
 // Returns the compile-time constant webstore update url specific to
 // Chrome. Usually you should prefer using GetWebstoreUpdateUrl.
@@ -108,11 +58,6 @@ GURL GetWebstoreUpdateUrl();
 // and `referrer_id`.
 GURL GetWebstoreReportAbuseUrl(const extensions::ExtensionId& extension_id,
                                const std::string& referrer_id);
-
-// Returns the URL with extension recommendations related to `extension_id` in
-// the new Web Store.
-GURL GetNewWebstoreItemRecommendationsUrl(
-    const extensions::ExtensionId& extension_id);
 
 // Returns whether the URL's host matches or is in the same domain as any of the
 // webstore URLs. Note: This includes any subdomains of the webstore URLs.

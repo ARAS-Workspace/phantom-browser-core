@@ -759,12 +759,10 @@ class CaptureScreenshotTest : public DevToolsProtocolTest {
   bool is_trusted_ = true;
 
  private:
-#if !BUILDFLAG(IS_ANDROID)
   void SetUp() override {
     EnablePixelOutput();
     DevToolsProtocolTest::SetUp();
   }
-#endif
 };
 
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
@@ -860,12 +858,8 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
       /*clip_scale=*/1, /*capture_beyond_viewport=*/true);
 }
 
-// ChromeOS and Android has fading out scrollbars, which makes the test flacky.
-// TODO(crbug.com/40157725) Android has a problem with changing scale.
-// TODO(crbug.com/40156819) Android Lollipop has a problem with capturing
-// screenshot.
 // TODO(crbug.com/40815512): Failing on MacOS.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #define MAYBE_CaptureScreenshotBeyondViewport_InnerScrollbarsAreShown \
   DISABLED_CaptureScreenshotBeyondViewport_InnerScrollbarsAreShown
 #else
@@ -907,9 +901,6 @@ IN_PROC_BROWSER_TEST_F(
       /*clip_scale=*/1, /*capture_beyond_viewport=*/true);
 }
 
-// ChromeOS and Android don't support software compositing.
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
-
 class NoGPUCaptureScreenshotTest : public CaptureScreenshotTest {
   void SetUpCommandLine(base::CommandLine* command_line) override {
     CaptureScreenshotTest::SetUpCommandLine(command_line);
@@ -920,8 +911,7 @@ class NoGPUCaptureScreenshotTest : public CaptureScreenshotTest {
 // Tests that large screenshots are composited fine with software compositor.
 // Regression test for https://crbug.com/1137291.
 // Flaky on Linux.  http://crbug.com/1301176
-// TODO(crbug.com/396301195): Failing on Win 10 Tests x64 dbg bot.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_LargeScreenshot DISABLED_LargeScreenshot
 #else
 #define MAYBE_LargeScreenshot LargeScreenshot
@@ -967,8 +957,6 @@ IN_PROC_BROWSER_TEST_F(NoGPUCaptureScreenshotTest, MAYBE_LargeScreenshot) {
   EXPECT_LT(static_cast<int>(SkColorGetR(bottom_left)), 128);
   EXPECT_GT(static_cast<int>(SkColorGetB(bottom_left)), 128);
 }
-
-#endif  // !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 // Setting frame size (through RWHV) is not supported on Android.
 // This test seems to be very flaky on all platforms: https://crbug.com/801173
@@ -1021,12 +1009,8 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
 // support a fully and semi-transparent background,
 // and that setDeviceMetricsOverride doesn't affect it.
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
-// TODO(crbug.com/40875549): Fix this failing test
-#if BUILDFLAG(IS_ANDROID)
-                       DISABLED_TransparentScreenshotsViewport) {
-#else
+                       // TODO(crbug.com/40875549): Fix this failing test
                        TransparentScreenshotsViewport) {
-#endif
   if (base::SysInfo::IsLowEndDevice())
     return;
 
@@ -1045,8 +1029,6 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                                 ScreenshotEncoding::PNG,
                                 /*from_surface=*/true);
 
-#if !BUILDFLAG(IS_ANDROID)
-
   float device_scale_factor =
       display::Screen::Get()->GetPrimaryDisplay().device_scale_factor();
 
@@ -1060,7 +1042,6 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                                 /*from_surface=*/true, device_scale_factor);
 
   SendCommandSync("Emulation.clearDeviceMetricsOverride");
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   SetDefaultBackgroundColorOverride(/*r=*/255, /*g=*/0, /*b=*/0,
                                     /*a=*/1.0 / 255 * 16);
@@ -1071,7 +1052,6 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                                 ScreenshotEncoding::PNG,
                                 /*from_surface=*/true);
 
-#if !BUILDFLAG(IS_ANDROID)
   // Check that device emulation does not affect the transparency.
 
   SetDeviceMetricsOverride(view_size.width(), view_size.height(),
@@ -1083,16 +1063,11 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                                 /*from_surface=*/true, device_scale_factor);
 
   SendCommandSync("Emulation.clearDeviceMetricsOverride");
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
-// TODO(crbug.com/40875549): Fix this failing test
-#if BUILDFLAG(IS_ANDROID)
-                       DISABLED_TransparentScreenshotsBeyondViewport) {
-#else
+                       // TODO(crbug.com/40875549): Fix this failing test
                        TransparentScreenshotsBeyondViewport) {
-#endif
   if (base::SysInfo::IsLowEndDevice())
     return;
 
@@ -1129,8 +1104,6 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                                 /*clip=*/gfx::RectF(), /*clip_scale=*/0,
                                 /*capture_beyond_viewport=*/true);
 
-#if !BUILDFLAG(IS_ANDROID)
-
   // Check that device emulation does not affect the transparency.
   SetDeviceMetricsOverride(view_size.width(), view_size.height(),
                            /*device_scale_factor=*/0,
@@ -1151,7 +1124,6 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                                 /*capture_beyond_viewport=*/true);
 
   SendCommandSync("Emulation.clearDeviceMetricsOverride");
-#endif  // !BUILDFLAG(IS_ANDROID)
 
   SetDefaultBackgroundColorOverride(/*r=*/255, /*g=*/0, /*b=*/0,
                                     /*a=*/1.0 / 255 * 16);
@@ -1178,7 +1150,6 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                                 /*clip=*/gfx::RectF(), /*clip_scale=*/0,
                                 /*capture_beyond_viewport=*/true);
 
-#if !BUILDFLAG(IS_ANDROID)
   // Check that device emulation does not affect the transparency.
 
   SetDeviceMetricsOverride(view_size.width(), view_size.height(),
@@ -1199,12 +1170,8 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                                 /*capture_beyond_viewport=*/true);
 
   SendCommandSync("Emulation.clearDeviceMetricsOverride");
-#endif  // !BUILDFLAG(IS_ANDROID)
 }
 
-// TODO(crbug.com/40239673): Semi-transparent screenshots of viewport fail on
-// android devices - a scrollbar is showing.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, TransparentScreenshotsFull) {
   if (base::SysInfo::IsLowEndDevice())
     return;
@@ -1326,9 +1293,7 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest, TransparentScreenshotsFull) {
 
   SendCommandSync("Emulation.clearDeviceMetricsOverride");
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if !BUILDFLAG(IS_ANDROID)
 // Verifies that CaptureScreenshotsBeyondViewport supports emulation with the
 // use of setDeviceMetricsOverride and setDefaultBackgroundColorOverride
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
@@ -1385,7 +1350,6 @@ IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
       /*clip_scale=*/1, /*capture_beyond_viewport=*/true);
   SendCommandSync("Emulation.clearDeviceMetricsOverride");
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(CaptureScreenshotTest,
                        OnlyScreenshotsFromSurfaceWhenUnsafeNotAllowed) {
@@ -1462,68 +1426,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
             "Target does not support metrics override");
 }
 
-#if BUILDFLAG(IS_ANDROID)
-// Disabled, see http://crbug.com/469947.
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, DISABLED_SynthesizePinchGesture) {
-  GURL test_url = GetTestUrl("devtools", "synthetic_gesture_tests.html");
-  NavigateToURLBlockUntilNavigationsComplete(shell(), test_url, 1);
-  Attach();
-
-  int old_width = EvalJs(shell(), "window.innerWidth").ExtractInt();
-
-  int old_height = EvalJs(shell(), "window.innerHeight").ExtractInt();
-
-  base::DictValue params;
-  params.Set("x", old_width / 2);
-  params.Set("y", old_height / 2);
-  params.Set("scaleFactor", 2.0);
-  SendCommandSync("Input.synthesizePinchGesture", std::move(params));
-
-  int new_width = EvalJs(shell(), "window.innerWidth").ExtractInt();
-  ASSERT_DOUBLE_EQ(2.0, static_cast<double>(old_width) / new_width);
-
-  int new_height = EvalJs(shell(), "window.innerHeight").ExtractInt();
-  ASSERT_DOUBLE_EQ(2.0, static_cast<double>(old_height) / new_height);
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, DISABLED_SynthesizeScrollGesture) {
-  GURL test_url = GetTestUrl("devtools", "synthetic_gesture_tests.html");
-  NavigateToURLBlockUntilNavigationsComplete(shell(), test_url, 1);
-  Attach();
-
-  ASSERT_EQ(0, EvalJs(shell(), "document.body.scrollTop"));
-
-  base::DictValue params;
-  params.Set("x", 0);
-  params.Set("y", 0);
-  params.Set("xDistance", 0);
-  params.Set("yDistance", -100);
-  SendCommandSync("Input.synthesizeScrollGesture", std::move(params));
-
-  ASSERT_EQ(100, EvalJs(shell(), "document.body.scrollTop"));
-}
-
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, DISABLED_SynthesizeTapGesture) {
-  GURL test_url = GetTestUrl("devtools", "synthetic_gesture_tests.html");
-  NavigateToURLBlockUntilNavigationsComplete(shell(), test_url, 1);
-  Attach();
-
-  ASSERT_EQ(0, EvalJs(shell(), "document.body.scrollTop"));
-
-  base::DictValue params;
-  params.Set("x", 16);
-  params.Set("y", 16);
-  params.Set("gestureSourceType", "touch");
-  SendCommandSync("Input.synthesizeTapGesture", std::move(params));
-
-  // The link that we just tapped should take us to the bottom of the page. The
-  // new value of |document.body.scrollTop| will depend on the screen dimensions
-  // of the device that we're testing on, but in any case it should be greater
-  // than 0.
-  ASSERT_GT(EvalJs(shell(), "document.body.scrollTop").ExtractInt(), 0);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 // TODO(crbug.com/40825729): Flaky on multiple bots.
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, DISABLED_PageCrash) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1552,11 +1454,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, DISABLED_PageCrash) {
   WaitForNotification("Inspector.targetReloadedAfterCrash", true);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_PageCrashInFrame DISABLED_PageCrashInFrame
-#else
 #define MAYBE_PageCrashInFrame PageCrashInFrame
-#endif
 IN_PROC_BROWSER_TEST_F(SitePerProcessDevToolsProtocolTest,
                        MAYBE_PageCrashInFrame) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1780,13 +1678,7 @@ IN_PROC_BROWSER_TEST_F(FlattenedDevToolsProtocolTest,
                                /*use_cbor=*/true);
 }
 
-// TODO(crbug.com/440535492): Flaky on Win dbg. Re-enable this test.
-#if BUILDFLAG(IS_WIN) && !defined(NDEBUG)
-#define MAYBE_PageCrashClearsPendingCommands \
-  DISABLED_PageCrashClearsPendingCommands
-#else
 #define MAYBE_PageCrashClearsPendingCommands PageCrashClearsPendingCommands
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                        MAYBE_PageCrashClearsPendingCommands) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1885,25 +1777,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
       testing::Optional(static_cast<int>(crdtp::DispatchCode::SERVER_ERROR)));
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
-                       NavigationToExternalFileUrlRequiresFileAccess) {
-  Attach();
-
-  base::DictValue params;
-  params.Set("url", "externalfile://path/to/file");
-
-  Detach();
-  SetMayReadLocalFiles(false);
-
-  Attach();
-
-  ASSERT_FALSE(SendCommandSync("Page.navigate", params.Clone()));
-  EXPECT_THAT(
-      error()->FindInt("code"),
-      testing::Optional(static_cast<int>(crdtp::DispatchCode::SERVER_ERROR)));
-}
-#endif
 
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                        DOMGetFileInfoRequiresFileAccess) {
@@ -2026,13 +1899,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, CrossSiteCrash) {
   // Should not crash at this point.
 }
 
-// TODO(crbug.com/440535492): Flaky on Win dbg. Re-enable this test.
-#if BUILDFLAG(IS_WIN) && !defined(NDEBUG)
-#define MAYBE_InspectorTargetCrashedNavigate \
-  DISABLED_InspectorTargetCrashedNavigate
-#else
 #define MAYBE_InspectorTargetCrashedNavigate InspectorTargetCrashedNavigate
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                        MAYBE_InspectorTargetCrashedNavigate) {
   set_agent_host_can_close();
@@ -2054,12 +1921,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
   WaitForNotification("Inspector.targetReloadedAfterCrash", true);
 }
 
-// TODO(crbug.com/440535492): Flaky on Win dbg. Re-enable this test.
-#if BUILDFLAG(IS_WIN) && !defined(NDEBUG)
-#define MAYBE_TargetGetTargetsAfterCrash DISABLED_TargetGetTargetsAfterCrash
-#else
 #define MAYBE_TargetGetTargetsAfterCrash TargetGetTargetsAfterCrash
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, MAYBE_TargetGetTargetsAfterCrash) {
   set_agent_host_can_close();
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -2106,11 +1968,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
   WaitForNotification("Inspector.targetReloadedAfterCrash", true);
 }
 
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_InspectorTargetCrashedReload DISABLED_InspectorTargetCrashedReload
-#else
 #define MAYBE_InspectorTargetCrashedReload InspectorTargetCrashedReload
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest,
                        MAYBE_InspectorTargetCrashedReload) {
   set_agent_host_can_close();
@@ -3319,12 +3177,7 @@ class DevToolsProtocolDeviceEmulationTest : public DevToolsProtocolTest {
   }
 };
 
-// Setting frame size (through RWHV) is not supported on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_DeviceSize DISABLED_DeviceSize
-#else
 #define MAYBE_DeviceSize DeviceSize
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolDeviceEmulationTest, MAYBE_DeviceSize) {
   content::SetupCrossSiteRedirector(embedded_test_server());
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -3355,13 +3208,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolDeviceEmulationTest, MAYBE_DeviceSize) {
   EXPECT_EQ(original_size, GetViewSize());
 }
 
-// Setting frame size (through RWHV) is not supported on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_RenderKillDoesNotCrashBrowser \
-  DISABLED_RenderKillDoesNotCrashBrowser
-#else
 #define MAYBE_RenderKillDoesNotCrashBrowser RenderKillDoesNotCrashBrowser
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolDeviceEmulationTest,
                        MAYBE_RenderKillDoesNotCrashBrowser) {
   NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
@@ -3440,12 +3287,7 @@ class DevToolsProtocolDeviceEmulationPrerenderTest
   test::PrerenderTestHelper prerender_helper_;
 };
 
-// Setting frame size (through RWHV) is not supported on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_DeviceSize DISABLED_DeviceSize
-#else
 #define MAYBE_DeviceSize DeviceSize
-#endif
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolDeviceEmulationPrerenderTest,
                        DevicePostureOverrideDuringPrerenderActivation) {
   content::SetupCrossSiteRedirector(embedded_test_server());
@@ -3641,8 +3483,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsProtocolBackForwardCacheTest, Basic) {
   EXPECT_EQ("page1", Evaluate("state", FROM_HERE));
 }
 
-// Download tests are flaky on Android: https://crbug.com/7546
-#if !BUILDFLAG(IS_ANDROID)
 namespace {
 
 static DownloadManagerImpl* DownloadManagerForShell(Shell* shell) {
@@ -4119,7 +3959,6 @@ IN_PROC_BROWSER_TEST_F(DevToolsDownloadContentTest, DISABLED_MultiDownload) {
   ASSERT_TRUE(base::ContentsEqual(
       file2, GetTestFilePath("download", "download-test.lib")));
 }
-#endif  // !defined(ANDROID)
 
 IN_PROC_BROWSER_TEST_F(DevToolsProtocolTest, UnsafeOperations) {
   NavigateToURLBlockUntilNavigationsComplete(shell(), GURL("about:blank"), 1);
@@ -4392,12 +4231,7 @@ class FakeSystemTracingDevToolsProtocolTest
   std::unique_ptr<tracing::MockSystemService> system_service_;
 };
 
-// No system consumer support on Android to reduce Chrome binary size.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_TracingWithFakeSystemBackend DISABLED_TracingWithFakeSystemBackend
-#else
 #define MAYBE_TracingWithFakeSystemBackend TracingWithFakeSystemBackend
-#endif
 IN_PROC_BROWSER_TEST_F(FakeSystemTracingDevToolsProtocolTest,
                        MAYBE_TracingWithFakeSystemBackend) {
   EXPECT_TRUE(StartSystemTrace());
@@ -4415,12 +4249,7 @@ class FakeSystemTracingForbiddenDevToolsProtocolTest
   }
 };
 
-// No system consumer support on Android to reduce Chrome binary size.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_SystemConsumerForbidden DISABLED_SystemConsumerForbidden
-#else
 #define MAYBE_SystemConsumerForbidden SystemConsumerForbidden
-#endif
 IN_PROC_BROWSER_TEST_F(FakeSystemTracingForbiddenDevToolsProtocolTest,
                        MAYBE_SystemConsumerForbidden) {
   EXPECT_FALSE(StartSystemTrace());
@@ -4754,41 +4583,6 @@ IN_PROC_BROWSER_TEST_F(NetworkResponseProtocolECHTest,
   std::optional<bool> ech = response.FindBoolByDottedPath(
       "response.securityDetails.encryptedClientHello");
   EXPECT_EQ(true, ech);
-}
-
-IN_PROC_BROWSER_TEST_F(
-    PrerenderDevToolsProtocolTest,
-    PrerenderStatusUpdatedReportsFailureWithDisallowedMojoInterface) {
-  base::HistogramTester histogram_tester;
-  ASSERT_TRUE(embedded_test_server()->Start());
-  const GURL kInitialUrl = GetUrl("/empty.html");
-  const GURL kPrerenderingUrl = GetUrl("/empty.html?prerender");
-
-  // Navigate to an initial page.
-  ASSERT_TRUE(NavigateToURL(shell(), kInitialUrl));
-
-  // Make a prerendered page.
-  PrerenderHostId host_id = AddPrerender(kPrerenderingUrl);
-  auto* prerender_render_frame_host = GetPrerenderedMainFrameHost(host_id);
-  Attach();
-  SendCommandSync("Preload.enable");
-
-  // Executing `navigator.getGamepads()` to start binding the GamepadMonitor
-  // interface, and this is expected to cause prerender cancellation because
-  // the API is disallowed.
-  ExecuteScriptAsyncWithoutUserGesture(prerender_render_frame_host,
-                                       "navigator.getGamepads()");
-
-  base::DictValue result;
-  while (true) {
-    result = WaitForNotification("Preload.prerenderStatusUpdated", true);
-    if (*result.FindString("status") == "Failure") {
-      break;
-    }
-  }
-
-  EXPECT_THAT(*result.FindString("disallowedMojoInterface"),
-              Eq("device.mojom.GamepadMonitor"));
 }
 
 IN_PROC_BROWSER_TEST_F(

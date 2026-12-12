@@ -14,7 +14,6 @@
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/favicon/core/fallback_url_util.h"
 #include "components/favicon/core/favicon_service.h"
-#include "components/password_manager/content/common/web_ui_constants.h"
 #include "content/public/browser/favicon_status.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -184,13 +183,10 @@ bool ShouldThemifyFavicon(GURL url) {
   if (!url.SchemeIs(content::kChromeUIScheme)) {
     return false;
   }
-  return url.host() != chrome::kChromeUIAppLauncherPageHost &&
-         url.host() != chrome::kChromeUIHelpHost &&
+  return url.host() != chrome::kChromeUIHelpHost &&
          url.host() != chrome::kChromeUIVersionHost &&
          url.host() != chrome::kChromeUINetExportHost &&
-         url.host() != chrome::kChromeUINewTabHost &&
-         url.host() != chrome::kChromeUIContextualTasksHost &&
-         url.host() != password_manager::kChromeUIPasswordManagerHost;
+         url.host() != chrome::kChromeUINewTabHost;
 }
 
 bool ShouldThemifyFaviconForEntry(content::NavigationEntry* entry) {
@@ -201,10 +197,9 @@ bool ShouldThemifyFaviconForEntry(content::NavigationEntry* entry) {
     return true;
   }
 
-  // Themify favicon for the default NTP and incognito NTP.
+  // Themify favicon for the incognito and guest NTP.
   if (actual_url.SchemeIs(content::kChromeUIScheme)) {
-    return actual_url.host() == chrome::kChromeUINewTabPageHost ||
-           actual_url.host() == chrome::kChromeUINewTabHost;
+    return actual_url.host() == chrome::kChromeUINewTabHost;
   }
 
   return false;

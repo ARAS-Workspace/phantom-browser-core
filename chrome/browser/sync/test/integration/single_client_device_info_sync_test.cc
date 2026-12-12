@@ -6,13 +6,9 @@
 
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
-#include "base/test/metrics/histogram_tester.h"
-#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
-#include "chrome/browser/metrics/testing/metrics_consent_override.h"
-#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/browser/sync/test/integration/bookmarks_helper.h"
 #include "chrome/browser/sync/test/integration/committed_all_nudged_changes_checker.h"
@@ -20,9 +16,7 @@
 #include "chrome/browser/sync/test/integration/sync_service_impl_harness.h"
 #include "chrome/browser/sync/test/integration/sync_test.h"
 #include "components/browser_sync/browser_sync_switches.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/features.h"
 #include "components/sync/base/time.h"
@@ -31,7 +25,6 @@
 #include "components/sync/protocol/sync.pb.h"
 #include "components/sync/protocol/sync_entity.pb.h"
 #include "components/sync/protocol/sync_enums.pb.h"
-#include "components/sync/service/device_statistics_tracker.h"
 #include "components/sync/test/fake_server.h"
 #include "components/sync_device_info/device_info.h"
 #include "components/sync_device_info/device_info_sync_service.h"
@@ -39,13 +32,8 @@
 #include "components/sync_device_info/device_info_util.h"
 #include "components/sync_device_info/device_name_util.h"
 #include "content/public/test/browser_test.h"
-#include "content/public/test/test_launcher.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -58,7 +46,6 @@ using syncer::DataTypeSet;
 using testing::AllOf;
 using testing::Contains;
 using testing::ElementsAre;
-using testing::IsEmpty;
 using testing::IsSupersetOf;
 using testing::Not;
 using testing::UnorderedElementsAre;
@@ -183,17 +170,9 @@ class SingleClientDeviceInfoSyncTest
     : public SyncTest,
       public testing::WithParamInterface<SyncTest::SetupSyncMode> {
  public:
-  explicit SingleClientDeviceInfoSyncTest(
-      bool enable_device_statistics_metrics = false)
-      : SyncTest(SINGLE_CLIENT) {
+  SingleClientDeviceInfoSyncTest() : SyncTest(SINGLE_CLIENT) {
     std::vector<base::test::FeatureRefAndParams> enabled_features;
     std::vector<base::test::FeatureRef> disabled_features;
-    if (enable_device_statistics_metrics) {
-      enabled_features.emplace_back(
-          syncer::kSyncRecordDeviceStatisticsMetrics,
-          base::FieldTrialParams{
-              {syncer::kSyncRecordDeviceStatisticsMetricsDelay.name, "0"}});
-    }
     if (GetSetupSyncMode() == SetupSyncMode::kSyncTransportOnly) {
       enabled_features.emplace_back(syncer::kReplaceSyncPromosWithSignInPromos,
                                     base::FieldTrialParams{});
@@ -264,33 +243,6 @@ INSTANTIATE_TEST_SUITE_P(,
                          GetSyncTestModes(),
                          testing::PrintToStringParamName());
 
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
-                       UmaEnabledSetFullHardwareClass) {
-  bool uma_enabled = true;
-  ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
-      &uma_enabled);
-  ASSERT_TRUE(SetupSync());
-
-  EXPECT_THAT(fake_server_->GetSyncEntitiesByDataType(syncer::DEVICE_INFO),
-              Contains(HasFullHardwareClass()));
-
-  ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(nullptr);
-}
-
-IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
-                       UmaDisabledFullHardwareClassEmpty) {
-  bool uma_enabled = false;
-  ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
-      &uma_enabled);
-  ASSERT_TRUE(SetupSync());
-
-  EXPECT_THAT(fake_server_->GetSyncEntitiesByDataType(syncer::DEVICE_INFO),
-              Contains(IsFullHardwareClassEmpty()));
-
-  ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(nullptr);
-}
-#else
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                        UmaEnabledFullHardwareClassOnNonChromeOS) {
   bool uma_enabled = true;
@@ -303,7 +255,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
 
   ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(nullptr);
 }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest, CommitLocalDevice) {
   ASSERT_TRUE(SetupSync());
@@ -313,26 +264,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest, CommitLocalDevice) {
                   ElementsAre(HasCacheGuid(GetLocalCacheGuid())))
                   .Wait());
 }
-
-// ChromeOS doesn't support sign-out.
-#if !BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
-                       ShouldDeleteDeviceInfoOnServerWhenSignedOut) {
-  ASSERT_TRUE(SetupSync());
-
-  // The local device should eventually be committed to the server.
-  ASSERT_TRUE(ServerDeviceInfoMatchChecker(
-                  ElementsAre(HasCacheGuid(GetLocalCacheGuid())))
-                  .Wait());
-
-  // Sign out. This should trigger a SyncDisabledEvent to the server.
-  GetClient(0)->SignOutPrimaryAccount();
-
-  // The FakeServer should receive a SyncDisabledEvent and generate a tombstone,
-  // leaving 0 normal DeviceInfo entities. Wait for it.
-  EXPECT_TRUE(ServerDeviceInfoMatchChecker(IsEmpty()).Wait());
-}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest, DownloadRemoteDevices) {
   InjectDeviceInfoEntityToServer(/*suffix=*/1);
@@ -462,17 +393,7 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                            ModelEntryHasCacheGuid(CacheGuidForSuffix(1))));
 }
 
-// On ChromeOS, Sync-the-feature gets started automatically once a primary
-// account is signed in and transport mode is not a thing.
-#if !BUILDFLAG(IS_CHROMEOS)
-
-// TODO(crbug.com/40756482): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CommitLocalDevice_TransportOnly \
-  DISABLED_CommitLocalDevice_TransportOnly
-#else
 #define MAYBE_CommitLocalDevice_TransportOnly CommitLocalDevice_TransportOnly
-#endif  // BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                        MAYBE_CommitLocalDevice_TransportOnly) {
   // Setup a primary account, but don't actually enable Sync-the-feature (so
@@ -488,14 +409,8 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                   .Wait());
 }
 
-// TODO(crbug.com/40756482): Flaky on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_DownloadRemoteDevices_TransportOnly \
-  DISABLED_DownloadRemoteDevices_TransportOnly
-#else
 #define MAYBE_DownloadRemoteDevices_TransportOnly \
   DownloadRemoteDevices_TransportOnly
-#endif  // BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                        MAYBE_DownloadRemoteDevices_TransportOnly) {
   InjectDeviceInfoEntityToServer(/*suffix=*/1);
@@ -512,8 +427,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
               IsSupersetOf({HasCacheGuid(CacheGuidForSuffix(1)),
                             HasCacheGuid(CacheGuidForSuffix(2))}));
 }
-
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                        ShouldSetTheOnlyClientFlag) {
@@ -673,72 +586,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                    .single_client_with_standalone_invalidations());
 }
 
-// This test verifies that single_client optimization flag is not set after
-// DeviceInfo has been received (even within the same sync cycle).
-IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
-                       ShouldNotPopulateTheOnlyClientWhenDeviceInfoUpdated) {
-  ASSERT_TRUE(SetupSync());
-
-  const std::vector<sync_pb::SyncEntity> server_device_infos =
-      GetFakeServer()->GetSyncEntitiesByDataType(syncer::DEVICE_INFO);
-  ASSERT_THAT(server_device_infos,
-              ElementsAre(HasCacheGuid(GetLocalCacheGuid())));
-
-  // Simulate going offline to have both downloading and committing updates in
-  // the same sync cycle.
-  DisableNetwork();
-
-  // Add a DeviceInfo tombstone to cause a commit request (removing local
-  // DeviceInfo will cause its reupload).
-  GetFakeServer()->InjectEntity(
-      syncer::PersistentTombstoneEntity::CreateFromEntity(
-          server_device_infos.front()));
-
-  // Simulate DeviceInfo update from a new remote client.
-  InjectDeviceInfoEntityToServer(/*suffix=*/1);
-
-  // Simulate going online. This starts a new sync cycle with both GetUpdates
-  // and Commit requests.
-  EnableNetwork();
-
-  // Waiting for a local DeviceInfo reupload.
-  ASSERT_TRUE(ServerDeviceInfoMatchChecker(
-                  UnorderedElementsAre(HasCacheGuid(GetLocalCacheGuid()),
-                                       HasCacheGuid(CacheGuidForSuffix(1))))
-                  .Wait());
-
-  sync_pb::ClientToServerMessage message;
-  GetFakeServer()->GetLastCommitMessage(&message);
-
-  // Verify that all the optimization flags are omitted.
-  EXPECT_FALSE(message.commit().config_params().single_client());
-  EXPECT_FALSE(message.commit()
-                   .config_params()
-                   .single_client_with_standalone_invalidations());
-  EXPECT_THAT(message.commit()
-                  .config_params()
-                  .fcm_registration_tokens_for_interested_clients(),
-              IsEmpty());
-}
-
-IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
-                       ShouldReuploadLocalDeviceIfRemovedFromServer) {
-  ASSERT_TRUE(SetupSync());
-
-  const std::vector<sync_pb::SyncEntity> server_device_infos =
-      GetFakeServer()->GetSyncEntitiesByDataType(syncer::DEVICE_INFO);
-  ASSERT_THAT(server_device_infos, Contains(HasCacheGuid(GetLocalCacheGuid())));
-
-  GetFakeServer()->InjectEntity(
-      syncer::PersistentTombstoneEntity::CreateFromEntity(
-          server_device_infos.front()));
-
-  // On receiving the tombstone, the client should reupload its own device info.
-  EXPECT_TRUE(ServerDeviceInfoMatchChecker(
-                  ElementsAre(HasCacheGuid(GetLocalCacheGuid())))
-                  .Wait());
-}
-
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                        ShouldRetryDeviceInfoCommitOnAuthError) {
   ASSERT_TRUE(SetupSync());
@@ -761,9 +608,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                   .Wait());
 }
 
-// PRE_* tests aren't supported on Android browser tests.
-#if !BUILDFLAG(IS_ANDROID)
-
 IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
                        PRE_ShouldNotSendDeviceInfoAfterBrowserRestart) {
   ASSERT_TRUE(SetupSync());
@@ -775,7 +619,6 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
       fake_server_->GetSyncEntitiesByDataType(syncer::DEVICE_INFO);
   ASSERT_TRUE(SetupClients());
   ASSERT_TRUE(GetClient(0)->AwaitSyncTransportActive());
-  ASSERT_TRUE(GetClient(0)->AwaitInvalidationsStatus(/*expected_status=*/true));
 
   // Ensure any pending local changes are committed.
   CommittedAllNudgedChangesChecker(GetSyncService(0)).Wait();
@@ -787,253 +630,5 @@ IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoSyncTest,
   ASSERT_EQ(1U, entities_after.size());
   EXPECT_EQ(entities_before.front().mtime(), entities_after.front().mtime());
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-class SingleClientDeviceInfoWithDeviceStatisticsSyncTest
-    : public SingleClientDeviceInfoSyncTest {
- public:
-  explicit SingleClientDeviceInfoWithDeviceStatisticsSyncTest(
-      bool metrics_consent_value = true)
-      : SingleClientDeviceInfoSyncTest(
-            /*enable_device_statistics_metrics=*/true),
-        metrics_consent_value_(metrics_consent_value) {}
-
-  void SetUpInProcessBrowserTestFixture() override {
-    create_services_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(base::BindRepeating(
-                &SingleClientDeviceInfoWithDeviceStatisticsSyncTest::
-                    OnWillCreateBrowserContextServices,
-                base::Unretained(this)));
-  }
-
- protected:
-  // Note: The HistogramTester must be created before the test body, since
-  // otherwise it's a race condition whether the default test profile manages to
-  // record the metrics first or not.
-  base::HistogramTester histograms_;
-
- private:
-  void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
-    // Note: On Android 10 (API level 29), setting the metrics consent override
-    // causes the test setup to time out, see crbug.com/483394870. The tests
-    // that rely on this are similarly short-circuited.
-#if BUILDFLAG(IS_ANDROID)
-    if (base::android::android_info::sdk_int() <
-        base::android::android_info::SDK_VERSION_R) {
-      return;
-    }
-#endif  // BUILDFLAG(IS_ANDROID)
-
-    // Note: The `MetricsConsentOverride` must be set *after*
-    // `g_browser_process` has been initialized, but *before* the KeyedServices
-    // have been created (since SyncService creation kicks off the metrics
-    // recording).
-    // In PRE_ tests, do *not* set metrics consent, otherwise the following
-    // proper test wouldn't record the metrics due to the once-per-day limit.
-    metrics_consent_.emplace(metrics_consent_value_ && !content::IsPreTest());
-  }
-
-  const bool metrics_consent_value_;
-  base::CallbackListSubscription create_services_subscription_;
-  std::optional<metrics::test::MetricsConsentOverride> metrics_consent_;
-};
-
-INSTANTIATE_TEST_SUITE_P(,
-                         SingleClientDeviceInfoWithDeviceStatisticsSyncTest,
-                         GetSyncTestModes(),
-                         testing::PrintToStringParamName());
-
-class SingleClientDeviceInfoWithDeviceStatisticsWithoutConsentSyncTest
-    : public SingleClientDeviceInfoWithDeviceStatisticsSyncTest {
- public:
-  SingleClientDeviceInfoWithDeviceStatisticsWithoutConsentSyncTest()
-      : SingleClientDeviceInfoWithDeviceStatisticsSyncTest(false) {}
-};
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    SingleClientDeviceInfoWithDeviceStatisticsWithoutConsentSyncTest,
-    GetSyncTestModes(),
-    testing::PrintToStringParamName());
-
-IN_PROC_BROWSER_TEST_P(
-    SingleClientDeviceInfoWithDeviceStatisticsWithoutConsentSyncTest,
-    ShouldNotRecordDeviceStatisticsMetrics) {
-  // Simulate that the primary account has two other devices.
-  InjectDeviceInfoEntityToServer(1);
-  InjectDeviceInfoEntityToServer(2);
-
-  ASSERT_TRUE(SetupSync());
-
-  // Wait long enough so that the DeviceStatisticsTracker would've started, if
-  // it were going to.
-  const base::Time wait_start = base::Time::Now();
-  const base::TimeDelta wait_time = std::max(
-      base::Seconds(1), syncer::kSyncRecordDeviceStatisticsMetricsDelay.Get());
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return base::Time::Now() - wait_start > wait_time; }));
-
-  histograms_.ExpectTotalCount("Sync.DeviceStatistics.RequestsStartedCount", 0,
-                               FROM_HERE);
-  histograms_.ExpectTotalCount("Sync.DeviceStatistics.Outcome.Overall2", 0,
-                               FROM_HERE);
-}
-
-IN_PROC_BROWSER_TEST_P(
-    SingleClientDeviceInfoWithDeviceStatisticsSyncTest,
-    PRE_ShouldRecordDeviceStatisticsMetricsWithPrimaryAccount) {
-  // Simulate that the primary account has two other devices.
-  InjectDeviceInfoEntityToServer(1);
-  InjectDeviceInfoEntityToServer(2);
-
-  // Sign in, to ensure that during startup of the following test, there is
-  // already a primary account.
-  ASSERT_TRUE(SetupSync());
-}
-
-IN_PROC_BROWSER_TEST_P(SingleClientDeviceInfoWithDeviceStatisticsSyncTest,
-                       ShouldRecordDeviceStatisticsMetricsWithPrimaryAccount) {
-  // Note: On Android 10 (API level 29), setting the metrics consent override
-  // causes the test setup to time out, see crbug.com/483394870, so this test
-  // cannot run.
-#if BUILDFLAG(IS_ANDROID)
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_R) {
-    return;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-
-  ASSERT_TRUE(SetupClients());
-
-  // Wait for the test profile's statistics request to complete. Only check
-  // the specific bucket rather than total sample count, since the default
-  // profile may also record a sample but with unreliable timing.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return histograms_.GetBucketCount(
-               "Sync.DeviceStatistics.Outcome.Overall2",
-               syncer::DeviceStatisticsTracker::
-                   AccountsHaveOtherDevicesSummary::kPrimaryYesNonPrimaryNA) >=
-           1;
-  }));
-
-  // Note: Since the default profile doesn't have any signed-in accounts, it
-  // shouldn't have started any requests, so there should be only one request.
-  // On Android, where the default profile is used, this histogram may get
-  // recorded before the test body, and thus before the HistogramTester is
-  // instantiated.
-#if !BUILDFLAG(IS_ANDROID)
-  histograms_.ExpectUniqueSample("Sync.DeviceStatistics.RequestsStartedCount",
-                                 /*sample=*/1, /*expected_bucket_count=*/1,
-                                 FROM_HERE);
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-  histograms_.ExpectUniqueSample(
-      "Sync.DeviceStatistics.RequestsCompletedSuccess",
-      syncer::DeviceStatisticsTracker::RequestsCompletedSuccess::kAllSucceeded,
-      /*expected_bucket_count=*/1, FROM_HERE);
-
-  histograms_.ExpectBucketCount(
-      "Sync.DeviceStatistics.Outcome.Overall2",
-      syncer::DeviceStatisticsTracker::AccountsHaveOtherDevicesSummary::
-          kPrimaryYesNonPrimaryNA,
-      /*expected_count=*/1, FROM_HERE);
-
-  histograms_.ExpectUniqueSample(
-      "Sync.DeviceStatistics.Outcome.PrimaryAccount.NumberOfAdditionalClients2",
-      /*sample=*/2,
-      /*expected_bucket_count=*/1, FROM_HERE);
-}
-
-// On ChromeOS, there is always a primary account, so this test doesn't apply.
-#if !BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_P(
-    SingleClientDeviceInfoWithDeviceStatisticsSyncTest,
-    PRE_ShouldRecordDeviceStatisticsMetricsWithoutPrimaryAccount) {
-  // Simulate that the account has two other devices. (Note that the FakeServer
-  // doesn't actually know anything about accounts, so it'll return those
-  // devices also for the non-primary account that's set up below.)
-  InjectDeviceInfoEntityToServer(1);
-  InjectDeviceInfoEntityToServer(2);
-
-  // Sign in, to ensure that during startup of the following test, there is
-  // already a signed-in (but non-primary) account.
-  ASSERT_TRUE(SetupClients());
-
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(GetProfile(0));
-  signin::AccountAvailabilityOptionsBuilder options =
-      signin::AccountAvailabilityOptionsBuilder().WithGaiaId(
-          GetClient(0)->GetGaiaIdForAccount(SyncTestAccount::kDefaultAccount));
-  signin::MakeAccountAvailable(identity_manager,
-                               options.Build(GetClient(0)->GetEmailForAccount(
-                                   SyncTestAccount::kDefaultAccount)));
-}
-
-// TODO(crbug.com/483936092): signin::MakeAccountAvailable() (needed by the PRE_
-// test) doesn't work on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_ShouldRecordDeviceStatisticsMetricsWithoutPrimaryAccount \
-  DISABLED_ShouldRecordDeviceStatisticsMetricsWithoutPrimaryAccount
-#else
-#define MAYBE_ShouldRecordDeviceStatisticsMetricsWithoutPrimaryAccount \
-  ShouldRecordDeviceStatisticsMetricsWithoutPrimaryAccount
-#endif
-IN_PROC_BROWSER_TEST_P(
-    SingleClientDeviceInfoWithDeviceStatisticsSyncTest,
-    MAYBE_ShouldRecordDeviceStatisticsMetricsWithoutPrimaryAccount) {
-  // Note: On Android 10 (API level 29), setting the metrics consent override
-  // causes the test setup to time out, see crbug.com/483394870, so this test
-  // cannot run.
-#if BUILDFLAG(IS_ANDROID)
-  if (base::android::android_info::sdk_int() <
-      base::android::android_info::SDK_VERSION_R) {
-    return;
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
-
-  ASSERT_TRUE(SetupClients());
-
-  // Wait for the test profile's statistics request to complete. Only check
-  // the specific bucket rather than total sample count, since the default
-  // profile may also record a sample but with unreliable timing.
-  EXPECT_TRUE(base::test::RunUntil([&]() {
-    return histograms_.GetBucketCount(
-               "Sync.DeviceStatistics.Outcome.Overall2",
-               syncer::DeviceStatisticsTracker::
-                   AccountsHaveOtherDevicesSummary::kPrimaryNANonPrimaryYes) >=
-           1;
-  }));
-
-  // Note: Since the default profile doesn't have any signed-in accounts, it
-  // shouldn't have started any requests, so there should be only one request.
-  // On Android, where the default profile is used, this histogram may get
-  // recorded before the test body, and thus before the HistogramTester is
-  // instantiated.
-#if !BUILDFLAG(IS_ANDROID)
-  histograms_.ExpectUniqueSample("Sync.DeviceStatistics.RequestsStartedCount",
-                                 /*sample=*/1, /*expected_bucket_count=*/1,
-                                 FROM_HERE);
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-  histograms_.ExpectUniqueSample(
-      "Sync.DeviceStatistics.RequestsCompletedSuccess",
-      syncer::DeviceStatisticsTracker::RequestsCompletedSuccess::kAllSucceeded,
-      /*expected_bucket_count=*/1, FROM_HERE);
-
-  histograms_.ExpectBucketCount(
-      "Sync.DeviceStatistics.Outcome.Overall2",
-      syncer::DeviceStatisticsTracker::AccountsHaveOtherDevicesSummary::
-          kPrimaryNANonPrimaryYes,
-      /*expected_count=*/1, FROM_HERE);
-
-  histograms_.ExpectUniqueSample(
-      "Sync.DeviceStatistics.Outcome.NonPrimaryAccount."
-      "NumberOfAdditionalClients2",
-      /*sample=*/2,
-      /*expected_bucket_count=*/1, FROM_HERE);
-}
-
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace

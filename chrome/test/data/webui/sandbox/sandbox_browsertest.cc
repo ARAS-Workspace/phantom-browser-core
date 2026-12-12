@@ -8,7 +8,7 @@
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_test.h"
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 class SandboxStatusUITest : public WebUIMochaBrowserTest {
  protected:
   SandboxStatusUITest() { set_test_loader_host(chrome::kChromeUISandboxHost); }
@@ -34,17 +34,6 @@ IN_PROC_BROWSER_TEST_F(SandboxStatusUITest, testSUIDorNamespaceSandboxEnabled) {
 // The seccomp-bpf sandbox is also not compatible with ASAN.
 IN_PROC_BROWSER_TEST_F(SandboxStatusUITest, testBPFSandboxEnabled) {
   RunTestCase("BPFSandboxEnabled");
-}
-#endif
-
-#if BUILDFLAG(IS_WIN)
-// This test is for Windows only.
-using SandboxStatusWindowsUITest = WebUIMochaBrowserTest;
-// TODO(crbug.com/40670321) Flaky on Windows.
-IN_PROC_BROWSER_TEST_F(SandboxStatusWindowsUITest, DISABLED_testSandboxStatus) {
-  set_test_loader_host(chrome::kChromeUISandboxHost);
-  RunTestWithoutTestLoader("sandbox/sandbox_test.js",
-                           "runMochaTest('Sandbox', 'SandboxStatus')");
 }
 #endif
 

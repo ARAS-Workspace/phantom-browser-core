@@ -14,18 +14,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if !BUILDFLAG(IS_ANDROID)
-#include "base/test/scoped_feature_list.h"
-#include "chrome/browser/ui/hats/hats_service_factory.h"  // nogncheck
-#include "chrome/browser/ui/hats/mock_hats_service.h"     // nogncheck
-#include "chrome/browser/ui/hats/survey_config.h"         // nogncheck
-#include "components/permissions/constants.h"
-#include "components/permissions/permission_hats_trigger_helper.h"
-#include "components/prefs/pref_service.h"
-#include "components/unified_consent/pref_names.h"
-#endif
-
-#if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
 #include <optional>
 #include <string>
 
@@ -42,46 +31,24 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "url/gurl.h"
 #include "url/origin.h"
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 class ChromePermissionsClientTest : public ChromeRenderViewHostTestHarness {
  public:
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
-#if !BUILDFLAG(IS_ANDROID)
-    permissions::PermissionHatsTriggerHelper::SetIsTest();
     TemplateURLServiceFactory::GetInstance()->SetTestingFactoryAndUse(
         profile(),
         base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
-#endif
     permissions::PermissionRequestManager::CreateForWebContents(web_contents());
   }
 
-#if !BUILDFLAG(IS_ANDROID)
  private:
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
-#endif
 };
 
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(ChromePermissionsClientTest,
-       MaybeCreateMessageUINeverQuietForUpgradeToPrecise) {
-  auto request = std::make_unique<permissions::MockPermissionRequest>(
-      GURL(permissions::MockPermissionRequest::kDefaultOrigin),
-      permissions::RequestType::kGeolocation,
-      permissions::PermissionRequestGestureType::GESTURE,
-      permissions::GeolocationPromptType::kUpgradeToPrecise);
-
-  base::WeakPtr<permissions::PermissionPromptAndroid> dummy_prompt;
-
-  auto* client = ChromePermissionsClient::GetInstance();
-  auto message_ui =
-      client->MaybeCreateMessageUI(web_contents(), *request, dummy_prompt);
-
-  EXPECT_FALSE(message_ui);
-}
-#elif BUILDFLAG(ENABLE_EXTENSIONS)
+#if BUILDFLAG(ENABLE_EXTENSIONS)
 namespace {
 
 constexpr char kExtensionOrigin[] =
@@ -185,88 +152,21 @@ TEST_F(ChromePermissionsClientMimeHandlerTest,
       embedder->GetLastCommittedOrigin().GetURL(), embedder);
   EXPECT_FALSE(outside.has_value());
 }
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if !BUILDFLAG(IS_ANDROID)
-TEST_F(ChromePermissionsClientTest, HaTSUrlReportedOnlyIfOptedIn) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{permissions::features::kPermissionsPromptSurvey,
-        {{"probability_vector", "1.0"},
-         {"survey_display_time", "OnPromptResolved"},
-         {"trigger_id", "pqEK9eaX30ugnJ3q1cK0UsVJTo1z"}}}},
-      {});
-
-  HatsServiceFactory::GetInstance()->SetTestingFactory(
-      profile(), base::BindRepeating(&BuildMockHatsService));
-  auto* mock_hats_service =
-      static_cast<MockHatsService*>(HatsServiceFactory::GetForProfile(
-          profile(), /*create_if_necessary=*/true));
-
-  GURL kTestUrl("about:blank");
-  NavigateAndCommit(kTestUrl);
-
-  // Case 1: User is opted out of URL-keyed anonymized data collection.
-  profile()->GetPrefs()->SetBoolean(
-      unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, false);
-
-  EXPECT_CALL(*mock_hats_service,
-              LaunchSurvey(kHatsSurveyTriggerPermissionsPrompt, testing::_,
-                           testing::_, testing::_,
-                           testing::Contains(testing::Pair(
-                               permissions::kPermissionPromptSurveyUrlKey, "")),
-                           testing::_, testing::_));
-
-  ChromePermissionsClient::GetInstance()->TriggerPromptHatsSurveyIfEnabled(
-      web_contents(), permissions::RequestType::kNotifications,
-      permissions::PermissionAction::GRANTED,
-      permissions::PermissionPromptDisposition::ANCHORED_BUBBLE,
-      permissions::PermissionPromptDispositionReason::DEFAULT_FALLBACK,
-      permissions::PermissionRequestGestureType::GESTURE, base::Minutes(1),
-      /*is_post_prompt=*/true, kTestUrl, std::nullopt, CONTENT_SETTING_DEFAULT,
-      base::DoNothing(), std::monostate());
-
-  testing::Mock::VerifyAndClearExpectations(mock_hats_service);
-
-  // Case 2: User is opted in to URL-keyed anonymized data collection.
-  profile()->GetPrefs()->SetBoolean(
-      unified_consent::prefs::kUrlKeyedAnonymizedDataCollectionEnabled, true);
-
-  EXPECT_CALL(*mock_hats_service,
-              LaunchSurvey(kHatsSurveyTriggerPermissionsPrompt, testing::_,
-                           testing::_, testing::_,
-                           testing::Contains(testing::Pair(
-                               permissions::kPermissionPromptSurveyUrlKey,
-                               kTestUrl.spec())),
-                           testing::_, testing::_));
-
-  ChromePermissionsClient::GetInstance()->TriggerPromptHatsSurveyIfEnabled(
-      web_contents(), permissions::RequestType::kNotifications,
-      permissions::PermissionAction::GRANTED,
-      permissions::PermissionPromptDisposition::ANCHORED_BUBBLE,
-      permissions::PermissionPromptDispositionReason::DEFAULT_FALLBACK,
-      permissions::PermissionRequestGestureType::GESTURE, base::Minutes(1),
-      /*is_post_prompt=*/true, kTestUrl, std::nullopt, CONTENT_SETTING_DEFAULT,
-      base::DoNothing(), std::monostate());
-}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 TEST_F(ChromePermissionsClientTest, CanBypassEmbeddingOriginCheckWebUI) {
   auto* client = ChromePermissionsClient::GetInstance();
   GURL dummy_requesting("about:blank");
 
-  // NTP / New Tab:
-  EXPECT_TRUE(client->CanBypassEmbeddingOriginCheck(
+  // New Tab: the embedding origin check is not bypassed.
+  EXPECT_FALSE(client->CanBypassEmbeddingOriginCheck(
       dummy_requesting, chrome::ChromeUINewTabURLAsGURL()));
-  EXPECT_TRUE(client->CanBypassEmbeddingOriginCheck(
-      dummy_requesting, chrome::ChromeUINewTabPageURLAsGURL()));
 
-  // Omnibox Popup, Omnibox Everywhere & Contextual Tasks:
+  // Omnibox Popup and Omnibox Everywhere:
   EXPECT_TRUE(client->CanBypassEmbeddingOriginCheck(
       dummy_requesting, GURL(chrome::kChromeUIOmniboxPopupURL)));
   EXPECT_TRUE(client->CanBypassEmbeddingOriginCheck(
       dummy_requesting, GURL(chrome::kChromeUIOmniboxEverywhereURL)));
-  EXPECT_TRUE(client->CanBypassEmbeddingOriginCheck(
-      dummy_requesting, GURL(chrome::kChromeUIContextualTasksURL)));
 
   // Non-WebUI origin should not bypass:
   EXPECT_FALSE(client->CanBypassEmbeddingOriginCheck(dummy_requesting,
@@ -280,40 +180,19 @@ TEST_F(ChromePermissionsClientTest,
   auto* client = ChromePermissionsClient::GetInstance();
   GURL dummy_requesting("about:blank");
 
-  // New Tab, NTP, Omnibox Popup, and Contextual Tasks with subpaths/query
-  // strings:
-  GURL newtab_subpath =
-      chrome::ChromeUINewTabURLAsGURL().Resolve("subpath/page?param=1#hash");
-  GURL ntp_subpath = GURL(chrome::ChromeUINewTabPageURLAsGURL().spec())
-                         .Resolve("subpath/page?param=1#hash");
+  // Omnibox Popup with subpaths/query strings:
   GURL omnibox_subpath = GURL(chrome::kChromeUIOmniboxPopupURL)
                              .Resolve("subpath/page?param=1#hash");
-  GURL contextual_tasks_subpath = GURL(chrome::kChromeUIContextualTasksURL)
-                                      .Resolve("subpath/page?param=1#hash");
 
   EXPECT_TRUE(
-      client->CanBypassEmbeddingOriginCheck(dummy_requesting, newtab_subpath));
-  EXPECT_TRUE(
-      client->CanBypassEmbeddingOriginCheck(dummy_requesting, ntp_subpath));
-  EXPECT_TRUE(
       client->CanBypassEmbeddingOriginCheck(dummy_requesting, omnibox_subpath));
-  EXPECT_TRUE(client->CanBypassEmbeddingOriginCheck(dummy_requesting,
-                                                    contextual_tasks_subpath));
 }
 
 TEST_F(ChromePermissionsClientTest, GetCanonicalOriginOverrideWebUI) {
   auto* client = ChromePermissionsClient::GetInstance();
 
-  GURL ntp_url = chrome::ChromeUINewTabPageURLAsGURL();
   GURL newtab_url = chrome::ChromeUINewTabURLAsGURL();
   GURL omnibox_url(chrome::kChromeUIOmniboxPopupURL);
-  GURL contextual_tasks_url(chrome::kChromeUIContextualTasksURL);
-
-  // NTP embedder + NTP requester -> Overridden to DSE (Google) origin:
-  std::optional<GURL> ntp_override =
-      client->GetCanonicalOriginOverride(ntp_url, newtab_url);
-  EXPECT_TRUE(ntp_override.has_value());
-  EXPECT_EQ(ntp_override->host(), "www.google.com");
 
   // Omnibox popup embedder + requester -> Overridden to DSE (Google) origin:
   std::optional<GURL> omnibox_override =
@@ -329,17 +208,11 @@ TEST_F(ChromePermissionsClientTest, GetCanonicalOriginOverrideWebUI) {
   EXPECT_TRUE(everywhere_override.has_value());
   EXPECT_EQ(everywhere_override->host(), "www.google.com");
 
-  // Contextual tasks embedder + requester -> Overridden to DSE (Google) origin:
-  std::optional<GURL> contextual_override = client->GetCanonicalOriginOverride(
-      contextual_tasks_url, contextual_tasks_url);
-  EXPECT_TRUE(contextual_override.has_value());
-  EXPECT_EQ(contextual_override->host(), "www.google.com");
-
-  // Unmatched requester:
+  // Unmatched requester under New Tab -> Not overridden:
   GURL other_url("about:blank");
   std::optional<GURL> other_override =
       client->GetCanonicalOriginOverride(other_url, newtab_url);
-  EXPECT_EQ(other_override, other_url);
+  EXPECT_FALSE(other_override.has_value());
 }
 
 // Test that GURL is converted to origin so that way subpaths are ignored
@@ -348,24 +221,8 @@ TEST_F(ChromePermissionsClientTest,
        GetCanonicalOriginOverrideWebUIWithSubpaths) {
   auto* client = ChromePermissionsClient::GetInstance();
 
-  GURL newtab_subpath =
-      chrome::ChromeUINewTabURLAsGURL().Resolve("subpath/page?param=1#hash");
-
-  // Add trailing slash via spec since `ChromeUINewTabPageAsGURL()` does not
-  // have trailing slash.
-  GURL ntp_subpath = GURL(chrome::ChromeUINewTabPageURLAsGURL().spec())
-                         .Resolve("subpath/page?param=1#hash");
   GURL omnibox_subpath = GURL(chrome::kChromeUIOmniboxPopupURL)
                              .Resolve("subpath/page?param=1#hash");
-  GURL contextual_tasks_subpath = GURL(chrome::kChromeUIContextualTasksURL)
-                                      .Resolve("subpath/page?param=1#hash");
-
-  // NTP subpath embedder + NTP subpath requester -> Overridden to DSE (Google)
-  // origin:
-  std::optional<GURL> ntp_override =
-      client->GetCanonicalOriginOverride(ntp_subpath, newtab_subpath);
-  EXPECT_TRUE(ntp_override.has_value());
-  EXPECT_EQ(ntp_override->host(), "www.google.com");
 
   // Omnibox popup subpath embedder + requester -> Overridden to DSE (Google)
   // origin:
@@ -373,34 +230,6 @@ TEST_F(ChromePermissionsClientTest,
       client->GetCanonicalOriginOverride(omnibox_subpath, omnibox_subpath);
   EXPECT_TRUE(omnibox_override.has_value());
   EXPECT_EQ(omnibox_override->host(), "www.google.com");
-
-  // Contextual tasks subpath embedder + requester -> Overridden to DSE (Google)
-  // origin:
-  std::optional<GURL> contextual_override = client->GetCanonicalOriginOverride(
-      contextual_tasks_subpath, contextual_tasks_subpath);
-  EXPECT_TRUE(contextual_override.has_value());
-  EXPECT_EQ(contextual_override->host(), "www.google.com");
-}
-
-// Test that GURL is converted to origin so that way subpaths are ignored
-// and only identity is compared.
-TEST_F(ChromePermissionsClientTest, IsFromNewTabPageWebUIWithSubpaths) {
-  auto* client = ChromePermissionsClient::GetInstance();
-
-  // Add trailing slash via spec since `ChromeUINewTabPageAsGURL()` does not
-  // have trailing slash.
-  GURL ntp_subpath = GURL(chrome::ChromeUINewTabPageURLAsGURL().spec())
-                         .Resolve("subpath/page?param=1#hash");
-  GURL newtab_subpath =
-      chrome::ChromeUINewTabURLAsGURL().Resolve("subpath/page?param=1#hash");
-
-  content::OverrideLastCommittedOrigin(web_contents()->GetPrimaryMainFrame(),
-                                       url::Origin::Create(ntp_subpath));
-
-  EXPECT_TRUE(client->IsFromNewTabPage(web_contents(), ntp_subpath,
-                                       /*already_overrode_requester=*/false));
-  EXPECT_TRUE(client->IsFromNewTabPage(web_contents(), newtab_subpath,
-                                       /*already_overrode_requester=*/false));
 }
 
 // Test that GURL is converted to origin so that way subpaths are ignored
@@ -410,8 +239,6 @@ TEST_F(ChromePermissionsClientTest, IsPrivilegedInternalWebUIWithSubpaths) {
 
   GURL omnibox_subpath = GURL(chrome::kChromeUIOmniboxPopupURL)
                              .Resolve("subpath/page?param=1#hash");
-  GURL contextual_tasks_subpath = GURL(chrome::kChromeUIContextualTasksURL)
-                                      .Resolve("subpath/page?param=1#hash");
 
   content::OverrideLastCommittedOrigin(web_contents()->GetPrimaryMainFrame(),
                                        url::Origin::Create(omnibox_subpath));
@@ -427,13 +254,4 @@ TEST_F(ChromePermissionsClientTest, IsPrivilegedInternalWebUIWithSubpaths) {
       client->IsPrivilegedInternalWebUI(web_contents(), everywhere_subpath,
                                         /*already_overrode_requester=*/false));
   EXPECT_TRUE(client->IsPrivilegedInternalWebUIForUIRouting(web_contents()));
-
-  content::OverrideLastCommittedOrigin(
-      web_contents()->GetPrimaryMainFrame(),
-      url::Origin::Create(contextual_tasks_subpath));
-  EXPECT_TRUE(client->IsPrivilegedInternalWebUI(
-      web_contents(), contextual_tasks_subpath,
-      /*already_overrode_requester=*/false));
-  EXPECT_TRUE(client->IsPrivilegedInternalWebUIForUIRouting(web_contents()));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)

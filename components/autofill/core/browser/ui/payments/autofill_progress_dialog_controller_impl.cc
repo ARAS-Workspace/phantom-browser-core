@@ -10,7 +10,6 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/ui/payments/autofill_progress_dialog_controller.h"
 #include "components/autofill/core/browser/ui/payments/autofill_progress_ui_type.h"
@@ -211,12 +210,5 @@ base::WeakPtr<AutofillProgressDialogController>
 AutofillProgressDialogControllerImpl::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
-
-#if BUILDFLAG(IS_IOS)
-base::WeakPtr<AutofillProgressDialogControllerImpl>
-AutofillProgressDialogControllerImpl::GetImplWeakPtr() {
-  return weak_ptr_factory_.GetWeakPtr();
-}
-#endif
 
 }  // namespace autofill

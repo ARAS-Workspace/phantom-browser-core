@@ -46,8 +46,6 @@ struct ParsingTestcase {
   const std::vector<UrlComponent> components;
 };
 
-#if !BUILDFLAG(IS_ANDROID)
-
 // Returns the width of a utf8 or utf16 string using default UI font, or the
 // provided |font_list|.
 float GetWidth(const std::string& utf8,
@@ -261,11 +259,6 @@ TEST(TextEliderTest, TestTrailingEllipsisSlashEllipsisHack) {
 
 // Test eliding of empty strings, URLs with ports, passwords, queries, etc.
 TEST(TextEliderTest, TestElisionSpecialCases) {
-#if BUILDFLAG(IS_WIN)
-  // Needed to bypass DCHECK in GetFallbackFont.
-  base::test::SingleThreadTaskEnvironment task_environment(
-      base::test::SingleThreadTaskEnvironment::MainThreadType::UI);
-#endif
   const std::string kEllipsisStr(gfx::kEllipsis);
   const std::vector<Testcase> testcases = {
       // URL with "www" subdomain (gets removed specially).
@@ -322,17 +315,6 @@ TEST(TextEliderTest, TestFileURLEliding) {
            /* clang-format on */
        }},
 // GURL parses "file:///C:path" differently on windows than it does on posix.
-#if BUILDFLAG(IS_WIN)
-      {"file:///C:path1/path2/path3/filename",
-       {
-           /* clang-format off */
-         "C:/path1/path2/path3/filename",
-         "C:/path1/path2/" + kEllipsisStr + "/filename",
-         "C:/path1/" + kEllipsisStr + "/filename",
-         "C:/" + kEllipsisStr + "/filename",
-           /* clang-format on */
-       }},
-#endif  // BUILDFLAG(IS_WIN)
       {"file://filer/foo/bar/file",
        {
            /* clang-format off */
@@ -395,8 +377,6 @@ TEST(TextEliderTest, TestHostEliding) {
   EXPECT_EQ(u"foo.bar", url_formatter::ElideHost(GURL("http://foo.bar"),
                                                  gfx::FontList(), 2));
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 struct OriginTestData {
   const char* const description;
@@ -680,7 +660,7 @@ TEST(TextEliderTest, FormatUrlForDisplayOmitSchemePathAndTrivialSubdomains) {
       url_formatter::FormatUrlForDisplayOmitSchemePathAndTrivialSubdomains(
           GURL("http://user:pass@google.com/path")));
   EXPECT_EQ(
-      u"chrome://version",
+      u"phantom://version",
       url_formatter::FormatUrlForDisplayOmitSchemePathAndTrivialSubdomains(
           GURL("chrome://version")));
   EXPECT_EQ(
@@ -699,25 +679,7 @@ TEST(TextEliderTest, FormatUrlForDisplayOmitSchemePathAndTrivialSubdomains) {
 
 TEST(TextEliderTest,
      FormatUrlForDisplayOmitSchemePathTrivialSubdomainsAndMobilePrefix) {
-#if BUILDFLAG(IS_IOS)
-  EXPECT_EQ(
-      u"google.com",
-      url_formatter::
-          FormatUrlForDisplayOmitSchemePathTrivialSubdomainsAndMobilePrefix(
-              GURL("http://m.google.com/example")));
-  EXPECT_EQ(
-      u"google.com",
-      url_formatter::
-          FormatUrlForDisplayOmitSchemePathTrivialSubdomainsAndMobilePrefix(
-              GURL("http://www.m.google.com/example")));
-  EXPECT_EQ(
-      u"google.com",
-      url_formatter::
-          FormatUrlForDisplayOmitSchemePathTrivialSubdomainsAndMobilePrefix(
-              GURL("http://m.www.google.com/example")));
-#else
   GTEST_SKIP();
-#endif
 }
 
 }  // namespace

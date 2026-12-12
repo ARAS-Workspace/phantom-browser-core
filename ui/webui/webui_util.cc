@@ -18,7 +18,7 @@
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/webui/resources/grit/webui_resources.h"
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 #include "base/enterprise_util.h"
 #endif
 
@@ -49,9 +49,6 @@ void SetJSModuleDefaults(content::WebUIDataSource* source) {
         "img-src chrome://resources chrome://theme chrome://image "
         "chrome://favicon2 chrome://app-icon chrome://extension-icon "
         "chrome://fileicon "
-#if BUILDFLAG(IS_CHROMEOS)
-        "chrome://chromeos-asset chrome://userimage "
-#endif
         "blob: data: 'self';");
   }
 

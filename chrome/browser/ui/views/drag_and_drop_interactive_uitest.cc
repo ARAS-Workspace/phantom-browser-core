@@ -78,11 +78,6 @@
 #include "url/gurl.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/containers/span.h"
-#include "ui/base/dragdrop/os_exchange_data_provider_win.h"
-#endif
-
 namespace chrome {
 namespace {
 
@@ -745,17 +740,6 @@ class DragAndDropBrowserTest : public InProcessBrowserTest,
     return drag_simulator_->SimulateDragEnter(kMiddleOfRightFrame, file_infos);
   }
 
-#if BUILDFLAG(IS_WIN)
-  bool SimulateDragEnterToRightFrame(
-      const std::vector<std::pair<base::FilePath, base::span<const uint8_t>>>&
-          file_infos,
-      DWORD tymed) {
-    AssertTestPageIsLoaded();
-    return drag_simulator_->SimulateDragEnter(kMiddleOfRightFrame, file_infos,
-                                              tymed);
-  }
-#endif  // BUILDFLAG(IS_WIN)
-
   bool SimulateDropInRightFrame() {
     AssertTestPageIsLoaded();
     return drag_simulator_->SimulateDrop(kMiddleOfRightFrame);
@@ -951,92 +935,9 @@ IN_PROC_BROWSER_TEST_P(DragAndDropBrowserTest, DropValidUrlFromOutside) {
   EXPECT_TRUE(ui_test_utils::IsViewFocused(browser(), VIEW_ID_TAB_CONTAINER));
 }
 
-#if BUILDFLAG(IS_WIN)
-// Scenario: Drag and drop a file from outside the browser and it should have
-// associated file type, fetched from it's diplay_name. Test coverage:
-// dragenter, dragover, drop DOM events. Note: this test uses a file with a
-// known extension and temporary path.
-IN_PROC_BROWSER_TEST_P(DragAndDropBrowserTest, DragAndDropVirtualFiles) {
-  ASSERT_TRUE(NavigateToTestPage("a.test"));
-  ASSERT_TRUE(NavigateRightFrame("a.test", "drop_target.html"));
-  // Prepare a test file with a known extension and temporary path.
-  std::vector<std::pair<base::FilePath, base::span<const uint8_t>>> file_infos;
-  base::FilePath test_file = chrome_test_utils::GetTestFilePath(
-      base::FilePath(), base::FilePath().AppendASCII("test_document.pdf"));
-  file_infos.emplace_back(test_file,
-                          base::byte_span_from_cstring("just some data"));
-
-  // Set up a script in the right frame to listen for dragenter, dragover, and
-  // drop, and record file type for each event.
-  ASSERT_TRUE(ExecJs(GetRightFrame(),
-                     R"(
-      window.eventFileTypes = {dragenter: '', dragover: '', drop: ''};
-      document.addEventListener('dragenter', function(e) {
-        if (e.dataTransfer && e.dataTransfer.items &&
-        e.dataTransfer.items.length > 0) {
-          window.eventFileTypes.dragenter = e.dataTransfer.items[0].type;
-        }
-      });
-      document.addEventListener('dragover', function(e) {
-        if (e.dataTransfer && e.dataTransfer.items &&
-        e.dataTransfer.items.length > 0) {
-          window.eventFileTypes.dragover = e.dataTransfer.items[0].type;
-        }
-      });
-      document.addEventListener('drop', function(e) {
-        if (e.dataTransfer && e.dataTransfer.items &&
-        e.dataTransfer.items.length > 0) {
-          window.eventFileTypes.drop = e.dataTransfer.items[0].type;
-        }
-      });
-    )"));
-
-  // Simulate dragging the file into the right frame.
-  DOMDragEventWaiter dragenter_waiter("dragenter", GetRightFrame());
-  ASSERT_TRUE(SimulateDragEnterToRightFrame(file_infos, TYMED_HGLOBAL));
-  std::string dragenter_event;
-  ASSERT_TRUE(dragenter_waiter.WaitForNextMatchingEvent(&dragenter_event));
-
-  // Simulate dragover event.
-  DOMDragEventWaiter dragover_waiter("dragover", GetRightFrame());
-  ASSERT_TRUE(SimulateMouseMoveToRightFrame());
-  std::string dragover_event;
-  ASSERT_TRUE(dragover_waiter.WaitForNextMatchingEvent(&dragover_event));
-
-  // Simulate drop event.
-  DOMDragEventWaiter drop_waiter("drop", GetRightFrame());
-  ASSERT_TRUE(SimulateDropInRightFrame());
-  std::string drop_event;
-  ASSERT_TRUE(drop_waiter.WaitForNextMatchingEvent(&drop_event));
-
-  // Query the file types received by the renderer for each event.
-  std::string dragenter_type =
-      EvalJs(GetRightFrame(), "window.eventFileTypes.dragenter")
-          .ExtractString();
-  std::string dragover_type =
-      EvalJs(GetRightFrame(), "window.eventFileTypes.dragover").ExtractString();
-  std::string drop_type =
-      EvalJs(GetRightFrame(), "window.eventFileTypes.drop").ExtractString();
-
-  // For a pdf file, the type should be "application/pdf".
-  EXPECT_TRUE(dragenter_type == "application/pdf")
-      << "Renderer received dragenter file type: " << dragenter_type;
-  EXPECT_TRUE(dragover_type == "application/pdf")
-      << "Renderer received dragover file type: " << dragover_type;
-  EXPECT_TRUE(drop_type == "application/pdf")
-      << "Renderer received drop file type: " << drop_type;
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-// Scenario: drag a URL into the Omnibox.  This is a regression test for
+// Scenario: drag a URL into the Omnibox. This is a regression test for
 // https://crbug.com/40496018.
-// TODO(crbug.com/344168586): Very flaky on linux-chromeos-rel bots and
-// consistently failing on linux-chromeos-dbg.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_DropUrlIntoOmnibox DISABLED_DropUrlIntoOmnibox
-#else
 #define MAYBE_DropUrlIntoOmnibox DropUrlIntoOmnibox
-#endif
 IN_PROC_BROWSER_TEST_P(DragAndDropBrowserTest, MAYBE_DropUrlIntoOmnibox) {
   std::string frame_site = use_cross_site_subframe() ? "b.test" : "a.test";
   ASSERT_TRUE(NavigateToTestPage("a.test"));
@@ -1288,14 +1189,8 @@ IN_PROC_BROWSER_TEST_P(DragAndDropBrowserTest, DragStartInFrame) {
   SimulateMouseUp();
 }
 
-#if BUILDFLAG(IS_WIN)
-// There is no known way to execute test-controlled tasks during
-// a drag-and-drop loop run by Windows OS.
-#define MAYBE_DragSameOriginImageBetweenFrames \
-  DISABLED_DragSameOriginImageBetweenFrames
-#elif BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 // Failing to receive final drop event on linux crbug.com/40803504.
-// TODO(crbug.com/442927728): Fix failing test on ChromeOS
 #define MAYBE_DragSameOriginImageBetweenFrames \
   DISABLED_DragSameOriginImageBetweenFrames
 #else
@@ -1326,7 +1221,7 @@ IN_PROC_BROWSER_TEST_P(DragAndDropBrowserTest,
                                /*image_crossorigin_attr=*/false);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_DragCorsSameOriginImageBetweenFrames \
   DISABLED_DragCorsSameOriginImageBetweenFrames
 #else
@@ -1348,7 +1243,7 @@ IN_PROC_BROWSER_TEST_P(DragAndDropBrowserTest,
                                /*image_crossorigin_attr=*/true);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_DragCrossOriginImageBetweenFrames \
   DISABLED_DragCrossOriginImageBetweenFrames
 #else
@@ -1606,11 +1501,7 @@ void DragAndDropBrowserTest::DragImageBetweenFrames_Step3(
                    {"dragstart", "dragleave", "dragenter", "dragend"}));
 }
 
-// There is no known way to execute test-controlled tasks during
-// a drag-and-drop loop run by Windows OS.
-// Also disable the test on Linux due to flaky: crbug.com/40163536
-// TODO(crbug.com/40876472): Enable on ChromeOS once flakiness is fixed.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_DragImageFromDisappearingFrame \
   DISABLED_DragImageFromDisappearingFrame
 #else
@@ -1739,16 +1630,7 @@ void DragAndDropBrowserTest::DragImageFromDisappearingFrame_Step3(
   }
 }
 
-// There is no known way to execute test-controlled tasks during
-// a drag-and-drop loop run by Windows OS.
-// TODO(b:361552512): Flaky on Chrome OS
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_CrossSiteDrag DISABLED_CrossSiteDrag
-#elif BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_CrossSiteDrag DISABLED_CrossSiteDrag
-#else
 #define MAYBE_CrossSiteDrag CrossSiteDrag
-#endif
 
 // Data that needs to be shared across multiple test steps below
 // (i.e. across CrossSiteDrag_Step2 and CrossSiteDrag_Step3).
@@ -1852,13 +1734,7 @@ void DragAndDropBrowserTest::CrossSiteDrag_Step3(
                     "dragend"}));
 }
 
-// There is no known way to execute test-controlled tasks during
-// a drag-and-drop loop run by Windows OS.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_CrossNavCrossSiteDrag DISABLED_CrossNavCrossSiteDrag
-#else
 #define MAYBE_CrossNavCrossSiteDrag CrossNavCrossSiteDrag
-#endif
 
 struct DragAndDropBrowserTest::CrossNavCrossSiteDrag_TestState {
   // Tracks events in the left frame of the initial site.
@@ -1960,11 +1836,7 @@ void DragAndDropBrowserTest::CrossNavCrossSiteDrag_Step3(
                     "dragend"}));
 }
 
-// There is no known way to execute test-controlled tasks during
-// a drag-and-drop loop run by Windows OS.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
-// TODO(crbug.com/442927728): Fix failing test on Linux and ChromeOS
-// https://crbug.com/40248270: Flaky at ChromeOS ASAN and Debug builds
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_CrossTabDrag DISABLED_CrossTabDrag
 #else
 #define MAYBE_CrossTabDrag CrossTabDrag
@@ -2247,14 +2119,9 @@ IN_PROC_BROWSER_TEST_P(DragAndDropBrowserTest, DragUpdateScreenCoordinates) {
 // of a drag operation, and cross-site drags should be allowed across a
 // navigation.
 
-// Injecting input with scaling works as expected on Chromeos.
-#if BUILDFLAG(IS_CHROMEOS)
-constexpr std::initializer_list<double> ui_scaling_factors = {1.0, 1.25, 2.0};
-#else
 // Injecting input with non-1x scaling doesn't work correctly with x11 ozone or
 // Windows 7.
 constexpr std::initializer_list<double> ui_scaling_factors = {1.0};
-#endif
 
 INSTANTIATE_TEST_SUITE_P(
     SameSiteSubframe,
@@ -2267,81 +2134,5 @@ INSTANTIATE_TEST_SUITE_P(
     DragAndDropBrowserTest,
     ::testing::Combine(::testing::Values(true),
                        ::testing::ValuesIn(ui_scaling_factors)));
-
-#if BUILDFLAG(IS_CHROMEOS)
-class DragAndDropBrowserTestNoParam : public InProcessBrowserTest {
- protected:
-  void SimulateDragFromOmniboxToWebContents(base::OnceClosure quit) {
-    chrome::FocusLocationBar(browser());
-
-    BrowserView* browser_view =
-        BrowserView::GetBrowserViewForBrowser(browser());
-    OmniboxViewViews* omnibox_view =
-        browser_view->toolbar()->location_bar_view()->omnibox_view();
-
-    // Simulate mouse move to omnibox.
-    gfx::Point point;
-    views::View::ConvertPointToScreen(omnibox_view, &point);
-    EXPECT_TRUE(ui_controls::SendMouseMoveNotifyWhenDone(
-        point.x(), point.y(),
-        base::BindOnce(&DragAndDropBrowserTestNoParam::Step2,
-                       base::Unretained(this), std::move(quit))));
-  }
-
-  void Step2(base::OnceClosure quit) {
-    // Simulate mouse down.
-    EXPECT_TRUE(ui_controls::SendMouseEventsNotifyWhenDone(
-        ui_controls::LEFT, ui_controls::DOWN,
-        base::BindOnce(&DragAndDropBrowserTestNoParam::Step3,
-                       base::Unretained(this), std::move(quit))));
-  }
-
-  void Step3(base::OnceClosure quit) {
-    // Simulate mouse move to WebContents.
-    // Keep sending mouse move until the current tab is closed.
-    // After the current tab is closed, send mouse up to end drag and drop.
-    if (browser()->tab_strip_model()->count() == 1) {
-      EXPECT_TRUE(ui_controls::SendMouseEventsNotifyWhenDone(
-          ui_controls::LEFT, ui_controls::UP, std::move(quit)));
-      return;
-    }
-
-    gfx::Rect bounds = browser()
-                           ->tab_strip_model()
-                           ->GetActiveWebContents()
-                           ->GetContainerBounds();
-    EXPECT_TRUE(ui_controls::SendMouseMoveNotifyWhenDone(
-        bounds.CenterPoint().x(), bounds.CenterPoint().y(),
-        base::BindOnce(&DragAndDropBrowserTestNoParam::Step3,
-                       base::Unretained(this), std::move(quit))));
-  }
-};
-
-// https://crbug.com/40059276
-// TODO(crbug.com/441134573): Fix and reenable the test.
-IN_PROC_BROWSER_TEST_F(DragAndDropBrowserTestNoParam,
-                       DISABLED_CloseTabDuringDrag) {
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-  ui_test_utils::TabAddedWaiter wait_for_new_tab(browser());
-
-  // Create a new tab that closes itself on dragover event.
-  ASSERT_TRUE(ExecJs(browser()
-                         ->tab_strip_model()
-                         ->GetActiveWebContents()
-                         ->GetPrimaryMainFrame(),
-                     "window.open('javascript:document.addEventListener("
-                     "\"dragover\", () => {window.close(); })');"));
-
-  wait_for_new_tab.Wait();
-
-  EXPECT_EQ(2, browser()->tab_strip_model()->count());
-
-  base::RunLoop loop;
-  SimulateDragFromOmniboxToWebContents(loop.QuitClosure());
-  loop.Run();
-
-  EXPECT_EQ(1, browser()->tab_strip_model()->count());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace chrome

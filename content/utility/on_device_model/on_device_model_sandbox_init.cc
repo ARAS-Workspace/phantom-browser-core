@@ -10,7 +10,6 @@
 #include "base/native_library.h"
 #include "base/path_service.h"
 #include "build/build_config.h"
-#include "build/chromecast_buildflags.h"
 #include "services/on_device_model/ml_internal_buildflags.h"
 
 #if BUILDFLAG(ENABLE_ML_INTERNAL)
@@ -18,7 +17,7 @@
 #include "services/on_device_model/ml/gpu_blocklist.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include <errno.h>
 
 #include "content/common/gpu_pre_sandbox_hook_linux.h"
@@ -26,19 +25,16 @@
 #include "sandbox/policy/linux/sandbox_linux.h"
 #endif
 
-#if !BUILDFLAG(IS_FUCHSIA) && \
-    !(BUILDFLAG(IS_LINUX) && BUILDFLAG(ENABLE_CAST_RECEIVER))
 #include "base/feature_list.h"
 #include "third_party/dawn/include/dawn/dawn_proc.h"          // nogncheck
 #include "third_party/dawn/include/dawn/native/DawnNative.h"  // nogncheck
 #include "third_party/dawn/include/dawn/webgpu_cpp.h"         // nogncheck
-#endif
 
 namespace on_device_model {
 
 namespace {
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 constexpr uint32_t kVendorIdAMD = 0x1002;
 constexpr uint32_t kVendorIdIntel = 0x8086;
 constexpr uint32_t kVendorIdNVIDIA = 0x10DE;
@@ -66,25 +62,18 @@ void UpdateSandboxOptionsForGpu(
 }
 #endif
 
-#if !BUILDFLAG(IS_FUCHSIA) && \
-    !(BUILDFLAG(IS_LINUX) && BUILDFLAG(ENABLE_CAST_RECEIVER))
 // If this feature is enabled, a WebGPU device is created for each valid
 // adapter. This makes sure any relevant drivers or other libs are loaded before
 // enabling the sandbox.
 BASE_FEATURE(kOnDeviceModelWarmDrivers,
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
 #endif
 );
-#endif
 
 bool ShouldWarmDrivers() {
-#if BUILDFLAG(IS_FUCHSIA) || \
-    (BUILDFLAG(IS_LINUX) && BUILDFLAG(ENABLE_CAST_RECEIVER))
-  return false;
-#else
   bool is_gpu_not_blocklisted = true;
 #if BUILDFLAG(ENABLE_ML_INTERNAL)
   ml::DeviceInfo device_info =
@@ -94,7 +83,6 @@ bool ShouldWarmDrivers() {
 #endif
   return base::FeatureList::IsEnabled(kOnDeviceModelWarmDrivers) &&
          is_gpu_not_blocklisted;
-#endif
 }
 
 }  // namespace
@@ -108,27 +96,14 @@ bool PreSandboxInit() {
   }
 #endif
 
-#if defined(DAWN_USE_BUILT_DXC) && BUILDFLAG(IS_WIN)
-  base::FilePath module_path;
-  if (base::PathService::Get(base::DIR_MODULE, &module_path)) {
-    // Preload DXC requirements if enabled.
-    base::LoadNativeLibrary(module_path.Append(L"dxil.dll"), nullptr);
-    base::LoadNativeLibrary(module_path.Append(L"dxcompiler.dll"), nullptr);
-  }
-#endif
-
   if (ShouldWarmDrivers()) {
     // Warm any relevant drivers before attempting to bring up the sandbox. For
     // good measure we initialize a device instance for any adapter with an
     // appropriate backend on top of any integrated or discrete GPU.
-#if !BUILDFLAG(IS_FUCHSIA) && \
-    !(BUILDFLAG(IS_LINUX) && BUILDFLAG(ENABLE_CAST_RECEIVER))
     dawnProcSetProcs(&dawn::native::GetProcs());
     auto instance = std::make_unique<dawn::native::Instance>();
     const wgpu::RequestAdapterOptions adapter_options{
-#if BUILDFLAG(IS_WIN)
-        .backendType = wgpu::BackendType::D3D12,
-#elif BUILDFLAG(IS_APPLE)
+#if BUILDFLAG(IS_APPLE)
         .backendType = wgpu::BackendType::Metal,
 #else
         .backendType = wgpu::BackendType::Vulkan,
@@ -149,12 +124,11 @@ bool PreSandboxInit() {
         }
       }
     }
-#endif
   }
   return true;
 }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 void AddSandboxLinuxOptions(sandbox::policy::SandboxLinux::Options& options) {
   // Make sure any necessary vendor-specific options are set.
   gpu::GPUInfo info;

@@ -22,8 +22,7 @@ class PageInfoViewFactory {
  public:
   PageInfoViewFactory(PageInfo* presenter,
                       ChromePageInfoUiDelegate* ui_delegate,
-                      PageInfoNavigationHandler* navigation_handler,
-                      bool allow_extended_site_info);
+                      PageInfoNavigationHandler* navigation_handler);
 
   // Bubble width constraints.
   static constexpr int kMinBubbleWidth = 320;
@@ -34,8 +33,6 @@ class PageInfoViewFactory {
   enum PageInfoViewID {
 
     VIEW_ID_PAGE_INFO_NONE = 0,
-    VIEW_ID_PAGE_INFO_BUTTON_CHANGE_PASSWORD,
-    VIEW_ID_PAGE_INFO_BUTTON_ALLOWLIST_PASSWORD_REUSE,
     VIEW_ID_PAGE_INFO_LABEL_EV_CERTIFICATE_DETAILS,
     VIEW_ID_PAGE_INFO_BLOCK_THIRD_PARTY_COOKIES_ROW,
     VIEW_ID_PAGE_INFO_BLOCK_THIRD_PARTY_COOKIES_TOGGLE,
@@ -64,14 +61,11 @@ class PageInfoViewFactory {
     VIEW_ID_PAGE_INFO_CLOSE_BUTTON,
     VIEW_ID_PAGE_INFO_CURRENT_VIEW,
     VIEW_ID_PAGE_INFO_RESET_PERMISSIONS_BUTTON,
-    VIEW_ID_PAGE_INFO_ABOUT_THIS_SITE_BUTTON,
-    VIEW_ID_PAGE_INFO_MORE_ABOUT_THIS_PAGE_BUTTON,
     VIEW_ID_PERMISSION_TOGGLE_ROW_TOGGLE_BUTTON,
     VIEW_ID_PAGE_INFO_RESET_DECISIONS_LABEL,
     VIEW_ID_PAGE_INFO_SUBPAGE_TITLE,
     VIEW_ID_PAGE_INFO_THIRD_PARTY_COOKIES_ROW,
     VIEW_ID_PAGE_INFO_THIRD_PARTY_COOKIES_TOGGLE,
-    VIEW_ID_PAGE_INFO_EXTENDED_SITE_INFO_SECTION,
     VIEW_ID_PAGE_INFO_COOKIES_SYNC,
     VIEW_ID_PAGE_INFO_PERMISSION_SUBTITLE_LABEL,
   };
@@ -97,11 +91,6 @@ class PageInfoViewFactory {
       const PageInfo::PermissionInfo& info,
       bool blocked_on_system_level = false);
 
-  // Returns the icon for the given object |info|.
-  static const ui::ImageModel GetChosenObjectIcon(
-      const PageInfoUI::ChosenObjectInfo& info,
-      bool deleted);
-
   // Returns the icon for the button / link to Site settings.
   static const ui::ImageModel GetSiteSettingsIcon();
 
@@ -115,15 +104,9 @@ class PageInfoViewFactory {
   // Returns the icon for a button which opens a subpage within page info.
   static const ui::ImageModel GetOpenSubpageIcon();
 
-  // Returns a reference to the vector icon for 'About this site' button.
-  static const gfx::VectorIcon& GetAboutThisSiteVectorIcon();
-
   // Returns the image model for the vector icon.
   static const ui::ImageModel GetImageModel(const gfx::VectorIcon& icon);
 
-  [[nodiscard]] std::unique_ptr<views::View> CreatePageView(
-      std::u16string title,
-      std::unique_ptr<views::View> content_view);
   [[nodiscard]] std::unique_ptr<views::View> CreateMainPageView(
       base::OnceClosure initialized_callback);
   [[nodiscard]] std::unique_ptr<views::View> CreateSecurityPageView();
@@ -131,7 +114,6 @@ class PageInfoViewFactory {
       ContentSettingsType type,
       content::WebContents* web_contents);
   [[nodiscard]] std::unique_ptr<views::View> CreateCookiesPageView();
-  [[nodiscard]] std::unique_ptr<views::View> CreateMerchantTrustPageView();
 
  private:
   // Creates a subpage header with back button that opens the main page, a
@@ -150,7 +132,6 @@ class PageInfoViewFactory {
   raw_ptr<PageInfo, DanglingUntriaged> presenter_;
   raw_ptr<ChromePageInfoUiDelegate, DanglingUntriaged> ui_delegate_;
   raw_ptr<PageInfoNavigationHandler> navigation_handler_;
-  const bool allow_extended_site_info_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_PAGE_INFO_PAGE_INFO_VIEW_FACTORY_H_

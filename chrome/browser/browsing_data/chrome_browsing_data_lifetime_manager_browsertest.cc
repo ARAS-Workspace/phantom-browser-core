@@ -17,8 +17,6 @@
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "chrome/browser/autofill/autofill_uitest_util.h"
-#include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/browsing_data/browsing_data_remover_browsertest_base.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_lifetime_manager_factory.h"
 #include "chrome/browser/browsing_data/chrome_browsing_data_remover_delegate.h"
@@ -27,10 +25,6 @@
 #include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
-#include "components/autofill/core/browser/data_manager/personal_data_manager.h"
-#include "components/autofill/core/browser/data_model/addresses/autofill_profile.h"
-#include "components/autofill/core/browser/test_utils/autofill_test_utils.h"
 #include "components/browsing_data/core/browsing_data_policies_utils.h"
 #include "components/browsing_data/core/pref_names.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -65,16 +59,10 @@
 #include "third_party/blink/public/common/features.h"
 #include "url/gurl.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface_iterator.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/test/base/ui_test_utils.h"
-#else
-#include "chrome/browser/android/tab_android.h"
-#include "chrome/browser/ui/android/tab_model/tab_model.h"
-#include "chrome/browser/ui/android/tab_model/tab_model_list.h"
-#endif
 
 namespace {
 
@@ -114,12 +102,8 @@ class ChromeBrowsingDataLifetimeManagerTest
                                     base::Value(true));
     } else if (GetParam().data_deletion_condition ==
                BrowsingDataDeletionCondition::BrowserSigninDisabled) {
-#if BUILDFLAG(IS_ANDROID)
-      GetProfile()->GetPrefs()->Set(prefs::kSigninAllowed, base::Value(false));
-#else
       GetProfile()->GetPrefs()->Set(prefs::kSigninAllowedOnNextStartup,
                                     base::Value(false));
-#endif  // BUILDFLAG(IS_ANDROID)
     }
   }
 
@@ -165,20 +149,13 @@ class ChromeBrowsingDataLifetimeManagerScheduledRemovalTest
 
   void SetUpOnMainThread() override {
     ChromeBrowsingDataLifetimeManagerTest::SetUpOnMainThread();
-#if !BUILDFLAG(IS_ANDROID)
     if (GetParam().browser_type == BrowserType::Incognito) {
       UseIncognitoBrowser();
     }
-#endif
   }
 };
 
-#if BUILDFLAG(IS_ANDROID)
-// See https://crbug.com/40902685 for tracking bug.
-#define MAYBE_PrefChange DISABLED_PrefChange
-#else
 #define MAYBE_PrefChange PrefChange
-#endif
 IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
                        MAYBE_PrefChange) {
   static constexpr char kCookiesPref[] =
@@ -217,7 +194,6 @@ IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
   EXPECT_NE(net::OK, content::LoadBasicRequest(network_context(), url));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 // TODO(crbug.com/40169678): Enable this test for android once we figure out if
 // it is possible to delete download history on Android while the browser is
 // running.
@@ -242,7 +218,6 @@ IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
   ApplyBrowsingDataLifetimeDeletion(kPref);
   VerifyDownloadCount(0u);
 }
-#endif
 
 // Failing crbug.com/40917994.
 IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
@@ -332,7 +307,6 @@ IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
   EXPECT_NE(net::OK, content::LoadBasicRequest(network_context(), url));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
                        KeepsDownloadsData) {
   static constexpr char kPref[] =
@@ -378,7 +352,6 @@ IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), url));
   CheckSiteData(GetActiveWebContents(), /*has_site_data=*/false);
 }
-#endif  //  !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
                        KeepsOtherTabData) {
@@ -394,24 +367,11 @@ IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
   ASSERT_TRUE(content::NavigateToURL(GetActiveWebContents(), url));
 
   auto* first_tab = GetActiveWebContents();
-#if !BUILDFLAG(IS_ANDROID)
   ui_test_utils::NavigateToURLWithDisposition(
       browser(), url, WindowOpenDisposition::NEW_FOREGROUND_TAB,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
 
   auto* second_tab = GetActiveWebContents();
-#else
-  TabModel* tab_model = TabModelList::GetTabModelForWebContents(first_tab);
-  TabAndroid* current_tab = TabAndroid::FromWebContents(first_tab);
-  std::unique_ptr<content::WebContents> contents = content::WebContents::Create(
-      content::WebContents::CreateParams(GetProfile()));
-  auto* second_tab = contents.get();
-  tab_model->CreateTab(current_tab, std::move(contents),
-                       TabModel::kInvalidIndex,
-                       TabModel::TabLaunchType::FROM_RECENT_TABS_FOREGROUND,
-                       /*should_pin=*/false);
-  ASSERT_TRUE(content::NavigateToURL(second_tab, url));
-#endif
   DCHECK_NE(first_tab, second_tab);
 
   SetupSiteData(first_tab);
@@ -452,18 +412,8 @@ IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
   ASSERT_TRUE(content::NavigateToURL(second_tab, url));
   CheckSiteData(first_tab, /*has_site_data=*/false);
   CheckSiteData(second_tab, /*has_site_data=*/false);
-
-#if BUILDFLAG(IS_ANDROID)
-  for (int i = 0; i < tab_model->GetTabCount(); ++i) {
-    if (second_tab == tab_model->GetWebContentsAt(i)) {
-      tab_model->CloseTabAt(i);
-      break;
-    }
-  }
-#endif
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
                        KeepsOtherWindowData) {
   if (IsIncognito()) {
@@ -525,58 +475,6 @@ IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
   CheckSiteData(GetActiveWebContents(), /*has_site_data=*/false);
 }
 
-// Disabled because "autofill::AddTestProfile" times out when sync is disabled.
-// TODO(crbug.com/40909863): Re-enable this test
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_Autofill DISABLED_Autofill
-#else
-#define MAYBE_Autofill Autofill
-#endif
-IN_PROC_BROWSER_TEST_P(ChromeBrowsingDataLifetimeManagerScheduledRemovalTest,
-                       MAYBE_Autofill) {
-  // No autofill data saved in incognito mode.
-  if (IsIncognito()) {
-    return;
-  }
-  static constexpr char kPref[] =
-      R"([{"time_to_live_in_hours": 1, "data_types":["autofill"]}])";
-
-  autofill::AutofillProfile profile(
-      "01234567-89ab-cdef-fedc-ba9876543210",
-      autofill::AutofillProfile::RecordType::kLocalOrSyncable,
-      autofill::AddressCountryCode("US"));
-  autofill::test::SetProfileInfo(&profile,
-                                 autofill::test::SetProfileInfoOptionsBuilder()
-                                     .with_first_name("Marion")
-                                     .with_middle_name("Mitchell")
-                                     .with_last_name("Morrison")
-                                     .with_email("johnwayne@me.xyz")
-                                     .with_company("Fox")
-                                     .with_address1("123 Zoo St.")
-                                     .with_address2("unit 5")
-                                     .with_city("Hollywood")
-                                     .with_state("CA")
-                                     .with_zipcode("91601")
-                                     .with_country("US")
-                                     .with_phone("12345678910")
-                                     .Build());
-  autofill::AddTestProfile(GetProfile(), profile);
-  auto* personal_data_manager =
-      autofill::PersonalDataManagerFactory::GetForBrowserContext(GetProfile());
-  EXPECT_EQ(profile.Compare(
-                *personal_data_manager->address_data_manager().GetProfileByGUID(
-                    profile.guid())),
-            0);
-
-  ApplyBrowsingDataLifetimeDeletion(kPref);
-
-  EXPECT_EQ(nullptr,
-            personal_data_manager->address_data_manager().GetProfileByGUID(
-                profile.guid()));
-}
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
 class ChromeBrowsingDataLifetimeManagerShutdownTest
     : public ChromeBrowsingDataLifetimeManagerTest {
  protected:
@@ -708,14 +606,11 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::ValuesIn(std::vector<FeatureConditions>{
         {BrowsingDataDeletionCondition::SyncDisabled, BrowserType::Incognito},
         {BrowsingDataDeletionCondition::SyncDisabled, BrowserType::Default},
-#if !BUILDFLAG(IS_CHROMEOS)
         {BrowsingDataDeletionCondition::BrowserSigninDisabled,
          BrowserType::Incognito},
         {BrowsingDataDeletionCondition::BrowserSigninDisabled,
          BrowserType::Default}
-#endif  // !BUILDFLAG(IS_CHROMEOS)
     }));
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Browser signin can only be tested on desktop after restart.
 INSTANTIATE_TEST_SUITE_P(
@@ -724,10 +619,4 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::ValuesIn(std::vector<FeatureConditions>{
         {BrowsingDataDeletionCondition::SyncDisabled, BrowserType::Incognito},
         {BrowsingDataDeletionCondition::SyncDisabled, BrowserType::Default},
-#if BUILDFLAG(IS_ANDROID)
-        {BrowsingDataDeletionCondition::BrowserSigninDisabled,
-         BrowserType::Incognito},
-        {BrowsingDataDeletionCondition::BrowserSigninDisabled,
-         BrowserType::Default}
-#endif  // BUILDFLAG(IS_ANDROID)
     }));

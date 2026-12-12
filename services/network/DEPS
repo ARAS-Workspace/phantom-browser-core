@@ -2,8 +2,6 @@ include_rules = [
   "+components/certificate_transparency",
   "+components/content_settings/core/common",
   "+components/cookie_config",
-  "+components/domain_reliability",
-  "+components/enterprise/buildflags",
   "+components/network_session_configurator",
   "+components/os_crypt/async",
   # Prefs are used to create an independent file with a persisted key:value
@@ -17,7 +15,6 @@ include_rules = [
   "+components/url_pattern",
   "+components/variations",
   "+components/variations/net",
-  "+components/version_info",
   "+components/web_package",
   # FakeSSLClientSocket
   "+components/webrtc",
@@ -40,8 +37,5 @@ specific_include_rules = {
   ],
   "prefetch_matches_unittest\\.cc": [
     "+third_party/blink/public/common/navigation/preloading_headers.h",
-  ],
-  "network_service\\.cc": [
-    "+components/enterprise/platform_auth/url_session_url_loader_bridge.h",
   ],
 }

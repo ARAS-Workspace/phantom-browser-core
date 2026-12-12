@@ -13,7 +13,6 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
-#include "chrome/browser/net/cert_verifier_service_time_updater.h"
 #include "chrome/browser/net/proxy_config_monitor.h"
 #include "chrome/browser/net/stub_resolver_config_reader.h"
 #include "chrome/browser/ssl/ssl_config_service_manager.h"
@@ -176,11 +175,6 @@ class SystemNetworkContextManager {
   // use only.
   void FlushNetworkInterfaceForTesting();
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Call |FlushForTesting()| on NetworkAnnotationMonitor. For test use only.
-  void FlushNetworkAnnotationMonitorForTesting();
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   static network::mojom::HttpAuthStaticParamsPtr
   GetHttpAuthStaticParamsForTesting();
   static network::mojom::HttpAuthDynamicParamsPtr
@@ -295,17 +289,11 @@ class SystemNetworkContextManager {
 
   static std::optional<bool> certificate_transparency_enabled_for_testing_;
 
-#if BUILDFLAG(IS_CHROMEOS)
-  std::unique_ptr<NetworkAnnotationMonitor> network_annotation_monitor_;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 #if BUILDFLAG(IS_LINUX)
   GssapiLibraryLoadObserver gssapi_library_loader_observer_{this};
 #endif  // BUILDFLAG(IS_LINUX)
 
   std::unique_ptr<CookieEncryptionProviderImpl> cookie_encryption_provider_;
-
-  std::unique_ptr<CertVerifierServiceTimeUpdater> cert_verifier_time_updater_;
 };
 
 #endif  // CHROME_BROWSER_NET_SYSTEM_NETWORK_CONTEXT_MANAGER_H_

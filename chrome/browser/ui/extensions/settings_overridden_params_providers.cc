@@ -26,7 +26,6 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/extensions/controlled_home_dialog_controller.h"
 #include "chrome/browser/ui/extensions/settings_api_bubble_helpers.h"
-#include "chrome/browser/ui/hats/survey_config.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/manifest_handlers/settings_overrides_handler.h"
 #include "chrome/common/url_constants.h"
@@ -85,7 +84,7 @@ bool GoogleIsDefaultSearchProvider(Profile* profile) {
   return IsGoogleSearch(*default_search, *template_url_service);
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 // Helper to determine if a search provider is known (prepopulated).
 bool IsPrepopulatedOrStarterPack(const TemplateURL* template_url,
                                  TemplateURLService* template_url_service) {
@@ -394,7 +393,7 @@ void LogMissingParams(const ExtensionSettingsOverriddenDialog::Params& params) {
                                 param);
 }
 
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace
 
@@ -426,7 +425,6 @@ std::optional<ExtensionSettingsOverriddenDialog::Params> GetNtpOverriddenParams(
   if (possible_rewrites.size() > 1) {
     default_ntp_is_secondary =
         possible_rewrites[1] == ntp_url ||
-        possible_rewrites[1] == chrome::ChromeUINewTabPageURLAsGURL() ||
         possible_rewrites[1] == GURL(chrome::kChromeUINewTabPageThirdPartyURL);
   }
   // Check if there's another extension that would take over (this isn't
@@ -476,7 +474,7 @@ std::optional<ExtensionSettingsOverriddenDialog::Params> GetNtpOverriddenParams(
       std::move(show_params));
 }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
 bool ExtensionSearchOverrideMatchesExistingEngine(Profile* profile) {
   if (!profile) {
     return false;
@@ -631,10 +629,6 @@ void GetSearchOverriddenParamsThenRun(
     auto params = std::make_unique<ExtensionSettingsOverriddenDialog::Params>(
         extension->id(), extension->name(), preference_name, histogram_name,
         std::move(show_params));
-    if (base::FeatureList::IsEnabled(
-            features::kHappinessTrackingSurveysForDesktopSEHijacking)) {
-      params->hats_survey_trigger = kHatsSurveyTriggerSEHijacking;
-    }
     // The explicit choice dialog needs to be shown until a choice is made,
     // so suppress the mechanism that limits the number of times the dialog is
     // shown. This is Finch-controlled in case it's proven undesirable.
@@ -725,15 +719,11 @@ void GetSearchOverriddenParamsThenRun(
   auto params = std::make_unique<ExtensionSettingsOverriddenDialog::Params>(
       extension->id(), extension->name(), preference_name, histogram_name,
       std::move(show_params));
-  if (base::FeatureList::IsEnabled(
-          features::kHappinessTrackingSurveysForDesktopSEHijacking)) {
-    params->hats_survey_trigger = kHatsSurveyTriggerSEHijacking;
-  }
 
   // There are no async operations needed for the non-explicit-choice dialog,
   // so trigger the callback immediately.
   std::move(done_callback).Run(std::move(params));
 }
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace settings_overridden_params

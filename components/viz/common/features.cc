@@ -23,25 +23,8 @@
 #include "media/media_buildflags.h"
 #include "ui/gl/gl_switches.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/device_info.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#endif  // BUILDFLAG(IS_WIN)
 
 namespace features {
-
-#if BUILDFLAG(IS_ANDROID)
-// If this flag is enabled, a DumpWithoutCrashing() is captured when a bad
-// state is detected when moving the composited UI. For example, this could
-// mean scrolling without a resource, or OffsetTagValues trying to position
-// the UI outside of their valid constraints.
-BASE_FEATURE(kAndroidDumpForBadCompositedUiState,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // If enabled, each render pass eligible for scanout gets its own BufferQueue.
 // This allows for BufferQueue to be used in scenarios like partial delegated
@@ -55,24 +38,11 @@ BASE_FEATURE(kVizBufferQueueDiscardOnVisibilityChange,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kUseDrmBlackFullscreenOptimization,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
-#if BUILDFLAG(IS_ANDROID)
-BASE_FEATURE(kUseFrameIntervalDeciderAdaptiveFrameRate,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
-
 BASE_FEATURE(kUseMultipleOverlays,
-#if BUILDFLAG(IS_CHROMEOS)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 const char kMaxOverlaysParam[] = "max_overlays";
 
@@ -87,52 +57,20 @@ BASE_FEATURE(kDrawQuadSplitLimit, base::FEATURE_DISABLED_BY_DEFAULT);
 constexpr base::FeatureParam<DelegatedCompositingMode>::Option
     kDelegatedCompositingModeOption[] = {
         {DelegatedCompositingMode::kFull, "full"},
-#if BUILDFLAG(IS_WIN)
-        {DelegatedCompositingMode::kLimitToUi, "limit_to_ui"},
-#endif
 };
 const base::FeatureParam<DelegatedCompositingMode>
     kDelegatedCompositingModeParam = {
         &kDelegatedCompositing,
         "mode",
-#if BUILDFLAG(IS_WIN)
-        // TODO(crbug.com/324460866): Windows does not fully support full
-        // delegated compositing.
-        DelegatedCompositingMode::kLimitToUi,
-#else
         DelegatedCompositingMode::kFull,
-#endif
         &kDelegatedCompositingModeOption,
 };
 
-#if BUILDFLAG(IS_WIN)
-// If enabled, the overlay processor will force the use of dcomp surfaces as the
-// render pass backing while delegated ink is being employed. This will avoid
-// the need for finding what surface to synchronize ink updates with by making
-// all surfaces synchronize with dcomp commit
-BASE_FEATURE(kDCompSurfacesForDelegatedInk, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// If enabled, Chromium will utilize DXGI SwapChains and DComp visuals as the
-// software output device rather than GDI bit block transfer to the redirection
-// bitmap. Additionally, the redirection bitmap will be removed and replaced
-// with the native acrylic background effect on Win11. Since the browser window
-// appears before the GPU process is able to draw content into it, the acrylic
-// effect gives the user feedback that a window is present and content is
-// coming. Without the acrylic effect a transparent window will appear with a 1
-// pixel border that eats all mouse clicks; not a good user experience. Further,
-// the acylic effect will appear in uncovered regions of the window when the
-// user resizes the window.
-BASE_FEATURE(kRemoveRedirectionBitmap, base::FEATURE_ENABLED_BY_DEFAULT);
-#endif
 
 // Submit CompositorFrame from SynchronousLayerTreeFrameSink directly to viz in
 // WebView.
 BASE_FEATURE(kVizFrameSubmissionForWebView, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_FUCHSIA)
-// Enables SkiaOutputDeviceBufferQueue instead of Vulkan swapchain on Fuchsia.
-BASE_FEATURE(kUseSkiaOutputDeviceBufferQueue, base::FEATURE_ENABLED_BY_DEFAULT);
-#endif
 
 // Whether we should log extra debug information to webrtc native log.
 BASE_FEATURE(kWebRtcLogCapturePipeline, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -141,19 +79,6 @@ BASE_FEATURE(kWebRtcLogCapturePipeline, base::FEATURE_DISABLED_BY_DEFAULT);
 // buffer and draw the intermediate buffer to the secondary command buffer.
 BASE_FEATURE(kWebViewVulkanIntermediateBuffer,
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-#if BUILDFLAG(IS_ANDROID)
-// If enabled and the device's SOC manufacturer is in the allowlist, WebView
-// reports the set of threads involved in frame production to HWUI, and they're
-// included in the HWUI ADPF session.
-// If disabled, WebView never uses ADPF.
-BASE_FEATURE(kWebViewEnableADPF, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// The allowlist format is a "|" separated string, e.g. "A|B|XY" for allowing
-// SoC manufacturers A, B, and XY.
-const base::FeatureParam<std::string> kWebViewADPFSocManufacturerAllowlist{
-    &kWebViewEnableADPF, "webview_soc_manufacturer_allowlist", "Google"};
-#endif
 
 #if BUILDFLAG(IS_APPLE)
 // Increase the max CALayer number allowed for CoreAnimation.
@@ -244,49 +169,12 @@ const base::FeatureParam<int>
 BASE_FEATURE(kSelectFutureFrameDeadline, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kAllowMultipleSwapsPerVsync, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_ANDROID)
-// If enabled, DisplayScheduler will use a custom FrameDeadlineDecider to
-// dynamically select VSync deadlines based on input timestamps.
-BASE_FEATURE(kUseAndroidCustomFrameDeadlines,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
-constexpr base::FeatureParam<FrameDeadlineDeciderSequenceStrategy>::Option
-    kFrameDeadlineDeciderSequenceStrategyOptions[] = {
-        {FrameDeadlineDeciderSequenceStrategy::kPresentationDeltaLocking,
-         "presentation_delta_locking"},
-        {FrameDeadlineDeciderSequenceStrategy::kOsPreferredDeltaLocking,
-         "os_preferred_delta_locking"},
-};
-const base::FeatureParam<FrameDeadlineDeciderSequenceStrategy>
-    kAndroidCustomFrameDeadlineSequenceStrategy{
-        &kUseAndroidCustomFrameDeadlines, "sequence_strategy",
-        FrameDeadlineDeciderSequenceStrategy::kOsPreferredDeltaLocking,
-        &kFrameDeadlineDeciderSequenceStrategyOptions};
-
-const base::FeatureParam<int> kAndroidCustomFrameDeadlinePresentationOffset{
-    &kUseAndroidCustomFrameDeadlines, "presentation_offset", 0};
-const base::FeatureParam<base::TimeDelta>
-    kAndroidCustomFrameDeadlineMaxNonInteractiveIdleDuration{
-        &kUseAndroidCustomFrameDeadlines, "max_non_interactive_idle_duration",
-        base::Milliseconds(50)};
-const base::FeatureParam<base::TimeDelta>
-    kAndroidCustomFrameDeadlineMaxInteractionIdleDuration{
-        &kUseAndroidCustomFrameDeadlines, "max_interaction_idle_duration",
-        base::Seconds(3)};
-#endif
-
 // When enabled, SDR maximum luminance nits of then current display will be used
 // as the HDR metadata NDWL nits for PQ content (if none was specified). This
 // has the effect that its "opts-out" PQ content from being affected by the OS'
 // SDR white level (effectively the OS' brightness setting). This behavior is
-// preferred on Windows, to avoid flicker when entering/leaving overlays
-// (https://crbug.com/40285630) but otherwise is undesirable behavior
-// (https://crbug.com/40266959 and https://crbug.com/486121442).
-#if BUILDFLAG(IS_WIN)
-BASE_FEATURE(kUseDisplaySDRMaxLuminanceNits, base::FEATURE_ENABLED_BY_DEFAULT);
-#else
+// undesirable (https://crbug.com/40266959 and https://crbug.com/486121442).
 BASE_FEATURE(kUseDisplaySDRMaxLuminanceNits, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
 
 // On mac, when the RenderWidgetHostViewMac is hidden, also hide the
 // DelegatedFrameHost. Among other things, it unlocks the compositor frames,
@@ -338,11 +226,7 @@ BASE_FEATURE(kVizDirectCompositorThreadIpcNonRoot,
 // messages and, in turn, all interfaces associated with it e.g. root compositor
 // frame sink, display private - skipping the IO thread hop.
 BASE_FEATURE(kVizDirectCompositorThreadIpcFrameSinkManager,
-#if BUILDFLAG(IS_ANDROID)
-             base::FEATURE_ENABLED_BY_DEFAULT
-#else
              base::FEATURE_DISABLED_BY_DEFAULT
-#endif
 );
 
 // Switches the message pump to base::MessagePumpType::IO on the Viz thread.
@@ -352,12 +236,6 @@ BASE_FEATURE(kVizWithIoMessagePump, base::FEATURE_DISABLED_BY_DEFAULT);
 // judge finch variation.
 BASE_FEATURE(kVizNullHypothesis, base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Allows the display to seamlessly adjust the refresh rate in order to match
-// content preferences. ChromeOS only.
-BASE_FEATURE(kCrosContentAdjustedRefreshRate,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 BASE_FEATURE(kNoCompositorFrameAcks, base::FEATURE_DISABLED_BY_DEFAULT);
 const base::FeatureParam<int> kNumberPendingFramesUntilThrottle{
@@ -375,11 +253,6 @@ BASE_FEATURE(kRpdqFilterLookupOptimizations, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kBypassOutdatedSurfaceActivation,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-#if BUILDFLAG(IS_WIN)
-// Use BufferQueue for the primary plane instead of a DXGI swap chain or DComp
-// surface.
-BASE_FEATURE(kBufferQueue, base::FEATURE_DISABLED_BY_DEFAULT);
-#endif
 
 int DrawQuadSplitLimit() {
   constexpr int kDefaultDrawQuadSplitLimit = 5;
@@ -457,54 +330,7 @@ bool IsVSyncAligned() {
 }
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-bool IsCrosContentAdjustedRefreshRateEnabled() {
-  return base::FeatureList::IsEnabled(kCrosContentAdjustedRefreshRate);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
-#if BUILDFLAG(IS_WIN)
-bool ShouldRemoveRedirectionBitmap() {
-  // Limit to Win11 because there are a high number of D3D9 users on Win10;
-  // which requires the redirection bitmap. 22H2 is specified because it is the
-  // lowest version supporting DWM system backdrop.
-  if (base::win::GetVersion() < base::win::Version::WIN11_22H2) {
-    return false;
-  }
-
-  const auto* command_line = base::CommandLine::ForCurrentProcess();
-
-  // If direct composition is disabled say for testing, we will use an ANGLE
-  // EGLSurface which uses a BitBlt swap chain that needs a redirection surface.
-  if (command_line->HasSwitch(switches::kDisableDirectComposition)) {
-    return false;
-  }
-
-  // When using swiftshader for testing, we will also use an ANGLE EGLSurface.
-  if (command_line->HasSwitch(switches::kOverrideUseSoftwareGLForTests)) {
-    return false;
-  }
-
-  // Some users set ANGLE backend to OpenGL via chrome://flags and in
-  // that case too we would also use an ANGLE EGLSurface.
-  const std::string angle_backend =
-      command_line->GetSwitchValueASCII(switches::kUseANGLE);
-  if (angle_backend == gl::kANGLEImplementationOpenGLName) {
-    return false;
-  }
-
-  return base::FeatureList::IsEnabled(kRemoveRedirectionBitmap);
-}
-#endif
-
-#if BUILDFLAG(IS_ANDROID)
-bool ShouldUseAdpfForSoc(std::string_view soc_allowlist,
-                         std::string_view soc) {
-  std::vector<std::string_view> allowlist = base::SplitStringPiece(
-      soc_allowlist, "|", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY);
-  return std::ranges::contains(allowlist, soc);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
 
 bool ShouldDiscardVizBufferQueueOnVisibilityChange() {
   return kAllowVizBufferQueueDiscardOnVisibilityChange &&

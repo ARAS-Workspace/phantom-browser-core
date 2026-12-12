@@ -219,13 +219,11 @@ void OmniboxEverywhereUIManager::ShowForProfile(Profile* profile,
           base::BindRepeating(
               &OmniboxEverywhereUIManager::OnMostVisitedPrefChanged,
               base::Unretained(this)));
-#if !BUILDFLAG(IS_ANDROID)
       profile_pref_change_registrar_.Add(
           ntp_tiles::prefs::kEnterpriseShortcutsPolicyList,
           base::BindRepeating(
               &OmniboxEverywhereUIManager::OnMostVisitedPrefChanged,
               base::Unretained(this)));
-#endif
     }
   }
   profile_ = profile;
@@ -267,8 +265,6 @@ void OmniboxEverywhereUIManager::EnsureContentsWrapperInitialized(
         web_contents(), SK_ColorTRANSPARENT);
     OmniboxPopupWebContentsHelper::CreateForWebContents(web_contents());
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-    // Set ViewType::kComponent so `ChromeSpeechRecognitionManagerDelegate`
-    // allows speech recognition in `CheckRenderFrameType()`.
     extensions::SetViewType(web_contents(),
                             extensions::mojom::ViewType::kComponent);
 #endif
@@ -307,9 +303,6 @@ void OmniboxEverywhereUIManager::CreateAndInitWidget(
   params.shadow_type = views::Widget::InitParams::ShadowType::kNone;
   params.activatable = views::Widget::InitParams::Activatable::kYes;
   bool is_ephemeral = IsEphemeral();
-#if BUILDFLAG(IS_WIN)
-  params.dont_show_in_taskbar = is_ephemeral;
-#endif  // BUILDFLAG(IS_WIN)
   widget_delegate_ = std::make_unique<OmniboxEverywhereWidgetDelegate>();
   if (draggable_region_) {
     widget_delegate_->SetDraggableRegion(draggable_region_);
@@ -395,7 +388,7 @@ void OmniboxEverywhereUIManager::OnMostVisitedPrefChanged() {
 
 void OmniboxEverywhereUIManager::Close() {
   if (widget_) {
-    if (is_file_chooser_open_ || is_drive_picker_open_) {
+    if (is_file_chooser_open_) {
       CleanUpWidget();
       return;
     }
@@ -442,7 +435,6 @@ void OmniboxEverywhereUIManager::CleanUpWidget() {
   }
   last_context_menu_params_ = content::ContextMenuParams();
   is_file_chooser_open_ = false;
-  is_drive_picker_open_ = false;
   is_context_menu_open_ = false;
   is_screenshare_picker_open_ = false;
   is_dragging_ = false;
@@ -467,8 +459,7 @@ bool OmniboxEverywhereUIManager::IsActive() const {
 }
 
 bool OmniboxEverywhereUIManager::HasModalDialogOpen() const {
-  return is_file_chooser_open_ || is_drive_picker_open_ ||
-         is_screenshare_picker_open_;
+  return is_file_chooser_open_ || is_screenshare_picker_open_;
 }
 
 void OmniboxEverywhereUIManager::OnWidgetActivationChanged(
@@ -569,14 +560,6 @@ void OmniboxEverywhereUIManager::OnFileChooserOpened() {
 
 void OmniboxEverywhereUIManager::OnFileChooserClosed() {
   is_file_chooser_open_ = false;
-}
-
-void OmniboxEverywhereUIManager::OnDrivePickerOpened() {
-  is_drive_picker_open_ = true;
-}
-
-void OmniboxEverywhereUIManager::OnDrivePickerClosed() {
-  is_drive_picker_open_ = false;
 }
 
 void OmniboxEverywhereUIManager::OnScreensharePickerOpened() {

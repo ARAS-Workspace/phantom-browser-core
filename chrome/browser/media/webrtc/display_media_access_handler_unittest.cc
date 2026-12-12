@@ -19,7 +19,7 @@
 #include "base/types/expected.h"
 #include "build/build_config.h"
 #include "chrome/browser/media/webrtc/fake_desktop_media_picker_factory.h"
-#include "chrome/browser/web_applications/test/web_app_test.h"
+#include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/browser_context.h"
@@ -36,39 +36,13 @@
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "url/origin.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/chromeos/policy/dlp/test/mock_dlp_content_manager.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "base/test/gmock_expected_support.h"
-#include "chrome/browser/ui/web_applications/test/isolated_web_app_test_utils.h"
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#include "chrome/browser/web_applications/isolated_web_apps/iwa_permissions_policy_cache.h"
-#include "chrome/browser/web_applications/isolated_web_apps/test/isolated_web_app_builder.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "components/webapps/isolated_web_apps/types/iwa_origin.h"
-#include "content/public/test/web_contents_tester.h"
-#include "net/http/http_response_headers.h"
-#include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
-#include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
-#include "third_party/blink/public/common/permissions_policy/policy_helper_public.h"
-#endif  // !BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_WIN)
-#include "base/process/process.h"
-#include "base/test/bind.h"
-#include "base/win/message_window.h"
-#include "media/audio/application_loopback_device_helper.h"
-#endif  // BUILDFLAG(IS_WIN)
-
-class DisplayMediaAccessHandlerTest : public WebAppTest {
+class DisplayMediaAccessHandlerTest : public ChromeRenderViewHostTestHarness {
  public:
   DisplayMediaAccessHandlerTest() = default;
   ~DisplayMediaAccessHandlerTest() override = default;
 
   void SetUp() override {
-    WebAppTest::SetUp();
+    ChromeRenderViewHostTestHarness::SetUp();
     std::unique_ptr<content::NavigationSimulator> navigation =
         content::NavigationSimulator::CreateBrowserInitiated(
             GURL("http://origin/"), web_contents());
@@ -456,83 +430,6 @@ TEST_P(DisplayMediaAccessHandlerActiveRfhTest, ProcessRequest) {
                                       FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_HANDLER);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(DisplayMediaAccessHandlerTest, DlpRestricted) {
-  const content::DesktopMediaID media_id(content::DesktopMediaID::TYPE_SCREEN,
-                                         content::DesktopMediaID::kFakeId);
-
-  // Setup Data Leak Prevention restriction.
-  policy::MockDlpContentManager mock_dlp_content_manager;
-  policy::ScopedDlpContentObserverForTesting scoped_dlp_content_observer(
-      &mock_dlp_content_manager);
-  EXPECT_CALL(mock_dlp_content_manager, CheckScreenShareRestriction)
-      .WillOnce([](const content::DesktopMediaID& media_id,
-                   const std::u16string& application_title,
-                   base::OnceCallback<void(bool)> callback) {
-        std::move(callback).Run(/*should_proceed=*/false);
-      });
-
-  blink::mojom::MediaStreamRequestResult result =
-      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED;
-  blink::mojom::StreamDevices devices;
-  ProcessRequest(media_id, &result, devices, /*request_audio=*/false);
-
-  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::DLP_PERMISSION_DENIED,
-            result);
-  EXPECT_EQ(0u, blink::CountDevices(devices));
-}
-
-TEST_F(DisplayMediaAccessHandlerTest, DlpNotRestricted) {
-  const content::DesktopMediaID media_id(content::DesktopMediaID::TYPE_SCREEN,
-                                         content::DesktopMediaID::kFakeId);
-
-  // Setup Data Leak Prevention restriction.
-  policy::MockDlpContentManager mock_dlp_content_manager;
-  policy::ScopedDlpContentObserverForTesting scoped_dlp_content_manager(
-      &mock_dlp_content_manager);
-  EXPECT_CALL(mock_dlp_content_manager, CheckScreenShareRestriction)
-      .WillOnce([](const content::DesktopMediaID& media_id,
-                   const std::u16string& application_title,
-                   base::OnceCallback<void(bool)> callback) {
-        std::move(callback).Run(/*should_proceed=*/true);
-      });
-
-  blink::mojom::MediaStreamRequestResult result =
-      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED;
-  blink::mojom::StreamDevices devices;
-  ProcessRequest(media_id, &result, devices, /*request_audio=*/false);
-
-  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::OK, result);
-  EXPECT_EQ(1u, blink::CountDevices(devices));
-}
-
-TEST_F(DisplayMediaAccessHandlerTest, DlpWebContentsDestroyed) {
-  const content::DesktopMediaID media_id(content::DesktopMediaID::TYPE_SCREEN,
-                                         content::DesktopMediaID::kFakeId);
-
-  // Setup Data Leak Prevention restriction.
-  policy::MockDlpContentManager mock_dlp_content_manager;
-  policy::ScopedDlpContentObserverForTesting scoped_dlp_content_manager(
-      &mock_dlp_content_manager);
-  EXPECT_CALL(mock_dlp_content_manager, CheckScreenShareRestriction)
-      .WillOnce([&](const content::DesktopMediaID& media_id,
-                    const std::u16string& application_title,
-                    base::OnceCallback<void(bool)> callback) {
-        DeleteContents();
-        std::move(callback).Run(/*should_proceed=*/true);
-      });
-
-  blink::mojom::MediaStreamRequestResult result =
-      blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED;
-  blink::mojom::StreamDevices devices;
-  ProcessRequest(media_id, &result, devices, /*request_audio=*/false,
-                 /*expect_result=*/false);
-
-  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED, result);
-  EXPECT_EQ(0u, blink::CountDevices(devices));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 TEST_F(DisplayMediaAccessHandlerTest, UpdateMediaRequestStateWithClosing) {
   const int render_process_id =
       web_contents()->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID();
@@ -651,88 +548,6 @@ TEST_F(DisplayMediaAccessHandlerTest, CorrectHostAsksForPermissionsNormalURLs) {
       content::MEDIA_REQUEST_STATE_CLOSING);
   EXPECT_EQ(u"www.google.com", params.app_name);
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-
-TEST_F(DisplayMediaAccessHandlerTest, IsolatedWebAppNameAsksForPermissions) {
-  base::test::ScopedFeatureList scoped_feature_list{features::kIsolatedWebApps};
-  data_decoder::test::InProcessDataDecoder in_process_data_decoder;
-  web_app::test::AwaitStartWebAppProviderAndSubsystems(profile());
-
-  // Create a fresh WebContents to avoid being blocked by the non-IWA state
-  // committed by the default web_contents() in SetUp().
-  std::unique_ptr<content::WebContents> test_web_contents =
-      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
-
-  const std::string app_name("Test IWA Name");
-  std::unique_ptr<web_app::ScopedBundledIsolatedWebApp> iwa =
-      web_app::IsolatedWebAppBuilder(
-          web_app::ManifestBuilder()
-              .SetName(app_name)
-              .AddPermissionsPolicyWildcard(
-                  network::mojom::PermissionsPolicyFeature::kDisplayCapture))
-          .BuildBundle();
-  iwa->TrustSigningKey();
-  iwa->FakeInstallPageState(profile());
-  ASSERT_OK_AND_ASSIGN(web_app::IsolatedWebAppUrlInfo url_info,
-                       iwa->Install(profile()));
-
-  web_app::IwaPermissionsPolicyCache::CacheEntry policy;
-  policy.emplace_back("display-capture", std::vector<std::string>{"*"});
-  web_app::IwaPermissionsPolicyCacheFactory::GetForProfile(profile())
-      ->SetPolicyForTesting(web_app::IwaOrigin(url_info.web_bundle_id()),
-                            std::move(policy));
-
-  auto simulator = content::NavigationSimulator::CreateBrowserInitiated(
-      url_info.origin().GetURL(), test_web_contents.get());
-  simulator->SetTransition(ui::PAGE_TRANSITION_TYPED);
-
-  simulator->SetResponseHeaders(
-      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
-          .AddHeader("Cross-Origin-Opener-Policy", "same-origin")
-          .AddHeader("Cross-Origin-Embedder-Policy", "require-corp")
-          .AddHeader("Cross-Origin-Resource-Policy", "same-origin")
-          .Build());
-
-  network::ParsedPermissionsPolicy parsed_policy;
-  parsed_policy.emplace_back(
-      network::mojom::PermissionsPolicyFeature::kDisplayCapture,
-      std::vector<network::OriginWithPossibleWildcards>{}, url_info.origin(),
-      /*matches_all_origins=*/true, /*matches_opaque_src=*/false);
-  simulator->SetPermissionsPolicyHeader(std::move(parsed_policy));
-
-  simulator->Start();
-  simulator->Commit();
-
-  const int render_process_id =
-      test_web_contents->GetPrimaryMainFrame()->GetProcess()->GetDeprecatedID();
-  const int render_frame_id =
-      test_web_contents->GetPrimaryMainFrame()->GetRoutingID();
-  const int page_request_id = 0;
-  const blink::mojom::MediaStreamType video_stream_type =
-      blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE;
-  const blink::mojom::MediaStreamType audio_stream_type =
-      blink::mojom::MediaStreamType::DISPLAY_AUDIO_CAPTURE;
-  SetTestFlags({{true /* expect_screens */, true /* expect_windows*/,
-                 true /* expect_tabs */, false /* expect_current_tab */,
-                 true /* expect_audio */, content::DesktopMediaID(),
-                 true /* cancelled */}});
-  content::MediaStreamRequest request(
-      render_process_id, render_frame_id, page_request_id, url_info.origin(),
-      false, blink::MEDIA_GENERATE_STREAM, /*requested_audio_device_ids=*/{},
-      /*requested_video_device_ids=*/{}, audio_stream_type, video_stream_type,
-      /*disable_local_echo=*/false, /*request_pan_tilt_zoom_permission=*/false,
-      /*captured_surface_control_active=*/false);
-  content::MediaResponseCallback callback;
-  access_handler_->HandleRequest(test_web_contents.get(), request,
-                                 std::move(callback), nullptr /* extension */);
-  DesktopMediaPicker::Params params = GetParams();
-  access_handler_->UpdateMediaRequestState(
-      render_process_id, render_frame_id, page_request_id, video_stream_type,
-      content::MEDIA_REQUEST_STATE_CLOSING);
-  EXPECT_EQ(base::UTF8ToUTF16(app_name), params.app_name);
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(DisplayMediaAccessHandlerTest, WebContentsDestroyed) {
   SetTestFlags({{true /* expect_screens */, true /* expect_windows*/,
@@ -954,54 +769,6 @@ TEST_F(DisplayMediaAccessHandlerTest,
       /*expected_result=*/blink::mojom::MediaStreamRequestResult::OK,
       /*expected_number_of_devices=*/2u);
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-TEST_F(DisplayMediaAccessHandlerTest, ChangeSourceDlpRestricted) {
-  const content::DesktopMediaID media_id(
-      content::DesktopMediaID::TYPE_WEB_CONTENTS,
-      content::DesktopMediaID::kNullId, GetWebContentsMediaCaptureId());
-
-  // Setup Data Leak Prevention restriction.
-  policy::MockDlpContentManager mock_dlp_content_manager;
-  policy::ScopedDlpContentObserverForTesting scoped_dlp_content_observer(
-      &mock_dlp_content_manager);
-  EXPECT_CALL(mock_dlp_content_manager, CheckScreenShareRestriction)
-      .WillOnce([](const content::DesktopMediaID& media_id,
-                   const std::u16string& application_title,
-                   base::OnceCallback<void(bool)> callback) {
-        std::move(callback).Run(/*should_proceed=*/false);
-      });
-
-  ChangeSourceRequestTest(
-      /*with_audio=*/false,
-      /*expected_result=*/
-      blink::mojom::MediaStreamRequestResult::DLP_PERMISSION_DENIED,
-      /*expected_number_of_devices=*/0u);
-}
-
-TEST_F(DisplayMediaAccessHandlerTest, ChangeSourceDlpNotRestricted) {
-  const content::DesktopMediaID media_id(
-      content::DesktopMediaID::TYPE_WEB_CONTENTS,
-      content::DesktopMediaID::kNullId, GetWebContentsMediaCaptureId());
-
-  // Setup Data Leak Prevention restriction.
-  policy::MockDlpContentManager mock_dlp_content_manager;
-  policy::ScopedDlpContentObserverForTesting scoped_dlp_content_manager(
-      &mock_dlp_content_manager);
-  EXPECT_CALL(mock_dlp_content_manager, CheckScreenShareRestriction)
-      .WillOnce([](const content::DesktopMediaID& media_id,
-                   const std::u16string& application_title,
-                   base::OnceCallback<void(bool)> callback) {
-        std::move(callback).Run(/*should_proceed=*/true);
-      });
-
-  ChangeSourceRequestTest(
-      /*with_audio=*/false,
-      /*expected_result=*/
-      blink::mojom::MediaStreamRequestResult::OK,
-      /*expected_number_of_devices=*/1u);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 TEST_F(DisplayMediaAccessHandlerTest, ChangeSourceWithPendingPickerRequest) {
   SetTestFlags({MakePickerTestFlags(false /*request_audio*/),
@@ -1233,109 +1000,3 @@ TEST_P(DisplayMediaAccessHandlerTestWithMonitorTypeSurfaces,
       &wait_loop, &result, devices);
   wait_loop.Run();
 }
-
-#if BUILDFLAG(IS_WIN)
-class DisplayMediaAccessHandlerWindowAudioCaptureWinTest
-    : public DisplayMediaAccessHandlerTest,
-      public testing::WithParamInterface<content::DesktopMediaID::AudioType> {};
-
-TEST_P(DisplayMediaAccessHandlerWindowAudioCaptureWinTest, ValidWindowId) {
-  blink::mojom::MediaStreamRequestResult result;
-  blink::mojom::StreamDevices devices;
-
-  // Create a fake window to simulate a valid window ID. Fortunately, we don't
-  // need to actually show the window, just to have a valid HWND.
-  base::win::MessageWindow window;
-  EXPECT_TRUE(window.Create(
-      base::BindLambdaForTesting([&](UINT message, WPARAM wparam, LPARAM lparam,
-                                     LRESULT* result) { return true; })));
-
-  const bool audio_share =
-      GetParam() != content::DesktopMediaID::AudioType::kNone;
-  content::DesktopMediaID fake_id(content::DesktopMediaID::TYPE_WINDOW,
-                                  reinterpret_cast<intptr_t>(window.hwnd()),
-                                  audio_share);
-  fake_id.window_audio_type = GetParam();
-  ProcessRequest(fake_id, &result, devices, audio_share);
-
-  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::OK, result);
-
-  // If the audio type is `kNone`, we should not get an audio device.
-  if (GetParam() == content::DesktopMediaID::AudioType::kNone) {
-    EXPECT_EQ(1u, blink::CountDevices(devices));
-  } else {
-    EXPECT_EQ(2u, blink::CountDevices(devices));
-    EXPECT_EQ(blink::mojom::MediaStreamType::DISPLAY_AUDIO_CAPTURE,
-              devices.audio_device.value().type);
-  }
-
-  EXPECT_EQ(blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE,
-            devices.video_device.value().type);
-  EXPECT_TRUE(devices.video_device.value().display_media_info);
-
-  if (GetParam() == content::DesktopMediaID::AudioType::kApplication) {
-    EXPECT_TRUE(devices.audio_device.value().input.IsValid());
-    // Unit tests are executed in a child process that also use the same
-    // executable image (unit_tests.exe) unless the --single-process flag is
-    // passed. Therefore, the application process ID should match either the
-    // parent's process PID or the child's process PID.
-    uint32_t application_process_id =
-        media::GetApplicationIdFromApplicationLoopbackDeviceId(
-            devices.audio_device.value().id);
-    EXPECT_THAT(application_process_id,
-                testing::AnyOf(base::Process::Current().Pid(),
-                               base::GetParentProcessId(
-                                   base::Process::Current().Handle())));
-
-    EXPECT_EQ("Application Audio", devices.audio_device->name);
-  } else if (GetParam() == content::DesktopMediaID::AudioType::kSystem) {
-    // System audio device ID and name are constant.
-    EXPECT_EQ("loopback", devices.audio_device->id);
-    EXPECT_EQ("System Audio", devices.audio_device->name);
-  }
-}
-
-TEST_P(DisplayMediaAccessHandlerWindowAudioCaptureWinTest, InvalidWindowId) {
-  blink::mojom::MediaStreamRequestResult result;
-  blink::mojom::StreamDevices devices;
-  const bool audio_share =
-      GetParam() != content::DesktopMediaID::AudioType::kNone;
-  content::DesktopMediaID fake_id(content::DesktopMediaID::TYPE_WINDOW,
-                                  content::DesktopMediaID::kFakeId,
-                                  audio_share);
-  fake_id.window_audio_type = GetParam();
-  ProcessRequest(fake_id, &result, devices, audio_share);
-
-  EXPECT_EQ(blink::mojom::MediaStreamRequestResult::OK, result);
-  // If the window ID is invalid, window audio should not be captured.
-  if (!audio_share ||
-      GetParam() == content::DesktopMediaID::AudioType::kApplication) {
-    EXPECT_EQ(1u, blink::CountDevices(devices));
-  } else {
-    EXPECT_EQ(2u, blink::CountDevices(devices));
-  }
-
-  EXPECT_EQ(blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE,
-            devices.video_device.value().type);
-  EXPECT_TRUE(devices.video_device.value().display_media_info);
-}
-
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    DisplayMediaAccessHandlerWindowAudioCaptureWinTest,
-    testing::Values(content::DesktopMediaID::AudioType::kNone,
-                    content::DesktopMediaID::AudioType::kSystem,
-                    content::DesktopMediaID::AudioType::kApplication),
-    [](const testing::TestParamInfo<content::DesktopMediaID::AudioType>& info) {
-      switch (info.param) {
-        case content::DesktopMediaID::AudioType::kNone:
-          return "NoAudio";
-        case content::DesktopMediaID::AudioType::kSystem:
-          return "SystemAudio";
-        case content::DesktopMediaID::AudioType::kApplication:
-          return "ApplicationAudio";
-      }
-      NOTREACHED();
-    });
-
-#endif  // BUILDFLAG(IS_WIN)

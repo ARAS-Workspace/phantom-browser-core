@@ -36,12 +36,10 @@ DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarShowDownloadsElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarShowPasswordsBubbleOrPageElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarShowPaymentsBubbleOrPageElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarShowTranslateElementId);
-DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowAboutThisSiteElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowContextualTasksElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowCustomizeChromeElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowHistoryClusterElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowLensElementId);
-DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowMerchantTrustElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowReadAnythingElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowReadingListElementId);
 DECLARE_ELEMENT_IDENTIFIER_VALUE(
@@ -61,12 +59,10 @@ DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarShowDownloadsElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarShowPasswordsBubbleOrPageElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarShowPaymentsBubbleOrPageElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarShowTranslateElementId);
-DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowAboutThisSiteElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowContextualTasksElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowCustomizeChromeElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowHistoryClusterElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowLensElementId);
-DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowMerchantTrustElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowReadAnythingElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowReadingListElementId);
 DEFINE_ELEMENT_IDENTIFIER_VALUE(kToolbarSidePanelShowShoppingInsightsElementId);
@@ -86,12 +82,10 @@ std::vector<ui::ElementIdentifier> GetPinnedToolbarActionElementIds() {
           webui_toolbar::kToolbarShowPasswordsBubbleOrPageElementId,
           webui_toolbar::kToolbarShowPaymentsBubbleOrPageElementId,
           webui_toolbar::kToolbarShowTranslateElementId,
-          webui_toolbar::kToolbarSidePanelShowAboutThisSiteElementId,
           webui_toolbar::kToolbarSidePanelShowContextualTasksElementId,
           webui_toolbar::kToolbarSidePanelShowCustomizeChromeElementId,
           webui_toolbar::kToolbarSidePanelShowHistoryClusterElementId,
           webui_toolbar::kToolbarSidePanelShowLensElementId,
-          webui_toolbar::kToolbarSidePanelShowMerchantTrustElementId,
           webui_toolbar::kToolbarSidePanelShowReadAnythingElementId,
           webui_toolbar::kToolbarSidePanelShowReadingListElementId,
           webui_toolbar::kToolbarSidePanelShowShoppingInsightsElementId,
@@ -142,14 +136,10 @@ ui::ElementIdentifier ActionIdToElementIdentifier(actions::ActionId action) {
       return kToolbarSidePanelShowContextualTasksElementId;
     case kActionSidePanelShowLens:
       return kToolbarSidePanelShowLensElementId;
-    case kActionSidePanelShowAboutThisSite:
-      return kToolbarSidePanelShowAboutThisSiteElementId;
     case kActionSidePanelShowCustomizeChrome:
       return kToolbarSidePanelShowCustomizeChromeElementId;
     case kActionSidePanelShowShoppingInsights:
       return kToolbarSidePanelShowShoppingInsightsElementId;
-    case kActionSidePanelShowMerchantTrust:
-      return kToolbarSidePanelShowMerchantTrustElementId;
     default:
       return ui::ElementIdentifier();
   }
@@ -199,12 +189,6 @@ ActionItemToPinnedToolbarAction(actions::ActionItem* item) {
                            : kBookmarksSidePanelRefreshOldIcon));
       return toolbar_ui_api::mojom::PinnedToolbarAction::
           kSidePanelShowBookmarks;
-    case kActionSidePanelShowReadingList:
-      CHECK_EQ(icon,
-               &(features::IsRoundedIconsEnabled() ? kListAltIcon
-                                                   : kReadingListOldIcon));
-      return toolbar_ui_api::mojom::PinnedToolbarAction::
-          kSidePanelShowReadingList;
     case kActionSidePanelShowHistoryCluster:
       CHECK_EQ(icon, &(features::IsRoundedIconsEnabled()
                            ? vector_icons::kHistoryIcon
@@ -274,11 +258,6 @@ ActionItemToPinnedToolbarAction(actions::ActionItem* item) {
                            ? vector_icons::kLinkIcon
                            : kLinkChromeRefreshOldIcon));
       return toolbar_ui_api::mojom::PinnedToolbarAction::kCopyUrl;
-    case kActionSendTabToSelf:
-      CHECK_EQ(icon, &(features::IsRoundedIconsEnabled()
-                           ? kDevicesIcon
-                           : kDevicesChromeRefreshOldIcon));
-      return toolbar_ui_api::mojom::PinnedToolbarAction::kSendTabToSelf;
     case kActionTaskManager:
       CHECK_EQ(icon,
                &(features::IsRoundedIconsEnabled() ? kTableChartIcon
@@ -305,16 +284,6 @@ ActionItemToPinnedToolbarAction(actions::ActionItem* item) {
                            ? vector_icons::kImageSearchIcon
                            : vector_icons::kImageSearchOldIcon));
       return toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowLens;
-    case kActionSidePanelShowAboutThisSite:
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-      CHECK_EQ(icon, &vector_icons::kPageInsightsIcon);
-#else
-      CHECK_EQ(icon, &(features::IsRoundedIconsEnabled()
-                           ? views::kInfoIcon
-                           : views::kInfoChromeRefreshOldIcon));
-#endif  // !BUILDFLAG(GOOGLE_CHROME_BRANDING)
-      return toolbar_ui_api::mojom::PinnedToolbarAction::
-          kSidePanelShowAboutThisSite;
     case kActionSidePanelShowCustomizeChrome:
       CHECK_EQ(icon, &(features::IsRoundedIconsEnabled()
                            ? kEditIcon
@@ -327,18 +296,6 @@ ActionItemToPinnedToolbarAction(actions::ActionItem* item) {
                            : vector_icons::kShoppingBagOldIcon));
       return toolbar_ui_api::mojom::PinnedToolbarAction::
           kSidePanelShowShoppingInsights;
-    case kActionSidePanelShowMerchantTrust:
-      CHECK_EQ(icon, &(features::IsRoundedIconsEnabled()
-                           ? vector_icons::kStorefrontIcon
-                           : vector_icons::kStorefrontOldIcon));
-      return toolbar_ui_api::mojom::PinnedToolbarAction::
-          kSidePanelShowMerchantTrust;
-    case kActionSendSharedTabGroupFeedback:
-      CHECK_EQ(icon, &(features::IsRoundedIconsEnabled()
-                           ? vector_icons::kFeedbackIcon
-                           : vector_icons::kFeedbackOldIcon));
-      return toolbar_ui_api::mojom::PinnedToolbarAction::
-          kSendSharedTabGroupFeedback;
     case kActionSidePanelShowComments:
       CHECK_EQ(icon, &(features::IsRoundedIconsEnabled()
                            ? vector_icons::kChatIcon
@@ -388,8 +345,6 @@ std::optional<actions::ActionId> PinnedToolbarActionToActionId(
       return kActionSidePanelShowReadAnything;
     case toolbar_ui_api::mojom::PinnedToolbarAction::kCopyUrl:
       return kActionCopyUrl;
-    case toolbar_ui_api::mojom::PinnedToolbarAction::kSendTabToSelf:
-      return kActionSendTabToSelf;
     case toolbar_ui_api::mojom::PinnedToolbarAction::kTaskManager:
       return kActionTaskManager;
     case toolbar_ui_api::mojom::PinnedToolbarAction::kDevTools:
@@ -402,20 +357,11 @@ std::optional<actions::ActionId> PinnedToolbarActionToActionId(
     case toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowLens:
       return kActionSidePanelShowLens;
     case toolbar_ui_api::mojom::PinnedToolbarAction::
-        kSidePanelShowAboutThisSite:
-      return kActionSidePanelShowAboutThisSite;
-    case toolbar_ui_api::mojom::PinnedToolbarAction::
         kSidePanelShowCustomizeChrome:
       return kActionSidePanelShowCustomizeChrome;
     case toolbar_ui_api::mojom::PinnedToolbarAction::
         kSidePanelShowShoppingInsights:
       return kActionSidePanelShowShoppingInsights;
-    case toolbar_ui_api::mojom::PinnedToolbarAction::
-        kSidePanelShowMerchantTrust:
-      return kActionSidePanelShowMerchantTrust;
-    case toolbar_ui_api::mojom::PinnedToolbarAction::
-        kSendSharedTabGroupFeedback:
-      return kActionSendSharedTabGroupFeedback;
     case toolbar_ui_api::mojom::PinnedToolbarAction::kSidePanelShowComments:
       return kActionSidePanelShowComments;
     case toolbar_ui_api::mojom::PinnedToolbarAction::kDivider:
@@ -443,8 +389,6 @@ actions::ActionId MojomPageActionIdToActionId(
       return kActionShowTranslate;
     case MojomPageActionId::kActionShowMemorySaverChip:
       return kActionShowMemorySaverChip;
-    case MojomPageActionId::kActionShowJsOptimizationsIcon:
-      return kActionShowJsOptimizationsIcon;
     case MojomPageActionId::kActionRecordReplay:
       return kActionRecordReplay;
     case MojomPageActionId::kActionShowIntentPicker:
@@ -487,8 +431,6 @@ actions::ActionId MojomPageActionIdToActionId(
       return kActionBookmarkThisTab;
     case MojomPageActionId::kActionFederation:
       return kActionFederation;
-    case MojomPageActionId::kActionGlicContextualCueing:
-      return kActionGlicContextualCueing;
     case MojomPageActionId::kActionAnchoredContextualCue:
       return kActionAnchoredContextualCue;
     case MojomPageActionId::kActionWebAuthnAmbientSignin:
@@ -521,8 +463,6 @@ MojomPageActionId ActionIdToMojomPageActionId(actions::ActionId action_id) {
       return MojomPageActionId::kActionShowTranslate;
     case kActionShowMemorySaverChip:
       return MojomPageActionId::kActionShowMemorySaverChip;
-    case kActionShowJsOptimizationsIcon:
-      return MojomPageActionId::kActionShowJsOptimizationsIcon;
     case kActionRecordReplay:
       return MojomPageActionId::kActionRecordReplay;
     case kActionShowIntentPicker:
@@ -565,8 +505,6 @@ MojomPageActionId ActionIdToMojomPageActionId(actions::ActionId action_id) {
       return MojomPageActionId::kActionBookmarkThisTab;
     case kActionFederation:
       return MojomPageActionId::kActionFederation;
-    case kActionGlicContextualCueing:
-      return MojomPageActionId::kActionGlicContextualCueing;
     case kActionAnchoredContextualCue:
       return MojomPageActionId::kActionAnchoredContextualCue;
     case kActionWebAuthnAmbientSignin:

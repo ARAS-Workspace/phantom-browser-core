@@ -14,32 +14,6 @@
 <cr-view-manager id="viewManager" class="cr-centered-card-container"
     show-all$="[[shouldShowAll]]">
 
-  <template is="dom-if" if="[[isPrivacyGuideAvailable]]" restamp>
-    <settings-section slot="view" id="privacyGuidePromo" page-title=""
-        hidden$="[[!showPrivacyGuidePromo_]]">
-      <settings-privacy-guide-promo prefs="{{prefs}}">
-      </settings-privacy-guide-promo>
-    </settings-section>
-  </template>
-
-  <template is="dom-if" if="[[showPage_(pageVisibility_.safetyHub)]]">
-    <template is="dom-if" if="[[renderView_(
-        routes_.PRIVACY, currentRoute, inSearchMode)]]" update-when-false>
-      <settings-safety-hub-entry-point slot="view" id="safetyHubEntryPoint">
-      </settings-safety-hub-entry-point>
-    </template>
-
-    <template is="dom-if" if="[[renderView_(
-        routes_.SAFETY_HUB, currentRoute, inSearchMode)]]"
-        update-when-false>
-      <!-- TODO(crbug.com/40267370): Make the page searchable.-->
-      <settings-safety-hub-page slot="view" id="safetyHub" no-search
-          data-parent-view-id="safetyHubEntryPoint" prefs="{{prefs}}"
-          route-path$="[[routes_.SAFETY_HUB.path]]">
-      </settings-safety-hub-page>
-    </template>
-  </template>
-
   <template is="dom-if" if="[[renderPrivacyView_(currentRoute, inSearchMode)]]"
       update-when-false>
     <settings-privacy-page slot="view" id="privacy" prefs="{{prefs}}"
@@ -58,35 +32,12 @@
     </settings-cookies-page>
   </template>
 
-  <template is="dom-if" if="[[!enableBundledSecuritySettings_]]">
-    <template is="dom-if" if="[[renderView_(
-        routes_.SECURITY, currentRoute, inSearchMode)]]" update-when-false>
-      <settings-security-page slot="view"
-          id="security" data-parent-view-id="privacy" prefs="{{prefs}}"
-          route-path$="[[routes_.SECURITY.path]]">
-      </settings-security-page>
-    </template>
-  </template>
-
-  <template is="dom-if" if="[[enableBundledSecuritySettings_]]">
-    <template is="dom-if" if="[[renderView_(
-        routes_.SECURITY, currentRoute, inSearchMode)]]" update-when-false>
-      <settings-security-page-v2 slot="view"
-          id="security" data-parent-view-id="privacy" prefs="{{prefs}}"
-          route-path$="[[routes_.SECURITY.path]]">
-      </settings-security-page-v2>
-    </template>
-  </template>
-
-  <template is="dom-if" if="[[enableSecurityKeysSubpage_]]">
-    <template is="dom-if" if="[[renderView_(
-        routes_.SECURITY_KEYS, currentRoute, inSearchMode)]]"
-        update-when-false>
-      <security-keys-subpage slot="view" id="securityKeys"
-        data-parent-view-id="privacy"
-        route-path$="[[routes_.SECURITY_KEYS.path]]">
-      </security-keys-subpage>
-    </template>
+  <template is="dom-if" if="[[renderView_(
+      routes_.SECURITY, currentRoute, inSearchMode)]]" update-when-false>
+    <settings-security-page-v2 slot="view"
+        id="security" data-parent-view-id="privacy" prefs="{{prefs}}"
+        route-path$="[[routes_.SECURITY.path]]">
+    </settings-security-page-v2>
   </template>
 
   <template is="dom-if" if="[[renderView_(
@@ -96,17 +47,6 @@
         data-parent-view-id="privacy" prefs="{{prefs}}"
         route-path$="[[routes_.SITE_SETTINGS.path]]">
     </settings-site-settings-page>
-  </template>
-
-  <template is="dom-if" if="[[enableSafeBrowsingSubresourceFilter_]]">
-    <template is="dom-if" if="[[renderView_(
-        routes_.SITE_SETTINGS_ADS, currentRoute, inSearchMode)]]"
-        update-when-false>
-      <settings-ads-page slot="view" id="siteSettingsAds"
-          data-parent-view-id="privacy"
-          route-path$="[[routes_.SITE_SETTINGS_ADS.path]]">
-      </settings-ads-page>
-    </template>
   </template>
 
   <template is="dom-if" if="[[renderView_(
@@ -169,18 +109,6 @@
         id="siteSettingsBackgroundSync" data-parent-view-id="privacy"
         route-path$="[[routes_.SITE_SETTINGS_BACKGROUND_SYNC.path]]">
     </settings-background-sync-page>
-  </template>
-
-  <template is="dom-if" if="[[enableWebBluetoothNewPermissionsBackend_]]">
-    <template is="dom-if" if="[[renderView_(
-        routes_.SITE_SETTINGS_BLUETOOTH_DEVICES, currentRoute, inSearchMode)]]"
-        update-when-false>
-      <settings-bluetooth-devices-page slot="view"
-          id="siteSettingsBluetoothDevices"
-          route-path$="[[routes_.SITE_SETTINGS_BLUETOOTH_DEVICES.path]]"
-          data-parent-view-id="privacy">
-      </settings-bluetooth-devices-page>
-    </template>
   </template>
 
   <template is="dom-if" if="[[enableExperimentalWebPlatformFeatures_]]">
@@ -278,15 +206,6 @@
         toggle-off-label="$i18n{siteSettingsHandlersBlocked}"
         toggle-on-label="$i18n{siteSettingsHandlersAskRecommended}">
     </protocol-handlers>
-  </template>
-
-  <template is="dom-if" if="[[renderView_(
-      routes_.SITE_SETTINGS_HID_DEVICES, currentRoute, inSearchMode)]]"
-      update-when-false>
-    <settings-hid-devices-page slot="view" id="siteSettingsHidDevices"
-        route-path$="[[routes_.SITE_SETTINGS_HID_DEVICES.path]]"
-        data-parent-view-id="privacy">
-    </settings-hid-devices-page>
   </template>
 
   <template is="dom-if" if="[[renderView_(
@@ -458,15 +377,6 @@
     </settings-sensors-page>
   </template>
 
-  <template is="dom-if" if="[[renderView_(
-      routes_.SITE_SETTINGS_SERIAL_PORTS, currentRoute, inSearchMode)]]"
-      update-when-false>
-    <settings-serial-ports-page slot="view"
-        id="siteSettingsSerialPorts" data-parent-view-id="privacy"
-        route-path$="[[routes_.SITE_SETTINGS_SERIAL_PORTS.path]]">
-    </settings-serial-ports-page>
-  </template>
-
 <if expr="is_chromeos">
   <template is="dom-if" if="[[enableSmartCardReadersContentSetting_]]">
     <template is="dom-if" if="[[renderView_(
@@ -528,31 +438,11 @@
   </template>
 
   <template is="dom-if" if="[[renderView_(
-      routes_.SITE_SETTINGS_USB_DEVICES, currentRoute, inSearchMode)]]"
-      update-when-false>
-    <settings-usb-devices-page slot="view" id="siteSettingsUsbDevices"
-        route-path$="[[routes_.SITE_SETTINGS_USB_DEVICES.path]]"
-        data-parent-view-id="privacy">
-    </settings-usb-devices-page>
-  </template>
-
-  <template is="dom-if" if="[[renderView_(
       routes_.SITE_SETTINGS_VR, currentRoute, inSearchMode)]]"
       update-when-false>
     <settings-vr-page slot="view" id="siteSettingsVr" data-parent-view-id="privacy"
       route-path$="[[routes_.SITE_SETTINGS_VR.path]]">
     </settings-vr-page>
-  </template>
-
-  <template is="dom-if" if="[[enableWebAppInstallation_]]">
-    <template is="dom-if" if="[[renderView_(
-        routes_.SITE_SETTINGS_WEB_APP_INSTALLATION, currentRoute,
-        inSearchMode)]]" update-when-false>
-      <settings-web-applications-page slot="view"
-          id="siteSettingsWebAppInstallation" data-parent-view-id="privacy"
-          route-path$="[[routes_.SITE_SETTINGS_WEB_APP_INSTALLATION.path]]">
-      </settings-web-applications-page>
-    </template>
   </template>
 
   <template is="dom-if" if="[[renderView_(

@@ -30,67 +30,44 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
 #include "chrome/browser/ui/browser.h"
-#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
-#include "chrome/browser/ui/passwords/ui_utils.h"
 #include "chrome/browser/ui/scoped_tabbed_browser_displayer.h"
 #include "chrome/browser/ui/singleton_tabs.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/user_education/show_promo_in_page.h"
 #include "chrome/browser/ui/webui/bookmarks/bookmarks_ui.h"
 #include "chrome/browser/ui/webui/settings/site_settings_helper.h"
-#include "chrome/browser/user_education/tutorial_identifiers.h"
-#include "chrome/browser/user_education/user_education_service.h"
-#include "chrome/browser/user_education/user_education_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/url_constants.h"
 #include "chrome/common/webui_url_constants.h"
-#include "chrome/grit/generated_resources.h"
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/commerce/core/commerce_constants.h"
 #include "components/data_sharing/public/features.h"
-#include "components/password_manager/core/common/password_manager_features.h"
 #include "components/privacy_sandbox/privacy_sandbox_features.h"
-#include "components/safe_browsing/core/common/safe_browsing_settings_metrics.h"
-#include "components/safe_browsing/core/common/safebrowsing_referral_methods.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/version_info/version_info.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/common/constants.h"
-#include "extensions/common/extension_urls.h"
 #include "net/base/url_util.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/window_open_disposition.h"
 #include "url/url_util.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "ash/constants/webui_url_constants.h"
-#include "ash/webui/settings/public/constants/routes_util.h"
-#include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
-#include "chrome/browser/ui/settings_window_manager_chromeos.h"
-#include "chromeos/ash/experiences/settings_ui/settings_app_manager.h"
-#else
 #include "chrome/browser/ui/signin/signin_view_controller.h"
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/web_applications/web_app_utils.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/webapps/isolated_web_apps/scheme.h"
-#endif  //! BUILDFLAG(IS_ANDROID)
 
 using base::UserMetricsAction;
 
@@ -123,91 +100,6 @@ void OpenBookmarkManagerForNode(BrowserWindowInterface* browser,
   ShowSingletonTabIgnorePathOverwriteNTP(browser, url);
 }
 
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
-void LaunchReleaseNotesImpl(Profile* profile, apps::LaunchSource source) {
-  base::RecordAction(UserMetricsAction("ReleaseNotes.ShowReleaseNotes"));
-  ash::SystemAppLaunchParams params;
-  params.url =
-      base::FeatureList::IsEnabled(
-          ash::features::kHelpAppOpensInsteadOfReleaseNotesNotification) &&
-              source == apps::LaunchSource::kFromReleaseNotesNotification
-          ? GURL("chrome://help-app/updates?launchSource=version-update")
-          : GURL("chrome://help-app/updates");
-  params.launch_source = source;
-  LaunchSystemWebAppAsync(profile, ash::SystemWebAppType::HELP, params);
-}
-#endif
-
-// Shows either the help app or the appropriate help page for |source|. If
-// |browser| is NULL and the help page is used (vs the app), the help page is
-// shown in the last active browser. If there is no such browser, a new browser
-// is created.
-void ShowHelpImpl(BrowserWindowInterface* browser,
-                  Profile* profile,
-                  HelpSource source) {
-  base::RecordAction(UserMetricsAction("ShowHelpTab"));
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  auto app_launch_source = apps::LaunchSource::kUnknown;
-  switch (source) {
-    case HelpSource::kKeyboard:
-      app_launch_source = apps::LaunchSource::kFromKeyboard;
-      break;
-    case HelpSource::kMenu:
-      app_launch_source = apps::LaunchSource::kFromMenu;
-      break;
-    case HelpSource::kWebUI:
-    case HelpSource::kWebUIChromeOS:
-      app_launch_source = apps::LaunchSource::kFromOtherApp;
-      break;
-    default:
-      NOTREACHED() << "Unhandled help source "
-                   << static_cast<std::underlying_type<HelpSource>::type>(
-                          source);
-  }
-
-  ash::SystemAppLaunchParams params;
-  params.launch_source = app_launch_source;
-  LaunchSystemWebAppAsync(profile, ash::SystemWebAppType::HELP, params);
-#else
-  GURL url;
-  switch (source) {
-    case HelpSource::kKeyboard:
-      url = GURL(kChromeHelpViaKeyboardURL);
-      break;
-    case HelpSource::kMenu:
-      url = GURL(kChromeHelpViaMenuURL);
-      break;
-    case HelpSource::kWebHID:
-      url = GURL(kChooserHidOverviewUrl);
-      break;
-#if BUILDFLAG(IS_CHROMEOS)
-    case HelpSource::kWebUI:
-      url = GURL(kChromeHelpViaWebUIURL);
-      break;
-    case HelpSource::kWebUIChromeOS:
-      url = GURL(kChromeOsHelpViaWebUIURL);
-      break;
-#else
-    case HelpSource::kWebUI:
-      url = GURL(kChromeHelpViaWebUIURL);
-      break;
-#endif  // BUILDFLAG(IS_CHROMEOS)
-    case HelpSource::kWebUSD:
-      url = GURL(kChooserUsbOverviewURL);
-      break;
-    default:
-      NOTREACHED() << "Unhandled help source "
-                   << static_cast<std::underlying_type<HelpSource>::type>(
-                          source);
-  }
-  if (browser) {
-    ShowSingletonTab(browser, url);
-  } else {
-    ShowSingletonTab(profile, url);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
-}
-
 std::string GenerateContentSettingsExceptionsSubPage(ContentSettingsType type) {
   // In MD Settings, the exceptions no longer have a separate subpage.
   // This list overrides the group names defined in site_settings_helper for the
@@ -225,18 +117,11 @@ std::string GenerateContentSettingsExceptionsSubPage(ContentSettingsType type) {
           {ContentSettingsType::MEDIASTREAM_MIC, "microphone"},
           {ContentSettingsType::MEDIASTREAM_CAMERA, "camera"},
           {ContentSettingsType::MIDI_SYSEX, "midiDevices"},
-          {ContentSettingsType::ADS, "ads"},
-          {ContentSettingsType::HID_CHOOSER_DATA, "hidDevices"},
           {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER, "protectedContent"},
-#if BUILDFLAG(IS_CHROMEOS)
-          {ContentSettingsType::SMART_CARD_GUARD, "smartCardReaders"},
-#endif
           {ContentSettingsType::STORAGE_ACCESS, "storageAccess"},
-          {ContentSettingsType::USB_CHOOSER_DATA, "usbDevices"},
           {ContentSettingsType::WEB_PRINTING, "webPrinting"},
           {ContentSettingsType::AUTO_PICTURE_IN_PICTURE,
            "autoPictureInPicture"},
-          {ContentSettingsType::INLINE_CUE_MENU, "ai/inlineCueMenu"},
       });
 
   const std::string_view* override =
@@ -257,11 +142,9 @@ bool SiteGURLIsValid(const GURL& url) {
   // when this bug is fixed, so add it to the allowlist when that happens.
   return !site_origin.opaque() && (url.SchemeIsHTTPOrHTTPS() ||
                                    url.SchemeIs(extensions::kExtensionScheme)
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
                                    || url.SchemeIs(webapps::kIsolatedAppScheme)
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
                                   );
 }
 
@@ -367,7 +250,6 @@ void ShowHistorySubPage(BrowserWindowInterface* browser,
 
 void ShowDownloads(BrowserWindowInterface* browser) {
   base::RecordAction(UserMetricsAction("ShowDownloads"));
-#if !BUILDFLAG(IS_CHROMEOS)
   // Hide the download bubble if it is showing, to avoid redundancy with the
   // chrome://downloads page we are about to open.
   auto* browser_window = BrowserWindow::FromBrowser(browser);
@@ -378,7 +260,6 @@ void ShowDownloads(BrowserWindowInterface* browser) {
         ->GetDownloadDisplayController()
         ->HideBubble();
   }
-#endif
   ShowSingletonTabOverwritingNTP(browser, GURL(kChromeUIDownloadsURL));
 }
 
@@ -389,51 +270,10 @@ void ShowExtensions(BrowserWindowInterface* browser,
   ShowSingletonTabIgnorePathOverwriteNTP(browser, url);
 }
 
-void ShowHelp(BrowserWindowInterface* browser, HelpSource source) {
-  ShowHelpImpl(browser, browser->GetProfile(), source);
-}
-
-void ShowHelpForProfile(Profile* profile, HelpSource source) {
-  ShowHelpImpl(nullptr, profile, source);
-}
-
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-void ShowChromeTips(BrowserWindowInterface* browser) {
-  static const char kChromeTipsURL[] = "https://www.google.com/chrome/tips/";
-  ShowSingletonTab(browser, GURL(kChromeTipsURL));
-}
-
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-void ShowChromeWhatsNew(BrowserWindowInterface* browser) {
-  ShowSingletonTab(browser, GURL(kChromeUIWhatsNewURL));
-}
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
-
 void LaunchReleaseNotes(Profile* profile, apps::LaunchSource source) {
-#if BUILDFLAG(IS_CHROMEOS) && BUILDFLAG(GOOGLE_CHROME_BRANDING)
-  LaunchReleaseNotesImpl(profile, source);
-#endif
-}
-
-void ShowChromeEnterpriseReleaseNotes(BrowserWindowInterface* browser) {
-  std::string url = base::StrCat(
-      {"https://chromeenterprise.google/resources/release-notes/",
-       "?utm_source=release-notes-chrome-enterprise",
-       "&utm_medium=release-notes",
-       "&utm_campaign=release-notes-chrome-enterprise",
-       "&utm_term=release-notes-m", version_info::GetMajorVersionNumber()});
-  ShowSingletonTab(browser, GURL(url));
-}
-
-void ShowBetaForum(BrowserWindowInterface* browser) {
-  ShowSingletonTab(browser, GURL(kChromeBetaForumURL));
 }
 
 void ShowSlow(BrowserWindowInterface* browser) {
-#if BUILDFLAG(IS_CHROMEOS)
-  ShowSingletonTab(browser, GURL(ash::kChromeUISlowURL));
-#endif
 }
 
 GURL GetSettingsUrl(std::string_view sub_page) {
@@ -468,20 +308,11 @@ void ShowSettings(BrowserWindowInterface* browser) {
 
 void ShowSettingsSubPage(BrowserWindowInterface* browser,
                          std::string_view sub_page) {
-#if BUILDFLAG(IS_CHROMEOS)
-  ShowSettingsSubPageForProfile(browser->GetProfile(), sub_page);
-#else
   ShowSettingsSubPageInTabbedBrowser(browser, sub_page);
-#endif
 }
 
 void ShowSettingsSubPageForProfile(Profile* profile,
                                    std::string_view sub_page) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // OS settings sub-pages are handled else where and should never be
-  // encountered here.
-  DCHECK(!chromeos::settings::IsOSSettingsSubPage(sub_page)) << sub_page;
-#endif
   BrowserWindowInterface* browser = GetOrCreateBrowserForProfile(profile);
   ShowSettingsSubPageInTabbedBrowser(browser, sub_page);
 }
@@ -549,71 +380,6 @@ void ShowClearBrowsingDataDialog(BrowserWindowInterface* browser) {
   ShowSettingsSubPage(browser, kClearBrowserDataSubPage);
 }
 
-void ShowPasswordManager(BrowserWindowInterface* bwi) {
-  base::RecordAction(UserMetricsAction("Options_ShowPasswordManager"));
-  // This code is necessary to fix a bug (crbug.com/40269361) during Password
-  // Manager Shortcut tutorial flow.
-  auto* service =
-      UserEducationServiceFactory::GetForBrowserContext(bwi->GetProfile());
-  if (service) {
-    auto* tutorial_service = &service->tutorial_service();
-    if (tutorial_service &&
-        tutorial_service->IsRunningTutorial(kPasswordManagerTutorialId)) {
-      ShowSingletonTab(bwi, GURL(kChromeUIPasswordManagerSettingsURL));
-      return;
-    }
-  }
-  ShowSingletonTabIgnorePathOverwriteNTP(bwi,
-                                         GURL(kChromeUIPasswordManagerURL));
-}
-
-void ShowPasswordManagerSettings(BrowserWindowInterface* bwi) {
-  base::RecordAction(UserMetricsAction("Options_ShowPasswordManagerSettings"));
-  ShowSingletonTabIgnorePathOverwriteNTP(
-      bwi, GURL(kChromeUIPasswordManagerSettingsURL));
-}
-
-void ShowPasswordDetailsPage(BrowserWindowInterface* browser,
-                             const std::string& password_domain_name) {
-  base::RecordAction(
-      UserMetricsAction("Options_ShowPasswordDetailsInPasswordManager"));
-  std::string url = base::StrCat(
-      {GetGooglePasswordManagerSubPageURLStr(), "/", password_domain_name});
-  ShowSingletonTabIgnorePathOverwriteNTP(browser, GURL(url));
-}
-
-void ShowPasswordCheck(BrowserWindowInterface* browser) {
-  base::RecordAction(UserMetricsAction("Options_ShowPasswordCheck"));
-  ShowSingletonTabIgnorePathOverwriteNTP(
-      browser, GURL(kChromeUIPasswordManagerCheckupURL));
-}
-
-void ShowSafeBrowsingEnhancedProtection(BrowserWindowInterface* browser) {
-  safe_browsing::LogShowEnhancedProtectionAction();
-  ShowSettingsSubPage(browser, kSafeBrowsingEnhancedProtectionSubPage);
-}
-
-void ShowSafeBrowsingEnhancedProtectionWithIph(
-    BrowserWindowInterface* browser,
-    safe_browsing::SafeBrowsingSettingReferralMethod referral_method) {
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-  ShowPromoInPage::Params params;
-  params.target_url =
-      chrome::GetSettingsUrl(chrome::kSafeBrowsingEnhancedProtectionSubPage);
-  params.bubble_anchor_id = kEnhancedProtectionSettingElementId;
-  params.bubble_arrow = user_education::HelpBubbleArrow::kBottomLeft;
-  params.bubble_text = l10n_util::GetStringUTF16(
-      IDS_SETTINGS_SAFEBROWSING_ENHANCED_IPH_BUBBLE_TEXT);
-  params.close_button_alt_text_id =
-      IDS_SETTINGS_SAFEBROWSING_ENHANCED_IPH_BUBBLE_CLOSE_BUTTON_ARIA_LABEL_TEXT;
-  base::UmaHistogramEnumeration("SafeBrowsing.EsbPromotionFlow.IphShown",
-                                referral_method);
-  safe_browsing::LogShowEnhancedProtectionAction();
-  ShowPromoInPage::Start(browser->GetBrowserForMigrationOnly(),
-                         std::move(params));
-#endif
-}
-
 void ShowImportDialog(BrowserWindowInterface* browser) {
   base::RecordAction(UserMetricsAction("Import_ShowDlg"));
   ShowSettingsSubPage(browser, kImportDataSubPage);
@@ -632,13 +398,6 @@ void ShowSearchEngineSettings(BrowserWindowInterface* browser) {
                    : kSearchEnginesSubPage);
 }
 
-void ShowWebStore(BrowserWindowInterface* browser,
-                  std::string_view utm_source_value) {
-  GURL webstore_url = extension_urls::GetNewWebstoreLaunchURL();
-  ShowSingletonTabIgnorePathOverwriteNTP(
-      browser, extension_urls::AppendUtmSource(webstore_url, utm_source_value));
-}
-
 void ShowPrivacySandboxSettings(BrowserWindowInterface* browser) {
   base::RecordAction(UserMetricsAction("Options_ShowPrivacySandbox"));
   ShowSettingsSubPage(browser, kAdPrivacySubPage);
@@ -654,24 +413,9 @@ void ShowAddresses(BrowserWindowInterface* bwi) {
   ShowSettingsSubPage(bwi, kAddressesSubPage);
 }
 
-void ShowContactInfo(BrowserWindowInterface* bwi) {
-  base::RecordAction(UserMetricsAction("Options_ShowContactInfo"));
-  ShowSettingsSubPage(bwi, kContactInfoSubPage);
-}
-
 void ShowPaymentMethods(BrowserWindowInterface* bwi) {
   base::RecordAction(UserMetricsAction("Options_ShowPaymentMethods"));
   ShowSettingsSubPage(bwi, kPaymentsSubPage);
-}
-
-void ShowIdentityDocs(BrowserWindowInterface* bwi) {
-  base::RecordAction(UserMetricsAction("Options_ShowIdentityDocs"));
-  ShowSettingsSubPage(bwi, kIdentityDocsSubPage);
-}
-
-void ShowTravel(BrowserWindowInterface* bwi) {
-  base::RecordAction(UserMetricsAction("Options_ShowTravel"));
-  ShowSettingsSubPage(bwi, kTravelSubPage);
 }
 
 void ShowAllSitesSettingsFilteredByRwsOwner(
@@ -691,36 +435,23 @@ void ShowAllSitesSettingsFilteredByRwsOwner(
   ShowSingletonTabIgnorePathOverwriteNTP(browser, url);
 }
 
-void ShowEnterpriseManagementPageInTabbedBrowser(
-    BrowserWindowInterface* browser) {
-  // Management shows in a tab because it has a "back" arrow that takes the
-  // user to the Chrome browser about page, which is part of browser settings.
-  ShowSingletonTabIgnorePathOverwriteNTP(browser, GURL(kChromeUIManagementURL));
-}
-
 void ShowSharedTabGroupActivity(Profile* profile) {
   auto* browser = GetOrCreateBrowserForProfile(profile);
   ShowSingletonTab(browser,
                    GURL(data_sharing::features::kActivityLogsURL.Get()));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void ShowWebAppSettingsImpl(BrowserWindowInterface* browser,
                             Profile* profile,
                             const std::string& app_id,
                             web_app::AppSettingsPageEntryPoint entry_point) {
   base::UmaHistogramEnumeration(
       web_app::kAppSettingsPageEntryPointsHistogramName, entry_point);
-#if BUILDFLAG(IS_CHROMEOS)
-  chrome::SettingsWindowManager::GetInstance()->ShowOSSettings(
-      profile, ash::SettingsAppManager::CreateAppManagementPagePath(app_id));
-#else
   const GURL link_destination(chrome::kChromeUIWebAppSettingsURL + app_id);
   NavigateParams params(profile, link_destination, ui::PAGE_TRANSITION_TYPED);
   params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
   params.browser = browser;
   Navigate(&params);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 void ShowWebAppSettings(BrowserWindowInterface* browser,
@@ -734,6 +465,5 @@ void ShowWebAppSettings(Profile* profile,
                         web_app::AppSettingsPageEntryPoint entry_point) {
   ShowWebAppSettingsImpl(/*browser=*/nullptr, profile, app_id, entry_point);
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace chrome

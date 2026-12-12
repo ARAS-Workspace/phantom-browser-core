@@ -13,7 +13,6 @@
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
-#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_tags.h"
@@ -33,7 +32,6 @@
 #include "chrome/browser/extensions/extension_service_test_with_install.h"
 #include "chrome/browser/extensions/forced_extensions/install_stage_tracker_factory.h"
 #include "chrome/browser/extensions/load_error_waiter.h"
-#include "chrome/browser/extensions/shared_module_service_factory.h"
 #include "chrome/browser/extensions/sync/extension_sync_data.h"
 #include "chrome/browser/extensions/sync/extension_sync_service.h"
 #include "chrome/browser/extensions/updater/extension_updater.h"
@@ -43,7 +41,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
-#include "chrome/common/extensions/extension_test_util.h"
 #include "chrome/common/extensions/manifest_handlers/app_launch_info.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
@@ -51,7 +48,6 @@
 #include "components/sync/model/sync_change.h"
 #include "components/sync/test/fake_sync_change_processor.h"
 #include "components/sync/test/sync_change_processor_wrapper_for_test.h"
-#include "components/version_info/channel.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_process_host_creation_observer.h"
 #include "content/public/browser/render_view_host.h"
@@ -72,53 +68,26 @@
 #include "extensions/browser/extension_system.h"
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/forced_extensions/install_stage_tracker.h"
-#include "extensions/browser/install_verifier.h"
 #include "extensions/browser/pending_extension_manager.h"
 #include "extensions/browser/scoped_ignore_content_verifier_for_test.h"
-#include "extensions/browser/shared_module_service.h"
 #include "extensions/browser/test_extension_registry_observer.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/browser/updater/extension_cache_fake.h"
 #include "extensions/browser/updater/extension_downloader_test_helper.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/feature_switch.h"
-#include "extensions/common/features/feature_channel.h"
 #include "extensions/common/file_util.h"
 #include "extensions/common/manifest.h"
-#include "extensions/common/manifest_handlers/shared_module_info.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/verifier_formats.h"
 #include "extensions/test/test_extension_dir.h"
-#include "net/test/embedded_test_server/http_request.h"
-#include "net/test/embedded_test_server/http_response.h"
 #include "third_party/blink/public/common/switches.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/background/background_contents_service.h"
 #include "chrome/browser/extensions/scoped_test_mv2_enabler.h"
 #include "chrome/browser/ui/browser.h"
-#include "chrome/browser/web_applications/os_integration/os_integration_manager.h"
-#include "chrome/browser/web_applications/proto/web_app_install_state.pb.h"  // nogncheck
-#include "chrome/browser/web_applications/test/web_app_test_observers.h"
-#include "chrome/browser/web_applications/test/web_app_test_utils.h"
-#include "chrome/browser/web_applications/web_app_install_info.h"
-#include "chrome/browser/web_applications/web_app_install_manager.h"
-#include "chrome/browser/web_applications/web_app_management_type.h"
-#include "chrome/browser/web_applications/web_app_provider.h"
-#include "chrome/browser/web_applications/web_app_registrar.h"
-#include "components/webapps/browser/installable/installable_metrics.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/win_util.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/ash_features.h"
-#include "ash/constants/ash_switches.h"
-#include "ash/constants/web_app_id_constants.h"
-#include "chrome/browser/extensions/updater/local_extension_cache.h"
 #endif
 
 using base::test::TestFuture;
@@ -183,38 +152,6 @@ constexpr net::BackoffEntry::Policy kDefaultBackOffPolicyForTesting = {
     // Don't use initial delay unless the last request was an error.
     false,
 };
-
-// Registers a handler to respond to requests whose path matches |match_path|.
-// The response contents are generated from |template_file|, by replacing all
-// "${URL_PLACEHOLDER}" substrings in the file with the request URL excluding
-// filename, query values and fragment.
-void RegisterURLReplacingHandler(net::EmbeddedTestServer* test_server,
-                                 const std::string& match_path,
-                                 const base::FilePath& template_file) {
-  test_server->RegisterRequestHandler(base::BindRepeating(
-      [](net::EmbeddedTestServer* test_server, const std::string& match_path,
-         const base::FilePath& template_file,
-         const net::test_server::HttpRequest& request)
-          -> std::unique_ptr<net::test_server::HttpResponse> {
-        GURL url = test_server->GetURL(request.relative_url);
-        if (url.GetPath() != match_path) {
-          return nullptr;
-        }
-
-        std::string contents;
-        CHECK(base::ReadFileToString(template_file, &contents));
-
-        GURL url_base = url.GetWithoutFilename();
-        base::ReplaceSubstringsAfterOffset(&contents, 0, "${URL_PLACEHOLDER}",
-                                           url_base.spec());
-
-        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
-        response->set_content(contents);
-        response->set_content_type("text/plain");
-        return response;
-      },
-      base::Unretained(test_server), match_path, template_file));
-}
 
 // Sends a mouse click at the given coordinates to the current renderer.
 void PerformClick(content::WebContents* contents, int x, int y) {
@@ -322,17 +259,6 @@ class ExtensionPolicyTest : public ExtensionPolicyTestBase {
     return extensions::ExtensionUpdater::Get(profile());
   }
 
-  extensions::SharedModuleService* shared_module_service() {
-    return extensions::SharedModuleServiceFactory::GetForBrowserContext(
-        profile());
-  }
-
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-  web_app::WebAppProvider* web_app_provider() {
-    return web_app::WebAppProvider::GetForTest(profile());
-  }
-#endif
-
   const extensions::Extension* InstallExtension(
       const base::FilePath::StringType& name) {
     return InstallExtensionWithContext(name, profile());
@@ -406,41 +332,11 @@ class ExtensionPolicyTest : public ExtensionPolicyTestBase {
       skip_scheduled_extension_checks_;
 
  private:
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-  web_app::OsIntegrationManager::ScopedSuppressForTesting os_hooks_suppress_;
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
   // TODO(https://crbug.com/40804030): Remove this when updated to use MV3.
   extensions::ScopedTestMV2Enabler mv2_enabler_;
 };
 
 }  // namespace
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Check that component extension can't be blocklisted.
-IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
-                       ExtensionInstallBlocklistComponentApps) {
-  // Load all component extensions.
-  extensions::ComponentLoader::EnableBackgroundExtensionsForTesting();
-  auto* loader = extensions::ComponentLoader::Get(browser()->GetProfile());
-  loader->AddDefaultComponentExtensions(false);
-  base::RunLoop().RunUntilIdle();
-
-  extensions::ExtensionRegistry* registry = extension_registry();
-  ASSERT_TRUE(
-      registry->enabled_extensions().GetByID(extensions::kWebStoreAppId));
-
-  base::ListValue blocklist;
-  blocklist.Append(extensions::kWebStoreAppId);
-  PolicyMap policies;
-  policies.Set(key::kExtensionInstallBlocklist, POLICY_LEVEL_MANDATORY,
-               POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
-               base::Value(std::move(blocklist)), nullptr);
-  UpdateProviderPolicy(policies);
-  ASSERT_TRUE(
-      registry->enabled_extensions().GetByID(extensions::kWebStoreAppId));
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
                        ExtensionInstallBlocklistSelective) {
@@ -550,86 +446,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest, ExtensionInstallBlocklistWildcard) {
   EXPECT_FALSE(InstallExtension(kGoodCrxName));
   EXPECT_FALSE(registry->GetExtensionById(
       kGoodCrxId, extensions::ExtensionRegistry::EVERYTHING));
-}
-
-IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
-                       ExtensionInstallBlocklistSharedModules) {
-  // Verifies that shared_modules are not affected by the blocklist.
-
-  base::FilePath base_path;
-  GetTestDataDirectory(&base_path);
-  base::FilePath update_xml_template_path =
-      base_path.Append(kTestExtensionsDir)
-          .AppendASCII("policy_shared_module")
-          .AppendASCII("update_template.xml");
-
-  std::string update_xml_path =
-      "/" + base::FilePath(kTestExtensionsDir).MaybeAsASCII() +
-      "/policy_shared_module/gen_update.xml";
-  RegisterURLReplacingHandler(embedded_test_server(), update_xml_path,
-                              update_xml_template_path);
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  const char kImporterId[] = "pchakhniekfaeoddkifplhnfbffomabh";
-  const char kSharedModuleId[] = "nfgclafboonjbiafbllihiailjlhelpm";
-
-  // Make sure that "import" and "export" are available to these extension IDs
-  // by mocking the release channel.
-  extensions::ScopedCurrentChannel channel(version_info::Channel::DEV);
-
-  // Verify that the extensions are not installed initially.
-  extensions::ExtensionRegistry* registry = extension_registry();
-  ASSERT_FALSE(registry->GetExtensionById(
-      kImporterId, extensions::ExtensionRegistry::EVERYTHING));
-  ASSERT_FALSE(registry->GetExtensionById(
-      kSharedModuleId, extensions::ExtensionRegistry::EVERYTHING));
-
-  // Mock the webstore update URL. This is where the shared module extension
-  // will be installed from.
-  GURL update_xml_url = embedded_test_server()->GetURL(update_xml_path);
-  extension_test_util::SetGalleryUpdateURL(update_xml_url);
-  NavigateToURL(update_xml_url);
-
-  // Blocklist "*" but force-install the importer extension. The shared module
-  // should be automatically installed too.
-  base::ListValue blocklist;
-  blocklist.Append("*");
-  PolicyMap policies;
-  AddExtensionToForceList(&policies, kImporterId, update_xml_url);
-  policies.Set(key::kExtensionInstallBlocklist, POLICY_LEVEL_MANDATORY,
-               POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
-               base::Value(std::move(blocklist)), nullptr);
-
-  extensions::TestExtensionRegistryObserver observe_importer(registry,
-                                                             kImporterId);
-  extensions::TestExtensionRegistryObserver observe_shared_module(
-      registry, kSharedModuleId);
-  UpdateProviderPolicy(policies);
-  observe_importer.WaitForExtensionLoaded();
-  observe_shared_module.WaitForExtensionLoaded();
-
-  // Verify that both extensions got installed.
-  const extensions::Extension* importer =
-      registry->enabled_extensions().GetByID(kImporterId);
-  ASSERT_TRUE(importer);
-  EXPECT_EQ(kImporterId, importer->id());
-  const extensions::Extension* shared_module =
-      registry->enabled_extensions().GetByID(kSharedModuleId);
-  ASSERT_TRUE(shared_module);
-  EXPECT_EQ(kSharedModuleId, shared_module->id());
-  EXPECT_TRUE(shared_module->is_shared_module());
-
-  // Verify the dependency.
-  std::unique_ptr<extensions::ExtensionSet> set =
-      shared_module_service()->GetDependentExtensions(shared_module);
-  ASSERT_TRUE(set);
-  EXPECT_EQ(1u, set->size());
-  EXPECT_TRUE(set->Contains(importer->id()));
-
-  std::vector<extensions::SharedModuleInfo::ImportInfo> imports =
-      extensions::SharedModuleInfo::GetImports(importer);
-  ASSERT_EQ(1u, imports.size());
-  EXPECT_EQ(kSharedModuleId, imports[0].extension_id);
 }
 
 IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest, ExtensionInstallAllowlist) {
@@ -901,100 +717,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
       extension_cache()->GetExtension(kGoodCrxId, "", nullptr, nullptr));
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Verifies that if the cache entry contains inconsistent extension version,
-// the crx installation fails and download of a new crx file is attempted.
-//
-// TODO(crbug.com/40236711): Fix this test. It doesn't always pass.
-IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
-                       DISABLED_CrxVersionInconsistencyInCache) {
-  base::ScopedAllowBlockingForTesting allow_io;
-  // Intercepts the call to download the crx file and responds with the test crx
-  // file.
-  ExtensionRequestInterceptor interceptor;
-  extensions::ExtensionRegistry* registry = extension_registry();
-  ASSERT_FALSE(registry->GetExtensionById(
-      kGoodCrxId, extensions::ExtensionRegistry::EVERYTHING));
-
-  // Override the fake extension cache set in SetUpOnMainThread() as the test
-  // requires real extension cache to retry download of crx file when
-  // installation fails due to version mismatch.
-  extensions::ExtensionCache* cache =
-      extensions::ExtensionsBrowserClient::Get()->GetExtensionCache();
-  extension_updater()->SetExtensionCacheForTesting(cache);
-
-  base::FilePath extension_path(chrome_test_utils::GetTestFilePath(
-      base::FilePath(kTestExtensionsDir), base::FilePath(kGoodCrxName)));
-  cache->AllowCaching(kGoodCrxId);
-
-  // Copy the crx file to a temp directory so that the test file is not deleted
-  // when cache entry is removed on version mismatch.
-  base::ScopedTempDir tmp_dir;
-  ASSERT_TRUE(tmp_dir.CreateUniqueTempDir());
-  const base::FilePath tmp_path = tmp_dir.GetPath();
-  const base::FilePath filename =
-      tmp_path.Append(extensions::LocalExtensionCache::ExtensionFileName(
-          kGoodCrxId, kGoodCrxVersion, "" /* hash */));
-  EXPECT_TRUE(CopyFile(extension_path, filename));
-
-  // Wait for the extension cache to get ready.
-  base::RunLoop cache_init_run_loop;
-  cache->Start(cache_init_run_loop.QuitClosure());
-  cache_init_run_loop.Run();
-
-  base::RunLoop put_extension_run_loop;
-  // Insert a cache entry with version "1.0.0.1" while the crx file it points to
-  // belongs to version "1.0.0.0".
-  cache->PutExtension(
-      kGoodCrxId, "" /* expected hash */, filename, kGoodCrxVersion,
-      base::BindLambdaForTesting(
-          [&put_extension_run_loop](const base::FilePath& file_path,
-                                    bool file_ownership_passed) {
-            put_extension_run_loop.Quit();
-          }));
-  put_extension_run_loop.Run();
-  EXPECT_TRUE(cache->GetExtension(kGoodCrxId, "", nullptr, nullptr));
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-  GURL url =
-      embedded_test_server()->GetURL("/extensions/good2_update_manifest.xml");
-  PolicyMap policies;
-
-  TestFuture<std::optional<CrxInstallError>> installer_done_future;
-  extension_updater()->SetCrxInstallerResultCallbackForTesting(
-      installer_done_future
-          .GetCallback<const std::optional<CrxInstallError>&>());
-
-  // Add an entry in the extension force list policy.
-  AddExtensionToForceList(&policies, kGoodCrxId, url);
-
-  TestExtensionRegistryObserver registry_observer(extension_registry());
-
-  // Updating the policy triggers the extension installation process.
-  UpdateProviderPolicy(policies);
-  // Wait till extension entry is found in the cache and installation fails due
-  // to version mismatch as the cache entry informs extension version as
-  // "1.0.0.1" while the crx file it points to belongs to "1.0.0.0".
-  const std::optional<CrxInstallError>& install_error =
-      installer_done_future.Get();
-  EXPECT_TRUE(install_error);
-
-  // Wait till extension is freshly downloaded from the server and installation
-  // succeeds.
-  ASSERT_TRUE(registry_observer.WaitForExtensionLoaded());
-
-  EXPECT_TRUE(registry->GetExtensionById(
-      kGoodCrxId, extensions::ExtensionRegistry::EVERYTHING));
-  std::string version;
-  base::FilePath file_path;
-  // Check extension is inserted in the cache with a new filepath to the
-  // downloaded correct crx.
-  EXPECT_TRUE(cache->GetExtension(kGoodCrxId, "", &file_path, &version));
-  EXPECT_EQ(version, kGoodCrxVersion);
-  EXPECT_NE(file_path, filename);
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // Verifies that extensions that are force-installed by policies are
 // installed and can't be uninstalled.
 IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest, ExtensionInstallForcelist) {
@@ -1204,12 +926,6 @@ class ExtensionPinningTest : public extensions::ExtensionBrowserTest {
   // the |id|.
   void SetExtensionSettingsPolicy(const std::string& update_url_suffix,
                                   const std::string& id) {
-#if BUILDFLAG(IS_WIN)
-    // Unless enterprise managed, policy handler only allows extensions from the
-    // Chrome Webstore to be force installed. Mark enterprise managed for
-    // windows.
-    base::win::ScopedDomainStateForTesting scoped_domain(true);
-#endif
 
     ASSERT_TRUE(embedded_test_server()->Started());
     GURL update_url = embedded_test_server()->GetURL(update_url_suffix);
@@ -1531,14 +1247,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest, UpdateManifestOrderedAppTags) {
 // Verifies that corrupted non-webstore policy-based extension is automatically
 // repaired (reinstalled).
 
-// TODO(crbug.com/511917153): Re-enable this test on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CorruptedNonWebstoreExtensionRepaired \
-  DISABLED_CorruptedNonWebstoreExtensionRepaired
-#else
 #define MAYBE_CorruptedNonWebstoreExtensionRepaired \
   CorruptedNonWebstoreExtensionRepaired
-#endif
 IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
                        MAYBE_CorruptedNonWebstoreExtensionRepaired) {
   // Mark as enterprise managed.
@@ -1610,17 +1320,13 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
 // Verifies that corrupted non-webstore policy-based extension is automatically
 // repaired (reinstalled) even if hashes file is damaged too.
 // crbug.com/40150293: flaky on win
-// crbug.com/512086953: flaky on android
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
-#define MAYBE_CorruptedNonWebstoreExtensionWithDamagedHashesRepaired \
-  DISABLED_CorruptedNonWebstoreExtensionWithDamagedHashesRepaired
-#else
 #define MAYBE_CorruptedNonWebstoreExtensionWithDamagedHashesRepaired \
   CorruptedNonWebstoreExtensionWithDamagedHashesRepaired
-#endif
 IN_PROC_BROWSER_TEST_F(
     ExtensionPolicyTest,
     MAYBE_CorruptedNonWebstoreExtensionWithDamagedHashesRepaired) {
+  // Mark as enterprise managed.
+  policy::ScopedDomainEnterpriseManagement scoped_domain;
   ignore_content_verifier_.reset();
   ExtensionRequestInterceptor interceptor;
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -1695,14 +1401,8 @@ IN_PROC_BROWSER_TEST_F(
 // See https://crbug.com/40625642#comment23 for details.
 // TODO(crbug.com/40669814): Change this test so extension without hashes
 // will be also reinstalled.
-// TODO(crbug.com/511917153): Re-enable this test on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CorruptedNonWebstoreExtensionWithoutHashesRemained \
-  DISABLED_CorruptedNonWebstoreExtensionWithoutHashesRemained
-#else
 #define MAYBE_CorruptedNonWebstoreExtensionWithoutHashesRemained \
   CorruptedNonWebstoreExtensionWithoutHashesRemained
-#endif
 IN_PROC_BROWSER_TEST_F(
     ExtensionPolicyTest,
     MAYBE_CorruptedNonWebstoreExtensionWithoutHashesRemained) {
@@ -1866,26 +1566,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest, ExtensionInstallForcelistOffline) {
       1);
 }
 
-IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
-                       ExtensionInstallForcelist_DefaultedUpdateUrl) {
-  // Verifies the ExtensionInstallForcelist policy with an empty (defaulted)
-  // "update" URL.
-
-  ExtensionRequestInterceptor interceptor;
-
-  extensions::ExtensionRegistry* registry = extension_registry();
-  ASSERT_FALSE(registry->GetExtensionById(
-      kGoodCrxId, extensions::ExtensionRegistry::EVERYTHING));
-
-  PolicyMap policies;
-  AddExtensionToForceList(&policies, kGoodCrxId, GURL());
-  extensions::TestExtensionRegistryObserver observer(registry);
-  UpdateProviderPolicy(policies);
-  observer.WaitForExtensionWillBeInstalled();
-
-  EXPECT_TRUE(registry->enabled_extensions().GetByID(kGoodCrxId));
-}
-
 // Verifies that the browser doesn't crash on shutdown. If the extensions are
 // being installed, and the browser is shutdown, it should not lead to a crash
 // as in (crbug.com/40710676).
@@ -1926,9 +1606,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
       embedded_test_server()->GetURL("/extensions/good_v1_update_manifest.xml");
 
 // Mark as enterprise managed.
-#if BUILDFLAG(IS_WIN)
-  base::win::ScopedDomainStateForTesting scoped_domain(true);
-#endif
 
   extensions::ExtensionRegistrar* registrar = extension_registrar();
   extensions::ExtensionRegistry* registry = extension_registry();
@@ -2004,7 +1681,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest, ExtensionAllowedTypes) {
 IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest, ExtensionInstallSources) {
   extensions::ScopedTestDialogAutoConfirm auto_confirm(
       extensions::ScopedTestDialogAutoConfirm::ACCEPT);
-  extensions::ScopedInstallVerifierBypassForTest install_verifier_bypass;
 
   ASSERT_TRUE(embedded_test_server()->Start());
 
@@ -2218,10 +1894,8 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest,
                        ExtensionMinimumVersionForceInstalled) {
   ExtensionRequestInterceptor interceptor;
 
-// Mark as enterprise managed.
-#if BUILDFLAG(IS_WIN)
-  base::win::ScopedDomainStateForTesting scoped_domain(true);
-#endif
+  // Mark as enterprise managed.
+  policy::ScopedDomainEnterpriseManagement scoped_domain;
   extensions::ExtensionRegistry* registry = extension_registry();
   extensions::ExtensionPrefs* extension_prefs =
       extensions::ExtensionPrefs::Get(profile());
@@ -2402,207 +2076,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionPolicyTest, ValidSchemeAndPatternIntersection) {
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-// Similar to ExtensionPolicyTest but sets the WebAppInstallForceList policy
-// before the browser is started.
-class WebAppInstallForceListPolicyTest : public ExtensionPolicyTest {
- public:
-  WebAppInstallForceListPolicyTest()
-      : test_page_("/banners/manifest_test_page.html") {}
-  ~WebAppInstallForceListPolicyTest() override = default;
-  WebAppInstallForceListPolicyTest(const WebAppInstallForceListPolicyTest&) =
-      delete;
-  WebAppInstallForceListPolicyTest& operator=(
-      const WebAppInstallForceListPolicyTest&) = delete;
-
-  void SetUpInProcessBrowserTestFixture() override {
-    ExtensionPolicyTest::SetUpInProcessBrowserTestFixture();
-    ASSERT_TRUE(embedded_test_server()->Start());
-
-    policy_app_url_ = embedded_test_server()->GetURL(test_page_);
-
-    base::DictValue item;
-    item.Set("url", policy_app_url_.spec());
-    item.Set("default_launch_container", "window");
-    if (fallback_app_name_.has_value()) {
-      item.Set("fallback_app_name", fallback_app_name_.value());
-    }
-
-    base::ListValue list;
-    list.Append(std::move(item));
-
-    PolicyMap policies;
-    SetPolicy(&policies, key::kWebAppInstallForceList,
-              base::Value(std::move(list)));
-    provider_.UpdateChromePolicy(policies);
-  }
-
- protected:
-  std::string test_page_;
-  GURL policy_app_url_;
-  std::optional<std::string> fallback_app_name_;
-};
-
-IN_PROC_BROWSER_TEST_F(WebAppInstallForceListPolicyTest, StartUpInstallation) {
-  const web_app::WebAppRegistrar& registrar =
-      web_app::WebAppProvider::GetForTest(browser()->GetProfile())
-          ->registrar_unsafe();
-  web_app::WebAppTestInstallObserver install_observer(browser()->GetProfile());
-  std::optional<webapps::AppId> app_id = registrar.FindBestAppWithUrlInScope(
-      policy_app_url_,
-      web_app::WebAppFilter::InstalledInOperatingSystemForTesting());
-  if (!app_id) {
-    app_id = install_observer.BeginListeningAndWait();
-  }
-  EXPECT_EQ(policy_app_url_, registrar.GetAppStartUrl(*app_id));
-}
-
-class WebAppInstallForceListPolicyWithAppFallbackNameManifestTest
-    : public WebAppInstallForceListPolicyTest {
- public:
-  WebAppInstallForceListPolicyWithAppFallbackNameManifestTest() {
-    test_page_ = "/banners/manifest_test_page.html";
-    fallback_app_name_ = "fallback app name";
-  }
-
-  ~WebAppInstallForceListPolicyWithAppFallbackNameManifestTest() override =
-      default;
-  WebAppInstallForceListPolicyWithAppFallbackNameManifestTest(
-      const WebAppInstallForceListPolicyWithAppFallbackNameManifestTest&) =
-      delete;
-  WebAppInstallForceListPolicyWithAppFallbackNameManifestTest& operator=(
-      const WebAppInstallForceListPolicyWithAppFallbackNameManifestTest&) =
-      delete;
-};
-
-IN_PROC_BROWSER_TEST_F(
-    WebAppInstallForceListPolicyWithAppFallbackNameManifestTest,
-    StartUpInstallationPWAFallbackName) {
-  const web_app::WebAppRegistrar& registrar =
-      web_app::WebAppProvider::GetForTest(browser()->GetProfile())
-          ->registrar_unsafe();
-  web_app::WebAppTestInstallObserver install_observer(browser()->GetProfile());
-  std::optional<webapps::AppId> app_id = registrar.FindBestAppWithUrlInScope(
-      policy_app_url_,
-      web_app::WebAppFilter::InstalledInOperatingSystemForTesting());
-  if (!app_id) {
-    app_id = install_observer.BeginListeningAndWait();
-  }
-  EXPECT_EQ(policy_app_url_, registrar.GetAppStartUrl(*app_id));
-
-  // We specifically don't expect the fallback name to be used for a PWA
-  // except for the placeholder app.
-  EXPECT_NE(fallback_app_name_, registrar.GetAppShortName(*app_id));
-}
-
-// SAA == Site as App (a non-PWA installed as an app)
-class WebAppInstallForceListPolicySAATest
-    : public WebAppInstallForceListPolicyTest {
- public:
-  WebAppInstallForceListPolicySAATest() {
-    test_page_ = "/banners/no_manifest_test_page.html";
-  }
-
-  ~WebAppInstallForceListPolicySAATest() override = default;
-  WebAppInstallForceListPolicySAATest(
-      const WebAppInstallForceListPolicySAATest&) = delete;
-  WebAppInstallForceListPolicySAATest& operator=(
-      const WebAppInstallForceListPolicySAATest&) = delete;
-};
-
-IN_PROC_BROWSER_TEST_F(WebAppInstallForceListPolicySAATest,
-                       StartUpInstallationSAA) {
-  const web_app::WebAppRegistrar& registrar =
-      web_app::WebAppProvider::GetForTest(browser()->GetProfile())
-          ->registrar_unsafe();
-  web_app::WebAppTestInstallObserver install_observer(browser()->GetProfile());
-  std::optional<webapps::AppId> app_id = registrar.FindBestAppWithUrlInScope(
-      policy_app_url_,
-      web_app::WebAppFilter::InstalledInOperatingSystemForTesting());
-  if (!app_id) {
-    app_id = install_observer.BeginListeningAndWait();
-  }
-  EXPECT_EQ(policy_app_url_, registrar.GetAppStartUrl(*app_id));
-  EXPECT_NE(fallback_app_name_, registrar.GetAppShortName(*app_id));
-}
-
-class WebAppInstallForceListPolicyWithAppFallbackNameSAATest
-    : public WebAppInstallForceListPolicyTest {
- public:
-  WebAppInstallForceListPolicyWithAppFallbackNameSAATest() {
-    test_page_ = "/banners/no_manifest_test_page.html";
-    fallback_app_name_ = "fallback app name";
-  }
-
-  ~WebAppInstallForceListPolicyWithAppFallbackNameSAATest() override = default;
-  WebAppInstallForceListPolicyWithAppFallbackNameSAATest(
-      const WebAppInstallForceListPolicyWithAppFallbackNameSAATest&) = delete;
-  WebAppInstallForceListPolicyWithAppFallbackNameSAATest& operator=(
-      const WebAppInstallForceListPolicyWithAppFallbackNameSAATest&) = delete;
-};
-
-IN_PROC_BROWSER_TEST_F(WebAppInstallForceListPolicyWithAppFallbackNameSAATest,
-                       StartUpInstallationSAAFallbackName) {
-  const web_app::WebAppRegistrar& registrar =
-      web_app::WebAppProvider::GetForTest(browser()->GetProfile())
-          ->registrar_unsafe();
-  web_app::WebAppTestInstallObserver install_observer(browser()->GetProfile());
-  std::optional<webapps::AppId> app_id = registrar.FindBestAppWithUrlInScope(
-      policy_app_url_,
-      web_app::WebAppFilter::InstalledInOperatingSystemForTesting());
-  if (!app_id) {
-    app_id = install_observer.BeginListeningAndWait();
-  }
-  EXPECT_EQ(policy_app_url_, registrar.GetAppStartUrl(*app_id));
-  EXPECT_EQ(fallback_app_name_, registrar.GetAppShortName(*app_id));
-}
-
-class WebAppInstallForceListPolicyPlaceholderWithAppFallbackNameTest
-    : public WebAppInstallForceListPolicyTest {
- public:
-  WebAppInstallForceListPolicyPlaceholderWithAppFallbackNameTest() {
-    test_page_ = "/close-socket";
-    fallback_app_name_ = "fallback app name";
-  }
-
-  ~WebAppInstallForceListPolicyPlaceholderWithAppFallbackNameTest() override =
-      default;
-  WebAppInstallForceListPolicyPlaceholderWithAppFallbackNameTest(
-      const WebAppInstallForceListPolicyPlaceholderWithAppFallbackNameTest&) =
-      delete;
-  WebAppInstallForceListPolicyPlaceholderWithAppFallbackNameTest& operator=(
-      const WebAppInstallForceListPolicyPlaceholderWithAppFallbackNameTest&) =
-      delete;
-};
-
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_StartUpInstallationPlaceholderFallbackName \
-  DISABLED_StartUpInstallationPlaceholderFallbackName
-#else
-#define MAYBE_StartUpInstallationPlaceholderFallbackName \
-  StartUpInstallationPlaceholderFallbackName
-#endif
-IN_PROC_BROWSER_TEST_F(
-    WebAppInstallForceListPolicyPlaceholderWithAppFallbackNameTest,
-    MAYBE_StartUpInstallationPlaceholderFallbackName) {
-  const web_app::WebAppRegistrar& registrar =
-      web_app::WebAppProvider::GetForTest(browser()->GetProfile())
-          ->registrar_unsafe();
-  web_app::WebAppTestInstallWithOsHooksObserver install_observer(
-      browser()->GetProfile());
-  std::optional<webapps::AppId> app_id = registrar.FindBestAppWithUrlInScope(
-      policy_app_url_,
-      web_app::WebAppFilter::InstalledInOperatingSystemForTesting());
-  if (!app_id) {
-    app_id = install_observer.BeginListeningAndWait();
-  }
-  EXPECT_EQ(policy_app_url_, registrar.GetAppStartUrl(*app_id));
-  EXPECT_EQ(fallback_app_name_, registrar.GetAppShortName(*app_id));
-  ASSERT_TRUE(registrar
-                  .LookupPlaceholderAppId(policy_app_url_,
-                                          web_app::WebAppManagement::kPolicy)
-                  .has_value());
-}
-
 // Fixture for tests that have two profiles with a different policy for each.
 // TODO(crbug.com/394876083): Add test when multiple profiles are supported on
 // desktop Android.
@@ -2615,10 +2088,6 @@ class ExtensionPolicyTest2Contexts : public PolicyTest {
 
  protected:
   void SetUpCommandLine(base::CommandLine* command_line) override {
-#if BUILDFLAG(IS_CHROMEOS)
-    command_line->AppendSwitch(
-        ash::switches::kIgnoreUserProfileMappingForTests);
-#endif
     PolicyTest::SetUpCommandLine(command_line);
   }
 

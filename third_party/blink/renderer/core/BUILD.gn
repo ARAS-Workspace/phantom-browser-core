@@ -44,7 +44,6 @@ import("//third_party/blink/renderer/core/geolocation/build.gni")
 import("//third_party/blink/renderer/core/geometry/build.gni")
 import("//third_party/blink/renderer/core/highlight/build.gni")
 import("//third_party/blink/renderer/core/html/build.gni")
-import("//third_party/blink/renderer/core/image_replacement/build.gni")
 import("//third_party/blink/renderer/core/imagebitmap/build.gni")
 import("//third_party/blink/renderer/core/input/build.gni")
 import("//third_party/blink/renderer/core/inspector/build.gni")
@@ -310,8 +309,6 @@ component("core") {
   sources += rebase_path(blink_core_sources_geometry, "", "geometry")
   sources += rebase_path(blink_core_sources_highlight, "", "highlight")
   sources += rebase_path(blink_core_sources_html, "", "html")
-  sources +=
-      rebase_path(blink_core_sources_image_replacement, "", "image_replacement")
   sources += rebase_path(blink_core_sources_imagebitmap, "", "imagebitmap")
   sources += rebase_path(blink_core_sources_input, "", "input")
   sources += rebase_path(blink_core_sources_inspector, "", "inspector")
@@ -1515,8 +1512,6 @@ source_set("unit_tests") {
   sources += rebase_path(blink_core_tests_geometry, "", "geometry")
   sources += rebase_path(blink_core_tests_highlight, "", "highlight")
   sources += rebase_path(blink_core_tests_html, "", "html")
-  sources +=
-      rebase_path(blink_core_tests_image_replacement, "", "image_replacement")
   sources += rebase_path(blink_core_tests_imagebitmap, "", "imagebitmap")
   sources += rebase_path(blink_core_tests_input, "", "input")
   sources += rebase_path(blink_core_tests_inspector, "", "inspector")
@@ -1626,8 +1621,6 @@ source_set("unit_tests") {
     deps += [ "//third_party/blink/renderer/core/probe:probe_nocompile_tests" ]
   }
 
-  data_deps = [ ":unit_tests_data" ]
-
   if (use_aura) {
     sources += [ "scroll/scrollbar_theme_aura_test.cc" ]
   }
@@ -1651,15 +1644,6 @@ source_set("unit_tests") {
   # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and
   # enable the diagnostic by removing this line.
   configs += [ "//build/config/compiler:no_exit_time_destructors" ]
-}
-
-group("unit_tests_data") {
-  data = [
-    "//third_party/blink/web_tests/svg/animations/path-animation.svg",
-    "//third_party/blink/web_tests/svg/stroke/zero-length-path-linecap-rendering.svg",
-    "//third_party/blink/web_tests/svg/foreignObject/fixed-position.svg",
-    "//third_party/blink/web_tests/svg/clip-path/clip-in-mask.svg",
-  ]
 }
 
 copy("form_controls_pickers_js") {
@@ -1777,7 +1761,7 @@ source_set("unit_test_support") {
   data = [
     "//third_party/blink/renderer/platform/testing/data/third_party/Roboto/roboto-regular.woff2",
     "//third_party/blink/renderer/platform/testing/data/third_party/Noto/NotoNaskhArabic-regular.woff2",
-    "//third_party/blink/web_tests/external/wpt/fonts/mplus-1p-regular.woff",
+    "//chrome/test/data/web_tests/external/wpt/fonts/mplus-1p-regular.woff",
   ]
 }
 

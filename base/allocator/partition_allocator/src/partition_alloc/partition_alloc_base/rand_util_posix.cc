@@ -22,8 +22,6 @@
 
 #if PA_BUILDFLAG(IS_MAC)
 #include <sys/random.h>
-#elif PA_BUILDFLAG(IS_IOS)
-#include <CommonCrypto/CommonRandom.h>
 #endif
 
 namespace {
@@ -79,14 +77,13 @@ namespace partition_alloc::internal::base {
 // (https://chromium-review.googlesource.com/c/chromium/src/+/1545096) and land
 // it or some form of it.
 void RandBytes(void* output, size_t output_length) {
-#if PA_BUILDFLAG(IS_LINUX) || PA_BUILDFLAG(IS_CHROMEOS)
+#if PA_BUILDFLAG(IS_LINUX)
   // Use `syscall(__NR_getrandom...` to avoid a dependency on
   // `third_party/linux_syscall_support.h`.
   //
-  // Here in PartitionAlloc, we don't need to look before we leap
-  // because we know that both Linux and CrOS only support kernels
-  // that do have this syscall defined. This diverges from upstream
-  // `//base` behavior both here and below.
+  // Here in PartitionAlloc, we don't need to look before we leap because we
+  // know that Linux only supports kernels that do have this syscall defined.
+  // This diverges from upstream `//base` behavior both here and below.
   const ssize_t r =
       WrapEINTR(syscall)(__NR_getrandom, output, output_length, 0);
 
@@ -98,10 +95,6 @@ void RandBytes(void* output, size_t output_length) {
   }
 #elif PA_BUILDFLAG(IS_MAC)
   if (getentropy(output, output_length) == 0) {
-    return;
-  }
-#elif PA_BUILDFLAG(IS_IOS)
-  if (CCRandomGenerateBytes(output, output_length) == kCCSuccess) {
     return;
   }
 #endif

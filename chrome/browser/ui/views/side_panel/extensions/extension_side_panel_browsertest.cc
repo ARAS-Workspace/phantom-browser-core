@@ -48,10 +48,6 @@
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
 #include "chrome/browser/ui/views/side_panel/side_panel_coordinator.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
-#include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
-#include "chrome/browser/web_applications/test/os_integration_test_override_impl.h"
-#include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
-#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/crx_file/id_util.h"
@@ -665,10 +661,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelBrowserTest, SetOptions_Path) {
   ASSERT_TRUE(default_path_listener.WaitUntilSatisfied());
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(extension_key));
 
-  // Switch to the reading list in the side panel and check that the extension
+  // Switch to bookmarks in the side panel and check that the extension
   // view is cached (i.e. the view exists but is not shown, and its web contents
   // still exists).
-  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kReadingList));
+  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
 
   EXPECT_TRUE(global_registry->GetEntryForKey(extension_key)->CachedView());
 
@@ -765,7 +761,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelBrowserTest, WindowCloseCalled) {
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(extension_key));
 
   // Show another side panel type so the extension's panel's view gets cached.
-  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kReadingList));
+  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
   EXPECT_TRUE(global_registry->GetEntryForKey(extension_key)->CachedView());
 
   // Calling window.close() from within the panel should invalidate the cached
@@ -777,10 +773,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelBrowserTest, WindowCloseCalled) {
                       "window.close();"));
   destroyed_watcher.Wait();
 
-  // The side panel should be open because the reading list entry is still
+  // The side panel should be open because the bookmarks entry is still
   // shown.
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kReadingList)));
+      SidePanelEntryKey(SidePanelEntryId::kBookmarks)));
 }
 
 // Test that calling window.close() from an extension's side panel deletes the
@@ -853,7 +849,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelBrowserTest,
   // extension's side panel web content should still be destroyed and the side
   // panel will close.
   {
-    side_panel_ui->Show(SidePanelEntry::Id::kReadingList);
+    side_panel_ui->Show(SidePanelEntry::Id::kBookmarks);
 
     content::WebContentsDestroyedWatcher destroyed_watcher(
         extension_coordinator->GetHostWebContentsForTesting());
@@ -1157,7 +1153,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelBrowserTest,
   }
 
   // Switch over to another side panel entry.
-  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kReadingList));
+  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
 
   {
     TestSidePanelEntryWaiter entry_shown_waiter(
@@ -1287,59 +1283,6 @@ IN_PROC_BROWSER_TEST_F(ExtensionSidePanelBrowserTest,
   EXPECT_FALSE(global_registry->GetEntryForKey(extension_key));
   EXPECT_FALSE(side_panel_ui->IsSidePanelEntryShowing(extension_key));
   WaitForSidePanelToolbarCloseButtonVisibility(false);
-}
-
-class ExtensionSidePanelPWABrowserTest : public ExtensionSidePanelBrowserTest {
- public:
-  ExtensionSidePanelPWABrowserTest() = default;
-  ~ExtensionSidePanelPWABrowserTest() override = default;
-
- private:
-  web_app::OsIntegrationTestOverrideBlockingRegistration override_registration_;
-};
-
-// Tests that moving an extension side panel in a PWA app window to a normal
-// browser window does not crash.
-IN_PROC_BROWSER_TEST_F(ExtensionSidePanelPWABrowserTest, OpenInChrome) {
-  // Load side-panel extension.
-  scoped_refptr<const extensions::Extension> extension = LoadExtension(
-      test_data_dir_.AppendASCII("api_test/side_panel/simple_default"));
-  ASSERT_TRUE(extension);
-
-  // Make a PWA app window.
-  GURL example_url("https://example.com");
-  auto web_app_info =
-      web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(example_url);
-  web_app_info->user_display_mode =
-      web_app::mojom::UserDisplayMode::kStandalone;
-  web_app_info->title = u"A Web App";
-  webapps::AppId app_id =
-      web_app::test::InstallWebApp(profile(), std::move(web_app_info));
-  Browser* browser = web_app::LaunchWebAppBrowserAndWait(profile(), app_id);
-  SidePanelEntry::Key extension_key = GetKey(extension->id());
-
-  // Call setOptions({enabled: true}) with a tab ID and new path, and wait for
-  // the extension's SidePanelEntry to be registered. This simulates the
-  // extension registering a tab-specific side panel.
-  // This logic needs to be scoped so that waiter leaves scope before the call
-  // to chrome::OpenInChrome. This avoids a dangling reference to the
-  // side_panel_registry.
-  // Note that side-panel is not supported in PWAs. However, that does not
-  // prevent extensions from running and setting state, which will be carried
-  // over when the WebContents is moved to a normal browser window.
-  {
-    content::WebContents* web_contents =
-        browser->tab_strip_model()->GetActiveWebContents();
-    int tab_id = ExtensionTabUtil::GetTabId(web_contents);
-    auto* registry = SidePanelRegistry::From(browser->GetActiveTabInterface());
-    ExtensionSidePanelRegistryWaiter waiter(registry, extension->id());
-    RunSetOptions(*extension, tab_id, "panel_1.html",
-                  /*enabled=*/true);
-    waiter.WaitForRegistration();
-  }
-
-  // Should not crash.
-  chrome::OpenInChrome(browser);
 }
 
 class ExtensionOpenSidePanelBrowserTest : public ExtensionSidePanelBrowserTest {
@@ -1528,11 +1471,11 @@ IN_PROC_BROWSER_TEST_F(
   RunSetOptions(*extension, /*tab_id=*/std::nullopt, "panel.html",
                 /*enabled=*/true);
 
-  // Open a different global side panel (reading list).
-  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kReadingList));
+  // Open a different global side panel (bookmarks).
+  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
   SidePanelUI* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kReadingList)));
+      SidePanelEntryKey(SidePanelEntryId::kBookmarks)));
 
   // Call `sidePanel.open()` on the current tab.
   RunOpenPanelForTab(*extension, GetCurrentTabId());
@@ -1556,11 +1499,11 @@ IN_PROC_BROWSER_TEST_F(
   int first_tab_id = GetCurrentTabId();
   OpenNewForegroundTab();
 
-  // Open a different global side panel (reading list).
-  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kReadingList));
+  // Open a different global side panel (bookmarks).
+  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
   SidePanelUI* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kReadingList)));
+      SidePanelEntryKey(SidePanelEntryId::kBookmarks)));
 
   // Call `sidePanel.open()` on the inactive tab.
   RunOpenPanelForTab(*extension, first_tab_id);
@@ -1579,11 +1522,11 @@ IN_PROC_BROWSER_TEST_F(ExtensionOpenSidePanelBrowserTest,
   const Extension* extension = LoadSidePanelExtension();
   ASSERT_TRUE(extension);
 
-  // Open a global side panel (reading list) on the first tab.
-  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kReadingList));
+  // Open a global side panel (bookmarks) on the first tab.
+  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
   SidePanelUI* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kReadingList)));
+      SidePanelEntryKey(SidePanelEntryId::kBookmarks)));
 
   // Open a new tab.
   OpenNewForegroundTab();
@@ -1598,11 +1541,11 @@ IN_PROC_BROWSER_TEST_F(ExtensionOpenSidePanelBrowserTest,
   // The contextual side panel should show on the current tab.
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(GetKey(extension->id())));
 
-  // Switching back to the first tab, the global side panel (reading list)
+  // Switching back to the first tab, the global side panel (bookmarks)
   // should be active.
   browser()->tab_strip_model()->ActivateTabAt(0);
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntryId::kReadingList)));
+      SidePanelEntryKey(SidePanelEntryId::kBookmarks)));
 }
 
 // Tests that calling `sidePanel.open()` for a different tab will not override
@@ -1822,11 +1765,11 @@ IN_PROC_BROWSER_TEST_F(ExtensionOpenSidePanelBrowserTest,
   RunSetOptions(*extension, /*tab_id=*/std::nullopt, "panel.html",
                 /*enabled=*/true);
 
-  // Open a different global side panel (reading list).
-  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kReadingList));
+  // Open a different global side panel (bookmarks).
+  ShowEntryAndWait(SidePanelEntry::Key(SidePanelEntry::Id::kBookmarks));
   SidePanelUI* const side_panel_ui = browser()->GetFeatures().side_panel_ui();
   EXPECT_TRUE(side_panel_ui->IsSidePanelEntryShowing(
-      SidePanelEntryKey(SidePanelEntry::Id::kReadingList)));
+      SidePanelEntryKey(SidePanelEntry::Id::kBookmarks)));
 
   // Call `sidePanel.open()` on the current tab.
   RunOpenPanelForWindow(*extension, GetCurrentWindowId());
@@ -2699,7 +2642,7 @@ IN_PROC_BROWSER_TEST_F(ExtensionOnClosedEventSidePanelBrowserTest,
   // This action should trigger the onClosed event in the extension.
   {
     TestSidePanelEntryWaiter waiter(extension_entry);
-    side_panel_ui->Show(SidePanelEntry::Id::kReadingList);
+    side_panel_ui->Show(SidePanelEntry::Id::kBookmarks);
     waiter.WaitForEntryHidden();
   }
 

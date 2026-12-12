@@ -10,7 +10,6 @@ DevToolsProtocolTest.*
 ExtensionProtocolTest.*
 PrintToPdfProtocolTest.*
 AutofillFormDevtoolsProtocolTest.*
-WebUIJSErrorReportingTest.*
 
 # FileSystem access
 ChromeFileSystemAccessPermissionContextPrerenderingBrowserTest.*
@@ -100,9 +99,6 @@ BrowserRootViewBrowserTest.*
 -SyncConfirmationUIDialogPixelTest.InvokeUi_default*
 -TabSharingUIViewsPreferCurrentTabBrowserTest.VerifyUiWhenCapturingAnotherTab
 -TabSharingUIViewsPreferCurrentTabBrowserTest.VerifyUiWhenSelfCapturing
--WebAppFrameToolbarBrowserTest_WindowControlsOverlay.*
--WebAppGlassBrowserFrameViewWindowControlsOverlayTest.*
--WebAppIntegration.*
 -WebContentsInteractionTestUtilInteractiveUiTest.*
 -WebRtcDesktopCaptureBrowserTest.CloseAndReopenNonSharedTab
 -WebRtcDesktopCaptureBrowserTest.SwitchSharedTabBackAndForth

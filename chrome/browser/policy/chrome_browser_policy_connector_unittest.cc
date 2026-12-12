@@ -16,8 +16,6 @@
 
 namespace policy {
 
-#if !BUILDFLAG(IS_CHROMEOS)
-// HasMachineLevelPolicies() is not implemented on ChromeOS.
 TEST(ChromeBrowserPolicyConnectorTest, HasMachineLevelPolicies) {
   base::test::TaskEnvironment env;
   MockConfigurationPolicyProvider provider;
@@ -33,6 +31,5 @@ TEST(ChromeBrowserPolicyConnectorTest, HasMachineLevelPolicies) {
   EXPECT_TRUE(connector.HasMachineLevelPolicies());
   BrowserPolicyConnectorBase::SetPolicyProviderForTesting(nullptr);
 }
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 }  // namespace policy

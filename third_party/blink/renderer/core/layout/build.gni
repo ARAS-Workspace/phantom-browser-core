@@ -374,8 +374,6 @@ blink_core_sources_layout = [
   "layout_iframe.h",
   "layout_image.cc",
   "layout_image.h",
-  "layout_image_replacement.cc",
-  "layout_image_replacement.h",
   "layout_image_resource.cc",
   "layout_image_resource.h",
   "layout_image_resource_style_image.cc",
@@ -718,7 +716,7 @@ if (is_win) {
   blink_core_sources_layout += [ "layout_theme_font_provider_default.cc" ]
 }
 
-if (is_linux || is_chromeos) {
+if (is_linux) {
   blink_core_sources_layout += [
     "layout_theme_linux.cc",
     "layout_theme_linux.h",

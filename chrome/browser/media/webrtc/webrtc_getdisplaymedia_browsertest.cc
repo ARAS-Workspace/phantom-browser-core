@@ -21,11 +21,9 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "build/config/chromebox_for_meetings/buildflags.h"  // PLATFORM_CFM
-#include "chrome/browser/apps/platform_apps/app_browsertest_util.h"
 #include "chrome/browser/media/webrtc/webrtc_browsertest_base.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
-#include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/tab_sharing/tab_sharing_infobar_delegate.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
@@ -61,11 +59,6 @@
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/mac_util.h"
 #include "chrome/browser/media/webrtc/system_media_capture_permissions_mac.h"
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/chromeos/policy/dlp/dlp_content_restriction_set.h"
-#include "chrome/browser/chromeos/policy/dlp/test/dlp_content_manager_test_helper.h"
 #endif
 
 namespace {
@@ -154,8 +147,6 @@ struct TestConfigForRestrictOwnAudio {
   bool restrict_own_audio;
   bool suppress_local_audio_playback;
 };
-
-constexpr char kAppWindowTitle[] = "AppWindow Display Capture Test";
 
 constexpr char kEmbeddedTestServerOrigin[] = "http://127.0.0.1";
 constexpr char kOtherOrigin[] = "https://other-origin.com";
@@ -271,7 +262,7 @@ void AdjustCommandLineForZeroCopyCapture(base::CommandLine* command_line) {
   // MSan and GL do not get along so avoid using the GPU with MSan.
   // TODO(crbug.com/40260482): Remove this after fixing feature
   // detection in 0c tab capture path as it'll no longer be needed.
-#if !BUILDFLAG(IS_CHROMEOS) && !defined(MEMORY_SANITIZER)
+#if !defined(MEMORY_SANITIZER)
   command_line->AppendSwitch(switches::kUseGpuInTests);
 #endif
 }
@@ -349,14 +340,6 @@ class WebRtcScreenCaptureBrowserTestWithPicker
     }
 #endif
 
-#if BUILDFLAG(IS_WIN)
-    if (!test_config_.should_prefer_current_tab) {
-      // Win bots don't usually have GPU adapter, therefore DXGI capturers
-      // aren't available. WGC capturers aren't available on older platforms.
-      // Therefore we can't capture screens.
-      GTEST_SKIP() << "Skipping desktop capture tests";
-    }
-#endif
   }
 
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -367,13 +350,8 @@ class WebRtcScreenCaptureBrowserTestWithPicker
                                      ? switches::kThisTabCaptureAutoAccept
                                      : switches::kThisTabCaptureAutoReject);
     } else {
-#if BUILDFLAG(IS_CHROMEOS)
-      command_line->AppendSwitchASCII(switches::kAutoSelectDesktopCaptureSource,
-                                      "Display");
-#else
       command_line->AppendSwitchASCII(switches::kAutoSelectDesktopCaptureSource,
                                       "Entire screen");
-#endif  // BUILDFLAG(IS_CHROMEOS)
     }
   }
 
@@ -405,7 +383,7 @@ INSTANTIATE_TEST_SUITE_P(
 #define MAYBE_ScreenCaptureVideo DISABLED_ScreenCaptureVideo
 #else
 #define MAYBE_ScreenCaptureVideo ScreenCaptureVideo
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_LINUX) &&
+#endif  // BUILDFLAG(IS_MAC) || (BUILDFLAG(IS_LINUX) &&
         // defined(MEMORY_SANITIZER))
 IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
                        MAYBE_ScreenCaptureVideo) {
@@ -425,52 +403,6 @@ IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
                      /*is_tab_capture=*/PreferCurrentTab());
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
-                       ScreenCaptureVideoWithDlp) {
-  if (!test_config_.should_prefer_current_tab &&
-      !test_config_.accept_this_tab_capture) {
-    GTEST_SKIP();
-  }
-
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  policy::DlpContentManagerTestHelper helper;
-  content::WebContents* tab = OpenTestPageInNewTab(kMainHtmlPage);
-  RunGetDisplayMedia(tab,
-                     GetConstraints(
-                         /*video=*/true, /*audio=*/false),
-                     /*is_fake_ui=*/false,
-                     /*expect_success=*/test_config_.accept_this_tab_capture,
-                     /*is_tab_capture=*/PreferCurrentTab());
-
-  if (!test_config_.accept_this_tab_capture) {
-    // This test is not relevant for this parameterized test case because it
-    // does not capture the tab/display surface.
-    return;
-  }
-
-  EXPECT_EQ(content::EvalJs(tab->GetPrimaryMainFrame(), "waitVideoUnmuted();"),
-            "unmuted");
-
-  const policy::DlpContentRestrictionSet kScreenShareRestricted(
-      policy::DlpContentRestriction::kScreenShare,
-      policy::DlpRulesManager::Level::kBlock);
-
-  helper.ChangeConfidentiality(tab, kScreenShareRestricted);
-  content::WaitForLoadStop(tab);
-
-  EXPECT_EQ(content::EvalJs(tab->GetPrimaryMainFrame(), "waitVideoMuted();"),
-            "muted");
-
-  const policy::DlpContentRestrictionSet kEmptyRestrictionSet;
-  helper.ChangeConfidentiality(tab, kEmptyRestrictionSet);
-
-  EXPECT_EQ(content::EvalJs(tab->GetPrimaryMainFrame(), "waitVideoUnmuted();"),
-            "unmuted");
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 // TODO(crbug.com/40744542): Real desktop capture is flaky on below platforms.
 // TODO(crbug.com/41493366): enable this flaky test.
 // TODO(crbug.com/461258716): enable this flaky test.
@@ -485,7 +417,7 @@ IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
 #define MAYBE_ScreenCaptureVideoAndAudio DISABLED_ScreenCaptureVideoAndAudio
 #else
 #define MAYBE_ScreenCaptureVideoAndAudio ScreenCaptureVideoAndAudio
-#endif  // BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)
 IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestWithPicker,
                        MAYBE_ScreenCaptureVideoAndAudio) {
   if (!test_config_.should_prefer_current_tab &&
@@ -674,12 +606,7 @@ INSTANTIATE_TEST_SUITE_P(
           "_");
     });
 
-// Flaky on Win bots http://crbug.com/40800993
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ScreenShareFromEmbedded DISABLED_ScreenShareFromEmbedded
-#else
 #define MAYBE_ScreenShareFromEmbedded ScreenShareFromEmbedded
-#endif
 IN_PROC_BROWSER_TEST_P(WebRtcScreenCapturePermissionPolicyBrowserTest,
                        MAYBE_ScreenShareFromEmbedded) {
   ASSERT_TRUE(embedded_test_server()->Start());
@@ -698,76 +625,6 @@ IN_PROC_BROWSER_TEST_P(WebRtcScreenCapturePermissionPolicyBrowserTest,
               allowlisted_by_policy_ ? "allowedFrame" : "disallowedFrame")),
       allowlisted_by_policy_ ? "embedded-capture-success"
                              : "embedded-capture-failure");
-}
-
-// Test class used to test WebRTC with App Windows. Unfortunately, due to
-// creating a diamond pattern of inheritance, we can only inherit from one of
-// the PlatformAppBrowserTest and WebRtcBrowserTestBase (or it's children).
-// We need a lot more heavy lifting on creating the AppWindow than we would get
-// from WebRtcBrowserTestBase; so we inherit from PlatformAppBrowserTest to
-// minimize the code duplication.
-class WebRtcAppWindowCaptureBrowserTestWithPicker
-    : public extensions::PlatformAppBrowserTest {
- public:
-  WebRtcAppWindowCaptureBrowserTestWithPicker() = default;
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    PlatformAppBrowserTest::SetUpCommandLine(command_line);
-    command_line->AppendSwitch(
-        switches::kEnableExperimentalWebPlatformFeatures);
-    command_line->AppendSwitchASCII(
-        switches::kAutoSelectTabCaptureSourceByTitle, kAppWindowTitle);
-
-    AdjustCommandLineForZeroCopyCapture(command_line);
-  }
-
-  void SetUpOnMainThread() override {
-    extensions::PlatformAppBrowserTest::SetUpOnMainThread();
-    ASSERT_TRUE(StartEmbeddedTestServer());
-
-    // We will restrict all pages to "Tab Capture" only. This should force App
-    // Windows to show up in the tabs list, and thus make it selectable.
-    base::ListValue matchlist;
-    matchlist.Append("*");
-    browser()->GetProfile()->GetPrefs()->SetList(
-        prefs::kTabCaptureAllowedByOrigins, std::move(matchlist));
-  }
-
-  void TearDownOnMainThread() override {
-    extensions::PlatformAppBrowserTest::TearDownOnMainThread();
-    browser()->GetProfile()->GetPrefs()->SetList(
-        prefs::kTabCaptureAllowedByOrigins, base::ListValue());
-  }
-
-  extensions::AppWindow* CreateAppWindowWithTitle(const std::u16string& title) {
-    extensions::AppWindow* app_window = CreateTestAppWindow("{}");
-    EXPECT_TRUE(app_window);
-    UpdateWebContentsTitle(app_window->web_contents(), title);
-
-    return app_window;
-  }
-
-  // This is mostly lifted from WebRtcBrowserTestBase, with the exception that
-  // because we know we're setting the auto-accept switches, we don't need to
-  // set the PermissionsManager auto accept.
-  content::WebContents* OpenTestPageInNewTab(const std::string& test_url) {
-    chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1, true);
-    GURL url = embedded_test_server()->GetURL(test_url);
-    EXPECT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
-    return browser()->tab_strip_model()->GetActiveWebContents();
-  }
-};
-
-IN_PROC_BROWSER_TEST_F(WebRtcAppWindowCaptureBrowserTestWithPicker,
-                       CaptureAppWindow) {
-  extensions::AppWindow* app_window =
-      CreateAppWindowWithTitle(base::UTF8ToUTF16(std::string(kAppWindowTitle)));
-  content::WebContents* capturing_tab = OpenTestPageInNewTab(kMainHtmlPage);
-
-  RunGetDisplayMedia(capturing_tab, "{video: true}", /*is_fake_ui=*/false,
-                     /*expect_success=*/true,
-                     /*is_tab_capture=*/true);
-  CloseAppWindow(app_window);
 }
 
 // Base class for running tests with a SameOrigin policy applied.
@@ -1189,13 +1046,6 @@ class GetDisplayMediaChangeSourceBrowserTest
   ~GetDisplayMediaChangeSourceBrowserTest() override = default;
 
   void SetUp() override {
-    // TODO(crbug.com/40245399): Fix GetDisplayMediaChangeSourceBrowserTest with
-    // audio requested on ChromeOS
-#if BUILDFLAG(IS_CHROMEOS)
-    if (dynamic_surface_switching_requested_ && user_shared_audio_) {
-      GTEST_SKIP();
-    }
-#endif
     WebRtcTestBase::SetUp();
   }
 
@@ -2845,8 +2695,8 @@ IN_PROC_BROWSER_TEST_P(WebRtcScreenCaptureBrowserTestUserRejection,
       /*expected_error=*/"NotAllowedError: Permission denied by user");
 }
 
-// RestrictOwnAudio is only supported on macOS and Windows.
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+// RestrictOwnAudio is only supported on macOS.
+#if BUILDFLAG(IS_MAC)
 class GetDisplayMediaRestrictOwnAudioTest
     : public WebRtcTestBase,
       public testing::WithParamInterface<std::tuple<bool, bool>> {
@@ -2889,8 +2739,6 @@ class GetDisplayMediaRestrictOwnAudioTest
                                     media::kMacCatapLoopbackAudioForScreenShare,
                                     blink::features::kRestrictOwnAudio},
                                    {media::kUseSCContentSharingPicker});
-#elif BUILDFLAG(IS_WIN)
-    feature_list_.InitWithFeatures({blink::features::kRestrictOwnAudio}, {});
 #endif
 
     WebRtcTestBase::SetUpInProcessBrowserTestFixture();
@@ -2993,4 +2841,4 @@ IN_PROC_BROWSER_TEST_P(GetDisplayMediaRestrictOwnAudioTest,
   }
 }
 
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
+#endif  // BUILDFLAG(IS_MAC)

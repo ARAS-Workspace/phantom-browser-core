@@ -57,17 +57,8 @@
 #include "ui/wm/core/wm_state.h"
 #endif
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ui/views/examples/examples_views_delegate_chromeos.h"
-#endif
-
 #if BUILDFLAG(ENABLE_DESKTOP_AURA)
 #include "ui/views/widget/desktop_aura/desktop_screen.h"
-#endif
-
-#if BUILDFLAG(IS_WIN)
-#include "ui/base/win/scoped_ole_initializer.h"
-#include "ui/views/examples/examples_skia_gold_pixel_diff.h"
 #endif
 
 #if BUILDFLAG(IS_MAC)
@@ -87,10 +78,6 @@ bool g_initialized_once = false;
 
 ExamplesExitCode ExamplesMainProc(bool under_test, ExampleVector examples) {
   base::test::AllowCheckIsTestForTesting();
-
-#if BUILDFLAG(IS_WIN)
-  ui::ScopedOleInitializer ole_initializer;
-#endif
 
 #if BUILDFLAG(IS_MAC)
   ExamplesMainProcMacParts();
@@ -182,9 +169,6 @@ ExamplesExitCode ExamplesMainProc(bool under_test, ExampleVector examples) {
   ExamplesExitCode compare_result = ExamplesExitCode::kSucceeded;
 
   {
-#if BUILDFLAG(IS_CHROMEOS)
-    ExamplesViewsDelegateChromeOS views_delegate;
-#else  // BUILDFLAG(IS_CHROMEOS)
     views::DesktopTestViewsDelegate views_delegate;
 #if BUILDFLAG(IS_MAC)
     views_delegate.set_context_factory(context_factories->GetContextFactory());
@@ -192,7 +176,6 @@ ExamplesExitCode ExamplesMainProc(bool under_test, ExampleVector examples) {
 #if defined(USE_AURA)
     wm::WMState wm_state;
 #endif
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 #if BUILDFLAG(IS_MAC)
     display::ScopedNativeScreen desktop_screen;
 #elif BUILDFLAG(ENABLE_DESKTOP_AURA)
@@ -202,26 +185,7 @@ ExamplesExitCode ExamplesMainProc(bool under_test, ExampleVector examples) {
 
     base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
 
-#if BUILDFLAG(IS_WIN)
-    ExamplesSkiaGoldPixelDiff pixel_diff;
-    views::AnyWidgetObserver widget_observer{
-        views::test::AnyWidgetTestPasskey()};
-
-    // If this app isn't a test, it shouldn't timeout.
-    auto disable_timeout =
-        std::make_unique<base::test::ScopedDisableRunLoopTimeout>();
-
-    if (under_test) {
-      pixel_diff.Init("ViewsExamples");
-      widget_observer.set_shown_callback(
-          base::BindRepeating(&ExamplesSkiaGoldPixelDiff::OnExamplesWindowShown,
-                              base::Unretained(&pixel_diff)));
-      // Enable the timeout since we're not running in a test.
-      disable_timeout.reset();
-    }
-#else
     base::test::ScopedDisableRunLoopTimeout disable_timeout;
-#endif
 
     if (examples.empty()) {
       views::examples::ShowExamplesWindow(run_loop.QuitClosure());
@@ -231,10 +195,6 @@ ExamplesExitCode ExamplesMainProc(bool under_test, ExampleVector examples) {
     }
 
     run_loop.Run();
-
-#if BUILDFLAG(IS_WIN)
-    compare_result = pixel_diff.get_result();
-#endif
 
     if (!under_test) {
       ui::ResourceBundle::CleanupSharedInstance();

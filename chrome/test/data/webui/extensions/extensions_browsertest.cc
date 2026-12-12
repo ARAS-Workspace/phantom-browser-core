@@ -72,14 +72,11 @@ IN_PROC_BROWSER_TEST_F(CrExtensionsTest, HostPermissionsToggleList) {
 #define MAYBE(test) test
 #endif
 
-// V2 is not supported on desktop android, so tests are disabled.
-#if !BUILDFLAG(IS_ANDROID)
 IN_PROC_BROWSER_TEST_F(CrExtensionsTest,
                        MAYBE(ExtensionsMV2DeprecationPanelUnsupportedStage)) {
   RunTest("extensions/mv2_deprecation_panel_unsupported_test.js",
           "mocha.run()");
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(CrExtensionsTest, SafetyCheckReviewPanel) {
   RunTest("extensions/review_panel_test.js", "mocha.run()");
@@ -212,6 +209,10 @@ IN_PROC_BROWSER_TEST_F(CrExtensionsItemsTest, FailedReloadFiresLoadError) {
   RunTestCase("FailedReloadFiresLoadError");
 }
 
+IN_PROC_BROWSER_TEST_F(CrExtensionsItemsTest, Description) {
+  RunTestCase("Description");
+}
+
 IN_PROC_BROWSER_TEST_F(CrExtensionsItemsTest, Warnings) {
   RunTestCase("Warnings");
 }
@@ -242,8 +243,9 @@ IN_PROC_BROWSER_TEST_F(CrExtensionsItemsTest, HtmlInName) {
   RunTestCase("HtmlInName");
 }
 
-IN_PROC_BROWSER_TEST_F(CrExtensionsItemsTest, RepairButton) {
-  RunTestCase("RepairButton");
+IN_PROC_BROWSER_TEST_F(CrExtensionsItemsTest,
+                       CorruptedExtensionHasNoRepairButton) {
+  RunTestCase("CorruptedExtensionHasNoRepairButton");
 }
 
 IN_PROC_BROWSER_TEST_F(CrExtensionsItemsTest, InspectableViewSortOrder) {
@@ -390,20 +392,12 @@ IN_PROC_BROWSER_TEST_F(CrExtensionsItemListTest, Filtering) {
   RunTestCase("Filtering");
 }
 
-IN_PROC_BROWSER_TEST_F(CrExtensionsItemListTest, NoItems) {
-  RunTestCase("NoItems");
-}
-
 IN_PROC_BROWSER_TEST_F(CrExtensionsItemListTest, NoSearchResults) {
   RunTestCase("NoSearchResults");
 }
 
 IN_PROC_BROWSER_TEST_F(CrExtensionsItemListTest, SectionsVisibility) {
   RunTestCase("SectionsVisibility");
-}
-
-IN_PROC_BROWSER_TEST_F(CrExtensionsItemListTest, LoadTimeData) {
-  RunTestCase("LoadTimeData");
 }
 
 IN_PROC_BROWSER_TEST_F(CrExtensionsItemListTest,
@@ -755,13 +749,7 @@ IN_PROC_BROWSER_TEST_F(CrExtensionsPackDialogTest, Interaction) {
   RunTestCase("Interaction");
 }
 
-// Disabling on Windows due to flaky timeout on some build bots.
-// http://crbug.com/41383244
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_PackSuccess DISABLED_PackSuccess
-#else
 #define MAYBE_PackSuccess PackSuccess
-#endif
 IN_PROC_BROWSER_TEST_F(CrExtensionsPackDialogTest, MAYBE_PackSuccess) {
   RunTestCase("PackSuccess");
 }

@@ -1,21 +1,36 @@
-# ![Logo](chrome/app/theme/chromium/product_logo_64.png) Chromium
+# ![Phantom Browser](chrome/app/theme/chromium/product_logo_64.png) Phantom Browser
 
-Chromium is an open-source browser project that aims to build a safer, faster,
-and more stable way for all users to experience the web.
+Phantom Browser is a lightweight desktop browser built on Chromium. It leaves
+out Google services and the browser-side surfaces it does not need, and keeps
+the web platform that Chromium ships.
 
-The project's web site is https://www.chromium.org.
+This repository is the Phantom Browser core: the Chromium source tree, imported
+at 153.0.8010.12, with the Phantom Browser changes on the `phantom` branch. The
+production package is built in the `phantom-browser` repository.
 
-To check out the source code locally, don't use `git clone`! Instead,
-follow [the instructions on how to get the code](docs/get_the_code.md).
+## Development
 
-Documentation in the source is rooted in [docs/README.md](docs/README.md).
+[phantom_tools/README.md](phantom_tools/README.md) describes the development
+line: syncing the dependencies, building, the gn gates, the tests and the Linux
+CI. [phantom_tools/IDE.md](phantom_tools/IDE.md) covers the IDE setup. Both
+have a Turkish version next to them, and this file has one in
+[README_TR.md](README_TR.md).
 
-Learn how to [Get Around the Chromium Source Code Directory
-Structure](https://www.chromium.org/developers/how-tos/getting-around-the-chrome-source-code).
+## Versions
 
-For historical reasons, there are some small top level directories. Now the
-guidance is that new top level directories are for product (e.g. Chrome,
-Android WebView, Ash). Even if these products have multiple executables, the
-code should be in subdirectories of the product.
+`phantom/VERSION` holds the Phantom Browser version and `chrome/VERSION` the
+Chromium version the tree is based on. The settings About page and
+`chrome://version` show both. [Versioning](phantom_tools/README.md#versioning)
+covers `phantom_tools/bump.sh`.
 
-If you found a bug, please file it at https://crbug.com/new.
+## License
+
+Chromium and the Phantom Browser changes to it are under the BSD-style license
+in [LICENSE](LICENSE). Third-party code is under its own license, found next to
+it under `third_party/` and in the other directories that carry one.
+
+LICENSE carries the copyright of The Chromium Authors. The Phantom Browser
+changes are Copyright 2026 R. Emre ARAS, under the same license.
+
+Chromium is a trademark of Google LLC. Phantom Browser is an independent
+project, not affiliated with or endorsed by Google.

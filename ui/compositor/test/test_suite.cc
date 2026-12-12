@@ -15,9 +15,6 @@
 #include "ui/ozone/public/ozone_platform.h"
 #endif
 
-#if BUILDFLAG(IS_WIN)
-#include "ui/display/win/dpi.h"
-#endif
 
 #if BUILDFLAG(IS_APPLE)
 // gn check complains on other platforms, because //gpu/ipc/service:service
@@ -25,9 +22,6 @@
 #include "gpu/ipc/service/image_transport_surface.h"  // nogncheck
 #endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-#include "ui/platform_window/fuchsia/initialize_presenter_api_view.h"
-#endif
 
 namespace ui {
 namespace test {
@@ -47,13 +41,7 @@ void CompositorTestSuite::Initialize() {
   OzonePlatform::InitializeForUI(params);
 #endif
 
-#if BUILDFLAG(IS_WIN)
-  display::win::SetDefaultDeviceScaleFactor(1.0f);
-#endif
 
-#if BUILDFLAG(IS_FUCHSIA)
-  ui::fuchsia::IgnorePresentCallsForTest();
-#endif  // BUILDFLAG(IS_FUCHSIA)
 }
 
 }  // namespace test

@@ -15,14 +15,12 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
-#include "base/version.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings_types.h"
-#include "components/passage_embeddings/core/passage_embeddings_types.h"
 #include "components/permissions/permission_request_data.h"
 #include "components/permissions/permission_request_enums.h"
+#include "components/permissions/permission_ui_selector.h"
 #include "components/permissions/permission_uma_constants.h"
-#include "components/permissions/prediction_service/permission_ui_selector.h"
 #include "components/permissions/request_type.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "content/public/browser/permission_result.h"
@@ -108,8 +106,7 @@ class PermissionUmaUtil {
       bool show_infobar,
       bool page_reload);
 
-  // This gets recorded during the creation process of a prompt, but only for
-  // prompts that aren't labeled as abusive or disruptive.
+  // This gets recorded during the creation process of a prompt.
   static void RecordPermissionPromptAttempt(
       const std::vector<std::unique_ptr<PermissionRequest>>& requests,
       bool can_display_prompt);
@@ -135,23 +132,11 @@ class PermissionUmaUtil {
       PermissionPromptDisposition ui_disposition,
       std::optional<PermissionPromptDispositionReason> ui_reason,
       std::optional<std::vector<ElementAnchoredBubbleVariant>> variants,
-      std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-          predicted_grant_likelihood,
-      std::optional<PermissionRequestRelevance> permission_request_relevance,
-      std::optional<permissions::PermissionAiRelevanceModel>
-          permission_ai_relevance_model,
-      std::optional<bool> prediction_decision_held_back,
       std::optional<permissions::PermissionIgnoredReason> ignored_reason,
       bool did_show_prompt,
       bool did_click_manage,
-      bool did_click_learn_more,
       std::optional<GeolocationAccuracy>
           initial_geolocation_accuracy_selection);
-
-  static void RecordCrowdDenyDelayedPushNotification(base::TimeDelta delay);
-
-  static void RecordCrowdDenyVersionAtAbuseCheckTime(
-      const std::optional<base::Version>& version);
 
   static void RecordElementAnchoredBubbleDismiss(
       const std::vector<std::unique_ptr<PermissionRequest>>& requests,
@@ -199,18 +184,6 @@ class PermissionUmaUtil {
   static void RecordDSEEffectiveSetting(ContentSettingsType permission_type,
                                         PermissionSetting setting);
 
-  static void RecordPermissionPredictionConcurrentRequests(
-      RequestType request_type);
-
-  static void RecordPermissionPredictionSource(
-      PermissionPredictionSource prediction_source,
-      const PermissionRequest& request);
-
-  static void RecordPermissionPredictionServiceHoldback(
-      RequestType request_type,
-      PredictionModelType model_type,
-      bool is_heldback);
-
   static std::string GetOneTimePermissionEventHistogram(
       ContentSettingsType type);
 
@@ -236,8 +209,6 @@ class PermissionUmaUtil {
 
   static std::string GetPermissionActionString(
       PermissionAction permission_action);
-
-  static std::string GetPredictionModelString(PredictionModelType model_type);
 
   static std::string GetPromptDispositionString(
       PermissionPromptDisposition ui_disposition);
@@ -315,11 +286,6 @@ class PermissionUmaUtil {
       RequestTypeForUma request_type,
       base::TimeDelta time_delta);
 
-  static void RecordPermissionRequestRelevance(
-      permissions::RequestType permission_request_type,
-      PermissionRequestRelevance permission_request_relevance,
-      PredictionModelType model_type);
-
   // Records if the browser was always active while the prompt was
   // displaying.
   static void RecordBrowserAlwaysActiveWhilePrompting(
@@ -333,72 +299,11 @@ class PermissionUmaUtil {
       std::string_view permission_action,
       bool always_active);
 
-  // Records the execution time of prediction model inquiries.
-  static void RecordPredictionModelInquireTime(
-      PredictionModelType model_type,
-      base::TimeTicks model_inquire_start_time);
-
-  // Records the success and duration of taking a screenshot for AIvX models.
-  static void RecordSnapshotTakenTimeAndSuccessForAivX(
-      PredictionModelType model_type,
-      base::TimeTicks snapshot_inquire_start_time,
-      bool success);
-
-  // Records whether we could fetch the rendered text successfully and it was
-  // useful for prediction (i.e. longer than 10 characters).
-  static void RecordRenderedTextAcquireSuccessForAivX(
-      PredictionModelType model_type,
-      bool success);
-
-  // Records the size of the rendered text when it was fetched successfully and
-  // was suitable as input for model execution.
-  static void RecordRenderedTextSize(PredictionModelType model_type,
-                                     RequestType request_type,
-                                     size_t text_size);
-
-  // Records whether we needed to cancel the previous passage embeddings model
-  // call before starting a new one.
-  static void RecordTryCancelPreviousEmbeddingsModelExecution(
-      PredictionModelType model_type,
-      bool cancel_previous_job);
-
-  // Records whether the returning passage embedder job is outdated (a new
-  // passage embedder job has started).
-  static void RecordFinishedPassageEmbeddingsJobOutdated(
-      PredictionModelType model_type,
-      bool outdated);
-
-  // Records the success and duration of taking a screenshot for AIvX models.
-  static void RecordPassageEmbeddingModelExecutionTimeAndStatus(
-      PredictionModelType model_type,
-      base::TimeTicks snapshot_inquire_start_time,
-      passage_embeddings::ComputeEmbeddingsStatus status);
-
-  // Records the status of language detection during the Aiv4 workflow.
-  static void RecordLanguageDetectionStatus(LanguageDetectionStatus status);
-
-  // Records whether the passage embeddings calculation ran into a timeout
-  // during the Aiv4 workflow.
-  static void RecordPassageEmbeddingsCalculationTimeout(bool timeout);
-
-  // Records whether the passage embedder metadata was valid when the AIv4
-  // workflow was initiated.
-  static void RecordPassageEmbedderMetadataValid(bool valid);
-
-  // Records whether the UI selection logic of the
-  // PermissionBasedPredictionUiSelector ran into a timeout.
-  static void RecordPredictionServiceTimeout(bool timeout);
-
   // Records if the browser was active at the time the prompt started displaying
   static void RecordPromptShownInActiveBrowser(
       RequestTypeForUma request_type,
       bool embedded_permission_element_initiated,
       bool active);
-
-  // Records that a permission prompt was auto-rejected because an actor
-  // is operating on the tab.
-  static void RecordPermissionAutoRejectForActor(ContentSettingsType permission,
-                                                 bool is_actor_operating);
 
   // Records the duration of the browsing session before a permission prompt
   // was displayed.
@@ -463,12 +368,6 @@ class PermissionUmaUtil {
       const GURL& requesting_origin,
       content::BrowserContext* browser_context,
       content::RenderFrameHost* render_frame_host,
-      std::optional<PermissionUiSelector::PredictionGrantLikelihood>
-          predicted_grant_likelihood,
-      std::optional<PermissionRequestRelevance> permission_request_relevance,
-      std::optional<permissions::PermissionAiRelevanceModel>
-          permission_ai_relevance_model,
-      std::optional<bool> prediction_decision_held_back,
       const PromptOptions& prompt_options,
       std::optional<GeolocationAccuracy> initial_geolocation_accuracy_selection,
       std::optional<GeolocationPromptType> geolocation_prompt_type,

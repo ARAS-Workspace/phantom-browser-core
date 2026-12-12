@@ -35,7 +35,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "components/autofill/core/browser/autofill_browser_util.h"
-#include "components/autofill/core/browser/autofill_trigger_source.h"
 #include "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
 #include "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #include "components/autofill/core/browser/data_model/addresses/autofill_normalization_utils.h"
@@ -78,9 +77,6 @@
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/address_data.h"
 #include "third_party/libaddressinput/src/cpp/include/libaddressinput/address_formatter.h"
 #include "ui/base/l10n/l10n_util.h"
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
-#endif
 
 namespace autofill {
 
@@ -846,7 +842,6 @@ std::vector<AutofillProfile> MaybeFetchRegularAddressSuggestionData(
           *trigger_autofill_field, GetAcUnrecognizedBehavior(client))) {
     return {};
   }
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   bool should_suppress =
       client.GetPersonalDataManager()
           .address_data_manager()
@@ -867,7 +862,6 @@ std::vector<AutofillProfile> MaybeFetchRegularAddressSuggestionData(
     // address suggestions are suppressed.
     return {};
   }
-#endif
 
   std::vector<AutofillProfile> profiles_to_suggest = GetProfilesToSuggest(
       client.GetPersonalDataManager().address_data_manager(), trigger_field,
@@ -886,10 +880,7 @@ std::vector<Suggestion> GetSuggestionsOnTypingForProfile(
     const FormData& form,
     const FormFieldData& trigger_field) {
   std::vector<Suggestion> suggestions;
-  AddressSuggestionGenerator address_suggestion_generator(
-      // AddressOnTyping suggestions do not depend on the trigger source.
-      /*trigger_source=*/
-      mojom::AutofillSuggestionTriggerSource::kUnspecified);
+  AddressSuggestionGenerator address_suggestion_generator;
 
   auto on_suggestions_generated =
       [&suggestions](
@@ -953,9 +944,7 @@ bool ContainsProfileSuggestionWithRecordType(
   });
 }
 
-AddressSuggestionGenerator::AddressSuggestionGenerator(
-    AutofillSuggestionTriggerSource trigger_source)
-    : trigger_source_(trigger_source) {}
+AddressSuggestionGenerator::AddressSuggestionGenerator() = default;
 
 AddressSuggestionGenerator::~AddressSuggestionGenerator() = default;
 
@@ -1003,8 +992,7 @@ void AddressSuggestionGenerator::GenerateSuggestions(
       skip_reasons = FormFiller::GetFieldFillingSkipReasons(
           *form_structure, *trigger_autofill_field,
           FormFiller::RefillOptions::NotRefill(), FillingProduct::kAddress,
-          TriggerSourceFromSuggestionTriggerSource(trigger_source_), client,
-          /*blocked_fields=*/{});
+          client, /*blocked_fields=*/{});
     }
     FieldTypeSet field_types;
     for (size_t i = 0; i < form_structure->field_count(); ++i) {

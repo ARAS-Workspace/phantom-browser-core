@@ -6,7 +6,6 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/enterprise/data_controls/desktop_data_controls_dialog_test_helper.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_context_menu/link_to_text_menu_observer.h"
@@ -18,7 +17,6 @@
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
-#include "components/enterprise/data_controls/core/browser/test_utils.h"
 #include "components/shared_highlighting/core/common/shared_highlighting_features.h"
 #include "components/shared_highlighting/core/common/shared_highlighting_metrics.h"
 #include "content/public/browser/context_menu_params.h"
@@ -579,139 +577,6 @@ IN_PROC_BROWSER_TEST_F(
             text);
 }
 
-IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest, BlocksCopyingLinkToText) {
-  data_controls::SetDataControls(browser()->GetProfile()->GetPrefs(), {R"({
-                                   "name": "rule_name",
-                                   "rule_id": "rule_id",
-                                   "sources": {
-                                     "urls": ["*"]
-                                   },
-                                   "restrictions": [
-                                     {"class": "CLIPBOARD", "level": "BLOCK"}
-                                   ]
-                                 })"});
-  data_controls::DesktopDataControlsDialogTestHelper helper(
-      data_controls::DataControlsDialog::Type::kClipboardCopyBlock);
-
-  content::BrowserTestClipboardScope test_clipboard_scope;
-  content::ContextMenuParams params;
-  params.page_url = GURL("http://foo.com/");
-  params.selection_text = u"hello world";
-  observer()->SetGenerationResults(
-      "hello%20world", shared_highlighting::LinkGenerationError::kNone,
-      shared_highlighting::LinkGenerationReadyStatus::kRequestedAfterReady);
-  InitMenu(params);
-  menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_COPYLINKTOTEXT, 0);
-
-  helper.WaitForDialogToInitialize();
-  helper.CloseDialogWithoutBypass();
-  helper.WaitForDialogToClose();
-
-  ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
-  std::u16string text = ui::clipboard_test_util::ReadText(
-      clipboard, ui::ClipboardBuffer::kCopyPaste, nullptr);
-  EXPECT_TRUE(text.empty());
-}
-
-IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest,
-                       WarnsCopyingLinkToTextAndCancel) {
-  data_controls::SetDataControls(browser()->GetProfile()->GetPrefs(), {R"({
-                                   "name": "rule_name",
-                                   "rule_id": "rule_id",
-                                   "sources": {
-                                     "urls": ["*"]
-                                   },
-                                   "restrictions": [
-                                     {"class": "CLIPBOARD", "level": "WARN"}
-                                   ]
-                                 })"});
-  data_controls::DesktopDataControlsDialogTestHelper helper(
-      data_controls::DataControlsDialog::Type::kClipboardCopyWarn);
-
-  content::BrowserTestClipboardScope test_clipboard_scope;
-  content::ContextMenuParams params;
-  params.page_url = GURL("http://foo.com/");
-  params.selection_text = u"hello world";
-  observer()->SetGenerationResults(
-      "hello%20world", shared_highlighting::LinkGenerationError::kNone,
-      shared_highlighting::LinkGenerationReadyStatus::kRequestedAfterReady);
-  InitMenu(params);
-  menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_COPYLINKTOTEXT, 0);
-
-  helper.WaitForDialogToInitialize();
-  helper.CloseDialogWithoutBypass();
-  helper.WaitForDialogToClose();
-
-  ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
-  std::u16string text = ui::clipboard_test_util::ReadText(
-      clipboard, ui::ClipboardBuffer::kCopyPaste, nullptr);
-  EXPECT_TRUE(text.empty());
-}
-
-IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest,
-                       WarnsCopyingLinkToTextAndBypass) {
-  data_controls::SetDataControls(browser()->GetProfile()->GetPrefs(), {R"({
-                                   "name": "rule_name",
-                                   "rule_id": "rule_id",
-                                   "sources": {
-                                     "urls": ["*"]
-                                   },
-                                   "restrictions": [
-                                     {"class": "CLIPBOARD", "level": "WARN"}
-                                   ]
-                                 })"});
-  data_controls::DesktopDataControlsDialogTestHelper helper(
-      data_controls::DataControlsDialog::Type::kClipboardCopyWarn);
-
-  content::BrowserTestClipboardScope test_clipboard_scope;
-  content::ContextMenuParams params;
-  params.page_url = GURL("http://foo.com/");
-  params.selection_text = u"hello world";
-  observer()->SetGenerationResults(
-      "hello%20world", shared_highlighting::LinkGenerationError::kNone,
-      shared_highlighting::LinkGenerationReadyStatus::kRequestedAfterReady);
-  InitMenu(params);
-  menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_COPYLINKTOTEXT, 0);
-
-  helper.WaitForDialogToInitialize();
-  helper.BypassWarning();
-  helper.WaitForDialogToClose();
-
-  ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
-  std::u16string text = ui::clipboard_test_util::ReadText(
-      clipboard, ui::ClipboardBuffer::kCopyPaste, nullptr);
-  EXPECT_EQ(u"http://foo.com/#:~:text=hello%20world", text);
-}
-
-IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest, ReplacesCopyingLinkToText) {
-  data_controls::SetDataControls(browser()->GetProfile()->GetPrefs(), {R"({
-                                   "name": "rule_name",
-                                   "rule_id": "rule_id",
-                                   "destinations": {
-                                     "os_clipboard": true
-                                   },
-                                   "restrictions": [
-                                     {"class": "CLIPBOARD", "level": "BLOCK"}
-                                   ]
-                                 })"});
-
-  content::BrowserTestClipboardScope test_clipboard_scope;
-  content::ContextMenuParams params;
-  params.page_url = GURL("http://foo.com/");
-  params.selection_text = u"hello world";
-  observer()->SetGenerationResults(
-      "hello%20world", shared_highlighting::LinkGenerationError::kNone,
-      shared_highlighting::LinkGenerationReadyStatus::kRequestedAfterReady);
-  InitMenu(params);
-  menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_COPYLINKTOTEXT, 0);
-
-  ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
-  std::u16string text = ui::clipboard_test_util::ReadText(
-      clipboard, ui::ClipboardBuffer::kCopyPaste, nullptr);
-  EXPECT_EQ(u"Pasting this content here is blocked by your administrator.",
-            text);
-}
-
 IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest, ShowsToastOnCopyingLink) {
   content::BrowserTestClipboardScope test_clipboard_scope;
   content::ContextMenuParams params;
@@ -725,40 +590,4 @@ IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest, ShowsToastOnCopyingLink) {
   menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_COPYLINKTOTEXT, 0);
 
   EXPECT_TRUE(browser()->GetFeatures().toast_controller()->IsShowingToast());
-}
-
-IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest,
-                       AddsRemoveMenuItemForGlicHighlight) {
-  content::ContextMenuParams params;
-  params.page_url = GURL("http://foo.com/");
-  params.annotation_type = blink::mojom::AnnotationType::kGlic;
-  InitMenu(params);
-  EXPECT_EQ(1u, menu()->GetMenuSize());
-  MockRenderViewContextMenu::MockMenuItem item;
-
-  // Check Remove item.
-  menu()->GetMenuItem(0, &item);
-  EXPECT_EQ(IDC_CONTENT_CONTEXT_REMOVELINKTOTEXT, item.command_id);
-  EXPECT_FALSE(item.checked);
-  EXPECT_FALSE(item.hidden);
-  EXPECT_TRUE(item.enabled);
-}
-
-IN_PROC_BROWSER_TEST_F(LinkToTextMenuObserverTest, RemovesGlicHighlight) {
-  content::BrowserTestClipboardScope test_clipboard_scope;
-  content::ContextMenuParams params;
-  params.page_url = GURL("http://foo.com/");
-  params.annotation_type = blink::mojom::AnnotationType::kGlic;
-  InitMenu(params);
-  std::unique_ptr<MockAnnotationAgentContainer>
-      mock_annotation_agent_container =
-          MockAnnotationAgentContainer::InstallMockAnnotationAgentContainer(
-              browser()
-                  ->tab_strip_model()
-                  ->GetActiveWebContents()
-                  ->GetPrimaryMainFrame());
-  EXPECT_CALL(*mock_annotation_agent_container,
-              RemoveAgentsOfType(blink::mojom::AnnotationType::kGlic));
-  menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_REMOVELINKTOTEXT, 0);
-  mock_annotation_agent_container->FlushForTesting();
 }

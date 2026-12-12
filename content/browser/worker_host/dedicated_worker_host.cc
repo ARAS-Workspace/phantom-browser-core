@@ -75,9 +75,7 @@
 #include "third_party/blink/public/mojom/script_source_location.mojom.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 
-#if !BUILDFLAG(IS_ANDROID)
 #include "content/browser/direct_sockets/direct_sockets_service_impl.h"
-#endif
 
 namespace content {
 
@@ -787,7 +785,6 @@ bool DedicatedWorkerHost::CheckCOEP() {
   return false;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 void DedicatedWorkerHost::CreateDirectSocketsService(
     mojo::PendingReceiver<blink::mojom::DirectSocketsService> receiver) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -801,21 +798,6 @@ void DedicatedWorkerHost::CreateDirectSocketsService(
 
   DirectSocketsServiceImpl::CreateForFrame(ancestor_render_frame_host,
                                            std::move(receiver));
-}
-#endif
-
-void DedicatedWorkerHost::CreateWebUsbService(
-    mojo::PendingReceiver<blink::mojom::WebUsbService> receiver) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  RenderFrameHostImpl* ancestor_render_frame_host =
-      GetAncestorRenderFrameHost();
-  // The ancestor frame may have already been closed. In that case, the worker
-  // will soon be terminated too, so abort the connection.
-  if (!ancestor_render_frame_host) {
-    return;
-  }
-
-  ancestor_render_frame_host->CreateWebUsbService(std::move(receiver));
 }
 
 void DedicatedWorkerHost::CreateWebSocketConnector(
@@ -979,36 +961,6 @@ void DedicatedWorkerHost::CreateCodeCacheHost(
                                  isolation_info_.network_isolation_key(),
                                  GetWorkerStorageKey(), std::move(receiver));
 }
-
-void DedicatedWorkerHost::BindSerialService(
-    mojo::PendingReceiver<blink::mojom::SerialService> receiver) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  RenderFrameHostImpl* ancestor_render_frame_host =
-      GetAncestorRenderFrameHost();
-  if (!ancestor_render_frame_host) {
-    // The ancestor frame may have already been closed. In that case, the worker
-    // will soon be terminated too, so abort the connection.
-    return;
-  }
-
-  ancestor_render_frame_host->BindSerialService(std::move(receiver));
-}
-
-#if !BUILDFLAG(IS_ANDROID)
-void DedicatedWorkerHost::BindHidService(
-    mojo::PendingReceiver<blink::mojom::HidService> receiver) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  RenderFrameHostImpl* ancestor_render_frame_host =
-      GetAncestorRenderFrameHost();
-  // The ancestor frame may have already been closed. In that case, the worker
-  // will soon be terminated too, so abort the connection.
-  if (!ancestor_render_frame_host) {
-    return;
-  }
-
-  ancestor_render_frame_host->GetHidService(std::move(receiver));
-}
-#endif
 
 void DedicatedWorkerHost::CreateBucketManagerHost(
     mojo::PendingReceiver<blink::mojom::BucketManagerHost> receiver) {

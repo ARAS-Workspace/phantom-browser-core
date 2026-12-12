@@ -41,23 +41,15 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
-#if BUILDFLAG(IS_WIN)
-#include <windows.h>
-
-#include <aclapi.h>
-#elif BUILDFLAG(IS_POSIX)
+#if BUILDFLAG(IS_POSIX)
 #include <sys/stat.h>
 #endif
-
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/path_utils.h"
-#endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_POSIX)
 #include "base/files/file_descriptor_watcher_posix.h"
 #endif  // BUILDFLAG(IS_POSIX)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "base/format_macros.h"
 #include "content/browser/file_system_access/file_path_watcher/file_path_watcher_inotify.h"
 #endif
@@ -68,23 +60,19 @@ namespace {
 
 base::AtomicSequenceNumber g_next_delegate_id;
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 // inotify fires two events - one for each file creation + modification.
 constexpr size_t kExpectedEventsForNewFileWrite = 2;
 #else
 constexpr size_t kExpectedEventsForNewFileWrite = 1;
 #endif
 
-#define CHANGE_INFO_SUPPORTED                                               \
-  BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-      BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#define CHANGE_INFO_SUPPORTED BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
 
 #if CHANGE_INFO_SUPPORTED
 // Only the inotify FilePathWatcher's usage can change while watching a file
 // entry. Other FilePathWatchers have a constant amount of usage.
-constexpr bool kUsageCanChange =
-    BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID);
+constexpr bool kUsageCanChange = BUILDFLAG(IS_LINUX);
 #endif
 
 enum class ExpectedEventsSinceLastWait { kNone, kSome };
@@ -185,8 +173,7 @@ inline constexpr auto HasMovedFromPath = [](const base::FilePath& path) {
       &Event::change_info,
       testing::Field(&FilePathWatcher::ChangeInfo::moved_from_path, path));
 };
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // CHANGE_INFO_SUPPORTED
 inline constexpr auto HasNoMovedFromPath = []() {
   return testing::Field(
       &Event::change_info,
@@ -201,8 +188,7 @@ inline constexpr auto IsType =
                          change_type));
     };
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX)
 inline constexpr auto IsFile = []() {
   return testing::Field(
       &Event::change_info,
@@ -217,7 +203,7 @@ inline constexpr auto IsDirectory = []() {
 };
 #endif
 
-#if !BUILDFLAG(IS_LINUX) && !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
+#if !BUILDFLAG(IS_LINUX)
 inline constexpr auto IsUnknownPathType = []() {
   return testing::Field(
       &Event::change_info,
@@ -249,7 +235,7 @@ inline constexpr auto IsDirectory = []() {
 };
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 inline constexpr auto IsDeletedFile = IsFile;
 inline constexpr auto IsDeletedDirectory = IsDirectory;
 
@@ -263,9 +249,8 @@ inline constexpr auto ModifiedMatcher = [](base::FilePath reported_path,
                      HasModifiedPath(modified_path), HasNoMovedFromPath()));
 };
 
-#elif BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
-// Windows figures out if a file path is a directory or file with `GetFileInfo`,
-// but since the file is deleted, it can't know.
+#elif BUILDFLAG(IS_MAC)
+// The path type of a deleted file can't be determined.
 //
 // This also needs to be used for events for a deleted file before it's actually
 // deleted since the file path type still can't be determined.
@@ -299,8 +284,7 @@ inline constexpr auto ModifiedMatcher = [](base::FilePath reported_path,
   return testing::ElementsAreArray({modified_matcher, modified_matcher});
 };
 #endif
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 
 // `EventExpecter`s can be implemented to provide a more convenient abstraction
 // to tests than building their own `EventListMatcher`s. An `EventExpecter` can
@@ -618,11 +602,6 @@ class TestUsageDelegate {
 
 }  // namespace
 
-#if BUILDFLAG(IS_FUCHSIA)
-// FilePatchWatcherImpl is not implemented (see crbug.com/851641).
-// Disable all tests.
-#define FilePathWatcherTest DISABLED_FilePathWatcherTest
-#endif
 
 class FilePathWatcherTest : public testing::Test {
  public:
@@ -639,15 +618,7 @@ class FilePathWatcherTest : public testing::Test {
 
  protected:
   void SetUp() override {
-#if BUILDFLAG(IS_ANDROID)
-    // Watching files is only permitted when all parent directories are
-    // accessible, which is not the case for the default temp directory
-    // on Android which is under /data/data.  Use /sdcard instead.
-    // TODO(pauljensen): Remove this when crbug.com/475568 is fixed.
-    base::FilePath parent_dir;
-    ASSERT_TRUE(base::android::GetExternalStorageDirectory(&parent_dir));
-    ASSERT_TRUE(temp_dir_.CreateUniqueTempDirUnderPath(parent_dir));
-#elif BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC)
     // Temporary files in Mac are created under /var/, which is a symlink that
     // resolves to /private/var/. Set `temp_dir_` directly to the resolved file
     // path, given that the expected FSEvents event paths are reported as
@@ -867,11 +838,6 @@ TEST_F(FilePathWatcherTest, ModifiedFile) {
 
   // Now make sure we get notified if the file is modified.
   ASSERT_TRUE(WriteFile(test_file(), "new content"));
-#if BUILDFLAG(IS_WIN)
-  // WriteFile causes two writes on Windows because it calls two syscalls:
-  // ::CreateFile and ::WriteFile.
-  event_expecter.AddExpectedEventForPath(test_file());
-#endif
   event_expecter.AddExpectedEventForPath(test_file());
   delegate.RunUntilEventsMatch(event_expecter);
 }
@@ -1064,44 +1030,6 @@ TEST_F(FilePathWatcherTest, DeleteWhileFSEventsPendingDeterministic) {
 }
 #endif  // BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_WIN)
-TEST_F(FilePathWatcherTest, WindowsBufferOverflow) {
-  FilePathWatcher watcher;
-  TestDelegate delegate;
-  AccumulatingEventExpecter event_expecter;
-  ASSERT_TRUE(SetupWatch(test_file(), &watcher, &delegate,
-                         FilePathWatcher::Type::kNonRecursive));
-
-  {
-    // Block the Watch thread.
-    base::AutoLock auto_lock(watcher.GetWatchThreadLockForTest());
-
-    // Generate an event that will try to acquire the lock on the watch thread.
-    ASSERT_TRUE(WriteFile(test_file(), "content"));
-
-    // The packet size plus the path size. `WriteFile` generates two events so
-    // it's twice that.
-    const size_t kWriteFileEventSize =
-        (sizeof(FILE_NOTIFY_INFORMATION) + test_file().AsUTF8Unsafe().size()) *
-        2;
-
-    // The max size that's allowed for network drives:
-    // https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw#remarks.
-    const size_t kMaxBufferSize = 64 * 1024;
-
-    for (size_t bytes_in_buffer = 0; bytes_in_buffer < kMaxBufferSize;
-         bytes_in_buffer += kWriteFileEventSize) {
-      WriteFile(test_file(), "content");
-    }
-  }
-
-  // The initial `WriteFile` generates an event.
-  event_expecter.AddExpectedEventForPath(test_file());
-  // The rest should only appear as a buffer overflow.
-  event_expecter.AddExpectedEventForPath(test_file());
-  delegate.RunUntilEventsMatch(event_expecter);
-}
-#endif
 
 namespace {
 
@@ -1211,11 +1139,6 @@ TEST_F(FilePathWatcherTest, NonExistentDirectory) {
 
   ASSERT_TRUE(WriteFile(file, "content v2"));
   VLOG(1) << "Waiting for file change";
-#if BUILDFLAG(IS_WIN)
-  // WriteFile causes two writes on Windows because it calls two syscalls:
-  // ::CreateFile and ::WriteFile.
-  event_expecter.AddExpectedEventForPath(file);
-#endif
   event_expecter.AddExpectedEventForPath(file);
   delegate.RunUntilEventsMatch(event_expecter);
 
@@ -1265,18 +1188,10 @@ TEST_F(FilePathWatcherTest, DirectoryChain) {
 
   ASSERT_TRUE(WriteFile(file, "content v2"));
   VLOG(1) << "Waiting for file modification";
-#if BUILDFLAG(IS_WIN)
-  // WriteFile causes two writes on Windows because it calls two syscalls:
-  // ::CreateFile and ::WriteFile.
-  event_expecter.AddExpectedEventForPath(file);
-#endif
   event_expecter.AddExpectedEventForPath(file);
   delegate.RunUntilEventsMatch(event_expecter);
 }
 
-// Windows doesn't allow the target directory to be deleted while there is a
-// FilePathWatcher watching it.
-#if !BUILDFLAG(IS_WIN)
 TEST_F(FilePathWatcherTest, DisappearingDirectory) {
   FilePathWatcher watcher;
   base::FilePath dir(temp_dir_.GetPath().AppendASCII("dir"));
@@ -1290,16 +1205,14 @@ TEST_F(FilePathWatcherTest, DisappearingDirectory) {
 
   ASSERT_TRUE(DeletePathRecursively(dir));
   event_expecter.AddExpectedEventForPath(file);
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
   // TODO(crbug.com/40263766): Figure out why this may fire two events on
   // inotify. Only the file is being watched, so presumably there should only be
   // one deletion event.
   event_expecter.AddExpectedEventForPath(file);
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
   delegate.RunUntilEventsMatch(event_expecter);
 }
-#endif
 
 // Tests that a file that is deleted and reappears is tracked correctly.
 TEST_F(FilePathWatcherTest, DeleteAndRecreate) {
@@ -1356,11 +1269,6 @@ TEST_F(FilePathWatcherTest, WatchDirectoryWriteToFile) {
   // does on other platforms.
   VLOG(1) << "Waiting for file1 modification";
   event_expecter.AddExpectedEventForPath(dir);
-#if BUILDFLAG(IS_WIN)
-  // WriteFile causes two writes on Windows because it calls two syscalls:
-  // ::CreateFile and ::WriteFile.
-  event_expecter.AddExpectedEventForPath(dir);
-#endif
   delegate.RunUntilEventsMatch(event_expecter);
 #endif  // !BUILDFLAG(IS_APPLE)
 }
@@ -1529,11 +1437,6 @@ TEST_F(FilePathWatcherTest, RecursiveWatch) {
   // Write into "$dir/subdir/subdir_child_dir/child_dir_file1".
   ASSERT_TRUE(WriteFile(child_dir_file1, "content"));
   event_expecter.AddExpectedEventForPath(dir);
-#if BUILDFLAG(IS_WIN)
-  // WriteFile causes two writes on Windows because it calls two syscalls:
-  // ::CreateFile and ::WriteFile.
-  event_expecter.AddExpectedEventForPath(dir);
-#endif
   delegate.RunUntilEventsMatch(event_expecter);
 
   // Delete "$dir/subdir/subdir_file1".
@@ -1547,7 +1450,7 @@ TEST_F(FilePathWatcherTest, RecursiveWatch) {
   delegate.RunUntilEventsMatch(event_expecter);
 }
 
-#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
 // Apps cannot create symlinks on Android in /sdcard as /sdcard uses the
 // "fuse" file system, while /data uses "ext4".  Running these tests in /data
 // would be preferable and allow testing file attributes and symlinks.
@@ -1616,7 +1519,7 @@ TEST_F(FilePathWatcherTest, RecursiveWithSymLink) {
   }
   delegate.RunUntilEventsMatch(event_expecter);
 }
-#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_MAC)
+#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
 
 TEST_F(FilePathWatcherTest, MoveChild) {
   FilePathWatcher file_watcher, subdir_watcher;
@@ -1675,14 +1578,6 @@ TEST_F(FilePathWatcherTest, MoveOverwritingFile) {
 }
 
 // Verify that changing attributes on a file is caught
-#if BUILDFLAG(IS_ANDROID)
-// Apps cannot change file attributes on Android in /sdcard as /sdcard uses the
-// "fuse" file system, while /data uses "ext4".  Running these tests in /data
-// would be preferable and allow testing file attributes and symlinks.
-// TODO(pauljensen): Re-enable when crbug.com/475568 is fixed and SetUp() places
-// the |temp_dir_| in /data.
-#define FileAttributesChanged DISABLED_NoEventWhenFileAttributesChanged
-#endif  // BUILDFLAG(IS_ANDROID)
 
 // This test is disabled on Mac because we don't support reporting file metadata
 // changes on FSEvents.
@@ -1700,7 +1595,7 @@ TEST_F(FilePathWatcherTest, NoEventWhenFileAttributesChanged) {
 }
 #endif  // !BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 
 // Verify that creating a symlink is caught.
 TEST_F(FilePathWatcherTest, CreateLink) {
@@ -2162,10 +2057,9 @@ TEST_F(FilePathWatcherTest, InotifyLimitInUpdateRecursive) {
   }
 }
 
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
-// TODO(fxbug.dev/60109): enable BUILDFLAG(IS_FUCHSIA) when implemented.
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_LINUX)
 
 TEST_F(FilePathWatcherTest, ReturnFullPath_RecursiveInRootFolder) {
   FilePathWatcher directory_watcher;
@@ -2380,8 +2274,7 @@ TEST_F(FilePathWatcherTest, ReturnWatchedPath_NonRecursiveInRootFolder) {
   delegate.RunUntilEventsMatch(event_expecter);
 }
 
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 
 namespace {
 
@@ -2615,14 +2508,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, ModifiedFile) {
   const auto matcher = ModifiedMatcher(test_file(), test_file());
 
   ASSERT_TRUE(WriteFile(test_file(), "content"));
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40286767): There appears to be a race condition
-  // between setting up the inotify watch and the processing of the file system
-  // notifications created while setting up the file system for this test. Spin
-  // the event loop to ensure that the events have been processed by the time
-  // the inotify watch has been set up.
-  SpinEventLoopForABit();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   FilePathWatcher watcher;
   TestDelegate delegate;
@@ -2661,14 +2546,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, DeletedFile) {
   EventExpecterWithChangeInfo event_expecter;
 
   ASSERT_TRUE(WriteFile(test_file(), "content"));
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40286767): There appears to be a race condition
-  // between setting up the inotify watch and the processing of the file system
-  // notifications created while setting up the file system for this test. Spin
-  // the event loop to ensure that the events have been processed by the time
-  // the inotify watch has been set up.
-  SpinEventLoopForABit();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   FilePathWatcher watcher;
   TestDelegate delegate;
@@ -2686,26 +2563,12 @@ TEST_P(FilePathWatcherWithChangeInfoTest, DeletedFile) {
 
 TEST_P(FilePathWatcherWithChangeInfoTest, DeletedDirectory) {
   ASSERT_TRUE(CreateDirectory(test_file()));
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40286767): There appears to be a race condition
-  // between setting up the inotify watch and the processing of the file system
-  // notifications created while setting up the file system for this test. Spin
-  // the event loop to ensure that the events have been processed by the time
-  // the inotify watch has been set up.
-  SpinEventLoopForABit();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   FilePathWatcher watcher;
   TestDelegate delegate;
   ASSERT_TRUE(SetupWatchWithChangeInfo(test_file(), &watcher, &delegate,
                                        GetWatchOptions()));
 
-#if BUILDFLAG(IS_WIN)
-  // Windows doesn't allow the target directory to be deleted while there is a
-  // FilePathWatcher watching it.
-  ASSERT_FALSE(DeletePathRecursively(test_file()));
-  delegate.SpinAndExpectNoEvents();
-#else
   ASSERT_TRUE(DeletePathRecursively(test_file()));
 
   EventExpecterWithChangeInfo event_expecter;
@@ -2714,7 +2577,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, DeletedDirectory) {
       IsType(FilePathWatcher::ChangeType::kDeleted),
       HasModifiedPath(test_file()), HasNoMovedFromPath()));
   delegate.RunUntilEventsMatch(event_expecter);
-#endif
 }
 
 TEST_P(FilePathWatcherWithChangeInfoTest, MultipleWatchersSingleFile) {
@@ -2825,9 +2687,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, DirectoryChain) {
   delegate.RunUntilEventsMatch(matcher);
 }
 
-// Windows doesn't allow the target directory to be deleted while there is a
-// FilePathWatcher watching it.
-#if !BUILDFLAG(IS_WIN)
 TEST_P(FilePathWatcherWithChangeInfoTest, DisappearingDirectory) {
   EventExpecterWithChangeInfo event_expecter;
 
@@ -2847,14 +2706,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, DisappearingDirectory) {
 
   ASSERT_TRUE(CreateDirectory(dir));
   ASSERT_TRUE(WriteFile(file, "content"));
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40286767): There appears to be a race condition
-  // between setting up the inotify watch and the processing of the file system
-  // notifications created while setting up the file system for this test. Spin
-  // the event loop to ensure that the events have been processed by the time
-  // the inotify watch has been set up.
-  SpinEventLoopForABit();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   FilePathWatcher watcher;
   TestDelegate delegate;
@@ -2864,7 +2715,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, DisappearingDirectory) {
   ASSERT_TRUE(DeletePathRecursively(dir));
   delegate.RunUntilEventsMatch(matcher);
 }
-#endif
 
 TEST_P(FilePathWatcherWithChangeInfoTest, DeleteAndRecreate) {
   EventExpecterWithChangeInfo event_expecter;
@@ -2889,14 +2739,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, DeleteAndRecreate) {
 #endif
 
   ASSERT_TRUE(WriteFile(test_file(), "content"));
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40286767): There appears to be a race condition
-  // between setting up the inotify watch and the processing of the file system
-  // notifications created while setting up the file system for this test. Spin
-  // the event loop to ensure that the events have been processed by the time
-  // the inotify watch has been set up.
-  SpinEventLoopForABit();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   FilePathWatcher watcher;
   TestDelegate delegate;
@@ -2941,14 +2783,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, MAYBE_WatchDirectory) {
   const auto matcher = testing::AllOf(each_event_matcher, sequence_matcher);
 
   ASSERT_TRUE(CreateDirectory(dir));
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40286767): There appears to be a race condition
-  // between setting up the inotify watch and the processing of the file
-  // system notifications created while setting up the file system for this
-  // test. Spin the event loop to ensure that the events have been processed
-  // by the time the inotify watch has been set up.
-  SpinEventLoopForABit();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   FilePathWatcher watcher;
   TestDelegate delegate;
@@ -3120,14 +2954,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, MoveChildWithinWatchedScope) {
   // Set up a directory hierarchy.
   ASSERT_TRUE(CreateDirectory(dir));
   ASSERT_TRUE(WriteFile(src_file, "content"));
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40286767): There appears to be a race condition
-  // between setting up the inotify watch and the processing of the file system
-  // notifications created while setting up the file system for this test. Spin
-  // the event loop to ensure that the events have been processed by the time
-  // the inotify watch has been set up.
-  SpinEventLoopForABit();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   FilePathWatcher watcher;
   TestDelegate delegate;
@@ -3187,7 +3013,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, MoveChildOutOrIntoWatchedScope) {
 
 // TODO(pauljensen): Re-enable when crbug.com/475568 is fixed and SetUp() places
 // the |temp_dir_| in /data.
-#if !BUILDFLAG(IS_ANDROID)
 
 // This test is disabled on Mac because we don't support reporting file metadata
 // changes on FSEvents.
@@ -3206,7 +3031,7 @@ TEST_P(FilePathWatcherWithChangeInfoTest, NoEventWhenFileAttributesChanged) {
 }
 #endif  // !BUILDFLAG(IS_MAC)
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 TEST_P(FilePathWatcherWithChangeInfoTest, CreateLink) {
   EventExpecterWithChangeInfo event_expecter;
 
@@ -3431,8 +3256,7 @@ TEST_P(FilePathWatcherWithChangeInfoTest, LinkedDirectoryPart3) {
   ASSERT_TRUE(DeleteFile(file));
   delegate.RunUntilEventsMatch(matcher);
 }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#endif  // !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_LINUX)
 
 TEST_P(FilePathWatcherWithChangeInfoTest, CreatedFileInDirectory) {
   // Expect the change to be reported as a file creation, not as a
@@ -3466,14 +3290,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, ModifiedFileInDirectory) {
 
   ASSERT_TRUE(CreateDirectory(parent));
   ASSERT_TRUE(WriteFile(child, "contents"));
-#if BUILDFLAG(IS_ANDROID)
-  // TODO(crbug.com/40286767): There appears to be a race condition
-  // between setting up the inotify watch and the processing of the file system
-  // notifications created while setting up the file system for this test. Spin
-  // the event loop to ensure that the events have been processed by the time
-  // the inotify watch has been set up.
-  SpinEventLoopForABit();
-#endif  // BUILDFLAG(IS_ANDROID)
 
   FilePathWatcher watcher;
   TestDelegate delegate;
@@ -3619,17 +3435,9 @@ TEST_P(FilePathWatcherWithChangeInfoTest, MAYBE_NestedDirectoryInDirectory) {
   } else {
     // Do not expect changes to `grandchild` when watching `parent`
     // non-recursively.
-#if BUILDFLAG(IS_WIN)
-    // Modified events on directories may or may not get filtered because the
-    // directories get deleted too fast before we can see they're directories.
-    sequence_matcher =
-        testing::IsSupersetOf({reported_child_path_created_matcher,
-                               reported_child_path_deleted_matcher});
-#else
     sequence_matcher =
         testing::ElementsAre(reported_child_path_created_matcher,
                              reported_child_path_deleted_matcher);
-#endif
   }
   const auto matcher = testing::AllOf(each_event_matcher, sequence_matcher);
 
@@ -3670,9 +3478,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, MAYBE_NestedDirectoryInDirectory) {
   delegate.RunUntilEventsMatch(matcher);
 }
 
-// Windows doesn't allow the target directory to be deleted while there is a
-// FilePathWatcher watching it.
-#if !BUILDFLAG(IS_WIN)
 TEST_P(FilePathWatcherWithChangeInfoTest, DeleteDirectoryRecursively) {
   base::FilePath grandparent(temp_dir_.GetPath());
   base::FilePath parent(grandparent.AppendASCII("parent"));
@@ -3725,7 +3530,6 @@ TEST_P(FilePathWatcherWithChangeInfoTest, DeleteDirectoryRecursively) {
   ASSERT_TRUE(DeletePathRecursively(grandparent));
   delegate.RunUntilEventsMatch(matcher);
 }
-#endif  // !BUILDFLAG(IS_WIN)
 
 TEST_P(FilePathWatcherWithChangeInfoTest, UsageChanges_InitialWatch) {
   ASSERT_TRUE(CreateDirectory(test_file()));
@@ -3898,7 +3702,6 @@ TEST_F(FilePathWatcherTest, UseDummyChangeInfoIfNotSupported) {
   delegate.RunUntilEventsMatch(event_expecter);
 }
 
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
-        // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
+#endif  // CHANGE_INFO_SUPPORTED
 
 }  // namespace content

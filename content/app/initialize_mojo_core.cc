@@ -42,11 +42,6 @@ void InitializeMojoCore() {
     if (!config.is_broker_process)
       config.force_direct_shared_memory_allocation = true;
   } else {
-#if BUILDFLAG(IS_WIN)
-    // On Windows it's not necessary to broker shared memory allocation, as
-    // even sandboxed processes can allocate their own without trouble.
-    config.force_direct_shared_memory_allocation = true;
-#endif
   }
 
   mojo::core::Init(config);
@@ -61,7 +56,7 @@ void InitializeMojoCore() {
   // Note #2: some platforms can directly allocated shared memory in a
   // sandboxed process. The defines below must be in sync with the
   // implementation of mojo::NodeController::CreateSharedBuffer().
-#if !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_FUCHSIA) && !BUILDFLAG(IS_ANDROID)
+#if !BUILDFLAG(IS_APPLE)
   if (sandbox::policy::IsUnsandboxedSandboxType(
           sandbox::policy::SandboxTypeFromCommandLine(
               *base::CommandLine::ForCurrentProcess()))) {
@@ -78,7 +73,7 @@ void InitializeMojoCore() {
     // allocate shared memory.
     mojo::SharedMemoryUtils::InstallBaseHooks();
   }
-#endif  // !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_FUCHSIA)
+#endif  // !BUILDFLAG(IS_APPLE)
 }
 
 }  // namespace content

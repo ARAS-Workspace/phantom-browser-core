@@ -20,7 +20,6 @@
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/process/process.h"
-#include "build/build_config.h"
 #include "services/on_device_model/ml/chrome_ml_api.h"
 #include "services/on_device_model/ml/chrome_ml_holder.h"
 #include "third_party/dawn/include/dawn/dawn_proc.h"
@@ -28,10 +27,8 @@
 #include "third_party/dawn/include/dawn/webgpu_cpp.h"
 #include "third_party/rust/chromium_crates_io/vendor/llguidance-v1/llguidance.h"
 
-#if !BUILDFLAG(IS_IOS)
 #include "gpu/config/gpu_info_collector.h"
 #include "gpu/config/gpu_util.h"
-#endif
 
 namespace ml {
 
@@ -192,12 +189,10 @@ ChromeMLConstraint ConstraintClone(ChromeMLConstraint constraint) {
 // static
 std::unique_ptr<ChromeML> ChromeML::Create(
     const std::optional<std::string>& library_name) {
-#if !BUILDFLAG(IS_IOS)
   // Log GPU info for crash reports.
   gpu::GPUInfo gpu_info;
   gpu::CollectBasicGraphicsInfo(&gpu_info);
   gpu::SetKeysForCrashLogging(gpu_info);
-#endif
 
   std::unique_ptr<ChromeMLHolder> holder = ChromeMLHolder::Create(library_name);
   if (!holder) {

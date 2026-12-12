@@ -14,20 +14,15 @@
 #include "media/gpu/buildflags.h"
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "content/public/browser/content_browser_client.h"
-#include "content/public/common/content_client.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 #if BUILDFLAG(USE_ZYGOTE)
 #include "content/common/zygote/zygote_handle_impl_linux.h"
 #include "sandbox/policy/sandbox_type.h"
 #endif
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
 #include "media/gpu/buildflags.h"
 #include "media/media_buildflags.h"
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
 #if BUILDFLAG(IS_MAC)
 #include "base/mac/process_requirement.h"
@@ -45,28 +40,12 @@ UtilitySandboxedProcessLauncherDelegate::
       env_(env),
 #endif
       sandbox_type_(sandbox_type),
-#if BUILDFLAG(IS_WIN)
-      app_container_disabled_(
-          GetContentClient()->browser()->IsAppContainerDisabled(sandbox_type)),
-#endif
       cmd_line_(cmd_line) {
 #if DCHECK_IS_ON()
   bool supported_sandbox_type =
       sandbox_type_ == sandbox::mojom::Sandbox::kNoSandbox ||
-#if BUILDFLAG(IS_WIN)
-      sandbox_type_ ==
-          sandbox::mojom::Sandbox::kNoSandboxAndElevatedPrivileges ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kXrCompositing ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kPdfConversion ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kIconReader ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kMediaFoundationCdm ||
-#endif
 #if BUILDFLAG(IS_MAC)
-      sandbox_type_ == sandbox::mojom::Sandbox::kMirroring ||
-#endif
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
       sandbox_type_ == sandbox::mojom::Sandbox::kProxyResolver ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kWebNNModelCompilation ||
 #endif
       sandbox_type_ == sandbox::mojom::Sandbox::kUtility ||
       sandbox_type_ == sandbox::mojom::Sandbox::kService ||
@@ -75,10 +54,7 @@ UtilitySandboxedProcessLauncherDelegate::
       sandbox_type_ == sandbox::mojom::Sandbox::kOnDeviceModelExecution ||
       sandbox_type_ == sandbox::mojom::Sandbox::kCdm ||
       sandbox_type_ == sandbox::mojom::Sandbox::kPrintCompositor ||
-#if BUILDFLAG(IS_FUCHSIA)
-      sandbox_type_ == sandbox::mojom::Sandbox::kVideoCapture ||
-#endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
       sandbox_type_ == sandbox::mojom::Sandbox::kShapeDetection ||
 #if BUILDFLAG(ALLOW_OOP_VIDEO_DECODER)
       sandbox_type_ == sandbox::mojom::Sandbox::kHardwareVideoDecoding ||
@@ -86,22 +62,11 @@ UtilitySandboxedProcessLauncherDelegate::
 #if BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
       sandbox_type_ == sandbox::mojom::Sandbox::kHardwareVideoEncoding ||
 #endif  // BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_CHROMEOS)
-      sandbox_type_ == sandbox::mojom::Sandbox::kIme ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kTts ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kNearby ||
-#endif  // BUILDFLAG(IS_CHROMEOS)
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
-      sandbox_type_ == sandbox::mojom::Sandbox::kScreenAI ||
+#endif  // BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
       sandbox_type_ == sandbox::mojom::Sandbox::kPrintBackend ||
 #endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_CHROMEOS)
-      sandbox_type_ == sandbox::mojom::Sandbox::kOnDeviceTranslation ||
-#endif
-      sandbox_type_ == sandbox::mojom::Sandbox::kAudio ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kSpeechRecognition;
+      sandbox_type_ == sandbox::mojom::Sandbox::kAudio;
   DCHECK(supported_sandbox_type);
 #endif  // DCHECK_IS_ON()
 }
@@ -148,24 +113,13 @@ ZygoteCommunication* UtilitySandboxedProcessLauncherDelegate::GetZygote() {
       sandbox_type_ == sandbox::mojom::Sandbox::kHardwareVideoDecoding ||
       sandbox_type_ == sandbox::mojom::Sandbox::kHardwareVideoEncoding ||
 #endif
-#if BUILDFLAG(IS_CHROMEOS)
-      sandbox_type_ == sandbox::mojom::Sandbox::kIme ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kTts ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kNearby ||
-#endif  // BUILDFLAG(IS_CHROMEOS)
-      sandbox_type_ == sandbox::mojom::Sandbox::kAudio ||
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_LINUX)
       sandbox_type_ == sandbox::mojom::Sandbox::kShapeDetection ||
 #endif
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_WIN)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC)
       sandbox_type_ == sandbox::mojom::Sandbox::kPrintBackend ||
-      sandbox_type_ == sandbox::mojom::Sandbox::kScreenAI ||
 #endif
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-      sandbox_type_ == sandbox::mojom::Sandbox::kOnDeviceTranslation ||
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-      sandbox_type_ == sandbox::mojom::Sandbox::kSpeechRecognition) {
+      sandbox_type_ == sandbox::mojom::Sandbox::kAudio) {
     return GetUnsandboxedZygote();
   }
 

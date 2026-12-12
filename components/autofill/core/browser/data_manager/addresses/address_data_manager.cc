@@ -22,7 +22,6 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "build/buildflag.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/data_manager/addresses/account_name_email_store.h"
 #include "components/autofill/core/browser/data_manager/addresses/address_data_cleaner.h"
@@ -636,17 +635,6 @@ std::optional<CoreAccountInfo> AddressDataManager::GetPrimaryAccountInfo()
   }
   return std::nullopt;
 }
-
-#if BUILDFLAG(IS_IOS)
-void AddressDataManager::MaybeCreateAccountNameEmailProfile(
-    std::string account_name,
-    std::string email) {
-  if (account_name_email_store_) {
-    account_name_email_store_->MaybeUpdateOrCreateAccountNameEmail(account_name,
-                                                                   email);
-  }
-}
-#endif
 
 void AddressDataManager::CancelPendingQuery(
     WebDataServiceBase::Handle& handle) {

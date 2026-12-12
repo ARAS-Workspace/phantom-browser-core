@@ -44,12 +44,6 @@
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
-#include "ui/base/ime/input_method.h"
-#include "ui/base/ime/virtual_keyboard_controller.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
 namespace {
 constexpr int kHideTextForFlexPadding = 4;
 }  // namespace
@@ -85,15 +79,6 @@ void BrowserAppMenuButton::ShowMenu(int run_types) {
     return;
   }
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (auto* input_method = GetInputMethod()) {
-    if (auto* controller = input_method->GetVirtualKeyboardController();
-        controller && controller->IsKeyboardVisible()) {
-      input_method->SetVirtualKeyboardVisibilityIfEnabled(false);
-    }
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
   Browser* browser = toolbar_view_->browser();
 
   if (base::FeatureList::IsEnabled(features::kAppMenuGlowUp)) {
@@ -101,14 +86,8 @@ void BrowserAppMenuButton::ShowMenu(int run_types) {
     return;
   }
 
-  // Allow highlighting menu items when the menu was opened while
-  // certain tutorials are running.
-  AlertMenuItem alert_item =
-      AppMenuModel::GetAlertItemForRunningTutorial(browser);
-
   RunMenu(std::make_unique<AppMenuModel>(
-              toolbar_view_, browser, toolbar_view_->app_menu_icon_controller(),
-              alert_item),
+              toolbar_view_, browser, toolbar_view_->app_menu_icon_controller()),
           browser, run_types);
 }
 
@@ -259,16 +238,6 @@ void BrowserAppMenuButton::OnTouchUiChanged() {
 }
 
 void BrowserAppMenuButton::ButtonPressed(const ui::Event& event) {
-#if BUILDFLAG(IS_CHROMEOS)
-  auto* const user_education =
-      BrowserUserEducationInterface::From(toolbar_view_->browser());
-  if (user_education->IsFeaturePromoActive(
-          feature_engagement::kIPHPasswordsSavePrimingPromoFeature)) {
-    user_education->NotifyFeaturePromoFeatureUsed(
-        feature_engagement::kIPHPasswordsSavePrimingPromoFeature,
-        FeaturePromoFeatureUsedAction::kClosePromoIfPresent);
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
   if (features::IsToolbarGlowUpEnabled() && !IsMenuShowing()) {

@@ -20,7 +20,6 @@
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "chrome/browser/apps/app_service/web_contents_app_id_utils.h"
-#include "chrome/browser/apps/link_capturing/link_capturing_tab_data.h"
 #include "chrome/browser/browser_about_handler.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/platform_util.h"
@@ -55,7 +54,6 @@
 #include "chrome/browser/web_applications/web_app_tab_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
-#include "components/captive_portal/core/buildflags.h"
 #include "components/constrained_window/constrained_window_views.h"
 #include "components/no_state_prefetch/browser/no_state_prefetch_manager.h"
 #include "components/policy/core/common/policy_pref_names.h"
@@ -78,26 +76,8 @@
 #include "ui/display/screen.h"
 #include "url/url_constants.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#error This file should only be included on desktop.
-#endif  // BUILDFLAG(IS_ANDROID)
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "ash/multi_user/multi_user_window_manager.h"
-#include "ash/shell.h"
-#include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
-#include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
-#include "components/account_id/account_id.h"
-#include "content/public/browser/global_routing_id.h"
-#include "services/network/public/mojom/web_sandbox_flags.mojom.h"
-#endif
-
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
-#endif
-
-#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-#include "components/captive_portal/content/captive_portal_tab_helper.h"
 #endif
 
 using content::GlobalRequestID;
@@ -154,38 +134,6 @@ bool IncognitoModeForced(const Profile* profile) {
   return IncognitoModePrefs::GetAvailability(profile->GetPrefs()) ==
          policy::IncognitoModeAvailability::kForced;
 }
-
-#if BUILDFLAG(IS_CHROMEOS)
-// Returns true if the navigation request originated from a captive portal
-// sign-in window. In non-Guest sessions, this is identified by checking if the
-// initiating profile has a CaptivePortal OTRProfileID. In Guest sessions, where
-// the primary OTR profile is reused, this checks the CaptivePortalTabHelper on
-// the source WebContents.
-bool ShouldForceCaptivePortalSigninIntoCurrentTab(const NavigateParams& params,
-                                                  Browser* source_browser) {
-  if (params.initiating_profile->IsOffTheRecord() &&
-      params.initiating_profile->GetOTRProfileID().IsCaptivePortal()) {
-    return true;
-  }
-#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-  // In Guest mode the captive portal signin window uses the active profile
-  // rather than a dedicated captive portal OTR profile, so also check the
-  // source WebContents.
-  content::WebContents* source_contents = params.source_contents;
-  if (!source_contents && source_browser) {
-    source_contents = source_browser->tab_strip_model()->GetActiveWebContents();
-  }
-  if (source_contents) {
-    auto* helper = captive_portal::CaptivePortalTabHelper::FromWebContents(
-        source_contents);
-    if (helper && helper->is_captive_portal_window()) {
-      return true;
-    }
-  }
-#endif  // BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-  return false;
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Change some of the navigation parameters based on the particular URL.
 // Returns true on success. Otherwise, if changing params leads the browser
@@ -583,35 +531,6 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
   }
   DCHECK(params->initiating_profile);
 
-#if BUILDFLAG(IS_CHROMEOS)
-  if (params->disposition != WindowOpenDisposition::NEW_POPUP &&
-      params->disposition != WindowOpenDisposition::CURRENT_TAB &&
-      ShouldForceCaptivePortalSigninIntoCurrentTab(*params, source_browser) &&
-      !IncognitoModeForced(params->initiating_profile)) {
-    // Navigation outside of the current tab or the initial popup window from a
-    // captive portal signin window should be prevented.
-    content::RenderFrameHost* initiator_rfh = nullptr;
-    if (params->initiator_frame_token.has_value()) {
-      initiator_rfh = content::RenderFrameHost::FromFrameToken(
-          content::GlobalRenderFrameHostToken(params->initiator_process_id,
-                                              *params->initiator_frame_token));
-    }
-    // If the navigation is initiated by a subframe that is sandboxed against
-    // top-level navigation (e.g., an iframe with allow-popups but without
-    // allow-top-navigation), rewriting the disposition to CURRENT_TAB would
-    // allow the sandboxed frame to navigate the top-level captive portal
-    // window, bypassing the sandbox restriction. In that case, fall back to
-    // NEW_POPUP so that the sandbox restriction is respected while still
-    // allowing popups.
-    if (initiator_rfh && initiator_rfh->IsSandboxed(
-                             network::mojom::WebSandboxFlags::kTopNavigation)) {
-      params->disposition = WindowOpenDisposition::NEW_POPUP;
-    } else {
-      params->disposition = WindowOpenDisposition::CURRENT_TAB;
-    }
-  }
-#endif
-
   if (params->initiating_profile->ShutdownStarted()) {
     // Don't navigate when the profile is shutting down.
     return nullptr;
@@ -620,51 +539,6 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
   if (params->browser && params->browser->IsDeleteScheduled()) {
     return nullptr;
   }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // Block navigation requests when in locked fullscreen mode. We allow
-  // navigation requests in the webapp when locked for OnTask (only relevant for
-  // non-web browser scenarios).
-  // TODO(b/365146870): Remove once we consolidate locked fullscreen with
-  // OnTask.
-  if (source_browser) {
-    bool should_block_navigation =
-        platform_util::IsBrowserLockedFullscreen(source_browser);
-    if (ash::boca::OnTaskLockedController::From(source_browser)
-            ->is_locked_for_on_task()) {
-      should_block_navigation = false;
-    }
-    if (should_block_navigation) {
-      return nullptr;
-    }
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-  // Open System Apps in their standalone window if necessary.
-  // TODO(crbug.com/40136163): Remove this code after we integrate with intent
-  // handling.
-#if BUILDFLAG(IS_CHROMEOS)
-  const std::optional<ash::SystemWebAppType> capturing_system_app_type =
-      ash::GetCapturingSystemAppForURL(params->initiating_profile, params->url);
-  if (capturing_system_app_type &&
-      web_app::GetSystemWebAppType(params->browser) !=
-          capturing_system_app_type.value()) {
-    ash::SystemAppLaunchParams swa_params;
-    swa_params.url = params->url;
-    ash::LaunchSystemWebAppAsync(params->initiating_profile,
-                                 capturing_system_app_type.value(), swa_params);
-
-    // It's okay to early return here, because LaunchSystemWebAppAsync uses a
-    // different logic to choose (and create if necessary) a browser window for
-    // system apps.
-    //
-    // It's okay to skip the checks and cleanups below. The link captured system
-    // app will either open in its own browser window, or navigate an existing
-    // browser window exclusively used by this app. For the initiating browser,
-    // the navigation should appear to be cancelled.
-    return nullptr;
-  }
-#endif
 
   if (!AdjustNavigateParamsForURL(params)) {
     return nullptr;
@@ -800,30 +674,6 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
           params->initiating_profile, params->url)) {
     CHECK(web_app::AppBrowserController::IsIsolatedWebApp(params->browser));
   }
-#if BUILDFLAG(IS_CHROMEOS)
-  if (source_browser && source_browser != params->browser) {
-    // When the newly created browser was spawned by a browser which visits
-    // another user's desktop, it should be shown on the same desktop as the
-    // originating one. (This is part of the desktop separation per profile).
-    auto* window_manager = ash::Shell::Get()->multi_user_window_manager();
-    // Some unit tests have no client instantiated.
-    if (window_manager) {
-      aura::Window* src_window = source_browser->GetWindow()->GetNativeWindow();
-      aura::Window* new_window =
-          params->browser->GetWindow()->GetNativeWindow();
-      const AccountId& src_account_id =
-          window_manager->GetUserPresentingWindow(src_window);
-      if (src_account_id !=
-          window_manager->GetUserPresentingWindow(new_window)) {
-        // Once the window gets presented, it should be shown on the same
-        // desktop as the desktop of the creating browser. Note that this
-        // command will not show the window if it wasn't shown yet by the
-        // browser creation.
-        window_manager->ShowWindowForUser(new_window, src_account_id);
-      }
-    }
-  }
-#endif
 
   // Navigate() must not return early after this point.
 
@@ -900,11 +750,6 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
       apps::SetAppIdForWebContents(params->browser->GetProfile(),
                                    contents_to_navigate_or_insert,
                                    params->app_id);
-#if BUILDFLAG(ENABLE_CAPTIVE_PORTAL_DETECTION)
-      captive_portal::CaptivePortalTabHelper::FromWebContents(
-          contents_to_navigate_or_insert)
-          ->set_window_type(params->captive_portal_window_type);
-#endif
     } else {
       // ... otherwise if we're loading in the current tab, the target is the
       // same as the source.
@@ -939,14 +784,6 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
        params->disposition == WindowOpenDisposition::NEW_WINDOW) &&
       (params->tabstrip_add_types & AddTabTypes::ADD_INHERIT_OPENER)) {
     params->source_contents->Focus();
-  }
-
-  if (tab_to_insert) {
-    // Save data needed for link capturing into apps that cannot otherwise be
-    // inferred later in the navigation. These are only needed when the
-    // navigation happens in a different tab to the link click.
-    apps::SetLinkCapturingSourceDisposition(tab_to_insert->GetContents(),
-                                            params->disposition);
   }
 
   if (params->source_contents == contents_to_navigate_or_insert) {

@@ -13,10 +13,6 @@
 #include "components/sync/base/features.h"
 #include "ui/base/l10n/l10n_util.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_android.h"
-#endif  // BUILDFLAG(IS_ANDROID)
-
 namespace collaboration {
 
 // The class responsible for controlling actions on platform specific UI
@@ -124,7 +120,7 @@ class CollaborationControllerDelegate {
         case Type::kSigninDisabledByPolicy:
           error_header = l10n_util::GetStringUTF8(
               IDS_COLLABORATION_ENTREPRISE_SIGNIN_DISABLED_HEADER);
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
           error_body = l10n_util::GetStringUTF8(
               syncer::IsReplaceSyncPromosWithSignInPromosEnabled()
                   ? IDS_COLLABORATION_ENTREPRISE_SIGNIN_DISABLED_SYNC_HISTORY_BODY
@@ -250,11 +246,6 @@ class CollaborationControllerDelegate {
   // Called when the flow is finished so the delegate instance can clean up
   // itself.
   virtual void OnFlowFinished() = 0;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Returns the Java object of the CollaborationControllerDelegate.
-  virtual base::android::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
-#endif  // BUILDFLAG(IS_ANDROID)
 };
 
 }  // namespace collaboration

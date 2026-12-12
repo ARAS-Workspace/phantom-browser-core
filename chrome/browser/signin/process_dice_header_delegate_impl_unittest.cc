@@ -178,9 +178,6 @@ class ProcessDiceHeaderDelegateImplTest
               &ProcessDiceHeaderDelegateImplTest::StartSyncCallback,
               base::Unretained(this)),
           base::BindRepeating(
-              &ProcessDiceHeaderDelegateImplTest::OnHistorySyncOptinStarted,
-              base::Unretained(this)),
-          base::BindRepeating(
               &ProcessDiceHeaderDelegateImplTest::OnSigninHeaderReceived,
               base::Unretained(this)),
           base::BindRepeating(
@@ -199,7 +196,6 @@ class ProcessDiceHeaderDelegateImplTest
           web_contents(), /*is_sync_signin_tab=*/false,
           signin_metrics::AccessPoint::kWebSignin, kTestPromoAction, GURL(),
           ProcessDiceHeaderDelegateImpl::EnableSyncCallback(),
-          ProcessDiceHeaderDelegateImpl::EnableHistorySyncOptinCallback(),
           base::BindRepeating(
               &ProcessDiceHeaderDelegateImplTest::OnSigninHeaderReceived,
               base::Unretained(this)),
@@ -239,17 +235,6 @@ class ProcessDiceHeaderDelegateImplTest
 
   void OnSigninHeaderReceived() { signin_header_received_ = true; }
 
-  void OnHistorySyncOptinStarted(Profile* profile,
-                                 content::WebContents* contents,
-                                 const CoreAccountInfo& account_info,
-                                 signin_metrics::AccessPoint access_point) {
-    EXPECT_EQ(profile, this->profile());
-    EXPECT_EQ(access_point, kTestAccessPoint);
-    EXPECT_EQ(web_contents(), contents);
-    EXPECT_EQ(account_info_, account_info);
-    history_sync_optin_started_ = true;
-  }
-
   // Callback for the ProcessDiceHeaderDelegateImpl.
   void ShowSigninErrorCallback(Profile* profile,
                                content::WebContents* contents,
@@ -273,7 +258,6 @@ class ProcessDiceHeaderDelegateImplTest
   bool enable_sync_called_ = false;
   bool signin_header_received_ = false;
   bool show_error_called_ = false;
-  bool history_sync_optin_started_ = false;
   CoreAccountInfo account_info_;
   std::string email_;
   GoogleServiceAuthError auth_error_;
@@ -294,28 +278,6 @@ TEST_F(ProcessDiceHeaderDelegateImplTest,
   delegate->CompleteChromeSignInAfterGaiaSignin(account_info_);
   EXPECT_NE(enable_sync_called_,
             syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
-  EXPECT_EQ(history_sync_optin_started_,
-            syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
-  EXPECT_FALSE(show_error_called_);
-}
-
-TEST_F(ProcessDiceHeaderDelegateImplTest,
-       UnsupportedAccessPointForHistorySync) {
-  base::test::ScopedFeatureList scoped_feature_list_{
-      syncer::kReplaceSyncPromosWithSignInPromos};
-
-  std::unique_ptr<ProcessDiceHeaderDelegateImpl> delegate =
-      CreateDelegateAndNavigateToSignin(
-          /*is_sync_signin_tab=*/true,
-          /*redirect_url=*/GURL(), Reason::kSigninPrimaryAccount,
-          signin_metrics::AccessPoint::kBookmarkBubble);
-
-  // Check expectations.
-  delegate->CompleteChromeSignInAfterGaiaSignin(account_info_);
-
-  // History sync opt-in is not started because the access point is not
-  // supported.
-  EXPECT_FALSE(history_sync_optin_started_);
   EXPECT_FALSE(show_error_called_);
 }
 
@@ -343,8 +305,6 @@ TEST_F(ProcessDiceHeaderDelegateImplTest, NoRedirect) {
   delegate->CompleteChromeSignInAfterGaiaSignin(account_info_);
   EXPECT_NE(enable_sync_called_,
             syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
-  EXPECT_EQ(history_sync_optin_started_,
-            syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
 
   // There was no redirect.
   EXPECT_EQ(signin_url_, web_contents()->GetVisibleURL());
@@ -366,18 +326,14 @@ TEST_F(ProcessDiceHeaderDelegateImplTest, TabReuse) {
   delegate->CompleteChromeSignInAfterGaiaSignin(account_info_);
   EXPECT_NE(enable_sync_called_,
             syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
-  EXPECT_EQ(history_sync_optin_started_,
-            syncer::IsReplaceSyncPromosWithSignInPromosEnabled());
   EXPECT_FALSE(show_error_called_);
 
   // Receive another Dice header in the same tab.
   enable_sync_called_ = false;
-  history_sync_optin_started_ = false;
   ProcessDiceHeaderDelegateImpl::Create(web_contents());
   // Calling `EnableSync()` does nothing because the tab has already been used.
   delegate->CompleteChromeSignInAfterGaiaSignin(account_info_);
   EXPECT_FALSE(enable_sync_called_);
-  EXPECT_FALSE(history_sync_optin_started_);
   EXPECT_FALSE(show_error_called_);
 }
 
@@ -456,57 +412,6 @@ struct TestConfiguration {
   bool callback_called;  // The relevant callback was called.
   bool show_ntp;         // The NTP was shown.
 };
-
-TestConfiguration kEnableSyncTestCases[] = {
-    // clang-format off
-    // signed_in | signin_tab | callback_called | show_ntp
-    {  false,      false,       false,            false},
-    {  false,      true,        true,             true},
-    {  true,       false,       false,            false},
-    // If the user is already syncing, the callback is called, but the flow
-    // aborts before actually showing the dialog.
-    {  true,       true,        true,             true},
-    // clang-format on
-};
-
-// Parameterized version of ProcessDiceHeaderDelegateImplTest.
-class ProcessDiceHeaderDelegateImplTestEnableSync
-    : public ProcessDiceHeaderDelegateImplTest,
-      public ::testing::WithParamInterface<TestConfiguration> {
- private:
-  base::test::ScopedFeatureList scoped_feature_list_{
-      syncer::kReplaceSyncPromosWithSignInPromos};
-};
-
-// Test the EnableSync() method in all configurations.
-TEST_P(ProcessDiceHeaderDelegateImplTestEnableSync, EnableSync) {
-  if (GetParam().signed_in) {
-    AddAccount(/*is_primary=*/true);
-  }
-  const GURL& kNtpUrl = chrome::ChromeUINewTabURLAsGURL();
-  std::unique_ptr<ProcessDiceHeaderDelegateImpl> delegate =
-      CreateDelegateAndNavigateToSignin(GetParam().signin_tab,
-                                        /*redirect_url=*/kNtpUrl);
-  delegate->CompleteChromeSignInAfterGaiaSignin(account_info_);
-
-  EXPECT_EQ(GetParam().callback_called, history_sync_optin_started_);
-  EXPECT_FALSE(enable_sync_called_);
-
-  GURL expected_url = GetParam().show_ntp ? kNtpUrl : signin_url_;
-  EXPECT_EQ(expected_url, web_contents()->GetVisibleURL());
-  EXPECT_FALSE(show_error_called_);
-  // Check that the sync signin flow is complete.
-  if (GetParam().signin_tab) {
-    DiceTabHelper* dice_tab_helper =
-        DiceTabHelper::FromWebContents(web_contents());
-    ASSERT_TRUE(dice_tab_helper);
-    EXPECT_FALSE(dice_tab_helper->IsSyncSigninInProgress());
-  }
-}
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         ProcessDiceHeaderDelegateImplTestEnableSync,
-                         ::testing::ValuesIn(kEnableSyncTestCases));
 
 TestConfiguration kHandleTokenExchangeFailureTestCases[] = {
     // clang-format off

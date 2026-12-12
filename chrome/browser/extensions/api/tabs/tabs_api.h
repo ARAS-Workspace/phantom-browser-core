@@ -18,8 +18,7 @@
 #include "chrome/browser/extensions/window_controller.h"
 #include "chrome/common/extensions/api/tabs.h"
 #include "chrome/common/extensions/api/windows.h"
-#include "components/safe_browsing/buildflags.h"
-#include "components/translate/core/browser/translate_driver.h"
+#include "components/language_detection/core/language_detection_driver.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/browser/api/execute_code_function.h"
@@ -30,14 +29,6 @@
 #include "extensions/common/user_script.h"
 #include "ui/base/mojom/window_show_state.mojom-forward.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-#include "chrome/browser/safe_browsing/extension_telemetry/tabs_api_signal.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/web_applications/isolated_web_apps/isolated_web_app_url_info.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -62,12 +53,6 @@ class TabInterface;
 namespace user_prefs {
 class PrefRegistrySyncable;
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-namespace web_app {
-class IsolatedWebAppUrlInfo;
-}
-#endif
 
 namespace extensions {
 
@@ -134,16 +119,6 @@ bool GetTabById(int tab_id,
                 int* index_out,
                 std::string* error_out);
 
-#if BUILDFLAG(FULL_SAFE_BROWSING)
-// Notifies the safe browsing telemetry service of a relevant extension action.
-void NotifyExtensionTelemetry(Profile* profile,
-                              const Extension* extension,
-                              safe_browsing::TabsApiInfo::ApiMethod api_method,
-                              const std::string& current_url,
-                              const std::string& new_url,
-                              const std::optional<StackTrace>& js_callstack);
-#endif
-
 // Gets the WebContents for `tab_id` if it is specified. Otherwise get the
 // WebContents for the active tab in the `function`'s current window.
 // Returns nullptr and fills `error` if failed.
@@ -208,23 +183,10 @@ class WindowsCreateFunction : public ExtensionFunction {
       const api::windows::Create::Params::CreateData& create_data,
       gfx::Rect& window_bounds);
 
-#if BUILDFLAG(IS_ANDROID)
-  void OnBrowserWindowCreatedAsynchronously(BrowserWindowInterface* new_window);
-#endif
-
   // Handles post-creation window initialization. `new_window` is the newly-
   // created browser window.
   // Returns the response to pass back to the extension.
   ResponseValue OnBrowserWindowCreated(BrowserWindowInterface* new_window);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  void OnBocaWindowCreatedAsynchronously(const SessionID& session_id);
-#endif  // BUILDFLAG(IS_CHROMEOS)
-
-#if !BUILDFLAG(IS_ANDROID)
-  // The info for an isolated web app to open, if any.
-  std::optional<web_app::IsolatedWebAppUrlInfo> isolated_web_app_url_info_;
-#endif
 
   // The creation data parameters supplied by the extension.
   std::optional<api::windows::Create::Params::CreateData> create_data_;
@@ -433,7 +395,7 @@ class TabsUngroupFunction : public ExtensionFunction {
 class TabsDetectLanguageFunction
     : public ExtensionFunction,
       public content::WebContentsObserver,
-      public translate::TranslateDriver::LanguageDetectionObserver {
+      public language_detection::LanguageDetectionDriver::Observer {
  private:
   ~TabsDetectLanguageFunction() override = default;
   ResponseAction Run() override;
@@ -446,10 +408,11 @@ class TabsDetectLanguageFunction
       const content::LoadCommittedDetails& load_details) override;
   void WebContentsDestroyed() override;
 
-  // translate::TranslateDriver::LanguageDetectionObserver:
-  void OnTranslateDriverDestroyed(translate::TranslateDriver* driver) override;
+  // language_detection::LanguageDetectionDriver::Observer:
+  void OnLanguageDetectionDriverDestroyed(
+      language_detection::LanguageDetectionDriver* driver) override;
   void OnLanguageDetermined(
-      const translate::LanguageDetectionDetails& details) override;
+      const language_detection::LanguageDetectionDetails& details) override;
 
   // Resolves the API call with the detected `language`.
   void RespondWithLanguage(const std::string& language);

@@ -41,21 +41,12 @@ void AddDialogContent(
   // dialog properly. This is important because this dialog is meant to be
   // non-escapable, so screen-readers need to work well.
   //
-  // On Windows, we need to focus the paragraph element (which is explicitly
-  // made focusable when created), or else the dialog does not grab focus when
-  // it appears (ie. nothing is read, and a Tab keystroke is required to select
-  // the dialog).
-  //
   // On Mac, the dialog heading is picked up as the initially-focused element
   // and the dialog is properly introduced by screen readers. If we set an
   // initially-focused field, the focus appears to change within the dialog
   // immediately after it appears, which interrupts introduction of the dialog
   // by the screen reader.
-#if BUILDFLAG(IS_WIN)
-  const bool initially_focus_description = true;
-#else
   const bool initially_focus_description = false;
-#endif
 
   const auto* const layout_provider = views::LayoutProvider::Get();
   views::Label* paragraph_label = nullptr;

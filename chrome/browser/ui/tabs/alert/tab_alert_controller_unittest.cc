@@ -16,6 +16,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
+#include "build/config/linux/dbus/buildflags.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
@@ -37,6 +39,10 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
+
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+#include "components/dbus/thread_linux/dbus_thread_linux.h"
+#endif
 
 namespace tabs {
 
@@ -92,6 +98,13 @@ class TabAlertControllerTest : public testing::Test {
     profile_ = nullptr;
 
     TestingBrowserProcess::GetGlobal()->TearDownGlobalFeaturesForTesting();
+
+#if BUILDFLAG(IS_LINUX) && BUILDFLAG(USE_DBUS)
+    // Shut down the shared D-Bus connection while the thread pool of the
+    // task environment runs; a later test in the process shuts it down
+    // otherwise, after that thread pool is gone.
+    dbus_thread_linux::ShutdownOnDBusThreadAndBlock();
+#endif
   }
 
   TabAlertController* tab_alert_controller() {
@@ -162,21 +175,21 @@ TEST_F(TabAlertControllerTest, NotifiedOnAlertShouldShowChanged) {
 
 TEST_F(TabAlertControllerTest, GetAllAlert) {
   SimulateAudioState(true);
-  tab_alert_controller()->OnCapabilityTypesChanged(
-      content::WebContentsCapabilityType::kBluetoothConnected, true);
+  tab_alert_controller()->OnIsBeingMirroredChanged(
+      tab_interface()->GetContents(), true);
   tab_alert_controller()->MediaPictureInPictureChanged(true);
   tab_alert_controller()->DidUpdateAudioMutingState(true);
 
   std::optional<TabAlert> prioritized_alert =
       tab_alert_controller()->GetAlertToShow();
   ASSERT_TRUE(prioritized_alert.has_value());
-  EXPECT_EQ(prioritized_alert.value(), TabAlert::kBluetoothConnected);
+  EXPECT_EQ(prioritized_alert.value(), TabAlert::kTabCapturing);
   EXPECT_EQ(tab_alert_controller()->GetAllActiveAlerts().size(), 4U);
 
   // Verify that the active alerts list is in sorted order
   std::vector<TabAlert> active_alerts =
       tab_alert_controller()->GetAllActiveAlerts();
-  EXPECT_EQ(active_alerts[0], TabAlert::kBluetoothConnected);
+  EXPECT_EQ(active_alerts[0], TabAlert::kTabCapturing);
   EXPECT_EQ(active_alerts[1], TabAlert::kPipPlaying);
   EXPECT_EQ(active_alerts[2], TabAlert::kAudioMuting);
   EXPECT_EQ(active_alerts[3], TabAlert::kAudioPlaying);
@@ -184,13 +197,12 @@ TEST_F(TabAlertControllerTest, GetAllAlert) {
 
 TEST_F(TabAlertControllerTest, AlertIsActive) {
   SimulateAudioState(true);
-  tab_alert_controller()->OnCapabilityTypesChanged(
-      content::WebContentsCapabilityType::kBluetoothConnected, true);
+  tab_alert_controller()->OnIsBeingMirroredChanged(
+      tab_interface()->GetContents(), true);
   tab_alert_controller()->MediaPictureInPictureChanged(true);
 
   EXPECT_TRUE(tab_alert_controller()->IsAlertActive(TabAlert::kAudioPlaying));
-  EXPECT_TRUE(
-      tab_alert_controller()->IsAlertActive(TabAlert::kBluetoothConnected));
+  EXPECT_TRUE(tab_alert_controller()->IsAlertActive(TabAlert::kTabCapturing));
   EXPECT_TRUE(tab_alert_controller()->IsAlertActive(TabAlert::kPipPlaying));
 
   // When the non-prioritized alert is no longer active, the alert controller
@@ -255,12 +267,6 @@ TEST_F(TabAlertControllerTest, MutedStateReliesOnRecentlyAudible) {
 }
 
 TEST_F(TabAlertControllerTest, MediaStatesUpdate) {
-#if BUILDFLAG(IS_CHROMEOS)
-  // Need to mock the system settings to allow audio and video capture on
-  // ChromeOS.
-  base::AutoReset<bool> mock_system_settings =
-      system_permission_settings::MockShowSystemSettingsForTesting();
-#endif  // BUILDFLAG(IS_CHROMEOS)
   scoped_refptr<MediaStreamCaptureIndicator> indicator =
       MediaCaptureDevicesDispatcher::GetInstance()
           ->GetMediaStreamCaptureIndicator();

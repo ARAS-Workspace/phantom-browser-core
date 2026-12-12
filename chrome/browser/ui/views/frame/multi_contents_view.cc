@@ -9,12 +9,10 @@
 
 #include "base/check_deref.h"
 #include "base/notreached.h"
-#include "chrome/browser/actor/ui/actor_overlay_web_view.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
-#include "chrome/browser/ui/read_anything/read_anything_immersive_overlay_view.h"
 #include "chrome/browser/ui/sad_tab_helper.h"
 #include "chrome/browser/ui/view_ids.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
@@ -147,24 +145,6 @@ MultiContentsView::MultiContentsView(
       contents_focused_subscriptions_.push_back(
           footer->AddWebContentsFocusedCallback(base::BindRepeating(
               &MultiContentsView::OnNtpFooterFocused, base::Unretained(this))));
-    }
-
-    if (auto* actor_overlay =
-            contents_container_view->actor_overlay_web_view()) {
-      view_map[actor_overlay->GetClassName()] = actor_overlay;
-      contents_focused_subscriptions_.push_back(
-          actor_overlay->AddWebContentsFocusedCallback(
-              base::BindRepeating(&MultiContentsView::OnActorOverlayFocused,
-                                  base::Unretained(this))));
-    }
-
-    if (auto* read_anything_overlay =
-            contents_container_view->read_anything_immersive_overlay_view()) {
-      view_map[read_anything_overlay->GetClassName()] = read_anything_overlay;
-      contents_focused_subscriptions_.push_back(
-          read_anything_overlay->AddWebViewFocusedCallback(base::BindRepeating(
-              &MultiContentsView::OnReadAnythingOverlayFocused,
-              base::Unretained(this), contents_container_view)));
     }
   }
 
@@ -452,20 +432,6 @@ void MultiContentsView::OnWebContentsFocused(views::WebView* web_view) {
   }
 }
 
-void MultiContentsView::OnActorOverlayFocused(views::WebView* web_view) {
-  if (IsInSplitView() && GetWidget()->IsVisible()) {
-    for (auto& contents_container_view : contents_container_views_) {
-      if (contents_container_view->actor_overlay_web_view() &&
-          contents_container_view->actor_overlay_web_view() == web_view &&
-          GetInactiveContentsView() ==
-              contents_container_view->contents_view()) {
-        return delegate_->WebContentsFocused(
-            GetInactiveContentsView()->web_contents());
-      }
-    }
-  }
-}
-
 void MultiContentsView::OnNtpFooterFocused(views::WebView* web_view) {
   if (IsInSplitView() && GetWidget()->IsVisible()) {
     for (auto& contents_container_view : contents_container_views_) {
@@ -476,16 +442,6 @@ void MultiContentsView::OnNtpFooterFocused(views::WebView* web_view) {
         return delegate_->WebContentsFocused(
             GetInactiveContentsView()->web_contents());
       }
-    }
-  }
-}
-
-void MultiContentsView::OnReadAnythingOverlayFocused(
-    ContentsContainerView* container,
-    views::WebView* web_view) {
-  if (IsInSplitView() && GetWidget()->IsVisible()) {
-    if (GetInactiveContentsContainerView() == container) {
-      delegate_->WebContentsFocused(container->contents_view()->web_contents());
     }
   }
 }
@@ -825,8 +781,6 @@ bool MultiContentsView::IsDragAndDropEnabled() const {
   return !web_contents ||
          web_contents->GetLastCommittedURL() ==
              chrome::ChromeUINewTabURLAsGURL() ||
-         web_contents->GetLastCommittedURL() ==
-             chrome::ChromeUINewTabPageURLAsGURL() ||
          !web_contents->GetLastCommittedURL().SchemeIs(
              content::kChromeUIScheme);
 }

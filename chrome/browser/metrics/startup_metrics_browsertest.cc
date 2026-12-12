@@ -14,11 +14,6 @@
 #include "components/startup_metric_utils/browser/startup_metric_utils.h"
 #include "content/public/test/browser_test.h"
 
-#if BUILDFLAG(IS_ANDROID)
-#include "base/android/android_info.h"
-#endif
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 #include "base/command_line.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -27,7 +22,6 @@
 #include "content/public/test/browser_test_utils.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 using StartupMetricsTest = PlatformBrowserTest;
 
@@ -37,17 +31,15 @@ constexpr const char* kStartupMetrics[] = {
     "Startup.BrowserMessageLoopFirstIdle",
     "Startup.BrowserMessageLoopStartTime",
 
-// Desktop specific metrics
-#if !BUILDFLAG(IS_ANDROID)
+    // Desktop specific metrics
     "Startup.BrowserMessageLoopStart.To.NonEmptyPaint2",
     "Startup.BrowserWindow.FirstPaint",
     "Startup.BrowserWindowDisplay",
     "Startup.FirstWebContents.MainNavigationFinished",
     "Startup.FirstWebContents.MainNavigationStart",
     "Startup.FirstWebContents.NonEmptyPaint3",
-#endif  // !BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
     "Startup.BrowserMessageLoopStartHardFaultBytes",
     "Startup.BrowserMessageLoopStartHardFaultCount",
     "Startup.Temperature",
@@ -63,25 +55,12 @@ void AddProcessCreateMetrics(std::vector<const char*>& v) {
 
 // Verify that startup histograms are logged on browser startup.
 // TODO(crbug.com/40919406): Re-enable this test
-#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_X86_64)
-#define MAYBE_ReportsValues DISABLED_ReportsValues
-#else
 #define MAYBE_ReportsValues ReportsValues
-#endif
 IN_PROC_BROWSER_TEST_F(StartupMetricsTest, MAYBE_ReportsValues) {
   std::vector<const char*> startup_metrics{std::begin(kStartupMetrics),
                                            std::end(kStartupMetrics)};
 
-#if !BUILDFLAG(IS_ANDROID)
   AddProcessCreateMetrics(startup_metrics);
-#else
-  // On Android these metrics are based on Process.getStartUptimeMillis() - not
-  // available before N.
-  if (base::android::android_info::sdk_int() >=
-      base::android::android_info::SDK_VERSION_NOUGAT) {
-    AddProcessCreateMetrics(startup_metrics);
-  }
-#endif  // BUILDFLAG(IS_ANDROID)
 
   // Wait for all histograms to be recorded. The test will hit a RunLoop timeout
   // if a histogram is not recorded.
@@ -101,8 +80,6 @@ IN_PROC_BROWSER_TEST_F(StartupMetricsTest, MAYBE_ReportsValues) {
     run_loop.Run();
   }
 }
-
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 
 namespace {
 
@@ -197,5 +174,3 @@ IN_PROC_BROWSER_TEST_F(StartupMetricsContentfulPaintTest,
 
   WaitForHistogramSample(kLargestContentfulPaintHistogram);
 }
-
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)

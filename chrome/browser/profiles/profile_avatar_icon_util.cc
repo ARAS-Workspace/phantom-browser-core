@@ -16,7 +16,6 @@
 #include "base/format_macros.h"
 #include "base/numerics/angle_conversions.h"
 #include "base/numerics/safe_conversions.h"
-#include "base/path_service.h"
 #include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -33,7 +32,6 @@
 #include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/dotted_icon.h"
-#include "chrome/common/chrome_paths.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/grit/browser_resources.h"
 #include "chrome/grit/generated_resources.h"
@@ -69,13 +67,6 @@
 #include "ui/gfx/paint_vector_icon.h"
 #include "ui/native_theme/native_theme.h"
 #include "url/url_canon.h"
-
-#if BUILDFLAG(IS_WIN)
-#include "base/win/windows_version.h"
-#include "chrome/browser/profiles/profile_attributes_entry.h"
-#include "chrome/grit/chrome_unscaled_resources.h"  // nogncheck crbug.com/40147906
-#include "ui/gfx/win/icon_util.h"  // For Iconutil::kLargeIconSize.
-#endif
 
 #if BUILDFLAG(IS_MAC)
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -125,42 +116,6 @@ static_assert(kAvatarWithDottedRingParamsWithPadding.dotted_ring_radius >
 static_assert(kAvatarWithDottedRingParamsNoPadding.dotted_ring_radius >
               0.5 - kAvatarWithDottedRingParamsNoPadding.image_padding +
                   kAvatarWithDottedRingParamsNoPadding.ring_stroke_width);
-
-#if BUILDFLAG(IS_WIN)
-const int kOldAvatarIconWidth = 38;
-const int kOldAvatarIconHeight = 31;
-
-// 2x sized versions of the old profile avatar icons.
-// TODO(crbug.com/41444689): Clean this up.
-constexpr auto kProfileAvatarIconResources2x = std::to_array<int>({
-    IDR_PROFILE_AVATAR_2X_0,  IDR_PROFILE_AVATAR_2X_1,
-    IDR_PROFILE_AVATAR_2X_2,  IDR_PROFILE_AVATAR_2X_3,
-    IDR_PROFILE_AVATAR_2X_4,  IDR_PROFILE_AVATAR_2X_5,
-    IDR_PROFILE_AVATAR_2X_6,  IDR_PROFILE_AVATAR_2X_7,
-    IDR_PROFILE_AVATAR_2X_8,  IDR_PROFILE_AVATAR_2X_9,
-    IDR_PROFILE_AVATAR_2X_10, IDR_PROFILE_AVATAR_2X_11,
-    IDR_PROFILE_AVATAR_2X_12, IDR_PROFILE_AVATAR_2X_13,
-    IDR_PROFILE_AVATAR_2X_14, IDR_PROFILE_AVATAR_2X_15,
-    IDR_PROFILE_AVATAR_2X_16, IDR_PROFILE_AVATAR_2X_17,
-    IDR_PROFILE_AVATAR_2X_18, IDR_PROFILE_AVATAR_2X_19,
-    IDR_PROFILE_AVATAR_2X_20, IDR_PROFILE_AVATAR_2X_21,
-    IDR_PROFILE_AVATAR_2X_22, IDR_PROFILE_AVATAR_2X_23,
-    IDR_PROFILE_AVATAR_2X_24, IDR_PROFILE_AVATAR_2X_25,
-    IDR_PROFILE_AVATAR_2X_26,
-});
-
-// Returns a copied SkBitmap for the given image that can be safely passed to
-// another thread.
-SkBitmap GetSkBitmapCopy(const gfx::Image& image) {
-  DCHECK(!image.IsEmpty());
-  const SkBitmap* image_bitmap = image.ToSkBitmap();
-  SkBitmap bitmap_copy;
-  if (bitmap_copy.tryAllocPixels(image_bitmap->info()))
-    image_bitmap->readPixels(bitmap_copy.info(), bitmap_copy.getPixels(),
-                             bitmap_copy.rowBytes(), 0, 0);
-  return bitmap_copy;
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 // Determine what the scaled height of the avatar icon should be for a
 // specified width, to preserve the aspect ratio.
@@ -250,10 +205,6 @@ void AvatarImageSource::Draw(gfx::Canvas* canvas) {
     y = canvas_size_.height() - height_ - 1;
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  // Circular shape is only available on desktop platforms.
-  DCHECK(shape_ != profiles::SHAPE_CIRCLE);
-#else
   if (shape_ == profiles::SHAPE_CIRCLE) {
     // Draw the avatar on the bottom center of the canvas; overrides the
     // previous position specification to avoid leaving visible gap below the
@@ -267,7 +218,6 @@ void AvatarImageSource::Draw(gfx::Canvas* canvas) {
                        canvas_size_.width() / 2);
     canvas->ClipPath(circular_mask, true);
   }
-#endif
 
   canvas->DrawImageInt(avatar_, x, y);
 }
@@ -296,7 +246,6 @@ class ImageWithBackgroundSource : public gfx::CanvasImageSource {
   const SkColor background_;
 };
 
-#if !BUILDFLAG(IS_ANDROID)
 struct AvatarRingGeometry {
   AvatarRingGeometry(int avatar_size, int gap_width, int ring_thickness)
       : total_size(avatar_size + 2 * (gap_width + ring_thickness)),
@@ -435,7 +384,6 @@ class AvatarWithProjectedRingSource : public gfx::CanvasImageSource {
   const AvatarRingGeometry geom_;
   const sk_sp<cc::PaintShader> shader_;
 };
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 // Returns icon with padding with no background.
 const gfx::ImageSkia CreatePaddedIcon(const gfx::VectorIcon& icon,
@@ -539,7 +487,6 @@ namespace profiles {
 
 struct IconResourceInfo {
   int resource_id;
-  const char* filename;
   int label_id;
 };
 
@@ -558,24 +505,12 @@ constexpr std::string_view kDefaultUrlPrefix =
     "chrome://theme/IDR_PROFILE_AVATAR_";
 constexpr base::FilePath::CharType kGAIAPictureFileName[] =
     FILE_PATH_LITERAL("Google Profile Picture.png");
-constexpr base::FilePath::CharType kHighResAvatarFolderName[] =
-    FILE_PATH_LITERAL("Avatars");
 
 // The size of the function-static kDefaultAvatarIconResources array below.
-#if BUILDFLAG(IS_ANDROID)
-constexpr size_t kDefaultAvatarIconsCount = 1;
-#elif BUILDFLAG(IS_CHROMEOS)
-constexpr size_t kDefaultAvatarIconsCount = 27;
-#else
 constexpr size_t kDefaultAvatarIconsCount = 56;
-#endif
 
-#if !BUILDFLAG(IS_ANDROID)
 // The avatar used as a placeholder.
 constexpr size_t kPlaceholderAvatarIndex = 26;
-#else
-constexpr size_t kPlaceholderAvatarIndex = 0;
-#endif
 
 ui::ImageModel GetGuestAvatar(int size) {
   // Guest profiles generally use the default theme, no need to go through the
@@ -634,7 +569,6 @@ ui::ImageModel GetSizedAvatarImageModel(const ui::ImageModel& image, int size) {
                                         size);
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 gfx::ImageSkia GetAvatarWithDottedRing(
     const ui::ImageModel& image,
     int size,
@@ -673,7 +607,6 @@ gfx::ImageSkia GetAvatarWithDottedRing(
           color_provider.GetColor(ui::kColorSysStateInactiveRing)),
       gfx::Size(size, size));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 gfx::Image GetAvatarIconForWebUI(const gfx::Image& image) {
   return GetSizedAvatarIcon(image, kAvatarIconSize, kAvatarIconSize);
@@ -717,8 +650,7 @@ gfx::Image GetAvatarIconForNSMenu(const base::FilePath& profile_path) {
   PlaceholderAvatarIconParams icon_params =
       GetPlaceholderAvatarIconParamsVisibleAgainstColor(bg_color);
   // Get a higher res than 16px so it looks good after cropping to a circle.
-  gfx::Image icon = entry->GetAvatarIcon(
-      kAvatarIconSize, /*download_high_res=*/false, icon_params);
+  gfx::Image icon = entry->GetAvatarIcon(kAvatarIconSize, icon_params);
   constexpr int kMenuAvatarIconSizeForNSMenu = 20;
   return profiles::GetSizedAvatarIcon(icon, kMenuAvatarIconSizeForNSMenu,
                                       kMenuAvatarIconSizeForNSMenu,
@@ -736,15 +668,7 @@ size_t GetPlaceholderAvatarIndex() {
 }
 
 size_t GetModernAvatarIconStartIndex() {
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
   return GetPlaceholderAvatarIndex() + 1;
-#else
-  // Only use the placeholder avatar on ChromeOS and Android.
-  // TODO(crbug.com/41444689): Clean up code and remove code dependencies from
-  // Android and ChromeOS. Avatar icons from this file are not used on these
-  // platforms.
-  return GetPlaceholderAvatarIndex();
-#endif
 }
 
 bool IsModernAvatarIconIndex(size_t icon_index) {
@@ -772,125 +696,66 @@ const IconResourceInfo* GetDefaultAvatarIconResourceInfo(size_t index) {
   CHECK_LT(index, kDefaultAvatarIconsCount);
   static const std::array<IconResourceInfo, kDefaultAvatarIconsCount>
       resource_info = {{
-  // Old avatar icons:
-#if !BUILDFLAG(IS_ANDROID)
-          {IDR_PROFILE_AVATAR_0, "avatar_generic.png",
-           IDS_DEFAULT_AVATAR_LABEL_0},
-          {IDR_PROFILE_AVATAR_1, "avatar_generic_aqua.png",
-           IDS_DEFAULT_AVATAR_LABEL_1},
-          {IDR_PROFILE_AVATAR_2, "avatar_generic_blue.png",
-           IDS_DEFAULT_AVATAR_LABEL_2},
-          {IDR_PROFILE_AVATAR_3, "avatar_generic_green.png",
-           IDS_DEFAULT_AVATAR_LABEL_3},
-          {IDR_PROFILE_AVATAR_4, "avatar_generic_orange.png",
-           IDS_DEFAULT_AVATAR_LABEL_4},
-          {IDR_PROFILE_AVATAR_5, "avatar_generic_purple.png",
-           IDS_DEFAULT_AVATAR_LABEL_5},
-          {IDR_PROFILE_AVATAR_6, "avatar_generic_red.png",
-           IDS_DEFAULT_AVATAR_LABEL_6},
-          {IDR_PROFILE_AVATAR_7, "avatar_generic_yellow.png",
-           IDS_DEFAULT_AVATAR_LABEL_7},
-          {IDR_PROFILE_AVATAR_8, "avatar_secret_agent.png",
-           IDS_DEFAULT_AVATAR_LABEL_8},
-          {IDR_PROFILE_AVATAR_9, "avatar_superhero.png",
-           IDS_DEFAULT_AVATAR_LABEL_9},
-          {IDR_PROFILE_AVATAR_10, "avatar_volley_ball.png",
-           IDS_DEFAULT_AVATAR_LABEL_10},
-          {IDR_PROFILE_AVATAR_11, "avatar_businessman.png",
-           IDS_DEFAULT_AVATAR_LABEL_11},
-          {IDR_PROFILE_AVATAR_12, "avatar_ninja.png",
-           IDS_DEFAULT_AVATAR_LABEL_12},
-          {IDR_PROFILE_AVATAR_13, "avatar_alien.png",
-           IDS_DEFAULT_AVATAR_LABEL_13},
-          {IDR_PROFILE_AVATAR_14, "avatar_awesome.png",
-           IDS_DEFAULT_AVATAR_LABEL_14},
-          {IDR_PROFILE_AVATAR_15, "avatar_flower.png",
-           IDS_DEFAULT_AVATAR_LABEL_15},
-          {IDR_PROFILE_AVATAR_16, "avatar_pizza.png",
-           IDS_DEFAULT_AVATAR_LABEL_16},
-          {IDR_PROFILE_AVATAR_17, "avatar_soccer.png",
-           IDS_DEFAULT_AVATAR_LABEL_17},
-          {IDR_PROFILE_AVATAR_18, "avatar_burger.png",
-           IDS_DEFAULT_AVATAR_LABEL_18},
-          {IDR_PROFILE_AVATAR_19, "avatar_cat.png",
-           IDS_DEFAULT_AVATAR_LABEL_19},
-          {IDR_PROFILE_AVATAR_20, "avatar_cupcake.png",
-           IDS_DEFAULT_AVATAR_LABEL_20},
-          {IDR_PROFILE_AVATAR_21, "avatar_dog.png",
-           IDS_DEFAULT_AVATAR_LABEL_21},
-          {IDR_PROFILE_AVATAR_22, "avatar_horse.png",
-           IDS_DEFAULT_AVATAR_LABEL_22},
-          {IDR_PROFILE_AVATAR_23, "avatar_margarita.png",
-           IDS_DEFAULT_AVATAR_LABEL_23},
-          {IDR_PROFILE_AVATAR_24, "avatar_note.png",
-           IDS_DEFAULT_AVATAR_LABEL_24},
-          {IDR_PROFILE_AVATAR_25, "avatar_sun_cloud.png",
-           IDS_DEFAULT_AVATAR_LABEL_25},
-#endif
+          // Old avatar icons:
+          {IDR_PROFILE_AVATAR_0, IDS_DEFAULT_AVATAR_LABEL_0},
+          {IDR_PROFILE_AVATAR_1, IDS_DEFAULT_AVATAR_LABEL_1},
+          {IDR_PROFILE_AVATAR_2, IDS_DEFAULT_AVATAR_LABEL_2},
+          {IDR_PROFILE_AVATAR_3, IDS_DEFAULT_AVATAR_LABEL_3},
+          {IDR_PROFILE_AVATAR_4, IDS_DEFAULT_AVATAR_LABEL_4},
+          {IDR_PROFILE_AVATAR_5, IDS_DEFAULT_AVATAR_LABEL_5},
+          {IDR_PROFILE_AVATAR_6, IDS_DEFAULT_AVATAR_LABEL_6},
+          {IDR_PROFILE_AVATAR_7, IDS_DEFAULT_AVATAR_LABEL_7},
+          {IDR_PROFILE_AVATAR_8, IDS_DEFAULT_AVATAR_LABEL_8},
+          {IDR_PROFILE_AVATAR_9, IDS_DEFAULT_AVATAR_LABEL_9},
+          {IDR_PROFILE_AVATAR_10, IDS_DEFAULT_AVATAR_LABEL_10},
+          {IDR_PROFILE_AVATAR_11, IDS_DEFAULT_AVATAR_LABEL_11},
+          {IDR_PROFILE_AVATAR_12, IDS_DEFAULT_AVATAR_LABEL_12},
+          {IDR_PROFILE_AVATAR_13, IDS_DEFAULT_AVATAR_LABEL_13},
+          {IDR_PROFILE_AVATAR_14, IDS_DEFAULT_AVATAR_LABEL_14},
+          {IDR_PROFILE_AVATAR_15, IDS_DEFAULT_AVATAR_LABEL_15},
+          {IDR_PROFILE_AVATAR_16, IDS_DEFAULT_AVATAR_LABEL_16},
+          {IDR_PROFILE_AVATAR_17, IDS_DEFAULT_AVATAR_LABEL_17},
+          {IDR_PROFILE_AVATAR_18, IDS_DEFAULT_AVATAR_LABEL_18},
+          {IDR_PROFILE_AVATAR_19, IDS_DEFAULT_AVATAR_LABEL_19},
+          {IDR_PROFILE_AVATAR_20, IDS_DEFAULT_AVATAR_LABEL_20},
+          {IDR_PROFILE_AVATAR_21, IDS_DEFAULT_AVATAR_LABEL_21},
+          {IDR_PROFILE_AVATAR_22, IDS_DEFAULT_AVATAR_LABEL_22},
+          {IDR_PROFILE_AVATAR_23, IDS_DEFAULT_AVATAR_LABEL_23},
+          {IDR_PROFILE_AVATAR_24, IDS_DEFAULT_AVATAR_LABEL_24},
+          {IDR_PROFILE_AVATAR_25, IDS_DEFAULT_AVATAR_LABEL_25},
           // Placeholder avatar icon:
-          {IDR_PROFILE_AVATAR_26, nullptr, IDS_DEFAULT_AVATAR_LABEL_26},
+          {IDR_PROFILE_AVATAR_26, IDS_DEFAULT_AVATAR_LABEL_26},
 
-#if !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
           // Modern avatar icons:
-          {IDR_PROFILE_AVATAR_27, "avatar_origami_cat.png",
-           IDS_DEFAULT_AVATAR_LABEL_27},
-          {IDR_PROFILE_AVATAR_28, "avatar_origami_corgi.png",
-           IDS_DEFAULT_AVATAR_LABEL_28},
-          {IDR_PROFILE_AVATAR_29, "avatar_origami_dragon.png",
-           IDS_DEFAULT_AVATAR_LABEL_29},
-          {IDR_PROFILE_AVATAR_30, "avatar_origami_elephant.png",
-           IDS_DEFAULT_AVATAR_LABEL_30},
-          {IDR_PROFILE_AVATAR_31, "avatar_origami_fox.png",
-           IDS_DEFAULT_AVATAR_LABEL_31},
-          {IDR_PROFILE_AVATAR_32, "avatar_origami_monkey.png",
-           IDS_DEFAULT_AVATAR_LABEL_32},
-          {IDR_PROFILE_AVATAR_33, "avatar_origami_panda.png",
-           IDS_DEFAULT_AVATAR_LABEL_33},
-          {IDR_PROFILE_AVATAR_34, "avatar_origami_penguin.png",
-           IDS_DEFAULT_AVATAR_LABEL_34},
-          {IDR_PROFILE_AVATAR_35, "avatar_origami_pinkbutterfly.png",
-           IDS_DEFAULT_AVATAR_LABEL_35},
-          {IDR_PROFILE_AVATAR_36, "avatar_origami_rabbit.png",
-           IDS_DEFAULT_AVATAR_LABEL_36},
-          {IDR_PROFILE_AVATAR_37, "avatar_origami_unicorn.png",
-           IDS_DEFAULT_AVATAR_LABEL_37},
-          {IDR_PROFILE_AVATAR_38, "avatar_illustration_basketball.png",
-           IDS_DEFAULT_AVATAR_LABEL_38},
-          {IDR_PROFILE_AVATAR_39, "avatar_illustration_bike.png",
-           IDS_DEFAULT_AVATAR_LABEL_39},
-          {IDR_PROFILE_AVATAR_40, "avatar_illustration_bird.png",
-           IDS_DEFAULT_AVATAR_LABEL_40},
-          {IDR_PROFILE_AVATAR_41, "avatar_illustration_cheese.png",
-           IDS_DEFAULT_AVATAR_LABEL_41},
-          {IDR_PROFILE_AVATAR_42, "avatar_illustration_football.png",
-           IDS_DEFAULT_AVATAR_LABEL_42},
-          {IDR_PROFILE_AVATAR_43, "avatar_illustration_ramen.png",
-           IDS_DEFAULT_AVATAR_LABEL_43},
-          {IDR_PROFILE_AVATAR_44, "avatar_illustration_sunglasses.png",
-           IDS_DEFAULT_AVATAR_LABEL_44},
-          {IDR_PROFILE_AVATAR_45, "avatar_illustration_sushi.png",
-           IDS_DEFAULT_AVATAR_LABEL_45},
-          {IDR_PROFILE_AVATAR_46, "avatar_illustration_tamagotchi.png",
-           IDS_DEFAULT_AVATAR_LABEL_46},
-          {IDR_PROFILE_AVATAR_47, "avatar_illustration_vinyl.png",
-           IDS_DEFAULT_AVATAR_LABEL_47},
-          {IDR_PROFILE_AVATAR_48, "avatar_abstract_avocado.png",
-           IDS_DEFAULT_AVATAR_LABEL_48},
-          {IDR_PROFILE_AVATAR_49, "avatar_abstract_cappuccino.png",
-           IDS_DEFAULT_AVATAR_LABEL_49},
-          {IDR_PROFILE_AVATAR_50, "avatar_abstract_icecream.png",
-           IDS_DEFAULT_AVATAR_LABEL_50},
-          {IDR_PROFILE_AVATAR_51, "avatar_abstract_icewater.png",
-           IDS_DEFAULT_AVATAR_LABEL_51},
-          {IDR_PROFILE_AVATAR_52, "avatar_abstract_melon.png",
-           IDS_DEFAULT_AVATAR_LABEL_52},
-          {IDR_PROFILE_AVATAR_53, "avatar_abstract_onigiri.png",
-           IDS_DEFAULT_AVATAR_LABEL_53},
-          {IDR_PROFILE_AVATAR_54, "avatar_abstract_pizza.png",
-           IDS_DEFAULT_AVATAR_LABEL_54},
-          {IDR_PROFILE_AVATAR_55, "avatar_abstract_sandwich.png",
-           IDS_DEFAULT_AVATAR_LABEL_55},
-#endif
+          {IDR_PROFILE_AVATAR_27, IDS_DEFAULT_AVATAR_LABEL_27},
+          {IDR_PROFILE_AVATAR_28, IDS_DEFAULT_AVATAR_LABEL_28},
+          {IDR_PROFILE_AVATAR_29, IDS_DEFAULT_AVATAR_LABEL_29},
+          {IDR_PROFILE_AVATAR_30, IDS_DEFAULT_AVATAR_LABEL_30},
+          {IDR_PROFILE_AVATAR_31, IDS_DEFAULT_AVATAR_LABEL_31},
+          {IDR_PROFILE_AVATAR_32, IDS_DEFAULT_AVATAR_LABEL_32},
+          {IDR_PROFILE_AVATAR_33, IDS_DEFAULT_AVATAR_LABEL_33},
+          {IDR_PROFILE_AVATAR_34, IDS_DEFAULT_AVATAR_LABEL_34},
+          {IDR_PROFILE_AVATAR_35, IDS_DEFAULT_AVATAR_LABEL_35},
+          {IDR_PROFILE_AVATAR_36, IDS_DEFAULT_AVATAR_LABEL_36},
+          {IDR_PROFILE_AVATAR_37, IDS_DEFAULT_AVATAR_LABEL_37},
+          {IDR_PROFILE_AVATAR_38, IDS_DEFAULT_AVATAR_LABEL_38},
+          {IDR_PROFILE_AVATAR_39, IDS_DEFAULT_AVATAR_LABEL_39},
+          {IDR_PROFILE_AVATAR_40, IDS_DEFAULT_AVATAR_LABEL_40},
+          {IDR_PROFILE_AVATAR_41, IDS_DEFAULT_AVATAR_LABEL_41},
+          {IDR_PROFILE_AVATAR_42, IDS_DEFAULT_AVATAR_LABEL_42},
+          {IDR_PROFILE_AVATAR_43, IDS_DEFAULT_AVATAR_LABEL_43},
+          {IDR_PROFILE_AVATAR_44, IDS_DEFAULT_AVATAR_LABEL_44},
+          {IDR_PROFILE_AVATAR_45, IDS_DEFAULT_AVATAR_LABEL_45},
+          {IDR_PROFILE_AVATAR_46, IDS_DEFAULT_AVATAR_LABEL_46},
+          {IDR_PROFILE_AVATAR_47, IDS_DEFAULT_AVATAR_LABEL_47},
+          {IDR_PROFILE_AVATAR_48, IDS_DEFAULT_AVATAR_LABEL_48},
+          {IDR_PROFILE_AVATAR_49, IDS_DEFAULT_AVATAR_LABEL_49},
+          {IDR_PROFILE_AVATAR_50, IDS_DEFAULT_AVATAR_LABEL_50},
+          {IDR_PROFILE_AVATAR_51, IDS_DEFAULT_AVATAR_LABEL_51},
+          {IDR_PROFILE_AVATAR_52, IDS_DEFAULT_AVATAR_LABEL_52},
+          {IDR_PROFILE_AVATAR_53, IDS_DEFAULT_AVATAR_LABEL_53},
+          {IDR_PROFILE_AVATAR_54, IDS_DEFAULT_AVATAR_LABEL_54},
+          {IDR_PROFILE_AVATAR_55, IDS_DEFAULT_AVATAR_LABEL_55},
       }};
   return &resource_info[index];
 }
@@ -952,28 +817,8 @@ int GetDefaultAvatarIconResourceIDAtIndex(size_t index) {
   return GetDefaultAvatarIconResourceInfo(index)->resource_id;
 }
 
-#if BUILDFLAG(IS_WIN)
-int GetOldDefaultAvatar2xIconResourceIDAtIndex(size_t index) {
-  return kProfileAvatarIconResources2x[index];
-}
-#endif  // BUILDFLAG(IS_WIN)
-
-const char* GetDefaultAvatarIconFileNameAtIndex(size_t index) {
-  CHECK_NE(index, kPlaceholderAvatarIndex);
-  return GetDefaultAvatarIconResourceInfo(index)->filename;
-}
-
-base::FilePath GetPathOfHighResAvatarAtIndex(size_t index) {
-  const char* file_name = GetDefaultAvatarIconFileNameAtIndex(index);
-  base::FilePath user_data_dir;
-  CHECK(base::PathService::Get(chrome::DIR_USER_DATA, &user_data_dir));
-  return user_data_dir.Append(kHighResAvatarFolderName).AppendASCII(file_name);
-}
-
 std::string GetDefaultAvatarIconUrl(size_t index) {
-#if !BUILDFLAG(IS_ANDROID)
   CHECK(IsDefaultAvatarIconIndex(index));
-#endif
   return base::StringPrintf("%s%" PRIuS, kDefaultUrlPrefix, index);
 }
 
@@ -1070,7 +915,6 @@ size_t GetRandomAvatarIconIndex(
   return interval_begin + random_offset;
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 base::ListValue GetIconsAndLabelsForProfileAvatarSelector(
     const base::FilePath& profile_path) {
   ProfileAttributesEntry* entry =
@@ -1111,7 +955,6 @@ base::ListValue GetIconsAndLabelsForProfileAvatarSelector(
 
   return avatars;
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 void SetDefaultProfileAvatarIndex(Profile* profile, size_t avatar_icon_index) {
   CHECK(IsDefaultAvatarIconIndex(avatar_icon_index));
@@ -1124,90 +967,6 @@ void SetDefaultProfileAvatarIndex(Profile* profile, size_t avatar_icon_index) {
 
   ProfileMetrics::LogProfileAvatarSelection(avatar_icon_index);
 }
-
-#if BUILDFLAG(IS_WIN)
-SkBitmap GetWin2xAvatarImage(ProfileAttributesEntry* entry) {
-  // Request just one size large enough for all uses.
-  return GetSkBitmapCopy(
-      entry->GetAvatarIcon(IconUtil::kLargeIconSize, /*use_high_res_file=*/true,
-                           /*icon_params=*/{.has_padding = false}));
-}
-
-SkBitmap GetWin2xAvatarIconAsSquare(const SkBitmap& source_bitmap) {
-  constexpr int kIconScaleFactor = 2;
-  if ((source_bitmap.width() != kIconScaleFactor * kOldAvatarIconWidth) ||
-      (source_bitmap.height() != kIconScaleFactor * kOldAvatarIconHeight)) {
-    // It's not an old avatar icon, the image should be square.
-    DCHECK_EQ(source_bitmap.width(), source_bitmap.height());
-    return source_bitmap;
-  }
-
-  // If |source_bitmap| matches the old avatar icon dimensions, i.e. it's an
-  // old avatar icon, shave a couple of columns so the |source_bitmap| is more
-  // square. So when resized to a square aspect ratio it looks pretty.
-  gfx::Rect frame(gfx::SkIRectToRect(source_bitmap.bounds()));
-  frame.Inset(
-      gfx::Insets::VH(/*vertical=*/0, /*horizontal=*/kIconScaleFactor * 2));
-  SkBitmap cropped_bitmap;
-  source_bitmap.extractSubset(&cropped_bitmap, gfx::RectToSkIRect(frame));
-  return cropped_bitmap;
-}
-
-SkBitmap GetBadgedWinIconBitmapForAvatar(const SkBitmap& app_icon_bitmap,
-                                         const SkBitmap& avatar_bitmap) {
-  // TODO(dfried): This function often doesn't actually do the thing it claims
-  // to. We should probably fix it.
-  SkBitmap source_bitmap = profiles::GetWin2xAvatarIconAsSquare(avatar_bitmap);
-
-  int avatar_badge_width = kProfileAvatarBadgeSizeWin;
-  if (app_icon_bitmap.width() != kShortcutIconSizeWin) {
-    avatar_badge_width = std::ceilf(
-        app_icon_bitmap.width() *
-        (float{kProfileAvatarBadgeSizeWin} / float{kShortcutIconSizeWin}));
-  }
-
-  // Resize the avatar image down to the desired badge size, maintaining aspect
-  // ratio (but prefer more square than rectangular when rounding).
-  const int avatar_badge_height = base::ClampCeil(
-      avatar_badge_width *
-      (static_cast<float>(source_bitmap.height()) / source_bitmap.width()));
-  SkBitmap sk_icon = skia::ImageOperations::Resize(
-      source_bitmap, skia::ImageOperations::RESIZE_LANCZOS3,
-      avatar_badge_width, avatar_badge_height);
-
-  // Sanity check - avatars shouldn't be taller than they are wide.
-  DCHECK_GE(sk_icon.width(), sk_icon.height());
-
-  // Overlay the avatar on the icon, anchoring it to the bottom-right of the
-  // icon on Win 10 and earlier, and the top right on Win 11. Win 11 moved the
-  // taskbar icon badge to the top right from the bottom right, so profile
-  // badging needs to move as well, to avoid double badging.
-  SkBitmap badged_bitmap;
-  badged_bitmap.allocN32Pixels(app_icon_bitmap.width(),
-                               app_icon_bitmap.height());
-  SkCanvas offscreen_canvas(badged_bitmap, SkSurfaceProps{});
-  offscreen_canvas.clear(SK_ColorTRANSPARENT);
-  offscreen_canvas.drawImage(app_icon_bitmap.asImage(), 0, 0);
-
-  // Render the avatar in a cutout circle. If the avatar is not square, center
-  // it in the circle but favor pushing it further down.
-  const int cutout_size = avatar_badge_width;
-  const int cutout_left = app_icon_bitmap.width() - cutout_size;
-  const int cutout_top = base::win::GetVersion() >= base::win::Version::WIN11
-                             ? 0
-                             : app_icon_bitmap.height() - cutout_size;
-  const int icon_left = cutout_left;
-
-  const int icon_top =
-      cutout_top + base::ClampCeil((cutout_size - avatar_badge_height) / 2.0f);
-  const SkRRect clip_circle = SkRRect::MakeOval(
-      SkRect::MakeXYWH(cutout_left, cutout_top, cutout_size, cutout_size));
-
-  offscreen_canvas.clipRRect(clip_circle, true);
-  offscreen_canvas.drawImage(sk_icon.asImage(), icon_left, icon_top);
-  return badged_bitmap;
-}
-#endif  // BUILDFLAG(IS_WIN)
 
 gfx::ImageSkia AddBackgroundToImage(const gfx::ImageSkia& image,
                                     SkColor background_color) {
@@ -1226,7 +985,6 @@ ui::ImageModel EmbedAvatarOntoImage(int resource_id,
           avatar, avatar_position, avatar_size));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
 gfx::ImageSkia AddLinearGradientRingToAvatar(
     const ui::ImageModel& avatar_image,
     const ui::ColorProvider& color_provider,
@@ -1255,6 +1013,5 @@ gfx::ImageSkia AddLinearGradientRingToAvatar(
                             sized_avatar_image, geom, std::move(shader)),
                         gfx::Size(geom.total_size, geom.total_size));
 }
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace profiles

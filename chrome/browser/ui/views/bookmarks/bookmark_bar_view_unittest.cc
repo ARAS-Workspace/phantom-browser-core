@@ -9,7 +9,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
@@ -19,7 +18,6 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_test_util.h"
-#include "chrome/browser/ui/bookmarks/bookmark_utils.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/views/bookmarks/bookmark_bar_view_test_helper.h"
 #include "chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_bar.h"
@@ -35,7 +33,6 @@
 #include "components/search_engines/template_url_service.h"
 #include "components/search_engines/template_url_service_client.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/page_navigator.h"
 #include "ui/base/clipboard/clipboard_format_type.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
@@ -261,29 +258,6 @@ class BookmarkBarViewInWidgetTest : public BookmarkBarViewBaseTest {
   raw_ptr<BookmarkBarView> bookmark_bar_view_ = nullptr;
 };
 
-// Verify that in instant extended mode the visibility of the apps shortcut
-// button properly follows the pref value.
-TEST_F(BookmarkBarViewTest, AppsShortcutVisibility) {
-  profile()->GetPrefs()->SetBoolean(
-      bookmarks::prefs::kShowAppsShortcutInBookmarkBar, false);
-  EXPECT_FALSE(test_helper_->apps_page_shortcut()->GetVisible());
-
-  // Try to make the Apps shortcut visible. Its visibility depends on whether
-  // the Apps shortcut is enabled.
-  profile()->GetPrefs()->SetBoolean(
-      bookmarks::prefs::kShowAppsShortcutInBookmarkBar, true);
-  if (chrome::IsAppsShortcutEnabled(profile())) {
-    EXPECT_TRUE(test_helper_->apps_page_shortcut()->GetVisible());
-  } else {
-    EXPECT_FALSE(test_helper_->apps_page_shortcut()->GetVisible());
-  }
-
-  // Make sure we can also properly transition from true to false.
-  profile()->GetPrefs()->SetBoolean(
-      bookmarks::prefs::kShowAppsShortcutInBookmarkBar, false);
-  EXPECT_FALSE(test_helper_->apps_page_shortcut()->GetVisible());
-}
-
 TEST_F(BookmarkBarViewTest, TabGroupsBarVisibility) {
   // Pref to show by default. Tab group bar is visible by default.
   EXPECT_TRUE(test_helper_->saved_tab_group_bar()->GetVisible());
@@ -326,14 +300,8 @@ TEST_F(BookmarkBarViewTest, OverflowVisibility) {
 
 // Verifies buttons get added correctly when BookmarkBarView is created after
 // the model and the model has nodes.
-// TODO(crbug.com/375364962): Flaky on Windows.
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ButtonsDynamicallyAddedAfterModelHasNodes \
-  DISABLED_ButtonsDynamicallyAddedAfterModelHasNodes
-#else
 #define MAYBE_ButtonsDynamicallyAddedAfterModelHasNodes \
   ButtonsDynamicallyAddedAfterModelHasNodes
-#endif
 TEST_F(BookmarkBarViewTest, MAYBE_ButtonsDynamicallyAddedAfterModelHasNodes) {
   AddNodesToBookmarkBarFromModelString("a b c d e f ");
   EXPECT_EQ(0u, test_helper_->GetBookmarkButtonCount());
@@ -656,33 +624,10 @@ TEST_F(BookmarkBarViewTest, DropCallback_InvalidatePtrTest) {
   EXPECT_EQ(output_drag_op, ui::mojom::DragOperation::kNone);
 }
 
-#if !BUILDFLAG(IS_CHROMEOS)
-// Verifies that the apps shortcut is shown or hidden following the policy
-// value. This policy (and the apps shortcut) isn't present on ChromeOS.
-TEST_F(BookmarkBarViewTest, ManagedShowAppsShortcutInBookmarksBar) {
-  // By default, the pref is not managed and the apps shortcut is not shown.
-  sync_preferences::TestingPrefServiceSyncable* prefs =
-      profile()->GetTestingPrefService();
-  EXPECT_FALSE(prefs->IsManagedPreference(
-      bookmarks::prefs::kShowAppsShortcutInBookmarkBar));
-  EXPECT_FALSE(test_helper_->apps_page_shortcut()->GetVisible());
-
-  // Shows the apps shortcut by policy, via the managed pref.
-  prefs->SetManagedPref(bookmarks::prefs::kShowAppsShortcutInBookmarkBar,
-                        std::make_unique<base::Value>(true));
-  EXPECT_TRUE(test_helper_->apps_page_shortcut()->GetVisible());
-
-  // And try hiding it via policy too.
-  prefs->SetManagedPref(bookmarks::prefs::kShowAppsShortcutInBookmarkBar,
-                        std::make_unique<base::Value>(false));
-  EXPECT_FALSE(test_helper_->apps_page_shortcut()->GetVisible());
-}
-#endif
-
 // Verifies the SavedTabGroupBar's page navigator is set when the
 // bookmarkbarview's page navigator is set.
-// TODO(crbug.com/375364962): Flaky on Windows & Linux.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+// TODO(crbug.com/375364962): Flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_PageNavigatorSet DISABLED_PageNavigatorSet
 #else
 #define MAYBE_PageNavigatorSet PageNavigatorSet
@@ -843,8 +788,8 @@ TEST_F(BookmarkBarViewInWidgetTest,
   }
 }
 
-// TODO(crbug.com/375364962): Flaky on Windows & Linux.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX)
+// TODO(crbug.com/375364962): Flaky on Linux.
+#if BUILDFLAG(IS_LINUX)
 #define MAYBE_AccessibleRoleDescription DISABLED_AccessibleRoleDescription
 #else
 #define MAYBE_AccessibleRoleDescription AccessibleRoleDescription

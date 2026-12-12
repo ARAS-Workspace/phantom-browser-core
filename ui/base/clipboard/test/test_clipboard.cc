@@ -22,7 +22,6 @@
 #include "base/types/optional_util.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
-#include "build/chromecast_buildflags.h"
 #include "skia/ext/skia_utils_base.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/clipboard_constants.h"
@@ -100,13 +99,13 @@ void TestClipboard::GetAllAvailableFormats(
     formats.insert(ClipboardFormatType::BitmapType());
   }
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX)
   // The linux clipboard treats the presence of text on the clipboard
   // as the url format being available.
   if (formats.contains(ClipboardFormatType::PlainTextType())) {
     formats.insert(ClipboardFormatType::UrlType());
   }
-#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#endif  // BUILDFLAG(IS_LINUX)
 
   std::move(callback).Run(std::move(formats));
 }
@@ -374,10 +373,6 @@ void TestClipboard::WritePortableAndPlatformRepresentations(
 
 void TestClipboard::WriteText(std::string_view text) {
   GetDefaultStore().data[ClipboardFormatType::PlainTextType()] = text;
-#if BUILDFLAG(IS_WIN)
-  // Create a dummy entry.
-  GetDefaultStore().data[ClipboardFormatType::PlainTextAType()];
-#endif
   if (IsSupportedClipboardBuffer(ClipboardBuffer::kSelection))
     GetStore(ClipboardBuffer::kSelection)
         .data[ClipboardFormatType::PlainTextType()] = text;
@@ -406,9 +401,7 @@ void TestClipboard::WriteFilenames(std::vector<ui::FileInfo> filenames) {
 
 void TestClipboard::WriteURL(const ClipboardUrlInfo& url_info) {
   GetDefaultStore().data[ClipboardFormatType::UrlType()] = url_info.url.spec();
-#if !BUILDFLAG(IS_WIN)
   GetDefaultStore().url_title = base::UTF16ToUTF8(url_info.title);
-#endif
 }
 
 void TestClipboard::WriteWebSmartPaste() {

@@ -66,11 +66,6 @@
 #include "components/permissions/permission_util.h"
 #include "components/permissions/permissions_client.h"
 #include "components/strings/grit/components_strings.h"
-#include "components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.h"
-#include "components/subresource_filter/content/browser/content_subresource_filter_web_contents_helper.h"
-#include "components/subresource_filter/content/browser/subresource_filter_content_settings_manager.h"
-#include "components/subresource_filter/core/browser/subresource_filter_constants.h"
-#include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/url_formatter/url_formatter.h"
 #include "components/vector_icons/vector_icons.h"
@@ -334,10 +329,6 @@ void ContentSettingSimpleBubbleModel::SetTitle() {
       {ContentSettingsType::GEOLOCATION, IDS_BLOCKED_GEOLOCATION_TITLE},
       {ContentSettingsType::MIDI_SYSEX, IDS_BLOCKED_MIDI_SYSEX_TITLE},
       {ContentSettingsType::SENSORS, IDS_BLOCKED_SENSORS_TITLE},
-#if BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_BLOCKED_PROTECTED_CONTENT_IDENTIFIERS_TITLE},
-#endif
   };
   // Fields as for kBlockedTitleIDs, above.
   static const ContentSettingsTypeIdEntry kAccessedTitleIDs[] = {
@@ -346,18 +337,9 @@ void ContentSettingSimpleBubbleModel::SetTitle() {
       {ContentSettingsType::GEOLOCATION, IDS_ALLOWED_GEOLOCATION_TITLE},
       {ContentSettingsType::MIDI_SYSEX, IDS_ALLOWED_MIDI_SYSEX_TITLE},
       {ContentSettingsType::SENSORS, IDS_ALLOWED_SENSORS_TITLE},
-#if BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_TITLE},
-#endif
   };
 
   int title_id = [&]() {
-#if BUILDFLAG(IS_CHROMEOS)
-    if (content_type() == ContentSettingsType::SMART_CARD_GUARD) {
-      return IDS_ACCESSED_SMART_CARD_READER_TITLE;
-    }
-#endif
     if (IsContentAllowed()) {
       return GetIdForContentType(kAccessedTitleIDs, content_type());
     }
@@ -386,10 +368,6 @@ void ContentSettingSimpleBubbleModel::SetMessage() {
        base::FeatureList::IsEnabled(features::kGenericSensorExtraClasses)
            ? IDS_BLOCKED_SENSORS_MESSAGE
            : IDS_BLOCKED_MOTION_SENSORS_MESSAGE},
-#if BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_BLOCKED_PROTECTED_CONTENT_IDENTIFIERS_MESSAGE},
-#endif
   };
   // Fields as for kBlockedMessageIDs, above.
   const ContentSettingsTypeIdEntry kAccessedMessageIDs[] = {
@@ -402,18 +380,9 @@ void ContentSettingSimpleBubbleModel::SetMessage() {
        base::FeatureList::IsEnabled(features::kGenericSensorExtraClasses)
            ? IDS_ALLOWED_SENSORS_MESSAGE
            : IDS_ALLOWED_MOTION_SENSORS_MESSAGE},
-#if BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_MESSAGE},
-#endif
   };
 
   int message_id = [&]() {
-#if BUILDFLAG(IS_CHROMEOS)
-    if (content_type() == ContentSettingsType::SMART_CARD_GUARD) {
-      return IDS_ACCESSED_SMART_CARD_READER_BODY;
-    }
-#endif
     if (IsContentAllowed()) {
       return GetIdForContentType(kAccessedMessageIDs, content_type());
     }
@@ -469,7 +438,6 @@ class ContentSettingMixedScriptBubbleModel
   void SetManageText();
 
   // ContentSettingBubbleModel:
-  void OnLearnMoreClicked() override;
   void OnCustomLinkClicked() override;
 };
 
@@ -480,14 +448,7 @@ ContentSettingMixedScriptBubbleModel::ContentSettingMixedScriptBubbleModel(
                                       page,
                                       ContentSettingsType::MIXEDSCRIPT) {
   set_custom_link_enabled(true);
-  set_show_learn_more(true);
   SetManageText();
-}
-
-void ContentSettingMixedScriptBubbleModel::OnLearnMoreClicked() {
-  if (delegate()) {
-    delegate()->ShowLearnMorePage(content_type());
-  }
 }
 
 void ContentSettingMixedScriptBubbleModel::OnCustomLinkClicked() {
@@ -710,10 +671,6 @@ void ContentSettingSingleRadioGroup::SetRadioGroup() {
       {ContentSettingsType::CLIPBOARD_READ_WRITE,
        IDS_BLOCKED_CLIPBOARD_UNBLOCK},
       {ContentSettingsType::SENSORS, IDS_BLOCKED_SENSORS_UNBLOCK},
-#if BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_BLOCKED_PROTECTED_CONTENT_IDENTIFIERS_UNBLOCK},
-#endif
   };
   // Fields as for kBlockedAllowIDs, above.
   static const ContentSettingsTypeIdEntry kAllowedAllowIDs[] = {
@@ -723,10 +680,6 @@ void ContentSettingSingleRadioGroup::SetRadioGroup() {
       {ContentSettingsType::CLIPBOARD_READ_WRITE,
        IDS_ALLOWED_CLIPBOARD_NO_ACTION},
       {ContentSettingsType::SENSORS, IDS_ALLOWED_SENSORS_NO_ACTION},
-#if BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_NO_ACTION},
-#endif
   };
 
   std::u16string radio_allow_label;
@@ -753,10 +706,6 @@ void ContentSettingSingleRadioGroup::SetRadioGroup() {
       {ContentSettingsType::CLIPBOARD_READ_WRITE,
        IDS_BLOCKED_CLIPBOARD_NO_ACTION},
       {ContentSettingsType::SENSORS, IDS_BLOCKED_SENSORS_NO_ACTION},
-#if BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_BLOCKED_PROTECTED_CONTENT_IDENTIFIERS_NO_ACTION},
-#endif
   };
   static const ContentSettingsTypeIdEntry kAllowedBlockIDs[] = {
       {ContentSettingsType::COOKIES, IDS_ALLOWED_ON_DEVICE_SITE_DATA_BLOCK},
@@ -764,10 +713,6 @@ void ContentSettingSingleRadioGroup::SetRadioGroup() {
       {ContentSettingsType::MIDI_SYSEX, IDS_ALLOWED_MIDI_SYSEX_BLOCK},
       {ContentSettingsType::CLIPBOARD_READ_WRITE, IDS_ALLOWED_CLIPBOARD_BLOCK},
       {ContentSettingsType::SENSORS, IDS_ALLOWED_SENSORS_BLOCK},
-#if BUILDFLAG(IS_WIN)
-      {ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER,
-       IDS_ALLOWED_PROTECTED_CONTENT_IDENTIFIERS_BLOCK},
-#endif
   };
 
   std::u16string radio_block_label;
@@ -1465,25 +1410,6 @@ void ContentSettingGeolocationBubbleModel::CommitChanges() {
 
 void ContentSettingGeolocationBubbleModel::
     InitializeSystemGeolocationPermissionBubble() {
-#if BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
-  set_title(l10n_util::GetStringUTF16(IDS_GEOLOCATION_TURNED_OFF_IN_OS));
-#else
-  // The system-level location permission is not supported on Linux.
-  NOTREACHED();
-#endif
-
-  clear_message();
-  AddListItem(ContentSettingBubbleModel::ListItem(
-      &(features::IsRoundedIconsEnabled() ? vector_icons::kLocationOnIcon
-                                          : vector_icons::kLocationOnOldIcon),
-      l10n_util::GetStringUTF16(IDS_GEOLOCATION),
-      l10n_util::GetStringUTF16(IDS_TURNED_OFF), false, true, 0));
-  set_manage_text_style(ContentSettingBubbleModel::ManageTextStyle::kNone);
-  set_done_button_text(l10n_util::GetStringUTF16(IDS_OPEN_SETTINGS_LINK));
-  set_radio_group(RadioGroup());
-  show_system_geolocation_bubble_ = true;
-#endif  // BUILDFLAG(OS_LEVEL_GEOLOCATION_PERMISSION_SUPPORTED)
 }
 
 void ContentSettingGeolocationBubbleModel::SetCustomLink() {
@@ -1534,70 +1460,6 @@ void ContentSettingNotificationsBubbleModel::OnDoneButtonClicked() {
       base::mac::SystemSettingsPane::kNotifications, bundle_identifier);
 }
 #endif
-
-// ContentSettingSubresourceFilterBubbleModel ----------------------------------
-
-ContentSettingSubresourceFilterBubbleModel::
-    ContentSettingSubresourceFilterBubbleModel(Delegate* delegate,
-                                               content::Page& page)
-    : ContentSettingBubbleModel(delegate, page) {
-  SetTitle();
-  SetMessage();
-  SetManageText();
-  set_done_button_text(l10n_util::GetStringUTF16(IDS_OK));
-  set_show_learn_more(true);
-  subresource_filter::ContentSubresourceFilterThrottleManager::LogAction(
-      subresource_filter::SubresourceFilterAction::kDetailsShown);
-}
-
-ContentSettingSubresourceFilterBubbleModel::
-    ~ContentSettingSubresourceFilterBubbleModel() = default;
-
-void ContentSettingSubresourceFilterBubbleModel::SetTitle() {
-  set_title(l10n_util::GetStringUTF16(IDS_BLOCKED_ADS_PROMPT_TITLE));
-}
-
-void ContentSettingSubresourceFilterBubbleModel::SetManageText() {
-  set_manage_text(l10n_util::GetStringUTF16(IDS_ALWAYS_ALLOW_ADS));
-  set_manage_text_style(ContentSettingBubbleModel::ManageTextStyle::kCheckbox);
-}
-
-void ContentSettingSubresourceFilterBubbleModel::SetMessage() {
-  set_message(l10n_util::GetStringUTF16(IDS_BLOCKED_ADS_PROMPT_EXPLANATION));
-}
-
-void ContentSettingSubresourceFilterBubbleModel::OnManageCheckboxChecked(
-    bool is_checked) {
-  set_done_button_text(
-      l10n_util::GetStringUTF16(is_checked ? IDS_APP_MENU_RELOAD : IDS_OK));
-  is_checked_ = is_checked;
-}
-
-void ContentSettingSubresourceFilterBubbleModel::OnLearnMoreClicked() {
-  DCHECK(delegate());
-  subresource_filter::ContentSubresourceFilterThrottleManager::LogAction(
-      subresource_filter::SubresourceFilterAction::kClickedLearnMore);
-  delegate()->ShowLearnMorePage(ContentSettingsType::ADS);
-}
-
-void ContentSettingSubresourceFilterBubbleModel::CommitChanges() {
-  if (is_checked_) {
-    if (GetPage().IsPrimary()) {
-      subresource_filter::ContentSubresourceFilterThrottleManager::FromPage(
-          GetPage())
-          ->OnReloadRequested();
-    } else {
-      subresource_filter::SubresourceFilterContentSettingsManager(
-          HostContentSettingsMapFactory::GetForProfile(GetProfile()))
-          .AllowlistSite(GetPage().GetMainDocument().GetLastCommittedURL());
-    }
-  }
-}
-
-ContentSettingSubresourceFilterBubbleModel*
-ContentSettingSubresourceFilterBubbleModel::AsSubresourceFilterBubbleModel() {
-  return this;
-}
 
 // ContentSettingDownloadsBubbleModel ------------------------------------------
 
@@ -1785,48 +1647,8 @@ ContentSettingQuietRequestBubbleModel::ContentSettingQuietRequestBubbleModel(
               : IDS_GEOLOCATION_QUIET_PERMISSION_BUBBLE_DESCRIPTION));
       set_done_button_text(l10n_util::GetStringUTF16(
           IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_ALLOW_BUTTON));
-      set_show_learn_more(false);
       base::RecordAction(
           base::UserMetricsAction("Notifications.Quiet.AnimatedIconClicked"));
-      break;
-    case QuietUiReason::kTriggeredByCrowdDeny:
-      DCHECK_EQ(request_type, permissions::RequestType::kNotifications);
-      set_message(l10n_util::GetStringUTF16(
-          IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_CROWD_DENY_DESCRIPTION));
-      set_done_button_text(l10n_util::GetStringUTF16(
-          IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_ALLOW_BUTTON));
-      set_show_learn_more(false);
-      base::RecordAction(
-          base::UserMetricsAction("Notifications.Quiet.StaticIconClicked"));
-      break;
-    case QuietUiReason::kTriggeredDueToAbusiveRequests:
-    case QuietUiReason::kTriggeredDueToAbusiveContent:
-      DCHECK_EQ(request_type, permissions::RequestType::kNotifications);
-      set_message(l10n_util::GetStringUTF16(
-          IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_ABUSIVE_DESCRIPTION));
-      // TODO(crbug.com/40131070): It is rather confusing to have the `Cancel`
-      // button allow the permission, but we want the primary to block.
-      set_cancel_button_text(l10n_util::GetStringUTF16(
-          IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_COMPACT_ALLOW_BUTTON));
-      set_done_button_text(l10n_util::GetStringUTF16(
-          IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_CONTINUE_BLOCKING_BUTTON));
-      set_show_learn_more(true);
-      set_manage_text_style(ManageTextStyle::kNone);
-      base::RecordAction(
-          base::UserMetricsAction("Notifications.Quiet.StaticIconClicked"));
-      break;
-    case QuietUiReason::kTriggeredDueToDisruptiveBehavior:
-      DCHECK_EQ(request_type, permissions::RequestType::kNotifications);
-      set_message(l10n_util::GetStringUTF16(
-          IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_DISRUPTIVE_DESCRIPTION));
-      set_cancel_button_text(l10n_util::GetStringUTF16(
-          IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_COMPACT_ALLOW_BUTTON));
-      set_done_button_text(l10n_util::GetStringUTF16(
-          IDS_NOTIFICATIONS_QUIET_PERMISSION_BUBBLE_CONTINUE_BLOCKING_BUTTON));
-      set_show_learn_more(true);
-      set_manage_text_style(ManageTextStyle::kNone);
-      base::RecordAction(
-          base::UserMetricsAction("Notifications.Quiet.StaticIconClicked"));
       break;
     case QuietUiReason::kServicePredictedVeryUnlikelyGrant:
     case QuietUiReason::kOnDevicePredictedVeryUnlikelyGrant:
@@ -1853,7 +1675,6 @@ ContentSettingQuietRequestBubbleModel::ContentSettingQuietRequestBubbleModel(
       set_message(l10n_util::GetStringUTF16(bubble_message_string_id));
       set_done_button_text(
           l10n_util::GetStringUTF16(bubble_done_button_string_id));
-      set_show_learn_more(false);
       base::RecordAction(
           base::UserMetricsAction("Notifications.Quiet.AnimatedIconClicked"));
       break;
@@ -1895,29 +1716,6 @@ void ContentSettingQuietRequestBubbleModel::OnManageButtonClicked() {
   }
 }
 
-void ContentSettingQuietRequestBubbleModel::OnLearnMoreClicked() {
-  permissions::PermissionRequestManager* manager =
-      permissions::PermissionRequestManager::FromWebContents(web_contents());
-  manager->set_learn_more_clicked();
-  if (is_UMA_for_test) {
-    // `delegate()->ShowLearnMorePage` opens a new tab. It is not needed for UMA
-    // tests.
-    return;
-  }
-
-  if (delegate()) {
-    // We only show learn more button for Notification quiet ui dialog when it
-    // is triggered due to abusive requests or contents. We don't have any learn
-    // more button for the geolocation quiet ui dialogs.
-    DCHECK_EQ(
-        permissions::PermissionRequestManager::FromWebContents(web_contents())
-            ->Requests()[0]
-            ->request_type(),
-        permissions::RequestType::kNotifications);
-    delegate()->ShowLearnMorePage(ContentSettingsType::NOTIFICATIONS);
-  }
-}
-
 void ContentSettingQuietRequestBubbleModel::OnDoneButtonClicked() {
   permissions::PermissionRequestManager* manager =
       permissions::PermissionRequestManager::FromWebContents(web_contents());
@@ -1939,45 +1737,9 @@ void ContentSettingQuietRequestBubbleModel::OnDoneButtonClicked() {
   switch (*quiet_ui_reason) {
     case QuietUiReason::kEnabledInPrefs:
     case QuietUiReason::kTriggeredDueToLackOfGesture:
-    case QuietUiReason::kTriggeredByCrowdDeny:
     case QuietUiReason::kServicePredictedVeryUnlikelyGrant:
     case QuietUiReason::kOnDevicePredictedVeryUnlikelyGrant:
       manager->Accept(/*prompt_options=*/std::monostate());
-      break;
-    case QuietUiReason::kTriggeredDueToAbusiveRequests:
-    case QuietUiReason::kTriggeredDueToAbusiveContent:
-    case QuietUiReason::kTriggeredDueToDisruptiveBehavior:
-      manager->Deny(/*prompt_options=*/std::monostate());
-      base::RecordAction(base::UserMetricsAction(
-          "Notifications.Quiet.ContinueBlockingClicked"));
-      break;
-  }
-}
-
-void ContentSettingQuietRequestBubbleModel::OnCancelButtonClicked() {
-  permissions::PermissionRequestManager* manager =
-      permissions::PermissionRequestManager::FromWebContents(web_contents());
-
-  auto quiet_ui_reason = manager->ReasonForUsingQuietUi();
-  if (!quiet_ui_reason) {
-    return;
-  }
-  switch (*quiet_ui_reason) {
-    case QuietUiReason::kEnabledInPrefs:
-    case QuietUiReason::kTriggeredDueToLackOfGesture:
-    case QuietUiReason::kTriggeredByCrowdDeny:
-    case QuietUiReason::kServicePredictedVeryUnlikelyGrant:
-    case QuietUiReason::kOnDevicePredictedVeryUnlikelyGrant:
-      // No-op.
-      break;
-    case QuietUiReason::kTriggeredDueToAbusiveRequests:
-    case QuietUiReason::kTriggeredDueToAbusiveContent:
-    case QuietUiReason::kTriggeredDueToDisruptiveBehavior:
-      CHECK_EQ(manager->Requests()[0]->request_type(),
-               permissions::RequestType::kNotifications);
-      manager->Accept(/*prompt_options=*/std::monostate());
-      base::RecordAction(
-          base::UserMetricsAction("Notifications.Quiet.ShowForSiteClicked"));
       break;
   }
 }
@@ -2013,28 +1775,17 @@ ContentSettingBubbleModel::CreateContentSettingBubbleModel(
     case ContentSettingsType::AUTOMATIC_DOWNLOADS:
       return std::make_unique<ContentSettingDownloadsBubbleModel>(delegate,
                                                                   page);
-    case ContentSettingsType::ADS:
-      return std::make_unique<ContentSettingSubresourceFilterBubbleModel>(
-          delegate, page);
     case ContentSettingsType::IMAGES:
     case ContentSettingsType::JAVASCRIPT:
     case ContentSettingsType::SOUND:
     case ContentSettingsType::CLIPBOARD_READ_WRITE:
     case ContentSettingsType::MIDI_SYSEX:
     case ContentSettingsType::SENSORS:
-#if BUILDFLAG(IS_WIN)
-    case ContentSettingsType::PROTECTED_MEDIA_IDENTIFIER:
-#endif
       return std::make_unique<ContentSettingSingleRadioGroup>(delegate, page,
                                                               content_type);
     case ContentSettingsType::STORAGE_ACCESS:
       return std::make_unique<ContentSettingStorageAccessBubbleModel>(delegate,
                                                                       page);
-#if BUILDFLAG(IS_CHROMEOS)
-    case ContentSettingsType::SMART_CARD_GUARD:
-      return std::make_unique<ContentSettingSimpleBubbleModel>(delegate, page,
-                                                               content_type);
-#endif
     default:
       NOTREACHED() << "No bubble for the content type "
                    << static_cast<int32_t>(content_type) << ".";
@@ -2084,11 +1835,6 @@ ContentSettingBubbleModel::AsMediaStreamBubbleModel() {
 
 ContentSettingQuietRequestBubbleModel*
 ContentSettingBubbleModel::AsQuietRequestBubbleModel() {
-  return nullptr;
-}
-
-ContentSettingSubresourceFilterBubbleModel*
-ContentSettingBubbleModel::AsSubresourceFilterBubbleModel() {
   return nullptr;
 }
 

@@ -33,22 +33,11 @@
 #include "components/ntp_tiles/section_type.h"
 #include "components/ntp_tiles/tile_source.h"
 #include "components/ntp_tiles/tile_type.h"
-#include "components/supervised_user/core/common/buildflags.h"
-#include "components/webapps/common/constants.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-#include "components/supervised_user/core/browser/supervised_user_url_filtering_service.h"
-#endif
 
 namespace signin {
 class IdentityManager;
 }
-
-namespace supervised_user {
-class SupervisedUserService;
-class SupervisedUserUrlFilteringService;
-}  // namespace supervised_user
 
 namespace user_prefs {
 class PrefRegistrySyncable;
@@ -87,11 +76,7 @@ class CustomLinksCache {
 };
 
 // Tracks the list of most visited sites.
-class MostVisitedSites :
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-    public supervised_user::SupervisedUserUrlFilteringService::Observer,
-#endif
-    public history::TopSitesObserver {
+class MostVisitedSites : public history::TopSitesObserver {
  public:
   // LINT.IfChange(kInvalidSuggestionScore)
   // Value to indicate that a site suggestion score is unavailable.
@@ -129,20 +114,16 @@ class MostVisitedSites :
   //
   // |prefs| are required and may not be null. |top_sites|,
   // |popular_sites|, |custom_links|, |enterprise_shortcuts|,
-  // |identity_manager|, |supervised_user_service| and |homepage_client| are
+  // |identity_manager| and |homepage_client| are
   //  optional and if null, the associated features will be disabled.
   MostVisitedSites(
       PrefService* prefs,
       signin::IdentityManager* identity_manager,
-      supervised_user::SupervisedUserService* supervised_user_service,
-      supervised_user::SupervisedUserUrlFilteringService*
-          supervised_user_url_filtering_service,
       scoped_refptr<history::TopSites> top_sites,
       std::unique_ptr<PopularSites> popular_sites,
       std::unique_ptr<CustomLinksManager> custom_links,
       std::unique_ptr<EnterpriseShortcutsManager> enterprise_shortcuts,
-      std::unique_ptr<IconCacher> icon_cacher,
-      bool is_default_chrome_app_migrated);
+      std::unique_ptr<IconCacher> icon_cacher);
 
   MostVisitedSites(const MostVisitedSites&) = delete;
   MostVisitedSites& operator=(const MostVisitedSites&) = delete;
@@ -330,11 +311,6 @@ class MostVisitedSites :
   void AddOrRemoveBlockedUrl(const GURL& url, bool add_url);
   void ClearBlockedUrls();
 
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-  // SupervisedUserUrlFilteringService::Observer:
-  void OnUrlFilteringServiceChanged() override;
-#endif
-
   // Returns the score of a tile in |current_tiles_| identified by |url|, or
   // |kInvalidSuggestionScore| if not found. Caveat: On startup,
   // |current_tiles_| may store cached values, so returned score will be 0.0.
@@ -349,12 +325,6 @@ class MostVisitedSites :
   // public method for ease of testing.
   static NTPTilesVector MergeTiles(NTPTilesVector personal_tiles,
                                    NTPTilesVector popular_tiles);
-
-  // Verifies if NTPTile App was migrated to a WebApp.
-  static bool WasNtpAppMigratedToWebApp(PrefService* prefs, GURL url);
-
-  // Verifies if NTPTile App comes from a PreInstalledApp.
-  static bool IsNtpTileFromPreinstalledApp(GURL url);
 
  private:
   FRIEND_TEST_ALL_PREFIXES(MostVisitedSitesTest,
@@ -441,9 +411,6 @@ class MostVisitedSites :
   void MergeMostVisitedTiles(bool is_user_triggered,
                              NTPTilesVector personal_tiles);
 
-  // Removes pre installed apps which turn invalid because of migration.
-  NTPTilesVector RemoveInvalidPreinstallApps(NTPTilesVector new_tiles);
-
   // Creates a new tiles vector consisting of |custom_links_cache_| combined
   // with |tiles|.
   NTPTilesVector ImposeCustomLinks(NTPTilesVector tiles);
@@ -491,15 +458,6 @@ class MostVisitedSites :
 
   raw_ptr<PrefService> prefs_;
   raw_ptr<signin::IdentityManager> identity_manager_;
-  raw_ptr<supervised_user::SupervisedUserService> supervised_user_service_;
-  raw_ptr<const supervised_user::SupervisedUserUrlFilteringService>
-      supervised_user_url_filtering_service_;
-#if BUILDFLAG(ENABLE_SUPERVISED_USERS)
-  base::ScopedObservation<
-      supervised_user::SupervisedUserUrlFilteringService,
-      supervised_user::SupervisedUserUrlFilteringService::Observer>
-      url_filtering_service_observation_{this};
-#endif
 
   scoped_refptr<history::TopSites> top_sites_;
   std::unique_ptr<PopularSites> const popular_sites_;
@@ -508,7 +466,6 @@ class MostVisitedSites :
       enterprise_shortcuts_manager_;
   std::unique_ptr<IconCacher> const icon_cacher_;
   std::unique_ptr<HomepageClient> homepage_client_;
-  bool is_default_chrome_app_migrated_;
 
   base::ObserverList<Observer> observers_;
 

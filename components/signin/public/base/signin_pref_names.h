@@ -11,10 +11,6 @@
 
 namespace prefs {
 
-#if BUILDFLAG(IS_CHROMEOS)
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kAccountIdMigrationState[];
-#endif
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountInfo[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
@@ -27,26 +23,14 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountPreviewNonPeriodicFetchCountPref[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAccountPreviewDataLastFetchAccounts[];
-#if BUILDFLAG(IS_ANDROID)
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kAccountPreviewExternalAppAccount[];
-#endif
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kGaiaCookieHash[];
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kGaiaCookieChangedTime[];
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kGaiaCookiePeriodicReportTime[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kGoogleServicesAccountId[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kGoogleServicesConsentedToSync[];
-#if !BUILDFLAG(IS_IOS)
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kGoogleServicesLastSyncingGaiaId[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kGoogleServicesLastSyncingUsername[];
-#endif  // !BUILDFLAG(IS_IOS)
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kGoogleServicesLastSignedInUsername[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
@@ -69,14 +53,6 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kHistoryPageHistorySyncPromoShownAfterDismissal[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kHistoryPageHistorySyncPromoShownCount[];
-#if BUILDFLAG(IS_IOS)
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kRestrictAccountsToPatterns[];
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kSigninAllowedOnDevice[];
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kBrowserSigninPolicy[];
-#endif  // BUILDFLAG(IS_IOS)
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kSignedInWithCredentialProvider[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
@@ -91,8 +67,6 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kAddressSignInPromoShownCountPerProfileForLimitsExperiment[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kBookmarkSignInPromoShownCountPerProfileForLimitsExperiment[];
-COMPONENT_EXPORT(SIGNIN_SWITCHES)
-extern const char kPasswordSignInPromoShownCountPerProfileForLimitsExperiment[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 extern const char kProfileSeparationSettings[];
 COMPONENT_EXPORT(SIGNIN_SWITCHES)

@@ -327,11 +327,6 @@ void FakeDownloadItem::Rename(const base::FilePath& name,
   NOTREACHED();
 }
 
-void FakeDownloadItem::OnAsyncScanningCompleted(
-    download::DownloadDangerType danger_type) {
-  NOTREACHED();
-}
-
 bool FakeDownloadItem::IsPaused() const {
   return false;
 }
@@ -450,16 +445,6 @@ download::DownloadItemRenameHandler* FakeDownloadItem::GetRenameHandler() {
   return nullptr;
 }
 
-#if BUILDFLAG(IS_ANDROID)
-bool FakeDownloadItem::IsFromExternalApp() {
-  return false;
-}
-
-bool FakeDownloadItem::AllowAutoOpenAfterCompletion() {
-  return true;
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-
 bool FakeDownloadItem::IsDangerous() const {
   return is_dangerous_;
 }
@@ -527,12 +512,6 @@ bool FakeDownloadItem::GetAutoOpened() {
 }
 
 bool FakeDownloadItem::GetOpened() const {
-  NOTREACHED();
-}
-
-void FakeDownloadItem::OnContentCheckCompleted(
-    download::DownloadDangerType danger_type,
-    download::DownloadInterruptReason reason) {
   NOTREACHED();
 }
 

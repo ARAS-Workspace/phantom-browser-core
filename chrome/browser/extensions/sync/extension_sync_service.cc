@@ -10,7 +10,6 @@
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
-#include "base/metrics/histogram_functions.h"
 #include "base/one_shot_event.h"
 #include "base/stl_util.h"
 #include "base/strings/utf_string_conversions.h"
@@ -45,10 +44,6 @@
 #include "extensions/common/permissions/permission_message_provider.h"
 #include "extensions/common/permissions/permission_set.h"
 #include "extensions/common/permissions/permissions_data.h"
-
-#if !BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/web_applications/preinstalled_web_apps/preinstalled_web_apps.h"
-#endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -610,35 +605,13 @@ void ExtensionSyncService::ApplySyncData(
       id, profile_, extension_sync_data.incognito_enabled());
   extension = nullptr;  // No longer safe to use.
 
-#if BUILDFLAG(IS_CHROMEOS)
-  // Set app-specific data.
-  if (extension_sync_data.is_app()) {
-    // The corresponding validation of this value during ExtensionSyncData
-    // population is in ExtensionSyncData::ToAppSpecifics.
-    if (extension_sync_data.launch_type() >= extensions::LaunchType::kFirst &&
-        extension_sync_data.launch_type() <
-            extensions::LaunchType::kNumLaunchTypes) {
-      extensions::SetLaunchType(profile_, id,
-                                extension_sync_data.launch_type());
-    }
-
-    if (extension_sync_data.app_launch_ordinal().IsValid() &&
-        extension_sync_data.page_ordinal().IsValid()) {
-      AppSorting* app_sorting = system_->app_sorting();
-      app_sorting->SetAppLaunchOrdinal(
-          id, extension_sync_data.app_launch_ordinal());
-      app_sorting->SetPageOrdinal(id, extension_sync_data.page_ordinal());
-    }
-  }
-#endif
-
   // Notify the AccountExtensionTracker of an incoming extension via sync.
   if (!extension_sync_data.is_app() && state != NOT_INSTALLED) {
     DCHECK(ShouldPromoteToAccountExtension(extension_sync_data));
     AccountExtensionTracker::Get(profile_)->OnExtensionSyncDataReceived(id);
   }
 
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   // Chrome Apps are deprecated on WML, so we do not want to sync new apps
   // installed on other devices.
   if (extension_sync_data.is_app()) {
@@ -654,15 +627,10 @@ void ExtensionSyncService::ApplySyncData(
         PendingUpdate(extension_sync_data.version(), reenable_after_update);
     check_for_updates = true;
   } else if (state == NOT_INSTALLED) {
-    if (IsMigratingPreinstalledWebApp(id)) {
-      // Don't install the item. It's no longer relevant and is a zombie sync
-      // node.
-      base::UmaHistogramBoolean(
-          "Extensions.SyncBlockedByDefaultWebAppMigration", true);
-    } else if (!extensions::PendingExtensionManager::Get(profile_)->AddFromSync(
-                   id, extension_sync_data.update_url(),
-                   extension_sync_data.version(), ShouldAllowInstall,
-                   extension_sync_data.remote_install())) {
+    if (!extensions::PendingExtensionManager::Get(profile_)->AddFromSync(
+            id, extension_sync_data.update_url(),
+            extension_sync_data.version(), ShouldAllowInstall,
+            extension_sync_data.remote_install())) {
       LOG(WARNING) << "Could not add pending extension for " << id;
       // This means that the extension is already pending installation, with a
       // non-INTERNAL location.  Add to pending_sync_data, even though it will
@@ -678,11 +646,6 @@ void ExtensionSyncService::ApplySyncData(
   if (check_for_updates) {
     system_->extension_service()->CheckForUpdatesSoon();
   }
-}
-
-void ExtensionSyncService::SetSyncStartFlareForTesting(
-    const syncer::SyncableService::StartSyncFlare& flare) {
-  flare_ = flare;
 }
 
 void ExtensionSyncService::DeleteThemeDoNotUse(const Extension& theme) {
@@ -902,27 +865,4 @@ bool ExtensionSyncService::ShouldSync(const Extension& extension) const {
   // Any otherwise syncable extension that can receive sync data can be synced
   // or uploaded.
   return ShouldReceiveSyncData(extension);
-}
-
-bool ExtensionSyncService::IsMigratingPreinstalledWebApp(
-    const extensions::ExtensionId& extension_id) {
-#if BUILDFLAG(IS_ANDROID)
-  // Android does not support Chrome Apps.
-  return false;
-#else
-  if (!migrating_default_chrome_app_ids_cache_) {
-    std::vector<web_app::PreinstalledWebAppMigration> migrations =
-        web_app::GetPreinstalledWebAppMigrations(*profile_);
-
-    std::vector<std::string> chrome_app_ids;
-    chrome_app_ids.reserve(migrations.size());
-    for (const web_app::PreinstalledWebAppMigration& migration : migrations) {
-      chrome_app_ids.push_back(migration.old_chrome_app_id);
-    }
-
-    migrating_default_chrome_app_ids_cache_.emplace(std::move(chrome_app_ids));
-  }
-
-  return migrating_default_chrome_app_ids_cache_->contains(extension_id);
-#endif  // BUILDFLAG(IS_ANDROID)
 }

@@ -14,7 +14,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/threading/thread.h"
 #include "build/build_config.h"
-#include "components/enterprise/buildflags/buildflags.h"
 #include "content/public/browser/browser_thread.h"
 #include "printing/page_number.h"
 #include "printing/printing_context.h"
@@ -70,14 +69,6 @@ class PrintJobWorker {
   // Cancels the job.
   virtual void Cancel();
 
-#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS)
-  // The job is canceled due to content analysis denying printing.  Called
-  // only from UI thread, before any platform calls are made for the job.
-  // Performs any extra cleanup for this particular case that can't be safely
-  // safely done from within Cancel().
-  virtual void CleanupAfterContentAnalysisDenial();
-#endif
-
   // Returns true if the thread has been started, and not yet stopped.
   bool IsRunning() const;
 
@@ -109,12 +100,6 @@ class PrintJobWorker {
     return document_.get();
   }
 
-#if BUILDFLAG(IS_WIN)
-  // Renders a page in the printer.  Returns false if any errors occur.
-  // This is applicable when using the Windows GDI print API.
-  virtual bool SpoolPage(PrintedPage* page);
-#endif
-
   // Renders the document to the printer.  Returns false if any errors occur.
   virtual bool SpoolDocument();
 
@@ -144,11 +129,6 @@ class PrintJobWorker {
   // Posts a task to call OnNewPage(). Used to wait for pages/document to be
   // available.
   void PostWaitForPage();
-
-#if BUILDFLAG(IS_WIN)
-  // Windows print GDI-specific handling for OnNewPage().
-  bool OnNewPageHelperGdi();
-#endif  // BUILDFLAG(IS_WIN)
 
   // Printing context delegate.
   const std::unique_ptr<PrintingContext::Delegate> printing_context_delegate_;

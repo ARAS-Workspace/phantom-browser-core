@@ -43,7 +43,6 @@
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/credit_card_network_identifiers.h"
-#include "components/facilitated_payments/core/features/features.h"
 #include "components/sync/model/entity_change.h"
 #include "components/sync/protocol/autofill_offer_specifics.pb.h"
 #include "components/sync/protocol/autofill_specifics.pb.h"
@@ -785,19 +784,11 @@ void SetAutofillOfferSpecificsFromOfferData(
       (offer_data.GetExpiry() - base::Time::UnixEpoch()).InSeconds());
   offer_specifics->mutable_display_strings()->set_value_prop_text(
       offer_data.GetDisplayStrings().value_prop_text);
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  offer_specifics->mutable_display_strings()->set_see_details_text_mobile(
-      offer_data.GetDisplayStrings().see_details_text);
-  offer_specifics->mutable_display_strings()
-      ->set_usage_instructions_text_mobile(
-          offer_data.GetDisplayStrings().usage_instructions_text);
-#else
   offer_specifics->mutable_display_strings()->set_see_details_text_desktop(
       offer_data.GetDisplayStrings().see_details_text);
   offer_specifics->mutable_display_strings()
       ->set_usage_instructions_text_desktop(
           offer_data.GetDisplayStrings().usage_instructions_text);
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
   // Because card_linked_offer_data and promo_code_offer_data are a oneof,
   // setting one will clear the other. We should figure out which one we care
@@ -840,17 +831,10 @@ AutofillOfferData AutofillOfferDataFromOfferSpecifics(
   DisplayStrings display_strings;
   display_strings.value_prop_text =
       offer_specifics.display_strings().value_prop_text();
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  display_strings.see_details_text =
-      offer_specifics.display_strings().see_details_text_mobile();
-  display_strings.usage_instructions_text =
-      offer_specifics.display_strings().usage_instructions_text_mobile();
-#else
   display_strings.see_details_text =
       offer_specifics.display_strings().see_details_text_desktop();
   display_strings.usage_instructions_text =
       offer_specifics.display_strings().usage_instructions_text_desktop();
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 
   if (offer_specifics.promo_code_offer_data().promo_code().empty()) {
     // Card-linked offer fields:
@@ -879,18 +863,7 @@ AutofillOfferData AutofillOfferDataFromOfferSpecifics(
 sync_pb::AutofillWalletCredentialSpecifics
 AutofillWalletCredentialSpecificsFromStructData(const ServerCvc& server_cvc) {
   sync_pb::AutofillWalletCredentialSpecifics wallet_credential_specifics;
-#if BUILDFLAG(IS_IOS)
-  // TODO(crbug.com/542769367): Downgraded to NotFatalUntil as a short-term
-  // fix for production crashes until root-cause investigation completes.
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillIgnoreEmptyCvcsInSyncBridge)) {
-    CHECK(!server_cvc.cvc.empty(), base::NotFatalUntil::M156);
-  } else {
-    CHECK(!server_cvc.cvc.empty());
-  }
-#else
   CHECK(!server_cvc.cvc.empty());
-#endif
   wallet_credential_specifics.set_instrument_id(
       base::NumberToString(server_cvc.instrument_id));
   wallet_credential_specifics.set_cvc(base::UTF16ToUTF8(server_cvc.cvc));
@@ -1280,30 +1253,20 @@ bool IsAutofillWalletCredentialDataSpecificsValid(
 }
 
 bool AreMaskedBankAccountSupported() {
-#if BUILDFLAG(IS_ANDROID)
-  return true;
-#else
   return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool IsBnplIssuerSupported() {
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
   return base::FeatureList::IsEnabled(
       features::kAutofillEnableBuyNowPayLaterSyncing);
 #else
   return false;
-#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
-        // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 }
 
 bool IsEwalletAccountSupported() {
-#if BUILDFLAG(IS_ANDROID)
-  return base::FeatureList::IsEnabled(features::kAutofillSyncEwalletAccounts);
-#else
   return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool IsGenericPaymentInstrumentSupported() {
@@ -1313,12 +1276,7 @@ bool IsGenericPaymentInstrumentSupported() {
 }
 
 bool IsEwalletCreationOptionSupported() {
-#if BUILDFLAG(IS_ANDROID)
-  return base::FeatureList::IsEnabled(
-      ::payments::facilitated::kEnableEwalletNewAccountLinking);
-#else
   return false;
-#endif  // BUILDFLAG(IS_ANDROID)
 }
 
 bool IsPaymentInstrumentCreationOptionSupported() {

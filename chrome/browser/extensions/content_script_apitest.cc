@@ -83,11 +83,6 @@
 #include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
-#if BUILDFLAG(ENABLE_EXTENSIONS)
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
-#include "chrome/browser/ui/search/ntp_test_utils.h"
-#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
-
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 namespace extensions {
@@ -221,13 +216,11 @@ class ContentScriptApiTestWithContextType
 INSTANTIATE_TEST_SUITE_P(PersistentBackground,
                          ContentScriptApiTestWithContextType,
                          ::testing::Values(ContextType::kPersistentBackground));
-#if !BUILDFLAG(IS_ANDROID)
 // These tests use chrome.tabs.executeScript, which is not available in MV3 and
 // above. Android only supports MV3 and above, so skip these tests on Android.
 INSTANTIATE_TEST_SUITE_P(ServiceWorker,
                          ContentScriptApiTestWithContextType,
                          ::testing::Values(ContextType::kServiceWorkerMV2));
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(ContentScriptApiTestWithContextType, AllFrames) {
   ASSERT_TRUE(StartEmbeddedTestServer());
@@ -686,8 +679,6 @@ IN_PROC_BROWSER_TEST_F(ContentScriptCssInjectionTest,
   EXPECT_EQ(kInjectedDivColor, get_element_color("#div3"));
 }
 
-#if !BUILDFLAG(IS_ANDROID)
-
 class ContentScriptCssApiTest : public ContentScriptApiTest {
  protected:
   base::test::ScopedFeatureList feature_list_{
@@ -755,8 +746,6 @@ IN_PROC_BROWSER_TEST_F(ContentScriptApiTest, LocalizedWithDynamicUrl) {
   EXPECT_EQ("rgb(255, 0, 0)", content::EvalJs(web_contents, kGetBodyColor));
 }
 
-#endif  // !BUILDFLAG(IS_ANDROID)
-
 IN_PROC_BROWSER_TEST_P(ContentScriptApiTestWithContextType,
                        ContentScriptCSSLocalization) {
   ASSERT_TRUE(StartEmbeddedTestServer());
@@ -818,13 +807,11 @@ class ContentScriptApiManagementPolicyTestWithContextType
 INSTANTIATE_TEST_SUITE_P(PersistentBackground,
                          ContentScriptApiManagementPolicyTestWithContextType,
                          ::testing::Values(ContextType::kPersistentBackground));
-#if !BUILDFLAG(IS_ANDROID)
 // These tests use chrome.tabs.executeScript, which is not available in MV3 and
 // above. Android only supports MV3 and up, so skip these tests on Android.
 INSTANTIATE_TEST_SUITE_P(ServiceWorker,
                          ContentScriptApiManagementPolicyTestWithContextType,
                          ::testing::Values(ContextType::kServiceWorkerMV2));
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(ContentScriptApiManagementPolicyTestWithContextType,
                        Policy) {
@@ -1114,14 +1101,8 @@ IN_PROC_BROWSER_TEST_F(ContentScriptApiTest,
   EXPECT_TRUE(listener.was_satisfied());
 }
 
-// TODO(crbug.com/441557607) Causes flaky GPU crashes on Android.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_DontInjectContentScriptsInBackgroundPages \
-  DISABLED_DontInjectContentScriptsInBackgroundPages
-#else
 #define MAYBE_DontInjectContentScriptsInBackgroundPages \
   DontInjectContentScriptsInBackgroundPages
-#endif
 IN_PROC_BROWSER_TEST_F(ContentScriptApiTest,
                        MAYBE_DontInjectContentScriptsInBackgroundPages) {
   ASSERT_TRUE(StartEmbeddedTestServer());
@@ -1161,9 +1142,6 @@ IN_PROC_BROWSER_TEST_P(ContentScriptApiTestWithContextType,
   // There are different possible NTP URLs.
   std::vector<GURL> possible_ntp_urls = {
       chrome::ChromeUINewTabURLAsGURL(),
-#if BUILDFLAG(IS_ANDROID)
-      GURL(chrome::kChromeUINativeNewTabURL),
-#endif
   };
   EXPECT_THAT(web_contents->GetLastCommittedURL(),
               testing::AnyOfArray(possible_ntp_urls));
@@ -2163,13 +2141,8 @@ IN_PROC_BROWSER_TEST_F(ContentScriptMatchOriginAsFallbackTest,
   EXPECT_FALSE(DidScriptRunInFrame(render_frame_host));
 }
 
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_DataURLInjection_NestedDataIframe_SameOrigin \
-  DISABLED_DataURLInjection_NestedDataIframe_SameOrigin
-#else
 #define MAYBE_DataURLInjection_NestedDataIframe_SameOrigin \
   DataURLInjection_NestedDataIframe_SameOrigin
-#endif
 // Inject into nested iframes with data: URLs. Flaky on Android.
 IN_PROC_BROWSER_TEST_F(ContentScriptMatchOriginAsFallbackTest,
                        MAYBE_DataURLInjection_NestedDataIframe_SameOrigin) {
@@ -2288,69 +2261,6 @@ IN_PROC_BROWSER_TEST_F(ContentScriptMatchOriginAsFallbackTest,
     EXPECT_TRUE(DidScriptRunInFrame(data_url_host));
   }
 }
-
-#if !BUILDFLAG(IS_ANDROID)
-// Test fixture which sets a custom NTP Page for content script injection tests.
-// These tests are skipped on Android because Android uses native UI instead of
-// webui for the NTP and hence the NTP isn't scriptable.
-// TODO(karandeepb): Similar logic to set up a custom NTP is used elsewhere as
-// well. Abstract this away into a reusable test fixture class.
-class NTPInterceptionTest : public ExtensionApiTest,
-                            public testing::WithParamInterface<ContextType> {
- public:
-  NTPInterceptionTest()
-      : https_test_server_(net::EmbeddedTestServer::TYPE_HTTPS) {}
-
-  NTPInterceptionTest(const NTPInterceptionTest&) = delete;
-  NTPInterceptionTest& operator=(const NTPInterceptionTest&) = delete;
-
-  // ExtensionApiTest override:
-  void SetUpOnMainThread() override {
-    ExtensionApiTest::SetUpOnMainThread();
-    test_data_dir_ = test_data_dir_.AppendASCII("ntp_content_script");
-    https_test_server_.ServeFilesFromDirectory(test_data_dir_);
-    ASSERT_TRUE(https_test_server_.Start());
-
-    GURL ntp_url = https_test_server_.GetURL("/fake_ntp.html");
-    ntp_test_utils::SetUserSelectedDefaultSearchProvider(
-        profile(), https_test_server_.base_url().spec(), ntp_url.spec());
-  }
-
- private:
-  net::EmbeddedTestServer https_test_server_;
-};
-
-INSTANTIATE_TEST_SUITE_P(PersistentBackground,
-                         NTPInterceptionTest,
-                         ::testing::Values(ContextType::kPersistentBackground));
-INSTANTIATE_TEST_SUITE_P(ServiceWorker,
-                         NTPInterceptionTest,
-                         ::testing::Values(ContextType::kServiceWorker));
-
-// Ensure extensions can't inject a content script into the New Tab page.
-// Regression test for crbug.com/40091421.
-IN_PROC_BROWSER_TEST_P(NTPInterceptionTest, ContentScript) {
-  // Load an extension which tries to inject a script into every frame.
-  ExtensionTestMessageListener listener("ready");
-  const Extension* extension = LoadExtension(test_data_dir_);
-  ASSERT_TRUE(extension);
-  ASSERT_TRUE(listener.WaitUntilSatisfied());
-
-  // Create a corresponding off the record profile for the current profile. This
-  // is necessary to reproduce crbug.com/40091421, which occurs in part due to
-  // incorrect handling of multiple profiles by the NTP code.
-  BrowserWindowInterface* incognito_browser = CreateIncognitoBrowser(profile());
-  ASSERT_TRUE(incognito_browser);
-
-  // Ensure that the extension isn't able to inject the script into the New Tab
-  // Page.
-  content::WebContents* web_contents = GetActiveWebContents();
-  ASSERT_TRUE(NavigateToURL(web_contents, chrome::ChromeUINewTabURLAsGURL()));
-  ASSERT_TRUE(search::IsInstantNTP(web_contents));
-
-  EXPECT_EQ(false, EvalJs(web_contents, "document.title !== 'Fake NTP';"));
-}
-#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(ContentScriptApiTest, CoepFrameTest) {
   using HttpRequest = net::test_server::HttpRequest;

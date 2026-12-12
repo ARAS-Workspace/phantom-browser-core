@@ -21,14 +21,9 @@
 #include "base/test/test_simple_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
-#include "components/content_settings/browser/page_specific_content_settings.h"
-#include "components/content_settings/core/common/content_settings_types.h"
 #include "components/subresource_filter/content/browser/child_frame_navigation_test_utils.h"
 #include "components/subresource_filter/content/browser/content_subresource_filter_web_contents_helper.h"
-#include "components/subresource_filter/content/browser/fake_safe_browsing_database_manager.h"
-#include "components/subresource_filter/content/browser/profile_interaction_manager.h"
 #include "components/subresource_filter/content/browser/subresource_filter_observer_manager.h"
-#include "components/subresource_filter/content/browser/throttle_manager_test_support.h"
 #include "components/subresource_filter/content/mojom/subresource_filter.mojom.h"
 #include "components/subresource_filter/core/browser/async_document_subresource_filter.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
@@ -55,11 +50,6 @@
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/features.h"
 #include "url/url_constants.h"
-
-#if BUILDFLAG(IS_ANDROID)
-#include "components/messages/android/mock_message_dispatcher_bridge.h"
-#include "components/subresource_filter/content/browser/ads_blocked_message_delegate.h"
-#endif
 
 namespace subresource_filter {
 
@@ -230,16 +220,8 @@ class ContentSubresourceFilterThrottleManagerTest
                                              /*expected_checksum=*/0,
                                              base::DoNothing());
 
-    throttle_manager_test_support_ =
-        std::make_unique<ThrottleManagerTestSupport>(web_contents);
-
-    // Turn off smart UI to make it easier to reason about expectations on
-    // ShowNotification() being invoked.
-    throttle_manager_test_support_->SetShouldUseSmartUI(false);
-
     ContentSubresourceFilterWebContentsHelper::CreateForWebContents(
-        web_contents, throttle_manager_test_support_->profile_context(),
-        /*database_manager=*/nullptr, dealer_handle_.get());
+        web_contents, dealer_handle_.get());
 
     Observe(web_contents);
 
@@ -251,12 +233,6 @@ class ContentSubresourceFilterThrottleManagerTest
                 base::Unretained(this)));
 
     NavigateAndCommit(GURL("https://example.first"));
-
-#if BUILDFLAG(IS_ANDROID)
-    message_dispatcher_bridge_.SetMessagesEnabledForEmbedder(true);
-    messages::MessageDispatcherBridge::SetInstanceForTesting(
-        &message_dispatcher_bridge_);
-#endif
   }
 
   void TearDown() override {
@@ -264,12 +240,8 @@ class ContentSubresourceFilterThrottleManagerTest
     DeleteContents();
     dealer_handle_.reset();
 
-    throttle_manager_test_support_.reset();
     base::RunLoop().RunUntilIdle();
     content::RenderViewHostTestHarness::TearDown();
-#if BUILDFLAG(IS_ANDROID)
-    messages::MessageDispatcherBridge::SetInstanceForTesting(nullptr);
-#endif
   }
 
   void ExpectActivationSignalForFrame(
@@ -333,24 +305,6 @@ class ContentSubresourceFilterThrottleManagerTest
     return throttle_manager()->ruleset_handle_for_testing();
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  void SimulateMessageDismissal() {
-    throttle_manager()
-        ->profile_interaction_manager_for_testing()
-        ->ads_blocked_message_delegate_for_testing()
-        ->DismissMessageForTesting(messages::DismissReason::SCOPE_DESTROYED);
-  }
-#endif
-
-  bool ads_blocked_in_content_settings() {
-    auto* content_settings =
-        content_settings::PageSpecificContentSettings::GetForFrame(
-            content::RenderViewHostTestHarness::web_contents()
-                ->GetPrimaryMainFrame());
-
-    return content_settings->IsContentBlocked(ContentSettingsType::ADS);
-  }
-
  protected:
   // content::WebContentsObserver
   void RenderFrameCreated(content::RenderFrameHost* new_host) override {
@@ -376,9 +330,6 @@ class ContentSubresourceFilterThrottleManagerTest
     ContentSubresourceFilterThrottleManager::FromNavigationHandle(
         registry.GetNavigationHandle())
         ->MaybeCreateAndAddNavigationThrottles(registry);
-
-    created_safe_browsing_throttle_for_last_navigation_ =
-        registry.HasThrottle("SafeBrowsingPageActivationThrottle");
   }
 
   void CreateAgentForHost(content::RenderFrameHost* host) {
@@ -396,38 +347,16 @@ class ContentSubresourceFilterThrottleManagerTest
         RenderViewHostTestHarness::web_contents()->GetPrimaryPage());
   }
 
-  bool created_safe_browsing_throttle_for_current_navigation() const {
-    return created_safe_browsing_throttle_for_last_navigation_;
-  }
-
-  void CreateSafeBrowsingDatabaseManager() {
-    scoped_refptr<FakeSafeBrowsingDatabaseManager> database_manager =
-        base::MakeRefCounted<FakeSafeBrowsingDatabaseManager>();
-
-    web_contents_helper()->SetDatabaseManagerForTesting(
-        std::move(database_manager));
-  }
-
   VerifiedRulesetDealer::Handle* dealer_handle() {
     return dealer_handle_.get();
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  messages::MockMessageDispatcherBridge message_dispatcher_bridge_;
-#endif
-
  private:
-  ContentSubresourceFilterWebContentsHelper* web_contents_helper() {
-    return ContentSubresourceFilterWebContentsHelper::FromWebContents(
-        RenderViewHostTestHarness::web_contents());
-  }
-
   std::unique_ptr<content::TestNavigationThrottleInserter>
       test_navigation_throttle_inserter_;
 
   testing::TestRulesetCreator test_ruleset_creator_;
   testing::TestRulesetPair test_ruleset_pair_;
-  std::unique_ptr<ThrottleManagerTestSupport> throttle_manager_test_support_;
 
   std::unique_ptr<VerifiedRulesetDealer::Handle> dealer_handle_;
 
@@ -436,8 +365,6 @@ class ContentSubresourceFilterThrottleManagerTest
       agent_map_;
 
   std::unique_ptr<content::NavigationSimulator> navigation_simulator_;
-
-  bool created_safe_browsing_throttle_for_last_navigation_ = false;
 };
 
 INSTANTIATE_TEST_SUITE_P(All,
@@ -452,41 +379,11 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
   // A disallowed subframe navigation should be successfully filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_P(ContentSubresourceFilterThrottleManagerTest,
-       NoCrashWhenMessageDelegateIsNotPresent) {
-  auto* web_contents = RenderViewHostTestHarness::web_contents();
-  web_contents->RemoveUserData(
-      subresource_filter::AdsBlockedMessageDelegate::UserDataKey());
-
-  // Commit a navigation that triggers page level activation.
-  NavigateAndCommitMainFrame(GURL(kTestURLWithActivation));
-  ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
-
-  // A disallowed subframe navigation should be successfully filtered, and the
-  // lack of infobar manager should not cause a crash.
-  CreateSubframeWithTestNavigation(
-      GURL("https://www.example.com/disallowed.html"), main_rfh());
-  EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
-            SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-}
-#endif
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest, NoPageActivation) {
   // This test assumes that we're not in DryRun mode.
@@ -499,17 +396,10 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest, NoPageActivation) {
   EXPECT_FALSE(ManagerHasRulesetHandle());
 
   // A disallowed subframe navigation should not be filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
             SimulateCommitAndGetResult(navigation_simulator()));
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -519,9 +409,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
   // A disallowed subframe navigation should not be filtered in dry-run mode.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -533,11 +420,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   // But it should still be activated.
   ExpectActivationSignalForFrame(child, true /* expect_activation */,
                                  true /* is_ad_frame */);
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -548,9 +430,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
 
   // A disallowed subframe navigation via redirect should be successfully
   // filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/before-redirect.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -559,10 +438,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
             SimulateRedirectAndGetResult(
                 navigation_simulator(),
                 GURL("https://www.example.com/disallowed.html")));
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -572,9 +447,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
   // An allowed subframe navigation should complete successfully.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/allowed1.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -588,11 +460,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   content::RenderFrameHost* child =
       navigation_simulator()->GetFinalRenderFrameHost();
   ExpectActivationSignalForFrame(child, true /* expect_activation */);
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 // This should fail if the throttle manager notifies the delegate twice of a
@@ -604,25 +471,15 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
   // A disallowed subframe navigation should be successfully filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/1/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
 
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/2/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -632,43 +489,19 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
   // A disallowed subframe navigation should be successfully filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/1/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
 
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
-
   // Commit another navigation that triggers page level activation.
-#if BUILDFLAG(IS_ANDROID)
-  // Since the MessageDispatcherBridge is mocked, navigation events are not
-  // tracked by the messages system to automatically dismiss the message on
-  // navigation. The message dismissal is therefore simulated.
-  SimulateMessageDismissal();
-#endif
   NavigateAndCommitMainFrame(GURL(kTestURLWithActivation2));
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/2/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -681,9 +514,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(main_rfh(), false /* expect_activation */);
 
   // A subframe navigation should complete successfully.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(GURL("https://www.example.com/allowed.html"),
                                    main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -693,11 +523,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   content::RenderFrameHost* child =
       navigation_simulator()->GetFinalRenderFrameHost();
   ExpectActivationSignalForFrame(child, false /* expect_activation */);
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 // Once there are no activated frames, the manager drops its ruleset handle. If
@@ -706,48 +531,24 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest, RulesetHandleRegeneration) {
   NavigateAndCommitMainFrame(GURL(kTestURLWithActivation));
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 
   // Simulate a renderer crash which should delete the frame.
   EXPECT_TRUE(ManagerHasRulesetHandle());
   process()->SimulateCrash();
   EXPECT_FALSE(ManagerHasRulesetHandle());
 
-#if BUILDFLAG(IS_ANDROID)
-  // Since the MessageDispatcherBridge is mocked, navigation events are not
-  // tracked by the messages system to automatically dismiss the message on
-  // navigation. The message dismissal is therefore simulated.
-  SimulateMessageDismissal();
-#endif
   NavigateAndCommit(GURL("https://example.reset"));
   NavigateAndCommitMainFrame(GURL(kTestURLWithActivation));
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -774,9 +575,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   EXPECT_FALSE(ManagerHasRulesetHandle());
 
   // A subframe navigation should complete successfully.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -786,11 +584,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   content::RenderFrameHost* child =
       navigation_simulator()->GetFinalRenderFrameHost();
   ExpectActivationSignalForFrame(child, false /* expect_activation */);
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -813,18 +606,10 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
                                  false /* expect_activation_sent_to_agent */);
 
   // A subframe navigation fail.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -840,9 +625,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   SimulateFailedNavigation(navigation_simulator(), net::ERR_FAILED);
   ExpectActivationSignalForFrame(main_rfh(), false /* expect_activation */);
 
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -852,11 +634,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   content::RenderFrameHost* child =
       navigation_simulator()->GetFinalRenderFrameHost();
   ExpectActivationSignalForFrame(child, false /* expect_activation */);
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 // Ensure activation propagates into great-grandchild frames, including cross
@@ -890,27 +667,15 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest, ActivationPropagation) {
   ExpectActivationSignalForFrame(subframe2, true /* expect_activation */);
 
   // A final, nested subframe navigation is filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(GURL("https://www.c.com/disallowed.html"),
                                    subframe2);
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 // Ensure activation propagates through allowlisted documents.
 // crbug.com/1010000: crashes on win
-#if BUILDFLAG(IS_WIN)
-#define MAYBE_ActivationPropagation2 DISABLED_ActivationPropagation2
-#else
 #define MAYBE_ActivationPropagation2 ActivationPropagation2
-#endif
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
        MAYBE_ActivationPropagation2) {
   NavigateAndCommitMainFrame(GURL(kTestURLWithActivation));
@@ -927,9 +692,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(subframe1, true /* expect_activation */);
 
   // Navigate a sub-subframe that is not filtered due to the allowlist.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), subframe1);
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -939,11 +701,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   content::RenderFrameHost* subframe2 =
       navigation_simulator()->GetFinalRenderFrameHost();
   ExpectActivationSignalForFrame(subframe2, true /* expect_activation */);
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 
   // An identical series of events that don't match allowlist rules cause
   // filtering.
@@ -957,18 +714,10 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(subframe3, true /* expect_activation */);
 
   // Navigate a sub-subframe that is not filtered due to the allowlist.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), subframe3);
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 // Same-site navigations within a single RFH do not persist activation.
@@ -987,9 +736,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
       GURL(base::StringPrintf("%s/some_path/", kTestURLWithActivation)));
   ExpectActivationSignalForFrame(main_rfh(), false /* expect_activation */);
 
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -999,11 +745,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   content::RenderFrameHost* child =
       navigation_simulator()->GetFinalRenderFrameHost();
   ExpectActivationSignalForFrame(child, false /* expect_activation */);
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -1014,10 +755,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
                 web_contents.get()),
             nullptr);
 
-  ThrottleManagerTestSupport throttle_manager_test_support(web_contents.get());
-  SubresourceFilterProfileContext* profile_context =
-      throttle_manager_test_support.profile_context();
-
   {
     base::test::ScopedFeatureList scoped_feature;
     scoped_feature.InitAndDisableFeature(kSafeBrowsingSubresourceFilter);
@@ -1025,8 +762,7 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
     // CreateForWebContents() should not do anything if the subresource filter
     // feature is not enabled.
     ContentSubresourceFilterWebContentsHelper::CreateForWebContents(
-        web_contents.get(), profile_context, /*database_manager=*/nullptr,
-        dealer_handle());
+        web_contents.get(), dealer_handle());
     EXPECT_EQ(ContentSubresourceFilterWebContentsHelper::FromWebContents(
                   web_contents.get()),
               nullptr);
@@ -1035,16 +771,14 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   // If the subresource filter feature is enabled (as it is by default),
   // CreateForWebContents() should create and attach an instance.
   ContentSubresourceFilterWebContentsHelper::CreateForWebContents(
-      web_contents.get(), profile_context,
-      /*database_manager=*/nullptr, dealer_handle());
+      web_contents.get(), dealer_handle());
   auto* helper = ContentSubresourceFilterWebContentsHelper::FromWebContents(
       web_contents.get());
   EXPECT_NE(helper, nullptr);
 
   // A second call should not attach a different instance.
   ContentSubresourceFilterWebContentsHelper::CreateForWebContents(
-      web_contents.get(), profile_context,
-      /*database_manager=*/nullptr, dealer_handle());
+      web_contents.get(), dealer_handle());
   EXPECT_EQ(ContentSubresourceFilterWebContentsHelper::FromWebContents(
                 web_contents.get()),
             helper);
@@ -1060,18 +794,10 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
                                  false /* is_ad_frame */);
 
   // A disallowed subframe navigation should be successfully filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_TRUE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 // If the RenderFrame determines that the frame is an ad due to creation by ad
@@ -1244,9 +970,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   EXPECT_TRUE(throttle_manager()->IsRenderFrameHostTaggedAsAd(grandchild));
 
   // Verify that a 2nd level nested frame should also be tagged.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/great_grandchild_allowed_by_ruleset.html"),
       child);
@@ -1260,11 +983,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(greatGrandchild, true /* expect_activation */,
                                  true /* is_ad_frame */);
   EXPECT_TRUE(throttle_manager()->IsRenderFrameHostTaggedAsAd(greatGrandchild));
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerTest,
@@ -1287,9 +1005,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
 
   // Create a subframe which is allowed as per ruleset and should not be tagged
   // as ad because its parent is not tagged as well.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
   CreateSubframeWithTestNavigation(
       GURL("https://www.example.com/also_allowed_by_ruleset.html"), child);
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -1302,45 +1017,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerTest,
   ExpectActivationSignalForFrame(grandchild, true /* expect_activation */,
                                  false /* is_ad_frame */);
   EXPECT_FALSE(throttle_manager()->IsRenderFrameHostTaggedAsAd(grandchild));
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
-}
-
-TEST_P(ContentSubresourceFilterThrottleManagerTest,
-       FirstDisallowedLoadCalledOutOfOrder) {
-  NavigateAndCommitMainFrame(GURL(kTestURLWithActivation));
-
-  auto* web_contents = RenderViewHostTestHarness::web_contents();
-  mojo::AssociatedRemote<mojom::SubresourceFilterHost> remote;
-  ContentSubresourceFilterThrottleManager::BindReceiver(
-      remote.BindNewEndpointAndPassDedicatedReceiver(),
-      &web_contents->GetPrimaryPage().GetMainDocument());
-  ASSERT_TRUE(remote.is_bound());
-  ASSERT_TRUE(remote.is_connected());
-
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage).Times(0);
-#endif
-  NavigateAndCommitMainFrame(GURL(kTestURLWithNoActivation));
-
-  // Simulate the previous navigation sending an IPC that a load was
-  // disallowed.  This could happen e.g. for cross-process navigations, which
-  // have no ordering guarantees. Navigating to a new page will usually dispose
-  // the remote end of the mojo binding so the mojo call will be a no-op,
-  // though in some cases the binding may survive (e.g. page is put into
-  // BFCache). Ensure that even if it does survive, a stale call doesn't show
-  // UI.
-  remote.FlushForTesting();
-  remote->DidDisallowFirstSubresource();
-  base::RunLoop().RunUntilIdle();
-
-  EXPECT_FALSE(ads_blocked_in_content_settings());
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 // Basic test of throttle manager lifetime and getter methods. Ensure a new
@@ -1477,16 +1153,10 @@ TEST_P(ContentSubresourceFilterThrottleManagerFencedFrameTest,
   ExpectActivationSignalForFrame(main_rfh(), true /* expect_activation */);
 
   // A disallowed fenced frame navigation should be successfully filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateFencedFrameWithTestNavigation(
       GURL("https://www.example.com/disallowed.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerFencedFrameTest,
@@ -1497,9 +1167,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerFencedFrameTest,
 
   // A disallowed subframe navigation via redirect should be successfully
   // filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateFencedFrameWithTestNavigation(
       GURL("https://www.example.com/before-redirect.html"), main_rfh());
   EXPECT_EQ(content::NavigationThrottle::PROCEED,
@@ -1508,9 +1175,6 @@ TEST_P(ContentSubresourceFilterThrottleManagerFencedFrameTest,
             SimulateRedirectAndGetResult(
                 navigation_simulator(),
                 GURL("https://www.example.com/disallowed.html")));
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 }
 
 // Ensure activation propagates into great-grandchild fenced frames, including
@@ -1546,53 +1210,16 @@ TEST_P(ContentSubresourceFilterThrottleManagerFencedFrameTest,
   ExpectActivationSignalForFrame(fenced_frame2, true /* expect_activation */);
 
   // A final, nested fenced frame navigation is filtered.
-#if BUILDFLAG(IS_ANDROID)
-  EXPECT_CALL(message_dispatcher_bridge_, EnqueueMessage);
-#endif
   CreateFencedFrameWithTestNavigation(GURL("https://www.c.com/disallowed.html"),
                                       fenced_frame2);
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-#if BUILDFLAG(IS_ANDROID)
-  ::testing::Mock::VerifyAndClearExpectations(&message_dispatcher_bridge_);
-#endif
 
   // A subframe navigation inside the nested fenced frame is filtered.
   CreateSubframeWithTestNavigation(GURL("https://www.c.com/disallowed.html"),
                                    fenced_frame2);
   EXPECT_EQ(content::NavigationThrottle::BLOCK_REQUEST_AND_COLLAPSE,
             SimulateStartAndGetResult(navigation_simulator()));
-}
-
-TEST_P(ContentSubresourceFilterThrottleManagerFencedFrameTest,
-       SafeBrowsingThrottleCreation) {
-  // If no safe browsing database is present, the throttle should not be
-  // created on a navigation.
-  NavigateAndCommitMainFrame(GURL(kTestURLWithNoActivation));
-  EXPECT_FALSE(created_safe_browsing_throttle_for_current_navigation());
-
-  CreateSafeBrowsingDatabaseManager();
-
-  // With a safe browsing database present, the throttle should be created on
-  // a main frame navigation.
-  NavigateAndCommitMainFrame(GURL(kTestURLWithNoActivation));
-  EXPECT_TRUE(created_safe_browsing_throttle_for_current_navigation());
-
-  // However, it still should not be created on a subframe navigation.
-  CreateSubframeWithTestNavigation(
-      GURL("https://www.example.com/disallowed.html"), main_rfh());
-  EXPECT_EQ(content::NavigationThrottle::PROCEED,
-            SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_FALSE(created_safe_browsing_throttle_for_current_navigation());
-
-  // It should also not be created on a fenced frame navigation.
-  CreateFencedFrameWithTestNavigation(
-      GURL("https://www.example.com/disallowed.html"), main_rfh());
-  EXPECT_EQ(content::NavigationThrottle::PROCEED,
-            SimulateStartAndGetResult(navigation_simulator()));
-
-  EXPECT_FALSE(created_safe_browsing_throttle_for_current_navigation());
 }
 
 TEST_P(ContentSubresourceFilterThrottleManagerFencedFrameTest, LogActivation) {

@@ -22,7 +22,6 @@
 #include "cc/paint/skia_paint_canvas.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/ui/autofill/autofill_suggestion_controller_utils.h"
-#include "chrome/browser/ui/passwords/ui_utils.h"
 #include "chrome/browser/ui/views/autofill/payments/payments_view_util.h"
 #include "chrome/browser/ui/views/autofill/popup/popup_base_view.h"
 #include "chrome/browser/ui/views/autofill/popup/popup_row_content_view.h"
@@ -374,12 +373,6 @@ bool IsPaymentMethodSuggestion(const Suggestion& suggestion) {
     case SuggestionType::kRemoveAutofillAi:
     case SuggestionType::kBackupPasswordEntry:
     case SuggestionType::kBnplFootnote:
-    case SuggestionType::kComposeDisable:
-    case SuggestionType::kComposeGoToSettings:
-    case SuggestionType::kComposeNeverShowOnThisSiteAgain:
-    case SuggestionType::kComposeProactiveNudge:
-    case SuggestionType::kComposeResumeNudge:
-    case SuggestionType::kComposeSavedStateNotification:
     case SuggestionType::kDatalistEntry:
     case SuggestionType::kDevtoolsTestAddressByCountry:
     case SuggestionType::kDevtoolsTestAddressEntry:
@@ -654,8 +647,9 @@ std::optional<ui::ImageModel> GetIconImageModelFromIcon(Suggestion::Icon icon) {
                                           : vector_icons::kUndoOldIcon,
                                       kIconSize);
     case Suggestion::Icon::kGooglePasswordManager:
-      return ImageModelFromVectorIcon(GooglePasswordManagerVectorIcon(),
-                                      kGooglePasswordManagerIconSize);
+      return ImageModelFromVectorIcon(
+          ::features::IsRoundedIconsEnabled() ? kVpnKeyFilledIcon : kKeyOldIcon,
+          kGooglePasswordManagerIconSize);
     case Suggestion::Icon::kGooglePay:
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
       return ui::ImageModel::FromImageGenerator(
@@ -1022,12 +1016,7 @@ ui::ImageModel ImageModelFromVectorIcon(const gfx::VectorIcon& vector_icon,
 
 const gfx::VectorIcon& GetExpandableMenuIcon(SuggestionType type) {
   CHECK(IsExpandableSuggestionType(type));
-  // Only compose suggestions have a different expandable icon.
-  return GetFillingProductFromSuggestionType(type) == FillingProduct::kCompose
-             ? ::features::IsRoundedIconsEnabled()
-                   ? kMoreVertIcon
-                   : kBrowserToolsChromeRefreshOldIcon
-         : ::features::IsRoundedIconsEnabled()
+  return ::features::IsRoundedIconsEnabled()
              ? vector_icons::kKeyboardArrowRightFlippableIcon
              : vector_icons::kSubmenuArrowChromeRefreshOldIcon;
 }

@@ -13,10 +13,14 @@
 #include "chrome/browser/extensions/extension_action_dispatcher.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_util.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/renderer_context_menu/render_view_context_menu_test_util.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/content_settings/core/browser/cookie_settings.h"
+#include "components/content_settings/core/common/pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -125,6 +129,11 @@ class NativeBindingsApiTest : public ExtensionApiTest {
   void SetUpOnMainThread() override {
     ExtensionApiTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
+    // These tests expect the upstream cookie controls mode; Phantom blocks
+    // third-party cookies by default.
+    browser()->GetProfile()->GetPrefs()->SetInteger(
+        prefs::kCookieControlsMode,
+        static_cast<int>(content_settings::CookieControlsMode::kIncognitoOnly));
   }
 };
 
@@ -133,27 +142,6 @@ IN_PROC_BROWSER_TEST_F(NativeBindingsApiTest, SimpleEndToEndTest) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   ASSERT_TRUE(RunExtensionTest("native_bindings/extension")) << message_;
 }
-
-// The following test is executed as Chrome App, which is only supported on
-// ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-// A simplistic app test for app-specific APIs.
-IN_PROC_BROWSER_TEST_F(NativeBindingsApiTest, SimpleAppTest) {
-  ExtensionTestMessageListener ready_listener("ready",
-                                              ReplyBehavior::kWillReply);
-  ASSERT_TRUE(RunExtensionTest("native_bindings/platform_app",
-                               {.launch_as_platform_app = true}))
-      << message_;
-  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
-
-  // On reply, the extension will try to close the app window and send a
-  // message.
-  ExtensionTestMessageListener close_listener;
-  ready_listener.Reply(std::string());
-  ASSERT_TRUE(close_listener.WaitUntilSatisfied());
-  EXPECT_EQ("success", close_listener.message());
-}
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // Tests the declarativeContent API and declarative events.
 IN_PROC_BROWSER_TEST_F(NativeBindingsApiTest, DeclarativeEvents) {
@@ -211,23 +199,6 @@ IN_PROC_BROWSER_TEST_F(NativeBindingsApiTest, LazyListeners) {
   EventRouter* event_router = EventRouter::Get(profile());
   EXPECT_TRUE(event_router->ExtensionHasEventListener(extension->id(),
                                                       "tabs.onCreated"));
-}
-
-// End-to-end test for the fileSystem API, which includes parameters with
-// instance-of requirements and a post-validation argument updater that violates
-// the schema.
-IN_PROC_BROWSER_TEST_F(NativeBindingsApiTest, FileSystemApiGetDisplayPath) {
-  base::FilePath test_dir = test_data_dir_.AppendASCII("native_bindings");
-  FileSystemChooseEntryFunction::RegisterTempExternalFileSystemForTest(
-      "test_root", test_dir);
-  base::FilePath test_file = test_dir.AppendASCII("text.txt");
-  const FileSystemChooseEntryFunction::TestOptions test_options{
-      .path_to_be_picked = &test_file};
-  auto reset_options =
-      FileSystemChooseEntryFunction::SetOptionsForTesting(test_options);
-  ASSERT_TRUE(RunExtensionTest("native_bindings/instance_of",
-                               {.launch_as_platform_app = true}))
-      << message_;
 }
 
 // Tests the webRequest API, which requires IO thread requests and custom

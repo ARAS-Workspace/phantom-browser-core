@@ -47,11 +47,8 @@
 #include "chrome/browser/ui/exclusive_access/exclusive_access_context.h"
 #include "chrome/browser/ui/exclusive_access/exclusive_access_manager.h"
 #include "chrome/browser/ui/global_error/global_error_service_factory.h"
-#include "chrome/browser/ui/hats/trust_safety_sentiment_service_factory.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/profiles/profile_view_utils.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_hats_service.h"
-#include "chrome/browser/ui/safety_hub/safety_hub_hats_service_factory.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "chrome/browser/ui/ui_features.h"
@@ -147,15 +144,8 @@ constexpr int kRecentTabsCommandIdOffset =
 constexpr int kTabGroupsCommandIdOffset =
     AppMenuModel::kMinTabGroupsCommandId - IDC_FIRST_UNBOUNDED_MENU;
 
-#if BUILDFLAG(IS_CHROMEOS)
-// Extra horizontal space to reserve for the fullscreen button.
-constexpr int kFullscreenPadding = 74;
-// Padding to left and right of the XX% label.
-constexpr int kZoomLabelHorizontalPadding = kHorizontalPadding;
-#else
 constexpr int kFullscreenPadding = 38;
 constexpr int kZoomLabelHorizontalPadding = 2;
-#endif
 
 // Returns true if |command_id| identifies a bookmark menu item.
 bool IsBookmarkCommand(int command_id) {
@@ -411,7 +401,7 @@ END_METADATA
 // detector state.
 std::u16string GetUpgradeDialogSubstringText() {
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING) && \
-    (BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
+    (BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX))
   if (!UpgradeDetector::GetInstance()->is_outdated_install() &&
       !UpgradeDetector::GetInstance()->is_outdated_install_no_au()) {
     {
@@ -627,16 +617,7 @@ class FullscreenButton : public ImageButton {
     SetTooltipText(l10n_util::GetStringUTF16(accname_string_id));
     GetViewAccessibility().SetName(GetAccessibleNameForAppMenuItem(
         &menu_model_.get(), button_index_, accname_string_id,
-#if BUILDFLAG(IS_CHROMEOS)
-        // ChromeOS uses a dedicated "fullscreen" media key for fullscreen
-        // mode on most ChromeOS devices which cannot be specified in the
-        // standard way here, so omit the accelerator to avoid providing
-        // misleading or confusing information to screen reader users.
-        // See crbug.com/40708624 for more context.
-        /*add_accelerator_text=*/false
-#else
         /*add_accelerator_text=*/true
-#endif
         ));
   }
 
@@ -788,14 +769,9 @@ class AppMenu::ZoomView : public AppMenuView, public views::WidgetObserver {
     // standards, gets treated like a live region. Thus, it may be read out on
     // creation and mutation. Screen readers also prefixes the read out with
     // 'alert' giving zoom read outs questionable priority.
-    //
-    // Do not do this for ChromeOS and investigate whether it is possible to do
-    // so for all other platforms.
-#if !BUILDFLAG(IS_CHROMEOS)
     // An accessibility role of kAlert will ensure that any updates to the zoom
     // level can be picked up by screen readers.
     zoom_label->GetViewAccessibility().SetRole(ax::mojom::Role::kAlert);
-#endif  // !BUILDFLAG(IS_CHROMEOS)
 
     zoom_label_ = AddChildView(std::move(zoom_label));
 
@@ -1447,12 +1423,11 @@ void AppMenu::WillShowMenu(MenuItemView* menu) {
 }
 
 void AppMenu::WillHideMenu(MenuItemView* menu) {
-  // Turns off the fade out animation of the app menus if |feedback_menu_item_|
-  // or |screenshot_menu_item_| is selected. This excludes the app menu itself
+  // Turns off the fade out animation of the app menus if
+  // |screenshot_menu_item_| is selected. This excludes the app menu itself
   // from the screenshot.
-  if (menu->HasSubmenu() &&
-      ((feedback_menu_item_ && feedback_menu_item_->IsSelected()) ||
-       (screenshot_menu_item_ && screenshot_menu_item_->IsSelected()))) {
+  if (menu->HasSubmenu() && screenshot_menu_item_ &&
+      screenshot_menu_item_->IsSelected()) {
     // It's okay to just turn off the animation and not turn it back on because
     // the menu widget will be recreated next time it's opened. See
     // ToolbarView::RunMenu() and Init() of this class.
@@ -1466,23 +1441,6 @@ bool AppMenu::ShouldCloseOnDragDropCompleted() {
 }
 
 void AppMenu::OnMenuClosed(views::MenuItemView* menu) {
-  // If the menu contained a Safety Hub notification, mark as trigger for HaTS
-  // survey if the menu was open for at least 5 seconds.
-  static constexpr auto kSafetyHubCommandIds =
-      std::array{IDC_OPEN_SAFETY_HUB, IDC_SAFETY_HUB_MANAGE_EXTENSIONS,
-                 IDC_SAFETY_HUB_SHOW_PASSWORD_CHECKUP};
-  const bool has_safety_hub_notification = std::ranges::any_of(
-      kSafetyHubCommandIds,
-      [&](int id) { return command_id_to_entry_.contains(id); });
-  if (has_safety_hub_notification &&
-      menu_opened_timer_.Elapsed() >= base::Seconds(5)) {
-    if (SafetyHubHatsService* hats_service =
-            SafetyHubHatsServiceFactory::GetForProfile(
-                browser_->GetProfile())) {
-      hats_service->SafetyHubNotificationSeen();
-    }
-  }
-
   on_menu_closed_callback_.Run();
 
   if (bookmark_menu_delegate_.get()) {
@@ -1707,29 +1665,11 @@ void AppMenu::PopulateMenu(MenuItemView* parent, MenuModel* model) {
         saved_tab_groups_menu_ = item;
         break;
 
-#if BUILDFLAG(GOOGLE_CHROME_BRANDING)
-      case IDC_FEEDBACK:
-        DCHECK(!feedback_menu_item_);
-        feedback_menu_item_ = item;
-        break;
-#endif
-
-#if BUILDFLAG(IS_CHROMEOS)
-      case IDC_TAKE_SCREENSHOT:
-        DCHECK(!screenshot_menu_item_);
-        screenshot_menu_item_ = item;
-        break;
-#endif
-
       case AppMenuModel::kRecentTabsMenuPlaceholder:
         DCHECK(!recent_tabs_menu_model_delegate_.get());
         recent_tabs_menu_model_delegate_ =
             std::make_unique<RecentTabsMenuModelDelegate>(
                 this, model->GetSubmenuModelAt(i), item);
-        break;
-      case IDC_SHOW_MANAGEMENT_PAGE:
-        parent->SetTooltip(model->GetAccessibleNameAt(i),
-                           IDC_SHOW_MANAGEMENT_PAGE);
         break;
       default:
         if (IsOtherProfileCommand(model->GetCommandIdAt(i))) {

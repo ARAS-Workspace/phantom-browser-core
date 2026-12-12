@@ -64,7 +64,6 @@ std::vector<Suggestion> GetCreditCardFooterSuggestionsForTest(
     bool should_show_pay_later_tab_suggestions,
     bool should_append_bnpl_suggestion,
     bool should_show_scan_credit_card,
-    bool should_append_maximize_credit_card_benefits_suggestion,
     bool is_autofilled,
     bool with_gpay_logo,
     const payments::AmountExtractionStatus& amount_extraction_status);
