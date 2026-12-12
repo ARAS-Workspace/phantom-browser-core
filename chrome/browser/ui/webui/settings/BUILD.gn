@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//build/config/features.gni")
 import("//build/config/ozone.gni")
 import("//build/config/ui.gni")
 import("//components/signin/features.gni")
@@ -496,11 +497,16 @@ source_set("unit_tests") {
   if (toolkit_views) {
     sources += [ "settings_default_browser_handler_unittest.cc" ]
     deps += [
+      "//build/config/linux/dbus:buildflags",
       "//chrome/browser:global_features",
       "//chrome/browser/default_browser",
       "//chrome/browser/default_browser:test_support",
       "//ui/base/unowned_user_data",
     ]
+
+    if (use_dbus) {
+      deps += [ "//components/dbus" ]
+    }
   }
 }
 
