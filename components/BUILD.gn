@@ -703,7 +703,6 @@ if (use_blink) {
 
   test("components_perftests") {
     sources = [
-      "autofill/core/browser/ml_model/field_classification_model_executor_perftest.cc",
       "cbor/cbor_perftest.cc",
       "discardable_memory/common/discardable_shared_memory_heap_perftest.cc",
       "omnibox/browser/history_quick_provider_performance_unittest.cc",
@@ -714,8 +713,6 @@ if (use_blink) {
 
     deps = [
       "//base",
-      "//components/autofill/content/browser",
-      "//components/autofill/core/common:test_support",
       "//components/bookmarks/test",
       "//components/cbor",
       "//components/cbor:buildflags",

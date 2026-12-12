@@ -42,13 +42,11 @@
 #include "components/autofill/core/browser/integrators/at_memory/at_memory_query_service.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/mock_autofill_ai_manager.h"
 #include "components/autofill/core/browser/integrators/identity_credential/identity_credential_delegate.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/mock_autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/logging/log_manager.h"
 #include "components/autofill/core/browser/logging/log_router.h"
 #include "components/autofill/core/browser/logging/text_log_receiver.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/metrics/form_interactions_ukm_logger.h"
-#include "components/autofill/core/browser/ml_model/field_classification_model_handler.h"
 #include "components/autofill/core/browser/network/autofill_ai/mock_wallet_pass_access_manager.h"
 #include "components/autofill/core/browser/payments/test_payments_autofill_client.h"
 #include "components/autofill/core/browser/permissions/autofill_ai/autofill_ai_permission_utils.h"
@@ -176,15 +174,6 @@ class TestAutofillClientTemplate : public T {
 
   WalletPassAccessManager* GetWalletPassAccessManager() override {
     return wallet_pass_access_manager_.get();
-  }
-
-  MockAutofillOptimizationGuideDecider* GetAutofillOptimizationGuideDecider()
-      const override {
-    return mock_autofill_optimization_guide_decider_.get();
-  }
-
-  void ResetAutofillOptimizationGuideDecider() {
-    mock_autofill_optimization_guide_decider_.reset();
   }
 
   AutofillAiManager* GetAutofillAiManager() override {
@@ -315,26 +304,6 @@ class TestAutofillClientTemplate : public T {
 
   TestAddressNormalizer* GetAddressNormalizer() override {
     return &test_address_normalizer_;
-  }
-
-  FieldClassificationModelHandler* GetAutofillFieldClassificationModelHandler()
-      override {
-    return autofill_ml_prediction_model_handler_.get();
-  }
-
-  void set_autofill_ml_prediction_model_handler(
-      std::unique_ptr<FieldClassificationModelHandler> handler) {
-    autofill_ml_prediction_model_handler_ = std::move(handler);
-  }
-
-  FieldClassificationModelHandler*
-  GetPasswordManagerFieldClassificationModelHandler() override {
-    return password_ml_prediction_model_handler_.get();
-  }
-
-  void set_password_ml_prediction_model_handler(
-      std::unique_ptr<FieldClassificationModelHandler> handler) {
-    password_ml_prediction_model_handler_ = std::move(handler);
   }
 
   const GURL& GetLastCommittedPrimaryMainFrameURL() const override {
@@ -827,9 +796,6 @@ class TestAutofillClientTemplate : public T {
           personal_context::PersonalContextEligibilityState::kEligible;
   std::unique_ptr<IdentityCredentialDelegate> identity_credential_delegate_;
   TestAddressNormalizer test_address_normalizer_;
-  std::unique_ptr<::testing::NiceMock<MockAutofillOptimizationGuideDecider>>
-      mock_autofill_optimization_guide_decider_ = std::make_unique<
-          testing::NiceMock<MockAutofillOptimizationGuideDecider>>();
   std::unique_ptr<::testing::NiceMock<MockAutofillAiManager>>
       mock_autofill_ai_delegate_ =
           std::make_unique<testing::NiceMock<MockAutofillAiManager>>(
@@ -841,11 +807,6 @@ class TestAutofillClientTemplate : public T {
   std::unique_ptr<one_time_tokens::SmsOtpBackend> injected_sms_otp_backend_;
   std::unique_ptr<one_time_tokens::OneTimeTokenService>
       injected_one_time_token_service_;
-
-  std::unique_ptr<FieldClassificationModelHandler>
-      autofill_ml_prediction_model_handler_;
-  std::unique_ptr<FieldClassificationModelHandler>
-      password_ml_prediction_model_handler_;
 
   bool autofill_profile_enabled_ = true;
   bool wallet_public_pass_storage_enabled_ = true;

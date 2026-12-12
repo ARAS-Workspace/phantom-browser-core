@@ -42,7 +42,6 @@
 #include "components/autofill/core/browser/data_model/payments/iban.h"
 #include "components/autofill/core/browser/data_model/payments/payment_instrument.h"
 #include "components/autofill/core/browser/field_types.h"
-#include "components/autofill/core/browser/integrators/optimization_guide/mock_autofill_optimization_guide_decider.h"
 #include "components/autofill/core/browser/metrics/suggestions_list_metrics.h"
 #include "components/autofill/core/browser/payments/card_unmask_challenge_option.h"
 #include "components/autofill/core/browser/proto/server.pb.h"
@@ -805,40 +804,6 @@ void HideAccountNameEmailProfile(PrefService* pref_service,
       prefs::kAutofillNameAndEmailProfileSignature,
       base::NumberToString(base::PersistentHash(base::StrCat(
           {info.GetFullName().value_or(""), "|", info.GetEmail()}))));
-}
-
-void SetUpCreditCardAndBenefitData(
-    CreditCard& card,
-    const std::string& issuer_id,
-    const CreditCardBenefit& benefit,
-    const std::string& benefit_source,
-    TestPersonalDataManager& personal_data,
-    AutofillOptimizationGuideDecider* optimization_guide) {
-  std::visit(
-      absl::Overload{
-          [&card](const CreditCardFlatRateBenefit& flat_rate_benefit) {
-            card.set_instrument_id(
-                *flat_rate_benefit.linked_card_instrument_id());
-          },
-          [&card](const CreditCardMerchantBenefit& merchant_benefit) {
-            card.set_instrument_id(
-                *merchant_benefit.linked_card_instrument_id());
-          },
-          [&card, &optimization_guide](
-              const CreditCardCategoryBenefit& category_benefit) {
-            card.set_instrument_id(
-                *category_benefit.linked_card_instrument_id());
-            ON_CALL(*static_cast<MockAutofillOptimizationGuideDecider*>(
-                        optimization_guide),
-                    AttemptToGetEligibleCreditCardBenefitCategory)
-                .WillByDefault(testing::Return(
-                    CreditCardCategoryBenefit::BenefitCategory::kSubscription));
-          }},
-      benefit);
-  personal_data.payments_data_manager().AddCreditCardBenefitForTest(benefit);
-  card.set_issuer_id(issuer_id);
-  card.set_benefit_source(benefit_source);
-  personal_data.test_payments_data_manager().AddServerCreditCard(card);
 }
 
 SetProfileInfoOptions::SetProfileInfoOptions() = default;
