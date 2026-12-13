@@ -33,10 +33,6 @@
 [submodule "chrome/test/data/xr/webvr_info"]
 	path = chrome/test/data/xr/webvr_info
 	url = https://chromium.googlesource.com/external/github.com/toji/webvr.info
-[submodule "clank"]
-	path = clank
-	url = https://chrome-internal.googlesource.com/clank/internal/apps
-	gclient-condition = checkout_android and checkout_src_internal
 [submodule "media/cdm/api"]
 	path = media/cdm/api
 	url = https://chromium.googlesource.com/chromium/cdm
@@ -603,14 +599,6 @@
 	path = third_party/android_prebuilts/build_tools
 	url = https://android.googlesource.com/platform/prebuilts/build-tools
 	gclient-condition = checkout_android_prebuilts_build_tools
-[submodule "chrome/app/theme/default_100_percent/google_chrome"]
-	path = chrome/app/theme/default_100_percent/google_chrome
-	url = https://chrome-internal.googlesource.com/chrome/theme/default_100_percent/google_chrome
-	gclient-condition = checkout_src_internal
-[submodule "chrome/app/theme/default_200_percent/google_chrome"]
-	path = chrome/app/theme/default_200_percent/google_chrome
-	url = https://chrome-internal.googlesource.com/chrome/theme/default_200_percent/google_chrome
-	gclient-condition = checkout_src_internal
 [submodule "chrome/app/theme/google_chrome"]
 	path = chrome/app/theme/google_chrome
 	url = https://chrome-internal.googlesource.com/chrome/theme/google_chrome
@@ -767,10 +755,6 @@
 	path = google_apis/internal
 	url = https://chrome-internal.googlesource.com/chrome/google_apis/internal
 	gclient-condition = checkout_src_internal
-[submodule "ios_internal"]
-	path = ios_internal
-	url = https://chrome-internal.googlesource.com/chrome/ios_internal
-	gclient-condition = checkout_ios and checkout_src_internal
 [submodule "remoting/host/installer/linux/internal"]
 	path = remoting/host/installer/linux/internal
 	url = https://chrome-internal.googlesource.com/chrome/remoting/host/installer/linux/internal

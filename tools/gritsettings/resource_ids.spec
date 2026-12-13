@@ -1137,19 +1137,6 @@
   },
   # END ios/ section.
 
-  # START ios_internal/ section.
-  "ios_internal/chrome/app/ios_internal_strings.grd": {
-    "messages": [1380],
-  },
-  "ios_internal/chrome/app/ios_internal_chromium_strings.grd": {
-    "META": {"join": 2},
-    "messages": [7600],
-  },
-  "ios_internal/chrome/app/ios_internal_google_chrome_strings.grd": {
-    "messages": [7620],
-  },
-  # END ios_internal/ section.
-
   # START content/ section.
   "content/content_resources.grd": {
     # Big alignment at start of section.

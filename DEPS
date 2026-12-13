@@ -1580,12 +1580,6 @@ deps = {
   'src/chrome/test/data/xr/webvr_info':
     Var('chromium_git') + '/external/github.com/toji/webvr.info.git' + '@' + 'c58ae99b9ff9e2aa4c524633519570bf33536248',
 
-  'src/clank': {
-    'url': Var('chrome_git') + '/clank/internal/apps.git' + '@' +
-    '2e8e3054ca1a7392021631746ed6d87ac10b6a5b',
-    'condition': 'checkout_android and checkout_src_internal',
-  },
-
   'src/media/cdm/api':
     Var('chromium_git') + '/chromium/cdm.git' + '@' + 'd6c4e1ea4c8fc3dcd98ac3ab5a981f63067223a4',
 
@@ -3426,18 +3420,6 @@ deps = {
     ],
   },
 
-  'src/chrome/app/theme/default_100_percent/google_chrome': {
-      'url': Var('chrome_git') + '/chrome/theme/default_100_percent/google_chrome.git' + '@' +
-        '19eb04cc41c17d8084d7369539ca3faae67f13a8',
-      'condition': 'checkout_src_internal',
-  },
-
-  'src/chrome/app/theme/default_200_percent/google_chrome': {
-      'url': Var('chrome_git') + '/chrome/theme/default_200_percent/google_chrome.git' + '@' +
-        'db215e2d0a143e248eb0b87cf4e08fbf49248dff',
-      'condition': 'checkout_src_internal',
-  },
-
   'src/chrome/app/theme/google_chrome': {
       'url': Var('chrome_git') + '/chrome/theme/google_chrome.git' + '@' +
         'e3be29547da0481a14b1c679ef9893d3765bbb29',
@@ -3684,12 +3666,6 @@ deps = {
       'url': Var('chrome_git') + '/chrome/google_apis/internal.git' + '@' +
         '7b404d2cef42e71f92977364e5249511e46f3571',
       'condition': 'checkout_src_internal',
-  },
-
-  'src/ios_internal':  {
-      'url': Var('chrome_git') + '/chrome/ios_internal.git' + '@' +
-        '52bf718b9da09991fc057ece2009e52efaad0f59',
-      'condition': 'checkout_ios and checkout_src_internal',
   },
 
   'src/remoting/host/installer/linux/internal': {
@@ -3958,24 +3934,6 @@ hooks = [
     'action': [
         'python3',
         'src/build/landmines.py',
-    ],
-  },
-  {
-    # This clobbers when necessary (based on the internal ios version of
-    # get_landmines.py). This should run as early as possible so that
-    # other things that get/generate into the output directory will not
-    # subsequently be clobbered. This script is only run# for iOS build
-    # with src_internal.
-    'name': 'landmines_ios_internal',
-    'pattern': '.',
-    'condition': 'checkout_ios and checkout_src_internal',
-    'action': [
-        'python3',
-        'src/build/landmines.py',
-        '--landmine-scripts',
-        'src/ios_internal/build/get_landmines.py',
-        '--landmines-path',
-        'src/ios_internal/.landmines',
     ],
   },
   {
@@ -4630,10 +4588,6 @@ recursedeps = [
   'src/third_party/dawn',
   'src/third_party/instrumented_libs',
   'src/third_party/devtools-frontend/src',
-  # clank has its own DEPS file, does not need to be in trybot_analyze_config
-  # since the roller does not run tests.
-  'src/clank',
-  'src/ios_internal',
 
   # WebPageReplay ships with a go toolchain in its DEPS that's necessary for
   # some bots to run it.
