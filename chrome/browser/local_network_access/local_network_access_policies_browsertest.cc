@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/command_line.h"
-#include "build/build_config.h"
 #include "chrome/browser/local_network_access/local_network_access_browsertest_base.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -34,16 +33,7 @@ constexpr char kServiceWorkerHtmlPath[] =
     "/local_network_access/request-from-service-worker.html";
 
 class LocalNetworkAccessPoliciesBrowserTest
-    : public LocalNetworkAccessBrowserTestBase {
- protected:
-  static void SetDevicePolicy(policy::PolicyMap* policies,
-                              const char* key,
-                              std::optional<base::Value> value) {
-    policies->Set(key, policy::POLICY_LEVEL_MANDATORY,
-                  policy::POLICY_SCOPE_MACHINE, policy::POLICY_SOURCE_CLOUD,
-                  std::move(value), nullptr);
-  }
-};
+    : public LocalNetworkAccessBrowserTestBase {};
 
 IN_PROC_BROWSER_TEST_F(LocalNetworkAccessPoliciesBrowserTest,
                        CheckEnterprisePolicyOptOut) {

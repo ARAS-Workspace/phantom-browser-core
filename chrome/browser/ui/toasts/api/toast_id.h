@@ -76,6 +76,7 @@ enum class ToastId {
   kIndigoDeleteError = 53,
   kIndigoDeleteSuccess = 54,
   kAtMemorySpiiFetchErrorMessage = 55,
+  // kDictationNoMicrophoneError = 56,
   kMaxValue = kAtMemorySpiiFetchErrorMessage,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/toasts/enums.xml:ToastId)

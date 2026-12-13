@@ -127,10 +127,12 @@ BrowserWindowInterface* ReparentWebContentsIntoAppBrowser(
     chrome::NewTab(source_browser, NewTabTypes::kNoUserAction);
   }
 
+  base::WeakPtr<BrowserWindowInterface> target_browser_weak =
+      target_browser->GetWeakPtr();
   ReparentWebContentsIntoBrowserImpl(
       source_browser, contents, target_browser,
       /*insert_as_pinned_home_tab=*/insert_as_pinned_home_tab);
-  return target_browser;
+  return target_browser_weak.get();
 }
 
 std::unique_ptr<AppBrowserController> CreateWebAppBrowserController(
@@ -310,7 +312,13 @@ void ReparentWebContentsIntoBrowserImpl(BrowserWindowInterface* source_browser,
   if (source_app_id && source_app_id != target_app_id) {
     apps::EnableLinkCapturingInfoBarDelegate::RemoveInfoBar(web_contents);
   }
+  base::WeakPtr<BrowserWindowInterface> target_browser_weak =
+      target_browser->GetWeakPtr();
   target_browser->GetWindow()->Show();
+
+  if (!target_browser_weak) {
+    return;
+  }
 
   // The window will be registered correctly, however the tab will not be
   // correctly tracked. We need to do a reset to get the tab correctly tracked
@@ -568,6 +576,9 @@ BrowserWindowInterface* ReparentWebContentsIntoAppBrowser(
   BrowserWindowInterface* reparented_browser =
       ReparentWebContentsIntoAppBrowser(contents, browser, app_id,
                                         as_pinned_home_tab);
+  if (!reparented_browser) {
+    return nullptr;
+  }
 
   UpdateLaunchMetricsAndStats(
       app_id, apps::LaunchContainer::kLaunchContainerWindow,

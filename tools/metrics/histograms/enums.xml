@@ -13486,6 +13486,7 @@ from previous Chrome versions.
   <int value="-343314036" label="WebBluetooth:enabled"/>
   <int value="-342421456" label="EnableOverviewRoundedCorners:disabled"/>
   <int value="-342243498" label="EnableWebHidInWebView:enabled"/>
+  <int value="-340957381" label="UsePLinkInHelp:disabled"/>
   <int value="-340622848" label="disable-javascript-harmony-shipping"/>
   <int value="-340255045" label="allow-nacl-socket-api"/>
   <int value="-340183901"
@@ -18588,6 +18589,7 @@ from previous Chrome versions.
       label="SyncPseudoUSSHistoryDeleteDirectives:disabled"/>
   <int value="1259760596" label="ByDateHistoryInSidePanel:enabled"/>
   <int value="1259798038" label="AllowAmbientEQ:disabled"/>
+  <int value="1259861362" label="UsePLinkInHelp:enabled"/>
   <int value="1260186484" label="spurious-power-button-screen-accel"/>
   <int value="1260234477" label="(Obsolete) ExplicitLanguageAsk:enabled"/>
   <int value="1260878896"
@@ -26332,6 +26334,29 @@ Called by update_net_error_codes.py.-->
   <int value="3" label="Periodic log"/>
   <int value="4" label="Shutdown"/>
   <int value="5" label="Suspend"/>
+</enum>
+
+<enum name="SmartTabSharingFilterReason">
+  <int value="0" label="Not Filtered (Included)"/>
+  <int value="1" label="Filtered - Sensitive Content (L2C)"/>
+  <int value="2" label="Filtered - Domain Denylisted"/>
+  <int value="3" label="Filtered - Low Relevance Score"/>
+</enum>
+
+<enum name="SmartTabSharingPromoAction">
+  <int value="0" label="Promo Shown"/>
+  <int value="1" label="Promo Accepted / Turned On"/>
+  <int value="2" label="Promo Dismissed / Not Now"/>
+</enum>
+
+<enum name="SmartTabSharingSurface">
+  <int value="0" label="Omnibox Composebox"/>
+  <int value="1" label="Contextual Searchbox"/>
+</enum>
+
+<enum name="SmartTabSharingToggleState">
+  <int value="0" label="Toggled Off"/>
+  <int value="1" label="Toggled On"/>
 </enum>
 
 <enum name="SnapshotOperationResult">

@@ -27,6 +27,8 @@ class TestOmniboxEditModel : public OmniboxEditModel {
   TestOmniboxEditModel(const TestOmniboxEditModel&) = delete;
   TestOmniboxEditModel& operator=(const TestOmniboxEditModel&) = delete;
 
+  using OmniboxEditModel::ShouldAcceptKeywordAfterInsertingSpaceInMiddle;
+
   // OmniboxEditModel:
   AutocompleteMatch CurrentMatch() const override;
   void OnPopupDataChanged(const std::u16string& temporary_text,

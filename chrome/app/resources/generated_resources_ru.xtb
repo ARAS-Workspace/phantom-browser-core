@@ -1939,7 +1939,7 @@
 <translation id="2498539833203011245">Свернуть</translation>
 <translation id="2498765460639677199">Огромный</translation>
 <translation id="2500471369733289700">Заблокировано в целях безопасности</translation>
-<translation id="2500915336169200382">Спросить Gemini об этом: <ph name="SELECTION" /></translation>
+<translation id="2500915336169200382">Спросить Gemini о "<ph name="SELECTION" />"</translation>
 <translation id="2501173422421700905">Cертификат приостановлен</translation>
 <translation id="2501797496290880632">Укажите быстрые клавиши</translation>
 <translation id="2501920221385095727">Залипание клавиш</translation>
@@ -10440,7 +10440,7 @@
         <ph name="BREAK" />
         <ph name="BREAK" />
         Узнать о том, какие данные собирает Google и как их использует, можно на странице <ph name="BEGIN_LINK2" />policies.google.com<ph name="END_LINK2" />.</translation>
-<translation id="9066782832737749352">Озвучивание текста</translation>
+<translation id="9066782832737749352">Преобразование текста в речь</translation>
 <translation id="9068598199622656904">Если нужно сочетание клавиш, можно нажимать их по одной, а не одновременно</translation>
 <translation id="9068878141610261315">Файлы такого типа не поддерживаются.</translation>
 <translation id="9069417381769492963">По вашему запросу нет закладок.</translation>
@@ -10659,7 +10659,6 @@
 <translation id="942296794412775122">Включить или отключить микрофон</translation>
 <translation id="942488123151518958">Приостановить (K)</translation>
 <translation id="942532530371314860">Приложение "<ph name="APP_NAME" />" предоставило доступ к вкладке Chrome и к аудио.</translation>
-<translation id="943744232549395906">Голосовой ввод остановлен.</translation>
 <translation id="945522503751344254">Отправить отзыв</translation>
 <translation id="947156494302904893">Сайты, которые вы посещаете, могут получать данные о том, что вы реальный человек</translation>
 <translation id="947329552760389097">&amp;Проверить элементы</translation>

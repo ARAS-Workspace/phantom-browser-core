@@ -1533,7 +1533,7 @@ Du kan administrere indstillingerne for denne konto ved at installere Family Lin
 <translation id="2182419606502127232">Inkluder mine serverlogs.</translation>
 <translation id="2184272387334793084">Log ind for at få adgang til dine adgangskoder og meget mere på alle dine enheder</translation>
 <translation id="2184515124301515068">Lad Chrome bestemme, hvornår websites må afspille lyd (anbefales)</translation>
-<translation id="2184754597051264978">Gemini kan ikke længere logge dig ind på <ph name="URL" /></translation>
+<translation id="2184754597051264978">Gemini vil ikke længere kunne logge dig ind på <ph name="URL" /></translation>
 <translation id="2186206192313702726">Google Lens</translation>
 <translation id="2186539124645132614">Start en ny chat med Gemini</translation>
 <translation id="2186711480981247270">Side delt fra en anden enhed</translation>
@@ -1808,7 +1808,7 @@ Du kan administrere indstillingerne for denne konto ved at installere Family Lin
 <translation id="2405057019351885107">Browseren, der øger din produktivitet</translation>
 <translation id="2405887402346713222">Enheds- og komponentserienumre</translation>
 <translation id="2406153734066939945">Vil du slette denne profil og de tilhørende data?</translation>
-<translation id="2406942743794219791">Bekræft den standardsøgemaskine, du vil bruge</translation>
+<translation id="2406942743794219791">Bekræft, hvilken standardsøgemaskine du vil bruge</translation>
 <translation id="2407671304279211586">Vælg DNS-udbyder</translation>
 <translation id="2408018932941436077">Gemmer kort</translation>
 <translation id="2408601796549249241">Gemini-feltet i bunden er åbent i fuld højde</translation>
@@ -10672,7 +10672,6 @@ Dette kan omfatte oplysninger om installeret software, filer, din browser, enhed
 <translation id="942296794412775122">Mikrofon til/fra</translation>
 <translation id="942488123151518958">Sæt på pause (k)</translation>
 <translation id="942532530371314860"><ph name="APP_NAME" /> deler en Chrome-fane og lyd.</translation>
-<translation id="943744232549395906">Indtaling er stoppet</translation>
 <translation id="945522503751344254">Send feedback</translation>
 <translation id="947156494302904893">Websites, du besøger, kan verificere, at du er en rigtig person og ikke en bot</translation>
 <translation id="947329552760389097">&amp;Inspect Elements (Undersøg elementer)</translation>
@@ -10695,7 +10694,7 @@ Dette kan omfatte oplysninger om installeret software, filer, din browser, enhed
 <translation id="961856697154696964">Slet browserdata</translation>
 <translation id="962802172452141067">Bogmærkemappe i trævisning</translation>
 <translation id="963000966785016697">Søg på billedet med <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
-<translation id="964286338916298286">Din it-administrator har deaktiveret Chrome Goodies for din enhed.</translation>
+<translation id="964286338916298286">Din IT-administrator har deaktiveret Chrome Goodies for din enhed.</translation>
 <translation id="964790508619473209">Skærmopstilling</translation>
 <translation id="964903383988132751">Spørg Google om forrige fane: <ph name="TAB_TITLE" /></translation>
 <translation id="96535553604365597">Rapportér et problem med Google Cast</translation>

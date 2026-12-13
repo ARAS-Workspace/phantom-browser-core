@@ -1843,7 +1843,7 @@
 <translation id="2432882794929808179">앱 <ph name="APP_COUNT" />개 등록됨</translation>
 <translation id="2433237965825924228">분리형 웹 앱은 인증 기기 및 해당 기기에 액세스할 수 있는 스마트 카드를 제어합니다. 보통 스마트 카드에는 사용자를 인증하는 데 사용되는 식별자가 포함됩니다.</translation>
 <translation id="2433452467737464329">URL에 다음 검색어 매개변수를 추가하여 페이지를 자동으로 새로고침: chrome://network/?refresh=&lt;sec&gt;</translation>
-<translation id="2433507940547922241">모양</translation>
+<translation id="2433507940547922241">디자인</translation>
 <translation id="2434449159125086437">프린터를 설정할 수 없습니다. 설정을 확인하고 다시 시도해 보세요.</translation>
 <translation id="2434758125294431199">나에게 공유할 수 있는 사람을 선택하세요.</translation>
 <translation id="2434915728183570229">이제 휴대전화의 앱을 확인할 수 있습니다.</translation>
@@ -1953,7 +1953,7 @@
 <translation id="2498539833203011245">최소화</translation>
 <translation id="2498765460639677199">크게</translation>
 <translation id="2500471369733289700">개인 정보 보호를 위해 차단됨</translation>
-<translation id="2500915336169200382">Gemini에게 “<ph name="SELECTION" />”에 관해 물어보기</translation>
+<translation id="2500915336169200382">Gemini에게 '<ph name="SELECTION" />'에 관해 물어보기</translation>
 <translation id="2501173422421700905">인증서 보류</translation>
 <translation id="2501797496290880632">단축키 입력</translation>
 <translation id="2501920221385095727">고정키</translation>
@@ -2115,7 +2115,7 @@
 <translation id="2628874386573004005">Gemini와 새 채팅 시작하기</translation>
 <translation id="2629058811622993283">(모든 창 및 관련 앱에서) 앱 오디오도 공유</translation>
 <translation id="2629227353894235473">Android 앱 개발</translation>
-<translation id="2630703150574465936">Gemini가 내 계정을 사용하여 해당 사이트 및 앱에 자동으로 로그인하도록 허용했습니다.</translation>
+<translation id="2630703150574465936">Gemini가 내 계정을 사용하여 다음 사이트 및 앱에 자동으로 로그인하도록 허용했습니다.</translation>
 <translation id="2631498379019108537">앱 표시줄에 입력 옵션 표시</translation>
 <translation id="2632176111713971407">사이트에서 공유한 탭의 스크롤 및 확대/축소를 요청할 수 있음</translation>
 <translation id="2633212996805280240">'<ph name="EXTENSION_NAME" />'을(를) 삭제하시겠습니까?</translation>
@@ -5278,7 +5278,7 @@
 <translation id="5038818366306248416">이전에 <ph name="ORIGIN" />의 확장 프로그램을 일체 허용하지 않았습니다.</translation>
 <translation id="5039071832298038564">기기 네트워크 정보</translation>
 <translation id="5039804452771397117">허용</translation>
-<translation id="5040262127954254034">개인정보 보호</translation>
+<translation id="5040262127954254034">개인 정보 보호</translation>
 <translation id="5040823038948176460">추가 콘텐츠 설정</translation>
 <translation id="5041509233170835229">Chrome 앱</translation>
 <translation id="504194357571315770">조치 필요</translation>
@@ -8956,7 +8956,7 @@
 <translation id="7938881824185772026">실험실</translation>
 <translation id="793923212791838">이 사이트에서 기기를 사용할 수 없음</translation>
 <translation id="7939328347457537652">기기 인증서 관리</translation>
-<translation id="7939918959917132075">확장 프로그램에서 변경됨</translation>
+<translation id="7939918959917132075">확장 프로그램이 이 검색엔진으로 변경함</translation>
 <translation id="7940087892955752820">다른 애플리케이션에서 폴더를 사용 중이므로 공유를 취소할 수 없습니다. 다음번에 <ph name="SPECIFIC_NAME" />이 종료되면 폴더 공유가 취소됩니다.</translation>
 <translation id="7940265372707990269">정렬 기준: <ph name="SORT_TYPE" /></translation>
 <translation id="7941179291434537290">테더링 준비:</translation>
@@ -9357,7 +9357,7 @@
 <translation id="8239932336306009582">알림 전송이 허용되지 않음</translation>
 <translation id="8241040075392580210">해와 구름</translation>
 <translation id="8241338426526905580">인증서 없음</translation>
-<translation id="8241650983304689286">새 분할 보기에 탭 추가</translation>
+<translation id="8241650983304689286">새 분할 뷰에 탭 추가</translation>
 <translation id="8241868517363889229">북마크 조회 및 변경</translation>
 <translation id="8242273718576931540">기기를 이 네트워크에 연결할 수 없습니다. <ph name="BEGIN_LINK_LEARN_MORE" />자세히 알아보기<ph name="END_LINK_LEARN_MORE" /></translation>
 <translation id="8242370300221559051">Play 스토어 사용</translation>
@@ -9954,7 +9954,7 @@
 <translation id="8694596275649352090">절전 모드일 때 또는 덮개가 닫힌 경우 잠금</translation>
 <translation id="8695825812785969222">위치 열기(&amp;L)...</translation>
 <translation id="869884720829132584">애플리케이션 메뉴</translation>
-<translation id="869891660844655955">유효기간</translation>
+<translation id="869891660844655955">만료일</translation>
 <translation id="8699296325072357994">비밀번호 페이지의 콘텐츠 및 관련 정보가 Google로 전송되어 인적 검토자의 검토를 거칩니다. 비밀번호는 암호화되며, 누구에게도 공개되지 않습니다. <ph name="PASSWORD_CHANGE" /></translation>
 <translation id="8700416429250425628">런처 + 백스페이스</translation>
 <translation id="8702278591052316269">숨겨진 저장된 탭 그룹이 포함된 메뉴</translation>
@@ -10666,7 +10666,6 @@
 <translation id="942296794412775122">마이크 켜기/끄기</translation>
 <translation id="942488123151518958">일시중지(k)</translation>
 <translation id="942532530371314860"><ph name="APP_NAME" />에서 Chrome 탭과 오디오를 공유 중입니다.</translation>
-<translation id="943744232549395906">음성 입력 중지됨</translation>
 <translation id="945522503751344254">의견 보내기</translation>
 <translation id="947156494302904893">방문하는 사이트에서 내가 봇이 아니라 실제 사람인지 확인할 수 있습니다</translation>
 <translation id="947329552760389097">요소 검사(&amp;I)</translation>

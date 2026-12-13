@@ -67,6 +67,7 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
 #endif
                            public DevToolsFileHelper::Delegate {
   friend class DevToolsUIBindingsLoadNetworkResourceTest;
+  friend class DevToolsUIBindingsNavigationTest;
 
  public:
   class Delegate {
@@ -149,6 +150,13 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
   void RegisterExtensionsAPIForTesting(const std::string& origin,
                                        const std::string& script) {
     RegisterExtensionsAPI(origin, script);
+  }
+  bool has_frontend_host_for_testing() const {
+    return frontend_host_ != nullptr;
+  }
+  void ReadyToCommitNavigationForTesting(
+      content::NavigationHandle* navigation_handle) {
+    ReadyToCommitNavigation(navigation_handle);
   }
 
   static base::DictValue GetSyncInformationForProfile(Profile* profile);

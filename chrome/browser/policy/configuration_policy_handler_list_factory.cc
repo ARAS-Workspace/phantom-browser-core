@@ -1134,11 +1134,9 @@ std::unique_ptr<ConfigurationPolicyHandlerList> BuildHandlerList(
   }
 
   // Policies for all platforms - Start
-
   handlers->AddHandler(
-      std::make_unique<LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler>(
-          key::kLocalNetworkAccessIpAddressSpaceOverrides));
-
+      std::make_unique<
+          LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler>());
   handlers->AddHandler(std::make_unique<DefaultSensorsSettingPolicyHandler>());
   handlers->AddHandler(
       std::make_unique<autofill::AutofillSettingsPolicyHandler>(chrome_schema));

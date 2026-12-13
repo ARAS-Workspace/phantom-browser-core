@@ -5,12 +5,10 @@
 #include "chrome/browser/policy/local_network_access_ip_address_space_overrides_policy_handler.h"
 
 #include "base/values.h"
-#include "build/build_config.h"
 #include "chrome/common/pref_names.h"
 #include "components/policy/core/browser/policy_error_map.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
-#include "components/prefs/pref_value_map.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace policy {
@@ -22,8 +20,7 @@ namespace policy {
 // components/policy/test/data/pref_mapping/LocalNetworkAccessIpAddressSpaceOverrides.json
 
 TEST(LocalNetworkAccessIpAddressSpaceOverridesPolicyHandlerTest, ValidValues) {
-  LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler handler(
-      key::kLocalNetworkAccessIpAddressSpaceOverrides);
+  LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler handler;
   PolicyMap policies;
   PolicyErrorMap errors;
   base::ListValue list;
@@ -41,8 +38,7 @@ TEST(LocalNetworkAccessIpAddressSpaceOverridesPolicyHandlerTest, ValidValues) {
 
 TEST(LocalNetworkAccessIpAddressSpaceOverridesPolicyHandlerTest,
      InvalidSingleValue) {
-  LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler handler(
-      key::kLocalNetworkAccessIpAddressSpaceOverrides);
+  LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler handler;
   PolicyMap policies;
   PolicyErrorMap errors;
   base::ListValue list;
@@ -61,8 +57,7 @@ TEST(LocalNetworkAccessIpAddressSpaceOverridesPolicyHandlerTest,
 
 TEST(LocalNetworkAccessIpAddressSpaceOverridesPolicyHandlerTest,
      SomeInvalidValues) {
-  LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler handler(
-      key::kLocalNetworkAccessIpAddressSpaceOverrides);
+  LocalNetworkAccessIpAddressSpaceOverridesPolicyHandler handler;
   PolicyMap policies;
   PolicyErrorMap errors;
   base::ListValue list;

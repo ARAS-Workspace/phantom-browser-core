@@ -3848,6 +3848,43 @@
       "features": [
         "flush_queries_before_deleting_or_unbinding_fbo"
       ]
+    },
+    {
+      "id": 491,
+      "cr_bugs": [548085797],
+      "description": "Limit max texture image units to 13 on PowerVR GPUs.",
+      "os": {
+        "type": "android"
+      },
+      "gl_vendor": "Imagination.*",
+      "features": [
+        "max_texture_image_units_13"
+      ]
+    },
+    {
+      "id": 492,
+      "cr_bugs": [548127218],
+      "description": "Upload oversized nonzero mip levels via unpack buffer on PowerVR GPUs",
+      "os": {
+        "type": "android"
+      },
+      "gl_vendor": "Imagination.*",
+      "features": [
+        "upload_oversized_mip_levels_via_unpack_buffer"
+      ]
+    },
+    {
+      "id": 496,
+      "cr_bugs": [556870863],
+      "description": "Program binary cache entries can collide in Imagination's GLES driver",
+      "os": {
+        "type": "android"
+      },
+      "gl_vendor": "Imagination.*",
+      "gl_type": "angle_gles",
+      "features": [
+        "disable_program_cache"
+      ]
     }
   ]
 }

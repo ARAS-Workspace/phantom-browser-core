@@ -8053,7 +8053,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7249764475759804559">Includi questa app come opzione per l'apertura dei file</translation>
 <translation id="7250616558727237648">Il dispositivo con cui hai tentato di condividere il file non ha risposto. Riprova.</translation>
 <translation id="7251635775446614726">Messaggio dell'amministratore: "<ph name="CUSTOM_MESSAGE" />"</translation>
-<translation id="725310308981256997">Chiedere informazioni su questa pagina?</translation>
+<translation id="725310308981256997">Vuoi informazioni su questa pagina?</translation>
 <translation id="7253521419891527137">&amp;Ulteriori informazioni</translation>
 <translation id="725497546968438223">Pulsante della cartella Preferiti</translation>
 <translation id="7255935316994522020">Applica</translation>
@@ -10650,7 +10650,6 @@ Potrebbero essere incluse informazioni su software installati, file, browser, si
 <translation id="942296794412775122">Microfono on/off</translation>
 <translation id="942488123151518958">Metti in pausa (k)</translation>
 <translation id="942532530371314860"><ph name="APP_NAME" /> condivide l'audio e una scheda Chrome.</translation>
-<translation id="943744232549395906">Digitazione vocale interrotta</translation>
 <translation id="945522503751344254">Invia feedback</translation>
 <translation id="947156494302904893">I siti che visiti possono verificare che sei una persona reale e non un bot</translation>
 <translation id="947329552760389097">&amp;Ispeziona elementi</translation>

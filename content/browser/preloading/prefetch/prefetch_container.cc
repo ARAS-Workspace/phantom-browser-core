@@ -622,6 +622,8 @@ PrefetchContainer::~PrefetchContainer() {
   // https://chromium-review.googlesource.com/c/chromium/src/+/5657659/comments/0cfb14c0_3050963e
   //
   // TODO(crbug.com/356314759): Do it.
+
+  OnStale();
   NotifyObservers(&PrefetchContainerObserver::OnWillBeDestroyed);
 
   CancelStreamingURLLoaderIfNotServing();
@@ -1070,6 +1072,10 @@ void PrefetchContainer::SetLoadState(LoadState new_load_state) {
            << new_load_state;
 
   load_state_ = new_load_state;
+
+  if (IsPrefetchStale()) {
+    OnStale();
+  }
 }
 
 PrefetchContainer::LoadState PrefetchContainer::GetLoadState() const {
@@ -1953,8 +1959,14 @@ void PrefetchContainer::NotifyPrefetchResponseReceived(
 
   prefetch_container_metrics_.time_url_request_started =
       head.load_timing.request_start;
-  prefetch_container_metrics_.time_domain_lookup_started =
-      head.load_timing.connect_timing.domain_lookup_start;
+
+  // `connect_timing.domain_lookup_start` is null if the request reused an
+  // existing connection (e.g. socket reuse, Multiplexing of HTTP/2,3),
+  // or was served from the HTTP cache.
+  if (!head.load_timing.connect_timing.domain_lookup_start.is_null()) {
+    prefetch_container_metrics_.time_domain_lookup_started =
+        head.load_timing.connect_timing.domain_lookup_start;
+  }
 
   if (head.load_timing_internal_info.has_value()) {
     prefetch_container_metrics_.create_stream_delay =
@@ -2111,21 +2123,24 @@ void PrefetchContainer::RecordPrefetchDurationHistogram() {
       prefetch_container_metrics_.time_url_request_started.value() -
           prefetch_container_metrics_.time_prefetch_started.value());
 
-  CHECK(prefetch_container_metrics_.time_domain_lookup_started.has_value());
-  base::UmaHistogramTimes(
-      base::StrCat({
-          "Prefetch.PrefetchContainer.AddedToDomainLookupStarted.",
-          GetMetricsSuffix(),
-      }),
-      prefetch_container_metrics_.time_domain_lookup_started.value() -
-          prefetch_container_metrics_.time_added_to_prefetch_service.value());
-  base::UmaHistogramTimes(
-      base::StrCat({
-          "Prefetch.PrefetchContainer.PrefetchStartedToDomainLookupStarted.",
-          GetMetricsSuffix(),
-      }),
-      prefetch_container_metrics_.time_domain_lookup_started.value() -
-          prefetch_container_metrics_.time_prefetch_started.value());
+  // `time_domain_lookup_started` has no value if DNS resolution was not
+  // performed for this request (e.g. socket reuse or HTTP cache hit).
+  if (prefetch_container_metrics_.time_domain_lookup_started.has_value()) {
+    base::UmaHistogramTimes(
+        base::StrCat({
+            "Prefetch.PrefetchContainer.AddedToDomainLookupStarted2.",
+            GetMetricsSuffix(),
+        }),
+        prefetch_container_metrics_.time_domain_lookup_started.value() -
+            prefetch_container_metrics_.time_added_to_prefetch_service.value());
+    base::UmaHistogramTimes(
+        base::StrCat({
+            "Prefetch.PrefetchContainer.PrefetchStartedToDomainLookupStarted2.",
+            GetMetricsSuffix(),
+        }),
+        prefetch_container_metrics_.time_domain_lookup_started.value() -
+            prefetch_container_metrics_.time_prefetch_started.value());
+  }
 
   if (prefetch_container_metrics_.create_stream_delay.has_value()) {
     base::UmaHistogramTimes(base::StrCat({
@@ -2254,6 +2269,23 @@ void PrefetchContainer::RecordPrefetchContainerServedCountHistogram() {
       base::StrCat(
           {"Prefetch.PrefetchContainer.ServedCount.", GetMetricsSuffix()}),
       served_count_);
+}
+
+// Called when `this` is stale.
+// TODO(crbug.com/551306029): Currently, expiration of
+// `PrefetchCacheableDuration()` does not trigger `OnStale`
+// reactively. Support staleness notifications upon cache expiration.
+// For WebView Prefetch, this is no-op, because `PrefetchCacheableDuration()` is
+// longer than TTL so `PrefetchContainer` is destroyed before that.
+void PrefetchContainer::OnStale() {
+  if (!base::FeatureList::IsEnabled(features::kPrefetchOffTheMainThread)) {
+    return;
+  }
+  if (is_stale_notified_) {
+    return;
+  }
+  is_stale_notified_ = true;
+  NotifyObservers(&PrefetchContainerObserver::OnPrefetchStale);
 }
 
 }  // namespace content

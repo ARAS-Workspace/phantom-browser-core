@@ -1061,7 +1061,7 @@ void WebContentsViewAura::StartDragging(
 
   // We need to enable recursive tasks on the message loop so we can get
   // updates while in the system DoDragDrop loop.
-  DragOperation result_op;
+  DragOperation result_op = DragOperation::kNone;
   {
     gfx::NativeView content_native_view = GetContentNativeView();
     // The renderer-supplied `event_info.location` is untrusted. On Windows, a
@@ -1076,7 +1076,7 @@ void WebContentsViewAura::StartDragging(
          !env->is_touch_down()) ||
         (event_info.source == ui::mojom::DragEventSource::kMouse &&
          !env->IsMouseButtonDown())) {
-      web_contents_->SystemDragEnded(source_rwh);
+      EndDrag(std::move(source_rwh_weak_ptr), result_op);
       return;
     }
     if (event_info.source == ui::mojom::DragEventSource::kTouch) {
@@ -1090,7 +1090,7 @@ void WebContentsViewAura::StartDragging(
     // visible.
     if (!content_native_view->GetBoundsInScreen().Contains(trusted_location) ||
         !content_native_view->IsVisible()) {
-      web_contents_->SystemDragEnded(source_rwh);
+      EndDrag(std::move(source_rwh_weak_ptr), result_op);
       return;
     }
     base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
