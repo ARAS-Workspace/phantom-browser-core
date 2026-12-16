@@ -118,6 +118,12 @@ bool IsFormatSupported(viz::SharedImageFormat format,
     }
   }
 
+  // Don't allow creating for a client provided GMB. That is handled by
+  // OzoneImageBacking instead.
+  if (gmb_type != gfx::GpuMemoryBufferType::EMPTY_BUFFER) {
+    return false;
+  }
+
   if (format.is_multi_plane()) {
     if (gmb_type != gfx::GpuMemoryBufferType::EMPTY_BUFFER) {
       // Must prefer external sampler for GpuMemoryBuffers.

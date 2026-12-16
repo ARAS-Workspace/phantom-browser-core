@@ -7,6 +7,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/webid/account_selection_view.h"
 #include "chrome/browser/webid/identity_provider_permission_request.h"
@@ -288,9 +289,13 @@ bool IdentityDialogController::ShowVerifyingDialog(
     return false;
   }
   // Do not modify any member variables if the verifying dialog is not shown
-  // because the caller may have destroyed this object.
+  // or if showing it destroyed this object, e.g. because the dialog was
+  // dismissed right away.
+  base::WeakPtr<IdentityDialogController> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   if (account_view_->ShowVerifyingDialog(rp_data, idp_data, account,
-                                         sign_in_mode, rp_mode)) {
+                                         sign_in_mode, rp_mode) &&
+      weak_this) {
     DidInvokeShowUi();
     return true;
   }

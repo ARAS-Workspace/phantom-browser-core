@@ -6653,6 +6653,101 @@ TEST_F(RequestTest, FrameDetachDuringShowAccountsDialog) {
   EXPECT_FALSE(request_);
 }
 
+// Tests that the `Request` isn't used after closing the popup destroys it,
+// e.g. if closing the popup activates another tab. Regression tests for
+// crbug.com/574762567.
+class RequestDestroyedDuringCloseModalDialogTest : public RequestTest {
+ protected:
+  // Sets a dialog controller whose `CloseModalDialog()` synchronously destroys
+  // the active `Request`. Returns the dialog controller so that tests can set
+  // more expectations on it.
+  base::WeakPtr<TestDialogController> SetDialogControllerThatDestroysRequest(
+      const MockConfiguration& config) {
+    auto dialog_controller = std::make_unique<TestDialogController>(config);
+    base::WeakPtr<TestDialogController> weak_dialog_controller =
+        dialog_controller->AsWeakPtr();
+    SetDialogController(std::move(dialog_controller));
+    EXPECT_CALL(*weak_dialog_controller, CloseModalDialog).WillOnce([this]() {
+      RequestService::GetOrCreateForCurrentDocument(main_test_rfh())
+          ->DestroyActiveRequestForTesting();
+    });
+    return weak_dialog_controller;
+  }
+};
+
+// Tests the continuation popup calling `close()`.
+TEST_F(RequestDestroyedDuringCloseModalDialogTest, OnClose) {
+  MockConfiguration config = kConfigurationValid;
+  config.continue_on = GURL(kProviderUrlFull).Resolve("/more-permissions.php");
+  base::WeakPtr<TestDialogController> dialog_controller =
+      SetDialogControllerThatDestroysRequest(config);
+  std::unique_ptr<WebContents> modal(CreateTestWebContents());
+  EXPECT_CALL(*dialog_controller, ShowModalDialog)
+      .WillOnce(Return(modal.get()));
+
+  RunDontWaitForCallback(kDefaultRequestParameters, config);
+  ASSERT_TRUE(request_);
+  request_->OnClose();
+  EXPECT_FALSE(request_);
+  // `OnClose()` returned early, before recording the pop-up result.
+  histogram_tester_.ExpectTotalCount("Blink.FedCm.ContinueOn.PopupWindowResult",
+                                     0);
+}
+
+// Tests the continuation popup calling `resolve()`.
+TEST_F(RequestDestroyedDuringCloseModalDialogTest, OnResolve) {
+  MockConfiguration config = kConfigurationValid;
+  config.continue_on = GURL(kProviderUrlFull).Resolve("/more-permissions.php");
+  base::WeakPtr<TestDialogController> dialog_controller =
+      SetDialogControllerThatDestroysRequest(config);
+  std::unique_ptr<WebContents> modal(CreateTestWebContents());
+  EXPECT_CALL(*dialog_controller, ShowModalDialog)
+      .WillOnce(Return(modal.get()));
+
+  RunDontWaitForCallback(kDefaultRequestParameters, config);
+  ASSERT_TRUE(request_);
+  EXPECT_FALSE(request_->OnResolve(GURL(kProviderUrlFull),
+                                   /*account_id=*/std::nullopt,
+                                   blink::mojom::ResolveTokenParams::NewToken(
+                                       base::Value("an-access-token"))));
+  EXPECT_FALSE(request_);
+  // `OnResolve()` returned early, before recording the pop-up result.
+  histogram_tester_.ExpectTotalCount("Blink.FedCm.ContinueOn.PopupWindowResult",
+                                     0);
+}
+
+// Tests the login popup being completed by a native app login response.
+TEST_F(RequestDestroyedDuringCloseModalDialogTest, NativeAppLoginFinished) {
+  MockConfiguration config = kConfigurationValid;
+  config.accounts_dialog_action = AccountsDialogAction::kAddAccount;
+  base::WeakPtr<TestDialogController> dialog_controller =
+      SetDialogControllerThatDestroysRequest(config);
+  std::unique_ptr<WebContents> modal(CreateTestWebContents());
+  IdentityRequestDialogController::NativeAppResultCallback
+      native_result_callback;
+  EXPECT_CALL(*dialog_controller, ShowModalDialog)
+      .WillOnce(::testing::WithArg<4>(
+          [&native_result_callback,
+           &modal](IdentityRequestDialogController::NativeAppResultCallback
+                       callback) {
+            native_result_callback = std::move(callback);
+            return modal.get();
+          }));
+
+  RunDontWaitForCallback(kDefaultRequestParameters, config);
+  ASSERT_TRUE(request_);
+  ASSERT_TRUE(native_result_callback);
+  // `OnNativeAppLoginFinished()` should return early, before setting the IdP
+  // sign-in status.
+  EXPECT_CALL(*test_permission_delegate_, SetIdpSigninStatus).Times(0);
+  std::move(native_result_callback)
+      .Run(IdentityRequestDialogController::NativeAppResult{
+          IdentityRequestDialogController::NativeAppResult::Type::
+              kLoginFinished,
+          ""});
+  EXPECT_FALSE(request_);
+}
+
 // Test the continuation popup calling close().
 TEST_F(RequestTest, ContinuationPopupCallingClose) {
   RequestParameters parameters = kDefaultRequestParameters;
@@ -9489,6 +9584,80 @@ TEST_F(RequestTest, DismissIgnoredDuringRedirectTo) {
   histogram_tester.ExpectUniqueSample(
       "Blink.FedCm.Status.RequestIdToken",
       static_cast<int>(RequestIdTokenStatus::kSuccessUsingRedirectTo), 1);
+}
+
+// Tests that the `Request` isn't used after the `RedirectTo()` navigation
+// destroys it, e.g. if the navigation synchronously replaces the RP frame.
+// Regression test for crbug.com/576991116.
+TEST_F(RequestTest, DestroyedDuringRedirectToNavigation) {
+  MockConfiguration config = kConfigurationValid;
+  config.delay_token_response = true;
+
+  RequestService::GetOrCreateForCurrentDocument(main_test_rfh())
+      ->SetForceAllowRedirectToForTesting(true);
+
+  RunDontWaitForCallback(kDefaultRequestParameters, config);
+  ASSERT_TRUE(request_);
+
+  NiceMock<MockWebContentsObserver> observer(web_contents());
+  EXPECT_CALL(observer, DidStartNavigation(_))
+      .WillOnce([this](NavigationHandle* handle) {
+        RequestService::GetOrCreateForCurrentDocument(main_test_rfh())
+            ->DestroyActiveRequestForTesting();
+      });
+
+  CallRedirectTo(GURL(kProviderUrlFull),
+                 blink::mojom::RedirectParams::Tag::kGet,
+                 GURL("https://rp.example/redirect"), "");
+  EXPECT_FALSE(request_);
+
+  WaitForCurrentRequest(/*should_fast_forward=*/true);
+  // `RedirectTo()` returned early after the navigation, so the request was
+  // completed with an error by the destroyed `Request` instead.
+  EXPECT_EQ(request_helper_->status(), RequestTokenStatus::kError);
+  histogram_tester_.ExpectBucketCount(
+      "Blink.FedCm.Status.RequestIdToken",
+      static_cast<int>(RequestIdTokenStatus::kSuccessUsingRedirectTo), 0);
+}
+
+// Same as above, but `RedirectTo()` is called because the continuation pop-up
+// resolved with a redirect.
+TEST_F(RequestTest, DestroyedDuringRedirectToNavigationFromResolve) {
+  MockConfiguration config = kConfigurationValid;
+  config.continue_on = GURL(kProviderUrlFull).Resolve("/more-permissions.php");
+
+  RequestService::GetOrCreateForCurrentDocument(main_test_rfh())
+      ->SetForceAllowRedirectToForTesting(true);
+
+  auto dialog_controller = std::make_unique<TestDialogController>(config);
+  base::WeakPtr<TestDialogController> weak_dialog_controller =
+      dialog_controller->AsWeakPtr();
+  SetDialogController(std::move(dialog_controller));
+  std::unique_ptr<WebContents> modal(CreateTestWebContents());
+  EXPECT_CALL(*weak_dialog_controller, ShowModalDialog)
+      .WillOnce(Return(modal.get()));
+
+  RunDontWaitForCallback(kDefaultRequestParameters, config);
+  ASSERT_TRUE(request_);
+  ASSERT_EQ(request_->GetDialogType(), Request::DialogType::kContinueOnPopup);
+
+  NiceMock<MockWebContentsObserver> observer(web_contents());
+  EXPECT_CALL(observer, DidStartNavigation(_))
+      .WillOnce([this](NavigationHandle* handle) {
+        RequestService::GetOrCreateForCurrentDocument(main_test_rfh())
+            ->DestroyActiveRequestForTesting();
+      });
+
+  auto get_params = blink::mojom::RedirectGetParams::New();
+  get_params->url = GURL("https://rp.example/redirect");
+  EXPECT_TRUE(request_->OnResolve(
+      GURL(kProviderUrlFull), /*account_id=*/std::nullopt,
+      blink::mojom::ResolveTokenParams::NewRedirectTo(
+          blink::mojom::RedirectParams::NewGet(std::move(get_params)))));
+  EXPECT_FALSE(request_);
+  histogram_tester_.ExpectBucketCount(
+      "Blink.FedCm.Status.RequestIdToken",
+      static_cast<int>(RequestIdTokenStatus::kSuccessUsingRedirectTo), 0);
 }
 
 TEST_F(RequestTest, DisconnectViaFederatedRequestService) {

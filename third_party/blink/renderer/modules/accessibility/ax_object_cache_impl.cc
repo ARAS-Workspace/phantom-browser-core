@@ -2094,11 +2094,12 @@ void AXObjectCacheImpl::RemoveIncludedSubtree(AXObject* object,
     return;
   }
 
-  for (const auto& ax_child : object->CachedChildrenIncludingIgnored()) {
-    RemoveIncludedSubtree(ax_child, /* remove_root */ true);
+  for (const auto& ax_child : object->GuardedCachedChildrenIncludingIgnored()) {
+    RemoveIncludedSubtree(ax_child, /*remove_root=*/true);
   }
-  if (remove_root) {
-    Remove(object, /* notify_parent */ false);
+  // Removing the children can remove |object|.
+  if (remove_root && !object->IsDetached()) {
+    Remove(object, /*notify_parent=*/false);
   }
 }
 
@@ -2184,7 +2185,8 @@ void AXObjectCacheImpl::RemoveSubtreeInternal(
 
   // When removing children, use the cached children to avoid creating a child
   // just to destroy it.
-  for (AXObject* ax_included_child : object->CachedChildrenIncludingIgnored()) {
+  for (AXObject* ax_included_child :
+       object->GuardedCachedChildrenIncludingIgnored()) {
     if (ax_included_child->ParentObjectIfPresent() != object) {
       continue;
     }
@@ -2200,6 +2202,11 @@ void AXObjectCacheImpl::RemoveSubtreeInternal(
     } else {
       RemoveIncludedSubtree(ax_included_child, /* remove_root */ true);
     }
+  }
+
+  // Removing the children can remove |object|.
+  if (object->IsDetached()) {
+    return;
   }
 
   // The code below uses ChildrenChangedWithCleanLayout() instead of
@@ -5800,8 +5807,11 @@ void AXObjectCacheImpl::MarkAXSubtreeDirtyWithCleanLayout(AXObject* obj) {
     return;
   }
   if (!obj->IsIncludedInTree()) {
-    for (const auto& included_child : obj->ChildrenIncludingIgnored()) {
-      MarkAXSubtreeDirtyWithCleanLayout(included_child);
+    HeapVector<Member<AXObject>> children = obj->ChildrenIncludingIgnored();
+    for (AXObject* included_child : children) {
+      if (!included_child->IsDetached()) {
+        MarkAXSubtreeDirtyWithCleanLayout(included_child);
+      }
     }
     return;
   }

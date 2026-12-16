@@ -1222,6 +1222,13 @@
       depends_on: ["ControlledFrame"],
     },
     {
+      // Killswitch for preventing cross-origin relatedTarget on boundary
+      // events.
+      // https://issues.chromium.org/issues/574379564
+      name: "ClearCrossOriginRelatedTarget",
+      status: "stable",
+    },
+    {
       // Enables setting the `maxAge` option when creating a cookie in the
       // Cookie Store API.
       name: "CookieStoreAPIMaxAge",
@@ -3056,6 +3063,11 @@
       status: "stable",
     },
     {
+      // Kill switch for https://crbug.com/590484039.
+      name: "FontSinglePassTextIntercepts",
+      status: "stable",
+    },
+    {
       // crbug.com/393391746
       name: "FontStyleObliqueZeroDegreeAsNormal",
       status: "stable",
@@ -3275,6 +3287,11 @@
       status: "stable",
     },
     {
+      // Kill switch for https://crbug.com/589815780.
+      name: "FontFaceCapabilitiesRangeValidation",
+      status: "stable",
+    },
+    {
       // Fixed https://crbug.com/456164629, so this will be shipped in M150
       // and can be removed in M152.
       name: "HitTestBorderRadiusForStackingContext",
@@ -3382,6 +3399,14 @@
     {
       name: "HTMLParserYieldByUserTiming",
       status: "test",
+    },
+    {
+      // Defers image loads triggered from
+      // HTMLPlugInElement::CustomStyleForLayoutObject to a DOM manipulation
+      // task instead of loading synchronously during style recalc.
+      // https://crbug.com/575053155
+      name: "HTMLPlugInDeferStyleRecalcImageLoad",
+      status: "stable",
     },
     {
       // When enabled, specifies visual affordances for printing such as headers,
@@ -4936,6 +4961,13 @@
       status: "stable",
     },
     {
+      // Retarget coalesced and predicted events in PointerEvent across shadow
+      // boundaries.
+      // crbug.com/515272369
+      name: "RetargetEventsInPointerEventLists",
+      status: "stable",
+    },
+    {
       // If enabled, makes the root scrollbars' foreground elements follow the
       // browser
       name: "RootScrollbarFollowsBrowserTheme",
@@ -5028,6 +5060,13 @@
     // Spec: https://w3c.github.io/webrtc-svc/
     {
       name: "RTCSvcScalabilityMode",
+      status: "stable",
+    },
+    {
+      // Prevents PositionLeadingFloats from positioning floats inside ruby
+      // columns, and verifies leading float item indices match in
+      // LineBreaker::HandleFloat. https://crbug.com/589800513
+      name: "RubySkipLeadingFloats",
       status: "stable",
     },
     {
@@ -5277,6 +5316,12 @@
     {
       // Killswitch M141.
       name: "SelectionHandleWithBottomClipped",
+      status: "stable",
+    },
+    {
+      // Skip pseudo-element inline leaves in AbstractLineBox::PositionForPoint.
+      // See https://crbug.com/589812279
+      name: "SelectionLineSkipPseudoElement",
       status: "stable",
     },
     {
@@ -5784,6 +5829,10 @@
       status: "stable",
     },
     {
+      name: "SvgImageDeferShutdown",
+      status: "stable",
+    },
+    {
       name: "SvgImageNonUniformScalingFix",
       status: "stable",
     },
@@ -5836,6 +5885,10 @@
     },
     {
       name: "SvgUseNestedResourceDocumentsDelayLoad",
+      status: "stable",
+    },
+    {
+      name: "SyncCrossDocumentAnimationTiming",
       status: "stable",
     },
     {
@@ -6390,6 +6443,11 @@
     },
     {
       name: "ViewTransitionAsyncFinished",
+      status: "stable",
+    },
+    {
+      // https://crbug.com/578671521
+      name: "TextEncodingDetectorTldHint",
       status: "stable",
     },
     {

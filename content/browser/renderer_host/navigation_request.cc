@@ -112,6 +112,7 @@
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/service_worker/service_worker_main_resource_handle.h"
+#include "content/browser/service_worker/service_worker_security_utils.h"
 #include "content/browser/site_info.h"
 #include "content/browser/site_instance_impl.h"
 #include "content/browser/storage_partition_impl.h"
@@ -1822,6 +1823,28 @@ NavigationRequest::NavigationRequest(
     }
   }
 
+  // Disclose the full URL in COEP reports only if it was requested by a
+  // document same-origin with the parent, which therefore already knows it.
+  // Only a new renderer-initiated navigation gets its URL from the initiator.
+  // Others (history, reload, restore...) get it from session history.
+  //
+  // Best effort: this may miss some navigations whose URL did come from a
+  // same-origin initiator. That's fine, they only get a less detailed report.
+  // What must not happen is disclosing a URL the parent didn't know.
+  RenderFrameHostImpl* parent = GetParentFrameOrOuterDocument();
+  RenderFrameHostImpl* initiator = GetInitiatorDocumentRenderFrameHost();
+  if (!browser_initiated &&
+      common_params_->navigation_type ==
+          blink::mojom::NavigationType::DIFFERENT_DOCUMENT &&
+      !common_params_->is_history_navigation_in_new_child_frame && parent &&
+      initiator &&
+      initiator->GetLastCommittedOrigin().IsSameOriginWith(
+          parent->GetLastCommittedOrigin())) {
+    coep_report_url_ = original_url_;
+  } else {
+    coep_report_url_ = original_url_.DeprecatedGetOriginAsURL();
+  }
+
   ComputeDownloadPolicy();
 
   // Ensure the blink::RuntimeFeatureStateContext is initialized.
@@ -1878,6 +1901,10 @@ NavigationRequest::NavigationRequest(
   if (frame_tree_node_->IsInFencedFrameTree()) {
     commit_params_->frame_policy.sandbox_flags |=
         blink::kFencedFrameForcedSandboxFlags;
+  }
+
+  if (common_params_->url.IsAboutSrcdoc()) {
+    commit_params_->srcdoc_value = frame_tree_node_->srcdoc_value();
   }
 
   if (from_begin_navigation_) {
@@ -2100,13 +2127,14 @@ NavigationRequest::NavigationRequest(
   if (NeedsUrlLoader() && common_params_->url.SchemeIsHTTPOrHTTPS()) {
     if (GetContentClient()->browser()->ShouldPreconnectNavigation(
             frame_tree_node_->current_frame_host()) &&
-        IsAllowedByConnectionAllowlist(/*is_redirect=*/false)) {
+        IsAllowedByConnectionAllowlist(/*is_redirect=*/false,
+                                       /*should_report=*/false)) {
       auto* storage_partition =
           frame_tree_node_->current_frame_host()->GetStoragePartition();
 
       // Initiator frame's `network_restriction_id` is not passed because the
       // preconnection has already been checked against the connection-allowlist
-      // by the `IsAllowedByConnectionAllowlist(false)` call above.
+      // by the `IsAllowedByConnectionAllowlist()` call above.
       storage_partition->GetNetworkContext()->PreconnectSockets(
           1, common_params_->url, network::mojom::CredentialsMode::kInclude,
           GetIsolationInfo().network_anonymization_key(),
@@ -2423,8 +2451,15 @@ void NavigationRequest::BeginNavigation() {
     std::move(begin_navigation_callback_for_testing_).Run();
   }
 
+  base::WeakPtr<NavigationRequest> weak_self(weak_factory_.GetWeakPtr());
   if (MaybeStartPrerenderingActivationChecks()) {
     // BeginNavigationImpl() will be called after the checks.
+    return;
+  }
+  if (!weak_self) {
+    // DO NOT ADD CODE after this. The previous call to
+    // MaybeStartPrerenderingActivationChecks() has destroyed the
+    // NavigationRequest.
     return;
   }
 
@@ -2828,7 +2863,8 @@ void NavigationRequest::BeginNavigationImpl() {
   }
 
   // Connection Allowlist: check whether navigation to the url is allowed.
-  if (!IsAllowedByConnectionAllowlist(/*is_redirect=*/false)) {
+  if (!IsAllowedByConnectionAllowlist(/*is_redirect=*/false,
+                                      /*should_report=*/true)) {
     // Record that this navigation is blocked by the initiator's
     // Connection-Allowlist before StartNavigation() notifies observers. This
     // lets observers (e.g. //chrome's LoadingPredictor) suppress speculative
@@ -2955,7 +2991,7 @@ void NavigationRequest::BeginNavigationImpl() {
       // [spec]: https://html.spec.whatwg.org/C/#process-a-navigate-response
       // 4. if [...] the result of checking a navigation response's adherence to
       // its embedder policy [...], then set failure to true.
-      if (!CheckResponseAdherenceToCoep(common_params_->url)) {
+      if (!CheckResponseAdherenceToCoep()) {
         OnRequestFailedInternal(network::URLLoaderCompletionStatus(
                                     network::mojom::BlockedByResponseReason::
                                         kCoepFrameResourceNeedsCoepHeader),
@@ -3478,6 +3514,21 @@ NavigationRequest::CreatePolicyContainerForBlink() {
 
   return policy_container_builder_->CreatePolicyContainerForBlink();
 }
+
+base::WeakPtr<ServiceWorkerClient>
+NavigationRequest::GetCommittedServiceWorkerClient() const {
+  if (DidEncounterError() || !service_worker_handle_) {
+    return nullptr;
+  }
+  base::WeakPtr<ServiceWorkerClient> service_worker_client =
+      service_worker_handle_->service_worker_client();
+  if (!service_worker_client ||
+      !service_worker_client->is_response_committed()) {
+    return nullptr;
+  }
+  return service_worker_client;
+}
+
 scoped_refptr<PolicyContainerHost> NavigationRequest::GetPolicyContainerHost() {
   CHECK_GE(state_, READY_TO_COMMIT);
   // It is invalid calling this method after `TakePolicyContainerHost()`.
@@ -3551,6 +3602,12 @@ bool NavigationRequest::ShouldClearParsedHeadersOnTestReceiveRedirect() {
   return false;
 }
 
+bool NavigationRequest::ShouldClearParsedHeadersOnTestReceiveResponse() {
+  // This method is only for testing and thus must do nothing and return `false`
+  // here.
+  return false;
+}
+
 void NavigationRequest::OnRequestRedirected(
     const net::RedirectInfo& redirect_info,
     const net::NetworkAnonymizationKey& network_anonymization_key,
@@ -3560,7 +3617,8 @@ void NavigationRequest::OnRequestRedirected(
   ScopedCrashKeys crash_keys(*this);
 
   if (!was_redirected_ &&
-      !IsAllowedByConnectionAllowlist(/*is_redirect=*/true)) {
+      !IsAllowedByConnectionAllowlist(/*is_redirect=*/true,
+                                      /*should_report=*/true)) {
     // As in BeginNavigationImpl(), record that this navigation is blocked by
     // the initiator's Connection-Allowlist so observers can suppress
     // speculative network activity for it. (Today no speculative work runs
@@ -4947,7 +5005,7 @@ void NavigationRequest::OnResponseStarted(
   // [spec]: https://html.spec.whatwg.org/C/#process-a-navigate-response
   // 4. if [...] the result of checking a navigation response's adherence to its
   // embedder policy [...], then set failure to true.
-  if (!CheckResponseAdherenceToCoep(url)) {
+  if (!CheckResponseAdherenceToCoep()) {
     OnRequestFailedInternal(network::URLLoaderCompletionStatus(
                                 network::mojom::BlockedByResponseReason::
                                     kCoepFrameResourceNeedsCoepHeader),
@@ -5717,7 +5775,7 @@ void NavigationRequest::OnStartChecksComplete(
   // Only initialize the ServiceWorkerMainResourceHandle if it can be created
   // for this frame.
   bool can_create_service_worker =
-      (frame_tree_node_->pending_frame_policy().sandbox_flags &
+      (commit_params_->frame_policy.sandbox_flags &
        network::mojom::WebSandboxFlags::kOrigin) !=
       network::mojom::WebSandboxFlags::kOrigin;
   if (can_create_service_worker) {
@@ -6451,8 +6509,14 @@ void NavigationRequest::InheritServiceWorkerControllerFromParentIfNeeded() {
   if (!parent_service_worker_client) {
     return;
   }
+  if (!service_worker_security_utils::
+          AreOriginsCompatibleForServiceWorkerClient(
+              parent->GetLastCommittedOrigin(),
+              parent_service_worker_client->key().origin())) {
+    return;
+  }
 
-  if ((frame_tree_node_->pending_frame_policy().sandbox_flags &
+  if ((commit_params_->frame_policy.sandbox_flags &
        network::mojom::WebSandboxFlags::kOrigin) ==
       network::mojom::WebSandboxFlags::kOrigin) {
     return;
@@ -7516,7 +7580,8 @@ void NavigationRequest::UpdateSiteInfo(
   SetExpectedProcess(post_redirect_process);
 }
 
-bool NavigationRequest::IsAllowedByConnectionAllowlist(bool is_redirect) {
+bool NavigationRequest::IsAllowedByConnectionAllowlist(bool is_redirect,
+                                                       bool should_report) {
   // The connection allowlist base feature is the kill switch for the feature.
   // It is checked first. Then connection allowlist also requires origin trial
   // enabled. In order to check the origin trial status, the initiator policy
@@ -7551,8 +7616,13 @@ bool NavigationRequest::IsAllowedByConnectionAllowlist(bool is_redirect) {
   net::NetworkAnonymizationKey network_anonymization_key;
   std::optional<base::UnguessableToken> reporting_source;
 
+  // A null `network_context` means no violation reports will be queued. Don't
+  // report when the caller asks not to (e.g. for speculative preconnect
+  // checks), or for history navigations: their URLs come from session history,
+  // not from the initiator, so reporting them to the initiator would leak
+  // URLs of other pages in the session history. See crbug.com/572312779.
   RenderFrameHostImpl* initiator_rfh = GetInitiatorDocumentRenderFrameHost();
-  if (initiator_rfh) {
+  if (initiator_rfh && should_report && !IsHistory()) {
     network_context =
         initiator_rfh->GetProcess()->GetStoragePartition()->GetNetworkContext();
     network_anonymization_key = initiator_rfh->GetIsolationInfoForSubresources()
@@ -9074,11 +9144,11 @@ void NavigationRequest::DidCommitNavigation(
     frame_tree_node()->SetCollapsed(false);
   }
 
-  if (service_worker_handle_ &&
-      service_worker_handle_->service_worker_client()) {
+  if (base::WeakPtr<ServiceWorkerClient> service_worker_client =
+          GetCommittedServiceWorkerClient()) {
     // Notify the service worker navigation handle that the navigation finished
     // committing.
-    service_worker_handle_->service_worker_client()->OnEndNavigationCommit();
+    service_worker_client->OnEndNavigationCommit();
   }
 
   // TODO(crbug.com/40249865): consider using NavigationOrDocumentHandle
@@ -10639,7 +10709,7 @@ NavigationRequest::ComputeIntegrityPolicies() {
 //
 // Return whether the child's |coep| is compatible with its parent's COEP. It
 // also sends COEP reports if needed.
-bool NavigationRequest::CheckResponseAdherenceToCoep(const GURL& url) {
+bool NavigationRequest::CheckResponseAdherenceToCoep() {
   const auto& coep =
       policy_container_builder_->FinalPolicies().cross_origin_embedder_policy;
 
@@ -10662,7 +10732,7 @@ bool NavigationRequest::CheckResponseAdherenceToCoep(const GURL& url) {
   if (CoepBlockIframe(parent_coep.report_only_value, coep.value,
                       is_credentialless())) {
     if (parent_coep_reporter) {
-      parent_coep_reporter->QueueNavigationReport(redirect_chain_[0],
+      parent_coep_reporter->QueueNavigationReport(coep_report_url_,
                                                   /*report_only=*/true);
     }
   }
@@ -10677,7 +10747,7 @@ bool NavigationRequest::CheckResponseAdherenceToCoep(const GURL& url) {
   // response, "navigation", parentPolicy's reporting endpoint, "enforce", and
   // target's container document's relevant settings object.
   if (parent_coep_reporter) {
-    parent_coep_reporter->QueueNavigationReport(redirect_chain_[0],
+    parent_coep_reporter->QueueNavigationReport(coep_report_url_,
                                                 /*report_only=*/false);
   }
 
@@ -10706,7 +10776,7 @@ NavigationRequest::EnforceCOEP() {
     return std::nullopt;
   }
   return network::CrossOriginResourcePolicy::IsNavigationBlocked(
-      url, redirect_chain_[0], parent_frame->GetLastCommittedOrigin(),
+      url, coep_report_url_, parent_frame->GetLastCommittedOrigin(),
       *response_head_, request_destination(),
       parent_frame->cross_origin_embedder_policy(),
       parent_frame->coep_reporter());

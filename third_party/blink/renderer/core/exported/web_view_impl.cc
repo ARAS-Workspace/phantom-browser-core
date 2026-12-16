@@ -655,6 +655,9 @@ WebViewImpl::WebViewImpl(
 
 WebViewImpl::~WebViewImpl() {
   DCHECK(!page_);
+  // A page popup must never outlive its opener WebViewImpl: its
+  // `opener_web_view_` is a raw pointer that would dangle.
+  CHECK(!page_popup_);
 }
 
 void WebViewImpl::SetTabKeyCyclesThroughElements(bool value) {
@@ -1073,6 +1076,10 @@ WebInputEventResult WebViewImpl::SendContextMenuEvent() {
 
 WebPagePopupImpl* WebViewImpl::OpenPagePopup(PagePopupClient* client) {
   CHECK(client);
+  if (is_closing_) {
+    // In Close(), we cannot create a new page popup.
+    return nullptr;
+  }
 
   // This guarantees there is never more than 1 PagePopup active at a time.
   // CancelPagePopup may fire a synchronous change event when a select element
@@ -1086,7 +1093,21 @@ WebPagePopupImpl* WebViewImpl::OpenPagePopup(PagePopupClient* client) {
     DCHECK(!page_popup_);
   }
 
-  LocalFrame* opener_frame = client->OwnerElement().GetDocument().GetFrame();
+  // CancelPagePopup() above (and NotifyPopupOpeningObservers() in the callers)
+  // can run author script synchronously, before the popup client has recorded
+  // the popup it is about to open. That script may move the owner element into
+  // a document that belongs to a different WebView, or into one that is no
+  // longer active. A popup created in that state would be bound to `this`
+  // through `opener_web_view_` while ChromeClientImpl::DocumentDetached() no
+  // longer recognizes it as ours, so it would outlive `this`. Refuse to open
+  // the popup unless the owner still lives in an active document of our Page.
+  Document& owner_document = client->OwnerElement().GetDocument();
+  LocalFrame* opener_frame = owner_document.GetFrame();
+  if (!opener_frame || opener_frame->GetPage() != page_.Get() ||
+      !owner_document.IsActive()) {
+    return nullptr;
+  }
+
   WebLocalFrameImpl* web_opener_frame =
       WebLocalFrameImpl::FromFrame(opener_frame);
 
@@ -1139,8 +1160,11 @@ void WebViewImpl::ClosePagePopup(PagePopup* popup) {
 }
 
 void WebViewImpl::CleanupPagePopup() {
-  page_popup_ = nullptr;
-  DisablePopupMouseWheelEventListener();
+  if (page_popup_) {
+    page_popup_->ClearOpenerWebView();
+    page_popup_ = nullptr;
+    DisablePopupMouseWheelEventListener();
+  }
 }
 
 void WebViewImpl::UpdatePagePopup() {
@@ -1167,13 +1191,13 @@ void WebViewImpl::DisablePopupMouseWheelEventListener() {
   // TODO(kenrb): Concerns the same as in enablePopupMouseWheelEventListener.
   // See https://crbug.com/566130
   DCHECK(popup_mouse_wheel_event_listener_);
+  EventListener* listener = popup_mouse_wheel_event_listener_.Release();
   Document* document =
       local_root_with_empty_mouse_wheel_listener_->GetDocument();
   if (document) {
     // Document may have already removed the event listener, for instance, due
     // to a navigation, but remove it anyway.
-    document->removeEventListener(event_type_names::kMousewheel,
-                                  popup_mouse_wheel_event_listener_.Release(),
+    document->removeEventListener(event_type_names::kMousewheel, listener,
                                   false);
   }
   local_root_with_empty_mouse_wheel_listener_ = nullptr;
@@ -1196,6 +1220,8 @@ void WebViewImpl::Close() {
   CHECK(page_);
   DCHECK(AllInstances().Contains(this));
   AllInstances().erase(this);
+
+  is_closing_ = true;
 
   // Ensure if we have a page popup we cancel it immediately as we do not
   // want page popups to re-enter WebViewImpl during our shutdown.

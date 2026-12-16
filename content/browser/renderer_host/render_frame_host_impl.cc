@@ -433,6 +433,12 @@ class RenderFrameHostOrProxy {
 
 namespace {
 
+// Kill switch for returning true (inactive) from
+// RenderFrameHostImpl::IsInactiveAndDisallowActivation() when called on a
+// speculative or pending commit RenderFrameHost.
+BASE_FEATURE(kDisallowActivationForSpeculativeAndPendingCommitRFH,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Maximum amount of time to wait for beforeunload/unload handlers to be
 // processed by the renderer process.
 constexpr base::TimeDelta kUnloadTimeout = base::Milliseconds(500);
@@ -9130,18 +9136,23 @@ bool RenderFrameHostImpl::IsInactiveAndDisallowActivation(uint64_t reason) {
       // We do not expect speculative or pending commit RenderFrameHosts to
       // generate events that require an active/inactive check. Don't crash the
       // browser process in case it comes from a compromised renderer, but kill
-      // the renderer to avoid further confusion.
+      // the renderer to avoid further confusion. Return true so that callers
+      // ignore the event instead of continuing to process it (e.g. starting a
+      // navigation) on behalf of a process that is being terminated.
       bad_message::ReceivedBadMessage(
           GetProcess(), bad_message::RFH_INACTIVE_CHECK_FROM_SPECULATIVE_RFH);
-      return false;
+      return base::FeatureList::IsEnabled(
+          kDisallowActivationForSpeculativeAndPendingCommitRFH);
     case LifecycleStateImpl::kPendingCommit:
       // TODO(crbug.com/40174540): Understand the expected behaviour to
       // disallow activation for kPendingCommit RenderFrameHosts and update
-      // accordingly.
+      // accordingly. Like the speculative case above, kill the renderer and
+      // return true so that callers ignore the event.
       bad_message::ReceivedBadMessage(
           GetProcess(),
           bad_message::RFH_INACTIVE_CHECK_FROM_PENDING_COMMIT_RFH);
-      return false;
+      return base::FeatureList::IsEnabled(
+          kDisallowActivationForSpeculativeAndPendingCommitRFH);
     case LifecycleStateImpl::kActive:
       return false;
   }
@@ -12876,10 +12887,6 @@ void RenderFrameHostImpl::CommitNavigation(
 
   bool is_srcdoc = common_params->url.IsAboutSrcdoc();
   if (is_srcdoc) {
-    // TODO(wjmaclean): initialize this in NavigationRequest's constructor
-    // instead.
-    commit_params->srcdoc_value =
-        navigation_request->frame_tree_node()->srcdoc_value();
     // Main frame srcdoc navigation are meaningless. They are blocked whenever a
     // navigation attempt is made. It shouldn't reach CommitNavigation.
     CHECK(!is_main_frame());
@@ -15751,8 +15758,16 @@ bool RenderFrameHostImpl::ValidateURLAndOrigin(
       navigation_request
           ? navigation_request->GetUrlInfo().embedder_isolation_info
           : EmbedderIsolationInfo::CreateNone();
+  // Use `is_sandboxed` from `navigation_request` (if provided) to represent the
+  // newly committing document's sandbox state (which can differ from this
+  // RFH's active document sandbox state prior to commit, e.g. due to CSP
+  // sandbox response headers). When there is no `navigation_request` (e.g.,
+  // synchronous about:blank commits), fall back to the frame's active sandbox
+  // flags.
   bool is_sandboxed =
-      navigation_request && navigation_request->GetUrlInfo().is_sandboxed;
+      navigation_request
+          ? navigation_request->GetUrlInfo().is_sandboxed
+          : IsSandboxed(network::mojom::WebSandboxFlags::kOrigin);
 
   // Attempts to commit certain off-limits URL should be caught more strictly
   // than our FilterURL checks.  If a renderer violates this policy, it
@@ -16145,12 +16160,38 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
     if (is_synchronous_about_blank_commit &&
         params->origin.scheme() != url::kFileScheme &&
         (!frame_tree_->is_guest() ||
-         !base::FeatureList::IsEnabled(features::kGuestViewMPArch)) &&
-        !params->origin.opaque() &&
-        !params->origin.CanBeDerivedFrom(last_committed_origin_.GetURL())) {
-      bad_message::ReceivedBadMessage(
-          GetProcess(), bad_message::RFHI_SYNCHONOUS_COMMIT_ORIGIN_MISMATCH);
-      return false;
+         !base::FeatureList::IsEnabled(features::kGuestViewMPArch))) {
+      bool origin_matches = false;
+      if (last_committed_origin_.opaque()) {
+        // When the browser-derived origin is opaque, the renderer-reported
+        // origin must also be opaque with a matching precursor.
+        // TODO(crbug.com/486082219): Compare origin nonces as well once nonces
+        // are synchronized for popups opened from CSP-sandboxed documents with
+        // allow-popups-to-escape-sandbox.
+        origin_matches =
+            params->origin.opaque() &&
+            params->origin.GetTupleOrPrecursorTupleIfOpaque() ==
+                last_committed_origin_.GetTupleOrPrecursorTupleIfOpaque();
+      } else if (params->origin.opaque()) {
+        // The browser-derived origin is not opaque but the renderer-reported
+        // one is. This can legitimately (but incorrectly) happen for popups
+        // opened from CSP-sandboxed documents with
+        // allow-popups-to-escape-sandbox, where the browser sees no sandbox
+        // flags on the frame but the renderer still inherits CSP sandbox flags
+        // for the document.
+        // TODO(crbug.com/486082219): Remove this handling once the incorrect
+        // case above can no longer happen and browser & renderer origins are
+        // always consistent.
+        origin_matches = true;
+      } else {
+        origin_matches =
+            params->origin.CanBeDerivedFrom(last_committed_origin_.GetURL());
+      }
+      if (!origin_matches) {
+        bad_message::ReceivedBadMessage(
+            GetProcess(), bad_message::RFHI_SYNCHRONOUS_COMMIT_ORIGIN_MISMATCH);
+        return false;
+      }
     }
 
     // Fill the redirect chain for the NavigationRequest. Since this is only for
@@ -16684,6 +16725,8 @@ void RenderFrameHostImpl::TakeNewDocumentPropertiesFromNavigation(
   blink::StorageKey storage_key_to_commit = CalculateStorageKey(
       origin, base::OptionalToPtr(provisional_storage_key.nonce()));
   SetStorageKey(storage_key_to_commit);
+  document_associated_data_->set_service_worker_client(
+      navigation_request->GetCommittedServiceWorkerClient());
 
   coep_reporter_ = navigation_request->TakeCoepReporter();
 
@@ -17574,7 +17617,6 @@ void RenderFrameHostImpl::AddServiceWorkerClient(
             kEnteredBackForwardCacheBeforeServiceWorkerHostAdded);
   }
   CHECK(!service_worker_clients_.contains(uuid));
-  last_committed_service_worker_client_ = service_worker_client;
   service_worker_clients_[uuid] = std::move(service_worker_client);
 }
 
@@ -17589,7 +17631,7 @@ void RenderFrameHostImpl::RemoveServiceWorkerClient(const std::string& uuid) {
 base::WeakPtr<ServiceWorkerClient>
 RenderFrameHostImpl::GetLastCommittedServiceWorkerClient() {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
-  return last_committed_service_worker_client_;
+  return document_associated_data_->service_worker_client();
 }
 
 bool RenderFrameHostImpl::MaybeInterceptCommitCallback(

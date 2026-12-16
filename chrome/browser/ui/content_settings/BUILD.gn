@@ -99,6 +99,7 @@ source_set("browser_tests") {
     "//components/content_settings/core/test:test_support",
     "//components/subresource_filter/core/browser",
     "//ui/events:test_support",
+    "//ui/views:test_support",
   ]
 }
 

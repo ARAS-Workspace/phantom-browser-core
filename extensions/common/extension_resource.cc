@@ -6,6 +6,8 @@
 
 #include "base/check.h"
 #include "base/files/file_util.h"
+#include "build/build_config.h"
+#include "extensions/common/file_util.h"
 
 namespace extensions {
 
@@ -56,9 +58,9 @@ base::FilePath ExtensionResource::GetFilePath(
   // normalize file paths. Without normalization parent references, Windows
   // short paths, or different path capitalization will cause `IsParent` to
   // return false.
-  bool extension_root_normalization_skipped = false;
   base::FilePath normalized_extension_root;
-  if (!base::NormalizeFilePath(extension_root, &normalized_extension_root)) {
+  if (!file_util::NormalizeFilePath(extension_root,
+                                    &normalized_extension_root)) {
     return base::FilePath();
   }
 
@@ -83,11 +85,7 @@ base::FilePath ExtensionResource::GetFilePath(
   // We must resolve the absolute path of the combined path when
   // the relative path contains references to a parent folder (i.e., '..').
   // NormalizeFilePath will fail if the path doesn't exist.
-  if (base::FilePath full_path_normalized;
-      !extension_root_normalization_skipped &&
-      base::NormalizeFilePath(full_path, &full_path_normalized)) {
-    full_path = std::move(full_path_normalized);
-  } else {
+  if (!file_util::NormalizeFilePath(full_path, &full_path)) {
     return base::FilePath();
   }
 

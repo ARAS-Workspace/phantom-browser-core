@@ -4,9 +4,24 @@
 
 #include "third_party/blink/renderer/core/html/forms/internal_popup_menu.h"
 
+#include <string>
+#include <tuple>
+#include <utility>
+
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/time/time.h"
 #include "build/build_config.h"
+#include "cc/trees/layer_tree_host.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/input/web_coalesced_input_event.h"
+#include "third_party/blink/public/common/input/web_gesture_event.h"
+#include "third_party/blink/public/common/input/web_keyboard_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/web/web_autofill_client.h"
 #include "third_party/blink/public/web/web_document.h"
+#include "third_party/blink/renderer/core/accessibility/ax_context.h"
 #include "third_party/blink/renderer/core/css/media_feature_names.h"
 #include "third_party/blink/renderer/core/css/media_feature_overrides.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -14,18 +29,29 @@
 #include "third_party/blink/renderer/core/exported/web_page_popup_impl.h"
 #include "third_party/blink/renderer/core/exported/web_view_impl.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
+#include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/page/page_popup_controller.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/keyboard_codes.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
+#include "third_party/blink/renderer/platform/web_test_support.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
+#include "ui/accessibility/ax_mode.h"
 
 namespace blink {
 
@@ -190,6 +216,573 @@ TEST_F(InternalPopupMenuTest, ShowSelectDeviceScaleFactorBelowOne) {
 
   select->ShowPopup();
   EXPECT_TRUE(select->PopupIsVisible());
+}
+
+namespace {
+
+class PopupClosingAutofillClient final : public WebAutofillClient {
+ public:
+  enum class Action {
+    kNone,
+    kRemoveOwnerOnly,
+    kDisconnectWidgetOnly,
+    kRemoveOwnerAndDisconnectWidget,
+  };
+
+  PopupClosingAutofillClient(Element* owner,
+                             WebPagePopupImpl* popup,
+                             Action action)
+      : owner_(owner), popup_(popup), action_(action) {}
+
+  void UserGestureObserved() override {
+    ++gesture_count_;
+    if (action_ == Action::kNone) {
+      return;
+    }
+    WebPagePopupImpl* popup = std::exchange(popup_, nullptr);
+    Element* owner = owner_.Release();
+    if (owner && (action_ == Action::kRemoveOwnerOnly ||
+                  action_ == Action::kRemoveOwnerAndDisconnectWidget)) {
+      owner->remove();
+    }
+    if (popup && (action_ == Action::kDisconnectWidgetOnly ||
+                  action_ == Action::kRemoveOwnerAndDisconnectWidget)) {
+      popup->WidgetHostDisconnectedForTesting();
+    }
+  }
+
+  int GestureCount() const { return gesture_count_; }
+
+ private:
+  Persistent<Element> owner_;
+  raw_ptr<WebPagePopupImpl> popup_;
+  const Action action_;
+  int gesture_count_ = 0;
+};
+
+enum class PopupInputDispatchKind {
+  kPopupMouseDown,
+  kPopupGestureTap,
+  kPopupGestureTapDown,
+  kPopupKeyDown,
+  kOpenerForwardedKeyDown,
+};
+
+std::string ActionToString(PopupClosingAutofillClient::Action action) {
+  switch (action) {
+    case PopupClosingAutofillClient::Action::kNone:
+      return "None";
+    case PopupClosingAutofillClient::Action::kRemoveOwnerOnly:
+      return "RemoveOwnerOnly";
+    case PopupClosingAutofillClient::Action::kDisconnectWidgetOnly:
+      return "DisconnectWidgetOnly";
+    case PopupClosingAutofillClient::Action::kRemoveOwnerAndDisconnectWidget:
+      return "RemoveOwnerAndDisconnectWidget";
+  }
+}
+
+std::string DispatchKindToString(PopupInputDispatchKind dispatch_kind) {
+  switch (dispatch_kind) {
+    case PopupInputDispatchKind::kPopupMouseDown:
+      return "PopupMouseDown";
+    case PopupInputDispatchKind::kPopupGestureTap:
+      return "PopupGestureTap";
+    case PopupInputDispatchKind::kPopupGestureTapDown:
+      return "PopupGestureTapDown";
+    case PopupInputDispatchKind::kPopupKeyDown:
+      return "PopupKeyDown";
+    case PopupInputDispatchKind::kOpenerForwardedKeyDown:
+      return "OpenerForwardedKeyDown";
+  }
+}
+
+}  // namespace
+
+class InternalPopupMenuDisconnectTest
+    : public InternalPopupMenuTest,
+      public testing::WithParamInterface<
+          std::tuple<PopupClosingAutofillClient::Action,
+                     PopupInputDispatchKind>> {};
+
+// See crbug.com/585726394.
+TEST_P(InternalPopupMenuDisconnectTest,
+       DisconnectDuringPopupInputUserActivation) {
+  if (!RuntimeEnabledFeatures::PagePopupEnabled()) {
+    return;
+  }
+
+  const auto [action, dispatch_kind] = GetParam();
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.Initialize();
+  web_view->MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+
+  WebURL base_url = url_test_helpers::ToKURL("http://example.com/");
+  frame_test_helpers::LoadHTMLString(web_view->MainFrameImpl(), R"HTML(
+    <!DOCTYPE html>
+    <input id="date" type="date" value="2020-01-15">
+  )HTML",
+                                     base_url);
+
+  Document& document =
+      *web_view->MainFrameImpl()->GetDocument().Unwrap<Document>();
+  document.View()->UpdateAllLifecyclePhasesForTest();
+
+  Persistent<HTMLInputElement> date =
+      To<HTMLInputElement>(document.getElementById(AtomicString("date")));
+  ASSERT_TRUE(date);
+
+  LocalFrame::NotifyUserActivation(
+      document.GetFrame(), mojom::blink::UserActivationNotificationType::kTest);
+  date->showPicker(ASSERT_NO_EXCEPTION);
+  ASSERT_TRUE(date->IsPickerVisible());
+
+  WebPagePopupImpl* popup = web_view->GetPagePopup();
+  ASSERT_TRUE(popup);
+  Persistent<LocalFrame> popup_frame =
+      popup->GetDocument().Unwrap<Document>()->GetFrame();
+  ASSERT_TRUE(popup_frame);
+  popup->DidShowPopup();
+  static_cast<WebPagePopup*>(popup)->SetScreenRects(gfx::Rect(0, 0, 200, 200), gfx::Rect(0, 0, 200, 200));
+  LocalFrame::ConsumeTransientUserActivation(document.GetFrame());
+
+  PopupClosingAutofillClient autofill_client(date, popup, action);
+  web_view->MainFrameImpl()->SetAutofillClient(&autofill_client);
+
+  switch (dispatch_kind) {
+    case PopupInputDispatchKind::kPopupMouseDown: {
+      WebMouseEvent mouse_event(WebInputEvent::Type::kMouseDown,
+                                WebInputEvent::kNoModifiers,
+                                WebInputEvent::GetStaticTimeStampForTests());
+      mouse_event.button = WebMouseEvent::Button::kLeft;
+      mouse_event.SetPositionInWidget(10, 10);
+      mouse_event.SetPositionInScreen(10, 10);
+      mouse_event.click_count = 1;
+      static_cast<WebPagePopup*>(popup)->ProcessInputEventSynchronouslyForTesting(
+          WebCoalescedInputEvent(mouse_event, {}));
+      EXPECT_FALSE(popup_frame->GetEventHandler().MousePressed());
+      break;
+    }
+    case PopupInputDispatchKind::kPopupGestureTap: {
+      WebGestureEvent gesture_event(WebInputEvent::Type::kGestureTap,
+                                    WebInputEvent::kNoModifiers,
+                                    WebInputEvent::GetStaticTimeStampForTests(),
+                                    WebGestureDevice::kTouchscreen);
+      gesture_event.SetPositionInWidget(gfx::PointF(10, 10));
+      gesture_event.SetPositionInScreen(gfx::PointF(10, 10));
+      static_cast<WebPagePopup*>(popup)->ProcessInputEventSynchronouslyForTesting(
+          WebCoalescedInputEvent(gesture_event, {}));
+      break;
+    }
+    case PopupInputDispatchKind::kPopupGestureTapDown: {
+      WebGestureEvent gesture_event(WebInputEvent::Type::kGestureTapDown,
+                                    WebInputEvent::kNoModifiers,
+                                    WebInputEvent::GetStaticTimeStampForTests(),
+                                    WebGestureDevice::kTouchscreen);
+      gesture_event.SetPositionInWidget(gfx::PointF(10, 10));
+      gesture_event.SetPositionInScreen(gfx::PointF(10, 10));
+      static_cast<WebPagePopup*>(popup)->ProcessInputEventSynchronouslyForTesting(
+          WebCoalescedInputEvent(gesture_event, {}));
+      break;
+    }
+    case PopupInputDispatchKind::kPopupKeyDown: {
+      WebKeyboardEvent key_event(WebInputEvent::Type::kRawKeyDown,
+                                 WebInputEvent::kNoModifiers,
+                                 WebInputEvent::GetStaticTimeStampForTests());
+      key_event.windows_key_code = VKEY_DOWN;
+      static_cast<WebPagePopup*>(popup)->ProcessInputEventSynchronouslyForTesting(
+          WebCoalescedInputEvent(key_event, {}));
+      break;
+    }
+    case PopupInputDispatchKind::kOpenerForwardedKeyDown: {
+      WebKeyboardEvent key_event(WebInputEvent::Type::kRawKeyDown,
+                                 WebInputEvent::kNoModifiers,
+                                 WebInputEvent::GetStaticTimeStampForTests());
+      key_event.windows_key_code = VKEY_DOWN;
+      web_view->MainFrameViewWidget()->ProcessInputEventSynchronouslyForTesting(
+          WebCoalescedInputEvent(key_event, {}));
+      break;
+    }
+  }
+
+  web_view->MainFrameImpl()->SetAutofillClient(nullptr);
+  EXPECT_EQ(1, autofill_client.GestureCount());
+  EXPECT_TRUE(LocalFrame::HasTransientUserActivation(document.GetFrame()));
+  EXPECT_FALSE(date->IsPickerVisible());
+  EXPECT_FALSE(web_view->GetPagePopup());
+
+  if (action == PopupClosingAutofillClient::Action::kRemoveOwnerOnly) {
+    popup->WidgetHostDisconnectedForTesting();
+  }
+  test::RunPendingTasks();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    InternalPopupMenuDisconnectTest,
+    testing::Combine(
+        testing::Values(
+            PopupClosingAutofillClient::Action::kRemoveOwnerAndDisconnectWidget,
+            PopupClosingAutofillClient::Action::kDisconnectWidgetOnly,
+            PopupClosingAutofillClient::Action::kRemoveOwnerOnly),
+        testing::Values(PopupInputDispatchKind::kPopupMouseDown,
+                        PopupInputDispatchKind::kPopupGestureTap,
+                        PopupInputDispatchKind::kPopupGestureTapDown,
+                        PopupInputDispatchKind::kPopupKeyDown,
+                        PopupInputDispatchKind::kOpenerForwardedKeyDown)),
+    [](const testing::TestParamInfo<InternalPopupMenuDisconnectTest::ParamType>&
+           info) {
+      return ActionToString(std::get<0>(info.param)) + "_" +
+             DispatchKindToString(std::get<1>(info.param));
+    });
+
+TEST_F(InternalPopupMenuTest, PopupRemainsOpenAfterInputUserActivation) {
+  if (!RuntimeEnabledFeatures::PagePopupEnabled()) {
+    return;
+  }
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.Initialize();
+  web_view->MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+
+  WebURL base_url = url_test_helpers::ToKURL("http://example.com/");
+  frame_test_helpers::LoadHTMLString(web_view->MainFrameImpl(), R"HTML(
+    <!DOCTYPE html>
+    <input id="date" type="date" value="2020-01-15">
+  )HTML",
+                                     base_url);
+
+  Document& document =
+      *web_view->MainFrameImpl()->GetDocument().Unwrap<Document>();
+  document.View()->UpdateAllLifecyclePhasesForTest();
+
+  Persistent<HTMLInputElement> date =
+      To<HTMLInputElement>(document.getElementById(AtomicString("date")));
+  ASSERT_TRUE(date);
+
+  LocalFrame::NotifyUserActivation(
+      document.GetFrame(), mojom::blink::UserActivationNotificationType::kTest);
+  date->showPicker(ASSERT_NO_EXCEPTION);
+  ASSERT_TRUE(date->IsPickerVisible());
+
+  WebPagePopupImpl* popup = web_view->GetPagePopup();
+  ASSERT_TRUE(popup);
+  Persistent<LocalFrame> popup_frame =
+      popup->GetDocument().Unwrap<Document>()->GetFrame();
+  ASSERT_TRUE(popup_frame);
+  popup->DidShowPopup();
+  static_cast<WebPagePopup*>(popup)->SetScreenRects(gfx::Rect(0, 0, 200, 200), gfx::Rect(0, 0, 200, 200));
+  LocalFrame::ConsumeTransientUserActivation(document.GetFrame());
+
+  PopupClosingAutofillClient autofill_client(
+      nullptr, nullptr, PopupClosingAutofillClient::Action::kNone);
+  web_view->MainFrameImpl()->SetAutofillClient(&autofill_client);
+
+  WebMouseEvent mouse_event(WebInputEvent::Type::kMouseDown,
+                            WebInputEvent::kNoModifiers,
+                            WebInputEvent::GetStaticTimeStampForTests());
+  mouse_event.button = WebMouseEvent::Button::kLeft;
+  mouse_event.SetPositionInWidget(1, 1);
+  mouse_event.SetPositionInScreen(1, 1);
+  mouse_event.click_count = 1;
+  static_cast<WebPagePopup*>(popup)->ProcessInputEventSynchronouslyForTesting(
+      WebCoalescedInputEvent(mouse_event, {}));
+  EXPECT_TRUE(popup_frame->GetEventHandler().MousePressed());
+
+  WebKeyboardEvent key_event(WebInputEvent::Type::kRawKeyDown,
+                             WebInputEvent::kNoModifiers,
+                             WebInputEvent::GetStaticTimeStampForTests());
+  key_event.windows_key_code = VKEY_SHIFT;
+  static_cast<WebPagePopup*>(popup)->ProcessInputEventSynchronouslyForTesting(
+      WebCoalescedInputEvent(key_event, {}));
+
+  web_view->MainFrameImpl()->SetAutofillClient(nullptr);
+  EXPECT_EQ(2, autofill_client.GestureCount());
+  EXPECT_TRUE(LocalFrame::HasTransientUserActivation(document.GetFrame()));
+  EXPECT_TRUE(date->IsPickerVisible());
+  EXPECT_EQ(popup, web_view->GetPagePopup());
+
+  popup->ClosePopup();
+  popup->WidgetHostDisconnectedForTesting();
+  test::RunPendingTasks();
+}
+
+namespace {
+class ShowPickerOnEventListener final : public NativeEventListener {
+ public:
+  ShowPickerOnEventListener(WebViewImpl* web_view, HTMLInputElement* input)
+      : web_view_(web_view), input_(input) {}
+  void Invoke(ExecutionContext*, Event*) override {
+    if (!input_) {
+      return;
+    }
+    LocalFrame::NotifyUserActivation(
+        input_->GetDocument().GetFrame(),
+        mojom::blink::UserActivationNotificationType::kTest);
+    DummyExceptionStateForTesting exception_state;
+    input_->showPicker(exception_state);
+    if (web_view_) {
+      opened_popup_ = web_view_->GetPagePopup();
+      web_view_ = nullptr;
+    }
+  }
+  WebPagePopupImpl* OpenedPopup() const { return opened_popup_.get(); }
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(input_);
+    NativeEventListener::Trace(visitor);
+  }
+
+ private:
+  raw_ptr<WebViewImpl> web_view_;
+  Member<HTMLInputElement> input_;
+  scoped_refptr<WebPagePopupImpl> opened_popup_;
+};
+}  // namespace
+
+// See crbug.com/566377256.
+TEST_F(InternalPopupMenuTest, OpenPopupDuringPagehideOnWebViewClose) {
+  if (!RuntimeEnabledFeatures::PagePopupEnabled()) {
+    return;
+  }
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.Initialize();
+  WebURL base_url = url_test_helpers::ToKURL("http://example.com/");
+  frame_test_helpers::LoadHTMLString(web_view->MainFrameImpl(), R"HTML(
+    <!DOCTYPE html>
+    <div style="display: none">
+      <input id="color" type="color">
+      <input id="date" type="date">
+    </div>
+  )HTML",
+                                     base_url);
+
+  Document& document =
+      *web_view->MainFrameImpl()->GetDocument().Unwrap<Document>();
+  document.View()->UpdateAllLifecyclePhasesForTest();
+
+  Persistent<HTMLInputElement> color =
+      To<HTMLInputElement>(document.getElementById(AtomicString("color")));
+  ASSERT_TRUE(color);
+  Persistent<HTMLInputElement> date =
+      To<HTMLInputElement>(document.getElementById(AtomicString("date")));
+  ASSERT_TRUE(date);
+
+  auto* color_listener =
+      MakeGarbageCollected<ShowPickerOnEventListener>(web_view, color);
+  auto* date_listener =
+      MakeGarbageCollected<ShowPickerOnEventListener>(web_view, date);
+  document.domWindow()->addEventListener(event_type_names::kPagehide,
+                                         color_listener);
+  document.domWindow()->addEventListener(event_type_names::kPagehide,
+                                         date_listener);
+
+  web_view_helper.Reset();
+  EXPECT_FALSE(color->IsPickerVisible());
+  EXPECT_FALSE(date->IsPickerVisible());
+  {
+    ScopedWebTestMode web_test_mode(false);
+    if (WebPagePopupImpl* popup = color_listener->OpenedPopup()) {
+      popup->LayerTreeHostForTesting()->CompositeForTest(
+          base::TimeTicks::Now(), false, base::DoNothing());
+    }
+    if (WebPagePopupImpl* popup = date_listener->OpenedPopup()) {
+      popup->LayerTreeHostForTesting()->CompositeForTest(
+          base::TimeTicks::Now(), false, base::DoNothing());
+    }
+  }
+  test::RunPendingTasks();
+  color.Clear();
+  date.Clear();
+  ThreadState::Current()->CollectAllGarbageForTesting();
+}
+
+// See crbug.com/566377256.
+TEST_F(InternalPopupMenuTest, OpenPopupDuringChangeOnWebViewClose) {
+  if (!RuntimeEnabledFeatures::PagePopupEnabled()) {
+    return;
+  }
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.Initialize();
+  if (web_view->GetChromeClient().UseExternalPopupMenus()) {
+    return;
+  }
+  web_view->MainFrameViewWidget()->Resize(gfx::Size(800, 600));
+
+  WebURL base_url = url_test_helpers::ToKURL("http://example.com/");
+  frame_test_helpers::LoadHTMLString(web_view->MainFrameImpl(), R"HTML(
+    <!DOCTYPE html>
+    <select id="select">
+      <option>1</option>
+      <option>2</option>
+    </select>
+    <div style="display: none">
+      <input id="color" type="color">
+    </div>
+  )HTML",
+                                     base_url);
+
+  Document& document =
+      *web_view->MainFrameImpl()->GetDocument().Unwrap<Document>();
+  document.View()->UpdateAllLifecyclePhasesForTest();
+
+  auto* select =
+      To<HTMLSelectElement>(document.getElementById(AtomicString("select")));
+  ASSERT_TRUE(select);
+  Persistent<HTMLInputElement> color =
+      To<HTMLInputElement>(document.getElementById(AtomicString("color")));
+  ASSERT_TRUE(color);
+
+  select->ShowPopup();
+  EXPECT_TRUE(select->PopupIsVisible());
+
+  WebPagePopupImpl* popup = web_view->GetPagePopup();
+  ASSERT_TRUE(popup);
+  popup->DidShowPopup();
+
+  select->ProvisionalSelectionChanged(1);
+  auto* listener =
+      MakeGarbageCollected<ShowPickerOnEventListener>(web_view, color);
+  select->addEventListener(event_type_names::kChange, listener);
+
+  web_view_helper.Reset();
+  EXPECT_FALSE(color->IsPickerVisible());
+  if (WebPagePopupImpl* opened_popup = listener->OpenedPopup()) {
+    ScopedWebTestMode web_test_mode(false);
+    opened_popup->LayerTreeHostForTesting()->CompositeForTest(
+        base::TimeTicks::Now(), false, base::DoNothing());
+  }
+  test::RunPendingTasks();
+}
+
+// See crbug.com/566377256.
+TEST_F(InternalPopupMenuTest, CompositePopupAfterWebViewClosed) {
+  if (!RuntimeEnabledFeatures::PagePopupEnabled()) {
+    return;
+  }
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.Initialize();
+  WebURL base_url = url_test_helpers::ToKURL("http://example.com/");
+  frame_test_helpers::LoadHTMLString(web_view->MainFrameImpl(), R"HTML(
+    <select id="sel">
+      <option>1</option>
+      <option>2</option>
+    </select>
+  )HTML",
+                                     base_url);
+  Document& document =
+      *web_view->MainFrameImpl()->GetDocument().Unwrap<Document>();
+  document.View()->UpdateAllLifecyclePhasesForTest();
+
+  auto* sel =
+      To<HTMLSelectElement>(document.getElementById(AtomicString("sel")));
+  ASSERT_TRUE(sel);
+  auto* menu = MakeGarbageCollected<InternalPopupMenu>(
+      MakeGarbageCollected<EmptyChromeClient>(), *sel);
+
+  scoped_refptr<WebPagePopupImpl> popup = web_view->OpenPagePopup(menu);
+  ASSERT_TRUE(popup);
+  popup->DidShowPopup();
+
+  web_view->CleanupPagePopup();
+  web_view_helper.Reset();
+
+  {
+    ScopedWebTestMode web_test_mode(false);
+    popup->LayerTreeHostForTesting()->CompositeForTest(
+        base::TimeTicks::Now(), false, base::DoNothing());
+  }
+  popup->ClosePopup();
+}
+
+// See crbug.com/566377256.
+TEST_F(InternalPopupMenuTest, DetachedInputPopupClosedOnDocumentDetach) {
+  if (!RuntimeEnabledFeatures::PagePopupEnabled()) {
+    return;
+  }
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.Initialize();
+  WebURL base_url = url_test_helpers::ToKURL("http://example.com/");
+  frame_test_helpers::LoadHTMLString(web_view->MainFrameImpl(), R"HTML(
+    <!DOCTYPE html>
+    <div style="display: none">
+      <input id="color" type="color">
+    </div>
+  )HTML",
+                                     base_url);
+
+  Document& document =
+      *web_view->MainFrameImpl()->GetDocument().Unwrap<Document>();
+  document.View()->UpdateAllLifecyclePhasesForTest();
+
+  Persistent<HTMLInputElement> color =
+      To<HTMLInputElement>(document.getElementById(AtomicString("color")));
+  ASSERT_TRUE(color);
+  color->remove();
+
+  LocalFrame::NotifyUserActivation(
+      document.GetFrame(), mojom::blink::UserActivationNotificationType::kTest);
+  color->showPicker(ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(color->IsPickerVisible());
+  EXPECT_TRUE(web_view->GetPagePopup());
+
+  frame_test_helpers::LoadHTMLString(
+      web_view->MainFrameImpl(), "<!DOCTYPE html><p>Next page</p>", base_url);
+  EXPECT_FALSE(color->IsPickerVisible());
+  EXPECT_FALSE(web_view->GetPagePopup());
+}
+
+// See crbug.com/566377256.
+TEST_F(InternalPopupMenuTest, DetachedInputPopupClosedOnAdoptNode) {
+  if (!RuntimeEnabledFeatures::PagePopupEnabled()) {
+    return;
+  }
+
+  frame_test_helpers::WebViewHelper web_view_helper;
+  WebViewImpl* web_view = web_view_helper.Initialize();
+  WebURL base_url = url_test_helpers::ToKURL("http://example.com/");
+  frame_test_helpers::LoadHTMLString(web_view->MainFrameImpl(), R"HTML(
+    <!DOCTYPE html>
+    <div style="display: none">
+      <input id="color" type="color">
+      <input id="color2" type="color">
+    </div>
+  )HTML",
+                                     base_url);
+
+  Document& document =
+      *web_view->MainFrameImpl()->GetDocument().Unwrap<Document>();
+  AXContext ax_context(document, ui::kAXModeComplete);
+  document.View()->UpdateAllLifecyclePhasesForTest();
+
+  Persistent<HTMLInputElement> color =
+      To<HTMLInputElement>(document.getElementById(AtomicString("color")));
+  ASSERT_TRUE(color);
+  Persistent<HTMLInputElement> color2 =
+      To<HTMLInputElement>(document.getElementById(AtomicString("color2")));
+  ASSERT_TRUE(color2);
+  color->remove();
+
+  LocalFrame::NotifyUserActivation(
+      document.GetFrame(), mojom::blink::UserActivationNotificationType::kTest);
+  color->showPicker(ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(color->IsPickerVisible());
+  EXPECT_TRUE(web_view->GetPagePopup());
+
+  Document* other_document =
+      Document::CreateForTest(*document.GetExecutionContext());
+  other_document->adoptNode(color, ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(color->IsPickerVisible());
+  EXPECT_FALSE(web_view->GetPagePopup());
+
+  LocalFrame::NotifyUserActivation(
+      document.GetFrame(), mojom::blink::UserActivationNotificationType::kTest);
+  color2->showPicker(ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(color2->IsPickerVisible());
+  EXPECT_TRUE(web_view->GetPagePopup());
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID)

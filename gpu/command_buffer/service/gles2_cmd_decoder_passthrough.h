@@ -222,6 +222,7 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl
 
   void SetIgnoreCachedStateForTest(bool ignore) override;
   void SetForceShaderNameHashingForTest(bool force) override;
+  void ForceReinitializeFeatureInfoForTesting();
 
   // Gets the QueryManager for this context.
   QueryManager* GetQueryManager() override;

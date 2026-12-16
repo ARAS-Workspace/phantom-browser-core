@@ -154,7 +154,12 @@ void CSSSelector::CreateRareData() {
   // compile and may kinda work, but will be undefined behavior.
   auto* rare_data = MakeGarbageCollected<RareData>(data_.value_);
   data_.value_.~AtomicString();
-  new (&data_.rare_data_) Member<RareData>(rare_data);
+  // The new Member is placement-new'ed empty and then assigned, rather than
+  // constructed from the pointer: the initializing constructor of Member skips
+  // the marking write barrier, but this CSSSelector may already live inside a
+  // HeapVector backing that incremental marking has traced.
+  new (&data_.rare_data_) Member<RareData>();
+  data_.rare_data_ = rare_data;
   bits_.set<HasRareDataField>(true);
 }
 

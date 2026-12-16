@@ -2587,6 +2587,9 @@ bool StyleResolver::ApplyAnimatedStyle(
     return false;
   }
 
+  StyleEngine::InApplyAnimatedStyleScope in_apply_animated_style_scope(
+      GetDocument().GetStyleEngine());
+
   if (HasTimelines(state)) {
     CSSAnimations::CalculateTimelineUpdate(
         state.AnimationUpdate(), *animating_element, state.StyleBuilder());
@@ -3769,6 +3772,7 @@ const ComputedStyle* StyleResolver::StyleForInitialLetterText(
   builder.SetVerticalAlign(EVerticalAlign::kBaseline);
   builder.SetBaseTextDecorationData(
       initial_letter_box_style.AppliedTextDecorationData());
+  builder.SetStyleType(initial_letter_box_style.StyleType());
   return builder.TakeStyle();
 }
 

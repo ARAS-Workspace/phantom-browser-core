@@ -324,12 +324,6 @@ void HighlightRegistry::TrackReplacedElementForHighlight(
   add_result.stored_value->value.insert(highlight_name);
 }
 
-const HashSet<AtomicString>& HighlightRegistry::GetActiveHighlights(
-    const Text& node) const {
-  DCHECK(active_highlights_in_node_.Contains(&node));
-  return active_highlights_in_node_.find(&node)->value;
-}
-
 void HighlightRegistry::ScheduleRepaint() {
   LocalFrame* frame = GetFrame();
   if (!frame) {
@@ -579,7 +573,7 @@ HeapVector<Member<HighlightHitResult>> HighlightRegistry::highlightsFromPoint(
     CHECK(highlights_iterator != highlights_.end());
     Highlight* highlight = highlights_iterator->Get()->highlight;
     HeapVector<Member<AbstractRange>> highlight_ranges_hit;
-    for (auto& abstract_range : highlight->GetRanges()) {
+    for (AbstractRange* abstract_range : highlight->GetRanges()) {
       // If the range starts and ends in a different tree scope than the hit
       // node (i.e., the range encloses a shadow tree), do not return it when
       // the hit is on a node inside that shadow tree. Only consider ranges
@@ -589,14 +583,14 @@ HeapVector<Member<HighlightHitResult>> HighlightRegistry::highlightsFromPoint(
         continue;
       }
 
-      auto* node_range = DynamicTo<NodeRange>(abstract_range.Get());
+      auto* node_range = DynamicTo<NodeRange>(abstract_range);
       if (node_range && node_range->startContainer()->GetTreeScope() !=
                             hit_node->GetTreeScope()) {
         continue;
       }
 
       std::optional<EphemeralRange> ephemeral_range =
-          ResolveEphemeralRange(abstract_range.Get(), document);
+          ResolveEphemeralRange(abstract_range, document);
       if (!ephemeral_range) {
         continue;
       }

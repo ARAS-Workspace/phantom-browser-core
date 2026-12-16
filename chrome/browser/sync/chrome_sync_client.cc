@@ -87,8 +87,20 @@ signin::IdentityManager* ChromeSyncClient::GetIdentityManager() {
 }
 
 base::FilePath ChromeSyncClient::GetLocalSyncBackendFolder() {
-  base::FilePath local_sync_backend_folder =
-      GetPrefService()->GetFilePath(syncer::prefs::kLocalSyncBackendDir);
+  base::FilePath local_sync_backend_folder;
+  const PrefService::Preference* local_sync_backend_dir_pref =
+      GetPrefService()->FindPreference(syncer::prefs::kLocalSyncBackendDir);
+  // Only honor `kLocalSyncBackendDir` when configured via mandatory policy or
+  // command-line switch, ignoring user-modifiable, extension, or custodian
+  // preference stores.
+  if (local_sync_backend_dir_pref &&
+      (local_sync_backend_dir_pref->IsManaged() ||
+       (!local_sync_backend_dir_pref->IsUserModifiable() &&
+        !local_sync_backend_dir_pref->IsExtensionControlled() &&
+        !local_sync_backend_dir_pref->IsManagedByCustodian()))) {
+    local_sync_backend_folder =
+        GetPrefService()->GetFilePath(syncer::prefs::kLocalSyncBackendDir);
+  }
 
   return local_sync_backend_folder;
 }

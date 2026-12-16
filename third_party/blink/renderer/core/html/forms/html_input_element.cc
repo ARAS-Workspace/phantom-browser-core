@@ -1366,9 +1366,11 @@ void HTMLInputElement::SetSuggestedValue(const String& value) {
 
 void HTMLInputElement::DidChangeIsInCanvasSubtree() {
   TextControlElement::DidChangeIsInCanvasSubtree();
-  if (IsInCanvasSubtree()) {
-    // Hide suggested values when under canvas, to prevent leaking this
-    // information to javascript.
+  // Hide suggested values when under canvas, to prevent leaking this
+  // information to javascript. Skip when there is nothing to hide:
+  // SetSuggestedValue() always rebuilds the view, which can move focus and run
+  // script during slot assignment recalc (crbug.com/574469802).
+  if (IsInCanvasSubtree() && !SuggestedValue().IsNull()) {
     SetSuggestedValue(String());
   }
   if (auto* email_input = DynamicTo<EmailInputType>(input_type_.Get())) {
@@ -2441,6 +2443,12 @@ OpaqueRange* HTMLInputElement::createValueRange(
   }
   return TextControlElement::createValueRange(start_offset, end_offset,
                                               exception_state);
+}
+
+void HTMLInputElement::ClosePopupView() {
+  if (input_type_view_) {
+    input_type_view_->ClosePopupView();
+  }
 }
 
 bool HTMLInputElement::SetupDateTimeChooserParameters(

@@ -550,4 +550,6 @@ BASE_FEATURE(kBrowserInitiatedFileUploadValidation,
 
 BASE_FEATURE(kSafeRevalidation, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kEnforceIsolatedWorldOriginLock, base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace network::features
