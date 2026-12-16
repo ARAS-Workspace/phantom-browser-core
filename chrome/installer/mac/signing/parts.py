@@ -147,19 +147,6 @@ def get_parts(config):
             options=CodeSignOptions.FULL_HARDENED_RUNTIME_OPTIONS,
             verify_options=verify_options,
         ),
-        'app-mode-app': CodeSignedProduct(
-            '{.framework_dir}/Helpers/app_mode_loader'.format(config),
-            'app_mode_loader',
-            options=CodeSignOptions.FULL_HARDENED_RUNTIME_OPTIONS,
-            verify_options=verify_options,
-        ),
-        'web-app-shortcut-copier': CodeSignedProduct(
-            '{.framework_dir}/Helpers/web_app_shortcut_copier'.format(config),
-            '{}.web_app_shortcut_copier'.format(uncustomized_bundle_id),
-            options=CodeSignOptions.FULL_HARDENED_RUNTIME_OPTIONS,
-            sign_with_identifier=True,
-            verify_options=verify_options,
-        ),
     }
 
     dylibs = [
