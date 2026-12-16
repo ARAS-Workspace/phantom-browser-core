@@ -110,7 +110,7 @@ static bool CanLoadInProcess(CTFontRef ct_font) {
          kCFCompareEqualTo;
 }
 
-static bool IsSystemInstalledFont(CTFontRef ct_font) {
+static bool IsSystemInstalledFont(CTFontRef ct_font, bool is_fallback) {
   ScopedCFTypeRef<CFURLRef> url(base::apple::CFCast<CFURLRef>(
       CTFontCopyAttribute(ct_font, kCTFontURLAttribute)));
   if (!url) {
@@ -121,7 +121,16 @@ static bool IsSystemInstalledFont(CTFontRef ct_font) {
   if (!path) {
     return true;
   }
-  return CFStringHasPrefix(path.get(), CFSTR("/System/Library/Fonts/"));
+  if (CFStringHasPrefix(path.get(), CFSTR("/System/Library/Fonts/"))) {
+    return true;
+  }
+  // macOS keeps some of its own fonts, PingFang among them, in the font asset
+  // directories. They are accepted when the system picks them for a character
+  // that the requested font does not have, and not when a page names them.
+  return is_fallback &&
+         CFStringHasPrefix(
+             path.get(),
+             CFSTR("/System/Library/AssetsV2/com_apple_MobileAsset_Font"));
 }
 
 const FontPlatformData* FontPlatformDataFromCTFont(
@@ -134,10 +143,11 @@ const FontPlatformData* FontPlatformDataFromCTFont(
     ResolvedFontFeatures resolved_font_features,
     FontOrientation orientation,
     OpticalSizing optical_sizing,
-    const FontVariationSettings* variation_settings) {
+    const FontVariationSettings* variation_settings,
+    bool is_fallback) {
   DCHECK(ct_font);
 
-  if (!IsSystemInstalledFont(ct_font)) {
+  if (!IsSystemInstalledFont(ct_font, is_fallback)) {
     return nullptr;
   }
 

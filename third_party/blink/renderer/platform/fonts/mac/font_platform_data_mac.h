@@ -69,7 +69,8 @@ const FontPlatformData* FontPlatformDataFromCTFont(
     ResolvedFontFeatures resolved_font_features,
     FontOrientation,
     OpticalSizing,
-    const FontVariationSettings*);
+    const FontVariationSettings*,
+    bool is_fallback = false);
 
 }  // namespace blink
 
