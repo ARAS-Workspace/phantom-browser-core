@@ -539,7 +539,7 @@ template("linux_package") {
   if (is_chrome_branded) {
     package = "google-chrome"
   } else {
-    package = "chromium-browser"
+    package = "phantom-browser"
   }
 
   deb_target_name = "${target_name}_deb"
