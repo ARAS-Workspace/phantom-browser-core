@@ -1,0 +1,27 @@
+Name: uBlock Origin
+Short Name: ublock_origin
+URL: https://github.com/gorhill/uBlock
+Version: 1.77.4
+Date: 2026-11-27
+Update Mechanism: Manual
+License: GPL-3.0
+License File: LICENSE
+Shipped: yes
+Security Critical: yes
+
+Description:
+The content blocker that Phantom Browser carries as a built-in extension. The
+ublock_origin directory holds the files of uBlock0_1.77.4.chromium.zip from the
+1.77.4 release (SHA-256
+fe5c6ed9c6edfaf0dce1cff875b2629f647be40b8ac571c1a5f8fece8d22e5c4). It is
+installed as it is, in source form, in the resources directory of the browser.
+
+The component loader (chrome/browser/extensions/component_loader.cc) adds it to
+each profile. The user can turn it off on the extensions page and cannot remove
+it. The extension has no update URL.
+
+Local Modifications:
+patches/0001-Update-filter-lists-by-hand.patch
+  Filter lists are updated when the user asks for it on the dashboard. The
+  automatic update is off by default, and the first launch does not select a
+  regional list, which the package does not carry.

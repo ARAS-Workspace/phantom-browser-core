@@ -1,0 +1,40 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//third_party/ublock_origin/ublock_origin_files.gni")
+
+# The manifest as a C++ string for the component loader. The key gives the
+# extension the id kUblockOriginExtensionId (extensions/common/constants.h).
+# There is no private key for it: the extension is loaded from the resources
+# directory and not from a signed package.
+action("manifest") {
+  script = "embed_manifest.py"
+  sources = [
+    "ublock_origin/_locales/en/messages.json",
+    "ublock_origin/manifest.json",
+  ]
+  outputs = [ "$target_gen_dir/ublock_origin_manifest.h" ]
+  args = [
+    "--manifest",
+    rebase_path("ublock_origin/manifest.json", root_build_dir),
+    "--messages",
+    rebase_path("ublock_origin/_locales/en/messages.json", root_build_dir),
+    "--key",
+    "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAq7yJr5vMaC5Dq5B27v4yEuRUjaJGeFCVK4dADRPxmQ/tL4HBG40NolBnGHeq/dTCD1rI3cMgNZuDHEsIeScdH0X7ZRZXlNIl+voOw9SmlpB1Fa1k6KGIBYNC3n+E6onIxUXz8k10GaC1ZLXNN1m7YIKduV8ubvPjpdFVT3PqCYQX0D5KP7tnfACYm7FJaOFQHJmZjswAao5oHGqiISSt6lU9cBzuPdx+VSySMEL961Y8c+l6tyhK0tSoStnSaICnXJzDNCSyVtPEOHCue42lGPEvybE/GAYHLpn/Tu5E2ocNITSk7TdlNFyyNWEmgUq7K5Ebb32IdIAwjNpHaEU0qwIDAQAB",
+    "--output",
+    rebase_path(outputs[0], root_build_dir),
+  ]
+}
+
+if (is_mac) {
+  bundle_data("bundle_data") {
+    sources = ublock_origin_files
+    outputs = [ "{{bundle_resources_dir}}/{{source_target_relative}}" ]
+  }
+} else {
+  copy("files") {
+    sources = ublock_origin_files
+    outputs = [ "$root_out_dir/resources/{{source_target_relative}}" ]
+  }
+}

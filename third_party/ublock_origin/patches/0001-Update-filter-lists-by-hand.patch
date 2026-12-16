@@ -1,0 +1,24 @@
+--- a/ublock_origin/js/background.js
++++ b/ublock_origin/js/background.js
+@@ -103,7 +103,8 @@
+ const userSettingsDefault = {
+     advancedUserEnabled: false,
+     alwaysDetachLogger: true,
+-    autoUpdate: true,
++    // Phantom Browser: lists are updated by hand, from the dashboard.
++    autoUpdate: false,
+     cloudStorageEnabled: false,
+     cnameUncloakEnabled: true,
+     collapseBlocked: true,
+--- a/ublock_origin/js/storage.js
++++ b/ublock_origin/js/storage.js
+@@ -690,6 +690,9 @@
+             selectedListKeys.push(key);
+             continue;
+         }
++        // Phantom Browser: regional lists are not part of the package, so
++        // selecting one would fetch it at the first launch.
++        if ( this.userSettingsDefault.autoUpdate !== true ) { continue; }
+         if ( this.listMatchesEnvironment(list) ) {
+             selectedListKeys.push(key);
+             list.off = false;
