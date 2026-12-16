@@ -52,6 +52,7 @@
 #include "extensions/common/manifest_constants.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
+#include "third_party/ublock_origin/ublock_origin_manifest.h"
 #include "ui/base/resource/resource_bundle.h"
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -344,6 +345,9 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
   if (should_disable_background_extensions) {
     return;
   }
+
+  Add(ublock_origin::kManifest,
+      base::FilePath(FILE_PATH_LITERAL("ublock_origin")));
 }
 
 void ComponentLoader::

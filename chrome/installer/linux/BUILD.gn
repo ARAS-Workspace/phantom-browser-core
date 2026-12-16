@@ -467,6 +467,7 @@ group("installer_deps") {
   }
   public_deps += [
     "//chrome:packed_resources",
+    "//third_party/ublock_origin:files",
     "//components/crash/core/app:chrome_crashpad_handler",
     "//sandbox/linux:chrome_sandbox",
   ]

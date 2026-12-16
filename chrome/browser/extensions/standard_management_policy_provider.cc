@@ -48,9 +48,13 @@ bool AdminPolicyIsModifiable(ExtensionManagement* settings,
 
   bool is_modifiable = true;
 
-  // Component extensions are not modifiable.
-  if (Manifest::IsComponentLocation(extension->location()))
-    is_modifiable = false;
+  // Component extensions are not modifiable, apart from the ones the user can
+  // turn off. Other extensions cannot do that.
+  if (Manifest::IsComponentLocation(extension->location())) {
+    is_modifiable = !source_extension &&
+                    extension_misc::IsUserControlledComponentExtension(
+                        extension->id());
+  }
 
   if (Manifest::IsPolicyLocation(extension->location())) {
     // A policy-installed extension *generally* can't be modified.
@@ -254,9 +258,10 @@ bool StandardManagementPolicyProvider::MustRemainInstalled(
   ManagedInstallationMode mode = settings_->GetInstallationMode(extension);
   // Disallow removing of recommended extension, to avoid re-install it
   // again while policy is reload. But disabling of recommended extension is
-  // allowed.
+  // allowed. The same goes for a component extension the user can turn off.
   if (mode == ManagedInstallationMode::kForced ||
-      mode == ManagedInstallationMode::kRecommended) {
+      mode == ManagedInstallationMode::kRecommended ||
+      extension_misc::IsUserControlledComponentExtension(extension->id())) {
     if (error) {
       *error = l10n_util::GetStringFUTF16(
           IDS_EXTENSION_CANT_UNINSTALL_POLICY_REQUIRED,

@@ -675,6 +675,15 @@ class InstallerConfig:
                 )
             )
 
+        # The built-in uBlock Origin (Recursive)
+        artifacts.append(
+            Artifact(
+                "resources/ublock_origin",
+                "resources/ublock_origin",
+                ArtifactType.DIRECTORY,
+            )
+        )
+
         # Default apps (Recursive)
         artifacts.append(
             Artifact(

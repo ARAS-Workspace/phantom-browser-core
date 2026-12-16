@@ -1147,10 +1147,14 @@ void ExtensionPrefs::ClearDisableReasons(const ExtensionId& extension_id) {
 
 void ExtensionPrefs::ClearInapplicableDisableReasonsForComponentExtension(
     const ExtensionId& component_extension_id) {
-  const DisableReasonSet kAllowDisableReasons = {
+  DisableReasonSet allowed_disable_reasons = {
       disable_reason::DISABLE_RELOAD,
       disable_reason::DISABLE_UNSUPPORTED_REQUIREMENT,
       disable_reason::DISABLE_CORRUPTED, disable_reason::DISABLE_REINSTALL};
+  if (extension_misc::IsUserControlledComponentExtension(
+          component_extension_id)) {
+    allowed_disable_reasons.insert(disable_reason::DISABLE_USER_ACTION);
+  }
 
   const base::flat_set<int> current_disable_reasons =
       ReadDisableReasonsFromPrefs(component_extension_id);
@@ -1161,7 +1165,7 @@ void ExtensionPrefs::ClearInapplicableDisableReasonsForComponentExtension(
   ReplaceRawDisableReasons(disable_reason_raw_manipulation_passkey_,
                            component_extension_id,
                            base::STLSetIntersection<base::flat_set<int>>(
-                               current_disable_reasons, kAllowDisableReasons));
+                               current_disable_reasons, allowed_disable_reasons));
 }
 
 void ExtensionPrefs::ModifyBitMapPrefBits(const ExtensionId& extension_id,
@@ -1414,6 +1418,13 @@ bool ExtensionPrefs::IsExtensionDisabled(const ExtensionId& id) const {
 }
 
 ExtensionIdList ExtensionPrefs::GetPinnedExtensions() const {
+  // The button of the built-in uBlock Origin is in the toolbar until the user
+  // changes the pinned buttons.
+  if (!prefs_->HasPrefPath(pref_names::kPinnedExtensions) &&
+      HasPrefForExtension(extension_misc::kUblockOriginExtensionId)) {
+    return {extension_misc::kUblockOriginExtensionId};
+  }
+
   ExtensionIdList id_list_out;
   GetUserExtensionPrefIntoContainer(pref_names::kPinnedExtensions,
                                     &id_list_out);

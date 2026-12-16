@@ -38,6 +38,7 @@
 #include "extensions/browser/uninstall_reason.h"
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/api/management.h"
+#include "extensions/common/constants.h"
 #include "extensions/common/error_utils.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
@@ -422,7 +423,13 @@ ExtensionFunction::ResponseAction ManagementSetEnabledFunction::Run() {
 
   ExtensionRegistry* registry = ExtensionRegistry::Get(browser_context());
   const Extension* target_extension = GetExtension();
-  if (!target_extension || !ShouldExposeViaManagementAPI(*target_extension)) {
+  // The switch on the extensions page calls this function without a source
+  // extension. Other extensions do not see component extensions.
+  const bool is_switch_of_built_in =
+      !extension() &&
+      extension_misc::IsUserControlledComponentExtension(extension_id_);
+  if (!target_extension || (!ShouldExposeViaManagementAPI(*target_extension) &&
+                            !is_switch_of_built_in)) {
     return RespondNow(Error(keys::kNoExtensionError, extension_id_));
   }
 
