@@ -9,6 +9,7 @@ import("//third_party/harfbuzz/harfbuzz.gni")
 
 if (use_system_harfbuzz) {
   import("//build/config/linux/pkg_config.gni")
+
   pkg_config("harfbuzz_from_pkgconfig") {
     visibility = [
       "//third_party/freetype",
@@ -24,47 +25,6 @@ if (use_system_harfbuzz) {
     public_configs = [ ":harfbuzz_from_pkgconfig" ]
   }
 } else {
-  import("//build/rust/cargo_crate.gni")
-  import("//build/rust/rust_bindgen_generator.gni")
-
-  rust_bindgen_generator("hb_rs_generator") {
-    header = "src/src/hb.h"
-    output_name = "hb"
-    bindgen_flags = [
-      "allowlist-function=hb_.*",
-      "allowlist-type=hb_.*",
-      "no-copy=hb_.*",
-      "no-doc-comments",
-    ]
-    configs = [ ":harfbuzz_config" ]
-  }
-
-  cargo_crate("harfbuzz_rust") {
-    crate_root = "src/src/rust/lib.rs"
-    sources = [
-      "src/src/rust/font.rs",
-      "src/src/rust/hb.rs",
-      "src/src/rust/lib.rs",
-      "src/src/rust/shape.rs",
-    ]
-    allow_unsafe = true
-    no_allocator_crate = true
-    build_native_rust_unit_tests = false
-    edition = "2021"
-    features = [
-      "font",
-      "shape",
-    ]
-    bindgen_deps = [ ":hb_rs_generator" ]
-    deps = [
-      "//third_party/rust/font_types/v0_12:lib",
-      "//third_party/rust/harfrust/v0_12:lib",
-      "//third_party/rust/read_fonts/v0_41:lib",
-      "//third_party/rust/skrifa/v0_44:lib",
-      "//third_party/rust/smallvec/v1:lib",
-    ]
-  }
-
   config("harfbuzz_config") {
     include_dirs = [
       "src/src",
@@ -217,6 +177,7 @@ if (use_system_harfbuzz) {
       "src/src/hb-ot-color.cc",
       "src/src/hb-ot-color.h",
       "src/src/hb-ot-deprecated.h",
+      "src/src/hb-ot-dual.hh",
       "src/src/hb-ot-face-table-list.hh",
       "src/src/hb-ot-face.cc",
       "src/src/hb-ot-face.hh",
@@ -306,6 +267,7 @@ if (use_system_harfbuzz) {
       "src/src/hb-ot-vorg-table.hh",
       "src/src/hb-priority-queue.hh",
       "src/src/hb-repacker.hh",
+      "src/src/hb-result.hh",
       "src/src/hb-sanitize.hh",
       "src/src/hb-script-list.h",
       "src/src/hb-serialize.hh",
@@ -353,6 +315,7 @@ if (use_system_harfbuzz) {
       "src/src/hb-unicode.cc",
       "src/src/hb-unicode.hh",
       "src/src/hb-utf.hh",
+      "src/src/hb-vector.h",
       "src/src/hb-vector.hh",
       "src/src/hb.hh",
     ]
@@ -434,14 +397,17 @@ if (use_system_harfbuzz) {
       "src/src/hb-raster.hh",
       "src/src/hb-style.cc",
       "src/src/hb-style.h",
+      "src/src/hb-subset-cff2-round.hh",
       "src/src/hb-subset-cff2-to-cff1.hh",
       "src/src/hb-subset-depend.h",
+      "src/src/hb-subset-hinting.hh",
       "src/src/hb-uniscribe.cc",
       "src/src/hb-uniscribe.h",
       "src/src/hb-vector-buf.hh",
       "src/src/hb-vector-draw.cc",
       "src/src/hb-vector-draw.hh",
       "src/src/hb-vector-internal.hh",
+      "src/src/hb-vector-paint-pdf-image.hh",
       "src/src/hb-vector-paint-pdf.cc",
       "src/src/hb-vector-paint-svg.cc",
       "src/src/hb-vector-paint.cc",
@@ -469,10 +435,8 @@ if (use_system_harfbuzz) {
       "HAVE_OT",
       "HAVE_ICU",
       "HAVE_ICU_BUILTIN",
-      "HAVE_FONTATIONS",
       "HB_NO_MMAP",
       "HB_NO_RESOURCE_FORK",
-      "HAVE_HARFRUST",
 
       # Use assignment to empty value to work around a build failure.
       "HB_NO_PAINT=",
@@ -502,12 +466,17 @@ if (use_system_harfbuzz) {
       # Buffer verification not used in production build.
       "HB_NO_BUFFER_VERIFY",
 
+      # Buffer debugging messages and OT glyph name lookups are not used.
+      "HB_NO_BUFFER_MESSAGE",
+      "HB_NO_OT_FONT_GLYPH_NAMES",
+
       # We're not using HarfBuzz' drawing functions or debug tools in this
       # build.
       "HB_NO_DRAW",
 
       # Don't ship experimental extensions.
-      "HB_NO_BORING_EXPANSION",
+      "HB_NO_BEYOND_64K",
+      "HB_NO_CUBIC_GLYF",
 
       # Don't ship VARC yet.
       "HB_NO_VAR_COMPOSITES",
@@ -560,11 +529,7 @@ if (use_system_harfbuzz) {
 
     public_configs = [ ":harfbuzz_config" ]
 
-    deps = [
-      ":harfbuzz_rust",
-      "//third_party/icu:icuuc",
-      "//third_party/rust/harfrust/v0_12:lib",
-    ]
+    deps = [ "//third_party/icu:icuuc" ]
 
     if (use_glib) {
       configs += [ "//build/config/linux:glib" ]
