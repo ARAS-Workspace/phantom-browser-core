@@ -306,8 +306,6 @@ TEST_F(CompoundImageBackingTest, UploadOnAccess) {
   compound_backing->Update(nullptr);
   gl_passthrough_rep->BeginScopedAccess(
       0, SharedImageRepresentation::AllowUnclearedAccess::kNo);
-  ASSERT_TRUE(HasGpuBacking(compound_backing));
-  auto* gpu_backing = GetGpuBacking(compound_backing);
   EXPECT_TRUE(gpu_backing->GetUploadFromMemoryCalledAndReset());
 
   // Test that GLTexture access causes upload.

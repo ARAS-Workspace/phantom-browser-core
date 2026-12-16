@@ -108,6 +108,8 @@ class InputRouterImplTestBase : public testing::Test {
 
   ~InputRouterImplTestBase() override {}
 
+  void DestroyInputRouter() { input_router_.reset(); }
+
  protected:
   using DispatchedMessages = MockWidgetInputHandler::MessageVector;
 

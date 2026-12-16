@@ -411,7 +411,9 @@ TEST_F(CompressedTextureTestES3, ASTCCompressedSubImageWithBaseLevel) {
 // with and without UNPACK_ROW_LENGTH / UNPACK_IMAGE_HEIGHT set while a
 // pixel unpack buffer is bound, and require byte-identical readbacks of
 // every layer either way (crbug.com/562279351).
-class CompressedTexturePixelUnpackStateTest : public CompressedTextureTestES3 {
+class CompressedTexturePixelUnpackStateTest
+    : public CompressedTextureTestES3,
+      public ::testing::WithParamInterface<bool> {
  protected:
   static constexpr GLsizei kTexSize = 4;
   static constexpr GLsizei kTexDepth = 4;

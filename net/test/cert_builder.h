@@ -566,7 +566,7 @@ class MtcLogBuilder {
   // result will only have one entry in the map. This is a convenience helper
   // that returns the data format the boringssl MTCAnchor constructor wants for
   // a plants-05 MTC CA.
-  std::map<uint16_t, std::vector<bssl::TrustedSubtree>>
+  std::vector<bssl::LogTrustedSubtrees>
   GetPerLogLandmarkSubtreeHashes() const;
 
   // Add entry to the log and return the index of the entry.

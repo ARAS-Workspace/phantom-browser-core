@@ -7751,7 +7751,8 @@ TEST_F(HostResolverManagerDnsTest,
   // Reserve 1 slot for MEDIUM out of 2 total, so that LOW (and lower) can run
   // 1 job slot while MEDIUM and HIGHEST can run 2. Use a fresh FieldTrialList
   // so that the trial does not leak into other tests.
-  AddScopedFeatureList().InitWithEmptyFeatureAndFieldTrialLists();
+  base::test::ScopedFeatureList empty_feature_list;
+  empty_feature_list.InitWithEmptyFeatureAndFieldTrialLists();
   ASSERT_TRUE(base::FieldTrialList::CreateFieldTrial("HostResolverDispatch",
                                                      "0:0:0:0:1:0:2"));
   HostResolver::ManagerOptions options = DefaultOptions();

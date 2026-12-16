@@ -638,9 +638,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   // Case-variant top-level blocked files under `base::DIR_HOME` must be
   // blocked across triggers.
   base::FilePath upper_bashrc = home_dir.AppendASCII(".BASHRC");
-  for (AccessTrigger trigger :
-       {AccessTrigger::kOpen, AccessTrigger::kSave,
-        AccessTrigger::kProgrammaticRead, AccessTrigger::kProgrammaticWrite}) {
+  for (UserAction trigger : {UserAction::kOpen, UserAction::kSave}) {
     EXPECT_EQ(ConfirmSensitiveEntryAccessSync(permission_context(),
                                               PathInfo(upper_bashrc),
                                               HandleType::kFile, trigger),
@@ -650,7 +648,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
     EXPECT_EQ(
         ConfirmSensitiveEntryAccessSync(
             permission_context(), PathInfo(home_dir.AppendASCII(file_name)),
-            HandleType::kFile, AccessTrigger::kSave),
+            HandleType::kFile, UserAction::kSave),
         SensitiveDirectoryResult::kAbort);
   }
 
@@ -660,25 +658,25 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
     base::FilePath blocked_dir = home_dir.AppendASCII(dir_name);
     EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                   permission_context(), PathInfo(blocked_dir),
-                  HandleType::kDirectory, AccessTrigger::kOpen),
+                  HandleType::kDirectory, UserAction::kOpen),
               SensitiveDirectoryResult::kAbort);
     EXPECT_EQ(
         ConfirmSensitiveEntryAccessSync(
             permission_context(), PathInfo(blocked_dir.AppendASCII("id_rsa")),
-            HandleType::kFile, AccessTrigger::kSave),
+            HandleType::kFile, UserAction::kSave),
         SensitiveDirectoryResult::kAbort);
   }
   for (const char* dir_name : {".CONFIG", ".Config"}) {
     base::FilePath blocked_dir = home_dir.AppendASCII(dir_name);
     EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                   permission_context(), PathInfo(blocked_dir),
-                  HandleType::kDirectory, AccessTrigger::kOpen),
+                  HandleType::kDirectory, UserAction::kOpen),
               SensitiveDirectoryResult::kAbort);
     EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                   permission_context(),
                   PathInfo(blocked_dir.AppendASCII("app").AppendASCII(
                       "settings.json")),
-                  HandleType::kFile, AccessTrigger::kSave),
+                  HandleType::kFile, UserAction::kSave),
               SensitiveDirectoryResult::kAbort);
   }
 
@@ -687,7 +685,7 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   base::FilePath upper_parent_dir = temp_dir_.GetPath().AppendASCII("PARENT");
   EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                 permission_context(), PathInfo(upper_parent_dir),
-                HandleType::kDirectory, AccessTrigger::kOpen),
+                HandleType::kDirectory, UserAction::kOpen),
             SensitiveDirectoryResult::kAbort);
 
   // Case-variant `base::DIR_HOME` ancestor components must preserve
@@ -696,18 +694,18 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
   base::FilePath upper_home_dir = parent_dir.AppendASCII("HOME");
   EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                 permission_context(), PathInfo(upper_home_dir),
-                HandleType::kDirectory, AccessTrigger::kOpen),
+                HandleType::kDirectory, UserAction::kOpen),
             SensitiveDirectoryResult::kAbort);
   EXPECT_EQ(
       ConfirmSensitiveEntryAccessSync(
           permission_context(), PathInfo(upper_home_dir.AppendASCII(".bashrc")),
-          HandleType::kFile, AccessTrigger::kSave),
+          HandleType::kFile, UserAction::kSave),
       SensitiveDirectoryResult::kAbort);
   EXPECT_EQ(
       ConfirmSensitiveEntryAccessSync(
           permission_context(),
           PathInfo(upper_home_dir.AppendASCII(".ssh").AppendASCII("id_rsa")),
-          HandleType::kFile, AccessTrigger::kSave),
+          HandleType::kFile, UserAction::kSave),
       SensitiveDirectoryResult::kAbort);
   base::FilePath git_hook_in_upper_home = upper_home_dir.AppendASCII("project")
                                               .AppendASCII(".git")
@@ -715,17 +713,17 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
                                               .AppendASCII("pre-commit");
   EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                 permission_context(), PathInfo(git_hook_in_upper_home),
-                HandleType::kFile, AccessTrigger::kSave),
+                HandleType::kFile, UserAction::kSave),
             SensitiveDirectoryResult::kAbort);
   EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                 permission_context(), PathInfo(git_hook_in_upper_home),
-                HandleType::kFile, AccessTrigger::kOpen),
+                HandleType::kFile, UserAction::kOpen),
             SensitiveDirectoryResult::kAllowed);
   EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
                 permission_context(),
                 PathInfo(upper_home_dir.AppendASCII("project").AppendASCII(
                     "notes.txt")),
-                HandleType::kFile, AccessTrigger::kSave),
+                HandleType::kFile, UserAction::kSave),
             SensitiveDirectoryResult::kAllowed);
 }
 

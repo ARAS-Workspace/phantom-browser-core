@@ -864,7 +864,7 @@ TEST_F(CertVerifyProcBuiltinTest, StandaloneMtcVerification) {
   auto mtc_anchor = std::make_shared<const bssl::MTCAnchor>(
       ca_cosigner.id, ca_cosigner.signature_algorithm,
       x509_util::CreateCryptoBuffer(ca_cosigner.key.ToSubjectPublicKeyInfo()),
-      std::map<uint16_t, std::vector<bssl::TrustedSubtree>>());
+      std::vector<bssl::LogTrustedSubtrees>());
   ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
   AddTrustStore(&trust_store);
 
@@ -894,7 +894,7 @@ TEST_F(CertVerifyProcBuiltinTest, StandaloneMtcVerification) {
   mtc_anchor = std::make_shared<const bssl::MTCAnchor>(
       ca_cosigner.id, ca_cosigner.signature_algorithm,
       x509_util::CreateCryptoBuffer(different_key.ToSubjectPublicKeyInfo()),
-      std::map<uint16_t, std::vector<bssl::TrustedSubtree>>());
+      std::vector<bssl::LogTrustedSubtrees>());
   ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
   {
     CertVerifyResult verify_result;
@@ -947,7 +947,7 @@ TEST_F(CertVerifyProcBuiltinTest, StandaloneMtcCosignerPolicy) {
   auto mtc_anchor = std::make_shared<const bssl::MTCAnchor>(
       ca_cosigner.id, ca_cosigner.signature_algorithm,
       x509_util::CreateCryptoBuffer(ca_cosigner.key.ToSubjectPublicKeyInfo()),
-      std::map<uint16_t, std::vector<bssl::TrustedSubtree>>());
+      std::vector<bssl::LogTrustedSubtrees>());
   ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
   AddTrustStore(&trust_store);
 
@@ -1056,7 +1056,7 @@ TEST_F(CertVerifyProcBuiltinTest, StandaloneMtcCosignerPolicy) {
            &verify_result, &verify_net_log_source, callback.callback());
 
     int error = callback.WaitForResult();
-    EXPECT_THAT(error, IsError(ERR_CERT_AUTHORITY_INVALID));
+    EXPECT_THAT(error, IsError(ERR_CERT_INVALID));
     EXPECT_EQ(std::vector<std::vector<uint8_t>>{},
               TakeLastValidAdditionalCosigners());
   }
@@ -1183,6 +1183,11 @@ TEST_F(CertVerifyProcBuiltinTest, MtcLogNumberLimits) {
         ca_cosigner.id, ca_cosigner.signature_algorithm,
         x509_util::CreateCryptoBuffer(ca_cosigner.key.ToSubjectPublicKeyInfo()),
         mtc_log.GetPerLogLandmarkSubtreeHashes());
+    if (test.log_number == 0) {
+      // BoringSSL rejects the anchor itself.
+      EXPECT_FALSE(trust_store.AddMTCTrustAnchor(mtc_anchor));
+      continue;
+    }
     ASSERT_TRUE(trust_store.AddMTCTrustAnchor(mtc_anchor));
     AddTrustStore(&trust_store);
 

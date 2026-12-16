@@ -15890,7 +15890,7 @@ IN_PROC_BROWSER_TEST_P(PrerenderPendingDeletionSubframeBrowserTest,
             old_iframe_rfh->GetProcess());
   ASSERT_FALSE(old_iframe_rfh.IsDestroyed());
   ASSERT_EQ(old_iframe_rfh->lifecycle_state(),
-            RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+            RenderFrameHostImpl::LifecycleStateImpl::kRunningUnloadHandlers);
 
   // Activate.
   test::PrerenderHostObserver host_observer(*web_contents(), host_id);

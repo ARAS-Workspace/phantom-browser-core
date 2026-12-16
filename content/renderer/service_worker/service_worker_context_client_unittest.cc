@@ -105,8 +105,6 @@ class FakeWebServiceWorkerContextProxy
   blink::mojom::ServiceWorkerFetchHandlerType FetchHandlerType() override {
     return blink::mojom::ServiceWorkerFetchHandlerType::kNoHandler;
   }
-  bool HasHidEventHandlers() override { return false; }
-  bool HasUsbEventHandlers() override { return false; }
   void GetRemoteAssociatedInterface(
       const blink::WebString& name,
       mojo::ScopedInterfaceEndpointHandle handle) override {}

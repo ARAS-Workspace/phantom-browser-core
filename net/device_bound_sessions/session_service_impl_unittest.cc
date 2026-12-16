@@ -16,6 +16,7 @@
 #include "base/containers/to_vector.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -2734,9 +2735,9 @@ class SessionServiceImplWithStoreTest : public TestWithTaskEnvironment {
       SessionStore::RestoreSessionBindingKeyCallback* restore_key_callback) {
     EXPECT_CALL(store(), LoadSessions);
     service().LoadSessionsAsync();
-    ASSERT_OK_AND_ASSIGN(
-        std::unique_ptr<Session> session,
-        Session::CreateFromProto(CreateSessionProto(kSessionId, kUrlString)));
+    std::unique_ptr<Session> session =
+        Session::CreateFromProto(CreateSessionProto(kSessionId, kUrlString));
+    ASSERT_TRUE(session);
     SessionStore::SessionsMap session_map;
     session_map.insert({SessionKey{SchemefulSite(kTestUrl), session->id()},
                         std::move(session)});
@@ -2766,12 +2767,12 @@ class SessionServiceImplWithStoreTest : public TestWithTaskEnvironment {
 
     EXPECT_CALL(store(), LoadSessions).Times(1);
     service().LoadSessionsAsync();
-    ASSERT_OK_AND_ASSIGN(
-        std::unique_ptr<Session> session_1,
-        Session::CreateFromProto(CreateSessionProto("session_1", kUrlString)));
-    ASSERT_OK_AND_ASSIGN(
-        std::unique_ptr<Session> session_2,
-        Session::CreateFromProto(CreateSessionProto("session_2", kUrlString)));
+    std::unique_ptr<Session> session_1 =
+        Session::CreateFromProto(CreateSessionProto("session_1", kUrlString));
+    ASSERT_TRUE(session_1);
+    std::unique_ptr<Session> session_2 =
+        Session::CreateFromProto(CreateSessionProto("session_2", kUrlString));
+    ASSERT_TRUE(session_2);
     SessionStore::SessionsMap session_map = std::move(other_sessions);
     session_map.insert({session_key_1, std::move(session_1)});
     session_map.insert({session_key_2, std::move(session_2)});
@@ -2780,7 +2781,8 @@ class SessionServiceImplWithStoreTest : public TestWithTaskEnvironment {
     HttpRequestHeaders extra_headers;
     DbscRequest dbsc_request(request);
     std::optional<SessionService::DeferralParams> deferral =
-        service().ShouldDefer(dbsc_request, &extra_headers);
+        service().ShouldDefer(dbsc_request, &extra_headers,
+                              FirstPartySetMetadata());
     ASSERT_TRUE(deferral);
     EXPECT_EQ(deferral->session_id, session_key_1.id);
 
@@ -2806,7 +2808,8 @@ class SessionServiceImplWithStoreTest : public TestWithTaskEnvironment {
               HttpRequestHeaders restarted_extra_headers;
               std::optional<SessionService::DeferralParams> next_deferral =
                   service().ShouldDefer(restarted_request,
-                                        &restarted_extra_headers);
+                                        &restarted_extra_headers,
+                                        FirstPartySetMetadata());
               ASSERT_TRUE(next_deferral);
               EXPECT_EQ(next_deferral->session_id, session_key_2.id);
               service().DeferRequestForRefresh(
@@ -2992,9 +2995,9 @@ TEST_F(SessionServiceImplWithStoreTest,
   const SessionKey session_key_2{site, Session::Id("session_2")};
   const SessionKey session_key_3{site, Session::Id("session_3")};
   // Also load a live session 3, which sorts after the other two sessions.
-  ASSERT_OK_AND_ASSIGN(
-      std::unique_ptr<Session> session_3,
-      Session::CreateFromProto(CreateSessionProto("session_3", kUrlString)));
+  std::unique_ptr<Session> session_3 =
+      Session::CreateFromProto(CreateSessionProto("session_3", kUrlString));
+  ASSERT_TRUE(session_3);
   SessionStore::SessionsMap other_sessions;
   other_sessions.insert({session_key_3, std::move(session_3)});
   base::test::TestFuture<RefreshResult> final_refresh_future;
@@ -3941,7 +3944,8 @@ TEST_F(SessionServiceImplTest,
 
   HttpRequestHeaders extra_headers;
   DbscRequest dbsc_request(request.get());
-  EXPECT_FALSE(service().ShouldDefer(dbsc_request, &extra_headers));
+  EXPECT_FALSE(service().ShouldDefer(dbsc_request, &extra_headers,
+                                     FirstPartySetMetadata()));
 
   const SchemefulSite site(kTestUrl);
   EXPECT_FALSE(service().GetSession({site, Session::Id(kSessionId)}));
