@@ -341,14 +341,14 @@ BrowserWindowInterface* StartupBrowserCreatorImpl::OpenTabsInBrowser(
               [](base::WeakPtr<BrowserWindowInterface> browser,
                  std::unique_ptr<ScopedProfileKeepAlive> profile_keepalive,
                  headless::HeadlessCommandHandler::Result result) {
-                if (browser && browser->GetWindow()) {
 #if BUILDFLAG(IS_MAC)
-                  // On Macs Chrome keeps running after the last browser
-                  // window is closed which is not expected for headless
-                  // command execution, so explicitly allow application
-                  // to terminate after the browser window is closed.
-                  app_controller_mac::AllowApplicationToTerminate();
+                // On Macs Chrome keeps running after the last browser window is
+                // closed which is not expected for headless command execution,
+                // so explicitly allow application to terminate. The browser
+                // window may already be closed at this point.
+                app_controller_mac::AllowApplicationToTerminate();
 #endif
+                if (browser && browser->GetWindow()) {
                   browser->GetWindow()->Close();
                 }
               },
