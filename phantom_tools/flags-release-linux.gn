@@ -1,0 +1,22 @@
+# Release flags for Phantom Browser 0.1.1 (linux, x64).
+#
+# is_official_build turns on the production defaults: thin LTO, PGO phase 2 and
+# no DCHECKs. dcheck_always_on is named so that the development value does not
+# follow. Both codec flags are named together: with proprietary_codecs off and
+# ffmpeg_branding left at "Chrome", ffmpeg would still carry the H.264 and AAC
+# decoders.
+is_official_build = true
+is_debug = false
+dcheck_always_on = false
+is_component_build = false
+is_clang = true
+enable_rust = true
+symbol_level = 0
+blink_symbol_level = 0
+v8_symbol_level = 0
+chrome_pgo_phase = 2
+proprietary_codecs = false
+ffmpeg_branding = "Chromium"
+enable_swiftshader = true
+use_sysroot = true
+target_cpu = "x64"

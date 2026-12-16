@@ -19,9 +19,10 @@ SYSROOT="$ROOT/build/linux/debian_bullseye_amd64-sysroot"
 # sits under a different directory name, so .deps/src is a symlink to the root of
 # this tree and gclient works through it. Same arrangement as core-sync.sh.
 usage() {
-    echo "usage: core-sync-linux.sh [stage...]"
+    echo "usage: core-sync-linux.sh [--release] [stage...]"
     echo "stages: $STAGES"
     echo "no stage runs them all, in order"
+    echo "--release works on out/release with flags-release-linux.gn"
 }
 
 die() { echo "core-sync-linux: $*" >&2; exit 1; }
@@ -140,8 +141,8 @@ solutions = [
     "custom_deps": {},
     "custom_vars": {
       "checkout_configuration": "small",
-      # flags-ci-linux.gn sets chrome_pgo_phase = 0, so nothing reads a profile.
-      "checkout_pgo_profiles": False,
+      # out/release reads the profiles; out/ci sets chrome_pgo_phase = 0.
+      "checkout_pgo_profiles": True,
     },
   },
 ];
@@ -228,6 +229,7 @@ run_stage() {
 }
 
 main() {
+    case "${1-}" in --release) shift; FLAGS="$TOOLS/flags-release-linux.gn"; OUT_NAME="release" ;; esac
     local stages="$STAGES"
     if [ $# -gt 0 ]; then
         case "$1" in -h|--help) usage; exit 0 ;; esac

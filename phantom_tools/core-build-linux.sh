@@ -13,7 +13,7 @@ TOOLS="$ROOT/phantom_tools"
 STAGING="$TOOLS/.deps/staging"
 
 usage() {
-    echo "usage: core-build-linux.sh [-j N] [target...]"
+    echo "usage: core-build-linux.sh [--release] [-j N] [target...]"
     echo "-j defaults to the number of processors ($DEFAULT_JOBS), target defaults to $DEFAULT_TARGET"
     echo "test targets: unit_tests components_unittests browser_tests"
 }
@@ -36,6 +36,7 @@ targets=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
+        --release) OUT_NAME="release" ;;
         -j) shift; [ $# -gt 0 ] || die "-j needs a number"; jobs="$1" ;;
         -j*) jobs="${1#-j}" ;;
         -*) die "unknown option: $1" ;;

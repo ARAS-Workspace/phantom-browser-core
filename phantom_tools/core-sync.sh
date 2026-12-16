@@ -24,9 +24,10 @@ COMPDB_TARGETS="chrome"
 # sits under a different directory name, so .deps/src is a symlink to the root of
 # this tree and gclient works through it.
 usage() {
-    echo "usage: core-sync.sh [stage...]"
+    echo "usage: core-sync.sh [--release] [stage...]"
     echo "stages: $STAGES"
     echo "no stage runs them all, in order"
+    echo "--release works on out/release with flags-release-mac.gn"
 }
 
 die() { echo "core-sync: $*" >&2; exit 1; }
@@ -294,6 +295,7 @@ run_stage() {
 }
 
 main() {
+    case "${1-}" in --release) shift; FLAGS="$TOOLS/flags-release-mac.gn"; OUT_NAME="release" ;; esac
     local stages="$STAGES"
     if [ $# -gt 0 ]; then
         case "$1" in -h|--help) usage; exit 0 ;; esac

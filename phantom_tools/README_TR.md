@@ -1,20 +1,18 @@
-# phantom_tools: geliştirme hattı
+# phantom_tools: geliştirme ve sürüm hattı
 
-Bu ağaç **geliştirme** içindir: IDE, hata ayıklayıcı, test çalıştırma ve hızlı artımlı
-döngü burada yaşar. Üretim paketi `phantom-browser` deposunda alınır, üretim
-bayrakları da oradaki `config/flags.gn` dosyasında durur. O bayraklar buraya
-kopyalanmaz ve iki ağaç aynı build dizinini paylaşmaz.
+Buradaki betikler bu ağacı iki biçimde derler. Geliştirme derlemesi IDE'ye, hata
+ayıklayıcıya, testlere ve hızlı artımlı döngüye hizmet eder. Sürüm derlemesini ise
+sürüm iş akışı paketler. Her birinin kendi bayrakları ve build dizini vardır.
 
-|              | burası (core)                                                    | phantom-browser (hat)                 |
-|--------------|------------------------------------------------------------------|---------------------------------------|
-| amaç         | geliştirme, test, hata ayıklama                                  | üretim, CI, paketleme                 |
-| bayraklar    | `flags-dev.gn`: DCHECK açık, LTO ve PGO kapalı, `symbol_level=2` | `config/flags.gn`: official, LTO, PGO |
-| build dizini | `out/dev`                                                        | `out/arm64`, `out/x64`                |
+|              | geliştirme                                                       | sürüm (`--release`)                                          |
+|--------------|------------------------------------------------------------------|--------------------------------------------------------------|
+| bayraklar    | `flags-dev.gn`: DCHECK açık, LTO ve PGO kapalı, `symbol_level=2` | `flags-release-mac.gn`, `flags-release-linux.gn`: official, LTO, PGO, tescilli codec yok |
+| build dizini | `out/dev`                                                        | `out/release`                                                |
 
 ## Betikler
 
-    phantom_tools/core-sync.sh [verify deps configure compdb]
-    phantom_tools/core-build-mac.sh [-j N] [hedef...]
+    phantom_tools/core-sync.sh [--release] [verify deps configure compdb]
+    phantom_tools/core-build-mac.sh [--release] [-j N] [hedef...]
     phantom_tools/core-gate-linux.sh [gen check]
     phantom_tools/bump.sh [patch|minor|major]
 
@@ -127,3 +125,31 @@ kararsız (flaky) diye listelenir, koşuyu kırmızıya çevirmez.
 
 Makinedeki AppArmor profili ad alanı sandbox'ına yalnız `out/ci` içindeki
 ikililer için izin verir, başka çıktı dizinine vermez.
+
+## Sürümler
+
+`phantom/VERSION` ile eşleşen bir `vX.Y.Z` etiketi
+`.github/workflows/phantom-release.yml` akışını başlatır. `ci/release` dalına
+yapılan push aynı işleri deneme olarak koşar ve GitHub sürümü oluşturmaz.
+
+| iş            | makine                                                    | sonuç                                       |
+|---------------|-----------------------------------------------------------|---------------------------------------------|
+| `mac-build`   | kendi barındırdığımız mac, ağaç `~/phantom/core`          | imzasız uygulama ve paketleme betikleri     |
+| `mac-sign`    | GitHub'ın `xcode-27` makinesi                             | imzalı ve notarize `.dmg`, bir kez açılmış  |
+| `linux-build` | kendi barındırdığımız linux x64, ağaç `/srv/phantom/core` | `.deb` ve `.tar.xz`                         |
+| `linux-check` | GitHub'ın `ubuntu-26.04` makinesi                         | `.deb` kurulur, tarayıcı bir kez çalışır    |
+| `release`     | GitHub'ın makinesi                                        | `SHA256SUMS` ile taslak sürüm, yalnız etikette |
+
+Kendi barındırdığımız makineler hiçbir secret almaz. Developer ID sertifikası ve
+notary hesabı `mac-sign` işinde, iş bitince atılan bir makinede okunur.
+
+    phantom_tools/release-pack.sh
+    phantom_tools/release-sign-mac.sh IMZASIZ_TAR SURUM CIKTI_DIZINI
+
+`release-pack.sh` çıktıyı `out/release/dist` içinde toplar. `release-sign-mac.sh`
+`IDENTITY` ile imzalar, `NOTARY_PROFILE` bir notarytool anahtarlık profilini
+gösteriyorsa notarize eder. `DEVELOPMENT=1 IDENTITY=-` yerel denetim için geçici
+imzalı bir disk görüntüsü verir.
+
+`.deb`, ad alanı sandbox'ına izin veren bir AppArmor profili kurar. `.tar.xz` bunu
+içermez; bu yüzden kullanıcı ad alanlarını kısıtlamayan bir dağıtım ister.

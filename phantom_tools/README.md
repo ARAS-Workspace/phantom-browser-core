@@ -1,20 +1,18 @@
-# phantom_tools: development line
+# phantom_tools: development and release line
 
-This tree is for **development**: the IDE, the debugger, running tests, a fast
-incremental loop. The production package is built in the `phantom-browser`
-repository, whose `config/flags.gn` holds the production flags. Those flags are not
-copied here, and the two trees do not share a build directory.
+The scripts here build this tree in two ways. The development build serves the
+IDE, the debugger, the tests and a fast incremental loop. The release build is
+what the release workflow packages. Each has its own flags and build directory.
 
-|                 | here (core)                                                  | phantom-browser (line)                |
-|-----------------|--------------------------------------------------------------|---------------------------------------|
-| purpose         | development, tests, debugging                                | production, CI, packaging             |
-| flags           | `flags-dev.gn`: DCHECK on, LTO and PGO off, `symbol_level=2` | `config/flags.gn`: official, LTO, PGO |
-| build directory | `out/dev`                                                    | `out/arm64`, `out/x64`                |
+|                 | development                                                  | release (`--release`)                                        |
+|-----------------|--------------------------------------------------------------|--------------------------------------------------------------|
+| flags           | `flags-dev.gn`: DCHECK on, LTO and PGO off, `symbol_level=2` | `flags-release-mac.gn`, `flags-release-linux.gn`: official, LTO, PGO, no proprietary codecs |
+| build directory | `out/dev`                                                    | `out/release`                                                |
 
 ## Scripts
 
-    phantom_tools/core-sync.sh [verify deps configure compdb]
-    phantom_tools/core-build-mac.sh [-j N] [target...]
+    phantom_tools/core-sync.sh [--release] [verify deps configure compdb]
+    phantom_tools/core-build-mac.sh [--release] [-j N] [target...]
     phantom_tools/core-gate-linux.sh [gen check]
     phantom_tools/bump.sh [patch|minor|major]
 
@@ -122,3 +120,32 @@ flaky and does not fail the run.
 
 The machine's AppArmor profile allows the namespace sandbox to the binaries in
 `out/ci` and to no other output directory.
+
+## Releases
+
+A tag `vX.Y.Z` that matches `phantom/VERSION` starts
+`.github/workflows/phantom-release.yml`. A push to `ci/release` runs the same jobs
+as a trial and creates no GitHub release.
+
+| job           | machine                                         | result                                        |
+|---------------|-------------------------------------------------|-----------------------------------------------|
+| `mac-build`   | self-hosted mac, tree at `~/phantom/core`       | unsigned app and the packaging scripts        |
+| `mac-sign`    | GitHub-hosted `xcode-27`                        | signed and notarized `.dmg`, opened once      |
+| `linux-build` | self-hosted linux x64, tree at `/srv/phantom/core` | `.deb` and `.tar.xz`                       |
+| `linux-check` | GitHub-hosted `ubuntu-26.04`                    | the `.deb` installed and the browser run once |
+| `release`     | GitHub-hosted                                   | draft release with `SHA256SUMS`, tags only    |
+
+The self-hosted machines get no secret. The Developer ID certificate and the
+notary account are read in `mac-sign`, on a machine that is discarded after the job.
+
+    phantom_tools/release-pack.sh
+    phantom_tools/release-sign-mac.sh UNSIGNED_TAR VERSION OUTPUT_DIR
+
+`release-pack.sh` collects the output in `out/release/dist`. `release-sign-mac.sh`
+signs with `IDENTITY` and notarizes when `NOTARY_PROFILE` names a notarytool
+keychain profile. `DEVELOPMENT=1 IDENTITY=-` gives an ad hoc signed image for a
+local check.
+
+The `.deb` installs an AppArmor profile that allows the namespace sandbox. The
+`.tar.xz` has none, so it needs a distribution that does not restrict user
+namespaces.

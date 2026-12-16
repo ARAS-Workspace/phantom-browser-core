@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds the development tree. The production package is built in the
-# phantom-browser repository; what matters here is a fast incremental loop, a
-# debugger that can see the code, and tests that can be run.
+# Builds the development tree: a fast incremental loop, a debugger that can see
+# the code, and tests that can be run. --release builds out/release, the tree the
+# release workflow packages.
 set -euo pipefail
 
 DEFAULT_JOBS=10
@@ -13,7 +13,7 @@ TOOLS="$ROOT/phantom_tools"
 STAGING="$TOOLS/.deps/staging"
 
 usage() {
-    echo "usage: core-build-mac.sh [-j N] [target...]"
+    echo "usage: core-build-mac.sh [--release] [-j N] [target...]"
     echo "-j defaults to $DEFAULT_JOBS, target defaults to $DEFAULT_TARGET"
     echo "test targets: unit_tests components_unittests browser_tests"
 }
@@ -36,6 +36,7 @@ targets=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -h|--help) usage; exit 0 ;;
+        --release) OUT_NAME="release" ;;
         -j) shift; [ $# -gt 0 ] || die "-j needs a number"; jobs="$1" ;;
         -j*) jobs="${1#-j}" ;;
         -*) die "unknown option: $1" ;;
