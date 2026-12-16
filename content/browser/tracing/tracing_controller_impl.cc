@@ -64,7 +64,8 @@
 #include "third_party/perfetto/protos/perfetto/trace/extension_descriptor.pbzero.h"
 #include "third_party/perfetto/protos/perfetto/trace/trace_packet.pbzero.h"
 #include "third_party/webrtc_overrides/init_webrtc.h"
-#include "v8/include/v8-trace-categories.h"
+// V8 lists this public header in a target that only V8 can depend on.
+#include "v8/include/v8-trace-categories.h"  // nogncheck
 #include "v8/include/v8-version-string.h"
 
 #if defined(CAST_TRACING_AGENT)
