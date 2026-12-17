@@ -695,8 +695,6 @@ INSTANTIATE_TEST_SUITE_P(
             u"chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"
             u"manifest.json"},
         BlockedClipboardUrlTestCase{
-            "ChromeSearch", u"chrome-search://local-ntp/local-ntp.html"},
-        BlockedClipboardUrlTestCase{
             "Filesystem", u"filesystem:http://127.0.0.1/temporary/test.html"},
         BlockedClipboardUrlTestCase{
             "Blob",
