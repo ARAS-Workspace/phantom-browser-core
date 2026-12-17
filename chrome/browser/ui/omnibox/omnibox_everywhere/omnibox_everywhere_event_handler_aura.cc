@@ -11,6 +11,7 @@
 #include "ui/display/screen.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/views/view.h"
+#include "ui/views/widget/desktop_aura/desktop_drag_drop_client_ozone.h"
 #include "ui/views/widget/widget.h"
 
 namespace omnibox_everywhere {
@@ -44,11 +45,13 @@ bool OmniboxEverywhereEventHandlerAura::IsPointInDraggableRegion(
 void OmniboxEverywhereEventHandlerAura::OnMouseEvent(ui::MouseEvent* event) {
   views::Widget* widget = ui_manager_->widget();
   if (!widget) {
+    ResetDragState();
     return;
   }
 
   switch (event->type()) {
     case ui::EventType::kMousePressed: {
+      ResetDragState();
       if (event->IsOnlyLeftMouseButton()) {
         gfx::Point cursor_screen = GetEventScreenPoint(event, widget);
         gfx::Point point_in_contents = cursor_screen;
@@ -58,6 +61,9 @@ void OmniboxEverywhereEventHandlerAura::OnMouseEvent(ui::MouseEvent* event) {
                                               &point_in_contents);
           if (IsPointInDraggableRegion(point_in_contents)) {
             drag_init_point_screen_ = cursor_screen;
+            window_move_drag_suppression_.emplace(
+                views::DesktopDragDropClientOzone::
+                    ScopedSuppressForWindowMove());
           }
         }
       }
@@ -68,7 +74,9 @@ void OmniboxEverywhereEventHandlerAura::OnMouseEvent(ui::MouseEvent* event) {
         gfx::Point cursor_screen = GetEventScreenPoint(event, widget);
         gfx::Vector2d delta = cursor_screen - *drag_init_point_screen_;
         if (views::View::ExceededDragThreshold(delta)) {
-          drag_init_point_screen_.reset();
+          // RunMoveLoop() suppresses data drags itself before it starts to
+          // pump messages, and expects no other suppression to be active.
+          ResetDragState();
           event->SetHandled();
           gfx::Vector2d drag_offset =
               widget->GetWindowBoundsInScreen().origin() - cursor_screen;
@@ -81,12 +89,25 @@ void OmniboxEverywhereEventHandlerAura::OnMouseEvent(ui::MouseEvent* event) {
     }
     case ui::EventType::kMouseReleased:
     case ui::EventType::kMouseCaptureChanged: {
-      drag_init_point_screen_.reset();
+      ResetDragState();
+      break;
+    }
+    case ui::EventType::kMouseMoved: {
+      // Aura only sends kMouseMoved while no mouse button is down, so the
+      // release that ended any pending hold was missed. Other events, such as
+      // kMousewheel, can arrive while the button is still held and must not
+      // end the hold.
+      ResetDragState();
       break;
     }
     default:
       break;
   }
+}
+
+void OmniboxEverywhereEventHandlerAura::ResetDragState() {
+  drag_init_point_screen_.reset();
+  window_move_drag_suppression_.reset();
 }
 
 }  // namespace omnibox_everywhere

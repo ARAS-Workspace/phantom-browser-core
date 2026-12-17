@@ -327,17 +327,28 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
     CHECK(callback_.is_null());
     callback_ = std::move(callback);
 
+    base::WeakPtr<RegistrationFetcherImpl> weak_this = GetWeakPtr();
     base::ConcurrentClosures concurrent;
     key_service_->GenerateSigningKeySlowlyAsync(
         supported_algos, priority_,
         base::BindOnce(&RegistrationFetcherImpl::OnSigningKeyGenerated,
-                       GetWeakPtr(), concurrent.CreateClosure()));
+                       weak_this, concurrent.CreateClosure()));
+    // The key service can fail synchronously, e.g. when its Mojo pipe is
+    // disconnected. That runs `callback_`, which may delete `this`. If it
+    // doesn't, the fetch has already failed.
+    if (!weak_this || !callback_) {
+      return;
+    }
 
     if (registration_params.attestation_mode() == AttestationMode::kRequired) {
       key_service_->GenerateAttestationKeySlowlyAsync(
           supported_algos, priority_,
           base::BindOnce(&RegistrationFetcherImpl::OnAttestationKeyGenerated,
-                         GetWeakPtr(), concurrent.CreateClosure()));
+                         weak_this, concurrent.CreateClosure()));
+      // The same synchronous failure is possible here.
+      if (!weak_this || !callback_) {
+        return;
+      }
     }
 
     std::move(concurrent)
@@ -373,9 +384,8 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
       return;
     }
 
-    GURL::Replacements replacements;
-    replacements.SetPathStr("/.well-known/device-bound-sessions");
-    GURL well_known_url = provider_url_.ReplaceComponents(replacements);
+    GURL well_known_url =
+        CreateWellKnownUrl(url::Origin::Create(provider_url_));
     // TODO(crbug.com/495096658): Assert that `IsForRefreshRequest()` is false
     // once the tests are fixed.
     url_fetcher_ = std::make_unique<URLFetcher>(
@@ -466,9 +476,8 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
       return;
     }
 
-    GURL::Replacements replacements;
-    replacements.SetPathStr("/.well-known/device-bound-sessions");
-    GURL well_known_url = fetcher_endpoint_.ReplaceComponents(replacements);
+    GURL well_known_url =
+        CreateWellKnownUrl(url::Origin::Create(fetcher_endpoint_));
     url_fetcher_ = std::make_unique<URLFetcher>(
         context_, well_known_url, referring_origin_, net_log_source_,
         IsForRefreshRequest());
@@ -838,11 +847,7 @@ class RegistrationFetcherImpl : public RegistrationFetcher {
         // rather the top-level site (which matches the origin when including
         // the site).
         final_registration_url.host() != session->origin().host()) {
-      GURL::Replacements replacements;
-      replacements.SetPathStr("/.well-known/device-bound-sessions");
-      replacements.SetHostStr(session->origin().host());
-      GURL well_known_url =
-          fetcher_endpoint_.ReplaceComponents(std::move(replacements));
+      GURL well_known_url = CreateWellKnownUrl(session->origin());
       url_fetcher_ = std::make_unique<URLFetcher>(
           context_, well_known_url, referring_origin_, net_log_source_,
           /*is_refresh=*/false);

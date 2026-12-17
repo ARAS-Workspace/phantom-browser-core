@@ -227,8 +227,14 @@ std::optional<cc::PaintRecord> GetCanvasSnapshot(DOMNodeId id) {
     if (!nested_canvas->OriginClean() || !nested_canvas->GetLayoutObject()) {
       return cc::PaintRecord();
     }
-    if (scoped_refptr<StaticBitmapImage> snapshot =
-            nested_canvas->Snapshot(kFrontBuffer)) {
+    scoped_refptr<StaticBitmapImage> snapshot =
+        nested_canvas->Snapshot(kFrontBuffer);
+    if (snapshot) {
+      // GraphicsContext cannot handle gpu resource serialization.
+      snapshot = snapshot->MakeUnaccelerated();
+    }
+    if (snapshot) {
+      DCHECK(!snapshot->IsTextureBacked());
       PaintRecordBuilder builder;
       gfx::RectF dest_rect(gfx::SizeF(nested_canvas->Size()));
       gfx::RectF src_rect(gfx::SizeF(nested_canvas->Size()));
@@ -4848,6 +4854,7 @@ void LocalFrameView::RenderThrottlingStatusChanged() {
     }
   }
 
+  SetIntersectionObservationState(kDesired);
   if (!CanThrottleRendering()) {
     // Start ticking animation frames again if necessary.
     if (GetPage())
@@ -4933,8 +4940,19 @@ unsigned LocalFrameView::GetIntersectionObservationFlags(
     flags |= IntersectionObservation::kReportImplicitRootBounds;
   }
 
-  if (!target_frame.IsLocalRoot() && !target_frame.OwnerLayoutObject())
+  if (!target_frame.IsLocalRoot() && !target_frame.OwnerLayoutObject()) {
     flags |= IntersectionObservation::kAncestorFrameIsDetachedFromLayout;
+  }
+
+  // If this is true, then we skipped lifecycle update work and we should not
+  // try to do any geometry computation, but should still queue degenerate
+  // "not intersecting" notifications for any observations that were previously
+  // intersecting.
+  if (RuntimeEnabledFeatures::
+          StaleIntersectionGeometryForThrottledFramesEnabled() &&
+      intersection_observation_state_ != kRequired && CanThrottleRendering()) {
+    flags |= IntersectionObservation::kStaleGeometry;
+  }
 
   // Observers with explicit roots only need to be checked on the same frame,
   // since in this case target and root must be in the same document.

@@ -34,6 +34,8 @@
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "ui/gfx/geometry/quad_f.h"
+#include "ui/gfx/geometry/rect_conversions.h"
 #include "url/origin.h"
 
 namespace autofill {
@@ -78,20 +80,47 @@ T&& Lift(ContentAutofillDriver& source, T&& x) {
   return std::forward<T>(x);
 }
 
-gfx::Rect Lift(ContentAutofillDriver& source, gfx::Rect r) {
-  if (content::RenderWidgetHostView* view =
-          source.render_frame_host()->GetView()) {
-    r.set_origin(view->TransformPointToRootCoordSpace(r.origin()));
+gfx::RectF Lift(ContentAutofillDriver& source, gfx::RectF r) {
+  // Transforms all corners to handle CSS `transform: scale(...)` correctly
+  // (crbug.com/562177779).
+  auto transform_to_root = [](content::RenderWidgetHostView& view,
+                              const gfx::RectF& r) {
+    return gfx::QuadF(view.TransformPointToRootCoordSpaceF(r.origin()),
+                      view.TransformPointToRootCoordSpaceF(r.top_right()),
+                      view.TransformPointToRootCoordSpaceF(r.bottom_right()),
+                      view.TransformPointToRootCoordSpaceF(r.bottom_left()))
+        .BoundingBox();
+  };
+
+  content::RenderFrameHost* rfh = source.render_frame_host();
+  content::RenderWidgetHostView* view = rfh->GetView();
+  if (!view) {
+    return r;
+  }
+  r = transform_to_root(*view, r);
+
+  // Intersect the coordinates with the view's bounds and all ancestor views'
+  // bounds. This is to make it hard for a malicious frame to position an
+  // Autofill popup over a field from a different frame (provided the
+  // attacker's and the victim's frames do not share the same local root).
+  content::RenderWidgetHostView* last_view = nullptr;
+  for (; rfh; rfh = rfh->GetParentOrOuterDocument()) {
+    view = rfh->GetView();
+    if (!view || view == std::exchange(last_view, view)) {
+      continue;
+    }
+    gfx::RectF bounds =
+        transform_to_root(*view, gfx::RectF(view->GetViewBounds().size()));
+    gfx::PointF origin = r.origin();
+    if (!r.InclusiveIntersect(bounds)) {
+      r = gfx::RectF(bounds.ClosestPoint(origin), gfx::SizeF());
+    }
   }
   return r;
 }
 
-gfx::RectF Lift(ContentAutofillDriver& source, gfx::RectF r) {
-  if (content::RenderWidgetHostView* view =
-          source.render_frame_host()->GetView()) {
-    r.set_origin(view->TransformPointToRootCoordSpaceF(r.origin()));
-  }
-  return r;
+gfx::Rect Lift(ContentAutofillDriver& source, gfx::Rect r) {
+  return gfx::ToEnclosingRect(Lift(source, gfx::RectF(r)));
 }
 
 FormData Lift(ContentAutofillDriver& source, FormData form) {
@@ -491,7 +520,7 @@ std::optional<LocalFrameToken> ContentAutofillDriver::Resolve(
 
 ukm::SourceId ContentAutofillDriver::GetPageUkmSourceId() const {
   CHECK(!render_frame_host_->IsInLifecycleState(
-          content::RenderFrameHost::LifecycleState::kPrerendering));
+      content::RenderFrameHost::LifecycleState::kPrerendering));
   return render_frame_host_->GetPageUkmSourceId();
 }
 

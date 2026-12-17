@@ -11,8 +11,11 @@
 #include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/web/web_range.h"
+#include "third_party/blink/renderer/core/clipboard/data_transfer.h"
+#include "third_party/blink/renderer/core/clipboard/data_transfer_access_policy.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
 #include "third_party/blink/renderer/core/editing/frame_caret.h"
@@ -23,6 +26,8 @@
 #include "third_party/blink/renderer/core/editing/testing/editing_test_base.h"
 #include "third_party/blink/renderer/core/editing/visible_position.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/layout/layout_block.h"
@@ -36,6 +41,7 @@
 #include "third_party/blink/renderer/platform/graphics/paint/drawing_recorder.h"
 #include "third_party/blink/renderer/platform/testing/fake_display_item_client.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/wtf/std_lib_extras.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/vector2d.h"
@@ -1460,6 +1466,127 @@ TEST_F(FrameSelectionTest, SelectedTextForClipboardEntersTextControls) {
   EXPECT_EQ("foo\nbar\nbaz", Selection().SelectedTextForClipboard());
 }
 
+class FrameSelectionAutofillPreviewTest
+    : public FrameSelectionTest,
+      public testing::WithParamInterface<bool> {};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         FrameSelectionAutofillPreviewTest,
+                         testing::Bool());
+
+TEST_P(FrameSelectionAutofillPreviewTest,
+       ClipboardAndDragExcludeSelectAutofillPreview) {
+  Selection().SetSelection(
+      SetSelectionTextToBody(
+          "<div contenteditable style='user-select: text !important; "
+          "-webkit-user-modify: read-write !important'>"
+          "<div>^before</div><input id='input' value='accepted'>"
+          "<select id='select'><option value='1'>One</option>"
+          "<option value='2'>Two</option></select><div>after|</div></div>"),
+      SetSelectionOptions());
+  auto* select = To<HTMLSelectElement>(GetElementById("select"));
+  if (GetParam()) {
+    select->setAttribute(html_names::kSizeAttr, AtomicString("2"));
+  }
+  auto* input = To<HTMLInputElement>(GetElementById("input"));
+  input->SetAutofillState(WebAutofillState::kAutofilled);
+  UpdateAllLifecyclePhasesForTest();
+  const String clipboard_text = Selection().SelectedTextForClipboard();
+  ASSERT_TRUE(clipboard_text.contains("before"));
+  ASSERT_TRUE(clipboard_text.contains("accepted"));
+  ASSERT_TRUE(clipboard_text.contains("One"));
+  ASSERT_TRUE(clipboard_text.contains("after"));
+  DataTransfer* data_transfer = DataTransfer::Create(
+      DataTransfer::kDragAndDrop, DataTransferAccessPolicy::kWritable,
+      DataObject::Create());
+  data_transfer->WriteSelection(Selection());
+  const String drag_text = data_transfer->getData("text/plain");
+
+  select->SetSuggestedValue("2");
+  ASSERT_TRUE(select->IsPreviewed());
+  ASSERT_EQ("1", select->Value());
+  test::RunPendingTasks();
+  UpdateAllLifecyclePhasesForTest();
+  Element* popover = select->GetAutofillPreviewElement();
+  ASSERT_TRUE(popover);
+  ASSERT_TRUE(popover->GetLayoutObject());
+  ASSERT_EQ("Two", popover->textContent());
+
+  EXPECT_EQ(clipboard_text, Selection().SelectedTextForClipboard());
+  data_transfer->WriteSelection(Selection());
+  EXPECT_EQ(drag_text, data_transfer->getData("text/plain"));
+}
+
+// Parameterized on whether date/time inputs use the multiple fields UI or the
+// chooser-only UI. Both render a previewed value as text in the UA shadow tree.
+class FrameSelectionTemporalAutofillPreviewTest
+    : public FrameSelectionTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  FrameSelectionTemporalAutofillPreviewTest()
+      : multiple_fields_ui_(GetParam()) {}
+
+ private:
+  ScopedInputMultipleFieldsUIForTest multiple_fields_ui_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         FrameSelectionTemporalAutofillPreviewTest,
+                         testing::Bool());
+
+TEST_P(FrameSelectionTemporalAutofillPreviewTest,
+       ClipboardAndDragExcludeTemporalInputAutofillPreview) {
+  // Author styles must not be able to make the preview selectable again.
+  InsertStyleElement(
+      "input::-webkit-datetime-edit,"
+      "input::-webkit-datetime-edit-fields-wrapper,"
+      "input::-webkit-datetime-edit-day-field,"
+      "input::-webkit-datetime-edit-month-field,"
+      "input::-webkit-datetime-edit-year-field,"
+      "input::-webkit-datetime-edit-text,"
+      "input::-webkit-date-and-time-value {"
+      "  user-select: text !important;"
+      "  -webkit-user-modify: read-write !important;"
+      "}");
+  Selection().SetSelection(
+      SetSelectionTextToBody(
+          "<div contenteditable style='user-select: text !important; "
+          "-webkit-user-modify: read-write !important'>"
+          "<div>^before</div><input id='accepted' type='month' value='2030-01'>"
+          "<input id='month' type='month'><input id='date' type='date'>"
+          "<div>after|</div></div>"),
+      SetSelectionOptions());
+  To<HTMLInputElement>(GetElementById("accepted"))
+      ->SetAutofillState(WebAutofillState::kAutofilled);
+  auto* month = To<HTMLInputElement>(GetElementById("month"));
+  auto* date = To<HTMLInputElement>(GetElementById("date"));
+  month->SetSuggestedValue("2038-09");
+  date->SetSuggestedValue("2039-10-17");
+  ASSERT_TRUE(month->IsPreviewed());
+  ASSERT_TRUE(date->IsPreviewed());
+  ASSERT_TRUE(month->Value().empty());
+  ASSERT_TRUE(date->Value().empty());
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(month->UserAgentShadowRoot()->textContent().contains("2038"));
+  ASSERT_TRUE(date->UserAgentShadowRoot()->textContent().contains("2039"));
+
+  const String clipboard_text = Selection().SelectedTextForClipboard();
+  EXPECT_TRUE(clipboard_text.contains("before"));
+  EXPECT_TRUE(clipboard_text.contains("2030"));
+  EXPECT_TRUE(clipboard_text.contains("after"));
+  EXPECT_FALSE(clipboard_text.contains("2038"));
+  EXPECT_FALSE(clipboard_text.contains("2039"));
+
+  DataTransfer* data_transfer = DataTransfer::Create(
+      DataTransfer::kDragAndDrop, DataTransferAccessPolicy::kWritable,
+      DataObject::Create());
+  data_transfer->WriteSelection(Selection());
+  const String drag_text = data_transfer->getData("text/plain");
+  EXPECT_TRUE(drag_text.contains("2030"));
+  EXPECT_FALSE(drag_text.contains("2038"));
+  EXPECT_FALSE(drag_text.contains("2039"));
+}
+
 TEST_F(FrameSelectionTest, HasVisibleText) {
   Selection().SetSelection(
       SetSelectionTextToBody("<div contenteditable>^foo|</div>"),
@@ -1573,6 +1700,35 @@ TEST_F(FrameSelectionTest, PaintCaretRecordsSelectionWithNoSelectionHandles) {
   EXPECT_EQ(gfx::SelectionBound::HIDDEN, selection_data->start->type);
   EXPECT_TRUE(selection_data->end.has_value());
   EXPECT_EQ(gfx::SelectionBound::HIDDEN, selection_data->end->type);
+}
+
+// crbug.com/570740320
+TEST_F(FrameSelectionTest, PaintCaretDoesNotUpdateStyleAndLayout) {
+  Text* text = AppendTextNode("Hello, World!");
+  UpdateAllLifecyclePhasesForTest();
+
+  GetDocument().body()->setContentEditable("true", ASSERT_NO_EXCEPTION);
+  GetDocument().body()->Focus();
+  Selection().SetCaretEnabled(true);
+  Selection().SetSelection(
+      SelectionInDomTree::Builder().Collapse(Position(text, 0)).Build(),
+      SetSelectionOptions());
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(Selection().ShouldPaintCaret(
+      *To<LayoutBlock>(GetDocument().body()->GetLayoutObject())));
+
+  GetDocument().body()->SetInlineStyleProperty(CSSPropertyID::kColor, "red");
+  ASSERT_TRUE(GetDocument().NeedsLayoutTreeUpdate());
+
+  PaintController paint_controller;
+  {
+    GraphicsContext context(paint_controller);
+    paint_controller.UpdateCurrentPaintChunkProperties(
+        root_paint_chunk_id_, *root_paint_property_client_,
+        PropertyTreeState::Root());
+    Selection().PaintCaret(context, PhysicalOffset());
+  }
+  EXPECT_TRUE(GetDocument().NeedsLayoutTreeUpdate());
 }
 
 // ===========================================================================

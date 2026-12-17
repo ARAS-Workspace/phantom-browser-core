@@ -753,6 +753,10 @@ error::Error GLES2DecoderPassthroughImpl::DoCompressedTexImage2D(
     GLint border,
     GLsizei image_size,
     const void* data) {
+  if (!CanRedefineBoundTexture(target)) {
+    return error::kNoError;
+  }
+
   CheckErrorCallbackState();
   api()->glCompressedTexImage2DFn(target, level, internalformat, width, height,
                                   border, image_size, data);
@@ -799,6 +803,10 @@ error::Error GLES2DecoderPassthroughImpl::DoCompressedTexImage3D(
     GLint border,
     GLsizei image_size,
     const void* data) {
+  if (!CanRedefineBoundTexture(target)) {
+    return error::kNoError;
+  }
+
   CheckErrorCallbackState();
   api()->glCompressedTexImage3DFn(target, level, internalformat, width, height,
                                   depth, border, image_size, data);
@@ -865,6 +873,15 @@ error::Error GLES2DecoderPassthroughImpl::DoCopyTexImage2D(
     GLsizei width,
     GLsizei height,
     GLint border) {
+  if (!CheckReadFramebufferSharedImageAccess(GL_COLOR_BUFFER_BIT,
+                                             "glCopyTexImage2D")) {
+    return error::kNoError;
+  }
+
+  if (!CanRedefineBoundTexture(target)) {
+    return error::kNoError;
+  }
+
   CheckErrorCallbackState();
   api()->glCopyTexImage2DFn(target, level, internalformat, x, y, width, height,
                             border);
@@ -889,6 +906,11 @@ error::Error GLES2DecoderPassthroughImpl::DoCopyTexSubImage2D(GLenum target,
                                                               GLint y,
                                                               GLsizei width,
                                                               GLsizei height) {
+  if (!CheckReadFramebufferSharedImageAccess(GL_COLOR_BUFFER_BIT,
+                                             "glCopyTexSubImage2D")) {
+    return error::kNoError;
+  }
+
   api()->glCopyTexSubImage2DFn(target, level, xoffset, yoffset, x, y, width,
                                height);
 
@@ -908,6 +930,11 @@ error::Error GLES2DecoderPassthroughImpl::DoCopyTexSubImage3D(GLenum target,
                                                               GLint y,
                                                               GLsizei width,
                                                               GLsizei height) {
+  if (!CheckReadFramebufferSharedImageAccess(GL_COLOR_BUFFER_BIT,
+                                             "glCopyTexSubImage3D")) {
+    return error::kNoError;
+  }
+
   api()->glCopyTexSubImage3DFn(target, level, xoffset, yoffset, zoffset, x, y,
                                width, height);
 
@@ -1085,7 +1112,7 @@ error::Error GLES2DecoderPassthroughImpl::DoDeleteTextures(
       // Deleted when unreferenced
       resources_->texture_id_map.RemoveClientID(client_id);
       resources_->texture_object_map.RemoveClientID(client_id);
-      resources_->texture_shared_image_map.erase(client_id);
+      resources_->RemoveSharedImage(client_id);
       UpdateTextureBinding(texture->target(), client_id, nullptr);
     }
   }
@@ -2275,10 +2302,13 @@ error::Error GLES2DecoderPassthroughImpl::DoWritePixelsYUVINTERNAL(
       return error::kNoError;
     }
   }
-  ScopedPixelLocalStorageInterrupt scoped_pls_interrupt(this);
   auto* shared_context_state = lazy_context_->shared_context_state();
-  ui::ScopedMakeCurrent smc(shared_context_state->context(),
-                            shared_context_state->surface());
+  ScopedSharedContextCurrent scoped_current(
+      this, shared_context_state->context(), shared_context_state->surface());
+  if (!scoped_current.IsContextCurrent()) {
+    MarkContextLost(error::kMakeCurrentFailed);
+    return error::kLostContext;
+  }
 
   if (src_yuv_plane_config > static_cast<int>(SkYUVAInfo::PlaneConfig::kLast)) {
     InsertError(GL_INVALID_ENUM,
@@ -2481,9 +2511,13 @@ error::Error GLES2DecoderPassthroughImpl::DoReadbackARGBImagePixelsINTERNAL(
       return error::kNoError;
     }
   }
-  ScopedPixelLocalStorageInterrupt scoped_pls_interrupt(this);
-  ui::ScopedMakeCurrent smc(lazy_context_->shared_context_state()->context(),
-                            lazy_context_->shared_context_state()->surface());
+  ScopedSharedContextCurrent scoped_current(
+      this, lazy_context_->shared_context_state()->context(),
+      lazy_context_->shared_context_state()->surface());
+  if (!scoped_current.IsContextCurrent()) {
+    MarkContextLost(error::kMakeCurrentFailed);
+    return error::kLostContext;
+  }
 
   if (dst_sk_color_type > kLastEnum_SkColorType) {
     InsertError(GL_INVALID_ENUM,
@@ -2654,6 +2688,12 @@ error::Error GLES2DecoderPassthroughImpl::DoReadPixels(GLint x,
                                                        GLsizei* rows,
                                                        void* pixels,
                                                        int32_t* success) {
+  if (!CheckReadFramebufferSharedImageAccess(GL_COLOR_BUFFER_BIT,
+                                             "glReadPixels")) {
+    *success = 0;
+    return error::kNoError;
+  }
+
   CheckErrorCallbackState();
   ScopedPackStateButAlignmentReset reset_pack(
       api(), bound_buffers_[GL_PIXEL_PACK_BUFFER] == 0 &&
@@ -2707,6 +2747,11 @@ error::Error GLES2DecoderPassthroughImpl::DoReadPixelsAsync(
     uint32_t result_shm_offset) {
   DCHECK(feature_info_->feature_flags().use_async_readpixels &&
          bound_buffers_[GL_PIXEL_PACK_BUFFER] == 0);
+
+  if (!CheckReadFramebufferSharedImageAccess(GL_COLOR_BUFFER_BIT,
+                                             "glReadPixels")) {
+    return error::kNoError;
+  }
 
   CheckErrorCallbackState();
   ScopedPackStateButAlignmentReset reset_pack(
@@ -2926,6 +2971,10 @@ error::Error GLES2DecoderPassthroughImpl::DoTexImage2D(GLenum target,
                                                        GLenum type,
                                                        GLsizei image_size,
                                                        const void* pixels) {
+  if (!CanRedefineBoundTexture(target)) {
+    return error::kNoError;
+  }
+
   ScopedUnpackStateButAlignmentReset reset_unpack(
       api(),
       bound_buffers_[GL_PIXEL_UNPACK_BUFFER] == 0 && pixels != nullptr &&
@@ -2960,6 +3009,10 @@ error::Error GLES2DecoderPassthroughImpl::DoTexImage3D(GLenum target,
                                                        GLenum type,
                                                        GLsizei image_size,
                                                        const void* pixels) {
+  if (!CanRedefineBoundTexture(target)) {
+    return error::kNoError;
+  }
+
   ScopedUnpackStateButAlignmentReset reset_unpack(
       api(),
       bound_buffers_[GL_PIXEL_UNPACK_BUFFER] == 0 && pixels != nullptr &&
@@ -3049,6 +3102,10 @@ error::Error GLES2DecoderPassthroughImpl::DoTexStorage3D(GLenum target,
                                                          GLsizei width,
                                                          GLsizei height,
                                                          GLsizei depth) {
+  if (!CanRedefineBoundTexture(target)) {
+    return error::kNoError;
+  }
+
   CheckErrorCallbackState();
   api()->glTexStorage3DFn(target, levels, internalFormat, width, height, depth);
   if (CheckErrorCallbackState()) {
@@ -3555,6 +3612,9 @@ error::Error GLES2DecoderPassthroughImpl::DoBlitFramebufferCHROMIUM(
     GLbitfield mask,
     GLenum filter) {
   DCHECK(feature_info_->feature_flags().chromium_framebuffer_multisample);
+  if (!CheckReadFramebufferSharedImageAccess(mask, "glBlitFramebuffer")) {
+    return error::kNoError;
+  }
   api()->glBlitFramebufferFn(srcX0, srcY0, srcX1, srcY1, dstX0, dstY0, dstX1,
                              dstY1, mask, filter);
   return error::kNoError;
@@ -3624,6 +3684,10 @@ error::Error GLES2DecoderPassthroughImpl::DoTexStorage2DEXT(
     GLenum internalFormat,
     GLsizei width,
     GLsizei height) {
+  if (!CanRedefineBoundTexture(target)) {
+    return error::kNoError;
+  }
+
   CheckErrorCallbackState();
   api()->glTexStorage2DEXTFn(target, levels, internalFormat, width, height);
   if (CheckErrorCallbackState()) {
@@ -4422,6 +4486,9 @@ error::Error GLES2DecoderPassthroughImpl::DoCopyTextureCHROMIUM(
     GLboolean unpack_flip_y,
     GLboolean unpack_premultiply_alpha,
     GLboolean unpack_unmultiply_alpha) {
+  if (!CheckSharedImageTextureReadAccess(source_id, "glCopyTextureCHROMIUM")) {
+    return error::kNoError;
+  }
   gl::ScopedEnableTextureRectangleInShaderCompiler enable(
       feature_info_->IsWebGLContext() ? api() : nullptr);
   api()->glCopyTextureCHROMIUMFn(
@@ -4450,6 +4517,10 @@ error::Error GLES2DecoderPassthroughImpl::DoCopySubTextureCHROMIUM(
     GLboolean unpack_flip_y,
     GLboolean unpack_premultiply_alpha,
     GLboolean unpack_unmultiply_alpha) {
+  if (!CheckSharedImageTextureReadAccess(source_id,
+                                         "glCopySubTextureCHROMIUM")) {
+    return error::kNoError;
+  }
   gl::ScopedEnableTextureRectangleInShaderCompiler enable(
       feature_info_->IsWebGLContext() ? api() : nullptr);
   api()->glCopySubTextureCHROMIUMFn(
@@ -4768,16 +4839,29 @@ GLES2DecoderPassthroughImpl::DoCreateAndTexStorage2DSharedImageINTERNAL(
     return error::kNoError;
   }
 
-  auto texture = shared_image->GetTexturePassthrough();
+  PassthroughResources::SharedImageData shared_image_data(
+      this, std::move(shared_image));
+  if ((!shared_image_data.representation()->IsCleared() ||
+       !shared_image_data.representation()->IsBackingCleared()) &&
+      base::FeatureList::IsEnabled(kRejectUnclearedSharedImageOnClearFailure)) {
+    // Create a placeholder texture (see http://crbug.com/472465 and
+    // http://crbug.com/851878) and do not expose the uncleared shared image.
+    DoGenTextures(1, &texture_client_id);
+    InsertError(GL_INVALID_OPERATION,
+                "shared image could not be initialized before use");
+    return error::kNoError;
+  }
+
+  auto texture = shared_image_data.representation()->GetTexturePassthrough();
 
   // Update id mappings
   resources_->texture_id_map.RemoveClientID(texture_client_id);
   resources_->texture_id_map.SetIDMapping(texture_client_id,
                                           texture->service_id());
   resources_->texture_object_map.RemoveClientID(texture_client_id);
-  resources_->texture_object_map.SetIDMapping(texture_client_id, texture);
-  resources_->texture_shared_image_map[texture_client_id] =
-      PassthroughResources::SharedImageData(this, std::move(shared_image));
+  resources_->texture_object_map.SetIDMapping(texture_client_id,
+                                              std::move(texture));
+  resources_->AddSharedImage(texture_client_id, std::move(shared_image_data));
 
   return error::kNoError;
 }
@@ -4840,9 +4924,13 @@ error::Error GLES2DecoderPassthroughImpl::DoCopySharedImageINTERNAL(
       return error::kNoError;
     }
   }
-  ScopedPixelLocalStorageInterrupt scoped_pls_interrupt(this);
-  ui::ScopedMakeCurrent smc(lazy_context_->shared_context_state()->context(),
-                            lazy_context_->shared_context_state()->surface());
+  ScopedSharedContextCurrent scoped_current(
+      this, lazy_context_->shared_context_state()->context(),
+      lazy_context_->shared_context_state()->surface());
+  if (!scoped_current.IsContextCurrent()) {
+    MarkContextLost(error::kMakeCurrentFailed);
+    return error::kLostContext;
+  }
   CopySharedImageHelper helper(group_->shared_image_representation_factory(),
                                lazy_context_->shared_context_state());
   auto result = helper.CopySharedImage(xoffset, yoffset, x, y, width, height,
@@ -4870,9 +4958,13 @@ error::Error GLES2DecoderPassthroughImpl::DoCopySharedImageToTextureINTERNAL(
       return error::kNoError;
     }
   }
-  ScopedPixelLocalStorageInterrupt scoped_pls_interrupt(this);
-  ui::ScopedMakeCurrent smc(lazy_context_->shared_context_state()->context(),
-                            lazy_context_->shared_context_state()->surface());
+  ScopedSharedContextCurrent scoped_current(
+      this, lazy_context_->shared_context_state()->context(),
+      lazy_context_->shared_context_state()->surface());
+  if (!scoped_current.IsContextCurrent()) {
+    MarkContextLost(error::kMakeCurrentFailed);
+    return error::kLostContext;
+  }
 
   if (target != GL_TEXTURE_2D && target != GL_TEXTURE_RECTANGLE_ANGLE) {
     InsertError(GL_INVALID_VALUE, "Invalid texture target");

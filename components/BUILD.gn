@@ -444,6 +444,10 @@ test("components_unittests") {
     deps += [ "//components/services/font_data:unit_tests" ]
   }
 
+  if (use_aura) {
+    deps += [ "//components/eye_dropper:unit_tests" ]
+  }
+
   if (enable_printing) {
     deps += [
       "//components/printing/browser/print_to_pdf:unit_tests",

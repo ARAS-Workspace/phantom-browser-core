@@ -617,6 +617,7 @@ input:enabled:read-write:-webkit-any(:focus,:hover)::-webkit-inner-spin-button {
     pointer-events: none !important;
     text-orientation: inherit !important;
     writing-mode: inherit !important;
+    -webkit-user-modify: read-only !important;
 }
 
 input::-webkit-input-placeholder {
@@ -625,13 +626,49 @@ input::-webkit-input-placeholder {
     white-space: pre;
     word-wrap: normal;
     overflow: hidden;
-    -webkit-user-modify: read-only !important;
 }
 
 input::-internal-input-suggested {
     text-overflow: inherit;
     white-space: nowrap;
     overflow: hidden;
+}
+
+textarea::-internal-input-suggested {
+    max-inline-size: 100%;
+    max-block-size: 100%;
+    overflow: hidden;
+}
+
+input::-internal-input-suggested,
+textarea::-internal-input-suggested {
+    pointer-events: none !important;
+    -webkit-user-modify: read-only !important;
+}
+
+/* Date and time inputs render a previewed value as text in their UA shadow
+   tree. Keep it out of copy and drag text, like the text control and <select>
+   previews. */
+input:-internal-autofill-previewed::-webkit-datetime-edit,
+input:-internal-autofill-previewed::-webkit-datetime-edit-ampm-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-day-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-hour-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-millisecond-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-minute-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-month-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-second-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-week-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-year-field,
+input:-internal-autofill-previewed::-webkit-datetime-edit-text,
+input:-internal-autofill-previewed::-webkit-datetime-edit-fields-wrapper {
+    user-select: none !important;
+    -webkit-user-modify: read-only !important;
+}
+/* Separate from the rule above because ::-webkit-date-and-time-value is
+   invalid in configurations which don't expose the pseudo-element. */
+input:-internal-autofill-previewed::-webkit-date-and-time-value {
+    user-select: none !important;
+    -webkit-user-modify: read-only !important;
 }
 
 @supports blink-feature(AutofillPreviewIgnoreAuthorFont) {
@@ -2355,6 +2392,11 @@ select::-internal-select-autofill-preview[popover]:popover-open {
   margin: 0;
   padding: 0;
   border: 1px solid black;
+}
+select::-internal-select-autofill-preview,
+select::-internal-select-autofill-preview-text {
+  user-select: none !important;
+  -webkit-user-modify: read-only !important;
 }
 select::-internal-select-autofill-preview-text {
   overflow: hidden;

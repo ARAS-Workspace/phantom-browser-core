@@ -80,6 +80,8 @@ enum BadMessageReason {
   WRA_INVALID_LISTENER_REGISTRATION = 40,
   WER_UNEXPECTED_EVENT_HANDLING_DONE = 41,
   WER_INVALID_EXTENSION_ID = 42,
+  AER_INVALID_PROCESS_FOR_AUTOMATION_BINDING = 43,
+  EMF_INVALID_CHANNEL_TYPE = 45,
   // Please add new elements here. The naming convention is abbreviated class
   // name (e.g. ExtensionHost becomes EH) plus a unique description of the
   // reason. After making changes, you MUST update histograms.xml by running:

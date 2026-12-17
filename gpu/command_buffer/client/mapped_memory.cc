@@ -11,6 +11,7 @@
 #include <functional>
 
 #include "base/atomic_sequence_num.h"
+#include "base/bits.h"
 #include "base/check.h"
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
@@ -100,16 +101,17 @@ base::span<uint8_t> MappedMemoryManager::Alloc(
   }
 
   if (max_allocated_bytes_ != SharedMemoryLimits::kNoLimit &&
-      (allocated_memory_ + size) > max_allocated_bytes_) {
+      (allocated_memory_ > max_allocated_bytes_ ||
+       size > max_allocated_bytes_ - allocated_memory_)) {
     return {};
   }
 
   // Make a new chunk to satisfy the request.
   CommandBuffer* cmd_buf = helper_->command_buffer();
-  base::CheckedNumeric<uint32_t> chunk_size = size;
-  chunk_size = (size + chunk_size_multiple_ - 1) & ~(chunk_size_multiple_ - 1);
   uint32_t safe_chunk_size = 0;
-  if (!chunk_size.AssignIfValid(&safe_chunk_size)) {
+  if (!base::CheckedNumeric<uint32_t>(
+           base::bits::AlignUp(uint64_t{size}, uint64_t{chunk_size_multiple_}))
+           .AssignIfValid(&safe_chunk_size)) {
     return {};
   }
 

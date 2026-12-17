@@ -4202,7 +4202,14 @@ Node::InsertionNotificationRequest Element::InsertedInto(
   // slot assignment it will cause DCHECK failures. If an element is slotted
   // the checks will be re-run when slot assignment completes.
   auto* parent = ParentOrShadowHostElement();
+  // A slotted child that is reinserted under the same shadow host keeps its
+  // slot without a new slot assignment.
+  const HTMLSlotElement* kept_slot =
+      parent && !IsPseudoElement() ? AssignedSlotWithoutRecalc() : nullptr;
   if (parent && parent->IsCanvasOrInCanvasSubtree()) {
+    SetIsInCanvasSubtree(true);
+  } else if (kept_slot && kept_slot->OwnerShadowHost() == parent &&
+             kept_slot->IsInCanvasSubtree()) {
     SetIsInCanvasSubtree(true);
   } else if (!parent && insertion_point.IsDocumentNode()) {
     auto* owner = GetDocument().LocalOwner();
@@ -4373,7 +4380,8 @@ void Element::VerifySubtreeIsInCanvas(bool value) {
   }
   if (auto* slot = ToHTMLSlotElementIfSupportsAssignmentOrNull(*this)) {
     for (Node* node : slot->AssignedNodesNoRecalc()) {
-      if (auto* child = DynamicTo<Element>(node)) {
+      if (auto* child = DynamicTo<Element>(node);
+          child && child->AssignedSlotWithoutRecalc() == slot) {
         child->VerifySubtreeIsInCanvas(value);
       }
     }
@@ -4400,8 +4408,11 @@ void Element::VerifySubtreeIsInCanvas(bool value) {
 }
 #endif
 
-void Element::SetIsInCanvasSubtree(bool value) {
-  if (value == IsInCanvasSubtree()) {
+void Element::SetIsInCanvasSubtree(
+    bool value,
+    CanvasSubtreePropagation propagation_behavior) {
+  if (propagation_behavior == CanvasSubtreePropagation::kOnlyIfChanged &&
+      value == IsInCanvasSubtree()) {
 #if DCHECK_IS_ON()
     if (!GetDocument().IsSlotAssignmentRecalcForbidden()) {
       VerifySubtreeIsInCanvas(value);
@@ -4412,7 +4423,7 @@ void Element::SetIsInCanvasSubtree(bool value) {
 
   SetElementFlag(ElementFlags::kIsInCanvasSubtree, value);
   // Note that this call leads to HTMLFrameOwnerElement updating iframes.
-  DidChangeIsInCanvasSubtree();
+  DidChangeIsInCanvasSubtree(propagation_behavior);
   if (!value && IsA<HTMLCanvasElement>(*this)) {
     // Nested canvas element must reset the value to true.
     value = true;
@@ -4420,13 +4431,16 @@ void Element::SetIsInCanvasSubtree(bool value) {
 
   if (ShadowRoot* shadow_root = GetShadowRoot()) {
     for (Element& child : ElementTraversal::ChildrenOf(*shadow_root)) {
-      child.SetIsInCanvasSubtree(value);
+      child.SetIsInCanvasSubtree(value, propagation_behavior);
     }
   }
   if (auto* slot = ToHTMLSlotElementIfSupportsAssignmentOrNull(*this)) {
-    for (Node* node : slot->AssignedNodesNoRecalc()) {
-      if (auto* child = DynamicTo<Element>(node)) {
-        child->SetIsInCanvasSubtree(value);
+    const HeapVector<Member<Node>> assigned_nodes =
+        slot->AssignedNodesNoRecalc();
+    for (Node* node : assigned_nodes) {
+      if (auto* child = DynamicTo<Element>(node);
+          child && child->AssignedSlotWithoutRecalc() == slot) {
+        child->SetIsInCanvasSubtree(value, propagation_behavior);
       }
     }
   }
@@ -4434,11 +4448,11 @@ void Element::SetIsInCanvasSubtree(bool value) {
     if (!child.IsPseudoElement() && child.AssignedSlotWithoutRecalc()) {
       continue;
     }
-    child.SetIsInCanvasSubtree(value);
+    child.SetIsInCanvasSubtree(value, propagation_behavior);
   }
   if (const NodeRareData* rare_data = RareData()) {
     for (PseudoElement* pseudo_element : rare_data->GetPseudoElements()) {
-      pseudo_element->SetIsInCanvasSubtree(value);
+      pseudo_element->SetIsInCanvasSubtree(value, propagation_behavior);
     }
   }
 }
@@ -4480,12 +4494,24 @@ bool Element::IsCanvasOrInCanvasSubtree() const {
   return false;
 }
 
-void Element::DidChangeIsInCanvasSubtree() {
+void Element::DidChangeIsInCanvasSubtree(CanvasSubtreePropagation) {
+  if (IsLink() && GetComputedStyle()) {
+    SetNeedsStyleRecalc(kLocalStyleChange,
+                        StyleChangeReasonForTracing::Create(
+                            style_change_reason::kFlatTreeChange));
+  }
   if (auto* layout_object = GetLayoutObject()) {
     layout_object->SetNeedsPaintPropertyUpdate();
+    // Covers descendants without an Element, such as text.
+    layout_object->SetSubtreeShouldDoFullPaintInvalidation();
     ObjectPaintInvalidator(*layout_object)
         .SlowSetPaintingLayerNeedsRepaintAndInvalidateDisplayItemClient(
             *layout_object, PaintInvalidationReason::kUncacheable);
+    if (layout_object->HasLayer()) {
+      PaintLayer* layer = To<LayoutBoxModelObject>(layout_object)->Layer();
+      layer->SetFilterOnEffectNodeDirty();
+      layer->SetBackdropFilterOnEffectNodeDirty();
+    }
   }
 }
 
@@ -8214,8 +8240,7 @@ void Element::setAttributeNS(const AtomicString& namespace_uri,
 
 void Element::RemoveAttributeInternal(wtf_size_t index,
                                       AttributeModificationReason reason) {
-  MutableAttributeCollection attributes =
-      EnsureUniqueElementData().Attributes();
+  AttributeCollection attributes = GetElementData()->Attributes();
   SECURITY_DCHECK(index < attributes.size());
 
   QualifiedName name = attributes[index].GetName();
@@ -8232,11 +8257,21 @@ void Element::RemoveAttributeInternal(wtf_size_t index,
     }
   }
 
+  MutableAttributeCollection mutable_attributes =
+      EnsureUniqueElementData().Attributes();
   if (Attr* attr_node = AttrIfExists(name)) {
-    DetachAttrNodeFromElementWithValue(attr_node, attributes[index].Value());
+    DetachAttrNodeFromElementWithValue(attr_node, value_being_removed);
   }
 
-  attributes.Remove(index);
+  // WillModifyAttribute() may pause in the debugger and allow script to mutate
+  // attributes, invalidating `index`.
+  if (index >= mutable_attributes.size() ||
+      mutable_attributes[index].GetName() != name) {
+    index = mutable_attributes.FindIndex(name);
+  }
+  if (index != kNotFound) {
+    mutable_attributes.Remove(index);
+  }
 
   if (reason !=
       AttributeModificationReason::kBySynchronizationOfLazyAttribute) {
@@ -9878,8 +9913,12 @@ DisplayLockContext* Element::GetDisplayLockContextFromRareData() const {
 }
 
 DisplayLockContext& Element::EnsureDisplayLockContext() {
+  if (DisplayLockContext* context = GetDisplayLockContext()) {
+    return *context;
+  }
+  auto* context = MakeGarbageCollected<DisplayLockContext>(this);
   SetHasDisplayLockContext();
-  return UnpackAndRefresh(EnsureRareData().EnsureDisplayLockContext(this));
+  return UnpackAndRefresh(EnsureRareData().SetDisplayLockContext(*context));
 }
 
 ContainerQueryData* Element::GetContainerQueryData() const {
@@ -11747,7 +11786,10 @@ void Element::SetIsInTopLayer(bool in_top_layer) {
     // A popover inside a canvas subtree does not render with privacy
     // protections when in the top layer. So treat transitioning between top
     // layer states as equivalent to moving in or out of the canvas subtree.
-    DidChangeIsInCanvasSubtree();
+    // Moving into or out of the top layer does not by itself imply a change in
+    // IsInCanvasSubtree state, so kAlways is used to force invalidation.
+    SetIsInCanvasSubtree(IsInCanvasSubtree(),
+                         CanvasSubtreePropagation::kAlways);
   }
 
   bool user_action_stops_at_top_layer =
@@ -13758,22 +13800,36 @@ ALWAYS_INLINE void Element::SetAttributeInternal(
   if (new_value == existing_attribute.Value()) {
     if (reason !=
         AttributeModificationReason::kBySynchronizationOfLazyAttribute) {
-      WillModifyAttribute(existing_attribute_name, new_value, new_value);
-      DidModifyAttribute(existing_attribute_name, new_value, new_value, reason);
+      AtomicString value_copy = new_value;
+      WillModifyAttribute(existing_attribute_name, value_copy, value_copy);
+      DidModifyAttribute(existing_attribute_name, value_copy, value_copy,
+                         reason);
     }
   } else {
-    Attribute& new_attribute = EnsureUniqueElementData().Attributes().at(index);
-    AtomicString existing_attribute_value = std::move(new_attribute.Value());
+    AtomicString existing_attribute_value = existing_attribute.Value();
+    AtomicString value_copy = new_value;
     if (reason !=
         AttributeModificationReason::kBySynchronizationOfLazyAttribute) {
       WillModifyAttribute(existing_attribute_name, existing_attribute_value,
-                          new_value);
+                          value_copy);
     }
-    new_attribute.SetValue(new_value);
+    MutableAttributeCollection mutable_attributes =
+        EnsureUniqueElementData().Attributes();
+    // WillModifyAttribute() may pause in the debugger and allow script to
+    // mutate attributes, invalidating `index`.
+    if (index >= mutable_attributes.size() ||
+        mutable_attributes[index].GetName() != existing_attribute_name) {
+      index = mutable_attributes.FindIndex(existing_attribute_name);
+    }
+    if (index != kNotFound) {
+      mutable_attributes[index].SetValue(value_copy);
+    } else {
+      mutable_attributes.Append(existing_attribute_name, value_copy);
+    }
     if (reason !=
         AttributeModificationReason::kBySynchronizationOfLazyAttribute) {
       DidModifyAttribute(existing_attribute_name, existing_attribute_value,
-                         new_value, reason);
+                         value_copy, reason);
     }
   }
 }

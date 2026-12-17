@@ -6,10 +6,12 @@
 #include "content/browser/permissions/permission_controller_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/shell/browser/shell.h"
+#include "content/test/content_browser_test_utils_internal.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/functions.h"
 #include "net/dns/mock_host_resolver.h"
@@ -18,6 +20,11 @@
 #include "third_party/blink/public/mojom/storage_access/storage_access_handle.mojom.h"
 
 namespace {
+
+const base::expected<void, std::string> kBindingFailure = base::unexpected(
+    "Binding a StorageAccessHandle requires third-party cookie access "
+    "and an unrestricted frame context.");
+
 class MockContentBrowserClient final
     : public content::ContentBrowserTestContentBrowserClient {
  public:

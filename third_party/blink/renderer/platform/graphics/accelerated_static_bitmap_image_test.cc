@@ -49,6 +49,7 @@ class MockGLES2InterfaceWithSyncTokenSupport : public viz::TestGLES2Interface {
 class SilentReadbackFailureRasterInterface : public viz::TestRasterInterface {
  public:
   bool ReadbackImagePixels(const gpu::Mailbox& source_mailbox,
+                           const gfx::Size& source_size,
                            const SkImageInfo& dst_info,
                            GLuint dst_row_bytes,
                            int src_x,

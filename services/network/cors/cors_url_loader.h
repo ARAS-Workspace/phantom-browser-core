@@ -23,6 +23,7 @@
 #include "services/network/cors/preflight_controller.h"
 #include "services/network/public/cpp/cors/cors_error_status.h"
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
+#include "services/network/public/cpp/http_request_headers_update_params.h"
 #include "services/network/public/cpp/originating_process_id.h"
 #include "services/network/public/mojom/client_security_state.mojom-forward.h"
 #include "services/network/public/mojom/devtools_observer.mojom.h"
@@ -140,9 +141,26 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) CorsURLLoader
  private:
   // Helper function to get the `StorageAccessStatus` for the current `request_`
   // and `isolation_info_`.
-  std::optional<net::cookie_util::StorageAccessStatus> GetStorageAccessStatus();
+  std::optional<net::cookie_util::StorageAccessStatus> GetStorageAccessStatus()
+      const;
 
+  // Returns true if the Origin header should be attached to `request_`.
+  bool ShouldIncludeOriginHeader() const;
+
+  // Updates the Origin header in `request_.headers` and `headers_update_params`
+  // as appropriate for the current request.
+  void MaybeSetOriginHeader(
+      network::HttpRequestHeadersUpdateParams* headers_update_params);
+
+  // Initiates or restarts the request.
   void StartRequest();
+
+  // Checks if a CORS preflight is required for `request_` and emits NetLog
+  // events accordingly.
+  bool CheckPreflightRequired();
+
+  // Initiates a CORS preflight check using `PreflightController`.
+  void StartPreflightCheck();
 
   // Helper for `OnPreflightRequestComplete()`.
   std::optional<URLLoaderCompletionStatus> ConvertPreflightResult(
@@ -293,7 +311,18 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) CorsURLLoader
 
   const CrossOriginEmbedderPolicy cross_origin_embedder_policy_;
 
+  // Set to true if the preflight response indicated authorization header was
+  // covered by a wildcard.
   bool has_authorization_covered_by_wildcard_ = false;
+
+  struct DeferredRedirectPreflight {
+    network::HttpRequestHeadersUpdateParams headers_update_params;
+    std::optional<GURL> new_url;
+  };
+
+  // Holds the redirect parameters for an in-flight preflight check triggered
+  // by a redirect.
+  std::optional<DeferredRedirectPreflight> deferred_redirect_preflight_;
 
   mojo::Remote<mojom::DevToolsObserver> devtools_observer_;
   base::WeakPtrFactory<mojo::Remote<mojom::DevToolsObserver>>

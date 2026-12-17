@@ -22,11 +22,13 @@
 #include "components/one_time_tokens/core/browser/one_time_token_retrieval_error.h"
 #include "components/one_time_tokens/core/browser/one_time_token_service.h"
 #include "components/one_time_tokens/core/browser/util/expiring_subscription.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace autofill {
 
 class BrowserAutofillManager;
+class FormFieldData;
 class FormStructure;
 class LogBuffer;
 
@@ -61,7 +63,7 @@ class OtpManagerImpl : public OtpManager, public AutofillManager::Observer {
   // Returns any cached OTPs (if they exist) and renews a subscription so that
   // incoming OTPs can be reported.
   void GetOtpSuggestions(const FormStructure& form,
-                         const url::Origin& origin,
+                         const FormFieldData& field,
                          GetOtpSuggestionsCallback callback) override;
 
   // AutofillManager::Observer:
@@ -84,6 +86,7 @@ class OtpManagerImpl : public OtpManager, public AutofillManager::Observer {
  private:
   // Fetches recent OTPs and creates or renewes a subscription. Any OTPs
   // discovered in this process are reported to `OnOneTimeTokenReceived`.
+  // This calls OnOneTimeTokenReceived() at least one time.
   void GetRecentOtpsAndRenewSubscription();
 
   // TODO(crbug.com/415273270): Update UI (dropdown or keyboard accessory) when

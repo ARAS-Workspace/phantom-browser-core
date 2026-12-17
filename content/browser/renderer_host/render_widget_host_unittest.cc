@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <limits>
 #include <memory>
 #include <tuple>
 #include <utility>
@@ -20,6 +21,7 @@
 #include "base/test/simple_test_tick_clock.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "cc/mojom/render_frame_metadata.mojom.h"
 #include "cc/trees/render_frame_metadata.h"
@@ -51,6 +53,8 @@
 #include "content/public/common/drop_data.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/browser_test_utils.h"
+#include "content/public/test/fake_frame_widget.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/test/mock_render_input_router.h"
@@ -63,6 +67,7 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "skia/ext/skia_utils_base.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -446,6 +451,18 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
 
   void set_is_fullscreen(bool enabled) { is_fullscreen_ = enabled; }
 
+  gfx::Rect ConstrainPopupBounds(const gfx::Rect& bounds) override {
+    if (constrain_popup_bounds_callback_) {
+      return constrain_popup_bounds_callback_.Run(bounds);
+    }
+    return RenderWidgetHostDelegate::ConstrainPopupBounds(bounds);
+  }
+
+  void set_constrain_popup_bounds_callback(
+      base::RepeatingCallback<gfx::Rect(const gfx::Rect&)> callback) {
+    constrain_popup_bounds_callback_ = std::move(callback);
+  }
+
   MOCK_METHOD(bool,
               IsWaitingForPointerLockPrompt,
               (RenderWidgetHostImpl * host),
@@ -530,6 +547,9 @@ class MockRenderWidgetHostDelegate : public RenderWidgetHostDelegate {
       viz::VerticalScrollDirection::kNull;
 
   bool is_fullscreen_ = false;
+
+  base::RepeatingCallback<gfx::Rect(const gfx::Rect&)>
+      constrain_popup_bounds_callback_;
 
   VisibleTimeRequestTrigger visible_time_request_trigger_;
 };
@@ -917,6 +937,31 @@ TEST_F(RenderWidgetHostTest, DoNotAcceptPopupBoundsUntilScreenRectsAcked) {
   // And the host must accept them now as the screen rects have been
   // acked.
   EXPECT_EQ(new_popup_view_bounds, view_->GetViewBounds());
+}
+
+TEST_F(RenderWidgetHostTest, SetPopupBoundsConstrainedByDelegate) {
+  ClearScreenRects();
+  base::RunLoop().RunUntilIdle();
+
+  // Default delegate implementation does not constrain bounds.
+  gfx::Rect unconstrained_bounds(5, 5, 20, 20);
+  EXPECT_EQ(delegate_->ConstrainPopupBounds(unconstrained_bounds),
+            unconstrained_bounds);
+
+  // Set a custom constraint on the delegate.
+  delegate_->set_constrain_popup_bounds_callback(
+      base::BindRepeating([](const gfx::Rect& bounds) {
+        gfx::Rect constrained = bounds;
+        if (constrained.y() < 100) {
+          constrained.set_y(100);
+        }
+        return constrained;
+      }));
+
+  // When SetPopupBounds is called, bounds are constrained by the delegate.
+  static_cast<blink::mojom::PopupWidgetHost*>(host_.get())
+      ->SetPopupBounds(unconstrained_bounds, base::DoNothing());
+  EXPECT_EQ(gfx::Rect(5, 100, 20, 20), view_->GetViewBounds());
 }
 
 TEST_F(RenderWidgetHostTest, SynchronizeVisualProperties) {
@@ -2247,6 +2292,28 @@ class DragTestContentBrowserClient : public ContentBrowserClient {
   }
 };
 
+class DragCaptureFrameWidget : public FakeFrameWidget {
+ public:
+  explicit DragCaptureFrameWidget(
+      mojo::PendingAssociatedReceiver<blink::mojom::FrameWidget> receiver)
+      : FakeFrameWidget(std::move(receiver)) {}
+
+  void DragTargetDragEnter(blink::mojom::DragDataPtr drag_data,
+                           const gfx::PointF& point_in_viewport,
+                           const gfx::PointF& screen_point,
+                           blink::DragOperationsMask operations_allowed,
+                           uint32_t key_modifiers,
+                           DragTargetDragEnterCallback callback) override {
+    drag_data_ = std::move(drag_data);
+    std::move(callback).Run(ui::mojom::DragOperation::kCopy, true);
+  }
+
+  const blink::mojom::DragDataPtr& drag_data() const { return drag_data_; }
+
+ private:
+  blink::mojom::DragDataPtr drag_data_;
+};
+
 class RenderWidgetHostDragTest : public RenderViewHostImplTestHarness {
  public:
   RenderWidgetHostDragTest() {
@@ -2393,6 +2460,219 @@ TEST_F(RenderWidgetHostDragTest, SanitizeFilenameExtensionOnDrag) {
   // BaseName() should strip the path traversal components.
   EXPECT_EQ(drop_data().file_contents_filename_extension,
             FILE_PATH_LITERAL("payload.so"));
+}
+
+// The "chromium/x-drag-id" custom data entry is assigned by the browser when
+// a drag starts. A value supplied by the drag source must be discarded, also
+// on file-only drags, which do not receive a browser-assigned id.
+TEST_F(RenderWidgetHostDragTest, DragIdCustomDataDiscardedOnFileOnlyDrag) {
+  NavigateAndCommit(GURL("https://example.com"));
+  EXPECT_EQ(start_dragging_count(), 0);
+
+  auto drag_data = blink::mojom::DragData::New();
+  auto file_item = blink::mojom::DataTransferFile::New();
+  file_item->path = base::FilePath(FILE_PATH_LITERAL("/path/to/file.txt"));
+  drag_data->items.push_back(
+      blink::mojom::DragItem::NewFile(std::move(file_item)));
+  auto id_item = blink::mojom::DragItemString::New();
+  id_item->string_type = base::UTF16ToUTF8(kDragIdCustomDataKey);
+  id_item->string_data = u"11223344556677889900aabbccddeeff";
+  drag_data->items.push_back(
+      blink::mojom::DragItem::NewString(std::move(id_item)));
+
+  StartDragWithDragData(std::move(drag_data));
+
+  EXPECT_EQ(start_dragging_count(), 1);
+  EXPECT_FALSE(drop_data().custom_data.contains(kDragIdCustomDataKey));
+}
+
+// On drags that are stamped with a drag id, a "chromium/x-drag-id" value
+// supplied by the drag source must be replaced with a browser-assigned one.
+TEST_F(RenderWidgetHostDragTest, DragIdCustomDataReplacedOnTextDrag) {
+  NavigateAndCommit(GURL("https://example.com"));
+  EXPECT_EQ(start_dragging_count(), 0);
+
+  auto drag_data = blink::mojom::DragData::New();
+  auto text_item = blink::mojom::DragItemString::New();
+  text_item->string_type = ui::kMimeTypePlainText;
+  text_item->string_data = u"dragged text";
+  drag_data->items.push_back(
+      blink::mojom::DragItem::NewString(std::move(text_item)));
+  auto id_item = blink::mojom::DragItemString::New();
+  id_item->string_type = base::UTF16ToUTF8(kDragIdCustomDataKey);
+  id_item->string_data = u"11223344556677889900aabbccddeeff";
+  drag_data->items.push_back(
+      blink::mojom::DragItem::NewString(std::move(id_item)));
+
+  StartDragWithDragData(std::move(drag_data));
+
+  EXPECT_EQ(start_dragging_count(), 1);
+  auto it = drop_data().custom_data.find(kDragIdCustomDataKey);
+  ASSERT_NE(it, drop_data().custom_data.end());
+  EXPECT_NE(it->second, u"11223344556677889900aabbccddeeff");
+  EXPECT_TRUE(base::UnguessableToken::DeserializeFromString(
+                  base::UTF16ToASCII(it->second))
+                  .has_value());
+}
+
+// Custom data types other than "chromium/x-drag-id" pass through unmodified.
+TEST_F(RenderWidgetHostDragTest, OtherCustomDataPreservedOnFileOnlyDrag) {
+  NavigateAndCommit(GURL("https://example.com"));
+  EXPECT_EQ(start_dragging_count(), 0);
+
+  auto drag_data = blink::mojom::DragData::New();
+  auto file_item = blink::mojom::DataTransferFile::New();
+  file_item->path = base::FilePath(FILE_PATH_LITERAL("/path/to/file.txt"));
+  drag_data->items.push_back(
+      blink::mojom::DragItem::NewFile(std::move(file_item)));
+  auto custom_item = blink::mojom::DragItemString::New();
+  custom_item->string_type = "application/x-example-type";
+  custom_item->string_data = u"example data";
+  drag_data->items.push_back(
+      blink::mojom::DragItem::NewString(std::move(custom_item)));
+
+  StartDragWithDragData(std::move(drag_data));
+
+  EXPECT_EQ(start_dragging_count(), 1);
+  auto it = drop_data().custom_data.find(u"application/x-example-type");
+  ASSERT_NE(it, drop_data().custom_data.end());
+  EXPECT_EQ(it->second, u"example data");
+  // File-only drags are not stamped with a drag id.
+  EXPECT_FALSE(drop_data().custom_data.contains(kDragIdCustomDataKey));
+}
+
+// Internal drag id in DropData must never be exposed to untrusted drop target
+// renderers in outgoing DragData.
+TEST_F(RenderWidgetHostDragTest, DragIdNotExposedInOutgoingDragData) {
+  DropData drop_data;
+  drop_data.custom_data[kDragIdCustomDataKey] =
+      u"11223344556677889900aabbccddeeff";
+  drop_data.custom_data[u"application/x-custom-key"] = u"custom-value";
+
+  blink::mojom::DragDataPtr drag_data =
+      DropDataToDragData(drop_data, GetFileSystemAccessManager(),
+                         main_test_rfh()->GetProcess()->GetDeprecatedID(),
+                         GetChromeBlobStorageContext());
+
+  ASSERT_TRUE(drag_data);
+  bool found_custom_key = false;
+  for (const auto& item : drag_data->items) {
+    if (item->is_string()) {
+      EXPECT_NE(item->get_string()->string_type,
+                base::UTF16ToUTF8(kDragIdCustomDataKey));
+      if (item->get_string()->string_type == "application/x-custom-key") {
+        found_custom_key = true;
+        EXPECT_EQ(item->get_string()->string_data, u"custom-value");
+      }
+    }
+  }
+  EXPECT_TRUE(found_custom_key);
+}
+
+// Internal drag id in DropData must never be exposed to renderers in dragenter
+// metadata.
+TEST_F(RenderWidgetHostDragTest, DragIdNotExposedInDragEnterMetaData) {
+  mojo::PendingAssociatedReceiver<blink::mojom::FrameWidget> receiver =
+      BindFakeFrameWidgetInterfaces(main_test_rfh());
+  DragCaptureFrameWidget mock_frame_widget(std::move(receiver));
+
+  DropData drop_data;
+  drop_data.custom_data[kDragIdCustomDataKey] =
+      u"11223344556677889900aabbccddeeff";
+  drop_data.custom_data[u"application/x-custom-key"] = u"custom-value";
+
+  base::RunLoop run_loop;
+  GetRenderWidgetHost()->DragTargetDragEnter(
+      drop_data, gfx::PointF(), gfx::PointF(),
+      blink::DragOperationsMask::kDragOperationEvery, 0,
+      base::BindOnce(
+          [](base::OnceClosure quit_closure, ui::mojom::DragOperation operation,
+             bool document_is_handling_drag) { std::move(quit_closure).Run(); },
+          run_loop.QuitClosure()));
+  run_loop.Run();
+
+  const auto& captured_drag_data = mock_frame_widget.drag_data();
+  ASSERT_TRUE(captured_drag_data);
+  bool found_custom_key = false;
+  for (const auto& item : captured_drag_data->items) {
+    if (item->is_string()) {
+      EXPECT_NE(item->get_string()->string_type,
+                base::UTF16ToUTF8(kDragIdCustomDataKey));
+      if (item->get_string()->string_type == "application/x-custom-key") {
+        found_custom_key = true;
+      }
+    }
+  }
+  EXPECT_TRUE(found_custom_key);
+}
+
+// Internal drag id in DropData::Metadata must never be exposed to renderers
+// in DropMetaDataToDragData().
+TEST_F(RenderWidgetHostDragTest, DragIdNotExposedInDropMetaDataToDragData) {
+  std::vector<DropData::Metadata> metadata;
+  metadata.push_back(DropData::Metadata::CreateForMimeType(
+      DropData::Kind::STRING, kDragIdCustomDataKey));
+  metadata.push_back(DropData::Metadata::CreateForMimeType(
+      DropData::Kind::STRING, u"application/x-custom-key"));
+
+  blink::mojom::DragDataPtr drag_data = DropMetaDataToDragData(metadata);
+  ASSERT_TRUE(drag_data);
+  bool found_custom_key = false;
+  for (const auto& item : drag_data->items) {
+    if (item->is_string()) {
+      EXPECT_NE(item->get_string()->string_type,
+                base::UTF16ToUTF8(kDragIdCustomDataKey));
+      if (item->get_string()->string_type == "application/x-custom-key") {
+        found_custom_key = true;
+      }
+    }
+  }
+  EXPECT_TRUE(found_custom_key);
+}
+
+TEST_F(RenderWidgetHostDragTest, DragEnterDoesNotLeakPaths) {
+  // Bind our mock frame widget.
+  mojo::PendingAssociatedReceiver<blink::mojom::FrameWidget> receiver =
+      BindFakeFrameWidgetInterfaces(main_test_rfh());
+  DragCaptureFrameWidget mock_frame_widget(std::move(receiver));
+
+  // Prepare drag data with files: one with display_name and one without.
+  DropData drop_data;
+  drop_data.filenames.emplace_back(
+      base::FilePath(FILE_PATH_LITERAL("/absolute/path/to/file1.txt")),
+      base::FilePath(FILE_PATH_LITERAL("display_name.txt")));
+  drop_data.filenames.emplace_back(
+      base::FilePath(FILE_PATH_LITERAL("/another/absolute/path/to/file2.txt")),
+      base::FilePath());
+
+  // Call DragTargetDragEnter.
+  base::RunLoop run_loop;
+  GetRenderWidgetHost()->DragTargetDragEnter(
+      drop_data, gfx::PointF(), gfx::PointF(),
+      blink::DragOperationsMask::kDragOperationEvery, 0,
+      base::BindOnce(
+          [](base::OnceClosure quit_closure, ui::mojom::DragOperation operation,
+             bool document_is_handling_drag) { std::move(quit_closure).Run(); },
+          run_loop.QuitClosure()));
+  run_loop.Run();
+
+  // Verify that the paths sent to renderer are sanitized to BaseName.
+  const auto& captured_drag_data = mock_frame_widget.drag_data();
+  ASSERT_TRUE(captured_drag_data);
+  ASSERT_EQ(captured_drag_data->items.size(), 2u);
+
+  const auto& item1 = captured_drag_data->items[0];
+  ASSERT_TRUE(item1->is_file());
+  EXPECT_EQ(item1->get_file()->path,
+            base::FilePath(FILE_PATH_LITERAL("file1.txt")));
+  EXPECT_EQ(item1->get_file()->display_name,
+            base::FilePath(FILE_PATH_LITERAL("display_name.txt")));
+
+  const auto& item2 = captured_drag_data->items[1];
+  ASSERT_TRUE(item2->is_file());
+  EXPECT_EQ(item2->get_file()->path,
+            base::FilePath(FILE_PATH_LITERAL("file2.txt")));
+  EXPECT_TRUE(item2->get_file()->display_name.empty());
 }
 
 // A plain <img> drag on macOS populates `file_contents` but supplies neither a
@@ -2909,6 +3189,139 @@ TEST_F(RenderWidgetHostTest, AnimateDoubleTapZoomEmptyBounds) {
 
   static_cast<blink::mojom::FrameWidgetHost*>(host_.get())
       ->AnimateDoubleTapZoomInMainFrame(tap_point, valid_rect);
+}
+
+TEST(RenderFrameMetadataMojoTraitsTest, ValidMetadata) {
+  cc::RenderFrameMetadata input;
+  input.device_scale_factor = 2.0f;
+  input.page_scale_factor = 1.0f;
+  input.external_page_scale_factor = 1.0f;
+  input.top_controls_height = 100.0f;
+  input.top_controls_shown_ratio = 1.0f;
+  input.viewport_size_in_pixels = gfx::Size(800, 600);
+
+  cc::RenderFrameMetadata output;
+  EXPECT_TRUE(
+      mojo::test::SerializeAndDeserialize<cc::mojom::RenderFrameMetadata>(
+          input, output));
+  EXPECT_EQ(input.device_scale_factor, output.device_scale_factor);
+  EXPECT_EQ(input.page_scale_factor, output.page_scale_factor);
+  EXPECT_EQ(input.external_page_scale_factor,
+            output.external_page_scale_factor);
+  EXPECT_EQ(input.top_controls_height, output.top_controls_height);
+  EXPECT_EQ(input.top_controls_shown_ratio,
+            output.top_controls_shown_ratio);
+}
+
+TEST(RenderFrameMetadataMojoTraitsTest, BoundaryShownRatios) {
+  cc::RenderFrameMetadata input;
+  cc::RenderFrameMetadata output;
+
+  for (float ratio : {0.0f, 0.5f, 1.0f}) {
+    input.top_controls_shown_ratio = ratio;
+    EXPECT_TRUE(
+        mojo::test::SerializeAndDeserialize<cc::mojom::RenderFrameMetadata>(
+            input, output));
+    EXPECT_EQ(ratio, output.top_controls_shown_ratio);
+
+  }
+}
+
+TEST(RenderFrameMetadataMojoTraitsTest, InvalidScaleFactors) {
+  cc::RenderFrameMetadata input;
+  cc::RenderFrameMetadata output;
+
+  const float invalid_scales[] = {
+      0.0f,
+      -0.001f,
+      -1.0f,
+      std::numeric_limits<float>::infinity(),
+      -std::numeric_limits<float>::infinity(),
+      std::numeric_limits<float>::quiet_NaN(),
+  };
+
+  for (float scale : invalid_scales) {
+    input = cc::RenderFrameMetadata();
+    input.device_scale_factor = scale;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<cc::mojom::RenderFrameMetadata>(
+            input, output));
+
+    input = cc::RenderFrameMetadata();
+    input.page_scale_factor = scale;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<cc::mojom::RenderFrameMetadata>(
+            input, output));
+
+    input = cc::RenderFrameMetadata();
+    input.external_page_scale_factor = scale;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<cc::mojom::RenderFrameMetadata>(
+            input, output));
+  }
+
+}
+
+TEST(RenderFrameMetadataMojoTraitsTest, InvalidTopControlsValues) {
+  cc::RenderFrameMetadata input;
+  cc::RenderFrameMetadata output;
+
+  const float invalid_heights[] = {
+      -0.001f,
+      -1.0f,
+      -100.0f,
+      std::numeric_limits<float>::infinity(),
+      -std::numeric_limits<float>::infinity(),
+      std::numeric_limits<float>::quiet_NaN(),
+  };
+
+  for (float height : invalid_heights) {
+    input = cc::RenderFrameMetadata();
+    input.top_controls_height = height;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<cc::mojom::RenderFrameMetadata>(
+            input, output));
+  }
+
+  const float invalid_ratios[] = {
+      -0.1f,
+      -0.001f,
+      1.001f,
+      1.1f,
+      100.0f,
+      std::numeric_limits<float>::infinity(),
+      -std::numeric_limits<float>::infinity(),
+      std::numeric_limits<float>::quiet_NaN(),
+  };
+
+  for (float ratio : invalid_ratios) {
+    input = cc::RenderFrameMetadata();
+    input.top_controls_shown_ratio = ratio;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<cc::mojom::RenderFrameMetadata>(
+            input, output));
+  }
+}
+
+TEST_F(RenderWidgetHostTest, RenderFrameMetadataOutOfRangeMessageDisconnects) {
+  mojo::Remote<cc::mojom::RenderFrameMetadataObserverClient> client_remote;
+  mojo::PendingRemote<cc::mojom::RenderFrameMetadataObserver> observer_remote;
+  mojo::PendingReceiver<cc::mojom::RenderFrameMetadataObserver>
+      observer_receiver = observer_remote.InitWithNewPipeAndPassReceiver();
+
+  host_->RegisterRenderFrameMetadataObserver(
+      client_remote.BindNewPipeAndPassReceiver(), std::move(observer_remote));
+
+  base::RunLoop run_loop;
+  client_remote.set_disconnect_handler(run_loop.QuitClosure());
+
+  cc::RenderFrameMetadata invalid_metadata;
+  invalid_metadata.top_controls_shown_ratio = 100.0f;
+
+  client_remote->OnRenderFrameMetadataChanged(1u, invalid_metadata);
+  run_loop.Run();
+
+  EXPECT_FALSE(client_remote.is_connected());
 }
 
 }  // namespace content

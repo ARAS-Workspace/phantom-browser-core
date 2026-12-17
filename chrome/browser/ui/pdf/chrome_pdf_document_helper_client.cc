@@ -18,6 +18,7 @@
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/pdf/browser/pdf_document_helper.h"
 #include "components/pdf/browser/pdf_frame_util.h"
+#include "components/pdf/common/constants.h"
 #include "components/user_education/common/feature_promo/feature_promo_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
@@ -37,6 +38,38 @@ content::WebContents* GetWebContentsToUse(
   return guest_view
              ? guest_view->embedder_web_contents()
              : content::WebContents::FromRenderFrameHost(&render_frame_host);
+}
+
+content::RenderFrameHost* GetEmbedderHost(
+    content::RenderFrameHost& render_frame_host) {
+  if (chrome_pdf::features::IsOopifPdfEnabled()) {
+    return pdf_frame_util::GetEmbedderHost(&render_frame_host);
+  }
+  auto* guest_view =
+      extensions::MimeHandlerViewGuest::FromRenderFrameHost(&render_frame_host);
+  return guest_view ? guest_view->embedder_rfh() : nullptr;
+}
+
+// Returns the primary main frame if `render_frame_host` belongs to an active,
+// full-page PDF, or nullptr otherwise.
+content::RenderFrameHost* GetFullPagePdfMainFrame(
+    content::RenderFrameHost& render_frame_host) {
+  if (!render_frame_host.IsActive()) {
+    return nullptr;
+  }
+
+  content::WebContents* web_contents = GetWebContentsToUse(render_frame_host);
+  if (!web_contents ||
+      web_contents->GetContentsMimeType() != pdf::kPDFMimeType) {
+    return nullptr;
+  }
+
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+  if (!main_frame || GetEmbedderHost(render_frame_host) != main_frame) {
+    return nullptr;
+  }
+
+  return main_frame;
 }
 
 bool MaybeShowFeaturePromo(const base::Feature& feature,
@@ -75,12 +108,8 @@ void ChromePDFDocumentHelperClient::OnPdfTextExtracted(
     return;
   }
 
-  content::WebContents* web_contents = GetWebContentsToUse(*render_frame_host);
-  if (!web_contents) {
-    return;
-  }
-
-  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+  content::RenderFrameHost* main_frame =
+      GetFullPagePdfMainFrame(*render_frame_host);
   if (!main_frame) {
     return;
   }
@@ -88,7 +117,7 @@ void ChromePDFDocumentHelperClient::OnPdfTextExtracted(
   mojo::AssociatedRemote<chrome::mojom::ChromeRenderFrame> chrome_render_frame;
   main_frame->GetRemoteAssociatedInterfaces()->GetInterface(
       &chrome_render_frame);
-  // TODO(b/502015383): Use the actual PDF language tag.
+  // TODO(crbug.com/502015383): Use the actual PDF language tag.
   chrome_render_frame->PdfPageCaptured(text, /*pdf_lang=*/"",
                                        main_frame->GetLastCommittedURL());
 }

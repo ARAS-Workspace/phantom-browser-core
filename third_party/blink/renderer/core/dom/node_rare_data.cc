@@ -401,8 +401,9 @@ NodeRareData::EnsureElementInternals(HTMLElement& target) {
 }
 
 std::pair<std::reference_wrapper<DisplayLockContext>, NodeRareData*>
-NodeRareData::EnsureDisplayLockContext(Element* element) {
-  return EnsureField<DisplayLockContext>(FieldId::kDisplayLockContext, element);
+NodeRareData::SetDisplayLockContext(DisplayLockContext& context) {
+  CHECK(!GetDisplayLockContext());
+  return {context, SetField(FieldId::kDisplayLockContext, &context)};
 }
 DisplayLockContext* NodeRareData::GetDisplayLockContext() const {
   return static_cast<DisplayLockContext*>(

@@ -352,6 +352,10 @@ void NormalizeDisposition(NavigateParams* params) {
        params->disposition == WindowOpenDisposition::SINGLETON_TAB)) {
     params->disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
   }
+  if (params->disposition == WindowOpenDisposition::NEW_SPLIT_VIEW &&
+      (!params->user_gesture || !params->original_user_gesture)) {
+    params->disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+  }
   if (params->browser->GetProfile()->IsOffTheRecord() &&
       params->disposition == WindowOpenDisposition::OFF_THE_RECORD) {
     params->disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
@@ -589,7 +593,10 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
     // picture windows, or without an opener.
     if (!params->browser ||
         params->browser->GetType() ==
-            BrowserWindowInterface::Type::TYPE_PICTURE_IN_PICTURE) {
+            BrowserWindowInterface::Type::TYPE_PICTURE_IN_PICTURE ||
+        !params->source_contents ||
+        PictureInPictureWindowManager::IsChildWebContents(
+            params->source_contents)) {
       params->browser = nullptr;
       return nullptr;
     }
@@ -613,8 +620,13 @@ base::WeakPtr<content::NavigationHandle> NavigateImpl(
       return nullptr;
     }
 
-    PictureInPictureWindowManager::GetInstance()->EnterDocumentPictureInPicture(
-        params->source_contents, contents_to_navigate_or_insert);
+    auto* pip_manager = PictureInPictureWindowManager::GetInstance();
+    pip_manager->EnterDocumentPictureInPicture(params->source_contents,
+                                               contents_to_navigate_or_insert);
+    if (pip_manager->GetChildWebContents() != contents_to_navigate_or_insert) {
+      params->browser = nullptr;
+      return nullptr;
+    }
   }
 
   int singleton_index = -1;

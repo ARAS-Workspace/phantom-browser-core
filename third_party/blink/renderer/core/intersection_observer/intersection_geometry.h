@@ -57,6 +57,10 @@ class CORE_EXPORT IntersectionGeometry {
 
     // These flags to expose extra information of occluded state
     kShouldExposeOccluderNodeId = 1 << 12,
+
+    // Passed to the constructor to skip all computation and report "not
+    // intersecting".
+    kStaleGeometry = 1 << 13,
   };
 
   struct RootGeometry {

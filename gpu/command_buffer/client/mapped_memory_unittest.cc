@@ -453,4 +453,19 @@ TEST_F(MappedMemoryManagerTest, MaxAllocationTest) {
   manager_->Free(span4.data());
 }
 
+TEST_F(MappedMemoryManagerTest, ChunkSizeAlignmentOverflow) {
+  constexpr uint32_t kChunkMultiple = 2 * 1024 * 1024;
+  manager_->set_chunk_size_multiple(kChunkMultiple);
+
+  int32_t id = -1;
+  unsigned int offset = 0xFFFFFFFFU;
+  // Request a size near UINT32_MAX that overflows uint32_t when aligned up to
+  // kChunkMultiple.
+  base::span<uint8_t> span = manager_->Alloc(0xFFF00000u, &id, &offset);
+  EXPECT_TRUE(span.empty());
+  EXPECT_EQ(-1, id);
+  EXPECT_EQ(0xFFFFFFFFU, offset);
+  EXPECT_EQ(0u, manager_->num_chunks());
+}
+
 }  // namespace gpu

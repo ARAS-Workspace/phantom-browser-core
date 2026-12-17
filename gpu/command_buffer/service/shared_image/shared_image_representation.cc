@@ -156,6 +156,14 @@ GLTextureImageRepresentationBase::BeginScopedAccess(
     return nullptr;
   }
 
+  if (allow_uncleared != AllowUnclearedAccess::kYes && !IsBackingCleared()) {
+    LOG(ERROR) << "Attempt to access an uninitialized SharedImage backing. "
+                  "debug_label: "
+               << debug_label();
+    EndAccess();
+    return nullptr;
+  }
+
   UpdateClearedStateOnBeginAccess();
 
   AccessMode access_mode;
@@ -172,6 +180,10 @@ GLTextureImageRepresentationBase::BeginScopedAccess(
 gpu::TextureBase* GLTextureImageRepresentationBase::GetTextureBase() {
   CHECK_EQ(NumPlanesExpected(), 1u);
   return GetTextureBase(0);
+}
+
+bool GLTextureImageRepresentationBase::IsBackingCleared() const {
+  return IsCleared();
 }
 
 bool GLTextureImageRepresentationBase::SupportsMultipleConcurrentReadAccess() {
@@ -1165,7 +1177,7 @@ VideoImageRepresentation::BeginScopedWriteAccess() {
 VideoImageRepresentation::ScopedReadAccess::ScopedReadAccess(
     base::PassKey<VideoImageRepresentation> /* pass_key */,
     VideoImageRepresentation* representation)
-    : ScopedAccessBase(representation, AccessMode::kWrite) {}
+    : ScopedAccessBase(representation, AccessMode::kRead) {}
 
 VideoImageRepresentation::ScopedReadAccess::~ScopedReadAccess() {
   representation()->EndReadAccess();
@@ -1173,6 +1185,13 @@ VideoImageRepresentation::ScopedReadAccess::~ScopedReadAccess() {
 
 std::unique_ptr<VideoImageRepresentation::ScopedReadAccess>
 VideoImageRepresentation::BeginScopedReadAccess() {
+  if (!IsCleared()) {
+    LOG(ERROR)
+        << "Attempt to read from an uninitialized SharedImage. debug_label: "
+        << debug_label();
+    return nullptr;
+  }
+
   if (!BeginReadAccess()) {
     return nullptr;
   }

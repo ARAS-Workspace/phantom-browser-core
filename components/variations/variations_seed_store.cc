@@ -122,9 +122,11 @@ base::Time TruncateToUTCDay(base::Time time) {
   return out_time;
 }
 
-UpdateSeedDateResult GetSeedDateChangeState(
-    base::Time server_seed_date,
-    base::Time stored_seed_date) {
+UpdateSeedDateResult GetSeedDateChangeState(base::Time server_seed_date,
+                                            base::Time stored_seed_date) {
+  CHECK(!server_seed_date.is_null());
+  CHECK(!stored_seed_date.is_null());
+
   if (server_seed_date < stored_seed_date) {
     return UpdateSeedDateResult::kNewDateIsOlder;
   }
@@ -464,8 +466,7 @@ int VariationsSeedStore::GetSafeSeedMilestone() const {
   return safe_seed_store_->GetMilestone();
 }
 
-base::Time VariationsSeedStore::GetLatestTimeForStudyDateChecks()
-    const {
+base::Time VariationsSeedStore::GetLatestTimeForStudyDateChecks() const {
   return seed_reader_writer_->GetSeedInfo().seed_date;
 }
 
@@ -502,15 +503,23 @@ void VariationsSeedStore::UpdateSeedDateAndLogDayChange(
   seed_reader_writer_->SetSeedDate(server_date_fetched);
 }
 
-void VariationsSeedStore::LogSeedDayChange(
-    base::Time server_date_fetched) {
-  UpdateSeedDateResult result = UpdateSeedDateResult::kNoOldDate;
-  const base::Time stored_date = seed_reader_writer_->GetSeedInfo().seed_date;
-  if (!stored_date.is_null()) {
-    result = GetSeedDateChangeState(server_date_fetched, stored_date);
+UpdateSeedDateResult VariationsSeedStore::GetSeedDateUpdateResult(
+    base::Time seed_date) const {
+  if (seed_date.is_null()) {
+    return UpdateSeedDateResult::kNoNewDate;
   }
 
-  base::UmaHistogramEnumeration("Variations.SeedDateChange", result);
+  const base::Time stored_date = seed_reader_writer_->GetSeedInfo().seed_date;
+  if (stored_date.is_null()) {
+    return UpdateSeedDateResult::kNoOldDate;
+  }
+
+  return GetSeedDateChangeState(seed_date, stored_date);
+}
+
+void VariationsSeedStore::LogSeedDayChange(base::Time seed_date) {
+  base::UmaHistogramEnumeration("Variations.SeedDateChange",
+                                GetSeedDateUpdateResult(seed_date));
 }
 
 const std::string& VariationsSeedStore::GetLatestSerialNumber() {

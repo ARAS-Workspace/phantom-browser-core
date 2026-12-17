@@ -153,7 +153,7 @@ OmniboxEverywhereUIManager::OmniboxEverywhereUIManager(
 }
 
 OmniboxEverywhereUIManager::~OmniboxEverywhereUIManager() {
-  CleanUpWidget();
+  DestroyWidgetAndWebContents();
 }
 
 OmniboxEverywhereWidgetDelegate* OmniboxEverywhereUIManager::widget_delegate() {
@@ -185,9 +185,9 @@ void OmniboxEverywhereUIManager::ShowForProfile(Profile* profile,
     return;
   }
 
-  if (widget_) {
+  if (widget_ || (contents_wrapper_ && profile_ != profile)) {
     // If a different profile is present, clean up first.
-    CleanUpWidget();
+    DestroyWidgetAndWebContents();
   }
 
   // Ensure any previous browser collection observation is cleanly reset if the
@@ -332,7 +332,7 @@ void OmniboxEverywhereUIManager::CreateAndInitWidget(
   widget_->SetCanAppearInExistingFullscreenSpaces(true);
 #endif
   widget_->MakeCloseSynchronous(base::BindOnce(
-      &OmniboxEverywhereUIManager::OnWidgetClosed, base::Unretained(this)));
+      &OmniboxEverywhereUIManager::OnWidgetClosed, weak_factory_.GetWeakPtr()));
   widget_observation_.Observe(widget_.get());
 
   CHECK(widget_->non_client_view() && widget_->non_client_view()->frame_view());
@@ -370,7 +370,7 @@ void OmniboxEverywhereUIManager::OnEphemeralModelPrefChanged() {
   }
   bool was_visible = IsVisible();
   Profile* profile = profile_;
-  CleanUpWidget();
+  DestroyWidgetAndWebContents();
   if (was_visible) {
     CHECK(profile);
     ShowForProfile(profile);
@@ -382,31 +382,54 @@ void OmniboxEverywhereUIManager::OnMostVisitedPrefChanged() {
     return;
   }
   // Clean up the widget when the pref changes so there is not flicker when the
-  // omnibox is re-invoked.
-  CleanUpWidget();
+  // omnibox is re-invoked, while keeping the WebContents alive in case a Mojo
+  // handler on `contents_wrapper_` (such as `MostVisitedHandler`) is on the
+  // call stack.
+  DestroyWidget();
 }
 
 void OmniboxEverywhereUIManager::Close() {
   if (widget_) {
     if (is_file_chooser_open_) {
-      CleanUpWidget();
+      // TODO(crbug.com/567673370): Ideally, we should only close the open
+      // modals and not destroy the widget or the WebContents here (preserving
+      // the widget's position). For now, destroy the widget to close dialogs
+      // that can't be dismissed directly (e.g. native file choosers), while
+      // keeping the WebContents alive in case Close() is reached from inside a
+      // call on it (e.g. OpenURLFromTab).
+      DestroyWidget();
       return;
     }
     if (is_context_menu_open_ && context_menu_runner_) {
       context_menu_runner_->Cancel();
       is_context_menu_open_ = false;
     }
+#if defined(USE_AURA)
+    // Aura does not deliver events to hidden windows, so the handler may never
+    // see the release or capture loss that ends a pending drag hold.
+    event_handler_->ResetDragState();
+#endif
     widget_->Hide();
   }
 }
 
-void OmniboxEverywhereUIManager::CleanUpWidget() {
+void OmniboxEverywhereUIManager::DestroyWidgetAndWebContents() {
+  DestroyWidget();
+  contents_wrapper_.reset();
+  draggable_region_.reset();
+  browser_collection_observation_.Reset();
+}
+
+void OmniboxEverywhereUIManager::DestroyWidget() {
   if (widget_) {
     widget_observation_.Reset();
 #if defined(USE_AURA)
     if (auto* native_view = widget_->GetNativeView()) {
       native_view->RemovePreTargetHandler(event_handler_.get());
     }
+    // The handler outlives the widget and, once detached, can no longer see
+    // the release or capture loss that ends a pending drag hold.
+    event_handler_->ResetDragState();
 #endif
     if (auto* contents_view = widget_delegate_->GetContentsView()) {
       if (auto* web_view = views::AsViewClass<views::WebView>(contents_view)) {
@@ -423,7 +446,6 @@ void OmniboxEverywhereUIManager::CleanUpWidget() {
             },
             std::move(widget_), std::move(widget_delegate_)));
   }
-  contents_wrapper_.reset();
   if (context_menu_runner_) {
     context_menu_runner_->Cancel();
     base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(
@@ -439,14 +461,12 @@ void OmniboxEverywhereUIManager::CleanUpWidget() {
   is_screenshare_picker_open_ = false;
   is_dragging_ = false;
   pending_auto_resize_size_.reset();
-  draggable_region_.reset();
-  browser_collection_observation_.Reset();
 }
 
 void OmniboxEverywhereUIManager::Shutdown() {
   browser_collection_observation_.Reset();
   profile_pref_change_registrar_.Reset();
-  CleanUpWidget();
+  DestroyWidgetAndWebContents();
   profile_ = nullptr;
 }
 
@@ -498,12 +518,12 @@ void OmniboxEverywhereUIManager::OnContextMenuClosed() {
 }
 
 void OmniboxEverywhereUIManager::OnWidgetDestroying(views::Widget* widget) {
-  CleanUpWidget();
+  DestroyWidgetAndWebContents();
 }
 
 void OmniboxEverywhereUIManager::OnWidgetClosed(
     views::Widget::ClosedReason reason) {
-  CleanUpWidget();
+  DestroyWidgetAndWebContents();
 }
 
 void OmniboxEverywhereUIManager::OnWidgetUserDragStarted(

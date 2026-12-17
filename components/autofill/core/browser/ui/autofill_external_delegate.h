@@ -82,9 +82,13 @@ class AutofillExternalDelegate : public AutofillSuggestionDelegate {
   bool OnFilterChanged(const std::u16string& filter) override;
   bool OnSearchSubmitted(const std::u16string& filter) override;
   bool IsSearching() const override;
-  void DidSelectSuggestion(const Suggestion& suggestion) override;
+  void DidSelectSuggestion(const Suggestion& suggestion,
+                           const FormGlobalId& form_id,
+                           const FieldGlobalId& field_id) override;
   void DidAcceptSuggestion(const Suggestion& suggestion,
-                           const SuggestionMetadata& metadata) override;
+                           const SuggestionMetadata& metadata,
+                           const FormGlobalId& form_id,
+                           const FieldGlobalId& field_id) override;
   bool RemoveSuggestion(const Suggestion& suggestion) override;
   void ClearPreviewedForm() override;
 
@@ -180,11 +184,15 @@ class AutofillExternalDelegate : public AutofillSuggestionDelegate {
 
   // Private handler for DidAcceptSuggestions for address related suggestions.
   void DidAcceptAddressSuggestion(const Suggestion& suggestion,
-                                  const SuggestionMetadata& metadata);
+                                  const SuggestionMetadata& metadata,
+                                  const FormGlobalId& form_id,
+                                  const FieldGlobalId& field_id);
 
   // Private handler for DidAcceptSuggestions for payments related suggestions.
   void DidAcceptPaymentsSuggestion(const Suggestion& suggestion,
-                                   const SuggestionMetadata& metadata);
+                                   const SuggestionMetadata& metadata,
+                                   const FormGlobalId& form_id,
+                                   const FieldGlobalId& field_id);
 
   // Returns the last Autofill triggering field. Derived from the `form` and
   // `field` parameters of `OnQuery(). Returns nullptr if called before
@@ -205,12 +213,16 @@ class AutofillExternalDelegate : public AutofillSuggestionDelegate {
                     const Suggestion::Payload& payload,
                     std::optional<SuggestionMetadata> metadata,
                     bool is_preview,
-                    AutofillTriggerSource trigger_source);
+                    AutofillTriggerSource trigger_source,
+                    const FormGlobalId& form_id,
+                    const FieldGlobalId& field_id);
 
   // Previews the value from `profile` specified in the `suggestion`.
   void PreviewAddressFieldByFieldFillingSuggestion(
       const AutofillProfile& profile,
-      const Suggestion& suggestion);
+      const Suggestion& suggestion,
+      const FormGlobalId& form_id,
+      const FieldGlobalId& field_id);
 
   // Fills the value from `profile` specified in the `suggestion`. Emits
   // necessary metrics based on the
@@ -218,7 +230,9 @@ class AutofillExternalDelegate : public AutofillSuggestionDelegate {
   void FillAddressFieldByFieldFillingSuggestion(
       const AutofillProfile& profile,
       const Suggestion& suggestion,
-      const SuggestionMetadata& metadata);
+      const SuggestionMetadata& metadata,
+      const FormGlobalId& form_id,
+      const FieldGlobalId& field_id);
 
   // Handle applying any Autofill option listings to the Autofill popup.
   // This function should only get called when there is at least one

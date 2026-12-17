@@ -13,10 +13,12 @@
 
 #include "base/command_line.h"
 #include "base/containers/to_vector.h"
+#include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/path_service.h"
 #include "base/strings/stringprintf.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
@@ -86,8 +88,11 @@
 #include "chrome/browser/pdf/pdf_extension_test_util.h"
 #include "chrome/browser/pdf/test_mime_handler_stream_manager.h"
 #include "chrome/browser/ui/browser.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/infobars/core/confirm_infobar_delegate.h"
 #include "pdf/pdf_features.h"
+#include "ui/base/l10n/l10n_util.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -371,6 +376,56 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest,
   // to debug any extension.
   command_line()->AppendSwitch(switches::kExtensionsOnChromeURLs);
   EXPECT_TRUE(RunAttachFunction(other_ext_url, std::string()));
+}
+
+IN_PROC_BROWSER_TEST_F(DebuggerApiTest,
+                       DebuggerCannotClearOtherExtensionStorage) {
+  base::FilePath path;
+  ASSERT_TRUE(base::PathService::Get(chrome::DIR_TEST_DATA, &path));
+  path = path.AppendASCII("extensions").AppendASCII("simple_with_popup");
+  const Extension* another_extension = LoadExtension(path);
+  ASSERT_TRUE(another_extension);
+
+  GURL regular_url = embedded_test_server()->GetURL("/simple.html");
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(NavigateToURL(web_contents, regular_url));
+
+  int tab_id = sessions::SessionTabHelper::IdForTab(web_contents).id();
+  auto attach_function = base::MakeRefCounted<DebuggerAttachFunction>();
+  attach_function->set_extension(extension());
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      attach_function.get(),
+      base::StringPrintf(R"([{"tabId": %d}, "1.3"])", tab_id), profile()))
+      << attach_function->GetError();
+
+  std::string other_ext_origin = another_extension->origin().Serialize();
+  std::string other_ext_storage_key = other_ext_origin + "/";
+
+  auto clear_origin_cmd = base::MakeRefCounted<DebuggerSendCommandFunction>();
+  clear_origin_cmd->set_extension(extension());
+  std::string clear_origin_args =
+      base::StringPrintf(R"([{"tabId": %d}, "Storage.clearDataForOrigin", )"
+                         R"({"origin": "%s", "storageTypes": "all"}])",
+                         tab_id, other_ext_origin.c_str());
+  std::string origin_error = api_test_utils::RunFunctionAndReturnError(
+      clear_origin_cmd.get(), clear_origin_args, profile());
+  EXPECT_THAT(origin_error, testing::HasSubstr("Permission denied"));
+
+  auto clear_key_cmd = base::MakeRefCounted<DebuggerSendCommandFunction>();
+  clear_key_cmd->set_extension(extension());
+  std::string clear_key_args =
+      base::StringPrintf(R"([{"tabId": %d}, "Storage.clearDataForStorageKey", )"
+                         R"({"storageKey": "%s", "storageTypes": "all"}])",
+                         tab_id, other_ext_storage_key.c_str());
+  std::string key_error = api_test_utils::RunFunctionAndReturnError(
+      clear_key_cmd.get(), clear_key_args, profile());
+  EXPECT_THAT(key_error, testing::HasSubstr("Permission denied"));
+
+  auto detach_function = base::MakeRefCounted<DebuggerDetachFunction>();
+  detach_function->set_extension(extension());
+  EXPECT_TRUE(api_test_utils::RunFunction(
+      detach_function.get(), base::StringPrintf(R"([{"tabId": %d}])", tab_id),
+      profile()));
 }
 
 IN_PROC_BROWSER_TEST_F(DebuggerFileAccessApiTest,
@@ -870,6 +925,64 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest,
   EXPECT_EQ(0u, manager->infobars().size());
 }
 
+// Regression test for https://crbug.com/514078071: truncating a long extension
+// name must not strip the PDF that terminates a directional override in it,
+// which would otherwise visually reverse the rest of the infobar message.
+IN_PROC_BROWSER_TEST_F(DebuggerApiTest,
+                       InfoBarTerminatesDirectionalFormattingInLongName) {
+  // Put an RLO before the 1000 character truncation point, and make the name
+  // long enough that the PDF appended by name sanitization is truncated away.
+  const std::u16string name = std::u16string(980, u'A') +
+                              base::i18n::kRightToLeftOverride +
+                              u".won efas si emorhC" + std::u16string(40, u'B');
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(base::StringPrintf(
+      R"({
+           "name": "%s",
+           "version": "0.1",
+           "manifest_version": 2,
+           "permissions": ["debugger"]
+         })",
+      base::UTF16ToUTF8(name).c_str()));
+  scoped_refptr<const Extension> extension =
+      LoadExtension(test_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  const int tab_id =
+      sessions::SessionTabHelper::IdForTab(GetActiveWebContents()).id();
+  auto attach_function = base::MakeRefCounted<DebuggerAttachFunction>();
+  attach_function->set_extension(extension);
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      attach_function.get(),
+      base::StringPrintf(R"([{"tabId": %d}, "1.1"])", tab_id), profile()));
+
+  infobars::ContentInfoBarManager* manager =
+      infobars::ContentInfoBarManager::FromWebContents(GetActiveWebContents());
+  ASSERT_EQ(1u, manager->infobars().size());
+  ConfirmInfoBarDelegate* delegate =
+      manager->infobars()[0]->delegate()->AsConfirmInfoBarDelegate();
+  ASSERT_TRUE(delegate);
+  const std::u16string message = delegate->GetMessageText();
+
+  // Split the message into the part containing the (truncated) extension name
+  // and the trailing, security-relevant part of the message template.
+  size_t name_offset = 0;
+  const std::u16string message_template = l10n_util::GetStringFUTF16(
+      IDS_DEV_TOOLS_INFOBAR_LABEL, std::u16string(), &name_offset);
+  const std::u16string suffix = message_template.substr(name_offset);
+  ASSERT_FALSE(suffix.empty());
+  ASSERT_TRUE(message.ends_with(suffix)) << base::UTF16ToUTF8(message);
+  ASSERT_NE(std::u16string::npos,
+            message.find(base::i18n::kRightToLeftOverride));
+
+  // All directional formatting must be terminated before the suffix.
+  const std::u16string prefix =
+      message.substr(0, message.size() - suffix.size());
+  std::u16string terminated_prefix = prefix;
+  base::i18n::EnsureTerminatedDirectionalFormatting(&terminated_prefix);
+  EXPECT_EQ(prefix, terminated_prefix);
+}
+
 // Android does not support multiple profiles in Chrome. User switching is
 // handled at the OS level.
 class CrossProfileDebuggerApiTest : public DebuggerApiTest {
@@ -1141,12 +1254,138 @@ class DebuggerExtensionApiPdfTest : public base::test::WithFeatureOverride,
                                     public DebuggerExtensionApiTest {
  public:
   DebuggerExtensionApiPdfTest()
-      : base::test::WithFeatureOverride(chrome_pdf::features::kPdfOopif) {}
+      : base::test::WithFeatureOverride(chrome_pdf::features::kPdfOopif) {
+    if (IsParamFeatureEnabled()) {
+      factory_.emplace();
+    }
+  }
+
+  testing::AssertionResult LoadPdf(const GURL& pdf_url) {
+    if (!ui_test_utils::NavigateToURL(browser(), pdf_url)) {
+      return testing::AssertionFailure() << "NavigateToURL failed";
+    }
+    content::WebContents* web_contents = GetActiveWebContents();
+    if (IsParamFeatureEnabled()) {
+      return factory_->GetTestMimeHandlerStreamManager(web_contents)
+          ->WaitUntilPdfLoaded(web_contents->GetPrimaryMainFrame());
+    }
+    return pdf_extension_test_util::EnsurePDFHasLoaded(web_contents);
+  }
+
+ private:
+  std::optional<pdf::TestMimeHandlerStreamManagerFactory> factory_;
 };
 
 // Test that the debuggers can attach to the PDF embedder frame.
 IN_PROC_BROWSER_TEST_P(DebuggerExtensionApiPdfTest, AttachToPdf) {
   ASSERT_TRUE(RunExtensionTest("debugger_attach_to_pdf")) << message_;
+}
+
+// Test that extensions cannot attach directly or via Target.setAutoAttach to
+// the inner PDF extension frame or PDF content frame, while still being able to
+// attach to the outer PDF embedder tab.
+IN_PROC_BROWSER_TEST_P(DebuggerExtensionApiPdfTest,
+                       CannotAttachToInnerPdfFrames) {
+  TestExtensionDir test_extension_dir;
+  test_extension_dir.WriteManifest(
+      R"({
+         "name": "debugger",
+         "version": "0.1",
+         "manifest_version": 3,
+         "permissions": ["debugger"]
+       })");
+  const Extension* extension = LoadExtension(test_extension_dir.UnpackedPath());
+  ASSERT_TRUE(extension);
+
+  GURL pdf_url(embedded_test_server()->GetURL("/pdf/test.pdf"));
+  ASSERT_TRUE(LoadPdf(pdf_url));
+
+  scoped_refptr<content::DevToolsAgentHost> pdf_extension_host;
+  scoped_refptr<content::DevToolsAgentHost> pdf_content_host;
+  for (const auto& host : content::DevToolsAgentHost::GetOrCreateAll()) {
+    if (host->GetURL().SchemeIs(extensions::kExtensionScheme) &&
+        host->GetURL().GetHost() == extension_misc::kPdfExtensionId) {
+      pdf_extension_host = host;
+    } else if (host->GetProcessHost() && host->GetProcessHost()->IsPdf()) {
+      pdf_content_host = host;
+    }
+  }
+  ASSERT_TRUE(pdf_extension_host);
+  ASSERT_TRUE(pdf_content_host);
+
+  const std::string expected_direct_attach_error =
+      IsParamFeatureEnabled() ? "Cannot attach to this target."
+                              : manifest_errors::kCannotAccessExtensionUrl;
+
+  // Direct attachment to the PDF extension frame must be rejected.
+  {
+    auto attach_function = base::MakeRefCounted<DebuggerAttachFunction>();
+    attach_function->set_extension(extension);
+    EXPECT_FALSE(api_test_utils::RunFunction(
+        attach_function.get(),
+        base::StringPrintf(R"([{"targetId": "%s"}, "1.3"])",
+                           pdf_extension_host->GetId().c_str()),
+        profile()));
+    EXPECT_EQ(expected_direct_attach_error, attach_function->GetError());
+    EXPECT_FALSE(pdf_extension_host->IsAttached());
+  }
+
+  // Direct attachment to the PDF content frame must be rejected.
+  {
+    auto attach_function = base::MakeRefCounted<DebuggerAttachFunction>();
+    attach_function->set_extension(extension);
+    EXPECT_FALSE(api_test_utils::RunFunction(
+        attach_function.get(),
+        base::StringPrintf(R"([{"targetId": "%s"}, "1.3"])",
+                           pdf_content_host->GetId().c_str()),
+        profile()));
+    EXPECT_EQ(expected_direct_attach_error, attach_function->GetError());
+    EXPECT_FALSE(pdf_content_host->IsAttached());
+  }
+
+  // Attaching to the outer PDF embedder tab succeeds, and neither
+  // Target.setAutoAttach nor Target.attachToTarget may attach to the inner PDF
+  // extension or content frames.
+  int tab_id =
+      sessions::SessionTabHelper::IdForTab(GetActiveWebContents()).id();
+  auto attach_function = base::MakeRefCounted<DebuggerAttachFunction>();
+  attach_function->set_extension(extension);
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      attach_function.get(),
+      base::StringPrintf(R"([{"tabId": %d}, "1.3"])", tab_id), profile()));
+
+  auto send_command = base::MakeRefCounted<DebuggerSendCommandFunction>();
+  send_command->set_extension(extension);
+  ASSERT_TRUE(api_test_utils::RunFunction(
+      send_command.get(),
+      base::StringPrintf(
+          R"([{"tabId": %d}, "Target.setAutoAttach", )"
+          R"({"autoAttach": true, "waitForDebuggerOnStart": false, )"
+          R"("flatten": true}])",
+          tab_id),
+      profile()));
+
+  EXPECT_FALSE(pdf_extension_host->IsAttached());
+  EXPECT_FALSE(pdf_content_host->IsAttached());
+
+  for (const auto& restricted_host : {pdf_extension_host, pdf_content_host}) {
+    auto attach_to_target = base::MakeRefCounted<DebuggerSendCommandFunction>();
+    attach_to_target->set_extension(extension);
+    std::string error = api_test_utils::RunFunctionAndReturnError(
+        attach_to_target.get(),
+        base::StringPrintf(
+            R"([{"tabId": %d}, "Target.attachToTarget", {"targetId": "%s"}])",
+            tab_id, restricted_host->GetId().c_str()),
+        profile());
+    EXPECT_THAT(error, testing::HasSubstr("Not allowed"));
+    EXPECT_FALSE(restricted_host->IsAttached());
+  }
+
+  auto detach_function = base::MakeRefCounted<DebuggerDetachFunction>();
+  detach_function->set_extension(extension);
+  EXPECT_TRUE(api_test_utils::RunFunction(
+      detach_function.get(), base::StringPrintf(R"([{"tabId": %d}])", tab_id),
+      profile()));
 }
 
 // TODO(crbug.com/40268279): Stop testing both modes after OOPIF PDF viewer

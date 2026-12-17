@@ -1292,6 +1292,7 @@ source_set("unit_tests") {
     "api/developer_private/developer_private_api_unittest.cc",
     "api/developer_private/extension_info_generator_unittest.cc",
     "api/extension_action/extension_action_api_unittest.cc",
+    "api/font_settings/font_settings_api_unittest.cc",
     "api/identity/extension_token_key_unittest.cc",
     "api/identity/identity_api_unittest.cc",
     "api/identity/identity_mint_queue_unittest.cc",
@@ -1587,6 +1588,7 @@ source_set("browser_tests") {
     "api/user_scripts/user_scripts_apitest.h",
     "api/web_navigation/web_navigation_apitest.cc",
     "api/web_request/web_request_apitest.cc",
+    "api/web_request/web_request_proxying_url_loader_factory_browsertest.cc",
     "back_forward_cache_browsertest.cc",
     "background_color_provider_browsertest.cc",
     "background_header_browsertest.cc",
@@ -2119,6 +2121,10 @@ source_set("interactive_ui_tests") {
 
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
+    }
+
+    if (toolkit_views) {
+      deps += [ "//chrome/browser/ui/views/extensions:extensions_views_utils" ]
     }
   }
 }

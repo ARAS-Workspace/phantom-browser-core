@@ -11,6 +11,7 @@
 #include <list>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/command_line.h"
@@ -693,6 +694,14 @@ class MediaStreamManager::DeviceRequest {
 
   MediaRequestState state(MediaStreamType stream_type) const {
     return state_[static_cast<int>(stream_type)];
+  }
+
+  bool ShouldCloseDeviceOnTeardown(MediaStreamType stream_type) const {
+    const MediaRequestState request_state = state(stream_type);
+    return request_state == MEDIA_REQUEST_STATE_OPENING ||
+           request_state == MEDIA_REQUEST_STATE_DONE ||
+           (request_type_ == blink::MEDIA_DEVICE_UPDATE &&
+            request_state == MEDIA_REQUEST_STATE_PENDING_APPROVAL);
   }
 
   void ResetDevicesOpened(MediaStreamType stream_type) {
@@ -1875,10 +1884,15 @@ bool MediaStreamManager::KeepDeviceAliveForTransfer(
 }
 
 base::UnguessableToken MediaStreamManager::VideoDeviceIdToSessionId(
-    const std::string& device_id) const {
+    const std::string& device_id,
+    GlobalRenderFrameHostId render_frame_host_id) const {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
   for (const LabeledDeviceRequest& device_request : requests_) {
+    if (device_request.second->requesting_render_frame_host_id !=
+        render_frame_host_id) {
+      continue;
+    }
     for (const blink::mojom::StreamDevicesPtr& stream_devices_ptr :
          device_request.second->stream_devices_set.stream_devices) {
       const blink::mojom::StreamDevices& devices = *stream_devices_ptr;
@@ -1918,7 +1932,7 @@ void MediaStreamManager::StopDevice(MediaStreamType type,
       if (devices.audio_device.has_value() &&
           devices.audio_device->type == type &&
           devices.audio_device->session_id() == session_id) {
-        if (request->state(type) == MEDIA_REQUEST_STATE_DONE) {
+        if (request->ShouldCloseDeviceOnTeardown(type)) {
           CloseDevice(type, session_id);
         }
         devices.audio_device = std::nullopt;
@@ -1926,7 +1940,7 @@ void MediaStreamManager::StopDevice(MediaStreamType type,
       if (devices.video_device.has_value() &&
           devices.video_device->type == type &&
           devices.video_device->session_id() == session_id) {
-        if (request->state(type) == MEDIA_REQUEST_STATE_DONE) {
+        if (request->ShouldCloseDeviceOnTeardown(type)) {
           CloseDevice(type, session_id);
         }
         devices.video_device = std::nullopt;
@@ -2447,10 +2461,8 @@ void MediaStreamManager::CancelRequest(
         continue;
       }
       const blink::MediaStreamDevice& device = device_ptr->value();
-      const MediaRequestState state = request->state(device.type);
       // If we have not yet requested the device to be opened - just ignore it.
-      if (state != MEDIA_REQUEST_STATE_OPENING &&
-          state != MEDIA_REQUEST_STATE_DONE) {
+      if (!request->ShouldCloseDeviceOnTeardown(device.type)) {
         continue;
       }
       // Stop the opening/opened devices of the requests.

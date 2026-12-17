@@ -33,7 +33,6 @@
 #include "base/metrics/user_metrics.h"
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
-#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
@@ -73,6 +72,7 @@
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/extension_resource.h"
+#include "extensions/common/extension_urls.h"
 #include "extensions/common/file_util.h"
 #include "extensions/common/manifest_handlers/background_info.h"
 #include "extensions/common/manifest_handlers/cross_origin_isolation_info.h"
@@ -204,7 +204,10 @@ bool AllowExtensionResourceLoad(const network::ResourceRequest& request,
                                 const ExtensionSet& extensions,
                                 const ProcessMap& process_map,
                                 const GURL& upstream_url) {
+  // A null child_id indicates the request is initiated from the browser process
+  // (e.g., during main-frame navigations).
   const bool is_main_frame =
+      child_id.is_null() &&
       destination == network::mojom::RequestDestination::kDocument;
   if (is_incognito &&
       !ExtensionCanLoadInIncognito(is_main_frame, extension,
@@ -371,20 +374,6 @@ void GetSecurityPolicyForURL(const network::ResourceRequest& request,
 
   *follow_symlinks_anywhere =
       (extension.creation_flags() & Extension::FOLLOW_SYMLINKS_ANYWHERE) != 0;
-}
-
-bool IsPathEqualTo(const GURL& url, std::string_view test) {
-  std::string_view path_piece = url.path();
-  return path_piece.size() > 1 && path_piece.substr(1) == test;
-}
-
-bool IsFaviconURL(const GURL& url) {
-  return IsPathEqualTo(url, kFaviconSourcePath) ||
-         IsPathEqualTo(url, base::StrCat({kFaviconSourcePath, "/"}));
-}
-
-bool IsBackgroundPageURL(const GURL& url) {
-  return IsPathEqualTo(url, kGeneratedBackgroundPageFilename);
 }
 
 bool IsBackgroundServiceWorker(const Extension& extension,
@@ -870,8 +859,23 @@ class ExtensionURLLoader : public network::mojom::URLLoader {
       }
     }
 
-    const bool is_background_page_url = IsBackgroundPageURL(request_.url);
-    const bool is_favicon_url = IsFaviconURL(request_.url);
+    const bool is_background_page_url =
+        IsGeneratedBackgroundPageURL(request_.url);
+    const bool is_favicon_url = IsGeneratedFaviconURL(request_.url);
+    if (is_background_page_url &&
+        base::FeatureList::IsEnabled(
+            extensions_features::
+                kRestrictGeneratedPathsInWebAccessibleResources) &&
+        request_.request_initiator &&
+        (!extension ||
+         request_.request_initiator->GetTupleOrPrecursorTupleIfOpaque() !=
+             extension->origin().GetTupleOrPrecursorTupleIfOpaque())) {
+      // Generated background pages are only served to the extension's own
+      // origin.
+      CompleteRequestAndDeleteThis(net::ERR_BLOCKED_BY_CLIENT);
+      return;
+    }
+
     auto* resource_manager =
         ExtensionsBrowserClient::Get()->GetComponentExtensionResourceManager();
     const bool is_dynamic_resource =

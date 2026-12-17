@@ -704,7 +704,8 @@ void NavigationURLLoaderImpl::Start() {
           url_loader_factory::Create(
               ContentBrowserClient::URLLoaderFactoryType::kNavigation,
               url_loader_factory::TerminalParams::ForNonNetwork(
-                  CreateWebUIURLLoaderFactory(
+                  CreateWebUIURLLoaderFactoryWithoutOriginLock(
+                      WebUIURLLoaderFactoryPasskey::GetPassKey(),
                       frame_tree_node->current_frame_host(), scheme, {}),
                   network::mojom::kBrowserProcessId),
               url_loader_factory::ContentClientParams(
@@ -1421,6 +1422,12 @@ NavigationURLLoaderImpl::GetResourceRequestForTesting() const {
 
 void NavigationURLLoaderImpl::OnReceiveEarlyHints(
     network::mojom::EarlyHintsPtr early_hints) {
+  // Early Hints is an HTTP protocol feature. Ignore Early Hints for
+  // non-HTTP/HTTPS URLs before inspecting renderer-influenced fields.
+  if (!url_.SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
+
   // Early Hints should not come after actual response.
   DCHECK(!received_response_);
   DCHECK_NE(early_hints->ip_address_space,

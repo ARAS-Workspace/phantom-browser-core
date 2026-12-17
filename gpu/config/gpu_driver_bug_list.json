@@ -3850,6 +3850,15 @@
       ]
     },
     {
+      "id": 489,
+      "cr_bugs": [530045332],
+      "description": "Lose context when 3D texture depth increases on Qualcomm GPUs",
+      "gl_vendor": "Qualcomm.*",
+      "features": [
+        "lose_gl_context_when_increase_texture_3d_depth"
+      ]
+    },
+    {
       "id": 491,
       "cr_bugs": [548085797],
       "description": "Limit max texture image units to 13 on PowerVR GPUs.",
@@ -3874,6 +3883,15 @@
       ]
     },
     {
+      "id": 494,
+      "cr_bugs": [553172761],
+      "description": "Upload non-power-of-two textures via TexSubImage2D instead of TexImage2D when uploading client-side data.",
+      "gl_vendor": "Imagination.*",
+      "features": [
+        "use_tex_sub_image_for_client_data_npot_uploads"
+      ]
+    },
+    {
       "id": 496,
       "cr_bugs": [556870863],
       "description": "Program binary cache entries can collide in Imagination's GLES driver",
@@ -3884,6 +3902,22 @@
       "gl_type": "angle_gles",
       "features": [
         "disable_program_cache"
+      ]
+    },
+    {
+      "id": 500,
+      "cr_bugs": [556576976],
+      "description": "Older intel iHD drivers allocate too few tiles for AV1 decode, leading to potential memory corruption.",
+      "os": {
+        "type": "linux"
+      },
+      "vendor_id": "0x8086",
+      "driver_version": {
+        "op": "<",
+        "value": "23.2.4"
+      },
+      "features": [
+        "disable_accelerated_av1_decode"
       ]
     },
     {

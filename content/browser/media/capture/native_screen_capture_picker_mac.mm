@@ -249,6 +249,13 @@ void NativeScreenCapturePickerMac::Open(
   CHECK(type == DesktopMediaID::Type::TYPE_SCREEN ||
         type == DesktopMediaID::Type::TYPE_WINDOW);
   if (@available(macOS 14.0, *)) {
+    if (picker_callback_) {
+      // The system picker is already showing for another request; reject this
+      // one rather than displacing the in-flight selection.
+      std::move(error_callback).Run();
+      return;
+    }
+
     active_picker_source_id_++;
     active_picker_type_ = type;
     LogSessionEvent(SCContentSharingPickerSessionEvent::kPickerOpened);
@@ -387,6 +394,13 @@ void NativeScreenCapturePickerMac::OnPickerObserverUpdated(
     return;
   }
 
+  if (!stream && !picker_callback_) {
+    VLOG(1) << "NSCPM::OnPickerObserverUpdated: "
+               "picker_callback_ is null for source id = "
+            << session_id;
+    return;
+  }
+
   auto& session = GetOrCreateCaptureSession(session_id);
   session.filter = filter;
 
@@ -407,13 +421,6 @@ void NativeScreenCapturePickerMac::OnPickerObserverUpdated(
       session.window_list_updated_logged = true;
       LogSessionEvent(SCContentSharingPickerSessionEvent::kWindowListUpdated);
     }
-    return;
-  }
-
-  if (!picker_callback_) {
-    VLOG(1) << "NSCPM::OnPickerObserverUpdated: "
-               "picker_callback_ is null for source id = "
-            << session_id;
     return;
   }
 
@@ -444,6 +451,13 @@ void NativeScreenCapturePickerMac::OnPickerObserverCancelled(SCStream* stream) {
     return;
   }
 
+  if (!cancel_callback_) {
+    VLOG(1) << "NSCPM::OnPickerObserverCancelled: "
+               "cancel_callback_ is null for source id = "
+            << active_picker_source_id_;
+    return;
+  }
+
   VLOG(1) << "NSCPM::OnPickerObserverCancelled: sourcce id = "
           << active_picker_source_id_;
   auto& session = GetOrCreateCaptureSession(active_picker_source_id_);
@@ -451,14 +465,21 @@ void NativeScreenCapturePickerMac::OnPickerObserverCancelled(SCStream* stream) {
     session.received_first_response = true;
     LogCancelToUma(active_picker_type_);
   }
-  if (cancel_callback_) {
-    std::move(cancel_callback_).Run();
-  }
+  picker_callback_.Reset();
+  error_callback_.Reset();
+  std::move(cancel_callback_).Run();
 }
 
 void NativeScreenCapturePickerMac::OnPickerObserverEncounteredError(
     NSError* error) {
   DCHECK(device_task_runner_->RunsTasksInCurrentSequence());
+
+  if (!error_callback_) {
+    VLOG(1) << "NSCPM::OnPickerObserverEncounteredError: "
+               "error_callback_ is null for source id = "
+            << active_picker_source_id_;
+    return;
+  }
 
   VLOG(1) << "NSCPM::OnPickerObserverEncounteredError: source id = "
           << active_picker_source_id_ << ", code = " << [error code]
@@ -469,9 +490,9 @@ void NativeScreenCapturePickerMac::OnPickerObserverEncounteredError(
     session.received_first_response = true;
     LogErrorToUma(active_picker_type_);
   }
-  if (error_callback_) {
-    std::move(error_callback_).Run();
-  }
+  picker_callback_.Reset();
+  cancel_callback_.Reset();
+  std::move(error_callback_).Run();
 }
 
 void NativeScreenCapturePickerMac::UpdateStreamMap(DesktopMediaID::Id id,
@@ -492,6 +513,11 @@ void NativeScreenCapturePickerMac::UpdateStreamMap(DesktopMediaID::Id id,
 void NativeScreenCapturePickerMac::Close(DesktopMediaID device_id) {
   DCHECK(device_task_runner_->RunsTasksInCurrentSequence());
   if (@available(macOS 14.0, *)) {
+    if (device_id.id == active_picker_source_id_) {
+      picker_callback_.Reset();
+      cancel_callback_.Reset();
+      error_callback_.Reset();
+    }
     ScheduleCleanup(device_id.id);
     active_source_ids_.erase(device_id.id);
     // Don't deactivate the picker if there are any active capture sessions.

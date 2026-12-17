@@ -22,6 +22,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/capture_client.h"
+#include "ui/aura/client/default_capture_client.h"
 #include "ui/aura/client/event_client.h"
 #include "ui/aura/client/focus_client.h"
 #include "ui/aura/env.h"
@@ -2605,6 +2606,22 @@ class DeleteOtherWindowOnCaptureLostDelegate : public test::TestWindowDelegate {
   raw_ptr<Window> other_ = nullptr;
 };
 
+class DeleteHostOnCaptureLostDelegate : public test::TestWindowDelegate {
+ public:
+  DeleteHostOnCaptureLostDelegate() = default;
+  ~DeleteHostOnCaptureLostDelegate() override = default;
+
+  void set_host(std::unique_ptr<WindowTreeHost> host) {
+    host_ = std::move(host);
+  }
+
+  // test::TestWindowDelegate:
+  void OnCaptureLost() override { host_.reset(); }
+
+ private:
+  std::unique_ptr<WindowTreeHost> host_;
+};
+
 }  // namespace
 
 // Verifies handling loss of capture by the capture window being hidden.
@@ -2644,6 +2661,31 @@ TEST_F(WindowEventDispatcherDeathTest, DeleteNewCaptureDuringOnCaptureLost) {
   // w1's OnCaptureLost will delete w2, which should crash due to
   // ScopedDeleteBlocker.
   EXPECT_DEATH(client::GetCaptureClient(root_window())->SetCapture(w2), "");
+}
+
+// Verifies that deleting the host/root window during OnCaptureLost of the
+// capture window causes a crash (due to ScopedDeleteBlocker).
+TEST_F(WindowEventDispatcherDeathTest, DeleteHostDuringOnCaptureLost) {
+  DeleteHostOnCaptureLostDelegate delegate;
+  std::unique_ptr<WindowTreeHost> host = WindowTreeHost::Create(
+      ui::PlatformWindowInitProperties{gfx::Rect{100, 100}});
+  host->InitHost();
+  host->window()->Show();
+
+  client::DefaultCaptureClient capture_client(host->window());
+
+  Window* w = CreateNormalWindow(1, host->window(), &delegate);
+  delegate.set_host(std::move(host));
+
+  client::GetCaptureClient(w->GetRootWindow())->SetCapture(w);
+  EXPECT_EQ(w,
+            client::GetCaptureClient(w->GetRootWindow())->GetCaptureWindow());
+
+  // This will trigger UpdateCapture(w, nullptr).
+  // w's OnCaptureLost will attempt to delete the host, which should crash due
+  // to ScopedDeleteBlocker on the root window.
+  EXPECT_DEATH(client::GetCaptureClient(w->GetRootWindow())->ReleaseCapture(w),
+               "");
 }
 
 namespace {
@@ -3230,6 +3272,7 @@ class AlwaysMouseDownInputStateLookup : public InputStateLookup {
  private:
   // InputStateLookup:
   bool IsMouseButtonDown() const override { return true; }
+  bool IsLeftMouseButtonDown() const override { return true; }
 };
 
 TEST_F(WindowEventDispatcherTest,
@@ -3734,6 +3777,179 @@ TEST_F(WindowEventDispatcherTest, LastTouchPoint) {
   EXPECT_EQ(fallback, GetLastTouchPoint(window.get(), fallback));
 
   env->RemovePreTargetHandler(&skip_gesture_handler);
+}
+
+// Tests that ConsumeTouchForDrag() only reports a touch that was pressed on the
+// given window, that each touch press can be consumed at most once, and that a
+// new press of the same id (e.g. after a lost release) resets the state.
+TEST_F(WindowEventDispatcherTest, ConsumeTouchForDrag) {
+  class : public ui::EventHandler {
+   public:
+    void OnTouchEvent(ui::TouchEvent* event) override { event->SetHandled(); }
+  } skip_gesture_handler;
+  auto* env = Env::GetInstance();
+  env->AddPreTargetHandler(&skip_gesture_handler);
+
+  base::TimeTicks time = ui::EventTimeForNow();
+  auto dispatch_touch = [&](ui::EventType type, const gfx::Point& location,
+                            int id, int flags = ui::EF_NONE) {
+    // Space the events out to avoid fling generation.
+    time += base::Seconds(1);
+    ui::TouchEvent event(type, location, time,
+                         ui::PointerDetails(ui::EventPointerType::kTouch, id),
+                         flags);
+    DispatchEventUsingWindowDispatcher(&event);
+  };
+
+  test::TestWindowDelegate delegate;
+  std::unique_ptr<aura::Window> window =
+      test::CreateTestWindow({.delegate = &delegate,
+                              .parent = root_window(),
+                              .bounds = {10, 10, 100, 100},
+                              .window_id = 1});
+
+  EXPECT_FALSE(env->ConsumeTouchForDrag(window.get()));
+
+  // A touch outside `window` (on the root window) doesn't count for `window`,
+  // even though a touch is down.
+  constexpr gfx::Point outside(200, 200);
+  dispatch_touch(ui::EventType::kTouchPressed, outside, 1);
+  EXPECT_TRUE(env->is_touch_down());
+  EXPECT_FALSE(env->ConsumeTouchForDrag(window.get()));
+
+  // A touch on `window` can be consumed exactly once, and reports its most
+  // recent location.
+  constexpr gfx::Point location1(20, 20);
+  constexpr gfx::Point location2(30, 30);
+  dispatch_touch(ui::EventType::kTouchPressed, location1, 0);
+  dispatch_touch(ui::EventType::kTouchMoved, location2, 0);
+  EXPECT_EQ(location2, env->ConsumeTouchForDrag(window.get()));
+  EXPECT_FALSE(env->ConsumeTouchForDrag(window.get()));
+  EXPECT_TRUE(env->is_touch_down());
+
+  // A new press of the same id without a release (as happens when a platform
+  // drag loop consumes the release) starts a fresh, unconsumed touch.
+  dispatch_touch(ui::EventType::kTouchPressed, location1, 0);
+  EXPECT_EQ(location1, env->ConsumeTouchForDrag(window.get()));
+
+  // Releasing a touch ends it.
+  dispatch_touch(ui::EventType::kTouchPressed, location1, 0);
+  dispatch_touch(ui::EventType::kTouchReleased, location1, 0);
+  EXPECT_FALSE(env->ConsumeTouchForDrag(window.get()));
+
+  // So does cancelling it.
+  dispatch_touch(ui::EventType::kTouchPressed, location1, 0);
+  dispatch_touch(ui::EventType::kTouchCancelled, location1, 0);
+  EXPECT_FALSE(env->ConsumeTouchForDrag(window.get()));
+
+  // A non-client touch, which may become a window move, doesn't count.
+  dispatch_touch(ui::EventType::kTouchPressed, location1, 0,
+                 ui::EF_IS_NON_CLIENT);
+  EXPECT_TRUE(env->is_touch_down());
+  EXPECT_FALSE(env->ConsumeTouchForDrag(window.get()));
+  dispatch_touch(ui::EventType::kTouchReleased, location1, 0);
+
+  // Destroying the target forgets it.
+  dispatch_touch(ui::EventType::kTouchPressed, location1, 0);
+  const aura::Window* destroyed = window.get();
+  window.reset();
+  EXPECT_FALSE(env->ConsumeTouchForDrag(destroyed));
+
+  dispatch_touch(ui::EventType::kTouchReleased, location1, 0);
+  dispatch_touch(ui::EventType::kTouchReleased, outside, 1);
+  EXPECT_FALSE(env->is_touch_down());
+
+  env->RemovePreTargetHandler(&skip_gesture_handler);
+}
+
+// Tests that ConsumeLeftMousePressForDrag() only reports a left button press
+// that was dispatched to the given window, that each press can be consumed at
+// most once, and that the press is forgotten once the button is released.
+TEST_F(WindowEventDispatcherTest, ConsumeLeftMousePressForDrag) {
+  auto* env = Env::GetInstance();
+  // Use the tracked button state rather than querying the OS.
+  test::EnvTestHelper(env).SetInputStateLookup(nullptr);
+
+  auto dispatch_mouse = [&](ui::EventType type, const gfx::Point& location,
+                            int flags, int changed_flags) {
+    ui::MouseEvent event(type, location, location, ui::EventTimeForNow(), flags,
+                         changed_flags);
+    DispatchEventUsingWindowDispatcher(&event);
+  };
+  auto press_left = [&](const gfx::Point& location, int flags = ui::EF_NONE) {
+    dispatch_mouse(ui::EventType::kMousePressed, location,
+                   ui::EF_LEFT_MOUSE_BUTTON | flags, ui::EF_LEFT_MOUSE_BUTTON);
+  };
+  auto release_left = [&](const gfx::Point& location) {
+    dispatch_mouse(ui::EventType::kMouseReleased, location,
+                   ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
+  };
+
+  test::TestWindowDelegate delegate;
+  std::unique_ptr<aura::Window> window =
+      test::CreateTestWindow({.delegate = &delegate,
+                              .parent = root_window(),
+                              .bounds = {10, 10, 100, 100},
+                              .window_id = 1});
+
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+
+  // A press outside `window` (on the root window, e.g. on a window caption)
+  // doesn't count for `window`, even though the left button is down.
+  constexpr gfx::Point outside(200, 200);
+  press_left(outside);
+  EXPECT_TRUE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+  release_left(outside);
+
+  // A press on `window` can be consumed exactly once.
+  constexpr gfx::Point inside(20, 20);
+  press_left(inside);
+  EXPECT_TRUE(env->ConsumeLeftMousePressForDrag(window.get()));
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+
+  // Pressing and releasing another button while the left button is held
+  // doesn't start a new left press.
+  dispatch_mouse(ui::EventType::kMousePressed, inside,
+                 ui::EF_LEFT_MOUSE_BUTTON | ui::EF_RIGHT_MOUSE_BUTTON,
+                 ui::EF_RIGHT_MOUSE_BUTTON);
+  dispatch_mouse(ui::EventType::kMouseReleased, inside,
+                 ui::EF_LEFT_MOUSE_BUTTON | ui::EF_RIGHT_MOUSE_BUTTON,
+                 ui::EF_RIGHT_MOUSE_BUTTON);
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+
+  // A new left press without a release (e.g. because a platform drag loop or
+  // the window manager consumed it) starts a fresh, unconsumed press.
+  press_left(inside);
+  EXPECT_TRUE(env->ConsumeLeftMousePressForDrag(window.get()));
+
+  // Releasing the left button ends the press.
+  press_left(inside);
+  release_left(inside);
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+
+  // So does clearing the button state directly, as is done when a window move
+  // is handed off to the window manager.
+  press_left(inside);
+  env->set_mouse_button_flags(ui::EF_NONE);
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+  release_left(inside);
+
+  // A non-client press, which may become a window move, doesn't count.
+  press_left(inside, ui::EF_IS_NON_CLIENT);
+  EXPECT_TRUE(env->IsLeftMouseButtonDown());
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(window.get()));
+  release_left(inside);
+
+  // Destroying the target forgets it.
+  press_left(inside);
+  const aura::Window* destroyed = window.get();
+  window.reset();
+  EXPECT_FALSE(env->ConsumeLeftMousePressForDrag(destroyed));
+  release_left(inside);
+  EXPECT_FALSE(env->IsLeftMouseButtonDown());
+
+  test::EnvTestHelper(env).SetInputStateLookup(InputStateLookup::Create());
 }
 
 }  // namespace aura

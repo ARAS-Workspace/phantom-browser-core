@@ -259,6 +259,19 @@ void ModelContextUserData::ExecuteRemoteScriptTool(
     return;
   }
 
+  // Renderers mint a new `invocation_id` for each tool execution, so reusing
+  // one that is still pending is a bad message.
+  auto* existing_page_data =
+      ModelContextPageUserData::GetForPage(render_frame_host().GetPage());
+  if (existing_page_data &&
+      existing_page_data->HasPendingScriptToolExecution(invocation_id)) {
+    bad_message::ReceivedBadMessage(
+        render_frame_host().GetProcess(),
+        bad_message::RFHI_WEBMCP_INVALID_INVOCATION_ID);
+    std::move(callback).Run(std::nullopt, false);
+    return;
+  }
+
   RenderFrameHostImpl* target_rfh = nullptr;
 
   if (tool_owner_frame_token.Is<blink::LocalFrameToken>()) {
@@ -372,9 +385,13 @@ void ModelContextUserData::ExecuteRemoteScriptTool(
 
 void ModelContextUserData::CancelRemoteScriptTool(
     const base::UnguessableToken& invocation_id) {
+  if (!IsWebMCPEnabled(render_frame_host())) {
+    bad_message::ReceivedBadMessage(render_frame_host().GetProcess(),
+                                    bad_message::RFHI_WEBMCP_NOT_ENABLED);
+    return;
+  }
   if (ModelContextPageUserData* page_data =
-          ModelContextPageUserData::GetOrCreateForPage(
-              render_frame_host().GetPage())) {
+          ModelContextPageUserData::GetForPage(render_frame_host().GetPage())) {
     page_data->CancelPendingScriptToolExecution(invocation_id);
   }
 }
@@ -427,6 +444,11 @@ ModelContextPageUserData::ModelContextPageUserData(Page& page)
     : PageUserData<ModelContextPageUserData>(page) {}
 
 ModelContextPageUserData::~ModelContextPageUserData() = default;
+
+bool ModelContextPageUserData::HasPendingScriptToolExecution(
+    const base::UnguessableToken& invocation_id) const {
+  return pending_script_tool_executions_.contains(invocation_id);
+}
 
 void ModelContextPageUserData::AddPendingScriptToolExecution(
     const base::UnguessableToken& invocation_id,

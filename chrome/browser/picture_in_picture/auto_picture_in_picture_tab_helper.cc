@@ -26,6 +26,7 @@
 #include "components/permissions/permission_decision_auto_blocker.h"
 #include "content/public/browser/media_session.h"
 #include "content/public/browser/media_session_service.h"
+#include "content/public/browser/render_frame_host.h"
 #include "media/base/media_switches.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "third_party/blink/public/common/features.h"
@@ -106,6 +107,14 @@ bool AutoPictureInPictureTabHelper::HasAutoPictureInPictureBeenRegistered()
   }
 
   return has_ever_registered_for_auto_picture_in_picture_;
+}
+
+bool AutoPictureInPictureTabHelper::PrimaryMainFrameHasOpaqueOrigin() const {
+  if (!web_contents()) {
+    return false;
+  }
+  const content::RenderFrameHost* rfh = web_contents()->GetPrimaryMainFrame();
+  return rfh && rfh->GetLastCommittedOrigin().opaque();
 }
 
 void AutoPictureInPictureTabHelper::PrimaryPageChanged(content::Page& page) {
@@ -410,7 +419,19 @@ void AutoPictureInPictureTabHelper::OnOcclusionStateChanged(
       }
       break;
     case OcclusionState::kVisible:
-      MaybeExitAutoPictureInPicture();
+      if (is_in_auto_picture_in_picture_) {
+        // Exit asynchronously so we don't close the picture-in-picture window
+        // while inside a visibility/occlusion observer notification (e.g. while
+        // a child dialog widget is in the middle of showing).
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE,
+            base::BindOnce(
+                &AutoPictureInPictureTabHelper::
+                    MaybeExitAutoPictureInPictureIfTabIsActiveAndVisible,
+                exit_weak_factory_.GetWeakPtr()));
+      } else {
+        MaybeExitAutoPictureInPicture();
+      }
       break;
     case OcclusionState::kHidden:
       // Don't make any changes for a hidden state. If we're already in autopip
@@ -557,6 +578,16 @@ void AutoPictureInPictureTabHelper::StopAndResetAsyncTasks() {
   has_safe_url_ = false;
 }
 
+void AutoPictureInPictureTabHelper::
+    MaybeExitAutoPictureInPictureIfTabIsActiveAndVisible() {
+  if (tab_observer_helper_->IsTabActivated() &&
+      (!window_occlusion_helper_ ||
+       window_occlusion_helper_->GetOcclusionState() ==
+           OcclusionState::kVisible)) {
+    MaybeExitAutoPictureInPicture();
+  }
+}
+
 void AutoPictureInPictureTabHelper::MaybeExitAutoPictureInPicture() {
   blocked_due_to_content_setting_ = false;
   MaybeRecordPictureInPictureChanged(false);
@@ -594,6 +625,14 @@ bool AutoPictureInPictureTabHelper::IsEligibleForAutoPictureInPicture(
   // Don't try to autopip if picture-in-picture is currently disabled.
   if (PictureInPictureWindowManager::GetInstance()
           ->IsPictureInPictureDisabled()) {
+    return false;
+  }
+
+  if (!GetPrimaryMainRoutedFrame()) {
+    return false;
+  }
+
+  if (PrimaryMainFrameHasOpaqueOrigin()) {
     return false;
   }
 
@@ -676,14 +715,14 @@ bool AutoPictureInPictureTabHelper::WasRecentlyAudible() const {
 }
 
 bool AutoPictureInPictureTabHelper::MeetsMediaEngagementConditions() const {
-  // Skip checking media engagement when content setting is set to allow.
-  if (GetCurrentContentSetting() == CONTENT_SETTING_ALLOW) {
-    return true;
-  }
-
   std::optional<content::RenderFrameHost*> rfh = GetPrimaryMainRoutedFrame();
   if (!rfh) {
     return false;
+  }
+
+  // Skip checking media engagement when content setting is set to allow.
+  if (GetCurrentContentSetting() == CONTENT_SETTING_ALLOW) {
+    return true;
   }
 
   const url::Origin origin = rfh.value()->GetLastCommittedOrigin();
@@ -724,6 +763,10 @@ void AutoPictureInPictureTabHelper::OnUrlSafetyResult(bool has_safe_url) {
 }
 
 void AutoPictureInPictureTabHelper::ScheduleUrlSafetyCheck() {
+  if (!GetPrimaryMainRoutedFrame()) {
+    return;
+  }
+
   OnUrlSafetyResult(/*has_safe_url=*/true);
 }
 

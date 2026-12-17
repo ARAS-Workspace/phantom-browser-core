@@ -4,6 +4,7 @@
 
 #include "content/browser/image_capture/image_capture_impl.h"
 
+#include <string>
 #include <utility>
 
 #include "base/functional/bind.h"
@@ -11,7 +12,6 @@
 #include "base/task/bind_post_task.h"
 #include "base/trace_event/trace_event.h"
 #include "base/unguessable_token.h"
-#include "content/browser/browser_main_loop.h"
 #include "content/browser/media/media_devices_permission_checker.h"
 #include "content/browser/renderer_host/media/media_stream_manager.h"
 #include "content/browser/renderer_host/media/video_capture_manager.h"
@@ -31,12 +31,18 @@ namespace content {
 namespace {
 
 void GetPhotoStateOnIOThread(const std::string& source_id,
-                             MediaStreamManager* media_stream_manager,
+                             GlobalRenderFrameHostId render_frame_host_id,
                              ImageCaptureImpl::GetPhotoStateCallback callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
+  MediaStreamManager* media_stream_manager = MediaStreamManager::GetInstance();
+  if (!media_stream_manager) {
+    return;
+  }
+
   const base::UnguessableToken session_id =
-      media_stream_manager->VideoDeviceIdToSessionId(source_id);
+      media_stream_manager->VideoDeviceIdToSessionId(source_id,
+                                                     render_frame_host_id);
   if (session_id.is_empty())
     return;
 
@@ -46,13 +52,19 @@ void GetPhotoStateOnIOThread(const std::string& source_id,
 
 void SetPhotoOptionsOnIOThread(
     const std::string& source_id,
-    MediaStreamManager* media_stream_manager,
+    GlobalRenderFrameHostId render_frame_host_id,
     media::mojom::PhotoSettingsPtr settings,
     ImageCaptureImpl::SetPhotoOptionsCallback callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
+  MediaStreamManager* media_stream_manager = MediaStreamManager::GetInstance();
+  if (!media_stream_manager) {
+    return;
+  }
+
   const base::UnguessableToken session_id =
-      media_stream_manager->VideoDeviceIdToSessionId(source_id);
+      media_stream_manager->VideoDeviceIdToSessionId(source_id,
+                                                     render_frame_host_id);
   if (session_id.is_empty())
     return;
   media_stream_manager->video_capture_manager()->SetPhotoOptions(
@@ -60,15 +72,21 @@ void SetPhotoOptionsOnIOThread(
 }
 
 void TakePhotoOnIOThread(const std::string& source_id,
-                         MediaStreamManager* media_stream_manager,
+                         GlobalRenderFrameHostId render_frame_host_id,
                          ImageCaptureImpl::TakePhotoCallback callback) {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
   TRACE_EVENT_INSTANT0(TRACE_DISABLED_BY_DEFAULT("video_and_image_capture"),
                        "image_capture_impl.cc::TakePhotoOnIOThread",
                        TRACE_EVENT_SCOPE_PROCESS);
 
+  MediaStreamManager* media_stream_manager = MediaStreamManager::GetInstance();
+  if (!media_stream_manager) {
+    return;
+  }
+
   const base::UnguessableToken session_id =
-      media_stream_manager->VideoDeviceIdToSessionId(source_id);
+      media_stream_manager->VideoDeviceIdToSessionId(source_id,
+                                                     render_frame_host_id);
   if (session_id.is_empty())
     return;
 
@@ -107,7 +125,7 @@ void ImageCaptureImpl::GetPhotoState(const std::string& source_id,
   GetIOThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(&GetPhotoStateOnIOThread, source_id,
-                     BrowserMainLoop::GetInstance()->media_stream_manager(),
+                     render_frame_host().GetGlobalId(),
                      std::move(scoped_callback)));
 }
 
@@ -138,7 +156,7 @@ void ImageCaptureImpl::SetPhotoOptions(const std::string& source_id,
   GetIOThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(&SetPhotoOptionsOnIOThread, source_id,
-                     BrowserMainLoop::GetInstance()->media_stream_manager(),
+                     render_frame_host().GetGlobalId(),
                      std::move(settings), std::move(scoped_callback)));
 }
 
@@ -156,7 +174,7 @@ void ImageCaptureImpl::TakePhoto(const std::string& source_id,
   GetIOThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(&TakePhotoOnIOThread, source_id,
-                     BrowserMainLoop::GetInstance()->media_stream_manager(),
+                     render_frame_host().GetGlobalId(),
                      std::move(scoped_callback)));
 }
 

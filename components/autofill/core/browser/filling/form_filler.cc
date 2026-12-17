@@ -801,6 +801,11 @@ void FormFiller::FillOrPreviewField(mojom::ActionPersistence action_persistence,
                                     FillingProduct filling_product,
                                     std::optional<FieldType> field_type_used) {
   CHECK(!field || field->global_id() == field_id);
+  if ((filling_product == FillingProduct::kCreditCard ||
+       filling_product == FillingProduct::kIban) &&
+      !manager_->client().IsContextSecure()) {
+    return;
+  }
   if (field && action_persistence == mojom::ActionPersistence::kFill) {
     if (ShouldRecordFillingHistory(filling_product)) {
       form_autofill_history_.AddFormFillingEntry(
@@ -834,6 +839,12 @@ void FormFiller::FillOrPreviewForm(
     RefillOptions refill_options) {
   const AugmentedFillingPayload augmented_filling_payload =
       AugmentedFillingPayload(filling_payload, form, trigger_field);
+  if (augmented_filling_payload.filling_product() ==
+          FillingProduct::kCreditCard &&
+      trigger_source != AutofillTriggerSource::kDevtools &&
+      !manager_->client().IsContextSecure()) {
+    return;
+  }
 
   const auto filling_content =
       base::MakeFlatMap<FieldGlobalId,

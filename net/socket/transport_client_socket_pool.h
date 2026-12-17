@@ -391,7 +391,7 @@ class NET_EXPORT_PRIVATE TransportClientSocketPool
     bool TryToUseNeverAssignedConnectJob();
 
     void AddJob(std::unique_ptr<ConnectJob> job, bool is_preconnect);
-    // Remove |job| from this group, which must already own |job|. Returns the
+    // Remove `job` from this group, which must already own `job`. Returns the
     // removed ConnectJob.
     std::unique_ptr<ConnectJob> RemoveUnboundJob(ConnectJob* job);
     void RemoveAllUnboundJobs();
@@ -436,12 +436,12 @@ class NET_EXPORT_PRIVATE TransportClientSocketPool
     // callback, returns nullptr.
     const Request* BindRequestToConnectJob(ConnectJob* connect_job);
 
-    // Finds the request, if any, bound to |connect_job|, and returns the
+    // Finds the request, if any, bound to `connect_job`, and returns the
     // BoundRequest or std::nullopt if there was none.
     std::optional<BoundRequest> FindAndRemoveBoundRequestForConnectJob(
         ConnectJob* connect_job);
 
-    // Finds the bound request, if any, corresponding to |client_socket_handle|
+    // Finds the bound request, if any, corresponding to `client_socket_handle`
     // and returns it. Destroys the ConnectJob bound to the request, if there
     // was one.
     std::unique_ptr<Request> FindAndRemoveBoundRequest(

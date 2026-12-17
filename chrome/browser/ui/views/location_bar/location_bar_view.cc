@@ -100,7 +100,6 @@
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/security_state/core/security_state.h"
-#include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -1800,11 +1799,18 @@ void LocationBarView::OnMiddleClickPaste(base::TimeTicks event_timestamp,
     return;
   }
 
+  // Classify for the same page as PasteAndGo() below, so that the URL checked
+  // here is the one that is opened.
+  const metrics::OmniboxEventProto::PageClassification page_classification =
+      GetOmniboxController()->client()->GetPageClassification(
+          /*is_prefetch=*/false);
   AutocompleteMatch match;
   AutocompleteClassifierFactory::GetForProfile(GetProfile())
-      ->Classify(text, false, false, metrics::OmniboxEventProto::BLANK, &match);
-  if (!content::ChildProcessSecurityPolicy::GetInstance()->IsWebSafeScheme(
-          std::string(match.destination_url.scheme()))) {
+      ->Classify(text, /*in_keyword_mode=*/false,
+                 /*allow_exact_keyword_match=*/false, page_classification,
+                 &match);
+  if (!match.destination_url.is_valid() ||
+      !match.destination_url.SchemeIsHTTPOrHTTPS()) {
     return;
   }
 

@@ -242,6 +242,39 @@ BackgroundContents* CreateBackgroundContents(
   return contents;
 }
 
+std::unique_ptr<ChromePopupNavigationDelegate> MaybeBlockPopupOrGetDelegate(
+    BrowserWindowInterface* browser,
+    content::WebContents* source,
+    const content::OpenURLParams& params) {
+  NavigateParams nav_params(browser, params.url, params.transition);
+  nav_params.FillNavigateParamsFromOpenURLParams(params);
+  nav_params.source_contents = source;
+  nav_params.tabstrip_add_types = AddTabTypes::ADD_NONE;
+  if (params.user_gesture) {
+    nav_params.window_action = NavigateParams::WindowAction::kShowWindow;
+  }
+  if (nav_params.disposition == WindowOpenDisposition::NEW_SPLIT_VIEW &&
+      !params.user_gesture) {
+    nav_params.disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+  }
+
+  auto popup_delegate =
+      std::make_unique<ChromePopupNavigationDelegate>(std::move(nav_params));
+
+  if (source && blocked_content::ConsiderForPopupBlocking(
+                    popup_delegate->nav_params()->disposition)) {
+    popup_delegate.reset(static_cast<ChromePopupNavigationDelegate*>(
+        blocked_content::MaybeBlockPopup(
+            source, nullptr, std::move(popup_delegate), &params,
+            blink::mojom::WindowFeatures(),
+            HostContentSettingsMapFactory::GetForProfile(
+                source->GetBrowserContext()))
+            .release()));
+  }
+
+  return popup_delegate;
+}
+
 }  // namespace
 
 BrowserWebContentsDelegate::BrowserWebContentsDelegate(
@@ -517,11 +550,20 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
                                   std::move(navigation_handle_callback));
   }
 
+  auto popup_delegate =
+      MaybeBlockPopupOrGetDelegate(&*browser_, source, params);
+  if (!popup_delegate) {
+    return nullptr;
+  }
+
+  const WindowOpenDisposition disposition =
+      popup_delegate->nav_params()->disposition;
+
   // If the source is already split, navigate the other pane instead of
   // creating a new tab. Return |source| so that WebContentsImpl::OpenURL()
   // sees new_contents == this and skips the DidOpenRequestedURL notification,
   // which is only meant for newly created WebContents.
-  if (params.disposition == WindowOpenDisposition::NEW_SPLIT_VIEW && source) {
+  if (disposition == WindowOpenDisposition::NEW_SPLIT_VIEW && source) {
     tabs::TabInterface* const source_tab =
         tabs::TabInterface::MaybeGetFromContents(source);
     if (source_tab && source_tab->IsSplit()) {
@@ -537,29 +579,8 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
     }
   }
 
-  NavigateParams nav_params(&*browser_, params.url, params.transition);
-  nav_params.FillNavigateParamsFromOpenURLParams(params);
-  nav_params.source_contents = source;
-  nav_params.tabstrip_add_types = AddTabTypes::ADD_NONE;
-  if (params.user_gesture) {
-    nav_params.window_action = NavigateParams::WindowAction::kShowWindow;
-  }
-  bool is_popup =
-      source && blocked_content::ConsiderForPopupBlocking(params.disposition);
-  auto popup_delegate =
-      std::make_unique<ChromePopupNavigationDelegate>(std::move(nav_params));
-  if (is_popup) {
-    popup_delegate.reset(static_cast<ChromePopupNavigationDelegate*>(
-        blocked_content::MaybeBlockPopup(
-            source, nullptr, std::move(popup_delegate), &params,
-            blink::mojom::WindowFeatures(),
-            HostContentSettingsMapFactory::GetForProfile(
-                source->GetBrowserContext()))
-            .release()));
-    if (!popup_delegate) {
-      return nullptr;
-    }
-  }
+  const bool is_popup =
+      source && blocked_content::ConsiderForPopupBlocking(disposition);
 
   chrome::ConfigureTabGroupForNavigation(popup_delegate->nav_params());
 
@@ -572,17 +593,19 @@ content::WebContents* BrowserWebContentsDelegate::OpenURLFromTab(
 
   content::WebContents* navigated_or_inserted_contents =
       popup_delegate->nav_params()->navigated_or_inserted_contents;
-  if (is_popup && navigated_or_inserted_contents) {
-    auto* tracker = blocked_content::PopupTracker::CreateForWebContents(
-        navigated_or_inserted_contents, source, params.disposition);
-    tracker->set_is_trusted(
-        params.triggering_event_info !=
-        blink::mojom::TriggeringEventInfo::kFromUntrustedEvent);
-  }
 
   TRACE_EVENT_INSTANT(
       "navigation", "BrowserWebContentsDelegate::OpenURLFromTab_Result",
       "navigated_or_inserted_contents", navigated_or_inserted_contents);
+
+  if (is_popup && navigated_or_inserted_contents) {
+    auto* tracker = blocked_content::PopupTracker::CreateForWebContents(
+        navigated_or_inserted_contents, source,
+        popup_delegate->nav_params()->disposition);
+    tracker->set_is_trusted(
+        params.triggering_event_info !=
+        blink::mojom::TriggeringEventInfo::kFromUntrustedEvent);
+  }
 
   return navigated_or_inserted_contents;
 }
@@ -662,6 +685,10 @@ content::WebContents* BrowserWebContentsDelegate::AddNewContents(
     disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
   }
 #endif
+
+  if (disposition == WindowOpenDisposition::NEW_SPLIT_VIEW && !user_gesture) {
+    disposition = WindowOpenDisposition::NEW_FOREGROUND_TAB;
+  }
 
   // At this point the |new_contents| is beyond the popup blocker, but we use
   // the same logic for determining if the popup tracker needs to be attached.
@@ -1228,7 +1255,23 @@ void BrowserWebContentsDelegate::RegisterProtocolHandler(
 
   custom_handlers::ProtocolHandlerRegistry* registry =
       ProtocolHandlerRegistryFactory::GetForBrowserContext(context);
-  if (registry->SilentlyHandleRegisterHandlerRequest(handler)) {
+  if (registry->IsNoOpRegisterHandlerRequest(handler)) {
+    return;
+  }
+
+  const bool auto_accept = registry->registration_mode() ==
+                           custom_handlers::RphRegistrationMode::kAutoAccept;
+  // A request without a user gesture must not change the registry, unless
+  // automation accepts it for the user.
+  const bool handler_replaced =
+      (user_gesture || auto_accept) && registry->AttemptReplace(handler);
+
+  // Automation in auto-accept mode decides for the user without any UI, so the
+  // gesture doesn't matter there.
+  if (auto_accept) {
+    if (!handler_replaced) {
+      registry->OnAcceptRegisterProtocolHandler(handler);
+    }
     return;
   }
 
@@ -1237,6 +1280,8 @@ void BrowserWebContentsDelegate::RegisterProtocolHandler(
   auto* page_content_settings_delegate =
       PageSpecificContentSettingsDelegate::FromWebContents(web_contents);
   if (!user_gesture) {
+    // A request without a user gesture must not change the registry, not even
+    // to replace a handler of the same origin: the user decides in the bubble.
     page_content_settings_delegate->set_pending_protocol_handler(handler);
     page_content_settings_delegate->set_previous_protocol_handler(
         registry->GetHandlerFor(handler.protocol()));
@@ -1249,9 +1294,7 @@ void BrowserWebContentsDelegate::RegisterProtocolHandler(
   page_content_settings_delegate->ClearPendingProtocolHandler();
   window_->GetLocationBar()->UpdateContentSettingsIcons();
 
-  if (registry->registration_mode() ==
-      custom_handlers::RphRegistrationMode::kAutoAccept) {
-    registry->OnAcceptRegisterProtocolHandler(handler);
+  if (handler_replaced) {
     return;
   }
 
@@ -1264,11 +1307,15 @@ void BrowserWebContentsDelegate::RegisterProtocolHandler(
       return;
     }
 
+    // The prompt names the origin of the frame that called
+    // registerProtocolHandler(), not the handler URL. Extensions can register
+    // cross-origin HTTPS endpoints, so the two can differ.
     permission_request_manager->AddRequest(
         requesting_frame,
         std::make_unique<
             custom_handlers::RegisterProtocolHandlerPermissionRequest>(
-            registry, handler, url, std::move(*blocker)));
+            registry, handler, requesting_frame->GetLastCommittedOrigin(),
+            std::move(*blocker)));
   }
 }
 

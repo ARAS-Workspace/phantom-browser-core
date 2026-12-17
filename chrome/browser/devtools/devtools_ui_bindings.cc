@@ -134,6 +134,9 @@
 #include "extensions/common/mojom/api_permission_id.mojom-shared.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "extensions/common/switches.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/base/mojom/dialog_button.mojom.h"
+#include "url/origin.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 using content::BrowserThread;
@@ -194,7 +197,8 @@ class DefaultBindingsDelegate : public DevToolsUIBindings::Delegate {
   void SetInspectedPageBounds(const gfx::Rect& rect) override {}
   void InspectElementCompleted() override {}
   void SetIsDocked(bool is_docked) override {}
-  void OpenInNewTab(const std::string& url) override;
+  void OpenInNewTab(const std::string& url,
+                    const std::optional<std::string>& initiator_id) override;
   void OpenSearchResultsInNewTab(const std::string& query) override;
   void SetWhitelistedShortcuts(const std::string& message) override {}
   void SetEyeDropperActive(bool active) override {}
@@ -222,10 +226,22 @@ void DefaultBindingsDelegate::ActivateWindow() {
   web_contents_->Focus();
 }
 
-void DefaultBindingsDelegate::OpenInNewTab(const std::string& url) {
+void DefaultBindingsDelegate::OpenInNewTab(
+    const std::string& url,
+    const std::optional<std::string>& initiator_id) {
   content::OpenURLParams params(GURL(url), content::Referrer(),
                                 WindowOpenDisposition::NEW_FOREGROUND_TAB,
                                 ui::PAGE_TRANSITION_LINK, false);
+  // The URL typically originates from content that is controlled by the
+  // inspected target, which is not a local WebContents here (e.g. a remote
+  // page or a Node.js process), so `initiator_id` cannot be resolved to a
+  // local frame or worker. There is nothing to attribute the navigation to,
+  // but it must not look like a navigation typed into the omnibox either, or
+  // the request would carry SameSite=Strict cookies and `Sec-Fetch-Site:
+  // none`. An opaque initiator origin is never same-site with the destination,
+  // so the navigation is treated as cross-site. See
+  // DevToolsWindow::OpenInNewTab().
+  params.initiator_origin = url::Origin();
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents_);
   // Check if the browser is still alive, as it might have been closed in the
@@ -716,6 +732,8 @@ DevToolsUIBindings::DevToolsUIBindings(content::WebContents* web_contents)
       devices_updates_enabled_(false),
       frontend_loaded_(false),
       settings_(profile_) {
+  DevToolsUIBindings* previous_bindings =
+      DevToolsUIBindings::ForWebContents(web_contents_);
   DevToolsUIBindings::GetDevToolsUIBindings().push_back(this);
   frontend_contents_observer_ =
       std::make_unique<FrontendWebContentsObserver>(this);
@@ -727,13 +745,25 @@ DevToolsUIBindings::DevToolsUIBindings(content::WebContents* web_contents)
       DevToolsEmbedderMessageDispatcher::CreateForDevToolsFrontend(this);
   ThemeServiceFactory::GetForProfile(profile_->GetOriginalProfile())
       ->AddObserver(this);
+  if (auto* template_url_service =
+          TemplateURLServiceFactory::GetForProfile(
+              profile_->GetOriginalProfile())) {
+    template_url_service_observation_.Observe(template_url_service);
+  }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   if (auto* registry = extensions::ExtensionRegistry::Get(profile_)) {
     extension_registry_observation_.Observe(registry);
   }
 #endif
   is_local_frontend_ =
-      IsLocalDevToolsFrontendURL(web_contents_->GetLastCommittedURL());
+      previous_bindings
+          ? previous_bindings->is_local_frontend_
+          : IsLocalDevToolsFrontendURL(web_contents_->GetLastCommittedURL());
+  has_committed_non_local_frontend_ =
+      previous_bindings && previous_bindings->has_committed_non_local_frontend_;
+  has_previous_frontend_host_ =
+      previous_bindings && (previous_bindings->frontend_host_ ||
+                            previous_bindings->has_previous_frontend_host_);
 }
 
 DevToolsUIBindings::~DevToolsUIBindings() {
@@ -856,6 +886,10 @@ void DevToolsUIBindings::InnerAttach() {
 
 // DevToolsEmbedderMessageDispatcher::Delegate implementation -----------------
 
+bool DevToolsUIBindings::IsLocalFrontend() const {
+  return is_local_frontend_;
+}
+
 void DevToolsUIBindings::ActivateWindow() {
   delegate_->ActivateWindow();
 }
@@ -950,12 +984,16 @@ void DevToolsUIBindings::LoadNetworkResource(DispatchCallback callback,
 
   network::ResourceRequest resource_request;
   resource_request.url = gurl;
-  // TODO(caseq): this preserves behavior of URLFetcher-based implementation.
-  // We really need to pass proper first party origin from the front-end.
-  resource_request.site_for_cookies = net::SiteForCookies::FromUrl(gurl);
   resource_request.headers.AddHeadersFromString(headers);
 
   content::WebContents* target_tab = delegate_->GetInspectedWebContents();
+  if (target_tab) {
+    const url::Origin& inspected_origin =
+        target_tab->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+    resource_request.request_initiator = inspected_origin;
+    resource_request.site_for_cookies =
+        net::SiteForCookies::FromOrigin(inspected_origin);
+  }
 
   NetworkResourceLoader::URLLoaderFactoryHolder url_loader_factory;
   if (gurl.SchemeIsFile()) {
@@ -1008,8 +1046,9 @@ void DevToolsUIBindings::LoadNetworkResource(DispatchCallback callback,
           web_contents()->GetPrimaryMainFrame();
 
       mojo::PendingRemote<network::mojom::URLLoaderFactory> pending_remote =
-          content::CreateWebUIURLLoaderFactory(
-              frame_host, target_tab->GetLastCommittedURL().GetScheme(),
+          content::CreateWebUIURLLoaderFactoryWithoutOriginLock(
+              content::WebUIURLLoaderFactoryPasskey::GetPassKey(), frame_host,
+              target_tab->GetLastCommittedURL().GetScheme(),
               std::move(allowed_webui_hosts));
       url_loader_factory = network::SharedURLLoaderFactory::Create(
           std::make_unique<network::WrapperPendingSharedURLLoaderFactory>(
@@ -1041,7 +1080,9 @@ void DevToolsUIBindings::LoadNetworkResource(DispatchCallback callback,
       std::move(url_loader_factory), std::move(callback));
 }
 
-void DevToolsUIBindings::OpenInNewTab(const std::string& url) {
+void DevToolsUIBindings::OpenInNewTab(
+    const std::string& url,
+    const std::optional<std::string>& initiator_id) {
   GURL gurl(url);
   // Hardening: Verify that the frontend renderer is allowed to request this URL.
   if (!web_contents_ || !web_contents_->GetPrimaryMainFrame() ||
@@ -1053,7 +1094,7 @@ void DevToolsUIBindings::OpenInNewTab(const std::string& url) {
     gurl = GURL(url::kAboutBlankURL);
   }
 
-  delegate_->OpenInNewTab(gurl.spec());
+  delegate_->OpenInNewTab(gurl.spec(), initiator_id);
 }
 
 void DevToolsUIBindings::OpenSearchResultsInNewTab(const std::string& query) {
@@ -1073,6 +1114,10 @@ void DevToolsUIBindings::SaveToFile(const std::string& url,
                                     const std::string& content,
                                     bool save_as,
                                     bool is_base64) {
+  if (!is_local_frontend_) {
+    CanceledFileSaveAs(url);
+    return;
+  }
   file_helper_.Save(
       url, content, save_as, is_base64,
       base::BindOnce(&DevToolsSelectFileDialog::SelectFile, web_contents_,
@@ -1093,6 +1138,12 @@ void DevToolsUIBindings::AppendToFile(const std::string& url,
 void DevToolsUIBindings::RequestFileSystems() {
   CHECK(IsValidFrontendURL(web_contents_->GetLastCommittedURL()) &&
         frontend_host_);
+  if (!is_local_frontend_) {
+    base::ListValue empty_file_systems_value;
+    CallClientMethod("DevToolsAPI", "fileSystemsLoaded",
+                     base::Value(std::move(empty_file_systems_value)));
+    return;
+  }
   base::ListValue file_systems_value;
   for (auto const& file_system : file_helper_.GetFileSystems()) {
     file_systems_value.Append(CreateFileSystemValue(file_system));
@@ -1104,6 +1155,10 @@ void DevToolsUIBindings::RequestFileSystems() {
 void DevToolsUIBindings::AddFileSystem(const std::string& type) {
   CHECK(IsValidFrontendURL(web_contents_->GetLastCommittedURL()) &&
         frontend_host_);
+  if (!is_local_frontend_) {
+    FileSystemAdded("Restricted to local DevTools", nullptr);
+    return;
+  }
   file_helper_.AddFileSystem(
       type,
       base::BindOnce(&DevToolsSelectFileDialog::SelectFile, web_contents_,
@@ -1177,6 +1232,10 @@ void DevToolsUIBindings::IndexPath(
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   CHECK(IsValidFrontendURL(web_contents_->GetLastCommittedURL()) &&
         frontend_host_);
+  if (!is_local_frontend_) {
+    IndexingDone(index_request_id, file_system_path);
+    return;
+  }
   if (!file_helper_.IsFileSystemAdded(file_system_path)) {
     IndexingDone(index_request_id, file_system_path);
     return;
@@ -1226,6 +1285,11 @@ void DevToolsUIBindings::SearchInPath(int search_request_id,
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   CHECK(IsValidFrontendURL(web_contents_->GetLastCommittedURL()) &&
         frontend_host_);
+  if (!is_local_frontend_) {
+    SearchCompleted(search_request_id, file_system_path,
+                    std::vector<std::string>());
+    return;
+  }
   if (!file_helper_.IsFileSystemAdded(file_system_path)) {
     SearchCompleted(search_request_id, file_system_path,
                     std::vector<std::string>());
@@ -2090,38 +2154,51 @@ void DevToolsUIBindings::ShowDevToolsInfoBar(
   DevToolsInfoBarDelegate::Create(message, std::move(callback));
 }
 
-DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kCancelButtonId);
-
-void DevToolsUIBindings::ShowDirectoryPermissionDialog(
+std::unique_ptr<ui::DialogModel>
+DevToolsUIBindings::CreateDirectoryPermissionDialog(
     const std::string& directory_path,
     DevToolsInfoBarDelegate::Callback callback) {
-  DCHECK_CURRENTLY_ON(BrowserThread::UI);
-
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kCancelButtonId);
   auto split_callback = base::SplitOnceCallback(std::move(callback));
   auto accept_callback = base::BindOnce(std::move(split_callback.first), true);
   auto cancel_callbacks = base::SplitOnceCallback(
       base::BindOnce(std::move(split_callback.second), false));
   std::u16string origin_identity_name = u"DevTools";
+  return ui::DialogModel::Builder()
+      .SetTitle(l10n_util::GetStringUTF16(
+          IDS_DEV_TOOLS_EDIT_DIRECTORY_PERMISSION_TITLE))
+      .AddParagraph(ui::DialogModelLabel::CreateWithReplacements(
+          IDS_FILE_SYSTEM_ACCESS_WRITE_PERMISSION_DIRECTORY_TEXT,
+          {ui::DialogModelLabel::CreateEmphasizedText(origin_identity_name),
+           ui::DialogModelLabel::CreateEmphasizedText(
+               base::FilePath::FromUTF8Unsafe(directory_path)
+                   .LossyDisplayName())}))
+      .AddOkButton(
+          std::move(accept_callback),
+          ui::DialogModel::Button::Params().SetLabel(l10n_util::GetStringUTF16(
+              IDS_FILE_SYSTEM_ACCESS_EDIT_DIRECTORY_PERMISSION_ALLOW_TEXT)))
+      .AddCancelButton(std::move(cancel_callbacks.first),
+                       ui::DialogModel::Button::Params().SetId(kCancelButtonId))
+      .SetCloseActionCallback(std::move(cancel_callbacks.second))
+      .SetInitiallyFocusedField(kCancelButtonId)
+      .OverrideDefaultButton(ui::mojom::DialogButton::kNone)
+      .SetEnableInputProtection(true)
+      .Build();
+}
+
+std::unique_ptr<ui::DialogModel>
+DevToolsUIBindings::CreateDirectoryPermissionDialogForTesting(
+    const std::string& directory_path,
+    DevToolsInfoBarDelegate::Callback callback) {
+  return CreateDirectoryPermissionDialog(directory_path, std::move(callback));
+}
+
+void DevToolsUIBindings::ShowDirectoryPermissionDialog(
+    const std::string& directory_path,
+    DevToolsInfoBarDelegate::Callback callback) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
   chrome::ShowTabModal(
-      ui::DialogModel::Builder()
-          .SetTitle(l10n_util::GetStringUTF16(
-              IDS_DEV_TOOLS_EDIT_DIRECTORY_PERMISSION_TITLE))
-          .AddParagraph(ui::DialogModelLabel::CreateWithReplacements(
-              IDS_FILE_SYSTEM_ACCESS_WRITE_PERMISSION_DIRECTORY_TEXT,
-              {ui::DialogModelLabel::CreateEmphasizedText(origin_identity_name),
-               ui::DialogModelLabel::CreateEmphasizedText(
-                   base::FilePath::FromUTF8Unsafe(directory_path)
-                       .LossyDisplayName())}))
-          .AddOkButton(
-              std::move(accept_callback),
-              ui::DialogModel::Button::Params().SetLabel(l10n_util::GetStringUTF16(
-                  IDS_FILE_SYSTEM_ACCESS_EDIT_DIRECTORY_PERMISSION_ALLOW_TEXT)))
-          .AddCancelButton(
-              std::move(cancel_callbacks.first),
-              ui::DialogModel::Button::Params().SetId(kCancelButtonId))
-          .SetCloseActionCallback(std::move(cancel_callbacks.second))
-          .SetInitiallyFocusedField(kCancelButtonId)
-          .Build(),
+      CreateDirectoryPermissionDialog(directory_path, std::move(callback)),
       web_contents_);
 }
 
@@ -2132,6 +2209,11 @@ void DevToolsUIBindings::OnPermissionDialogResult(
 }
 
 void DevToolsUIBindings::AddDevToolsExtensionsToClient() {
+  // Remote frontends are untrusted: do not expose the installed extension
+  // inventory/policies or grant extension origins to their process.
+  if (!is_local_frontend_) {
+    return;
+  }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   const extensions::ExtensionRegistry* registry =
       extensions::ExtensionRegistry::Get(profile_->GetOriginalProfile());
@@ -2140,23 +2222,12 @@ void DevToolsUIBindings::AddDevToolsExtensionsToClient() {
   }
 
   base::ListValue results;
-  base::ListValue forbidden_origins;
   extensions::ExtensionManagement* management =
       extensions::ExtensionManagementFactory::GetForBrowserContext(
           web_contents_->GetBrowserContext());
 
-  // NOTE: on Android, GetNewTabPageURL may return invalid URL. This is short
-  // work around.
-  // TODO(crbug.com/505013947): Fix the root cause.
-  auto origin = url::Origin::Create(search::GetNewTabPageURL(profile_));
-  if (!origin.opaque()) {
-    forbidden_origins.Append(origin.Serialize());
-  }
   for (const scoped_refptr<const extensions::Extension>& extension :
        registry->enabled_extensions()) {
-    if (extensions::Manifest::IsComponentLocation(extension->location())) {
-      forbidden_origins.Append(extension->origin().Serialize());
-    }
     if (extensions::chrome_manifest_urls::GetDevToolsPage(extension.get())
             .is_empty()) {
       continue;
@@ -2204,11 +2275,52 @@ void DevToolsUIBindings::AddDevToolsExtensionsToClient() {
     devtools_extension_ids_.insert(extension->id());
   }
 
-  CallClientMethod("DevToolsAPI", "setOriginsForbiddenForExtensions",
-                   base::Value(std::move(forbidden_origins)));
+  UpdateOriginsForbiddenForExtensions();
   CallClientMethod("DevToolsAPI", "addExtensions",
                    base::Value(std::move(results)));
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+}
+
+void DevToolsUIBindings::UpdateOriginsForbiddenForExtensions() {
+  if (!is_local_frontend_) {
+    return;
+  }
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  const extensions::ExtensionRegistry* registry =
+      extensions::ExtensionRegistry::Get(profile_->GetOriginalProfile());
+  if (!registry) {
+    return;
+  }
+
+  base::ListValue forbidden_origins;
+  // NOTE: on Android, GetNewTabPageURL may return invalid URL. This is short
+  // work around.
+  // TODO(crbug.com/505013947): Fix the root cause.
+  auto origin = url::Origin::Create(search::GetNewTabPageURL(profile_));
+  if (!origin.opaque()) {
+    forbidden_origins.Append(origin.Serialize());
+  }
+  for (const scoped_refptr<const extensions::Extension>& extension :
+       registry->enabled_extensions()) {
+    if (extensions::Manifest::IsComponentLocation(extension->location())) {
+      forbidden_origins.Append(extension->origin().Serialize());
+    }
+  }
+
+  CallClientMethod("DevToolsAPI", "setOriginsForbiddenForExtensions",
+                   base::Value(std::move(forbidden_origins)));
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+}
+
+void DevToolsUIBindings::OnTemplateURLServiceChanged() {
+  if (!frontend_loaded_ || !is_local_frontend_) {
+    return;
+  }
+  UpdateOriginsForbiddenForExtensions();
+}
+
+void DevToolsUIBindings::OnTemplateURLServiceShuttingDown() {
+  template_url_service_observation_.Reset();
 }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -2237,6 +2349,9 @@ void DevToolsUIBindings::OnShutdown(extensions::ExtensionRegistry* registry) {
 
 void DevToolsUIBindings::RegisterExtensionsAPI(const std::string& origin,
                                                const std::string& script) {
+  if (!is_local_frontend_) {
+    return;
+  }
   extensions_api_[origin + "/"] = script;
 }
 
@@ -2374,22 +2489,57 @@ void DevToolsUIBindings::ReadyToCommitNavigation(
       extensions_api_.clear();
       return;
     }
-    if (frontend_host_) {
+    // Under RenderDocument, a new WebUI (and `DevToolsUIBindings`) is created
+    // before the previous `RenderFrameHost`'s `DevToolsUIBindings` is
+    // destroyed, so both instances observe `ReadyToCommitNavigation`. Only the
+    // latest bindings for `web_contents_` should handle the navigation.
+    if (DevToolsUIBindings::ForWebContents(web_contents_) != this) {
       return;
     }
-    // If the window was opened by another window, ensure the root opener in
-    // the live opener chain is a DevTools WebContents with active DevTools
-    // frontend bindings. This also covers cases where `window.opener` was
-    // severed (e.g. via `window.opener = null` or `rel="noopener"`).
-    if (web_contents_->HasLiveOriginalOpenerChain()) {
-      content::WebContents* opener_wc =
-          web_contents_->GetFirstWebContentsInLiveOriginalOpenerChain();
-      DevToolsUIBindings* opener_bindings =
-          opener_wc ? DevToolsUIBindings::ForWebContents(opener_wc) : nullptr;
-      if (!opener_bindings || !opener_bindings->frontend_host_) {
-        return;
+    if (frontend_host_) {
+      if (!IsLocalDevToolsFrontendURL(navigation_handle->GetURL())) {
+        has_committed_non_local_frontend_ = true;
       }
+      is_local_frontend_ =
+          !has_committed_non_local_frontend_ &&
+          IsLocalDevToolsFrontendURL(navigation_handle->GetURL());
+      return;
     }
+    // If the window was opened by another window, ensure every live opener in
+    // the original opener chain is a *local* (trusted) DevTools frontend with
+    // active frontend bindings. A remote frontend must not be able to obtain
+    // a frontend host for a popup that would be classified as local (e.g.
+    // devtools://devtools/blank), because the opener can script the popup
+    // (same origin). This also covers cases where `window.opener` was severed
+    // (e.g. via `window.opener = null` or `rel="noopener"`).
+    // If there is no live opener chain (e.g. the root opener was closed before
+    // the popup navigated), only allow renderer-initiated navigations when the
+    // window already had active DevTools frontend bindings before a
+    // RenderDocument swap, and never upgrade `is_local_frontend_` once the
+    // WebContents has loaded a non-local frontend.
+    if (web_contents_->HasLiveOriginalOpenerChain()) {
+      for (content::WebContents* opener_wc =
+               web_contents_->GetFirstWebContentsInLiveOriginalOpenerChain();
+           opener_wc;
+           opener_wc =
+               opener_wc->GetFirstWebContentsInLiveOriginalOpenerChain()) {
+        DevToolsUIBindings* opener_bindings =
+            DevToolsUIBindings::ForWebContents(opener_wc);
+        if (!opener_bindings || !opener_bindings->frontend_host_ ||
+            !opener_bindings->is_local_frontend_) {
+          return;
+        }
+      }
+    } else if (navigation_handle->IsRendererInitiated() &&
+               !has_previous_frontend_host_) {
+      return;
+    }
+    if (!IsLocalDevToolsFrontendURL(navigation_handle->GetURL())) {
+      has_committed_non_local_frontend_ = true;
+    }
+    is_local_frontend_ =
+        !has_committed_non_local_frontend_ &&
+        IsLocalDevToolsFrontendURL(navigation_handle->GetURL());
     frontend_host_ = content::DevToolsFrontendHost::Create(
         navigation_handle->GetRenderFrameHost(),
         base::BindRepeating(
@@ -2398,7 +2548,7 @@ void DevToolsUIBindings::ReadyToCommitNavigation(
     return;
   }
 
-  if (!frontend_host_) {
+  if (!frontend_host_ || !is_local_frontend_) {
     return;
   }
 
@@ -2421,8 +2571,16 @@ void DevToolsUIBindings::DocumentOnLoadCompletedInPrimaryMainFrame() {
 
 void DevToolsUIBindings::PrimaryPageChanged() {
   frontend_loaded_ = false;
+  if (!IsLocalDevToolsFrontendURL(web_contents_->GetLastCommittedURL())) {
+    has_committed_non_local_frontend_ = true;
+  }
   is_local_frontend_ =
+      !has_committed_non_local_frontend_ &&
       IsLocalDevToolsFrontendURL(web_contents_->GetLastCommittedURL());
+  if (!is_local_frontend_) {
+    extensions_api_.clear();
+    SetDevicesUpdatesEnabled(false);
+  }
 }
 
 void DevToolsUIBindings::FrontendLoaded() {

@@ -16,6 +16,7 @@
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
@@ -158,7 +159,6 @@
 #include "components/zoom/page_zoom.h"
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/browsing_data_remover.h"
-#include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
@@ -220,6 +220,8 @@
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
 #include "chrome/browser/ui/toasts/toast_features.h"
+#include "components/omnibox/browser/omnibox_text_util.h"
+#include "third_party/metrics_proto/omnibox_event.pb.h"
 
 namespace {
 
@@ -232,7 +234,8 @@ void CreateAndShowNewWindowWithContents(
     std::unique_ptr<content::WebContents> contents,
     BrowserWindowInterface* original_browser) {
   BrowserWindowInterface* new_browser = nullptr;
-  DCHECK(original_browser->GetType() != BrowserWindowInterface::TYPE_APP_POPUP);
+  CHECK_NE(original_browser->GetType(), BrowserWindowInterface::TYPE_APP_POPUP);
+  CHECK_NE(original_browser->GetType(), BrowserWindowInterface::TYPE_DEVTOOLS);
   if (original_browser->GetType() == BrowserWindowInterface::TYPE_APP) {
     const Browser* browser = original_browser->GetBrowserForMigrationOnly();
     const bool is_trusted_source =
@@ -292,6 +295,9 @@ bool BookmarkCurrentTabHelper(BrowserWindowInterface* browser,
 content::WebContents* DuplicateTabAt(BrowserWindowInterface* browser,
                                      int index,
                                      int dst_index) {
+  if (!chrome::CanDuplicateTabAt(browser, index)) {
+    return nullptr;
+  }
   content::WebContents* contents =
       browser->GetTabStripModel()->GetWebContentsAt(index);
   CHECK(contents);
@@ -1279,9 +1285,10 @@ void NewTabToRight(BrowserWindowInterface* browser) {
 
 void NewTabFromClipboardURL(BrowserWindowInterface* browser) {
 #if BUILDFLAG(IS_LINUX)
-  if (ui::Clipboard::IsSupportedClipboardBuffer(
+  if (ui::Clipboard::IsMiddleClickPasteEnabled() &&
+      ui::Clipboard::IsSupportedClipboardBuffer(
           ui::ClipboardBuffer::kSelection)) {
-    ui::Clipboard* clipboard = ui::Clipboard::GetForCurrentThread();
+    ui::Clipboard* const clipboard = ui::Clipboard::GetForCurrentThread();
     CHECK(clipboard)
         << "Clipboard instance is not available, cannot proceed with "
            "middle mouse button action.";
@@ -1290,20 +1297,26 @@ void NewTabFromClipboardURL(BrowserWindowInterface* browser) {
         base::BindOnce(
             [](base::WeakPtr<BrowserWindowInterface> browser_weak,
                std::u16string text) {
-              if (!browser_weak || text.empty()) {
+              const std::u16string sanitized_text =
+                  omnibox::SanitizeTextForPaste(text);
+              if (!browser_weak || sanitized_text.empty()) {
+                return;
+              }
+              AutocompleteClassifier* const autocomplete_classifier =
+                  AutocompleteClassifierFactory::GetForProfile(
+                      browser_weak->GetProfile());
+              if (!autocomplete_classifier) {
                 return;
               }
               base::RecordAction(
                   base::UserMetricsAction("NewTabButton_PasteAndNavigate"));
               AutocompleteMatch match;
-              AutocompleteClassifierFactory::GetForProfile(
-                  browser_weak->GetProfile())
-                  ->Classify(text, false, false,
-                             metrics::OmniboxEventProto::BLANK, &match);
+              autocomplete_classifier->Classify(
+                  sanitized_text, /*in_keyword_mode=*/false,
+                  /*allow_exact_keyword_match=*/false,
+                  metrics::OmniboxEventProto::BLANK, &match);
               if (match.destination_url.is_valid() &&
-                  content::ChildProcessSecurityPolicy::GetInstance()
-                      ->IsWebSafeScheme(
-                          std::string(match.destination_url.scheme()))) {
+                  match.destination_url.SchemeIsHTTPOrHTTPS()) {
                 browser_weak->GetTabStripModel()->delegate()->AddTabAt(
                     match.destination_url, -1, true);
               }
@@ -1623,7 +1636,9 @@ void DuplicateSplit(BrowserWindowInterface* browser,
 }
 
 bool CanDuplicateTabAt(const BrowserWindowInterface* browser, int index) {
-  if (browser->GetType() == BrowserWindowInterface::TYPE_PICTURE_IN_PICTURE) {
+  if (browser->GetType() == BrowserWindowInterface::TYPE_PICTURE_IN_PICTURE ||
+      browser->GetType() == BrowserWindowInterface::TYPE_APP_POPUP ||
+      browser->GetType() == BrowserWindowInterface::TYPE_DEVTOOLS) {
     return false;
   }
   WebContents* contents = browser->GetTabStripModel()->GetWebContentsAt(index);

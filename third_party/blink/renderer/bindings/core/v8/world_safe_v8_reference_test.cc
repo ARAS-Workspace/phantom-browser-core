@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/blob/testing/fake_blob_registry.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
@@ -299,6 +300,7 @@ class WorldSafeV8ReferenceSimTest : public SimTest {};
 
 TEST_F(WorldSafeV8ReferenceSimTest,
        DetachedContextsCloneInSourceRealmAndDoNotLeak) {
+  ScopedFakeBlobRegistry fake_blob_registry;
   ScopedSharedArrayBufferForTest enable_sab(true);
   SimRequest main_resource("https://example.com/main.html", "text/html");
   SimRequest detach_src("https://example.com/detach_src.html", "text/html");
@@ -471,6 +473,7 @@ TEST_F(WorldSafeV8ReferenceSimTest,
 
 TEST_F(WorldSafeV8ReferenceSimTest,
        DetachedIframeCustomEventDetailClonesAcrossWorlds) {
+  ScopedFakeBlobRegistry fake_blob_registry;
   SimRequest main_resource("https://example.com/main.html", "text/html");
   LoadURL("https://example.com/main.html");
   main_resource.Complete("<!DOCTYPE html><body></body>");

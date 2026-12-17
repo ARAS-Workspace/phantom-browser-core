@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -20,6 +21,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/frame/fullscreen.mojom.h"
@@ -71,7 +73,14 @@ class FullscreenControllerTestWindow : public ExclusiveAccessContext,
   void ExitFullscreen() override;
   void UpdateExclusiveAccessBubble(
       const ExclusiveAccessBubbleParams& params,
-      ExclusiveAccessBubbleHideCallback first_hide_callback) override {}
+      ExclusiveAccessBubbleHideCallback first_hide_callback) override {
+    last_bubble_params_ = params;
+    ++bubble_update_count_;
+  }
+  const std::optional<ExclusiveAccessBubbleParams>& last_bubble_params() const {
+    return last_bubble_params_;
+  }
+  int bubble_update_count() const { return bubble_update_count_; }
   bool IsExclusiveAccessBubbleDisplayed() const override { return false; }
   void OnExclusiveAccessUserInput() override {}
   content::WebContents* GetWebContentsForExclusiveAccess() override {
@@ -131,6 +140,8 @@ class FullscreenControllerTestWindow : public ExclusiveAccessContext,
   bool IsTransitionReentrant(bool new_fullscreen);
 
   WindowState state_ = kNormal;
+  std::optional<ExclusiveAccessBubbleParams> last_bubble_params_;
+  int bubble_update_count_ = 0;
   raw_ptr<Profile> profile_ = nullptr;
   raw_ptr<content::WebContents> active_web_contents_ = nullptr;
   raw_ptr<ExclusiveAccessManager> exclusive_access_manager_ = nullptr;
@@ -990,5 +1001,45 @@ TEST_F(FullscreenControllerStateUnitTest,
       second_fullscreen_controller->IsWindowFullscreenForTabOrPending());
   EXPECT_EQ(second_fullscreen_controller->GetFullscreenState(tab).target_mode,
             content::FullscreenMode::kWindowed);
+
+  // `second_window` outlives the manager it points to.
   second_window.set_exclusive_access_manager(nullptr);
+}
+
+// When the top-level document enters fullscreen first and a cross-site OOPIF
+// subsequently requests fullscreen while the window is already in fullscreen,
+// the exclusive access bubble must be updated to the OOPIF's origin.
+TEST_F(FullscreenControllerStateUnitTest,
+       CrossSiteSubframeReentryUpdatesBubbleOrigin) {
+  const GURL kMainFrameUrl("https://secure.test:8443/attack.html");
+  const GURL kSubframeUrl("https://bank.test:8443/inner.html");
+
+  content::WebContents* const tab = AddTab(kMainFrameUrl);
+  window_->set_reentrant(false);
+
+  content::RenderFrameHost* const main_rfh = tab->GetPrimaryMainFrame();
+  content::RenderFrameHost* child_rfh =
+      content::RenderFrameHostTester::For(main_rfh)->AppendChild("iframe");
+  child_rfh = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      kSubframeUrl, child_rfh);
+  ASSERT_TRUE(child_rfh);
+  ASSERT_EQ(child_rfh->GetLastCommittedOrigin(),
+            url::Origin::Create(kSubframeUrl));
+
+  // 1. Top-level frame enters fullscreen first.
+  GetFullscreenController()->EnterFullscreenModeForTab(main_rfh);
+  ChangeWindowFullscreenState();
+  ASSERT_TRUE(window_->IsFullscreen());
+  ASSERT_TRUE(GetFullscreenController()->IsTabFullscreen());
+  ASSERT_TRUE(window_->last_bubble_params().has_value());
+  EXPECT_EQ(window_->last_bubble_params()->origin,
+            url::Origin::Create(kMainFrameUrl));
+  const int count_after_main_fs = window_->bubble_update_count();
+
+  // 2. While already in fullscreen, the cross-site subframe requests
+  // fullscreen.
+  GetFullscreenController()->EnterFullscreenModeForTab(child_rfh);
+  EXPECT_GT(window_->bubble_update_count(), count_after_main_fs);
+  EXPECT_EQ(window_->last_bubble_params()->origin,
+            url::Origin::Create(kSubframeUrl));
 }

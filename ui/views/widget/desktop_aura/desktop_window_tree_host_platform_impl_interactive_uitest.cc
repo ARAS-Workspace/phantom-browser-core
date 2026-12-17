@@ -21,6 +21,7 @@
 #include "ui/views/test/configurable_test_native_frame_view.h"
 #include "ui/views/test/widget_activation_waiter.h"
 #include "ui/views/test/widget_test.h"
+#include "ui/views/widget/desktop_aura/desktop_drag_drop_client_ozone.h"
 #include "ui/views/widget/desktop_aura/desktop_native_widget_aura.h"
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_linux.h"
 #include "ui/views/widget/desktop_aura/desktop_window_tree_host_platform.h"
@@ -413,6 +414,12 @@ TEST_P(DesktopWindowTreeHostPlatformImplTestWithTouch, HitTest) {
     // Make sure the bounds of the content window are correct.
     EXPECT_EQ(window->GetBoundsInScreen().ToString(), bounds.ToString());
 
+    if (IsNonClientComponent(hittest) && !use_touch_event()) {
+      // The window manager owns the pointer after an interactive move/resize
+      // starts, so aura must not keep reporting the button as held.
+      EXPECT_FALSE(aura::Env::GetInstance()->IsMouseButtonDown());
+    }
+
     // Dispatch mouse/touch release event to release a mouse/touch pressed
     // handler and be able to consume future events.
     if (use_touch_event()) {
@@ -685,6 +692,170 @@ TEST_F(DesktopWindowTreeHostPlatformImplTest, InputMethodFocus) {
   EXPECT_FALSE(widget->IsActive());
   EXPECT_EQ(ui::TEXT_INPUT_TYPE_NONE,
             widget->GetInputMethod()->GetTextInputType());
+}
+
+// Tests that a left button hold on the caption is handed off to the window
+// manager only once the window-drag threshold is reached, and that the button
+// state is cleared at that point.
+TEST_F(DesktopWindowTreeHostPlatformImplTest,
+       CaptionHoldHandsOffMoveAfterThreshold) {
+  std::unique_ptr<Widget> widget(
+      BuildTopLevelDesktopWidget(gfx::Rect(0, 0, 100, 100)));
+  widget->Show();
+
+  auto handler =
+      std::make_unique<FakeWmMoveResizeHandler>(host_->platform_window());
+  handler->set_bounds(widget->GetNativeWindow()->GetBoundsInScreen());
+  host_->DestroyNonClientEventFilter();
+  host_->non_client_window_event_filter_ =
+      std::make_unique<WindowEventFilterLinux>(host_, handler.get());
+
+  auto* frame_view = delegate_->frame_view();
+  ASSERT_TRUE(frame_view);
+  frame_view->set_hit_test_result(HTCAPTION);
+
+  const gfx::Point press_location(10, 10);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMousePressed, press_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_TRUE(aura::Env::GetInstance()->IsMouseButtonDown());
+
+  // A drag below the threshold doesn't start a move.
+  gfx::Point small_drag_location(press_location);
+  small_drag_location.Offset(1, 1);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseDragged,
+                                   small_drag_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_TRUE(aura::Env::GetInstance()->IsMouseButtonDown());
+  EXPECT_FALSE(handler->hittest().has_value());
+
+  // Crossing the threshold hands the move off to the window manager. The
+  // window manager may consume the terminating button release (e.g. X11's
+  // _NET_WM_MOVERESIZE), so the button state is cleared rather than left
+  // reporting the button as held indefinitely.
+  auto* linux_ui = ui::LinuxUi::instance();
+  const int threshold = linux_ui ? linux_ui->GetWindowDragThresholdPx()
+                                 : ui::LinuxUi::kDefaultWindowDragThreshold;
+  gfx::Point drag_location(press_location);
+  drag_location.Offset(threshold, threshold);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseDragged, drag_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  ASSERT_TRUE(handler->hittest().has_value());
+  EXPECT_EQ(HTCAPTION, *handler->hittest());
+  EXPECT_FALSE(aura::Env::GetInstance()->IsMouseButtonDown());
+
+  handler->set_platform_window(nullptr);
+  widget->CloseNow();
+}
+
+// Tests that data drags are suppressed while the user holds the left button on
+// the caption before reaching the window-drag threshold, and that the
+// suppression ends once the move is handed off to the window manager.
+TEST_F(DesktopWindowTreeHostPlatformImplTest, CaptionHoldSuppressesDataDrag) {
+  std::unique_ptr<Widget> widget(
+      BuildTopLevelDesktopWidget(gfx::Rect(0, 0, 100, 100)));
+  widget->Show();
+
+  auto handler =
+      std::make_unique<FakeWmMoveResizeHandler>(host_->platform_window());
+  handler->set_bounds(widget->GetNativeWindow()->GetBoundsInScreen());
+  host_->DestroyNonClientEventFilter();
+  host_->non_client_window_event_filter_ =
+      std::make_unique<WindowEventFilterLinux>(host_, handler.get());
+
+  auto* frame_view = delegate_->frame_view();
+  ASSERT_TRUE(frame_view);
+  frame_view->set_hit_test_result(HTCAPTION);
+
+  ASSERT_FALSE(
+      DesktopDragDropClientOzone::IsDragInProgressOrSuppressedForTesting());
+
+  const gfx::Point press_location(10, 10);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMousePressed, press_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_TRUE(aura::Env::GetInstance()->IsMouseButtonDown());
+  EXPECT_TRUE(
+      DesktopDragDropClientOzone::IsDragInProgressOrSuppressedForTesting());
+
+  // A drag below the threshold keeps the suppression active.
+  gfx::Point small_drag_location(press_location);
+  small_drag_location.Offset(1, 1);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseDragged,
+                                   small_drag_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_TRUE(aura::Env::GetInstance()->IsMouseButtonDown());
+  EXPECT_FALSE(handler->hittest().has_value());
+  EXPECT_TRUE(
+      DesktopDragDropClientOzone::IsDragInProgressOrSuppressedForTesting());
+
+  // Crossing the threshold hands the move off to the window manager. The
+  // button state is cleared so that the stale "button down" state can't be
+  // used to start a data drag later. The suppression is also released here
+  // rather than held until the WM move ends: X11's _NET_WM_MOVERESIZE gives no
+  // notification when the move finishes, so holding it could leave data drags
+  // suppressed indefinitely. While the WM move is in progress, the WM owns the
+  // pointer and the cleared button state rejects renderer-initiated drags.
+  auto* linux_ui = ui::LinuxUi::instance();
+  const int threshold = linux_ui ? linux_ui->GetWindowDragThresholdPx()
+                                 : ui::LinuxUi::kDefaultWindowDragThreshold;
+  gfx::Point drag_location(press_location);
+  drag_location.Offset(threshold, threshold);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseDragged, drag_location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  ASSERT_TRUE(handler->hittest().has_value());
+  EXPECT_EQ(HTCAPTION, *handler->hittest());
+  EXPECT_FALSE(aura::Env::GetInstance()->IsMouseButtonDown());
+  EXPECT_FALSE(
+      DesktopDragDropClientOzone::IsDragInProgressOrSuppressedForTesting());
+
+  handler->set_platform_window(nullptr);
+  widget->CloseNow();
+}
+
+// Tests that releasing the caption without dragging ends the suppression.
+TEST_F(DesktopWindowTreeHostPlatformImplTest,
+       CaptionClickReleaseEndsDragSuppression) {
+  std::unique_ptr<Widget> widget(
+      BuildTopLevelDesktopWidget(gfx::Rect(0, 0, 100, 100)));
+  widget->Show();
+
+  auto handler =
+      std::make_unique<FakeWmMoveResizeHandler>(host_->platform_window());
+  host_->DestroyNonClientEventFilter();
+  host_->non_client_window_event_filter_ =
+      std::make_unique<WindowEventFilterLinux>(host_, handler.get());
+
+  auto* frame_view = delegate_->frame_view();
+  ASSERT_TRUE(frame_view);
+  frame_view->set_hit_test_result(HTCAPTION);
+
+  const gfx::Point location(10, 10);
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMousePressed, location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_TRUE(
+      DesktopDragDropClientOzone::IsDragInProgressOrSuppressedForTesting());
+
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseReleased, location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_FALSE(handler->hittest().has_value());
+  EXPECT_FALSE(aura::Env::GetInstance()->IsMouseButtonDown());
+  EXPECT_FALSE(
+      DesktopDragDropClientOzone::IsDragInProgressOrSuppressedForTesting());
+
+  // Destroying the filter mid-hold must also end the suppression. This happens
+  // when the window is closed while the user is holding the caption, e.g. a
+  // popup closed by window.close() or a keyboard shortcut.
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMousePressed, location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+  EXPECT_TRUE(
+      DesktopDragDropClientOzone::IsDragInProgressOrSuppressedForTesting());
+  host_->DestroyNonClientEventFilter();
+  EXPECT_FALSE(
+      DesktopDragDropClientOzone::IsDragInProgressOrSuppressedForTesting());
+  DispatchEvent(GenerateMouseEvent(ui::EventType::kMouseReleased, location,
+                                   ui::EF_LEFT_MOUSE_BUTTON));
+
+  handler->set_platform_window(nullptr);
+  widget->CloseNow();
 }
 
 INSTANTIATE_TEST_SUITE_P(,

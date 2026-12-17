@@ -19,6 +19,7 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
@@ -40,6 +41,7 @@
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "content/test/test_web_contents.h"
+#include "crypto/obsolete/sha1.h"
 #include "file_system_access_directory_handle_impl.h"
 #include "mock_file_system_access_permission_context.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -306,6 +308,59 @@ class FileSystemAccessFileHandleImplTestBase : public testing::Test {
 
   base::test::ScopedFeatureList scoped_feature_list;
 };
+
+// Verifies that `AsBlob()` is blocked in a third-party context and returns
+// `kSecurityError` with a null blob.
+TEST_F(FileSystemAccessFileHandleImplTestBase,
+       AsBlob_ThirdPartyContext_Blocked) {
+  const blink::StorageKey kThirdPartyStorageKey = blink::StorageKey::Create(
+      url::Origin::Create(GURL("https://example.com/")),
+      net::SchemefulSite(GURL("https://other.com/")),
+      blink::mojom::AncestorChainBit::kCrossSite);
+
+  auto handle = std::make_unique<FileSystemAccessFileHandleImpl>(
+      manager_.get(),
+      FileSystemAccessManagerImpl::BindingContext(
+          kThirdPartyStorageKey, test_src_url_,
+          web_contents_->GetPrimaryMainFrame()->GetGlobalId()),
+      test_file_url_, "test",
+      FileSystemAccessManagerImpl::SharedHandleState(deny_grant_, deny_grant_));
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr,
+                         const base::File::Info&,
+                         blink::mojom::SerializedBlobPtr>
+      future;
+  handle->AsBlob(future.GetCallback());
+  EXPECT_EQ(future.Get<0>()->status, FileSystemAccessStatus::kSecurityError);
+  EXPECT_TRUE(future.Get<2>().is_null());
+}
+
+// Verifies that `AsBlob()` is allowed in a third-party context if the handle
+// originated from a drag-and-drop operation.
+TEST_F(FileSystemAccessFileHandleImplTestBase,
+       AsBlob_ThirdPartyContext_DragAndDrop_Allowed) {
+  const blink::StorageKey kThirdPartyStorageKey = blink::StorageKey::Create(
+      url::Origin::Create(GURL("https://example.com/")),
+      net::SchemefulSite(GURL("https://other.com/")),
+      blink::mojom::AncestorChainBit::kCrossSite);
+
+  auto handle = std::make_unique<FileSystemAccessFileHandleImpl>(
+      manager_.get(),
+      FileSystemAccessManagerImpl::BindingContext(
+          kThirdPartyStorageKey, test_src_url_,
+          web_contents_->GetPrimaryMainFrame()->GetGlobalId()),
+      test_file_url_, "test",
+      FileSystemAccessManagerImpl::SharedHandleState(allow_grant_,
+                                                     deny_grant_));
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr,
+                         const base::File::Info&,
+                         blink::mojom::SerializedBlobPtr>
+      future;
+  handle->AsBlob(future.GetCallback());
+  EXPECT_EQ(future.Get<0>()->status, FileSystemAccessStatus::kOk);
+  EXPECT_FALSE(future.Get<2>().is_null());
+}
 
 class FileSystemAccessAccessHandleTest
     : public FileSystemAccessFileHandleImplTestBase {
@@ -910,6 +965,29 @@ TEST_F(FileSystemAccessFileHandleImplRenameTest, HasWriteAccess) {
   EXPECT_TRUE(base::PathExists(renamed_file));
 }
 
+TEST_F(FileSystemAccessFileHandleImplRenameTest,
+       SourceReplacedByDirectoryFails) {
+  base::FilePath source_path = dir_.GetPath().AppendASCII("source.ext");
+  ASSERT_TRUE(base::WriteFile(source_path, "sample_data"));
+  base::FilePath renamed_path = dir_.GetPath().AppendASCII("renamed.ext");
+
+  auto handle = GetHandleWithPermissions(
+      source_path, /*read_grant=*/allow_grant_, /*write_grant=*/allow_grant_);
+
+  // Replace the source file with a directory at the same path.
+  ASSERT_TRUE(base::DeleteFile(source_path));
+  ASSERT_TRUE(base::CreateDirectory(source_path));
+  ASSERT_TRUE(
+      base::WriteFile(source_path.AppendASCII("nested.txt"), "sample_data"));
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
+  handle->Rename(renamed_path.BaseName().AsUTF8Unsafe(), future.GetCallback());
+  EXPECT_EQ(future.Get()->status, FileSystemAccessStatus::kFileError);
+  EXPECT_EQ(future.Get()->file_error, base::File::FILE_ERROR_NOT_A_FILE);
+  EXPECT_TRUE(base::DirectoryExists(source_path));
+  EXPECT_FALSE(base::PathExists(renamed_path));
+}
+
 class FileSystemAccessFileHandleImplMoveTest
     : public FileSystemAccessFileHandleImplTestBase {};
 
@@ -989,6 +1067,39 @@ TEST_F(FileSystemAccessFileHandleImplMoveTest, HasDestWriteAccess) {
   EXPECT_EQ(future.Get()->status, FileSystemAccessStatus::kOk);
   EXPECT_FALSE(base::PathExists(file));
   EXPECT_TRUE(base::PathExists(renamed_file));
+}
+
+TEST_F(FileSystemAccessFileHandleImplMoveTest, SourceReplacedByDirectoryFails) {
+  base::FilePath dest_dir;
+  ASSERT_TRUE(base::CreateTemporaryDirInDir(
+      dir_.GetPath(), FILE_PATH_LITERAL("dest"), &dest_dir));
+  base::FilePath source_path = dir_.GetPath().AppendASCII("source.ext");
+  ASSERT_TRUE(base::WriteFile(source_path, "sample_data"));
+  base::FilePath moved_path = dest_dir.AppendASCII("moved.ext");
+
+  auto dest_dir_handle =
+      GetDirectoryHandleWithPermissions(dest_dir, /*read_grant=*/allow_grant_,
+                                        /*write_grant=*/allow_grant_);
+  auto handle = GetHandleWithPermissions(
+      source_path, /*read_grant=*/allow_grant_, /*write_grant=*/allow_grant_);
+
+  // Replace the source file with a directory at the same path.
+  ASSERT_TRUE(base::DeleteFile(source_path));
+  ASSERT_TRUE(base::CreateDirectory(source_path));
+  ASSERT_TRUE(
+      base::WriteFile(source_path.AppendASCII("nested.txt"), "sample_data"));
+
+  mojo::PendingRemote<blink::mojom::FileSystemAccessTransferToken> dir_remote;
+  manager_->CreateTransferToken(*dest_dir_handle,
+                                dir_remote.InitWithNewPipeAndPassReceiver());
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr> future;
+  handle->Move(std::move(dir_remote), moved_path.BaseName().AsUTF8Unsafe(),
+               future.GetCallback());
+  EXPECT_EQ(future.Get()->status, FileSystemAccessStatus::kFileError);
+  EXPECT_EQ(future.Get()->file_error, base::File::FILE_ERROR_NOT_A_FILE);
+  EXPECT_TRUE(base::DirectoryExists(source_path));
+  EXPECT_FALSE(base::PathExists(moved_path));
 }
 
 // A write-only source handle (e.g. one whose read grant was revoked by

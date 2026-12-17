@@ -26,6 +26,18 @@ std::unique_ptr<security_state::VisibleSecurityState> GetVisibleSecurityState(
 security_state::SecurityLevel GetSecurityLevel(
     content::WebContents* web_contents);
 
+// Returns the security state of `web_contents`' last committed navigation
+// entry, enriched with Chrome embedder information. Prefer this over
+// GetVisibleSecurityState() for security decisions about the active document,
+// since GetVisibleSecurityState() reflects pending browser-initiated
+// navigations that have not yet committed.
+std::unique_ptr<security_state::VisibleSecurityState> GetCommittedSecurityState(
+    content::WebContents* web_contents);
+
+// Returns the security level computed from GetCommittedSecurityState().
+security_state::SecurityLevel GetCommittedSecurityLevel(
+    content::WebContents* web_contents);
+
 }  // namespace chrome_security_state
 
 #endif  // CHROME_BROWSER_SSL_CHROME_SECURITY_STATE_UTIL_H_

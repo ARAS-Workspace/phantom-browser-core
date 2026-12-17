@@ -50,6 +50,7 @@
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/extension_navigation_registry.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_util.h"
 #include "extensions/browser/extensions_browser_client.h"
 #include "extensions/browser/process_map.h"
 #include "extensions/browser/rules_registry_ids.h"
@@ -429,10 +430,11 @@ void OnDNRActionMatched(content::BrowserContext* browser_context,
 // The `use_dynamic_url` feature for web accessible resources requires that the
 // requested url be a dynamic url. A dynamic url is one where a session GUID is
 // used for the host instead of the static extension id.
-GURL GetNewUrl(const GURL& redirect_url,
+GURL GetNewUrl(const ExtensionId& extension_id,
+               const GURL& redirect_url,
                content::BrowserContext* browser_context) {
-  auto dynamic_url =
-      TransformToDynamicURLIfNecessary(redirect_url, browser_context);
+  auto dynamic_url = TransformToDynamicURLIfNecessary(
+      extension_id, redirect_url, browser_context);
   return dynamic_url.value_or(redirect_url);
 }
 
@@ -1071,7 +1073,8 @@ int WebRequestEventRouter::OnBeforeRequest(
           DCHECK_EQ(1u, actions.size());
           DCHECK(action.redirect_url);
           OnDNRActionMatched(browser_context, *request, action);
-          *new_url = GetNewUrl(action.redirect_url.value(), browser_context);
+          *new_url = GetNewUrl(action.extension_id, action.redirect_url.value(),
+                               browser_context);
           RecordThatNavigationWasInitiatedByExtension(
               request, browser_context, new_url, action.extension_id);
           return net::OK;
@@ -1297,7 +1300,8 @@ int WebRequestEventRouter::OnHeadersReceived(
 
           extension_web_request_api_helpers::
               RedirectRequestAfterHeadersReceived(
-                  GetNewUrl(action.redirect_url.value(), browser_context),
+                  GetNewUrl(action.extension_id, action.redirect_url.value(),
+                            browser_context),
                   **override_response_headers,
                   preserve_fragment_on_redirect_url);
           return net::OK;
@@ -2192,6 +2196,13 @@ void WebRequestEventRouter::AppendResponseDelta(
     const std::string& event_name,
     EventResponse& response,
     int extra_info_spec) {
+  // Extensions may not redirect to a file:// URL without explicit local file
+  // access.
+  if (response.new_url.SchemeIsFile() &&
+      !util::AllowFileAccess(extension_id, blocked_request.browser_context)) {
+    response.new_url = GURL();
+  }
+
   helpers::EventResponseDelta delta =
       CalculateDelta(&blocked_request, &response, extra_info_spec);
 
@@ -3029,8 +3040,11 @@ WebRequestEventRouter::RawListeners WebRequestEventRouter::GetMatchingListeners(
       *browser_context, is_request_from_extension,
       /*crosses_incognito=*/false, &matching_listeners, extra_info_spec);
 
+  // <webview> event listeners are scoped to a single <webview> instance in a
+  // single BrowserContext and never span across regular and off-the-record
+  // contexts.
   content::BrowserContext* cross_browser_context =
-      GetCrossBrowserContext(browser_context);
+      request->is_web_view ? nullptr : GetCrossBrowserContext(browser_context);
   if (cross_browser_context) {
     auto& cross_context_data =
         data_[GetBrowserContextID(cross_browser_context)];
@@ -3062,7 +3076,8 @@ bool WebRequestEventRouter::ListenerMatchesRequest(
   }
 
   if (request.is_web_view) {
-    if (listener.id.render_process_id != request.web_view_embedder_process_id ||
+    if (crosses_incognito || request.web_view_instance_id <= 0 ||
+        listener.id.render_process_id != request.web_view_embedder_process_id ||
         listener.id.web_view_instance_id != request.web_view_instance_id) {
       return false;
     }
@@ -3245,7 +3260,7 @@ int WebRequestEventRouter::ExecuteDeltas(
   if (blocked_request.event == EventTypes::kOnBeforeRequest) {
     CHECK(!blocked_request.callback.is_null());
     helpers::MergeOnBeforeRequestResponses(
-        request->url, blocked_request.response_deltas, blocked_request.new_url,
+        *request, blocked_request.response_deltas, blocked_request.new_url,
         &extension_id, &ignored_actions);
   } else if (blocked_request.event == EventTypes::kOnBeforeSendHeaders) {
     CHECK(!blocked_request.before_send_headers_callback.is_null());
@@ -3371,6 +3386,15 @@ bool WebRequestEventRouter::ProcessDeclarativeRules(
   // extensions/browser/api/declarative_webrequest/request_stage.h.
   DCHECK(request_stage & kActiveStages);
 
+  // `<webview>` rules registries always have IDs > `kDefaultRulesRegistryID`
+  // (0). Ignore `<webview>` requests with non-positive IDs (such as
+  // `kInvalidRulesRegistryID` (-1) for unattached popup guests or guest worker
+  // requests) and ensure `0` can never match the default extension registry.
+  if (request->is_web_view && request->web_view_rules_registry_id <=
+                                  rules_registry_ids::kDefaultRulesRegistryID) {
+    return false;
+  }
+
   int rules_registry_id = request->is_web_view
                               ? request->web_view_rules_registry_id
                               : rules_registry_ids::kDefaultRulesRegistryID;
@@ -3389,11 +3413,14 @@ bool WebRequestEventRouter::ProcessDeclarativeRules(
     }
   }
 
-  // Rules of the current `browser_context` may apply but we need to check also
-  // whether there are applicable rules from extensions whose background page
-  // spans from regular to incognito mode.
+  // Rules of the current `browser_context` may apply, and for regular web
+  // requests we also need to check whether there are applicable rules from
+  // extensions whose background page spans from regular to incognito mode.
+  // <webview> rules registries are scoped to a single <webview> instance in a
+  // single BrowserContext and never span across contexts, so the cross-context
+  // registry is never relevant for <webview> requests.
   content::BrowserContext* cross_browser_context =
-      GetCrossBrowserContext(browser_context);
+      request->is_web_view ? nullptr : GetCrossBrowserContext(browser_context);
   if (cross_browser_context) {
     BrowserContextData& cross_context_data =
         data_[GetBrowserContextID(cross_browser_context)];

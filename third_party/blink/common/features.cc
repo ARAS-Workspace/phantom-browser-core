@@ -345,6 +345,8 @@ BASE_FEATURE(kContentSchemeIsLocal,
 BASE_FEATURE(kCreateImageBitmapOrientationNone,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kCSPSandboxedWorkerOpaqueOrigin, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, Declarative CSS Modules will generate a DataURI instead of a
 // Blob URL in the generated Import Map.
 BASE_FEATURE(kDeclarativeCSSModulesUseDataURI,
@@ -680,6 +682,7 @@ BASE_FEATURE_PARAM(std::string,
                    "filter",
                    "one_euro_filter");
 
+BASE_FEATURE(kFontAccessCheckFrameIsActive, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kBlockPartialResponseWithoutRange,
              base::FEATURE_ENABLED_BY_DEFAULT);
@@ -843,6 +846,9 @@ const char kIntensiveWakeUpThrottling_GracePeriodSeconds_Name[] =
     "grace_period_seconds";
 
 BASE_FEATURE(kInteractiveDetectorIgnoreFcp, base::FEATURE_DISABLED_BY_DEFAULT);
+
+BASE_FEATURE(kIsolatedWorldEventSourceAndBeaconsSkipServiceWorker,
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Allow process isolation of iframes with the 'sandbox' attribute set. Whether
 // or not such an iframe will be isolated may depend on options specified with

@@ -180,7 +180,14 @@ class OmniboxEverywhereUIManager : public views::WidgetObserver,
 
   std::unique_ptr<WebUIContentsWrapper> CreateContentsWrapper(Profile* profile);
 
-  void CleanUpWidget();
+  // Destroys the widget and the WebContents.
+  void DestroyWidgetAndWebContents();
+
+  // Destroys the widget and the UI it owns (dialogs, menus) and resets
+  // transient UI state, but keeps the WebContents so the next widget reuses it.
+  // Unlike DestroyWidgetAndWebContents(), safe to call from within a call on
+  // the WebContents.
+  void DestroyWidget();
   void OnWidgetClosed(views::Widget::ClosedReason reason);
   void OnContextMenuClosed();
   bool HasModalDialogOpen() const;

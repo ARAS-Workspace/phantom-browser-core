@@ -22,7 +22,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/not_fatal_until.h"
-#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/one_shot_event.h"
 #include "base/strings/string_split.h"
@@ -54,12 +53,12 @@
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/unload_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/web_app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/web_app_launch_navigation_handle_user_data.h"
 #include "chrome/browser/ui/web_applications/web_app_launch_process.h"
-#include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
 #include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
 #include "chrome/browser/web_applications/link_capturing_features.h"
 #include "chrome/browser/web_applications/locks/app_lock.h"
@@ -113,6 +112,8 @@ BrowserWindowInterface* ReparentWebContentsIntoAppBrowser(
     const webapps::AppId& app_id,
     bool insert_as_pinned_home_tab) {
   DCHECK(target_browser->GetType() == BrowserWindowInterface::TYPE_APP);
+  CHECK(CanReparentWebContentsIntoBrowser(target_browser,
+                                          insert_as_pinned_home_tab));
   BrowserWindowInterface* source_browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(contents);
   CHECK(contents);
@@ -141,7 +142,7 @@ std::unique_ptr<AppBrowserController> CreateWebAppBrowserController(
     const webapps::AppId& app_id) {
   bool should_have_tab_strip_for_swa = false;
   const bool has_tab_strip =
-      browser->GetType() != BrowserWindowInterface::Type::TYPE_APP_POPUP &&
+      browser->GetType() == BrowserWindowInterface::Type::TYPE_APP &&
       (should_have_tab_strip_for_swa ||
        provider->registrar_unsafe().IsTabbedWindowModeEnabled(app_id));
   return std::make_unique<WebAppBrowserController>(*provider, browser, app_id,
@@ -226,6 +227,33 @@ void RecordDiyOrCraftedAppLaunch(const WebApp& web_app) {
 
 }  // namespace
 
+bool IsBrowserClosing(BrowserWindowInterface* browser) {
+  return !browser || browser->IsDeleteScheduled() ||
+         (UnloadController::From(browser) &&
+          UnloadController::From(browser)->is_attempting_to_close_browser());
+}
+
+bool CanReparentWebContentsIntoBrowser(BrowserWindowInterface* target_browser,
+                                       bool insert_as_pinned_home_tab) {
+  if (IsBrowserClosing(target_browser) ||
+      (target_browser->GetType() != BrowserWindowInterface::TYPE_NORMAL &&
+       target_browser->GetType() != BrowserWindowInterface::TYPE_APP)) {
+    return false;
+  }
+  if (target_browser->GetType() == BrowserWindowInterface::TYPE_APP) {
+    if (!AppBrowserController::IsWebApp(target_browser)) {
+      return false;
+    }
+    if (!target_browser->GetTabStripModel()->empty() &&
+        !AppBrowserController::From(target_browser)->has_tab_strip() &&
+        !(insert_as_pinned_home_tab &&
+          HasPinnedHomeTab(target_browser->GetTabStripModel()))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 void ReparentWebContentsIntoBrowserImpl(BrowserWindowInterface* source_browser,
                                         content::WebContents* web_contents,
                                         BrowserWindowInterface* target_browser,
@@ -236,6 +264,8 @@ void ReparentWebContentsIntoBrowserImpl(BrowserWindowInterface* source_browser,
   CHECK(AreWebAppsEnabled(target_browser->GetProfile()));
   CHECK(AreWebAppsEnabled(source_browser->GetProfile()));
   CHECK_EQ(source_browser->GetProfile(), target_browser->GetProfile());
+  CHECK(CanReparentWebContentsIntoBrowser(target_browser,
+                                          insert_as_pinned_home_tab));
 
   // In a reparent, the owning session service needs to be told it's tab
   // has been removed, otherwise it will reopen the tab on restoration.
@@ -556,6 +586,12 @@ BrowserWindowInterface* ReparentWebContentsIntoAppBrowser(
 
   if (registrar.IsTabbedWindowModeEnabled(app_id)) {
     browser = AppBrowserController::FindForWebApp(*profile, app_id);
+    if (!CanReparentWebContentsIntoBrowser(
+            browser,
+            browser && AppBrowserController::From(browser)->IsUrlInHomeTabScope(
+                           launch_url))) {
+      browser = nullptr;
+    }
   }
 
   if (!browser) {
@@ -811,10 +847,10 @@ void LaunchWebApp(apps::AppLaunchParams params,
       } else {
         web_contents = WebAppLaunchProcess::CreateAndRun(
             profile, lock.registrar(), lock.os_integration_manager(), params);
-      }
-      if (web_contents) {
-        browser = GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
-            web_contents);
+        if (web_contents) {
+          browser = GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
+              web_contents);
+        }
       }
     } else {
       debug_value.Set("error", "Unknown app id.");

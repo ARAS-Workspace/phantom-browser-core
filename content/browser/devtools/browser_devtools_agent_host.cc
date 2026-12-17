@@ -246,7 +246,9 @@ bool BrowserDevToolsAgentHost::AttachSession(DevToolsSession* session) {
         socket_callback_, tethering_task_runner_);
   }
   session->CreateAndAddHandler<protocol::TracingHandler>(
-      this, GetIOContext(), /* root_session */ nullptr);
+      this, GetIOContext(), /* root_session */ nullptr,
+      // Browser-target sessions are always trusted (enforced above).
+      /*is_trusted=*/true);
 
 #if BUILDFLAG(CLANG_PROFILING_INSIDE_SANDBOX) && BUILDFLAG(CLANG_PGO_PROFILING)
   session->CreateAndAddHandler<protocol::NativeProfilingHandler>();

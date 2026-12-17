@@ -31,6 +31,7 @@
 #include "content/browser/renderer_host/ipc_utils.h"
 #include "content/browser/renderer_host/navigation_metrics_utils.h"
 #include "content/browser/renderer_host/navigator.h"
+#include "content/browser/renderer_host/page_lifecycle_state_manager.h"
 #include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/renderer_host/render_frame_host_delegate.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
@@ -479,10 +480,26 @@ void RenderFrameProxyHost::Detach() {
   if (frame_tree_node_->IsMainFrame())
     return;
 
+  RenderFrameHostImpl* current_rfh = frame_tree_node_->current_frame_host();
+  if (current_rfh->IsInBackForwardCache()) {
+    if (render_view_host_ &&
+        !render_view_host_->GetPageLifecycleStateManager()
+             ->RendererExpectedToSendChannelAssociatedIpcs()) {
+      bad_message::ReceivedBadMessage(GetProcess(),
+                                      bad_message::RFH_DETACH_WHILE_BFCACHED);
+    } else {
+      // See RenderFrameHostImpl::Detach() for when the renderer can
+      // legitimately send this while the page is in BFCache.
+      current_rfh->IsInactiveAndDisallowActivation(
+          DisallowActivationReasonId::kDetach);
+    }
+    return;
+  }
+
   // Otherwise, a remote child frame has been removed from the frame tree.
   // Make sure that this action is mirrored to all the other renderers, so
   // the frame tree remains consistent.
-  frame_tree_node_->current_frame_host()->DetachFromProxy();
+  current_rfh->DetachFromProxy();
 }
 
 void RenderFrameProxyHost::CheckCompleted() {
@@ -506,11 +523,11 @@ void RenderFrameProxyHost::DisableAutoResize() {
   GetAssociatedRemoteFrame()->DisableAutoResize();
 }
 
-void RenderFrameProxyHost::DidUpdateVisualProperties(
-    const cc::RenderFrameMetadata& metadata) {
+void RenderFrameProxyHost::DidUpdateChildLocalSurfaceId(
+    const viz::LocalSurfaceId& local_surface_id) {
   if (!is_render_frame_proxy_live())
     return;
-  GetAssociatedRemoteFrame()->DidUpdateVisualProperties(metadata);
+  GetAssociatedRemoteFrame()->DidUpdateChildLocalSurfaceId(local_surface_id);
 }
 
 void RenderFrameProxyHost::ChildProcessGone() {

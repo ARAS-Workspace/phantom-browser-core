@@ -67,10 +67,49 @@ bool IsRestrictedExtension(const extensions::Extension* extension,
 
 bool IsInspectionAllowed(Profile* profile,
                          content::DevToolsAgentHost* agent_host) {
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // Enforce extension policy at the target level before falling back to the
+  // parent WebContents.
+  const GURL target_url = agent_host->GetURL();
+  if (target_url.SchemeIs(extensions::kExtensionScheme)) {
+    if (auto* registry = extensions::ExtensionRegistry::Get(profile)) {
+      if (const extensions::Extension* extension =
+              registry->GetInstalledExtension(std::string(target_url.host()))) {
+        if (!IsInspectionAllowed(profile, extension)) {
+          return false;
+        }
+      }
+    }
+  }
+#endif
+
   if (content::WebContents* web_contents = agent_host->GetWebContents()) {
     return IsInspectionAllowed(profile, web_contents);
   }
   return IsInspectionAllowed(profile, agent_host->GetURL());
+}
+
+bool IsInspectionAllowed(Profile* profile, content::RenderFrameHost* rfh) {
+  if (!rfh) {
+    // When no frame is provided, fall back to the general profile-level policy.
+    return IsInspectionAllowed(profile,
+                               static_cast<content::WebContents*>(nullptr));
+  }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  // Check the policy for an extension frame against its own URL, so that a
+  // restricted extension stays blocked inside a page that is allowed.
+  const GURL& url = rfh->GetLastCommittedURL();
+  if (!rfh->IsInPrimaryMainFrame() &&
+      url.SchemeIs(extensions::kExtensionScheme) &&
+      !IsInspectionAllowed(profile, url)) {
+    return false;
+  }
+#endif
+
+  // The check for the owning WebContents covers the URLs of all its frames.
+  return IsInspectionAllowed(profile,
+                             content::WebContents::FromRenderFrameHost(rfh));
 }
 
 bool IsInspectionAllowed(Profile* profile, content::WebContents* web_contents) {
@@ -128,15 +167,34 @@ bool IsInspectionAllowed(Profile* profile, content::WebContents* web_contents) {
   }
 
   if (checker) {
-    auto url_availability =
+    using DevToolsAvailability =
+        policy::DeveloperToolsPolicyChecker::DevToolsAvailability;
+    // Evaluate both the visible URL and the last committed URL and enforce
+    // whichever is more restrictive. Checking only the visible URL would allow
+    // a page to spoof its URL via a pending navigation, while checking only the
+    // committed URL lags behind the visible URL during BFCache transitions.
+    const DevToolsAvailability visible_availability =
         checker->GetDevToolsAvailabilityForUrl(web_contents->GetURL());
+    const DevToolsAvailability committed_availability =
+        checker->GetDevToolsAvailabilityForUrl(
+            web_contents->GetLastCommittedURL());
+    // Restrictiveness order: kDisallowed > kNotSet > kAllowed. kNotSet falls
+    // back to the general policy, which may still disallow DevTools, so it is
+    // more restrictive than an explicit kAllowed.
+    DevToolsAvailability url_availability = DevToolsAvailability::kAllowed;
+    if (visible_availability == DevToolsAvailability::kDisallowed ||
+        committed_availability == DevToolsAvailability::kDisallowed) {
+      url_availability = DevToolsAvailability::kDisallowed;
+    } else if (visible_availability == DevToolsAvailability::kNotSet ||
+               committed_availability == DevToolsAvailability::kNotSet) {
+      url_availability = DevToolsAvailability::kNotSet;
+    }
     switch (url_availability) {
-      case policy::DeveloperToolsPolicyChecker::DevToolsAvailability::kAllowed:
+      case DevToolsAvailability::kAllowed:
         return true;
-      case policy::DeveloperToolsPolicyChecker::DevToolsAvailability::
-          kDisallowed:
+      case DevToolsAvailability::kDisallowed:
         return false;
-      case policy::DeveloperToolsPolicyChecker::DevToolsAvailability::kNotSet:
+      case DevToolsAvailability::kNotSet:
         break;
     }
   }

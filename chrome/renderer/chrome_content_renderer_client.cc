@@ -556,8 +556,15 @@ void ChromeContentRendererClient::RenderFrameCreated(
   blink::AssociatedInterfaceRegistry* associated_interfaces =
       render_frame_observer->associated_interfaces();
 
-  if (!render_frame->IsInFencedFrameTree() ||
-      base::FeatureList::IsEnabled(blink::features::kFencedFramesAPIChanges)) {
+  const bool is_pdf_renderer =
+#if BUILDFLAG(ENABLE_PDF)
+      pdf::IsPdfRenderer();
+#else
+      false;
+#endif
+  if (!is_pdf_renderer && (!render_frame->IsInFencedFrameTree() ||
+                           base::FeatureList::IsEnabled(
+                               blink::features::kFencedFramesAPIChanges))) {
     auto password_autofill_agent = std::make_unique<PasswordAutofillAgent>(
         render_frame, associated_interfaces);
     auto password_generation_agent = std::make_unique<PasswordGenerationAgent>(
@@ -684,6 +691,20 @@ bool ChromeContentRendererClient::IsDomStorageDisabled() const {
   // opaque origins). This avoids a renderer kill by the browser process which
   // isn't expecting PDF renderer processes to ever use DOM storage
   // interfaces. See https://crbug.com/357014503.
+  return pdf::IsPdfRenderer();
+#else
+  return false;
+#endif
+}
+
+bool ChromeContentRendererClient::AreDedicatedWorkersDisabled() const {
+#if BUILDFLAG(ENABLE_PDF) && BUILDFLAG(ENABLE_EXTENSIONS)
+  // PDF renderers shouldn't need to create dedicated workers. Note that it's
+  // still possible to attempt to instantiate a Worker in a PDF document's
+  // context via DevTools; returning true here ensures that the constructor
+  // throws a SecurityError DOMException. This avoids a renderer kill by the
+  // browser process which isn't expecting PDF renderer processes to ever create
+  // dedicated workers. See https://crbug.com/553118313.
   return pdf::IsPdfRenderer();
 #else
   return false;

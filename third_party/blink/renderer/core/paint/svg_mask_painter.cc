@@ -102,6 +102,11 @@ void PaintMaskLayer(const FillLayer& layer,
     return;
   }
 
+  if ((paint_flags & PaintFlag::kPrivacyPreserving) &&
+      !style_image->IsCorsSameOrigin()) {
+    return;
+  }
+
   std::optional<ScopedMaskLuminanceLayer> mask_luminance_scope;
   SkBlendMode composite_op = SkBlendMode::kSrcOver;
   // Don't use the operator if this is the bottom layer.
@@ -281,6 +286,10 @@ void SVGMaskPainter::PaintSVGMaskLayer(GraphicsContext& context,
   LayoutSVGResourceMasker* masker =
       ResolveElementReference(mask_source, observer);
   if (!masker) {
+    return;
+  }
+  if ((paint_flags & PaintFlag::kPrivacyPreserving) &&
+      !masker->GetElement()->IsInCanvasSubtree()) {
     return;
   }
   const AffineTransform content_transformation =

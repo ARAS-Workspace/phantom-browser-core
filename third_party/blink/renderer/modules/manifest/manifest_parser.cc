@@ -90,7 +90,12 @@ bool IsValidMimeType(const String& mime_type) {
   if (mime_type.starts_with('.')) {
     return true;
   }
-  return net::ParseMimeTypeWithoutParameter(mime_type.Utf8(), nullptr, nullptr);
+  std::string top_level_mime_type;
+  std::string subtype;
+  return net::ParseMimeTypeWithoutParameter(mime_type.Utf8(),
+                                            &top_level_mime_type, &subtype) &&
+         ((top_level_mime_type == "*" && subtype == "*") ||
+          net::IsValidTopLevelMimeType(top_level_mime_type));
 }
 
 bool VerifyFiles(const Vector<mojom::blink::ManifestFileFilterPtr>& files) {
@@ -1735,12 +1740,10 @@ HashMap<String, Vector<String>> ManifestParser::ParseFileHandlerAccept(
   for (wtf_size_t i = 0; i < accept->size(); ++i) {
     JSONObject::Entry entry = accept->at(i);
 
-    // Validate the MIME type.
+    // Validate the MIME type. Only standard IANA top-level media types (not
+    // custom "x-*" top-level types) are permitted for file handlers.
     String& mimetype = entry.first;
-    std::string top_level_mime_type;
-    if (!net::ParseMimeTypeWithoutParameter(mimetype.Utf8(),
-                                            &top_level_mime_type, nullptr) ||
-        !net::IsValidTopLevelMimeType(top_level_mime_type)) {
+    if (!IsValidFileHandlerMimeType(mimetype.Utf8())) {
       AddErrorInfo(StrCat({"invalid MIME type: ", mimetype}));
       continue;
     }
@@ -1804,9 +1807,10 @@ bool ManifestParser::ParseFileHandlerAcceptExtension(const JSONValue* extension,
     return false;
   }
 
-  if (!output->starts_with('.')) {
+  if (!output->starts_with('.') || output->length() <= 1) {
     AddErrorInfo(
-        "property 'accept' file extension ignored, must start with a '.'.");
+        "property 'accept' file extension ignored, must start with a '.' and "
+        "contain at least one extension character.");
     return false;
   }
 

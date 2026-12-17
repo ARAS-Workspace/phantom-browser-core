@@ -92,12 +92,10 @@ class SuggestionGenerator {
         {SuggestionDataSource::kPasskey}},
        // Address can merge with:
        // - Plus Addresses: To replace GAIA emails or show inline.
-       // - Verified Identity: To show verified details alongside profiles.
        // - Loyalty Cards: To extend email suggestions.
        // - Passkeys: Every SuggestionDataSource can be merged with passkeys.
        {SuggestionDataSource::kAddress,
-        {SuggestionDataSource::kIdentityCredential,
-         SuggestionDataSource::kLoyaltyCard, SuggestionDataSource::kPasskey}},
+        {SuggestionDataSource::kLoyaltyCard, SuggestionDataSource::kPasskey}},
        {SuggestionDataSource::kIdentityCredential,
         {SuggestionDataSource::kPasskey}},
        {SuggestionDataSource::kLoyaltyCard, {SuggestionDataSource::kPasskey}},

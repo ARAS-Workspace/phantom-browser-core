@@ -15,9 +15,13 @@
 #include "base/strings/string_split.h"
 #include "build/build_config.h"
 #include "chrome/browser/headless/test/headless_browser_test_utils.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
+#include "chrome/common/pref_names.h"
 #include "components/headless/select_file_dialog/headless_select_file_dialog.h"
 #include "components/headless/test/shared_test_util.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/common/content_switches.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/network/public/cpp/network_switches.h"
@@ -82,9 +86,9 @@ void HeadlessModeProtocolBrowserTest::SetUpCommandLine(
     base::CommandLine* command_line) {
   command_line->AppendSwitchASCII(::network::switches::kHostResolverRules,
                                   "MAP *.test 127.0.0.1");
-  HeadlessModeDevTooledBrowserTest::SetUpCommandLine(command_line);
-
   feature_list_ = test_meta_info_.ProcessCommandLineSwitches(*command_line);
+
+  HeadlessModeDevTooledBrowserTest::SetUpCommandLine(command_line);
 }
 
 base::DictValue HeadlessModeProtocolBrowserTest::GetPageUrlExtraParams() {
@@ -213,6 +217,12 @@ HEADLESS_MODE_PROTOCOL_TEST(FocusBlurNotifications,
                             "shared/focus-blur-notifications.js")
 
 HEADLESS_MODE_PROTOCOL_TEST(InputClipboardOps, "shared/input-clipboard-ops.js")
+
+HEADLESS_MODE_PROTOCOL_TEST(ClipboardPasteAllowed,
+                            "shared/clipboard-paste-allowed.js")
+
+HEADLESS_MODE_PROTOCOL_TEST(DragInterceptedFileURL,
+                            "shared/drag-intercepted-file-url.js")
 
 HEADLESS_MODE_PROTOCOL_TEST(DocumentFocusOnLoad,
                             "input/document-focus-on-load.js")
@@ -493,6 +503,21 @@ HEADLESS_MODE_PROTOCOL_TEST(RangeMouseEventAfterNodeRemoval,
 
 HEADLESS_MODE_PROTOCOL_TEST(GetCanvasContextWebGL,
                             "shared/get-canvas-context-webgl.js")
+
+HEADLESS_MODE_PROTOCOL_TEST(
+    WebGLAndWebGPUEnabledWithSwiftShader,
+    "shared/webgl-and-webgpu-enabled-with-swiftshader.js")
+
+// Headless Mode only disables GPU by default on Linux (where Ozone/Headless is
+// used).
+#if BUILDFLAG(IS_LINUX)
+HEADLESS_MODE_PROTOCOL_TEST(WebGLAndWebGPUDisabledByDefault,
+                            "shared/webgl-and-webgpu-disabled-by-default.js")
+
+HEADLESS_MODE_PROTOCOL_TEST(
+    WebGLAndWebGPUDisabledWithoutSwiftShader,
+    "shared/webgl-and-webgpu-disabled-without-swiftshader.js")
+#endif  // BUILDFLAG(IS_LINUX)
 
 HEADLESS_MODE_PROTOCOL_TEST(PopupWindowHasOpener,
                             "shared/popup-window-has-opener.js")

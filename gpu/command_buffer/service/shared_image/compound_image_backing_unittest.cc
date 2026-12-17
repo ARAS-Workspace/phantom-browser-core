@@ -7,6 +7,8 @@
 #include <cstdint>
 #include <limits>
 
+#include "base/functional/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
@@ -16,21 +18,66 @@
 #include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_backing_factory.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_copy_manager.h"
+#include "gpu/command_buffer/service/shared_image/cpu_readback_upload_copy_strategy.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_copy_strategy.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/shared_image/shared_memory_copy_strategy.h"
 #include "gpu/command_buffer/service/shared_image/shared_memory_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/test_image_backing.h"
+#include "gpu/config/gpu_driver_bug_workarounds.h"
+#include "gpu/config/gpu_feature_info.h"
+#include "gpu/config/gpu_finch_features.h"
+#include "gpu/config/gpu_preferences.h"
 #include "gpu/ipc/common/surface_handle.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkAlphaType.h"
 #include "third_party/skia/include/gpu/ganesh/GrBackendSemaphore.h"
 #include "third_party/skia/include/gpu/ganesh/GrTypes.h"
 #include "ui/gfx/buffer_types.h"
+#include "ui/gl/gl_implementation.h"
 
 namespace gpu {
 namespace {
 
 constexpr uint32_t kTestBackingSize = 40000;
+
+// Reports GL as disabled for the duration of the test. SharedImageFactory's
+// constructor returns early in that case, which is what lets it be built here
+// without a GL context or a SharedContextState.
+class ScopedGLDisabled {
+ public:
+  ScopedGLDisabled() : previous_(gl::GetGLImplementationParts()) {
+    gl::SetGLImplementationParts(
+        gl::GLImplementationParts(gl::kGLImplementationDisabled));
+  }
+  ~ScopedGLDisabled() { gl::SetGLImplementationParts(previous_); }
+
+ private:
+  const gl::GLImplementationParts previous_;
+};
+
+// A TestImageBacking that refuses one access stream. This is what drives
+// GetOrAllocateBacking() past the existing element and into dynamically
+// allocating an additional one, the same way a real backing that can't service
+// a given stream would.
+class TestImageBackingWithUnsupportedStream : public TestImageBacking {
+ public:
+  TestImageBackingWithUnsupportedStream(const Mailbox& mailbox,
+                                        const SharedImageInfo& si_info,
+                                        size_t estimated_size,
+                                        SharedImageAccessStream unsupported)
+      : TestImageBacking(mailbox, si_info, estimated_size),
+        unsupported_(unsupported) {}
+
+  bool SupportsAccess(SharedImageAccessStream stream,
+                      const AccessParams& params) const override {
+    return stream != unsupported_;
+  }
+
+ private:
+  const SharedImageAccessStream unsupported_;
+};
 
 class TestSharedImageBackingFactory : public SharedImageBackingFactory {
  public:
@@ -44,6 +91,13 @@ class TestSharedImageBackingFactory : public SharedImageBackingFactory {
       bool is_thread_safe) override {
     if (allocations_should_fail_)
       return nullptr;
+
+    if (unsupported_stream_for_next_backing_.has_value()) {
+      auto unsupported = *unsupported_stream_for_next_backing_;
+      unsupported_stream_for_next_backing_.reset();
+      return std::make_unique<TestImageBackingWithUnsupportedStream>(
+          mailbox, si_info, kTestBackingSize, unsupported);
+    }
 
     return std::make_unique<TestImageBacking>(mailbox, si_info,
                                               kTestBackingSize);
@@ -80,8 +134,41 @@ class TestSharedImageBackingFactory : public SharedImageBackingFactory {
     allocations_should_fail_ = allocations_should_fail;
   }
 
+  // Makes only the next backing created by this factory refuse `stream`. Used
+  // to force GetOrAllocateBacking() to dynamically allocate a second element,
+  // while leaving that second element able to service the stream.
+  void SetUnsupportedAccessStreamForNextBacking(
+      SharedImageAccessStream stream) {
+    unsupported_stream_for_next_backing_ = stream;
+  }
+
  private:
   bool allocations_should_fail_ = false;
+  std::optional<SharedImageAccessStream> unsupported_stream_for_next_backing_;
+};
+
+// Copies between two test (GPU) backings. Pixel contents aren't modeled, so a
+// successful copy only records that it happened.
+class TestBackingCopyStrategy : public SharedImageCopyStrategy {
+ public:
+  bool CanCopy(SharedImageBacking* src_backing,
+               SharedImageBacking* dst_backing) override {
+    return src_backing->GetType() == SharedImageBackingType::kTest &&
+           dst_backing->GetType() == SharedImageBackingType::kTest;
+  }
+
+  bool Copy(SharedImageBacking* src_backing,
+            SharedImageBacking* dst_backing) override {
+    ++copy_count_;
+    return copies_succeed_;
+  }
+
+  void set_copies_succeed(bool succeed) { copies_succeed_ = succeed; }
+  int copy_count() const { return copy_count_; }
+
+ private:
+  bool copies_succeed_ = true;
+  int copy_count_ = 0;
 };
 
 }  // namespace
@@ -126,6 +213,35 @@ class CompoundImageBackingTest : public testing::Test {
     return nullptr;
   }
 
+  // Returns every allocated GPU (non-memory) backing, in element order.
+  std::vector<TestImageBacking*> GetGpuBackings(CompoundImageBacking* backing)
+      NO_THREAD_SAFETY_ANALYSIS {
+    std::vector<TestImageBacking*> gpu_backings;
+    for (auto& element : backing->elements_) {
+      if (element.access_streams.Has(SharedImageAccessStream::kMemory) ||
+          !element.backing) {
+        continue;
+      }
+      CHECK_EQ(element.backing->GetType(), SharedImageBackingType::kTest);
+      gpu_backings.push_back(
+          static_cast<TestImageBacking*>(element.backing.get()));
+    }
+    return gpu_backings;
+  }
+
+  // Returns every allocated element backing, in element order, including a
+  // wrapped external backing (whose access streams include kMemory).
+  std::vector<SharedImageBacking*> GetAllElementBackings(
+      CompoundImageBacking* backing) NO_THREAD_SAFETY_ANALYSIS {
+    std::vector<SharedImageBacking*> backings;
+    for (auto& element : backing->elements_) {
+      if (element.backing) {
+        backings.push_back(element.backing.get());
+      }
+    }
+    return backings;
+  }
+
   SharedMemoryImageBacking* GetShmImageBacking(CompoundImageBacking* backing) {
     auto* shm_backing = backing->GetShmElement().backing.get();
     CHECK_EQ(shm_backing->GetType(), SharedImageBackingType::kSharedMemory);
@@ -159,16 +275,36 @@ class CompoundImageBackingTest : public testing::Test {
   // (private). This mirrors CompoundImageBacking::WrapExternalBacking exactly,
   // minus the SharedImageFactory consultation.
   std::unique_ptr<CompoundImageBacking> WrapExternal(
-      std::unique_ptr<SharedImageBacking> backing) {
+      std::unique_ptr<SharedImageBacking> backing,
+      scoped_refptr<SharedImageFactoryRef> shared_image_factory = nullptr) {
     backing->SetNotRefCounted();
     return std::unique_ptr<CompoundImageBacking>(new CompoundImageBacking(
         /*buffer_usage=*/std::nullopt, std::move(backing), copy_manager_,
-        /*shared_image_factory=*/nullptr));
+        std::move(shared_image_factory)));
   }
 
   const std::vector<SkPixmap>& CallGetSharedMemoryPixmaps(
       CompoundImageBacking* backing) {
     return backing->GetSharedMemoryPixmaps();
+  }
+
+  // Creates a compound backing wired to `shared_image_factory`, which is what
+  // allows it to dynamically allocate additional elements. Lives here rather
+  // than in a subclass because CreateSharedMemoryForTesting() is private and
+  // only this fixture is a friend of CompoundImageBacking.
+  std::unique_ptr<SharedImageBacking> CreateCompoundBackingWithFactory(
+      SharedImageUsageSet usage,
+      scoped_refptr<SharedImageFactoryRef> shared_image_factory) {
+    constexpr gfx::Size size(100, 100);
+    constexpr gfx::BufferUsage buffer_usage =
+        gfx::BufferUsage::SCANOUT_CPU_READ_WRITE;
+
+    return CompoundImageBacking::CreateSharedMemoryForTesting(
+        &test_factory_, copy_manager_, Mailbox::Generate(),
+        SharedImageInfo(viz::SinglePlaneFormat::kRGBA_8888, size,
+                        gfx::ColorSpace(), kTopLeft_GrSurfaceOrigin,
+                        kOpaque_SkAlphaType, usage, "TestLabel"),
+        buffer_usage, std::move(shared_image_factory));
   }
 
   // Create a compound backing containing shared memory + GPU backing.
@@ -207,6 +343,44 @@ class CompoundImageBackingTest : public testing::Test {
   SharedImageManager manager_;
   TestSharedImageBackingFactory test_factory_;
   scoped_refptr<SharedImageCopyManager> copy_manager_;
+};
+
+// Fixture for the CopyToGpuMemoryBuffer() readback source selection tests.
+//
+// One of these needs CompoundImageBacking to dynamically allocate an extra
+// element, which requires a real SharedImageFactory. SharedImageFactory can
+// only be constructed without a SharedContextState while GL reports as
+// disabled, so that process-global override is scoped to this fixture instead
+// of applying to every CompoundImageBacking test.
+class CompoundImageBackingCopyToGpuMemoryBufferTest
+    : public CompoundImageBackingTest {
+ public:
+  CompoundImageBackingCopyToGpuMemoryBufferTest() {
+    feature_list_.InitAndEnableFeature(features::kUseDynamicBackingAllocations);
+  }
+
+  // Creates a compound backing that can dynamically allocate additional
+  // elements. With `test_factory_` registered as the testing factory,
+  // GetFactoryByUsage() hands back TestImageBackings for those allocations.
+  std::unique_ptr<SharedImageBacking>
+  CreateCompoundBackingWithDynamicAllocation(SharedImageUsageSet usage) {
+    CHECK_EQ(gl::GetGLImplementation(), gl::kGLImplementationDisabled);
+    shared_image_factory_ = std::make_unique<SharedImageFactory>(
+        GpuPreferences(), GpuDriverBugWorkarounds(), GpuFeatureInfo(),
+        /*context_state=*/nullptr, &manager_, memory_tracker_,
+        /*is_for_display_compositor=*/false);
+    shared_image_factory_->RegisterSharedImageBackingFactoryForTesting(
+        &test_factory_);
+    return CreateCompoundBackingWithFactory(
+        usage, shared_image_factory_->GetFactoryRef());
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_;
+  // Declared before `shared_image_factory_` so that GL is still reported as
+  // disabled while the factory is destroyed.
+  ScopedGLDisabled gl_disabled_;
+  std::unique_ptr<SharedImageFactory> shared_image_factory_;
 };
 
 TEST_F(CompoundImageBackingTest, References) {
@@ -637,6 +811,192 @@ TEST_F(CompoundImageBackingTest, Multiplanar) {
   // First access should trigger upload from memory to GPU.
   overlay_rep->BeginScopedReadAccess();
   EXPECT_TRUE(gpu_backing->GetUploadFromMemoryCalledAndReset());
+}
+
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       SelectsLatestContentGpuBacking) {
+  // The first backing the factory produces is the compound backing's initial,
+  // lazily created GPU element. Make that one refuse Skia access so
+  // GetOrAllocateBacking() is forced to dynamically allocate a second GPU
+  // element for the Skia stream.
+  test_factory_.SetUnsupportedAccessStreamForNextBacking(
+      SharedImageAccessStream::kSkia);
+
+  auto backing = CreateCompoundBackingWithDynamicAllocation(
+      {SHARED_IMAGE_USAGE_GLES2_READ});
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  auto factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+
+  // ProduceSkia() resolves the initial GPU element, rejects it via
+  // SupportsAccess(), and then dynamically allocates a second one. The first
+  // element is left behind allocated and uncleared since no content has been
+  // copied to it yet.
+  std::vector<GrBackendSemaphore> begin_semaphores;
+  std::vector<GrBackendSemaphore> end_semaphores;
+  auto skia_rep =
+      manager_.ProduceSkia(compound_backing->mailbox(), &memory_type_tracker_,
+                           nullptr, /*required_usages=*/{});
+  ASSERT_TRUE(skia_rep);
+
+  auto gpu_backings = GetGpuBackings(compound_backing);
+  ASSERT_EQ(gpu_backings.size(), 2u);
+  auto* stale_gpu_backing = gpu_backings[0];
+  auto* active_gpu_backing = gpu_backings[1];
+  EXPECT_FALSE(stale_gpu_backing->IsCleared());
+  EXPECT_FALSE(active_gpu_backing->IsCleared());
+  EXPECT_FALSE(stale_gpu_backing->GetUploadFromMemoryCalledAndReset());
+  EXPECT_FALSE(GetGpuHasLatestContent(compound_backing));
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+
+  // A write access on the Skia representation goes to the dynamically
+  // allocated element, which uploads from shared memory and takes ownership of
+  // the latest content.
+  {
+    auto skia_write = skia_rep->BeginScopedWriteAccess(
+        &begin_semaphores, &end_semaphores,
+        SharedImageRepresentation::AllowUnclearedAccess::kNo);
+    EXPECT_TRUE(skia_write);
+  }
+  EXPECT_TRUE(active_gpu_backing->GetUploadFromMemoryCalledAndReset());
+  EXPECT_FALSE(stale_gpu_backing->GetUploadFromMemoryCalledAndReset());
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  // CopyToGpuMemoryBuffer() must read back from active_gpu_backing (which has
+  // latest_content_id_) and NOT from stale_gpu_backing.
+  EXPECT_TRUE(compound_backing->CopyToGpuMemoryBuffer());
+  EXPECT_FALSE(stale_gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_TRUE(active_gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_TRUE(GetShmHasLatestContent(compound_backing));
+}
+
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       FailsWhenNoGpuBackingHasLatestContent) {
+  // No SharedImageFactory here, so this backing never dynamically allocates.
+  auto backing = CreateCompoundBacking({SHARED_IMAGE_USAGE_GLES2_READ});
+  auto* compound_backing = static_cast<CompoundImageBacking*>(backing.get());
+  auto factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+
+  // Resolve the initial GPU element via the public API without accessing it,
+  // so it exists but holds no content.
+  auto skia_rep =
+      manager_.ProduceSkia(compound_backing->mailbox(), &memory_type_tracker_,
+                           nullptr, /*required_usages=*/{});
+  ASSERT_TRUE(skia_rep);
+  auto* stale_gpu_backing = GetGpuBacking(compound_backing);
+  ASSERT_TRUE(stale_gpu_backing);
+
+  // Simulate a write to a transient backing that does not sync back to any
+  // permanent element on end access, leaving no element with
+  // latest_content_id_.
+  auto transient = std::make_unique<TestImageBacking>(
+      compound_backing->mailbox(),
+      SharedImageInfo(compound_backing->format(), compound_backing->size(),
+                      compound_backing->color_space(),
+                      compound_backing->surface_origin(),
+                      compound_backing->alpha_type(), compound_backing->usage(),
+                      "Transient"),
+      kTestBackingSize);
+  EXPECT_TRUE(compound_backing->NotifyBeginAccess(
+      transient.get(), RepresentationAccessMode::kWrite,
+      SharedImageAccessStream::kSkia));
+  compound_backing->NotifyEndAccess(transient.get(),
+                                    RepresentationAccessMode::kWrite);
+  transient.reset();
+
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  // Both synchronous and asynchronous CopyToGpuMemoryBuffer must fail safely
+  // rather than reading back from stale_gpu_backing or dereferencing nullptr.
+  EXPECT_FALSE(compound_backing->CopyToGpuMemoryBuffer());
+  EXPECT_FALSE(stale_gpu_backing->GetReadbackToMemoryCalledAndReset());
+  EXPECT_FALSE(GetShmHasLatestContent(compound_backing));
+
+  bool async_callback_called = false;
+  bool async_success = true;
+  compound_backing->CopyToGpuMemoryBufferAsync(base::BindOnce(
+      [](bool* called, bool* out_success, bool success) {
+        *called = true;
+        *out_success = success;
+      },
+      &async_callback_called, &async_success));
+  EXPECT_TRUE(async_callback_called);
+  EXPECT_FALSE(async_success);
+  EXPECT_FALSE(stale_gpu_backing->GetReadbackToMemoryCalledAndReset());
+}
+
+TEST_F(CompoundImageBackingCopyToGpuMemoryBufferTest,
+       TransientBackingWritePropagatesClearedRectOnEndAccess) {
+  copy_manager_->AddStrategy(
+      std::make_unique<CPUReadbackUploadCopyStrategy>());
+  shared_image_factory_ = std::make_unique<SharedImageFactory>(
+      GpuPreferences(), GpuDriverBugWorkarounds(), GpuFeatureInfo(),
+      /*context_state=*/nullptr, &manager_, memory_tracker_,
+      /*is_for_display_compositor=*/false);
+
+  // SHARED_IMAGE_USAGE_WEBNN_SHARED_TENSOR makes IsSharedBetweenThreads()
+  // return true so that CompoundImageBacking::is_thread_safe() is true.
+  const SharedImageUsageSet usage = {SHARED_IMAGE_USAGE_GLES2_WRITE,
+                                     SHARED_IMAGE_USAGE_DISPLAY_READ,
+                                     SHARED_IMAGE_USAGE_WEBNN_SHARED_TENSOR};
+  auto initial_gpu_backing = std::make_unique<TestImageBacking>(
+      Mailbox::Generate(),
+      SharedImageInfo(viz::SinglePlaneFormat::kRGBA_8888, gfx::Size(100, 100),
+                      gfx::ColorSpace(), kTopLeft_GrSurfaceOrigin,
+                      kOpaque_SkAlphaType, usage, "InitialGpu"),
+      kTestBackingSize);
+  auto* permanent_gpu_backing = initial_gpu_backing.get();
+
+  auto backing = WrapExternal(std::move(initial_gpu_backing),
+                              shared_image_factory_->GetFactoryRef());
+  auto* compound_backing = backing.get();
+  ASSERT_TRUE(compound_backing->is_thread_safe());
+  auto factory_rep =
+      manager_.Register(std::move(backing), &memory_type_tracker_);
+
+  EXPECT_FALSE(compound_backing->IsCleared());
+  EXPECT_FALSE(permanent_gpu_backing->IsCleared());
+
+  auto transient = std::make_unique<TestImageBacking>(
+      compound_backing->mailbox(),
+      SharedImageInfo(compound_backing->format(), compound_backing->size(),
+                      compound_backing->color_space(),
+                      compound_backing->surface_origin(),
+                      compound_backing->alpha_type(), compound_backing->usage(),
+                      "Transient"),
+      kTestBackingSize);
+
+  // Begin write access on the transient backing (e.g. during EnsureClear).
+  ASSERT_TRUE(compound_backing->NotifyBeginAccess(
+      transient.get(), RepresentationAccessMode::kWrite,
+      SharedImageAccessStream::kGL));
+
+  // Clear the transient backing and the compound backing while the write access
+  // is active. Because the transient backing is not a permanent element,
+  // permanent_gpu_backing does not hold the latest content during the write.
+  compound_backing->SetCleared();
+  transient->SetCleared();
+  EXPECT_FALSE(permanent_gpu_backing->IsCleared());
+
+  // Ending write access proactively copies from the transient backing to the
+  // permanent element and must also propagate the cleared rect.
+  compound_backing->NotifyEndAccess(transient.get(),
+                                    RepresentationAccessMode::kWrite);
+  EXPECT_TRUE(transient->GetReadbackToMemoryCalledAndReset());
+  EXPECT_TRUE(permanent_gpu_backing->GetUploadFromMemoryCalledAndReset());
+  EXPECT_TRUE(permanent_gpu_backing->IsCleared());
+  EXPECT_TRUE(compound_backing->IsCleared());
+
+  // A subsequent access on the transient backing syncs back from the permanent
+  // element and must preserve the cleared state.
+  ASSERT_TRUE(compound_backing->NotifyBeginAccess(
+      transient.get(), RepresentationAccessMode::kWrite,
+      SharedImageAccessStream::kGL));
+  EXPECT_TRUE(transient->IsCleared());
+  EXPECT_TRUE(compound_backing->IsCleared());
+  compound_backing->NotifyEndAccess(transient.get(),
+                                    RepresentationAccessMode::kWrite);
 }
 
 }  // namespace gpu

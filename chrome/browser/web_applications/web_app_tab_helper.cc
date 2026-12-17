@@ -56,20 +56,8 @@ namespace web_app {
 std::optional<webapps::AppId> WebAppTabHelper::FindAppIdForUrl(
     WebAppRegistrar& registrar,
     const GURL& url) {
-  // 1. Check for IWAs or Isolated Sub-Apps, strictly excluding scope
-  // extensions.
-  std::optional<webapps::AppId> app_id = registrar.FindBestAppWithUrlInScope(
-      url, WebAppFilter::IsIsolatedApp() | WebAppFilter::IsIsolatedSubApp(),
-      {.exclude_scope_extensions = true});
-  if (app_id) {
-    return app_id;
-  }
-  // 2. Fallback to regular apps in Chrome, excluding IWAs, allowing scope
-  // extensions.
-  return registrar.FindBestAppWithUrlInScope(
-      url,
-      WebAppFilter::InstalledInChrome() &
-          !(WebAppFilter::IsIsolatedApp() | WebAppFilter::IsIsolatedSubApp()));
+  return registrar.FindBestAppWithUrlInScope(url,
+                                             WebAppFilter::InstalledInChrome());
 }
 
 // static
@@ -157,7 +145,15 @@ webapps::LaunchQueue& WebAppTabHelper::EnsureLaunchQueue() {
   return *launch_queue_;
 }
 
+void WebAppTabHelper::ScheduleOriginAssociationRevalidation(
+    const webapps::AppId& app_id) {
+  provider_->scheduler().UpdateValidatedOriginAssociations(app_id,
+                                                           base::DoNothing());
+}
+
 void WebAppTabHelper::EnqueueLaunchParams(webapps::LaunchParams launch_params) {
+  // Capturing can deliver a focus-existing launch without navigating.
+  ScheduleOriginAssociationRevalidation(launch_params.app_id());
   EnsureLaunchQueue().Enqueue(std::move(launch_params));
 }
 
@@ -208,6 +204,9 @@ void WebAppTabHelper::SetAppId(std::optional<webapps::AppId> app_id) {
 void WebAppTabHelper::SetIsInAppWindow(
     std::optional<webapps::AppId> window_app_id) {
   SetState(app_id(), std::move(window_app_id));
+  if (window_app_id_) {
+    ScheduleOriginAssociationRevalidation(*window_app_id_);
+  }
 }
 
 void WebAppTabHelper::NotifyIsFirstWebContentsInAppWindow(
@@ -251,6 +250,24 @@ void WebAppTabHelper::DidFinishNavigation(
     return;
   }
 
+  // `ReadyToCommitNavigation` provisionally updates `app_id_` before a
+  // cross-document navigation commits. If that navigation subsequently fails or
+  // is aborted without committing (or if overlapping navigations complete out
+  // of order), reconcile `app_id_` with the last committed URL so `app_id_`
+  // cannot remain stuck on an uncommitted navigation's app.
+  // Same-document navigations are excluded to preserve existing semantics
+  // (renderer-initiated ones never run `ReadyToCommitNavigation`). Only call
+  // `SetAppId` when `app_id_` actually differs from `committed_app_id` to avoid
+  // re-triggering `ScheduleManifestAppliedUseCounter()` on matching IDs.
+  if (!navigation_handle->IsSameDocument()) {
+    std::optional<webapps::AppId> committed_app_id =
+        WebAppTabHelper::FindAppIdForUrl(provider_->registrar_unsafe(),
+                                         web_contents()->GetLastCommittedURL());
+    if (app_id_ != committed_app_id) {
+      SetAppId(std::move(committed_app_id));
+    }
+  }
+
   provider_->ui_manager().NotifyDidFinishNavigation(navigation_handle);
 }
 
@@ -267,6 +284,11 @@ void WebAppTabHelper::PrimaryPageChanged(content::Page& page) {
       page.GetMainDocument().GetLastCommittedURL());
 
   MaybeSchedulePreinstallUpdate();
+  if (window_app_id_) {
+    // Use the window's app, not the app associated with the current URL: app
+    // windows can display another app's scope or an out-of-scope page.
+    ScheduleOriginAssociationRevalidation(*window_app_id_);
+  }
 }
 
 void WebAppTabHelper::DidFinishLoad(content::RenderFrameHost* render_frame_host,
@@ -299,6 +321,12 @@ WebAppTabHelper::WebAppTabHelper(tabs::TabInterface* tab,
 }
 
 bool WebAppTabHelper::CanBeUsedForFocusExisting() const {
+  if (!app_id_.has_value() ||
+      !provider_->registrar_unsafe().IsUrlInAppExtendedScope(
+          web_contents()->GetLastCommittedURL(), *app_id_)) {
+    return false;
+  }
+
   constexpr std::array<std::string_view, 3>
       kMimeTypesWithExpectedLaunchConsumer = {
           "text/html",
@@ -480,7 +508,7 @@ void WebAppTabHelper::MaybeSchedulePreinstallUpdate() {
       provider_->registrar_unsafe().FindBestAppWithUrlInScope(
           web_contents()->GetLastCommittedURL(),
           web_app::WebAppFilter::InstalledInChrome(),
-          {.exclude_scope_extensions = true});
+          {.scope_score_options = {.exclude_scope_extensions = true}});
   if (in_scope_app == window_app_id()) {
     return;
   }

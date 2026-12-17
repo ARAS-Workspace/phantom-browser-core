@@ -11,6 +11,10 @@
 #include "third_party/blink/renderer/core/animation/timeline_trigger.h"
 #include "third_party/blink/renderer/core/css/cssom/css_unit_values.h"
 #include "third_party/blink/renderer/core/dom/node.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/layout/forms/layout_fieldset.h"
 #include "third_party/blink/renderer/core/layout/geometry/axis.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
@@ -20,6 +24,27 @@
 #include "third_party/blink/renderer/platform/text/writing_direction_mode.h"
 
 namespace blink {
+
+namespace {
+
+const HTMLFormControlElement* GetAncestorFormControlElement(Node* node) {
+  // Unwrap pseudo-elements and UA shadow trees to find the owning control.
+  Element* element = DynamicTo<Element>(node);
+  while (element) {
+    if (auto* pseudo = DynamicTo<PseudoElement>(element)) {
+      element = &pseudo->UltimateOriginatingElement();
+      continue;
+    }
+    ShadowRoot* shadow_root = element->ContainingShadowRoot();
+    if (!shadow_root || !shadow_root->IsUserAgent()) {
+      break;
+    }
+    element = &shadow_root->host();
+  }
+  return DynamicTo<HTMLFormControlElement>(element);
+}
+
+}  // namespace
 
 ScrollSnapshotTimeline::ScrollSnapshotTimeline(Document* document)
     : AnimationTimeline(document),
@@ -155,6 +180,11 @@ bool ScrollSnapshotTimeline::ShouldScheduleNextService() {
   }
 
   auto state = ComputeTimelineState();
+  // The state above tracks the preview, so comparing it against the retained
+  // snapshot would request a frame on every vsync.
+  if (BlockSnapshotUpdate(state.resolved_source)) {
+    return false;
+  }
   std::optional<base::TimeDelta> current_time = state.current_time;
   return current_time != last_current_time_;
 }
@@ -163,7 +193,6 @@ void ScrollSnapshotTimeline::ScheduleNextService() {
   // See DocumentAnimations::UpdateAnimations() for why we shouldn't reach here.
   NOTREACHED();
 }
-
 
 LayoutBox* ScrollSnapshotTimeline::ComputeScrollContainer(
     Node* resolved_source,
@@ -204,6 +233,10 @@ void ScrollSnapshotTimeline::UpdateSnapshotForServiceAnimations() {
 
 bool ScrollSnapshotTimeline::UpdateSnapshotInternal(bool service_animations) {
   TimelineState new_state = ComputeTimelineState();
+  if (BlockSnapshotUpdate(new_state.resolved_source)) {
+    // Retain the previous snapshot so the timeline stays paused.
+    return false;
+  }
   bool snapshot_changed = timeline_state_snapshotted_ != new_state;
   bool layout_changed =
       !timeline_state_snapshotted_.HasConsistentLayout(new_state);
@@ -290,6 +323,18 @@ bool ScrollSnapshotTimeline::UpdateSnapshotInternal(bool service_animations) {
   }
 
   return snapshot_changed;
+}
+
+bool ScrollSnapshotTimeline::BlockSnapshotUpdate(Node* resolved_source) const {
+  const auto* control = GetAncestorFormControlElement(resolved_source);
+  if (!control) {
+    return false;
+  }
+  // Password autofill sets a suggested value while marked kAutofilled, so a
+  // preview is not always flagged as previewed.
+  const auto* text_control = DynamicTo<TextControlElement>(control);
+  return control->IsPreviewed() ||
+         (text_control && !text_control->SuggestedValue().empty());
 }
 
 cc::AnimationTimeline* ScrollSnapshotTimeline::EnsureCompositorTimeline() {

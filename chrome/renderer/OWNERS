@@ -3,7 +3,7 @@
 per-file BUILD.gn=*
 
 # Page Load Histogram files.
-per-file loadtimes_extension_bindings*=file://components/page_load_metrics/OWNERS
+per-file loadtimes_bindings*=file://components/page_load_metrics/OWNERS
 
 # V8 unwinder files.
 per-file v8_unwinder*=file://base/profiler/OWNERS

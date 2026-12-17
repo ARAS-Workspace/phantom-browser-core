@@ -104,6 +104,7 @@
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/chrome_content_browser_client_extensions_part.h"
 #include "chrome/browser/extensions/user_script_listener.h"
+#include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "extensions/browser/extension_navigation_throttle.h"
 #include "extensions/browser/extensions_browser_client.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -117,6 +118,7 @@ void HandleSSLErrorWrapper(
     net::Error cert_error,
     const net::SSLInfo& ssl_info,
     const GURL& request_url,
+    std::optional<content::OpenURLParams> open_url_params,
     SSLErrorHandler::BlockingPageReadyCallback blocking_page_ready_callback) {
   DCHECK(request_url.SchemeIsCryptographic());
 
@@ -134,7 +136,7 @@ void HandleSSLErrorWrapper(
       web_contents, cert_error, ssl_info, request_url,
       std::move(blocking_page_ready_callback),
       std::make_unique<ChromeSecurityBlockingPageFactory>(),
-      is_ssl_error_override_allowed_for_origin);
+      is_ssl_error_override_allowed_for_origin, std::move(open_url_params));
 }
 
 // Returns whether `web_contents` is within a web app.
@@ -341,6 +343,8 @@ void CreateAndAddChromeThrottlesForNavigation(
       registry);
 
   dom_distiller::DistillerReferrerThrottle::MaybeCreateAndAdd(registry);
+
+  webapps::WebAppUrlLoader::MaybeCreateAndAddNavigationThrottle(registry);
 
   pwc::PwcNavigationThrottle::MaybeCreateAndAdd(registry);
 }

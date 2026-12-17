@@ -77,6 +77,9 @@ void SetParametersForTest(SandboxSerializer* serializer,
                                  executable_path.value()));
 
   CHECK(serializer->SetBooleanParameter(
+      sandbox::policy::kParamAllowRendererPidinfo, false));
+
+  CHECK(serializer->SetBooleanParameter(
       sandbox::policy::kParamEnableDistributedNotifications, false));
 }
 

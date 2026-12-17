@@ -6,7 +6,6 @@
 #define EXTENSIONS_RENDERER_RESOURCE_BUNDLE_SOURCE_MAP_H_
 
 #include <map>
-#include <memory>
 #include <string>
 #include <string_view>
 
@@ -40,23 +39,10 @@ class ResourceBundleSourceMap : public SourceMap {
   void RegisterSource(std::string_view name, int resource_id);
 
  private:
-  struct ResourceInfo {
-    ResourceInfo();
-    explicit ResourceInfo(int in_id);
-    ResourceInfo(ResourceInfo&& other);
-    ~ResourceInfo();
-
-    ResourceInfo& operator=(ResourceInfo&& other);
-
-    int id = 0;
-    // Used to cache the uncompressed contents if the resource is gzipped.
-    mutable std::unique_ptr<std::string> cached;
-  };
-
   raw_ptr<const ui::ResourceBundle, DanglingUntriaged> resource_bundle_;
 
   mutable base::Lock lock_;
-  std::map<std::string_view, ResourceInfo> resource_map_ GUARDED_BY(lock_);
+  std::map<std::string_view, int> resource_map_ GUARDED_BY(lock_);
 };
 
 }  // namespace extensions

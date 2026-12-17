@@ -160,6 +160,18 @@ bool ThemeSource::AllowCaching() {
   return false;
 }
 
+bool ThemeSource::ShouldServiceRequest(const GURL& url,
+                                       content::BrowserContext* browser_context,
+                                       int render_process_id) {
+  if (url.SchemeIs(content::kChromeDevToolsScheme)) {
+    // Specifically allow colors.css to be accessible via devtools, but other
+    // theme resources shouldn't be.
+    return url.path() == "/colors.css";
+  }
+  return content::URLDataSource::ShouldServiceRequest(url, browser_context,
+                                                      render_process_id);
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // ThemeSource, private:
 
@@ -348,6 +360,17 @@ std::string ThemeSource::GetAccessControlAllowOriginForOrigin(
   if (base::StartsWith(origin, allowed_origin_prefix,
                        base::CompareCase::SENSITIVE)) {
     return origin;
+  }
+
+  // The chrome-untrusted://theme source serves theme assets to all
+  // chrome-untrusted:// pages.
+  if (serve_untrusted_) {
+    std::string untrusted_origin_prefix = content::kChromeUIUntrustedScheme;
+    untrusted_origin_prefix += "://";
+    if (base::StartsWith(origin, untrusted_origin_prefix,
+                         base::CompareCase::SENSITIVE)) {
+      return origin;
+    }
   }
 
   return content::URLDataSource::GetAccessControlAllowOriginForOrigin(origin);

@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_compositing_test_platform.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
 
 using ::blink_testing::ClearRectFlags;
@@ -107,6 +108,47 @@ TEST_P(HTMLCanvasElementTest, CanvasResizeClearsFrameBuffer) {
 
   auto* canvas =
       To<HTMLCanvasElement>(GetDocument().getElementById(AtomicString("c")));
+
+  cc::PaintFlags fill_flags = FillFlags();
+  fill_flags.setColor(SkColors::kBlue);
+  EXPECT_THAT(
+      canvas->RenderingContext()->GetLastRecording(),
+      Optional(RecordedOpsAre(
+          PaintOpEq<DrawRectOp>(SkRect::MakeXYWH(0, 0, 10, 20),
+                                ClearRectFlags()),
+          PaintOpEq<DrawRectOp>(SkRect::MakeXYWH(0, 0, 5, 5), fill_flags))));
+}
+
+TEST_P(HTMLCanvasElementTest, ContextCreationErrorReentrancyPreservesContext) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+  // Enable printing so that flushes preserve the last recording.
+  GetDocument().SetPrinting(Document::kBeforePrinting);
+  SetBodyInnerHTML("<canvas id='c' width='10' height='20'></canvas>");
+
+  Element* script = GetDocument().CreateRawElement(html_names::kScriptTag);
+  script->setTextContent(R"JS(
+    var canvas = document.getElementById('c');
+    var ctx1 = null;
+    canvas.addEventListener('webglcontextcreationerror', function() {
+      ctx1 = canvas.getContext('2d');
+      ctx1.fillStyle = 'red';
+      ctx1.fillRect(0, 0, 10, 10);
+      ctx1.getImageData(0, 0, 1, 1);  // Force a frame to be rendered.
+    });
+    var gl = canvas.getContext('webgl');
+    var ctx2 = canvas.getContext('2d');
+    canvas.width = 10;
+    if (gl === null && ctx1 !== null && ctx1 === ctx2) {
+      ctx1.fillStyle = 'blue';
+      ctx1.fillRect(0, 0, 5, 5);
+    }
+  )JS");
+  GetDocument().body()->appendChild(script);
+  RunDocumentLifecycle();
+
+  auto* canvas =
+      To<HTMLCanvasElement>(GetDocument().getElementById(AtomicString("c")));
+  ASSERT_NE(canvas->RenderingContext(), nullptr);
 
   cc::PaintFlags fill_flags = FillFlags();
   fill_flags.setColor(SkColors::kBlue);
@@ -641,6 +683,140 @@ TEST_P(HTMLCanvasElementTest, HTMLInCanvasUseCounter) {
   EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kHTMLInCanvas));
 }
 
+// Moving an element between a shadow host and its <slot> in either direction
+// when it is the slot's only flat-tree child switches the slot between
+// assigned-nodes mode and fallback mode without changing the element's
+// flat-tree parent or the slot's flat-tree child list ([target] -> [target]).
+// Both directions must still notify the moved node so its kIsInCanvasSubtree
+// flag is updated.
+TEST_P(HTMLCanvasElementTest, MoveElementBetweenShadowHostAndSlotKeepsFlag) {
+  // Avoid whitespace as direct children of the shadow hosts, since whitespace
+  // text nodes would be assigned to the unnamed <slot> and prevent fallback.
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <canvas layoutsubtree>
+      <div drawable id="drawable">
+        <div id="host1"><template shadowrootmode="open">
+          <slot id="slot1"></slot>
+        </template><div id="slotted1">
+          <div id="slotted_child1"></div>
+        </div></div>
+        <div id="host2"><template shadowrootmode="open">
+          <slot id="slot2"></slot>
+        </template><div id="slotted2">
+          <div id="slotted_child2"></div>
+        </div></div>
+        <div id="host3"><template shadowrootmode="open">
+          <slot id="slot3">
+            <div id="fallback1">
+              <div id="fallback_child1"></div>
+            </div>
+          </slot>
+        </template></div>
+        <div id="host4"><template shadowrootmode="open">
+          <slot id="slot4">
+            <div id="fallback2">
+              <div id="fallback_child2"></div>
+            </div>
+          </slot>
+        </template></div>
+      </div>
+    </canvas>
+    <div id="other"></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* other = GetDocument().getElementById(AtomicString("other"));
+  auto* host1 = GetDocument().getElementById(AtomicString("host1"));
+  auto* slotted1 = GetDocument().getElementById(AtomicString("slotted1"));
+  auto* slotted_child1 =
+      GetDocument().getElementById(AtomicString("slotted_child1"));
+  auto* slot1 = host1->GetShadowRoot()->getElementById(AtomicString("slot1"));
+
+  auto* host2 = GetDocument().getElementById(AtomicString("host2"));
+  auto* slotted2 = GetDocument().getElementById(AtomicString("slotted2"));
+  auto* slotted_child2 =
+      GetDocument().getElementById(AtomicString("slotted_child2"));
+  auto* slot2 = host2->GetShadowRoot()->getElementById(AtomicString("slot2"));
+
+  auto* host3 = GetDocument().getElementById(AtomicString("host3"));
+  auto* slot3 = host3->GetShadowRoot()->getElementById(AtomicString("slot3"));
+  auto* fallback1 =
+      host3->GetShadowRoot()->getElementById(AtomicString("fallback1"));
+  auto* fallback_child1 =
+      host3->GetShadowRoot()->getElementById(AtomicString("fallback_child1"));
+
+  auto* host4 = GetDocument().getElementById(AtomicString("host4"));
+  auto* slot4 = host4->GetShadowRoot()->getElementById(AtomicString("slot4"));
+  auto* fallback2 =
+      host4->GetShadowRoot()->getElementById(AtomicString("fallback2"));
+  auto* fallback_child2 =
+      host4->GetShadowRoot()->getElementById(AtomicString("fallback_child2"));
+
+  ASSERT_TRUE(slotted1->IsInCanvasSubtree());
+  ASSERT_TRUE(slotted_child1->IsInCanvasSubtree());
+  ASSERT_TRUE(slotted2->IsInCanvasSubtree());
+  ASSERT_TRUE(slotted_child2->IsInCanvasSubtree());
+  ASSERT_TRUE(fallback1->IsInCanvasSubtree());
+  ASSERT_TRUE(fallback_child1->IsInCanvasSubtree());
+  ASSERT_TRUE(fallback2->IsInCanvasSubtree());
+  ASSERT_TRUE(fallback_child2->IsInCanvasSubtree());
+
+  // 1. Assigned node -> slot fallback content (via appendChild and moveBefore),
+  //    and slot fallback content -> assigned node (via appendChild and
+  //    moveBefore).
+  slot1->appendChild(slotted1);
+  slot2->moveBefore(slotted2, nullptr, ASSERT_NO_EXCEPTION);
+  host3->appendChild(fallback1);
+  host4->moveBefore(fallback2, nullptr, ASSERT_NO_EXCEPTION);
+
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted_child1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted_child2->IsInCanvasSubtree());
+  EXPECT_TRUE(fallback1->IsInCanvasSubtree());
+  EXPECT_TRUE(fallback_child1->IsInCanvasSubtree());
+  EXPECT_TRUE(fallback2->IsInCanvasSubtree());
+  EXPECT_TRUE(fallback_child2->IsInCanvasSubtree());
+
+  // 2. Move each element back in the opposite direction.
+  host1->appendChild(slotted1);
+  host2->moveBefore(slotted2, nullptr, ASSERT_NO_EXCEPTION);
+  slot3->appendChild(fallback1);
+  slot4->moveBefore(fallback2, nullptr, ASSERT_NO_EXCEPTION);
+
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted_child1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted_child2->IsInCanvasSubtree());
+  EXPECT_TRUE(fallback1->IsInCanvasSubtree());
+  EXPECT_TRUE(fallback_child1->IsInCanvasSubtree());
+  EXPECT_TRUE(fallback2->IsInCanvasSubtree());
+  EXPECT_TRUE(fallback_child2->IsInCanvasSubtree());
+
+  // 3. Detour an assigned node through an unrelated parent and back into the
+  //    same shadow host in a single task (via appendChild and moveBefore).
+  other->appendChild(slotted1);
+  EXPECT_FALSE(slotted1->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted_child1->IsInCanvasSubtree());
+  host1->appendChild(slotted1);
+
+  other->moveBefore(slotted2, nullptr, ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(slotted2->IsInCanvasSubtree());
+  EXPECT_FALSE(slotted_child2->IsInCanvasSubtree());
+  host2->moveBefore(slotted2, nullptr, ASSERT_NO_EXCEPTION);
+
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted_child1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted_child2->IsInCanvasSubtree());
+}
+
 // Moving a focused <input type=date> with no suggested value into a canvas
 // subtree must not rebuild its fields, so slot assignment recalc does not move
 // focus or run script.
@@ -663,7 +839,7 @@ TEST_P(HTMLCanvasElementTest, SlotIntoCanvasWithoutSuggestedValueKeepsFocus) {
       "<div id=\"host\">"
       "<template shadowrootmode=\"open\">"
       "<slot name=\"outside\"></slot>"
-      "<canvas content=\"drawable\"><slot id=\"inside\" name=\"inside\">"
+      "<canvas layoutsubtree><slot id=\"inside\" name=\"inside\">"
       "</slot></canvas>"
       "</template>"
       "<input id=\"d\" type=\"date\" value=\"2001-02-03\" slot=\"outside\">"
@@ -768,7 +944,7 @@ TEST_P(HTMLCanvasElementTest, ReentrantSlotRecalcDuringDidRecalcAssignedNodes) {
   // still running. No filler slots are needed because the test asserts the
   // re-entrancy behavior rather than relying on a freed-buffer read crashing.
   GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(
-      "<canvas id=\"cv\" content=\"drawable\"><div id=\"host\">"
+      "<canvas id=\"cv\" layoutsubtree><div id=\"host\">"
       "<template shadowrootmode=\"open\">"
       "<slot id=\"s1\" name=\"first\"></slot>"
       "<slot id=\"s2\" name=\"second\"></slot>"
@@ -816,6 +992,308 @@ TEST_P(HTMLCanvasElementTest, ReentrantSlotRecalcDuringDidRecalcAssignedNodes) {
   UpdateAllLifecyclePhasesForTest();
   EXPECT_EQ(date->AssignedSlot(), s1);
 #endif  // DCHECK_IS_ON()
+}
+
+TEST_P(HTMLCanvasElementTest, MoveBeforeOutOfCanvasIntoShadowDom) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <canvas id="canvas" layoutsubtree>
+      <div id="draw" drawable>
+        <div id="item1">Item 1</div>
+        <div id="item2">Item 2</div>
+        <div id="item3">Item 3</div>
+      </div>
+      <div id="canvas_host">
+        <template shadowrootmode="open"><slot id="canvas_slot"></slot></template>
+      </div>
+      <div id="canvas_roundtrip_host"><template shadowrootmode="open"><slot id="canvas_roundtrip_slot"></slot></template><div id="item5">Item 5</div></div>
+    </canvas>
+    <div id="shadow_host">
+      <template shadowrootmode="open"></template>
+    </div>
+    <div id="slotless_host">
+      <template shadowrootmode="open"><div>Shadow</div></template>
+    </div>
+    <div id="slotted_host">
+      <template shadowrootmode="open"><slot id="active_slot"></slot></template>
+      <span>Assigned</span>
+    </div>
+    <div id="item4">Item 4</div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* draw = GetDocument().getElementById(AtomicString("draw"));
+  auto* canvas_host = GetDocument().getElementById(AtomicString("canvas_host"));
+  auto* canvas_slot =
+      canvas_host->GetShadowRoot()->getElementById(AtomicString("canvas_slot"));
+  auto* canvas_roundtrip_host =
+      GetDocument().getElementById(AtomicString("canvas_roundtrip_host"));
+  auto* canvas_roundtrip_slot =
+      canvas_roundtrip_host->GetShadowRoot()->getElementById(
+          AtomicString("canvas_roundtrip_slot"));
+  auto* shadow_host = GetDocument().getElementById(AtomicString("shadow_host"));
+  auto* slotless_host =
+      GetDocument().getElementById(AtomicString("slotless_host"));
+  auto* active_slot = GetDocument()
+                          .getElementById(AtomicString("slotted_host"))
+                          ->GetShadowRoot()
+                          ->getElementById(AtomicString("active_slot"));
+  auto* item1 = GetDocument().getElementById(AtomicString("item1"));
+  auto* item2 = GetDocument().getElementById(AtomicString("item2"));
+  auto* item3 = GetDocument().getElementById(AtomicString("item3"));
+  auto* item4 = GetDocument().getElementById(AtomicString("item4"));
+  auto* item5 = GetDocument().getElementById(AtomicString("item5"));
+
+  EXPECT_TRUE(item1->IsInCanvasSubtree());
+  EXPECT_TRUE(item2->IsInCanvasSubtree());
+  EXPECT_TRUE(item3->IsInCanvasSubtree());
+  EXPECT_FALSE(item4->IsInCanvasSubtree());
+  EXPECT_TRUE(item5->IsInCanvasSubtree());
+
+  // 1. moveBefore out of canvas into a ShadowRoot (crbug.com/575200203).
+  shadow_host->GetShadowRoot()->moveBefore(item1, nullptr, ASSERT_NO_EXCEPTION);
+  // 2. moveBefore out of canvas into a slotless shadow host
+  // (crbug.com/576136338, crbug.com/575200203).
+  slotless_host->moveBefore(item2, nullptr, ASSERT_NO_EXCEPTION);
+  // 3. moveBefore out of canvas into a <slot> with assigned nodes
+  // (crbug.com/576136338).
+  active_slot->moveBefore(item3, nullptr, ASSERT_NO_EXCEPTION);
+  // 4. moveBefore into a canvas <slot> while a host child is pending assignment
+  // (crbug.com/577332970).
+  canvas_host->AppendChild(
+      GetDocument().CreateRawElement(html_names::kSpanTag));
+  canvas_slot->moveBefore(item4, nullptr, ASSERT_NO_EXCEPTION);
+  // 5. moveBefore a slotted canvas child out of the canvas and back into its
+  // canvas shadow host in the same task.
+  shadow_host->moveBefore(item5, nullptr, ASSERT_NO_EXCEPTION);
+  canvas_roundtrip_host->moveBefore(item5, nullptr, ASSERT_NO_EXCEPTION);
+
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_FALSE(item1->IsInCanvasSubtree());
+  ASSERT_TRUE(item1->GetLayoutObject());
+  EXPECT_EQ(item1->GetLayoutObject()->Parent(), shadow_host->GetLayoutObject());
+  EXPECT_NE(item1->GetLayoutObject()->Parent(), draw->GetLayoutObject());
+
+  EXPECT_FALSE(item2->IsInCanvasSubtree());
+  EXPECT_FALSE(item2->GetLayoutObject());
+
+  EXPECT_FALSE(item3->IsInCanvasSubtree());
+  EXPECT_FALSE(item3->GetLayoutObject());
+
+  EXPECT_FALSE(item4->IsInCanvasSubtree());
+  EXPECT_FALSE(item4->GetLayoutObject());
+
+  EXPECT_TRUE(item5->IsInCanvasSubtree());
+  EXPECT_TRUE(item5->GetLayoutObject());
+
+  // 6. moveBefore a slotted canvas child directly into its <slot> as fallback.
+  canvas_roundtrip_slot->moveBefore(item5, nullptr, ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(item5->IsInCanvasSubtree());
+  EXPECT_TRUE(item5->GetLayoutObject());
+}
+
+TEST_P(HTMLCanvasElementTest, TopLayerRemovalInvalidatesSubtreeAcrossFrames) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      [popover] {
+        display: block !important;
+      }
+    </style>
+    <canvas id="canvas" layoutsubtree>
+      <div id="drawable" drawable>
+        <div id="popover" popover="manual">
+          <div id="child"></div>
+          <iframe id="iframe"></iframe>
+        </div>
+      </div>
+    </canvas>
+  )HTML");
+  SetChildFrameHTML(R"HTML(
+    <div id="inner_target">Hello</div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* popover =
+      To<HTMLElement>(GetDocument().getElementById(AtomicString("popover")));
+  auto* child = GetDocument().getElementById(AtomicString("child"));
+  auto* iframe = GetDocument().getElementById(AtomicString("iframe"));
+  auto* inner_target =
+      ChildDocument().getElementById(AtomicString("inner_target"));
+
+  popover->ShowPopoverInternal(nullptr, nullptr);
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(popover->IsInTopLayer());
+
+  EXPECT_FALSE(
+      popover->GetLayoutObject()->SubtreeShouldDoFullPaintInvalidation());
+  EXPECT_FALSE(
+      child->GetLayoutObject()->SubtreeShouldDoFullPaintInvalidation());
+  EXPECT_FALSE(child->GetLayoutObject()->NeedsPaintPropertyUpdate());
+  EXPECT_FALSE(
+      iframe->GetLayoutObject()->SubtreeShouldDoFullPaintInvalidation());
+  EXPECT_FALSE(iframe->GetLayoutObject()->NeedsPaintPropertyUpdate());
+  EXPECT_FALSE(
+      ChildDocument().GetLayoutView()->SubtreeShouldDoFullPaintInvalidation());
+  EXPECT_FALSE(ChildDocument().GetLayoutView()->NeedsPaintPropertyUpdate());
+  EXPECT_FALSE(
+      inner_target->GetLayoutObject()->SubtreeShouldDoFullPaintInvalidation());
+  EXPECT_FALSE(inner_target->GetLayoutObject()->NeedsPaintPropertyUpdate());
+
+  popover->HidePopoverInternal(
+      /*invoker=*/nullptr, HidePopoverFocusBehavior::kNone,
+      HidePopoverTransitionBehavior::kNoEventsNoWaiting,
+      /*exception_state=*/nullptr);
+  GetDocument().UpdateStyleAndLayoutTree();
+  ASSERT_FALSE(popover->IsInTopLayer());
+
+  EXPECT_TRUE(popover->GetLayoutObject()->ShouldDoFullPaintInvalidation());
+  EXPECT_TRUE(popover->GetLayoutObject()->NeedsPaintPropertyUpdate());
+  EXPECT_TRUE(child->GetLayoutObject()->ShouldDoFullPaintInvalidation());
+  EXPECT_TRUE(child->GetLayoutObject()->NeedsPaintPropertyUpdate());
+  EXPECT_TRUE(iframe->GetLayoutObject()->ShouldDoFullPaintInvalidation());
+  EXPECT_TRUE(iframe->GetLayoutObject()->NeedsPaintPropertyUpdate());
+  EXPECT_TRUE(
+      ChildDocument().GetLayoutView()->SubtreeShouldDoFullPaintInvalidation());
+  EXPECT_TRUE(ChildDocument().GetLayoutView()->NeedsPaintPropertyUpdate());
+  EXPECT_TRUE(
+      inner_target->GetLayoutObject()->SubtreeShouldDoFullPaintInvalidation());
+  EXPECT_TRUE(inner_target->GetLayoutObject()->NeedsPaintPropertyUpdate());
+}
+
+TEST_P(HTMLCanvasElementTest, SlotReassignmentInvalidatesVisitedLinkStyle) {
+  ScopedCanvasDrawElementForTest forced_canvas_draw_element_feature(true);
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <div id="host">
+      <template shadowrootmode="open">
+        <div>
+          <slot name="outside"></slot>
+        </div>
+        <canvas layoutsubtree>
+          <div drawable>
+            <slot name="inside"></slot>
+          </div>
+        </canvas>
+      </template>
+      <div id="payload" slot="outside">
+        <a id="link" href=""><span id="child">Link</span></a>
+        <svg><a id="svg_link" href=""><rect width="10" height="10"/></a></svg>
+      </div>
+    </div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* payload = GetDocument().getElementById(AtomicString("payload"));
+  auto* link = GetDocument().getElementById(AtomicString("link"));
+  auto* child = GetDocument().getElementById(AtomicString("child"));
+  auto* svg_link = GetDocument().getElementById(AtomicString("svg_link"));
+
+  EXPECT_FALSE(link->IsInCanvasSubtree());
+  EXPECT_EQ(link->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideVisitedLink);
+  EXPECT_EQ(child->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideVisitedLink);
+  EXPECT_EQ(svg_link->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideVisitedLink);
+
+  payload->setAttribute(html_names::kSlotAttr, AtomicString("inside"));
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_TRUE(link->IsInCanvasSubtree());
+  EXPECT_EQ(link->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideUnvisitedLink);
+  EXPECT_EQ(child->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideUnvisitedLink);
+  EXPECT_EQ(svg_link->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideUnvisitedLink);
+
+  payload->setAttribute(html_names::kSlotAttr, AtomicString("outside"));
+  UpdateAllLifecyclePhasesForTest();
+
+  EXPECT_FALSE(link->IsInCanvasSubtree());
+  EXPECT_EQ(link->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideVisitedLink);
+  EXPECT_EQ(child->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideVisitedLink);
+  EXPECT_EQ(svg_link->GetComputedStyle()->InsideLink(),
+            EInsideLink::kInsideVisitedLink);
+}
+
+TEST_P(HTMLCanvasElementTest, RemoveAndReinsertSlottedElementToSameHost) {
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <div id="host1">
+      <template shadowrootmode="open">
+        <canvas layoutsubtree>
+          <slot></slot>
+        </canvas>
+      </template>
+      <div id="slotted1">
+        <div id="child1"></div>
+      </div>
+    </div>
+    <canvas layoutsubtree>
+      <div id="host2">
+        <template shadowrootmode="open">
+          <slot></slot>
+        </template>
+        <div id="slotted2">
+          <div id="child2"></div>
+        </div>
+      </div>
+    </canvas>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* host1 = GetDocument().getElementById(AtomicString("host1"));
+  auto* slotted1 = GetDocument().getElementById(AtomicString("slotted1"));
+  auto* child1 = GetDocument().getElementById(AtomicString("child1"));
+  auto* host2 = GetDocument().getElementById(AtomicString("host2"));
+  auto* slotted2 = GetDocument().getElementById(AtomicString("slotted2"));
+  auto* child2 = GetDocument().getElementById(AtomicString("child2"));
+
+  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
+  EXPECT_TRUE(child1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
+  EXPECT_TRUE(child2->IsInCanvasSubtree());
+
+  // Remove and reinsert into the same shadow host without an intermediate
+  // slot assignment recalc, so both elements retain their previous slotting.
+  slotted1->remove();
+  EXPECT_FALSE(slotted1->IsInCanvasSubtree());
+  EXPECT_FALSE(child1->IsInCanvasSubtree());
+  host1->appendChild(slotted1);
+  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
+  EXPECT_TRUE(child1->IsInCanvasSubtree());
+
+  slotted2->remove();
+  EXPECT_FALSE(slotted2->IsInCanvasSubtree());
+  EXPECT_FALSE(child2->IsInCanvasSubtree());
+  host2->appendChild(slotted2);
+  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
+  EXPECT_TRUE(child2->IsInCanvasSubtree());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
+  EXPECT_TRUE(child1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
+  EXPECT_TRUE(child2->IsInCanvasSubtree());
+
+  // Also test single-call re-insertion of an already-attached slotted child
+  // (`host->appendChild(slotted)`), which internally removes and re-inserts
+  // in the same task.
+  host1->appendChild(slotted1);
+  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
+  EXPECT_TRUE(child1->IsInCanvasSubtree());
+  host2->appendChild(slotted2);
+  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
+  EXPECT_TRUE(child2->IsInCanvasSubtree());
+
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(slotted1->IsInCanvasSubtree());
+  EXPECT_TRUE(child1->IsInCanvasSubtree());
+  EXPECT_TRUE(slotted2->IsInCanvasSubtree());
+  EXPECT_TRUE(child2->IsInCanvasSubtree());
 }
 
 }  // namespace blink

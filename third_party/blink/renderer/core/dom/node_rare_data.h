@@ -275,7 +275,7 @@ class CORE_EXPORT NodeRareData final : public GarbageCollected<NodeRareData> {
   EnsureElementInternals(HTMLElement& target);
 
   std::pair<std::reference_wrapper<DisplayLockContext>, NodeRareData*>
-  EnsureDisplayLockContext(Element* element);
+  SetDisplayLockContext(DisplayLockContext& context);
   DisplayLockContext* GetDisplayLockContext() const;
 
   std::pair<std::reference_wrapper<ContainerQueryData>, NodeRareData*>

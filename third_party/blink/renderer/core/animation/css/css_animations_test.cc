@@ -3105,4 +3105,783 @@ TEST_P(CSSAnimationsTest, CSSTimelineScopeAttachedMultiple_NoCount_One) {
   EXPECT_FALSE(IsUseCounted(WebFeature::kCSSTimelineScopeAttachedMultiple));
 }
 
+TEST_P(CSSAnimationsTest, SVGColorAnimationVisitedCurrentColor) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      a:link { color: rgb(0, 255, 0); }
+      a:visited { color: rgb(255, 0, 0); }
+
+      @keyframes anim_flood { from, to { flood-color: currentColor; } }
+      @keyframes anim_lighting { from, to { lighting-color: currentColor; } }
+      @keyframes anim_stop { from, to { stop-color: currentColor; } }
+
+      .probe_flood { color: inherit; animation: anim_flood 1s paused; }
+      .probe_lighting { color: inherit; animation: anim_lighting 1s paused; }
+      .probe_stop { color: inherit; animation: anim_stop 1s paused; }
+    </style>
+    <a id="visited" href="">
+      <svg>
+        <filter>
+          <feFlood id="flood_visited" class="probe_flood"></feFlood>
+          <feDiffuseLighting id="lighting_visited" class="probe_lighting">
+            <fePointLight x="0" y="0" z="0"></fePointLight>
+          </feDiffuseLighting>
+        </filter>
+        <linearGradient>
+          <stop id="stop_visited" class="probe_stop"></stop>
+        </linearGradient>
+      </svg>
+    </a>
+    <a id="unvisited" href="http://unvisited.example.com">
+      <svg>
+        <filter>
+          <feFlood id="flood_unvisited" class="probe_flood"></feFlood>
+          <feDiffuseLighting id="lighting_unvisited" class="probe_lighting">
+            <fePointLight x="0" y="0" z="0"></fePointLight>
+          </feDiffuseLighting>
+        </filter>
+        <linearGradient>
+          <stop id="stop_unvisited" class="probe_stop"></stop>
+        </linearGradient>
+      </svg>
+    </a>
+  )HTML");
+
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* window = GetDocument().domWindow();
+  Element* flood_visited =
+      GetDocument().getElementById(AtomicString("flood_visited"));
+  Element* flood_unvisited =
+      GetDocument().getElementById(AtomicString("flood_unvisited"));
+  Element* lighting_visited =
+      GetDocument().getElementById(AtomicString("lighting_visited"));
+  Element* lighting_unvisited =
+      GetDocument().getElementById(AtomicString("lighting_unvisited"));
+  Element* stop_visited =
+      GetDocument().getElementById(AtomicString("stop_visited"));
+  Element* stop_unvisited =
+      GetDocument().getElementById(AtomicString("stop_unvisited"));
+
+  EXPECT_EQ(
+      window->getComputedStyle(flood_unvisited)
+          ->getPropertyValue("flood-color"),
+      window->getComputedStyle(flood_visited)->getPropertyValue("flood-color"));
+  EXPECT_EQ(
+      window->getComputedStyle(flood_visited)->getPropertyValue("flood-color"),
+      "rgb(0, 255, 0)");
+
+  EXPECT_EQ(window->getComputedStyle(lighting_unvisited)
+                ->getPropertyValue("lighting-color"),
+            window->getComputedStyle(lighting_visited)
+                ->getPropertyValue("lighting-color"));
+  EXPECT_EQ(window->getComputedStyle(lighting_visited)
+                ->getPropertyValue("lighting-color"),
+            "rgb(0, 255, 0)");
+
+  EXPECT_EQ(
+      window->getComputedStyle(stop_unvisited)->getPropertyValue("stop-color"),
+      window->getComputedStyle(stop_visited)->getPropertyValue("stop-color"));
+  EXPECT_EQ(
+      window->getComputedStyle(stop_visited)->getPropertyValue("stop-color"),
+      "rgb(0, 255, 0)");
+}
+
+TEST_P(CSSAnimationsTest, SVGColorTransitionVisitedCurrentColor) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      a:link { color: rgb(0, 255, 0); }
+      a:visited { color: rgb(255, 0, 0); }
+
+      .probe_flood {
+        color: inherit;
+        flood-color: rgb(0, 0, 255);
+        transition: flood-color 10s steps(2, start);
+      }
+      .probe_lighting {
+        color: inherit;
+        lighting-color: rgb(0, 0, 255);
+        transition: lighting-color 10s steps(2, start);
+      }
+      .probe_stop {
+        color: inherit;
+        stop-color: rgb(0, 0, 255);
+        transition: stop-color 10s steps(2, start);
+      }
+      .transition_active {
+        flood-color: currentColor;
+        lighting-color: currentColor;
+        stop-color: currentColor;
+      }
+    </style>
+    <a id="visited" href="">
+      <svg>
+        <filter>
+          <feFlood class="probe_flood" id="flood_visited"></feFlood>
+          <feDiffuseLighting class="probe_lighting" id="lighting_visited">
+            <fePointLight x="0" y="0" z="0"></fePointLight>
+          </feDiffuseLighting>
+        </filter>
+        <linearGradient>
+          <stop class="probe_stop" id="stop_visited"></stop>
+        </linearGradient>
+      </svg>
+    </a>
+    <a id="unvisited" href="http://unvisited.example.com">
+      <svg>
+        <filter>
+          <feFlood class="probe_flood" id="flood_unvisited"></feFlood>
+          <feDiffuseLighting class="probe_lighting" id="lighting_unvisited">
+            <fePointLight x="0" y="0" z="0"></fePointLight>
+          </feDiffuseLighting>
+        </filter>
+        <linearGradient>
+          <stop class="probe_stop" id="stop_unvisited"></stop>
+        </linearGradient>
+      </svg>
+    </a>
+  )HTML");
+
+  UpdateAllLifecyclePhasesForTest();
+
+  Element* flood_visited =
+      GetDocument().getElementById(AtomicString("flood_visited"));
+  Element* flood_unvisited =
+      GetDocument().getElementById(AtomicString("flood_unvisited"));
+  Element* lighting_visited =
+      GetDocument().getElementById(AtomicString("lighting_visited"));
+  Element* lighting_unvisited =
+      GetDocument().getElementById(AtomicString("lighting_unvisited"));
+  Element* stop_visited =
+      GetDocument().getElementById(AtomicString("stop_visited"));
+  Element* stop_unvisited =
+      GetDocument().getElementById(AtomicString("stop_unvisited"));
+
+  flood_visited->classList().Add(AtomicString("transition_active"));
+  flood_unvisited->classList().Add(AtomicString("transition_active"));
+  lighting_visited->classList().Add(AtomicString("transition_active"));
+  lighting_unvisited->classList().Add(AtomicString("transition_active"));
+  stop_visited->classList().Add(AtomicString("transition_active"));
+  stop_unvisited->classList().Add(AtomicString("transition_active"));
+
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* window = GetDocument().domWindow();
+  EXPECT_EQ(
+      window->getComputedStyle(flood_unvisited)
+          ->getPropertyValue("flood-color"),
+      window->getComputedStyle(flood_visited)->getPropertyValue("flood-color"));
+  EXPECT_EQ(
+      window->getComputedStyle(flood_visited)->getPropertyValue("flood-color"),
+      "rgb(0, 128, 128)");
+
+  EXPECT_EQ(window->getComputedStyle(lighting_unvisited)
+                ->getPropertyValue("lighting-color"),
+            window->getComputedStyle(lighting_visited)
+                ->getPropertyValue("lighting-color"));
+  EXPECT_EQ(window->getComputedStyle(lighting_visited)
+                ->getPropertyValue("lighting-color"),
+            "rgb(0, 128, 128)");
+
+  EXPECT_EQ(
+      window->getComputedStyle(stop_unvisited)->getPropertyValue("stop-color"),
+      window->getComputedStyle(stop_visited)->getPropertyValue("stop-color"));
+  EXPECT_EQ(
+      window->getComputedStyle(stop_visited)->getPropertyValue("stop-color"),
+      "rgb(0, 128, 128)");
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyNeutralKeyframe) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --n {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes hold {
+        to { --n: 0; }
+      }
+      #target {
+        --n: attr(data-value type(<number>));
+        animation: hold 1000s linear paused;
+      }
+      #control {
+        --n: 42;
+        animation: hold 1000s linear paused;
+      }
+    </style>
+    <div id="target" data-value="42"></div>
+    <div id="control"></div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  const CSSVariableData* target_data =
+      target ? target->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+             : nullptr;
+  EXPECT_TRUE(target_data);
+  if (target_data) {
+    EXPECT_TRUE(target_data->IsAttrTainted());
+  }
+
+  Element* control = GetDocument().getElementById(AtomicString("control"));
+  EXPECT_TRUE(control);
+  const CSSVariableData* control_data =
+      control
+          ? control->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+          : nullptr;
+  EXPECT_TRUE(control_data);
+  if (control_data) {
+    EXPECT_FALSE(control_data->IsAttrTainted());
+  }
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyNeutralEndKeyframe) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --n {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes hold_end {
+        from { --n: 0; }
+      }
+      #target {
+        --n: attr(data-value type(<number>));
+        animation: hold_end 1000s linear paused;
+      }
+      #control {
+        --n: 42;
+        animation: hold_end 1000s linear paused;
+      }
+    </style>
+    <div id="target" data-value="42"></div>
+    <div id="control"></div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  const CSSVariableData* target_data =
+      target ? target->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+             : nullptr;
+  EXPECT_TRUE(target_data);
+  if (target_data) {
+    EXPECT_TRUE(target_data->IsAttrTainted());
+  }
+
+  Element* control = GetDocument().getElementById(AtomicString("control"));
+  EXPECT_TRUE(control);
+  const CSSVariableData* control_data =
+      control
+          ? control->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+          : nullptr;
+  EXPECT_TRUE(control_data);
+  if (control_data) {
+    EXPECT_FALSE(control_data->IsAttrTainted());
+  }
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyKeyframeValue) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --n {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes anim {
+        from { --n: attr(data-value type(<number>)); }
+        to { --n: 100; }
+      }
+      #target {
+        animation: anim 1000s linear paused;
+      }
+    </style>
+    <div id="target" data-value="42"></div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  const CSSVariableData* data =
+      target ? target->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+             : nullptr;
+  EXPECT_TRUE(data);
+  if (data) {
+    EXPECT_TRUE(data->IsAttrTainted());
+  }
+}
+
+TEST_P(CSSAnimationsTest,
+       AttrTaintedRegisteredPropertyVariableReferenceKeyframe) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --n {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes anim_var {
+        from { --n: var(--src); }
+        to { --n: 100; }
+      }
+      #target {
+        --src: attr(data-value type(<number>));
+        animation: anim_var 1000s linear paused;
+      }
+    </style>
+    <div id="target" data-value="42"></div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  const CSSVariableData* data =
+      target ? target->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+             : nullptr;
+  EXPECT_TRUE(data);
+  if (data) {
+    EXPECT_TRUE(data->IsAttrTainted());
+  }
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyCompositionAdd) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --n {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes add_anim {
+        from { --n: 0; }
+        to { --n: 0; }
+      }
+      #target {
+        --n: attr(data-value type(<number>));
+        animation: add_anim 1000s linear paused;
+        animation-composition: add;
+      }
+    </style>
+    <div id="target" data-value="42"></div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  const CSSVariableData* data =
+      target ? target->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+             : nullptr;
+  EXPECT_TRUE(data);
+  if (data) {
+    EXPECT_TRUE(data->IsAttrTainted());
+  }
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyLength) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --p {
+        syntax: "<length>";
+        inherits: false;
+        initial-value: 0px;
+      }
+      @keyframes hold_length {
+        to { --p: 0px; }
+      }
+      #target {
+        --p: attr(data-value type(<length>));
+        animation: hold_length 1000s linear paused;
+      }
+    </style>
+    <div id="target" data-value="42px"></div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  const CSSVariableData* data =
+      target ? target->GetComputedStyle()->GetVariableData(AtomicString("--p"))
+             : nullptr;
+  EXPECT_TRUE(data);
+  if (data) {
+    EXPECT_TRUE(data->IsAttrTainted());
+  }
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedInheritedRegisteredProperty) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --n {
+        syntax: "<number>";
+        inherits: true;
+        initial-value: 0;
+      }
+      @keyframes hold_inherit {
+        from { --n: inherit; }
+        to { --n: 100; }
+      }
+      #parent {
+        --n: attr(data-value type(<number>));
+      }
+      #target {
+        animation: hold_inherit 1000s linear paused;
+      }
+    </style>
+    <div id="parent" data-value="42">
+      <div id="target"></div>
+    </div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  const CSSVariableData* data =
+      target ? target->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+             : nullptr;
+  EXPECT_TRUE(data);
+  if (data) {
+    EXPECT_TRUE(data->IsAttrTainted());
+  }
+}
+
+TEST_P(CSSAnimationsTest, ReplaceAnimationWithoutAttrDoesNotTaint) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --n {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes replace_anim {
+        from { --n: 10; }
+        to { --n: 20; }
+      }
+      #target {
+        --n: attr(data-value type(<number>));
+        animation: replace_anim 1000s linear paused;
+      }
+    </style>
+    <div id="target" data-value="42"></div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  const CSSVariableData* data =
+      target ? target->GetComputedStyle()->GetVariableData(AtomicString("--n"))
+             : nullptr;
+  EXPECT_TRUE(data);
+  if (data) {
+    EXPECT_FALSE(data->IsAttrTainted());
+  }
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedStyleQueryUrlBlocking) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --n {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes hold {
+        to { --n: 0; }
+      }
+      #target {
+        --n: attr(data-value type(<number>));
+        animation: hold 1000s linear paused;
+        background-image: if(style(--n >= 40):
+                            url(https://example.com/test.png); else: none);
+      }
+      #control {
+        --n: 42;
+        animation: hold 1000s linear paused;
+        background-image: if(style(--n >= 40):
+                            url(https://example.com/test.png); else: none);
+      }
+    </style>
+    <div id="target" data-value="42"></div>
+    <div id="control"></div>
+  )HTML");
+
+  Element* target = GetDocument().getElementById(AtomicString("target"));
+  EXPECT_TRUE(target);
+  if (target && target->GetComputedStyle()) {
+    EXPECT_FALSE(target->GetComputedStyle()->HasBackgroundImage());
+  }
+
+  Element* control = GetDocument().getElementById(AtomicString("control"));
+  EXPECT_TRUE(control);
+  if (control && control->GetComputedStyle()) {
+    EXPECT_TRUE(control->GetComputedStyle()->HasBackgroundImage());
+  }
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyLengthPercentage) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --lp {
+        syntax: "<length-percentage>";
+        inherits: false;
+        initial-value: 0px;
+      }
+      @keyframes hold_lp {
+        to { --lp: 0px; }
+      }
+      @keyframes add_lp {
+        from { --lp: 0px; }
+        to { --lp: 0px; }
+      }
+      #target {
+        --lp: attr(data-value type(<length-percentage>));
+        animation: hold_lp 1000s linear paused;
+        background-image: if(style(--lp >= 40px):
+                            url(https://example.com/test.png); else: none);
+      }
+      #target_add {
+        --lp: attr(data-value type(<length-percentage>));
+        animation: add_lp 1000s linear paused;
+        animation-composition: add;
+      }
+      #control {
+        --lp: 42px;
+        animation: hold_lp 1000s linear paused;
+        background-image: if(style(--lp >= 40px):
+                            url(https://example.com/test.png); else: none);
+      }
+    </style>
+    <div id="target" data-value="42px"></div>
+    <div id="target_add" data-value="42px"></div>
+    <div id="control"></div>
+  )HTML");
+
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  ASSERT_TRUE(target->GetComputedStyle());
+  const CSSVariableData* target_data =
+      target->GetComputedStyle()->GetVariableData(AtomicString("--lp"));
+  ASSERT_TRUE(target_data);
+  EXPECT_TRUE(target_data->IsAttrTainted());
+  EXPECT_FALSE(target->GetComputedStyle()->HasBackgroundImage());
+
+  Element* target_add = GetElementById("target_add");
+  ASSERT_TRUE(target_add);
+  ASSERT_TRUE(target_add->GetComputedStyle());
+  const CSSVariableData* add_data =
+      target_add->GetComputedStyle()->GetVariableData(AtomicString("--lp"));
+  ASSERT_TRUE(add_data);
+  EXPECT_TRUE(add_data->IsAttrTainted());
+
+  Element* control = GetElementById("control");
+  ASSERT_TRUE(control);
+  ASSERT_TRUE(control->GetComputedStyle());
+  const CSSVariableData* control_data =
+      control->GetComputedStyle()->GetVariableData(AtomicString("--lp"));
+  ASSERT_TRUE(control_data);
+  EXPECT_FALSE(control_data->IsAttrTainted());
+  EXPECT_TRUE(control->GetComputedStyle()->HasBackgroundImage());
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyTransform) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --t {
+        syntax: "<transform-list>";
+        inherits: false;
+        initial-value: translateX(0px);
+      }
+      @property --tf {
+        syntax: "<transform-function>";
+        inherits: false;
+        initial-value: translateX(0px);
+      }
+      @keyframes hold_transform {
+        to {
+          --t: translateX(0px);
+          --tf: translateX(0px);
+        }
+      }
+      #target {
+        --t: attr(data-value type(<transform-list>));
+        --tf: attr(data-value type(<transform-function>));
+        animation: hold_transform 1000s linear paused;
+      }
+      #control {
+        --t: translateX(42px);
+        --tf: translateX(42px);
+        animation: hold_transform 1000s linear paused;
+      }
+    </style>
+    <div id="target" data-value="translateX(42px)"></div>
+    <div id="control"></div>
+  )HTML");
+
+  Element* target = GetElementById("target");
+  ASSERT_TRUE(target);
+  ASSERT_TRUE(target->GetComputedStyle());
+  const CSSVariableData* target_t =
+      target->GetComputedStyle()->GetVariableData(AtomicString("--t"));
+  ASSERT_TRUE(target_t);
+  EXPECT_TRUE(target_t->IsAttrTainted());
+  const CSSVariableData* target_tf =
+      target->GetComputedStyle()->GetVariableData(AtomicString("--tf"));
+  ASSERT_TRUE(target_tf);
+  EXPECT_TRUE(target_tf->IsAttrTainted());
+
+  Element* control = GetElementById("control");
+  ASSERT_TRUE(control);
+  ASSERT_TRUE(control->GetComputedStyle());
+  const CSSVariableData* control_t =
+      control->GetComputedStyle()->GetVariableData(AtomicString("--t"));
+  ASSERT_TRUE(control_t);
+  EXPECT_FALSE(control_t->IsAttrTainted());
+  const CSSVariableData* control_tf =
+      control->GetComputedStyle()->GetVariableData(AtomicString("--tf"));
+  ASSERT_TRUE(control_tf);
+  EXPECT_FALSE(control_tf->IsAttrTainted());
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyCustomList) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --l {
+        syntax: "<number>+";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes add_keyframe_attr {
+        from { --l: attr(data-value type(<number>+)); }
+        to { --l: attr(data-value type(<number>+)); }
+      }
+      @keyframes hold_list {
+        to { --l: 0; }
+      }
+      @keyframes add_untainted {
+        from { --l: 10; }
+        to { --l: 10; }
+      }
+      #target_keyframe {
+        --l: 1;
+        animation: add_keyframe_attr 1000s linear paused;
+        animation-composition: add;
+      }
+      #target_underlying {
+        --l: attr(data-value type(<number>+));
+        animation: hold_list 1000s linear paused;
+      }
+      #target_underlying_mismatch {
+        --l: attr(data-multi type(<number>+));
+        animation: add_untainted 1000s linear paused;
+        animation-composition: add;
+      }
+      #control {
+        --l: 1;
+        animation: add_untainted 1000s linear paused;
+        animation-composition: add;
+      }
+    </style>
+    <div id="target_keyframe" data-value="42"></div>
+    <div id="target_underlying" data-value="42"></div>
+    <div id="target_underlying_mismatch" data-multi="10 20"></div>
+    <div id="control" data-value="42"></div>
+  )HTML");
+
+  Element* target_keyframe = GetElementById("target_keyframe");
+  ASSERT_TRUE(target_keyframe);
+  ASSERT_TRUE(target_keyframe->GetComputedStyle());
+  const CSSVariableData* keyframe_data =
+      target_keyframe->GetComputedStyle()->GetVariableData(AtomicString("--l"));
+  ASSERT_TRUE(keyframe_data);
+  EXPECT_TRUE(keyframe_data->IsAttrTainted());
+
+  Element* target_underlying = GetElementById("target_underlying");
+  ASSERT_TRUE(target_underlying);
+  ASSERT_TRUE(target_underlying->GetComputedStyle());
+  const CSSVariableData* underlying_data =
+      target_underlying->GetComputedStyle()->GetVariableData(
+          AtomicString("--l"));
+  ASSERT_TRUE(underlying_data);
+  EXPECT_TRUE(underlying_data->IsAttrTainted());
+
+  Element* target_mismatch = GetElementById("target_underlying_mismatch");
+  ASSERT_TRUE(target_mismatch);
+  ASSERT_TRUE(target_mismatch->GetComputedStyle());
+  const CSSVariableData* mismatch_data =
+      target_mismatch->GetComputedStyle()->GetVariableData(AtomicString("--l"));
+  ASSERT_TRUE(mismatch_data);
+  EXPECT_TRUE(mismatch_data->IsAttrTainted());
+
+  Element* control = GetElementById("control");
+  ASSERT_TRUE(control);
+  ASSERT_TRUE(control->GetComputedStyle());
+  const CSSVariableData* control_data =
+      control->GetComputedStyle()->GetVariableData(AtomicString("--l"));
+  ASSERT_TRUE(control_data);
+  EXPECT_FALSE(control_data->IsAttrTainted());
+
+  // Dynamically updating the underlying list value to an attr()-tainted value
+  // of the same length must invalidate the conversion cache and mark the
+  // animated property as tainted.
+  control->setAttribute(html_names::kStyleAttr,
+                        AtomicString("--l: attr(data-value type(<number>+))"));
+  UpdateAllLifecyclePhasesForTest();
+  control_data =
+      control->GetComputedStyle()->GetVariableData(AtomicString("--l"));
+  ASSERT_TRUE(control_data);
+  EXPECT_TRUE(control_data->IsAttrTainted());
+
+  control->setAttribute(html_names::kStyleAttr, AtomicString("--l: 5"));
+  UpdateAllLifecyclePhasesForTest();
+  control_data =
+      control->GetComputedStyle()->GetVariableData(AtomicString("--l"));
+  ASSERT_TRUE(control_data);
+  EXPECT_FALSE(control_data->IsAttrTainted());
+}
+
+TEST_P(CSSAnimationsTest, AttrTaintedRegisteredPropertyFlipInterpolation) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      @property --l {
+        syntax: "<number>+";
+        inherits: false;
+        initial-value: 0;
+      }
+      @property --m {
+        syntax: "<number> | <length>";
+        inherits: false;
+        initial-value: 0;
+      }
+      @keyframes flip_list {
+        from { --l: attr(data-value type(<number>+)); }
+        to { --l: 10 20; }
+      }
+      @keyframes flip_neutral {
+        to { --m: 100px; }
+      }
+      #target_list {
+        animation: flip_list 1000s steps(1, start) paused;
+      }
+      #target_multi {
+        --m: attr(data-value type(<number>));
+        animation: flip_neutral 1000s steps(1, start) paused;
+      }
+    </style>
+    <div id="target_list" data-value="42"></div>
+    <div id="target_multi" data-value="42"></div>
+  )HTML");
+
+  Element* target_list = GetElementById("target_list");
+  ASSERT_TRUE(target_list);
+  ASSERT_TRUE(target_list->GetComputedStyle());
+  const CSSVariableData* list_data =
+      target_list->GetComputedStyle()->GetVariableData(AtomicString("--l"));
+  ASSERT_TRUE(list_data);
+  EXPECT_TRUE(list_data->IsAttrTainted());
+
+  Element* target_multi = GetElementById("target_multi");
+  ASSERT_TRUE(target_multi);
+  ASSERT_TRUE(target_multi->GetComputedStyle());
+  const CSSVariableData* multi_data =
+      target_multi->GetComputedStyle()->GetVariableData(AtomicString("--m"));
+  ASSERT_TRUE(multi_data);
+  EXPECT_TRUE(multi_data->IsAttrTainted());
+}
+
 }  // namespace blink

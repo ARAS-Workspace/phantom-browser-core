@@ -184,6 +184,18 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
   if (response_head->mime_type == "text/pdf") {
     response_head->mime_type = pdf::kPDFMimeType;
   }
+
+  // A text/plain response with binary bytes at its start can be sniffed as
+  // application/pdf. The PDF viewer rejects the original header and shows a
+  // load error, so show such a response as plain text (crbug.com/40056239).
+  if (response_head->mime_type == pdf::kPDFMimeType &&
+      response_url.SchemeIsHTTPOrHTTPS() && response_head->headers) {
+    std::string header_mime_type;
+    if (response_head->headers->GetMimeType(&header_mime_type) &&
+        header_mime_type == "text/plain") {
+      response_head->mime_type = header_mime_type;
+    }
+  }
 #endif
 
   if (content::download_utils::MustDownload(

@@ -41,6 +41,7 @@
 #include "base/compiler_specific.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/callback_helpers.h"
+#include "base/no_destructor.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -118,6 +119,7 @@
 #include "third_party/blink/public/web/web_text_checking_completion.h"
 #include "third_party/blink/public/web/web_text_checking_result.h"
 #include "third_party/blink/public/web/web_view_client.h"
+#include "third_party/blink/renderer/bindings/core/v8/local_window_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/serialized_script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/serialized_script_value_factory.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/v8_script_value_serializer.h"
@@ -134,6 +136,7 @@
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/css/style_sheet_contents.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/document_fragment.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/dom/range.h"
 #include "third_party/blink/renderer/core/editing/editor.h"
@@ -168,12 +171,14 @@
 #include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
 #include "third_party/blink/renderer/core/geometry/dom_rect.h"
+#include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/image_document.h"
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/inspector/dev_tools_emulator.h"
 #include "third_party/blink/renderer/core/layout/hit_test_result.h"
@@ -235,6 +240,7 @@
 #include "third_party/blink/renderer/platform/wtf/hash_map.h"
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
+#include "third_party/blink/renderer/platform/wtf/uuid.h"
 #include "third_party/skia/include/core/SkTextBlob.h"
 #include "ui/base/ime/mojom/text_input_state.mojom-blink.h"
 #include "ui/base/mojom/menu_source_type.mojom-blink.h"
@@ -5093,6 +5099,212 @@ TEST_F(WebFrameTest, ExecuteScriptDuringDidCreateScriptContext) {
 
   frame_test_helpers::ReloadFrame(
       web_view_helper.GetWebView()->MainFrameImpl());
+}
+
+// Mimics an embedder which, when a main world script context is created, reads
+// `window.chrome` and sets a property on it (as Chrome does for
+// `chrome.loadTimes`). If `window.chrome` resolves to a page-controlled object,
+// this can run page script.
+class SetChromePropertyOnContextCreationWebFrameClient
+    : public frame_test_helpers::TestWebFrameClient {
+ public:
+  SetChromePropertyOnContextCreationWebFrameClient() = default;
+  ~SetChromePropertyOnContextCreationWebFrameClient() override = default;
+
+  // frame_test_helpers::TestWebFrameClient:
+  WebLocalFrame* CreateChildFrame(
+      mojom::blink::TreeScopeType scope,
+      const WebString& name,
+      const WebString& fallback_name,
+      const FramePolicy& frame_policy,
+      const WebFrameOwnerProperties&,
+      FrameOwnerElementType,
+      WebPolicyContainerBindParams policy_container_bind_params,
+      ukm::SourceId document_ukm_source_id,
+      FinishChildFrameCreationFn finish_creation) override {
+    auto client =
+        std::make_unique<SetChromePropertyOnContextCreationWebFrameClient>();
+    // Propagate the sandbox flags, so that they are applied when the child
+    // frame commits a navigation.
+    client->set_sandbox_flags(frame_policy.sandbox_flags);
+    return CreateLocalChild(*Frame(), scope, std::move(client),
+                            std::move(policy_container_bind_params),
+                            finish_creation);
+  }
+
+  void DidCreateScriptContext(v8::Local<v8::Context> context,
+                              int32_t world_id) override {
+    if (world_id != DOMWrapperWorld::kMainWorldId) {
+      return;
+    }
+    v8::Isolate* isolate = Frame()->GetAgentGroupScheduler()->Isolate();
+    v8::MicrotasksScope microtasks_scope(
+        context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    v8::TryCatch try_catch(isolate);
+    v8::Local<v8::Value> chrome;
+    if (!context->Global()
+             ->Get(context, V8AtomicString(isolate, "chrome"))
+             .ToLocal(&chrome) ||
+        !chrome->IsObject()) {
+      return;
+    }
+    std::ignore = chrome.As<v8::Object>()->Set(
+        context, V8AtomicString(isolate, "loadTimes"), v8::Null(isolate));
+  }
+};
+
+base::RepeatingClosure& LoadTimesSetterCallback() {
+  static base::NoDestructor<base::RepeatingClosure> callback;
+  return *callback;
+}
+
+// Sets up a sandboxed iframe without allow-scripts, whose script context is
+// therefore not initialized eagerly, containing a child frame named "chrome"
+// with a `loadTimes` setter that runs LoadTimesSetterCallback(). If the
+// sandboxed frame's script context gets initialized, the embedder (see
+// SetChromePropertyOnContextCreationWebFrameClient) invokes that setter.
+class NamedItemInsertionTest : public WebFrameTest {
+ protected:
+  void SetUp() override {
+    WebFrameTest::SetUp();
+    LoadTimesSetterCallback() = base::DoNothing();
+    helper_.Initialize(&client_);
+    frame_test_helpers::LoadHTMLString(MainFrame(),
+                                       "<!DOCTYPE html><body></body>",
+                                       ToKURL("http://example.test/"));
+    MainFrame()->ExecuteScript(
+        WebScriptSource("const sandbox = document.createElement('iframe');"
+                        "sandbox.sandbox = 'allow-same-origin';"
+                        "document.body.appendChild(sandbox);"));
+    sandbox_frame_ =
+        To<LocalFrame>(MainFrame()->GetFrame()->Tree().FirstChild());
+
+    Document& document = SandboxDocument();
+    document.body()->AppendChild(
+        document.CreateRawElement(html_names::kIFrameTag));
+    auto* chrome_frame = To<LocalFrame>(sandbox_frame_->Tree().FirstChild());
+    chrome_frame->Tree().SetName(AtomicString("chrome"));
+
+    v8::Isolate* isolate = Isolate();
+    v8::HandleScope handle_scope(isolate);
+    ScriptState* script_state = ToScriptStateForMainWorld(chrome_frame);
+    ScriptState::Scope scope(script_state);
+    v8::Local<v8::Context> context = script_state->GetContext();
+    v8::Local<v8::Function> getter =
+        v8::Function::New(context,
+                          [](const v8::FunctionCallbackInfo<v8::Value>&) {})
+            .ToLocalChecked();
+    v8::Local<v8::Function> setter =
+        v8::Function::New(context,
+                          [](const v8::FunctionCallbackInfo<v8::Value>&) {
+                            LoadTimesSetterCallback().Run();
+                          })
+            .ToLocalChecked();
+    context->Global()->SetAccessorProperty(V8AtomicString(isolate, "loadTimes"),
+                                           getter, setter);
+  }
+
+  void TearDown() override {
+    LoadTimesSetterCallback().Reset();
+    sandbox_frame_ = nullptr;
+    helper_.Reset();
+    WebFrameTest::TearDown();
+  }
+
+  WebLocalFrameImpl* MainFrame() { return helper_.LocalMainFrame(); }
+  v8::Isolate* Isolate() { return helper_.GetAgentGroupScheduler().Isolate(); }
+  Document& SandboxDocument() { return *sandbox_frame_->GetDocument(); }
+
+  bool SandboxContextIsInitialized() {
+    v8::HandleScope handle_scope(Isolate());
+    return !sandbox_frame_
+                ->WindowProxyMaybeUninitialized(
+                    DOMWrapperWorld::MainWorld(Isolate()))
+                ->ContextIfInitialized()
+                .IsEmpty();
+  }
+
+  // Checks that the named item is exposed on the sandboxed document, once its
+  // script context is initialized.
+  void ExpectNamedItemIsExposed() {
+    LoadTimesSetterCallback() = base::DoNothing();
+    v8::HandleScope handle_scope(Isolate());
+    v8::Local<v8::Value> result =
+        MainFrame()->ExecuteScriptAndReturnValue(WebScriptSource(R"JS(
+          (() => {
+            const doc = document.querySelector('iframe').contentDocument;
+            return doc.target_item === doc.getElementsByName('target_item')[0];
+          })()
+        )JS"));
+    ASSERT_FALSE(result.IsEmpty());
+    EXPECT_TRUE(result->IsTrue());
+  }
+
+  SetChromePropertyOnContextCreationWebFrameClient client_;
+  frame_test_helpers::WebViewHelper helper_;
+  Persistent<LocalFrame> sandbox_frame_;
+};
+
+// Regression test for crbug.com/584687193: inserting a named item from a
+// DocumentFragment must not run script, which could move the remaining
+// fragment children before they are inserted.
+TEST_F(NamedItemInsertionTest, FragmentInsertionDoesNotRunScript) {
+  ASSERT_FALSE(SandboxContextIsInitialized());
+  Document& document = SandboxDocument();
+  Persistent<Element> img = document.CreateRawElement(html_names::kImgTag);
+  img->setAttribute(html_names::kNameAttr, AtomicString("target_item"));
+  Persistent<Element> victim = document.CreateRawElement(html_names::kSpanTag);
+  Persistent<Element> other = document.CreateRawElement(html_names::kDivTag);
+  auto* fragment = DocumentFragment::Create(document);
+  fragment->AppendChild(img);
+  fragment->AppendChild(victim);
+  bool setter_called = false;
+  LoadTimesSetterCallback() = base::BindLambdaForTesting([&]() {
+    setter_called = true;
+    other->AppendChild(victim);
+  });
+
+  document.body()->AppendChild(fragment);
+
+  EXPECT_FALSE(setter_called);
+  EXPECT_FALSE(SandboxContextIsInitialized());
+  EXPECT_EQ(document.body(), img->parentNode());
+  EXPECT_EQ(document.body(), victim->parentNode());
+  EXPECT_TRUE(victim->isConnected());
+  EXPECT_FALSE(other->hasChildren());
+  ExpectNamedItemIsExposed();
+}
+
+// Regression test for crbug.com/584675198: notifying the nodes of an inserted
+// subtree that contains a named item must not run script, which could move
+// the node being notified out of the inserted subtree.
+TEST_F(NamedItemInsertionTest, SubtreeInsertionDoesNotRunScript) {
+  ASSERT_FALSE(SandboxContextIsInitialized());
+  Document& document = SandboxDocument();
+  Persistent<Element> root = document.CreateRawElement(html_names::kDivTag);
+  Persistent<Element> img = document.CreateRawElement(html_names::kImgTag);
+  img->setAttribute(html_names::kNameAttr, AtomicString("target_item"));
+  Persistent<Element> sibling = document.CreateRawElement(html_names::kSpanTag);
+  root->AppendChild(img);
+  root->AppendChild(sibling);
+  Persistent<Element> other = document.CreateRawElement(html_names::kDivTag);
+  Persistent<Element> outside = document.CreateRawElement(html_names::kSpanTag);
+  other->AppendChild(outside);
+  bool setter_called = false;
+  LoadTimesSetterCallback() = base::BindLambdaForTesting([&]() {
+    setter_called = true;
+    other->InsertBefore(img, outside);
+  });
+
+  document.body()->AppendChild(root);
+
+  EXPECT_FALSE(setter_called);
+  EXPECT_FALSE(SandboxContextIsInitialized());
+  EXPECT_EQ(root, img->parentNode());
+  EXPECT_TRUE(img->isConnected());
+  EXPECT_TRUE(sibling->isConnected());
+  EXPECT_FALSE(outside->isConnected());
+  ExpectNamedItemIsExposed();
 }
 
 class TestFindInPageClient : public mojom::blink::FindInPageClient {
@@ -11706,11 +11918,11 @@ TEST(WebFrameGlobalReuseTest, ReuseForMainFrameIfEnabled) {
 class BlobRegistryForSaveImageFromDataURL : public mojom::blink::BlobRegistry {
  public:
   void Register(mojo::PendingReceiver<mojom::blink::Blob> blob,
-                const String& uuid,
                 const String& content_type,
                 const String& content_disposition,
                 Vector<mojom::blink::DataElementPtr> elements,
                 RegisterCallback callback) override {
+    const String uuid = CreateCanonicalUuidString();
     DCHECK_EQ(elements.size(), 1u);
     DCHECK(elements[0]->is_bytes());
 
@@ -11721,7 +11933,7 @@ class BlobRegistryForSaveImageFromDataURL : public mojom::blink::BlobRegistry {
         base::span(*bytes->embedded_data).first(static_cast<uint32_t>(length)));
     mojo::MakeSelfOwnedReceiver(std::make_unique<FakeBlob>(uuid, body),
                                 std::move(blob));
-    std::move(callback).Run();
+    std::move(callback).Run(uuid);
   }
 
   void RegisterFromStream(
@@ -11927,6 +12139,79 @@ TEST_F(WebFrameTest, CopyImageWithImageMap) {
   base::RunLoop(base::RunLoop::Type::kNestableTasksAllowed).RunUntilIdle();
   EXPECT_EQ(String(), frame_host.Result());
   // Explicitly reset to break dependency on locally scoped client.
+  helper.Reset();
+}
+
+TEST_F(WebFrameTest, CopyAndSaveImageCanvas) {
+  TestLocalFrameHostForSaveImageFromDataURL frame_host;
+  frame_test_helpers::WebViewHelper helper;
+  frame_test_helpers::TestWebFrameClient client;
+  frame_host.Init(client.GetRemoteNavigationAssociatedInterfaces());
+  WebViewImpl* web_view = helper.Initialize(&client);
+  web_view->MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+
+  WebLocalFrameImpl* web_frame = web_view->MainFrameImpl();
+  LocalFrame* local_frame = web_frame->GetFrame();
+  Document* document = local_frame->GetDocument();
+  ASSERT_TRUE(document);
+
+  document->body()->SetInnerHTMLWithoutTrustedTypes(
+      "<canvas id='canvas' width='50' height='50' "
+      "style='position:absolute; left:0; top:0; width:50px; height:50px'>"
+      "</canvas>");
+  UpdateAllLifecyclePhases(web_view);
+
+  auto* canvas =
+      To<HTMLCanvasElement>(document->getElementById(AtomicString("canvas")));
+  ASSERT_TRUE(canvas);
+  EXPECT_TRUE(canvas->OriginClean());
+
+  PageTestBase::MockClipboardHostProvider mock_clipboard_host_provider(
+      local_frame->GetBrowserInterfaceBroker());
+  SystemClipboard* system_clipboard = local_frame->GetSystemClipboard();
+  ASSERT_TRUE(system_clipboard);
+  EXPECT_TRUE(system_clipboard->ReadAvailableTypes().empty());
+
+  // Origin-clean canvas can be copied and saved.
+  web_frame->CopyImageAtForTesting(gfx::Point(25, 25));
+  RunPendingTasks();
+
+  Vector<String> types = system_clipboard->ReadAvailableTypes();
+  EXPECT_EQ(2u, types.size());
+  EXPECT_EQ("text/html", types[0]);
+  EXPECT_EQ("image/png", types[1]);
+  EXPECT_GT(system_clipboard->ReadPng(mojom::blink::ClipboardBuffer::kStandard)
+                .size(),
+            0u);
+
+  frame_host.Reset();
+  local_frame->SaveImageAt(gfx::Point(25, 25));
+  frame_host.FlushForTesting();
+  EXPECT_TRUE(frame_host.Result().starts_with("data:image/png;base64,"));
+
+  // Clear the clipboard and mark the canvas as not origin-clean.
+  system_clipboard->WritePlainText("");
+  system_clipboard->CommitWrite();
+  RunPendingTasks();
+  EXPECT_TRUE(system_clipboard->ReadAvailableTypes().empty());
+
+  canvas->SetOriginTainted();
+  ASSERT_FALSE(canvas->OriginClean());
+  EXPECT_TRUE(canvas->ImageSourceURL().IsNull());
+
+  // Non-origin-clean canvas must not be copied to the clipboard or saved.
+  web_frame->CopyImageAtForTesting(gfx::Point(25, 25));
+  RunPendingTasks();
+  EXPECT_TRUE(system_clipboard->ReadAvailableTypes().empty());
+  EXPECT_EQ(0u,
+            system_clipboard->ReadPng(mojom::blink::ClipboardBuffer::kStandard)
+                .size());
+
+  frame_host.Reset();
+  local_frame->SaveImageAt(gfx::Point(25, 25));
+  frame_host.FlushForTesting();
+  EXPECT_EQ(String(), frame_host.Result());
+
   helper.Reset();
 }
 

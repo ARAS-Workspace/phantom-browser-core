@@ -5,6 +5,7 @@
 #include "content/browser/worker_host/dedicated_worker_service_impl.h"
 
 #include <memory>
+#include <tuple>
 #include <utility>
 
 #include "base/command_line.h"
@@ -31,6 +32,7 @@
 #include "content/test/render_document_feature.h"
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/isolation_info.h"
@@ -39,10 +41,12 @@
 #include "services/network/public/mojom/client_security_state.mojom.h"
 #include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/common/tokens/tokens_mojom_traits.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
+#include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
 #include "third_party/blink/public/mojom/loader/fetch_client_settings_object.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/controller_service_worker.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_container.mojom.h"
@@ -82,7 +86,9 @@ class MockDedicatedWorker
         *ancestor_rfh, factory_.BindNewPipeAndPassReceiver(), worker_process_id,
         creator, ancestor_rfh->GetWeakDocumentPtr(),
         blink::StorageKey::CreateFirstParty(origin),
-        net::IsolationInfo::CreateTransient(/*nonce=*/std::nullopt),
+        origin.opaque()
+            ? net::IsolationInfo::CreateTransient(/*nonce=*/std::nullopt)
+            : net::IsolationInfo::CreateForInternalRequest(origin),
         network::mojom::ClientSecurityState::New(), PolicyContainerPolicies(),
         coep_reporter_->GetWeakPtr(), network::GetTestNetworkRestrictionsId());
 
@@ -130,7 +136,8 @@ class MockDedicatedWorker
       mojo::PendingReceiver<blink::mojom::ReportingObserver>
           coep_reporting_observer,
       mojo::PendingReceiver<blink::mojom::ReportingObserver>
-          dip_reporting_observer) override {}
+          dip_reporting_observer,
+      const std::optional<url::Origin>& updated_origin) override {}
   void OnScriptLoadStartFailed() override {}
 
  private:
@@ -143,6 +150,13 @@ class MockDedicatedWorker
 
   mojo::Remote<blink::mojom::BrowserInterfaceBroker> browser_interface_broker_;
   mojo::Remote<blink::mojom::DedicatedWorkerHost> remote_host_;
+  mojo::AssociatedRemote<blink::mojom::ServiceWorkerContainerHost>
+      service_worker_container_host_;
+  blink::mojom::PolicyContainerPoliciesPtr policy_container_policies_;
+  blink::mojom::WorkerMainScriptLoadParamsPtr main_script_load_params_;
+  mojo::AssociatedRemote<blink::mojom::PolicyContainerHost>
+      policy_container_host_;
+  std::optional<url::Origin> updated_origin_;
 };
 
 class DedicatedWorkerServiceImplTest : public RenderViewHostImplTestHarness {
@@ -208,7 +222,7 @@ class DedicatedWorkerServiceImplTest : public RenderViewHostImplTestHarness {
     PolicyContainerPolicies policies =
         WorkerScriptFetcher::ComputePolicyContainerPoliciesForTesting(
             final_response_url, main_script_load_params->response_head.get(),
-            /*creator_policies=*/nullptr);
+            &host->creator_policies_);
     host->DidStartScriptLoad(
         WorkerScriptFetcherResult(std::move(subresource_loader_factories),
                                   std::move(main_script_load_params),
@@ -217,6 +231,10 @@ class DedicatedWorkerServiceImplTest : public RenderViewHostImplTestHarness {
 
   bool HasServiceWorkerHandle(DedicatedWorkerHost* host) const {
     return host->service_worker_handle_ != nullptr;
+  }
+
+  const net::IsolationInfo& GetIsolationInfo(DedicatedWorkerHost* host) const {
+    return host->isolation_info_;
   }
 
  private:
@@ -460,6 +478,38 @@ TEST_F(DedicatedWorkerServiceImplTest, FileUrlSupportInheritance) {
     mock_worker = nullptr;
     observer.RunUntilWorkerEvent();
     EXPECT_TRUE(observer.dedicated_worker_infos().empty());
+  }
+
+  // 5. With WebPreferences::allow_file_access disabled, file_url_support should
+  // be false even if file access or universal access from file URLs is allowed.
+  {
+    blink::web_pref::WebPreferences prefs =
+        web_contents->GetOrCreateWebPreferences();
+    prefs.allow_file_access_from_workers = false;
+    prefs.allow_file_access_from_file_urls = true;
+    prefs.allow_universal_access_from_file_urls = true;
+    web_contents->SetWebPreferences(prefs);
+
+    auto mock_worker = std::make_unique<MockDedicatedWorker>(
+        rfh->GetProcess()->GetID(), rfh->GetGlobalId(), origin);
+    observer.RunUntilWorkerEvent();
+
+    ASSERT_EQ(observer.dedicated_worker_infos().size(), 1u);
+    blink::DedicatedWorkerToken token =
+        observer.dedicated_worker_infos().begin()->first;
+    DedicatedWorkerHost* host =
+        GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(token);
+    ASSERT_TRUE(host);
+    EXPECT_FALSE(host->file_url_support());
+
+    mock_worker = nullptr;
+    observer.RunUntilWorkerEvent();
+    EXPECT_TRUE(observer.dedicated_worker_infos().empty());
+
+    prefs.allow_file_access_from_workers = true;
+    prefs.allow_file_access_from_file_urls = false;
+    prefs.allow_universal_access_from_file_urls = false;
+    web_contents->SetWebPreferences(prefs);
   }
 }
 
@@ -775,6 +825,8 @@ TEST_F(DedicatedWorkerServiceImplTest,
   const GURL kUrl("https://example.com/");
   std::unique_ptr<TestWebContents> web_contents = CreateWebContents(kUrl);
   TestRenderFrameHost* render_frame_host = web_contents->GetPrimaryMainFrame();
+  render_frame_host->SetStorageAccessApiStatus(
+      net::StorageAccessApiStatus::kAccessViaAPI);
   const ChildProcessId render_process_host_id =
       render_frame_host->GetProcess()->GetID();
   const auto origin = url::Origin::Create(kUrl);
@@ -791,7 +843,8 @@ TEST_F(DedicatedWorkerServiceImplTest,
   EXPECT_TRUE(HasServiceWorkerHandle(host));
 
   // Simulate receiving a worker script response with `Content-Security-Policy:
-  // sandbox` (which sets `WebSandboxFlags::kOrigin`).
+  // sandbox` (which sets `WebSandboxFlags::kOrigin`) and a valid
+  // `cache_storage_side_data_writer` capability.
   auto response_head = network::mojom::URLResponseHead::New();
   response_head->parsed_headers = network::mojom::ParsedHeaders::New();
   auto csp = network::mojom::ContentSecurityPolicy::New();
@@ -806,5 +859,83 @@ TEST_F(DedicatedWorkerServiceImplTest,
                      std::move(response_head));
   EXPECT_FALSE(HasServiceWorkerHandle(host));
   EXPECT_FALSE(host->GetServiceWorkerClient());
+}
+
+// Tests that DedicatedWorkerHost::CreateBlobUrlStoreProvider successfully binds
+// the BlobURLStore receiver when the worker has a standard non-opaque origin.
+TEST_F(DedicatedWorkerServiceImplTest, CreateBlobUrlStoreProvider) {
+  TestDedicatedWorkerServiceObserver observer;
+  base::ScopedObservation<DedicatedWorkerService,
+                          DedicatedWorkerService::Observer>
+      scoped_observation(&observer);
+  scoped_observation.Observe(GetDedicatedWorkerService());
+
+  const GURL kUrl("http://example.com/");
+  std::unique_ptr<TestWebContents> web_contents = CreateWebContents(kUrl);
+  TestRenderFrameHost* render_frame_host = web_contents->GetPrimaryMainFrame();
+  const ChildProcessId render_process_host_id =
+      render_frame_host->GetProcess()->GetID();
+  const auto origin = url::Origin::Create(kUrl);
+  auto mock_dedicated_worker = std::make_unique<MockDedicatedWorker>(
+      render_process_host_id, render_frame_host->GetGlobalId(), origin);
+  observer.RunUntilWorkerEvent();
+  EXPECT_EQ(observer.dedicated_worker_infos().size(), 1u);
+  if (observer.dedicated_worker_infos().empty()) {
+    return;
+  }
+  const blink::DedicatedWorkerToken worker_token =
+      observer.dedicated_worker_infos().begin()->first;
+  DedicatedWorkerHost* host =
+      static_cast<DedicatedWorkerServiceImpl*>(GetDedicatedWorkerService())
+          ->GetDedicatedWorkerHostFromToken(worker_token);
+  EXPECT_TRUE(host);
+  if (!host) {
+    return;
+  }
+
+  // Verify that the worker host can create a BlobURLStore provider.
+  mojo::Remote<blink::mojom::BlobURLStore> remote;
+  host->CreateBlobUrlStoreProvider(remote.BindNewPipeAndPassReceiver());
+  EXPECT_TRUE(remote.is_bound());
+}
+
+// Tests that DedicatedWorkerHost::CreateBlobUrlStoreProvider successfully binds
+// the BlobURLStore receiver when the worker has an opaque origin (e.g. data:
+// URL workers).
+TEST_F(DedicatedWorkerServiceImplTest, CreateBlobUrlStoreProviderOpaqueOrigin) {
+  TestDedicatedWorkerServiceObserver observer;
+  base::ScopedObservation<DedicatedWorkerService,
+                          DedicatedWorkerService::Observer>
+      scoped_observation(&observer);
+  scoped_observation.Observe(GetDedicatedWorkerService());
+
+  const GURL kUrl("http://example.com/");
+  std::unique_ptr<TestWebContents> web_contents = CreateWebContents(kUrl);
+  TestRenderFrameHost* render_frame_host = web_contents->GetPrimaryMainFrame();
+  const ChildProcessId render_process_host_id =
+      render_frame_host->GetProcess()->GetID();
+  const auto origin = url::Origin();
+  auto mock_dedicated_worker = std::make_unique<MockDedicatedWorker>(
+      render_process_host_id, render_frame_host->GetGlobalId(), origin);
+  observer.RunUntilWorkerEvent();
+  EXPECT_EQ(observer.dedicated_worker_infos().size(), 1u);
+  if (observer.dedicated_worker_infos().empty()) {
+    return;
+  }
+  const blink::DedicatedWorkerToken worker_token =
+      observer.dedicated_worker_infos().begin()->first;
+  DedicatedWorkerHost* host =
+      static_cast<DedicatedWorkerServiceImpl*>(GetDedicatedWorkerService())
+          ->GetDedicatedWorkerHostFromToken(worker_token);
+  EXPECT_TRUE(host);
+  if (!host) {
+    return;
+  }
+
+  // Verify that the worker host with an opaque origin can create a
+  // BlobURLStore provider.
+  mojo::Remote<blink::mojom::BlobURLStore> remote;
+  host->CreateBlobUrlStoreProvider(remote.BindNewPipeAndPassReceiver());
+  EXPECT_TRUE(remote.is_bound());
 }
 }  // namespace content

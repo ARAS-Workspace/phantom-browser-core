@@ -34,6 +34,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/base_window.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
 #include "chrome/browser/sessions/session_restore.h"
@@ -112,8 +113,9 @@ class WebAuthFlowBrowserTest : public PlatformBrowserTest {
 
     web_auth_flow_ = std::make_unique<WebAuthFlow>(
         &mock_web_auth_flow_delegate_, profile, url, mode,
-        /*user_gesture=*/true, abort_on_load_for_non_interactive,
-        timeout_for_non_interactive, popup_bounds);
+        /*user_gesture=*/true, /*initiator_origin=*/std::nullopt,
+        abort_on_load_for_non_interactive, timeout_for_non_interactive,
+        popup_bounds);
 
     timeout_task_runner_ = base::MakeRefCounted<base::TestMockTimeTaskRunner>();
     web_auth_flow_->SetClockForTesting(timeout_task_runner_->GetMockTickClock(),

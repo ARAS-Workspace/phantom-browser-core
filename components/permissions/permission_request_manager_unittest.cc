@@ -20,6 +20,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "components/content_settings/core/common/content_settings_types.h"
@@ -730,6 +731,96 @@ TEST_F(PermissionRequestManagerTest, DuplicateRequest) {
     EXPECT_TRUE(request2_dupe_state.finished);
     EXPECT_TRUE(request2_state.finished);
   }
+}
+
+TEST_F(PermissionRequestManagerTest,
+       GeolocationDifferentPromptTypeNotCoalesced) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      content_settings::features::kApproximateGeolocationPermission);
+
+  MockPermissionRequest::MockPermissionRequestState request_approximate_state;
+  MockPermissionRequest::MockPermissionRequestState request_upgrade_state;
+
+  auto request_approximate = std::make_unique<MockPermissionRequest>(
+      GURL(MockPermissionRequest::kDefaultOrigin), RequestType::kGeolocation,
+      PermissionRequestGestureType::GESTURE,
+      GeolocationPromptType::kApproximateOnly,
+      request_approximate_state.GetWeakPtr());
+  auto request_upgrade = std::make_unique<MockPermissionRequest>(
+      GURL(MockPermissionRequest::kDefaultOrigin), RequestType::kGeolocation,
+      PermissionRequestGestureType::GESTURE,
+      GeolocationPromptType::kUpgradeToPrecise,
+      request_upgrade_state.GetWeakPtr());
+
+  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                       std::move(request_approximate));
+  WaitForBubbleToBeShown();
+  EXPECT_TRUE(prompt_factory_->is_visible());
+  EXPECT_EQ(prompt_factory_->request_count(), 1);
+
+  // A precise/upgrade request must not be coalesced into duplicate_requests_
+  // of an approximate-only request
+  // (https://issues.chromium.org/issues/569012366).
+  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                       std::move(request_upgrade));
+  EXPECT_FALSE(request_approximate_state.finished);
+  EXPECT_FALSE(request_upgrade_state.finished);
+
+  // Accept the approximate prompt. Only the approximate request should finish.
+  Accept();
+  EXPECT_TRUE(request_approximate_state.finished);
+  EXPECT_TRUE(request_approximate_state.granted);
+  EXPECT_FALSE(request_upgrade_state.finished);
+
+  // The upgrade request must be shown as its own separate prompt.
+  WaitForBubbleToBeShown();
+  EXPECT_TRUE(prompt_factory_->is_visible());
+  EXPECT_EQ(prompt_factory_->request_count(), 1);
+
+  // Accept the upgrade prompt.
+  Accept();
+  EXPECT_TRUE(request_upgrade_state.finished);
+  EXPECT_TRUE(request_upgrade_state.granted);
+  EXPECT_FALSE(prompt_factory_->is_visible());
+}
+
+TEST_F(PermissionRequestManagerTest, GeolocationSamePromptTypeCoalesced) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      content_settings::features::kApproximateGeolocationPermission);
+
+  MockPermissionRequest::MockPermissionRequestState request1_state;
+  MockPermissionRequest::MockPermissionRequestState request2_state;
+
+  auto request1 = std::make_unique<MockPermissionRequest>(
+      GURL(MockPermissionRequest::kDefaultOrigin), RequestType::kGeolocation,
+      PermissionRequestGestureType::GESTURE,
+      GeolocationPromptType::kApproximateOnly, request1_state.GetWeakPtr());
+  auto request2 = std::make_unique<MockPermissionRequest>(
+      GURL(MockPermissionRequest::kDefaultOrigin), RequestType::kGeolocation,
+      PermissionRequestGestureType::GESTURE,
+      GeolocationPromptType::kApproximateOnly, request2_state.GetWeakPtr());
+
+  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                       std::move(request1));
+  WaitForBubbleToBeShown();
+  EXPECT_TRUE(prompt_factory_->is_visible());
+  EXPECT_EQ(prompt_factory_->request_count(), 1);
+
+  // A request with the same prompt type should be coalesced as a duplicate.
+  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                       std::move(request2));
+  EXPECT_FALSE(request1_state.finished);
+  EXPECT_FALSE(request2_state.finished);
+
+  // Accepting the visible prompt resolves both requests simultaneously.
+  Accept();
+  EXPECT_TRUE(request1_state.finished);
+  EXPECT_TRUE(request1_state.granted);
+  EXPECT_TRUE(request2_state.finished);
+  EXPECT_TRUE(request2_state.granted);
+  EXPECT_FALSE(prompt_factory_->is_visible());
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -2681,6 +2772,65 @@ TEST_F(PermissionRequestManagerSameOriginGestureTest,
     EXPECT_TRUE(request_state.granted);
   }
 }
+
+#if defined(ADDRESS_SANITIZER)
+namespace {
+
+class SyncDestroyUiSelector : public PermissionUiSelector {
+ public:
+  explicit SyncDestroyUiSelector(content::RenderViewHostTestHarness* harness)
+      : harness_(harness) {}
+
+  void SelectUiToUse(content::WebContents* web_contents,
+                     PermissionRequest* request,
+                     DecisionMadeCallback callback) override {
+    harness_->DeleteContents();
+    std::move(callback).Run(
+        PermissionUiSelector::Decision::UseNormalUiAndShowNoWarning());
+  }
+
+  bool IsPermissionRequestSupported(RequestType request_type) override {
+    return true;
+  }
+  void Cancel() override {}
+
+ private:
+  raw_ptr<content::RenderViewHostTestHarness> harness_;
+};
+
+}  // namespace
+
+// This test reproduces a Use-After-Free (UAF) scenario where a permission UI
+// selector synchronously destroys the WebContents during SelectUiToUse().
+// Destroying the WebContents triggers the destruction of
+// PermissionRequestManager. We register two selectors: the first triggers
+// destruction, and the second forces the permission_ui_selectors_ loop to
+// evaluate the next index. Without the weak_this guard, evaluating
+// permission_ui_selectors_.size() on the destroyed manager constitutes a UAF,
+// which is caught deterministically by AddressSanitizer (ASan).
+TEST_F(PermissionRequestManagerTest, UAFOnWebContentsDestroyedInFullscreen) {
+  manager_->add_permission_ui_selector_for_testing(
+      std::make_unique<SyncDestroyUiSelector>(this));
+  MockNotificationGeolocationPermissionUiSelector::CreateForManager(
+      manager_, PermissionUiSelector::Decision::UseNormalUiAndShowNoWarning(),
+      /*async_delay=*/std::nullopt);
+
+  MockPermissionRequest::MockPermissionRequestState request_state;
+  auto request = std::make_unique<MockPermissionRequest>(
+      RequestType::kNotifications, PermissionRequestGestureType::NO_GESTURE,
+      request_state.GetWeakPtr());
+  auto* manager = manager_.get();
+  // Reset the test's raw_ptr<PermissionRequestManager> to avoid a dangling
+  // pointer warning when the WebContents and its attached manager are
+  // synchronously destroyed during the test.
+  manager_ = nullptr;
+  manager->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                      std::move(request));
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return web_contents() == nullptr; }));
+}
+#endif  // defined(ADDRESS_SANITIZER)
 
 class PermissionRequestManagerEnforceGestureTest
     : public PermissionRequestManagerTest,

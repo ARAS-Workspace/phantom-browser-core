@@ -1330,6 +1330,19 @@ class MODULES_EXPORT AXObjectCacheImpl : public AXObjectCacheBase {
 
   RadioButtonGroup* GetCachedRadioButtonGroup(HTMLInputElement* radio_button);
   void RemoveFromRadioButtonGroupCache(AXID id);
+
+  // Marks all radio buttons in `dirty_radio_button_peers_` dirty, then clears
+  // it.
+  void MarkRadioButtonPeersDirty();
+
+  // HTML radio button peers whose group had a member removed during immediate
+  // tree updates. Deferred to `MarkRadioButtonPeersDirty()` so peer
+  // invalidation does not mutate ancestor subtrees during `RemoveSubtree()`.
+  HashSet<AXID> dirty_radio_button_peers_;
+
+  // True while an outer RemoveSubtree() or RemoveIncludedSubtree() is running.
+  bool in_remove_subtree_ = false;
+
   RadioButtonGroup* ComputeAndCacheRadioButtonGroup(
       HTMLInputElement* radio_button,
       AXObject* ax_object);

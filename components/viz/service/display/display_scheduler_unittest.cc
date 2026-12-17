@@ -56,6 +56,9 @@ class TestDisplayDamageTracker : public DisplayDamageTracker {
     if (display_damaged) {
       undrawn_surfaces_.insert(surface_id);
     }
+    if (surface_id == root_surface_id_) {
+      UpdateRootFrameMissing();
+    }
     HandleInteraction interaction = is_handling_interaction
                                         ? HandleInteraction::kYes
                                         : HandleInteraction::kNo;
@@ -174,12 +177,22 @@ class TestDisplayScheduler : public DisplayScheduler {
   }
 
   void BeginFrameDeadlineForTest() {
+    RunMissedBeginFrameIfScheduled();
+    OnBeginFrameDeadline();
+  }
+
+  void RunMissedBeginFrameIfScheduled() {
     // Ensure that any missed BeginFrames were handled by the scheduler. We need
     // to run the scheduled task ourselves since the NullTaskRunner won't.
     if (!missed_begin_frame_task_.IsCancelled()) {
       missed_begin_frame_task_.callback().Run();
     }
-    OnBeginFrameDeadline();
+  }
+
+  void ForceSwapForPreviousFrameIfScheduled() {
+    if (!swap_for_previous_frame_task_.IsCancelled()) {
+      swap_for_previous_frame_task_.callback().Run();
+    }
   }
 
   void ScheduleBeginFrameDeadline() override {
@@ -832,7 +845,11 @@ TEST_P(DisplaySchedulerTest, RootFrameMissing) {
   // a BeginFrame while the root frame is missing.
   EXPECT_EQ(late_deadline, scheduler_->DesiredBeginFrameDeadlineTimeForTest());
   damage_tracker_->SetRootFrameMissingForTest(false);
+  EXPECT_FALSE(scheduler_->inside_begin_frame_deadline_interval());
+  scheduler_->RunMissedBeginFrameIfScheduled();
   EXPECT_TRUE(scheduler_->inside_begin_frame_deadline_interval());
+  EXPECT_LT(base::TimeTicks(),
+            scheduler_->DesiredBeginFrameDeadlineTimeForTest());
   SurfaceDamaged(root_surface_id);
   EXPECT_EQ(base::TimeTicks(),
             scheduler_->DesiredBeginFrameDeadlineTimeForTest());
@@ -1300,8 +1317,10 @@ TEST_P(DisplaySchedulerMultipleSwapsperVsyncTest, AllowMultipleSwapsPerVsync) {
   // Late damage for BF2 arrives (after deadline, while idle).
   BeginFrameAck bf2_ack(bf2_args, true);
   damage_tracker_->SurfaceDamagedForTest(root_surface_id, bf2_ack, true);
-  // Should draw synchronously because we are idle and damage is for current
-  // frame (BF2). Swap 2.
+  // Should not draw synchronously inside OnDisplayDamaged, but via posted task.
+  EXPECT_EQ(1, client_.draw_and_swap_count());
+  scheduler_->ForceSwapForPreviousFrameIfScheduled();
+  // Swap 2.
   EXPECT_EQ(2, client_.draw_and_swap_count());
   EXPECT_FALSE(scheduler_->inside_begin_frame_deadline_interval());
   EXPECT_EQ(bf2_args.frame_id, client_.last_params().begin_frame_args.frame_id);
@@ -1371,7 +1390,9 @@ TEST_P(DisplaySchedulerMultipleSwapsperVsyncTest,
   BeginFrameAck bf2_ack(bf2_args, true);
   damage_tracker_->SurfaceDamagedForTest(root_surface_id, bf2_ack, true);
 
-  // Causes Frame2 to be synchronously drawn.
+  // Causes Frame2 to be drawn when the posted immediate swap task runs.
+  EXPECT_EQ(1, client_.draw_and_swap_count());
+  scheduler_->ForceSwapForPreviousFrameIfScheduled();
   EXPECT_EQ(2, client_.draw_and_swap_count());
   EXPECT_FALSE(scheduler_->inside_begin_frame_deadline_interval());
 
@@ -1379,7 +1400,8 @@ TEST_P(DisplaySchedulerMultipleSwapsperVsyncTest,
   BeginFrameAck bf3_ack(bf3_args, true);
   damage_tracker_->SurfaceDamagedForTest(root_surface_id, bf3_ack, true);
 
-  // Should NOT draw synchronously (current frame).
+  // Should NOT schedule an immediate swap for the current frame.
+  scheduler_->ForceSwapForPreviousFrameIfScheduled();
   EXPECT_EQ(2, client_.draw_and_swap_count());
 
   // Trigger deadline for BF3 manually.
@@ -1436,15 +1458,17 @@ TEST_P(DisplaySchedulerMultipleSwapsperVsyncTest,
   // Late damage for Child 1 (BF2) arrives.
   BeginFrameAck bf2_ack_child1(bf2_args, true);
   damage_tracker_->SurfaceDamagedForTest(child1_sid, bf2_ack_child1, true);
-  // Should draw synchronously because we are idle and damage is for current
-  // frame (BF2). Swap 2.
+  EXPECT_EQ(1, client_.draw_and_swap_count());
+  scheduler_->ForceSwapForPreviousFrameIfScheduled();
+  // Swap 2.
   EXPECT_EQ(2, client_.draw_and_swap_count());
   EXPECT_EQ(bf2_args.frame_id, client_.last_params().begin_frame_args.frame_id);
 
   // Late damage for Child 2 (BF2) arrives.
   BeginFrameAck bf2_ack_child2(bf2_args, true);
   damage_tracker_->SurfaceDamagedForTest(child2_sid, bf2_ack_child2, true);
-  // Should NOT draw synchronously again because we already drew BF2.
+  scheduler_->ForceSwapForPreviousFrameIfScheduled();
+  // Should NOT draw again because we already drew BF2.
   EXPECT_EQ(2, client_.draw_and_swap_count());
 }
 
@@ -1478,7 +1502,8 @@ TEST_P(DisplaySchedulerMultipleSwapsperVsyncTest,
   // Late damage for BF2 arrives (after deadline, while idle).
   BeginFrameAck bf2_ack(last_begin_frame_args_, true);
   damage_tracker_->SurfaceDamagedForTest(root_surface_id, bf2_ack, true);
-  // Should NOT draw synchronously because we don't have possible deadlines.
+  scheduler_->ForceSwapForPreviousFrameIfScheduled();
+  // Should NOT draw because we don't have possible deadlines.
   EXPECT_EQ(1, client_.draw_and_swap_count());
 }
 
@@ -1518,6 +1543,7 @@ TEST_P(DisplaySchedulerMultipleSwapsperVsyncTest,
   // Late damage for BF2 arrives (while idle).
   BeginFrameAck bf2_ack(last_begin_frame_args_, true);
   damage_tracker_->SurfaceDamagedForTest(root_surface_id, bf2_ack, true);
+  scheduler_->ForceSwapForPreviousFrameIfScheduled();
 
   // Verify it was resolved as kDrawnLate.
   EXPECT_THAT(client_.GetAndClearDidFinishFrameCalls(),
@@ -1565,6 +1591,7 @@ TEST_P(DisplaySchedulerMultipleSwapsperVsyncTest,
   // Late damage for BF2 arrives.
   BeginFrameAck bf2_ack(last_begin_frame_args_, true);
   damage_tracker_->SurfaceDamagedForTest(root_surface_id, bf2_ack, true);
+  scheduler_->ForceSwapForPreviousFrameIfScheduled();
 
   // Should NOT draw because deadline was missed.
   EXPECT_EQ(1, client().draw_and_swap_count());
@@ -1664,5 +1691,52 @@ INSTANTIATE_TEST_SUITE_P(,
                                       ? "DisplaySchedulerAsClient_Enabled"
                                       : "DisplaySchedulerAsClient_Disabled";
                          });
+
+TEST_F(DisplaySchedulerTest, RootFrameMissingDoesNotDrawSynchronously) {
+  SurfaceId root_surface_id(
+      kArbitraryFrameSinkId,
+      LocalSurfaceId(1, base::UnguessableToken::Create()));
+  SurfaceId sid1(kArbitraryFrameSinkId,
+                 LocalSurfaceId(2, base::UnguessableToken::Create()));
+
+  scheduler_->SetVisible(true);
+  SetNewRootSurface(root_surface_id);
+  damage_tracker_->SetRootFrameMissingForTest(true);
+
+  // Start a BeginFrame while the root frame is missing and damage a child
+  // surface so `needs_draw_` is true, with a late deadline scheduled.
+  AdvanceTimeAndBeginFrameForTest({sid1});
+  SurfaceDamaged(sid1);
+  EXPECT_TRUE(scheduler_->inside_begin_frame_deadline_interval());
+  EXPECT_EQ(1u, fake_begin_frame_source_.num_observers());
+
+  // A second BeginFrame arrives before the previous late deadline fires.
+  // OnBeginFrameContinuation runs the previous deadline (which stops observing
+  // BeginFrames because the root frame is still missing) and starts a new
+  // deadline interval.
+  AdvanceTimeAndBeginFrameForTest({sid1, root_surface_id});
+  EXPECT_EQ(0u, fake_begin_frame_source_.num_observers());
+  EXPECT_TRUE(scheduler_->inside_begin_frame_deadline_interval());
+  EXPECT_EQ(0, client_.draw_and_swap_count());
+
+  // A third BeginFrame ticks on the source while the scheduler is not
+  // observing.
+  AdvanceTimeAndBeginFrameForTest({sid1, root_surface_id});
+  EXPECT_EQ(0u, fake_begin_frame_source_.num_observers());
+  EXPECT_TRUE(scheduler_->inside_begin_frame_deadline_interval());
+
+  // When the root frame becomes available during surface activation,
+  // OnRootFrameMissing(false) re-adds the BeginFrameObserver and receives a
+  // MISSED BeginFrame. It must not synchronously run DrawAndSwap().
+  SurfaceDamaged(root_surface_id);
+  EXPECT_EQ(1u, fake_begin_frame_source_.num_observers());
+  EXPECT_EQ(0, client_.draw_and_swap_count());
+
+  // Running the posted missed BeginFrame task triggers the pending deadline
+  // from the second BeginFrame and draws asynchronously.
+  scheduler_->RunMissedBeginFrameIfScheduled();
+  EXPECT_EQ(1, client_.draw_and_swap_count());
+  EXPECT_TRUE(scheduler_->inside_begin_frame_deadline_interval());
+}
 }  // namespace
 }  // namespace viz

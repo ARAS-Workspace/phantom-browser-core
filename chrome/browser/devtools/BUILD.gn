@@ -193,6 +193,9 @@ static_library("devtools") {
       "//components/metrics/structured:structured_events",
       "//components/signin/public/base:signin_switches",
       "//components/viz/host",
+      "//ui/base",
+      "//ui/base/interaction",
+      "//ui/base/mojom:ui_base_types",
       "//ui/shell_dialogs",
     ]
     deps += [ "//chrome/browser:certificate_viewer" ]
@@ -434,6 +437,7 @@ source_set("unit_tests") {
     "//chrome/test:test_support",
     "//content/test:test_support",
     "//testing/gtest",
+    "//ui/base:test_support",
   ]
 
   if (enable_devtools_frontend) {

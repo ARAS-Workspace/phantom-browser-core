@@ -40,9 +40,14 @@ void PerContextData::Trace(cppgc::Visitor* visitor) const {}
 
 // static
 PerContextData* PerContextData::From(v8::Local<v8::Context> context) {
-  return context->GetAlignedPointerFromEmbedderData<PerContextData>(
-      v8::Isolate::GetCurrent(), kGinPerContextDataIndex,
-      static_cast<v8::CppHeapPointerTag>(gin::kGinPerContextData));
+  PerContextData* data =
+      context->GetAlignedPointerFromEmbedderData<PerContextData>(
+          v8::Isolate::GetCurrent(), kGinPerContextDataIndex,
+          static_cast<v8::CppHeapPointerTag>(gin::kGinPerContextData));
+  if (data) {
+    data->context_holder_->CheckContext(context);
+  }
+  return data;
 }
 
 }  // namespace gin

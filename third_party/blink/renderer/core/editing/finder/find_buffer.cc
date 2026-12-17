@@ -82,6 +82,13 @@ bool FindBuffer::ShouldIgnoreContents(const Node& node) {
       if (!select->SuggestedValue().empty()) {
         return true;
       }
+      // The suggested option can have an empty value while its label is shown
+      // in the autofill popover.
+      const HTMLSelectElement::SelectAutofillPreviewElement* preview =
+          select->GetAutofillPreviewElement();
+      if (preview && preview->popoverOpen()) {
+        return true;
+      }
     }
   }
 

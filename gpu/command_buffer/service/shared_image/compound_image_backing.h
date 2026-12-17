@@ -33,6 +33,10 @@ class SharedImageCopyManager;
 class SharedImageFactory;
 class SharedImageFactoryRef;
 
+namespace gles2 {
+class GLES2DecoderPassthroughCompoundImageTest;
+}  // namespace gles2
+
 // TODO(kylechar): Merge with OzoneImageBacking::AccessStream enum.
 //
 // LINT.IfChange(SharedImageAccessStream)
@@ -239,8 +243,9 @@ class GPU_GLES2_EXPORT CompoundImageBacking
   // be copied into it.
   // 3. Anytime a copy is performend between backings, the src backing's cleared
   // rect will be xfered to the dst backing.
-  // 4. If there is a shm backing, entire CompoundImageBacking as well all the
-  // created gpu backings will be marked as cleared always.
+  // 4. If there is a shm backing, CompoundImageBacking starts logically
+  // cleared, while newly created GPU backings remain uncleared until first
+  // access uploads from shared memory.
   void SetClearedRect(const gfx::Rect& cleared_rect) override;
 
   void OnAddSecondaryReference() override;
@@ -309,6 +314,7 @@ class GPU_GLES2_EXPORT CompoundImageBacking
  private:
   friend class CompoundImageBackingTest;
   friend class D3DImageBackingFactoryTest;
+  friend class gles2::GLES2DecoderPassthroughCompoundImageTest;
 
   // Holds one element, aka SharedImageBacking and related information, that
   // makes up the compound.
@@ -351,12 +357,17 @@ class GPU_GLES2_EXPORT CompoundImageBacking
   // TODO(crbug.com/40276878): Remove this method once we figure out the mapping
   // between SharedImageUsage and BufferUsage and no longer need to use
   // BufferUsage.
+  // If `shared_image_factory` is non-null, dynamic backing allocation is
+  // possible, which lets tests exercise the path where GetOrAllocateBacking()
+  // allocates an additional element because no existing element supports the
+  // requested access stream.
   static std::unique_ptr<SharedImageBacking> CreateSharedMemoryForTesting(
       SharedImageBackingFactory* gpu_backing_factory,
       scoped_refptr<SharedImageCopyManager> copy_manager,
       const Mailbox& mailbox,
       const SharedImageInfo& si_info,
-      gfx::BufferUsage buffer_usage);
+      gfx::BufferUsage buffer_usage,
+      scoped_refptr<SharedImageFactoryRef> shared_image_factory = nullptr);
 
   CompoundImageBacking(
       const Mailbox& mailbox,
@@ -411,8 +422,8 @@ class GPU_GLES2_EXPORT CompoundImageBacking
       const AccessParams& params,
       std::unique_ptr<SharedImageBacking>& out_transient_backing);
 
-  // Returns the gpu backing from the list of |element_| which has a shm and a
-  // gpu backing.
+  // Returns the GPU backing that holds the latest content from |elements_|, or
+  // nullptr if no GPU backing holds the latest content.
   SharedImageBacking* GetGpuBacking();
 
   bool HasLatestContent(ElementHolder& element);

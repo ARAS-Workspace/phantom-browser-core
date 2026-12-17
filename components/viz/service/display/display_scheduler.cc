@@ -71,6 +71,10 @@ bool DisplayScheduler::BeginFrameObserver::OnBeginFrameDerivedImpl(
     const BeginFrameArgs& args) {
   if (base::FeatureList::IsEnabled(features::kDisplaySchedulerAsClient)) {
     return true;
+  } else if (args.type == BeginFrameArgs::MISSED &&
+             scheduler_->post_missed_begin_frame_) {
+    scheduler_->PostMissedBeginFrame(args);
+    return true;
   } else {
     return scheduler_->OnBeginFrame(args);
   }
@@ -85,7 +89,6 @@ DisplayScheduler::DisplayScheduler(BeginFrameSource* begin_frame_source,
       begin_frame_source_(begin_frame_source),
       task_runner_(task_runner),
       last_undrawn_begin_frame_args_(std::nullopt),
-      inside_surface_damaged_(false),
       visible_(false),
       output_surface_lost_(false),
       inside_begin_frame_deadline_interval_(false),
@@ -155,6 +158,7 @@ void DisplayScheduler::SetVisible(bool visible) {
   visible_ = visible;
   if (!visible_) {
     last_undrawn_begin_frame_args_ = std::nullopt;
+    swap_for_previous_frame_task_.Cancel();
     decider_.OnDisplayInvisible();
   }
   // If going invisible, we'll stop observing begin frames once we try
@@ -170,23 +174,23 @@ void DisplayScheduler::OnRootFrameMissing(bool missing) {
 
 void DisplayScheduler::OnDisplayDamaged(SurfaceId surface_id,
                                         BeginFrameId frame_id) {
-  // We may cause a new BeginFrame to be run inside this method, but to help
-  // avoid being reentrant to the caller of SurfaceDamaged, track when this is
-  // happening with |inside_surface_damaged_|.
-  base::AutoReset<bool> auto_reset(&inside_surface_damaged_, true);
-
   needs_draw_ = true;
-  MaybeStartObservingBeginFrames();
-  UpdateHasPendingSurfaces();
 
   if (allow_multiple_swaps_per_vsync_ && CanDrawForPreviousFrame(frame_id)) {
-    // Note: In case of multiple surfaces submitting late damage only the first
-    // one will cause the immediate swap, as a `last_undrawn_begin_frame_args_`
-    // gets reset when a successful DrawAndSwap takes place.
-    ForceImmediateSwapForPreviousFrame();
-    return;
+    // Post the swap task before`MaybeStartObservingBeginFrames() so that if
+    // re-adding the BeginFrameObserver triggers a `MISSED` BeginFrame, the
+    // previous frame swap task is queued ahead of `missed_begin_frame_task_`.
+    if (swap_for_previous_frame_task_.IsCancelled()) {
+      swap_for_previous_frame_task_.Reset(
+          base::BindOnce(&DisplayScheduler::AttemptSwapForPreviousFrame,
+                         base::Unretained(this)));
+      task_runner_->PostTask(FROM_HERE,
+                             swap_for_previous_frame_task_.callback());
+    }
   }
 
+  MaybeStartObservingBeginFrames();
+  UpdateHasPendingSurfaces();
   ScheduleBeginFrameDeadline();
 }
 
@@ -407,22 +411,6 @@ bool DisplayScheduler::OnBeginFrame(const BeginFrameArgs& args) {
   TRACE_EVENT2("viz", "DisplayScheduler::BeginFrame", "args", args.AsValue(),
                "now", now);
 
-  if (inside_surface_damaged_) {
-    // Repost this so that we don't run a missed BeginFrame on the same
-    // callstack. Otherwise we end up running unexpected scheduler actions
-    // immediately while inside some other action (such as submitting a
-    // CompositorFrame for a SurfaceFactory).
-    DCHECK_EQ(args.type, BeginFrameArgs::MISSED);
-    DCHECK(missed_begin_frame_task_.IsCancelled());
-    missed_begin_frame_task_.Reset(
-        base::BindOnce(base::IgnoreResult(&DisplayScheduler::OnBeginFrame),
-                       // The CancelableOnceCallback will not run after it is
-                       // destroyed, which happens when |this| is destroyed.
-                       base::Unretained(this), args));
-    task_runner_->PostTask(FROM_HERE, missed_begin_frame_task_.callback());
-    return true;
-  }
-
   // Save the |BeginFrameArgs| as the callback (missed_begin_frame_task_) can be
   // destroyed if we StopObservingBeginFrames(), and it would take the |args|
   // with it. Instead save the args and cancel the |missed_begin_frame_task_|.
@@ -431,6 +419,7 @@ bool DisplayScheduler::OnBeginFrame(const BeginFrameArgs& args) {
   // missed frame. Also if this was the missed frame, drop the Callback inside
   // it.
   missed_begin_frame_task_.Cancel();
+  swap_for_previous_frame_task_.Cancel();
 
   // Although this always runs "in sequence" with the VizCompositorThread, it
   // may run on another thread (see use of `RunOrPostTask` in
@@ -546,7 +535,7 @@ void DisplayScheduler::SetNeedsOneBeginFrame(const BeginFrameArgs& args,
                                              bool needs_draw) {
   // If we are not currently observing BeginFrames because needs_draw_ is false,
   // we will stop observing again after one BeginFrame in AttemptDrawAndSwap().
-  StartObservingBeginFrames();
+  StartObservingBeginFrames(/*post_missed_begin_frame=*/false);
   if (needs_draw)
     needs_draw_ = true;
   if (base::FeatureList::IsEnabled(features::kNoLateBeginFrames) &&
@@ -561,22 +550,44 @@ void DisplayScheduler::SetNeedsOneBeginFrame(const BeginFrameArgs& args,
 
 void DisplayScheduler::MaybeStartObservingBeginFrames() {
   if (ShouldDraw())
-    StartObservingBeginFrames();
+    StartObservingBeginFrames(/*post_missed_begin_frame=*/true);
 }
 
-void DisplayScheduler::StartObservingBeginFrames() {
+void DisplayScheduler::PostMissedBeginFrame(const BeginFrameArgs& args) {
+  // Post the missed begin frame to avoid running unexpected scheduler actions
+  // immediately while inside some other action.
+  DCHECK(missed_begin_frame_task_.IsCancelled());
+  missed_begin_frame_task_.Reset(
+      base::BindOnce(base::IgnoreResult(&DisplayScheduler::OnBeginFrame),
+                     // The CancelableOnceCallback will not run after it is
+                     // destroyed, which happens when |this| is destroyed.
+                     base::Unretained(this), args));
+  task_runner_->PostTask(FROM_HERE, missed_begin_frame_task_.callback());
+}
+
+void DisplayScheduler::StartObservingBeginFrames(bool post_missed_begin_frame) {
   if (!observing_begin_frame_source_) {
-    begin_frame_source_->AddObserver(&begin_frame_observer_);
+    observing_begin_frame_source_ = true;
+    {
+      // Without kDisplaySchedulerAsClient the source can deliver a missed begin
+      // frame from inside AddObserver().
+      base::AutoReset<bool> auto_reset(&post_missed_begin_frame_,
+                                       post_missed_begin_frame);
+      begin_frame_source_->AddObserver(&begin_frame_observer_);
+    }
     // TODO(crbug.com/40900977): Some tests still have reliance on Missed
     // begin frames. We should update the test helpers.
     if (base::FeatureList::IsEnabled(features::kDisplaySchedulerAsClient)) {
       auto args = begin_frame_observer_.LastUsedBeginFrameArgs();
       if (args.IsValid() && args.type == BeginFrameArgs::MISSED &&
           args.frame_time > current_begin_frame_args_.frame_time) {
-        OnBeginFrame(begin_frame_observer_.LastUsedBeginFrameArgs());
+        if (post_missed_begin_frame) {
+          PostMissedBeginFrame(args);
+        } else {
+          OnBeginFrame(args);
+        }
       }
     }
-    observing_begin_frame_source_ = true;
   }
 }
 
@@ -657,12 +668,15 @@ bool DisplayScheduler::CanDrawForPreviousFrame(
   return true;
 }
 
-void DisplayScheduler::ForceImmediateSwapForPreviousFrame() {
+void DisplayScheduler::AttemptSwapForPreviousFrame() {
   TRACE_EVENT0("viz", "DisplayScheduler::ForceImmediateSwapForPreviousFrame");
-  CHECK(last_undrawn_begin_frame_args_.has_value());
-  // Synchronous draw and swap as part of display damage notification makes sure
-  // begin frame task is ran separately using `missed_begin_frame_task_`.
-  CHECK(!inside_begin_frame_deadline_interval_);
+  swap_for_previous_frame_task_.Cancel();
+
+  if (!last_undrawn_begin_frame_args_.has_value() ||
+      !CanDrawForPreviousFrame(last_undrawn_begin_frame_args_->frame_id)) {
+    return;
+  }
+
   // `last_undrawn_begin_frame_args_` could be reset in case of successful draw
   // and swap, so make a copy.
   auto begin_frame_args = *last_undrawn_begin_frame_args_;
@@ -801,6 +815,8 @@ void DisplayScheduler::ScheduleBeginFrameDeadline() {
 
 bool DisplayScheduler::AttemptDrawAndSwap(
     const BeginFrameArgs& begin_frame_args) {
+  swap_for_previous_frame_task_.Cancel();
+
   if (!last_undrawn_begin_frame_args_ ||
       begin_frame_args.frame_id != last_undrawn_begin_frame_args_->frame_id) {
     inside_begin_frame_deadline_interval_ = false;

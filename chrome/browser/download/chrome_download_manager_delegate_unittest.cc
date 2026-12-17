@@ -33,6 +33,7 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/download/download_core_service_factory.h"
 #include "chrome/browser/download/download_core_service_impl.h"
+#include "chrome/browser/download/download_file_picker.h"
 #include "chrome/browser/download/download_item_model.h"
 #include "chrome/browser/download/download_prefs.h"
 #include "chrome/browser/download/insecure_download_blocking.h"
@@ -106,6 +107,14 @@ class MockWebContentsDelegate : public content::WebContentsDelegate {
               (const GURL&,
                const std::string&,
                base::OnceCallback<void(bool)> callback),
+              (override));
+  MOCK_METHOD(content::FullscreenState,
+              GetFullscreenState,
+              (const content::WebContents* web_contents),
+              (const, override));
+  MOCK_METHOD(void,
+              ExitFullscreenModeForTab,
+              (content::WebContents * web_contents),
               (override));
 };
 
@@ -287,7 +296,7 @@ class ChromeDownloadManagerDelegateTest
   raw_ptr<sync_preferences::TestingPrefServiceSyncable> pref_service_ = nullptr;
   std::unique_ptr<content::MockDownloadManager> download_manager_;
   raw_ptr<TestChromeDownloadManagerDelegate> delegate_ = nullptr;
-  MockWebContentsDelegate web_contents_delegate_;
+  testing::NiceMock<MockWebContentsDelegate> web_contents_delegate_;
   std::vector<uint32_t> download_ids_;
   TestingProfileManager testing_profile_manager_;
 };

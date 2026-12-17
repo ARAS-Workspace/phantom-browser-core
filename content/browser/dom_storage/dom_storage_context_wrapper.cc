@@ -38,6 +38,7 @@
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "storage/browser/quota/special_storage_policy.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
@@ -309,6 +310,8 @@ bool DOMStorageContextWrapper::IsRequestValid(
     host_storage_key_matched_or_missing =
         host->GetStorageKey() == storage_key ||
         (host->IsFullCookieAccessAllowed() &&
+         host->IsFeatureEnabled(
+             network::mojom::PermissionsPolicyFeature::kStorageAccessAPI) &&
          blink::StorageKey::CreateFirstParty(host->GetStorageKey().origin()) ==
              storage_key);
   }

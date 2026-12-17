@@ -62,19 +62,25 @@ OtpManagerImpl::OtpManagerImpl(BrowserAutofillManager& owner,
   }
 }
 
-OtpManagerImpl::~OtpManagerImpl() = default;
+OtpManagerImpl::~OtpManagerImpl() {
+  if (last_pending_get_suggestions_callback_) {
+    std::move(last_pending_get_suggestions_callback_).Run({});
+  }
+}
 
 void OtpManagerImpl::GetOtpSuggestions(
     const FormStructure& form,
-    const url::Origin& origin,
+    const FormFieldData& field,
     OtpManagerImpl::GetOtpSuggestionsCallback callback) {
-  if (!OtpFieldDetector::IsOtpForm(form)) {
+  if (!one_time_token_services_ || owner_->driver().IsEmbedded() ||
+      field.origin().opaque() || !OtpFieldDetector::IsOtpForm(form)) {
     std::move(callback).Run({});
     return;
   }
 
-  // TODO(crbug.com/415273270): Do not fill OTP suggestions into opaque origin
-  // iframes.
+  if (last_pending_get_suggestions_callback_) {
+    std::move(last_pending_get_suggestions_callback_).Run({});
+  }
   last_pending_get_suggestions_callback_ = std::move(callback);
 
   // This queries OTPs from the backend and calls `OnOneTimeTokenReceived` to
@@ -83,13 +89,13 @@ void OtpManagerImpl::GetOtpSuggestions(
 }
 
 void OtpManagerImpl::GetRecentOtpsAndRenewSubscription() {
-  if (!one_time_token_services_) {
-    return;
-  }
+  CHECK(one_time_token_services_);
 
+  // This may call OnOneTimeTokenReceived() zero times, but ...
   one_time_token_services_->GetRecentOneTimeTokens(base::BindRepeating(
       &OtpManagerImpl::OnOneTimeTokenReceived, weak_ptr_factory_.GetWeakPtr()));
 
+  // ... this guarantees at least one call of OnOneTimeTokenReceived().
   if (subscription_.IsAlive()) {
     subscription_.SetExpirationTime(base::Time::Now() + kSubscriptionDuration);
     return;
@@ -100,7 +106,19 @@ void OtpManagerImpl::GetRecentOtpsAndRenewSubscription() {
       base::Time::Now() + kSubscriptionDuration,
       base::BindRepeating(&OtpManagerImpl::OnOneTimeTokenReceived,
                           weak_ptr_factory_.GetWeakPtr()),
-      /*expiration_callback=*/base::DoNothing());
+      /*expiration_callback=*/
+      base::BindOnce(
+          [](base::WeakPtr<OtpManagerImpl> self) {
+            if (!self) {
+              return;
+            }
+            CHECK(!self->subscription_.IsAlive());
+            self->OnOneTimeTokenReceived(
+                OneTimeTokenSource::kOnDeviceSms,
+                base::unexpected(
+                    OneTimeTokenRetrievalError::kSubscriptionExpired));
+          },
+          weak_ptr_factory_.GetWeakPtr()));
 }
 
 void OtpManagerImpl::OnFieldTypesDetermined(
@@ -108,17 +126,15 @@ void OtpManagerImpl::OnFieldTypesDetermined(
     FormGlobalId form_id,
     AutofillManager::Observer::FieldTypeSource source,
     bool small_forms_were_parsed) {
-  // On non-android platforms and in tests the backend may be not initialized.
-  if (!one_time_token_services_) {
+  // On non-Android platforms and in tests the backend may be not initialized.
+  // Furthermore, do not retrieve or subscribe to OTPs for embedded frame trees
+  // (such as fenced frames or GuestViews).
+  if (!one_time_token_services_ || manager.driver().IsEmbedded()) {
     return;
   }
 
   const FormStructure* form = manager.FindCachedFormById(form_id);
-  if (!form) {
-    return;
-  }
-
-  if (!OtpFieldDetector::IsOtpForm(*form)) {
+  if (!form || !OtpFieldDetector::IsOtpForm(*form)) {
     return;
   }
 
@@ -166,17 +182,13 @@ void OtpManagerImpl::OnBeforeFocusOnNonFormField(AutofillManager& manager) {
 void OtpManagerImpl::OnOneTimeTokenReceived(
     OneTimeTokenSource backend_type,
     base::expected<OneTimeToken, OneTimeTokenRetrievalError> token_or_error) {
-  // If token_or_error holds an error, run the callback with empty otp value.
-  if (!token_or_error.has_value()) {
-    if (!last_pending_get_suggestions_callback_.is_null()) {
-      std::move(last_pending_get_suggestions_callback_).Run({});
-    }
+  if (!last_pending_get_suggestions_callback_) {
     return;
   }
 
-  // If we are here, token_or_error holds a OneTimeToken, we check if the
-  // callback is valid.
-  if (!last_pending_get_suggestions_callback_) {
+  // If token_or_error holds an error, run the callback with empty otp value.
+  if (!token_or_error.has_value()) {
+    std::move(last_pending_get_suggestions_callback_).Run({});
     return;
   }
 

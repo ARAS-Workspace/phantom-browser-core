@@ -54,6 +54,7 @@ class KURL;
 class ListAttributeTargetObserver;
 class RadioButtonGroupScope;
 class ScriptObject;
+class UIEvent;
 struct DateTimeChooserParameters;
 
 class CORE_EXPORT HTMLInputElement
@@ -412,7 +413,8 @@ class CORE_EXPORT HTMLInputElement
   bool IsValidBuiltinCommand(HTMLElement& invoker,
                              CommandEventType command) override;
   bool HandleCommandInternal(HTMLElement& invoker,
-                             CommandEventType command) override;
+                             CommandEventType command,
+                             UIEvent* activate_event) override;
 
   void SetFocused(bool is_focused, mojom::blink::FocusType) override;
   bool IsKeyboardFocusableSlow(UpdateBehavior update_behavior =
@@ -525,7 +527,7 @@ class CORE_EXPORT HTMLInputElement
 
   void MaybeReportPiiMetrics();
 
-  void DidChangeIsInCanvasSubtree() final;
+  void DidChangeIsInCanvasSubtree(CanvasSubtreePropagation) final;
 
   AtomicString name_;
   // The value string in |value| value mode.

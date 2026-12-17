@@ -197,9 +197,16 @@ class AutoPictureInPictureTabHelper
 
   void MaybeExitAutoPictureInPicture();
 
+  // Exits auto picture-in-picture if the tab is still active and its window is
+  // not occluded. Posted from `OnOcclusionStateChanged`.
+  void MaybeExitAutoPictureInPictureIfTabIsActiveAndVisible();
+
   void MaybeStartOrStopObservers();
 
   bool IsEligibleForAutoPictureInPicture(bool should_record_blocking_metrics);
+
+  // Returns true if the primary main frame has an opaque security origin.
+  bool PrimaryMainFrameHasOpaqueOrigin() const;
 
   // Returns true if the tab:
   //   * Has audio focus
@@ -411,6 +418,9 @@ class AutoPictureInPictureTabHelper
   // is invalidated during calls to `StopAndResetAsyncTasks`.
   base::WeakPtrFactory<AutoPictureInPictureTabHelper> async_tasks_weak_factory_{
       this};
+
+  // WeakPtrFactory for a posted exit, which outlives `StopAndResetAsyncTasks`.
+  base::WeakPtrFactory<AutoPictureInPictureTabHelper> exit_weak_factory_{this};
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };

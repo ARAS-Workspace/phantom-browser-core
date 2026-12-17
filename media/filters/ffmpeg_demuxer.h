@@ -304,15 +304,17 @@ class MEDIA_EXPORT FFmpegDemuxer : public Demuxer {
 
   void SeekInternal(base::TimeDelta time,
                     base::OnceCallback<void(int)> seek_cb);
-  void OnTrackChangeSeekComplete(base::OnceClosure seek_completed_cb,
-                                 FFmpegDemuxerStream* needs_flush,
-                                 int result);
+  void OnTrackChangeSeekComplete(int result);
 
   // Executes |init_cb_| with |status| and closes out the async trace.
   void RunInitCB(PipelineStatus status);
 
   // Executes |pending_seek_cb_| with |status| and closes out the async trace.
   void RunPendingSeekCB(PipelineStatus status);
+
+  // Returns true if there is an outstanding seek operation (either an ordinary
+  // seek or a track-change seek).
+  bool HasPendingSeek() const;
 
   raw_ptr<DemuxerHost, AcrossTasksDanglingUntriaged> host_ = nullptr;
 
@@ -336,6 +338,11 @@ class MEDIA_EXPORT FFmpegDemuxer : public Demuxer {
   // Tracks if there's an outstanding av_seek_frame() operation. Used to discard
   // results of pre-seek av_read_frame() operations.
   PipelineStatusCallback pending_seek_cb_;
+
+  // Tracks if there's an outstanding av_seek_frame() operation initiated by
+  // OnTracksChanged(). Used to discard results of pre-seek av_read_frame()
+  // operations.
+  base::OnceClosure pending_track_change_cb_;
 
   // |streams_| mirrors the AVStream array in AVFormatContext. It contains
   // FFmpegDemuxerStreams encapsluating AVStream objects at the same index.

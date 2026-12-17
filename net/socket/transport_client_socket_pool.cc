@@ -496,8 +496,9 @@ int TransportClientSocketPool::RequestSocketInternal(
     // If we didn't have any sockets in this group, set a timer for potentially
     // creating a new one.  If the SYN is lost, this backup socket may complete
     // before the slow socket, improving end user latency.
-    if (connect_backup_jobs_enabled_ && group->IsEmpty())
+    if (connect_backup_jobs_enabled_ && group->IsEmpty()) {
       group->StartBackupJobTimer(group_id);
+    }
     group->AddJob(std::move(connect_job), preconnecting);
     connecting_socket_count_++;
     return rv;
@@ -1411,8 +1412,9 @@ void TransportClientSocketPool::OnConnectJobComplete(Group* group,
                                               result);
   InvokeUserCallbackLater(request->handle(), request->release_callback(),
                           result, request->socket_tag());
-  if (!bound_request)
+  if (!bound_request) {
     RemoveConnectJob(job, group);
+  }
   // If no socket was handed out, there's a new socket slot available.
   if (!request->handle()->socket()) {
     UpdateExpandabilityAfterRelease();

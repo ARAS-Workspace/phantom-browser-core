@@ -1173,6 +1173,7 @@ test("skia_unittests") {
   sources = [
     "ext/codec_utils_unittest.cc",
     "ext/convolver_unittest.cc",
+    "ext/font_utils_unittest.cc",
     "ext/geometry_unittest.cc",
     "ext/image_operations_unittest.cc",
     "ext/platform_canvas_unittest.cc",
@@ -1183,7 +1184,10 @@ test("skia_unittests") {
     "ext/skia_utils_base_unittest.cc",
   ]
   if (is_mac) {
-    sources += [ "ext/skia_utils_mac_unittest.mm" ]
+    sources += [
+      "ext/font_utils_mac_unittest.mm",
+      "ext/skia_utils_mac_unittest.mm",
+    ]
   }
 
   sources -= [ "ext/platform_canvas_unittest.cc" ]
@@ -1203,6 +1207,7 @@ test("skia_unittests") {
     "//ui/gfx/geometry",
   ]
 
+  data = [ "//third_party/test_fonts/test_fonts/Ahem.ttf" ]
   data_deps = [ "//testing/buildbot/filters:skia_unittests_filters" ]
 
   sources += [ "public/mojom/test/mojom_traits_unittest.cc" ]

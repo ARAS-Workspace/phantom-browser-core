@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_deref.h"
 #include "base/check_is_test.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
@@ -35,20 +36,17 @@ namespace {
 class EntriesBuilder {
  public:
   EntriesBuilder(content::WebContents* web_contents,
-                 const GURL& launch_url,
                  size_t expected_number_of_entries)
-      : entry_factory_(web_contents->GetPrimaryMainFrame()
-                           ->GetProcess()
+      : entry_factory_(CHECK_DEREF(web_contents->GetPrimaryMainFrame())
+                           .GetProcess()
                            ->GetStoragePartition()
                            ->GetFileSystemAccessEntryFactory()),
-        context_(blink::StorageKey::CreateFirstParty(
-                     url::Origin::Create(launch_url)),
-                 launch_url,
-                 content::GlobalRenderFrameHostId(
-                     web_contents->GetPrimaryMainFrame()
-                         ->GetProcess()
-                         ->GetDeprecatedID(),
-                     web_contents->GetPrimaryMainFrame()->GetRoutingID())) {
+        context_(web_contents->GetPrimaryMainFrame()->GetStorageKey(),
+                 web_contents->GetPrimaryMainFrame()->GetLastCommittedURL(),
+                 web_contents->GetPrimaryMainFrame()->GetGlobalId()) {
+    content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+    CHECK(!rfh->GetLastCommittedOrigin().opaque());
+    CHECK(!rfh->GetStorageKey().IsThirdPartyContext());
     entries_.reserve(expected_number_of_entries);
   }
 
@@ -92,7 +90,7 @@ void LaunchQueue::Enqueue(LaunchParams launch_params) {
   }
 
   SendLaunchParams(std::move(launch_params),
-                   web_contents_->GetLastCommittedURL());
+                   web_contents_->GetPrimaryMainFrame()->GetLastCommittedURL());
 }
 
 bool LaunchQueue::IsInScope(const LaunchParams& launch_params,
@@ -111,10 +109,26 @@ void LaunchQueue::FlushForTesting() const {
 
 void LaunchQueue::SendLaunchParams(LaunchParams launch_params,
                                    const GURL& current_url) {
-  // TODO(dmurph): Figure out why this is failing.
-  // https://crbug.com/2546057
-  DCHECK(delegate_->IsInScope(launch_params, current_url))
-      << current_url.spec();
+  // Verify at dispatch time that the currently committed document is still in
+  // scope of the target app (https://crbug.com/574231826). This is a runtime
+  // conditional rather than a DCHECK because a tab's committed URL can diverge
+  // from a pending launch or uncommitted navigation, and an out-of-scope
+  // document must not have file handles minted for its origin or receive
+  // `EnqueueLaunchParams`.
+  if (!delegate_->IsInScope(launch_params, current_url)) {
+    return;
+  }
+
+  // A document with an opaque origin (e.g. a sandboxed response) must not
+  // receive launch params or file handles. Whether the committed document is
+  // opaque depends on the response, so this is a runtime conditional, not a
+  // CHECK: it is reachable by web content.
+  const url::Origin& committed_origin =
+      web_contents_->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+  if (committed_origin.opaque()) {
+    return;
+  }
+
   CHECK(launch_params.target_url().is_valid());
   mojo::AssociatedRemote<blink::mojom::WebLaunchService> launch_service;
   web_contents_->GetPrimaryMainFrame()
@@ -124,8 +138,8 @@ void LaunchQueue::SendLaunchParams(LaunchParams launch_params,
 
   std::vector<blink::mojom::FileSystemAccessEntryPtr> files;
 
-  if (!launch_params.paths().empty() || !launch_params.dir().empty()) {
-    EntriesBuilder entries_builder(web_contents_, launch_params.target_url(),
+  if (launch_params.HasFiles()) {
+    EntriesBuilder entries_builder(web_contents_,
                                    launch_params.paths().size() + 1);
     if (!launch_params.dir().empty()) {
       entries_builder.AddDirectoryEntry(

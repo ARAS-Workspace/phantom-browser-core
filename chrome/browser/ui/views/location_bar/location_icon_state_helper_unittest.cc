@@ -4,19 +4,31 @@
 
 #include "chrome/browser/ui/views/location_bar/location_icon_state_helper.h"
 
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "base/time/time.h"
 #include "build/branding_buildflags.h"
+#include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/omnibox/browser/autocomplete_controller.h"
 #include "components/omnibox/browser/test_location_bar_model.h"
+#include "components/omnibox/browser/test_omnibox_client.h"
 #include "components/omnibox/browser/vector_icons.h"
 #include "components/strings/grit/components_strings.h"
 #include "content/public/test/browser_task_environment.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/vector_icon_types.h"
+#include "url/gurl.h"
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)  // nocheck
 #include "chrome/grit/theme_resources.h"
@@ -158,4 +170,4 @@ TEST_F(SecurityChipStateHelperTest, MaybeGetGradientGoogleSuperGIcon) {
   EXPECT_EQ(IDR_GOOGLE_G_GRADIENT_20,
             location_bar::MaybeGetGradientGoogleSuperGIcon(gradient_icon_20));
 }
-#endif
+#endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)  // nocheck

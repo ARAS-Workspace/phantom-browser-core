@@ -9,6 +9,7 @@
 #include "build/build_config.h"
 #include "chrome/common/extensions/extension_constants.h"
 #include "components/url_formatter/elide_url.h"
+#include "components/url_formatter/url_fixer.h"
 #include "components/url_formatter/url_formatter.h"
 #include "content/public/browser/web_contents.h"
 #include "extensions/browser/extension_registry.h"
@@ -66,10 +67,20 @@ std::u16string GetEnabledExtensionNameForUrl(
 
 std::u16string GetFormattedHostForDisplay(content::WebContents& web_contents) {
   auto url = web_contents.GetLastCommittedURL();
-  // Hide the scheme when necessary (e.g hide "https://" but don't
-  // "chrome://").
+
+  GURL::Replacements replacements;
+  replacements.ClearQuery();
+  replacements.ClearRef();
+
+  GURL fixed_url = url.ReplaceComponents(replacements);
+
+  // Format the URL for display by omitting the scheme (http/https), stripping
+  // fragment(#), query string, trivial subdomains (like 'www') from the
+  // resulting string to prevent visual clutter or origin confusion. Explicitly
+  // convert the resulting string_view back to std::u16string for the return
+  // value.
   return url_formatter::FormatUrlForDisplayOmitSchemePathAndTrivialSubdomains(
-      url);
+      fixed_url);
 }
 
 }  // namespace ui_util

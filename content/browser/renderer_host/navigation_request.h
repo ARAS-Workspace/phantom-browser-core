@@ -2855,6 +2855,10 @@ class CONTENT_EXPORT NavigationRequest
   // header.
   bool devtools_accept_language_override_ = false;
 
+  // The request headers before devtools overrides were applied, used to revert
+  // them on redirects to URLs the overriding session may not attach to.
+  std::string headers_before_devtools_overrides_;
+
   // The type of RenderFrameHost associated with this navigation.
   AssociatedRenderFrameHostType associated_rfh_type_ =
       AssociatedRenderFrameHostType::NONE;
@@ -3800,6 +3804,13 @@ class CONTENT_EXPORT NavigationRequest
   // AsyncBeforeUnload mode, the `beforeunload_timeout_` timer is explicitly
   // stopped before this timer is started (see: https://crbug.com/475716933).
   base::OneShotTimer async_before_unload_timeout_;
+
+  // The extra headers initially provided for this navigation request,
+  // initialized from `begin_params_->headers` prior to merging UA or Client
+  // Hints headers (which are merged into `begin_params_->headers` later during
+  // navigation). Used to strip extra headers on cross-origin redirects even if
+  // the pending NavigationEntry is discarded.
+  std::string initial_extra_headers_;
 
   // If true, any extra headers provided will be removed on a cross-origin
   // redirect.

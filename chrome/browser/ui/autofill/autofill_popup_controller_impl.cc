@@ -243,13 +243,14 @@ std::optional<AutofillPopupView::SubPopupConfig> GetSubPopupConfig(
 
 }  // namespace
 
-
 bool AutofillPopupControllerImpl::MayRecycle(
     base::WeakPtr<AutofillSuggestionDelegate> delegate,
     content::WebContents* web_contents,
+    const LocalFrameToken& anchor_frame_token,
     AutofillSuggestionTriggerSource trigger_source) const {
   return delegate_.get() == delegate.get() &&
          container_view() == web_contents->GetNativeView() &&
+         GetAnchorFrameToken() == anchor_frame_token &&
          GetSuggestionTriggerSource() == trigger_source;
 }
 
@@ -325,20 +326,17 @@ void AutofillPopupControllerImpl::Show(
   content::RenderFrameHost* rfh = nullptr;
   if (base::FeatureList::IsEnabled(features::kAutofillSimplifyFocusCheck)) {
     rfh = FindRenderFrameHostByToken(*web_contents_,
-                                     controller_common_.frame_token);
+                                     controller_common_.field_id.frame_token);
   } else {
-    // The focused frame may be different from the one one the controller is
-    // anchored to. This happens in two scenarios:
-    // - With frame-transcending forms: the focused frame is a subframe whose
-    //   form has been flattened into an ancestor form.
-    // - With race conditions: while Autofill parsed the form, the focus may
-    //   have moved to another frame.
+    // The focused frame may be different from the one the controller is
+    // anchored to. This happens with race conditions: while Autofill parsed the
+    // form, the focus may have moved to another frame.
     // We support the case where the focused frame is a descendant of the
     // `delegate_`'s frame. We observe the focused frame's RenderFrameDeleted()
     // event.
     rfh = web_contents_->GetFocusedFrame();
     content::RenderFrameHost* anchor_rfh = FindRenderFrameHostByToken(
-        *web_contents_, controller_common_.frame_token);
+        *web_contents_, controller_common_.field_id.frame_token);
 
     const bool focus_is_in_descendant =
         rfh && delegate_ && IsAncestorOf(anchor_rfh, rfh);
@@ -356,6 +354,14 @@ void AutofillPopupControllerImpl::Show(
   }
 
   if (!rfh) {
+    Hide(SuggestionHidingReason::kNoFrameHasFocus);
+    return;
+  }
+  if (rfh != web_contents_->GetFocusedFrame() && !should_ignore_focus_loss &&
+      base::FeatureList::IsEnabled(
+          features::kAutofillRequireFocusInFrameForSuggestions)) {
+    base::UmaHistogramEnumeration("Autofill.SuggestionSuppressionDueToNoFocus",
+                                  trigger_source);
     Hide(SuggestionHidingReason::kNoFrameHasFocus);
     return;
   }
@@ -466,8 +472,17 @@ void AutofillPopupControllerImpl::UpdateDataListValues(
   if (HasEmptySuggestionContent()) {
     Hide(SuggestionHidingReason::kNoSuggestions);
   } else {
+    if (base::FeatureList::IsEnabled(
+            features::kAutofillResetAcceptanceBarrierOnDataListUpdate)) {
+      barrier_for_accepting_.reset();
+    }
     OnSuggestionsChanged();
   }
+}
+
+const LocalFrameToken& AutofillPopupControllerImpl::GetAnchorFrameToken()
+    const {
+  return controller_common_.field_id.frame_token;
 }
 
 bool AutofillPopupControllerImpl::IsViewVisibilityAcceptingThresholdEnabled()
@@ -575,7 +590,9 @@ void AutofillPopupControllerImpl::AcceptSuggestion(
   delegate_->DidAcceptSuggestion(suggestion,
                                  AutofillSuggestionDelegate::SuggestionMetadata{
                                      .multi_index = std::move(multi_row_index),
-                                     .from_search_result = !!filter_});
+                                     .from_search_result = !!filter_},
+                                 controller_common_.form_id,
+                                 controller_common_.field_id);
 }
 
 std::vector<size_t> AutofillPopupControllerImpl::GetParentMultiRowIndex()
@@ -953,7 +970,9 @@ void AutofillPopupControllerImpl::SelectSuggestion(int index) {
   }
 
   any_suggestion_selected_ = true;
-  delegate_->DidSelectSuggestion(GetSuggestionAt(index));
+  delegate_->DidSelectSuggestion(GetSuggestionAt(index),
+                                 controller_common_.form_id,
+                                 controller_common_.field_id);
 }
 
 void AutofillPopupControllerImpl::UnselectSuggestion() {

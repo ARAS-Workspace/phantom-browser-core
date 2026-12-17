@@ -43,6 +43,7 @@ class WebUIToolbarWebViewTestBase : public InProcessBrowserTest {
   void SimulateDropOnToolbar(content::WebContents* web_contents,
                              const std::string& text);
 
+  // Drops `url` as a URI list instead of plain text.
   void SimulateUriListDropOnToolbar(content::WebContents* web_contents,
                                     const std::string& url);
 

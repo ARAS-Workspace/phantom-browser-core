@@ -8,6 +8,8 @@
 #include <deque>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 
 #include "base/cancelable_callback.h"
 #include "base/cfi_buildflags.h"
@@ -16,6 +18,7 @@
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/function_ref.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -35,6 +38,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
@@ -102,6 +106,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/url_data_source.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_ui_controller.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
@@ -173,10 +178,15 @@
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/ui/views/side_panel/extensions/extension_side_panel_manager.h"
+#include "content/public/browser/global_request_id.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/browser/extension_system.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/mojom/view_type.mojom.h"
+#include "net/base/net_errors.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
+#include "third_party/blink/public/mojom/loader/resource_load_info.mojom.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 using content::DevToolsAgentHost;
@@ -3321,7 +3331,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, MAYBE_TestOpenInNewTabFilter) {
 
   for (const auto& pair : tests) {
     content::WebContentsAddedObserver observer;
-    bindings_delegate_->OpenInNewTab(pair.first);
+    bindings_delegate_->OpenInNewTab(pair.first, /*initiator_id=*/std::nullopt);
     content::WebContents* new_wc = observer.GetWebContents();
     std::string opened_url = new_wc->GetVisibleURL().spec();
     EXPECT_EQ(opened_url, pair.second) << " while testing URL: " << pair.first;
@@ -3356,7 +3366,7 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, TestOpenInNewTabFilterHardening) {
 
   for (const auto& pair : tests) {
     content::WebContentsAddedObserver observer;
-    embedder_delegate->OpenInNewTab(pair.first);
+    embedder_delegate->OpenInNewTab(pair.first, /*initiator_id=*/std::nullopt);
     content::WebContents* new_wc = observer.GetWebContents();
     std::string opened_url = new_wc->GetVisibleURL().spec();
     EXPECT_EQ(opened_url, pair.second) << " while testing URL: " << pair.first;
@@ -3364,6 +3374,276 @@ IN_PROC_BROWSER_TEST_F(DevToolsTest, TestOpenInNewTabFilterHardening) {
 
   CloseDevToolsWindow();
 }
+
+namespace {
+
+// Has `open_in_new_tab` open a page served from a dedicated server on
+// 127.0.0.1 and returns the headers of the resulting request. The destination
+// site has a SameSite=Strict and a SameSite=Lax cookie set beforehand.
+net::test_server::HttpRequest::HeaderMap OpenInNewTabAndGetRequestHeaders(
+    Profile* profile,
+    base::FunctionRef<void(const GURL& url)> open_in_new_tab) {
+  // Serve the destination from a separate server so that the request can be
+  // inspected. 127.0.0.1 is potentially trustworthy, so `Sec-Fetch-*` headers
+  // are attached to requests to it.
+  net::EmbeddedTestServer target_server;
+  net::test_server::ControllableHttpResponse response(&target_server,
+                                                      "/target");
+  EXPECT_TRUE(target_server.Start());
+  const GURL target_url = target_server.GetURL("/target");
+
+  EXPECT_TRUE(
+      content::SetCookie(profile, target_url, "strict=1; SameSite=Strict"));
+  EXPECT_TRUE(content::SetCookie(profile, target_url, "lax=1; SameSite=Lax"));
+
+  content::WebContentsAddedObserver observer;
+  open_in_new_tab(target_url);
+  content::WebContents* new_wc = observer.GetWebContents();
+
+  response.WaitForRequest();
+  net::test_server::HttpRequest::HeaderMap headers =
+      response.http_request()->headers;
+  response.Send(net::HTTP_OK);
+  response.Done();
+  EXPECT_TRUE(content::WaitForLoadStop(new_wc));
+  return headers;
+}
+
+// Same, via `window`'s OpenInNewTab attributed to `initiator_id`.
+net::test_server::HttpRequest::HeaderMap OpenInNewTabAndGetRequestHeaders(
+    Profile* profile,
+    DevToolsWindow* window,
+    const std::optional<std::string>& initiator_id) {
+  return OpenInNewTabAndGetRequestHeaders(profile, [&](const GURL& url) {
+    static_cast<DevToolsUIBindings::Delegate*>(window)->OpenInNewTab(
+        url.spec(), initiator_id);
+  });
+}
+
+// The DevTools frame id of `frame`, which is what the frontend passes as the
+// initiator of a navigation.
+std::string DevToolsFrameId(content::RenderFrameHost* frame) {
+  return frame->GetDevToolsFrameToken().ToString();
+}
+
+// Matchers for the request headers that reveal how a navigation to 127.0.0.1
+// was attributed: a same-site initiator makes the request carry the
+// SameSite=Strict cookie, anything else (including an opaque origin) does not.
+auto AttributedToSameSiteInitiator() {
+  return testing::AllOf(testing::Contains(testing::Pair(
+                            testing::StrCaseEq("Sec-Fetch-Site"), "same-site")),
+                        testing::Contains(testing::Pair(
+                            testing::StrCaseEq("Cookie"), "strict=1; lax=1")));
+}
+
+auto AttributedToCrossSiteInitiator() {
+  return testing::AllOf(
+      testing::Contains(
+          testing::Pair(testing::StrCaseEq("Sec-Fetch-Site"), "cross-site")),
+      testing::Contains(testing::Pair(testing::StrCaseEq("Cookie"), "lax=1")));
+}
+
+}  // namespace
+
+// Tests that navigations started via OpenInNewTab are attributed to the frame
+// or worker that the frontend names as the initiator, i.e. that
+// `Sec-Fetch-Site` and the SameSite cookie context of the request are computed
+// relative to that frame's origin, as if the link had been opened from there.
+// Without an initiator, the request would be indistinguishable from a
+// navigation typed into the omnibox (`Sec-Fetch-Site: none` and
+// SameSite=Strict cookies attached), which would allow the inspected target to
+// bypass the CSRF defenses of the destination; attributed to the main frame
+// regardless of where the URL came from, an embedded cross-site frame could
+// have the user issue a same-site request to its embedder. See
+// https://crbug.com/554558674 and https://crbug.com/576204004.
+//
+// The destination is served from 127.0.0.1 (on a different port, so it is
+// same-site but cross-origin with pages on 127.0.0.1) and the inspected page
+// embeds a cross-site frame, either `127.0.0.1(a.test)` or `a.test(127.0.0.1)`.
+class DevToolsOpenInNewTabAttributionTest : public DevToolsTest {
+ protected:
+  void OpenDevToolsOnPageWithFrame(const std::string& main_frame_host,
+                                   const std::string& child_frame_host) {
+    OpenDevToolsWindow(
+        embedded_test_server()
+            ->GetURL(
+                main_frame_host,
+                base::StrCat({"/cross_site_iframe_factory.html?",
+                              main_frame_host, "(", child_frame_host, ")"}))
+            .spec(),
+        false);
+  }
+
+  content::RenderFrameHost* InspectedMainFrame() {
+    return GetInspectedTab()->GetPrimaryMainFrame();
+  }
+
+  content::RenderFrameHost* InspectedChildFrame() {
+    return content::ChildFrameAt(InspectedMainFrame(), 0);
+  }
+
+  net::test_server::HttpRequest::HeaderMap GetRequestHeaders(
+      const std::optional<std::string>& initiator_id) {
+    return OpenInNewTabAndGetRequestHeaders(chrome_test_utils::GetProfile(this),
+                                            window_, initiator_id);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(DevToolsOpenInNewTabAttributionTest, MainFrame) {
+  OpenDevToolsOnPageWithFrame("127.0.0.1", "a.test");
+  EXPECT_THAT(GetRequestHeaders(DevToolsFrameId(InspectedMainFrame())),
+              AttributedToSameSiteInitiator());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsOpenInNewTabAttributionTest, CrossSiteFrame) {
+  // The destination is same-site with the inspected page, but the URL came
+  // from the cross-site frame, so the request must not look same-site.
+  OpenDevToolsOnPageWithFrame("127.0.0.1", "a.test");
+  EXPECT_THAT(GetRequestHeaders(DevToolsFrameId(InspectedChildFrame())),
+              AttributedToCrossSiteInitiator());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsOpenInNewTabAttributionTest, SameSiteFrame) {
+  // The destination is cross-site with the inspected page, but the URL came
+  // from a frame that is same-site with it, so it is a same-site request.
+  OpenDevToolsOnPageWithFrame("a.test", "127.0.0.1");
+  EXPECT_THAT(GetRequestHeaders(DevToolsFrameId(InspectedChildFrame())),
+              AttributedToSameSiteInitiator());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsOpenInNewTabAttributionTest, NoInitiator) {
+  // Without an initiator (e.g. for a URL that DevTools itself chose, or from
+  // a frontend that does not pass one), the navigation gets an opaque
+  // initiator origin: it is neither same-site with the inspected page nor
+  // user-initiated.
+  OpenDevToolsOnPageWithFrame("127.0.0.1", "a.test");
+  EXPECT_THAT(GetRequestHeaders(std::nullopt),
+              AttributedToCrossSiteInitiator());
+  EXPECT_THAT(GetRequestHeaders(""), AttributedToCrossSiteInitiator());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsOpenInNewTabAttributionTest, UnknownInitiator) {
+  // An initiator that cannot be resolved (e.g. a frame that has been
+  // navigated away since the URL was logged) is treated like no initiator.
+  OpenDevToolsOnPageWithFrame("127.0.0.1", "a.test");
+  EXPECT_THAT(GetRequestHeaders(base::UnguessableToken::Create().ToString()),
+              AttributedToCrossSiteInitiator());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsOpenInNewTabAttributionTest, FrameOfAnotherTab) {
+  // Only frames of the inspected page can be named as the initiator; a frame
+  // of another tab, even one that is same-site with the destination, is
+  // treated like an unknown initiator.
+  OpenDevToolsOnPageWithFrame("a.test", "a.test");
+  content::WebContents* other_tab = nullptr;
+  {
+    content::WebContentsAddedObserver observer;
+    static_cast<DevToolsUIBindings::Delegate*>(window_)->OpenInNewTab(
+        embedded_test_server()->GetURL("127.0.0.1", kArbitraryPage).spec(),
+        /*initiator_id=*/std::nullopt);
+    other_tab = observer.GetWebContents();
+    ASSERT_TRUE(content::WaitForLoadStop(other_tab));
+  }
+  EXPECT_THAT(
+      GetRequestHeaders(DevToolsFrameId(other_tab->GetPrimaryMainFrame())),
+      AttributedToCrossSiteInitiator());
+}
+
+// Tests the `openInNewTab` embedder message itself, i.e. that the initiator
+// arrives when the frontend sends it as the second argument, and that the
+// message still works when the frontend omits the argument or sends null (as
+// frontends from before the argument existed do, and as JSON.stringify() turns
+// an undefined argument into, respectively).
+IN_PROC_BROWSER_TEST_F(DevToolsOpenInNewTabAttributionTest, EmbedderMessage) {
+  OpenDevToolsOnPageWithFrame("127.0.0.1", "a.test");
+  const std::string main_frame_id = DevToolsFrameId(InspectedMainFrame());
+  const std::string child_frame_id = DevToolsFrameId(InspectedChildFrame());
+  int next_message_id = 1;
+  auto open_via_embedder_message = [&](const GURL& url,
+                                       std::string_view params_js) {
+    EXPECT_TRUE(content::ExecJs(
+        main_web_contents(),
+        content::JsReplace(
+            base::StrCat({"DevToolsHost.sendMessageToEmbedder(JSON.stringify({"
+                          "id: $1, method: 'openInNewTab', params: ",
+                          params_js, "}));"}),
+            next_message_id++, url.spec(), main_frame_id, child_frame_id)));
+  };
+  Profile* profile = chrome_test_utils::GetProfile(this);
+
+  EXPECT_THAT(
+      OpenInNewTabAndGetRequestHeaders(
+          profile,
+          [&](const GURL& url) { open_via_embedder_message(url, "[$2, $3]"); }),
+      AttributedToSameSiteInitiator());
+  EXPECT_THAT(
+      OpenInNewTabAndGetRequestHeaders(
+          profile,
+          [&](const GURL& url) { open_via_embedder_message(url, "[$2, $4]"); }),
+      AttributedToCrossSiteInitiator());
+  EXPECT_THAT(
+      OpenInNewTabAndGetRequestHeaders(
+          profile,
+          [&](const GURL& url) { open_via_embedder_message(url, "[$2]"); }),
+      AttributedToCrossSiteInitiator());
+  EXPECT_THAT(OpenInNewTabAndGetRequestHeaders(profile,
+                                               [&](const GURL& url) {
+                                                 open_via_embedder_message(
+                                                     url, "[$2, null]");
+                                               }),
+              AttributedToCrossSiteInitiator());
+}
+
+// Same as above, for a DevTools window that inspects a worker. Such windows
+// have no inspected WebContents, so there is no frame to attribute the
+// navigation to -- the worker, which controls what is logged to its console
+// just like a page does, has an origin but no frame -- and the navigation also
+// has to be started without the help of the inspected WebContents' delegate.
+//
+// Not on Android, where DevToolsWindow::OpenInNewTab() cannot open a tab
+// without an inspected WebContents (see the NOTIMPLEMENTED() there).
+#if !BUILDFLAG(IS_ANDROID)
+class DevToolsWorkerOpenInNewTabAttributionTest : public WorkerDevToolsTest {
+ public:
+  void SetUpOnMainThread() override {
+    WorkerDevToolsTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+  }
+
+ protected:
+  // Opens DevTools on a shared worker of a page on 127.0.0.1, i.e. a worker
+  // that is same-site with the destination.
+  scoped_refptr<DevToolsAgentHost> OpenDevToolsOnSharedWorker() {
+    EXPECT_TRUE(chrome_test_utils::NavigateToURL(
+        chrome_test_utils::GetActiveWebContents(this),
+        embedded_test_server()->GetURL("127.0.0.1", kSharedWorkerTestPage)));
+    scoped_refptr<DevToolsAgentHost> worker =
+        WaitForFirstSharedWorker(kSharedWorkerTestWorker);
+    OpenDevToolsWindow(worker);
+    return worker;
+  }
+
+  net::test_server::HttpRequest::HeaderMap GetRequestHeaders(
+      const std::optional<std::string>& initiator_id) {
+    return OpenInNewTabAndGetRequestHeaders(chrome_test_utils::GetProfile(this),
+                                            window_, initiator_id);
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(DevToolsWorkerOpenInNewTabAttributionTest, Worker) {
+  scoped_refptr<DevToolsAgentHost> worker = OpenDevToolsOnSharedWorker();
+  EXPECT_THAT(GetRequestHeaders(worker->GetId()),
+              AttributedToSameSiteInitiator());
+  CloseDevToolsWindow();
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsWorkerOpenInNewTabAttributionTest, NoInitiator) {
+  OpenDevToolsOnSharedWorker();
+  EXPECT_THAT(GetRequestHeaders(std::nullopt),
+              AttributedToCrossSiteInitiator());
+  CloseDevToolsWindow();
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_F(DevToolsTest, TestOpenSearchResultsInNewTab) {
   OpenDevToolsWindow(kDebuggerTestPage, false);
@@ -3588,6 +3868,12 @@ class DevToolsPolicyTest : public InProcessBrowserTest {
   void SetUpInProcessBrowserTestFixture() override {
     policy::BrowserPolicyConnector::SetPolicyProviderForTesting(&provider_);
   }
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    InProcessBrowserTest::SetUpOnMainThread();
+  }
+
   testing::NiceMock<policy::MockConfigurationPolicyProvider> provider_;
 
  private:
@@ -3943,6 +4229,61 @@ IN_PROC_BROWSER_TEST_F(DevToolsPolicyTest, AllowlistedUrlStaysOpenOnReload) {
 
   // Check that devtools window is still open.
   EXPECT_TRUE(DevToolsWindow::FindDevToolsWindow(agent_host.get()));
+}
+
+// Verifies that a pending navigation to an allowlisted URL cannot be used to
+// bypass the policy while a non-allowlisted document is still committed. The
+// visible URL updates as soon as the navigation starts, but the policy must be
+// enforced against the committed document as well.
+IN_PROC_BROWSER_TEST_F(DevToolsPolicyTest,
+                       PendingNavigationToAllowlistedUrlDoesNotBypassPolicy) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  GURL blocked_url(embedded_test_server()->GetURL("a.com", "/title1.html"));
+  GURL allowed_url(
+      embedded_test_server()->GetURL("b.com", "/devtools/empty.html"));
+
+  // Allowlist only `allowed_url`; everything else is disallowed.
+  base::ListValue allowlist;
+  allowlist.Append(allowed_url.spec());
+
+  policy::PolicyMap policies;
+  policies.Set(policy::key::kDeveloperToolsAvailabilityAllowlist,
+               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
+               policy::POLICY_SOURCE_CLOUD, base::Value(std::move(allowlist)),
+               nullptr);
+  provider_.UpdateChromePolicy(policies);
+  base::RunLoop().RunUntilIdle();
+
+  WebContents* web_contents = chrome_test_utils::GetActiveWebContents(this);
+  Profile* profile = chrome_test_utils::GetProfile(this);
+
+  // Commit a non-allowlisted page. DevTools must be disallowed.
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(web_contents, blocked_url));
+  EXPECT_FALSE(DevToolsWindow::AllowDevToolsFor(profile, web_contents));
+
+  // Start a navigation to the allowlisted URL but pause it before it commits.
+  content::TestNavigationManager manager(web_contents, allowed_url);
+  web_contents->GetController().LoadURL(allowed_url, content::Referrer(),
+                                        ui::PAGE_TRANSITION_TYPED,
+                                        std::string());
+  ASSERT_TRUE(manager.WaitForRequestStart());
+
+  // The visible URL already reflects the pending allowlisted navigation, while
+  // the committed document is still the non-allowlisted page.
+  EXPECT_EQ(web_contents->GetURL(), allowed_url);
+  EXPECT_EQ(web_contents->GetLastCommittedURL(), blocked_url);
+
+  // DevTools must still be disallowed and must not open.
+  EXPECT_FALSE(DevToolsWindow::AllowDevToolsFor(profile, web_contents));
+  DevToolsWindow::OpenDevToolsWindow(web_contents,
+                                     DevToolsOpenedByAction::kUnknown);
+  auto agent_host = GetOrCreateDevToolsHostForWebContents(web_contents);
+  EXPECT_FALSE(DevToolsWindow::FindDevToolsWindow(agent_host.get()));
+
+  // Once the allowlisted navigation commits, DevTools become allowed.
+  ASSERT_TRUE(manager.WaitForNavigationFinished());
+  EXPECT_EQ(web_contents->GetLastCommittedURL(), allowed_url);
+  EXPECT_TRUE(DevToolsWindow::AllowDevToolsFor(profile, web_contents));
 }
 
 class DevToolsPolicyBFCacheTest : public DevToolsPolicyTest {
@@ -4313,6 +4654,111 @@ IN_PROC_BROWSER_TEST_F(DevToolsFetchTest, FetchFromDevToolsSchemeIsProhibited) {
                   "a JavaScript error: \"TypeError: Failed to fetch\n")));
 }
 
+// Tests that devtools is not allowed to fetch a host that's registered with a
+// different scheme. Regression test for https://crbug.com/518138781.
+IN_PROC_BROWSER_TEST_F(DevToolsFetchTest,
+                       DevToolsFetchDifferentHostDisallowed) {
+  OpenDevToolsWindow("about:blank", true);
+
+  const auto prefs_result =
+      FetchFromDevToolsWindow("devtools://prefs-internals/");
+  EXPECT_THAT(prefs_result,
+              content::EvalJsResult::ErrorIs(::testing::StartsWith(
+                  "a JavaScript error: \"TypeError: Failed to fetch\n")));
+
+  const auto extensions_result =
+      FetchFromDevToolsWindow("devtools://extensions-internals/");
+  EXPECT_THAT(extensions_result,
+              content::EvalJsResult::ErrorIs(::testing::StartsWith(
+                  "a JavaScript error: \"TypeError: Failed to fetch\n")));
+
+  CloseDevToolsWindow();
+}
+
+// These tests exercise that the devtools windows can access theme colors, but
+// the ThemeSource is not yet included on android builds. As such, exclude
+// these tests on android builds.
+#if !BUILDFLAG(IS_ANDROID)
+// Tests that devtools *is* allowed to fetch theme colors.
+IN_PROC_BROWSER_TEST_F(DevToolsFetchTest, DevToolsThemeColorsCssAllowed) {
+  OpenDevToolsWindow("about:blank", true);
+  WebContents* wc = DevToolsWindowTesting::Get(window_)->main_web_contents();
+
+  // Theme colors should be accessible by devtools.
+  EXPECT_EQ(true, content::EvalJs(wc, R"(
+    new Promise((resolve) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'devtools://theme/colors.css?sets=ui,chrome';
+      link.onload = () => resolve(true);
+      link.onerror = () => resolve(false);
+      document.body.appendChild(link);
+    });
+  )"));
+
+  // By contrast, other resources should not be.
+  EXPECT_EQ(false, content::EvalJs(wc, R"(
+    new Promise((resolve) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'devtools://theme/IDR_SETTINGS_FAVICON';
+      link.onload = () => resolve(true);
+      link.onerror = () => resolve(false);
+      document.body.appendChild(link);
+    });
+  )"));
+
+  CloseDevToolsWindow();
+}
+
+namespace {
+
+// Observes resource loads on a WebContents and tracks any requests that fail
+// with a network error.
+class FailedResourceLoadObserver : public content::WebContentsObserver {
+ public:
+  explicit FailedResourceLoadObserver(content::WebContents* web_contents)
+      : content::WebContentsObserver(web_contents) {}
+
+  void ResourceLoadComplete(
+      content::RenderFrameHost* render_frame_host,
+      const content::GlobalRequestID& request_id,
+      const GURL& original_url,
+      const blink::mojom::ResourceLoadInfo& resource_load_info) override {
+    if (resource_load_info.net_error != net::OK) {
+      failed_urls_.push_back(original_url);
+    }
+  }
+
+  const std::vector<GURL>& failed_urls() const { return failed_urls_; }
+
+ private:
+  std::vector<GURL> failed_urls_;
+};
+
+}  // namespace
+
+// Tests that there are no failed resources for a newly-opened devtools window.
+// This test helps catch any cases where we might have tweaked a security
+// setting that would result in devtools failing to have access to all the
+// resources it needed.
+IN_PROC_BROWSER_TEST_F(DevToolsTest, NoFailedResourceLoadsOnStartup) {
+  std::unique_ptr<FailedResourceLoadObserver> load_observer;
+  DevToolsWindowCreationObserver observer(
+      base::BindLambdaForTesting([&](DevToolsWindow* window) {
+        load_observer = std::make_unique<FailedResourceLoadObserver>(
+            DevToolsWindowTesting::Get(window)->main_web_contents());
+      }));
+
+  OpenDevToolsWindow("about:blank", /*is_docked=*/true);
+
+  ASSERT_TRUE(load_observer);
+  EXPECT_THAT(load_observer->failed_urls(), ::testing::IsEmpty());
+
+  CloseDevToolsWindow();
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_F(DevToolsTest, HostBindingsSyncIntegration) {
   // Smoke test to make sure that `registerPreference` works from JavaScript.
   OpenDevToolsWindow("about:blank", true);
@@ -4660,4 +5106,164 @@ IN_PROC_BROWSER_TEST_F(DevToolsRenderDocumentTest, ReloadWithRFHSwap) {
   EXPECT_FALSE(called);
   EXPECT_EQ(window_, DevToolsWindow::FindDevToolsWindow(agent_host.get()));
   CloseDevToolsWindow();
+}
+
+class DevToolsPopupOpenerTest : public PlatformBrowserTest {
+ public:
+  void SetUpOnMainThread() override {
+    PlatformBrowserTest::SetUpOnMainThread();
+    ASSERT_TRUE(embedded_test_server()->Start());
+    base::CommandLine::ForCurrentProcess()->AppendSwitchASCII(
+        switches::kCustomDevtoolsFrontend,
+        embedded_test_server()->GetURL("/devtools/").spec());
+  }
+
+ protected:
+  void VerifyRemoteOpenerHasRestrictedBindings(WebContents* opener) {
+    ASSERT_EQ("object", content::EvalJs(opener, "typeof DevToolsHost"));
+    auto* opener_bindings = DevToolsUIBindings::ForWebContents(opener);
+    ASSERT_TRUE(opener_bindings);
+    ASSERT_TRUE(opener_bindings->has_frontend_host_for_testing());
+
+    // Confirm the opener is classified as a remote frontend by checking that
+    // loading a file:// resource is rejected with 403.
+    EXPECT_EQ(403, content::EvalJs(opener, R"(
+      new Promise(resolve => {
+        window.DevToolsAPI = {
+          embedderMessageAck(id, res) {
+            resolve(res ? res.statusCode : -1);
+          },
+          streamWrite() {},
+        };
+        DevToolsHost.sendMessageToEmbedder(JSON.stringify({
+          id: 1,
+          method: 'loadNetworkResource',
+          params: ['file:///etc/passwd', '', 0],
+        }));
+      })
+    )"));
+  }
+
+  WebContents* OpenPopupFrom(WebContents* opener,
+                             const std::string& url,
+                             bool noopener = false) {
+    content::WebContentsAddedObserver popup_observer;
+    std::string script =
+        noopener ? content::JsReplace("window.open($1, '_blank', 'noopener');",
+                                      url)
+                 : content::JsReplace("window.open($1);", url);
+    EXPECT_TRUE(content::ExecJs(opener, script));
+    WebContents* popup = popup_observer.GetWebContents();
+    EXPECT_TRUE(content::WaitForLoadStop(popup));
+    return popup;
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(DevToolsPopupOpenerTest,
+                       LocalFrontendPopupInheritsFrontendHost) {
+  WebContents* opener = chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      opener, GURL("devtools://devtools/bundled/empty.html")));
+  ASSERT_EQ("object", content::EvalJs(opener, "typeof DevToolsHost"));
+
+  WebContents* popup = OpenPopupFrom(opener, "devtools://devtools/blank");
+  ASSERT_TRUE(popup);
+  EXPECT_EQ("object", content::EvalJs(popup, "typeof DevToolsHost"));
+  auto* popup_bindings = DevToolsUIBindings::ForWebContents(popup);
+  ASSERT_TRUE(popup_bindings);
+  EXPECT_TRUE(popup_bindings->has_frontend_host_for_testing());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsPopupOpenerTest,
+                       RemoteFrontendPopupDoesNotGetFrontendHost) {
+  WebContents* opener = chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      opener,
+      GURL("devtools://devtools/remote/serve_rev/@12345/empty.html")));
+  VerifyRemoteOpenerHasRestrictedBindings(opener);
+
+  WebContents* popup = OpenPopupFrom(opener, "devtools://devtools/blank");
+  ASSERT_TRUE(popup);
+  EXPECT_EQ("undefined", content::EvalJs(popup, "typeof DevToolsHost"));
+  auto* popup_bindings = DevToolsUIBindings::ForWebContents(popup);
+  ASSERT_TRUE(popup_bindings);
+  EXPECT_FALSE(popup_bindings->has_frontend_host_for_testing());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsPopupOpenerTest,
+                       RemoteFrontendNoopenerPopupDoesNotGetFrontendHost) {
+  WebContents* opener = chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      opener,
+      GURL("devtools://devtools/remote/serve_rev/@12345/empty.html")));
+  VerifyRemoteOpenerHasRestrictedBindings(opener);
+
+  WebContents* popup =
+      OpenPopupFrom(opener, "devtools://devtools/blank", /*noopener=*/true);
+  ASSERT_TRUE(popup);
+  EXPECT_EQ("undefined", content::EvalJs(popup, "typeof DevToolsHost"));
+  auto* popup_bindings = DevToolsUIBindings::ForWebContents(popup);
+  ASSERT_TRUE(popup_bindings);
+  EXPECT_FALSE(popup_bindings->has_frontend_host_for_testing());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsPopupOpenerTest,
+                       RemoteFrontendBundledPopupDoesNotGetFrontendHost) {
+  WebContents* opener = chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      opener,
+      GURL("devtools://devtools/remote/serve_rev/@12345/empty.html")));
+  VerifyRemoteOpenerHasRestrictedBindings(opener);
+
+  WebContents* popup =
+      OpenPopupFrom(opener, "devtools://devtools/bundled/devtools_app.html");
+  ASSERT_TRUE(popup);
+  EXPECT_EQ("undefined", content::EvalJs(popup, "typeof DevToolsHost"));
+  auto* popup_bindings = DevToolsUIBindings::ForWebContents(popup);
+  ASSERT_TRUE(popup_bindings);
+  EXPECT_FALSE(popup_bindings->has_frontend_host_for_testing());
+}
+
+IN_PROC_BROWSER_TEST_F(DevToolsPopupOpenerTest,
+                       RemoteFrontendSelfNavigationDoesNotGrantLocalBindings) {
+  WebContents* opener = chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      opener,
+      GURL("devtools://devtools/remote/serve_rev/@12345/empty.html")));
+  VerifyRemoteOpenerHasRestrictedBindings(opener);
+
+  content::TestNavigationObserver nav_observer(opener);
+  ASSERT_TRUE(
+      content::ExecJs(opener, "location.href = 'devtools://devtools/blank';"));
+  nav_observer.Wait();
+
+  VerifyRemoteOpenerHasRestrictedBindings(opener);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    DevToolsPopupOpenerTest,
+    RemoteFrontendPopupWithClosedOpenerDoesNotGetFrontendHost) {
+  WebContents* opener = chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      opener,
+      GURL("devtools://devtools/remote/serve_rev/@12345/empty.html")));
+  VerifyRemoteOpenerHasRestrictedBindings(opener);
+
+  WebContents* popup = OpenPopupFrom(opener, "about:blank");
+  ASSERT_TRUE(popup);
+
+  content::WebContentsDestroyedWatcher destroyed_watcher(opener);
+  opener->Close();
+  destroyed_watcher.Wait();
+  EXPECT_FALSE(popup->HasLiveOriginalOpenerChain());
+
+  content::TestNavigationObserver nav_observer(popup);
+  ASSERT_TRUE(
+      content::ExecJs(popup, "location.href = 'devtools://devtools/blank';"));
+  nav_observer.Wait();
+
+  EXPECT_EQ("undefined", content::EvalJs(popup, "typeof DevToolsHost"));
+  auto* popup_bindings = DevToolsUIBindings::ForWebContents(popup);
+  ASSERT_TRUE(popup_bindings);
+  EXPECT_FALSE(popup_bindings->has_frontend_host_for_testing());
 }

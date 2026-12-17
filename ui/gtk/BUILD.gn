@@ -79,6 +79,7 @@ component("gtk") {
     "gtk_types.h",
     "gtk_ui_factory.h",
     "gtk_util.h",
+    "window_frame_provider_gtk.h",
   ]
 
   sources = [
@@ -110,7 +111,6 @@ component("gtk") {
     "settings_provider_gtk.cc",
     "settings_provider_gtk.h",
     "window_frame_provider_gtk.cc",
-    "window_frame_provider_gtk.h",
   ]
 
   if (enable_printing) {
@@ -206,6 +206,7 @@ if (use_gtk) {
     sources = [
       "gtk_util_unittest.cc",
       "run_all_unittests.cc",
+      "window_frame_provider_gtk_unittest.cc",
     ]
 
     deps = [
@@ -213,7 +214,10 @@ if (use_gtk) {
       "//base",
       "//base/test:test_support",
       "//testing/gtest",
+      "//ui/base",
       "//ui/base/glib",
+      "//ui/gfx",
+      "//ui/gfx/geometry",
       "//ui/linux:linux_ui",
     ]
   }

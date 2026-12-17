@@ -35,6 +35,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/unload_controller.h"
+#include "chrome/browser/ui/web_applications/web_app_launch_utils.h"
 #include "chrome/browser/ui/window_metadata/window_metadata_controller.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/browser/web_applications/web_app_registrar.h"
@@ -145,7 +146,7 @@ BrowserWindowInterface* AppBrowserController::FindForWebApp(
   BrowserWindowInterface* browser_for_web_app = nullptr;
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [&](BrowserWindowInterface* browser) {
-        if (UnloadController::From(browser)->is_attempting_to_close_browser()) {
+        if (IsBrowserClosing(browser)) {
           return true;  // continue iterating
         }
         if (browser->GetType() != BrowserWindowInterface::TYPE_APP) {
@@ -214,7 +215,12 @@ AppBrowserController::FindTopLevelBrowsingContextForWebApp(
       browser_and_tab_index = std::nullopt;
   ForEachCurrentBrowserWindowInterfaceOrderedByActivation(
       [&](BrowserWindowInterface* browser) {
-        if (UnloadController::From(browser)->is_attempting_to_close_browser()) {
+        if (IsBrowserClosing(browser)) {
+          return true;  // continue iterating
+        }
+        if (browser->GetType() != (for_app_browser
+                                       ? BrowserWindowInterface::TYPE_APP
+                                       : BrowserWindowInterface::TYPE_NORMAL)) {
           return true;  // continue iterating
         }
         if (IsWebApp(browser) != for_app_browser) {
@@ -241,10 +247,23 @@ AppBrowserController::FindTopLevelBrowsingContextForWebApp(
 std::u16string AppBrowserController::FormatUrlOrigin(
     const GURL& url,
     url_formatter::FormatUrlTypes format_types) {
+  if (url.IsAboutBlank()) {
+    return url::kAboutBlankURL16;
+  }
+  if (url.IsAboutSrcdoc()) {
+    return url::kAboutSrcdocURL16;
+  }
   auto origin = url::Origin::Create(url);
-  return url_formatter::FormatUrl(origin.opaque() ? url : origin.GetURL(),
-                                  format_types, base::UnescapeRule::SPACES,
-                                  nullptr, nullptr, nullptr);
+  GURL url_to_format = origin.GetURL();
+  if (origin.opaque()) {
+    GURL::Replacements replacements;
+    replacements.ClearRef();
+    replacements.ClearQuery();
+    url_to_format = url.ReplaceComponents(replacements);
+  }
+  return url_formatter::FormatUrl(url_to_format, format_types,
+                                  base::UnescapeRule::SPACES, nullptr, nullptr,
+                                  nullptr);
 }
 
 const ui::ThemeProvider* AppBrowserController::GetThemeProvider() const {

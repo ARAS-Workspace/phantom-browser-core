@@ -172,8 +172,9 @@ class PLATFORM_EXPORT Length {
   }
 
   ~Length() {
-    if (IsCalculated())
-      DecrementCalculatedCount();
+    if (IsCalculated()) {
+      DeferredDecrementCalculatedCount();
+    }
   }
 
   bool operator==(const Length& o) const {
@@ -394,6 +395,7 @@ class PLATFORM_EXPORT Length {
   }
   void IncrementCalculatedCount() const;
   void DecrementCalculatedCount() const;
+  void DeferredDecrementCalculatedCount() const;
 
   union {
     // If kType == kCalculated.

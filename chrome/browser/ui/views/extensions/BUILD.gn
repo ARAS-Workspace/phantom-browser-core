@@ -160,11 +160,13 @@ source_set("browser_tests") {
     "//extensions/browser",
     "//extensions/common",
     "//extensions/common:extension_features",
+    "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//ui/events:test_support",
     "//ui/views",
     "//ui/views:test_support",
+    "//url",
   ]
 
   sources +=

@@ -193,6 +193,7 @@ class COMPONENT_EXPORT(VARIATIONS) SeedReaderWriter
   void SetTimerForTesting(base::OneShotTimer* timer_override);
 
   // Updates the server-provided seed date that is used for study date checks.
+  // Keeps the stored seed date when `server_date_fetched` is null.
   void SetSeedDate(base::Time server_date_fetched);
 
   // Updates the time of the last fetch of the seed.

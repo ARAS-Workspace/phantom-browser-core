@@ -7,6 +7,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -27,6 +28,8 @@
 #include "chrome/browser/devtools/devtools_targets_ui.h"
 #include "chrome/browser/devtools/visual_logging.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_service_observer.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/devtools_frontend_host.h"
 #include "extensions/buildflags/buildflags.h"
@@ -35,7 +38,6 @@
 #include "chrome/browser/themes/theme_service_observer.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-#include "base/scoped_observation.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/common/extension_id.h"
@@ -54,6 +56,10 @@ namespace permissions {
 enum class PermissionAction;
 }
 
+namespace ui {
+class DialogModel;
+}
+
 class DevToolsUIBindingsLoadNetworkResourceTest;
 class PortForwardingStatusSerializer;
 class Profile;
@@ -61,6 +67,7 @@ class Profile;
 // Base implementation of DevTools bindings around front-end.
 class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
                            public content::DevToolsAgentHostClient,
+                           public TemplateURLServiceObserver,
                            public ThemeServiceObserver,
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
                            public extensions::ExtensionRegistryObserver,
@@ -80,7 +87,11 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
     virtual void SetInspectedPageBounds(const gfx::Rect& rect) = 0;
     virtual void InspectElementCompleted() = 0;
     virtual void SetIsDocked(bool is_docked) = 0;
-    virtual void OpenInNewTab(const std::string& url) = 0;
+    // `initiator_id` is the DevTools target id (or frame id) of the frame or
+    // worker that `url` came from, if the frontend knows it.
+    virtual void OpenInNewTab(
+        const std::string& url,
+        const std::optional<std::string>& initiator_id) = 0;
     virtual void OpenSearchResultsInNewTab(const std::string& query) = 0;
     virtual void SetWhitelistedShortcuts(const std::string& message) = 0;
     virtual void SetEyeDropperActive(bool active) = 0;
@@ -159,6 +170,11 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
     ReadyToCommitNavigation(navigation_handle);
   }
 
+  static std::unique_ptr<ui::DialogModel>
+  CreateDirectoryPermissionDialogForTesting(
+      const std::string& directory_path,
+      DevToolsInfoBarDelegate::Callback callback);
+
   static base::DictValue GetSyncInformationForProfile(Profile* profile);
 
  protected:
@@ -182,6 +198,7 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
   bool MayWriteLocalFiles() override;
 
   // DevToolsEmbedderMessageDispatcher::Delegate implementation.
+  bool IsLocalFrontend() const override;
   void ActivateWindow() override;
   void CloseWindow() override;
   void LoadCompleted() override;
@@ -193,7 +210,8 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
                            const std::string& headers,
                            int stream_id) override;
   void SetIsDocked(DispatchCallback callback, bool is_docked) override;
-  void OpenInNewTab(const std::string& url) override;
+  void OpenInNewTab(const std::string& url,
+                    const std::optional<std::string>& initiator_id) override;
   void OpenSearchResultsInNewTab(const std::string& query) override;
   void ShowItemInFolder(const std::string& file_system_path) override;
   void SaveToFile(const std::string& url,
@@ -339,6 +357,11 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
 
   // Extensions support.
   void AddDevToolsExtensionsToClient();
+  void UpdateOriginsForbiddenForExtensions();
+
+  // TemplateURLServiceObserver:
+  void OnTemplateURLServiceChanged() override;
+  void OnTemplateURLServiceShuttingDown() override;
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   // extensions::ExtensionRegistryObserver:
@@ -351,6 +374,9 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
   static bool GetFeatureStateForDevTools(const base::Feature& feature,
                                          std::string enabled_by_flags,
                                          std::string disabled_by_flags);
+  static std::unique_ptr<ui::DialogModel> CreateDirectoryPermissionDialog(
+      const std::string& directory_path,
+      DevToolsInfoBarDelegate::Callback callback);
 
   static DevToolsUIBindingsList& GetDevToolsUIBindings();
 
@@ -387,6 +413,8 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
   using ExtensionsAPIs = std::map<std::string, std::string>;
   ExtensionsAPIs extensions_api_;
   std::string initial_target_id_;
+  base::ScopedObservation<TemplateURLService, TemplateURLServiceObserver>
+      template_url_service_observation_{this};
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>
@@ -399,6 +427,8 @@ class DevToolsUIBindings : public DevToolsEmbedderMessageDispatcher::Delegate,
 
   base::UnguessableToken session_id_for_logging_;
   bool is_local_frontend_ = false;
+  bool has_committed_non_local_frontend_ = false;
+  bool has_previous_frontend_host_ = false;
   base::WeakPtrFactory<DevToolsUIBindings> weak_factory_{this};
 };
 

@@ -18,6 +18,7 @@ source_set("pdf") {
     "//chrome/browser/ui/user_education",
     "//chrome/common",
     "//components/pdf/browser",
+    "//components/pdf/common:constants",
     "//extensions/browser",
     "//extensions/browser/mime_handler",
     "//pdf:features",

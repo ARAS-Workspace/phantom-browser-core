@@ -137,8 +137,13 @@ void WaylandToplevelWindow::DispatchHostWindowDragMovement(
 
   connection()->Flush();
   // TODO(crbug.com/40917147): Revisit to resolve the correct impl.
-  connection()->event_source()->ReleasePressedPointerButtons(this,
-                                                             EventTimeForNow());
+  // `event_source` is owned by the connection, so it outlives this window even
+  // if dispatching the events below destroys it.
+  auto* event_source = connection()->event_source();
+  event_source->ReleasePressedPointerButtons(this, EventTimeForNow());
+  // The compositor now owns any touch sequence that started the move, and need
+  // not send wl_touch.up or wl_touch.cancel for it, so end it here.
+  event_source->CancelActiveTouches(EventTimeForNow());
 }
 
 void WaylandToplevelWindow::Show(bool inactive) {
@@ -167,13 +172,38 @@ void WaylandToplevelWindow::Hide() {
     return;
   }
 
+  auto weak_this = AsWeakPtr();
+  // Reject bubble activation while hiding so that hiding children doesn't
+  // reactivate a bubble or this toplevel. Cleared right before `xdg_toplevel_`
+  // is reset, which every early return below with `this` alive implies.
+  hiding_ = true;
+  ActivateBubble(nullptr);
+  if (!weak_this || !xdg_toplevel_) {
+    return;
+  }
   if (child_popup()) {
     child_popup()->Hide();
+    if (!weak_this || !xdg_toplevel_) {
+      return;
+    }
     set_child_popup(nullptr);
   }
-  for (auto bubble : child_bubbles()) {
-    bubble->Hide();
+  // Bubbles may have active bubbles of their own, so hiding one may still run
+  // delegate code that adds or removes bubbles.
+  std::vector<base::WeakPtr<WaylandWindow>> bubbles;
+  bubbles.reserve(child_bubbles().size());
+  for (WaylandBubble* bubble : child_bubbles()) {
+    bubbles.push_back(bubble->AsWeakPtr());
   }
+  for (const auto& bubble : bubbles) {
+    if (bubble) {
+      bubble->Hide();
+    }
+    if (!weak_this || !xdg_toplevel_) {
+      return;
+    }
+  }
+  hiding_ = false;
 
   // Note that the xdg_toplevel object should be destroyed before we touch
   // anything else in order to provide the compositor a good reference point
@@ -1046,6 +1076,10 @@ void WaylandToplevelWindow::OnDecorationModeChanged() {
   } else {
     xdg_toplevel_->SetDecoration(XdgToplevel::DecorationMode::kClientSide);
   }
+}
+
+bool WaylandToplevelWindow::CanActivateBubble() const {
+  return !hiding_;
 }
 
 void WaylandToplevelWindow::UpdateWindowMask() {

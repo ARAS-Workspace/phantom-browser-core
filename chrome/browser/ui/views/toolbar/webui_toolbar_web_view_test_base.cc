@@ -72,6 +72,7 @@ void WebUIToolbarWebViewTestBase::SimulateDropOnToolbar(
                                                                text.c_str())));
 }
 
+// Same as above, but with the URI list type.
 void WebUIToolbarWebViewTestBase::SimulateUriListDropOnToolbar(
     content::WebContents* web_contents,
     const std::string& url) {

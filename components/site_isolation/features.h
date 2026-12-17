@@ -14,6 +14,7 @@ BASE_DECLARE_FEATURE(kSiteIsolationForPasswordSites);
 BASE_DECLARE_FEATURE(kSiteIsolationForOAuthSites);
 
 BASE_DECLARE_FEATURE(kIsolateOriginsShortlist);
+BASE_DECLARE_FEATURE(kOriginIsolationForJitlessExceptions);
 BASE_DECLARE_FEATURE(kOriginIsolationForJsOptExceptions);
 BASE_DECLARE_FEATURE(kOriginIsolationMemoryThreshold);
 extern const char kOriginIsolationMemoryThresholdParamName[];

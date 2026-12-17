@@ -58,6 +58,7 @@
 #include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
 #include "content/public/common/webplugininfo.h"
+#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
@@ -66,6 +67,7 @@
 #include "content/public/test/download_test_observer.h"
 #include "content/public/test/fenced_frame_test_util.h"
 #include "content/public/test/prerender_test_util.h"
+#include "content/public/test/render_frame_host_test_support.h"
 #include "content/public/test/slow_download_http_response.h"
 #include "content/public/test/test_download_http_response.h"
 #include "content/public/test/test_file_error_injector.h"
@@ -637,9 +639,46 @@ class TestShellDownloadManagerDelegate : public ShellDownloadManagerDelegate {
     callbacks->swap(delayed_callbacks_);
   }
 
+  void CheckDownloadAllowed(
+      const WebContents::Getter& web_contents_getter,
+      const GURL& url,
+      const std::string& request_method,
+      std::optional<url::Origin> request_initiator,
+      bool from_download_cross_origin_redirect,
+      bool content_initiated,
+      const std::string& mime_type,
+      std::optional<ui::PageTransition> page_transition,
+      CheckDownloadAllowedCallback check_download_allowed_cb) override {
+    if (delay_check_download_allowed_) {
+      delayed_check_download_allowed_cb_ = std::move(check_download_allowed_cb);
+      if (on_check_download_allowed_intercepted_) {
+        std::move(on_check_download_allowed_intercepted_).Run();
+      }
+      return;
+    }
+    ShellDownloadManagerDelegate::CheckDownloadAllowed(
+        web_contents_getter, url, request_method, std::move(request_initiator),
+        from_download_cross_origin_redirect, content_initiated, mime_type,
+        page_transition, std::move(check_download_allowed_cb));
+  }
+
+  void DelayNextCheckDownloadAllowed(base::OnceClosure on_intercepted) {
+    delay_check_download_allowed_ = true;
+    on_check_download_allowed_intercepted_ = std::move(on_intercepted);
+  }
+
+  void RunDelayedCheckDownloadAllowedCallback(bool allow) {
+    delay_check_download_allowed_ = false;
+    ASSERT_TRUE(delayed_check_download_allowed_cb_);
+    std::move(delayed_check_download_allowed_cb_).Run(allow);
+  }
+
  private:
   bool delay_download_open_;
   std::vector<DownloadOpenDelayedCallback> delayed_callbacks_;
+  bool delay_check_download_allowed_ = false;
+  base::OnceClosure on_check_download_allowed_intercepted_;
+  CheckDownloadAllowedCallback delayed_check_download_allowed_cb_;
 };
 
 // Get the next created download.
@@ -4888,6 +4927,64 @@ IN_PROC_BROWSER_TEST_F(DownloadContentTest, DownloadIgnoresXFO) {
             downloads[0]->GetTargetFilePath().BaseName().value());
 }
 
+// When a navigation in a subframe is intercepted as a download and the
+// embedder's CheckDownloadAllowed() decision arrives after the subframe has
+// been detached, the download should still be associated with the
+// StoragePartition that hosted the subframe rather than falling back to the
+// default partition.
+IN_PROC_BROWSER_TEST_F(
+    DownloadContentTest,
+    InterceptedSubframeDownloadUsesInitiatorStoragePartition) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.test", "/cross_site_iframe_factory.html?a.test(a.test)"));
+  // Route a.test to a non-default StoragePartition. Sites are isolated by
+  // origin here, so the site URL carries the port.
+  CustomStoragePartitionBrowserClient browser_client(
+      main_url.GetWithEmptyPath());
+  GURL download_url(
+      embedded_test_server()->GetURL("a.test", "/download/download-test.lib"));
+  WebContentsImpl* web_contents =
+      static_cast<WebContentsImpl*>(shell()->web_contents());
+
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+  StoragePartitionConfig initiator_config = child->current_frame_host()
+                                                ->GetSiteInstance()
+                                                ->GetSecurityPrincipal()
+                                                .GetStoragePartitionConfig();
+  ASSERT_FALSE(initiator_config.is_default());
+
+  // Navigate the subframe to a download response while holding the embedder's
+  // CheckDownloadAllowed() decision.
+  base::RunLoop intercept_loop;
+  GetDownloadManagerDelegate()->DelayNextCheckDownloadAllowed(
+      intercept_loop.QuitClosure());
+  DownloadCreateObserver download_observer(DownloadManagerForShell(shell()));
+  EXPECT_TRUE(BeginNavigateIframeToURL(web_contents, "child-0", download_url));
+  intercept_loop.Run();
+
+  // Detach the subframe before the decision is delivered.
+  RenderFrameDeletedObserver child_deleted(child->current_frame_host());
+  EXPECT_TRUE(ExecJs(root->current_frame_host(),
+                     "document.getElementById('child-0').remove();"));
+  EXPECT_TRUE(child_deleted.WaitUntilDeleted());
+  ASSERT_EQ(0u, root->child_count());
+
+  // Allow the download to proceed and wait for it to be created.
+  GetDownloadManagerDelegate()->RunDelayedCheckDownloadAllowedCallback(true);
+  download::DownloadItem* download = download_observer.WaitForFinished();
+  ASSERT_TRUE(download);
+
+  StoragePartitionConfig download_config =
+      DownloadManagerForShell(shell())
+          ->SerializedEmbedderDownloadDataToStoragePartitionConfig(
+              download->GetSerializedEmbedderDownloadData());
+  EXPECT_FALSE(download_config.is_default());
+  EXPECT_EQ(initiator_config, download_config);
+}
+
 // Verify that the response body of non-successful server response can be
 // downloaded to a file, when |fetch_error_body| sets to true.
 IN_PROC_BROWSER_TEST_F(DownloadContentTest, FetchErrorResponseBody) {
@@ -5436,12 +5533,12 @@ IN_PROC_BROWSER_TEST_F(DownloadFencedFrameTest, DiscardNonNavigationDownload) {
       shell()->web_contents()->GetPrimaryMainFrame(), kFencedFrameUrl);
 
   // Do a download without navigation from the fenced frame RenderFrameHost.
-  // The download will be dropped.
+  // The download should not reach the download manager.
   auto* download_manager =
       fenced_frame_host->GetBrowserContext()->GetDownloadManager();
   MockDownloadManagerObserver dm_observer(download_manager);
   EXPECT_CALL(dm_observer, OnDownloadCreated(_, _)).Times(0);
-  EXPECT_CALL(dm_observer, OnDownloadDropped(_)).Times(1);
+  EXPECT_CALL(dm_observer, OnDownloadDropped(_)).Times(0);
 
   auto params = blink::mojom::DownloadURLParams::New();
   params->url = kDownloadUrl;
@@ -5471,12 +5568,12 @@ IN_PROC_BROWSER_TEST_F(DownloadFencedFrameTest,
       shell()->web_contents()->GetPrimaryMainFrame(), kFencedFrameUrl);
 
   // Do a context-menu-save download from the fenced frame RenderFrameHost.
-  // The download will be dropped.
+  // The download should not reach the download manager.
   auto* download_manager =
       fenced_frame_host->GetBrowserContext()->GetDownloadManager();
   MockDownloadManagerObserver dm_observer(download_manager);
   EXPECT_CALL(dm_observer, OnDownloadCreated(_, _)).Times(0);
-  EXPECT_CALL(dm_observer, OnDownloadDropped(_)).Times(1);
+  EXPECT_CALL(dm_observer, OnDownloadDropped(_)).Times(0);
 
   auto params = blink::mojom::DownloadURLParams::New();
   params->url = kDownloadUrl;
@@ -5489,6 +5586,57 @@ IN_PROC_BROWSER_TEST_F(DownloadFencedFrameTest,
   std::vector<raw_ptr<download::DownloadItem, VectorExperimental>> downloads;
   download_manager->GetAllDownloads(&downloads);
   EXPECT_TRUE(downloads.empty());
+}
+
+// Verify that a DownloadURL request with `is_context_menu_save` set is
+// discarded when initiated from a frame that is pending deletion.
+IN_PROC_BROWSER_TEST_F(DownloadContentTest,
+                       DiscardDownloadFromPendingDeletionFrame) {
+  const GURL kUrlA = embedded_test_server()->GetURL("a.test", "/empty.html");
+  const GURL kUrlB = embedded_test_server()->GetURL("b.test", "/empty.html");
+  const GURL kDownloadUrl =
+      embedded_test_server()->GetURL("a.test", "/download/download-test.lib");
+
+  DisableBackForwardCacheForTesting(shell()->web_contents(),
+                                    BackForwardCache::TEST_REQUIRES_NO_CACHING);
+
+  // Navigate to A and force the RenderFrameHost to linger after being
+  // navigated away from.
+  EXPECT_TRUE(NavigateToURL(shell(), kUrlA));
+  auto* rfh_a = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  LeaveInPendingDeletionState(rfh_a);
+
+  // Navigate to B so that `rfh_a` enters the pending deletion state.
+  EXPECT_TRUE(NavigateToURL(shell(), kUrlB));
+  EXPECT_FALSE(rfh_a->IsActive());
+
+  auto* download_manager = DownloadManagerForShell(shell());
+  MockDownloadManagerObserver dm_observer(download_manager);
+  EXPECT_CALL(dm_observer, OnDownloadCreated(_, _)).Times(1);
+  EXPECT_CALL(dm_observer, OnDownloadDropped(_)).Times(0);
+
+  // Send a DownloadURL request from the pending deletion frame with
+  // `is_context_menu_save` set. It should not result in a download.
+  auto params = blink::mojom::DownloadURLParams::New();
+  params->url = kDownloadUrl;
+  params->should_prompt_for_save_location = true;
+  rfh_a->DownloadURL(std::move(params));
+
+  // Trigger a download from the primary main frame and wait for it to
+  // complete. This ensures any download from the request above would have
+  // been observed by now.
+  std::unique_ptr<DownloadTestObserver> observer(CreateWaiter(shell(), 1));
+  auto barrier_parameters =
+      DownloadRequestUtils::CreateDownloadForWebContentsMainFrame(
+          shell()->web_contents(), kDownloadUrl, TRAFFIC_ANNOTATION_FOR_TESTS);
+  download_manager->DownloadUrl(std::move(barrier_parameters));
+  observer->WaitForFinished();
+
+  // Verify only the primary main frame download exists.
+  std::vector<raw_ptr<download::DownloadItem, VectorExperimental>> downloads;
+  download_manager->GetAllDownloads(&downloads);
+  EXPECT_EQ(1u, downloads.size());
 }
 
 // A download triggered by clicking on a link with a |download| attribute should
