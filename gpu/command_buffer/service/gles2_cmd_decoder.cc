@@ -3886,7 +3886,7 @@ bool GLES2DecoderImpl::InitializeShaderTranslator() {
     driver_bug_workarounds.validatePerStageMaxUniformBlocks = true;
   }
   if (workarounds().limit_output_varyings_at_compile_time) {
-    driver_bug_workarounds.limitOutputVaryingsTo256 = true;
+    driver_bug_workarounds.limitVaryingsAtCompileTime = true;
   }
 
   // Initialize uninitialized locals and shared variables by default
