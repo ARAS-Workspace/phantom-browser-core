@@ -264,6 +264,10 @@ void DateTimeChooserImpl::WriteDocument(SegmentedBuffer& data) {
   AddLiteral("</script></body>\n", data);
 }
 
+bool DateTimeChooserImpl::HasOwnerElement() const {
+  return client_ && client_->HasOwnerElement();
+}
+
 Element& DateTimeChooserImpl::OwnerElement() {
   return client_->OwnerElement();
 }
@@ -293,7 +297,6 @@ void DateTimeChooserImpl::CancelPopup() {
 }
 
 void DateTimeChooserImpl::DidClosePopup() {
-  DCHECK(client_);
   popup_ = nullptr;
   if (client_) {
     DateTimeChooserClient* client = client_;

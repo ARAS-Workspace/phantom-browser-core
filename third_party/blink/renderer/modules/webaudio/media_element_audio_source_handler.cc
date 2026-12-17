@@ -180,9 +180,13 @@ void MediaElementAudioSourceHandler::ProvideResamplerInput(
     int resampler_frame_delay,
     AudioBus* dest) {
   DCHECK(Context()->IsAudioThread());
-  DCHECK(MediaElement());
   DCHECK(dest);
-  MediaElement()->GetAudioSourceProvider().ProvideInput(
+  const CrossThreadPersistent<HTMLMediaElement> media_element = MediaElement();
+  if (!media_element) {
+    dest->Zero();
+    return;
+  }
+  media_element->GetAudioSourceProvider().ProvideInput(
       dest, base::checked_cast<int>(dest->length()));
 }
 
@@ -195,7 +199,10 @@ void MediaElementAudioSourceHandler::Process(uint32_t number_of_frames) {
   // case.
   base::AutoTryLock try_locker(process_lock_);
   if (try_locker.is_acquired()) {
-    if (!MediaElement() || !source_sample_rate_) {
+    // Hold one strong reference for the whole render quantum. `media_element_` is
+    // weak and the main thread can collect the element between two lookups.
+    const CrossThreadPersistent<HTMLMediaElement> media_element = MediaElement();
+    if (!media_element || !source_sample_rate_) {
       output_bus->Zero();
       return;
     }
@@ -208,7 +215,7 @@ void MediaElementAudioSourceHandler::Process(uint32_t number_of_frames) {
       return;
     }
 
-    AudioSourceProvider& provider = MediaElement()->GetAudioSourceProvider();
+    AudioSourceProvider& provider = media_element->GetAudioSourceProvider();
     // Grab data from the provider so that the element continues to make
     // progress, even if we're going to output silence anyway.
     const int frames_int = base::checked_cast<int>(number_of_frames);

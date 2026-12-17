@@ -653,6 +653,11 @@
       name: "AvoidSynchronousBlurOnDisabledAttributeChange",
       status: "stable",
     },
+    {
+      // https://crbug.com/591240690.
+      name: "AvoidSynchronousBlurOnFieldsetChange",
+      status: "stable",
+    },
     // When enabled, enforces new interoperable semantics for 3D transforms.
     // See crbug.com/1008483.
     {
@@ -3681,6 +3686,13 @@
       status: "stable",
     },
     {
+      // CHECKs that LocalFrameView::plugins_ is not mutated during iteration.
+      // When disabled, falls back to iterating a snapshot.
+      // https://crbug.com/591965513
+      name: "LocalFrameViewCheckPluginsIteration",
+      status: "stable",
+    },
+    {
       name: "ListOwnerMustHaveCSSBox",
       status: "stable",
     },
@@ -4196,6 +4208,11 @@
     {
       //See crbug.com/512385682
       name: "OffsetMappingReuseFullWidthSpaceFix",
+      status: "stable",
+    },
+    {
+      // https://crbug.com/591079666
+      name: "OffsetMappingSkipPseudoElement",
       status: "stable",
     },
     {
@@ -5063,6 +5080,16 @@
       status: "stable",
     },
     {
+      // https://crbug.com/591253706
+      name: "RubyDeferFloats",
+      status: "stable",
+    },
+    {
+      // https://crbug.com/591937782
+      name: "RubyHandleOverflowBreakToken",
+      status: "stable",
+    },
+    {
       // Prevents PositionLeadingFloats from positioning floats inside ruby
       // columns, and verifies leading float item indices match in
       // LineBreaker::HandleFloat. https://crbug.com/589800513
@@ -5100,6 +5127,12 @@
     },
     {
       name: "ScoreLineBreakerAbort",
+      status: "stable",
+    },
+    {
+      // Stops score line breaking and clears cached lines when leading floats
+      // remain unconsumed or cannot be preserved across lines.
+      name: "ScoreLineBreakerUnconsumedLeadingFloats",
       status: "stable",
     },
     {
@@ -5424,6 +5457,11 @@
       // See https://chromestatus.com/feature/6497653025931264
       // See https://issues.chromium.org/issues/40364838
       name: "ServiceWorkerInDedicatedWorker",
+    },
+    {
+      // Killswitch for crbug.com/552757015.
+      name: "ServiceWorkerScriptEncoding",
+      status: "stable",
     },
     {
       name: "ServiceWorkerStaticRouterTimingInfo",

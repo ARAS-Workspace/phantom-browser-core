@@ -277,7 +277,7 @@ void BindQuotaManagerHost(
 void BindSharedWorkerConnector(
     RenderFrameHost* host,
     mojo::PendingReceiver<blink::mojom::SharedWorkerConnector> receiver) {
-  SharedWorkerConnectorImpl::Create(host->GetGlobalId(), std::move(receiver));
+  SharedWorkerConnectorImpl::Create(*host, std::move(receiver));
 }
 
 // Get the service worker's worker process ID and post a task to bind the
