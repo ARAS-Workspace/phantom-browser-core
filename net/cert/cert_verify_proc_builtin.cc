@@ -1447,6 +1447,12 @@ void MapPathBuilderErrorsToCertStatus(const bssl::CertPathErrors& errors,
     *cert_status |= CERT_STATUS_AUTHORITY_INVALID;
   }
 
+  if (errors.ContainsError(bssl::cert_errors::kMtcLandmarkNotRecognized) ||
+      errors.ContainsError(
+          bssl::cert_errors::kMtcUnacceptableCosignatureVerificationResult)) {
+    *cert_status |= CERT_STATUS_AUTHORITY_INVALID;
+  }
+
   if (errors.ContainsError(kCtRequirementsNotMet)) {
     *cert_status |= CERT_STATUS_CERTIFICATE_TRANSPARENCY_REQUIRED;
   }

@@ -1056,7 +1056,7 @@ TEST_F(CertVerifyProcBuiltinTest, StandaloneMtcCosignerPolicy) {
            &verify_result, &verify_net_log_source, callback.callback());
 
     int error = callback.WaitForResult();
-    EXPECT_THAT(error, IsError(ERR_CERT_INVALID));
+    EXPECT_THAT(error, IsError(ERR_CERT_AUTHORITY_INVALID));
     EXPECT_EQ(std::vector<std::vector<uint8_t>>{},
               TakeLastValidAdditionalCosigners());
   }
