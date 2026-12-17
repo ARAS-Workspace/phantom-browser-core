@@ -53,7 +53,6 @@ GIN_EXPORT extern const base::FeatureParam<int> kV8PreconfigureOldGenSize;
 GIN_EXPORT BASE_DECLARE_FEATURE(kV8MemoryReducerDelay);
 GIN_EXPORT extern const base::FeatureParam<int> kV8MemoryReducerDelayInSeconds;
 GIN_EXPORT BASE_DECLARE_FEATURE(kV8MemoryPoolReleaseOnMallocFailures);
-GIN_EXPORT BASE_DECLARE_FEATURE(kV8MegaDomIC);
 GIN_EXPORT BASE_DECLARE_FEATURE(kV8NoReclaimUnmodifiedWrappers);
 GIN_EXPORT BASE_DECLARE_FEATURE(kV8OffThreadFinalization);
 GIN_EXPORT BASE_DECLARE_FEATURE(kV8OptimizeJavascript);

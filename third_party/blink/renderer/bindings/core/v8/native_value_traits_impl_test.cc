@@ -510,7 +510,7 @@ TEST(NativeValueTraitsImplTest, PassAsSpanResizable) {
 
     ASSERT_TRUE(v8_object->IsArrayBufferView());
     EXPECT_TRUE(v8_object.As<v8::ArrayBufferView>()
-                    ->Buffer()
+                    ->GetBuffer()
                     ->IsResizableByUserJavaScript());
     DummyExceptionStateForTesting exception_state;
     std::ignore = NativeValueTraits<PassAsSpanShared>::ArgumentValue(

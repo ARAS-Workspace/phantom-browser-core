@@ -29,6 +29,7 @@
 #include <memory>
 
 #include "base/compiler_specific.h"
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/core/css/css_selector.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/wtf/leak_annotations.h"
@@ -59,7 +60,8 @@ CSSSelectorList* CSSSelectorList::Copy() const {
   unsigned length = ComputeLength();
   DCHECK(length);
   return MakeGarbageCollected<CSSSelectorList>(
-      AdditionalBytes(sizeof(CSSSelector) * (length - 1)),
+      AdditionalBytes(
+          base::checked_cast<uint32_t>(sizeof(CSSSelector) * (length - 1))),
       base::PassKey<CSSSelectorList>(), *this, length);
 }
 
@@ -97,7 +99,8 @@ CSSSelectorList* CSSSelectorList::AdoptSelectorVector(
   }
 
   return MakeGarbageCollected<CSSSelectorList>(
-      AdditionalBytes(sizeof(CSSSelector) * (selector_vector.size() - 1)),
+      AdditionalBytes(base::checked_cast<uint32_t>(
+          sizeof(CSSSelector) * (selector_vector.size() - 1))),
       base::PassKey<CSSSelectorList>(), selector_vector);
 }
 

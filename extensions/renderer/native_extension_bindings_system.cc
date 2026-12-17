@@ -964,7 +964,7 @@ void NativeExtensionBindingsSystem::ThrowDeveloperModeRestrictedError(
       isolate,
       base::StringPrintf(
           "The '%s' API is only available for users in developer mode.",
-          gin::V8ToString(isolate, info.Data()).c_str()))));
+          gin::V8ToString(isolate, info.Data().As<v8::Value>()).c_str()))));
   return;
 }
 

@@ -55,14 +55,14 @@ TEST_F(PerContextDataTest, ContextMismatchCrashes) {
 
   constexpr int kGinPerContextDataIndex =
       int{kPerContextDataStartIndex} + kEmbedderNativeGin;
-  context1->SetAlignedPointerInEmbedderData(
+  context1->SetAlignedPointerInEmbedderDataV2(
       kGinPerContextDataIndex, data2,
       static_cast<v8::CppHeapPointerTag>(gin::kGinPerContextData));
 
   EXPECT_CHECK_DEATH(PerContextData::From(context1));
 
   // Restore context1's PerContextData so context_holder1 detaches cleanly.
-  context1->SetAlignedPointerInEmbedderData(
+  context1->SetAlignedPointerInEmbedderDataV2(
       kGinPerContextDataIndex, data1,
       static_cast<v8::CppHeapPointerTag>(gin::kGinPerContextData));
 }

@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/layout/block_break_token.h"
 
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/core/layout/box_fragment_builder.h"
 #include "third_party/blink/renderer/core/layout/break_token_algorithm_data.h"
 #include "third_party/blink/renderer/core/layout/inline/inline_break_token.h"
@@ -36,8 +37,8 @@ BlockBreakToken* BlockBreakToken::Create(BoxFragmentBuilder* builder) {
   // array. Therefore, we need to make sure to allocate enough space for that
   // array here, which requires a manual allocation + placement new.
   return MakeGarbageCollected<BlockBreakToken>(
-      AdditionalBytes(builder->child_break_tokens_.size() *
-                      sizeof(Member<BreakToken>)),
+      AdditionalBytes(base::checked_cast<uint32_t>(
+          builder->child_break_tokens_.size() * sizeof(Member<BreakToken>))),
       PassKey(), builder);
 }
 

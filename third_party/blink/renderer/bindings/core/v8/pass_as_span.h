@@ -39,7 +39,7 @@ class CORE_EXPORT ByteSpanWithInlineStorage {
 
   void Assign(base::span<const uint8_t> span) { span_ = span; }
 
-  void MaybeSetArrayBuffer(v8::Local<v8::ArrayBuffer> array_buffer) {
+  void MaybeSetArrayBuffer(v8::Local<v8::ArrayBufferBase> array_buffer) {
     if constexpr (kPerformDetachCheck) {
       orig_buffer_for_detach_check_ = array_buffer;
     }
@@ -67,7 +67,7 @@ class CORE_EXPORT ByteSpanWithInlineStorage {
   base::span<const uint8_t> span_;
   uint8_t inline_storage_[kInlineStorageSize];
   struct Void {};
-  std::conditional_t<kPerformDetachCheck, v8::Local<v8::ArrayBuffer>, Void>
+  std::conditional_t<kPerformDetachCheck, v8::Local<v8::ArrayBufferBase>, Void>
       orig_buffer_for_detach_check_;
 };
 
@@ -98,7 +98,7 @@ class SpanWithInlineStorage {
                                      bytes.size() / sizeof(T)));
   }
 
-  void MaybeSetArrayBuffer(v8::Local<v8::ArrayBuffer> array_buffer) {
+  void MaybeSetArrayBuffer(v8::Local<v8::ArrayBufferBase> array_buffer) {
     bytes_.MaybeSetArrayBuffer(array_buffer);
   }
   void Assign(base::span<const uint8_t> span) { bytes_.Assign(span); }
@@ -120,7 +120,7 @@ class SpanOrVector {
   operator base::span<const T>() const&& = delete;
   const base::span<const T> as_span() const { return span_.as_span(); }
 
-  void MaybeSetArrayBuffer(v8::Local<v8::ArrayBuffer> array_buffer) {
+  void MaybeSetArrayBuffer(v8::Local<v8::ArrayBufferBase> array_buffer) {
     span_.MaybeSetArrayBuffer(array_buffer);
   }
   void Assign(base::span<const uint8_t> span) { span_.Assign(span); }

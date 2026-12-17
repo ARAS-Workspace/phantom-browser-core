@@ -107,13 +107,13 @@ class WasmCodeCachingCallback {
       serialized_module = compiled_module.Serialize();
     }
     // V8 might not be able to serialize the module.
-    if (serialized_module.size == 0) {
+    if (serialized_module.empty()) {
       return;
     }
 
     TRACE_EVENT_INSTANT(TRACE_DISABLED_BY_DEFAULT("devtools.timeline"),
                         "v8.wasm.cachedModule", "producedCacheSize",
-                        serialized_module.size);
+                        serialized_module.as_span().size());
 
     DigestValue wire_bytes_digest;
     {
@@ -132,18 +132,14 @@ class WasmCodeCachingCallback {
     // The resources needed for caching may have been GC'ed, but we should still
     // save the compiled module. Use the platform API directly.
     Vector<uint8_t> serialized_data = CachedMetadata::GetSerializedDataHeader(
-        kWasmModuleTag, kWireBytesDigestSize + base::checked_cast<wtf_size_t>(
-                                                   serialized_module.size));
+        kWasmModuleTag,
+        kWireBytesDigestSize +
+            base::checked_cast<wtf_size_t>(serialized_module.as_span().size()));
     serialized_data.append_range(wire_bytes_digest);
-    // SAFETY: v8::CompiledWasmModule::Serialize ensures the
-    // serialized_module.buffer size is equal to serialized_module.size.
-    serialized_data.append_range(UNSAFE_BUFFERS(base::span(
-        base::unchecked,
-        reinterpret_cast<const uint8_t*>(serialized_module.buffer.get()),
-        serialized_module.size)));
+    serialized_data.append_range(serialized_module.as_span());
 
     // Make sure the data could be copied.
-    if (serialized_data.size() < serialized_module.size) {
+    if (serialized_data.size() < serialized_module.as_span().size()) {
       return;
     }
 
