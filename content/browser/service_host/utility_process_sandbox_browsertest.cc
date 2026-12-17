@@ -136,6 +136,11 @@ class UtilityProcessSandboxBrowserTest
 #endif  // BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
 #endif  // BUILDFLAG(IS_LINUX)
       case Sandbox::kNetwork:
+      // kOnDeviceModelExecution launches from the unsandboxed zygote without
+      // Layer-1 user or PID namespaces, but is protected by Layer-2 Seccomp-BPF
+      // with syscall brokering. Therefore, only partial sandbox flags are
+      // expected.
+      case Sandbox::kOnDeviceModelExecution:
       case Sandbox::kPrintBackend: {
         constexpr int kExpectedPartialSandboxFlags =
             SandboxLinux::kSeccompBPF | SandboxLinux::kYama |

@@ -7,7 +7,7 @@
 
 #include <optional>
 
-#include "base/auto_reset.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
 #include "ui/events/event.h"
 #include "ui/events/event_handler.h"
@@ -52,7 +52,7 @@ class OmniboxEverywhereEventHandlerAura : public ui::EventHandler {
 
   // Suppresses renderer-initiated data drags while a left mouse press is held
   // on a draggable region waiting to cross the window-drag threshold.
-  std::optional<base::AutoReset<bool>> window_move_drag_suppression_;
+  base::ScopedClosureRunner window_move_drag_suppression_;
 };
 
 }  // namespace omnibox_everywhere

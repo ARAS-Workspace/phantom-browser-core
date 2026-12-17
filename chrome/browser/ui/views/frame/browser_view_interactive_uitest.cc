@@ -133,6 +133,46 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, ImmersiveFullscreenViewTreeOrder) {
 
   EXPECT_EQ(children_before, children_after);
 }
+
+// Test that a paste command executed for a browser window that is not active is
+// not delivered to another, active browser window.
+IN_PROC_BROWSER_TEST_F(BrowserViewTest, PasteInInactiveWindowIsDropped) {
+  if (features::IsWebUILocationBarEnabled()) {
+    GTEST_SKIP() << "Not applicable when WebUILocationBar is enabled.";
+  }
+  BrowserWindowInterface* inactive_browser = browser();
+  BrowserWindowInterface* active_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(active_browser));
+  ASSERT_FALSE(
+      BrowserView::GetBrowserViewForBrowser(inactive_browser)->IsActive());
+
+  chrome::FocusLocationBar(active_browser);
+  ASSERT_TRUE(ui_test_utils::IsViewFocused(active_browser, VIEW_ID_OMNIBOX));
+  OmniboxView* omnibox = BrowserView::GetBrowserViewForBrowser(active_browser)
+                             ->GetLocationBar()
+                             ->GetOmniboxView();
+  const std::u16string original_text = omnibox->GetText();
+
+  constexpr char16_t kClipboardText[] = u"pasted";
+  {
+    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
+    writer.WriteText(kClipboardText);
+  }
+
+  // Paste for the inactive window first. This must be dropped rather than
+  // forwarded to the omnibox of the active window.
+  chrome::ExecuteCommand(inactive_browser, IDC_PASTE);
+  // Paste for the active window, which should be delivered to its omnibox.
+  EXPECT_TRUE(chrome::ExecuteCommand(active_browser, IDC_PASTE));
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return omnibox->GetText() != original_text; }));
+
+  // If the first paste had been forwarded, the text would have been pasted
+  // twice.
+  EXPECT_EQ(kClipboardText, omnibox->GetText());
+}
 #endif
 
 // Test that holding Esc correctly exits fullscreen when focus is on the native
@@ -668,45 +708,5 @@ IN_PROC_BROWSER_TEST_F(BrowserViewTest, GetAccessibleTabModalDialogTitle) {
 
   EXPECT_TRUE(base::StartsWith(browser_view()->GetAccessibleWindowTitle(),
                                window_title, base::CompareCase::SENSITIVE));
-}
-
-// Test that a paste command executed for a browser window that is not active is
-// not delivered to another, active browser window.
-IN_PROC_BROWSER_TEST_F(BrowserViewTest, PasteInInactiveWindowIsDropped) {
-  if (features::IsWebUILocationBarEnabled()) {
-    GTEST_SKIP() << "Not applicable when WebUILocationBar is enabled.";
-  }
-  BrowserWindowInterface* inactive_browser = browser();
-  BrowserWindowInterface* active_browser =
-      CreateBrowser(browser()->GetProfile());
-  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(active_browser));
-  ASSERT_FALSE(
-      BrowserView::GetBrowserViewForBrowser(inactive_browser)->IsActive());
-
-  chrome::FocusLocationBar(active_browser);
-  ASSERT_TRUE(ui_test_utils::IsViewFocused(active_browser, VIEW_ID_OMNIBOX));
-  OmniboxView* omnibox = BrowserView::GetBrowserViewForBrowser(active_browser)
-                             ->GetLocationBar()
-                             ->GetOmniboxView();
-  const std::u16string original_text = omnibox->GetText();
-
-  constexpr char16_t kClipboardText[] = u"pasted";
-  {
-    ui::ScopedClipboardWriter writer(ui::ClipboardBuffer::kCopyPaste);
-    writer.WriteText(kClipboardText);
-  }
-
-  // Paste for the inactive window first. This must be dropped rather than
-  // forwarded to the omnibox of the active window.
-  chrome::ExecuteCommand(inactive_browser, IDC_PASTE);
-  // Paste for the active window, which should be delivered to its omnibox.
-  EXPECT_TRUE(chrome::ExecuteCommand(active_browser, IDC_PASTE));
-
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return omnibox->GetText() != original_text; }));
-
-  // If the first paste had been forwarded, the text would have been pasted
-  // twice.
-  EXPECT_EQ(kClipboardText, omnibox->GetText());
 }
 #endif  // !BUILDFLAG(IS_MAC)

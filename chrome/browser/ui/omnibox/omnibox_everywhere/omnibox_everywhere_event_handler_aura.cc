@@ -61,9 +61,8 @@ void OmniboxEverywhereEventHandlerAura::OnMouseEvent(ui::MouseEvent* event) {
                                               &point_in_contents);
           if (IsPointInDraggableRegion(point_in_contents)) {
             drag_init_point_screen_ = cursor_screen;
-            window_move_drag_suppression_.emplace(
-                views::DesktopDragDropClientOzone::
-                    ScopedSuppressForWindowMove());
+            window_move_drag_suppression_ = views::DesktopDragDropClientOzone::
+                ScopedSuppressForWindowMove();
           }
         }
       }
@@ -107,7 +106,7 @@ void OmniboxEverywhereEventHandlerAura::OnMouseEvent(ui::MouseEvent* event) {
 
 void OmniboxEverywhereEventHandlerAura::ResetDragState() {
   drag_init_point_screen_.reset();
-  window_move_drag_suppression_.reset();
+  window_move_drag_suppression_.RunAndReset();
 }
 
 }  // namespace omnibox_everywhere

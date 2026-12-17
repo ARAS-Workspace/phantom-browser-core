@@ -337,7 +337,7 @@ void RenderWidgetHostViewEventHandler::OnMouseEvent(ui::MouseEvent* event) {
       if (event->type() == ui::EventType::kMousePressed) {
         auto weak_this = weak_ptr_factory_.GetWeakPtr();
         FinishImeCompositionSession();
-        if (!weak_this || !window_ || !host_ || host_view_->destroy_pending()) {
+        if (!weak_this || !window_ || !host_) {
           return;
         }
       }
@@ -519,7 +519,7 @@ void RenderWidgetHostViewEventHandler::OnGestureEvent(ui::GestureEvent* event) {
   if (event->type() == ui::EventType::kGestureTap) {
     auto weak_this = weak_ptr_factory_.GetWeakPtr();
     FinishImeCompositionSession();
-    if (!weak_this || !window_ || !host_ || host_view_->destroy_pending()) {
+    if (!weak_this || !window_ || !host_) {
       return;
     }
   }
@@ -619,7 +619,7 @@ void RenderWidgetHostViewEventHandler::FinishImeCompositionSession() {
   auto weak_this = weak_ptr_factory_.GetWeakPtr();
   host_view_->GetTextInputClient()->ConfirmCompositionText(
       /* keep_selection */ true);
-  if (!weak_this || !window_ || !host_ || host_view_->destroy_pending()) {
+  if (!weak_this || !window_ || !host_) {
     return;
   }
   host_view_->ImeCancelComposition();
