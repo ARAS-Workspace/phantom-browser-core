@@ -59,8 +59,14 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "chromium=$chromium" >> "$GITHUB_OUTPUT"
 
+  # One Apple silicon machine builds both apps, one after the other; x64 is
+  # cross-built.
   mac-build:
     needs: version
+    strategy:
+      max-parallel: 1
+      matrix:
+        cpu: [arm64, x64]
     runs-on: [self-hosted, macOS, ARM64, phantom-browser-mac]
     timeout-minutes: 1200
     defaults:
@@ -69,6 +75,7 @@ jobs:
         working-directory: /Users/ec2-user/phantom/core
     env:
       SHA: ${{ github.sha }}
+      CPU: ${{ matrix.cpu }}
     steps:
       - name: Check out the commit
         run: |
@@ -80,24 +87,27 @@ jobs:
           git log -1 --format='checked out %h %s'
 
       - name: Sync the dependencies and generate the build files
-        run: phantom_tools/core-sync.sh --release verify deps configure
+        run: phantom_tools/core-sync.sh --release --cpu "$CPU" verify deps configure
 
       - name: Build the browser and the signing scripts
-        run: phantom_tools/core-build-mac.sh --release chrome chrome/installer/mac
+        run: phantom_tools/core-build-mac.sh --release --cpu "$CPU" chrome chrome/installer/mac
 
       - name: Pack the unsigned app
-        run: phantom_tools/release-pack.sh
+        run: phantom_tools/release-pack.sh --cpu "$CPU"
 
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: mac-unsigned
-          path: /Users/ec2-user/phantom/core/out/release/dist/mac-unsigned.tar.gz
+          name: mac-unsigned-${{ matrix.cpu }}
+          path: /Users/ec2-user/phantom/core/out/${{ matrix.cpu == 'x64' && 'release-x64' || 'release' }}/dist/mac-unsigned.tar.gz
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
 
   mac-sign:
     needs: [version, mac-build]
+    strategy:
+      matrix:
+        cpu: [arm64, x64]
     runs-on: xcode-27
     timeout-minutes: 120
     permissions:
@@ -115,7 +125,7 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: mac-unsigned
+          name: mac-unsigned-${{ matrix.cpu }}
           path: ${{ runner.temp }}/unsigned
 
       - name: Import the certificate and store the notary account
@@ -151,21 +161,9 @@ jobs:
           phantom_tools/release-sign-mac.sh "$RUNNER_TEMP/unsigned/mac-unsigned.tar.gz" \
             "$VERSION" "$RUNNER_TEMP/dist"
 
-      - name: Open a page with the signed app
-        run: |
-          set -euo pipefail
-          mkdir "$RUNNER_TEMP/image"
-          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" \
-            "$RUNNER_TEMP/dist/PhantomBrowser-$VERSION-mac-arm64.dmg" > /dev/null
-          cp -R "$RUNNER_TEMP/image/Phantom Browser.app" "$RUNNER_TEMP/"
-          hdiutil detach "$RUNNER_TEMP/image" > /dev/null
-          perl -e 'alarm 120; exec @ARGV' "$RUNNER_TEMP/Phantom Browser.app/Contents/MacOS/Phantom Browser" \
-            --headless --user-data-dir="$RUNNER_TEMP/profile" --dump-dom \
-            'data:text/html,<script>document.title=6*7;document.write("ok-"+6*7)</script>' | grep -F 'ok-42'
-
       - uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
         with:
-          name: mac
+          name: mac-${{ matrix.cpu }}
           path: ${{ runner.temp }}/dist/*.dmg
           if-no-files-found: error
           compression-level: 0
@@ -173,6 +171,40 @@ jobs:
       - name: Delete the keychain
         if: always()
         run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+
+  # Each disk image is opened on a machine of its own architecture.
+  mac-check:
+    needs: [version, mac-sign]
+    strategy:
+      matrix:
+        include:
+          - cpu: arm64
+            machine: xcode-27
+          - cpu: x64
+            machine: macos-15-intel
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      CPU: ${{ matrix.cpu }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-${{ matrix.cpu }}
+          path: ${{ runner.temp }}/dist
+
+      - name: Open a page with the signed app
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/image"
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/image" \
+            "$RUNNER_TEMP/dist/PhantomBrowser-$VERSION-mac-$CPU.dmg" > /dev/null
+          cp -R "$RUNNER_TEMP/image/Phantom Browser.app" "$RUNNER_TEMP/"
+          hdiutil detach "$RUNNER_TEMP/image" > /dev/null
+          spctl --assess --type execute --verbose=2 "$RUNNER_TEMP/Phantom Browser.app"
+          perl -e 'alarm 120; exec @ARGV' "$RUNNER_TEMP/Phantom Browser.app/Contents/MacOS/Phantom Browser" \
+            --headless --user-data-dir="$RUNNER_TEMP/profile" --dump-dom \
+            'data:text/html,<script>document.title=6*7;document.write("ok-"+6*7)</script>' | grep -F 'ok-42'
 
   # One x64 machine builds both packages, one after the other; arm64 is
   # cross-built, because chromium brings a linux toolchain for x64 hosts only.
@@ -255,7 +287,7 @@ jobs:
           sudo apt-get remove -y phantom-browser-stable
 
   release:
-    needs: [version, mac-sign, linux-check]
+    needs: [version, mac-check, linux-check]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-26.04
     permissions:
@@ -268,7 +300,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: "{mac,linux-x64,linux-arm64}"
+          pattern: "{mac-arm64,mac-x64,linux-x64,linux-arm64}"
           path: dist
           merge-multiple: true
 
@@ -284,6 +316,7 @@ jobs:
             echo "| file | system |"
             echo "| --- | --- |"
             echo "| \`PhantomBrowser-$VERSION-mac-arm64.dmg\` | macOS 13 or later, Apple silicon; signed and notarized |"
+            echo "| \`PhantomBrowser-$VERSION-mac-x64.dmg\` | macOS 13 or later, Intel; signed and notarized |"
             echo "| \`PhantomBrowser-$VERSION-linux-x64.deb\` | Debian and Ubuntu, x86-64 |"
             echo "| \`PhantomBrowser-$VERSION-linux-x64.tar.xz\` | other x86-64 distributions that allow user namespaces |"
             echo "| \`PhantomBrowser-$VERSION-linux-arm64.deb\` | Debian and Ubuntu, arm64 |"

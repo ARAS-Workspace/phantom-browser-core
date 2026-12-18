@@ -7,12 +7,12 @@ what the release workflow packages. Each has its own flags and build directory.
 |                 | development                                                  | release (`--release`)                                        |
 |-----------------|--------------------------------------------------------------|--------------------------------------------------------------|
 | flags           | `flags-dev.gn`: DCHECK on, LTO and PGO off, `symbol_level=2` | `flags-release-mac.gn`, `flags-release-linux.gn`: official, LTO, PGO, no proprietary codecs |
-| build directory | `out/dev`                                                    | `out/release`                                                |
+| build directory | `out/dev`                                                    | `out/release`; `out/release-x64` (mac) and `out/release-arm64` (linux) for the other architecture |
 
 ## Scripts
 
-    phantom_tools/core-sync.sh [--release] [verify deps configure compdb]
-    phantom_tools/core-build-mac.sh [--release] [-j N] [target...]
+    phantom_tools/core-sync.sh [--release [--cpu arm64|x64]] [verify deps configure compdb]
+    phantom_tools/core-build-mac.sh [--release [--cpu arm64|x64]] [-j N] [target...]
     phantom_tools/core-gate-linux.sh [gen check]
     phantom_tools/bump.sh [patch|minor|major]
 
@@ -129,8 +129,9 @@ as a trial and creates no GitHub release.
 
 | job           | machine                                         | result                                        |
 |---------------|-------------------------------------------------|-----------------------------------------------|
-| `mac-build`   | self-hosted mac, tree at `~/phantom/core`       | unsigned app and the packaging scripts        |
-| `mac-sign`    | GitHub-hosted `xcode-27`                        | signed and notarized `.dmg`, opened once      |
+| `mac-build`   | self-hosted mac, tree at `~/phantom/core`       | unsigned app and the packaging scripts for arm64, then for x64 |
+| `mac-sign`    | GitHub-hosted `xcode-27`                        | a signed and notarized `.dmg` for each        |
+| `mac-check`   | GitHub-hosted `xcode-27` and `macos-15-intel`   | each `.dmg` opened and the browser run once   |
 | `linux-build` | self-hosted linux x64, tree at `/srv/phantom/core` | `.deb` and `.tar.xz` for x64, then for arm64 |
 | `linux-check` | GitHub-hosted `ubuntu-26.04` and `ubuntu-24.04-arm` | each `.deb` installed and the browser run once |
 | `release`     | GitHub-hosted                                   | draft release with `SHA256SUMS`, tags only    |
@@ -142,10 +143,11 @@ notary account are read in `mac-sign`, on a machine that is discarded after the 
     phantom_tools/release-sign-mac.sh UNSIGNED_TAR VERSION OUTPUT_DIR
 
 Chromium brings a linux toolchain for x64 hosts only, so the x64 machine
-cross-builds the arm64 package in `out/release-arm64`.
+cross-builds the arm64 package in `out/release-arm64`. The Apple silicon mac
+cross-builds the Intel app in `out/release-x64`.
 
-`release-pack.sh` collects the output in `out/release/dist`, or in
-`out/release-arm64/dist` with `--cpu arm64`. `release-sign-mac.sh`
+`release-pack.sh` collects the output in the `dist` directory of the build.
+`release-sign-mac.sh` names the `.dmg` after the architecture of the app. It
 signs with `IDENTITY` and notarizes when `NOTARY_PROFILE` names a notarytool
 keychain profile. `DEVELOPMENT=1 IDENTITY=-` gives an ad hoc signed image for a
 local check.

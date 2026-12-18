@@ -1,4 +1,4 @@
-# Release flags for Phantom Browser 0.1.1 (mac, arm64).
+# Release flags (mac, arm64 and x64).
 #
 # is_official_build turns on the production defaults: thin LTO, PGO phase 2 and
 # no DCHECKs. dcheck_always_on is named so that the development value does not

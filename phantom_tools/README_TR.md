@@ -7,12 +7,12 @@ sürüm iş akışı paketler. Her birinin kendi bayrakları ve build dizini var
 |              | geliştirme                                                       | sürüm (`--release`)                                          |
 |--------------|------------------------------------------------------------------|--------------------------------------------------------------|
 | bayraklar    | `flags-dev.gn`: DCHECK açık, LTO ve PGO kapalı, `symbol_level=2` | `flags-release-mac.gn`, `flags-release-linux.gn`: official, LTO, PGO, tescilli codec yok |
-| build dizini | `out/dev`                                                        | `out/release`                                                |
+| build dizini | `out/dev`                                                        | `out/release`; diğer mimari için `out/release-x64` (mac) ve `out/release-arm64` (linux) |
 
 ## Betikler
 
-    phantom_tools/core-sync.sh [--release] [verify deps configure compdb]
-    phantom_tools/core-build-mac.sh [--release] [-j N] [hedef...]
+    phantom_tools/core-sync.sh [--release [--cpu arm64|x64]] [verify deps configure compdb]
+    phantom_tools/core-build-mac.sh [--release [--cpu arm64|x64]] [-j N] [hedef...]
     phantom_tools/core-gate-linux.sh [gen check]
     phantom_tools/bump.sh [patch|minor|major]
 
@@ -135,8 +135,9 @@ yapılan push aynı işleri deneme olarak koşar ve GitHub sürümü oluşturmaz
 
 | iş            | makine                                                    | sonuç                                       |
 |---------------|-----------------------------------------------------------|---------------------------------------------|
-| `mac-build`   | kendi barındırdığımız mac, ağaç `~/phantom/core`          | imzasız uygulama ve paketleme betikleri     |
-| `mac-sign`    | GitHub'ın `xcode-27` makinesi                             | imzalı ve notarize `.dmg`, bir kez açılmış  |
+| `mac-build`   | kendi barındırdığımız mac, ağaç `~/phantom/core`          | önce arm64, sonra x64 için imzasız uygulama ve paketleme betikleri |
+| `mac-sign`    | GitHub'ın `xcode-27` makinesi                             | her biri için imzalı ve notarize `.dmg`     |
+| `mac-check`   | GitHub'ın `xcode-27` ve `macos-15-intel` makineleri       | her `.dmg` açılır, tarayıcı bir kez çalışır |
 | `linux-build` | kendi barındırdığımız linux x64, ağaç `/srv/phantom/core` | önce x64, sonra arm64 için `.deb` ve `.tar.xz` |
 | `linux-check` | GitHub'ın `ubuntu-26.04` ve `ubuntu-24.04-arm` makineleri | her `.deb` kurulur, tarayıcı bir kez çalışır |
 | `release`     | GitHub'ın makinesi                                        | `SHA256SUMS` ile taslak sürüm, yalnız etikette |
@@ -148,10 +149,11 @@ notary hesabı `mac-sign` işinde, iş bitince atılan bir makinede okunur.
     phantom_tools/release-sign-mac.sh IMZASIZ_TAR SURUM CIKTI_DIZINI
 
 Chromium linux araç zincirini yalnız x64 makineler için getirir; bu yüzden arm64
-paketi x64 makinede, `out/release-arm64` içinde çapraz derlenir.
+paketi x64 makinede, `out/release-arm64` içinde çapraz derlenir. Apple silicon mac
+de Intel uygulamasını `out/release-x64` içinde çapraz derler.
 
-`release-pack.sh` çıktıyı `out/release/dist` içinde, `--cpu arm64` ile
-`out/release-arm64/dist` içinde toplar. `release-sign-mac.sh`
+`release-pack.sh` çıktıyı derleme dizininin `dist` klasöründe toplar.
+`release-sign-mac.sh` `.dmg` adını uygulamanın mimarisinden alır,
 `IDENTITY` ile imzalar, `NOTARY_PROFILE` bir notarytool anahtarlık profilini
 gösteriyorsa notarize eder. `DEVELOPMENT=1 IDENTITY=-` yerel denetim için geçici
 imzalı bir disk görüntüsü verir.

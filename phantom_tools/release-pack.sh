@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Collects the output of a release build in its dist directory: out/release/dist,
-# or out/release-arm64/dist with --cpu arm64 (linux).
+# or out/release-CPU/dist with the --cpu of the other architecture (arm64 on linux,
+# x64 on mac).
 #   mac    the unsigned app and the packaging directory in one tar; signing and
 #          notarization run on another machine (release-sign-mac.sh)
 #   linux  the .deb, and a tar.xz with the same files
@@ -11,10 +12,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 die() { echo "release-pack: $*" >&2; exit 1; }
 say() { echo "release-pack: $*"; }
 
-cpu="x64"
+case "$(uname -s)" in Darwin) cpu="arm64" ;; *) cpu="x64" ;; esac
 if [ "${1-}" = "--cpu" ]; then cpu="${2-}"; fi
 case "$(uname -s)-$cpu" in
-    Darwin-x64|Linux-x64) OUT="$ROOT/out/release"; deb_arch="amd64" ;;
+    Darwin-arm64) OUT="$ROOT/out/release" ;;
+    Darwin-x64) OUT="$ROOT/out/release-x64" ;;
+    Linux-x64) OUT="$ROOT/out/release"; deb_arch="amd64" ;;
     Linux-arm64) OUT="$ROOT/out/release-arm64"; deb_arch="arm64" ;;
     *) die "no release package for $(uname -s) with --cpu $cpu" ;;
 esac

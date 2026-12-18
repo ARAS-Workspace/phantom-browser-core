@@ -47,7 +47,12 @@ signed="$(find "$work/signed" -maxdepth 2 -name 'Phantom Browser.app' -type d)"
 [ -d "$signed" ] || die "expected one signed app, found: $signed"
 
 # The disk image: the app beside a link to /Applications.
-dmg="$output/PhantomBrowser-$version-mac-arm64.dmg"
+case "$(lipo -archs "$signed/Contents/MacOS/Phantom Browser")" in
+    arm64) cpu="arm64" ;;
+    x86_64) cpu="x64" ;;
+    *) die "the app is neither arm64 nor x86_64" ;;
+esac
+dmg="$output/PhantomBrowser-$version-mac-$cpu.dmg"
 ditto "$signed" "$work/image/Phantom Browser.app"
 ln -s /Applications "$work/image/Applications"
 hdiutil create -quiet -volname "Phantom Browser" -srcfolder "$work/image" -ov -fs HFS+ -format ULMO "$dmg"
@@ -75,7 +80,11 @@ if [ ${#notary[@]} -gt 0 ]; then
     spctl --assess --type execute --verbose=2 "$app" || status=1
     spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg" || status=1
 fi
-[ "$identity" = - ] || "$app/Contents/MacOS/Phantom Browser" --version || status=1
+if [ "$cpu" = x64 ] && ! arch -x86_64 /usr/bin/true 2> /dev/null; then
+    say "this machine does not run an x86_64 app, --version is left to mac-check"
+elif [ "$identity" != - ]; then
+    "$app/Contents/MacOS/Phantom Browser" --version || status=1
+fi
 hdiutil detach -quiet "$mount" || hdiutil detach -quiet -force "$mount"
 rmdir "$mount"
 [ "$status" = 0 ] || die "the signed image failed a check"
