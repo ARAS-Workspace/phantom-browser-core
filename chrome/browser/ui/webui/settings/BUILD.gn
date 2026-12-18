@@ -85,6 +85,7 @@ source_set("settings") {
 
   if (is_mac || is_linux) {
     sources += [
+      "proxy_handler.h",
       "settings_default_browser_handler.h",
       "settings_manage_profile_handler.h",
       "system_handler.h",
@@ -253,12 +254,16 @@ source_set("impl") {
 
   if (is_mac || is_linux) {
     sources += [
+      "proxy_handler.cc",
+      "proxy_strings.cc",
       "settings_default_browser_handler.cc",
       "settings_manage_profile_handler.cc",
       "system_handler.cc",
     ]
     deps += [
       "//chrome/browser/default_browser",
+      "//chrome/browser/net",
+      "//chrome/browser/phantom_proxy",
       "//chrome/browser/profiles:gaia_info_update_service",
       "//chrome/browser/ui/startup/default_browser_prompt",
       "//chrome/browser/ui/webui:profile_helper",

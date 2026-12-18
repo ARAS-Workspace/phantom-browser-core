@@ -102,6 +102,7 @@
 #include "ui/strings/grit/ui_strings.h"
 #include "ui/webui/webui_util.h"
 
+#include "chrome/browser/ui/webui/settings/proxy_handler.h"
 #include "chrome/browser/ui/webui/settings/system_handler.h"
 
 #if BUILDFLAG(IS_LINUX)
@@ -2290,6 +2291,7 @@ void AddSystemStrings(content::WebUIDataSource* html_source) {
   // TODO(dbeam): we should probably rename anything involving "localized
   // strings" to "load time data" as all primitive types are used now.
   SystemHandler::AddLoadTimeData(html_source);
+  ProxyHandler::AddStrings(html_source);
 }
 
 void AddExtensionsStrings(content::WebUIDataSource* html_source) {

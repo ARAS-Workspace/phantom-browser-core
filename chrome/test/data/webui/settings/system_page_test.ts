@@ -5,7 +5,7 @@
 // clang-format off
 import 'chrome://settings/lazy_load.js';
 
-import type {SettingsSystemPageElement, SystemPageBrowserProxy} from 'chrome://settings/lazy_load.js';
+import type {ProxySettings, SettingsSystemPageElement, SystemPageBrowserProxy} from 'chrome://settings/lazy_load.js';
 import {SystemPageBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import {LifetimeBrowserProxyImpl, PrefService, PrefsBrowserProxy} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
@@ -14,7 +14,7 @@ import type {FakeSettingsPrivate} from 'chrome://webui-test/fake_settings_privat
 import {TestPrefsBrowserProxy} from './test_prefs_browser_proxy.js';
 
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
-import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestLifetimeBrowserProxy} from './test_lifetime_browser_proxy.js';
 
@@ -40,11 +40,21 @@ const HARDWARE_ACCELERATION_AT_STARTUP: boolean = true;
 class TestSystemPageBrowserProxy extends TestBrowserProxy implements
     SystemPageBrowserProxy {
   constructor() {
-    super(['showProxySettings']);
+    super(['showProxySettings', 'getProxySettings', 'setProxySettings']);
   }
 
   showProxySettings() {
     this.methodCalled('showProxySettings');
+  }
+
+  getProxySettings() {
+    this.methodCalled('getProxySettings');
+    return new Promise<ProxySettings>(() => {});
+  }
+
+  setProxySettings(settings: ProxySettings) {
+    this.methodCalled('setProxySettings', settings);
+    return Promise.resolve({});
   }
 
   wasHardwareAccelerationEnabledAtStartup() {
@@ -222,9 +232,27 @@ suite('settings system page', function() {
   });
   // </if>
 
-  test('proxy row', function() {
+  test('proxy row', async function() {
+    const status = systemPage.$.proxy.querySelector<HTMLElement>('#proxyStatus');
+    assertTrue(!!status);
+    const systemStatus = status.textContent;
+    assertTrue(systemStatus.length > 0);
+    PrefService.getInstance().setPrefValue('proxy', {mode: 'fixed_servers'});
+    await microtasksFinished();
+    assertNotEquals(systemStatus, status.textContent);
+
+    assertFalse(
+        !!systemPage.shadowRoot.querySelector('settings-proxy-dialog'));
     systemPage.$.proxy.click();
-    return systemBrowserProxy.whenCalled('showProxySettings');
+    await systemBrowserProxy.whenCalled('getProxySettings');
+    const dialog =
+        systemPage.shadowRoot.querySelector('settings-proxy-dialog');
+    assertTrue(!!dialog);
+    dialog.$.dialog.cancel();
+    await eventToPromise('close', dialog);
+    await microtasksFinished();
+    assertFalse(
+        !!systemPage.shadowRoot.querySelector('settings-proxy-dialog'));
   });
 
   test('proxy row enforcement', async function() {

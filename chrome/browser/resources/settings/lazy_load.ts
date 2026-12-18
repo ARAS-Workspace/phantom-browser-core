@@ -204,8 +204,10 @@ export {WebsiteUsageBrowserProxyImpl} from './site_settings/website_usage_browse
 export type {WebsiteUsageBrowserProxy} from './site_settings/website_usage_browser_proxy.js';
 export {ZoomLevelsElement} from './site_settings/zoom_levels.js';
 // <if expr="not is_chromeos">
+export {SettingsProxyDialogElement} from './system_page/proxy_dialog.js';
+export {SettingsProxyServerInputElement} from './system_page/proxy_server_input.js';
 export {SettingsSystemPageElement} from './system_page/system_page.js';
 export {SystemPageBrowserProxyImpl} from './system_page/system_page_browser_proxy.js';
-export type {SystemPageBrowserProxy} from './system_page/system_page_browser_proxy.js';
+export type {ProxyMode, ProxyServer, ProxySettings, ProxySettingsError, SystemPageBrowserProxy} from './system_page/system_page_browser_proxy.js';
 
 // </if>
