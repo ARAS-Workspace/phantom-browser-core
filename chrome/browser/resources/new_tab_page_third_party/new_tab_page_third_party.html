@@ -6,21 +6,13 @@
     <title>$i18n{title}</title>
     <style>
       html {
-        --ntp-focus-shadow-color: rgba(var(--google-blue-600-rgb), .4);
-        --ntp-theme-text-color: var(--google-grey-800);
         background-attachment: fixed;
         background-color: $i18n{colorBackground};
         background-position: $i18n{backgroundPosition};
         background-repeat: $i18n{backgroundTiling};
+        color: $i18n{colorText};
         height: 100%;
         overflow: auto;
-      }
-
-      @media (prefers-color-scheme: dark) {
-        html {
-          --ntp-focus-shadow-color: rgba(var(--google-blue-300-rgb), .5);
-          --ntp-theme-text-color: white;
-        }
       }
 
       html[has-custom-background] {
@@ -37,21 +29,26 @@
         margin: 0;
       }
 
-      cr-most-visited {
-        --most-visited-focus-shadow: 0 0 0 2px var(--ntp-focus-shadow-color);
-        --most-visited-text-color: var(--ntp-theme-text-color);
-        --most-visited-text-shadow: none;
-      }
-
-      html[has-custom-background] cr-most-visited {
-        --most-visited-text-shadow: 0 0 16px rgba(0, 0, 0, .3);
+      #ghost {
+        fill: currentColor;
+        height: 72vmin;
+        opacity: .1;
+        pointer-events: none;
+        width: 72vmin;
       }
     </style>
   </head>
   <body>
-    <script type="module" src="strings.m.js"></script>
-    <cr-most-visited></cr-most-visited>
+    <!-- The ghost of chrome/app/theme/chromium/product_logo.svg. -->
+    <svg id="ghost" viewBox="0 0 256 256" aria-hidden="true">
+      <path fill-rule="evenodd"
+          d="M127.99 8 c-61.92 0 -110.61 48.69 -110.61 110.61 v129.39 l38.26
+            -38.26 l38.26 38.26 l34.1 -38.26 l34.1 38.26 l38.26 -38.26 l38.26
+            38.26 v-129.39 c0 -61.92 -48.69 -110.61 -110.61 -110.61 Z M60.85
+            98.43 a26.09 26.09 0 1 0 52.18 0 a26.09 26.09 0 1 0 -52.18 0 Z
+            M142.96 98.43 a26.09 26.09 0 1 0 52.18 0 a26.09 26.09 0 1 0 -52.18
+            0 Z"/>
+    </svg>
     <script type="module" src="new_tab_page_third_party.js"></script>
-    <link rel="stylesheet" href="chrome://resources/css/text_defaults_md.css">
   </body>
 </html>

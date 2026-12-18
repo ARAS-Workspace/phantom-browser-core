@@ -2022,7 +2022,13 @@ suite('Theming', () => {
 });
 
 suite('Preloading', () => {
-  suiteSetup(() => {});
+  suiteSetup(() => {
+    loadTimeData.overrideValues({
+      preconnectStartTimeThreshold: 0,
+      prefetchStartTimeThreshold: 0,
+      prefetchTriggerEnabled: true,
+    });
+  });
 
   setup(async () => {
     await setUpTest();

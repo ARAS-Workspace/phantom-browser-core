@@ -53,17 +53,11 @@ void NewTabPageThirdPartyHandler::OnNativeThemeUpdated(
 
 void NewTabPageThirdPartyHandler::NotifyAboutTheme() {
   auto theme = new_tab_page_third_party::mojom::Theme::New();
-  auto most_visited = most_visited::mojom::MostVisitedTheme::New();
   const ui::ThemeProvider* theme_provider =
       webui::GetThemeProviderDeprecated(web_contents_);
   DCHECK(theme_provider);
   const ui::ColorProvider& color_provider = web_contents_->GetColorProvider();
-  most_visited->background_color =
-      color_provider.GetColor(kColorNewTabPageMostVisitedTileBackground);
-  most_visited->use_white_tile_icon =
-      color_utils::IsDark(most_visited->background_color);
   theme->text_color = color_provider.GetColor(kColorNewTabPageText);
-  most_visited->is_dark = !color_utils::IsDark(theme->text_color);
   theme->color_background = color_utils::SkColorToRgbaString(GetThemeColor(
       webui::GetNativeThemeDeprecated(web_contents_),
       web_contents_->GetColorProvider(), kColorNewTabPageBackground));
@@ -75,6 +69,5 @@ void NewTabPageThirdPartyHandler::NotifyAboutTheme() {
         theme_provider->HasCustomImage(IDR_THEME_NTP_BACKGROUND);
     theme->id = profile_->GetPrefs()->GetString(prefs::kCurrentThemeID);
   }
-  theme->most_visited = std::move(most_visited);
   page_->SetTheme(std::move(theme));
 }

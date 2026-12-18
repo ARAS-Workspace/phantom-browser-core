@@ -6,8 +6,6 @@
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "content/public/test/browser_test.h"
 
-#include "chrome/browser/browser_features.h"
-
 typedef WebUIMochaBrowserTest CrComponentsTest;
 
 IN_PROC_BROWSER_TEST_F(CrComponentsTest, ColorChangeListener) {
@@ -189,23 +187,6 @@ IN_PROC_BROWSER_TEST_F(CrComponentsThemeColorPickerTest, ThemeHueSliderDialog) {
           "mocha.run()");
 }
 
-class CrComponentsPreloadingTest : public CrComponentsMostVisitedTest {
- protected:
-  CrComponentsPreloadingTest() {
-    scoped_feature_list_.InitWithFeaturesAndParameters(
-        {base::test::FeatureRefAndParams(
-             features::kNewTabPageTriggerForPrerender2,
-             {{"preconnect_start_delay_on_mouse_hover_ms", "0"}}),
-         base::test::FeatureRefAndParams(
-             features::kNewTabPageTriggerForPrefetch,
-             {{"prefetch_start_delay_on_mouse_hover_ms", "0"}})},
-        {});
-  }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(CrComponentsPreloadingTest, Preloading) {
+IN_PROC_BROWSER_TEST_F(CrComponentsMostVisitedTest, Preloading) {
   RunTest("cr_components/most_visited_test.js", "runMochaSuite('Preloading');");
 }

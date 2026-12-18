@@ -10,10 +10,7 @@ assert(enable_webui_ntp)
 mojom("mojo_bindings") {
   sources = [ "new_tab_page_third_party.mojom" ]
   webui_module_path = "/"
-  public_deps = [
-    "//skia/public/mojom",
-    "//ui/webui/resources/cr_components/most_visited:mojom",
-  ]
+  public_deps = [ "//skia/public/mojom" ]
 }
 
 # Thin public target providing headers without heavy deps.
@@ -46,15 +43,11 @@ source_set("impl") {
     "//chrome/browser/resources/new_tab_page_third_party:resources",
     "//chrome/browser/themes",
     "//chrome/browser/ui/color:color_headers",
-    "//chrome/browser/ui/search",
-    "//chrome/browser/ui/webui:favicon_source",
     "//chrome/browser/ui/webui:theme_source",
-    "//chrome/browser/ui/webui/cr_components/most_visited",
     "//chrome/browser/ui/webui/ntp:ntp_resource_cache",
     "//chrome/browser/ui/webui/page_not_available_for_guest",
     "//chrome/browser/ui/webui/util",
     "//chrome/common",
-    "//components/favicon_base",
     "//components/prefs",
     "//components/search",
     "//content/public/browser",
@@ -82,6 +75,7 @@ source_set("browser_tests") {
     "//components/tabs:public",
     "//content/public/browser",
     "//content/test:test_support",
+    "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",
     "//url",
