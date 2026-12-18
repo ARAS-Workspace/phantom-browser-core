@@ -9,10 +9,12 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/memory/scoped_refptr.h"
 #include "net/base/address_list.h"
+#include "net/base/auth.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/completion_repeating_callback.h"
 #include "net/base/host_port_pair.h"
@@ -28,7 +30,7 @@ class DrainableIOBuffer;
 class GrowableIOBuffer;
 
 // This StreamSocket is used to setup a SOCKSv5 handshake with a socks proxy.
-// Currently no SOCKSv5 authentication is supported.
+// Username/password authentication (RFC 1929) is supported, GSSAPI is not.
 class NET_EXPORT_PRIVATE SOCKS5ClientSocket : public StreamSocket {
  public:
   // |destination| contains the hostname and port to which the socket above will
@@ -37,8 +39,13 @@ class NET_EXPORT_PRIVATE SOCKS5ClientSocket : public StreamSocket {
   // Although SOCKS 5 supports 3 different modes of addressing, we will
   // always pass it a hostname. This means the DNS resolving is done
   // proxy side.
+  //
+  // `credentials` are offered to the proxy next to the method without
+  // authentication, and the proxy picks one of the two. They go over
+  // `transport_socket` in the clear.
   SOCKS5ClientSocket(std::unique_ptr<StreamSocket> transport_socket,
                      const HostPortPair& destination,
+                     std::optional<AuthCredentials> credentials,
                      const NetworkTrafficAnnotationTag& traffic_annotation);
 
   SOCKS5ClientSocket(const SOCKS5ClientSocket&) = delete;
@@ -82,6 +89,10 @@ class NET_EXPORT_PRIVATE SOCKS5ClientSocket : public StreamSocket {
     STATE_GREET_WRITE_COMPLETE,
     STATE_GREET_READ,
     STATE_GREET_READ_COMPLETE,
+    STATE_AUTH_WRITE,
+    STATE_AUTH_WRITE_COMPLETE,
+    STATE_AUTH_READ,
+    STATE_AUTH_READ_COMPLETE,
     STATE_HANDSHAKE_WRITE,
     STATE_HANDSHAKE_WRITE_COMPLETE,
     STATE_HANDSHAKE_READ,
@@ -97,9 +108,13 @@ class NET_EXPORT_PRIVATE SOCKS5ClientSocket : public StreamSocket {
   };
 
   static const unsigned int kGreetReadHeaderSize;
+  static const unsigned int kAuthReadSize;
   static const unsigned int kWriteHeaderSize;
   static const unsigned int kReadHeaderSize;
   static const uint8_t kSOCKS5Version;
+  static const uint8_t kAuthVersion;
+  static const uint8_t kMethodNoAuth;
+  static const uint8_t kMethodUsernamePassword;
   static const uint8_t kTunnelCommand;
   static const uint8_t kNullByte;
 
@@ -116,6 +131,16 @@ class NET_EXPORT_PRIVATE SOCKS5ClientSocket : public StreamSocket {
   int DoGreetReadComplete(int result);
   int DoGreetWrite();
   int DoGreetWriteComplete(int result);
+  int DoAuthRead();
+  int DoAuthReadComplete(int result);
+  int DoAuthWrite();
+  int DoAuthWriteComplete(int result);
+
+  // Creates a DrainableIOBuffer containing the list of offered methods.
+  scoped_refptr<DrainableIOBuffer> BuildGreetWriteBuffer() const;
+
+  // Creates a DrainableIOBuffer containing the username and the password.
+  scoped_refptr<DrainableIOBuffer> BuildAuthWriteBuffer() const;
 
   // Creates a DrainableIOBuffer containing the SOCKS handshake.
   scoped_refptr<DrainableIOBuffer> BuildHandshakeWriteBuffer() const;
@@ -130,11 +155,11 @@ class NET_EXPORT_PRIVATE SOCKS5ClientSocket : public StreamSocket {
   // Stores the callback to the layer above, called on completing Connect().
   CompletionOnceCallback user_callback_;
 
-  // The write buffer used for both the handshake and greet data. Once entirely
+  // The write buffer used for handshake, greet and auth data. Once entirely
   // written, it's time to advance to the next phase.
   scoped_refptr<DrainableIOBuffer> write_buf_;
 
-  // The read buffer used for both the handshake and greet data.
+  // The read buffer used for handshake, greet and auth data.
   scoped_refptr<GrowableIOBuffer> read_buf_;
 
   // This becomes true when the SOCKS handshake has completed and the
@@ -144,6 +169,8 @@ class NET_EXPORT_PRIVATE SOCKS5ClientSocket : public StreamSocket {
   bool was_ever_used_ = false;
 
   const HostPortPair destination_;
+
+  const std::optional<AuthCredentials> credentials_;
 
   NetLogWithSource net_log_;
 

@@ -531,6 +531,10 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
       const net::NetworkAnonymizationKey& network_anonymization_key,
       const net::AuthCredentials& credentials,
       AddAuthCacheEntryCallback callback) override;
+  void SetSocks5ProxyCredentials(
+      const net::HostPortPair& proxy_server,
+      const std::optional<net::AuthCredentials>& credentials,
+      SetSocks5ProxyCredentialsCallback callback) override;
   void SetCorsNonWildcardRequestHeadersSupport(bool value) override;
 
   void SetSharedDictionaryCacheMaxSize(uint64_t cache_max_size) override;

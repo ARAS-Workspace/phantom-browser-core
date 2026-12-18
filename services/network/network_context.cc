@@ -707,6 +707,13 @@ NetworkContext::NetworkContext(
       params_->bound_network);
   url_request_context_ = url_request_context_owner_.url_request_context.get();
 
+  for (const auto& entry : params_->socks5_proxy_credentials) {
+    url_request_context_->http_transaction_factory()
+        ->GetSession()
+        ->http_auth_cache()
+        ->SetSocks5ProxyCredentials(entry->proxy_server, entry->credentials);
+  }
+
   cookie_manager_ = std::make_unique<CookieManager>(
       url_request_context_, &first_party_sets_access_delegate_,
       std::move(session_cleanup_cookie_store),
@@ -2519,6 +2526,17 @@ void NetworkContext::AddAuthCacheEntry(
                        net::HttpAuth::StringToScheme(challenge.scheme),
                        network_anonymization_key, challenge.challenge,
                        credentials, challenge.path);
+  std::move(callback).Run();
+}
+
+void NetworkContext::SetSocks5ProxyCredentials(
+    const net::HostPortPair& proxy_server,
+    const std::optional<net::AuthCredentials>& credentials,
+    SetSocks5ProxyCredentialsCallback callback) {
+  url_request_context_->http_transaction_factory()
+      ->GetSession()
+      ->http_auth_cache()
+      ->SetSocks5ProxyCredentials(proxy_server, credentials);
   std::move(callback).Run();
 }
 

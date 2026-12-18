@@ -8854,6 +8854,32 @@ TEST_F(NetworkContextTest, BlockAllCookies) {
   EXPECT_EQ("None", response_body);
 }
 
+TEST_F(NetworkContextTest, SetSocks5ProxyCredentials) {
+  std::unique_ptr<NetworkContext> network_context =
+      CreateContextWithParams(CreateNetworkContextParamsForTesting());
+  net::HttpAuthCache* cache = network_context->url_request_context()
+                                  ->http_transaction_factory()
+                                  ->GetSession()
+                                  ->http_auth_cache();
+  const net::HostPortPair proxy_server("proxy.test", 1080);
+  ASSERT_FALSE(cache->GetSocks5ProxyCredentials(proxy_server));
+
+  const net::AuthCredentials credentials(u"user", u"pass");
+  base::test::TestFuture<void> set_future;
+  network_context->SetSocks5ProxyCredentials(proxy_server, credentials,
+                                             set_future.GetCallback());
+  ASSERT_TRUE(set_future.Wait());
+  ASSERT_TRUE(cache->GetSocks5ProxyCredentials(proxy_server));
+  EXPECT_TRUE(
+      cache->GetSocks5ProxyCredentials(proxy_server)->Equals(credentials));
+
+  base::test::TestFuture<void> remove_future;
+  network_context->SetSocks5ProxyCredentials(proxy_server, std::nullopt,
+                                             remove_future.GetCallback());
+  ASSERT_TRUE(remove_future.Wait());
+  EXPECT_FALSE(cache->GetSocks5ProxyCredentials(proxy_server));
+}
+
 TEST_F(NetworkContextTest, AddHttpAuthCacheEntry) {
   std::unique_ptr<NetworkContext> network_context =
       CreateContextWithParams(CreateNetworkContextParamsForTesting());

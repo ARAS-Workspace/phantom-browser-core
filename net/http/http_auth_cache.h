@@ -9,6 +9,7 @@
 
 #include <list>
 #include <map>
+#include <optional>
 #include <string>
 
 #include "base/functional/callback.h"
@@ -17,6 +18,8 @@
 #include "base/time/default_clock.h"
 #include "base/time/default_tick_clock.h"
 #include "base/time/time.h"
+#include "net/base/auth.h"
+#include "net/base/host_port_pair.h"
 #include "net/base/net_export.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/http/http_auth.h"
@@ -233,6 +236,18 @@ class NET_EXPORT HttpAuthCache {
   // credentials are not keyed on NetworkAnonymizationKey.
   void CopyProxyEntriesFrom(const HttpAuthCache& other);
 
+  // Sets the username and password (RFC 1929) that are offered to the SOCKS5
+  // proxy at `proxy_server`. std::nullopt removes them. They are no HTTP
+  // entries: the functions above neither return nor clear them, and an HTTP
+  // proxy at the same address does not get them.
+  void SetSocks5ProxyCredentials(const HostPortPair& proxy_server,
+                                 std::optional<AuthCredentials> credentials);
+
+  // Returns the credentials for the SOCKS5 proxy at `proxy_server`, or
+  // std::nullopt if there are none.
+  std::optional<AuthCredentials> GetSocks5ProxyCredentials(
+      const HostPortPair& proxy_server) const;
+
   size_t GetEntriesSizeForTesting();
   void set_tick_clock_for_testing(const base::TickClock* tick_clock) {
     tick_clock_ = tick_clock;
@@ -279,6 +294,8 @@ class NET_EXPORT HttpAuthCache {
   bool key_server_entries_by_network_anonymization_key_;
 
   EntryMap entries_;
+
+  std::map<HostPortPair, AuthCredentials> socks5_proxy_credentials_;
 };
 
 // An authentication realm entry.

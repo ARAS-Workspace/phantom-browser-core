@@ -10,6 +10,9 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/containers/span.h"
@@ -19,6 +22,7 @@
 #include "base/sys_byteorder.h"
 #include "build/build_config.h"
 #include "net/base/address_list.h"
+#include "net/base/auth.h"
 #include "net/base/test_completion_callback.h"
 #include "net/base/winsock_init.h"
 #include "net/log/net_log_event_type.h"
@@ -59,7 +63,8 @@ class SOCKS5ClientSocketTest : public PlatformTest, public WithTaskEnvironment {
       base::span<const MockWrite> writes,
       std::string_view hostname,
       int port,
-      NetLog* net_log);
+      NetLog* net_log,
+      std::optional<AuthCredentials> credentials = std::nullopt);
 
   void SetUp() override;
 
@@ -91,7 +96,8 @@ std::unique_ptr<SOCKS5ClientSocket> SOCKS5ClientSocketTest::BuildMockSocket(
     base::span<const MockWrite> writes,
     std::string_view hostname,
     int port,
-    NetLog* net_log) {
+    NetLog* net_log,
+    std::optional<AuthCredentials> credentials) {
   TestCompletionCallback callback;
   data_ = std::make_unique<StaticSocketDataProvider>(reads, writes);
   auto tcp_sock = std::make_unique<MockTCPClientSocket>(address_list_, net_log,
@@ -106,9 +112,9 @@ std::unique_ptr<SOCKS5ClientSocket> SOCKS5ClientSocketTest::BuildMockSocket(
 
   // The SOCKS5ClientSocket takes ownership of |tcp_sock_|, but keep a
   // non-owning pointer to it.
-  return std::make_unique<SOCKS5ClientSocket>(std::move(tcp_sock),
-                                              HostPortPair(hostname, port),
-                                              TRAFFIC_ANNOTATION_FOR_TESTS);
+  return std::make_unique<SOCKS5ClientSocket>(
+      std::move(tcp_sock), HostPortPair(hostname, port), std::move(credentials),
+      TRAFFIC_ANNOTATION_FOR_TESTS);
 }
 
 // Tests a complete SOCKS5 handshake and the disconnection.
@@ -348,6 +354,172 @@ TEST_F(SOCKS5ClientSocketTest, PartialReadWrites) {
   }
 }
 
+// The greeting with the methods 0x00 (no authentication) and 0x02
+// (username/password), and the proxy's choice of 0x02.
+constexpr uint8_t kGreetWithCredentials[] = {0x05, 0x02, 0x00, 0x02};
+constexpr uint8_t kGreetResponseAuth[] = {0x05, 0x02};
+// RFC 1929: version, length, "user", length, "p\u00e4ss" in UTF-8.
+constexpr uint8_t kAuthRequest[] = {0x01, 0x04, 'u',  's',  'e', 'r',
+                                    0x05, 'p',  0xc3, 0xa4, 's', 's'};
+constexpr uint8_t kAuthAccepted[] = {0x01, 0x00};
+constexpr uint8_t kAuthRejected[] = {0x01, 0x01};
+
+AuthCredentials TestCredentials() {
+  return AuthCredentials(u"user", u"p\u00e4ss");
+}
+
+TEST_F(SOCKS5ClientSocketTest, UsernamePassword) {
+  for (IoMode mode : {SYNCHRONOUS, ASYNC}) {
+    MockWrite data_writes[] = {
+        MockWrite(mode, base::span(kGreetWithCredentials)),
+        MockWrite(mode, base::span(kAuthRequest)),
+        MockWrite(mode, kSOCKS5OkRequest)};
+    MockRead data_reads[] = {MockRead(mode, base::span(kGreetResponseAuth)),
+                             MockRead(mode, base::span(kAuthAccepted)),
+                             MockRead(mode, kSOCKS5OkResponse)};
+    user_sock_ =
+        BuildMockSocket(data_reads, data_writes, kSOCKS5TestHost,
+                        kSOCKS5TestPort, NetLog::Get(), TestCredentials());
+    EXPECT_THAT(callback_.GetResult(user_sock_->Connect(callback_.callback())),
+                IsOk());
+    EXPECT_TRUE(user_sock_->IsConnected());
+    EXPECT_TRUE(data_->AllReadDataConsumed());
+    EXPECT_TRUE(data_->AllWriteDataConsumed());
+  }
+}
+
+TEST_F(SOCKS5ClientSocketTest, UsernamePasswordPartialReadWrites) {
+  const auto [auth_write1, auth_write2] =
+      base::span(kAuthRequest).split_at<7>();
+  const auto [auth_read1, auth_read2] = base::span(kAuthAccepted).split_at<1>();
+  MockWrite data_writes[] = {
+      MockWrite(ASYNC, base::span(kGreetWithCredentials)),
+      MockWrite(ASYNC, auth_write1), MockWrite(ASYNC, auth_write2),
+      MockWrite(ASYNC, kSOCKS5OkRequest)};
+  MockRead data_reads[] = {MockRead(ASYNC, base::span(kGreetResponseAuth)),
+                           MockRead(ASYNC, auth_read1),
+                           MockRead(ASYNC, auth_read2),
+                           MockRead(ASYNC, kSOCKS5OkResponse)};
+  user_sock_ =
+      BuildMockSocket(data_reads, data_writes, kSOCKS5TestHost, kSOCKS5TestPort,
+                      NetLog::Get(), TestCredentials());
+  EXPECT_THAT(callback_.GetResult(user_sock_->Connect(callback_.callback())),
+              IsOk());
+  EXPECT_TRUE(user_sock_->IsConnected());
+}
+
+// The proxy may pick the method without authentication. The credentials are not
+// sent then.
+TEST_F(SOCKS5ClientSocketTest, UsernamePasswordNotRequested) {
+  MockWrite data_writes[] = {
+      MockWrite(ASYNC, base::span(kGreetWithCredentials)),
+      MockWrite(ASYNC, kSOCKS5OkRequest)};
+  MockRead data_reads[] = {MockRead(ASYNC, kSOCKS5GreetResponse),
+                           MockRead(ASYNC, kSOCKS5OkResponse)};
+  user_sock_ =
+      BuildMockSocket(data_reads, data_writes, kSOCKS5TestHost, kSOCKS5TestPort,
+                      NetLog::Get(), TestCredentials());
+  EXPECT_THAT(callback_.GetResult(user_sock_->Connect(callback_.callback())),
+              IsOk());
+  EXPECT_TRUE(data_->AllWriteDataConsumed());
+}
+
+TEST_F(SOCKS5ClientSocketTest, UsernamePasswordRejected) {
+  MockWrite data_writes[] = {
+      MockWrite(ASYNC, base::span(kGreetWithCredentials)),
+      MockWrite(ASYNC, base::span(kAuthRequest))};
+  MockRead data_reads[] = {MockRead(ASYNC, base::span(kGreetResponseAuth)),
+                           MockRead(ASYNC, base::span(kAuthRejected))};
+  user_sock_ =
+      BuildMockSocket(data_reads, data_writes, kSOCKS5TestHost, kSOCKS5TestPort,
+                      NetLog::Get(), TestCredentials());
+  EXPECT_THAT(callback_.GetResult(user_sock_->Connect(callback_.callback())),
+              IsError(ERR_PROXY_AUTH_UNSUPPORTED));
+  EXPECT_FALSE(user_sock_->IsConnected());
+  EXPECT_EQ(
+      1u, net_log_observer_
+              .GetEntriesWithType(NetLogEventType::SOCKS5_CREDENTIALS_REJECTED)
+              .size());
+}
+
+TEST_F(SOCKS5ClientSocketTest, ClosedDuringUsernamePassword) {
+  MockWrite data_writes[] = {
+      MockWrite(ASYNC, base::span(kGreetWithCredentials)),
+      MockWrite(ASYNC, base::span(kAuthRequest))};
+  MockRead data_reads[] = {MockRead(ASYNC, base::span(kGreetResponseAuth)),
+                           MockRead(ASYNC, 0)};
+  user_sock_ =
+      BuildMockSocket(data_reads, data_writes, kSOCKS5TestHost, kSOCKS5TestPort,
+                      NetLog::Get(), TestCredentials());
+  EXPECT_THAT(callback_.GetResult(user_sock_->Connect(callback_.callback())),
+              IsError(ERR_PROXY_AUTH_UNSUPPORTED));
+}
+
+// A proxy that picks a method that was not offered is refused, with and without
+// credentials.
+TEST_F(SOCKS5ClientSocketTest, MethodNotOffered) {
+  constexpr uint8_t kGssapi = 0x01;
+  constexpr uint8_t kUsernamePassword = 0x02;
+  constexpr uint8_t kNoAcceptableMethod = 0xff;
+  const struct {
+    std::optional<AuthCredentials> credentials;
+    uint8_t method;
+  } kTests[] = {
+      {std::nullopt, kUsernamePassword},
+      {std::nullopt, kNoAcceptableMethod},
+      {TestCredentials(), kGssapi},
+      {TestCredentials(), kNoAcceptableMethod},
+  };
+  for (const auto& test : kTests) {
+    const uint8_t response[] = {0x05, test.method};
+    MockWrite data_writes[] = {
+        test.credentials ? MockWrite(ASYNC, base::span(kGreetWithCredentials))
+                         : MockWrite(ASYNC, kSOCKS5GreetRequest)};
+    MockRead data_reads[] = {MockRead(ASYNC, base::span(response))};
+    user_sock_ =
+        BuildMockSocket(data_reads, data_writes, kSOCKS5TestHost,
+                        kSOCKS5TestPort, NetLog::Get(), test.credentials);
+    EXPECT_THAT(callback_.GetResult(user_sock_->Connect(callback_.callback())),
+                IsError(ERR_SOCKS_CONNECTION_FAILED));
+  }
+}
+
+// 255 bytes is the most the length byte holds. The limit is in bytes and not in
+// characters.
+TEST_F(SOCKS5ClientSocketTest, CredentialsLength) {
+  const std::u16string longest(255, u'a');
+  std::string request("\x01\xff", 2);
+  request.append(255, 'a');
+  request.push_back('\xff');
+  request.append(255, 'a');
+  {
+    MockWrite data_writes[] = {
+        MockWrite(ASYNC, base::span(kGreetWithCredentials)),
+        MockWrite(ASYNC, request), MockWrite(ASYNC, kSOCKS5OkRequest)};
+    MockRead data_reads[] = {MockRead(ASYNC, base::span(kGreetResponseAuth)),
+                             MockRead(ASYNC, base::span(kAuthAccepted)),
+                             MockRead(ASYNC, kSOCKS5OkResponse)};
+    user_sock_ = BuildMockSocket(data_reads, data_writes, kSOCKS5TestHost,
+                                 kSOCKS5TestPort, NetLog::Get(),
+                                 AuthCredentials(longest, longest));
+    EXPECT_THAT(callback_.GetResult(user_sock_->Connect(callback_.callback())),
+                IsOk());
+  }
+
+  const std::u16string too_long(128, u'\u00e4');
+  for (const auto& credentials :
+       {AuthCredentials(too_long, u"pass"), AuthCredentials(u"user", too_long),
+        AuthCredentials(longest + u"a", u"pass")}) {
+    MockWrite data_writes[] = {
+        MockWrite(ASYNC, base::span(kGreetWithCredentials))};
+    MockRead data_reads[] = {MockRead(ASYNC, base::span(kGreetResponseAuth))};
+    user_sock_ = BuildMockSocket(data_reads, data_writes, kSOCKS5TestHost,
+                                 kSOCKS5TestPort, NetLog::Get(), credentials);
+    EXPECT_THAT(callback_.GetResult(user_sock_->Connect(callback_.callback())),
+                IsError(ERR_SOCKS_CONNECTION_FAILED));
+  }
+}
+
 TEST_F(SOCKS5ClientSocketTest, Tag) {
   StaticSocketDataProvider data;
   auto tagging_sock = std::make_unique<MockTaggingStreamSocket>(
@@ -357,9 +529,9 @@ TEST_F(SOCKS5ClientSocketTest, Tag) {
 
   // |socket| takes ownership of |tagging_sock|, but keep a non-owning pointer
   // to it.
-  SOCKS5ClientSocket socket(std::move(tagging_sock),
-                            HostPortPair("localhost", 80),
-                            TRAFFIC_ANNOTATION_FOR_TESTS);
+  SOCKS5ClientSocket socket(
+      std::move(tagging_sock), HostPortPair("localhost", 80),
+      /*credentials=*/std::nullopt, TRAFFIC_ANNOTATION_FOR_TESTS);
 
   EXPECT_EQ(tagging_sock_ptr->tag(), SocketTag());
 }

@@ -6,12 +6,16 @@
 
 #include <list>
 #include <map>
+#include <optional>
+#include <utility>
 
 #include "base/containers/flat_set.h"
+#include "base/containers/map_util.h"
 #include "base/logging.h"
 #include "base/memory/raw_ref.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "base/types/optional_util.h"
 #include "url/gurl.h"
 #include "url/scheme_host_port.h"
 #include "url/url_constants.h"
@@ -346,6 +350,23 @@ bool HttpAuthCache::UpdateStaleChallenge(
   entry->UpdateStaleChallenge(auth_challenge);
   entry->last_use_time_ticks_ = tick_clock_->NowTicks();
   return true;
+}
+
+void HttpAuthCache::SetSocks5ProxyCredentials(
+    const HostPortPair& proxy_server,
+    std::optional<AuthCredentials> credentials) {
+  if (!credentials) {
+    socks5_proxy_credentials_.erase(proxy_server);
+    return;
+  }
+  socks5_proxy_credentials_.insert_or_assign(proxy_server,
+                                             std::move(*credentials));
+}
+
+std::optional<AuthCredentials> HttpAuthCache::GetSocks5ProxyCredentials(
+    const HostPortPair& proxy_server) const {
+  return base::OptionalFromPtr(
+      base::FindOrNull(socks5_proxy_credentials_, proxy_server));
 }
 
 void HttpAuthCache::CopyProxyEntriesFrom(const HttpAuthCache& other) {
