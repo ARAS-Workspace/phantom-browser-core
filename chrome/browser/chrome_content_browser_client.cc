@@ -107,6 +107,7 @@
 #include "chrome/browser/net/disk_cache_dir_util.h"
 #include "chrome/browser/net/profile_network_context_service.h"
 #include "chrome/browser/net/profile_network_context_service_factory.h"
+#include "chrome/browser/net/proxy_login_delegate.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
@@ -5104,6 +5105,12 @@ ChromeContentBrowserClient::CreateLoginDelegate(
     bool first_auth_attempt,
     content::GuestPageHolder* guest,
     content::LoginDelegate::LoginAuthRequiredCallback auth_required_callback) {
+  if (std::unique_ptr<content::LoginDelegate> delegate =
+          phantom_proxy::ProxyLoginDelegate::MaybeCreate(
+              browser_context, auth_info, first_auth_attempt,
+              auth_required_callback)) {
+    return delegate;
+  }
 
   if (!http_auth_coordinator_) {
     http_auth_coordinator_ = CreateHttpAuthCoordinator();
