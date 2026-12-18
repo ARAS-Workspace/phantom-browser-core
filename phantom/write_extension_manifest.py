@@ -2,12 +2,13 @@
 # Copyright 2026 The Chromium Authors
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
-"""Writes the manifest.json of the bundled uBlock Origin.
+"""Writes the manifest.json of a built-in extension.
 
 The component loader reads it from the directory of the extension. The manifest
 of the release is the source: the public key, which gives a component extension
 its id, is added here, and __MSG_name__ is replaced with the English message,
-since the loader does not localize manifests.
+since the loader does not localize manifests. --remove-permission drops a
+permission.
 """
 
 import argparse
@@ -32,6 +33,7 @@ def main():
     parser.add_argument('--manifest', required=True)
     parser.add_argument('--messages', required=True)
     parser.add_argument('--key', required=True)
+    parser.add_argument('--remove-permission', action='append', default=[])
     parser.add_argument('--output', required=True)
     args = parser.parse_args()
 
@@ -42,6 +44,8 @@ def main():
 
     manifest = localize(manifest, messages)
     manifest['key'] = args.key
+    for permission in args.remove_permission:
+        manifest['permissions'].remove(permission)
     with open(args.output, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(manifest, f, indent=2, sort_keys=True)
         f.write('\n')

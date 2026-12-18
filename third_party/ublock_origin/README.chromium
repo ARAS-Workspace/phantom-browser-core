@@ -34,7 +34,7 @@ patches/0001-Update-filter-lists-by-hand.patch
 patches/0002-Leave-out-Peter-Lowe-s-list.patch
   The list is not part of the package and is off by default. Its license does
   not allow redistribution that makes money.
-write_manifest.py
+//phantom/write_extension_manifest.py
   The installed manifest.json carries the public key of the extension and
   English text in the place of the __MSG_ names.
 

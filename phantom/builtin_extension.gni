@@ -1,0 +1,82 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# Packages an extension that the browser carries as a component extension. Its
+# files, the manifest included, go into the directory `target_name` under the
+# resources directory, and none of them is compiled into the browser:
+# ComponentLoader reads the manifest from there.
+#
+# files: the files of the extension without manifest.json, in a directory named
+#   `target_name` next to BUILD.gn. MODIFICATIONS.txt is installed with them.
+# key: the public key that gives the extension its id. There is no private key
+#   for it: the extension is loaded from the resources directory and not from a
+#   signed package.
+# remove_permissions: permissions of the manifest that the extension does not
+# get.
+#
+# Targets: "bundle_data" on mac, "files" elsewhere.
+template("builtin_extension") {
+  _name = target_name
+  _remove_permissions = []
+  if (defined(invoker.remove_permissions)) {
+    _remove_permissions = invoker.remove_permissions
+  }
+
+  action("manifest") {
+    script = "//phantom/write_extension_manifest.py"
+    sources = [
+      "$_name/_locales/en/messages.json",
+      "$_name/manifest.json",
+    ]
+    outputs = [ "$target_gen_dir/$_name/manifest.json" ]
+    args = [
+      "--manifest",
+      rebase_path("$_name/manifest.json", root_build_dir),
+      "--messages",
+      rebase_path("$_name/_locales/en/messages.json", root_build_dir),
+      "--key",
+      invoker.key,
+      "--output",
+      rebase_path(outputs[0], root_build_dir),
+    ]
+    foreach(permission, _remove_permissions) {
+      args += [
+        "--remove-permission",
+        permission,
+      ]
+    }
+  }
+
+  if (is_mac) {
+    bundle_data("package_files") {
+      sources = [
+        "$target_gen_dir/$_name/manifest.json",
+        "MODIFICATIONS.txt",
+      ]
+      outputs = [ "{{bundle_resources_dir}}/$_name/{{source_file_part}}" ]
+      public_deps = [ ":manifest" ]
+    }
+
+    bundle_data("bundle_data") {
+      sources = invoker.files
+      outputs = [ "{{bundle_resources_dir}}/{{source_target_relative}}" ]
+      public_deps = [ ":package_files" ]
+    }
+  } else {
+    copy("package_files") {
+      sources = [
+        "$target_gen_dir/$_name/manifest.json",
+        "MODIFICATIONS.txt",
+      ]
+      outputs = [ "$root_out_dir/resources/$_name/{{source_file_part}}" ]
+      deps = [ ":manifest" ]
+    }
+
+    copy("files") {
+      sources = invoker.files
+      outputs = [ "$root_out_dir/resources/{{source_target_relative}}" ]
+      deps = [ ":package_files" ]
+    }
+  }
+}
