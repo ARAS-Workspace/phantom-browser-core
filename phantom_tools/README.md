@@ -97,13 +97,13 @@ A push to `ci/build` builds and tests this tree on the self-hosted linux x64
 runner (`.github/workflows/phantom-linux-build.yml`). The machine keeps the tree
 at `/srv/phantom/core` and the test runs under `/srv/phantom/ci`.
 
-    phantom_tools/core-sync-linux.sh [verify deps configure]
-    phantom_tools/core-build-linux.sh [-j N] [target...]
+    phantom_tools/core-sync-linux.sh [--release [--cpu x64|arm64]] [verify deps configure]
+    phantom_tools/core-build-linux.sh [--release [--cpu x64|arm64]] [-j N] [target...]
     phantom_tools/core-test.sh [-j N] [-b N] [-r N] [-R N] [-C N] [--base DIR] FILTER_JSON RESULT_DIR
     phantom_tools/core-ci-test.sh RUN_NAME
 
 - `core-sync-linux.sh` does for `out/ci` what `core-sync.sh` does for `out/dev`,
-  with `flags-ci-linux.gn` and a gclient checkout limited to linux x64.
+  with `flags-ci-linux.gn` and a gclient checkout limited to linux x64 and arm64.
 - `core-test.sh` runs the binaries of a filter file under `testing/xvfb.py` and
   keeps the launcher's summaries. A test counts by its last run. With `--base`
   the run fails only on tests that are red now and were not red in the earlier
@@ -131,17 +131,21 @@ as a trial and creates no GitHub release.
 |---------------|-------------------------------------------------|-----------------------------------------------|
 | `mac-build`   | self-hosted mac, tree at `~/phantom/core`       | unsigned app and the packaging scripts        |
 | `mac-sign`    | GitHub-hosted `xcode-27`                        | signed and notarized `.dmg`, opened once      |
-| `linux-build` | self-hosted linux x64, tree at `/srv/phantom/core` | `.deb` and `.tar.xz`                       |
-| `linux-check` | GitHub-hosted `ubuntu-26.04`                    | the `.deb` installed and the browser run once |
+| `linux-build` | self-hosted linux x64, tree at `/srv/phantom/core` | `.deb` and `.tar.xz` for x64, then for arm64 |
+| `linux-check` | GitHub-hosted `ubuntu-26.04` and `ubuntu-24.04-arm` | each `.deb` installed and the browser run once |
 | `release`     | GitHub-hosted                                   | draft release with `SHA256SUMS`, tags only    |
 
 The self-hosted machines get no secret. The Developer ID certificate and the
 notary account are read in `mac-sign`, on a machine that is discarded after the job.
 
-    phantom_tools/release-pack.sh
+    phantom_tools/release-pack.sh [--cpu x64|arm64]
     phantom_tools/release-sign-mac.sh UNSIGNED_TAR VERSION OUTPUT_DIR
 
-`release-pack.sh` collects the output in `out/release/dist`. `release-sign-mac.sh`
+Chromium brings a linux toolchain for x64 hosts only, so the x64 machine
+cross-builds the arm64 package in `out/release-arm64`.
+
+`release-pack.sh` collects the output in `out/release/dist`, or in
+`out/release-arm64/dist` with `--cpu arm64`. `release-sign-mac.sh`
 signs with `IDENTITY` and notarizes when `NOTARY_PROFILE` names a notarytool
 keychain profile. `DEVELOPMENT=1 IDENTITY=-` gives an ad hoc signed image for a
 local check.

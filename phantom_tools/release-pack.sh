@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
-# Collects the output of a release build in out/release/dist.
+# Collects the output of a release build in its dist directory: out/release/dist,
+# or out/release-arm64/dist with --cpu arm64 (linux).
 #   mac    the unsigned app and the packaging directory in one tar; signing and
 #          notarization run on another machine (release-sign-mac.sh)
 #   linux  the .deb, and a tar.xz with the same files
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-OUT="$ROOT/out/release"
-DIST="$OUT/dist"
 
 die() { echo "release-pack: $*" >&2; exit 1; }
 say() { echo "release-pack: $*"; }
+
+cpu="x64"
+if [ "${1-}" = "--cpu" ]; then cpu="${2-}"; fi
+case "$(uname -s)-$cpu" in
+    Darwin-x64|Linux-x64) OUT="$ROOT/out/release"; deb_arch="amd64" ;;
+    Linux-arm64) OUT="$ROOT/out/release-arm64"; deb_arch="arm64" ;;
+    *) die "no release package for $(uname -s) with --cpu $cpu" ;;
+esac
+DIST="$OUT/dist"
 
 version="$(sed -n -E 's/^(MAJOR|MINOR|PATCH)=//p' "$ROOT/phantom/VERSION" | paste -sd. -)"
 case "$version" in *[!0-9.]*|'') die "phantom/VERSION does not read as X.Y.Z: $version" ;; esac
@@ -27,9 +35,9 @@ case "$(uname -s)" in
         tar -C "$OUT" -czf "$DIST/mac-unsigned.tar.gz" "Phantom Browser.app" "Phantom Browser Packaging"
         ;;
     Linux)
-        set -- "$OUT"/phantom-browser-stable_*_amd64.deb
+        set -- "$OUT"/phantom-browser-stable_*_"$deb_arch".deb
         [ $# -eq 1 ] && [ -f "$1" ] || die "expected one phantom-browser-stable deb in $OUT"
-        name="PhantomBrowser-$version-linux-x64"
+        name="PhantomBrowser-$version-linux-$cpu"
         cp "$1" "$DIST/$name.deb"
         stage="$(mktemp -d "$OUT/pack.XXXXXX")"
         dpkg-deb -x "$1" "$stage"

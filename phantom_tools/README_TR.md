@@ -101,13 +101,14 @@ göründü: artık arkasında BUILD.gn olmayan bir `//media/gpu/chromeos` etiket
 runner'ında derler ve test eder (`.github/workflows/phantom-linux-build.yml`).
 Makine ağacı `/srv/phantom/core`'da, test koşularını `/srv/phantom/ci` altında tutar.
 
-    phantom_tools/core-sync-linux.sh [verify deps configure]
-    phantom_tools/core-build-linux.sh [-j N] [hedef...]
+    phantom_tools/core-sync-linux.sh [--release [--cpu x64|arm64]] [verify deps configure]
+    phantom_tools/core-build-linux.sh [--release [--cpu x64|arm64]] [-j N] [hedef...]
     phantom_tools/core-test.sh [-j N] [-b N] [-r N] [-R N] [-C N] [--base DIZIN] FILTRE_JSON SONUC_DIZINI
     phantom_tools/core-ci-test.sh KOSU_ADI
 
 - `core-sync-linux.sh`, `core-sync.sh`'ın `out/dev` için yaptığını `out/ci` için
-  yapar; bayrakları `flags-ci-linux.gn` taşır, gclient yalnız linux x64 getirir.
+  yapar; bayrakları `flags-ci-linux.gn` taşır, gclient yalnız linux x64 ve arm64
+  getirir.
 - `core-test.sh` bir filtre dosyasındaki ikilileri `testing/xvfb.py` altında koşar
   ve test başlatıcının özetlerini saklar. Bir test son koşusuna göre sayılır.
   `--base` verilirse koşu yalnız şimdi kırmızı olup önceki koşuda kırmızı
@@ -136,17 +137,21 @@ yapılan push aynı işleri deneme olarak koşar ve GitHub sürümü oluşturmaz
 |---------------|-----------------------------------------------------------|---------------------------------------------|
 | `mac-build`   | kendi barındırdığımız mac, ağaç `~/phantom/core`          | imzasız uygulama ve paketleme betikleri     |
 | `mac-sign`    | GitHub'ın `xcode-27` makinesi                             | imzalı ve notarize `.dmg`, bir kez açılmış  |
-| `linux-build` | kendi barındırdığımız linux x64, ağaç `/srv/phantom/core` | `.deb` ve `.tar.xz`                         |
-| `linux-check` | GitHub'ın `ubuntu-26.04` makinesi                         | `.deb` kurulur, tarayıcı bir kez çalışır    |
+| `linux-build` | kendi barındırdığımız linux x64, ağaç `/srv/phantom/core` | önce x64, sonra arm64 için `.deb` ve `.tar.xz` |
+| `linux-check` | GitHub'ın `ubuntu-26.04` ve `ubuntu-24.04-arm` makineleri | her `.deb` kurulur, tarayıcı bir kez çalışır |
 | `release`     | GitHub'ın makinesi                                        | `SHA256SUMS` ile taslak sürüm, yalnız etikette |
 
 Kendi barındırdığımız makineler hiçbir secret almaz. Developer ID sertifikası ve
 notary hesabı `mac-sign` işinde, iş bitince atılan bir makinede okunur.
 
-    phantom_tools/release-pack.sh
+    phantom_tools/release-pack.sh [--cpu x64|arm64]
     phantom_tools/release-sign-mac.sh IMZASIZ_TAR SURUM CIKTI_DIZINI
 
-`release-pack.sh` çıktıyı `out/release/dist` içinde toplar. `release-sign-mac.sh`
+Chromium linux araç zincirini yalnız x64 makineler için getirir; bu yüzden arm64
+paketi x64 makinede, `out/release-arm64` içinde çapraz derlenir.
+
+`release-pack.sh` çıktıyı `out/release/dist` içinde, `--cpu arm64` ile
+`out/release-arm64/dist` içinde toplar. `release-sign-mac.sh`
 `IDENTITY` ile imzalar, `NOTARY_PROFILE` bir notarytool anahtarlık profilini
 gösteriyorsa notarize eder. `DEVELOPMENT=1 IDENTITY=-` yerel denetim için geçici
 imzalı bir disk görüntüsü verir.
