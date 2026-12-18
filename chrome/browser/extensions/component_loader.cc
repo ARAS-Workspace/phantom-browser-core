@@ -17,6 +17,7 @@
 #include "base/json/json_reader.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -52,7 +53,6 @@
 #include "extensions/common/manifest_constants.h"
 #include "pdf/buildflags.h"
 #include "printing/buildflags/buildflags.h"
-#include "third_party/ublock_origin/ublock_origin_manifest.h"
 #include "ui/base/resource/resource_bundle.h"
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -77,6 +77,29 @@ ExtensionId GenerateId(const base::DictValue& manifest,
   CHECK(Extension::ParsePEMKeyBytes(*raw_key, &id_input));
   ExtensionId id = crx_file::id_util::GenerateId(id_input);
   return id;
+}
+
+// The directory of the built-in uBlock Origin, under the resources directory.
+constexpr base::FilePath::CharType kUblockOriginDirectory[] =
+    FILE_PATH_LITERAL("ublock_origin");
+
+// Returns the manifest of the built-in uBlock Origin. It is a separate program
+// under GPL-3.0, so its manifest is read from its directory and is not part of
+// the browser binary. The file is read once, with the first profile. When it is
+// missing, the browser runs without the extension.
+std::string_view GetUblockOriginManifest() {
+  static const base::NoDestructor<std::string> manifest([] {
+    base::FilePath path;
+    CHECK(base::PathService::Get(chrome::DIR_RESOURCES, &path));
+    path = path.Append(kUblockOriginDirectory)
+               .Append(FILE_PATH_LITERAL("manifest.json"));
+    std::string contents;
+    if (!base::ReadFileToString(path, &contents)) {
+      LOG(ERROR) << "No manifest at " << path;
+    }
+    return contents;
+  }());
+  return *manifest;
 }
 
 }  // namespace
@@ -346,8 +369,7 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
     return;
   }
 
-  Add(ublock_origin::kManifest,
-      base::FilePath(FILE_PATH_LITERAL("ublock_origin")));
+  Add(GetUblockOriginManifest(), base::FilePath(kUblockOriginDirectory));
 }
 
 void ComponentLoader::

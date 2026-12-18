@@ -25,12 +25,18 @@ covers `phantom_tools/bump.sh`.
 
 ## License
 
-Chromium and the Phantom Browser changes to it are under the BSD-style license
-in [LICENSE](LICENSE). Third-party code is under its own license, found next to
-it under `third_party/` and in the other directories that carry one.
+Phantom Browser and the Chromium code it is built on are under the BSD 3-Clause
+license in [LICENSE](LICENSE). LICENSE carries the copyright of The Chromium
+Authors. The Phantom Browser changes are Copyright 2026 R. Emre ARAS, under the
+same license.
 
-LICENSE carries the copyright of The Chromium Authors. The Phantom Browser
-changes are Copyright 2026 R. Emre ARAS, under the same license.
+The packages also carry uBlock Origin, a separate program under the GNU General
+Public License, version 3 or later. Its source, its license and the changes made
+to it are in [third_party/ublock_origin](third_party/ublock_origin).
+
+Other third-party code is under its own license, found next to it under
+`third_party/` and in the other directories that carry one. `chrome://credits`
+lists them.
 
 Chromium is a trademark of Google LLC. Phantom Browser is an independent
-project, not affiliated with or endorsed by Google.
+project, not affiliated with or endorsed by Google or the uBlock Origin project.

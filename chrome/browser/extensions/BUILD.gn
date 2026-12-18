@@ -565,7 +565,6 @@ source_set("extensions") {
     "//net:extras",
     "//services/metrics/public/cpp:ukm_builders",
     "//storage/browser",
-    "//third_party/ublock_origin:manifest",
     "//third_party/zlib/google:zip",
     "//ui/base/accelerators/global_accelerator_listener",
     "//ui/base/unowned_user_data",

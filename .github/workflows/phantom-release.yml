@@ -323,6 +323,8 @@ jobs:
             echo "| \`PhantomBrowser-$VERSION-linux-arm64.tar.xz\` | other arm64 distributions that allow user namespaces |"
             echo
             echo "\`SHA256SUMS\` holds the checksums."
+            echo
+            echo "Phantom Browser is under the BSD 3-Clause license. The packages also carry uBlock Origin, a separate program under GPL-3.0 or later; its source, license and changes are in [third_party/ublock_origin](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME/third_party/ublock_origin)."
           } > ../notes.md
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
             --title "Phantom Browser $VERSION" --notes-file ../notes.md PhantomBrowser-* SHA256SUMS

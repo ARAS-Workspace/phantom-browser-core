@@ -26,6 +26,16 @@ DIST="$OUT/dist"
 version="$(sed -n -E 's/^(MAJOR|MINOR|PATCH)=//p' "$ROOT/phantom/VERSION" | paste -sd. -)"
 case "$version" in *[!0-9.]*|'') die "phantom/VERSION does not read as X.Y.Z: $version" ;; esac
 
+# ninja leaves a file that was taken out of the tree in an output directory that
+# is built again, so the package is compared with the list of the tree.
+check_ublock_origin() {
+    local expected found
+    expected=$(( $(grep -c '^  "ublock_origin/' "$ROOT/third_party/ublock_origin/ublock_origin_files.gni") + 2 ))
+    found=$(( $(find "$1" -type f | wc -l) ))
+    [ "$found" -eq "$expected" ] \
+        || die "$1 holds $found files, expected $expected; remove $OUT and build again"
+}
+
 rm -rf "$DIST"
 mkdir -p "$DIST"
 
@@ -35,16 +45,18 @@ case "$(uname -s)" in
         packaging="$OUT/Phantom Browser Packaging"
         [ -d "$app" ] || die "no app at $app"
         [ -f "$packaging/sign_chrome.py" ] || die "no packaging directory, build chrome/installer/mac"
+        check_ublock_origin "$app/Contents/Frameworks/Phantom Browser Framework.framework/Versions/Current/Resources/ublock_origin"
         tar -C "$OUT" -czf "$DIST/mac-unsigned.tar.gz" "Phantom Browser.app" "Phantom Browser Packaging"
         ;;
     Linux)
         set -- "$OUT"/phantom-browser-stable_*_"$deb_arch".deb
         [ $# -eq 1 ] && [ -f "$1" ] || die "expected one phantom-browser-stable deb in $OUT"
         name="PhantomBrowser-$version-linux-$cpu"
-        cp "$1" "$DIST/$name.deb"
         stage="$(mktemp -d "$OUT/pack.XXXXXX")"
         dpkg-deb -x "$1" "$stage"
         [ -x "$stage/opt/phantom-browser/chrome" ] || die "the package has no /opt/phantom-browser/chrome"
+        check_ublock_origin "$stage/opt/phantom-browser/resources/ublock_origin"
+        cp "$1" "$DIST/$name.deb"
         mv "$stage/opt/phantom-browser" "$stage/$name"
         # The archive runs from any directory without root, so the sandbox helper
         # carries no setuid bit there; the browser uses user namespaces.

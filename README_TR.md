@@ -25,14 +25,20 @@ ikisini de gösterir. [Sürüm](phantom_tools/README_TR.md#sürüm) bölümü
 
 ## Lisans
 
-Chromium ve Phantom Browser'ın ona yaptığı değişiklikler [LICENSE](LICENSE)
-dosyasındaki BSD tarzı lisans altındadır. Üçüncü taraf kodu kendi lisansı
-altındadır; lisans, kodun yanında, `third_party/` altında ve lisans taşıyan
-diğer dizinlerde bulunur.
+Phantom Browser ve üzerine kurulduğu Chromium kodu, [LICENSE](LICENSE)
+dosyasındaki BSD 3-Clause lisansı altındadır. LICENSE, The Chromium Authors'ın
+telif hakkını taşır. Phantom Browser değişikliklerinin telif hakkı 2026
+R. Emre ARAS'a aittir ve aynı lisans altındadır.
 
-LICENSE, The Chromium Authors'ın telif hakkını taşır. Phantom Browser
-değişikliklerinin telif hakkı 2026 R. Emre ARAS'a aittir ve aynı lisans
-altındadır.
+Paketler ayrıca uBlock Origin'i içerir. uBlock Origin, GNU Genel Kamu Lisansı
+(GPL) sürüm 3 ya da sonrası altında ayrı bir programdır. Kaynağı, lisansı ve
+üzerinde yapılan değişiklikler
+[third_party/ublock_origin](third_party/ublock_origin) içindedir.
+
+Diğer üçüncü taraf kodu kendi lisansı altındadır; lisans, kodun yanında,
+`third_party/` altında ve lisans taşıyan diğer dizinlerde bulunur.
+`chrome://credits` bunları listeler.
 
 Chromium, Google LLC'nin ticari markasıdır. Phantom Browser bağımsız bir
-projedir; Google ile bağlantılı değildir ve Google tarafından desteklenmez.
+projedir; Google ya da uBlock Origin projesiyle bağlantılı değildir ve onlar
+tarafından desteklenmez.

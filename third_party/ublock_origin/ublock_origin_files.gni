@@ -2,7 +2,8 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-# The files of the uBlock Origin release, relative to this directory.
+# The files of the uBlock Origin release, relative to this directory. BUILD.gn
+# adds manifest.json and MODIFICATIONS.txt.
 ublock_origin_files = [
   "ublock_origin/1p-filters.html",
   "ublock_origin/3p-filters.html",
@@ -85,8 +86,6 @@ ublock_origin_files = [
   "ublock_origin/assets/assets.json",
   "ublock_origin/assets/thirdparties/easylist/easylist.txt",
   "ublock_origin/assets/thirdparties/easylist/easyprivacy.txt",
-  "ublock_origin/assets/thirdparties/pgl.yoyo.org/as/README.md",
-  "ublock_origin/assets/thirdparties/pgl.yoyo.org/as/serverlist",
   "ublock_origin/assets/thirdparties/publicsuffix.org/list/effective_tld_names.dat",
   "ublock_origin/assets/thirdparties/urlhaus-filter/LICENSE.md",
   "ublock_origin/assets/thirdparties/urlhaus-filter/urlhaus-filter-online.txt",
@@ -614,7 +613,6 @@ ublock_origin_files = [
   "ublock_origin/lib/regexanalyzer/regex.js",
   "ublock_origin/logger-ui.html",
   "ublock_origin/managed_storage.json",
-  "ublock_origin/manifest.json",
   "ublock_origin/no-dashboard.html",
   "ublock_origin/popup-fenix.html",
   "ublock_origin/settings.html",

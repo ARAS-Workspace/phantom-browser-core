@@ -103,7 +103,7 @@ if ( vAPI.webextFlavor.soup.has('devbuild') ) {
 const userSettingsDefault = {
     advancedUserEnabled: false,
     alwaysDetachLogger: true,
-    // Phantom Browser: lists are updated by hand, from the dashboard.
+    // Phantom Browser, 2026-12-16: lists are updated by hand, from the dashboard.
     autoUpdate: false,
     cloudStorageEnabled: false,
     cnameUncloakEnabled: true,

@@ -535,15 +535,11 @@
 	"plowe-0": {
 		"content": "filters",
 		"group": "multipurpose",
+		"off": true,
 		"updateAfter": 13,
 		"title": "Peter Lowe’s Ad and tracking server list",
 		"tags": "ads privacy security",
-		"preferred": true,
-		"contentURL": [
-			"https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=1&mimetype=plaintext",
-			"assets/thirdparties/pgl.yoyo.org/as/serverlist.txt",
-			"assets/thirdparties/pgl.yoyo.org/as/serverlist"
-		],
+		"contentURL": "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=hosts&showintro=1&mimetype=plaintext",
 		"supportURL": "https://pgl.yoyo.org/adservers/"
 	},
 	"ALB-0": {

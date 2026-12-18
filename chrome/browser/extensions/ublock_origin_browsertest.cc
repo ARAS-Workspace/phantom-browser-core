@@ -5,13 +5,18 @@
 #include <memory>
 #include <string>
 
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/path_service.h"
+#include "base/threading/thread_restrictions.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toolbar/toolbar_actions_model.h"
+#include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -109,6 +114,27 @@ IN_PROC_BROWSER_TEST_F(UblockOriginBrowserTest, IsBuiltInAndCanBeTurnedOff) {
   EXPECT_TRUE(policy->MustRemainInstalled(extension, nullptr));
   EXPECT_FALSE(
       policy->ExtensionMayModifySettings(extension, extension, nullptr));
+}
+
+// uBlock Origin is a separate program under its own license: its directory
+// holds the manifest the browser reads, the license and the list of changes,
+// and no filter list that forbids commercial redistribution.
+IN_PROC_BROWSER_TEST_F(UblockOriginBrowserTest, PackageIsSelfContained) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::FilePath directory;
+  ASSERT_TRUE(base::PathService::Get(chrome::DIR_RESOURCES, &directory));
+  directory = directory.AppendASCII("ublock_origin");
+
+  std::string manifest;
+  ASSERT_TRUE(base::ReadFileToString(directory.AppendASCII("manifest.json"),
+                                     &manifest));
+  EXPECT_NE(std::string::npos, manifest.find("\"key\""));
+  EXPECT_EQ(std::string::npos, manifest.find("__MSG_"));
+  EXPECT_TRUE(base::PathExists(directory.AppendASCII("LICENSE.txt")));
+  EXPECT_TRUE(base::PathExists(directory.AppendASCII("MODIFICATIONS.txt")));
+  EXPECT_FALSE(base::PathExists(directory.AppendASCII("assets")
+                                    .AppendASCII("thirdparties")
+                                    .AppendASCII("pgl.yoyo.org")));
 }
 
 IN_PROC_BROWSER_TEST_F(UblockOriginBrowserTest, BlocksListedHost) {

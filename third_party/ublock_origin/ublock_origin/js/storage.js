@@ -690,8 +690,8 @@ onBroadcast(msg => {
             selectedListKeys.push(key);
             continue;
         }
-        // Phantom Browser: regional lists are not part of the package, so
-        // selecting one would fetch it at the first launch.
+        // Phantom Browser, 2026-12-16: regional lists are not part of the
+        // package, so selecting one would fetch it at the first launch.
         if ( this.userSettingsDefault.autoUpdate !== true ) { continue; }
         if ( this.listMatchesEnvironment(list) ) {
             selectedListKeys.push(key);

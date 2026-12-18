@@ -181,6 +181,16 @@ ADDITIONAL_PATHS = (
   os.path.join(
     'third_party', 'devtools-frontend-internal', 'front_end', 'third_party'
   ),
+  os.path.join(
+    'third_party',
+    'devtools-frontend',
+    'src',
+    'front_end',
+    'third_party',
+    'vscode.web-custom-data',
+  ),
+  os.path.join('third_party', 'skia', 'modules', 'skcms'),
+  os.path.join('third_party', 'zlib', 'contrib', 'minizip'),
   os.path.join('tools', 'page_cycler', 'acid3'),
   os.path.join('url', 'third_party', 'mozilla'),
   os.path.join('v8'),

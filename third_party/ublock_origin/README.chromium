@@ -14,14 +14,98 @@ The content blocker that Phantom Browser carries as a built-in extension. The
 ublock_origin directory holds the files of uBlock0_1.77.4.chromium.zip from the
 1.77.4 release (SHA-256
 fe5c6ed9c6edfaf0dce1cff875b2629f647be40b8ac571c1a5f8fece8d22e5c4). It is
-installed as it is, in source form, in the resources directory of the browser.
+installed in source form, in its own directory under the resources directory of
+the browser.
 
 The component loader (chrome/browser/extensions/component_loader.cc) adds it to
-each profile. The user can turn it off on the extensions page and cannot remove
-it. The extension has no update URL.
+each profile and reads its manifest from that directory. The user can turn it
+off on the extensions page and cannot remove it. The extension has no update
+URL.
+
+uBlock Origin is a separate program under GPL-3.0 or later, beside the browser,
+which is under the BSD 3-Clause license. MODIFICATIONS.txt is installed next to
+its files and lists the changes.
 
 Local Modifications:
 patches/0001-Update-filter-lists-by-hand.patch
   Filter lists are updated when the user asks for it on the dashboard. The
   automatic update is off by default, and the first launch does not select a
   regional list, which the package does not carry.
+patches/0002-Leave-out-Peter-Lowe-s-list.patch
+  The list is not part of the package and is off by default. Its license does
+  not allow redistribution that makes money.
+write_manifest.py
+  The installed manifest.json carries the public key of the extension and
+  English text in the place of the __MSG_ names.
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: uBlock filters
+URL: https://github.com/uBlockOrigin/uAssets
+Version: N/A
+Update Mechanism: Manual
+License: GPL-3.0
+License File: LICENSE
+Shipped: yes
+Security Critical: no
+
+Description:
+The filter lists of uBlock Origin, under ublock_origin/assets/ublock.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: EasyList and EasyPrivacy
+URL: https://easylist.to/
+Version: N/A
+Update Mechanism: Manual
+License: GPL-3.0
+License File: LICENSE
+Shipped: yes
+Security Critical: no
+
+Description:
+Filter lists by The EasyList authors (https://easylist.to/), under
+ublock_origin/assets/thirdparties/easylist. They are dual licensed under GPL-3.0
+or later and CC-BY-SA-3.0 or later, and used here under GPL-3.0.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: urlhaus-filter
+URL: https://gitlab.com/malware-filter/urlhaus-filter
+Version: N/A
+Update Mechanism: Manual
+License: CC0-1.0
+License File: ublock_origin/assets/thirdparties/urlhaus-filter/LICENSE.md
+Shipped: yes
+Security Critical: no
+
+Description:
+A filter list of malicious sites, under
+ublock_origin/assets/thirdparties/urlhaus-filter.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: Public Suffix List
+URL: https://publicsuffix.org/
+Version: 2026-11-25
+Update Mechanism: Manual
+License: MPL-2.0
+License File: licenses/MPL-2.0.txt
+Shipped: yes
+Security Critical: no
+
+Description:
+The copy that uBlock Origin reads, under
+ublock_origin/assets/thirdparties/publicsuffix.org.
+
+Local Modifications:
+None
