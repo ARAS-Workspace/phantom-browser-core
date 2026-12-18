@@ -844,6 +844,17 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
                 permission_context(), PathInfo(home_dir.AppendASCII(".bashrc")),
                 HandleType::kFile, UserAction::kSave),
             SensitiveDirectoryResult::kAbort);
+#if BUILDFLAG(IS_LINUX)
+  EXPECT_EQ(
+      ConfirmSensitiveEntryAccessSync(
+          permission_context(), PathInfo(home_dir.AppendASCII(".fontconfig")),
+          HandleType::kDirectory, UserAction::kOpen),
+      SensitiveDirectoryResult::kAbort);
+  EXPECT_EQ(ConfirmSensitiveEntryAccessSync(
+                permission_context(), PathInfo(home_dir.AppendASCII(".fonts")),
+                HandleType::kDirectory, UserAction::kOpen),
+            SensitiveDirectoryResult::kAbort);
+#endif
 
   // Unlisted dot-entries under `base::DIR_HOME` are allowed when the feature is
   // disabled.
