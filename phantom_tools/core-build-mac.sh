@@ -61,6 +61,7 @@ ninja="$ROOT/third_party/ninja/ninja"
 [ -x "$ninja" ] || die "no ninja at $ninja, the deps stage has not finished"
 
 "$TOOLS/verify-host"
+"$TOOLS/prune-ublock-origin" "$out"
 
 started=$SECONDS
 say "building $targets in out/$OUT_NAME with -j $jobs"
