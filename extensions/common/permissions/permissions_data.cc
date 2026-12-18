@@ -116,8 +116,12 @@ void PermissionsData::SetPolicyDelegate(PolicyDelegate* delegate) {
 bool PermissionsData::CanExecuteScriptEverywhere(
     const ExtensionId& extension_id,
     mojom::ManifestLocation location) {
-  if (location == mojom::ManifestLocation::kComponent)
+  // The built-in extensions that the user turns on and off get the access of an
+  // ordinary extension: no chrome:// pages and no pages of other extensions.
+  if (location == mojom::ManifestLocation::kComponent &&
+      !extension_misc::IsUserControlledComponentExtension(extension_id)) {
     return true;
+  }
 
   const ExtensionsClient::ScriptingAllowlist& allowlist =
       ExtensionsClient::Get()->GetScriptingAllowlist();
