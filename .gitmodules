@@ -177,7 +177,7 @@
 	url = https://chromium.googlesource.com/external/github.com/google/flatbuffers
 [submodule "third_party/fontconfig/src"]
 	path = third_party/fontconfig/src
-	url = https://chromium.googlesource.com/external/fontconfig
+	url = https://github.com/ARAS-Workspace/fontconfig.git
 	gclient-condition = checkout_linux
 [submodule "third_party/fp16/src"]
 	path = third_party/fp16/src
