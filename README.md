@@ -30,13 +30,16 @@ license in [LICENSE](LICENSE). LICENSE carries the copyright of The Chromium
 Authors. The Phantom Browser changes are Copyright 2026 R. Emre ARAS, under the
 same license.
 
-The packages also carry uBlock Origin, a separate program under the GNU General
-Public License, version 3 or later. Its source, its license and the changes made
-to it are in [third_party/ublock_origin](third_party/ublock_origin).
+The packages also carry two separate programs under the GNU General Public
+License, version 3 or later: uBlock Origin, which is on, and NoScript, which is
+off until the user turns it on. Their source, their licenses and the changes made
+to them are in [third_party/ublock_origin](third_party/ublock_origin) and
+[third_party/noscript](third_party/noscript).
 
 Other third-party code is under its own license, found next to it under
 `third_party/` and in the other directories that carry one. `chrome://credits`
 lists them.
 
 Chromium is a trademark of Google LLC. Phantom Browser is an independent
-project, not affiliated with or endorsed by Google or the uBlock Origin project.
+project, not affiliated with or endorsed by Google, the uBlock Origin project or
+the NoScript project.

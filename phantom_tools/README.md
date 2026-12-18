@@ -38,9 +38,9 @@ Stages of `core-sync.sh`:
 - **compdb** links `compile_commands.json` at the root of the tree. This is what
   gives the IDE a real understanding of the code.
 
-The build scripts run `prune-ublock-origin` before ninja. ninja leaves a file that
-was taken out of the tree in the build directory; the script removes such files
-from the uBlock Origin package there.
+The build scripts run `prune-builtin-extensions` before ninja. ninja leaves a file
+that was taken out of the tree in the build directory; the script removes such
+files from the uBlock Origin and NoScript directories there.
 
 `IDE.md` is the CLion how-to: what to set before opening the project, how to open
 it, and how to build and debug from inside the IDE.

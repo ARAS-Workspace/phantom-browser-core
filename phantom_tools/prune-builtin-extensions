@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# ninja leaves a file that was taken out of the tree in an output directory that
+# is built again. The build scripts run this before ninja: it removes the files
+# the tree does not list from the built-in extensions of an output directory.
+set -euo pipefail
+
+usage() { echo "usage: prune-builtin-extensions OUT_DIR"; }
+die() { echo "prune-builtin-extensions: $*" >&2; exit 1; }
+
+case "${1-}" in -h|--help) usage; exit 0 ;; esac
+[ $# -eq 1 ] || { usage >&2; exit 2; }
+[ -d "$1" ] || die "no directory at $1"
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FRAMEWORK="Phantom Browser Framework.framework/Versions"
+
+for name in noscript ublock_origin; do
+    list="$ROOT/third_party/$name/${name}_files.gni"
+    listed="$(sed -n "s|^  \"$name/\(.*\)\",\$|\1|p" "$list")"
+    [ -n "$listed" ] || die "no files in $list"
+    # phantom/builtin_extension.gni adds these two.
+    listed="$(printf '%s\n' "$listed" manifest.json MODIFICATIONS.txt | LC_ALL=C sort)"
+
+    for package in "$1/resources/$name" \
+        "$1/$FRAMEWORK"/*/Resources/"$name" \
+        "$1/Phantom Browser.app/Contents/Frameworks/$FRAMEWORK"/*/Resources/"$name"; do
+        [ -d "$package" ] || continue
+        found="$(cd "$package" && find . -type f | sed 's|^\./||' | LC_ALL=C sort)"
+        LC_ALL=C comm -13 <(printf '%s\n' "$listed") <(printf '%s\n' "$found") \
+            | while IFS= read -r file; do
+                [ -n "$file" ] || continue
+                echo "prune-builtin-extensions: removing $name/$file"
+                rm -f "$package/$file"
+            done
+        find "$package" -mindepth 1 -type d -empty -delete
+    done
+done

@@ -39,9 +39,9 @@ sürüm iş akışı paketler. Her birinin kendi bayrakları ve build dizini var
 - **compdb** `compile_commands.json` dosyasını ağacın köküne bağlar. IDE'nin kodu
   gerçekten anlaması bu dosyayla gelir.
 
-Derleme betikleri ninja'dan önce `prune-ublock-origin` çalıştırır. ninja, ağaçtan
-çıkarılan bir dosyayı derleme dizininde bırakır; betik bu dosyaları oradaki uBlock
-Origin paketinden siler.
+Derleme betikleri ninja'dan önce `prune-builtin-extensions` çalıştırır. ninja,
+ağaçtan çıkarılan bir dosyayı derleme dizininde bırakır; betik bu dosyaları oradaki
+uBlock Origin ve NoScript klasörlerinden siler.
 
 `IDE_TR.md` dosyası CLion nasıl-yapılır kılavuzudur: projeyi açmadan önce nelerin
 ayarlanacağı, projenin nasıl açılacağı ve IDE üzerinden nasıl derleyip hata
