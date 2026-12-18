@@ -4,6 +4,7 @@
 
 #include "chrome/browser/extensions/component_loader.h"
 
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -79,27 +80,30 @@ ExtensionId GenerateId(const base::DictValue& manifest,
   return id;
 }
 
-// The directory of the built-in uBlock Origin, under the resources directory.
+// The directories of the built-in extensions, under the resources directory.
+constexpr base::FilePath::CharType kNoScriptDirectory[] =
+    FILE_PATH_LITERAL("noscript");
 constexpr base::FilePath::CharType kUblockOriginDirectory[] =
     FILE_PATH_LITERAL("ublock_origin");
 
-// Returns the manifest of the built-in uBlock Origin. It is a separate program
-// under GPL-3.0, so its manifest is read from its directory and is not part of
-// the browser binary. The file is read once, with the first profile. When it is
-// missing, the browser runs without the extension.
-std::string_view GetUblockOriginManifest() {
-  static const base::NoDestructor<std::string> manifest([] {
+// Returns the manifest of the built-in extension in `directory`. The extensions
+// are separate programs under GPL-3.0, so a manifest is read from the directory
+// of its extension and is not part of the browser binary. A file is read once,
+// with the first profile. When it is missing, the browser runs without the
+// extension.
+const std::string& GetBuiltInExtensionManifest(
+    const base::FilePath::CharType* directory) {
+  static base::NoDestructor<std::map<base::FilePath, std::string>> manifests;
+  auto [it, inserted] = manifests->try_emplace(base::FilePath(directory));
+  if (inserted) {
     base::FilePath path;
     CHECK(base::PathService::Get(chrome::DIR_RESOURCES, &path));
-    path = path.Append(kUblockOriginDirectory)
-               .Append(FILE_PATH_LITERAL("manifest.json"));
-    std::string contents;
-    if (!base::ReadFileToString(path, &contents)) {
+    path = path.Append(directory).Append(FILE_PATH_LITERAL("manifest.json"));
+    if (!base::ReadFileToString(path, &it->second)) {
       LOG(ERROR) << "No manifest at " << path;
     }
-    return contents;
-  }());
-  return *manifest;
+  }
+  return it->second;
 }
 
 }  // namespace
@@ -369,7 +373,10 @@ void ComponentLoader::AddDefaultComponentExtensionsWithBackgroundPages(
     return;
   }
 
-  Add(GetUblockOriginManifest(), base::FilePath(kUblockOriginDirectory));
+  Add(GetBuiltInExtensionManifest(kUblockOriginDirectory),
+      base::FilePath(kUblockOriginDirectory));
+  Add(GetBuiltInExtensionManifest(kNoScriptDirectory),
+      base::FilePath(kNoScriptDirectory));
 }
 
 void ComponentLoader::

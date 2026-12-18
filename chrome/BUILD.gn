@@ -186,6 +186,7 @@ if (!is_mac) {
 
     data_deps += [
       "//chrome/browser/web_applications/isolated_web_apps/key_distribution/preload:component",
+      "//third_party/noscript:files",
       "//third_party/ublock_origin:files",
       "//third_party/widevine/cdm",
     ]
@@ -1060,6 +1061,7 @@ if (is_mac) {
       ":swiftshader_binaries",
       ":widevine_cdm_library",
       "//chrome/browser/web_applications/isolated_web_apps/key_distribution/preload:component_bundle",
+      "//third_party/noscript:bundle_data",
       "//third_party/ublock_origin:bundle_data",
     ]
 

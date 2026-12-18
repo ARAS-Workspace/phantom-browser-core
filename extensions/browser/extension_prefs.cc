@@ -1418,11 +1418,12 @@ bool ExtensionPrefs::IsExtensionDisabled(const ExtensionId& id) const {
 }
 
 ExtensionIdList ExtensionPrefs::GetPinnedExtensions() const {
-  // The button of the built-in uBlock Origin is in the toolbar until the user
-  // changes the pinned buttons.
+  // The buttons of the built-in extensions are in the toolbar until the user
+  // changes the pinned buttons. An extension that is off has no button.
   if (!prefs_->HasPrefPath(pref_names::kPinnedExtensions) &&
       HasPrefForExtension(extension_misc::kUblockOriginExtensionId)) {
-    return {extension_misc::kUblockOriginExtensionId};
+    return {extension_misc::kUblockOriginExtensionId,
+            extension_misc::kNoScriptExtensionId};
   }
 
   ExtensionIdList id_list_out;
