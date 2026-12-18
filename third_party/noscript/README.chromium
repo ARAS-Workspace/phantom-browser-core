@@ -1,0 +1,161 @@
+Name: NoScript
+Short Name: noscript
+URL: https://github.com/hackademix/noscript
+Version: 13.6.40
+Date: 2026-12-07
+Update Mechanism: Manual
+License: GPL-3.0
+License File: LICENSE
+Shipped: yes
+Security Critical: yes
+
+Description:
+The script blocker that Phantom Browser carries as a built-in extension. It is
+off until the user turns it on.
+
+The noscript directory holds the files of noscript-13.6.40-chrome.zip from the
+13.6.40 release (SHA-256
+191dafc07c2db72078be233fe7d03b27232cb053f55fe4f4057e885f5c6a807d), with the
+scripts in source form: the package has them without comments. They come from
+hackademix/noscript c7c7bef8c51a7ee50746b11b12d08f0225793ca2 and hackademix/nscl
+1c87dae2eb34b3353c05ec3a8a83eeb5c53de3b3, the commits the package was built from.
+The 13.6.40 tag names the commit of 13.6.39. Apart from comments the scripts are
+the ones of the package.
+
+The directory is installed under the resources directory of the browser. The
+component loader (chrome/browser/extensions/component_loader.cc) adds the
+extension to each profile and reads its manifest from there. The user can turn it
+on and off on the extensions page and cannot remove it. The extension has no
+update URL.
+
+NoScript is a separate program under GPL-3.0 or later, beside the browser, which
+is under the BSD 3-Clause license. MODIFICATIONS.txt is installed next to its
+files and lists the changes.
+
+Local Modifications:
+patches/0001-Trust-no-site-at-the-start.patch
+  The list of sites that are trusted from the start is empty.
+BUILD.gn
+  The installed manifest.json has no "debugger" permission.
+//phantom/write_extension_manifest.py
+  The installed manifest.json carries the public key of the extension and
+  English text in the place of the __MSG_ names.
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: NoScript images
+URL: https://github.com/hackademix/noscript
+Version: N/A
+Update Mechanism: Manual
+License: CC-BY-SA-3.0
+License File: licenses/CC-BY-SA-3.0.txt
+Shipped: yes
+Security Critical: no
+
+Description:
+The icons and the logo of NoScript, by Giorgio Maone, under noscript/img.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: flextabs
+URL: https://github.com/mdmoreau/flextabs
+Version: N/A
+Update Mechanism: Manual
+License: MIT
+License File: licenses/MIT.txt
+Shipped: yes
+Security Critical: no
+
+Description:
+The tabs of the options page, by mdmoreau, under noscript/lib.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: he
+URL: https://github.com/mathiasbynens/he
+Version: 1.2.0
+Update Mechanism: Manual
+License: MIT
+License File: licenses/MIT.txt
+Shipped: yes
+Security Critical: no
+
+Description:
+HTML entities, by Mathias Bynens, noscript/lib/he.js.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: punycode.js
+URL: https://github.com/mathiasbynens/punycode.js
+Version: 1.4.1
+Update Mechanism: Manual
+License: MIT
+License File: licenses/MIT.txt
+Shipped: yes
+Security Critical: no
+
+Description:
+By Mathias Bynens, noscript/nscl/lib/punycode.js.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: acorn
+URL: https://github.com/acornjs/acorn
+Version: N/A
+Update Mechanism: Manual
+License: MIT
+License File: licenses/MIT.txt
+Shipped: yes
+Security Critical: no
+
+Description:
+A JavaScript parser, noscript/nscl/lib/acorn.js.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: webextension-polyfill
+URL: https://github.com/mozilla/webextension-polyfill
+Version: N/A
+Update Mechanism: Manual
+License: MPL-2.0
+License File: licenses/MPL-2.0.txt
+Shipped: yes
+Security Critical: no
+
+Description:
+By Mozilla, noscript/nscl/lib/browser-polyfill.js.
+
+Local Modifications:
+None
+
+-------------------- DEPENDENCY DIVIDER --------------------
+
+Name: Public Suffix List in NoScript
+URL: https://publicsuffix.org/
+Version: N/A
+Update Mechanism: Manual
+License: MPL-2.0
+License File: licenses/MPL-2.0.txt
+Shipped: yes
+Security Critical: no
+
+Description:
+The data in noscript/nscl/common/tld.js.
+
+Local Modifications:
+None

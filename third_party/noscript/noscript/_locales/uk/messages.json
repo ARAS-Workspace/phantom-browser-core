@@ -1,0 +1,855 @@
+{
+  "Add": {
+    "message": "Додати"
+  },
+  "Add_accesskey": {
+    "message": "A"
+  },
+  "AdditionalPermissions": {
+    "message": "Додаткові дозволи для довірених сайтів"
+  },
+  "AdditionalRestrictions": {
+    "message": "Додаткові обмеження для не довірених сайтів"
+  },
+  "SectionAdvanced": {
+    "message": "Додатково"
+  },
+  "Allow": {
+    "message": "Дозволити"
+  },
+  "Allow_accesskey": {
+    "message": "l"
+  },
+  "AllowBookmarks": {
+    "message": "Дозволити сайти, відкриті з вкладок"
+  },
+  "AllowClipboard": {
+    "message": "Дозволити копіювання тексту з форматуванням з зовнішнього буфера обміну"
+  },
+  "AllowLocalLinks": {
+    "message": "Дозволити локальні посилання"
+  },
+  "AllowPage": {
+    "message": "Дозволити усю сторінку"
+  },
+  "AllowPage_accesskey": {
+    "message": "A"
+  },
+  "AllowPing": {
+    "message": "Дозволити <A PING…>"
+  },
+  "AllowViaBookmarks": {
+    "message": "Дозволити сайти, відкриті з вкладок"
+  },
+  "AlwaysBlockUntrustedContent": {
+    "message": "Блокувати усі об'єкти, що надходять з сайту, який позначено як не довірений"
+  },
+  "SectionAppearance": {
+    "message": "Вигляд"
+  },
+  "AutoAllowTopLevel": {
+    "message": "Тимчасово визначити сайти верхнього рівня як довірени"
+  },
+  "AutoTrustedLabel": {
+    "message": "Автоматично довірений",
+    "description": "Short label for CUSTOM preset when automatically filled with TRUSTED capabilities as a top-level site"
+  },
+  "AutoReload": {
+    "message": "Автоматично перезавантажувати сторінки, яких стосуються оновлені дозволи"
+  },
+  "AutoReload_currentTab": {
+    "message": "Перезавантажити лише поточну вкладку"
+  },
+  "BaseDom": {
+    "message": "Базові домени 2-го рівня (noscript.net)"
+  },
+  "BlockedItems": {
+    "message": "Заблоковано $1 з $2 елементів."
+  },
+  "BlockedObjects": {
+    "message": "NoScript заблокував  об'єктів"
+  },
+  "BookmarkSync": {
+    "message": "Збережіть налаштування NoScript у вкладку для легшої синхронізації"
+  },
+  "Cancel": {
+    "message": "Скасувати"
+  },
+  "CascadePermissions": {
+    "message": "Автоматично застосовувати дозволи документа верхнього рівня до піддокументів та включень, які ще не налаштовані"
+  },
+  "CascadeRestrictions": {
+    "message": "Будь-яка можливість, що заблокована у верхньому документі, має бути заблокована в його піддокументах"
+  },
+  "CascadedLabel": {
+    "message": "Каскадн.",
+    "description": "Short label for DEFAULT preset when the actual capabilities are inherited from top-level site"
+  },
+  "ClearClickDescription": {
+    "message": "NoScript перехопив взаємодію миші або клавіатури з частково прихованим елементом. Клацніть на зображенні нижче, щоб переключитися між версією з перешкодами та очищеною версією."
+  },
+  "ClearClickHeader": {
+    "message": "Потенційна спроба клікджекінгу/переробки інтерфейсу!"
+  },
+  "ClearClickOpt": {
+    "message": "Захист ClearClick на сторінках…"
+  },
+  "ClearClickReport": {
+    "message": "Звіт"
+  },
+  "ClearClickReport_accesskey": {
+    "message": "R"
+  },
+  "ClearClickReportId": {
+    "message": "ID звіту:"
+  },
+  "ClearClickTitle": {
+    "message": "Попередження ClearClick"
+  },
+  "Close": {
+    "message": "Закрити"
+  },
+  "CollapseBlockedObjects": {
+    "message": "Згорнути заблоковані об'єкти"
+  },
+  "ConfirmUnblock": {
+    "message": "Запитувати підтвердження перед тимчасовим розблокуванням об'єкту"
+  },
+  "CtxMenu": {
+    "message": "Контекстне меню"
+  },
+  "Custom": {
+    "message": "Індивідуальна"
+  },
+  "CustomizePresets": {
+    "message": "Попереднє налаштування (для усіх сайтів, для яких воно залучене)"
+  },
+  "Default": {
+    "message": "За замовчуванням"
+  },
+  "DefaultPolicies": {
+    "message": "Політика за замовчуванням"
+  },
+  "Description": {
+    "message": "Максимальний захист для вашого браузера: NoScript дозволяє активний вміст лише для довірених доменів на ваш вибір, щоб запобігти дії шкідливого програмного забезпечення."
+  },
+  "Donate": {
+    "message": "Пожертва"
+  },
+  "Donate_accesskey": {
+    "message": "o"
+  },
+  "Embeddings": {
+    "message": "Вбудовування"
+  },
+  "Exceptions": {
+    "message": "Виключення…"
+  },
+  "Export": {
+    "message": "Експортувати"
+  },
+  "Export_accesskey": {
+    "message": "E"
+  },
+  "FixLinks": {
+    "message": "Спроба виправити посилання JavaScript"
+  },
+  "Hider": {
+    "message": "Перетягніть сюди, щоб сховати."
+  },
+  "Reveal": {
+    "message": "Натисніть тут, щоб відновити відсутні кнопки…"
+  },
+  "ShowFullAddresses": {
+    "message": "Перелік повних адрес у спливаючому вікні дозволів (https://www.noscript.net)"
+  },
+  "ShowProbePlaceholders": {
+    "message": "Показати синтетичні заповнювачі для зондів невидимих можливостей"
+  },
+  "SectionGeneral": {
+    "message": "Загальні"
+  },
+  "NotEnforced": {
+    "message": "Обмеження, вимкнені налаштуваннями користувача: NoScript нічого не блокуватиме на цій сторінці!"
+  },
+  "NoEnforcement": {
+    "message": "Вимкнути обмеження глобально (небезпечно)"
+  },
+  "Enforce": {
+    "message": "Увімкнути обмеження глобально"
+  },
+  "EnforceOnRestart": {
+    "message": "Відновити обмеження після перезапуску браузера"
+  },
+  "NoEnforcementForTab": {
+    "message": "Вимкнути обмеження для цієї вкладки"
+  },
+  "EnforceForTab": {
+    "message": "Увімкнути обмеження для цієї вкладки"
+  },
+  "toggleEnforcementForTab": {
+    "message": "Ввімкнути обмеження для поточної вкладки"
+  },
+  "pagePermissionsUI": {
+    "message": "Налаштувати дозволи поточної сторінки"
+  },
+  "HighContrast": {
+    "message": "Високий контраст"
+  },
+  "httpsOnly": {
+    "message": "Відповідати лише вмісту HTTPS"
+  },
+  "tabLess_tip": {
+    "message": "Сайт поза контентом вкладки, наприклад, на бічній панелі"
+  },
+  "tabLess_short": {
+    "message": "(бічна панель?)"
+  },
+  "tabLess_reload_warning": {
+    "message": "Зміна дозволів у бічній панелі вимагатиме РУЧНОГО перезавантаження."
+  },
+  "Https": {
+    "message": "HTTPS"
+  },
+  "Https_always": {
+    "message": "Завжди"
+  },
+  "Https_behavior": {
+    "message": "Поведінка"
+  },
+  "Https_cookies": {
+    "message": "Реп'яшки"
+  },
+  "Https_description": {
+    "message": "Заборонити активний вміст, якщо він не надходить з захищеного (HTTPS) з'єднання:"
+  },
+  "Https_never": {
+    "message": "Ніколи"
+  },
+  "Https_proxy": {
+    "message": "За використання проксі (рекомендується з Tor)"
+  },
+  "HttpsFaq": {
+    "message": "ЧаПи про HTTPS…"
+  },
+  "HttpsFaq_accesskey": {
+    "message": "Q"
+  },
+  "HttpsForced": {
+    "message": "Примусово використовувати безпечні (HTTPS) з’єднання для таких сайтів:"
+  },
+  "HttpsForcedExceptions": {
+    "message": "Ніколи не встановлювати безпечні (HTTPS) з’єднання для таких сайтів:"
+  },
+  "Import": {
+    "message": "Імпортувати"
+  },
+  "Import_accesskey": {
+    "message": "I"
+  },
+  "OptIncognitoPerm": {
+    "message": "Увімкніть налаштування постійних дозволів на вкладках анонімного/приватного режиму.\nУВАГА: це може призвести до витоку інформації про сайт!"
+  },
+  "OptAmnesticUpdates": {
+    "message": "Скасуйте тимчасові дозволи на оновлення NoScript, навіть якщо браузер не перезавантажено"
+  },
+  "KeepLocked": {
+    "message": "Залишити цей елемент заблокованим (рекомендується)"
+  },
+  "MatchSample": {
+    "message": "Зразок відповідності шаблону:"
+  },
+  "Next": {
+    "message": "Наступний"
+  },
+  "NoUntrustedPlaceholder": {
+    "message": "Немає заповнювача для об’єктів, які надходять із сайтів, позначених як недовірені"
+  },
+  "Notifications": {
+    "message": "Сповіщення"
+  },
+  "Notify": {
+    "message": "Показувати повідомлення про заблоковані скріпти"
+  },
+  "Notify_bottom": {
+    "message": "Розмістити повідомлення внизу"
+  },
+  "NotifyMeta": {
+    "message": "Показувати повідомлення про заблоковані переспрямування META"
+  },
+  "NotifyMeta_accesskey": {
+    "message": "R"
+  },
+  "NselForce": {
+    "message": "Показати елемент <NOSCRIPT>, який слідує за заблокованим <SCRIPT>"
+  },
+  "NselNever": {
+    "message": "Сховати <NOSCRIPT> елементи"
+  },
+  "OK": {
+    "message": "Гаразд"
+  },
+  "OptBlockCssScanners": {
+    "message": "Заблокувати сканери на основі CSS"
+  },
+  "OptFilterXGet": {
+    "message": "Дезінфікувати підозрілі запити між сайтами"
+  },
+  "OptFilterXPost": {
+    "message": "Перетворіть міжсайтові POST-запити на GET-запити без даних"
+  },
+  "OptOverrideTorBrowserPolicy": {
+    "message": "Заміняти попередньо встановлений рівень безпеки браузера Tor"
+  },
+  "Options": {
+    "message": "Налаштування…"
+  },
+  "Options_accesskey": {
+    "message": "O"
+  },
+  "OptionsLong": {
+    "message": "Налаштування NoScript"
+  },
+  "OptionsWidth": {
+    "message": "40em"
+  },
+  "PermanentInPrivate": {
+    "message": "Постійні команди «Дозволити» у приватних вікнах"
+  },
+  "SectionSitePermissions": {
+    "message": "Дозволи сайтів"
+  },
+  "PermissionsText": {
+    "message": "Ви можете вказати, яким веб-сайтам дозволено виконувати скрипти. Введіть адресу або домен (наприклад, \"http://www.site.com\" або \"site.com\"), який потрібно дозволити, а потім натисніть \"Дозволити\"."
+  },
+  "Plugins": {
+    "message": "Плагіни"
+  },
+  "Policies": {
+    "message": "Політика"
+  },
+  "Preset": {
+    "message": "Рівень захисту"
+  },
+  "Prev": {
+    "message": "Назад"
+  },
+  "RecentBlocked": {
+    "message": "Нещодавно заблоковані сайти"
+  },
+  "Refresh": {
+    "message": "Оновити"
+  },
+  "ReloadWarn": {
+    "message": "Ці налаштування почнуть працювати на нових або (вручну) перезавантажених сторінках"
+  },
+  "RemoveSelected": {
+    "message": "Вибрати обрані сайти"
+  },
+  "Reset": {
+    "message": "Скинути"
+  },
+  "Reset_accesskey": {
+    "message": "s"
+  },
+  "ResetDef": {
+    "message": "За замовчуванням"
+  },
+  "ResetDef_accesskey": {
+    "message": "D"
+  },
+  "RevokeTemp": {
+    "message": "Скасувати тимчасові дозволи"
+  },
+  "RevokeTemp_accesskey": {
+    "message": "R"
+  },
+  "SecureCookies": {
+    "message": "Увімкнути автоматичне керування безпечними файлами cookie"
+  },
+  "SecureCookiesExceptions": {
+    "message": "Ігнорувати небезпечні реп'яшки, надіслані через HTTPS наступними сайтами:"
+  },
+  "SecureCookiesForced": {
+    "message": "Примусове шифрування для всіх файлів cookie, встановлених через HTTPS такими сайтами:"
+  },
+  "SecurityManager": {
+    "message": "Менеджер безпеки"
+  },
+  "Show": {
+    "message": "Показати…"
+  },
+  "ShowConsole": {
+    "message": "Показати консоль…"
+  },
+  "ShowConsole_accesskey": {
+    "message": "S"
+  },
+  "ShowPlaceholder": {
+    "message": "Показувати іконку-заповнювач"
+  },
+  "ShowReleaseNotes": {
+    "message": "Показувати що нового під час оновлення"
+  },
+  "ShowCtxMenuItem": {
+    "message": "Показувати NoScript у контекстному меню"
+  },
+  "ShowCountBadge": {
+    "message": "Показувати кількість заблокованих елементів"
+  },
+  "SitePermissions": {
+    "message": "Дозволи сайту"
+  },
+  "SitePermissions_accessKey": {
+    "message": "S"
+  },
+  "SitePolicies": {
+    "message": "Окрема політика сайту"
+  },
+  "TempTrustPage": {
+    "message": "Зробити все на цій сторінці тимчасово довіреним"
+  },
+  "TempTrustPage_accesskey": {
+    "message": "T"
+  },
+  "TempToPerm": {
+    "message": "Зробити дозволи сторінки постійними"
+  },
+  "TempToPerm_accesskey": {
+    "message": "M"
+  },
+  "Trust": {
+    "message": "Позначити довіреним"
+  },
+  "Trust_accesskey": {
+    "message": "T"
+  },
+  "Trusted": {
+    "message": "Довірений"
+  },
+  "Trusted_temporary": {
+    "message": "Тимчасово довірений"
+  },
+  "Trusted_permanent": {
+    "message": "довірений"
+  },
+  "TrustedPagesAdj": {
+    "message": "довірений"
+  },
+  "Uninstall": {
+    "message": "Видалити"
+  },
+  "Unknown": {
+    "message": "Невідомо"
+  },
+  "UnsafeReload": {
+    "message": "Небезпечне перезавантаження"
+  },
+  "UnsafeReload_accesskey": {
+    "message": "R"
+  },
+  "Untrust": {
+    "message": "Позначити не довіреним"
+  },
+  "Untrust_accesskey": {
+    "message": "U"
+  },
+  "Untrusted": {
+    "message": "Не довірений"
+  },
+  "UntrustedPagesAdj": {
+    "message": "не довірений"
+  },
+  "WebAddress": {
+    "message": "Знайти або додати вебсайт:"
+  },
+  "WebAddress_accesskey": {
+    "message": "w"
+  },
+  "XSS_notify": {
+    "message": "Показувати сповіщення XSS"
+  },
+  "XSS_clearUserChoices": {
+    "message": "Очистити вибір XSS"
+  },
+  "XSS_promptTitle": {
+    "message": "Попередження NoScript XSS"
+  },
+  "XSS_promptMessage": {
+    "message": "NoScript виявив потенційну атаку міжсайтових сценаріїв від $1 до $2.\nПідозрілі дані:\n$3"
+  },
+  "XSS_optBlock": {
+    "message": "Блокувати цей запит"
+  },
+  "XSS_optSanitize": {
+    "message": "Очистити цей запит"
+  },
+  "XSS_optAllow": {
+    "message": "Дозволити цей запит"
+  },
+  "XSS_optAlwaysAllow": {
+    "message": "Завжди дозволяти запити документів від $1 до $2"
+  },
+  "XSS_optAlwaysBlock": {
+    "message": "Завжди блокувати запити документів від $1 до $2"
+  },
+  "Xss": {
+    "message": "XSS"
+  },
+  "Xss_accesskey": {
+    "message": "X"
+  },
+  "XssExceptions": {
+    "message": "Виключення захисту від XSS"
+  },
+  "XssExceptions_description": {
+    "message": "Цільові адреси, що відповідають цим регулярним виразам, НЕ будуть захищені від XSS."
+  },
+  "XssFaq": {
+    "message": "ЧаПи про XSS…"
+  },
+  "XssFaq_accesskey": {
+    "message": "Q"
+  },
+  "about": {
+    "message": "Про $1"
+  },
+  "allowFrom": {
+    "message": "Дозволити все від $1"
+  },
+  "allowGlobal": {
+    "message": "Вимкнути усі запити на надання дозволів (небезпечно)"
+  },
+  "allowLocal": {
+    "message": "Дозволити $1"
+  },
+  "allowTemp": {
+    "message": "Тимчасово дозволити $1"
+  },
+  "allowTempFrom": {
+    "message": "Тимчасово дозволити все від $1"
+  },
+  "allowed_no": {
+    "message": "Наразі заблоковані скріпти"
+  },
+  "allowed_prt": {
+    "message": "Частково дозволені скріпти"
+  },
+  "allowed_yes": {
+    "message": "Наразі дозволені скріпти"
+  },
+  "alwaysAsk": {
+    "message": "Завжди запитувати підтвердження"
+  },
+  "audio_samples": {
+    "message": "Зразки аудіо"
+  },
+  "bookmarkSync_confirm": {
+    "message": "NoScript знайшов закладку конфігурації, начебто збережену на $1.\nВи дійсно хочете перезаписати локальну конфігурацію NoScript вмістом цієї закладки?"
+  },
+  "bookmarkSync_message": {
+    "message": "Ця закладка призначена НЕ для відкриття, а для синхронізації за допомогою такої служби, як Weave або розширення XMarks."
+  },
+  "bookmarkSync_title": {
+    "message": "Закладка конфігурації NoScript"
+  },
+  "caps": {
+    "message": "Увімкніть ці можливості"
+  },
+  "capsContext": {
+    "message": "Увімкніть ці можливості, коли збігається верхня сторінка"
+  },
+  "anySite": {
+    "message": "БУДЬ-ЯКИЙ САЙТ"
+  },
+  "cap_script": {
+    "message": "script"
+  },
+  "cap_frame": {
+    "message": "frame"
+  },
+  "cap_object": {
+    "message": "object"
+  },
+  "cap_media": {
+    "message": "media"
+  },
+  "cap_font": {
+    "message": "font"
+  },
+  "cap_webgl": {
+    "message": "webgl"
+  },
+  "cap_fetch": {
+    "message": "fetch"
+  },
+  "cap_ping": {
+    "message": "ping"
+  },
+  "cap_noscript": {
+    "message": "noscript"
+  },
+  "cap_lazy_load": {
+    "message": "ледаче завантаження"
+  },
+  "cap_unchecked_css": {
+    "message": "необмежений CSS"
+  },
+  "cap_lan": {
+    "message": "локальна мережа"
+  },
+  "cap_other": {
+    "message": "інші"
+  },
+  "cap_wasm": {
+    "message": "wasm",
+    "description": "WebAssembly modules compilation and execution capability."
+  },
+  "cap_x_load": {
+    "message": "x-load",
+    "description": "Capability for file:// documents to load subresources from a different and non descendant directory."
+  },
+  "changelog": {
+    "message": "Перелік змін"
+  },
+  "changelog_tip": {
+    "message": "Показати перелік змін"
+  },
+  "confirm": {
+    "message": "Ви впевнені?"
+  },
+  "disable": {
+    "message": "Блокувати $1"
+  },
+  "disable_accessKey": {
+    "message": "D"
+  },
+  "distrust": {
+    "message": "Позначити $1 як не довірений"
+  },
+  "extensionContributors": {
+    "message": "Свій вклад внесли:"
+  },
+  "extensionContributors_tip": {
+    "message": "Люди, яким можна подякувати за це розширення"
+  },
+  "extensionCreator_tip": {
+    "message": "Перейти до домашньої сторінки автора"
+  },
+  "extensionCreatorLabel": {
+    "message": "Автор:"
+  },
+  "extensionHomepage_tip": {
+    "message": "Перейти до домашньої сторінки розширення"
+  },
+  "forbidGlobal": {
+    "message": "Заборонити скріпти глобально (рекомендується)"
+  },
+  "forbidLocal": {
+    "message": "Заборонити $1"
+  },
+  "freshInstallReload": {
+    "message": "Щоб працювати на цій сторінці, NoScript має перезавантажити її.\nПродовжити?"
+  },
+  "privilegedPage": {
+    "message": "Це привілейована сторінка, дозволи якої неможливо налаштувати."
+  },
+  "incompatibleOptions": {
+    "message": "\"$1\"\nнесумісний із \"$2\".\nВи хочете ввімкнути перше і вимкнути друге?"
+  },
+  "incompatibleOptions_title": {
+    "message": "Попередження про несумісні налаштування"
+  },
+  "informaction_tip": {
+    "message": "Перейти до домашньої сторінки InformAction"
+  },
+  "license": {
+    "message": "Ліцензія"
+  },
+  "license_tip": {
+    "message": "Читати ліцензію кінцевого користувача"
+  },
+  "logo_tip": {
+    "message": "Перейти до домашньої сторінки розширення"
+  },
+  "metaRefresh_notify": {
+    "message": "NoScript заблокував <META> перенаправлення всередині <NOSCRIPT> елементу: $1 за $2 секунд."
+  },
+  "Reload": {
+    "message": "Перезавантажити"
+  },
+  "removal_message": {
+    "message": "Вимикаючи або видаляючи NoScript, ви відмовляєтеся від ВСІХ засобів захисту, наданих NoScript.\n\nЯкщо ви просто втомилися обробляти дозволи на сценарії сайт за сайтом, є безпечніший вибір.\n\nNoScript може припинити блокування сценаріїв, крім тих, які ви позначили як ненадійний, але захищає вас найсучаснішими засобами захисту від XSS, Clickjacking, CSRF та інших веб-загроз.\n\nВи дійсно хочете видалити ВСІ засоби захисту NoScript?\n"
+  },
+  "removal_no": {
+    "message": "Ні, лише припинити блокування скриптів"
+  },
+  "removal_title": {
+    "message": "Попередження про зниження рівню захисту"
+  },
+  "removal_yes": {
+    "message": "Так, прибрати УВЕСЬ захист"
+  },
+  "reset_title": {
+    "message": "Скинути NoScript"
+  },
+  "reset_warning": {
+    "message": "УСІ параметри NoScript та дозволи сайту буде негайно скинуто до значень за замовчуванням.\nЦю дію неможливо скасувати.\nВи хочете продовжити?"
+  },
+  "siteInfo_confirm": {
+    "message": "Ви збираєтеся запросити інформацію про сайт \"$1\" надіславши\nзапит на $2.\nВи хочете продовжити?"
+  },
+  "siteInfo_tooltip": {
+    "message": "Натисніть середню кнопку миші або Shift+клік, щоб отримати інформацію про сайт..."
+  },
+  "sponsor_tip": {
+    "message": "Перейти до домашньої сторінки спонсора"
+  },
+  "unsafeReload_warning": {
+    "message": "НЕБЕЗПЕЧНО перезавантажувати підозрілий\n\n$1 [$2]\n\nЗ [$3]\n\nNoScript НЕ захистить цей запит!\n"
+  },
+  "untrustedOrigin": {
+    "message": "не довірене джерело"
+  },
+  "version": {
+    "message": "Версія $1"
+  },
+  "versionShort": {
+    "message": "в $1"
+  },
+  "settingsThemeLabel": {
+    "message": "Тема"
+  },
+  "themeDark": {
+    "message": "Темна"
+  },
+  "themeLight": {
+    "message": "Світла"
+  },
+  "themeAuto": {
+    "message": "Автоматично"
+  },
+  "ModernRed": {
+    "message": "Сучасний червоний"
+  },
+  "VintageBlue": {
+    "message": "Вінтажний синій"
+  },
+  "toVintageBlue": {
+    "message": "Перейдіть до стилю Вінтажний синій"
+  },
+  "DonateShort": {
+    "message": "Пожертва"
+  },
+  "DonateLong": {
+    "message": "NoScript є безкоштовним програмним забезпеченням і не може існувати без вашої допомоги. Будь ласка, пожертвуйте зараз!"
+  },
+  "Onboarding_title": {
+    "message": "Ласкаво просимо до NoScript!",
+    "description": "The onboarding page, containing the Trust Mode selector, is shown on first run after a CLEAN installation"
+  },
+  "behavior_title": {
+    "message": "Класифікація сайтів",
+    "description": "The title of the NoScript's Behavior selector, where user decides how NoScript should manage the trust policy assigned to unclassified sites"
+  },
+  "behavior_label": {
+    "message": "Поточна класифікація сайтів:"
+  },
+  "behavior_prompt": {
+    "message": "Виберіть спосіб поведінки NoScript при виявленні некласифікованих сайтів. Ви можете переглянути цей вибір на сторінці «Параметри NoScript» та після кожного скидання налаштувань NoScript."
+  },
+  "behavior_defaultDeny_title": {
+    "message": "СТРОГИЙ / Відмова за замовчуванням"
+  },
+  "behavior_defaultDeny_description": {
+    "message": "Традиційна і найбезпечніша поведінка NoScript: некласифіковані сайти, позначені як «DEFAULT», НЕ вважаються надійними. \nПотенційно шкідливі функції, включаючи скрипти, відключені. Ви можете вручну ввімкнути сайти, яким довіряєте, відкривши інтерфейс NoScript і позначивши їх як «TRUSTED», або додатково налаштувати їх функції, вибравши «CUSTOM». Захист від міжсайтових атак завжди застосовується."
+  },
+  "behavior_auto_title": {
+    "message": "ПОЛЕГШЕНИЙ / Автоматичний"
+  },
+  "behavior_auto_description": {
+    "message": "Компроміс між безпекою та зручністю: сайт верхнього рівня, адреса якого відображається в навігаційній панелі, автоматично переходить у статус «Тимчасово ДОВІРЕНИЙ», якщо він ще не був класифікований вручну. Сайти третіх сторін все ще потрібно класифікувати вручну. Захист від міжсайтових атак завжди застосовується."
+  },
+  "behavior_defaultAllow_title": {
+    "message": "НАЙПРОСТІШИЙ / Дозволити за замовчуванням"
+  },
+  "behavior_defaultAllow_description": {
+    "message": "Найбільш розслаблена поведінка: некласифіковані сайти верхнього рівня підвищуються до статусу «Тимчасово ДОВІРЕНІ», а можливості, доступні для сайту верхнього рівня, автоматично поширюються на всі його некласифіковані підресурси третіх сторін. Сайти, які вже класифіковані як «НЕДОВІРЕНІ» та «ВИЗНАЧЕНІ», не підпадають під дію цих змін. Міжсайтовий захист завжди застосовується."
+  },
+  "Modify": {
+    "message": "Редагувати",
+    "description": "Verb to label action triggers such as buttons used to modify a property shown in the same context (e.g. current behavior)"
+  },
+  "TabGuard_label": {
+    "message": "Захист від витоку ідентифікації до іншої вкладки"
+  },
+  "TabGuard_optEnabled": {
+    "message": "Увімкнено скрізь"
+  },
+  "TabGuard_optPromptNever": {
+    "message": "Не попереджати до анонімізації"
+  },
+  "TabGuard_optPromptPost": {
+    "message": "Попереджати перед анонімізацією POST запитів"
+  },
+  "TabGuard_optPromptAlways": {
+    "message": "Попереджати перед анонімізацією будь-яких запитів"
+  },
+  "TabGuard_optIncognito": {
+    "message": "Увімкнено лише у приватному режимі"
+  },
+  "TabGuard_optDisabled": {
+    "message": "Вимкнений"
+  },
+  "TabGuard_forget": {
+    "message": "Забути всі рішення (анонімно/нормально)"
+  },
+  "TabGuard_title": {
+    "message": "Потенційний витік\nданих ідентифікації"
+  },
+  "TabGuard_message": {
+    "message": "Ви збираєтеся завантажити сторінку з $1.\nЯкщо ви увійшли до облікового запису $1, ваша ідентифікаційна інформація може бути отримана $2."
+  },
+  "TabGuard_optAnonymize": {
+    "message": "Завантажити анонімно"
+  },
+  "TabGuard_optAllow": {
+    "message": "Завантажити нормально"
+  },
+  "LearnMoreLink": {
+    "message": "Дізнатися більше…"
+  },
+  "HelpLink": {
+    "message": "Допомога..."
+  },
+  "EnableGesture": {
+    "message": "Enable gesture activation: drawing \"S\" on a web page opens NoScript's UI for the site"
+  },
+  "GestureLabel": {
+    "message": "Draw \"S\" to summon NoScript."
+  },
+  "DefaultContainerName": {
+    "message": "Default"
+  },
+  "enable_container_tabs_label": {
+    "message": "Enable support for container tabs"
+  },
+  "clear_container_label": {
+    "message": "Clear permissions for this container"
+  },
+  "copy_container_label": {
+    "message": "Copy permissions from container:"
+  },
+  "forbid_replace_default_policy": {
+    "message": "Cannot replace the default policy."
+  },
+  "container_clear_warning": {
+    "message": "All site permissions for this container will be removed.\nThis action cannot be reverted.\nDo you want to continue?"
+  },
+  "select_container_label": {
+    "message": "Choose a container:"
+  },
+  "container_copy_warning": {
+    "message": "Copying permissions from \"$1\".\nAll site permissions for this container will be removed.\nThis action cannot be reverted.\nDo you want to continue?"
+  }
+}

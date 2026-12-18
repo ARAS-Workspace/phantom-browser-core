@@ -1,0 +1,61 @@
+NoScript in Phantom Browser
+===========================
+
+This directory holds NoScript 13.6.40, Copyright (C) 2005-2026 Giorgio Maone and
+contributors, with the changes listed below.
+
+    https://github.com/hackademix/noscript
+
+NoScript is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. LICENSE.txt holds the license. The changes are Copyright (C) 2026
+R. Emre ARAS and are under the same license.
+
+Phantom Browser, the program that carries this directory, is a separate work
+under the BSD 3-Clause license. It loads NoScript through the extension system
+and runs without it.
+
+Changes
+-------
+
+2026-12-18  bg/Settings.js
+    No site is trusted at the start. The list of the release, with sites of
+    Google, Microsoft, Yahoo, PayPal and others, is left out.
+
+2026-12-18  manifest.json
+    The "debugger" permission is left out. NoScript uses it to apply the WebGL
+    and WebAssembly settings in workers, which does not happen here. The public
+    key that gives the extension its id is added, and the __MSG_ names are
+    replaced with their English text.
+
+2026-12-18  scripts
+    The release package has its scripts without comments. The scripts here are
+    the source form, with their comments and license notices, from the commits
+    the package was built from:
+
+        hackademix/noscript  c7c7bef8c51a7ee50746b11b12d08f0225793ca2
+        hackademix/nscl      1c87dae2eb34b3353c05ec3a8a83eeb5c53de3b3
+
+    The lines that the build of NoScript marks DEV_ONLY are left out, as in the
+    package. The test files of the package are left out.
+
+Parts under other licenses
+--------------------------
+
+img                              images, by Giorgio Maone, CC-BY-SA-3.0
+lib/flextabs.*                   mdmoreau, MIT
+lib/he.js                        Mathias Bynens, MIT
+nscl/lib/punycode.js             Mathias Bynens, MIT
+nscl/lib/acorn.js                acorn contributors, MIT
+nscl/lib/browser-polyfill.js     Mozilla, MPL-2.0
+nscl/common/tld.js               data of the Public Suffix List, MPL-2.0
+
+Source
+------
+
+The files in this directory are the source form. The directory, the licenses and
+the patches are in
+
+    https://github.com/ARAS-Workspace/phantom-browser-core
+    third_party/noscript
