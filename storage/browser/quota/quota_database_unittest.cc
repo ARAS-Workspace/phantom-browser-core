@@ -70,6 +70,7 @@ class QuotaDatabaseTest : public testing::TestWithParam<bool> {
     clock_ = std::make_unique<base::SimpleTestClock>();
     QuotaDatabase::SetClockForTesting(clock_.get());
   }
+  ~QuotaDatabaseTest() override { QuotaDatabase::SetClockForTesting(nullptr); }
 
  protected:
   using BucketTableEntry = mojom::BucketTableEntry;
