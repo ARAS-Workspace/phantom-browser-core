@@ -25,6 +25,7 @@ DIST="$OUT/dist"
 
 version="$(sed -n -E 's/^(MAJOR|MINOR|PATCH)=//p' "$ROOT/phantom/VERSION" | paste -sd. -)"
 case "$version" in *[!0-9.]*|'') die "phantom/VERSION does not read as X.Y.Z: $version" ;; esac
+chromium="$(sed -n -E 's/^(MAJOR|MINOR|BUILD|PATCH)=//p' "$ROOT/chrome/VERSION" | paste -sd. -)"
 
 # ninja leaves a file that was taken out of the tree in an output directory that
 # is built again, so the package is compared with the list of the tree.
@@ -51,8 +52,9 @@ case "$(uname -s)" in
         tar -C "$OUT" -czf "$DIST/mac-unsigned.tar.gz" "Phantom Browser.app" "Phantom Browser Packaging"
         ;;
     Linux)
-        set -- "$OUT"/phantom-browser-stable_*-"$version"_"$deb_arch".deb
-        [ $# -eq 1 ] && [ -f "$1" ] || die "expected one phantom-browser-stable deb of $version in $OUT"
+        # The output directory can have the packages of earlier versions.
+        set -- "$OUT/phantom-browser-stable_$chromium-${version}_$deb_arch.deb"
+        [ -f "$1" ] || die "no $1"
         name="PhantomBrowser-$version-linux-$cpu"
         stage="$(mktemp -d "$OUT/pack.XXXXXX")"
         dpkg-deb -x "$1" "$stage"
