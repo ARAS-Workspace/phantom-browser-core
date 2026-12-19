@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">محفوظ کردہ</translation>
 <translation id="2743906541916312238">آپ منتخب کر سکتے ہیں کہ سائٹس اصل اقدار کی جگہ کیا دیکھیں۔ فیلڈ خالی ہونے پر سائٹس کو اصل قدر ملتی ہے۔</translation>
 <translation id="2766348223261098352">https://‎ والی سائٹس پراکسی کے بغیر کھلیں گی۔ HTTPS پراکسی یا SOCKS سرور درج کریں۔</translation>
+<translation id="2787456405556272978">فیلڈز کو <ph name="FILE" /> سے پُر کر دیا گیا ہے۔ محفوظ کرنے پر یہ اقدار لاگو ہو جائیں گی۔</translation>
 <translation id="2805641238887118362">آپ کے کمپیوٹر کی پراکسی ترتیبات استعمال ہو رہی ہیں</translation>
 <translation id="2864738694809993477">HTTPS پراکسی</translation>
 <translation id="2898231248519671168">براؤزر کی پیمائش کے مطابق</translation>
 <translation id="2959523800415091754">اپنے کمپیوٹر کی پراکسی ترتیبات استعمال کریں</translation>
 <translation id="3441653493275994384">اسکرین</translation>
+<translation id="3464574438355050527">اقدار برآمد کریں</translation>
 <translation id="3547954654003013442">پراکسی ترتیبات</translation>
 <translation id="3589721283676262955">مثال: intranet, .example.org, 192.168.1.0/24۔ اس کمپیوٹر (localhost, 127.0.0.1, ::1) تک رسائی ہمیشہ پراکسی کے بغیر ہوتی ہے۔</translation>
 <translation id="3644896802912593514">چوڑائی</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">اسٹوریج کی حد (MB)</translation>
 <translation id="4255540211798886751">عرض بلد</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> سے <ph name="MAX" /> تک</translation>
+<translation id="4512671416583568968">براؤزر یہ فائل استعمال نہیں کر سکتا۔ یہ خراب ہے یا کسی اور قسم کی ہے۔</translation>
 <translation id="5001605210539448813">یہ صرف وہ نمبر ہے جو سائٹس دیکھتی ہیں۔ براؤزر اب بھی اصل خالی جگہ کے مطابق ہی کام کرتا ہے۔</translation>
 <translation id="5027378039654474573">کم از کم ایک پراکسی درج کریں</translation>
 <translation id="5049109297521609200">ڈاؤن لوڈ کے صفحات اسی کی بنیاد پر فائل منتخب کرتے ہیں۔ کچھ سائٹس اصل قسم کا پتا لگا سکتی ہیں۔</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">خودکار پراکسی کنفیگریشن کا پتہ</translation>
 <translation id="5490663281875878631">سائٹس پر وقت آپ کے انتخاب کے مطابق ہوتا ہے، کیلنڈر اور ای میل میں بھی۔</translation>
 <translation id="5493883466032840609">WebGPU آرکیٹیکچر</translation>
+<translation id="5576447161885974762">درآمد کو کالعدم کریں</translation>
 <translation id="5646376287012673985">مقام</translation>
 <translation id="5814126672212206791">کنکشن کی قسم</translation>
 <translation id="5860033963881614850">آف</translation>
+<translation id="6110112964571667195">یہ فائل کسی اور قسم کے کمپیوٹر کے لیے ہے: <ph name="OTHER_COMPUTER" />۔ اس کمپیوٹر کی قسم: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">چھوٹے حروف، ہندسے اور ہائفن، مثلاً metal-3</translation>
 <translation id="6239131942314889619">سائٹس اس سائز کی صرف ایک اسکرین دیکھتی ہیں۔ صفحہ کا سائز اب بھی اصل ہی رہتا ہے۔ ہو سکتا ہے کہ پوری اسکرین والی کچھ گیمز اسکرین پر فٹ نہ ہوں۔</translation>
 <translation id="6263743828275173823">زیادہ سے زیادہ 64 حروف، ہندسے اور علامات، جن میں کم از کم ایک ہندسہ ہو اور علامات اقتباس نہ ہوں</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">فارمز میں براؤزر کی اپنی وارننگز اور تاریخ کی فیلڈز تبدیل نہیں ہوتیں۔</translation>
 <translation id="646727171725540434">HTTP پراکسی</translation>
 <translation id="6501960642674829622">براؤزر کی زبان: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">برآمد کردہ فائل میں اس کمپیوٹر کی قسم، جیسے macOS ARM، شامل ہوتی ہے، لیکن آپ کا مقام کبھی شامل نہیں ہوتا۔</translation>
 <translation id="6657585470893396449">پاس ورڈ</translation>
 <translation id="6694018692653151375">Linux پر براؤزرز خالی ورژن بھیجتے ہیں۔ یہاں کوئی قدر درج کرنے سے آپ دوسروں سے الگ نظر آتے ہیں۔</translation>
 <translation id="6818889148537449468">تاریخوں اور نمبرز کا فارمیٹ</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">اس نیٹ ورک کے لیے پراکسی ترتیبات کا خودکار طور پر پتا لگائیں</translation>
 <translation id="7072770701895570330">SOCKS سرور</translation>
 <translation id="7234522620025253023">SOCKS v4 سائٹس کے نام اسی کمپیوٹر پر تلاش کرتا ہے۔ آپ کا نیٹ ورک دیکھ سکتا ہے کہ آپ کون سی سائٹس کھولتے ہیں۔</translation>
+<translation id="7376703799607932188">محفوظ کرنے کے بعد سائٹس کو درج ذیل کی اصل قدر دوبارہ ملے گی: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">اقدار درآمد کریں</translation>
+<translation id="7488498708441521185">اسکرین کا سائز ایسے ڈسپلے کا ہے جس کی اسکیلنگ اس ڈسپلے سے مختلف ہے۔ سائٹس کو اس فرق کا پتا چل سکتا ہے۔</translation>
+<translation id="7578402376305887656">کچھ بھی درآمد نہیں ہوا۔ براؤزر درج ذیل کی قدر قبول نہیں کرتا: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">WebGL گرافکس کارڈ</translation>
 <translation id="7737669405230747768">آڈیو اور ویڈیو کالز والی سائٹس سے آپ کا IP پتہ چھپاتا ہے۔ ہو سکتا ہے کہ کچھ کالز منسلک نہ ہوں۔</translation>
 <translation id="7759809451544302770">اختیاری</translation>

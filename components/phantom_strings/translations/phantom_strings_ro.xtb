@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Salvată</translation>
 <translation id="2743906541916312238">Poți alege ce văd site-urile în locul valorilor reale. Dacă un câmp este gol, site-urile primesc valoarea reală.</translation>
 <translation id="2766348223261098352">Site-urile https:// s-ar deschide fără proxy. Introdu un proxy HTTPS sau un server SOCKS.</translation>
+<translation id="2787456405556272978">Câmpurile au fost completate din <ph name="FILE" />. Valorile se aplică atunci când le salvezi.</translation>
 <translation id="2805641238887118362">Se folosesc setările proxy ale computerului</translation>
 <translation id="2864738694809993477">Proxy HTTPS</translation>
 <translation id="2898231248519671168">Măsurat de browser</translation>
 <translation id="2959523800415091754">Folosește setările proxy ale computerului</translation>
 <translation id="3441653493275994384">Ecran</translation>
+<translation id="3464574438355050527">Exportă valorile</translation>
 <translation id="3547954654003013442">Setări proxy</translation>
 <translation id="3589721283676262955">Exemplu: .example.org, intranet, 192.168.1.0/24. Acest computer (localhost, 127.0.0.1, ::1) este accesat întotdeauna fără proxy.</translation>
 <translation id="3644896802912593514">Lățime</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Limită de stocare în MB</translation>
 <translation id="4255540211798886751">Latitudine</translation>
 <translation id="4275332782077303656">De la <ph name="MIN" /> la <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Browserul nu poate folosi acest fișier. Este deteriorat sau de alt tip.</translation>
 <translation id="5001605210539448813">Este doar numărul pe care îl văd site-urile. Browserul ține cont în continuare de spațiul liber real.</translation>
 <translation id="5027378039654474573">Introdu cel puțin un proxy</translation>
 <translation id="5049109297521609200">Paginile de descărcare aleg fișierul în funcție de această valoare. Unele site-uri pot afla tipul real.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Adresă de configurare automată pentru proxy</translation>
 <translation id="5490663281875878631">Site-urile afișează orele în funcție de alegerea ta, inclusiv în calendar și în e-mail.</translation>
 <translation id="5493883466032840609">Arhitectură WebGPU</translation>
+<translation id="5576447161885974762">Revino la valorile anterioare</translation>
 <translation id="5646376287012673985">Locație</translation>
 <translation id="5814126672212206791">Tip de conexiune</translation>
 <translation id="5860033963881614850">Dezactivat</translation>
+<translation id="6110112964571667195">Acest fișier este pentru alt tip de computer: <ph name="OTHER_COMPUTER" />. Tipul acestui computer: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Minuscule, cifre și cratime, de exemplu, metal-3</translation>
 <translation id="6239131942314889619">Site-urile văd un singur ecran, cu această dimensiune. Dimensiunea paginii rămâne cea reală. Este posibil ca unele jocuri în ecran complet să nu se potrivească pe ecran.</translation>
 <translation id="6263743828275173823">Maximum 64 de litere, cifre și simboluri, cu cel puțin o cifră și fără ghilimele</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">În formulare, avertismentele proprii ale browserului și câmpurile pentru dată nu se schimbă.</translation>
 <translation id="646727171725540434">Proxy HTTP</translation>
 <translation id="6501960642674829622">Limba browserului: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Un fișier exportat conține tipul acestui computer, de exemplu, macOS ARM, dar niciodată locația ta.</translation>
 <translation id="6657585470893396449">Parolă</translation>
 <translation id="6694018692653151375">Pe Linux, browserele trimit o versiune goală. Dacă introduci o valoare aici, ieși în evidență.</translation>
 <translation id="6818889148537449468">Formatul datei și al numerelor</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Detectează automat setările proxy pentru această rețea</translation>
 <translation id="7072770701895570330">Server SOCKS</translation>
 <translation id="7234522620025253023">Cu SOCKS v4, numele site-urilor se rezolvă pe acest computer. Rețeaua ta poate vedea ce site-uri accesezi.</translation>
+<translation id="7376703799607932188">După ce salvezi modificările, site-urile primesc din nou valoarea reală pentru: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Importă valorile</translation>
+<translation id="7488498708441521185">Dimensiunea ecranului provine de la un ecran cu altă scalare decât acesta. Site-urile pot observa diferența.</translation>
+<translation id="7578402376305887656">Nu s-a importat nimic. Browserul nu acceptă valoarea pentru: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">Placă grafică WebGL</translation>
 <translation id="7737669405230747768">Îți ascunde adresa IP față de site-urile cu apeluri audio și video. Este posibil ca unele apeluri să nu se conecteze.</translation>
 <translation id="7759809451544302770">Opțional</translation>

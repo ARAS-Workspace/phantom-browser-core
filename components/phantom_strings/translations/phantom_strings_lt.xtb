@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Išsaugotas</translation>
 <translation id="2743906541916312238">Galite pasirinkti, ką svetainės matys vietoj tikrųjų verčių. Jei laukas tuščias, jos gauna tikrąją vertę.</translation>
 <translation id="2766348223261098352">„https://“ svetainės būtų atidaromos be tarpinio serverio. Įveskite HTTPS tarpinį serverį arba SOCKS serverį.</translation>
+<translation id="2787456405556272978">Laukai užpildyti iš failo <ph name="FILE" />. Vertės įsigalios, kai jas išsaugosite.</translation>
 <translation id="2805641238887118362">Naudojami kompiuterio tarpinio serverio nustatymai</translation>
 <translation id="2864738694809993477">HTTPS tarpinis serveris</translation>
 <translation id="2898231248519671168">Pagal naršyklės matavimus</translation>
 <translation id="2959523800415091754">Naudoti kompiuterio tarpinio serverio nustatymus</translation>
 <translation id="3441653493275994384">Ekranas</translation>
+<translation id="3464574438355050527">Eksportuoti vertes</translation>
 <translation id="3547954654003013442">Tarpinio serverio nustatymai</translation>
 <translation id="3589721283676262955">Pavyzdys: .example.org, intranet, 192.168.1.0/24. Šis kompiuteris (localhost, 127.0.0.1, ::1) visada pasiekiamas be tarpinio serverio.</translation>
 <translation id="3644896802912593514">Plotis</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Saugyklos apribojimas (MB)</translation>
 <translation id="4255540211798886751">Platuma</translation>
 <translation id="4275332782077303656">Nuo <ph name="MIN" /> iki <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Naršyklė negali naudoti šio failo. Jis sugadintas arba kito tipo.</translation>
 <translation id="5001605210539448813">Tai tik skaičius, kurį mato svetainės. Naršyklė ir toliau vadovaujasi tikruoju laisvos vietos kiekiu.</translation>
 <translation id="5027378039654474573">Įveskite bent vieną tarpinį serverį</translation>
 <translation id="5049109297521609200">Pagal tai atsisiuntimo puslapiuose parenkamas failas. Kai kurios svetainės gali sužinoti tikrąjį procesoriaus tipą.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Automatinės tarpinio serverio konfigūracijos adresas</translation>
 <translation id="5490663281875878631">Laikas svetainėse, taip pat kalendoriuose ir el. pašte, rodomas pagal jūsų pasirinkimą.</translation>
 <translation id="5493883466032840609">„WebGPU“ architektūra</translation>
+<translation id="5576447161885974762">Anuliuoti importavimą</translation>
 <translation id="5646376287012673985">Vietovė</translation>
 <translation id="5814126672212206791">Ryšio tipas</translation>
 <translation id="5860033963881614850">Išjungta</translation>
+<translation id="6110112964571667195">Šis failas skirtas kito tipo kompiuteriui: <ph name="OTHER_COMPUTER" />. Šio kompiuterio tipas: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Mažosios raidės, skaitmenys ir brūkšneliai, pvz., metal-3</translation>
 <translation id="6239131942314889619">Svetainės mato tik vieną tokio dydžio ekraną. Puslapio dydis vis tiek lieka tikrasis. Kai kurie žaidimai viso ekrano režimu gali neatitikti ekrano dydžio.</translation>
 <translation id="6263743828275173823">Iki 64 raidžių, skaitmenų ir ženklų, iš jų bent vienas skaitmuo, be kabučių</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">Pačios naršyklės įspėjimai ir datos laukai formose nesikeičia.</translation>
 <translation id="646727171725540434">HTTP tarpinis serveris</translation>
 <translation id="6501960642674829622">Naršyklės kalba: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Eksportuotame faile nurodomas šio kompiuterio tipas, pvz., macOS ARM, bet niekada nenurodoma jūsų vietovė.</translation>
 <translation id="6657585470893396449">Slaptažodis</translation>
 <translation id="6694018692653151375">„Linux“ sistemoje naršyklės siunčia tuščią versijos vertę. Čia įvedę vertę išsiskirsite iš kitų.</translation>
 <translation id="6818889148537449468">Datų ir skaičių formatas</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Automatiškai aptikti šio tinklo tarpinio serverio nustatymus</translation>
 <translation id="7072770701895570330">SOCKS serveris</translation>
 <translation id="7234522620025253023">Naudojant SOCKS v4 svetainių adresai pagal pavadinimus nustatomi šiame kompiuteryje. Jūsų tinkle matoma, kurias svetaines atidarote.</translation>
+<translation id="7376703799607932188">Kai išsaugosite, svetainės vėl gaus tikrąją vertę: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Importuoti vertes</translation>
+<translation id="7488498708441521185">Ekrano dydis yra iš ekrano, kurio mastelis skiriasi nuo šio ekrano mastelio. Svetainės gali pastebėti skirtumą.</translation>
+<translation id="7578402376305887656">Nieko neimportuota. Naršyklė nepriima vertės: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">„WebGL“ vaizdo plokštė</translation>
 <translation id="7737669405230747768">Jūsų IP adresas slepiamas nuo svetainių su garso ir vaizdo skambučiais. Kai kurių skambučių gali nepavykti sujungti.</translation>
 <translation id="7759809451544302770">Pasirenkama</translation>

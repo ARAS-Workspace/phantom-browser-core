@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">נשמרה</translation>
 <translation id="2743906541916312238">אפשר לבחור מה אתרים יראו במקום הערכים האמיתיים. אם שדה נשאר ריק, האתרים מקבלים את הערך האמיתי.</translation>
 <translation id="2766348223261098352">אתרי https://‎ ייפתחו ללא שרת proxy. יש להזין שרת proxy ל-HTTPS או שרת SOCKS.</translation>
+<translation id="2787456405556272978">השדות מולאו מהקובץ <ph name="FILE" />. הערכים ייכנסו לתוקף בעת השמירה.</translation>
 <translation id="2805641238887118362">נעשה שימוש בהגדרות שרת ה-proxy של המחשב</translation>
 <translation id="2864738694809993477">שרת proxy ל-HTTPS</translation>
 <translation id="2898231248519671168">נמדד על ידי הדפדפן</translation>
 <translation id="2959523800415091754">שימוש בהגדרות שרת ה-proxy של המחשב</translation>
 <translation id="3441653493275994384">מסך</translation>
+<translation id="3464574438355050527">ייצוא ערכים</translation>
 <translation id="3547954654003013442">הגדרות Proxy</translation>
 <translation id="3589721283676262955">לדוגמה: intranet, .example.org, 192.168.1.0/24. הגישה למחשב הזה (localhost, 127.0.0.1, ::1) תמיד מתבצעת ללא שרת ה-proxy.</translation>
 <translation id="3644896802912593514">רוחב</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">מגבלת אחסון ב-MB</translation>
 <translation id="4255540211798886751">קו רוחב</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> עד <ph name="MAX" /></translation>
+<translation id="4512671416583568968">הדפדפן לא יכול להשתמש בקובץ הזה. הקובץ פגום או מסוג אחר.</translation>
 <translation id="5001605210539448813">זה רק המספר שאתרים רואים. הדפדפן עדיין פועל לפי השטח הפנוי האמיתי.</translation>
 <translation id="5027378039654474573">יש להזין לפחות שרת proxy אחד</translation>
 <translation id="5049109297521609200">דפי הורדה בוחרים קובץ לפי הערך הזה. אתרים מסוימים יכולים לגלות את הסוג האמיתי.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">כתובת לתצורה אוטומטית של שרת proxy</translation>
 <translation id="5490663281875878631">השעות באתרים מוצגות לפי הבחירה שלך, גם ביומן ובאימייל.</translation>
 <translation id="5493883466032840609">ארכיטקטורה ב-WebGPU</translation>
+<translation id="5576447161885974762">חזרה לערכים שלפני הייבוא</translation>
 <translation id="5646376287012673985">מיקום</translation>
 <translation id="5814126672212206791">סוג החיבור</translation>
 <translation id="5860033963881614850">כבוי</translation>
+<translation id="6110112964571667195">הקובץ הזה מיועד לסוג אחר של מחשב: <ph name="OTHER_COMPUTER" />. סוג המחשב הזה: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">אותיות קטנות, ספרות ומקפים, לדוגמה metal-3</translation>
 <translation id="6239131942314889619">אתרים רואים מסך יחיד בגודל הזה. גודל הדף הוא עדיין הגודל האמיתי. ייתכן שמשחקים מסוימים במסך מלא לא יתאימו לגודל המסך.</translation>
 <translation id="6263743828275173823">עד 64 אותיות, ספרות וסימנים, כולל ספרה אחת לפחות וללא מירכאות</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">האזהרות של הדפדפן עצמו ושדות התאריך בטפסים לא משתנים.</translation>
 <translation id="646727171725540434">שרת proxy ל-HTTP</translation>
 <translation id="6501960642674829622">שפת הדפדפן: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">קובץ מיוצא כולל את סוג המחשב הזה, כמו macOS ARM, אבל אף פעם לא את המיקום שלך.</translation>
 <translation id="6657585470893396449">סיסמה</translation>
 <translation id="6694018692653151375">דפדפנים ב-Linux שולחים גרסה ריקה. ערך בשדה הזה גורם לך לבלוט.</translation>
 <translation id="6818889148537449468">פורמט של תאריכים ומספרים</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">זיהוי אוטומטי של הגדרות שרת ה-proxy ברשת הזו</translation>
 <translation id="7072770701895570330">שרת SOCKS</translation>
 <translation id="7234522620025253023">ב-SOCKS v4, חיפוש שמות האתרים מתבצע במחשב הזה. הרשת שלך יכולה לראות אילו אתרים פתחת.</translation>
+<translation id="7376703799607932188">אחרי השמירה, אתרים יקבלו שוב את הערך האמיתי עבור: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">ייבוא ערכים</translation>
+<translation id="7488498708441521185">גודל המסך נלקח מתצוגה שקנה המידה שלה שונה מזה של התצוגה הזו. אתרים יכולים להבחין בהבדל.</translation>
+<translation id="7578402376305887656">לא יובאו ערכים. הדפדפן דחה את הערך עבור: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">כרטיס מסך ב-WebGL</translation>
 <translation id="7737669405230747768">הסתרה של כתובת ה-IP שלך מאתרים עם שיחות אודיו ווידאו. ייתכן ששיחות מסוימות לא יתחברו.</translation>
 <translation id="7759809451544302770">אופציונלי</translation>

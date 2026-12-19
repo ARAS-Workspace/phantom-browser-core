@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Gespeichert</translation>
 <translation id="2743906541916312238">Du kannst auswählen, was Websites anstelle der echten Werte sehen. Bei einem leeren Feld erhalten sie den echten Wert.</translation>
 <translation id="2766348223261098352">Websites mit https:// würden ohne Proxy geöffnet. Gib einen HTTPS-Proxy oder einen SOCKS-Server ein.</translation>
+<translation id="2787456405556272978">Die Felder wurden mit den Angaben aus <ph name="FILE" /> ausgefüllt. Die Werte werden wirksam, wenn du speicherst.</translation>
 <translation id="2805641238887118362">Proxy-Einstellungen des Computers werden verwendet</translation>
 <translation id="2864738694809993477">HTTPS-Proxy</translation>
 <translation id="2898231248519671168">Vom Browser gemessen</translation>
 <translation id="2959523800415091754">Proxy-Einstellungen des Computers verwenden</translation>
 <translation id="3441653493275994384">Bildschirm</translation>
+<translation id="3464574438355050527">Werte exportieren</translation>
 <translation id="3547954654003013442">Proxy-Einstellungen</translation>
 <translation id="3589721283676262955">Beispiel: .example.org, intranet, 192.168.1.0/24. Dieser Computer (localhost, 127.0.0.1, ::1) wird immer ohne Proxy erreicht.</translation>
 <translation id="3644896802912593514">Breite</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Speicherplatzlimit in MB</translation>
 <translation id="4255540211798886751">Breitengrad</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> bis <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Der Browser kann diese Datei nicht verwenden. Sie ist beschädigt oder von anderer Art.</translation>
 <translation id="5001605210539448813">Das ist nur die Zahl, die Websites sehen. Der Browser richtet sich weiterhin nach dem tatsächlich freien Speicherplatz.</translation>
 <translation id="5027378039654474573">Gib mindestens einen Proxy ein</translation>
 <translation id="5049109297521609200">Downloadseiten wählen anhand dieser Angabe eine Datei aus. Einige Websites können den echten Typ herausfinden.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Adresse für automatische Proxy-Konfiguration</translation>
 <translation id="5490663281875878631">Uhrzeiten auf Websites richten sich nach deiner Auswahl, auch in Kalendern und E-Mails.</translation>
 <translation id="5493883466032840609">WebGPU-Architektur</translation>
+<translation id="5576447161885974762">Import rückgängig machen</translation>
 <translation id="5646376287012673985">Standort</translation>
 <translation id="5814126672212206791">Verbindungstyp</translation>
 <translation id="5860033963881614850">Aus</translation>
+<translation id="6110112964571667195">Diese Datei ist für einen anderen Computertyp: <ph name="OTHER_COMPUTER" />. Typ dieses Computers: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Kleinbuchstaben, Ziffern und Bindestriche, z. B. metal-3</translation>
 <translation id="6239131942314889619">Websites sehen einen einzigen Bildschirm in dieser Größe. Die Größe der Seite ist weiterhin die echte. Einige Spiele werden im Vollbildmodus möglicherweise nicht passend angezeigt.</translation>
 <translation id="6263743828275173823">Bis zu 64 Buchstaben, Ziffern und Symbole, mit mindestens einer Ziffer und ohne Anführungszeichen</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">Die Warnungen und Datumsfelder des Browsers in Formularen ändern sich nicht.</translation>
 <translation id="646727171725540434">HTTP-Proxy</translation>
 <translation id="6501960642674829622">Browsersprache: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Eine exportierte Datei enthält den Typ dieses Computers, zum Beispiel macOS ARM, aber nie deinen Standort.</translation>
 <translation id="6657585470893396449">Passwort</translation>
 <translation id="6694018692653151375">Browser unter Linux senden eine leere Version. Mit einem Wert in diesem Feld fällst du auf.</translation>
 <translation id="6818889148537449468">Datums- und Zahlenformat</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Proxy-Einstellungen für dieses Netzwerk automatisch erkennen</translation>
 <translation id="7072770701895570330">SOCKS-Server</translation>
 <translation id="7234522620025253023">Bei SOCKS v4 löst dieser Computer die Namen von Websites auf. Dein Netzwerk kann sehen, welche Websites du öffnest.</translation>
+<translation id="7376703799607932188">Nach dem Speichern erhalten Websites wieder den echten Wert für: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Werte importieren</translation>
+<translation id="7488498708441521185">Die Bildschirmgröße stammt von einem Bildschirm, der anders skaliert ist als dieser. Websites können den Unterschied bemerken.</translation>
+<translation id="7578402376305887656">Es wurde nichts importiert. Der Browser lehnt den Wert ab für: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">WebGL-Grafikkarte</translation>
 <translation id="7737669405230747768">Verbirgt deine IP-Adresse vor Websites mit Audio- und Videoanrufen. Einige Anrufe kommen möglicherweise nicht zustande.</translation>
 <translation id="7759809451544302770">Optional</translation>

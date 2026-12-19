@@ -14,6 +14,30 @@ export function getHtml(this: SettingsSiteInfoDialogElement) {
   <div slot="body">
     <div>$i18n{siteInfoIntro}</div>
     ${this.info_ ? html`
+      <div id="fileButtons">
+        <cr-button id="import" @click="${this.onImportClick_}">
+          $i18n{siteInfoImport}
+        </cr-button>
+        <cr-button id="export" @click="${this.onExportClick_}"
+            ?disabled="${!this.canExport_()}">
+          $i18n{siteInfoExport}
+        </cr-button>
+      </div>
+      <div class="note">$i18n{siteInfoFileNote}</div>
+      <div id="importError" role="alert">
+        ${this.importError_ ? html`
+          <div class="error">${this.importError_}</div>
+        ` : ''}
+      </div>
+      <div id="importStatus" role="status">
+        ${this.getImportTexts_().map(text => html`
+          <div class="note warning">${text}</div>
+        `)}
+      </div>
+      <cr-button id="undoImport" ?hidden="${!this.canUndoImport_()}"
+          @click="${this.onUndoImportClick_}">
+        $i18n{siteInfoUndoImport}
+      </cr-button>
       ${this.getGroups_().map(group => html`
         <cr-expand-button class="group" data-group="${group.id}"
             ?expanded="${this.expanded_[group.id]}"
@@ -44,7 +68,7 @@ export function getHtml(this: SettingsSiteInfoDialogElement) {
                     </cr-input>
                   `)}
                 </div>
-                <div class="error" role="alert" ?hidden="${!this.isRefused_(item)}">
+                <div class="error" ?hidden="${!this.isRefused_(item)}">
                   ${this.isRefused_(item) ? this.getError_(item) : ''}
                 </div>
               ` : html`
@@ -82,6 +106,8 @@ export function getHtml(this: SettingsSiteInfoDialogElement) {
       `)}
       <div id="limit" class="note">$i18n{siteInfoLimit}</div>
     ` : ''}
+    <input id="file" type="file" accept=".json,application/json" hidden
+        @change="${this.onFileChange_}">
   </div>
   <div slot="button-container">
     <cr-button id="reset" @click="${this.onResetClick_}"

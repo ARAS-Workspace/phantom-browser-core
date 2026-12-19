@@ -45,8 +45,16 @@ class SiteInfoHandler : public SettingsPageUIHandler {
   //   values: {field: text}, where an empty text is the real value,
   //   options: {field: [{value, name}]} for the fields that are lists,
   //   limits: {field: [min, max]} for the numbers,
-  //   osVersion: the real version of the system.
+  //   osVersion: the real version of the system,
+  //   system, processor, scale: the kind of this computer, which a file with
+  //       values has to fit.
   void HandleGetSiteInfo(const base::ListValue& args);
+
+  // [callback id, {field: text}]. Resolves with
+  //   values: {field: text} in the form that is saved,
+  //   refused: the names of the fields that do not take their text.
+  // Saves nothing.
+  void HandleCheckSiteInfo(const base::ListValue& args);
 
   // [callback id, {field: text}]. Resolves with the names of the fields that do
   // not take their text. Nothing is saved if there is one.

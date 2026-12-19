@@ -97,6 +97,24 @@ a.note {
   padding-block-start: 12px;
 }
 
+#importStatus > div,
+#importError > div {
+  /* The name of a file can be long. */
+  overflow-wrap: anywhere;
+  margin-block-start: 8px;
+}
+
+#undoImport {
+  margin-block-start: 8px;
+}
+
+#fileButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 12px;
+}
+
 #reset {
   margin-inline-end: auto;
 }

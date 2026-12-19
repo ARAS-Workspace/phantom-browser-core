@@ -10,14 +10,17 @@
 #include <vector>
 
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
+#include "components/embedder_support/user_agent_utils.h"
 #include "components/phantom_site_info/site_info.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_ui.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 
 namespace settings {
 
@@ -81,6 +84,49 @@ TEST_F(SiteInfoHandlerTest, SavesNothingWithARefusedField) {
                     .Set("timeZone", "Asia/Tokyo")
                     .Set("hardwareConcurrency", "1")));
   EXPECT_EQ("", prefs().GetString(phantom_site_info::kTimeZonePref));
+}
+
+// A file with values is checked before its values are in the dialog.
+TEST_F(SiteInfoHandlerTest, ChecksWithoutSaving) {
+  const base::DictValue& checked =
+      Send("checkSiteInfo",
+           base::ListValue().Append(base::DictValue()
+                                        .Set("timeZone", "Asia/Tokyo")
+                                        .Set("screenSize", "1440 x 900")
+                                        .Set("webgpuVendor", "")
+                                        .Set("hardwareConcurrency", "1")
+                                        .Set("deviceMemory", "12")
+                                        .Set("another", "1")))
+          .GetDict();
+  EXPECT_EQ(base::DictValue()
+                .Set("timeZone", "Asia/Tokyo")
+                .Set("screenSize", "1440x900")
+                .Set("webgpuVendor", ""),
+            *checked.FindDict("values"));
+  EXPECT_EQ(
+      base::ListValue().Append("hardwareConcurrency").Append("deviceMemory"),
+      *checked.FindList("refused"));
+  for (const phantom_site_info::Field& field : phantom_site_info::GetFields()) {
+    EXPECT_EQ("", prefs().GetString(field.pref)) << field.name;
+  }
+}
+
+// A file tells the kind of computer that it is from.
+TEST_F(SiteInfoHandlerTest, Computer) {
+  prefs().SetString(phantom_site_info::kArchitecturePref, "x86");
+  prefs().SetString(phantom_site_info::kOsVersionPref, "1.2.3");
+  const base::DictValue& info =
+      Send("getSiteInfo", base::ListValue()).GetDict();
+  const blink::UserAgentMetadata real =
+      embedder_support::GetUserAgentMetadata();
+  EXPECT_EQ(real.platform_version, *info.FindString("osVersion"));
+  EXPECT_EQ(real.architecture, *info.FindString("processor"));
+#if BUILDFLAG(IS_MAC)
+  EXPECT_EQ("macOS", *info.FindString("system"));
+#else
+  EXPECT_EQ("Linux", *info.FindString("system"));
+#endif
+  EXPECT_EQ(1.0, info.FindDouble("scale"));
 }
 
 // The privacy page shows how many values are not the real ones.

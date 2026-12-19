@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">保存済み</translation>
 <translation id="2743906541916312238">実際の値の代わりにサイトに見せる値を選択できます。空白の項目については、実際の値がサイトに伝わります。</translation>
 <translation id="2766348223261098352">このままでは https:// のサイトがプロキシを使用せずに開かれます。HTTPS プロキシまたは SOCKS サーバーを入力してください。</translation>
+<translation id="2787456405556272978"><ph name="FILE" /> の値が項目に入力されました。値は保存すると有効になります。</translation>
 <translation id="2805641238887118362">パソコンのプロキシ設定を使用中</translation>
 <translation id="2864738694809993477">HTTPS プロキシ</translation>
 <translation id="2898231248519671168">ブラウザによる測定値</translation>
 <translation id="2959523800415091754">パソコンのプロキシ設定を使用する</translation>
 <translation id="3441653493275994384">画面</translation>
+<translation id="3464574438355050527">値をエクスポート</translation>
 <translation id="3547954654003013442">プロキシ設定</translation>
 <translation id="3589721283676262955">例: .example.org, intranet, 192.168.1.0/24。このパソコン（localhost、127.0.0.1、::1）には、常にプロキシを使用せずに接続します。</translation>
 <translation id="3644896802912593514">幅</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">ストレージの上限（MB）</translation>
 <translation id="4255540211798886751">緯度</translation>
 <translation id="4275332782077303656"><ph name="MIN" />～<ph name="MAX" /> の範囲で入力してください</translation>
+<translation id="4512671416583568968">ブラウザでこのファイルを使用できません。破損しているか、種類が異なるファイルです。</translation>
 <translation id="5001605210539448813">サイトから見える数値のみが変わります。ブラウザは引き続き実際の空き容量に基づいて動作します。</translation>
 <translation id="5027378039654474573">プロキシを 1 つ以上入力してください</translation>
 <translation id="5049109297521609200">ダウンロード ページは、この値に基づいてファイルを選択します。実際の種類を特定できるサイトもあります。</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">自動プロキシ設定のアドレス</translation>
 <translation id="5490663281875878631">サイト上の時刻は、カレンダーやメールも含め、選択したタイムゾーンで表示されます。</translation>
 <translation id="5493883466032840609">WebGPU アーキテクチャ</translation>
+<translation id="5576447161885974762">インポートを元に戻す</translation>
 <translation id="5646376287012673985">位置情報</translation>
 <translation id="5814126672212206791">接続の種類</translation>
 <translation id="5860033963881614850">オフ</translation>
+<translation id="6110112964571667195">このファイルは別の種類のパソコン用です: <ph name="OTHER_COMPUTER" />。このパソコンの種類: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">半角の英小文字、数字、ハイフンを使用して入力してください（例: metal-3）</translation>
 <translation id="6239131942314889619">サイトからは、このサイズの画面が 1 つだけあるように見えます。ページのサイズは実際のままです。全画面表示のゲームによっては、画面に合わないことがあります。</translation>
 <translation id="6263743828275173823">半角の英字、数字、記号を使用して 64 文字以内で入力してください（数字は必須、引用符は使用不可）</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">フォームに表示されるブラウザ自体の警告と日付の入力欄は変わりません。</translation>
 <translation id="646727171725540434">HTTP プロキシ</translation>
 <translation id="6501960642674829622">ブラウザの言語: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">エクスポートしたファイルには、このパソコンの種類（macOS ARM など）が含まれますが、位置情報が含まれることはありません。</translation>
 <translation id="6657585470893396449">パスワード</translation>
 <translation id="6694018692653151375">Linux のブラウザは、バージョンを空白のまま送信します。ここに値を入力すると、かえって目立ちます。</translation>
 <translation id="6818889148537449468">日付と数値の形式</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">このネットワークのプロキシ設定を自動的に検出する</translation>
 <translation id="7072770701895570330">SOCKS サーバー</translation>
 <translation id="7234522620025253023">SOCKS v4 では、サイトの名前解決がこのパソコンで行われます。どのサイトを開いているかが、使用中のネットワークに知られる可能性があります。</translation>
+<translation id="7376703799607932188">保存すると、次の項目については再び実際の値がサイトに伝わります: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">値をインポート</translation>
+<translation id="7488498708441521185">この画面サイズは、このディスプレイとはスケーリングが異なるディスプレイのものです。その違いがサイトに知られる可能性があります。</translation>
+<translation id="7578402376305887656">何もインポートされませんでした。次の項目の値はブラウザで受け付けられません: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">WebGL グラフィック カード</translation>
 <translation id="7737669405230747768">音声通話やビデオ通話を使用するサイトに、あなたの IP アドレスを知られないようにします。一部の通話は接続できない可能性があります。</translation>
 <translation id="7759809451544302770">省略可</translation>

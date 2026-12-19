@@ -24,6 +24,8 @@ import type {SiteInfo, SiteInfoField, SiteInfoList} from './site_info_browser_pr
 import {SiteInfoBrowserProxyImpl} from './site_info_browser_proxy.js';
 import {getCss} from './site_info_dialog.css.js';
 import {getHtml} from './site_info_dialog.html.js';
+import type {SiteInfoValues} from './site_info_file.js';
+import {createSiteInfoFile, getFileValues, parseSiteInfoFile, SITE_INFO_FILE_MAX_SIZE, SITE_INFO_FILE_NAME} from './site_info_file.js';
 
 /** A text field of the dialog. Two of them can make up a field of the proxy. */
 export interface SiteInfoInput {
@@ -189,6 +191,18 @@ const GROUPS: SiteInfoGroup[] = [
   },
 ];
 
+/** The import of a file. */
+interface Import {
+  fileName: string;
+  /** The values of the dialog before and after it. */
+  before: Record<SiteInfoField, string>;
+  after: Record<SiteInfoField, string>;
+  /** The fields that it emptied. */
+  emptied: SiteInfoField[];
+  /** The size of a screen with another scale than this one. */
+  otherScreenSize: string;
+}
+
 const ERRORS: Partial<Record<SiteInfoField, string>> = {
   osVersion: 'siteInfoErrorOsVersion',
   webglVendor: 'siteInfoErrorWebgl',
@@ -243,6 +257,7 @@ async function getGpuNames(): Promise<Record<string, string>> {
 export interface SettingsSiteInfoDialogElement {
   $: {
     dialog: CrDialogElement,
+    file: HTMLInputElement,
     reset: CrButtonElement,
     save: CrButtonElement,
   };
@@ -268,6 +283,8 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
       refused_: {type: Array},
       expanded_: {type: Object},
       realTexts_: {type: Object},
+      import_: {type: Object},
+      importError_: {type: String},
     };
   }
 
@@ -277,7 +294,7 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
   // Null until the browser process has answered.
   protected accessor info_: SiteInfo|null = null;
   // The values that the browser process has.
-  private savedValues_: Partial<Record<SiteInfoField, string>> = {};
+  private savedValues_: SiteInfoValues = {};
   protected accessor refused_: SiteInfoField[] = [];
   protected accessor expanded_: Record<string, boolean> = {};
   // The real values by the id of an input.
@@ -288,6 +305,11 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
     screenBars: String(screen.height - screen.availHeight),
     storageQuota: '10240',
   };
+
+  // The last import, until the user empties the fields.
+  protected accessor import_: Import|null = null;
+  // The error about a file after it, which changed nothing.
+  protected accessor importError_: string = '';
 
   override connectedCallback() {
     super.connectedCallback();
@@ -375,6 +397,13 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
     return '';
   }
 
+  private expand_(groups: SiteInfoGroup[]) {
+    this.expanded_ = {
+      ...this.expanded_,
+      ...Object.fromEntries(groups.map(group => [group.id, true])),
+    };
+  }
+
   private setValue_(field: SiteInfoField, value: string) {
     this.info_ = {
       ...this.info_!,
@@ -425,6 +454,163 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
     this.splitLocation_();
   }
 
+  /** The labels of the given fields in a list for a text. */
+  private getLabels_(fields: SiteInfoField[]): string {
+    const labels =
+        GROUPS.flatMap(group => group.items)
+            .filter(item => fields.includes(item.field))
+            .flatMap(
+                item => item.inputs ? item.inputs.map(input => input.label) :
+                                      [item.label!])
+            .map(name => this.getText_(name));
+    const language = document.documentElement.lang || undefined;
+    return new Intl.ListFormat(language).format(labels);
+  }
+
+  /** The name of a type of computer, such as "macOS ARM". */
+  private getComputer_({system, processor}: {
+    system: string,
+    processor: string,
+  }): string {
+    const option =
+        this.info_!.options.architecture.find(({value}) => value === processor);
+    return `${system} ${option ? option.name : processor}`;
+  }
+
+  /** Whether a field that is in the file has a value. */
+  protected canExport_(): boolean {
+    return Object.values(getFileValues(this.info_!.values))
+        .some(value => !!value);
+  }
+
+  protected async onExportClick_() {
+    this.importError_ = '';
+    const {values, refused} =
+        await SiteInfoBrowserProxyImpl.getInstance().checkSiteInfo(
+            getFileValues(this.info_!.values));
+    if (refused.length > 0) {
+      this.showRefused_(refused);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob(
+        [createSiteInfoFile(this.info_!, values)], {type: 'application/json'}));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = SITE_INFO_FILE_NAME;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  protected onImportClick_() {
+    this.$.file.click();
+  }
+
+  protected async onFileChange_() {
+    const file = this.$.file.files![0];
+    if (!file) {
+      return;
+    }
+    // A text that is not a file of this dialog stands for one that is too large
+    // or that the system does not read.
+    const text = file.size > SITE_INFO_FILE_MAX_SIZE ?
+        '' :
+        await file.text().catch(() => '');
+    // The same file can be chosen again.
+    this.$.file.value = '';
+    // A screen reader tells the same error again if it was away in between.
+    this.importError_ = '';
+    await this.updateComplete;
+    this.importError_ = await this.importText_(text, file.name);
+  }
+
+  /**
+   * Fills the fields from the text of a file. Resolves with an error for a file
+   * that changes nothing.
+   */
+  private async importText_(text: string, fileName: string): Promise<string> {
+    const info = this.info_!;
+    const file =
+        parseSiteInfoFile(text, Object.keys(info.values) as SiteInfoField[]);
+    if (!file) {
+      return this.getText_('siteInfoImportErrorFile');
+    }
+    if (file.system !== info.system || file.processor !== info.processor) {
+      return loadTimeData.getStringF(
+          'siteInfoImportErrorComputer', this.getComputer_(file),
+          this.getComputer_(info));
+    }
+    const {values, refused} =
+        await SiteInfoBrowserProxyImpl.getInstance().checkSiteInfo(file.values);
+    // A list cannot show a value that it does not have.
+    const isMissing = (field: SiteInfoField) => {
+      const options = info.options[field as SiteInfoList];
+      return !!options && !options.some(({value}) => value === values[field]);
+    };
+    const bad = [
+      ...refused,
+      ...(Object.keys(values) as SiteInfoField[]).filter(isMissing),
+    ];
+    if (bad.length > 0) {
+      return loadTimeData.getStringF(
+          'siteInfoImportErrorValues', this.getLabels_(bad));
+    }
+    // A file takes the place of the one before it. Their values do not mix, and
+    // undo goes back to what was there before both.
+    const before =
+        this.canUndoImport_() ? this.import_!.before : this.info_!.values;
+    const after = {...before, ...values};
+    this.info_ = {...this.info_!, values: after};
+    this.refused_ = [];
+    this.import_ = {
+      fileName,
+      before,
+      after,
+      emptied: (Object.keys(before) as SiteInfoField[])
+                   .filter(field => before[field] && !after[field]),
+      otherScreenSize:
+          file.scale && file.scale !== info.scale && values.screenSize || '',
+    };
+    // The titles of the groups show what changed.
+    this.expanded_ = {};
+    this.expand_(GROUPS.filter(group => !!this.getWarning_(group)));
+    return '';
+  }
+
+  /** The texts about the last import, as far as the fields still have it. */
+  protected getImportTexts_(): string[] {
+    if (!this.import_) {
+      return [];
+    }
+    const {fileName, emptied, otherScreenSize} = this.import_;
+    const {values} = this.info_!;
+    const empty = emptied.filter(field => !values[field]);
+    // The name of the file can have another direction than the text.
+    const texts = [loadTimeData.getStringF(
+        'siteInfoImported', `\u2068${fileName}\u2069`)];
+    if (empty.length > 0) {
+      texts.push(loadTimeData.getStringF(
+          'siteInfoImportedReal', this.getLabels_(empty)));
+    }
+    if (otherScreenSize && values.screenSize === otherScreenSize) {
+      texts.push(this.getText_('siteInfoImportedScale'));
+    }
+    return texts;
+  }
+
+  /** Whether the fields have the values of the last import as they were. */
+  protected canUndoImport_(): boolean {
+    return !!this.import_ && this.info_!.values === this.import_.after;
+  }
+
+  protected onUndoImportClick_() {
+    this.info_ = {...this.info_!, values: this.import_!.before};
+    this.import_ = null;
+    this.importError_ = '';
+    this.refused_ = [];
+    // The button that had the focus is not there any longer.
+    this.shadowRoot.querySelector<HTMLElement>('#import')!.focus();
+  }
+
   protected onResetClick_() {
     const values = {...this.info_!.values};
     for (const field of Object.keys(values) as SiteInfoField[]) {
@@ -432,6 +618,8 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
     }
     this.info_ = {...this.info_!, values};
     this.refused_ = [];
+    this.import_ = null;
+    this.importError_ = '';
   }
 
   protected onCancelClick_() {
@@ -445,18 +633,21 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
     const values = this.info_!.values;
     const changed = (Object.keys(values) as SiteInfoField[])
                         .filter(f => values[f] !== this.savedValues_[f]);
-    this.refused_ = await SiteInfoBrowserProxyImpl.getInstance().setSiteInfo(
+    const refused = await SiteInfoBrowserProxyImpl.getInstance().setSiteInfo(
         Object.fromEntries(changed.map(field => [field, values[field]])));
-    if (this.refused_.length === 0) {
+    if (refused.length === 0) {
       this.$.dialog.close();
       return;
     }
+    this.showRefused_(refused);
+  }
+
+  /** Shows the error of each field and goes to the first one. */
+  private async showRefused_(refused: SiteInfoField[]) {
+    this.refused_ = refused;
     const isRefused = (item: SiteInfoItem) => this.isRefused_(item);
     const groups = GROUPS.filter(group => group.items.some(isRefused));
-    this.expanded_ = {
-      ...this.expanded_,
-      ...Object.fromEntries(groups.map(group => [group.id, true])),
-    };
+    this.expand_(groups);
     await this.updateComplete;
     const first = groups[0].items.find(isRefused)!;
     const id = first.inputs ? first.inputs[0].id : first.field;

@@ -4,16 +4,22 @@
 
 #include "components/phantom_site_info/site_info.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/test/run_until.h"
+#include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/browser_process.h"
@@ -22,20 +28,26 @@
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/common/chrome_paths.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/download/public/common/download_item.h"
 #include "components/embedder_support/user_agent_utils.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/cpu_performance.h"
+#include "content/public/browser/download_manager.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/service_worker_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/download_test_observer.h"
+#include "content/public/test/file_system_chooser_test_helpers.h"
 #include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/test_devtools_protocol_client.h"
 #include "net/dns/mock_host_resolver.h"
@@ -46,9 +58,11 @@
 #include "services/network/public/cpp/network_quality_tracker.h"
 #include "storage/browser/quota/quota_settings.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
 #include "ui/base/base_window.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/shell_dialogs/select_file_dialog.h"
 #include "url/gurl.h"
 
 namespace {
@@ -411,8 +425,33 @@ IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, Device) {
   EXPECT_EQ(real, content::EvalJs(web_contents(), "readDevice()"));
 }
 
-// The tier of the processor and the limit of the heap follow the two numbers.
-IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, DerivedFromTheDevice) {
+// An adapter has the chosen names from the next request on.
+IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, WebGpu) {
+  constexpr char kAdapter[] = R"(
+      (async () => {
+        const adapter = await navigator.gpu?.requestAdapter();
+        return adapter ? [adapter.info.vendor, adapter.info.architecture]
+                             .join('/') : 'none';
+      })())";
+  Navigate(browser(), "a.test");
+  const std::string real =
+      content::EvalJs(web_contents(), kAdapter).ExtractString();
+  if (real == "none") {
+    GTEST_SKIP() << "This machine has no adapter.";
+  }
+  prefs()->SetString(phantom_site_info::kWebGPUVendorPref, "vendor");
+  prefs()->SetString(phantom_site_info::kWebGPUArchitecturePref, "family-1");
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return content::EvalJs(web_contents(), kAdapter) == "vendor/family-1";
+  }));
+  prefs()->ClearPref(phantom_site_info::kWebGPUVendorPref);
+  prefs()->ClearPref(phantom_site_info::kWebGPUArchitecturePref);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return content::EvalJs(web_contents(), kAdapter) == real; }));
+}
+
+// The tier of the processor follows the number of processors.
+IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, ProcessorTier) {
   Navigate(browser(), "a.test");
   const int real_tier =
       content::EvalJs(web_contents(), "navigator.cpuPerformance").ExtractInt();
@@ -709,8 +748,6 @@ IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, ConnectionInWebUi) {
   }));
 }
 
-// A quota is the same in each API and in each part of the pages. It changes in
-// the windows that are open, and a new one starts with it.
 // The workers that run when the user changes the settings.
 IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, SystemInRunningWorkers) {
   const std::string real =
@@ -809,6 +846,8 @@ IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, LazyLoading) {
   }
 }
 
+// A quota is the same in each API and in each part of the pages. It changes in
+// the windows that are open, and a new one starts with it.
 IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, StorageQuota) {
   auto has_quota = [](const content::ToRenderFrameHost& target,
                       const char* quota) {
@@ -1032,6 +1071,130 @@ IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, DeviceOfRemovedFrame) {
         frame.remove();
         return [navigator.hardwareConcurrency, navigator.deviceMemory].join(' ');
       })())"));
+}
+
+// The settings page writes the values to a file, and another time it takes them
+// from the file.
+IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, ExportAndImport) {
+  // Clicks on an element of the settings page or of its dialog, which are in
+  // shadow trees, once it is there.
+  constexpr char kClick[] = R"(
+      (async selector => {
+        const find = (root, selector) => {
+          for (const element of root?.querySelectorAll('*') ?? []) {
+            const found = element.matches(selector) ? element :
+                element.shadowRoot && find(element.shadowRoot, selector);
+            if (found) {
+              return found;
+            }
+          }
+          return null;
+        };
+        while (true) {
+          const dialog = find(document, 'settings-site-info-dialog');
+          const element = find(dialog ? dialog.shadowRoot : document, selector);
+          if (element && element.checkVisibility() &&
+              !element.hasAttribute('disabled')) {
+            element.click();
+            return;
+          }
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+      })($1))";
+  auto click = [&](const char* selector) {
+    // A file chooser opens for a click of the user only.
+    web_contents()->GetPrimaryMainFrame()->NotifyUserActivation(
+        blink::mojom::UserActivationNotificationType::kTest);
+    EXPECT_TRUE(content::ExecJs(web_contents(),
+                                content::JsReplace(kClick, selector),
+                                content::EXECUTE_SCRIPT_DEFAULT_OPTIONS,
+                                /*world_id=*/1))
+        << selector;
+  };
+  auto open_dialog = [&] {
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(
+        browser(), GURL(chrome::kChromeUISettingsURL).Resolve("privacy")));
+    click("#siteInfoLinkRow");
+  };
+  const std::map<std::string, std::string> values = {
+      {phantom_site_info::kTimeZonePref, "America/New_York"},
+      {phantom_site_info::kFormatLanguagePref, "de"},
+      {phantom_site_info::kKeyboardLayoutPref, "fr-FR"},
+      {phantom_site_info::kOsVersionPref, "15.5.0"},
+      {phantom_site_info::kArchitecturePref, "x86"},
+      {phantom_site_info::kWebGLVendorPref, "Vendor (Test)"},
+      {phantom_site_info::kWebGLRendererPref, "Renderer \"1\" \\ <b>"},
+      {phantom_site_info::kWebGPUVendorPref, "vendor"},
+      {phantom_site_info::kWebGPUArchitecturePref, "family-1"},
+      {phantom_site_info::kHardwareConcurrencyPref, "6"},
+      {phantom_site_info::kDeviceMemoryPref, "8"},
+      {phantom_site_info::kScreenSizePref, "1000x700"},
+      {phantom_site_info::kScreenBarsPref, "0"},
+      {phantom_site_info::kStorageQuotaPref, "20000"},
+      {phantom_site_info::kConnectionPref, "3g"},
+  };
+  // The location is the only one that is not in the file.
+  ASSERT_EQ(phantom_site_info::GetFields().size(), values.size() + 1);
+  for (const auto& [pref, value] : values) {
+    prefs()->SetString(pref, value);
+  }
+  prefs()->SetString(phantom_site_info::kLocationPref, "41.0082;28.9784");
+
+  open_dialog();
+  content::DownloadTestObserverTerminal observer(
+      browser()->GetProfile()->GetDownloadManager(), 1,
+      content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_FAIL);
+  click("#export");
+  observer.WaitForFinished();
+  EXPECT_EQ(1u,
+            observer.NumDownloadsSeenInState(download::DownloadItem::COMPLETE));
+  base::FilePath path;
+  ASSERT_TRUE(base::PathService::Get(chrome::DIR_DEFAULT_DOWNLOADS, &path));
+  path = path.AppendASCII("phantom-site-info.json");
+  {
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    std::string text;
+    ASSERT_TRUE(base::ReadFileToString(path, &text));
+    EXPECT_TRUE(text.contains("America/New_York"));
+    EXPECT_FALSE(text.contains("41.0082")) << text;
+    EXPECT_FALSE(text.contains("28.9784")) << text;
+  }
+
+  click("#reset");
+  click("#save");
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return prefs()->GetString(phantom_site_info::kLocationPref).empty();
+  }));
+  prefs()->SetString(phantom_site_info::kLocationPref, "1;2");
+
+  open_dialog();
+  ui::SelectFileDialog::SetFactory(
+      std::make_unique<content::FakeSelectFileDialogFactory>(
+          std::vector<base::FilePath>{path}));
+  // The same file again and again.
+  click("#import");
+  click("#undoImport");
+  click("#import");
+  // A click does nothing here, but it waits for the text.
+  click("#importStatus > div");
+  ui::SelectFileDialog::SetFactory(nullptr);
+  for (const auto& [pref, value] : values) {
+    EXPECT_EQ("", prefs()->GetString(pref)) << pref;
+  }
+  click("#save");
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !prefs()->GetString(phantom_site_info::kConnectionPref).empty();
+  }));
+  for (const auto& [pref, value] : values) {
+    EXPECT_EQ(value, prefs()->GetString(pref)) << pref;
+  }
+  EXPECT_EQ("1;2", prefs()->GetString(phantom_site_info::kLocationPref));
+
+  Navigate(browser(), "a.test");
+  EXPECT_EQ(6,
+            content::EvalJs(web_contents(), "navigator.hardwareConcurrency"));
+  EXPECT_EQ("1000x700", content::EvalJs(web_contents(),
+                                        "screen.width + 'x' + screen.height"));
 }
 
 // The capabilities and the settings of a captured tab have the size of the

@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">已保存</translation>
 <translation id="2743906541916312238">您可以选择让网站看到哪些值来代替真实值。如果字段留空，网站看到的就是真实值。</translation>
 <translation id="2766348223261098352">打开 https:// 网站时将不使用代理。请输入 HTTPS 代理或 SOCKS 服务器。</translation>
+<translation id="2787456405556272978">已使用 <ph name="FILE" /> 中的值填写字段。这些值会在您保存后生效。</translation>
 <translation id="2805641238887118362">正在使用您计算机的代理设置</translation>
 <translation id="2864738694809993477">HTTPS 代理</translation>
 <translation id="2898231248519671168">浏览器测量的结果</translation>
 <translation id="2959523800415091754">使用您计算机的代理设置</translation>
 <translation id="3441653493275994384">屏幕</translation>
+<translation id="3464574438355050527">导出值</translation>
 <translation id="3547954654003013442">代理设置</translation>
 <translation id="3589721283676262955">示例：.example.org, intranet, 192.168.1.0/24。访问此计算机（localhost、127.0.0.1、::1）时始终不使用代理。</translation>
 <translation id="3644896802912593514">宽度</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">存储空间上限 (MB)</translation>
 <translation id="4255540211798886751">纬度</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> 到 <ph name="MAX" /></translation>
+<translation id="4512671416583568968">浏览器无法使用此文件。文件已损坏或属于其他类型。</translation>
 <translation id="5001605210539448813">这只是网站看到的数值。浏览器仍以真实的可用空间为准。</translation>
 <translation id="5027378039654474573">请至少输入一个代理</translation>
 <translation id="5049109297521609200">下载页面会据此选择文件。部分网站可以识别出真实类型。</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">自动代理配置网址</translation>
 <translation id="5490663281875878631">网站上的时间会以您的选择为准，包括日历和电子邮件中的时间。</translation>
 <translation id="5493883466032840609">WebGPU 架构</translation>
+<translation id="5576447161885974762">撤消导入</translation>
 <translation id="5646376287012673985">位置信息</translation>
 <translation id="5814126672212206791">连接类型</translation>
 <translation id="5860033963881614850">关闭</translation>
+<translation id="6110112964571667195">此文件适用于其他类型的计算机：<ph name="OTHER_COMPUTER" />。此计算机的类型：<ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">仅限小写字母、数字和连字符，例如 metal-3</translation>
 <translation id="6239131942314889619">网站只会看到一个此尺寸的屏幕。网页的尺寸仍是真实的。部分全屏游戏可能与屏幕尺寸不符。</translation>
 <translation id="6263743828275173823">最多 64 个字母、数字和符号，须包含数字，不得包含引号</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">浏览器自身在表单中显示的警告和日期字段不会改变。</translation>
 <translation id="646727171725540434">HTTP 代理</translation>
 <translation id="6501960642674829622">浏览器语言：<ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">导出的文件会包含此计算机的类型，例如 macOS ARM，但绝不会包含您的位置信息。</translation>
 <translation id="6657585470893396449">密码</translation>
 <translation id="6694018692653151375">Linux 上的浏览器发送的系统版本为空。在此处填写值会让您更显眼。</translation>
 <translation id="6818889148537449468">日期和数字格式</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">自动检测此网络的代理设置</translation>
 <translation id="7072770701895570330">SOCKS 服务器</translation>
 <translation id="7234522620025253023">SOCKS v4 会在此计算机上解析网站域名。您所连接的网络可以看到您打开了哪些网站。</translation>
+<translation id="7376703799607932188">保存后，网站将重新看到以下字段的真实值：<ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">导入值</translation>
+<translation id="7488498708441521185">此屏幕尺寸来自一个与当前显示屏缩放比例不同的显示屏。网站可能会察觉到这一差异。</translation>
+<translation id="7578402376305887656">未导入任何值。浏览器不接受以下字段的值：<ph name="FIELDS" /></translation>
 <translation id="768917650209391873">WebGL 显卡</translation>
 <translation id="7737669405230747768">对提供语音和视频通话的网站隐藏您的 IP 地址。部分通话可能无法接通。</translation>
 <translation id="7759809451544302770">选填</translation>

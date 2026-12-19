@@ -69,6 +69,16 @@ void SiteInfoHandler::AddStrings(content::WebUIDataSource* data_source) {
       {"siteInfoErrorRange", IDS_PHANTOM_SITE_INFO_ERROR_RANGE},
       {"siteInfoErrorScreenSize", IDS_PHANTOM_SITE_INFO_ERROR_SCREEN_SIZE},
       {"siteInfoErrorLocation", IDS_PHANTOM_SITE_INFO_ERROR_LOCATION},
+      {"siteInfoImport", IDS_PHANTOM_SITE_INFO_IMPORT},
+      {"siteInfoExport", IDS_PHANTOM_SITE_INFO_EXPORT},
+      {"siteInfoFileNote", IDS_PHANTOM_SITE_INFO_FILE_NOTE},
+      {"siteInfoImported", IDS_PHANTOM_SITE_INFO_IMPORTED},
+      {"siteInfoImportedReal", IDS_PHANTOM_SITE_INFO_IMPORTED_REAL},
+      {"siteInfoImportedScale", IDS_PHANTOM_SITE_INFO_IMPORTED_SCALE},
+      {"siteInfoUndoImport", IDS_PHANTOM_SITE_INFO_UNDO_IMPORT},
+      {"siteInfoImportErrorFile", IDS_PHANTOM_SITE_INFO_IMPORT_ERROR_FILE},
+      {"siteInfoImportErrorComputer", IDS_PHANTOM_SITE_INFO_IMPORT_ERROR_COMPUTER},
+      {"siteInfoImportErrorValues", IDS_PHANTOM_SITE_INFO_IMPORT_ERROR_VALUES},
       {"siteInfoLimit", IDS_PHANTOM_SITE_INFO_LIMIT},
   };
   data_source->AddLocalizedStrings(kStrings);

@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">ተቀምጧል</translation>
 <translation id="2743906541916312238">ከእውነተኛዎቹ እሴቶች ይልቅ ጣቢያዎች ምን እንደሚያዩ እርስዎ መምረጥ ይችላሉ። መስኩ ባዶ ከሆነ ጣቢያዎቹ እውነተኛውን እሴት ያገኛሉ።</translation>
 <translation id="2766348223261098352">የhttps:// ጣቢያዎች ያለ ተኪ ይከፈታሉ። የHTTPS ተኪ ወይም የSOCKS አገልጋይ ያስገቡ።</translation>
+<translation id="2787456405556272978">መስኮቹ ከ<ph name="FILE" /> ፋይል ተሞልተዋል። እሴቶቹ ሲያስቀምጡ ተግባራዊ ይሆናሉ።</translation>
 <translation id="2805641238887118362">የኮምፒውተርዎን የተኪ ቅንብሮች በመጠቀም ላይ</translation>
 <translation id="2864738694809993477">የHTTPS ተኪ</translation>
 <translation id="2898231248519671168">በአሳሹ የተለካ</translation>
 <translation id="2959523800415091754">የኮምፒውተርዎን የተኪ ቅንብሮች ይጠቀሙ</translation>
 <translation id="3441653493275994384">ማያ ገፅ</translation>
+<translation id="3464574438355050527">እሴቶችን ወደ ውጭ ላክ</translation>
 <translation id="3547954654003013442">የተኪ ቅንብሮች</translation>
 <translation id="3589721283676262955">ለምሳሌ፦ .example.org, intranet, 192.168.1.0/24። ይህ ኮምፒውተር (localhost, 127.0.0.1, ::1) ሁልጊዜ ያለ ተኪ ይደረስበታል።</translation>
 <translation id="3644896802912593514">ስፋት</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">የማከማቻ ገደብ በሜባ</translation>
 <translation id="4255540211798886751">ኬክሮስ</translation>
 <translation id="4275332782077303656">ከ<ph name="MIN" /> እስከ <ph name="MAX" /></translation>
+<translation id="4512671416583568968">አሳሹ ይህን ፋይል መጠቀም አይችልም። ፋይሉ ተበላሽቷል ወይም ሌላ ዓይነት ነው።</translation>
 <translation id="5001605210539448813">ይህ ጣቢያዎች የሚያዩት ቁጥር ብቻ ነው። አሳሹ አሁንም የሚሠራው በእውነተኛው ነፃ ቦታ መሠረት ነው።</translation>
 <translation id="5027378039654474573">ቢያንስ አንድ ተኪ ያስገቡ</translation>
 <translation id="5049109297521609200">የማውረጃ ገፆች ፋይል የሚመርጡት በዚህ መሠረት ነው። አንዳንድ ጣቢያዎች እውነተኛውን ዓይነት ማወቅ ይችላሉ።</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">ራስ-ሰር የተኪ ውቅር አድራሻ</translation>
 <translation id="5490663281875878631">በጣቢያዎች ላይ ያሉ ሰዓቶች ምርጫዎን ይከተላሉ፣ በቀን መቁጠሪያዎች እና በኢሜይል ላይ ያሉትም ጭምር።</translation>
 <translation id="5493883466032840609">የWebGPU አርክቴክቸር</translation>
+<translation id="5576447161885974762">ከውጭ ማስመጣቱን ቀልብስ</translation>
 <translation id="5646376287012673985">አካባቢ</translation>
 <translation id="5814126672212206791">የግንኙነት ዓይነት</translation>
 <translation id="5860033963881614850">ጠፍቷል</translation>
+<translation id="6110112964571667195">ይህ ፋይል ለሌላ ዓይነት ኮምፒውተር ነው፦ <ph name="OTHER_COMPUTER" />። የዚህ ኮምፒውተር ዓይነት፦ <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">ንዑስ ሆሄ ፊደላት፣ አኃዞች እና ሰረዞች፣ ለምሳሌ metal-3</translation>
 <translation id="6239131942314889619">ጣቢያዎች ይህ መጠን ያለው አንድ ማያ ገፅ ብቻ ያያሉ። የድረ-ገፁ መጠን አሁንም እውነተኛው ነው። አንዳንድ የሙሉ ማያ ገፅ ጨዋታዎች ከማያ ገፁ ጋር ላይመጣጠኑ ይችላሉ።</translation>
 <translation id="6263743828275173823">እስከ 64 የሚደርሱ ፊደላት፣ አኃዞች እና ምልክቶች፤ አኃዝ ሊኖር ይገባል፣ የጥቅስ ምልክት አይፈቀድም</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">አሳሹ ራሱ በቅጾች ላይ የሚያሳያቸው ማስጠንቀቂያዎች እና የቀን መስኮች አይለወጡም።</translation>
 <translation id="646727171725540434">የHTTP ተኪ</translation>
 <translation id="6501960642674829622">የአሳሹ ቋንቋ፦ <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">ወደ ውጭ የተላከ ፋይል የዚህን ኮምፒውተር ዓይነት (ለምሳሌ macOS ARM) ይይዛል፣ ነገር ግን አካባቢዎን በጭራሽ አይይዝም።</translation>
 <translation id="6657585470893396449">የይለፍ ቃል</translation>
 <translation id="6694018692653151375">በLinux ላይ ያሉ አሳሾች ባዶ ስሪት ይልካሉ። እዚህ እሴት ካስገቡ ከሌሎች ተለይተው ይታያሉ።</translation>
 <translation id="6818889148537449468">የቀን እና የቁጥር ቅርጸት</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">የዚህን አውታረ መረብ የተኪ ቅንብሮች በራስ-ሰር ያግኙ</translation>
 <translation id="7072770701895570330">የSOCKS አገልጋይ</translation>
 <translation id="7234522620025253023">SOCKS v4 የጣቢያ ስሞችን የሚፈልገው በዚህ ኮምፒውተር ላይ ነው። አውታረ መረብዎ የትኞቹን ጣቢያዎች እንደሚከፍቱ ማየት ይችላል።</translation>
+<translation id="7376703799607932188">ካስቀመጡ በኋላ ጣቢያዎች ለሚከተለው እውነተኛውን እሴት እንደገና ያገኛሉ፦ <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">እሴቶችን ከውጭ አስመጣ</translation>
+<translation id="7488498708441521185">የማያ ገፁ መጠን የተወሰደው የልኬት ለውጡ ከዚህኛው ከሚለይ ማሳያ ነው። ጣቢያዎች ልዩነቱን ሊያስተውሉ ይችላሉ።</translation>
+<translation id="7578402376305887656">ምንም ነገር ከውጭ አልመጣም። አሳሹ ለሚከተለው የተሰጠውን እሴት አይቀበልም፦ <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">የWebGL ግራፊክስ ካርድ</translation>
 <translation id="7737669405230747768">የድምፅ እና የቪዲዮ ጥሪዎች ካሏቸው ጣቢያዎች የአይፒ አድራሻዎን ይደብቃል። አንዳንድ ጥሪዎች ላይገናኙ ይችላሉ።</translation>
 <translation id="7759809451544302770">አስገዳጅ ያልሆነ</translation>

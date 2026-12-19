@@ -142,6 +142,7 @@ build_webui("build") {
     "privacy_page/site_info_browser_proxy.ts",
     "privacy_page/site_info_dialog.html.ts",
     "privacy_page/site_info_dialog.ts",
+    "privacy_page/site_info_file.ts",
     "site_settings/all_sites_icons.html.ts",
     "about_page/about_page.html.ts",
     "about_page/about_page.ts",

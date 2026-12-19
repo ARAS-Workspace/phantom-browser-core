@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Opgeslagen</translation>
 <translation id="2743906541916312238">Je kunt kiezen wat sites zien in plaats van de echte waarden. Bij een leeg veld krijgen ze de echte waarde.</translation>
 <translation id="2766348223261098352">Sites met https:// zouden zonder proxy worden geopend. Geef een HTTPS-proxy of een SOCKS-server op.</translation>
+<translation id="2787456405556272978">De velden zijn ingevuld met de gegevens uit <ph name="FILE" />. De waarden gaan in als je ze opslaat.</translation>
 <translation id="2805641238887118362">De proxyinstellingen van je computer worden gebruikt</translation>
 <translation id="2864738694809993477">HTTPS-proxy</translation>
 <translation id="2898231248519671168">Gemeten door de browser</translation>
 <translation id="2959523800415091754">De proxyinstellingen van je computer gebruiken</translation>
 <translation id="3441653493275994384">Beeldscherm</translation>
+<translation id="3464574438355050527">Waarden exporteren</translation>
 <translation id="3547954654003013442">Proxyinstellingen</translation>
 <translation id="3589721283676262955">Voorbeeld: .example.org, intranet, 192.168.1.0/24. Verbindingen met deze computer (localhost, 127.0.0.1, ::1) gaan altijd buiten de proxy om.</translation>
 <translation id="3644896802912593514">Breedte</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Opslaglimiet in MB</translation>
 <translation id="4255540211798886751">Breedtegraad</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> t/m <ph name="MAX" /></translation>
+<translation id="4512671416583568968">De browser kan dit bestand niet gebruiken. Het is beschadigd of van een ander type.</translation>
 <translation id="5001605210539448813">Dit is alleen het getal dat sites zien. De browser gaat nog steeds uit van de echte vrije opslagruimte.</translation>
 <translation id="5027378039654474573">Geef minstens één proxy op</translation>
 <translation id="5049109297521609200">Downloadpagina's kiezen op basis hiervan een bestand. Sommige sites kunnen het echte type achterhalen.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Adres voor automatische proxyconfiguratie</translation>
 <translation id="5490663281875878631">Tijden op sites volgen je keuze, ook in agenda's en e-mail.</translation>
 <translation id="5493883466032840609">WebGPU-architectuur</translation>
+<translation id="5576447161885974762">Import ongedaan maken</translation>
 <translation id="5646376287012673985">Locatie</translation>
 <translation id="5814126672212206791">Verbindingstype</translation>
 <translation id="5860033963881614850">Uit</translation>
+<translation id="6110112964571667195">Dit bestand is voor een ander type computer: <ph name="OTHER_COMPUTER" />. Type van deze computer: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Kleine letters, cijfers en koppeltekens, bijvoorbeeld metal-3</translation>
 <translation id="6239131942314889619">Sites zien één beeldscherm van deze grootte. Ze zien nog steeds de echte grootte van de pagina. Sommige games op volledig scherm passen misschien niet goed op het beeldscherm.</translation>
 <translation id="6263743828275173823">Maximaal 64 letters, cijfers en symbolen, met minstens één cijfer en zonder aanhalingstekens</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">De eigen waarschuwingen en datumvelden van de browser in formulieren veranderen niet.</translation>
 <translation id="646727171725540434">HTTP-proxy</translation>
 <translation id="6501960642674829622">Browsertaal: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Een geëxporteerd bestand bevat het type van deze computer, zoals macOS ARM, maar nooit je locatie.</translation>
 <translation id="6657585470893396449">Wachtwoord</translation>
 <translation id="6694018692653151375">Browsers op Linux sturen een lege versie. Als je hier een waarde invult, val je op.</translation>
 <translation id="6818889148537449468">Notatie van datums en getallen</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Proxyinstellingen voor dit netwerk automatisch detecteren</translation>
 <translation id="7072770701895570330">SOCKS-server</translation>
 <translation id="7234522620025253023">Bij SOCKS v4 zoekt deze computer de sitenamen zelf op. Je netwerk kan zien welke sites je opent.</translation>
+<translation id="7376703799607932188">Na het opslaan krijgen sites weer de echte waarde voor: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Waarden importeren</translation>
+<translation id="7488498708441521185">De schermgrootte komt van een beeldscherm dat anders is geschaald dan dit beeldscherm. Sites kunnen het verschil merken.</translation>
+<translation id="7578402376305887656">Er is niets geïmporteerd. De browser accepteert de waarde niet voor: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">WebGL-videokaart</translation>
 <translation id="7737669405230747768">Verbergt je IP-adres voor sites met audio- en videogesprekken. Sommige gesprekken komen misschien niet tot stand.</translation>
 <translation id="7759809451544302770">Optioneel</translation>

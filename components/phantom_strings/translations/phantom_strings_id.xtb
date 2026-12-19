@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Tersimpan</translation>
 <translation id="2743906541916312238">Anda dapat memilih apa yang dilihat situs sebagai pengganti nilai sebenarnya. Jika kolom kosong, situs mendapatkan nilai sebenarnya.</translation>
 <translation id="2766348223261098352">Situs https:// akan terbuka tanpa proxy. Masukkan proxy HTTPS atau server SOCKS.</translation>
+<translation id="2787456405556272978">Kolom telah diisi dari <ph name="FILE" />. Nilainya akan berlaku setelah Anda menyimpannya.</translation>
 <translation id="2805641238887118362">Menggunakan setelan proxy komputer Anda</translation>
 <translation id="2864738694809993477">Proxy HTTPS</translation>
 <translation id="2898231248519671168">Diukur oleh browser</translation>
 <translation id="2959523800415091754">Gunakan setelan proxy komputer Anda</translation>
 <translation id="3441653493275994384">Layar</translation>
+<translation id="3464574438355050527">Ekspor nilai</translation>
 <translation id="3547954654003013442">Setelan proxy</translation>
 <translation id="3589721283676262955">Contoh: .example.org, intranet, 192.168.1.0/24. Komputer ini (localhost, 127.0.0.1, ::1) selalu diakses tanpa proxy.</translation>
 <translation id="3644896802912593514">Lebar</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Batas penyimpanan dalam MB</translation>
 <translation id="4255540211798886751">Lintang</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> hingga <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Browser tidak dapat menggunakan file ini. File ini rusak atau merupakan jenis file lain.</translation>
 <translation id="5001605210539448813">Ini hanya angka yang dilihat situs. Browser tetap mengikuti ruang kosong yang sebenarnya.</translation>
 <translation id="5027378039654474573">Masukkan minimal satu proxy</translation>
 <translation id="5049109297521609200">Halaman download memilih file berdasarkan info ini. Beberapa situs dapat mengetahui jenis yang sebenarnya.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Alamat konfigurasi proxy otomatis</translation>
 <translation id="5490663281875878631">Waktu di situs mengikuti pilihan Anda, termasuk di kalender dan email.</translation>
 <translation id="5493883466032840609">Arsitektur WebGPU</translation>
+<translation id="5576447161885974762">Urungkan impor</translation>
 <translation id="5646376287012673985">Lokasi</translation>
 <translation id="5814126672212206791">Jenis koneksi</translation>
 <translation id="5860033963881614850">Nonaktif</translation>
+<translation id="6110112964571667195">File ini untuk jenis komputer lain: <ph name="OTHER_COMPUTER" />. Jenis komputer ini: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Huruf kecil, angka, dan tanda hubung, misalnya metal-3</translation>
 <translation id="6239131942314889619">Situs hanya melihat satu layar dengan ukuran ini. Ukuran halaman tetap sesuai dengan yang sebenarnya. Beberapa game layar penuh mungkin tidak pas di layar.</translation>
 <translation id="6263743828275173823">Maksimal 64 huruf, angka, dan simbol, dengan minimal satu angka dan tanpa tanda kutip</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">Peringatan bawaan browser dan kolom tanggal di formulir tidak berubah.</translation>
 <translation id="646727171725540434">Proxy HTTP</translation>
 <translation id="6501960642674829622">Bahasa browser: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">File yang diekspor berisi jenis komputer ini, seperti macOS ARM, tetapi tidak pernah berisi lokasi Anda.</translation>
 <translation id="6657585470893396449">Sandi</translation>
 <translation id="6694018692653151375">Browser di Linux mengirimkan versi kosong. Mengisi nilai di sini membuat Anda terlihat mencolok.</translation>
 <translation id="6818889148537449468">Format tanggal dan angka</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Deteksi otomatis setelan proxy untuk jaringan ini</translation>
 <translation id="7072770701895570330">Server SOCKS</translation>
 <translation id="7234522620025253023">Dengan SOCKS v4, komputer ini sendiri yang mencari alamat IP situs. Jaringan Anda dapat melihat situs mana yang Anda buka.</translation>
+<translation id="7376703799607932188">Setelah Anda menyimpan, situs akan kembali mendapatkan nilai sebenarnya untuk: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Impor nilai</translation>
+<translation id="7488498708441521185">Ukuran layar berasal dari layar yang penskalaannya berbeda dengan layar ini. Situs dapat mengetahui perbedaannya.</translation>
+<translation id="7578402376305887656">Tidak ada nilai yang diimpor. Browser menolak nilai untuk: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">Kartu grafis WebGL</translation>
 <translation id="7737669405230747768">Menyembunyikan alamat IP Anda dari situs dengan fitur panggilan audio dan video. Beberapa panggilan mungkin tidak tersambung.</translation>
 <translation id="7759809451544302770">Opsional</translation>

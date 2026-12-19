@@ -9,6 +9,8 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/i18n/number_formatting.h"
@@ -29,6 +31,7 @@
 #include "components/phantom_strings/grit/phantom_strings.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
+#include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 #include "third_party/icu/source/i18n/unicode/coll.h"
 #include "third_party/icu/source/i18n/unicode/timezone.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -105,6 +108,29 @@ void SortByName(std::vector<Option>& options) {
   }
 }
 
+struct CheckedValues {
+  std::vector<std::pair<const Field*, std::string>> accepted;
+  base::ListValue refused;
+};
+
+// Other names in `input` have no effect.
+CheckedValues CheckValues(const base::DictValue& input) {
+  CheckedValues result;
+  for (const Field& field : phantom_site_info::GetFields()) {
+    const std::string* text = input.FindString(field.name);
+    if (!text) {
+      continue;
+    }
+    if (std::optional<std::string> value =
+            phantom_site_info::Normalize(field.pref, *text)) {
+      result.accepted.emplace_back(&field, *std::move(value));
+    } else {
+      result.refused.Append(field.name);
+    }
+  }
+  return result;
+}
+
 }  // namespace
 
 SiteInfoHandler::SiteInfoHandler(Profile* profile) : profile_(profile) {}
@@ -115,6 +141,10 @@ void SiteInfoHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
       "getSiteInfo", base::BindRepeating(&SiteInfoHandler::HandleGetSiteInfo,
                                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "checkSiteInfo",
+      base::BindRepeating(&SiteInfoHandler::HandleCheckSiteInfo,
+                          base::Unretained(this)));
   web_ui()->RegisterMessageCallback(
       "setSiteInfo", base::BindRepeating(&SiteInfoHandler::HandleSetSiteInfo,
                                          base::Unretained(this)));
@@ -215,39 +245,41 @@ void SiteInfoHandler::HandleGetSiteInfo(const base::ListValue& args) {
                  base::ListValue().Append(field.min).Append(field.max));
     }
   }
+  const blink::UserAgentMetadata computer =
+      embedder_support::GetUserAgentMetadata();
   ResolveJavascriptCallback(
-      args[0],
-      base::DictValue()
-          .Set("values", std::move(values))
-          .Set("options", std::move(options))
-          .Set("limits", std::move(limits))
-          .Set("osVersion",
-               embedder_support::GetUserAgentMetadata().platform_version));
+      args[0], base::DictValue()
+                   .Set("values", std::move(values))
+                   .Set("options", std::move(options))
+                   .Set("limits", std::move(limits))
+                   .Set("osVersion", computer.platform_version)
+                   .Set("system", computer.platform)
+                   .Set("processor", computer.architecture)
+                   .Set("scale", web_ui()->GetDeviceScaleFactor()));
+}
+
+void SiteInfoHandler::HandleCheckSiteInfo(const base::ListValue& args) {
+  AllowJavascript();
+  CheckedValues checked = CheckValues(args[1].GetDict());
+  base::DictValue values;
+  for (auto& [field, value] : checked.accepted) {
+    values.Set(field->name, std::move(value));
+  }
+  ResolveJavascriptCallback(args[0],
+                            base::DictValue()
+                                .Set("values", std::move(values))
+                                .Set("refused", std::move(checked.refused)));
 }
 
 void SiteInfoHandler::HandleSetSiteInfo(const base::ListValue& args) {
   AllowJavascript();
-  const base::DictValue& input = args[1].GetDict();
-  std::vector<std::pair<const char*, std::string>> accepted;
-  base::ListValue refused;
-  for (const Field& field : phantom_site_info::GetFields()) {
-    const std::string* text = input.FindString(field.name);
-    if (!text) {
-      continue;
-    }
-    if (std::optional<std::string> value =
-            phantom_site_info::Normalize(field.pref, *text)) {
-      accepted.emplace_back(field.pref, *std::move(value));
-    } else {
-      refused.Append(field.name);
+  const CheckedValues checked = CheckValues(args[1].GetDict());
+  if (checked.refused.empty()) {
+    for (const auto& [field, value] : checked.accepted) {
+      profile_->GetPrefs()->SetString(field->pref, value);
     }
   }
-  if (refused.empty()) {
-    for (const auto& [pref, value] : accepted) {
-      profile_->GetPrefs()->SetString(pref, value);
-    }
-  }
-  ResolveJavascriptCallback(args[0], refused);
+  ResolveJavascriptCallback(args[0], checked.refused);
 }
 
 void SiteInfoHandler::HandleGetChangedCount(const base::ListValue& args) {

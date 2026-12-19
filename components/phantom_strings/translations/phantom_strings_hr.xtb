@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Spremljeno</translation>
 <translation id="2743906541916312238">Možete odabrati što web-lokacije vide umjesto stvarnih vrijednosti. Prazno polje daje im stvarnu vrijednost.</translation>
 <translation id="2766348223261098352">Web-lokacije s https:// otvarale bi se bez proxyja. Unesite HTTPS proxy ili SOCKS poslužitelj.</translation>
+<translation id="2787456405556272978">Polja su ispunjena podacima iz datoteke <ph name="FILE" />. Vrijednosti će se primijeniti kada ih spremite.</translation>
 <translation id="2805641238887118362">Upotrebljavaju se proxy postavke računala</translation>
 <translation id="2864738694809993477">HTTPS proxy</translation>
 <translation id="2898231248519671168">Prema mjerenju preglednika</translation>
 <translation id="2959523800415091754">Upotrijebi proxy postavke računala</translation>
 <translation id="3441653493275994384">Zaslon</translation>
+<translation id="3464574438355050527">Izvezi vrijednosti</translation>
 <translation id="3547954654003013442">Proxy postavke</translation>
 <translation id="3589721283676262955">Primjer: .example.org, intranet, 192.168.1.0/24. Ovom se računalu (localhost, 127.0.0.1, ::1) uvijek pristupa bez proxyja.</translation>
 <translation id="3644896802912593514">Širina</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Ograničenje prostora za pohranu u MB</translation>
 <translation id="4255540211798886751">Geografska širina</translation>
 <translation id="4275332782077303656">Od <ph name="MIN" /> do <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Preglednik ne može upotrijebiti ovu datoteku. Datoteka je oštećena ili je druge vrste.</translation>
 <translation id="5001605210539448813">To je samo broj koji web-lokacije vide. Preglednik se i dalje ravna prema stvarnom slobodnom prostoru.</translation>
 <translation id="5027378039654474573">Unesite barem jedan proxy</translation>
 <translation id="5049109297521609200">Stranice za preuzimanje na temelju toga odabiru datoteku. Neke web-lokacije mogu otkriti stvarnu vrstu.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Adresa za automatsku konfiguraciju proxyja</translation>
 <translation id="5490663281875878631">Vrijeme na web-lokacijama, uključujući kalendare i e-poštu, prikazuje se prema vašem odabiru.</translation>
 <translation id="5493883466032840609">Arhitektura (WebGPU)</translation>
+<translation id="5576447161885974762">Poništi uvoz</translation>
 <translation id="5646376287012673985">Lokacija</translation>
 <translation id="5814126672212206791">Vrsta veze</translation>
 <translation id="5860033963881614850">Isključeno</translation>
+<translation id="6110112964571667195">Ova je datoteka za drugu vrstu računala: <ph name="OTHER_COMPUTER" />. Vrsta ovog računala: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Mala slova, znamenke i spojnice, na primjer metal-3</translation>
 <translation id="6239131942314889619">Web-lokacije vide samo jedan zaslon ove veličine. Veličina stranice i dalje je stvarna. Neke igre na cijelom zaslonu možda neće biti odgovarajuće veličine.</translation>
 <translation id="6263743828275173823">Najviše 64 znaka: slova, znamenke i simboli, s barem jednom znamenkom i bez navodnika</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">Upozorenja samog preglednika i polja za datum u obrascima ne mijenjaju se.</translation>
 <translation id="646727171725540434">HTTP proxy</translation>
 <translation id="6501960642674829622">Jezik preglednika: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Izvezena datoteka sadrži vrstu ovog računala, na primjer macOS ARM, ali nikada ne sadrži vašu lokaciju.</translation>
 <translation id="6657585470893396449">Zaporka</translation>
 <translation id="6694018692653151375">Preglednici na Linuxu šalju praznu verziju. Ako ovdje unesete vrijednost, isticat ćete se.</translation>
 <translation id="6818889148537449468">Format datuma i brojeva</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Automatski otkrij proxy postavke za ovu mrežu</translation>
 <translation id="7072770701895570330">SOCKS poslužitelj</translation>
 <translation id="7234522620025253023">Uz SOCKS v4 ovo računalo traži IP adrese web-lokacija. Vaša mreža može vidjeti koje web-lokacije otvarate.</translation>
+<translation id="7376703799607932188">Kada spremite promjene, web-lokacije će ponovo dobivati stvarnu vrijednost za sljedeće: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Uvezi vrijednosti</translation>
+<translation id="7488498708441521185">Veličina zaslona potječe sa zaslona čije se skaliranje razlikuje od skaliranja ovog zaslona. Web-lokacije mogu primijetiti razliku.</translation>
+<translation id="7578402376305887656">Ništa nije uvezeno. Preglednik ne prihvaća vrijednost za sljedeće: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">Grafička kartica (WebGL)</translation>
 <translation id="7737669405230747768">Sakriva vašu IP adresu od web-lokacija s audiopozivima i videopozivima. Neki se pozivi možda neće uspostaviti.</translation>
 <translation id="7759809451544302770">Izborno</translation>

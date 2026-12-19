@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Saved</translation>
 <translation id="2743906541916312238">You can choose what sites see in place of the real values. An empty field gives them the real one.</translation>
 <translation id="2766348223261098352">https:// sites would open without a proxy. Enter an HTTPS proxy or a SOCKS server.</translation>
+<translation id="2787456405556272978">The fields were filled in from <ph name="FILE" />. The values take effect when you save.</translation>
 <translation id="2805641238887118362">Using your computer's proxy settings</translation>
 <translation id="2864738694809993477">HTTPS proxy</translation>
 <translation id="2898231248519671168">Measured by the browser</translation>
 <translation id="2959523800415091754">Use your computer's proxy settings</translation>
 <translation id="3441653493275994384">Screen</translation>
+<translation id="3464574438355050527">Export values</translation>
 <translation id="3547954654003013442">Proxy settings</translation>
 <translation id="3589721283676262955">Example: .example.org, intranet, 192.168.1.0/24. This computer (localhost, 127.0.0.1, ::1) is always reached without the proxy.</translation>
 <translation id="3644896802912593514">Width</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Storage limit in MB</translation>
 <translation id="4255540211798886751">Latitude</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> to <ph name="MAX" /></translation>
+<translation id="4512671416583568968">The browser cannot use this file. It is damaged or of another kind.</translation>
 <translation id="5001605210539448813">Only the number that sites see. The browser still goes by the real free space.</translation>
 <translation id="5027378039654474573">Enter at least one proxy</translation>
 <translation id="5049109297521609200">Download pages choose a file by this. Some sites can find the real type.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Automatic proxy configuration address</translation>
 <translation id="5490663281875878631">Times on sites follow your choice, calendars and email too.</translation>
 <translation id="5493883466032840609">WebGPU architecture</translation>
+<translation id="5576447161885974762">Undo the import</translation>
 <translation id="5646376287012673985">Location</translation>
 <translation id="5814126672212206791">Connection type</translation>
 <translation id="5860033963881614850">Off</translation>
+<translation id="6110112964571667195">This file is for another type of computer: <ph name="OTHER_COMPUTER" />. Type of this computer: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Lowercase letters, digits and hyphens, for example, metal-3</translation>
 <translation id="6239131942314889619">Sites see a single screen of this size. The size of the page is still the real one. Some full-screen games may not fit.</translation>
 <translation id="6263743828275173823">Up to 64 letters, digits and signs, with a digit and without quotes</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">The browser's own warnings and date fields in forms do not change.</translation>
 <translation id="646727171725540434">HTTP proxy</translation>
 <translation id="6501960642674829622">Browser language: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">An exported file contains the type of this computer, such as macOS ARM, but never your location.</translation>
 <translation id="6657585470893396449">Password</translation>
 <translation id="6694018692653151375">Browsers on Linux send an empty version. A value here makes you stand out.</translation>
 <translation id="6818889148537449468">Format of dates and numbers</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Auto-detect proxy settings for this network</translation>
 <translation id="7072770701895570330">SOCKS server</translation>
 <translation id="7234522620025253023">SOCKS v4 looks up site names on this computer. Your network can see which sites you open.</translation>
+<translation id="7376703799607932188">After you save, sites get the real value again for: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Import values</translation>
+<translation id="7488498708441521185">The screen size is from a display with a different scaling than this one. Sites can notice the difference.</translation>
+<translation id="7578402376305887656">Nothing was imported. The browser does not accept the value for: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">WebGL graphics card</translation>
 <translation id="7737669405230747768">Hides your IP address from sites with audio and video calls. Some calls may not connect.</translation>
 <translation id="7759809451544302770">Optional</translation>

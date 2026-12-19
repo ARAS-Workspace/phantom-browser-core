@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Salva</translation>
 <translation id="2743906541916312238">Você pode escolher o que os sites veem no lugar dos valores reais. Se um campo ficar vazio, eles recebem o valor real.</translation>
 <translation id="2766348223261098352">Os sites https:// seriam abertos sem proxy. Insira um proxy HTTPS ou um servidor SOCKS.</translation>
+<translation id="2787456405556272978">Os campos foram preenchidos a partir de <ph name="FILE" />. Os valores vão entrar em vigor quando você salvar.</translation>
 <translation id="2805641238887118362">Usando as configurações de proxy do computador</translation>
 <translation id="2864738694809993477">Proxy HTTPS</translation>
 <translation id="2898231248519671168">Medido pelo navegador</translation>
 <translation id="2959523800415091754">Usar as configurações de proxy do computador</translation>
 <translation id="3441653493275994384">Tela</translation>
+<translation id="3464574438355050527">Exportar valores</translation>
 <translation id="3547954654003013442">Configurações de proxy</translation>
 <translation id="3589721283676262955">Exemplo: .example.org, intranet, 192.168.1.0/24. Este computador (localhost, 127.0.0.1, ::1) é sempre acessado sem o proxy.</translation>
 <translation id="3644896802912593514">Largura</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Limite de armazenamento em MB</translation>
 <translation id="4255540211798886751">Latitude</translation>
 <translation id="4275332782077303656">De <ph name="MIN" /> a <ph name="MAX" /></translation>
+<translation id="4512671416583568968">O navegador não pode usar este arquivo. Ele está corrompido ou é de outro tipo.</translation>
 <translation id="5001605210539448813">É apenas o número que os sites veem. O navegador continua se baseando no espaço livre real.</translation>
 <translation id="5027378039654474573">Insira pelo menos um proxy</translation>
 <translation id="5049109297521609200">As páginas de download escolhem o arquivo com base nisso. Alguns sites conseguem descobrir o tipo real.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Endereço de configuração automática de proxy</translation>
 <translation id="5490663281875878631">Os horários nos sites seguem sua escolha, inclusive em agendas e e-mails.</translation>
 <translation id="5493883466032840609">Arquitetura (WebGPU)</translation>
+<translation id="5576447161885974762">Desfazer importação</translation>
 <translation id="5646376287012673985">Local</translation>
 <translation id="5814126672212206791">Tipo de conexão</translation>
 <translation id="5860033963881614850">Desativado</translation>
+<translation id="6110112964571667195">Este arquivo é para outro tipo de computador: <ph name="OTHER_COMPUTER" />. Tipo deste computador: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Letras minúsculas, números e hifens, por exemplo, metal-3</translation>
 <translation id="6239131942314889619">Os sites veem uma única tela deste tamanho. O tamanho da página continua sendo o real. Alguns jogos em tela cheia podem não se ajustar bem.</translation>
 <translation id="6263743828275173823">Até 64 letras, números e símbolos, com pelo menos um número e sem aspas</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">Os avisos e os campos de data do próprio navegador em formulários não mudam.</translation>
 <translation id="646727171725540434">Proxy HTTP</translation>
 <translation id="6501960642674829622">Idioma do navegador: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Um arquivo exportado contém o tipo deste computador, como macOS ARM, mas nunca o seu local.</translation>
 <translation id="6657585470893396449">Senha</translation>
 <translation id="6694018692653151375">Os navegadores no Linux enviam uma versão vazia. Um valor aqui diferencia você dos outros usuários.</translation>
 <translation id="6818889148537449468">Formato de datas e números</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Detectar automaticamente as configurações de proxy desta rede</translation>
 <translation id="7072770701895570330">Servidor SOCKS</translation>
 <translation id="7234522620025253023">O SOCKS v4 resolve os nomes dos sites neste computador. Sua rede pode ver quais sites você abre.</translation>
+<translation id="7376703799607932188">Depois que você salvar, os sites voltarão a receber o valor real de: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Importar valores</translation>
+<translation id="7488498708441521185">O tamanho da tela vem de uma tela com uma escala diferente da usada nesta. Os sites podem perceber a diferença.</translation>
+<translation id="7578402376305887656">Nada foi importado. O navegador não aceita o valor de: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">Placa de vídeo (WebGL)</translation>
 <translation id="7737669405230747768">Oculta seu endereço IP dos sites com chamadas de áudio e vídeo. Algumas chamadas podem não se conectar.</translation>
 <translation id="7759809451544302770">Opcional</translation>

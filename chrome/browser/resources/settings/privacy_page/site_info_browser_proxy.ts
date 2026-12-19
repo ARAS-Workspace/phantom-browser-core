@@ -28,10 +28,26 @@ export interface SiteInfo {
   limits: Partial<Record<SiteInfoField, [number, number]>>;
   /** The real version of the system. Empty on Linux. */
   osVersion: string;
+  /** The real system, such as "macOS", and processor, such as "arm". */
+  system: string;
+  processor: string;
+  /** The scale of the display. */
+  scale: number;
+}
+
+export interface CheckedSiteInfo {
+  /** The accepted fields in the form that is saved. */
+  values: Partial<Record<SiteInfoField, string>>;
+  /** The fields that do not take their text. */
+  refused: SiteInfoField[];
 }
 
 export interface SiteInfoBrowserProxy {
   getSiteInfo(): Promise<SiteInfo>;
+
+  /** Checks the given fields as setSiteInfo() does. Saves nothing. */
+  checkSiteInfo(values: Partial<Record<SiteInfoField, string>>):
+      Promise<CheckedSiteInfo>;
 
   /**
    * Saves the given fields. Resolves with the ones that do not take their text.
@@ -50,6 +66,10 @@ export interface SiteInfoBrowserProxy {
 export class SiteInfoBrowserProxyImpl implements SiteInfoBrowserProxy {
   getSiteInfo() {
     return sendWithPromise<SiteInfo>('getSiteInfo');
+  }
+
+  checkSiteInfo(values: Partial<Record<SiteInfoField, string>>) {
+    return sendWithPromise<CheckedSiteInfo>('checkSiteInfo', values);
   }
 
   setSiteInfo(values: Partial<Record<SiteInfoField, string>>) {

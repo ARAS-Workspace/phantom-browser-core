@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Disimpan</translation>
 <translation id="2743906541916312238">Anda boleh memilih nilai yang dilihat oleh tapak sebagai ganti nilai sebenar. Medan yang kosong memberikan nilai sebenar kepada tapak.</translation>
 <translation id="2766348223261098352">Tapak https:// akan dibuka tanpa proksi. Masukkan proksi HTTPS atau pelayan SOCKS.</translation>
+<translation id="2787456405556272978">Medan telah diisi daripada <ph name="FILE" />. Nilai ini akan berkuat kuasa apabila anda menyimpannya.</translation>
 <translation id="2805641238887118362">Menggunakan tetapan proksi komputer anda</translation>
 <translation id="2864738694809993477">Proksi HTTPS</translation>
 <translation id="2898231248519671168">Diukur oleh penyemak imbas</translation>
 <translation id="2959523800415091754">Gunakan tetapan proksi komputer anda</translation>
 <translation id="3441653493275994384">Skrin</translation>
+<translation id="3464574438355050527">Eksport nilai</translation>
 <translation id="3547954654003013442">Tetapan proksi</translation>
 <translation id="3589721283676262955">Contoh: .example.org, intranet, 192.168.1.0/24. Komputer ini (localhost, 127.0.0.1, ::1) sentiasa dicapai tanpa proksi.</translation>
 <translation id="3644896802912593514">Lebar</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Had storan dalam MB</translation>
 <translation id="4255540211798886751">Latitud</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> hingga <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Penyemak imbas tidak dapat menggunakan fail ini. Fail ini rosak atau merupakan jenis fail lain.</translation>
 <translation id="5001605210539448813">Ini hanyalah nombor yang dilihat oleh tapak. Penyemak imbas masih mengikut ruang kosong yang sebenar.</translation>
 <translation id="5027378039654474573">Masukkan sekurang-kurangnya satu proksi</translation>
 <translation id="5049109297521609200">Halaman muat turun memilih fail berdasarkan jenis ini. Sesetengah tapak dapat mengetahui jenis yang sebenar.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Alamat konfigurasi proksi automatik</translation>
 <translation id="5490663281875878631">Masa pada tapak mengikut pilihan anda, termasuk pada kalendar dan e-mel.</translation>
 <translation id="5493883466032840609">Seni bina WebGPU</translation>
+<translation id="5576447161885974762">Buat asal import</translation>
 <translation id="5646376287012673985">Lokasi</translation>
 <translation id="5814126672212206791">Jenis sambungan</translation>
 <translation id="5860033963881614850">Dimatikan</translation>
+<translation id="6110112964571667195">Fail ini adalah untuk jenis komputer lain: <ph name="OTHER_COMPUTER" />. Jenis komputer ini: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Huruf kecil, digit dan tanda sempang, contohnya metal-3</translation>
 <translation id="6239131942314889619">Tapak melihat satu skrin sahaja dengan saiz ini. Saiz halaman masih yang sebenar. Sesetengah permainan skrin penuh mungkin tidak padan dengan skrin.</translation>
 <translation id="6263743828275173823">Maksimum 64 huruf, digit dan simbol, dengan sekurang-kurangnya satu digit dan tanpa tanda petikan</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">Amaran daripada penyemak imbas sendiri dan medan tarikh dalam borang tidak berubah.</translation>
 <translation id="646727171725540434">Proksi HTTP</translation>
 <translation id="6501960642674829622">Bahasa penyemak imbas: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Fail yang dieksport mengandungi jenis komputer ini, seperti macOS ARM, tetapi tidak sekali-kali mengandungi lokasi anda.</translation>
 <translation id="6657585470893396449">Kata laluan</translation>
 <translation id="6694018692653151375">Penyemak imbas pada Linux menghantar versi kosong. Nilai di sini membuatkan anda menonjol.</translation>
 <translation id="6818889148537449468">Format tarikh dan nombor</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Kesan tetapan proksi secara automatik untuk rangkaian ini</translation>
 <translation id="7072770701895570330">Pelayan SOCKS</translation>
 <translation id="7234522620025253023">Dengan SOCKS v4, carian nama tapak dilakukan oleh komputer ini. Rangkaian anda dapat melihat tapak yang anda buka.</translation>
+<translation id="7376703799607932188">Selepas anda menyimpan, tapak akan mendapat semula nilai sebenar untuk: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Import nilai</translation>
+<translation id="7488498708441521185">Saiz skrin berasal daripada skrin yang penskalaannya berbeza daripada skrin ini. Tapak dapat menyedari perbezaannya.</translation>
+<translation id="7578402376305887656">Tiada nilai yang diimport. Penyemak imbas menolak nilai untuk: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">Kad grafik WebGL</translation>
 <translation id="7737669405230747768">Menyembunyikan alamat IP anda daripada tapak yang mempunyai panggilan audio dan video. Sesetengah panggilan mungkin tidak dapat disambungkan.</translation>
 <translation id="7759809451544302770">Pilihan</translation>

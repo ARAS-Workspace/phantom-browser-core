@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">Đã lưu</translation>
 <translation id="2743906541916312238">Bạn có thể chọn những gì trang web thấy thay cho giá trị thực. Nếu bạn để trống một trường, trang web sẽ nhận được giá trị thực.</translation>
 <translation id="2766348223261098352">Các trang web https:// sẽ mở mà không qua proxy. Hãy nhập proxy HTTPS hoặc máy chủ SOCKS.</translation>
+<translation id="2787456405556272978">Các trường đã được điền từ tệp <ph name="FILE" />. Các giá trị sẽ có hiệu lực khi bạn lưu.</translation>
 <translation id="2805641238887118362">Đang sử dụng cài đặt proxy trên máy tính của bạn</translation>
 <translation id="2864738694809993477">Proxy HTTPS</translation>
 <translation id="2898231248519671168">Do trình duyệt đo</translation>
 <translation id="2959523800415091754">Sử dụng cài đặt proxy trên máy tính của bạn</translation>
 <translation id="3441653493275994384">Màn hình</translation>
+<translation id="3464574438355050527">Xuất giá trị ra tệp</translation>
 <translation id="3547954654003013442">Cài đặt proxy</translation>
 <translation id="3589721283676262955">Ví dụ: .example.org, intranet, 192.168.1.0/24. Máy tính này (localhost, 127.0.0.1, ::1) luôn được truy cập mà không qua proxy.</translation>
 <translation id="3644896802912593514">Chiều rộng</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">Giới hạn lưu trữ (MB)</translation>
 <translation id="4255540211798886751">Vĩ độ</translation>
 <translation id="4275332782077303656">Từ <ph name="MIN" /> đến <ph name="MAX" /></translation>
+<translation id="4512671416583568968">Trình duyệt không thể sử dụng tệp này. Tệp bị hỏng hoặc thuộc loại khác.</translation>
 <translation id="5001605210539448813">Đây chỉ là con số mà trang web thấy. Trình duyệt vẫn căn cứ vào dung lượng trống thực.</translation>
 <translation id="5027378039654474573">Nhập ít nhất một proxy</translation>
 <translation id="5049109297521609200">Các trang tải xuống dựa vào thông tin này để chọn tệp. Một số trang web có thể phát hiện ra loại bộ xử lý thực.</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">Địa chỉ cấu hình proxy tự động</translation>
 <translation id="5490663281875878631">Giờ trên các trang web sẽ theo lựa chọn của bạn, kể cả trong lịch và email.</translation>
 <translation id="5493883466032840609">Kiến trúc WebGPU</translation>
+<translation id="5576447161885974762">Hoàn tác việc nhập từ tệp</translation>
 <translation id="5646376287012673985">Vị trí</translation>
 <translation id="5814126672212206791">Loại kết nối</translation>
 <translation id="5860033963881614850">Đang tắt</translation>
+<translation id="6110112964571667195">Tệp này dành cho loại máy tính khác: <ph name="OTHER_COMPUTER" />. Loại của máy tính này: <ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">Chữ cái viết thường, chữ số và dấu gạch nối, ví dụ: metal-3</translation>
 <translation id="6239131942314889619">Trang web chỉ thấy một màn hình có kích thước này. Kích thước trang vẫn là kích thước thực. Một số trò chơi toàn màn hình có thể không vừa với màn hình.</translation>
 <translation id="6263743828275173823">Tối đa 64 chữ cái, chữ số và ký hiệu, phải có chữ số và không có dấu nháy</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">Cảnh báo của chính trình duyệt và trường ngày trong biểu mẫu không thay đổi.</translation>
 <translation id="646727171725540434">Proxy HTTP</translation>
 <translation id="6501960642674829622">Ngôn ngữ trình duyệt: <ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">Tệp đã xuất có ghi loại của máy tính này, chẳng hạn như macOS ARM, nhưng không bao giờ ghi vị trí của bạn.</translation>
 <translation id="6657585470893396449">Mật khẩu</translation>
 <translation id="6694018692653151375">Các trình duyệt trên Linux gửi phiên bản trống. Nếu nhập giá trị ở đây, bạn sẽ dễ bị chú ý.</translation>
 <translation id="6818889148537449468">Định dạng ngày và số</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">Tự động phát hiện cài đặt proxy cho mạng này</translation>
 <translation id="7072770701895570330">Máy chủ SOCKS</translation>
 <translation id="7234522620025253023">SOCKS v4 tra cứu tên trang web ngay trên máy tính này. Mạng của bạn có thể thấy bạn mở những trang web nào.</translation>
+<translation id="7376703799607932188">Sau khi bạn lưu, trang web sẽ lại nhận được giá trị thực của: <ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">Nhập giá trị từ tệp</translation>
+<translation id="7488498708441521185">Kích thước màn hình được lấy từ một màn hình có tỷ lệ hiển thị khác với màn hình này. Trang web có thể nhận ra sự khác biệt đó.</translation>
+<translation id="7578402376305887656">Không có giá trị nào được nhập từ tệp. Trình duyệt không chấp nhận giá trị của: <ph name="FIELDS" /></translation>
 <translation id="768917650209391873">Card đồ hoạ WebGL</translation>
 <translation id="7737669405230747768">Ẩn địa chỉ IP của bạn với các trang web có cuộc gọi thoại và video. Một số cuộc gọi có thể không kết nối được.</translation>
 <translation id="7759809451544302770">Không bắt buộc</translation>

@@ -27,11 +27,13 @@
 <translation id="2631006050119455616">已儲存</translation>
 <translation id="2743906541916312238">你可以選擇要讓網站看到的值，取代實際值。欄位留空時，網站會取得實際值。</translation>
 <translation id="2766348223261098352">開啟 https:// 網站時將不會使用 Proxy。請輸入 HTTPS Proxy 或 SOCKS 伺服器。</translation>
+<translation id="2787456405556272978">已使用 <ph name="FILE" /> 中的值填寫欄位。這些值會在你儲存後生效。</translation>
 <translation id="2805641238887118362">正在使用電腦的 Proxy 設定</translation>
 <translation id="2864738694809993477">HTTPS Proxy</translation>
 <translation id="2898231248519671168">由瀏覽器測量</translation>
 <translation id="2959523800415091754">使用電腦的 Proxy 設定</translation>
 <translation id="3441653493275994384">螢幕</translation>
+<translation id="3464574438355050527">匯出值</translation>
 <translation id="3547954654003013442">Proxy 設定</translation>
 <translation id="3589721283676262955">例如：.example.org, intranet, 192.168.1.0/24。連線到這部電腦 (localhost、127.0.0.1、::1) 時，一律不使用 Proxy。</translation>
 <translation id="3644896802912593514">寬度</translation>
@@ -42,6 +44,7 @@
 <translation id="4059798278462901486">儲存空間上限 (MB)</translation>
 <translation id="4255540211798886751">緯度</translation>
 <translation id="4275332782077303656"><ph name="MIN" /> 到 <ph name="MAX" /></translation>
+<translation id="4512671416583568968">瀏覽器無法使用這個檔案。檔案已損毀或屬於其他類型。</translation>
 <translation id="5001605210539448813">這只是網站看到的數字。瀏覽器仍會以實際的可用空間為準。</translation>
 <translation id="5027378039654474573">請至少輸入一個 Proxy</translation>
 <translation id="5049109297521609200">提供下載的網頁會據此選擇檔案。部分網站可以找出實際類型。</translation>
@@ -54,9 +57,11 @@
 <translation id="547506118026638362">自動 Proxy 設定網址</translation>
 <translation id="5490663281875878631">網站上的時間會以你選擇的時區為準，日曆和電子郵件也一樣。</translation>
 <translation id="5493883466032840609">WebGPU 架構</translation>
+<translation id="5576447161885974762">復原匯入</translation>
 <translation id="5646376287012673985">位置</translation>
 <translation id="5814126672212206791">連線類型</translation>
 <translation id="5860033963881614850">關閉</translation>
+<translation id="6110112964571667195">這個檔案適用於其他類型的電腦：<ph name="OTHER_COMPUTER" />。這部電腦的類型：<ph name="THIS_COMPUTER" /></translation>
 <translation id="6136018714429107506">請使用小寫英文字母、數字和連字號，例如 metal-3</translation>
 <translation id="6239131942314889619">網站只會看到一個這種大小的螢幕。網頁大小仍是實際值。部分全螢幕遊戲可能與螢幕大小不符。</translation>
 <translation id="6263743828275173823">最多 64 個英文字母、數字和符號，必須包含數字，且不得包含引號</translation>
@@ -65,6 +70,7 @@
 <translation id="6433168862976629446">瀏覽器本身在表單中顯示的警告和日期欄位不會改變。</translation>
 <translation id="646727171725540434">HTTP Proxy</translation>
 <translation id="6501960642674829622">瀏覽器語言：<ph name="LANGUAGE" /></translation>
+<translation id="6520770507286722133">匯出的檔案會包含這部電腦的類型，例如 macOS ARM，但絕不會包含你的位置資訊。</translation>
 <translation id="6657585470893396449">密碼</translation>
 <translation id="6694018692653151375">Linux 上的瀏覽器會傳送空白的版本。在這裡填入值會讓你特別顯眼。</translation>
 <translation id="6818889148537449468">日期和數字格式</translation>
@@ -77,6 +83,10 @@
 <translation id="7047626743808023828">自動偵測這個網路的 Proxy 設定</translation>
 <translation id="7072770701895570330">SOCKS 伺服器</translation>
 <translation id="7234522620025253023">SOCKS v4 會在這部電腦上查詢網站名稱。你使用的網路可以看到你開啟哪些網站。</translation>
+<translation id="7376703799607932188">儲存後，網站會重新取得以下欄位的實際值：<ph name="FIELDS" /></translation>
+<translation id="7405243469966975885">匯入值</translation>
+<translation id="7488498708441521185">這個螢幕大小來自一部與目前顯示器縮放比例不同的顯示器。網站可能會察覺這項差異。</translation>
+<translation id="7578402376305887656">未匯入任何值。瀏覽器不接受以下欄位的值：<ph name="FIELDS" /></translation>
 <translation id="768917650209391873">WebGL 顯示卡</translation>
 <translation id="7737669405230747768">對提供語音和視訊通話的網站隱藏你的 IP 位址。部分通話可能無法接通。</translation>
 <translation id="7759809451544302770">選填</translation>
