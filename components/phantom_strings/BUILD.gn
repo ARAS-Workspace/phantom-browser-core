@@ -1,0 +1,17 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/locales.gni")
+import("//tools/grit/grit_rule.gni")
+
+# The text of the settings that Phantom Browser adds, in the languages of the
+# packages.
+grit_strings("phantom_strings") {
+  source = "phantom_strings.grd"
+  inputs = process_file_template(
+          locales_without_pseudolocales - [ "en-US" ],
+          [ "translations/phantom_strings_{{source_name_part}}.xtb" ])
+  outputs = [ "grit/phantom_strings.h" ]
+  locales = locales_with_pseudolocales
+}

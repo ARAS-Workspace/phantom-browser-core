@@ -967,6 +967,10 @@
     "META": {"join": 2},
     "messages": [7140],
   },
+  "components/phantom_strings/phantom_strings.grd": {
+    "META": {"sizes": {"messages": [200]}},
+    "messages": [7160],
+  },
   # components/policy/resources/policy_templates.grd and
   # components/policy/resources/policy_templates.build.grd must share the same
   # id because they are based on the same structure, however they are used in

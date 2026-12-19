@@ -1,0 +1,417 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+The text of the settings that Phantom Browser adds. The translations are in this
+repository, see translations/.
+-->
+<grit latest_public_release="0" current_release="1"
+      source_lang_id="en">
+  <outputs>
+    <output filename="grit/phantom_strings.h" type="rc_header">
+      <emit emit_type='prepend'></emit>
+    </output>
+    <output filename="phantom_strings_af.pak" type="data_package" lang="af" />
+    <output filename="phantom_strings_am.pak" type="data_package" lang="am" />
+    <output filename="phantom_strings_ar.pak" type="data_package" lang="ar" />
+    <output filename="phantom_strings_bg.pak" type="data_package" lang="bg" />
+    <output filename="phantom_strings_bn.pak" type="data_package" lang="bn" />
+    <output filename="phantom_strings_ca.pak" type="data_package" lang="ca" />
+    <output filename="phantom_strings_cs.pak" type="data_package" lang="cs" />
+    <output filename="phantom_strings_da.pak" type="data_package" lang="da" />
+    <output filename="phantom_strings_de.pak" type="data_package" lang="de" />
+    <output filename="phantom_strings_el.pak" type="data_package" lang="el" />
+    <output filename="phantom_strings_en-GB.pak" type="data_package" lang="en-GB" />
+    <output filename="phantom_strings_en-US.pak" type="data_package" lang="en" />
+    <output filename="phantom_strings_es.pak" type="data_package" lang="es" />
+    <output filename="phantom_strings_es-419.pak" type="data_package" lang="es-419" />
+    <output filename="phantom_strings_et.pak" type="data_package" lang="et" />
+    <output filename="phantom_strings_fa.pak" type="data_package" lang="fa" />
+    <output filename="phantom_strings_fi.pak" type="data_package" lang="fi" />
+    <output filename="phantom_strings_fil.pak" type="data_package" lang="fil" />
+    <output filename="phantom_strings_fr.pak" type="data_package" lang="fr" />
+    <output filename="phantom_strings_gu.pak" type="data_package" lang="gu" />
+    <output filename="phantom_strings_he.pak" type="data_package" lang="he" />
+    <output filename="phantom_strings_hi.pak" type="data_package" lang="hi" />
+    <output filename="phantom_strings_hr.pak" type="data_package" lang="hr" />
+    <output filename="phantom_strings_hu.pak" type="data_package" lang="hu" />
+    <output filename="phantom_strings_id.pak" type="data_package" lang="id" />
+    <output filename="phantom_strings_it.pak" type="data_package" lang="it" />
+    <output filename="phantom_strings_ja.pak" type="data_package" lang="ja" />
+    <output filename="phantom_strings_kn.pak" type="data_package" lang="kn" />
+    <output filename="phantom_strings_ko.pak" type="data_package" lang="ko" />
+    <output filename="phantom_strings_lt.pak" type="data_package" lang="lt" />
+    <output filename="phantom_strings_lv.pak" type="data_package" lang="lv" />
+    <output filename="phantom_strings_ml.pak" type="data_package" lang="ml" />
+    <output filename="phantom_strings_mr.pak" type="data_package" lang="mr" />
+    <output filename="phantom_strings_ms.pak" type="data_package" lang="ms" />
+    <output filename="phantom_strings_nb.pak" type="data_package" lang="nb" />
+    <output filename="phantom_strings_nl.pak" type="data_package" lang="nl" />
+    <output filename="phantom_strings_pl.pak" type="data_package" lang="pl" />
+    <output filename="phantom_strings_pt-BR.pak" type="data_package" lang="pt-BR" />
+    <output filename="phantom_strings_pt-PT.pak" type="data_package" lang="pt-PT" />
+    <output filename="phantom_strings_ro.pak" type="data_package" lang="ro" />
+    <output filename="phantom_strings_ru.pak" type="data_package" lang="ru" />
+    <output filename="phantom_strings_sk.pak" type="data_package" lang="sk" />
+    <output filename="phantom_strings_sl.pak" type="data_package" lang="sl" />
+    <output filename="phantom_strings_sr.pak" type="data_package" lang="sr" />
+    <output filename="phantom_strings_sv.pak" type="data_package" lang="sv" />
+    <output filename="phantom_strings_sw.pak" type="data_package" lang="sw" />
+    <output filename="phantom_strings_ta.pak" type="data_package" lang="ta" />
+    <output filename="phantom_strings_te.pak" type="data_package" lang="te" />
+    <output filename="phantom_strings_th.pak" type="data_package" lang="th" />
+    <output filename="phantom_strings_tr.pak" type="data_package" lang="tr" />
+    <output filename="phantom_strings_uk.pak" type="data_package" lang="uk" />
+    <output filename="phantom_strings_ur.pak" type="data_package" lang="ur" />
+    <output filename="phantom_strings_vi.pak" type="data_package" lang="vi" />
+    <output filename="phantom_strings_zh-CN.pak" type="data_package" lang="zh-CN" />
+    <output filename="phantom_strings_zh-TW.pak" type="data_package" lang="zh-TW" />
+    <output filename="phantom_strings_ar-XB.pak" type="data_package" lang="ar-XB" />
+    <output filename="phantom_strings_en-XA.pak" type="data_package" lang="en-XA" />
+  </outputs>
+  <translations>
+    <file path="translations/phantom_strings_af.xtb" lang="af" />
+    <file path="translations/phantom_strings_am.xtb" lang="am" />
+    <file path="translations/phantom_strings_ar.xtb" lang="ar" />
+    <file path="translations/phantom_strings_bg.xtb" lang="bg" />
+    <file path="translations/phantom_strings_bn.xtb" lang="bn" />
+    <file path="translations/phantom_strings_ca.xtb" lang="ca" />
+    <file path="translations/phantom_strings_cs.xtb" lang="cs" />
+    <file path="translations/phantom_strings_da.xtb" lang="da" />
+    <file path="translations/phantom_strings_de.xtb" lang="de" />
+    <file path="translations/phantom_strings_el.xtb" lang="el" />
+    <file path="translations/phantom_strings_en-GB.xtb" lang="en-GB" />
+    <file path="translations/phantom_strings_es.xtb" lang="es" />
+    <file path="translations/phantom_strings_es-419.xtb" lang="es-419" />
+    <file path="translations/phantom_strings_et.xtb" lang="et" />
+    <file path="translations/phantom_strings_fa.xtb" lang="fa" />
+    <file path="translations/phantom_strings_fi.xtb" lang="fi" />
+    <file path="translations/phantom_strings_fil.xtb" lang="fil" />
+    <file path="translations/phantom_strings_fr.xtb" lang="fr" />
+    <file path="translations/phantom_strings_gu.xtb" lang="gu" />
+    <file path="translations/phantom_strings_he.xtb" lang="he" />
+    <file path="translations/phantom_strings_hi.xtb" lang="hi" />
+    <file path="translations/phantom_strings_hr.xtb" lang="hr" />
+    <file path="translations/phantom_strings_hu.xtb" lang="hu" />
+    <file path="translations/phantom_strings_id.xtb" lang="id" />
+    <file path="translations/phantom_strings_it.xtb" lang="it" />
+    <file path="translations/phantom_strings_ja.xtb" lang="ja" />
+    <file path="translations/phantom_strings_kn.xtb" lang="kn" />
+    <file path="translations/phantom_strings_ko.xtb" lang="ko" />
+    <file path="translations/phantom_strings_lt.xtb" lang="lt" />
+    <file path="translations/phantom_strings_lv.xtb" lang="lv" />
+    <file path="translations/phantom_strings_ml.xtb" lang="ml" />
+    <file path="translations/phantom_strings_mr.xtb" lang="mr" />
+    <file path="translations/phantom_strings_ms.xtb" lang="ms" />
+    <file path="translations/phantom_strings_nb.xtb" lang="nb" />
+    <file path="translations/phantom_strings_nl.xtb" lang="nl" />
+    <file path="translations/phantom_strings_pl.xtb" lang="pl" />
+    <file path="translations/phantom_strings_pt-BR.xtb" lang="pt-BR" />
+    <file path="translations/phantom_strings_pt-PT.xtb" lang="pt-PT" />
+    <file path="translations/phantom_strings_ro.xtb" lang="ro" />
+    <file path="translations/phantom_strings_ru.xtb" lang="ru" />
+    <file path="translations/phantom_strings_sk.xtb" lang="sk" />
+    <file path="translations/phantom_strings_sl.xtb" lang="sl" />
+    <file path="translations/phantom_strings_sr.xtb" lang="sr" />
+    <file path="translations/phantom_strings_sv.xtb" lang="sv" />
+    <file path="translations/phantom_strings_sw.xtb" lang="sw" />
+    <file path="translations/phantom_strings_ta.xtb" lang="ta" />
+    <file path="translations/phantom_strings_te.xtb" lang="te" />
+    <file path="translations/phantom_strings_th.xtb" lang="th" />
+    <file path="translations/phantom_strings_tr.xtb" lang="tr" />
+    <file path="translations/phantom_strings_uk.xtb" lang="uk" />
+    <file path="translations/phantom_strings_ur.xtb" lang="ur" />
+    <file path="translations/phantom_strings_vi.xtb" lang="vi" />
+    <file path="translations/phantom_strings_zh-CN.xtb" lang="zh-CN" />
+    <file path="translations/phantom_strings_zh-TW.xtb" lang="zh-TW" />
+  </translations>
+  <release seq="1">
+    <messages fallback_to_english="true">
+      <!-- The proxy dialog of the system settings -->
+      <message name="IDS_PHANTOM_PROXY_STATUS_SYSTEM" desc="Status under the Proxy row of the System settings page: the browser follows the operating system.">
+        Using your computer's proxy settings
+      </message>
+      <message name="IDS_PHANTOM_PROXY_STATUS_DIRECT" desc="Status under the Proxy row: no proxy is used.">
+        Off
+      </message>
+      <message name="IDS_PHANTOM_PROXY_STATUS_AUTO_DETECT" desc="Status under the Proxy row: the proxy is found with WPAD.">
+        Detected automatically on this network
+      </message>
+      <message name="IDS_PHANTOM_PROXY_STATUS_MANUAL" desc="Status under the Proxy row: the user typed the proxy servers.">
+        Manual
+      </message>
+      <message name="IDS_PHANTOM_PROXY_STATUS_PAC" desc="Status under the Proxy row: the proxy comes from a PAC file at an address.">
+        Automatic configuration address
+      </message>
+      <message name="IDS_PHANTOM_PROXY_TITLE" desc="Title of the row on the System settings page that opens the proxy dialog.">
+        Proxy
+      </message>
+      <message name="IDS_PHANTOM_PROXY_DIALOG_TITLE" desc="Title of the proxy dialog.">
+        Proxy settings
+      </message>
+      <message name="IDS_PHANTOM_PROXY_MODE_DIRECT" desc="Radio button of the proxy dialog.">
+        No proxy
+      </message>
+      <message name="IDS_PHANTOM_PROXY_MODE_AUTO_DETECT" desc="Radio button of the proxy dialog.">
+        Auto-detect proxy settings for this network
+      </message>
+      <message name="IDS_PHANTOM_PROXY_MODE_SYSTEM" desc="Radio button of the proxy dialog.">
+        Use your computer's proxy settings
+      </message>
+      <message name="IDS_PHANTOM_PROXY_MODE_MANUAL" desc="Radio button of the proxy dialog, the fields for the servers follow it.">
+        Manual proxy configuration
+      </message>
+      <message name="IDS_PHANTOM_PROXY_MODE_PAC" desc="Radio button of the proxy dialog, a field for the address of a PAC file follows it.">
+        Automatic proxy configuration address
+      </message>
+      <message name="IDS_PHANTOM_PROXY_OPEN_SYSTEM" desc="Button that opens the network settings of the operating system.">
+        Open your computer's settings
+      </message>
+      <message name="IDS_PHANTOM_PROXY_HTTP_HOST" desc="Label of the field for the host of the proxy for http:// addresses. HTTP is a name.">
+        HTTP proxy
+      </message>
+      <message name="IDS_PHANTOM_PROXY_HTTPS_HOST" desc="Label of the field for the host of the proxy for https:// addresses. HTTPS is a name.">
+        HTTPS proxy
+      </message>
+      <message name="IDS_PHANTOM_PROXY_SOCKS_HOST" desc="Label of the field for the host of the SOCKS server. SOCKS is a name.">
+        SOCKS server
+      </message>
+      <message name="IDS_PHANTOM_PROXY_PORT" desc="Label of the field for the port number beside each host. At most 12 characters, the field is narrow.">
+        Port
+      </message>
+      <message name="IDS_PHANTOM_PROXY_SHARE_HTTP" desc="Checkbox under the HTTP proxy.">
+        Also use this proxy for HTTPS
+      </message>
+      <message name="IDS_PHANTOM_PROXY_SOCKS_V4" desc="Radio button for the version of the SOCKS server." translateable="false">
+        SOCKS v4
+      </message>
+      <message name="IDS_PHANTOM_PROXY_SOCKS_V5" desc="Radio button for the version of the SOCKS server." translateable="false">
+        SOCKS v5
+      </message>
+      <message name="IDS_PHANTOM_PROXY_USERNAME" desc="Label of the field for the username of a proxy. At most 24 characters, the field is half as wide as the dialog.">
+        Username
+      </message>
+      <message name="IDS_PHANTOM_PROXY_OPTIONAL" desc="Grey text in the empty field for the username of a proxy: it may be left empty.">
+        Optional
+      </message>
+      <message name="IDS_PHANTOM_PROXY_PASSWORD" desc="Label of the field for the password of a proxy. The same word as in the sign-in dialog of the browser.">
+        Password
+      </message>
+      <message name="IDS_PHANTOM_PROXY_PASSWORD_STORED" desc="Grey text in the empty field for a password: one is saved and not shown.">
+        Saved
+      </message>
+      <message name="IDS_PHANTOM_PROXY_BYPASS_LIST" desc="Label of the field with the addresses that are reached without the proxy.">
+        No proxy for
+      </message>
+      <message name="IDS_PHANTOM_PROXY_BYPASS_HINT" desc="Text under the field with the addresses that are reached without the proxy. The addresses stay as they are.">
+        Example: .example.org, intranet, 192.168.1.0/24. This computer (localhost, 127.0.0.1, ::1) is always reached without the proxy.
+      </message>
+      <message name="IDS_PHANTOM_PROXY_SOCKS_V4_NOTE" desc="Warning beside the SOCKS v4 choice: DNS requests do not go through the proxy.">
+        SOCKS v4 looks up site names on this computer. Your network can see which sites you open.
+      </message>
+      <message name="IDS_PHANTOM_PROXY_SOCKS_V5_NOTE" desc="Warning under the username and the password of a SOCKS v5 server.">
+        SOCKS v5 sends the password to the server without encryption.
+      </message>
+      <message name="IDS_PHANTOM_PROXY_PASSWORD_SESSION_NOTE" desc="Text under a password on a Linux system without a keyring (a store for passwords).">
+        This system has no keyring, so the password is kept only until you close the browser.
+      </message>
+      <message name="IDS_PHANTOM_PROXY_PROTECT_WEB_RTC" desc="Checkbox: audio and video calls use the proxy too. WebRTC is a name.">
+        Keep WebRTC behind the proxy
+      </message>
+      <message name="IDS_PHANTOM_PROXY_PROTECT_WEB_RTC_NOTE" desc="Text under the WebRTC checkbox.">
+        Hides your IP address from sites with audio and video calls. Some calls may not connect.
+      </message>
+      <message name="IDS_PHANTOM_PROXY_ERROR_HOST" desc="Error under the field for a host.">
+        Enter a host name or an IP address
+      </message>
+      <message name="IDS_PHANTOM_PROXY_ERROR_PORT" desc="Error under the narrow field for a port: the allowed numbers. At most 20 characters.">
+        1 to 65535
+      </message>
+      <message name="IDS_PHANTOM_PROXY_ERROR_NO_SERVER" desc="Error: the manual configuration has no server.">
+        Enter at least one proxy
+      </message>
+      <message name="IDS_PHANTOM_PROXY_ERROR_HTTP_UNCOVERED" desc="Error: the servers do not cover http:// addresses.">
+        http:// sites would open without a proxy. Enter an HTTP proxy or a SOCKS server.
+      </message>
+      <message name="IDS_PHANTOM_PROXY_ERROR_HTTPS_UNCOVERED" desc="Error: the servers do not cover https:// addresses.">
+        https:// sites would open without a proxy. Enter an HTTPS proxy or a SOCKS server.
+      </message>
+      <message name="IDS_PHANTOM_PROXY_ERROR_CREDENTIALS" desc="Error under the username and the password of a SOCKS v5 server: each may have 255 characters.">
+        SOCKS v5 allows at most 255 characters each
+      </message>
+      <message name="IDS_PHANTOM_PROXY_ERROR_PAC" desc="Error under the field for the address of a PAC file.">
+        Enter an address that starts with http:// or https://
+      </message>
+      <message name="IDS_PHANTOM_PROXY_ERROR_BYPASS" desc="Error under the field with the addresses that are reached without the proxy.">
+        Not a valid address: <ph name="ADDRESS">$1<ex>192.168.1.0/99</ex></ph>
+      </message>
+      <!-- The dialog for what sites see about the computer -->
+      <message name="IDS_PHANTOM_SITE_INFO_TITLE" desc="Title of a row on the privacy settings page and of the dialog that it opens. The dialog sets the values that web sites read about the computer.">
+        What sites see about this computer
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SUB_LABEL" desc="Text under the title on the privacy settings page.">
+        Time zone, system, graphics card, screen, location and more
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_INTRO" desc="First text of the dialog.">
+        You can choose what sites see in place of the real values. An empty field gives them the real one.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_CHANGED" desc="Beside the title of a group of settings: at least one value of the group is not the real one. At most 20 characters.">
+        Changed
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_RESET" desc="Button that empties all fields of the dialog. At most 30 characters.">
+        Use real values
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GROUP_LANGUAGE" desc="Title of a group: time zone, format of dates and numbers, keyboard layout.">
+        Time and language
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GROUP_SYSTEM" desc="Title of a group: version of the operating system and type of the processor.">
+        System
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GROUP_GPU" desc="Title of a group: names of the GPU.">
+        Graphics card
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GROUP_PROCESSOR" desc="Title of a group: number of processors and size of the memory.">
+        Processor and memory
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GROUP_SCREEN" desc="Title of a group: size of the screen.">
+        Screen
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GROUP_STORAGE" desc="Title of a group: storage that a site may use.">
+        Storage
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GROUP_LOCATION" desc="Title of a group: geographic position.">
+        Location
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GROUP_CONNECTION" desc="Title of a group: type of the network connection.">
+        Network
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SAME" desc="First entry of a list: sites get the real value of the computer.">
+        Same as this computer
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SAME_VALUE" desc="First entry of a list: sites get the real value of the computer, which follows.">
+        Same as this computer: <ph name="VALUE">$1<ex>Europe/Istanbul</ex></ph>
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_TIME_ZONE" desc="Label of a list.">
+        Time zone
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_TIME_ZONE_NOTE" desc="Text under the list of time zones.">
+        Times on sites follow your choice, calendars and mail too.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE" desc="Label of a list of languages: sites write dates and numbers as in this language.">
+        Format of dates and numbers
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE_REAL" desc="First entry of the list of languages: the language of the browser's own menus.">
+        Browser language: <ph name="LANGUAGE">$1<ex>English</ex></ph>
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE_FIRST" desc="Second entry of the list of languages: the first one of the user's list of preferred languages for web pages.">
+        First preferred language: <ph name="LANGUAGE">$1<ex>English</ex></ph>
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE_NOTE" desc="Text under the list of languages: messages such as 'Please fill out this field' are not affected.">
+        The browser's own warnings in forms keep the browser language.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_KEYBOARD_LAYOUT" desc="Label of a list.">
+        Keyboard layout
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_KEYBOARD_LAYOUT_NOTE" desc="Text under the list of keyboard layouts. Last sentence: browsers report the Latin layout that the user has besides, for example, a Russian one.">
+        Your typing is the same. The keys you press in a text field still show your layout. For a layout without Latin letters, choose the Latin one beside it.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_OS_VERSION" desc="Label of a text field: version of the operating system.">
+        System version
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_OS_VERSION_NOTE" desc="Text under the field for the version of the operating system, on macOS.">
+        Example: 15.5.0. Open pages get it when you reload them.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_OS_VERSION_NOTE_LINUX" desc="Text under the field for the version of the operating system, on Linux: it is better to leave it empty.">
+        Browsers on Linux send an empty version. A value here makes you stand out.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_ARCHITECTURE" desc="Label of a list with the entries ARM and x86.">
+        Processor type
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_ARCHITECTURE_NOTE" desc="Text under the list of processor types: a wrong type gives the user a program that does not run.">
+        Download pages choose a file by this.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_WEBGL_VENDOR" desc="Label of a text field: maker of the graphics card. WebGL is a name.">
+        WebGL vendor
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_WEBGL_RENDERER" desc="Label of a text field: model of the graphics card. WebGL is a name.">
+        WebGL graphics card
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_WEBGPU_VENDOR" desc="Label of a text field: maker of the graphics card. WebGPU is a name.">
+        WebGPU vendor
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_WEBGPU_ARCHITECTURE" desc="Label of a text field: family of the graphics card. WebGPU is a name.">
+        WebGPU architecture
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GPU_NOTE" desc="Text under the fields for the names of the graphics card.">
+        Sites choose features by these names. Fill in the WebGL and the WebGPU fields together. What the card draws and its limits are still the real ones.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_HARDWARE_CONCURRENCY" desc="Label of a number field: logical processors of the computer.">
+        Number of processors
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_HARDWARE_CONCURRENCY_NOTE" desc="Text under the number of processors.">
+        Sites start about this many tasks at once. A high number uses more memory, a low one makes heavy pages slower.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_DEVICE_MEMORY" desc="Label of a list with sizes of the memory (RAM), such as 8 GB.">
+        Memory
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SCREEN_WIDTH" desc="Label of a number field: width of the screen in pixels. At most 20 characters.">
+        Width
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SCREEN_HEIGHT" desc="Label of a number field: height of the screen in pixels. At most 20 characters.">
+        Height
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SCREEN_BARS" desc="Label of a number field: pixels that the menu bar, the Dock and the panels take from the height of the screen.">
+        Height of the system bars
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SCREEN_NOTE" desc="Text under the fields for the screen.">
+        Sites see a single screen of this size. The size of the page is still the real one.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SCREEN_WARNING" desc="Warning under the fields for the screen.">
+        The browser window is larger than this screen. Sites notice it from the size of the page.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_STORAGE_QUOTA" desc="Label of a number field: storage that the browser promises to a site. MB is megabytes.">
+        Storage limit in MB
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_STORAGE_QUOTA_NOTE" desc="Text under the storage limit.">
+        Only the number that sites see. The browser still goes by the real free space.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_LATITUDE" desc="Label of a number field in degrees. At most 20 characters.">
+        Latitude
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_LONGITUDE" desc="Label of a number field in degrees. At most 20 characters.">
+        Longitude
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_LOCATION_NOTE" desc="Text under latitude and longitude.">
+        Sites still ask for your permission. Without a value here they get no location.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_CONNECTION" desc="Label of a list with the entries 4g, 3g, 2g and slow-2g.">
+        Connection type
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_CONNECTION_REAL" desc="First entry of the list of connection types: sites get the measured connection.">
+        Measured by the browser
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_CONNECTION_NOTE" desc="Text under the list of connection types.">
+        Sites choose the quality of videos and pictures by this.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_ERROR_OS_VERSION" desc="Error under the field for the version of the operating system. Only characters of the English keyboard.">
+        Up to 64 letters, digits and signs, with a digit and without quotes
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_ERROR_WEBGL" desc="Error under the WebGL fields.">
+        Up to 256 letters, digits and signs of the English keyboard
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_ERROR_WEBGPU" desc="Error under the WebGPU fields. metal-3 stays as it is.">
+        Lowercase letters, digits and hyphens, for example metal-3
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_ERROR_RANGE" desc="Error under a number field: the allowed numbers.">
+        <ph name="MIN">$1<ex>2</ex></ph> to <ph name="MAX">$2<ex>128</ex></ph>
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_ERROR_SCREEN_SIZE" desc="Error under the width and the height of the screen.">
+        Fill in both, <ph name="MIN">$1<ex>600</ex></ph> to <ph name="MAX">$2<ex>7680</ex></ph>
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_ERROR_LOCATION" desc="Error under latitude and longitude.">
+        Fill in both. Latitude is -90 to 90, longitude is -180 to 180.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_LIMIT" desc="Last text of the dialog.">
+        Choose values that fit together: an odd mix makes you easier to recognize. These settings do not make you invisible.
+      </message>
+    </messages>
+  </release>
+</grit>
