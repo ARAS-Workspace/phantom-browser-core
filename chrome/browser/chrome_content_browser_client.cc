@@ -243,6 +243,7 @@
 #include "components/performance_manager/public/graph/frame_node.h"
 #include "components/performance_manager/public/performance_manager.h"
 #include "components/permissions/content_setting_permission_context_base.h"
+#include "components/phantom_site_info/site_info.h"
 #include "components/policy/core/browser/url_list/policy_blocklist_service.h"
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/management/management_service.h"
@@ -336,6 +337,7 @@
 #include "sandbox/policy/features.h"
 #include "sandbox/policy/switches.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
+#include "services/device/public/mojom/geoposition.mojom.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
@@ -6666,6 +6668,31 @@ ChromeContentBrowserClient::GetOverrideValueForStaticStorageQuota(
   } else {
     return std::nullopt;
   }
+}
+
+int64_t ChromeContentBrowserClient::GetReportedStorageQuota(
+    content::BrowserContext* browser_context) {
+  return phantom_site_info::GetValues(
+             *Profile::FromBrowserContext(browser_context)->GetPrefs())
+      .storage_quota;
+}
+
+device::mojom::GeopositionPtr
+ChromeContentBrowserClient::GetGeolocationPosition(
+    content::BrowserContext* browser_context) {
+  const std::optional<phantom_site_info::Location> location =
+      phantom_site_info::GetValues(
+          *Profile::FromBrowserContext(browser_context)->GetPrefs())
+          .location;
+  if (!location) {
+    return nullptr;
+  }
+  auto position = device::mojom::Geoposition::New();
+  position->latitude = location->latitude;
+  position->longitude = location->longitude;
+  // In meters, as for a computer that has its position from Wi-Fi.
+  position->accuracy = 20;
+  return position;
 }
 
 bool ChromeContentBrowserClient::ShouldAllowPrefetchRedirection(

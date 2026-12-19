@@ -14,26 +14,70 @@ export function getHtml(this: SettingsSiteInfoDialogElement) {
   <div slot="body">
     <div>$i18n{siteInfoIntro}</div>
     ${this.info_ ? html`
-      ${this.getItems_().map(item => html`
-        <div class="item">
-          <label for="${item.setting}">${item.label}</label>
-          <select id="${item.setting}" class="md-select"
-              data-setting="${item.setting}"
-              @change="${this.onSelectChange_}">
-            ${item.options.map(option => html`
-              <option value="${option.value}"
-                  ?selected="${option.value === item.value}">
-                ${option.name}
-              </option>
-            `)}
-          </select>
-          <div class="note">${item.note}</div>
-        </div>
+      ${this.getGroups_().map(group => html`
+        <cr-expand-button class="group" data-group="${group.id}"
+            ?expanded="${this.expanded_[group.id]}"
+            @expanded-changed="${this.onExpandedChanged_}">
+          <div class="group-title">
+            <span>${this.getText_(group.title)}</span>
+            <span class="changed" ?hidden="${!this.isChanged_(group)}">
+              $i18n{siteInfoChanged}
+            </span>
+          </div>
+        </cr-expand-button>
+        <cr-collapse id="${group.id}"
+            ?opened="${this.expanded_[group.id]}">
+          ${group.items.map(item => html`
+            <div class="item">
+              ${item.inputs ? html`
+                <div class="inputs">
+                  ${item.inputs.map((input, index) => html`
+                    <cr-input id="${input.id}" data-field="${item.field}"
+                        label="${this.getText_(input.label)}" spellcheck="false"
+                        inputmode="${input.numeric ? 'numeric' : 'text'}"
+                        .value="${this.getInputText_(item, index)}"
+                        placeholder="${this.realTexts_[input.id] || ''}"
+                        @value-changed="${this.onInputValueChanged_}"
+                        ?invalid="${this.isRefused_(item)}">
+                    </cr-input>
+                  `)}
+                </div>
+                <div class="error" role="alert" ?hidden="${!this.isRefused_(item)}">
+                  ${this.isRefused_(item) ? this.getError_(item) : ''}
+                </div>
+              ` : html`
+                <label class="cr-form-field-label" for="${item.field}">${this.getText_(item.label!)}</label>
+                <select id="${item.field}" class="md-select" data-field="${item.field}"
+                    @change="${this.onSelectChange_}">
+                  ${this.getOptions_(item).map(option => html`
+                    <option value="${option.value}"
+                        ?selected="${option.value === this.info_!.values[item.field]}">
+                      ${option.name}
+                    </option>
+                  `)}
+                </select>
+              `}
+              ${item.note ? html`
+                <div class="note">${this.getText_(item.note)}</div>
+              ` : ''}
+            </div>
+          `)}
+          ${group.id === 'screen' && this.isWindowTooLarge_() ? html`
+            <div id="screenWarning" class="note">
+              $i18n{siteInfoScreenWarning}
+            </div>
+          ` : ''}
+          ${group.note ? html`
+            <div class="note">${this.getText_(group.note)}</div>
+          ` : ''}
+        </cr-collapse>
       `)}
       <div id="limit" class="note">$i18n{siteInfoLimit}</div>
     ` : ''}
   </div>
   <div slot="button-container">
+    <cr-button id="reset" @click="${this.onResetClick_}"
+        ?disabled="${!this.info_}">$i18n{siteInfoReset}</cr-button>
     <cr-button id="cancel" class="cancel-button"
         @click="${this.onCancelClick_}">$i18n{cancel}</cr-button>
     <cr-button id="save" class="action-button" @click="${this.onSaveClick_}"

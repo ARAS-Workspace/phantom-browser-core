@@ -236,6 +236,7 @@ source_set("impl") {
     "//components/permissions:permissions_common",
     "//components/personal_context/core",
     "//components/phantom_site_info",
+    "//components/phantom_strings",
     "//components/prefs",
     "//components/privacy_sandbox",
     "//components/search",

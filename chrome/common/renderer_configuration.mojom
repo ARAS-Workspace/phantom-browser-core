@@ -29,6 +29,19 @@ struct SiteInfo {
   string locale;
   map<string, string> keyboard_layout;
   string platform_version;
+  string architecture;
+  string webgl_vendor;
+  string webgl_renderer;
+  string webgpu_vendor;
+  string webgpu_architecture;
+  uint32 hardware_concurrency = 0;
+  uint32 device_memory = 0;
+  // A blink.mojom.PerformanceTier.
+  int32? cpu_performance_tier;
+  uint32 screen_width = 0;
+  uint32 screen_height = 0;
+  int32? screen_bars;
+  string connection;
 };
 
 // The renderer configuration parameters which can change post renderer launch.
@@ -39,7 +52,8 @@ struct DynamicParams {
   bool force_safe_search = true;
   int32 youtube_restrict = 0;
   string allowed_domains_for_apps;
-  // Null where the parameters do not go to a renderer.
+  // Null where the parameters do not go to a renderer, and in the copy that
+  // the renderer has for its requests.
   SiteInfo? site_info;
 };
 

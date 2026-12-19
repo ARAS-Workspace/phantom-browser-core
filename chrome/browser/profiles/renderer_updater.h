@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/common/renderer_configuration.mojom-forward.h"
@@ -57,6 +58,13 @@ class RendererUpdater : public KeyedService {
   // Update all renderers due to a configuration change.
   void UpdateAllRenderers();
 
+  // Updates the storage quota and the position, which sites get from the
+  // browser process.
+  void UpdateStorageQuotaAndPosition();
+
+  // The dialog of the site info writes several prefs at once, for one update.
+  void OnSiteInfoChanged();
+
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
   // Creates bound session throttler parameters that are subset of the dynamic
   // renderer parameters.
@@ -86,10 +94,9 @@ class RendererUpdater : public KeyedService {
   IntegerPrefMember force_youtube_restrict_;
   StringPrefMember allowed_domains_for_apps_;
   StringPrefMember accept_languages_;
-  StringPrefMember site_time_zone_;
-  StringPrefMember site_format_language_;
-  StringPrefMember site_keyboard_layout_;
-  StringPrefMember site_os_version_;
+
+  bool is_site_info_update_pending_ = false;
+  base::WeakPtrFactory<RendererUpdater> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_PROFILES_RENDERER_UPDATER_H_

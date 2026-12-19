@@ -2597,6 +2597,7 @@ test("unit_tests") {
     "//chrome/browser/personal_context:unit_tests",
     "//chrome/browser/picture_in_picture",
     "//chrome/browser/phantom_proxy:unit_tests",
+    "//chrome/browser/phantom_site_info:unit_tests",
     "//chrome/browser/picture_in_picture:unit_tests",
     "//chrome/browser/plugins:unit_tests",
     "//chrome/browser/policy:path_parser",

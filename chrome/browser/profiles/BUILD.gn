@@ -279,6 +279,7 @@ source_set("renderer_updater") {
     "//extensions/buildflags",
     "//ipc",
     "//services/network/public/cpp",
+    "//storage/browser",
   ]
 
   if (enable_bound_session_credentials) {

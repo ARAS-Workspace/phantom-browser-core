@@ -10,28 +10,83 @@
  * #include=cr-shared-style-lit settings-shared-lit md-select-lit
  * #css_wrapper_metadata_end */
 
-.item {
-  margin-block-start: 20px;
+.group {
+  border-block-start: var(--cr-separator-line);
+  margin-block-start: 12px;
+  min-height: 48px;
 }
 
-label {
-  display: block;
-  margin-block-end: 8px;
+.group-title {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.changed {
+  color: var(--google-blue-600);
+  font-size: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .changed {
+    color: var(--google-blue-300);
+  }
+}
+
+.item {
+  margin-block-end: 20px;
+}
+
+.inputs {
+  display: flex;
+  gap: 16px;
+}
+
+cr-input {
+  --cr-input-error-display: none;
+  /* The real value, which a typed one has to stand out from. */
+  --cr-input-placeholder-color:
+      color-mix(in srgb, var(--cr-secondary-text-color) 70%, transparent);
+  flex: 1;
+  min-width: 0;
 }
 
 .md-select {
   width: 100%;
 }
 
-.note {
-  color: var(--cr-secondary-text-color);
+.note,
+.error {
   font-size: 12px;
   line-height: 18px;
   margin-block-start: 4px;
 }
 
+.note {
+  color: var(--cr-secondary-text-color);
+}
+
+.error {
+  color: var(--google-red-600);
+}
+
+@media (prefers-color-scheme: dark) {
+  .error {
+    color: var(--google-red-300);
+  }
+}
+
+cr-collapse > .note {
+  margin-block-end: 12px;
+}
+
 #limit {
   border-block-start: var(--cr-separator-line);
-  margin-block-start: 20px;
+  margin-block-start: 12px;
   padding-block-start: 12px;
+}
+
+#reset {
+  margin-inline-end: auto;
 }

@@ -873,7 +873,8 @@ void AddSyncControlsStrings(content::WebUIDataSource* html_source) {
 void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
   static constexpr webui::LocalizedString kLocalizedStrings[] = {
       // Top level people strings:
-      {"peoplePageTitle", IDS_SETTINGS_PEOPLE},
+      // IDS_SETTINGS_PEOPLE, with the same text, has no translations.
+      {"peoplePageTitle", IDS_SINGLE_PROFILE_DISPLAY_NAME},
       {"syncSettingsSavedToast", IDS_SETTINGS_SYNC_SETTINGS_SAVED_TOAST_LABEL},
       {"syncAndNonPersonalizedServices",
        IDS_SETTINGS_SYNC_SYNC_AND_NON_PERSONALIZED_SERVICES},
@@ -917,11 +918,6 @@ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
        IDS_SETTINGS_SYNC_DISCONNECT_DELETE_PROFILE_WARNING_WITHOUT_COUNTS},
   };
   html_source->AddLocalizedStrings(kLocalizedStrings);
-  // The message has no translations.
-  if (const std::string locale = base::i18n::GetConfiguredLocale();
-      locale == "tr" || locale.starts_with("tr-")) {
-    html_source->AddString("peoplePageTitle", u"Siz");
-  }
 
   html_source->AddLocalizedString(
       "peopleSignInPrompt",

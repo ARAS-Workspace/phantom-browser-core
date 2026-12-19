@@ -158,6 +158,8 @@
 #include "components/webapps/common/web_app_id.h"
 #include "components/zoom/page_zoom.h"
 #include "components/zoom/zoom_controller.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/client_hints_controller_delegate.h"
 #include "content/public/browser/browsing_data_remover.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/navigation_controller.h"
@@ -2449,7 +2451,10 @@ void SetAndroidOsForTabletSite(content::WebContents* current_tab) {
     ua_override.ua_string_override =
         embedder_support::BuildUserAgentFromOSAndProduct(
             kOsOverrideForTabletSite, product);
-    ua_override.ua_metadata_override = embedder_support::GetUserAgentMetadata();
+    // The delegate has the settings of the profile.
+    ua_override.ua_metadata_override = current_tab->GetBrowserContext()
+                                           ->GetClientHintsControllerDelegate()
+                                           ->GetUserAgentMetadata();
     ua_override.ua_metadata_override->mobile = true;
     ua_override.ua_metadata_override->form_factors = {blink::kTabletFormFactor};
     ua_override.ua_metadata_override->platform =

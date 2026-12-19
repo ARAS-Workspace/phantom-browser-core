@@ -13,9 +13,19 @@
 
 namespace phantom_site_info {
 
-// The layouts to choose from. An id is the tag of the language and the country
-// that a layout is for.
-std::vector<std::string> GetKeyboardLayoutIds();
+struct KeyboardLayout {
+  // The language tag, and a name after it for another layout of the language,
+  // such as "tr-TR-f".
+  std::string id;
+  std::string language;
+  // The name of the layout where the language is not enough, such as "Dvorak".
+  std::u16string label;
+};
+
+// The layouts to choose from. A layout that this system does not have is not in
+// the list. The ones without Latin letters are not in it either: the browser
+// gives the Latin layout of the user for them.
+std::vector<KeyboardLayout> GetKeyboardLayouts();
 
 // The map that navigator.keyboard has with the layout, from codes to
 // characters. Empty for an unknown id.

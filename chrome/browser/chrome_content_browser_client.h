@@ -42,6 +42,7 @@
 #include "net/base/network_handle.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "pdf/buildflags.h"
+#include "services/device/public/mojom/geoposition.mojom-forward.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/network_context.mojom.h"
@@ -996,6 +997,12 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       content::BrowserContext* browser_context) override;
 
   std::optional<bool> GetOverrideValueForStaticStorageQuota(
+      content::BrowserContext* browser_context) override;
+
+  int64_t GetReportedStorageQuota(
+      content::BrowserContext* browser_context) override;
+
+  device::mojom::GeopositionPtr GetGeolocationPosition(
       content::BrowserContext* browser_context) override;
 
   bool ShouldAllowPrefetchRedirection(

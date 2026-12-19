@@ -155,12 +155,24 @@ bool ClientHints::IsJavaScriptAllowed(const GURL& url,
 
 blink::UserAgentMetadata ClientHints::GetUserAgentMetadata() {
   blink::UserAgentMetadata metadata = embedder_support::GetUserAgentMetadata();
-  // `pref_service_` is the local state, and this is a setting of the profile.
-  metadata.platform_version = phantom_site_info::GetOsVersion(
-      user_prefs::UserPrefs::Get(context_)->GetString(
-          phantom_site_info::kOsVersionPref),
-      metadata.platform_version);
+  // `pref_service_` is the local state, and these are settings of the profile.
+  const phantom_site_info::Values values =
+      phantom_site_info::GetValues(*user_prefs::UserPrefs::Get(context_));
+  if (!values.os_version.empty()) {
+    metadata.platform_version = values.os_version;
+  }
+  if (!values.architecture.empty()) {
+    metadata.architecture = values.architecture;
+  }
   return metadata;
+}
+
+content::ClientHintsControllerDelegate::SiteValues
+ClientHints::GetSiteValues() {
+  const phantom_site_info::Values values =
+      phantom_site_info::GetValues(*user_prefs::UserPrefs::Get(context_));
+  return {.device_memory = static_cast<float>(values.device_memory),
+          .connection = values.connection};
 }
 
 void ClientHints::PersistClientHints(

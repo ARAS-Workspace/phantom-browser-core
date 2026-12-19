@@ -147,7 +147,21 @@ void ChromeRenderThreadObserver::SetConfiguration(
     info.keyboard_layout = {site_info->keyboard_layout.begin(),
                             site_info->keyboard_layout.end()};
     info.platform_version = site_info->platform_version;
+    info.architecture = site_info->architecture;
+    info.webgl_vendor = site_info->webgl_vendor;
+    info.webgl_renderer = site_info->webgl_renderer;
+    info.webgpu_vendor = site_info->webgpu_vendor;
+    info.webgpu_architecture = site_info->webgpu_architecture;
+    info.hardware_concurrency = site_info->hardware_concurrency;
+    info.device_memory = site_info->device_memory;
+    info.cpu_performance_tier = site_info->cpu_performance_tier;
+    info.screen_size =
+        gfx::Size(site_info->screen_width, site_info->screen_height);
+    info.screen_bars = site_info->screen_bars;
+    info.connection = site_info->connection;
     blink::WebSiteInfo::Set(info);
+    // Each request copies the parameters.
+    params->site_info.reset();
   }
   base::AutoLock lock(dynamic_params_lock_);
   dynamic_params_ = std::move(params);

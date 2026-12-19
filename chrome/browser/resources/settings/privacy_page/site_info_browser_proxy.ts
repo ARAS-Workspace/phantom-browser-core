@@ -6,21 +6,38 @@
 
 import {sendWithPromise} from 'chrome://resources/js/cr.js';
 
-export type SiteInfoSetting =
-    'timeZone'|'formatLanguage'|'keyboardLayout'|'osVersion';
+/** The fields with a list of values. */
+export type SiteInfoList = 'timeZone'|'formatLanguage'|'keyboardLayout'|
+    'architecture'|'deviceMemory'|'connection';
 
-export interface SiteInfoChoice {
-  /** Empty for the real value of the computer. */
+export type SiteInfoField = SiteInfoList|'osVersion'|'webglVendor'|
+    'webglRenderer'|'webgpuVendor'|'webgpuArchitecture'|'hardwareConcurrency'|
+    'screenSize'|'screenBars'|'storageQuota'|'location';
+
+export interface SiteInfoOption {
   value: string;
-  /** The real value is the first one. Empty where sites do not get it. */
-  options: Array<{value: string, name: string}>;
+  name: string;
 }
 
-export type SiteInfo = Record<SiteInfoSetting, SiteInfoChoice>;
+export interface SiteInfo {
+  /** An empty text is the real value of the computer. */
+  values: Record<SiteInfoField, string>;
+  /** The real value is the first one. */
+  options: Record<SiteInfoList, SiteInfoOption[]>;
+  /** The smallest and the largest number. */
+  limits: Partial<Record<SiteInfoField, [number, number]>>;
+  /** The real version of the system. Empty on Linux. */
+  osVersion: string;
+}
 
 export interface SiteInfoBrowserProxy {
   getSiteInfo(): Promise<SiteInfo>;
-  setSiteInfo(values: Record<SiteInfoSetting, string>): void;
+
+  /**
+   * Resolves with the fields that do not take their text. Nothing is saved if
+   * there is one.
+   */
+  setSiteInfo(values: Record<SiteInfoField, string>): Promise<SiteInfoField[]>;
 }
 
 export class SiteInfoBrowserProxyImpl implements SiteInfoBrowserProxy {
@@ -28,8 +45,8 @@ export class SiteInfoBrowserProxyImpl implements SiteInfoBrowserProxy {
     return sendWithPromise<SiteInfo>('getSiteInfo');
   }
 
-  setSiteInfo(values: Record<SiteInfoSetting, string>) {
-    chrome.send('setSiteInfo', [values]);
+  setSiteInfo(values: Record<SiteInfoField, string>) {
+    return sendWithPromise<SiteInfoField[]>('setSiteInfo', values);
   }
 
   static getInstance(): SiteInfoBrowserProxy {

@@ -9,8 +9,11 @@
 #include <memory>
 
 #include "base/functional/bind.h"
+#include "base/i18n/number_formatting.h"
+#include "base/i18n/rtl.h"
 #include "base/i18n/string_compare.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -21,31 +24,19 @@
 #include "components/language/core/browser/pref_names.h"
 #include "components/phantom_site_info/keyboard_layouts.h"
 #include "components/phantom_site_info/site_info.h"
+#include "components/phantom_strings/grit/phantom_strings.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
 #include "third_party/icu/source/i18n/unicode/coll.h"
 #include "third_party/icu/source/i18n/unicode/timezone.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/strings/grit/ui_strings.h"
 
 namespace settings {
 
 namespace {
 
-constexpr char kTimeZone[] = "timeZone";
-constexpr char kFormatLanguage[] = "formatLanguage";
-constexpr char kKeyboardLayout[] = "keyboardLayout";
-constexpr char kOsVersion[] = "osVersion";
-
-constexpr std::pair<const char*, const char*> kSettings[] = {
-    {kTimeZone, phantom_site_info::kTimeZonePref},
-    {kFormatLanguage, phantom_site_info::kFormatLanguagePref},
-    {kKeyboardLayout, phantom_site_info::kKeyboardLayoutPref},
-    {kOsVersion, phantom_site_info::kOsVersionPref}};
-
-std::u16string GetText(std::string_view name, const std::u16string& value) {
-  return base::ReplaceStringPlaceholders(SiteInfoHandler::GetText(name), value,
-                                         nullptr);
-}
+using phantom_site_info::Field;
 
 std::u16string GetLanguageName(const std::string& language) {
   return l10n_util::GetDisplayNameForLocale(
@@ -69,9 +60,43 @@ std::u16string GetTimeZoneName(const phantom_site_info::TimeZone& zone) {
       std::abs(minutes) % 60, name.c_str()));
 }
 
-// "15.0.0" to "15"
-std::u16string GetMajor(std::string_view version) {
-  return base::UTF8ToUTF16(version.substr(0, version.find('.')));
+using Option = std::pair<std::string, std::u16string>;
+
+// The languages in the order of their names.
+std::vector<Option> GetLanguages() {
+  std::vector<Option> options;
+  for (const std::string& language : l10n_util::GetAcceptLanguagesForLocale(
+           g_browser_process->GetApplicationLocale())) {
+    options.emplace_back(language, GetLanguageName(language));
+  }
+  return options;
+}
+
+std::vector<Option> GetKeyboardLayouts() {
+  std::vector<Option> options;
+  for (const auto& [id, language, label] :
+       phantom_site_info::GetKeyboardLayouts()) {
+    std::u16string name = l10n_util::GetDisplayNameForLocale(
+        language, g_browser_process->GetApplicationLocale(),
+        /*is_for_ui=*/false);
+    if (!label.empty()) {
+      base::StrAppend(&name, {u" \u2013 ", label});
+    }
+    base::i18n::AdjustStringForLocaleDirection(&name);
+    options.emplace_back(id, std::move(name));
+  }
+  return options;
+}
+
+void SortByName(std::vector<Option>& options) {
+  UErrorCode error = U_ZERO_ERROR;
+  std::unique_ptr<icu::Collator> collator(icu::Collator::createInstance(error));
+  if (U_SUCCESS(error)) {
+    std::ranges::sort(options, [&](const Option& a, const Option& b) {
+      return base::i18n::CompareString16WithCollator(*collator, a.second,
+                                                     b.second) == UCOL_LESS;
+    });
+  }
 }
 
 }  // namespace
@@ -89,93 +114,115 @@ void SiteInfoHandler::RegisterMessages() {
                                          base::Unretained(this)));
 }
 
-SiteInfoHandler::Options SiteInfoHandler::GetOptions(
-    std::string_view setting) const {
-  Options options;
-  // The languages and the layouts are in the order of their names.
-  auto add_by_name = [&options](const std::vector<std::string>& languages) {
-    const size_t first = options.size();
-    for (const std::string& language : languages) {
-      options.emplace_back(language, GetLanguageName(language));
-    }
-    UErrorCode error = U_ZERO_ERROR;
-    std::unique_ptr<icu::Collator> collator(
-        icu::Collator::createInstance(error));
-    if (U_SUCCESS(error)) {
-      std::sort(options.begin() + first, options.end(),
-                [&](const auto& a, const auto& b) {
-                  return base::i18n::CompareString16WithCollator(
-                             *collator, a.second, b.second) == UCOL_LESS;
-                });
-    }
-  };
-
-  if (setting == kTimeZone) {
+base::ListValue SiteInfoHandler::GetOptions(std::string_view pref) const {
+  std::vector<Option> options;
+  if (pref == phantom_site_info::kTimeZonePref) {
     options.emplace_back(
-        "", settings::GetText("siteInfoTimeZoneReal", GetComputerTimeZone()));
+        "", l10n_util::GetStringFUTF16(IDS_PHANTOM_SITE_INFO_SAME_VALUE,
+                                       GetComputerTimeZone()));
     for (const phantom_site_info::TimeZone& zone :
          phantom_site_info::GetTimeZones(base::Time::Now())) {
       options.emplace_back(zone.id, GetTimeZoneName(zone));
     }
-  } else if (setting == kFormatLanguage) {
-    options.emplace_back(
-        "", settings::GetText(
-                "siteInfoFormatLanguageReal",
-                GetLanguageName(g_browser_process->GetApplicationLocale())));
-    options.emplace_back(
-        phantom_site_info::kFirstLanguage,
-        settings::GetText("siteInfoFormatLanguageFirst",
-                          GetLanguageName(phantom_site_info::GetFormatLanguage(
-                              phantom_site_info::kFirstLanguage,
-                              profile_->GetPrefs()->GetString(
-                                  language::prefs::kAcceptLanguages)))));
+  } else if (pref == phantom_site_info::kFormatLanguagePref) {
     // The page drops the ones that Intl has no formats for.
-    add_by_name(l10n_util::GetAcceptLanguagesForLocale(
-        g_browser_process->GetApplicationLocale()));
-  } else if (setting == kKeyboardLayout) {
-    options.emplace_back("", GetText("siteInfoKeyboardLayoutReal"));
-    add_by_name(phantom_site_info::GetKeyboardLayoutIds());
-  } else if (setting == kOsVersion) {
-    const std::string version =
-        embedder_support::GetUserAgentMetadata().platform_version;
-    if (version.empty()) {
-      return options;
+    options = GetLanguages();
+    SortByName(options);
+    const std::string first = phantom_site_info::GetFormatLanguage(
+        phantom_site_info::kFirstLanguage,
+        profile_->GetPrefs()->GetString(language::prefs::kAcceptLanguages));
+    options.insert(
+        options.begin(),
+        {Option("", l10n_util::GetStringFUTF16(
+                        IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE_REAL,
+                        GetLanguageName(
+                            g_browser_process->GetApplicationLocale()))),
+         Option(phantom_site_info::kFirstLanguage,
+                l10n_util::GetStringFUTF16(
+                    IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE_FIRST,
+                    GetLanguageName(first)))});
+  } else if (pref == phantom_site_info::kKeyboardLayoutPref) {
+    options = GetKeyboardLayouts();
+    SortByName(options);
+  } else if (pref == phantom_site_info::kArchitecturePref) {
+    options = {{"arm", u"ARM"}, {"x86", u"x86"}};
+  } else if (pref == phantom_site_info::kDeviceMemoryPref) {
+    for (const int memory : phantom_site_info::GetDeviceMemories()) {
+      options.emplace_back(base::NumberToString(memory),
+                           l10n_util::GetStringFUTF16(
+                               IDS_APP_GIBIBYTES, base::FormatNumber(memory)));
     }
-    options.emplace_back("", settings::GetText("siteInfoOsVersionReal",
-                                               base::UTF8ToUTF16(version)));
-    options.emplace_back(
-        phantom_site_info::kMajorVersion,
-        settings::GetText("siteInfoOsVersionMajor", GetMajor(version)));
-    for (const std::string& other : phantom_site_info::GetOsVersions(version)) {
-      options.emplace_back(other, base::StrCat({u"macOS ", GetMajor(other)}));
-    }
+  } else if (pref == phantom_site_info::kConnectionPref) {
+    options = {
+        {"", l10n_util::GetStringUTF16(IDS_PHANTOM_SITE_INFO_CONNECTION_REAL)},
+        {"4g", u"4g"},
+        {"3g", u"3g"},
+        {"2g", u"2g"},
+        {"slow-2g", u"slow-2g"}};
+  } else {
+    return base::ListValue();
   }
-  return options;
+  if (!options[0].first.empty()) {
+    options.emplace(options.begin(), "",
+                    l10n_util::GetStringUTF16(IDS_PHANTOM_SITE_INFO_SAME));
+  }
+
+  base::ListValue list;
+  for (const auto& [value, name] : options) {
+    list.Append(base::DictValue().Set("value", value).Set("name", name));
+  }
+  return list;
 }
 
 void SiteInfoHandler::HandleGetSiteInfo(const base::ListValue& args) {
   AllowJavascript();
-  base::DictValue info;
-  for (const auto& [setting, pref] : kSettings) {
-    base::ListValue options;
-    for (const auto& [value, name] : GetOptions(setting)) {
-      options.Append(base::DictValue().Set("value", value).Set("name", name));
+  base::DictValue values;
+  base::DictValue options;
+  base::DictValue limits;
+  for (const Field& field : phantom_site_info::GetFields()) {
+    values.Set(field.name,
+               phantom_site_info::Normalize(
+                   field.pref, profile_->GetPrefs()->GetString(field.pref))
+                   .value_or(std::string()));
+    if (base::ListValue list = GetOptions(field.pref); !list.empty()) {
+      options.Set(field.name, std::move(list));
     }
-    info.Set(setting, base::DictValue()
-                          .Set("value", profile_->GetPrefs()->GetString(pref))
-                          .Set("options", std::move(options)));
+    if (field.max) {
+      limits.Set(field.name,
+                 base::ListValue().Append(field.min).Append(field.max));
+    }
   }
-  ResolveJavascriptCallback(args[0], info);
+  ResolveJavascriptCallback(
+      args[0],
+      base::DictValue()
+          .Set("values", std::move(values))
+          .Set("options", std::move(options))
+          .Set("limits", std::move(limits))
+          .Set("osVersion",
+               embedder_support::GetUserAgentMetadata().platform_version));
 }
 
 void SiteInfoHandler::HandleSetSiteInfo(const base::ListValue& args) {
-  for (const auto& [setting, pref] : kSettings) {
-    const std::string* value = args[0].GetDict().FindString(setting);
-    if (value && std::ranges::contains(GetOptions(setting), *value,
-                                       &Options::value_type::first)) {
-      profile_->GetPrefs()->SetString(pref, *value);
+  AllowJavascript();
+  const base::DictValue& input = args[1].GetDict();
+  std::vector<std::pair<const char*, std::string>> accepted;
+  base::ListValue refused;
+  for (const Field& field : phantom_site_info::GetFields()) {
+    const std::string* text = input.FindString(field.name);
+    std::optional<std::string> value =
+        text ? phantom_site_info::Normalize(field.pref, *text) : std::nullopt;
+    if (value) {
+      accepted.emplace_back(field.pref, *std::move(value));
+    } else {
+      refused.Append(field.name);
     }
   }
+  if (refused.empty()) {
+    for (const auto& [pref, value] : accepted) {
+      profile_->GetPrefs()->SetString(pref, value);
+    }
+  }
+  ResolveJavascriptCallback(args[0], refused);
 }
 
 }  // namespace settings

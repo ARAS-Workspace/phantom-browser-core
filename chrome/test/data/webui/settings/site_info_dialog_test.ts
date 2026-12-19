@@ -4,53 +4,71 @@
 
 import 'chrome://settings/lazy_load.js';
 
-import type {SettingsSiteInfoDialogElement, SiteInfo, SiteInfoBrowserProxy, SiteInfoSetting} from 'chrome://settings/lazy_load.js';
+import type {CrInputElement, SettingsSiteInfoDialogElement, SiteInfo, SiteInfoBrowserProxy, SiteInfoField} from 'chrome://settings/lazy_load.js';
 import {SiteInfoBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import type {SettingsPrivacyPageElement} from 'chrome://settings/settings.js';
 import {CrSettingsPrefs} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+
+const REAL = {
+  value: '',
+  name: 'Real',
+};
+
+const EMPTY: Record<SiteInfoField, string> = {
+  timeZone: '',
+  formatLanguage: '',
+  keyboardLayout: '',
+  osVersion: '',
+  architecture: '',
+  webglVendor: '',
+  webglRenderer: '',
+  webgpuVendor: '',
+  webgpuArchitecture: '',
+  hardwareConcurrency: '',
+  deviceMemory: '',
+  screenSize: '',
+  screenBars: '',
+  storageQuota: '',
+  location: '',
+  connection: '',
+};
 
 class TestSiteInfoBrowserProxy extends TestBrowserProxy implements
     SiteInfoBrowserProxy {
+  refused: SiteInfoField[] = [];
   info: SiteInfo = {
-    timeZone: {
-      value: '',
-      options:
+    values: {...EMPTY},
+    options: {
+      timeZone:
           [
-            {value: '', name: 'Real zone'},
+            REAL,
             {value: 'UTC', name: '(UTC+00:00) UTC'},
             {value: 'America/New_York', name: '(UTC-05:00) America/New York'},
           ],
-    },
-    formatLanguage: {
-      value: '',
-      options:
+      formatLanguage:
           [
-            {value: '', name: 'Real language'},
+            REAL,
             {value: 'first', name: 'First language'},
             {value: 'de', name: 'German'},
             {value: 'eo', name: 'Esperanto'},
           ],
+      keyboardLayout: [REAL, {value: 'en-US', name: 'English'}],
+      architecture:
+          [REAL, {value: 'arm', name: 'ARM'}, {value: 'x86', name: 'x86'}],
+      deviceMemory: [REAL, {value: '8', name: '8 GB'}],
+      connection: [REAL, {value: '4g', name: '4g'}],
     },
-    keyboardLayout: {
-      value: '',
-      options:
-          [
-            {value: '', name: 'Real layout'},
-            {value: 'en-US', name: 'English'},
-          ],
+    limits: {
+      hardwareConcurrency: [2, 128],
+      screenSize: [600, 7680],
+      screenBars: [0, 300],
+      storageQuota: [1024, 16777216],
     },
-    osVersion: {
-      value: '',
-      options:
-          [
-            {value: '', name: 'Real version'},
-            {value: 'major', name: 'Major version'},
-          ],
-    },
+    osVersion: '27.2.1',
   };
 
   constructor() {
@@ -62,8 +80,9 @@ class TestSiteInfoBrowserProxy extends TestBrowserProxy implements
     return Promise.resolve(structuredClone(this.info));
   }
 
-  setSiteInfo(values: Record<SiteInfoSetting, string>) {
+  setSiteInfo(values: Record<SiteInfoField, string>) {
     this.methodCalled('setSiteInfo', values);
+    return Promise.resolve(this.refused);
   }
 }
 
@@ -84,71 +103,211 @@ suite('SiteInfoDialog', function() {
     await microtasksFinished();
   }
 
-  function select(setting: SiteInfoSetting) {
-    return dialog.shadowRoot.querySelector<HTMLSelectElement>(`#${setting}`);
+  function get<T extends HTMLElement>(id: string): T {
+    const element = dialog.shadowRoot.querySelector<T>(`#${id}`);
+    assertTrue(!!element, id);
+    return element;
   }
 
-  async function choose(setting: SiteInfoSetting, value: string) {
-    select(setting)!.value = value;
-    select(setting)!.dispatchEvent(new CustomEvent('change'));
+  async function choose(id: string, value: string) {
+    const select = get<HTMLSelectElement>(id);
+    select.value = value;
+    select.dispatchEvent(new CustomEvent('change'));
     await microtasksFinished();
   }
 
-  function values() {
-    return Array.from(
-        dialog.shadowRoot.querySelectorAll('select'), e => e.value);
+  async function type(id: string, value: string) {
+    get<CrInputElement>(id).value = value;
+    await microtasksFinished();
   }
 
-  test('ShowsSettings', async function() {
+  async function save() {
+    dialog.$.save.click();
+    const values = await proxy.whenCalled('setSiteInfo');
+    await microtasksFinished();
+    return values;
+  }
+
+  function expandButton(group: string) {
+    const button = dialog.shadowRoot.querySelector<HTMLElement>(
+        `cr-expand-button[data-group=${group}]`);
+    assertTrue(!!button, group);
+    return button;
+  }
+
+  // Each field of the browser process has a control, and an untouched dialog
+  // saves what it got.
+  test('ShowsValues', async function() {
     await open();
-    assertDeepEquals(['', '', '', ''], values());
-    assertEquals(3, select('timeZone')!.options.length);
-    assertEquals('Real zone', select('timeZone')!.options[0]!.text.trim());
+    assertDeepEquals(EMPTY, await save());
     dialog.remove();
 
     proxy.reset();
-    proxy.info.timeZone.value = 'America/New_York';
-    proxy.info.formatLanguage.value = 'de';
-    proxy.info.keyboardLayout.value = 'en-US';
-    proxy.info.osVersion.value = 'major';
+    proxy.info.values = {
+      timeZone: 'America/New_York',
+      formatLanguage: 'de',
+      keyboardLayout: 'en-US',
+      osVersion: '15.5.0',
+      architecture: 'x86',
+      webglVendor: 'Vendor',
+      webglRenderer: 'Renderer',
+      webgpuVendor: 'apple',
+      webgpuArchitecture: 'metal-3',
+      hardwareConcurrency: '8',
+      deviceMemory: '8',
+      screenSize: '1440x900',
+      screenBars: '95',
+      storageQuota: '2048',
+      location: '41.0082;28.9784',
+      connection: '4g',
+    };
     await open();
-    assertDeepEquals(['America/New_York', 'de', 'en-US', 'major'], values());
+    const shown =
+        Array
+            .from(dialog.shadowRoot
+                      .querySelectorAll<HTMLSelectElement|CrInputElement>(
+                          'select, cr-input'))
+            .map(control => [control.id, control.value]);
+    assertDeepEquals(
+        {
+          ...proxy.info.values,
+          screenWidth: '1440',
+          screenHeight: '900',
+          latitude: '41.0082',
+          longitude: '28.9784',
+        },
+        {
+          ...Object.fromEntries(shown),
+          screenSize: '1440x900',
+          location: '41.0082;28.9784',
+        });
+    assertDeepEquals(proxy.info.values, await save());
   });
 
   test('Save', async function() {
     await open();
     await choose('timeZone', 'America/New_York');
-    await choose('formatLanguage', 'first');
-    await choose('keyboardLayout', 'en-US');
-    assertDeepEquals(['America/New_York', 'first', 'en-US', ''], values());
+    await choose('connection', '4g');
+    await type('osVersion', ' 15.5.0 ');
+    await type('hardwareConcurrency', '8');
+    await type('screenWidth', '1440');
+    await type('screenHeight', '900');
+    await type('longitude', '28,9784');
+    await type('latitude', '41,0082');
     const closed = eventToPromise('close', dialog);
-    dialog.$.save.click();
     assertDeepEquals(
         {
+          ...EMPTY,
           timeZone: 'America/New_York',
-          formatLanguage: 'first',
-          keyboardLayout: 'en-US',
-          osVersion: '',
+          connection: '4g',
+          osVersion: '15.5.0',
+          hardwareConcurrency: '8',
+          screenSize: '1440x900',
+          location: '41,0082;28,9784',
         },
-        await proxy.whenCalled('setSiteInfo'));
+        await save());
     await closed;
   });
 
-  test('BackToTheComputer', async function() {
-    proxy.info.timeZone.value = 'UTC';
-    proxy.info.osVersion.value = 'major';
+  // One of two texts goes to the browser process, which refuses it.
+  test('HalfOfAPair', async function() {
     await open();
-    await choose('timeZone', '');
-    dialog.$.save.click();
-    const saved = await proxy.whenCalled('setSiteInfo');
-    assertEquals('', saved.timeZone);
-    assertEquals('major', saved.osVersion);
+    await type('screenWidth', '1440');
+    await type('latitude', '41');
+    const values = await save();
+    assertEquals('1440x', values.screenSize);
+    assertEquals('41;', values.location);
+    dialog.remove();
+
+    proxy.reset();
+    await open();
+    await type('screenWidth', '1440');
+    await type('screenWidth', '');
+    assertEquals('', (await save()).screenSize);
+  });
+
+  test('Refused', async function() {
+    proxy.refused = ['hardwareConcurrency', 'location'];
+    await open();
+    assertFalse(isVisible(get('hardwareConcurrency')));
+    await type('hardwareConcurrency', '1');
+    await save();
+    assertTrue(dialog.$.dialog.open);
+    const input = get<CrInputElement>('hardwareConcurrency');
+    assertTrue(input.invalid);
+    assertTrue(isVisible(input));
+    assertTrue(get<CrInputElement>('latitude').invalid);
+    assertTrue(get<CrInputElement>('longitude').invalid);
+    assertFalse(get<CrInputElement>('screenWidth').invalid);
+    const error = input.closest('.item')!.querySelector('.error');
+    assertTrue(isVisible(error));
+    assertEquals('2 to 128', error!.textContent.trim());
+
+    await type('hardwareConcurrency', '2');
+    assertFalse(input.invalid);
+    assertFalse(isVisible(error));
+    assertTrue(get<CrInputElement>('latitude').invalid);
+  });
+
+  test('Reset', async function() {
+    proxy.info.values.timeZone = 'UTC';
+    proxy.info.values.screenSize = '1440x900';
+    proxy.info.values.osVersion = '15.5.0';
+    await open();
+    dialog.$.reset.click();
+    await microtasksFinished();
+    assertEquals('', get<HTMLSelectElement>('timeZone').value);
+    assertEquals('', get<CrInputElement>('screenWidth').value);
+    assertEquals(0, proxy.getCallCount('setSiteInfo'));
+    assertDeepEquals(EMPTY, await save());
+  });
+
+  test('Groups', async function() {
+    proxy.info.values.osVersion = '15.5.0';
+    await open();
+    assertTrue(isVisible(get('timeZone')));
+    assertFalse(isVisible(get('osVersion')));
+    const changed = (group: string) =>
+        isVisible(expandButton(group).querySelector('.changed'));
+    assertFalse(changed('language'));
+    assertTrue(changed('system'));
+    await choose('timeZone', 'UTC');
+    assertTrue(changed('language'));
+    await type('osVersion', '');
+    assertFalse(changed('system'));
+
+    expandButton('system').click();
+    await eventToPromise('transitionend', get('system'));
+    assertTrue(isVisible(get('osVersion')));
+  });
+
+  // The page is not a site, so it has the real values.
+  test('Placeholders', async function() {
+    await open();
+    const placeholder = (id: string) => get<CrInputElement>(id).placeholder;
+    assertEquals('27.2.1', placeholder('osVersion'));
+    assertEquals(
+        String(navigator.hardwareConcurrency),
+        placeholder('hardwareConcurrency'));
+    assertEquals(String(screen.width), placeholder('screenWidth'));
+    assertEquals('', placeholder('latitude'));
+  });
+
+  test('ScreenWarning', async function() {
+    await open();
+    const warning = () => dialog.shadowRoot.querySelector('#screenWarning');
+    assertFalse(!!warning());
+    await type('screenWidth', String(window.outerWidth - 1));
+    await type('screenHeight', String(window.outerHeight));
+    assertTrue(!!warning());
+    await type('screenWidth', String(window.outerWidth));
+    assertFalse(!!warning());
   });
 
   test('Cancel', async function() {
     await open();
     await choose('timeZone', 'UTC');
-    dialog.shadowRoot.querySelector<HTMLElement>('#cancel')!.click();
+    get('cancel').click();
     await microtasksFinished();
     assertFalse(dialog.$.dialog.open);
     assertEquals(0, proxy.getCallCount('setSiteInfo'));
@@ -158,15 +317,8 @@ suite('SiteInfoDialog', function() {
     await open();
     assertDeepEquals(
         ['', 'first', 'de'],
-        Array.from(select('formatLanguage')!.options, o => o.value));
-  });
-
-  // Linux has no version in the client hints.
-  test('NoOsVersion', async function() {
-    proxy.info.osVersion.options = [];
-    await open();
-    assertFalse(!!select('osVersion'));
-    assertTrue(!!select('keyboardLayout'));
+        Array.from(
+            get<HTMLSelectElement>('formatLanguage').options, o => o.value));
   });
 
   test('OpensFromThePrivacyPage', async function() {

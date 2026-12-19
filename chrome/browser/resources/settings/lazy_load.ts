@@ -154,7 +154,7 @@ export {SecureDnsV2ResolverType, SettingsSecureDnsV2Element} from './privacy_pag
 export {SecurityPageFeatureRowElement} from './privacy_page/security/security_page_feature_row.js';
 export {HttpsFirstModeSetting, SettingsSecurityPageV2Element} from './privacy_page/security/security_page_v2.js';
 export {SiteInfoBrowserProxyImpl} from './privacy_page/site_info_browser_proxy.js';
-export type {SiteInfo, SiteInfoBrowserProxy, SiteInfoChoice, SiteInfoSetting} from './privacy_page/site_info_browser_proxy.js';
+export type {SiteInfo, SiteInfoBrowserProxy, SiteInfoField, SiteInfoList, SiteInfoOption} from './privacy_page/site_info_browser_proxy.js';
 export {SettingsSiteInfoDialogElement} from './privacy_page/site_info_dialog.js';
 export {SettingsResetPageElement} from './reset_page/reset_page.js';
 export {SettingsResetProfileDialogElement} from './reset_page/reset_profile_dialog.js';

@@ -193,6 +193,7 @@
 #include "extensions/renderer/renderer_extension_registry.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom.h"
 #include "third_party/blink/public/web/web_settings.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #endif  // BUIDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS) && BUILDFLAG(ENABLE_GUEST_VIEW)
@@ -1229,7 +1230,10 @@ void ChromeContentRendererClient::
 
 void ChromeContentRendererClient::
     WillInitializeServiceWorkerContextOnWorkerThread() {
-  // This is called on the service worker thread.
+  // This is called on the service worker thread. In a new process the worker can
+  // be ahead of the configuration of the renderer, which comes to the main
+  // thread. Its first script reads the site info.
+  blink::WebSiteInfo::WaitForFirstSet(base::Seconds(1));
   sampling_profiler::ThreadProfiler::StartOnChildThread(
       sampling_profiler::ProfilerThreadType::kServiceWorker);
 }

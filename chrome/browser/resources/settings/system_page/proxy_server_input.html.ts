@@ -25,6 +25,7 @@ export function getHtml(this: SettingsProxyServerInputElement) {
 ${this.supportsCredentials && this.server.host ? html`
   <div class="fields">
     <cr-input id="username" label="$i18n{proxyUsername}"
+        placeholder="$i18n{proxyOptional}"
         .value="${this.server.username}" spellcheck="false"
         @value-changed="${this.onUsernameValueChanged_}"
         ?invalid="${!!this.getCredentialsError_()}"

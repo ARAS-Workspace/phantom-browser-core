@@ -51,6 +51,7 @@ class ClientHints : public KeyedService,
                            content::RenderFrameHost* parent_rfh) override;
 
   blink::UserAgentMetadata GetUserAgentMetadata() override;
+  SiteValues GetSiteValues() override;
 
   void PersistClientHints(const url::Origin& primary_origin,
                           content::RenderFrameHost* parent_rfh,

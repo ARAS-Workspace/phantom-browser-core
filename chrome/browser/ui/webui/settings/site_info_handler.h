@@ -31,9 +31,8 @@ class SiteInfoHandler : public SettingsPageUIHandler {
   SiteInfoHandler& operator=(const SiteInfoHandler&) = delete;
   ~SiteInfoHandler() override;
 
-  // Adds the text of the dialog, in Turkish or in English.
+  // Adds the text of the dialog.
   static void AddStrings(content::WebUIDataSource* data_source);
-  static std::u16string GetText(std::string_view name);
 
   // SettingsPageUIHandler:
   void RegisterMessages() override;
@@ -41,16 +40,19 @@ class SiteInfoHandler : public SettingsPageUIHandler {
   void OnJavascriptDisallowed() override {}
 
  private:
-  // [callback id]. Resolves with {"value", "options"} for each setting. The
-  // first option is the real value of the computer.
+  // [callback id]. Resolves with
+  //   values: {field: text}, where an empty text is the real value,
+  //   options: {field: [{value, name}]} for the fields that are lists,
+  //   limits: {field: [min, max]} for the numbers,
+  //   osVersion: the real version of the system.
   void HandleGetSiteInfo(const base::ListValue& args);
 
-  // [{setting: value}]. They are in effect at once.
+  // [callback id, {field: text}]. Resolves with the names of the fields that do
+  // not take their text. Nothing is saved if there is one.
   void HandleSetSiteInfo(const base::ListValue& args);
 
-  // The options of a setting, as pairs of a value and a name.
-  using Options = std::vector<std::pair<std::string, std::u16string>>;
-  Options GetOptions(std::string_view setting) const;
+  // The values of a list with their names. The first one is the real value.
+  base::ListValue GetOptions(std::string_view pref) const;
 
   const raw_ptr<Profile> profile_;
 };
