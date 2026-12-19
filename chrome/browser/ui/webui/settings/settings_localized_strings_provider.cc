@@ -10,6 +10,7 @@
 #include "base/feature_list.h"
 #include "base/i18n/message_formatter.h"
 #include "base/i18n/number_formatting.h"
+#include "base/i18n/rtl.h"
 #include "base/json/json_writer.h"
 #include "base/strings/escape.h"
 #include "base/strings/strcat.h"
@@ -916,6 +917,11 @@ void AddPeopleStrings(content::WebUIDataSource* html_source, Profile* profile) {
        IDS_SETTINGS_SYNC_DISCONNECT_DELETE_PROFILE_WARNING_WITHOUT_COUNTS},
   };
   html_source->AddLocalizedStrings(kLocalizedStrings);
+  // The message has no translations.
+  if (const std::string locale = base::i18n::GetConfiguredLocale();
+      locale == "tr" || locale.starts_with("tr-")) {
+    html_source->AddString("peoplePageTitle", u"Siz");
+  }
 
   html_source->AddLocalizedString(
       "peopleSignInPrompt",
