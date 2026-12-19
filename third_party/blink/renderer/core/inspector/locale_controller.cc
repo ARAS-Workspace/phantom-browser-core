@@ -50,19 +50,37 @@ String LocaleController::SetLocaleOverride(const String& locale,
     return "Another locale override is already in effect";
   }
 
-  if (locale_override_ == locale)
+  if (locale_override_ == locale) {
     return String();
+  }
   if (locale.empty()) {
-    UpdateLocale(embedder_locale_);
+    UpdateLocale(BaseLocale());
   } else {
     icu::Locale locale_object(locale.Ascii().data());
     const char* lang = locale_object.getLanguage();
-    if (!lang || *lang == '\0')
+    if (!lang || *lang == '\0') {
       return "Invalid locale name";
+    }
     UpdateLocale(locale);
   }
   locale_override_ = locale;
   return String();
+}
+
+void LocaleController::SetSiteLocale(const String& locale) {
+  base::AutoLock locker(lock_);
+
+  if (site_locale_ == locale || (site_locale_.empty() && locale.empty())) {
+    return;
+  }
+  site_locale_ = locale;
+  if (locale_override_.empty()) {
+    UpdateLocale(BaseLocale());
+  }
+}
+
+const String& LocaleController::BaseLocale() const {
+  return site_locale_.empty() ? embedder_locale_ : site_locale_;
 }
 
 void LocaleController::UpdateLocale(const String& locale) {

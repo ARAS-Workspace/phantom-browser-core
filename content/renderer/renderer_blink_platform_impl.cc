@@ -109,6 +109,7 @@
 #include "third_party/blink/public/web/modules/media/audio/audio_device_factory.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 #include "third_party/blink/public/web/web_media_inspector.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/public/web/web_user_level_memory_pressure_signal_generator.h"
 #include "third_party/sqlite/sqlite3.h"
 #include "ui/base/ui_base_switches.h"
@@ -344,7 +345,12 @@ blink::UserAgentMetadata RendererBlinkPlatformImpl::UserAgentMetadata() {
   if (!render_thread) {
     return blink::UserAgentMetadata();
   }
-  return render_thread->GetUserAgentMetadata();
+  blink::UserAgentMetadata metadata = render_thread->GetUserAgentMetadata();
+  if (const std::string& version = blink::WebSiteInfo::Get().platform_version;
+      !version.empty()) {
+    metadata.platform_version = version;
+  }
+  return metadata;
 }
 
 bool RendererBlinkPlatformImpl::IsRedirectSafe(

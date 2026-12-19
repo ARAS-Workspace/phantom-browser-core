@@ -428,6 +428,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/string_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding_registry.h"
 #include "third_party/blink/renderer/platform/wtf/text/utf16.h"
+#include "third_party/icu/source/i18n/unicode/timezone.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 
 namespace blink {
@@ -7089,8 +7090,16 @@ std::optional<base::Time> Document::lastModifiedTime() const {
 // https://html.spec.whatwg.org/C#dom-document-lastmodified
 String Document::lastModified() const {
   base::Time time = lastModifiedTime().value_or(base::Time::Now());
+  // The time zone of ICU is the one that Date has.
+  std::unique_ptr<icu::TimeZone> zone(icu::TimeZone::createDefault());
+  int32_t raw_offset = 0;
+  int32_t daylight_offset = 0;
+  UErrorCode status = U_ZERO_ERROR;
+  zone->getOffset(time.InMillisecondsFSinceUnixEpoch(), /*local=*/false,
+                  raw_offset, daylight_offset, status);
+  time += base::Milliseconds(raw_offset + daylight_offset);
   base::Time::Exploded exploded;
-  time.LocalExplode(&exploded);
+  time.UTCExplode(&exploded);
   return String(base::StringPrintf(
       "%02d/%02d/%04d %02d:%02d:%02d", exploded.month, exploded.day_of_month,
       exploded.year, exploded.hour, exploded.minute, exploded.second));

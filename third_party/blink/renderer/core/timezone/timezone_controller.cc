@@ -69,8 +69,9 @@ String GetCurrentTimezoneId() {
 }
 
 void DispatchTimeZoneChangeEventToFrames() {
-  if (!RuntimeEnabledFeatures::TimeZoneChangeEventEnabled())
+  if (!RuntimeEnabledFeatures::TimeZoneChangeEventEnabled()) {
     return;
+  }
 
   for (const Page* page : Page::OrdinaryPages()) {
     for (Frame* frame = page->MainFrame(); frame;
@@ -162,7 +163,7 @@ TimeZoneController::SetTimeZoneOverride(const String& timezone_id) {
   }
 
   // Only notify if the override and the host are different.
-  if (!CanonicalEquals(timezone_id, instance().GetHostTimezoneId())) {
+  if (!CanonicalEquals(timezone_id, instance().GetBaseTimezoneId())) {
     if (!SetIcuTimeZoneAndNotifyV8(timezone_id)) {
       VLOG(1) << "Invalid override timezone id: " << timezone_id;
       return {TimeZoneOverrideStatus::kInvalidTimezone, nullptr};
@@ -192,11 +193,11 @@ void TimeZoneController::ClearTimeZoneOverride() {
 
   DCHECK(HasTimeZoneOverride());
 
-  if (!CanonicalEquals(instance().GetHostTimezoneId(),
+  if (!CanonicalEquals(instance().GetBaseTimezoneId(),
                        instance().override_timezone_id_)) {
     // Restore remembered timezone request.
     // Only do so if the host timezone is now different.
-    SetIcuTimeZoneAndNotifyV8(instance().GetHostTimezoneId());
+    SetIcuTimeZoneAndNotifyV8(instance().GetBaseTimezoneId());
   }
   instance().override_timezone_id_ = String();
 }
@@ -257,8 +258,32 @@ void TimeZoneController::OnTimeZoneChange(const String& timezone_id) {
   // override is removed.
   instance().host_timezone_id_ = timezone_id;
 
-  if (!HasTimeZoneOverride())
+  if (!HasTimeZoneOverride() && instance().site_timezone_id_.empty()) {
     SetIcuTimeZoneAndNotifyV8(timezone_id);
+  }
+}
+
+// static
+void TimeZoneController::SetSiteTimeZone(const String& timezone_id) {
+  DCHECK(IsMainThread());
+
+  base::AutoLock locker(instance().lock_);
+
+  if (timezone_id == instance().site_timezone_id_ ||
+      (timezone_id.empty() && instance().site_timezone_id_.empty())) {
+    return;
+  }
+
+  // This reads the ICU default, so it comes before the first change of that.
+  const String host_timezone_id = instance().GetHostTimezoneId();
+  instance().site_timezone_id_ = timezone_id;
+  if (HasTimeZoneOverride()) {
+    return;
+  }
+  if (timezone_id.empty() || !SetIcuTimeZoneAndNotifyV8(timezone_id)) {
+    instance().site_timezone_id_ = String();
+    SetIcuTimeZoneAndNotifyV8(host_timezone_id);
+  }
 }
 
 const String& TimeZoneController::GetHostTimezoneId() {
@@ -268,6 +293,11 @@ const String& TimeZoneController::GetHostTimezoneId() {
     host_timezone_id_ = GetCurrentTimezoneId();
   }
   return host_timezone_id_;
+}
+
+const String& TimeZoneController::GetBaseTimezoneId() {
+  lock_.AssertAcquired();
+  return site_timezone_id_.empty() ? GetHostTimezoneId() : site_timezone_id_;
 }
 
 // static

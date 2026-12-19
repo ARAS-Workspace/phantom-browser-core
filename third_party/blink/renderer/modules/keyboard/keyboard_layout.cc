@@ -7,6 +7,7 @@
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -16,6 +17,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
 namespace blink {
 
@@ -31,7 +33,21 @@ constexpr char kFeaturePolicyBlocked[] =
 constexpr char kKeyboardMapRequestFailedErrorMsg[] =
     "getLayoutMap() request could not be completed.";
 
+// The map of the layout that the user chose for sites, or `layout_map`.
+HashMap<String, String> GetLayoutMapForSites(
+    const HashMap<String, String>& layout_map) {
+  const auto& chosen = WebSiteInfo::Get().keyboard_layout;
+  if (chosen.empty()) {
+    return layout_map;
+  }
+  HashMap<String, String> map;
+  for (const auto& [code, key] : chosen) {
+    map.insert(String::FromUtf8(code), String::FromUtf8(key));
+  }
+  return map;
 }
+
+}  // namespace
 
 KeyboardLayout::KeyboardLayout(ExecutionContext* context)
     : ExecutionContextClient(context), service_(context) {}
@@ -93,8 +109,8 @@ void KeyboardLayout::GotKeyboardLayoutMap(
 
   switch (result->status) {
     case mojom::blink::GetKeyboardLayoutMapStatus::kSuccess:
-      layout_map_property_->Resolve(
-          MakeGarbageCollected<KeyboardLayoutMap>(result->layout_map));
+      layout_map_property_->Resolve(MakeGarbageCollected<KeyboardLayoutMap>(
+          GetLayoutMapForSites(result->layout_map)));
       break;
     case mojom::blink::GetKeyboardLayoutMapStatus::kFail:
       layout_map_property_->Reject(MakeGarbageCollected<DOMException>(
