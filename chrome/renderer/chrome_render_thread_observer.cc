@@ -50,6 +50,7 @@
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_frame.h"
 #include "third_party/blink/public/web/web_security_policy.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/public/web/web_view.h"
 
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
@@ -63,9 +64,7 @@ using content::RenderThread;
 
 using blink::WebString;
 
-namespace {
-
-}  // namespace
+namespace {}  // namespace
 
 ChromeRenderThreadObserver::ChromeRenderThreadObserver()
     : visited_link_reader_(new visitedlink::VisitedLinkReader) {
@@ -124,8 +123,9 @@ void ChromeRenderThreadObserver::SetInitialConfiguration(
         content_settings_manager,
     mojo::PendingRemote<chrome::mojom::BoundSessionRequestThrottledHandler>
         bound_session_request_throttled_handler) {
-  if (content_settings_manager)
+  if (content_settings_manager) {
     content_settings_manager_.Bind(std::move(content_settings_manager));
+  }
   process_state::SetIsIncognitoProcess(is_incognito_process);
 
 #if BUILDFLAG(ENABLE_BOUND_SESSION_CREDENTIALS)
@@ -140,6 +140,15 @@ void ChromeRenderThreadObserver::SetInitialConfiguration(
 
 void ChromeRenderThreadObserver::SetConfiguration(
     chrome::mojom::DynamicParamsPtr params) {
+  if (const chrome::mojom::SiteInfoPtr& site_info = params->site_info) {
+    blink::WebSiteInfo info;
+    info.time_zone = site_info->time_zone;
+    info.locale = site_info->locale;
+    info.keyboard_layout = {site_info->keyboard_layout.begin(),
+                            site_info->keyboard_layout.end()};
+    info.platform_version = site_info->platform_version;
+    blink::WebSiteInfo::Set(info);
+  }
   base::AutoLock lock(dynamic_params_lock_);
   dynamic_params_ = std::move(params);
 }

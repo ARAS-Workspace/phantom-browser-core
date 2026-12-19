@@ -30,8 +30,7 @@ class RenderProcessHost;
 }
 
 // The RendererUpdater is responsible for updating renderers about state change.
-class RendererUpdater : public KeyedService
-{
+class RendererUpdater : public KeyedService {
  public:
   explicit RendererUpdater(Profile* profile);
   RendererUpdater(const RendererUpdater&) = delete;
@@ -65,6 +64,9 @@ class RendererUpdater : public KeyedService
   GetBoundSessionThrottlerParams() const;
 #endif
 
+  // What sites read instead of the values of the computer.
+  chrome::mojom::SiteInfoPtr CreateSiteInfo() const;
+
   // Create renderer configuration that changes at runtime.
   chrome::mojom::DynamicParamsPtr CreateRendererDynamicParams() const;
 
@@ -83,6 +85,11 @@ class RendererUpdater : public KeyedService
   BooleanPrefMember force_google_safesearch_;
   IntegerPrefMember force_youtube_restrict_;
   StringPrefMember allowed_domains_for_apps_;
+  StringPrefMember accept_languages_;
+  StringPrefMember site_time_zone_;
+  StringPrefMember site_format_language_;
+  StringPrefMember site_keyboard_layout_;
+  StringPrefMember site_os_version_;
 };
 
 #endif  // CHROME_BROWSER_PROFILES_RENDERER_UPDATER_H_

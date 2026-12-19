@@ -19,6 +19,9 @@
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
 #include "components/embedder_support/user_agent_utils.h"
+#include "components/phantom_site_info/site_info.h"
+#include "components/prefs/pref_service.h"
+#include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -151,7 +154,13 @@ bool ClientHints::IsJavaScriptAllowed(const GURL& url,
 }
 
 blink::UserAgentMetadata ClientHints::GetUserAgentMetadata() {
-  return embedder_support::GetUserAgentMetadata();
+  blink::UserAgentMetadata metadata = embedder_support::GetUserAgentMetadata();
+  // `pref_service_` is the local state, and this is a setting of the profile.
+  metadata.platform_version = phantom_site_info::GetOsVersion(
+      user_prefs::UserPrefs::Get(context_)->GetString(
+          phantom_site_info::kOsVersionPref),
+      metadata.platform_version);
+  return metadata;
 }
 
 void ClientHints::PersistClientHints(

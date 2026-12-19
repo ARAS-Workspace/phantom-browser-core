@@ -1,0 +1,37 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+# The settings for what sites read of this computer without a permission: the
+# time zone, the date and number format, the keyboard layout and the version of
+# the operating system.
+static_library("phantom_site_info") {
+  sources = [
+    "keyboard_layouts.cc",
+    "keyboard_layouts.h",
+    "site_info.cc",
+    "site_info.h",
+  ]
+
+  public_deps = [ "//base" ]
+
+  deps = [
+    "//components/prefs",
+    "//third_party/icu",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [
+    "keyboard_layouts_unittest.cc",
+    "site_info_unittest.cc",
+  ]
+
+  deps = [
+    ":phantom_site_info",
+    "//base",
+    "//testing/gmock",
+    "//testing/gtest",
+  ]
+}

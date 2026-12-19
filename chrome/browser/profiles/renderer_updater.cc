@@ -19,6 +19,10 @@
 #include "components/content_settings/core/browser/content_settings_utils.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_utils.h"
+#include "components/embedder_support/user_agent_utils.h"
+#include "components/language/core/browser/pref_names.h"
+#include "components/phantom_site_info/keyboard_layouts.h"
+#include "components/phantom_site_info/site_info.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/signin/public/base/signin_buildflags.h"
 #include "content/public/browser/browser_thread.h"
@@ -61,6 +65,13 @@ RendererUpdater::RendererUpdater(Profile* profile)
   force_youtube_restrict_.Init(policy::policy_prefs::kForceYouTubeRestrict,
                                pref_service);
   allowed_domains_for_apps_.Init(prefs::kAllowedDomainsForApps, pref_service);
+  accept_languages_.Init(language::prefs::kAcceptLanguages, pref_service);
+  site_time_zone_.Init(phantom_site_info::kTimeZonePref, pref_service);
+  site_format_language_.Init(phantom_site_info::kFormatLanguagePref,
+                             pref_service);
+  site_keyboard_layout_.Init(phantom_site_info::kKeyboardLayoutPref,
+                             pref_service);
+  site_os_version_.Init(phantom_site_info::kOsVersionPref, pref_service);
 
   pref_change_registrar_.Init(pref_service);
   pref_change_registrar_.Add(
@@ -75,6 +86,15 @@ RendererUpdater::RendererUpdater(Profile* profile)
       prefs::kAllowedDomainsForApps,
       base::BindRepeating(&RendererUpdater::UpdateAllRenderers,
                           base::Unretained(this)));
+  for (const char* pref :
+       {language::prefs::kAcceptLanguages, phantom_site_info::kTimeZonePref,
+        phantom_site_info::kFormatLanguagePref,
+        phantom_site_info::kKeyboardLayoutPref,
+        phantom_site_info::kOsVersionPref}) {
+    pref_change_registrar_.Add(
+        pref, base::BindRepeating(&RendererUpdater::UpdateAllRenderers,
+                                  base::Unretained(this)));
+  }
 }
 
 RendererUpdater::~RendererUpdater() {
@@ -135,9 +155,10 @@ RendererUpdater::GetRendererConfigurations() {
     if (renderer_profile == profile_) {
       auto renderer_configuration =
           GetRendererConfiguration(render_process_host);
-      if (renderer_configuration)
+      if (renderer_configuration) {
         rc.push_back(std::make_pair(render_process_host,
                                     std::move(renderer_configuration)));
+      }
     }
   }
   return rc;
@@ -147,8 +168,9 @@ mojo::AssociatedRemote<chrome::mojom::RendererConfiguration>
 RendererUpdater::GetRendererConfiguration(
     content::RenderProcessHost* render_process_host) {
   IPC::ChannelProxy* channel = render_process_host->GetChannel();
-  if (!channel)
+  if (!channel) {
     return mojo::AssociatedRemote<chrome::mojom::RendererConfiguration>();
+  }
 
   mojo::AssociatedRemote<chrome::mojom::RendererConfiguration>
       renderer_configuration;
@@ -181,6 +203,20 @@ void RendererUpdater::UpdateAllRenderers() {
   }
 }
 
+chrome::mojom::SiteInfoPtr RendererUpdater::CreateSiteInfo() const {
+  auto site_info = chrome::mojom::SiteInfo::New();
+  site_info->time_zone = site_time_zone_.GetValue();
+  site_info->locale = phantom_site_info::GetFormatLanguage(
+      site_format_language_.GetValue(), accept_languages_.GetValue());
+  site_info->keyboard_layout =
+      phantom_site_info::GetKeyboardLayout(site_keyboard_layout_.GetValue());
+  if (const std::string value = site_os_version_.GetValue(); !value.empty()) {
+    site_info->platform_version = phantom_site_info::GetOsVersion(
+        value, embedder_support::GetUserAgentMetadata().platform_version);
+  }
+  return site_info;
+}
+
 chrome::mojom::DynamicParamsPtr RendererUpdater::CreateRendererDynamicParams()
     const {
   return chrome::mojom::DynamicParams::New(
@@ -188,5 +224,5 @@ chrome::mojom::DynamicParamsPtr RendererUpdater::CreateRendererDynamicParams()
       GetBoundSessionThrottlerParams(),
 #endif
       force_google_safesearch_.GetValue(), force_youtube_restrict_.GetValue(),
-      allowed_domains_for_apps_.GetValue());
+      allowed_domains_for_apps_.GetValue(), CreateSiteInfo());
 }

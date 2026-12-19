@@ -182,6 +182,7 @@ test("components_unittests") {
     "//components/page_info/core:unit_tests",
     "//components/persistent_cache:unit_tests",
     "//components/personal_context/core:unit_tests",
+    "//components/phantom_site_info:unit_tests",
     "//components/policy/core/browser:unit_tests",
     "//components/policy/core/common:unit_tests",
     "//components/power_bookmarks/core:unit_tests",
