@@ -1687,6 +1687,8 @@ class TestSignAll(unittest.TestCase):
                 mock.call._staple_chrome(
                     self.paths.replace_work('/$W_1/stable'), mock.ANY
                 ),
+                # The app goes to the output directory.
+                mock.call.move_file('/$W_1/stable', '/$O/stable'),
                 mock.call.shutil.rmtree('/$W_1'),
             ]
         )
