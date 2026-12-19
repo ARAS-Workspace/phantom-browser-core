@@ -59,6 +59,24 @@ if (current_cpu == "x86") {
   assert(false, "Linux installer not configured for this architecture.")
 }
 
+# The packages have the version of Chromium and then the one of Phantom Browser.
+# Two releases on the same Chromium are an update.
+package_release = ""
+foreach(line, read_file("//phantom/VERSION", "list lines")) {
+  foreach(part,
+          [
+            "MAJOR=",
+            "MINOR=",
+            "PATCH=",
+          ]) {
+    line = string_replace(line, part, "")
+  }
+  if (package_release != "") {
+    package_release += "."
+  }
+  package_release += line
+}
+
 packaging_files_executables = [
   "$root_out_dir/chrome",
   "$root_out_dir/chrome_crashpad_handler",
@@ -550,7 +568,7 @@ template("linux_package") {
     script = "debian/build.py"
 
     inputs = packaging_files
-    outputs = [ "$root_out_dir/${package}-${channel}_${chrome_version_full}-1_${deb_arch}.deb" ]
+    outputs = [ "$root_out_dir/${package}-${channel}_${chrome_version_full}-${package_release}_${deb_arch}.deb" ]
 
     args = [
       "-a",
@@ -559,6 +577,8 @@ template("linux_package") {
       build_timestamp,
       "-c",
       invoker.channel,
+      "--package-release",
+      package_release,
       "-d",
       branding_path_component,
       "-o",
@@ -586,7 +606,7 @@ template("linux_package") {
     script = "rpm/build.py"
 
     inputs = packaging_files
-    outputs = [ "$root_out_dir/${package}-${channel}-${chrome_version_full}-1.${rpm_arch}.rpm" ]
+    outputs = [ "$root_out_dir/${package}-${channel}-${chrome_version_full}-${package_release}.${rpm_arch}.rpm" ]
 
     args = [
       "-a",
@@ -595,6 +615,8 @@ template("linux_package") {
       build_timestamp,
       "-c",
       invoker.channel,
+      "--package-release",
+      package_release,
       "-d",
       branding_path_component,
       "-o",

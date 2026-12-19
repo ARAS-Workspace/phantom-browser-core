@@ -51,8 +51,8 @@ case "$(uname -s)" in
         tar -C "$OUT" -czf "$DIST/mac-unsigned.tar.gz" "Phantom Browser.app" "Phantom Browser Packaging"
         ;;
     Linux)
-        set -- "$OUT"/phantom-browser-stable_*_"$deb_arch".deb
-        [ $# -eq 1 ] && [ -f "$1" ] || die "expected one phantom-browser-stable deb in $OUT"
+        set -- "$OUT"/phantom-browser-stable_*-"$version"_"$deb_arch".deb
+        [ $# -eq 1 ] && [ -f "$1" ] || die "expected one phantom-browser-stable deb of $version in $OUT"
         name="PhantomBrowser-$version-linux-$cpu"
         stage="$(mktemp -d "$OUT/pack.XXXXXX")"
         dpkg-deb -x "$1" "$stage"
