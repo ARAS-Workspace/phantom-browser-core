@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ko">
 <translation id="1128042164797692125">올바른 주소가 아닙니다: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">입력란의 회색 숫자처럼 배율이 적용된 크기를 입력하세요.</translation>
 <translation id="1147403852086132870">이 네트워크에서 자동으로 감지됨</translation>
 <translation id="1201531400148387818">사이트는 이 이름에 따라 기능을 선택합니다. WebGL 입력란과 WebGPU 입력란을 함께 채우세요. 그래픽 카드의 렌더링 결과와 한도는 실제 그대로 유지됩니다.</translation>
 <translation id="1351838669648395705">둘 다 <ph name="MIN" />~<ph name="MAX" /> 사이의 숫자로 입력하세요.</translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS 프록시</translation>
 <translation id="2898231248519671168">브라우저에서 측정한 값</translation>
 <translation id="2959523800415091754">컴퓨터 프록시 설정 사용</translation>
-<translation id="3180578555517127270">양식에 나타나는 브라우저 자체 경고는 브라우저 언어로 유지됩니다.</translation>
 <translation id="3441653493275994384">화면</translation>
 <translation id="3547954654003013442">프록시 설정</translation>
 <translation id="3589721283676262955">예: .example.org, intranet, 192.168.1.0/24. 이 컴퓨터(localhost, 127.0.0.1, ::1)에는 항상 프록시 없이 연결됩니다.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" />~<ph name="MAX" /> 사이의 숫자</translation>
 <translation id="5001605210539448813">사이트에 제공되는 숫자일 뿐입니다. 브라우저는 계속 실제 여유 공간을 기준으로 작동합니다.</translation>
 <translation id="5027378039654474573">프록시를 하나 이상 입력하세요.</translation>
+<translation id="5049109297521609200">다운로드 페이지는 이 값에 따라 파일을 선택합니다. 일부 사이트는 실제 유형을 알아낼 수 있습니다.</translation>
 <translation id="508524745428098567">호스트 이름 또는 IP 주소를 입력하세요.</translation>
 <translation id="5154917547274118687">메모리</translation>
 <translation id="524341258444014310">WebGPU 공급업체</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">연결 유형</translation>
 <translation id="5860033963881614850">사용 안함</translation>
 <translation id="6136018714429107506">소문자, 숫자, 하이픈만 사용 가능(예: metal-3)</translation>
+<translation id="6239131942314889619">사이트에는 이 크기의 화면이 하나만 있는 것으로 보입니다. 페이지 크기는 실제 그대로 유지됩니다. 일부 전체화면 게임은 화면에 맞지 않을 수 있습니다.</translation>
 <translation id="6263743828275173823">영문자, 숫자, 기호 최대 64자(숫자 포함 필수, 따옴표 사용 불가)</translation>
 <translation id="6358908927127562607">사이트는 대략 이 수만큼의 작업을 한 번에 시작합니다. 수가 크면 메모리를 더 많이 사용하고, 작으면 무거운 페이지가 느려집니다.</translation>
 <translation id="6370129230652761889">이 컴퓨터와 동일: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">양식에 나타나는 브라우저 자체 경고와 날짜 입력란은 달라지지 않습니다.</translation>
 <translation id="646727171725540434">HTTP 프록시</translation>
 <translation id="6501960642674829622">브라우저 언어: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">비밀번호</translation>
 <translation id="6694018692653151375">Linux의 브라우저는 버전을 빈 값으로 전송합니다. 여기에 값을 입력하면 다른 사용자와 구별되기 쉽습니다.</translation>
-<translation id="6713269527525138950">다운로드 페이지는 이 값에 따라 파일을 선택합니다.</translation>
 <translation id="6818889148537449468">날짜 및 숫자 형식</translation>
+<translation id="6839797387432217952">사이트에는 서로 다른 그래픽 카드가 2개 있는 것으로 보일 수 있습니다. 나머지 입력란도 채우세요.</translation>
 <translation id="6841085514005402428">HTTPS에도 이 프록시 사용</translation>
 <translation id="6935191100461940308">사이트에 제공되는 이 컴퓨터의 정보</translation>
 <translation id="6965648386495488594">포트</translation>
-<translation id="7039923848511927796">사이트에는 이 크기의 화면이 하나만 있는 것으로 보입니다. 페이지 크기는 실제 그대로 유지됩니다.</translation>
+<translation id="7030154770714062516">변경된 값: <ph name="COUNT" />개</translation>
 <translation id="7041964446309059643">수동 설정</translation>
 <translation id="7047626743808023828">이 네트워크의 프록시 설정 자동 감지</translation>
 <translation id="7072770701895570330">SOCKS 서버</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">시스템 표시줄 높이</translation>
 <translation id="7870173389894442830">SOCKS v5에서는 각각 최대 255자까지 허용됩니다.</translation>
 <translation id="7925250176595237120">첫 번째 기본 언어: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">사이트에 제공되는 언어 목록은 '언어' 페이지에 있습니다.</translation>
 <translation id="7982283708762922719">높이</translation>
 <translation id="7982789257301363584">네트워크</translation>
 <translation id="815305290464913149">실제 값 사용</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">저장소</translation>
 <translation id="8918283623107453655">1~65535 사이의 숫자</translation>
 <translation id="9041845219447113893">이 컴퓨터와 동일</translation>
+<translation id="9213808641768883755">허용한 사이트에는 입력한 위치가 제공됩니다. 위치를 입력하지 않으면 사이트에 위치가 제공되지 않습니다.</translation>
 <translation id="934607490420551900">사이트는 이 값에 따라 동영상과 이미지의 품질을 선택합니다.</translation></translationbundle>

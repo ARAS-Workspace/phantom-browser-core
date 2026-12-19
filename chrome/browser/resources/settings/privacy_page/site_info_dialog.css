@@ -67,6 +67,11 @@ cr-input {
   color: var(--cr-secondary-text-color);
 }
 
+.warning {
+  color: var(--cr-primary-text-color);
+  font-weight: 500;
+}
+
 .error {
   color: var(--google-red-600);
 }
@@ -79,6 +84,11 @@ cr-input {
 
 cr-collapse > .note {
   margin-block-end: 12px;
+}
+
+a.note {
+  color: var(--cr-link-color);
+  display: block;
 }
 
 #limit {

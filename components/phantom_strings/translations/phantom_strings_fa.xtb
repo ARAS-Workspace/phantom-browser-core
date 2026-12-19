@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="fa">
 <translation id="1128042164797692125">نشانی معتبر نیست: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">اندازه مقیاس‌بندی‌شده را وارد کنید، مانند اعداد خاکستری در فیلدها.</translation>
 <translation id="1147403852086132870">تشخیص خودکار در این شبکه</translation>
 <translation id="1201531400148387818">سایت‌ها ویژگی‌ها را براساس این نام‌ها انتخاب می‌کنند. فیلدهای WebGL و WebGPU را با هم پر کنید. آنچه کارت گرافیک ترسیم می‌کند و محدودیت‌های آن همچنان واقعی هستند.</translation>
 <translation id="1351838669648395705">هر دو را پر کنید، <ph name="MIN" /> تا <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">پراکسی HTTPS</translation>
 <translation id="2898231248519671168">اندازه‌گیری‌شده توسط مرورگر</translation>
 <translation id="2959523800415091754">استفاده از تنظیمات پراکسی رایانه</translation>
-<translation id="3180578555517127270">هشدارهای خود مرورگر در فرم‌ها همچنان به زبان مرورگر نشان داده می‌شوند.</translation>
 <translation id="3441653493275994384">صفحه‌نمایش</translation>
 <translation id="3547954654003013442">تنظیمات پراکسی</translation>
 <translation id="3589721283676262955">مثال: intranet, .example.org, 192.168.1.0/24. دسترسی به این رایانه (localhost، 127.0.0.1، ::1) همیشه بدون پراکسی است.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> تا <ph name="MAX" /></translation>
 <translation id="5001605210539448813">این فقط عددی است که سایت‌ها می‌بینند. مرورگر همچنان براساس فضای آزاد واقعی عمل می‌کند.</translation>
 <translation id="5027378039654474573">حداقل یک پراکسی وارد کنید</translation>
+<translation id="5049109297521609200">صفحه‌های بارگیری، فایل را براساس این مقدار انتخاب می‌کنند. برخی‌از سایت‌ها می‌توانند نوع واقعی را تشخیص دهند.</translation>
 <translation id="508524745428098567">نام میزبان یا نشانی IP را وارد کنید</translation>
 <translation id="5154917547274118687">حافظه</translation>
 <translation id="524341258444014310">سازنده (WebGPU)</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">نوع اتصال</translation>
 <translation id="5860033963881614850">خاموش</translation>
 <translation id="6136018714429107506">حروف کوچک، ارقام، و خط تیره، مثلاً metal-3</translation>
+<translation id="6239131942314889619">سایت‌ها فقط یک صفحه‌نمایش با این اندازه می‌بینند. اندازه صفحه وب همچنان واقعی است. ممکن است برخی‌از بازی‌های تمام‌صفحه متناسب با صفحه‌نمایش شما نباشند.</translation>
 <translation id="6263743828275173823">حداکثر 64 حرف، رقم، و نماد، با حداقل یک رقم و بدون علامت نقل‌قول</translation>
 <translation id="6358908927127562607">سایت‌ها تقریباً همین تعداد کار را هم‌زمان شروع می‌کنند. عدد بزرگ حافظه بیشتری مصرف می‌کند و عدد کوچک صفحه‌های سنگین را کندتر می‌کند.</translation>
 <translation id="6370129230652761889">مانند این رایانه: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">هشدارهای خود مرورگر و فیلدهای تاریخ در فرم‌ها تغییر نمی‌کنند.</translation>
 <translation id="646727171725540434">پراکسی HTTP</translation>
 <translation id="6501960642674829622">زبان مرورگر: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">گذرواژه</translation>
 <translation id="6694018692653151375">مرورگرها در Linux نسخه را خالی ارسال می‌کنند. وارد کردن مقدار در اینجا شما را از دیگران متمایز می‌کند.</translation>
-<translation id="6713269527525138950">صفحه‌های بارگیری، فایل را براساس این مقدار انتخاب می‌کنند.</translation>
 <translation id="6818889148537449468">قالب تاریخ‌ها و اعداد</translation>
+<translation id="6839797387432217952">سایت‌ها می‌توانند دو کارت گرافیک متفاوت ببینند. فیلدهای دیگر را هم پر کنید.</translation>
 <translation id="6841085514005402428">از این پراکسی برای HTTPS هم استفاده شود</translation>
 <translation id="6935191100461940308">آنچه سایت‌ها درباره این رایانه می‌بینند</translation>
 <translation id="6965648386495488594">درگاه</translation>
-<translation id="7039923848511927796">سایت‌ها فقط یک صفحه‌نمایش با این اندازه می‌بینند. اندازه صفحه وب همچنان واقعی است.</translation>
+<translation id="7030154770714062516">مقادیر تغییرکرده: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">دستی</translation>
 <translation id="7047626743808023828">تشخیص خودکار تنظیمات پراکسی برای این شبکه</translation>
 <translation id="7072770701895570330">سرور SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">ارتفاع نوارهای سیستم</translation>
 <translation id="7870173389894442830">در SOCKS v5، هرکدام باید حداکثر 255 نویسه باشد</translation>
 <translation id="7925250176595237120">اولین زبان ترجیحی: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">فهرست زبان‌هایی که سایت‌ها می‌بینند در صفحه «زبان‌ها» قرار دارد.</translation>
 <translation id="7982283708762922719">ارتفاع</translation>
 <translation id="7982789257301363584">شبکه</translation>
 <translation id="815305290464913149">استفاده از مقادیر واقعی</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">فضای ذخیره‌سازی</translation>
 <translation id="8918283623107453655">1 تا 65535</translation>
 <translation id="9041845219447113893">مانند این رایانه</translation>
+<translation id="9213808641768883755">سایت‌هایی که به آن‌ها اجازه می‌دهید، مکانی را که وارد کرده‌اید دریافت می‌کنند. اگر مکانی وارد نکرده باشید، هیچ مکانی دریافت نمی‌کنند.</translation>
 <translation id="934607490420551900">سایت‌ها کیفیت ویدیوها و تصاویر را براساس این مقدار انتخاب می‌کنند.</translation></translationbundle>

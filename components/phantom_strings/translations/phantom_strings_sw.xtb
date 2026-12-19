@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sw">
 <translation id="1128042164797692125">Anwani si sahihi: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Weka ukubwa uliorekebishwa kulingana na kipimo cha skrini, kama namba za kijivu kwenye sehemu hizi.</translation>
 <translation id="1147403852086132870">Imetambuliwa kiotomatiki kwenye mtandao huu</translation>
 <translation id="1201531400148387818">Tovuti huchagua vipengele kulingana na majina haya. Jaza sehemu za WebGL na za WebGPU kwa pamoja. Michoro inayochorwa na kadi hubaki kuwa halisi, na vikomo vyake pia.</translation>
 <translation id="1351838669648395705">Jaza sehemu zote mbili, <ph name="MIN" /> hadi <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">Proksi ya HTTPS</translation>
 <translation id="2898231248519671168">Inayopimwa na kivinjari</translation>
 <translation id="2959523800415091754">Tumia mipangilio ya proksi ya kompyuta yako</translation>
-<translation id="3180578555517127270">Maonyo ya kivinjari chenyewe kwenye fomu hubaki katika lugha ya kivinjari.</translation>
 <translation id="3441653493275994384">Skrini</translation>
 <translation id="3547954654003013442">Mipangilio ya proksi</translation>
 <translation id="3589721283676262955">Mfano: .example.org, intranet, 192.168.1.0/24. Kompyuta hii (localhost, 127.0.0.1, ::1) hufikiwa bila proksi kila wakati.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> hadi <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Hii ni namba tu ambayo tovuti huona. Kivinjari bado hufuata nafasi halisi ya hifadhi iliyo wazi.</translation>
 <translation id="5027378039654474573">Weka angalau proksi moja</translation>
+<translation id="5049109297521609200">Kurasa za upakuaji huchagua faili kulingana na aina hii. Baadhi ya tovuti zinaweza kugundua aina halisi.</translation>
 <translation id="508524745428098567">Weka jina la mpangishaji au anwani ya IP</translation>
 <translation id="5154917547274118687">Kumbukumbu</translation>
 <translation id="524341258444014310">Mtengenezaji (WebGPU)</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Aina ya muunganisho</translation>
 <translation id="5860033963881614850">Imezimwa</translation>
 <translation id="6136018714429107506">Herufi ndogo, tarakimu na vistari, kwa mfano metal-3</translation>
+<translation id="6239131942314889619">Tovuti huona skrini moja tu yenye ukubwa huu. Ukubwa wa ukurasa hubaki kuwa halisi. Huenda baadhi ya michezo ya skrini nzima isitoshee kwenye skrini.</translation>
 <translation id="6263743828275173823">Herufi, tarakimu na alama zisizozidi 64, zenye angalau tarakimu moja na bila alama za nukuu</translation>
 <translation id="6358908927127562607">Tovuti huanzisha takribani idadi hii ya majukumu kwa wakati mmoja. Idadi kubwa hutumia kumbukumbu zaidi, idadi ndogo hupunguza kasi ya kurasa nzito.</translation>
 <translation id="6370129230652761889">Sawa na kompyuta hii: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Maonyo ya kivinjari chenyewe kwenye fomu hayabadiliki, wala sehemu za kuweka tarehe.</translation>
 <translation id="646727171725540434">Proksi ya HTTP</translation>
 <translation id="6501960642674829622">Lugha ya kivinjari: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Nenosiri</translation>
 <translation id="6694018692653151375">Vivinjari kwenye Linux hutuma toleo tupu. Ukiweka thamani hapa, utaonekana tofauti na wengine.</translation>
-<translation id="6713269527525138950">Kurasa za upakuaji huchagua faili kulingana na aina hii.</translation>
 <translation id="6818889148537449468">Muundo wa tarehe na namba</translation>
+<translation id="6839797387432217952">Tovuti zinaweza kuona kadi mbili tofauti za michoro. Jaza pia sehemu nyingine.</translation>
 <translation id="6841085514005402428">Tumia pia proksi hii kwa HTTPS</translation>
 <translation id="6935191100461940308">Maelezo ambayo tovuti huona kuhusu kompyuta hii</translation>
 <translation id="6965648386495488594">Lango</translation>
-<translation id="7039923848511927796">Tovuti huona skrini moja tu yenye ukubwa huu. Ukubwa wa ukurasa hubaki kuwa halisi.</translation>
+<translation id="7030154770714062516">Thamani zilizobadilishwa: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Usanidi wa mtumiaji</translation>
 <translation id="7047626743808023828">Tambua kiotomatiki mipangilio ya proksi ya mtandao huu</translation>
 <translation id="7072770701895570330">Seva ya SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Urefu wa pau za mfumo</translation>
 <translation id="7870173389894442830">SOCKS v5 huruhusu herufi zisizozidi 255 katika kila sehemu</translation>
 <translation id="7925250176595237120">Lugha ya kwanza unayopendelea: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Orodha ya lugha ambazo tovuti huona iko kwenye ukurasa wa Lugha.</translation>
 <translation id="7982283708762922719">Urefu</translation>
 <translation id="7982789257301363584">Mtandao</translation>
 <translation id="815305290464913149">Tumia thamani halisi</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Hifadhi</translation>
 <translation id="8918283623107453655">1 hadi 65535</translation>
 <translation id="9041845219447113893">Sawa na kompyuta hii</translation>
+<translation id="9213808641768883755">Tovuti unazoruhusu hupata maelezo ya mahali uliyoweka. Usipoyaweka, hazipati maelezo yoyote ya mahali.</translation>
 <translation id="934607490420551900">Tovuti huchagua ubora wa video na picha kulingana na aina hii.</translation></translationbundle>

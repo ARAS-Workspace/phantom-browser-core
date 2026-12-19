@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="mr">
 <translation id="1128042164797692125">वैध पत्ता नाही: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">फील्डमधील राखाडी रंगाच्या संख्यांप्रमाणे, स्केल केलेला आकार एंटर करा.</translation>
 <translation id="1147403852086132870">या नेटवर्कवर आपोआप डिटेक्ट केली आहे</translation>
 <translation id="1201531400148387818">साइट या नावांनुसार वैशिष्ट्ये निवडतात. WebGL आणि WebGPU ची फील्ड सोबतच भरा. कार्ड जे रेखाटते ते आणि त्याच्या मर्यादा तरीही वास्तविकच राहतात.</translation>
 <translation id="1351838669648395705">दोन्ही भरा, <ph name="MIN" /> ते <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS प्रॉक्सी</translation>
 <translation id="2898231248519671168">ब्राउझरने मोजलेले</translation>
 <translation id="2959523800415091754">तुमच्या काँप्युटरच्या प्रॉक्सी सेटिंग्ज वापरा</translation>
-<translation id="3180578555517127270">फॉर्ममध्ये ब्राउझर स्वतः दाखवत असलेल्या चेतावण्या ब्राउझरच्या भाषेतच राहतात.</translation>
 <translation id="3441653493275994384">स्क्रीन</translation>
 <translation id="3547954654003013442">प्रॉक्सी सेटिंग्ज</translation>
 <translation id="3589721283676262955">उदाहरण: .example.org, intranet, 192.168.1.0/24. या काँप्युटरशी (localhost, 127.0.0.1, ::1) नेहमी प्रॉक्सीशिवाय कनेक्ट केले जाते.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> ते <ph name="MAX" /></translation>
 <translation id="5001605210539448813">ही फक्त साइटना दिसणारी संख्या आहे. ब्राउझर तरीही वास्तविक मोकळ्या जागेनुसारच काम करतो.</translation>
 <translation id="5027378039654474573">किमान एक प्रॉक्सी एंटर करा</translation>
+<translation id="5049109297521609200">डाउनलोड पेज यानुसार फाइल निवडतात. काही साइट वास्तविक प्रकार शोधून काढू शकतात.</translation>
 <translation id="508524745428098567">होस्ट नाव किंवा IP पत्ता एंटर करा</translation>
 <translation id="5154917547274118687">मेमरी</translation>
 <translation id="524341258444014310">WebGPU उत्पादक</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">कनेक्शनचा प्रकार</translation>
 <translation id="5860033963881614850">बंद</translation>
 <translation id="6136018714429107506">लोअरकेस अक्षरे, अंक आणि हायफन, उदाहरणार्थ metal-3</translation>
+<translation id="6239131942314889619">साइटना या आकाराची एकच स्क्रीन दिसते. पेजचा आकार तरीही वास्तविकच राहतो. काही फुल स्क्रीन गेम कदाचित स्क्रीनमध्ये बसणार नाहीत.</translation>
 <translation id="6263743828275173823">कमाल 64 अक्षरे, अंक आणि चिन्हे, किमान एका अंकासह आणि अवतरण चिन्हांशिवाय</translation>
 <translation id="6358908927127562607">साइट एकाच वेळी साधारण इतकी टास्क सुरू करतात. जास्त संख्येमुळे जास्त मेमरी वापरली जाते, कमी संख्येमुळे जड पेज आणखी हळू चालतात.</translation>
 <translation id="6370129230652761889">या काँप्युटरप्रमाणेच: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">फॉर्ममध्ये ब्राउझर स्वतः दाखवत असलेल्या चेतावण्या आणि तारखेची फील्ड बदलत नाहीत.</translation>
 <translation id="646727171725540434">HTTP प्रॉक्सी</translation>
 <translation id="6501960642674829622">ब्राउझरची भाषा: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">पासवर्ड</translation>
 <translation id="6694018692653151375">Linux वरील ब्राउझर रिकामी आवृत्ती पाठवतात. येथे मूल्य एंटर केल्यास, तुम्ही इतरांपेक्षा वेगळे दिसता.</translation>
-<translation id="6713269527525138950">डाउनलोड पेज यानुसार फाइल निवडतात.</translation>
 <translation id="6818889148537449468">तारखा आणि संख्यांचा फॉरमॅट</translation>
+<translation id="6839797387432217952">साइटना दोन वेगवेगळी ग्राफिक्स कार्ड दिसू शकतात. इतर फील्डदेखील भरा.</translation>
 <translation id="6841085514005402428">ही प्रॉक्सी HTTPS साठीदेखील वापरा</translation>
 <translation id="6935191100461940308">साइटना या काँप्युटरबद्दल काय दिसते</translation>
 <translation id="6965648386495488594">पोर्ट</translation>
-<translation id="7039923848511927796">साइटना या आकाराची एकच स्क्रीन दिसते. पेजचा आकार तरीही वास्तविकच राहतो.</translation>
+<translation id="7030154770714062516">बदललेली मूल्ये: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">मॅन्युअल</translation>
 <translation id="7047626743808023828">या नेटवर्कसाठी प्रॉक्सी सेटिंग्ज आपोआप डिटेक्ट करा</translation>
 <translation id="7072770701895570330">SOCKS सर्व्हर</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">सिस्टीम बारची उंची</translation>
 <translation id="7870173389894442830">SOCKS v5 मध्ये प्रत्येकी कमाल 255 वर्णांना अनुमती आहे</translation>
 <translation id="7925250176595237120">प्राधान्य दिलेली पहिली भाषा: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">साइटना दिसणाऱ्या भाषांची सूची “भाषा” पेजवर आहे.</translation>
 <translation id="7982283708762922719">उंची</translation>
 <translation id="7982789257301363584">नेटवर्क</translation>
 <translation id="815305290464913149">वास्तविक मूल्ये वापरा</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">स्टोरेज</translation>
 <translation id="8918283623107453655">1 ते 65535</translation>
 <translation id="9041845219447113893">या काँप्युटरप्रमाणेच</translation>
+<translation id="9213808641768883755">तुम्ही अनुमती देता त्या साइटना तुम्ही एंटर केलेले स्थान मिळते. स्थान एंटर केलेले नसल्यास, त्यांना कोणतेही स्थान मिळत नाही.</translation>
 <translation id="934607490420551900">साइट यानुसार व्हिडिओ आणि इमेजची गुणवत्ता निवडतात.</translation></translationbundle>

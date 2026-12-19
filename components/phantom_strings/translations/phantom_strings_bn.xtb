@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="bn">
 <translation id="1128042164797692125">ঠিকানাটি সঠিক নয়: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">ফিল্ডে থাকা ধূসর রঙের সংখ্যাগুলির মতো, স্কেল করা সাইজ লিখুন।</translation>
 <translation id="1147403852086132870">এই নেটওয়ার্কে অটোমেটিক শনাক্ত করা হয়</translation>
 <translation id="1201531400148387818">সাইট এইসব নাম দেখে ফিচার বেছে নেয়। WebGL ও WebGPU ফিল্ডগুলি একসাথে পূরণ করুন। তবে কার্ডটি যা আঁকে এবং এর যা সীমা, তা আসলই থাকে।</translation>
 <translation id="1351838669648395705">দুটিই পূরণ করুন, <ph name="MIN" /> থেকে <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS প্রক্সি</translation>
 <translation id="2898231248519671168">ব্রাউজারের পরিমাপ অনুযায়ী</translation>
 <translation id="2959523800415091754">আপনার কম্পিউটারের প্রক্সি সেটিংস ব্যবহার করুন</translation>
-<translation id="3180578555517127270">ফর্মে ব্রাউজারের নিজস্ব সতর্কতা ব্রাউজারের ভাষাতেই দেখানো হয়।</translation>
 <translation id="3441653493275994384">স্ক্রিন</translation>
 <translation id="3547954654003013442">প্রক্সি সেটিংস</translation>
 <translation id="3589721283676262955">উদাহরণ: .example.org, intranet, 192.168.1.0/24। এই কম্পিউটার (localhost, 127.0.0.1, ::1) সবসময় প্রক্সি ছাড়াই অ্যাক্সেস করা হয়।</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> থেকে <ph name="MAX" /></translation>
 <translation id="5001605210539448813">এটি শুধুই সাইটকে দেখানোর জন্য একটি সংখ্যা। ব্রাউজার এখনও আসল খালি জায়গা অনুযায়ীই কাজ করে।</translation>
 <translation id="5027378039654474573">অন্তত একটি প্রক্সি লিখুন</translation>
+<translation id="5049109297521609200">ডাউনলোডের পৃষ্ঠা এটি দেখে ফাইল বেছে নেয়। কিছু সাইট আসল ধরনটি জেনে নিতে পারে।</translation>
 <translation id="508524745428098567">হোস্টনেম বা IP অ্যাড্রেস লিখুন</translation>
 <translation id="5154917547274118687">মেমরি</translation>
 <translation id="524341258444014310">WebGPU ভেন্ডর</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">কানেকশনের ধরন</translation>
 <translation id="5860033963881614850">বন্ধ আছে</translation>
 <translation id="6136018714429107506">ছোট হাতের অক্ষর, সংখ্যা ও হাইফেন, যেমন metal-3</translation>
+<translation id="6239131942314889619">সাইট এই সাইজের একটিই স্ক্রিন দেখতে পায়। তবে পৃষ্ঠার সাইজ আসলটিই থাকে। কিছু ফুল-স্ক্রিন গেম স্ক্রিনে ফিট নাও হতে পারে।</translation>
 <translation id="6263743828275173823">সর্বাধিক 64টি অক্ষর, সংখ্যা ও চিহ্ন, অন্তত একটি সংখ্যা সহ এবং উদ্ধৃতি চিহ্ন ছাড়া</translation>
 <translation id="6358908927127562607">সাইট একসাথে প্রায় এতগুলি টাস্ক শুরু করে। সংখ্যা বেশি হলে মেমরি বেশি ব্যবহার হয়, কম হলে ভারী পৃষ্ঠা আরও ধীরে চলে।</translation>
 <translation id="6370129230652761889">এই কম্পিউটারের মতোই: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">ফর্মে ব্রাউজারের নিজস্ব সতর্কতা ও তারিখের ফিল্ড পরিবর্তন হয় না।</translation>
 <translation id="646727171725540434">HTTP প্রক্সি</translation>
 <translation id="6501960642674829622">ব্রাউজারের ভাষা: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">পাসওয়ার্ড</translation>
 <translation id="6694018692653151375">Linux-এ ব্রাউজার ফাঁকা ভার্সন পাঠায়। এখানে কোনও মান লিখলে আপনি অন্যদের থেকে আলাদা হয়ে চোখে পড়বেন।</translation>
-<translation id="6713269527525138950">ডাউনলোডের পৃষ্ঠা এটি দেখে ফাইল বেছে নেয়।</translation>
 <translation id="6818889148537449468">তারিখ ও সংখ্যার ফর্ম্যাট</translation>
+<translation id="6839797387432217952">সাইট দুটি আলাদা গ্রাফিক্স কার্ড দেখতে পারে। বাকি ফিল্ডগুলিও পূরণ করুন।</translation>
 <translation id="6841085514005402428">HTTPS-এর জন্যও এই প্রক্সি ব্যবহার করুন</translation>
 <translation id="6935191100461940308">এই কম্পিউটার সম্পর্কে সাইট যা দেখতে পায়</translation>
 <translation id="6965648386495488594">পোর্ট</translation>
-<translation id="7039923848511927796">সাইট এই সাইজের একটিই স্ক্রিন দেখতে পায়। তবে পৃষ্ঠার সাইজ আসলটিই থাকে।</translation>
+<translation id="7030154770714062516">পরিবর্তন করা মান: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">ম্যানুয়াল</translation>
 <translation id="7047626743808023828">এই নেটওয়ার্কের প্রক্সি সেটিংস অটোমেটিক শনাক্ত করুন</translation>
 <translation id="7072770701895570330">SOCKS সার্ভার</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">সিস্টেম বারগুলির উচ্চতা</translation>
 <translation id="7870173389894442830">SOCKS v5-এর ক্ষেত্রে প্রতিটিতে সর্বাধিক 255টি অক্ষর লেখা যায়</translation>
 <translation id="7925250176595237120">প্রথম পছন্দের ভাষা: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">সাইট ভাষার যে তালিকা দেখতে পায়, সেটি 'ভাষাসমূহ' পৃষ্ঠায় আছে।</translation>
 <translation id="7982283708762922719">উচ্চতা</translation>
 <translation id="7982789257301363584">নেটওয়ার্ক</translation>
 <translation id="815305290464913149">আসল মান ব্যবহার করুন</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">স্টোরেজ</translation>
 <translation id="8918283623107453655">1 থেকে 65535</translation>
 <translation id="9041845219447113893">এই কম্পিউটারের মতোই</translation>
+<translation id="9213808641768883755">আপনি যেসব সাইটকে অনুমতি দেন, সেগুলি আপনার লেখা লোকেশনটি পায়। কোনও লোকেশন লেখা না থাকলে সেগুলি কোনও লোকেশন পায় না।</translation>
 <translation id="934607490420551900">সাইট এটি দেখে ভিডিও ও ছবির কোয়ালিটি বেছে নেয়।</translation></translationbundle>

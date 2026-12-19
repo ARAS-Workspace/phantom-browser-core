@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="pl">
 <translation id="1128042164797692125">Nieprawidłowy adres: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Wpisz rozmiar po przeskalowaniu, taki jak szare liczby w polach.</translation>
 <translation id="1147403852086132870">Wykrywany automatycznie w tej sieci</translation>
 <translation id="1201531400148387818">Na podstawie tych nazw witryny wybierają funkcje. Wypełnij zarówno pola WebGL, jak i WebGPU. Obraz rysowany przez kartę i jej limity pozostają rzeczywiste.</translation>
 <translation id="1351838669648395705">Wypełnij oba pola: od <ph name="MIN" /> do <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">Serwer proxy HTTPS</translation>
 <translation id="2898231248519671168">Zmierzony przez przeglądarkę</translation>
 <translation id="2959523800415091754">Używaj ustawień serwera proxy dla komputera</translation>
-<translation id="3180578555517127270">Ostrzeżenia, które przeglądarka sama pokazuje w formularzach, pozostają w języku przeglądarki.</translation>
 <translation id="3441653493275994384">Ekran</translation>
 <translation id="3547954654003013442">Ustawienia serwera proxy</translation>
 <translation id="3589721283676262955">Przykład: .example.org, intranet, 192.168.1.0/24. Połączenia z tym komputerem (localhost, 127.0.0.1, ::1) zawsze omijają serwer proxy.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">Od <ph name="MIN" /> do <ph name="MAX" /></translation>
 <translation id="5001605210539448813">To tylko liczba, którą widzą witryny. Przeglądarka nadal kieruje się rzeczywistym wolnym miejscem.</translation>
 <translation id="5027378039654474573">Wpisz co najmniej 1 serwer proxy</translation>
+<translation id="5049109297521609200">Na tej podstawie strony pobierania wybierają plik. Niektóre witryny mogą ustalić rzeczywisty typ.</translation>
 <translation id="508524745428098567">Wpisz nazwę hosta lub adres IP</translation>
 <translation id="5154917547274118687">Pamięć</translation>
 <translation id="524341258444014310">Producent (WebGPU)</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Typ połączenia</translation>
 <translation id="5860033963881614850">Wyłączony</translation>
 <translation id="6136018714429107506">Małe litery, cyfry i łączniki, na przykład metal-3</translation>
+<translation id="6239131942314889619">Witryny widzą jeden ekran o tym rozmiarze. Rozmiar strony nadal jest rzeczywisty. Niektóre gry pełnoekranowe mogą nie pasować do ekranu.</translation>
 <translation id="6263743828275173823">Maksymalnie 64 litery, cyfry i symbole, w tym co najmniej 1 cyfra, bez cudzysłowów</translation>
 <translation id="6358908927127562607">Witryny uruchamiają jednocześnie mniej więcej tyle zadań. Duża liczba oznacza większe zużycie pamięci, a mała spowalnia wymagające strony.</translation>
 <translation id="6370129230652761889">Tak jak na tym komputerze: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Ostrzeżenia samej przeglądarki i pola daty w formularzach się nie zmieniają.</translation>
 <translation id="646727171725540434">Serwer proxy HTTP</translation>
 <translation id="6501960642674829622">Język przeglądarki: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Hasło</translation>
 <translation id="6694018692653151375">Przeglądarki w systemie Linux wysyłają pustą wersję. Wartość wpisana w tym polu sprawia, że się wyróżniasz.</translation>
-<translation id="6713269527525138950">Na tej podstawie strony pobierania wybierają plik.</translation>
 <translation id="6818889148537449468">Format dat i liczb</translation>
+<translation id="6839797387432217952">Witryny mogą widzieć dwie różne karty graficzne. Wypełnij także pozostałe pola.</translation>
 <translation id="6841085514005402428">Używaj tego serwera proxy także dla HTTPS</translation>
 <translation id="6935191100461940308">Informacje o tym komputerze widoczne dla witryn</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Witryny widzą jeden ekran o tym rozmiarze. Rozmiar strony nadal jest rzeczywisty.</translation>
+<translation id="7030154770714062516">Zmienione wartości: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Ręczna konfiguracja</translation>
 <translation id="7047626743808023828">Automatycznie wykrywaj ustawienia serwera proxy dla tej sieci</translation>
 <translation id="7072770701895570330">Serwer SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Wysokość pasków systemowych</translation>
 <translation id="7870173389894442830">SOCKS v5 dopuszcza maksymalnie 255 znaków w każdym z tych pól</translation>
 <translation id="7925250176595237120">Pierwszy preferowany język: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Lista języków widocznych dla witryn znajduje się na stronie Języki.</translation>
 <translation id="7982283708762922719">Wysokość</translation>
 <translation id="7982789257301363584">Sieć</translation>
 <translation id="815305290464913149">Użyj rzeczywistych wartości</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Miejsce na dane</translation>
 <translation id="8918283623107453655">Od 1 do 65535</translation>
 <translation id="9041845219447113893">Tak jak na tym komputerze</translation>
+<translation id="9213808641768883755">Witryny, którym na to zezwolisz, otrzymają wpisaną przez Ciebie lokalizację. Jeśli żadnej nie wpiszesz, nie otrzymają lokalizacji.</translation>
 <translation id="934607490420551900">Na tej podstawie witryny wybierają jakość filmów i obrazów.</translation></translationbundle>

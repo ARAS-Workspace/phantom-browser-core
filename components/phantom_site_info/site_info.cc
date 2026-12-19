@@ -8,6 +8,7 @@
 #include <cmath>
 #include <memory>
 #include <tuple>
+#include <vector>
 
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -23,6 +24,7 @@
 #include "third_party/icu/source/common/unicode/uchar.h"
 #include "third_party/icu/source/common/unicode/unistr.h"
 #include "third_party/icu/source/i18n/unicode/timezone.h"
+#include "third_party/icu/source/i18n/unicode/ucal.h"
 
 namespace phantom_site_info {
 
@@ -171,6 +173,23 @@ std::optional<std::string> KeepIf(bool valid, std::string_view text) {
   return valid ? std::optional<std::string>(text) : std::nullopt;
 }
 
+// The version in the client hints of macOS has three numbers. The system itself
+// shows less, such as "15.5".
+std::string ToVersion(std::string_view text) {
+#if BUILDFLAG(IS_MAC)
+  const std::vector<std::string_view> numbers = base::SplitStringPiece(
+      text, ".", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
+  if (numbers.size() < 3 &&
+      std::ranges::all_of(numbers, [](std::string_view number) {
+        return !number.empty() &&
+               std::ranges::all_of(number, base::IsAsciiDigit<char>);
+      })) {
+    return base::StrCat({text, numbers.size() == 1 ? ".0.0" : ".0"});
+  }
+#endif
+  return std::string(text);
+}
+
 // The names of WebGPU are words in lowercase with a hyphen between them.
 bool IsGpuId(std::string_view text) {
   return text.size() <= kMaxGpuIdLength && !text.starts_with('-') &&
@@ -205,9 +224,10 @@ std::optional<std::string> Normalize(std::string_view pref,
     return std::string();
   }
   if (pref == kTimeZonePref) {
-    return KeepIf(
-        *CreateTimeZone(std::string(text)) != icu::TimeZone::getUnknown(),
-        text);
+    return KeepIf(text != UCAL_UNKNOWN_ZONE_ID &&
+                      *CreateTimeZone(std::string(text)) !=
+                          icu::TimeZone::getUnknown(),
+                  text);
   }
   if (pref == kFormatLanguagePref) {
     return KeepIf(text.size() <= kMaxVersionLength &&
@@ -226,7 +246,7 @@ std::optional<std::string> Normalize(std::string_view pref,
     return KeepIf(text.size() <= kMaxVersionLength && IsPrintable(text) &&
                       !text.contains('"') && !text.contains('\\') &&
                       std::ranges::any_of(text, base::IsAsciiDigit<char>),
-                  text);
+                  ToVersion(text));
   }
   if (pref == kArchitecturePref) {
     return KeepIf(text == "arm" || text == "x86", text);
@@ -326,9 +346,7 @@ std::vector<TimeZone> GetTimeZones(base::Time time) {
       zones.push_back(std::move(zone));
     }
   }
-  std::ranges::sort(zones, {}, [](const TimeZone& zone) {
-    return std::tie(zone.offset, zone.id);
-  });
+  std::ranges::sort(zones, {}, &TimeZone::id);
   zones.insert(zones.begin(), {kUtc, base::TimeDelta()});
   return zones;
 }

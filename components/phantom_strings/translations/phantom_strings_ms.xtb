@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ms">
 <translation id="1128042164797692125">Bukan alamat yang sah: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Masukkan saiz yang telah diskalakan, seperti nombor kelabu dalam medan.</translation>
 <translation id="1147403852086132870">Dikesan secara automatik pada rangkaian ini</translation>
 <translation id="1201531400148387818">Tapak memilih ciri berdasarkan nama-nama ini. Isi medan WebGL dan WebGPU bersama-sama. Perkara yang dilukis oleh kad itu dan hadnya masih yang sebenar.</translation>
 <translation id="1351838669648395705">Isi kedua-duanya, <ph name="MIN" /> hingga <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">Proksi HTTPS</translation>
 <translation id="2898231248519671168">Diukur oleh penyemak imbas</translation>
 <translation id="2959523800415091754">Gunakan tetapan proksi komputer anda</translation>
-<translation id="3180578555517127270">Amaran borang daripada penyemak imbas sendiri kekal dalam bahasa penyemak imbas.</translation>
 <translation id="3441653493275994384">Skrin</translation>
 <translation id="3547954654003013442">Tetapan proksi</translation>
 <translation id="3589721283676262955">Contoh: .example.org, intranet, 192.168.1.0/24. Komputer ini (localhost, 127.0.0.1, ::1) sentiasa dicapai tanpa proksi.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> hingga <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Ini hanyalah nombor yang dilihat oleh tapak. Penyemak imbas masih mengikut ruang kosong yang sebenar.</translation>
 <translation id="5027378039654474573">Masukkan sekurang-kurangnya satu proksi</translation>
+<translation id="5049109297521609200">Halaman muat turun memilih fail berdasarkan jenis ini. Sesetengah tapak dapat mengetahui jenis yang sebenar.</translation>
 <translation id="508524745428098567">Masukkan nama hos atau alamat IP</translation>
 <translation id="5154917547274118687">Memori</translation>
 <translation id="524341258444014310">Vendor WebGPU</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Jenis sambungan</translation>
 <translation id="5860033963881614850">Dimatikan</translation>
 <translation id="6136018714429107506">Huruf kecil, digit dan tanda sempang, contohnya metal-3</translation>
+<translation id="6239131942314889619">Tapak melihat satu skrin sahaja dengan saiz ini. Saiz halaman masih yang sebenar. Sesetengah permainan skrin penuh mungkin tidak padan dengan skrin.</translation>
 <translation id="6263743828275173823">Maksimum 64 huruf, digit dan simbol, dengan sekurang-kurangnya satu digit dan tanpa tanda petikan</translation>
 <translation id="6358908927127562607">Tapak memulakan tugas serentak lebih kurang sebanyak bilangan ini. Bilangan yang tinggi menggunakan lebih banyak memori, manakala bilangan yang rendah menjadikan halaman yang berat lebih perlahan.</translation>
 <translation id="6370129230652761889">Sama seperti komputer ini: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Amaran daripada penyemak imbas sendiri dan medan tarikh dalam borang tidak berubah.</translation>
 <translation id="646727171725540434">Proksi HTTP</translation>
 <translation id="6501960642674829622">Bahasa penyemak imbas: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Kata laluan</translation>
 <translation id="6694018692653151375">Penyemak imbas pada Linux menghantar versi kosong. Nilai di sini membuatkan anda menonjol.</translation>
-<translation id="6713269527525138950">Halaman muat turun memilih fail berdasarkan jenis ini.</translation>
 <translation id="6818889148537449468">Format tarikh dan nombor</translation>
+<translation id="6839797387432217952">Tapak dapat melihat dua kad grafik yang berbeza. Isi medan yang lain juga.</translation>
 <translation id="6841085514005402428">Gunakan juga proksi ini untuk HTTPS</translation>
 <translation id="6935191100461940308">Maklumat komputer ini yang dilihat oleh tapak</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Tapak melihat satu skrin sahaja dengan saiz ini. Saiz halaman masih yang sebenar.</translation>
+<translation id="7030154770714062516">Nilai yang diubah: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manual</translation>
 <translation id="7047626743808023828">Kesan tetapan proksi secara automatik untuk rangkaian ini</translation>
 <translation id="7072770701895570330">Pelayan SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Ketinggian bar sistem</translation>
 <translation id="7870173389894442830">SOCKS v5 membenarkan maksimum 255 aksara bagi setiap satu</translation>
 <translation id="7925250176595237120">Bahasa pilihan pertama: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Senarai bahasa yang dilihat oleh tapak terdapat pada halaman Bahasa.</translation>
 <translation id="7982283708762922719">Ketinggian</translation>
 <translation id="7982789257301363584">Rangkaian</translation>
 <translation id="815305290464913149">Gunakan nilai sebenar</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Storan</translation>
 <translation id="8918283623107453655">1 hingga 65535</translation>
 <translation id="9041845219447113893">Sama seperti komputer ini</translation>
+<translation id="9213808641768883755">Tapak yang anda benarkan akan mendapat lokasi yang anda masukkan. Jika anda tidak memasukkannya, tapak tidak mendapat lokasi.</translation>
 <translation id="934607490420551900">Tapak memilih kualiti video dan gambar berdasarkan jenis ini.</translation></translationbundle>

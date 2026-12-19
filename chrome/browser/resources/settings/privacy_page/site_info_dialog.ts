@@ -47,6 +47,7 @@ export interface SiteInfoGroup {
   title: string;
   items: SiteInfoItem[];
   note?: string;
+  link?: {label: string, url: string};
 }
 
 const GROUPS: SiteInfoGroup[] = [
@@ -70,6 +71,7 @@ const GROUPS: SiteInfoGroup[] = [
         note: 'siteInfoKeyboardLayoutNote',
       },
     ],
+    link: {label: 'siteInfoLanguagesLink', url: 'chrome://settings/languages'},
   },
   {
     id: 'system',
@@ -143,6 +145,7 @@ const GROUPS: SiteInfoGroup[] = [
           {id: 'screenHeight', label: 'siteInfoScreenHeight', numeric: true},
         ],
         separator: 'x',
+        note: 'siteInfoScreenSizeNote',
       },
       {
         field: 'screenBars',
@@ -195,6 +198,16 @@ const ERRORS: Partial<Record<SiteInfoField, string>> = {
   screenSize: 'siteInfoErrorScreenSize',
   location: 'siteInfoErrorLocation',
 };
+
+/**
+ * The two numbers of a text such as "41.0082, 28.9784", which maps give. Null
+ * for another text. A comma without a space can be a decimal one.
+ */
+function splitPair(text: string): [string, string]|null {
+  const match = /^(\S*\d),?\s+(\S*\d)$/.exec(text) ||
+      /^([^\s,]+\.\d+),([^\s,]+\.\d+)$/.exec(text);
+  return match && [match[1], match[2]];
+}
 
 /** Whether the entry is one of the first two or a language that Intl has. */
 function hasFormats({value}: {value: string}): boolean {
@@ -250,6 +263,7 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
 
   static override get properties() {
     return {
+      initialGroup: {type: String},
       info_: {type: Object},
       refused_: {type: Array},
       expanded_: {type: Object},
@@ -257,10 +271,15 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
     };
   }
 
+  /** The id of the group that is open at first. */
+  accessor initialGroup: string = 'language';
+
   // Null until the browser process has answered.
   protected accessor info_: SiteInfo|null = null;
+  // The values that the browser process has.
+  private savedValues_: Partial<Record<SiteInfoField, string>> = {};
   protected accessor refused_: SiteInfoField[] = [];
-  protected accessor expanded_: Record<string, boolean> = {language: true};
+  protected accessor expanded_: Record<string, boolean> = {};
   // The real values by the id of an input.
   protected accessor realTexts_: Record<string, string> = {
     hardwareConcurrency: String(navigator.hardwareConcurrency),
@@ -272,11 +291,13 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
 
   override connectedCallback() {
     super.connectedCallback();
+    this.expanded_ = {[this.initialGroup]: true};
     SiteInfoBrowserProxyImpl.getInstance().getSiteInfo().then(info => {
       info.options.formatLanguage =
           info.options.formatLanguage.filter(hasFormats);
       this.realTexts_ = {...this.realTexts_, osVersion: info.osVersion};
       this.info_ = info;
+      this.savedValues_ = info.values;
     });
     getGpuNames().then(names => {
       this.realTexts_ = {...this.realTexts_, ...names};
@@ -317,12 +338,41 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
                     loadTimeData.getString(name);
   }
 
+  /** What a screen reader says after the label. */
+  protected getDescription_(item: SiteInfoItem): string {
+    if (this.isRefused_(item)) {
+      return this.getError_(item);
+    }
+    return item.note ? this.getText_(item.note) : '';
+  }
+
   /** Whether the window does not fit on the screen that sites get. */
-  protected isWindowTooLarge_(): boolean {
+  private isWindowTooLarge_(): boolean {
     const [width, height] =
         this.info_!.values.screenSize.split('x').map(Number);
     return !!width && !!height &&
         (window.outerWidth > width || window.outerHeight > height);
+  }
+
+  /** Whether a part of the names of the GPU is chosen and another is real. */
+  private isGpuMixed_(): boolean {
+    const {values} = this.info_!;
+    const fields = GROUPS.find(group => group.id === 'gpu')!.items
+                       .map(item => item.field)
+                       .filter(field => values[field] || this.realTexts_[field]);
+    const chosen = fields.filter(field => values[field]);
+    return chosen.length > 0 && chosen.length < fields.length;
+  }
+
+  /** The name of the text about a problem of the group. Empty without one. */
+  protected getWarning_(group: SiteInfoGroup): string {
+    if (group.id === 'screen' && this.isWindowTooLarge_()) {
+      return 'siteInfoScreenWarning';
+    }
+    if (group.id === 'gpu' && this.isGpuMixed_()) {
+      return 'siteInfoGpuWarning';
+    }
+    return '';
   }
 
   private setValue_(field: SiteInfoField, value: string) {
@@ -358,6 +408,16 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
     }
   }
 
+  protected onInputChange_(e: Event) {
+    const input = e.target as CrInputElement;
+    const pair =
+        input.dataset['field'] === 'location' && splitPair(input.value.trim());
+    if (pair) {
+      this.setValue_('location', pair.join(';'));
+      input.value = input.id === 'latitude' ? pair[0] : pair[1];
+    }
+  }
+
   protected onResetClick_() {
     const values = {...this.info_!.values};
     for (const field of Object.keys(values) as SiteInfoField[]) {
@@ -372,8 +432,12 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
   }
 
   protected async onSaveClick_() {
+    // Another window can have saved the other fields.
+    const values = this.info_!.values;
+    const changed = (Object.keys(values) as SiteInfoField[])
+                        .filter(f => values[f] !== this.savedValues_[f]);
     this.refused_ = await SiteInfoBrowserProxyImpl.getInstance().setSiteInfo(
-        this.info_!.values);
+        Object.fromEntries(changed.map(field => [field, values[field]])));
     if (this.refused_.length === 0) {
       this.$.dialog.close();
       return;

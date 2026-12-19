@@ -7,7 +7,8 @@ import 'chrome://settings/lazy_load.js';
 import type {CrInputElement, SettingsSiteInfoDialogElement, SiteInfo, SiteInfoBrowserProxy, SiteInfoField} from 'chrome://settings/lazy_load.js';
 import {SiteInfoBrowserProxyImpl} from 'chrome://settings/lazy_load.js';
 import type {SettingsPrivacyPageElement} from 'chrome://settings/settings.js';
-import {CrSettingsPrefs} from 'chrome://settings/settings.js';
+import {CrSettingsPrefs, loadTimeData} from 'chrome://settings/settings.js';
+import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {flushTasks} from 'chrome://webui-test/polymer_test_util.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
@@ -40,14 +41,15 @@ const EMPTY: Record<SiteInfoField, string> = {
 class TestSiteInfoBrowserProxy extends TestBrowserProxy implements
     SiteInfoBrowserProxy {
   refused: SiteInfoField[] = [];
+  changedCount = 0;
   info: SiteInfo = {
     values: {...EMPTY},
     options: {
       timeZone:
           [
             REAL,
-            {value: 'UTC', name: '(UTC+00:00) UTC'},
-            {value: 'America/New_York', name: '(UTC-05:00) America/New York'},
+            {value: 'UTC', name: 'UTC'},
+            {value: 'America/New_York', name: 'America/New York (UTC-05:00)'},
           ],
       formatLanguage:
           [
@@ -72,7 +74,7 @@ class TestSiteInfoBrowserProxy extends TestBrowserProxy implements
   };
 
   constructor() {
-    super(['getSiteInfo', 'setSiteInfo']);
+    super(['getSiteInfo', 'setSiteInfo', 'getChangedCount']);
   }
 
   getSiteInfo() {
@@ -80,9 +82,14 @@ class TestSiteInfoBrowserProxy extends TestBrowserProxy implements
     return Promise.resolve(structuredClone(this.info));
   }
 
-  setSiteInfo(values: Record<SiteInfoField, string>) {
+  setSiteInfo(values: Partial<Record<SiteInfoField, string>>) {
     this.methodCalled('setSiteInfo', values);
     return Promise.resolve(this.refused);
+  }
+
+  getChangedCount() {
+    this.methodCalled('getChangedCount');
+    return Promise.resolve(this.changedCount);
   }
 }
 
@@ -136,10 +143,10 @@ suite('SiteInfoDialog', function() {
   }
 
   // Each field of the browser process has a control, and an untouched dialog
-  // saves what it got.
+  // saves nothing.
   test('ShowsValues', async function() {
     await open();
-    assertDeepEquals(EMPTY, await save());
+    assertDeepEquals({}, await save());
     dialog.remove();
 
     proxy.reset();
@@ -181,10 +188,12 @@ suite('SiteInfoDialog', function() {
           screenSize: '1440x900',
           location: '41.0082;28.9784',
         });
-    assertDeepEquals(proxy.info.values, await save());
+    assertDeepEquals({}, await save());
   });
 
+  // The fields that did not change can have another value by now.
   test('Save', async function() {
+    proxy.info.values.deviceMemory = '8';
     await open();
     await choose('timeZone', 'America/New_York');
     await choose('connection', '4g');
@@ -197,7 +206,6 @@ suite('SiteInfoDialog', function() {
     const closed = eventToPromise('close', dialog);
     assertDeepEquals(
         {
-          ...EMPTY,
           timeZone: 'America/New_York',
           connection: '4g',
           osVersion: '15.5.0',
@@ -223,7 +231,32 @@ suite('SiteInfoDialog', function() {
     await open();
     await type('screenWidth', '1440');
     await type('screenWidth', '');
-    assertEquals('', (await save()).screenSize);
+    assertDeepEquals({}, await save());
+  });
+
+  // A map gives both numbers in one text.
+  test('PastedLocation', async function() {
+    const paste = async (id: string, text: string) => {
+      const input = get<CrInputElement>(id);
+      input.value = text;
+      await input.updateComplete;
+      input.inputElement.dispatchEvent(new CustomEvent('change'));
+      await microtasksFinished();
+      return ['latitude', 'longitude'].map(
+          i => get<CrInputElement>(i).value);
+    };
+    await open();
+    for (const text
+             of ['41.0082, 28.9784', ' 41.0082,28.9784', '41.0082 28.9784']) {
+      assertDeepEquals(['41.0082', '28.9784'], await paste('latitude', text));
+      await type('longitude', '');
+    }
+    assertDeepEquals(
+        ['-33,5', '151,25'], await paste('longitude', '-33,5, 151,25'));
+    assertDeepEquals(['41,0082', '151,25'], await paste('latitude', '41,0082'));
+    assertDeepEquals(['a b', '151,25'], await paste('latitude', 'a b'));
+    await paste('latitude', '1, 2');
+    assertDeepEquals({location: '1;2'}, await save());
   });
 
   test('Refused', async function() {
@@ -242,8 +275,12 @@ suite('SiteInfoDialog', function() {
     const error = input.closest('.item')!.querySelector('.error');
     assertTrue(isVisible(error));
     assertEquals('2 to 128', error!.textContent.trim());
+    assertEquals('2 to 128', input.ariaDescription);
 
     await type('hardwareConcurrency', '2');
+    assertEquals(
+        loadTimeData.getString('siteInfoHardwareConcurrencyNote'),
+        input.ariaDescription);
     assertFalse(input.invalid);
     assertFalse(isVisible(error));
     assertTrue(get<CrInputElement>('latitude').invalid);
@@ -259,7 +296,20 @@ suite('SiteInfoDialog', function() {
     assertEquals('', get<HTMLSelectElement>('timeZone').value);
     assertEquals('', get<CrInputElement>('screenWidth').value);
     assertEquals(0, proxy.getCallCount('setSiteInfo'));
-    assertDeepEquals(EMPTY, await save());
+    assertDeepEquals(
+        {timeZone: '', screenSize: '', osVersion: ''}, await save());
+  });
+
+  // A list that the user has changed shows the reset too.
+  test('ResetAfterChoice', async function() {
+    proxy.info.values.timeZone = 'UTC';
+    await open();
+    await choose('timeZone', '');
+    await choose('timeZone', 'UTC');
+    dialog.$.reset.click();
+    await microtasksFinished();
+    assertEquals('', get<HTMLSelectElement>('timeZone').value);
+    assertDeepEquals({timeZone: ''}, await save());
   });
 
   test('Groups', async function() {
@@ -304,6 +354,47 @@ suite('SiteInfoDialog', function() {
     assertFalse(!!warning());
   });
 
+  // Sites compare the names that WebGL and WebGPU have.
+  test('GpuWarning', async function() {
+    const isShown = () => !!dialog.shadowRoot.querySelector('#gpuWarning');
+    await open();
+    // The fields with a real value, which depends on the computer.
+    const fields =
+        ['webglVendor', 'webglRenderer', 'webgpuVendor', 'webgpuArchitecture'];
+    await Promise.all([
+      type('webglVendor', 'A'),
+      type('webglRenderer', 'B'),
+    ]);
+    const hasReal = (id: string) => !!get<CrInputElement>(id).placeholder;
+    await microtasksFinished();
+    assertEquals(
+        hasReal('webgpuVendor') || hasReal('webgpuArchitecture'), isShown());
+    for (const field of fields) {
+      await type(field, 'a');
+    }
+    assertFalse(isShown());
+    await type('webgpuVendor', '');
+    await type('webgpuArchitecture', 'b');
+    assertEquals(hasReal('webgpuVendor'), isShown());
+    for (const field of fields) {
+      await type(field, '');
+    }
+    assertFalse(isShown());
+  });
+
+  test('LanguagesLink', async function() {
+    await open();
+    const link = dialog.shadowRoot.querySelector<HTMLAnchorElement>(
+        '#language a');
+    assertTrue(isVisible(link));
+    assertEquals('chrome://settings/languages', link!.href);
+    // The texts of the dialog are not lost.
+    assertEquals('_blank', link!.target);
+    assertEquals(
+        loadTimeData.getString('siteInfoLanguagesLink'),
+        link!.textContent.trim());
+  });
+
   test('Cancel', async function() {
     await open();
     await choose('timeZone', 'UTC');
@@ -319,6 +410,38 @@ suite('SiteInfoDialog', function() {
         ['', 'first', 'de'],
         Array.from(
             get<HTMLSelectElement>('formatLanguage').options, o => o.value));
+  });
+
+  test('InitialGroup', async function() {
+    dialog = document.createElement('settings-site-info-dialog');
+    dialog.initialGroup = 'location';
+    document.body.appendChild(dialog);
+    await proxy.whenCalled('getSiteInfo');
+    await microtasksFinished();
+    assertTrue(isVisible(get('latitude')));
+    assertFalse(isVisible(get('timeZone')));
+  });
+
+  test('ChangedCountOnThePrivacyPage', async function() {
+    proxy.changedCount = 3;
+    const prefs = document.createElement('settings-prefs');
+    await CrSettingsPrefs.initialized;
+    const page: SettingsPrivacyPageElement =
+        document.createElement('settings-privacy-page');
+    page.prefs = prefs.prefs!;
+    document.body.appendChild(page);
+    await proxy.whenCalled('getChangedCount');
+    await flushTasks();
+    const row = page.$.siteInfoLinkRow;
+    assertEquals(
+        loadTimeData.getStringF('siteInfoChangedCount', 3), row.subLabel);
+    assertTrue(row.subLabel.includes('3'));
+    webUIListenerCallback('site-info-changed-count', 16);
+    await flushTasks();
+    assertTrue(row.subLabel.includes('16'));
+    webUIListenerCallback('site-info-changed-count', 0);
+    await flushTasks();
+    assertEquals(loadTimeData.getString('siteInfoSubLabel'), row.subLabel);
   });
 
   test('OpensFromThePrivacyPage', async function() {

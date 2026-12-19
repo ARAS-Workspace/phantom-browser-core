@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="cs">
 <translation id="1128042164797692125">Neplatná adresa: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Zadejte velikost po změně měřítka, tak jako u šedých čísel v polích.</translation>
 <translation id="1147403852086132870">Zjištěno automaticky v této síti</translation>
 <translation id="1201531400148387818">Weby podle těchto názvů vybírají funkce. Pole pro WebGL a WebGPU vyplňte společně. To, co karta vykresluje, i její limity zůstávají skutečné.</translation>
 <translation id="1351838669648395705">Vyplňte obě pole, <ph name="MIN" /> až <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">Proxy server HTTPS</translation>
 <translation id="2898231248519671168">Podle měření prohlížeče</translation>
 <translation id="2959523800415091754">Používat nastavení proxy serveru počítače</translation>
-<translation id="3180578555517127270">Vlastní upozornění prohlížeče ve formulářích zůstanou v jazyce prohlížeče.</translation>
 <translation id="3441653493275994384">Obrazovka</translation>
 <translation id="3547954654003013442">Nastavení proxy serveru</translation>
 <translation id="3589721283676262955">Příklad: .example.org, intranet, 192.168.1.0/24. K tomuto počítači (localhost, 127.0.0.1, ::1) se vždy přistupuje bez proxy serveru.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> až <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Jde jen o číslo, které vidí weby. Prohlížeč se stále řídí skutečným volným místem.</translation>
 <translation id="5027378039654474573">Zadejte alespoň jeden proxy server</translation>
+<translation id="5049109297521609200">Stránky pro stahování podle něj vybírají soubor. Některé weby mohou zjistit skutečný typ.</translation>
 <translation id="508524745428098567">Zadejte název hostitele nebo IP adresu</translation>
 <translation id="5154917547274118687">Paměť</translation>
 <translation id="524341258444014310">Výrobce pro WebGPU</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Typ připojení</translation>
 <translation id="5860033963881614850">Vypnuto</translation>
 <translation id="6136018714429107506">Malá písmena, číslice a spojovníky, například metal-3</translation>
+<translation id="6239131942314889619">Weby vidí jedinou obrazovku této velikosti. Velikost stránky zůstává skutečná. Některé hry v režimu celé obrazovky nemusí mít správnou velikost.</translation>
 <translation id="6263743828275173823">Maximálně 64 písmen, číslic a symbolů, alespoň jedna číslice, bez uvozovek</translation>
 <translation id="6358908927127562607">Weby spouštějí přibližně tolik úloh najednou. Vysoké číslo spotřebuje více paměti, nízké zpomalí náročné stránky.</translation>
 <translation id="6370129230652761889">Stejné jako v tomto počítači: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Vlastní upozornění prohlížeče a pole pro datum ve formulářích se nezmění.</translation>
 <translation id="646727171725540434">Proxy server HTTP</translation>
 <translation id="6501960642674829622">Jazyk prohlížeče: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Heslo</translation>
 <translation id="6694018692653151375">Prohlížeče v Linuxu odesílají prázdnou verzi. Pokud sem zadáte hodnotu, budete se odlišovat od ostatních.</translation>
-<translation id="6713269527525138950">Stránky pro stahování podle něj vybírají soubor.</translation>
 <translation id="6818889148537449468">Formát data a čísel</translation>
+<translation id="6839797387432217952">Weby mohou vidět dvě různé grafické karty. Vyplňte i ostatní pole.</translation>
 <translation id="6841085514005402428">Používat tento proxy server také pro HTTPS</translation>
 <translation id="6935191100461940308">Co se weby dozvědí o tomto počítači</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Weby vidí jedinou obrazovku této velikosti. Velikost stránky zůstává skutečná.</translation>
+<translation id="7030154770714062516">Změněné hodnoty: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Nastaveno ručně</translation>
 <translation id="7047626743808023828">Automaticky zjistit nastavení proxy serveru pro tuto síť</translation>
 <translation id="7072770701895570330">Server SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Výška systémových lišt</translation>
 <translation id="7870173389894442830">SOCKS v5 povoluje v každém poli maximálně 255 znaků</translation>
 <translation id="7925250176595237120">První preferovaný jazyk: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Seznam jazyků, které vidí weby, je na stránce Jazyky.</translation>
 <translation id="7982283708762922719">Výška</translation>
 <translation id="7982789257301363584">Síť</translation>
 <translation id="815305290464913149">Použít skutečné hodnoty</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Úložiště</translation>
 <translation id="8918283623107453655">1 až 65535</translation>
 <translation id="9041845219447113893">Stejné jako v tomto počítači</translation>
+<translation id="9213808641768883755">Weby, kterým to povolíte, dostanou polohu, kterou jste zadali. Pokud ji nezadáte, žádnou polohu nedostanou.</translation>
 <translation id="934607490420551900">Weby podle něj vybírají kvalitu videí a obrázků.</translation></translationbundle>

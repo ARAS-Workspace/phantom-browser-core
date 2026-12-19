@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="en-GB">
 <translation id="1128042164797692125">Not a valid address: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Enter the scaled size, like the grey numbers in the fields.</translation>
 <translation id="1147403852086132870">Detected automatically on this network</translation>
 <translation id="1201531400148387818">Sites choose features by these names. Fill in the WebGL and the WebGPU fields together. What the card draws and its limits are still the real ones.</translation>
 <translation id="1351838669648395705">Fill in both, <ph name="MIN" /> to <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS proxy</translation>
 <translation id="2898231248519671168">Measured by the browser</translation>
 <translation id="2959523800415091754">Use your computer's proxy settings</translation>
-<translation id="3180578555517127270">The browser's own warnings in forms keep the browser language.</translation>
 <translation id="3441653493275994384">Screen</translation>
 <translation id="3547954654003013442">Proxy settings</translation>
 <translation id="3589721283676262955">Example: .example.org, intranet, 192.168.1.0/24. This computer (localhost, 127.0.0.1, ::1) is always reached without the proxy.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> to <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Only the number that sites see. The browser still goes by the real free space.</translation>
 <translation id="5027378039654474573">Enter at least one proxy</translation>
+<translation id="5049109297521609200">Download pages choose a file by this. Some sites can find the real type.</translation>
 <translation id="508524745428098567">Enter a host name or an IP address</translation>
 <translation id="5154917547274118687">Memory</translation>
 <translation id="524341258444014310">WebGPU vendor</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Connection type</translation>
 <translation id="5860033963881614850">Off</translation>
 <translation id="6136018714429107506">Lowercase letters, digits and hyphens, for example, metal-3</translation>
+<translation id="6239131942314889619">Sites see a single screen of this size. The size of the page is still the real one. Some full-screen games may not fit.</translation>
 <translation id="6263743828275173823">Up to 64 letters, digits and signs, with a digit and without quotes</translation>
 <translation id="6358908927127562607">Sites start about this many tasks at once. A high number uses more memory; a low one makes heavy pages slower.</translation>
 <translation id="6370129230652761889">Same as this computer: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">The browser's own warnings and date fields in forms do not change.</translation>
 <translation id="646727171725540434">HTTP proxy</translation>
 <translation id="6501960642674829622">Browser language: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Password</translation>
 <translation id="6694018692653151375">Browsers on Linux send an empty version. A value here makes you stand out.</translation>
-<translation id="6713269527525138950">Download pages choose a file by this.</translation>
 <translation id="6818889148537449468">Format of dates and numbers</translation>
+<translation id="6839797387432217952">Sites can see two different graphics cards. Fill in the other fields too.</translation>
 <translation id="6841085514005402428">Also use this proxy for HTTPS</translation>
 <translation id="6935191100461940308">What sites see about this computer</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Sites see a single screen of this size. The size of the page is still the real one.</translation>
+<translation id="7030154770714062516">Changed values: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manual</translation>
 <translation id="7047626743808023828">Auto-detect proxy settings for this network</translation>
 <translation id="7072770701895570330">SOCKS server</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Height of the system bars</translation>
 <translation id="7870173389894442830">SOCKS v5 allows at most 255 characters each</translation>
 <translation id="7925250176595237120">First preferred language: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">The list of languages that sites see is on the Languages page.</translation>
 <translation id="7982283708762922719">Height</translation>
 <translation id="7982789257301363584">Network</translation>
 <translation id="815305290464913149">Use real values</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Storage</translation>
 <translation id="8918283623107453655">1 to 65535</translation>
 <translation id="9041845219447113893">Same as this computer</translation>
+<translation id="9213808641768883755">Sites that you allow get the location that you entered. Without one they get no location.</translation>
 <translation id="934607490420551900">Sites choose the quality of videos and pictures by this.</translation></translationbundle>

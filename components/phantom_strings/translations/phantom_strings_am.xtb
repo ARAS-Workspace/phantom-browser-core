@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="am">
 <translation id="1128042164797692125">የሚሠራ አድራሻ አይደለም፦ <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">በመስኮቹ ውስጥ እንደሚታዩት ግራጫ ቁጥሮች፣ ከልኬት ለውጥ በኋላ ያለውን መጠን ያስገቡ።</translation>
 <translation id="1147403852086132870">በዚህ አውታረ መረብ ላይ በራስ-ሰር ተገኝቷል</translation>
 <translation id="1201531400148387818">ጣቢያዎች ባህሪያትን የሚመርጡት በእነዚህ ስሞች መሠረት ነው። የWebGL እና የWebGPU መስኮችን አንድ ላይ ይሙሉ። ካርዱ የሚስለው ነገር እና ገደቦቹ አሁንም እውነተኛዎቹ ናቸው።</translation>
 <translation id="1351838669648395705">ሁለቱንም ይሙሉ፣ ከ<ph name="MIN" /> እስከ <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">የHTTPS ተኪ</translation>
 <translation id="2898231248519671168">በአሳሹ የተለካ</translation>
 <translation id="2959523800415091754">የኮምፒውተርዎን የተኪ ቅንብሮች ይጠቀሙ</translation>
-<translation id="3180578555517127270">አሳሹ ራሱ በቅጾች ላይ የሚያሳያቸው ማስጠንቀቂያዎች በአሳሹ ቋንቋ ይቆያሉ።</translation>
 <translation id="3441653493275994384">ማያ ገፅ</translation>
 <translation id="3547954654003013442">የተኪ ቅንብሮች</translation>
 <translation id="3589721283676262955">ለምሳሌ፦ .example.org, intranet, 192.168.1.0/24። ይህ ኮምፒውተር (localhost, 127.0.0.1, ::1) ሁልጊዜ ያለ ተኪ ይደረስበታል።</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">ከ<ph name="MIN" /> እስከ <ph name="MAX" /></translation>
 <translation id="5001605210539448813">ይህ ጣቢያዎች የሚያዩት ቁጥር ብቻ ነው። አሳሹ አሁንም የሚሠራው በእውነተኛው ነፃ ቦታ መሠረት ነው።</translation>
 <translation id="5027378039654474573">ቢያንስ አንድ ተኪ ያስገቡ</translation>
+<translation id="5049109297521609200">የማውረጃ ገፆች ፋይል የሚመርጡት በዚህ መሠረት ነው። አንዳንድ ጣቢያዎች እውነተኛውን ዓይነት ማወቅ ይችላሉ።</translation>
 <translation id="508524745428098567">የአስተናጋጅ ስም ወይም የአይፒ አድራሻ ያስገቡ</translation>
 <translation id="5154917547274118687">ማህደረ ትውስታ</translation>
 <translation id="524341258444014310">የWebGPU አቅራቢ</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">የግንኙነት ዓይነት</translation>
 <translation id="5860033963881614850">ጠፍቷል</translation>
 <translation id="6136018714429107506">ንዑስ ሆሄ ፊደላት፣ አኃዞች እና ሰረዞች፣ ለምሳሌ metal-3</translation>
+<translation id="6239131942314889619">ጣቢያዎች ይህ መጠን ያለው አንድ ማያ ገፅ ብቻ ያያሉ። የድረ-ገፁ መጠን አሁንም እውነተኛው ነው። አንዳንድ የሙሉ ማያ ገፅ ጨዋታዎች ከማያ ገፁ ጋር ላይመጣጠኑ ይችላሉ።</translation>
 <translation id="6263743828275173823">እስከ 64 የሚደርሱ ፊደላት፣ አኃዞች እና ምልክቶች፤ አኃዝ ሊኖር ይገባል፣ የጥቅስ ምልክት አይፈቀድም</translation>
 <translation id="6358908927127562607">ጣቢያዎች በአንድ ጊዜ ወደዚህ ቁጥር የሚጠጉ ተግባራትን ያስጀምራሉ። ከፍተኛ ቁጥር ተጨማሪ ማህደረ ትውስታ ይጠቀማል፣ ዝቅተኛ ቁጥር ደግሞ ከባድ ገፆችን ያዘገያል።</translation>
 <translation id="6370129230652761889">ከዚህ ኮምፒውተር ጋር ተመሳሳይ፦ <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">አሳሹ ራሱ በቅጾች ላይ የሚያሳያቸው ማስጠንቀቂያዎች እና የቀን መስኮች አይለወጡም።</translation>
 <translation id="646727171725540434">የHTTP ተኪ</translation>
 <translation id="6501960642674829622">የአሳሹ ቋንቋ፦ <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">የይለፍ ቃል</translation>
 <translation id="6694018692653151375">በLinux ላይ ያሉ አሳሾች ባዶ ስሪት ይልካሉ። እዚህ እሴት ካስገቡ ከሌሎች ተለይተው ይታያሉ።</translation>
-<translation id="6713269527525138950">የማውረጃ ገፆች ፋይል የሚመርጡት በዚህ መሠረት ነው።</translation>
 <translation id="6818889148537449468">የቀን እና የቁጥር ቅርጸት</translation>
+<translation id="6839797387432217952">ጣቢያዎች ሁለት የተለያዩ የግራፊክስ ካርዶችን ማየት ይችላሉ። ሌሎቹን መስኮችም ይሙሉ።</translation>
 <translation id="6841085514005402428">ይህን ተኪ ለHTTPS ጭምር ይጠቀሙ</translation>
 <translation id="6935191100461940308">ጣቢያዎች ስለዚህ ኮምፒውተር የሚያዩት</translation>
 <translation id="6965648386495488594">ወደብ</translation>
-<translation id="7039923848511927796">ጣቢያዎች ይህ መጠን ያለው አንድ ማያ ገፅ ብቻ ያያሉ። የድረ-ገፁ መጠን አሁንም እውነተኛው ነው።</translation>
+<translation id="7030154770714062516">የተለወጡ እሴቶች፦ <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">በእጅ የተዋቀረ</translation>
 <translation id="7047626743808023828">የዚህን አውታረ መረብ የተኪ ቅንብሮች በራስ-ሰር ያግኙ</translation>
 <translation id="7072770701895570330">የSOCKS አገልጋይ</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">የስርዓት አሞሌዎች ቁመት</translation>
 <translation id="7870173389894442830">SOCKS v5 ለእያንዳንዳቸው ቢበዛ 255 ቁምፊዎችን ይፈቅዳል</translation>
 <translation id="7925250176595237120">የመጀመሪያው የተመረጠ ቋንቋ፦ <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">ጣቢያዎች የሚያዩት የቋንቋዎች ዝርዝር የሚገኘው በ«ቋንቋዎች» ገፅ ላይ ነው።</translation>
 <translation id="7982283708762922719">ቁመት</translation>
 <translation id="7982789257301363584">አውታረ መረብ</translation>
 <translation id="815305290464913149">እውነተኛ እሴቶችን ይጠቀሙ</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">ማከማቻ</translation>
 <translation id="8918283623107453655">ከ1 እስከ 65535</translation>
 <translation id="9041845219447113893">ከዚህ ኮምፒውተር ጋር ተመሳሳይ</translation>
+<translation id="9213808641768883755">የፈቀዱላቸው ጣቢያዎች እርስዎ ያስገቡትን አካባቢ ያገኛሉ። ያስገቡት አካባቢ ከሌለ ምንም አካባቢ አይሰጣቸውም።</translation>
 <translation id="934607490420551900">ጣቢያዎች የቪዲዮዎችን እና የምስሎችን ጥራት የሚመርጡት በዚህ መሠረት ነው።</translation></translationbundle>

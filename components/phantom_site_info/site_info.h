@@ -122,7 +122,8 @@ std::optional<std::string> Normalize(std::string_view pref,
 // A pref that Normalize() refuses counts as empty.
 Values GetValues(const PrefService& prefs);
 
-// The time zones to choose from, by their offset at `time`. UTC is the first.
+// The time zones to choose from in the order of their names, with their offset
+// at `time`. UTC is the first.
 std::vector<TimeZone> GetTimeZones(base::Time time);
 
 // The values of navigator.deviceMemory that a computer with this system has.

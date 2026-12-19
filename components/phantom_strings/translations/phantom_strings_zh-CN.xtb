@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="zh-CN">
 <translation id="1128042164797692125">地址无效：<ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">请输入缩放后的尺寸，就像字段中的灰色数字那样。</translation>
 <translation id="1147403852086132870">在此网络上自动检测</translation>
 <translation id="1201531400148387818">网站会根据这些名称选择要使用的功能。请将 WebGL 和 WebGPU 字段一并填写。显卡绘制的内容及其各项限制仍是真实的。</translation>
 <translation id="1351838669648395705">两项均需填写，范围为 <ph name="MIN" /> 到 <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS 代理</translation>
 <translation id="2898231248519671168">浏览器测量的结果</translation>
 <translation id="2959523800415091754">使用您计算机的代理设置</translation>
-<translation id="3180578555517127270">浏览器自身在表单中显示的警告仍会使用浏览器语言。</translation>
 <translation id="3441653493275994384">屏幕</translation>
 <translation id="3547954654003013442">代理设置</translation>
 <translation id="3589721283676262955">示例：.example.org, intranet, 192.168.1.0/24。访问此计算机（localhost、127.0.0.1、::1）时始终不使用代理。</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> 到 <ph name="MAX" /></translation>
 <translation id="5001605210539448813">这只是网站看到的数值。浏览器仍以真实的可用空间为准。</translation>
 <translation id="5027378039654474573">请至少输入一个代理</translation>
+<translation id="5049109297521609200">下载页面会据此选择文件。部分网站可以识别出真实类型。</translation>
 <translation id="508524745428098567">请输入主机名或 IP 地址</translation>
 <translation id="5154917547274118687">内存</translation>
 <translation id="524341258444014310">WebGPU 供应商</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">连接类型</translation>
 <translation id="5860033963881614850">关闭</translation>
 <translation id="6136018714429107506">仅限小写字母、数字和连字符，例如 metal-3</translation>
+<translation id="6239131942314889619">网站只会看到一个此尺寸的屏幕。网页的尺寸仍是真实的。部分全屏游戏可能与屏幕尺寸不符。</translation>
 <translation id="6263743828275173823">最多 64 个字母、数字和符号，须包含数字，不得包含引号</translation>
 <translation id="6358908927127562607">网站同时启动的任务数大约为此数量。数值较高会占用更多内存，数值较低会让资源消耗大的网页变慢。</translation>
 <translation id="6370129230652761889">与此计算机相同：<ph name="VALUE" /></translation>
+<translation id="6433168862976629446">浏览器自身在表单中显示的警告和日期字段不会改变。</translation>
 <translation id="646727171725540434">HTTP 代理</translation>
 <translation id="6501960642674829622">浏览器语言：<ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">密码</translation>
 <translation id="6694018692653151375">Linux 上的浏览器发送的系统版本为空。在此处填写值会让您更显眼。</translation>
-<translation id="6713269527525138950">下载页面会据此选择文件。</translation>
 <translation id="6818889148537449468">日期和数字格式</translation>
+<translation id="6839797387432217952">网站可能会看到两块不同的显卡。请将其他字段也一并填写。</translation>
 <translation id="6841085514005402428">也将此代理用于 HTTPS</translation>
 <translation id="6935191100461940308">此计算机向网站显示的信息</translation>
 <translation id="6965648386495488594">端口</translation>
-<translation id="7039923848511927796">网站只会看到一个此尺寸的屏幕。网页的尺寸仍是真实的。</translation>
+<translation id="7030154770714062516">已更改的值：<ph name="COUNT" /> 个</translation>
 <translation id="7041964446309059643">手动配置</translation>
 <translation id="7047626743808023828">自动检测此网络的代理设置</translation>
 <translation id="7072770701895570330">SOCKS 服务器</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">系统栏的高度</translation>
 <translation id="7870173389894442830">使用 SOCKS v5 时，用户名和密码均不能超过 255 个字符</translation>
 <translation id="7925250176595237120">排在首位的首选语言：<ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">网站看到的语言列表位于“语言”页面。</translation>
 <translation id="7982283708762922719">高度</translation>
 <translation id="7982789257301363584">网络</translation>
 <translation id="815305290464913149">使用真实值</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">存储空间</translation>
 <translation id="8918283623107453655">1 到 65535</translation>
 <translation id="9041845219447113893">与此计算机相同</translation>
+<translation id="9213808641768883755">您允许的网站会获取您填写的位置信息。如果未填写，网站将无法获取位置信息。</translation>
 <translation id="934607490420551900">网站会据此选择视频和图片的质量。</translation></translationbundle>

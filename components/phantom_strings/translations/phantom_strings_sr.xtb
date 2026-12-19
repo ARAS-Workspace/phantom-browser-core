@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sr">
 <translation id="1128042164797692125">Неважећа адреса: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Унесите величину после скалирања, као код сивих бројева у пољима.</translation>
 <translation id="1147403852086132870">Аутоматски откривено на овој мрежи</translation>
 <translation id="1201531400148387818">Сајтови бирају функције на основу ових назива. WebGL и WebGPU поља попуните заједно. Оно што картица исцртава и даље је стварно, као и њена ограничења.</translation>
 <translation id="1351838669648395705">Попуните оба поља, од <ph name="MIN" /> до <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS прокси</translation>
 <translation id="2898231248519671168">Према мерењу прегледача</translation>
 <translation id="2959523800415091754">Користи подешавања проксија рачунара</translation>
-<translation id="3180578555517127270">Упозорења самог прегледача у обрасцима остају на језику прегледача.</translation>
 <translation id="3441653493275994384">Екран</translation>
 <translation id="3547954654003013442">Подешавања проксија</translation>
 <translation id="3589721283676262955">Пример: .example.org, intranet, 192.168.1.0/24. Овом рачунару (localhost, 127.0.0.1, ::1) увек се приступа без проксија.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">Од <ph name="MIN" /> до <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Ово је само број који сајтови виде. Прегледач се и даље равна према стварном слободном простору.</translation>
 <translation id="5027378039654474573">Унесите бар један прокси</translation>
+<translation id="5049109297521609200">Странице за преузимање бирају фајл на основу овога. Неки сајтови могу да открију стварни тип.</translation>
 <translation id="508524745428098567">Унесите име хоста или IP адресу</translation>
 <translation id="5154917547274118687">Меморија</translation>
 <translation id="524341258444014310">WebGPU произвођач</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Тип везе</translation>
 <translation id="5860033963881614850">Искључено</translation>
 <translation id="6136018714429107506">Мала слова, цифре и цртице, на пример metal-3</translation>
+<translation id="6239131942314889619">Сајтови виде само један екран ове величине. Величина странице је и даље стварна. Неке игре преко целог екрана можда неће бити одговарајуће величине.</translation>
 <translation id="6263743828275173823">Највише 64 слова, цифре и симбола, уз бар једну цифру и без наводника</translation>
 <translation id="6358908927127562607">Сајтови истовремено покрећу приближно оволико задатака. Велики број троши више меморије, а мали успорава захтевне странице.</translation>
 <translation id="6370129230652761889">Исто као на овом рачунару: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Упозорења самог прегледача и поља за датум у обрасцима се не мењају.</translation>
 <translation id="646727171725540434">HTTP прокси</translation>
 <translation id="6501960642674829622">Језик прегледача: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Лозинка</translation>
 <translation id="6694018692653151375">Прегледачи на Linux-у шаљу празну верзију. Ако овде унесете вредност, издвајаћете се од других.</translation>
-<translation id="6713269527525138950">Странице за преузимање бирају фајл на основу овога.</translation>
 <translation id="6818889148537449468">Формат датума и бројева</translation>
+<translation id="6839797387432217952">Сајтови могу да виде две различите графичке картице. Попуните и остала поља.</translation>
 <translation id="6841085514005402428">Користи овај прокси и за HTTPS</translation>
 <translation id="6935191100461940308">Шта сајтови виде о овом рачунару</translation>
 <translation id="6965648386495488594">Порт</translation>
-<translation id="7039923848511927796">Сајтови виде само један екран ове величине. Величина странице је и даље стварна.</translation>
+<translation id="7030154770714062516">Промењене вредности: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Ручно</translation>
 <translation id="7047626743808023828">Аутоматски откриј подешавања проксија за ову мрежу</translation>
 <translation id="7072770701895570330">SOCKS сервер</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Висина системских трака</translation>
 <translation id="7870173389894442830">SOCKS v5 дозвољава највише 255 знакова по пољу</translation>
 <translation id="7925250176595237120">Први жељени језик: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Листа језика које сајтови виде налази се на страници Језици.</translation>
 <translation id="7982283708762922719">Висина</translation>
 <translation id="7982789257301363584">Мрежа</translation>
 <translation id="815305290464913149">Користи стварне вредности</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Меморијски простор</translation>
 <translation id="8918283623107453655">Од 1 до 65535</translation>
 <translation id="9041845219447113893">Исто као на овом рачунару</translation>
+<translation id="9213808641768883755">Сајтови којима то дозволите добијају локацију коју сте унели. Ако је не унесете, не добијају локацију.</translation>
 <translation id="934607490420551900">Сајтови бирају квалитет видео снимака и слика на основу овога.</translation></translationbundle>

@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sv">
 <translation id="1128042164797692125">Ogiltig adress: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Ange den skalade storleken, precis som de grå talen i fälten.</translation>
 <translation id="1147403852086132870">Identifieras automatiskt i det här nätverket</translation>
 <translation id="1201531400148387818">Webbplatser väljer funktioner utifrån de här namnen. Fyll i WebGL- och WebGPU-fälten tillsammans. Det som kortet ritar och kortets gränsvärden är fortfarande de verkliga.</translation>
 <translation id="1351838669648395705">Fyll i båda, <ph name="MIN" /> till <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS-proxy</translation>
 <translation id="2898231248519671168">Uppmätt av webbläsaren</translation>
 <translation id="2959523800415091754">Använd datorns proxyinställningar</translation>
-<translation id="3180578555517127270">Webbläsarens egna varningar i formulär visas fortfarande på webbläsarens språk.</translation>
 <translation id="3441653493275994384">Skärm</translation>
 <translation id="3547954654003013442">Proxyinställningar</translation>
 <translation id="3589721283676262955">Exempel: .example.org, intranet, 192.168.1.0/24. Den här datorn (localhost, 127.0.0.1, ::1) nås alltid utan proxy.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> till <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Det här är bara talet som webbplatser ser. Webbläsaren utgår fortfarande från det verkliga lediga utrymmet.</translation>
 <translation id="5027378039654474573">Ange minst en proxy</translation>
+<translation id="5049109297521609200">Nedladdningssidor väljer fil utifrån detta. Vissa webbplatser kan ta reda på den verkliga typen.</translation>
 <translation id="508524745428098567">Ange ett värdnamn eller en IP-adress</translation>
 <translation id="5154917547274118687">Minne</translation>
 <translation id="524341258444014310">Tillverkare (WebGPU)</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Anslutningstyp</translation>
 <translation id="5860033963881614850">Av</translation>
 <translation id="6136018714429107506">Gemener, siffror och bindestreck, till exempel metal-3</translation>
+<translation id="6239131942314889619">Webbplatser ser en enda skärm med den här storleken. Sidans storlek är fortfarande den verkliga. Vissa spel i helskärm kanske inte passar skärmen.</translation>
 <translation id="6263743828275173823">Högst 64 bokstäver, siffror och andra tecken, med minst en siffra och utan citattecken</translation>
 <translation id="6358908927127562607">Webbplatser startar ungefär så här många uppgifter samtidigt. Ett högt antal använder mer minne och ett lågt gör tunga sidor långsammare.</translation>
 <translation id="6370129230652761889">Samma som den här datorn: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Webbläsarens egna varningar och datumfält i formulär ändras inte.</translation>
 <translation id="646727171725540434">HTTP-proxy</translation>
 <translation id="6501960642674829622">Webbläsarens språk: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Lösenord</translation>
 <translation id="6694018692653151375">Webbläsare på Linux skickar en tom version. Ett värde här gör att du sticker ut.</translation>
-<translation id="6713269527525138950">Nedladdningssidor väljer fil utifrån detta.</translation>
 <translation id="6818889148537449468">Format för datum och tal</translation>
+<translation id="6839797387432217952">Webbplatser kan se två olika grafikkort. Fyll i de andra fälten också.</translation>
 <translation id="6841085514005402428">Använd även den här proxyn för HTTPS</translation>
 <translation id="6935191100461940308">Vad webbplatser ser om den här datorn</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Webbplatser ser en enda skärm med den här storleken. Sidans storlek är fortfarande den verkliga.</translation>
+<translation id="7030154770714062516">Ändrade värden: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manuell</translation>
 <translation id="7047626743808023828">Identifiera automatiskt proxyinställningar för det här nätverket</translation>
 <translation id="7072770701895570330">SOCKS-server</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Höjd på systemfälten</translation>
 <translation id="7870173389894442830">SOCKS v5 tillåter högst 255 tecken i varje fält</translation>
 <translation id="7925250176595237120">Första föredragna språket: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Listan över språk som webbplatser ser finns på sidan Språk.</translation>
 <translation id="7982283708762922719">Höjd</translation>
 <translation id="7982789257301363584">Nätverk</translation>
 <translation id="815305290464913149">Använd verkliga värden</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Lagring</translation>
 <translation id="8918283623107453655">1 till 65535</translation>
 <translation id="9041845219447113893">Samma som den här datorn</translation>
+<translation id="9213808641768883755">Webbplatser som du tillåter får veta platsen som du har angett. Om du inte har angett någon får de inte veta någon plats.</translation>
 <translation id="934607490420551900">Webbplatser väljer kvalitet på videor och bilder utifrån detta.</translation></translationbundle>

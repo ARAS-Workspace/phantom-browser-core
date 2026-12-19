@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="fil">
 <translation id="1128042164797692125">Di-wastong address: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Ilagay ang naka-scale na laki, gaya ng mga gray na numero sa mga field.</translation>
 <translation id="1147403852086132870">Awtomatikong na-detect sa network na ito</translation>
 <translation id="1201531400148387818">Pumipili ang mga site ng mga feature batay sa mga pangalang ito. Punan pareho ang mga field ng WebGL at WebGPU. Aktwal pa rin ang iginuguhit ng card at ang mga limitasyon nito.</translation>
 <translation id="1351838669648395705">Punan ang dalawang field, <ph name="MIN" /> hanggang <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS proxy</translation>
 <translation id="2898231248519671168">Sinukat ng browser</translation>
 <translation id="2959523800415091754">Gamitin ang mga setting ng proxy ng iyong computer</translation>
-<translation id="3180578555517127270">Mananatili sa wika ng browser ang sarili nitong mga babala sa mga form.</translation>
 <translation id="3441653493275994384">Screen</translation>
 <translation id="3547954654003013442">Mga setting ng proxy</translation>
 <translation id="3589721283676262955">Halimbawa: .example.org, intranet, 192.168.1.0/24. Palaging walang proxy ang pagkonekta sa computer na ito (localhost, 127.0.0.1, ::1).</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> hanggang <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Ang numero lang na nakikita ng mga site ang nagbabago. Ang aktwal na bakanteng espasyo pa rin ang sinusunod ng browser.</translation>
 <translation id="5027378039654474573">Maglagay ng kahit isang proxy</translation>
+<translation id="5049109297521609200">Dito nakabatay ang file na pinipili ng mga page sa pag-download. Kayang alamin ng ilang site ang aktwal na uri.</translation>
 <translation id="508524745428098567">Maglagay ng pangalan ng host o IP address</translation>
 <translation id="5154917547274118687">Memorya</translation>
 <translation id="524341258444014310">Vendor sa WebGPU</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Uri ng koneksyon</translation>
 <translation id="5860033963881614850">Naka-off</translation>
 <translation id="6136018714429107506">Maliliit na titik, digit, at gitling, halimbawa metal-3</translation>
+<translation id="6239131942314889619">Isang screen lang na ganito ang laki ang nakikita ng mga site. Aktwal pa rin ang laki ng page. Posibleng hindi magkasya ang ilang larong naka-full screen.</translation>
 <translation id="6263743828275173823">Hanggang 64 na titik, digit, at simbolo, na may kahit isang digit at walang panipi</translation>
 <translation id="6358908927127562607">Humigit-kumulang ganito karaming gawain ang sabay-sabay na sinisimulan ng mga site. Gumagamit ng mas maraming memorya ang mataas na bilang, at pinapabagal ng mababang bilang ang mabibigat na page.</translation>
 <translation id="6370129230652761889">Kapareho ng computer na ito: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Hindi magbabago ang sariling mga babala ng browser at ang mga field ng petsa sa mga form.</translation>
 <translation id="646727171725540434">HTTP proxy</translation>
 <translation id="6501960642674829622">Wika ng browser: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Password</translation>
 <translation id="6694018692653151375">Bersyong walang laman ang ipinapadala ng mga browser sa Linux. Magiging kapansin-pansin ka kapag naglagay ka ng value dito.</translation>
-<translation id="6713269527525138950">Dito nakabatay ang file na pinipili ng mga page sa pag-download.</translation>
 <translation id="6818889148537449468">Format ng mga petsa at numero</translation>
+<translation id="6839797387432217952">Posibleng makakita ang mga site ng dalawang magkaibang graphics card. Punan din ang iba pang field.</translation>
 <translation id="6841085514005402428">Gamitin din ang proxy na ito para sa HTTPS</translation>
 <translation id="6935191100461940308">Ang nakikita ng mga site tungkol sa computer na ito</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Isang screen lang na ganito ang laki ang nakikita ng mga site. Aktwal pa rin ang laki ng page.</translation>
+<translation id="7030154770714062516">Bilang ng binagong value: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manu-mano</translation>
 <translation id="7047626743808023828">Awtomatikong i-detect ang mga setting ng proxy para sa network na ito</translation>
 <translation id="7072770701895570330">SOCKS server</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Taas ng mga bar ng system</translation>
 <translation id="7870173389894442830">Hanggang 255 character lang bawat isa ang pinapayagan ng SOCKS v5</translation>
 <translation id="7925250176595237120">Unang gustong wika: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Nasa page na Mga Wika ang listahan ng mga wikang nakikita ng mga site.</translation>
 <translation id="7982283708762922719">Taas</translation>
 <translation id="7982789257301363584">Network</translation>
 <translation id="815305290464913149">Gumamit ng mga aktwal na value</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Storage</translation>
 <translation id="8918283623107453655">1 hanggang 65535</translation>
 <translation id="9041845219447113893">Kapareho ng computer na ito</translation>
+<translation id="9213808641768883755">Makukuha ng mga site na pinapayagan mo ang lokasyong inilagay mo. Kung wala kang inilagay, wala silang makukuhang lokasyon.</translation>
 <translation id="934607490420551900">Dito nakabatay ang kalidad ng mga video at larawan na pinipili ng mga site.</translation></translationbundle>

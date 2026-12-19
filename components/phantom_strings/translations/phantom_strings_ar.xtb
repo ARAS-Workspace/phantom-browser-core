@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ar">
 <translation id="1128042164797692125">عنوان غير صالح: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">أدخِل الحجم وفقًا لمقياس الشاشة، مثل الأرقام الرمادية في الحقول.</translation>
 <translation id="1147403852086132870">يتم رصده تلقائيًا على هذه الشبكة</translation>
 <translation id="1201531400148387818">تختار المواقع الإلكترونية الميزات بناءً على هذه الأسماء. املأ حقول WebGL وWebGPU معًا. ويبقى ما ترسمه البطاقة وحدودها كما هما فعليًا.</translation>
 <translation id="1351838669648395705">املأ الحقلَين، من <ph name="MIN" /> إلى <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">خادم HTTPS الوكيل</translation>
 <translation id="2898231248519671168">حسب قياس المتصفّح</translation>
 <translation id="2959523800415091754">استخدام إعدادات الخادم الوكيل الخاصة بالكمبيوتر</translation>
-<translation id="3180578555517127270">تبقى التحذيرات التي يعرضها المتصفّح نفسه في النماذج بلغة المتصفّح.</translation>
 <translation id="3441653493275994384">الشاشة</translation>
 <translation id="3547954654003013442">إعدادات الخادم الوكيل</translation>
 <translation id="3589721283676262955">مثال: intranet, .example.org, 192.168.1.0/24. يتم الوصول دائمًا إلى هذا الكمبيوتر (localhost, 127.0.0.1, ::1) بدون الخادم الوكيل.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">من <ph name="MIN" /> إلى <ph name="MAX" /></translation>
 <translation id="5001605210539448813">هذا مجرّد رقم تراه المواقع الإلكترونية. ولا يزال المتصفّح يعتمد على المساحة الخالية الفعلية.</translation>
 <translation id="5027378039654474573">أدخِل خادمًا وكيلاً واحدًا على الأقل</translation>
+<translation id="5049109297521609200">تختار صفحات التنزيل الملف بناءً على هذا النوع. ويمكن لبعض المواقع الإلكترونية معرفة النوع الفعلي.</translation>
 <translation id="508524745428098567">أدخِل اسم مضيف أو عنوان IP</translation>
 <translation id="5154917547274118687">الذاكرة</translation>
 <translation id="524341258444014310">مورّد WebGPU</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">نوع الاتصال</translation>
 <translation id="5860033963881614850">غير مفعّل</translation>
 <translation id="6136018714429107506">أحرف صغيرة وأرقام وواصلات، مثل metal-3</translation>
+<translation id="6239131942314889619">ترى المواقع الإلكترونية شاشة واحدة بهذا الحجم. ويبقى حجم الصفحة هو الحجم الفعلي. وقد لا يكون حجم بعض الألعاب مناسبًا في وضع ملء الشاشة.</translation>
 <translation id="6263743828275173823">ما يصل إلى 64 من الأحرف والأرقام والرموز، مع رقم واحد على الأقل وبدون علامات اقتباس</translation>
 <translation id="6358908927127562607">تبدأ المواقع الإلكترونية هذا العدد تقريبًا من المهام في الوقت نفسه. يستهلك العدد الكبير ذاكرة أكبر، ويجعل العدد الصغير الصفحات الثقيلة أبطأ.</translation>
 <translation id="6370129230652761889">كما في هذا الكمبيوتر: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">لا تتغيّر التحذيرات التي يعرضها المتصفّح نفسه ولا حقول التاريخ في النماذج.</translation>
 <translation id="646727171725540434">خادم HTTP الوكيل</translation>
 <translation id="6501960642674829622">لغة المتصفّح: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">كلمة المرور</translation>
 <translation id="6694018692653151375">ترسل المتصفّحات على Linux إصدارًا فارغًا. وإدخال قيمة هنا يميّزك عن المستخدمين الآخرين.</translation>
-<translation id="6713269527525138950">تختار صفحات التنزيل الملف بناءً على هذا النوع.</translation>
 <translation id="6818889148537449468">تنسيق التواريخ والأرقام</translation>
+<translation id="6839797387432217952">يمكن للمواقع الإلكترونية رؤية بطاقتَي رسومات مختلفتين. املأ الحقول الأخرى أيضًا.</translation>
 <translation id="6841085514005402428">استخدام هذا الخادم الوكيل مع HTTPS أيضًا</translation>
 <translation id="6935191100461940308">ما تراه المواقع الإلكترونية عن هذا الكمبيوتر</translation>
 <translation id="6965648386495488594">المنفذ</translation>
-<translation id="7039923848511927796">ترى المواقع الإلكترونية شاشة واحدة بهذا الحجم. ويبقى حجم الصفحة هو الحجم الفعلي.</translation>
+<translation id="7030154770714062516">القيم التي تم تغييرها: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">يدوي</translation>
 <translation id="7047626743808023828">رصد إعدادات الخادم الوكيل لهذه الشبكة تلقائيًا</translation>
 <translation id="7072770701895570330">خادم SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">ارتفاع أشرطة النظام</translation>
 <translation id="7870173389894442830">يسمح SOCKS v5 بما لا يزيد عن 255 حرفًا لكل حقل</translation>
 <translation id="7925250176595237120">اللغة المفضّلة الأولى: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">قائمة اللغات التي تراها المواقع الإلكترونية متوفّرة في صفحة "اللغات".</translation>
 <translation id="7982283708762922719">الارتفاع</translation>
 <translation id="7982789257301363584">الشبكة</translation>
 <translation id="815305290464913149">استخدام القيم الفعلية</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">التخزين</translation>
 <translation id="8918283623107453655">من 1 إلى 65535</translation>
 <translation id="9041845219447113893">كما في هذا الكمبيوتر</translation>
+<translation id="9213808641768883755">تحصل المواقع الإلكترونية التي تمنحها الإذن على الموقع الجغرافي الذي أدخلته. وإذا لم تُدخِل موقعًا جغرافيًا، فلن يصلها أي موقع جغرافي.</translation>
 <translation id="934607490420551900">تختار المواقع الإلكترونية جودة الفيديوهات والصور بناءً على هذا النوع.</translation></translationbundle>

@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="da">
 <translation id="1128042164797692125">Ikke en gyldig adresse: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Angiv den skalerede størrelse, ligesom de grå tal i felterne.</translation>
 <translation id="1147403852086132870">Registreret automatisk på dette netværk</translation>
 <translation id="1201531400148387818">Websites vælger funktioner ud fra disse navne. Udfyld både WebGL- og WebGPU-felterne. Websites ser stadig, hvad kortet faktisk tegner, og hvilke grænser det har.</translation>
 <translation id="1351838669648395705">Udfyld begge felter, <ph name="MIN" /> til <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS-proxy</translation>
 <translation id="2898231248519671168">Målt af browseren</translation>
 <translation id="2959523800415091754">Brug computerens proxyindstillinger</translation>
-<translation id="3180578555517127270">Browserens egne advarsler i formularer vises stadig på browserens sprog.</translation>
 <translation id="3441653493275994384">Skærm</translation>
 <translation id="3547954654003013442">Proxyindstillinger</translation>
 <translation id="3589721283676262955">Eksempel: .example.org, intranet, 192.168.1.0/24. Der oprettes altid forbindelse til denne computer (localhost, 127.0.0.1, ::1) uden om proxyen.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> til <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Dette er kun det tal, som websites ser. Browseren retter sig stadig efter den faktiske ledige plads.</translation>
 <translation id="5027378039654474573">Angiv mindst én proxy</translation>
+<translation id="5049109297521609200">Downloadsider vælger en fil ud fra dette. Nogle websites kan finde frem til den faktiske type.</translation>
 <translation id="508524745428098567">Angiv et hostname eller en IP-adresse</translation>
 <translation id="5154917547274118687">Hukommelse</translation>
 <translation id="524341258444014310">WebGPU-producent</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Forbindelsestype</translation>
 <translation id="5860033963881614850">Fra</translation>
 <translation id="6136018714429107506">Små bogstaver, cifre og bindestreger, f.eks. metal-3</translation>
+<translation id="6239131942314889619">Websites ser en enkelt skærm i denne størrelse. Sidens størrelse er stadig den faktiske. Nogle spil i fuld skærm passer muligvis ikke til skærmen.</translation>
 <translation id="6263743828275173823">Højst 64 bogstaver, cifre og symboler, heraf mindst ét ciffer og ingen citationstegn</translation>
 <translation id="6358908927127562607">Websites starter cirka så mange opgaver på én gang. Et højt antal bruger mere hukommelse, og et lavt antal gør tunge sider langsommere.</translation>
 <translation id="6370129230652761889">Samme som på denne computer: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Browserens egne advarsler og datofelter i formularer ændres ikke.</translation>
 <translation id="646727171725540434">HTTP-proxy</translation>
 <translation id="6501960642674829622">Browserens sprog: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Adgangskode</translation>
 <translation id="6694018692653151375">Browsere på Linux sender en tom version. En værdi her får dig til at skille dig ud.</translation>
-<translation id="6713269527525138950">Downloadsider vælger en fil ud fra dette.</translation>
 <translation id="6818889148537449468">Dato- og talformat</translation>
+<translation id="6839797387432217952">Websites kan se to forskellige grafikkort. Udfyld også de andre felter.</translation>
 <translation id="6841085514005402428">Brug også denne proxy til HTTPS</translation>
 <translation id="6935191100461940308">Hvad websites kan se om denne computer</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Websites ser en enkelt skærm i denne størrelse. Sidens størrelse er stadig den faktiske.</translation>
+<translation id="7030154770714062516">Ændrede værdier: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manuel</translation>
 <translation id="7047626743808023828">Registrer automatisk proxyindstillinger for dette netværk</translation>
 <translation id="7072770701895570330">SOCKS-server</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Systemlinjernes højde</translation>
 <translation id="7870173389894442830">SOCKS v5 tillader højst 255 tegn i hvert felt</translation>
 <translation id="7925250176595237120">Første foretrukne sprog: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Listen over de sprog, som websites ser, findes på siden Sprog.</translation>
 <translation id="7982283708762922719">Højde</translation>
 <translation id="7982789257301363584">Netværk</translation>
 <translation id="815305290464913149">Brug de faktiske værdier</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Lagerplads</translation>
 <translation id="8918283623107453655">1 til 65535</translation>
 <translation id="9041845219447113893">Samme som på denne computer</translation>
+<translation id="9213808641768883755">Websites, som du giver tilladelse, får den placering, du har angivet. Hvis du ikke har angivet en, får de ingen placering.</translation>
 <translation id="934607490420551900">Websites vælger kvaliteten af videoer og billeder ud fra dette.</translation></translationbundle>

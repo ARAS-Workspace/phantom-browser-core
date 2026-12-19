@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="pt-PT">
 <translation id="1128042164797692125">Endereço inválido: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Introduza o tamanho com a escala aplicada, como os números a cinzento nos campos.</translation>
 <translation id="1147403852086132870">Detetado automaticamente nesta rede</translation>
 <translation id="1201531400148387818">Os sites escolhem funcionalidades com base nestes nomes. Preencha os campos WebGL e WebGPU em conjunto. O que a placa desenha e os respetivos limites continuam a ser os reais.</translation>
 <translation id="1351838669648395705">Preencha ambos os campos, de <ph name="MIN" /> a <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">Proxy HTTPS</translation>
 <translation id="2898231248519671168">Medido pelo navegador</translation>
 <translation id="2959523800415091754">Usar as definições de proxy do seu computador</translation>
-<translation id="3180578555517127270">Os avisos do próprio navegador nos formulários mantêm o idioma do navegador.</translation>
 <translation id="3441653493275994384">Ecrã</translation>
 <translation id="3547954654003013442">Definições de proxy</translation>
 <translation id="3589721283676262955">Exemplo: .example.org, intranet, 192.168.1.0/24. O acesso a este computador (localhost, 127.0.0.1, ::1) é sempre feito sem o proxy.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">De <ph name="MIN" /> a <ph name="MAX" /></translation>
 <translation id="5001605210539448813">É apenas o número que os sites veem. O navegador continua a basear-se no espaço livre real.</translation>
 <translation id="5027378039654474573">Introduza, pelo menos, um proxy</translation>
+<translation id="5049109297521609200">As páginas de transferências escolhem o ficheiro com base neste valor. Alguns sites conseguem descobrir o tipo real.</translation>
 <translation id="508524745428098567">Introduza um nome de anfitrião ou um endereço IP</translation>
 <translation id="5154917547274118687">Memória</translation>
 <translation id="524341258444014310">Fabricante (WebGPU)</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Tipo de ligação</translation>
 <translation id="5860033963881614850">Desativado</translation>
 <translation id="6136018714429107506">Letras minúsculas, dígitos e hífenes, por exemplo, metal-3</translation>
+<translation id="6239131942314889619">Os sites veem um único ecrã com este tamanho. O tamanho da página continua a ser o real. Alguns jogos em ecrã inteiro podem não se ajustar bem.</translation>
 <translation id="6263743828275173823">Até 64 letras, dígitos e símbolos, com pelo menos um dígito e sem aspas</translation>
 <translation id="6358908927127562607">Os sites iniciam aproximadamente este número de tarefas em simultâneo. Um número alto usa mais memória e um número baixo torna as páginas pesadas mais lentas.</translation>
 <translation id="6370129230652761889">Igual a este computador: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Os avisos e os campos de data do próprio navegador nos formulários não mudam.</translation>
 <translation id="646727171725540434">Proxy HTTP</translation>
 <translation id="6501960642674829622">Idioma do navegador: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Palavra-passe</translation>
 <translation id="6694018692653151375">No Linux, os navegadores enviam uma versão vazia. Se introduzir aqui um valor, destaca-se dos outros utilizadores.</translation>
-<translation id="6713269527525138950">As páginas de transferências escolhem o ficheiro com base neste valor.</translation>
 <translation id="6818889148537449468">Formato de datas e números</translation>
+<translation id="6839797387432217952">Os sites podem ver duas placas gráficas diferentes. Preencha também os outros campos.</translation>
 <translation id="6841085514005402428">Usar também este proxy para HTTPS</translation>
 <translation id="6935191100461940308">O que os sites veem sobre este computador</translation>
 <translation id="6965648386495488594">Porta</translation>
-<translation id="7039923848511927796">Os sites veem um único ecrã com este tamanho. O tamanho da página continua a ser o real.</translation>
+<translation id="7030154770714062516">Valores alterados: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manual</translation>
 <translation id="7047626743808023828">Detetar automaticamente as definições de proxy desta rede</translation>
 <translation id="7072770701895570330">Servidor SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Altura das barras do sistema</translation>
 <translation id="7870173389894442830">O SOCKS v5 permite, no máximo, 255 carateres em cada campo</translation>
 <translation id="7925250176595237120">Primeiro idioma preferido: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">A lista de idiomas que os sites veem está na página Idiomas.</translation>
 <translation id="7982283708762922719">Altura</translation>
 <translation id="7982789257301363584">Rede</translation>
 <translation id="815305290464913149">Usar valores reais</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Armazenamento</translation>
 <translation id="8918283623107453655">De 1 a 65535</translation>
 <translation id="9041845219447113893">Igual a este computador</translation>
+<translation id="9213808641768883755">Os sites que autorizar recebem a localização que introduziu. Se não introduzir uma localização, não recebem nenhuma.</translation>
 <translation id="934607490420551900">Os sites escolhem a qualidade dos vídeos e das imagens com base neste valor.</translation></translationbundle>

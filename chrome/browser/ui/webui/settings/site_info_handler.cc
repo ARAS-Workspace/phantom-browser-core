@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <cstdlib>
 #include <memory>
+#include <optional>
+#include <string>
 
 #include "base/functional/bind.h"
 #include "base/i18n/number_formatting.h"
@@ -50,14 +52,18 @@ std::u16string GetComputerTimeZone() {
   return base::UTF8ToUTF16(id.toUTF8String(result));
 }
 
-// "(UTC+03:00) Europe/Istanbul"
+// "Europe/Istanbul (UTC+03:00)". The name is first, so that typing it finds the
+// entry of the list.
 std::u16string GetTimeZoneName(const phantom_site_info::TimeZone& zone) {
+  if (zone.id == "UTC") {
+    return u"UTC";
+  }
   const int minutes = zone.offset.InMinutes();
   std::string name;
   base::ReplaceChars(zone.id, "_", " ", &name);
   return base::UTF8ToUTF16(base::StringPrintf(
-      "(UTC%c%02d:%02d) %s", minutes < 0 ? '-' : '+', std::abs(minutes) / 60,
-      std::abs(minutes) % 60, name.c_str()));
+      "%s (UTC%c%02d:%02d)", name.c_str(), minutes < 0 ? '-' : '+',
+      std::abs(minutes) / 60, std::abs(minutes) % 60));
 }
 
 using Option = std::pair<std::string, std::u16string>;
@@ -112,6 +118,23 @@ void SiteInfoHandler::RegisterMessages() {
   web_ui()->RegisterMessageCallback(
       "setSiteInfo", base::BindRepeating(&SiteInfoHandler::HandleSetSiteInfo,
                                          base::Unretained(this)));
+  web_ui()->RegisterMessageCallback(
+      "getSiteInfoChangedCount",
+      base::BindRepeating(&SiteInfoHandler::HandleGetChangedCount,
+                          base::Unretained(this)));
+}
+
+void SiteInfoHandler::OnJavascriptAllowed() {
+  registrar_.Init(profile_->GetPrefs());
+  for (const Field& field : phantom_site_info::GetFields()) {
+    registrar_.Add(field.pref,
+                   base::BindRepeating(&SiteInfoHandler::SendChangedCount,
+                                       base::Unretained(this)));
+  }
+}
+
+void SiteInfoHandler::OnJavascriptDisallowed() {
+  registrar_.Reset();
 }
 
 base::ListValue SiteInfoHandler::GetOptions(std::string_view pref) const {
@@ -209,9 +232,11 @@ void SiteInfoHandler::HandleSetSiteInfo(const base::ListValue& args) {
   base::ListValue refused;
   for (const Field& field : phantom_site_info::GetFields()) {
     const std::string* text = input.FindString(field.name);
-    std::optional<std::string> value =
-        text ? phantom_site_info::Normalize(field.pref, *text) : std::nullopt;
-    if (value) {
+    if (!text) {
+      continue;
+    }
+    if (std::optional<std::string> value =
+            phantom_site_info::Normalize(field.pref, *text)) {
       accepted.emplace_back(field.pref, *std::move(value));
     } else {
       refused.Append(field.name);
@@ -223,6 +248,24 @@ void SiteInfoHandler::HandleSetSiteInfo(const base::ListValue& args) {
     }
   }
   ResolveJavascriptCallback(args[0], refused);
+}
+
+void SiteInfoHandler::HandleGetChangedCount(const base::ListValue& args) {
+  AllowJavascript();
+  ResolveJavascriptCallback(args[0], GetChangedCount());
+}
+
+int SiteInfoHandler::GetChangedCount() const {
+  return std::ranges::count_if(
+      phantom_site_info::GetFields(), [this](const Field& field) {
+        const std::optional<std::string> value = phantom_site_info::Normalize(
+            field.pref, profile_->GetPrefs()->GetString(field.pref));
+        return value && !value->empty();
+      });
+}
+
+void SiteInfoHandler::SendChangedCount() {
+  FireWebUIListener("site-info-changed-count", GetChangedCount());
 }
 
 }  // namespace settings

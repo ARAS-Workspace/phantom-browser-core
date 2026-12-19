@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="hr">
 <translation id="1128042164797692125">Nije važeća adresa: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Unesite veličinu nakon skaliranja, kao kod sivih brojeva u poljima.</translation>
 <translation id="1147403852086132870">Automatski otkriveno u ovoj mreži</translation>
 <translation id="1201531400148387818">Web-lokacije na temelju tih naziva odabiru značajke. Polja za WebGL i polja za WebGPU ispunite zajedno. Prikaz koji kartica iscrtava i njezina ograničenja i dalje su stvarni.</translation>
 <translation id="1351838669648395705">Ispunite oba polja, od <ph name="MIN" /> do <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS proxy</translation>
 <translation id="2898231248519671168">Prema mjerenju preglednika</translation>
 <translation id="2959523800415091754">Upotrijebi proxy postavke računala</translation>
-<translation id="3180578555517127270">Upozorenja samog preglednika u obrascima ostaju na jeziku preglednika.</translation>
 <translation id="3441653493275994384">Zaslon</translation>
 <translation id="3547954654003013442">Proxy postavke</translation>
 <translation id="3589721283676262955">Primjer: .example.org, intranet, 192.168.1.0/24. Ovom se računalu (localhost, 127.0.0.1, ::1) uvijek pristupa bez proxyja.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">Od <ph name="MIN" /> do <ph name="MAX" /></translation>
 <translation id="5001605210539448813">To je samo broj koji web-lokacije vide. Preglednik se i dalje ravna prema stvarnom slobodnom prostoru.</translation>
 <translation id="5027378039654474573">Unesite barem jedan proxy</translation>
+<translation id="5049109297521609200">Stranice za preuzimanje na temelju toga odabiru datoteku. Neke web-lokacije mogu otkriti stvarnu vrstu.</translation>
 <translation id="508524745428098567">Unesite naziv hosta ili IP adresu</translation>
 <translation id="5154917547274118687">Memorija</translation>
 <translation id="524341258444014310">Proizvođač (WebGPU)</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Vrsta veze</translation>
 <translation id="5860033963881614850">Isključeno</translation>
 <translation id="6136018714429107506">Mala slova, znamenke i spojnice, na primjer metal-3</translation>
+<translation id="6239131942314889619">Web-lokacije vide samo jedan zaslon ove veličine. Veličina stranice i dalje je stvarna. Neke igre na cijelom zaslonu možda neće biti odgovarajuće veličine.</translation>
 <translation id="6263743828275173823">Najviše 64 znaka: slova, znamenke i simboli, s barem jednom znamenkom i bez navodnika</translation>
 <translation id="6358908927127562607">Web-lokacije istodobno pokreću otprilike toliko zadataka. Velik broj troši više memorije, a malen usporava zahtjevne stranice.</translation>
 <translation id="6370129230652761889">Kao na ovom računalu: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Upozorenja samog preglednika i polja za datum u obrascima ne mijenjaju se.</translation>
 <translation id="646727171725540434">HTTP proxy</translation>
 <translation id="6501960642674829622">Jezik preglednika: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Zaporka</translation>
 <translation id="6694018692653151375">Preglednici na Linuxu šalju praznu verziju. Ako ovdje unesete vrijednost, isticat ćete se.</translation>
-<translation id="6713269527525138950">Stranice za preuzimanje na temelju toga odabiru datoteku.</translation>
 <translation id="6818889148537449468">Format datuma i brojeva</translation>
+<translation id="6839797387432217952">Web-lokacije mogu vidjeti dvije različite grafičke kartice. Ispunite i ostala polja.</translation>
 <translation id="6841085514005402428">Upotrijebi ovaj proxy i za HTTPS</translation>
 <translation id="6935191100461940308">Što web-lokacije vide o ovom računalu</translation>
 <translation id="6965648386495488594">Priključak</translation>
-<translation id="7039923848511927796">Web-lokacije vide samo jedan zaslon ove veličine. Veličina stranice i dalje je stvarna.</translation>
+<translation id="7030154770714062516">Promijenjene vrijednosti: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Ručno</translation>
 <translation id="7047626743808023828">Automatski otkrij proxy postavke za ovu mrežu</translation>
 <translation id="7072770701895570330">SOCKS poslužitelj</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Visina traka sustava</translation>
 <translation id="7870173389894442830">SOCKS v5 dopušta najviše 255 znakova po polju</translation>
 <translation id="7925250176595237120">Prvi preferirani jezik: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Popis jezika koje web-lokacije vide nalazi se na stranici Jezici.</translation>
 <translation id="7982283708762922719">Visina</translation>
 <translation id="7982789257301363584">Mreža</translation>
 <translation id="815305290464913149">Vrati stvarne vrijednosti</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Prostor za pohranu</translation>
 <translation id="8918283623107453655">Od 1 do 65535</translation>
 <translation id="9041845219447113893">Kao na ovom računalu</translation>
+<translation id="9213808641768883755">Web-lokacije kojima to dopustite dobit će lokaciju koju ste unijeli. Ako je ne unesete, neće dobiti lokaciju.</translation>
 <translation id="934607490420551900">Web-lokacije na temelju toga odabiru kvalitetu videozapisa i slika.</translation></translationbundle>

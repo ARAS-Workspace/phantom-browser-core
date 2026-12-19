@@ -38,6 +38,8 @@ export function getHtml(this: SettingsSiteInfoDialogElement) {
                         .value="${this.getInputText_(item, index)}"
                         placeholder="${this.realTexts_[input.id] || ''}"
                         @value-changed="${this.onInputValueChanged_}"
+                        @change="${this.onInputChange_}"
+                        .ariaDescription="${this.getDescription_(item)}"
                         ?invalid="${this.isRefused_(item)}">
                     </cr-input>
                   `)}
@@ -48,10 +50,11 @@ export function getHtml(this: SettingsSiteInfoDialogElement) {
               ` : html`
                 <label class="cr-form-field-label" for="${item.field}">${this.getText_(item.label!)}</label>
                 <select id="${item.field}" class="md-select" data-field="${item.field}"
+                    aria-description="${this.getDescription_(item)}"
                     @change="${this.onSelectChange_}">
                   ${this.getOptions_(item).map(option => html`
                     <option value="${option.value}"
-                        ?selected="${option.value === this.info_!.values[item.field]}">
+                        .selected="${option.value === this.info_!.values[item.field]}">
                       ${option.name}
                     </option>
                   `)}
@@ -62,13 +65,18 @@ export function getHtml(this: SettingsSiteInfoDialogElement) {
               ` : ''}
             </div>
           `)}
-          ${group.id === 'screen' && this.isWindowTooLarge_() ? html`
-            <div id="screenWarning" class="note">
-              $i18n{siteInfoScreenWarning}
+          ${this.getWarning_(group) ? html`
+            <div id="${group.id}Warning" class="note warning">
+              ${this.getText_(this.getWarning_(group))}
             </div>
           ` : ''}
           ${group.note ? html`
             <div class="note">${this.getText_(group.note)}</div>
+          ` : ''}
+          ${group.link ? html`
+            <a class="note" href="${group.link.url}" target="_blank">
+              ${this.getText_(group.link.label)}
+            </a>
           ` : ''}
         </cr-collapse>
       `)}

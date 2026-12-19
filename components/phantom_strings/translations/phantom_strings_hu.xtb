@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="hu">
 <translation id="1128042164797692125">Érvénytelen cím: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">A skálázott méretet adja meg, ahogy a mezőkben a szürke számok mutatják.</translation>
 <translation id="1147403852086132870">Automatikusan észlelve ezen a hálózaton</translation>
 <translation id="1201531400148387818">A webhelyek e nevek alapján választanak funkciókat. A WebGL- és a WebGPU-mezőket együtt töltse ki. A kártya által rajzolt kép és a kártya korlátai továbbra is a valódiak.</translation>
 <translation id="1351838669648395705">Töltse ki mindkettőt, <ph name="MIN" /> és <ph name="MAX" /> közötti értékkel</translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS-proxy</translation>
 <translation id="2898231248519671168">A böngésző által mért</translation>
 <translation id="2959523800415091754">A számítógép proxybeállításainak használata</translation>
-<translation id="3180578555517127270">A böngésző saját figyelmeztetései az űrlapokon továbbra is a böngésző nyelvén jelennek meg.</translation>
 <translation id="3441653493275994384">Képernyő</translation>
 <translation id="3547954654003013442">Proxybeállítások</translation>
 <translation id="3589721283676262955">Példa: .example.org, intranet, 192.168.1.0/24. Ezt a számítógépet (localhost, 127.0.0.1, ::1) a böngésző mindig proxy nélkül éri el.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> és <ph name="MAX" /> között</translation>
 <translation id="5001605210539448813">Ez csak a webhelyek által látott szám. A böngésző továbbra is a valódi szabad tárhelyet veszi alapul.</translation>
 <translation id="5027378039654474573">Adjon meg legalább egy proxyt</translation>
+<translation id="5049109297521609200">A letöltőoldalak ez alapján választanak fájlt. Egyes webhelyek ki tudják deríteni a valódi típust.</translation>
 <translation id="508524745428098567">Adjon meg egy gazdagépnevet vagy IP-címet</translation>
 <translation id="5154917547274118687">Memória</translation>
 <translation id="524341258444014310">Gyártó (WebGPU)</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Kapcsolat típusa</translation>
 <translation id="5860033963881614850">Kikapcsolva</translation>
 <translation id="6136018714429107506">Kisbetűk, számjegyek és kötőjelek, például metal-3</translation>
+<translation id="6239131942314889619">A webhelyek egyetlen, ekkora méretű képernyőt látnak. Az oldal mérete továbbra is a valódi. Előfordulhat, hogy egyes teljes képernyős játékok nem illeszkednek a képernyőhöz.</translation>
 <translation id="6263743828275173823">Legfeljebb 64 betű, számjegy és szimbólum, köztük legalább egy számjegy, idézőjel nélkül</translation>
 <translation id="6358908927127562607">A webhelyek körülbelül ennyi feladatot indítanak el egyszerre. Nagy szám esetén nő a memóriahasználat, kis szám esetén lassabbak az erőforrás-igényes oldalak.</translation>
 <translation id="6370129230652761889">Ugyanaz, mint ezen a számítógépen: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Az űrlapokon a böngésző saját figyelmeztetései és a dátummezők nem változnak.</translation>
 <translation id="646727171725540434">HTTP-proxy</translation>
 <translation id="6501960642674829622">A böngésző nyelve: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Jelszó</translation>
 <translation id="6694018692653151375">A böngészők Linuxon üres verziót küldenek. Ha itt megad egy értéket, azzal feltűnővé teszi magát.</translation>
-<translation id="6713269527525138950">A letöltőoldalak ez alapján választanak fájlt.</translation>
 <translation id="6818889148537449468">Dátumok és számok formátuma</translation>
+<translation id="6839797387432217952">A webhelyek két különböző videokártyát láthatnak. Töltse ki a többi mezőt is.</translation>
 <translation id="6841085514005402428">A proxy használata HTTPS-hez is</translation>
 <translation id="6935191100461940308">Amit a webhelyek látnak erről a számítógépről</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">A webhelyek egyetlen, ekkora méretű képernyőt látnak. Az oldal mérete továbbra is a valódi.</translation>
+<translation id="7030154770714062516">Módosított értékek: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Kézzel beállítva</translation>
 <translation id="7047626743808023828">Proxybeállítások automatikus észlelése ezen a hálózaton</translation>
 <translation id="7072770701895570330">SOCKS-szerver</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Rendszersávok magassága</translation>
 <translation id="7870173389894442830">SOCKS v5 esetén mindkettő legfeljebb 255 karakter lehet</translation>
 <translation id="7925250176595237120">Az első előnyben részesített nyelv: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">A webhelyek által látott nyelvek listája a Nyelvek oldalon található.</translation>
 <translation id="7982283708762922719">Magasság</translation>
 <translation id="7982789257301363584">Hálózat</translation>
 <translation id="815305290464913149">Valódi értékek használata</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Tárhely</translation>
 <translation id="8918283623107453655">1 és 65535 között</translation>
 <translation id="9041845219447113893">Ugyanaz, mint ezen a számítógépen</translation>
+<translation id="9213808641768883755">Az engedélyezett webhelyek az Ön által megadott tartózkodási helyet kapják meg. Ha nem adott meg ilyet, nem kapnak helyadatokat.</translation>
 <translation id="934607490420551900">A webhelyek ez alapján választják meg a videók és képek minőségét.</translation></translationbundle>

@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ro">
 <translation id="1128042164797692125">Nu este o adresă validă: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Introdu dimensiunea scalată, la fel ca numerele gri din câmpuri.</translation>
 <translation id="1147403852086132870">Detectat automat în această rețea</translation>
 <translation id="1201531400148387818">Site-urile aleg ce funcții folosesc după aceste nume. Completează atât câmpurile WebGL, cât și câmpurile WebGPU. Ceea ce desenează placa și limitele ei rămân cele reale.</translation>
 <translation id="1351838669648395705">Completează ambele câmpuri, de la <ph name="MIN" /> la <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">Proxy HTTPS</translation>
 <translation id="2898231248519671168">Măsurat de browser</translation>
 <translation id="2959523800415091754">Folosește setările proxy ale computerului</translation>
-<translation id="3180578555517127270">Avertismentele afișate de browser în formulare rămân în limba browserului.</translation>
 <translation id="3441653493275994384">Ecran</translation>
 <translation id="3547954654003013442">Setări proxy</translation>
 <translation id="3589721283676262955">Exemplu: .example.org, intranet, 192.168.1.0/24. Acest computer (localhost, 127.0.0.1, ::1) este accesat întotdeauna fără proxy.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">De la <ph name="MIN" /> la <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Este doar numărul pe care îl văd site-urile. Browserul ține cont în continuare de spațiul liber real.</translation>
 <translation id="5027378039654474573">Introdu cel puțin un proxy</translation>
+<translation id="5049109297521609200">Paginile de descărcare aleg fișierul în funcție de această valoare. Unele site-uri pot afla tipul real.</translation>
 <translation id="508524745428098567">Introdu un nume de gazdă sau o adresă IP</translation>
 <translation id="5154917547274118687">Memorie</translation>
 <translation id="524341258444014310">Producător WebGPU</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Tip de conexiune</translation>
 <translation id="5860033963881614850">Dezactivat</translation>
 <translation id="6136018714429107506">Minuscule, cifre și cratime, de exemplu, metal-3</translation>
+<translation id="6239131942314889619">Site-urile văd un singur ecran, cu această dimensiune. Dimensiunea paginii rămâne cea reală. Este posibil ca unele jocuri în ecran complet să nu se potrivească pe ecran.</translation>
 <translation id="6263743828275173823">Maximum 64 de litere, cifre și simboluri, cu cel puțin o cifră și fără ghilimele</translation>
 <translation id="6358908927127562607">Site-urile pornesc simultan cam tot atâtea activități. Un număr mare consumă mai multă memorie, iar unul mic încetinește paginile complexe.</translation>
 <translation id="6370129230652761889">La fel ca pe acest computer: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">În formulare, avertismentele proprii ale browserului și câmpurile pentru dată nu se schimbă.</translation>
 <translation id="646727171725540434">Proxy HTTP</translation>
 <translation id="6501960642674829622">Limba browserului: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Parolă</translation>
 <translation id="6694018692653151375">Pe Linux, browserele trimit o versiune goală. Dacă introduci o valoare aici, ieși în evidență.</translation>
-<translation id="6713269527525138950">Paginile de descărcare aleg fișierul în funcție de această valoare.</translation>
 <translation id="6818889148537449468">Formatul datei și al numerelor</translation>
+<translation id="6839797387432217952">Site-urile pot vedea două plăci grafice diferite. Completează și celelalte câmpuri.</translation>
 <translation id="6841085514005402428">Folosește acest proxy și pentru HTTPS</translation>
 <translation id="6935191100461940308">Ce văd site-urile despre acest computer</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Site-urile văd un singur ecran, cu această dimensiune. Dimensiunea paginii rămâne cea reală.</translation>
+<translation id="7030154770714062516">Valori modificate: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manual</translation>
 <translation id="7047626743808023828">Detectează automat setările proxy pentru această rețea</translation>
 <translation id="7072770701895570330">Server SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Înălțimea barelor de sistem</translation>
 <translation id="7870173389894442830">SOCKS v5 permite maximum 255 de caractere în fiecare câmp</translation>
 <translation id="7925250176595237120">Prima limbă preferată: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Lista de limbi pe care o văd site-urile este în pagina Limbi.</translation>
 <translation id="7982283708762922719">Înălțime</translation>
 <translation id="7982789257301363584">Rețea</translation>
 <translation id="815305290464913149">Folosește valorile reale</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Stocare</translation>
 <translation id="8918283623107453655">De la 1 la 65535</translation>
 <translation id="9041845219447113893">La fel ca pe acest computer</translation>
+<translation id="9213808641768883755">Site-urile cărora le dai permisiunea primesc locația pe care ai introdus-o. Dacă nu ai introdus nicio locație, nu primesc niciuna.</translation>
 <translation id="934607490420551900">Site-urile aleg calitatea videoclipurilor și a imaginilor în funcție de această valoare.</translation></translationbundle>

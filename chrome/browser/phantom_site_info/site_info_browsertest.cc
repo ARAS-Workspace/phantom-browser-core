@@ -44,6 +44,7 @@
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/network/public/cpp/network_quality_tracker.h"
+#include "storage/browser/quota/quota_settings.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "ui/base/base_window.h"
 #include "ui/gfx/geometry/point.h"
@@ -710,6 +711,104 @@ IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, ConnectionInWebUi) {
 
 // A quota is the same in each API and in each part of the pages. It changes in
 // the windows that are open, and a new one starts with it.
+// The workers that run when the user changes the settings.
+IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, SystemInRunningWorkers) {
+  const std::string real =
+      embedder_support::GetUserAgentMetadata().platform_version;
+  constexpr const char* kAsk[] = {"askWorker", "askSharedWorker",
+                                  "askServiceWorker"};
+  Navigate(browser(), "a.test");
+  for (const char* ask : kAsk) {
+    EXPECT_EQ(real, content::EvalJs(web_contents(),
+                                    base::StrCat({ask, "('version')"})))
+        << ask;
+  }
+  for (const auto& [version, architecture] :
+       {std::pair("15.0.0", "x86"), {"14.0.0", "arm"}}) {
+    prefs()->SetString(phantom_site_info::kOsVersionPref, version);
+    prefs()->SetString(phantom_site_info::kArchitecturePref, architecture);
+    for (const char* ask : kAsk) {
+      SCOPED_TRACE(ask);
+      EXPECT_TRUE(base::test::RunUntil([&] {
+        return content::EvalJs(web_contents(),
+                               base::StrCat({ask, "('version')"})) == version;
+      }));
+      EXPECT_TRUE(
+          content::EvalJs(web_contents(), base::StrCat({ask, "('device')"}))
+              .ExtractString()
+              .starts_with(base::StrCat({architecture, " "})));
+    }
+  }
+}
+
+// A site finds the quota from the error of a file that is too large.
+IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, StorageQuotaOfErrors) {
+  constexpr char kFits[] = R"(
+      (async () => {
+        const directory = await navigator.storage.getDirectory();
+        const file = await directory.getFileHandle('file', {create: true});
+        const fits = [];
+        for (const size of [1900, 2100]) {
+          const writable = await file.createWritable();
+          try {
+            await writable.truncate(size * 2 ** 20);
+            await writable.abort();
+            fits.push(true);
+          } catch (error) {
+            fits.push(error.name);
+          }
+        }
+        return fits.join(' ');
+      })())";
+  // The tests have a quota of 1 GB, less than one that can be chosen.
+  static storage::QuotaSettings quota_settings =
+      storage::GetHardCodedSettings(int64_t{20} << 30);
+  content::StoragePartition::SetDefaultQuotaSettingsForTesting(&quota_settings);
+  Navigate(browser(), "a.test");
+  EXPECT_EQ("true true", content::EvalJs(web_contents(), kFits));
+  prefs()->SetString(phantom_site_info::kStorageQuotaPref, "2000");
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return content::EvalJs(web_contents(), "readQuota()")
+        .ExtractString()
+        .starts_with("2000 ");
+  }));
+  EXPECT_EQ("true QuotaExceededError", content::EvalJs(web_contents(), kFits));
+}
+
+// The distance from which an image and a frame load follows the connection.
+IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, LazyLoading) {
+  // The far ones are between the distances of 4g and 3g, which are 1250 and
+  // 2500 for an image, 2500 and 3500 for a frame.
+  constexpr char kLoaded[] = R"(
+      (async () => {
+        const add = (name, top) => {
+          const element = document.createElement(name);
+          element.loading = 'lazy';
+          element.style = `position: absolute; left: 0; top: ${top}px;
+                           width: 10px; height: 10px`;
+          const loaded = new Promise(resolve => {
+            element.onload = element.onerror = () => resolve(true);
+          });
+          element.src = `/${name}${top}`;
+          document.body.append(element);
+          return loaded;
+        };
+        const image = add('img', innerHeight + 2000);
+        const frame = add('iframe', innerHeight + 3000);
+        await Promise.all([add('img', 0), add('iframe', 0)]);
+        const wait = new Promise(resolve => setTimeout(resolve, 500, false));
+        return [await Promise.race([image, wait]),
+                await Promise.race([frame, wait])].join(' ');
+      })())";
+  for (const auto& [connection, loaded] :
+       {std::pair("4g", "false false"), {"3g", "true true"}}) {
+    SCOPED_TRACE(connection);
+    prefs()->SetString(phantom_site_info::kConnectionPref, connection);
+    Navigate(browser(), "a.test");
+    EXPECT_EQ(loaded, content::EvalJs(web_contents(), kLoaded));
+  }
+}
+
 IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, StorageQuota) {
   auto has_quota = [](const content::ToRenderFrameHost& target,
                       const char* quota) {
@@ -882,6 +981,42 @@ IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, LocationRequestsTogether) {
       "new Promise(resolve => navigator.geolocation.watchPosition(resolve))"
       "    .then(() => 0)"));
   EXPECT_EQ("1,2,20", content::EvalJs(web_contents(), kPosition));
+  EXPECT_EQ(1, content::EvalJs(web_contents(), R"(
+      new Promise(resolve => navigator.geolocation.watchPosition(
+          ({coords}) => resolve(coords.latitude)))
+  )"));
+}
+
+// A site can ask again from each callback. It must not keep the browser busy.
+IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, LocationRequestsWithoutEnd) {
+  Navigate(browser(), "a.test");
+  AnswerPermissionRequests(web_contents(),
+                           permissions::PermissionRequestManager::ACCEPT_ALL);
+  constexpr char kCountAnswers[] = R"(
+      new Promise(resolve => {
+        let count = 0;
+        let active = true;
+        const ask = () => {
+          ++count;
+          if (active) {
+            navigator.geolocation.getCurrentPosition(ask, ask);
+          }
+        };
+        ask();
+        setTimeout(() => {
+          active = false;
+          resolve(count);
+        }, 1500);
+      })
+  )";
+  for (const char* location : {"", "1;2"}) {
+    SCOPED_TRACE(location);
+    prefs()->SetString(phantom_site_info::kLocationPref, location);
+    const int count =
+        content::EvalJs(web_contents(), kCountAnswers).ExtractInt();
+    EXPECT_GE(count, 2);
+    EXPECT_LE(count, 4);
+  }
 }
 
 // A page can hold the navigator of a frame that it removed.
@@ -899,7 +1034,8 @@ IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, DeviceOfRemovedFrame) {
       })())"));
 }
 
-// The capabilities of a captured tab have the size of the screen.
+// The capabilities and the settings of a captured tab have the size of the
+// screen.
 IN_PROC_BROWSER_TEST_F(SiteInfoCaptureBrowserTest, Capabilities) {
   constexpr char kCapture[] = R"(
       (async () => {
@@ -907,9 +1043,10 @@ IN_PROC_BROWSER_TEST_F(SiteInfoCaptureBrowserTest, Capabilities) {
             {selfBrowserSurface: 'include'});
         const [track] = stream.getVideoTracks();
         const {width, height, aspectRatio} = track.getCapabilities();
+        const settings = track.getSettings();
         track.stop();
-        return Math.max(width.max, height.max, aspectRatio.max) /
-            devicePixelRatio;
+        return Math.max(width.max, height.max, aspectRatio.max,
+                        settings.width, settings.height) / devicePixelRatio;
       })())";
   Navigate(browser(), "a.test");
   // The switch finds the tab by its title.

@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ca">
 <translation id="1128042164797692125">No és una adreça vàlida: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Introdueix la mida escalada, com els números grisos dels camps.</translation>
 <translation id="1147403852086132870">Detectat automàticament en aquesta xarxa</translation>
 <translation id="1201531400148387818">Els llocs web trien les funcions segons aquests noms. Emplena tant els camps de WebGL com els de WebGPU. El que dibuixa la targeta i els seus límits continuen sent els reals.</translation>
 <translation id="1351838669648395705">Emplena tots dos camps, entre <ph name="MIN" /> i <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">Servidor intermediari HTTPS</translation>
 <translation id="2898231248519671168">Mesurat pel navegador</translation>
 <translation id="2959523800415091754">Utilitza la configuració del servidor intermediari de l'ordinador</translation>
-<translation id="3180578555517127270">Els advertiments que el navegador mostra als formularis es mantenen en l'idioma del navegador.</translation>
 <translation id="3441653493275994384">Pantalla</translation>
 <translation id="3547954654003013442">Configuració del servidor intermediari</translation>
 <translation id="3589721283676262955">Exemple: .example.org, intranet, 192.168.1.0/24. Sempre s'accedeix a aquest ordinador (localhost, 127.0.0.1, ::1) sense el servidor intermediari.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">Entre <ph name="MIN" /> i <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Només és el número que veuen els llocs web. El navegador es continua guiant per l'espai lliure real.</translation>
 <translation id="5027378039654474573">Introdueix com a mínim un servidor intermediari</translation>
+<translation id="5049109297521609200">Les pàgines de baixades trien el fitxer segons aquest valor. Alguns llocs web poden esbrinar el tipus real.</translation>
 <translation id="508524745428098567">Introdueix un nom d'amfitrió o una adreça IP</translation>
 <translation id="5154917547274118687">Memòria</translation>
 <translation id="524341258444014310">Fabricant (WebGPU)</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Tipus de connexió</translation>
 <translation id="5860033963881614850">Desactivat</translation>
 <translation id="6136018714429107506">Lletres minúscules, dígits i guions, com ara metal-3</translation>
+<translation id="6239131942314889619">Els llocs web veuen una sola pantalla d'aquesta mida. La mida de la pàgina continua sent la real. És possible que alguns jocs a pantalla completa no s'ajustin a la pantalla.</translation>
 <translation id="6263743828275173823">Fins a 64 lletres, dígits i símbols, amb algun dígit i sense cometes</translation>
 <translation id="6358908927127562607">Els llocs web inicien més o menys aquest nombre de tasques alhora. Amb un nombre alt s'utilitza més memòria; amb un de baix, les pàgines pesades van més lentes.</translation>
 <translation id="6370129230652761889">Igual que en aquest ordinador: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Als formularis, els advertiments propis del navegador i els camps de data no canvien.</translation>
 <translation id="646727171725540434">Servidor intermediari HTTP</translation>
 <translation id="6501960642674829622">Idioma del navegador: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Contrasenya</translation>
 <translation id="6694018692653151375">A Linux, els navegadors envien una versió buida. Si introdueixes un valor aquí, destacaràs entre la resta.</translation>
-<translation id="6713269527525138950">Les pàgines de baixades trien el fitxer segons aquest valor.</translation>
 <translation id="6818889148537449468">Format de dates i números</translation>
+<translation id="6839797387432217952">Els llocs web poden veure dues targetes gràfiques diferents. Emplena també els altres camps.</translation>
 <translation id="6841085514005402428">Utilitza també aquest servidor intermediari per a HTTPS</translation>
 <translation id="6935191100461940308">El que els llocs web veuen d'aquest ordinador</translation>
 <translation id="6965648386495488594">Port</translation>
-<translation id="7039923848511927796">Els llocs web veuen una sola pantalla d'aquesta mida. La mida de la pàgina continua sent la real.</translation>
+<translation id="7030154770714062516">Valors canviats: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manual</translation>
 <translation id="7047626743808023828">Detecta automàticament la configuració del servidor intermediari d'aquesta xarxa</translation>
 <translation id="7072770701895570330">Servidor SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Alçada de les barres del sistema</translation>
 <translation id="7870173389894442830">SOCKS v5 permet un màxim de 255 caràcters per camp</translation>
 <translation id="7925250176595237120">Primer idioma preferit: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">La llista d'idiomes que veuen els llocs web és a la pàgina Idiomes.</translation>
 <translation id="7982283708762922719">Alçada</translation>
 <translation id="7982789257301363584">Xarxa</translation>
 <translation id="815305290464913149">Utilitza els valors reals</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Emmagatzematge</translation>
 <translation id="8918283623107453655">Entre 1 i 65535</translation>
 <translation id="9041845219447113893">Igual que en aquest ordinador</translation>
+<translation id="9213808641768883755">Els llocs web que permets reben la ubicació que has introduït. Si no n'has introduït cap, no reben cap ubicació.</translation>
 <translation id="934607490420551900">Els llocs web trien la qualitat dels vídeos i de les imatges segons aquest valor.</translation></translationbundle>

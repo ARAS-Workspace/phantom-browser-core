@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="nl">
 <translation id="1128042164797692125">Geen geldig adres: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Vul de geschaalde grootte in, zoals de grijze getallen in de velden.</translation>
 <translation id="1147403852086132870">Automatisch gedetecteerd op dit netwerk</translation>
 <translation id="1201531400148387818">Sites kiezen functies op basis van deze namen. Vul de WebGL- en WebGPU-velden samen in. Sites zien nog steeds wat de videokaart echt tekent en wat de echte limieten zijn.</translation>
 <translation id="1351838669648395705">Vul beide in, <ph name="MIN" /> t/m <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS-proxy</translation>
 <translation id="2898231248519671168">Gemeten door de browser</translation>
 <translation id="2959523800415091754">De proxyinstellingen van je computer gebruiken</translation>
-<translation id="3180578555517127270">Waarschuwingen die de browser zelf in formulieren toont, blijven in de browsertaal.</translation>
 <translation id="3441653493275994384">Beeldscherm</translation>
 <translation id="3547954654003013442">Proxyinstellingen</translation>
 <translation id="3589721283676262955">Voorbeeld: .example.org, intranet, 192.168.1.0/24. Verbindingen met deze computer (localhost, 127.0.0.1, ::1) gaan altijd buiten de proxy om.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" /> t/m <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Dit is alleen het getal dat sites zien. De browser gaat nog steeds uit van de echte vrije opslagruimte.</translation>
 <translation id="5027378039654474573">Geef minstens één proxy op</translation>
+<translation id="5049109297521609200">Downloadpagina's kiezen op basis hiervan een bestand. Sommige sites kunnen het echte type achterhalen.</translation>
 <translation id="508524745428098567">Geef een hostnaam of IP-adres op</translation>
 <translation id="5154917547274118687">Geheugen</translation>
 <translation id="524341258444014310">WebGPU-fabrikant</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Verbindingstype</translation>
 <translation id="5860033963881614850">Uit</translation>
 <translation id="6136018714429107506">Kleine letters, cijfers en koppeltekens, bijvoorbeeld metal-3</translation>
+<translation id="6239131942314889619">Sites zien één beeldscherm van deze grootte. Ze zien nog steeds de echte grootte van de pagina. Sommige games op volledig scherm passen misschien niet goed op het beeldscherm.</translation>
 <translation id="6263743828275173823">Maximaal 64 letters, cijfers en symbolen, met minstens één cijfer en zonder aanhalingstekens</translation>
 <translation id="6358908927127562607">Sites starten ongeveer dit aantal taken tegelijk. Een hoog aantal gebruikt meer geheugen, een laag aantal maakt zware pagina's langzamer.</translation>
 <translation id="6370129230652761889">Hetzelfde als deze computer: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">De eigen waarschuwingen en datumvelden van de browser in formulieren veranderen niet.</translation>
 <translation id="646727171725540434">HTTP-proxy</translation>
 <translation id="6501960642674829622">Browsertaal: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Wachtwoord</translation>
 <translation id="6694018692653151375">Browsers op Linux sturen een lege versie. Als je hier een waarde invult, val je op.</translation>
-<translation id="6713269527525138950">Downloadpagina's kiezen op basis hiervan een bestand.</translation>
 <translation id="6818889148537449468">Notatie van datums en getallen</translation>
+<translation id="6839797387432217952">Sites kunnen twee verschillende videokaarten zien. Vul ook de andere velden in.</translation>
 <translation id="6841085514005402428">Deze proxy ook voor HTTPS gebruiken</translation>
 <translation id="6935191100461940308">Wat sites zien van deze computer</translation>
 <translation id="6965648386495488594">Poort</translation>
-<translation id="7039923848511927796">Sites zien één beeldscherm van deze grootte. Ze zien nog steeds de echte grootte van de pagina.</translation>
+<translation id="7030154770714062516">Gewijzigde waarden: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Handmatig</translation>
 <translation id="7047626743808023828">Proxyinstellingen voor dit netwerk automatisch detecteren</translation>
 <translation id="7072770701895570330">SOCKS-server</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Hoogte van de systeembalken</translation>
 <translation id="7870173389894442830">SOCKS v5 staat maximaal 255 tekens per veld toe</translation>
 <translation id="7925250176595237120">Eerste voorkeurstaal: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">De lijst met talen die sites zien, staat op de pagina Talen.</translation>
 <translation id="7982283708762922719">Hoogte</translation>
 <translation id="7982789257301363584">Netwerk</translation>
 <translation id="815305290464913149">Echte waarden gebruiken</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Opslag</translation>
 <translation id="8918283623107453655">1 t/m 65535</translation>
 <translation id="9041845219447113893">Hetzelfde als deze computer</translation>
+<translation id="9213808641768883755">Sites waaraan je toestemming geeft, krijgen de locatie die je hebt ingevuld. Als je niets hebt ingevuld, krijgen ze geen locatie.</translation>
 <translation id="934607490420551900">Sites kiezen op basis hiervan de kwaliteit van video's en afbeeldingen.</translation></translationbundle>

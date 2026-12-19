@@ -5,6 +5,7 @@
 import '/shared/settings/prefs/prefs.js';
 import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import 'chrome://resources/cr_elements/cr_hidden_style.css.js';
+import 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
 import 'chrome://resources/cr_elements/cr_radio_button/cr_radio_button.js';
 import 'chrome://resources/cr_elements/cr_radio_group/cr_radio_group.js';
 import 'chrome://resources/cr_elements/cr_shared_style.css.js';
@@ -14,11 +15,14 @@ import './settings_category_default_radio_group.js';
 import './site_settings_shared.css.js';
 import '../controls/collapse_radio_button.js';
 import '../controls/settings_radio_group.js';
+import '../privacy_page/site_info_dialog.js';
 import '../privacy_icons.html.js';
 import '../settings_page/settings_subpage.js';
 import '../settings_shared.css.js';
 
 import {PrefsMixin} from '/shared/settings/prefs/prefs_mixin.js';
+import type {CrLinkRowElement} from 'chrome://resources/cr_elements/cr_link_row/cr_link_row.js';
+import {focusWithoutInk} from 'chrome://resources/js/focus_without_ink.js';
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {SettingsViewMixin} from '../settings_page/settings_view_mixin.js';
@@ -28,6 +32,12 @@ import {getTemplate} from './geolocation_page.html.js';
 
 const GeolocationPageElementBase =
     SettingsViewMixin(PrefsMixin(PolymerElement));
+
+export interface GeolocationPageElement {
+  $: {
+    siteInfoLinkRow: CrLinkRowElement,
+  };
+}
 
 export class GeolocationPageElement extends GeolocationPageElementBase {
   static get is() {
@@ -63,14 +73,29 @@ export class GeolocationPageElement extends GeolocationPageElementBase {
        * visibility of the additional CPSS options.
        */
       locationSettingValue_: String,
+
+      showSiteInfoDialog_: {
+        type: Boolean,
+        value: false,
+      },
     };
   }
 
   declare searchTerm: string;
   declare private locationSettingValue_: string;
+  declare private showSiteInfoDialog_: boolean;
 
   private isEqualToAsk_(locationSettingValue: string): boolean {
     return locationSettingValue === ContentSetting.ASK;
+  }
+
+  private onSiteInfoClick_() {
+    this.showSiteInfoDialog_ = true;
+  }
+
+  private onSiteInfoDialogClosed_() {
+    this.showSiteInfoDialog_ = false;
+    focusWithoutInk(this.$.siteInfoLinkRow);
   }
 
   // SettingsViewMixin implementation.

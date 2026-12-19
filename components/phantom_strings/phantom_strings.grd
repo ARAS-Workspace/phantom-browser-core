@@ -256,6 +256,9 @@ repository, see translations/.
       <message name="IDS_PHANTOM_SITE_INFO_CHANGED" desc="Beside the title of a group of settings: at least one value of the group is not the real one. At most 20 characters.">
         Changed
       </message>
+      <message name="IDS_PHANTOM_SITE_INFO_CHANGED_COUNT" desc="Text under the title of the dialog on the privacy settings page, in place of the list of its contents: how many values are not the real ones. A label and a number, so that the number needs no plural form.">
+        Changed values: <ph name="COUNT">$1<ex>3</ex></ph>
+      </message>
       <message name="IDS_PHANTOM_SITE_INFO_RESET" desc="Button that empties all fields of the dialog. At most 30 characters.">
         Use real values
       </message>
@@ -304,8 +307,11 @@ repository, see translations/.
       <message name="IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE_FIRST" desc="Second entry of the list of languages: the first one of the user's list of preferred languages for web pages.">
         First preferred language: <ph name="LANGUAGE">$1<ex>English</ex></ph>
       </message>
-      <message name="IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE_NOTE" desc="Text under the list of languages: messages such as 'Please fill out this field' are not affected.">
-        The browser's own warnings in forms keep the browser language.
+      <message name="IDS_PHANTOM_SITE_INFO_FORMAT_LANGUAGE_NOTE" desc="Text under the list of languages: messages such as 'Please fill out this field' and the fields to type a date in a form of a web page are not affected.">
+        The browser's own warnings and date fields in forms do not change.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_LANGUAGES_LINK" desc="A link in the group for time and language. It opens the settings page with the title 'Languages', where the user orders the preferred languages for web pages.">
+        The list of languages that sites see is on the Languages page.
       </message>
       <message name="IDS_PHANTOM_SITE_INFO_KEYBOARD_LAYOUT" desc="Label of a list.">
         Keyboard layout
@@ -326,7 +332,7 @@ repository, see translations/.
         Processor type
       </message>
       <message name="IDS_PHANTOM_SITE_INFO_ARCHITECTURE_NOTE" desc="Text under the list of processor types: a wrong type gives the user a program that does not run.">
-        Download pages choose a file by this.
+        Download pages choose a file by this. Some sites can find the real type.
       </message>
       <message name="IDS_PHANTOM_SITE_INFO_WEBGL_VENDOR" desc="Label of a text field: maker of the graphics card. WebGL is a name.">
         WebGL vendor
@@ -343,6 +349,9 @@ repository, see translations/.
       <message name="IDS_PHANTOM_SITE_INFO_GPU_NOTE" desc="Text under the fields for the names of the graphics card.">
         Sites choose features by these names. Fill in the WebGL and the WebGPU fields together. What the card draws and its limits are still the real ones.
       </message>
+      <message name="IDS_PHANTOM_SITE_INFO_GPU_WARNING" desc="Warning under the fields for the names of the graphics card: some of the four fields have a text and the others are empty.">
+        Sites can see two different graphics cards. Fill in the other fields too.
+      </message>
       <message name="IDS_PHANTOM_SITE_INFO_HARDWARE_CONCURRENCY" desc="Label of a number field: logical processors of the computer.">
         Number of processors
       </message>
@@ -358,11 +367,14 @@ repository, see translations/.
       <message name="IDS_PHANTOM_SITE_INFO_SCREEN_HEIGHT" desc="Label of a number field: height of the screen in pixels. At most 20 characters.">
         Height
       </message>
+      <message name="IDS_PHANTOM_SITE_INFO_SCREEN_SIZE_NOTE" desc="Text under the width and the height of the screen. The empty fields show the real size in grey. Scaled is the size after the display scaling of the system, such as 1728 x 1117, not the physical pixels of the panel, such as 3456 x 2234.">
+        Enter the scaled size, like the grey numbers in the fields.
+      </message>
       <message name="IDS_PHANTOM_SITE_INFO_SCREEN_BARS" desc="Label of a number field: pixels that the menu bar, the Dock and the panels take from the height of the screen.">
         Height of the system bars
       </message>
       <message name="IDS_PHANTOM_SITE_INFO_SCREEN_NOTE" desc="Text under the fields for the screen.">
-        Sites see a single screen of this size. The size of the page is still the real one.
+        Sites see a single screen of this size. The size of the page is still the real one. Some full screen games may not fit.
       </message>
       <message name="IDS_PHANTOM_SITE_INFO_SCREEN_WARNING" desc="Warning under the fields for the screen.">
         The browser window is larger than this screen. Sites notice it from the size of the page.
@@ -381,6 +393,9 @@ repository, see translations/.
       </message>
       <message name="IDS_PHANTOM_SITE_INFO_LOCATION_NOTE" desc="Text under latitude and longitude.">
         Sites still ask for your permission. Without a value here they get no location.
+      </message>
+      <message name="IDS_PHANTOM_SITE_INFO_LOCATION_PAGE_NOTE" desc="Text on the settings page of the location permission, under the title of this dialog. A click on it opens the dialog. 'Allow' is the permission of a site.">
+        Sites that you allow get the location that you entered. Without one they get no location.
       </message>
       <message name="IDS_PHANTOM_SITE_INFO_CONNECTION" desc="Label of a list with the entries 4g, 3g, 2g and slow-2g.">
         Connection type

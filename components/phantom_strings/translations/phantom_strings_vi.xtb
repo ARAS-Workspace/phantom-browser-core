@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="vi">
 <translation id="1128042164797692125">Địa chỉ không hợp lệ: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Hãy nhập kích thước đã điều chỉnh theo tỷ lệ, giống như các số màu xám trong các trường.</translation>
 <translation id="1147403852086132870">Tự động phát hiện trên mạng này</translation>
 <translation id="1201531400148387818">Trang web dựa vào các tên này để chọn tính năng. Hãy điền cả các trường WebGL lẫn các trường WebGPU. Hình ảnh do card vẽ ra và các giới hạn của card vẫn đúng như thực tế.</translation>
 <translation id="1351838669648395705">Điền cả hai trường, từ <ph name="MIN" /> đến <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">Proxy HTTPS</translation>
 <translation id="2898231248519671168">Do trình duyệt đo</translation>
 <translation id="2959523800415091754">Sử dụng cài đặt proxy trên máy tính của bạn</translation>
-<translation id="3180578555517127270">Cảnh báo của chính trình duyệt trong biểu mẫu vẫn dùng ngôn ngữ trình duyệt.</translation>
 <translation id="3441653493275994384">Màn hình</translation>
 <translation id="3547954654003013442">Cài đặt proxy</translation>
 <translation id="3589721283676262955">Ví dụ: .example.org, intranet, 192.168.1.0/24. Máy tính này (localhost, 127.0.0.1, ::1) luôn được truy cập mà không qua proxy.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656">Từ <ph name="MIN" /> đến <ph name="MAX" /></translation>
 <translation id="5001605210539448813">Đây chỉ là con số mà trang web thấy. Trình duyệt vẫn căn cứ vào dung lượng trống thực.</translation>
 <translation id="5027378039654474573">Nhập ít nhất một proxy</translation>
+<translation id="5049109297521609200">Các trang tải xuống dựa vào thông tin này để chọn tệp. Một số trang web có thể phát hiện ra loại bộ xử lý thực.</translation>
 <translation id="508524745428098567">Nhập tên máy chủ hoặc địa chỉ IP</translation>
 <translation id="5154917547274118687">Bộ nhớ</translation>
 <translation id="524341258444014310">Nhà cung cấp WebGPU</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Loại kết nối</translation>
 <translation id="5860033963881614850">Đang tắt</translation>
 <translation id="6136018714429107506">Chữ cái viết thường, chữ số và dấu gạch nối, ví dụ: metal-3</translation>
+<translation id="6239131942314889619">Trang web chỉ thấy một màn hình có kích thước này. Kích thước trang vẫn là kích thước thực. Một số trò chơi toàn màn hình có thể không vừa với màn hình.</translation>
 <translation id="6263743828275173823">Tối đa 64 chữ cái, chữ số và ký hiệu, phải có chữ số và không có dấu nháy</translation>
 <translation id="6358908927127562607">Trang web sẽ chạy cùng lúc khoảng chừng này tác vụ. Số lớn sẽ tốn nhiều bộ nhớ hơn, còn số nhỏ sẽ khiến các trang nặng chạy chậm hơn.</translation>
 <translation id="6370129230652761889">Giống máy tính này: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Cảnh báo của chính trình duyệt và trường ngày trong biểu mẫu không thay đổi.</translation>
 <translation id="646727171725540434">Proxy HTTP</translation>
 <translation id="6501960642674829622">Ngôn ngữ trình duyệt: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Mật khẩu</translation>
 <translation id="6694018692653151375">Các trình duyệt trên Linux gửi phiên bản trống. Nếu nhập giá trị ở đây, bạn sẽ dễ bị chú ý.</translation>
-<translation id="6713269527525138950">Các trang tải xuống dựa vào thông tin này để chọn tệp.</translation>
 <translation id="6818889148537449468">Định dạng ngày và số</translation>
+<translation id="6839797387432217952">Trang web có thể thấy hai card đồ hoạ khác nhau. Hãy điền cả các trường còn lại.</translation>
 <translation id="6841085514005402428">Cũng sử dụng proxy này cho HTTPS</translation>
 <translation id="6935191100461940308">Những gì trang web thấy về máy tính này</translation>
 <translation id="6965648386495488594">Cổng</translation>
-<translation id="7039923848511927796">Trang web chỉ thấy một màn hình có kích thước này. Kích thước trang vẫn là kích thước thực.</translation>
+<translation id="7030154770714062516">Giá trị đã thay đổi: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Thủ công</translation>
 <translation id="7047626743808023828">Tự động phát hiện cài đặt proxy cho mạng này</translation>
 <translation id="7072770701895570330">Máy chủ SOCKS</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Chiều cao của các thanh hệ thống</translation>
 <translation id="7870173389894442830">SOCKS v5 cho phép tối đa 255 ký tự ở mỗi trường</translation>
 <translation id="7925250176595237120">Ngôn ngữ ưu tiên đầu tiên: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Trang Ngôn ngữ có danh sách các ngôn ngữ mà trang web thấy.</translation>
 <translation id="7982283708762922719">Chiều cao</translation>
 <translation id="7982789257301363584">Mạng</translation>
 <translation id="815305290464913149">Sử dụng giá trị thực</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Dung lượng lưu trữ</translation>
 <translation id="8918283623107453655">Từ 1 đến 65535</translation>
 <translation id="9041845219447113893">Giống máy tính này</translation>
+<translation id="9213808641768883755">Các trang web bạn cho phép sẽ nhận được vị trí mà bạn đã nhập. Nếu bạn không nhập vị trí, các trang web đó sẽ không nhận được vị trí nào.</translation>
 <translation id="934607490420551900">Trang web dựa vào thông tin này để chọn chất lượng video và hình ảnh.</translation></translationbundle>

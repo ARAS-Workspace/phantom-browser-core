@@ -67,7 +67,7 @@ TEST_F(SiteInfoTest, NormalizeTwice) {
 
 TEST_F(SiteInfoTest, Lists) {
   ExpectKept(kTimeZonePref, {"UTC", "Europe/Istanbul"});
-  ExpectRefused(kTimeZonePref, {"Europe/Atlantis", "bogus"});
+  ExpectRefused(kTimeZonePref, {"Europe/Atlantis", "bogus", "Etc/Unknown"});
   ExpectKept(kFormatLanguagePref, {"first", "de", "pt-BR"});
   ExpectRefused(kFormatLanguagePref, {"de DE", "de\"", std::string(65, 'a')});
   ExpectKept(kKeyboardLayoutPref, {"en-US", "tr-TR"});
@@ -79,7 +79,15 @@ TEST_F(SiteInfoTest, Lists) {
 }
 
 TEST_F(SiteInfoTest, Text) {
-  ExpectKept(kOsVersionPref, {"15.5.0", "6.8.0-45-generic", "27"});
+  ExpectKept(kOsVersionPref, {"15.5.0", "6.8.0-45-generic", "15.5.0.1"});
+  for (const char* version : {"27", "15.5", "15.", "v15"}) {
+    const std::string_view text = version;
+    const char* expected = version;
+#if BUILDFLAG(IS_MAC)
+    expected = text == "27" ? "27.0.0" : text == "15.5" ? "15.5.0" : version;
+#endif
+    EXPECT_EQ(expected, Normalize(kOsVersionPref, version));
+  }
   // "major" is a value of an earlier build.
   ExpectRefused(kOsVersionPref, {"major", "15\"", "15\\", "15\n0",
                                  "\u0661\u0665", std::string(65, '1')});
@@ -195,7 +203,7 @@ TEST_F(SiteInfoTest, TimeZones) {
   ASSERT_GT(zones.size(), 300u);
   EXPECT_EQ("UTC", zones[0].id);
   EXPECT_TRUE(std::ranges::is_sorted(zones.begin() + 1, zones.end(), {},
-                                     &TimeZone::offset));
+                                     &TimeZone::id));
   for (const TimeZone& zone : zones) {
     ExpectKept(kTimeZonePref, {zone.id});
   }

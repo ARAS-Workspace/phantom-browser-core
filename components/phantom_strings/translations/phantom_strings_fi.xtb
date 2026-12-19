@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="fi">
 <translation id="1128042164797692125">Virheellinen osoite: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">Anna skaalattu koko, kuten kenttien harmaissa luvuissa.</translation>
 <translation id="1147403852086132870">Tunnistettu automaattisesti tässä verkossa</translation>
 <translation id="1201531400148387818">Sivustot valitsevat ominaisuuksia näiden nimien perusteella. Täytä sekä WebGL- että WebGPU-kentät. Näytönohjaimen piirtojälki ja rajoitukset ovat edelleen todelliset.</translation>
 <translation id="1351838669648395705">Täytä molemmat, <ph name="MIN" />–<ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS-välityspalvelin</translation>
 <translation id="2898231248519671168">Selaimen mittaama</translation>
 <translation id="2959523800415091754">Käytä tietokoneen välityspalvelinasetuksia</translation>
-<translation id="3180578555517127270">Selaimen omat varoitukset lomakkeissa näkyvät edelleen selaimen kielellä.</translation>
 <translation id="3441653493275994384">Näyttö</translation>
 <translation id="3547954654003013442">Välityspalvelimen asetukset</translation>
 <translation id="3589721283676262955">Esimerkki: .example.org, intranet, 192.168.1.0/24. Tähän tietokoneeseen (localhost, 127.0.0.1, ::1) yhdistetään aina ilman välityspalvelinta.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" />–<ph name="MAX" /></translation>
 <translation id="5001605210539448813">Tämä muuttaa vain sivustojen näkemää lukua. Selain toimii edelleen todellisen vapaan tilan mukaan.</translation>
 <translation id="5027378039654474573">Anna vähintään yksi välityspalvelin</translation>
+<translation id="5049109297521609200">Lataussivut valitsevat tiedoston tämän perusteella. Jotkin sivustot voivat saada todellisen tyypin selville.</translation>
 <translation id="508524745428098567">Anna isäntänimi tai IP-osoite</translation>
 <translation id="5154917547274118687">Muisti</translation>
 <translation id="524341258444014310">WebGPU-valmistaja</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">Yhteyden tyyppi</translation>
 <translation id="5860033963881614850">Pois päältä</translation>
 <translation id="6136018714429107506">Pieniä kirjaimia, numeroita ja yhdysmerkkejä, esimerkiksi metal-3</translation>
+<translation id="6239131942314889619">Sivustot näkevät vain yhden näytön, joka on tämän kokoinen. Sivun koko on edelleen todellinen. Jotkin koko näytön pelit eivät ehkä sovi näytölle.</translation>
 <translation id="6263743828275173823">Enintään 64 kirjainta, numeroa ja symbolia, vähintään yksi numero, ei lainausmerkkejä</translation>
 <translation id="6358908927127562607">Sivustot käynnistävät suunnilleen näin monta tehtävää kerralla. Suuri luku lisää muistin käyttöä, pieni hidastaa raskaita sivuja.</translation>
 <translation id="6370129230652761889">Sama kuin tällä tietokoneella: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">Selaimen omat varoitukset ja päivämääräkentät lomakkeissa eivät muutu.</translation>
 <translation id="646727171725540434">HTTP-välityspalvelin</translation>
 <translation id="6501960642674829622">Selaimen kieli: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">Salasana</translation>
 <translation id="6694018692653151375">Linuxissa selaimet lähettävät versiotiedon tyhjänä. Jos annat arvon tähän, erotut joukosta.</translation>
-<translation id="6713269527525138950">Lataussivut valitsevat tiedoston tämän perusteella.</translation>
 <translation id="6818889148537449468">Päivämäärien ja lukujen muoto</translation>
+<translation id="6839797387432217952">Sivustot voivat nähdä kaksi eri näytönohjainta. Täytä myös muut kentät.</translation>
 <translation id="6841085514005402428">Käytä tätä välityspalvelinta myös HTTPS-yhteyksiin</translation>
 <translation id="6935191100461940308">Mitä sivustot näkevät tästä tietokoneesta</translation>
 <translation id="6965648386495488594">Portti</translation>
-<translation id="7039923848511927796">Sivustot näkevät vain yhden näytön, joka on tämän kokoinen. Sivun koko on edelleen todellinen.</translation>
+<translation id="7030154770714062516">Muutettuja arvoja: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">Manuaalinen</translation>
 <translation id="7047626743808023828">Tunnista tämän verkon välityspalvelinasetukset automaattisesti</translation>
 <translation id="7072770701895570330">SOCKS-palvelin</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">Järjestelmän palkkien korkeus</translation>
 <translation id="7870173389894442830">SOCKS v5 sallii kummassakin enintään 255 merkkiä</translation>
 <translation id="7925250176595237120">Ensisijaisista kielistä ensimmäinen: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">Sivustojen näkemä kieliluettelo on Kielet-sivulla.</translation>
 <translation id="7982283708762922719">Korkeus</translation>
 <translation id="7982789257301363584">Verkko</translation>
 <translation id="815305290464913149">Käytä todellisia arvoja</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">Tallennustila</translation>
 <translation id="8918283623107453655">1–65535</translation>
 <translation id="9041845219447113893">Sama kuin tällä tietokoneella</translation>
+<translation id="9213808641768883755">Sallimasi sivustot saavat antamasi sijainnin. Jos et ole antanut sitä, ne eivät saa sijaintia.</translation>
 <translation id="934607490420551900">Sivustot valitsevat videoiden ja kuvien laadun tämän perusteella.</translation></translationbundle>

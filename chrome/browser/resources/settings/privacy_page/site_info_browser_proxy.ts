@@ -34,10 +34,17 @@ export interface SiteInfoBrowserProxy {
   getSiteInfo(): Promise<SiteInfo>;
 
   /**
-   * Resolves with the fields that do not take their text. Nothing is saved if
-   * there is one.
+   * Saves the given fields. Resolves with the ones that do not take their text.
+   * Nothing is saved if there is one.
    */
-  setSiteInfo(values: Record<SiteInfoField, string>): Promise<SiteInfoField[]>;
+  setSiteInfo(values: Partial<Record<SiteInfoField, string>>):
+      Promise<SiteInfoField[]>;
+
+  /**
+   * The number of fields that have a text. The event 'site-info-changed-count'
+   * brings each new one.
+   */
+  getChangedCount(): Promise<number>;
 }
 
 export class SiteInfoBrowserProxyImpl implements SiteInfoBrowserProxy {
@@ -45,8 +52,12 @@ export class SiteInfoBrowserProxyImpl implements SiteInfoBrowserProxy {
     return sendWithPromise<SiteInfo>('getSiteInfo');
   }
 
-  setSiteInfo(values: Record<SiteInfoField, string>) {
+  setSiteInfo(values: Partial<Record<SiteInfoField, string>>) {
     return sendWithPromise<SiteInfoField[]>('setSiteInfo', values);
+  }
+
+  getChangedCount() {
+    return sendWithPromise<number>('getSiteInfoChangedCount');
   }
 
   static getInstance(): SiteInfoBrowserProxy {

@@ -2,6 +2,7 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="gu">
 <translation id="1128042164797692125">ઍડ્રેસ માન્ય નથી: <ph name="ADDRESS" /></translation>
+<translation id="1135887788209434799">ફીલ્ડમાં દેખાતી ગ્રે રંગની સંખ્યાઓની જેમ, સ્કેલ કરેલું કદ દાખલ કરો.</translation>
 <translation id="1147403852086132870">આ નેટવર્ક પર ઑટોમૅટિક રીતે શોધાય છે</translation>
 <translation id="1201531400148387818">સાઇટ આ નામોના આધારે સુવિધાઓ પસંદ કરે છે. WebGL અને WebGPU ફીલ્ડ એકસાથે ભરો. કાર્ડ જે દોરે છે તે અને તેની મર્યાદાઓ હજી પણ વાસ્તવિક જ રહે છે.</translation>
 <translation id="1351838669648395705">બન્ને ભરો, <ph name="MIN" />થી <ph name="MAX" /></translation>
@@ -30,7 +31,6 @@
 <translation id="2864738694809993477">HTTPS પ્રૉક્સી</translation>
 <translation id="2898231248519671168">બ્રાઉઝરના માપ પ્રમાણે</translation>
 <translation id="2959523800415091754">તમારા કમ્પ્યુટરનાં પ્રૉક્સી સેટિંગનો ઉપયોગ કરો</translation>
-<translation id="3180578555517127270">ફોર્મમાં બ્રાઉઝરની પોતાની ચેતવણીઓ બ્રાઉઝરની ભાષામાં જ રહે છે.</translation>
 <translation id="3441653493275994384">સ્ક્રીન</translation>
 <translation id="3547954654003013442">પ્રૉક્સી સેટિંગ</translation>
 <translation id="3589721283676262955">ઉદાહરણ: .example.org, intranet, 192.168.1.0/24. આ કમ્પ્યુટર (localhost, 127.0.0.1, ::1) સાથે હંમેશાં પ્રૉક્સી વિના કનેક્ટ કરવામાં આવે છે.</translation>
@@ -44,6 +44,7 @@
 <translation id="4275332782077303656"><ph name="MIN" />થી <ph name="MAX" /></translation>
 <translation id="5001605210539448813">આ માત્ર સાઇટને દેખાતી સંખ્યા છે. બ્રાઉઝર હજી પણ વાસ્તવિક ખાલી સ્પેસ પ્રમાણે જ કાર્ય કરે છે.</translation>
 <translation id="5027378039654474573">ઓછામાં ઓછી એક પ્રૉક્સી દાખલ કરો</translation>
+<translation id="5049109297521609200">ડાઉનલોડ પેજ આના આધારે ફાઇલ પસંદ કરે છે. અમુક સાઇટ વાસ્તવિક પ્રકાર જાણી શકે છે.</translation>
 <translation id="508524745428098567">હોસ્ટનું નામ અથવા IP ઍડ્રેસ દાખલ કરો</translation>
 <translation id="5154917547274118687">મેમરી</translation>
 <translation id="524341258444014310">WebGPU નિર્માતા</translation>
@@ -57,19 +58,21 @@
 <translation id="5814126672212206791">કનેક્શનનો પ્રકાર</translation>
 <translation id="5860033963881614850">બંધ</translation>
 <translation id="6136018714429107506">લોઅરકેસ અક્ષરો, અંકો અને હાઇફન, ઉદાહરણ તરીકે metal-3</translation>
+<translation id="6239131942314889619">સાઇટને આ કદની એક જ સ્ક્રીન દેખાય છે. પેજનું કદ હજી પણ વાસ્તવિક જ રહે છે. પૂર્ણ સ્ક્રીનવાળી અમુક ગેમ કદાચ સ્ક્રીનમાં ફિટ ન થાય.</translation>
 <translation id="6263743828275173823">વધુમાં વધુ 64 અક્ષરો, અંકો અને પ્રતીકો, જેમાં ઓછામાં ઓછો એક અંક હોય અને અવતરણ ચિહ્ન ન હોય</translation>
 <translation id="6358908927127562607">સાઇટ એકસાથે લગભગ આટલાં કાર્ય શરૂ કરે છે. મોટી સંખ્યાથી વધુ મેમરી વપરાય છે, નાની સંખ્યાથી ભારે પેજ વધુ ધીમાં થાય છે.</translation>
 <translation id="6370129230652761889">આ કમ્પ્યુટર પ્રમાણે: <ph name="VALUE" /></translation>
+<translation id="6433168862976629446">ફોર્મમાં બ્રાઉઝરની પોતાની ચેતવણીઓ અને તારીખના ફીલ્ડમાં કોઈ ફેરફાર થતો નથી.</translation>
 <translation id="646727171725540434">HTTP પ્રૉક્સી</translation>
 <translation id="6501960642674829622">બ્રાઉઝરની ભાષા: <ph name="LANGUAGE" /></translation>
 <translation id="6657585470893396449">પાસવર્ડ</translation>
 <translation id="6694018692653151375">Linux પરનાં બ્રાઉઝર ખાલી વર્ઝન મોકલે છે. અહીં મૂલ્ય દાખલ કરવાથી તમે અલગ તરી આવો છો.</translation>
-<translation id="6713269527525138950">ડાઉનલોડ પેજ આના આધારે ફાઇલ પસંદ કરે છે.</translation>
 <translation id="6818889148537449468">તારીખ અને સંખ્યાનું ફૉર્મેટ</translation>
+<translation id="6839797387432217952">સાઇટને બે અલગ-અલગ ગ્રાફિક્સ કાર્ડ દેખાઈ શકે છે. બાકીનાં ફીલ્ડ પણ ભરો.</translation>
 <translation id="6841085514005402428">HTTPS માટે પણ આ પ્રૉક્સીનો ઉપયોગ કરો</translation>
 <translation id="6935191100461940308">સાઇટને આ કમ્પ્યુટર વિશે શું દેખાય છે</translation>
 <translation id="6965648386495488594">પોર્ટ</translation>
-<translation id="7039923848511927796">સાઇટને આ કદની એક જ સ્ક્રીન દેખાય છે. પેજનું કદ હજી પણ વાસ્તવિક જ રહે છે.</translation>
+<translation id="7030154770714062516">ફેરફાર કરેલાં મૂલ્યો: <ph name="COUNT" /></translation>
 <translation id="7041964446309059643">મેન્યુઅલ</translation>
 <translation id="7047626743808023828">આ નેટવર્ક માટે પ્રૉક્સી સેટિંગ ઑટોમૅટિક રીતે શોધો</translation>
 <translation id="7072770701895570330">SOCKS સર્વર</translation>
@@ -80,6 +83,7 @@
 <translation id="7799734129104901582">સિસ્ટમ બારની ઊંચાઈ</translation>
 <translation id="7870173389894442830">SOCKS v5માં દરેક ફીલ્ડ માટે વધુમાં વધુ 255 અક્ષરની મંજૂરી છે</translation>
 <translation id="7925250176595237120">પસંદગીની પહેલી ભાષા: <ph name="LANGUAGE" /></translation>
+<translation id="7926767824176834283">સાઇટને દેખાતી ભાષાઓની સૂચિ 'ભાષાઓ' પેજ પર છે.</translation>
 <translation id="7982283708762922719">ઊંચાઈ</translation>
 <translation id="7982789257301363584">નેટવર્ક</translation>
 <translation id="815305290464913149">વાસ્તવિક મૂલ્યોનો ઉપયોગ કરો</translation>
@@ -93,4 +97,5 @@
 <translation id="885701979325669005">સ્ટોરેજ</translation>
 <translation id="8918283623107453655">1થી 65535</translation>
 <translation id="9041845219447113893">આ કમ્પ્યુટર પ્રમાણે</translation>
+<translation id="9213808641768883755">તમે જે સાઇટને મંજૂરી આપો છો, તેમને તમે દાખલ કરેલું સ્થાન મળે છે. સ્થાન દાખલ કરેલું ન હોય, તો તેમને કોઈ સ્થાન મળતું નથી.</translation>
 <translation id="934607490420551900">સાઇટ આના આધારે વીડિયો અને છબીઓની ક્વૉલિટી પસંદ કરે છે.</translation></translationbundle>
