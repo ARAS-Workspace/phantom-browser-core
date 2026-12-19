@@ -255,7 +255,8 @@ suite('SiteInfoDialog', function() {
         ['-33,5', '151,25'], await paste('longitude', '-33,5, 151,25'));
     assertDeepEquals(['41,0082', '151,25'], await paste('latitude', '41,0082'));
     assertDeepEquals(['a b', '151,25'], await paste('latitude', 'a b'));
-    await paste('latitude', '1, 2');
+    // The Enter key saves ahead of the change event.
+    await type('latitude', '1, 2');
     assertDeepEquals({location: '1;2'}, await save());
   });
 

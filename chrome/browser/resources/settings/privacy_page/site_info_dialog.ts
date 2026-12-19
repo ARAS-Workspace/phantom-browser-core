@@ -408,14 +408,21 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
     }
   }
 
-  protected onInputChange_(e: Event) {
-    const input = e.target as CrInputElement;
-    const pair =
-        input.dataset['field'] === 'location' && splitPair(input.value.trim());
+  /** Fills both fields of the location from a text in one of them. */
+  private splitLocation_() {
+    const [latitude, longitude] = ['latitude', 'longitude'].map(
+        id => this.shadowRoot.querySelector<CrInputElement>(`#${id}`)!);
+    const pair = splitPair(latitude.value.trim()) ||
+        splitPair(longitude.value.trim());
     if (pair) {
       this.setValue_('location', pair.join(';'));
-      input.value = input.id === 'latitude' ? pair[0] : pair[1];
+      latitude.value = pair[0];
+      longitude.value = pair[1];
     }
+  }
+
+  protected onInputChange_() {
+    this.splitLocation_();
   }
 
   protected onResetClick_() {
@@ -432,6 +439,8 @@ export class SettingsSiteInfoDialogElement extends CrLitElement {
   }
 
   protected async onSaveClick_() {
+    // The Enter key gets here ahead of the change event of the field.
+    this.splitLocation_();
     // Another window can have saved the other fields.
     const values = this.info_!.values;
     const changed = (Object.keys(values) as SiteInfoField[])
