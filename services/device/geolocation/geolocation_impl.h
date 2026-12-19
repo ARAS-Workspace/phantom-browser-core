@@ -6,6 +6,8 @@
 #define SERVICES_DEVICE_GEOLOCATION_GEOLOCATION_IMPL_H_
 
 #include "base/memory/raw_ptr.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "services/device/public/mojom/geolocation.mojom.h"
 #include "services/device/public/mojom/geolocation_client_id.mojom.h"
@@ -57,6 +59,7 @@ class GeolocationImpl : public mojom::Geolocation {
 
   void OnLocationUpdate(const mojom::GeopositionResult& result);
   void ReportCurrentPosition();
+  void AnswerPendingQuery();
 
   // The binding between this object and the other end of the pipe.
   mojo::Receiver<mojom::Geolocation> receiver_;
@@ -79,6 +82,10 @@ class GeolocationImpl : public mojom::Geolocation {
   mojom::GeopositionResultPtr position_override_;
 
   mojom::GeopositionResultPtr current_result_;
+
+  // Runs while a query waits for the same position again.
+  base::OneShotTimer repeat_timer_;
+  base::TimeTicks last_report_time_;
 
   // True if the client has requested high accuracy.
   bool high_accuracy_hint_;

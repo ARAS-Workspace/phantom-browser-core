@@ -8,6 +8,7 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "services/device/geolocation/geolocation_context.h"
@@ -16,6 +17,11 @@
 namespace device {
 
 namespace {
+
+// The shortest time between two answers with the same position. A site can ask
+// again from the callback of its request.
+constexpr base::TimeDelta kRepeatInterval = base::Seconds(1);
+
 void RecordUmaGeolocationImplClientId(mojom::GeolocationClientId client_id) {
   base::UmaHistogramEnumeration("Geolocation.GeolocationImpl.ClientId",
                                 client_id);
@@ -74,7 +80,24 @@ void GeolocationImpl::SetHighAccuracyHint(bool high_accuracy) {
     return;
   }
 
-  StartListeningForUpdates();
+  // The position does not change by itself, so the query after the first answer
+  // stays open. A client that has a new request sends the hint to get an answer
+  // for it.
+  if (last_report_time_.is_null()) {
+    StartListeningForUpdates();
+    return;
+  }
+  if (position_callback_.is_null()) {
+    return;
+  }
+  const base::TimeDelta wait =
+      last_report_time_ + kRepeatInterval - base::TimeTicks::Now();
+  if (!wait.is_positive()) {
+    AnswerPendingQuery();
+  } else if (!repeat_timer_.IsRunning()) {
+    repeat_timer_.Start(FROM_HERE, wait, this,
+                        &GeolocationImpl::AnswerPendingQuery);
+  }
 }
 
 void GeolocationImpl::QueryNextPosition(QueryNextPositionCallback callback) {
@@ -159,7 +182,15 @@ void GeolocationImpl::OnLocationUpdate(const mojom::GeopositionResult& result) {
 
 void GeolocationImpl::ReportCurrentPosition() {
   CHECK(current_result_);
+  repeat_timer_.Stop();
+  last_report_time_ = base::TimeTicks::Now();
   std::move(position_callback_).Run(std::move(current_result_));
+}
+
+void GeolocationImpl::AnswerPendingQuery() {
+  if (!position_callback_.is_null() && !position_override_) {
+    StartListeningForUpdates();
+  }
 }
 
 }  // namespace device

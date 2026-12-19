@@ -136,6 +136,59 @@ TEST_F(GeolocationContextTest, WatchedPosition) {
   EXPECT_EQ("3,4,20", Describe(returned.Get()));
 }
 
+// A site that asks again from its callback gets an answer each second.
+TEST_F(GeolocationContextTest, NewRequest) {
+  for (const bool has_position : {false, true}) {
+    SCOPED_TRACE(has_position);
+    GeolocationContext context;
+    if (has_position) {
+      context.SetPosition(MakePosition(1, 2));
+    }
+    const std::string expected = has_position ? "1,2,20" : kNoPosition;
+    geolocation_.reset();
+    Bind(context, geolocation_);
+    EXPECT_EQ(expected, QueryNext());
+
+    ResultFuture again;
+    Watch(again);
+    geolocation_->SetHighAccuracyHint(false);
+    geolocation_->SetHighAccuracyHint(false);
+    EXPECT_FALSE(IsAnswered(again));
+    task_environment_.FastForwardBy(base::Milliseconds(999));
+    EXPECT_FALSE(IsAnswered(again));
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    EXPECT_TRUE(IsAnswered(again));
+    EXPECT_EQ(expected, Describe(again.Get()));
+
+    // The second hint and a hint without a query leave nothing for later.
+    geolocation_->SetHighAccuracyHint(true);
+    ResultFuture later;
+    Watch(later);
+    task_environment_.FastForwardBy(base::Hours(1));
+    EXPECT_FALSE(IsAnswered(later));
+    geolocation_->SetHighAccuracyHint(false);
+    EXPECT_TRUE(IsAnswered(later));
+    EXPECT_EQ(expected, Describe(later.Get()));
+  }
+}
+
+TEST_F(GeolocationContextTest, OverrideDuringNewRequest) {
+  context_.SetPosition(MakePosition(1, 2));
+  EXPECT_EQ("1,2,20", QueryNext());
+  ResultFuture future;
+  Watch(future);
+  geolocation_->SetHighAccuracyHint(false);
+  EXPECT_FALSE(IsAnswered(future));
+  // An override ends an open query with an error.
+  context_.SetOverride(MakeOverride(7, 8));
+  EXPECT_EQ("error 2 ", Describe(future.Get()));
+  EXPECT_EQ("7,8,20", QueryNext());
+  ResultFuture next;
+  Watch(next);
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_FALSE(IsAnswered(next));
+}
+
 TEST_F(GeolocationContextTest, OverrideIsAbovePosition) {
   context_.SetPosition(MakePosition(1, 2));
   context_.SetOverride(MakeOverride(7, 8));
