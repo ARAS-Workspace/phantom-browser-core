@@ -101,6 +101,7 @@ build_webui_tests("build") {
     "site_details_test.ts",
     "site_entry_test.ts",
     "site_favicon_test.ts",
+    "site_info_dialog_test.ts",
     "site_list_entry_test.ts",
     "site_list_test.ts",
     "site_settings_page_test.ts",

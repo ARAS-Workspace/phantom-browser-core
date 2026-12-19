@@ -634,6 +634,10 @@ IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest,
           "runMochaSuite('CookiesSubpageRedesignDisabled')");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest, SiteInfoDialog) {
+  RunTest("settings/site_info_dialog_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsPrivacyPageTest, CookiesSubpage) {
   RunTest("settings/privacy_page_test.js", "runMochaSuite('CookiesSubpage')");
 }

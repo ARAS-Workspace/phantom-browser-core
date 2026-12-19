@@ -139,6 +139,9 @@ build_webui("build") {
 
   ts_files = [
     "privacy_icons.html.ts",
+    "privacy_page/site_info_browser_proxy.ts",
+    "privacy_page/site_info_dialog.html.ts",
+    "privacy_page/site_info_dialog.ts",
     "site_settings/all_sites_icons.html.ts",
     "about_page/about_page.html.ts",
     "about_page/about_page.ts",
@@ -302,6 +305,7 @@ build_webui("build") {
   }
 
   css_files = [
+    "privacy_page/site_info_dialog.css",
     "settings_columned_section.css",
     "settings_columned_section_lit.css",
     "settings_shared.css",

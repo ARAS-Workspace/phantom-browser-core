@@ -38,6 +38,7 @@ import {getTemplate} from './privacy_page.html.js';
 export interface SettingsPrivacyPageElement {
   $: {
     clearBrowsingData: CrLinkRowElement,
+    siteInfoLinkRow: CrLinkRowElement,
     siteSettingsLinkRow: CrLinkRowElement,
     securityLinkRow: CrLinkRowElement,
   };
@@ -59,6 +60,11 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
     return {
       showClearBrowsingDataDialog_: Boolean,
 
+      showSiteInfoDialog_: {
+        type: Boolean,
+        value: false,
+      },
+
       // The label of the confirmation toast that is displayed after deletion
       // from 'Delete Browsing data' is completed.
       dbdDeletionConfirmationToastLabel_: {
@@ -74,6 +80,7 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
   }
 
   declare private showClearBrowsingDataDialog_: boolean;
+  declare private showSiteInfoDialog_: boolean;
   declare private dbdDeletionConfirmationToastLabel_: string;
   declare private shouldShowDbdDeletionConfirmationToast_: boolean;
 
@@ -120,6 +127,15 @@ export class SettingsPrivacyPageElement extends SettingsPrivacyPageElementBase {
 
   private onSiteSettingsLinkRowClick_() {
     Router.getInstance().navigateTo(routes.SITE_SETTINGS);
+  }
+
+  private onSiteInfoClick_() {
+    this.showSiteInfoDialog_ = true;
+  }
+
+  private onSiteInfoDialogClosed_() {
+    this.showSiteInfoDialog_ = false;
+    focusWithoutInk(this.$.siteInfoLinkRow);
   }
 
   private onSecurityPageClick_() {
