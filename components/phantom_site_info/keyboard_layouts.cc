@@ -113,6 +113,8 @@ constexpr Layout kLayouts[] = {
      u"asdfghjkl\u015fi"
      u"zxcvbnm\u00f6\u00e7.\"<\""},
 #else
+    // A dead key has the printable form of its accent. A cedilla has none, so
+    // its key is not in the map. See ui::DomKeyboardLayout::GetMap().
     {"en-US",
      u"`1234567890-="
      u"qwertyuiop[]\\"
@@ -124,29 +126,29 @@ constexpr Layout kLayouts[] = {
      u"asdfghjkl;'"
      u"zxcvbnm,./\\  "},
     {"de-DE",
-     u"\u03021234567890\u00df\u0301"
+     u"^1234567890\u00df'"
      u"qwertzuiop\u00fc+#"
      u"asdfghjkl\u00f6\u00e4"
      u"yxcvbnm,.-<  "},
     {"de-CH",
-     u"\u00a71234567890'\u0302"
-     u"qwertzuiop\u00fc\u0308$"
+     u"\u00a71234567890'^"
+     u"qwertzuiop\u00fc\u00a8$"
      u"asdfghjkl\u00f6\u00e4"
      u"yxcvbnm,.-<  "},
     {"fr-FR",
      u"\u00b2&\u00e9\"'(-\u00e8_\u00e7\u00e0)="
-     u"azertyuiop\u0302$*"
+     u"azertyuiop^$*"
      u"qsdfghjklm\u00f9"
      u"wxcvbn,;:!<  "},
     {"fr-CA",
      u"#1234567890-="
-     u"qwertyuiop\u0302\u0327<"
-     u"asdfghjkl;\u0300"
+     u"qwertyuiop^ <"
+     u"asdfghjkl;`"
      u"zxcvbnm,.\u00e9\u00ab  "},
     {"es-ES",
      u"\u00ba1234567890'\u00a1"
-     u"qwertyuiop\u0300+\u00e7"
-     u"asdfghjkl\u00f1\u0301"
+     u"qwertyuiop`+\u00e7"
+     u"asdfghjkl\u00f1'"
      u"zxcvbnm,.-<  "},
     {"it-IT",
      u"\\1234567890'\u00ec"
@@ -155,27 +157,27 @@ constexpr Layout kLayouts[] = {
      u"zxcvbnm,.-<  "},
     {"pt-BR",
      u"'1234567890-="
-     u"qwertyuiop\u0301[]"
-     u"asdfghjkl\u00e7\u0303"
+     u"qwertyuiop'[]"
+     u"asdfghjkl\u00e7~"
      u"zxcvbnm,.;\\/ "},
     {"sv-SE",
-     u"\u00a71234567890+\u0301"
-     u"qwertyuiop\u00e5\u0308'"
+     u"\u00a71234567890+'"
+     u"qwertyuiop\u00e5\u00a8'"
      u"asdfghjkl\u00f6\u00e4"
      u"zxcvbnm,.-<  "},
     {"nb-NO",
      u"|1234567890+\\"
-     u"qwertyuiop\u00e5\u0308'"
+     u"qwertyuiop\u00e5\u00a8'"
      u"asdfghjkl\u00f8\u00e6"
      u"zxcvbnm,.-<  "},
     {"da-DK",
-     u"\u00bd1234567890+\u0301"
-     u"qwertyuiop\u00e5\u0308'"
+     u"\u00bd1234567890+'"
+     u"qwertyuiop\u00e5\u00a8'"
      u"asdfghjkl\u00e6\u00f8"
      u"zxcvbnm,.-<  "},
     {"fi-FI",
-     u"\u00a71234567890+\u0301"
-     u"qwertyuiop\u00e5\u0308'"
+     u"\u00a71234567890+'"
+     u"qwertyuiop\u00e5\u00a8'"
      u"asdfghjkl\u00f6\u00e4"
      u"zxcvbnm,.-<  "},
     {"pl-PL",

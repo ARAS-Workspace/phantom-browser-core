@@ -11,17 +11,20 @@
 
 namespace phantom_site_info {
 
-// Each layout has the same keys, with one character each.
+// Each layout has the same keys, with one printable character each.
 TEST(KeyboardLayoutsTest, Complete) {
   const std::vector<std::string> ids = GetKeyboardLayoutIds();
   EXPECT_THAT(ids, testing::IsSupersetOf({"en-US", "de-DE", "tr-TR"}));
   for (const std::string& id : ids) {
     SCOPED_TRACE(id);
     const auto map = GetKeyboardLayout(id);
-    EXPECT_GE(map.size(), 48u);
+    EXPECT_GE(map.size(), 47u);
     EXPECT_LE(map.size(), 50u);
     for (const auto& [code, key] : map) {
-      EXPECT_EQ(1u, base::UTF8ToUTF16(key).size()) << code;
+      const std::u16string character = base::UTF8ToUTF16(key);
+      ASSERT_EQ(1u, character.size()) << code;
+      // The browser has no combining mark in its map.
+      EXPECT_FALSE(character[0] >= 0x0300 && character[0] <= 0x036f) << code;
     }
   }
   EXPECT_THAT(GetKeyboardLayout(""), testing::IsEmpty());
@@ -38,6 +41,14 @@ TEST(KeyboardLayoutsTest, Keys) {
   auto german = GetKeyboardLayout("de-DE");
   EXPECT_EQ("z", german["KeyY"]);
   EXPECT_EQ("\u00f6", german["Semicolon"]);
+#if BUILDFLAG(IS_MAC)
+  EXPECT_EQ("^", german["IntlBackslash"]);
+  EXPECT_EQ("\u00b4", german["Equal"]);
+#else
+  EXPECT_EQ("^", german["Backquote"]);
+  EXPECT_EQ("'", german["Equal"]);
+  EXPECT_FALSE(GetKeyboardLayout("fr-CA").contains("BracketRight"));
+#endif
 
   auto turkish = GetKeyboardLayout("tr-TR");
   EXPECT_EQ("\u0131", turkish["KeyI"]);
