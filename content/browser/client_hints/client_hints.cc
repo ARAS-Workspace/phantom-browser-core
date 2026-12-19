@@ -795,6 +795,15 @@ bool ShouldAddClientHints(const url::Origin& origin,
          (!frame_tree_node || IsJavascriptEnabled(frame_tree_node));
 }
 
+blink::UserAgentMetadata GetUserAgentMetadataForWorkers(
+    BrowserContext* browser_context) {
+  ClientHintsControllerDelegate* delegate =
+      browser_context ? browser_context->GetClientHintsControllerDelegate()
+                      : nullptr;
+  return delegate ? delegate->GetUserAgentMetadata()
+                  : GetContentClient()->browser()->GetUserAgentMetadata();
+}
+
 unsigned long RoundRttForTesting(const std::string& host,
                                  const std::optional<base::TimeDelta>& rtt) {
   return RoundRtt(host, rtt);

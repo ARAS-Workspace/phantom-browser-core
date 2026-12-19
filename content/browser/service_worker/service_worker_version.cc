@@ -38,6 +38,7 @@
 #include "components/services/storage/public/mojom/service_worker_database.mojom-forward.h"
 #include "content/browser/back_forward_cache/back_forward_cache_can_store_document_result.h"
 #include "content/browser/bad_message.h"
+#include "content/browser/client_hints/client_hints.h"
 #include "content/browser/renderer_host/local_network_access_util.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/service_worker_client.h"
@@ -2653,7 +2654,8 @@ void ServiceWorkerVersion::StartWorkerInternal() {
 
   ContentBrowserClient* browser_client = GetContentClient()->browser();
   params->user_agent = browser_client->GetUserAgent();
-  params->ua_metadata = browser_client->GetUserAgentMetadata();
+  params->ua_metadata =
+      GetUserAgentMetadataForWorkers(context_->wrapper()->browser_context());
   params->is_installed = IsInstalled(status_);
   params->script_url_to_skip_throttling = updated_script_url_;
   params->main_script_load_params = std::move(main_script_load_params_);

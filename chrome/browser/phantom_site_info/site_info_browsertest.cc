@@ -49,6 +49,8 @@ constexpr char kPage[] = R"(
     });
     const askWorker = question =>
         ask(worker ||= new Worker('/worker.js'), question);
+    const askSharedWorker = question =>
+        ask(new SharedWorker('/worker.js').port, question);
     const askServiceWorker = async question => {
       await navigator.serviceWorker.register('/worker.js');
       return ask((await navigator.serviceWorker.ready).active, question);
@@ -58,6 +60,7 @@ constexpr char kPage[] = R"(
 constexpr char kWorker[] = R"(
     onmessage = async e => e.ports[0].postMessage(
         await (e.data === 'version' ? readVersion() : read()));
+    onconnect = e => e.ports[0].onmessage = onmessage;
 )";
 
 std::unique_ptr<net::test_server::HttpResponse> Respond(
@@ -235,17 +238,26 @@ IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, KeyboardLayout) {
 IN_PROC_BROWSER_TEST_F(SiteInfoBrowserTest, OsVersion) {
   const std::string real =
       embedder_support::GetUserAgentMetadata().platform_version;
-  for (const char* value : {"", phantom_site_info::kMajorVersion, "15.0.0"}) {
+  // A shared worker and a service worker have the version of their start, so
+  // each value has its own site.
+  for (const auto& [host, value] :
+       {std::pair("a.test", ""),
+        {"b.test", phantom_site_info::kMajorVersion},
+        {"c.test", "15.0.0"}}) {
     SCOPED_TRACE(value);
     const std::string expected = phantom_site_info::GetOsVersion(value, real);
     prefs()->SetString(phantom_site_info::kOsVersionPref, value);
     // The first visit brings the Accept-CH header.
-    Navigate(browser(), "a.test");
-    Navigate(browser(), "a.test");
+    Navigate(browser(), host);
+    Navigate(browser(), host);
     EXPECT_EQ(base::StrCat({"\"", expected, "\""}),
               content::EvalJs(web_contents(), "document.body.dataset.version"));
     EXPECT_EQ(expected, content::EvalJs(web_contents(), "readVersion()"));
     EXPECT_EQ(expected,
               content::EvalJs(web_contents(), "askWorker('version')"));
+    EXPECT_EQ(expected,
+              content::EvalJs(web_contents(), "askSharedWorker('version')"));
+    EXPECT_EQ(expected,
+              content::EvalJs(web_contents(), "askServiceWorker('version')"));
   }
 }
