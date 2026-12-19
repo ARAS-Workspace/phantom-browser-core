@@ -1262,6 +1262,18 @@ void QuotaManagerImpl::GetUsageAndQuota(const StorageKey& storage_key,
     return;
   }
 
+  if (reported_quota_) {
+    // A site that asks for more than it has finds the quota from the error, so
+    // it is not above the one that the site reads.
+    callback = base::BindOnce(
+        [](UsageAndQuotaCallback callback, int64_t reported_quota,
+           blink::mojom::QuotaStatusCode status, int64_t usage, int64_t quota) {
+          std::move(callback).Run(
+              status, usage,
+              std::min<int64_t>(quota, base::ClampAdd(usage, reported_quota)));
+        },
+        std::move(callback), reported_quota_);
+  }
   GetUsageAndQuotaWithBreakdown(
       storage_key,
       base::BindOnce(&DidGetUsageAndQuotaStripBreakdown, std::move(callback)));
@@ -2780,11 +2792,12 @@ void QuotaManagerImpl::DidGetQuotaSettingsForBucketCreation(
     base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
     const QuotaSettings& settings) {
   int64_t quota = GetQuotaForStorageKey(bucket_params.storage_key, settings);
-  if (quota != kNoLimit && ReportsOtherQuota()) {
-    // A site can count the buckets that it gets, so their number follows the
-    // quota that it reads. The real one depends on the disk, or on the memory
-    // in incognito.
-    quota = reported_quota_ ? reported_quota_ : 10 * kGBytes;
+  // A site can count the buckets that it gets, so their number follows the quota
+  // that the user chose. The real one of incognito depends on the memory.
+  if (quota != kNoLimit && reported_quota_) {
+    quota = reported_quota_;
+  } else if (quota != kNoLimit && is_incognito_ && ReportsOtherQuota()) {
+    quota = 10 * kGBytes;
   }
   int64_t max_buckets = (quota == kNoLimit)
                             ? 0

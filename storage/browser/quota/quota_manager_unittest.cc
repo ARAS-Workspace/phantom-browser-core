@@ -22,6 +22,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -3349,9 +3350,51 @@ TEST_F(QuotaManagerImplTest, UpdateOrCreateBucket_OverflowOfReportedQuota) {
   // A bucket that exists has no limit.
   EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "a"}).has_value());
 
-  // The static quota.
+  // Without a chosen quota, the real one.
   quota_manager_impl_->SetReportedQuota(0);
-  EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "d"}).has_value());
+  EXPECT_THAT(UpdateOrCreateBucket({storage_key, "d"}),
+              base::test::ErrorIs(QuotaError::kQuotaExceeded));
+  SetQuotaSettings(kDefaultPoolSize, 600 * QuotaManagerImpl::kTypicalBucketUsage,
+                   kMustRemainAvailableForSystem);
+  for (int i = 0; i < 560; ++i) {
+    ASSERT_TRUE(UpdateOrCreateBucket({storage_key, base::NumberToString(i)})
+                    .has_value());
+  }
+
+  // Incognito has the static one.
+  ResetQuotaManagerImpl(/*is_incognito=*/true,
+                        /*report_static_storage_quota=*/true);
+  SetQuotaSettings(kDefaultPoolSize, QuotaManagerImpl::kTypicalBucketUsage,
+                   kMustRemainAvailableForSystem);
+  EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "a"}).has_value());
+  EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "b"}).has_value());
+}
+
+// A site finds the quota of the storage backends from their errors.
+TEST_F(QuotaManagerImplTest, GetUsageAndQuota_SmallerReportedQuota) {
+  static const ClientBucketData kData[] = {
+      {"http://foo.com/", kDefaultBucketName, 80},
+  };
+  RegisterClientBucketData(
+      CreateAndRegisterClient(QuotaClientType::kFileSystem), kData);
+  const StorageKey storage_key = ToStorageKey("http://foo.com/");
+  ASSERT_OK_AND_ASSIGN(const BucketInfo bucket,
+                       GetBucket(storage_key, kDefaultBucketName));
+  constexpr int64_t kRealQuota = 5 * QuotaManagerImpl::kGBytes;
+  constexpr int64_t kChosenQuota = 2 * QuotaManagerImpl::kGBytes;
+  SetQuotaSettings(10 * QuotaManagerImpl::kGBytes, kRealQuota,
+                   kMustRemainAvailableForSystem);
+  EXPECT_EQ(GetUsageAndQuotaForStorageClient(storage_key).quota, kRealQuota);
+
+  quota_manager_impl_->SetReportedQuota(kChosenQuota);
+  EXPECT_EQ(GetUsageAndQuotaForStorageClient(storage_key).quota,
+            kChosenQuota + 80);
+  EXPECT_TRUE(CheckForSufficientSpace(bucket.ToBucketLocator(), kChosenQuota));
+  EXPECT_FALSE(
+      CheckForSufficientSpace(bucket.ToBucketLocator(), kChosenQuota + 1));
+
+  quota_manager_impl_->SetReportedQuota(0);
+  EXPECT_EQ(GetUsageAndQuotaForStorageClient(storage_key).quota, kRealQuota);
 }
 
 class QuotaManagerImplChosenQuotaTest
