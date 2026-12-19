@@ -13,6 +13,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_connection.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observer.h"
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observer_entry.h"
@@ -21,7 +22,6 @@
 #include "third_party/blink/renderer/platform/geometry/length.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_request.h"
-#include "third_party/blink/renderer/platform/network/network_state_notifier.h"
 
 namespace blink {
 
@@ -32,7 +32,7 @@ int GetLazyLoadingFrameMarginPx(const Document& document) {
   if (!settings)
     return 0;
 
-  switch (GetNetworkStateNotifier().EffectiveType()) {
+  switch (GetEffectiveConnectionTypeFor(document.GetExecutionContext())) {
     case WebEffectiveConnectionType::kTypeUnknown:
       return settings->GetLazyLoadingFrameMarginPxUnknown();
     case WebEffectiveConnectionType::kTypeOffline:

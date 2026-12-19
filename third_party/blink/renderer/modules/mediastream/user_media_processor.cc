@@ -1180,7 +1180,7 @@ void UserMediaProcessor::SelectVideoContentSettings() {
   SendLogMessage(
       base::StringPrintf("SelectVideoContentSettings. request_id=%d.",
                          current_request_info_->request_id()));
-  gfx::Size screen_size = MediaStreamUtils::GetScreenSize(frame_);
+  gfx::Size screen_size = MediaStreamUtils::GetScreenSizeForSite(frame_);
   blink::VideoCaptureSettings settings =
       blink::SelectSettingsVideoContentCapture(
           current_request_info_->request()->VideoConstraints(),

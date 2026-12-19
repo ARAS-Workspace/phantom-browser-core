@@ -12,6 +12,7 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_connection.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
 #include "third_party/blink/renderer/core/html_element_type_helpers.h"
@@ -20,7 +21,6 @@
 #include "third_party/blink/renderer/core/intersection_observer/intersection_observer_entry.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
-#include "third_party/blink/renderer/platform/network/network_state_notifier.h"
 
 namespace blink {
 
@@ -155,7 +155,7 @@ int LazyLoadMediaObserver::GetLazyLoadingMarginPx(const Document& document) {
     return 0;
   }
 
-  switch (GetNetworkStateNotifier().EffectiveType()) {
+  switch (GetEffectiveConnectionTypeFor(document.GetExecutionContext())) {
     case WebEffectiveConnectionType::kTypeUnknown:
       return settings->GetLazyLoadingImageMarginPxUnknown();
     case WebEffectiveConnectionType::kTypeOffline:

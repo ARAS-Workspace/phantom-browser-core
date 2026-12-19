@@ -17,4 +17,21 @@ const SiteConnection* GetSiteConnectionFor(const ExecutionContext* context) {
   return GetSiteConnection(GetSiteInfoFor(context)->data.connection);
 }
 
+WebEffectiveConnectionType GetEffectiveConnectionTypeFor(
+    const ExecutionContext* context) {
+  if (const SiteConnection* chosen = GetSiteConnectionFor(context)) {
+    for (const WebEffectiveConnectionType type :
+         {WebEffectiveConnectionType::kTypeSlow2G,
+          WebEffectiveConnectionType::kType2G,
+          WebEffectiveConnectionType::kType3G,
+          WebEffectiveConnectionType::kType4G}) {
+      if (NetworkStateNotifier::EffectiveConnectionTypeToString(type) ==
+          chosen->effective_type) {
+        return type;
+      }
+    }
+  }
+  return GetNetworkStateNotifier().EffectiveType();
+}
+
 }  // namespace blink

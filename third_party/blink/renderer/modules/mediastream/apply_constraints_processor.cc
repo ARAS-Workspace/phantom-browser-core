@@ -422,7 +422,7 @@ ApplyConstraintsProcessor::SelectVideoDeviceSettings(
 blink::VideoCaptureSettings
 ApplyConstraintsProcessor::SelectVideoContentSettings() {
   DCHECK(video_source_);
-  gfx::Size screen_size = MediaStreamUtils::GetScreenSize(frame_);
+  gfx::Size screen_size = MediaStreamUtils::GetScreenSizeForSite(frame_);
   return blink::SelectSettingsVideoContentCapture(
       current_request_->Constraints(), video_source_->device().type,
       screen_size.width(), screen_size.height());

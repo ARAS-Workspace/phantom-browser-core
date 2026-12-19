@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_SITE_CONNECTION_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_SITE_CONNECTION_H_
 
+#include "third_party/blink/public/platform/web_effective_connection_type.h"
 #include "third_party/blink/renderer/core/core_export.h"
 
 namespace blink {
@@ -17,6 +18,10 @@ struct SiteConnection;
 // chosen, or the developer tools emulate a network. For the thread of the
 // context.
 CORE_EXPORT const SiteConnection* GetSiteConnectionFor(
+    const ExecutionContext* context);
+
+// The type of the same connection.
+CORE_EXPORT WebEffectiveConnectionType GetEffectiveConnectionTypeFor(
     const ExecutionContext* context);
 
 }  // namespace blink

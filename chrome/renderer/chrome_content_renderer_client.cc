@@ -1233,7 +1233,7 @@ void ChromeContentRendererClient::
   // This is called on the service worker thread. In a new process the worker can
   // be ahead of the configuration of the renderer, which comes to the main
   // thread. Its first script reads the site info.
-  blink::WebSiteInfo::WaitForFirstSet(base::Seconds(1));
+  blink::WebSiteInfo::WaitForFirstSet(base::Seconds(5));
   sampling_profiler::ThreadProfiler::StartOnChildThread(
       sampling_profiler::ProfilerThreadType::kServiceWorker);
 }

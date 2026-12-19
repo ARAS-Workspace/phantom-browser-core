@@ -53,6 +53,7 @@
 #include "third_party/blink/renderer/core/events/message_event.h"
 #include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/reporting_context.h"
+#include "third_party/blink/renderer/core/frame/site_info.h"
 #include "third_party/blink/renderer/core/frame/user_activation.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
@@ -210,7 +211,19 @@ UserAgentMetadata WorkerGlobalScope::GetUserAgentMetadata() const {
   if (CoreProbeSink* sink = probe::ToCoreProbeSink(GetExecutionContext())) {
     probe::ApplyUserAgentMetadataOverride(sink, &optional_metadata);
   }
-  return optional_metadata.value_or(ua_metadata_);
+  if (optional_metadata) {
+    return *optional_metadata;
+  }
+  // The user can change the settings while the worker runs.
+  UserAgentMetadata metadata = ua_metadata_;
+  const WebSiteInfo::Ref info = GetSiteInfoFor(this);
+  if (!info->data.platform_version.empty()) {
+    metadata.platform_version = info->data.platform_version;
+  }
+  if (!info->data.architecture.empty()) {
+    metadata.architecture = info->data.architecture;
+  }
+  return metadata;
 }
 
 scheduler::WorkerScheduler* WorkerGlobalScope::GetScheduler() {
