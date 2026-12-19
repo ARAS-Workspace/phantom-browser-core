@@ -21,6 +21,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
@@ -3321,6 +3322,109 @@ TEST_F(QuotaManagerImplTest, StaticReportedQuota_Bucket_BucketNotFound) {
   EXPECT_EQ(result.usage, 0);
   EXPECT_EQ(result.quota, 0);
 }
+
+TEST_F(QuotaManagerImplTest, StaticReportedQuota_IncognitoByDefault) {
+  ResetQuotaManagerImpl(/*is_incognito=*/true,
+                        /*report_static_storage_quota=*/true);
+  EXPECT_EQ(
+      GetUsageAndQuotaWithBreakdown(ToStorageKey("http://foo.com/")).quota,
+      10 * QuotaManagerImpl::kGBytes);
+}
+
+// The number of buckets that a site can create follows the quota that it reads.
+TEST_F(QuotaManagerImplTest, UpdateOrCreateBucket_OverflowOfReportedQuota) {
+  const StorageKey storage_key = ToStorageKey("http://foo.com/");
+  ResetQuotaManagerImpl(/*is_incognito=*/false,
+                        /*report_static_storage_quota=*/true);
+  // The real quota is for one bucket.
+  SetQuotaSettings(kDefaultPoolSize, QuotaManagerImpl::kTypicalBucketUsage,
+                   kMustRemainAvailableForSystem);
+  quota_manager_impl_->SetReportedQuota(3 *
+                                        QuotaManagerImpl::kTypicalBucketUsage);
+  EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "a"}).has_value());
+  EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "b"}).has_value());
+  EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "c"}).has_value());
+  EXPECT_THAT(UpdateOrCreateBucket({storage_key, "d"}),
+              base::test::ErrorIs(QuotaError::kQuotaExceeded));
+  // A bucket that exists has no limit.
+  EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "a"}).has_value());
+
+  // The static quota.
+  quota_manager_impl_->SetReportedQuota(0);
+  EXPECT_TRUE(UpdateOrCreateBucket({storage_key, "d"}).has_value());
+}
+
+class QuotaManagerImplChosenQuotaTest
+    : public QuotaManagerImplTest,
+      public ::testing::WithParamInterface<std::tuple<bool, bool>> {};
+
+// The chosen quota is for the sites alone: the storage backends and the origins
+// with unlimited storage have the real one.
+TEST_P(QuotaManagerImplChosenQuotaTest, SetReportedQuota) {
+  const auto [is_incognito, report_static_storage_quota] = GetParam();
+  ResetQuotaManagerImpl(is_incognito, report_static_storage_quota);
+
+  static const ClientBucketData kData[] = {
+      {"http://foo.com/", kDefaultBucketName, 80},
+      {"http://foo.com/", "logs", 10, /*quota=*/117},
+      {"http://unlimited/", kDefaultBucketName, 10},
+  };
+  mock_special_storage_policy()->AddUnlimited(GURL("http://unlimited/"));
+  MockQuotaClient* fs_client =
+      CreateAndRegisterClient(QuotaClientType::kFileSystem);
+  RegisterClientBucketData(fs_client, kData);
+
+  const StorageKey foo = ToStorageKey("http://foo.com/");
+  const StorageKey unlimited = ToStorageKey("http://unlimited/");
+  ASSERT_OK_AND_ASSIGN(const BucketInfo bucket,
+                       GetBucket(foo, kDefaultBucketName));
+  ASSERT_OK_AND_ASSIGN(const BucketInfo small_bucket, GetBucket(foo, "logs"));
+  ASSERT_OK_AND_ASSIGN(const BucketInfo unlimited_bucket,
+                       GetBucket(unlimited, kDefaultBucketName));
+  const int64_t initial_quota = GetUsageAndQuotaWithBreakdown(foo).quota;
+  const int64_t initial_bucket_quota = GetUsageAndQuotaForBucket(bucket).quota;
+  // In incognito the quota without a limit goes by the usage that is known, and
+  // the first answer brings the one of this origin.
+  GetUsageAndQuotaWithBreakdown(unlimited);
+  const int64_t unlimited_quota =
+      GetUsageAndQuotaWithBreakdown(unlimited).quota;
+  const int64_t unlimited_bucket_quota =
+      GetUsageAndQuotaForBucket(unlimited_bucket).quota;
+
+  constexpr int64_t kChosenQuota = 3 * QuotaManagerImpl::kGBytes;
+  quota_manager_impl_->SetReportedQuota(kChosenQuota);
+
+  const auto result = GetUsageAndQuotaWithBreakdown(foo);
+  EXPECT_EQ(result.status, QuotaStatusCode::kOk);
+  EXPECT_EQ(result.usage, 90);
+  EXPECT_EQ(result.quota, kChosenQuota + 90);
+  const auto bucket_result = GetUsageAndQuotaForBucket(bucket);
+  EXPECT_EQ(bucket_result.status, QuotaStatusCode::kOk);
+  EXPECT_EQ(bucket_result.usage, 80);
+  EXPECT_EQ(bucket_result.quota, kChosenQuota + 80);
+  EXPECT_EQ(GetUsageAndQuotaForBucket(small_bucket).quota, 117);
+
+  EXPECT_EQ(GetUsageAndQuotaWithBreakdown(unlimited).quota, unlimited_quota);
+  EXPECT_EQ(GetUsageAndQuotaForBucket(unlimited_bucket).quota,
+            unlimited_bucket_quota);
+  EXPECT_EQ(GetUsageAndQuotaForStorageClient(foo).quota,
+            kDefaultPerStorageKeyQuota);
+  EXPECT_FALSE(CheckForSufficientSpace(bucket.ToBucketLocator(),
+                                       kDefaultPerStorageKeyQuota));
+
+  quota_manager_impl_->SetReportedQuota(0);
+  EXPECT_EQ(GetUsageAndQuotaWithBreakdown(foo).quota, initial_quota);
+  EXPECT_EQ(GetUsageAndQuotaForBucket(bucket).quota, initial_bucket_quota);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    QuotaManagerImplChosenQuotaTest,
+    ::testing::Combine(::testing::Bool(), ::testing::Bool()),
+    [](const ::testing::TestParamInfo<std::tuple<bool, bool>>& info) {
+      return base::StrCat({std::get<0>(info.param) ? "Incognito" : "Regular",
+                           std::get<1>(info.param) ? "Static" : "Dynamic"});
+    });
 
 // Tests that the quota is correctly reported with a static or dynamic value for
 // the combinations of override settings and incognito mode.

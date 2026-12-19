@@ -136,9 +136,14 @@ base::FilePath CreateMediaLicenseBucketPath(const base::FilePath& profile_path,
 
 int64_t CalculateReportedQuota(int64_t total_space_bytes,
                                int64_t usage_bytes,
-                               bool is_incognito) {
+                               bool is_incognito,
+                               int64_t chosen_quota_bytes) {
   base::ClampedNumeric<int64_t> clamped_total_space_bytes(total_space_bytes);
   base::ClampedNumeric<int64_t> clamped_usage_bytes(usage_bytes);
+
+  if (chosen_quota_bytes) {
+    return clamped_usage_bytes + chosen_quota_bytes;
+  }
 
   // The flag kIncognitoStaticStorageQuota fixes the return value in incognito
   // to 10 GiB + usage, as in regular mode.
@@ -944,6 +949,11 @@ void QuotaManagerImpl::SetQuotaSettings(const QuotaSettings& settings) {
   settings_timestamp_ = base::TimeTicks::Now();
 }
 
+void QuotaManagerImpl::SetReportedQuota(int64_t quota) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  reported_quota_ = quota;
+}
+
 void QuotaManagerImpl::UpdateOrCreateBucket(
     const BucketInitParams& bucket_params,
     base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback) {
@@ -1178,7 +1188,7 @@ void QuotaManagerImpl::GetUsageAndReportedQuotaWithBreakdown(
     const StorageKey& storage_key,
     UsageAndQuotaWithBreakdownCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (report_static_storage_quota_ && !IsStorageUnlimited(storage_key)) {
+  if (ReportsOtherQuota() && !IsStorageUnlimited(storage_key)) {
     HandleGetUsageAndQuotaRequest(
         storage_key,
         base::BindOnce(
@@ -1200,18 +1210,18 @@ void QuotaManagerImpl::GetUsageAndReportedQuotaWithBreakdown(
               weak_this->GetDiskAvailabilityAndTempPoolSize(base::BindOnce(
                   [](UsageAndQuotaWithBreakdownCallback callback,
                      blink::mojom::QuotaStatusCode status, int64_t usage,
-                     bool is_incognito,
+                     bool is_incognito, int64_t chosen_quota,
                      blink::mojom::UsageBreakdownPtr usage_breakdown,
                      int64_t total_space, int64_t available_space,
                      int64_t temp_pool_size) {
                     int64_t reported_quota = CalculateReportedQuota(
-                        total_space, usage, is_incognito);
+                        total_space, usage, is_incognito, chosen_quota);
 
                     std::move(callback).Run(status, usage, reported_quota,
                                             std::move(usage_breakdown));
                   },
                   std::move(callback), status, usage, weak_this->is_incognito_,
-                  std::move(usage_breakdown)));
+                  weak_this->reported_quota_, std::move(usage_breakdown)));
             },
             weak_factory_.GetWeakPtr(), std::move(callback)));
     return;
@@ -1271,7 +1281,7 @@ void QuotaManagerImpl::GetBucketUsageAndReportedQuota(
     UsageAndQuotaCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  if (report_static_storage_quota_) {
+  if (ReportsOtherQuota()) {
     GetBucketById(
         id,
         base::BindOnce(
@@ -1328,17 +1338,20 @@ void QuotaManagerImpl::GetBucketUsageAndReportedQuota(
                                 [](UsageAndQuotaCallback callback,
                                    blink::mojom::QuotaStatusCode status,
                                    int64_t usage, bool is_incognito,
-                                   int64_t total_space, int64_t available_space,
+                                   int64_t chosen_quota, int64_t total_space,
+                                   int64_t available_space,
                                    int64_t temp_pool_size) {
                                   int64_t reported_quota =
                                       CalculateReportedQuota(total_space, usage,
-                                                             is_incognito);
+                                                             is_incognito,
+                                                             chosen_quota);
 
                                   std::move(callback).Run(status, usage,
                                                           reported_quota);
                                 },
                                 std::move(callback), status, usage,
-                                weak_this->is_incognito_));
+                                weak_this->is_incognito_,
+                                weak_this->reported_quota_));
                       },
                       weak_this, std::move(callback), bucket,
                       is_storage_unlimited));
@@ -2766,8 +2779,13 @@ void QuotaManagerImpl::DidGetQuotaSettingsForBucketCreation(
     const BucketInitParams& bucket_params,
     base::OnceCallback<void(QuotaErrorOr<BucketInfo>)> callback,
     const QuotaSettings& settings) {
-  const int64_t quota =
-      GetQuotaForStorageKey(bucket_params.storage_key, settings);
+  int64_t quota = GetQuotaForStorageKey(bucket_params.storage_key, settings);
+  if (quota != kNoLimit && ReportsOtherQuota()) {
+    // A site can count the buckets that it gets, so their number follows the
+    // quota that it reads. The real one depends on the disk, or on the memory
+    // in incognito.
+    quota = reported_quota_ ? reported_quota_ : 10 * kGBytes;
+  }
   int64_t max_buckets = (quota == kNoLimit)
                             ? 0
                             : std::max(int64_t{1}, quota / kTypicalBucketUsage);

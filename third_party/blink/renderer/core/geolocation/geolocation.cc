@@ -636,6 +636,12 @@ void Geolocation::UpdateGeolocationState() {
     QueryNextPosition();
     updating_ = true;
   }
+  // The position does not change by itself, and the service answers a query once
+  // with it. The hint makes it answer the query of a request that comes with a
+  // watch, or from the callback of another request.
+  if (!one_shots_->IsEmpty()) {
+    geolocation_->SetHighAccuracyHint(enable_high_accuracy_);
+  }
 }
 
 void Geolocation::StopUpdating() {

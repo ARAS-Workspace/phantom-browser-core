@@ -49,6 +49,12 @@ interface GeolocationContext {
   OnPermissionUpdated(url.mojom.Origin origin,
                      GeolocationPermissionLevel permission_level);
 
+  // Sets the position that the Geolocation instances report while there is no
+  // override. Its timestamp is not used: each report has the time of now. With
+  // null, which is also the state before the first call, they report
+  // `kPositionUnavailable`.
+  SetPosition(Geoposition? position);
+
   // Enables geolocation override. This method can be used to trigger possible
   // location-specific behavior in GeolocationImpl created by this
   // GeolocationContext.

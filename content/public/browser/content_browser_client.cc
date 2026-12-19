@@ -72,6 +72,7 @@
 #include "sandbox/policy/mojom/sandbox.mojom.h"
 #include "sandbox/policy/switches.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom.h"
+#include "services/device/public/mojom/geoposition.mojom.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/resource_request.h"
@@ -1710,6 +1711,17 @@ std::optional<bool> ContentBrowserClient::GetOverrideValueForStaticStorageQuota(
     BrowserContext* browser_context) {
   return std::nullopt;
 }
+
+int64_t ContentBrowserClient::GetReportedStorageQuota(
+    BrowserContext* browser_context) {
+  return 0;
+}
+
+device::mojom::GeopositionPtr ContentBrowserClient::GetGeolocationPosition(
+    BrowserContext* browser_context) {
+  return nullptr;
+}
+
 std::string ContentBrowserClient::GetDnsTxtResolverUrlPrefix() {
   return std::string();
 }

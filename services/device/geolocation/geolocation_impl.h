@@ -72,8 +72,10 @@ class GeolocationImpl : public mojom::Geolocation {
   // The callback passed to QueryNextPosition.
   QueryNextPositionCallback position_callback_;
 
-  // Always set. Every position this class reports comes from here, so the
-  // platform location provider is never subscribed to.
+  // Set if SetOverride() has been called and ClearOverride() has not
+  // subsequently been called, `nullptr` otherwise. Every other position that
+  // this class reports comes from `context_`: there is no platform location
+  // provider.
   mojom::GeopositionResultPtr position_override_;
 
   mojom::GeopositionResultPtr current_result_;

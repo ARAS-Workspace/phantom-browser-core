@@ -1369,6 +1369,10 @@ class CONTENT_EXPORT WebContentsImpl
   void IncrementGeolocationActiveFrameCount();
   void DecrementGeolocationActiveFrameCount();
 
+  // Sends the position of the embedder to the geolocation context, if there is
+  // one.
+  void UpdateGeolocationContext();
+
   // Notifies the delegate and observers when device connection types used by
   // the WebContents change.
   void OnCapabilityTypesChanged(

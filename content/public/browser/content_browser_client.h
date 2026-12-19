@@ -63,6 +63,7 @@
 #include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_setting_override.h"
 #include "services/cert_verifier/public/mojom/cert_verifier_service_factory.mojom-forward.h"
+#include "services/device/public/mojom/geoposition.mojom-forward.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
@@ -2959,6 +2960,17 @@ class CONTENT_EXPORT ContentBrowserClient {
   // flags or launches.
   // Returns std::nullopt if there is no overridden value.
   virtual std::optional<bool> GetOverrideValueForStaticStorageQuota(
+      BrowserContext* browser_context);
+
+  // Returns the storage quota that the sites of `browser_context` read, in
+  // bytes and without their usage, for a new StoragePartition. Zero leaves the
+  // one of the quota system. See QuotaManagerImpl::SetReportedQuota().
+  virtual int64_t GetReportedStorageQuota(BrowserContext* browser_context);
+
+  // Returns the position that the sites of `browser_context` with the
+  // geolocation permission get, or null if there is none. Its time is not used.
+  // WebContents::UpdateGeolocationPosition() is for a change of it.
+  virtual device::mojom::GeopositionPtr GetGeolocationPosition(
       BrowserContext* browser_context);
 
   // Returns a URL prefix for a server that resolves DNS TXT records or the

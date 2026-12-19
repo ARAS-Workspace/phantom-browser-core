@@ -1392,6 +1392,14 @@ void StoragePartitionImpl::Initialize(
   quota_manager_ = quota_context_->quota_manager();
   scoped_refptr<storage::QuotaManagerProxy> quota_manager_proxy =
       quota_manager_->proxy();
+  if (const int64_t reported_quota =
+          GetContentClient()->browser()->GetReportedStorageQuota(
+              browser_context_)) {
+    // The requests of the sites come later on the same thread.
+    GetIOThreadTaskRunner({})->PostTask(
+        FROM_HERE, base::BindOnce(&storage::QuotaManager::SetReportedQuota,
+                                  quota_manager_, reported_quota));
+  }
 
   StorageNotificationService* storage_notification_service =
       browser_context_->GetStorageNotificationService();

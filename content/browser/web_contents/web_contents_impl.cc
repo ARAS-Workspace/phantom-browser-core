@@ -194,6 +194,7 @@
 #include "net/http/http_util.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "partition_alloc/buildflags.h"
+#include "services/device/public/mojom/geoposition.mojom.h"
 #include "services/device/public/mojom/wake_lock.mojom.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/request_destination.h"
@@ -873,6 +874,15 @@ bool WebContentsImpl::IsPopup() const {
 WindowOpenDisposition WebContentsImpl::GetOriginalWindowOpenDisposition()
     const {
   return original_window_open_disposition_;
+}
+
+// static
+void WebContents::UpdateGeolocationPosition(BrowserContext* browser_context) {
+  for (WebContentsImpl* web_contents : WebContentsImpl::GetAllWebContents()) {
+    if (web_contents->GetBrowserContext() == browser_context) {
+      web_contents->UpdateGeolocationContext();
+    }
+  }
 }
 
 void WebContents::SetScreenOrientationDelegate(
@@ -6303,6 +6313,7 @@ device::mojom::GeolocationContext* WebContentsImpl::GetGeolocationContext() {
     GetDeviceService().BindGeolocationContext(
         geolocation_context_.BindNewPipeAndPassReceiver());
   }
+  UpdateGeolocationContext();
   return geolocation_context_.get();
 }
 
@@ -11409,6 +11420,14 @@ void WebContentsImpl::DecrementGeolocationActiveFrameCount() {
   if (geolocation_active_frame_count_ == 0) {
     OnCapabilityTypesChanged(WebContentsCapabilityType::kGeolocation,
                              /*used=*/false);
+  }
+}
+
+void WebContentsImpl::UpdateGeolocationContext() {
+  if (geolocation_context_) {
+    geolocation_context_->SetPosition(
+        GetContentClient()->browser()->GetGeolocationPosition(
+            GetBrowserContext()));
   }
 }
 

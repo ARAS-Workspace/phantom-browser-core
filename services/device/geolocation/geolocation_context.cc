@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/memory/ptr_util.h"
+#include "base/time/time.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "services/device/geolocation/geolocation_impl.h"
 #include "url/origin.h"
@@ -64,6 +65,31 @@ void GeolocationContext::OnConnectionError(GeolocationImpl* impl) {
       std::ranges::find(impls_, impl, &std::unique_ptr<GeolocationImpl>::get);
   CHECK(it != impls_.end());
   impls_.erase(it);
+}
+
+mojom::GeopositionResultPtr GeolocationContext::GetPosition() const {
+  if (!position_) {
+    return mojom::GeopositionResult::NewError(mojom::GeopositionError::New(
+        mojom::GeopositionErrorCode::kPositionUnavailable,
+        mojom::kGeoPositionUnavailableErrorMessage,
+        /*error_technical=*/""));
+  }
+  mojom::GeopositionPtr position = position_.Clone();
+  position->timestamp = base::Time::Now();
+  return mojom::GeopositionResult::NewPosition(std::move(position));
+}
+
+void GeolocationContext::SetPosition(mojom::GeopositionPtr position) {
+  if (position_ == position) {
+    return;
+  }
+  position_ = std::move(position);
+  if (geoposition_override_) {
+    return;
+  }
+  for (auto& impl : impls_) {
+    impl->StartListeningForUpdates();
+  }
 }
 
 void GeolocationContext::SetOverride(
