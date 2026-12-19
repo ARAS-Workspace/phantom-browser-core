@@ -20,6 +20,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/input/input_device_capabilities.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
 #include "third_party/blink/renderer/core/layout/layout_box.h"
@@ -63,7 +64,8 @@ void PopulateMouseEventInitCoordinates(
     // We are only interested in the top left corner.
     gfx::Rect center_rect(frame_center_point.x(), frame_center_point.y(), 1, 1);
     gfx::Point screen_center =
-        dom_window->GetFrame()->View()->FrameToScreen(center_rect).origin();
+        dom_window->GetFrame()->View()->FrameToScreen(center_rect).origin() +
+        SiteScreen::GetWindowOffset(*dom_window->GetFrame());
 
     initializer->setScreenX(
         AdjustForAbsoluteZoom::AdjustInt(screen_center.x(), layout_object));

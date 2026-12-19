@@ -9,9 +9,12 @@
 
 namespace blink {
 
+class ExecutionContext;
+
 class CORE_EXPORT NavigatorDeviceMemory {
  public:
-  float deviceMemory() const;
+  // The value for the scripts and the request headers of `context`.
+  static float GetForContext(const ExecutionContext* context);
 };
 
 }  // namespace blink

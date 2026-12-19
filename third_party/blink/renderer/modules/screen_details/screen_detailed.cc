@@ -10,6 +10,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_statics.h"
@@ -116,13 +117,15 @@ int ScreenDetailed::top() const {
 bool ScreenDetailed::isPrimary() const {
   if (!DomWindow())
     return false;
-  return GetScreenInfo().is_primary;
+  return SiteScreen::HasSingleScreen(*DomWindow()->GetFrame()) ||
+         GetScreenInfo().is_primary;
 }
 
 bool ScreenDetailed::isInternal() const {
   if (!DomWindow())
     return false;
-  return GetScreenInfo().is_internal;
+  return !SiteScreen::HasSingleScreen(*DomWindow()->GetFrame()) &&
+         GetScreenInfo().is_internal;
 }
 
 float ScreenDetailed::devicePixelRatio() const {
@@ -134,6 +137,9 @@ float ScreenDetailed::devicePixelRatio() const {
 String ScreenDetailed::label() const {
   if (!DomWindow())
     return String();
+  if (SiteScreen::HasSingleScreen(*DomWindow()->GetFrame())) {
+    return g_empty_string;
+  }
   return String::FromUtf8(GetScreenInfo().label);
 }
 

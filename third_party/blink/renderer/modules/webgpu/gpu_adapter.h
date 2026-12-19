@@ -7,6 +7,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "gpu/command_buffer/client/webgpu_interface.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -78,6 +79,7 @@ class GPUAdapter final : public ScriptWrappable, DawnObject<wgpu::Adapter> {
   Member<GPUSupportedFeatures> features_;
   Member<GPUAdapterInfo> info_;
 
+  WebSiteInfo::Ref site_info_;
   String vendor_;
   String architecture_;
   String device_;

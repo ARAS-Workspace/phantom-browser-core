@@ -11,6 +11,10 @@
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_site_info.h"
+#include "third_party/blink/renderer/core/dom/events/event.h"
+#include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
@@ -295,6 +299,77 @@ TEST_F(ScreenOrientationControllerTest,
   EXPECT_EQ(grandchild_orientation->angle(), 90);
 
   url_test_helpers::UnregisterAllURLsAndClearMemoryCache();
+  web_view_helper.Reset();
+}
+
+namespace {
+
+class CountingListener final : public NativeEventListener {
+ public:
+  void Invoke(ExecutionContext*, Event*) override { ++count_; }
+  int count() const { return count_; }
+
+ private:
+  int count_ = 0;
+};
+
+}  // namespace
+
+// The screen size of the settings has an orientation of its own.
+TEST_F(ScreenOrientationControllerTest, SiteScreen) {
+  using Orientation = display::mojom::blink::ScreenOrientation;
+  using Type = V8OrientationType::Enum;
+  frame_test_helpers::WebViewHelper web_view_helper;
+  web_view_helper.Initialize();
+  Page* page = web_view_helper.GetWebView()->GetPage();
+  LocalFrame* frame = To<LocalFrame>(page->MainFrame());
+  auto* widget =
+      static_cast<WebFrameWidgetImpl*>(frame->GetWidgetForLocalRoot());
+
+  display::ScreenInfo screen_info;
+  screen_info.rect = gfx::Rect(1512, 982);
+  screen_info.available_rect = screen_info.rect;
+  screen_info.orientation_type = Orientation::kLandscapePrimary;
+  widget->UpdateScreenInfo(display::ScreenInfos(screen_info));
+
+  auto* orientation = ScreenOrientation::Create(frame->DomWindow());
+  auto* listener = MakeGarbageCollected<CountingListener>();
+  orientation->addEventListener(event_type_names::kChange, listener,
+                                /*use_capture=*/false);
+  EXPECT_EQ(Type::kLandscapePrimary, orientation->type().AsEnum());
+
+  WebSiteInfo info;
+  info.screen_size = gfx::Size(900, 1440);
+  WebSiteInfo::Set(info);
+  EXPECT_EQ(Type::kPortraitPrimary, orientation->type().AsEnum());
+  EXPECT_EQ(0, orientation->angle());
+  test::RunPendingTasks();
+  EXPECT_EQ(1, listener->count());
+
+  // The real screen turns.
+  screen_info.rect = gfx::Rect(982, 1512);
+  screen_info.available_rect = screen_info.rect;
+  screen_info.orientation_type = Orientation::kPortraitSecondary;
+  screen_info.orientation_angle = 90;
+  widget->UpdateScreenInfo(display::ScreenInfos(screen_info));
+  EXPECT_EQ(Type::kPortraitPrimary, orientation->type().AsEnum());
+  EXPECT_EQ(0, orientation->angle());
+  test::RunPendingTasks();
+  EXPECT_EQ(1, listener->count());
+
+  // A hidden page gets the new type when it is visible again.
+  page->SetVisibilityState(mojom::blink::PageVisibilityState::kHidden, false);
+  info.screen_size = gfx::Size(1440, 900);
+  WebSiteInfo::Set(info);
+  EXPECT_EQ(Type::kPortraitPrimary, orientation->type().AsEnum());
+  page->SetVisibilityState(mojom::blink::PageVisibilityState::kVisible, false);
+  EXPECT_EQ(Type::kLandscapePrimary, orientation->type().AsEnum());
+  test::RunPendingTasks();
+  EXPECT_EQ(2, listener->count());
+
+  WebSiteInfo::Set(WebSiteInfo());
+  EXPECT_EQ(Type::kPortraitSecondary, orientation->type().AsEnum());
+  EXPECT_EQ(90, orientation->angle());
   web_view_helper.Reset();
 }
 

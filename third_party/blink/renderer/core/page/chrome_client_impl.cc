@@ -78,6 +78,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
@@ -1579,7 +1580,7 @@ gfx::Rect ChromeClientImpl::AdjustWindowRectForDisplay(
             AdjustWindowRectForMinimum(pending_rect, minimum_size))
       << "Make sure to first use AdjustWindowRectForMinimum to adjust "
          "pending_rect for minimum.";
-  gfx::Rect screen = GetScreenInfo(frame).available_rect;
+  gfx::Rect screen = SiteScreen::GetPendingBounds(frame);
   gfx::Rect window = pending_rect;
 
   gfx::Size size_for_constraining_move = MinimumWindowSize();

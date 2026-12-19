@@ -6,6 +6,7 @@
 #define CONTENT_PUBLIC_BROWSER_CLIENT_HINTS_CONTROLLER_DELEGATE_H_
 
 #include <memory>
+#include <string>
 
 #include "base/time/time.h"
 #include "content/common/content_export.h"
@@ -47,6 +48,16 @@ class CONTENT_EXPORT ClientHintsControllerDelegate {
                                    RenderFrameHost* parent_rfh) = 0;
 
   virtual blink::UserAgentMetadata GetUserAgentMetadata() = 0;
+
+  // The values that the user chose for sites in place of the ones of the
+  // computer. GetUserAgentMetadata() has its own.
+  struct SiteValues {
+    // In GB. Zero for the memory of the computer.
+    float device_memory = 0;
+    // "slow-2g", "2g", "3g" or "4g". Empty for the measured connection.
+    std::string connection;
+  };
+  virtual SiteValues GetSiteValues();
 
   virtual void PersistClientHints(
       const url::Origin& primary_origin,

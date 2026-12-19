@@ -53,6 +53,7 @@
 #include "services/network/public/mojom/web_client_hints_types.mojom-shared.h"
 #include "third_party/blink/public/common/client_hints/client_hints.h"
 #include "third_party/blink/public/common/client_hints/enabled_client_hints.h"
+#include "third_party/blink/public/common/client_hints/site_connection.h"
 #include "third_party/blink/public/common/device_memory/approximated_device_memory.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
@@ -236,11 +237,14 @@ void RemoveClientHintHeader(WebClientHintsType client_hint_type,
 }
 
 void AddDeviceMemoryHeader(net::HttpRequestHeaders* headers,
+                           ClientHintsControllerDelegate* delegate,
                            bool use_deprecated_version = false) {
   DCHECK(headers);
   blink::ApproximatedDeviceMemory::Initialize();
+  const float chosen = delegate->GetSiteValues().device_memory;
   const float device_memory =
-      blink::ApproximatedDeviceMemory::GetApproximatedDeviceMemory();
+      chosen ? chosen
+             : blink::ApproximatedDeviceMemory::GetApproximatedDeviceMemory();
   DCHECK_LT(0.0, device_memory);
   SetHeaderToDouble(headers,
                     use_deprecated_version
@@ -371,10 +375,19 @@ void AddViewportHeightHeader(net::HttpRequestHeaders* headers,
   }
 }
 
+// `chosen_connection` is null for the measured one, here and in the two
+// functions below.
 void AddRttHeader(net::HttpRequestHeaders* headers,
+                  const blink::SiteConnection* chosen_connection,
                   network::NetworkQualityTracker* network_quality_tracker,
                   const GURL& url) {
   DCHECK(headers);
+
+  if (chosen_connection) {
+    SetHeaderToInt(headers, WebClientHintsType::kRtt_DEPRECATED,
+                   chosen_connection->rtt_msec);
+    return;
+  }
 
   std::optional<net::EffectiveConnectionType> web_holdback_ect =
       GetWebHoldbackEffectiveConnectionType();
@@ -394,9 +407,17 @@ void AddRttHeader(net::HttpRequestHeaders* headers,
 }
 
 void AddDownlinkHeader(net::HttpRequestHeaders* headers,
+                       const blink::SiteConnection* chosen_connection,
                        network::NetworkQualityTracker* network_quality_tracker,
                        const GURL& url) {
   DCHECK(headers);
+
+  if (chosen_connection) {
+    SetHeaderToDouble(headers, WebClientHintsType::kDownlink_DEPRECATED,
+                      chosen_connection->downlink_mbps);
+    return;
+  }
+
   std::optional<net::EffectiveConnectionType> web_holdback_ect =
       GetWebHoldbackEffectiveConnectionType();
 
@@ -420,9 +441,16 @@ void AddDownlinkHeader(net::HttpRequestHeaders* headers,
 }
 
 void AddEctHeader(net::HttpRequestHeaders* headers,
+                  const blink::SiteConnection* chosen_connection,
                   network::NetworkQualityTracker* network_quality_tracker,
                   const GURL& url) {
   DCHECK(headers);
+
+  if (chosen_connection) {
+    SetHeaderToString(headers, WebClientHintsType::kEct_DEPRECATED,
+                      chosen_connection->effective_type);
+    return;
+  }
 
   std::optional<net::EffectiveConnectionType> web_holdback_ect =
       GetWebHoldbackEffectiveConnectionType();
@@ -861,10 +889,11 @@ void AddRequestClientHintsHeaders(
 
   // Add Headers
   if (ShouldAddClientHint(data, WebClientHintsType::kDeviceMemory_DEPRECATED)) {
-    AddDeviceMemoryHeader(headers, /*use_deprecated_version*/ true);
+    AddDeviceMemoryHeader(headers, delegate,
+                          /*use_deprecated_version=*/true);
   }
   if (ShouldAddClientHint(data, WebClientHintsType::kDeviceMemory)) {
-    AddDeviceMemoryHeader(headers);
+    AddDeviceMemoryHeader(headers, delegate);
   }
   if (ShouldAddClientHint(data, WebClientHintsType::kDpr_DEPRECATED)) {
     AddDPRHeader(headers, context, url, /*use_deprecated_version*/ true);
@@ -886,14 +915,16 @@ void AddRequestClientHintsHeaders(
   }
   network::NetworkQualityTracker* network_quality_tracker =
       delegate->GetNetworkQualityTracker();
+  const blink::SiteConnection* chosen_connection =
+      blink::GetSiteConnection(delegate->GetSiteValues().connection);
   if (ShouldAddClientHint(data, WebClientHintsType::kRtt_DEPRECATED)) {
-    AddRttHeader(headers, network_quality_tracker, url);
+    AddRttHeader(headers, chosen_connection, network_quality_tracker, url);
   }
   if (ShouldAddClientHint(data, WebClientHintsType::kDownlink_DEPRECATED)) {
-    AddDownlinkHeader(headers, network_quality_tracker, url);
+    AddDownlinkHeader(headers, chosen_connection, network_quality_tracker, url);
   }
   if (ShouldAddClientHint(data, WebClientHintsType::kEct_DEPRECATED)) {
-    AddEctHeader(headers, network_quality_tracker, url);
+    AddEctHeader(headers, chosen_connection, network_quality_tracker, url);
   }
 
   UpdateNavigationRequestClientUaHeadersImpl(

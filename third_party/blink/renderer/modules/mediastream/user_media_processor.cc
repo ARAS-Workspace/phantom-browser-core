@@ -1410,7 +1410,7 @@ void UserMediaProcessor::OnStreamsGenerated(
         String video_device_id(stream_devices->video_device.value().id.data());
         current_request_info_->AddNativeVideoFormats(
             video_device_id, {media::VideoCaptureFormat(
-                                 MediaStreamUtils::GetScreenSize(frame_),
+                                 MediaStreamUtils::GetScreenSizeForSite(frame_),
                                  format.frame_rate, format.pixel_format)});
       }
     }

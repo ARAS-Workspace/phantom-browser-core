@@ -78,6 +78,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_info.h"
 #include "third_party/blink/renderer/core/frame/web_feature.h"
 #include "third_party/blink/renderer/core/geometry/dom_rect_read_only.h"
 #include "third_party/blink/renderer/core/html/canvas/canvas_rendering_context_host.h"
@@ -728,6 +729,25 @@ static void FormatWebGLStatusString(const StringView& gl_info,
   builder.Append(info_string);
 }
 
+// The text without what names the GPU and, on macOS, the version of the system.
+// For a page that gets another GPU or version.
+static Platform::WebGLContextInfo ForSite(Platform::WebGLContextInfo info,
+                                          const WebSiteInfo& chosen) {
+  if (chosen.webgl_vendor.empty() && chosen.webgl_renderer.empty() &&
+      chosen.webgpu_vendor.empty() && chosen.webgpu_architecture.empty() &&
+      chosen.platform_version.empty()) {
+    return info;
+  }
+  info.vendor_id = 0;
+  info.device_id = 0;
+  info.vendor_info = WebString::FromUtf8(chosen.webgl_vendor);
+  info.renderer_info = WebString::FromUtf8(chosen.webgl_renderer);
+  info.driver_version = WebString();
+  info.optimus = false;
+  info.amd_switchable = false;
+  return info;
+}
+
 static String ExtractWebGLContextCreationError(
     const Platform::WebGLContextInfo& info) {
   StringBuilder builder;
@@ -787,7 +807,9 @@ WebGLRenderingContextBase::CreateContextProviderInternal(
     g_should_fail_context_creation_for_testing = false;
     host->HostDispatchEvent(WebGLContextEvent::Create(
         event_type_names::kWebglcontextcreationerror,
-        ExtractWebGLContextCreationError(*context_info)));
+        ExtractWebGLContextCreationError(
+            ForSite(*context_info,
+                    GetSiteInfoFor(execution_context)->data))));
     return nullptr;
   }
   gpu::gles2::GLES2Interface* gl = context_provider->ContextGL();
@@ -4238,8 +4260,12 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
       return ScriptValue::CreateNull(script_state->GetIsolate());
     case WebGLDebugRendererInfo::kUnmaskedRendererWebgl:
       if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
+        const String renderer(ContextGL()->GetString(GL_RENDERER));
+        const WebSiteInfo::Ref info = GetSiteInfoFor(GetExecutionContext());
         return WebGLAny(script_state,
-                        String(ContextGL()->GetString(GL_RENDERER)));
+                        info->data.webgl_renderer.empty()
+                            ? renderer
+                            : String::FromUtf8(info->data.webgl_renderer));
       }
       SynthesizeGLError(
           GL_INVALID_ENUM, "getParameter",
@@ -4247,8 +4273,12 @@ ScriptValue WebGLRenderingContextBase::getParameter(ScriptState* script_state,
       return ScriptValue::CreateNull(script_state->GetIsolate());
     case WebGLDebugRendererInfo::kUnmaskedVendorWebgl:
       if (ExtensionEnabled(kWebGLDebugRendererInfoName)) {
+        const String vendor(ContextGL()->GetString(GL_VENDOR));
+        const WebSiteInfo::Ref info = GetSiteInfoFor(GetExecutionContext());
         return WebGLAny(script_state,
-                        String(ContextGL()->GetString(GL_VENDOR)));
+                        info->data.webgl_vendor.empty()
+                            ? vendor
+                            : String::FromUtf8(info->data.webgl_vendor));
       }
       SynthesizeGLError(
           GL_INVALID_ENUM, "getParameter",

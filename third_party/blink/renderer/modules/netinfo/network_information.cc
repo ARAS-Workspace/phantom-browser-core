@@ -7,6 +7,7 @@
 #include <algorithm>
 
 #include "base/time/time.h"
+#include "third_party/blink/public/common/client_hints/site_connection.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
 #include "third_party/blink/public/platform/task_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_connection_type.h"
@@ -14,6 +15,7 @@
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/execution_context/navigator_base.h"
+#include "third_party/blink/renderer/core/frame/site_connection.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/modules/event_target_modules.h"
@@ -111,6 +113,11 @@ double NetworkInformation::downlinkMax() const {
 }
 
 V8EffectiveConnectionType NetworkInformation::effectiveType() {
+  if (const SiteConnection* chosen = ChosenConnection()) {
+    return V8EffectiveConnectionType::Create(String(chosen->effective_type))
+        .value();
+  }
+
   MaybeShowWebHoldbackConsoleMsg();
   std::optional<WebEffectiveConnectionType> override_ect =
       GetNetworkStateNotifier().GetWebHoldbackEffectiveType();
@@ -132,6 +139,10 @@ V8EffectiveConnectionType NetworkInformation::effectiveType() {
 }
 
 uint32_t NetworkInformation::rtt() {
+  if (const SiteConnection* chosen = ChosenConnection()) {
+    return chosen->rtt_msec;
+  }
+
   MaybeShowWebHoldbackConsoleMsg();
   std::optional<base::TimeDelta> override_rtt =
       GetNetworkStateNotifier().GetWebHoldbackHttpRtt();
@@ -148,6 +159,10 @@ uint32_t NetworkInformation::rtt() {
 }
 
 double NetworkInformation::downlink() {
+  if (const SiteConnection* chosen = ChosenConnection()) {
+    return chosen->downlink_mbps;
+  }
+
   MaybeShowWebHoldbackConsoleMsg();
   std::optional<double> override_downlink_mbps =
       GetNetworkStateNotifier().GetWebHoldbackDownlinkThroughputMbps();
@@ -196,6 +211,12 @@ void NetworkInformation::ConnectionChange(
     network_quality_estimate_changed = effective_type_ != effective_type ||
                                        http_rtt_msec_ != new_http_rtt_msec ||
                                        downlink_mbps_ != new_downlink_mbps;
+  }
+  // Scripts see nothing of the measured values behind a chosen connection.
+  const SiteConnection* chosen = GetSiteConnectionFor(GetExecutionContext());
+  if (chosen || chosen_connection_) {
+    network_quality_estimate_changed = chosen != chosen_connection_;
+    chosen_connection_ = chosen;
   }
 
   // This can happen if the observer removes and then adds itself again
@@ -269,6 +290,7 @@ bool NetworkInformation::HasPendingActivity() const {
 }
 
 void NetworkInformation::ContextDestroyed() {
+  chosen_connection_ = ChosenConnection();
   context_stopped_ = true;
   StopObserving();
 }
@@ -280,6 +302,8 @@ void NetworkInformation::StartObserving() {
     connection_observer_handle_ =
         GetNetworkStateNotifier().AddConnectionObserver(
             this, GetExecutionContext()->GetTaskRunner(TaskType::kNetworking));
+    // Last, so that the observer gets each later change.
+    chosen_connection_ = GetSiteConnectionFor(GetExecutionContext());
   }
 }
 
@@ -333,6 +357,12 @@ void NetworkInformation::Trace(Visitor* visitor) const {
 const String NetworkInformation::Host() const {
   return GetExecutionContext() ? GetExecutionContext()->Url().Host().ToString()
                                : String();
+}
+
+const SiteConnection* NetworkInformation::ChosenConnection() const {
+  return IsObserving() || context_stopped_
+             ? chosen_connection_.get()
+             : GetSiteConnectionFor(GetExecutionContext());
 }
 
 void NetworkInformation::MaybeShowWebHoldbackConsoleMsg() {

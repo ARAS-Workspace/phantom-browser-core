@@ -33,6 +33,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/html/canvas/html_canvas_element.h"
 #include "third_party/blink/renderer/core/html/html_frame_element_base.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
@@ -217,6 +218,7 @@ void MouseEvent::SetCoordinatesFromWebPointerProperties(
         frame->View()->ConvertFromRootFrame(root_frame_point);
     inverse_zoom_factor = 1.0f / frame->LayoutZoomFactor();
     client_point = gfx::ScalePoint(frame_point, inverse_zoom_factor);
+    screen_point += SiteScreen::GetWindowOffset(*frame);
   }
 
   initializer->setScreenX(screen_point.x());

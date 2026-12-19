@@ -5,18 +5,24 @@
 #include "third_party/blink/public/web/web_site_info.h"
 
 #include <memory>
+#include <string>
 
+#include "base/synchronization/waitable_event.h"
+#include "base/task/thread_pool.h"
+#include "base/test/bind.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_evaluation_result.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/navigator_device_memory.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/inspector/locale_controller.h"
 #include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/timezone/timezone_controller.h"
+#include "third_party/blink/renderer/core/timing/memory_info.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 
@@ -59,6 +65,11 @@ class WebSiteInfoTest : public testing::Test {
 
   String Locale() {
     return Eval("Intl.DateTimeFormat().resolvedOptions().locale");
+  }
+
+  size_t HeapLimit() {
+    return MakeGarbageCollected<MemoryInfo>(MemoryInfo::Precision::kPrecise)
+        ->jsHeapSizeLimit();
   }
 
   test::TaskEnvironment task_environment_;
@@ -142,6 +153,49 @@ TEST_F(WebSiteInfoTest, LastModified) {
   info.time_zone = "Asia/Kolkata";
   WebSiteInfo::Set(info);
   EXPECT_EQ("330", Eval(kOffset));
+}
+
+// The memory of the settings sets the limit that V8 has on such a computer.
+TEST_F(WebSiteInfoTest, Device) {
+  const LocalDOMWindow* window = page_holder_->GetFrame().DomWindow();
+  const String real_concurrency = Eval("navigator.hardwareConcurrency");
+  const float real_memory = NavigatorDeviceMemory::GetForContext(window);
+  const size_t real_limit = HeapLimit();
+
+  WebSiteInfo info;
+  info.hardware_concurrency = 6;
+  info.device_memory = 4;
+  WebSiteInfo::Set(info);
+  EXPECT_EQ("6", Eval("navigator.hardwareConcurrency"));
+  EXPECT_EQ(4, NavigatorDeviceMemory::GetForContext(window));
+  EXPECT_EQ(4, NavigatorDeviceMemory::GetForContext(nullptr));
+  EXPECT_EQ(2248146944u, HeapLimit());
+  // V8 has the same limit for 8 GB and for more.
+  info.device_memory = 8;
+  WebSiteInfo::Set(info);
+  EXPECT_EQ(4395630592u, HeapLimit());
+
+  WebSiteInfo::Set(WebSiteInfo());
+  EXPECT_EQ(real_concurrency, Eval("navigator.hardwareConcurrency"));
+  EXPECT_EQ(real_memory, NavigatorDeviceMemory::GetForContext(window));
+  EXPECT_EQ(real_limit, HeapLimit());
+}
+
+TEST_F(WebSiteInfoTest, OtherThread) {
+  WebSiteInfo info;
+  info.webgl_renderer = "Renderer 1";
+  WebSiteInfo::Set(info);
+  std::string read;
+  base::WaitableEvent done;
+  base::ThreadPool::PostTask(
+      FROM_HERE, {base::WithBaseSyncPrimitives()},
+      base::BindLambdaForTesting([&] {
+        EXPECT_TRUE(WebSiteInfo::WaitForFirstSet(base::Seconds(1)));
+        read = WebSiteInfo::Get()->data.webgl_renderer;
+        done.Signal();
+      }));
+  done.Wait();
+  EXPECT_EQ("Renderer 1", read);
 }
 
 }  // namespace blink

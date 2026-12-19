@@ -18,7 +18,9 @@
 #include "content/test/test_render_frame_host.h"
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
+#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
+#include "net/nqe/effective_connection_type.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/client_hints.h"
 #include "services/network/public/cpp/features.h"
@@ -40,6 +42,15 @@ class MockThrottleDelegate : public blink::URLLoaderThrottle::Delegate {
                        std::string_view custom_reason) override {}
   void Resume() override {}
   void DidRestartForCriticalClientHint() override {}
+};
+
+class SiteValuesDelegate : public MockClientHintsControllerDelegate {
+ public:
+  using MockClientHintsControllerDelegate::MockClientHintsControllerDelegate;
+
+  SiteValues GetSiteValues() override { return site_values; }
+
+  SiteValues site_values;
 };
 
 }  // namespace
@@ -480,6 +491,44 @@ TEST_F(ClientHintsTest, AddPrefetchNavigationRequestClientHintsHeaders) {
 
   // Verify hints not in the requested list.
   EXPECT_FALSE(headers.HasHeader("sec-ch-ua-bitness"));
+}
+
+// The connection that the user chose goes out without noise, to each host.
+TEST_F(ClientHintsTest, ChosenConnection) {
+  blink::UserAgentMetadata ua_metadata;
+  SiteValuesDelegate delegate(ua_metadata);
+  delegate.SetAdditionalClientHints({WebClientHintsType::kEct_DEPRECATED,
+                                     WebClientHintsType::kRtt_DEPRECATED,
+                                     WebClientHintsType::kDownlink_DEPRECATED});
+  delegate.GetNetworkQualityTracker()->ReportEffectiveConnectionTypeForTesting(
+      net::EFFECTIVE_CONNECTION_TYPE_2G);
+  delegate.GetNetworkQualityTracker()->ReportRTTsAndThroughputForTesting(
+      base::Seconds(10), 0);
+
+  auto get_headers = [&](const std::string& host) {
+    net::HttpRequestHeaders headers;
+    AddPrefetchNavigationRequestClientHintsHeaders(
+        url::Origin::Create(GURL(base::StrCat({"https://", host}))), &headers,
+        browser_context(), &delegate, /*is_ua_override_on=*/false,
+        /*ftn_for_devtools_override=*/nullptr);
+    return base::StrCat({headers.GetHeader("ect").value_or("none"), " ",
+                         headers.GetHeader("rtt").value_or("none"), " ",
+                         headers.GetHeader("downlink").value_or("none")});
+  };
+
+  for (const char* host : {"example.com", "a.test", "b.test", "c.test"}) {
+    SCOPED_TRACE(host);
+    delegate.site_values.connection = "";
+    EXPECT_EQ("2g 3000 0", get_headers(host));
+    delegate.site_values.connection = "slow-2g";
+    EXPECT_EQ("slow-2g 3000 0.05", get_headers(host));
+    delegate.site_values.connection = "2g";
+    EXPECT_EQ("2g 1800 0.1", get_headers(host));
+    delegate.site_values.connection = "3g";
+    EXPECT_EQ("3g 450 0.4", get_headers(host));
+    delegate.site_values.connection = "4g";
+    EXPECT_EQ("4g 50 10", get_headers(host));
+  }
 }
 
 TEST_F(ClientHintsTest, AddNavigationRequestClientHintsHeaders_MainFrame) {

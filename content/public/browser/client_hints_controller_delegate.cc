@@ -6,6 +6,11 @@
 
 namespace content {
 
+ClientHintsControllerDelegate::SiteValues
+ClientHintsControllerDelegate::GetSiteValues() {
+  return {};
+}
+
 bool ClientHintsControllerDelegate::ShouldForceEmptyViewportSize() {
   return false;
 }

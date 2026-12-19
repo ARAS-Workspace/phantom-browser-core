@@ -8,12 +8,13 @@
 #include <utility>
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "third_party/blink/public/platform/task_type.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/fullscreen/scoped_allow_fullscreen.h"
-#include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/modules/screen_orientation/screen_orientation.h"
 #include "third_party/blink/renderer/platform/web_test_support.h"
@@ -107,12 +108,9 @@ ScreenOrientationController::ComputeOrientation(const gfx::Rect& rect,
   }
 }
 
-void ScreenOrientationController::UpdateOrientation() {
-  DCHECK(orientation_);
-  DCHECK(GetPage());
-  ChromeClient& chrome_client = GetPage()->GetChromeClient();
-  LocalFrame& frame = *DomWindow()->GetFrame();
-  const display::ScreenInfo& screen_info = chrome_client.GetScreenInfo(frame);
+display::mojom::blink::ScreenOrientation
+ScreenOrientationController::GetOrientationType(
+    const display::ScreenInfo& screen_info) {
   display::mojom::blink::ScreenOrientation orientation_type =
       screen_info.orientation_type;
   if (orientation_type ==
@@ -124,9 +122,17 @@ void ScreenOrientationController::UpdateOrientation() {
   }
   DCHECK(orientation_type !=
          display::mojom::blink::ScreenOrientation::kUndefined);
+  return orientation_type;
+}
 
-  orientation_->SetType(orientation_type);
+void ScreenOrientationController::UpdateOrientation() {
+  DCHECK(orientation_);
+  DCHECK(GetPage());
+  const display::ScreenInfo screen_info =
+      SiteScreen::GetScreenInfo(*DomWindow()->GetFrame());
+  orientation_->SetType(GetOrientationType(screen_info));
   orientation_->SetAngle(screen_info.orientation_angle);
+  site_screen_size_ = WebSiteInfo::Get()->data.screen_size;
 }
 
 bool ScreenOrientationController::IsActiveAndVisible() const {
@@ -152,11 +158,12 @@ void ScreenOrientationController::PageVisibilityChanged() {
 
   DCHECK(GetPage());
 
-  // The orientation type and angle are tied in a way that if the angle has
-  // changed, the type must have changed.
+  // A screen size of the settings can change the type without the angle.
   LocalFrame& frame = *DomWindow()->GetFrame();
-  uint16_t current_angle =
-      GetPage()->GetChromeClient().GetScreenInfo(frame).orientation_angle;
+  const display::ScreenInfo screen_info = SiteScreen::GetScreenInfo(frame);
+  const V8OrientationType::Enum current_type =
+      ScreenOrientation::OrientationTypeToV8Enum(
+          GetOrientationType(screen_info));
 
   // FIXME: sendOrientationChangeEvent() currently send an event all the
   // children of the frame, so it should only be called on the frame on
@@ -164,8 +171,11 @@ void ScreenOrientationController::PageVisibilityChanged() {
   // sendOrientationChangeEvent on every WebFrame part of a WebView to be
   // able to remove this.
   if (&frame == frame.LocalFrameRoot() &&
-      orientation_->angle() != current_angle)
+      (orientation_->angle() != screen_info.orientation_angle ||
+       (site_screen_size_ != WebSiteInfo::Get()->data.screen_size &&
+        orientation_->type() != current_type))) {
     NotifyOrientationChanged();
+  }
 }
 
 void ScreenOrientationController::NotifyOrientationChanged() {
@@ -194,7 +204,15 @@ void ScreenOrientationController::NotifyOrientationChangedInternal() {
   if (!IsActiveAndVisible())
     return;
 
+  const uint16_t previous_angle = orientation_->angle();
+  const V8OrientationType previous_type = orientation_->type();
   UpdateOrientation();
+  // A turn of the real screen changes nothing for a page that sees another one.
+  if (SiteScreen::HasSingleScreen(*DomWindow()->GetFrame()) &&
+      orientation_->angle() == previous_angle &&
+      orientation_->type() == previous_type) {
+    return;
+  }
   GetExecutionContext()
       ->GetTaskRunner(TaskType::kMiscPlatformAPI)
       ->PostTask(FROM_HERE,

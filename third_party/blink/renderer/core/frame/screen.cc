@@ -35,6 +35,7 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "ui/display/screen_info.h"
 #include "ui/display/screen_infos.h"
@@ -166,7 +167,8 @@ bool Screen::isExtended() const {
     return false;
   }
 
-  return GetScreenInfo().is_extended;
+  return !SiteScreen::HasSingleScreen(*DomWindow()->GetFrame()) &&
+         GetScreenInfo().is_extended;
 }
 
 gfx::Rect Screen::GetRect(bool available) const {
@@ -174,7 +176,8 @@ gfx::Rect Screen::GetRect(bool available) const {
     return gfx::Rect();
   LocalFrame* frame = DomWindow()->GetFrame();
   const display::ScreenInfo& screen_info = GetScreenInfo();
-  gfx::Rect rect = available ? screen_info.available_rect : screen_info.rect;
+  gfx::Rect rect = available ? SiteScreen::GetAvailableRect(*frame, screen_info)
+                             : SiteScreen::GetRect(*frame, screen_info);
   if (frame->GetSettings()->GetReportScreenSizeInPhysicalPixelsQuirk())
     return gfx::ScaleToRoundedRect(rect, screen_info.device_scale_factor);
   if (frame->GetDocument() && frame->GetDocument()->TextScaleMetaTagPresent()) {
@@ -191,6 +194,10 @@ const display::ScreenInfo& Screen::GetScreenInfo() const {
   for (const auto& screen : screen_infos.screen_infos) {
     if (screen.display_id == display_id_)
       return screen;
+  }
+  // The single screen of SiteScreen is on the current one.
+  if (SiteScreen::HasSingleScreen(*frame)) {
+    return screen_infos.current();
   }
   DEFINE_STATIC_LOCAL(display::ScreenInfo, kEmptyScreenInfo, ());
   return kEmptyScreenInfo;

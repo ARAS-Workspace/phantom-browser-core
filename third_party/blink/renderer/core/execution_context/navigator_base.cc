@@ -9,6 +9,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/navigator_concurrent_hardware.h"
+#include "third_party/blink/renderer/core/frame/site_info.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
@@ -68,10 +69,18 @@ void NavigatorBase::Trace(Visitor* visitor) const {
 unsigned int NavigatorBase::hardwareConcurrency() const {
   unsigned int hardware_concurrency =
       NavigatorConcurrentHardware::hardwareConcurrency();
+  if (const unsigned chosen =
+          GetSiteInfoFor(GetExecutionContext())->data.hardware_concurrency) {
+    hardware_concurrency = chosen;
+  }
 
   probe::ApplyHardwareConcurrencyOverride(
       probe::ToCoreProbeSink(GetExecutionContext()), hardware_concurrency);
   return hardware_concurrency;
+}
+
+float NavigatorBase::deviceMemory() const {
+  return GetForContext(GetExecutionContext());
 }
 
 ExecutionContext* NavigatorBase::GetUAExecutionContext() const {

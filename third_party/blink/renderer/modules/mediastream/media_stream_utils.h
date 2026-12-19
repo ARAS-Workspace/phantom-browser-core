@@ -28,6 +28,8 @@ class MODULES_EXPORT MediaStreamUtils {
                                                  MediaStreamSource*);
 
   static gfx::Size GetScreenSize(LocalFrame* frame);
+  // The size for what scripts read, see SiteScreen.
+  static gfx::Size GetScreenSizeForSite(LocalFrame* frame);
 };
 
 }  // namespace blink

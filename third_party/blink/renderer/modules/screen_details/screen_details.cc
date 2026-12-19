@@ -9,6 +9,7 @@
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/modules/event_target_modules.h"
 #include "third_party/blink/renderer/modules/screen_details/screen_detailed.h"
@@ -21,7 +22,9 @@ ScreenDetails::ScreenDetails(LocalDOMWindow* window)
   LocalFrame* frame = window->GetFrame();
   const auto& screen_infos = frame->GetChromeClient().GetScreenInfos(*frame);
   // Do not dispatch change events during class initialization.
-  UpdateScreenInfosImpl(window, screen_infos, /*dispatch_events=*/false);
+  UpdateScreenInfosImpl(window,
+                        SiteScreen::GetScreenInfos(*frame, screen_infos),
+                        /*dispatch_events=*/false);
 }
 
 const HeapVector<Member<ScreenDetailed>>& ScreenDetails::screens() const {
@@ -61,7 +64,9 @@ void ScreenDetails::Trace(Visitor* visitor) const {
 
 void ScreenDetails::UpdateScreenInfos(LocalDOMWindow* window,
                                       const display::ScreenInfos& new_infos) {
-  UpdateScreenInfosImpl(window, new_infos, /*dispatch_events=*/true);
+  UpdateScreenInfosImpl(
+      window, SiteScreen::GetScreenInfos(*window->GetFrame(), new_infos),
+      /*dispatch_events=*/true);
 }
 
 void ScreenDetails::UpdateScreenInfosImpl(LocalDOMWindow* window,

@@ -105,6 +105,7 @@
 #include "third_party/blink/renderer/core/frame/reporting_context.h"
 #include "third_party/blink/renderer/core/frame/screen.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/site_screen.h"
 #include "third_party/blink/renderer/core/frame/viewport_data.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/html/custom/custom_element_registry.h"
@@ -1676,10 +1677,10 @@ int LocalDOMWindow::outerHeight() const {
   ChromeClient& chrome_client = page->GetChromeClient();
   if (page->GetSettings().GetReportScreenSizeInPhysicalPixelsQuirk()) {
     return static_cast<int>(
-        lroundf(chrome_client.RootWindowRect(*frame).height() *
+        lroundf(SiteScreen::GetWindowRect(*frame).height() *
                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
   }
-  int height = chrome_client.RootWindowRect(*frame).height();
+  int height = SiteScreen::GetWindowRect(*frame).height();
   if (document() && document()->TextScaleMetaTagPresent()) {
     height = static_cast<int>(lroundf(
         height * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
@@ -1708,10 +1709,10 @@ int LocalDOMWindow::outerWidth() const {
   ChromeClient& chrome_client = page->GetChromeClient();
   if (page->GetSettings().GetReportScreenSizeInPhysicalPixelsQuirk()) {
     return static_cast<int>(
-        lroundf(chrome_client.RootWindowRect(*frame).width() *
+        lroundf(SiteScreen::GetWindowRect(*frame).width() *
                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
   }
-  int width = chrome_client.RootWindowRect(*frame).width();
+  int width = SiteScreen::GetWindowRect(*frame).width();
   if (document() && document()->TextScaleMetaTagPresent()) {
     width = static_cast<int>(lroundf(
         width * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
@@ -1784,10 +1785,10 @@ int LocalDOMWindow::screenX() const {
   ChromeClient& chrome_client = page->GetChromeClient();
   if (page->GetSettings().GetReportScreenSizeInPhysicalPixelsQuirk()) {
     return static_cast<int>(
-        lroundf(chrome_client.RootWindowRect(*frame).x() *
+        lroundf(SiteScreen::GetWindowRect(*frame).x() *
                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
   }
-  int screenX = chrome_client.RootWindowRect(*frame).x();
+  int screenX = SiteScreen::GetWindowRect(*frame).x();
   if (document() && document()->TextScaleMetaTagPresent()) {
     screenX = static_cast<int>(lroundf(
         screenX * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
@@ -1809,10 +1810,10 @@ int LocalDOMWindow::screenY() const {
   ChromeClient& chrome_client = page->GetChromeClient();
   if (page->GetSettings().GetReportScreenSizeInPhysicalPixelsQuirk()) {
     return static_cast<int>(
-        lroundf(chrome_client.RootWindowRect(*frame).y() *
+        lroundf(SiteScreen::GetWindowRect(*frame).y() *
                 chrome_client.GetScreenInfo(*frame).device_scale_factor));
   }
-  int screenY = chrome_client.RootWindowRect(*frame).y();
+  int screenY = SiteScreen::GetWindowRect(*frame).y();
   if (document() && document()->TextScaleMetaTagPresent()) {
     screenY = static_cast<int>(lroundf(
         screenY * chrome_client.GetScreenInfo(*frame).text_scale_multiplier));
@@ -2099,7 +2100,9 @@ void LocalDOMWindow::moveBy(int x, int y) const {
   }
 
   gfx::Rect window_rect = page->GetChromeClient().RootWindowRect(*frame);
-  window_rect.Offset(x, y);
+  window_rect.set_origin(SiteScreen::ToRealOrigin(
+      *frame,
+      SiteScreen::GetWindowRect(*frame).origin() + gfx::Vector2d(x, y)));
   if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
     page->GetChromeClient().MoveWindowTo(window_rect.origin(), *frame);
   } else {
@@ -2123,11 +2126,12 @@ void LocalDOMWindow::moveTo(int x, int y) const {
     return;
   }
 
+  const gfx::Point origin = SiteScreen::ToRealOrigin(*frame, gfx::Point(x, y));
   if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
-    page->GetChromeClient().MoveWindowTo(gfx::Point(x, y), *frame);
+    page->GetChromeClient().MoveWindowTo(origin, *frame);
   } else {
     gfx::Rect window_rect = page->GetChromeClient().RootWindowRect(*frame);
-    window_rect.set_origin(gfx::Point(x, y));
+    window_rect.set_origin(origin);
     page->GetChromeClient().SetWindowRect(window_rect, *frame);
   }
 }
@@ -2156,7 +2160,9 @@ void LocalDOMWindow::resizeBy(int x,
   }
 
   gfx::Rect fr = page->GetChromeClient().RootWindowRect(*frame);
-  gfx::Size dest(fr.width() + x, fr.height() + y);
+  const gfx::Size size = SiteScreen::GetWindowRect(*frame).size();
+  const gfx::Size dest = SiteScreen::ToRealSize(
+      *frame, gfx::Size(size.width() + x, size.height() + y));
   if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
     page->GetChromeClient().ResizeWindowTo(dest, *frame);
   } else {
@@ -2187,7 +2193,8 @@ void LocalDOMWindow::resizeTo(int width,
     return;
   }
 
-  const gfx::Size dest(width, height);
+  const gfx::Size dest =
+      SiteScreen::ToRealSize(*frame, gfx::Size(width, height));
   if (base::FeatureList::IsEnabled(features::kMoveResizeWindowToIPCs)) {
     page->GetChromeClient().ResizeWindowTo(dest, *frame);
   } else {

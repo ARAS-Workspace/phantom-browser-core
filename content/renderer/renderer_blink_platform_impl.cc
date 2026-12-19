@@ -346,9 +346,12 @@ blink::UserAgentMetadata RendererBlinkPlatformImpl::UserAgentMetadata() {
     return blink::UserAgentMetadata();
   }
   blink::UserAgentMetadata metadata = render_thread->GetUserAgentMetadata();
-  if (const std::string& version = blink::WebSiteInfo::Get().platform_version;
-      !version.empty()) {
-    metadata.platform_version = version;
+  const blink::WebSiteInfo::Ref info = blink::WebSiteInfo::Get();
+  if (!info->data.platform_version.empty()) {
+    metadata.platform_version = info->data.platform_version;
+  }
+  if (!info->data.architecture.empty()) {
+    metadata.architecture = info->data.architecture;
   }
   return metadata;
 }
@@ -1079,6 +1082,10 @@ SkBitmap* RendererBlinkPlatformImpl::GetSadPageBitmap() {
 
 blink::mojom::PerformanceTier
 RendererBlinkPlatformImpl::GetCpuPerformanceTier() {
+  if (const std::optional<int> tier =
+          blink::WebSiteInfo::Get()->data.cpu_performance_tier) {
+    return static_cast<blink::mojom::PerformanceTier>(*tier);
+  }
   if (auto* render_thread = RenderThreadImpl::current()) {
     return render_thread->GetCpuPerformanceTier();
   }

@@ -51,6 +51,8 @@
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink-forward.h"
 #include "third_party/blink/public/platform/scheduler/web_scoped_virtual_time_pauser.h"
 #include "third_party/blink/public/platform/web_document_subresource_filter.h"
+#include "third_party/blink/public/platform/web_effective_connection_type.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/renderer/core/ad_tracker/ad_tracker.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/frame_owner.h"
@@ -858,6 +860,45 @@ TEST_P(FrameFetchContextHintsTest, MonitorDeviceMemoryHints) {
   ExpectHeader("https://www.example.com/1.gif", "Viewport-Width", false, "");
   ExpectHeader("https://www.example.com/1.gif", "Sec-CH-Viewport-Width", false,
                "");
+}
+
+// A chosen connection goes out as it is. The one that the developer tools
+// emulate comes before it.
+TEST_P(FrameFetchContextHintsTest, ChosenConnection) {
+  // Another test of the process can leave an override.
+  GetNetworkStateNotifier().ClearOverride();
+  ClientHintsPreferences preferences;
+  preferences.SetShouldSend(
+      network::mojom::WebClientHintsType::kRtt_DEPRECATED);
+  preferences.SetShouldSend(
+      network::mojom::WebClientHintsType::kDownlink_DEPRECATED);
+  preferences.SetShouldSend(
+      network::mojom::WebClientHintsType::kEct_DEPRECATED);
+  document->GetFrame()->GetClientHintsPreferences().UpdateFrom(preferences);
+
+  WebSiteInfo info;
+  info.connection = "3g";
+  WebSiteInfo::Set(info);
+  ExpectHeader("https://www.example.com/1.gif", "ect", true, "3g");
+  ExpectHeader("https://www.example.com/1.gif", "rtt", true, "450");
+  ExpectHeader("https://www.example.com/1.gif", "downlink", true, "0.4");
+
+  GetNetworkStateNotifier().SetNetworkConnectionInfoOverride(
+      /*on_line=*/true, kWebConnectionTypeWifi,
+      WebEffectiveConnectionType::kTypeSlow2G, /*http_rtt_msec=*/9000,
+      /*max_bandwidth_mbps=*/0.0);
+  ExpectHeader("https://www.example.com/1.gif", "ect", true, "slow-2g");
+  ExpectHeader("https://www.example.com/1.gif", "rtt", true, "3000");
+  ExpectHeader("https://www.example.com/1.gif", "downlink", true, "0");
+
+  GetNetworkStateNotifier().ClearOverride();
+  info.connection = "slow-2g";
+  WebSiteInfo::Set(info);
+  ExpectHeader("https://www.example.com/1.gif", "ect", true, "slow-2g");
+  ExpectHeader("https://www.example.com/1.gif", "rtt", true, "3000");
+  ExpectHeader("https://www.example.com/1.gif", "downlink", true, "0.05");
+
+  WebSiteInfo::Set(WebSiteInfo());
 }
 
 TEST_P(FrameFetchContextHintsTest, MonitorDPRHints) {

@@ -30,13 +30,16 @@
 
 #include "third_party/blink/renderer/core/timing/memory_info.h"
 
+#include <algorithm>
 #include <limits>
 
 #include "base/time/default_tick_clock.h"
 #include "base/time/time.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
+#include "v8/include/v8-isolate.h"
 #include "v8/include/v8.h"
 
 namespace blink {
@@ -169,6 +172,19 @@ MemoryInfo::MemoryInfo(Precision precision) {
     GetHeapSize(info_);
   else
     HeapSizeCache::ForCurrentThread().GetCachedHeapSize(info_, precision);
+  if (const unsigned memory = WebSiteInfo::Get()->data.device_memory) {
+    // The limit that V8 takes on a computer with this memory.
+    v8::ResourceConstraints constraints;
+    constraints.ConfigureDefaults(uint64_t{memory} << 30,
+                                  /*virtual_memory_limit=*/0);
+    size_t limit = constraints.max_old_generation_size_in_bytes() +
+                   constraints.max_young_generation_size_in_bytes();
+    if (precision == Precision::kBucketized &&
+        !RuntimeEnabledFeatures::PreciseMemoryInfoEnabled()) {
+      limit = QuantizeMemorySize(limit);
+    }
+    info_.js_heap_size_limit = std::max(limit, info_.total_js_heap_size);
+  }
   // The values must have been computed, so totalJSHeapSize must be greater than
   // 0.
   DCHECK_GT(totalJSHeapSize(), 0u);

@@ -2,6 +2,7 @@
 
 #include "base/test/scoped_feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/web/web_site_info.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "ui/display/screen_info.h"
 #include "ui/display/screen_infos.h"
@@ -11,11 +12,21 @@ namespace {
 
 class FakeChromeClient : public RenderingTestChromeClient {
  public:
+  const display::ScreenInfo& GetScreenInfo(LocalFrame& frame) const override {
+    return screen_infos_.screen_infos.empty()
+               ? RenderingTestChromeClient::GetScreenInfo(frame)
+               : screen_infos_.screen_infos.front();
+  }
+  const display::ScreenInfo& GetOriginalScreenInfo(
+      LocalFrame& frame) const override {
+    return GetScreenInfo(frame);
+  }
   const display::ScreenInfos& GetScreenInfos(LocalFrame&) const override {
     return screen_infos_;
   }
   void AddScreenInfo(display::ScreenInfo info) {
     screen_infos_.screen_infos.push_back(info);
+    screen_infos_.current_display_id = info.display_id;
   }
 
  private:
@@ -85,6 +96,25 @@ TEST_F(ScreenSizeTest, RoundUpSizeScaleFactor) {
   client_->AddScreenInfo(screen);
   EXPECT_EQ(MediaStreamUtils::GetScreenSize(&GetFrame()),
             gfx::Size(1920, 1080));
+}
+
+// The size of the settings is for scripts, not for the capture.
+TEST_F(ScreenSizeTest, ForSite) {
+  display::ScreenInfo screen;
+  screen.rect = gfx::Rect(1512, 982);
+  screen.device_scale_factor = 2;
+  client_->AddScreenInfo(screen);
+  EXPECT_EQ(gfx::Size(3024, 1964),
+            MediaStreamUtils::GetScreenSizeForSite(&GetFrame()));
+
+  WebSiteInfo info;
+  info.screen_size = gfx::Size(1440, 900);
+  WebSiteInfo::Set(info);
+  EXPECT_EQ(gfx::Size(2880, 1800),
+            MediaStreamUtils::GetScreenSizeForSite(&GetFrame()));
+  EXPECT_EQ(gfx::Size(3024, 1964),
+            MediaStreamUtils::GetScreenSize(&GetFrame()));
+  WebSiteInfo::Set(WebSiteInfo());
 }
 
 }  // namespace

@@ -36,7 +36,8 @@ constexpr char kKeyboardMapRequestFailedErrorMsg[] =
 // The map of the layout that the user chose for sites, or `layout_map`.
 HashMap<String, String> GetLayoutMapForSites(
     const HashMap<String, String>& layout_map) {
-  const auto& chosen = WebSiteInfo::Get().keyboard_layout;
+  const WebSiteInfo::Ref info = WebSiteInfo::Get();
+  const auto& chosen = info->data.keyboard_layout;
   if (chosen.empty()) {
     return layout_map;
   }
