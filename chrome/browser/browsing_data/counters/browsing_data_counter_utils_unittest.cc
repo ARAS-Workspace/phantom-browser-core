@@ -293,7 +293,7 @@ TEST_F(CookieBrowsingDataCounterUtilsTest, CookieCounterResult) {
       {/*num_sites= */ 5, SigninState::kSigninPending, "From 5 sites"},
       {/*num_sites= */ 1, SigninState::kSignin,
        "From 1 site. To delete Google cookies from this device, <a href=\"#\" "
-       "target=\"_blank\" id=\"signOutLink\">sign out of Chrome</a>."},
+       "target=\"_blank\" id=\"signOutLink\">sign out of Phantom Browser</a>."},
   };
 
   if (!syncer::IsReplaceSyncPromosWithSignInPromosEnabled()) {

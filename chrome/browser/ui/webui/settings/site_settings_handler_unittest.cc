@@ -2866,14 +2866,14 @@ TEST_F(SiteSettingsHandlerTest, ZoomLevels) {
   host_zoom_map->SetZoomLevelForHost(http_host, zoom_level);
   host_zoom_map->SetZoomLevelForHost(error_host, zoom_level);
   host_zoom_map->SetZoomLevelForHost(data_url, zoom_level);
-  ValidateZoom({{error_host, "(Chrome error pages)", "122%"},
+  ValidateZoom({{error_host, "(Phantom Browser error pages)", "122%"},
                 {data_url, data_url, "122%"},
                 {http_host, http_host, "122%"}},
                3U);
 
   base::ListValue args;
   handler()->HandleFetchZoomLevels(args);
-  ValidateZoom({{error_host, "(Chrome error pages)", "122%"},
+  ValidateZoom({{error_host, "(Phantom Browser error pages)", "122%"},
                 {data_url, data_url, "122%"},
                 {http_host, http_host, "122%"}},
                4U);
