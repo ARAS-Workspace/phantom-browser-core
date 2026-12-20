@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Keeps the development tree standing. The production line lives in the
-# phantom-browser repository and does not reach in here; this tree is the one an
-# IDE is pointed at, tests are run in, and a debugger is attached to.
+# Keeps the development tree standing: the one an IDE is pointed at, tests are run
+# in, and a debugger is attached to. The release packages come from
+# .github/workflows/phantom-release.yml.
 set -euo pipefail
 
 STAGES="verify deps configure compdb"
