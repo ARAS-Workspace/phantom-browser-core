@@ -143,7 +143,7 @@ yapılan push aynı işleri deneme olarak koşar ve GitHub sürümü oluşturmaz
 | `mac-sign`    | GitHub'ın `xcode-27` makinesi                             | her biri için imzalı ve notarize `.dmg`     |
 | `mac-check`   | GitHub'ın `xcode-27` ve `macos-15-intel` makineleri       | her `.dmg` açılır, tarayıcı bir kez çalışır |
 | `linux-build` | kendi barındırdığımız linux x64, ağaç `/srv/phantom/core` | önce x64, sonra arm64 için `.deb` ve `.tar.xz` |
-| `linux-check` | GitHub'ın `ubuntu-26.04` ve `ubuntu-24.04-arm` makineleri | her `.deb` kurulur, tarayıcı bir kez çalışır |
+| `linux-check` | GitHub'ın `ubuntu-26.04` ve `ubuntu-24.04-arm` makineleri | her `.deb` kurulur, her `.tar.xz` açılır, tarayıcı ikisinden de bir kez çalışır |
 | `release`     | GitHub'ın makinesi                                        | `SHA256SUMS` ile taslak sürüm, yalnız etikette |
 
 Kendi barındırdığımız makineler hiçbir secret almaz. Developer ID sertifikası ve

@@ -286,6 +286,19 @@ jobs:
             'data:text/html,<script>document.title=6*7;document.write("ok-"+6*7)</script>' | grep -F 'ok-42'
           sudo apt-get remove -y phantom-browser-stable
 
+      # The archive has no AppArmor profile, so it needs a system that does not
+      # restrict user namespaces. The machine is discarded after the job.
+      - name: Open a page from the archive
+        run: |
+          set -euo pipefail
+          limit=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          if [ -e "$limit" ]; then echo 0 | sudo tee "$limit" > /dev/null; fi
+          name="PhantomBrowser-$VERSION-linux-$CPU"
+          tar -xf "dist/$name.tar.xz" -C "$RUNNER_TEMP"
+          timeout 120 "$RUNNER_TEMP/$name/phantom-browser" --headless \
+            --user-data-dir="$RUNNER_TEMP/archive-profile" --dump-dom \
+            'data:text/html,<script>document.write("ok-"+6*7)</script>' | grep -F 'ok-42'
+
   release:
     needs: [version, mac-check, linux-check]
     if: github.ref_type == 'tag'

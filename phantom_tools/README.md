@@ -137,7 +137,7 @@ as a trial and creates no GitHub release.
 | `mac-sign`    | GitHub-hosted `xcode-27`                        | a signed and notarized `.dmg` for each        |
 | `mac-check`   | GitHub-hosted `xcode-27` and `macos-15-intel`   | each `.dmg` opened and the browser run once   |
 | `linux-build` | self-hosted linux x64, tree at `/srv/phantom/core` | `.deb` and `.tar.xz` for x64, then for arm64 |
-| `linux-check` | GitHub-hosted `ubuntu-26.04` and `ubuntu-24.04-arm` | each `.deb` installed and the browser run once |
+| `linux-check` | GitHub-hosted `ubuntu-26.04` and `ubuntu-24.04-arm` | each `.deb` installed, each `.tar.xz` unpacked, the browser run once from both |
 | `release`     | GitHub-hosted                                   | draft release with `SHA256SUMS`, tags only    |
 
 The self-hosted machines get no secret. The Developer ID certificate and the
